@@ -251,6 +251,16 @@ export const LongNames: Story = {
   },
 };
 
+// 長いテーマ。スマホ縦（360）で語の途中や1文字だけで折り返さないことを見る。
+export const LongTheme: Story = {
+  name: "長いテーマ",
+  args: {
+    roomName: buildRoomNameControls({
+      name: "朝練の生徒が通学バスで毎日座れず重い荷物で立ち続ける問題",
+    }),
+  },
+};
+
 export const AvatarError: Story = {
   name: "顔の変更に失敗",
   args: {

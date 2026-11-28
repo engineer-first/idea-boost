@@ -29,6 +29,13 @@ export const WithTheme: Story = {
   },
 };
 
+// 長いテーマ。スマホ縦（360）でテーマと見出しが語の途中で折り返さないことを見る。
+export const WithLongTheme: Story = {
+  args: {
+    roomName: "朝練の生徒が通学バスで毎日座れず重い荷物で立ち続ける問題",
+  },
+};
+
 // 参加処理中（多重押下防止でボタンが無効・文言が「参加中…」）。
 export const Joining: Story = {
   args: {

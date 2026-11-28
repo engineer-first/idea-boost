@@ -44,10 +44,13 @@ export function InviteCodeDialogView({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent data-testid="invite-dialog">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("confirmTitle", { hostName })}</AlertDialogTitle>
+          {/* 狭い幅でも見出しとテーマを語の途中で折り返さない（auto-phrase 非対応の環境は pretty だけ効く）。 */}
+          <AlertDialogTitle className="text-pretty [word-break:auto-phrase]">
+            {t("confirmTitle", { hostName })}
+          </AlertDialogTitle>
         </AlertDialogHeader>
         {theme ? (
-          <AlertDialogDescription className="break-words font-semibold text-foreground">
+          <AlertDialogDescription className="break-words font-semibold text-foreground [word-break:auto-phrase]">
             {t("themeLabel")}
             {theme}
           </AlertDialogDescription>
