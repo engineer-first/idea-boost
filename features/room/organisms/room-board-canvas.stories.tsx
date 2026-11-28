@@ -848,7 +848,7 @@ export const IdeaMapZoom200: Story = {
   },
 };
 
-// カメラと本文・文字サイズを接続した読む体験。共有保存は実接続で別途確認する。
+// カメラと本文を接続した読む体験。共有保存は実接続で別途確認する。
 function NoteReadingPreview({ args }: { args: RoomBoardCanvasStoryProps }) {
   const [notes, setNotes] = useState(args.notes);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);

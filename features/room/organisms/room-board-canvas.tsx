@@ -73,6 +73,23 @@ import { SharedNotePreview } from "../molecules/shared-note-preview";
 import styles from "./room-board-canvas.module.css";
 
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
+
+// 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
+// 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
+function getMapDragPreviewTextStyle(
+  displayScale: number,
+  noteHeight: number,
+): React.CSSProperties {
+  const fontSize = getIdeaMapNoteBodyFontSize(displayScale);
+  const lineHeight = Math.ceil(fontSize * 1.5);
+  return {
+    fontSize: `${fontSize}px`,
+    lineHeight: `${lineHeight}px`,
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: Math.max(1, Math.floor((noteHeight - 16) / lineHeight)),
+  };
+}
 // 自分の番でない人がマイ付箋を一覧の外へ運ぼうとしたとき、一覧の近くに出す案内。
 // 幅の狭いパネルでも1行に収め、一覧の位置を動かさない。
 const ADOPTION_TARGET_CLASS_NAME =
@@ -1204,10 +1221,10 @@ export function RoomBoardCanvas({
                   style={
                     dragPreview.noteDisplayScale === undefined
                       ? undefined
-                      : {
-                          fontSize: `${dragPreview.note.fontSize}px`,
-                          lineHeight: `${Math.ceil(dragPreview.note.fontSize * 1.5)}px`,
-                        }
+                      : getMapDragPreviewTextStyle(
+                          dragPreview.noteDisplayScale,
+                          dragPreview.unscaledNoteHeight ?? dragPreview.height,
+                        )
                   }
                 >
                   {/* 編集を確定した直後に運ぶと、保存の応答前は下書きだけが新しい。 */}

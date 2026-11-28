@@ -1064,7 +1064,7 @@ describe("RoomBoardCanvas", () => {
     expect(preview).not.toHaveTextContent("直す前の本文");
   });
 
-  it("3-2のマイ付箋ドラッグプレビューを現在のマップ付箋サイズで描画する", () => {
+  it("3-2のマイ付箋ドラッグプレビューを、置いた後と同じ画面上12pxの本文で描画する", () => {
     const note = buildNote({
       id: "map-private-preview",
       content: "マップへ運ぶ",
@@ -1092,10 +1092,10 @@ describe("RoomBoardCanvas", () => {
       transform: "scale(0.5)",
       transformOrigin: "top left",
     });
-    expect(screen.getByText("マップへ運ぶ")).toHaveStyle({
-      fontSize: "18px",
-      lineHeight: "27px",
-    });
+    const body = screen.getByText("マップへ運ぶ");
+    expect(body).toHaveStyle({ fontSize: "24px", lineHeight: "36px" });
+    // 150px の枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
+    expect(body.style.webkitLineClamp).toBe(String(Math.floor(134 / 36)));
   });
 
   it.each(NOTE_COLOR_PALETTE)(
