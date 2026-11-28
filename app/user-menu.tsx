@@ -44,7 +44,9 @@ export function UserMenu({
           <Button
             ref={menuTrigger}
             variant="ghost"
-            aria-label={t("aria")}
+            aria-label={
+              userName ? t("ariaWithName", { name: userName }) : t("aria")
+            }
             className="min-h-11 min-w-11 max-w-48 gap-1.5 px-2"
           >
             {userName ? (

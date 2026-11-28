@@ -94,6 +94,7 @@
   },
   "menu": {
     "aria": "ユーザーメニュー",
+    "ariaWithName": "{name} ユーザーメニュー",
     "editDisplayName": "表示名を変更",
     "about": "Idea Boostについて",
     "guestSignOut": "このブラウザから本人情報を消す",
