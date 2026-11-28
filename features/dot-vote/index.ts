@@ -12,6 +12,7 @@ export {
   dotVoteLabels,
   dotVotePhaseOf,
   dotVoteStickerName,
+  keyboardVoteStickerPosition,
 } from "./logic/dot-vote";
 export {
   DotVoteSticker,
