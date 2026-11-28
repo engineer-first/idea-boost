@@ -25,6 +25,8 @@ type ShareCardDialogProps = {
   outcome: RoomOutcome;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 閉じ終えた時に呼ぶ。渡すと既定のフォーカス戻しを止め、呼び出し側が戻し先を決める。 */
+  onClosed?: () => void;
 };
 
 type Feedback =
@@ -53,6 +55,7 @@ export function ShareCardDialog({
   outcome,
   open,
   onOpenChange,
+  onClosed,
 }: ShareCardDialogProps) {
   const t = useTranslations("app.shareCard");
   const tOutcome = useTranslations("app.roomOutcome");
@@ -215,6 +218,12 @@ export function ShareCardDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          if (onClosed) {
+            event.preventDefault();
+            onClosed();
+          }
+        }}
         className="w-[calc(100%-2rem)] max-w-4xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogHeader>
