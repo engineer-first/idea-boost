@@ -1241,7 +1241,7 @@ export function NoteCard({
           lineHeight: `${Math.ceil(note.fontSize * 1.5)}px`,
           // 決定のはんこが1行目の文字へかぶさらないよう、右の余白を広げて手前で折り返す。
           paddingRight: decisionStampTextSpace
-            ? `calc(0.5rem + ${decisionStampTextSpace}px)`
+            ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
             : undefined,
         }}
         placeholder={isPrivateReading ? undefined : t("placeholder")}

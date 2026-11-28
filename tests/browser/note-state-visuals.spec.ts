@@ -509,6 +509,13 @@ test("右端まで書いた本文を決定しても、はんこが1行目の文�
           gap: Math.hypot(center.x - nearestX, center.y - nearestY) - radius,
           clipped: textarea.scrollHeight - textarea.clientHeight,
           opacity: getComputedStyle(stamp).opacity,
+          // はんこ自体の置き場所と大きさは変えない。
+          stampBox: (({ right, top, width, height }) => ({
+            right,
+            top,
+            width,
+            height,
+          }))(getComputedStyle(stamp)),
         };
       }),
     );
@@ -516,6 +523,12 @@ test("右端まで書いた本文を決定しても、はんこが1行目の文�
       expect.soft(result.opacity, result.fontSize).toBe("1");
       expect.soft(result.gap, result.fontSize).toBeGreaterThanOrEqual(0);
       expect.soft(result.clipped, result.fontSize).toBeLessThanOrEqual(1);
+      expect.soft(result.stampBox, result.fontSize).toEqual({
+        right: "-36px",
+        top: "-32px",
+        width: "64px",
+        height: "64px",
+      });
     }
   } finally {
     await browser.close();

@@ -112,10 +112,13 @@ export function getNoteHeight(
         Math.max(NOTE_FONT_SIZE_RANGE.min, Math.trunc(fontSize)),
       )
     : NOTE_DEFAULT_FONT_SIZE;
+  const safeExtraRightSpace = Number.isFinite(extraRightSpace)
+    ? Math.max(0, extraRightSpace)
+    : 0;
   const charactersPerLine = Math.max(
     1,
     Math.floor(
-      (NOTE_WIDTH - NOTE_TEXT_HORIZONTAL_SPACE - Math.max(0, extraRightSpace)) /
+      (NOTE_WIDTH - NOTE_TEXT_HORIZONTAL_SPACE - safeExtraRightSpace) /
         safeFontSize,
     ),
   );

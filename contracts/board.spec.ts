@@ -67,6 +67,9 @@ describe("note typography", () => {
     expect(getNoteHeight("あ".repeat(44), 16, { extraRightSpace: 0 })).toBe(
       152,
     );
+    expect(
+      getNoteHeight("あ".repeat(44), 16, { extraRightSpace: Number.NaN }),
+    ).toBe(152);
   });
 
   it.each([14, 18, 24])(
