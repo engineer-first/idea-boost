@@ -191,6 +191,17 @@ describe("共有カード", () => {
     );
     expect(screen.getByRole("button", { name: "画像を保存" })).toBeDisabled();
 
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "投稿文をコピー" }));
+    await screen.findByText("投稿文をコピーしました。");
+    expect(
+      screen.getByRole("button", { name: "画像を保存" }),
+      "ほかの操作の後も作れなかった画像は保存できない",
+    ).toBeDisabled();
+
     fireEvent.click(screen.getByRole("checkbox", { name: "採用したアイデア" }));
 
     await waitFor(() =>

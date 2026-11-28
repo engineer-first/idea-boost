@@ -67,6 +67,8 @@ export function ShareCardDialog({
     url: string;
   } | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  // 作れなかった画像の内容。メッセージが別の操作で消えても、同じ内容の間は押せないままにする。
+  const [failedKey, setFailedKey] = useState<string | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
   const mounted = useRef(true);
   const previewUrlRef = useRef<string | null>(null);
@@ -124,7 +126,9 @@ export function ShareCardDialog({
       })
       .catch((error: unknown) => {
         console.error("[共有カード生成失敗]", error);
-        if (!cancelled) setFeedback("imageFailed");
+        if (cancelled) return;
+        setFailedKey(contentKey);
+        setFeedback("imageFailed");
       });
     return () => {
       cancelled = true;
@@ -155,7 +159,7 @@ export function ShareCardDialog({
   // 押した操作の中で直接開く必要があるため、押してから画像を作らない。
   const ready = preview?.key === contentKey ? preview : null;
   // 作り直しの一瞬は見た目を変えず（押されたら何もしない）、作れなかったときだけ押せない形にする。
-  const previewFailed = !ready && feedback === "imageFailed";
+  const previewFailed = !ready && failedKey === contentKey;
 
   function saveImage() {
     if (!ready) return;
