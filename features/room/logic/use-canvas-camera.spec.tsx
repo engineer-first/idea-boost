@@ -1150,3 +1150,34 @@ it("追加執筆中のパンの途中で閲覧を終えても、復元した視�
   act(() => result.current.handlePointerMove({ ...event, clientX: 120 }));
   expect(result.current.cameraRef.current).toEqual(sharedCamera);
 });
+
+it("発表者の視点に追従したあとで最初の付箋が届いても、自動フィットで追従先から外れない", () => {
+  vi.stubGlobal("requestAnimationFrame", undefined);
+  try {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    const { result, rerender } = renderHook(
+      ({ notes }) =>
+        useCanvasCamera({ viewportRef: { current: viewport }, notes }),
+      { initialProps: { notes: [] as ReturnType<typeof buildNotes> } },
+    );
+
+    act(() => result.current.followWorldCenter({ x: 900, y: 600 }, 0.75));
+    const followed = result.current.camera;
+    expect(followed).toEqual({
+      x: 640 - 900 * 0.75,
+      y: 400 - 600 * 0.75,
+      zoom: 0.75,
+    });
+
+    act(() =>
+      rerender({
+        notes: buildNotes(1).map((note) => ({ ...note, x: 2000, y: 1500 })),
+      }),
+    );
+
+    expect(result.current.camera).toEqual(followed);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
