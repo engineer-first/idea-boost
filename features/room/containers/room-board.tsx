@@ -984,7 +984,6 @@ export function RoomBoard({
         onDraftChange={drafts.change}
         onDraftCompositionStart={drafts.compositionStart}
         onDraftCompositionEnd={drafts.compositionEnd}
-        onNoteFontSizeChange={notes.changeNoteFontSize}
         onNoteDelete={notes.deleteNote}
         onNoteBringToFront={notes.bringNoteToFront}
         onNoteExclude={candidates.exclude}

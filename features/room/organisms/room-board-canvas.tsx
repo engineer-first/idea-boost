@@ -52,6 +52,7 @@ import {
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
 import {
+  getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
   getIdeaMapWorldNotePosition,
   IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
@@ -67,7 +68,6 @@ import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
-import { NoteFontSizeControls } from "../molecules/note-font-size-controls";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import styles from "./room-board-canvas.module.css";
@@ -168,7 +168,6 @@ export type RoomBoardCanvasProps = {
   onDraftChange?: (noteId: string, content: string) => void;
   onDraftCompositionStart?: (noteId: string) => void;
   onDraftCompositionEnd?: (noteId: string, content: string) => void;
-  onNoteFontSizeChange?: (noteId: string, fontSize: number) => void;
   onNoteDelete: (noteId: string) => void;
   onNoteExclude?: (noteId: string) => void;
   onNoteRestore?: (noteId: string) => void;
@@ -276,7 +275,6 @@ export function RoomBoardCanvas({
   onDraftChange,
   onDraftCompositionStart,
   onDraftCompositionEnd,
-  onNoteFontSizeChange = () => undefined,
   onNoteDelete,
   onNoteExclude = () => undefined,
   onNoteRestore = () => undefined,
@@ -442,34 +440,10 @@ export function RoomBoardCanvas({
   const decideHintNoteId = isAdoptMode
     ? (keyboardDecideHintNoteId ?? adoptionHoverNoteId)
     : null;
-  const allNotes = [...notes, ...privateNotes];
-  const selectedNotes = selectionIds.flatMap((id) => {
-    const found = allNotes.find((note) => note.id === id);
-    return found ? [found] : [];
-  });
-  const editableSelectedNotes = selectedNotes.filter(
-    (note) =>
-      !note.excluded &&
-      !(
-        phase.kind === "step" &&
-        phase.step === 1 &&
-        note.visibility === "shared"
-      ),
-  );
-  const selectedUniformFontSize =
-    editableSelectedNotes.length > 0 &&
-    editableSelectedNotes.every(
-      (note) => note.fontSize === editableSelectedNotes[0].fontSize,
-    )
-      ? editableSelectedNotes[0].fontSize
-      : null;
-  const canDecreaseSelectedFontSize = editableSelectedNotes.some(
-    (note) => note.fontSize > 12,
-  );
-  const canIncreaseSelectedFontSize = editableSelectedNotes.some(
-    (note) => note.fontSize < 24,
-  );
   const canvasZoom = displayZoom ?? camera.zoom;
+  const ideaMapNoteBodyFontSize = isIdeaValueFeasibilityMapVisible
+    ? getIdeaMapNoteBodyFontSize(camera.zoom)
+    : undefined;
   const zoomOut = onZoomOut;
 
   const showPresenterViewFrame =
@@ -647,6 +621,7 @@ export function RoomBoardCanvas({
             ? IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT
             : undefined)
         }
+        bodyFontSize={ideaMapNoteBodyFontSize}
         isOwnDrag={
           draggingNoteId === note.id || localDraggingNoteId === note.id
         }
@@ -879,6 +854,7 @@ export function RoomBoardCanvas({
 
   function renderIdeaMapDragGhost() {
     if (!dragGhost) return null;
+    const ghostFontSize = ideaMapNoteBodyFontSize ?? dragGhost.note.fontSize;
     const ghostHeight = getNoteHeight(
       dragGhost.note.content,
       dragGhost.note.fontSize,
@@ -902,8 +878,8 @@ export function RoomBoardCanvas({
           className="min-h-0 flex-1 overflow-hidden p-2"
           style={{
             color: NOTE_COLOR_STYLES[dragGhost.note.color].foregroundColor,
-            fontSize: `${dragGhost.note.fontSize}px`,
-            lineHeight: `${Math.ceil(dragGhost.note.fontSize * 1.5)}px`,
+            fontSize: `${ghostFontSize}px`,
+            lineHeight: `${Math.ceil(ghostFontSize * 1.5)}px`,
           }}
         >
           {dragGhost.note.content || canvasMessages("notePlaceholder")}
@@ -953,40 +929,6 @@ export function RoomBoardCanvas({
             (isPersonalNoteEntryPhase && !writingCollapsed)
           }
         >
-          <div
-            className="flex items-center gap-2"
-            // 対象の付箋を選ぶまでは押せない操作を見せない。場所は保ち、
-            // 選んだときに横軸の端やズーム操作が動かないようにする。
-            style={
-              selectedNotes.length === 0 ? { visibility: "hidden" } : undefined
-            }
-          >
-            {permissions.canEditNote ? (
-              <NoteFontSizeControls
-                fontSize={selectedUniformFontSize}
-                hasSelection={editableSelectedNotes.length > 0}
-                canDecrease={canDecreaseSelectedFontSize}
-                canIncrease={canIncreaseSelectedFontSize}
-                disabled={isDisconnected || editableSelectedNotes.length === 0}
-                onChange={(fontSize) => {
-                  for (const note of editableSelectedNotes) {
-                    onNoteFontSizeChange(note.id, fontSize);
-                  }
-                }}
-                onStep={(delta) => {
-                  for (const note of editableSelectedNotes) {
-                    const nextSize = Math.min(
-                      24,
-                      Math.max(12, note.fontSize + delta),
-                    );
-                    if (nextSize !== note.fontSize) {
-                      onNoteFontSizeChange(note.id, nextSize);
-                    }
-                  }
-                }}
-              />
-            ) : null}
-          </div>
           <div
             data-testid="canvas-zoom-hud"
             className="flex max-w-full flex-wrap items-center gap-2"

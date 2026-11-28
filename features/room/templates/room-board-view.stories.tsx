@@ -1199,13 +1199,6 @@ export const CanvasInputInteraction: Story = {
               ),
             )
           }
-          onNoteFontSizeChange={(id, fontSize) =>
-            setNotes((current) =>
-              current.map((note) =>
-                note.id === id ? { ...note, fontSize } : note,
-              ),
-            )
-          }
           onNoteBringToFront={(id) =>
             setNotes((current) =>
               current.map((note) =>

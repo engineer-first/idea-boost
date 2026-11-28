@@ -874,13 +874,6 @@ function NoteReadingPreview({ args }: { args: RoomBoardCanvasStoryProps }) {
           ),
         );
       }}
-      onNoteFontSizeChange={(noteId, fontSize) => {
-        setNotes((current) =>
-          current.map((note) =>
-            note.id === noteId ? { ...note, fontSize } : note,
-          ),
-        );
-      }}
     />
   );
 }

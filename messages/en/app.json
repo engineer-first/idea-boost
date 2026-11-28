@@ -1133,14 +1133,6 @@
     "increaseTitle": "Widen the map (applies to everyone)",
     "currentSize": "Current map size: level {level}."
   },
-  "boardNoteFontSize": {
-    "ariaLabel": "Font size of the selected sticky note",
-    "ariaDescription": "Shared sticky notes use this font size for everyone.",
-    "decreaseLabel": "Decrease sticky note text size",
-    "decreaseHint": "Smaller text",
-    "increaseLabel": "Increase sticky note text size",
-    "increaseHint": "Larger text"
-  },
   "boardContext": {
     "decidedQuestion": "Selected question",
     "decidedChallenge": "Selected challenge",

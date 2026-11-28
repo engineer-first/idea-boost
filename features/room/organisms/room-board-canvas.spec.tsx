@@ -62,7 +62,6 @@ function setup(
     onSelect: vi.fn(),
     onNoteDragStart: vi.fn(),
     onNoteContentChange: vi.fn(),
-    onNoteFontSizeChange: vi.fn(),
     onNoteDelete: vi.fn(),
     onNoteVote: vi.fn(),
     onNoteVoteRemove: vi.fn(),
@@ -130,6 +129,38 @@ describe("2軸マップはボードの上に置く", () => {
   );
 });
 
+describe("2軸マップの全体表示でも付箋の本文を読める大きさにする", () => {
+  it.each([2, 4, 5])(
+    "3-%iは縮小しても本文を画面上12pxに保ち、付箋ごとの文字サイズにかかわらずそろえる",
+    (step) => {
+      setup({
+        phase: buildPhaseStep(step, 3),
+        notes: [
+          buildNote({ id: "small", x: 20, y: 20, fontSize: 12 }),
+          buildNote({ id: "large", x: 80, y: 80, fontSize: 24 }),
+        ],
+        camera: { x: 0, y: 0, zoom: 0.5 },
+      });
+      for (const id of ["small", "large"]) {
+        const note = screen.getByTestId(
+          `idea-value-feasibility-map-note-${id}`,
+        );
+        expect(within(note).getByRole("textbox").style.fontSize).toBe("24px");
+      }
+    },
+  );
+
+  it("等倍では本文を既定の16pxで表示する", () => {
+    setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [buildNote({ id: "large", x: 80, y: 80, fontSize: 24 })],
+      camera: { x: 0, y: 0, zoom: 1 },
+    });
+    const note = screen.getByTestId("idea-value-feasibility-map-note-large");
+    expect(within(note).getByRole("textbox").style.fontSize).toBe("16px");
+  });
+});
+
 function openPrivateNotesToolbar() {
   const toolbar = screen.getByTestId("private-notes-toolbar");
   const openButton = within(toolbar).queryByRole("button", {
@@ -147,35 +178,6 @@ function hexColorToRgb(hexColor: string): string {
 }
 
 describe("RoomBoardCanvas", () => {
-  it("タイマー停止中も選択した付箋の文字サイズを変更できる", () => {
-    const phase = buildPhaseStep(2);
-    const onNoteFontSizeChange = vi.fn();
-
-    setup({
-      phase,
-      permissions: getBoardPermissions(phase),
-      boardInteractionBlocked: true,
-      notes: [
-        buildNote({
-          id: "font-note",
-          fontSize: 14,
-          visibility: "shared",
-        }),
-      ],
-      selectedNoteId: "font-note",
-      onNoteFontSizeChange,
-    });
-
-    const increaseButton = screen.getByRole("button", {
-      name: "付箋の文字を大きく",
-    });
-
-    expect(increaseButton).toBeEnabled();
-
-    fireEvent.click(increaseButton);
-
-    expect(onNoteFontSizeChange).toHaveBeenCalledWith("font-note", 15);
-  });
   it("タイマー停止中は付箋の採用対象を表示しない", () => {
     const phase = buildPhaseStep(5);
 
@@ -320,86 +322,20 @@ describe("RoomBoardCanvas", () => {
     expect(action).toHaveClass("opacity-100");
   });
 
-  it("文字サイズ操作をズーム操作とは別に左下へ置き、選択付箋だけを1px刻みで変更する", () => {
-    const onNoteFontSizeChange = vi.fn();
-    setup({
-      phase: buildPhaseStep(2),
-      permissions: getBoardPermissions(buildPhaseStep(2)),
-      notes: [buildNote({ id: "note-1", fontSize: 14 })],
-      selectedNoteId: "note-1",
-      onNoteFontSizeChange,
-    });
-
-    const tools = screen.getByTestId("board-tools-hud");
-    const fontControls = screen.getByTestId("note-font-size-controls");
-    const zoomControls = screen.getByTestId("canvas-zoom-controls");
-    expect(tools).toContainElement(fontControls);
-    expect(fontControls).not.toContainElement(zoomControls);
-    expect(
-      screen.getByRole("group", { name: "選択した付箋の文字サイズ" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("14px")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "付箋の文字を大きく" }));
-    expect(onNoteFontSizeChange).toHaveBeenCalledWith("note-1", 15);
-  });
-
-  it("複数の付箋を選択しているときも文字サイズ操作を表示し、全付箋の文字サイズを一括変更する", () => {
-    const onNoteFontSizeChange = vi.fn();
-    setup({
-      phase: buildPhaseStep(2),
-      permissions: getBoardPermissions(buildPhaseStep(2)),
-      notes: [
-        buildNote({ id: "note-1", fontSize: 14 }),
-        buildNote({ id: "note-2", fontSize: 18 }),
-        buildNote({ id: "note-3", fontSize: 16, excluded: true }),
-      ],
-      selectedNoteId: null,
-      selectedNoteIds: ["note-1", "note-2", "note-3"],
-      onNoteFontSizeChange,
-    });
-
-    const fontControls = screen.getByTestId("note-font-size-controls");
-    expect(fontControls).toBeVisible();
-    expect(fontControls).toHaveTextContent("--px");
-
-    fireEvent.click(screen.getByRole("button", { name: "付箋の文字を大きく" }));
-    expect(onNoteFontSizeChange).toHaveBeenCalledTimes(2);
-    expect(onNoteFontSizeChange).toHaveBeenCalledWith("note-1", 15);
-    expect(onNoteFontSizeChange).toHaveBeenCalledWith("note-2", 19);
-  });
-
-  it("付箋を選ぶまで文字サイズ操作を見せず、切断中は無効にする", () => {
+  it("付箋を選んでも、付箋の文字の大きさを変える操作は出さない", () => {
     const phase = buildPhaseStep(2);
-    const { props, rerender } = setup({
+    setup({
       phase,
       permissions: getBoardPermissions(phase),
+      notes: [buildNote({ id: "note-1" }), buildNote({ id: "note-2" })],
+      selectedNoteIds: ["note-1", "note-2"],
     });
-    expect(screen.getByTestId("note-font-size-controls")).not.toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "付箋の文字を大きく" }),
-    ).not.toBeInTheDocument();
-
-    rerender(<RoomBoardCanvas {...props} selectedNoteId="note-1" />);
-    expect(screen.getByTestId("note-font-size-controls")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "付箋の文字を大きく" }),
-    ).toBeEnabled();
-
-    rerender(
-      <RoomBoardCanvas {...props} selectedNoteId="note-1" isDisconnected />,
-    );
-    expect(
-      screen.getByRole("button", { name: "付箋の文字を大きく" }),
-    ).toBeDisabled();
-  });
-
-  it("編集不可のステップでは文字サイズ操作を表示しない", () => {
-    const phase = buildPhaseStep(3);
-    setup({ phase, permissions: getBoardPermissions(phase) });
 
     expect(
       screen.queryByTestId("note-font-size-controls"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "付箋の文字を大きく" }),
     ).not.toBeInTheDocument();
   });
 
@@ -432,12 +368,7 @@ describe("RoomBoardCanvas", () => {
     });
 
     const tools = screen.getByTestId("board-tools-hud");
-    expect(tools).toContainElement(
-      screen.getByTestId("note-font-size-controls"),
-    );
     expect(tools).toContainElement(screen.getByTestId("canvas-zoom-controls"));
-    // 選ぶ前は見せないが、横軸の端が避ける場所は保つ。
-    expect(screen.getByTestId("note-font-size-controls")).not.toBeVisible();
     expect(
       screen.getByRole("button", { name: "移動を元に戻す" }),
     ).toBeInTheDocument();
@@ -461,7 +392,7 @@ describe("RoomBoardCanvas", () => {
     expect(props.onFitToNotes).toHaveBeenCalledOnce();
   });
 
-  it("3-3にも共通ズーム・履歴操作を表示し、編集不可の文字サイズ操作は出さない", () => {
+  it("3-3にも共通ズーム・履歴操作を表示する", () => {
     const phase = buildPhaseStep(3, 3);
     const { props } = setup({
       phase,
@@ -482,9 +413,6 @@ describe("RoomBoardCanvas", () => {
     expect(
       screen.getByRole("button", { name: "キャンバスを拡大" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("note-font-size-controls"),
-    ).not.toBeInTheDocument();
     // マップもボードの上にあるので、方向キーで視野を動かせる。
     expect(screen.getByTestId("canvas-zoom-controls")).toHaveAttribute(
       "aria-description",

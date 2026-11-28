@@ -3,6 +3,7 @@ import {
   getNoteHeight,
   IDEA_MAP_BASE_DIMENSIONS,
   IDEA_VALUE_FEASIBILITY_MAP_RANGE,
+  NOTE_DEFAULT_FONT_SIZE,
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
@@ -17,6 +18,8 @@ export const IDEA_MAP_AXIS_SIZE = 64;
 export const IDEA_MAP_GRID_GAP = 12;
 const IDEA_MAP_PLANE_INSET = IDEA_MAP_AXIS_SIZE + IDEA_MAP_GRID_GAP + 2;
 export const IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT = 220;
+// 全体表示で縮小しても付箋の本文を読めるよう、画面上で保つ最小の文字の大きさ。
+const IDEA_MAP_NOTE_MIN_SCREEN_FONT_SIZE = 12;
 const AXIS_LABEL_BASE_FONT_SIZE = 48;
 const AXIS_LABEL_MIN_FONT_SIZE = 42;
 const AXIS_LABEL_MAX_FONT_SIZE = 87;
@@ -436,4 +439,19 @@ export function getIdeaValueFeasibilityMapPointFromClientPosition(
       : feasibility,
     value: clamp ? clampIdeaValueFeasibilityMapCoordinate(value) : value,
   };
+}
+
+/**
+ * 2軸マップの付箋の本文の文字の大きさ（ボード上の px）。
+ * 縮小しても画面上12px以上を保つ。どの付箋も同じ大きさにそろえ、
+ * 大きい字の付箋だけが目立たないようにする。
+ */
+export function getIdeaMapNoteBodyFontSize(cameraZoom: number): number {
+  if (!Number.isFinite(cameraZoom) || cameraZoom <= 0) {
+    return NOTE_DEFAULT_FONT_SIZE;
+  }
+  return Math.max(
+    NOTE_DEFAULT_FONT_SIZE,
+    IDEA_MAP_NOTE_MIN_SCREEN_FONT_SIZE / cameraZoom,
+  );
 }

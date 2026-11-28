@@ -899,14 +899,6 @@
     "increaseTitle": "マップを広くする（全員に反映）",
     "currentSize": "現在の広さは{level}段階目です。"
   },
-  "boardNoteFontSize": {
-    "ariaLabel": "選択した付箋の文字サイズ",
-    "ariaDescription": "共有した付箋は全員の表示に反映されます",
-    "decreaseLabel": "付箋の文字を小さく",
-    "decreaseHint": "文字を小さく",
-    "increaseLabel": "付箋の文字を大きく",
-    "increaseHint": "文字を大きく"
-  },
   "boardContext": {
     "decidedQuestion": "決定した問い",
     "decidedChallenge": "決定した課題",
