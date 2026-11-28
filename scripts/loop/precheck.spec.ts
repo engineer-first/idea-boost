@@ -473,6 +473,20 @@ describe("isSelectableProposal: 出して6時間たち、止められていな�
   it("6時間たっていない提案は選ばない", () => {
     expect(isSelectableProposal(proposal([], 5), NOW)).toBe(false);
   });
+  it("古い Issue でも、loop:proposal を付けてから6時間たつまでは選ばない", () => {
+    expect(
+      isSelectableProposal(
+        { ...proposal([], 48), proposedAt: hoursAgo(5) },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      isSelectableProposal(
+        { ...proposal([], 48), proposedAt: hoursAgo(7) },
+        NOW,
+      ),
+    ).toBe(true);
+  });
   it("loop:ready・loop:skip・needs-human・blocked が付いた提案は選ばない", () => {
     for (const label of ["loop:ready", "loop:skip", "needs-human", "blocked"]) {
       expect(isSelectableProposal(proposal([label], 10), NOW)).toBe(false);

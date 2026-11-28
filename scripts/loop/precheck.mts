@@ -324,11 +324,12 @@ export function decideRelease(s: ReleaseState): Decision {
 const PROPOSAL_GRACE_MS = 6 * 3_600_000;
 
 /**
- * replan が選んでよい提案：`loop:proposal` が付き、出してから6時間たち、
+ * replan が選んでよい提案：`loop:proposal` が付き、付けてから6時間たち、
  * 選ばれ済み・止められた・詰まった印が無い。人の反対コメントは replan が読んで判断する。
+ * proposedAt は `loop:proposal` を最後に付けた時刻。取れないときは Issue の作成時刻で数える。
  */
 export function isSelectableProposal(
-  issue: { labels: string[]; createdAt: string },
+  issue: { labels: string[]; createdAt: string; proposedAt?: string },
   now: number,
 ): boolean {
   if (!issue.labels.includes("loop:proposal")) return false;
@@ -338,7 +339,9 @@ export function isSelectableProposal(
     )
   )
     return false;
-  return now - Date.parse(issue.createdAt) >= PROPOSAL_GRACE_MS;
+  return (
+    now - Date.parse(issue.proposedAt ?? issue.createdAt) >= PROPOSAL_GRACE_MS
+  );
 }
 
 export function decideReplan(s: {
@@ -565,26 +568,50 @@ function loopIssues() {
 
 function selectableProposals(now: number): number {
   const xs =
-    ghJson<{ labels: { name: string }[]; createdAt: string }[]>([
-      "issue",
-      "list",
-      "-R",
-      REPO,
-      "--state",
-      "open",
-      "--label",
-      "loop:proposal",
-      "-L",
-      "100",
-      "--json",
-      "labels,createdAt",
-    ]) ?? [];
-  return xs.filter((x) =>
-    isSelectableProposal(
-      { labels: x.labels.map((l) => l.name), createdAt: x.createdAt },
+    ghJson<{ number: number; labels: { name: string }[]; createdAt: string }[]>(
+      [
+        "issue",
+        "list",
+        "-R",
+        REPO,
+        "--state",
+        "open",
+        "--label",
+        "loop:proposal",
+        "-L",
+        "100",
+        "--json",
+        "number,labels,createdAt",
+      ],
+    ) ?? [];
+  return xs.filter((x) => {
+    const issue = {
+      labels: x.labels.map((l) => l.name),
+      createdAt: x.createdAt,
+    };
+    // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない
+    if (!isSelectableProposal(issue, now)) return false;
+    return isSelectableProposal(
+      { ...issue, proposedAt: proposedAt(x.number) },
       now,
-    ),
-  ).length;
+    );
+  }).length;
+}
+
+/** `loop:proposal` を最後に付けた時刻。読めなければ undefined（作成時刻で数える） */
+function proposedAt(issueNumber: number): string | undefined {
+  const at = gh([
+    "api",
+    "--paginate",
+    `repos/${REPO}/issues/${issueNumber}/timeline`,
+    "-q",
+    '.[] | select(.event == "labeled" and .label.name == "loop:proposal") | .created_at',
+  ])
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .at(-1);
+  return at || undefined;
 }
 
 function logComments(title: string): Comment[] {
