@@ -295,7 +295,7 @@ export function ShareCardDialog({
             type="button"
             variant={canShareFiles ? "outline" : "default"}
             className="min-h-12"
-            disabled={!ready}
+            aria-disabled={!ready}
             onClick={saveImage}
           >
             {t("saveImage")}
@@ -304,7 +304,7 @@ export function ShareCardDialog({
             <Button
               type="button"
               className="min-h-12"
-              disabled={!ready}
+              aria-disabled={!ready}
               onClick={() => void share()}
             >
               {t("share")}

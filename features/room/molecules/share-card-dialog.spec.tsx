@@ -62,6 +62,23 @@ describe("共有カード", () => {
     ).toHaveAttribute("src", "blob:share-card.png");
   });
 
+  it("項目を選んで閉じ、開き直すと、どの項目も外れた状態に戻る", async () => {
+    openDialog();
+    fireEvent.click(screen.getByRole("checkbox", { name: "採用したアイデア" }));
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "SNS・チャットで共有" }),
+    );
+
+    expect(
+      screen.getByRole("checkbox", { name: "採用したアイデア" }),
+    ).not.toBeChecked();
+  });
+
   it("選んだ項目だけを、アイデア・問い・課題の順にカードへ載せる", async () => {
     openDialog();
 
@@ -121,7 +138,9 @@ describe("共有カード", () => {
       openDialog();
       fireEvent.click(screen.getByRole("checkbox", { name: "決定した問い" }));
       const save = screen.getByRole("button", { name: "画像を保存" });
-      await waitFor(() => expect(save).toBeEnabled());
+      await waitFor(() =>
+        expect(save).toHaveAttribute("aria-disabled", "false"),
+      );
 
       fireEvent.click(save);
 
@@ -150,7 +169,11 @@ describe("共有カード", () => {
     });
     openDialog();
 
-    fireEvent.click(await screen.findByRole("button", { name: "共有する" }));
+    const shareButton = await screen.findByRole("button", { name: "共有する" });
+    await waitFor(() =>
+      expect(shareButton).toHaveAttribute("aria-disabled", "false"),
+    );
+    fireEvent.click(shareButton);
 
     await waitFor(() => expect(share).toHaveBeenCalledOnce());
     const data = share.mock.calls[0][0] as ShareData;

@@ -397,11 +397,14 @@ export function RoomOutcomeView({
                 {copyPending ? t("copyPending") : t("copy")}
               </Button>
             </div>
-            <ShareCardDialog
-              outcome={outcome}
-              open={shareOpen}
-              onOpenChange={setShareOpen}
-            />
+            {/* 閉じたら部品ごと外し、開き直すたびに「何も載せない」既定から始める。 */}
+            {shareOpen ? (
+              <ShareCardDialog
+                outcome={outcome}
+                open
+                onOpenChange={setShareOpen}
+              />
+            ) : null}
           </section>
         ) : null}
         {downloadStarted && canExport ? (
