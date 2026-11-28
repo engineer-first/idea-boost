@@ -143,6 +143,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          # IndexNow の鍵ファイル（/indexnow-key.txt）にビルド時に埋め込む。秘密ではない。
+          INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
           NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
           NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
 
@@ -198,6 +200,16 @@ jobs:
           install_args: node
           cache: false
       - run: npm ci
+      # 公開の記録より前に送る。記録後は直前の本番がこの commit になり、差分が取れない。
+      # 検索エンジンへの通知が失敗しても、公開の記録と通知は続ける。
+      - name: Notify IndexNow of changed public pages
+        continue-on-error: true
+        run: node scripts/indexnow.mts
+        env:
+          INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
       - name: Record successful production release
         run: node scripts/release-automation.mts actions "$RUN_ID" "$RUN_ATTEMPT" --publish
         env:
