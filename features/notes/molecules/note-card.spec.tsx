@@ -1004,6 +1004,31 @@ describe("NoteCard", () => {
       },
     );
 
+    it("2軸マップで高さを抑えた長い付箋では、抑えた後の高さを添えて投票する", () => {
+      const onVote = vi.fn();
+      const { props } = setup({
+        note: buildNote({ content: "長い本文".repeat(40) }),
+        maxDisplayHeight: 220,
+        bodyFontSize: 12,
+        isSelected: true,
+        canEditNote: false,
+        vote: {
+          phase: 3,
+          displayMode: "voting",
+          selectedKind: "objective",
+          voteRemaining: { subjective: 1, objective: 3 },
+          canVote: true,
+          pendingOperations: [],
+          onVote,
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      fireEvent.keyDown(getNoteSurface(), { key: "Enter" });
+
+      expect(onVote).toHaveBeenCalledWith(props.note.id, "objective", 220);
+    });
+
     it("付箋のホバーでは投票用プレビューを出さない", () => {
       setup({
         vote: {
