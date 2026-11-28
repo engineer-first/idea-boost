@@ -48,6 +48,10 @@
   font-weight: 700;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
+  /* 長いテーマでも語の途中で折り返さず、最後の行を1文字だけにしない
+     （auto-phrase 非対応の環境は pretty だけ効く）。 */
+  word-break: auto-phrase;
+  text-wrap: pretty;
 }
 .editRoomTrigger {
   display: inline-flex;
