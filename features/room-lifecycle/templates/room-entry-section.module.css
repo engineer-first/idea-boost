@@ -72,7 +72,7 @@
   font-weight: 600;
 }
 /* 押せない間は、ほかのボタンと同じく面を外して破線の枠にする（DESIGN.md）。
-   青い面のままだと、テーマが長すぎて押せないときも押せるように見える。 */
+   青い面や淡い面のままだと、押せないときも押せるように見える。参加も同じ。 */
 .primaryAction:disabled,
 .create button[type="submit"]:disabled {
   border: 1px dashed var(--ib-color-line-strong);
@@ -144,8 +144,8 @@
   font-weight: 600;
 }
 .joinAction:disabled {
-  border-color: var(--ib-color-line);
-  background: var(--ib-color-surface-muted);
+  border: 1px dashed var(--ib-color-line-strong);
+  background: var(--background);
   color: var(--ib-color-muted);
   opacity: 1;
 }

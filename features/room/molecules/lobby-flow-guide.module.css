@@ -172,6 +172,7 @@
    （auto-phrase 非対応の環境は pretty だけ効く）。 */
 .name,
 .action {
+  overflow-wrap: anywhere;
   word-break: auto-phrase;
   text-wrap: pretty;
 }
