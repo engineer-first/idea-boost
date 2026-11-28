@@ -1,18 +1,16 @@
 import type { AppLocale } from "@/lib/i18n/locale";
 import { brainstormingGuide } from "./guide-brainstorming";
+import { brainstormingGuideEn } from "./guide-brainstorming.en";
 import { designSprintGuide } from "./guide-design-sprint";
-import {
-  brainstormingGuideEn,
-  designSprintGuideEn,
-  hackathonIdeaGuideEn,
-  howMightWeGuideEn,
-  ideaVotingGuideEn,
-} from "./guide-en";
+import { designSprintGuideEn } from "./guide-design-sprint.en";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
+import { hackathonIdeaGuideEn } from "./guide-hackathon-idea.en";
 import { hackathonThemeExamplesGuide } from "./guide-hackathon-theme-examples";
 import { howMightWeGuide } from "./guide-how-might-we";
+import { howMightWeGuideEn } from "./guide-how-might-we.en";
 import { ideaThemeExamplesGuide } from "./guide-idea-theme-examples";
 import { ideaVotingGuide } from "./guide-idea-voting";
+import { ideaVotingGuideEn } from "./guide-idea-voting.en";
 import { brainstormingToolsGuide } from "./guide-online-brainstorming-tools";
 import { onlineIcebreakerGuide } from "./guide-online-icebreaker";
 import type { Guide } from "./guide-types";
