@@ -1,3 +1,4 @@
+import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { RoomPhase } from "@/contracts/phase";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 
@@ -119,20 +120,17 @@ export function dotVoteStickerTooltip(
 
 // キーボードで貼るシールは指す位置が無いので、付箋の中央から順に、
 // すでに貼られたシールと重ならない位置を選ぶ。座標は付箋内の相対値（0〜1）。
-// 距離は付箋の最小の大きさ（200×150px）と、付箋の上のシールの直径（28px）で測る。
-const STICKER_NOTE_WIDTH_PX = 200;
-const STICKER_NOTE_HEIGHT_PX = 150;
+// 距離は付箋の最小の大きさ（NOTE_WIDTH×NOTE_HEIGHT）と、付箋の上のシールの直径
+// （DotVoteSticker の size-7 = 28px）で測る。横の候補は30px間隔で、並べたシールに
+// 少しすき間が空く。
 const STICKER_DIAMETER_PX = 28;
-const KEYBOARD_STICKER_XS = [0.5, 0.64, 0.36, 0.78, 0.22] as const;
+const KEYBOARD_STICKER_XS = [0.5, 0.65, 0.35, 0.8, 0.2] as const;
 const KEYBOARD_STICKER_YS = [0.5, 0.72, 0.28] as const;
 
 type StickerPoint = { x: number; y: number };
 
 function stickerDistancePx(a: StickerPoint, b: StickerPoint): number {
-  return Math.hypot(
-    (a.x - b.x) * STICKER_NOTE_WIDTH_PX,
-    (a.y - b.y) * STICKER_NOTE_HEIGHT_PX,
-  );
+  return Math.hypot((a.x - b.x) * NOTE_WIDTH, (a.y - b.y) * NOTE_HEIGHT);
 }
 
 export function keyboardVoteStickerPosition(
