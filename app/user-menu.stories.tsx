@@ -33,7 +33,9 @@ export const GuestMenuOpen: Story = {
   args: { sessionKind: "guest" },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "ユーザーメニュー" }),
+      within(canvasElement).getByRole("button", {
+        name: "はな ユーザーメニュー",
+      }),
     );
   },
 };
@@ -55,7 +57,7 @@ export const GuestRemovalConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(
-      body.getByRole("button", { name: "ユーザーメニュー" }),
+      body.getByRole("button", { name: "はな ユーザーメニュー" }),
     );
     await userEvent.click(
       body.getByRole("button", { name: "このブラウザから本人情報を消す" }),

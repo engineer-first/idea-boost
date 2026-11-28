@@ -96,13 +96,14 @@ describe("AppHeader", () => {
     expect(icon).toHaveAttribute("alt", "");
   });
 
-  it("ユーザー名をメニューのボタン内に表示する", async () => {
+  it("ユーザー名をメニューのボタン内に表示し、読み上げ名も見えている名前から始める", async () => {
     await renderHeader(<AppHeader userName="田中太郎" />);
     expect(screen.getByTestId("app-header-user-name")).toHaveTextContent(
       "田中太郎",
     );
+    // 音声入力で見えている名前を言っても押せるよう、読み上げ名に表示名を含める（WCAG 2.5.3）。
     expect(
-      screen.getByRole("button", { name: "ユーザーメニュー" }),
+      screen.getByRole("button", { name: "田中太郎 ユーザーメニュー" }),
     ).toHaveTextContent("田中太郎");
   });
 
@@ -116,6 +117,10 @@ describe("AppHeader", () => {
     expect(
       screen.queryByTestId("app-header-user-name"),
     ).not.toBeInTheDocument();
+    // アイコンだけのときは、メニューであることだけを読み上げる。
+    expect(
+      screen.getByRole("button", { name: "ユーザーメニュー" }),
+    ).toBeInTheDocument();
   });
 
   it("進行中のルームボードでは共通ヘッダーを表示しない", async () => {
@@ -176,7 +181,9 @@ it("ログアウト送信時にブラウザの候補を消す", async () => {
   rememberLastRoom(userId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   navigationMocks.pathname = "/home";
   await renderHeader(<AppHeader userName="田中" />);
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "田中 ユーザーメニュー" }),
+  );
   const form = screen
     .getByRole("button", { name: "ログアウト" })
     .closest("form");
@@ -192,10 +199,13 @@ it("控えめなユーザーメニューから表示名の変更を開ける", a
       currentUserId="11111111-1111-4111-8111-111111111111"
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }), {
-    button: 0,
-    ctrlKey: false,
-  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+    {
+      button: 0,
+      ctrlKey: false,
+    },
+  );
   expect(
     await screen.findByRole("button", { name: "表示名を変更" }),
   ).toBeInTheDocument();
@@ -219,7 +229,9 @@ it("UserMenuのログアウトは渡されたアクションを呼ぶ", async ()
       signOutAction={signOutAction}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
   await waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
 });
@@ -240,7 +252,9 @@ it.each(
   async ({ pathname, sessionKind, lastItem }) => {
     navigationMocks.pathname = pathname;
     await renderHeader(<AppHeader userName="はな" sessionKind={sessionKind} />);
-    const trigger = screen.getByRole("button", { name: "ユーザーメニュー" });
+    const trigger = screen.getByRole("button", {
+      name: "はな ユーザーメニュー",
+    });
     expect(trigger).toHaveTextContent("はな");
     expect(trigger.tagName).toBe("BUTTON");
     expect(trigger).not.toBeDisabled();
@@ -277,7 +291,9 @@ it("ホームで表示名変更を選ぶと保存済みの名前を編集でき�
       currentUserId="11111111-1111-4111-8111-111111111111"
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+  );
   fireEvent.click(await screen.findByRole("button", { name: "表示名を変更" }));
   expect(
     await screen.findByRole("dialog", { name: "表示名を変更" }),
@@ -294,18 +310,20 @@ it("メニューを開いてから別画面へ移動し、ホームへ戻って�
     currentUserId: "11111111-1111-4111-8111-111111111111",
   };
   const { rerender } = await renderHeader(<AppHeader {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+  );
   await screen.findByRole("button", { name: "表示名を変更" });
   navigationMocks.pathname =
     "/rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/start";
   rerender(<AppHeader {...props} />);
   expect(
-    screen.getByRole("button", { name: "ユーザーメニュー" }),
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
   ).toHaveAttribute("aria-expanded", "false");
   navigationMocks.pathname = "/home";
   rerender(<AppHeader {...props} />);
   expect(
-    screen.getByRole("button", { name: "ユーザーメニュー" }),
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "表示名を変更" }),
@@ -315,7 +333,9 @@ it("メニューを開いてから別画面へ移動し、ホームへ戻って�
 it("ホームのユーザーメニューから説明ページを開ける", async () => {
   navigationMocks.pathname = "/home";
   await renderHeader(<AppHeader userName="はな" />);
-  fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+  );
   expect(
     await screen.findByRole("link", { name: "Idea Boostについて" }),
   ).toHaveAttribute("href", "/about");
@@ -342,9 +362,11 @@ describe("本人情報の削除確認", () => {
         screen.queryByRole("button", { name: "ログアウト" }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "ユーザーメニュー" }),
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       ).toHaveTextContent("はな");
-      fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+      );
       const removal = screen.getByRole("button", {
         name: "このブラウザから本人情報を消す",
       });
@@ -375,9 +397,11 @@ describe("本人情報の削除確認", () => {
         screen.queryByRole("button", { name: "ログアウト" }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "ユーザーメニュー" }),
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       ).toHaveTextContent("はな");
-      fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+      );
       const removal = screen.getByRole("button", {
         name: "このブラウザから本人情報を消す",
       });
@@ -393,7 +417,7 @@ describe("本人情報の削除確認", () => {
       expect(signOut).not.toHaveBeenCalled();
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: "ユーザーメニュー" }),
+          screen.getByRole("button", { name: "はな ユーザーメニュー" }),
         ).toHaveFocus(),
       );
     },
@@ -412,9 +436,11 @@ describe("本人情報の削除確認", () => {
         }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "ユーザーメニュー" }),
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       ).toHaveTextContent("はな");
-      fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+      );
       fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
       await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
