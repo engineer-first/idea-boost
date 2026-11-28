@@ -24,18 +24,29 @@ export function parseSitemap(xml: string): string[] {
 
 const GUIDE_FILE = /^features\/landing\/logic\/guide-([a-z0-9-]+)\.ts$/;
 const SHARED_GUIDE_FILES = ["content", "metadata", "types"];
+/** 公開ページの中身に効かないファイル。 */
+const IGNORED = [
+  /\.(spec|stories)\.[cm]?tsx?$/,
+  /^features\/landing\/logic\/landing-llms-text\.ts$/,
+];
+/**
+ * LP だけに効くファイル。解説の「始める」ボタンの文言も landing.json から来るが、
+ * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
+ */
 const LANDING_ONLY = [
   /^messages\/[^/]+\/landing\.json$/,
   /^app\/page\.tsx$/,
-  /^app\/en\//,
+  /^app\/en\/page\.tsx$/,
   /^public\/landing\//,
+  /^features\/landing\/molecules\/landing-[^/]+\.tsx$/,
+  /^features\/landing\/logic\/landing-(board-copy|outcomes)\.ts$/,
 ];
 /** LP と解説の両方の見た目・中身に効くファイル。 */
 const ALL_PAGES = [
   /^features\/landing\//,
   /^app\/guides\//,
   /^app\/(layout\.tsx|globals\.css|design-tokens\.css)$/,
-  /^lib\/share-image\.ts$/,
+  /^lib\/(share-image|paper-shadow)\.ts$/,
 ];
 
 /**
@@ -47,7 +58,7 @@ export function changedUrls(
   sitemapUrls: readonly string[],
 ): string[] {
   const sources = files.filter(
-    (file) => !/\.(spec|stories)\.[cm]?tsx?$/.test(file),
+    (file) => !IGNORED.some((pattern) => pattern.test(file)),
   );
   let landing = false;
   let all = false;
@@ -89,8 +100,11 @@ export async function runIndexNow(
     .origin;
   const keyLocation = `${origin}${INDEXNOW_KEY_PATH}`;
   const published = await readText(deps.fetch, keyLocation);
+  // 鍵ファイルが壊れたまま気付かれないよう、送らずに失敗にする（記録ジョブは続く）。
   if (published?.trim() !== key)
-    return `IndexNow：本番の鍵ファイル（${keyLocation}）が INDEXNOW_KEY と一致しないため送りませんでした。`;
+    throw new Error(
+      `本番の鍵ファイル（${keyLocation}）が INDEXNOW_KEY と一致しないため、IndexNow に送りませんでした。`,
+    );
 
   const previous = await deps.previousCommit(commit);
   const files =

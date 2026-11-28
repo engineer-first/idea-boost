@@ -1,5 +1,5 @@
 // IndexNow の鍵ファイル（scripts/indexnow.mts が keyLocation で示す）。
-// 鍵は秘密ではないので Actions variables の INDEXNOW_KEY に置き、ビルド時に埋め込む。
+// 鍵は秘密ではないので Actions variables の INDEXNOW_KEY に置き、next.config.ts の env でビルド時に埋め込む。
 export const dynamic = "force-static";
 
 export function GET(): Response {

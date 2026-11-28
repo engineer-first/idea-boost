@@ -48,10 +48,24 @@ describe("変わった URL を選ぶ", () => {
     ]);
   });
 
+  it("LP だけの部品や英語の LP を変えたら、LP だけを送る", () => {
+    for (const file of [
+      "features/landing/molecules/landing-hero-section.tsx",
+      "features/landing/logic/landing-outcomes.ts",
+      "app/en/page.tsx",
+    ])
+      expect(changedUrls([file], SITEMAP_URLS)).toEqual([
+        `${ORIGIN}/`,
+        `${ORIGIN}/en`,
+      ]);
+  });
+
   it("LP と解説で共有する部品や全体のレイアウトを変えたら、全部を送る", () => {
     for (const file of [
       "features/landing/molecules/guide-article-view.tsx",
+      "features/landing/molecules/landing.module.css",
       "features/landing/logic/landing-styles.ts",
+      "lib/paper-shadow.ts",
       "app/layout.tsx",
     ])
       expect(changedUrls([file], SITEMAP_URLS)).toEqual(SITEMAP_URLS);
@@ -66,6 +80,8 @@ describe("変わった URL を選ぶ", () => {
           "features/landing/logic/guide-content.spec.ts",
           "features/landing/molecules/landing-view.stories.tsx",
           "docs/prd.md",
+          "app/en/about/page.tsx",
+          "features/landing/logic/landing-llms-text.ts",
         ],
         SITEMAP_URLS,
       ),
@@ -138,13 +154,11 @@ describe("リリース後に送る", () => {
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
-  it("本番の鍵ファイルが設定と違えば送らない（403 で無効になる送信をしない）", async () => {
+  it("本番の鍵ファイルが設定と違えば、送らずに失敗を知らせる（403 で無効になる送信をしない）", async () => {
     const d = deps();
-    const output = await runIndexNow(
-      { ...env, INDEXNOW_KEY: "other-key-123" },
-      d,
-    );
-    expect(output).toContain("鍵ファイル");
+    await expect(
+      runIndexNow({ ...env, INDEXNOW_KEY: "other-key-123" }, d),
+    ).rejects.toThrow("鍵ファイル");
     expect(
       vi
         .mocked(d.fetch)
