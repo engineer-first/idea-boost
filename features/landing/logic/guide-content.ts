@@ -1,9 +1,9 @@
 import { brainstormingGuide } from "./guide-brainstorming";
-import { brainstormingToolsGuide } from "./guide-brainstorming-tools";
 import { designSprintGuide } from "./guide-design-sprint";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
 import { howMightWeGuide } from "./guide-how-might-we";
 import { ideaVotingGuide } from "./guide-idea-voting";
+import { brainstormingToolsGuide } from "./guide-online-brainstorming-tools";
 import type { Guide } from "./guide-types";
 
 /** 公開している解説ページ。一覧・サイトマップ・llms.txt はこの順に並べる。 */
