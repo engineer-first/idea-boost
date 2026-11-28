@@ -501,7 +501,8 @@
     "question": "決定した問い",
     "nextSteps": "次に試すこと",
     "nextStepsDescription": "誰の、どんな場面を確かめたい？ 簡単な画面を描き、その人に見せて確かめてみよう。",
-    "save": "成果を保存する",
+    "save": "成果を保存・共有する",
+    "share": "SNS・チャットで共有",
     "pngPending": "PNGを生成中…",
     "saved": "保存済み",
     "savePng": "PNGで保存",
@@ -518,6 +519,25 @@
     "backHome": "ホームへ戻る",
     "retention": "完了したルームは、ホームの「過去の成果を見る」から見返せます。保存期限は完了から180日間です。",
     "feedback": "フィードバック"
+  },
+  "shareCard": {
+    "title": "共有カードを作る",
+    "items": "カードに載せる内容",
+    "itemsNote": "選んだ内容だけを載せます。名前・ルーム名は載せません。",
+    "preview": "プレビュー",
+    "previewAlt": "共有カードのプレビュー",
+    "postText": "投稿文",
+    "headline": "いいアイデアが出た！",
+    "tagline": "使われるアイデアの、見つけ方。",
+    "post": "いいアイデアが出た！ Idea Boost で見つけました。\n{url}",
+    "copyPost": "投稿文をコピー",
+    "copied": "投稿文をコピーしました。",
+    "copyFailed": "コピーできませんでした。投稿文を選んでコピーしてください。",
+    "saveImage": "画像を保存",
+    "saveStarted": "画像の保存を始めました。",
+    "imageFailed": "画像を作れませんでした。もう一度試してください。",
+    "share": "共有する",
+    "shareFailed": "共有できませんでした。画像を保存して投稿してください。"
   },
   "outcomeReflection": {
     "sectionTitle": {
