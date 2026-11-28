@@ -257,6 +257,11 @@ export function useCanvasCamera({
 
       const zoom = clampCanvasZoom(requestedZoom, baseZoom);
 
+      // 追従先も明示的なカメラ位置として扱う。最初の付箋が届いたときの
+      // 初期フィットで、発表者の視点から外れないようにする。
+      hasFitRef.current = true;
+      hasDefaultedRef.current = true;
+
       followTargetRef.current = {
         x: centerScreen.x - center.x * zoom,
         y: centerScreen.y - center.y * zoom,
