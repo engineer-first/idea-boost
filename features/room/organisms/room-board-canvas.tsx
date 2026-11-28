@@ -859,6 +859,16 @@ export function RoomBoardCanvas({
       dragGhost.note.content,
       dragGhost.note.fontSize,
     );
+    const ghostDisplayHeight = Math.min(
+      IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
+      ghostHeight,
+    );
+    const ghostLineHeight = Math.ceil(ghostFontSize * 1.5);
+    // 影は票の欄を持たないので、上下の p-2 だけを除いた高さに収める。
+    const ghostLines = Math.max(
+      1,
+      Math.floor((ghostDisplayHeight - 16) / ghostLineHeight),
+    );
     const position = getIdeaMapWorldNotePosition(
       { value: dragGhost.y, feasibility: dragGhost.x },
       ghostHeight,
@@ -870,16 +880,20 @@ export function RoomBoardCanvas({
         testId="idea-map-drag-ghost"
         isLifted
         color={dragGhost.note.color}
-        height={Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, ghostHeight)}
+        height={ghostDisplayHeight}
         className="pointer-events-none absolute"
         style={{ ...position, zIndex: TEMPORARY_FRONT_Z_INDEX }}
       >
         <p
-          className="min-h-0 flex-1 overflow-hidden p-2"
+          className="min-h-0 overflow-hidden whitespace-pre-wrap break-words p-2"
           style={{
             color: NOTE_COLOR_STYLES[dragGhost.note.color].foregroundColor,
             fontSize: `${ghostFontSize}px`,
-            lineHeight: `${Math.ceil(ghostFontSize * 1.5)}px`,
+            lineHeight: `${ghostLineHeight}px`,
+            // 置いた後の付箋と同じく、行の途中で切らずに「…」で省く。
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: ghostLines,
           }}
         >
           {dragGhost.note.content || canvasMessages("notePlaceholder")}

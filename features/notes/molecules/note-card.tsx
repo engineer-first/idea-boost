@@ -1264,7 +1264,13 @@ export function NoteCard({
             setIsEditing(false);
           }
         }}
-        className={`min-h-0 flex-1 resize-none overflow-y-hidden bg-transparent px-2 pt-2 outline-none ${
+        // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ
+        // 入りきらない行へスクロールでき、入力中の行が隠れないようにする。
+        className={`min-h-0 flex-1 resize-none ${
+          bodyFontSize !== undefined && isEditing
+            ? "overflow-y-auto"
+            : "overflow-y-hidden"
+        } bg-transparent px-2 pt-2 outline-none ${
           vote.displayMode === "result" ? "pb-2" : "pb-12"
         } ${isEditing ? "" : "pointer-events-none select-none"} ${
           clampedBodyLines === null ? "text-foreground" : "text-transparent"

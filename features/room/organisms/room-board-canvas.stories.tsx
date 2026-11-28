@@ -794,6 +794,22 @@ export const IdeaMapConcentratedNotes: Story = {
   decorators: IDEA_MAP_VIEWPORT,
 };
 
+// 全体表示で縮小しても、長い本文を画面上12pxで読み、入りきらない分は「…」で省く。
+export const IdeaMapLongNotesZoomedOut: Story = {
+  name: "2軸マップ / 縮小した全体表示で長い本文を読む",
+  args: {
+    phase: buildPhaseStep(4, 3),
+    permissions: getBoardPermissions(buildPhaseStep(4, 3)),
+    notes: buildIdeaMapPreviewNotes(12, "spread").map((note, index) => ({
+      ...note,
+      content: `${index + 1}. 空き時間カレンダー共有：友達と予定を合わせて、授業の合間に一緒に勉強できる`,
+    })),
+    ideaMapSizeLevel: 0,
+    camera: { ...ideaMapStoryCamera(0), zoom: 0.5 },
+  },
+  decorators: IDEA_MAP_VIEWPORT,
+};
+
 export const HostCanResizeIdeaMap: Story = {
   name: "2軸マップ / 操作中の参加者が広さを調整",
   args: {
@@ -880,7 +896,7 @@ function NoteReadingPreview({ args }: { args: RoomBoardCanvasStoryProps }) {
 
 export const InteractiveNoteReading: Story = {
   args: {
-    notes: [buildNote({ content: "読む本文", x: 800, y: 500 })],
+    notes: [buildNote({ content: "読む本文", fontSize: 16, x: 800, y: 500 })],
     phase: STEP_1_2,
     permissions: getBoardPermissions(STEP_1_2),
   },

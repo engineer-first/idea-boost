@@ -204,6 +204,24 @@ describe("NoteCard", () => {
     expect(body.style.webkitLineClamp).toBe(String(lines));
   });
 
+  it("本文の文字の大きさを指定したまま編集を始めたら、省いた本文を外し、入りきらない行へスクロールできる", () => {
+    const content = "長い本文".repeat(40);
+    setup({
+      isSelected: true,
+      note: buildNote({ content, fontSize: 16 }),
+      bodyFontSize: 24,
+    });
+    clickNote();
+
+    expect(
+      screen.queryByTestId("note-card-clamped-body"),
+    ).not.toBeInTheDocument();
+    const textbox = screen.getByRole("textbox");
+    expect(textbox).toHaveClass("text-foreground");
+    expect(textbox).toHaveClass("overflow-y-auto");
+    expect(textbox).not.toHaveClass("overflow-y-hidden");
+  });
+
   it("本文の文字の大きさの指定が無ければ、省いた本文を重ねない", () => {
     setup({ note: buildNote({ content: "短文" }) });
     expect(

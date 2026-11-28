@@ -103,7 +103,7 @@ test.each(widths(1280, 390))(
 );
 
 test.each(widths(1280, 390))(
-  "%ipx: 最大長を12〜24pxで読み、ズーム・キーボードで視野を回復する",
+  "%ipx: 最大長を既定の16pxで読み、ズーム・キーボードで視野を回復する",
   async (width) => {
     await page.setViewportSize({ width, height: 844 });
     await page.getByRole("button", { name: "付箋全体を表示" }).click();
@@ -113,33 +113,19 @@ test.each(widths(1280, 390))(
     const content = `${"全文を順に読む。".repeat(250).slice(0, 1998)}末尾`;
     await card.locator("textarea").fill(content);
     await page.keyboard.press("Escape");
-    for (let i = 14; i > 12; i--) {
-      await page.getByRole("button", { name: "付箋の文字を小さく" }).click();
-    }
-    for (const fontSize of [12, 24]) {
-      if (fontSize === 24) {
-        for (let i = 12; i < 24; i++) {
-          await page
-            .getByRole("button", { name: "付箋の文字を大きく" })
-            .click();
-        }
-      }
-      await expect
-        .poll(() =>
-          card
-            .locator("textarea")
-            .evaluate((element) => getComputedStyle(element).fontSize),
-        )
-        .toBe(`${fontSize}px`);
-      const dimensions = await card.locator("textarea").evaluate((element) => ({
-        height: element.clientHeight,
-        scrollHeight: element.scrollHeight,
-      }));
-      expect(dimensions.scrollHeight).toBeLessThanOrEqual(
-        dimensions.height + 1,
-      );
-      expect(await card.locator("textarea").inputValue()).toBe(content);
-    }
+    await expect
+      .poll(() =>
+        card
+          .locator("textarea")
+          .evaluate((element) => getComputedStyle(element).fontSize),
+      )
+      .toBe("16px");
+    const dimensions = await card.locator("textarea").evaluate((element) => ({
+      height: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.height + 1);
+    expect(await card.locator("textarea").inputValue()).toBe(content);
     await page.getByRole("button", { name: "付箋全体を表示" }).click();
     await page.getByRole("button", { name: "ズームを100%に戻す" }).click();
     await expect

@@ -357,6 +357,13 @@ describe("getIdeaMapNoteBodyFontSize", () => {
     expect(getIdeaMapNoteBodyFontSize(2)).toBe(16);
   });
 
+  it("強く縮小しても、最小の枠（150px）に本文が1行は収まる大きさで止める", () => {
+    // 本文に使える高さは 150 − 上8px − 下48px = 94px。行の高さは文字の1.5倍。
+    const fontSize = getIdeaMapNoteBodyFontSize(0.05);
+    expect(Math.ceil(fontSize * 1.5)).toBeLessThanOrEqual(94);
+    expect(getIdeaMapNoteBodyFontSize(0.01)).toBe(fontSize);
+  });
+
   it("壊れた倍率では既定の16pxにする", () => {
     expect(getIdeaMapNoteBodyFontSize(0)).toBe(16);
     expect(getIdeaMapNoteBodyFontSize(Number.NaN)).toBe(16);
