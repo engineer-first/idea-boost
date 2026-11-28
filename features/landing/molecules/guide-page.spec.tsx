@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 it("フッターから解説の一覧・保存とプライバシー・お問い合わせへ進める", () => {
   render(
-    <GuidePage>
+    <GuidePage locale="ja">
       <p>本文</p>
     </GuidePage>,
   );

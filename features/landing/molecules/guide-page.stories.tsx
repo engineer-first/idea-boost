@@ -13,6 +13,8 @@ const meta = {
     ),
   ],
   args: {
+    locale: "ja",
+    alternateHref: "/en/guides",
     children: (
       <p className="text-base leading-8">
         解説ページの本文がこの幅に入ります。
@@ -23,3 +25,7 @@ const meta = {
 export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
+
+export const English: StoryObj<typeof meta> = {
+  args: { locale: "en", alternateHref: "/guides" },
+};

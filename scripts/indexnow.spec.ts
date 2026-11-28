@@ -18,6 +18,8 @@ const SITEMAP_URLS = [
   `${ORIGIN}/guides`,
   `${ORIGIN}/guides/hackathon-idea`,
   `${ORIGIN}/guides/idea-voting`,
+  `${ORIGIN}/en/guides`,
+  `${ORIGIN}/en/guides/idea-voting`,
 ];
 const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -39,6 +41,21 @@ describe("変わった URL を選ぶ", () => {
         SITEMAP_URLS,
       ),
     ).toEqual([`${ORIGIN}/guides`, `${ORIGIN}/guides/idea-voting`]);
+  });
+
+  it("英語の解説の本文を変えたら、その英語の解説と英語の一覧だけを送る", () => {
+    expect(
+      changedUrls(
+        ["features/landing/logic/guide-idea-voting.en.ts"],
+        SITEMAP_URLS,
+      ),
+    ).toEqual([`${ORIGIN}/en/guides`, `${ORIGIN}/en/guides/idea-voting`]);
+  });
+
+  it("英語の解説の画面を変えたら、全ページを送る", () => {
+    expect(
+      changedUrls(["app/en/guides/[slug]/page.tsx"], SITEMAP_URLS),
+    ).toEqual(SITEMAP_URLS);
   });
 
   it("LP の文言を変えたら、日本語と英語の LP を送る", () => {
@@ -119,7 +136,7 @@ describe("変わった URL を選ぶ", () => {
     );
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
-      const slug = name.slice("guide-".length, -".ts".length);
+      const slug = name.slice("guide-".length).replace(/(\.en)?\.ts$/, "");
       expect(readFileSync(`${dir}/${name}`, "utf8")).toContain(
         `slug: "${slug}"`,
       );

@@ -22,7 +22,8 @@ export function parseSitemap(xml: string): string[] {
   );
 }
 
-const GUIDE_FILE = /^features\/landing\/logic\/guide-([a-z0-9-]+)\.ts$/;
+/** 解説の本文。日本語は guide-<slug>.ts、英語は guide-<slug>.en.ts。 */
+const GUIDE_FILE = /^features\/landing\/logic\/guide-([a-z0-9-]+?)(\.en)?\.ts$/;
 const SHARED_GUIDE_FILES = ["content", "metadata", "types"];
 /** 公開ページの中身に効かないファイル。 */
 const IGNORED = [
@@ -48,14 +49,14 @@ const LANDING_ONLY = [
 /** LP と解説の両方の見た目・中身に効くファイル。 */
 const ALL_PAGES = [
   /^features\/landing\//,
-  /^app\/guides\//,
+  /^app\/(en\/)?guides\//,
   /^app\/(layout\.tsx|globals\.css|design-tokens\.css)$/,
   /^lib\/(share-image|paper-shadow)\.ts$/,
 ];
 
 /**
  * 変わったファイルから、内容が変わった公開ページの URL を選ぶ。送る候補はサイトマップの URL だけ。
- * 解説の本文（guide-<slug>.ts）はその解説と一覧に、LP の文言は LP に、共有の部品は全ページに効く。
+ * 解説の本文（guide-<slug>.ts・英語は guide-<slug>.en.ts）は同じ言語のその解説と一覧に、LP の文言は LP に、共有の部品は全ページに効く。
  */
 export function changedUrls(
   files: readonly string[],
@@ -68,8 +69,9 @@ export function changedUrls(
   let all = false;
   const guides = new Set<string>();
   for (const file of sources) {
-    const guide = GUIDE_FILE.exec(file)?.[1];
-    if (guide && !SHARED_GUIDE_FILES.includes(guide)) guides.add(guide);
+    const [, guide, en] = GUIDE_FILE.exec(file) ?? [];
+    if (guide && !SHARED_GUIDE_FILES.includes(guide))
+      guides.add(`${en ? "/en" : ""}/guides/${guide}`);
     else if (SHARED_LANDING_PARTS.some((pattern) => pattern.test(file)))
       all = true;
     else if (LANDING_ONLY.some((pattern) => pattern.test(file))) landing = true;
@@ -79,9 +81,9 @@ export function changedUrls(
     if (all) return true;
     const path = new URL(url).pathname.replace(/\/$/, "");
     if (path === "" || path === "/en") return landing;
-    if (path === "/guides") return guides.size > 0;
-    const slug = /^\/guides\/([^/]+)$/.exec(path)?.[1];
-    return slug !== undefined && guides.has(slug);
+    if (path === "/guides" || path === "/en/guides")
+      return [...guides].some((guide) => guide.startsWith(`${path}/`));
+    return guides.has(path);
   });
 }
 

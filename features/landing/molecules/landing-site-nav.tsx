@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { GUIDES_PATH } from "../logic/guide-metadata";
+import { GUIDES_PATHS } from "../logic/guide-metadata";
 import { getLandingContent } from "../logic/landing-content";
 import { LANDING_CONTACT_URL } from "../logic/landing-copy";
 import { landingLinkClass } from "../logic/landing-styles";
@@ -15,7 +15,11 @@ export function LandingSiteNav({ locale }: { locale: AppLocale }) {
     <nav aria-label={copy.footerNav}>
       <ul className="flex flex-wrap gap-x-8 gap-y-2">
         <li>
-          <Link href={GUIDES_PATH} hrefLang="ja" className={landingLinkClass}>
+          <Link
+            href={GUIDES_PATHS[locale]}
+            hrefLang={locale}
+            className={landingLinkClass}
+          >
             {copy.guides}
           </Link>
         </li>

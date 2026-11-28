@@ -88,3 +88,17 @@ it("フッターから解説の一覧へ進める", () => {
     screen.getByRole("link", { name: "アイデア出しのガイド" }),
   ).toHaveAttribute("href", "/guides");
 });
+
+it("英語の LP のフッターからは英語の解説の一覧へ進める", () => {
+  render(
+    <LandingView
+      locale="en"
+      isLoggedIn={false}
+      entry={getLandingEntry(false, undefined, "en")}
+    />,
+  );
+  expect(screen.getByRole("link", { name: "Ideation guides" })).toHaveAttribute(
+    "href",
+    "/en/guides",
+  );
+});

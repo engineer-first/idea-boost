@@ -12,7 +12,10 @@ const meta = {
       </div>
     ),
   ],
+  args: { locale: "ja" },
 } satisfies Meta<typeof GuideIndexView>;
 export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
+
+export const English: StoryObj<typeof meta> = { args: { locale: "en" } };

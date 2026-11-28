@@ -5,11 +5,11 @@ import { GuideArticleView } from "./guide-article-view";
 
 afterEach(cleanup);
 
-const guide = getGuide("hackathon-idea");
+const guide = getGuide("hackathon-idea", "ja");
 if (!guide) throw new Error("hackathon-idea がない");
 
 it("見出し・要約・各節・よくある質問・出典を本文に出す", () => {
-  render(<GuideArticleView guide={guide} />);
+  render(<GuideArticleView guide={guide} locale="ja" />);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
     guide.heading,
   );
@@ -28,13 +28,13 @@ it("見出し・要約・各節・よくある質問・出典を本文に出す"
 });
 
 it("読み終えた人が、ログインを経てホームへ進み無料で始められる", () => {
-  render(<GuideArticleView guide={guide} />);
+  render(<GuideArticleView guide={guide} locale="ja" />);
   const start = screen.getByRole("link", { name: "無料で始める" });
   expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
 });
 
 it("パンくずで LP と解説の一覧へ戻れる", () => {
-  render(<GuideArticleView guide={guide} />);
+  render(<GuideArticleView guide={guide} locale="ja" />);
   const nav = screen.getByRole("navigation", { name: "パンくずリスト" });
   expect(within(nav).getByRole("link", { name: "Idea Boost" })).toHaveAttribute(
     "href",
@@ -46,7 +46,7 @@ it("パンくずで LP と解説の一覧へ戻れる", () => {
 });
 
 it("検索エンジンと AI 向けに記事の構造化データを埋め込む", () => {
-  const { container } = render(<GuideArticleView guide={guide} />);
+  const { container } = render(<GuideArticleView guide={guide} locale="ja" />);
   const script = container.querySelector('script[type="application/ld+json"]');
   expect(JSON.parse(script?.textContent ?? "{}")["@graph"]).toEqual(
     expect.arrayContaining([expect.objectContaining({ "@type": "Article" })]),

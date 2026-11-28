@@ -13,7 +13,10 @@ export const ABOUT_PATHS: Record<AppLocale, string> = {
 
 /** 本番の origin。検索エンジン・SNS・AI へ渡す絶対 URL の基準にする。 */
 export const SITE_ORIGIN = "https://ideaboost.dev";
-const OG_LOCALES: Record<AppLocale, string> = { ja: "ja_JP", en: "en_US" };
+export const OG_LOCALES: Record<AppLocale, string> = {
+  ja: "ja_JP",
+  en: "en_US",
+};
 
 /** 言語ごとの LP の絶対 URL。 */
 export function landingUrl(locale: AppLocale): string {

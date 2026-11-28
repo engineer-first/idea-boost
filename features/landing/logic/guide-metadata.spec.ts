@@ -9,15 +9,15 @@ import {
   guideUrl,
 } from "./guide-metadata";
 
-const guide = getGuide("hackathon-idea");
+const guide = getGuide("hackathon-idea", "ja");
 if (!guide) throw new Error("hackathon-idea がない");
 
 it("解説ページは検索に出し、自身の URL を正とする", () => {
-  const metadata = getGuideMetadata(guide);
+  const metadata = getGuideMetadata(guide, "ja");
   expect(metadata.title).toBe(guide.title);
   expect(metadata.description).toBe(guide.description);
   expect(metadata.robots).toEqual({ index: true, follow: true });
-  expect(metadata.alternates).toEqual({
+  expect(metadata.alternates).toMatchObject({
     canonical: "https://ideaboost.dev/guides/hackathon-idea",
   });
   expect(metadata.openGraph).toMatchObject({
@@ -27,16 +27,27 @@ it("解説ページは検索に出し、自身の URL を正とする", () => {
   });
 });
 
+it("英語版のある解説は、日本語版と英語版を hreflang で互いに示す", () => {
+  expect(getGuideMetadata(guide, "ja").alternates).toEqual({
+    canonical: "https://ideaboost.dev/guides/hackathon-idea",
+    languages: {
+      ja: "https://ideaboost.dev/guides/hackathon-idea",
+      en: "https://ideaboost.dev/en/guides/hackathon-idea",
+      "x-default": "https://ideaboost.dev/guides/hackathon-idea",
+    },
+  });
+});
+
 it("解説の一覧も検索に出す", () => {
-  const metadata = getGuideIndexMetadata();
+  const metadata = getGuideIndexMetadata("ja");
   expect(metadata.robots).toEqual({ index: true, follow: true });
-  expect(metadata.alternates).toEqual({
+  expect(metadata.alternates).toMatchObject({
     canonical: "https://ideaboost.dev/guides",
   });
 });
 
 it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
-  const graph = getGuideStructuredData(guide)["@graph"] as Record<
+  const graph = getGuideStructuredData(guide, "ja")["@graph"] as Record<
     string,
     unknown
   >[];
@@ -47,7 +58,7 @@ it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
     datePublished: guide.datePublished,
     dateModified: guide.dateModified,
     inLanguage: "ja",
-    mainEntityOfPage: guideUrl(guide.slug),
+    mainEntityOfPage: guideUrl(guide.slug, "ja"),
     publisher: { "@id": "https://ideaboost.dev/#organization" },
   });
   expect(byType("Organization")).toMatchObject({
@@ -58,7 +69,7 @@ it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
     itemListElement: [
       { position: 1, item: "https://ideaboost.dev/" },
       { position: 2, item: "https://ideaboost.dev/guides" },
-      { position: 3, item: guideUrl(guide.slug) },
+      { position: 3, item: guideUrl(guide.slug, "ja") },
     ],
   });
   expect(byType("FAQPage")?.mainEntity).toEqual(
@@ -71,7 +82,7 @@ it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
 });
 
 it("解説の一覧を、各記事の一覧とパンくずつきの JSON-LD で示す", () => {
-  const graph = getGuideIndexStructuredData()["@graph"] as Record<
+  const graph = getGuideIndexStructuredData("ja")["@graph"] as Record<
     string,
     unknown
   >[];
@@ -85,7 +96,7 @@ it("解説の一覧を、各記事の一覧とパンくずつきの JSON-LD で�
     GUIDES.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: guideUrl(item.slug),
+      url: guideUrl(item.slug, "ja"),
       name: item.heading,
     })),
   );
