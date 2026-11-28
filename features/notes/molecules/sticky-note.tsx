@@ -10,6 +10,12 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { cn } from "@/lib/utils";
 import { getNoteShadow } from "../logic/note-shadow";
 
+/**
+ * 盤面の決定はんこ（sticky-note.css の .sticky-note-stamp：右上へ 36px はみ出す直径 64px）が
+ * 本文の1行目の右端へかぶさる幅。本文はこの分だけ右の余白を足して手前で折り返す。
+ */
+export const DECISION_STAMP_TEXT_SPACE = 20;
+
 export type StickyNoteProps = {
   ref?: React.Ref<HTMLDivElement>;
   noteId: string;

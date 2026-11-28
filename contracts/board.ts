@@ -96,16 +96,31 @@ function countNoteTextLines(line: string, charactersPerLine: number): number {
   return count;
 }
 
-export function getNoteHeight(content: string, fontSize: number): number {
+export type NoteHeightOptions = {
+  /** 本文の右側に足す余白（px）。決定のはんこを避けるなど、表示側が本文幅を狭めるときに渡す。 */
+  extraRightSpace?: number;
+};
+
+export function getNoteHeight(
+  content: string,
+  fontSize: number,
+  { extraRightSpace = 0 }: NoteHeightOptions = {},
+): number {
   const safeFontSize = Number.isFinite(fontSize)
     ? Math.min(
         NOTE_FONT_SIZE_RANGE.max,
         Math.max(NOTE_FONT_SIZE_RANGE.min, Math.trunc(fontSize)),
       )
     : NOTE_DEFAULT_FONT_SIZE;
+  const safeExtraRightSpace = Number.isFinite(extraRightSpace)
+    ? Math.max(0, extraRightSpace)
+    : 0;
   const charactersPerLine = Math.max(
     1,
-    Math.floor((NOTE_WIDTH - NOTE_TEXT_HORIZONTAL_SPACE) / safeFontSize),
+    Math.floor(
+      (NOTE_WIDTH - NOTE_TEXT_HORIZONTAL_SPACE - safeExtraRightSpace) /
+        safeFontSize,
+    ),
   );
   const visualLineCount = content.split("\n").reduce((count, line) => {
     return count + countNoteTextLines(line, charactersPerLine);

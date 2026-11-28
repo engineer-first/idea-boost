@@ -27,6 +27,7 @@
     box-shadow 0.28s ease-out,
     outline-color 0.2s ease-out;
 }
+/* 位置・大きさを変えたら、本文の逃げ幅 DECISION_STAMP_TEXT_SPACE（sticky-note.tsx）も見直す。 */
 .sticky-note-stamp {
   pointer-events: none;
   position: absolute;

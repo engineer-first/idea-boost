@@ -31,7 +31,7 @@ import {
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
 import type { Note } from "../logic/notes-reducer";
-import { StickyNote } from "./sticky-note";
+import { DECISION_STAMP_TEXT_SPACE, StickyNote } from "./sticky-note";
 
 export type NoteCardProps = {
   note: Note;
@@ -1108,6 +1108,8 @@ export function NoteCard({
         )
       : null;
 
+  const decisionStampTextSpace = isDecided ? DECISION_STAMP_TEXT_SPACE : 0;
+
   return (
     <StickyNote
       ref={noteRef}
@@ -1122,7 +1124,9 @@ export function NoteCard({
       color={note.color}
       height={Math.min(
         maxDisplayHeight,
-        getNoteHeight(localContent, note.fontSize),
+        getNoteHeight(localContent, note.fontSize, {
+          extraRightSpace: decisionStampTextSpace,
+        }),
       )}
       testId="note-card"
       data-editing={isEditing || undefined}
@@ -1235,6 +1239,10 @@ export function NoteCard({
         style={{
           fontSize: `${note.fontSize}px`,
           lineHeight: `${Math.ceil(note.fontSize * 1.5)}px`,
+          // 決定のはんこが1行目の文字へかぶさらないよう、右の余白を広げて手前で折り返す。
+          paddingRight: decisionStampTextSpace
+            ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
+            : undefined,
         }}
         placeholder={isPrivateReading ? undefined : t("placeholder")}
         // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
