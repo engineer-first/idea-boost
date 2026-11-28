@@ -29,14 +29,14 @@ const IGNORED = [
   /\.(spec|stories)\.[cm]?tsx?$/,
   /^features\/landing\/logic\/landing-llms-text\.ts$/,
 ];
-/**
- * LP だけに効くファイル。解説の「始める」ボタンの文言も landing.json から来るが、
- * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
- */
 /** LP の部品のうち、解説の画面も使うもの（scripts/indexnow.spec.ts が guide-*.tsx の import から確かめる）。 */
 const SHARED_LANDING_PARTS = [
   /^features\/landing\/molecules\/landing-site-nav\.tsx$/,
 ];
+/**
+ * LP だけに効くファイル。解説の「始める」ボタンの文言も landing.json から来るが、
+ * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
+ */
 const LANDING_ONLY = [
   /^messages\/[^/]+\/landing\.json$/,
   /^app\/page\.tsx$/,
