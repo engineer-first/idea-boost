@@ -135,5 +135,10 @@ export const brainstormingGuide: Guide = {
       url: "https://archive.org/details/appliedimaginati00osbo",
     },
   ],
-  related: ["idea-voting", "how-might-we", "hackathon-idea"],
+  related: [
+    "idea-voting",
+    "online-brainstorming-tools",
+    "how-might-we",
+    "hackathon-idea",
+  ],
 };

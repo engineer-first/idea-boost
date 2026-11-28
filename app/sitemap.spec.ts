@@ -31,3 +31,9 @@ it("解説の一覧と各解説を、更新日つきで載せる", () => {
     }),
   );
 });
+
+it("ブレストツールの比較ページを載せる", () => {
+  expect(sitemap().map((entry) => entry.url)).toContain(
+    "https://ideaboost.dev/guides/online-brainstorming-tools",
+  );
+});

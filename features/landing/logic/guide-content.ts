@@ -1,4 +1,5 @@
 import { brainstormingGuide } from "./guide-brainstorming";
+import { brainstormingToolsGuide } from "./guide-brainstorming-tools";
 import { designSprintGuide } from "./guide-design-sprint";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
 import { howMightWeGuide } from "./guide-how-might-we";
@@ -12,6 +13,7 @@ export const GUIDES: readonly Guide[] = [
   designSprintGuide,
   brainstormingGuide,
   ideaVotingGuide,
+  brainstormingToolsGuide,
 ];
 
 export function getGuide(slug: string): Guide | undefined {
