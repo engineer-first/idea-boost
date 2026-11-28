@@ -20,7 +20,7 @@ export function GuideIndexView() {
           __html: serializeStructuredData(getGuideIndexStructuredData()),
         }}
       />
-      <h1 className="text-balance text-2xl font-bold leading-snug sm:text-3xl">
+      <h1 className="text-balance text-2xl [word-break:auto-phrase] font-bold leading-snug sm:text-3xl">
         {GUIDE_INDEX.heading}
       </h1>
       <p className="mt-4 text-base leading-8">{GUIDE_INDEX.description}</p>

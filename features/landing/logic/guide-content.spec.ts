@@ -8,6 +8,15 @@ it("slug は重複せず、URL に使える文字だけにする", () => {
   for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 });
 
+it("テーマ・お題の例と、オンラインのアイスブレイクの解説を公開する", () => {
+  for (const slug of [
+    "hackathon-theme-examples",
+    "idea-theme-examples",
+    "online-icebreaker",
+  ])
+    expect(getGuide(slug)).toBeDefined();
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide")).toBeUndefined();
 });
