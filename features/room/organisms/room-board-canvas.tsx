@@ -35,7 +35,11 @@ import type {
   NoteColor,
   PresenterView,
 } from "@/contracts/room-protocol";
-import { type DotVoteRemaining, dotVotePhaseOf } from "@/features/dot-vote";
+import {
+  type DotVoteRemaining,
+  dotVotePhaseOf,
+  keyboardVoteStickerPosition,
+} from "@/features/dot-vote";
 import {
   type Note,
   NoteCard,
@@ -707,8 +711,11 @@ export function RoomBoardCanvas({
             !boardInteractionBlocked && permissions.canVote && !note.excluded,
           pendingOperations: pendingVoteOperations,
           // 通常のポインター投票は RoomBoardView がパレットからのドロップ座標を
-          // 受けて送る。ここはキーボード互換の既存コールバックだけを残す。
-          onVote: (noteId, kind) => onNoteVote(noteId, kind, 0.5, 0.5),
+          // 受けて送る。キーボードは指す位置が無いので、貼られたシールを避けて置く。
+          onVote: (noteId, kind) => {
+            const { x, y } = keyboardVoteStickerPosition(note.dotVoteStickers);
+            onNoteVote(noteId, kind, x, y);
+          },
           onVoteRemove: onNoteVoteRemove,
           onStickerRemove: onNoteVoteStickerRemove,
           onStickerDragStart: onNoteVoteStickerDragStart,

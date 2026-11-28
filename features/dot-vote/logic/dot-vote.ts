@@ -1,3 +1,4 @@
+import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { RoomPhase } from "@/contracts/phase";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 
@@ -115,4 +116,41 @@ export function dotVoteStickerTooltip(
   if (locale === "en")
     return `${label} · ${kind === "subjective" ? "Personal choice" : "Potential value"}`;
   return `${label}（${DOT_VOTE_KIND_TAGS[kind]}）`;
+}
+
+// キーボードで貼るシールは指す位置が無いので、付箋の中央から順に、
+// すでに貼られたシールと重ならない位置を選ぶ。座標は付箋内の相対値（0〜1）。
+// 距離は付箋の最小の大きさ（NOTE_WIDTH×NOTE_HEIGHT）と、付箋の上のシールの直径
+// （DotVoteSticker の size-7 = 28px）で測る。横の候補は30px間隔で、並べたシールに
+// 少しすき間が空く。
+const STICKER_DIAMETER_PX = 28;
+const KEYBOARD_STICKER_XS = [0.5, 0.65, 0.35, 0.8, 0.2] as const;
+const KEYBOARD_STICKER_YS = [0.5, 0.72, 0.28] as const;
+
+type StickerPoint = { x: number; y: number };
+
+function stickerDistancePx(a: StickerPoint, b: StickerPoint): number {
+  return Math.hypot((a.x - b.x) * NOTE_WIDTH, (a.y - b.y) * NOTE_HEIGHT);
+}
+
+export function keyboardVoteStickerPosition(
+  placed: ReadonlyArray<StickerPoint>,
+): StickerPoint {
+  const candidates = KEYBOARD_STICKER_YS.flatMap((y) =>
+    KEYBOARD_STICKER_XS.map((x) => ({ x, y })),
+  );
+  const clearance = (candidate: StickerPoint) =>
+    placed.reduce(
+      (nearest, sticker) =>
+        Math.min(nearest, stickerDistancePx(candidate, sticker)),
+      Number.POSITIVE_INFINITY,
+    );
+  const free = candidates.find(
+    (candidate) => clearance(candidate) >= STICKER_DIAMETER_PX,
+  );
+  if (free !== undefined) return free;
+  // すべて埋まっていれば、いちばん離れた候補に置く。
+  return candidates.reduce((best, candidate) =>
+    clearance(candidate) > clearance(best) ? candidate : best,
+  );
 }

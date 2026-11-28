@@ -900,6 +900,43 @@ describe("RoomBoardCanvas", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
   });
 
+  it("キーボードで2票目を貼ると、1枚目のシールと重ならない位置へ送る", () => {
+    const phase = buildPhaseStep(4);
+    const onNoteVote = vi.fn();
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      selectedVoteKind: "objective",
+      notes: [
+        buildNote({
+          id: "voted",
+          content: "2票目を貼る付箋",
+          dotVoteStickers: [
+            {
+              id: "00000000-0000-4000-8000-000000000001",
+              kind: "objective",
+              x: 0.5,
+              y: 0.5,
+            },
+          ],
+        }),
+      ],
+      onNoteVote,
+    });
+
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: /付箋（「いいね」シールを貼る）/ }),
+      { key: "Enter" },
+    );
+
+    expect(onNoteVote).toHaveBeenCalledTimes(1);
+    const [noteId, kind, x, y] = onNoteVote.mock.calls[0];
+    expect([noteId, kind]).toEqual(["voted", "objective"]);
+    expect(Math.hypot((x - 0.5) * 200, (y - 0.5) * 150)).toBeGreaterThanOrEqual(
+      28,
+    );
+  });
+
   it("ボード背景をクリックすると onSelect(null) で選択を解除する", () => {
     const onSelect = vi.fn();
     setup({ onSelect });
