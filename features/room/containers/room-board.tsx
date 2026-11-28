@@ -638,25 +638,7 @@ export function RoomBoard({
     [send],
   );
 
-  // PrivateNotesToolbar は onClick={onAdd} でイベントをそのまま渡すため、
-  // addNote(content?) を直接配線するとイベントオブジェクトが content に
-  // 流れ込む。引数なし版とテンプレート版を別コールバックに分けて形で塞ぐ。
-  const { addNote } = notes;
   const handleAddPrivateNote = notes.requestAddNote;
-  const handleHmwTemplateSelect = useCallback(
-    (content: string) => {
-      if (roomState.timer.status !== "running") return;
-      addNote(content);
-    },
-    [addNote, roomState.timer.status],
-  );
-  const handleIdeaHintSelect = useCallback(
-    (content: string) => {
-      if (roomState.timer.status !== "running") return;
-      addNote(content);
-    },
-    [addNote, roomState.timer.status],
-  );
 
   // フェーズ2では決定課題を、フェーズ3では決定課題と決定した問いを掲示する。
   // 持ち越しはフェーズ昇順の配列なので、由来フェーズで取り出す。
@@ -999,8 +981,6 @@ export function RoomBoard({
         noteCreationPending={notes.noteCreationPending}
         noteCreationSupported={notes.noteCreationSupported}
         noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
-        onHmwTemplateSelect={handleHmwTemplateSelect}
-        onIdeaHintSelect={handleIdeaHintSelect}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}

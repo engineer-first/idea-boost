@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -274,8 +281,6 @@ function setup(
     isNextPhasePending: false,
     hmwDecidedIssue: null,
     decidedHmw: null,
-    onHmwTemplateSelect: vi.fn(),
-    onIdeaHintSelect: vi.fn(),
     draggingNoteId: null,
     members: buildMembers(2, ME),
     currentUserId: ME,
@@ -4277,59 +4282,87 @@ describe("U13 通常入口の統合", () => {
     expect(props.onLeave).not.toHaveBeenCalled();
   });
 
-  it("3-1 hint一回でマイ付箋を開き本文を編集でき、空付箋を増やさない", async () => {
-    const phase = 3 as const;
-    const privateNote = buildNote({
-      id: "private-template",
-      visibility: "private",
-      authorId: ME,
-      content: "もっと簡単に",
-    });
-    const { props, rerender } = setup({
-      phase: buildPhaseStep(1, phase),
+  it.each([
+    {
+      label: "3-1 考えるヒントの書き出し",
+      phase: buildPhaseStep(1, 3),
+      help: undefined,
+      opener: "考えるヒントを開く" as string | null,
+    },
+    {
+      label: "2-1 問いの型",
+      phase: buildPhaseStep(1, 2),
+      help: {
+        kind: "hmw" as const,
+        isOpen: true,
+        tab: "write" as const,
+        onOpenChange: vi.fn(),
+        onTabChange: vi.fn(),
+      },
+      opener: null,
+    },
+  ])(
+    "$label を選ぶと、できた付箋がそのまま書ける状態になり言葉の後ろにカーソルが置かれる",
+    async ({ phase, help, opener }) => {
+      const privateNote = buildNote({
+        id: "private-template",
+        visibility: "private",
+        authorId: ME,
+        content: "もっと簡単に",
+      });
+      const onAddPrivateNote = vi.fn(() => "create-template");
+      const { props, rerender } = setup({
+        phase,
+        notes: [],
+        interactions: buildInteractions([], []),
+        onAddPrivateNote,
+        ...(help ? { help } : {}),
+      });
+      if (opener)
+        await userEvent.click(screen.getByRole("button", { name: opener }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "もっと簡単に" }),
+      );
+      expect(onAddPrivateNote).toHaveBeenCalledExactlyOnceWith("もっと簡単に");
+      expect(screen.getByTestId("private-notes-toolbar")).toHaveAttribute(
+        "data-expanded",
+        "true",
+      );
+      rerender(
+        <TestBoardView
+          {...props}
+          notes={[privateNote]}
+          interactions={buildInteractions([], [privateNote])}
+          noteCreationReceipt={{
+            operationId: "create-template",
+            noteId: privateNote.id,
+          }}
+        />,
+      );
+      const card = within(
+        screen.getByTestId("private-notes-toolbar"),
+      ).getByTestId("note-card");
+      const textbox = within(card).getByRole("textbox");
+      await waitFor(() => expect(textbox).toHaveFocus());
+      expect(textbox).not.toHaveAttribute("readonly");
+      const textarea = textbox as HTMLTextAreaElement;
+      expect(textarea.selectionStart).toBe("もっと簡単に".length);
+      expect(textarea.selectionEnd).toBe("もっと簡単に".length);
+    },
+  );
+
+  it("タイマーが動いていないときは、書き出しを選んでも付箋を作らない", async () => {
+    const { props } = setup({
+      phase: buildPhaseStep(1, 3),
       notes: [],
       interactions: buildInteractions([], []),
+      timer: { status: "ended", durationMs: 60_000 },
     });
-    expect(screen.getByTestId("private-notes-toolbar")).toHaveAttribute(
-      "data-expanded",
-      "true",
-    );
     await userEvent.click(
       screen.getByRole("button", { name: "考えるヒントを開く" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "もっと簡単に" }));
-    const callback = props.onIdeaHintSelect;
-    expect(callback).toHaveBeenCalledExactlyOnceWith("もっと簡単に");
-    expect(screen.getByTestId("private-notes-toolbar")).toHaveAttribute(
-      "data-expanded",
-      "true",
-    );
     expect(props.onAddPrivateNote).not.toHaveBeenCalled();
-    rerender(
-      <TestBoardView
-        {...props}
-        notes={[privateNote]}
-        interactions={buildInteractions([], [privateNote])}
-      />,
-    );
-    const card = within(
-      screen.getByTestId("private-notes-toolbar"),
-    ).getByTestId("note-card");
-    expect(card).not.toBeNull();
-    fireEvent.keyDown(
-      within(card as HTMLElement).getByRole("button", { name: /付箋/ }),
-      { key: "Enter" },
-    );
-    const textbox = within(card as HTMLElement).getByRole("textbox");
-    fireEvent.change(textbox, {
-      target: { value: "もっと簡単に入力できる" },
-    });
-    fireEvent.blur(textbox);
-    expect(props.onPrivateNoteContentChange).toHaveBeenCalledWith(
-      privateNote.id,
-      "もっと簡単に入力できる",
-    );
-    expect(props.interactions.onResetZoom).not.toHaveBeenCalled();
   });
 });
 

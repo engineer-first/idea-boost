@@ -1052,19 +1052,9 @@ describe("useRoomNotes", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("addNote / publishNote / unpublishNote はプロトコルメッセージを送る", () => {
+  it("publishNote / unpublishNote はプロトコルメッセージを送る", () => {
     const { result } = setup();
     act(() => result.current.applyMessage(snapshotMessage()));
-
-    act(() => result.current.addNote());
-    expect(send).toHaveBeenCalledWith({ type: "note:create" });
-
-    // テンプレート・具体例を起点にしたプリフィル付き作成。
-    act(() => result.current.addNote("もっと簡単に"));
-    expect(send).toHaveBeenCalledWith({
-      type: "note:create",
-      content: "もっと簡単に",
-    });
 
     act(() => result.current.publishNote(NOTE_ID, 50, 60));
     expect(send).toHaveBeenCalledWith({
