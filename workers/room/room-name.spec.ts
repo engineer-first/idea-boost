@@ -131,6 +131,26 @@ describe("ルーム名の変更", () => {
       expect(await identity(roomId)).toEqual(before);
     }
   });
+  it("招待コードの照会は、参加前の人にテーマを返し、未設定なら null を返す", async () => {
+    const { inviteCode, a } = await setup();
+    const outsider = {
+      ...B,
+      sub: "44444444-4444-4444-8444-444444444444",
+      name: "未参加",
+    };
+    async function lookup() {
+      const response = await exports.default.fetch(
+        `https://api.test/api/rooms/lookup?code=${inviteCode}`,
+        { headers: { Cookie: await sessionCookieFor(outsider) } },
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    }
+    expect(await lookup()).toMatchObject({ roomName: null });
+    rename(a, "部活の連絡が届かない");
+    await a.next();
+    expect(await lookup()).toMatchObject({ roomName: "部活の連絡が届かない" });
+  });
   it("ホストも参加者も待機中・活動中に変更でき、全員と再接続先に反映する", async () => {
     const { roomId, inviteCode, a, b, stub } = await setup();
     for (const [socket, name] of [

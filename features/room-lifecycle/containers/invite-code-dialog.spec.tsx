@@ -47,6 +47,7 @@ function renderDialog() {
       currentUserId="11111111-1111-4111-8111-111111111111"
       inviteCode="ABC234"
       hostName="田中太郎"
+      roomName={null}
     />,
   );
 }

@@ -558,6 +558,11 @@ export class RoomDO extends DurableObject {
     );
   }
 
+  // 招待コード照会で参加前の人に見せるテーマ。未設定は null（招待文と同じ範囲）。
+  lookupRoomName(): string | null {
+    return getRoomName(this.sql);
+  }
+
   participationName(inviteCode: string): string {
     const identity = this.sql
       .exec("SELECT room_name FROM shared_outcome_identity WHERE id=1")

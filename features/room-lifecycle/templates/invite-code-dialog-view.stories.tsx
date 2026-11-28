@@ -22,6 +22,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+// テーマが設定されたルーム。招待コードの代わりにテーマで入る先を確かめる。
+export const WithTheme: Story = {
+  args: {
+    roomName: "部活の連絡が届かない",
+  },
+};
+
 // 参加処理中（多重押下防止でボタンが無効・文言が「参加中…」）。
 export const Joining: Story = {
   args: {

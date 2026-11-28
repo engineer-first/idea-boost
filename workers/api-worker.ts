@@ -16,6 +16,7 @@ import {
 import {
   CreateRoomInputSchema,
   RoomLookupFailureSchema,
+  RoomLookupResponseSchema,
 } from "../contracts/api";
 import { LeaveRoomRequestSchema } from "../contracts/completed-rooms";
 import { SetDisplayNameInputSchema } from "../contracts/display-name";
@@ -417,7 +418,7 @@ async function handleLeaveRoom(
   return new Response(null, { status: 204 });
 }
 
-// GET /api/rooms/lookup?code=XXX — 招待コードからルーム解決して hostname を返す。
+// GET /api/rooms/lookup?code=XXX — 招待コードからルーム解決して hostname とテーマを返す。
 // 招待URL ページ (/invite/[code]) で、入室確認 Dialog の文言に
 // 「hostname さんが作成したルームに参加しますか？」を出すために使う。
 // 未認証は401。招待URLページは本人準備が完了してから照会する。
@@ -451,11 +452,14 @@ async function handleLookupRoom(
   );
   const hostName =
     creator?.name ?? (await findUserDisplayNameById(env.DB, room.hostId));
-  return json({
-    roomId: room.roomId,
-    inviteCode: room.inviteCode,
-    hostName: hostName ?? "作成者",
-  });
+  return json(
+    RoomLookupResponseSchema.parse({
+      roomId: room.roomId,
+      inviteCode: room.inviteCode,
+      hostName: hostName ?? "作成者",
+      roomName: await stub.lookupRoomName(),
+    }),
+  );
 }
 
 // GET /api/rooms/:id/ws — メンバーのみ WebSocket 接続できる。

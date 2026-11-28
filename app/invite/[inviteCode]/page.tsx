@@ -48,6 +48,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
       currentUserId={user.sub}
       inviteCode={lookup.room.inviteCode}
       hostName={lookup.room.hostName}
+      roomName={lookup.room.roomName ?? null}
     />
   );
 }

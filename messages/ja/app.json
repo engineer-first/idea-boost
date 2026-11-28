@@ -87,6 +87,7 @@
     "unavailableHeading": "ルームの情報を取得できませんでした",
     "unavailableDescription": "通信状況を確認して、もう一度お試しください。",
     "confirmTitle": "{hostName} さんが作成したルームに参加しますか？",
+    "themeLabel": "テーマ：",
     "cancel": "キャンセル",
     "joining": "参加中…",
     "join": "参加する"

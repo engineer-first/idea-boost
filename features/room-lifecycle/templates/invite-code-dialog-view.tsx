@@ -18,6 +18,8 @@ import {
 export type InviteCodeDialogViewProps = {
   inviteCode: string;
   hostName: string;
+  // 入る先を確かめるためのテーマ。未設定（null・空白）なら招待コードを出す。
+  roomName?: string | null;
   message?: string;
   open: boolean;
   // 参加処理中（多重押下防止）。true の間ボタンは disabled・文言は「参加中…」。
@@ -29,6 +31,7 @@ export type InviteCodeDialogViewProps = {
 export function InviteCodeDialogView({
   inviteCode,
   hostName,
+  roomName,
   message,
   open,
   pending,
@@ -36,15 +39,23 @@ export function InviteCodeDialogView({
   onConfirm,
 }: InviteCodeDialogViewProps) {
   const t = useTranslations("app.invite");
+  const theme = roomName?.trim();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent data-testid="invite-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>{t("confirmTitle", { hostName })}</AlertDialogTitle>
         </AlertDialogHeader>
-        <AlertDialogDescription className="font-mono font-semibold text-foreground">
-          {inviteCode}
-        </AlertDialogDescription>
+        {theme ? (
+          <AlertDialogDescription className="break-words font-semibold text-foreground">
+            {t("themeLabel")}
+            {theme}
+          </AlertDialogDescription>
+        ) : (
+          <AlertDialogDescription className="font-mono font-semibold text-foreground">
+            {inviteCode}
+          </AlertDialogDescription>
+        )}
         {message && (
           <p role="alert" className="text-base leading-relaxed">
             {message}

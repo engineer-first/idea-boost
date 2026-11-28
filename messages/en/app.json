@@ -87,6 +87,7 @@
     "unavailableHeading": "Couldn't retrieve room information",
     "unavailableDescription": "Check your connection and try again.",
     "confirmTitle": "Join the room created by {hostName}?",
+    "themeLabel": "Topic: ",
     "cancel": "Cancel",
     "joining": "Joining…",
     "join": "Join room"
