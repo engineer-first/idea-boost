@@ -90,7 +90,6 @@ export type UseRoomNotesResult = {
   applyMessage: (message: ServerMessage) => void;
   // 新規付箋は個人ツールバーへだけ挿入される。ID生成と永続化はRoomDOに一本化する。
   // content はテンプレート・具体例を起点にしたプリフィル付き作成用。
-  addNote: (content?: string) => void;
   requestAddNote: (content?: string) => string | null;
   noteCreationPending: boolean;
   noteCreationSupported: boolean;
@@ -540,17 +539,6 @@ export function useRoomNotes({
     ],
   );
 
-  const addNote = useCallback(
-    (content?: string) => {
-      send(
-        content === undefined
-          ? { type: "note:create" }
-          : { type: "note:create", content },
-      );
-    },
-    [send],
-  );
-
   const requestAddNote = useCallback(
     (content?: string): string | null => {
       const context = noteCreationContextRef.current;
@@ -909,7 +897,6 @@ export function useRoomNotes({
     frontNoteId:
       transactionMove.frontNoteId ?? pendingNoteFront?.noteId ?? null,
     applyMessage,
-    addNote,
     requestAddNote,
     noteCreationPending,
     noteCreationSupported,

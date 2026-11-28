@@ -171,8 +171,6 @@ const meta = {
     hmwDecidedIssue: null,
     decidedHmw: null,
     onAddPrivateNote: fn(),
-    onHmwTemplateSelect: fn(),
-    onIdeaHintSelect: fn(),
     onPrivateNoteContentChange: fn(),
     onPrivateNoteDelete: fn(),
     onNoteContentChange: fn(),

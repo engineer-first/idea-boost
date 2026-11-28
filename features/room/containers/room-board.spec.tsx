@@ -3607,7 +3607,7 @@ describe("Step 3-1（アイデア個人執筆）", () => {
     ).toBeInTheDocument();
   });
 
-  it("発想のヒントを選ぶと文言つき note:create を送る", () => {
+  it("発想のヒントを選ぶと、＋と同じく操作IDつきで文言つき note:create を送る", () => {
     const { socket } = connectWithSnapshot([], {
       phase: buildPhaseStep(1, 3),
     });
@@ -3616,6 +3616,7 @@ describe("Step 3-1（アイデア個人執筆）", () => {
 
     expect(socket.sent.map((raw) => JSON.parse(raw))).toContainEqual({
       type: "note:create",
+      operationId: expect.any(String),
       content: "もっと簡単に",
     });
   });

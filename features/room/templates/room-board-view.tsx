@@ -269,9 +269,6 @@ export type RoomBoardViewProps = {
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
   noteCreationSupported?: boolean;
-  // Step 2-1 でテンプレート・具体例を起点に付箋を作る。
-  onHmwTemplateSelect: (content: string) => void;
-  onIdeaHintSelect: (content: string) => void;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
   onNoteContentChange: (noteId: string, content: string) => void;
@@ -419,8 +416,6 @@ export function RoomBoardView({
   noteCreationPending = false,
   noteCreationReceipt,
   noteCreationSupported = true,
-  onHmwTemplateSelect,
-  onIdeaHintSelect,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
   onNoteContentChange,
@@ -573,6 +568,13 @@ export function RoomBoardView({
   const [isAdoptDismissed, setIsAdoptDismissed] = useState(false);
   const [expandPrivateNotesRequest, setExpandPrivateNotesRequest] = useState(0);
   const privateNoteAddRef = useRef<((content?: string) => void) | null>(null);
+  // 2-1の問いの型・3-1の考えるヒントの書き出しは、＋で足すときと同じ経路で
+  // マイ付箋を作る。できた付箋はそのまま書ける状態になり、言葉の後ろから続きを書ける。
+  const handleHelpStarterSelect = (content: string) => {
+    if (timer.status !== "running") return;
+    privateNoteAddRef.current?.(content);
+    setExpandPrivateNotesRequest((request) => request + 1);
+  };
   const composingRef = useRef(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [voteStickerDrag, setVoteStickerDrag] =
@@ -2257,14 +2259,8 @@ export function RoomBoardView({
             <BoardHelpPanel
               {...help}
               disabled={isDisconnected || boardInteractionBlocked}
-              onHmwTemplateSelect={(content) => {
-                onHmwTemplateSelect(content);
-                setExpandPrivateNotesRequest((request) => request + 1);
-              }}
-              onIdeaHintSelect={(content) => {
-                onIdeaHintSelect(content);
-                setExpandPrivateNotesRequest((request) => request + 1);
-              }}
+              onHmwTemplateSelect={handleHelpStarterSelect}
+              onIdeaHintSelect={handleHelpStarterSelect}
             />
           ) : null}
         </RoomBoardHeader>
