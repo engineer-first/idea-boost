@@ -711,9 +711,13 @@ export function RoomBoardCanvas({
             !boardInteractionBlocked && permissions.canVote && !note.excluded,
           pendingOperations: pendingVoteOperations,
           // 通常のポインター投票は RoomBoardView がパレットからのドロップ座標を
-          // 受けて送る。キーボードは指す位置が無いので、貼られたシールを避けて置く。
-          onVote: (noteId, kind) => {
-            const { x, y } = keyboardVoteStickerPosition(note.dotVoteStickers);
+          // 受けて送る。キーボードは指す位置が無いので、本文の下の余白に、
+          // 貼られたシールを避けて置く。
+          onVote: (noteId, kind, noteHeightPx) => {
+            const { x, y } = keyboardVoteStickerPosition(
+              note.dotVoteStickers,
+              noteHeightPx,
+            );
             onNoteVote(noteId, kind, x, y);
           },
           onVoteRemove: onNoteVoteRemove,

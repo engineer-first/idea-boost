@@ -41,42 +41,50 @@ describe("投票シールの画面の名前", () => {
 });
 
 describe("キーボードで貼るシールの位置", () => {
-  // 付箋 200×150px、シール直径 28px を前提に、中心どうしの距離を px で測る。
+  // 付箋の幅 200px、シール直径 28px を前提に、中心どうしの距離を px で測る。
   const distancePx = (
     a: { x: number; y: number },
     b: { x: number; y: number },
-  ) => Math.hypot((a.x - b.x) * 200, (a.y - b.y) * 150);
+    heightPx = 150,
+  ) => Math.hypot((a.x - b.x) * 200, (a.y - b.y) * heightPx);
+  // 本文は付箋の下 48px を空けて出るので、シール（半径 14px）がその帯に収まるか測る。
+  const isInVoteBand = (sticker: { y: number }, heightPx: number) =>
+    sticker.y * heightPx - 14 >= heightPx - 48 &&
+    sticker.y * heightPx + 14 <= heightPx;
 
-  it("まだシールが無ければ付箋の中央に置く", () => {
-    expect(keyboardVoteStickerPosition([])).toEqual({ x: 0.5, y: 0.5 });
+  it("まだシールが無ければ、付箋の下の投票の余白の中央に置く", () => {
+    const position = keyboardVoteStickerPosition([], 150);
+    expect(position.x).toBe(0.5);
+    expect(isInVoteBand(position, 150)).toBe(true);
   });
 
   it("中央にシールがあれば、2枚目は重ならない位置に置く", () => {
-    const first = keyboardVoteStickerPosition([]);
-    const second = keyboardVoteStickerPosition([first]);
+    const first = keyboardVoteStickerPosition([], 150);
+    const second = keyboardVoteStickerPosition([first], 150);
     expect(distancePx(first, second)).toBeGreaterThanOrEqual(28);
   });
 
-  it("4枚続けて貼っても、どの2枚も重ならず付箋の内側に収まる", () => {
-    const placed: { x: number; y: number }[] = [];
-    for (let i = 0; i < 4; i += 1) {
-      placed.push(keyboardVoteStickerPosition(placed));
-    }
-    for (const [i, a] of placed.entries()) {
-      expect(a.x).toBeGreaterThan(0);
-      expect(a.x).toBeLessThan(1);
-      expect(a.y).toBeGreaterThan(0);
-      expect(a.y).toBeLessThan(1);
-      for (const b of placed.slice(i + 1)) {
-        expect(distancePx(a, b)).toBeGreaterThanOrEqual(28);
+  it.each([150, 220, 360])(
+    "高さ%ipxの付箋に4枚続けて貼っても、本文の行に重ならず、どの2枚も重ならない",
+    (heightPx) => {
+      const placed: { x: number; y: number }[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        placed.push(keyboardVoteStickerPosition(placed, heightPx));
       }
-    }
-  });
+      for (const [i, a] of placed.entries()) {
+        expect(a.x).toBeGreaterThan(0);
+        expect(a.x).toBeLessThan(1);
+        expect(isInVoteBand(a, heightPx)).toBe(true);
+        for (const b of placed.slice(i + 1)) {
+          expect(distancePx(a, b, heightPx)).toBeGreaterThanOrEqual(28);
+        }
+      }
+    },
+  );
 
   it("マウスで貼ったシールの近くも避ける", () => {
-    const position = keyboardVoteStickerPosition([{ x: 0.52, y: 0.48 }]);
-    expect(distancePx(position, { x: 0.52, y: 0.48 })).toBeGreaterThanOrEqual(
-      28,
-    );
+    const mouse = { x: 0.52, y: 0.84 };
+    const position = keyboardVoteStickerPosition([mouse], 150);
+    expect(distancePx(position, mouse)).toBeGreaterThanOrEqual(28);
   });
 });

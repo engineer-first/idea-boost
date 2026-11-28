@@ -118,38 +118,47 @@ export function dotVoteStickerTooltip(
   return `${label}（${DOT_VOTE_KIND_TAGS[kind]}）`;
 }
 
-// キーボードで貼るシールは指す位置が無いので、付箋の中央から順に、
-// すでに貼られたシールと重ならない位置を選ぶ。座標は付箋内の相対値（0〜1）。
-// 距離は付箋の最小の大きさ（NOTE_WIDTH×NOTE_HEIGHT）と、付箋の上のシールの直径
-// （DotVoteSticker の size-7 = 28px）で測る。横の候補は30px間隔で、並べたシールに
-// 少しすき間が空く。
+// キーボードで貼るシールは指す位置が無いので、付箋の下の投票の余白（本文が出ない
+// 下 48px の帯。NoteCard の pb-12）の中央から横へ順に、すでに貼られたシールと
+// 重ならない位置を選ぶ。座標は付箋内の相対値（0〜1）なので、縦は表示中の付箋の
+// 高さから帯の中心を求める。距離は付箋の幅（NOTE_WIDTH）・高さと、付箋の上の
+// シールの直径（DotVoteSticker の size-7 = 28px）で測る。横の候補は30px間隔で、
+// 並べたシールに少しすき間が空く。
 const STICKER_DIAMETER_PX = 28;
+const NOTE_VOTE_BAND_PX = 48;
 const KEYBOARD_STICKER_XS = [0.5, 0.65, 0.35, 0.8, 0.2] as const;
-const KEYBOARD_STICKER_YS = [0.5, 0.72, 0.28] as const;
 
 type StickerPoint = { x: number; y: number };
 
-function stickerDistancePx(a: StickerPoint, b: StickerPoint): number {
-  return Math.hypot((a.x - b.x) * NOTE_WIDTH, (a.y - b.y) * NOTE_HEIGHT);
+function stickerDistancePx(
+  a: StickerPoint,
+  b: StickerPoint,
+  noteHeightPx: number,
+): number {
+  return Math.hypot((a.x - b.x) * NOTE_WIDTH, (a.y - b.y) * noteHeightPx);
 }
 
 export function keyboardVoteStickerPosition(
   placed: ReadonlyArray<StickerPoint>,
+  noteHeightPx: number,
 ): StickerPoint {
-  const candidates = KEYBOARD_STICKER_YS.flatMap((y) =>
-    KEYBOARD_STICKER_XS.map((x) => ({ x, y })),
-  );
+  const height =
+    Number.isFinite(noteHeightPx) && noteHeightPx >= NOTE_HEIGHT
+      ? noteHeightPx
+      : NOTE_HEIGHT;
+  const y = 1 - NOTE_VOTE_BAND_PX / 2 / height;
+  const candidates = KEYBOARD_STICKER_XS.map((x) => ({ x, y }));
   const clearance = (candidate: StickerPoint) =>
     placed.reduce(
       (nearest, sticker) =>
-        Math.min(nearest, stickerDistancePx(candidate, sticker)),
+        Math.min(nearest, stickerDistancePx(candidate, sticker, height)),
       Number.POSITIVE_INFINITY,
     );
   const free = candidates.find(
     (candidate) => clearance(candidate) >= STICKER_DIAMETER_PX,
   );
   if (free !== undefined) return free;
-  // すべて埋まっていれば、いちばん離れた候補に置く。
+  // すべて埋まっていれば、帯の中でいちばん離れた候補に置く。
   return candidates.reduce((best, candidate) =>
     clearance(candidate) > clearance(best) ? candidate : best,
   );

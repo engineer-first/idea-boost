@@ -95,7 +95,8 @@ export type NoteCardProps = {
       kind: DotVoteKind;
       stickerId?: string;
     }>;
-    onVote: (noteId: string, kind: DotVoteKind) => void;
+    /** キーボードで貼るとき。noteHeightPx は表示中の付箋の高さで、置き場所を下の余白に決めるのに使う。 */
+    onVote: (noteId: string, kind: DotVoteKind, noteHeightPx: number) => void;
     onVoteRemove: (noteId: string, kind: DotVoteKind) => void;
     onStickerRemove?: (stickerId: string) => void;
     onStickerDragStart?: (
@@ -922,7 +923,7 @@ export function NoteCard({
     ) {
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) vote.onVote(note.id, selectedStampKind);
+      if (!event.repeat) vote.onVote(note.id, selectedStampKind, noteHeight);
       return;
     }
     // 付箋のSpaceは一時パン。native controls/editorとは分ける。
@@ -1132,6 +1133,7 @@ export function NoteCard({
       : undefined,
   } satisfies React.CSSProperties;
   // 本文の上は pt-2。下は pb-12、結果表示では pb-2 と票の行（h-10）で、どちらも 48px。
+  // キーボードで貼るシールはこの下の帯に置く（keyboardVoteStickerPosition）。
   const textTopSpace = 8;
   const textBottomSpace = 48;
   // 枠の高さを保ったまま大きな文字で見せるとき、textarea は行の途中で切れて
