@@ -735,7 +735,8 @@
     "question": "Selected question",
     "nextSteps": "What to try next",
     "nextStepsDescription": "Who would you like to learn from, and in what situation? Sketch a simple screen, show it to them, and get their feedback.",
-    "save": "Save results",
+    "save": "Save or share results",
+    "share": "Share on social or chat",
     "pngPending": "Generating PNG…",
     "saved": "Saved",
     "savePng": "Save as PNG",
@@ -752,6 +753,25 @@
     "backHome": "Back to home",
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
     "feedback": "Feedback"
+  },
+  "shareCard": {
+    "title": "Create a share card",
+    "items": "Show on the card",
+    "itemsNote": "Only what you select is shown. Names and the room name are never included.",
+    "preview": "Preview",
+    "previewAlt": "Share card preview",
+    "postText": "Post text",
+    "headline": "A great idea came up!",
+    "tagline": "How to find ideas people will use.",
+    "post": "A great idea came up! Found it with Idea Boost.\n{url}",
+    "copyPost": "Copy post text",
+    "copied": "Post text copied.",
+    "copyFailed": "Could not copy. Select the post text and copy it.",
+    "saveImage": "Save image",
+    "saveStarted": "Image download started.",
+    "imageFailed": "Could not create the image. Please try again.",
+    "share": "Share",
+    "shareFailed": "Could not share. Save the image and post it instead."
   },
   "outcomeReflection": {
     "sectionTitle": {

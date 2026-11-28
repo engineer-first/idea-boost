@@ -1,5 +1,6 @@
 "use client";
 
+import { Share2 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -15,6 +16,7 @@ import { StickyNote } from "@/features/notes";
 import { createOutcomePng } from "../logic/outcome-png";
 import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
 import styles from "./room-outcome.module.css";
+import { ShareCardDialog } from "./share-card-dialog";
 
 export type RoomOutcomeViewProps = {
   outcome: RoomOutcome | null;
@@ -62,6 +64,7 @@ export function RoomOutcomeView({
   const [downloadStarted, setDownloadStarted] = useState(false);
   const [copyPending, setCopyPending] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const active = useRef(true);
   const exportGeneration = useRef(0);
   const available = authorized ?? connected;
@@ -354,6 +357,16 @@ export function RoomOutcomeView({
                 className="min-h-11"
                 variant="outline"
                 type="button"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 aria-hidden="true" />
+                {t("share")}
+              </Button>
+
+              <Button
+                className="min-h-11"
+                variant="outline"
+                type="button"
                 onClick={() => void savePng()}
                 disabled={copyPending || pngPending}
               >
@@ -384,6 +397,14 @@ export function RoomOutcomeView({
                 {copyPending ? t("copyPending") : t("copy")}
               </Button>
             </div>
+            {/* 閉じたら部品ごと外し、開き直すたびに「何も載せない」既定から始める。 */}
+            {shareOpen ? (
+              <ShareCardDialog
+                outcome={outcome}
+                open
+                onOpenChange={setShareOpen}
+              />
+            ) : null}
           </section>
         ) : null}
         {downloadStarted && canExport ? (
