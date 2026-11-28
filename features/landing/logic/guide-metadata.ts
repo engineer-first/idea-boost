@@ -1,28 +1,54 @@
 import type { Metadata } from "next";
+import type { AppLocale } from "@/lib/i18n/locale";
 import { SHARE_IMAGE } from "@/lib/share-image";
-import { GUIDE_INDEX, GUIDES } from "./guide-content";
+import { GUIDE_INDEX, getGuide, getGuides } from "./guide-content";
 import type { Guide } from "./guide-types";
-import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
+import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
 
-export const GUIDES_PATH = "/guides";
+/** 言語ごとの解説の一覧の URL。英語版は LP と同じく /en の下に置く。 */
+export const GUIDES_PATHS: Record<AppLocale, string> = {
+  ja: "/guides",
+  en: "/en/guides",
+};
 
-export function guidePath(slug: string): string {
-  return `${GUIDES_PATH}/${slug}`;
+export function guidePath(slug: string, locale: AppLocale): string {
+  return `${GUIDES_PATHS[locale]}/${slug}`;
 }
 
-export function guideUrl(slug: string): string {
-  return `${SITE_ORIGIN}${guidePath(slug)}`;
+export function guideUrl(slug: string, locale: AppLocale): string {
+  return `${SITE_ORIGIN}${guidePath(slug, locale)}`;
 }
 
-const GUIDE_INDEX_URL = `${SITE_ORIGIN}${GUIDES_PATH}`;
+export function guideIndexUrl(locale: AppLocale): string {
+  return `${SITE_ORIGIN}${GUIDES_PATHS[locale]}`;
+}
+
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
+const LOCALES: readonly AppLocale[] = ["ja", "en"];
+
+/**
+ * 同じ解説の各言語版（hreflang）。両方の言語にあるときだけ返し、日本語版を
+ * 言語が分からないときの版（x-default）にする。slug を省くと解説の一覧を指す。
+ */
+export function guideLanguageAlternates(
+  slug?: string,
+): Record<string, string> | undefined {
+  const url = (locale: AppLocale) =>
+    slug === undefined ? guideIndexUrl(locale) : guideUrl(slug, locale);
+  if (slug !== undefined && LOCALES.some((locale) => !getGuide(slug, locale)))
+    return undefined;
+  return { ja: url("ja"), en: url("en"), "x-default": url("ja") };
+}
 
 function indexedMetadata(
+  locale: AppLocale,
   title: string,
   description: string,
   url: string,
   type: "article" | "website",
+  languages: Record<string, string> | undefined,
 ): Metadata {
+  const other: AppLocale = locale === "ja" ? "en" : "ja";
   return {
     title,
     description,
@@ -31,7 +57,8 @@ function indexedMetadata(
       description,
       url,
       siteName: "Idea Boost",
-      locale: "ja_JP",
+      locale: OG_LOCALES[locale],
+      ...(languages ? { alternateLocale: [OG_LOCALES[other]] } : {}),
       type,
       images: [SHARE_IMAGE],
     },
@@ -41,27 +68,32 @@ function indexedMetadata(
       description,
       images: [SHARE_IMAGE.url],
     },
-    alternates: { canonical: url },
+    alternates: languages ? { canonical: url, languages } : { canonical: url },
     // 共通レイアウトの既定 noindex を上書きし、解説ページを検索に出す。
     robots: { index: true, follow: true },
   };
 }
 
-export function getGuideMetadata(guide: Guide): Metadata {
+export function getGuideMetadata(guide: Guide, locale: AppLocale): Metadata {
   return indexedMetadata(
+    locale,
     guide.title,
     guide.description,
-    guideUrl(guide.slug),
+    guideUrl(guide.slug, locale),
     "article",
+    guideLanguageAlternates(guide.slug),
   );
 }
 
-export function getGuideIndexMetadata(): Metadata {
+export function getGuideIndexMetadata(locale: AppLocale): Metadata {
+  const index = GUIDE_INDEX[locale];
   return indexedMetadata(
-    GUIDE_INDEX.title,
-    GUIDE_INDEX.description,
-    GUIDE_INDEX_URL,
+    locale,
+    index.title,
+    index.description,
+    guideIndexUrl(locale),
     "website",
+    guideLanguageAlternates(),
   );
 }
 
@@ -69,8 +101,12 @@ export function getGuideIndexMetadata(): Metadata {
  * 解説ページを schema.org の JSON-LD で表す。記事（Article）・パンくず・よくある質問を、
  * 画面と同じ文言で示す。書き手と発行者は運営の Idea Boost。
  */
-export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
-  const url = guideUrl(guide.slug);
+export function getGuideStructuredData(
+  guide: Guide,
+  locale: AppLocale,
+): Record<string, unknown> {
+  const url = guideUrl(guide.slug, locale);
+  const indexUrl = guideIndexUrl(locale);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -88,7 +124,7 @@ export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
         description: guide.description,
         datePublished: guide.datePublished,
         dateModified: guide.dateModified,
-        inLanguage: "ja",
+        inLanguage: locale,
         mainEntityOfPage: url,
         image: `${SITE_ORIGIN}${SHARE_IMAGE.url}`,
         author: { "@id": ORGANIZATION_ID },
@@ -103,13 +139,13 @@ export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
             "@type": "ListItem",
             position: 1,
             name: "Idea Boost",
-            item: landingUrl("ja"),
+            item: landingUrl(locale),
           },
           {
             "@type": "ListItem",
             position: 2,
-            name: GUIDE_INDEX.heading,
-            item: GUIDE_INDEX_URL,
+            name: GUIDE_INDEX[locale].heading,
+            item: indexUrl,
           },
           { "@type": "ListItem", position: 3, name: guide.heading, item: url },
         ],
@@ -117,7 +153,7 @@ export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
       {
         "@type": "FAQPage",
         "@id": `${url}#faq`,
-        inLanguage: "ja",
+        inLanguage: locale,
         mainEntity: guide.faq.map((item) => ({
           "@type": "Question",
           name: item.question,
@@ -132,29 +168,33 @@ export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
  * 解説の一覧（/guides）を schema.org の JSON-LD で表す。一覧のページ・載せている記事の並び・
  * パンくずを、画面と同じ見出しで示す。
  */
-export function getGuideIndexStructuredData(): Record<string, unknown> {
-  const breadcrumbId = `${GUIDE_INDEX_URL}#breadcrumb`;
+export function getGuideIndexStructuredData(
+  locale: AppLocale,
+): Record<string, unknown> {
+  const indexUrl = guideIndexUrl(locale);
+  const index = GUIDE_INDEX[locale];
+  const breadcrumbId = `${indexUrl}#breadcrumb`;
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "CollectionPage",
-        "@id": `${GUIDE_INDEX_URL}#page`,
-        url: GUIDE_INDEX_URL,
-        name: GUIDE_INDEX.heading,
-        description: GUIDE_INDEX.description,
-        inLanguage: "ja",
+        "@id": `${indexUrl}#page`,
+        url: indexUrl,
+        name: index.heading,
+        description: index.description,
+        inLanguage: locale,
         publisher: { "@id": ORGANIZATION_ID },
         breadcrumb: { "@id": breadcrumbId },
-        mainEntity: { "@id": `${GUIDE_INDEX_URL}#list` },
+        mainEntity: { "@id": `${indexUrl}#list` },
       },
       {
         "@type": "ItemList",
-        "@id": `${GUIDE_INDEX_URL}#list`,
-        itemListElement: GUIDES.map((guide, index) => ({
+        "@id": `${indexUrl}#list`,
+        itemListElement: getGuides(locale).map((guide, position) => ({
           "@type": "ListItem",
-          position: index + 1,
-          url: guideUrl(guide.slug),
+          position: position + 1,
+          url: guideUrl(guide.slug, locale),
           name: guide.heading,
         })),
       },
@@ -166,13 +206,13 @@ export function getGuideIndexStructuredData(): Record<string, unknown> {
             "@type": "ListItem",
             position: 1,
             name: "Idea Boost",
-            item: landingUrl("ja"),
+            item: landingUrl(locale),
           },
           {
             "@type": "ListItem",
             position: 2,
-            name: GUIDE_INDEX.heading,
-            item: GUIDE_INDEX_URL,
+            name: index.heading,
+            item: indexUrl,
           },
         ],
       },

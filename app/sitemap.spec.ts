@@ -21,6 +21,21 @@ it("日本語と英語の LP を、互いの言語版つきで先頭に載せる
   ]);
 });
 
+it("英語の解説を、日本語版つきで載せる", () => {
+  const languages = {
+    ja: "https://ideaboost.dev/guides/brainstorming",
+    en: "https://ideaboost.dev/en/guides/brainstorming",
+    "x-default": "https://ideaboost.dev/guides/brainstorming",
+  };
+  for (const url of [languages.ja, languages.en])
+    expect(sitemap()).toContainEqual(
+      expect.objectContaining({ url, alternates: { languages } }),
+    );
+  expect(sitemap().map((entry) => entry.url)).toContain(
+    "https://ideaboost.dev/en/guides",
+  );
+});
+
 it("解説の一覧と各解説を、更新日つきで載せる", () => {
   const urls = sitemap().map((entry) => entry.url);
   expect(urls).toContain("https://ideaboost.dev/guides");

@@ -137,7 +137,12 @@ describe("AppHeader", () => {
     },
   );
 
-  it.each(["/guides", "/guides/brainstorming"])(
+  it.each([
+    "/guides",
+    "/guides/brainstorming",
+    "/en/guides",
+    "/en/guides/brainstorming",
+  ])(
     "解説ページ（%s）では解説ページ自身のヘッダーを使うため共通ヘッダーを表示しない",
     async (pathname) => {
       navigationMocks.pathname = pathname;

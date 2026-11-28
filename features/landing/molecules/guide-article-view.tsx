@@ -1,12 +1,15 @@
 import Link from "next/link";
+import type { AppLocale } from "@/lib/i18n/locale";
 import { GUIDE_INDEX, GUIDE_UI, getGuide } from "../logic/guide-content";
 import {
-  GUIDES_PATH,
+  GUIDES_PATHS,
   getGuideStructuredData,
+  guideLanguageAlternates,
   guidePath,
 } from "../logic/guide-metadata";
 import type { Guide, GuideBlock } from "../logic/guide-types";
 import { getLandingEntry } from "../logic/landing-entry";
+import { LANDING_PATHS } from "../logic/landing-metadata";
 import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { GuidePage } from "./guide-page";
@@ -88,33 +91,50 @@ function GuideBlockView({ block }: { block: GuideBlock }) {
   }
 }
 
-/** 解説ページ（/guides/[slug]）の本文。冒頭で答え、手順・例・よくある質問・出典の順に読む。 */
-export function GuideArticleView({ guide }: { guide: Guide }) {
-  const entry = getLandingEntry(false, undefined, "ja");
+/** 解説ページ（/guides/[slug]・/en/guides/[slug]）の本文。冒頭で答え、手順・例・よくある質問・出典の順に読む。 */
+export function GuideArticleView({
+  guide,
+  locale,
+}: {
+  guide: Guide;
+  locale: AppLocale;
+}) {
+  const ui = GUIDE_UI[locale];
+  const other: AppLocale = locale === "ja" ? "en" : "ja";
+  const entry = getLandingEntry(false, undefined, locale);
   const related = guide.related
-    .map((slug) => getGuide(slug))
+    .map((slug) => getGuide(slug, locale))
     .filter((item): item is Guide => item !== undefined);
   return (
-    <GuidePage>
+    <GuidePage
+      locale={locale}
+      alternateHref={
+        guideLanguageAlternates(guide.slug)
+          ? guidePath(guide.slug, other)
+          : undefined
+      }
+    >
       <script
         type="application/ld+json"
         // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
         // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
         dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(getGuideStructuredData(guide)),
+          __html: serializeStructuredData(
+            getGuideStructuredData(guide, locale),
+          ),
         }}
       />
-      <nav aria-label={GUIDE_UI.breadcrumb} className="text-sm">
+      <nav aria-label={ui.breadcrumb} className="text-sm">
         <ol className="flex flex-wrap items-center gap-x-2 text-[var(--lp-body)]">
           <li>
-            <Link href="/" className={landingLinkClass}>
+            <Link href={LANDING_PATHS[locale]} className={landingLinkClass}>
               Idea Boost
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li>
-            <Link href={GUIDES_PATH} className={landingLinkClass}>
-              {GUIDE_INDEX.heading}
+            <Link href={GUIDES_PATHS[locale]} className={landingLinkClass}>
+              {GUIDE_INDEX[locale].heading}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -123,16 +143,14 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
       </nav>
       <article className="mt-4 space-y-12">
         <header className="space-y-6">
-          <h1 className="text-balance text-2xl [word-break:auto-phrase] font-bold leading-snug sm:text-3xl">
+          <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
             {guide.heading}
           </h1>
           <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
             {guide.summary}
           </p>
-          <nav aria-label={GUIDE_UI.toc}>
-            <p className="text-sm font-bold text-[var(--lp-body)]">
-              {GUIDE_UI.toc}
-            </p>
+          <nav aria-label={ui.toc}>
+            <p className="text-sm font-bold text-[var(--lp-body)]">{ui.toc}</p>
             <ol className="mt-2 list-decimal space-y-1 pl-6 text-base">
               {guide.sections.map((section) => (
                 <li key={section.id}>
@@ -168,7 +186,7 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
         ))}
         <section aria-labelledby="faq" className="space-y-4">
           <h2 id="faq" className="text-xl font-bold leading-snug sm:text-2xl">
-            {GUIDE_UI.faq}
+            {ui.faq}
           </h2>
           {guide.faq.map((item) => (
             <div key={item.question} className="space-y-1">
@@ -182,28 +200,28 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
           className="space-y-4 rounded-2xl bg-[var(--lp-paper)] px-6 py-8 text-center"
         >
           <h2 id="start" className="text-xl font-bold leading-snug sm:text-2xl">
-            {GUIDE_UI.start.heading}
+            {ui.start.heading}
           </h2>
-          <p className="text-base leading-8">{GUIDE_UI.start.description}</p>
+          <p className="text-base leading-8">{ui.start.description}</p>
           <Link href={entry.href} className={landingCtaClass}>
             {entry.label}
           </Link>
           <p>
-            <Link href="/" className={landingLinkClass}>
-              {GUIDE_UI.start.about}
+            <Link href={LANDING_PATHS[locale]} className={landingLinkClass}>
+              {ui.start.about}
             </Link>
           </p>
         </section>
         {related.length > 0 ? (
           <section aria-labelledby="related" className="space-y-2">
             <h2 id="related" className="text-xl font-bold leading-snug">
-              {GUIDE_UI.related}
+              {ui.related}
             </h2>
             <ul className="space-y-1">
               {related.map((item) => (
                 <li key={item.slug}>
                   <Link
-                    href={guidePath(item.slug)}
+                    href={guidePath(item.slug, locale)}
                     className={landingLinkClass}
                   >
                     {item.heading}
@@ -215,7 +233,7 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
         ) : null}
         <section aria-labelledby="sources" className="space-y-2">
           <h2 id="sources" className="text-base font-bold">
-            {GUIDE_UI.sources}
+            {ui.sources}
           </h2>
           <ul className="space-y-1 text-sm">
             {guide.sources.map((source) => (
@@ -232,8 +250,9 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
             ))}
           </ul>
           <p className="text-sm text-[var(--lp-body)]">
-            {GUIDE_UI.published} {guide.datePublished}・{GUIDE_UI.modified}{" "}
-            {guide.dateModified}
+            {ui.published} {guide.datePublished}
+            {locale === "ja" ? "・" : " · "}
+            {ui.modified} {guide.dateModified}
           </p>
         </section>
       </article>

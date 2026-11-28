@@ -1,4 +1,4 @@
-import { GUIDES } from "./guide-content";
+import { EN_GUIDES, GUIDES } from "./guide-content";
 import { guideUrl } from "./guide-metadata";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
@@ -38,7 +38,11 @@ export function getLandingLlmsText(): string {
       `- [Idea Boost (English)](${landingUrl("en")}): 英語の紹介ページ`,
       ...GUIDES.map(
         (guide) =>
-          `- [${guide.heading}](${guideUrl(guide.slug)}): ${guide.summary}`,
+          `- [${guide.heading}](${guideUrl(guide.slug, "ja")}): ${guide.summary}`,
+      ),
+      ...EN_GUIDES.map(
+        (guide) =>
+          `- [${guide.heading}](${guideUrl(guide.slug, "en")}): ${guide.summary}`,
       ),
       `- [${ja.privacy}](${SITE_ORIGIN}/privacy): 保存期間と扱う情報`,
       `- [${ja.background.source}](${ja.background.sourceUrl}): デザインスプリントの出典`,

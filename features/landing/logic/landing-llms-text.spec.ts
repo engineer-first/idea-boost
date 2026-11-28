@@ -39,6 +39,9 @@ describe("llms.txt", () => {
 
   it("解説ページへのリンクを示す", () => {
     expect(text).toContain("](https://ideaboost.dev/guides/hackathon-idea): ");
+    expect(text).toContain(
+      "](https://ideaboost.dev/en/guides/hackathon-idea): ",
+    );
   });
 
   it("ブレストツールの比較ページへのリンクを示す", () => {

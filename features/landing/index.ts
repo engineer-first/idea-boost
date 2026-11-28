@@ -1,8 +1,10 @@
-export { GUIDES, getGuide } from "./logic/guide-content";
+export { getGuide, getGuides } from "./logic/guide-content";
 export {
-  GUIDES_PATH,
+  GUIDES_PATHS,
   getGuideIndexMetadata,
   getGuideMetadata,
+  guideIndexUrl,
+  guideLanguageAlternates,
   guideUrl,
 } from "./logic/guide-metadata";
 export { landingCopy } from "./logic/landing-copy";
