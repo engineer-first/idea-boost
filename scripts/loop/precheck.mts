@@ -320,16 +320,44 @@ export function decideRelease(s: ReleaseState): Decision {
     : { run: false, reason: "本番と develop に差が無い" };
 }
 
+/** 提案を出してから replan が選んでよくなるまでの時間（人が止めるための猶予） */
+const PROPOSAL_GRACE_MS = 6 * 3_600_000;
+
+/**
+ * replan が選んでよい提案：`loop:proposal` が付き、付けてから6時間たち、
+ * 選ばれ済み・止められた・詰まった印が無い。人の反対コメントは replan が読んで判断する。
+ * proposedAt は `loop:proposal` を最後に付けた時刻。取れないときは Issue の作成時刻で数える。
+ */
+export function isSelectableProposal(
+  issue: { labels: string[]; createdAt: string; proposedAt?: string },
+  now: number,
+): boolean {
+  if (!issue.labels.includes("loop:proposal")) return false;
+  if (
+    ["loop:ready", "loop:skip", "needs-human", "blocked"].some((l) =>
+      issue.labels.includes(l),
+    )
+  )
+    return false;
+  return (
+    now - Date.parse(issue.proposedAt ?? issue.createdAt) >= PROPOSAL_GRACE_MS
+  );
+}
+
 export function decideReplan(s: {
   stopped: boolean;
   ready: number;
   blocked: number;
+  /** 選べる提案の数（isSelectableProposal） */
+  proposals?: number;
 }): Decision {
   if (s.stopped) return STOPPED;
   if (s.ready < 3)
     return { run: true, reason: `拾える loop:ready が ${s.ready} 件` };
   if (s.blocked >= 3)
     return { run: true, reason: `blocked が ${s.blocked} 件` };
+  if ((s.proposals ?? 0) > 0)
+    return { run: true, reason: `選べる提案が ${s.proposals} 件` };
   return { run: false, reason: "待ち行列は足りている" };
 }
 
@@ -538,6 +566,59 @@ function loopIssues() {
   };
 }
 
+function selectableProposals(now: number): number {
+  const xs =
+    ghJson<{ number: number; labels: { name: string }[]; createdAt: string }[]>(
+      [
+        "issue",
+        "list",
+        "-R",
+        REPO,
+        "--state",
+        "open",
+        "--label",
+        "loop:proposal",
+        "-L",
+        "100",
+        "--json",
+        "number,labels,createdAt",
+      ],
+    ) ?? [];
+  return xs.filter((x) => {
+    const issue = {
+      labels: x.labels.map((l) => l.name),
+      createdAt: x.createdAt,
+    };
+    // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない
+    if (!isSelectableProposal(issue, now)) return false;
+    const at = proposedAt(x.number);
+    // 付けた時刻を読めない提案は、早すぎる選択を避けるため選べない側に数える
+    if (at === null) return false;
+    return isSelectableProposal({ ...issue, proposedAt: at }, now);
+  }).length;
+}
+
+/**
+ * `loop:proposal` を最後に付けた時刻。付けた記録が無ければ undefined（作成時刻で数える）、
+ * timeline を読めなければ null。1件の失敗で replan の判定全体を止めない。
+ */
+function proposedAt(issueNumber: number): string | undefined | null {
+  let out: string;
+  try {
+    out = gh([
+      "api",
+      "--paginate",
+      `repos/${REPO}/issues/${issueNumber}/timeline`,
+      "-q",
+      '.[] | select(.event == "labeled" and .label.name == "loop:proposal") | .created_at',
+    ]);
+  } catch {
+    return null;
+  }
+  const at = out.trim().split("\n").filter(Boolean).at(-1);
+  return at || undefined;
+}
+
 function logComments(title: string): Comment[] {
   const logIssue = ghJson<{ number: number }[]>([
     "issue",
@@ -659,7 +740,16 @@ const LOOPS = {
     }),
   mend: () => decideMend({ stopped: stopped(), developRed: developRed() }),
   release: () => decideRelease(collectRelease()),
-  replan: () => decideReplan({ stopped: stopped(), ...loopIssues() }),
+  replan: () => {
+    const base = { stopped: stopped(), ...loopIssues() };
+    const decision = decideReplan(base);
+    // 提案を数える API 呼び出しは、ほかの理由で起こすか止めるか決まらないときだけ行う
+    if (decision.run || base.stopped) return decision;
+    return decideReplan({
+      ...base,
+      proposals: selectableProposals(Date.now()),
+    });
+  },
 };
 
 // automation は一時ディレクトリ（macOS では /var → /private/var の symlink の下）から起動するので、実パスで比べる。

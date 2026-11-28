@@ -15,6 +15,7 @@ import {
   decideReplan,
   isFailingPr,
   isReady,
+  isSelectableProposal,
   isStalledPr,
   isStopped,
   lastLog,
@@ -446,6 +447,50 @@ describe("decideReplan: 拾える改善が減ったか、詰まりがたまっ�
     expect(decideReplan({ stopped: true, ready: 0, blocked: 0 }).run).toBe(
       false,
     );
+  });
+
+  it("待ち行列が足りていても、選べる提案があれば起こす（オーナーの返事を待たない）", () => {
+    expect(
+      decideReplan({ stopped: false, ready: 5, blocked: 0, proposals: 1 }).run,
+    ).toBe(true);
+    expect(
+      decideReplan({ stopped: false, ready: 5, blocked: 0, proposals: 0 }).run,
+    ).toBe(false);
+    expect(
+      decideReplan({ stopped: true, ready: 5, blocked: 0, proposals: 1 }).run,
+    ).toBe(false);
+  });
+});
+
+describe("isSelectableProposal: 出して6時間たち、止められていない提案だけを選べる", () => {
+  const proposal = (labels: string[], h: number) => ({
+    labels: ["loop:proposal", ...labels],
+    createdAt: hoursAgo(h),
+  });
+  it("6時間たった提案は選べる", () => {
+    expect(isSelectableProposal(proposal([], 6), NOW)).toBe(true);
+  });
+  it("6時間たっていない提案は選ばない", () => {
+    expect(isSelectableProposal(proposal([], 5), NOW)).toBe(false);
+  });
+  it("古い Issue でも、loop:proposal を付けてから6時間たつまでは選ばない", () => {
+    expect(
+      isSelectableProposal(
+        { ...proposal([], 48), proposedAt: hoursAgo(5) },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      isSelectableProposal(
+        { ...proposal([], 48), proposedAt: hoursAgo(7) },
+        NOW,
+      ),
+    ).toBe(true);
+  });
+  it("loop:ready・loop:skip・needs-human・blocked が付いた提案は選ばない", () => {
+    for (const label of ["loop:ready", "loop:skip", "needs-human", "blocked"]) {
+      expect(isSelectableProposal(proposal([label], 10), NOW)).toBe(false);
+    }
   });
 });
 
