@@ -591,26 +591,31 @@ function selectableProposals(now: number): number {
     };
     // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない
     if (!isSelectableProposal(issue, now)) return false;
-    return isSelectableProposal(
-      { ...issue, proposedAt: proposedAt(x.number) },
-      now,
-    );
+    const at = proposedAt(x.number);
+    // 付けた時刻を読めない提案は、早すぎる選択を避けるため選べない側に数える
+    if (at === null) return false;
+    return isSelectableProposal({ ...issue, proposedAt: at }, now);
   }).length;
 }
 
-/** `loop:proposal` を最後に付けた時刻。読めなければ undefined（作成時刻で数える） */
-function proposedAt(issueNumber: number): string | undefined {
-  const at = gh([
-    "api",
-    "--paginate",
-    `repos/${REPO}/issues/${issueNumber}/timeline`,
-    "-q",
-    '.[] | select(.event == "labeled" and .label.name == "loop:proposal") | .created_at',
-  ])
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .at(-1);
+/**
+ * `loop:proposal` を最後に付けた時刻。付けた記録が無ければ undefined（作成時刻で数える）、
+ * timeline を読めなければ null。1件の失敗で replan の判定全体を止めない。
+ */
+function proposedAt(issueNumber: number): string | undefined | null {
+  let out: string;
+  try {
+    out = gh([
+      "api",
+      "--paginate",
+      `repos/${REPO}/issues/${issueNumber}/timeline`,
+      "-q",
+      '.[] | select(.event == "labeled" and .label.name == "loop:proposal") | .created_at',
+    ]);
+  } catch {
+    return null;
+  }
+  const at = out.trim().split("\n").filter(Boolean).at(-1);
   return at || undefined;
 }
 
@@ -735,12 +740,16 @@ const LOOPS = {
     }),
   mend: () => decideMend({ stopped: stopped(), developRed: developRed() }),
   release: () => decideRelease(collectRelease()),
-  replan: () =>
-    decideReplan({
-      stopped: stopped(),
-      ...loopIssues(),
+  replan: () => {
+    const base = { stopped: stopped(), ...loopIssues() };
+    const decision = decideReplan(base);
+    // 提案を数える API 呼び出しは、ほかの理由で起こすか止めるか決まらないときだけ行う
+    if (decision.run || base.stopped) return decision;
+    return decideReplan({
+      ...base,
       proposals: selectableProposals(Date.now()),
-    }),
+    });
+  },
 };
 
 // automation は一時ディレクトリ（macOS では /var → /private/var の symlink の下）から起動するので、実パスで比べる。
