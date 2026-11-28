@@ -58,6 +58,17 @@ describe("note typography", () => {
     expect(getNoteHeight("あ".repeat(22), 24)).toBe(200);
   });
 
+  it("右に余白を足した本文は、狭まった幅で折り返した行数を高さへ反映する", () => {
+    // 16pxの全角は余白なしで11文字、右に20px足すと10文字で折り返す。
+    expect(getNoteHeight("あ".repeat(44), 16)).toBe(152);
+    expect(getNoteHeight("あ".repeat(44), 16, { extraRightSpace: 20 })).toBe(
+      176,
+    );
+    expect(getNoteHeight("あ".repeat(44), 16, { extraRightSpace: 0 })).toBe(
+      152,
+    );
+  });
+
   it.each([14, 18, 24])(
     "%ipxで改行を増やしても高さは1行ぶんを超えて急増しない",
     (fontSize) => {

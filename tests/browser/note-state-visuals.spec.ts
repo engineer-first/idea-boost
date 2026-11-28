@@ -469,3 +469,55 @@ test.each(widths(1280))(
     }
   },
 );
+
+test("右端まで書いた本文を決定しても、はんこが1行目の文字に重ならず、本文も見切れない", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    await page.goto(
+      `${origin}/iframe.html?id=notes-notecard--text-width-boundary&viewMode=story`,
+    );
+    const decided = page.locator('[data-slot="sticky-note"][data-decided]');
+    await decided.first().waitFor();
+    expect(await decided.count()).toBe(3);
+    const results = await decided.evaluateAll((elements) =>
+      elements.map((element) => {
+        const stamp = element.querySelector<HTMLElement>(".sticky-note-stamp");
+        const textarea = element.querySelector("textarea");
+        if (!stamp || !textarea) throw new Error("付箋の要素がありません");
+        const layer = stamp.parentElement as HTMLElement;
+        const scale = layer.getBoundingClientRect().width / layer.offsetWidth;
+        const s = stamp.getBoundingClientRect();
+        const center = { x: s.left + s.width / 2, y: s.top + s.height / 2 };
+        const radius = (stamp.offsetWidth / 2) * scale;
+        const style = getComputedStyle(textarea);
+        const box = textarea.getBoundingClientRect();
+        // 1行目の文字が並ぶ範囲（内容領域の上端から1行分）。
+        const line = {
+          left: box.left + parseFloat(style.paddingLeft) * scale,
+          right: box.right - parseFloat(style.paddingRight) * scale,
+          top: box.top + parseFloat(style.paddingTop) * scale,
+          bottom:
+            box.top +
+            (parseFloat(style.paddingTop) + parseFloat(style.lineHeight)) *
+              scale,
+        };
+        const nearestX = Math.min(Math.max(center.x, line.left), line.right);
+        const nearestY = Math.min(Math.max(center.y, line.top), line.bottom);
+        return {
+          fontSize: style.fontSize,
+          gap: Math.hypot(center.x - nearestX, center.y - nearestY) - radius,
+          clipped: textarea.scrollHeight - textarea.clientHeight,
+          opacity: getComputedStyle(stamp).opacity,
+        };
+      }),
+    );
+    for (const result of results) {
+      expect.soft(result.opacity, result.fontSize).toBe("1");
+      expect.soft(result.gap, result.fontSize).toBeGreaterThanOrEqual(0);
+      expect.soft(result.clipped, result.fontSize).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await browser.close();
+  }
+});
