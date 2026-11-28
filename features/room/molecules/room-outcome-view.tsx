@@ -65,6 +65,9 @@ export function RoomOutcomeView({
   const [copyPending, setCopyPending] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  // 開くたびに番号を進め、ダイアログを作り直して「何も載せない」既定から始める。
+  const [shareSession, setShareSession] = useState(0);
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
   const active = useRef(true);
   const exportGeneration = useRef(0);
   const available = authorized ?? connected;
@@ -354,10 +357,14 @@ export function RoomOutcomeView({
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
+                ref={shareButtonRef}
                 className="min-h-11"
                 variant="outline"
                 type="button"
-                onClick={() => setShareOpen(true)}
+                onClick={() => {
+                  setShareSession((session) => session + 1);
+                  setShareOpen(true);
+                }}
               >
                 <Share2 aria-hidden="true" />
                 {t("share")}
@@ -397,14 +404,14 @@ export function RoomOutcomeView({
                 {copyPending ? t("copyPending") : t("copy")}
               </Button>
             </div>
-            {/* 閉じたら部品ごと外し、開き直すたびに「何も載せない」既定から始める。 */}
-            {shareOpen ? (
-              <ShareCardDialog
-                outcome={outcome}
-                open
-                onOpenChange={setShareOpen}
-              />
-            ) : null}
+            {/* 閉じ終えるまで部品を外さず、閉じたらフォーカスを開いたボタンへ戻す。 */}
+            <ShareCardDialog
+              key={shareSession}
+              outcome={outcome}
+              open={shareOpen}
+              onOpenChange={setShareOpen}
+              onClosed={() => shareButtonRef.current?.focus()}
+            />
           </section>
         ) : null}
         {downloadStarted && canExport ? (

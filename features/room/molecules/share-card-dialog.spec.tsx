@@ -79,6 +79,38 @@ describe("共有カード", () => {
     ).not.toBeChecked();
   });
 
+  it.each([
+    [
+      "Esc",
+      () =>
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: "Escape",
+        }),
+    ],
+    [
+      "×",
+      () => fireEvent.click(screen.getByRole("button", { name: "閉じる" })),
+    ],
+  ] as const)(
+    "%s で閉じると、フォーカスが「SNS・チャットで共有」に戻る",
+    async (_label, close) => {
+      render(<RoomOutcomeView outcome={outcome} connected />);
+      const trigger = screen.getByRole("button", {
+        name: "SNS・チャットで共有",
+      });
+      trigger.focus();
+      fireEvent.click(trigger);
+      await screen.findByRole("dialog", { name: "共有カードを作る" });
+
+      close();
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+      await waitFor(() => expect(trigger).toHaveFocus());
+    },
+  );
+
   it("選んだ項目だけを、アイデア・問い・課題の順にカードへ載せる", async () => {
     openDialog();
 
