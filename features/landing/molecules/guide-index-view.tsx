@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { GUIDE_INDEX, GUIDES } from "../logic/guide-content";
-import { guidePath } from "../logic/guide-metadata";
+import {
+  getGuideIndexStructuredData,
+  guidePath,
+} from "../logic/guide-metadata";
+import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingLinkClass } from "../logic/landing-styles";
 import { GuidePage } from "./guide-page";
 
@@ -8,6 +12,14 @@ import { GuidePage } from "./guide-page";
 export function GuideIndexView() {
   return (
     <GuidePage>
+      <script
+        type="application/ld+json"
+        // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
+        dangerouslySetInnerHTML={{
+          __html: serializeStructuredData(getGuideIndexStructuredData()),
+        }}
+      />
       <h1 className="text-balance text-2xl font-bold leading-snug sm:text-3xl">
         {GUIDE_INDEX.heading}
       </h1>
