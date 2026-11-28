@@ -42,6 +42,7 @@ const room = {
   roomId: "123e4567-e89b-42d3-a456-426614174000",
   inviteCode: "ABC234",
   hostName: "ホスト",
+  roomName: "部活の連絡が届かない",
 };
 function page(inviteCode = " abc234 ") {
   return InvitePage({ params: Promise.resolve({ inviteCode }) });
@@ -98,7 +99,7 @@ describe("招待ページ", () => {
   });
 
   it.each([account, guest])(
-    "$kind 本人の照会が成功すれば本人ID・招待コード・ホスト名を確認画面へ渡す",
+    "$kind 本人の照会が成功すれば本人ID・招待コード・ホスト名・テーマを確認画面へ渡す",
     async (user) => {
       mocks.currentUser.mockResolvedValue(user);
       const element = await page();
@@ -108,6 +109,7 @@ describe("招待ページ", () => {
         currentUserId: user.sub,
         inviteCode: "ABC234",
         hostName: "ホスト",
+        roomName: "部活の連絡が届かない",
       });
       expect(mocks.lookup).toHaveBeenCalledExactlyOnceWith("ABC234");
       expect(mocks.redirect).not.toHaveBeenCalled();

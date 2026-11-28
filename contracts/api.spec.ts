@@ -102,6 +102,19 @@ describe("RoomLookupResponseSchema", () => {
     });
   });
 
+  it("テーマ（roomName）を文字列か null で受け入れる", () => {
+    const base = { roomId: UUID, inviteCode: "ABC234", hostName: "Host" };
+    expect(
+      RoomLookupResponseSchema.parse({ ...base, roomName: "部活の連絡" }),
+    ).toMatchObject({ roomName: "部活の連絡" });
+    expect(
+      RoomLookupResponseSchema.parse({ ...base, roomName: null }),
+    ).toMatchObject({ roomName: null });
+    expect(
+      RoomLookupResponseSchema.safeParse({ ...base, roomName: 1 }).success,
+    ).toBe(false);
+  });
+
   it("hostName 無しは拒否する", () => {
     expect(
       RoomLookupResponseSchema.safeParse({

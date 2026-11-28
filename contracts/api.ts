@@ -53,6 +53,10 @@ export const RoomLookupResponseSchema = z.object({
   roomId: z.guid(),
   inviteCode: z.string(),
   hostName: z.string(),
+  // 参加前の確認で入る先を確かめるためのテーマ。未設定は null。
+  // 招待を受けた人へは招待文でも渡している情報で、在籍者向けの盤面は含めない。
+  // 旧 api-worker との入れ替え中でも照会を壊さないよう、欠落は未設定として扱う。
+  roomName: z.string().nullable().optional(),
 });
 
 // 410で返す照会失敗。終了状態だけを知らせ、ルームや招待の情報は含めない。

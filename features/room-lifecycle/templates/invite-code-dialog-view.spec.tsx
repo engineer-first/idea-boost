@@ -37,6 +37,23 @@ describe("InviteCodeDialogView", () => {
     ).toBeInTheDocument();
   });
 
+  it("テーマがあれば招待コードの代わりにテーマを説明として出す", () => {
+    setup({ roomName: "部活の連絡が届かない" });
+
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+      "テーマ：部活の連絡が届かない",
+    );
+    expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
+  });
+
+  it("テーマ未設定（null・空白）なら今までどおり招待コードを出す", () => {
+    setup({ roomName: "  " });
+
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+      "ABC234",
+    );
+  });
+
   it("open=false のときは何も表示しない", () => {
     setup({ open: false });
 

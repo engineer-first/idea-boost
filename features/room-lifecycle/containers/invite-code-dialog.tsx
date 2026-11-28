@@ -29,12 +29,14 @@ export type InviteCodeDialogProps = {
   currentUserId?: string;
   inviteCode: string;
   hostName: string;
+  roomName: string | null;
 };
 
 export function InviteCodeDialog({
   currentUserId,
   inviteCode,
   hostName,
+  roomName,
 }: InviteCodeDialogProps) {
   const router = useRouter();
   const t = useTranslations("app.notifications") as (
@@ -133,6 +135,7 @@ export function InviteCodeDialog({
       message={identityMessage}
       inviteCode={inviteCode}
       hostName={hostName}
+      roomName={roomName}
       open={open}
       pending={pending}
       onOpenChange={setOpen}
