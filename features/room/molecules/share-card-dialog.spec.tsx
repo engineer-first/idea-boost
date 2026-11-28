@@ -101,6 +101,7 @@ describe("共有カード", () => {
       trigger.focus();
       fireEvent.click(trigger);
       await screen.findByRole("dialog", { name: "共有カードを作る" });
+      await waitFor(() => expect(trigger).not.toHaveFocus());
 
       close();
 
