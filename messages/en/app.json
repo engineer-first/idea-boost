@@ -464,9 +464,9 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. Select “Done!” when you finish to pass the turn.",
+          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
           "illustration": "share",
-          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Done"
+          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
       ],
       "1-3": [
@@ -541,9 +541,9 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. Select “Done!” when you finish to pass the turn.",
+          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
           "illustration": "share",
-          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Done"
+          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
       ],
       "2-3": [
@@ -603,9 +603,9 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. Select “Done!” when you finish to pass the turn.",
+          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
           "illustration": "share",
-          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Done"
+          "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
       ],
       "3-3": [

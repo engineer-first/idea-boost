@@ -10,8 +10,9 @@
    - 前提の作業が先に要る Issue は、GitHub の blocked-by で前提の Issue と結ぶ（`gh api -X POST repos/engineer-first/idea-boost/issues/<後の番号>/dependencies/blocked_by -F issue_id=$(gh api repos/engineer-first/idea-boost/issues/<前提の番号> --jq .id)`）。build は前提が open の Issue を拾わないので、本文に「〜のマージ後」と書くだけにしない
    - 1回に新しく `loop:ready` にするのは5件まで
    - [移動の台帳](../note-move-reliability.md#原因の台帳)の `open` の原因に対応する Issue が、open の `loop:ready` に無ければ先に戻す（`claimed`・`blocked`・`needs-human` が付いているものは触らない。閉じられていたら、台帳の行を引いて新しい Issue を立てる）。この分は5件の外で数える
-3. open の `loop:ready` のうち、ループが付けた（「ループが着手候補にしました」のコメントがある）体験の方向の Issue は、`loop:ready` を外して `loop:proposal` に替え、提案の形でコメントする。`claimed` のものは触らない。人が `loop:ready` を付けた提案は外さない
-4. `blocked` は理由を読み、(a) 小さく分け直す、(b) 前提の Issue を先に立てる、(c) R3 なら `needs-human` に回す、のどれかにする
-5. 3時間以上動きの無い `claimed` は claim を外してコメントする
-6. 公開リポジトリなので、Issue に本番のデータ・個人情報・秘密を書かない
-7. 最後に `orca worktree set --worktree active --comment "<足した/直した/提案にした件数>"`
+3. open の `loop:ready` のうち、ループが付けた（「ループが着手候補にしました」のコメントがある）体験の方向の Issue は、`loop:ready` を外して `loop:proposal` に替え、提案の形でコメントする。`claimed` のものは触らない。人か replan が `loop:ready` を付けた提案は外さない
+4. README の[提案を選ぶ](../README.md#提案を選ぶ)で、open の `loop:proposal` から作るものを2件まで選ぶ。オーナーの返事は待たない。選んだら「提案を選びました：<基準に照らした理由1〜2行>。案は<案の名前>で作ります」とコメントし、受け入れ条件とリスク段階を書いてから `loop:ready` を付ける。基準に当たらない提案は理由を1行書いて not planned で閉じる。この周回で自分が出した提案は選ばない
+5. `blocked` は理由を読み、(a) 小さく分け直す、(b) 前提の Issue を先に立てる、(c) R3（AI では操作できないもの）なら `needs-human` に回す。「人が決めたほうがよい」は R3 に当たらないので、ループが決めて (a)(b) のどちらかにする、のどれかにする
+6. 3時間以上動きの無い `claimed` は claim を外してコメントする
+7. 公開リポジトリなので、Issue に本番のデータ・個人情報・秘密を書かない
+8. 最後に `orca worktree set --worktree active --comment "<足した/直した/提案にした件数>"`

@@ -320,16 +320,41 @@ export function decideRelease(s: ReleaseState): Decision {
     : { run: false, reason: "本番と develop に差が無い" };
 }
 
+/** 提案を出してから replan が選んでよくなるまでの時間（人が止めるための猶予） */
+const PROPOSAL_GRACE_MS = 6 * 3_600_000;
+
+/**
+ * replan が選んでよい提案：`loop:proposal` が付き、出してから6時間たち、
+ * 選ばれ済み・止められた・詰まった印が無い。人の反対コメントは replan が読んで判断する。
+ */
+export function isSelectableProposal(
+  issue: { labels: string[]; createdAt: string },
+  now: number,
+): boolean {
+  if (!issue.labels.includes("loop:proposal")) return false;
+  if (
+    ["loop:ready", "loop:skip", "needs-human", "blocked"].some((l) =>
+      issue.labels.includes(l),
+    )
+  )
+    return false;
+  return now - Date.parse(issue.createdAt) >= PROPOSAL_GRACE_MS;
+}
+
 export function decideReplan(s: {
   stopped: boolean;
   ready: number;
   blocked: number;
+  /** 選べる提案の数（isSelectableProposal） */
+  proposals?: number;
 }): Decision {
   if (s.stopped) return STOPPED;
   if (s.ready < 3)
     return { run: true, reason: `拾える loop:ready が ${s.ready} 件` };
   if (s.blocked >= 3)
     return { run: true, reason: `blocked が ${s.blocked} 件` };
+  if ((s.proposals ?? 0) > 0)
+    return { run: true, reason: `選べる提案が ${s.proposals} 件` };
   return { run: false, reason: "待ち行列は足りている" };
 }
 
@@ -538,6 +563,30 @@ function loopIssues() {
   };
 }
 
+function selectableProposals(now: number): number {
+  const xs =
+    ghJson<{ labels: { name: string }[]; createdAt: string }[]>([
+      "issue",
+      "list",
+      "-R",
+      REPO,
+      "--state",
+      "open",
+      "--label",
+      "loop:proposal",
+      "-L",
+      "100",
+      "--json",
+      "labels,createdAt",
+    ]) ?? [];
+  return xs.filter((x) =>
+    isSelectableProposal(
+      { labels: x.labels.map((l) => l.name), createdAt: x.createdAt },
+      now,
+    ),
+  ).length;
+}
+
 function logComments(title: string): Comment[] {
   const logIssue = ghJson<{ number: number }[]>([
     "issue",
@@ -659,7 +708,12 @@ const LOOPS = {
     }),
   mend: () => decideMend({ stopped: stopped(), developRed: developRed() }),
   release: () => decideRelease(collectRelease()),
-  replan: () => decideReplan({ stopped: stopped(), ...loopIssues() }),
+  replan: () =>
+    decideReplan({
+      stopped: stopped(),
+      ...loopIssues(),
+      proposals: selectableProposals(Date.now()),
+    }),
 };
 
 // automation は一時ディレクトリ（macOS では /var → /private/var の symlink の下）から起動するので、実パスで比べる。
