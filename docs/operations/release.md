@@ -228,6 +228,24 @@ Discordでリリース通知用チャンネルを作り、「チャンネルの�
 送信形式はDiscordの[Webhook API](https://docs.discord.com/developers/resources/webhook)と
 [Embed上限](https://docs.discord.com/developers/resources/message#embed-object)に従います。
 
+## 検索エンジンへの更新通知（IndexNow）
+
+Deployの記録ジョブは、Releaseを記録する前に、前回の本番commitから変わった公開ページ（LP・解説）の
+URLを[IndexNow](https://www.indexnow.org/documentation)（`https://api.indexnow.org/indexnow`）へ送ります。
+Bing・Yandexなど参加している検索エンジンに共有され、Bingの索引を使うChatGPTの検索にも早く届きます。
+送る候補は本番の `sitemap.xml` のURLだけで、変わったファイルからURLを選びます（`scripts/indexnow.mts`）。
+解説の本文 `features/landing/logic/guide-<slug>.ts` はその解説と一覧、`messages/*/landing.json` とLP専用の部品はLP、
+`features/landing/` のほかのファイルと全体のレイアウトは全ページです。変わっていないURLは送りません。
+
+鍵は秘密ではないので、`INDEXNOW_KEY` variable（英数字32文字）に置きます。
+`next.config.ts` の `env` で App のビルド時にコードへ埋め込み、`/indexnow-key.txt` が返します。
+送信時は `keyLocation` でこの場所を示します。variable が未設定なら送らずにSummaryへ表示します。
+本番の鍵ファイルが variable と一致しない場合と送信の失敗は、記録ジョブのそのステップを失敗表示にしますが、
+Releaseの記録とDiscord通知は続けます。鍵を変えるときは variable を変えてから本番を公開し直します。
+
+送るのはDeploy workflowの記録ジョブだけです。Record Releaseからの記録の再実行とローカル手動デプロイでは送りません。
+記録ジョブをRe-runすると、Releaseの記録前なら同じURLを送り直します。
+
 ## 記録だけを再実行する
 
 通常は `$release` → `retry-record` です。以下は緊急・旧版の手動入口です。
