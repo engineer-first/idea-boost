@@ -978,7 +978,7 @@ describe("NoteCard", () => {
     });
 
     it.each(["Enter", " "])(
-      "シール選択中に%sを押すと付箋の中央へ投票する",
+      "シール選択中に%sを押すと、表示中の付箋の高さを添えて投票する",
       (key) => {
         const onVote = vi.fn();
         const { props } = setup({
@@ -998,7 +998,8 @@ describe("NoteCard", () => {
 
         fireEvent.keyDown(getNoteSurface(), { key });
 
-        expect(onVote).toHaveBeenCalledWith(props.note.id, "subjective");
+        // 置き場所を付箋の下の余白に決めるため、表示中の付箋の高さ（最小150px）を渡す。
+        expect(onVote).toHaveBeenCalledWith(props.note.id, "subjective", 150);
         expect(screen.getByRole("textbox")).toHaveAttribute("readonly");
       },
     );
