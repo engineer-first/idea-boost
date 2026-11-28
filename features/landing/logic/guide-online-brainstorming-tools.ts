@@ -46,7 +46,7 @@ export const brainstormingToolsGuide: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: `他社の内容は${CHECKED_ON}に各社の公式ページで確かめたものです。料金はページの表示どおりで、FigJam・Miro・Excalidrawは米ドル、Canvaは日本円です。月払い・年払いなどの条件はツールごとに違うため、各社のページで確かめてください。最新の内容は各社の公式ページで確かめてください。`,
+          text: `他社の内容は${CHECKED_ON}に各社の公式ページで確かめたものです。料金はページの表示どおりで、FigJam・Miro・Excalidrawは米ドル、Canvaは日本円です。月払い・年払いなどの条件や最新の内容は、各社の公式ページで確かめてください。`,
         },
         {
           kind: "table",
