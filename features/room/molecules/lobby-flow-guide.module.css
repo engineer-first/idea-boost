@@ -168,6 +168,14 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* 名前とやることは語の途中で折り返さず、1文字だけ次の行へ落とさない
+   （auto-phrase 非対応の環境は pretty だけ効く）。 */
+.name,
+.action {
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
 .number {
   color: var(--ib-color-muted);
   font-variant-numeric: tabular-nums;
