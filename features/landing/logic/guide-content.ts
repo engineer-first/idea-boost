@@ -1,9 +1,12 @@
 import { brainstormingGuide } from "./guide-brainstorming";
 import { designSprintGuide } from "./guide-design-sprint";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
+import { hackathonThemeExamplesGuide } from "./guide-hackathon-theme-examples";
 import { howMightWeGuide } from "./guide-how-might-we";
+import { ideaThemeExamplesGuide } from "./guide-idea-theme-examples";
 import { ideaVotingGuide } from "./guide-idea-voting";
 import { brainstormingToolsGuide } from "./guide-online-brainstorming-tools";
+import { onlineIcebreakerGuide } from "./guide-online-icebreaker";
 import type { Guide } from "./guide-types";
 
 /** 公開している解説ページ。一覧・サイトマップ・llms.txt はこの順に並べる。 */
@@ -14,6 +17,9 @@ export const GUIDES: readonly Guide[] = [
   brainstormingGuide,
   ideaVotingGuide,
   brainstormingToolsGuide,
+  hackathonThemeExamplesGuide,
+  ideaThemeExamplesGuide,
+  onlineIcebreakerGuide,
 ];
 
 export function getGuide(slug: string): Guide | undefined {
@@ -45,5 +51,5 @@ export const GUIDE_INDEX = {
   title: "アイデア出しのガイド | Idea Boost",
   heading: "アイデア出しのガイド",
   description:
-    "ハッカソン・ビジコン・チーム制作で、チームのアイデアを決める進め方の解説。困りごとの出し方、「どうしたら〜できる？」の問いの作り方、票の入れ方まで。",
+    "ハッカソン・ビジコン・チーム制作で、チームのアイデアを決める進め方の解説。困りごとの出し方、「どうしたら〜できる？」の問いの作り方、票の入れ方、テーマ・お題の例やアイスブレイクまで。",
 } as const;

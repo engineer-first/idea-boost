@@ -123,7 +123,7 @@ export function GuideArticleView({ guide }: { guide: Guide }) {
       </nav>
       <article className="mt-4 space-y-12">
         <header className="space-y-6">
-          <h1 className="text-balance text-2xl font-bold leading-snug sm:text-3xl">
+          <h1 className="text-balance text-2xl [word-break:auto-phrase] font-bold leading-snug sm:text-3xl">
             {guide.heading}
           </h1>
           <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
