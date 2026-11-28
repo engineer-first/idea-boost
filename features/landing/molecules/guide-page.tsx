@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import styles from "./landing.module.css";
+import { LandingSiteNav } from "./landing-site-nav";
 
-/** 解説ページの共通の枠。LP と同じ色とブランドの見出しで、本文は読みやすい幅に収める。 */
+/** 解説ページの共通の枠。LP と同じ色とブランドの見出し・フッターで、本文は読みやすい幅に収める。 */
 export function GuidePage({ children }: { children: React.ReactNode }) {
   return (
     <main
@@ -25,6 +26,11 @@ export function GuidePage({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
       <div className="mx-auto max-w-3xl px-6 pb-20 pt-4">{children}</div>
+      <footer className="border-t border-[var(--lp-line)]">
+        <div className="mx-auto max-w-3xl px-6 py-10">
+          <LandingSiteNav locale="ja" />
+        </div>
+      </footer>
     </main>
   );
 }

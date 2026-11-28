@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SHARE_IMAGE } from "@/lib/share-image";
-import { GUIDE_INDEX } from "./guide-content";
+import { GUIDE_INDEX, GUIDES } from "./guide-content";
 import type { Guide } from "./guide-types";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
 
@@ -123,6 +123,58 @@ export function getGuideStructuredData(guide: Guide): Record<string, unknown> {
           name: item.question,
           acceptedAnswer: { "@type": "Answer", text: item.answer },
         })),
+      },
+    ],
+  };
+}
+
+/**
+ * 解説の一覧（/guides）を schema.org の JSON-LD で表す。一覧のページ・載せている記事の並び・
+ * パンくずを、画面と同じ見出しで示す。
+ */
+export function getGuideIndexStructuredData(): Record<string, unknown> {
+  const breadcrumbId = `${GUIDE_INDEX_URL}#breadcrumb`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${GUIDE_INDEX_URL}#page`,
+        url: GUIDE_INDEX_URL,
+        name: GUIDE_INDEX.heading,
+        description: GUIDE_INDEX.description,
+        inLanguage: "ja",
+        publisher: { "@id": ORGANIZATION_ID },
+        breadcrumb: { "@id": breadcrumbId },
+        mainEntity: { "@id": `${GUIDE_INDEX_URL}#list` },
+      },
+      {
+        "@type": "ItemList",
+        "@id": `${GUIDE_INDEX_URL}#list`,
+        itemListElement: GUIDES.map((guide, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          url: guideUrl(guide.slug),
+          name: guide.heading,
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": breadcrumbId,
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Idea Boost",
+            item: landingUrl("ja"),
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: GUIDE_INDEX.heading,
+            item: GUIDE_INDEX_URL,
+          },
+        ],
       },
     ],
   };

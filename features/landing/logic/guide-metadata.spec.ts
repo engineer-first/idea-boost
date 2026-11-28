@@ -1,8 +1,9 @@
 // 解説ページを検索に出し、検索エンジンと AI が記事として読めるようにする。
 import { expect, it } from "vitest";
-import { getGuide } from "./guide-content";
+import { GUIDES, getGuide } from "./guide-content";
 import {
   getGuideIndexMetadata,
+  getGuideIndexStructuredData,
   getGuideMetadata,
   getGuideStructuredData,
   guideUrl,
@@ -67,4 +68,32 @@ it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
       acceptedAnswer: { "@type": "Answer", text: item.answer },
     })),
   );
+});
+
+it("解説の一覧を、各記事の一覧とパンくずつきの JSON-LD で示す", () => {
+  const graph = getGuideIndexStructuredData()["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const byType = (type: string) => graph.find((node) => node["@type"] === type);
+  expect(byType("CollectionPage")).toMatchObject({
+    url: "https://ideaboost.dev/guides",
+    inLanguage: "ja",
+    breadcrumb: { "@id": "https://ideaboost.dev/guides#breadcrumb" },
+  });
+  expect(byType("ItemList")?.itemListElement).toEqual(
+    GUIDES.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: guideUrl(item.slug),
+      name: item.heading,
+    })),
+  );
+  expect(byType("BreadcrumbList")).toMatchObject({
+    "@id": "https://ideaboost.dev/guides#breadcrumb",
+    itemListElement: [
+      { position: 1, item: "https://ideaboost.dev/" },
+      { position: 2, item: "https://ideaboost.dev/guides" },
+    ],
+  });
 });

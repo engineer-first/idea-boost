@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
-import { LANDING_CONTACT_URL } from "../logic/landing-copy";
 import type { LandingEntry } from "../logic/landing-entry";
 import { ABOUT_PATHS, LANDING_PATHS } from "../logic/landing-metadata";
 import {
@@ -22,6 +21,7 @@ import { LandingFeaturesSection } from "./landing-features-section";
 import { LandingFlowSection } from "./landing-flow-section";
 import { LandingHeroSection } from "./landing-hero-section";
 import { LandingScenesSection } from "./landing-scenes-section";
+import { LandingSiteNav } from "./landing-site-nav";
 import { LandingStartSection } from "./landing-start-section";
 
 export type LandingViewProps = {
@@ -146,30 +146,7 @@ export function LandingView({
           </div>
         </div>
         <div className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
-          <nav aria-label={copy.footerNav}>
-            <ul className="flex flex-wrap gap-x-8 gap-y-2">
-              <li>
-                <Link href="/guides" hrefLang="ja" className={landingLinkClass}>
-                  {copy.guides}
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className={landingLinkClass}>
-                  {copy.privacy}
-                </Link>
-              </li>
-              <li>
-                <a
-                  href={LANDING_CONTACT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={landingLinkClass}
-                >
-                  {copy.contact}
-                </a>
-              </li>
-            </ul>
-          </nav>
+          <LandingSiteNav locale={locale} />
           <p className="mt-6 max-w-3xl text-xs leading-6 text-[var(--lp-body)]">
             {copy.disclaimer}
           </p>
