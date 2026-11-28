@@ -185,6 +185,50 @@ describe("NoteCard", () => {
     });
   });
 
+  it("本文の文字の大きさを指定されたら、枠はそのままで入りきらない本文を行の途中で切らずに省く", () => {
+    const content = "長い本文".repeat(40);
+    setup({ note: buildNote({ content, fontSize: 14 }), bodyFontSize: 24 });
+
+    expect(getCard()).toHaveStyle({
+      height: `${getNoteHeight(content, 14)}px`,
+    });
+    const textbox = screen.getByRole("textbox");
+    expect(textbox.style.fontSize).toBe("24px");
+    const body = screen.getByTestId("note-card-clamped-body");
+    expect(body).toHaveAttribute("aria-hidden", "true");
+    expect(body).toHaveTextContent(content);
+    expect(body.style.fontSize).toBe("24px");
+    expect(body.style.lineHeight).toBe("36px");
+    // 枠 min(150 以上の高さ) から上8px・下48pxを除いた高さに収まる行数。
+    const lines = Math.floor((getNoteHeight(content, 14) - 56) / 36);
+    expect(body.style.webkitLineClamp).toBe(String(lines));
+  });
+
+  it("本文の文字の大きさを指定したまま編集を始めたら、省いた本文を外し、入りきらない行へスクロールできる", () => {
+    const content = "長い本文".repeat(40);
+    setup({
+      isSelected: true,
+      note: buildNote({ content, fontSize: 16 }),
+      bodyFontSize: 24,
+    });
+    clickNote();
+
+    expect(
+      screen.queryByTestId("note-card-clamped-body"),
+    ).not.toBeInTheDocument();
+    const textbox = screen.getByRole("textbox");
+    expect(textbox).toHaveClass("text-foreground");
+    expect(textbox).toHaveClass("overflow-y-auto");
+    expect(textbox).not.toHaveClass("overflow-y-hidden");
+  });
+
+  it("本文の文字の大きさの指定が無ければ、省いた本文を重ねない", () => {
+    setup({ note: buildNote({ content: "短文" }) });
+    expect(
+      screen.queryByTestId("note-card-clamped-body"),
+    ).not.toBeInTheDocument();
+  });
+
   it("編集中の本文でもサーバー確定前に付箋を必要高まで伸ばす", () => {
     setup({ isSelected: true, note: buildNote({ content: "短文" }) });
     clickNote();

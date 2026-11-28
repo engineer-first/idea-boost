@@ -119,6 +119,50 @@ export const MaximumLengthAt24px: Story = {
   },
 };
 
+// 2軸マップの全体表示（倍率0.5）で本文を画面上12pxに保つときの見た目。
+// 枠は16pxの高さのまま、入りきらない本文は行の途中で切らずに「…」で省く。
+const IDEA_MAP_CLAMPED_CONTENT =
+  "空きコマ勉強マッチ：科目・空き時間の募集にワンタップで参加。授業の合間に一緒に勉強できる人を探せる。";
+
+export const ClampedInIdeaMap: Story = {
+  args: {
+    note: buildNote({ content: IDEA_MAP_CLAMPED_CONTENT }),
+    bodyFontSize: 24,
+    className: "relative",
+    style: {},
+  },
+};
+
+export const ClampedInIdeaMapDecided: Story = {
+  args: {
+    note: buildNote({ content: IDEA_MAP_CLAMPED_CONTENT }),
+    bodyFontSize: 24,
+    isDecided: true,
+    className: "relative",
+    style: {},
+  },
+};
+
+export const ClampedInIdeaMapResult: Story = {
+  args: {
+    note: buildNote({ content: IDEA_MAP_CLAMPED_CONTENT }),
+    bodyFontSize: 24,
+    editingDisabled: true,
+    className: "relative",
+    style: {},
+    vote: {
+      phase: 3,
+      displayMode: "result",
+      selectedKind: null,
+      voteRemaining: { subjective: 0, objective: 0 },
+      canVote: false,
+      pendingOperations: [],
+      onVote: fn(),
+      onVoteRemove: fn(),
+    },
+  },
+};
+
 // 単一選択。privateのDelete、再click・Enter・文字入力は対象権限に従う。
 export const Selected: Story = {
   args: {

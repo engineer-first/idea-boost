@@ -508,13 +508,6 @@ test.each(
       const feasibilityLow = await feasibilityScale
         .getByText("しにくい", { exact: true })
         .boundingBox();
-      const fontSizeControl = page.getByTestId("note-font-size-controls");
-      // 付箋を選ぶまでは非表示だが、場所は保つので配置を測る。
-      const fontSizeControls = (await fontSizeControl.count())
-        ? await fontSizeControl.evaluate((element) =>
-            element.getBoundingClientRect().toJSON(),
-          )
-        : null;
       const zoomControls = await page
         .getByTestId("canvas-zoom-hud")
         .boundingBox();
@@ -531,8 +524,8 @@ test.each(
         first.y + first.height > second.y;
 
       if (phase === "3-2") {
-        // 3-2は文字サイズUIの右を基準にする。行ボックスの余白ではなく、
-        // 文字そのものとズームボタンの操作領域が重ならないことを確認する。
+        // 3-2は行ボックスの余白ではなく、文字そのものとズームボタンの
+        // 操作領域が重ならないことを確認する。
         const textBounds = await feasibilityScale
           .getByText("しにくい", { exact: true })
           .evaluate((label) => {
@@ -558,31 +551,6 @@ test.each(
         overlaps(valueLow, zoomControls),
         `${width}×${height}で縦軸の「低」とズームUIが重ならない`,
       ).toBe(false);
-      if (fontSizeControls) {
-        expect(
-          overlaps(valueLow, fontSizeControls),
-          `${width}×${height}で縦軸の「低」と文字サイズUIが重ならない`,
-        ).toBe(false);
-        expect(
-          overlaps(feasibilityLow, fontSizeControls),
-          `${width}×${height}で横軸の「しにくい」と文字サイズUIが重ならない`,
-        ).toBe(false);
-
-        const horizontalGap = Math.max(
-          fontSizeControls.x - (feasibilityLow.x + feasibilityLow.width),
-          feasibilityLow.x - (fontSizeControls.x + fontSizeControls.width),
-          0,
-        );
-        const verticalGap = Math.max(
-          fontSizeControls.y - (feasibilityLow.y + feasibilityLow.height),
-          feasibilityLow.y - (fontSizeControls.y + fontSizeControls.height),
-          0,
-        );
-        expect(
-          Math.hypot(horizontalGap, verticalGap),
-          `${width}×${height}で横軸の「しにくい」と文字サイズUIの間に16px以上の余白を保つ`,
-        ).toBeGreaterThanOrEqual(16);
-      }
     } finally {
       await page.close();
     }

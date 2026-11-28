@@ -40,6 +40,11 @@ export type NoteCardProps = {
   isSelected: boolean;
   editingDisabled?: boolean;
   maxDisplayHeight?: number;
+  /**
+   * 本文の文字の大きさ（ボード上の px）。渡すと付箋の枠の高さは変えずに本文だけを
+   * この大きさで表示し、入りきらない本文は行の途中で切らずに「…」で省く。
+   */
+  bodyFontSize?: number;
   interactionTool?: "select" | "hand";
   isMultiSelected?: boolean;
   isDecided?: boolean;
@@ -253,6 +258,7 @@ export function NoteCard({
   isSelected,
   editingDisabled = false,
   maxDisplayHeight = Number.POSITIVE_INFINITY,
+  bodyFontSize,
   interactionTool = "select",
   isMultiSelected = false,
   isDecided = false,
@@ -1109,6 +1115,36 @@ export function NoteCard({
       : null;
 
   const decisionStampTextSpace = isDecided ? DECISION_STAMP_TEXT_SPACE : 0;
+  const noteHeight = Math.min(
+    maxDisplayHeight,
+    getNoteHeight(localContent, note.fontSize, {
+      extraRightSpace: decisionStampTextSpace,
+    }),
+  );
+  const textFontSize = bodyFontSize ?? note.fontSize;
+  const textLineHeight = Math.ceil(textFontSize * 1.5);
+  const textStyle = {
+    fontSize: `${textFontSize}px`,
+    lineHeight: `${textLineHeight}px`,
+    // 決定のはんこが1行目の文字へかぶさらないよう、右の余白を広げて手前で折り返す。
+    paddingRight: decisionStampTextSpace
+      ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
+      : undefined,
+  } satisfies React.CSSProperties;
+  // 本文の上は pt-2。下は pb-12、結果表示では pb-2 と票の行（h-10）で、どちらも 48px。
+  const textTopSpace = 8;
+  const textBottomSpace = 48;
+  // 枠の高さを保ったまま大きな文字で見せるとき、textarea は行の途中で切れて
+  // 「…」も出せない。読むための本文を重ね、収まる行数で省く。
+  const clampedBodyLines =
+    bodyFontSize !== undefined && !isEditing && localContent.length > 0
+      ? Math.max(
+          1,
+          Math.floor(
+            (noteHeight - textTopSpace - textBottomSpace) / textLineHeight,
+          ),
+        )
+      : null;
 
   return (
     <StickyNote
@@ -1122,12 +1158,7 @@ export function NoteCard({
       isAdoptionFocused={isAdoptionFocused}
       showDecideHint={showDecideHint}
       color={note.color}
-      height={Math.min(
-        maxDisplayHeight,
-        getNoteHeight(localContent, note.fontSize, {
-          extraRightSpace: decisionStampTextSpace,
-        }),
-      )}
+      height={noteHeight}
       testId="note-card"
       data-editing={isEditing || undefined}
       data-vote-drop-target={
@@ -1233,22 +1264,38 @@ export function NoteCard({
             setIsEditing(false);
           }
         }}
-        className={`min-h-0 flex-1 resize-none overflow-y-hidden bg-transparent px-2 pt-2 text-foreground outline-none ${
+        // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ
+        // 入りきらない行へスクロールでき、入力中の行が隠れないようにする。
+        className={`min-h-0 flex-1 resize-none ${
+          bodyFontSize !== undefined && isEditing
+            ? "overflow-y-auto"
+            : "overflow-y-hidden"
+        } bg-transparent px-2 pt-2 outline-none ${
           vote.displayMode === "result" ? "pb-2" : "pb-12"
-        } ${isEditing ? "" : "pointer-events-none select-none"}`}
-        style={{
-          fontSize: `${note.fontSize}px`,
-          lineHeight: `${Math.ceil(note.fontSize * 1.5)}px`,
-          // 決定のはんこが1行目の文字へかぶさらないよう、右の余白を広げて手前で折り返す。
-          paddingRight: decisionStampTextSpace
-            ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
-            : undefined,
-        }}
+        } ${isEditing ? "" : "pointer-events-none select-none"} ${
+          clampedBodyLines === null ? "text-foreground" : "text-transparent"
+        }`}
+        style={textStyle}
         placeholder={isPrivateReading ? undefined : t("placeholder")}
         // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
         // ならないよう付箋の本文と分かる名前を付ける。ボード上は従来どおり。
         aria-label={isPrivateReading ? t("body") : undefined}
       />
+      {clampedBodyLines === null ? null : (
+        <p
+          aria-hidden="true"
+          data-testid="note-card-clamped-body"
+          className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
+          style={{
+            ...textStyle,
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: clampedBodyLines,
+          }}
+        >
+          {localContent}
+        </p>
+      )}
       {vote.displayMode === "result" ? (
         <div
           data-testid="note-vote-results"

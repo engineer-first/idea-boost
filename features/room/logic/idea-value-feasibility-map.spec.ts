@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getIdeaMapAxisLabelFontSize,
+  getIdeaMapNoteBodyFontSize,
   getIdeaMapNoteDisplayMetrics,
   getIdeaMapNoteDisplayScale,
   getIdeaMapNoteGeometry,
@@ -341,5 +342,30 @@ describe("ボード上の2軸マップ", () => {
     expect(
       getIdeaMapWorldNotePosition({ feasibility: 0, value: 0 }, 400, plane),
     ).toEqual({ left: 0, top: 563 - 220 });
+  });
+});
+
+describe("getIdeaMapNoteBodyFontSize", () => {
+  it("全体表示で縮小しても、付箋の本文を画面上12px以上に保つ", () => {
+    expect(getIdeaMapNoteBodyFontSize(0.5)).toBe(24);
+    expect(getIdeaMapNoteBodyFontSize(0.55) * 0.55).toBeCloseTo(12);
+  });
+
+  it("等倍以上と、付箋ごとの文字サイズにかかわらず同じ既定の16pxにそろえる", () => {
+    expect(getIdeaMapNoteBodyFontSize(1)).toBe(16);
+    expect(getIdeaMapNoteBodyFontSize(0.75)).toBe(16);
+    expect(getIdeaMapNoteBodyFontSize(2)).toBe(16);
+  });
+
+  it("強く縮小しても、最小の枠（150px）に本文が1行は収まる大きさで止める", () => {
+    // 本文に使える高さは 150 − 上8px − 下48px = 94px。行の高さは文字の1.5倍。
+    const fontSize = getIdeaMapNoteBodyFontSize(0.05);
+    expect(Math.ceil(fontSize * 1.5)).toBeLessThanOrEqual(94);
+    expect(getIdeaMapNoteBodyFontSize(0.01)).toBe(fontSize);
+  });
+
+  it("壊れた倍率では既定の16pxにする", () => {
+    expect(getIdeaMapNoteBodyFontSize(0)).toBe(16);
+    expect(getIdeaMapNoteBodyFontSize(Number.NaN)).toBe(16);
   });
 });

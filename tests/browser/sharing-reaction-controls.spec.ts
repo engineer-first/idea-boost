@@ -19,12 +19,6 @@ test.each(
   async (viewport) => {
     const page = await browser.newPage({ viewport });
     try {
-      await page.goto(
-        `${origin}/iframe.html?id=room-notefontsizecontrols--default&viewMode=story`,
-      );
-      const fontSizeControls = page.getByTestId("note-font-size-controls");
-      await fontSizeControls.waitFor();
-      const fontSizeBounds = await fontSizeControls.boundingBox();
       await page.clock.install({ time: 0 });
       await page.clock.pauseAt(1000);
       await page.goto(
@@ -44,7 +38,6 @@ test.each(
         );
       });
       const bounds = await bar.boundingBox();
-      expect(bounds?.height).toBe(fontSizeBounds?.height);
       expect(bounds).toMatchObject({ width: 166, height: 38 });
       expect(bounds?.x).toBeGreaterThanOrEqual(0);
       expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(
