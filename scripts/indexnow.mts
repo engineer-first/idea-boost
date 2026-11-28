@@ -33,6 +33,10 @@ const IGNORED = [
  * LP だけに効くファイル。解説の「始める」ボタンの文言も landing.json から来るが、
  * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
  */
+/** LP の部品のうち、解説の画面も使うもの（scripts/indexnow.spec.ts が guide-*.tsx の import から確かめる）。 */
+const SHARED_LANDING_PARTS = [
+  /^features\/landing\/molecules\/landing-site-nav\.tsx$/,
+];
 const LANDING_ONLY = [
   /^messages\/[^/]+\/landing\.json$/,
   /^app\/page\.tsx$/,
@@ -66,6 +70,8 @@ export function changedUrls(
   for (const file of sources) {
     const guide = GUIDE_FILE.exec(file)?.[1];
     if (guide && !SHARED_GUIDE_FILES.includes(guide)) guides.add(guide);
+    else if (SHARED_LANDING_PARTS.some((pattern) => pattern.test(file)))
+      all = true;
     else if (LANDING_ONLY.some((pattern) => pattern.test(file))) landing = true;
     else if (ALL_PAGES.some((pattern) => pattern.test(file))) all = true;
   }

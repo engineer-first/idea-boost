@@ -88,6 +88,26 @@ describe("変わった URL を選ぶ", () => {
     ).toEqual([]);
   });
 
+  it("解説の画面が使う LP の部品を変えたら、解説にも送る", () => {
+    const dir = "features/landing/molecules";
+    const used = new Set(
+      readdirSync(dir)
+        .filter((name) => /^guide-.+\.tsx$/.test(name))
+        .flatMap((name) =>
+          [
+            ...readFileSync(`${dir}/${name}`, "utf8").matchAll(
+              /from "\.\/(landing-[^"]+)"/g,
+            ),
+          ].map((match) => match[1]),
+        ),
+    );
+    expect(used.size).toBeGreaterThan(0);
+    for (const module of used)
+      expect(changedUrls([`${dir}/${module}.tsx`], SITEMAP_URLS)).toEqual(
+        SITEMAP_URLS,
+      );
+  });
+
   it("解説のファイル名は slug と同じにする（変わった解説を名前で見分けるため）", () => {
     const dir = "features/landing/logic";
     const shared = ["guide-content.ts", "guide-metadata.ts", "guide-types.ts"];
