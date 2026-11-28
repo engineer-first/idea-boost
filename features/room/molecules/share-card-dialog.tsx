@@ -154,6 +154,8 @@ export function ShareCardDialog({
   // 保存・共有は、いま見えているプレビューと同じ画像を使う。共有シートは
   // 押した操作の中で直接開く必要があるため、押してから画像を作らない。
   const ready = preview?.key === contentKey ? preview : null;
+  // 作り直しの一瞬は見た目を変えず（押されたら何もしない）、作れなかったときだけ押せない形にする。
+  const previewFailed = !ready && feedback === "imageFailed";
 
   function saveImage() {
     if (!ready) return;
@@ -296,6 +298,7 @@ export function ShareCardDialog({
             variant={canShareFiles ? "outline" : "default"}
             className="min-h-12"
             aria-disabled={!ready}
+            disabled={previewFailed}
             onClick={saveImage}
           >
             {t("saveImage")}
@@ -305,6 +308,7 @@ export function ShareCardDialog({
               type="button"
               className="min-h-12"
               aria-disabled={!ready}
+              disabled={previewFailed}
               onClick={() => void share()}
             >
               {t("share")}

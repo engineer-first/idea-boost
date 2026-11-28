@@ -182,6 +182,25 @@ describe("共有カード", () => {
     expect(data.text).toContain("?ref=card");
   });
 
+  it("カードを作れなかったら失敗を伝えて保存を押せなくし、項目を選び直すと作り直す", async () => {
+    createShareCardPngMock.mockRejectedValueOnce(new Error("canvas"));
+    openDialog();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "画像を作れませんでした",
+    );
+    expect(screen.getByRole("button", { name: "画像を保存" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "採用したアイデア" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "画像を保存" }),
+      ).toHaveAttribute("aria-disabled", "false"),
+    );
+    expect(screen.getByRole("button", { name: "画像を保存" })).toBeEnabled();
+  });
+
   it("画像を共有できない端末では共有ボタンを出さない", () => {
     openDialog();
 
