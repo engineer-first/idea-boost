@@ -497,3 +497,22 @@ it.each(["", "何を基準に投票するかわからない"])(
     expect((await call("/api/feedback?kind=good", outsider)).status).toBe(200);
   },
 );
+
+it("意見の保存列は受付ID・ルーム・対象・種類・本文・評価・時刻だけで、投稿者・付箋・票の列を持たない", async () => {
+  const columns = await env.DB.prepare("PRAGMA table_info(feedback)").all<{
+    name: string;
+  }>();
+  expect(columns.results.map((x) => x.name).sort()).toEqual(
+    [
+      "body",
+      "created_at",
+      "expires_at",
+      "id",
+      "id_hash",
+      "kind",
+      "rating",
+      "room_id",
+      "target",
+    ].sort(),
+  );
+});

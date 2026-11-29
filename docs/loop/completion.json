@@ -204,9 +204,9 @@
         "feedback:read 権限を持つ担当者だけが /feedback で読め、30日を過ぎた意見は取得できない"
       ],
       "journey": "-",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop c81e4f75）。1文目：作業中はルームメニューの「フィードバック」（room-board-header.spec「右上のルームメニューからフィードバックを開き…」）、成果画面は room-outcome-view.spec「成果の持ち帰り前から感想を開け…」から開き、feedback.spec.tsx「種類のみを送り…」「工程移行と閉じる操作でも…」で種類と対象のステップを選んで送れる。2文目：workers/feedback.spec「意見の保存列は受付ID・ルーム・対象・種類・本文・評価・時刻だけで…」が列を固定し、「種類のみと任意評価を保存し、投稿者属性を保存せず…」「対象・本文上限・評価・付加属性を検証する」が応答と付加属性を拒む。3文目：同 spec「未認証・非メンバーの投稿、成果閲覧者や投稿者による意見閲覧を拒否する」で feedback:read の無い人は /api/feedback が 403（/feedback は未ログインを /login へ送り、一覧はこの API だけから読む）、「期限切れを即除外し…」「定期削除が失敗しても期限切れを読めず…」で30日を過ぎた意見は取得できない。本番では確かめていないので production は unknown。"
     },
     {
       "id": "C15",
