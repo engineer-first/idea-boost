@@ -20,7 +20,7 @@
   },
   "guestName": {
     "label": "Name shown to teammates",
-    "notice": "A 5-second notice appears. Click",
+    "notice": "You can continue in this browser. Your guest identity will not carry over to another browser or device.",
     "submit": "Continue with this name",
     "pending": "Preparing…",
     "tooLong": "The display name must be {max} characters or fewer."
