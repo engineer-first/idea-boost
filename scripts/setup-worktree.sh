@@ -78,6 +78,7 @@ echo "==> npm パッケージをインストールします"
 install_packages
 
 echo "==> ローカル D1 migration を適用します"
+# Orca の setup は端末（TTY）で動くため、wrangler の確認プロンプトで止まらないよう db:migrate は --force で適用する
 mise exec -- npm run db:migrate
 
 echo "==> worktree のセットアップが完了しました"
