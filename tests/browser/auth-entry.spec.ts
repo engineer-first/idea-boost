@@ -391,6 +391,14 @@ describe.skipIf(!app || !api)("専用dev:verifyの実認証経路", () => {
         .getByRole("button", { name: "この名前ではじめる", exact: true })
         .click();
       await page.waitForURL(`${app}/home`);
+      // 同じ本人のあいだは、始め方の画面を開き直しても名前を聞き直さず行き先へ進む（C01）。
+      await page.goto(`${app}/login?next=%2Fhome`);
+      await page.waitForURL(`${app}/home`);
+      expect(
+        await page
+          .getByRole("textbox", { name: "仲間に表示される名前" })
+          .count(),
+      ).toBe(0);
       const createCard = page.getByTestId("home-create-room");
       const roomName = createCard.getByRole("textbox", {
         name: "テーマ（任意）",
