@@ -437,7 +437,7 @@ it("在籍中の切断者と完了前退出者を含め、完了後本人退出�
           viewer.name,
         ).toContain(room.roomId);
       },
-      { timeout: 5000, interval: 200 },
+      { timeout: 3000, interval: 200 },
     );
   }
   expect((await request(`completed-rooms/${room.roomId}`, guest)).status).toBe(
