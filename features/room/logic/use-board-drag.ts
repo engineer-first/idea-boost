@@ -2,7 +2,8 @@
 
 // マイ付箋ツールバーとボードの付箋ドラッグの状態機械。
 // - private: 本人だけのプレビュー。マイ付箋エリア内なら並べ替え、ボード上の有効な pointerup で publish する。
-// - shared: 共有付箋の移動。右側のマイ付箋エリアやHUDの上を通過しても遮らず、そのまま座標移動を確定する。
+// - shared: 共有付箋の移動。右側のマイ付箋エリアやHUDの上を通過しても遮らず座標移動を確定する。
+//   マイ付箋の欄に重ねて離したときだけ、欄の手前に収まる位置へずらす。
 // DOM 参照はビューポートとマイ付箋ツールバーの矩形読み取りだけに限定し、JSX は持たない。
 import {
   type PointerEvent as ReactPointerEvent,
@@ -184,6 +185,41 @@ function getPositionFromPointer({
     y: clampCoordinate(
       pointerPosition.y - (preservesGrabOffset ? drag.grabOffsetY : 0),
     ),
+  };
+}
+
+// 共有付箋を右側のマイ付箋の欄に重ねて離すと、欄の後ろに隠れた位置に保存される（#1534）。
+// 付箋の画面上の矩形が欄に重なるときは、付箋の右端が欄の左端の手前に来るまで左へずらす。
+// 欄はどの画面幅でも盤面の右側の縦長の列なので、上下へずらすとタイマー行や下部の操作の
+// 後ろに入りうる。逃げ先は左だけにする。
+const PRIVATE_PANEL_DROP_GAP_PX = 16;
+
+function pointerClearOfPrivatePanel({
+  clientX,
+  clientY,
+  drag,
+  panel,
+}: {
+  clientX: number;
+  clientY: number;
+  drag: BoardDrag;
+  panel: { left: number; top: number; right: number; bottom: number };
+}): { clientX: number; clientY: number } {
+  const left = clientX - drag.previewOffsetX;
+  const top = clientY - drag.previewOffsetY;
+  const right = left + drag.previewWidth;
+  const bottom = top + drag.previewHeight;
+  if (
+    right <= panel.left ||
+    left >= panel.right ||
+    bottom <= panel.top ||
+    top >= panel.bottom
+  ) {
+    return { clientX, clientY };
+  }
+  return {
+    clientX: clientX + panel.left - PRIVATE_PANEL_DROP_GAP_PX - right,
+    clientY,
   };
 }
 
@@ -635,6 +671,34 @@ export function useBoardDrag({
     ],
   );
 
+  const sharedDropPointer = useCallback(
+    (clientX: number, clientY: number, current: BoardDrag) => {
+      const panel = privateToolbarRef.current;
+      if (
+        !isPrivatePanelExpanded(panel) ||
+        panel?.dataset?.presentation === "workspace"
+      ) {
+        return { clientX, clientY };
+      }
+      // 欄の高さは中身で変わり、聞き手の欄は発表者より長いことがある。
+      // 欄が置かれる列（private-notes-dock）全体を避ける。
+      const column =
+        panel?.closest?.<HTMLElement>("[data-testid='private-notes-dock']") ??
+        panel;
+      const rect = column?.getBoundingClientRect();
+      if (!rect || rect.right <= rect.left || rect.bottom <= rect.top) {
+        return { clientX, clientY };
+      }
+      return pointerClearOfPrivatePanel({
+        clientX,
+        clientY,
+        drag: current,
+        panel: rect,
+      });
+    },
+    [privateToolbarRef],
+  );
+
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const current = dragRef.current;
@@ -747,9 +811,14 @@ export function useBoardDrag({
         if (!canMoveSharedNotes) {
           onNoteDragCancel(current.note.id);
         } else {
-          const position = sharedNotePositionFromClient(
+          const pointer = sharedDropPointer(
             event.clientX,
             event.clientY,
+            current,
+          );
+          const position = sharedNotePositionFromClient(
+            pointer.clientX,
+            pointer.clientY,
             current,
           );
           onNoteDragEnd(
@@ -825,6 +894,7 @@ export function useBoardDrag({
       canPublish,
       notePositionFromClient,
       preservePrivateGrabOffset,
+      sharedDropPointer,
       sharedNotePositionFromClient,
       stopPrivateListAutoScroll,
       updateDrag,
