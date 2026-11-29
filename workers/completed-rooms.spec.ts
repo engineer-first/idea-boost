@@ -422,6 +422,24 @@ it("在籍中の切断者と完了前退出者を含め、完了後本人退出�
     await instance.upsertMember(outsider.sub, outsider.name);
     await instance.leave(outsider.sub);
   });
+  // ホームの「過去の成果を見る」から開く一覧にも、完了時の参加者と完了前退出者の両方が載る。
+  // 一覧の索引は完了の約1秒後にアラームで書かれるので、本番と同じ経路で待つ。
+  for (const viewer of [guest, outsider]) {
+    await vi.waitFor(
+      async () => {
+        const list = (await (
+          await request("completed-rooms", viewer)
+        ).json()) as {
+          rooms: Array<{ roomId: string }>;
+        };
+        expect(
+          list.rooms.map((r) => r.roomId),
+          viewer.name,
+        ).toContain(room.roomId);
+      },
+      { timeout: 5000, interval: 200 },
+    );
+  }
   expect((await request(`completed-rooms/${room.roomId}`, guest)).status).toBe(
     200,
   );
@@ -434,6 +452,13 @@ it("在籍中の切断者と完了前退出者を含め、完了後本人退出�
   expect((await request(`completed-rooms/${room.roomId}`, guest)).status).toBe(
     200,
   );
+  const listAfterLeave = (await (
+    await request("completed-rooms", guest)
+  ).json()) as { rooms: Array<{ roomId: string }> };
+  expect(
+    listAfterLeave.rooms.map((r) => r.roomId),
+    "完了後の本人退出",
+  ).toContain(room.roomId);
   room.socket.close();
 });
 
