@@ -4,8 +4,8 @@
      view-dependent parts are CSS bindings. The view values are computed by CSS from the live
      state, which the rules .A and .B advance one step per nested g element. The only input is
      the custom property rxb in the style attribute of g.R. Regenerate with: readme-runtime build -->
-<title id="rrt">Idea Boost · 投票から決定まで — README Runtime</title>
-<desc id="rrd">Idea Boost · 投票から決定まで: the project's UI driven live by logic.wasm computed in CSS.</desc>
+<title id="rrt">Idea Boost · 投票から決定まで</title>
+<desc id="rrd">Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが順に貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子。</desc>
 <style><![CDATA[
 @property --rxa{syntax:'<integer>';inherits:true;initial-value:0}
 @property --rxb{syntax:'<integer>';inherits:true;initial-value:0}
@@ -946,6 +946,45 @@
   outline-offset: 2px;
 }
 
+.tool_motion_button {
+  transform: none;
+  transition-property:
+    background-color,
+    color,
+    border-color;
+}
+.tool_motion_button:enabled:active {
+  translate: none;
+}
+.tool_motion_button > svg,
+.tool_motion_button > [data-tool-icon] {
+  transform: translateY(0px) scale(1);
+  transition: transform 120ms ease-out;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):hover > svg,
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):hover > [data-tool-icon] {
+    transform: translateY(-2px) scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):focus-visible > svg,
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):focus-visible > [data-tool-icon] {
+    transform: translateY(-2px) scale(1.06);
+  }
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):active > svg,
+  .tool_motion_button:not(:disabled):not([aria-disabled=true]):active > [data-tool-icon] {
+    transform: translateY(0px) scale(0.94);
+    transition-duration: 80ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool_motion_button,
+  .tool_motion_button > svg,
+  .tool_motion_button > [data-tool-icon] {
+    transition: none;
+  }
+}
 .R{
  --rkb: 0;
  --rrg: clamp(0, max(var(--rxb), -1 * var(--rxb)) - 999999, 1);

@@ -27,7 +27,9 @@
         }
       },
       "stepMs": 450,
-      "loops": "infinite"
+      "loops": "infinite",
+      "svgTitle": "Idea Boost · 投票から決定まで",
+      "svgDesc": "Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが順に貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子。"
     }
   ]
 }
