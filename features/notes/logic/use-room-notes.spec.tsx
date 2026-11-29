@@ -3,6 +3,7 @@
 // - 移動は移動操作として表示へ重ね、RoomDO の結果で確定する
 // - 削除は楽観しない（author 以外はサーバーが拒否するため、確定を待つ）
 import { act, renderHook } from "@testing-library/react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_COORDINATE_LIMIT } from "@/contracts/board";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
@@ -1536,3 +1537,51 @@ it.each(["position", "visibility", "phase"] as const)(
     expect(result.current.movePending).toBe(false);
   },
 );
+
+describe("描画と効果の間に届いた通知 (#1545)", () => {
+  // 2人が同時に別々の付箋を動かすと、相手の確定（notes:moved）が本人の画面の描画の直後、
+  // 効果（useEffect）が走る前に届くことがある。その後に届く通知で、相手の確定を失わない。
+  it("描画の後・効果の前に届いた相手の確定を、続く通知で巻き戻さない", () => {
+    const mine = buildNote({ id: NOTE_ID, x: 10, y: 10 });
+    const theirs = buildNote({ id: TARGET_NOTE_ID, x: 100, y: 100 });
+    const moved = (
+      note: ProtocolNote,
+      x: number,
+    ): Extract<ServerMessage, { type: "notes:moved" }> => ({
+      type: "notes:moved",
+      notes: [{ ...note, x, positionRevision: 1 }],
+      groups: [],
+      groupRevision: 0,
+    });
+    const { result, rerender } = renderHook(
+      ({ step }: { step: number }) => {
+        const notes = useRoomNotes({ send: () => true });
+        const { applyMessage } = notes;
+        const sent = useRef({ moved: false, revision: false });
+        // 描画の確定直後（効果の前）に届いた相手の確定。
+        useLayoutEffect(() => {
+          if (step !== 1 || sent.current.moved) return;
+          sent.current.moved = true;
+          applyMessage(moved(theirs, 300));
+        }, [applyMessage, step]);
+        // 効果の後に届いた別の通知。
+        useEffect(() => {
+          if (step !== 1 || sent.current.revision) return;
+          sent.current.revision = true;
+          applyMessage({ type: "group:revision", groupRevision: 0 });
+        }, [applyMessage, step]);
+        return notes;
+      },
+      { initialProps: { step: 0 } },
+    );
+    act(() => result.current.applyMessage(snapshotMessage([mine, theirs])));
+    act(() => {
+      result.current.applyMessage(moved(mine, 50));
+      rerender({ step: 1 });
+    });
+    const x = (id: string) =>
+      result.current.notes.find((note) => note.id === id)?.x;
+    expect(x(NOTE_ID)).toBe(50);
+    expect(x(TARGET_NOTE_ID)).toBe(300);
+  });
+});
