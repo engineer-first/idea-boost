@@ -12,7 +12,7 @@
       },
       "export": "step",
       "init": 0,
-      "steps": 24,
+      "steps": 22,
       "ui": {
         "entry": "readme-runtime/demo/vote-to-decide/demo.tsx",
         "tsconfig": "readme-runtime/demo/vote-to-decide/tsconfig.json",
