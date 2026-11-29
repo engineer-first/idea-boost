@@ -498,7 +498,7 @@ it.each(["", "何を基準に投票するかわからない"])(
   },
 );
 
-it("意見の保存列は受付ID・ルーム・対象・種類・本文・評価・時刻だけで、投稿者・付箋・票の列を持たない", async () => {
+it("意見の保存列は受付ID（とそのハッシュ）・ルーム・対象・種類・本文・評価・時刻だけで、投稿者・付箋・票の列を持たない", async () => {
   const columns = await env.DB.prepare("PRAGMA table_info(feedback)").all<{
     name: string;
   }>();
