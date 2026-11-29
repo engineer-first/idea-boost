@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-27",
+  "updated": "2026-11-29",
   "definition": "PRD のうち「壊れていたら困る」振る舞いを守る約束と、その確かめ方。全 item の status が pass、巡回で S1/S2 が2回続けて0件、かつ本番に載っていれば「開発として完成」。初学者チームが迷わず決められるか（PRD Goal 1）は別に、ユーザーテストで確かめる。",
   "rules": [
     "status・evidence・production を変えるのは、台帳を確かめる PR（人が起動する）だけ。巡回は patrol log に「合格した旅に対応する item」を書くまでで、このファイルを変えない。capability と acceptance を変えるのは人。",
@@ -176,9 +176,9 @@
         "失敗時の判断と復旧の手順が docs/operations/release.md で辿れる"
       ],
       "journey": "-",
-      "status": "unverified",
-      "production": "unknown",
-      "evidence": ""
+      "status": "fail",
+      "production": "open",
+      "evidence": "2026-11-29 確認（develop 2cd6d4e8）。1文目：直近の Deploy の成功15回（2026-11-05〜11-29）と GitHub Release 15件（prod-2026.11.05.1〜prod-2026.11.29.1）が1対1で、各 Release に版のタグ・公開 commit・変更点と関連 PR がある。2文目：deploy.yml の health-check が /api/health（app-worker → サービスバインディング → api-worker）と / と /login の 200 を確かめ、prod-2026.11.29.1 の run 46221826179 で成功。3文目：fail。失敗時の判断の表と記録の回復は辿れるが、本番に出した後で壊れていたときに前の版へ戻す手順が無い（#1522）。"
     },
     {
       "id": "C13",
@@ -232,9 +232,9 @@
         "docs/loop/note-move-reliability.md の原因の台帳に、状態が open の行が無い"
       ],
       "journey": "J2",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-29 確認（develop 2cd6d4e8、片道 80ms）。1文目：npm run probe:note-move が exit 0、13場面すべて下限以上（same-note-contention 8/16、ほかは全回成功。場面ごとの数字は #1523）。2文目：note-move-baseline.json の下限は same-note-contention（0.4）以外がすべて 1。3文目：note-move-reliability.md の原因の台帳に open の行が無い（M1〜M7 は fixed か設計どおり）。本番では測っていないので production は unknown。"
     }
   ],
   "coverage": {
