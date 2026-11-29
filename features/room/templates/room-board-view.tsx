@@ -1459,7 +1459,12 @@ export function RoomBoardView({
       Math.max(0, (event.clientY - rect.top) / rect.height),
     );
     onNoteVote(noteId, selectedVoteKind, x, y);
-    setVoteStampPointer({ clientX: event.clientX, clientY: event.clientY });
+    // Enter / Space で貼ったときは座標が (0, 0) なので、左上の角に出さない。
+    setVoteStampPointer(
+      event.detail === 0
+        ? null
+        : { clientX: event.clientX, clientY: event.clientY },
+    );
     if (voteRemaining[selectedVoteKind] === 1) {
       setSelectedVoteKind(null);
       setVoteStampPointer(null);

@@ -138,6 +138,8 @@ test("英語表示の2軸マップの工程で、左上の見出しを枠の端�
       });
       expect(fit.right, name).toBeLessThanOrEqual(fit.frameRight + 0.5);
       if (fit.clipped) expect(fit.ellipsis, name).toBe(true);
+      // 幅1280の帯では「Selected challenge」は収まらない。前提が変わったら気づけるようにする。
+      if (name === "Selected challenge") expect(fit.clipped, name).toBe(true);
     }
   } finally {
     await page.close();
