@@ -987,7 +987,8 @@ describe("useRoomBoardInteractions cursor input", () => {
     });
 
     expect(onNoteDragCancel).not.toHaveBeenCalled();
-    expect(onCursorLeave).toHaveBeenCalledOnce();
+    // 掴んでいる間は離脱を送らない（RoomDO が、掴んでいる移動を取り消すため）。
+    expect(onCursorLeave).not.toHaveBeenCalled();
     expect(result.current.isNoteDragging).toBe(true);
 
     act(() => {
@@ -1096,7 +1097,7 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.isNoteDragging).toBe(false);
   });
 
-  it("shared drag 中の境界外 pointermove はカーソルだけ解除し、真の leave までドラッグを維持する", () => {
+  it("shared drag 中の境界外 pointermove では離脱を送らず、ドラッグを維持する", () => {
     const { result, onCursorLeave, onNoteDragCancel, viewport } = setup({
       withSharedDrag: true,
     });
@@ -1116,7 +1117,8 @@ describe("useRoomBoardInteractions cursor input", () => {
     });
 
     expect(onNoteDragCancel).not.toHaveBeenCalled();
-    expect(onCursorLeave).toHaveBeenCalledOnce();
+    // 掴んでいる間は離脱を送らない（RoomDO が、掴んでいる移動を取り消すため）。
+    expect(onCursorLeave).not.toHaveBeenCalled();
     expect(result.current.isNoteDragging).toBe(true);
   });
 });
@@ -1220,7 +1222,7 @@ it.each([1, 2] as const)(
   },
 );
 
-it("shared drag 中に scroller から pointerleave してもカーソル表示だけ解除し、付箋のドラッグは維持する", () => {
+it("shared drag 中に scroller から pointerleave しても離脱を送らず、付箋のドラッグは維持する", () => {
   const { result, onCursorLeave, onNoteDragCancel, onNoteDragEnd } = setup({
     withSharedDrag: true,
   });
@@ -1238,7 +1240,7 @@ it("shared drag 中に scroller から pointerleave してもカーソル表示�
     } as unknown as PointerEvent<HTMLDivElement>);
   });
 
-  expect(onCursorLeave).toHaveBeenCalledOnce();
+  expect(onCursorLeave).not.toHaveBeenCalled();
   expect(onNoteDragCancel).not.toHaveBeenCalled();
   expect(result.current.isNoteDragging).toBe(true);
 

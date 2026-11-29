@@ -270,6 +270,9 @@ type DragOptions = {
   holdMs?: number;
   // 掴んで動かしている途中で差し込む処理（相手の操作やタイマー）。
   during?: () => Promise<void>;
+  // 速く振りながら離したときの入力。離す直前の移動が「ボタンは離れている」状態で、
+  // 離す合図より先に届く（Playwright のマウスでは作れないので、ブラウザへ直接入力する）。
+  releasedMove?: boolean;
 };
 
 // 掴む→動かす→離す。離した時点で付箋があるべき画面上の位置を返す。
@@ -298,7 +301,26 @@ async function dragNote(
   await mouse.move(x + options.dx / 2, y + options.dy / 2, { steps: half });
   if (options.during) await options.during();
   if (options.holdMs) await wait(options.holdMs);
-  await mouse.move(x + options.dx, y + options.dy, { steps: steps - half });
+  if (options.releasedMove) {
+    await mouse.move(x + options.dx * 0.8, y + options.dy * 0.8, {
+      steps: Math.max(1, steps - half - 1),
+    });
+    const cdp = await member.page.context().newCDPSession(member.page);
+    try {
+      await cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: x + options.dx,
+        y: y + options.dy,
+        button: "none",
+        buttons: 0,
+      });
+    } finally {
+      await cdp.detach();
+    }
+    // 位置は Playwright の持つ座標と合わせる。ここでは pointermove は増えない。
+    await mouse.move(x + options.dx, y + options.dy);
+  } else
+    await mouse.move(x + options.dx, y + options.dy, { steps: steps - half });
   await mouse.up();
   return {
     expected: {
@@ -558,6 +580,35 @@ const scenarios: Scenario[] = [
         await settle([actor, peer], since);
         record(
           await judge("solo", actor, peer, id, since, drag?.expected ?? null),
+        );
+      }
+    },
+  },
+  {
+    id: "flick-release",
+    description:
+      "速く振りながら離す（離す直前の移動が、ボタンが離れた状態で先に届く）",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      for (let i = 0; i < 12; i++) {
+        const id = ids[i % ids.length];
+        const since = Date.now();
+        const drag = await dragNote(actor, id, {
+          ...offsets[i % offsets.length],
+          steps: 3,
+          releasedMove: true,
+        });
+        await settle([actor, peer], since);
+        record(
+          await judge(
+            "flick-release",
+            actor,
+            peer,
+            id,
+            since,
+            drag?.expected ?? null,
+          ),
         );
       }
     },

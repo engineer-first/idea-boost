@@ -31,6 +31,12 @@ import { useCanvasCamera } from "./use-canvas-camera";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
 
+// 離す合図（pointerup）より先に、盤面がポインターの捕捉を失った・ボタンが離れた移動が届いた
+// ときに、離す合図を待つ時間。速く振りながら離すと、ブラウザは「ボタンが離れた移動」を先に届け、
+// Chrome はその時点で捕捉も外す。離す合図はすぐ後に届くので、その間は付箋の掴みを取り消さない。
+// 待っても届かなければ、離す合図を受け取り損ねたものとして掴みを取り消す。
+const RELEASE_WAIT_MS = 500;
+
 export type UseRoomBoardInteractionsArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;
   notes: Note[];
@@ -554,6 +560,13 @@ export function useRoomBoardInteractions({
       ),
   );
 
+  // 共有付箋を掴んでいる間は「カーソルが盤面を離れた」を送らない。
+  // RoomDO はこの通知で、その接続が掴んでいる移動を取り消す。
+  const holdsSharedNote = (pointerId: number | undefined) =>
+    pointerId !== undefined &&
+    hasActiveDragPointer(pointerId) &&
+    drag?.status !== "private";
+
   const presencePointFromPointer = (
     event: ReactPointerEvent<HTMLDivElement>,
   ) => {
@@ -605,7 +618,7 @@ export function useRoomBoardInteractions({
     if (!isCurrentDragPointer(event.pointerId)) return;
     const point = presencePointFromPointer(event);
     if (!point) {
-      onCursorLeave();
+      if (!holdsSharedNote(event.pointerId)) onCursorLeave();
       return;
     }
     onCursorMove(
@@ -616,7 +629,38 @@ export function useRoomBoardInteractions({
     );
   };
 
+  const releaseWaitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopReleaseWait = useCallback(() => {
+    if (releaseWaitRef.current === null) return;
+    clearTimeout(releaseWaitRef.current);
+    releaseWaitRef.current = null;
+  }, []);
+  const giveUpReleaseRef = useRef(() => {});
+  giveUpReleaseRef.current = () => {
+    cancelCurrentNoteDrag(true);
+    onCursorLeave();
+  };
+  const waitForRelease = useCallback(
+    (pointerId: number) => {
+      if (releaseWaitRef.current !== null) return;
+      releaseWaitRef.current = setTimeout(() => {
+        releaseWaitRef.current = null;
+        if (hasActiveDragPointer(pointerId)) giveUpReleaseRef.current();
+      }, RELEASE_WAIT_MS);
+    },
+    [hasActiveDragPointer],
+  );
+  useEffect(() => stopReleaseWait, [stopReleaseWait]);
+
+  const handleBoardPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // ボタンが離れた移動でも、付箋は進める。離す合図が続けて届けば、その位置で確定する。
+    if (event.buttons === 0 && hasActiveDragPointer(event.pointerId))
+      waitForRelease(event.pointerId);
+    handlePointerMove(event);
+  };
+
   const handleBoardPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (hasActiveDragPointer(event.pointerId)) stopReleaseWait();
     handlePointerEnd(event);
     const point = presencePointFromPointer(event);
     if (point) {
@@ -631,12 +675,14 @@ export function useRoomBoardInteractions({
     event: ReactPointerEvent<HTMLDivElement>,
   ) {
     if (!isCurrentDragPointer(event.pointerId)) return;
-    onCursorLeave();
     // ドラッグの終了・中断は pointerup / pointercancel / lostpointercapture / blur / Escape で扱う。
     // scroller からの pointerleave だけでは共有付箋の移動を中断しない。
     if (event.type === "pointercancel") {
+      onCursorLeave();
       cancelCurrentNoteDrag();
+      return;
     }
+    if (!holdsSharedNote(event.pointerId)) onCursorLeave();
   }
 
   return {
@@ -673,13 +719,21 @@ export function useRoomBoardInteractions({
     onZoomOut: zoomOut,
     onResetZoom: resetZoom,
     onFitToNotes: fitToNotes,
-    onPointerMove: handlePointerMove,
+    onPointerMove: handleBoardPointerMove,
     onPointerEnd: handleBoardPointerEnd,
-    onPointerCancel: handlePointerCancel,
+    onPointerCancel: (event) => {
+      if (hasActiveDragPointer(event.pointerId)) stopReleaseWait();
+      handlePointerCancel(event);
+    },
     onPointerCaptureLost: (event) => {
       // NoteCardからscrollerへの通常移管はchildのlostcaptureがbubbleする。
       if (event.target !== event.currentTarget) return;
-      handlePointerCancel(event);
+      if (hasActiveDragPointer(event.pointerId)) {
+        // 掴みは取り消さず、続いて届く離す合図で離した位置を確定する。
+        // カーソルが離れた通知も送らない（RoomDO が掴んでいる移動を取り消すため）。
+        waitForRelease(event.pointerId);
+        return;
+      }
       onCursorLeave();
     },
     cancelCurrentNoteDrag,
@@ -687,10 +741,17 @@ export function useRoomBoardInteractions({
     onPresencePointerLeave: handlePresencePointerLeave,
     onSharedNotesDragIntent: (ids, event, origin, anchorId) => {
       const id = anchorId ?? ids[0];
-      if (id) handleSharedNoteDragStart(id, event, origin, ids);
+      if (!id) return;
+      stopReleaseWait();
+      handleSharedNoteDragStart(id, event, origin, ids);
     },
-    onNoteDragStart: handleSharedNoteDragStart,
+    onNoteDragStart: (noteId, event, origin) => {
+      // 前の掴みの「離す合図待ち」を、新しい掴みへ持ち越さない。
+      stopReleaseWait();
+      handleSharedNoteDragStart(noteId, event, origin);
+    },
     onPrivateNoteDragStart: (noteId, event, origin) => {
+      stopReleaseWait();
       // マイ付箋はviewport外にあるためcameraのpointerdownを通らない。
       // 最初のdrop後の自動fitで本人の指定位置と視野を動かさない。
       preserveCamera();

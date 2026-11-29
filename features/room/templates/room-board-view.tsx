@@ -1202,6 +1202,17 @@ export function RoomBoardView({
 
     const pressed = rootPressRef.current;
     if (event.buttons === 0 && pressed?.pointerId === event.pointerId) {
+      if (interactions.hasActiveNoteDrag?.(event.pointerId)) {
+        // 付箋を掴んでいる間は、離す合図を待つか取り消すかを盤面の操作が決める。
+        // 速く振りながら離すと、ボタンが離れた移動が離す合図より先に届く。
+        handlePointerMove(event);
+        if (interactions.hasActiveNoteDrag(event.pointerId)) {
+          handlePresencePointerMove(event);
+          return;
+        }
+        cancelRootPress();
+        return;
+      }
       cancelRootPress();
       if (isNoteDragging) interactions.cancelCurrentNoteDrag(true);
     }
