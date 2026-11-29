@@ -6,7 +6,7 @@
     "vote-to-decide": {
       "inputs": "f035e006fbe6fa6767a4f68e3fba2e03b1c23f0215d7b21d5b8db80f9c44a6ba",
       "wasm": "f9179f60f01995ec6b042425c692f84965ac2fa53a1981254606f58f458c837c",
-      "out": "2ce26b517accac95516558888885bbe2d995089b29bd4e07846f8656c6df2f4a",
+      "out": "e96c969372d6b2a6a7027a1e1973ec60e8202e0a8f121665ff82a75b82ee6e25",
       "uiInputs": {
         "app/design-tokens.css": "87cb5ae4f2c7598db4495bdef42536592ff10652d299a01a6724695b6bc0aa29",
         "app/globals.css": "7247ef56f9f3bb042a00f087b82b6bb2bfbcaf96f7c2289c6edf72df5f5ad3c0",
@@ -54,7 +54,7 @@
         "readme-runtime/demo/vote-to-decide/room-members-colors.ts": "0892ab55dcbe0e49643742e5314637e71593ba04201d15f2ee0b0b9241f7a25c",
         "readme-runtime/demo/vote-to-decide/tsconfig.json": "ae83ae4aa000a28cca50d9f0b230e32f8e01c856e3261d1662708043905622f6"
       },
-      "render": "1ad9121dec057fab934e78b7b5f9da9ae4da933bdf0a9a26ca2bcd77615c0a64"
+      "render": "b0d56dbefc6d677bc62202f383ef854a337e8f30a87108911269a38ac7d7133b"
     }
   }
 }

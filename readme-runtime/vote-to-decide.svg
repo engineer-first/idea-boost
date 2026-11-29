@@ -5,7 +5,7 @@
      state, which the rules .A and .B advance one step per nested g element. The only input is
      the custom property rxb in the style attribute of g.R. Regenerate with: readme-runtime build -->
 <title id="rrt">Idea Boost · 投票から決定まで</title>
-<desc id="rrd">Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが1枚ずつ貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子。</desc>
+<desc id="rrd">Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが順に貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子。</desc>
 <style><![CDATA[
 @property --rxa{syntax:'<integer>';inherits:true;initial-value:0}
 @property --rxb{syntax:'<integer>';inherits:true;initial-value:0}
