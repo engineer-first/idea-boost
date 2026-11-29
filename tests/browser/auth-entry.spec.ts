@@ -372,10 +372,21 @@ describe.skipIf(!app || !api)("専用dev:verifyの実認証経路", () => {
         .first()
         .click();
       await page.waitForURL(`${app}/login?next=%2Fhome`);
+      // トップから進んだ同じ画面で、2つの始め方を選べる（C01）。
+      const lpGoogleChoice = page.getByRole("button", {
+        name: "Googleではじめる",
+        exact: true,
+      });
+      const lpGuestChoice = page.getByRole("button", {
+        name: "ゲストではじめる",
+        exact: true,
+      });
+      await lpGoogleChoice.waitFor();
+      await lpGuestChoice.waitFor();
+      expect(await lpGoogleChoice.isVisible()).toBe(true);
+      expect(await lpGuestChoice.isVisible()).toBe(true);
       await capture(page, "guest-login-choice");
-      await page
-        .getByRole("button", { name: "ゲストではじめる", exact: true })
-        .click();
+      await lpGuestChoice.click();
       const guestName = page.getByRole("textbox", {
         name: "仲間に表示される名前",
       });
@@ -391,14 +402,10 @@ describe.skipIf(!app || !api)("専用dev:verifyの実認証経路", () => {
         .getByRole("button", { name: "この名前ではじめる", exact: true })
         .click();
       await page.waitForURL(`${app}/home`);
-      // 同じ本人のあいだは、始め方の画面を開き直しても名前を聞き直さず行き先へ進む（C01）。
+      // 同じ本人のあいだは、始め方の画面を開き直しても選択と名前の入力を出さず、
+      // サーバーの redirect で行き先へ直行する（C01）。
       await page.goto(`${app}/login?next=%2Fhome`);
-      await page.waitForURL(`${app}/home`);
-      expect(
-        await page
-          .getByRole("textbox", { name: "仲間に表示される名前" })
-          .count(),
-      ).toBe(0);
+      expect(page.url()).toBe(`${app}/home`);
       const createCard = page.getByTestId("home-create-room");
       const roomName = createCard.getByRole("textbox", {
         name: "テーマ（任意）",

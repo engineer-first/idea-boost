@@ -22,7 +22,7 @@
       "journey": "J0",
       "status": "pass",
       "production": "unknown",
-      "evidence": "2026-11-30 確認（develop accb1007）。1文目：tests/browser/auth-entry.spec「LPの開始ボタンから選択画面でゲストを選び…」で LP の「無料で始める」から /login に進み、同じ画面に「Googleではじめる」「ゲストではじめる」が並ぶ（招待URLからも同spec「招待URLから選択画面へ進み…」）。2文目：contracts/display-name.spec と session.spec「名前 %j のAction入力を拒否する」で15文字を受理・16文字を拒否、同じ LP の spec で名前の入力後に元の行き先 /home へ進み、#1549 の PR で足した確認で再び /login?next=/home を開いても名前を聞かずに /home へ戻る（招待からは元の招待へ戻る）。dev:verify を PC 幅（1280px）で操作し、16文字で「表示名は15文字以内で入力してください。」が出て開始ボタンが押せないことを見た。3文目：app/app-header.spec「ホームで表示名変更を選ぶと保存済みの名前を編集できる」、workers/room/member-name.spec「本人の変更を全端末へ返し…」、tests/browser/room-display-name.spec。dev:verify で、ホームのユーザーメニューから変えた名前が再読み込み後も残り、ゲスト2人のルームで片方がロビーで名前を変えると、もう片方の参加者一覧に約50msで反映されるのを見た。本番は未確認で production は unknown。"
+      "evidence": "2026-11-30 確認（develop accb1007 と #1554）。1文目：tests/browser/auth-entry.spec「LPの開始ボタンから選択画面でゲストを選び…」で LP の「無料で始める」から /login に進み、同じ画面に「Googleではじめる」「ゲストではじめる」が並ぶ（2つが見えることは #1554 で足した確認。招待URLからも同spec「招待URLから選択画面へ進み…」）。2文目：contracts/display-name.spec と session.spec「名前 %j のAction入力を拒否する」で15文字を受理・16文字を拒否、同じ LP の spec で名前の入力後に元の行き先 /home へ進み、#1554 で足した確認で再び /login?next=/home を開いても名前を聞かずに /home へ戻る（招待からは元の招待へ戻る）。dev:verify を PC 幅（1280px）で操作し、16文字で「表示名は15文字以内で入力してください。」が出て開始ボタンが押せないことを見た。3文目：app/app-header.spec「ホームで表示名変更を選ぶと保存済みの名前を編集できる」、workers/room/member-name.spec「本人の変更を全端末へ返し…」、tests/browser/room-display-name.spec。dev:verify で、ホームのユーザーメニューから変えた名前が再読み込み後も残り、ゲスト2人のルームで片方がロビーで名前を変えると、もう片方の参加者一覧に約50msで反映されるのを見た。本番は未確認で production は unknown。"
     },
     {
       "id": "C02",
