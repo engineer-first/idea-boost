@@ -369,7 +369,7 @@
   "boardStickyNote": {
     "undo": "Undo this decision",
     "stampAria": "Decision stamp (undo decision)",
-    "decision": "Selected",
+    "decision": "Pick",
     "adopted": "Adopted",
     "issueDecision": "Selected challenge",
     "restoreAction": "Restore candidate",
