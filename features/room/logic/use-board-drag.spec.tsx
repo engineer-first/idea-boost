@@ -189,7 +189,7 @@ describe("useBoardDrag", () => {
       expect(result.current.drag).toBeNull();
     },
   );
-  it("最後のupがマイ付箋上でも共有付箋は戻さず、その座標で移動を確定する", () => {
+  it("最後のupがマイ付箋上でも共有付箋は戻さず、欄に重ならない位置で移動を確定する", () => {
     const { args, result } = setup();
     act(() => {
       result.current.handleSharedNoteDragStart(
@@ -198,9 +198,10 @@ describe("useBoardDrag", () => {
       );
       result.current.handlePointerEnd(pointerEvent(1, 400, 560));
     });
+    // 付箋の右端が欄（200〜600）の左端から 16px 手前に来る位置。
     expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
       "shared-1",
-      400,
+      -16,
       560,
     );
     expect(result.current.drag).toBeNull();
@@ -1296,7 +1297,8 @@ describe("move集合の入口", () => {
     ]);
     act(() => result.current.handlePointerMove(pointerEvent(1, 400, 560)));
     act(() => result.current.handlePointerEnd(pointerEvent(1, 400, 560)));
-    expect(args.onNoteDragEnd).toHaveBeenCalledWith("shared-1", 380, 530);
+    // 欄の上で離しても共有のまま、欄に重ならない位置で確定する。
+    expect(args.onNoteDragEnd).toHaveBeenCalledWith("shared-1", -36, 530);
   });
   it("押下起点offsetを閾値開始後にも維持する", () => {
     const { args, result } = setup();
@@ -1359,7 +1361,7 @@ describe("個人作業エリア内の並べ替え", () => {
 });
 
 describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに邪魔されず移動を完了する", () => {
-  it("共有付箋をマイ付箋エリアの上へドラッグしてもマイ付箋へ戻さず、そのまま座標移動を確定する", () => {
+  it("共有付箋をマイ付箋エリアの上へドラッグしてもマイ付箋へ戻さず、欄の手前で座標移動を確定する", () => {
     const dock = document.createElement("div");
     dock.dataset.boardFitEdge = "bottom";
     const toolbar = document.createElement("div");
@@ -1390,9 +1392,10 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
       );
 
       act(() => result.current.handlePointerEnd(pointerEvent(1, 700, 190)));
+      // 付箋の右端が欄の左端 600 から 16px 手前に来る位置。
       expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
         "shared-1",
-        680,
+        364,
         160,
       );
       expect(args.onNoteDragCancel).not.toHaveBeenCalled();
@@ -1430,5 +1433,120 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
       document.elementFromPoint = originalElementFromPoint;
       hud.remove();
     }
+  });
+
+  describe("右側のマイ付箋の欄の上で共有付箋を離したとき (#1534)", () => {
+    // ボード 0〜800 × 0〜500 の右端に、欄 600〜800 が重なっている。
+    const rightPanelRef = () =>
+      fakeElementRef({ left: 600, top: 0, right: 800, bottom: 500 });
+    // 付箋は画面でも盤面でも (100,100) にあり、200×150。(120,130) で掴む。
+    function grabEvent() {
+      const event = pointerEvent(1, 120, 130);
+      Object.defineProperty(event, "currentTarget", {
+        value: { getBoundingClientRect: () => new DOMRect(100, 100, 200, 150) },
+      });
+      return event;
+    }
+
+    it("欄に重ならない、いちばん近い盤面の位置に収めて保存する", () => {
+      const { args, result } = setup({ privateToolbarRef: rightPanelRef() });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerMove(pointerEvent(1, 700, 200));
+        result.current.handlePointerEnd(pointerEvent(1, 700, 200));
+      });
+      // 付箋の右端が欄の左端 600 から 16px 手前（584）に来る位置。
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
+        170,
+      );
+      expect(args.onNoteDragCancel).not.toHaveBeenCalled();
+      expect(result.current.drag).toBeNull();
+    });
+
+    it("欄の上端付近で離しても上へは逃がさず、欄の手前（左）に収める", () => {
+      // 欄の上（0〜300）にはタイマー行などの HUD がある想定。
+      const { args, result } = setup({
+        privateToolbarRef: fakeElementRef({
+          left: 600,
+          top: 300,
+          right: 800,
+          bottom: 500,
+        }),
+      });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        // 付箋（680〜880 × 160〜310）の下端 10px だけが欄に入る。
+        result.current.handlePointerEnd(pointerEvent(1, 700, 190));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
+        160,
+      );
+    });
+
+    it("付箋の一部が欄の後ろに入る位置で離しても、欄の手前に収める", () => {
+      const { args, result } = setup({ privateToolbarRef: rightPanelRef() });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerEnd(pointerEvent(1, 500, 200));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
+        170,
+      );
+    });
+
+    it("自分の欄が短くても、欄の列（聞き手の長い欄が重なる所）で離せば手前に収める", () => {
+      // 発表者はマイ付箋を出し切って欄が短い（0〜112）。聞き手の欄は列の下端まで伸びる。
+      const dock = document.createElement("div");
+      dock.dataset.testid = "private-notes-dock";
+      dock.getBoundingClientRect = () => new DOMRect(600, 0, 200, 500);
+      const panel = document.createElement("div");
+      panel.getBoundingClientRect = () => new DOMRect(600, 0, 200, 112);
+      dock.append(panel);
+      const { args, result } = setup({ privateToolbarRef: { current: panel } });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerEnd(pointerEvent(1, 700, 330));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
+        300,
+      );
+    });
+
+    it("欄に重ならない盤面の上で離したときは、離した位置に保存する", () => {
+      const { args, result } = setup({ privateToolbarRef: rightPanelRef() });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerEnd(pointerEvent(1, 300, 200));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        280,
+        170,
+      );
+    });
+
+    it("欄を閉じているときは、離した位置に保存する", () => {
+      const panel = document.createElement("div");
+      panel.dataset.expanded = "false";
+      panel.getBoundingClientRect = () => new DOMRect(600, 0, 200, 500);
+      const { args, result } = setup({ privateToolbarRef: { current: panel } });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerEnd(pointerEvent(1, 700, 200));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        680,
+        170,
+      );
+    });
   });
 });
