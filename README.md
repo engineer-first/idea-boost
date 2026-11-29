@@ -1,5 +1,9 @@
 # idea-boost
 
+[![Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが1枚ずつ貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子](readme-runtime/vote-to-decide.svg)](https://ideaboost.dev)
+
+**[Idea Boost を実際に試す（ideaboost.dev）](https://ideaboost.dev)**
+
 アイデア出しに慣れていないチームが、迷わずアイデアを出し、整理し、1つに絞るための Web アプリ **Idea Boost** のリポジトリです。
 
 ハッカソン・ビジコン・チーム制作の初期で起きる「何を作ればいいか分からない」「アイデアが出ない」「どれを選べばいいか分からない」といった課題を、発散・整理・選定の流れに沿ったブレスト体験で支援します。Miro や FigJam のような自由なホワイトボードではなく、初学者でも迷わず進められるフレームワーク型のアイデア創出支援を目指しています。
@@ -197,3 +201,8 @@ Markdown の整形には [remark](https://github.com/remarkjs/remark) を使用�
 `http://localhost:3000/dev/verify` をOwnerで開き、開始待ち／全14ステップから選びます。
 Owner・Member・Viewerは既存の開発ログインを使い、別ブラウザの検証ボードも次の状態へ追従します。
 操作UIは別ページに置き、通常ボードに重ねません。詳しくは[ローカル検証環境](docs/development/local-verification.md)を参照してください。
+
+## README 先頭のカード（実験的）
+
+先頭のカードは録画ではなく、ルームの付箋の部品（`NoteCard`・`StickyNote`・`DotVoteSticker`）を [README Runtime](https://github.com/otonasi-muonn/README-Runtime) で SVG にしたものです。上流がまだ実験的なため試しに入れており、CI では検査しません。
+付箋の部品を変えたときや見た目がずれたときは、`readme-runtime.json` の場面（[`readme-runtime/demo/vote-to-decide/`](readme-runtime/demo/vote-to-decide/)）を元に、手元で `npx --yes https://github.com/otonasi-muonn/README-Runtime/archive/08e53c448d83002e00b80390e3d1a4b5c62d6d1b.tar.gz build` で作り直し、`check` で確かめてください（生成した SVG と lock は手で直しません）。

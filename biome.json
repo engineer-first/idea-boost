@@ -21,7 +21,10 @@
       "!.wrangler",
       "!**/.wrangler",
       "!workers/worker-configuration.d.ts",
-      "!app/design-tokens.css"
+      "!app/design-tokens.css",
+      "!readme-runtime/*.svg",
+      "!readme-runtime.json",
+      "!readme-runtime.lock.json"
     ]
   },
   "formatter": {
