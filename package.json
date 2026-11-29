@@ -28,7 +28,7 @@
     "dev:api": "node --no-warnings scripts/dev-server.mts -- node_modules/wrangler/bin/wrangler.js dev --config workers/wrangler.jsonc",
     "predev:api:persistent": "npm run gen:room-do-migrations && npm run db:migrate",
     "dev:api:persistent": "node --no-warnings scripts/dev-server.mts --persistent -- node_modules/wrangler/bin/wrangler.js dev --config workers/wrangler.jsonc",
-    "db:migrate": "wrangler d1 migrations apply DB --local --config workers/wrangler.jsonc",
+    "db:migrate": "wrangler d1 migrations apply DB --local --force --config workers/wrangler.jsonc",
     "db:schema:d1": "node --no-warnings scripts/build-d1-schema.mts",
     "db:schema:room-do": "node --no-warnings scripts/build-room-do-schema.mts",
     "db:schema:diagrams": "npm run db:schema:d1 && npm run db:schema:room-do && tbls doc --config .tbls/d1.yml --rm-dist && tbls doc --config .tbls/room-do.yml --rm-dist",
