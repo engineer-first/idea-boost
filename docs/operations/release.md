@@ -64,17 +64,57 @@ Orca automation の `ib release` が、毎日 12:40 と 20:40（JST）に `relea
 
 ## 失敗時の判断
 
-| 状態                                     | 次の操作                                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 読み取り・説明検査・品質ゲートで失敗     | エラーを直し、候補を再取得。本番の成功履歴は作りません。                                                                                    |
-| Actionsが実行・待機中                    | 同じ処理を起動せず、そのrunを待ちます。                                                                                                     |
-| migration / API / App / healthの途中失敗 | 一部反映済みの可能性があります。runの失敗ジョブと実状態を確認し、担当者が部分再試行または復旧方針を判断します。自動ロールバックはしません。 |
-| Deploy・health成功、記録だけ失敗         | `$release` が `retry-record / cancel` を提示。`retry-record` で記録のみ回復します。識別番号は自動取得されます。                             |
-| Promoteのrelease更新後、Deploy起動に失敗 | 先にstatusを再取得。待機中のDeployがなければ保存済み説明を保って再開できます。緊急時は下記Actions入口を利用します。                         |
-| API応答を受け取れなかった                | statusから確認し、待機中・成功済みの処理を二重起動しません。                                                                                |
+| 状態                                     | 次の操作                                                                                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 読み取り・説明検査・品質ゲートで失敗     | エラーを直し、候補を再取得。本番の成功履歴は作りません。                                                                                                                         |
+| Actionsが実行・待機中                    | 同じ処理を起動せず、そのrunを待ちます。                                                                                                                                          |
+| migration / API / App / healthの途中失敗 | 一部反映済みの可能性があります。runの失敗ジョブと実状態を確認し、担当者が部分再試行か、下記[本番を前の版へ戻す](#本番を前の版へ戻す)かを判断します。自動ロールバックはしません。 |
+| Deploy・health成功、使うと壊れている     | [本番を前の版へ戻す](#本番を前の版へ戻す)の判断に従い、原因のPRをdevelopでrevertして公開し直します。                                                                             |
+| Deploy・health成功、記録だけ失敗         | `$release` が `retry-record / cancel` を提示。`retry-record` で記録のみ回復します。識別番号は自動取得されます。                                                                  |
+| Promoteのrelease更新後、Deploy起動に失敗 | 先にstatusを再取得。待機中のDeployがなければ保存済み説明を保って再開できます。緊急時は下記Actions入口を利用します。                                                              |
+| API応答を受け取れなかった                | statusから確認し、待機中・成功済みの処理を二重起動しません。                                                                                                                     |
 
 `deployment-failed` は本番4段階の成功が揃わない状態です。runのジョブで変更前の失敗か部分反映かを区別します。
 health成功済みの `retry-record` と混同しません。旧Deployに説明がない場合のみ、下記「初回導入・役割・訂正」のreceipt経路を使います。
+
+## 本番を前の版へ戻す
+
+Deployとhealthが成功しても、使うと壊れていることがあります。直す前に、まず壊れる前の版へ戻します。
+
+### 戻すかどうか
+
+- **戻す**：本番の利用者が進めない、データが消える・ずれる、非公開の内容が見える（`P0`）。原因が直前の公開に入ったPRだと、GitHub Releaseの「前回との差分」と関連PRで絞れる。
+- **戻さず直す**：直すPRが小さく、次の公開まで待っても利用者が進めるもの。通常の開発と公開で直します。
+- **途中失敗（migration / API / Appの片方だけ反映）**：runの失敗ジョブで、どこまで反映したかを確かめます。変更前の段階で止まっていれば本番はそのままなので、原因を直して公開し直します。片方だけ反映したなら、失敗したジョブの再実行（Re-run failed jobs）で揃えるか、下の手順で戻した版を公開して揃えます。異なるcommitのAPIとAppが混ざったままにしません。
+
+迷ったら戻します。戻すことで失われるのは直前の公開の変更だけで、revertは通常の開発で入れ直せます。
+
+### 戻し方（通常：developでrevertして公開する）
+
+Promote Releaseは `release` をfast-forwardでしか進めないため、古いcommitをそのまま出す入口はありません。
+戻すときも、developに「原因を打ち消すcommit」を足して前へ進めます。既存のworkflow・権限・品質ゲートのまま出せ、
+GitHub Releaseも通常の `mode: "release"` で記録されます。
+
+1. 壊れた版のGitHub Releaseで関連PRを確かめ、原因のPRを決めます。分からなければ、直前の公開の全PRを対象にします。
+2. 作業ブランチで、原因のPRのsquashマージcommitを `git revert --no-commit <commit>` で打ち消します。
+3. **migrationのファイルは戻しません。** `git checkout HEAD -- workers/migrations workers/room-do-migrations` でmigrationだけ元に戻してからcommitします。D1 / RoomDOのmigrationは追加だけの形（expand）で、適用済みのスキーマのまま古いコードが動きます。RoomDOは、コードの知らないmigrationが適用済みだとそのルームを開かずに止まる（`workers/room-do-migrations/apply.ts`）ため、適用済みの `.sql` を消すとルームが開けなくなります（CIの `check:room-do-migrations:immutable` も落ちます）。D1のデータを直す必要があるときは、別のIssueで扱います。PR本文に戻す理由・壊れた版のタグ・対象のIssueを書き、developへマージします。
+4. 公開します。open な `P0` があるあいだはループの列車（`ib release`）が止まるため、戻すPRのマージ後はリリース担当が列車を待たずに `$release` で出します。説明の `notices` に、戻した機能と利用者への影響を書きます。
+5. 本番healthの成功とGitHub Releaseを確かめ、壊れていた操作が直ったことを本番で確かめてから `P0` を閉じます。原因の修正は、revertを打ち消すPRとして通常の開発で入れ直します。
+
+### 緊急：CloudflareのWorkerの版を戻す
+
+revertの公開（品質ゲートとDeploy）を待てないほど被害が広がっているときだけ使います。
+Cloudflareの **Workers Scripts:Edit** 権限が必要です。ループのトークン（`CLOUDFLARE_API_TOKEN_LOOP`）は読み取りだけなので、ループはこの手順を行わず、`needs-human` で人に頼みます。
+
+1. 戻す先と今の版のあいだに、RoomDOのmigration（`workers/room-do-migrations/` の `.sql`）の追加があれば、この手順は使えません。古いコードは知らないmigrationが適用済みのルームを開かずに止まります。Durable Objectのクラスの追加・削除をまたぐ版、消えたbindingを指す版へは、Cloudflareが戻すのを拒みます（[Rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)）。どちらも上の通常の戻し方を使います。D1のスキーマは戻りません。
+2. App（`wrangler.jsonc`）とAPI（`workers/wrangler.jsonc`）の両方を、壊れる前の同じ公開の版へ戻します。片方だけ戻すと構成が混ざります。Worker version IDはCloudflareの画面か `npx wrangler versions list --config <設定>` で確かめます。
+   ```bash
+   npx wrangler rollback <API の version ID> --config workers/wrangler.jsonc --message "<理由>"
+   npx wrangler rollback <App の version ID> -c wrangler.jsonc --message "<理由>"
+   ```
+3. `https://ideaboost.dev/api/health`・`/`・`/login` が200を返すことを確かめます。
+4. `release` ブランチは壊れた版のままなので、次のDeployが壊れた版を出し直さないよう、続けて上の通常の戻し方でdevelopをrevertします。
+5. 戻した結果を、下記[外部操作・ロールバックを記録する](#外部操作ロールバックを記録する)の手順で `mode: "rollback"` のreceiptにし、Record Releaseで記録します。`commit` は戻した先の公開commit、`notices` に失われた機能と利用者の対応を書きます。
 
 ## 本番を変えずに試す
 
@@ -90,24 +130,24 @@ npm run test -- scripts/release-operator.spec.ts scripts/release-history.spec.ts
 
 ## 対応するフロー
 
-| 入口・状況                                                         | 下書き・確認                                                                            | 履歴が出るタイミング                                                        |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `$release`                                                         | Skillが差分を読み、説明を下書き。自然言語で編集して公開意思を確認                       | Promote → Deploy → health成功で自動記録                                     |
-| 互換入口：release向けPRとPromote Release                           | `.github/release-note.json` とCIをPRでレビュー。Release Note CheckのSummaryに下書き表示 | releaseのfast-forward後、Deployのhealth成功で自動公開                       |
-| releaseへの直接push、hotfix、cherry-pick                           | pushするcommitに同じJSONを含める。PRを通さない場合も説明の確認が必要                    | Deployのhealth成功後、自動公開                                              |
-| ActionsのRun workflow / gh workflow run                            | Deployでbranch `release` を選ぶ。対象commit内のJSONを検査                               | 同じDeploy経路で自動公開                                                    |
-| 同じcommitの再デプロイ、Re-run all jobs                            | 前回と同じcommitなら「機能・操作の変更なし」と説明を自動切替                            | 新たなAPI/App公開とhealth成功後、別の版として記録                           |
-| Re-run failed jobs / 特定ジョブの再実行                            | 再実行しない成功ジョブを引き継ぎ、再実行したジョブは最新結果で判定                      | 構成全体の成功を確認後、自動公開                                            |
-| 記録ジョブのみ失敗・通信断                                         | `$release` → `retry-record`。手動ではrecord-releaseだけ再実行、またはRecord Release     | 再デプロイせず記録。同じ公開事象は同じ版を再利用                            |
-| ローカルの `npm run deploy`                                        | クリーンな公開commitとJSONを事前検査                                                    | migration → API → App → health後にreceiptを保存し、Record Releaseを自動起動 |
-| Cloudflare画面・個別wranglerコマンド・導入前のスクリプトによる更新 | 対応PR/Issueで成功証跡を確認し、manual receiptを作成                                    | Record Releaseへreceiptを渡して記録                                         |
-| 過去版へのロールバック・分岐したcommitへの復旧                     | `mode: "rollback"` と利用上の注意を必須にする                                           | 復旧後の全体の成功を確認し、同じ記録経路で公開                              |
-| タグ作成、GitHub Releaseの手動作成、developへのマージ              | 本番デプロイの成功証拠にはしない                                                        | それだけでは自動記録しない                                                  |
-| 途中失敗・取消し・API/App片方だけ成功                              | 公開履歴を作らず、作業記録に実状態を残す                                                | 構成全体を確認できるまで公開しない                                          |
+| 入口・状況                                                                      | 下書き・確認                                                                            | 履歴が出るタイミング                                                        |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `$release`                                                                      | Skillが差分を読み、説明を下書き。自然言語で編集して公開意思を確認                       | Promote → Deploy → health成功で自動記録                                     |
+| 互換入口：release向けPRとPromote Release                                        | `.github/release-note.json` とCIをPRでレビュー。Release Note CheckのSummaryに下書き表示 | releaseのfast-forward後、Deployのhealth成功で自動公開                       |
+| releaseへの直接push、hotfix、cherry-pick                                        | pushするcommitに同じJSONを含める。PRを通さない場合も説明の確認が必要                    | Deployのhealth成功後、自動公開                                              |
+| ActionsのRun workflow / gh workflow run                                         | Deployでbranch `release` を選ぶ。対象commit内のJSONを検査                               | 同じDeploy経路で自動公開                                                    |
+| 同じcommitの再デプロイ、Re-run all jobs                                         | 前回と同じcommitなら「機能・操作の変更なし」と説明を自動切替                            | 新たなAPI/App公開とhealth成功後、別の版として記録                           |
+| Re-run failed jobs / 特定ジョブの再実行                                         | 再実行しない成功ジョブを引き継ぎ、再実行したジョブは最新結果で判定                      | 構成全体の成功を確認後、自動公開                                            |
+| 記録ジョブのみ失敗・通信断                                                      | `$release` → `retry-record`。手動ではrecord-releaseだけ再実行、またはRecord Release     | 再デプロイせず記録。同じ公開事象は同じ版を再利用                            |
+| ローカルの `npm run deploy`                                                     | クリーンな公開commitとJSONを事前検査                                                    | migration → API → App → health後にreceiptを保存し、Record Releaseを自動起動 |
+| Cloudflare画面・個別wranglerコマンド・導入前のスクリプトによる更新              | 対応PR/Issueで成功証跡を確認し、manual receiptを作成                                    | Record Releaseへreceiptを渡して記録                                         |
+| 過去版へのロールバック・分岐したcommitへの復旧（[戻し方](#本番を前の版へ戻す)） | `mode: "rollback"` と利用上の注意を必須にする                                           | 復旧後の全体の成功を確認し、同じ記録経路で公開                              |
+| タグ作成、GitHub Releaseの手動作成、developへのマージ                           | 本番デプロイの成功証拠にはしない                                                        | それだけでは自動記録しない                                                  |
+| 途中失敗・取消し・API/App片方だけ成功                                           | 公開履歴を作らず、作業記録に実状態を残す                                                | 構成全体を確認できるまで公開しない                                          |
 
 個別のCloudflare操作をGitHubから自動観測する仕組みはありません。通常の入口は自動化し、
 外部操作も成功証跡を渡して同じ履歴へ合流できるようにしています。
-アプリ内の通知、過去履歴の全面復元、ロールバック・データ復旧そのものの実装は対象外です。
+アプリ内の通知、過去履歴の全面復元、ロールバック・データ復旧の自動化は対象外です。戻す操作は[本番を前の版へ戻す](#本番を前の版へ戻す)の手順で人またはループが行います。
 
 ## 説明の形式と互換入口
 
