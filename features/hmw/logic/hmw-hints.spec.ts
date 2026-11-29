@@ -52,8 +52,7 @@ describe("問いのヒント", () => {
     });
     expect(find("motivation")).toMatchObject({
       word: "やる気",
-      template:
-        "「{issue}」という困りごとに対してモチベーションを上げる方法は？",
+      template: "どうしたら、「{issue}」にやる気を持って取り組めるだろう？",
     });
     expect(find("reason")).toMatchObject({
       word: "理由",
@@ -65,8 +64,24 @@ describe("問いのヒント", () => {
     });
     expect(find("avoid")).toMatchObject({
       word: "回避",
-      template: "「{issue}」という困りごとをしなくても済む方法は？",
+      template:
+        "どうしたら、「{issue}」という困りごとをそもそも避けられるだろう？",
     });
+  });
+
+  it("聞き取り型を除く文例は、どれも決定課題を含む「どう〜」の問い（HMW）の形にする", () => {
+    // 聞き取り型（なぜ・立場・当たり前）は進行仕様どおり問いの形にそろえない。
+    const listening = new Set(["reason", "standpoint", "assumption"]);
+    const hmw = HMW_HINT_GROUPS.flat().filter(
+      (hint) => !listening.has(hint.id),
+    );
+    expect(hmw).toHaveLength(9);
+    for (const hint of hmw) {
+      expect(hint.template).toMatch(/^どう(した|やった)ら/);
+      expect(hint.template).toContain("「{issue}」");
+      expect(hint.template).toMatch(/？$/);
+      expect(hint.template).not.toMatch(/方法は？$/);
+    }
   });
 
   it("差し込んだ課題は鉤括弧で囲む", () => {
