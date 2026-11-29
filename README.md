@@ -4,7 +4,7 @@
 
 **[Idea Boost を実際に試す（ideaboost.dev）](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-try)**
 
-[![ideaboost.dev の稼働状況](https://img.shields.io/website?url=https%3A%2F%2Fideaboost.dev\&label=ideaboost.dev\&up_message=%E7%A8%BC%E5%83%8D%E4%B8%AD\&up_color=1E8E3E\&down_message=%E7%A2%BA%E8%AA%8D%E4%B8%AD\&down_color=B45309)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-badge)
+[![ideaboost.dev の稼働状況](https://img.shields.io/website?url=https%3A%2F%2Fideaboost.dev\&label=ideaboost.dev\&up_message=%E7%A8%BC%E5%83%8D%E4%B8%AD\&up_color=1E8E3E\&down_message=%E5%81%9C%E6%AD%A2%E4%B8%AD\&down_color=B45309)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-badge)
 [![最後に本番へ出した日](https://img.shields.io/github/release-date/engineer-first/idea-boost?label=%E6%9C%AC%E7%95%AA%E5%85%AC%E9%96%8B\&color=035EDE)](https://github.com/engineer-first/idea-boost/releases)
 [![develop の最終コミット](https://img.shields.io/github/last-commit/engineer-first/idea-boost/develop?label=%E6%9C%80%E7%B5%82%E3%82%B3%E3%83%9F%E3%83%83%E3%83%88\&color=035EDE)](https://github.com/engineer-first/idea-boost/commits/develop)
 [![develop へのコミット数（月あたり）](https://img.shields.io/github/commit-activity/m/engineer-first/idea-boost/develop?label=%E3%82%B3%E3%83%9F%E3%83%83%E3%83%88%2F%E6%9C%88\&color=035EDE)](https://github.com/engineer-first/idea-boost/pulse/monthly)
@@ -14,7 +14,7 @@
 ハッカソン・ビジコン・チーム制作の初期で起きる「何を作ればいいか分からない」「アイデアが出ない」「どれを選べばいいか分からない」といった課題を、発散・整理・選定の流れに沿ったブレスト体験で支援します。Miro や FigJam のような自由なホワイトボードではなく、初学者でも迷わず進められるフレームワーク型のアイデア創出支援を目指しています。
 
 > \[!TIP]
-> 無料・ブラウザだけで使えます。ルームを作って参加リンクをチャットに貼れば、進行役なしで始められます（一案まで約2時間）。
+> 無料・ブラウザだけで使えます。ルームを作って参加リンクをチャットに貼れば、進行役なしで始められます（一案まで約2時間。進めたチームの中央値）。
 
 ```mermaid
 flowchart LR
