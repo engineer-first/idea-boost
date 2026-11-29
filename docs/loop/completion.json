@@ -204,9 +204,9 @@
         "feedback:read 権限を持つ担当者だけが /feedback で読め、30日を過ぎた意見は取得できない"
       ],
       "journey": "-",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop c81e4f75 と #1547）。1文目：作業中は tests/browser/feedback.spec「ボード左上の入口から現行ステップを選んだ入力欄に届く」、成果画面は room-outcome-view.spec「成果の持ち帰り前から感想を開け…」と completed-rooms.spec「在籍再訪の常設入口からapp対象・種類のみで送信して受付へ進む」、種類と対象の選択は feedback.spec.tsx「種類のみを送り…」「工程移行と閉じる操作でも…」。2文目：#1547 で足した workers/feedback.spec「意見の保存列は受付ID（とそのハッシュ）・ルーム・対象・種類・本文・評価・時刻だけで…」が列を固定し、「種類のみと任意評価を保存し、投稿者属性を保存せず…」「対象・本文上限・評価・付加属性を検証する」が応答と付加属性を拒む。3文目：workers/feedback.spec「未認証・非メンバーの投稿、成果閲覧者や投稿者による意見閲覧を拒否する」で feedback:read の無い人は 403、app/api/feedback/route.spec「現在の権限・入力をWorkerで検査した%sを保持する」と feedback-list.spec「続きの取得が%dで拒否された場合は既読本文と成果リンクも消す」で /feedback も読めない。「再送は初回のサーバ受信時刻と30日期限を変えず、期限直後は拒否する」で期限が30日、「期限切れを即除外し…」「定期削除が失敗しても期限切れを読めず…」で期限後は取得できない。本番は未確認で production は unknown。"
     },
     {
       "id": "C15",
