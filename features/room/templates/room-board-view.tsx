@@ -1346,8 +1346,10 @@ export function RoomBoardView({
     const nextKind = selectedVoteKind === kind ? null : kind;
     if (nextKind !== null) selection.selectNote(null);
     setSelectedVoteKind(nextKind);
+    // Enter / Space で選んだときは座標が (0, 0) になり、シールが画面の左上の角に
+    // 出てしまう。マウスが盤面の上で動いたときに出す。
     setVoteStampPointer(
-      nextKind === null
+      nextKind === null || event.detail === 0
         ? null
         : { clientX: event.clientX, clientY: event.clientY },
     );

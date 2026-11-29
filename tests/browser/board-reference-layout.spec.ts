@@ -111,3 +111,35 @@ test("幅1920の2-1では、枠を寄せても入力欄は画面の中央のま�
     await page.close();
   }
 });
+
+test("英語表示の2軸マップの工程で、左上の見出しを枠の端で切らず「…」で省く", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  try {
+    await open(
+      page,
+      "room-boardcontext--idea-voting-english",
+      "board-context-references",
+    );
+    for (const name of ["Selected question", "Selected challenge"]) {
+      const trigger = page.getByRole("button", { name, exact: true });
+      const label = trigger.getByText(name, { exact: true });
+      const fit = await label.evaluate((node) => {
+        // 見出しの外側の枠は1行の高さではみ出しを隠すため、枠の右端を越えた文字は切れて見える。
+        const frame = node.parentElement;
+        if (!frame) throw new Error("見出しの枠が見つかりません");
+        return {
+          clipped: node.scrollWidth > node.clientWidth,
+          ellipsis: getComputedStyle(node).textOverflow === "ellipsis",
+          right: node.getBoundingClientRect().right,
+          frameRight: frame.getBoundingClientRect().right,
+        };
+      });
+      expect(fit.right, name).toBeLessThanOrEqual(fit.frameRight + 0.5);
+      if (fit.clipped) expect(fit.ellipsis, name).toBe(true);
+    }
+  } finally {
+    await page.close();
+  }
+});

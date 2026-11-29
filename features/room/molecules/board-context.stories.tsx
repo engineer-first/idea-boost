@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { userEvent, within } from "storybook/test";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { buildCarryover } from "@/contracts/room-protocol.fixture";
+import appEn from "@/messages/en/app.json";
 import { BoardContext } from "./board-context";
 
 const phase = buildPhaseStep(1, 3);
@@ -76,6 +78,21 @@ export const IdeaVotingNarrow: Story = {
     (Story) => (
       <div className="w-full max-w-[300px]">
         <Story />
+      </div>
+    ),
+  ],
+};
+
+// 英語の見出し「Selected challenge」は帯の幅に収まらない。見出しの途中で切らず、
+// 「…」で省き、右の開閉の矢印に重ねない。
+export const IdeaVotingEnglish: Story = {
+  args: { phase: buildPhaseStep(4, 3), initialDisclosureId: null },
+  decorators: [
+    (Story) => (
+      <div lang="en">
+        <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+          <Story />
+        </NextIntlClientProvider>
       </div>
     ),
   ],

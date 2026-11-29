@@ -2734,6 +2734,29 @@ describe("RoomBoardView", () => {
     notify.mockRestore();
   });
 
+  it("キーボードで選んだシールは、マウスが動くまで画面の左上の角に出さない", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
+    const paletteSticker = screen.getByRole("button", {
+      name: "「いいね」シール 残り3票",
+    });
+
+    // Enter / Space による native activation は detail=0 で、座標は (0, 0) になる。
+    fireEvent.click(paletteSticker, { detail: 0, clientX: 0, clientY: 0 });
+
+    expect(paletteSticker).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("vote-stamp-cursor")).toBeNull();
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    expect(screen.getByTestId("vote-stamp-cursor")).toHaveStyle({
+      left: "150px",
+      top: "175px",
+    });
+  });
+
   it("パレットで選択したシールをマウスへ追従させ、付箋へ連続で貼る", () => {
     const onNoteVote = vi.fn();
     setup({

@@ -217,7 +217,11 @@ export function BoardContext({
                       : "flex min-w-0 flex-1 items-center gap-1"
                   }
                 >
-                  <span className="shrink-0">{disclosure.label}</span>
+                  {/* 英語の見出しは帯の幅に収まらないことがある。枠の端で文字を
+                      切らず「…」で省く（日本語の見出しは幅が足りて縮まない）。 */}
+                  <span className="min-w-0 max-w-full truncate">
+                    {disclosure.label}
+                  </span>
                   {usesIdeaMapViewport ? (
                     <span
                       className="min-w-[2em] flex-1 basis-0 truncate font-normal text-muted-foreground"
