@@ -85,7 +85,7 @@ Deployとhealthが成功しても、使うと壊れていることがありま�
 
 - **戻す**：本番の利用者が進めない、データが消える・ずれる、非公開の内容が見える（`P0`）。原因が直前の公開に入ったPRだと、GitHub Releaseの「前回との差分」と関連PRで絞れる。
 - **戻さず直す**：直すPRが小さく、次の公開まで待っても利用者が進めるもの。通常の開発と公開で直します。
-- **途中失敗（migration / API / Appの片方だけ反映）**：runの失敗ジョブで、どこまで反映したかを確かめます。変更前の段階で止まっていれば本番はそのままなので、原因を直して公開し直します。migrationだけ反映してAPIで止まったときも、migrationは追加だけの形（expand）なので、本番の古いコードはそのまま動きます。失敗したジョブを再実行して揃えます。片方だけ反映したなら、失敗したジョブの再実行（Re-run failed jobs）で揃えるか、下の手順で戻した版を公開して揃えます。異なるcommitのAPIとAppが混ざったままにしません。
+- **途中失敗（migration / API / Appの片方だけ反映）**：runの失敗ジョブで、どこまで反映したかを確かめます。変更前の段階で止まっていれば本番はそのままなので、原因を直して公開し直します。migrationだけ反映してAPIで止まったときは、本番の古いコードが新しいスキーマ・値のまま動いています。下の手順3の項目で両立するかを確かめ、壊れていれば急いで揃えます。API・Appの片方だけ反映したときも同じく、失敗したジョブの再実行（Re-run failed jobs）で揃えるか、下の手順で戻した版を公開して揃えます。異なるcommitのAPIとAppが混ざったままにしません。
 
 迷ったら戻します。戻すことで失われるのは直前の公開の変更だけで、revertは通常の開発で入れ直せます。
 
@@ -95,16 +95,16 @@ Promote Releaseは `release` をfast-forwardでしか進めないため、古い
 戻すときも、developに「原因を打ち消すcommit」を足して前へ進めます。既存のworkflow・権限・品質ゲートのまま出せ、
 GitHub Releaseも通常の `mode: "release"` で記録されます。
 
-1. 壊れた版のGitHub Releaseで関連PRを確かめ、原因のPRを決めます。分からなければ、直前の公開の全PRを対象にします。
+1. 壊れた版のGitHub Releaseで関連PRを確かめ、原因のPRを決めます。分からなければ、直前の公開の全PRを新しい順にrevertします。
 2. 作業ブランチで、原因のPRのsquashマージcommitを `git revert --no-commit <commit>` で打ち消します。
-3. **migrationのファイルは戻しません。** `git checkout HEAD -- workers/migrations workers/room-do-migrations` でmigrationだけ元に戻してからcommitします。D1 / RoomDOのmigrationは追加だけの形（expand）で、適用済みのスキーマのまま古いコードが動きます。RoomDOは、コードの知らないmigrationが適用済みだとそのルームを開かずに止まる（`workers/room-do-migrations/apply.ts`）ため、適用済みの `.sql` を消すとルームが開けなくなります（CIの `check:room-do-migrations:immutable` も落ちます）。D1のデータを直す必要があるときは、別のIssueで扱います。PR本文に戻す理由・壊れた版のタグ・対象のIssueを書き、developへマージします。
+3. **migrationのファイルは戻しません。** `git checkout HEAD -- 'workers/migrations/*.sql' 'workers/room-do-migrations/*.sql'` で `.sql` だけ元に戻してからcommitします。本番のD1 / RoomDOには適用済みのスキーマと値が残るので、古いコードがそれと両立するかを、原因のPRのmigrationで確かめます。NOT NULL の列の追加、列・テーブルの削除や改名、値の書き換え（例：`0012_truncate_room_names.sql`、`20260715042808-normalize-legacy-phase-values.sql`）があれば、古いコードが読めないか、知らない値を別の意味に取るおそれがあります。両立しないときはrevertせず、前へ進める修正のPRで直します。マージ前に `npm run test:workers` と `npm run db:schema:lint` を通します。RoomDOは、コードの知らないmigrationが適用済みだとそのルームを開かずに止まる（`workers/room-do-migrations/apply.ts`）ため、適用済みの `.sql` を消すとルームが開けなくなります（CIの `check:room-do-migrations:immutable` も落ちます）。D1のデータを直す必要があるときは、別のIssueで扱います。PR本文に戻す理由・壊れた版のタグ・対象のIssueを書き、developへマージします。
 4. 公開します。open な `P0` があるあいだはループの列車（`ib release`）が止まるため、戻すPRのマージ後はリリース担当（人）が列車を待たずに `$release`（Skillを使わないなら `npm run release:operator`）で出します。ループが戻すPRをマージしたときは、`P0` のIssueに「戻すPRをマージ済み、公開待ち」とPR番号をコメントします。説明の `notices` に、戻した機能と利用者への影響を書きます。
 5. 本番healthの成功とGitHub Releaseを確かめ、壊れていた操作が直ったことを本番で確かめてから `P0` を閉じます。原因の修正は、revertを打ち消すPRとして通常の開発で入れ直します。
 
 ### 緊急：CloudflareのWorkerの版を戻す
 
 revertの公開（品質ゲートとDeploy）を待てないほど被害が広がっているときだけ使います。
-Cloudflareの **Workers Scripts:Edit** 権限が必要です。ループのトークン（`CLOUDFLARE_API_TOKEN_LOOP`）は読み取りだけなので、ループはこの手順を行わず、`needs-human` で人に頼みます。
+Cloudflareの **Workers Scripts:Edit** 権限が必要です。ループのトークン（`CLOUDFLARE_API_TOKEN_LOOP`）はWorkersスクリプトを読み取りしかできないので、ループはこの手順を行わず、`needs-human` で人に頼みます。
 
 1. 戻す先と今の版のあいだに、RoomDOのmigration（`workers/room-do-migrations/` の `.sql`）の追加があれば、この手順は使えません。古いコードは知らないmigrationが適用済みのルームを開かずに止まります。Durable Objectのクラスの追加・削除をまたぐ版、消えたbindingを指す版へは、Cloudflareが戻すのを拒みます（[Rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)）。どちらも上の通常の戻し方を使います。D1のスキーマは戻りません。
 2. App（`wrangler.jsonc`）とAPI（`workers/wrangler.jsonc`）の両方を、壊れる前の同じ公開の版へ戻します。片方だけ戻すと構成が混ざります。Worker version IDはCloudflareの画面か `npx wrangler versions list --config <設定>` で確かめます。
