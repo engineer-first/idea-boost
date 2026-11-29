@@ -35,9 +35,9 @@
         "1アカウントが同時に在籍できる未完了ルームは1つで、別ルームへ移ると元ルームから退出したことが分かる"
       ],
       "journey": "J1",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop ad9f15e2）。1文目：features/room-lifecycle/containers/create-room-section.spec「結果不明の再試行では同じIDを送り…」「移動失敗後も同じルームへ再試行し二重作成しない」、workers/lib/room-creation.spec「D1成功後DO失敗はpendingを保持し、API再試行が同じルームを成立させる」ほか。2文目：tests/browser/auth-entry.spec「招待URLから選択画面へ進み…」、workers/api-worker.spec「招待コードで参加すると、ルーム情報を取得できるようになる」「メンバーは name 付きの参加者一覧を取得できる」。3文目：workers/room/member-avatar.spec「待機中の本人の顔だけを次の顔へ変え…全員へ確定通知する」、workers/room-protocol.spec「非ホストが start_phase を送ると全員の進行状態が更新される」。4文目：workers/account/automatic-participation.spec「確認なしで退出・参加し…」「別タブの同時要求でも未完了の在籍を二重にしない」、features/room-lifecycle/logic/lifecycle-notify.spec。dev:verify を PC 幅（1280px）でゲスト2人で操作し、ホームから作成→招待URLで参加→両者の一覧に顔と名前が並ぶ→参加者の顔変更が相手に届く→作成者でない参加者のスタートで2人とも作業画面へ進む→作成者が別ルームを作ると「〈元ルーム名〉から退出しました」が出て、相手に「あおい さんが退出しました」、元ルームの API は404になるのを見た。本番は未確認で production は unknown。"
     },
     {
       "id": "C03",
