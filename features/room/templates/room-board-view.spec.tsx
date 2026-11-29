@@ -2734,6 +2734,63 @@ describe("RoomBoardView", () => {
     notify.mockRestore();
   });
 
+  it("キーボードで選んだシールは、マウスが動くまで画面の左上の角に出さない", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
+    const paletteSticker = screen.getByRole("button", {
+      name: "「いいね」シール 残り3票",
+    });
+
+    // Enter / Space による native activation は detail=0 で、座標は (0, 0) になる。
+    fireEvent.click(paletteSticker, { detail: 0, clientX: 0, clientY: 0 });
+
+    expect(paletteSticker).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("vote-stamp-cursor")).toBeNull();
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    expect(screen.getByTestId("vote-stamp-cursor")).toHaveStyle({
+      left: "150px",
+      top: "175px",
+    });
+  });
+
+  it("キーボードで付箋に貼った後も、シールを画面の左上の角に出さない", () => {
+    const onNoteVote = vi.fn();
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(1), onNoteVote });
+    const note = screen.getByTestId("note-card");
+    note.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    fireEvent.click(
+      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      { detail: 0, clientX: 0, clientY: 0 },
+    );
+
+    fireEvent.click(within(note).getByRole("button", { name: /付箋/ }), {
+      detail: 0,
+      clientX: 0,
+      clientY: 0,
+    });
+
+    expect(onNoteVote).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("vote-stamp-cursor")).toBeNull();
+  });
+
+  it("マウスで選んだシールは、押した位置にすぐ出す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      { detail: 1, clientX: 320, clientY: 24 },
+    );
+
+    expect(screen.getByTestId("vote-stamp-cursor")).toHaveStyle({
+      left: "320px",
+      top: "24px",
+    });
+  });
+
   it("パレットで選択したシールをマウスへ追従させ、付箋へ連続で貼る", () => {
     const onNoteVote = vi.fn();
     setup({
