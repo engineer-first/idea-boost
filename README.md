@@ -1,14 +1,32 @@
 # idea-boost
 
-[![Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが1枚ずつ貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子](readme-runtime/vote-to-decide.svg)](https://ideaboost.dev)
+[![Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが1枚ずつ貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子](readme-runtime/vote-to-decide.svg)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-card)
 
-**[Idea Boost を実際に試す（ideaboost.dev）](https://ideaboost.dev)**
+**[Idea Boost を実際に試す（ideaboost.dev）](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-try)**
+
+[![ideaboost.dev の稼働状況](https://img.shields.io/website?url=https%3A%2F%2Fideaboost.dev\&label=ideaboost.dev\&up_message=%E7%A8%BC%E5%83%8D%E4%B8%AD\&up_color=1E8E3E\&down_message=%E7%A2%BA%E8%AA%8D%E4%B8%AD\&down_color=B45309)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-badge)
+[![最後に本番へ出した日](https://img.shields.io/github/release-date/engineer-first/idea-boost?label=%E6%9C%AC%E7%95%AA%E5%85%AC%E9%96%8B\&color=035EDE)](https://github.com/engineer-first/idea-boost/releases)
+[![develop の最終コミット](https://img.shields.io/github/last-commit/engineer-first/idea-boost/develop?label=%E6%9C%80%E7%B5%82%E3%82%B3%E3%83%9F%E3%83%83%E3%83%88\&color=035EDE)](https://github.com/engineer-first/idea-boost/commits/develop)
+[![develop へのコミット数（月あたり）](https://img.shields.io/github/commit-activity/m/engineer-first/idea-boost/develop?label=%E3%82%B3%E3%83%9F%E3%83%83%E3%83%88%2F%E6%9C%88\&color=035EDE)](https://github.com/engineer-first/idea-boost/pulse/monthly)
 
 アイデア出しに慣れていないチームが、迷わずアイデアを出し、整理し、1つに絞るための Web アプリ **Idea Boost** のリポジトリです。
 
 ハッカソン・ビジコン・チーム制作の初期で起きる「何を作ればいいか分からない」「アイデアが出ない」「どれを選べばいいか分からない」といった課題を、発散・整理・選定の流れに沿ったブレスト体験で支援します。Miro や FigJam のような自由なホワイトボードではなく、初学者でも迷わず進められるフレームワーク型のアイデア創出支援を目指しています。
 
-本番アプリ: **<https://ideaboost.dev>**
+> \[!TIP]
+> 無料・ブラウザだけで使えます。ルームを作って参加リンクをチャットに貼れば、進行役なしで始められます（一案まで約2時間）。
+
+```mermaid
+flowchart LR
+  start(["ルームを作って<br>参加リンクを送る"]) --> p1["① 課題<br>身近な困りごとを出す"]
+  p1 --> p2["② 問い<br>「どうしたら〜できる？」に変える"]
+  p2 --> p3["③ アイデア<br>問いから案を広げる"]
+  p3 --> done(["成果を共有"])
+```
+
+3つのフェーズはどれも「ひとりで付箋に書く → チームに共有 → シールで投票 → 1つに決定」の順に進みます（課題では共有の後に整理、アイデアでは投票の前に2軸評価が入ります）。
+
+本番アプリ: **[ideaboost.dev](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-intro)**
 
 最新 `develop` のStorybook: **<https://develop--6a4bbd16fb0c79d61671a5d4.chromatic.com>**（Chromaticがdevelopへのpushごとに上書き公開する固定URL）
 
@@ -113,6 +131,9 @@ Google ログインを確認する場合は、Google Cloud Console で OAuth ク
 
 ### よく使うコマンド
 
+<details>
+<summary>npm スクリプトの一覧（開く）</summary>
+
 | コマンド                                    | 説明                                                                                                                                                                                                                           |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run dev`                               | Next.js 開発サーバーを起動                                                                                                                                                                                                     |
@@ -132,9 +153,11 @@ Google ログインを確認する場合は、Google Cloud Console で OAuth ク
 | `npm run test:workers`                      | Worker / Durable Object のテストを workerd 上で実行                                                                                                                                                                            |
 | `npm run typecheck`                         | 型検査（Worker の型生成込み）                                                                                                                                                                                                  |
 
+</details>
+
 ### デプロイ（Cloudflare）
 
-本番アプリは **<https://ideaboost.dev>** で利用できます。
+本番アプリは **[ideaboost.dev](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-deploy)** で利用できます。
 
 2 Worker + D1 + RoomDO 構成です。デプロイ順は **D1 migration → api → app → health確認** です。通常は `$release` から内容を確認し、Actionsで公開、成功後にリリースノートを自動記録します。
 
@@ -206,3 +229,7 @@ Owner・Member・Viewerは既存の開発ログインを使い、別ブラウザ
 
 先頭のカードは録画ではなく、ルームの付箋の部品（`NoteCard`・`StickyNote`・`DotVoteSticker`）を [README Runtime](https://github.com/otonasi-muonn/README-Runtime) で SVG にしたものです。上流がまだ実験的なため試しに入れており、カードの SVG が部品の今の見た目と合っているかは CI で確かめません（`demo.tsx` の型検査だけは `npm run typecheck` に含まれます）。
 付箋の部品・`app/globals.css`・`messages/ja/app.json` を変えたときや、`features/notes` の中のファイルを動かしたとき（カードは公開境界を通さず部品のファイルを直接読みます）は、[`readme-runtime/demo/vote-to-decide/`](readme-runtime/demo/vote-to-decide/) を元に、手元で `npx --yes https://github.com/otonasi-muonn/README-Runtime/archive/08e53c448d83002e00b80390e3d1a4b5c62d6d1b.tar.gz build` で作り直し、`check` で確かめてください（生成した SVG と lock は手で直しません）。
+
+## つくっている人たち
+
+[![Idea Boost のリポジトリにコミットした人たちのアイコン一覧](https://contrib.rocks/image?repo=engineer-first/idea-boost)](https://github.com/engineer-first/idea-boost/graphs/contributors)
