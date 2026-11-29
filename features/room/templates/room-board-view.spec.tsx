@@ -734,13 +734,23 @@ describe("問いの投票シールと付箋移動の排他", () => {
     expect(props.interactions.onNoteDragStart).not.toHaveBeenCalled();
     expect(props.onNoteVote).not.toHaveBeenCalled();
 
-    fireEvent.pointerMove(viewport, {
-      pointerId: 1,
-      pointerType: "mouse",
-      buttons: 0,
-      clientX: 350,
-      clientY: 300,
-    });
+    // 離す合図を0.5秒待っても届かないので、押下を取り消す。
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        pointerType: "mouse",
+        buttons: 0,
+        clientX: 350,
+        clientY: 300,
+      });
+      expect(selectTool).toBeDisabled();
+      act(() => {
+        vi.advanceTimersByTime(501);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(selectTool).toBeEnabled();
     clickPalette();
     expect(palette).toHaveAttribute("aria-pressed", "false");
@@ -5029,7 +5039,7 @@ describe("AT-004: 所有gestureの取消経路", () => {
     },
   );
   it.each(["palette", "sticker"])(
-    "%sの所有capture喪失は票を保持して取消し、古いup/clickは無効",
+    "%sの所有capture喪失の後、離す合図が0.5秒届かないと票を保持して取消し、遅れて届いたup/clickは無効",
     (source) => {
       const note = buildNote({
         dotVoteStickers: [
@@ -5077,7 +5087,16 @@ describe("AT-004: 所有gestureの取消経路", () => {
       expect(hand).toBeDisabled();
       fireEvent.lostPointerCapture(owner, { pointerId: 52 });
       expect(hand).toBeDisabled();
-      fireEvent.lostPointerCapture(owner, { pointerId: 51 });
+      vi.useFakeTimers();
+      try {
+        fireEvent.lostPointerCapture(owner, { pointerId: 51 });
+        expect(hand).toBeDisabled();
+        act(() => {
+          vi.advanceTimersByTime(501);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
       expect(hand).not.toBeDisabled();
       fireEvent.pointerUp(root, { pointerId: 51, clientX: 150, clientY: 150 });
       fireEvent.click(owner, { detail: 1 });
@@ -5213,7 +5232,17 @@ describe("AT-002: private pressedの単一pointer所有", () => {
       else if (ending === "lost") {
         fireEvent.lostPointerCapture(surface, { pointerId: 72 });
         expect(hand).toBeDisabled();
-        fireEvent.lostPointerCapture(surface, { pointerId: 71 });
+        // 捕捉を失った後、離す合図が0.5秒届かない。
+        vi.useFakeTimers();
+        try {
+          fireEvent.lostPointerCapture(surface, { pointerId: 71 });
+          expect(hand).toBeDisabled();
+          act(() => {
+            vi.advanceTimersByTime(501);
+          });
+        } finally {
+          vi.useRealTimers();
+        }
       } else if (ending === "Escape")
         fireEvent.keyDown(surface, { key: "Escape" });
       else if (ending === "blur") fireEvent(window, new Event("blur"));
@@ -5742,4 +5771,264 @@ it("手のひらを選んでから追加執筆へ戻っても、入力欄から�
   expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith(
     "続けて書く本文",
   );
+});
+
+// 速く振りながら離すと、ブラウザは「ボタンが離れた移動」（buttons=0）を離す合図より先に届け、
+// Chrome はその移動の直前にポインターの捕捉を外す（計測の flick-release-*）。
+// 捕捉が無いので、以後のイベントはカーソルの下の要素へ届く。
+describe("離す合図より先に、捕捉を失ってボタンが離れた移動が届く入力", () => {
+  function prepareNotes() {
+    const notes = buildNotes(3);
+    const interactions = buildInteractions(notes, []);
+    const result = setup({ notes, interactions, phase: buildPhaseStep(3) });
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const cards = screen.getAllByTestId("note-card");
+    cards.forEach((card, index) => {
+      card.getBoundingClientRect = () =>
+        new DOMRect(100 + index * 100, 100, 80, 80);
+    });
+    const root = screen.getByTestId("room-board-view-root");
+    return { ...result, viewport, cards, interactions, notes, root };
+  }
+  function startRectangle(viewport: HTMLElement) {
+    fireEvent.pointerDown(viewport, {
+      pointerId: 31,
+      pointerType: "mouse",
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      clientX: 90,
+      clientY: 90,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 31,
+      buttons: 1,
+      clientX: 200,
+      clientY: 150,
+    });
+    fireEvent.lostPointerCapture(viewport, { pointerId: 31 });
+  }
+
+  it.each(["盤面の上", "盤面の外"])(
+    "範囲選択を%sで離すと、離した位置までの枠に入る付箋を選ぶ",
+    (where) => {
+      const { viewport, cards, root } = prepareNotes();
+      const under = where === "盤面の上" ? viewport : root;
+      startRectangle(viewport);
+      fireEvent.pointerMove(under, {
+        pointerId: 31,
+        buttons: 0,
+        clientX: 380,
+        clientY: 180,
+      });
+      fireEvent.pointerUp(under, { pointerId: 31, clientX: 380, clientY: 180 });
+      expect(viewport).toHaveAttribute("data-selection-count", "3");
+      expect(cards.every((card) => card.dataset.selected === "true")).toBe(
+        true,
+      );
+    },
+  );
+
+  it("範囲選択で離す合図が0.5秒届かないと、押す前の選択へ戻し、遅れて届いた合図で選ばない", () => {
+    const { viewport, cards } = prepareNotes();
+    clickNote(cards[2]);
+    vi.useFakeTimers();
+    try {
+      startRectangle(viewport);
+      fireEvent.pointerMove(viewport, {
+        pointerId: 31,
+        buttons: 0,
+        clientX: 380,
+        clientY: 180,
+      });
+      act(() => {
+        vi.advanceTimersByTime(501);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    fireEvent.pointerUp(viewport, {
+      pointerId: 31,
+      clientX: 380,
+      clientY: 180,
+    });
+    expect(viewport).toHaveAttribute("data-selection-count", "1");
+    expect(cards[2]).toHaveAttribute("data-selected", "true");
+  });
+
+  it("捕捉を失った範囲選択は、盤面の外へ届いた pointercancel で押す前の選択へ戻し、枠を残さない", () => {
+    const { viewport, cards, root } = prepareNotes();
+    clickNote(cards[2]);
+    startRectangle(viewport);
+    fireEvent.pointerCancel(root, { pointerId: 31 });
+    expect(viewport).toHaveAttribute("data-selection-count", "1");
+    expect(
+      screen.getByRole("button", { name: "手のひらツール" }),
+    ).toBeEnabled();
+  });
+
+  function prepareVote() {
+    const result = setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
+    const note = screen.getByTestId("note-card");
+    note.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    const elementFromPoint = vi
+      .spyOn(document, "elementFromPoint")
+      .mockReturnValue(note);
+    const palette = screen.getByRole("button", {
+      name: "「いいね」シール 残り3票",
+    });
+    const root = screen.getByTestId("room-board-view-root");
+    fireEvent.pointerDown(palette, {
+      pointerId: 41,
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+    });
+    fireEvent.pointerMove(palette, {
+      pointerId: 41,
+      buttons: 1,
+      clientX: 120,
+      clientY: 140,
+    });
+    fireEvent.lostPointerCapture(palette, { pointerId: 41 });
+    fireEvent.pointerMove(root, {
+      pointerId: 41,
+      buttons: 0,
+      clientX: 150,
+      clientY: 175,
+    });
+    return { ...result, root, elementFromPoint };
+  }
+
+  it("パレットから運んだ投票シールを、離した位置の付箋へ貼る", () => {
+    const { props, root, elementFromPoint } = prepareVote();
+    fireEvent.pointerUp(root, { pointerId: 41, clientX: 150, clientY: 175 });
+    expect(props.onNoteVote).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "objective",
+      0.25,
+      0.5,
+    );
+    elementFromPoint.mockRestore();
+  });
+
+  it("投票シールを運んでいて離す合図が0.5秒届かないと取り消し、遅れて届いた合図で貼らない", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, root, elementFromPoint } = prepareVote();
+      act(() => {
+        vi.advanceTimersByTime(501);
+      });
+      fireEvent.pointerUp(root, { pointerId: 41, clientX: 150, clientY: 175 });
+      expect(props.onNoteVote).not.toHaveBeenCalled();
+      elementFromPoint.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("付箋を押して動き出す前に離すと、その付箋を選ぶ", () => {
+    const { cards, interactions } = prepareNotes();
+    const surface = getNoteSurface(cards[0]);
+    fireEvent.pointerDown(surface, {
+      pointerId: 51,
+      button: 0,
+      buttons: 1,
+      clientX: 110,
+      clientY: 110,
+    });
+    fireEvent.lostPointerCapture(surface, { pointerId: 51 });
+    fireEvent.pointerMove(surface, {
+      pointerId: 51,
+      buttons: 0,
+      clientX: 112,
+      clientY: 111,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 51, clientX: 112, clientY: 111 });
+    expect(cards[0]).toHaveAttribute("data-selected", "true");
+    expect(interactions.onNoteDragStart).not.toHaveBeenCalled();
+  });
+
+  it.each(["同じ付箋の上", "付箋の外"])(
+    "付箋を押した直後に振って%sで離すと、押した位置を起点に移動を始め、離した位置で終える",
+    (where) => {
+      const { cards, interactions, root, notes } = prepareNotes();
+      const surface = getNoteSurface(cards[0]);
+      const under = where === "同じ付箋の上" ? surface : root;
+      fireEvent.pointerDown(surface, {
+        pointerId: 51,
+        button: 0,
+        buttons: 1,
+        clientX: 110,
+        clientY: 110,
+      });
+      fireEvent.lostPointerCapture(surface, { pointerId: 51 });
+      fireEvent.pointerMove(under, {
+        pointerId: 51,
+        buttons: 0,
+        clientX: 170,
+        clientY: 140,
+      });
+      fireEvent.pointerUp(under, { pointerId: 51, clientX: 170, clientY: 140 });
+      expect(interactions.onNoteDragStart).toHaveBeenCalledExactlyOnceWith(
+        notes[0].id,
+        expect.objectContaining({ clientX: 170, clientY: 140 }),
+        { clientX: 110, clientY: 110 },
+      );
+      expect(interactions.onPointerEnd).toHaveBeenLastCalledWith(
+        expect.objectContaining({ clientX: 170, clientY: 140 }),
+      );
+      expect(
+        vi.mocked(interactions.onNoteDragStart).mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        vi
+          .mocked(interactions.onPointerEnd)
+          .mock.invocationCallOrder.at(-1) as number,
+      );
+    },
+  );
+
+  it("付箋を押して離す合図が0.5秒届かないと押下を取り消し、遅れて届いた合図で選ばず、次の押下から動かせる", () => {
+    const { cards, interactions } = prepareNotes();
+    const surface = getNoteSurface(cards[0]);
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(surface, {
+        pointerId: 51,
+        button: 0,
+        buttons: 1,
+        clientX: 110,
+        clientY: 110,
+      });
+      fireEvent.lostPointerCapture(surface, { pointerId: 51 });
+      fireEvent.pointerMove(surface, {
+        pointerId: 51,
+        buttons: 0,
+        clientX: 112,
+        clientY: 111,
+      });
+      act(() => {
+        vi.advanceTimersByTime(501);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    fireEvent.pointerUp(surface, { pointerId: 51, clientX: 112, clientY: 111 });
+    expect(cards[0]).not.toHaveAttribute("data-selected");
+    fireEvent.pointerDown(surface, {
+      pointerId: 51,
+      button: 0,
+      buttons: 1,
+      clientX: 110,
+      clientY: 110,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 51,
+      buttons: 1,
+      clientX: 150,
+      clientY: 150,
+    });
+    expect(interactions.onNoteDragStart).toHaveBeenCalledOnce();
+  });
 });

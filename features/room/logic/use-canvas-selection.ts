@@ -191,10 +191,8 @@ export function useCanvasSelection({
   function onPointerMove(event: PointerEvent<HTMLDivElement>): boolean {
     const press = pressRef.current;
     if (!press || press.pointerId !== event.pointerId) return false;
-    if (event.buttons === 0) {
-      cancel();
-      return true;
-    }
+    // ボタンが離れた移動（buttons=0）でも枠を進める。速く振りながら離すと、この移動が
+    // 離す合図より先に届く。離す合図を待つか取り消すかは、呼び出し側（盤面の画面）が決める。
     press.currentX = event.clientX;
     press.currentY = event.clientY;
     press.didDrag ||=

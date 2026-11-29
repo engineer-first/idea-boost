@@ -70,6 +70,17 @@ describe("canvas selection", () => {
     expect(result.current.isSelecting).toBe(false);
   });
 
+  it("ボタンが離れた移動（buttons=0）でも枠を進め、続く離す合図の位置で選ぶ", () => {
+    const { result, notes, event } = setup();
+    act(() => result.current.onPointerDown(event(0, 0)));
+    act(() => result.current.onPointerMove(event(90, 140)));
+    act(() => result.current.onPointerMove(event(190, 140, { buttons: 0 })));
+    expect(result.current.isSelecting).toBe(true);
+    expect(result.current.selectedNoteIds).toEqual([notes[0].id, notes[1].id]);
+    act(() => result.current.onPointerEnd(event(290, 140, { buttons: 0 })));
+    expect(result.current.selectedNoteIds).toEqual(notes.map(({ id }) => id));
+  });
+
   it("途中追加を含めず、確定時の現在境界と可視IDで選ぶ", () => {
     const { result, rerender, notes, viewport, event } = setup();
     act(() => result.current.onPointerDown(event(0, 0)));

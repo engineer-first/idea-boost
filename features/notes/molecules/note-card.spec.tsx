@@ -1757,13 +1757,72 @@ describe("NoteCard", () => {
       expect(props.onSelect).not.toHaveBeenCalled();
       expect(screen.getByRole("textbox")).toHaveAttribute("readonly");
     });
+    // 速く振りながら離すと、ブラウザは捕捉を外し、ボタンが離れた移動（buttons=0）を
+    // 離す合図より先に届ける。
+    it.each(["lostpointercapture", "buttons=0 の移動"])(
+      "%sの後に離す合図が届くと、動き出す前なら付箋を選ぶ",
+      (before) => {
+        const { props } = setup();
+        const surface = getNoteSurface();
+        fireEvent.pointerDown(surface, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 50,
+          clientY: 50,
+        });
+        if (before === "lostpointercapture")
+          fireEvent.lostPointerCapture(surface, { pointerId: 1 });
+        else
+          fireEvent.pointerMove(surface, {
+            pointerId: 1,
+            buttons: 0,
+            clientX: 52,
+            clientY: 50,
+          });
+        fireEvent.pointerUp(surface, {
+          pointerId: 1,
+          clientX: 52,
+          clientY: 50,
+        });
+        expect(props.onSelect).toHaveBeenCalledExactlyOnceWith("note-1", {
+          shiftKey: false,
+          bringToFront: true,
+        });
+        expect(props.onDragStart).not.toHaveBeenCalled();
+      },
+    );
+    it("lostpointercaptureと buttons=0 の移動の後に離す合図が届くと、離した位置で移動を始める", () => {
+      const { props } = setup();
+      const surface = getNoteSurface();
+      fireEvent.pointerDown(surface, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.lostPointerCapture(surface, { pointerId: 1 });
+      fireEvent.pointerMove(surface, {
+        pointerId: 1,
+        buttons: 0,
+        clientX: 80,
+        clientY: 50,
+      });
+      expect(props.onDragStart).not.toHaveBeenCalled();
+      fireEvent.pointerUp(surface, { pointerId: 1, clientX: 80, clientY: 50 });
+      expect(props.onDragStart).toHaveBeenCalledExactlyOnceWith(
+        "note-1",
+        expect.objectContaining({ type: "pointerup", clientX: 80 }),
+        { clientX: 50, clientY: 50 },
+      );
+    });
     it.each([
-      { clientX: 52, buttons: 0 },
-      { clientX: 80, buttons: 0 },
-      { clientX: 80, buttons: 2 },
+      { clientX: 52, buttons: 0, ending: "0.5秒待つ" },
+      { clientX: 80, buttons: 0, ending: "0.5秒待つ" },
+      { clientX: 80, buttons: 0, ending: "次の押下が届く" },
+      { clientX: 80, buttons: 2, ending: "すぐ" },
     ])(
-      "主ボタンを失ったx=$clientX・buttons=$buttonsの移動は選択・編集・ドラッグを開始せず、次のクリックを受け付ける",
-      ({ clientX, buttons }) => {
+      "主ボタンを失った移動（x=$clientX, buttons=$buttons）の後、離す合図が届かないまま「$ending」と押下を捨て、選択・編集・ドラッグを開始せず、次のクリックを受け付ける",
+      ({ clientX, buttons, ending }) => {
         const { props } = setup({ isSelected: true });
         const surface = getNoteSurface();
         fireEvent.pointerDown(surface, {
@@ -1772,12 +1831,20 @@ describe("NoteCard", () => {
           clientX: 50,
           clientY: 50,
         });
-        fireEvent.pointerMove(surface, {
-          pointerId: 1,
-          buttons,
-          clientX,
-          clientY: 50,
-        });
+        vi.useFakeTimers();
+        try {
+          fireEvent.pointerMove(surface, {
+            pointerId: 1,
+            buttons,
+            clientX,
+            clientY: 50,
+          });
+          if (ending === "0.5秒待つ") act(() => vi.advanceTimersByTime(501));
+        } finally {
+          vi.useRealTimers();
+        }
+        if (ending === "次の押下が届く")
+          fireEvent.pointerDown(document.body, { pointerId: 1, buttons: 1 });
         fireEvent.pointerUp(surface, {
           pointerId: 1,
           clientX,
