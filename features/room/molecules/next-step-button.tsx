@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import styles from "./next-step-button.module.css";
 
@@ -50,6 +51,18 @@ export function NextStepButton({
     values?: Record<string, string | number>,
   ) => string;
   const pendingLabel = disabled ? waitingLabel(waiting, translate) : null;
+  // 予告の間など押せない間にフォーカスを失ったら、また押せるようになったとき、
+  // ほかへ移っていない限りここへ戻す（自分の予告を「やめる」で止めた後、
+  // ほかの人の予告が「まって！」で止まった後のどちらも）。
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const lostFocusWhileDisabledRef = useRef(false);
+  useEffect(() => {
+    if (disabled || !lostFocusWhileDisabledRef.current) return;
+    lostFocusWhileDisabledRef.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    buttonRef.current?.focus({ preventScroll: true });
+  }, [disabled]);
   return (
     <span className={styles.group}>
       {nextStepLabel ? (
@@ -60,9 +73,13 @@ export function NextStepButton({
       <Button
         type="button"
         className={`text-sm h-10 px-4 max-[900px]:px-2 max-[900px]:text-sm ${disabled ? styles.pending : emphasized ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`}
+        ref={buttonRef}
         disabled={disabled}
         data-emphasized={(!disabled && emphasized) || undefined}
         onClick={onPress}
+        onBlur={(event) => {
+          lostFocusWhileDisabledRef.current = event.currentTarget.disabled;
+        }}
       >
         {/* 待ちの文言は「{messages("next")}」の幅に収め、隣の操作の位置を動かさない。 */}
         <span className={styles.label}>
