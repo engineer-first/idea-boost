@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { fn } from "storybook/test";
+import appEn from "@/messages/en/app.json";
 import { DotVotePaletteView } from "./dot-vote-palette-view";
 
 const meta = {
@@ -88,4 +90,18 @@ export const OneVoteReturned: Story = {
 
 export const TimerStopped: Story = {
   args: { interactionBlocked: true },
+};
+
+/** 英語のタグ（Personal choice / Potential value）がシールの絵にかからない。 */
+export const English: Story = {
+  args: { phase: 2 },
+  decorators: [
+    (Story) => (
+      <div lang="en">
+        <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+          <Story />
+        </NextIntlClientProvider>
+      </div>
+    ),
+  ],
 };

@@ -238,15 +238,16 @@ test("決定付箋のシールを紙面の相対位置に保ち、拡大したte
       const style = getComputedStyle(element);
       const box = element.getBoundingClientRect();
       const scale = box.width / element.offsetWidth;
+      // 総称フォントは言語ごとに解決が変わるため、canvas も textarea と同じ言語の文書に置いて測る。
       const canvas = document.createElement("canvas");
+      element.after(canvas);
       const context = canvas.getContext("2d");
       if (!context) throw new Error("文字幅を計測できません");
       context.font = `${style.fontSize} ${style.fontFamily}`;
+      const textWidth = context.measureText("ABCD").width;
+      canvas.remove();
       return {
-        x:
-          box.x +
-          (parseFloat(style.paddingLeft) + context.measureText("ABCD").width) *
-            scale,
+        x: box.x + (parseFloat(style.paddingLeft) + textWidth) * scale,
         y:
           box.y +
           (parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2) *

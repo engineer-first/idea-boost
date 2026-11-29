@@ -59,6 +59,9 @@ const preview: Preview = {
   },
   async beforeAll() {
     if (typeof window === "undefined") return;
+    // Storybook の iframe は <html lang="en"> で始まる。本番（app/layout.tsx）と同じく
+    // 表示言語を html に載せ、英語向けの :lang(en) が日本語の story に当たらないようにする。
+    document.documentElement.lang = "ja";
     // Portalも同じフォントを継承し、各storyの高さや配置は変えない。
     document.documentElement.classList.add(
       notoSans.variable,

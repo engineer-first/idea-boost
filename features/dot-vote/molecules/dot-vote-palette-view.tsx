@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DOT_VOTE_LIMITS, type DotVoteKind } from "@/contracts/room-protocol";
 import {
-  DOT_VOTE_KIND_TAGS,
   type DotVoteFeedback,
   type DotVotePhase,
   type DotVoteRemaining,
@@ -57,6 +56,12 @@ const DOT_VOTE_SELECTED_TONE = {
   objective:
     "border-vote-objective bg-vote-objective-soft text-vote-objective-text hover:bg-vote-objective-soft hover:text-vote-objective-text",
 } satisfies Record<DotVoteKind, string>;
+
+// 種類のタグ（主観・客観）の訳語。英語は長く絵にかかるため、英語のタイルは上の余白を広げる。
+const DOT_VOTE_TAG_MESSAGE = {
+  subjective: "labelSubjective",
+  objective: "labelObjective",
+} as const satisfies Record<DotVoteKind, string>;
 
 const DOT_VOTE_TAG_TONE = {
   subjective: "bg-vote-subjective",
@@ -198,7 +203,7 @@ export function DotVotePaletteView({
               disabled={!canPlace && !canWithdrawOne}
               size="sm"
               variant="outline"
-              className={`relative h-auto min-w-0 touch-none cursor-grab select-none flex-col items-center gap-1.5 whitespace-normal rounded-xl border-2 px-2 pt-3.5 pb-3 active:cursor-grabbing disabled:cursor-not-allowed ${isExhausted ? "cursor-pointer border-dashed active:cursor-pointer" : ""} ${DOT_VOTE_BUTTON_TONE[kind]} ${isEmpty || disabled ? DOT_VOTE_UNAVAILABLE_TONE : ""} ${
+              className={`relative h-auto min-w-0 touch-none cursor-grab select-none flex-col items-center gap-1.5 whitespace-normal rounded-xl border-2 px-2 pt-3.5 pb-3 [&:lang(en)]:pt-8 active:cursor-grabbing disabled:cursor-not-allowed ${isExhausted ? "cursor-pointer border-dashed active:cursor-pointer" : ""} ${DOT_VOTE_BUTTON_TONE[kind]} ${isEmpty || disabled ? DOT_VOTE_UNAVAILABLE_TONE : ""} ${
                 isSelected ? DOT_VOTE_SELECTED_TONE[kind] : ""
               }`}
               onClick={(event) => {
@@ -221,7 +226,7 @@ export function DotVotePaletteView({
                     : DOT_VOTE_TAG_TONE[kind]
                 }`}
               >
-                {DOT_VOTE_KIND_TAGS[kind]}
+                {t(DOT_VOTE_TAG_MESSAGE[kind])}
               </span>
               <span
                 className={
