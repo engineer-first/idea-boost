@@ -41,7 +41,8 @@ export function dotVoteLabels(
   return DOT_VOTE_LABELS_BY_PHASE[phase];
 }
 
-// シールの種類を示す短いタグ。投票パレットのタグと、付箋の上のシールのツールチップで使う。
+// シールの種類を示す短いタグ。付箋の上のシールのツールチップで使う。
+// 投票パレットのタグは messages の boardVote.labelSubjective / labelObjective で訳す。
 export const DOT_VOTE_KIND_TAGS = {
   subjective: "主観",
   objective: "客観",

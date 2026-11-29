@@ -1,8 +1,19 @@
-import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import appEn from "@/messages/en/app.json";
 import { StickyNote } from "./sticky-note";
 
 const note = buildNote();
+
+// 英語表示のはんこ（「Selected」）が内側の輪に収まるかを見る。
+const inEnglish: Decorator = (Story) => (
+  <div lang="en">
+    <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+      <Story />
+    </NextIntlClientProvider>
+  </div>
+);
 
 const meta = {
   title: "Notes/StickyNote",
@@ -31,6 +42,11 @@ export const Lifted: Story = {
 
 export const Decided: Story = {
   args: { isDecided: true },
+};
+
+export const DecidedEnglish: Story = {
+  args: { isDecided: true },
+  decorators: [inEnglish],
 };
 
 export const Selected: Story = {
@@ -73,4 +89,9 @@ export const ReferenceDecision: Story = {
       </>
     ),
   },
+};
+
+export const ReferenceDecisionEnglish: Story = {
+  ...ReferenceDecision,
+  decorators: [inEnglish],
 };

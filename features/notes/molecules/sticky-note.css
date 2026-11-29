@@ -51,6 +51,11 @@
     opacity 0.15s ease-out,
     transform 0s linear 0.15s;
 }
+/* 英語の「Selected」は「決定」の2倍以上の幅があり、内側の輪からはみ出す。
+   盤面の内側の輪（直径約50px）に収まる大きさまで下げる。 */
+.sticky-note-stamp:lang(en) {
+  font-size: 10px;
+}
 .sticky-note-stamp::after {
   content: "";
   position: absolute;
@@ -79,6 +84,11 @@
   font-size: 14px;
   transform: rotate(-12deg);
   transition: opacity 0.15s ease-out;
+}
+/* 英語の参照のはんこも、内側の輪（直径約31px）に収まる大きさまで下げる。 */
+.sticky-note[data-decision-presentation="reference"]
+  .sticky-note-stamp:lang(en) {
+  font-size: 7px;
 }
 @media (prefers-reduced-motion: reduce) {
   .sticky-note > .sticky-note-stamp-layer,
