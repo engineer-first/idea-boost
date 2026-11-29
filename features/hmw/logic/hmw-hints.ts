@@ -42,8 +42,7 @@ export const HMW_HINT_GROUPS = [
       id: "motivation",
       word: "やる気",
       perspective: "どこ",
-      template:
-        "「{issue}」という困りごとに対してモチベーションを上げる方法は？",
+      template: "どうしたら、「{issue}」にやる気を持って取り組めるだろう？",
     },
     {
       id: "reason",
@@ -57,7 +56,8 @@ export const HMW_HINT_GROUPS = [
       id: "avoid",
       word: "回避",
       perspective: "どう",
-      template: "「{issue}」という困りごとをしなくても済む方法は？",
+      template:
+        "どうしたら、「{issue}」という困りごとをそもそも避けられるだろう？",
     },
     {
       id: "time",
