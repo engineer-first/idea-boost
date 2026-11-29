@@ -45,8 +45,8 @@ export type AdvanceNoticeBandProps = {
 
 const TICK_MS = 200;
 
-// フォーカスが行き場を失っているか。押したボタンが押せなくなると、
-// ブラウザはフォーカスを body へ落とす（jsdom では押せないボタンに残る）。
+// フォーカスが行き場を失っているか。押したボタンが押せなくなると、ブラウザは
+// フォーカスを body へ落とす。落とすのが次の描画まで遅れる間は、押せないボタンに残る。
 function isFocusLost(element: Element | null): boolean {
   return (
     element === null ||

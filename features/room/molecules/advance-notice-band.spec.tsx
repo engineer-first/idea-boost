@@ -1,5 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 
 const NOW = 1_000_000;
@@ -40,7 +48,6 @@ function renderWithNextStepButton(
   );
   const nextStep = screen.getByRole("button", { name: "次のステップへ" });
   nextStep.focus();
-  nextStep.setAttribute("disabled", "");
   rerender(
     <div>
       <button type="button" disabled>
@@ -142,18 +149,22 @@ describe("AdvanceNoticeBand", () => {
     expect(screen.getByRole("button", { name: "やめる" })).toHaveFocus();
   });
 
-  it("ほかの人が押した予告では、フォーカスを動かさない", () => {
-    const outside = document.createElement("input");
-    document.body.append(outside);
-    outside.focus();
-    setup({ cause: "member" });
-    expect(outside).toHaveFocus();
-    outside.remove();
-  });
+  it.each([
+    ["member", "hold", "まって！"],
+    ["votes", "hold", "まって！"],
+    ["timer", "extend", "＋1分"],
+  ] as const)(
+    "きっかけが %s の予告では、フォーカスが行き場を失っていても「%s」の「%s」へ移さない",
+    (cause, kind, label) => {
+      renderWithNextStepButton({ cause, stop: { kind, onStop: vi.fn() } });
+      expect(screen.getByRole("button", { name: label })).not.toHaveFocus();
+    },
+  );
 
   it("自分が押した予告でも、付箋の入力などにフォーカスがあれば動かさない", () => {
     const outside = document.createElement("input");
     document.body.append(outside);
+    onTestFinished(() => outside.remove());
     outside.focus();
     setup({
       cause: "self",
@@ -161,6 +172,5 @@ describe("AdvanceNoticeBand", () => {
       stop: { kind: "withdraw", onStop: vi.fn() },
     });
     expect(outside).toHaveFocus();
-    outside.remove();
   });
 });

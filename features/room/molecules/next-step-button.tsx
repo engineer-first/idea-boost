@@ -51,8 +51,9 @@ export function NextStepButton({
     values?: Record<string, string | number>,
   ) => string;
   const pendingLabel = disabled ? waitingLabel(waiting, translate) : null;
-  // 押すと予告の間は押せなくなり、ブラウザがフォーカスを外す。予告を「やめる」で
-  // 止めてまた押せるようになったら、ほかへ移っていない限りここへ戻す。
+  // 予告の間など押せない間にフォーカスを失ったら、また押せるようになったとき、
+  // ほかへ移っていない限りここへ戻す（自分の予告を「やめる」で止めた後、
+  // ほかの人の予告が「まって！」で止まった後のどちらも）。
   const buttonRef = useRef<HTMLButtonElement>(null);
   const lostFocusWhileDisabledRef = useRef(false);
   useEffect(() => {

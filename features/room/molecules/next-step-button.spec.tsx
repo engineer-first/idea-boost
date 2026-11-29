@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NextStepButton } from "./next-step-button";
 
 function setup(overrides: Partial<Parameters<typeof NextStepButton>[0]> = {}) {
@@ -96,11 +96,11 @@ describe("NextStepButton", () => {
       const { button, enable } = pressAndDisable();
       const outside = document.createElement("input");
       document.body.append(outside);
+      onTestFinished(() => outside.remove());
       outside.focus();
       enable();
       expect(outside).toHaveFocus();
       expect(button).not.toHaveFocus();
-      outside.remove();
     });
 
     it("押せるままフォーカスを外したときは、戻さない", () => {
