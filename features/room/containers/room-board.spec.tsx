@@ -4023,7 +4023,7 @@ describe("ボードの参加者退出", () => {
 });
 
 describe("transaction interruption DOM", () => {
-  it.each(["Escape", "blur", "lostpointercapture"])(
+  it.each(["Escape", "blur", "release-missed"])(
     "%sでpreviewを取消し復帰pointerupでcommitしない",
     (reason) => {
       const { socket } = connectWithSnapshot([protocolNote()], {
@@ -4049,7 +4049,24 @@ describe("transaction interruption DOM", () => {
       expectSent(socket, { type: "note:move:start" });
       if (reason === "Escape") fireEvent.keyDown(window, { key: "Escape" });
       else if (reason === "blur") fireEvent.blur(window);
-      else fireEvent.lostPointerCapture(scroller, { pointerId: 7 });
+      else {
+        // 盤面が捕捉を失い、ボタンが離れた移動が届いても、離す合図が届かないまま時間が経つ。
+        vi.useFakeTimers();
+        try {
+          fireEvent.lostPointerCapture(scroller, { pointerId: 7 });
+          fireEvent.pointerMove(scroller, {
+            buttons: 0,
+            pointerId: 7,
+            clientX: 140,
+            clientY: 140,
+          });
+          act(() => {
+            vi.advanceTimersByTime(501);
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      }
       fireEvent.pointerUp(scroller, {
         pointerId: 7,
         clientX: 150,
@@ -4099,6 +4116,57 @@ describe("transaction interruption DOM", () => {
         .map((v) => JSON.parse(v))
         .filter((m) => m.type === "note:move:cancel"),
     ).toHaveLength(0);
+  });
+  // 速く振りながら離すと、ブラウザは「ボタンが離れた移動」（buttons=0）を離す合図より先に届け、
+  // その移動の直前に盤面の捕捉を外す（Chrome で確認。計測の flick-release）。
+  it("速く振って離し、盤面が捕捉を失ってボタンが離れた移動が先に届いても、離した位置で移動を確定する", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(2, 1),
+      moveProtocolVersion: 1,
+    });
+    const scroller = screen.getByTestId("board-scroller");
+    const root = screen.getByTestId("room-board-view-root");
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+    const surface = within(screen.getByTestId("board-canvas")).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    fireEvent.pointerDown(surface, {
+      pointerId: 7,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, {
+      buttons: 1,
+      pointerId: 7,
+      clientX: 110,
+      clientY: 110,
+    });
+    fireEvent.lostPointerCapture(surface, { pointerId: 7 });
+    fireEvent.lostPointerCapture(scroller, { pointerId: 7 });
+    // 捕捉が無いので、以後のイベントはカーソルの下の要素へ届く。盤面の外（マイ付箋の欄など）の上でも、
+    // 掴んでいる間は「カーソルが盤面を離れた」を送らない（RoomDO が移動を取り消すため）。
+    fireEvent.pointerLeave(scroller, { pointerId: 7 });
+    fireEvent.pointerMove(root, {
+      buttons: 0,
+      pointerId: 7,
+      clientX: 1200,
+      clientY: 240,
+    });
+    const beforeRelease = socket.sent.map((v) => JSON.parse(v));
+    expect(
+      beforeRelease.filter((m) => m.type === "note:move:cancel"),
+    ).toHaveLength(0);
+    expect(beforeRelease.filter((m) => m.type === "cursor:leave")).toHaveLength(
+      0,
+    );
+    expect(beforeRelease.some((m) => m.type === "cursor:update")).toBe(true);
+    fireEvent.pointerUp(root, { pointerId: 7, clientX: 1210, clientY: 260 });
+    const sent = socket.sent.map((v) => JSON.parse(v));
+    expect(sent.filter((m) => m.type === "note:move:cancel")).toHaveLength(0);
+    expect(sent.filter((m) => m.type === "note:move:commit")).toEqual([
+      expect.objectContaining({ delta: { x: 1110, y: 160 } }),
+    ]);
   });
 });
 
