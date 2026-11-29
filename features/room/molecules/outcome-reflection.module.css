@@ -29,7 +29,8 @@
 }
 .primaryPath {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 狭い幅でも語の途中で折らず、収まらない列だけ広げる。 */
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
   gap: 0.75rem;
   max-width: 29rem;
   margin-top: 1rem;
@@ -41,6 +42,9 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+  /* 固定の短い語なので、利用者の文章向けの anywhere を外して語の途中で折らない。 */
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 .primaryPath svg {
   width: 1rem;
