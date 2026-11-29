@@ -3,10 +3,7 @@
 // 自分が何枚貼ったか・結果か・決定かは logic.ts の view から受け取る（README Runtime が CSS で計算する）。
 import { NextIntlClientProvider } from "next-intl";
 import { NOTE_WIDTH } from "@/contracts/board";
-// features/notes の公開境界はマイ付箋のツールバー（*.module.css）も束ねるため、
-// README Runtime では付箋のファイルを直接読む（module.css を束ねられない。PR に記録）。
-import type { Note } from "@/features/notes/logic/notes-reducer";
-import { NoteCard } from "@/features/notes/molecules/note-card";
+import { type Note, NoteCard } from "@/features/notes";
 import appMessages from "../../../messages/ja/app.json";
 
 type Kind = "subjective" | "objective";

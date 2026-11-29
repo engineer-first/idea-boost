@@ -225,8 +225,8 @@ Owner・Member・Viewerは既存の開発ログインを使い、別ブラウザ
 
 ## README 先頭のカード（実験的）
 
-先頭のカードは録画ではなく、ルームの付箋の部品（`NoteCard`・`StickyNote`・`DotVoteSticker`）を [README Runtime](https://github.com/otonasi-muonn/README-Runtime) で SVG にしたものです。上流がまだ実験的なため試しに入れており、カードの SVG が部品の今の見た目と合っているかは CI で確かめません（`demo.tsx` の型検査だけは `npm run typecheck` に含まれます）。
-付箋の部品・`app/globals.css`・`messages/ja/app.json` を変えたときや、`features/notes` の中のファイルを動かしたとき（カードは公開境界を通さず部品のファイルを直接読みます）は、[`readme-runtime/demo/vote-to-decide/`](readme-runtime/demo/vote-to-decide/) を元に、手元で `npx --yes https://github.com/otonasi-muonn/README-Runtime/archive/08e53c448d83002e00b80390e3d1a4b5c62d6d1b.tar.gz build` で作り直し、`check` で確かめてください（生成した SVG と lock は手で直しません）。
+先頭のカードは録画ではなく、ルームの付箋の部品（`NoteCard`・`StickyNote`・`DotVoteSticker`）を [README Runtime](https://github.com/otonasi-muonn/README-Runtime)（CSS Modules などを直した [fork](https://github.com/junhat6/README-Runtime/pull/1) の版）で SVG にしたものです。上流がまだ実験的なため試しに入れており、カードの SVG が部品の今の見た目と合っているかは CI で確かめません（`demo.tsx` の型検査だけは `npm run typecheck` に含まれます）。
+付箋の部品・`features/notes` の公開境界・`app/globals.css`・`messages/ja/app.json` を変えたときは、[`readme-runtime/demo/vote-to-decide/`](readme-runtime/demo/vote-to-decide/) を元に、手元で `npx --yes https://github.com/junhat6/README-Runtime/archive/13e398d5aec04af3153ce9068eecd93dc38ef034.tar.gz build` で作り直し、`check` で確かめてください（生成した SVG と lock は手で直しません）。
 
 ## つくっている人たち
 
