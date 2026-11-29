@@ -1,3 +1,5 @@
+[![Idea Boost — 使われるアイデアの、見つけ方。](https://capsule-render.vercel.app/api?type=soft\&color=0:0049B4,100:035EDE\&height=150\&section=header\&text=Idea%20Boost\&fontColor=FFFFFF\&fontSize=52\&fontAlignY=40\&desc=%E4%BD%BF%E3%82%8F%E3%82%8C%E3%82%8B%E3%82%A2%E3%82%A4%E3%83%87%E3%82%A2%E3%81%AE%E3%80%81%E8%A6%8B%E3%81%A4%E3%81%91%E6%96%B9%E3%80%82\&descSize=20\&descAlignY=68\&animation=none)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-banner)
+
 # idea-boost
 
 [![Idea Boost のルームで、3枚のアイデアの付箋に「イチオシ！」「需要ありそう」の投票シールが1枚ずつ貼られ、票の集計が出て、いちばん票を集めた付箋に「決定」のはんこが押される様子](readme-runtime/vote-to-decide.svg)](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-card)
@@ -24,6 +26,10 @@ flowchart LR
 
 3つのフェーズは、どれも「ひとりで付箋に書く → チームに共有 → シールで投票 → 1つに決定」の順に進みます（課題では共有の後に整理、アイデアでは投票の前に2軸評価が入ります）。
 
+実際の操作（ルームを作る → アイデアを書く → シールで投票 → 1つに決定。ローカルで録画し、場面をつないで約14秒にしたもの）:
+
+![Idea Boost の操作デモ。ホーム画面でルーム名を入力してルームを作成し、マイ付箋にアイデアを書いて Enter で追加し、2軸マップの付箋に「イチオシ！」と「需要ありそう」のシールを貼り、いちばん票を集めた付箋を選んで「決定」のはんこが押されるまで](docs/images/readme-demo.webp)
+
 本番アプリ: **[ideaboost.dev](https://ideaboost.dev/?utm_source=github\&utm_medium=readme\&utm_campaign=readme-intro)**
 
 最新 `develop` のStorybook: **<https://develop--6a4bbd16fb0c79d61671a5d4.chromatic.com>**（Chromaticがdevelopへのpushごとに上書き公開する固定URL）
@@ -33,6 +39,8 @@ flowchart LR
 本番で公開した追加・変更・修正は [リリース履歴](https://github.com/engineer-first/idea-boost/releases) で確認できます。記録の書式・公開・訂正は [本番リリース履歴の運用](docs/operations/release.md) を参照してください。
 
 文書の入口は[docs/README.md](docs/README.md)。プロダクト要求は[PRD](docs/prd.md)、進行と画面の詳細は[進行仕様](docs/product/sprint-flow.md)を正本とし、Wikiは更新しません。
+
+[![使っている技術: Next.js、React、TypeScript、Tailwind CSS、Cloudflare、Cloudflare Workers、Node.js、Vite、Vitest、GitHub Actions](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,cloudflare,workers,nodejs,vite,vitest,githubactions\&perline=10)](docs/architecture/overview.md)
 
 技術構成は **Next.js（UI）+ Cloudflare Workers（api-worker）+ Durable Objects（1ルーム = 1 権威サーバー）+ D1（ディレクトリ・成果投影・意見）** です。[現在の構成](docs/architecture/overview.md)と[設計判断の記録](docs/adr/README.md)を参照してください。
 
@@ -227,6 +235,10 @@ Owner・Member・Viewerは既存の開発ログインを使い、別ブラウザ
 
 先頭のカードは録画ではなく、ルームの付箋の部品（`NoteCard`・`StickyNote`・`DotVoteSticker`）を [README Runtime](https://github.com/otonasi-muonn/README-Runtime) で SVG にしたものです。上流がまだ実験的なため試しに入れており、カードの SVG が部品の今の見た目と合っているかは CI で確かめません（`demo.tsx` の型検査だけは `npm run typecheck` に含まれます）。
 付箋の部品・`app/globals.css`・`messages/ja/app.json` を変えたときや、`features/notes` の中のファイルを動かしたとき（カードは公開境界を通さず部品のファイルを直接読みます）は、[`readme-runtime/demo/vote-to-decide/`](readme-runtime/demo/vote-to-decide/) を元に、手元で `npx --yes https://github.com/otonasi-muonn/README-Runtime/archive/08e53c448d83002e00b80390e3d1a4b5c62d6d1b.tar.gz build` で作り直し、`check` で確かめてください（生成した SVG と lock は手で直しません）。
+
+## README の操作デモ
+
+冒頭の操作デモ（[`docs/images/readme-demo.webp`](docs/images/readme-demo.webp)）は、カード（部品の動き）とは別に、実際の画面の操作を録ったものです。画面が変わって作り直すときは、`npm run dev:verify` を起動した状態で `node --no-warnings scripts/record-readme-demo.mts http://localhost:3000` を実行します（`ffmpeg` と `img2webp` が必要。PostHog と個人情報を避けるため、本番では録りません）。
 
 ## つくっている人たち
 
