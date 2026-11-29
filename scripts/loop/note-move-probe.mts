@@ -493,19 +493,20 @@ async function judge(
       reason: "overwritten-by-peer",
       detail: "相手の移動先に収束した",
     };
-  if (mine && near(mine, expected) && !near(theirs, mine))
+  const at = (p: { x: number; y: number } | null) =>
+    p ? `(${Math.round(p.x)},${Math.round(p.y)})` : "なし";
+  if (mine && near(mine, expected) && !near(theirs, mine)) {
     return {
       ...base,
       landed: false,
       reason: "diverged",
-      detail: "本人の画面では動いたが相手の画面と位置が違う",
+      detail: `本人の画面では動いたが相手の画面と位置が違う / 期待${at(expected)} 本人${at(mine)} 相手${at(theirs)}`,
     };
+  }
   const [classified, detail] = classify(member, since);
   // 保存は成功したのに、離した位置にない。
   const reason =
     classified === "accepted" ? "accepted-but-displaced" : classified;
-  const at = (p: { x: number; y: number } | null) =>
-    p ? `(${Math.round(p.x)},${Math.round(p.y)})` : "なし";
   return {
     ...base,
     landed: false,

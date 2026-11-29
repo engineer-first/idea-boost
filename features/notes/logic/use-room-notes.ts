@@ -213,13 +213,11 @@ export function useRoomNotes({
     [clearNoteCreationTimer],
   );
 
-  useEffect(() => {
-    notesRef.current = notes;
-  }, [notes]);
-
+  // notesRef は updateNotes などで state と同時に進める。描画の後の効果で notes を書き戻すと、
+  // 描画の後・効果の前に届いた通知（相手の確定など）で進めた ref を古い値へ戻し、続く通知で
+  // その更新を失う（#1545）。StrictMode の付け直しでも ref を空にしない。
   useEffect(() => {
     return () => {
-      notesRef.current = [];
       pendingNoteFrontRef.current = null;
       pendingFontSizeOperationsRef.current = [];
       confirmedFontSizesRef.current.clear();
