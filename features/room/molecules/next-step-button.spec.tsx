@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NextStepButton } from "./next-step-button";
 
@@ -67,5 +67,53 @@ describe("NextStepButton", () => {
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
     ).not.toHaveAttribute("data-emphasized");
+  });
+
+  describe("押せない間にフォーカスを失ったとき", () => {
+    // 押すと予告の間は押せなくなり、ブラウザはフォーカスを外す（jsdom は外さないので blur する）。
+    function pressAndDisable() {
+      const onPress = vi.fn();
+      const { rerender } = render(
+        <NextStepButton disabled={false} onPress={onPress} />,
+      );
+      const button = screen.getByRole("button", { name: "次のステップへ" });
+      button.focus();
+      rerender(<NextStepButton disabled onPress={onPress} />);
+      act(() => button.blur());
+      const enable = () =>
+        rerender(<NextStepButton disabled={false} onPress={onPress} />);
+      return { button, enable };
+    }
+
+    it("また押せるようになったら、フォーカスを戻す", () => {
+      const { button, enable } = pressAndDisable();
+      expect(button).not.toHaveFocus();
+      enable();
+      expect(button).toHaveFocus();
+    });
+
+    it("押せない間にほかの操作へフォーカスを移していたら、戻さない", () => {
+      const { button, enable } = pressAndDisable();
+      const outside = document.createElement("input");
+      document.body.append(outside);
+      outside.focus();
+      enable();
+      expect(outside).toHaveFocus();
+      expect(button).not.toHaveFocus();
+      outside.remove();
+    });
+
+    it("押せるままフォーカスを外したときは、戻さない", () => {
+      const onPress = vi.fn();
+      const { rerender } = render(
+        <NextStepButton disabled={false} onPress={onPress} />,
+      );
+      const button = screen.getByRole("button", { name: "次のステップへ" });
+      button.focus();
+      act(() => button.blur());
+      rerender(<NextStepButton disabled onPress={onPress} />);
+      rerender(<NextStepButton disabled={false} onPress={onPress} />);
+      expect(button).not.toHaveFocus();
+    });
   });
 });

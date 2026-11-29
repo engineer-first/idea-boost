@@ -4,7 +4,7 @@ import { AdvanceNoticeBand } from "./advance-notice-band";
 
 const NOW = 1_000_000;
 
-function setup(
+function bandProps(
   overrides: Partial<Parameters<typeof AdvanceNoticeBand>[0]> = {},
 ) {
   const props = {
@@ -17,7 +17,38 @@ function setup(
     stop: { kind: "hold" as const, onStop: vi.fn() },
     ...overrides,
   };
+  return props;
+}
+
+function setup(
+  overrides: Partial<Parameters<typeof AdvanceNoticeBand>[0]> = {},
+) {
+  const props = bandProps(overrides);
   render(<AdvanceNoticeBand {...props} />);
+  return props;
+}
+
+// 予告の間は押せなくなる「次のステップへ」を、帯の外に置く。
+function renderWithNextStepButton(
+  overrides: Partial<Parameters<typeof AdvanceNoticeBand>[0]> = {},
+) {
+  const props = bandProps(overrides);
+  const { rerender } = render(
+    <div>
+      <button type="button">次のステップへ</button>
+    </div>,
+  );
+  const nextStep = screen.getByRole("button", { name: "次のステップへ" });
+  nextStep.focus();
+  nextStep.setAttribute("disabled", "");
+  rerender(
+    <div>
+      <button type="button" disabled>
+        次のステップへ
+      </button>
+      <AdvanceNoticeBand {...props} />
+    </div>,
+  );
   return props;
 }
 
@@ -100,5 +131,36 @@ describe("AdvanceNoticeBand", () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(props.stop?.onStop).not.toHaveBeenCalled();
+  });
+
+  it("自分が押した予告では、押せなくなった「次のステップへ」から「やめる」へフォーカスを移す", () => {
+    renderWithNextStepButton({
+      cause: "self",
+      initiatorName: undefined,
+      stop: { kind: "withdraw", onStop: vi.fn() },
+    });
+    expect(screen.getByRole("button", { name: "やめる" })).toHaveFocus();
+  });
+
+  it("ほかの人が押した予告では、フォーカスを動かさない", () => {
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    outside.focus();
+    setup({ cause: "member" });
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("自分が押した予告でも、付箋の入力などにフォーカスがあれば動かさない", () => {
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    outside.focus();
+    setup({
+      cause: "self",
+      initiatorName: undefined,
+      stop: { kind: "withdraw", onStop: vi.fn() },
+    });
+    expect(outside).toHaveFocus();
+    outside.remove();
   });
 });

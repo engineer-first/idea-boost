@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type CSSProperties, useEffect, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { RoomStepPhase } from "@/contracts/phase";
 import {
   getAdvanceNoticeSecondsLeft,
@@ -39,6 +45,16 @@ export type AdvanceNoticeBandProps = {
 
 const TICK_MS = 200;
 
+// フォーカスが行き場を失っているか。押したボタンが押せなくなると、
+// ブラウザはフォーカスを body へ落とす（jsdom では押せないボタンに残る）。
+function isFocusLost(element: Element | null): boolean {
+  return (
+    element === null ||
+    element === document.body ||
+    (element instanceof HTMLButtonElement && element.disabled)
+  );
+}
+
 export function AdvanceNoticeBand({
   cause,
   initiatorName,
@@ -56,6 +72,15 @@ export function AdvanceNoticeBand({
       values,
     );
   const [now, setNow] = useState(() => Date.now());
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const movesFocus = cause === "self" && stop !== null;
+  // 自分で「次のステップへ」を押すと、そのボタンは予告の間押せなくなり、
+  // フォーカスが body に落ちる。押した本人だけ「やめる」へ移す。ほかの人の操作は
+  // 奪わない。やめた後に「次のステップへ」へ戻すのは、そのボタンが受け持つ。
+  useLayoutEffect(() => {
+    if (!movesFocus || !isFocusLost(document.activeElement)) return;
+    stopRef.current?.focus({ preventScroll: true });
+  }, [movesFocus]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
@@ -118,6 +143,7 @@ export function AdvanceNoticeBand({
       </div>
       {stop ? (
         <button
+          ref={stopRef}
           type="button"
           className={styles.stop}
           disabled={stop.disabled}
