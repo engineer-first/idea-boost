@@ -150,12 +150,12 @@ describe("AdvanceNoticeBand", () => {
   });
 
   it.each([
-    ["member", "hold", "まって！"],
-    ["votes", "hold", "まって！"],
-    ["timer", "extend", "＋1分"],
+    ["ほかの人が押した", "まって！", "member", "hold"],
+    ["全員の投票がそろった", "まって！", "votes", "hold"],
+    ["時間切れの", "＋1分", "timer", "extend"],
   ] as const)(
-    "きっかけが %s の予告では、フォーカスが行き場を失っていても「%s」の「%s」へ移さない",
-    (cause, kind, label) => {
+    "%s予告では、フォーカスが行き場を失っていても「%s」へ移さない",
+    (_situation, label, cause, kind) => {
       renderWithNextStepButton({ cause, stop: { kind, onStop: vi.fn() } });
       expect(screen.getByRole("button", { name: label })).not.toHaveFocus();
     },
