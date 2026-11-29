@@ -75,6 +75,41 @@ export function noteIdAtPoint([x, y]) {
   );
 }
 
+/**
+ * 画面上の点のいちばん手前が、ボードの空いた所（付箋も HUD も無い背景）か。
+ * @param {[number, number]} point clientX と clientY
+ * @returns {boolean}
+ */
+export function canvasBackgroundAt([x, y]) {
+  const hit = document.elementFromPoint(x, y);
+  return hit instanceof HTMLElement && hit.dataset.canvasBackground === "true";
+}
+
+/**
+ * 選ばれているボードの付箋の ID。
+ * @returns {string[]}
+ */
+export function selectedNoteIds() {
+  const ids = [];
+  for (const surface of document.querySelectorAll(
+    '[data-canvas-note-surface="true"][aria-pressed="true"]',
+  )) {
+    if (surface.closest('[data-testid="private-notes-toolbar"]')) continue;
+    const id = surface.closest("[data-note-id]")?.getAttribute("data-note-id");
+    if (id) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * 付箋に貼ってある、本人の投票シールの数。
+ * @param {Element} card 付箋カードの要素
+ * @returns {number}
+ */
+export function voteStickerCount(card) {
+  return card.querySelectorAll("[data-vote-sticker-id]").length;
+}
+
 /** 動画にはマウスカーソルが写らないので、押している間だけ濃くなる印を重ねる。 */
 export function showPointerDot() {
   const show = () => {

@@ -1,10 +1,14 @@
 {
   "updated": "2026-11-29",
-  "note": "付箋移動の計測（npm run probe:note-move）で、場面ごとに「動かしたとおりに保存できた割合」が下回ってはいけない下限。原因を直した PR で引き上げ、下げない。場面と原因の対応は docs/loop/note-move-reliability.md。",
+  "note": "付箋移動の計測（npm run probe:note-move）で、場面ごとに「動かしたとおりに保存できた割合」（範囲選択・投票シール・押下の場面は、操作どおりになった割合）が下回ってはいけない下限。原因を直した PR で引き上げ、下げない。場面と原因の対応は docs/loop/note-move-reliability.md。",
   "latencyMs": 80,
   "scenarios": {
     "solo": { "minLandedRate": 1 },
     "flick-release": { "minLandedRate": 1 },
+    "flick-release-first-move": { "minLandedRate": 1 },
+    "flick-release-press": { "minLandedRate": 1 },
+    "flick-release-marquee": { "minLandedRate": 1 },
+    "flick-release-vote-sticker": { "minLandedRate": 1 },
     "select-then-drag": { "minLandedRate": 1 },
     "double-click-then-drag": { "minLandedRate": 1 },
     "share-then-move": { "minLandedRate": 1 },

@@ -18,7 +18,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { DRAG_THRESHOLD_PX, getNoteHeight } from "@/contracts/board";
+import {
+  DRAG_THRESHOLD_PX,
+  getNoteHeight,
+  RELEASE_WAIT_MS,
+} from "@/contracts/board";
 
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
@@ -684,12 +688,30 @@ export function NoteCard({
     wasEditingRef.current = isEditing;
   }, [isEditing, isSelected]);
 
+  // 押してから動き出す前に、捕捉を失った・ボタンが離れた移動が届いたときの待ち。
+  // 速く振りながら離すと、これらが離す合図より先に届く。押下をすぐには捨てず、続いて届く
+  // 離す合図で選択・移動を始める。待っても届かないか、次の押下が届いたら捨てる。
+  const releaseWaitRef = useRef<(() => void) | null>(null);
+  const stopReleaseWait = useCallback(() => {
+    releaseWaitRef.current?.();
+    releaseWaitRef.current = null;
+  }, []);
   const discardPointerOrigin = useCallback(() => {
+    stopReleaseWait();
     const origin = pointerOriginRef.current;
     pointerOriginRef.current = null;
     if (origin && surfaceRef.current?.hasPointerCapture?.(origin.pointerId))
       surfaceRef.current.releasePointerCapture(origin.pointerId);
-  }, []);
+  }, [stopReleaseWait]);
+  const waitForRelease = useCallback(() => {
+    if (releaseWaitRef.current !== null) return;
+    const timer = setTimeout(discardPointerOrigin, RELEASE_WAIT_MS);
+    window.addEventListener("pointerdown", discardPointerOrigin, true);
+    releaseWaitRef.current = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", discardPointerOrigin, true);
+    };
+  }, [discardPointerOrigin]);
   useEffect(() => {
     const cancelOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.keyCode === 229)
@@ -742,10 +764,13 @@ export function NoteCard({
   function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
     const origin = pointerOriginRef.current;
     if (!origin || origin.pointerId !== event.pointerId) return;
+    if (event.buttons === 0) {
+      // 離す合図を待つ。届けば、離した位置を最後の入力として選択・移動を始める。
+      waitForRelease();
+      return;
+    }
     if ((event.buttons & 1) === 0) {
-      pointerOriginRef.current = null;
-      if (event.currentTarget.hasPointerCapture?.(event.pointerId))
-        event.currentTarget.releasePointerCapture(event.pointerId);
+      discardPointerOrigin();
       return;
     }
     beginPointerDrag(event, origin);
@@ -776,6 +801,7 @@ export function NoteCard({
   function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>) {
     const origin = pointerOriginRef.current;
     if (!origin || origin.pointerId !== event.pointerId) return;
+    stopReleaseWait();
     // 途中moveが省略・集約されても、離した位置を最後の入力として扱う。
     // 開始はこの場で同期し、同じupのbubbleで親が最終座標を確定する。
     beginPointerDrag(event, origin);
@@ -869,8 +895,16 @@ export function NoteCard({
 
   function cancelPointer(event: React.PointerEvent<HTMLButtonElement>) {
     if (pointerOriginRef.current?.pointerId === event.pointerId) {
+      stopReleaseWait();
       pointerOriginRef.current = null;
     }
+  }
+
+  function handlePointerCaptureLost(
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) {
+    if (pointerOriginRef.current?.pointerId === event.pointerId)
+      waitForRelease();
   }
 
   function performCandidateAction() {
@@ -1417,7 +1451,7 @@ export function NoteCard({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={cancelPointer}
-          onLostPointerCapture={cancelPointer}
+          onLostPointerCapture={handlePointerCaptureLost}
           onPointerEnter={schedulePointerActionShow}
           onPointerLeave={schedulePointerActionHide}
           onFocus={() => {

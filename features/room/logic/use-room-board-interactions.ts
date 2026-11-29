@@ -30,12 +30,7 @@ import { type BoardDrag, useBoardDrag } from "./use-board-drag";
 import { useCanvasCamera } from "./use-canvas-camera";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
-
-// 離す合図（pointerup）より先に、盤面がポインターの捕捉を失った・ボタンが離れた移動が届いた
-// ときに、離す合図を待つ時間。速く振りながら離すと、ブラウザは「ボタンが離れた移動」を先に届け、
-// Chrome はその時点で捕捉も外す。離す合図はすぐ後に届くので、その間は付箋の掴みを取り消さない。
-// 待っても届かなければ、離す合図を受け取り損ねたものとして掴みを取り消す。
-const RELEASE_WAIT_MS = 500;
+import { useReleaseWait } from "./use-release-wait";
 
 export type UseRoomBoardInteractionsArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;
@@ -629,28 +624,15 @@ export function useRoomBoardInteractions({
     );
   };
 
-  const releaseWaitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopReleaseWait = useCallback(() => {
-    if (releaseWaitRef.current === null) return;
-    clearTimeout(releaseWaitRef.current);
-    releaseWaitRef.current = null;
-  }, []);
-  const giveUpReleaseRef = useRef(() => {});
-  giveUpReleaseRef.current = () => {
-    cancelCurrentNoteDrag(true);
-    onCursorLeave();
-  };
-  const waitForRelease = useCallback(
-    (pointerId: number) => {
-      if (releaseWaitRef.current !== null) return;
-      releaseWaitRef.current = setTimeout(() => {
-        releaseWaitRef.current = null;
-        if (hasActiveDragPointer(pointerId)) giveUpReleaseRef.current();
-      }, RELEASE_WAIT_MS);
+  // 速く振りながら離すと、盤面が捕捉を失い、ボタンが離れた移動が離す合図より先に届く。
+  // 離す合図を待つ間は付箋の掴みを取り消さず、待っても届かなければ取り消す。
+  const { wait: waitForRelease, stop: stopReleaseWait } = useReleaseWait(
+    (pointerId) => {
+      if (!hasActiveDragPointer(pointerId)) return;
+      cancelCurrentNoteDrag(true);
+      onCursorLeave();
     },
-    [hasActiveDragPointer],
   );
-  useEffect(() => stopReleaseWait, [stopReleaseWait]);
 
   const handleBoardPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     // ボタンが離れた移動でも、付箋は進める。離す合図が続けて届けば、その位置で確定する。

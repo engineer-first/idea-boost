@@ -1,4 +1,5 @@
 // 付箋の移動が「動かしたとおりに保存されたか」を、実ブラウザ2人・実RoomDOで数える計測。
+// 速く振りながら離す入力（flick-release-*）では、範囲選択・投票シール・押下が操作どおりになったかも数える。
 // 場面ごとの成功数と失敗の理由を JSON で出し、台帳の基準を下回った場面があれば exit 1 で終わる。
 // 使い方と読み方は docs/loop/note-move-reliability.md。
 // 検証専用サーバー（npm run dev:verify）へ向けて実行する。
@@ -20,11 +21,14 @@ import {
   type NoteMoveBaseline,
 } from "./note-move-baseline.mts";
 import {
+  canvasBackgroundAt,
   draggableNoteIds,
   fontsReady,
   noteIdAtPoint,
   noteWorldPosition,
+  selectedNoteIds,
   showPointerDot,
+  voteStickerCount,
 } from "./note-move-probe-page.mjs";
 
 const app = process.env.AUTH_APP_TEST_URL;
@@ -271,9 +275,36 @@ type DragOptions = {
   // 掴んで動かしている途中で差し込む処理（相手の操作やタイマー）。
   during?: () => Promise<void>;
   // 速く振りながら離したときの入力。離す直前の移動が「ボタンは離れている」状態で、
-  // 離す合図より先に届く（Playwright のマウスでは作れないので、ブラウザへ直接入力する）。
+  // 離す合図より先に届く。
   releasedMove?: boolean;
+  // 押した直後に振って離したときの入力。ボタンを押したままの移動が1つも届かず、
+  // 「ボタンは離れている」移動と離す合図だけが届く。
+  releasedMoveOnly?: boolean;
 };
+
+// 「ボタンは離れている」状態の移動を1つ入れる。速く振りながら離すと、離す直前の移動が
+// この形で離す合図より先に届く（Playwright のマウスでは作れないので、ブラウザへ直接入力する）。
+// 呼んだ後に mouse.up() で離す合図を送る。
+async function releasedMoveTo(
+  member: Member,
+  x: number,
+  y: number,
+): Promise<void> {
+  const cdp = await member.page.context().newCDPSession(member.page);
+  try {
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x,
+      y,
+      button: "none",
+      buttons: 0,
+    });
+  } finally {
+    await cdp.detach();
+  }
+  // 位置は Playwright の持つ座標と合わせる。ここでは pointermove は増えない。
+  await member.page.mouse.move(x, y);
+}
 
 // 掴む→動かす→離す。離した時点で付箋があるべき画面上の位置を返す。
 async function dragNote(
@@ -296,6 +327,16 @@ async function dragNote(
   const mouse = member.page.mouse;
   await mouse.move(x, y);
   await mouse.down();
+  if (options.releasedMoveOnly) {
+    await releasedMoveTo(member, x + options.dx, y + options.dy);
+    await mouse.up();
+    return {
+      expected: {
+        x: origin.x + options.dx / origin.scale,
+        y: origin.y + options.dy / origin.scale,
+      },
+    };
+  }
   const steps = options.steps ?? 6;
   const half = Math.ceil(steps / 2);
   await mouse.move(x + options.dx / 2, y + options.dy / 2, { steps: half });
@@ -305,20 +346,7 @@ async function dragNote(
     await mouse.move(x + options.dx * 0.8, y + options.dy * 0.8, {
       steps: Math.max(1, steps - half - 1),
     });
-    const cdp = await member.page.context().newCDPSession(member.page);
-    try {
-      await cdp.send("Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        x: x + options.dx,
-        y: y + options.dy,
-        button: "none",
-        buttons: 0,
-      });
-    } finally {
-      await cdp.detach();
-    }
-    // 位置は Playwright の持つ座標と合わせる。ここでは pointermove は増えない。
-    await mouse.move(x + options.dx, y + options.dy);
+    await releasedMoveTo(member, x + options.dx, y + options.dy);
   } else
     await mouse.move(x + options.dx, y + options.dy, { steps: steps - half });
   await mouse.up();
@@ -610,6 +638,242 @@ const scenarios: Scenario[] = [
             drag?.expected ?? null,
           ),
         );
+      }
+    },
+  },
+  {
+    id: "flick-release-first-move",
+    description:
+      "付箋を押した直後に振って離す（ボタンを押したままの移動が届かず、ボタンが離れた移動と離す合図だけが届く）",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      for (let i = 0; i < 12; i++) {
+        const id = ids[i % ids.length];
+        const since = Date.now();
+        const drag = await dragNote(actor, id, {
+          ...offsets[i % offsets.length],
+          releasedMoveOnly: true,
+        });
+        await settle([actor, peer], since);
+        record(
+          await judge(
+            "flick-release-first-move",
+            actor,
+            peer,
+            id,
+            since,
+            drag?.expected ?? null,
+          ),
+        );
+      }
+    },
+  },
+  {
+    id: "flick-release-press",
+    description:
+      "付箋を押して、動き出す前（数px）に離す。離す直前の移動が、ボタンが離れた状態で先に届く。付箋が選ばれる",
+    checkpoint: "1-3",
+    async run(actor, _peer, record) {
+      const ids = await draggableNotes(actor);
+      for (let i = 0; i < 12; i++) {
+        const id = ids[i % ids.length];
+        const target = await box(actor, id);
+        if (!target) continue;
+        const x = target.x + target.width * 0.4;
+        const y = target.y + target.height * 0.4;
+        const base = {
+          scenario: "flick-release-press",
+          member: "A",
+          noteId: id,
+        };
+        if (
+          (await actor.page.evaluate<string | null, [number, number]>(
+            noteIdAtPoint,
+            [x, y],
+          )) !== id
+        )
+          continue;
+        const mouse = actor.page.mouse;
+        await mouse.move(x, y);
+        await mouse.down();
+        await releasedMoveTo(actor, x + 2, y + 1);
+        await mouse.up();
+        await wait(300);
+        const selected = await actor.page.evaluate<string[]>(selectedNoteIds);
+        record(
+          selected.includes(id)
+            ? { ...base, landed: true, reason: null }
+            : {
+                ...base,
+                landed: false,
+                reason: "not-selected",
+                detail: "押して離した付箋が選ばれていない",
+              },
+        );
+        await actor.page.keyboard.press("Escape");
+        await wait(150);
+      }
+    },
+  },
+  {
+    id: "flick-release-marquee",
+    description:
+      "ボードの空いた所から範囲選択を引き、速く振りながら離す（離す直前の移動が、ボタンが離れた状態で先に届く）",
+    checkpoint: "1-3",
+    async run(actor, _peer, record) {
+      const ids = await draggableNotes(actor);
+      for (let i = 0; i < 12; i++) {
+        const id = ids[i % ids.length];
+        const target = await box(actor, id);
+        if (!target) continue;
+        // 付箋の外側の空いた所から、付箋の中まで枠を引く。
+        const corners = [
+          [target.x - 24, target.y - 24],
+          [target.x + target.width + 24, target.y - 24],
+          [target.x - 24, target.y + target.height + 24],
+          [target.x + target.width + 24, target.y + target.height + 24],
+        ] as const;
+        const [fromX, fromY] = corners[i % corners.length];
+        const toX = target.x + target.width / 2;
+        const toY = target.y + target.height / 2;
+        if (
+          !(await actor.page.evaluate<boolean, [number, number]>(
+            canvasBackgroundAt,
+            [fromX, fromY],
+          ))
+        )
+          continue;
+        const base = {
+          scenario: "flick-release-marquee",
+          member: "A",
+          noteId: id,
+        };
+        const mouse = actor.page.mouse;
+        await mouse.move(fromX, fromY);
+        await mouse.down();
+        await mouse.move(
+          fromX + (toX - fromX) * 0.8,
+          fromY + (toY - fromY) * 0.8,
+          { steps: 3 },
+        );
+        await releasedMoveTo(actor, toX, toY);
+        await mouse.up();
+        await wait(300);
+        const selected = await actor.page.evaluate<string[]>(selectedNoteIds);
+        record(
+          selected.includes(id)
+            ? { ...base, landed: true, reason: null }
+            : {
+                ...base,
+                landed: false,
+                reason: "selection-reverted",
+                detail: `枠に入れた付箋が選ばれていない（選択 ${selected.length} 枚）`,
+              },
+        );
+        await actor.page.keyboard.press("Escape");
+        await wait(150);
+      }
+    },
+  },
+  {
+    id: "flick-release-vote-sticker",
+    description:
+      "投票シールをパレットから付箋へ運び、速く振りながら離す。貼ったシールを別の付箋へ運ぶ操作も同じ入力で試す",
+    checkpoint: "1-4",
+    rooms: 3,
+    async run(actor, _peer, record) {
+      const ids = await draggableNotes(actor);
+      const count = async (id: string) =>
+        actor.page.locator(noteSelector(id)).first().evaluate(voteStickerCount);
+      // 掴む→動かす→ボタンが離れた移動→離す。
+      const carry = async (
+        from: { x: number; y: number },
+        to: { x: number; y: number },
+      ) => {
+        const mouse = actor.page.mouse;
+        await mouse.move(from.x, from.y);
+        await mouse.down();
+        await mouse.move(
+          from.x + (to.x - from.x) * 0.8,
+          from.y + (to.y - from.y) * 0.8,
+          { steps: 4 },
+        );
+        await releasedMoveTo(actor, to.x, to.y);
+        await mouse.up();
+        await wait(latencyMs * 2 + 500);
+      };
+      const pointOn = async (id: string, rx: number, ry: number) => {
+        const target = await box(actor, id);
+        return target
+          ? {
+              x: target.x + target.width * rx,
+              y: target.y + target.height * ry,
+            }
+          : null;
+      };
+      for (let i = 0; i < 4; i++) {
+        // シールを貼った付箋は使い回さない（貼ってあるシールの上へ離すことになるため）。
+        const first = ids[2 * i] as string | undefined;
+        const second = ids[2 * i + 1] as string | undefined;
+        if (!first || !second) break;
+        // 残りのあるシール（使い切った種類は、押すと取り消す別の操作になる）。
+        const palette = actor.page
+          .locator(
+            '[data-vote-palette] fieldset button:not([disabled]):not([aria-describedby*="-withdraw"])',
+          )
+          .first();
+        const from = await palette.boundingBox().catch(() => null);
+        const to = await pointOn(first, 0.3, 0.6);
+        if (!from || !to) continue;
+        const before = await count(first);
+        await carry(
+          { x: from.x + from.width / 2, y: from.y + from.height / 2 },
+          to,
+        );
+        const placed = (await count(first)) === before + 1;
+        record({
+          scenario: "flick-release-vote-sticker",
+          member: "A",
+          noteId: first,
+          landed: placed,
+          reason: placed ? null : "sticker-not-placed",
+          ...(placed
+            ? {}
+            : { detail: "パレットから運んだシールが付箋に貼られていない" }),
+        });
+        if (!placed) continue;
+        // 貼ったシールを、別の付箋へ運ぶ。
+        const sticker = await actor.page
+          .locator(`${noteSelector(first)} [data-vote-sticker-id] button`)
+          .first()
+          .boundingBox()
+          .catch(() => null);
+        const next = await pointOn(second, 0.3, 0.6);
+        if (!sticker || !next) continue;
+        const beforeSecond = await count(second);
+        await carry(
+          {
+            x: sticker.x + sticker.width / 2,
+            y: sticker.y + sticker.height / 2,
+          },
+          next,
+        );
+        const moved =
+          (await count(second)) === beforeSecond + 1 &&
+          (await count(first)) === before;
+        record({
+          scenario: "flick-release-vote-sticker",
+          member: "A",
+          noteId: second,
+          landed: moved,
+          reason: moved ? null : "sticker-not-moved",
+          ...(moved
+            ? {}
+            : {
+                detail: `貼ったシールが、運んだ先の付箋へ移っていない（元 ${before}→${await count(first)}、先 ${beforeSecond}→${await count(second)}、${i}回目）`,
+              }),
+        });
       }
     },
   },
