@@ -36,7 +36,7 @@ export function DisplayNameDialog({
     <Dialog open={controls.open} onOpenChange={controls.onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        className={`max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto ${controls.pending ? "[&>[data-slot=dialog-close]]:hidden" : ""}`}
+        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${controls.pending ? "[&>[data-slot=dialog-close]]:hidden" : ""}`}
         onCloseAutoFocus={(event) => {
           if (onClosed) {
             event.preventDefault();
