@@ -52,3 +52,37 @@ it.each([401, 404])(
     expect(screen.queryByText(room.idea)).not.toBeInTheDocument();
   },
 );
+it.each([
+  ["有効", true],
+  ["無効（AI_FEATURES=disabled）", false],
+])(
+  "AI が%sの環境では、成果の AI（採用案を次に進める）を出す: %s",
+  async (_label, aiFeatures) => {
+    const shown = aiFeatures;
+    const room = completedRoomFixture();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementation(async (input: RequestInfo | URL) =>
+          String(input).includes("/reflection")
+            ? Response.json({}, { status: 404 })
+            : Response.json(room),
+        ),
+    );
+    render(
+      <CompletedRoomDetail roomId={room.roomId} aiFeatures={aiFeatures} />,
+    );
+    await screen.findByText(room.idea);
+    if (shown)
+      expect(
+        await screen.findByRole("region", { name: "採用案を次に進める" }),
+      ).toBeInTheDocument();
+    else {
+      expect(
+        screen.queryByRole("region", { name: "採用案を次に進める" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("次に試すこと")).toBeInTheDocument();
+    }
+  },
+);

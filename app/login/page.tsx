@@ -8,6 +8,7 @@ import {
   signInWithGoogle,
 } from "@/features/auth";
 import { inviteMetadata } from "@/features/room-lifecycle";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { isAuthConfigured, isDevAuthEnabled } from "@/lib/session/env";
 
@@ -55,6 +56,7 @@ export default async function LoginPage({
       invited={safeNext.startsWith("/invite/")}
       error={error}
       isConfigured={isAuthConfigured()}
+      allowGuest={getDeploymentSettings().allowedEmailDomains === null}
       showDevAuth={isDevAuthEnabled()}
       googleAction={signInWithGoogle.bind(null, safeNext)}
       passwordAction={signInWithDevPassword.bind(null, safeNext)}

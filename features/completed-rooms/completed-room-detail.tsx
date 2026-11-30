@@ -23,9 +23,12 @@ import {
 export function CompletedRoomDetail({
   roomId,
   accountLink,
+  aiFeatures = true,
 }: {
   roomId: string;
   accountLink?: ReactNode;
+  // AI_FEATURES=disabled の環境では AI を出さず、「次に試すこと」の案内にする。
+  aiFeatures?: boolean;
 }) {
   const feedback = useFeedback(roomId, submitFeedback);
   const [room, setRoom] = useState<CompletedRoom | null>(null);
@@ -123,7 +126,9 @@ export function CompletedRoomDetail({
   return (
     <CompletedRoomDetailView
       reflection={
-        room ? <OutcomeReflection key={roomId} roomId={roomId} /> : undefined
+        room && aiFeatures ? (
+          <OutcomeReflection key={roomId} roomId={roomId} />
+        ) : undefined
       }
       feedback={feedback}
       room={room}

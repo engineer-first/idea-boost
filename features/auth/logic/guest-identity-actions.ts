@@ -4,11 +4,13 @@ import {
   type GuestIdentityInput,
   GuestIdentityInputSchema,
 } from "@/contracts/session";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { isAuthConfigured } from "@/lib/session/env";
 import { establishSession } from "@/lib/session/establish";
 
 import {
+  guestIdentityDisabled,
   guestIdentityFailure,
   guestIdentityUnavailable,
 } from "./guest-identity-copy";
@@ -23,6 +25,9 @@ export async function prepareGuestIdentity(
 ): Promise<PrepareGuestIdentityResult> {
   if (!isAuthConfigured())
     return { ok: false, error: guestIdentityUnavailable };
+  // 許可ドメインがある環境ではゲストを作らない。api-worker もゲストの登録を拒否する。
+  if (getDeploymentSettings().allowedEmailDomains !== null)
+    return { ok: false, error: guestIdentityDisabled };
   const current = await getCurrentUser();
   if (current)
     return {

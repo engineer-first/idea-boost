@@ -1,6 +1,16 @@
 import Link from "next/link";
 import { SITE_OPERATOR } from "@/features/landing";
-export function PrivacyView() {
+export type PrivacyViewProps = {
+  // false は OPERATOR_OUTCOME_ACCESS=disabled の専用環境。運営向けの保存と閲覧を止めている。
+  operatorOutcomeAccess?: boolean;
+  // false は AI_FEATURES=disabled の専用環境。AI のボタンを出さない。
+  aiFeatures?: boolean;
+};
+
+export function PrivacyView({
+  operatorOutcomeAccess = true,
+  aiFeatures = true,
+}: PrivacyViewProps) {
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-6">
       <article className="mx-auto max-w-2xl space-y-8 rounded-lg border bg-card p-6 sm:p-10">
@@ -11,21 +21,42 @@ export function PrivacyView() {
             安心して話し合いを始めるために、共有した内容の扱いをご確認ください。
           </p>
         </header>
-        <section className="space-y-2">
-          <h2 className="font-semibold">共有成果を自動保存します</h2>
-          <p className="leading-relaxed">
-            サービス改善のため、すべてのルームの決定内容と共有付箋・配置・グループを自動保存します。ステップを離れる直前の共有盤面、公開済みの「イチオシ！」「需要ありそう」の票の合計と進行時刻も保存します。未共有メモとその枚数、作者のID・氏名・メール、参加者一覧、個人別の投票先・シール位置、入力履歴、画面の画像・動画は、この記録には含めません。追加の登録や同意操作は必要ありません。
-          </p>
-        </section>
-        <section className="space-y-2">
-          <h2 className="font-semibold">権限を持つ運営者が閲覧します</h2>
-          <p className="leading-relaxed">
-            サービス改善のため、権限を持つ運営者が保存期間内の全ルームの共有成果を閲覧し、外部のツール（AIを含む）で分析することがあります。
-          </p>
-          <p className="leading-relaxed">
-            共有本文は自動で匿名化されません。氏名・連絡先などの個人情報や機密情報を書かないでください。
-          </p>
-        </section>
+        {operatorOutcomeAccess ? (
+          <>
+            <section className="space-y-2">
+              <h2 className="font-semibold">共有成果を自動保存します</h2>
+              <p className="leading-relaxed">
+                サービス改善のため、すべてのルームの決定内容と共有付箋・配置・グループを自動保存します。ステップを離れる直前の共有盤面、公開済みの「イチオシ！」「需要ありそう」の票の合計と進行時刻も保存します。未共有メモとその枚数、作者のID・氏名・メール、参加者一覧、個人別の投票先・シール位置、入力履歴、画面の画像・動画は、この記録には含めません。追加の登録や同意操作は必要ありません。
+              </p>
+            </section>
+            <section className="space-y-2">
+              <h2 className="font-semibold">権限を持つ運営者が閲覧します</h2>
+              <p className="leading-relaxed">
+                サービス改善のため、権限を持つ運営者が保存期間内の全ルームの共有成果を閲覧し、外部のツール（AIを含む）で分析することがあります。
+              </p>
+              <p className="leading-relaxed">
+                共有本文は自動で匿名化されません。氏名・連絡先などの個人情報や機密情報を書かないでください。
+              </p>
+            </section>
+          </>
+        ) : (
+          <>
+            <section className="space-y-2">
+              <h2 className="font-semibold">
+                共有成果はルームと本人の見返しのためだけに保存します
+              </h2>
+              <p className="leading-relaxed">
+                決定内容と共有付箋・配置・グループ、ステップを離れる直前の共有盤面、公開済みの票の合計と進行時刻は、ルームの進行と、下の「完了したルームの見返し」のためだけに保存します。運営者が検索・閲覧するためのデータベースへは本文を写しません。未共有メモ、作者の氏名・メール、個人別の投票先、画面の画像・動画は、この記録に含めません。
+              </p>
+            </section>
+            <section className="space-y-2">
+              <h2 className="font-semibold">運営者は共有成果を閲覧しません</h2>
+              <p className="leading-relaxed">
+                この環境では、運営者が全ルームの共有成果を閲覧する機能を止めています。共有成果を外部のツールで分析することもありません。
+              </p>
+            </section>
+          </>
+        )}
         <section className="space-y-2">
           <h2 className="font-semibold">
             完了したルームは完了から180日間見返せます
@@ -72,14 +103,23 @@ export function PrivacyView() {
             Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。ログインの情報は期限を決めずに保存します。削除のご相談は下の問い合わせ窓口で受け付けます。
           </p>
         </section>
-        <section className="space-y-2">
-          <h2 className="font-semibold">押したときだけAIで文を作ります</h2>
-          <p className="leading-relaxed">
-            完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、Cloudflare,
-            Inc.（米国）のWorkers
-            AIで処理します。作られた手順や依頼文は、ルームの記録として共有成果と同じ期限まで保存します。
-          </p>
-        </section>
+        {aiFeatures ? (
+          <section className="space-y-2">
+            <h2 className="font-semibold">押したときだけAIで文を作ります</h2>
+            <p className="leading-relaxed">
+              完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、Cloudflare,
+              Inc.（米国）のWorkers
+              AIで処理します。作られた手順や依頼文は、ルームの記録として共有成果と同じ期限まで保存します。
+            </p>
+          </section>
+        ) : (
+          <section className="space-y-2">
+            <h2 className="font-semibold">AIは使いません</h2>
+            <p className="leading-relaxed">
+              この環境では、成果からAIで文を作る機能を止めています。決定内容や共有付箋の本文をAIで処理しません。
+            </p>
+          </section>
+        )}
         <section className="space-y-2">
           <h2 className="font-semibold">運営者と問い合わせ窓口</h2>
           <p className="leading-relaxed">

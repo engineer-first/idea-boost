@@ -93,3 +93,7 @@ __pycache__/
 
 # 運用 CLI（npm run d1:export）の出力。利用者のメール・名前や本文を含むためコミットしない。
 /.d1-export/
+
+# 企業ごとの専用環境の wrangler 設定（docs/operations/dedicated-environment.md）。アカウント ID・ドメインを公開しない。
+wrangler.*.dedicated.jsonc
+workers/wrangler.*.dedicated.jsonc

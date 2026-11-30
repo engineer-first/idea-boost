@@ -93,3 +93,26 @@ describe("ローカル開発のGoogle認証開始", () => {
     );
   });
 });
+
+describe("許可ドメインの設定（ALLOWED_EMAIL_DOMAINS）", () => {
+  async function authorizeUrl(): Promise<URL> {
+    await expect(
+      startGoogleAuthorization("/rooms", "state", "nonce"),
+    ).rejects.toThrow("遷移");
+    return new URL(mocks.redirect.mock.calls[0][0]);
+  }
+
+  it("設定が無ければ hd を付けない", async () => {
+    expect((await authorizeUrl()).searchParams.has("hd")).toBe(false);
+  });
+
+  it("許可ドメインが1つなら、そのドメインを hd に付けて Google の選択画面を絞る", async () => {
+    vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "Example.co.jp");
+    expect((await authorizeUrl()).searchParams.get("hd")).toBe("example.co.jp");
+  });
+
+  it("許可ドメインが複数なら、組織のアカウントだけを示す * を hd に付ける", async () => {
+    vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "example.co.jp,example.com");
+    expect((await authorizeUrl()).searchParams.get("hd")).toBe("*");
+  });
+});

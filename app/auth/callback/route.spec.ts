@@ -328,3 +328,46 @@ it("失敗で消費したstate/nonceを再試行に流用せず、既存Google a
   );
   expect(mocks.establish).not.toHaveBeenCalled();
 });
+
+describe("許可ドメインの設定（ALLOWED_EMAIL_DOMAINS）がある環境", () => {
+  beforeEach(() => {
+    vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "example.co.jp");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["許可外ドメインのメール", { email: "member@example.test" }],
+    ["組織の管理外（hd なし）のアカウント", { email: "member@example.co.jp" }],
+    [
+      "別の組織の hd を持つアカウント",
+      { email: "member@example.co.jp", hd: "other.example" },
+    ],
+  ])(
+    "%sはログイン画面へ戻し、セッションを確立しない",
+    async (_label, claims) => {
+      mocks.verify.mockResolvedValue({
+        payload: { ...validClaims, ...claims },
+      });
+      const location = assertLogin(await GET(request()));
+      expect(location.searchParams.get("error")).toContain("組織");
+      expect(mocks.establish).not.toHaveBeenCalled();
+    },
+  );
+
+  it("許可ドメインのメールと hd を持つアカウントはセッションを確立する", async () => {
+    mocks.verify.mockResolvedValue({
+      payload: {
+        ...validClaims,
+        email: "member@example.co.jp",
+        hd: "example.co.jp",
+      },
+    });
+    const response = await GET(request());
+    expect(response.headers.get("location")).toBe(
+      `http://localhost:19500${safeCookieNext}`,
+    );
+    expect(mocks.establish).toHaveBeenCalledOnce();
+  });
+});

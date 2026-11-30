@@ -246,6 +246,7 @@ function renderBoard(
     open?: boolean;
     sessionKind?: "guest" | "account";
     signOutAction?: () => Promise<void>;
+    aiFeatures?: boolean;
   } = {},
 ) {
   FakeWebSocket.instances = [];
@@ -265,6 +266,7 @@ function renderBoard(
       webSocketFactory={factory}
       sessionKind={options.sessionKind}
       signOutAction={options.signOutAction}
+      aiFeatures={options.aiFeatures}
     />,
   );
   const socket = FakeWebSocket.instances.at(-1);
@@ -294,10 +296,11 @@ function connectWithSnapshot(
     sharing?: SharingState | null;
     members?: Array<{ userId: string; name: string; color: "yellow" | "blue" }>;
     progress?: PhaseProgress;
+    aiFeatures?: boolean;
   },
   beforeSnapshot?: () => void,
 ) {
-  const { view, socket } = renderBoard({});
+  const { view, socket } = renderBoard({ aiFeatures: options?.aiFeatures });
 
   // snapshotを受け取る前に、テスト用のDOM状態を設定する。
   beforeSnapshot?.();
@@ -4729,4 +4732,44 @@ describe("ルームメニューの本人情報操作", () => {
     await waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+});
+
+describe("成果を残したあとの AI", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["有効", undefined, true],
+    ["無効（AI_FEATURES=disabled）", false, false],
+  ] as const)(
+    "AI が%sの環境では、採用案を次に進める AI を出す: %s",
+    async (_label, aiFeatures, shown) => {
+      connectWithSnapshot([protocolNote()], {
+        phase: buildPhaseStep(5, 3),
+        timer: { status: "ended", durationMs: 600_000 },
+        decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+        carryovers: [
+          buildCarryover({ phase: 1, content: "課題" }),
+          buildCarryover({ phase: 2, content: "問い" }),
+        ],
+        outcomePublished: true,
+        aiFeatures,
+      });
+      if (shown)
+        expect(
+          await screen.findByRole("region", { name: "採用案を次に進める" }),
+        ).toBeInTheDocument();
+      else {
+        expect(
+          screen.queryByRole("region", { name: "採用案を次に進める" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByText("次に試すこと")).toBeInTheDocument();
+      }
+    },
+  );
 });

@@ -1,4 +1,5 @@
 import type { AppLocale } from "../../contracts/app-locale";
+import { readDeploymentSettings } from "../../contracts/deployment-settings";
 import type {
   ReflectionRequest,
   ReflectionResponse,
@@ -258,20 +259,30 @@ export class RoomDO extends DurableObject {
         ),
       );
     });
+    const settings = readDeploymentSettings(env);
     this.history = new ProgressHistoryStorage(
       ctx,
       env.DB,
       (id, snapshot, expiresAt) =>
         this.writeProgressHistoryProjection(id, snapshot, expiresAt),
+      settings.operatorOutcomeAccess,
     );
-    this.outcomes = new SharedOutcomeStorage(ctx, env.DB, (snapshot) =>
-      this.writeSharedOutcomeProjection(snapshot),
+    this.outcomes = new SharedOutcomeStorage(
+      ctx,
+      env.DB,
+      (snapshot) => this.writeSharedOutcomeProjection(snapshot),
+      settings.operatorOutcomeAccess,
     );
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
     this.reflection = new OutcomeReflectionStorage(
       ctx,
       this.completed,
-      (mode, input, locale) => generateReflection(env.AI, mode, input, locale),
+      (mode, input, locale) => {
+        // API でも拒否する。RPC を直接呼ばれても AI へ本文を渡さない。
+        if (!settings.aiFeatures)
+          throw new Error("AI_FEATURES=disabled の環境では AI を使えません。");
+        return generateReflection(env.AI, mode, input, locale);
+      },
     );
     // スキーマは room-do-migrations/ の版管理で管理する。
     // マイグレーション完了までイベント配信を止め、移行中のストレージに

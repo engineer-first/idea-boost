@@ -4,6 +4,7 @@ import {
   type CompletedRoomsResponse,
   CompletedSceneKindSchema,
 } from "../contracts/completed-rooms";
+import { readDeploymentSettings } from "../contracts/deployment-settings";
 import { isUuid } from "../contracts/ids";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
@@ -76,6 +77,11 @@ export async function handleCompletedRooms(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
   if (reflection) {
+    if (!readDeploymentSettings(env).aiFeatures)
+      return completedJson(
+        { error: "この環境では AI を使えません。", reason: "ai_disabled" },
+        403,
+      );
     const localeResult = AppLocaleSchema.safeParse(
       url.searchParams.get("locale") ?? "ja",
     );

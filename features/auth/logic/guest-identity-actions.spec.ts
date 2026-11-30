@@ -121,3 +121,10 @@ describe("ゲスト本人の準備", () => {
     expect(mocks.establish).not.toHaveBeenCalled();
   });
 });
+
+it("許可ドメインの設定がある環境では、ゲストを作らず理由を返す", async () => {
+  vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "example.co.jp");
+  const result = await prepareGuestIdentity({ name: "ゲスト" });
+  expect(result.ok).toBe(false);
+  expect(mocks.establish).not.toHaveBeenCalled();
+});
