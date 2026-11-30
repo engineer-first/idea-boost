@@ -121,6 +121,13 @@ export const Unavailable: Story = {
     error: "成果を取得できませんでした。再取得をお試しください。",
   },
 };
+// 管理者が消した成果を開いたとき。再取得しても戻らないので再取得を出さない。
+export const DeletedByAdmin: Story = {
+  args: {
+    room: null,
+    deletedAt: Date.UTC(2026, 11, 1, 1),
+  },
+};
 export const SceneError: Story = {
   args: {
     expanded: true,

@@ -1052,9 +1052,13 @@ export class RoomDO extends DurableObject {
 
   // 運営の即時削除。進行中なら閉じて作業中のデータも消し、共有成果・進行記録・
   // 完了ルームは期限切れと同じ経路で消す（削除の記録は cause=requested）。冪等。
-  async purgeRoomData(requestedBy: string): Promise<void> {
+  /** 消す直前に見返せた人と期限を返す（完了していない・期限切れ・消し済みなら null）。 */
+  async purgeRoomData(
+    requestedBy: string,
+  ): Promise<{ userIds: string[]; expiresAt: number } | null> {
     const now = Date.now();
-    this.ctx.storage.transactionSync(() => {
+    const viewers = this.ctx.storage.transactionSync(() => {
+      const viewers = this.completed.liveViewers();
       markDeletionRequested(this.sql, now, requestedBy);
       this.sql.exec(
         "UPDATE shared_outcome_state SET expires_at=MIN(expires_at,?) WHERE id=1",
@@ -1064,11 +1068,13 @@ export class RoomDO extends DurableObject {
         "UPDATE completed_room SET expires_at=MIN(expires_at,?) WHERE id=1 AND deleted=0",
         now,
       );
+      return viewers;
     });
     if (!readCompletion(this.sql)) this.closeRoom();
     await this.ctx.storage.sync();
     await this.flushSharedOutcome();
     await syncRoomAlarm(this.ctx.storage, this.sql);
+    return viewers;
   }
 
   // ルーム解散。参加・編集用の状態を消去し、期限内の成果と再試行だけ残す。

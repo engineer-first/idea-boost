@@ -10,6 +10,7 @@ import {
   type CompletedBoardResponse,
   CompletedBoardResponseSchema,
   type CompletedRoom,
+  CompletedRoomDeletedSchema,
   CompletedRoomSchema,
   type CompletedSceneKind,
 } from "@/contracts/completed-rooms";
@@ -34,6 +35,7 @@ export function CompletedRoomDetail({
   const [room, setRoom] = useState<CompletedRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletedAt, setDeletedAt] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] =
     useState<CompletedSceneKind>("problem-grouping");
@@ -48,6 +50,7 @@ export function CompletedRoomDetail({
     detailController.current = request;
     setLoading(true);
     setError(null);
+    setDeletedAt(null);
     setRoom(null);
     setScene(null);
     try {
@@ -55,6 +58,15 @@ export function CompletedRoomDetail({
         `/api/completed-rooms/${encodeURIComponent(roomId)}`,
         { cache: "no-store", signal: request.signal },
       );
+      if (response.status === 410) {
+        const deleted = CompletedRoomDeletedSchema.safeParse(
+          await response.json().catch(() => null),
+        );
+        if (deleted.success) {
+          if (!request.signal.aborted) setDeletedAt(deleted.data.deletedAt);
+          return;
+        }
+      }
       if (!response.ok)
         throw new Error(
           response.status === 404
@@ -94,6 +106,16 @@ export function CompletedRoomDetail({
           { cache: "no-store", signal: request.signal },
         );
         if (request.signal.aborted) return;
+        if (response.status === 410) {
+          const deleted = CompletedRoomDeletedSchema.safeParse(
+            await response.json().catch(() => null),
+          );
+          if (deleted.success && !request.signal.aborted) {
+            setRoom(null);
+            setDeletedAt(deleted.data.deletedAt);
+            return;
+          }
+        }
         if (!response.ok) {
           if (response.status === 401 || response.status === 404) {
             setRoom(null);
@@ -143,6 +165,7 @@ export function CompletedRoomDetail({
       accountLink={accountLink}
       loading={loading}
       error={error}
+      deletedAt={deletedAt}
       expanded={expanded}
       selected={selected}
       scene={scene}

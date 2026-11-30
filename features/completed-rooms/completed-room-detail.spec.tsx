@@ -27,6 +27,77 @@ it.each([401, 404])(
     expect(alert).not.toHaveTextContent(/ログイン|Google|アカウント/);
   },
 );
+it("管理者が消した成果は、消したことと日付を出し、再取得を出さない", async () => {
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            error: "この成果は、管理者が削除しました。",
+            reason: "deleted_by_admin",
+            // 2026-12-01 10:00 JST
+            deletedAt: Date.UTC(2026, 11, 1, 1),
+          },
+          { status: 410 },
+        ),
+      ),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "この成果は、管理者が削除しました（2026年12月1日）。",
+  );
+  expect(
+    screen.queryByRole("button", { name: "再取得" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "過去の成果の一覧へ" }),
+  ).toBeInTheDocument();
+});
+it("場面を開いたときに管理者が消していたら、本文を隠して消したことを出す", async () => {
+  const room = completedRoomFixture();
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(room))
+        .mockResolvedValueOnce(
+          Response.json(
+            {
+              error: "この成果は、管理者が削除しました。",
+              reason: "deleted_by_admin",
+              deletedAt: Date.UTC(2026, 11, 1, 1),
+            },
+            { status: 410 },
+          ),
+        ),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={room.roomId} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "検討の経緯を見る" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "この成果は、管理者が削除しました（2026年12月1日）。",
+  );
+  expect(screen.queryByText(room.idea)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "再取得" }),
+  ).not.toBeInTheDocument();
+});
+it("404 のときは今までどおり再取得を出す", async () => {
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
+  await screen.findByRole("alert");
+  expect(screen.getByRole("button", { name: "再取得" })).toBeInTheDocument();
+});
 it.each([401, 404])(
   "場面の%sは本文と出力を隠し同じ説明を表示する",
   async (status) => {

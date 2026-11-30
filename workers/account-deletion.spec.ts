@@ -139,6 +139,11 @@ describe("本人による退会", () => {
     )
       .bind(user.sub, PERMISSIONS.readSharedOutcomes)
       .run();
+    await env.DB.prepare(
+      "INSERT INTO completed_room_deletion_notices(user_id,room_id,deleted_at,expires_at) VALUES(?,?,?,?)",
+    )
+      .bind(user.sub, crypto.randomUUID(), Date.now(), Date.now() + 60_000)
+      .run();
     const completed = await createRoomAs(other);
     await joinRoomAs(user, completed.inviteCode);
     await publish(completed.roomId, other.sub);
@@ -161,7 +166,11 @@ describe("本人による退会", () => {
       display_name: null,
     });
     expect(row?.deleted_at).toEqual(expect.any(Number));
-    for (const table of ["user_permissions", "completed_room_viewers"])
+    for (const table of [
+      "user_permissions",
+      "completed_room_viewers",
+      "completed_room_deletion_notices",
+    ])
       expect(
         await env.DB.prepare(`SELECT 1 FROM ${table} WHERE user_id=?`)
           .bind(user.sub)

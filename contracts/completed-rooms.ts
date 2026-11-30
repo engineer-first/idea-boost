@@ -82,6 +82,15 @@ export const CompletedBoardResponseSchema = z.object({
 export type CompletedBoardResponse = z.infer<
   typeof CompletedBoardResponseSchema
 >;
+// 管理者が消した完了ルームを、閲覧できた本人が開いたときの応答（410）。
+// 消した日時だけを返し、消した人・本文は返さない。閲覧できなかった人には 404 のまま。
+export const COMPLETED_ROOM_DELETED_REASON = "deleted_by_admin";
+export const CompletedRoomDeletedSchema = z.strictObject({
+  error: z.string(),
+  reason: z.literal(COMPLETED_ROOM_DELETED_REASON),
+  deletedAt: z.number(),
+});
+export type CompletedRoomDeleted = z.infer<typeof CompletedRoomDeletedSchema>;
 export const CompletedRoomsCursorSchema = z.object({
   completedAt: z.int().nonnegative(),
   roomId: z.guid(),

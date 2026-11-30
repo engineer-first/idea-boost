@@ -17,6 +17,7 @@ function respond(body: unknown, status: number): Response {
 // DELETE /api/admin/rooms/:roomId/data — 運営の即時削除。
 // 進行中のルームは参加者を切断して作業中のデータごと消し、共有成果・進行記録・
 // 完了ルーム・招待コードを消す。消したことは data_deletion_records に残る（本文なし）。
+// 完了ルームを見返せた人には completed_room_deletion_notices に印を残し、開いたときに伝える。
 // 運営の管理者資格（shared_outcomes:manage_access。画面からは付け外しできず CLI で運用する）を
 // 持つ人だけが使える。冪等。
 export async function handleRoomDataDeletion(
@@ -46,8 +47,20 @@ export async function handleRoomDataDeletion(
     .first();
   // D1 に何も無ければ消し終えている（解散済み・期限切れ・削除済み）。DO を新しく作らない。
   if (known) {
-    await namedDurableObject(env.ROOM_DO, roomId).purgeRoomData(session.sub);
+    const viewers = await namedDurableObject(env.ROOM_DO, roomId).purgeRoomData(
+      session.sub,
+    );
+    const now = Date.now();
+    // 見返せた本人が開いたときに「管理者が削除した」と伝える印。元の期限まで持つ。
+    const notices = viewers
+      ? viewers.userIds.map((userId) =>
+          env.DB.prepare(
+            "INSERT INTO completed_room_deletion_notices(user_id,room_id,deleted_at,expires_at) VALUES(?,?,?,?) ON CONFLICT(user_id,room_id) DO NOTHING",
+          ).bind(userId, roomId, now, viewers.expiresAt),
+        )
+      : [];
     await env.DB.batch([
+      ...notices,
       env.DB.prepare("DELETE FROM completed_room_viewers WHERE room_id=?").bind(
         roomId,
       ),

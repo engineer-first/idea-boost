@@ -157,6 +157,21 @@ export class CompletedRoomStorage {
       decisions: JSON.parse(row.decisions_json) as CompletedRoom["decisions"],
     };
   }
+  /** 今見返せる人と見返しの期限。運営の即時削除で、消したことを本人に伝える印に使う。 */
+  liveViewers(): { userIds: string[]; expiresAt: number } | null {
+    const row = readCompletion(this.sql);
+    if (
+      !row ||
+      row.deleted ||
+      row.expires_at <= Date.now() ||
+      !row.viewers_json
+    )
+      return null;
+    return {
+      userIds: JSON.parse(row.viewers_json) as string[],
+      expiresAt: row.expires_at,
+    };
+  }
   private authorized(userId: string): CompletionRow | null {
     const row = readCompletion(this.sql);
     if (
