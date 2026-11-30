@@ -854,7 +854,7 @@ export function RoomBoardHeader({
                                 : undefined
                             }
                           />
-                          <span className="min-w-0 flex-1 truncate text-base">
+                          <span className="min-w-0 flex-1 break-words text-base">
                             {member.name}
                           </span>
                           {member.userId === currentUserId &&
@@ -872,7 +872,7 @@ export function RoomBoardHeader({
                             </span>
                           ) : null}
                           {member.userId === currentUserId ? (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="shrink-0 text-xs text-muted-foreground">
                               {t("you")}
                             </span>
                           ) : null}
@@ -1077,7 +1077,7 @@ export function RoomBoardHeader({
                             : undefined
                         }
                       />
-                      <span className="min-w-0 flex-1 truncate text-base font-medium">
+                      <span className="min-w-0 flex-1 break-words text-base font-medium">
                         {currentMember.name}
                       </span>
                       {onEditSelf && !outcomePublished ? (

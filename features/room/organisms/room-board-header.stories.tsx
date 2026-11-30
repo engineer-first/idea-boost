@@ -433,6 +433,41 @@ export const ShareMenu: Story = {
   },
 };
 
+// 表示名は上限15文字。参加者一覧とルームメニューで、上限の名前を最後まで読める。
+const LONG_NAME_MEMBERS = buildMembers(3, ME).map((member, index) => ({
+  ...member,
+  name:
+    ["ながいなまえのオーナーさんです", "ながいなまえのメンバーさんです"][
+      index
+    ] ?? member.name,
+}));
+
+export const LongNamesParticipants: Story = {
+  args: { members: LONG_NAME_MEMBERS, onEditSelf: fn() },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: /参加者 3人/ }),
+    );
+    await expect(
+      within(document.body).getByText("ながいなまえのメンバーさんです"),
+    ).toBeVisible();
+  },
+};
+
+export const LongNameMenu: Story = {
+  args: { members: LONG_NAME_MEMBERS, onEditSelf: fn() },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: "ルームメニューを開く",
+      }),
+    );
+    await expect(
+      within(document.body).getByText("ながいなまえのオーナーさんです"),
+    ).toBeVisible();
+  },
+};
+
 export const ShareInvite: Story = {
   play: async (context) => {
     await ShareMenu.play?.(context);
