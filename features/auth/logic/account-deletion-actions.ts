@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import {
   type AccountDeletionInput,
   AccountDeletionResultSchema,
@@ -34,8 +33,9 @@ export async function deleteAccount(
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && AccountDeletionResultSchema.safeParse(body).success) {
+      // ページを再検証すると未ログインとしてログイン画面へ移り、完了を伝えられない。
+      // 完了の画面からトップへ移るときに、ヘッダーも未ログインに戻る。
       await clearSessionCookie();
-      revalidatePath("/", "layout");
       return { ok: true };
     }
     const error =

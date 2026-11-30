@@ -45,12 +45,13 @@ export function AccountDeletionView({
           <p role="status" className="leading-relaxed">
             ご利用ありがとうございました。この端末のログインも消しました。
           </p>
-          <Link
+          {/* 画面全体を読み直し、ヘッダーなどのログイン表示を消す。 */}
+          <a
             href="/"
             className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
           >
             トップへ
-          </Link>
+          </a>
         </section>
       </main>
     );

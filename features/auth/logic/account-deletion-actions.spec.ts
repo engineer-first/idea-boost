@@ -36,6 +36,8 @@ describe("deleteAccount", () => {
       }),
     );
     expect(mocks.clearSessionCookie).toHaveBeenCalled();
+    // 再検証すると完了の画面を出す前にログイン画面へ移ってしまう。
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("ログイン中の本人が変わっていたらAPIを呼ばずに再読み込みを案内する", async () => {
