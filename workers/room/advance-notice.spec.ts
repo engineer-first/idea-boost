@@ -494,6 +494,36 @@ describe("次のステップへ進む前の予告", () => {
   });
 });
 
+// 完成台帳 C04：各フェーズの個人ワークで、ホストでない人も「次のステップへ」を押せ、5秒の予告で進む。
+describe("個人ワークの「次のステップへ」", () => {
+  it.each([1, 2, 3] as const)(
+    "%i-1 でホストでない参加者の phase:next は全員へ5秒の予告を出し、止めなければ共有へ進む",
+    async (phase) => {
+      const roomId = await setup(step(phase, 1));
+      const [a, b] = await connectBoth(roomId);
+      try {
+        await sendNext(b, roomId);
+        for (const socket of [a, b]) {
+          const message = await untilType(socket, "phase:notice");
+          expect(message.notice).toMatchObject({
+            trigger: "member",
+            initiatorUserId: member.sub,
+            durationMs: 5_000,
+          });
+        }
+        expect(await phaseOf(roomId)).toEqual(step(phase, 1));
+        await elapseAdvanceNoticeForTest(roomId);
+        expect((await untilType(a, "phase:updated")).phase).toEqual(
+          step(phase, 2),
+        );
+      } finally {
+        a.close();
+        b.close();
+      }
+    },
+  );
+});
+
 describe("投票がそろった時の予告", () => {
   it("最後の1票で全員が票を使い切ると、押した人のいない votes の予告を自動で出す", async () => {
     const roomId = await setup(step(1, 4));
@@ -690,6 +720,29 @@ describe("時間切れの予告", () => {
       b.close();
     }
   });
+
+  it.each([1, 2, 3] as const)(
+    "%i-1 の時間切れは10秒の予告を出し、時間が過ぎると共有へ進む",
+    async (phase) => {
+      const roomId = await setup(step(phase, 1));
+      const [a, b] = await connectBoth(roomId);
+      try {
+        await expireTimer(roomId);
+        const started = await untilType(b, "phase:notice");
+        expect(started.notice).toMatchObject({
+          trigger: "timer",
+          durationMs: 10_000,
+        });
+        await elapseAdvanceNoticeForTest(roomId);
+        expect((await untilType(b, "phase:updated")).phase).toEqual(
+          step(phase, 2),
+        );
+      } finally {
+        a.close();
+        b.close();
+      }
+    },
+  );
 
   it("timer の予告中の timer:extend は extended で予告を取り消し、1分の計時を始める", async () => {
     const roomId = await setup();

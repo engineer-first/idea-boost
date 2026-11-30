@@ -63,9 +63,9 @@
         "誰でも「次のステップへ」を押せ、全員に5秒の予告が出て「まって！」で止められなければ進む。時間切れは10秒の予告で進み、1回だけ1分延長できる"
       ],
       "journey": "J2",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop ec20e8ca）。1文目：workers/room/full-sprint.spec の完走テストで 1-1・2-1・3-1 に2人が private 付箋を作り、features/room/organisms/room-board-header.spec「1-1以外は進め方ガイドを表示せず、規定時間で自動開始する」、tests/browser/private-writing.spec「本文の${key}で一枚追加し、応答後の本文へ連続して書ける」（今回は未実行）。dev:verify（1280px・Owner と Member）で 1-1・2-1・3-1 とも入るとタイマーが自動で動き（3分・3分・5分）、Member が Enter で3枚続けて追加でき入力欄にフォーカスが残った。2文目：workers/visibility.spec「private: 他のメンバーは付箋を見られない」、workers/room-protocol.spec「作成者だけにprivate付箋を配信し、公開後に全メンバーへ配信する」。dev:verify で Member の3枚は3ステップとも Owner の画面にも Owner が受けた WebSocket にも現れなかった。3文目：workers/room/advance-notice.spec「%i-1 でホストでない参加者の phase:next は全員へ5秒の予告を出し…」「押した人以外の phase:hold は予告を取り消し…」「%i-1 の時間切れは10秒の予告を出し…」「timer の予告中の timer:extend は extended で予告を取り消し…」、workers/room/timer-progress.spec「終了後の1分延長を保存し、再度の時間切れ後は延長を拒否する」。dev:verify で Member が押すと2人に5秒の予告が出て、Owner の「まって！」で止まり6秒後も同じステップ、もう一度押して止めなければ共有へ進んだ（3ステップとも）。1-1 の時間切れで2人に10秒の予告（「まって！」なし）が出て、Member の「＋1分」で1分の計時に戻り、次の時間切れでは「延長は使いました。このまま進みます。」と出て延長できずに共有へ進んだ。本番は未確認で production は unknown。"
     },
     {
       "id": "C05",
