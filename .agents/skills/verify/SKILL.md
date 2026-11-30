@@ -31,8 +31,8 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
 - Orca 内蔵ブラウザで IdeaBoost を試すときは、周回ごとに使い捨てのプロファイルを `--scope isolated` で作り、そのタブだけを操作する。3人で歩く旅は3人それぞれに1つ作る。`--scope imported` は既存のログインを持ち込むので使わない。
 
   ```sh
-  orca tab profile list --json                                                       # 前の周回が残した ib-verify-* があれば delete で消す
-  orca tab profile create --label ib-verify-<周回名>-<人> --scope isolated --json   # result.profile.id を控える
+  orca tab profile list --json                                                       # 自分のループ名の ib-verify-<ループ名>-* で前の周回が残したものだけを消す（ほかのループが使用中のものは消さない）
+  orca tab profile create --label ib-verify-<ループ名>-<日時>-<人> --scope isolated --json   # result.profile.id を控える
   orca tab create --profile <id> --url http://localhost:<port>/login --json          # result.browserPageId を控え、以後は --page で操作
   orca tab close --page <page id> --json                                             # 終わったらタブを閉じ
   orca tab profile delete --profile <id> --json                                      # プロファイルも消す
