@@ -1032,6 +1032,8 @@
     "audience": "Audience: {value}",
     "situation": "Situation: {value}",
     "truncated": "Some activity has been omitted because there is too much to display.",
+    "teamDecided": "What the team decided",
+    "aiProposal": "AI suggestion",
     "notDoneByReading": "Reading the steps does not mean the research has been completed.",
     "sourceDetails": "About this proposal",
     "sourceDescription": "This uses the selected challenge, question, idea, and saved shared notes. Private notes are excluded. It does not contain actual research findings.",

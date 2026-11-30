@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -120,6 +120,12 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
         },
       ]
     : questions;
+  // チームで決めたこと（確定した課題・問い・採用案）。共有付箋は scene を持つので含めない。
+  const decisions = (shared?.sources ?? []).filter(
+    (source) => source.scene === null && source.id.startsWith("decision-"),
+  );
+  const decidedHeadingId = useId();
+  const proposalHeadingId = useId();
   const index = plan ? Math.min(step, plan.steps.length - 1) : 0;
   const current = plan?.steps[index];
   const candidates = [
@@ -360,97 +366,137 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               )}
               {plan && current && !editing && (
                 <>
-                  <div className={styles.method}>
-                    <span className={styles.methodLabel}>
-                      {messages("method")}
-                    </span>
-                    <h3>{plan.method}</h3>
-                    <details className={styles.methodReason}>
-                      <summary>{messages("methodReason")}</summary>
-                      <p>{plan.reason}</p>
-                    </details>
-                  </div>
-                  <article
-                    key={index}
-                    aria-label={messages("stepsAria")}
-                    className={styles.stepPane}
-                  >
-                    <div className={styles.stepProgress}>
-                      <p role="status" className={styles.stepProgressText}>
-                        {messages("stepCounter", {
-                          current: index + 1,
-                          total: plan.steps.length,
-                        })}
-                      </p>
-                      <div
-                        role="progressbar"
-                        aria-label={messages("progressAria")}
-                        aria-valuemin={0}
-                        aria-valuemax={plan.steps.length}
-                        aria-valuenow={index + 1}
-                        className={styles.stepMeter}
-                      >
-                        <span
-                          className={styles.stepMeterFill}
-                          style={{
-                            width: `${((index + 1) / plan.steps.length) * 100}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <h4
-                      ref={stepRef}
-                      tabIndex={-1}
-                      className={styles.stepTitle}
+                  {decisions.length > 0 && (
+                    <section
+                      aria-labelledby={decidedHeadingId}
+                      className={styles.teamDecided}
                     >
-                      {current.title}
-                    </h4>
-                    <div className={styles.stepContent}>
-                      <div className={styles.stepAction}>
-                        <span>{messages("toDo")}</span>
-                        <p>{current.action}</p>
-                      </div>
-                      <div className={styles.stepFocus}>
-                        <div className={styles.stepFocusItem}>
-                          <p className={styles.stepFocusLabel}>
-                            <MessageCircle aria-hidden="true" />{" "}
-                            {messages("askTry")}
-                          </p>
-                          <p>{current.task}</p>
-                        </div>
-                        <div className={styles.stepFocusItem}>
-                          <p className={styles.stepFocusLabel}>
-                            <Eye aria-hidden="true" /> {messages("observe")}
-                          </p>
-                          <p>{current.observe}</p>
-                        </div>
-                      </div>
-                      {index === plan.steps.length - 1 && (
-                        <div className={styles.synthesis}>
-                          <span>{messages("nextDecision")}</span>
-                          <p>{plan.synthesis}</p>
-                        </div>
-                      )}
-                    </div>
-                    <div className={styles.stepActions}>
-                      <Button
-                        variant="outline"
-                        onClick={() => props.onStep(index - 1)}
-                        disabled={index === 0}
+                      <h3
+                        id={decidedHeadingId}
+                        className={styles.originHeading}
                       >
-                        {messages("previous")}
-                      </Button>
-                      {index < plan.steps.length - 1 ? (
-                        <Button onClick={() => props.onStep(index + 1)}>
-                          {messages("next")} <ArrowRight aria-hidden="true" />
-                        </Button>
-                      ) : (
-                        <Button onClick={() => props.onOpen("artifact")}>
-                          {messages("chooseArtifact")}
-                        </Button>
-                      )}
+                        <Users
+                          aria-hidden="true"
+                          className={styles.originIcon}
+                        />{" "}
+                        {messages("teamDecided")}
+                      </h3>
+                      <dl className={styles.teamDecidedList}>
+                        {decisions.map((decision) => (
+                          <div key={decision.id}>
+                            <dt>{decision.label}</dt>
+                            <dd>{decision.content}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  )}
+                  <section
+                    aria-labelledby={proposalHeadingId}
+                    className={styles.aiProposal}
+                  >
+                    <h3 id={proposalHeadingId} className={styles.originHeading}>
+                      <Sparkles
+                        aria-hidden="true"
+                        className={styles.originIcon}
+                      />{" "}
+                      {messages("aiProposal")}
+                    </h3>
+                    <div className={styles.method}>
+                      <span className={styles.methodLabel}>
+                        {messages("method")}
+                      </span>
+                      <h4>{plan.method}</h4>
+                      <details className={styles.methodReason}>
+                        <summary>{messages("methodReason")}</summary>
+                        <p>{plan.reason}</p>
+                      </details>
                     </div>
-                  </article>
+                    <article
+                      key={index}
+                      aria-label={messages("stepsAria")}
+                      className={styles.stepPane}
+                    >
+                      <div className={styles.stepProgress}>
+                        <p role="status" className={styles.stepProgressText}>
+                          {messages("stepCounter", {
+                            current: index + 1,
+                            total: plan.steps.length,
+                          })}
+                        </p>
+                        <div
+                          role="progressbar"
+                          aria-label={messages("progressAria")}
+                          aria-valuemin={0}
+                          aria-valuemax={plan.steps.length}
+                          aria-valuenow={index + 1}
+                          className={styles.stepMeter}
+                        >
+                          <span
+                            className={styles.stepMeterFill}
+                            style={{
+                              width: `${((index + 1) / plan.steps.length) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <h4
+                        ref={stepRef}
+                        tabIndex={-1}
+                        className={styles.stepTitle}
+                      >
+                        {current.title}
+                      </h4>
+                      <div className={styles.stepContent}>
+                        <div className={styles.stepAction}>
+                          <span>{messages("toDo")}</span>
+                          <p>{current.action}</p>
+                        </div>
+                        <div className={styles.stepFocus}>
+                          <div className={styles.stepFocusItem}>
+                            <p className={styles.stepFocusLabel}>
+                              <MessageCircle aria-hidden="true" />{" "}
+                              {messages("askTry")}
+                            </p>
+                            <p>{current.task}</p>
+                          </div>
+                          <div className={styles.stepFocusItem}>
+                            <p className={styles.stepFocusLabel}>
+                              <Eye aria-hidden="true" /> {messages("observe")}
+                            </p>
+                            <p>{current.observe}</p>
+                          </div>
+                        </div>
+                        {index === plan.steps.length - 1 && (
+                          <div className={styles.synthesis}>
+                            <span>{messages("nextDecision")}</span>
+                            <p>{plan.synthesis}</p>
+                            <p className={styles.notDone}>
+                              {messages("notDoneByReading")}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      <div className={styles.stepActions}>
+                        <Button
+                          variant="outline"
+                          onClick={() => props.onStep(index - 1)}
+                          disabled={index === 0}
+                        >
+                          {messages("previous")}
+                        </Button>
+                        {index < plan.steps.length - 1 ? (
+                          <Button onClick={() => props.onStep(index + 1)}>
+                            {messages("next")} <ArrowRight aria-hidden="true" />
+                          </Button>
+                        ) : (
+                          <Button onClick={() => props.onOpen("artifact")}>
+                            {messages("chooseArtifact")}
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  </section>
                   <Button
                     variant="ghost"
                     onClick={props.onEdit}
