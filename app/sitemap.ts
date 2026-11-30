@@ -9,9 +9,10 @@ import {
   SITE_ORIGIN,
 } from "@/features/landing";
 import type { AppLocale } from "@/lib/i18n/locale";
+import { SECURITY_UPDATED_AT } from "./security/security-content";
 import { TERMS_UPDATED_AT } from "./terms/terms-updated-at";
 
-// 検索に出すのは LP と解説ページ（#993）と利用規約。各言語の LP と解説を、互いの言語版つきで載せる。
+// 検索に出すのは LP と解説ページ（#993）と利用規約とセキュリティ。各言語の LP と解説を、互いの言語版つきで載せる。
 // 利用規約は導入を検討する企業が探して読むため載せる。日本語だけなので言語版は付けない。
 export default function sitemap(): MetadataRoute.Sitemap {
   const languages = landingLanguageAlternates();
@@ -52,6 +53,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: TERMS_UPDATED_AT,
       changeFrequency: "yearly",
       priority: 0.3,
+    },
+    // 導入を検討する企業が「データの保存先」などを探して読むため載せる。日本語だけ。
+    {
+      url: `${SITE_ORIGIN}/security`,
+      lastModified: SECURITY_UPDATED_AT,
+      changeFrequency: "monthly",
+      priority: 0.5,
     },
   ];
   return [...landing, ...guides("ja"), ...guides("en"), ...terms];

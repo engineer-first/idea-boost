@@ -104,10 +104,17 @@ export function TermsView() {
           <p className="leading-relaxed">
             本サービスは、Cloudflare, Inc.（米国）のサービス（Cloudflare
             Workers・Durable Objects・D1・Workers
-            AI）の上で動いています。ログインの情報、ルームの内容、共有成果、意見は、Cloudflareの設備に保存し、処理します。保存する国・地域は指定していないため、日本国内に限らず、どの国のデータセンターに保存されるかを特定できません。完了したルームで利用者が調査の手順や依頼文を作るボタンを押したときは、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答をCloudflareのWorkers
+            AI）の上で動いています。ログインの情報、ルームの内容、共有成果、意見は、Cloudflareの設備に保存し、処理します。新しく作るルームは日本に近い地域に置くようCloudflareに希望を渡していますが、保存する国・地域を保証する指定ではないため、日本国内に限らず、どの国のデータセンターに保存されるかを特定できません。完了したルームで利用者が調査の手順や依頼文を作るボタンを押したときは、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答をCloudflareのWorkers
             AIで処理し、作られた手順や依頼文をルームの記録として保存します。前条の計測の記録は、PostHog,
             Inc.の米国のサーバーに保存します。問い合わせ窓口のGoogleフォームに書いた内容は、Google
             LLC（米国）のサービスに保存します。
+          </p>
+          <p className="leading-relaxed">
+            保存先・暗号化・委託先の詳しい内容は「
+            <Link href="/security" className="underline underline-offset-4">
+              セキュリティとデータの扱い
+            </Link>
+            」に書いています。
           </p>
           <p className="leading-relaxed">
             米国には、日本の個人情報保護法に当たる包括的な連邦法はなく、州の法律と分野ごとの法律で個人情報を保護しています。

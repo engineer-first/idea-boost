@@ -100,7 +100,11 @@ export function PrivacyView() {
             <Link href="/terms" className="underline underline-offset-4">
               利用規約
             </Link>
-            に書いています。
+            に書いています。保存先・暗号化・委託先・企業向けの選択肢は「
+            <Link href="/security" className="underline underline-offset-4">
+              セキュリティとデータの扱い
+            </Link>
+            」にまとめています。
           </p>
         </section>
         <Link

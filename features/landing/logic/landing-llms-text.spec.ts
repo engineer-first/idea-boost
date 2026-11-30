@@ -31,11 +31,12 @@ describe("llms.txt", () => {
     }
   });
 
-  it("日本語と英語の LP、保存とプライバシー、利用規約へのリンクを示す", () => {
+  it("日本語と英語の LP、保存とプライバシー、利用規約、セキュリティとデータの扱いへのリンクを示す", () => {
     expect(text).toContain("](https://ideaboost.dev/): ");
     expect(text).toContain("](https://ideaboost.dev/en): ");
     expect(text).toContain("](https://ideaboost.dev/privacy): ");
     expect(text).toContain("](https://ideaboost.dev/terms): ");
+    expect(text).toContain("](https://ideaboost.dev/security): ");
   });
 
   it("解説ページへのリンクを示す", () => {

@@ -58,3 +58,9 @@ it("利用規約を載せる", () => {
     "https://ideaboost.dev/terms",
   );
 });
+
+it("セキュリティとデータの扱いを載せる", () => {
+  expect(sitemap().map((entry) => entry.url)).toContain(
+    "https://ideaboost.dev/security",
+  );
+});

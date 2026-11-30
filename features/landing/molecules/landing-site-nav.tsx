@@ -34,6 +34,11 @@ export function LandingSiteNav({ locale }: { locale: AppLocale }) {
           </Link>
         </li>
         <li>
+          <Link href="/security" className={landingLinkClass}>
+            {copy.security}
+          </Link>
+        </li>
+        <li>
           <a
             href={LANDING_CONTACT_URL}
             target="_blank"
