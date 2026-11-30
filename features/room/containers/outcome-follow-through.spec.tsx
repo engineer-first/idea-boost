@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   emptyFollowThroughResponseFixture,
@@ -54,7 +60,7 @@ it("次の一歩が無いと責めずに分かる表示を出し、誰・いつ�
   });
   fireEvent.click(screen.getByRole("button", { name: "一歩を足す" }));
   expect(
-    await screen.findByText("12月7日(月)になったら、山田さんが5人に聞く"),
+    await screen.findByText("12月7日(月)になったら、山田が5人に聞く"),
   ).toBeVisible();
   expect(bodyOf(fetch.mock.calls[1])).toMatchObject({
     section: "steps",
@@ -77,11 +83,17 @@ it("次の一歩が無いと責めずに分かる表示を出し、誰・いつ�
   ).not.toContain("5人に聞く");
 });
 
-it("ほかの人が別のカードを保存していたら、最新の版で1回だけ保存し直す", async () => {
+it("ほかの人が一歩を足していても、自分の変更を最新の一覧に当て直して両方残す", async () => {
   const current = followThroughResponseFixture({ revision: 3 });
+  const [first, second] = current.plan.steps;
+  const added = {
+    ...second,
+    id: "9d3a1c2b-7e6f-4a5b-8c9d-0e1f2a3b4c5d",
+    owner: "鈴木",
+  };
   const latest = followThroughResponseFixture({
     revision: 4,
-    plan: { ...current.plan, checkIn: { date: null, spreadTo: "学生課" } },
+    plan: { ...current.plan, steps: [first, second, added] },
   });
   const fetch = vi
     .fn()
@@ -89,21 +101,71 @@ it("ほかの人が別のカードを保存していたら、最新の版で1回
     .mockResolvedValueOnce(
       Response.json({ error: "conflict", latest }, { status: 409 }),
     )
-    .mockImplementation(async () => Response.json({ ...latest, revision: 5 }));
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...latest,
+        revision: 5,
+        plan: { ...latest.plan, steps: JSON.parse(init.body as string).value },
+      }),
+    );
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeFollowThrough roomId="room" />);
-  fireEvent.click(
-    (await screen.findAllByRole("radio", { name: "やった" }))[0] as HTMLElement,
-  );
+  const group = await screen.findByRole("group", {
+    name: `「${first.action}」の進み具合`,
+  });
+  const done = within(group).getByRole("button", { name: "やった" });
+  done.focus();
+  fireEvent.click(done);
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
-  expect(bodyOf(fetch.mock.calls[1]).revision).toBe(3);
-  expect(bodyOf(fetch.mock.calls[2]).revision).toBe(4);
+  expect(bodyOf(fetch.mock.calls[1])).toMatchObject({ revision: 3 });
+  expect(bodyOf(fetch.mock.calls[2])).toMatchObject({
+    revision: 4,
+    value: [{ ...first, status: "done" }, second, added],
+  });
+  expect(await screen.findByText(/鈴木が/)).toBeVisible();
+  expect(done).toHaveAttribute("aria-pressed", "true");
+  expect(done).toHaveFocus();
   expect(captureAnalyticsEvent).toHaveBeenCalledWith("next_step_saved", {
     section: "steps",
   });
 });
 
-it("同じカードが先に保存されていたら上書きせず、最新を見せて知らせる", async () => {
+it("一歩を足す欄は、ほかの人と重なっても入力を残して足す", async () => {
+  const empty = emptyFollowThroughResponseFixture();
+  const others = followThroughResponseFixture({ revision: 1 }).plan.steps;
+  const latest = {
+    ...empty,
+    revision: 1,
+    plan: { ...empty.plan, steps: others },
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(empty))
+    .mockResolvedValueOnce(
+      Response.json({ error: "conflict", latest }, { status: 409 }),
+    )
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...latest,
+        revision: 2,
+        plan: { ...latest.plan, steps: JSON.parse(init.body as string).value },
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  fireEvent.change(await screen.findByLabelText("誰が"), {
+    target: { value: "田中" },
+  });
+  fireEvent.change(screen.getByLabelText("何をする"), {
+    target: { value: "紙で試す" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "一歩を足す" }));
+  expect(await screen.findByText(/田中が紙で試す/)).toBeVisible();
+  expect(bodyOf(fetch.mock.calls[2]).value).toHaveLength(3);
+  expect(screen.getByLabelText("誰が")).toHaveValue("");
+});
+
+it("同じカードが先に保存されていたら上書きせず、書きかけを残してカードの近くで知らせる", async () => {
   const current = followThroughResponseFixture({ revision: 3 });
   const latest = followThroughResponseFixture({
     revision: 4,
@@ -123,14 +185,86 @@ it("同じカードが先に保存されていたら上書きせず、最新を�
   fireEvent.change(await screen.findByLabelText("合格ライン"), {
     target: { value: "5人中4人" },
   });
-  fireEvent.click(
-    screen.getAllByRole("button", { name: "保存する" })[1] as HTMLElement,
-  );
+  const card = screen.getByRole("region", { name: "テストカード" });
+  fireEvent.click(within(card).getByRole("button", { name: "保存する" }));
   expect(
-    await screen.findByText(/ほかの参加者が同じカードを先に保存しました/),
+    await within(card).findByText(/ほかの参加者がこのカードを先に保存しました/),
   ).toBeVisible();
-  expect(screen.getByLabelText("合格ライン")).toHaveValue("10人中7人");
+  expect(screen.getByLabelText("合格ライン")).toHaveValue("5人中4人");
   expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(
+    within(card).getByRole("button", { name: "最新の内容にする" }),
+  );
+  expect(screen.getByLabelText("合格ライン")).toHaveValue("10人中7人");
+});
+
+it("自分が別のカードを保存して最新を受け取っても、書きかけのカードは消さずに知らせる", async () => {
+  const current = followThroughResponseFixture({ revision: 3 });
+  const othersLearning = {
+    observation: "Bさんの観察",
+    insight: "",
+    decision: null,
+  };
+  const latest = followThroughResponseFixture({
+    revision: 4,
+    plan: { ...current.plan, learning: othersLearning },
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(current))
+    .mockResolvedValueOnce(
+      Response.json({ error: "conflict", latest }, { status: 409 }),
+    )
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...latest,
+        revision: 5,
+        plan: {
+          ...latest.plan,
+          testCard: JSON.parse(init.body as string).value,
+        },
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  fireEvent.change(
+    await screen.findByLabelText("観察（実際に見たこと・聞いたこと）"),
+    { target: { value: "Aさんの書きかけ" } },
+  );
+  fireEvent.change(screen.getByLabelText("合格ライン"), {
+    target: { value: "5人中4人" },
+  });
+  const testCard = screen.getByRole("region", { name: "テストカード" });
+  const save = within(testCard).getByRole("button", { name: "保存する" });
+  save.focus();
+  fireEvent.click(save);
+  expect(await within(testCard).findByText("保存しました")).toBeVisible();
+  expect(save).toHaveFocus();
+  expect(
+    screen.getByLabelText("観察（実際に見たこと・聞いたこと）"),
+  ).toHaveValue("Aさんの書きかけ");
+  expect(
+    within(screen.getByRole("region", { name: "学びカード" })).getByText(
+      /ほかの参加者がこのカードを先に保存しました/,
+    ),
+  ).toBeVisible();
+});
+
+it("保存に失敗したら、そのカードの近くで知らせ、書きかけを残す", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(followThroughResponseFixture()))
+    .mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const input = await screen.findByLabelText("この作品を誰に広げたいか");
+  fireEvent.change(input, { target: { value: "学生課" } });
+  const card = screen.getByRole("region", { name: "1 週間後チェックイン" });
+  fireEvent.click(within(card).getByRole("button", { name: "保存する" }));
+  expect(await within(card).findByRole("alert")).toHaveTextContent(
+    "保存できませんでした",
+  );
+  expect(input).toHaveValue("学生課");
 });
 
 it("カレンダーのリンクから戻ったら知らせて数え、印をアドレスから外す", async () => {
@@ -153,7 +287,7 @@ it("読み込みに失敗したら再読み込みでやり直せる", async () =
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeFollowThrough roomId="room" />);
   fireEvent.click(await screen.findByRole("button", { name: "再読み込み" }));
-  expect(await screen.findByText(/山田さんが/)).toBeVisible();
+  expect(await screen.findByText(/山田が/)).toBeVisible();
 });
 
 it("戻るリンクをコピーできないときは、選んでコピーできる欄を出す", async () => {

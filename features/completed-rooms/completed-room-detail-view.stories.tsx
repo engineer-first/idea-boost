@@ -65,16 +65,16 @@ export const WithFollowThrough: Story = {
       <OutcomeFollowThroughView
         data={followThroughResponseFixture()}
         loading={false}
-        error={null}
-        notice={null}
+        loadError={null}
+        feedback={null}
         saving={null}
-        saved={null}
         returned={false}
         returnUrl="https://ideaboost.example/completed-rooms/room?checkin=1"
         defaultCheckInDate="2026-12-07"
         checkInCopy="idle"
         onRetry={fn()}
-        onSave={fn()}
+        onSave={async () => true}
+        onStepChange={async () => true}
         onDownloadIcs={fn()}
         onCopyLink={fn()}
       />

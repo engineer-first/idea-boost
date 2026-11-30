@@ -12,14 +12,17 @@ import {
 } from "@/contracts/outcome-follow-through";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
+  applyNextStepChange,
   buildCheckInIcs,
   CHECK_IN_RETURN_PARAM,
   checkInReturnPath,
   defaultCheckInDate,
+  type NextStepChange,
 } from "../logic/follow-through";
 import {
   type FollowThroughCopyStatus,
   type FollowThroughEdit,
+  type FollowThroughFeedback,
   OutcomeFollowThroughView,
 } from "../organisms/outcome-follow-through-view";
 
@@ -61,30 +64,41 @@ function consumeReturnMarker(): boolean {
   return true;
 }
 
+type Attempt =
+  | { kind: "saved"; value: FollowThroughResponse }
+  | { kind: "conflict"; latest: FollowThroughResponse };
+
 export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
   const t = useTranslations("app.followThrough");
   const [data, setData] = useState<FollowThroughResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<FollowThroughFeedback>(null);
   const [saving, setSaving] = useState<FollowThroughSection | null>(null);
-  const [saved, setSaved] = useState<FollowThroughSection | null>(null);
   const [returned, setReturned] = useState(false);
   const [copy, setCopy] = useState<FollowThroughCopyStatus>("idle");
   const [today] = useState(() => defaultCheckInDate());
   const controller = useRef<AbortController | null>(null);
+  // 状態の更新を待たずに二重の保存を止め、最新の値を読む。
+  const latest = useRef<FollowThroughResponse | null>(null);
+  const busy = useRef(false);
   const endpoint = `/api/completed-rooms/${encodeURIComponent(roomId)}/follow-through`;
   const returnUrl =
     typeof window === "undefined"
       ? checkInReturnPath(roomId)
       : new URL(checkInReturnPath(roomId), window.location.origin).toString();
 
+  const accept = useCallback((value: FollowThroughResponse) => {
+    latest.current = value;
+    setData(value);
+  }, []);
+
   const load = useCallback(async () => {
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const response = await fetch(endpoint, {
         cache: "no-store",
@@ -92,13 +106,13 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
       });
       if (!response.ok) throw new Error();
       const result = FollowThroughResponseSchema.parse(await response.json());
-      if (!request.signal.aborted) setData(result);
+      if (!request.signal.aborted) accept(result);
     } catch {
-      if (!request.signal.aborted) setError(t("loadError"));
+      if (!request.signal.aborted) setLoadError(t("loadError"));
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
-  }, [endpoint, t]);
+  }, [endpoint, t, accept]);
 
   useEffect(() => {
     void load();
@@ -114,57 +128,93 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
   async function post(
     edit: FollowThroughEdit,
     revision: number,
-  ): Promise<Response> {
-    return fetch(endpoint, {
+  ): Promise<Attempt> {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       body: JSON.stringify({ ...edit, revision }),
     });
+    if (response.status === 409)
+      return {
+        kind: "conflict",
+        latest: FollowThroughConflictSchema.parse(await response.json()).latest,
+      };
+    if (!response.ok) throw new Error();
+    return {
+      kind: "saved",
+      value: FollowThroughResponseSchema.parse(await response.json()),
+    };
   }
 
-  async function save(edit: FollowThroughEdit): Promise<boolean> {
-    if (!data || saving) return false;
-    const base = data;
-    setSaving(edit.section);
-    setSaved(null);
-    setError(null);
-    setNotice(null);
+  /**
+   * 1 枚のカードを保存する。build は最新の内容からそのカードの値を作る。
+   * 版が重なったら、retry が許す場合だけ最新の版で 1 回だけ作り直して保存する。
+   */
+  async function run(
+    section: FollowThroughSection,
+    build: (current: FollowThroughResponse) => FollowThroughEdit | null,
+    retry: (
+      base: FollowThroughResponse,
+      next: FollowThroughResponse,
+    ) => boolean,
+  ): Promise<boolean> {
+    const base = latest.current;
+    if (!base || busy.current) return false;
+    const first = build(base);
+    if (!first) return false;
+    busy.current = true;
+    setSaving(section);
+    setFeedback(null);
     try {
-      let response = await post(edit, base.revision);
-      if (response.status === 409) {
-        const { latest } = FollowThroughConflictSchema.parse(
-          await response.json(),
-        );
-        // ほかの人が別の欄を保存しただけなら、最新の版で 1 回だけ保存し直す。
-        if (sameSection(latest.plan, base.plan, edit.section)) {
-          response = await post(edit, latest.revision);
-        } else {
-          setData(latest);
-          setNotice(t("conflict"));
+      let attempt = await post(first, base.revision);
+      if (attempt.kind === "conflict") {
+        const next = attempt.latest;
+        const again = retry(base, next) ? build(next) : null;
+        if (!again) {
+          // 最新を見せる。書きかけはカードが残し、重なったことを知らせる。
+          accept(next);
           return false;
         }
-        if (response.status === 409) {
-          setData(
-            FollowThroughConflictSchema.parse(await response.json()).latest,
-          );
-          setNotice(t("conflict"));
+        attempt = await post(again, next.revision);
+        if (attempt.kind === "conflict") {
+          accept(attempt.latest);
+          setFeedback({ section, kind: "error" });
           return false;
         }
       }
-      if (!response.ok) throw new Error();
-      setData(FollowThroughResponseSchema.parse(await response.json()));
-      setSaved(edit.section);
-      void captureAnalyticsEvent(SAVE_EVENTS[edit.section], {
-        section: edit.section,
-      });
+      accept(attempt.value);
+      setFeedback({ section, kind: "saved" });
+      void captureAnalyticsEvent(SAVE_EVENTS[section], { section });
       return true;
     } catch {
-      setError(t("saveError"));
+      setFeedback({ section, kind: "error" });
       return false;
     } finally {
+      busy.current = false;
       setSaving(null);
     }
+  }
+
+  function save(edit: FollowThroughEdit): Promise<boolean> {
+    // 同じカードをほかの人が先に変えていたら上書きしない。別のカードだけなら保存し直す。
+    return run(
+      edit.section,
+      () => edit,
+      (base, next) => sameSection(base.plan, next.plan, edit.section),
+    );
+  }
+
+  function changeStep(change: NextStepChange): Promise<boolean> {
+    // 一歩は id ごとに独立しているので、重なっても最新の一覧へ当て直す。
+    return run(
+      "steps",
+      (current) => {
+        const value = applyNextStepChange(current.plan.steps, change);
+        return value ? { section: "steps", value } : null;
+      },
+      () => true,
+    );
   }
 
   async function downloadIcs(checkIn: CheckIn) {
@@ -188,7 +238,9 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
     void captureAnalyticsEvent("check_in_scheduled", { via: "ics" });
-    if (JSON.stringify(checkIn) !== JSON.stringify(data?.plan.checkIn))
+    if (
+      JSON.stringify(checkIn) !== JSON.stringify(latest.current?.plan.checkIn)
+    )
       await save({ section: "check-in", value: checkIn });
   }
 
@@ -206,16 +258,16 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
     <OutcomeFollowThroughView
       data={data}
       loading={loading}
-      error={error}
-      notice={notice}
+      loadError={loadError}
+      feedback={feedback}
       saving={saving}
-      saved={saved}
       returned={returned}
       returnUrl={returnUrl}
       defaultCheckInDate={data?.plan.checkIn.date ?? today}
       checkInCopy={copy}
       onRetry={() => void load()}
-      onSave={(edit) => void save(edit)}
+      onSave={save}
+      onStepChange={changeStep}
       onDownloadIcs={(checkIn) => void downloadIcs(checkIn)}
       onCopyLink={() => void copyLink()}
     />

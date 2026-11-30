@@ -69,7 +69,7 @@
 
 - RoomDO の `outcome_follow_through`（1ルーム1行、版つき）にだけ置く。D1 へは写さないので、`/shared-outcomes` の運営向け閲覧・`d1:export` の対象外で、`OPERATOR_OUTCOME_ACCESS` の設定によらず運営は読まない。`AI_FEATURES=disabled` でも使える（AI を使わない）。
 - 読み書きは `/api/completed-rooms/:id/follow-through`。取得・更新のたびに RoomDO の完了成果の閲覧者（初回完了時の在籍者と成果を残して退出した参加者）と期限を確かめ、それ以外は不存在と同じ 404 にする。書いた人のアカウント ID は残さない。
-- 更新はカード（`steps`・`hypothesis`・`test-card`・`learning`・`check-in`）ごとで、版が違えば書かずに 409 と最新を返す。上限は `contracts/outcome-follow-through.ts`。
+- 更新はカード（`steps`・`hypothesis`・`test-card`・`learning`・`check-in`）ごとで、版が違えば書かずに 409 と最新を返す。画面は、次の一歩カードなら最新の一覧へ操作を当て直して 1 回だけ保存し直し、ほかのカードは同じカードが変わっていなければ保存し直す。上限は `contracts/outcome-follow-through.ts`。
 - 完了成果の期限（初回完了から180日）で、ほかの成果と同じ削除の中で消す。閲覧・更新では延長しない。
 
 ## AIエージェントへデータを渡す

@@ -230,6 +230,61 @@ describe("決めた後の次の一歩", () => {
     }
   });
 
+  it("期限が過ぎたら削除を待たずに読み書きを止め、閲覧権を外された人も404にする", async () => {
+    const room = await complete();
+    try {
+      const path = `completed-rooms/${room.roomId}/follow-through`;
+      await request(path, host, "POST", {
+        section: "steps",
+        revision: 0,
+        value: [step],
+      });
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE completed_room SET viewers_json=?",
+          JSON.stringify([host.sub]),
+        );
+      });
+      expect((await request(path, guest)).status).toBe(404);
+      expect(
+        (
+          await request(path, guest, "POST", {
+            section: "steps",
+            revision: 1,
+            value: [],
+          })
+        ).status,
+      ).toBe(404);
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE completed_room SET expires_at=?",
+          Date.now() - 1,
+        );
+      });
+      expect((await request(path)).status).toBe(404);
+      expect(
+        (
+          await request(path, host, "POST", {
+            section: "steps",
+            revision: 1,
+            value: [],
+          })
+        ).status,
+      ).toBe(404);
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        const row = state.storage.sql
+          .exec<{ revision: number; plan_json: string }>(
+            "SELECT revision,plan_json FROM outcome_follow_through",
+          )
+          .toArray()[0];
+        expect(row?.revision).toBe(1);
+        expect(row?.plan_json).toContain(step.action);
+      });
+    } finally {
+      room.socket.close();
+    }
+  });
+
   it("成果の期限が来たら次の一歩も消し、読めなくする", async () => {
     const room = await complete();
     try {

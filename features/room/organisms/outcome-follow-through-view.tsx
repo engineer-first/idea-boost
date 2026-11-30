@@ -2,7 +2,14 @@
 
 import { CalendarPlus, Check, Link2, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   type CheckIn,
@@ -16,13 +23,17 @@ import {
   type FollowThroughUpdate,
   type Hypothesis,
   type LearningCard,
-  type LearningDecision,
+  LearningDecisionSchema,
   type NextStep,
   NextStepStatusSchema,
   type TestCard,
   TestMethodSchema,
 } from "@/contracts/outcome-follow-through";
-import { draftHypothesis, formatHypothesis } from "../logic/follow-through";
+import {
+  draftHypothesis,
+  formatHypothesis,
+  type NextStepChange,
+} from "../logic/follow-through";
 
 /** 版は container が付ける。view は区画と値だけを返す。 */
 export type FollowThroughEdit = FollowThroughUpdate extends infer Update
@@ -31,23 +42,27 @@ export type FollowThroughEdit = FollowThroughUpdate extends infer Update
     : never
   : never;
 export type FollowThroughCopyStatus = "idle" | "success" | "failed";
+/** 直前に保存したカードの結果。知らせはそのカードの保存ボタンの近くに出す。 */
+export type FollowThroughFeedback = {
+  section: FollowThroughSection;
+  kind: "saved" | "error";
+} | null;
 
 export type OutcomeFollowThroughViewProps = {
   data: FollowThroughResponse | null;
   loading: boolean;
-  /** data が無いときは読込の失敗、あるときは保存の失敗。 */
-  error: string | null;
-  /** ほかの参加者の保存と重なり、最新を読み込んだときの知らせ。 */
-  notice: string | null;
+  loadError: string | null;
+  feedback: FollowThroughFeedback;
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
   /** カレンダーのリンクから戻ってきたとき。 */
   returned: boolean;
   returnUrl: string;
   defaultCheckInDate: string;
   checkInCopy: FollowThroughCopyStatus;
   onRetry: () => void;
-  onSave: (edit: FollowThroughEdit) => void;
+  /** 保存できたら true。 */
+  onSave: (edit: FollowThroughEdit) => Promise<boolean>;
+  onStepChange: (change: NextStepChange) => Promise<boolean>;
   onDownloadIcs: (checkIn: CheckIn) => void;
   onCopyLink: () => void;
 };
@@ -55,8 +70,44 @@ export type OutcomeFollowThroughViewProps = {
 const fieldClass =
   "min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const cardClass = "rounded-lg border border-border bg-card p-4 sm:p-6";
+// 選んだ状態は主色を使わず、線と面と太字で示す（DESIGN.md の色・状態）。
 const pillClass =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-base has-checked:border-primary has-checked:bg-primary-soft has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring";
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-base has-checked:border-foreground has-checked:bg-muted has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring";
+const toggleClass =
+  "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-base aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+const identity = <T,>(value: T) => value;
+
+/**
+ * カードの書きかけ。保存済みの値が変わっても、手元で書き換えていなければ取り込み、
+ * 書きかけがあれば残して stale にする（ほかの人の保存で入力を消さない）。
+ */
+function useDraft<T>(saved: T, initial: (value: T) => T = identity) {
+  const [state, setState] = useState(() => ({
+    base: saved,
+    draft: initial(saved),
+    stale: false,
+  }));
+  if (!same(state.base, saved)) {
+    const untouched =
+      same(state.draft, initial(state.base)) ||
+      same(state.draft, initial(saved));
+    setState(
+      untouched
+        ? { base: saved, draft: initial(saved), stale: false }
+        : { base: saved, draft: state.draft, stale: true },
+    );
+  }
+  return {
+    draft: state.draft,
+    dirty: !same(state.draft, initial(saved)),
+    stale: state.stale,
+    setDraft: (draft: T) => setState((current) => ({ ...current, draft })),
+    reset: () => setState({ base: saved, draft: initial(saved), stale: false }),
+  };
+}
 
 function formatDue(date: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
@@ -111,59 +162,77 @@ function TextField({
   );
 }
 
-function SaveRow({
+/** カードの知らせ。保存しましたは常にある読み上げ領域に入れ、失敗と重なりはその場に出す。 */
+function CardFeedback({
   section,
-  saving,
-  saved,
-  dirty,
-  onSave,
+  feedback,
+  stale,
+  onReset,
 }: {
   section: FollowThroughSection;
-  saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
-  dirty: boolean;
-  onSave: () => void;
+  feedback: FollowThroughFeedback;
+  stale: boolean;
+  onReset?: () => void;
 }) {
   const t = useTranslations("app.followThrough");
+  const mine = feedback?.section === section ? feedback.kind : null;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button
-        type="submit"
-        className="min-h-11"
-        disabled={saving !== null || !dirty}
-        onClick={(event) => {
-          event.preventDefault();
-          onSave();
-        }}
-      >
-        {saving === section ? t("saving") : t("save")}
-      </Button>
-      {saved === section && !dirty ? (
-        <span
-          role="status"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+    <>
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {mine === "saved" && !stale ? (
+          <span className="inline-flex items-center gap-1">
+            <Check aria-hidden="true" className="size-4" />
+            {t("saved")}
+          </span>
+        ) : null}
+      </p>
+      {mine === "error" ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text"
         >
-          <Check aria-hidden="true" className="size-4" />
-          {t("saved")}
-        </span>
+          {t("saveError")}
+        </p>
       ) : null}
-    </div>
+      {stale ? (
+        <div className="space-y-2 rounded-lg bg-warning-soft px-4 py-3 text-base text-warning">
+          <p role="status">{t("conflict")}</p>
+          {onReset ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={onReset}
+            >
+              {t("useLatest")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
 function Card({
   title,
   description,
+  headingRef,
   children,
 }: {
   title: string;
   description?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={cardClass}>
-      <h3 id={id} className="text-base font-bold">
+      <h3
+        id={id}
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-base font-bold focus-visible:outline-none"
+      >
         {title}
       </h3>
       {description ? (
@@ -176,30 +245,65 @@ function Card({
   );
 }
 
+/** カードの入力と保存ボタン。Enter でも保存できるよう form にする。 */
+function CardForm({
+  dirty,
+  saving,
+  onSubmit,
+  children,
+}: {
+  dirty: boolean;
+  saving: FollowThroughSection | null;
+  onSubmit: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations("app.followThrough");
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        if (dirty && saving === null) onSubmit();
+      }}
+    >
+      {children}
+      {/* 短い通信待ちでは文言を変えず、二重の保存だけを防ぐ（DESIGN.md）。 */}
+      <Button
+        type="submit"
+        className="min-h-11"
+        disabled={saving !== null || !dirty}
+      >
+        {t("save")}
+      </Button>
+    </form>
+  );
+}
+
 function StepsCard({
   steps,
   saving,
-  saved,
+  feedback,
   defaultDate,
-  onSave,
+  onChange,
 }: {
   steps: NextStep[];
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
+  feedback: FollowThroughFeedback;
   defaultDate: string;
-  onSave: (steps: NextStep[]) => void;
+  onChange: (change: NextStepChange) => Promise<boolean>;
 }) {
   const t = useTranslations("app.followThrough.steps");
-  const common = useTranslations("app.followThrough");
   const locale = useLocale();
   const [owner, setOwner] = useState("");
   const [action, setAction] = useState("");
   const [due, setDue] = useState(defaultDate);
   const dueId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const full = steps.length >= FOLLOW_THROUGH_STEPS_MAX;
-  const canAdd = owner.trim() !== "" && action.trim() !== "" && !full;
+  const canAdd =
+    owner.trim() !== "" && action.trim() !== "" && !full && saving === null;
   return (
-    <Card title={t("title")}>
+    <Card title={t("title")} headingRef={heading}>
       {steps.length === 0 ? (
         <p className="rounded-lg bg-muted px-4 py-3 text-base leading-7">
           {t("empty")}
@@ -213,7 +317,7 @@ function StepsCard({
             >
               <div className="flex items-start justify-between gap-2">
                 <p
-                  className={`min-w-0 text-base leading-7 ${step.status === "dropped" ? "text-muted-foreground line-through" : ""}`}
+                  className={`min-w-0 text-base leading-7 [overflow-wrap:anywhere] ${step.status === "dropped" ? "text-muted-foreground line-through" : ""}`}
                 >
                   {step.due
                     ? t("intention", {
@@ -232,40 +336,34 @@ function StepsCard({
                   size="icon"
                   className="size-11 shrink-0"
                   aria-label={t("remove", { action: step.action })}
-                  disabled={saving !== null}
-                  onClick={() =>
-                    onSave(steps.filter((item) => item.id !== step.id))
-                  }
+                  onClick={async () => {
+                    // 消した一歩のボタンは無くなるので、カードの見出しへフォーカスを戻す。
+                    if (await onChange({ kind: "remove", id: step.id }))
+                      heading.current?.focus();
+                  }}
                 >
                   <Trash2 aria-hidden="true" />
                 </Button>
               </div>
-              <fieldset>
+              {/* その場で保存するので、矢印キーで選択が動くラジオではなく押しボタンにする。 */}
+              <fieldset className="flex min-w-0 flex-wrap gap-2">
                 <legend className="sr-only">
                   {t("statusLabel", { action: step.action })}
                 </legend>
-                <div className="flex flex-wrap gap-2">
-                  {NextStepStatusSchema.options.map((status) => (
-                    <label key={status} className={pillClass}>
-                      <input
-                        type="radio"
-                        className="sr-only"
-                        name={`status-${step.id}`}
-                        value={status}
-                        checked={step.status === status}
-                        disabled={saving !== null}
-                        onChange={() =>
-                          onSave(
-                            steps.map((item) =>
-                              item.id === step.id ? { ...item, status } : item,
-                            ),
-                          )
-                        }
-                      />
-                      {t(`status.${status}`)}
-                    </label>
-                  ))}
-                </div>
+                {NextStepStatusSchema.options.map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    className={toggleClass}
+                    aria-pressed={step.status === status}
+                    onClick={() => {
+                      if (step.status !== status)
+                        void onChange({ kind: "status", id: step.id, status });
+                    }}
+                  >
+                    {t(`status.${status}`)}
+                  </button>
+                ))}
               </fieldset>
             </li>
           ))}
@@ -273,19 +371,23 @@ function StepsCard({
       )}
       <form
         className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,11rem)_minmax(0,1fr)]"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (!canAdd || saving !== null) return;
-          onSave([
-            ...steps,
-            {
+          if (!canAdd) return;
+          const saved = await onChange({
+            kind: "add",
+            step: {
               id: crypto.randomUUID(),
               owner: owner.trim(),
               action: action.trim(),
               due: due || null,
               status: "planned",
             },
-          ]);
+          });
+          if (saved) {
+            setOwner("");
+            setAction("");
+          }
         }}
       >
         <TextField
@@ -318,7 +420,7 @@ function StepsCard({
             type="submit"
             variant="outline"
             className="min-h-11"
-            disabled={!canAdd || saving !== null}
+            disabled={!canAdd}
           >
             <Plus aria-hidden="true" />
             {t("add")}
@@ -328,47 +430,41 @@ function StepsCard({
               {t("full", { max: FOLLOW_THROUGH_STEPS_MAX })}
             </span>
           ) : null}
-          {saved === "steps" && saving === null ? (
-            <span
-              role="status"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground"
-            >
-              <Check aria-hidden="true" className="size-4" />
-              {common("saved")}
-            </span>
-          ) : null}
         </div>
       </form>
+      <CardFeedback section="steps" feedback={feedback} stale={false} />
     </Card>
   );
 }
+
+const HYPOTHESIS_FIELDS = [
+  "who",
+  "problem",
+  "method",
+  "alternative",
+  "difference",
+] as const;
 
 function HypothesisCard({
   hypothesis,
   source,
   saving,
-  saved,
+  feedback,
   onSave,
 }: {
   hypothesis: Hypothesis;
   source: FollowThroughSource;
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
+  feedback: FollowThroughFeedback;
   onSave: (hypothesis: Hypothesis) => void;
 }) {
   const t = useTranslations("app.followThrough.hypothesis");
   const locale = useLocale() === "en" ? "en" : "ja";
-  const [draft, setDraft] = useState(hypothesis);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(hypothesis);
-  const fields = [
-    "who",
-    "problem",
-    "method",
-    "alternative",
-    "difference",
-  ] as const;
+  const { draft, dirty, stale, setDraft, reset } = useDraft(hypothesis);
   const suggestion = draftHypothesis(source);
-  const canDraft = fields.some((key) => !draft[key].trim() && suggestion[key]);
+  const canDraft = HYPOTHESIS_FIELDS.some(
+    (key) => !draft[key].trim() && suggestion[key],
+  );
   return (
     <Card title={t("title")} description={t("description")}>
       <div>
@@ -379,13 +475,12 @@ function HypothesisCard({
           disabled={!canDraft}
           onClick={() =>
             setDraft(
-              (current) =>
-                Object.fromEntries(
-                  fields.map((key) => [
-                    key,
-                    current[key].trim() ? current[key] : suggestion[key],
-                  ]),
-                ) as Hypothesis,
+              Object.fromEntries(
+                HYPOTHESIS_FIELDS.map((key) => [
+                  key,
+                  draft[key].trim() ? draft[key] : suggestion[key],
+                ]),
+              ) as Hypothesis,
             )
           }
         >
@@ -393,32 +488,31 @@ function HypothesisCard({
         </Button>
         <p className="mt-1 text-sm text-muted-foreground">{t("draftNote")}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((key) => (
-          <TextField
-            key={key}
-            label={t(key)}
-            value={draft[key]}
-            onChange={(value) =>
-              setDraft((current) => ({ ...current, [key]: value }))
-            }
-          />
-        ))}
-      </div>
-      <figure className="rounded-lg bg-muted px-4 py-3">
-        <figcaption className="text-sm font-semibold text-muted-foreground">
-          {t("preview")}
-        </figcaption>
-        <p className="mt-1 text-base leading-7">
-          {formatHypothesis(draft, locale)}
-        </p>
-      </figure>
-      <SaveRow
+      <CardForm dirty={dirty} saving={saving} onSubmit={() => onSave(draft)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {HYPOTHESIS_FIELDS.map((key) => (
+            <TextField
+              key={key}
+              label={t(key)}
+              value={draft[key]}
+              onChange={(value) => setDraft({ ...draft, [key]: value })}
+            />
+          ))}
+        </div>
+        <figure className="rounded-lg bg-muted px-4 py-3">
+          <figcaption className="text-sm font-semibold text-muted-foreground">
+            {t("preview")}
+          </figcaption>
+          <p className="mt-1 text-base leading-7 [overflow-wrap:anywhere]">
+            {formatHypothesis(draft, locale)}
+          </p>
+        </figure>
+      </CardForm>
+      <CardFeedback
         section="hypothesis"
-        saving={saving}
-        saved={saved}
-        dirty={dirty}
-        onSave={() => onSave(draft)}
+        feedback={feedback}
+        stale={stale}
+        onReset={reset}
       />
     </Card>
   );
@@ -427,130 +521,126 @@ function HypothesisCard({
 function TestCardForm({
   card,
   saving,
-  saved,
+  feedback,
   onSave,
 }: {
   card: TestCard;
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
+  feedback: FollowThroughFeedback;
   onSave: (card: TestCard) => void;
 }) {
   const t = useTranslations("app.followThrough.testCard");
-  const [draft, setDraft] = useState(card);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(card);
+  const { draft, dirty, stale, setDraft, reset } = useDraft(card);
+  const name = useId();
   return (
     <Card title={t("title")} description={t("description")}>
-      <TextField
-        label={t("assumption")}
-        value={draft.assumption}
-        placeholder={t("assumptionPlaceholder")}
-        onChange={(assumption) => setDraft({ ...draft, assumption })}
-      />
-      <fieldset>
-        <legend className="text-sm font-semibold">{t("method")}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {TestMethodSchema.options.map((method) => (
-            <label key={method} className={pillClass}>
-              <input
-                type="radio"
-                className="sr-only"
-                name="test-method"
-                value={method}
-                checked={draft.method === method}
-                onChange={() => setDraft({ ...draft, method })}
-              />
-              {t(`methods.${method}`)}
-            </label>
-          ))}
+      <CardForm dirty={dirty} saving={saving} onSubmit={() => onSave(draft)}>
+        <TextField
+          label={t("assumption")}
+          value={draft.assumption}
+          placeholder={t("assumptionPlaceholder")}
+          onChange={(assumption) => setDraft({ ...draft, assumption })}
+        />
+        <fieldset>
+          <legend className="text-sm font-semibold">{t("method")}</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {TestMethodSchema.options.map((method) => (
+              <label key={method} className={pillClass}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={name}
+                  value={method}
+                  checked={draft.method === method}
+                  onChange={() => setDraft({ ...draft, method })}
+                />
+                {t(`methods.${method}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label={t("measure")}
+            value={draft.measure}
+            placeholder={t("measurePlaceholder")}
+            onChange={(measure) => setDraft({ ...draft, measure })}
+          />
+          <TextField
+            label={t("threshold")}
+            value={draft.threshold}
+            placeholder={t("thresholdPlaceholder")}
+            onChange={(threshold) => setDraft({ ...draft, threshold })}
+          />
         </div>
-      </fieldset>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label={t("measure")}
-          value={draft.measure}
-          placeholder={t("measurePlaceholder")}
-          onChange={(measure) => setDraft({ ...draft, measure })}
-        />
-        <TextField
-          label={t("threshold")}
-          value={draft.threshold}
-          placeholder={t("thresholdPlaceholder")}
-          onChange={(threshold) => setDraft({ ...draft, threshold })}
-        />
-      </div>
-      <SaveRow
+      </CardForm>
+      <CardFeedback
         section="test-card"
-        saving={saving}
-        saved={saved}
-        dirty={dirty}
-        onSave={() => onSave(draft)}
+        feedback={feedback}
+        stale={stale}
+        onReset={reset}
       />
     </Card>
   );
 }
 
-const LEARNING_DECISIONS: readonly LearningDecision[] = [
-  "continue",
-  "change",
-  "stop",
-];
-
 function LearningCardForm({
   card,
   saving,
-  saved,
+  feedback,
   onSave,
 }: {
   card: LearningCard;
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
+  feedback: FollowThroughFeedback;
   onSave: (card: LearningCard) => void;
 }) {
   const t = useTranslations("app.followThrough.learning");
-  const [draft, setDraft] = useState(card);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(card);
+  const { draft, dirty, stale, setDraft, reset } = useDraft(card);
+  const name = useId();
   return (
     <Card title={t("title")} description={t("description")}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          multiline
-          max={FOLLOW_THROUGH_NOTE_MAX}
-          label={t("observation")}
-          value={draft.observation}
-          onChange={(observation) => setDraft({ ...draft, observation })}
-        />
-        <TextField
-          multiline
-          max={FOLLOW_THROUGH_NOTE_MAX}
-          label={t("insight")}
-          value={draft.insight}
-          onChange={(insight) => setDraft({ ...draft, insight })}
-        />
-      </div>
-      <fieldset>
-        <legend className="text-sm font-semibold">{t("decision")}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {LEARNING_DECISIONS.map((decision) => (
-            <label key={decision} className={pillClass}>
-              <input
-                type="radio"
-                className="sr-only"
-                name="learning-decision"
-                value={decision}
-                checked={draft.decision === decision}
-                onChange={() => setDraft({ ...draft, decision })}
-              />
-              {t(`decisions.${decision}`)}
-            </label>
-          ))}
+      <CardForm dirty={dirty} saving={saving} onSubmit={() => onSave(draft)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            multiline
+            max={FOLLOW_THROUGH_NOTE_MAX}
+            label={t("observation")}
+            value={draft.observation}
+            onChange={(observation) => setDraft({ ...draft, observation })}
+          />
+          <TextField
+            multiline
+            max={FOLLOW_THROUGH_NOTE_MAX}
+            label={t("insight")}
+            value={draft.insight}
+            onChange={(insight) => setDraft({ ...draft, insight })}
+          />
         </div>
-      </fieldset>
-      <SaveRow
+        <fieldset>
+          <legend className="text-sm font-semibold">{t("decision")}</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {LearningDecisionSchema.options.map((decision) => (
+              <label key={decision} className={pillClass}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={name}
+                  value={decision}
+                  checked={draft.decision === decision}
+                  onChange={() => setDraft({ ...draft, decision })}
+                />
+                {t(`decisions.${decision}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </CardForm>
+      <CardFeedback
         section="learning"
-        saving={saving}
-        saved={saved}
-        dirty={dirty}
-        onSave={() => onSave(draft)}
+        feedback={feedback}
+        stale={stale}
+        onReset={reset}
       />
     </Card>
   );
@@ -562,7 +652,7 @@ function CheckInCard({
   returnUrl,
   copy,
   saving,
-  saved,
+  feedback,
   onSave,
   onDownloadIcs,
   onCopyLink,
@@ -572,108 +662,109 @@ function CheckInCard({
   returnUrl: string;
   copy: FollowThroughCopyStatus;
   saving: FollowThroughSection | null;
-  saved: FollowThroughSection | null;
+  feedback: FollowThroughFeedback;
   onSave: (checkIn: CheckIn) => void;
   onDownloadIcs: (checkIn: CheckIn) => void;
   onCopyLink: () => void;
 }) {
   const t = useTranslations("app.followThrough.checkIn");
-  const [draft, setDraft] = useState<CheckIn>({
-    ...checkIn,
-    date: checkIn.date ?? defaultDate,
-  });
-  const dirty = JSON.stringify(draft) !== JSON.stringify(checkIn);
+  // 日付が未保存なら既定の日を入れておく。触っていなければ書きかけとは見なさない。
+  const { draft, dirty, stale, setDraft, reset } = useDraft(
+    checkIn,
+    (value) => ({ ...value, date: value.date ?? defaultDate }),
+  );
   const dateId = useId();
   return (
     <Card title={t("title")} description={t("description")}>
-      <div className="max-w-xs space-y-1">
-        <label htmlFor={dateId} className="block text-sm font-semibold">
-          {t("date")}
-        </label>
-        <input
-          id={dateId}
-          type="date"
-          className={fieldClass}
-          value={draft.date ?? ""}
-          onChange={(event) =>
-            setDraft({ ...draft, date: event.target.value || null })
-          }
-        />
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={!draft.date || saving !== null}
-          onClick={() => onDownloadIcs(draft)}
-        >
-          <CalendarPlus aria-hidden="true" />
-          {t("ics")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={onCopyLink}
-        >
-          <Link2 aria-hidden="true" />
-          {t("copyLink")}
-        </Button>
-      </div>
-      {copy === "success" ? (
-        <p role="status" className="text-sm">
-          {t("copied")}
-        </p>
-      ) : null}
-      {copy === "failed" ? (
-        <div className="space-y-1">
-          <p role="alert" className="text-sm">
-            {t("copyFailed")}
-          </p>
+      <CardForm dirty={dirty} saving={saving} onSubmit={() => onSave(draft)}>
+        <div className="max-w-xs space-y-1">
+          <label htmlFor={dateId} className="block text-sm font-semibold">
+            {t("date")}
+          </label>
           <input
-            readOnly
-            aria-label={t("link")}
+            id={dateId}
+            type="date"
             className={fieldClass}
-            value={returnUrl}
-            onFocus={(event) => event.currentTarget.select()}
+            value={draft.date ?? ""}
+            onChange={(event) =>
+              setDraft({ ...draft, date: event.target.value || null })
+            }
           />
         </div>
-      ) : null}
-      <TextField
-        label={t("spreadTo")}
-        value={draft.spreadTo}
-        placeholder={t("spreadToPlaceholder")}
-        onChange={(spreadTo) => setDraft({ ...draft, spreadTo })}
-      />
-      <SaveRow
+        <div className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={!draft.date || saving !== null}
+            onClick={() => onDownloadIcs(draft)}
+          >
+            <CalendarPlus aria-hidden="true" />
+            {t("ics")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={onCopyLink}
+          >
+            <Link2 aria-hidden="true" />
+            {t("copyLink")}
+          </Button>
+        </div>
+        {copy === "success" ? (
+          <p role="status" className="text-sm">
+            {t("copied")}
+          </p>
+        ) : null}
+        {copy === "failed" ? (
+          <div className="space-y-1">
+            <p role="alert" className="text-sm">
+              {t("copyFailed")}
+            </p>
+            <input
+              readOnly
+              aria-label={t("link")}
+              className={fieldClass}
+              value={returnUrl}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </div>
+        ) : null}
+        <TextField
+          label={t("spreadTo")}
+          value={draft.spreadTo}
+          placeholder={t("spreadToPlaceholder")}
+          onChange={(spreadTo) => setDraft({ ...draft, spreadTo })}
+        />
+      </CardForm>
+      <CardFeedback
         section="check-in"
-        saving={saving}
-        saved={saved}
-        dirty={dirty}
-        onSave={() => onSave(draft)}
+        feedback={feedback}
+        stale={stale}
+        onReset={reset}
       />
     </Card>
   );
 }
 
 /**
- * 決めた後の「次の一歩」。成果画面の上のほうに置き、出して終わりにしないための欄。
- * 各カードは保存済みの値ごとに作り直し、ほかの人が別のカードを保存しても書きかけを消さない。
+ * 決めた後の「次の一歩」。成果画面の決定内容のすぐ下に置き、出して終わりにしないための欄。
+ * カードは作り直さず、書きかけ・フォーカスを保ったまま最新の保存内容を取り込む。
  */
 export function OutcomeFollowThroughView({
   data,
   loading,
-  error,
-  notice,
+  loadError,
+  feedback,
   saving,
-  saved,
   returned,
   returnUrl,
   defaultCheckInDate,
   checkInCopy,
   onRetry,
   onSave,
+  onStepChange,
   onDownloadIcs,
   onCopyLink,
 }: OutcomeFollowThroughViewProps) {
@@ -707,7 +798,7 @@ export function OutcomeFollowThroughView({
           </p>
         ) : (
           <div className={`${cardClass} space-y-3`}>
-            <p role="alert">{error ?? t("loadError")}</p>
+            <p role="alert">{loadError ?? t("loadError")}</p>
             <Button className="min-h-11" variant="outline" onClick={onRetry}>
               {t("retry")}
             </Button>
@@ -715,61 +806,40 @@ export function OutcomeFollowThroughView({
         )
       ) : (
         <>
-          {notice ? (
-            <p
-              role="status"
-              className="rounded-lg bg-warning-soft px-4 py-3 text-base text-warning"
-            >
-              {notice}
-            </p>
-          ) : null}
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text"
-            >
-              {error}
-            </p>
-          ) : null}
           <StepsCard
-            key={JSON.stringify(data.plan.steps)}
             steps={data.plan.steps}
             saving={saving}
-            saved={saved}
+            feedback={feedback}
             defaultDate={defaultCheckInDate}
-            onSave={(value) => onSave({ section: "steps", value })}
+            onChange={onStepChange}
           />
           <HypothesisCard
-            key={JSON.stringify(data.plan.hypothesis)}
             hypothesis={data.plan.hypothesis}
             source={data.source}
             saving={saving}
-            saved={saved}
-            onSave={(value) => onSave({ section: "hypothesis", value })}
+            feedback={feedback}
+            onSave={(value) => void onSave({ section: "hypothesis", value })}
           />
           <TestCardForm
-            key={JSON.stringify(data.plan.testCard)}
             card={data.plan.testCard}
             saving={saving}
-            saved={saved}
-            onSave={(value) => onSave({ section: "test-card", value })}
+            feedback={feedback}
+            onSave={(value) => void onSave({ section: "test-card", value })}
           />
           <LearningCardForm
-            key={JSON.stringify(data.plan.learning)}
             card={data.plan.learning}
             saving={saving}
-            saved={saved}
-            onSave={(value) => onSave({ section: "learning", value })}
+            feedback={feedback}
+            onSave={(value) => void onSave({ section: "learning", value })}
           />
           <CheckInCard
-            key={JSON.stringify(data.plan.checkIn)}
             checkIn={data.plan.checkIn}
             defaultDate={defaultCheckInDate}
             returnUrl={returnUrl}
             copy={checkInCopy}
             saving={saving}
-            saved={saved}
-            onSave={(value) => onSave({ section: "check-in", value })}
+            feedback={feedback}
+            onSave={(value) => void onSave({ section: "check-in", value })}
             onDownloadIcs={onDownloadIcs}
             onCopyLink={onCopyLink}
           />

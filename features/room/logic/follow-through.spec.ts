@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_FOLLOW_THROUGH_PLAN } from "@/contracts/outcome-follow-through";
 import {
+  applyNextStepChange,
   buildCheckInIcs,
   checkInReturnPath,
   defaultCheckInDate,
   draftHypothesis,
   formatHypothesis,
-  hasFollowThroughStarted,
 } from "./follow-through";
 
 describe("仮説の一文", () => {
@@ -88,12 +88,39 @@ describe("チェックイン", () => {
   });
 });
 
-it("どれか1つでも書いていれば始めたと見なす", () => {
-  expect(hasFollowThroughStarted(EMPTY_FOLLOW_THROUGH_PLAN)).toBe(false);
-  expect(
-    hasFollowThroughStarted({
-      ...EMPTY_FOLLOW_THROUGH_PLAN,
-      testCard: { ...EMPTY_FOLLOW_THROUGH_PLAN.testCard, measure: "回数" },
-    }),
-  ).toBe(true);
+describe("次の一歩の変更", () => {
+  const a = {
+    id: "8b0d5a9e-5f43-4f1f-9d0a-2f7f5d1e2a11",
+    owner: "山田",
+    action: "聞く",
+    due: null,
+    status: "planned",
+  } as const;
+  const b = { ...a, id: "4c6f1d2e-8a1b-4c3d-9e7f-0a1b2c3d4e5f", owner: "佐藤" };
+
+  it("ほかの人が足した一歩を残したまま、自分の変更を当て直す", () => {
+    expect(
+      applyNextStepChange([a, b], { kind: "add", step: { ...a, id: "c" } }),
+    ).toEqual([a, b, { ...a, id: "c" }]);
+    expect(
+      applyNextStepChange([a, b], { kind: "status", id: a.id, status: "done" }),
+    ).toEqual([{ ...a, status: "done" }, b]);
+    expect(applyNextStepChange([a, b], { kind: "remove", id: a.id })).toEqual([
+      b,
+    ]);
+  });
+
+  it("もう無い一歩への変更や、上限を超える追加はしない", () => {
+    expect(
+      applyNextStepChange([b], { kind: "status", id: a.id, status: "done" }),
+    ).toBeNull();
+    expect(applyNextStepChange([b], { kind: "remove", id: a.id })).toBeNull();
+    expect(applyNextStepChange([a], { kind: "add", step: a })).toBeNull();
+    expect(
+      applyNextStepChange(
+        Array.from({ length: 10 }, (_, index) => ({ ...a, id: String(index) })),
+        { kind: "add", step: { ...a, id: "x" } },
+      ),
+    ).toBeNull();
+  });
 });

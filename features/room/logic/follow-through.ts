@@ -1,8 +1,10 @@
 import type { AppLocale } from "@/contracts/app-locale";
-import type {
-  FollowThroughPlan,
-  FollowThroughSource,
-  Hypothesis,
+import {
+  FOLLOW_THROUGH_STEPS_MAX,
+  type FollowThroughSource,
+  type Hypothesis,
+  type NextStep,
+  type NextStepStatus,
 } from "@/contracts/outcome-follow-through";
 
 /** 決まった課題と案を入れ、誰・代わりの手段・違いは話し合って埋めてもらう。AI は使わない。 */
@@ -45,21 +47,27 @@ export function formatHypothesis(
   return `もし${part("who")}の${part("problem")}を${part("method")}で助ければ、${part("alternative")}より選ばれる。なぜなら${part("difference")}。`;
 }
 
-export function hasFollowThroughStarted(plan: FollowThroughPlan): boolean {
-  return (
-    plan.steps.length > 0 ||
-    [
-      ...Object.values(plan.hypothesis),
-      plan.testCard.assumption,
-      plan.testCard.measure,
-      plan.testCard.threshold,
-      plan.learning.observation,
-      plan.learning.insight,
-      plan.checkIn.spreadTo,
-    ].some((value) => value.trim() !== "") ||
-    plan.testCard.method !== null ||
-    plan.learning.decision !== null ||
-    plan.checkIn.date !== null
+/** 次の一歩への 1 回の操作。保存が重なったら、最新の一覧へ当て直す。 */
+export type NextStepChange =
+  | { kind: "add"; step: NextStep }
+  | { kind: "status"; id: string; status: NextStepStatus }
+  | { kind: "remove"; id: string };
+
+/** 当てられないとき（もう無い一歩・上限・重複）は null。 */
+export function applyNextStepChange(
+  steps: readonly NextStep[],
+  change: NextStepChange,
+): NextStep[] | null {
+  if (change.kind === "add")
+    return steps.length >= FOLLOW_THROUGH_STEPS_MAX ||
+      steps.some((step) => step.id === change.step.id)
+      ? null
+      : [...steps, change.step];
+  if (!steps.some((step) => step.id === change.id)) return null;
+  if (change.kind === "remove")
+    return steps.filter((step) => step.id !== change.id);
+  return steps.map((step) =>
+    step.id === change.id ? { ...step, status: change.status } : step,
   );
 }
 
