@@ -494,10 +494,10 @@ describe("次のステップへ進む前の予告", () => {
   });
 });
 
-// 完成台帳 C04：各フェーズの個人ワークで、ホストでない人も「次のステップへ」を押せ、5秒の予告で進む。
+// 完成台帳 C04：各フェーズの個人ワークで、作成者でない人も「次のステップへ」を押せ、5秒の予告で進む。
 describe("個人ワークの「次のステップへ」", () => {
   it.each([1, 2, 3] as const)(
-    "%i-1 でホストでない参加者の phase:next は全員へ5秒の予告を出し、止めなければ共有へ進む",
+    "%i-1 で作成者でない参加者の phase:next は全員へ5秒の予告を出し、止めなければ共有へ進む",
     async (phase) => {
       const roomId = await setup(step(phase, 1));
       const [a, b] = await connectBoth(roomId);
@@ -731,8 +731,10 @@ describe("時間切れの予告", () => {
         const started = await untilType(b, "phase:notice");
         expect(started.notice).toMatchObject({
           trigger: "timer",
+          initiatorUserId: null,
           durationMs: 10_000,
         });
+        expect(await phaseOf(roomId)).toEqual(step(phase, 1));
         await elapseAdvanceNoticeForTest(roomId);
         expect((await untilType(b, "phase:updated")).phase).toEqual(
           step(phase, 2),
