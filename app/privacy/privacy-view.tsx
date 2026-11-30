@@ -3,12 +3,13 @@ import {
   DEFAULT_OUTCOME_RETENTION_DAYS,
   type OutcomeRetentionDays,
 } from "@/contracts/access-controls";
+import { OPERATOR_AUDIT_RETENTION_DAYS } from "@/contracts/operator-audit";
 import {
   ACCOUNT_DELETION_KEPT,
   ACCOUNT_DELETION_REMOVED,
   GUEST_AUTO_DELETION_NOTE,
 } from "@/features/auth";
-import { SITE_OPERATOR } from "@/features/landing";
+import { SITE_OPERATOR, type SiteOperator } from "@/features/landing";
 export type PrivacyViewProps = {
   // false は OPERATOR_OUTCOME_ACCESS=disabled の専用環境。運営向けの保存と閲覧を止めている。
   operatorOutcomeAccess?: boolean;
@@ -16,12 +17,15 @@ export type PrivacyViewProps = {
   aiFeatures?: boolean;
   // 専用環境の OUTCOME_RETENTION_DAYS。0 は会の直後に見る分（24 時間）だけ残す。
   outcomeRetentionDays?: OutcomeRetentionDays;
+  // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
+  operator?: SiteOperator;
 };
 
 export function PrivacyView({
   operatorOutcomeAccess = true,
   aiFeatures = true,
   outcomeRetentionDays = DEFAULT_OUTCOME_RETENTION_DAYS,
+  operator = SITE_OPERATOR,
 }: PrivacyViewProps) {
   const period =
     outcomeRetentionDays === 0 ? "24時間" : `${outcomeRetentionDays}日間`;
@@ -50,6 +54,10 @@ export function PrivacyView({
               </p>
               <p className="leading-relaxed">
                 共有本文は自動で匿名化されません。氏名・連絡先などの個人情報や機密情報を書かないでください。
+              </p>
+              <p className="leading-relaxed">
+                運営者が共有成果や意見を閲覧・書き出したときは、だれが・いつ・どのルームかを、本文を含めずに記録し、
+                {OPERATOR_AUDIT_RETENTION_DAYS}日で削除します。
               </p>
             </section>
           </>
@@ -171,15 +179,15 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">運営者と問い合わせ窓口</h2>
           <p className="leading-relaxed">
-            Idea Boostの運営者は{SITE_OPERATOR.name}
+            Idea Boostの運営者は{operator.name}
             です。保存とプライバシーについてのご質問、保存した情報の開示・訂正・削除などのご相談は、
             <a
-              href={SITE_OPERATOR.contactUrl}
+              href={operator.contactUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="underline underline-offset-4"
             >
-              {SITE_OPERATOR.contactLabel}
+              {operator.contactLabel}
             </a>
             で受け付けます。
           </p>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { readAccessControls } from "@/contracts/access-controls";
+import { getSiteOperator } from "@/features/landing";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { PrivacyView } from "./privacy-view";
 
@@ -17,6 +18,7 @@ export default function PrivacyPage() {
       operatorOutcomeAccess={settings.operatorOutcomeAccess}
       aiFeatures={settings.aiFeatures}
       outcomeRetentionDays={outcomeRetentionDays}
+      operator={getSiteOperator()}
     />
   );
 }

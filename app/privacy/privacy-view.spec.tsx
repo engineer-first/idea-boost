@@ -61,3 +61,12 @@ it("会が終わったら消す環境（OUTCOME_RETENTION_DAYS=0）では、24 �
   ).toBeInTheDocument();
   expect(screen.queryByText(/180日/)).not.toBeInTheDocument();
 });
+
+it("運営者が成果を閲覧すると、本文なしで記録し、365 日で消すことを示す", () => {
+  render(<PrivacyView />);
+  expect(
+    screen.getByText(
+      /だれが・いつ・どのルームかを、本文を含めずに記録し、365日で削除します/,
+    ),
+  ).toBeInTheDocument();
+});

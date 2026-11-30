@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
-import { SITE_ORIGIN, serializeStructuredData } from "@/features/landing";
+import { readAccessControls } from "@/contracts/access-controls";
+import {
+  getSiteOperator,
+  SITE_ORIGIN,
+  serializeStructuredData,
+} from "@/features/landing";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { SECURITY_FAQ } from "./security-content";
 import { SecurityView } from "./security-view";
+
+// 運営者名と窓口は専用環境の実行時の vars で決まるため、毎回描く。
+export const dynamic = "force-dynamic";
 
 const url = `${SITE_ORIGIN}/security`;
 
@@ -30,6 +39,11 @@ const structuredData = {
 };
 
 export default function SecurityPage() {
+  const access = readAccessControls({
+    INVITE_CODE_MAX_AGE_HOURS: process.env.INVITE_CODE_MAX_AGE_HOURS,
+    OUTCOME_RETENTION_DAYS: process.env.OUTCOME_RETENTION_DAYS,
+    IP_ALLOWLIST: process.env.IP_ALLOWLIST,
+  });
   return (
     <>
       <script
@@ -40,7 +54,18 @@ export default function SecurityPage() {
           __html: serializeStructuredData(structuredData),
         }}
       />
-      <SecurityView />
+      <SecurityView
+        operator={getSiteOperator()}
+        environment={{
+          ...getDeploymentSettings(),
+          inviteCodeMaxAgeHours:
+            access.inviteCodeMaxAgeMs === null
+              ? null
+              : access.inviteCodeMaxAgeMs / (60 * 60 * 1000),
+          outcomeRetentionDays: access.outcomeRetentionDays,
+          ipRestricted: access.ipAllowlist !== null,
+        }}
+      />
     </>
   );
 }
