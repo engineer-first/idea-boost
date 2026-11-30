@@ -4,7 +4,10 @@ import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { CompletedRoomDetail } from "./completed-room-detail";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 it.each([401, 404])(
   "詳細の%sは本人確認・保存期限の説明を表示する",
   async (status) => {
