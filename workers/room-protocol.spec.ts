@@ -2217,6 +2217,74 @@ describe("note:vote（課題ドット投票）", () => {
     owner.close();
   });
 
+  it("シールでもイチオシ！の2枚目と3票のシールの4枚目は新しいIDなら forbidden で拒否し、票を増やさない", async () => {
+    const { roomId, owner, member } = await setupStartedRoom();
+    const firstNoteId = await createNote({ owner, member });
+    const secondNoteId = await createNote({ owner, member });
+
+    await arrangeStep(owner, 4);
+    const placements = [
+      { noteId: firstNoteId, kind: "subjective" },
+      { noteId: firstNoteId, kind: "objective" },
+      { noteId: secondNoteId, kind: "objective" },
+      { noteId: secondNoteId, kind: "objective" },
+    ] as const;
+    for (const [index, placement] of placements.entries()) {
+      send(member, {
+        type: "note:vote-sticker:add",
+        noteId: placement.noteId,
+        stickerId: `e${index}111111-1111-4111-8111-111111111111`,
+        kind: placement.kind,
+        x: 0.5,
+        y: 0.5,
+      });
+      await expectType(member, "note:updated");
+    }
+    await expectType(member, "member_vote_status");
+
+    const rejected = [
+      {
+        kind: "subjective",
+        stickerId: "f1111111-1111-4111-8111-111111111111",
+        operationId: "f2222222-2222-4222-8222-222222222222",
+      },
+      {
+        kind: "objective",
+        stickerId: "f3333333-3333-4333-8333-333333333333",
+        operationId: "f4444444-4444-4444-8444-444444444444",
+      },
+    ] as const;
+    for (const sticker of rejected) {
+      send(member, {
+        type: "note:vote-sticker:add",
+        noteId: secondNoteId,
+        stickerId: sticker.stickerId,
+        kind: sticker.kind,
+        x: 0.2,
+        y: 0.2,
+        operationId: sticker.operationId,
+      });
+      const error = await expectType(member, "error");
+      expect(error.code).toBe("forbidden");
+      expect(error.operationId).toBe(sticker.operationId);
+      expect(error.message).toBe("投票上限を超えています。");
+    }
+
+    member.close();
+    const reconnected = await connectRoomAs(MEMBER, roomId);
+    const snapshot = await expectType(reconnected, "snapshot");
+    const stickers = snapshot.notes.flatMap((note) => note.dotVoteStickers);
+    expect(
+      stickers.filter((sticker) => sticker.kind === "subjective"),
+    ).toHaveLength(1);
+    expect(
+      stickers.filter((sticker) => sticker.kind === "objective"),
+    ).toHaveLength(3);
+
+    reconnected.close();
+    owner.close();
+  });
+
   it("投票上限後も同じシールIDの再送は既存状態を返す", async () => {
     const { owner, member } = await setupStartedRoom();
     const noteId = await createNote({ owner, member });
