@@ -91,6 +91,10 @@ describe("isReady: build が拾ってよい Issue", () => {
       expect(isReady(issue(["loop:ready", l]), ACTOR)).toBe(false);
   });
 
+  it("オーナーの指示待ちで止めた（loop:hold）Issue は拾わない", () => {
+    expect(isReady(issue(["loop:ready", "loop:hold"]), ACTOR)).toBe(false);
+  });
+
   it("オーナー以外の担当者がいる Issue は人の作業なので拾わない", () => {
     expect(isReady(issue(["loop:ready"], [ACTOR]), ACTOR)).toBe(true);
     expect(isReady(issue(["loop:ready"], ["teammate"]), ACTOR)).toBe(false);
@@ -491,6 +495,9 @@ describe("isSelectableProposal: 出して6時間たち、止められていな�
     for (const label of ["loop:ready", "loop:skip", "needs-human", "blocked"]) {
       expect(isSelectableProposal(proposal([label], 10), NOW)).toBe(false);
     }
+  });
+  it("オーナーの指示待ちで止めた（loop:hold）提案は選ばない", () => {
+    expect(isSelectableProposal(proposal(["loop:hold"], 10), NOW)).toBe(false);
   });
 });
 
