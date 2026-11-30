@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { readAccessControls } from "@/contracts/access-controls";
+import { AdminContextSchema } from "@/contracts/admin-overview";
 import { AdminNav, AdminOutcomesUnavailable } from "@/features/admin";
 import {
   outcomeHref,
   readOutcomeFilters,
   SharedOutcomes,
 } from "@/features/shared-outcomes";
+import { apiFetch } from "@/lib/api-client";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 export const metadata: Metadata = {
@@ -41,7 +44,29 @@ export default async function SharedOutcomesPage({
   return (
     <>
       <AdminNav current="outcomes" />
-      <SharedOutcomes />
+      <SharedOutcomes
+        canDelete={await canDeleteRooms()}
+        retentionDays={
+          readAccessControls({
+            OUTCOME_RETENTION_DAYS: process.env.OUTCOME_RETENTION_DAYS,
+          }).outcomeRetentionDays
+        }
+      />
     </>
   );
+}
+
+// 削除のボタンは管理者資格がある人だけに出す。確かめられないときは出さない
+// （削除の API 自体も毎回権限を確かめる）。
+async function canDeleteRooms(): Promise<boolean> {
+  try {
+    const response = await apiFetch("/api/admin/context", {
+      cache: "no-store",
+    });
+    if (!response.ok) return false;
+    const parsed = AdminContextSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.permissions.manageAccess;
+  } catch {
+    return false;
+  }
 }

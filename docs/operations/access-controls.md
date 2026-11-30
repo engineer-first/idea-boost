@@ -37,10 +37,13 @@ npx wrangler d1 execute <DB 名> --remote --config workers/<設定ファイル> 
 運営の即時削除は `DELETE /api/admin/rooms/:roomId/data`。運営の管理者資格（`shared_outcomes:manage_access`、[認証と権限付与](access.md)）を持つ人だけが使える。
 この資格は画面から付け外しできず CLI で付与する（閲覧者の管理と同じ資格に、ルームの削除も含めた）。進行中のルームも消せるため、付与する人を絞る。
 進行中のルームは参加者を切断して作業中の付箋ごと消し、共有成果・進行記録・完了ルーム・招待コードを消す。同じルームに何度呼んでもよい。
-管理画面のボタンはまだ無いため、権限のあるアカウントでログインしたブラウザの開発者ツールから呼ぶ。
+画面からは `/shared-outcomes` のルームの詳細の「このルームのデータを削除」から消す（資格のある人にだけ出る。取り消せないことを確認してから消す）。
+消した記録は管理画面の「削除の記録」（`/admin/deletions`）で、日時・ルーム ID・消したもの・理由・実行した人を新しい順に見られる。
+
+`OPERATOR_OUTCOME_ACCESS=disabled` の環境では共有成果の一覧・詳細が無いため、画面からは消せない。権限のあるアカウントでログインしたブラウザの開発者ツールから呼ぶ。
 
 ```js
 await fetch("/api/admin/rooms/<ルームID>/data", { method: "DELETE" });
 ```
 
-ルーム ID は `/shared-outcomes` の詳細、または `data_deletion_records`・`rooms` から確かめる。
+ルーム ID は `data_deletion_records`・`rooms` から確かめる。

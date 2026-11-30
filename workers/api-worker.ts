@@ -60,7 +60,12 @@ import {
   isDeletedAccount,
   purgeInactiveGuests,
 } from "./account-deletion";
-import { handleAdminExport, handleAdminOverview } from "./admin-api";
+import {
+  handleAdminContext,
+  handleAdminExport,
+  handleAdminOverview,
+  handleDataDeletions,
+} from "./admin-api";
 import { handleCompletedRooms } from "./completed-rooms-api";
 import {
   acceptFeedback,
@@ -846,6 +851,21 @@ export function createApiWorker(
 
       const deletion = await handleRoomDataDeletion(request, env, session);
       if (deletion) return deletion;
+
+      if (pathname === "/api/admin/context")
+        return handleAdminContext(request, env, session.sub);
+
+      if (pathname === "/api/admin/deletions") {
+        if (
+          !(await hasPermission(
+            env.DB,
+            session.sub,
+            PERMISSIONS.manageSharedOutcomesAccess,
+          ))
+        )
+          return error(403, "削除の記録を見る権限がありません。");
+        return handleDataDeletions(request, env);
+      }
 
       // 概要は本人の権限を返し、権限のない項目は値を返さない（admin-api.ts）。
       if (pathname === "/api/admin/overview")

@@ -73,6 +73,15 @@ export const AdminFeedbackSummarySchema = z.object({
 });
 export type AdminFeedbackSummary = z.infer<typeof AdminFeedbackSummarySchema>;
 
+// 管理画面が自分の権限と環境の設定に合わせて表示を変えるための値。本文は含まない。
+export const AdminContextSchema = z.object({
+  permissions: AdminPermissionsSchema,
+  outcomeContent: z.boolean(),
+  // 共有成果を残す日数（OUTCOME_RETENTION_DAYS）。0 は会が終わってから 24 時間。
+  retentionDays: z.int().nonnegative(),
+});
+export type AdminContext = z.infer<typeof AdminContextSchema>;
+
 export const AdminOverviewSchema = z.object({
   permissions: AdminPermissionsSchema,
   // false: 専用環境の設定で運営が成果の本文を読まない（OPERATOR_OUTCOME_ACCESS=disabled）。

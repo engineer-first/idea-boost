@@ -19,6 +19,7 @@ import type {
   SharedOutcomeRecord,
   SharedOutcomeSummary,
 } from "@/contracts/shared-outcomes";
+import { DeleteRoomDialog } from "./delete-room-dialog";
 import {
   ProgressHistoryView,
   type ProgressHistoryViewProps,
@@ -27,6 +28,7 @@ import { SharedOutcomeBoard } from "./shared-outcome-board";
 import {
   formatOutcomeTime,
   formatRemaining,
+  formatRetention,
   PHASE_LABELS,
   SAVE_FAILED_LABEL,
 } from "./shared-outcomes-content";
@@ -48,6 +50,16 @@ export type SharedOutcomesViewProps = {
   onCopyLink?: () => void;
   copyMessage?: string | null;
   history?: ProgressHistoryViewProps;
+  // 環境の保存日数（OUTCOME_RETENTION_DAYS）。未指定は既定の180日。
+  retentionDays?: number;
+  // 管理者資格がある人だけに渡す。無ければ削除のボタンを出さない。
+  deletion?: {
+    deleting: boolean;
+    error: string | null;
+    onDelete: (roomId: string) => void;
+    onCancel?: () => void;
+  };
+  deleteMessage?: string | null;
   loading: boolean;
   error: string | null;
   outcomes: SharedOutcomeSummary[];
@@ -70,6 +82,9 @@ export function SharedOutcomesView({
   onCopyLink,
   copyMessage,
   history,
+  retentionDays = 180,
+  deletion,
+  deleteMessage,
   loading,
   error,
   outcomes,
@@ -189,6 +204,11 @@ export function SharedOutcomesView({
         {detailMode && copyMessage && (
           <p role="status" className="text-base text-muted-foreground">
             {copyMessage}
+          </p>
+        )}
+        {!detailMode && deleteMessage && (
+          <p role="status" className="rounded-lg border bg-card p-4 text-base">
+            {deleteMessage}
           </p>
         )}
         {!detailMode && onSearch && (
@@ -494,6 +514,26 @@ export function SharedOutcomesView({
                 <ProgressHistoryView {...history} />
               </div>
             )}
+            {deletion && (
+              <section
+                aria-labelledby="outcome-delete"
+                className="space-y-3 rounded-lg border border-destructive/30 bg-card p-5"
+              >
+                <h2 id="outcome-delete" className="text-xl font-semibold">
+                  ルームのデータを削除
+                </h2>
+                <p className="text-base text-muted-foreground">
+                  保存期間を待たずにすぐ消します。管理者だけが使えます。
+                </p>
+                <DeleteRoomDialog
+                  roomLabel={detail.name || `ルーム #${detail.displayId}`}
+                  deleting={deletion.deleting}
+                  error={deletion.error}
+                  onConfirm={() => deletion.onDelete(detail.roomId)}
+                  onCancel={deletion.onCancel}
+                />
+              </section>
+            )}
           </>
         )}
         <footer className="space-y-2 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
@@ -501,9 +541,7 @@ export function SharedOutcomesView({
             <ShieldCheck className="size-4 shrink-0" aria-hidden />
             権限を持つログインユーザーの閲覧専用
           </p>
-          <p>
-            途中の成果は最後の利用から180日、確定した成果は初回の成果公開から180日間保存されます。閲覧しても保存期間は延長されません。
-          </p>
+          <p>{formatRetention(retentionDays)}</p>
         </footer>
       </div>
     </main>

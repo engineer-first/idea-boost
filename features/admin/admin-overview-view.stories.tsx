@@ -22,6 +22,7 @@ const meta = {
     onCustomPeriod: fn(),
     onRetry: fn(),
     onExport: fn(),
+    retentionDays: 180,
   },
 } satisfies Meta<typeof AdminOverviewView>;
 export default meta;

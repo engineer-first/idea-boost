@@ -6,7 +6,8 @@ export type AdminSection =
   | "outcomes"
   | "feedback"
   | "access"
-  | "audit";
+  | "audit"
+  | "deletions";
 
 const ITEMS: Array<{ key: AdminSection; href: string; label: string }> = [
   { key: "overview", href: "/admin", label: "概要" },
@@ -14,6 +15,7 @@ const ITEMS: Array<{ key: AdminSection; href: string; label: string }> = [
   { key: "feedback", href: "/feedback", label: "意見" },
   { key: "access", href: "/admin/access", label: "閲覧できる人" },
   { key: "audit", href: "/admin/audit", label: "閲覧の記録" },
+  { key: "deletions", href: "/admin/deletions", label: "削除の記録" },
 ];
 
 // 管理用の画面どうしを行き来するための帯。権限の判定は各画面と API が行う。

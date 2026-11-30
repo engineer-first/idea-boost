@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { readAccessControls } from "@/contracts/access-controls";
 import { AdminNav, AdminOverview } from "@/features/admin";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
@@ -19,7 +20,13 @@ export default async function AdminPage() {
         current="overview"
         outcomes={getDeploymentSettings().operatorOutcomeAccess}
       />
-      <AdminOverview />
+      <AdminOverview
+        retentionDays={
+          readAccessControls({
+            OUTCOME_RETENTION_DAYS: process.env.OUTCOME_RETENTION_DAYS,
+          }).outcomeRetentionDays
+        }
+      />
     </>
   );
 }
