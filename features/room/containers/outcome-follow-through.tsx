@@ -1,0 +1,279 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CheckIn,
+  FollowThroughConflictSchema,
+  type FollowThroughPlan,
+  type FollowThroughResponse,
+  FollowThroughResponseSchema,
+  type FollowThroughSection,
+} from "@/contracts/outcome-follow-through";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import {
+  applyNextStepChange,
+  buildCheckInIcs,
+  CHECK_IN_RETURN_PARAM,
+  checkInReturnPath,
+  defaultCheckInDate,
+  type NextStepChange,
+} from "../logic/follow-through";
+import {
+  type FollowThroughCopyStatus,
+  type FollowThroughEdit,
+  type FollowThroughFeedback,
+  OutcomeFollowThroughView,
+} from "../organisms/outcome-follow-through-view";
+
+const SECTION_KEYS = {
+  steps: "steps",
+  hypothesis: "hypothesis",
+  "test-card": "testCard",
+  learning: "learning",
+  "check-in": "checkIn",
+} as const satisfies Record<FollowThroughSection, keyof FollowThroughPlan>;
+
+/** 計測するイベント名。本文は送らず、どの欄を保存したかだけを数える。 */
+const SAVE_EVENTS = {
+  steps: "next_step_saved",
+  hypothesis: "hypothesis_saved",
+  "test-card": "test_card_saved",
+  learning: "learning_card_saved",
+  "check-in": "check_in_saved",
+} as const satisfies Record<FollowThroughSection, string>;
+
+function sameSection(
+  a: FollowThroughPlan,
+  b: FollowThroughPlan,
+  section: FollowThroughSection,
+): boolean {
+  return (
+    JSON.stringify(a[SECTION_KEYS[section]]) ===
+    JSON.stringify(b[SECTION_KEYS[section]])
+  );
+}
+
+/** カレンダーのリンクから戻ってきたかを読み、印をアドレスから外す。 */
+function consumeReturnMarker(): boolean {
+  if (typeof window === "undefined") return false;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(CHECK_IN_RETURN_PARAM) !== "1") return false;
+  url.searchParams.delete(CHECK_IN_RETURN_PARAM);
+  window.history.replaceState(window.history.state, "", url);
+  return true;
+}
+
+type Attempt =
+  | { kind: "saved"; value: FollowThroughResponse }
+  | { kind: "conflict"; latest: FollowThroughResponse };
+
+export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
+  const t = useTranslations("app.followThrough");
+  const [data, setData] = useState<FollowThroughResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<FollowThroughFeedback>(null);
+  const [saving, setSaving] = useState<FollowThroughSection | null>(null);
+  const [returned, setReturned] = useState(false);
+  const [copy, setCopy] = useState<FollowThroughCopyStatus>("idle");
+  const [today] = useState(() => defaultCheckInDate());
+  const controller = useRef<AbortController | null>(null);
+  // 状態の更新を待たずに二重の保存を止め、最新の値を読む。
+  const latest = useRef<FollowThroughResponse | null>(null);
+  const busy = useRef(false);
+  const endpoint = `/api/completed-rooms/${encodeURIComponent(roomId)}/follow-through`;
+  const returnUrl =
+    typeof window === "undefined"
+      ? checkInReturnPath(roomId)
+      : new URL(checkInReturnPath(roomId), window.location.origin).toString();
+
+  const accept = useCallback((value: FollowThroughResponse) => {
+    latest.current = value;
+    setData(value);
+  }, []);
+
+  const load = useCallback(async () => {
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const response = await fetch(endpoint, {
+        cache: "no-store",
+        signal: request.signal,
+      });
+      if (!response.ok) throw new Error();
+      const result = FollowThroughResponseSchema.parse(await response.json());
+      if (!request.signal.aborted) accept(result);
+    } catch {
+      if (!request.signal.aborted) setLoadError(t("loadError"));
+    } finally {
+      if (!request.signal.aborted) setLoading(false);
+    }
+  }, [endpoint, t, accept]);
+
+  useEffect(() => {
+    void load();
+    return () => controller.current?.abort();
+  }, [load]);
+
+  useEffect(() => {
+    if (!consumeReturnMarker()) return;
+    setReturned(true);
+    void captureAnalyticsEvent("check_in_returned", {});
+  }, []);
+
+  async function post(
+    edit: FollowThroughEdit,
+    revision: number,
+  ): Promise<Attempt> {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ ...edit, revision }),
+    });
+    if (response.status === 409)
+      return {
+        kind: "conflict",
+        latest: FollowThroughConflictSchema.parse(await response.json()).latest,
+      };
+    if (!response.ok) throw new Error();
+    return {
+      kind: "saved",
+      value: FollowThroughResponseSchema.parse(await response.json()),
+    };
+  }
+
+  /**
+   * 1 枚のカードを保存する。build は最新の内容からそのカードの値を作る。
+   * 版が重なったら、retry が許す場合だけ最新の版で 1 回だけ作り直して保存する。
+   */
+  async function run(
+    section: FollowThroughSection,
+    build: (current: FollowThroughResponse) => FollowThroughEdit | null,
+    retry: (
+      base: FollowThroughResponse,
+      next: FollowThroughResponse,
+    ) => boolean,
+  ): Promise<boolean> {
+    const base = latest.current;
+    if (!base || busy.current) return false;
+    const first = build(base);
+    if (!first) return false;
+    busy.current = true;
+    setSaving(section);
+    setFeedback(null);
+    try {
+      let attempt = await post(first, base.revision);
+      if (attempt.kind === "conflict") {
+        const next = attempt.latest;
+        const allowed = retry(base, next);
+        const again = allowed ? build(next) : null;
+        if (!again) {
+          // 最新を見せる。書きかけはカードが残し、重なったことを知らせる。
+          accept(next);
+          // 当て直す操作なのに当てられなかった（消された一歩など）ときは、そのことを知らせる。
+          if (allowed) setFeedback({ section, kind: "outdated" });
+          return false;
+        }
+        attempt = await post(again, next.revision);
+        if (attempt.kind === "conflict") {
+          accept(attempt.latest);
+          setFeedback({ section, kind: "error" });
+          return false;
+        }
+      }
+      accept(attempt.value);
+      setFeedback({ section, kind: "saved" });
+      void captureAnalyticsEvent(SAVE_EVENTS[section], { section });
+      return true;
+    } catch {
+      setFeedback({ section, kind: "error" });
+      return false;
+    } finally {
+      busy.current = false;
+      setSaving(null);
+    }
+  }
+
+  function save(edit: FollowThroughEdit): Promise<boolean> {
+    // 同じカードをほかの人が先に変えていたら上書きしない。別のカードだけなら保存し直す。
+    return run(
+      edit.section,
+      () => edit,
+      (base, next) => sameSection(base.plan, next.plan, edit.section),
+    );
+  }
+
+  function changeStep(change: NextStepChange): Promise<boolean> {
+    // 一歩は id ごとに独立しているので、重なっても最新の一覧へ当て直す。
+    return run(
+      "steps",
+      (current) => {
+        const value = applyNextStepChange(current.plan.steps, change);
+        return value ? { section: "steps", value } : null;
+      },
+      () => true,
+    );
+  }
+
+  async function downloadIcs(checkIn: CheckIn) {
+    if (!checkIn.date) return;
+    // 押した操作の中でダウンロードを始め、日付の保存はその後に行う。
+    const ics = buildCheckInIcs({
+      date: checkIn.date,
+      url: returnUrl,
+      title: t("checkIn.icsTitle"),
+      description: t("checkIn.icsDescription"),
+      uid: `${crypto.randomUUID()}@idea-boost`,
+    });
+    const url = URL.createObjectURL(
+      new Blob([ics], { type: "text/calendar;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `idea-boost-check-in-${checkIn.date}.ics`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    void captureAnalyticsEvent("check_in_scheduled", { via: "ics" });
+    if (
+      JSON.stringify(checkIn) !== JSON.stringify(latest.current?.plan.checkIn)
+    )
+      await save({ section: "check-in", value: checkIn });
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(returnUrl);
+      setCopy("success");
+      void captureAnalyticsEvent("check_in_scheduled", { via: "link" });
+    } catch {
+      setCopy("failed");
+    }
+  }
+
+  return (
+    <OutcomeFollowThroughView
+      data={data}
+      loading={loading}
+      loadError={loadError}
+      feedback={feedback}
+      saving={saving}
+      returned={returned}
+      returnUrl={returnUrl}
+      // 既定の日は保存した日で変えない。変えると、触っていない欄を書きかけと見誤る。
+      defaultCheckInDate={today}
+      checkInCopy={copy}
+      onRetry={() => void load()}
+      onSave={save}
+      onStepChange={changeStep}
+      onDownloadIcs={(checkIn) => void downloadIcs(checkIn)}
+      onCopyLink={() => void copyLink()}
+    />
+  );
+}

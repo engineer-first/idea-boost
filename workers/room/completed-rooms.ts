@@ -143,6 +143,20 @@ export class CompletedRoomStorage {
       Date.now() + 1000,
     );
   }
+  /** 閲覧者だけに、成果の識別と期限を返す。次の一歩など成果に付く記録の認可に使う。 */
+  viewer(userId: string): {
+    roomId: string;
+    expiresAt: number;
+    decisions: CompletedRoom["decisions"];
+  } | null {
+    const row = this.authorized(userId);
+    if (!row?.decisions_json) return null;
+    return {
+      roomId: row.room_id,
+      expiresAt: row.expires_at,
+      decisions: JSON.parse(row.decisions_json) as CompletedRoom["decisions"],
+    };
+  }
   private authorized(userId: string): CompletionRow | null {
     const row = readCompletion(this.sql);
     if (
@@ -348,6 +362,7 @@ export class CompletedRoomStorage {
           "progress_history_outbox",
           "progress_history",
           "outcome_reflections",
+          "outcome_follow_through",
         ])
           this.sql.exec(`DELETE FROM ${table}`);
         this.sql.exec(

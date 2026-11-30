@@ -7,7 +7,9 @@ import {
   completedRoomFixture,
   completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
+import { followThroughResponseFixture } from "@/contracts/outcome-follow-through.fixture";
 import { useFeedback } from "@/features/feedback";
+import { OutcomeFollowThroughView } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
 import {
   COMPLETED_ROOMS_IDENTITY_ERROR,
@@ -57,6 +59,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Success: Story = {};
+export const WithFollowThrough: Story = {
+  args: {
+    followThrough: (
+      <OutcomeFollowThroughView
+        data={followThroughResponseFixture()}
+        loading={false}
+        loadError={null}
+        feedback={null}
+        saving={null}
+        returned={false}
+        returnUrl="https://ideaboost.example/completed-rooms/room?checkin=1"
+        defaultCheckInDate="2026-12-07"
+        checkInCopy="idle"
+        onRetry={fn()}
+        onSave={async () => true}
+        onStepChange={async () => true}
+        onDownloadIcs={fn()}
+        onCopyLink={fn()}
+      />
+    ),
+  },
+};
 export const History: Story = {
   args: { expanded: true },
   render: (args) => {

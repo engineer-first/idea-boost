@@ -6,10 +6,15 @@ import {
 } from "../contracts/completed-rooms";
 import { readDeploymentSettings } from "../contracts/deployment-settings";
 import { isUuid } from "../contracts/ids";
+import {
+  FOLLOW_THROUGH_BODY_MAX,
+  FollowThroughUpdateSchema,
+} from "../contracts/outcome-follow-through";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
+import { FOLLOW_THROUGH_CONFLICT_ERROR } from "./room/outcome-follow-through";
 import {
   REFLECTION_BUSY_ERROR,
   REFLECTION_CONFLICT_ERROR,
@@ -73,6 +78,11 @@ export async function handleCompletedRooms(
   userId: string,
 ): Promise<Response> {
   const url = new URL(request.url);
+  const followThrough = url.pathname.match(
+    /^\/api\/completed-rooms\/([^/]+)\/follow-through$/,
+  );
+  if (followThrough)
+    return handleFollowThrough(request, env, userId, followThrough[1]);
   const reflection = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
@@ -210,4 +220,47 @@ export async function handleCompletedRooms(
   }
   const room = await stub.getCompletedRoom(userId);
   return room ? completedJson(room) : notFound();
+}
+
+/**
+ * 決めた後の「次の一歩」。AI を使わないので AI_FEATURES に関係なく読み書きできる。
+ * 閲覧者の確認と期限は RoomDO の完了成果で行い、閲覧者でなければ不存在と同じ 404 にする。
+ */
+async function handleFollowThrough(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+): Promise<Response> {
+  if (!["GET", "POST"].includes(request.method))
+    return completedJson({ error: "利用できない操作です。" }, 405);
+  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
+    return notFound();
+  const stub = namedDurableObject(env.ROOM_DO, roomId);
+  if (request.method === "GET") {
+    const result = await stub.getOutcomeFollowThrough(userId);
+    return result ? completedJson(result) : notFound();
+  }
+  let input: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > FOLLOW_THROUGH_BODY_MAX)
+      return completedJson({ error: "入力が長すぎます。" }, 400);
+    input = JSON.parse(text);
+  } catch {
+    return completedJson({ error: "入力が不正です。" }, 400);
+  }
+  const parsed = FollowThroughUpdateSchema.safeParse(input);
+  if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
+  const result = await stub.updateOutcomeFollowThrough(userId, parsed.data);
+  if (!result) return notFound();
+  if (result.kind === "conflict")
+    return completedJson(
+      {
+        error: FOLLOW_THROUGH_CONFLICT_ERROR,
+        latest: result.latest,
+      },
+      409,
+    );
+  return completedJson(result.value);
 }

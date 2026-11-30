@@ -24,6 +24,8 @@ export type RoomOutcomeViewProps = {
   authorized?: boolean;
   children?: ReactNode;
   reflection?: ReactNode;
+  /** 決めた後の「次の一歩」。決定内容のすぐ下に置く。 */
+  followThrough?: ReactNode;
   additionalNavigation?: ReactNode;
   recordInfo?: ReactNode;
   footer?: ReactNode;
@@ -41,6 +43,7 @@ export function RoomOutcomeView({
   authorized,
   children,
   reflection,
+  followThrough,
   additionalNavigation,
   recordInfo,
   onBackToBoard,
@@ -343,14 +346,17 @@ export function RoomOutcomeView({
             </div>
           </details>
         </div>
-        {reflection ?? (
-          <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
-            <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
-            <p className="mt-2 text-base leading-7">
-              {t("nextStepsDescription")}
-            </p>
-          </section>
-        )}
+        {followThrough}
+        {/* 次の一歩の欄があるときは、同じ趣旨の一般的な案内を重ねない。 */}
+        {reflection ??
+          (followThrough ? null : (
+            <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
+              <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
+              <p className="mt-2 text-base leading-7">
+                {t("nextStepsDescription")}
+              </p>
+            </section>
+          ))}
         {canExport ? (
           <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>

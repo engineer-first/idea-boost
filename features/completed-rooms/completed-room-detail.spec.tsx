@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { CompletedRoomDetail } from "./completed-room-detail";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -9,7 +10,9 @@ it.each([401, 404])(
   async (status) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(Response.json({}, { status })),
+      withFollowThroughFetch(
+        vi.fn().mockResolvedValue(Response.json({}, { status })),
+      ),
     );
     render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
     const alert = await screen.findByRole("alert");
@@ -27,10 +30,12 @@ it.each([401, 404])(
     const room = completedRoomFixture();
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(Response.json(room))
-        .mockResolvedValueOnce(Response.json({}, { status })),
+      withFollowThroughFetch(
+        vi
+          .fn()
+          .mockResolvedValueOnce(Response.json(room))
+          .mockResolvedValueOnce(Response.json({}, { status })),
+      ),
     );
     render(<CompletedRoomDetail roomId={room.roomId} />);
     fireEvent.click(
@@ -69,7 +74,7 @@ it.each([
           ? Response.json({}, { status: 404 })
           : Response.json(room),
       );
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
     render(
       <CompletedRoomDetail roomId={room.roomId} aiFeatures={aiFeatures} />,
     );
@@ -85,7 +90,9 @@ it.each([
       expect(
         screen.queryByRole("region", { name: "採用案を次に進める" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText("次に試すこと")).toBeInTheDocument();
+      expect(
+        await screen.findByRole("region", { name: "次の一歩" }),
+      ).toBeInTheDocument();
       // 外部 AI へつなぐ「AI で続ける」と、そこから開く AI のリンクも出さない。
       expect(
         screen.queryByRole("button", { name: "AI で続ける" }),

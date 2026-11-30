@@ -760,6 +760,102 @@
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
     "feedback": "Feedback"
   },
+  "followThrough": {
+    "title": "Next steps",
+    "lead": "Turn what you decided into next week's actions. Writing who does what and when makes it easier to keep going.",
+    "loading": "Loading next steps…",
+    "loadError": "Could not load next steps.",
+    "conflict": "Someone else saved this card first. If you save now, your version will replace theirs.",
+    "useLatest": "Show the latest",
+    "saveError": "Could not save. Please wait a moment and save again.",
+    "retry": "Reload",
+    "saved": "Saved",
+    "save": "Save",
+    "sharedNote": "Everyone who can view this outcome can see this. It is deleted together with the outcome.",
+    "returned": "Welcome back. Mark each next step as done, in progress, or dropped, and write what you learned on the learning card.",
+    "steps": {
+      "title": "Next step cards",
+      "empty": "No next step yet. Deciding even one — who does what, and when — gives you something to look back on.",
+      "owner": "Who",
+      "ownerPlaceholder": "e.g. Alex",
+      "action": "What",
+      "actionPlaceholder": "e.g. Ask 5 classmates how they spent their last free period",
+      "due": "When",
+      "add": "Add a step",
+      "remove": "Remove \"{action}\"",
+      "full": "You can add up to {max} next steps.",
+      "statusLabel": "Progress of \"{action}\"",
+      "intention": "On {date}, {owner} will {action}",
+      "intentionNoDate": "{owner} will {action} (setting a date makes it easier to follow through)",
+      "status": {
+        "planned": "Not yet",
+        "doing": "In progress",
+        "done": "Done",
+        "dropped": "Dropped"
+      },
+      "removeTitle": "Remove “{action}”?",
+      "removeDescription": "It will be removed for everyone who can see this outcome, and you can't undo it.",
+      "removeConfirm": "Remove",
+      "removeCancel": "Cancel",
+      "outdated": "Someone else changed the list first, so this change couldn't be applied. The latest list is shown."
+    },
+    "hypothesis": {
+      "title": "Hypothesis",
+      "description": "Write one sentence on why your idea would be chosen. Fill the blanks together.",
+      "who": "Who",
+      "problem": "Problem",
+      "method": "Approach",
+      "alternative": "What they use today (current alternative)",
+      "difference": "Difference (why they would choose it)",
+      "draft": "Fill a draft from the decisions",
+      "draftNote": "Puts the decided problem and idea into empty fields. Write who, the alternative, and the difference yourselves.",
+      "preview": "Your sentence"
+    },
+    "testCard": {
+      "title": "Test card",
+      "description": "Pick the one assumption that would hurt most if it were wrong, and test it small.",
+      "assumption": "Riskiest assumption",
+      "assumptionPlaceholder": "e.g. Students look for study partners during free periods",
+      "method": "How to test",
+      "methods": {
+        "interview-five": "Talk to 5 people",
+        "landing-page": "Build only a sign-up page",
+        "concierge": "Do it by hand",
+        "paper-prototype": "Paper prototype",
+        "other": "Other"
+      },
+      "measure": "What to measure",
+      "measurePlaceholder": "e.g. How many mention struggling to find a partner recently",
+      "threshold": "Pass line",
+      "thresholdPlaceholder": "e.g. 3 out of 5"
+    },
+    "learning": {
+      "title": "Learning card",
+      "description": "Fill this in after testing. Keep what you saw separate from what you expected.",
+      "observation": "Observation (what you actually saw or heard)",
+      "insight": "Learning (what it tells you)",
+      "decision": "Next decision",
+      "decisions": {
+        "continue": "Continue",
+        "change": "Change",
+        "stop": "Stop"
+      }
+    },
+    "checkIn": {
+      "title": "One-week check-in",
+      "description": "Pick a day to look back and add it to your calendar. On that day, come back here and record progress and learnings.",
+      "date": "Check-in date",
+      "ics": "Add to calendar (.ics)",
+      "copyLink": "Copy return link",
+      "copied": "Copied the return link.",
+      "copyFailed": "Could not copy. Select the link below and copy it.",
+      "link": "Link back to this outcome",
+      "icsTitle": "Idea Boost: review your next steps",
+      "icsDescription": "Review your next steps as done, in progress, or dropped, and fill in the learning card.",
+      "spreadTo": "Who do you want to share this with",
+      "spreadToPlaceholder": "e.g. First-year students in my department, the student office"
+    }
+  },
   "shareCard": {
     "title": "Create a share card",
     "items": "Show on the card",

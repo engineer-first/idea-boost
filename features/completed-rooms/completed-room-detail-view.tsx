@@ -33,6 +33,7 @@ function formatCompactCompletedDate(value: number): string {
 }
 export type CompletedRoomDetailViewProps = {
   reflection?: ReactNode;
+  followThrough?: ReactNode;
   accountLink?: ReactNode;
   feedback?: FeedbackControls;
   room: CompletedRoom | null;
@@ -50,6 +51,7 @@ export type CompletedRoomDetailViewProps = {
 };
 export function CompletedRoomDetailView({
   reflection,
+  followThrough,
   feedback,
   room,
   accountLink,
@@ -101,6 +103,7 @@ export function CompletedRoomDetailView({
     <>
       <RoomOutcomeView
         reflection={reflection}
+        followThrough={followThrough}
         authorized
         outcome={outcome}
         additionalNavigation={

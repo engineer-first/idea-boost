@@ -88,6 +88,16 @@ export function PrivacyView({
           </p>
         </section>
         <section className="space-y-2">
+          <h2 className="font-semibold">
+            成果画面の「次の一歩」は、その成果を見られる参加者で共有します
+          </h2>
+          <p className="leading-relaxed">
+            成果画面で書いた次の一歩（担当・やること・日付・進み具合）、仮説の一文、テストカード、学びカード、チェックインの日付、広げたい相手は、その成果を見返せる参加者全員が読み書きできます。書いた人の名前やアカウントIDは記録しません。運営者が全ルームの成果を閲覧する機能の対象には入れず、成果と同じく初回完了から
+            {period}
+            で自動削除します。カレンダー用のファイル（.ics）はあなたの端末に保存され、決めた内容は入れず、この成果に戻るリンクだけを載せます。
+          </p>
+        </section>
+        <section className="space-y-2">
           <h2 className="font-semibold">期限を過ぎると削除します</h2>
           <p className="leading-relaxed">
             完了したルームの保存期限は初回完了から{period}
@@ -112,7 +122,7 @@ export function PrivacyView({
           <h2 className="font-semibold">利用状況の計測にPostHogを使います</h2>
           <p className="leading-relaxed">
             どこから訪れた人がどれだけ利用を始めたかを知り、紹介の仕方を改善するため、画面の閲覧と離脱をPostHog,
-            Inc.（米国）が提供する計測サービス「PostHog」の米国のサーバーへ送ります。送るのは、閲覧した画面のパス、URLに付いた流入元の情報（utm_source・utm_medium・utm_campaignなど）、参照元サイトのドメイン、ブラウザ・OS・画面サイズ・おおよその地域です。成果画面の「AIで続ける」では、選んだ目的と行き先のAIの種類（例：競合を調べる・ChatGPT）も送ります。
+            Inc.（米国）が提供する計測サービス「PostHog」の米国のサーバーへ送ります。送るのは、閲覧した画面のパス、URLに付いた流入元の情報（utm_source・utm_medium・utm_campaignなど）、参照元サイトのドメイン、ブラウザ・OS・画面サイズ・おおよその地域です。成果画面の「AIで続ける」では、選んだ目的と行き先のAIの種類（例：競合を調べる・ChatGPT）も送ります。成果画面の「次の一歩」では、保存した欄の種類（例：次の一歩・テストカード）と、カレンダーに入れたことやチェックインのリンクから戻ったことも送ります。書いた文は送りません。
           </p>
           <p className="leading-relaxed">
             招待コード・ルームID・成果IDはパスから取り除いて送ります。ほかのURLのクエリやハッシュ、参照元の検索語も送りません。名前・メール・アカウントID、付箋や意見の本文、クリックした場所、画面の録画は送らないため、計測の記録から誰の操作かは分かりません。IPアドレスは保存しない設定にしています。
