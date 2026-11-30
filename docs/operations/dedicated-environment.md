@@ -54,8 +54,10 @@ npx wrangler whoami     # 一覧に企業のアカウント ID があること�
 ### 2. D1 を作る（作業端末で）
 
 ```sh
-npx wrangler d1 create idea-boost-acme-lobby
+CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> npx wrangler d1 create idea-boost-acme-lobby
 ```
+
+リポジトリの `wrangler.jsonc` は ideaboost.dev のアカウント ID を持つため、`CLOUDFLARE_ACCOUNT_ID` で企業のアカウントを指定する（指定しないと ideaboost.dev 側に作られるか、権限が無く失敗する）。
 
 表示された `database_id` を控える。Cloudflare の画面（Storage & Databases → D1）にも出る。
 
@@ -75,6 +77,9 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
 {
   "name": "idea-boost-acme-api",
   "account_id": "<ACCOUNT_ID>",
+  // 独自ドメイン以外の公開入口（*.workers.dev と Preview URL）を閉じる
+  "workers_dev": false,
+  "preview_urls": false,
   "d1_databases": [
     {
       "binding": "DB",
@@ -98,6 +103,8 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
 {
   "name": "idea-boost-acme-app",
   "account_id": "<ACCOUNT_ID>",
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://ideaboost.acme.co.jp",
     "OPERATOR_OUTCOME_ACCESS": "disabled",
@@ -146,11 +153,11 @@ API → アプリの順に出す（アプリは API の Worker 名をサービ�
 npx wrangler d1 migrations apply DB --remote --config workers/wrangler.acme.dedicated.jsonc
 npm run gen:room-do-migrations
 npx wrangler deploy --config workers/wrangler.acme.dedicated.jsonc
-npx opennextjs-cloudflare build --config wrangler.acme.dedicated.jsonc
+NEXT_PUBLIC_SITE_URL=https://ideaboost.acme.co.jp npx opennextjs-cloudflare build --config wrangler.acme.dedicated.jsonc
 npx wrangler deploy -c wrangler.acme.dedicated.jsonc
 ```
 
-利用分析（PostHog）を送りたくない環境では、build 時に `NEXT_PUBLIC_POSTHOG_KEY` を設定しない（送信しない）。
+`NEXT_PUBLIC_*` は build 時に画面へ埋め込まれ、`.env.local` の値（`NEXT_PUBLIC_SITE_URL=http://localhost:3000`・`NEXT_PUBLIC_ENABLE_DEV_AUTH`・`NEXT_PUBLIC_API_WORKER_URL` など）も読まれる。build は `.env.local` の無い checkout（例：`git worktree add` した作業用ディレクトリ）で行い、`NEXT_PUBLIC_SITE_URL` は上のように専用ドメインを渡す。混ざると Google ログインの戻り先が localhost になる。利用分析（PostHog）を送りたくない環境では `NEXT_PUBLIC_POSTHOG_KEY` を設定しない（送信しない）。
 
 ### 7. 確かめる（ブラウザと Cloudflare の画面で）
 
@@ -170,7 +177,7 @@ npx wrangler deploy -c wrangler.acme.dedicated.jsonc
 
 ## 関連
 
-- 招待コードの照会・参加は、アカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。
+- 招待コードの照会・参加・参加先の準備は、アカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。Cloudflare の Rate Limiting は拠点（データセンター）ごとの概算で、厳密な上限ではない。総当たりを遅くするためのもの。
 - 本番の閲覧権限の付け方は[認証と権限付与](access.md)。`OPERATOR_OUTCOME_ACCESS=disabled` の環境では `shared_outcomes:read` を付けても閲覧できない。
 - 共有成果の保存と削除は[共有成果](shared-outcomes.md)。
-- IP 制限が必要なら、コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかける。
+- IP 制限が必要なら、コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかける。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。

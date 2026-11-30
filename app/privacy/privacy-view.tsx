@@ -52,7 +52,7 @@ export function PrivacyView({
             <section className="space-y-2">
               <h2 className="font-semibold">運営者は共有成果を閲覧しません</h2>
               <p className="leading-relaxed">
-                この環境では、運営者が全ルームの共有成果を閲覧する画面と機能を止めています。共有成果を外部のツールで分析することもありません。
+                この環境では、運営者が全ルームの共有成果を閲覧する機能を止めています。共有成果を外部のツールで分析することもありません。
               </p>
             </section>
           </>

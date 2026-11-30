@@ -129,8 +129,13 @@ describe("OPERATOR_OUTCOME_ACCESS=disabled", () => {
     expect(row?.snapshot_json).toBeNull();
   });
 
-  it("RoomDO は進行記録の本文を D1 へ写さない", async () => {
+  it("RoomDO は進行記録の本文を D1 へ写さず、既に写した本文も消す", async () => {
     const room = await createRoomAs(owner);
+    await env.DB.prepare(
+      "INSERT INTO progress_history_snapshots(room_id,record_id,snapshot_json,expires_at) VALUES(?,?,?,?)",
+    )
+      .bind(room.roomId, crypto.randomUUID(), "{}", Date.now() + 60_000)
+      .run();
     await runInRoomDO(room.roomId, async (_instance, state) => {
       const storage = new ProgressHistoryStorage(
         state,
@@ -311,6 +316,20 @@ describe("招待コードの試行回数", () => {
     expect(rejected.status).toBe(429);
     expect(await rejected.json()).toMatchObject({ reason: "rate_limited" });
     expect(counts.get(tester.sub)).toBe(3);
+    // 参加先の準備（別のルームからの移動）でも、招待コードの試行として数える。
+    const prepare = await worker.fetch(
+      new Request("https://api.test/api/room-participation/prepare", {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: { kind: "join", code: "ZZZZZZ" },
+          expectedPrincipal: tester.sub,
+        }),
+      }),
+      limited,
+    );
+    expect(prepare.status).toBe(429);
+    expect(counts.get(tester.sub)).toBe(4);
     // 別のアカウントの試行回数には影響しない。
     expect(
       (

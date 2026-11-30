@@ -70,6 +70,7 @@ import {
   upsertUserFromAssertion,
 } from "./lib/db";
 import { namedDurableObject } from "./lib/durable-object-location";
+import { limitInviteCodeAttempts } from "./lib/invite-code-rate-limit";
 import {
   CreationConflict,
   CreationExpired,
@@ -307,33 +308,16 @@ async function syncMemberAccountName(
     );
 }
 
-// 招待コードの総当たりを遅くするため、照会と参加をアカウントごとに数える。
-// 上限は wrangler の ratelimits（INVITE_CODE_RATE_LIMITER）で決める。
-// binding の無い構成（preview 等）では数えない。
-async function limitInviteCodeAttempts(
-  env: ApiWorkerEnv,
-  userId: string,
-): Promise<Response | null> {
-  const limiter: RateLimit | undefined = env.INVITE_CODE_RATE_LIMITER;
-  if (!limiter) return null;
-  const { success } = await limiter.limit({ key: userId });
-  if (success) return null;
-  return json(
-    {
-      error: "招待コードの試行が多すぎます。1分ほど待ってからお試しください。",
-      reason: "rate_limited",
-    },
-    429,
-  );
-}
-
 // POST /api/rooms/join — 招待コードで参加（冪等）。
 async function handleJoinRoom(
   request: Request,
   env: ApiWorkerEnv,
   session: VerifiedSession,
 ): Promise<Response> {
-  const limited = await limitInviteCodeAttempts(env, session.sub);
+  const limited = await limitInviteCodeAttempts(
+    env.INVITE_CODE_RATE_LIMITER,
+    session.sub,
+  );
   if (limited) return limited;
   const body = JoinRequestSchema.safeParse(await readJsonBody(request));
   if (!body.success) {
@@ -471,7 +455,10 @@ async function handleLookupRoom(
   env: ApiWorkerEnv,
   session: VerifiedSession,
 ): Promise<Response> {
-  const limited = await limitInviteCodeAttempts(env, session.sub);
+  const limited = await limitInviteCodeAttempts(
+    env.INVITE_CODE_RATE_LIMITER,
+    session.sub,
+  );
   if (limited) return limited;
   const url = new URL(request.url);
   const code = normalizeInviteCode(url.searchParams.get("code") ?? "");
