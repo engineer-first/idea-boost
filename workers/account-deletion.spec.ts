@@ -276,6 +276,81 @@ describe("使われなくなったゲストの自動削除", () => {
     expect((await userRow(account.sub))?.email).toBe(account.email);
   });
 
+  it("対象を選んだ後にセッションを発行し直したゲストは消さない", async () => {
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    await upsertUserFromAssertion(env.DB, {
+      kind: "guest",
+      userId: id,
+      displayName: "使い直したゲスト",
+    });
+    await env.DB.prepare("UPDATE users SET session_issued_at=? WHERE id=?")
+      .bind(now - GUEST_IDENTITY_RETENTION_MS - 1, id)
+      .run();
+    // 選んだ直後に入室前の更新が届いた状態を、選ぶ処理の後に差し込んで再現する。
+    const db = {
+      prepare: (sql: string) =>
+        sql.startsWith("SELECT id FROM users")
+          ? {
+              bind: (...values: unknown[]) => ({
+                all: async () => {
+                  const rows = await env.DB.prepare(sql)
+                    .bind(...values)
+                    .all();
+                  await env.DB.prepare(
+                    "UPDATE users SET session_issued_at=? WHERE id=?",
+                  )
+                    .bind(now, id)
+                    .run();
+                  return rows;
+                },
+              }),
+            }
+          : env.DB.prepare(sql),
+      batch: (statements: D1PreparedStatement[]) => env.DB.batch(statements),
+    } as unknown as D1Database;
+    await purgeInactiveGuests({ ...env, DB: db }, now);
+    expect((await userRow(id))?.display_name).toBe("使い直したゲスト");
+    expect((await userRow(id))?.deleted_at).toBeNull();
+  });
+
+  it("1人の削除に失敗しても、残りのゲストは消し、例外を投げない", async () => {
+    const now = Date.now();
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of ids) {
+      await upsertUserFromAssertion(env.DB, {
+        kind: "guest",
+        userId: id,
+        displayName: "ゲスト",
+      });
+      await env.DB.prepare("UPDATE users SET session_issued_at=? WHERE id=?")
+        .bind(now - GUEST_IDENTITY_RETENTION_MS - 1, id)
+        .run();
+    }
+    const failing = new Set([ids[0]]);
+    const accounts = {
+      idFromName: (name: string) => env.ACCOUNT_DO.idFromName(name),
+      get: (
+        id: DurableObjectId,
+        options?: DurableObjectNamespaceGetDurableObjectOptions,
+      ) => {
+        const stub = env.ACCOUNT_DO.get(id, options);
+        return {
+          forgetAccount: () =>
+            [...failing].some((name) =>
+              id.equals(env.ACCOUNT_DO.idFromName(name)),
+            )
+              ? Promise.reject(new Error("AccountDO unavailable"))
+              : stub.forgetAccount(),
+        };
+      },
+    } as unknown as typeof env.ACCOUNT_DO;
+    await expect(
+      purgeInactiveGuests({ ...env, ACCOUNT_DO: accounts }, now),
+    ).resolves.toBeUndefined();
+    expect((await userRow(ids[1]))?.deleted_at).toBe(now);
+  });
+
   it("ゲストの保持期間は、セッションの最長7日より長い", () => {
     expect(GUEST_IDENTITY_RETENTION_MS).toBeGreaterThan(
       7 * 24 * 60 * 60 * 1000,

@@ -133,19 +133,35 @@ export async function handleDeleteAccount(
  * 最後のセッション発行から保持期間を過ぎたゲストを、退会と同じ形で消す（毎時の cron）。
  * Cookie が切れたゲストには誰も戻れないため、本人の操作なしで消してよい。
  * RoomDO は 24 時間の無接続で作業データを消すため、ここでは D1 と参加状況だけを消す。
+ *
+ * - 選んだ後にセッションを発行し直したゲストを消さないよう、墓標にする UPDATE で
+ *   条件をもう一度確かめ、墓標にできた人だけ続きを消す（墓標の後の要求は 401 になる）。
+ * - 1 人の失敗で cron のほかの処理を止めないよう、人ごとに失敗を切り分ける。
+ *   消し残した参加状況は、次の回では選ばれないが、誰も使えない ID の索引として残る。
  * 1 回に 50 人まで。残りは次の cron で続ける。
  */
 export async function purgeInactiveGuests(
   env: ApiWorkerEnv,
   now = Date.now(),
 ): Promise<void> {
+  const cutoff = now - GUEST_IDENTITY_RETENTION_MS;
   const guests = await env.DB.prepare(
     "SELECT id FROM users WHERE email IS NULL AND google_sub IS NULL AND deleted_at IS NULL AND session_issued_at < ? LIMIT 50",
   )
-    .bind(now - GUEST_IDENTITY_RETENTION_MS)
+    .bind(cutoff)
     .all<{ id: string }>();
   for (const { id } of guests.results) {
-    await namedDurableObject(env.ACCOUNT_DO, id).forgetAccount();
-    await env.DB.batch(forgetInD1(env.DB, id, now));
+    try {
+      const [tombstone] = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE users SET display_name=NULL,deleted_at=?2 WHERE id=?1 AND email IS NULL AND google_sub IS NULL AND deleted_at IS NULL AND session_issued_at < ?3",
+        ).bind(id, now, cutoff),
+      ]);
+      if (!tombstone.meta.changes) continue;
+      await env.DB.batch(forgetInD1(env.DB, id, now).slice(1));
+      await namedDurableObject(env.ACCOUNT_DO, id).forgetAccount();
+    } catch {
+      // 次のゲストへ進む。
+    }
   }
 }

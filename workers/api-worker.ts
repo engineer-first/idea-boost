@@ -1050,7 +1050,9 @@ export function createApiWorker(
       env: ApiWorkerEnv,
     ): Promise<void> {
       await deleteExpiredFeedback(env.DB);
-      await purgeInactiveGuests(env);
+      await purgeInactiveGuests(env).catch(() => {
+        // 対象を選べなくても、後ろの削除・後片付けは続ける。
+      });
       await deleteExpiredOperatorAudit(env.DB);
       await cleanupRoomCreations(env);
     },
