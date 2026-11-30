@@ -15,8 +15,8 @@
 - `OUTCOME_RETENTION_DAYS=0` は「会が終わったら消す」。完了直後の成果画面と進行中のルームが動くよう、**最後の利用・完了から 24 時間**だけ残して消す（作業中のルームも 24 時間の無接続で閉じるため、これより短くしない）。
 - 保存期間を変えると、その後に計算する期限から効く。すでに完了したルームの期限は変えない。早く消したいルームは下の即時削除を使う。
 - `IP_ALLOWLIST` はアプリとAPIの両方に置く。アプリの Worker が入口ですべてを確かめ、API の Worker は `workers.dev` から直接届く分を止める。
-  API の Worker は、`CF-Connecting-IP` の無いリクエストをアプリの Worker からのサービスバインディングとして通す（インターネットから届くリクエストには Cloudflare が必ず付ける）。
-  あわせて API の Worker の `workers_dev` を `false` にすると、直接の入口自体が無くなる。
+  API の Worker は、`CF-Connecting-IP` の無いリクエストをアプリの Worker からのサービスバインディングとして通す（インターネットから届くリクエストには Cloudflare が必ず付け、利用者は消すことも偽ることもできない）。
+- `IP_ALLOWLIST` を使う環境では、API の Worker の設定に **`"workers_dev": false` を必ず書く**。直接の入口そのものを無くし、上の判定だけに頼らない。
 - 静的ファイル（`/_next/static` の JS・CSS・画像）は Workers の前に Cloudflare が配るため、`IP_ALLOWLIST` では止まらない。利用者のデータは含まない。止めたいときはアプリの `assets.run_worker_first` を `true` にする。
 - 社内からの接続元 IP は企業の情報システム部門に確かめる。リモートワークで VPN を使わない人がいるなら、その人は入れなくなる。
 
@@ -27,14 +27,15 @@
 
 ## 削除の記録と即時削除
 
-共有成果・進行記録・完了ルームを消すと、D1 の `data_deletion_records` に「どのルームの・何を（`shared_outcome` / `progress_history` / `completed_room`）・いつ・なぜ（`expired` 保存期間 / `requested` 即時削除）」を残す。本文・参加者は残さない。
+共有成果・進行記録・完了ルームを消すと、D1 の `data_deletion_records` に「どのルームの・何を（`shared_outcome` / `progress_history` / `completed_room`）・いつ・なぜ（`expired` 保存期間 / `requested` 即時削除）」を残す。即時削除では実行した運営のユーザー ID（`requested_by`）も残す。本文・参加者は残さない。
 
 ```sh
 npx wrangler d1 execute <DB 名> --remote --config workers/<設定ファイル> \
-  --command "SELECT room_id, target, cause, datetime(deleted_at/1000,'unixepoch') FROM data_deletion_records ORDER BY id DESC LIMIT 50"
+  --command "SELECT room_id, target, cause, requested_by, datetime(deleted_at/1000,'unixepoch') FROM data_deletion_records ORDER BY id DESC LIMIT 50"
 ```
 
-運営の即時削除は `DELETE /api/admin/rooms/:roomId/data`。閲覧者の管理権限（`shared_outcomes:manage_access`、[認証と権限付与](access.md)）を持つ人だけが使える。
+運営の即時削除は `DELETE /api/admin/rooms/:roomId/data`。運営の管理者資格（`shared_outcomes:manage_access`、[認証と権限付与](access.md)）を持つ人だけが使える。
+この資格は画面から付け外しできず CLI で付与する（閲覧者の管理と同じ資格に、ルームの削除も含めた）。進行中のルームも消せるため、付与する人を絞る。
 進行中のルームは参加者を切断して作業中の付箋ごと消し、共有成果・進行記録・完了ルーム・招待コードを消す。同じルームに何度呼んでもよい。
 管理画面のボタンはまだ無いため、権限のあるアカウントでログインしたブラウザの開発者ツールから呼ぶ。
 

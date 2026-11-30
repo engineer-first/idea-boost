@@ -7,9 +7,11 @@ CREATE TABLE room_entry_lock (
 
 -- 共有成果・進行記録・完了ルームを残す期間。環境の設定（OUTCOME_RETENTION_DAYS）を
 -- RoomDO の起動時に写し、期限の計算はここから読む。行が無い間は従来の 180 日。
--- deletion_requested_at は運営の即時削除を受けた時刻。削除記録の「きっかけ」に使う。
+-- deletion_requested_at・deletion_requested_by は運営の即時削除を受けた時刻と実行者。
+-- 削除記録の「きっかけ」と「実行者」に使う。
 CREATE TABLE data_retention (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   retention_ms INTEGER NOT NULL,
-  deletion_requested_at INTEGER
+  deletion_requested_at INTEGER,
+  deletion_requested_by TEXT
 );

@@ -118,4 +118,66 @@ describe("入室の締め切り", () => {
     expect((await lookup(room.inviteCode, C)).status).toBe(200);
     await joinRoomAs(C, room.inviteCode);
   });
+
+  it("締め切る前に確保した参加枠でも、締め切った後には確定できない", async () => {
+    const room = await createRoomAs(A);
+    const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(room.roomId));
+    const operationId = crypto.randomUUID();
+    expect(await stub.reserveParticipation(C.sub, operationId, 1)).toBe("ok");
+    const a = (await connect(A, room.roomId)).socket;
+    setLock(a, true);
+    await a.next();
+    expect(await stub.commitParticipation(C.sub, C.name, operationId, 1)).toBe(
+      "unavailable",
+    );
+    expect(await stub.isMember(C.sub)).toBe(false);
+  });
+
+  it("退出した人は、締め切った後は新しい人と同じく入れない", async () => {
+    const room = await createRoomAs(A);
+    await joinRoomAs(B, room.inviteCode);
+    const left = await exports.default.fetch(
+      `https://api.test/api/rooms/${room.roomId}/leave`,
+      {
+        method: "POST",
+        headers: {
+          Cookie: await sessionCookieFor(B),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    expect(left.status).toBe(204);
+    const a = (await connect(A, room.roomId)).socket;
+    setLock(a, true);
+    await a.next();
+    const looked = await lookup(room.inviteCode, B);
+    expect(looked.status).toBe(410);
+    expect(await looked.json()).toMatchObject({ reason: "entry_locked" });
+  });
+
+  it("在籍していない接続からは締め切れない", async () => {
+    const room = await createRoomAs(A);
+    await joinRoomAs(B, room.inviteCode);
+    const b = (await connect(B, room.roomId)).socket;
+    const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(room.roomId));
+    await stub.leaveOrDisband(B.sub, A.sub, "self");
+    const operationId = setLock(b, true);
+    const replies = [];
+    for (;;) {
+      const message = await Promise.race([
+        b.next(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 300)),
+      ]);
+      if (!message) break;
+      replies.push(message);
+    }
+    expect(replies).not.toContainEqual(
+      expect.objectContaining({
+        type: "room:entry-lock-changed",
+        operationId,
+      }),
+    );
+    expect(await stub.isEntryLocked()).toBe(false);
+  });
 });

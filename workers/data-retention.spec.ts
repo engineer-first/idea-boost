@@ -151,6 +151,7 @@ describe("削除の記録", () => {
         room_id: room.roomId,
         target: expect.any(String),
         cause: "expired",
+        requested_by: null,
         deleted_at: expect.any(Number),
       });
     expect(Number(records[0]?.deleted_at)).toBeGreaterThanOrEqual(before);
@@ -227,6 +228,7 @@ describe("運営の即時削除", () => {
         expect.objectContaining({
           target: "shared_outcome",
           cause: "requested",
+          requested_by: admin.sub,
         }),
       ]),
     );

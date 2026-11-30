@@ -17,7 +17,8 @@ function respond(body: unknown, status: number): Response {
 // DELETE /api/admin/rooms/:roomId/data — 運営の即時削除。
 // 進行中のルームは参加者を切断して作業中のデータごと消し、共有成果・進行記録・
 // 完了ルーム・招待コードを消す。消したことは data_deletion_records に残る（本文なし）。
-// 閲覧者の管理権限（shared_outcomes:manage_access）を持つ人だけが使える。冪等。
+// 運営の管理者資格（shared_outcomes:manage_access。画面からは付け外しできず CLI で運用する）を
+// 持つ人だけが使える。冪等。
 export async function handleRoomDataDeletion(
   request: Request,
   env: ApiWorkerEnv,
@@ -45,7 +46,7 @@ export async function handleRoomDataDeletion(
     .first();
   // D1 に何も無ければ消し終えている（解散済み・期限切れ・削除済み）。DO を新しく作らない。
   if (known) {
-    await namedDurableObject(env.ROOM_DO, roomId).purgeRoomData();
+    await namedDurableObject(env.ROOM_DO, roomId).purgeRoomData(session.sub);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM completed_room_viewers WHERE room_id=?").bind(
         roomId,

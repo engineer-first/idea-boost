@@ -27,36 +27,48 @@ export function retentionMs(sql: SqlStorage): number {
   return row?.retention_ms ?? SHARED_OUTCOME_RETENTION_MS;
 }
 
-export function markDeletionRequested(sql: SqlStorage, now: number): void {
+export function markDeletionRequested(
+  sql: SqlStorage,
+  now: number,
+  requestedBy: string,
+): void {
   sql.exec(
-    "INSERT INTO data_retention(id,retention_ms,deletion_requested_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET deletion_requested_at=excluded.deletion_requested_at",
+    "INSERT INTO data_retention(id,retention_ms,deletion_requested_at,deletion_requested_by) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET deletion_requested_at=excluded.deletion_requested_at,deletion_requested_by=excluded.deletion_requested_by",
     SHARED_OUTCOME_RETENTION_MS,
     now,
+    requestedBy,
   );
 }
 
-function deletionCause(sql: SqlStorage): "expired" | "requested" {
+function deletionCause(sql: SqlStorage): {
+  cause: "expired" | "requested";
+  requestedBy: string | null;
+} {
   const row = sql
-    .exec<{ deletion_requested_at: number | null }>(
-      "SELECT deletion_requested_at FROM data_retention WHERE id=1",
+    .exec<{
+      deletion_requested_at: number | null;
+      deletion_requested_by: string | null;
+    }>(
+      "SELECT deletion_requested_at,deletion_requested_by FROM data_retention WHERE id=1",
     )
     .toArray()[0];
   return typeof row?.deletion_requested_at === "number"
-    ? "requested"
-    : "expired";
+    ? { cause: "requested", requestedBy: row.deletion_requested_by }
+    : { cause: "expired", requestedBy: null };
 }
 
 // 削除と同じ D1 batch に入れ、消えたのに記録が無い・記録だけ残る、を作らない。
-// 本文・参加者は記録しない。
+// 本文・参加者は記録しない（即時削除では実行した運営のユーザー ID だけを残す）。
 export function deletionRecord(
   db: D1Database,
   sql: SqlStorage,
   roomId: string,
   target: DeletionTarget,
 ): D1PreparedStatement {
+  const cause = deletionCause(sql);
   return db
     .prepare(
-      "INSERT INTO data_deletion_records(room_id,target,cause,deleted_at) VALUES(?,?,?,?)",
+      "INSERT INTO data_deletion_records(room_id,target,cause,requested_by,deleted_at) VALUES(?,?,?,?,?)",
     )
-    .bind(roomId, target, deletionCause(sql), Date.now());
+    .bind(roomId, target, cause.cause, cause.requestedBy, Date.now());
 }

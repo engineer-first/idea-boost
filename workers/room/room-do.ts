@@ -793,7 +793,9 @@ export class RoomDO extends DurableObject {
     if (
       !reservation ||
       Number(reservation.expires_at) <= Date.now() ||
-      !this.isJoinable()
+      !this.isJoinable() ||
+      // 予約の後に締め切られたら、まだ在籍していない人は確定させない。
+      (isEntryLocked(this.sql) && !isMember(this.sql, userId))
     )
       return "unavailable";
     const result = this.ctx.storage.transactionSync(() => {
@@ -1017,10 +1019,10 @@ export class RoomDO extends DurableObject {
 
   // 運営の即時削除。進行中なら閉じて作業中のデータも消し、共有成果・進行記録・
   // 完了ルームは期限切れと同じ経路で消す（削除の記録は cause=requested）。冪等。
-  async purgeRoomData(): Promise<void> {
+  async purgeRoomData(requestedBy: string): Promise<void> {
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
-      markDeletionRequested(this.sql, now);
+      markDeletionRequested(this.sql, now, requestedBy);
       this.sql.exec(
         "UPDATE shared_outcome_state SET expires_at=MIN(expires_at,?) WHERE id=1",
         now,
