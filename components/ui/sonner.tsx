@@ -1,7 +1,17 @@
 // ライト表示の通知。表示位置だけを呼び出し側で変更できる。
 "use client";
 
+import type { CSSProperties } from "react";
 import { Toaster as SonnerToaster } from "sonner";
+
+// sonner の richColors の文字色は淡い背景に対して 4.5:1 に届かないため、
+// DESIGN.md の文字用の色に差し替える (背景・枠線は sonner のまま)。
+const richTextColors = {
+  "--success-text": "var(--ib-color-state-decided-text)",
+  "--error-text": "var(--ib-color-danger-text)",
+  "--warning-text": "var(--ib-color-warning)",
+  "--info-text": "var(--ib-color-primary-strong)",
+} as CSSProperties;
 
 export type ToasterProps = {
   // 位置。既定は右下 (next.js での読みやすさを考慮)
@@ -19,6 +29,7 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
     <SonnerToaster
       theme="light"
       position={position}
+      style={richTextColors}
       // sonner の既定スタイルは shadcn 風に調整
       toastOptions={{
         classNames: {
