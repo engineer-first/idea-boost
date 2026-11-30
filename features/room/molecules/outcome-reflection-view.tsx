@@ -37,6 +37,7 @@ import {
   type AiHandoffDelivery,
   type AiHandoffPurpose,
   type AiHandoffService,
+  isDecisionSource,
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
 import styles from "./outcome-reflection.module.css";
@@ -120,10 +121,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
         },
       ]
     : questions;
-  // チームで決めたこと（確定した課題・問い・採用案）。共有付箋は scene を持つので含めない。
-  const decisions = (shared?.sources ?? []).filter(
-    (source) => source.scene === null && source.id.startsWith("decision-"),
-  );
+  const decisions = (shared?.sources ?? []).filter(isDecisionSource);
   const decidedHeadingId = useId();
   const proposalHeadingId = useId();
   const index = plan ? Math.min(step, plan.steps.length - 1) : 0;
