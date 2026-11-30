@@ -433,6 +433,45 @@ export const ShareMenu: Story = {
   },
 };
 
+// 表示名は上限15文字。参加者一覧とルームメニューで、上限の名前を最後まで読める。
+// 「…」で切れた要素も visible と判定されるため、はみ出していないことを確かめる。
+async function expectNameNotClipped(name: string): Promise<void> {
+  const element = within(document.body).getByText(name);
+  await expect(element).toBeVisible();
+  await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+}
+
+const LONG_NAME_MEMBERS = buildMembers(3, ME).map((member, index) => ({
+  ...member,
+  name:
+    ["ながいなまえのじぶんのなまえだ", "ながいなまえのメンバーさんです"][
+      index
+    ] ?? member.name,
+}));
+
+export const LongNamesParticipants: Story = {
+  args: { members: LONG_NAME_MEMBERS, onEditSelf: fn() },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: /参加者 3人/ }),
+    );
+    await expectNameNotClipped("ながいなまえのじぶんのなまえだ");
+    await expectNameNotClipped("ながいなまえのメンバーさんです");
+  },
+};
+
+export const LongNameMenu: Story = {
+  args: { members: LONG_NAME_MEMBERS, onEditSelf: fn() },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: "ルームメニューを開く",
+      }),
+    );
+    await expectNameNotClipped("ながいなまえのじぶんのなまえだ");
+  },
+};
+
 export const ShareInvite: Story = {
   play: async (context) => {
     await ShareMenu.play?.(context);
