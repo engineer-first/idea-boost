@@ -11,6 +11,8 @@ const kinds: InviteStatusKind[] = [
   "invalid",
   "not_found",
   "ended",
+  "expired",
+  "locked",
   "unavailable",
 ];
 describe("InviteStatusView", () => {

@@ -3,11 +3,11 @@ import {
   type ProgressHistoryEntry,
   type ProgressHistoryRecord,
   type ProgressHistoryResponse,
-  SHARED_OUTCOME_RETENTION_MS,
   type SharedOutcomeSnapshot,
   SharedOutcomeSnapshotSchema,
 } from "../../contracts/shared-outcomes";
 import { syncRoomAlarm } from "./alarms";
+import { deletionRecord, retentionMs } from "./retention";
 import { captureSharedOutcome, readOutcomeState } from "./shared-outcomes";
 
 type HistoryRow = {
@@ -99,7 +99,7 @@ export function recordProgressTransition(
   sql.exec(
     "UPDATE shared_outcome_state SET last_used_at=?,expires_at=?,retry_at=COALESCE(retry_at,?) WHERE id=1",
     now,
-    now + SHARED_OUTCOME_RETENTION_MS,
+    now + retentionMs(sql),
     now + 1000,
   );
 }
@@ -226,10 +226,24 @@ export class ProgressHistoryStorage {
     if (!outcome) return;
     if (outcome.expires_at <= Date.now()) {
       try {
-        await this.db
-          .prepare("DELETE FROM progress_history_snapshots WHERE room_id=?")
-          .bind(outcome.room_id)
-          .run();
+        const hadHistory =
+          this.sql.exec("SELECT 1 FROM progress_history LIMIT 1").toArray()
+            .length > 0;
+        await this.db.batch([
+          this.db
+            .prepare("DELETE FROM progress_history_snapshots WHERE room_id=?")
+            .bind(outcome.room_id),
+          ...(hadHistory
+            ? [
+                deletionRecord(
+                  this.db,
+                  this.sql,
+                  outcome.room_id,
+                  "progress_history",
+                ),
+              ]
+            : []),
+        ]);
         this.ctx.storage.transactionSync(() => {
           this.sql.exec("DELETE FROM progress_history_outbox");
           this.sql.exec("DELETE FROM progress_history");

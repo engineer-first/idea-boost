@@ -2,7 +2,9 @@
 // createRoom / joinRoom の Server Actions 境界のテスト。
 // api-worker の応答が「非 2xx」「2xx だが不正 JSON」のどちらでも、未処理例外に
 // せず ok: false で返すこと。
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENTRY_LOCKED_MESSAGE, INVITE_EXPIRED_MESSAGE } from "@/contracts/api";
 
 const {
   prepareSessionMock,
@@ -255,6 +257,37 @@ describe("joinRoom", () => {
       ok: false,
       error:
         "このルームは終了しているため参加できません。新しい招待コードを招待元に確認してください。",
+    });
+  });
+
+  it("招待コードの期限切れは、理由が分かる文で返す", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        { reason: "invite_expired", error: INVITE_EXPIRED_MESSAGE },
+        { status: 410 },
+      ),
+    );
+    await expect(joinRoom(joinFormData("ABC123"))).resolves.toMatchObject({
+      ok: false,
+      error: INVITE_EXPIRED_MESSAGE,
+    });
+  });
+
+  it("入室の締め切りは、理由が分かる文で返す", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          kind: "rejected",
+          reason: "destination_locked",
+          error: ENTRY_LOCKED_MESSAGE,
+        },
+        { status: 409 },
+      ),
+    );
+    await expect(joinRoom(joinFormData("ABC123"))).resolves.toMatchObject({
+      ok: false,
+      reason: "destination_locked",
+      error: ENTRY_LOCKED_MESSAGE,
     });
   });
 

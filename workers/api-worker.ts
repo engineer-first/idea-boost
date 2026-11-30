@@ -16,6 +16,7 @@ import {
 } from "../contracts/account-link";
 import {
   CreateRoomInputSchema,
+  ENTRY_LOCKED_MESSAGE,
   RoomLookupFailureSchema,
   RoomLookupResponseSchema,
 } from "../contracts/api";
@@ -72,6 +73,8 @@ import {
 } from "./lib/db";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { limitInviteCodeAttempts } from "./lib/invite-code-rate-limit";
+import { expiredInviteResponse } from "./lib/invite-expiry";
+import { rejectDisallowedIp } from "./lib/ip-allowlist";
 import {
   CreationConflict,
   CreationExpired,
@@ -96,6 +99,7 @@ import {
   SESSION_EXPIRES_AT_HEADER,
   USER_ID_HEADER,
 } from "./room/room-do";
+import { handleRoomDataDeletion } from "./room-data-deletion-api";
 import {
   accountStub,
   handleRoomParticipation,
@@ -341,6 +345,8 @@ async function handleJoinRoom(
   if (!room) {
     return error(404, "ルームが見つかりませんでした。");
   }
+  const expired = expiredInviteResponse(env, room);
+  if (expired) return expired;
 
   await ensureUser(env.DB, {
     id: session.sub,
@@ -477,6 +483,8 @@ async function handleLookupRoom(
   if (!room) {
     return error(404, "ルームが見つかりませんでした。");
   }
+  const expired = expiredInviteResponse(env, room);
+  if (expired) return expired;
   const stub = roomStub(env, room.roomId);
   if (!(await stub.isJoinable())) {
     return json(
@@ -487,6 +495,14 @@ async function handleLookupRoom(
       410,
     );
   }
+  if ((await stub.isEntryLocked()) && !(await stub.isMember(session.sub)))
+    return json(
+      RoomLookupFailureSchema.parse({
+        reason: "entry_locked",
+        error: ENTRY_LOCKED_MESSAGE,
+      }),
+      410,
+    );
   const creator = (await stub.listMembers()).find(
     (member) => member.userId === room.hostId,
   );
@@ -568,6 +584,10 @@ export function createApiWorker(
       if (method === "GET" && pathname === "/api/health") {
         return json({ ok: true });
       }
+
+      // 専用環境の IP 許可リスト。workers.dev から直接届く分もここで止める。
+      const denied = rejectDisallowedIp(request, env, "internal");
+      if (denied) return denied;
 
       // 設定漏れ（本番で secret 未設定）を既知鍵での fail-open にせず、
       // 明示的に落とす。認証を扱う前に必ず検証する。
@@ -808,6 +828,9 @@ export function createApiWorker(
         }
         return handleSharedOutcomes(request, env);
       }
+
+      const deletion = await handleRoomDataDeletion(request, env, session);
+      if (deletion) return deletion;
 
       if (pathname === "/api/admin/access") {
         if (

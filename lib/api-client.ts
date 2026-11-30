@@ -75,11 +75,14 @@ export type RoomLookupResult = z.infer<typeof RoomLookupResponseSchema>;
 // - found: 成功レスポンスでボディがスキーマに合う
 // - not_found: 404 / 400（存在しない・形式不正）
 // - ended: 410で終了を示すボディがスキーマに合う
+// - expired / locked: 410で招待コードの期限切れ・入室の締め切りを示す
 // - unavailable: 不正な410・5xx・ネットワーク障害・不正ボディ（不存在と誤案内しない）
 export type RoomLookupOutcome =
   | { kind: "found"; room: RoomLookupResult }
   | { kind: "not_found" }
   | { kind: "ended" }
+  | { kind: "expired" }
+  | { kind: "locked" }
   | { kind: "unavailable" };
 
 export async function lookupRoomByInviteCode(
@@ -96,7 +99,15 @@ export async function lookupRoomByInviteCode(
       const parsed = RoomLookupFailureSchema.safeParse(
         await res.json().catch(() => null),
       );
-      return { kind: parsed.success ? "ended" : "unavailable" };
+      if (!parsed.success) return { kind: "unavailable" };
+      return {
+        kind:
+          parsed.data.reason === "invite_expired"
+            ? "expired"
+            : parsed.data.reason === "entry_locked"
+              ? "locked"
+              : "ended",
+      };
     }
     if (!res.ok) {
       return { kind: "unavailable" };

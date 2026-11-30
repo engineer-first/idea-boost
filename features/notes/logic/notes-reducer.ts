@@ -111,6 +111,7 @@ export function applyServerMessage(
     case "member:avatar-updated":
     case "member:removed":
     case "room:renamed":
+    case "room:entry-lock-changed":
     case "error": {
       // ノート以外の状態は別リデューサが担当する（room-reducer.ts）。
       // グループ・フェーズの同期は RoomBoard 側で管理するため、ここでは付箋状態を変えない。

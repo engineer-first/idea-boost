@@ -1,0 +1,63 @@
+import { PERMISSIONS } from "../contracts/access";
+import { isUuid } from "../contracts/ids";
+import type { VerifiedSession } from "../contracts/session";
+import type { ApiWorkerEnv } from "./api-worker";
+import { hasPermission } from "./lib/access";
+import { namedDurableObject } from "./lib/durable-object-location";
+
+const ROUTE = /^\/api\/admin\/rooms\/([^/]+)\/data$/;
+
+function respond(body: unknown, status: number): Response {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+// DELETE /api/admin/rooms/:roomId/data — 運営の即時削除。
+// 進行中のルームは参加者を切断して作業中のデータごと消し、共有成果・進行記録・
+// 完了ルーム・招待コードを消す。消したことは data_deletion_records に残る（本文なし）。
+// 閲覧者の管理権限（shared_outcomes:manage_access）を持つ人だけが使える。冪等。
+export async function handleRoomDataDeletion(
+  request: Request,
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+): Promise<Response | null> {
+  const match = new URL(request.url).pathname.match(ROUTE);
+  if (!match) return null;
+  if (request.method !== "DELETE")
+    return respond({ error: "利用できない操作です。" }, 405);
+  if (
+    !(await hasPermission(
+      env.DB,
+      session.sub,
+      PERMISSIONS.manageSharedOutcomesAccess,
+    ))
+  )
+    return respond({ error: "ルームのデータを消す権限がありません。" }, 403);
+  const roomId = match[1] ?? "";
+  if (!isUuid(roomId))
+    return respond({ error: "ルームが見つかりませんでした。" }, 404);
+  const known = await env.DB.prepare(
+    "SELECT 1 FROM rooms WHERE id=?1 UNION ALL SELECT 1 FROM shared_outcomes WHERE room_id=?1 LIMIT 1",
+  )
+    .bind(roomId)
+    .first();
+  // D1 に何も無ければ消し終えている（解散済み・期限切れ・削除済み）。DO を新しく作らない。
+  if (known) {
+    await namedDurableObject(env.ROOM_DO, roomId).purgeRoomData();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM completed_room_viewers WHERE room_id=?").bind(
+        roomId,
+      ),
+      env.DB.prepare(
+        "DELETE FROM progress_history_snapshots WHERE room_id=?",
+      ).bind(roomId),
+      env.DB.prepare("DELETE FROM shared_outcomes WHERE room_id=?").bind(
+        roomId,
+      ),
+      env.DB.prepare("DELETE FROM rooms WHERE id=?").bind(roomId),
+    ]);
+  }
+  return respond({ deleted: true }, 200);
+}

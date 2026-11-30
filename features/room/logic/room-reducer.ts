@@ -182,6 +182,7 @@ export function applyMemberServerMessage(
     case "reaction:received":
     case "member:removed":
     case "room:renamed":
+    case "room:entry-lock-changed":
     case "error":
       return members;
     default: {
@@ -264,6 +265,7 @@ export function applyVotingCompletionServerMessage(
     case "phase:progress":
     case "phase:notice":
     case "room:renamed":
+    case "room:entry-lock-changed":
     case "error":
       return completedVoterIds;
     default: {
@@ -350,6 +352,7 @@ export function applyDecisionServerMessage(
     case "phase:progress":
     case "phase:notice":
     case "room:renamed":
+    case "room:entry-lock-changed":
     case "error":
       return decision;
     default: {
@@ -450,6 +453,7 @@ export function applyPhaseServerMessage(
     case "phase:progress":
     case "phase:notice":
     case "room:renamed":
+    case "room:entry-lock-changed":
     case "error":
       return phase;
     default: {

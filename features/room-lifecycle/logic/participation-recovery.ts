@@ -27,6 +27,7 @@ export async function readParticipationRecovery(
     ? { kind: "confirmation", confirmation: confirmation.data }
     : null;
 }
+const EXPLAINED_REJECTIONS = new Set(["destination_locked", "invite_expired"]);
 export function participationActionFailure(result: ParticipationRecovery) {
   if (result.kind === "pending")
     return {
@@ -47,7 +48,10 @@ export function participationActionFailure(result: ParticipationRecovery) {
     ok: false as const,
     outcome: "rejected" as const,
     reason: result.reason,
-    error: "ルームに移動できませんでした。もう一度お試しください。",
+    // 締め切り・招待コードの期限切れは、やり直しても入れないので理由をそのまま伝える。
+    error: EXPLAINED_REJECTIONS.has(result.reason)
+      ? result.error
+      : "ルームに移動できませんでした。もう一度お試しください。",
     failedOperation: result.failure ? result : undefined,
   };
 }
