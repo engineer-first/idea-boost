@@ -7,8 +7,9 @@ import {
   readAccessControls,
 } from "../../contracts/access-controls";
 
-const MESSAGE =
-  "このネットワークからは利用できません。Idea Boost は、許可されたネットワーク（社内ネットワークや VPN など）からだけ使えるように設定されています。";
+const REASON =
+  "Idea Boost は、許可されたネットワーク（社内ネットワークや VPN など）からだけ使えるように設定されています。";
+const MESSAGE = `このネットワークからは利用できません。${REASON}`;
 const HINT =
   "社内ネットワークや VPN につないでから、もう一度開いてください。それでも開けないときは、社内の管理者に問い合わせてください。";
 
@@ -40,7 +41,7 @@ p{margin:0 0 8px;color:#4a4a46}
 <body>
 <main>
 <h1>このネットワークからは利用できません</h1>
-<p>${MESSAGE}</p>
+<p>${REASON}</p>
 <p>${HINT}</p>
 </main>
 </body>
