@@ -1,17 +1,31 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppLocaleSchema, DEFAULT_APP_LOCALE } from "@/contracts/app-locale";
 import {
   type ReflectionContext,
   type ReflectionRequest,
   type ReflectionResponse,
   ReflectionResponseSchema,
 } from "@/contracts/outcome-reflection";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import {
+  type AiHandoffPurpose,
+  buildAiHandoffPrompt,
+} from "../logic/ai-handoff";
+import type { AiHandoffStatus } from "../molecules/ai-handoff-links";
 import {
   OutcomeReflectionView,
+  type ReflectionBusy,
   type ReflectionSection,
 } from "../molecules/outcome-reflection-view";
+
+/** この画面から送る要求。競合調査は外部 AI へ直接渡すので、サーバーには頼まない。 */
+type OutcomeReflectionRequest = Exclude<
+  ReflectionRequest,
+  { action: "competition" }
+>;
 
 export function OutcomeReflection({ roomId }: { roomId: string }) {
   const locale = useLocale();
@@ -26,7 +40,10 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   const [step, setStep] = useState(0);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState<ReflectionSection | "load" | null>(null);
+  const [busy, setBusy] = useState<ReflectionBusy | null>(null);
+  const [handoffPurpose, setHandoffPurpose] =
+    useState<AiHandoffPurpose>("competition");
+  const [handoffStatus, setHandoffStatus] = useState<AiHandoffStatus>(null);
   const [error, setError] = useState<string | null>(null);
   const [copy, setCopy] = useState<"idle" | "success" | "failed">("idle");
   const request = useRef<AbortController | null>(null);
@@ -58,7 +75,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   }, [data, messages]);
 
   async function send(
-    input: ReflectionRequest | null,
+    input: OutcomeReflectionRequest | null,
   ): Promise<ReflectionResponse | undefined> {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -139,6 +156,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   }
   async function open(next: ReflectionSection) {
     setSection(next);
+    setHandoffStatus(null);
     setCopy("idle");
     copyGeneration.current++;
     if (!data) await send(null);
@@ -156,11 +174,20 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       setStep(0);
     }
   }
+  const shared = data?.shared;
+  const handoffPrompt = useMemo(
+    () =>
+      shared
+        ? buildAiHandoffPrompt(
+            handoffPurpose,
+            shared,
+            AppLocaleSchema.catch(DEFAULT_APP_LOCALE).parse(locale),
+          )
+        : null,
+    [shared, handoffPurpose, locale],
+  );
   async function copyPrompt() {
-    const text =
-      section === "competition"
-        ? data?.competitionPrompt
-        : data?.prompt?.content;
+    const text = data?.prompt?.content;
     if (!text) return;
     const generation = ++copyGeneration.current;
     try {
@@ -182,9 +209,29 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       busy={busy}
       error={error}
       copy={copy}
+      handoffPurpose={handoffPurpose}
+      handoffPrompt={handoffPrompt}
+      handoffStatus={handoffStatus}
+      onHandoffPurpose={(purpose) => {
+        setHandoffPurpose(purpose);
+        setHandoffStatus(null);
+      }}
+      onHandoff={(target, service, delivery, text) => {
+        // リンクを開くのと同じ操作の中でコピーする。文を渡せない行き先では貼り付けてもらう。
+        setHandoffStatus({ service, delivery, copied: true });
+        void captureAnalyticsEvent("ai_handoff_opened", {
+          purpose: target,
+          service,
+          delivery,
+        });
+        navigator.clipboard?.writeText(text).catch(() => {
+          setHandoffStatus({ service, delivery, copied: false });
+        });
+      }}
       onOpen={(next) => void open(next)}
       onClose={() => {
         setSection(null);
+        setHandoffStatus(null);
         setEditing(false);
         setCopy("idle");
         copyGeneration.current++;
@@ -220,10 +267,6 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
             revision: data.shared.revision,
             artifact: artifact.trim(),
           });
-      }}
-      onCompetition={() => {
-        if (data)
-          void send({ action: "competition", revision: data.shared.revision });
       }}
       onCopy={() => void copyPrompt()}
     />

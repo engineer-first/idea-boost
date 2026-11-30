@@ -777,7 +777,7 @@
   "outcomeReflection": {
     "sectionTitle": {
       "research": "Prepare user research",
-      "competition": "Competitors and alternatives",
+      "handoff": "Continue with AI",
       "artifact": "Research materials"
     },
     "entryAria": "Take the selected idea further",
@@ -788,8 +788,6 @@
     "how": "How to learn",
     "prepareResearch": "Prepare research",
     "otherPreparations": "Other preparations",
-    "competitionAria": "Research competitors and alternatives",
-    "searchPrompt": "Prompt for a web-search AI",
     "artifactAria": "Choose research materials",
     "artifactHint": "A mockup or a list of questions",
     "backActions": "Back to next actions",
@@ -797,7 +795,6 @@
     "loading": "Loading saved information…",
     "planning": "Preparing a research plan…",
     "generatingArtifact": "Creating your production brief…",
-    "generatingCompetition": "Creating your web-search prompt…",
     "researchAriaTitle": "User needs research",
     "editingConditions": "Shared research context",
     "checkBefore": "Before you start",
@@ -821,13 +818,6 @@
     "next": "Next",
     "chooseArtifact": "Choose materials",
     "editConditions": "Edit research context",
-    "competitionSetup": "Prepare competitor research",
-    "searchAi": "For a web-search AI",
-    "similarProducts": "Similar products",
-    "currentAlternatives": "Current alternatives",
-    "userFrustrations": "User frustrations",
-    "differences": "Key differences",
-    "makeCompetitionPrompt": "Create competitor research prompt",
     "chooseArtifactAria": "Choose something to create",
     "recommended": "Recommended",
     "viewReason": "Why this is recommended",
@@ -836,15 +826,12 @@
     "customArtifact": "Other material",
     "artifactPlaceholder": "e.g. Research notes template",
     "makeArtifactPrompt": "Create a production brief",
-    "competitionPrompt": "Competitor research prompt",
     "artifactPrompt": "Production prompt",
-    "competitionRequest": "Prompt for a web-search AI",
     "artifactRequest": "Production brief",
     "copyPrompt": "Copy prompt",
     "copied": "Copied.",
     "copyFailed": "Could not copy. Open the full text, select it, and copy it manually.",
     "promptFull": "View the full prompt",
-    "competitionPromptFull": "Full competitor research prompt",
     "artifactPromptFull": "Full production prompt",
     "sharedDetails": "Shared research context and activity",
     "sharedDescription": "The research context and steps are shared by the team. Updates from others appear after you select “Get latest version”.",
@@ -865,7 +852,42 @@
     "errorUnknown": "Could not load the content.",
     "mockup": "Mockup",
     "presentationSlides": "Presentation slides",
-    "backActionsShort": "Next actions"
+    "backActionsShort": "Next actions",
+    "handoff": {
+      "entryAria": "Continue with AI",
+      "entryHint": "Send the outcome to ChatGPT, Gemini, Claude, and more",
+      "lead": "Open the AI you already use with a prompt that includes what your team decided.",
+      "purposeLegend": "What do you want to do?",
+      "purpose": {
+        "competition": "Research competitors",
+        "interview": "Interview questions",
+        "business-plan": "Business plan draft",
+        "pitch": "Pitch deck outline",
+        "mockup": "Screen prototype"
+      },
+      "purposeHint": {
+        "competition": "Similar services and workarounds",
+        "interview": "Questions to ask users",
+        "business-plan": "As a Lean Canvas",
+        "pitch": "Up to 10 slides",
+        "mockup": "A mobile screen prototype"
+      },
+      "destination": "Open in which AI?",
+      "recommended": "Recommended",
+      "delivery": {
+        "send": "Sends the prompt",
+        "fill": "Fills in the prompt",
+        "paste": "Copies, then opens"
+      },
+      "openIn": "Open in {service} ({delivery})",
+      "notice": "When you open it, the text of your confirmed challenge, question, adopted idea, and shared notes is sent to the AI service you chose. Names and room details are not included.",
+      "noticeBrief": "When you open it, this production brief is sent to the AI service you chose. Names and room details are not included.",
+      "pasteNow": "Prompt copied. Paste it into the {service} input.",
+      "openedWithCopy": "Opened {service} in a new tab. If the prompt is not there, paste the copied text.",
+      "copyFailedPaste": "Could not copy the prompt. Open “Review the prompt” below, copy it, and paste it into {service}.",
+      "preview": "Review the prompt",
+      "previewAria": "Prompt for the AI"
+    }
   },
   "boardFlow": {
     "followingView": "Your view is being followed",

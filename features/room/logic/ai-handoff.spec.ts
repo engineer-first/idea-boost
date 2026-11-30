@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { reflectionSharedFixture } from "@/contracts/outcome-reflection.fixture";
+import {
+  AI_HANDOFF_PURPOSES,
+  AI_HANDOFF_SERVICES,
+  buildAiHandoffPrompt,
+  getAiHandoffLink,
+} from "./ai-handoff";
+
+const shared = reflectionSharedFixture({
+  sources: [
+    ...reflectionSharedFixture().sources,
+    {
+      id: "idea-mapping:note-secret-id",
+      label: "アイデアの共有付箋",
+      content: "空きコマ掲示板",
+      scene: "idea-mapping",
+    },
+  ],
+});
+
+describe("buildAiHandoffPrompt", () => {
+  it.each(AI_HANDOFF_PURPOSES)(
+    "目的 %s の依頼文に、決定内容・共有付箋・補足条件を入れ、付箋の ID は入れない",
+    (purpose) => {
+      const prompt = buildAiHandoffPrompt(purpose, shared, "ja");
+      expect(prompt).toContain("空きコマに一緒に勉強する仲間が見つからない");
+      expect(prompt).toContain("空きコマに学び合う仲間と出会える勉強マッチ");
+      expect(prompt).toContain("空きコマ掲示板");
+      expect(prompt).toContain("学生");
+      expect(prompt).not.toContain("note-secret-id");
+      expect(prompt).not.toContain("decision-1");
+    },
+  );
+
+  it("英語では英語の指示にし、参加者の書いた本文は原文のまま入れる", () => {
+    const prompt = buildAiHandoffPrompt("pitch", shared, "en");
+    expect(prompt).toMatch(/^The following/);
+    expect(prompt).toContain("空きコマ掲示板");
+  });
+
+  it("共有付箋が多いときは決定内容を残して付箋を省き、省いたことを書く", () => {
+    const many = reflectionSharedFixture({
+      sources: [
+        ...reflectionSharedFixture().sources,
+        ...Array.from({ length: 200 }, (_, index) => ({
+          id: `problem-grouping:${index}`,
+          label: "課題の共有付箋",
+          content: `長い付箋${index}`.padEnd(40, "あ"),
+          scene: "problem-grouping" as const,
+        })),
+      ],
+    });
+    const prompt = buildAiHandoffPrompt("competition", many, "ja");
+    expect(prompt).toContain("空きコマに学び合う仲間と出会える勉強マッチ");
+    expect(prompt).toContain("長い付箋0");
+    expect(prompt).not.toContain("長い付箋199");
+    expect(prompt).toContain("一部の共有付箋を省いています");
+    expect(prompt.length).toBeLessThan(2600);
+  });
+});
+
+describe("getAiHandoffLink", () => {
+  it("ChatGPT は q に文を入れて開き、送信まで進む", () => {
+    expect(getAiHandoffLink("chatgpt", "競合を調べて")).toEqual({
+      href: `https://chatgpt.com/?q=${encodeURIComponent("競合を調べて")}`,
+      delivery: "send",
+    });
+  });
+
+  it.each([
+    ["claude", "https://claude.ai/new?q="],
+    ["v0", "https://v0.app/chat?q="],
+    ["bolt", "https://bolt.new/?prompt="],
+  ] as const)("%s は入力欄に文を入れた状態で開く", (service, base) => {
+    expect(getAiHandoffLink(service, "a b&c")).toEqual({
+      href: `${base}a%20b%26c`,
+      delivery: "fill",
+    });
+  });
+
+  it.each([
+    ["gemini", "https://gemini.google.com/app"],
+    ["stitch", "https://stitch.withgoogle.com/"],
+  ] as const)(
+    "%s は文を渡す URL が無いため、トップを開いて貼り付けてもらう",
+    (service, home) => {
+      expect(getAiHandoffLink(service, "競合を調べて")).toEqual({
+        href: home,
+        delivery: "paste",
+      });
+    },
+  );
+
+  it("URL が長すぎるときは文を URL に入れず、トップを開いて貼り付けてもらう", () => {
+    // 2000 文字の日本語は約 1.8 万文字の URL になる。
+    const long = "あ".repeat(2000);
+    expect(getAiHandoffLink("claude", long)).toEqual({
+      href: "https://claude.ai/new",
+      delivery: "paste",
+    });
+    expect(getAiHandoffLink("chatgpt", long).delivery).toBe("send");
+    expect(getAiHandoffLink("chatgpt", "あ".repeat(3000))).toEqual({
+      href: "https://chatgpt.com/",
+      delivery: "paste",
+    });
+  });
+
+  it("どの行き先も https の公式ドメインだけを開く", () => {
+    for (const service of AI_HANDOFF_SERVICES) {
+      const { href } = getAiHandoffLink(service, "x");
+      expect(new URL(href).protocol).toBe("https:");
+    }
+  });
+});
