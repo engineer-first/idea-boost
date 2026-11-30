@@ -1168,44 +1168,6 @@ describe("本人側の取消の理由", () => {
       ]);
     },
   );
-  // 完成台帳 C13：採用・再投票・ステップ移行が成立したら、掴んでいた付箋はサーバーが受理した位置へ揃う。
-  it.each([
-    [
-      "採用",
-      {
-        type: "decision:updated",
-        decision: { phase: 1, noteId: M, decidedBy: M },
-      },
-    ],
-    [
-      "再投票",
-      {
-        type: "phase:updated",
-        phase: { kind: "step", phase: 1, step: 4 },
-        phaseRevision: 1,
-      },
-    ],
-    [
-      "ステップ移行",
-      {
-        type: "phase:updated",
-        phase: { kind: "step", phase: 1, step: 3 },
-        phaseRevision: 1,
-      },
-    ],
-  ] as Array<[string, ServerMessage]>)(
-    "掴んでいる途中に%sが成立したら、ドラッグを止めて最後に保存された位置のままにする",
-    (_, message) => {
-      const h = setup();
-      h.start();
-      act(() => h.result.current.moveNote(N, 220, 100));
-      h.apply(message);
-      // 成立の後に指を離しても、止めたドラッグの位置は保存しない。
-      h.end(220);
-      expect(h.x()).toBe(100);
-      expect(sent(h, "note:move:commit")).toHaveLength(0);
-    },
-  );
   it("本人の操作（Escape など）と、最新の版で掴み直すときは理由を添えない", () => {
     const h = setup();
     h.start();
@@ -1217,6 +1179,72 @@ describe("本人側の取消の理由", () => {
       { type: "note:move:cancel", operationId: ids[1] },
     ]);
   });
+});
+
+// 完成台帳 C13：採用・再投票・ステップ移行が成立したら、掴んでいた付箋はサーバーが受理した位置へ揃う。
+describe("掴んでいる途中に決定ステップの操作が成立したとき", () => {
+  const result = (step: 3 | 5) => ({
+    ...snapshot,
+    phase: { kind: "step" as const, phase: 1 as const, step },
+  });
+  // RoomDO の通知の順に並べる（再投票・ステップ移行は snapshot を phase:updated より先に送る）。
+  it.each([
+    [
+      "採用",
+      5,
+      [
+        {
+          type: "decision:updated",
+          decision: { phase: 1, noteId: M, decidedBy: M },
+        },
+      ],
+    ],
+    [
+      "再投票",
+      5,
+      [
+        {
+          ...result(5),
+          phase: { kind: "step", phase: 1, step: 4 },
+          phaseRevision: 1,
+        },
+        {
+          type: "phase:updated",
+          phase: { kind: "step", phase: 1, step: 4 },
+          phaseRevision: 1,
+        },
+      ],
+    ],
+    [
+      "ステップ移行",
+      3,
+      [
+        {
+          ...result(3),
+          phase: { kind: "step", phase: 1, step: 4 },
+          phaseRevision: 1,
+        },
+        {
+          type: "phase:updated",
+          phase: { kind: "step", phase: 1, step: 4 },
+          phaseRevision: 1,
+        },
+      ],
+    ],
+  ] as Array<[string, 3 | 5, ServerMessage[]]>)(
+    "%sが成立したら、ドラッグを止めて最後に保存された位置のままにする",
+    (_, step, messages) => {
+      const h = setup();
+      h.apply(result(step));
+      h.start();
+      act(() => h.result.current.moveNote(N, 220, 100));
+      for (const message of messages) h.apply(message);
+      // 成立の後に指を離しても、止めたドラッグの位置は保存しない。
+      h.end(220);
+      expect(h.x()).toBe(100);
+      expect(sent(h, "note:move:commit")).toHaveLength(0);
+    },
+  );
 });
 
 describe("ステップが進む直前に離した移動", () => {
