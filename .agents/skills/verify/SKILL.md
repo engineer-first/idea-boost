@@ -25,23 +25,28 @@ agent-browser の `click` / `keyboard type` は付箋の追加・入力にその
 
 ## ブラウザのプロファイル（必ず守る）
 
-Orca 内蔵ブラウザの Default プロファイル（`--profile` なしで開いたタブ）は、オーナーがほかのサイトにログインしているブラウザそのもの。
-Default で `cookies clear`・`storage local clear`・`storage session clear` を流すと、全サイトのログインが消える（2026-11-29・30 にループがこれで connpass などのログインを消した）。
+Orca 内蔵ブラウザの Default プロファイルは、オーナーがほかのサイトにログインしているブラウザそのもの。`--profile` なしで開いたタブは、Browser 設定や `orca repo set --browser-profile` しだいで Default になる。
+Default で `cookies clear` を流すと全サイトのログインが消え、`storage local clear`・`storage session clear` を流すと開いているサイトのログインが消える（2026-11-29・30 にループがこれで connpass などのログインを消した）。
 
-- Orca 内蔵ブラウザで IdeaBoost を試すときは、周回ごとに使い捨てのプロファイルを作り、そのタブだけを操作する。3人で歩く旅は1人につき1つ作る。
+- Orca 内蔵ブラウザで IdeaBoost を試すときは、周回ごとに使い捨てのプロファイルを `--scope isolated` で作り、そのタブだけを操作する。3人で歩く旅は3人それぞれに1つ作る。`--scope imported` は既存のログインを持ち込むので使わない。
 
   ```sh
+  orca tab profile list --json                                                       # 前の周回が残した ib-verify-* があれば delete で消す
   orca tab profile create --label ib-verify-<周回名>-<人> --scope isolated --json   # result.profile.id を控える
-  orca tab create --profile <id> --url http://localhost:3000/login --json            # result.browserPageId を控え、以後は --page で操作
+  orca tab create --profile <id> --url http://localhost:<port>/login --json          # result.browserPageId を控え、以後は --page で操作
   orca tab close --page <page id> --json                                             # 終わったらタブを閉じ
   orca tab profile delete --profile <id> --json                                      # プロファイルも消す
   ```
 
-- Default プロファイルのタブで Cookie・ストレージを消さない。`orca exec "cookies clear"` のような全消しは、使い捨てのプロファイルのタブ（`--page` で指定）でだけ使う。
+- Cookie・ストレージを触るコマンド（`orca exec --command "cookies clear"`・`orca storage ... clear`・`orca cookie delete`・`orca eval` での `localStorage.clear()` や `document.cookie` の書き換え）は、必ず `--page <page id>` を付け、先に `orca tab profile show --page <page id> --json` で使い捨てのプロファイルだと確かめてから使う。`--page` なしだとオーナーの Default のタブに向くことがある。
 
-- 状態を消したいときは、まず新しい使い捨てのプロファイルに作り直す。消すなら自分のサイト（`localhost`・`ideaboost.dev`）の Cookie だけを名前で消す（例：`orca cookie delete --name idea_boost_session --url http://localhost:3000 --page <page id>`）。
+- Default プロファイルのタブでは、どの方法でも Cookie・ストレージを消さない。
 
-- agent-browser CLI を単独で使う場合は、Orca とは別の使い捨てのブラウザが立つので、この制約はかからない。
+- 状態を消したいときは、まず新しい使い捨てのプロファイルに作り直す。消すなら自分のサイト（`localhost`・`ideaboost.dev`）の Cookie だけを名前で消す（例：`orca cookie delete --name idea_boost_session --url http://localhost:<port> --page <page id>`）。
+
+- タブのプロファイルを切り替える `orca tab profile set`・`use-default`・`clone` と、オーナーの設定を変える `orca repo set --browser-profile` は使わない。
+
+- agent-browser CLI は、自分で立てた専用のブラウザ（Chrome for Testing）でだけ使う。`--auto-connect` や CDP で普段使いの Chrome や既存のブラウザにつながない。
 
 ## 検証の観測点
 
