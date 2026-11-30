@@ -29,7 +29,7 @@ export function OperatorAuditView({
   nextHref,
 }: OperatorAuditViewProps): JSX.Element {
   return (
-    <main className="bg-muted/20 p-4 sm:p-6">
+    <main className="min-h-dvh bg-muted/20 p-4 sm:p-6">
       <div className="mx-auto max-w-4xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold">運営の閲覧記録</h1>
@@ -43,7 +43,7 @@ export function OperatorAuditView({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left">
               <thead className="border-b text-muted-foreground">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-medium">
@@ -82,7 +82,7 @@ export function OperatorAuditView({
         {nextHref && (
           <Link
             href={nextHref}
-            className="inline-flex min-h-11 items-center underline underline-offset-4"
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
           >
             さらに古い記録
           </Link>
