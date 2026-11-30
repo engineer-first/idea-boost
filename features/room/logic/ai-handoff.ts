@@ -135,12 +135,17 @@ const NOTES_BUDGET = 1200;
 
 const DECISION_ID = /^decision-[123]$/;
 
+/** チームで決めたこと（確定した課題・問い・採用案）の記録か。共有付箋は含めない。 */
+export function isDecisionSource(source: ReflectionSource): boolean {
+  return DECISION_ID.test(source.id);
+}
+
 function formatRecords(
   sources: ReflectionSource[],
   locale: AppLocale,
 ): { text: string; omitted: boolean } {
-  const decisions = sources.filter((source) => DECISION_ID.test(source.id));
-  const notes = sources.filter((source) => !DECISION_ID.test(source.id));
+  const decisions = sources.filter(isDecisionSource);
+  const notes = sources.filter((source) => !isDecisionSource(source));
   const lines = decisions.map(
     (source) => `- ${source.label}：${source.content}`,
   );

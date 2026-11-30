@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   reflectionPlanFixture,
@@ -421,4 +427,41 @@ it("別の準備物へ候補と同じ語を含む独自名を入力しても入�
     revision: 1,
     artifact: "モックアップの操作説明",
   });
+});
+it("調査の手順では、チームで決めたことを畳まずに出し、手順を AI の提案として分け、最後の手順で調査済みではないと伝える", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockImplementation(async () =>
+        Response.json(reflectionResponseFixture()),
+      ),
+  );
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  const decided = await screen.findByRole("region", {
+    name: "チームで決めたこと",
+  });
+  for (const source of reflectionSharedFixture().sources.filter(
+    (source) => source.scene === null,
+  ))
+    expect(within(decided).getByText(source.content)).toBeVisible();
+  const proposal = screen.getByRole("region", { name: "AI の提案" });
+  expect(
+    within(proposal).getByRole("heading", { name: "AI の提案" }),
+  ).toBeVisible();
+  expect(
+    within(proposal).getByText(reflectionPlanFixture().method),
+  ).toBeVisible();
+  const steps = within(proposal).getByRole("article", { name: "調査の手順" });
+  expect(
+    within(steps).queryByText("手順を読むだけでは、調査済みにはなりません。"),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+  expect(
+    within(screen.getByRole("article", { name: "調査の手順" })).getByText(
+      "手順を読むだけでは、調査済みにはなりません。",
+    ),
+  ).toBeVisible();
 });

@@ -798,6 +798,8 @@
     "audience": "対象：{value}",
     "situation": "場面：{value}",
     "truncated": "記録が多いため、一部を省いています。",
+    "teamDecided": "チームで決めたこと",
+    "aiProposal": "AI の提案",
     "notDoneByReading": "手順を読むだけでは、調査済みにはなりません。",
     "sourceDetails": "この提案について",
     "sourceDescription": "確定した課題・問い・採用案と、保存済みの共有付箋を使います。個人付箋は含みません。調査の実施結果ではありません。",
