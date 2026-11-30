@@ -29,7 +29,7 @@ D1 のヒントは作成時だけ指定でき、後から変えられない。`a
 npx wrangler d1 create <データベース名> --location apac
 ```
 
-専用環境（企業ごとの環境）を作る手順では、D1 を作るこの一行に `--location apac` を必ず付ける。
+[専用環境の手順](dedicated-environment.md)の D1 を作る行に `--location apac` を付けている。
 付け忘れた場合は、データを入れる前に作り直す。
 
 ## 参照

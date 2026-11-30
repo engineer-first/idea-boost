@@ -62,8 +62,10 @@ npx wrangler whoami     # 一覧に企業のアカウント ID があること�
 ### 2. D1 を作る（作業端末で）
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> npx wrangler d1 create idea-boost-acme-lobby
+CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> npx wrangler d1 create idea-boost-acme-lobby --location apac
 ```
+
+`--location apac` は D1 をアジア太平洋に置く希望（配置ヒント）。D1 の場所は作成時にしか選べず後から変えられないので、必ず付ける。付け忘れたらデータを入れる前に作り直す。ヒントは保証ではない（[データの置き場所](data-location.md)）。ルームと参加状況（Durable Objects）は、コードが `apac-ne` のヒントを渡すので設定は要らない。
 
 リポジトリの `wrangler.jsonc` は ideaboost.dev のアカウント ID を持つため、`CLOUDFLARE_ACCOUNT_ID` で企業のアカウントを指定する（指定しないと ideaboost.dev 側に作られるか、権限が無く失敗する）。
 
