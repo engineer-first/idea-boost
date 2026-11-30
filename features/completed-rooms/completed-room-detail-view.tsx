@@ -17,6 +17,7 @@ import { RoomOutcomeView } from "@/features/room";
 import { CompletedBoardView } from "./completed-board-view";
 import {
   formatCompletedDate,
+  formatDeletedDate,
   SCENE_LABELS,
   SCENE_STATUS,
 } from "./completed-rooms-content";
@@ -89,10 +90,7 @@ export function CompletedRoomDetailView({
           ) : deletedAt !== null ? (
             <p role="alert">
               {deletedMessages("message", {
-                date: new Intl.DateTimeFormat(
-                  locale === "en" ? "en-US" : "ja-JP",
-                  { dateStyle: "long", timeZone: "Asia/Tokyo" },
-                ).format(deletedAt),
+                date: formatDeletedDate(deletedAt, locale),
               })}
             </p>
           ) : (

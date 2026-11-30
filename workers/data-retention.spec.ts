@@ -315,6 +315,26 @@ describe("運営の即時削除", () => {
       ).toEqual(first);
     });
 
+    it("退会済みの人（自動削除されたゲストを含む）には印を残さない", async () => {
+      const admin = user(29);
+      await grantAdmin(admin);
+      const creator = user(30);
+      const participant = user(31);
+      const room = await complete(creator, participant);
+      const socket = await publish(room.roomId, creator);
+      socket.close();
+      await env.DB.prepare("UPDATE users SET deleted_at=? WHERE id=?")
+        .bind(Date.now(), participant.sub)
+        .run();
+      await request(`admin/rooms/${room.roomId}/data`, admin, "DELETE");
+      const notices = await env.DB.prepare(
+        "SELECT user_id FROM completed_room_deletion_notices WHERE room_id=?",
+      )
+        .bind(room.roomId)
+        .all<{ user_id: string }>();
+      expect(notices.results.map((row) => row.user_id)).toEqual([creator.sub]);
+    });
+
     it("保存期限で消えた完了ルームは、閲覧できた本人にも今までどおり 404 を返す", async () => {
       const creator = user(24);
       const participant = user(25);

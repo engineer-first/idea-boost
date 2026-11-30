@@ -4,6 +4,7 @@ import { fn } from "storybook/test";
 import type { CompletedSceneKind } from "@/contracts/completed-rooms";
 import {
   completedBoardFixture,
+  completedRoomDeletedFixture,
   completedRoomFixture,
   completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
@@ -125,7 +126,7 @@ export const Unavailable: Story = {
 export const DeletedByAdmin: Story = {
   args: {
     room: null,
-    deletedAt: Date.UTC(2026, 11, 1, 1),
+    deletedAt: completedRoomDeletedFixture().deletedAt,
   },
 };
 export const SceneError: Story = {

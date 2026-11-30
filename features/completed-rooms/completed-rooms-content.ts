@@ -29,6 +29,14 @@ export function formatCompletedDate(value: number): string {
   return `${date} ${time}`;
 }
 
+/** 管理者が消した日（日本時間の日付だけ）。ja：2026年12月1日、en：December 1, 2026。 */
+export function formatDeletedDate(value: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
+    dateStyle: "long",
+    timeZone: "Asia/Tokyo",
+  }).format(value);
+}
+
 export const COMPLETED_ROOMS_IDENTITY_ERROR =
   "本人情報を確認できないため、成果を表示できません。成果を残したときと同じブラウザで開いてください。";
 export const COMPLETED_ROOMS_UNAVAILABLE_ERROR =

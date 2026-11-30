@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import {
+  completedRoomDeletedFixture,
+  completedRoomFixture,
+} from "@/contracts/completed-rooms.fixture";
 import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { CompletedRoomDetail } from "./completed-room-detail";
 
@@ -31,17 +34,11 @@ it("管理者が消した成果は、消したことと日付を出し、再取�
   vi.stubGlobal(
     "fetch",
     withFollowThroughFetch(
-      vi.fn().mockResolvedValue(
-        Response.json(
-          {
-            error: "この成果は、管理者が削除しました。",
-            reason: "deleted_by_admin",
-            // 2026-12-01 10:00 JST
-            deletedAt: Date.UTC(2026, 11, 1, 1),
-          },
-          { status: 410 },
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(completedRoomDeletedFixture(), { status: 410 }),
         ),
-      ),
     ),
   );
   render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
@@ -64,14 +61,7 @@ it("場面を開いたときに管理者が消していたら、本文を隠し�
         .fn()
         .mockResolvedValueOnce(Response.json(room))
         .mockResolvedValueOnce(
-          Response.json(
-            {
-              error: "この成果は、管理者が削除しました。",
-              reason: "deleted_by_admin",
-              deletedAt: Date.UTC(2026, 11, 1, 1),
-            },
-            { status: 410 },
-          ),
+          Response.json(completedRoomDeletedFixture(), { status: 410 }),
         ),
     ),
   );
