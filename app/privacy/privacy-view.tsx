@@ -3,6 +3,7 @@ import {
   DEFAULT_OUTCOME_RETENTION_DAYS,
   type OutcomeRetentionDays,
 } from "@/contracts/access-controls";
+import { OPERATOR_AUDIT_RETENTION_DAYS } from "@/contracts/operator-audit";
 import {
   ACCOUNT_DELETION_KEPT,
   ACCOUNT_DELETION_REMOVED,
@@ -53,6 +54,10 @@ export function PrivacyView({
               </p>
               <p className="leading-relaxed">
                 共有本文は自動で匿名化されません。氏名・連絡先などの個人情報や機密情報を書かないでください。
+              </p>
+              <p className="leading-relaxed">
+                運営者が共有成果や意見を閲覧・書き出したときは、だれが・いつ・どのルームかを、本文を含めずに記録し、
+                {OPERATOR_AUDIT_RETENTION_DAYS}日で削除します。
               </p>
             </section>
           </>

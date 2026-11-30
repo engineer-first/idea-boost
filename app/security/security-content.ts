@@ -210,7 +210,7 @@ export const ENTERPRISE_OPTIONS: readonly {
     title: "日本に近い地域への保存の希望",
     status: "available",
     detail:
-      "新しく作るルームと参加状況（Durable Objects）は、アジア太平洋の北東（apac-ne）に置くよう Cloudflare に配置のヒントを渡しています。ヒントは Cloudflare の努力目標で保証ではなく、ヒントを入れる前に作られたものは元の場所のままです。ロビー（D1）は地域を指定せずに作りました。",
+      "新しく作るルームと参加状況（Durable Objects）は、アジア太平洋の北東（apac-ne）に置くよう Cloudflare に配置のヒントを渡しています。ヒントは Cloudflare の努力目標で保証ではなく、ヒントを入れる前に作られたものは元の場所のままです。ideaboost.dev のロビー（D1）は地域を指定せずに作りました。専用環境の D1 は、作るときにアジア太平洋（apac）を指定します。",
   },
   {
     title: "日本国内だけに保存することの保証",
