@@ -92,7 +92,7 @@ const toggleClass =
 // 押せない間も disabled にしない。押した直後に disabled にするとブラウザがフォーカスを外すため、
 // aria-disabled で伝え、操作は送信側で止める。見た目は Button の disabled と同じにする。
 const unavailableClass =
-  "aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-line-strong aria-disabled:bg-background aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-background";
+  "aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-line-strong aria-disabled:bg-background aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-background aria-disabled:active:translate-y-0";
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);

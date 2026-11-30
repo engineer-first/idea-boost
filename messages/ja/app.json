@@ -562,7 +562,7 @@
       "removeTitle": "「{action}」を消しますか？",
       "removeDescription": "この成果を見られる参加者全員の一覧から消え、元に戻せません。",
       "removeConfirm": "消す",
-      "removeCancel": "やめる",
+      "removeCancel": "消さない",
       "outdated": "ほかの参加者が先に一覧を変えたため、この操作は反映できませんでした。最新の一覧を表示しています。"
     },
     "hypothesis": {

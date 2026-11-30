@@ -452,7 +452,7 @@ it("一歩は確かめてから消し、やめたら送らない", async () => {
   const dialog = await screen.findByRole("alertdialog", {
     name: `「${first.action}」を消しますか？`,
   });
-  fireEvent.click(within(dialog).getByRole("button", { name: "やめる" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "消さない" }));
   await waitFor(() =>
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
   );
