@@ -52,6 +52,8 @@ it.each([401, 404])(
     expect(screen.queryByText(room.idea)).not.toBeInTheDocument();
   },
 );
+const EXTERNAL_AI =
+  /(chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|v0\.app|bolt\.new|stitch\.withgoogle\.com)/;
 it.each([
   ["有効", true],
   ["無効（AI_FEATURES=disabled）", false],
@@ -60,29 +62,44 @@ it.each([
   async (_label, aiFeatures) => {
     const shown = aiFeatures;
     const room = completedRoomFixture();
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockImplementation(async (input: RequestInfo | URL) =>
-          String(input).includes("/reflection")
-            ? Response.json({}, { status: 404 })
-            : Response.json(room),
-        ),
-    );
+    const fetch = vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL) =>
+        String(input).includes("/reflection")
+          ? Response.json({}, { status: 404 })
+          : Response.json(room),
+      );
+    vi.stubGlobal("fetch", fetch);
     render(
       <CompletedRoomDetail roomId={room.roomId} aiFeatures={aiFeatures} />,
     );
     await screen.findByText(room.idea);
-    if (shown)
+    if (shown) {
       expect(
         await screen.findByRole("region", { name: "採用案を次に進める" }),
       ).toBeInTheDocument();
-    else {
+      expect(
+        screen.getByRole("button", { name: "AI で続ける" }),
+      ).toBeInTheDocument();
+    } else {
       expect(
         screen.queryByRole("region", { name: "採用案を次に進める" }),
       ).not.toBeInTheDocument();
       expect(screen.getByText("次に試すこと")).toBeInTheDocument();
+      // 外部 AI へつなぐ「AI で続ける」と、そこから開く AI のリンクも出さない。
+      expect(
+        screen.queryByRole("button", { name: "AI で続ける" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen
+          .queryAllByRole("link")
+          .filter((link) => EXTERNAL_AI.test(link.getAttribute("href") ?? "")),
+      ).toEqual([]);
+      expect(
+        fetch.mock.calls.some(([input]) =>
+          String(input).includes("/reflection"),
+        ),
+      ).toBe(false);
     }
   },
 );

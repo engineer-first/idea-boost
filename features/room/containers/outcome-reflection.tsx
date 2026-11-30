@@ -21,12 +21,6 @@ import {
   type ReflectionSection,
 } from "../molecules/outcome-reflection-view";
 
-/** この画面から送る要求。競合調査は外部 AI へ直接渡すので、サーバーには頼まない。 */
-type OutcomeReflectionRequest = Exclude<
-  ReflectionRequest,
-  { action: "competition" }
->;
-
 export function OutcomeReflection({ roomId }: { roomId: string }) {
   const locale = useLocale();
   const messages = useTranslations("app.outcomeReflection");
@@ -75,7 +69,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   }, [data, messages]);
 
   async function send(
-    input: OutcomeReflectionRequest | null,
+    input: ReflectionRequest | null,
   ): Promise<ReflectionResponse | undefined> {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -117,7 +111,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       }
       const result = ReflectionResponseSchema.parse(await response.json());
       if (controller.signal.aborted) return;
-      setData((previous) => ({
+      setData({
         ...result,
         prompt:
           result.prompt &&
@@ -125,12 +119,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
           (!artifact.trim() || result.prompt.artifact === artifact.trim())
             ? result.prompt
             : null,
-        competitionPrompt:
-          result.competitionPrompt ??
-          (previous?.shared.revision === result.shared.revision
-            ? previous.competitionPrompt
-            : null),
-      }));
+      });
       setContext(result.shared.context);
       if (data?.shared.revision !== result.shared.revision) setStep(0);
       setArtifact(
