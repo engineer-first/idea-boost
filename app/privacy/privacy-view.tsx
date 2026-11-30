@@ -1,16 +1,25 @@
 import Link from "next/link";
+import {
+  DEFAULT_OUTCOME_RETENTION_DAYS,
+  type OutcomeRetentionDays,
+} from "@/contracts/access-controls";
 import { SITE_OPERATOR } from "@/features/landing";
 export type PrivacyViewProps = {
   // false は OPERATOR_OUTCOME_ACCESS=disabled の専用環境。運営向けの保存と閲覧を止めている。
   operatorOutcomeAccess?: boolean;
   // false は AI_FEATURES=disabled の専用環境。AI のボタンを出さない。
   aiFeatures?: boolean;
+  // 専用環境の OUTCOME_RETENTION_DAYS。0 は会の直後に見る分（24 時間）だけ残す。
+  outcomeRetentionDays?: OutcomeRetentionDays;
 };
 
 export function PrivacyView({
   operatorOutcomeAccess = true,
   aiFeatures = true,
+  outcomeRetentionDays = DEFAULT_OUTCOME_RETENTION_DAYS,
 }: PrivacyViewProps) {
+  const period =
+    outcomeRetentionDays === 0 ? "24時間" : `${outcomeRetentionDays}日間`;
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-6">
       <article className="mx-auto max-w-2xl space-y-8 rounded-lg border bg-card p-6 sm:p-10">
@@ -59,7 +68,7 @@ export function PrivacyView({
         )}
         <section className="space-y-2">
           <h2 className="font-semibold">
-            完了したルームは完了から180日間見返せます
+            完了したルームは完了から{period}見返せます
           </h2>
           <p className="leading-relaxed">
             完了時に在籍していた参加者と、「成果を残して退出」を選んで途中退出した参加者は、ホームの「過去の成果を見る」から成果と5つの場面を読み取り専用で見返せます。保存できなかった場面は理由を表示します。票数・順位・個人の投票先は表示しません。閲覧権を確認するため、対象の参加者のアカウントIDを保存します。「成果を残さず退出」を選ぶと、本人の一覧と閲覧権を残しません。他の参加者の成果や共有付箋は削除されません。
@@ -68,7 +77,10 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">期限を過ぎると削除します</h2>
           <p className="leading-relaxed">
-            完了したルームの保存期限は初回完了から180日間です。閲覧・再取得・退出で延長されません。未完了のルームの共有成果は最後の利用から180日間保持します。期限以後は閲覧できず、本文・盤面・閲覧者と索引を自動削除します。持ち帰りたい成果はテキスト保存・コピーしてください。導入前に完了済みのルームは本人向け再訪の対象外です。
+            完了したルームの保存期限は初回完了から{period}
+            です。閲覧・再取得・退出で延長されません。未完了のルームの共有成果は最後の利用から
+            {period}
+            保持します。期限以後は閲覧できず、本文・盤面・閲覧者と索引を自動削除します。持ち帰りたい成果はテキスト保存・コピーしてください。導入前に完了済みのルームは本人向け再訪の対象外です。
           </p>
         </section>
         <section className="space-y-2">

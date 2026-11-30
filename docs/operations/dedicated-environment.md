@@ -14,6 +14,14 @@
 | `AI_FEATURES=disabled`                  | API とアプリ | 成果画面と過去の成果に AI（採用案を次に進める）を出さず、「次に試すこと」の案内にする。AI の API（`/api/completed-rooms/:id/reflection`）は 403。RoomDO も AI を呼ばない                                                                                                                                                            |
 | `ALLOWED_EMAIL_DOMAINS=a.co.jp,b.co.jp` | API とアプリ | 社内ドメインだけ入れる。ゲストを出さず作らない。Google ログインは、メールのドメインと組織（id_token の `hd`）の両方が一覧にあるときだけ通す。Google の選択画面は `hd` で絞る（1 ドメインならそのドメイン、複数なら `*`）。API はログイン確定と、セッションを使うすべての操作（参加・作成・接続など）で確かめる                      |
 
+入室・保存期間・接続元を絞る次の 3 つも、同じく `vars` で設定する。詳しい効き方と即時削除の手順は[入室・保存期間・接続元の設定](access-controls.md)。
+
+| 設定（vars）                   | 既定（未設定） | 置く Worker  | 効き方                                                                                        |
+| ------------------------------ | -------------- | ------------ | --------------------------------------------------------------------------------------------- |
+| `INVITE_CODE_MAX_AGE_HOURS=24` | 期限なし       | API          | ルームを作ってからこの時間を過ぎた招待コード・URL では新しく入れない                          |
+| `OUTCOME_RETENTION_DAYS=30`    | `180`          | API とアプリ | 共有成果・進行記録・完了ルームを残す日数（`0`・`30`・`90`・`180`）。`/privacy` の日数も変わる |
+| `IP_ALLOWLIST=203.0.113.0/24`  | 制限なし       | API とアプリ | CIDR の外からの画面・API・WebSocket を 403 で止める                                           |
+
 - `disabled` 以外の書き間違い（`off`・`false` など）も止める側に倒す。有効にしたいときは消すか `enabled` にする。
 - `ALLOWED_EMAIL_DOMAINS` はサブドメインを含めない。`example.co.jp` で `sub.example.co.jp` は入れない。必要なら両方書く。
   値があるのに読めるドメインが 1 つも無いときは、誰も入れない。
@@ -23,7 +31,7 @@
 
 ### 止めないもの・残るもの
 
-- RoomDO の中には共有成果・進行記録が保存期限（180 日）まで残る。ルームの進行と本人向けの見返しに使う。
+- RoomDO の中には共有成果・進行記録が保存期限（`OUTCOME_RETENTION_DAYS`、既定 180 日）まで残る。ルームの進行と本人向けの見返しに使う。
   Cloudflare アカウントの管理者は Worker を書き換えれば読めるため、「誰も読めない」ではなく「運営向けの保存と閲覧の機能が無い」。
 - D1 の `shared_outcomes` 行（ルーム ID・期限・利用日時・公開状態）と `completed_room_viewers`（見返せるアカウント ID）は残る。
 - 意見（`/feedback`）は参加者が自分で送るもので、`feedback:read` の閲覧は止めない。
@@ -85,14 +93,18 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
       "binding": "DB",
       "database_name": "idea-boost-acme-lobby",
       "database_id": "<手順2の database_id>",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
   "vars": {
     "OPERATOR_OUTCOME_ACCESS": "disabled",
     "AI_FEATURES": "disabled",
-    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp"
-  }
+    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp",
+    // 必要なものだけ書く（access-controls.md）
+    "INVITE_CODE_MAX_AGE_HOURS": "24",
+    "OUTCOME_RETENTION_DAYS": "30",
+    "IP_ALLOWLIST": "203.0.113.0/24",
+  },
   // durable_objects・migrations・ratelimits・ai・triggers は本番のまま残す
 }
 ```
@@ -109,16 +121,18 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
     "NEXT_PUBLIC_SITE_URL": "https://ideaboost.acme.co.jp",
     "OPERATOR_OUTCOME_ACCESS": "disabled",
     "AI_FEATURES": "disabled",
-    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp"
+    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp",
+    "OUTCOME_RETENTION_DAYS": "30",
+    "IP_ALLOWLIST": "203.0.113.0/24",
   },
   "services": [{ "binding": "API_WORKER", "service": "idea-boost-acme-api" }],
   "routes": [
     {
       "pattern": "ideaboost.acme.co.jp",
       "zone_name": "acme.co.jp",
-      "custom_domain": true
-    }
-  ]
+      "custom_domain": true,
+    },
+  ],
 }
 ```
 
@@ -180,4 +194,4 @@ npx wrangler deploy -c wrangler.acme.dedicated.jsonc
 - 招待コードの照会・参加・参加先の準備は、アカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。Cloudflare の Rate Limiting は拠点（データセンター）ごとの概算で、厳密な上限ではない。総当たりを遅くするためのもの。
 - 本番の閲覧権限の付け方は[認証と権限付与](access.md)。`OPERATOR_OUTCOME_ACCESS=disabled` の環境では `shared_outcomes:read` を付けても閲覧できない。
 - 共有成果の保存と削除は[共有成果](shared-outcomes.md)。
-- IP 制限が必要なら、コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかける。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。
+- IP 制限は `IP_ALLOWLIST` でかけられる（[設定](access-controls.md)）。コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかけてもよい。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。

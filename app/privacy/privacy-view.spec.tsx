@@ -32,3 +32,32 @@ it("AI を出さない環境（AI_FEATURES=disabled）では、AI で文を作�
     screen.getByRole("heading", { name: "AIは使いません" }),
   ).toBeInTheDocument();
 });
+
+it("保存期間は既定で 180 日と示す", () => {
+  render(<PrivacyView />);
+  expect(
+    screen.getByRole("heading", {
+      name: "完了したルームは完了から180日間見返せます",
+    }),
+  ).toBeInTheDocument();
+});
+
+it("保存期間を短くした環境（OUTCOME_RETENTION_DAYS=30）では、その日数を示す", () => {
+  render(<PrivacyView outcomeRetentionDays={30} />);
+  expect(
+    screen.getByRole("heading", {
+      name: "完了したルームは完了から30日間見返せます",
+    }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/180日/)).not.toBeInTheDocument();
+});
+
+it("会が終わったら消す環境（OUTCOME_RETENTION_DAYS=0）では、24 時間で消えることを示す", () => {
+  render(<PrivacyView outcomeRetentionDays={0} />);
+  expect(
+    screen.getByRole("heading", {
+      name: "完了したルームは完了から24時間見返せます",
+    }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/180日/)).not.toBeInTheDocument();
+});
