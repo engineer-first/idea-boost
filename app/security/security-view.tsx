@@ -1,5 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import {
+  DEFAULT_OUTCOME_RETENTION_DAYS,
+  type OutcomeRetentionDays,
+} from "@/contracts/access-controls";
 import { SITE_OPERATOR, type SiteOperator } from "@/features/landing";
 import {
   ENTERPRISE_OPTIONS,
@@ -77,6 +81,7 @@ const STATUS_CLASS: Record<OptionStatus, string> = {
   dedicated: "border-state-decided-text text-state-decided-text",
   consult: "border-line-strong text-muted-foreground",
   planned: "border-warning text-warning",
+  unsupported: "border-danger-text text-danger-text",
   unavailable: "border-danger-text text-danger-text",
 };
 
@@ -189,6 +194,10 @@ export type SecurityViewProps = {
     operatorOutcomeAccess: boolean;
     aiFeatures: boolean;
     allowedEmailDomains: readonly string[] | null;
+    // contracts/access-controls.ts の設定。null は期限なし・制限なし。
+    inviteCodeMaxAgeHours: number | null;
+    outcomeRetentionDays: OutcomeRetentionDays;
+    ipRestricted: boolean;
   };
 };
 
@@ -207,6 +216,17 @@ function DedicatedEnvironmentNotice({
     environment.allowedEmailDomains === null
       ? null
       : `ログインできるのは ${environment.allowedEmailDomains.join("・") || "（なし）"} の Google Workspace のアカウントだけで、ゲストは使えません。`,
+    environment.inviteCodeMaxAgeHours === null
+      ? null
+      : environment.inviteCodeMaxAgeHours === 0
+        ? "招待コードと招待 URL では新しく入れません（設定を読めないため、絞る側にしています）。"
+        : `ルームを作ってから${environment.inviteCodeMaxAgeHours}時間を過ぎた招待コードと招待 URL では、新しく入れません（参加済みの人は入り直せます）。`,
+    environment.outcomeRetentionDays === DEFAULT_OUTCOME_RETENTION_DAYS
+      ? null
+      : `共有成果・進行の記録・完了したルームは、${environment.outcomeRetentionDays === 0 ? "最後の利用または完了から24時間" : `${environment.outcomeRetentionDays}日`}で自動で削除します（下の「保存期間と削除」の180日より短い）。`,
+    environment.ipRestricted
+      ? "指定した IP アドレスの範囲（社内のネットワークなど）からだけ使えます。"
+      : null,
   ].filter((item): item is string => item !== null);
   return (
     <aside
@@ -224,7 +244,9 @@ function DedicatedEnvironmentNotice({
           ))}
         </ul>
       ) : (
-        <p>運営者の閲覧・AI・ログインの設定は、共用の環境と同じです。</p>
+        <p>
+          運営者の閲覧・AI・ログイン・入室・保存期間・接続元の設定は、共用の環境と同じです。
+        </p>
       )}
     </aside>
   );
@@ -234,7 +256,10 @@ const SHARED_ENVIRONMENT = {
   operatorOutcomeAccess: true,
   aiFeatures: true,
   allowedEmailDomains: null,
-} as const;
+  inviteCodeMaxAgeHours: null,
+  outcomeRetentionDays: DEFAULT_OUTCOME_RETENTION_DAYS,
+  ipRestricted: false,
+} as const satisfies Required<SecurityViewProps>["environment"];
 
 function isSharedEnvironment({
   operator,
@@ -245,7 +270,10 @@ function isSharedEnvironment({
     operator.contactUrl === SITE_OPERATOR.contactUrl &&
     environment.operatorOutcomeAccess &&
     environment.aiFeatures &&
-    environment.allowedEmailDomains === null
+    environment.allowedEmailDomains === null &&
+    environment.inviteCodeMaxAgeHours === null &&
+    environment.outcomeRetentionDays === DEFAULT_OUTCOME_RETENTION_DAYS &&
+    !environment.ipRestricted
   );
 }
 
@@ -434,6 +462,9 @@ export function SecurityView({
             </Link>
             」にあります。
           </P>
+          <P>
+            共有成果・進行の記録・完了したルームを消すと、どのルームの・何を・いつ・なぜ（保存期間か、依頼による即時削除か）消したかを記録します。本文と参加者は記録しません。ルームをすぐに消したいときは、問い合わせ窓口で受け付けます。企業ごとの専用環境では、上の180日を0日（24時間）・30日・90日に短くできます。
+          </P>
         </Section>
 
         <Section id="ai" title="AI の使い方">
@@ -460,9 +491,16 @@ export function SecurityView({
               <Cite source="workersAi" />。
             </li>
             <li>
-              作られた手順や依頼文はルームの記録として保存し、完了から180日で削除します。「競合調査の依頼文を作る」など、外部の
-              AI に貼る依頼文を作る機能は、文を画面に出すだけで、Idea Boost
-              からは送りません。
+              作られた手順や依頼文はルームの記録として保存し、完了から180日で削除します。
+            </li>
+            <li>
+              <strong>外部の AI を開く機能：</strong>
+              成果画面の「AIで続ける」は、決定内容と共有した付箋の文を入れた依頼文で、ChatGPT・Claude・Gemini
+              などを新しいタブで開きます。依頼文は利用者のブラウザから URL
+              かクリップボードで渡し、Idea Boost
+              のサーバーからは送りません。名前やルームの情報は入れません。開いた先では、その
+              AI のサービスの規約に従います。専用環境で AI
+              を使わない設定にすると、この機能も出ません。
             </li>
           </ul>
         </Section>
@@ -485,6 +523,12 @@ export function SecurityView({
               名前・メールアドレス・アカウント
               ID、付箋や意見の本文、招待コード・ルーム
               ID、クリックした場所、画面の録画
+            </li>
+            <li>
+              <strong>機能の利用：</strong>
+              「AIで続ける」で外部の AI
+              を開いたときに、目的・開いたサービス・渡し方（URL
+              かクリップボード）だけを送ります。依頼文の本文は送りません。
             </li>
           </ul>
           <P>Do Not Track を有効にしたブラウザからは送りません。</P>
@@ -524,6 +568,11 @@ export function SecurityView({
               ログインか名前だけのゲストで入れます。招待コードは推測されにくい乱数で作り、総当たりを遅くするため、試せる回数をアカウントごとにおよそ1分30回に抑えています（目安で、厳密な上限ではありません）。
             </li>
             <li>
+              参加者はだれでも、招待の画面から「入室を締め切る」を入れられます。締め切ると、招待コードや
+              URL
+              を知っていても新しい人は入れず、いま参加している人だけが入り直せます。参加者が新しい人を承認してから入れる仕組み（入室の承認）はありません。
+            </li>
+            <li>
               ルームの中の操作とリアルタイムの同期は、そのルームの参加者だけができます。
             </li>
             <li>
@@ -531,8 +580,7 @@ export function SecurityView({
             </li>
             <li>
               共用の環境には、企業や部署ごとの区切り（テナント）、社内ドメインだけの制限、IP
-              アドレスの制限はありません。企業ごとの専用環境なら、社内ドメインだけの制限と、Cloudflare
-              の機能での IP
+              アドレスの制限はなく、招待コードに期限はありません。企業ごとの専用環境なら、設定で社内ドメインだけの制限、招待コードの期限、IP
               アドレスの制限ができます（下の「企業向けの選択肢」）。SSO（SAML
               など）はどちらにもありません。
             </li>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readAccessControls } from "@/contracts/access-controls";
 import {
   getSiteOperator,
   SITE_ORIGIN,
@@ -38,6 +39,11 @@ const structuredData = {
 };
 
 export default function SecurityPage() {
+  const access = readAccessControls({
+    INVITE_CODE_MAX_AGE_HOURS: process.env.INVITE_CODE_MAX_AGE_HOURS,
+    OUTCOME_RETENTION_DAYS: process.env.OUTCOME_RETENTION_DAYS,
+    IP_ALLOWLIST: process.env.IP_ALLOWLIST,
+  });
   return (
     <>
       <script
@@ -50,7 +56,15 @@ export default function SecurityPage() {
       />
       <SecurityView
         operator={getSiteOperator()}
-        environment={getDeploymentSettings()}
+        environment={{
+          ...getDeploymentSettings(),
+          inviteCodeMaxAgeHours:
+            access.inviteCodeMaxAgeMs === null
+              ? null
+              : access.inviteCodeMaxAgeMs / (60 * 60 * 1000),
+          outcomeRetentionDays: access.outcomeRetentionDays,
+          ipRestricted: access.ipAllowlist !== null,
+        }}
       />
     </>
   );

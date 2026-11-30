@@ -68,4 +68,26 @@ describe("セキュリティとデータの扱いの、この環境の設定", (
     expect(notice).toHaveTextContent("AI を使いません");
     expect(notice).toHaveTextContent("acme.co.jp");
   });
+
+  it("招待コードの期限・保存期間・IP アドレスの制限だけを絞った専用環境でも、その違いを冒頭で示す", () => {
+    vi.stubEnv("INVITE_CODE_MAX_AGE_HOURS", "24");
+    vi.stubEnv("OUTCOME_RETENTION_DAYS", "30");
+    vi.stubEnv("IP_ALLOWLIST", "203.0.113.0/24");
+    render(<SecurityPage />);
+    const notice = screen.getByRole("complementary", {
+      name: "この環境の設定",
+    });
+    expect(notice).toHaveTextContent("24時間を過ぎた招待コード");
+    expect(notice).toHaveTextContent("30日で自動で削除");
+    expect(notice).toHaveTextContent("指定した IP アドレスの範囲");
+  });
+
+  it("保存期間を0日にした専用環境では、24時間で消すと示す", () => {
+    vi.stubEnv("OUTCOME_RETENTION_DAYS", "0");
+    render(<SecurityPage />);
+    const notice = screen.getByRole("complementary", {
+      name: "この環境の設定",
+    });
+    expect(notice).toHaveTextContent("24時間で自動で削除");
+  });
 });

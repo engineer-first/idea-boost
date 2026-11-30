@@ -28,6 +28,9 @@ export const DedicatedEnvironment: StoryObj<typeof meta> = {
       operatorOutcomeAccess: false,
       aiFeatures: false,
       allowedEmailDomains: ["acme.co.jp"],
+      inviteCodeMaxAgeHours: 24,
+      outcomeRetentionDays: 30,
+      ipRestricted: true,
     },
   },
 };

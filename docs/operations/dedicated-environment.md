@@ -42,7 +42,7 @@
 - 運営者名と窓口は**両方**設定する。片方だけだと、企業の名前で engineer-first の窓口を案内するなど、食い違った表示になる。
 - 3 つのページは実行時の `vars` を読むため、毎回描く（`force-dynamic`）。API の Worker には置かなくてよい。
 - 差し替わるのは名前と窓口だけで、利用規約の条文（運営者による共有成果の閲覧・分析、AI の処理など）は ideaboost.dev 向けのまま、導入企業の名義で読まれる。`OPERATOR_OUTCOME_ACCESS`・`AI_FEATURES` を止める環境では、規約の条件を企業との契約で上書きすることを先に取り決める。
-- `/security` は、運営者名か上の 3 つの設定が ideaboost.dev と違う環境で、冒頭に「この環境の設定」（運営者の閲覧なし・AI なし・入れるドメイン）を出し、本文が共用の環境の説明であることを示す。
+- `/security` は、運営者名か上の 3 つの設定、または[入室・保存期間・接続元の設定](access-controls.md)（`INVITE_CODE_MAX_AGE_HOURS`・`OUTCOME_RETENTION_DAYS`・`IP_ALLOWLIST`）が ideaboost.dev と違う環境で、冒頭に「この環境の設定」を出し、本文が共用の環境の説明であることを示す。これらの設定はアプリの Worker の `vars` にも置く。
 
 ### 止めないもの・残るもの
 
