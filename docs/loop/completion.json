@@ -120,9 +120,9 @@
         "投票と決定で採用アイデアが1つに決まる"
       ],
       "journey": "J4",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop 5bd8d2eb）。1文目：features/room/organisms/board-help-panel.spec「書き出しと発想支援を同じ左パネルのタブへまとめる」、features/idea-support/molecules/idea-support-sidebar-content.spec「$labelは代表の観点だけ表示し、残りを開閉できる」（オズボーン・SCAMPER・逆転発想・他業界事例の4種）、features/room/templates/room-board-view.spec「3-1では考えるヒントを表示する」。dev:verify を PC 幅（1280px）で Owner・Member・Viewer の3人で操作し、3-1 で「考えるヒント」の「発想を広げる」タブからオズボーン・SCAMPER・逆転発想・他業界事例を順に開いて読めた。2文目：workers/room/room-do.spec「フェーズ3を2軸マップ上で共有・配置し、その位置をStep3-3へ引き継ぐ」「Step 3-2 は複数参加者へ共有付箋を配信し、近接してもグループ化せず投票を拒否する」、workers/room/full-sprint.spec「ロビー開始から全14工程・成果公開・完了ルーム参照まで2人のWS操作だけで完走し主要不変条件を満たす」（3-2 の共有と 3-3 のマップ座標の移動を相手へ届ける）、contracts/board.spec「連続する2軸マップの座標を0〜100の範囲に限定する」、features/room/organisms/room-board-canvas.spec「3-2から3-3へ進んでもボード上のマップの位置を変えない」。dev:verify で、3-2 は Member→Viewer→Owner の順にマイ付箋を2軸マップへドラッグして共有し、Owner が Member の付箋を動かすと、3人の画面でマップに対する位置（横・縦の割合）が小数1桁まで一致した。3-3 へ進んでも同じ位置で、Member が Viewer の付箋を動かした位置も3人で一致した。3文目：workers/room/full-sprint.spec の 3-4 の投票と 3-5 の決定・成果公開、workers/room/room-do.spec「成果公開は採用決定後のホストだけが行い、全員へ反映し再訪は読取APIへ切り替える」「採用案が未決定または最終ステップ外ならホストも成果を公開できない」、tests/browser/idea-map-workspace.spec「3-5の固定マップで投票結果を表示し、採用する付箋を選べる」。dev:verify で、3-4 で3人がイチオシ！1枚と需要ありそう3枚を貼ると全員完了で 3-5 へ進み、票がマップ上の同じ位置の付箋に出た。Member が1件を採用すると3人に決定のはんこと「完了して成果を表示」が出て、Viewer が完了すると全員の成果画面の「採用したアイデア」に同じ1件が出た。票の数え方（5点・1点）は C06 の範囲で #1565 に起票済み。本番は未確認で production は unknown。"
     },
     {
       "id": "C09",
