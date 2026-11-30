@@ -32,6 +32,16 @@ describe("検索に出す画面", () => {
     expect(isIndexed(resolve(index.metadata))).toBe(true);
   });
 
+  it("利用規約を、画面名の title と正規 URL つきで検索に出す", async () => {
+    const { metadata } = await import("./terms/page");
+    const resolved = resolve(metadata);
+    expect(isIndexed(resolved)).toBe(true);
+    expect(resolved.title).toMatch(/^.+ \| Idea Boost$/);
+    expect(resolved.alternates).toEqual({
+      canonical: "https://ideaboost.dev/terms",
+    });
+  });
+
   it("LP（/ と /about）を検索に出す", async () => {
     const top = await import("./page");
     const about = await import("./about/page");

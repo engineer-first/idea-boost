@@ -7,7 +7,7 @@ import { GuidePage } from "./guide-page";
 
 afterEach(cleanup);
 
-it("フッターから解説の一覧・保存とプライバシー・お問い合わせへ進める", () => {
+it("フッターから解説の一覧・保存とプライバシー・利用規約・お問い合わせへ進める", () => {
   render(
     <GuidePage locale="ja">
       <p>本文</p>
@@ -20,6 +20,10 @@ it("フッターから解説の一覧・保存とプライバシー・お問い�
   expect(
     within(nav).getByRole("link", { name: "保存とプライバシー" }),
   ).toHaveAttribute("href", "/privacy");
+  expect(within(nav).getByRole("link", { name: "利用規約" })).toHaveAttribute(
+    "href",
+    "/terms",
+  );
   expect(
     within(nav).getByRole("link", { name: "お問い合わせ（Googleフォーム）" }),
   ).toHaveAttribute("href", LANDING_CONTACT_URL);
