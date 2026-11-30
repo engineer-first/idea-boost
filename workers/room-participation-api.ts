@@ -7,8 +7,9 @@ import {
 import type { VerifiedSession } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
 import { ensureUser } from "./lib/db";
+import { namedDurableObject } from "./lib/durable-object-location";
 export function accountStub(env: ApiWorkerEnv, userId: string) {
-  return env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(userId));
+  return namedDurableObject(env.ACCOUNT_DO, userId);
 }
 export function participationResponse(
   result: ParticipationResult,

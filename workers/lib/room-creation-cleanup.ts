@@ -3,6 +3,7 @@ import {
   ROOM_CREATION_WINDOW_MS,
 } from "../../contracts/room-creation";
 import type { ApiWorkerEnv } from "../api-worker";
+import { namedDurableObject } from "./durable-object-location";
 import {
   type CreationControl,
   creationIdentity,
@@ -14,8 +15,9 @@ export async function reconcileCreation(
   env: ApiWorkerEnv,
   c: CreationControl,
 ): Promise<void> {
-  const decision = await env.ROOM_DO.get(
-    env.ROOM_DO.idFromName(c.room_id),
+  const decision = await namedDurableObject(
+    env.ROOM_DO,
+    c.room_id,
   ).inspectOrCloseExpiredCreation(creationIdentity(c));
   if (decision === "ready") await publishRoomCreation(env.DB, c);
   else if (decision === "closed")

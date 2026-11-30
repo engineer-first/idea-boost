@@ -14,6 +14,7 @@ import type { SessionPayload } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
 import { hasPermission } from "./lib/access";
 import { findRoomById } from "./lib/db";
+import { namedDurableObject } from "./lib/durable-object-location";
 import { hashFeedbackReceipt } from "./lib/feedback-receipt";
 
 function json(body: unknown, status = 200): Response {
@@ -37,9 +38,7 @@ export async function acceptFeedback(
   if (
     !isUuid(roomId) ||
     !(await findRoomById(env.DB, roomId)) ||
-    !(await env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId)).isMember(
-      session.sub,
-    ))
+    !(await namedDurableObject(env.ROOM_DO, roomId).isMember(session.sub))
   )
     return json(
       {

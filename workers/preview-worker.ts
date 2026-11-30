@@ -4,6 +4,7 @@ import { LoginAssertionSchema, TOKEN_AUDIENCE } from "../contracts/session";
 import { verifyToken } from "../lib/session/token";
 import { type ApiWorkerEnv, createApiWorker } from "./api-worker";
 import { ensureUser, findUserDisplayNameById } from "./lib/db";
+import { namedDurableObject } from "./lib/durable-object-location";
 import { isPreviewEmailAllowed } from "./lib/preview-policy";
 import { getSessionFromRequest } from "./lib/session";
 import { requireSessionSecret } from "./lib/session-secret";
@@ -34,8 +35,9 @@ const api = createApiWorker(async (request, baseEnv, session) => {
     email: session.email,
     name: session.name,
   });
-  const result = await baseEnv.ACCOUNT_DO.get(
-    baseEnv.ACCOUNT_DO.idFromName(session.sub),
+  const result = await namedDurableObject(
+    baseEnv.ACCOUNT_DO,
+    session.sub,
   ).createPreviewSample(
     {
       ...session,
@@ -74,9 +76,7 @@ export default {
       request.headers.get("X-Preview-Probe-Token") === env.PREVIEW_PROBE_TOKEN
     ) {
       await env.DB.prepare("SELECT 1").first();
-      await env.ROOM_DO.get(
-        env.ROOM_DO.idFromName("preview-health"),
-      ).getPhase();
+      await namedDurableObject(env.ROOM_DO, "preview-health").getPhase();
       return Response.json({
         ok: true,
         environment: "preview",

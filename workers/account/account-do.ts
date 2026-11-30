@@ -18,6 +18,7 @@ import {
   findUserDisplayNameById,
   type RoomRecord,
 } from "../lib/db";
+import { namedDurableObject } from "../lib/durable-object-location";
 import {
   CreationConflict,
   CreationExpired,
@@ -109,7 +110,7 @@ function participationUnavailable(): ParticipationResult {
 // source側receiptで応答消失と再起動を照合する。共有状態はRoomDOだけが持つ。
 export class AccountDO extends DurableObject<Env> {
   private stub(roomId: string) {
-    return this.env.ROOM_DO.get(this.env.ROOM_DO.idFromName(roomId));
+    return namedDurableObject(this.env.ROOM_DO, roomId);
   }
   // これは在籍の真実ではなく候補索引。解除通知では消さず、参加操作時にRoomDOを再照合する。
   private async indexedRooms(): Promise<RoomRecord[]> {

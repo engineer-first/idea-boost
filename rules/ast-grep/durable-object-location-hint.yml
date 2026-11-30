@@ -1,0 +1,25 @@
+# RoomDO・AccountDO は workers/lib/durable-object-location.ts の namedDurableObject() で取得する。
+# DO は最初の get() を受けた場所の近くに作られ、その後は動かない。1 か所でも配置ヒント
+# （apac-ne）なしで get() すると、その経路で最初に触ったルーム・アカウントが日本から
+# 遠い場所に作られうる。ヒントは保証ではない（docs/operations/data-location.md）。
+id: durable-object-location-hint
+language: typescript
+severity: error
+files:
+  - workers/**
+ignores:
+  - workers/**/*.spec.ts
+  - workers/test-helpers.ts
+  - workers/test-setup.ts
+  - workers/verification-*.ts
+  - workers/lib/durable-object-location.ts
+message: ROOM_DO・ACCOUNT_DO は namedDurableObject() で取得する（配置ヒントを渡すため）
+note: |
+  `env.ROOM_DO.get(env.ROOM_DO.idFromName(id))` の代わりに
+  `namedDurableObject(env.ROOM_DO, id)` を使う。
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: member_expression
+    regex: "(ROOM_DO|ACCOUNT_DO)\\.get$"
