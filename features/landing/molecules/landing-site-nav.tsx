@@ -29,6 +29,11 @@ export function LandingSiteNav({ locale }: { locale: AppLocale }) {
           </Link>
         </li>
         <li>
+          <Link href="/terms" className={landingLinkClass}>
+            {copy.terms}
+          </Link>
+        </li>
+        <li>
           <a
             href={LANDING_CONTACT_URL}
             target="_blank"

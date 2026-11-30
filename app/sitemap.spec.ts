@@ -52,3 +52,9 @@ it("ブレストツールの比較ページを載せる", () => {
     "https://ideaboost.dev/guides/online-brainstorming-tools",
   );
 });
+
+it("利用規約を載せる", () => {
+  expect(sitemap().map((entry) => entry.url)).toContain(
+    "https://ideaboost.dev/terms",
+  );
+});

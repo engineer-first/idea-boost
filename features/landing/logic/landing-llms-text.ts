@@ -45,6 +45,7 @@ export function getLandingLlmsText(): string {
           `- [${guide.heading}](${guideUrl(guide.slug, "en")}): ${guide.summary}`,
       ),
       `- [${ja.privacy}](${SITE_ORIGIN}/privacy): 保存期間と扱う情報`,
+      `- [${ja.terms}](${SITE_ORIGIN}/terms): 利用の条件と禁止事項`,
       `- [${ja.background.source}](${ja.background.sourceUrl}): デザインスプリントの出典`,
     ].join("\n"),
   ];

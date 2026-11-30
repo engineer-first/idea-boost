@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SITE_OPERATOR } from "@/features/landing";
 export function PrivacyView() {
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-6">
@@ -63,6 +64,29 @@ export function PrivacyView() {
           <p className="leading-relaxed">
             匿名の識別子はcookieではなくブラウザのlocalStorageに保存します。Do
             Not Trackを有効にしたブラウザからは送りません。
+          </p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold">運営者と問い合わせ窓口</h2>
+          <p className="leading-relaxed">
+            Idea Boostの運営者は{SITE_OPERATOR.name}
+            です。保存とプライバシーについてのご質問、保存した情報の開示・訂正・削除などのご相談は、
+            <a
+              href={SITE_OPERATOR.contactUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              {SITE_OPERATOR.contactLabel}
+            </a>
+            で受け付けます。
+          </p>
+          <p className="leading-relaxed">
+            データを保存するCloudflare, Inc.（米国）と保存場所、利用の条件は
+            <Link href="/terms" className="underline underline-offset-4">
+              利用規約
+            </Link>
+            に書いています。
           </p>
         </section>
         <Link
