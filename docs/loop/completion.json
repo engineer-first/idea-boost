@@ -148,9 +148,9 @@
         "参加者の誰でも他の参加者を除外でき、除外された人はルームの内容を受け取れなくなる"
       ],
       "journey": "J6",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop 525e9cfb）。1文目：features/room-members/molecules/member-avatar-render.spec「切断中も顔と名前を保ち、完了状態と区別した切断マークを出す」、workers/room/member-avatar.spec「通信切断では一覧と顔を保持し、別タブが残る間は接続中のままにする」、workers/room-protocol.spec「再接続すると、切断中を含む全ての確定状態が snapshot に反映されている」。dev:verify を PC 幅（1280px）で Owner・Member・Viewer の3人で操作し、1-1 で付箋を書いた Viewer がページを離れると、Owner の参加者一覧に Viewer が切断マーク付きで残り、同じルームを開き直すとマークが外れ、同じ顔と書いた付箋が戻った。2文目：features/room/templates/room-board-view.spec「参加者が作業画面で成果を選ばず退出を確認できる」、tests/browser/leave-choice.spec「退出確認をキーボードで確定まで到達できる」、workers/api-worker.spec「旧ルームでも未認証・非在籍者の退出要求を拒否し、参加者の退出は本人だけに適用する」、workers/room-protocol.spec「既存メンバー接続中に REST leave すると、他メンバー全員に member_left が届く」。dev:verify で Member がルームメニューの「退出する」を押すと「退出しますか？」の確認が出て、確定でホームへ移り、Owner の一覧は Owner だけになって付箋とステップはそのまま、Owner が 1-2 へ進めた。3文目：workers/room/member-removal.spec「古い移譲要求は拒否し、参加者の除外権限を変えない」（作成者でない参加者が除外する）「外された人の全タブを既存退出コード4000で閉じ、再接続も拒否する」、workers/api-worker.spec「退出・除外済みの本人は情報取得・退出・WS接続を要求できない」、tests/browser/member-removal.spec「共有中も他の参加者を外せて、自分自身は除外対象に出さない」。dev:verify で作成者でない Member が参加者一覧から Viewer を「ルームから外す」と、Viewer はホームへ移り「ほかの参加者にルームから外されました」と出た。Viewer がルームの URL を開くとページが見つからず、ルーム情報と WS は 404 で、同じ時点の Member の WS は snapshot を受け取れた。本番は未確認で production は unknown。"
     },
     {
       "id": "C11",
