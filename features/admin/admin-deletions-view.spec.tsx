@@ -45,3 +45,9 @@ it("記録が無いとき・権限が無いときを区別して伝える", () =
     "管理者の資格がありません",
   );
 });
+
+it("記録が画面を超えてもキーボードでスクロールできるよう、記録の領域に Tab で入れて名前が付いている", () => {
+  render(<AdminDeletionsView state="ready" records={[]} nextHref={null} />);
+  const region = screen.getByRole("main", { name: "削除の記録" });
+  expect(region).toHaveAttribute("tabindex", "0");
+});
