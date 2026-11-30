@@ -67,6 +67,20 @@ export function PrivacyView() {
           </p>
         </section>
         <section className="space-y-2">
+          <h2 className="font-semibold">ログインの情報を保存します</h2>
+          <p className="leading-relaxed">
+            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。ログインの情報は期限を決めずに保存します。削除のご相談は下の問い合わせ窓口で受け付けます。
+          </p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold">押したときだけAIで文を作ります</h2>
+          <p className="leading-relaxed">
+            完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、Cloudflare,
+            Inc.（米国）のWorkers
+            AIで処理します。作られた手順や依頼文は、ルームの記録として共有成果と同じ期限まで保存します。
+          </p>
+        </section>
+        <section className="space-y-2">
           <h2 className="font-semibold">運営者と問い合わせ窓口</h2>
           <p className="leading-relaxed">
             Idea Boostの運営者は{SITE_OPERATOR.name}
