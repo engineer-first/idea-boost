@@ -2267,6 +2267,7 @@ describe("note:vote（課題ドット投票）", () => {
       const error = await expectType(member, "error");
       expect(error.code).toBe("forbidden");
       expect(error.operationId).toBe(sticker.operationId);
+      expect(error.message).toBe("投票上限を超えています。");
     }
 
     member.close();
