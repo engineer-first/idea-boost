@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SITE_OPERATOR } from "@/features/landing";
+import { SITE_OPERATOR, type SiteOperator } from "@/features/landing";
 import {
   ENTERPRISE_OPTIONS,
   IPA_CHECKLIST,
@@ -74,6 +74,7 @@ function TableScroll({ children }: { children: ReactNode }) {
 
 const STATUS_CLASS: Record<OptionStatus, string> = {
   available: "border-state-decided-text text-state-decided-text",
+  dedicated: "border-state-decided-text text-state-decided-text",
   consult: "border-line-strong text-muted-foreground",
   planned: "border-warning text-warning",
   unavailable: "border-danger-text text-danger-text",
@@ -163,17 +164,6 @@ function DataFlow() {
 
 const CHECKLIST_GROUPS = [...new Set(IPA_CHECKLIST.map((row) => row.group))];
 
-const contactLink = (
-  <a
-    href={SITE_OPERATOR.contactUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    className={linkClass}
-  >
-    {SITE_OPERATOR.contactLabel}
-  </a>
-);
-
 const TOC = [
   ["summary", "要点"],
   ["flow", "データの流れと保存先"],
@@ -190,7 +180,22 @@ const TOC = [
   ["sources", "出典"],
 ] as const;
 
-export function SecurityView() {
+export function SecurityView({
+  operator = SITE_OPERATOR,
+}: {
+  // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
+  operator?: SiteOperator;
+}) {
+  const contactLink = (
+    <a
+      href={operator.contactUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={linkClass}
+    >
+      {operator.contactLabel}
+    </a>
+  );
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-4 sm:p-6 print:overflow-visible print:bg-white print:p-0">
       <article className="mx-auto max-w-3xl space-y-10 rounded-lg border bg-card p-5 sm:p-10 print:max-w-none print:border-0 print:p-0">
@@ -203,7 +208,7 @@ export function SecurityView() {
           </P>
           <p className="text-sm text-muted-foreground">
             更新日：{formatDate(SECURITY_UPDATED_AT)}　運営者：
-            {SITE_OPERATOR.name}
+            {operator.name}
           </p>
           <nav aria-label="目次" className="print:hidden">
             <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -443,7 +448,7 @@ export function SecurityView() {
           <ul className="list-disc space-y-2 pl-6 leading-relaxed">
             <li>
               ルームには、招待コード（6文字）か招待 URL を知っている人が、Google
-              ログインか名前だけのゲストで入れます。招待コードは推測されにくい乱数で作ります。
+              ログインか名前だけのゲストで入れます。招待コードは推測されにくい乱数で作り、試せる回数はアカウントごとに1分30回までです。
             </li>
             <li>
               ルームの中の操作とリアルタイムの同期は、そのルームの参加者だけができます。
@@ -452,8 +457,11 @@ export function SecurityView() {
               ルームに管理者（ホスト）はなく、参加者は全員同じ操作ができます。
             </li>
             <li>
-              企業や部署ごとの区切り（テナント）、社内ドメインだけの制限、SSO、IP
-              アドレスの制限は、共用の環境にはありません（下の「企業向けの選択肢」）。
+              共用の環境には、企業や部署ごとの区切り（テナント）、社内ドメインだけの制限、IP
+              アドレスの制限はありません。企業ごとの専用環境なら、社内ドメインだけの制限と、Cloudflare
+              の機能での IP
+              アドレスの制限ができます（下の「企業向けの選択肢」）。SSO（SAML
+              など）はどちらにもありません。
             </li>
           </ul>
         </Section>
@@ -473,7 +481,7 @@ export function SecurityView() {
             ただし、障害の対応などのため、運営者の Cloudflare
             アカウントの管理者は、保存したデータ（ルームの中身・ログインの情報・意見を含む）に
             Cloudflare
-            の管理機能から直接触れられます。上の除外は、アプリの閲覧機能の範囲です。運営者の閲覧の記録（監査ログ）は対応予定です。
+            の管理機能から直接触れられます。上の除外は、アプリの閲覧機能の範囲です。運営者がアプリの閲覧機能で共有成果・意見を見たときと、閲覧の権限を付け外ししたときは、だれが・いつ・どのルームかを記録し、1年残します。
           </P>
         </Section>
 
@@ -549,7 +557,9 @@ export function SecurityView() {
                         <td className="whitespace-nowrap font-semibold">
                           {row.answer}
                         </td>
-                        <td className="min-w-56">{row.detail}</td>
+                        <td className="min-w-56">
+                          {row.detail.replace("{operator}", operator.name)}
+                        </td>
                       </tr>
                     ),
                   )}
@@ -561,7 +571,7 @@ export function SecurityView() {
 
         <Section id="contact" title="問い合わせ窓口">
           <P>
-            運営者は{SITE_OPERATOR.name}
+            運営者は{operator.name}
             です。セキュリティとデータの扱い、専用環境のご相談、データの削除の依頼は、
             {contactLink}で受け付けます。
           </P>

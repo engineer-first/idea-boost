@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { readAccessControls } from "@/contracts/access-controls";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
+import { getSiteOperator } from "../site-operator";
 import { PrivacyView } from "./privacy-view";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default function PrivacyPage() {
       operatorOutcomeAccess={settings.operatorOutcomeAccess}
       aiFeatures={settings.aiFeatures}
       outcomeRetentionDays={outcomeRetentionDays}
+      operator={getSiteOperator()}
     />
   );
 }

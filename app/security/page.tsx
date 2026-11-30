@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { SITE_ORIGIN, serializeStructuredData } from "@/features/landing";
+import { getSiteOperator } from "../site-operator";
 import { SECURITY_FAQ } from "./security-content";
 import { SecurityView } from "./security-view";
+
+// 運営者名と窓口は専用環境の実行時の vars で決まるため、毎回描く。
+export const dynamic = "force-dynamic";
 
 const url = `${SITE_ORIGIN}/security`;
 
@@ -40,7 +44,7 @@ export default function SecurityPage() {
           __html: serializeStructuredData(structuredData),
         }}
       />
-      <SecurityView />
+      <SecurityView operator={getSiteOperator()} />
     </>
   );
 }

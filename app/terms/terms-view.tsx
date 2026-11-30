@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SITE_OPERATOR } from "@/features/landing";
+import { SITE_OPERATOR, type SiteOperator } from "@/features/landing";
 import { TERMS_UPDATED_AT } from "./terms-updated-at";
 
 function Article({ title, children }: { title: string; children: ReactNode }) {
@@ -23,7 +23,12 @@ const privacyLink = (
   </Link>
 );
 
-export function TermsView() {
+export function TermsView({
+  operator = SITE_OPERATOR,
+}: {
+  // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
+  operator?: SiteOperator;
+}) {
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-6">
       <article className="mx-auto max-w-2xl space-y-8 rounded-lg border bg-card p-6 sm:p-10">
@@ -31,7 +36,7 @@ export function TermsView() {
           <p className="text-sm text-muted-foreground">Idea Boost</p>
           <h1 className="text-2xl font-semibold">利用規約</h1>
           <p className="leading-relaxed">
-            この規約は、{SITE_OPERATOR.name}
+            この規約は、{operator.name}
             （以下「運営者」）が提供するアイデア出しのWebサービス「Idea
             Boost」（ideaboost.dev。以下「本サービス」）を使うときの条件を定めます。本サービスを使った時点で、この規約と「
             {privacyLink}」に同意したものとします。
@@ -43,15 +48,15 @@ export function TermsView() {
 
         <Article title="第1条 運営者と問い合わせ窓口">
           <p className="leading-relaxed">
-            運営者は{SITE_OPERATOR.name}
+            運営者は{operator.name}
             です。本サービスと、この規約・保存とプライバシーについてのお問い合わせは、
             <a
-              href={SITE_OPERATOR.contactUrl}
+              href={operator.contactUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="underline underline-offset-4"
             >
-              {SITE_OPERATOR.contactLabel}
+              {operator.contactLabel}
             </a>
             で受け付けます。
           </p>

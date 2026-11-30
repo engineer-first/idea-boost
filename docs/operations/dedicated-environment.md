@@ -29,6 +29,19 @@
 - 設定は **API とアプリの両方** に置く。API だけだと画面に AI ボタンやゲストの入口が出たまま（押すと失敗する）、
   アプリだけだとサーバー側で止まらない。
 
+### 運営者名と問い合わせ窓口
+
+専用環境では導入企業が運営者になる。保存とプライバシー（`/privacy`）・利用規約（`/terms`）・セキュリティ（`/security`）に出す運営者名と問い合わせ窓口を、**アプリの Worker** の `vars` で差し替える。設定しない項目は ideaboost.dev の値（「Idea Boost 運営事務局（engineer-first）」と Google フォーム）のまま。読み方の正本は [features/landing/logic/site-operator.ts](../../features/landing/logic/site-operator.ts)。
+
+| 設定（vars）             | 例                              | 効き方                                                                                                       |
+| ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `OPERATOR_NAME`          | `株式会社アクメ 情報システム部` | 運営者名                                                                                                     |
+| `OPERATOR_CONTACT_URL`   | `https://intra.acme.co.jp/help` | 問い合わせ窓口のリンク先。`https:` か `mailto:` だけ使え、それ以外や読めない値は既定の Google フォームに戻す |
+| `OPERATOR_CONTACT_LABEL` | `情報システム部（メール）`      | 窓口のリンクの文字。省くと「お問い合わせ窓口」。`OPERATOR_CONTACT_URL` が使えるときだけ効く                  |
+
+- 運営者名と窓口は**両方**設定する。片方だけだと、企業の名前で engineer-first の窓口を案内するなど、食い違った表示になる。
+- 3 つのページは実行時の `vars` を読むため、毎回描く（`force-dynamic`）。API の Worker には置かなくてよい。
+
 ### 止めないもの・残るもの
 
 - RoomDO の中には共有成果・進行記録が保存期限（`OUTCOME_RETENTION_DAYS`、既定 180 日）まで残る。ルームの進行と本人向けの見返しに使う。
@@ -36,7 +49,7 @@
 - D1 の `shared_outcomes` 行（ルーム ID・期限・利用日時・公開状態）と `completed_room_viewers`（見返せるアカウント ID）は残る。
 - 意見（`/feedback`）は参加者が自分で送るもので、`feedback:read` の閲覧は止めない。
 - Workers Logs には本文を出していない（ルーム ID 等だけ）。
-- 利用規約（`/terms`）は ideaboost.dev の運営者名義の文書で、設定では切り替わらない（運営者による共有成果の閲覧・AI の処理の条文が残る）。専用環境では企業との契約で条件を決め、規約の出し分けは別途対応する。プライバシーページ（`/privacy`）の運営者と問い合わせ窓口の節も同じ。
+- 利用規約（`/terms`）とセキュリティ（`/security`）の条文・説明は ideaboost.dev 向けのままで、設定では切り替わらない（運営者による共有成果の閲覧・AI の処理の条文が残る）。専用環境では企業との契約で条件を決め、文面の出し分けは別途対応する。運営者名と問い合わせ窓口だけは、下の「運営者名と問い合わせ窓口」の設定で差し替えられる。
 
 ## 用意するもの
 
@@ -120,6 +133,8 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
     "OPERATOR_OUTCOME_ACCESS": "disabled",
     "AI_FEATURES": "disabled",
     "ALLOWED_EMAIL_DOMAINS": "acme.co.jp",
+    "OPERATOR_NAME": "株式会社アクメ 情報システム部",
+    "OPERATOR_CONTACT_URL": "https://intra.acme.co.jp/help",
   },
   "services": [{ "binding": "API_WORKER", "service": "idea-boost-acme-api" }],
   "routes": [
