@@ -26,6 +26,8 @@ import {
 export type LoginCardProps = {
   guestForm: ReactNode;
   guestPending?: boolean;
+  // 許可ドメインがある専用環境ではゲストを禁止し、Google だけを出す。
+  allowGuest?: boolean;
   error?: string;
   aboutHref?: string;
   // 招待URLから来た人に、ログインの先でルームへ参加することを示す。
@@ -45,6 +47,7 @@ const startButtonClassName =
 export function LoginCard({
   guestForm,
   guestPending = false,
+  allowGuest = true,
   error,
   aboutHref = "/about",
   invited = false,
@@ -143,21 +146,28 @@ export function LoginCard({
                 {t("google")}
               </button>
             </form>
-            <div className="flex items-center gap-3 text-base text-muted-foreground">
-              <span aria-hidden="true" className="h-px flex-1 bg-border" />
-              <span>{t("divider")}</span>
-              <span aria-hidden="true" className="h-px flex-1 bg-border" />
-            </div>
-            <button
-              type="button"
-              disabled={!isConfigured}
-              className={startButtonClassName}
-              ref={guestButtonRef}
-              onClick={() => setStep("guest")}
-            >
-              <UserRound aria-hidden="true" className="h-5 w-5 text-primary" />
-              {t("guest")}
-            </button>
+            {allowGuest && (
+              <>
+                <div className="flex items-center gap-3 text-base text-muted-foreground">
+                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                  <span>{t("divider")}</span>
+                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                </div>
+                <button
+                  type="button"
+                  disabled={!isConfigured}
+                  className={startButtonClassName}
+                  ref={guestButtonRef}
+                  onClick={() => setStep("guest")}
+                >
+                  <UserRound
+                    aria-hidden="true"
+                    className="h-5 w-5 text-primary"
+                  />
+                  {t("guest")}
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <section

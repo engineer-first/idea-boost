@@ -12,6 +12,7 @@ import {
   ACCOUNT_LINK_INTENT_COOKIE,
   AccountLinkIntentSchema,
 } from "@/contracts/account-link";
+import { isEmailDomainAllowed } from "@/contracts/deployment-settings";
 import {
   ROOM_ENTRY_AUDIENCE,
   ROOM_OAUTH_RESUME_COOKIE,
@@ -27,6 +28,7 @@ import {
   isEmailVerified,
   sanitizeNextPath,
 } from "@/features/auth";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { OAUTH_STATE_COOKIE } from "@/lib/session/cookie";
 import {
   getBaseUrl,
@@ -57,6 +59,8 @@ const GoogleClaimsSchema = z.object({
   email_verified: z.boolean().optional(),
   name: z.string().optional(),
   nonce: z.string().optional(),
+  // Google Workspace などの組織が管理するアカウントだけに付く、組織のドメイン。
+  hd: z.string().optional(),
 });
 
 function redirectToLogin(
@@ -202,6 +206,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // クレーム欠落も未検証扱い（fail-closed）。email でのアカウントリンクがあるため。
     if (!isEmailVerified(claims)) {
       return failed("メールアドレスが確認されていません。");
+    }
+
+    // 許可ドメインがある環境では、メールのドメインと組織（hd）の両方が許可にあるときだけ入れる。
+    // hd の無い個人の Google アカウントは、会社のメールで作られていても入れない。
+    const { allowedEmailDomains } = getDeploymentSettings();
+    if (
+      allowedEmailDomains !== null &&
+      (!isEmailDomainAllowed(allowedEmailDomains, claims.email) ||
+        !claims.hd ||
+        !allowedEmailDomains.includes(claims.hd.toLowerCase()))
+    ) {
+      return failed(
+        "この環境に入れるのは、許可された組織の Google アカウントだけです。",
+      );
     }
 
     if (linking) {

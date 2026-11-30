@@ -8,6 +8,8 @@
 | 検証     | `npm run dev:verify`。`.wrangler/verification/state`               | 同じ Owner に自動登録                                                         |
 | 本番     | 本番 Worker・D1・RoomDO                                            | 運用 CLI で既存ユーザーに明示的に登録                                         |
 
+企業ごとの専用環境で `OPERATOR_OUTCOME_ACCESS=disabled` を設定すると、D1 へ本文を写さず、`/shared-outcomes` の API は権限があっても 404 を返します（[専用環境](dedicated-environment.md)）。
+
 `npm run dev` だけでは Next.js のみ起動します。通常開発の D1 migration は `dev:api` 起動時に適用されます。検証環境は専用 D1 に migration を適用します。
 
 ## 本番の初期権限

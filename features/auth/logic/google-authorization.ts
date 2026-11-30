@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { OAUTH_STATE_COOKIE } from "@/lib/session/cookie";
 import { getBaseUrl, getGoogleClientId } from "@/lib/session/env";
 import { describeLocalGoogleRedirectIssue } from "./local-google-redirect";
@@ -49,6 +50,14 @@ export async function startGoogleAuthorization(
   authorizeUrl.searchParams.set("state", state);
   authorizeUrl.searchParams.set("nonce", nonce);
   authorizeUrl.searchParams.set("prompt", "select_account");
+  // 許可ドメインがある環境では、Google の選択画面を組織のアカウントに絞る。
+  // hd は表示の絞り込みにすぎないため、callback で id_token の hd とメールを必ず確かめる。
+  const { allowedEmailDomains } = getDeploymentSettings();
+  if (allowedEmailDomains !== null && allowedEmailDomains.length > 0)
+    authorizeUrl.searchParams.set(
+      "hd",
+      allowedEmailDomains.length === 1 ? allowedEmailDomains[0] : "*",
+    );
 
   redirect(authorizeUrl.toString());
 }

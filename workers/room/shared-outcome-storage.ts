@@ -21,6 +21,9 @@ export class SharedOutcomeStorage {
     private readonly project: (
       snapshot: SharedOutcomeSnapshot | null,
     ) => Promise<void>,
+    // false の環境（OPERATOR_OUTCOME_ACCESS=disabled）では、D1 へ本文を写さず期限の行だけを残す。
+    // 行は完了ルームの見返し・作成の公開判定・最近のルームの期限に使う。本文は RoomDO にだけ残る。
+    private readonly projectContent = true,
   ) {}
   private get sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -154,6 +157,15 @@ export class SharedOutcomeStorage {
     const row = readOutcomeState(this.sql);
     if (!row) return;
     const db = this.db;
+    if (!this.projectContent) {
+      await db
+        .prepare(
+          "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility) VALUES(?,?,?,NULL,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=NULL",
+        )
+        .bind(row.room_id, row.last_used_at, row.expires_at, row.room_id)
+        .run();
+      return;
+    }
     await db
       .prepare(
         "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility) VALUES(?,?,?,?,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=COALESCE(excluded.snapshot_json, shared_outcomes.snapshot_json)",

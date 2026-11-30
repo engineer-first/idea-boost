@@ -20,6 +20,11 @@ import {
   RoomLookupResponseSchema,
 } from "../contracts/api";
 import { LeaveRoomRequestSchema } from "../contracts/completed-rooms";
+import {
+  type DeploymentSettings,
+  isEmailDomainAllowed,
+  readDeploymentSettings,
+} from "../contracts/deployment-settings";
 import { SetDisplayNameInputSchema } from "../contracts/display-name";
 import { isUuid } from "../contracts/ids";
 import {
@@ -138,6 +143,7 @@ async function readJsonBody(request: Request): Promise<unknown | null> {
 async function handleAuthSync(
   request: Request,
   env: ApiWorkerEnv,
+  settings: DeploymentSettings,
 ): Promise<Response> {
   const input = await readJsonBody(request);
   const body = SyncRequestSchema.safeParse(input);
@@ -153,6 +159,19 @@ async function handleAuthSync(
   if (!assertion) {
     return error(401, "ログイン主張を検証できませんでした。");
   }
+  // 許可ドメインの設定がある環境では、ゲストと許可外のメールをユーザーとして登録しない。
+  if (
+    settings.allowedEmailDomains !== null &&
+    (assertion.kind === "guest" ||
+      !isEmailDomainAllowed(settings.allowedEmailDomains, assertion.email))
+  )
+    return json(
+      {
+        error: "この環境に入れるのは、許可された組織のアカウントだけです。",
+        reason: "domain_not_allowed",
+      },
+      403,
+    );
 
   const userId = await upsertUserFromAssertion(env.DB, assertion);
   if (typeof userId !== "string")
@@ -288,12 +307,34 @@ async function syncMemberAccountName(
     );
 }
 
+// 招待コードの総当たりを遅くするため、照会と参加をアカウントごとに数える。
+// 上限は wrangler の ratelimits（INVITE_CODE_RATE_LIMITER）で決める。
+// binding の無い構成（preview 等）では数えない。
+async function limitInviteCodeAttempts(
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<Response | null> {
+  const limiter: RateLimit | undefined = env.INVITE_CODE_RATE_LIMITER;
+  if (!limiter) return null;
+  const { success } = await limiter.limit({ key: userId });
+  if (success) return null;
+  return json(
+    {
+      error: "招待コードの試行が多すぎます。1分ほど待ってからお試しください。",
+      reason: "rate_limited",
+    },
+    429,
+  );
+}
+
 // POST /api/rooms/join — 招待コードで参加（冪等）。
 async function handleJoinRoom(
   request: Request,
   env: ApiWorkerEnv,
   session: VerifiedSession,
 ): Promise<Response> {
+  const limited = await limitInviteCodeAttempts(env, session.sub);
+  if (limited) return limited;
   const body = JoinRequestSchema.safeParse(await readJsonBody(request));
   if (!body.success) {
     return error(400, "リクエスト形式が不正です。");
@@ -428,8 +469,10 @@ async function handleLeaveRoom(
 async function handleLookupRoom(
   request: Request,
   env: ApiWorkerEnv,
-  _session: VerifiedSession,
+  session: VerifiedSession,
 ): Promise<Response> {
+  const limited = await limitInviteCodeAttempts(env, session.sub);
+  if (limited) return limited;
   const url = new URL(request.url);
   const code = normalizeInviteCode(url.searchParams.get("code") ?? "");
   if (!isValidInviteCode(code)) {
@@ -539,8 +582,10 @@ export function createApiWorker(
         return error(503, "サーバーの認証設定が未完了です。");
       }
 
+      const settings = readDeploymentSettings(env);
+
       if (method === "POST" && pathname === "/api/auth/sync") {
-        return handleAuthSync(request, env);
+        return handleAuthSync(request, env, settings);
       }
 
       // 以降はすべてセッション必須。
@@ -548,6 +593,19 @@ export function createApiWorker(
       if (!session) {
         return error(401, "ログインが必要です。");
       }
+      // 許可ドメインの設定後も、設定前に発行したゲスト・許可外のセッションを使わせない。
+      if (
+        settings.allowedEmailDomains !== null &&
+        (session.kind !== "account" ||
+          !isEmailDomainAllowed(settings.allowedEmailDomains, session.email))
+      )
+        return json(
+          {
+            error: "この環境に入れるのは、許可された組織のアカウントだけです。",
+            reason: "domain_not_allowed",
+          },
+          403,
+        );
       if (method === "POST" && pathname === "/api/auth/link-google") {
         return handleLinkGoogle(request, env, session);
       }
@@ -721,6 +779,15 @@ export function createApiWorker(
         pathname === "/api/shared-outcomes" ||
         pathname.startsWith("/api/shared-outcomes/")
       ) {
+        // 運営が読まない環境では、権限の有無に関わらず存在しない API として扱う。
+        if (!settings.operatorOutcomeAccess)
+          return json(
+            {
+              error: "この環境では運営による成果の閲覧を止めています。",
+              reason: "operator_access_disabled",
+            },
+            404,
+          );
         if (
           !(await hasPermission(
             env.DB,

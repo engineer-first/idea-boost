@@ -192,3 +192,14 @@ it("LoginCardはguestPendingがtrueのゲスト段階では戻るを無効にす
     screen.getByRole("heading", { level: 2, name: "ゲストではじめる" }),
   ).toBeInTheDocument();
 });
+
+it("LoginCardはゲストを禁止した環境ではゲストの開始ボタンと区切りを出さず、Googleだけを出す", () => {
+  render(<LoginCard {...choiceProps} allowGuest={false} />);
+  expect(
+    screen.getByRole("button", { name: "Googleではじめる" }),
+  ).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: "ゲストではじめる" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("または")).not.toBeInTheDocument();
+});

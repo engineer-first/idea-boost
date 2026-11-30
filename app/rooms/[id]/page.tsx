@@ -26,6 +26,7 @@ import {
   VerificationFollower,
 } from "@/features/verification";
 import { apiFetch } from "@/lib/api-client";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 import { getRequestBaseUrl } from "@/lib/session/request-base-url";
@@ -161,6 +162,7 @@ export default async function RoomPage({
           initialPhase={parsed.data.phase}
           sessionKind={user.kind}
           signOutAction={signOut}
+          aiFeatures={getDeploymentSettings().aiFeatures}
         />
       </div>
     </main>

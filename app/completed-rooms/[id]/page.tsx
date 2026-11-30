@@ -11,6 +11,7 @@ import {
   CompletedRoomDetail,
   CompletedRoomsUnavailableView,
 } from "@/features/completed-rooms";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function CompletedRoomPage({
     <CompletedRoomDetail
       key={`${user.sub}:${id}`}
       roomId={id}
+      aiFeatures={getDeploymentSettings().aiFeatures}
       accountLink={
         <AccountLinkSection
           layout="inline"

@@ -71,6 +71,8 @@ export type RoomBoardProps = {
   initialPhase: RoomPhase;
   sessionKind?: "guest" | "account";
   signOutAction?: () => Promise<void>;
+  // AI_FEATURES=disabled の環境では、成果画面に AI を出さず「次に試すこと」の案内にする。
+  aiFeatures?: boolean;
   // テストからフェイク WebSocket を注入するための口。本番では未指定。
   webSocketFactory?: RoomSocketFactory;
   saveDisplayNameAction?: (
@@ -111,6 +113,7 @@ export function RoomBoard({
   initialPhase,
   signOutAction,
   sessionKind,
+  aiFeatures = true,
   webSocketFactory,
   saveDisplayNameAction,
 }: RoomBoardProps) {
@@ -845,7 +848,7 @@ export function RoomBoard({
     >
       <RoomBoardView
         outcomeReflection={
-          roomState.outcomePublished ? (
+          roomState.outcomePublished && aiFeatures ? (
             <OutcomeReflection key={roomId} roomId={roomId} />
           ) : undefined
         }

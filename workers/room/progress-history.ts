@@ -130,6 +130,8 @@ export class ProgressHistoryStorage {
       snapshot: string,
       expiresAt: number,
     ) => Promise<void>,
+    // false の環境では進行記録の本文を D1 へ写さない。本人向けの見返しは RoomDO の outbox から読む。
+    private readonly projectContent = true,
   ) {}
   private get sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -197,6 +199,7 @@ export class ProgressHistoryStorage {
   ): Promise<void> {
     const outcome = readOutcomeState(this.sql);
     if (!outcome || outcome.expires_at <= Date.now()) return;
+    if (!this.projectContent) return;
     await this.db
       .prepare(
         "INSERT INTO progress_history_snapshots(room_id,record_id,snapshot_json,expires_at) VALUES(?,?,?,?) ON CONFLICT(room_id,record_id) DO NOTHING",

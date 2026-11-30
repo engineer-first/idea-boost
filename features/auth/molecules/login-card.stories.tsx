@@ -46,6 +46,15 @@ export const Default: Story = {
   },
 };
 
+// 許可ドメインがある専用環境（ALLOWED_EMAIL_DOMAINS）。ゲストを出さない。
+export const GuestDisabled: Story = {
+  args: {
+    isConfigured: true,
+    showDevAuth: false,
+    allowGuest: false,
+  },
+};
+
 export const WithError: Story = {
   args: {
     isConfigured: true,
