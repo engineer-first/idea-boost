@@ -117,12 +117,12 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">ログインの情報を保存します</h2>
           <p className="leading-relaxed">
-            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。Googleのログインの情報は、退会するまで保存します。
+            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。Googleのログインの情報は、アカウントを削除するまで保存します。
           </p>
           <p className="leading-relaxed">{GUEST_AUTO_DELETION_NOTE}</p>
         </section>
         <section className="space-y-2">
-          <h2 className="font-semibold">いつでも退会できます</h2>
+          <h2 className="font-semibold">いつでもアカウントを削除できます</h2>
           <p className="leading-relaxed">
             ログイン中のメニューの「アカウントを削除」から、アカウントとあなたに結び付いたデータを削除できます。削除は取り消せず、ほかの端末のログインも使えなくなります。
           </p>

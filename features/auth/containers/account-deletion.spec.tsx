@@ -1,7 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountDeletion } from "./account-deletion";
+
+const storage = vi.hoisted(() => ({ clearStoredLastRoom: vi.fn() }));
+vi.mock("@/lib/room-client/last-room-storage-cleanup", () => storage);
+beforeEach(() => storage.clearStoredLastRoom.mockReset());
 
 const principal = "11111111-1111-4111-8111-111111111111";
 
@@ -28,9 +32,10 @@ describe("AccountDeletion", () => {
     );
     await user.click(screen.getByRole("button", { name: "削除する" }));
     expect(deleteAction).toHaveBeenCalledWith(principal);
+    expect(storage.clearStoredLastRoom).toHaveBeenCalled();
   });
 
-  it("削除できなかったときは理由を出し、もう一度押せる", async () => {
+  it("削除できなかったときは理由を出し、最後のルームの記録を残したまま、もう一度押せる", async () => {
     const user = userEvent.setup();
     const deleteAction = vi
       .fn()
@@ -54,6 +59,19 @@ describe("AccountDeletion", () => {
         screen.getByRole("button", { name: "アカウントを削除する" }),
       ).toBeEnabled(),
     );
+    expect(storage.clearStoredLastRoom).not.toHaveBeenCalled();
+  });
+
+  it("ゲストにはGoogleの情報を削除するものとして出さない", () => {
+    render(
+      <AccountDeletion
+        principal={principal}
+        sessionKind="guest"
+        deleteAction={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/Googleのメールアドレス/)).toBeNull();
+    expect(screen.getByText("仲間に表示される名前")).toBeVisible();
   });
 
   it("削除するもの・残るものを、押す前に画面に出す", () => {

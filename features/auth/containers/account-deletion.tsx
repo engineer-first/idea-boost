@@ -32,10 +32,13 @@ export function AccountDeletion({
         setConfirming(false);
         setError(null);
         startTransition(async () => {
-          // 成功すると完了のページへ移り、ここへは戻らない。
-          clearStoredLastRoom();
           const result = await deleteAction(principal);
-          if (result && !result.ok) setError(result.error);
+          if (result && !result.ok) {
+            setError(result.error);
+            return;
+          }
+          // 成功すると完了のページへ移る。失敗したときは最後のルームの記録を残す。
+          clearStoredLastRoom();
         });
       }}
     />

@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/dialog";
 import {
+  ACCOUNT_DELETION_IDENTITY,
   ACCOUNT_DELETION_KEPT,
   ACCOUNT_DELETION_REMOVED,
 } from "../logic/account-deletion-copy";
@@ -68,7 +69,10 @@ export function AccountDeletionView({
         <section className="space-y-2">
           <h2 className="font-semibold">削除するもの</h2>
           <ul className="list-disc space-y-1 pl-6 leading-relaxed">
-            {ACCOUNT_DELETION_REMOVED.map((item) => (
+            {[
+              ACCOUNT_DELETION_IDENTITY[sessionKind],
+              ...ACCOUNT_DELETION_REMOVED.slice(1),
+            ].map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
