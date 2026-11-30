@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { OperatorAuditListSchema } from "@/contracts/operator-audit";
+import { AdminNav } from "@/features/admin";
 import {
   OperatorAuditUnavailableView,
   OperatorAuditView,
 } from "@/features/operator-audit";
 import { apiFetch } from "@/lib/api-client";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const metadata: Metadata = {
@@ -37,18 +39,30 @@ export default async function OperatorAuditPage({
     response?.status === 200
       ? OperatorAuditListSchema.safeParse(await response.json())
       : null;
+  const nav = (
+    <AdminNav
+      current="audit"
+      outcomes={getDeploymentSettings().operatorOutcomeAccess}
+    />
+  );
   if (!parsed?.success)
     return (
-      <OperatorAuditUnavailableView forbidden={response?.status === 403} />
+      <>
+        {nav}
+        <OperatorAuditUnavailableView forbidden={response?.status === 403} />
+      </>
     );
   return (
-    <OperatorAuditView
-      entries={parsed.data.entries}
-      nextHref={
-        parsed.data.nextCursor === null
-          ? null
-          : `/admin/audit?cursor=${parsed.data.nextCursor}`
-      }
-    />
+    <>
+      {nav}
+      <OperatorAuditView
+        entries={parsed.data.entries}
+        nextHref={
+          parsed.data.nextCursor === null
+            ? null
+            : `/admin/audit?cursor=${parsed.data.nextCursor}`
+        }
+      />
+    </>
   );
 }

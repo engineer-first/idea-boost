@@ -31,6 +31,8 @@ npx wrangler whoami
 | `shared_outcomes:manage_access` | 登録済みユーザーの成果・意見の閲覧権限を付与・剥奪。ルームのデータの即時削除（[設定](access-controls.md#削除の記録と即時削除)） | `/admin/access`    |
 | `feedback:read`                 | 参加者が任意に投稿した意見を閲覧                                                                                                | `/feedback`        |
 
+`/admin`（管理の概要）は権限に応じて見える数字が変わる。権限がない項目は値を返さない。
+
 3権限は独立している。成果の閲覧者に意見の閲覧権限を自動付与しない。
 `/admin/access` では従来の `shared_outcomes:manage_access` を管理者資格として使い、成果・意見の閲覧権限をそれぞれ付与・取消できる。管理権限自体はGUIでは変更できない。
 

@@ -26,6 +26,7 @@ import {
 import { SharedOutcomeBoard } from "./shared-outcome-board";
 import {
   formatOutcomeTime,
+  formatRemaining,
   PHASE_LABELS,
   SAVE_FAILED_LABEL,
 } from "./shared-outcomes-content";
@@ -119,7 +120,7 @@ export function SharedOutcomesView({
             <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
               {detailMode
                 ? "決定した内容と共有ボード、進行の記録を確認できます。"
-                : "ルームに残された成果を、名前・ID・進行状況・利用日から探せます。"}
+                : "ルームに残された成果を、名前・ID・決定した内容・進行状況・利用日から探せます。"}
             </p>
           </div>
           <Button
@@ -313,6 +314,9 @@ export function SharedOutcomesView({
                         <p className="text-xs tabular-nums text-muted-foreground">
                           <span className="mr-2 xl:hidden">閲覧期限</span>
                           {formatOutcomeTime(outcome.expiresAt)}
+                          <span className="ml-1 font-medium text-foreground">
+                            （{formatRemaining(outcome.expiresAt, Date.now())}）
+                          </span>
                         </p>
                         <ArrowRight
                           className="hidden size-5 xl:block"
@@ -397,7 +401,8 @@ export function SharedOutcomesView({
                 参加人数は保存時点までの累計です。途中退出者を含み、再参加は重複して数えません。人数を保存していない過去の成果は「未記録」と表示します。
               </p>
               <p className="mt-3 text-xs text-muted-foreground">
-                閲覧期限：{formatOutcomeTime(detail.expiresAt)}
+                閲覧期限：{formatOutcomeTime(detail.expiresAt)}（
+                {formatRemaining(detail.expiresAt, Date.now())}）
               </p>
             </section>
             {detail.saveStatus === "failed" && (

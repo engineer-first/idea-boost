@@ -54,14 +54,16 @@ export function SharedOutcomesFilters({
       >
         <div className="flex items-end gap-2">
           <label htmlFor={`${id}-q`} className="min-w-0 flex-1 space-y-2">
-            <span className="text-base font-medium">ルーム名・ルームID</span>
+            <span className="text-base font-medium">
+              ルーム名・ID・決定内容
+            </span>
             <Input
               id={`${id}-q`}
               type="search"
               name="q"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="名前やIDの一部で検索"
+              placeholder="名前・ID・決定した内容の語で検索"
               maxLength={200}
               className="min-h-11 text-base caret-primary"
             />

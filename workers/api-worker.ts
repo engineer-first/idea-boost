@@ -55,6 +55,7 @@ import {
 } from "../contracts/session";
 import { verifyToken } from "../lib/session/token";
 import { AccountDO } from "./account/account-do";
+import { handleAdminExport, handleAdminOverview } from "./admin-api";
 import { handleCompletedRooms } from "./completed-rooms-api";
 import {
   acceptFeedback,
@@ -831,6 +832,31 @@ export function createApiWorker(
 
       const deletion = await handleRoomDataDeletion(request, env, session);
       if (deletion) return deletion;
+
+      // 概要は本人の権限を返し、権限のない項目は値を返さない（admin-api.ts）。
+      if (pathname === "/api/admin/overview")
+        return handleAdminOverview(request, env, session.sub);
+
+      if (pathname === "/api/admin/outcomes/export") {
+        // 運営が読まない環境では、成果の一覧と同じく存在しない API として扱う。
+        if (!settings.operatorOutcomeAccess)
+          return json(
+            {
+              error: "この環境では運営による成果の閲覧を止めています。",
+              reason: "operator_access_disabled",
+            },
+            404,
+          );
+        if (
+          !(await hasPermission(
+            env.DB,
+            session.sub,
+            PERMISSIONS.readSharedOutcomes,
+          ))
+        )
+          return error(403, "成果の閲覧権限がありません。");
+        return handleAdminExport(request, env, session.sub);
+      }
 
       if (pathname === "/api/admin/access") {
         if (

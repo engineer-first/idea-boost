@@ -8,3 +8,10 @@ export function formatOutcomeTime(value: number): string {
     timeZone: "Asia/Tokyo",
   }).format(value);
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 消えるまでの残りを日単位で切り上げて伝える。1日を切ったら「今日」とする。
+export function formatRemaining(expiresAt: number, now: number): string {
+  const days = Math.ceil((expiresAt - now) / DAY_MS);
+  return days <= 1 ? "今日で消えます" : `あと${days}日`;
+}

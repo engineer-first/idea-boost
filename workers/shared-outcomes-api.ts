@@ -135,7 +135,14 @@ export async function handleSharedOutcomes(
         continue;
       if (
         term &&
-        ![record.name ?? "", record.displayId, record.roomId].some((value) =>
+        // 決定した内容の語でも探せるようにする。未採用の付箋本文までは対象にしない。
+        ![
+          record.name ?? "",
+          record.displayId,
+          record.roomId,
+          ...(record.snapshot?.decisions.map((decision) => decision.content) ??
+            []),
+        ].some((value) =>
           value.normalize("NFKC").toLocaleLowerCase("ja-JP").includes(term),
         )
       )

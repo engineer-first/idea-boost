@@ -85,10 +85,10 @@ it("URLの検索条件を復元し、条件変更時に取得位置をリセッ�
   render(<SharedOutcomes />);
   await screen.findByRole("link", { name: /相談ルーム/ });
   expect(
-    screen.getByRole("searchbox", { name: "ルーム名・ルームID" }),
+    screen.getByRole("searchbox", { name: "ルーム名・ID・決定内容" }),
   ).toHaveValue("受付");
   fireEvent.change(
-    screen.getByRole("searchbox", { name: "ルーム名・ルームID" }),
+    screen.getByRole("searchbox", { name: "ルーム名・ID・決定内容" }),
     { target: { value: "別ルーム" } },
   );
   fireEvent.click(screen.getByRole("button", { name: "検索" }));

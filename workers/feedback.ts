@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PERMISSIONS } from "../contracts/access";
+import { readDeploymentSettings } from "../contracts/deployment-settings";
 import {
   FEEDBACK_RETENTION_MS,
   FeedbackInputSchema,
@@ -197,11 +198,14 @@ export async function listFeedback(
       rows.results.length > 50 && last
         ? JSON.stringify({ at: last.createdAt, id: last.id })
         : null,
-    canReadOutcomes: await hasPermission(
-      env.DB,
-      session.sub,
-      PERMISSIONS.readSharedOutcomes,
-    ),
+    // 運営が成果を読まない環境では、権限があっても成果の画面へ案内しない。
+    canReadOutcomes:
+      readDeploymentSettings(env).operatorOutcomeAccess &&
+      (await hasPermission(
+        env.DB,
+        session.sub,
+        PERMISSIONS.readSharedOutcomes,
+      )),
   };
   return json(result);
 }
