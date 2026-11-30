@@ -56,7 +56,7 @@ export function PrivacyView() {
           <h2 className="font-semibold">利用状況の計測にPostHogを使います</h2>
           <p className="leading-relaxed">
             どこから訪れた人がどれだけ利用を始めたかを知り、紹介の仕方を改善するため、画面の閲覧と離脱をPostHog,
-            Inc.（米国）が提供する計測サービス「PostHog」の米国のサーバーへ送ります。送るのは、閲覧した画面のパス、URLに付いた流入元の情報（utm_source・utm_medium・utm_campaignなど）、参照元サイトのドメイン、ブラウザ・OS・画面サイズ・おおよその地域です。
+            Inc.（米国）が提供する計測サービス「PostHog」の米国のサーバーへ送ります。送るのは、閲覧した画面のパス、URLに付いた流入元の情報（utm_source・utm_medium・utm_campaignなど）、参照元サイトのドメイン、ブラウザ・OS・画面サイズ・おおよその地域です。成果画面の「AIで続ける」では、選んだ目的と行き先のAIの種類（例：競合を調べる・ChatGPT）も送ります。
           </p>
           <p className="leading-relaxed">
             招待コード・ルームID・成果IDはパスから取り除いて送ります。ほかのURLのクエリやハッシュ、参照元の検索語も送りません。名前・メール・アカウントID、付箋や意見の本文、クリックした場所、画面の録画は送らないため、計測の記録から誰の操作かは分かりません。IPアドレスは保存しない設定にしています。
@@ -78,6 +78,12 @@ export function PrivacyView() {
             完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、Cloudflare,
             Inc.（米国）のWorkers
             AIで処理します。作られた手順や依頼文は、ルームの記録として共有成果と同じ期限まで保存します。
+          </p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold">成果を外部のAIで続けるとき</h2>
+          <p className="leading-relaxed">
+            成果画面の「AIで続ける」でAIを選ぶと、決定した課題・問い・採用案と共有付箋の文を入れた依頼文で、そのAIのサービス（ChatGPT・Claude・Gemini・Perplexity・v0・Bolt・Stitch）を新しいタブで開きます。文はURLまたはクリップボードを通して、あなたのブラウザからそのサービスへ渡ります。名前やルームの情報は入れません。渡した後の扱いは、各サービスの規約に従います。
           </p>
         </section>
         <section className="space-y-2">

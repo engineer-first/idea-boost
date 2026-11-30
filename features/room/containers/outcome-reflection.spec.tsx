@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   reflectionPlanFixture,
   reflectionResponseFixture,
   reflectionSharedFixture,
 } from "@/contracts/outcome-reflection.fixture";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { OutcomeReflection } from "./outcome-reflection";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn().mockResolvedValue(undefined),
+}));
 
 const empty = () =>
   reflectionResponseFixture({
@@ -16,7 +21,10 @@ const empty = () =>
       generatedAt: null,
     }),
   });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.mocked(captureAnalyticsEvent).mockClear();
+});
 it("目的を選んで開き、入口に戻って別の目的へ進んでも保存済みの手順を再取得しない", async () => {
   const fetch = vi
     .fn()
@@ -29,11 +37,9 @@ it("目的を選んで開き、入口に戻って別の目的へ進んでも保�
   expect(
     screen.queryByRole("article", { name: "調査の手順" }),
   ).not.toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "競合・代替手段を調べる" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
   expect(
-    screen.getByRole("button", { name: "競合調査の依頼文を作る" }),
+    screen.getByRole("link", { name: /^Perplexity で開く/ }),
   ).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -66,7 +72,7 @@ it("前へ・次へで手順を読み、現在の手順へフォーカスを移�
   ).toHaveFocus();
   expect(screen.getByRole("button", { name: "準備物を選ぶ" })).toBeVisible();
 });
-it("調査・競合調査・制作物の入口を分け、手順を開くと保存済みの共通版を取得する", async () => {
+it("調査・AI で続ける・制作物の入口を分け、手順を開くと保存済みの共通版を取得する", async () => {
   const fetch = vi
     .fn()
     .mockResolvedValue(Response.json(reflectionResponseFixture()));
@@ -215,32 +221,15 @@ it("最新版を取得しても、各自が変更した制作物に別の制作�
     screen.queryByRole("textbox", { name: "制作プロンプト全文" }),
   ).not.toBeInTheDocument();
 });
-it("調査手順なしでも競合調査と自由入力の制作依頼へ進める", async () => {
+it("調査手順なしでも AI で続けると自由入力の制作依頼へ進める", async () => {
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json(empty()))
-    .mockResolvedValueOnce(
-      Response.json({
-        ...empty(),
-        competitionPrompt: "競合と代替手段を出典付きで調べてください。",
-      }),
-    )
     .mockResolvedValueOnce(new Response(null, { status: 503 }));
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(
-    screen.getByRole("button", { name: "競合・代替手段を調べる" }),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "競合調査の依頼文を作る" }),
-  );
-  await screen.findByRole("button", { name: "依頼文をコピー" });
-  fireEvent.click(await screen.findByText("依頼文の全文を確認"));
-  await screen.findByRole("textbox", { name: "競合調査プロンプト全文" });
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
-    action: "competition",
-    revision: 0,
-  });
+  fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+  await screen.findByRole("link", { name: /^Perplexity で開く/ });
   fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
   fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
   fireEvent.change(screen.getByRole("textbox", { name: "別の準備物" }), {
@@ -251,6 +240,91 @@ it("調査手順なしでも競合調査と自由入力の制作依頼へ進め�
   expect(screen.getByRole("textbox", { name: "別の準備物" })).toHaveValue(
     "進行台本",
   );
+});
+describe("AI で続ける", () => {
+  it("目的と行き先を選ぶと、決定内容を入れた依頼文でその AI を開き、文もコピーする", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(reflectionResponseFixture())),
+    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    render(<OutcomeReflection roomId="room" />);
+    fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+    fireEvent.click(
+      await screen.findByRole("radio", { name: /事業計画のたたき台/ }),
+    );
+    const link = screen.getByRole("link", { name: /^ChatGPT で開く/ });
+    const href = new URL(link.getAttribute("href") ?? "");
+    expect(href.origin).toBe("https://chatgpt.com");
+    const prompt = href.searchParams.get("q") ?? "";
+    expect(prompt).toContain("空きコマに学び合う仲間と出会える勉強マッチ");
+    expect(prompt).toContain("リーンキャンバス");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+    expect(screen.getByText(/選んだ AI のサービスに渡ります/)).toBeVisible();
+    fireEvent.click(link);
+    expect(writeText).toHaveBeenCalledWith(prompt);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_handoff_opened", {
+      purpose: "business-plan",
+      service: "chatgpt",
+      delivery: "send",
+    });
+  });
+
+  it("文を渡せない行き先では、コピーして開き、貼り付けるよう案内する", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(reflectionResponseFixture())),
+    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    render(<OutcomeReflection roomId="room" />);
+    fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+    fireEvent.click(
+      await screen.findByRole("radio", { name: /画面のたたき台/ }),
+    );
+    const link = screen.getByRole("link", { name: /^Stitch で開く/ });
+    expect(link).toHaveAttribute("href", "https://stitch.withgoogle.com/");
+    fireEvent.click(link);
+    expect(
+      await screen.findByText(
+        "文をコピーしました。Stitch の入力欄に貼り付けてください。",
+      ),
+    ).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("スマートフォン向けの画面のたたき台"),
+    );
+  });
+
+  it("制作依頼文ができたら、その文で ChatGPT などを開ける", async () => {
+    const response = reflectionResponseFixture({
+      selectedArtifact: "質問リスト",
+      prompt: {
+        revision: 1,
+        artifact: "質問リスト",
+        content: "質問リストを作成してください。",
+        generatedAt: Date.now(),
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(response)));
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    render(<OutcomeReflection roomId="room" />);
+    fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+    const link = await screen.findByRole("link", { name: /^Claude で開く/ });
+    expect(link).toHaveAttribute(
+      "href",
+      `https://claude.ai/new?q=${encodeURIComponent("質問リストを作成してください。")}`,
+    );
+    fireEvent.click(link);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_handoff_opened", {
+      purpose: "artifact-brief",
+      service: "claude",
+      delivery: "fill",
+    });
+  });
 });
 it("共通手順の更新失敗では表示を保ち、再取得するまで版を自動で切り替えない", async () => {
   const next = reflectionResponseFixture({

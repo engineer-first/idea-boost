@@ -543,7 +543,7 @@
   "outcomeReflection": {
     "sectionTitle": {
       "research": "ニーズ調査の準備",
-      "competition": "競合・代替手段",
+      "handoff": "AI で続ける",
       "artifact": "調査の準備物"
     },
     "entryAria": "採用案を次に進める",
@@ -554,8 +554,6 @@
     "how": "どう見る",
     "prepareResearch": "調査を準備する",
     "otherPreparations": "ほかの準備",
-    "competitionAria": "競合・代替手段を調べる",
-    "searchPrompt": "検索AI用の依頼文",
     "artifactAria": "調査の準備物を選ぶ",
     "artifactHint": "モックや質問リスト",
     "backActions": "次のアクションに戻る",
@@ -563,7 +561,6 @@
     "loading": "保存された内容を読み込んでいます…",
     "planning": "調査の進め方を用意しています…",
     "generatingArtifact": "制作依頼文を作っています…",
-    "generatingCompetition": "検索用の依頼文を作っています…",
     "researchAriaTitle": "ユーザーニーズの調査",
     "editingConditions": "チームの調査条件",
     "checkBefore": "調査の前に確認",
@@ -587,13 +584,6 @@
     "next": "次へ",
     "chooseArtifact": "準備物を選ぶ",
     "editConditions": "調査条件を編集",
-    "competitionSetup": "競合調査の準備",
-    "searchAi": "検索AIに渡す",
-    "similarProducts": "似た製品",
-    "currentAlternatives": "今の対処法",
-    "userFrustrations": "利用者の不満",
-    "differences": "違い",
-    "makeCompetitionPrompt": "競合調査の依頼文を作る",
     "chooseArtifactAria": "制作物の選択",
     "recommended": "おすすめ",
     "viewReason": "理由を見る",
@@ -602,15 +592,12 @@
     "customArtifact": "別の準備物",
     "artifactPlaceholder": "例：調査の記録シート",
     "makeArtifactPrompt": "制作依頼文を作る",
-    "competitionPrompt": "競合調査プロンプト",
     "artifactPrompt": "制作プロンプト",
-    "competitionRequest": "検索AIに渡す依頼文",
     "artifactRequest": "制作依頼文",
     "copyPrompt": "依頼文をコピー",
     "copied": "コピーしました。",
     "copyFailed": "コピーできませんでした。全文を開いて選択し、コピーしてください。",
     "promptFull": "依頼文の全文を確認",
-    "competitionPromptFull": "競合調査プロンプト全文",
     "artifactPromptFull": "制作プロンプト全文",
     "sharedDetails": "共有条件・使った記録",
     "sharedDescription": "調査条件と手順はチーム共通です。他の人の更新は「最新版を取得」するまで表示に反映されません。",
@@ -631,7 +618,42 @@
     "errorUnknown": "読み込めませんでした。",
     "mockup": "モックアップ",
     "presentationSlides": "説明するスライド",
-    "backActionsShort": "次のアクション"
+    "backActionsShort": "次のアクション",
+    "handoff": {
+      "entryAria": "AI で続ける",
+      "entryHint": "ChatGPT・Gemini・Claude などに成果を渡す",
+      "lead": "決めた内容を入れた依頼文で、ふだん使っている AI を開きます。",
+      "purposeLegend": "何をする？",
+      "purpose": {
+        "competition": "競合を調べる",
+        "interview": "検証の質問リスト",
+        "business-plan": "事業計画のたたき台",
+        "pitch": "ピッチ資料の骨子",
+        "mockup": "画面のたたき台"
+      },
+      "purposeHint": {
+        "competition": "似たサービスと今の対処法",
+        "interview": "利用者に聞く質問",
+        "business-plan": "リーンキャンバスの形で",
+        "pitch": "10枚以内の構成",
+        "mockup": "スマホ画面の試作"
+      },
+      "destination": "どの AI で開く？",
+      "recommended": "おすすめ",
+      "delivery": {
+        "send": "送信まで進む",
+        "fill": "入力欄に入れて開く",
+        "paste": "コピーして開く"
+      },
+      "openIn": "{service} で開く（{delivery}）",
+      "notice": "押すと、決定した課題・問い・採用案と共有付箋の文が、選んだ AI のサービスに渡ります。名前やルームの情報は入りません。",
+      "noticeBrief": "押すと、この制作依頼文が、選んだ AI のサービスに渡ります。名前やルームの情報は入りません。",
+      "pasteNow": "文をコピーしました。{service} の入力欄に貼り付けてください。",
+      "openedWithCopy": "{service} を新しいタブで開きました。文が入っていなければ、コピー済みの文を貼り付けてください。",
+      "copyFailedPaste": "文をコピーできませんでした。下の「渡す文を確認」から選んでコピーし、{service} に貼り付けてください。",
+      "preview": "渡す文を確認",
+      "previewAria": "AI に渡す文"
+    }
   },
   "boardFlow": {
     "followingView": "あなたの視点がフォローされています",

@@ -4,6 +4,7 @@ import {
   reflectionResponseFixture,
   reflectionSharedFixture,
 } from "@/contracts/outcome-reflection.fixture";
+import { buildAiHandoffPrompt } from "../logic/ai-handoff";
 import { OutcomeReflectionView } from "./outcome-reflection-view";
 
 const meta = {
@@ -32,8 +33,16 @@ const meta = {
     onConfirming: () => {},
     onArtifact: () => {},
     onGenerate: () => {},
-    onCompetition: () => {},
     onCopy: () => {},
+    handoffPurpose: "competition",
+    handoffPrompt: buildAiHandoffPrompt(
+      "competition",
+      reflectionSharedFixture(),
+      "ja",
+    ),
+    handoffStatus: null,
+    onHandoffPurpose: () => {},
+    onHandoff: () => {},
   },
 } satisfies Meta<typeof OutcomeReflectionView>;
 export default meta;
@@ -115,12 +124,16 @@ export const Prompt: Story = {
     }),
   },
 };
-export const Competition: Story = {
+export const Handoff: Story = { args: { section: "handoff" } };
+export const HandoffMockup: Story = {
   args: {
-    section: "competition",
-    data: reflectionResponseFixture({
-      competitionPrompt:
-        "同じ課題を解く製品・サービスと、現在の対処法・代替手段を調べてください。出典URLと確認日を示し、事実・推測・不明点を分けてください。",
-    }),
+    section: "handoff",
+    handoffPurpose: "mockup",
+    handoffPrompt: buildAiHandoffPrompt(
+      "mockup",
+      reflectionSharedFixture(),
+      "ja",
+    ),
+    handoffStatus: { service: "stitch", delivery: "paste", copied: true },
   },
 };

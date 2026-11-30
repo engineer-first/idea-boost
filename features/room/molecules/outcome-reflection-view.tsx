@@ -8,7 +8,7 @@ import {
   FileText,
   MessageCircle,
   RefreshCw,
-  Search,
+  Sparkles,
   Users,
 } from "lucide-react";
 import Image from "next/image";
@@ -30,9 +30,21 @@ import {
   type ReflectionContext,
   type ReflectionResponse,
 } from "@/contracts/outcome-reflection";
+import {
+  AI_HANDOFF_BRIEF_SERVICES,
+  AI_HANDOFF_PURPOSES,
+  AI_HANDOFF_ROUTES,
+  type AiHandoffDelivery,
+  type AiHandoffPurpose,
+  type AiHandoffService,
+} from "../logic/ai-handoff";
+import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
 import styles from "./outcome-reflection.module.css";
 
-export type ReflectionSection = "research" | "competition" | "artifact";
+export type ReflectionSection = "research" | "handoff" | "artifact";
+export type ReflectionBusy = "research" | "artifact" | "load";
+/** 計測で数える目的。制作依頼文を渡すときは artifact-brief。 */
+export type AiHandoffTarget = AiHandoffPurpose | "artifact-brief";
 export type OutcomeReflectionViewProps = {
   section: ReflectionSection | null;
   data: ReflectionResponse | null;
@@ -41,9 +53,14 @@ export type OutcomeReflectionViewProps = {
   step: number;
   editing: boolean;
   confirming: boolean;
-  busy: ReflectionSection | "load" | null;
+  busy: ReflectionBusy | null;
   error: string | null;
   copy: "idle" | "success" | "failed";
+  /** 「AI で続ける」で選んでいる目的と、外部 AI へ渡したかの表示。 */
+  handoffPurpose: AiHandoffPurpose;
+  /** 外部 AI 向けに組み立てた依頼文。記録の読込前は null。 */
+  handoffPrompt: string | null;
+  handoffStatus: AiHandoffStatus;
   onOpen: (section: ReflectionSection) => void;
   onClose: () => void;
   onRefresh: () => void;
@@ -56,8 +73,14 @@ export type OutcomeReflectionViewProps = {
   onConfirming: (open: boolean) => void;
   onArtifact: (artifact: string) => void;
   onGenerate: () => void;
-  onCompetition: () => void;
   onCopy: () => void;
+  onHandoffPurpose: (purpose: AiHandoffPurpose) => void;
+  onHandoff: (
+    target: AiHandoffTarget,
+    service: AiHandoffService,
+    delivery: AiHandoffDelivery,
+    prompt: string,
+  ) => void;
 };
 function getArtifactLabel(value: string) {
   return value.split(/[（(]/u, 1)[0].trim();
@@ -75,6 +98,9 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
     busy,
     error,
     copy,
+    handoffPurpose,
+    handoffPrompt,
+    handoffStatus,
   } = props;
   const messages = useTranslations("app.outcomeReflection");
   const translate = messages as (
@@ -113,8 +139,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
       candidates.find((candidate) => getArtifactLabel(candidate) === artifact));
   const showCustomArtifact =
     customEditing || selectedSuggestedArtifact === undefined;
-  const prompt =
-    section === "competition" ? data?.competitionPrompt : data?.prompt?.content;
+  const prompt = section === "artifact" ? data?.prompt?.content : undefined;
   const workspaceRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const entryRef = useRef<HTMLButtonElement>(null);
@@ -188,14 +213,14 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
             <p className={styles.otherLabel}>{messages("otherPreparations")}</p>
             <button
               type="button"
-              aria-label={messages("competitionAria")}
+              aria-label={messages("handoff.entryAria")}
               className={styles.route}
-              onClick={() => props.onOpen("competition")}
+              onClick={() => props.onOpen("handoff")}
             >
-              <Search aria-hidden="true" className={styles.routeIcon} />
+              <Sparkles aria-hidden="true" className={styles.routeIcon} />
               <span className={styles.routeCopy}>
-                <strong>{messages("sectionTitle.competition")}</strong>
-                <span>{messages("searchPrompt")}</span>
+                <strong>{messages("sectionTitle.handoff")}</strong>
+                <span>{messages("handoff.entryHint")}</span>
               </span>
               <ArrowRight aria-hidden="true" />
             </button>
@@ -243,9 +268,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
                 ? messages("loading")
                 : busy === "research"
                   ? messages("planning")
-                  : busy === "artifact"
-                    ? messages("generatingArtifact")
-                    : messages("generatingCompetition")}
+                  : messages("generatingArtifact")}
             </p>
           )}
           {busy === "load" && !data && (
@@ -439,25 +462,46 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               )}
             </section>
           )}
-          {data && section === "competition" && (
+          {data && section === "handoff" && handoffPrompt && (
             <section
-              aria-label={messages("competitionSetup")}
-              className={styles.competitionSection}
+              aria-label={messages("sectionTitle.handoff")}
+              className={styles.handoffSection}
             >
-              <p className={styles.competitionLabel}>{messages("searchAi")}</p>
-              <ul className={styles.competitionTargets}>
-                <li>{messages("similarProducts")}</li>
-                <li>{messages("currentAlternatives")}</li>
-                <li>{messages("userFrustrations")}</li>
-                <li>{messages("differences")}</li>
-              </ul>
-              <Button
-                onClick={props.onCompetition}
-                variant={data.competitionPrompt ? "outline" : "default"}
-                disabled={busy !== null}
-              >
-                {messages("makeCompetitionPrompt")}
-              </Button>
+              <p className={styles.handoffLead}>{messages("handoff.lead")}</p>
+              <fieldset className={styles.handoffPurposes}>
+                <legend>{messages("handoff.purposeLegend")}</legend>
+                {AI_HANDOFF_PURPOSES.map((purpose) => (
+                  <label key={purpose} className={styles.handoffPurpose}>
+                    <input
+                      type="radio"
+                      name="ai-handoff-purpose"
+                      value={purpose}
+                      checked={handoffPurpose === purpose}
+                      onChange={() => props.onHandoffPurpose(purpose)}
+                    />
+                    <span>
+                      <strong>{translate(`handoff.purpose.${purpose}`)}</strong>
+                      <span>{translate(`handoff.purposeHint.${purpose}`)}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <h3 className={styles.handoffHeading}>
+                {messages("handoff.destination")}
+              </h3>
+              <AiHandoffLinks
+                prompt={handoffPrompt}
+                services={AI_HANDOFF_ROUTES[handoffPurpose]}
+                status={handoffStatus}
+                onOpen={(service, delivery) =>
+                  props.onHandoff(
+                    handoffPurpose,
+                    service,
+                    delivery,
+                    handoffPrompt,
+                  )
+                }
+              />
             </section>
           )}
           {data && section === "artifact" && (
@@ -535,21 +579,29 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               </Button>
             </section>
           )}
-          {prompt && section !== "research" && (
+          {prompt && (
             <section
-              aria-label={
-                section === "competition"
-                  ? messages("competitionPrompt")
-                  : messages("artifactPrompt")
-              }
+              aria-label={messages("artifactPrompt")}
               className={styles.promptSection}
             >
               <h3 className={styles.promptTitle}>
-                {section === "competition"
-                  ? messages("competitionRequest")
-                  : messages("artifactRequest")}
+                {messages("artifactRequest")}
               </h3>
-              <Button onClick={props.onCopy} className="min-h-12 gap-2 px-5">
+              <AiHandoffLinks
+                prompt={prompt}
+                services={AI_HANDOFF_BRIEF_SERVICES}
+                status={handoffStatus}
+                source="brief"
+                showPreview={false}
+                onOpen={(service, delivery) =>
+                  props.onHandoff("artifact-brief", service, delivery, prompt)
+                }
+              />
+              <Button
+                variant="outline"
+                onClick={props.onCopy}
+                className="min-h-12 gap-2 px-5"
+              >
                 {copy === "success" ? (
                   <Check aria-hidden="true" />
                 ) : (
@@ -564,11 +616,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               <details className={styles.promptDetails}>
                 <summary>{messages("promptFull")}</summary>
                 <textarea
-                  aria-label={
-                    section === "competition"
-                      ? messages("competitionPromptFull")
-                      : messages("artifactPromptFull")
-                  }
+                  aria-label={messages("artifactPromptFull")}
                   readOnly
                   value={prompt}
                   className={styles.promptText}
