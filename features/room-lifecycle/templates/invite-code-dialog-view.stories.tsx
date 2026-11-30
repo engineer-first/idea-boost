@@ -36,6 +36,13 @@ export const WithLongTheme: Story = {
   },
 };
 
+// 区切りの無い上限30文字のテーマ（カタカナの複合語）。スマホ縦（360）でダイアログが画面の右へはみ出さないことを見る。
+export const WithUnbrokenTheme: Story = {
+  args: {
+    roomName: "アプリケーションユーザーインターフェースデザインガイドライン",
+  },
+};
+
 // 参加処理中（多重押下防止でボタンが無効・文言が「参加中…」）。
 export const Joining: Story = {
   args: {

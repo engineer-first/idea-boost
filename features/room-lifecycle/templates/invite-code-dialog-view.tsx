@@ -50,7 +50,8 @@ export function InviteCodeDialogView({
           </AlertDialogTitle>
         </AlertDialogHeader>
         {theme ? (
-          <AlertDialogDescription className="break-words font-semibold text-foreground [word-break:auto-phrase]">
+          // 区切りの無い長いテーマは、ダイアログを広げずに幅で折り返す（wrap-anywhere）。
+          <AlertDialogDescription className="wrap-anywhere font-semibold text-foreground [word-break:auto-phrase]">
             {t("themeLabel")}
             {theme}
           </AlertDialogDescription>
