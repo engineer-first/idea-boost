@@ -1168,6 +1168,44 @@ describe("本人側の取消の理由", () => {
       ]);
     },
   );
+  // 完成台帳 C13：採用・再投票・ステップ移行が成立したら、掴んでいた付箋はサーバーが受理した位置へ揃う。
+  it.each([
+    [
+      "採用",
+      {
+        type: "decision:updated",
+        decision: { phase: 1, noteId: M, decidedBy: M },
+      },
+    ],
+    [
+      "再投票",
+      {
+        type: "phase:updated",
+        phase: { kind: "step", phase: 1, step: 4 },
+        phaseRevision: 1,
+      },
+    ],
+    [
+      "ステップ移行",
+      {
+        type: "phase:updated",
+        phase: { kind: "step", phase: 1, step: 3 },
+        phaseRevision: 1,
+      },
+    ],
+  ] as Array<[string, ServerMessage]>)(
+    "掴んでいる途中に%sが成立したら、ドラッグを止めて最後に保存された位置のままにする",
+    (_, message) => {
+      const h = setup();
+      h.start();
+      act(() => h.result.current.moveNote(N, 220, 100));
+      h.apply(message);
+      // 成立の後に指を離しても、止めたドラッグの位置は保存しない。
+      h.end(220);
+      expect(h.x()).toBe(100);
+      expect(sent(h, "note:move:commit")).toHaveLength(0);
+    },
+  );
   it("本人の操作（Escape など）と、最新の版で掴み直すときは理由を添えない", () => {
     const h = setup();
     h.start();

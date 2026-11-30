@@ -190,9 +190,9 @@
         "採用・再投票・ステップ移行の成立時に、サーバーが受理した位置に揃う"
       ],
       "journey": "J2",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop 5f41f1ab）。1文目：workers/room-protocol.spec「Step 1-3 では公開済み付箋からグループを作成できる」「グループを作成・更新でき、再接続時に復元され、付箋の離脱・削除で自動消滅すること」、contracts/grouping.spec の自動再編成（新規加入・脱退・消滅）、features/room/organisms/room-board-canvas.spec「近接する付箋からグループ枠を描画する」。dev:verify を PC 幅（1280px）で Owner・Member・Viewer の3人で操作し、1-3 で Owner が未分類の付箋を「学び合う相手探し」の近くへドラッグすると、3人とも同じ座標でその付箋が枠に入り、枠が同じ大きさに広がった。2文目：workers/room/room-do.spec「参加者は共有付箋を候補外にできる」「参加者は候補外付箋を復帰できる」「候補外状態は再接続 snapshot に残り、全員が本文を読める」「候補外付箋の本文・削除・投票シール・グループの変更を拒否する」「候補が0件なら最終決定と次フェーズ進行を拒否する」、features/notes/molecules/note-card.spec「候補外付箋を同じ座標のゴーストとして表示し、本文を読める」。dev:verify の 1-5 で Member が票3の付箋を候補外にすると、3人とも同じ位置で薄い「除外済み」になり本文と票3が残り、採用選択中の Owner がクリックしても採用されず、Member が「除外を戻す」と3人とも同じ位置で候補に戻った。3文目：workers/room/move-operations.spec「工程の受理はlockを即時破棄し旧pointerupを保存しない」（採用は decisions への挿入でも同じく lock を破棄する）、features/notes/logic/use-note-move-queue.spec「掴んでいる途中に採用／再投票／ステップ移行が成立したら、ドラッグを止めて最後に保存された位置のままにする」（この確認で追加）。dev:verify で Viewer が付箋を掴んで動かしている途中に、Owner が別の付箋を採用、確定取消後に再投票、1-3 で「次のステップへ」のそれぞれを行うと、どれも成立した時点で Viewer の付箋が保存済みの位置へ戻り、離した後も3人とも同じ座標だった。本番は未確認で production は unknown。"
     },
     {
       "id": "C14",
