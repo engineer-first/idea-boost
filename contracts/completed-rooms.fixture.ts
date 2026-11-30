@@ -1,8 +1,22 @@
 import {
+  COMPLETED_ROOM_DELETED_REASON,
   type CompletedBoard,
   type CompletedRoom,
+  type CompletedRoomDeleted,
+  CompletedRoomDeletedSchema,
   CompletedRoomSchema,
 } from "./completed-rooms";
+/** 管理者が消した成果の 410 応答。既定は 2026-12-01 10:00（日本時間）に消したもの。 */
+export function completedRoomDeletedFixture(
+  overrides: Partial<CompletedRoomDeleted> = {},
+): CompletedRoomDeleted {
+  return CompletedRoomDeletedSchema.parse({
+    error: "この成果は、管理者が削除しました。",
+    reason: COMPLETED_ROOM_DELETED_REASON,
+    deletedAt: Date.UTC(2026, 11, 1, 1),
+    ...overrides,
+  });
+}
 export function completedRoomFixture(
   overrides: Partial<CompletedRoom> = {},
 ): CompletedRoom {

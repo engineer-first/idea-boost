@@ -1,5 +1,7 @@
 import { AppLocaleSchema } from "../contracts/app-locale";
 import {
+  COMPLETED_ROOM_DELETED_REASON,
+  type CompletedRoomDeleted,
   CompletedRoomsCursorSchema,
   type CompletedRoomsResponse,
   CompletedSceneKindSchema,
@@ -30,6 +32,39 @@ export function completedJson(body: unknown, status = 200): Response {
 }
 function notFound(): Response {
   return completedJson({ error: "ルームが見つかりませんでした。" }, 404);
+}
+/**
+ * 管理者が即時削除した完了ルームを、見返せた本人が開いたときだけ 410 で消した日時を返す。
+ * 印の無い人（閲覧できなかった人・期限で消えたルーム）には今までどおり不存在の 404。
+ */
+async function deletedOrNotFound(
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+): Promise<Response> {
+  const notice = await env.DB.prepare(
+    "SELECT deleted_at FROM completed_room_deletion_notices WHERE user_id=? AND room_id=? AND expires_at>?",
+  )
+    .bind(userId, roomId, Date.now())
+    .first<{ deleted_at: number }>();
+  if (!notice) return notFound();
+  return completedJson(
+    {
+      error: "この成果は、管理者が削除しました。",
+      reason: COMPLETED_ROOM_DELETED_REASON,
+      deletedAt: notice.deleted_at,
+    } satisfies CompletedRoomDeleted,
+    410,
+  );
+}
+/** 期限を過ぎた「管理者が削除した」の印を消す（定時処理）。 */
+export async function deleteExpiredCompletedRoomDeletionNotices(
+  db: D1Database,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM completed_room_deletion_notices WHERE expires_at<=?")
+    .bind(Date.now())
+    .run();
 }
 /** 本人が閲覧できる完了ルームを新しい順に読む。認可・期限で除外した行も rows に残す。 */
 export async function listCompletedRooms(
@@ -205,12 +240,9 @@ export async function handleCompletedRooms(
   const match = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)(?:\/scenes\/([^/]+))?$/,
   );
-  if (
-    !match ||
-    !isUuid(match[1]) ||
-    !(await isCreationPublished(env.DB, match[1]))
-  )
-    return notFound();
+  if (!match || !isUuid(match[1])) return notFound();
+  if (!(await isCreationPublished(env.DB, match[1])))
+    return deletedOrNotFound(env, userId, match[1]);
   const stub = namedDurableObject(env.ROOM_DO, match[1]);
   if (match[2]) {
     const kind = CompletedSceneKindSchema.safeParse(match[2]);

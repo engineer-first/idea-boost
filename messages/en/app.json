@@ -760,6 +760,9 @@
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
     "feedback": "Feedback"
   },
+  "completedRoomDeleted": {
+    "message": "An administrator deleted this outcome ({date})."
+  },
   "followThrough": {
     "title": "Next steps",
     "lead": "Turn what you decided into next week's actions. Writing who does what and when makes it easier to keep going.",

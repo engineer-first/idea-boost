@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatCompletedDate, SCENE_STATUS } from "./completed-rooms-content";
+import {
+  formatCompletedDate,
+  formatDeletedDate,
+  SCENE_STATUS,
+} from "./completed-rooms-content";
 
 describe("formatCompletedDate", () => {
   it.each([
@@ -14,5 +18,14 @@ describe("SCENE_STATUS", () => {
   it("保存の失敗は反映待ちと別の文言で、失敗と分かるように示す", () => {
     expect(SCENE_STATUS.failed).not.toBe(SCENE_STATUS.pending);
     expect(SCENE_STATUS.failed).toContain("失敗");
+  });
+});
+
+describe("formatDeletedDate", () => {
+  it.each([
+    ["ja", Date.UTC(2026, 10, 30, 15, 5), "2026年12月1日"],
+    ["en", Date.UTC(2026, 10, 30, 15, 5), "December 1, 2026"],
+  ])("%sでは日本時間の日付だけにする", (locale, value, expected) => {
+    expect(formatDeletedDate(value, locale)).toBe(expected);
   });
 });

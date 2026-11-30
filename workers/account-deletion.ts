@@ -53,6 +53,9 @@ function forgetInD1(
     db
       .prepare("DELETE FROM completed_room_viewers WHERE user_id=?")
       .bind(userId),
+    db
+      .prepare("DELETE FROM completed_room_deletion_notices WHERE user_id=?")
+      .bind(userId),
   ];
 }
 

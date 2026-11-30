@@ -4,6 +4,7 @@ import { fn } from "storybook/test";
 import type { CompletedSceneKind } from "@/contracts/completed-rooms";
 import {
   completedBoardFixture,
+  completedRoomDeletedFixture,
   completedRoomFixture,
   completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
@@ -119,6 +120,13 @@ export const Unavailable: Story = {
   args: {
     room: null,
     error: "成果を取得できませんでした。再取得をお試しください。",
+  },
+};
+// 管理者が消した成果を開いたとき。再取得しても戻らないので再取得を出さない。
+export const DeletedByAdmin: Story = {
+  args: {
+    room: null,
+    deletedAt: completedRoomDeletedFixture().deletedAt,
   },
 };
 export const SceneError: Story = {

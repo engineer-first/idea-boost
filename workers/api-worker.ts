@@ -66,7 +66,10 @@ import {
   handleAdminOverview,
   handleDataDeletions,
 } from "./admin-api";
-import { handleCompletedRooms } from "./completed-rooms-api";
+import {
+  deleteExpiredCompletedRoomDeletionNotices,
+  handleCompletedRooms,
+} from "./completed-rooms-api";
 import {
   acceptFeedback,
   deleteExpiredFeedback,
@@ -1074,6 +1077,7 @@ export function createApiWorker(
         // 対象を選べなくても、後ろの削除・後片付けは続ける。
       });
       await deleteExpiredOperatorAudit(env.DB);
+      await deleteExpiredCompletedRoomDeletionNotices(env.DB);
       await cleanupRoomCreations(env);
     },
   } satisfies ExportedHandler<ApiWorkerEnv>;

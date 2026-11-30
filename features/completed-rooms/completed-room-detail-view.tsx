@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type {
@@ -16,6 +17,7 @@ import { RoomOutcomeView } from "@/features/room";
 import { CompletedBoardView } from "./completed-board-view";
 import {
   formatCompletedDate,
+  formatDeletedDate,
   SCENE_LABELS,
   SCENE_STATUS,
 } from "./completed-rooms-content";
@@ -39,6 +41,8 @@ export type CompletedRoomDetailViewProps = {
   room: CompletedRoom | null;
   loading: boolean;
   error: string | null;
+  // 管理者が消した成果を開いたときの、消した日時。再取得しても戻らないので再取得を出さない。
+  deletedAt?: number | null;
   expanded: boolean;
   selected: CompletedSceneKind;
   scene: CompletedBoardResponse | null;
@@ -57,6 +61,7 @@ export function CompletedRoomDetailView({
   accountLink,
   loading,
   error,
+  deletedAt = null,
   expanded,
   selected,
   scene,
@@ -68,6 +73,8 @@ export function CompletedRoomDetailView({
   onSceneRetry,
 }: CompletedRoomDetailViewProps) {
   const feedbackButtonRef = useRef<HTMLButtonElement>(null);
+  const deletedMessages = useTranslations("app.completedRoomDeleted");
+  const locale = useLocale();
   if (!room)
     return (
       <main className="h-full overflow-y-auto p-6">
@@ -80,6 +87,12 @@ export function CompletedRoomDetailView({
           </Link>
           {loading ? (
             <p role="status">成果を読み込み中…</p>
+          ) : deletedAt !== null ? (
+            <p role="alert">
+              {deletedMessages("message", {
+                date: formatDeletedDate(deletedAt, locale),
+              })}
+            </p>
           ) : (
             <>
               <p role="alert">{error ?? "成果を取得できませんでした。"}</p>

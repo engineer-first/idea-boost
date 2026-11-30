@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { outcomeRetentionMs } from "../contracts/access-controls";
+import { CompletedRoomDeletedSchema } from "../contracts/completed-rooms";
 import { SHARED_OUTCOME_RETENTION_MS } from "../contracts/shared-outcomes";
 import worker from "./api-worker";
 import {
@@ -243,6 +244,134 @@ describe("運営の即時削除", () => {
     );
     expect(again.status).toBe(200);
     expect(await deletionRecords(room.roomId)).toHaveLength(count);
+  });
+
+  describe("管理者が消した完了ルームを開いたとき", () => {
+    async function grantAdmin(admin: TestUser) {
+      await env.DB.prepare(
+        "INSERT INTO users(id,email,name) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING",
+      )
+        .bind(admin.sub, admin.email, admin.name)
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO user_permissions(user_id,permission) VALUES(?, 'shared_outcomes:manage_access') ON CONFLICT DO NOTHING",
+      )
+        .bind(admin.sub)
+        .run();
+    }
+
+    it("閲覧できた本人にだけ、管理者が消したことと日時を返し、本文・消した人は返さない", async () => {
+      const admin = user(20);
+      await grantAdmin(admin);
+      const creator = user(21);
+      const participant = user(22);
+      const room = await complete(creator, participant);
+      const socket = await publish(room.roomId, creator);
+      socket.close();
+      expect(
+        (await request(`completed-rooms/${room.roomId}`, participant)).status,
+      ).toBe(200);
+
+      const before = Date.now();
+      expect(
+        (await request(`admin/rooms/${room.roomId}/data`, admin, "DELETE"))
+          .status,
+      ).toBe(200);
+
+      for (const viewer of [creator, participant]) {
+        const res = await request(`completed-rooms/${room.roomId}`, viewer);
+        expect(res.status).toBe(410);
+        const body = CompletedRoomDeletedSchema.parse(await res.json());
+        expect(body.reason).toBe("deleted_by_admin");
+        expect(body.deletedAt).toBeGreaterThanOrEqual(before);
+        const text = JSON.stringify(body);
+        expect(text).not.toContain("決定");
+        expect(text).not.toContain(admin.sub);
+        expect(text).not.toContain(admin.email);
+      }
+      const scene = await request(
+        `completed-rooms/${room.roomId}/scenes/idea-decision`,
+        participant,
+      );
+      expect(scene.status).toBe(410);
+
+      // 閲覧できなかった人には、今までどおり不存在と同じ 404 を返す。
+      const stranger = await request(
+        `completed-rooms/${room.roomId}`,
+        user(23),
+      );
+      expect(stranger.status).toBe(404);
+      expect(await stranger.json()).not.toHaveProperty("reason");
+
+      // 何度消しても、最初に消した日時のまま。
+      const first = await (
+        await request(`completed-rooms/${room.roomId}`, participant)
+      ).json();
+      await request(`admin/rooms/${room.roomId}/data`, admin, "DELETE");
+      expect(
+        await (
+          await request(`completed-rooms/${room.roomId}`, participant)
+        ).json(),
+      ).toEqual(first);
+    });
+
+    it("退会済みの人（自動削除されたゲストを含む）には印を残さない", async () => {
+      const admin = user(29);
+      await grantAdmin(admin);
+      const creator = user(30);
+      const participant = user(31);
+      const room = await complete(creator, participant);
+      const socket = await publish(room.roomId, creator);
+      socket.close();
+      await env.DB.prepare("UPDATE users SET deleted_at=? WHERE id=?")
+        .bind(Date.now(), participant.sub)
+        .run();
+      await request(`admin/rooms/${room.roomId}/data`, admin, "DELETE");
+      const notices = await env.DB.prepare(
+        "SELECT user_id FROM completed_room_deletion_notices WHERE room_id=?",
+      )
+        .bind(room.roomId)
+        .all<{ user_id: string }>();
+      expect(notices.results.map((row) => row.user_id)).toEqual([creator.sub]);
+    });
+
+    it("保存期限で消えた完了ルームは、閲覧できた本人にも今までどおり 404 を返す", async () => {
+      const creator = user(24);
+      const participant = user(25);
+      const room = await complete(creator, participant);
+      const socket = await publish(room.roomId, creator);
+      socket.close();
+      await runInRoomDO(room.roomId, async (instance, state) => {
+        const now = Date.now();
+        state.storage.sql.exec("UPDATE completed_room SET expires_at=?", now);
+        state.storage.sql.exec(
+          "UPDATE shared_outcome_state SET expires_at=?",
+          now,
+        );
+        await instance.alarm();
+      });
+      const res = await request(`completed-rooms/${room.roomId}`, participant);
+      expect(res.status).toBe(404);
+      expect(await res.json()).not.toHaveProperty("reason");
+    });
+
+    it("元の見返しの期限を過ぎたら、消したことも返さない", async () => {
+      const admin = user(26);
+      await grantAdmin(admin);
+      const creator = user(27);
+      const participant = user(28);
+      const room = await complete(creator, participant);
+      const socket = await publish(room.roomId, creator);
+      socket.close();
+      await request(`admin/rooms/${room.roomId}/data`, admin, "DELETE");
+      await env.DB.prepare(
+        "UPDATE completed_room_deletion_notices SET expires_at=? WHERE room_id=?",
+      )
+        .bind(Date.now() - 1, room.roomId)
+        .run();
+      const res = await request(`completed-rooms/${room.roomId}`, participant);
+      expect(res.status).toBe(404);
+    });
   });
 
   it("ルーム ID の形が違えば 404", async () => {
