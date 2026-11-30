@@ -62,6 +62,7 @@ export {
   type DisplayNameControls,
   useDisplayName,
 } from "./logic/use-display-name";
+export { AccountDeletedView } from "./molecules/account-deletion-view";
 export {
   AccountLinkSection,
   type AccountLinkSectionProps,

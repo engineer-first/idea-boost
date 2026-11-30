@@ -5,9 +5,9 @@ const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   currentUser: vi.fn(),
   clearSessionCookie: vi.fn(),
-  revalidatePath: vi.fn(),
+  redirect: vi.fn(),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: mocks.apiFetch }));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: mocks.currentUser,
@@ -25,9 +25,9 @@ beforeEach(() => {
 });
 
 describe("deleteAccount", () => {
-  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消す", async () => {
+  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消して完了のページへ移る", async () => {
     mocks.apiFetch.mockResolvedValue(Response.json({ deleted: true }));
-    await expect(deleteAccount(principal)).resolves.toEqual({ ok: true });
+    await deleteAccount(principal);
     expect(mocks.apiFetch).toHaveBeenCalledWith(
       "/api/me/account",
       expect.objectContaining({
@@ -36,8 +36,7 @@ describe("deleteAccount", () => {
       }),
     );
     expect(mocks.clearSessionCookie).toHaveBeenCalled();
-    // 再検証すると完了の画面を出す前にログイン画面へ移ってしまう。
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenCalledWith("/account/deleted");
   });
 
   it("ログイン中の本人が変わっていたらAPIを呼ばずに再読み込みを案内する", async () => {
@@ -63,5 +62,6 @@ describe("deleteAccount", () => {
       error: expect.stringContaining("もう一度"),
     });
     expect(mocks.clearSessionCookie).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

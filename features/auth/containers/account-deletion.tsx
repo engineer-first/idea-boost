@@ -8,7 +8,9 @@ import { AccountDeletionView } from "../molecules/account-deletion-view";
 export type AccountDeletionProps = {
   principal: string;
   sessionKind: "guest" | "account";
-  deleteAction: (expectedPrincipal: string) => Promise<AccountDeletionResult>;
+  deleteAction: (
+    expectedPrincipal: string,
+  ) => Promise<AccountDeletionResult | undefined>;
 };
 
 export function AccountDeletion({
@@ -18,7 +20,6 @@ export function AccountDeletion({
 }: AccountDeletionProps) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState(false);
   const [pending, startTransition] = useTransition();
   return (
     <AccountDeletionView
@@ -26,17 +27,15 @@ export function AccountDeletion({
       confirming={confirming}
       pending={pending}
       error={error}
-      deleted={deleted}
       onConfirmingChange={setConfirming}
       onConfirm={() => {
         setConfirming(false);
         setError(null);
         startTransition(async () => {
+          // 成功すると完了のページへ移り、ここへは戻らない。
+          clearStoredLastRoom();
           const result = await deleteAction(principal);
-          if (result.ok) {
-            clearStoredLastRoom();
-            setDeleted(true);
-          } else setError(result.error);
+          if (result && !result.ok) setError(result.error);
         });
       }}
     />

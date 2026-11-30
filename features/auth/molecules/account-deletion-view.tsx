@@ -23,38 +23,38 @@ export type AccountDeletionViewProps = {
   confirming: boolean;
   pending: boolean;
   error: string | null;
-  deleted: boolean;
   onConfirmingChange: (open: boolean) => void;
   onConfirm: () => void;
 };
+
+/** 退会を終えた後の画面。Cookie を消した後に表示するため、ログインに頼らない。 */
+export function AccountDeletedView(): JSX.Element {
+  return (
+    <main className="flex-1 bg-muted/30 p-6">
+      <section className="mx-auto max-w-2xl space-y-4 rounded-lg border bg-card p-6 sm:p-10">
+        <h1 className="text-2xl font-semibold">アカウントを削除しました</h1>
+        <p className="leading-relaxed">
+          ご利用ありがとうございました。この端末のログインも消しました。
+        </p>
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+        >
+          トップへ
+        </Link>
+      </section>
+    </main>
+  );
+}
 
 export function AccountDeletionView({
   sessionKind,
   confirming,
   pending,
   error,
-  deleted,
   onConfirmingChange,
   onConfirm,
 }: AccountDeletionViewProps): JSX.Element {
-  if (deleted)
-    return (
-      <main className="flex-1 bg-muted/30 p-6">
-        <section className="mx-auto max-w-2xl space-y-4 rounded-lg border bg-card p-6 sm:p-10">
-          <h1 className="text-2xl font-semibold">アカウントを削除しました</h1>
-          <p role="status" className="leading-relaxed">
-            ご利用ありがとうございました。この端末のログインも消しました。
-          </p>
-          {/* 画面全体を読み直し、ヘッダーなどのログイン表示を消す。 */}
-          <a
-            href="/"
-            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
-          >
-            トップへ
-          </a>
-        </section>
-      </main>
-    );
   return (
     <main className="flex-1 bg-muted/30 p-6">
       <section className="mx-auto max-w-2xl space-y-8 rounded-lg border bg-card p-6 sm:p-10">

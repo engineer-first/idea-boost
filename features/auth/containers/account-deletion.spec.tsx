@@ -6,9 +6,9 @@ import { AccountDeletion } from "./account-deletion";
 const principal = "11111111-1111-4111-8111-111111111111";
 
 describe("AccountDeletion", () => {
-  it("確認で「削除する」を押したときだけ本人のIDで削除し、完了を伝える", async () => {
+  it("確認で「削除する」を押したときだけ本人のIDで削除する", async () => {
     const user = userEvent.setup();
-    const deleteAction = vi.fn().mockResolvedValue({ ok: true });
+    const deleteAction = vi.fn().mockResolvedValue(undefined);
     render(
       <AccountDeletion
         principal={principal}
@@ -28,9 +28,6 @@ describe("AccountDeletion", () => {
     );
     await user.click(screen.getByRole("button", { name: "削除する" }));
     expect(deleteAction).toHaveBeenCalledWith(principal);
-    expect(
-      await screen.findByRole("heading", { name: "アカウントを削除しました" }),
-    ).toBeVisible();
   });
 
   it("削除できなかったときは理由を出し、もう一度押せる", async () => {
