@@ -61,13 +61,13 @@ export type ReadyIssue = Labels & {
 };
 
 /**
- * build が拾ってよい Issue：`loop:ready` があり、着手中・詰まり・除外が無く、担当者がオーナーか未設定。
+ * build が拾ってよい Issue：`loop:ready` があり、着手中・詰まり・除外・オーナーの指示待ち（`loop:hold`）が無く、担当者がオーナーか未設定。
  * blocked-by の前提が open のものと、人の open PR が紐づくものは拾わない。
  */
 export function isReady(i: ReadyIssue, actor: string): boolean {
   if (!i.labels.includes("loop:ready")) return false;
   if (
-    ["claimed", "blocked", "needs-human", "loop:skip"].some((l) =>
+    ["claimed", "blocked", "needs-human", "loop:skip", "loop:hold"].some((l) =>
       i.labels.includes(l),
     )
   )
@@ -334,8 +334,8 @@ export function isSelectableProposal(
 ): boolean {
   if (!issue.labels.includes("loop:proposal")) return false;
   if (
-    ["loop:ready", "loop:skip", "needs-human", "blocked"].some((l) =>
-      issue.labels.includes(l),
+    ["loop:ready", "loop:skip", "loop:hold", "needs-human", "blocked"].some(
+      (l) => issue.labels.includes(l),
     )
   )
     return false;

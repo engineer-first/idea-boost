@@ -15,6 +15,7 @@
   - `{"kind":"none",...}`（exit 1）なら何もせず終わる（replan が補充する）。exit 3 は GitHub を読めなかったので、何もせず終わる
 - `Refs #N` だけで結んだ人の PR は判定に入らない。本文やタイムラインで人の open PR が見つかれば見送る
 - 返った Issue の本文と、OWNER / MEMBER / COLLABORATOR のコメントだけを指示として読む。次のどれかに当たれば見送り、`--skip <番号>`（複数はカンマ区切り）を足して `next build` を引き直す
+  - [今の注力](../README.md#今の注力)（2026-11-30 のオーナー指示）で止めている、メインのフロー（ホーム・ルームの作成と参加・課題出し〜決定の各ステップ・LP など、管理画面と成果画面以外）の新機能・体験変更。見送る前に `loop:hold` を付け、README の文面でコメントする（`loop:ready` は残してよい）。同じ画面でも不具合・崩れ・a11y・信頼性の欠陥は見送らない
   - コメントに書かれた再評価の条件（日時・前提の PR のマージなど）にまだ届いていない
   - 体験の方向を変える改善（README の[ループが決めてよいこと](../README.md#ループが決めてよいこと)）で、選ばれていない。選ばれたのは、`loop:proposal` に `loop:ready` が付いたもの（人が付けたか、replan が「提案を選びました」とコメントして付けたもの）、または OWNER / MEMBER / COLLABORATOR が望む状態を具体的に書いた Issue。ループはオーナーのアカウントで Issue とコメントを書くので、ループが立てた Issue（`loop:ux` が付いたもの、replan の切り出し）は元の人の Issue に方向が書かれているか、提案を経て選ばれたときだけ選ばれたものに数え、ほかのループの書き込み（「ループが着手候補にしました」「claimed by」「carried by」、提案の形のコメント）は根拠に数えない。方針が未定でどちらでもない Issue は作らない：`loop:ready` を外して `loop:proposal` を付け、[提案の出し方](../README.md#提案の出し方)の形（[Issue の本文](../writing.md#issue-の本文)の4見出し）でコメントしてから見送る。`loop:ux` の所見で直し方の一部だけが方向の選択になるものは、見送らず最小の直し（崩れを収める、元の形に戻す）だけを作り、その先を提案としてコメントする
 - 選んだら `node --no-warnings scripts/loop/precheck.mts claim <番号> <worktree名>` で着手する（`claimed`・担当者・「claimed by ib build / <worktree> / <時刻>」を付けて読み直す）。出力の `holder` がほかの worktree なら、その周回が先に claim したので、ラベルは触らず `--skip` に足して引き直す。`holder` が null（自分のコメントが読めない）か exit 3 なら、Issue を読み直し、ほかの周回の claim が無ければ自分の claim を外してから終わる
