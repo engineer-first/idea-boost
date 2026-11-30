@@ -26,6 +26,7 @@ import {
   isValidInviteCode,
   normalizeInviteCode,
 } from "../contracts/invite-code";
+import { OPERATOR_AUDIT_ACTIONS } from "../contracts/operator-audit";
 import {
   CreationPrincipalSchema,
   CreationStatusInputSchema,
@@ -75,6 +76,13 @@ import {
 import { cleanupRoomCreations } from "./lib/room-creation-cleanup";
 import { getSessionFromRequest } from "./lib/session";
 import { requireSessionSecret } from "./lib/session-secret";
+import {
+  deleteExpiredOperatorAudit,
+  listOperatorAudit,
+  operatorAuditStatement,
+  recordOperatorAction,
+  sharedOutcomeAuditTarget,
+} from "./operator-audit";
 import { handleRecentRooms } from "./recent-rooms-api";
 import {
   HOST_ID_HEADER,
@@ -729,6 +737,21 @@ export function createApiWorker(
           ))
         )
           return error(403, "成果の閲覧権限がありません。");
+        const auditTarget = sharedOutcomeAuditTarget(method, pathname);
+        if (auditTarget) {
+          try {
+            await recordOperatorAction(env.DB, {
+              ...auditTarget,
+              actorUserId: session.sub,
+            });
+          } catch {
+            // 記録できない閲覧は許さない。
+            return error(
+              503,
+              "閲覧を記録できませんでした。再試行してください。",
+            );
+          }
+        }
         return handleSharedOutcomes(request, env);
       }
 
@@ -770,21 +793,42 @@ export function createApiWorker(
               404,
               "このユーザーはまだ Idea Boost に登録されていません。先に Google ログインしてください。",
             );
-          if (method === "POST")
-            await env.DB.prepare(
-              "INSERT OR IGNORE INTO user_permissions(user_id,permission) VALUES(?,?)",
-            )
-              .bind(user.id, permission.data)
-              .run();
-          else
-            await env.DB.prepare(
-              "DELETE FROM user_permissions WHERE user_id = ? AND permission = ?",
-            )
-              .bind(user.id, permission.data)
-              .run();
+          // 権限の変更と記録を同じ batch にし、記録の無い変更を作らない。
+          await env.DB.batch([
+            method === "POST"
+              ? env.DB.prepare(
+                  "INSERT OR IGNORE INTO user_permissions(user_id,permission) VALUES(?,?)",
+                ).bind(user.id, permission.data)
+              : env.DB.prepare(
+                  "DELETE FROM user_permissions WHERE user_id = ? AND permission = ?",
+                ).bind(user.id, permission.data),
+            operatorAuditStatement(env.DB, {
+              action:
+                method === "POST"
+                  ? OPERATOR_AUDIT_ACTIONS.grantPermission
+                  : OPERATOR_AUDIT_ACTIONS.revokePermission,
+              actorUserId: session.sub,
+              permission: permission.data,
+              targetUserId: user.id,
+            }),
+          ]);
           return json({ ok: true });
         }
         return error(405, "利用できない操作です。");
+      }
+
+      if (pathname === "/api/admin/audit") {
+        if (
+          !(await hasPermission(
+            env.DB,
+            session.sub,
+            PERMISSIONS.manageSharedOutcomesAccess,
+          ))
+        )
+          return error(403, "閲覧記録を見る権限がありません。");
+        if (method !== "GET") return error(405, "読み取り専用です。");
+        const list = await listOperatorAudit(env.DB, url.searchParams);
+        return list ? json(list) : error(400, "取得位置が不正です。");
       }
 
       if (extension) {
@@ -889,6 +933,7 @@ export function createApiWorker(
       env: ApiWorkerEnv,
     ): Promise<void> {
       await deleteExpiredFeedback(env.DB);
+      await deleteExpiredOperatorAudit(env.DB);
       await cleanupRoomCreations(env);
     },
   } satisfies ExportedHandler<ApiWorkerEnv>;

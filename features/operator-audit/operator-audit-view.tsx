@@ -1,0 +1,110 @@
+import Link from "next/link";
+import type { JSX } from "react";
+import type { OperatorAuditEntry } from "@/contracts/operator-audit";
+import {
+  formatAuditTime,
+  OPERATOR_AUDIT_ACTION_LABELS,
+  OPERATOR_AUDIT_DESCRIPTION,
+  OPERATOR_AUDIT_PERMISSION_LABELS,
+} from "./operator-audit-content";
+
+export type OperatorAuditViewProps = {
+  entries: OperatorAuditEntry[];
+  /** 続きがあるときの古い記録への URL。無ければ null。 */
+  nextHref: string | null;
+};
+
+function targetOf(entry: OperatorAuditEntry): string {
+  if (entry.targetUserId) {
+    const who = entry.targetEmail ?? entry.targetUserId;
+    return entry.permission
+      ? `${who}（${OPERATOR_AUDIT_PERMISSION_LABELS[entry.permission]}）`
+      : who;
+  }
+  return entry.roomId ? `ルーム ${entry.roomId}` : "—";
+}
+
+export function OperatorAuditView({
+  entries,
+  nextHref,
+}: OperatorAuditViewProps): JSX.Element {
+  return (
+    <main className="min-h-dvh bg-muted/20 p-4 sm:p-6">
+      <div className="mx-auto max-w-4xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-semibold">運営の閲覧記録</h1>
+          <p className="text-base text-muted-foreground">
+            {OPERATOR_AUDIT_DESCRIPTION}
+          </p>
+        </header>
+        {entries.length === 0 ? (
+          <p className="text-base text-muted-foreground">
+            保持期間内の記録はありません。
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="border-b text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    日時
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    操作した人
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    操作
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    対象
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry) => (
+                  <tr key={entry.id} className="border-b align-top">
+                    <td className="py-2 pr-4 whitespace-nowrap">
+                      {formatAuditTime(entry.createdAt)}
+                    </td>
+                    <td className="py-2 pr-4 break-all">
+                      {entry.actorEmail ?? entry.actorUserId}
+                    </td>
+                    <td className="py-2 pr-4 whitespace-nowrap">
+                      {OPERATOR_AUDIT_ACTION_LABELS[entry.action]}
+                    </td>
+                    <td className="py-2 break-all">{targetOf(entry)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {nextHref && (
+          <Link
+            href={nextHref}
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+          >
+            さらに古い記録
+          </Link>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export function OperatorAuditUnavailableView({
+  forbidden,
+}: {
+  forbidden: boolean;
+}): JSX.Element {
+  return (
+    <main className="mx-auto max-w-3xl p-6">
+      <h1 className="text-2xl font-semibold">運営の閲覧記録</h1>
+      <p role="alert" className="mt-4">
+        {forbidden
+          ? "この画面を見る権限がありません。"
+          : "記録を取得できませんでした。時間をおいて再読み込みしてください。"}
+      </p>
+    </main>
+  );
+}

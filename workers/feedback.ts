@@ -10,12 +10,14 @@ import {
   isFreshFeedbackId,
 } from "../contracts/feedback";
 import { isUuid } from "../contracts/ids";
+import { OPERATOR_AUDIT_ACTIONS } from "../contracts/operator-audit";
 import type { SessionPayload } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
 import { hasPermission } from "./lib/access";
 import { findRoomById } from "./lib/db";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { hashFeedbackReceipt } from "./lib/feedback-receipt";
+import { recordOperatorAction } from "./operator-audit";
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -144,6 +146,11 @@ export async function listFeedback(
   );
   if (!parsed.success)
     return json({ error: "絞り込み条件を確認してください。" }, 400);
+  // 記録に失敗したら例外で 503 になり、本文を返さない。
+  await recordOperatorAction(env.DB, {
+    action: OPERATOR_AUDIT_ACTIONS.listFeedback,
+    actorUserId: session.sub,
+  });
   const q = parsed.data,
     clauses = ["expires_at > ?"],
     values: Array<string | number> = [Date.now()];
