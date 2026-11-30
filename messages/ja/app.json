@@ -562,8 +562,7 @@
       "removeTitle": "「{action}」を消しますか？",
       "removeDescription": "この成果を見られる参加者全員の一覧から消え、元に戻せません。",
       "removeConfirm": "消す",
-      "removeCancel": "消さない",
-      "outdated": "ほかの参加者が先に一覧を変えたため、この操作は反映できませんでした。最新の一覧を表示しています。"
+      "removeCancel": "消さない"
     },
     "hypothesis": {
       "title": "仮説の一文",
@@ -620,6 +619,100 @@
       "icsDescription": "決めた次の一歩を、やった・途中・やめた で振り返り、学びカードを書きます。",
       "spreadTo": "この作品を誰に広げたいか",
       "spreadToPlaceholder": "例：同じ学部の 1 年生、学生課の人"
+    },
+    "outdated": "ほかの参加者が先に変えたため、この操作は反映できませんでした。最新の内容を表示しています。",
+    "assumptions": {
+      "title": "前提マップ",
+      "description": "「これが正しくないと失敗する」前提を書き、重要か・根拠があるかで 4 つに分けます。重要なのに根拠がない前提から試します。",
+      "text": "前提",
+      "placeholder": "例：1 年生は空きコマに一緒に勉強する相手を探している",
+      "add": "前提を足す",
+      "empty": "まだ前提がありません。仮説の一文を見て「ここが外れたら失敗する」ことを 1 つ書いてみましょう。",
+      "full": "前提は {max} 件までです。",
+      "placeLabel": "「{text}」の置き場所",
+      "quadrants": {
+        "test-first": "重要・根拠がない",
+        "known": "重要・事実がある",
+        "later": "重要でない・根拠がない",
+        "ignore": "重要でない・事実がある",
+        "unplaced": "まだ置いていない"
+      },
+      "testFirstNote": "ここから試します",
+      "markFirst": "最初に試す",
+      "firstBadge": "最初に試す",
+      "firstHint": "「重要・根拠がない」に置いた前提に、最初に試す印を付けられます。",
+      "toTestCard": "テストカードに写す",
+      "fromPremortem": "プレモーテムから",
+      "dragHint": "PC では前提を枠へドラッグしても置けます。",
+      "remove": "「{text}」を消す",
+      "removeTitle": "「{text}」を消しますか？",
+      "removeDescription": "この成果を見られる参加者全員の前提マップから消え、元に戻せません。",
+      "removeCancel": "消さない",
+      "removeConfirm": "消す",
+      "copiedToTestCard": "テストカードの「一番危うい前提」に写しました。",
+      "place": "置く",
+      "placeAction": "「{text}」を選んだ枠に置く"
+    },
+    "premortem": {
+      "title": "プレモーテム（5 分）",
+      "description": "各自が思いつくだけ書きます。書いた人の名前は残りません。理由は前提マップの候補にできます。",
+      "prompt": "3 か月後、これは失敗していた。なぜ？",
+      "reason": "失敗した理由",
+      "placeholder": "例：知らない人と勉強するのが気まずくて、誰も申し込まなかった",
+      "add": "理由を足す",
+      "empty": "まだ理由がありません。",
+      "full": "理由は {max} 件までです。",
+      "toAssumption": "前提マップに入れる",
+      "inMap": "前提マップに入れました",
+      "timerStart": "5 分はかる",
+      "timerStop": "止める",
+      "timerLeft": "残り {time}",
+      "timerDone": "5 分たちました。理由を見比べて、前提マップに入れるものを選びましょう。",
+      "remove": "「{text}」を消す",
+      "removeTitle": "「{text}」を消しますか？",
+      "removeDescription": "この成果を見られる参加者全員の一覧から消え、元に戻せません。",
+      "removeCancel": "消さない",
+      "removeConfirm": "消す",
+      "toAssumptionLabel": "「{text}」を前提マップに入れる",
+      "inMapLabel": "「{text}」は前提マップに入れました"
+    },
+    "experiment": {
+      "title": "24 時間ミニ実験",
+      "description": "24 時間で試せる小さな実験を選ぶと、聞く質問や告知文の下書きが出ます。迷ったら「5 人に聞く」から始めましょう。",
+      "method": "試し方",
+      "recommended": "おすすめ",
+      "methods": {
+        "interview-five": "5 人に聞く",
+        "landing-page": "申込みページだけ作る",
+        "concierge": "人の手で代わりにやる",
+        "paper-prototype": "紙の模型"
+      },
+      "draft": "下書き",
+      "makeDraft": "下書きを入れる",
+      "replaceDraft": "選んだ試し方の下書きに入れ替える",
+      "draftNote": "決めた内容と仮説の一文から作る雛形です。AI は使いません。手直ししてから使ってください。"
+    },
+    "storyboard": {
+      "title": "ストーリーボード",
+      "description": "決めたアイデアを使う人の体験を、6〜8 コマに分けて書きます。1 コマに 1 場面を短く。",
+      "panel": "{n} コマ目",
+      "hints": {
+        "1": "きっかけ：どんな場面で困る？",
+        "2": "困りごと：何がうまくいかない？",
+        "3": "出会う：どうやってこの案を知る？",
+        "4": "使う：最初に何をする？",
+        "5": "うれしい瞬間：何が変わる？",
+        "6": "その後：また使う理由は？",
+        "7": "続き：ほかの人にどう広がる？",
+        "8": "最後：この人にとって何が変わった？"
+      },
+      "addPanel": "コマを足す",
+      "removePanel": "最後のコマを消す",
+      "export": "画像で書き出す",
+      "exportFailed": "画像を書き出せませんでした。もう一度お試しください。",
+      "imageTitle": "ストーリーボード：{idea}",
+      "imageUntitled": "ストーリーボード",
+      "removePanelHint": "最後のコマが空のときだけ消せます。"
     }
   },
   "shareCard": {
@@ -728,6 +821,7 @@
       "purpose": {
         "competition": "競合を調べる",
         "interview": "検証の質問リスト",
+        "experiment": "24時間ミニ実験の準備",
         "business-plan": "事業計画のたたき台",
         "pitch": "ピッチ資料の骨子",
         "mockup": "画面のたたき台"
@@ -735,6 +829,7 @@
       "purposeHint": {
         "competition": "似たサービスと今の対処法",
         "interview": "利用者に聞く質問",
+        "experiment": "質問や告知文と合格ライン",
         "business-plan": "リーンキャンバスの形で",
         "pitch": "10枚以内の構成",
         "mockup": "スマホ画面の試作"

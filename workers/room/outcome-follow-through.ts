@@ -1,9 +1,10 @@
 import {
   EMPTY_FOLLOW_THROUGH_PLAN,
-  type FollowThroughPlan,
+  FOLLOW_THROUGH_SECTION_KEYS,
   FollowThroughPlanSchema,
   type FollowThroughResponse,
   type FollowThroughUpdate,
+  readFollowThroughPlan,
 } from "../../contracts/outcome-follow-through";
 import type { CompletedRoomStorage } from "./completed-rooms";
 
@@ -18,17 +19,6 @@ export class FollowThroughConflict extends Error {
 }
 
 type Row = { revision: number; plan_json: string; updated_at: number };
-
-const SECTION_KEYS = {
-  steps: "steps",
-  hypothesis: "hypothesis",
-  "test-card": "testCard",
-  learning: "learning",
-  "check-in": "checkIn",
-} as const satisfies Record<
-  FollowThroughUpdate["section"],
-  keyof FollowThroughPlan
->;
 
 /**
  * 完了ルームの閲覧者が書き足す「次の一歩」。RoomDO の SQLite だけに置き、D1 へは写さない。
@@ -55,9 +45,7 @@ export class OutcomeFollowThroughStorage {
     viewer: NonNullable<ReturnType<CompletedRoomStorage["viewer"]>>,
   ): FollowThroughResponse {
     const row = this.read();
-    const parsed = row
-      ? FollowThroughPlanSchema.safeParse(JSON.parse(row.plan_json))
-      : null;
+
     const content = (phase: number) =>
       viewer.decisions.find((decision) => decision.phase === phase)?.content ??
       "";
@@ -65,7 +53,9 @@ export class OutcomeFollowThroughStorage {
       expiresAt: viewer.expiresAt,
       revision: row?.revision ?? 0,
       updatedAt: row?.updated_at ?? null,
-      plan: parsed?.success ? parsed.data : EMPTY_FOLLOW_THROUGH_PLAN,
+      plan: row
+        ? readFollowThroughPlan(JSON.parse(row.plan_json))
+        : EMPTY_FOLLOW_THROUGH_PLAN,
       source: { issue: content(1), question: content(2), idea: content(3) },
     };
   }
@@ -85,7 +75,7 @@ export class OutcomeFollowThroughStorage {
       throw new FollowThroughConflict(current);
     const plan = FollowThroughPlanSchema.parse({
       ...current.plan,
-      [SECTION_KEYS[update.section]]: update.value,
+      [FOLLOW_THROUGH_SECTION_KEYS[update.section]]: update.value,
     });
     this.sql.exec(
       "INSERT INTO outcome_follow_through(id,revision,plan_json,updated_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,plan_json=excluded.plan_json,updated_at=excluded.updated_at",

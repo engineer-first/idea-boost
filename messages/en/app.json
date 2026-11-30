@@ -796,8 +796,7 @@
       "removeTitle": "Remove “{action}”?",
       "removeDescription": "It will be removed for everyone who can see this outcome, and you can't undo it.",
       "removeConfirm": "Remove",
-      "removeCancel": "Cancel",
-      "outdated": "Someone else changed the list first, so this change couldn't be applied. The latest list is shown."
+      "removeCancel": "Cancel"
     },
     "hypothesis": {
       "title": "Hypothesis",
@@ -854,6 +853,100 @@
       "icsDescription": "Review your next steps as done, in progress, or dropped, and fill in the learning card.",
       "spreadTo": "Who do you want to share this with",
       "spreadToPlaceholder": "e.g. First-year students in my department, the student office"
+    },
+    "outdated": "Someone else changed this first, so your change couldn't be applied. The latest version is shown.",
+    "assumptions": {
+      "title": "Assumption map",
+      "description": "Write the assumptions that must be true for this to work, then sort them by importance and evidence. Test the important ones without evidence first.",
+      "text": "Assumption",
+      "placeholder": "e.g. First-year students want someone to study with between classes",
+      "add": "Add assumption",
+      "empty": "No assumptions yet. Look at the hypothesis and write one thing that would make this fail if it were wrong.",
+      "full": "You can add up to {max} assumptions.",
+      "placeLabel": "Where to place “{text}”",
+      "quadrants": {
+        "test-first": "Important, no evidence",
+        "known": "Important, have facts",
+        "later": "Less important, no evidence",
+        "ignore": "Less important, have facts",
+        "unplaced": "Not placed yet"
+      },
+      "testFirstNote": "Test from here",
+      "markFirst": "Test first",
+      "firstBadge": "Test first",
+      "firstHint": "You can mark an assumption placed in “Important, no evidence” to test first.",
+      "toTestCard": "Copy to test card",
+      "fromPremortem": "From the pre-mortem",
+      "dragHint": "On a computer, you can also drag assumptions into a box.",
+      "remove": "Remove “{text}”",
+      "removeTitle": "Remove “{text}”?",
+      "removeDescription": "It will be removed from the map for everyone who can see this outcome, and you can't undo it.",
+      "removeCancel": "Keep it",
+      "removeConfirm": "Remove",
+      "copiedToTestCard": "Copied to “Riskiest assumption” on the test card.",
+      "place": "Place",
+      "placeAction": "Place “{text}” in the selected box"
+    },
+    "premortem": {
+      "title": "Pre-mortem (5 min)",
+      "description": "Everyone writes down as many reasons as they can. Names are not saved. Reasons can become assumptions on the map.",
+      "prompt": "Three months from now, this failed. Why?",
+      "reason": "Reason it failed",
+      "placeholder": "e.g. Studying with strangers felt awkward, so nobody signed up",
+      "add": "Add reason",
+      "empty": "No reasons yet.",
+      "full": "You can add up to {max} reasons.",
+      "toAssumption": "Add to assumption map",
+      "inMap": "Added to the assumption map",
+      "timerStart": "Start 5-minute timer",
+      "timerStop": "Stop",
+      "timerLeft": "{time} left",
+      "timerDone": "Five minutes are up. Compare the reasons and pick the ones to add to the assumption map.",
+      "remove": "Remove “{text}”",
+      "removeTitle": "Remove “{text}”?",
+      "removeDescription": "It will be removed for everyone who can see this outcome, and you can't undo it.",
+      "removeCancel": "Keep it",
+      "removeConfirm": "Remove",
+      "toAssumptionLabel": "Add “{text}” to the assumption map",
+      "inMapLabel": "“{text}” was added to the assumption map"
+    },
+    "experiment": {
+      "title": "24-hour mini experiment",
+      "description": "Pick a small experiment you can run in 24 hours to get draft questions or announcement copy. If unsure, start with “Ask five people.”",
+      "method": "Method",
+      "recommended": "Recommended",
+      "methods": {
+        "interview-five": "Ask five people",
+        "landing-page": "Sign-up page only",
+        "concierge": "Do it by hand",
+        "paper-prototype": "Paper prototype"
+      },
+      "draft": "Draft",
+      "makeDraft": "Insert draft",
+      "replaceDraft": "Replace with the draft for this method",
+      "draftNote": "A template built from your decisions and hypothesis. No AI is used. Edit it before you use it."
+    },
+    "storyboard": {
+      "title": "Storyboard",
+      "description": "Split the experience of someone using the idea into 6–8 panels. One short scene per panel.",
+      "panel": "Panel {n}",
+      "hints": {
+        "1": "Trigger: when does the problem happen?",
+        "2": "Problem: what goes wrong?",
+        "3": "Discovery: how do they find this?",
+        "4": "First use: what do they do first?",
+        "5": "Payoff: what changes?",
+        "6": "After: why use it again?",
+        "7": "Next: how does it spread?",
+        "8": "End: what changed for this person?"
+      },
+      "addPanel": "Add panel",
+      "removePanel": "Remove last panel",
+      "export": "Export as image",
+      "exportFailed": "Couldn't export the image. Please try again.",
+      "imageTitle": "Storyboard: {idea}",
+      "imageUntitled": "Storyboard",
+      "removePanelHint": "You can remove the last panel only when it is empty."
     }
   },
   "shareCard": {
@@ -962,6 +1055,7 @@
       "purpose": {
         "competition": "Research competitors",
         "interview": "Interview questions",
+        "experiment": "24-hour mini experiment",
         "business-plan": "Business plan draft",
         "pitch": "Pitch deck outline",
         "mockup": "Screen prototype"
@@ -969,6 +1063,7 @@
       "purposeHint": {
         "competition": "Similar services and workarounds",
         "interview": "Questions to ask users",
+        "experiment": "Questions or copy, and a pass line",
         "business-plan": "As a Lean Canvas",
         "pitch": "Up to 10 slides",
         "mockup": "A mobile screen prototype"

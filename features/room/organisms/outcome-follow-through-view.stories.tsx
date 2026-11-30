@@ -28,6 +28,13 @@ const meta = {
     onStepChange: saved,
     onDownloadIcs: fn(),
     onCopyLink: fn(),
+    onAssumptionChange: saved,
+    onCopyToTestCard: saved,
+    onPremortemChange: saved,
+    onPremortemToAssumption: saved,
+    onExperimentDrafted: fn(),
+    storyboardExportFailed: false,
+    onExportStoryboard: fn(),
   },
   decorators: [
     (Story) => (
@@ -119,4 +126,7 @@ export const Stale: Story = {
     ).toBeVisible();
     await expect(threshold).toHaveValue("5人中4人");
   },
+};
+export const StoryboardExportFailed: Story = {
+  args: { storyboardExportFailed: true },
 };

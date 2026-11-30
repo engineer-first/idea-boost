@@ -214,6 +214,29 @@ describe("決めた後の次の一歩", () => {
         { AI_FEATURES: "disabled", OPERATOR_OUTCOME_ACCESS: "disabled" },
       );
       expect(saved.status).toBe(200);
+      const reason = "失敗の理由は運営に見せない";
+      const storyboard = "1 コマ目は運営に見せない";
+      for (const [revision, update] of [
+        [
+          1,
+          {
+            section: "premortem",
+            value: [{ id: crypto.randomUUID(), text: reason }],
+          },
+        ],
+        [2, { section: "storyboard", value: [storyboard, "", "", "", "", ""] }],
+      ] as const)
+        expect(
+          (
+            await request(
+              path,
+              host,
+              "POST",
+              { ...update, revision },
+              { AI_FEATURES: "disabled", OPERATOR_OUTCOME_ACCESS: "disabled" },
+            )
+          ).status,
+        ).toBe(200);
       await runInRoomDO(room.roomId, async (instance) => {
         await instance.alarm();
       });
@@ -223,7 +246,8 @@ describe("決めた後の次の一歩", () => {
         "completed_room_viewers",
       ]) {
         const rows = await env.DB.prepare(`SELECT * FROM ${table}`).all();
-        expect(JSON.stringify(rows.results), table).not.toContain(step.action);
+        for (const text of [step.action, reason, storyboard])
+          expect(JSON.stringify(rows.results), table).not.toContain(text);
       }
     } finally {
       room.socket.close();
@@ -311,6 +335,44 @@ describe("決めた後の次の一歩", () => {
         ).toHaveLength(0);
       });
       expect((await request(path)).status).toBe(404);
+    } finally {
+      room.socket.close();
+    }
+  });
+
+  it("4 つの区画を足す前に保存した計画も、書いた一歩を残したまま読み書きできる", async () => {
+    const room = await complete();
+    try {
+      const path = `completed-rooms/${room.roomId}/follow-through`;
+      const { assumptions, premortem, experiment, storyboard, ...before } = {
+        ...EMPTY_FOLLOW_THROUGH_PLAN,
+        steps: [step],
+      };
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO outcome_follow_through(id,revision,plan_json,updated_at) VALUES(1,4,?,?)",
+          JSON.stringify(before),
+          Date.now(),
+        );
+      });
+      const read = (await (
+        await request(path, guest)
+      ).json()) as FollowThroughResponse;
+      expect(read.revision).toBe(4);
+      expect(read.plan).toEqual({
+        ...EMPTY_FOLLOW_THROUGH_PLAN,
+        steps: [step],
+      });
+      const reason = { id: crypto.randomUUID(), text: "誰も使わなかった" };
+      const saved = await request(path, guest, "POST", {
+        section: "premortem",
+        revision: 4,
+        value: [reason],
+      });
+      expect(saved.status).toBe(200);
+      expect(
+        ((await saved.json()) as FollowThroughResponse).plan,
+      ).toMatchObject({ steps: [step], premortem: [reason] });
     } finally {
       room.socket.close();
     }
