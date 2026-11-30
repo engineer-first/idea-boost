@@ -73,7 +73,9 @@ export function AiHandoffLinks({
           );
         })}
       </ul>
-      <p className={styles.handoffNotice}>{messages(source === "brief" ? "noticeBrief" : "notice")}</p>
+      <p className={styles.handoffNotice}>
+        {messages(source === "brief" ? "noticeBrief" : "notice")}
+      </p>
       <div aria-live="polite" className={styles.handoffStatus}>
         {status &&
           (!status.copied

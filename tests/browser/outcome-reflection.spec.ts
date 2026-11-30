@@ -81,15 +81,10 @@ test.each(byViewport({ width: 1280, height: 800 }))(
     expect(
       await entry.evaluate((element) => element === document.activeElement),
     ).toBe(true);
-    await page.getByRole("button", { name: "競合・代替手段を調べる" }).click();
-    await page.getByRole("button", { name: "競合調査の依頼文を作る" }).click();
-    await page
-      .getByRole("button", { name: "依頼文をコピー", exact: true })
-      .waitFor();
-    const promptText = page.getByRole("textbox", {
-      name: "競合調査プロンプト全文",
-    });
-    const showPrompt = page.getByText("依頼文の全文を確認", { exact: true });
+    await page.getByRole("button", { name: "AI で続ける" }).click();
+    await page.getByRole("link", { name: /^Perplexity で開く/ }).waitFor();
+    const promptText = page.getByRole("textbox", { name: "AI に渡す文" });
+    const showPrompt = page.getByText("渡す文を確認", { exact: true });
     expect(await showPrompt.count()).toBe(1);
     expect(await promptText.isVisible()).toBe(false);
     await showPrompt.click();
