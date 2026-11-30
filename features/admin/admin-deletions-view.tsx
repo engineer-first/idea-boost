@@ -27,10 +27,19 @@ export function AdminDeletionsView(
   props: AdminDeletionsViewProps,
 ): ReactElement {
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8">
+    <main
+      // 記録が画面の高さを超えると main の中をスクロールする。中に押せる部品が無いこともあるので、
+      // キーボードでも下の記録まで動かせるよう、領域自体を Tab で選べるようにする。
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: スクロールする記録をキーボードでも読めるようにする。
+      tabIndex={0}
+      aria-labelledby="admin-deletions-title"
+      className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
       <div className="mx-auto max-w-5xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
         <header className="space-y-2">
-          <h1 className="text-2xl font-semibold">削除の記録</h1>
+          <h1 id="admin-deletions-title" className="text-2xl font-semibold">
+            削除の記録
+          </h1>
           <p className="text-base text-muted-foreground">
             共有成果・進行記録・完了ルームの見返しを、いつ・なぜ消したかの記録です。消した内容や参加者は残していません。
           </p>

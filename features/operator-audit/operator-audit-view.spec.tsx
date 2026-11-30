@@ -51,4 +51,15 @@ describe("OperatorAuditView", () => {
       screen.getByRole("link", { name: "さらに古い記録" }),
     ).toHaveAttribute("href", "/admin/audit?cursor=1");
   });
+
+  it("記録が画面を超えてもキーボードでスクロールできるよう、記録の領域に Tab で入れて名前が付いている", () => {
+    render(
+      <OperatorAuditView
+        entries={[buildOperatorAuditEntry()]}
+        nextHref={null}
+      />,
+    );
+    const region = screen.getByRole("main", { name: "運営の閲覧記録" });
+    expect(region).toHaveAttribute("tabindex", "0");
+  });
 });
