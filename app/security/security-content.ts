@@ -85,7 +85,7 @@ export const SECURITY_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "入力した内容は AI の学習に使われますか？",
     answer:
-      "使われません。AI は、完了したルームで参加者が調査の手順や依頼文を作るボタンを押したときだけ、Cloudflare の Workers AI で使います。Cloudflare は Workers AI で処理した入力と出力を AI の学習に使わないと公開しています。名前やアカウント ID は AI に送りません。成果画面の「AIで続ける」で ChatGPT などの外部の AI を開く機能は、利用者のブラウザから決定内容を入れた依頼文を渡すだけで、Idea Boost のサーバーからは送りません。開いた先では、その AI のサービスの規約に従います。",
+      "使われません。AI は、完了したルームで参加者が調査の手順や依頼文を作るボタンを押したときだけ、Cloudflare の Workers AI で使います。Cloudflare は Workers AI で処理した入力と出力を AI の学習に使わないと公開しています。名前やアカウント ID は AI に送りません。成果画面の「AIで続ける」で ChatGPT などの外部の AI を開く機能は、利用者のブラウザから決定内容と補足の条件を入れた依頼文を渡すだけで、Idea Boost のサーバーからは送りません。開いた先では、その AI のサービスの規約に従います。",
   },
   {
     question: "運営者はルームの内容を見られますか？",

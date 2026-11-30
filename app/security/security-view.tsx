@@ -495,7 +495,7 @@ export function SecurityView({
             </li>
             <li>
               <strong>外部の AI を開く機能：</strong>
-              成果画面の「AIで続ける」は、決定内容と共有した付箋の文を入れた依頼文で、ChatGPT・Claude・Gemini
+              成果画面の「AIで続ける」は、決定内容・共有した付箋の文・入力した補足の条件（対象・場面）を入れた依頼文で、ChatGPT・Claude・Gemini
               などを新しいタブで開きます。依頼文は利用者のブラウザから URL
               かクリップボードで渡し、Idea Boost
               のサーバーからは送りません。名前やルームの情報は入れません。開いた先では、その
