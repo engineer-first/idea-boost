@@ -14,4 +14,4 @@ export const landingLinkClass =
 export const landingSectionClass =
   "border-t border-[var(--lp-line)] py-16 sm:py-24";
 export const landingHeadingClass =
-  "text-balance text-3xl font-bold leading-snug tracking-tight sm:text-5xl";
+  "text-balance text-3xl font-bold leading-snug tracking-tight [word-break:auto-phrase] sm:text-5xl";
