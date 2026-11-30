@@ -27,7 +27,7 @@ export function RoomNameDialog({ controls }: { controls: RoomNameControls }) {
     <Dialog open={controls.open} onOpenChange={controls.onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        className={`w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto ${controls.pending ? "[&>[data-slot=dialog-close]]:hidden" : ""}`}
+        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${controls.pending ? "[&>[data-slot=dialog-close]]:hidden" : ""}`}
         onCloseAutoFocus={(event) => {
           if (controls.onClosed) {
             event.preventDefault();

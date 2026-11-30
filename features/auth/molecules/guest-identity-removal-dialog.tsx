@@ -27,7 +27,7 @@ export function GuestIdentityRemovalDialog({
       {/* ボードのルームメニュー（z-70）より前面で説明と操作を守る。 */}
       <AlertDialogContent
         overlayClassName="z-[80] bg-black/20 backdrop-blur-none"
-        className="z-[80] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto"
+        className="z-[80] max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto"
       >
         <AlertDialogHeader>
           <AlertDialogTitle>本人情報を消しますか？</AlertDialogTitle>
