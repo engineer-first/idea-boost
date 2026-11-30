@@ -72,11 +72,6 @@ export function createOutcomeReflectionHandlers() {
         return HttpResponse.json(
           reflectionResponseFixture({
             shared,
-            ...(input.action === "competition"
-              ? {
-                  competitionPrompt: `採用案と補足条件から競合と現在の対処法を調べてください。出典URLと確認日を示してください。\n${JSON.stringify(shared.context)}`,
-                }
-              : {}),
             ...(input.action === "artifact"
               ? {
                   selectedArtifact: input.artifact,

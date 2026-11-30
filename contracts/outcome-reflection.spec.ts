@@ -9,7 +9,7 @@ import {
   reflectionResponseFixture,
 } from "./outcome-reflection.fixture";
 
-it("調査・競合調査・制作物の要求を参照版で区別する", () => {
+it("調査・制作物の要求を参照版で区別する", () => {
   for (const value of [
     { action: "research", revision: 0 },
     {
@@ -17,7 +17,6 @@ it("調査・競合調査・制作物の要求を参照版で区別する", () =
       revision: 1,
       context: { audience: "学生", situation: "空きコマ" },
     },
-    { action: "competition", revision: 0 },
     { action: "artifact", revision: 1, artifact: "質問リスト" },
   ])
     expect(ReflectionRequestSchema.safeParse(value).success).toBe(true);
@@ -35,6 +34,8 @@ it("版の省略・本人偽装・過長入力・異なる操作の項目混入�
       revision: 0,
       context: { audience: "a".repeat(201), situation: "" },
     },
+    // 競合調査の依頼文は画面で組み立てて外部 AI へ渡すため、サーバーには頼まない。
+    { action: "competition", revision: 0 },
     { action: "competition", revision: 0, artifact: "教材" },
     { action: "artifact", revision: 0, artifact: " " },
     { action: "artifact", revision: 0, artifact: "a".repeat(201) },

@@ -83,7 +83,6 @@ export function reflectionResponseFixture(
     shared: reflectionSharedFixture(),
     selectedArtifact: null,
     prompt: null,
-    competitionPrompt: null,
     ...overrides,
   };
 }
