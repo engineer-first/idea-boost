@@ -218,9 +218,9 @@
         "チームの合意・AI の提案・調査で分かった事実が区別して表示される"
       ],
       "journey": "J5",
-      "status": "unverified",
+      "status": "fail",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop cfbd1337）。1文目：満たす。完了ルームの成果画面に調査の手順が組み込まれている（features/completed-rooms/completed-room-detail.tsx・features/room/containers/room-board.tsx から OutcomeReflection を渡す）。features/room/containers/outcome-reflection.spec「調査・競合調査・制作物の入口を分け、手順を開くと保存済みの共通版を取得する」、workers/completed-rooms.spec「AI振り返りの未生成状態は閲覧者だけ取得でき、開くだけでは分析しない」、workers/outcome-reflection.spec「確定成果と保存済み共有本文だけを送り、重複・候補外・空欄・進行情報を除く」。Storybook の成果画面（MSW のモック、1280px）で「調査を準備する」から手順を作り、3手順と「共有条件・使った記録」の確定した課題・問い・採用したアイデアを確かめた。2文目：満たす。workers/outcome-reflection.spec「閲覧だけでは推論せず、共通の手順と補足をほかの閲覧者が再取得できる」（2人目の閲覧者が同じ手順と版を取得）「古い参照版で共通の手順を更新せず、推論前に拒否する」「更新失敗でも前の共通手順と版を残し、同じ操作を再試行できる」「推論中に参照版が変わったら結果を上書きしない」、outcome-reflection.spec.tsx「共通手順の更新失敗では表示を保ち、再取得するまで版を自動で切り替えない」。3文目：満たさない。手順の画面に AI の提案と分かる表示が無く（本文に「AI」の文字が無い）、チームで決めた課題・問い・採用案は畳まれた欄の中にだけある。調査で分かった事実はアプリに記録されない（PRD で対象外）。#1582 に起票。ローカルの実アプリは AI が本番の Workers AI を呼ぶため、2人での実アプリ操作は行わず Worker テストで確かめた。本番は未確認で production は unknown。"
     },
     {
       "id": "C16",
