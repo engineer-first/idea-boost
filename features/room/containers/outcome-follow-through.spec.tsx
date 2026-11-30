@@ -238,8 +238,13 @@ it("自分が別のカードを保存して最新を受け取っても、書き�
   const save = within(testCard).getByRole("button", { name: "保存する" });
   save.focus();
   fireEvent.click(save);
-  expect(await within(testCard).findByText("保存しました")).toBeVisible();
+  expect(await within(testCard).findByRole("status")).toHaveTextContent(
+    "保存しました",
+  );
+  // 押せない間も disabled にしない（実ブラウザは disabled にした要素からフォーカスを外す）。
   expect(save).toHaveFocus();
+  expect(save).not.toBeDisabled();
+  expect(save).toHaveAttribute("aria-disabled", "true");
   expect(
     screen.getByLabelText("観察（実際に見たこと・聞いたこと）"),
   ).toHaveValue("Aさんの書きかけ");
@@ -353,4 +358,157 @@ it("カレンダーに入れると .ics を保存し、選んだ見返す日を�
     via: "ics",
   });
   click.mockRestore();
+});
+
+it("一歩を保存している間は、ほかの一歩の操作を止めたと見て分かるようにし、送らない", async () => {
+  const current = followThroughResponseFixture({ revision: 3 });
+  const [first, second] = current.plan.steps;
+  let finish: (response: Response) => void = () => {};
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(current))
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const firstGroup = await screen.findByRole("group", {
+    name: `「${first.action}」の進み具合`,
+  });
+  fireEvent.click(within(firstGroup).getByRole("button", { name: "やった" }));
+  const secondGroup = screen.getByRole("group", {
+    name: `「${second.action}」の進み具合`,
+  });
+  const other = within(secondGroup).getByRole("button", { name: "やめた" });
+  await waitFor(() => expect(other).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(other);
+  fireEvent.click(
+    screen.getByRole("button", { name: `「${second.action}」を消す` }),
+  );
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  finish(
+    Response.json({
+      ...current,
+      revision: 4,
+      plan: {
+        ...current.plan,
+        steps: [{ ...first, status: "done" }, second],
+      },
+    }),
+  );
+  await waitFor(() => expect(other).not.toHaveAttribute("aria-disabled"));
+});
+
+it("ほかの人が消した一歩の進み具合を変えようとしたら、反映できなかったことを知らせる", async () => {
+  const current = followThroughResponseFixture({ revision: 3 });
+  const [first, second] = current.plan.steps;
+  const latest = followThroughResponseFixture({
+    revision: 4,
+    plan: { ...current.plan, steps: [second] },
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(current))
+    .mockResolvedValueOnce(
+      Response.json({ error: "conflict", latest }, { status: 409 }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const group = await screen.findByRole("group", {
+    name: `「${first.action}」の進み具合`,
+  });
+  fireEvent.click(within(group).getByRole("button", { name: "やった" }));
+  const card = screen.getByRole("region", { name: "次の一歩カード" });
+  expect(await within(card).findByRole("alert")).toHaveTextContent(
+    "この操作は反映できませんでした",
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(new RegExp(first.action))).not.toBeInTheDocument();
+});
+
+it("一歩は確かめてから消し、やめたら送らない", async () => {
+  const current = followThroughResponseFixture({ revision: 3 });
+  const [first, second] = current.plan.steps;
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(current))
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...current,
+        revision: 4,
+        plan: { ...current.plan, steps: JSON.parse(init.body as string).value },
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const remove = await screen.findByRole("button", {
+    name: `「${first.action}」を消す`,
+  });
+  fireEvent.click(remove);
+  const dialog = await screen.findByRole("alertdialog", {
+    name: `「${first.action}」を消しますか？`,
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "やめる" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(remove);
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "消す",
+    }),
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(bodyOf(fetch.mock.calls[1])).toMatchObject({
+    section: "steps",
+    value: [second],
+  });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "次の一歩カード" }),
+    ).toHaveFocus(),
+  );
+});
+
+it("チェックインの既定の日は書きかけと見なさず、ほかの人が保存した日をそのまま取り込む", async () => {
+  const empty = emptyFollowThroughResponseFixture();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(empty))
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...empty,
+        revision: 1,
+        plan: {
+          ...empty.plan,
+          hypothesis: JSON.parse(init.body as string).value,
+          // ほかの人が先にチェックインの日を保存していた。
+          checkIn: { date: "2026-12-10", spreadTo: "" },
+        },
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", {
+    name: "1 週間後チェックイン",
+  });
+  const date = within(card).getByLabelText("見返す日");
+  expect(date).not.toHaveValue("");
+  expect(
+    within(card).getByRole("button", { name: "保存する" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  // 仮説を Enter（フォームの送信）で保存すると、最新のチェックインの日が届く。
+  const who = screen.getByLabelText("誰の");
+  fireEvent.change(who, { target: { value: "1 年生" } });
+  fireEvent.submit(who.closest("form") as HTMLFormElement);
+  await waitFor(() => expect(date).toHaveValue("2026-12-10"));
+  expect(bodyOf(fetch.mock.calls[1])).toMatchObject({ section: "hypothesis" });
+  expect(
+    within(card).queryByText(/ほかの参加者がこのカードを先に保存しました/),
+  ).not.toBeInTheDocument();
 });

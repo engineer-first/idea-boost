@@ -170,10 +170,13 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
       let attempt = await post(first, base.revision);
       if (attempt.kind === "conflict") {
         const next = attempt.latest;
-        const again = retry(base, next) ? build(next) : null;
+        const allowed = retry(base, next);
+        const again = allowed ? build(next) : null;
         if (!again) {
           // 最新を見せる。書きかけはカードが残し、重なったことを知らせる。
           accept(next);
+          // 当て直す操作なのに当てられなかった（消された一歩など）ときは、そのことを知らせる。
+          if (allowed) setFeedback({ section, kind: "outdated" });
           return false;
         }
         attempt = await post(again, next.revision);
@@ -263,7 +266,8 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
       saving={saving}
       returned={returned}
       returnUrl={returnUrl}
-      defaultCheckInDate={data?.plan.checkIn.date ?? today}
+      // 既定の日は保存した日で変えない。変えると、触っていない欄を書きかけと見誤る。
+      defaultCheckInDate={today}
       checkInCopy={copy}
       onRetry={() => void load()}
       onSave={save}

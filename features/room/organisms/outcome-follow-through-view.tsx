@@ -10,6 +10,17 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   type CheckIn,
@@ -42,10 +53,13 @@ export type FollowThroughEdit = FollowThroughUpdate extends infer Update
     : never
   : never;
 export type FollowThroughCopyStatus = "idle" | "success" | "failed";
-/** 直前に保存したカードの結果。知らせはそのカードの保存ボタンの近くに出す。 */
+/**
+ * 直前に保存したカードの結果。知らせはそのカードの保存ボタンの近くに出す。
+ * outdated は、一歩の操作をほかの人の変更に当て直せなかったとき（消された一歩など）。
+ */
 export type FollowThroughFeedback = {
   section: FollowThroughSection;
-  kind: "saved" | "error";
+  kind: "saved" | "error" | "outdated";
 } | null;
 
 export type OutcomeFollowThroughViewProps = {
@@ -74,7 +88,11 @@ const cardClass = "rounded-lg border border-border bg-card p-4 sm:p-6";
 const pillClass =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-base has-checked:border-foreground has-checked:bg-muted has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring";
 const toggleClass =
-  "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-base aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-base aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-semibold aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+// 押せない間も disabled にしない。押した直後に disabled にするとブラウザがフォーカスを外すため、
+// aria-disabled で伝え、操作は送信側で止める。見た目は Button の disabled と同じにする。
+const unavailableClass =
+  "aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-line-strong aria-disabled:bg-background aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-background";
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -103,7 +121,8 @@ function useDraft<T>(saved: T, initial: (value: T) => T = identity) {
   return {
     draft: state.draft,
     dirty: !same(state.draft, initial(saved)),
-    stale: state.stale,
+    // 書きかけを最新と同じ内容に戻したら、重なりの知らせは要らない。
+    stale: state.stale && !same(state.draft, initial(saved)),
     setDraft: (draft: T) => setState((current) => ({ ...current, draft })),
     reset: () => setState({ base: saved, draft: initial(saved), stale: false }),
   };
@@ -162,36 +181,47 @@ function TextField({
   );
 }
 
-/** カードの知らせ。保存しましたは常にある読み上げ領域に入れ、失敗と重なりはその場に出す。 */
+/**
+ * カードの知らせ。「保存しました」は常にある読み上げ領域（見た目は隠す）に入れ、
+ * 見た目の表示は別に出す。失敗と重なりはその場に出す。
+ */
 function CardFeedback({
   section,
   feedback,
   stale,
+  dirty = false,
   onReset,
 }: {
   section: FollowThroughSection;
   feedback: FollowThroughFeedback;
   stale: boolean;
+  /** 保存した後にまた書き換えたら、「保存しました」を消す。 */
+  dirty?: boolean;
   onReset?: () => void;
 }) {
   const t = useTranslations("app.followThrough");
   const mine = feedback?.section === section ? feedback.kind : null;
+  const saved = mine === "saved" && !stale && !dirty;
   return (
     <>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {mine === "saved" && !stale ? (
-          <span className="inline-flex items-center gap-1">
-            <Check aria-hidden="true" className="size-4" />
-            {t("saved")}
-          </span>
-        ) : null}
+      <p role="status" className="sr-only">
+        {saved ? t("saved") : ""}
       </p>
-      {mine === "error" ? (
+      {saved ? (
+        <p
+          aria-hidden="true"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+        >
+          <Check className="size-4" />
+          {t("saved")}
+        </p>
+      ) : null}
+      {mine === "error" || mine === "outdated" ? (
         <p
           role="alert"
           className="rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text"
         >
-          {t("saveError")}
+          {mine === "error" ? t("saveError") : t("steps.outdated")}
         </p>
       ) : null}
       {stale ? (
@@ -270,12 +300,64 @@ function CardForm({
       {/* 短い通信待ちでは文言を変えず、二重の保存だけを防ぐ（DESIGN.md）。 */}
       <Button
         type="submit"
-        className="min-h-11"
-        disabled={saving !== null || !dirty}
+        className={`min-h-11 ${unavailableClass}`}
+        aria-disabled={saving !== null || !dirty}
       >
         {t("save")}
       </Button>
     </form>
+  );
+}
+
+/** 共有の一歩は戻せないので、消す前に確かめる（DESIGN.md の危険な操作）。 */
+function RemoveStepButton({
+  action,
+  busy,
+  onConfirm,
+}: {
+  action: string;
+  busy: boolean;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations("app.followThrough.steps");
+  const [open, setOpen] = useState(false);
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => setOpen(next && !busy)}>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-11 shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          aria-label={t("remove", { action })}
+          aria-disabled={busy || undefined}
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">
+            {t("removeTitle", { action })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("removeDescription")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="min-h-11">
+            {t("removeCancel")}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            className="min-h-11"
+            onClick={onConfirm}
+          >
+            {t("removeConfirm")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -300,8 +382,8 @@ function StepsCard({
   const dueId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const full = steps.length >= FOLLOW_THROUGH_STEPS_MAX;
-  const canAdd =
-    owner.trim() !== "" && action.trim() !== "" && !full && saving === null;
+  const busy = saving !== null;
+  const canAdd = owner.trim() !== "" && action.trim() !== "" && !full && !busy;
   return (
     <Card title={t("title")} headingRef={heading}>
       {steps.length === 0 ? (
@@ -330,20 +412,15 @@ function StepsCard({
                         action: step.action,
                       })}
                 </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 shrink-0"
-                  aria-label={t("remove", { action: step.action })}
-                  onClick={async () => {
+                <RemoveStepButton
+                  action={step.action}
+                  busy={busy}
+                  onConfirm={async () => {
                     // 消した一歩のボタンは無くなるので、カードの見出しへフォーカスを戻す。
                     if (await onChange({ kind: "remove", id: step.id }))
                       heading.current?.focus();
                   }}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
+                />
               </div>
               {/* その場で保存するので、矢印キーで選択が動くラジオではなく押しボタンにする。 */}
               <fieldset className="flex min-w-0 flex-wrap gap-2">
@@ -356,8 +433,9 @@ function StepsCard({
                     type="button"
                     className={toggleClass}
                     aria-pressed={step.status === status}
+                    aria-disabled={busy || undefined}
                     onClick={() => {
-                      if (step.status !== status)
+                      if (!busy && step.status !== status)
                         void onChange({ kind: "status", id: step.id, status });
                     }}
                   >
@@ -419,8 +497,8 @@ function StepsCard({
           <Button
             type="submit"
             variant="outline"
-            className="min-h-11"
-            disabled={!canAdd}
+            className={`min-h-11 ${unavailableClass}`}
+            aria-disabled={!canAdd}
           >
             <Plus aria-hidden="true" />
             {t("add")}
@@ -471,9 +549,10 @@ function HypothesisCard({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
-          disabled={!canDraft}
+          className={`min-h-11 ${unavailableClass}`}
+          aria-disabled={!canDraft}
           onClick={() =>
+            canDraft &&
             setDraft(
               Object.fromEntries(
                 HYPOTHESIS_FIELDS.map((key) => [
@@ -512,6 +591,7 @@ function HypothesisCard({
         section="hypothesis"
         feedback={feedback}
         stale={stale}
+        dirty={dirty}
         onReset={reset}
       />
     </Card>
@@ -578,6 +658,7 @@ function TestCardForm({
         section="test-card"
         feedback={feedback}
         stale={stale}
+        dirty={dirty}
         onReset={reset}
       />
     </Card>
@@ -640,6 +721,7 @@ function LearningCardForm({
         section="learning"
         feedback={feedback}
         stale={stale}
+        dirty={dirty}
         onReset={reset}
       />
     </Card>
@@ -695,9 +777,11 @@ function CheckInCard({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
-            disabled={!draft.date || saving !== null}
-            onClick={() => onDownloadIcs(draft)}
+            className={`min-h-11 ${unavailableClass}`}
+            aria-disabled={!draft.date || saving !== null}
+            onClick={() => {
+              if (draft.date && saving === null) onDownloadIcs(draft);
+            }}
           >
             <CalendarPlus aria-hidden="true" />
             {t("ics")}
@@ -742,6 +826,7 @@ function CheckInCard({
         section="check-in"
         feedback={feedback}
         stale={stale}
+        dirty={dirty}
         onReset={reset}
       />
     </Card>

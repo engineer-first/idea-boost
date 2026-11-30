@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { type ComponentProps, useState } from "react";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { FOLLOW_THROUGH_STEPS_MAX } from "@/contracts/outcome-follow-through";
 import {
   emptyFollowThroughResponseFixture,
@@ -70,3 +71,52 @@ export const StepsFull: Story = {
   },
 };
 export const CopyFailed: Story = { args: { checkInCopy: "failed" } };
+export const Saving: Story = { args: { saving: "test-card" } };
+export const StepOutdated: Story = {
+  args: { feedback: { section: "steps", kind: "outdated" } },
+};
+
+/** 書きかけの途中で、ほかの参加者が同じカードを保存したとき。 */
+function WithOthersSave(args: ComponentProps<typeof OutcomeFollowThroughView>) {
+  const [data, setData] = useState(args.data);
+  return (
+    <div className="space-y-4">
+      <OutcomeFollowThroughView {...args} data={data} />
+      <button
+        type="button"
+        className="rounded border px-3 py-2 text-sm"
+        onClick={() => {
+          if (!data) return;
+          setData({
+            ...data,
+            revision: data.revision + 1,
+            plan: {
+              ...data.plan,
+              testCard: { ...data.plan.testCard, threshold: "10人中7人" },
+            },
+          });
+        }}
+      >
+        （Story 用）ほかの参加者がテストカードを保存する
+      </button>
+    </div>
+  );
+}
+export const Stale: Story = {
+  render: (args) => <WithOthersSave {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const threshold = await canvas.findByLabelText("合格ライン");
+    await userEvent.clear(threshold);
+    await userEvent.type(threshold, "5人中4人");
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: /ほかの参加者がテストカードを保存する/,
+      }),
+    );
+    await expect(
+      await canvas.findByText(/ほかの参加者がこのカードを先に保存しました/),
+    ).toBeVisible();
+    await expect(threshold).toHaveValue("5人中4人");
+  },
+};

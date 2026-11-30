@@ -771,7 +771,7 @@
     "retry": "Reload",
     "saved": "Saved",
     "save": "Save",
-    "sharedNote": "Everyone who can view this outcome can see this. Like the outcome, it is deleted 180 days after completion.",
+    "sharedNote": "Everyone who can view this outcome can see this. It is deleted together with the outcome.",
     "returned": "Welcome back. Mark each next step as done, in progress, or dropped, and write what you learned on the learning card.",
     "steps": {
       "title": "Next step cards",
@@ -792,7 +792,12 @@
         "doing": "In progress",
         "done": "Done",
         "dropped": "Dropped"
-      }
+      },
+      "removeTitle": "Remove “{action}”?",
+      "removeDescription": "It will be removed for everyone who can see this outcome, and you can't undo it.",
+      "removeConfirm": "Remove",
+      "removeCancel": "Cancel",
+      "outdated": "Someone else changed the list first, so this change couldn't be applied. The latest list is shown."
     },
     "hypothesis": {
       "title": "Hypothesis",
