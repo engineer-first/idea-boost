@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { AdminNav, AdminOverview } from "@/features/admin";
+import { getCurrentUser } from "@/lib/session/current-user";
+
+export const metadata: Metadata = {
+  title: "管理の概要 | Idea Boost",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage() {
+  if (!(await getCurrentUser())) redirect("/login?next=%2Fadmin");
+  return (
+    <>
+      <AdminNav current="overview" />
+      <AdminOverview />
+    </>
+  );
+}

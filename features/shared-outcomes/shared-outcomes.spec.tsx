@@ -289,3 +289,31 @@ it("一覧と詳細で各成果の参加人数を示し、未記録を0人と区
   rerender(<SharedOutcomesView {...props} outcomes={[]} detail={unknown} />);
   expect(screen.getByText("未記録")).toBeInTheDocument();
 });
+
+describe("閲覧期限までの残り日数", () => {
+  afterEach(() => vi.useRealTimers());
+  it("一覧と詳細で、消えるまでの日数を期限の日時と一緒に表示する", () => {
+    const now = Date.parse("2026-03-01T09:00:00+09:00");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const soon = buildSharedOutcome({
+      name: "まもなく消える会",
+      expiresAt: now + 2.5 * 24 * 60 * 60 * 1000,
+    });
+    const { snapshot: _, ...summary } = soon;
+    const { rerender } = render(
+      <SharedOutcomesView {...viewProps} outcomes={[summary]} detail={null} />,
+    );
+    expect(
+      screen.getByRole("link", { name: /まもなく消える会/ }),
+    ).toHaveTextContent("あと3日");
+    rerender(
+      <SharedOutcomesView
+        {...viewProps}
+        outcomes={[]}
+        detail={buildSharedOutcome({ expiresAt: now + 60 * 60 * 1000 })}
+      />,
+    );
+    expect(screen.getByText(/閲覧期限：/)).toHaveTextContent("今日で消えます");
+  });
+});

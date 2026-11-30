@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { AdminNav } from "@/features/admin";
 import {
   outcomeHref,
   readOutcomeFilters,
@@ -28,5 +29,10 @@ export default async function SharedOutcomesPage({
     );
     redirect(`/login?next=${encodeURIComponent(next)}`);
   }
-  return <SharedOutcomes />;
+  return (
+    <>
+      <AdminNav current="outcomes" />
+      <SharedOutcomes />
+    </>
+  );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { AdminNav } from "@/features/admin";
 import { FeedbackList } from "@/features/feedback";
 import { getCurrentUser } from "@/lib/session/current-user";
 export const metadata: Metadata = {
@@ -10,5 +11,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 export default async function FeedbackPage() {
   if (!(await getCurrentUser())) redirect("/login?next=%2Ffeedback");
-  return <FeedbackList />;
+  return (
+    <>
+      <AdminNav current="feedback" />
+      <FeedbackList />
+    </>
+  );
 }

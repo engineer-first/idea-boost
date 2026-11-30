@@ -90,7 +90,7 @@ export type ProgressHistoryResponse = z.infer<
 >;
 export type ProgressHistoryRecord = z.infer<typeof ProgressHistoryRecordSchema>;
 
-const OutcomeDateSchema = z.string().refine((value) => {
+export const OutcomeDateSchema = z.string().refine((value) => {
   if (value === "") return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
     return false;

@@ -398,3 +398,50 @@ it("DO初期化後ready保存前も成果詳細と進行履歴へ到達できな
     expiresAt: before?.expiresAt,
   });
 });
+
+it("決定内容の語でも成果を検索でき、共有されていない付箋の語では一致させない", async () => {
+  const matched = buildSharedOutcome({
+    roomId: crypto.randomUUID(),
+    name: "定例の振り返り",
+    lastUsedAt: Date.now() + 60_000,
+  });
+  const other = buildSharedOutcome({
+    roomId: crypto.randomUUID(),
+    name: "別の会",
+    lastUsedAt: Date.now() + 60_000,
+    snapshot: {
+      ...(buildSharedOutcome().snapshot as NonNullable<
+        ReturnType<typeof buildSharedOutcome>["snapshot"]
+      >),
+      decisions: [],
+    },
+  });
+  for (const record of [matched, other]) {
+    await env.DB.prepare(
+      "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,creation_visibility) VALUES(?,?,?,'legacy')",
+    )
+      .bind(record.roomId, record.lastUsedAt, record.expiresAt)
+      .run();
+  }
+  const namespace = {
+    idFromName: (id: string) => id,
+    get: (id: string) => ({
+      ensureSharedOutcome: async () => {},
+      getSharedOutcome: async () =>
+        [matched, other].find((record) => record.roomId === id) ?? null,
+    }),
+  } as unknown as typeof env.ROOM_DO;
+  async function search(q: string) {
+    const result = await handleSharedOutcomes(
+      new Request(
+        `https://api.test/api/shared-outcomes?q=${encodeURIComponent(q)}`,
+      ),
+      { ...env, ROOM_DO: namespace },
+    );
+    return (
+      await result.json<{ outcomes: Array<{ roomId: string }> }>()
+    ).outcomes.map((r) => r.roomId);
+  }
+  expect(await search("受付を楽しめる")).toEqual([matched.roomId]);
+  expect(await search("予約状況")).toEqual([]);
+});

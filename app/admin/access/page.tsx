@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AccessManagement } from "@/features/access";
+import { AdminNav } from "@/features/admin";
 import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
@@ -21,14 +22,22 @@ export default async function AccessPage() {
   }
   if (status !== 200)
     return (
-      <main className="mx-auto max-w-3xl p-6">
-        <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
-        <p role="alert" className="mt-4">
-          {status === 403
-            ? "この画面の管理権限がありません。"
-            : "権限情報を取得できませんでした。"}
-        </p>
-      </main>
+      <>
+        <AdminNav current="access" />
+        <main className="mx-auto max-w-3xl p-6">
+          <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
+          <p role="alert" className="mt-4">
+            {status === 403
+              ? "この画面の管理権限がありません。"
+              : "権限情報を取得できませんでした。"}
+          </p>
+        </main>
+      </>
     );
-  return <AccessManagement />;
+  return (
+    <>
+      <AdminNav current="access" />
+      <AccessManagement />
+    </>
+  );
 }
