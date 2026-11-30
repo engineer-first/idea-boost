@@ -534,3 +534,17 @@ export const TimeUpProgressPending: Story = {
 export const GuestSession: Story = {
   args: { sessionKind: "guest", signOutAction: fn() },
 };
+
+// 招待（メニュー → 招待）の中で、入室を締め切った状態。参加者なら誰でも解除できる。
+export const EntryLocked: Story = {
+  args: {
+    entryLock: {
+      locked: true,
+      supported: true,
+      pending: false,
+      error: null,
+      disabled: false,
+      setLocked: fn(),
+    },
+  },
+};

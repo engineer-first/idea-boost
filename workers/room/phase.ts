@@ -275,6 +275,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "host:transfer":
     case "member:remove":
     case "room:rename":
+    case "room:entry-lock":
     case "member:rename":
     case "member:cycle-avatar":
     case "start_phase":

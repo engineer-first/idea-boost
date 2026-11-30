@@ -15,6 +15,7 @@ import {
   JoinRoomResponseSchema,
   type ReturnToRoomResult,
   RoomInfoResponseSchema,
+  RoomLookupFailureSchema,
 } from "@/contracts/api";
 import { CompletedRoomSchema } from "@/contracts/completed-rooms";
 import { isUuid } from "@/contracts/ids";
@@ -300,6 +301,16 @@ export async function joinRoom(
 
   const recovery = await readParticipationRecovery(res);
   if (recovery) return participationActionFailure(recovery);
+  if (res.status === 410) {
+    const failure = RoomLookupFailureSchema.safeParse(
+      await res
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    if (failure.success && failure.data.reason === "invite_expired")
+      return { ok: false, error: failure.data.error };
+  }
   // 404/400 はルーム不存在・入力不正。それ以外の非 2xx は一時障害扱い。
   if (res.status === 404 || res.status === 400) {
     return {

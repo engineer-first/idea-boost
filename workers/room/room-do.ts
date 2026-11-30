@@ -17,12 +17,14 @@ import {
 } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import { namedDurableObject } from "../lib/durable-object-location";
+import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
 import {
   generateReflection,
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
+import { markDeletionRequested, syncRetentionFromEnv } from "./retention";
 import { getRoomName, roomNameHandlers } from "./room-name";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
@@ -178,6 +180,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...memberNameHandlers,
   ...memberAvatarHandlers,
   ...roomNameHandlers,
+  ...entryLockHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -205,6 +208,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "host:transfer":
     case "member:remove":
     case "room:rename":
+    case "room:entry-lock":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -293,6 +297,8 @@ export class RoomDO extends DurableObject {
         ROOM_DO_MIGRATIONS,
         LEGACY_ROOM_DO_MIGRATION_IDS,
       );
+      // 環境の保存期間（OUTCOME_RETENTION_DAYS）を、期限の計算に使う表へ写す。
+      syncRetentionFromEnv(this.sql, env);
       // 段階デプロイ前から生きる旧attachmentにも、最初の復帰時に有限leaseを与える。
       for (const socket of this.ctx.getWebSockets()) {
         const attachment =
@@ -572,6 +578,11 @@ export class RoomDO extends DurableObject {
     );
   }
 
+  // 招待コード照会で、参加前の人に締め切りを先に伝える。
+  isEntryLocked(): boolean {
+    return isEntryLocked(this.sql);
+  }
+
   // 招待コード照会で参加前の人に見せるテーマ。未設定は null（招待文と同じ範囲）。
   lookupRoomName(): string | null {
     return getRoomName(this.sql);
@@ -601,9 +612,13 @@ export class RoomDO extends DurableObject {
     };
   }
 
-  canAcceptParticipation(userId: string): "ok" | "room-full" | "room-closed" {
+  canAcceptParticipation(
+    userId: string,
+  ): "ok" | "room-full" | "room-closed" | "room-locked" {
     if (!this.isJoinable()) return "room-closed";
     if (isMember(this.sql, userId)) return "ok";
+    // 締め切り後は、在籍していない人（退出した人を含む）を新しく入れない。
+    if (isEntryLocked(this.sql)) return "room-locked";
     const assigned = this.sql
       .exec("SELECT 1 FROM member_color_assignments WHERE user_id=?", userId)
       .toArray().length;
@@ -621,7 +636,7 @@ export class RoomDO extends DurableObject {
     userId: string,
     operationId: string,
     generation: number,
-  ): "ok" | "room-full" | "room-closed" | "stale" {
+  ): "ok" | "room-full" | "room-closed" | "room-locked" | "stale" {
     return this.ctx.storage.transactionSync(() => {
       this.sql.exec(
         "DELETE FROM room_participation_reservations WHERE expires_at<=?",
@@ -778,7 +793,9 @@ export class RoomDO extends DurableObject {
     if (
       !reservation ||
       Number(reservation.expires_at) <= Date.now() ||
-      !this.isJoinable()
+      !this.isJoinable() ||
+      // 予約の後に締め切られたら、まだ在籍していない人は確定させない。
+      (isEntryLocked(this.sql) && !isMember(this.sql, userId))
     )
       return "unavailable";
     const result = this.ctx.storage.transactionSync(() => {
@@ -998,6 +1015,27 @@ export class RoomDO extends DurableObject {
     // 最後の在籍削除から閉鎖まで別の参加要求は入り込まない。
     if (!isRoomClosed(this.sql) && listMembers(this.sql).length === 0)
       this.closeRoom();
+  }
+
+  // 運営の即時削除。進行中なら閉じて作業中のデータも消し、共有成果・進行記録・
+  // 完了ルームは期限切れと同じ経路で消す（削除の記録は cause=requested）。冪等。
+  async purgeRoomData(requestedBy: string): Promise<void> {
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      markDeletionRequested(this.sql, now, requestedBy);
+      this.sql.exec(
+        "UPDATE shared_outcome_state SET expires_at=MIN(expires_at,?) WHERE id=1",
+        now,
+      );
+      this.sql.exec(
+        "UPDATE completed_room SET expires_at=MIN(expires_at,?) WHERE id=1 AND deleted=0",
+        now,
+      );
+    });
+    if (!readCompletion(this.sql)) this.closeRoom();
+    await this.ctx.storage.sync();
+    await this.flushSharedOutcome();
+    await syncRoomAlarm(this.ctx.storage, this.sql);
   }
 
   // ルーム解散。参加・編集用の状態を消去し、期限内の成果と再試行だけ残す。
@@ -2034,6 +2072,7 @@ export class RoomDO extends DurableObject {
     this.broadcaster.sendTo(ws, {
       type: "snapshot",
       roomName: getRoomName(this.sql),
+      entryLocked: isEntryLocked(this.sql),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

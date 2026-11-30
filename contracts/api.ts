@@ -59,11 +59,21 @@ export const RoomLookupResponseSchema = z.object({
   roomName: z.string().nullable().optional(),
 });
 
-// 410で返す照会失敗。終了状態だけを知らせ、ルームや招待の情報は含めない。
+// 410で返す照会失敗。入れない理由だけを知らせ、ルームや招待の情報は含めない。
+// invite_expired: 専用環境で招待コードの期限（INVITE_CODE_MAX_AGE_HOURS）を過ぎた。
+// entry_locked: 中の参加者が入室を締め切った。
 export const RoomLookupFailureSchema = z.object({
-  reason: z.literal("ended"),
+  reason: z.enum(["ended", "invite_expired", "entry_locked"]),
   error: z.string(),
 });
+export type RoomLookupFailureReason = z.infer<
+  typeof RoomLookupFailureSchema
+>["reason"];
+
+export const INVITE_EXPIRED_MESSAGE =
+  "この招待コードは有効期限が切れています。ルームの参加者に、新しいルームの招待を頼んでください。";
+export const ENTRY_LOCKED_MESSAGE =
+  "このルームは入室を締め切っています。参加するときは、ルームの参加者に締め切りの解除を頼んでください。";
 
 // 復帰確認の結果だけを返す。認可済み情報や盤面は既存APIに留める。
 export const ReturnToRoomResultSchema = z.discriminatedUnion("kind", [

@@ -90,7 +90,11 @@
     "themeLabel": "Topic: ",
     "cancel": "Cancel",
     "joining": "Joining…",
-    "join": "Join room"
+    "join": "Join room",
+    "expiredHeading": "This invitation code has expired",
+    "expiredDescription": "Ask a participant for an invitation to a new room.",
+    "lockedHeading": "This room is closed to new participants",
+    "lockedDescription": "To join, ask a participant in the room to reopen entry."
   },
   "menu": {
     "aria": "User menu",
@@ -1066,6 +1070,15 @@
     "connectionLost": "Connection lost. Check the topic after reconnecting, then save again.",
     "sendFailed": "Could not send the change. Check your connection and try saving again.",
     "resultUnknown": "The result could not be confirmed. Check the current topic and try saving again."
+  },
+  "boardEntryLock": {
+    "label": "Close entry",
+    "lockedDescription": "Entry is closed. New people can't join. Current participants can still come back.",
+    "unlockedDescription": "When closed, new people can't join even with the code or link. Any participant can reopen it.",
+    "genericError": "Couldn't change entry. Please try again.",
+    "connectionLost": "Connection lost. After reconnecting, check the current state and try again.",
+    "sendFailed": "Couldn't send. Check your connection and try again.",
+    "resultUnknown": "Couldn't confirm the result. Check the current state and try again."
   },
   "boardDecide": {
     "selectChallenge": "Select this note as the challenge"
