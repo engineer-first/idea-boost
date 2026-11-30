@@ -4,6 +4,7 @@ import {
   SharedOutcomesQuerySchema,
 } from "../contracts/shared-outcomes";
 import type { ApiWorkerEnv } from "./api-worker";
+import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
 
 function response(body: unknown, status = 200): Response {
@@ -37,7 +38,7 @@ export async function handleSharedOutcomes(
     const cursor = rawCursor === null ? 0 : Number(rawCursor);
     if (!Number.isSafeInteger(cursor) || cursor < 0)
       return response({ error: "取得位置が不正です。" }, 400);
-    const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId));
+    const stub = namedDurableObject(env.ROOM_DO, roomId);
     const record = recordId
       ? await stub.getProgressHistoryRecord(recordId)
       : await stub.getProgressHistory(cursor);
@@ -54,7 +55,7 @@ export async function handleSharedOutcomes(
       return response({ error: "成果が見つかりません。" }, 404);
     if (!(await isCreationPublished(env.DB, match[1])))
       return response({ error: "成果が見つかりません。" }, 404);
-    const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(match[1]));
+    const stub = namedDurableObject(env.ROOM_DO, match[1]);
     const record = await stub.getSharedOutcome();
     return record
       ? response(record)
@@ -119,7 +120,7 @@ export async function handleSharedOutcomes(
     const rows = candidates.results.slice(0, size);
     const records = await Promise.all(
       rows.map(async (row) => {
-        const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(row.room_id));
+        const stub = namedDurableObject(env.ROOM_DO, row.room_id);
         if (row.created_at)
           await stub.ensureSharedOutcome(
             row.room_id,

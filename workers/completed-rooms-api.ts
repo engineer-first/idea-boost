@@ -7,6 +7,7 @@ import {
 import { isUuid } from "../contracts/ids";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
+import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
 import {
   REFLECTION_BUSY_ERROR,
@@ -50,9 +51,7 @@ export async function listCompletedRooms(
     rows.results
       .slice(0, limit)
       .map((row) =>
-        env.ROOM_DO.get(env.ROOM_DO.idFromName(row.room_id)).getCompletedRoom(
-          userId,
-        ),
+        namedDurableObject(env.ROOM_DO, row.room_id).getCompletedRoom(userId),
       ),
   );
   const rooms: CompletedRoomsResponse["rooms"] = [];
@@ -106,8 +105,9 @@ export async function handleCompletedRooms(
     if (parsed && !parsed.success)
       return completedJson({ error: "入力が不正です。" }, 400);
     try {
-      const result = await env.ROOM_DO.get(
-        env.ROOM_DO.idFromName(reflection[1]),
+      const result = await namedDurableObject(
+        env.ROOM_DO,
+        reflection[1],
       ).getOutcomeReflection(
         userId,
         parsed?.success ? parsed.data : null,
@@ -195,7 +195,7 @@ export async function handleCompletedRooms(
     !(await isCreationPublished(env.DB, match[1]))
   )
     return notFound();
-  const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(match[1]));
+  const stub = namedDurableObject(env.ROOM_DO, match[1]);
   if (match[2]) {
     const kind = CompletedSceneKindSchema.safeParse(match[2]);
     if (!kind.success) return notFound();

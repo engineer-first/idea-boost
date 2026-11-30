@@ -1,6 +1,7 @@
 // api-worker: D1（ロビー）と RoomDO（ルームの中身）への唯一の入口。
 // すべてのエンドポイントはセッション（または署名済みログイン主張）を要求する。
 // Next 側は UI とセッション Cookie の発行だけを担い、データへは必ずここを通る。
+
 import { z } from "zod";
 import {
   AccessEmailSchema,
@@ -63,6 +64,7 @@ import {
   linkGoogleToGuest,
   upsertUserFromAssertion,
 } from "./lib/db";
+import { namedDurableObject } from "./lib/durable-object-location";
 import {
   CreationConflict,
   CreationExpired,
@@ -120,7 +122,7 @@ function roomStub(
   env: ApiWorkerEnv,
   roomId: string,
 ): DurableObjectStub<RoomDO> {
-  return env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId));
+  return namedDurableObject(env.ROOM_DO, roomId);
 }
 
 async function readJsonBody(request: Request): Promise<unknown | null> {

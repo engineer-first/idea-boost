@@ -15,6 +15,7 @@ import {
   type ParticipationSource,
 } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
+import { namedDurableObject } from "../lib/durable-object-location";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
 import {
@@ -1666,8 +1667,9 @@ export class RoomDO extends DurableObject {
           // 直接構築する内部fixtureはディレクトリを持たない。
           allowed =
             this.directoryRoomId !== roomId ||
-            (await this.env.ACCOUNT_DO.get(
-              this.env.ACCOUNT_DO.idFromName(attachment.userId),
+            (await namedDurableObject(
+              this.env.ACCOUNT_DO,
+              attachment.userId,
             ).mayOperate(attachment.userId, roomId));
         } catch {
           // 通信不明では変更を拒否し、WSを維持して再試行できるようにする。
