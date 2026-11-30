@@ -832,6 +832,21 @@ describe("移動の失効と互換lock", () => {
       expect(findNote(ctx.sql, N1)?.x).toBe(100);
       expect(responses.at(-1)).toMatchObject({ status: "cancelled" });
     }));
+  it("採用の受理はlockを即時破棄し旧pointerupを保存しない", () =>
+    setup("move-adoption-boundary", (ctx, responses) => {
+      start(ctx);
+      ctx.sql.exec(
+        "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(1,?1,'test',?2,'now')",
+        N2,
+        A,
+      );
+      expect(
+        ctx.sql.exec("SELECT * FROM note_move_locks").toArray(),
+      ).toHaveLength(0);
+      commit(ctx);
+      expect(findNote(ctx.sql, N1)?.x).toBe(100);
+      expect(responses.at(-1)).toMatchObject({ status: "cancelled" });
+    }));
   it("note:moveとnote:drag:startは集合移動のロック中に拒否され、付箋の座標を変えない", () =>
     setup("move-legacy-lock", (ctx, responses) => {
       start(ctx);
