@@ -9,6 +9,7 @@ export function buildAdminOverview(
       readFeedback: true,
       manageAccess: true,
     },
+    outcomeContent: true,
     usage: {
       rooms: 12,
       decidedRooms: 9,

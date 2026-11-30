@@ -50,6 +50,8 @@ export function AdminOverviewView({
   const usage = overview?.usage ?? null;
   const feedback = overview?.feedback ?? null;
   const noPermission = overview !== null && usage === null && feedback === null;
+  // 運営が成果を読まない設定では、本文に由来する数字・書き出しを出さない。
+  const content = overview?.outcomeContent ?? true;
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8">
       <div className="mx-auto max-w-5xl space-y-6">
@@ -93,6 +95,11 @@ export function AdminOverviewView({
 
         {!loading && !error && overview && !noPermission && (
           <>
+            {usage && !content && (
+              <p className="rounded-lg border bg-card p-4 text-base">
+                この環境では、運営は成果の本文を見られない設定です。数えるのは使われたルームの数と曜日・時間帯だけで、決定の数・参加人数・成果の書き出しは出しません。
+              </p>
+            )}
             <section aria-labelledby="admin-summary" className="space-y-3">
               <h2 id="admin-summary" className="text-xl font-semibold">
                 数字で見る
@@ -105,19 +112,23 @@ export function AdminOverviewView({
                       value={`${usage.rooms}件`}
                       note="期間内に最後に使われたルーム"
                     />
-                    <Stat
-                      label="アイデアまで決めたルーム"
-                      value={`${usage.decidedRooms}件（${formatRate(usage.decidedRooms, usage.rooms)}）`}
-                      note="課題・問い・アイデアの3つが決まったルーム"
-                    />
-                    <Stat
-                      label="1ルームの平均参加人数"
-                      value={formatAverage(
-                        usage.participants,
-                        usage.roomsWithParticipants,
-                      )}
-                      note={`延べ${usage.participants}人（人数を記録した${usage.roomsWithParticipants}件）`}
-                    />
+                    {content && (
+                      <>
+                        <Stat
+                          label="アイデアまで決めたルーム"
+                          value={`${usage.decidedRooms}件（${formatRate(usage.decidedRooms, usage.rooms)}）`}
+                          note="課題・問い・アイデアの3つが決まったルーム"
+                        />
+                        <Stat
+                          label="1ルームの平均参加人数"
+                          value={formatAverage(
+                            usage.participants,
+                            usage.roomsWithParticipants,
+                          )}
+                          note={`延べ${usage.participants}人（人数を記録した${usage.roomsWithParticipants}件）`}
+                        />
+                      </>
+                    )}
                   </>
                 )}
                 {feedback && (
@@ -138,7 +149,7 @@ export function AdminOverviewView({
                   />
                 )}
               </div>
-              {usage && usage.expiringSoon > 0 && (
+              {usage && content && usage.expiringSoon > 0 && (
                 <p className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-base text-warning">
                   {ADMIN_EXPIRING_SOON_DAYS}日以内に消える成果が
                   {usage.expiringSoon}
@@ -159,7 +170,9 @@ export function AdminOverviewView({
                   使われた曜日と時間帯
                 </h2>
                 <p className="text-base text-muted-foreground">
-                  ルームの進行が最初に記録された時刻（日本時間）で数えます。
+                  {content
+                    ? "ルームの進行が最初に記録された時刻（日本時間）で数えます。"
+                    : "ルームが最後に使われた時刻（日本時間）で数えます。"}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
                   <BarChart
@@ -177,7 +190,7 @@ export function AdminOverviewView({
               </section>
             )}
 
-            {usage && (
+            {usage && content && (
               <ExportSection
                 rooms={usage.rooms}
                 exporting={exporting}

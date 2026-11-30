@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AdminNav, AdminOverview } from "@/features/admin";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const metadata: Metadata = {
@@ -14,7 +15,10 @@ export default async function AdminPage() {
   if (!(await getCurrentUser())) redirect("/login?next=%2Fadmin");
   return (
     <>
-      <AdminNav current="overview" />
+      <AdminNav
+        current="overview"
+        outcomes={getDeploymentSettings().operatorOutcomeAccess}
+      />
       <AdminOverview />
     </>
   );

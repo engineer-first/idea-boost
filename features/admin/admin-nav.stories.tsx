@@ -12,3 +12,5 @@ type Story = StoryObj<typeof meta>;
 export const Overview: Story = {};
 export const Outcomes: Story = { args: { current: "outcomes" } };
 export const Access: Story = { args: { current: "access" } };
+export const Audit: Story = { args: { current: "audit" } };
+export const WithoutOutcomes: Story = { args: { outcomes: false } };

@@ -17,6 +17,11 @@ const DAY = 24 * 60 * 60 * 1000;
 // 2026-03-02(月) 10:30 JST
 const MONDAY_1030_JST = Date.parse("2026-03-02T10:30:00+09:00");
 
+// 専用環境の設定は生成型に載らないため、env に値を足したものを渡す（deployment-settings.spec と同じ）。
+function disabledEnv(): typeof env {
+  return { ...env, ...{ OPERATOR_OUTCOME_ACCESS: "disabled" } };
+}
+
 async function call(path: string, user?: typeof admin) {
   return worker.fetch(
     new Request(`https://api.test${path}`, {
@@ -108,6 +113,7 @@ describe("管理画面の概要 /api/admin/overview", () => {
         readFeedback: false,
         manageAccess: false,
       },
+      outcomeContent: true,
       usage: null,
       feedback: null,
     });
@@ -174,6 +180,29 @@ describe("管理画面の概要 /api/admin/overview", () => {
     expect(body.usage?.byHour[10]).toBe(1);
     expect(body.usage?.byHour[13]).toBe(0);
     expect(body.usage?.byHour[21]).toBe(1);
+  });
+
+  it("運営が成果を読まない設定の環境では、本文を含まない件数と時間帯だけを数え、そのことを返す", async () => {
+    await grant(PERMISSIONS.readSharedOutcomes);
+    await seedOutcome({
+      ...decided({ lastUsedAt: MONDAY_1030_JST }),
+      snapshot: null,
+    });
+    const response = await worker.fetch(
+      new Request(
+        "https://api.test/api/admin/overview?from=2026-03-01&to=2026-03-31",
+        { headers: { Cookie: await sessionCookieFor(admin) } },
+      ),
+      disabledEnv(),
+    );
+    const body = await response.json<AdminOverview>();
+    expect(body.outcomeContent).toBe(false);
+    expect(body.usage).toMatchObject({ rooms: 1 });
+    expect(body.usage?.byHour[10]).toBe(1);
+    const enabled = await (
+      await call("/api/admin/overview?from=2026-03-01&to=2026-03-31", admin)
+    ).json<AdminOverview>();
+    expect(enabled.outcomeContent).toBe(true);
   });
 
   it("意見の閲覧権限があると、期間内の意見を種類ごとに数える", async () => {
@@ -244,6 +273,50 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
     } as unknown as typeof env.ROOM_DO;
   }
 
+  it("運営が成果を読まない設定の環境では、権限があっても404にする", async () => {
+    await grant(PERMISSIONS.readSharedOutcomes);
+    const response = await worker.fetch(
+      new Request(
+        "https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&format=csv",
+        { headers: { Cookie: await sessionCookieFor(admin) } },
+      ),
+      disabledEnv(),
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      reason: "operator_access_disabled",
+    });
+  });
+
+  it("書き出したルームごとに、運営の閲覧記録へ成果の閲覧として残す", async () => {
+    const records = [
+      decided({ lastUsedAt: MONDAY_1030_JST }),
+      decided({ lastUsedAt: MONDAY_1030_JST + DAY }),
+    ];
+    for (const record of records) await seedOutcome(record);
+    await env.DB.prepare("DELETE FROM operator_audit_log").run();
+    const response = await handleAdminExport(
+      new Request(
+        "https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&format=csv",
+      ),
+      { ...env, ROOM_DO: namespaceFor(records) },
+      admin.sub,
+    );
+    expect(response.status).toBe(200);
+    const logged = await env.DB.prepare(
+      "SELECT action, actor_user_id, room_id FROM operator_audit_log ORDER BY room_id",
+    ).all<{ action: string; actor_user_id: string; room_id: string }>();
+    expect(logged.results).toEqual(
+      records
+        .map((record) => ({
+          action: "shared_outcomes:read",
+          actor_user_id: admin.sub,
+          room_id: record.roomId,
+        }))
+        .sort((a, b) => a.room_id.localeCompare(b.room_id)),
+    );
+  });
+
   it("期間内の公開済み成果を、最終利用が新しい順に CSV で返す", async () => {
     const older = decided({
       name: "受付の改善",
@@ -267,6 +340,7 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
         "https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&format=csv",
       ),
       { ...env, ROOM_DO: namespaceFor([older, newer, outside]) },
+      admin.sub,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/csv");
@@ -300,6 +374,7 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
         "https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&format=markdown",
       ),
       { ...env, ROOM_DO: namespaceFor([record]) },
+      admin.sub,
     );
     expect(response.headers.get("Content-Type")).toContain("text/markdown");
     const text = await response.text();
@@ -331,6 +406,7 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
         "https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&format=csv",
       ),
       { ...env, ROOM_DO: namespace },
+      admin.sub,
     );
     expect(response.status).toBe(422);
     expect(called).toBe(0);
@@ -344,6 +420,7 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
           `https://api.test/api/admin/outcomes/export?from=2026-03-01&to=2026-03-31&${format}`,
         ),
         env,
+        admin.sub,
       );
       expect(response.status).toBe(400);
     },

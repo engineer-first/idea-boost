@@ -10,12 +10,15 @@ import {
   AdminPeriodSchema,
   type AdminUsage,
 } from "../contracts/admin-overview";
+import { readDeploymentSettings } from "../contracts/deployment-settings";
 import { FEEDBACK_KINDS, FeedbackKindSchema } from "../contracts/feedback";
+import { OPERATOR_AUDIT_ACTIONS } from "../contracts/operator-audit";
 import { getRoomPhaseLabel } from "../contracts/phase";
 import type { SharedOutcomeRecord } from "../contracts/shared-outcomes";
 import type { ApiWorkerEnv } from "./api-worker";
 import { hasPermission } from "./lib/access";
 import { namedDurableObject } from "./lib/durable-object-location";
+import { operatorAuditStatement } from "./operator-audit";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -64,6 +67,7 @@ export async function handleAdminOverview(
   const range = periodRange(period.data);
   const body: AdminOverview = {
     permissions: { readSharedOutcomes, readFeedback, manageAccess },
+    outcomeContent: readDeploymentSettings(env).operatorOutcomeAccess,
     usage: readSharedOutcomes ? await readUsage(env.DB, range, now) : null,
     feedback: readFeedback
       ? await readFeedbackSummary(env.DB, range, now)
@@ -153,6 +157,7 @@ async function readFeedbackSummary(
 export async function handleAdminExport(
   request: Request,
   env: ApiWorkerEnv,
+  actorUserId: string,
   now = Date.now(),
 ): Promise<Response> {
   if (request.method !== "GET")
@@ -196,6 +201,30 @@ export async function handleAdminExport(
   records.sort(
     (a, b) => b.lastUsedAt - a.lastUsedAt || a.roomId.localeCompare(b.roomId),
   );
+  // 書き出しは各ルームの成果を読むことと同じなので、ルームごとに閲覧として記録する。
+  // 記録できない書き出しは返さない。
+  if (records.length > 0) {
+    try {
+      await env.DB.batch(
+        records.map((record) =>
+          operatorAuditStatement(
+            env.DB,
+            {
+              action: OPERATOR_AUDIT_ACTIONS.readSharedOutcome,
+              actorUserId,
+              roomId: record.roomId,
+            },
+            now,
+          ),
+        ),
+      );
+    } catch {
+      return json(
+        { error: "閲覧を記録できませんでした。再試行してください。" },
+        503,
+      );
+    }
+  }
   return exportResponse(query.data.format, query.data, records, now);
 }
 

@@ -75,6 +75,9 @@ export type AdminFeedbackSummary = z.infer<typeof AdminFeedbackSummarySchema>;
 
 export const AdminOverviewSchema = z.object({
   permissions: AdminPermissionsSchema,
+  // false: 専用環境の設定で運営が成果の本文を読まない（OPERATOR_OUTCOME_ACCESS=disabled）。
+  // 件数と時間帯は数えられるが、決定・参加人数・書き出し・一覧は使えない。
+  outcomeContent: z.boolean(),
   // 権限がない項目は null にし、値そのものを返さない。
   usage: AdminUsageSchema.nullable(),
   feedback: AdminFeedbackSummarySchema.nullable(),

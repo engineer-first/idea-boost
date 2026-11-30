@@ -838,6 +838,15 @@ export function createApiWorker(
         return handleAdminOverview(request, env, session.sub);
 
       if (pathname === "/api/admin/outcomes/export") {
+        // 運営が読まない環境では、成果の一覧と同じく存在しない API として扱う。
+        if (!settings.operatorOutcomeAccess)
+          return json(
+            {
+              error: "この環境では運営による成果の閲覧を止めています。",
+              reason: "operator_access_disabled",
+            },
+            404,
+          );
         if (
           !(await hasPermission(
             env.DB,
@@ -846,7 +855,7 @@ export function createApiWorker(
           ))
         )
           return error(403, "成果の閲覧権限がありません。");
-        return handleAdminExport(request, env);
+        return handleAdminExport(request, env, session.sub);
       }
 
       if (pathname === "/api/admin/access") {

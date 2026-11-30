@@ -115,6 +115,26 @@ describe("管理の概要", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("運営が成果を読まない設定の環境では、件数と時間帯だけを出し、決定・人数・書き出しを出さない", async () => {
+    serveOverview(buildAdminOverview({ outcomeContent: false }));
+    render(<AdminOverview />);
+    expect(
+      await screen.findByRole("figure", { name: "使われたルーム" }),
+    ).toHaveTextContent("12");
+    expect(
+      screen.getByText(/運営は成果の本文を見られない設定/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("table", { name: "時間帯ごとのルーム数" }),
+    ).toBeInTheDocument();
+    for (const name of ["アイデアまで決めたルーム", "1ルームの平均参加人数"])
+      expect(screen.queryByRole("figure", { name })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "CSV で書き出す" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/14日以内に消える成果/)).not.toBeInTheDocument();
+  });
+
   it("取得に失敗したら再試行でき、成功すると数字を表示する", async () => {
     let fail = true;
     server.use(

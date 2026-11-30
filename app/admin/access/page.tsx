@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AccessManagement } from "@/features/access";
 import { AdminNav } from "@/features/admin";
 import { apiFetch } from "@/lib/api-client";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const metadata: Metadata = {
@@ -23,7 +24,10 @@ export default async function AccessPage() {
   if (status !== 200)
     return (
       <>
-        <AdminNav current="access" />
+        <AdminNav
+          current="access"
+          outcomes={getDeploymentSettings().operatorOutcomeAccess}
+        />
         <main className="mx-auto max-w-3xl p-6">
           <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
           <p role="alert" className="mt-4">
@@ -36,7 +40,10 @@ export default async function AccessPage() {
     );
   return (
     <>
-      <AdminNav current="access" />
+      <AdminNav
+        current="access"
+        outcomes={getDeploymentSettings().operatorOutcomeAccess}
+      />
       <AccessManagement />
     </>
   );

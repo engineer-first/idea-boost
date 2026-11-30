@@ -94,3 +94,7 @@ export const ExportFailed: Story = {
 export const CustomPeriod: Story = {
   args: { preset: null, period: { from: "2026-01-05", to: "2026-02-20" } },
 };
+// 専用環境で OPERATOR_OUTCOME_ACCESS=disabled のとき。
+export const OperatorAccessDisabled: Story = {
+  args: { overview: buildAdminOverview({ outcomeContent: false }) },
+};
