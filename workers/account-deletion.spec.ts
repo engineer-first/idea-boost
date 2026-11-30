@@ -1,0 +1,286 @@
+// 本人による退会（アカウントとデータの削除）と、使われなくなったゲストの自動削除。
+// 消えるもの：本人の連絡先・名前・Google の識別子・表示名、権限、見返しの権利と索引、
+// 参加状況の索引、参加中ルームの在籍と未共有メモ。残るもの：共有した付箋の本文
+// （作者が分からない形でほかの参加者の成果に残る）、ID だけの墓標。
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { PERMISSIONS } from "../contracts/access";
+import {
+  GUEST_IDENTITY_RETENTION_MS,
+  isInactiveGuest,
+} from "../contracts/account-deletion";
+import { purgeInactiveGuests } from "./account-deletion";
+import worker from "./api-worker";
+import { upsertUserFromAssertion } from "./lib/db";
+import {
+  createRoomAs,
+  joinRoomAs,
+  listMemberIds,
+  runInRoomDO,
+  sessionCookieFor,
+  type TestUser,
+} from "./test-helpers";
+
+function accountUser(): TestUser {
+  const id = crypto.randomUUID();
+  return { sub: id, name: "退会する人", email: `${id}@example.test` };
+}
+
+async function call(
+  path: string,
+  user: TestUser | null,
+  method = "GET",
+  body?: unknown,
+) {
+  return worker.fetch(
+    new Request(`https://api.test${path}`, {
+      method,
+      headers: {
+        ...(user ? { Cookie: await sessionCookieFor(user) } : {}),
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    env,
+  );
+}
+
+function deleteAccount(user: TestUser | null, expectedPrincipal?: string) {
+  return call("/api/me/account", user, "DELETE", {
+    expectedPrincipal: expectedPrincipal ?? user?.sub ?? "",
+  });
+}
+
+async function userRow(id: string) {
+  return env.DB.prepare(
+    "SELECT id,email,name,google_sub,display_name,deleted_at FROM users WHERE id=?",
+  )
+    .bind(id)
+    .first<{
+      email: string | null;
+      name: string | null;
+      google_sub: string | null;
+      display_name: string | null;
+      deleted_at: number | null;
+    }>();
+}
+
+async function insertNote(
+  roomId: string,
+  authorId: string,
+  visibility: "private" | "shared",
+  content: string,
+) {
+  await runInRoomDO(roomId, (_room, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO notes(id,author_id,content,x,y,created_at,updated_at,visibility,phase) VALUES(?,?,?,10,20,'2026-11-30','2026-11-30',?,1)",
+      crypto.randomUUID(),
+      authorId,
+      content,
+      visibility,
+    );
+  });
+}
+
+async function noteContents(roomId: string): Promise<string[]> {
+  return runInRoomDO(roomId, (_room, state) =>
+    state.storage.sql
+      .exec<{ content: string }>("SELECT content FROM notes ORDER BY content")
+      .toArray()
+      .map((row) => row.content),
+  );
+}
+
+async function publish(roomId: string, by: string) {
+  await runInRoomDO(roomId, async (instance, state) => {
+    await instance.setPhase({ kind: "step", phase: 3, step: 5 }, by);
+    for (const phase of [1, 2, 3])
+      state.storage.sql.exec(
+        "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(?,?,?,?,?)",
+        phase,
+        crypto.randomUUID(),
+        `決定${phase}`,
+        by,
+        new Date().toISOString(),
+      );
+    await (
+      instance as unknown as {
+        preserveSharedOutcome(
+          confirmed: boolean,
+          now: number,
+          participant: boolean,
+        ): Promise<void>;
+      }
+    ).preserveSharedOutcome(true, Date.now(), true);
+    await instance.alarm();
+  });
+}
+
+describe("本人による退会", () => {
+  it("未ログインは401、別の本人を指定した要求は403で何も消さない", async () => {
+    const user = accountUser();
+    await createRoomAs(user);
+    expect((await deleteAccount(null, user.sub)).status).toBe(401);
+    expect((await deleteAccount(user, crypto.randomUUID())).status).toBe(403);
+    expect((await userRow(user.sub))?.email).toBe(user.email);
+  });
+
+  it("連絡先・名前・権限・見返しの権利・参加状況を消し、共有した付箋の本文はほかの参加者のルームに残す", async () => {
+    const user = accountUser();
+    const other = accountUser();
+    await env.DB.prepare(
+      "INSERT INTO users(id,email,name,google_sub,display_name) VALUES(?,?,?,?,'表示名')",
+    )
+      .bind(user.sub, user.email, user.name, `google-${user.sub}`)
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO user_permissions(user_id,permission) VALUES(?,?)",
+    )
+      .bind(user.sub, PERMISSIONS.readSharedOutcomes)
+      .run();
+    const completed = await createRoomAs(other);
+    await joinRoomAs(user, completed.inviteCode);
+    await publish(completed.roomId, other.sub);
+    expect(
+      (await call(`/api/completed-rooms/${completed.roomId}`, user)).status,
+    ).toBe(200);
+    const active = await createRoomAs(other);
+    await joinRoomAs(user, active.inviteCode);
+    await insertNote(active.roomId, user.sub, "private", "本人の未共有メモ");
+    await insertNote(active.roomId, user.sub, "shared", "本人が共有した付箋");
+
+    const response = await deleteAccount(user);
+    expect(response.status).toBe(200);
+
+    const row = await userRow(user.sub);
+    expect(row).toMatchObject({
+      email: null,
+      name: null,
+      google_sub: null,
+      display_name: null,
+    });
+    expect(row?.deleted_at).toEqual(expect.any(Number));
+    for (const table of ["user_permissions", "completed_room_viewers"])
+      expect(
+        await env.DB.prepare(`SELECT 1 FROM ${table} WHERE user_id=?`)
+          .bind(user.sub)
+          .first(),
+      ).toBeNull();
+    expect(await listMemberIds(active.roomId)).toEqual([other.sub]);
+    expect(await noteContents(active.roomId)).toEqual(["本人が共有した付箋"]);
+    const viewer = await runInRoomDO(completed.roomId, (room) =>
+      room.getCompletedRoom(user.sub),
+    );
+    expect(viewer).toBeNull();
+    expect(
+      (await call(`/api/completed-rooms/${completed.roomId}`, other)).status,
+    ).toBe(200);
+    const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(user.sub));
+    expect(
+      await runInDurableObject(
+        account,
+        async (_account, state) => (await state.storage.list()).size,
+      ),
+    ).toBe(0);
+  });
+
+  it("退会した本人のCookieは以後使えず、同じGoogleで入り直すと別の新しいアカウントになる", async () => {
+    const user = accountUser();
+    await env.DB.prepare(
+      "INSERT INTO users(id,email,name,google_sub) VALUES(?,?,?,?)",
+    )
+      .bind(user.sub, user.email, user.name, `google-${user.sub}`)
+      .run();
+    expect((await deleteAccount(user)).status).toBe(200);
+
+    expect((await call("/api/recent-rooms", user)).status).toBe(401);
+    expect((await call("/api/rooms", user, "POST", {})).status).toBe(401);
+    expect((await deleteAccount(user)).status).toBe(401);
+    expect((await userRow(user.sub))?.email).toBeNull();
+
+    const again = await upsertUserFromAssertion(env.DB, {
+      kind: "google",
+      googleSub: `google-${user.sub}`,
+      email: user.email as string,
+      name: "戻ってきた人",
+    });
+    expect(again).toEqual(expect.any(String));
+    expect(again).not.toBe(user.sub);
+  });
+
+  it("ゲストも退会でき、同じIDのゲストとしては戻れない", async () => {
+    const guest: TestUser = {
+      kind: "guest",
+      sub: crypto.randomUUID(),
+      email: null,
+      name: "ゲスト",
+    };
+    await upsertUserFromAssertion(env.DB, {
+      kind: "guest",
+      userId: guest.sub,
+      displayName: guest.name,
+    });
+    expect((await deleteAccount(guest)).status).toBe(200);
+    expect((await userRow(guest.sub))?.display_name).toBeNull();
+    expect(
+      await upsertUserFromAssertion(env.DB, {
+        kind: "guest",
+        userId: guest.sub,
+        displayName: "もう一度",
+      }),
+    ).toEqual({ ok: false, reason: "identity_conflict" });
+  });
+});
+
+describe("使われなくなったゲストの自動削除", () => {
+  it("最後にセッションを発行してから保持期間を過ぎたゲストだけを消し、アカウントと最近のゲストは残す", async () => {
+    const now = Date.now();
+    const stale = crypto.randomUUID();
+    const recent = crypto.randomUUID();
+    for (const id of [stale, recent])
+      await upsertUserFromAssertion(env.DB, {
+        kind: "guest",
+        userId: id,
+        displayName: "ゲスト",
+      });
+    const account = accountUser();
+    await env.DB.prepare("INSERT INTO users(id,email,name) VALUES(?,?,?)")
+      .bind(account.sub, account.email, account.name)
+      .run();
+    await env.DB.prepare(
+      "UPDATE users SET session_issued_at=? WHERE id IN (?,?)",
+    )
+      .bind(now - GUEST_IDENTITY_RETENTION_MS - 1, stale, account.sub)
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO completed_room_viewers(user_id,room_id,completed_at,expires_at) VALUES(?,?,?,?)",
+    )
+      .bind(stale, crypto.randomUUID(), now, now + 1000)
+      .run();
+
+    await purgeInactiveGuests(env, now);
+
+    expect(await userRow(stale)).toMatchObject({
+      display_name: null,
+      deleted_at: now,
+    });
+    expect(
+      await env.DB.prepare(
+        "SELECT 1 FROM completed_room_viewers WHERE user_id=?",
+      )
+        .bind(stale)
+        .first(),
+    ).toBeNull();
+    expect((await userRow(recent))?.display_name).toBe("ゲスト");
+    expect((await userRow(account.sub))?.email).toBe(account.email);
+  });
+
+  it("ゲストの保持期間は、セッションの最長7日より長い", () => {
+    expect(GUEST_IDENTITY_RETENTION_MS).toBeGreaterThan(
+      7 * 24 * 60 * 60 * 1000,
+    );
+    expect(isInactiveGuest(0, GUEST_IDENTITY_RETENTION_MS)).toBe(false);
+    expect(isInactiveGuest(0, GUEST_IDENTITY_RETENTION_MS + 1)).toBe(true);
+  });
+});

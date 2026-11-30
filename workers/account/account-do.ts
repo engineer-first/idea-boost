@@ -421,6 +421,21 @@ export class AccountDO extends DurableObject<Env> {
     });
   }
   /**
+   * 退会のため、索引にあるルーム ID を返す（在籍の真実ではない候補）。
+   * 初回の照合が済んでいなければ済ませる。照合できなければ null。
+   */
+  async indexedRoomIds(userId: string): Promise<string[] | null> {
+    if (!(await this.ensureIndex(userId))) return null;
+    return (await this.indexedRooms()).map((room) => room.roomId);
+  }
+  /** 退会したアカウントの参加状況を、索引・操作の記録・予約ごと消す。 */
+  async forgetAccount(): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+  }
+  /**
    * ホームに出す、本人が在籍中の未完了ルーム。候補索引をRoomDOで再照合し、
    * 表示のための読み取りでは索引を書き換えない（参加操作の照合に任せる）。
    */

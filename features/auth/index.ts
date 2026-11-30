@@ -3,8 +3,21 @@
 // ここは「ログイン UI と認証フローの配線」だけを持つ。
 
 export type { AccountLinkResult } from "@/contracts/account-link";
+export {
+  AccountDeletion,
+  type AccountDeletionProps,
+} from "./containers/account-deletion";
 export { LoginChoice, type LoginChoiceProps } from "./containers/login-choice";
 export { SignOutControl } from "./containers/sign-out-control";
+export {
+  type AccountDeletionResult,
+  deleteAccount,
+} from "./logic/account-deletion-actions";
+export {
+  ACCOUNT_DELETION_KEPT,
+  ACCOUNT_DELETION_REMOVED,
+  GUEST_AUTO_DELETION_NOTE,
+} from "./logic/account-deletion-copy";
 export { completeGoogleAccountLink } from "./logic/account-link";
 export { startGoogleAccountLink } from "./logic/account-link-actions";
 export { classifyAccountLinkCallback } from "./logic/account-link-callback";

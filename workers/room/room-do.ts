@@ -901,6 +901,29 @@ export class RoomDO extends DurableObject {
     await this.flushLeave();
   }
 
+  /**
+   * 退会した本人をこのルームから消す。在籍・見返しの権利・途中退出の保持・
+   * 未共有メモ（本人にしか見えない）・ルーム内の表示名を消す。共有した付箋・票・
+   * 決定は、ほかの参加者の成果としてそのまま残す（付箋に名前は付かない）。
+   * 何度呼んでも同じ結果になる。
+   */
+  async forgetAccount(userId: string): Promise<void> {
+    this.leaveMember(userId, "discard");
+    this.ctx.storage.transactionSync(() => {
+      this.completed.revokeViewer(userId);
+      this.sql.exec(
+        "DELETE FROM retained_outcome_participants WHERE user_id=?",
+        userId,
+      );
+      this.sql.exec(
+        "DELETE FROM notes WHERE author_id=? AND visibility='private'",
+        userId,
+      );
+      this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
+    });
+    await this.flushLeave();
+  }
+
   private async flushLeave(): Promise<void> {
     this.syncIdleDeadline();
     await this.completed.flush();

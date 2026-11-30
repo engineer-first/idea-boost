@@ -928,6 +928,12 @@ describe("ゲスト本人の同期と永続化", () => {
   async function row(id: string) {
     return env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
   }
+  // 発行時刻はゲストの自動削除のため、主張を受けるたびに進める。
+  async function identityRow(id: string) {
+    const { session_issued_at: _, ...rest } =
+      (await row(id)) ?? ({} as Record<string, unknown>);
+    return rest;
+  }
   it("署名したゲスト主張でemailとnameがNULL・表示名と更新番号が設定された本人を登録する", async () => {
     const id = crypto.randomUUID();
     await env.DB.prepare("DELETE FROM user_permissions").run();
@@ -955,12 +961,12 @@ describe("ゲスト本人の同期と永続化", () => {
     )
       .bind(id)
       .run();
-    const before = await row(id);
+    const before = await identityRow(id);
     for (const token of [assertion, await signed(id, "別の名前")]) {
       const response = await sync(token);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ userId: id });
-      expect(await row(id)).toEqual(before);
+      expect(await identityRow(id)).toEqual(before);
     }
   });
   it("同じ名前でも異なるIDの主張は2人の本人として登録する", async () => {
@@ -1111,11 +1117,23 @@ describe("ゲストの入室前更新API", () => {
   }
 
   it.each(["本文なし", "別人のIDを含む本文", "不正JSONの本文"])(
-    "%sでも署名済みゲストsubだけを返しD1を変更しない",
+    "%sでも署名済みゲストsubだけを返し、本人の発行時刻のほかはD1を変更しない",
     async (condition) => {
       const guest = await seed();
       const other = await seed();
-      const before = await rows();
+      const withoutIssuedAt = async () =>
+        (await rows()).map(({ session_issued_at: _, ...rest }) => rest);
+      const issuedAt = async (id: string) =>
+        (
+          await env.DB.prepare(
+            "SELECT session_issued_at AS at FROM users WHERE id=?",
+          )
+            .bind(id)
+            .first<{ at: number | null }>()
+        )?.at ?? null;
+      const before = await withoutIssuedAt();
+      const otherIssuedAt = await issuedAt(other.sub);
+      const startedAt = Date.now();
       const response = await exports.default.fetch(url, {
         method: "POST",
         headers: {
@@ -1133,7 +1151,9 @@ describe("ゲストの入室前更新API", () => {
       });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ userId: guest.sub });
-      expect(await rows()).toEqual(before);
+      expect(await withoutIssuedAt()).toEqual(before);
+      expect(await issuedAt(guest.sub)).toBeGreaterThanOrEqual(startedAt);
+      expect(await issuedAt(other.sub)).toBe(otherIssuedAt);
     },
   );
 
