@@ -23,6 +23,26 @@ description: このリポジトリの変更をローカルで起動して実際�
 ブラウザ操作は agent-browser CLI で行う（使い方は `agent-browser skills get core`）。
 agent-browser の `click` / `keyboard type` は付箋の追加・入力にそのまま届くので、下記の合成イベントは不要。
 
+## ブラウザのプロファイル（必ず守る）
+
+Orca 内蔵ブラウザの Default プロファイル（`--profile` なしで開いたタブ）は、オーナーがほかのサイトにログインしているブラウザそのもの。
+Default で `cookies clear`・`storage local clear`・`storage session clear` を流すと、全サイトのログインが消える（2026-11-29・30 にループがこれで connpass などのログインを消した）。
+
+- Orca 内蔵ブラウザで IdeaBoost を試すときは、周回ごとに使い捨てのプロファイルを作り、そのタブだけを操作する。3人で歩く旅は1人につき1つ作る。
+
+  ```sh
+  orca tab profile create --label ib-verify-<周回名>-<人> --scope isolated --json   # result.profile.id を控える
+  orca tab create --profile <id> --url http://localhost:3000/login --json            # result.browserPageId を控え、以後は --page で操作
+  orca tab close --page <page id> --json                                             # 終わったらタブを閉じ
+  orca tab profile delete --profile <id> --json                                      # プロファイルも消す
+  ```
+
+- Default プロファイルのタブで Cookie・ストレージを消さない。`orca exec "cookies clear"` のような全消しは、使い捨てのプロファイルのタブ（`--page` で指定）でだけ使う。
+
+- 状態を消したいときは、まず新しい使い捨てのプロファイルに作り直す。消すなら自分のサイト（`localhost`・`ideaboost.dev`）の Cookie だけを名前で消す（例：`orca cookie delete --name idea_boost_session --url http://localhost:3000 --page <page id>`）。
+
+- agent-browser CLI を単独で使う場合は、Orca とは別の使い捨てのブラウザが立つので、この制約はかからない。
+
 ## 検証の観測点
 
 - api-worker への到達は `dev:api` のログに出る（`POST /api/rooms 200` など）。
@@ -42,4 +62,4 @@ agent-browser の `click` / `keyboard type` は付箋の追加・入力にその
   - React 制御の textarea への入力は native setter + `input` イベント dispatch
 - Server Action の form 送信も同様に `.click()` が効かないことがある → `form.requestSubmit()` を evaluate で呼ぶ。
 - D1 をリセットしたのにブラウザの Cookie が残っている場合でも、ルーム作成時に
-  ユーザー行が自己修復される（ensureUser）。挙動が不審なら Cookie を消して再ログイン。
+  ユーザー行が自己修復される（ensureUser）。挙動が不審なら、使い捨てのプロファイルを作り直して再ログインする（[ブラウザのプロファイル](#ブラウザのプロファイル必ず守る)）。
