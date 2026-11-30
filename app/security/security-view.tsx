@@ -74,7 +74,7 @@ function TableScroll({ children }: { children: ReactNode }) {
 
 const STATUS_CLASS: Record<OptionStatus, string> = {
   available: "border-state-decided-text text-state-decided-text",
-  consult: "border-primary text-primary",
+  consult: "border-line-strong text-muted-foreground",
   planned: "border-warning text-warning",
   unavailable: "border-danger-text text-danger-text",
 };
@@ -115,9 +115,9 @@ function DataFlow() {
             <p className="text-muted-foreground">ログインのときだけ</p>
           </div>
         </div>
-        <div className="space-y-2 rounded-lg border-2 border-primary p-3">
-          <p className="font-bold text-primary">
-            Cloudflare（米国の事業者。国・地域は指定していない）
+        <div className="space-y-2 rounded-lg border-2 border-foreground p-3">
+          <p className="font-bold">
+            Cloudflare（米国の事業者。日本に近い地域を希望、保証はなし）
           </p>
           <div className="rounded-md border p-2">
             <p className="font-bold">Workers（ideaboost.dev）</p>
@@ -125,7 +125,9 @@ function DataFlow() {
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border p-2">
-              <p className="font-bold">ルームの中身（Durable Objects）</p>
+              <p className="font-bold">
+                ルームの中身と参加状況（Durable Objects）
+              </p>
               <p className="text-muted-foreground">
                 付箋・参加者の表示名・投票・決定・共有成果
               </p>
@@ -230,31 +232,34 @@ export function SecurityView() {
         <Section id="flow" title="データの流れと保存先">
           <DataFlow />
           <P>
-            Idea Boost は Cloudflare,
-            Inc.（米国）のサービスの上だけで動いています。ルームの中身は Durable
+            ルームの中身と参加状況は Durable
             Objects、ルームをまたぐ情報（ログインの情報・招待コード・共有成果の写し・意見）は
-            D1 に保存します。ほかのクラウド（AWS など）や、運営者の手元の PC
-            には保存しません。
+            D1 に保存し、どちらも Cloudflare,
+            Inc.（米国）のサービスです。ルームの内容とログインの情報は
+            Cloudflare にだけ保存し、運営者の手元の PC
+            には保存しません。ほかに、計測の記録は PostHog（米国。AWS
+            の米国の地域）に、ログインは Google に送ります（下の「委託先」）。
           </P>
           <P>
-            保存する国・地域は指定していません。Cloudflare では、D1
-            は作成を指示した場所に近い地域に、Durable Objects
-            は最初に使われた場所に近い地域に置かれます
+            Cloudflare では、D1 は作成を指示した場所に近い地域に、Durable
+            Objects は最初に使われた場所に近い地域に置かれます
             <Cite source="d1Location" />
             <Cite source="doLocation" />
-            。保存場所を保証できる指定は EU・米国・FedRAMP
-            だけで、日本の指定はありません。そのため、
+            。新しく作るルームと参加状況（Durable
+            Objects）には、アジア太平洋の北東（apac-ne）に置くよう配置のヒントを渡しています。ヒントは
+            Cloudflare
+            の努力目標で、保証ではありません。ヒントを入れる前に作られたルームと、ロビー（D1）は、地域を指定せずに作りました。保存場所を保証できる指定は
+            EU・米国・FedRAMP だけで、日本の指定はありません。そのため、
             <strong>日本国内だけに保存することは今は保証できません。</strong>
-            アジア太平洋の配置のヒントは対応予定ですが、ヒントは保証ではありません。
           </P>
           <P>
             Cloudflare は ISO 27001・SOC 2 Type II などの認証を公開しています
             <Cite source="trustHub" />
             。また、2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しました
             <Cite source="ismap" />
-            。この登録は政府向けの「Cloudflare for
-            Government」としてのもので、Idea Boost
-            が使う契約がその対象かは確かめていません。
+            。発表では、政府向けの「Cloudflare for
+            Government」の枠組みとして説明されており、Idea Boost
+            が使う契約が登録の対象かは確かめていません。
           </P>
         </Section>
 
@@ -276,14 +281,16 @@ export function SecurityView() {
             </li>
             <li>
               <strong>ログインの状態：</strong>
-              署名付きの Cookie（HttpOnly・Secure）で持ち、7日で切れます。Idea
+              署名付きの
+              Cookie（HttpOnly・Secure）で持ち、最後に更新されてから7日で切れます。Idea
               Boost はパスワードを保存しません。
             </li>
             <li>
               <strong>記録：</strong>
               エラーとアクセスの記録を Cloudflare の Workers Logs に7日残します
               <Cite source="workersLogs" />
-              。閲覧できるのは運営者の Cloudflare
+              。アクセスの記録には、開いた URL（招待コードやルーム ID
+              を含む）が残ります。閲覧できるのは運営者の Cloudflare
               アカウントのメンバーだけです。アプリが出す記録には、付箋の本文や秘密の値を含めません。
             </li>
             <li>
@@ -338,7 +345,12 @@ export function SecurityView() {
             </table>
           </TableScroll>
           <P>
-            削除したデータは戻せません。残したい成果は、完了したルームの画面からテキスト（.txt）か画像（.png）で保存できます。詳しい決まりは「
+            削除したデータは、利用者の操作では戻せません。なお、Cloudflare
+            の機能で、D1 と Durable Objects は過去30日の時点に戻せるため
+            <Cite source="d1TimeTravel" />
+            <Cite source="doRecovery" />
+            、削除したデータも最長30日は Cloudflare
+            の中に残り、運営者は障害のときなどにその時点へ戻せます。残したい成果は、完了したルームの画面からテキスト（.txt）か画像（.png）で保存できます。詳しい決まりは「
             <Link href="/privacy" className={linkClass}>
               保存とプライバシーについて
             </Link>
@@ -370,7 +382,7 @@ export function SecurityView() {
               <Cite source="workersAi" />。
             </li>
             <li>
-              作られた手順や依頼文はルームの記録として保存し、完了から180日で削除します。「競合を調べる」などで外部の
+              作られた手順や依頼文はルームの記録として保存し、完了から180日で削除します。「競合調査の依頼文を作る」など、外部の
               AI に貼る依頼文を作る機能は、文を画面に出すだけで、Idea Boost
               からは送りません。
             </li>
@@ -455,7 +467,13 @@ export function SecurityView() {
             </strong>
           </P>
           <P>
-            共有していないメモ、作者の名前・メール、参加者一覧、個人別の投票先、画面の録画は、この閲覧の対象に含めません。意見は、意見専用の権限を持つ担当者だけが読みます。運営者の閲覧の記録（監査ログ）は対応予定です。
+            共有していないメモ、作者の名前・メール、参加者一覧、個人別の投票先、画面の録画は、この閲覧機能の対象に含めません。意見は、意見専用の権限を持つ担当者だけが閲覧機能で読みます。
+          </P>
+          <P>
+            ただし、障害の対応などのため、運営者の Cloudflare
+            アカウントの管理者は、保存したデータ（ルームの中身・ログインの情報・意見を含む）に
+            Cloudflare
+            の管理機能から直接触れられます。上の除外は、アプリの閲覧機能の範囲です。運営者の閲覧の記録（監査ログ）は対応予定です。
           </P>
         </Section>
 
@@ -508,7 +526,7 @@ export function SecurityView() {
                 <tbody key={group}>
                   <tr>
                     <th
-                      scope="colgroup"
+                      scope="rowgroup"
                       colSpan={4}
                       className="bg-muted text-foreground"
                     >

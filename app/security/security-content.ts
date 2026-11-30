@@ -45,6 +45,16 @@ export const SOURCES = {
     label: "Cloudflare Durable Objects のデータの安全性（保存時の暗号化）",
     url: "https://developers.cloudflare.com/durable-objects/reference/data-security/",
   },
+  d1TimeTravel: {
+    id: "d1-time-travel",
+    label: "Cloudflare D1 Time Travel（過去の時点への復元）",
+    url: "https://developers.cloudflare.com/d1/reference/time-travel/",
+  },
+  doRecovery: {
+    id: "do-recovery",
+    label: "Cloudflare Durable Objects の SQLite の時点復元（PITR）",
+    url: "https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/",
+  },
   workersLogs: {
     id: "workers-logs",
     label: "Cloudflare Workers Logs",
@@ -70,7 +80,7 @@ export const SECURITY_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "Idea Boost のデータはどこに保存されますか？",
     answer:
-      "Cloudflare, Inc.（米国）のサービス（Durable Objects と D1）に保存します。保存する国・地域は指定していないため、日本国内だけに保存することは今は保証できません。",
+      "Cloudflare, Inc.（米国）のサービス（Durable Objects と D1）に保存します。新しく作るルームは日本に近いアジア太平洋の北東に置くよう Cloudflare に希望を渡していますが、これは保証ではなく、日本国内だけに保存することは今は保証できません。",
   },
   {
     question: "入力した内容は AI の学習に使われますか？",
@@ -80,12 +90,12 @@ export const SECURITY_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "運営者はルームの内容を見られますか？",
     answer:
-      "見られます。サービス改善のため、権限を持つ運営者が、保存期間内の全ルームの共有成果（決定内容・共有付箋・配置など）を閲覧することがあります。共有していないメモや個人別の投票先は対象外です。機密情報は書かないでください。",
+      "見られます。サービス改善のため、権限を持つ運営者が、保存期間内の全ルームの共有成果（決定内容・共有付箋・配置など）を閲覧することがあります。共有していないメモや個人別の投票先は、この閲覧機能の対象外です。機密情報は書かないでください。",
   },
   {
     question: "データはいつ消えますか？",
     answer:
-      "作業中のルームの中身は、全員の退出・解散、または24時間だれも接続しないと削除します。共有成果は最長180日、意見は30日で自動で削除します。ログインの情報（名前・メールアドレス）は期限を決めずに保存し、削除は問い合わせ窓口で受け付けます。",
+      "作業中のルームの中身は、全員の退出・解散、または24時間だれも接続しないと削除します。共有成果は最長180日、意見は30日で自動で削除します（Cloudflare の復元の仕組みには、削除後も最長30日残ります）。ログインの情報（名前・メールアドレス）は期限を決めずに保存し、削除は問い合わせ窓口で受け付けます。",
   },
   {
     question: "社内の人だけで使えますか？",
@@ -110,34 +120,34 @@ export const ENTERPRISE_OPTIONS: readonly {
   detail: string;
 }[] = [
   {
-    title: "運営者が成果を読まない設定",
+    title: "専用環境で、運営者が成果を読まない設定",
     status: "planned",
     detail:
-      "企業のルームでは共有成果を運営者の閲覧・分析の対象にしない設定を準備しています。出るまでは、上の「運営者が見られる範囲」のとおりです。",
+      "企業ごとの専用環境で、共有成果の本文を運営者の閲覧の対象にしない設定を準備しています。参加者本人の見返しは残ります。共用の環境（ideaboost.dev）は、上の「運営者が見られる範囲」のとおりです。",
   },
   {
-    title: "AI を使わない設定",
+    title: "専用環境で、AI を使わない設定",
     status: "planned",
     detail:
-      "今も AI はボタンを押したときだけ使います。ボタン自体を出さない設定を準備しています。",
+      "今も AI はボタンを押したときだけ使います。専用環境で、AI のボタンを出さず、サーバーからも AI を呼ばない設定を準備しています。",
   },
   {
-    title: "社内のメールアドレスのドメインだけ参加できる設定",
+    title: "専用環境で、社内のメールアドレスのドメインだけ参加できる設定",
     status: "planned",
     detail:
-      "Google ログインのメールアドレスのドメインで参加を制限し、ゲストを使えなくする設定を準備しています。",
+      "専用環境で、指定したドメインの Google Workspace のアカウントだけがログインでき、ゲストを使えなくする設定を準備しています。",
   },
   {
     title: "企業ごとの専用環境",
     status: "consult",
     detail:
-      "同じ仕組みを、ほかの利用者と分けた別の環境に立てられる作りです。ほかの利用者のデータと同じ場所には保存せず、運営者の閲覧の権限も環境ごとに分かれます。運用の手順は準備中のため、問い合わせ窓口でご相談ください。",
+      "同じ仕組みを、ほかの利用者と分けた別の環境に立てる方針です。ほかの利用者のデータと分けて保存し、運営者の閲覧の権限も環境ごとに分ける考えです。手順は準備中のため、問い合わせ窓口でご相談ください。",
   },
   {
     title: "企業の Cloudflare アカウントに設置",
     status: "consult",
     detail:
-      "企業が契約する Cloudflare アカウントに同じ仕組みを立てられる作りです。データは企業のアカウントの中に保存され、IP アドレスの制限なども Cloudflare の機能で企業が設定できます。問い合わせ窓口でご相談ください。",
+      "企業が契約する Cloudflare アカウントに同じ仕組みを立てる方針です。その場合、データは企業のアカウントの中に保存され、IP アドレスの制限なども Cloudflare の機能で企業が設定できます。問い合わせ窓口でご相談ください。",
   },
   {
     title: "退会とデータの削除",
@@ -149,13 +159,13 @@ export const ENTERPRISE_OPTIONS: readonly {
     title: "運営者の閲覧の記録（監査ログ）",
     status: "planned",
     detail:
-      "運営者がいつ、どのルームの共有成果を閲覧したかの記録を準備しています。今は記録していません。",
+      "運営者が共有成果・意見を閲覧したときと、閲覧の権限を付け外ししたときの記録（だれが・いつ・どのルーム）を準備しています。今は記録していません。",
   },
   {
-    title: "アジア太平洋地域への保存の指定",
-    status: "planned",
+    title: "日本に近い地域への保存の希望",
+    status: "available",
     detail:
-      "Cloudflare の配置のヒント（アジア太平洋）を付けることを準備しています。ヒントは Cloudflare の努力目標で、保存場所の保証ではありません。",
+      "新しく作るルームと参加状況（Durable Objects）は、アジア太平洋の北東（apac-ne）に置くよう Cloudflare に配置のヒントを渡しています。ヒントは Cloudflare の努力目標で保証ではなく、ヒントを入れる前に作られたものは元の場所のままです。ロビー（D1）は地域を指定せずに作りました。",
   },
   {
     title: "日本国内だけに保存することの保証",
@@ -192,7 +202,7 @@ export const SUBPROCESSORS: readonly {
       "サービスの実行（Workers）、データの保存（Durable Objects・D1）、AI の処理（Workers AI）、エラーとアクセスの記録（Workers Logs）",
     data: "ログインの情報、ルームの内容、共有成果、意見、AI に送る文",
     location:
-      "Cloudflare のデータセンター。国・地域は指定していない（日本国内に限る保証はない）",
+      "Cloudflare のデータセンター。ルームは日本に近い地域を希望しているが、日本国内に限る保証はない",
   },
   {
     name: "PostHog, Inc.",
@@ -266,7 +276,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
       "自社のルールとクラウドサービス活用との間に矛盾や不一致が生じませんか？",
     answer: "利用企業で確認",
     detail:
-      "保存場所（国・地域を指定していない）、運営者の閲覧、米国の事業者への委託が、自社のルールに合うかをご確認ください。",
+      "保存場所（日本国内に限る保証はない）、運営者の閲覧、米国の事業者への委託が、自社のルールに合うかをご確認ください。",
   },
   {
     no: 5,
@@ -275,7 +285,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
     question: "クラウドサービスを提供する事業者は信頼できる事業者ですか？",
     answer: "一部対応",
     detail:
-      "運営者は Idea Boost 運営事務局（engineer-first）です。運営者は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、これは政府向けの「Cloudflare for Government」としての登録で、Idea Boost が使う契約がその対象かは確かめていません。",
+      "運営者は Idea Boost 運営事務局（engineer-first）です。運営者は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、発表は政府向けの「Cloudflare for Government」の枠組みとして説明されており、Idea Boost が使う契約が登録の対象かは確かめていません。",
   },
   {
     no: 6,
@@ -315,7 +325,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
       "パスワードなどの認証機能について適切に設定・管理は実施できていますか？（共有しない、複雑にするなど）",
     answer: "一部対応",
     detail:
-      "Idea Boost はパスワードを持ちません。Google ログインでは、Google アカウントの2段階認証などの設定がそのまま使われます。名前だけのゲストでも参加できます。ログインの有効期限は7日です。SSO は未対応です。",
+      "Idea Boost はパスワードを持ちません。Google ログインでは、Google アカウントの2段階認証などの設定がそのまま使われます。名前だけのゲストでも参加できます。ログインは最後に更新されてから7日で切れます。SSO は未対応です。",
   },
   {
     no: 10,
@@ -325,7 +335,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
       "サービス停止やデータの消失・改ざんなどに備えて、重要情報を手元に確保して必要なときに使えるようにしていますか？",
     answer: "一部対応",
     detail:
-      "完了したルームの成果は、テキスト（.txt）と画像（.png）で保存でき、コピーもできます。全ルームの一括の書き出しはありません。運営者側のバックアップからの復元は約束していません。",
+      "完了したルームの成果は、テキスト（.txt）と画像（.png）で保存でき、コピーもできます。全ルームの一括の書き出しはありません。Cloudflare の機能で過去30日の時点には戻せますが、運営者側の復元の手順と目標時間は約束していません。",
   },
   {
     no: 11,
@@ -375,6 +385,6 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
       "データがどの国や地域に設置されたサーバーに保存されているか確認しましたか？",
     answer: "一部対応",
     detail:
-      "Cloudflare（米国の事業者）のデータセンターに保存します。国・地域は指定しておらず、日本国内だけに保存することは保証できません。計測の記録は PostHog の米国のサーバーに保存します。",
+      "Cloudflare（米国の事業者）のデータセンターに保存します。新しく作るルームは日本に近い地域に置くよう希望（配置のヒント）を渡していますが、保証ではなく、日本国内だけに保存することは保証できません。計測の記録は PostHog の米国のサーバーに保存します。",
   },
 ];
