@@ -8,6 +8,7 @@ import type {
 export const AI_HANDOFF_PURPOSES = [
   "competition",
   "interview",
+  "experiment",
   "business-plan",
   "pitch",
   "mockup",
@@ -99,6 +100,7 @@ export const AI_HANDOFF_ROUTES: Record<
 > = {
   competition: ["perplexity", "chatgpt", "gemini", "claude"],
   interview: ["chatgpt", "gemini", "claude"],
+  experiment: ["chatgpt", "gemini", "claude"],
   "business-plan": ["chatgpt", "gemini", "claude"],
   pitch: ["chatgpt", "gemini", "claude"],
   mockup: ["stitch", "v0", "bolt"],
@@ -171,6 +173,8 @@ const INSTRUCTIONS: Record<AppLocale, Record<AiHandoffPurpose, string>> = {
       "この案のユーザーニーズを確かめるために、競合・既存の解決手段をWebで調べてください。\n1. 同じユーザーの同じ困りごとを解く製品・サービス\n2. 手作業や身近な工夫など、今使われている対処法・代替手段\n3. 公開された利用者の不満や満たされていないこと\n4. 対象・利用場面・解き方の共通点と違い\n各情報に出典URLを付け、事実・推測・不明点を分けてください。競合が見つからないことだけで需要の有無を断定せず、実際のユーザーに追加で確かめることも示してください。",
     interview:
       "この案の利用者の困りごとを確かめるインタビューの質問リストを作ってください。最近の実体験と、そのとき実際にしたことを聞く中立的な質問にし、案への賛否や「使いたいか」「役に立つか」は聞かないでください。導入の説明、質問の順番、深掘りの質問、話を聞きながら見ること、記録の取り方を含めてください。",
+    experiment:
+      "この案の一番危うい前提を、24時間以内に確かめるミニ実験の準備をしてください。5人に聞く・申込みページだけ作る・人の手で代わりにやる・紙の模型のうち合うものを1つ選んで理由を書き、その準備物（5人に聞くなら質問、申込みページなら見出し・本文・ボタンの文言、人の手でやるなら募集文と手順、紙の模型なら画面の一覧と頼み方）を作ってください。測るものと合格ラインも決めてください。相手に案の説明や「使いたいか」は聞かないでください。",
     "business-plan":
       "この案の事業計画のたたき台を、リーンキャンバスの形で作ってください（顧客、課題、今の代替手段、価値、解決策、届け方、収益、コスト、追う指標、優位性）。記録にないことは仮説と明記し、それぞれ確かめる方法を添えてください。",
     pitch:
@@ -183,6 +187,8 @@ const INSTRUCTIONS: Record<AppLocale, Record<AiHandoffPurpose, string>> = {
       "To verify the user need behind this idea, research competitors and existing solutions on the web.\n1. Products and services that solve the same problem for the same users\n2. Workarounds and alternatives people use today, including manual effort\n3. Publicly shared user complaints and unmet needs\n4. Similarities and differences in audience, situation, and approach\nGive a source URL for each finding and separate facts, assumptions, and unknowns. Do not conclude whether demand exists only from the presence or absence of competitors, and list what should be verified further with real users.",
     interview:
       "Create an interview guide to verify the problem behind this idea. Use neutral questions about recent real experiences and what the person actually did. Do not ask whether they like the idea, would use it, or find it useful. Include an introduction, question order, follow-up questions, what to observe, and how to take notes.",
+    experiment:
+      "Prepare a mini experiment that can test the riskiest assumption behind this idea within 24 hours. Pick the best fit among asking five people, a sign-up page only, doing it by hand, or a paper prototype, and explain why. Then make what is needed: interview questions, sign-up page headline, body and button copy, an invitation and steps for doing it by hand, or the list of paper screens and how to ask. Also set what to measure and the pass line. Do not pitch the idea or ask whether people would use it.",
     "business-plan":
       "Draft a business plan for this idea as a Lean Canvas (customers, problem, existing alternatives, value proposition, solution, channels, revenue, costs, key metrics, unfair advantage). Mark anything not in the records as an assumption and add how to verify each one.",
     pitch:

@@ -45,6 +45,51 @@ export function followThroughPlanFixture(
     },
     learning: { observation: "", insight: "", decision: null },
     checkIn: { date: "2026-12-07", spreadTo: "同じ学部の 1 年生" },
+    assumptions: {
+      items: [
+        {
+          id: "1f2e3d4c-5b6a-4789-8a0b-1c2d3e4f5a6b",
+          text: "1 年生は空きコマに一緒に勉強する相手を探している",
+          importance: "high",
+          evidence: "weak",
+          fromPremortem: null,
+        },
+        {
+          id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+          text: "1 年生の多くは空きコマを学内で過ごしている",
+          importance: "high",
+          evidence: "strong",
+          fromPremortem: null,
+        },
+        {
+          id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+          text: "知らない人と勉強することに抵抗がない",
+          importance: null,
+          evidence: null,
+          fromPremortem: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+        },
+      ],
+      firstId: "1f2e3d4c-5b6a-4789-8a0b-1c2d3e4f5a6b",
+    },
+    premortem: [
+      {
+        id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+        text: "知らない人と勉強するのが気まずくて、誰も申し込まなかった",
+      },
+      {
+        id: "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c",
+        text: "空きコマが同じ人がほとんどいなかった",
+      },
+    ],
+    experiment: { method: null, draft: "" },
+    storyboard: [
+      "月曜の 3 限、空きコマ。友達はみんな授業で、図書館に一人でいる",
+      "課題を進めたいけれど、一人だと集中が続かない",
+      "掲示で勉強マッチを知り、同じ時間が空いている人を探す",
+      "同じ学部の 2 年生と、ラウンジで 1 時間だけ一緒に勉強する",
+      "分からなかった問題を教えてもらい、課題が終わる",
+      "来週の同じ時間も一緒にやる約束をする",
+    ],
     ...overrides,
   };
 }

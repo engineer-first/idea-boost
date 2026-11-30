@@ -11,10 +11,14 @@ import {
   followThroughResponseFixture,
 } from "@/contracts/outcome-follow-through.fixture";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { createStoryboardPng } from "../logic/storyboard-png";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 
 vi.mock("@/lib/analytics/capture-event", () => ({
   captureAnalyticsEvent: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../logic/storyboard-png", () => ({
+  createStoryboardPng: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -511,4 +515,196 @@ it("チェックインの既定の日は書きかけと見なさず、ほかの�
   expect(
     within(card).queryByText(/ほかの参加者がこのカードを先に保存しました/),
   ).not.toBeInTheDocument();
+});
+
+/** 送った本文で、その区画を差し替えた応答を返す。 */
+function echoFetch(start = emptyFollowThroughResponseFixture()) {
+  let current = start;
+  const keys: Record<string, string> = {
+    steps: "steps",
+    hypothesis: "hypothesis",
+    "test-card": "testCard",
+    learning: "learning",
+    "check-in": "checkIn",
+    assumptions: "assumptions",
+    premortem: "premortem",
+    experiment: "experiment",
+    storyboard: "storyboard",
+  };
+  return vi.fn().mockImplementation(async (_url, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      const body = JSON.parse(init.body as string);
+      current = {
+        ...current,
+        revision: current.revision + 1,
+        plan: { ...current.plan, [keys[body.section]]: body.value },
+      };
+    }
+    return Response.json(current);
+  });
+}
+
+it("前提を書いて「重要・根拠がない」に置き、最初に試す印を付けてテストカードに写す", async () => {
+  const fetch = echoFetch();
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const map = await screen.findByRole("region", { name: "前提マップ" });
+  fireEvent.change(within(map).getByLabelText("前提"), {
+    target: { value: "1 年生は相手を探している" },
+  });
+  fireEvent.click(within(map).getByRole("button", { name: "前提を足す" }));
+  const place = await within(map).findByLabelText(
+    "「1 年生は相手を探している」の置き場所",
+  );
+  expect(place).toHaveValue("unplaced");
+  fireEvent.change(place, { target: { value: "test-first" } });
+  const quadrant = await within(map).findByRole("region", {
+    name: "重要・根拠がない",
+  });
+  await waitFor(() =>
+    expect(
+      within(quadrant).getByText("1 年生は相手を探している"),
+    ).toBeVisible(),
+  );
+  await waitFor(() =>
+    expect(
+      within(map).getByLabelText("「1 年生は相手を探している」の置き場所"),
+    ).toHaveFocus(),
+  );
+  fireEvent.click(within(quadrant).getByRole("button", { name: "最初に試す" }));
+  const copy = await within(quadrant).findByRole("button", {
+    name: "テストカードに写す",
+  });
+  const posted = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(bodyOf(posted[2])).toMatchObject({
+    section: "assumptions",
+    value: {
+      firstId: (bodyOf(posted[0]).value as { items: { id: string }[] }).items[0]
+        .id,
+    },
+  });
+  fireEvent.click(copy);
+  expect(await screen.findByLabelText("一番危うい前提")).toHaveValue(
+    "1 年生は相手を探している",
+  );
+  expect(
+    within(map).getByText("テストカードの「一番危うい前提」に写しました。"),
+  ).toBeInTheDocument();
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("assumption_map_saved", {
+    section: "assumptions",
+  });
+});
+
+it("プレモーテムの理由を前提マップの候補に入れ、入れたことが分かる", async () => {
+  const fetch = echoFetch();
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", {
+    name: "プレモーテム（5 分）",
+  });
+  fireEvent.change(within(card).getByLabelText("失敗した理由"), {
+    target: { value: "誰も申し込まなかった" },
+  });
+  fireEvent.click(within(card).getByRole("button", { name: "理由を足す" }));
+  fireEvent.click(
+    await within(card).findByRole("button", {
+      name: "前提マップに入れる：誰も申し込まなかった",
+    }),
+  );
+  expect(
+    await within(card).findByText("前提マップに入れました"),
+  ).toBeInTheDocument();
+  const map = screen.getByRole("region", { name: "前提マップ" });
+  expect(
+    within(map).getByRole("region", { name: "まだ置いていない" }),
+  ).toHaveTextContent("誰も申し込まなかった");
+  const posted = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  const reasonId = (bodyOf(posted[0]).value as { id: string }[])[0].id;
+  expect(bodyOf(posted[1])).toMatchObject({
+    section: "assumptions",
+    value: {
+      items: [{ text: "誰も申し込まなかった", fromPremortem: reasonId }],
+    },
+  });
+  expect(
+    JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls),
+  ).not.toContain("誰も申し込まなかった");
+});
+
+it("ミニ実験は「5 人に聞く」を選んだ状態で始まり、決めた内容から質問の下書きを入れて保存する", async () => {
+  const fetch = echoFetch(followThroughResponseFixture({ revision: 0 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", { name: "24 時間ミニ実験" });
+  expect(within(card).getByRole("radio", { name: /5 人に聞く/ })).toBeChecked();
+  const save = within(card).getByRole("button", { name: "保存する" });
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(within(card).getByRole("button", { name: "下書きを入れる" }));
+  const draft = within(card).getByLabelText("下書き");
+  expect((draft as HTMLTextAreaElement).value).toContain(
+    "一緒に勉強する仲間が見つからない",
+  );
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("experiment_drafted", {
+    method: "interview-five",
+  });
+  fireEvent.click(within(card).getByRole("radio", { name: "紙の模型" }));
+  fireEvent.click(
+    within(card).getByRole("button", {
+      name: "選んだ試し方の下書きに入れ替える",
+    }),
+  );
+  expect((draft as HTMLTextAreaElement).value).toContain("紙の模型");
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(
+      bodyOf(fetch.mock.calls.filter(([, init]) => init?.method === "POST")[0]),
+    ).toMatchObject({
+      section: "experiment",
+      value: { method: "paper-prototype" },
+    }),
+  );
+});
+
+it("ストーリーボードは 6 コマから書き、8 コマまで足せて、画像で書き出せる", async () => {
+  const fetch = echoFetch();
+  vi.stubGlobal("fetch", fetch);
+  vi.mocked(createStoryboardPng).mockResolvedValue(
+    new Blob(["png"], { type: "image/png" }),
+  );
+  const createObjectURL = vi.fn(() => "blob:storyboard");
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }),
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", { name: "ストーリーボード" });
+  expect(within(card).getAllByRole("textbox")).toHaveLength(6);
+  const add = within(card).getByRole("button", { name: "コマを足す" });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  fireEvent.click(add);
+  expect(within(card).getAllByRole("textbox")).toHaveLength(8);
+  expect(add).toHaveAttribute("aria-disabled", "true");
+  fireEvent.change(within(card).getByLabelText("1 コマ目"), {
+    target: { value: "図書館に一人でいる" },
+  });
+  fireEvent.click(within(card).getByRole("button", { name: "画像で書き出す" }));
+  await waitFor(() => expect(click).toHaveBeenCalled());
+  expect(createStoryboardPng).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "ストーリーボード：空きコマに学び合う仲間と出会える勉強マッチ",
+      panels: ["図書館に一人でいる", "", "", "", "", "", "", ""],
+    }),
+  );
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("storyboard_exported", {});
+  fireEvent.click(within(card).getByRole("button", { name: "保存する" }));
+  await waitFor(() =>
+    expect(
+      bodyOf(fetch.mock.calls.filter(([, init]) => init?.method === "POST")[0]),
+    ).toMatchObject({ section: "storyboard" }),
+  );
+  click.mockRestore();
 });

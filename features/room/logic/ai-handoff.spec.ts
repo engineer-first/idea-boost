@@ -33,6 +33,14 @@ describe("buildAiHandoffPrompt", () => {
     },
   );
 
+  it("ミニ実験の準備では、24 時間で試せる実験の質問や告知文を頼み、案への賛否は聞かせない", () => {
+    expect(AI_HANDOFF_PURPOSES).toContain("experiment");
+    const prompt = buildAiHandoffPrompt("experiment", shared, "ja");
+    expect(prompt).toContain("24時間");
+    expect(prompt).toContain("5人に聞く");
+    expect(prompt).toMatch(/使いたいか.*聞かない/);
+  });
+
   it("英語では英語の指示にし、参加者の書いた本文は原文のまま入れる", () => {
     const prompt = buildAiHandoffPrompt("pitch", shared, "en");
     expect(prompt).toMatch(/^The following/);

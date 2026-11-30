@@ -1,17 +1,10 @@
 import { HttpResponse, http } from "msw";
 import {
+  FOLLOW_THROUGH_SECTION_KEYS,
   type FollowThroughResponse,
   FollowThroughUpdateSchema,
 } from "@/contracts/outcome-follow-through";
 import { emptyFollowThroughResponseFixture } from "@/contracts/outcome-follow-through.fixture";
-
-const SECTION_KEYS = {
-  steps: "steps",
-  hypothesis: "hypothesis",
-  "test-card": "testCard",
-  learning: "learning",
-  "check-in": "checkIn",
-} as const;
 
 /** 次の一歩の読み書きを、ルームごとの手元の値で再現する。版が違えば 409 と最新を返す。 */
 export function createOutcomeFollowThroughHandlers() {
@@ -49,7 +42,8 @@ export function createOutcomeFollowThroughHandlers() {
           updatedAt: Date.now(),
           plan: {
             ...current.plan,
-            [SECTION_KEYS[parsed.data.section]]: parsed.data.value,
+            [FOLLOW_THROUGH_SECTION_KEYS[parsed.data.section]]:
+              parsed.data.value,
           },
         };
         rooms.set(String(params.id), next);

@@ -4,11 +4,13 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type CheckIn,
+  FOLLOW_THROUGH_SECTION_KEYS,
   FollowThroughConflictSchema,
   type FollowThroughPlan,
   type FollowThroughResponse,
   FollowThroughResponseSchema,
   type FollowThroughSection,
+  type PremortemReason,
 } from "@/contracts/outcome-follow-through";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
@@ -20,19 +22,18 @@ import {
   type NextStepChange,
 } from "../logic/follow-through";
 import {
+  type AssumptionChange,
+  applyAssumptionChange,
+  applyPremortemChange,
+  type PremortemChange,
+} from "../logic/follow-through-tools";
+import { createStoryboardPng } from "../logic/storyboard-png";
+import {
   type FollowThroughCopyStatus,
   type FollowThroughEdit,
   type FollowThroughFeedback,
   OutcomeFollowThroughView,
 } from "../organisms/outcome-follow-through-view";
-
-const SECTION_KEYS = {
-  steps: "steps",
-  hypothesis: "hypothesis",
-  "test-card": "testCard",
-  learning: "learning",
-  "check-in": "checkIn",
-} as const satisfies Record<FollowThroughSection, keyof FollowThroughPlan>;
 
 /** 計測するイベント名。本文は送らず、どの欄を保存したかだけを数える。 */
 const SAVE_EVENTS = {
@@ -41,6 +42,10 @@ const SAVE_EVENTS = {
   "test-card": "test_card_saved",
   learning: "learning_card_saved",
   "check-in": "check_in_saved",
+  assumptions: "assumption_map_saved",
+  premortem: "premortem_saved",
+  experiment: "mini_experiment_saved",
+  storyboard: "storyboard_saved",
 } as const satisfies Record<FollowThroughSection, string>;
 
 function sameSection(
@@ -49,8 +54,8 @@ function sameSection(
   section: FollowThroughSection,
 ): boolean {
   return (
-    JSON.stringify(a[SECTION_KEYS[section]]) ===
-    JSON.stringify(b[SECTION_KEYS[section]])
+    JSON.stringify(a[FOLLOW_THROUGH_SECTION_KEYS[section]]) ===
+    JSON.stringify(b[FOLLOW_THROUGH_SECTION_KEYS[section]])
   );
 }
 
@@ -77,6 +82,7 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
   const [saving, setSaving] = useState<FollowThroughSection | null>(null);
   const [returned, setReturned] = useState(false);
   const [copy, setCopy] = useState<FollowThroughCopyStatus>("idle");
+  const [storyboardExportFailed, setStoryboardExportFailed] = useState(false);
   const [today] = useState(() => defaultCheckInDate());
   const controller = useRef<AbortController | null>(null);
   // 状態の更新を待たずに二重の保存を止め、最新の値を読む。
@@ -220,6 +226,94 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
     );
   }
 
+  function changeAssumption(change: AssumptionChange): Promise<boolean> {
+    return run(
+      "assumptions",
+      (current) => {
+        const value = applyAssumptionChange(current.plan.assumptions, change);
+        return value ? { section: "assumptions", value } : null;
+      },
+      () => true,
+    );
+  }
+
+  function changePremortem(change: PremortemChange): Promise<boolean> {
+    return run(
+      "premortem",
+      (current) => {
+        const value = applyPremortemChange(current.plan.premortem, change);
+        return value ? { section: "premortem", value } : null;
+      },
+      () => true,
+    );
+  }
+
+  /** プレモーテムの理由を、まだ置いていない前提として前提マップに入れる。 */
+  function premortemToAssumption(reason: PremortemReason): Promise<boolean> {
+    const id = crypto.randomUUID();
+    return run(
+      "assumptions",
+      (current) => {
+        if (
+          current.plan.assumptions.items.some(
+            (item) => item.fromPremortem === reason.id,
+          )
+        )
+          return null;
+        const value = applyAssumptionChange(current.plan.assumptions, {
+          kind: "add",
+          item: {
+            id,
+            text: reason.text,
+            importance: null,
+            evidence: null,
+            fromPremortem: reason.id,
+          },
+        });
+        return value ? { section: "assumptions", value } : null;
+      },
+      () => true,
+    );
+  }
+
+  /** 最初に試す前提を、テストカードの「一番危うい前提」にする。ほかの欄は最新のまま。 */
+  function copyToTestCard(text: string): Promise<boolean> {
+    return run(
+      "test-card",
+      (current) => ({
+        section: "test-card",
+        value: { ...current.plan.testCard, assumption: text },
+      }),
+      () => true,
+    );
+  }
+
+  async function exportStoryboard(panels: string[]) {
+    setStoryboardExportFailed(false);
+    try {
+      const idea = latest.current?.source.idea.trim();
+      const blob = await createStoryboardPng({
+        title: idea
+          ? t("storyboard.imageTitle", { idea })
+          : t("storyboard.imageUntitled"),
+        panels,
+        panelLabel: (n) => t("storyboard.panel", { n }),
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "idea-boost-storyboard.png";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      void captureAnalyticsEvent("storyboard_exported", {});
+    } catch (error) {
+      console.error("[ストーリーボードの画像の書き出しに失敗]", error);
+      setStoryboardExportFailed(true);
+    }
+  }
+
   async function downloadIcs(checkIn: CheckIn) {
     if (!checkIn.date) return;
     // 押した操作の中でダウンロードを始め、日付の保存はその後に行う。
@@ -274,6 +368,15 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
       onStepChange={changeStep}
       onDownloadIcs={(checkIn) => void downloadIcs(checkIn)}
       onCopyLink={() => void copyLink()}
+      onAssumptionChange={changeAssumption}
+      onCopyToTestCard={copyToTestCard}
+      onPremortemChange={changePremortem}
+      onPremortemToAssumption={premortemToAssumption}
+      onExperimentDrafted={(method) =>
+        void captureAnalyticsEvent("experiment_drafted", { method })
+      }
+      storyboardExportFailed={storyboardExportFailed}
+      onExportStoryboard={(panels) => void exportStoryboard(panels)}
     />
   );
 }

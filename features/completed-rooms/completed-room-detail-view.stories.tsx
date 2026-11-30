@@ -77,6 +77,13 @@ export const WithFollowThrough: Story = {
         onStepChange={async () => true}
         onDownloadIcs={fn()}
         onCopyLink={fn()}
+        onAssumptionChange={async () => true}
+        onCopyToTestCard={async () => true}
+        onPremortemChange={async () => true}
+        onPremortemToAssumption={async () => true}
+        onExperimentDrafted={fn()}
+        storyboardExportFailed={false}
+        onExportStoryboard={fn()}
       />
     ),
   },

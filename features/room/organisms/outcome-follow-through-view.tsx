@@ -1,42 +1,24 @@
 "use client";
 
-import { CalendarPlus, Check, Link2, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Link2, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  type FormEvent,
-  type ReactNode,
-  type Ref,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   type CheckIn,
+  type ExperimentMethod,
   FOLLOW_THROUGH_NOTE_MAX,
   FOLLOW_THROUGH_OWNER_MAX,
   FOLLOW_THROUGH_STEPS_MAX,
-  FOLLOW_THROUGH_TEXT_MAX,
   type FollowThroughResponse,
   type FollowThroughSection,
   type FollowThroughSource,
-  type FollowThroughUpdate,
   type Hypothesis,
   type LearningCard,
   LearningDecisionSchema,
   type NextStep,
   NextStepStatusSchema,
+  type PremortemReason,
   type TestCard,
   TestMethodSchema,
 } from "@/contracts/outcome-follow-through";
@@ -45,22 +27,33 @@ import {
   formatHypothesis,
   type NextStepChange,
 } from "../logic/follow-through";
+import type {
+  AssumptionChange,
+  PremortemChange,
+} from "../logic/follow-through-tools";
+import { useFollowThroughDraft } from "../logic/use-follow-through-draft";
+import { AssumptionMapCard } from "../molecules/assumption-map-card";
+import {
+  Card,
+  CardFeedback,
+  CardForm,
+  ConfirmRemoveButton,
+  cardClass,
+  type FollowThroughEdit,
+  type FollowThroughFeedback,
+  fieldClass,
+  pillClass,
+  TextField,
+  toggleClass,
+  unavailableClass,
+} from "../molecules/follow-through-card";
+import { MiniExperimentCard } from "../molecules/mini-experiment-card";
+import { PremortemCard } from "../molecules/premortem-card";
+import { StoryboardCard } from "../molecules/storyboard-card";
 
-/** 版は container が付ける。view は区画と値だけを返す。 */
-export type FollowThroughEdit = FollowThroughUpdate extends infer Update
-  ? Update extends FollowThroughUpdate
-    ? Omit<Update, "revision">
-    : never
-  : never;
+export type { FollowThroughEdit, FollowThroughFeedback };
+
 export type FollowThroughCopyStatus = "idle" | "success" | "failed";
-/**
- * 直前に保存したカードの結果。知らせはそのカードの保存ボタンの近くに出す。
- * outdated は、一歩の操作をほかの人の変更に当て直せなかったとき（消された一歩など）。
- */
-export type FollowThroughFeedback = {
-  section: FollowThroughSection;
-  kind: "saved" | "error" | "outdated";
-} | null;
 
 export type OutcomeFollowThroughViewProps = {
   data: FollowThroughResponse | null;
@@ -79,54 +72,14 @@ export type OutcomeFollowThroughViewProps = {
   onStepChange: (change: NextStepChange) => Promise<boolean>;
   onDownloadIcs: (checkIn: CheckIn) => void;
   onCopyLink: () => void;
+  onAssumptionChange: (change: AssumptionChange) => Promise<boolean>;
+  onCopyToTestCard: (text: string) => Promise<boolean>;
+  onPremortemChange: (change: PremortemChange) => Promise<boolean>;
+  onPremortemToAssumption: (reason: PremortemReason) => Promise<boolean>;
+  onExperimentDrafted: (method: ExperimentMethod) => void;
+  storyboardExportFailed: boolean;
+  onExportStoryboard: (panels: string[]) => void;
 };
-
-const fieldClass =
-  "min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const cardClass = "rounded-lg border border-border bg-card p-4 sm:p-6";
-// 選んだ状態は主色を使わず、線と面と太字で示す（DESIGN.md の色・状態）。
-const pillClass =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-base has-checked:border-foreground has-checked:bg-muted has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring";
-const toggleClass =
-  "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-base aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-semibold aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-// 押せない間も disabled にしない。押した直後に disabled にするとブラウザがフォーカスを外すため、
-// aria-disabled で伝え、操作は送信側で止める。見た目は Button の disabled と同じにする。
-const unavailableClass =
-  "aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-line-strong aria-disabled:bg-background aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-background aria-disabled:active:translate-y-0";
-
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-const identity = <T,>(value: T) => value;
-
-/**
- * カードの書きかけ。保存済みの値が変わっても、手元で書き換えていなければ取り込み、
- * 書きかけがあれば残して stale にする（ほかの人の保存で入力を消さない）。
- */
-function useDraft<T>(saved: T, initial: (value: T) => T = identity) {
-  const [state, setState] = useState(() => ({
-    base: saved,
-    draft: initial(saved),
-    stale: false,
-  }));
-  if (!same(state.base, saved)) {
-    const untouched =
-      same(state.draft, initial(state.base)) ||
-      same(state.draft, initial(saved));
-    setState(
-      untouched
-        ? { base: saved, draft: initial(saved), stale: false }
-        : { base: saved, draft: state.draft, stale: true },
-    );
-  }
-  return {
-    draft: state.draft,
-    dirty: !same(state.draft, initial(saved)),
-    // 書きかけを最新と同じ内容に戻したら、重なりの知らせは要らない。
-    stale: state.stale && !same(state.draft, initial(saved)),
-    setDraft: (draft: T) => setState((current) => ({ ...current, draft })),
-    reset: () => setState({ base: saved, draft: initial(saved), stale: false }),
-  };
-}
 
 function formatDue(date: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
@@ -135,230 +88,6 @@ function formatDue(date: string, locale: string): string {
     weekday: "short",
     timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
-}
-
-function TextField({
-  label,
-  value,
-  onChange,
-  placeholder,
-  max = FOLLOW_THROUGH_TEXT_MAX,
-  multiline = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  max?: number;
-  multiline?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-sm font-semibold">
-        {label}
-      </label>
-      {multiline ? (
-        <textarea
-          id={id}
-          className={`${fieldClass} min-h-24`}
-          value={value}
-          maxLength={max}
-          placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      ) : (
-        <input
-          id={id}
-          className={fieldClass}
-          value={value}
-          maxLength={max}
-          placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * カードの知らせ。「保存しました」は常にある読み上げ領域（見た目は隠す）に入れ、
- * 見た目の表示は別に出す。失敗と重なりはその場に出す。
- */
-function CardFeedback({
-  section,
-  feedback,
-  stale,
-  dirty = false,
-  onReset,
-}: {
-  section: FollowThroughSection;
-  feedback: FollowThroughFeedback;
-  stale: boolean;
-  /** 保存した後にまた書き換えたら、「保存しました」を消す。 */
-  dirty?: boolean;
-  onReset?: () => void;
-}) {
-  const t = useTranslations("app.followThrough");
-  const mine = feedback?.section === section ? feedback.kind : null;
-  const saved = mine === "saved" && !stale && !dirty;
-  return (
-    <>
-      <p role="status" className="sr-only">
-        {saved ? t("saved") : ""}
-      </p>
-      {saved ? (
-        <p
-          aria-hidden="true"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground"
-        >
-          <Check className="size-4" />
-          {t("saved")}
-        </p>
-      ) : null}
-      {mine === "error" || mine === "outdated" ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text"
-        >
-          {mine === "error" ? t("saveError") : t("steps.outdated")}
-        </p>
-      ) : null}
-      {stale ? (
-        <div className="space-y-2 rounded-lg bg-warning-soft px-4 py-3 text-base text-warning">
-          <p role="status">{t("conflict")}</p>
-          {onReset ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={onReset}
-            >
-              {t("useLatest")}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function Card({
-  title,
-  description,
-  headingRef,
-  children,
-}: {
-  title: string;
-  description?: string;
-  headingRef?: Ref<HTMLHeadingElement>;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={cardClass}>
-      <h3
-        id={id}
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-base font-bold focus-visible:outline-none"
-      >
-        {title}
-      </h3>
-      {description ? (
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          {description}
-        </p>
-      ) : null}
-      <div className="mt-4 space-y-4">{children}</div>
-    </section>
-  );
-}
-
-/** カードの入力と保存ボタン。Enter でも保存できるよう form にする。 */
-function CardForm({
-  dirty,
-  saving,
-  onSubmit,
-  children,
-}: {
-  dirty: boolean;
-  saving: FollowThroughSection | null;
-  onSubmit: () => void;
-  children: ReactNode;
-}) {
-  const t = useTranslations("app.followThrough");
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        if (dirty && saving === null) onSubmit();
-      }}
-    >
-      {children}
-      {/* 短い通信待ちでは文言を変えず、二重の保存だけを防ぐ（DESIGN.md）。 */}
-      <Button
-        type="submit"
-        className={`min-h-11 ${unavailableClass}`}
-        aria-disabled={saving !== null || !dirty}
-      >
-        {t("save")}
-      </Button>
-    </form>
-  );
-}
-
-/** 共有の一歩は戻せないので、消す前に確かめる（DESIGN.md の危険な操作）。 */
-function RemoveStepButton({
-  action,
-  busy,
-  onConfirm,
-}: {
-  action: string;
-  busy: boolean;
-  onConfirm: () => void;
-}) {
-  const t = useTranslations("app.followThrough.steps");
-  const [open, setOpen] = useState(false);
-  return (
-    <AlertDialog open={open} onOpenChange={(next) => setOpen(next && !busy)}>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          aria-label={t("remove", { action })}
-          aria-disabled={busy || undefined}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="[overflow-wrap:anywhere]">
-            {t("removeTitle", { action })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("removeDescription")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11">
-            {t("removeCancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            className="min-h-11"
-            onClick={onConfirm}
-          >
-            {t("removeConfirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
 }
 
 function StepsCard({
@@ -412,8 +141,12 @@ function StepsCard({
                         action: step.action,
                       })}
                 </p>
-                <RemoveStepButton
-                  action={step.action}
+                <ConfirmRemoveButton
+                  label={t("remove", { action: step.action })}
+                  title={t("removeTitle", { action: step.action })}
+                  description={t("removeDescription")}
+                  cancel={t("removeCancel")}
+                  confirm={t("removeConfirm")}
                   busy={busy}
                   onConfirm={async () => {
                     // 消した一歩のボタンは無くなるので、カードの見出しへフォーカスを戻す。
@@ -538,7 +271,8 @@ function HypothesisCard({
 }) {
   const t = useTranslations("app.followThrough.hypothesis");
   const locale = useLocale() === "en" ? "en" : "ja";
-  const { draft, dirty, stale, setDraft, reset } = useDraft(hypothesis);
+  const { draft, dirty, stale, setDraft, reset } =
+    useFollowThroughDraft(hypothesis);
   const suggestion = draftHypothesis(source);
   const canDraft = HYPOTHESIS_FIELDS.some(
     (key) => !draft[key].trim() && suggestion[key],
@@ -610,7 +344,7 @@ function TestCardForm({
   onSave: (card: TestCard) => void;
 }) {
   const t = useTranslations("app.followThrough.testCard");
-  const { draft, dirty, stale, setDraft, reset } = useDraft(card);
+  const { draft, dirty, stale, setDraft, reset } = useFollowThroughDraft(card);
   const name = useId();
   return (
     <Card title={t("title")} description={t("description")}>
@@ -677,7 +411,7 @@ function LearningCardForm({
   onSave: (card: LearningCard) => void;
 }) {
   const t = useTranslations("app.followThrough.learning");
-  const { draft, dirty, stale, setDraft, reset } = useDraft(card);
+  const { draft, dirty, stale, setDraft, reset } = useFollowThroughDraft(card);
   const name = useId();
   return (
     <Card title={t("title")} description={t("description")}>
@@ -751,7 +485,7 @@ function CheckInCard({
 }) {
   const t = useTranslations("app.followThrough.checkIn");
   // 日付が未保存なら既定の日を入れておく。触っていなければ書きかけとは見なさない。
-  const { draft, dirty, stale, setDraft, reset } = useDraft(
+  const { draft, dirty, stale, setDraft, reset } = useFollowThroughDraft(
     checkIn,
     (value) => ({ ...value, date: value.date ?? defaultDate }),
   );
@@ -852,6 +586,13 @@ export function OutcomeFollowThroughView({
   onStepChange,
   onDownloadIcs,
   onCopyLink,
+  onAssumptionChange,
+  onCopyToTestCard,
+  onPremortemChange,
+  onPremortemToAssumption,
+  onExperimentDrafted,
+  storyboardExportFailed,
+  onExportStoryboard,
 }: OutcomeFollowThroughViewProps) {
   const t = useTranslations("app.followThrough");
   const headingId = useId();
@@ -905,11 +646,48 @@ export function OutcomeFollowThroughView({
             feedback={feedback}
             onSave={(value) => void onSave({ section: "hypothesis", value })}
           />
+          <StoryboardCard
+            panels={data.plan.storyboard}
+            saving={saving}
+            feedback={feedback}
+            exportFailed={storyboardExportFailed}
+            onSave={(value) => void onSave({ section: "storyboard", value })}
+            onExport={onExportStoryboard}
+          />
+          <PremortemCard
+            reasons={data.plan.premortem}
+            inMap={
+              new Set(
+                data.plan.assumptions.items.flatMap((item) =>
+                  item.fromPremortem ? [item.fromPremortem] : [],
+                ),
+              )
+            }
+            saving={saving}
+            feedback={feedback}
+            onChange={onPremortemChange}
+            onToAssumption={onPremortemToAssumption}
+          />
+          <AssumptionMapCard
+            map={data.plan.assumptions}
+            saving={saving}
+            feedback={feedback}
+            onChange={onAssumptionChange}
+            onCopyToTestCard={onCopyToTestCard}
+          />
           <TestCardForm
             card={data.plan.testCard}
             saving={saving}
             feedback={feedback}
             onSave={(value) => void onSave({ section: "test-card", value })}
+          />
+          <MiniExperimentCard
+            experiment={data.plan.experiment}
+            data={data}
+            saving={saving}
+            feedback={feedback}
+            onSave={(value) => void onSave({ section: "experiment", value })}
+            onDrafted={onExperimentDrafted}
           />
           <LearningCardForm
             card={data.plan.learning}
