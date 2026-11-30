@@ -39,6 +39,15 @@ const preview: Preview = {
     },
   },
   async beforeEach({ parameters }) {
+    if (parameters.outcomeFollowThrough) {
+      const { worker, startMockWorker } = await import("../app/mocks/browser");
+      const { createOutcomeFollowThroughHandlers } = await import(
+        "../app/mocks/outcome-follow-through"
+      );
+      await startMockWorker({ onUnhandledFrame: "bypass", quiet: true });
+      worker.use(...createOutcomeFollowThroughHandlers());
+      return () => worker.resetHandlers();
+    }
     if (parameters.outcomeReflection) {
       const { worker, startMockWorker } = await import("../app/mocks/browser");
       const { createOutcomeReflectionHandlers } = await import(

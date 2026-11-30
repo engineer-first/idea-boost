@@ -521,6 +521,97 @@
     "retention": "完了したルームは、ホームの「過去の成果を見る」から見返せます。保存期限は完了から180日間です。",
     "feedback": "フィードバック"
   },
+  "followThrough": {
+    "title": "次の一歩",
+    "lead": "決めたことを、来週の行動にします。誰が・いつ・何をするかまで書くと続けやすくなります。",
+    "loading": "次の一歩を読み込み中…",
+    "loadError": "次の一歩を読み込めませんでした。",
+    "conflict": "ほかの参加者が同じカードを先に保存しました。最新の内容を表示しています。必要なら書き直して保存してください。",
+    "saveError": "保存できませんでした。時間をおいてもう一度保存してください。",
+    "retry": "再読み込み",
+    "saving": "保存中…",
+    "saved": "保存しました",
+    "save": "保存する",
+    "sharedNote": "この成果を見られる参加者全員に見えます。成果と同じく、完了から180日で消えます。",
+    "returned": "おかえりなさい。次の一歩ごとに「やった・途中・やめた」を付けて、学びカードに分かったことを書いておきましょう。",
+    "steps": {
+      "title": "次の一歩カード",
+      "empty": "次の一歩はまだ決まっていません。1 つだけでも「誰が・いつ・何をするか」を決めておくと、あとで見返せます。",
+      "owner": "誰が",
+      "ownerPlaceholder": "例：山田",
+      "action": "何をする",
+      "actionPlaceholder": "例：同じ学部の 5 人に、最近空きコマをどう過ごしたか聞く",
+      "due": "いつ",
+      "add": "一歩を足す",
+      "remove": "「{action}」を消す",
+      "full": "次の一歩は {max} 件までです。",
+      "statusLabel": "「{action}」の進み具合",
+      "intention": "{date}になったら、{owner}さんが{action}",
+      "intentionNoDate": "{owner}さんが{action}（日付を決めると続けやすくなります）",
+      "status": {
+        "planned": "まだ",
+        "doing": "途中",
+        "done": "やった",
+        "dropped": "やめた"
+      }
+    },
+    "hypothesis": {
+      "title": "仮説の一文",
+      "description": "決めた案が、なぜ選ばれるのかを一文にします。空いた所は話し合って埋めましょう。",
+      "who": "誰の",
+      "problem": "どんな課題を",
+      "method": "どんな方法で",
+      "alternative": "今は何で済ませているか（代わりの手段）",
+      "difference": "違い（なぜ選ばれるか）",
+      "draft": "決めた内容から下書きを入れる",
+      "draftNote": "決めた課題と案を空いている欄に入れます。誰・代わりの手段・違いは自分たちで書きます。",
+      "preview": "できた一文"
+    },
+    "testCard": {
+      "title": "テストカード",
+      "description": "仮説のうち、外れていたら一番困る前提を 1 つ選び、小さく確かめます。",
+      "assumption": "一番危うい前提",
+      "assumptionPlaceholder": "例：学生は空きコマに一緒に勉強する相手を探している",
+      "method": "試し方",
+      "methods": {
+        "interview-five": "5 人に聞く",
+        "landing-page": "申込みページだけ作る",
+        "concierge": "人の手で代わりにやってみる",
+        "paper-prototype": "紙の模型",
+        "other": "その他"
+      },
+      "measure": "測るもの",
+      "measurePlaceholder": "例：最近、相手が見つからず困った話が出た人数",
+      "threshold": "合格ライン",
+      "thresholdPlaceholder": "例：5 人中 3 人"
+    },
+    "learning": {
+      "title": "学びカード",
+      "description": "試した後に書きます。思ったことと、実際に見たことを分けておきます。",
+      "observation": "観察（実際に見たこと・聞いたこと）",
+      "insight": "学び（そこから分かったこと）",
+      "decision": "次の判断",
+      "decisions": {
+        "continue": "続ける",
+        "change": "変える",
+        "stop": "やめる"
+      }
+    },
+    "checkIn": {
+      "title": "1 週間後チェックイン",
+      "description": "見返す日を決めて、カレンダーに入れておきます。その日にこの画面へ戻り、次の一歩の進み具合と学びを書きます。",
+      "date": "見返す日",
+      "ics": "カレンダーに入れる（.ics）",
+      "copyLink": "戻るリンクをコピー",
+      "copied": "戻るリンクをコピーしました。",
+      "copyFailed": "コピーできませんでした。下のリンクを選んでコピーしてください。",
+      "link": "この成果に戻るリンク",
+      "icsTitle": "Idea Boost：次の一歩を見返す",
+      "icsDescription": "決めた次の一歩を、やった・途中・やめた で振り返り、学びカードを書きます。",
+      "spreadTo": "この作品を誰に広げたいか",
+      "spreadToPlaceholder": "例：同じ学部の 1 年生、学生課の人"
+    }
+  },
   "shareCard": {
     "title": "共有カードを作る",
     "items": "カードに載せる内容",

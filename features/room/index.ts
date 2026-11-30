@@ -3,10 +3,12 @@
 // ページ（app/rooms/[id]/**）へ公開する。view・reducer・通知などの内部実装は
 // feature 内に閉じる。
 
+export { OutcomeFollowThrough } from "./containers/outcome-follow-through";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { RoomOutcomeView } from "./molecules/room-outcome-view";
+export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

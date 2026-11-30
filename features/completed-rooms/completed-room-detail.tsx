@@ -14,7 +14,7 @@ import {
   type CompletedSceneKind,
 } from "@/contracts/completed-rooms";
 import { submitFeedback, useFeedback } from "@/features/feedback";
-import { OutcomeReflection } from "@/features/room";
+import { OutcomeFollowThrough, OutcomeReflection } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
 import {
   COMPLETED_ROOMS_IDENTITY_ERROR,
@@ -125,6 +125,9 @@ export function CompletedRoomDetail({
   }, [roomId, selected, expanded, room, retry]);
   return (
     <CompletedRoomDetailView
+      followThrough={
+        room ? <OutcomeFollowThrough key={roomId} roomId={roomId} /> : undefined
+      }
       reflection={
         room && aiFeatures ? (
           <OutcomeReflection key={roomId} roomId={roomId} />

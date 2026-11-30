@@ -49,6 +49,7 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
+import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
   RoomSharingReactionControls,
@@ -847,6 +848,11 @@ export function RoomBoard({
       messageRef={sharingReactionMessageRef}
     >
       <RoomBoardView
+        outcomeFollowThrough={
+          roomState.outcomePublished ? (
+            <OutcomeFollowThrough key={roomId} roomId={roomId} />
+          ) : undefined
+        }
         outcomeReflection={
           roomState.outcomePublished && aiFeatures ? (
             <OutcomeReflection key={roomId} roomId={roomId} />

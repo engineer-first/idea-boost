@@ -195,6 +195,8 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
 
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
+  /** 決めた後の「次の一歩」。成果画面の決定内容の下に置く。 */
+  outcomeFollowThrough?: ReactNode;
   sharingReactionDisplay?: ReactNode;
   reactionControls?: (disabled: boolean) => ReactNode;
   feedback?: FeedbackControls;
@@ -342,6 +344,7 @@ type VoteStampPointer = {
 
 export function RoomBoardView({
   outcomeReflection,
+  outcomeFollowThrough,
   sharingReactionDisplay,
   reactionControls,
   feedback,
@@ -1939,6 +1942,7 @@ export function RoomBoardView({
       <>
         <RoomOutcomeView
           reflection={outcomeReflection}
+          followThrough={outcomeFollowThrough}
           onOpenFeedback={feedback ? () => feedback.open("app") : undefined}
           feedbackButtonRef={feedbackButtonRef}
           onExportSuccess={feedback?.schedulePrompt}

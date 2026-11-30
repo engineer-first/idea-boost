@@ -45,6 +45,7 @@ const ALL_TABLES = [
   "note_vote_stickers",
   "note_votes",
   "notes",
+  "outcome_follow_through",
   "outcome_reflections",
   "pending_phase_transition",
   "phase_progress_ready",

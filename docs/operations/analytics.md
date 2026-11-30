@@ -25,11 +25,26 @@
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | 画面の閲覧・離脱（`$pageview` / `$pageleave`）                       | クリックの自動収集・画面録画・ヒートマップ・アンケート・Web Vitals・例外（すべて無効） |
 | 成果画面の「AI で続ける」で押した目的と行き先（`ai_handoff_opened`） | 外部 AI に渡した依頼文・決定内容・付箋の本文                                           |
+| 成果画面の「次の一歩」で保存した欄・カレンダーに入れた・戻った       | 次の一歩・仮説・テストカード・学びカードに書いた文、担当の名前、日付                   |
 | 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換）     | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ                    |
 | 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など       | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする）              |
 | ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目）     | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文         |
 
 カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
+
+成果画面の「次の一歩」で、出して終わりにならずに続いたかを見るイベント：
+
+| イベント              | いつ                                                 | 値                      |
+| --------------------- | ---------------------------------------------------- | ----------------------- |
+| `next_step_saved`     | 次の一歩カードを保存した（足す・進み具合・消す）     | `section`：`steps`      |
+| `hypothesis_saved`    | 仮説の一文を保存した                                 | `section`：`hypothesis` |
+| `test_card_saved`     | テストカードを保存した                               | `section`：`test-card`  |
+| `learning_card_saved` | 学びカードを保存した                                 | `section`：`learning`   |
+| `check_in_saved`      | チェックインの日付・広げたい相手を保存した           | `section`：`check-in`   |
+| `check_in_scheduled`  | カレンダー（.ics）を保存した・戻るリンクをコピーした | `via`：`ics`・`link`    |
+| `check_in_returned`   | .ics やコピーしたリンク（`?checkin=1`）から戻った    | なし                    |
+
+戻ってきた印の `checkin=1` は、読んだらすぐアドレスから外す（画面閲覧のパスにはもともとクエリを送らない）。
 
 Do Not Track を有効にしているブラウザからは送らない。匿名の識別子は cookie ではなく localStorage に置く。実装は `lib/analytics/`、送る直前の整形は `sanitizeAnalyticsProperties`。
 

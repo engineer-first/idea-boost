@@ -1,6 +1,10 @@
 import type { AppLocale } from "../../contracts/app-locale";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
 import type {
+  FollowThroughResponse,
+  FollowThroughUpdate,
+} from "../../contracts/outcome-follow-through";
+import type {
   ReflectionRequest,
   ReflectionResponse,
 } from "../../contracts/outcome-reflection";
@@ -19,6 +23,10 @@ import { SessionExpiresAtSchema } from "../../contracts/session";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
+import {
+  FollowThroughConflict,
+  OutcomeFollowThroughStorage,
+} from "./outcome-follow-through";
 import {
   generateReflection,
   OutcomeReflectionStorage,
@@ -237,6 +245,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
 
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
+  private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly broadcaster: RoomBroadcaster;
   private readonly outcomes: SharedOutcomeStorage;
   private readonly history: ProgressHistoryStorage;
@@ -274,6 +283,7 @@ export class RoomDO extends DurableObject {
       settings.operatorOutcomeAccess,
     );
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
+    this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.reflection = new OutcomeReflectionStorage(
       ctx,
       this.completed,
@@ -1180,6 +1190,31 @@ export class RoomDO extends DurableObject {
     locale: AppLocale = "ja",
   ): Promise<ReflectionResponse | null> {
     return this.reflection.readOrGenerate(userId, request, locale);
+  }
+
+  async getOutcomeFollowThrough(
+    userId: string,
+  ): Promise<FollowThroughResponse | null> {
+    return this.followThrough.get(userId);
+  }
+
+  /** 版が古いときは conflict と最新を返す（RPC で例外の型が失われるため値で返す）。 */
+  async updateOutcomeFollowThrough(
+    userId: string,
+    update: FollowThroughUpdate,
+  ): Promise<
+    | { kind: "saved"; value: FollowThroughResponse }
+    | { kind: "conflict"; latest: FollowThroughResponse }
+    | null
+  > {
+    try {
+      const value = this.followThrough.update(userId, update);
+      return value ? { kind: "saved", value } : null;
+    } catch (cause) {
+      if (cause instanceof FollowThroughConflict)
+        return { kind: "conflict", latest: cause.latest };
+      throw cause;
+    }
   }
 
   async getCompletedBoard(

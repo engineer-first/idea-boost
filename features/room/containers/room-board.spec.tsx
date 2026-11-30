@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 
 const noteCommitProbe = vi.hoisted(() => ({
@@ -4738,7 +4739,9 @@ describe("成果を残したあとの AI", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+      withFollowThroughFetch(
+        vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+      ),
     );
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -4768,7 +4771,9 @@ describe("成果を残したあとの AI", () => {
         expect(
           screen.queryByRole("region", { name: "採用案を次に進める" }),
         ).not.toBeInTheDocument();
-        expect(screen.getByText("次に試すこと")).toBeInTheDocument();
+        expect(
+          await screen.findByRole("region", { name: "次の一歩" }),
+        ).toBeInTheDocument();
       }
     },
   );

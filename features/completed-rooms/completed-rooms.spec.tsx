@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeedbackInputSchema } from "@/contracts/feedback";
+import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { submitFeedback } from "@/features/feedback";
 import { CompletedRoomDetail } from "./completed-room-detail";
 import { CompletedRooms } from "./completed-rooms";
@@ -41,7 +42,11 @@ describe("本人の完了ルーム", () => {
   it("閲覧対象と成果の保存期限を分けて案内する", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+      withFollowThroughFetch(
+        vi
+          .fn()
+          .mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+      ),
     );
     render(<CompletedRooms />);
     await screen.findByText("過去の成果はまだありません。");
@@ -61,7 +66,7 @@ describe("本人の完了ルーム", () => {
       .fn()
       .mockResolvedValueOnce(Response.json({ rooms: [], nextCursor: null }))
       .mockReturnValueOnce(indexed);
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRooms />);
     await screen.findByText("過去の成果はまだありません。");
     fireEvent.click(screen.getByRole("button", { name: "最新の一覧を取得" }));
@@ -91,7 +96,7 @@ describe("本人の完了ルーム", () => {
       .mockResolvedValueOnce(
         Response.json({ rooms: [detail], nextCursor: null }),
       );
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRooms />);
     const more = await screen.findByRole("button", {
       name: "次のルームを表示",
@@ -135,7 +140,7 @@ describe("本人の完了ルーム", () => {
       .mockResolvedValueOnce(
         Response.json({ rooms: [second], nextCursor: null }),
       );
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRooms />);
     await screen.findByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "次のルームを表示" }));
@@ -160,7 +165,7 @@ describe("本人の完了ルーム", () => {
           Response.json({ rooms: [detail], nextCursor: null }),
         )
         .mockResolvedValueOnce(Response.json({}, { status }));
-      vi.stubGlobal("fetch", fetcher);
+      vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
       render(<CompletedRooms />);
       await screen.findByText("採用の全文");
       fireEvent.click(screen.getByRole("button", { name: "最新の一覧を取得" }));
@@ -181,7 +186,7 @@ describe("本人の完了ルーム", () => {
       .fn()
       .mockReturnValueOnce(old)
       .mockResolvedValueOnce(Response.json({ rooms: [], nextCursor: null }));
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     const first = render(<CompletedRooms />);
     first.unmount();
     expect(fetcher.mock.calls[0][1].signal.aborted).toBe(true);
@@ -212,7 +217,7 @@ describe("本人の完了ルーム", () => {
           nextCursor: null,
         }),
       );
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRooms />);
     expect(screen.getByRole("status")).toHaveTextContent("読み込み");
     await screen.findByRole("alert");
@@ -240,7 +245,7 @@ describe("本人の完了ルーム", () => {
           board: null,
         }),
       );
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
     await screen.findByText("採用の全文");
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
@@ -278,7 +283,7 @@ describe("本人の完了ルーム", () => {
       .mockResolvedValueOnce(
         Response.json({ error: "not found" }, { status: 404 }),
       );
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
     await screen.findByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
@@ -296,7 +301,9 @@ describe("本人の完了ルーム", () => {
 it("正常な0件では再取得エラーを出さない", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+    withFollowThroughFetch(
+      vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+    ),
   );
   render(<CompletedRooms />);
   await screen.findByText("過去の成果はまだありません。");
@@ -322,7 +329,7 @@ it("反映待ちから同じ場面を再取得して正常な0枚を表示する
         },
       }),
     );
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
   await screen.findByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
@@ -346,7 +353,7 @@ it("場面の通信エラーを記録欠落と断定せず、再取得できる"
         board: null,
       }),
     );
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
   await screen.findByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
@@ -362,7 +369,10 @@ describe("read-only成果から感想へ", () => {
       ok: true,
       id: "019a01f4-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(detail)));
+    vi.stubGlobal(
+      "fetch",
+      withFollowThroughFetch(vi.fn().mockResolvedValue(Response.json(detail))),
+    );
     render(<CompletedRoomDetail roomId={roomId} />);
     await screen.findByText("採用の全文");
     const entry = screen.getByRole("button", { name: "フィードバック" });
@@ -402,7 +412,10 @@ describe("read-only成果から感想へ", () => {
           resolve = done;
         }),
       );
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(detail)));
+    vi.stubGlobal(
+      "fetch",
+      withFollowThroughFetch(vi.fn().mockResolvedValue(Response.json(detail))),
+    );
     const copy = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
     render(<CompletedRoomDetail roomId={roomId} />);
@@ -457,7 +470,9 @@ describe("read-only成果から感想へ", () => {
 it("一覧の401では同じブラウザの案内を表示しログインを要求しない", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(Response.json({}, { status: 401 })),
+    withFollowThroughFetch(
+      vi.fn().mockResolvedValue(Response.json({}, { status: 401 })),
+    ),
   );
   render(<CompletedRooms />);
   const alert = await screen.findByRole("alert");
@@ -470,7 +485,9 @@ it("一覧の401では同じブラウザの案内を表示しログインを要�
 it("一覧コンテナは成果の操作より下へ任意の連携スロットを渡す", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+    withFollowThroughFetch(
+      vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
+    ),
   );
   render(<CompletedRooms accountLink={<aside>連携の補助領域</aside>} />);
   const content = await screen.findByText("過去の成果はまだありません。");
@@ -481,7 +498,10 @@ it("一覧コンテナは成果の操作より下へ任意の連携スロット�
 });
 
 it("詳細コンテナは成果の内容より下へ任意の連携スロットを渡す", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(detail)));
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(vi.fn().mockResolvedValue(Response.json(detail))),
+  );
   render(
     <CompletedRoomDetail
       roomId={roomId}
