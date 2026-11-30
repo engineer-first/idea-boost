@@ -13,6 +13,7 @@ it("管理用の画面へのリンクを並べ、今いる画面を示す", () =
     "/feedback",
     "/admin/access",
     "/admin/audit",
+    "/admin/deletions",
   ]);
   expect(screen.getByRole("link", { name: "閲覧の記録" })).toHaveAttribute(
     "aria-current",

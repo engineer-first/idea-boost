@@ -20,7 +20,12 @@ import {
 } from "./admin-content";
 import { AdminOverviewView } from "./admin-overview-view";
 
-export function AdminOverview(): ReactElement {
+export function AdminOverview({
+  retentionDays = 180,
+}: {
+  // 成果の保存日数（OUTCOME_RETENTION_DAYS）。0 は完了から24時間。
+  retentionDays?: number;
+}): ReactElement {
   const [period, setPeriod] = useState<AdminPeriod>(() =>
     presetPeriod(DEFAULT_PERIOD_DAYS, Date.now()),
   );
@@ -125,6 +130,7 @@ export function AdminOverview(): ReactElement {
       }}
       onRetry={() => void load(period)}
       onExport={(format) => void exportOutcomes(format)}
+      retentionDays={retentionDays}
     />
   );
 }

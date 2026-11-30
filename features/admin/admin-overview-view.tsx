@@ -32,6 +32,8 @@ export type AdminOverviewViewProps = {
   onCustomPeriod: (period: AdminPeriod) => void;
   onRetry: () => void;
   onExport: (format: AdminExportFormat) => void;
+  // 成果の保存日数（OUTCOME_RETENTION_DAYS）。0 は完了から24時間。
+  retentionDays: number;
 };
 
 export function AdminOverviewView({
@@ -46,6 +48,7 @@ export function AdminOverviewView({
   onCustomPeriod,
   onRetry,
   onExport,
+  retentionDays,
 }: AdminOverviewViewProps): ReactElement {
   const usage = overview?.usage ?? null;
   const feedback = overview?.feedback ?? null;
@@ -68,6 +71,7 @@ export function AdminOverviewView({
           disabled={loading}
           onPreset={onPreset}
           onCustomPeriod={onCustomPeriod}
+          retentionDays={retentionDays}
         />
 
         {loading && (
@@ -211,12 +215,14 @@ function PeriodPicker({
   disabled,
   onPreset,
   onCustomPeriod,
+  retentionDays,
 }: {
   period: AdminPeriod;
   preset: number | null;
   disabled: boolean;
   onPreset: (days: number) => void;
   onCustomPeriod: (period: AdminPeriod) => void;
+  retentionDays: number;
 }): ReactElement {
   const id = useId();
   const [draft, setDraft] = useState(period);
@@ -304,7 +310,9 @@ function PeriodPicker({
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        最終利用日（日本時間）で数えます。成果は180日で消えるため、それより前のルームは数えられません。
+        最終利用日（日本時間）で数えます。成果は
+        {retentionDays === 0 ? "完了から24時間" : `${retentionDays}日`}
+        で消えるため、それより前のルームは数えられません。
       </p>
     </section>
   );

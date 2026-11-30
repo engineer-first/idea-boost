@@ -1,7 +1,9 @@
 import { PERMISSIONS } from "../contracts/access";
+import { readAccessControls } from "../contracts/access-controls";
 import {
   ADMIN_EXPIRING_SOON_DAYS,
   ADMIN_EXPORT_LIMIT,
+  type AdminContext,
   type AdminExportFormat,
   AdminExportQuerySchema,
   type AdminFeedbackSummary,
@@ -10,6 +12,11 @@ import {
   AdminPeriodSchema,
   type AdminUsage,
 } from "../contracts/admin-overview";
+import {
+  type DataDeletionList,
+  DataDeletionQuerySchema,
+  type DataDeletionRecord,
+} from "../contracts/data-deletion";
 import { readDeploymentSettings } from "../contracts/deployment-settings";
 import { FEEDBACK_KINDS, FeedbackKindSchema } from "../contracts/feedback";
 import { OPERATOR_AUDIT_ACTIONS } from "../contracts/operator-audit";
@@ -59,14 +66,11 @@ export async function handleAdminOverview(
     Object.fromEntries(new URL(request.url).searchParams),
   );
   if (!period.success) return json({ error: "期間を確認してください。" }, 400);
-  const [readSharedOutcomes, readFeedback, manageAccess] = await Promise.all([
-    hasPermission(env.DB, userId, PERMISSIONS.readSharedOutcomes),
-    hasPermission(env.DB, userId, PERMISSIONS.readFeedback),
-    hasPermission(env.DB, userId, PERMISSIONS.manageSharedOutcomesAccess),
-  ]);
+  const permissions = await readPermissions(env.DB, userId);
+  const { readSharedOutcomes, readFeedback } = permissions;
   const range = periodRange(period.data);
   const body: AdminOverview = {
-    permissions: { readSharedOutcomes, readFeedback, manageAccess },
+    permissions,
     outcomeContent: readDeploymentSettings(env).operatorOutcomeAccess,
     usage: readSharedOutcomes ? await readUsage(env.DB, range, now) : null,
     feedback: readFeedback
@@ -355,4 +359,63 @@ export function outcomesToMarkdown(
     });
   }
   return `${lines.join("\n").trimEnd()}\n`;
+}
+
+async function readPermissions(
+  db: D1Database,
+  userId: string,
+): Promise<AdminContext["permissions"]> {
+  const [readSharedOutcomes, readFeedback, manageAccess] = await Promise.all([
+    hasPermission(db, userId, PERMISSIONS.readSharedOutcomes),
+    hasPermission(db, userId, PERMISSIONS.readFeedback),
+    hasPermission(db, userId, PERMISSIONS.manageSharedOutcomesAccess),
+  ]);
+  return { readSharedOutcomes, readFeedback, manageAccess };
+}
+
+// GET /api/admin/context — 管理画面が表示を出し分けるための、本人の権限と環境の設定。
+export async function handleAdminContext(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<Response> {
+  if (request.method !== "GET")
+    return json({ error: "読み取り専用です。" }, 405);
+  const body: AdminContext = {
+    permissions: await readPermissions(env.DB, userId),
+    outcomeContent: readDeploymentSettings(env).operatorOutcomeAccess,
+    retentionDays: readAccessControls(env).outcomeRetentionDays,
+  };
+  return json(body);
+}
+
+const DELETION_PAGE_SIZE = 50;
+
+// GET /api/admin/deletions — 削除の記録。本文・参加者は元から持たない。
+// 管理者資格（shared_outcomes:manage_access）の確認は api-worker が行う。
+export async function handleDataDeletions(
+  request: Request,
+  env: ApiWorkerEnv,
+): Promise<Response> {
+  if (request.method !== "GET")
+    return json({ error: "読み取り専用です。" }, 405);
+  const query = DataDeletionQuerySchema.safeParse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  );
+  if (!query.success) return json({ error: "取得位置が不正です。" }, 400);
+  const cursor = query.data.cursor ?? null;
+  const rows = await env.DB.prepare(
+    "SELECT d.id, d.room_id AS roomId, d.target, d.cause, d.requested_by AS requestedBy, u.email AS requestedByEmail, d.deleted_at AS deletedAt FROM data_deletion_records d LEFT JOIN users u ON u.id = d.requested_by WHERE (?1 IS NULL OR d.id < ?1) ORDER BY d.id DESC LIMIT ?2",
+  )
+    .bind(cursor, DELETION_PAGE_SIZE + 1)
+    .all<DataDeletionRecord>();
+  const records = rows.results.slice(0, DELETION_PAGE_SIZE);
+  const body: DataDeletionList = {
+    records,
+    nextCursor:
+      rows.results.length > DELETION_PAGE_SIZE
+        ? (records.at(-1)?.id ?? null)
+        : null,
+  };
+  return json(body);
 }

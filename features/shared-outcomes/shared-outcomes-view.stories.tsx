@@ -134,3 +134,14 @@ export const DetailUnavailable: Story = {
 export const UnrecordedParticipants: Story = {
   args: { detail: buildSharedOutcome({ participantCount: null }) },
 };
+export const DetailWithDeletion: Story = {
+  args: {
+    detail: record,
+    history: historyArgs,
+    retentionDays: 30,
+    deletion: { deleting: false, error: null, onDelete: fn(), onCancel: fn() },
+  },
+};
+export const Deleted: Story = {
+  args: { deleteMessage: "ルームのデータを削除しました。" },
+};

@@ -230,4 +230,16 @@ describe("成果の書き出し", () => {
       await screen.findByRole("button", { name: "CSV で書き出す" }),
     ).toBeDisabled();
   });
+
+  it("期間の説明は、この環境の成果の保存期間に合わせる", async () => {
+    serveOverview();
+    const { rerender } = render(<AdminOverview retentionDays={30} />);
+    expect(
+      await screen.findByText(/成果は30日で消えるため/),
+    ).toBeInTheDocument();
+    rerender(<AdminOverview retentionDays={0} />);
+    expect(
+      screen.getByText(/成果は完了から24時間で消えるため/),
+    ).toBeInTheDocument();
+  });
 });
