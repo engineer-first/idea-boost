@@ -180,12 +180,79 @@ const TOC = [
   ["sources", "出典"],
 ] as const;
 
-export function SecurityView({
-  operator = SITE_OPERATOR,
-}: {
+export type SecurityViewProps = {
   // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
   operator?: SiteOperator;
-}) {
+  // 専用環境の設定（contracts/deployment-settings.ts）。本文は共用の環境の説明のため、
+  // ideaboost.dev と違う環境では冒頭でこの環境の設定を示す。
+  environment?: {
+    operatorOutcomeAccess: boolean;
+    aiFeatures: boolean;
+    allowedEmailDomains: readonly string[] | null;
+  };
+};
+
+/** 共用の環境と違う専用環境で、本文との違いを冒頭で示す。 */
+function DedicatedEnvironmentNotice({
+  operator,
+  environment,
+}: Required<SecurityViewProps>) {
+  const items = [
+    environment.operatorOutcomeAccess
+      ? null
+      : "運営者向けに共有成果と進行の記録の本文を保存せず、運営者の閲覧機能はありません（下の「運営者が見られる範囲」は当てはまりません）。",
+    environment.aiFeatures
+      ? null
+      : "AI のボタンを出さず、AI を使いません（下の「AI の使い方」は当てはまりません）。",
+    environment.allowedEmailDomains === null
+      ? null
+      : `ログインできるのは ${environment.allowedEmailDomains.join("・") || "（なし）"} の Google Workspace のアカウントだけで、ゲストは使えません。`,
+  ].filter((item): item is string => item !== null);
+  return (
+    <aside
+      aria-label="この環境の設定"
+      className="space-y-2 rounded-lg border border-line-strong bg-muted p-4 text-sm leading-relaxed"
+    >
+      <p className="font-semibold">この環境は{operator.name}の専用環境です。</p>
+      <p>
+        このページの本文は、共用の環境（ideaboost.dev）の説明です。この環境の設定は次のとおりです。
+      </p>
+      {items.length > 0 ? (
+        <ul className="list-disc space-y-1 pl-6">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>運営者の閲覧・AI・ログインの設定は、共用の環境と同じです。</p>
+      )}
+    </aside>
+  );
+}
+
+const SHARED_ENVIRONMENT = {
+  operatorOutcomeAccess: true,
+  aiFeatures: true,
+  allowedEmailDomains: null,
+} as const;
+
+function isSharedEnvironment({
+  operator,
+  environment,
+}: Required<SecurityViewProps>): boolean {
+  return (
+    operator.name === SITE_OPERATOR.name &&
+    operator.contactUrl === SITE_OPERATOR.contactUrl &&
+    environment.operatorOutcomeAccess &&
+    environment.aiFeatures &&
+    environment.allowedEmailDomains === null
+  );
+}
+
+export function SecurityView({
+  operator = SITE_OPERATOR,
+  environment = SHARED_ENVIRONMENT,
+}: SecurityViewProps) {
   const contactLink = (
     <a
       href={operator.contactUrl}
@@ -210,6 +277,12 @@ export function SecurityView({
             更新日：{formatDate(SECURITY_UPDATED_AT)}　運営者：
             {operator.name}
           </p>
+          {isSharedEnvironment({ operator, environment }) ? null : (
+            <DedicatedEnvironmentNotice
+              operator={operator}
+              environment={environment}
+            />
+          )}
           <nav aria-label="目次" className="print:hidden">
             <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {TOC.map(([id, label]) => (
@@ -448,7 +521,7 @@ export function SecurityView({
           <ul className="list-disc space-y-2 pl-6 leading-relaxed">
             <li>
               ルームには、招待コード（6文字）か招待 URL を知っている人が、Google
-              ログインか名前だけのゲストで入れます。招待コードは推測されにくい乱数で作り、試せる回数はアカウントごとに1分30回までです。
+              ログインか名前だけのゲストで入れます。招待コードは推測されにくい乱数で作り、総当たりを遅くするため、試せる回数をアカウントごとにおよそ1分30回に抑えています（目安で、厳密な上限ではありません）。
             </li>
             <li>
               ルームの中の操作とリアルタイムの同期は、そのルームの参加者だけができます。
@@ -481,7 +554,7 @@ export function SecurityView({
             ただし、障害の対応などのため、運営者の Cloudflare
             アカウントの管理者は、保存したデータ（ルームの中身・ログインの情報・意見を含む）に
             Cloudflare
-            の管理機能から直接触れられます。上の除外は、アプリの閲覧機能の範囲です。運営者がアプリの閲覧機能で共有成果・意見を見たときと、閲覧の権限を付け外ししたときは、だれが・いつ・どのルームかを記録し、1年残します。
+            の管理機能から直接触れられます。上の除外は、アプリの閲覧機能の範囲です。運営者がアプリの閲覧機能で共有成果・進行の記録・意見を見たときと、閲覧の権限を付け外ししたときは、だれが・いつ・どのルームかを記録し、1年残します。
           </P>
         </Section>
 
@@ -558,7 +631,10 @@ export function SecurityView({
                           {row.answer}
                         </td>
                         <td className="min-w-56">
-                          {row.detail.replace("{operator}", operator.name)}
+                          {row.detail.replace(
+                            "{operator}",
+                            () => operator.name,
+                          )}
                         </td>
                       </tr>
                     ),

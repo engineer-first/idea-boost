@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { SITE_ORIGIN } from "@/features/landing";
-import { getSiteOperator } from "../site-operator";
+import { getSiteOperator, SITE_ORIGIN } from "@/features/landing";
 import { TermsView } from "./terms-view";
 
 // 運営者名と窓口は専用環境の実行時の vars で決まるため、毎回描く。

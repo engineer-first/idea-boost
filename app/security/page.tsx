@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { SITE_ORIGIN, serializeStructuredData } from "@/features/landing";
-import { getSiteOperator } from "../site-operator";
+import {
+  getSiteOperator,
+  SITE_ORIGIN,
+  serializeStructuredData,
+} from "@/features/landing";
+import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { SECURITY_FAQ } from "./security-content";
 import { SecurityView } from "./security-view";
 
@@ -44,7 +48,10 @@ export default function SecurityPage() {
           __html: serializeStructuredData(structuredData),
         }}
       />
-      <SecurityView operator={getSiteOperator()} />
+      <SecurityView
+        operator={getSiteOperator()}
+        environment={getDeploymentSettings()}
+      />
     </>
   );
 }

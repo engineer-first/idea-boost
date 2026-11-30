@@ -19,6 +19,7 @@ export {
 } from "./logic/landing-metadata";
 export { serializeStructuredData } from "./logic/landing-structured-data";
 export {
+  getSiteOperator,
   readSiteOperator,
   SITE_OPERATOR,
   type SiteOperator,

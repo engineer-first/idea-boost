@@ -135,7 +135,7 @@ export const ENTERPRISE_OPTIONS: readonly {
     title: "専用環境で、AI を使わない設定",
     status: "dedicated",
     detail:
-      "専用環境の設定（AI_FEATURES）で、成果画面に AI のボタンを出さず、サーバーからも AI を呼びません。共用の環境でも、AI はボタンを押したときだけ使います。",
+      "専用環境の設定（AI_FEATURES）で、成果画面と過去の成果に AI のボタンを出さず、サーバーからも AI を呼びません。共用の環境でも、AI はボタンを押したときだけ使います。",
   },
   {
     title: "専用環境で、社内のメールアドレスのドメインだけ参加できる設定",
@@ -291,7 +291,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
     question: "クラウドサービスを提供する事業者は信頼できる事業者ですか？",
     answer: "一部対応",
     detail:
-      "運営者は {operator}です。運営者は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、発表は政府向けの「Cloudflare for Government」の枠組みとして説明されており、Idea Boost が使う契約が登録の対象かは確かめていません。",
+      "運営者は{operator}です。Idea Boost の開発元（engineer-first）は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、発表は政府向けの「Cloudflare for Government」の枠組みとして説明されており、Idea Boost が使う契約が登録の対象かは確かめていません。",
   },
   {
     no: 6,
@@ -321,7 +321,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
       "クラウドサービスを適切な利用者のみが利用可能となるように管理できていますか？",
     answer: "一部対応",
     detail:
-      "ルームごとに招待コード（6文字）か招待 URL を配り、知っている人だけが入れます。招待コードを試せる回数は、アカウントごとに1分30回までです。招待コードと URL は社内の連絡手段だけで共有してください。専用環境では、社内のドメインのアカウントだけに制限できます。",
+      "ルームごとに招待コード（6文字）か招待 URL を配り、知っている人だけが入れます。総当たりを遅くするため、招待コードを試せる回数をアカウントごとにおよそ1分30回に抑えています（目安で、厳密な上限ではありません）。招待コードと URL は社内の連絡手段だけで共有してください。専用環境では、社内のドメインのアカウントだけに制限できます。",
   },
   {
     no: 9,
