@@ -78,9 +78,9 @@
         "共有ステップで参加者がリアクションを送れ、他のステップでは送れない"
       ],
       "journey": "J2",
-      "status": "unverified",
+      "status": "pass",
       "production": "unknown",
-      "evidence": ""
+      "evidence": "2026-11-30 確認（develop 0c4feb84）。1文目：workers/room/sharing.spec「共有へ入ると誰の操作も待たずに1人目の発表を予約し、予告後に計時する」「発表順の抽選に作成者も含める」、workers/room/timer-progress.spec「発表者%d本人の完了は時間途中でも交代し、最後なら共有画面に留まる」「時間切れ後も発表者以外は他人の発表を完了できない」、features/room/organisms/room-board-header.spec「共有中は発表者の「次の人へ」で即時交代し、ほかの進行ボタンを表示しない」。dev:verify を PC 幅（1280px）で Owner・Member・Viewer の3人で操作し、1-1 から進めた 1-2 で1人目（Owner）の発表が自動で始まり、残り約2分で Owner が「次の人へ」を押すと Viewer の番に替わり、発表者でない Member の「次の人へ」は押せなかった。2文目：workers/room/sharing-absence.spec「参加者は計時中でも今の発表者をパスできる」、features/room/molecules/sharing-presenter.spec「接続中の発表者は確認してからパスし、キャンセルでは送らない」「発表中の行にだけパスを出し、切断中の発表者は確認なしでパスする」「自分が発表者のときはパスを出さない」。dev:verify で、接続中の Viewer を Owner がパスすると「Viewerさんの番をパスしますか？」が出てキャンセルでは番が変わらず、Viewer の接続を切ると確認なしでパスでき Member の番になった。3文目：sharing-absence.spec「発表中の参加者を外すとパスとして記録し、次の参加者へ交代する」「発表中の参加者が自分で退出しても次の参加者へ交代する」「最後の発表者を外すと共有を完了する」、sharing.spec「最後の発表者が完了しても共有画面に留まり、次の操作を選べる」、room-board-header.spec「共有完了後は参加者全員が完了から次工程へ進める」、完了の後に 1-3 へ進むところは workers/room/full-sprint.spec「ロビー開始から全14工程・成果公開・完了ルーム参照まで2人のWS操作だけで完走し主要不変条件を満たす」（発表者本人の完了で共有が終わり、続く phase:next で 1-2 から 1-3 へ進む）。sprint-flow の「共有の交代は発表者本人が行う」どおり、最後の完了では自動で工程を移さず、共有画面に留まって「次のステップへ」で進む（この形で満たすと判断した）。dev:verify で、1-2 の最後の Member の「次の人へ」で2人ともタイマーが消え「1-1に戻って書き足す」「次のステップへ」が出て、「次のステップへ」で 1-3 へ進んだ。2-2 では発表中の Viewer の退出で Owner の番に進み、最後の Member を Owner が「ルームから外す」と共有が完了して「次のステップへ」が出た。4文目：contracts/sharing-reactions.spec「%i-2では送信できる」「$kind $phase-$stepでは送信できない」、workers/room/sharing-reactions.spec「$phase-2 : 聞き手の $kind が発表者と本人に届き、再接続には残らない」「対象外の工程 $phase-$step からは送れない」「%i-2で古い工程からのどうして？の送信を拒否する」、features/room/containers/room-sharing-reactions.spec「選んだ種類を送信し、受信した反応をbridge経由で表示して3秒後に消す」。dev:verify で 1-2 の Owner の「いいね」が Member の画面に届き、1-1・1-3 にはリアクションの操作が無かった。本番は未確認で production は unknown。"
     },
     {
       "id": "C06",
