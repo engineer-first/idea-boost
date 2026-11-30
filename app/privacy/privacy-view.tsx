@@ -3,6 +3,11 @@ import {
   DEFAULT_OUTCOME_RETENTION_DAYS,
   type OutcomeRetentionDays,
 } from "@/contracts/access-controls";
+import {
+  ACCOUNT_DELETION_KEPT,
+  ACCOUNT_DELETION_REMOVED,
+  GUEST_AUTO_DELETION_NOTE,
+} from "@/features/auth";
 import { SITE_OPERATOR } from "@/features/landing";
 export type PrivacyViewProps = {
   // false は OPERATOR_OUTCOME_ACCESS=disabled の専用環境。運営向けの保存と閲覧を止めている。
@@ -112,8 +117,33 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">ログインの情報を保存します</h2>
           <p className="leading-relaxed">
-            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。ログインの情報は期限を決めずに保存します。削除のご相談は下の問い合わせ窓口で受け付けます。
+            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。Googleのログインの情報は、アカウントを削除するまで保存します。
           </p>
+          <p className="leading-relaxed">{GUEST_AUTO_DELETION_NOTE}</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold">いつでもアカウントを削除できます</h2>
+          <p className="leading-relaxed">
+            ログイン中のメニューの「アカウントを削除」から、アカウントとあなたに結び付いたデータを削除できます。削除は取り消せず、ほかの端末のログインも使えなくなります。
+          </p>
+          <p className="leading-relaxed">削除するもの：</p>
+          <ul className="list-disc space-y-1 pl-6 leading-relaxed">
+            {ACCOUNT_DELETION_REMOVED.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="leading-relaxed">残るもの：</p>
+          <ul className="list-disc space-y-1 pl-6 leading-relaxed">
+            {ACCOUNT_DELETION_KEPT.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <Link
+            href="/account/delete"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            アカウントを削除する
+          </Link>
         </section>
         {aiFeatures ? (
           <section className="space-y-2">

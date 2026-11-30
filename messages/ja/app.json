@@ -101,6 +101,7 @@
     "ariaWithName": "{name} ユーザーメニュー",
     "editDisplayName": "表示名を変更",
     "about": "Idea Boostについて",
+    "deleteAccount": "アカウントを削除",
     "guestSignOut": "このブラウザから本人情報を消す",
     "logout": "ログアウト"
   },

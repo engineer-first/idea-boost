@@ -55,6 +55,11 @@ import {
 } from "../contracts/session";
 import { verifyToken } from "../lib/session/token";
 import { AccountDO } from "./account/account-do";
+import {
+  handleDeleteAccount,
+  isDeletedAccount,
+  purgeInactiveGuests,
+} from "./account-deletion";
 import { handleAdminExport, handleAdminOverview } from "./admin-api";
 import { handleCompletedRooms } from "./completed-rooms-api";
 import {
@@ -622,6 +627,11 @@ export function createApiWorker(
           },
           403,
         );
+      // Cookie は署名だけで検証するため、退会後に他の端末へ残った Cookie をここで止める。
+      if (await isDeletedAccount(env.DB, session.sub))
+        return error(401, "このアカウントは削除されています。");
+      if (method === "DELETE" && pathname === "/api/me/account")
+        return handleDeleteAccount(request, env, session);
       if (method === "POST" && pathname === "/api/auth/link-google") {
         return handleLinkGoogle(request, env, session);
       }
@@ -633,6 +643,10 @@ export function createApiWorker(
         if (!identity) return error(404, "本人情報が見つかりません。");
         if (identity.email !== null || identity.google_sub !== null)
           return error(409, "本人情報が競合しています。");
+        // ゲストの自動削除は、最後に発行した時刻から数える。
+        await env.DB.prepare("UPDATE users SET session_issued_at=? WHERE id=?")
+          .bind(Date.now(), session.sub)
+          .run();
         return json({ userId: session.sub } satisfies GuestRefreshResponse);
       }
 
@@ -1036,6 +1050,9 @@ export function createApiWorker(
       env: ApiWorkerEnv,
     ): Promise<void> {
       await deleteExpiredFeedback(env.DB);
+      await purgeInactiveGuests(env).catch(() => {
+        // 対象を選べなくても、後ろの削除・後片付けは続ける。
+      });
       await deleteExpiredOperatorAudit(env.DB);
       await cleanupRoomCreations(env);
     },

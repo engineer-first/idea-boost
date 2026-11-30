@@ -34,8 +34,10 @@ async function prepare0012() {
     ...schema.results
       .filter((row) => row.type === "table" && row.name !== "users")
       .map((row) => env.DB.prepare(row.sql)),
+    // users の明示的な索引は 0013 より後の migration（0017 以降）で足したもので、
+    // 0012 時点の users には無い列を参照するため再現しない。
     ...schema.results
-      .filter((row) => row.type !== "table")
+      .filter((row) => row.type !== "table" && row.tbl_name !== "users")
       .map((row) => env.DB.prepare(row.sql)),
   ]);
   const ids = [crypto.randomUUID(), crypto.randomUUID()];

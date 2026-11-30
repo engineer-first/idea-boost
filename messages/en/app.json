@@ -101,6 +101,7 @@
     "ariaWithName": "{name} user menu",
     "editDisplayName": "Change display name",
     "about": "About Idea Boost",
+    "deleteAccount": "Delete account",
     "guestSignOut": "Remove my identity from this browser",
     "logout": "Sign out"
   },
