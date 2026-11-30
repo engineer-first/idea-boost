@@ -120,8 +120,9 @@ export function StoryboardCard({
             {t("export")}
           </Button>
         </div>
+        {/* 押せない理由は読み上げで伝える。見た目は破線で伝わるので、制約を常に書かない。 */}
         {draft.length > FOLLOW_THROUGH_PANELS_MIN && lastWritten ? (
-          <p id={removeHintId} className="text-sm text-muted-foreground">
+          <p id={removeHintId} className="sr-only">
             {t("removePanelHint")}
           </p>
         ) : null}

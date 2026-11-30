@@ -349,7 +349,8 @@ export function AssumptionMapCard({
                 <section
                   key={quadrant}
                   aria-label={t(`quadrants.${quadrant}`)}
-                  className={`min-h-28 space-y-2 rounded-lg border p-3 ${testFirst ? "border-2 border-foreground" : "border-border bg-muted/40"} ${over === quadrant ? "border-state-select bg-state-select/10" : ""} ${testFirst ? "order-first sm:order-none" : ""}`}
+                  // ドラッグ中の色は、ふだんの枠線・背景と同時に付けない（どちらが勝つかが CSS の出力順で決まるため）。
+                  className={`min-h-28 space-y-2 rounded-lg border p-3 ${testFirst ? "border-2" : ""} ${over === quadrant ? "border-state-select bg-state-select/10" : testFirst ? "border-foreground" : "border-border bg-muted/40"} ${testFirst ? "order-first sm:order-none" : ""}`}
                   {...drop(quadrant)}
                 >
                   <h4 className="text-sm font-semibold">
