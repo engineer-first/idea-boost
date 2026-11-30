@@ -629,12 +629,6 @@
       "add": "前提を足す",
       "empty": "まだ前提がありません。仮説の一文を見て「ここが外れたら失敗する」ことを 1 つ書いてみましょう。",
       "full": "前提は {max} 件までです。",
-      "importance": "重要か",
-      "importanceHigh": "重要",
-      "importanceLow": "重要でない",
-      "evidence": "根拠",
-      "evidenceStrong": "事実がある",
-      "evidenceWeak": "根拠がない",
       "placeLabel": "「{text}」の置き場所",
       "quadrants": {
         "test-first": "重要・根拠がない",
@@ -646,7 +640,6 @@
       "testFirstNote": "ここから試します",
       "markFirst": "最初に試す",
       "firstBadge": "最初に試す",
-      "unmarkFirst": "印を外す",
       "firstHint": "「重要・根拠がない」に置いた前提に、最初に試す印を付けられます。",
       "toTestCard": "テストカードに写す",
       "fromPremortem": "プレモーテムから",
@@ -656,11 +649,13 @@
       "removeDescription": "この成果を見られる参加者全員の前提マップから消え、元に戻せません。",
       "removeCancel": "消さない",
       "removeConfirm": "消す",
-      "copiedToTestCard": "テストカードの「一番危うい前提」に写しました。"
+      "copiedToTestCard": "テストカードの「一番危うい前提」に写しました。",
+      "place": "置く",
+      "placeAction": "「{text}」を選んだ枠に置く"
     },
     "premortem": {
       "title": "プレモーテム（5 分）",
-      "description": "「3 か月後、これは失敗していた。なぜ？」を、各自が思いつくだけ書きます。書いた人の名前は残りません。理由は前提マップの候補にできます。",
+      "description": "各自が思いつくだけ書きます。書いた人の名前は残りません。理由は前提マップの候補にできます。",
       "prompt": "3 か月後、これは失敗していた。なぜ？",
       "reason": "失敗した理由",
       "placeholder": "例：知らない人と勉強するのが気まずくて、誰も申し込まなかった",
@@ -677,7 +672,9 @@
       "removeTitle": "「{text}」を消しますか？",
       "removeDescription": "この成果を見られる参加者全員の一覧から消え、元に戻せません。",
       "removeCancel": "消さない",
-      "removeConfirm": "消す"
+      "removeConfirm": "消す",
+      "toAssumptionLabel": "「{text}」を前提マップに入れる",
+      "inMapLabel": "「{text}」は前提マップに入れました"
     },
     "experiment": {
       "title": "24 時間ミニ実験",
@@ -714,7 +711,8 @@
       "export": "画像で書き出す",
       "exportFailed": "画像を書き出せませんでした。もう一度お試しください。",
       "imageTitle": "ストーリーボード：{idea}",
-      "imageUntitled": "ストーリーボード"
+      "imageUntitled": "ストーリーボード",
+      "removePanelHint": "最後のコマが空のときだけ消せます。"
     }
   },
   "shareCard": {

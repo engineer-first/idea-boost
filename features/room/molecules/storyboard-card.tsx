@@ -2,6 +2,7 @@
 
 import { ImageDown, Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import {
   FOLLOW_THROUGH_PANELS_MAX,
@@ -51,6 +52,10 @@ export function StoryboardCard({
     string[]
   >([...panels], storyboardPanels);
   const empty = draft.every((panel) => panel.trim() === "");
+  // 書いたコマは黙って消さない。最後のコマが空のときだけ消せる。
+  const lastWritten = (draft.at(-1) ?? "").trim() !== "";
+  const canRemove = draft.length > FOLLOW_THROUGH_PANELS_MIN && !lastWritten;
+  const removeHintId = useId();
   return (
     <Card title={t("title")} description={t("description")}>
       <CardForm
@@ -93,10 +98,10 @@ export function StoryboardCard({
             type="button"
             variant="outline"
             className={`min-h-11 ${unavailableClass}`}
-            aria-disabled={draft.length <= FOLLOW_THROUGH_PANELS_MIN}
+            aria-disabled={!canRemove}
+            aria-describedby={lastWritten ? removeHintId : undefined}
             onClick={() => {
-              if (draft.length > FOLLOW_THROUGH_PANELS_MIN)
-                setDraft(draft.slice(0, -1));
+              if (canRemove) setDraft(draft.slice(0, -1));
             }}
           >
             <Minus aria-hidden="true" />
@@ -115,6 +120,11 @@ export function StoryboardCard({
             {t("export")}
           </Button>
         </div>
+        {draft.length > FOLLOW_THROUGH_PANELS_MIN && lastWritten ? (
+          <p id={removeHintId} className="text-sm text-muted-foreground">
+            {t("removePanelHint")}
+          </p>
+        ) : null}
         {exportFailed ? (
           <p
             role="alert"

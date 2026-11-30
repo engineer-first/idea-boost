@@ -36,3 +36,4 @@ export const Empty: Story = { args: { reasons: [], inMap: new Set() } };
 export const SaveError: Story = {
   args: { feedback: { section: "premortem", kind: "error" } },
 };
+export const Saving: Story = { args: { saving: "premortem" } };

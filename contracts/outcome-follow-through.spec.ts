@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_FOLLOW_THROUGH_PLAN,
   FOLLOW_THROUGH_ASSUMPTIONS_MAX,
+  FOLLOW_THROUGH_BODY_MAX,
   FOLLOW_THROUGH_DRAFT_MAX,
   FOLLOW_THROUGH_PANELS_MAX,
   FOLLOW_THROUGH_PREMORTEM_MAX,
   FOLLOW_THROUGH_STEPS_MAX,
+  FOLLOW_THROUGH_TEXT_MAX,
   FollowThroughResponseSchema,
   FollowThroughUpdateSchema,
   readFollowThroughPlan,
@@ -272,5 +274,63 @@ describe("前提マップ・ミニ実験・プレモーテム・ストーリー�
     expect(readFollowThroughPlan({ broken: true })).toEqual(
       EMPTY_FOLLOW_THROUGH_PLAN,
     );
+  });
+
+  it("1 つの区画だけが今の決まりに合わなくても、ほかの区画は残す", () => {
+    const plan = readFollowThroughPlan({
+      ...EMPTY_FOLLOW_THROUGH_PLAN,
+      steps: [step],
+      premortem: [{ id: "not-a-uuid", text: "" }],
+    });
+    expect(plan.steps).toEqual([step]);
+    expect(plan.premortem).toEqual([]);
+    // 返した値を書き換えても、共有の空の計画は変わらない。
+    plan.steps.push({ ...plan.steps[0] } as (typeof plan.steps)[number]);
+    expect(EMPTY_FOLLOW_THROUGH_PLAN.steps).toEqual([]);
+  });
+
+  it("各区画を上限いっぱいまで書いても、1 回の更新の本文の上限に収まる", () => {
+    // 制御文字は JSON で 6 文字に膨らむ。いちばん長くなる書き方で確かめる。
+    const long = "\u0001".repeat(FOLLOW_THROUGH_TEXT_MAX);
+    const id = () => crypto.randomUUID();
+    const values = [
+      {
+        section: "assumptions",
+        value: {
+          items: Array.from({ length: FOLLOW_THROUGH_ASSUMPTIONS_MAX }, () => ({
+            id: id(),
+            text: long,
+            importance: "high",
+            evidence: "strong",
+            fromPremortem: id(),
+          })),
+          firstId: null,
+        },
+      },
+      {
+        section: "premortem",
+        value: Array.from({ length: FOLLOW_THROUGH_PREMORTEM_MAX }, () => ({
+          id: id(),
+          text: long,
+        })),
+      },
+      {
+        section: "experiment",
+        value: {
+          method: "interview-five",
+          draft: "\u0001".repeat(FOLLOW_THROUGH_DRAFT_MAX),
+        },
+      },
+      {
+        section: "storyboard",
+        value: Array.from({ length: FOLLOW_THROUGH_PANELS_MAX }, () => long),
+      },
+    ];
+    for (const value of values) {
+      const body = JSON.stringify({ ...value, revision: 999999 });
+      expect(body.length, value.section).toBeLessThanOrEqual(
+        FOLLOW_THROUGH_BODY_MAX,
+      );
+    }
   });
 });

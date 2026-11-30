@@ -18,7 +18,7 @@ export const FOLLOW_THROUGH_DRAFT_MAX = 1200;
 export const FOLLOW_THROUGH_PANELS_MIN = 6;
 export const FOLLOW_THROUGH_PANELS_MAX = 8;
 /** 1 回の更新の本文の上限。区画ごとの上限の合計より余裕を持たせる。 */
-export const FOLLOW_THROUGH_BODY_MAX = 16384;
+export const FOLLOW_THROUGH_BODY_MAX = 32768;
 
 const text = z.string().trim().max(FOLLOW_THROUGH_TEXT_MAX);
 const note = z.string().trim().max(FOLLOW_THROUGH_NOTE_MAX);
@@ -175,16 +175,21 @@ export const EMPTY_FOLLOW_THROUGH_PLAN: FollowThroughPlan = {
 };
 
 /**
- * 保存済みの計画を読む。区画を足す前に保存した計画には、足した区画を空で補う。
- * 形が壊れていれば空の計画にする。
+ * 保存済みの計画を読む。区画ごとに確かめ、無い区画や今の決まりに合わない区画だけを空にする。
+ * 1 区画の不備で計画全体を空にすると、次の保存でほかの区画まで消えるため。
  */
 export function readFollowThroughPlan(value: unknown): FollowThroughPlan {
-  const parsed = FollowThroughPlanSchema.safeParse(
-    value && typeof value === "object"
-      ? { ...EMPTY_FOLLOW_THROUGH_PLAN, ...value }
-      : value,
-  );
-  return parsed.success ? parsed.data : EMPTY_FOLLOW_THROUGH_PLAN;
+  const stored: Record<string, unknown> =
+    value && typeof value === "object" ? { ...value } : {};
+  const empty = structuredClone(EMPTY_FOLLOW_THROUGH_PLAN);
+  const plan: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(FollowThroughPlanSchema.shape)) {
+    const parsed = schema.safeParse(stored[key]);
+    plan[key] = parsed.success
+      ? parsed.data
+      : empty[key as keyof FollowThroughPlan];
+  }
+  return FollowThroughPlanSchema.parse(plan);
 }
 /** 区画ごとに保存する。ほかの人が別の区画を書いていても上書きしないよう、版を確かめる。 */
 export const FollowThroughUpdateSchema = z.discriminatedUnion("section", [

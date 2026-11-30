@@ -557,7 +557,16 @@ it("前提を書いて「重要・根拠がない」に置き、最初に試す�
     "「1 年生は相手を探している」の置き場所",
   );
   expect(place).toHaveValue("unplaced");
+  // 選ぶだけ（矢印キーで動かしただけ）では保存しない。「置く」で確定する。
   fireEvent.change(place, { target: { value: "test-first" } });
+  expect(
+    fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(1);
+  fireEvent.click(
+    within(map).getByRole("button", {
+      name: "「1 年生は相手を探している」を選んだ枠に置く",
+    }),
+  );
   const quadrant = await within(map).findByRole("region", {
     name: "重要・根拠がない",
   });
@@ -571,7 +580,11 @@ it("前提を書いて「重要・根拠がない」に置き、最初に試す�
       within(map).getByLabelText("「1 年生は相手を探している」の置き場所"),
     ).toHaveFocus(),
   );
-  fireEvent.click(within(quadrant).getByRole("button", { name: "最初に試す" }));
+  const mark = within(quadrant).getByRole("button", { name: "最初に試す" });
+  fireEvent.click(mark);
+  // 押された状態でも文言は変えない（読み上げが「印を外す、押されている」にならないように）。
+  await waitFor(() => expect(mark).toHaveAttribute("aria-pressed", "true"));
+  expect(mark).toHaveTextContent("最初に試す");
   const copy = await within(quadrant).findByRole("button", {
     name: "テストカードに写す",
   });
@@ -608,7 +621,7 @@ it("プレモーテムの理由を前提マップの候補に入れ、入れた�
   fireEvent.click(within(card).getByRole("button", { name: "理由を足す" }));
   fireEvent.click(
     await within(card).findByRole("button", {
-      name: "前提マップに入れる：誰も申し込まなかった",
+      name: "「誰も申し込まなかった」を前提マップに入れる",
     }),
   );
   expect(
@@ -707,4 +720,116 @@ it("ストーリーボードは 6 コマから書き、8 コマまで足せて�
     ).toMatchObject({ section: "storyboard" }),
   );
   click.mockRestore();
+});
+
+it("前提やプレモーテムの理由を消すと、カードの見出しへフォーカスを移す", async () => {
+  vi.stubGlobal(
+    "fetch",
+    echoFetch(followThroughResponseFixture({ revision: 0 })),
+  );
+  render(<OutcomeFollowThrough roomId="room" />);
+  const map = await screen.findByRole("region", { name: "前提マップ" });
+  fireEvent.click(
+    within(map).getByRole("button", {
+      name: "「1 年生の多くは空きコマを学内で過ごしている」を消す",
+    }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "消す",
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "前提マップ" })).toHaveFocus(),
+  );
+  const card = screen.getByRole("region", { name: "プレモーテム（5 分）" });
+  fireEvent.click(
+    within(card).getByRole("button", {
+      name: "「空きコマが同じ人がほとんどいなかった」を消す",
+    }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "消す",
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "プレモーテム（5 分）" }),
+    ).toHaveFocus(),
+  );
+});
+
+it("プレモーテムのボタンは押しても無くならず、フォーカスが残る", async () => {
+  vi.stubGlobal(
+    "fetch",
+    echoFetch(followThroughResponseFixture({ revision: 0 })),
+  );
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", {
+    name: "プレモーテム（5 分）",
+  });
+  const timer = within(card).getByRole("button", { name: "5 分はかる" });
+  timer.focus();
+  fireEvent.click(timer);
+  expect(timer).toHaveTextContent("止める");
+  expect(timer).toHaveFocus();
+  fireEvent.click(timer);
+  expect(timer).toHaveTextContent("5 分はかる");
+  const add = within(card).getByRole("button", {
+    name: "「空きコマが同じ人がほとんどいなかった」を前提マップに入れる",
+  });
+  add.focus();
+  fireEvent.click(add);
+  await waitFor(() =>
+    expect(add).toHaveAccessibleName(
+      "「空きコマが同じ人がほとんどいなかった」は前提マップに入れました",
+    ),
+  );
+  expect(add).toHaveFocus();
+  expect(add).toHaveAttribute("aria-disabled", "true");
+});
+
+it("ストーリーボードの画像を作れなかったら知らせ、もう一度押すと知らせを消して作り直す", async () => {
+  vi.stubGlobal(
+    "fetch",
+    echoFetch(followThroughResponseFixture({ revision: 0 })),
+  );
+  vi.mocked(createStoryboardPng)
+    .mockRejectedValueOnce(new Error("canvas"))
+    .mockReturnValueOnce(new Promise(() => {}));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", { name: "ストーリーボード" });
+  const exportButton = within(card).getByRole("button", {
+    name: "画像で書き出す",
+  });
+  fireEvent.click(exportButton);
+  expect(await within(card).findByRole("alert")).toHaveTextContent(
+    "画像を書き出せませんでした",
+  );
+  fireEvent.click(exportButton);
+  await waitFor(() =>
+    expect(within(card).queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(createStoryboardPng).toHaveBeenCalledTimes(2);
+});
+
+it("書いたコマは「最後のコマを消す」で黙って消さない", async () => {
+  vi.stubGlobal("fetch", echoFetch());
+  render(<OutcomeFollowThrough roomId="room" />);
+  const card = await screen.findByRole("region", { name: "ストーリーボード" });
+  fireEvent.click(within(card).getByRole("button", { name: "コマを足す" }));
+  fireEvent.change(within(card).getByLabelText("7 コマ目"), {
+    target: { value: "友達に紹介する" },
+  });
+  const remove = within(card).getByRole("button", { name: "最後のコマを消す" });
+  expect(remove).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(remove);
+  expect(within(card).getByLabelText("7 コマ目")).toHaveValue("友達に紹介する");
+  fireEvent.change(within(card).getByLabelText("7 コマ目"), {
+    target: { value: "" },
+  });
+  fireEvent.click(remove);
+  expect(within(card).queryByLabelText("7 コマ目")).not.toBeInTheDocument();
 });

@@ -863,12 +863,6 @@
       "add": "Add assumption",
       "empty": "No assumptions yet. Look at the hypothesis and write one thing that would make this fail if it were wrong.",
       "full": "You can add up to {max} assumptions.",
-      "importance": "Importance",
-      "importanceHigh": "Important",
-      "importanceLow": "Less important",
-      "evidence": "Evidence",
-      "evidenceStrong": "Have facts",
-      "evidenceWeak": "No evidence",
       "placeLabel": "Where to place “{text}”",
       "quadrants": {
         "test-first": "Important, no evidence",
@@ -880,7 +874,6 @@
       "testFirstNote": "Test from here",
       "markFirst": "Test first",
       "firstBadge": "Test first",
-      "unmarkFirst": "Remove mark",
       "firstHint": "You can mark an assumption placed in “Important, no evidence” to test first.",
       "toTestCard": "Copy to test card",
       "fromPremortem": "From the pre-mortem",
@@ -890,11 +883,13 @@
       "removeDescription": "It will be removed from the map for everyone who can see this outcome, and you can't undo it.",
       "removeCancel": "Keep it",
       "removeConfirm": "Remove",
-      "copiedToTestCard": "Copied to “Riskiest assumption” on the test card."
+      "copiedToTestCard": "Copied to “Riskiest assumption” on the test card.",
+      "place": "Place",
+      "placeAction": "Place “{text}” in the selected box"
     },
     "premortem": {
       "title": "Pre-mortem (5 min)",
-      "description": "Imagine it is three months from now and this has failed. Everyone writes down why. Names are not saved. Reasons can become assumptions on the map.",
+      "description": "Everyone writes down as many reasons as they can. Names are not saved. Reasons can become assumptions on the map.",
       "prompt": "Three months from now, this failed. Why?",
       "reason": "Reason it failed",
       "placeholder": "e.g. Studying with strangers felt awkward, so nobody signed up",
@@ -911,7 +906,9 @@
       "removeTitle": "Remove “{text}”?",
       "removeDescription": "It will be removed for everyone who can see this outcome, and you can't undo it.",
       "removeCancel": "Keep it",
-      "removeConfirm": "Remove"
+      "removeConfirm": "Remove",
+      "toAssumptionLabel": "Add “{text}” to the assumption map",
+      "inMapLabel": "“{text}” was added to the assumption map"
     },
     "experiment": {
       "title": "24-hour mini experiment",
@@ -948,7 +945,8 @@
       "export": "Export as image",
       "exportFailed": "Couldn't export the image. Please try again.",
       "imageTitle": "Storyboard: {idea}",
-      "imageUntitled": "Storyboard"
+      "imageUntitled": "Storyboard",
+      "removePanelHint": "You can remove the last panel only when it is empty."
     }
   },
   "shareCard": {

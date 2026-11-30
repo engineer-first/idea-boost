@@ -68,6 +68,7 @@ function AssumptionItem({
   pendingFocus,
   onChange,
   onCopyToTestCard,
+  onRemoved,
 }: {
   item: Assumption;
   first: boolean;
@@ -76,10 +77,20 @@ function AssumptionItem({
   pendingFocus: RefObject<string | null>;
   onChange: (change: AssumptionChange) => Promise<boolean>;
   onCopyToTestCard: (text: string) => Promise<boolean>;
+  /** 消した前提のボタンは無くなるので、カードの見出しへフォーカスを移す。 */
+  onRemoved: () => void;
 }) {
   const t = useTranslations("app.followThrough.assumptions");
   const [copied, setCopied] = useState(false);
   const quadrant = assumptionQuadrant(item);
+  // 選択欄は矢印キーでも値が変わるので、選んだだけでは保存せず「置く」で確定する。
+  const [choice, setChoice] = useState<AssumptionQuadrant>(quadrant);
+  const [base, setBase] = useState(quadrant);
+  if (base !== quadrant) {
+    setBase(quadrant);
+    setChoice(quadrant);
+  }
+  const canPlace = choice !== quadrant && !busy;
   const select = useRef<HTMLSelectElement>(null);
   const selectId = useId();
   useEffect(() => {
@@ -113,26 +124,18 @@ function AssumptionItem({
           ) : null}
         </p>
       ) : null}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={selectId} className="sr-only">
           {t("placeLabel", { text: item.text })}
         </label>
         <select
           ref={select}
           id={selectId}
-          className={`${fieldClass} min-h-11 flex-1`}
-          value={quadrant}
-          aria-disabled={busy || undefined}
-          onChange={(event) => {
-            if (busy) return;
-            const next = PLACEMENT[event.target.value as AssumptionQuadrant];
-            pendingFocus.current = item.id;
-            void onChange({ kind: "place", id: item.id, ...next }).then(
-              (saved) => {
-                if (!saved) pendingFocus.current = null;
-              },
-            );
-          }}
+          className={`${fieldClass} min-h-11 min-w-0 flex-1 basis-40`}
+          value={choice}
+          onChange={(event) =>
+            setChoice(event.target.value as AssumptionQuadrant)
+          }
         >
           {(["unplaced", ...GRID] as const).map((value) => (
             <option key={value} value={value}>
@@ -140,6 +143,27 @@ function AssumptionItem({
             </option>
           ))}
         </select>
+        <Button
+          type="button"
+          variant="outline"
+          className={`min-h-11 ${unavailableClass}`}
+          aria-disabled={!canPlace}
+          aria-label={t("placeAction", { text: item.text })}
+          onClick={() => {
+            if (!canPlace) return;
+            // 置き場所が変わると別の枠で作り直されるので、そこで選択欄へフォーカスを戻す。
+            pendingFocus.current = item.id;
+            void onChange({
+              kind: "place",
+              id: item.id,
+              ...PLACEMENT[choice],
+            }).then((saved) => {
+              if (!saved) pendingFocus.current = null;
+            });
+          }}
+        >
+          {t("place")}
+        </Button>
         <ConfirmRemoveButton
           label={t("remove", { text: item.text })}
           title={t("removeTitle", { text: item.text })}
@@ -147,7 +171,9 @@ function AssumptionItem({
           cancel={t("removeCancel")}
           confirm={t("removeConfirm")}
           busy={busy}
-          onConfirm={() => void onChange({ kind: "remove", id: item.id })}
+          onConfirm={async () => {
+            if (await onChange({ kind: "remove", id: item.id })) onRemoved();
+          }}
         />
       </div>
       {quadrant === "test-first" ? (
@@ -162,7 +188,7 @@ function AssumptionItem({
                 void onChange({ kind: "first", id: first ? null : item.id });
             }}
           >
-            {first ? t("unmarkFirst") : t("markFirst")}
+            {t("markFirst")}
           </button>
           {first ? (
             <Button
@@ -209,7 +235,13 @@ export function AssumptionMapCard({
     (item) => assumptionQuadrant(item) === "unplaced",
   );
   const pendingFocus = useRef<string | null>(null);
-  const itemProps = { busy, pendingFocus, onChange, onCopyToTestCard };
+  const itemProps = {
+    busy,
+    pendingFocus,
+    onChange,
+    onCopyToTestCard,
+    onRemoved: () => heading.current?.focus(),
+  };
 
   function drop(quadrant: AssumptionQuadrant) {
     return {
@@ -218,7 +250,11 @@ export function AssumptionMapCard({
         event.preventDefault();
         setOver(quadrant);
       },
-      onDragLeave: () => setOver(null),
+      onDragLeave: (event: DragEvent) => {
+        // 枠の中の子要素へ入っただけなら、強調を消さない。
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setOver(null);
+      },
       onDrop: (event: DragEvent) => {
         setOver(null);
         const id = event.dataTransfer.getData(DRAG_TYPE);
@@ -313,7 +349,7 @@ export function AssumptionMapCard({
                 <section
                   key={quadrant}
                   aria-label={t(`quadrants.${quadrant}`)}
-                  className={`min-h-28 space-y-2 rounded-lg border p-3 ${testFirst ? "border-2 border-foreground" : "border-border bg-muted/40"} ${over === quadrant ? "ring-2 ring-ring" : ""}`}
+                  className={`min-h-28 space-y-2 rounded-lg border p-3 ${testFirst ? "border-2 border-foreground" : "border-border bg-muted/40"} ${over === quadrant ? "border-state-select bg-state-select/10" : ""} ${testFirst ? "order-first sm:order-none" : ""}`}
                   {...drop(quadrant)}
                 >
                   <h4 className="text-sm font-semibold">

@@ -214,6 +214,29 @@ describe("決めた後の次の一歩", () => {
         { AI_FEATURES: "disabled", OPERATOR_OUTCOME_ACCESS: "disabled" },
       );
       expect(saved.status).toBe(200);
+      const reason = "失敗の理由は運営に見せない";
+      const storyboard = "1 コマ目は運営に見せない";
+      for (const [revision, update] of [
+        [
+          1,
+          {
+            section: "premortem",
+            value: [{ id: crypto.randomUUID(), text: reason }],
+          },
+        ],
+        [2, { section: "storyboard", value: [storyboard, "", "", "", "", ""] }],
+      ] as const)
+        expect(
+          (
+            await request(
+              path,
+              host,
+              "POST",
+              { ...update, revision },
+              { AI_FEATURES: "disabled", OPERATOR_OUTCOME_ACCESS: "disabled" },
+            )
+          ).status,
+        ).toBe(200);
       await runInRoomDO(room.roomId, async (instance) => {
         await instance.alarm();
       });
@@ -223,7 +246,8 @@ describe("決めた後の次の一歩", () => {
         "completed_room_viewers",
       ]) {
         const rows = await env.DB.prepare(`SELECT * FROM ${table}`).all();
-        expect(JSON.stringify(rows.results), table).not.toContain(step.action);
+        for (const text of [step.action, reason, storyboard])
+          expect(JSON.stringify(rows.results), table).not.toContain(text);
       }
     } finally {
       room.socket.close();

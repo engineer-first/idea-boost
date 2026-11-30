@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check, Plus, Timer } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   FOLLOW_THROUGH_PREMORTEM_MAX,
@@ -55,42 +55,42 @@ function PremortemTimer() {
   }, [endsAt]);
   const left =
     endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const running = endsAt !== null;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {endsAt === null ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => {
-            const start = Date.now();
-            setNow(start);
-            setDone(false);
-            setEndsAt(start + PREMORTEM_SECONDS * 1000);
-          }}
-        >
-          <Timer aria-hidden="true" />
-          {t("timerStart")}
-        </Button>
-      ) : (
-        <>
-          {/* 毎秒は読み上げない。終わったときだけ知らせる。 */}
-          <span role="timer" className="text-base font-semibold tabular-nums">
-            {t("timerLeft", { time: formatTime(left) })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setEndsAt(null)}
-          >
-            {t("timerStop")}
-          </Button>
-        </>
-      )}
-      <p role="status" className="basis-full text-base empty:hidden">
+      {/* 開始と停止は同じボタンにし、押してもフォーカスが残るようにする。 */}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => {
+          if (running) {
+            setEndsAt(null);
+            return;
+          }
+          const start = Date.now();
+          setNow(start);
+          setDone(false);
+          setEndsAt(start + PREMORTEM_SECONDS * 1000);
+        }}
+      >
+        <Timer aria-hidden="true" />
+        {running ? t("timerStop") : t("timerStart")}
+      </Button>
+      {running ? (
+        // 毎秒は読み上げない。終わったときだけ知らせる。
+        <span role="timer" className="text-base font-semibold tabular-nums">
+          {t("timerLeft", { time: formatTime(left) })}
+        </span>
+      ) : null}
+      <p role="status" className="sr-only">
         {done ? t("timerDone") : ""}
       </p>
+      {done ? (
+        <p aria-hidden="true" className="basis-full text-base">
+          {t("timerDone")}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -109,11 +109,16 @@ export function PremortemCard({
 }: PremortemCardProps) {
   const t = useTranslations("app.followThrough.premortem");
   const [text, setText] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
   const busy = saving !== null;
   const full = reasons.length >= FOLLOW_THROUGH_PREMORTEM_MAX;
   const canAdd = text.trim() !== "" && !full && !busy;
   return (
-    <Card title={t("title")} description={t("description")}>
+    <Card
+      title={t("title")}
+      description={t("description")}
+      headingRef={heading}
+    >
       <p className="rounded-lg bg-muted px-4 py-3 text-lg font-bold leading-7">
         {t("prompt")}
       </p>
@@ -167,26 +172,29 @@ export function PremortemCard({
               <p className="min-w-0 flex-1 basis-48 text-base leading-7 [overflow-wrap:anywhere]">
                 {reason.text}
               </p>
-              {inMap.has(reason.id) ? (
-                <span className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
-                  <Check aria-hidden="true" className="size-4" />
-                  {t("inMap")}
-                </span>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={`min-h-11 ${unavailableClass}`}
-                  aria-disabled={busy || undefined}
-                  aria-label={`${t("toAssumption")}：${reason.text}`}
-                  onClick={() => {
-                    if (!busy) void onToAssumption(reason);
-                  }}
-                >
+              {/* 入れた後も同じボタンを残し、押せない状態で入れたことを示す（フォーカスを落とさない）。 */}
+              <Button
+                type="button"
+                variant="outline"
+                className={`min-h-11 ${unavailableClass}`}
+                aria-disabled={busy || inMap.has(reason.id) || undefined}
+                aria-label={
+                  inMap.has(reason.id)
+                    ? t("inMapLabel", { text: reason.text })
+                    : t("toAssumptionLabel", { text: reason.text })
+                }
+                onClick={() => {
+                  if (!busy && !inMap.has(reason.id))
+                    void onToAssumption(reason);
+                }}
+              >
+                {inMap.has(reason.id) ? (
+                  <Check aria-hidden="true" />
+                ) : (
                   <ArrowRight aria-hidden="true" />
-                  {t("toAssumption")}
-                </Button>
-              )}
+                )}
+                {inMap.has(reason.id) ? t("inMap") : t("toAssumption")}
+              </Button>
               <ConfirmRemoveButton
                 label={t("remove", { text: reason.text })}
                 title={t("removeTitle", { text: reason.text })}
@@ -194,9 +202,11 @@ export function PremortemCard({
                 cancel={t("removeCancel")}
                 confirm={t("removeConfirm")}
                 busy={busy}
-                onConfirm={() =>
-                  void onChange({ kind: "remove", id: reason.id })
-                }
+                onConfirm={async () => {
+                  // 消した理由のボタンは無くなるので、カードの見出しへフォーカスを移す。
+                  if (await onChange({ kind: "remove", id: reason.id }))
+                    heading.current?.focus();
+                }}
               />
             </li>
           ))}
