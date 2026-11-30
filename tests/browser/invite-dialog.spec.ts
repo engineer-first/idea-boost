@@ -39,3 +39,30 @@ test.skipIf(!includeMobile)(
     }
   },
 );
+
+test.skipIf(!includeMobile)(
+  "スマホ縦 360 で、参加の確認の左右に画面の端との余白を残す",
+  async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 360, height: 740 },
+      });
+      await page.goto(
+        `${origin}/iframe.html?id=roomlifecycle-invitecodedialog--with-unbroken-theme&viewMode=story`,
+      );
+      const dialog = page.getByRole("alertdialog");
+      await dialog.waitFor();
+      // 開く演出（zoom-in）が終わってから測る。
+      await page.waitForTimeout(300);
+      const box = await dialog.boundingBox();
+      // 共通のダイアログは、狭い画面で左右に 1rem（16px）ずつ余白を残す。
+      expect(box?.x ?? 0).toBeGreaterThanOrEqual(16);
+      expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(
+        360 - 16,
+      );
+    } finally {
+      await browser.close();
+    }
+  },
+);

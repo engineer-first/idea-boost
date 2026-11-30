@@ -224,7 +224,7 @@ export function ShareCardDialog({
             onClosed();
           }
         }}
-        className="w-[calc(100%-2rem)] max-w-4xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="max-w-4xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogHeader>
           <DialogTitle className="text-lg font-bold">{t("title")}</DialogTitle>
