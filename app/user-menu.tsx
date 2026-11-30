@@ -93,6 +93,15 @@ export function UserMenu({
                   {t("about")}
                 </Link>
               </Button>
+              <Button
+                asChild
+                variant="ghost"
+                className="min-h-11 w-full justify-start gap-3 px-2"
+              >
+                <Link href="/account/delete" onClick={() => setMenuOpen(false)}>
+                  {t("deleteAccount")}
+                </Link>
+              </Button>
               <hr className="my-1 border-t border-border" />
             </>
           )}

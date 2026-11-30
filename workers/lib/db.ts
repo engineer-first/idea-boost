@@ -64,16 +64,17 @@ export async function upsertUserFromAssertion(
     // revision=1 は本人による初回設定。入室時の名前同期で適用し、再送では更新しない。
     await db
       .prepare(
-        `INSERT INTO users(id,email,name,display_name,display_name_revision)
-       VALUES(?1,NULL,NULL,?2,1) ON CONFLICT(id) DO NOTHING`,
+        `INSERT INTO users(id,email,name,display_name,display_name_revision,session_issued_at)
+       VALUES(?1,NULL,NULL,?2,1,?3) ON CONFLICT(id) DO NOTHING`,
       )
-      .bind(assertion.userId, assertion.displayName)
+      .bind(assertion.userId, assertion.displayName, Date.now())
       .run();
+    // 退会・自動削除したゲストの ID には戻さない。
     const guest = await db
       .prepare(
-        "SELECT id FROM users WHERE id = ?1 AND email IS NULL AND google_sub IS NULL",
+        "UPDATE users SET session_issued_at = ?2 WHERE id = ?1 AND email IS NULL AND google_sub IS NULL AND deleted_at IS NULL RETURNING id",
       )
-      .bind(assertion.userId)
+      .bind(assertion.userId, Date.now())
       .first<{ id: string }>();
     return guest ? guest.id : { ok: false, reason: "identity_conflict" };
   }
@@ -81,7 +82,7 @@ export async function upsertUserFromAssertion(
     await db
       .prepare(
         `INSERT INTO users (id, email, name) VALUES (?1, ?2, ?3)
-         ON CONFLICT (id) DO UPDATE SET email = ?2, name = ?3`,
+         ON CONFLICT (id) DO UPDATE SET email = ?2, name = ?3, deleted_at = NULL`,
       )
       .bind(assertion.userId, assertion.email, assertion.name ?? null)
       .run();
@@ -176,18 +177,33 @@ export async function insertRoom(
   throw new Error("ルームの作成に失敗しました。もう一度お試しください。");
 }
 
+// D1 の datetime('now')（UTC の "YYYY-MM-DD HH:MM:SS"）をミリ秒にする。
+function parseD1Timestamp(value: string): number {
+  return Date.parse(`${value.replace(" ", "T")}Z`);
+}
+
 export async function findRoomByCode(
   db: D1Database,
   inviteCode: string,
 ): Promise<RoomRecord | null> {
   const row = await db
     .prepare(
-      "SELECT id, invite_code, host_id FROM rooms WHERE invite_code = ?1 AND creation_visibility IN ('published','legacy')",
+      "SELECT id, invite_code, host_id, created_at FROM rooms WHERE invite_code = ?1 AND creation_visibility IN ('published','legacy')",
     )
     .bind(inviteCode)
-    .first<{ id: string; invite_code: string; host_id: string }>();
+    .first<{
+      id: string;
+      invite_code: string;
+      host_id: string;
+      created_at: string;
+    }>();
   if (!row) return null;
-  return { roomId: row.id, inviteCode: row.invite_code, hostId: row.host_id };
+  return {
+    roomId: row.id,
+    inviteCode: row.invite_code,
+    hostId: row.host_id,
+    createdAt: parseD1Timestamp(row.created_at),
+  };
 }
 
 export async function findRoomById(
@@ -210,7 +226,7 @@ export async function findRoomById(
     roomId: row.id,
     inviteCode: row.invite_code,
     hostId: row.host_id,
-    createdAt: Date.parse(`${row.created_at.replace(" ", "T")}Z`),
+    createdAt: parseD1Timestamp(row.created_at),
   };
 }
 
@@ -236,7 +252,7 @@ export async function linkGoogleToGuest(
   try {
     const result = await db
       .prepare(
-        "UPDATE users SET google_sub=?2, email=?3 WHERE id=?1 AND ((google_sub IS NULL AND email IS NULL) OR google_sub=?2)",
+        "UPDATE users SET google_sub=?2, email=?3 WHERE id=?1 AND deleted_at IS NULL AND ((google_sub IS NULL AND email IS NULL) OR google_sub=?2)",
       )
       .bind(input.userId, input.googleSub, input.email)
       .run();

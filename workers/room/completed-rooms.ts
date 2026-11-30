@@ -4,11 +4,9 @@ import type {
   CompletedScene,
   CompletedSceneKind,
 } from "../../contracts/completed-rooms";
-import {
-  SHARED_OUTCOME_RETENTION_MS,
-  type SharedOutcomeSnapshot,
-} from "../../contracts/shared-outcomes";
+import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
 import type { ProgressHistoryStorage } from "./progress-history";
+import { deletionRecord, retentionMs } from "./retention";
 import { readOutcomeState } from "./shared-outcomes";
 
 type FixedScene = {
@@ -110,7 +108,7 @@ export function fixCompletion(
     "INSERT INTO completed_room(id,room_id,completed_at,expires_at,decisions_json,scenes_json,viewers_json,retry_at) VALUES(1,?,?,?,?,?,?,?)",
     outcome.room_id,
     now,
-    now + SHARED_OUTCOME_RETENTION_MS,
+    now + retentionMs(sql),
     JSON.stringify(decisions),
     JSON.stringify(scenes),
     JSON.stringify(viewers),
@@ -338,6 +336,7 @@ export class CompletedRoomStorage {
           .prepare("DELETE FROM shared_outcomes WHERE room_id=?")
           .bind(row.room_id),
         this.db.prepare("DELETE FROM rooms WHERE id=?").bind(row.room_id),
+        deletionRecord(this.db, this.sql, row.room_id, "completed_room"),
       ]);
       this.ctx.storage.transactionSync(() => {
         for (const table of [

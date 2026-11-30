@@ -4763,17 +4763,33 @@ describe("成果を残したあとの AI", () => {
         outcomePublished: true,
         aiFeatures,
       });
-      if (shown)
+      if (shown) {
         expect(
           await screen.findByRole("region", { name: "採用案を次に進める" }),
         ).toBeInTheDocument();
-      else {
+        expect(
+          screen.getByRole("button", { name: "AI で続ける" }),
+        ).toBeInTheDocument();
+      } else {
         expect(
           screen.queryByRole("region", { name: "採用案を次に進める" }),
         ).not.toBeInTheDocument();
         expect(
           await screen.findByRole("region", { name: "次の一歩" }),
         ).toBeInTheDocument();
+        // 外部 AI へつなぐ「AI で続ける」と、そこから開く AI のリンクも出さない。
+        expect(
+          screen.queryByRole("button", { name: "AI で続ける" }),
+        ).not.toBeInTheDocument();
+        expect(
+          screen
+            .queryAllByRole("link")
+            .filter((link) =>
+              /(chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|v0\.app|bolt\.new|stitch\.withgoogle\.com)/.test(
+                link.getAttribute("href") ?? "",
+              ),
+            ),
+        ).toEqual([]);
       }
     },
   );

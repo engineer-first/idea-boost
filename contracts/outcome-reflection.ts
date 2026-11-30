@@ -18,7 +18,6 @@ export const ReflectionRequestSchema = z.discriminatedUnion("action", [
     revision,
     context: ReflectionContextSchema.optional(),
   }),
-  z.strictObject({ action: z.literal("competition"), revision }),
   z.strictObject({
     action: z.literal("artifact"),
     revision,
@@ -119,7 +118,6 @@ export const ReflectionResponseSchema = z.object({
   shared: ReflectionSharedSchema,
   selectedArtifact: z.string().max(REFLECTION_ARTIFACT_MAX).nullable(),
   prompt: ReflectionPromptSchema.nullable(),
-  competitionPrompt: z.string().max(16000).nullable(),
 });
 export type ReflectionRequest = z.infer<typeof ReflectionRequestSchema>;
 export type ReflectionContext = z.infer<typeof ReflectionContextSchema>;

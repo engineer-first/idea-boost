@@ -118,6 +118,16 @@ describe("lookupRoomByInviteCode", () => {
   });
 
   it.each([
+    ["invite_expired", "expired"],
+    ["entry_locked", "locked"],
+  ])("410 で reason %s なら %s を返す", async (reason, kind) => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ reason, error: "入れません。" }, { status: 410 }),
+    );
+    await expect(lookupRoomByInviteCode("ABC234")).resolves.toEqual({ kind });
+  });
+
+  it.each([
     ["reason なし", { error: "このルームは終了しています。" }],
     ["reason が異なる", { reason: "not_found", error: "失敗" }],
     ["error なし", { reason: "ended" }],

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
-import { SITE_ORIGIN } from "@/features/landing";
+import { getSiteOperator, SITE_ORIGIN } from "@/features/landing";
 import { TermsView } from "./terms-view";
+
+// 運営者名と窓口は専用環境の実行時の vars で決まるため、毎回描く。
+export const dynamic = "force-dynamic";
 
 // 導入を検討する企業が探して読むため、利用規約は検索に出す（ほかのアプリ画面は noindex）。
 export const metadata: Metadata = {
@@ -12,5 +15,5 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
-  return <TermsView />;
+  return <TermsView operator={getSiteOperator()} />;
 }

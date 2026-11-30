@@ -21,7 +21,9 @@
 | 企業ごとの専用環境を立てたい               | [専用環境](operations/dedicated-environment.md)                                                             |
 | Discord への通知を設定したい               | [Discord への通知](operations/discord-notify.md)                                                            |
 | データを置く地域（配置ヒント）を知りたい   | [データの置き場所](operations/data-location.md)                                                             |
+| 退会・ゲストの削除で何が消えるか知りたい   | [退会とゲストの自動削除](operations/account-deletion.md)                                                    |
 | 成果・意見の保存や削除を確認したい         | [共有成果](operations/shared-outcomes.md)、[意見](operations/feedback.md)                                   |
+| 専用環境で入室・保存期間・接続元を絞りたい | [入室・保存期間・接続元の設定](operations/access-controls.md)                                               |
 | 現在の構成とデータ責務を知りたい           | [構成概要](architecture/overview.md)                                                                        |
 | なぜこの設計を選んだか                     | [ADR](adr/README.md)                                                                                        |
 | Issue・チームの仕事を進めたい              | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md) |

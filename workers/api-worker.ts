@@ -16,6 +16,7 @@ import {
 } from "../contracts/account-link";
 import {
   CreateRoomInputSchema,
+  ENTRY_LOCKED_MESSAGE,
   RoomLookupFailureSchema,
   RoomLookupResponseSchema,
 } from "../contracts/api";
@@ -54,6 +55,17 @@ import {
 } from "../contracts/session";
 import { verifyToken } from "../lib/session/token";
 import { AccountDO } from "./account/account-do";
+import {
+  handleDeleteAccount,
+  isDeletedAccount,
+  purgeInactiveGuests,
+} from "./account-deletion";
+import {
+  handleAdminContext,
+  handleAdminExport,
+  handleAdminOverview,
+  handleDataDeletions,
+} from "./admin-api";
 import { handleCompletedRooms } from "./completed-rooms-api";
 import {
   acceptFeedback,
@@ -72,6 +84,8 @@ import {
 } from "./lib/db";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { limitInviteCodeAttempts } from "./lib/invite-code-rate-limit";
+import { expiredInviteResponse } from "./lib/invite-expiry";
+import { rejectDisallowedIp } from "./lib/ip-allowlist";
 import {
   CreationConflict,
   CreationExpired,
@@ -96,6 +110,7 @@ import {
   SESSION_EXPIRES_AT_HEADER,
   USER_ID_HEADER,
 } from "./room/room-do";
+import { handleRoomDataDeletion } from "./room-data-deletion-api";
 import {
   accountStub,
   handleRoomParticipation,
@@ -341,6 +356,8 @@ async function handleJoinRoom(
   if (!room) {
     return error(404, "ルームが見つかりませんでした。");
   }
+  const expired = expiredInviteResponse(env, room);
+  if (expired) return expired;
 
   await ensureUser(env.DB, {
     id: session.sub,
@@ -477,6 +494,8 @@ async function handleLookupRoom(
   if (!room) {
     return error(404, "ルームが見つかりませんでした。");
   }
+  const expired = expiredInviteResponse(env, room);
+  if (expired) return expired;
   const stub = roomStub(env, room.roomId);
   if (!(await stub.isJoinable())) {
     return json(
@@ -487,6 +506,14 @@ async function handleLookupRoom(
       410,
     );
   }
+  if ((await stub.isEntryLocked()) && !(await stub.isMember(session.sub)))
+    return json(
+      RoomLookupFailureSchema.parse({
+        reason: "entry_locked",
+        error: ENTRY_LOCKED_MESSAGE,
+      }),
+      410,
+    );
   const creator = (await stub.listMembers()).find(
     (member) => member.userId === room.hostId,
   );
@@ -569,6 +596,10 @@ export function createApiWorker(
         return json({ ok: true });
       }
 
+      // 専用環境の IP 許可リスト。workers.dev から直接届く分もここで止める。
+      const denied = rejectDisallowedIp(request, env, "internal");
+      if (denied) return denied;
+
       // 設定漏れ（本番で secret 未設定）を既知鍵での fail-open にせず、
       // 明示的に落とす。認証を扱う前に必ず検証する。
       try {
@@ -601,6 +632,11 @@ export function createApiWorker(
           },
           403,
         );
+      // Cookie は署名だけで検証するため、退会後に他の端末へ残った Cookie をここで止める。
+      if (await isDeletedAccount(env.DB, session.sub))
+        return error(401, "このアカウントは削除されています。");
+      if (method === "DELETE" && pathname === "/api/me/account")
+        return handleDeleteAccount(request, env, session);
       if (method === "POST" && pathname === "/api/auth/link-google") {
         return handleLinkGoogle(request, env, session);
       }
@@ -612,6 +648,10 @@ export function createApiWorker(
         if (!identity) return error(404, "本人情報が見つかりません。");
         if (identity.email !== null || identity.google_sub !== null)
           return error(409, "本人情報が競合しています。");
+        // ゲストの自動削除は、最後に発行した時刻から数える。
+        await env.DB.prepare("UPDATE users SET session_issued_at=? WHERE id=?")
+          .bind(Date.now(), session.sub)
+          .run();
         return json({ userId: session.sub } satisfies GuestRefreshResponse);
       }
 
@@ -809,6 +849,49 @@ export function createApiWorker(
         return handleSharedOutcomes(request, env);
       }
 
+      const deletion = await handleRoomDataDeletion(request, env, session);
+      if (deletion) return deletion;
+
+      if (pathname === "/api/admin/context")
+        return handleAdminContext(request, env, session.sub);
+
+      if (pathname === "/api/admin/deletions") {
+        if (
+          !(await hasPermission(
+            env.DB,
+            session.sub,
+            PERMISSIONS.manageSharedOutcomesAccess,
+          ))
+        )
+          return error(403, "削除の記録を見る権限がありません。");
+        return handleDataDeletions(request, env);
+      }
+
+      // 概要は本人の権限を返し、権限のない項目は値を返さない（admin-api.ts）。
+      if (pathname === "/api/admin/overview")
+        return handleAdminOverview(request, env, session.sub);
+
+      if (pathname === "/api/admin/outcomes/export") {
+        // 運営が読まない環境では、成果の一覧と同じく存在しない API として扱う。
+        if (!settings.operatorOutcomeAccess)
+          return json(
+            {
+              error: "この環境では運営による成果の閲覧を止めています。",
+              reason: "operator_access_disabled",
+            },
+            404,
+          );
+        if (
+          !(await hasPermission(
+            env.DB,
+            session.sub,
+            PERMISSIONS.readSharedOutcomes,
+          ))
+        )
+          return error(403, "成果の閲覧権限がありません。");
+        return handleAdminExport(request, env, session.sub);
+      }
+
       if (pathname === "/api/admin/access") {
         if (
           !(await hasPermission(
@@ -987,6 +1070,9 @@ export function createApiWorker(
       env: ApiWorkerEnv,
     ): Promise<void> {
       await deleteExpiredFeedback(env.DB);
+      await purgeInactiveGuests(env).catch(() => {
+        // 対象を選べなくても、後ろの削除・後片付けは続ける。
+      });
       await deleteExpiredOperatorAudit(env.DB);
       await cleanupRoomCreations(env);
     },

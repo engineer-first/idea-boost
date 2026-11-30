@@ -433,6 +433,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     name: RoomNameSchema,
     operationId: z.guid(),
   }),
+  // 入室の締め切り（true）と解除（false）。中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:entry-lock"),
+    locked: z.boolean(),
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -836,6 +842,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     name: RoomNameSchema,
     operationId: z.guid(),
   }),
+  z.object({
+    type: z.literal("room:entry-lock-changed"),
+    locked: z.boolean(),
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -858,6 +869,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("snapshot"),
     roomName: z.string().nullable().optional(),
+    // 入室を締め切っているか。旧サーバーとの入れ替え中は欠落を「締め切っていない」とする。
+    entryLocked: z.boolean().optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

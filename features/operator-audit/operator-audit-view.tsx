@@ -29,7 +29,7 @@ export function OperatorAuditView({
   nextHref,
 }: OperatorAuditViewProps): JSX.Element {
   return (
-    <main className="min-h-dvh bg-muted/20 p-4 sm:p-6">
+    <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-6">
       <div className="mx-auto max-w-4xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold">運営の閲覧記録</h1>

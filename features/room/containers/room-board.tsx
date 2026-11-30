@@ -46,6 +46,7 @@ import { usePresenterView } from "../logic/use-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
+import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
@@ -180,6 +181,11 @@ export function RoomBoard({
     [sendRaw],
   );
   const roomName = useRoomName({
+    connected: connectionStatus === "open",
+    blocked: isLeaving || roomState.outcomePublished,
+    send,
+  });
+  const entryLock = useRoomEntryLock({
     connected: connectionStatus === "open",
     blocked: isLeaving || roomState.outcomePublished,
     send,
@@ -450,6 +456,7 @@ export function RoomBoard({
     }
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
+    if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
     if (memberRemoval.applyMessage(message)) return;
@@ -929,6 +936,7 @@ export function RoomBoard({
         timerUpdateVersion={roomState.timerUpdateVersion}
         displayName={displayName}
         roomName={roomName}
+        entryLock={entryLock}
         memberRemoval={memberRemoval}
         decision={roomState.decision}
         outcomePublished={roomState.outcomePublished}

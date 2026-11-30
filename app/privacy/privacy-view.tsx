@@ -1,16 +1,34 @@
 import Link from "next/link";
-import { SITE_OPERATOR } from "@/features/landing";
+import {
+  DEFAULT_OUTCOME_RETENTION_DAYS,
+  type OutcomeRetentionDays,
+} from "@/contracts/access-controls";
+import { OPERATOR_AUDIT_RETENTION_DAYS } from "@/contracts/operator-audit";
+import {
+  ACCOUNT_DELETION_KEPT,
+  ACCOUNT_DELETION_REMOVED,
+  GUEST_AUTO_DELETION_NOTE,
+} from "@/features/auth";
+import { SITE_OPERATOR, type SiteOperator } from "@/features/landing";
 export type PrivacyViewProps = {
   // false は OPERATOR_OUTCOME_ACCESS=disabled の専用環境。運営向けの保存と閲覧を止めている。
   operatorOutcomeAccess?: boolean;
   // false は AI_FEATURES=disabled の専用環境。AI のボタンを出さない。
   aiFeatures?: boolean;
+  // 専用環境の OUTCOME_RETENTION_DAYS。0 は会の直後に見る分（24 時間）だけ残す。
+  outcomeRetentionDays?: OutcomeRetentionDays;
+  // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
+  operator?: SiteOperator;
 };
 
 export function PrivacyView({
   operatorOutcomeAccess = true,
   aiFeatures = true,
+  outcomeRetentionDays = DEFAULT_OUTCOME_RETENTION_DAYS,
+  operator = SITE_OPERATOR,
 }: PrivacyViewProps) {
+  const period =
+    outcomeRetentionDays === 0 ? "24時間" : `${outcomeRetentionDays}日間`;
   return (
     <main className="flex-1 overflow-y-auto bg-muted/30 p-6">
       <article className="mx-auto max-w-2xl space-y-8 rounded-lg border bg-card p-6 sm:p-10">
@@ -37,6 +55,10 @@ export function PrivacyView({
               <p className="leading-relaxed">
                 共有本文は自動で匿名化されません。氏名・連絡先などの個人情報や機密情報を書かないでください。
               </p>
+              <p className="leading-relaxed">
+                運営者が共有成果や意見を閲覧・書き出したときは、だれが・いつ・どのルームかを、本文を含めずに記録し、
+                {OPERATOR_AUDIT_RETENTION_DAYS}日で削除します。
+              </p>
             </section>
           </>
         ) : (
@@ -59,7 +81,7 @@ export function PrivacyView({
         )}
         <section className="space-y-2">
           <h2 className="font-semibold">
-            完了したルームは完了から180日間見返せます
+            完了したルームは完了から{period}見返せます
           </h2>
           <p className="leading-relaxed">
             完了時に在籍していた参加者と、「成果を残して退出」を選んで途中退出した参加者は、ホームの「過去の成果を見る」から成果と5つの場面を読み取り専用で見返せます。保存できなかった場面は理由を表示します。票数・順位・個人の投票先は表示しません。閲覧権を確認するため、対象の参加者のアカウントIDを保存します。「成果を残さず退出」を選ぶと、本人の一覧と閲覧権を残しません。他の参加者の成果や共有付箋は削除されません。
@@ -76,7 +98,10 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">期限を過ぎると削除します</h2>
           <p className="leading-relaxed">
-            完了したルームの保存期限は初回完了から180日間です。閲覧・再取得・退出で延長されません。未完了のルームの共有成果は最後の利用から180日間保持します。期限以後は閲覧できず、本文・盤面・閲覧者と索引を自動削除します。持ち帰りたい成果はテキスト保存・コピーしてください。導入前に完了済みのルームは本人向け再訪の対象外です。
+            完了したルームの保存期限は初回完了から{period}
+            です。閲覧・再取得・退出で延長されません。未完了のルームの共有成果は最後の利用から
+            {period}
+            保持します。期限以後は閲覧できず、本文・盤面・閲覧者と索引を自動削除します。持ち帰りたい成果はテキスト保存・コピーしてください。導入前に完了済みのルームは本人向け再訪の対象外です。
           </p>
         </section>
         <section className="space-y-2">
@@ -108,8 +133,33 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">ログインの情報を保存します</h2>
           <p className="leading-relaxed">
-            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。ログインの情報は期限を決めずに保存します。削除のご相談は下の問い合わせ窓口で受け付けます。
+            Googleでログインすると、本人の確認と表示のため、Googleから受け取る名前・メールアドレス・アカウントの識別子と、仲間に表示される名前を保存します。ゲストでは、仲間に表示される名前を保存します。Googleのログインの情報は、アカウントを削除するまで保存します。
           </p>
+          <p className="leading-relaxed">{GUEST_AUTO_DELETION_NOTE}</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold">いつでもアカウントを削除できます</h2>
+          <p className="leading-relaxed">
+            ログイン中のメニューの「アカウントを削除」から、アカウントとあなたに結び付いたデータを削除できます。削除は取り消せず、ほかの端末のログインも使えなくなります。
+          </p>
+          <p className="leading-relaxed">削除するもの：</p>
+          <ul className="list-disc space-y-1 pl-6 leading-relaxed">
+            {ACCOUNT_DELETION_REMOVED.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="leading-relaxed">残るもの：</p>
+          <ul className="list-disc space-y-1 pl-6 leading-relaxed">
+            {ACCOUNT_DELETION_KEPT.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <Link
+            href="/account/delete"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            アカウントを削除する
+          </Link>
         </section>
         {aiFeatures ? (
           <section className="space-y-2">
@@ -137,15 +187,15 @@ export function PrivacyView({
         <section className="space-y-2">
           <h2 className="font-semibold">運営者と問い合わせ窓口</h2>
           <p className="leading-relaxed">
-            Idea Boostの運営者は{SITE_OPERATOR.name}
+            Idea Boostの運営者は{operator.name}
             です。保存とプライバシーについてのご質問、保存した情報の開示・訂正・削除などのご相談は、
             <a
-              href={SITE_OPERATOR.contactUrl}
+              href={operator.contactUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="underline underline-offset-4"
             >
-              {SITE_OPERATOR.contactLabel}
+              {operator.contactLabel}
             </a>
             で受け付けます。
           </p>

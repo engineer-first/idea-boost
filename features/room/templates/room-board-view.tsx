@@ -72,6 +72,7 @@ import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { useReleaseWait } from "../logic/use-release-wait";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
+import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
@@ -228,6 +229,7 @@ export type RoomBoardViewProps = {
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
+  entryLock?: RoomEntryLockControls;
   decision: Decision | null;
   outcomePublished: boolean;
   adoptionFocusNoteId?: string | null;
@@ -376,6 +378,7 @@ export function RoomBoardView({
   memberRemoval,
   displayName,
   roomName,
+  entryLock,
   decision,
   outcomePublished,
   adoptionFocusNoteId = null,
@@ -2297,6 +2300,7 @@ export function RoomBoardView({
           roomNameLoaded={roomName?.loaded}
           onRenameRoom={roomName?.request}
           roomNameDisabled={roomName?.disabled || roomName?.pending}
+          entryLock={entryLock}
           loginReturnHref={loginReturnHref}
           onEditSelf={displayName?.request}
           hasMoveHistory={hasMoveHistory}

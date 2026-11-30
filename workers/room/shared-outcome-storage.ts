@@ -1,11 +1,11 @@
-import {
-  SHARED_OUTCOME_RETENTION_MS,
-  type SharedOutcomeRecord,
-  type SharedOutcomeSnapshot,
+import type {
+  SharedOutcomeRecord,
+  SharedOutcomeSnapshot,
 } from "../../contracts/shared-outcomes";
 import { syncRoomAlarm } from "./alarms";
 import { discardPrivateNotes, getPhase } from "./phase";
 import { recordProgressTransition } from "./progress-history";
+import { deletionRecord, retentionMs } from "./retention";
 import {
   captureSharedOutcome,
   outcomeRecord,
@@ -66,7 +66,7 @@ export class SharedOutcomeStorage {
       this.sql.exec(
         "INSERT INTO shared_outcome_state(id,last_used_at,expires_at,phase_json) VALUES(1,?,?,?)",
         createdAt,
-        createdAt + SHARED_OUTCOME_RETENTION_MS,
+        createdAt + retentionMs(this.sql),
         JSON.stringify(getPhase(this.sql)),
       );
       const snapshot = captureSharedOutcome(this.sql, createdAt);
@@ -110,7 +110,7 @@ export class SharedOutcomeStorage {
       this.sql.exec(
         "UPDATE shared_outcome_state SET last_used_at = ?, expires_at = ? WHERE id = 1",
         now,
-        now + SHARED_OUTCOME_RETENTION_MS,
+        now + retentionMs(this.sql),
       );
       if (snapshot)
         this.sql.exec(
@@ -136,7 +136,7 @@ export class SharedOutcomeStorage {
     this.sql.exec(
       "UPDATE shared_outcome_state SET last_used_at = ?, expires_at = ?, retry_at = COALESCE(retry_at, ?) WHERE id = 1",
       now,
-      now + SHARED_OUTCOME_RETENTION_MS,
+      now + retentionMs(this.sql),
       now + 1000,
     );
     await this.finishSharedActivity(row.room_id, now);
@@ -196,10 +196,23 @@ export class SharedOutcomeStorage {
         const current = readOutcomeState(this.sql);
         if (!current || current.expires_at > Date.now()) return;
         try {
-          await this.db
-            .prepare("DELETE FROM shared_outcomes WHERE room_id = ?")
-            .bind(current.room_id)
-            .run();
+          const hadContent =
+            current.pending_json !== null || current.saved_json !== null;
+          await this.db.batch([
+            this.db
+              .prepare("DELETE FROM shared_outcomes WHERE room_id = ?")
+              .bind(current.room_id),
+            ...(hadContent
+              ? [
+                  deletionRecord(
+                    this.db,
+                    this.sql,
+                    current.room_id,
+                    "shared_outcome",
+                  ),
+                ]
+              : []),
+          ]);
           this.sql.exec("DELETE FROM retained_outcome_participants");
           this.sql.exec("DELETE FROM member_display_names");
           this.sql.exec("DELETE FROM member_account_name_revisions");
@@ -231,10 +244,12 @@ export class SharedOutcomeStorage {
       );
       const latest = readOutcomeState(this.sql);
       if (!latest || latest.expires_at <= Date.now()) {
-        await this.db
-          .prepare("DELETE FROM shared_outcomes WHERE room_id=?")
-          .bind(row.room_id)
-          .run();
+        await this.db.batch([
+          this.db
+            .prepare("DELETE FROM shared_outcomes WHERE room_id=?")
+            .bind(row.room_id),
+          deletionRecord(this.db, this.sql, row.room_id, "shared_outcome"),
+        ]);
         this.sql.exec(
           "UPDATE shared_outcome_state SET saved_json=NULL,pending_json=NULL,last_saved_at=NULL,retry_at=NULL WHERE id=1",
         );

@@ -8,11 +8,19 @@
 設定しない環境は ideaboost.dev と同じ動きになる。読み方の正本は
 [contracts/deployment-settings.ts](../../contracts/deployment-settings.ts)。
 
-| 設定（vars）                            | 置く Worker  | 効き方                                                                                                                                                                                                                                                                                                                              |
-| --------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OPERATOR_OUTCOME_ACCESS=disabled`      | API とアプリ | 運営が成果を読まない。RoomDO から D1 へ共有成果・進行記録の**本文**を写さない（期限の行だけ残し、既に写した本文は次の利用で消す）。運営向けの閲覧 API（`/api/shared-outcomes`、`shared_outcomes:read`）は権限があっても 404。プライバシーページ（`/privacy`）は運営の閲覧を書かない文面に変わる。完了ルームの本人向けの見返しは残る。成果画面の「次の一歩」はこの設定によらず D1 へ写さない |
-| `AI_FEATURES=disabled`                  | API とアプリ | 成果画面と過去の成果に AI（採用案を次に進める）を出さない。AI を使わない「次の一歩」（担当・仮説・テストカード・チェックイン）は残る。AI の API（`/api/completed-rooms/:id/reflection`）は 403。RoomDO も AI を呼ばない                                                                                                                                                            |
-| `ALLOWED_EMAIL_DOMAINS=a.co.jp,b.co.jp` | API とアプリ | 社内ドメインだけ入れる。ゲストを出さず作らない。Google ログインは、メールのドメインと組織（id_token の `hd`）の両方が一覧にあるときだけ通す。Google の選択画面は `hd` で絞る（1 ドメインならそのドメイン、複数なら `*`）。API はログイン確定と、セッションを使うすべての操作（参加・作成・接続など）で確かめる                      |
+| 設定（vars）                            | 置く Worker  | 効き方                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPERATOR_OUTCOME_ACCESS=disabled`      | API とアプリ | 運営が成果を読まない。RoomDO から D1 へ共有成果・進行記録の**本文**を写さない（期限の行だけ残し、既に写した本文は次の利用で消す）。運営向けの閲覧 API（`/api/shared-outcomes`・成果の書き出し `/api/admin/outcomes/export`、`shared_outcomes:read`）は権限があっても 404。管理画面は共有成果への入口を出さず、`/shared-outcomes` は運営が見られない設定であることを表示する。管理の概要（`/admin`）は本文を含まない件数と曜日・時間帯だけを出す。プライバシーページ（`/privacy`）は運営の閲覧を書かない文面に変わる。完了ルームの本人向けの見返しは残る。成果画面の「次の一歩」はこの設定によらず D1 へ写さない |
+| `AI_FEATURES=disabled`                  | API とアプリ | 成果画面と過去の成果に AI（採用案を次に進める）を出さない。AI を使わない「次の一歩」（担当・仮説・テストカード・チェックイン）は残る。AI の API（`/api/completed-rooms/:id/reflection`）は 403。RoomDO も AI を呼ばない                                                                                                                                                                                                                                                                                                                                                                                         |
+| `ALLOWED_EMAIL_DOMAINS=a.co.jp,b.co.jp` | API とアプリ | 社内ドメインだけ入れる。ゲストを出さず作らない。Google ログインは、メールのドメインと組織（id_token の `hd`）の両方が一覧にあるときだけ通す。Google の選択画面は `hd` で絞る（1 ドメインならそのドメイン、複数なら `*`）。API はログイン確定と、セッションを使うすべての操作（参加・作成・接続など）で確かめる                                                                                                                                                                                                                                                                                                  |
+
+入室・保存期間・接続元を絞る次の 3 つも、同じく `vars` で設定する。詳しい効き方と即時削除の手順は[入室・保存期間・接続元の設定](access-controls.md)。
+
+| 設定（vars）                   | 既定（未設定） | 置く Worker  | 効き方                                                                                        |
+| ------------------------------ | -------------- | ------------ | --------------------------------------------------------------------------------------------- |
+| `INVITE_CODE_MAX_AGE_HOURS=24` | 期限なし       | API          | ルームを作ってからこの時間を過ぎた招待コード・URL では新しく入れない                          |
+| `OUTCOME_RETENTION_DAYS=30`    | `180`          | API とアプリ | 共有成果・進行記録・完了ルームを残す日数（`0`・`30`・`90`・`180`）。`/privacy` の日数も変わる |
+| `IP_ALLOWLIST=203.0.113.0/24`  | 制限なし       | API とアプリ | CIDR の外からの画面・API・WebSocket を 403 で止める                                           |
 
 - `disabled` 以外の書き間違い（`off`・`false` など）も止める側に倒す。有効にしたいときは消すか `enabled` にする。
 - `ALLOWED_EMAIL_DOMAINS` はサブドメインを含めない。`example.co.jp` で `sub.example.co.jp` は入れない。必要なら両方書く。
@@ -21,14 +29,29 @@
 - 設定は **API とアプリの両方** に置く。API だけだと画面に AI ボタンやゲストの入口が出たまま（押すと失敗する）、
   アプリだけだとサーバー側で止まらない。
 
+### 運営者名と問い合わせ窓口
+
+専用環境では導入企業が運営者になる。保存とプライバシー（`/privacy`）・利用規約（`/terms`）・セキュリティ（`/security`）に出す運営者名と問い合わせ窓口を、**アプリの Worker** の `vars` で差し替える。設定しない項目は ideaboost.dev の値（「Idea Boost 運営事務局（engineer-first）」と Google フォーム）のまま。読み方の正本は [features/landing/logic/site-operator.ts](../../features/landing/logic/site-operator.ts)。
+
+| 設定（vars）             | 例                              | 効き方                                                                                                       |
+| ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `OPERATOR_NAME`          | `株式会社アクメ 情報システム部` | 運営者名                                                                                                     |
+| `OPERATOR_CONTACT_URL`   | `https://intra.acme.co.jp/help` | 問い合わせ窓口のリンク先。`https:` か `mailto:` だけ使え、それ以外や読めない値は既定の Google フォームに戻す |
+| `OPERATOR_CONTACT_LABEL` | `情報システム部（メール）`      | 窓口のリンクの文字。省くと「お問い合わせ窓口」。`OPERATOR_CONTACT_URL` が使えるときだけ効く                  |
+
+- 運営者名と窓口は**両方**設定する。片方だけだと、企業の名前で engineer-first の窓口を案内するなど、食い違った表示になる。
+- 3 つのページは実行時の `vars` を読むため、毎回描く（`force-dynamic`）。API の Worker には置かなくてよい。
+- 差し替わるのは名前と窓口だけで、利用規約の条文（運営者による共有成果の閲覧・分析、AI の処理など）は ideaboost.dev 向けのまま、導入企業の名義で読まれる。`OPERATOR_OUTCOME_ACCESS`・`AI_FEATURES` を止める環境では、規約の条件を企業との契約で上書きすることを先に取り決める。
+- `/security` は、運営者名か上の 3 つの設定、または[入室・保存期間・接続元の設定](access-controls.md)（`INVITE_CODE_MAX_AGE_HOURS`・`OUTCOME_RETENTION_DAYS`・`IP_ALLOWLIST`）が ideaboost.dev と違う環境で、冒頭に「この環境の設定」を出し、本文が共用の環境の説明であることを示す。これらの設定はアプリの Worker の `vars` にも置く。
+
 ### 止めないもの・残るもの
 
-- RoomDO の中には共有成果・進行記録が保存期限（180 日）まで残る。ルームの進行と本人向けの見返しに使う。
+- RoomDO の中には共有成果・進行記録が保存期限（`OUTCOME_RETENTION_DAYS`、既定 180 日）まで残る。ルームの進行と本人向けの見返しに使う。
   Cloudflare アカウントの管理者は Worker を書き換えれば読めるため、「誰も読めない」ではなく「運営向けの保存と閲覧の機能が無い」。
 - D1 の `shared_outcomes` 行（ルーム ID・期限・利用日時・公開状態）と `completed_room_viewers`（見返せるアカウント ID）は残る。
 - 意見（`/feedback`）は参加者が自分で送るもので、`feedback:read` の閲覧は止めない。
 - Workers Logs には本文を出していない（ルーム ID 等だけ）。
-- 利用規約（`/terms`）は ideaboost.dev の運営者名義の文書で、設定では切り替わらない（運営者による共有成果の閲覧・AI の処理の条文が残る）。専用環境では企業との契約で条件を決め、規約の出し分けは別途対応する。プライバシーページ（`/privacy`）の運営者と問い合わせ窓口の節も同じ。
+- 利用規約（`/terms`）とセキュリティ（`/security`）の条文・説明は ideaboost.dev 向けのままで、設定では切り替わらない（運営者による共有成果の閲覧・AI の処理の条文が残る）。専用環境では企業との契約で条件を決め、文面の出し分けは別途対応する。運営者名と問い合わせ窓口だけは、下の「運営者名と問い合わせ窓口」の設定で差し替えられる。
 
 ## 用意するもの
 
@@ -54,8 +77,10 @@ npx wrangler whoami     # 一覧に企業のアカウント ID があること�
 ### 2. D1 を作る（作業端末で）
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> npx wrangler d1 create idea-boost-acme-lobby
+CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> npx wrangler d1 create idea-boost-acme-lobby --location apac
 ```
+
+`--location apac` は D1 をアジア太平洋に置く希望（配置ヒント）。D1 の場所は作成時にしか選べず後から変えられないので、必ず付ける。付け忘れたらデータを入れる前に作り直す。ヒントは保証ではない（[データの置き場所](data-location.md)）。ルームと参加状況（Durable Objects）は、コードが `apac-ne` のヒントを渡すので設定は要らない。
 
 リポジトリの `wrangler.jsonc` は ideaboost.dev のアカウント ID を持つため、`CLOUDFLARE_ACCOUNT_ID` で企業のアカウントを指定する（指定しないと ideaboost.dev 側に作られるか、権限が無く失敗する）。
 
@@ -85,14 +110,14 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
       "binding": "DB",
       "database_name": "idea-boost-acme-lobby",
       "database_id": "<手順2の database_id>",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
   "vars": {
     "OPERATOR_OUTCOME_ACCESS": "disabled",
     "AI_FEATURES": "disabled",
-    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp"
-  }
+    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp",
+  },
   // durable_objects・migrations・ratelimits・ai・triggers は本番のまま残す
 }
 ```
@@ -109,16 +134,18 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
     "NEXT_PUBLIC_SITE_URL": "https://ideaboost.acme.co.jp",
     "OPERATOR_OUTCOME_ACCESS": "disabled",
     "AI_FEATURES": "disabled",
-    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp"
+    "ALLOWED_EMAIL_DOMAINS": "acme.co.jp",
+    "OPERATOR_NAME": "株式会社アクメ 情報システム部",
+    "OPERATOR_CONTACT_URL": "https://intra.acme.co.jp/help",
   },
   "services": [{ "binding": "API_WORKER", "service": "idea-boost-acme-api" }],
   "routes": [
     {
       "pattern": "ideaboost.acme.co.jp",
       "zone_name": "acme.co.jp",
-      "custom_domain": true
-    }
-  ]
+      "custom_domain": true,
+    },
+  ],
 }
 ```
 
@@ -180,4 +207,4 @@ npx wrangler deploy -c wrangler.acme.dedicated.jsonc
 - 招待コードの照会・参加・参加先の準備は、アカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。Cloudflare の Rate Limiting は拠点（データセンター）ごとの概算で、厳密な上限ではない。総当たりを遅くするためのもの。
 - 本番の閲覧権限の付け方は[認証と権限付与](access.md)。`OPERATOR_OUTCOME_ACCESS=disabled` の環境では `shared_outcomes:read` を付けても閲覧できない。
 - 共有成果の保存と削除は[共有成果](shared-outcomes.md)。
-- IP 制限が必要なら、コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかける。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。
+- IP 制限は `IP_ALLOWLIST` でかけられる（[設定](access-controls.md)）。コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかけてもよい。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。

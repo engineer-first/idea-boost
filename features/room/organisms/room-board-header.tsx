@@ -5,6 +5,7 @@
 import {
   Check,
   DoorOpen,
+  Lock,
   LogOut,
   MessageSquare,
   MoreHorizontal,
@@ -17,6 +18,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -70,6 +72,7 @@ import {
   type PhaseProgressState,
 } from "../logic/room-reducer";
 import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
+import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
 import { BoardContext } from "../molecules/board-context";
 import { NextStepButton } from "../molecules/next-step-button";
@@ -132,6 +135,8 @@ export type RoomBoardHeaderProps = {
   roomNameLoaded?: boolean;
   onRenameRoom?: () => void;
   roomNameDisabled?: boolean;
+  // 入室の締め切り。招待の中で、参加者なら誰でも切り替えられる。
+  entryLock?: RoomEntryLockControls;
   onSelectMember?: (userId: string) => void;
   isRemovingMember?: boolean;
   // 「次のステップへ」を進められない状態（決定待ち・次ステップ未実装など）。
@@ -192,6 +197,7 @@ export function RoomBoardHeader({
   roomNameLoaded = true,
   onRenameRoom,
   roomNameDisabled,
+  entryLock,
   isRemovingMember = false,
   isNextPhaseBlocked,
   hasFinalDecision,
@@ -1141,6 +1147,9 @@ export function RoomBoardHeader({
                               className="mt-1"
                             />
                           </div>
+                          {entryLock?.supported ? (
+                            <EntryLockSwitch controls={entryLock} />
+                          ) : null}
                           <div className="min-w-0">
                             <InviteUrlActions
                               value={inviteUrl}
@@ -1270,5 +1279,39 @@ export function RoomBoardHeader({
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+function EntryLockSwitch({ controls }: { controls: RoomEntryLockControls }) {
+  const t = useTranslations("app.boardEntryLock");
+  const descriptionId = useId();
+  return (
+    <div className="flex flex-col gap-1 border-t border-border pt-3">
+      <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+        <span className="flex items-center gap-2">
+          <Lock aria-hidden="true" className="size-4" />
+          {t("label")}
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="entry-lock-switch"
+          className="size-5 accent-primary"
+          checked={controls.locked}
+          aria-checked={controls.locked}
+          disabled={controls.disabled || controls.pending}
+          aria-describedby={descriptionId}
+          onChange={(event) => controls.setLocked(event.currentTarget.checked)}
+        />
+      </label>
+      <p id={descriptionId} className="text-xs leading-5 text-muted-foreground">
+        {controls.locked ? t("lockedDescription") : t("unlockedDescription")}
+      </p>
+      {controls.error ? (
+        <p role="alert" className="text-xs leading-5 text-destructive">
+          {controls.error}
+        </p>
+      ) : null}
+    </div>
   );
 }

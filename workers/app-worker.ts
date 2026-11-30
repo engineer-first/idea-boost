@@ -10,6 +10,7 @@
 
 // @ts-expect-error -- ビルド時生成物のため型解決できない
 import nextHandler from "../.open-next/worker.js";
+import { rejectDisallowedIp } from "./lib/ip-allowlist";
 
 type AppWorkerEnv = {
   API_WORKER: { fetch: typeof fetch };
@@ -21,6 +22,9 @@ export default {
     env: AppWorkerEnv,
     ctx: ExecutionContext,
   ): Promise<Response> {
+    // 専用環境の IP 許可リスト。画面・/api・WebSocket のすべてをここで先に止める。
+    const denied = rejectDisallowedIp(request, env, "edge");
+    if (denied) return denied;
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       return env.API_WORKER.fetch(request);

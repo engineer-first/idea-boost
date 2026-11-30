@@ -6,9 +6,10 @@ import {
 } from "../contracts/room-participation";
 import type { VerifiedSession } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
-import { ensureUser } from "./lib/db";
+import { ensureUser, findRoomByCode } from "./lib/db";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { limitInviteCodeAttempts } from "./lib/invite-code-rate-limit";
+import { expiredInviteResponse } from "./lib/invite-expiry";
 export function accountStub(env: ApiWorkerEnv, userId: string) {
   return namedDurableObject(env.ACCOUNT_DO, userId);
 }
@@ -120,6 +121,10 @@ export async function handleRoomParticipation(
       session.sub,
     );
     if (limited) return limited;
+    // 招待コードの期限切れは、確認を出す前に理由つきで返す。
+    const room = await findRoomByCode(env.DB, parsed.data.target.code);
+    const expired = room ? expiredInviteResponse(env, room) : null;
+    if (expired) return expired;
   }
   await ensureUser(env.DB, {
     id: session.sub,

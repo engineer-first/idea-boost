@@ -2,6 +2,8 @@ export type InviteStatusKind =
   | "invalid"
   | "not_found"
   | "ended"
+  | "expired"
+  | "locked"
   | "unavailable";
 
 export const inviteCopy = {
@@ -26,6 +28,15 @@ export const inviteStatusCopy = {
   ended: {
     heading: "このルームは終了しています",
     description: "新しい招待を招待元に確認してください。",
+  },
+  expired: {
+    heading: "この招待コードは有効期限が切れています",
+    description: "ルームの参加者に、新しいルームの招待を頼んでください。",
+  },
+  locked: {
+    heading: "このルームは入室を締め切っています",
+    description:
+      "参加するときは、ルームの参加者に締め切りの解除を頼んでください。",
   },
   unavailable: {
     heading: "ルームの情報を取得できませんでした",

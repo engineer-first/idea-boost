@@ -1,4 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
+import {
+  isInviteCodeExpired,
+  readAccessControls,
+} from "../../contracts/access-controls";
+import {
+  ENTRY_LOCKED_MESSAGE,
+  INVITE_EXPIRED_MESSAGE,
+} from "../../contracts/api";
 import type { LeaveOutcomeAccess } from "../../contracts/completed-rooms";
 import { defaultDisplayName } from "../../contracts/display-name";
 import type { PreviewCheckpoint, PreviewRoom } from "../../contracts/preview";
@@ -65,7 +73,9 @@ class ParticipationDestinationUnavailable extends Error {
     readonly reason:
       | "destination_unavailable"
       | "destination_full"
-      | "destination_closed",
+      | "destination_closed"
+      | "destination_locked"
+      | "invite_expired",
     message: string,
   ) {
     super(message);
@@ -215,6 +225,18 @@ export class AccountDO extends DurableObject<Env> {
         "参加できるルームが見つかりません。招待元に確認してください。",
       );
     if (
+      target.kind === "join" &&
+      room.createdAt !== undefined &&
+      isInviteCodeExpired(
+        room.createdAt,
+        readAccessControls(this.env).inviteCodeMaxAgeMs,
+      )
+    )
+      throw new ParticipationDestinationUnavailable(
+        "invite_expired",
+        INVITE_EXPIRED_MESSAGE,
+      );
+    if (
       target.kind === "revisit" &&
       !(await this.stub(room.roomId).isMember(userId))
     )
@@ -225,6 +247,11 @@ export class AccountDO extends DurableObject<Env> {
     const accepted = await this.stub(room.roomId).canAcceptParticipation(
       userId,
     );
+    if (accepted === "room-locked")
+      throw new ParticipationDestinationUnavailable(
+        "destination_locked",
+        ENTRY_LOCKED_MESSAGE,
+      );
     if (accepted !== "ok")
       throw new ParticipationDestinationUnavailable(
         accepted === "room-full" ? "destination_full" : "destination_closed",
@@ -391,6 +418,21 @@ export class AccountDO extends DurableObject<Env> {
       } catch {
         return false;
       }
+    });
+  }
+  /**
+   * 退会のため、索引にあるルーム ID を返す（在籍の真実ではない候補）。
+   * 初回の照合が済んでいなければ済ませる。照合できなければ null。
+   */
+  async indexedRoomIds(userId: string): Promise<string[] | null> {
+    if (!(await this.ensureIndex(userId))) return null;
+    return (await this.indexedRooms()).map((room) => room.roomId);
+  }
+  /** 退会したアカウントの参加状況を、索引・操作の記録・予約ごと消す。 */
+  async forgetAccount(): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
     });
   }
   /**
@@ -947,13 +989,17 @@ export class AccountDO extends DurableObject<Env> {
             ? "destination_full"
             : reserved === "room-closed"
               ? "destination_closed"
-              : "stale_operation",
+              : reserved === "room-locked"
+                ? "destination_locked"
+                : "stale_operation",
         error:
           reserved === "room-full"
             ? "移動先は満員です。この移動の処理を終了しました。"
             : reserved === "room-closed"
               ? "移動先は終了しています。この移動の処理を終了しました。"
-              : "古い移動の処理を終了しました。現在の参加先を確認してください。",
+              : reserved === "room-locked"
+                ? ENTRY_LOCKED_MESSAGE
+                : "古い移動の処理を終了しました。現在の参加先を確認してください。",
       };
     const expiresAt = await stub.participationReservationExpiresAt(
       userId,
@@ -1118,7 +1164,9 @@ export class AccountDO extends DurableObject<Env> {
                 ? "destination_full"
                 : reservation === "room-closed"
                   ? "destination_closed"
-                  : "stale_operation",
+                  : reservation === "room-locked"
+                    ? "destination_locked"
+                    : "stale_operation",
               "移動先の参加枠を確保できないため、この移動の処理を終了しました。",
             );
         }

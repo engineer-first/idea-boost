@@ -793,6 +793,57 @@ describe("RoomBoardHeader", () => {
       ).toHaveTextContent("AB12CD");
     });
 
+    it("招待の中で、誰でも入室を締め切り・解除でき、今の状態を説明する", () => {
+      const setLocked = vi.fn();
+      const entryLock = {
+        locked: false,
+        supported: true,
+        pending: false,
+        error: null,
+        disabled: false,
+        setLocked,
+      };
+      const { rerender } = render(
+        <RoomBoardHeader {...setupProps({ entryLock })} />,
+      );
+      openRoomMenu();
+      fireEvent.click(screen.getByRole("button", { name: "招待" }));
+      const toggle = screen.getByRole("switch", { name: "入室を締め切る" });
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toHaveAccessibleDescription(
+        expect.stringContaining("新しい人は入れなく"),
+      );
+      fireEvent.click(toggle);
+      expect(setLocked).toHaveBeenCalledWith(true);
+
+      rerender(
+        <RoomBoardHeader
+          {...setupProps({ entryLock: { ...entryLock, locked: true } })}
+        />,
+      );
+      const locked = screen.getByRole("switch", { name: "入室を締め切る" });
+      expect(locked).toBeChecked();
+      expect(locked).toHaveAccessibleDescription(
+        expect.stringContaining("締め切り中"),
+      );
+    });
+
+    it("締め切りを扱えないサーバーでは切り替えを出さない", () => {
+      setup({
+        entryLock: {
+          locked: false,
+          supported: false,
+          pending: false,
+          error: null,
+          disabled: true,
+          setLocked: vi.fn(),
+        },
+      });
+      openRoomMenu();
+      fireEvent.click(screen.getByRole("button", { name: "招待" }));
+      expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    });
+
     it("作業画面ではメニューを開かなくてもテーマを確認できる", () => {
       setup({ roomName: "J05" });
       expect(screen.getByTestId("board-room-theme")).toHaveTextContent(

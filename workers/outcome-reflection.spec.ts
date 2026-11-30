@@ -239,12 +239,7 @@ describe("ユーザーニーズ調査の準備", () => {
         { get: async () => null, board: async () => null },
         generate,
       );
-      for (const request of [
-        null,
-        research(),
-        prompt(),
-        { action: "competition", revision: 0 } as const,
-      ])
+      for (const request of [null, research(), prompt()])
         expect(await storage.readOrGenerate(other, request)).toBeNull();
       expect(generate).not.toHaveBeenCalled();
       expect(
@@ -288,11 +283,7 @@ describe("ユーザーニーズ調査の準備", () => {
       );
       await reopened.readOrGenerate(other, research(1));
       expect(generate).toHaveBeenCalledTimes(1);
-      for (const request of [
-        research(),
-        prompt(),
-        { action: "competition", revision: 0 } as const,
-      ])
+      for (const request of [research(), prompt()])
         await expect(reopened.readOrGenerate(other, request)).rejects.toThrow(
           REFLECTION_CONFLICT_ERROR,
         );
@@ -546,28 +537,6 @@ describe("ユーザーニーズ調査の準備", () => {
       expect(JSON.stringify(input)).not.toMatch(
         /recordedAt|status|EXCLUDED|votes|stackOrder/,
       );
-    });
-  });
-  it("調査前でも競合調査の依頼文を作れ、Web検索やAI推論を行わない", async () => {
-    const room = await createRoomAs(user);
-    await runInRoomDO(room.roomId, async (_instance, state) => {
-      const generate = generator();
-      const storage = new OutcomeReflectionStorage(
-        state,
-        completed(),
-        generate,
-      );
-      const result = await storage.readOrGenerate(user.sub, {
-        action: "competition",
-        revision: 0,
-      });
-      expect(result?.competitionPrompt).toMatch(/出典URLと確認日/);
-      expect(result?.competitionPrompt).toContain("対処法・代替手段");
-      expect(result?.competitionPrompt).toContain(
-        "実際のユーザーに追加で確かめること",
-      );
-      expect(result?.competitionPrompt).toContain("decision-3");
-      expect(generate).not.toHaveBeenCalled();
     });
   });
   it("制作依頼文に選んだ制作物・補足・調査手順・観察・整理を引き継ぐ", async () => {

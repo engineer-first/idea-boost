@@ -92,6 +92,34 @@ describe("OPERATOR_OUTCOME_ACCESS=disabled", () => {
     }
   });
 
+  it("意見の一覧は、成果の閲覧権限があっても成果へのリンクを出させない", async () => {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO users(id,email,name) VALUES(?,?,?)",
+    )
+      .bind(owner.sub, owner.email, owner.name)
+      .run();
+    for (const permission of [
+      PERMISSIONS.readSharedOutcomes,
+      PERMISSIONS.readFeedback,
+    ])
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO user_permissions(user_id,permission) VALUES(?,?)",
+      )
+        .bind(owner.sub, permission)
+        .run();
+    const cookie = await sessionCookieFor(owner);
+    const read = async (target: typeof env) =>
+      (
+        await (
+          await worker.fetch(get("/api/feedback", cookie), target)
+        ).json<{
+          canReadOutcomes: boolean;
+        }>()
+      ).canReadOutcomes;
+    expect(await read(env)).toBe(true);
+    expect(await read(disabled)).toBe(false);
+  });
+
   it("RoomDO は共有成果の本文を D1 へ写さず、既に写した本文も消す", async () => {
     const room = await createRoomAs(owner);
     const read = () =>

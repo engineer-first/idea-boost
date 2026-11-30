@@ -34,7 +34,12 @@ export default async function InvitePage({ params }: InvitePageProps) {
   }
 
   const lookup = await lookupRoomByInviteCode(code);
-  if (lookup.kind === "not_found" || lookup.kind === "ended") {
+  if (
+    lookup.kind === "not_found" ||
+    lookup.kind === "ended" ||
+    lookup.kind === "expired" ||
+    lookup.kind === "locked"
+  ) {
     return <InviteStatusView kind={lookup.kind} />;
   }
   if (lookup.kind === "unavailable") {
