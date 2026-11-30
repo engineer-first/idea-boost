@@ -19,6 +19,18 @@ type Story = StoryObj<typeof meta>;
 export const SavedName: Story = {};
 export const Unset: Story = { args: { userName: "" } };
 export const LongName: Story = { args: { userName: "あ".repeat(40) } };
+// 表示名は上限15文字。PC 幅のヘッダーでは、上限の名前を「…」で切らずに最後まで出す。
+// 「…」で切れた要素も visible と判定されるため、はみ出していないことを確かめる。
+export const MaxLengthName: Story = {
+  args: { userName: "ながいなまえのじぶんのなまえだ" },
+  play: async ({ canvasElement }) => {
+    const name = within(canvasElement).getByText(
+      "ながいなまえのじぶんのなまえだ",
+    );
+    await expect(name).toBeVisible();
+    await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  },
+};
 
 export const Guest: Story = { args: { sessionKind: "guest" } };
 

@@ -32,7 +32,9 @@ export function LandingStartSection({
             <p className="mb-3 text-base font-semibold tabular-nums text-[var(--lp-accent-hover)]">
               {index + 1}
             </p>
-            <h3 className="text-2xl font-bold leading-8">{step.title}</h3>
+            <h3 className="text-2xl font-bold leading-8 [word-break:auto-phrase]">
+              {step.title}
+            </h3>
             <p className="mt-2 text-base leading-8 sm:text-lg text-[var(--lp-body)]">
               {step.description}
             </p>
