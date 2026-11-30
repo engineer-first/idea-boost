@@ -4,7 +4,10 @@ import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
 import { CompletedRoomDetail } from "./completed-room-detail";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 it.each([401, 404])(
   "詳細の%sは本人確認・保存期限の説明を表示する",
   async (status) => {
@@ -110,3 +113,31 @@ it.each([
     }
   },
 );
+it("成果の操作を押しても「次の一歩」と「採用案を次に進める」の欄は1つのまま", async () => {
+  const room = completedRoomFixture();
+  const fetch = vi
+    .fn()
+    .mockImplementation(async (input: RequestInfo | URL) =>
+      String(input).includes("/reflection")
+        ? Response.json({}, { status: 404 })
+        : Response.json(room),
+    );
+  vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  render(<CompletedRoomDetail roomId={room.roomId} aiFeatures />);
+  await screen.findByText(room.idea);
+  await screen.findAllByRole("region", { name: "次の一歩" });
+  await screen.findAllByRole("region", { name: "採用案を次に進める" });
+  fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
+  fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
+  expect(
+    await screen.findAllByRole("region", { name: "次の一歩" }),
+  ).toHaveLength(1);
+  expect(
+    screen.getAllByRole("region", { name: "採用案を次に進める" }),
+  ).toHaveLength(1);
+  expect(
+    error.mock.calls.some((args) => String(args[0]).includes("same key")),
+  ).toBe(false);
+  error.mockRestore();
+});

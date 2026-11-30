@@ -126,11 +126,16 @@ export function CompletedRoomDetail({
   return (
     <CompletedRoomDetailView
       followThrough={
-        room ? <OutcomeFollowThrough key={roomId} roomId={roomId} /> : undefined
+        room ? (
+          <OutcomeFollowThrough
+            key={`follow-through-${roomId}`}
+            roomId={roomId}
+          />
+        ) : undefined
       }
       reflection={
         room && aiFeatures ? (
-          <OutcomeReflection key={roomId} roomId={roomId} />
+          <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />
         ) : undefined
       }
       feedback={feedback}

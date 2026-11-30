@@ -4793,4 +4793,35 @@ describe("成果を残したあとの AI", () => {
       }
     },
   );
+
+  it("成果の操作を押しても「次の一歩」と「採用案を次に進める」の欄は1つのまま", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5, 3),
+      timer: { status: "ended", durationMs: 600_000 },
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+      carryovers: [
+        buildCarryover({ phase: 1, content: "課題" }),
+        buildCarryover({ phase: 2, content: "問い" }),
+      ],
+      outcomePublished: true,
+    });
+    await screen.findAllByRole("region", { name: "次の一歩" });
+    await screen.findAllByRole("region", { name: "採用案を次に進める" });
+    fireEvent.click(screen.getByRole("button", { name: "成果をコピー" }));
+    expect(
+      await screen.findAllByRole("region", { name: "次の一歩" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("region", { name: "採用案を次に進める" }),
+    ).toHaveLength(1);
+    expect(
+      error.mock.calls.some((args) => String(args[0]).includes("same key")),
+    ).toBe(false);
+    error.mockRestore();
+  });
 });

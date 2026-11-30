@@ -857,12 +857,15 @@ export function RoomBoard({
       <RoomBoardView
         outcomeFollowThrough={
           roomState.outcomePublished ? (
-            <OutcomeFollowThrough key={roomId} roomId={roomId} />
+            <OutcomeFollowThrough
+              key={`follow-through-${roomId}`}
+              roomId={roomId}
+            />
           ) : undefined
         }
         outcomeReflection={
           roomState.outcomePublished && aiFeatures ? (
-            <OutcomeReflection key={roomId} roomId={roomId} />
+            <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />
           ) : undefined
         }
         isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
