@@ -15,6 +15,7 @@ import { getRoomPhaseLabel } from "../contracts/phase";
 import type { SharedOutcomeRecord } from "../contracts/shared-outcomes";
 import type { ApiWorkerEnv } from "./api-worker";
 import { hasPermission } from "./lib/access";
+import { namedDurableObject } from "./lib/durable-object-location";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -187,9 +188,7 @@ export async function handleAdminExport(
       rows.results
         .slice(index, index + 20)
         .map((row) =>
-          env.ROOM_DO.get(
-            env.ROOM_DO.idFromName(row.room_id),
-          ).getSharedOutcome(),
+          namedDurableObject(env.ROOM_DO, row.room_id).getSharedOutcome(),
         ),
     );
     for (const record of chunk) if (record) records.push(record);
