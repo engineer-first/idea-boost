@@ -46,7 +46,7 @@ export function AppHeader({
 
   return (
     <header
-      className="sticky top-0 z-50 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+      className="sticky top-0 z-50 flex shrink-0 print:hidden items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
       data-testid="app-header"
     >
       {/* LP のヘッダーと同じアイコン＋主色の字でブランドをそろえる。 */}

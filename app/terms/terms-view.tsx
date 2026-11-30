@@ -110,6 +110,13 @@ export function TermsView() {
             LLC（米国）のサービスに保存します。
           </p>
           <p className="leading-relaxed">
+            保存先・暗号化・委託先の詳しい内容は「
+            <Link href="/security" className="underline underline-offset-4">
+              セキュリティとデータの扱い
+            </Link>
+            」に書いています。
+          </p>
+          <p className="leading-relaxed">
             米国には、日本の個人情報保護法に当たる包括的な連邦法はなく、州の法律と分野ごとの法律で個人情報を保護しています。
           </p>
         </Article>

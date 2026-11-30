@@ -42,6 +42,16 @@ describe("検索に出す画面", () => {
     });
   });
 
+  it("セキュリティとデータの扱いを、画面名の title と正規 URL つきで検索に出す", async () => {
+    const { metadata } = await import("./security/page");
+    const resolved = resolve(metadata);
+    expect(isIndexed(resolved)).toBe(true);
+    expect(resolved.title).toMatch(/^.+ \| Idea Boost$/);
+    expect(resolved.alternates).toEqual({
+      canonical: "https://ideaboost.dev/security",
+    });
+  });
+
   it("LP（/ と /about）を検索に出す", async () => {
     const top = await import("./page");
     const about = await import("./about/page");

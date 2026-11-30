@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// 検索に出すのは LP と解説ページ（/guides）と利用規約（/terms）だけ。ほかの画面は既定で noindex にし、
+// 検索に出すのは LP と解説ページ（/guides）と利用規約（/terms）とセキュリティ（/security）だけ。ほかの画面は既定で noindex にし、
 // LP の説明文も引き継がない（#993）。検索に出す画面は各自の metadata で index を許可する。
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
@@ -46,9 +46,9 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${notoSans.variable} ${geistMono.variable} h-full overflow-hidden antialiased`}
+      className={`${notoSans.variable} ${geistMono.variable} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
     >
-      <body className="flex h-full flex-col overflow-hidden">
+      <body className="flex h-full flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {user ? (
             <AppHeader
@@ -58,7 +58,7 @@ export default async function RootLayout({
             />
           ) : null}
           {/* ヘッダー以外の領域。画面全体のスクロールは禁止し、必要なら各ページ内で制御する */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
             {children}
           </div>
           <Toaster />

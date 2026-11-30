@@ -1,0 +1,380 @@
+// /security に載せる固定の内容。事実は実装（workers/・lib/・contracts/）と、
+// 下の SOURCES に挙げた外部の公開情報だけに基づいて書く。推測は書かない。
+// まだ出ていない機能は status: "planned" にし、出たらここを書き換える。
+
+/** このページを最後に見直した日。本文の「更新日」とサイトマップの更新日に使う。 */
+export const SECURITY_UPDATED_AT = "2026-11-30";
+
+export type Source = { id: string; label: string; url: string };
+
+/** 外部の事実の出典。本文からは id で参照する。 */
+export const SOURCES = {
+  ismap: {
+    id: "ismap",
+    label:
+      "Cloudflare「ISMAP登録を成功裏に完了」プレスリリース（2026年1月14日）",
+    url: "https://www.cloudflare.com/ja-jp/press/press-releases/2026/cloudflare-successfully-completes-ismap-registration-to-support-japans/",
+  },
+  trustHub: {
+    id: "trust-hub",
+    label: "Cloudflare Trust Hub（ISO 27001・SOC 2 Type II など）",
+    url: "https://www.cloudflare.com/trust-hub/",
+  },
+  workersAi: {
+    id: "workers-ai",
+    label: "Cloudflare Workers AI のデータの使い方",
+    url: "https://developers.cloudflare.com/workers-ai/platform/data-usage/",
+  },
+  d1Location: {
+    id: "d1-location",
+    label: "Cloudflare D1 の保存場所",
+    url: "https://developers.cloudflare.com/d1/configuration/data-location/",
+  },
+  doLocation: {
+    id: "do-location",
+    label: "Cloudflare Durable Objects の保存場所",
+    url: "https://developers.cloudflare.com/durable-objects/reference/data-location/",
+  },
+  d1Security: {
+    id: "d1-security",
+    label: "Cloudflare D1 のデータの安全性（保存時の暗号化）",
+    url: "https://developers.cloudflare.com/d1/reference/data-security/",
+  },
+  doSecurity: {
+    id: "do-security",
+    label: "Cloudflare Durable Objects のデータの安全性（保存時の暗号化）",
+    url: "https://developers.cloudflare.com/durable-objects/reference/data-security/",
+  },
+  workersLogs: {
+    id: "workers-logs",
+    label: "Cloudflare Workers Logs",
+    url: "https://developers.cloudflare.com/workers/observability/logs/workers-logs/",
+  },
+  posthog: {
+    id: "posthog",
+    label: "PostHog のセキュリティ（保存先と SOC 2）",
+    url: "https://posthog.com/handbook/company/security",
+  },
+  ipa: {
+    id: "ipa",
+    label:
+      "IPA「中小企業のためのクラウドサービス安全利用の手引き」（2026.6 Version 2.3）",
+    url: "https://www.ipa.go.jp/security/guide/sme/ug65p90000019cbk-att/sme_guideline_v4.0_app_7.pdf",
+  },
+} as const satisfies Record<string, Source>;
+
+export type SourceKey = keyof typeof SOURCES;
+
+/** ページ冒頭の要点。画面と構造化データ（FAQPage）で同じ文を使う。 */
+export const SECURITY_FAQ: readonly { question: string; answer: string }[] = [
+  {
+    question: "Idea Boost のデータはどこに保存されますか？",
+    answer:
+      "Cloudflare, Inc.（米国）のサービス（Durable Objects と D1）に保存します。保存する国・地域は指定していないため、日本国内だけに保存することは今は保証できません。",
+  },
+  {
+    question: "入力した内容は AI の学習に使われますか？",
+    answer:
+      "使われません。AI は、完了したルームで参加者が調査の手順や依頼文を作るボタンを押したときだけ、Cloudflare の Workers AI で使います。Cloudflare は Workers AI で処理した入力と出力を AI の学習に使わないと公開しています。名前やアカウント ID は AI に送りません。",
+  },
+  {
+    question: "運営者はルームの内容を見られますか？",
+    answer:
+      "見られます。サービス改善のため、権限を持つ運営者が、保存期間内の全ルームの共有成果（決定内容・共有付箋・配置など）を閲覧することがあります。共有していないメモや個人別の投票先は対象外です。機密情報は書かないでください。",
+  },
+  {
+    question: "データはいつ消えますか？",
+    answer:
+      "作業中のルームの中身は、全員の退出・解散、または24時間だれも接続しないと削除します。共有成果は最長180日、意見は30日で自動で削除します。ログインの情報（名前・メールアドレス）は期限を決めずに保存し、削除は問い合わせ窓口で受け付けます。",
+  },
+  {
+    question: "社内の人だけで使えますか？",
+    answer:
+      "今は、招待コードか招待 URL を知っている人がログインすれば参加できます。社内のメールアドレスのドメインだけに制限する設定と、SSO（社内アカウントでのログイン）は、まだありません。",
+  },
+];
+
+/** 企業向けの選択肢の状態。出たら status を書き換える。 */
+export type OptionStatus = "available" | "consult" | "planned" | "unavailable";
+
+export const OPTION_STATUS_LABEL: Record<OptionStatus, string> = {
+  available: "対応済み",
+  consult: "個別に相談",
+  planned: "対応予定",
+  unavailable: "対応できない",
+};
+
+export const ENTERPRISE_OPTIONS: readonly {
+  title: string;
+  status: OptionStatus;
+  detail: string;
+}[] = [
+  {
+    title: "運営者が成果を読まない設定",
+    status: "planned",
+    detail:
+      "企業のルームでは共有成果を運営者の閲覧・分析の対象にしない設定を準備しています。出るまでは、上の「運営者が見られる範囲」のとおりです。",
+  },
+  {
+    title: "AI を使わない設定",
+    status: "planned",
+    detail:
+      "今も AI はボタンを押したときだけ使います。ボタン自体を出さない設定を準備しています。",
+  },
+  {
+    title: "社内のメールアドレスのドメインだけ参加できる設定",
+    status: "planned",
+    detail:
+      "Google ログインのメールアドレスのドメインで参加を制限し、ゲストを使えなくする設定を準備しています。",
+  },
+  {
+    title: "企業ごとの専用環境",
+    status: "consult",
+    detail:
+      "同じ仕組みを、ほかの利用者と分けた別の環境に立てられる作りです。ほかの利用者のデータと同じ場所には保存せず、運営者の閲覧の権限も環境ごとに分かれます。運用の手順は準備中のため、問い合わせ窓口でご相談ください。",
+  },
+  {
+    title: "企業の Cloudflare アカウントに設置",
+    status: "consult",
+    detail:
+      "企業が契約する Cloudflare アカウントに同じ仕組みを立てられる作りです。データは企業のアカウントの中に保存され、IP アドレスの制限なども Cloudflare の機能で企業が設定できます。問い合わせ窓口でご相談ください。",
+  },
+  {
+    title: "退会とデータの削除",
+    status: "planned",
+    detail:
+      "利用者が自分でアカウントと関連するデータを消せる機能を準備しています。出るまでは、問い合わせ窓口で削除を受け付けます。",
+  },
+  {
+    title: "運営者の閲覧の記録（監査ログ）",
+    status: "planned",
+    detail:
+      "運営者がいつ、どのルームの共有成果を閲覧したかの記録を準備しています。今は記録していません。",
+  },
+  {
+    title: "アジア太平洋地域への保存の指定",
+    status: "planned",
+    detail:
+      "Cloudflare の配置のヒント（アジア太平洋）を付けることを準備しています。ヒントは Cloudflare の努力目標で、保存場所の保証ではありません。",
+  },
+  {
+    title: "日本国内だけに保存することの保証",
+    status: "unavailable",
+    detail:
+      "Cloudflare の Durable Objects と D1 で保存場所を保証できる指定は、EU・米国・FedRAMP だけで、日本の指定はありません。",
+  },
+  {
+    title: "SSO（SAML・社内の ID 基盤でのログイン）",
+    status: "unavailable",
+    detail:
+      "今は Google ログインと、名前だけのゲストに対応しています。SSO と、企業ごとの管理者の画面はまだありません。",
+  },
+  {
+    title: "Cloudflare 以外（自社のサーバー・ほかのクラウド）への設置",
+    status: "unavailable",
+    detail:
+      "ルームの仕組みが Cloudflare の Durable Objects に依存しているため、今は対応できません。",
+  },
+];
+
+/** 外部に委託している事業者（サブプロセッサ）。 */
+export const SUBPROCESSORS: readonly {
+  name: string;
+  country: string;
+  purpose: string;
+  data: string;
+  location: string;
+}[] = [
+  {
+    name: "Cloudflare, Inc.",
+    country: "米国",
+    purpose:
+      "サービスの実行（Workers）、データの保存（Durable Objects・D1）、AI の処理（Workers AI）、エラーとアクセスの記録（Workers Logs）",
+    data: "ログインの情報、ルームの内容、共有成果、意見、AI に送る文",
+    location:
+      "Cloudflare のデータセンター。国・地域は指定していない（日本国内に限る保証はない）",
+  },
+  {
+    name: "PostHog, Inc.",
+    country: "米国",
+    purpose: "利用状況の計測（画面の閲覧と離脱）",
+    data: "閲覧した画面のパス（招待コード・ルーム ID を除く）、流入元、ブラウザ・OS・画面サイズ・おおよその地域。名前・メール・本文は送らない",
+    location: "米国（PostHog Cloud US）",
+  },
+  {
+    name: "Google LLC",
+    country: "米国",
+    purpose: "Google アカウントでのログイン、問い合わせフォーム",
+    data: "ログインで受け取る名前・メールアドレス・アカウントの識別子、フォームに書いた内容",
+    location: "Google のデータセンター",
+  },
+];
+
+export type ChecklistAnswer = {
+  no: number;
+  group:
+    | "Ⅰ. 選択するときのポイント"
+    | "Ⅱ. 運用するときのポイント"
+    | "Ⅲ. セキュリティ管理のポイント";
+  item: string;
+  question: string;
+  /** 一言の回答。「利用企業で確認」は利用者側で決める項目。 */
+  answer: string;
+  detail: string;
+};
+
+/**
+ * IPA「クラウドサービス安全利用チェックシート」15項目への回答。
+ * item・question はチェックシートの文言のまま写す。
+ */
+export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
+  {
+    no: 1,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "どの業務で利用するか明確にする",
+    question:
+      "どの業務をクラウドサービスで行い、どの情報を扱うかを検討し、業務の切り分けや運用ルールを明確にしましたか？",
+    answer: "利用企業で確認",
+    detail:
+      "Idea Boost は、チームで課題を出し、問いを決め、アイデアを出して1つに決めるまでの話し合いに使うサービスです。扱う情報は付箋に書く文と参加者の表示名です。",
+  },
+  {
+    no: 2,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "クラウドサービスの種類を選ぶ",
+    question:
+      "業務に適したクラウドサービスを選定し、どのようなメリットがあるか確認しましたか？",
+    answer: "利用企業で確認",
+    detail:
+      "ブラウザだけで使え、インストールは要りません。料金は無料です（利用規約 第2条）。",
+  },
+  {
+    no: 3,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "取扱う情報の重要度を確認する",
+    question:
+      "クラウドサービスで取扱う情報が漏えい、改ざん、消失したり、サービスが停止した場合の影響を確認しましたか？",
+    answer: "利用企業で確認",
+    detail:
+      "今の共用の環境では、権限を持つ運営者が共有成果を閲覧します。個人情報や機密情報は入力しないでください。機密を扱う場合は、専用環境（個別に相談）をご検討ください。",
+  },
+  {
+    no: 4,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "セキュリティのルールと矛盾しないようにする",
+    question:
+      "自社のルールとクラウドサービス活用との間に矛盾や不一致が生じませんか？",
+    answer: "利用企業で確認",
+    detail:
+      "保存場所（国・地域を指定していない）、運営者の閲覧、米国の事業者への委託が、自社のルールに合うかをご確認ください。",
+  },
+  {
+    no: 5,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "クラウド事業者の信頼性を確認する",
+    question: "クラウドサービスを提供する事業者は信頼できる事業者ですか？",
+    answer: "一部対応",
+    detail:
+      "運営者は Idea Boost 運営事務局（engineer-first）です。運営者は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、これは政府向けの「Cloudflare for Government」としての登録で、Idea Boost が使う契約がその対象かは確かめていません。",
+  },
+  {
+    no: 6,
+    group: "Ⅰ. 選択するときのポイント",
+    item: "クラウドサービスの安全・信頼性を確認する",
+    question:
+      "サービスの稼働率、障害発生頻度、障害時の回復目標時間などのサービス品質保証は示されていますか？",
+    answer: "未対応",
+    detail:
+      "稼働率や回復目標時間の保証（SLA）はありません。無料のサービスとして現状のまま提供しています（利用規約 第10条）。",
+  },
+  {
+    no: 7,
+    group: "Ⅱ. 運用するときのポイント",
+    item: "管理担当者を決める",
+    question:
+      "クラウドサービスの特性を理解した管理担当者を社内に確保していますか？",
+    answer: "利用企業で確認",
+    detail:
+      "ルームに管理者（ホスト）はなく、参加者は全員同じ操作ができます。企業ごとの管理者の画面はありません。",
+  },
+  {
+    no: 8,
+    group: "Ⅱ. 運用するときのポイント",
+    item: "利用者の範囲を決める",
+    question:
+      "クラウドサービスを適切な利用者のみが利用可能となるように管理できていますか？",
+    answer: "一部対応",
+    detail:
+      "ルームごとに招待コード（6文字）か招待 URL を配り、知っている人だけが入れます。招待コードと URL は社内の連絡手段だけで共有してください。社内ドメインだけに制限する設定は対応予定です。",
+  },
+  {
+    no: 9,
+    group: "Ⅱ. 運用するときのポイント",
+    item: "利用者の認証を厳格に行う",
+    question:
+      "パスワードなどの認証機能について適切に設定・管理は実施できていますか？（共有しない、複雑にするなど）",
+    answer: "一部対応",
+    detail:
+      "Idea Boost はパスワードを持ちません。Google ログインでは、Google アカウントの2段階認証などの設定がそのまま使われます。名前だけのゲストでも参加できます。ログインの有効期限は7日です。SSO は未対応です。",
+  },
+  {
+    no: 10,
+    group: "Ⅱ. 運用するときのポイント",
+    item: "バックアップに責任を持つ",
+    question:
+      "サービス停止やデータの消失・改ざんなどに備えて、重要情報を手元に確保して必要なときに使えるようにしていますか？",
+    answer: "一部対応",
+    detail:
+      "完了したルームの成果は、テキスト（.txt）と画像（.png）で保存でき、コピーもできます。全ルームの一括の書き出しはありません。運営者側のバックアップからの復元は約束していません。",
+  },
+  {
+    no: 11,
+    group: "Ⅲ. セキュリティ管理のポイント",
+    item: "付帯するセキュリティ対策を確認する",
+    question:
+      "サービスに付帯するセキュリティ対策が具体的に公開されていますか？",
+    answer: "対応",
+    detail:
+      "このページで公開しています。通信は HTTPS で暗号化し、保存時の暗号化は Cloudflare の機能です。サーバーの OS と実行環境は Cloudflare が管理します。",
+  },
+  {
+    no: 12,
+    group: "Ⅲ. セキュリティ管理のポイント",
+    item: "利用者サポートの体制を確認する",
+    question:
+      "サービスの使い方がわからないときの支援（ヘルプデスクやFAQ）は提供されていますか？",
+    answer: "一部対応",
+    detail:
+      "問い合わせフォームと、紹介ページのよくある質問、アイデア出しの進め方の解説ページがあります。電話の窓口、受付時間と回答までの期限の約束はありません。",
+  },
+  {
+    no: 13,
+    group: "Ⅲ. セキュリティ管理のポイント",
+    item: "利用終了時のデータを確保する",
+    question:
+      "サービスの利用が終了したときの、データの取扱い条件について確認しましたか？",
+    answer: "一部対応",
+    detail:
+      "ルームの中身と成果は期限で自動で削除します（下の「保存期間と削除」）。ログインの情報は期限を決めずに保存し、削除は問い合わせ窓口で受け付けます。利用者が自分で退会できる機能は対応予定です。",
+  },
+  {
+    no: 14,
+    group: "Ⅲ. セキュリティ管理のポイント",
+    item: "適用法令や契約条件を確認する",
+    question:
+      "個人情報保護などを想定し、一般的契約条件の各項目について確認しましたか？",
+    answer: "対応",
+    detail:
+      "利用規約と「保存とプライバシーについて」で、運営者が入力した内容を閲覧する条件、保存期間、外国にある事業者の利用を定めています。準拠法は日本法です。委託先はこのページの一覧のとおりです。",
+  },
+  {
+    no: 15,
+    group: "Ⅲ. セキュリティ管理のポイント",
+    item: "データ保存先の地理的所在地を確認する",
+    question:
+      "データがどの国や地域に設置されたサーバーに保存されているか確認しましたか？",
+    answer: "一部対応",
+    detail:
+      "Cloudflare（米国の事業者）のデータセンターに保存します。国・地域は指定しておらず、日本国内だけに保存することは保証できません。計測の記録は PostHog の米国のサーバーに保存します。",
+  },
+];

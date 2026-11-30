@@ -45,6 +45,7 @@ export function getLandingLlmsText(): string {
           `- [${guide.heading}](${guideUrl(guide.slug, "en")}): ${guide.summary}`,
       ),
       `- [${ja.privacy}](${SITE_ORIGIN}/privacy): 保存期間と扱う情報`,
+      `- [${ja.security}](${SITE_ORIGIN}/security): データの保存先（Cloudflare）・暗号化・保存期間・AI・委託先・企業向けの選択肢と、IPA クラウドサービス安全利用チェックシートへの回答`,
       `- [${ja.terms}](${SITE_ORIGIN}/terms): 利用の条件と禁止事項`,
       `- [${ja.background.source}](${ja.background.sourceUrl}): デザインスプリントの出典`,
     ].join("\n"),

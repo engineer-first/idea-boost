@@ -17,6 +17,7 @@ export {
   landingUrl,
   SITE_ORIGIN,
 } from "./logic/landing-metadata";
+export { serializeStructuredData } from "./logic/landing-structured-data";
 export { SITE_OPERATOR } from "./logic/site-operator";
 export { GuideArticleView } from "./molecules/guide-article-view";
 export { GuideIndexView } from "./molecules/guide-index-view";
