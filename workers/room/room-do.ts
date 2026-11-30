@@ -1071,7 +1071,10 @@ export class RoomDO extends DurableObject {
     await syncRoomAlarm(this.ctx.storage, this.sql);
   }
 
-  /** 今見返せる人と見返しの期限（完了していない・期限切れ・消し済みなら null）。読むだけ。 */
+  /**
+   * 今見返せる人と見返しの期限（完了していない・期限切れ・消し済みなら null）。読むだけ。
+   * 利用者の ID をそのまま返すので、運営の即時削除で管理者の権限を確かめた後にだけ呼ぶ。
+   */
   async getCompletedViewers(): Promise<{
     userIds: string[];
     expiresAt: number;
