@@ -1,5 +1,5 @@
-/** 日本時間の日付と時刻。表示言語が en なら en-US の書き方にする。 */
-export function formatCompletedDate(value: number, locale = "ja"): string {
+/** 日本時間の日付と時刻。表示言語が en なら en-US の書き方、それ以外は日本語にする。 */
+export function formatCompletedDate(value: number, locale: string): string {
   const intlLocale = locale === "en" ? "en-US" : "ja-JP";
   const date = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "long",

@@ -65,7 +65,7 @@ export function CompletedRoomsView({
                   </dt>
                   <dd>
                     <time dateTime={new Date(room.completedAt).toISOString()}>
-                      {formatCompletedDate(room.completedAt)}
+                      {formatCompletedDate(room.completedAt, "ja")}
                     </time>
                   </dd>
                 </div>
@@ -75,7 +75,7 @@ export function CompletedRoomsView({
                   </dt>
                   <dd>
                     <time dateTime={new Date(room.expiresAt).toISOString()}>
-                      {formatCompletedDate(room.expiresAt)}
+                      {formatCompletedDate(room.expiresAt, "ja")}
                     </time>
                   </dd>
                 </div>

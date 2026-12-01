@@ -778,8 +778,8 @@
     "sceneLoading": "Loading this moment…",
     "recordedAt": "Recorded: {date} (Japan time)",
     "scenes": {
-      "problem-grouping": "When you grouped the problems",
-      "problem-decision": "When you chose the problem",
+      "problem-grouping": "When you grouped the challenges",
+      "problem-decision": "When you chose the challenge",
       "question-decision": "When you chose the question",
       "idea-mapping": "When you placed ideas on the two axes",
       "idea-decision": "When you chose the idea"

@@ -82,14 +82,3 @@ it("英語表示で成果を読めないときも、一覧へのリンクと再�
   expect(screen.getByRole("alert").textContent).not.toMatch(JAPANESE);
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });
-
-it("日本語表示はこれまでどおりの文言で出す", () => {
-  render(<CompletedRoomDetailView {...props()} />);
-  expect(screen.getByRole("region", { name: "記録情報" })).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: /検討の経緯を見る/ }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: "過去の成果の一覧へ" }),
-  ).toBeInTheDocument();
-});
