@@ -37,13 +37,15 @@ it("目的を選んで開き、入口に戻って別の目的へ進んでも保�
     .mockImplementation(async () => Response.json(reflectionResponseFixture()));
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   await screen.findByText(reflectionPlanFixture().method);
   fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
   expect(
     screen.queryByRole("article", { name: "調査の手順" }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+  fireEvent.click(screen.getByRole("button", { name: "ほかの AI で形にする" }));
   expect(
     screen.getByRole("link", { name: /^Perplexity で開く/ }),
   ).toBeVisible();
@@ -59,7 +61,9 @@ it("前へ・次へで手順を読み、現在の手順へフォーカスを移�
       ),
   );
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   const plan = reflectionPlanFixture();
   await screen.findByRole("heading", { name: plan.steps[0].title });
   fireEvent.click(screen.getByRole("button", { name: "次へ" }));
@@ -85,7 +89,9 @@ it("調査・AI で続ける・制作物の入口を分け、手順を開くと�
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
   expect(fetch).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       "/api/completed-rooms/room/reflection?locale=ja",
@@ -135,7 +141,9 @@ it("不足項目を回答し、共通手順の更新確認後に参照版と補�
     );
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   fireEvent.click(
     await screen.findByRole("button", { name: "調査の手順を作る" }),
   );
@@ -232,6 +240,10 @@ it("作った制作依頼文は、別の準備物を選んで戻っても消え�
   expect(
     await screen.findByRole("textbox", { name: "制作プロンプト全文" }),
   ).toHaveValue(mock.content);
+  expect(
+    screen.getByRole("link", { name: "Stitch で開く（コピーして開く）" }),
+  ).toHaveAttribute("href", "https://stitch.google.com/");
+  expect(screen.getByText("この依頼文で、画面のたたき台を作る")).toBeVisible();
   fireEvent.click(screen.getByRole("radio", { name: "説明するスライド" }));
   expect(
     screen.queryByRole("textbox", { name: "制作プロンプト全文" }),
@@ -283,6 +295,8 @@ it("再読み込みしても、前に作った準備物ごとの制作依頼文�
   expect(
     screen.getByRole("textbox", { name: "制作プロンプト全文" }),
   ).toHaveValue("説明するスライドを作成してください。");
+  expect(screen.getByRole("link", { name: /^Gamma で開く/ })).toBeVisible();
+  expect(screen.getByText("この依頼文で、説明スライドを作る")).toBeVisible();
   fireEvent.click(screen.getByRole("radio", { name: "質問リスト" }));
   expect(
     screen.getByRole("button", { name: "制作依頼文を作る" }),
@@ -327,7 +341,7 @@ it("調査手順なしでも AI で続けると自由入力の制作依頼へ進
     .mockResolvedValueOnce(new Response(null, { status: 503 }));
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+  fireEvent.click(screen.getByRole("button", { name: "ほかの AI で形にする" }));
   await screen.findByRole("link", { name: /^Perplexity で開く/ });
   fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
   fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
@@ -349,7 +363,9 @@ describe("AI で続ける", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     render(<OutcomeReflection roomId="room" />);
-    fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "ほかの AI で形にする" }),
+    );
     fireEvent.click(
       await screen.findByRole("radio", { name: /事業計画のたたき台/ }),
     );
@@ -379,12 +395,14 @@ describe("AI で続ける", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     render(<OutcomeReflection roomId="room" />);
-    fireEvent.click(screen.getByRole("button", { name: "AI で続ける" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "ほかの AI で形にする" }),
+    );
     fireEvent.click(
       await screen.findByRole("radio", { name: /画面のたたき台/ }),
     );
     const link = screen.getByRole("link", { name: /^Stitch で開く/ });
-    expect(link).toHaveAttribute("href", "https://stitch.withgoogle.com/");
+    expect(link).toHaveAttribute("href", "https://stitch.google.com/");
     fireEvent.click(link);
     expect(
       await screen.findByText(
@@ -446,7 +464,9 @@ it("共通手順の更新失敗では表示を保ち、再取得するまで版�
     .mockResolvedValueOnce(Response.json(next));
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   fireEvent.click(
     await screen.findByRole("button", { name: "調査条件を編集" }),
   );
@@ -475,7 +495,9 @@ it("閲覧権限を失った応答では保存済みの手順も隠す", async (
       .mockResolvedValueOnce(new Response(null, { status: 404 })),
   );
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   await screen.findByText(reflectionPlanFixture().method);
   fireEvent.click(screen.getByRole("button", { name: "最新版を取得" }));
   await screen.findByRole("alert");
@@ -531,7 +553,9 @@ it("調査の手順では、チームで決めたことを畳まずに出し、�
       ),
   );
   render(<OutcomeReflection roomId="room" />);
-  fireEvent.click(screen.getByRole("button", { name: "調査を準備する" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
   const decided = await screen.findByRole("region", {
     name: "チームで決めたこと",
   });

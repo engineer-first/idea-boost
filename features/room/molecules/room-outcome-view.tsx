@@ -1,6 +1,6 @@
 "use client";
 
-import { Share2 } from "lucide-react";
+import { ArrowDown, Share2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -76,6 +76,7 @@ export function RoomOutcomeView({
   // 開くたびに番号を進め、ダイアログを作り直して「何も載せない」既定から始める。
   const [shareSession, setShareSession] = useState(0);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
+  const aiSection = useRef<HTMLDivElement>(null);
   const active = useRef(true);
   const exportGeneration = useRef(0);
   const available = authorized ?? connected;
@@ -368,17 +369,38 @@ export function RoomOutcomeView({
             </div>
           </details>
         </div>
+        {reflection ? (
+          <button
+            type="button"
+            className={styles.aiShortcut}
+            onClick={() => {
+              // 次の一歩の欄は動かさず、AI の区画へ移る。
+              aiSection.current?.scrollIntoView({ block: "start" });
+              aiSection.current?.focus({ preventScroll: true });
+            }}
+          >
+            <Sparkles aria-hidden="true" className={styles.aiShortcutIcon} />
+            <span className={styles.aiShortcutCopy}>
+              <strong>{t("aiShortcut")}</strong>
+              <span>{t("aiShortcutHint")}</span>
+            </span>
+            <ArrowDown aria-hidden="true" />
+          </button>
+        ) : null}
         {followThrough}
         {/* 次の一歩の欄があるときは、同じ趣旨の一般的な案内を重ねない。 */}
-        {reflection ??
-          (followThrough ? null : (
-            <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
-              <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
-              <p className="mt-2 text-base leading-7">
-                {t("nextStepsDescription")}
-              </p>
-            </section>
-          ))}
+        {reflection ? (
+          <div ref={aiSection} tabIndex={-1} className={styles.aiSection}>
+            {reflection}
+          </div>
+        ) : followThrough ? null : (
+          <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
+            <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
+            <p className="mt-2 text-base leading-7">
+              {t("nextStepsDescription")}
+            </p>
+          </section>
+        )}
         {canExport ? (
           <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>

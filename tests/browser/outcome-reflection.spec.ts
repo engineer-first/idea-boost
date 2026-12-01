@@ -41,7 +41,7 @@ test.each(byViewport({ width: 1280, height: 800 }))(
       `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
     );
     const entry = page.getByRole("button", {
-      name: "調査を準備する",
+      name: "AI で調査の手順を作る",
       exact: true,
     });
     await entry.waitFor();
@@ -81,7 +81,7 @@ test.each(byViewport({ width: 1280, height: 800 }))(
     expect(
       await entry.evaluate((element) => element === document.activeElement),
     ).toBe(true);
-    await page.getByRole("button", { name: "AI で続ける" }).click();
+    await page.getByRole("button", { name: "ほかの AI で形にする" }).click();
     await page.getByRole("link", { name: /^Perplexity で開く/ }).waitFor();
     const promptText = page.getByRole("textbox", { name: "AI に渡す文" });
     const showPrompt = page.getByText("渡す文を確認", { exact: true });
@@ -106,7 +106,7 @@ test.skipIf(!includeMobile)(
     await page.goto(
       `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
     );
-    await page.getByRole("button", { name: "調査を準備する" }).click();
+    await page.getByRole("button", { name: "AI で調査の手順を作る" }).click();
     await createStudy();
     const article = page.getByRole("article", { name: "調査の手順" });
     await page.getByRole("button", { name: "次へ", exact: true }).click();
@@ -136,7 +136,7 @@ test("キーボード操作で遷移した見出しにfocus-visibleの枠を表�
     `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
   );
   const entry = page.getByRole("button", {
-    name: "調査を準備する",
+    name: "AI で調査の手順を作る",
     exact: true,
   });
   await entry.waitFor();
@@ -179,7 +179,7 @@ test("成果の画面は、読み上げ用の隠れた要素も含めて画面�
   await page.setViewportSize({ width: 1280, height: 800 });
   // 次の一歩の欄には読み上げ用の隠れた要素（sr-only）が多い。成果の画面の外へはみ出すと、
   // 実アプリでは overflow: hidden の html が scrollIntoView・フォーカスで動き、
-  // 「調査を準備する」「AI で続ける」を押したときに上部ヘッダーが画面の外へ出る。
+  // 「AI で調査の手順を作る」「ほかの AI で形にする」を押したときに上部ヘッダーが画面の外へ出る。
   await page.goto(
     `${origin}/iframe.html?id=room-outcomefollowthroughcontainer--outcome-page&viewMode=story`,
   );

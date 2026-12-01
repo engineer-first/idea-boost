@@ -524,7 +524,9 @@
     "backBoard": "ボードへ戻る",
     "backHome": "ホームへ戻る",
     "retention": "完了したルームは、ホームの「過去の成果を見る」から見返せます。保存期限は完了から180日間です。",
-    "feedback": "フィードバック"
+    "feedback": "フィードバック",
+    "aiShortcut": "AI に任せる",
+    "aiShortcutHint": "調査の手順・画面のたたき台・説明スライドを AI で作る"
   },
   "completedRoomDetail": {
     "backToList": "過去の成果の一覧へ",
@@ -792,7 +794,7 @@
   "outcomeReflection": {
     "sectionTitle": {
       "research": "ニーズ調査の準備",
-      "handoff": "AI で続ける",
+      "handoff": "ほかの AI で形にする",
       "artifact": "調査の準備物"
     },
     "entryAria": "採用案を次に進める",
@@ -801,10 +803,10 @@
     "who": "誰に",
     "what": "何を確かめる",
     "how": "どう見る",
-    "prepareResearch": "調査を準備する",
-    "otherPreparations": "ほかの準備",
+    "prepareResearch": "AI で調査の手順を作る",
+    "otherPreparations": "AI でほかに作れるもの",
     "artifactAria": "調査の準備物を選ぶ",
-    "artifactHint": "モックや質問リスト",
+    "artifactHint": "質問リストやモックの制作依頼文を AI が書く",
     "backActions": "次のアクションに戻る",
     "refresh": "最新版を取得",
     "loading": "保存された内容を読み込んでいます…",
@@ -872,25 +874,25 @@
     "presentationSlides": "説明するスライド",
     "backActionsShort": "次のアクション",
     "handoff": {
-      "entryAria": "AI で続ける",
-      "entryHint": "ChatGPT・Gemini・Claude などに成果を渡す",
-      "lead": "決めた内容を入れた依頼文で、ふだん使っている AI を開きます。",
+      "entryAria": "ほかの AI で形にする",
+      "entryHint": "Stitch で画面のたたき台、Gamma で説明スライドなど",
+      "lead": "決めた内容を入れた依頼文で、作りたい物に強い AI を開きます。",
       "purposeLegend": "何をする？",
       "purpose": {
         "competition": "競合を調べる",
         "interview": "検証の質問リスト",
         "experiment": "24時間ミニ実験の準備",
         "business-plan": "事業計画のたたき台",
-        "pitch": "ピッチ資料の骨子",
+        "pitch": "説明スライド",
         "mockup": "画面のたたき台"
       },
       "purposeHint": {
-        "competition": "似たサービスと今の対処法",
+        "competition": "Perplexity などで似たサービスと今の対処法を調べる",
         "interview": "利用者に聞く質問",
         "experiment": "質問や告知文と合格ライン",
         "business-plan": "リーンキャンバスの形で",
-        "pitch": "10枚以内の構成",
-        "mockup": "スマホ画面の試作"
+        "pitch": "Gamma などで10枚以内のスライドを作る",
+        "mockup": "Stitch などでスマホ画面を作る"
       },
       "destination": "どの AI で開く？",
       "recommended": "おすすめ",
@@ -907,6 +909,11 @@
       "copyFailedPaste": "文をコピーできませんでした。下の「渡す文を確認」から選んでコピーし、{service} に貼り付けてください。",
       "preview": "渡す文を確認",
       "previewAria": "AI に渡す文"
+    },
+    "briefDestination": {
+      "mockup": "この依頼文で、画面のたたき台を作る",
+      "slides": "この依頼文で、説明スライドを作る",
+      "document": "この依頼文を AI に渡して作る"
     }
   },
   "boardFlow": {

@@ -34,6 +34,25 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
+/** AI の区画があるときは、採用案の下に「AI に任せる」を出し、次の一歩の欄を飛ばして AI の区画へ移る。 */
+export const WithAiSection: Story = {
+  args: {
+    followThrough: (
+      <section
+        aria-label="次の一歩"
+        style={{ marginTop: "2rem", minHeight: "40rem" }}
+      >
+        <h2 className="text-lg font-bold">次の一歩</h2>
+        <p>決めたことを、来週の行動にします。</p>
+      </section>
+    ),
+    reflection: (
+      <section aria-label="採用案を次に進める" style={{ marginTop: "2rem" }}>
+        <h2 className="text-lg font-bold">利用者の困りごとを確かめる</h2>
+      </section>
+    ),
+  },
+};
 export const LongContent: Story = {
   args: {
     outcome: {

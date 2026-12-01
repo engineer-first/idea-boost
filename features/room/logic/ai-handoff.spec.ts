@@ -1,9 +1,11 @@
+import { decompressFromEncodedURIComponent } from "lz-string";
 import { describe, expect, it } from "vitest";
 import { reflectionSharedFixture } from "@/contracts/outcome-reflection.fixture";
 import {
   AI_HANDOFF_PURPOSES,
   AI_HANDOFF_SERVICES,
   buildAiHandoffPrompt,
+  getAiHandoffBriefServices,
   getAiHandoffLink,
 } from "./ai-handoff";
 
@@ -89,7 +91,10 @@ describe("getAiHandoffLink", () => {
 
   it.each([
     ["gemini", "https://gemini.google.com/app"],
-    ["stitch", "https://stitch.withgoogle.com/"],
+    ["stitch", "https://stitch.google.com/"],
+    ["gamma", "https://gamma.app/create/generate"],
+    ["genspark", "https://www.genspark.ai/ai_slides"],
+    ["canva", "https://www.canva.com/ai/"],
   ] as const)(
     "%s は文を渡す URL が無いため、トップを開いて貼り付けてもらう",
     (service, home) => {
@@ -99,6 +104,23 @@ describe("getAiHandoffLink", () => {
       });
     },
   );
+
+  it("Lovable は #prompt に文を入れ、入力欄に入れた状態で開く", () => {
+    expect(getAiHandoffLink("lovable", "a b&c")).toEqual({
+      href: "https://lovable.dev/#prompt=a%20b%26c",
+      delivery: "fill",
+    });
+  });
+
+  it("Figma Make は文を圧縮して #prompt に入れ、入力欄に入れた状態で開く", () => {
+    const link = getAiHandoffLink("figma-make", "画面のたたき台を作って");
+    expect(link.delivery).toBe("fill");
+    const [base, encoded] = link.href.split("#prompt=");
+    expect(base).toBe("https://www.figma.com/make/new");
+    expect(decompressFromEncodedURIComponent(encoded)).toBe(
+      "画面のたたき台を作って",
+    );
+  });
 
   it("URL が長すぎるときは文を URL に入れず、トップを開いて貼り付けてもらう", () => {
     // 2000 文字の日本語は約 1.8 万文字の URL になる。
@@ -119,5 +141,36 @@ describe("getAiHandoffLink", () => {
       const { href } = getAiHandoffLink(service, "x");
       expect(new URL(href).protocol).toBe("https:");
     }
+  });
+});
+
+describe("getAiHandoffBriefServices", () => {
+  it.each([
+    ["モックアップ", "stitch"],
+    ["募集ページの画面のモック（スマホ）", "stitch"],
+    ["Mockup", "stitch"],
+    ["説明するスライド", "gamma"],
+    ["Explanatory slides", "gamma"],
+    ["作業者への事後聞き取り用の質問リスト", "chatgpt"],
+    ["ホワイトボード用テンプレート", "chatgpt"],
+    ["Screening questions", "chatgpt"],
+    ["Screener survey for participants", "chatgpt"],
+    ["Mobile screens", "stitch"],
+    ["質問リスト（試作画面を見せながら聞く）", "chatgpt"],
+    ["Mock interview script", "chatgpt"],
+    ["画面の流れを説明するスライド", "gamma"],
+  ] as const)("「%s」の制作依頼文は %s を先頭にすすめる", (artifact, first) => {
+    expect(getAiHandoffBriefServices(artifact)[0]).toBe(first);
+  });
+
+  it("モックアップは画面を作る AI を並べ、取り違えても困らないよう最後に ChatGPT を残す", () => {
+    expect(getAiHandoffBriefServices("モックアップ")).toEqual([
+      "stitch",
+      "figma-make",
+      "v0",
+      "lovable",
+      "bolt",
+      "chatgpt",
+    ]);
   });
 });

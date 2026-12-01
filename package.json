@@ -74,6 +74,7 @@
     "clsx": "^2.1.1",
     "jose": "^6.2.12",
     "lucide-react": "^1.59.0",
+    "lz-string": "^1.5.0",
     "next": "16.4.6",
     "next-intl": "^4.15.1",
     "posthog-js": "1.455.4",

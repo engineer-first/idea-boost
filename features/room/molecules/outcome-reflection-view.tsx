@@ -31,12 +31,13 @@ import {
   type ReflectionResponse,
 } from "@/contracts/outcome-reflection";
 import {
-  AI_HANDOFF_BRIEF_SERVICES,
   AI_HANDOFF_PURPOSES,
   AI_HANDOFF_ROUTES,
   type AiHandoffDelivery,
   type AiHandoffPurpose,
   type AiHandoffService,
+  getAiHandoffBriefKind,
+  getAiHandoffBriefServices,
   isDecisionSource,
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
@@ -57,7 +58,7 @@ export type OutcomeReflectionViewProps = {
   busy: ReflectionBusy | null;
   error: string | null;
   copy: "idle" | "success" | "failed";
-  /** 「AI で続ける」で選んでいる目的と、外部 AI へ渡したかの表示。 */
+  /** 「ほかの AI で形にする」で選んでいる目的と、外部 AI へ渡したかの表示。 */
   handoffPurpose: AiHandoffPurpose;
   /** 外部 AI 向けに組み立てた依頼文。記録の読込前は null。 */
   handoffPrompt: string | null;
@@ -646,9 +647,14 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               <h3 className={styles.promptTitle}>
                 {messages("artifactRequest")}
               </h3>
+              <p className={styles.handoffHeading}>
+                {translate(
+                  `briefDestination.${getAiHandoffBriefKind(artifact)}`,
+                )}
+              </p>
               <AiHandoffLinks
                 prompt={prompt}
-                services={AI_HANDOFF_BRIEF_SERVICES}
+                services={getAiHandoffBriefServices(artifact)}
                 status={handoffStatus}
                 source="brief"
                 showPreview={false}

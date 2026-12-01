@@ -461,3 +461,39 @@ it("決めた次の一歩を、テキストの保存とコピーの文の次に�
     URL.createObjectURL = original;
   }
 });
+
+it("AI の区画があるときは上の方に「AI に任せる」を出し、押すと AI の区画へ移る", () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
+      connected
+      nextSteps={[nextStepFixture()]}
+      followThrough={<section aria-label="次の一歩">次の一歩</section>}
+      reflection={<section aria-label="AI の区画">AI</section>}
+    />,
+  );
+  const shortcut = screen.getByRole("button", { name: /AI に任せる/ });
+  expect(
+    shortcut.compareDocumentPosition(screen.getByLabelText("次の一歩")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(shortcut);
+  expect(scrollIntoView).toHaveBeenCalled();
+  expect(scrollIntoView.mock.contexts[0]).toContainElement(
+    screen.getByLabelText("AI の区画"),
+  );
+});
+
+it("AI を使えない環境（AI の区画が無い）では「AI に任せる」を出さない", () => {
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
+      connected
+    />,
+  );
+  expect(
+    screen.queryByRole("button", { name: /AI に任せる/ }),
+  ).not.toBeInTheDocument();
+});
