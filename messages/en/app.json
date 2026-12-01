@@ -790,6 +790,20 @@
       "failed": "This moment couldn’t be saved.",
       "missing": "The record couldn’t be saved, so this moment can’t be viewed.",
       "before-recording": "This room finished before recording was added, so there is no record of this moment."
+    },
+    "recordLabel": "Record of the finished room",
+    "board": {
+      "label": "Shared board at the time",
+      "noteCount": "Shared sticky notes · {count}",
+      "empty": "There were no shared sticky notes at this moment.",
+      "axes": "Vertical axis: value (higher is greater) / Horizontal axis: feasibility (further right is easier)",
+      "fullTextHint": "You can read the full text of every sticky note below the layout.",
+      "mapLabel": "Layout of shared sticky notes and groups",
+      "mapTitle": "Layout of the shared sticky notes at the time",
+      "fullText": "Full text of sticky notes",
+      "adopted": "Adopted",
+      "excluded": "Excluded",
+      "group": "Group: {name}"
     }
   },
   "completedRoomDeleted": {

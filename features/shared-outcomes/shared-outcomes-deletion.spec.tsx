@@ -90,6 +90,38 @@ describe("共有成果の詳細からルームのデータを削除する", () =
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
   });
 
+  it.each([
+    [
+      "やめる",
+      () => fireEvent.click(screen.getByRole("button", { name: "やめる" })),
+    ],
+    [
+      "Esc",
+      () =>
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: "Escape",
+        }),
+    ],
+  ])(
+    "確認を%sで閉じると、削除のボタンにフォーカスが戻る",
+    async (_label, close) => {
+      serve();
+      render(<SharedOutcomes canDelete />);
+      await openDetail();
+      const trigger = screen.getByRole("button", {
+        name: "このルームのデータを削除",
+      });
+      trigger.focus();
+      fireEvent.click(trigger);
+      await screen.findByRole("alertdialog");
+      close();
+      await waitFor(() =>
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+      );
+      await waitFor(() => expect(trigger).toHaveFocus());
+    },
+  );
+
   it("削除に失敗したら確認の中で理由を伝え、詳細に留まる", async () => {
     serve(503);
     render(<SharedOutcomes canDelete />);
