@@ -66,7 +66,7 @@ export function AdminDeletionsView(
                     日時
                   </th>
                   <th scope="col" className="py-2 pr-4 font-medium">
-                    ルーム ID
+                    ルーム
                   </th>
                   <th scope="col" className="py-2 pr-4 font-medium">
                     消したもの
@@ -85,9 +85,19 @@ export function AdminDeletionsView(
                     <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
                       {formatTime(record.deletedAt)}
                     </td>
-                    <td className="py-2 pr-4 font-mono text-xs break-all">
-                      {record.roomId}
-                    </td>
+                    {record.roomDisplayId === null ? (
+                      // 表示 ID を持たない前からの記録は、内部の ID で出す。
+                      <td className="py-2 pr-4 font-mono text-xs break-all">
+                        {record.roomId}
+                      </td>
+                    ) : (
+                      // 共有成果の一覧・詳細と同じ呼び方にし、内部の ID は照合用にマウスを乗せたときだけ見せる。
+                      <td className="py-2 pr-4 whitespace-nowrap">
+                        <span title={record.roomId}>
+                          ルーム #{record.roomDisplayId}
+                        </span>
+                      </td>
+                    )}
                     <td className="py-2 pr-4 whitespace-nowrap">
                       {DATA_DELETION_TARGET_LABELS[record.target]}
                     </td>

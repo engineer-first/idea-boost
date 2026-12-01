@@ -32,7 +32,11 @@ import {
   generateReflection,
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
-import { markDeletionRequested, syncRetentionFromEnv } from "./retention";
+import {
+  markDeletionRequested,
+  sharedOutcomeDisplayId,
+  syncRetentionFromEnv,
+} from "./retention";
 import { getRoomName, roomNameHandlers } from "./room-name";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
@@ -1298,6 +1302,11 @@ export class RoomDO extends DurableObject {
 
   async getSharedOutcome(): Promise<SharedOutcomeRecord | null> {
     return this.outcomes.getSharedOutcome();
+  }
+
+  /** 共有成果の一覧・詳細と同じ表示 ID。運営の閲覧記録に写す。読むだけ。 */
+  async getSharedOutcomeDisplayId(): Promise<string | null> {
+    return sharedOutcomeDisplayId(this.sql);
   }
 
   async getProgressHistory(

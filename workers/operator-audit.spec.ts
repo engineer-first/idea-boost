@@ -9,7 +9,7 @@ import {
 } from "../contracts/operator-audit";
 import worker from "./api-worker";
 import { deleteExpiredOperatorAudit } from "./operator-audit";
-import { createRoomAs, sessionCookieFor } from "./test-helpers";
+import { createRoomAs, runInRoomDO, sessionCookieFor } from "./test-helpers";
 
 const operator = {
   sub: "33333333-3333-4333-8333-333333333333",
@@ -54,6 +54,7 @@ type Row = {
   actor_user_id: string;
   actor_email: string | null;
   room_id: string | null;
+  room_display_id: string | null;
   permission: string | null;
   target_user_id: string | null;
   target_email: string | null;
@@ -63,7 +64,7 @@ type Row = {
 async function rows(): Promise<Row[]> {
   return (
     await env.DB.prepare(
-      "SELECT action,actor_user_id,actor_email,room_id,permission,target_user_id,target_email,created_at,expires_at FROM operator_audit_log ORDER BY id",
+      "SELECT action,actor_user_id,actor_email,room_id,room_display_id,permission,target_user_id,target_email,created_at,expires_at FROM operator_audit_log ORDER BY id",
     ).all<Row>()
   ).results;
 }
@@ -96,11 +97,29 @@ describe("記録する操作", () => {
     await call(`/api/shared-outcomes/${room.roomId}/history`, operator);
 
     const logged = await rows();
-    expect(logged.map((row) => [row.action, row.room_id])).toEqual([
-      ["shared_outcomes:list", null],
-      ["shared_outcomes:read", room.roomId],
-      ["progress_history:read", room.roomId],
+    // 共有成果の一覧・詳細と同じ表示 ID を残し、記録の画面で照らし合わせられるようにする。
+    const displayId = await runInRoomDO(room.roomId, (_room, state) =>
+      String(
+        state.storage.sql
+          .exec("SELECT display_id FROM shared_outcome_identity")
+          .one().display_id,
+      ),
+    );
+    expect(
+      logged.map((row) => [row.action, row.room_id, row.room_display_id]),
+    ).toEqual([
+      ["shared_outcomes:list", null, null],
+      ["shared_outcomes:read", room.roomId, displayId],
+      ["progress_history:read", room.roomId, displayId],
     ]);
+    await grant(operator, PERMISSIONS.manageSharedOutcomesAccess);
+    const list = await (
+      await call("/api/admin/audit", operator)
+    ).json<OperatorAuditList>();
+    expect(list.entries[0]).toMatchObject({
+      roomId: room.roomId,
+      roomDisplayId: displayId,
+    });
     for (const row of logged) {
       expect(row.actor_user_id).toBe(operator.sub);
       expect(row.actor_email).toBe(operator.email);

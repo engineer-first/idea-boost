@@ -9,6 +9,7 @@ export function buildOperatorAuditEntry(
     actorUserId: "11111111-1111-4111-8111-111111111111",
     actorEmail: "owner@example.test",
     roomId: null,
+    roomDisplayId: null,
     permission: null,
     targetUserId: null,
     targetEmail: null,

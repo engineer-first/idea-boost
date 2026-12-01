@@ -16,6 +16,8 @@ export type OperatorAuditInput = {
   action: OperatorAuditAction;
   actorUserId: string;
   roomId?: string;
+  // 共有成果の一覧と同じ表示 ID。記録の画面で一覧と照らし合わせるために写す。
+  roomDisplayId?: string | null;
   permission?: Permission;
   targetUserId?: string;
 };
@@ -32,7 +34,7 @@ export function operatorAuditStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO operator_audit_log(action,actor_user_id,actor_email,room_id,permission,target_user_id,target_email,created_at,expires_at) VALUES(?1,?2,(SELECT email FROM users WHERE id=?2),?3,?4,?5,(SELECT email FROM users WHERE id=?5),?6,?7)",
+      "INSERT INTO operator_audit_log(action,actor_user_id,actor_email,room_id,permission,target_user_id,target_email,created_at,expires_at,room_display_id) VALUES(?1,?2,(SELECT email FROM users WHERE id=?2),?3,?4,?5,(SELECT email FROM users WHERE id=?5),?6,?7,?8)",
     )
     .bind(
       input.action,
@@ -42,6 +44,7 @@ export function operatorAuditStatement(
       input.targetUserId ?? null,
       now,
       now + OPERATOR_AUDIT_RETENTION_MS,
+      input.roomDisplayId ?? null,
     );
 }
 
@@ -105,7 +108,7 @@ export async function listOperatorAudit(
   if (!query.success) return null;
   const rows = await db
     .prepare(
-      "SELECT id,action,actor_user_id AS actorUserId,actor_email AS actorEmail,room_id AS roomId,permission,target_user_id AS targetUserId,target_email AS targetEmail,created_at AS createdAt FROM operator_audit_log WHERE expires_at > ? AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+      "SELECT id,action,actor_user_id AS actorUserId,actor_email AS actorEmail,room_id AS roomId,room_display_id AS roomDisplayId,permission,target_user_id AS targetUserId,target_email AS targetEmail,created_at AS createdAt FROM operator_audit_log WHERE expires_at > ? AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
     )
     .bind(
       now,

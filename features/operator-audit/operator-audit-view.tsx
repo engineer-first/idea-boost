@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { OperatorAuditEntry } from "@/contracts/operator-audit";
 import {
   formatAuditTime,
@@ -14,7 +14,10 @@ export type OperatorAuditViewProps = {
   nextHref: string | null;
 };
 
-function targetOf(entry: OperatorAuditEntry): string {
+function targetOf(entry: OperatorAuditEntry): ReactNode {
+  // 共有成果の一覧・詳細と同じ呼び方にし、内部の ID は照合用にマウスを乗せたときだけ見せる。
+  if (entry.roomId && entry.roomDisplayId)
+    return <span title={entry.roomId}>ルーム #{entry.roomDisplayId}</span>;
   if (entry.targetUserId) {
     const who = entry.targetEmail ?? entry.targetUserId;
     return entry.permission

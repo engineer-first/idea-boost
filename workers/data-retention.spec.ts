@@ -140,6 +140,13 @@ describe("削除の記録", () => {
       await instance.alarm();
     });
     socket.close();
+    const displayId = await runInRoomDO(room.roomId, (_room, state) =>
+      String(
+        state.storage.sql
+          .exec("SELECT display_id FROM shared_outcome_identity")
+          .one().display_id,
+      ),
+    );
     const records = await deletionRecords(room.roomId);
     expect(records.map((record) => record.target).sort()).toEqual([
       "completed_room",
@@ -150,6 +157,8 @@ describe("削除の記録", () => {
       expect(record).toEqual({
         id: expect.any(Number),
         room_id: room.roomId,
+        // 共有成果の一覧と同じ表示 ID。ルーム名は残さない。
+        room_display_id: displayId,
         target: expect.any(String),
         cause: "expired",
         requested_by: null,
