@@ -432,7 +432,9 @@ function ExportSection({
         成果の書き出し
       </h2>
       <p className="text-base text-muted-foreground">
-        期間内の成果（決定した3つと共有付箋）を、社内の報告書や表計算ソフトに貼れる形で保存します。
+        期間内の成果を、社内の報告書や表計算ソフトに貼れる形で保存します。CSV
+        には決定した3つ（課題・問い・アイデア）が、Markdown
+        には決定した3つと共有付箋が入ります。
       </p>
       <div className="flex flex-wrap gap-2">
         {(

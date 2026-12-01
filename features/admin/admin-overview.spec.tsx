@@ -156,6 +156,16 @@ describe("管理の概要", () => {
 });
 
 describe("成果の書き出し", () => {
+  it("説明は、CSV と Markdown それぞれに入る中身を形式ごとに示す", async () => {
+    serveOverview();
+    render(<AdminOverview />);
+    expect(
+      await screen.findByText(
+        "期間内の成果を、社内の報告書や表計算ソフトに貼れる形で保存します。CSV には決定した3つ（課題・問い・アイデア）が、Markdown には決定した3つと共有付箋が入ります。",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("選んだ形式と期間で書き出し、ファイルとして保存させる", async () => {
     serveOverview();
     const formats: string[] = [];
