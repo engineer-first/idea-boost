@@ -23,6 +23,8 @@ export const Records: Story = {
         requestedBy: null,
         requestedByEmail: null,
         roomId: "223e4567-e89b-42d3-a456-426614174000",
+        // 表示 ID を持たない前からの記録は、内部の ID で出る。
+        roomDisplayId: null,
       }),
     ],
   },
