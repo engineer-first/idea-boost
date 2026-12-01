@@ -1,3 +1,4 @@
+import { compressToEncodedURIComponent } from "lz-string";
 import type { AppLocale } from "@/contracts/app-locale";
 import type {
   ReflectionShared,
@@ -23,6 +24,11 @@ export const AI_HANDOFF_SERVICES = [
   "v0",
   "bolt",
   "stitch",
+  "figma-make",
+  "lovable",
+  "gamma",
+  "genspark",
+  "canva",
 ] as const;
 export type AiHandoffService = (typeof AI_HANDOFF_SERVICES)[number];
 
@@ -37,8 +43,16 @@ export type AiHandoffLink = { href: string; delivery: AiHandoffDelivery };
 type ServiceSpec = {
   label: string;
   home: string;
-  /** 文を URL で渡せるときの入口。2026-11-30 に実際に開いて確かめたものだけ。 */
-  prefill?: { base: string; delivery: "send" | "fill"; maxUrlLength: number };
+  /**
+   * 文を URL で渡せるときの入口。実際に開いて確かめたか、公式の文書に書かれたものだけ。
+   * encode を省くと encodeURIComponent で渡す。
+   */
+  prefill?: {
+    base: string;
+    delivery: "send" | "fill";
+    maxUrlLength: number;
+    encode?: (prompt: string) => string;
+  };
 };
 
 // 長さの上限は、確かめた長さ（約 2.7 万文字の URL まで入った）より控えめにする。
@@ -90,7 +104,33 @@ const SERVICES: Record<AiHandoffService, ServiceSpec> = {
       maxUrlLength: 24000,
     },
   },
-  stitch: { label: "Stitch", home: "https://stitch.withgoogle.com/" },
+  // 2026-12-01 に公式の文書で確かめた行き先。出典は導入した PR の本文に残す。
+  // Stitch・Gamma・Genspark・Canva は文を URL で渡す方法が公式に無いので、コピーして開く。
+  stitch: { label: "Stitch", home: "https://stitch.google.com/" },
+  // Figma Make は LZ-String で圧縮した文を #prompt に入れる（圧縮前 5 万文字まで）。
+  "figma-make": {
+    label: "Figma Make",
+    home: "https://www.figma.com/make/new",
+    prefill: {
+      base: "https://www.figma.com/make/new#prompt=",
+      delivery: "fill",
+      maxUrlLength: 50000,
+      encode: compressToEncodedURIComponent,
+    },
+  },
+  // Lovable は #prompt の文を入力欄に入れ、送信は本人が押す。
+  lovable: {
+    label: "Lovable",
+    home: "https://lovable.dev/",
+    prefill: {
+      base: "https://lovable.dev/#prompt=",
+      delivery: "fill",
+      maxUrlLength: 24000,
+    },
+  },
+  gamma: { label: "Gamma", home: "https://gamma.app/create/generate" },
+  genspark: { label: "Genspark", home: "https://www.genspark.ai/ai_slides" },
+  canva: { label: "Canva", home: "https://www.canva.com/ai/" },
 };
 
 /** 目的ごとに、効く行き先だけを並べる。先頭をおすすめとして扱う。 */
@@ -102,16 +142,37 @@ export const AI_HANDOFF_ROUTES: Record<
   interview: ["chatgpt", "gemini", "claude"],
   experiment: ["chatgpt", "gemini", "claude"],
   "business-plan": ["chatgpt", "gemini", "claude"],
-  pitch: ["chatgpt", "gemini", "claude"],
-  mockup: ["stitch", "v0", "bolt"],
+  pitch: ["gamma", "genspark", "canva", "chatgpt", "claude"],
+  mockup: ["stitch", "figma-make", "v0", "lovable", "bolt"],
 };
 
-/** 制作依頼文（AI が作った依頼文）を渡す行き先。 */
-export const AI_HANDOFF_BRIEF_SERVICES: readonly AiHandoffService[] = [
-  "chatgpt",
-  "gemini",
-  "claude",
-];
+/** 制作依頼文で作る物の種類。行き先と見出しを選ぶのに使う。 */
+export type AiHandoffBriefKind = "mockup" | "slides" | "document";
+
+const BRIEF_ROUTES: Record<AiHandoffBriefKind, readonly AiHandoffService[]> = {
+  mockup: AI_HANDOFF_ROUTES.mockup,
+  slides: ["gamma", "genspark", "canva", "chatgpt"],
+  document: ["chatgpt", "gemini", "claude"],
+};
+
+// 準備物の名前は AI の提案や自由入力なので、語で見分ける。どれでもなければ文書として扱う。
+const MOCKUP_WORDS =
+  /モック|画面|試作|プロトタイプ|ワイヤー|mock|prototype|wireframe|screen/iu;
+const SLIDES_WORDS =
+  /スライド|プレゼン|ピッチ|発表資料|slide|deck|presentation|pitch/iu;
+
+export function getAiHandoffBriefKind(artifact: string): AiHandoffBriefKind {
+  if (MOCKUP_WORDS.test(artifact)) return "mockup";
+  if (SLIDES_WORDS.test(artifact)) return "slides";
+  return "document";
+}
+
+/** 制作依頼文を渡す行き先。作る物に強い AI を先頭に並べる。 */
+export function getAiHandoffBriefServices(
+  artifact: string,
+): readonly AiHandoffService[] {
+  return BRIEF_ROUTES[getAiHandoffBriefKind(artifact)];
+}
 
 export function getAiHandoffServiceLabel(service: AiHandoffService): string {
   return SERVICES[service].label;
@@ -123,7 +184,8 @@ export function getAiHandoffLink(
 ): AiHandoffLink {
   const spec = SERVICES[service];
   if (spec.prefill) {
-    const href = `${spec.prefill.base}${encodeURIComponent(prompt)}`;
+    const encode = spec.prefill.encode ?? encodeURIComponent;
+    const href = `${spec.prefill.base}${encode(prompt)}`;
     if (href.length <= spec.prefill.maxUrlLength)
       return { href, delivery: spec.prefill.delivery };
   }

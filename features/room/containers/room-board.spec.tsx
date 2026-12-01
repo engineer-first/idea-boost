@@ -4771,7 +4771,7 @@ describe("成果を残したあとの AI", () => {
           await screen.findByRole("region", { name: "採用案を次に進める" }),
         ).toBeInTheDocument();
         expect(
-          screen.getByRole("button", { name: "AI で続ける" }),
+          screen.getByRole("button", { name: "ほかの AI で形にする" }),
         ).toBeInTheDocument();
       } else {
         expect(
@@ -4780,15 +4780,19 @@ describe("成果を残したあとの AI", () => {
         expect(
           await screen.findByRole("region", { name: "次の一歩" }),
         ).toBeInTheDocument();
-        // 外部 AI へつなぐ「AI で続ける」と、そこから開く AI のリンクも出さない。
+        // 外部 AI へつなぐ「ほかの AI で形にする」と、そこから開く AI のリンクも出さない。
         expect(
-          screen.queryByRole("button", { name: "AI で続ける" }),
+          screen.queryByRole("button", { name: "ほかの AI で形にする" }),
+        ).not.toBeInTheDocument();
+        // 上の方の「AI に任せる」も出さない。
+        expect(
+          screen.queryByRole("button", { name: /AI に任せる/ }),
         ).not.toBeInTheDocument();
         expect(
           screen
             .queryAllByRole("link")
             .filter((link) =>
-              /(chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|v0\.app|bolt\.new|stitch\.withgoogle\.com)/.test(
+              /(chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|v0\.app|bolt\.new|stitch\.google\.com|figma\.com|lovable\.dev|gamma\.app|genspark\.ai|canva\.com)/.test(
                 link.getAttribute("href") ?? "",
               ),
             ),

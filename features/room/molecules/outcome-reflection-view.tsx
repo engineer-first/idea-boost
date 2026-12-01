@@ -31,12 +31,13 @@ import {
   type ReflectionResponse,
 } from "@/contracts/outcome-reflection";
 import {
-  AI_HANDOFF_BRIEF_SERVICES,
   AI_HANDOFF_PURPOSES,
   AI_HANDOFF_ROUTES,
   type AiHandoffDelivery,
   type AiHandoffPurpose,
   type AiHandoffService,
+  getAiHandoffBriefKind,
+  getAiHandoffBriefServices,
   isDecisionSource,
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
@@ -646,9 +647,14 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
               <h3 className={styles.promptTitle}>
                 {messages("artifactRequest")}
               </h3>
+              <p className={styles.handoffHeading}>
+                {translate(
+                  `briefDestination.${getAiHandoffBriefKind(artifact)}`,
+                )}
+              </p>
               <AiHandoffLinks
                 prompt={prompt}
-                services={AI_HANDOFF_BRIEF_SERVICES}
+                services={getAiHandoffBriefServices(artifact)}
                 status={handoffStatus}
                 source="brief"
                 showPreview={false}

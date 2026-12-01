@@ -758,7 +758,9 @@
     "backBoard": "Back to board",
     "backHome": "Back to home",
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "aiShortcut": "Let AI do it",
+    "aiShortcutHint": "Make a research plan, screen drafts, and slides with AI"
   },
   "completedRoomDetail": {
     "backToList": "Back to past outcomes",
@@ -1026,7 +1028,7 @@
   "outcomeReflection": {
     "sectionTitle": {
       "research": "Prepare user research",
-      "handoff": "Continue with AI",
+      "handoff": "Make it with another AI",
       "artifact": "Research materials"
     },
     "entryAria": "Take the selected idea further",
@@ -1035,10 +1037,10 @@
     "who": "Who",
     "what": "What to validate",
     "how": "How to learn",
-    "prepareResearch": "Prepare research",
-    "otherPreparations": "Other preparations",
+    "prepareResearch": "Make a research plan with AI",
+    "otherPreparations": "More you can make with AI",
     "artifactAria": "Choose research materials",
-    "artifactHint": "A mockup or a list of questions",
+    "artifactHint": "AI writes a production brief for questions or a mockup",
     "backActions": "Back to next actions",
     "refresh": "Get latest version",
     "loading": "Loading saved information…",
@@ -1106,25 +1108,25 @@
     "presentationSlides": "Presentation slides",
     "backActionsShort": "Next actions",
     "handoff": {
-      "entryAria": "Continue with AI",
-      "entryHint": "Send the outcome to ChatGPT, Gemini, Claude, and more",
-      "lead": "Open the AI you already use with a prompt that includes what your team decided.",
+      "entryAria": "Make it with another AI",
+      "entryHint": "Screen drafts in Stitch, slides in Gamma, and more",
+      "lead": "Open an AI that is good at what you want to make, with a prompt that includes what your team decided.",
       "purposeLegend": "What do you want to do?",
       "purpose": {
         "competition": "Research competitors",
         "interview": "Interview questions",
         "experiment": "24-hour mini experiment",
         "business-plan": "Business plan draft",
-        "pitch": "Pitch deck outline",
+        "pitch": "Explanatory slides",
         "mockup": "Screen prototype"
       },
       "purposeHint": {
-        "competition": "Similar services and workarounds",
+        "competition": "Look up similar services and workarounds in Perplexity and more",
         "interview": "Questions to ask users",
         "experiment": "Questions or copy, and a pass line",
         "business-plan": "As a Lean Canvas",
-        "pitch": "Up to 10 slides",
-        "mockup": "A mobile screen prototype"
+        "pitch": "Make up to 10 slides in Gamma and more",
+        "mockup": "Make mobile screens in Stitch and more"
       },
       "destination": "Open in which AI?",
       "recommended": "Recommended",
@@ -1141,6 +1143,11 @@
       "copyFailedPaste": "Could not copy the prompt. Open “Review the prompt” below, copy it, and paste it into {service}.",
       "preview": "Review the prompt",
       "previewAria": "Prompt for the AI"
+    },
+    "briefDestination": {
+      "mockup": "Make a screen draft with this brief",
+      "slides": "Make explanatory slides with this brief",
+      "document": "Hand this brief to an AI to make it"
     }
   },
   "boardFlow": {
