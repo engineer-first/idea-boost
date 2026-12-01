@@ -156,17 +156,21 @@ describe("getAiHandoffBriefServices", () => {
     ["Screening questions", "chatgpt"],
     ["Screener survey for participants", "chatgpt"],
     ["Mobile screens", "stitch"],
+    ["質問リスト（試作画面を見せながら聞く）", "chatgpt"],
+    ["Mock interview script", "chatgpt"],
+    ["画面の流れを説明するスライド", "gamma"],
   ] as const)("「%s」の制作依頼文は %s を先頭にすすめる", (artifact, first) => {
     expect(getAiHandoffBriefServices(artifact)[0]).toBe(first);
   });
 
-  it("モックアップは画面を作る AI だけを並べる", () => {
+  it("モックアップは画面を作る AI を並べ、取り違えても困らないよう最後に ChatGPT を残す", () => {
     expect(getAiHandoffBriefServices("モックアップ")).toEqual([
       "stitch",
       "figma-make",
       "v0",
       "lovable",
       "bolt",
+      "chatgpt",
     ]);
   });
 });

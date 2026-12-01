@@ -162,6 +162,12 @@
 .aiSection {
   scroll-margin-top: 1rem;
 }
-.aiSection:focus {
+/* マウスで押したときは枠を出さず、キーボードで移ったときだけ移った先を枠で示す。 */
+.aiSection:focus:not(:focus-visible) {
   outline: none;
+}
+.aiSection:focus-visible {
+  outline: 3px solid var(--ib-color-primary);
+  outline-offset: 4px;
+  border-radius: var(--ib-rounded-md);
 }

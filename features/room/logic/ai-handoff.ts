@@ -150,21 +150,25 @@ export const AI_HANDOFF_ROUTES: Record<
 export type AiHandoffBriefKind = "mockup" | "slides" | "document";
 
 const BRIEF_ROUTES: Record<AiHandoffBriefKind, readonly AiHandoffService[]> = {
-  mockup: AI_HANDOFF_ROUTES.mockup,
+  // 取り違えても文書の AI へ渡せるよう、最後に ChatGPT を残す。
+  mockup: [...AI_HANDOFF_ROUTES.mockup, "chatgpt"],
   slides: ["gamma", "genspark", "canva", "chatgpt"],
   document: ["chatgpt", "gemini", "claude"],
 };
 
 // 準備物の名前は AI の提案や自由入力なので、語で見分ける。どれでもなければ文書として扱う。
-// 英語は語の切れ目で見る（Screening questions を画面と取り違えない）。
+// 括弧の中の説明は見ず、名前だけで見る。英語は語の切れ目で見る
+// （Screening questions・Mock interview を画面と取り違えない）。
+// 日本語は名前の最後に作る物が来るので、スライドを先に見る（画面の流れを説明するスライド）。
 const MOCKUP_WORDS =
-  /モック|画面|試作|プロトタイプ|ワイヤー|\b(?:mock(?:-?ups?)?|prototypes?|wireframes?|screens?)\b/iu;
+  /モック|画面|試作|プロトタイプ|ワイヤー|\b(?:mock-?ups?|prototypes?|wireframes?|screens?)\b/iu;
 const SLIDES_WORDS =
   /スライド|プレゼン|ピッチ|発表資料|\b(?:slides?|decks?|presentations?|pitch(?:es)?)\b/iu;
 
 export function getAiHandoffBriefKind(artifact: string): AiHandoffBriefKind {
-  if (MOCKUP_WORDS.test(artifact)) return "mockup";
-  if (SLIDES_WORDS.test(artifact)) return "slides";
+  const name = artifact.split(/[（(]/u, 1)[0];
+  if (SLIDES_WORDS.test(name)) return "slides";
+  if (MOCKUP_WORDS.test(name)) return "mockup";
   return "document";
 }
 

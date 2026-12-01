@@ -58,7 +58,7 @@ export type OutcomeReflectionViewProps = {
   busy: ReflectionBusy | null;
   error: string | null;
   copy: "idle" | "success" | "failed";
-  /** 「AI で続ける」で選んでいる目的と、外部 AI へ渡したかの表示。 */
+  /** 「ほかの AI で形にする」で選んでいる目的と、外部 AI へ渡したかの表示。 */
   handoffPurpose: AiHandoffPurpose;
   /** 外部 AI 向けに組み立てた依頼文。記録の読込前は null。 */
   handoffPrompt: string | null;
