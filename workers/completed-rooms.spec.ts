@@ -89,6 +89,7 @@ describe("本人向けの完了ルーム再訪", () => {
         shared: expect.objectContaining({ revision: 0, result: null }),
         selectedArtifact: null,
         prompt: null,
+        prompts: [],
       });
       await runInRoomDO(room.roomId, (_instance, state) => {
         for (let i = 0; i < 20; i++)

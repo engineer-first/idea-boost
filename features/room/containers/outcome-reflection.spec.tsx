@@ -196,6 +196,99 @@ it("制作物変更では推論せず、選んだ制作物と表示版だけを�
   await screen.findByText("コピーしました。");
   expect(writeText).toHaveBeenCalledWith(prompt.content);
 });
+it("作った制作依頼文は、別の準備物を選んで戻っても消えず、作り直すボタンでだけ作り直す", async () => {
+  const mock = {
+    revision: 1,
+    artifact: "モックアップ",
+    content: "モックアップの画面を作成してください。",
+    generatedAt: Date.now(),
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(reflectionResponseFixture()))
+    .mockResolvedValueOnce(
+      Response.json(
+        reflectionResponseFixture({
+          prompt: mock,
+          prompts: [mock],
+          selectedArtifact: mock.artifact,
+        }),
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        reflectionResponseFixture({
+          prompt: { ...mock, content: "作り直したモックアップの依頼文" },
+          prompts: [{ ...mock, content: "作り直したモックアップの依頼文" }],
+          selectedArtifact: mock.artifact,
+        }),
+      ),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "モックアップ" }));
+  fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
+  expect(
+    await screen.findByRole("textbox", { name: "制作プロンプト全文" }),
+  ).toHaveValue(mock.content);
+  fireEvent.click(screen.getByRole("radio", { name: "説明するスライド" }));
+  expect(
+    screen.queryByRole("textbox", { name: "制作プロンプト全文" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "モックアップ" }));
+  expect(
+    screen.getByRole("textbox", { name: "制作プロンプト全文" }),
+  ).toHaveValue(mock.content);
+  expect(
+    screen.queryByRole("button", { name: "制作依頼文を作る" }),
+  ).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: "作り直す" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("textbox", { name: "制作プロンプト全文" }),
+    ).toHaveValue("作り直したモックアップの依頼文"),
+  );
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
+    action: "artifact",
+    revision: 1,
+    artifact: "モックアップ",
+    regenerate: true,
+  });
+});
+it("再読み込みしても、前に作った準備物ごとの制作依頼文をそのまま出す", async () => {
+  const saved = (artifact: string) => ({
+    revision: 1,
+    artifact,
+    content: `${artifact}を作成してください。`,
+    generatedAt: Date.now(),
+  });
+  const fetch = vi.fn().mockResolvedValue(
+    Response.json(
+      reflectionResponseFixture({
+        selectedArtifact: "モックアップ",
+        prompt: saved("モックアップ"),
+        prompts: [saved("モックアップ"), saved("説明するスライド")],
+      }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  expect(
+    await screen.findByRole("textbox", { name: "制作プロンプト全文" }),
+  ).toHaveValue("モックアップを作成してください。");
+  fireEvent.click(screen.getByRole("radio", { name: "説明するスライド" }));
+  expect(
+    screen.getByRole("textbox", { name: "制作プロンプト全文" }),
+  ).toHaveValue("説明するスライドを作成してください。");
+  fireEvent.click(screen.getByRole("radio", { name: "質問リスト" }));
+  expect(
+    screen.getByRole("button", { name: "制作依頼文を作る" }),
+  ).toBeEnabled();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
 it("最新版を取得しても、各自が変更した制作物に別の制作依頼文を表示しない", async () => {
   const response = reflectionResponseFixture({
     selectedArtifact: "質問リスト",

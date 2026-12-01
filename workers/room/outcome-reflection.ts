@@ -293,7 +293,10 @@ export class OutcomeReflectionStorage {
             request.artifact,
           ].join(":")
         : "";
-    const cached = promptKey ? this.read(promptKey) : null;
+    const cached =
+      promptKey && !(request.action === "artifact" && request.regenerate)
+        ? this.read(promptKey)
+        : null;
     if (cached) {
       if (!(await this.completed.get(userId))) return null;
       this.assertRevision(request.revision, locale);
@@ -532,11 +535,20 @@ export class OutcomeReflectionStorage {
           `${localePrefix(locale)}:${shared.revision}:prompt:${selectedArtifact}`,
         )
       : null;
+    const prompts = this.ctx.storage.sql
+      .exec<{ value_json: string }>(
+        "SELECT value_json FROM outcome_reflections WHERE cache_key LIKE ? ORDER BY cache_key",
+        `${localePrefix(locale)}:${shared.revision}:prompt:%`,
+      )
+      .toArray()
+      .map((row) => ReflectionPromptSchema.parse(JSON.parse(row.value_json)))
+      .filter((item) => item.revision === shared.revision);
     return {
       expiresAt: room.expiresAt,
       shared,
       selectedArtifact,
       prompt: prompt ?? (saved ? ReflectionPromptSchema.parse(saved) : null),
+      prompts,
     };
   }
   private attempts(

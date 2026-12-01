@@ -1075,6 +1075,7 @@
     "customArtifact": "Other material",
     "artifactPlaceholder": "e.g. Research notes template",
     "makeArtifactPrompt": "Create a production brief",
+    "regeneratePrompt": "Regenerate",
     "artifactPrompt": "Production prompt",
     "artifactRequest": "Production brief",
     "copyPrompt": "Copy prompt",
