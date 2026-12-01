@@ -5,9 +5,38 @@ import {
   completedRoomFixture,
 } from "@/contracts/completed-rooms.fixture";
 import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
+import appEn from "@/messages/en/app.json";
+import appJa from "@/messages/ja/app.json";
 import { CompletedRoomDetail } from "./completed-room-detail";
 
+const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>();
+  const translators = new Map<string, unknown>();
+  return {
+    ...actual,
+    useLocale: () => language.value,
+    useTranslations: (namespace?: string) => {
+      // フックの依存配列に入れても再実行が続かないよう、言語と名前空間ごとに同じ関数を返す。
+      const key = `${language.value}:${namespace ?? ""}`;
+      const cached = translators.get(key);
+      if (cached) return cached;
+      const translator = actual.createTranslator({
+        locale: language.value,
+        messages: { app: language.value === "en" ? appEn : appJa },
+        namespace: namespace as never,
+        onError: (error) => {
+          throw error;
+        },
+      });
+      translators.set(key, translator);
+      return translator;
+    },
+  };
+});
+
 afterEach(() => {
+  language.value = "ja";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -201,4 +230,58 @@ it("成果の操作を押しても「次の一歩」と「採用案を次に進�
     error.mock.calls.some((args) => String(args[0]).includes("same key")),
   ).toBe(false);
   error.mockRestore();
+});
+
+const JAPANESE = /[ぁ-んァ-ン一-龥]/;
+it.each([
+  [401, "We can’t confirm who you are"],
+  [404, "The viewing period has ended"],
+  [500, "Couldn’t load these results. Please try “Retry”."],
+])(
+  "英語表示では、詳細の取得に失敗した %s の説明を英語で出す",
+  async (status, text) => {
+    language.value = "en";
+    vi.stubGlobal(
+      "fetch",
+      withFollowThroughFetch(
+        vi.fn().mockResolvedValue(Response.json({}, { status })),
+      ),
+    );
+    render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(JAPANESE);
+  },
+);
+it("通信に失敗したときは、ブラウザの英語のエラー文をそのまま出さず、再取得を促す", async () => {
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "成果を取得できませんでした。再取得をお試しください。",
+  );
+});
+it("英語表示では、場面の取得に失敗した説明を英語で出す", async () => {
+  language.value = "en";
+  const room = completedRoomFixture();
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(room))
+        .mockResolvedValueOnce(Response.json({}, { status: 500 })),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={room.roomId} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "See how you got here" }),
+  );
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Couldn’t load this moment.");
+  expect(alert).not.toHaveTextContent(JAPANESE);
 });

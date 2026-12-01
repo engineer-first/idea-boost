@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import {
   type ReactNode,
   useCallback,
@@ -17,10 +18,14 @@ import {
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { OutcomeFollowThrough, OutcomeReflection } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
-import {
-  COMPLETED_ROOMS_IDENTITY_ERROR,
-  COMPLETED_ROOMS_UNAVAILABLE_ERROR,
-} from "./completed-rooms-content";
+
+// 取得の失敗は種類で持ち、表示するときに表示言語の文へ訳す。
+type LoadError = "identityError" | "unavailable" | "loadFailedRetry";
+function loadErrorOf(status: number): LoadError {
+  if (status === 401) return "identityError";
+  if (status === 404) return "unavailable";
+  return "loadFailedRetry";
+}
 export function CompletedRoomDetail({
   roomId,
   accountLink,
@@ -31,17 +36,18 @@ export function CompletedRoomDetail({
   // AI_FEATURES=disabled の環境では AI を出さず、「次に試すこと」の案内にする。
   aiFeatures?: boolean;
 }) {
+  const t = useTranslations("app.completedRoomDetail");
   const feedback = useFeedback(roomId, submitFeedback);
   const [room, setRoom] = useState<CompletedRoom | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
   const [deletedAt, setDeletedAt] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] =
     useState<CompletedSceneKind>("problem-grouping");
   const [scene, setScene] = useState<CompletedBoardResponse | null>(null);
   const [sceneLoading, setSceneLoading] = useState(false);
-  const [sceneError, setSceneError] = useState<string | null>(null);
+  const [sceneError, setSceneError] = useState(false);
   const [retry, setRetry] = useState({ roomId });
   const detailController = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
@@ -67,23 +73,15 @@ export function CompletedRoomDetail({
           return;
         }
       }
-      if (!response.ok)
-        throw new Error(
-          response.status === 404
-            ? COMPLETED_ROOMS_UNAVAILABLE_ERROR
-            : response.status === 401
-              ? COMPLETED_ROOMS_IDENTITY_ERROR
-              : "成果を取得できませんでした。再取得をお試しください。",
-        );
+      if (!response.ok) {
+        if (!request.signal.aborted) setError(loadErrorOf(response.status));
+        return;
+      }
       const data = CompletedRoomSchema.parse(await response.json());
       if (!request.signal.aborted) setRoom(data);
-    } catch (cause) {
-      if (!request.signal.aborted)
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "成果を取得できませんでした。",
-        );
+    } catch {
+      // 通信や応答の形の失敗は、ブラウザや検証のエラー文を出さず再取得を促す。
+      if (!request.signal.aborted) setError("loadFailedRetry");
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
@@ -98,7 +96,7 @@ export function CompletedRoomDetail({
     const request = new AbortController();
     setScene(null);
     setSceneLoading(true);
-    setSceneError(null);
+    setSceneError(false);
     void (async () => {
       try {
         const response = await fetch(
@@ -119,11 +117,7 @@ export function CompletedRoomDetail({
         if (!response.ok) {
           if (response.status === 401 || response.status === 404) {
             setRoom(null);
-            setError(
-              response.status === 401
-                ? COMPLETED_ROOMS_IDENTITY_ERROR
-                : COMPLETED_ROOMS_UNAVAILABLE_ERROR,
-            );
+            setError(loadErrorOf(response.status));
           }
           throw new Error();
         }
@@ -135,10 +129,7 @@ export function CompletedRoomDetail({
           throw new Error();
         if (!request.signal.aborted) setScene(data);
       } catch {
-        if (!request.signal.aborted)
-          setSceneError(
-            "場面を取得できませんでした。場面を再取得してください。",
-          );
+        if (!request.signal.aborted) setSceneError(true);
       } finally {
         if (!request.signal.aborted) setSceneLoading(false);
       }
@@ -164,13 +155,13 @@ export function CompletedRoomDetail({
       room={room}
       accountLink={accountLink}
       loading={loading}
-      error={error}
+      error={error && t(error)}
       deletedAt={deletedAt}
       expanded={expanded}
       selected={selected}
       scene={scene}
       sceneLoading={sceneLoading}
-      sceneError={sceneError}
+      sceneError={sceneError ? t("sceneLoadFailed") : null}
       onRetry={() => void load()}
       onToggle={() => setExpanded((value) => !value)}
       onSelect={(kind) => {

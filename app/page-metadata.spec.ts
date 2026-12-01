@@ -159,11 +159,12 @@ describe("LP 以外の画面の title", () => {
     ],
     [
       "/completed-rooms",
-      async () => (await import("./completed-rooms/page")).metadata,
+      async () => (await import("./completed-rooms/page")).generateMetadata(),
     ],
     [
       "/completed-rooms/[id]",
-      async () => (await import("./completed-rooms/[id]/page")).metadata,
+      async () =>
+        (await import("./completed-rooms/[id]/page")).generateMetadata(),
     ],
     ["/privacy", async () => (await import("./privacy/page")).metadata],
     ["/auth/resume", async () => (await import("./auth/resume/page")).metadata],

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  locale: vi.fn(async () => "ja"),
   user: vi.fn(),
   redirect: vi.fn(() => {
     throw new Error("redirect");
@@ -10,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error("notFound");
   }),
+}));
+vi.mock("next-intl/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl/server")>()),
+  getLocale: mocks.locale,
 }));
 vi.mock("@/lib/session/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("next/navigation", () => ({
@@ -35,7 +40,7 @@ vi.mock("@/features/completed-rooms", async (original) => ({
   ),
 }));
 
-import Page from "./page";
+import Page, { generateMetadata } from "./page";
 
 const id = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => vi.clearAllMocks());
@@ -132,4 +137,12 @@ it("不正な連携結果は表示しない", async () => {
     }),
   );
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["ja", "過去の成果 | Idea Boost"],
+  ["en", "Past outcomes | Idea Boost"],
+])("タブ名を表示言語 %s で返す", async (locale, title) => {
+  mocks.locale.mockResolvedValue(locale);
+  await expect(generateMetadata()).resolves.toEqual({ title });
 });
