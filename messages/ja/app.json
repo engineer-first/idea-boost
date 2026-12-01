@@ -1414,5 +1414,11 @@
     "unavailableTitle": "成果を表示できません",
     "chooseStart": "始め方を選ぶ",
     "identityChoiceMessage": "Googleで使っていた場合はGoogleを選ぶと、この成果に戻れます。ゲストで新しく始めても、以前の成果は表示されません。"
+  },
+  "feedbackPrompt": {
+    "label": "フィードバックの案内",
+    "message": "使ってみた感想を送りませんか？",
+    "open": "フィードバック",
+    "dismiss": "案内を閉じる"
   }
 }
