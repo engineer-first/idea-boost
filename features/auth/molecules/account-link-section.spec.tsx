@@ -6,10 +6,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  accountLinkButtonLabel,
-  accountLinkGuestNotice,
-} from "../logic/account-link-copy";
+
+const accountLinkButtonLabel = "Googleと連携する";
+const accountLinkGuestNotice =
+  "Googleと連携すると、別の端末からもこの記録を見返せます。";
 
 const mocks = vi.hoisted(() => ({ start: vi.fn() }));
 vi.mock("../logic/account-link-actions", () => ({

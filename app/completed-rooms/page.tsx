@@ -20,6 +20,7 @@ export default async function CompletedRoomsPage({
   const user = await getCurrentUser();
   if (!user)
     return (
+      // 本人確認の案内はまだ翻訳していない。英語として読み上げないよう、この範囲だけ日本語と示す。
       <div lang="ja" className="contents">
         <CompletedRoomsUnavailableView
           loginHref={getLoginPath("/completed-rooms", "/home")}
@@ -28,18 +29,15 @@ export default async function CompletedRoomsPage({
     );
   const query = await searchParams;
   return (
-    // 一覧はまだ翻訳していない。英語として読み上げないよう、この範囲だけ日本語と示す。
-    <div lang="ja" className="contents">
-      <CompletedRooms
-        key={user.sub}
-        accountLink={
-          <AccountLinkSection
-            status={user.kind === "guest" ? "guest" : "linked"}
-            next="/completed-rooms"
-            result={parseAccountLinkResult(query[ACCOUNT_LINK_RESULT_PARAM])}
-          />
-        }
-      />
-    </div>
+    <CompletedRooms
+      key={user.sub}
+      accountLink={
+        <AccountLinkSection
+          status={user.kind === "guest" ? "guest" : "linked"}
+          next="/completed-rooms"
+          result={parseAccountLinkResult(query[ACCOUNT_LINK_RESULT_PARAM])}
+        />
+      }
+    />
   );
 }

@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { AccountLinkResultSchema } from "@/contracts/account-link";
-import {
-  getAccountLinkResultMessage,
-  parseAccountLinkResult,
-} from "./account-link-copy";
+import { parseAccountLinkResult } from "./account-link-copy";
 
 describe("連携結果の表示入力", () => {
-  it.each(AccountLinkResultSchema.options)(
-    "%sを解析し固定の文言へ変換する",
-    (value) => {
-      expect(parseAccountLinkResult(value)).toBe(value);
-      expect(getAccountLinkResultMessage(value)).toEqual(expect.any(String));
-    },
-  );
+  it.each(AccountLinkResultSchema.options)("%sを解析する", (value) => {
+    expect(parseAccountLinkResult(value)).toBe(value);
+  });
   it.each([
     undefined,
     null,

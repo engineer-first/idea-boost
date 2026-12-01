@@ -1,13 +1,7 @@
+import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import type { AccountLinkResult } from "@/contracts/account-link";
-import {
-  accountLinkButtonLabel,
-  accountLinkedNotice,
-  accountLinkGuestNotice,
-  accountLinkPendingLabel,
-  getAccountLinkResultMessage,
-} from "../logic/account-link-copy";
 
 export type AccountLinkSectionViewProps = {
   status: "guest" | "linked";
@@ -26,17 +20,16 @@ export function AccountLinkSectionView({
   pending = false,
   action,
 }: AccountLinkSectionViewProps) {
+  const t = useTranslations("app.accountLink");
   if (layout === "inline") {
     return (
       <section
-        aria-label="Googleとの連携"
+        aria-label={t("region")}
         className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
       >
         {result === "already_linked" ? null : status === "guest" ? (
           <>
-            <span className="text-muted-foreground">
-              別の端末でも見返すなら
-            </span>
+            <span className="text-muted-foreground">{t("inlineLead")}</span>
             <form action={action}>
               <Button
                 type="submit"
@@ -45,12 +38,12 @@ export function AccountLinkSectionView({
                 disabled={pending}
                 className="h-auto min-h-10 px-1 py-1 text-sm"
               >
-                {pending ? accountLinkPendingLabel : "Googleと連携"}
+                {pending ? t("pending") : t("inlineLinkButton")}
               </Button>
             </form>
           </>
         ) : result !== "linked" ? (
-          <p className="text-muted-foreground">{accountLinkedNotice}</p>
+          <p className="text-muted-foreground">{t("linkedNotice")}</p>
         ) : null}
 
         {result ? (
@@ -60,7 +53,7 @@ export function AccountLinkSectionView({
             tabIndex={-1}
             className="w-full text-sm text-muted-foreground focus:outline-none"
           >
-            {getAccountLinkResultMessage(result)}
+            {t(`result.${result}`)}
           </p>
         ) : null}
       </section>
@@ -68,7 +61,7 @@ export function AccountLinkSectionView({
   }
 
   return (
-    <section aria-label="Googleとの連携" className="grid gap-2 text-base">
+    <section aria-label={t("region")} className="grid gap-2 text-base">
       {result === "already_linked" ? null : status === "guest" ? (
         <>
           <form action={action}>
@@ -79,13 +72,13 @@ export function AccountLinkSectionView({
               disabled={pending}
               className="h-auto max-w-full whitespace-normal py-2 text-left"
             >
-              {pending ? accountLinkPendingLabel : accountLinkButtonLabel}
+              {pending ? t("pending") : t("linkButton")}
             </Button>
           </form>
-          <p className="text-muted-foreground">{accountLinkGuestNotice}</p>
+          <p className="text-muted-foreground">{t("guestNotice")}</p>
         </>
       ) : result !== "linked" ? (
-        <p className="text-muted-foreground">{accountLinkedNotice}</p>
+        <p className="text-muted-foreground">{t("linkedNotice")}</p>
       ) : null}
 
       {result ? (
@@ -95,7 +88,7 @@ export function AccountLinkSectionView({
           tabIndex={-1}
           className="focus:outline-none"
         >
-          {getAccountLinkResultMessage(result)}
+          {t(`result.${result}`)}
         </p>
       ) : null}
     </section>

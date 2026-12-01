@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import {
   type ReactNode,
   useCallback,
@@ -10,13 +11,15 @@ import {
   type CompletedRoomSummary,
   CompletedRoomsResponseSchema,
 } from "@/contracts/completed-rooms";
-import { COMPLETED_ROOMS_IDENTITY_ERROR } from "./completed-rooms-content";
 import { CompletedRoomsView } from "./completed-rooms-view";
+
+type LoadError = "identityError" | "loadFailed";
 export function CompletedRooms({ accountLink }: { accountLink?: ReactNode }) {
+  const t = useTranslations("app.completedRooms");
   const [rooms, setRooms] = useState<CompletedRoomSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
   const failedCursor = useRef<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const load = useCallback(async (next: string | null) => {
@@ -34,11 +37,7 @@ export function CompletedRooms({ accountLink }: { accountLink?: ReactNode }) {
       if (request.signal.aborted) return;
       if (!response.ok) {
         if (response.status === 401 || response.status === 404) setRooms([]);
-        setError(
-          response.status === 401
-            ? COMPLETED_ROOMS_IDENTITY_ERROR
-            : "過去の成果を取得できませんでした。再取得をお試しください。",
-        );
+        setError(response.status === 401 ? "identityError" : "loadFailed");
         return;
       }
       const result = CompletedRoomsResponseSchema.parse(await response.json());
@@ -55,8 +54,7 @@ export function CompletedRooms({ accountLink }: { accountLink?: ReactNode }) {
       );
       setCursor(result.nextCursor);
     } catch {
-      if (!request.signal.aborted)
-        setError("過去の成果を取得できませんでした。再取得をお試しください。");
+      if (!request.signal.aborted) setError("loadFailed");
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
@@ -70,7 +68,7 @@ export function CompletedRooms({ accountLink }: { accountLink?: ReactNode }) {
       rooms={rooms}
       accountLink={accountLink}
       loading={loading}
-      error={error}
+      error={error && t(error)}
       hasMore={cursor !== null}
       onRefresh={() => void load(null)}
       onRetry={() => void load(failedCursor.current)}
