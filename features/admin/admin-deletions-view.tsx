@@ -87,7 +87,7 @@ export function AdminDeletionsView(
                     </td>
                     {record.roomDisplayId === null ? (
                       // 表示 ID を持たない前からの記録は、内部の ID で出す。
-                      <td className="py-2 pr-4 font-mono text-xs break-all">
+                      <td className="max-lg:min-w-48 py-2 pr-4 font-mono text-xs break-all">
                         {record.roomId}
                       </td>
                     ) : (
@@ -104,7 +104,8 @@ export function AdminDeletionsView(
                     <td className="py-2 pr-4 whitespace-nowrap">
                       {DATA_DELETION_CAUSE_LABELS[record.cause]}
                     </td>
-                    <td className="py-2 break-all">
+                    {/* 折り返せる列は狭い幅で1文字幅まで縮むので、読める幅を保ち、はみ出す分は表の横スクロールで見せる。 */}
+                    <td className="max-lg:min-w-48 py-2 break-all">
                       {record.requestedBy === null
                         ? "—"
                         : (record.requestedByEmail ?? record.requestedBy)}

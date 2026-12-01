@@ -78,13 +78,16 @@ export function OperatorAuditView({
                     <td className="py-2 pr-4 whitespace-nowrap">
                       {formatAuditTime(entry.createdAt)}
                     </td>
-                    <td className="py-2 pr-4 break-all">
+                    {/* 折り返せる列は狭い幅で1文字幅まで縮むので、読める幅を保ち、はみ出す分は表の横スクロールで見せる。 */}
+                    <td className="max-lg:min-w-48 py-2 pr-4 break-all">
                       {entry.actorEmail ?? entry.actorUserId}
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">
                       {OPERATOR_AUDIT_ACTION_LABELS[entry.action]}
                     </td>
-                    <td className="py-2 break-all">{targetOf(entry)}</td>
+                    <td className="max-lg:min-w-48 py-2 break-all">
+                      {targetOf(entry)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
