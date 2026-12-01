@@ -15,6 +15,8 @@ export const DATA_DELETION_CAUSE_LABELS = {
 export const DataDeletionRecordSchema = z.object({
   id: z.int().positive(),
   roomId: z.string(),
+  // 共有成果の一覧・詳細と同じ表示 ID（「ルーム #440D0CB2」）。表示 ID を持たない前からの記録は null。
+  roomDisplayId: z.string().nullable(),
   target: z.enum(["shared_outcome", "progress_history", "completed_room"]),
   cause: z.enum(["expired", "requested"]),
   // 即時削除をした人。期限切れは null。メールは今の users から引き、退会済みなら ID だけ。

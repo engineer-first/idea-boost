@@ -51,3 +51,30 @@ it("記録が画面を超えてもキーボードでスクロールできるよ�
   const region = screen.getByRole("main", { name: "削除の記録" });
   expect(region).toHaveAttribute("tabindex", "0");
 });
+
+it("ルームを共有成果の一覧と同じ表示 ID で出し、内部の ID はマウスを乗せたときだけ見せる。表示 ID の無い前からの記録は内部の ID で出す", () => {
+  render(
+    <AdminDeletionsView
+      state="ready"
+      nextHref={null}
+      records={[
+        buildDataDeletionRecord({
+          id: 2,
+          roomId: "48adc061-b573-482c-8f86-b17143a89d11",
+          roomDisplayId: "440D0CB2",
+        }),
+        buildDataDeletionRecord({
+          id: 1,
+          roomId: "123e4567-e89b-42d3-a456-426614174000",
+          roomDisplayId: null,
+        }),
+      ]}
+    />,
+  );
+  const [header, current, old] = screen.getAllByRole("row");
+  expect(within(header).getByText("ルーム")).toBeInTheDocument();
+  const room = within(current).getByText("ルーム #440D0CB2");
+  expect(room).toHaveAttribute("title", "48adc061-b573-482c-8f86-b17143a89d11");
+  expect(current).not.toHaveTextContent("48adc061");
+  expect(old).toHaveTextContent("123e4567-e89b-42d3-a456-426614174000");
+});

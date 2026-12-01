@@ -65,9 +65,10 @@ describe("削除の記録 /api/admin/deletions", () => {
       ).bind(roomId, "shared_outcome", "expired", null, 1000),
       ...Array.from({ length: 50 }, (_, index) =>
         env.DB.prepare(
-          "INSERT INTO data_deletion_records(room_id,target,cause,requested_by,deleted_at) VALUES(?,?,?,?,?)",
+          "INSERT INTO data_deletion_records(room_id,room_display_id,target,cause,requested_by,deleted_at) VALUES(?,?,?,?,?,?)",
         ).bind(
           roomId,
+          "440D0CB2",
           "completed_room",
           "requested",
           manager.sub,
@@ -82,6 +83,7 @@ describe("削除の記録 /api/admin/deletions", () => {
     expect(first.records).toHaveLength(50);
     expect(first.records[0]).toMatchObject({
       roomId,
+      roomDisplayId: "440D0CB2",
       target: "completed_room",
       cause: "requested",
       requestedBy: manager.sub,
@@ -94,6 +96,9 @@ describe("削除の記録 /api/admin/deletions", () => {
     ).json<DataDeletionList>();
     expect(second.records).toEqual([
       expect.objectContaining({
+        // 表示 ID を持たない前からの記録は、内部の ID だけを返す。
+        roomId,
+        roomDisplayId: null,
         target: "shared_outcome",
         cause: "expired",
         requestedBy: null,

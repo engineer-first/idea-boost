@@ -304,14 +304,20 @@ describe("成果の書き出し /api/admin/outcomes/export", () => {
     );
     expect(response.status).toBe(200);
     const logged = await env.DB.prepare(
-      "SELECT action, actor_user_id, room_id FROM operator_audit_log ORDER BY room_id",
-    ).all<{ action: string; actor_user_id: string; room_id: string }>();
+      "SELECT action, actor_user_id, room_id, room_display_id FROM operator_audit_log ORDER BY room_id",
+    ).all<{
+      action: string;
+      actor_user_id: string;
+      room_id: string;
+      room_display_id: string;
+    }>();
     expect(logged.results).toEqual(
       records
         .map((record) => ({
           action: "shared_outcomes:read",
           actor_user_id: admin.sub,
           room_id: record.roomId,
+          room_display_id: record.displayId,
         }))
         .sort((a, b) => a.room_id.localeCompare(b.room_id)),
     );

@@ -34,6 +34,8 @@ export const OperatorAuditEntrySchema = z.object({
   // 操作した時点のメール。運営者が退会しても、保持期間のあいだは誰の操作か分かる。
   actorEmail: z.string().nullable(),
   roomId: z.string().nullable(),
+  // 共有成果の一覧・詳細と同じ表示 ID。ルームを対象にしない記録と、前からの記録は null。
+  roomDisplayId: z.string().nullable(),
   permission: z
     .enum([
       PERMISSIONS.readFeedback,

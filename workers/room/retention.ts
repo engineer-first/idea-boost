@@ -68,7 +68,25 @@ export function deletionRecord(
   const cause = deletionCause(sql);
   return db
     .prepare(
-      "INSERT INTO data_deletion_records(room_id,target,cause,requested_by,deleted_at) VALUES(?,?,?,?,?)",
+      "INSERT INTO data_deletion_records(room_id,room_display_id,target,cause,requested_by,deleted_at) VALUES(?,?,?,?,?,?)",
     )
-    .bind(roomId, target, cause.cause, cause.requestedBy, Date.now());
+    .bind(
+      roomId,
+      sharedOutcomeDisplayId(sql),
+      target,
+      cause.cause,
+      cause.requestedBy,
+      Date.now(),
+    );
+}
+
+// 共有成果の一覧・詳細で見せている表示 ID。記録に写し、一覧と照らし合わせられるようにする。
+// 表示 ID はルーム名と違って内容を表さないので、削除の後も残してよい。
+export function sharedOutcomeDisplayId(sql: SqlStorage): string | null {
+  const row = sql
+    .exec<{ display_id: string }>(
+      "SELECT display_id FROM shared_outcome_identity WHERE id=1",
+    )
+    .toArray()[0];
+  return row?.display_id ?? null;
 }

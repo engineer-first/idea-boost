@@ -21,6 +21,12 @@ describe("OperatorAuditView", () => {
             action: "shared_outcomes:read",
             actorEmail: "reader@example.test",
             roomId: "0f0e0d0c-0b0a-4000-8000-000000000001",
+            roomDisplayId: "440D0CB2",
+          }),
+          buildOperatorAuditEntry({
+            id: 0,
+            action: "progress_history:read",
+            roomId: "0f0e0d0c-0b0a-4000-8000-000000000002",
           }),
         ]}
         nextHref={null}
@@ -32,7 +38,17 @@ describe("OperatorAuditView", () => {
     expect(rows[0]).toHaveTextContent("reader@example.test");
     expect(rows[0]).toHaveTextContent("意見の閲覧");
     expect(rows[1]).toHaveTextContent("成果の詳細を閲覧");
-    expect(rows[1]).toHaveTextContent("0f0e0d0c-0b0a-4000-8000-000000000001");
+    // 共有成果の一覧と同じ表示 ID で出し、内部の ID はマウスを乗せたときだけ見せる。
+    expect(rows[1]).toHaveTextContent("ルーム #440D0CB2");
+    expect(rows[1]).not.toHaveTextContent("0f0e0d0c");
+    expect(screen.getByText("ルーム #440D0CB2")).toHaveAttribute(
+      "title",
+      "0f0e0d0c-0b0a-4000-8000-000000000001",
+    );
+    // 表示 ID を持たない前からの記録は、内部の ID のまま出す。
+    expect(rows[2]).toHaveTextContent(
+      "ルーム 0f0e0d0c-0b0a-4000-8000-000000000002",
+    );
   });
 
   it("記録が無いときは空の案内を出し、続きがあるときだけ古い記録へのリンクを出す", () => {

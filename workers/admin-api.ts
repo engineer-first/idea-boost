@@ -217,6 +217,7 @@ export async function handleAdminExport(
               action: OPERATOR_AUDIT_ACTIONS.readSharedOutcome,
               actorUserId,
               roomId: record.roomId,
+              roomDisplayId: record.displayId,
             },
             now,
           ),
@@ -405,7 +406,7 @@ export async function handleDataDeletions(
   if (!query.success) return json({ error: "取得位置が不正です。" }, 400);
   const cursor = query.data.cursor ?? null;
   const rows = await env.DB.prepare(
-    "SELECT d.id, d.room_id AS roomId, d.target, d.cause, d.requested_by AS requestedBy, u.email AS requestedByEmail, d.deleted_at AS deletedAt FROM data_deletion_records d LEFT JOIN users u ON u.id = d.requested_by WHERE (?1 IS NULL OR d.id < ?1) ORDER BY d.id DESC LIMIT ?2",
+    "SELECT d.id, d.room_id AS roomId, d.room_display_id AS roomDisplayId, d.target, d.cause, d.requested_by AS requestedBy, u.email AS requestedByEmail, d.deleted_at AS deletedAt FROM data_deletion_records d LEFT JOIN users u ON u.id = d.requested_by WHERE (?1 IS NULL OR d.id < ?1) ORDER BY d.id DESC LIMIT ?2",
   )
     .bind(cursor, DELETION_PAGE_SIZE + 1)
     .all<DataDeletionRecord>();

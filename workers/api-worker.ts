@@ -95,6 +95,7 @@ import {
   CreationGone,
   CreationUpdateRequired,
   getCreationStatus,
+  isCreationPublished,
 } from "./lib/room-creation";
 import { cleanupRoomCreations } from "./lib/room-creation-cleanup";
 import { getSessionFromRequest } from "./lib/session";
@@ -840,6 +841,16 @@ export function createApiWorker(
             await recordOperatorAction(env.DB, {
               ...auditTarget,
               actorUserId: session.sub,
+              // 記録の画面で一覧と照らし合わせられるよう、表示 ID を写す。
+              // 公開していないルームは続く処理が 404 にするので、DO を新しく作らない。
+              roomDisplayId:
+                auditTarget.roomId &&
+                (await isCreationPublished(env.DB, auditTarget.roomId))
+                  ? await namedDurableObject(
+                      env.ROOM_DO,
+                      auditTarget.roomId,
+                    ).getSharedOutcomeDisplayId()
+                  : null,
             });
           } catch {
             // 記録できない閲覧は許さない。
