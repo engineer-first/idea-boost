@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
 import { formatOutcomeText } from "./outcome-text";
 
 describe("formatOutcomeText", () => {
@@ -27,28 +26,15 @@ describe("formatOutcomeText", () => {
     ).toBe(true);
   });
 
-  it("決めた次の一歩を、次に試すことの下に成果画面と同じ書き方で1行ずつ出す", () => {
+  it("渡された次の一歩の行を、次に試すことの下に1行ずつ出す", () => {
     const result = formatOutcomeText(
       { issue: "課題", hmw: "問い", idea: "採用案" },
       new Date("2026-10-01T03:00:00+09:00"),
       "ja",
-      [
-        nextStepFixture({
-          owner: "山田",
-          action: "同じ学部の5人に聞く",
-          due: "2026-12-08",
-          status: "planned",
-        }),
-        nextStepFixture({
-          owner: "佐藤",
-          action: "告知文を作る",
-          due: null,
-          status: "done",
-        }),
-      ],
+      ["・山田が聞く（まだ）", "・佐藤が作る（やった）"],
     );
     expect(result).toContain(
-      "次に試すこと\n・12月8日(火)になったら、山田が同じ学部の5人に聞く（まだ）\n・佐藤が告知文を作る（やった）\n",
+      "次に試すこと\n・山田が聞く（まだ）\n・佐藤が作る（やった）\n",
     );
   });
 
@@ -66,30 +52,5 @@ describe("formatOutcomeText", () => {
     expect(result).toContain("What to try next");
     expect(result).not.toContain("出力日:");
     expect(result).not.toContain("チームで決めた成果");
-  });
-
-  it("英語でも次の一歩を同じ形で出す", () => {
-    const result = formatOutcomeText(
-      { issue: "Challenge", hmw: "Question", idea: "Idea" },
-      new Date("2026-10-01T03:00:00+09:00"),
-      "en",
-      [
-        nextStepFixture({
-          owner: "Sam",
-          action: "ask five classmates",
-          due: "2026-12-08",
-          status: "doing",
-        }),
-        nextStepFixture({
-          owner: "Kim",
-          action: "draft the notice",
-          due: null,
-          status: "dropped",
-        }),
-      ],
-    );
-    expect(result).toContain(
-      "What to try next\n- On Tue, Dec 8, Sam will ask five classmates (In progress)\n- Kim will draft the notice (Dropped)\n",
-    );
   });
 });

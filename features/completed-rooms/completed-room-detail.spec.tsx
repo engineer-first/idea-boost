@@ -1,10 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   completedRoomDeletedFixture,
   completedRoomFixture,
 } from "@/contracts/completed-rooms.fixture";
-import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
+import {
+  followThroughResponseFixture,
+  withFollowThroughFetch,
+} from "@/contracts/outcome-follow-through.fixture";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { CompletedRoomDetail } from "./completed-room-detail";
@@ -284,4 +287,30 @@ it("英語表示では、場面の取得に失敗した説明を英語で出す"
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("Couldn’t load this moment.");
   expect(alert).not.toHaveTextContent(JAPANESE);
+});
+it("読み込んだ次の一歩を、成果をコピーした文の次に試すことに入れる", async () => {
+  const room = completedRoomFixture();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+    Promise.resolve(
+      Response.json(
+        String(input).includes("/follow-through")
+          ? followThroughResponseFixture()
+          : room,
+      ),
+    ),
+  );
+  render(<CompletedRoomDetail roomId={room.roomId} />);
+  await screen.findByText(
+    "12月7日(月)になったら、山田が同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "成果をコピー" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalled());
+  expect(writeText.mock.calls[0][0]).toContain(
+    "次に試すこと\n・12月7日(月)になったら、山田が同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く（まだ）\n・佐藤が紙の模型を作って、図書館の前で 3 人に見せる（途中）\n",
+  );
 });

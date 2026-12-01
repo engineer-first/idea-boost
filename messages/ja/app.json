@@ -606,6 +606,8 @@
       "statusLabel": "「{action}」の進み具合",
       "intention": "{date}になったら、{owner}が{action}",
       "intentionNoDate": "{owner}が{action}（日付を決めると続けやすくなります）",
+      "exportIntentionNoDate": "{owner}が{action}",
+      "exportLine": "・{intention}（{status}）",
       "status": {
         "planned": "まだ",
         "doing": "途中",

@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { StickyNote } from "@/features/notes";
+import { formatStepDue } from "../logic/follow-through";
 import { createOutcomePng } from "../logic/outcome-png";
 import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
 import styles from "./room-outcome.module.css";
@@ -127,8 +128,25 @@ export function RoomOutcomeView({
   }, []);
   const canExport = available && outcome !== null;
   const locale = useLocale() === "en" ? "en" : "ja";
+  // 次の一歩は、成果画面の次の一歩カードと同じ文言（messages）で書く。日付が無いときの促しは入れない。
+  const stepT = useTranslations("app.followThrough.steps");
+  const nextStepLines = nextSteps.map((step) =>
+    stepT("exportLine", {
+      intention: step.due
+        ? stepT("intention", {
+            date: formatStepDue(step.due, locale),
+            owner: step.owner,
+            action: step.action,
+          })
+        : stepT("exportIntentionNoDate", {
+            owner: step.owner,
+            action: step.action,
+          }),
+      status: stepT(`status.${step.status}`),
+    }),
+  );
   const outputText = outcome
-    ? formatOutcomeText(outcome, new Date(), locale, nextSteps)
+    ? formatOutcomeText(outcome, new Date(), locale, nextStepLines)
     : "";
 
   function saveText() {
@@ -140,7 +158,7 @@ export function RoomOutcomeView({
     try {
       const now = new Date();
       const blob = new Blob(
-        [`\uFEFF${formatOutcomeText(outcome, now, locale, nextSteps)}`],
+        [`\uFEFF${formatOutcomeText(outcome, now, locale, nextStepLines)}`],
         {
           type: "text/plain;charset=utf-8",
         },
@@ -266,7 +284,7 @@ export function RoomOutcomeView({
     setDownloadStarted(false);
     try {
       await navigator.clipboard.writeText(
-        formatOutcomeText(outcome, new Date(), locale, nextSteps),
+        formatOutcomeText(outcome, new Date(), locale, nextStepLines),
       );
       if (!active.current || generation !== exportGeneration.current) return;
       setCopySucceeded(true);
