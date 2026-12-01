@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 export function AdminOutcomesUnavailable(): ReactElement {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8">
-      <div className="mx-auto max-w-3xl space-y-4 rounded-lg border bg-card p-6">
+      <div className="mx-auto max-w-6xl space-y-4 rounded-lg border bg-card p-6">
         <h1 className="text-2xl font-semibold">共有成果</h1>
         <p className="text-base">
           この環境では、運営は成果を見られない設定です。ルームの決定や付箋は、参加した人だけが完了したルームから見返せます。

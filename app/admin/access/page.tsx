@@ -28,13 +28,15 @@ export default async function AccessPage() {
           current="access"
           outcomes={getDeploymentSettings().operatorOutcomeAccess}
         />
-        <main className="mx-auto max-w-3xl p-6">
-          <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
-          <p role="alert" className="mt-4">
-            {status === 403
-              ? "この画面の管理権限がありません。"
-              : "権限情報を取得できませんでした。"}
-          </p>
+        <main className="px-4 py-6 sm:px-8">
+          <div className="mx-auto max-w-6xl">
+            <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
+            <p role="alert" className="mt-4">
+              {status === 403
+                ? "この画面の管理権限がありません。"
+                : "権限情報を取得できませんでした。"}
+            </p>
+          </div>
         </main>
       </>
     );

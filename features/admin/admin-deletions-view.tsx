@@ -35,7 +35,7 @@ export function AdminDeletionsView(
       aria-labelledby="admin-deletions-title"
       className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <div className="mx-auto max-w-5xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
+      <div className="mx-auto max-w-6xl space-y-6 rounded-lg border bg-card p-6 sm:p-10">
         <header className="space-y-2">
           <h1 id="admin-deletions-title" className="text-2xl font-semibold">
             削除の記録
