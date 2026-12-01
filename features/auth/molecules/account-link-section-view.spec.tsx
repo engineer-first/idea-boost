@@ -44,7 +44,7 @@ it.each(["section", "inline"] as const)(
       screen.getByRole("region", { name: "Google account link" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Link with Google" }),
+      screen.getByRole("button", { name: /^link with google$/i }),
     ).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
       "You stopped linking with Google. You can keep using Idea Boost as is.",

@@ -1600,7 +1600,7 @@
     "region": "Google account link",
     "linkButton": "Link with Google",
     "inlineLead": "To view this on another device,",
-    "inlineLinkButton": "Link with Google",
+    "inlineLinkButton": "link with Google",
     "pending": "Going to Google…",
     "guestNotice": "Link with Google to view this record from other devices too.",
     "linkedNotice": "Linked with Google. You can view this from other devices too.",
@@ -1619,15 +1619,17 @@
     "title": "Past outcomes",
     "description": "Look back at rooms you were in when they finished, and rooms you left after saving the outcome. Outcomes are kept for 180 days after the room finishes.",
     "refresh": "Get the latest list",
-    "adoptedIdea": "Adopted idea",
+    "adoptedIdea": "Selected idea",
     "completedAt": "Completed (Japan time)",
     "expiresAt": "Viewable until (Japan time)",
     "open": "View outcome",
     "loading": "Loading past outcomes…",
     "retry": "Retry",
-    "emptyMore": "There are no rooms to show on this page. Check the next rooms.",
+    "emptyMore": "There are no rooms to show on this page. Use “Show next rooms” to see more.",
     "empty": "No past outcomes yet.",
     "emptyHint": "Right after a room finishes, it may take a moment to appear. Wait a little, then try “Get the latest list”.",
-    "more": "Show next rooms"
+    "more": "Show next rooms",
+    "identityError": "We can’t confirm who you are, so the outcomes can’t be shown. Open this page in the same browser you used when the outcome was saved.",
+    "loadFailed": "Couldn’t load past outcomes. Please try “Retry”."
   }
 }

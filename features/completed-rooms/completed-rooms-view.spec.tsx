@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
+import { CompletedRooms } from "./completed-rooms";
 import { formatCompletedDate } from "./completed-rooms-content";
 import { CompletedRoomsView } from "./completed-rooms-view";
 
@@ -25,6 +26,7 @@ vi.mock("next-intl", async (importOriginal) => {
 
 afterEach(() => {
   language.value = "ja";
+  vi.unstubAllGlobals();
 });
 
 const props = {
@@ -62,7 +64,7 @@ it("英語表示では過去の成果の一覧を英語で出す", () => {
   expect(
     screen.getByRole("button", { name: "Get the latest list" }),
   ).toBeVisible();
-  expect(screen.getByText("Adopted idea")).toBeVisible();
+  expect(screen.getByText("Selected idea")).toBeVisible();
   expect(screen.getByText("Completed (Japan time)")).toBeVisible();
   expect(
     screen.getByText(formatCompletedDate(Date.UTC(2026, 11, 1, 7, 57), "en")),
@@ -75,12 +77,35 @@ it("英語表示では過去の成果の一覧を英語で出す", () => {
 
 it.each([
   [false, "No past outcomes yet."],
-  [true, "There are no rooms to show on this page. Check the next rooms."],
+  [
+    true,
+    "There are no rooms to show on this page. Use “Show next rooms” to see more.",
+  ],
 ] as const)(
   "英語表示で0件のときの案内を英語で出す（続きあり：%s）",
   (hasMore, text) => {
     language.value = "en";
     render(<CompletedRoomsView {...props} hasMore={hasMore} rooms={[]} />);
     expect(screen.getByText(text)).toBeVisible();
+  },
+);
+
+it.each([
+  [
+    401,
+    "We can’t confirm who you are, so the outcomes can’t be shown. Open this page in the same browser you used when the outcome was saved.",
+  ],
+  [500, "Couldn’t load past outcomes. Please try “Retry”."],
+] as const)(
+  "英語表示で取得に失敗した（%s）ときの知らせを英語で出す",
+  async (status, text) => {
+    language.value = "en";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status })),
+    );
+    render(<CompletedRooms />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   },
 );
