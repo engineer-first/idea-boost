@@ -1648,5 +1648,11 @@
     "unavailableTitle": "Outcomes can’t be shown",
     "chooseStart": "Choose how to start",
     "identityChoiceMessage": "If you used Google, choose Google to get back to this outcome. If you start fresh as a guest, your earlier outcomes won’t be shown."
+  },
+  "feedbackPrompt": {
+    "label": "Feedback prompt",
+    "message": "Would you like to share how it went?",
+    "open": "Feedback",
+    "dismiss": "Close prompt"
   }
 }
