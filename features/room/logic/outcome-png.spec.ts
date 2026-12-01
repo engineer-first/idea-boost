@@ -76,11 +76,10 @@ describe("createOutcomePng", () => {
   it("成果の付箋より下、画像の下端にアプリ名とURLを12pxで描く", async () => {
     const canvas = stubCanvas();
 
-    await createOutcomePng({
-      issue: "課題の本文",
-      hmw: "問いの本文",
-      idea: "アイデアの本文",
-    });
+    await createOutcomePng(
+      { issue: "課題の本文", hmw: "問いの本文", idea: "アイデアの本文" },
+      "ja",
+    );
 
     const brand = canvas.fillTextCalls.find(
       (call) => call.text === "Idea Boost ideaboost.dev",
@@ -100,5 +99,42 @@ describe("createOutcomePng", () => {
     expect(brand?.y).toBeGreaterThan(lowestNoteTextY);
     expect(brand?.y).toBeGreaterThan(canvas.shapeBottom());
     expect(brand?.y).toBeLessThan(canvas.cssHeight());
+  });
+
+  it("英語表示では、見出しと3枚の付箋の見出しを英語で描く", async () => {
+    const canvas = stubCanvas();
+
+    await createOutcomePng(
+      { issue: "課題の本文", hmw: "問いの本文", idea: "アイデアの本文" },
+      "en",
+    );
+
+    const texts = canvas.fillTextCalls.map((call) => call.text);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Team results",
+        "1. Selected challenge",
+        "2. Selected question",
+        "3. Selected idea",
+      ]),
+    );
+    expect(texts).not.toContain("チームで決めた成果");
+    expect(texts.join("\n")).not.toMatch(/決定した|採用した/);
+  });
+
+  it("日本語表示では、これまでどおり日本語の見出しで描く", async () => {
+    const canvas = stubCanvas();
+
+    await createOutcomePng({ issue: "課題", hmw: "問い", idea: "案" }, "ja");
+
+    const texts = canvas.fillTextCalls.map((call) => call.text);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "チームで決めた成果",
+        "1. 決定した課題",
+        "2. 決定した問い",
+        "3. 採用したアイデア",
+      ]),
+    );
   });
 });

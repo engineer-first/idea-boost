@@ -6,6 +6,28 @@ export type RoomOutcome = {
   idea: string;
 };
 
+/** 成果の見出しと3項目の見出し。テキストの保存・コピーと PNG で同じ言葉を使う。 */
+export function outcomeLabels(locale: AppLocale): {
+  title: string;
+  issue: string;
+  hmw: string;
+  idea: string;
+} {
+  return locale === "en"
+    ? {
+        title: "Team results",
+        issue: "1. Selected challenge",
+        hmw: "2. Selected question",
+        idea: "3. Selected idea",
+      }
+    : {
+        title: "チームで決めた成果",
+        issue: "1. 決定した課題",
+        hmw: "2. 決定した問い",
+        idea: "3. 採用したアイデア",
+      };
+}
+
 /** nextStepLines は、決めた次の一歩を成果画面と同じ書き方にした行（messages の正本から作る）。 */
 export function formatOutcomeText(
   outcome: RoomOutcome,
@@ -20,15 +42,16 @@ export function formatOutcomeText(
     hour: "2-digit",
     minute: "2-digit",
   }).format(exportedAt);
+  const labels = outcomeLabels(locale);
   return [
-    locale === "en" ? "Team results" : "チームで決めた成果",
+    labels.title,
     locale === "en" ? `Exported: ${date}` : `出力日: ${date}`,
     "",
-    `${locale === "en" ? "1. Selected challenge" : "1. 決定した課題"}\n${outcome.issue}`,
+    `${labels.issue}\n${outcome.issue}`,
     "",
-    `${locale === "en" ? "2. Selected question" : "2. 決定した問い"}\n${outcome.hmw}`,
+    `${labels.hmw}\n${outcome.hmw}`,
     "",
-    `${locale === "en" ? "3. Selected idea" : "3. 採用したアイデア"}\n${outcome.idea}`,
+    `${labels.idea}\n${outcome.idea}`,
     "",
     locale === "en" ? "What to try next" : "次に試すこと",
     ...nextStepLines,
