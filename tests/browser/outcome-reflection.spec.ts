@@ -174,3 +174,20 @@ test("キーボード操作で遷移した見出しにfocus-visibleの枠を表�
     outlineStyle: "solid",
   });
 });
+
+test("成果の画面は、読み上げ用の隠れた要素も含めて画面全体をはみ出させない", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // 次の一歩の欄には読み上げ用の隠れた要素（sr-only）が多い。成果の画面の外へはみ出すと、
+  // 実アプリでは overflow: hidden の html が scrollIntoView・フォーカスで動き、
+  // 「調査を準備する」「AI で続ける」を押したときに上部ヘッダーが画面の外へ出る。
+  await page.goto(
+    `${origin}/iframe.html?id=room-outcomefollowthroughcontainer--outcome-page&viewMode=story`,
+  );
+  await page.getByRole("region", { name: "次の一歩" }).waitFor();
+  expect(
+    await page.evaluate(() => {
+      const root = document.scrollingElement ?? document.documentElement;
+      return root.scrollHeight - root.clientHeight;
+    }),
+  ).toBeLessThanOrEqual(0);
+});

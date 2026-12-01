@@ -1,27 +1,11 @@
-import type {
-  CompletedScene,
-  CompletedSceneKind,
-} from "@/contracts/completed-rooms";
-export const SCENE_LABELS: Record<CompletedSceneKind, string> = {
-  "problem-grouping": "課題をグループ化したとき",
-  "problem-decision": "課題を決めたとき",
-  "question-decision": "問いを決めたとき",
-  "idea-mapping": "アイデアを2軸に置いたとき",
-  "idea-decision": "アイデアを決めたとき",
-};
-export const SCENE_STATUS: Record<CompletedScene["status"], string> = {
-  saved: "保存済み",
-  pending: "この場面はまだ表示できません。時間をおいて再取得してください。",
-  failed: "この場面の保存に失敗しました。",
-  missing: "記録を保存できず、この場面を見返せません。",
-  "before-recording": "記録機能の導入前のため、この場面の記録はありません。",
-};
-export function formatCompletedDate(value: number): string {
-  const date = new Intl.DateTimeFormat("ja-JP", {
+/** 日本時間の日付と時刻。表示言語が en なら en-US の書き方にする。 */
+export function formatCompletedDate(value: number, locale = "ja"): string {
+  const intlLocale = locale === "en" ? "en-US" : "ja-JP";
+  const date = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "long",
     timeZone: "Asia/Tokyo",
   }).format(value);
-  const time = new Intl.DateTimeFormat("ja-JP", {
+  const time = new Intl.DateTimeFormat(intlLocale, {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "Asia/Tokyo",

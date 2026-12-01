@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import appJa from "@/messages/ja/app.json";
 import {
   formatCompletedDate,
   formatDeletedDate,
-  SCENE_STATUS,
 } from "./completed-rooms-content";
+
+const SCENE_STATUS = appJa.completedRoomDetail.sceneStatus;
 
 describe("formatCompletedDate", () => {
   it.each([
@@ -11,6 +13,11 @@ describe("formatCompletedDate", () => {
     [Date.UTC(2026, 9, 31, 15, 5), "2026年11月1日 00:05"],
   ])("%iを日付と時刻が区別できる日本時間へ変換する", (value, expected) => {
     expect(formatCompletedDate(value)).toBe(expected);
+  });
+  it("英語表示では英語の日付にする", () => {
+    expect(formatCompletedDate(Date.UTC(2026, 9, 1, 4, 54), "en")).toBe(
+      "October 1, 2026 01:54 PM",
+    );
   });
 });
 
