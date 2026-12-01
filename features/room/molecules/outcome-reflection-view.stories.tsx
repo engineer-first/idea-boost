@@ -109,18 +109,22 @@ export const NoRecommendation: Story = {
     artifact: "",
   },
 };
+const savedPrompt = {
+  revision: 1,
+  artifact: "質問リスト",
+  content:
+    "最近勉強相手を探した実体験を聞く、中立的な質問リストを作成してください。",
+  generatedAt: 1794100000000,
+};
+/** 作った準備物では「作り直す」を出し、依頼文をそのまま見せる。 */
 export const Prompt: Story = {
   args: {
     section: "artifact",
+    artifact: "質問リスト",
     data: reflectionResponseFixture({
       selectedArtifact: "質問リスト",
-      prompt: {
-        revision: 1,
-        artifact: "質問リスト",
-        content:
-          "最近勉強相手を探した実体験を聞く、中立的な質問リストを作成してください。",
-        generatedAt: 1794100000000,
-      },
+      prompt: savedPrompt,
+      prompts: [savedPrompt],
     }),
   },
 };
