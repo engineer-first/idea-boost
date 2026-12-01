@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
 import { ACCOUNT_LINK_RESULT_PARAM } from "@/contracts/account-link";
 import {
   AccountLinkSection,
@@ -8,10 +9,13 @@ import {
 import {
   CompletedRooms,
   CompletedRoomsUnavailableView,
+  getCompletedRoomsTitle,
 } from "@/features/completed-rooms";
 import { getCurrentUser } from "@/lib/session/current-user";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "過去の成果 | Idea Boost" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getCompletedRoomsTitle(await getLocale()) };
+}
 export default async function CompletedRoomsPage({
   searchParams,
 }: {
@@ -20,12 +24,9 @@ export default async function CompletedRoomsPage({
   const user = await getCurrentUser();
   if (!user)
     return (
-      // 本人確認の案内はまだ翻訳していない。英語として読み上げないよう、この範囲だけ日本語と示す。
-      <div lang="ja" className="contents">
-        <CompletedRoomsUnavailableView
-          loginHref={getLoginPath("/completed-rooms", "/home")}
-        />
-      </div>
+      <CompletedRoomsUnavailableView
+        loginHref={getLoginPath("/completed-rooms", "/home")}
+      />
     );
   const query = await searchParams;
   return (

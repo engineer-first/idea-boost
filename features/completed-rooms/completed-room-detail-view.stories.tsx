@@ -11,11 +11,8 @@ import {
 import { followThroughResponseFixture } from "@/contracts/outcome-follow-through.fixture";
 import { useFeedback } from "@/features/feedback";
 import { OutcomeFollowThroughView } from "@/features/room";
+import appJa from "@/messages/ja/app.json";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
-import {
-  COMPLETED_ROOMS_IDENTITY_ERROR,
-  COMPLETED_ROOMS_UNAVAILABLE_ERROR,
-} from "./completed-rooms-content";
 
 const meta = {
   title: "CompletedRooms/Detail",
@@ -220,10 +217,10 @@ export const FeedbackAfterLeave: Story = {
 };
 
 export const IdentityUnavailable: Story = {
-  args: { room: null, error: COMPLETED_ROOMS_IDENTITY_ERROR },
+  args: { room: null, error: appJa.completedRoomDetail.identityError },
 };
 export const AccessUnavailable: Story = {
-  args: { room: null, error: COMPLETED_ROOMS_UNAVAILABLE_ERROR },
+  args: { room: null, error: appJa.completedRoomDetail.unavailable },
 };
 
 export const WithAccountLinkSlot: Story = {

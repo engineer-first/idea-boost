@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
-import { COMPLETED_ROOMS_IDENTITY_ERROR } from "./completed-rooms-content";
+import appJa from "@/messages/ja/app.json";
 import { CompletedRoomsView } from "./completed-rooms-view";
 
 const meta = {
@@ -92,7 +92,11 @@ export const Refreshing: Story = {
 };
 
 export const IdentityUnavailable: Story = {
-  args: { rooms: [], hasMore: false, error: COMPLETED_ROOMS_IDENTITY_ERROR },
+  args: {
+    rooms: [],
+    hasMore: false,
+    error: appJa.completedRooms.identityError,
+  },
 };
 
 export const WithAccountLinkSlot: Story = {

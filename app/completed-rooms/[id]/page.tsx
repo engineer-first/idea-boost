@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { ACCOUNT_LINK_RESULT_PARAM } from "@/contracts/account-link";
 import { isUuid } from "@/contracts/ids";
 import {
@@ -10,12 +11,15 @@ import {
 import {
   CompletedRoomDetail,
   CompletedRoomsUnavailableView,
+  getCompletedRoomsTitle,
 } from "@/features/completed-rooms";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "過去の成果 | Idea Boost" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getCompletedRoomsTitle(await getLocale()) };
+}
 export default async function CompletedRoomPage({
   params,
   searchParams,
