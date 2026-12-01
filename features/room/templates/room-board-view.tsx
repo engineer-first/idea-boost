@@ -20,6 +20,7 @@ import {
 } from "react";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPhaseStep,
   isResultStep,
@@ -198,6 +199,8 @@ export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
   /** 決めた後の「次の一歩」。成果画面の決定内容の下に置く。 */
   outcomeFollowThrough?: ReactNode;
+  /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */
+  outcomeNextSteps?: readonly NextStep[];
   sharingReactionDisplay?: ReactNode;
   reactionControls?: (disabled: boolean) => ReactNode;
   feedback?: FeedbackControls;
@@ -347,6 +350,7 @@ type VoteStampPointer = {
 export function RoomBoardView({
   outcomeReflection,
   outcomeFollowThrough,
+  outcomeNextSteps,
   sharingReactionDisplay,
   reactionControls,
   feedback,
@@ -1946,6 +1950,7 @@ export function RoomBoardView({
         <RoomOutcomeView
           reflection={outcomeReflection}
           followThrough={outcomeFollowThrough}
+          nextSteps={outcomeNextSteps}
           onOpenFeedback={feedback ? () => feedback.open("app") : undefined}
           feedbackButtonRef={feedbackButtonRef}
           onExportSuccess={feedback?.schedulePrompt}

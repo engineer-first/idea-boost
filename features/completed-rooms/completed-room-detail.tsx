@@ -15,6 +15,7 @@ import {
   CompletedRoomSchema,
   type CompletedSceneKind,
 } from "@/contracts/completed-rooms";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { OutcomeFollowThrough, OutcomeReflection } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
@@ -42,6 +43,8 @@ export function CompletedRoomDetail({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<LoadError | null>(null);
   const [deletedAt, setDeletedAt] = useState<number | null>(null);
+  // 成果の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
+  const [nextSteps, setNextSteps] = useState<readonly NextStep[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] =
     useState<CompletedSceneKind>("problem-grouping");
@@ -143,9 +146,11 @@ export function CompletedRoomDetail({
           <OutcomeFollowThrough
             key={`follow-through-${roomId}`}
             roomId={roomId}
+            onStepsChange={setNextSteps}
           />
         ) : undefined
       }
+      nextSteps={nextSteps}
       reflection={
         room && aiFeatures ? (
           <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />

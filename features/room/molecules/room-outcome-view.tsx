@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import { StickyNote } from "@/features/notes";
 import { createOutcomePng } from "../logic/outcome-png";
 import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
@@ -26,6 +27,8 @@ export type RoomOutcomeViewProps = {
   reflection?: ReactNode;
   /** 決めた後の「次の一歩」。決定内容のすぐ下に置く。 */
   followThrough?: ReactNode;
+  /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
+  nextSteps?: readonly NextStep[];
   additionalNavigation?: ReactNode;
   recordInfo?: ReactNode;
   footer?: ReactNode;
@@ -44,6 +47,7 @@ export function RoomOutcomeView({
   children,
   reflection,
   followThrough,
+  nextSteps = [],
   additionalNavigation,
   recordInfo,
   onBackToBoard,
@@ -124,7 +128,7 @@ export function RoomOutcomeView({
   const canExport = available && outcome !== null;
   const locale = useLocale() === "en" ? "en" : "ja";
   const outputText = outcome
-    ? formatOutcomeText(outcome, new Date(), locale)
+    ? formatOutcomeText(outcome, new Date(), locale, nextSteps)
     : "";
 
   function saveText() {
@@ -136,7 +140,7 @@ export function RoomOutcomeView({
     try {
       const now = new Date();
       const blob = new Blob(
-        [`\uFEFF${formatOutcomeText(outcome, now, locale)}`],
+        [`\uFEFF${formatOutcomeText(outcome, now, locale, nextSteps)}`],
         {
           type: "text/plain;charset=utf-8",
         },
@@ -262,7 +266,7 @@ export function RoomOutcomeView({
     setDownloadStarted(false);
     try {
       await navigator.clipboard.writeText(
-        formatOutcomeText(outcome, new Date(), locale),
+        formatOutcomeText(outcome, new Date(), locale, nextSteps),
       );
       if (!active.current || generation !== exportGeneration.current) return;
       setCopySucceeded(true);

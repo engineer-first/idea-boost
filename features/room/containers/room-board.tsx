@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
@@ -133,6 +134,10 @@ export function RoomBoard({
     null,
   );
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
+  // 成果画面の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
+  const [outcomeNextSteps, setOutcomeNextSteps] = useState<readonly NextStep[]>(
+    [],
+  );
   const [isPrivateNotesHandoffPending, setIsPrivateNotesHandoffPending] =
     useState(false);
   const privateNotesHandoffCleanupRef = useRef<(() => void) | null>(null);
@@ -860,9 +865,11 @@ export function RoomBoard({
             <OutcomeFollowThrough
               key={`follow-through-${roomId}`}
               roomId={roomId}
+              onStepsChange={setOutcomeNextSteps}
             />
           ) : undefined
         }
+        outcomeNextSteps={outcomeNextSteps}
         outcomeReflection={
           roomState.outcomePublished && aiFeatures ? (
             <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />

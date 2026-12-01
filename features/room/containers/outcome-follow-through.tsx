@@ -10,6 +10,7 @@ import {
   type FollowThroughResponse,
   FollowThroughResponseSchema,
   type FollowThroughSection,
+  type NextStep,
   type PremortemReason,
 } from "@/contracts/outcome-follow-through";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
@@ -73,7 +74,16 @@ type Attempt =
   | { kind: "saved"; value: FollowThroughResponse }
   | { kind: "conflict"; latest: FollowThroughResponse };
 
-export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
+export type OutcomeFollowThroughProps = {
+  roomId: string;
+  /** 読み込んだ・保存した次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れるために親へ渡す。 */
+  onStepsChange?: (steps: readonly NextStep[]) => void;
+};
+
+export function OutcomeFollowThrough({
+  roomId,
+  onStepsChange,
+}: OutcomeFollowThroughProps) {
   const t = useTranslations("app.followThrough");
   const [data, setData] = useState<FollowThroughResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,6 +134,11 @@ export function OutcomeFollowThrough({ roomId }: { roomId: string }) {
     void load();
     return () => controller.current?.abort();
   }, [load]);
+
+  const steps = data?.plan.steps;
+  useEffect(() => {
+    if (steps) onStepsChange?.(steps);
+  }, [steps, onStepsChange]);
 
   useEffect(() => {
     if (!consumeReturnMarker()) return;

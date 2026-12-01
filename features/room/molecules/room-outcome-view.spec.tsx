@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
 import { createOutcomePng } from "../logic/outcome-png";
 import { RoomOutcomeView } from "./room-outcome-view";
 
@@ -426,5 +427,37 @@ it("PNG保存後は5秒間保存済みと表示し、その後元に戻る", asy
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
     vi.useRealTimers();
+  }
+});
+
+it("決めた次の一歩を、テキストの保存とコピーの文の次に試すことに入れる", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  const blobs: Blob[] = [];
+  const original = URL.createObjectURL;
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    blobs.push(blob);
+    return "blob:outcome";
+  });
+  const line =
+    "次に試すこと\n・12月7日(月)になったら、山田が同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く（まだ）\n";
+  try {
+    render(
+      <RoomOutcomeView
+        outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
+        connected
+        nextSteps={[nextStepFixture()]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "成果をコピー" }));
+    await screen.findByText(/コピーしました/);
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(line));
+    fireEvent.click(screen.getByRole("button", { name: "テキストを保存" }));
+    expect(await blobs[0].text()).toContain(line);
+  } finally {
+    URL.createObjectURL = original;
   }
 });

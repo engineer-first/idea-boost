@@ -8,6 +8,7 @@ import type {
   CompletedRoom,
   CompletedSceneKind,
 } from "@/contracts/completed-rooms";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   type FeedbackControls,
   FeedbackPanel,
@@ -34,6 +35,8 @@ function formatCompactCompletedDate(value: number): string {
 export type CompletedRoomDetailViewProps = {
   reflection?: ReactNode;
   followThrough?: ReactNode;
+  /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */
+  nextSteps?: readonly NextStep[];
   accountLink?: ReactNode;
   feedback?: FeedbackControls;
   room: CompletedRoom | null;
@@ -54,6 +57,7 @@ export type CompletedRoomDetailViewProps = {
 export function CompletedRoomDetailView({
   reflection,
   followThrough,
+  nextSteps,
   feedback,
   room,
   accountLink,
@@ -116,6 +120,7 @@ export function CompletedRoomDetailView({
       <RoomOutcomeView
         reflection={reflection}
         followThrough={followThrough}
+        nextSteps={nextSteps}
         authorized
         outcome={outcome}
         additionalNavigation={

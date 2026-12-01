@@ -47,6 +47,16 @@ export function formatHypothesis(
   return `もし${part("who")}の${part("problem")}を${part("method")}で助ければ、${part("alternative")}より選ばれる。なぜなら${part("difference")}。`;
 }
 
+/** 次の一歩の日付（YYYY-MM-DD）を、成果画面の書き方で出す（例：12月8日(火)、Tue, Dec 8）。 */
+export function formatStepDue(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
+    month: locale === "en" ? "short" : "long",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
 /** 次の一歩への 1 回の操作。保存が重なったら、最新の一覧へ当て直す。 */
 export type NextStepChange =
   | { kind: "add"; step: NextStep }
