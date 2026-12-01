@@ -217,7 +217,7 @@ export function RoomOutcomeView({
 
     try {
       // サーバーには送らず、ブラウザ内でCanvasを生成する。
-      const blob = await createOutcomePng(currentOutcome);
+      const blob = await createOutcomePng(currentOutcome, locale);
 
       // 生成中に画面を離れた・権限が失効した・成果が変わった場合は破棄。
       if (!active.current || generation !== exportGeneration.current) {

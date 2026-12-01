@@ -262,7 +262,7 @@ it("PNGを生成してダウンロードできる", async () => {
       );
     });
 
-    expect(createOutcomePngMock).toHaveBeenCalledWith(outcome);
+    expect(createOutcomePngMock).toHaveBeenCalledWith(outcome, "ja");
     expect(click).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent(
       "ダウンロードを開始しました",

@@ -1,3 +1,4 @@
+import type { AppLocale } from "@/contracts/app-locale";
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
@@ -11,7 +12,7 @@ import {
   prepareFont,
   wrapText,
 } from "./canvas-drawing";
-import type { RoomOutcome } from "./outcome-text";
+import { outcomeLabels, type RoomOutcome } from "./outcome-text";
 
 const OUTPUT_SCALE = 2;
 
@@ -40,11 +41,7 @@ const NOTE_VERTICAL_RESERVE = 56;
 const MAX_CANVAS_DIMENSION = 16_384;
 const MAX_CANVAS_PIXELS = 16_000_000;
 
-const NOTES = [
-  { number: "1", label: "決定した課題", key: "issue" },
-  { number: "2", label: "決定した問い", key: "hmw" },
-  { number: "3", label: "採用したアイデア", key: "idea" },
-] as const;
+const NOTE_KEYS = ["issue", "hmw", "idea"] as const;
 
 type RenderedNote = {
   title: string;
@@ -59,12 +56,9 @@ type RenderedNote = {
 function prepareNote(
   context: CanvasRenderingContext2D,
   fontFamily: string,
-  number: string,
-  label: string,
+  title: string,
   content: string,
 ): RenderedNote {
-  const title = `${number}. ${label}`;
-
   context.font = `700 ${NOTE_DEFAULT_FONT_SIZE}px ${fontFamily}`;
   const titleLines = wrapText(context, title, CONTENT_WIDTH);
 
@@ -149,9 +143,12 @@ function drawNote(
  * 成果3件を横並びの付箋画像に変換する。
  *
  * 参加者情報や未共有メモは受け取らず、
- * RoomOutcomeの3項目だけを画像化する。
+ * RoomOutcomeの3項目だけを画像化する。見出しは表示言語（locale）に合わせる。
  */
-export async function createOutcomePng(outcome: RoomOutcome): Promise<Blob> {
+export async function createOutcomePng(
+  outcome: RoomOutcome,
+  locale: AppLocale,
+): Promise<Blob> {
   if (typeof document === "undefined") {
     throw new Error("ブラウザでのみPNGを生成できます。");
   }
@@ -166,12 +163,15 @@ export async function createOutcomePng(outcome: RoomOutcome): Promise<Blob> {
     throw new Error("Canvasを利用できません。");
   }
 
-  const renderedNotes = NOTES.map(({ number, label, key }) =>
-    prepareNote(measureContext, fontFamily, number, label, outcome[key]),
+  const labels = outcomeLabels(locale);
+  const renderedNotes = NOTE_KEYS.map((key) =>
+    prepareNote(measureContext, fontFamily, labels[key], outcome[key]),
   );
 
   const canvasWidth =
-    PADDING * 2 + NOTE_WIDTH * NOTES.length + NOTE_GAP * (NOTES.length - 1);
+    PADDING * 2 +
+    NOTE_WIDTH * NOTE_KEYS.length +
+    NOTE_GAP * (NOTE_KEYS.length - 1);
 
   const notesTop = PADDING + TITLE_LINE_HEIGHT + TITLE_TO_NOTES_GAP;
   const notesHeight = Math.max(...renderedNotes.map((note) => note.height));
@@ -226,7 +226,7 @@ export async function createOutcomePng(outcome: RoomOutcome): Promise<Blob> {
     context.font = `700 ${TITLE_FONT_SIZE}px ${fontFamily}`;
     context.textAlign = "left";
     context.textBaseline = "top";
-    context.fillText("チームで決めた成果", PADDING, PADDING);
+    context.fillText(labels.title, PADDING, PADDING);
 
     // 3枚の付箋を横並びに描画する。
     renderedNotes.forEach((note, index) => {
