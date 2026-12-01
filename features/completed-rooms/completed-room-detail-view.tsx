@@ -18,8 +18,6 @@ import { CompletedBoardView } from "./completed-board-view";
 import {
   formatCompletedDate,
   formatDeletedDate,
-  SCENE_LABELS,
-  SCENE_STATUS,
 } from "./completed-rooms-content";
 
 function formatCompactCompletedDate(value: number): string {
@@ -74,6 +72,7 @@ export function CompletedRoomDetailView({
 }: CompletedRoomDetailViewProps) {
   const feedbackButtonRef = useRef<HTMLButtonElement>(null);
   const deletedMessages = useTranslations("app.completedRoomDeleted");
+  const t = useTranslations("app.completedRoomDetail");
   const locale = useLocale();
   if (!room)
     return (
@@ -83,10 +82,10 @@ export function CompletedRoomDetailView({
             href="/completed-rooms"
             className="inline-flex min-h-11 items-center underline"
           >
-            過去の成果の一覧へ
+            {t("backToList")}
           </Link>
           {loading ? (
-            <p role="status">成果を読み込み中…</p>
+            <p role="status">{t("loading")}</p>
           ) : deletedAt !== null ? (
             <p role="alert">
               {deletedMessages("message", {
@@ -95,9 +94,9 @@ export function CompletedRoomDetailView({
             </p>
           ) : (
             <>
-              <p role="alert">{error ?? "成果を取得できませんでした。"}</p>
+              <p role="alert">{error ?? t("loadFailed")}</p>
               <Button className="min-h-11" onClick={onRetry}>
-                再取得
+                {t("retry")}
               </Button>
             </>
           )}
@@ -124,29 +123,35 @@ export function CompletedRoomDetailView({
             href="/completed-rooms"
             className="inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
-            過去の成果の一覧へ
+            {t("backToList")}
           </Link>
         }
         recordInfo={
           <section
-            aria-label="記録情報"
+            aria-label={t("recordTitle")}
             className="mt-8 border-t border-border pt-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">記録情報</h2>
-              <span className="text-xs text-muted-foreground">日本時間</span>
+              <h2 className="text-sm font-semibold">{t("recordTitle")}</h2>
+              <span className="text-xs text-muted-foreground">
+                {t("timeZone")}
+              </span>
             </div>
 
             <dl className="mt-3 grid grid-cols-2 gap-4">
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">完了日時</dt>
+                <dt className="text-xs text-muted-foreground">
+                  {t("completedAt")}
+                </dt>
                 <dd className="mt-1 text-sm font-medium tabular-nums">
                   {formatCompactCompletedDate(room.completedAt)}
                 </dd>
               </div>
 
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">閲覧期限</dt>
+                <dt className="text-xs text-muted-foreground">
+                  {t("expiresAt")}
+                </dt>
                 <dd className="mt-1 text-sm font-medium tabular-nums">
                   {formatCompactCompletedDate(room.expiresAt)}
                 </dd>
@@ -155,9 +160,9 @@ export function CompletedRoomDetailView({
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="rounded-full bg-muted px-2 py-1">
-                読み取り専用
+                {t("readOnly")}
               </span>
-              <span>再表示：ホーム ＞ 過去の成果</span>
+              <span>{t("reopenPath")}</span>
             </div>
           </section>
         }
@@ -183,7 +188,7 @@ export function CompletedRoomDetailView({
             aria-controls="completed-history"
             onClick={onToggle}
           >
-            検討の経緯を見る
+            {t("historyToggle")}
             <span aria-hidden="true">{expanded ? "−" : "＋"}</span>
           </Button>
           {expanded && (
@@ -192,14 +197,14 @@ export function CompletedRoomDetailView({
               className="space-y-4 rounded-lg border p-4 sm:p-6"
             >
               <p className="text-base leading-6 text-muted-foreground">
-                共有されていた付箋と配置を見返せます。配置から採用理由を示すものではありません。
+                {t("historyNote")}
               </p>
               <div className="space-y-2">
                 <label
                   htmlFor="completed-scene"
                   className="block text-base font-semibold"
                 >
-                  見返す場面
+                  {t("sceneLabel")}
                 </label>
                 <select
                   id="completed-scene"
@@ -211,7 +216,7 @@ export function CompletedRoomDetailView({
                 >
                   {room.scenes.map((item) => (
                     <option key={item.kind} value={item.kind}>
-                      {SCENE_LABELS[item.kind]}
+                      {t(`scenes.${item.kind}`)}
                     </option>
                   ))}
                 </select>
@@ -222,31 +227,34 @@ export function CompletedRoomDetailView({
                 onClick={onSceneRetry}
                 disabled={sceneLoading}
               >
-                場面を再取得
+                {t("sceneRetry")}
               </Button>
               <div aria-busy={sceneLoading} aria-live="polite">
                 {sceneLoading ? (
-                  <p role="status">場面を読み込み中…</p>
+                  <p role="status">{t("sceneLoading")}</p>
                 ) : sceneError ? (
                   <p role="alert">{sceneError}</p>
                 ) : (
                   scene && (
                     <div className="space-y-4">
                       <h2 className="text-lg font-bold">
-                        {SCENE_LABELS[selected]}
+                        {t(`scenes.${selected}`)}
                       </h2>
                       {scene.scene.recordedAt !== null && (
                         <p className="text-base text-muted-foreground">
-                          記録日時：
-                          {formatCompletedDate(scene.scene.recordedAt)}
-                          （日本時間）
+                          {t("recordedAt", {
+                            date: formatCompletedDate(
+                              scene.scene.recordedAt,
+                              locale,
+                            ),
+                          })}
                         </p>
                       )}
                       {scene.board ? (
                         <CompletedBoardView board={scene.board} />
                       ) : (
                         <p className="rounded-lg bg-muted/40 p-4 text-base leading-7">
-                          {SCENE_STATUS[scene.scene.status]}
+                          {t(`sceneStatus.${scene.scene.status}`)}
                         </p>
                       )}
                     </div>

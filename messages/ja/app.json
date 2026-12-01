@@ -526,6 +526,38 @@
     "retention": "完了したルームは、ホームの「過去の成果を見る」から見返せます。保存期限は完了から180日間です。",
     "feedback": "フィードバック"
   },
+  "completedRoomDetail": {
+    "backToList": "過去の成果の一覧へ",
+    "loading": "成果を読み込み中…",
+    "loadFailed": "成果を取得できませんでした。",
+    "retry": "再取得",
+    "recordTitle": "記録情報",
+    "timeZone": "日本時間",
+    "completedAt": "完了日時",
+    "expiresAt": "閲覧期限",
+    "readOnly": "読み取り専用",
+    "reopenPath": "再表示：ホーム ＞ 過去の成果",
+    "historyToggle": "検討の経緯を見る",
+    "historyNote": "共有されていた付箋と配置を見返せます。配置から採用理由を示すものではありません。",
+    "sceneLabel": "見返す場面",
+    "sceneRetry": "場面を再取得",
+    "sceneLoading": "場面を読み込み中…",
+    "recordedAt": "記録日時：{date}（日本時間）",
+    "scenes": {
+      "problem-grouping": "課題をグループ化したとき",
+      "problem-decision": "課題を決めたとき",
+      "question-decision": "問いを決めたとき",
+      "idea-mapping": "アイデアを2軸に置いたとき",
+      "idea-decision": "アイデアを決めたとき"
+    },
+    "sceneStatus": {
+      "saved": "保存済み",
+      "pending": "この場面はまだ表示できません。時間をおいて再取得してください。",
+      "failed": "この場面の保存に失敗しました。",
+      "missing": "記録を保存できず、この場面を見返せません。",
+      "before-recording": "記録機能の導入前のため、この場面の記録はありません。"
+    }
+  },
   "completedRoomDeleted": {
     "message": "この成果は、管理者が削除しました（{date}）。"
   },

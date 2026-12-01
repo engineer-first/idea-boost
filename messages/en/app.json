@@ -760,6 +760,38 @@
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
     "feedback": "Feedback"
   },
+  "completedRoomDetail": {
+    "backToList": "Back to past outcomes",
+    "loading": "Loading results…",
+    "loadFailed": "Couldn’t load these results.",
+    "retry": "Retry",
+    "recordTitle": "Record details",
+    "timeZone": "Japan time",
+    "completedAt": "Completed",
+    "expiresAt": "Viewable until",
+    "readOnly": "Read-only",
+    "reopenPath": "Reopen: Home > Past outcomes",
+    "historyToggle": "See how you got here",
+    "historyNote": "Look back at the shared sticky notes and their layout. The layout doesn’t explain why an idea was chosen.",
+    "sceneLabel": "Moment to look back on",
+    "sceneRetry": "Reload this moment",
+    "sceneLoading": "Loading this moment…",
+    "recordedAt": "Recorded: {date} (Japan time)",
+    "scenes": {
+      "problem-grouping": "When you grouped the challenges",
+      "problem-decision": "When you chose the challenge",
+      "question-decision": "When you chose the question",
+      "idea-mapping": "When you placed ideas on the two axes",
+      "idea-decision": "When you chose the idea"
+    },
+    "sceneStatus": {
+      "saved": "Saved",
+      "pending": "This moment can’t be shown yet. Please try again later.",
+      "failed": "This moment couldn’t be saved.",
+      "missing": "The record couldn’t be saved, so this moment can’t be viewed.",
+      "before-recording": "This room finished before recording was added, so there is no record of this moment."
+    }
+  },
   "completedRoomDeleted": {
     "message": "An administrator deleted this outcome ({date})."
   },
