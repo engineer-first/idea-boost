@@ -598,6 +598,45 @@ describe("ユーザーニーズ調査の準備", () => {
       );
     });
   });
+  it("今の手順で作った制作依頼文を準備物ごとにすべて返し、作り直しの指定でだけ生成し直す", async () => {
+    const room = await createRoomAs(user);
+    await runInRoomDO(room.roomId, async (_instance, state) => {
+      const generate = generator();
+      const storage = new OutcomeReflectionStorage(
+        state,
+        completed(),
+        generate,
+      );
+      await storage.readOrGenerate(user.sub, prompt("モックアップ"));
+      await storage.readOrGenerate(user.sub, prompt("説明するスライド"));
+      const loaded = await storage.readOrGenerate(other, null);
+      expect(loaded?.prompts.map((item) => item.artifact).sort()).toEqual(
+        ["モックアップ", "説明するスライド"].sort(),
+      );
+      await storage.readOrGenerate(user.sub, prompt("モックアップ"));
+      expect(generate).toHaveBeenCalledTimes(2);
+      generate.mockImplementationOnce(async () => ({
+        artifact: "モックアップ",
+        content: "作り直した依頼文",
+      }));
+      const regenerated = await storage.readOrGenerate(user.sub, {
+        action: "artifact",
+        artifact: "モックアップ",
+        revision: 0,
+        regenerate: true,
+      });
+      expect(generate).toHaveBeenCalledTimes(3);
+      expect(regenerated?.prompt?.content).toContain("作り直した依頼文");
+      expect(
+        (await storage.readOrGenerate(user.sub, prompt("モックアップ")))?.prompt
+          ?.content,
+      ).toContain("作り直した依頼文");
+      await storage.readOrGenerate(other, research());
+      expect((await storage.readOrGenerate(user.sub, null))?.prompts).toEqual(
+        [],
+      );
+    });
+  });
   it("選んだ制作物とモデルの出力が異なれば保存しない", async () => {
     const room = await createRoomAs(user);
     await runInRoomDO(room.roomId, async (_instance, state) => {
@@ -639,6 +678,14 @@ describe("ユーザーニーズ調査の準備", () => {
         (await storage.readOrGenerate(user.sub, prompt("制作物0")))?.prompt
           ?.artifact,
       ).toBe("制作物0");
+      await expect(
+        storage.readOrGenerate(user.sub, {
+          action: "artifact",
+          artifact: "制作物0",
+          revision: 0,
+          regenerate: true,
+        }),
+      ).rejects.toThrow(REFLECTION_LIMIT_ERROR);
       expect(generate).toHaveBeenCalledTimes(20);
     });
   });

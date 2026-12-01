@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppLocaleSchema, DEFAULT_APP_LOCALE } from "@/contracts/app-locale";
 import {
   type ReflectionContext,
+  type ReflectionPrompt,
   type ReflectionRequest,
   type ReflectionResponse,
   ReflectionResponseSchema,
@@ -111,14 +112,24 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       }
       const result = ReflectionResponseSchema.parse(await response.json());
       if (controller.signal.aborted) return;
-      setData({
-        ...result,
-        prompt:
-          result.prompt &&
-          result.prompt.revision === result.shared.revision &&
-          (!artifact.trim() || result.prompt.artifact === artifact.trim())
-            ? result.prompt
-            : null,
+      // 準備物ごとに作った依頼文は、選び直しても残す。版が変われば古い依頼文は混ぜない。
+      setData((previous) => {
+        const prompts = new Map<string, ReflectionPrompt>();
+        for (const item of [
+          ...(previous?.prompts ?? []),
+          ...result.prompts,
+          ...(result.prompt ? [result.prompt] : []),
+        ])
+          if (item.revision === result.shared.revision)
+            prompts.set(item.artifact, item);
+        return {
+          ...result,
+          prompt:
+            result.prompt?.revision === result.shared.revision
+              ? result.prompt
+              : null,
+          prompts: [...prompts.values()],
+        };
       });
       setContext(result.shared.context);
       if (data?.shared.revision !== result.shared.revision) setStep(0);
@@ -176,7 +187,9 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
     [shared, handoffPurpose, locale],
   );
   async function copyPrompt() {
-    const text = data?.prompt?.content;
+    const text = data?.prompts.find(
+      (item) => item.artifact === artifact.trim(),
+    )?.content;
     if (!text) return;
     const generation = ++copyGeneration.current;
     try {
@@ -245,16 +258,15 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
         copyGeneration.current++;
         setArtifact(value);
         setCopy("idle");
-        setData((previous) =>
-          previous ? { ...previous, prompt: null } : null,
-        );
+        setHandoffStatus(null);
       }}
-      onGenerate={() => {
+      onGenerate={(regenerate) => {
         if (data)
           void send({
             action: "artifact",
             revision: data.shared.revision,
             artifact: artifact.trim(),
+            ...(regenerate ? { regenerate: true as const } : {}),
           });
       }}
       onCopy={() => void copyPrompt()}

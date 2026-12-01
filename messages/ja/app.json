@@ -841,6 +841,7 @@
     "customArtifact": "別の準備物",
     "artifactPlaceholder": "例：調査の記録シート",
     "makeArtifactPrompt": "制作依頼文を作る",
+    "regeneratePrompt": "作り直す",
     "artifactPrompt": "制作プロンプト",
     "artifactRequest": "制作依頼文",
     "copyPrompt": "依頼文をコピー",

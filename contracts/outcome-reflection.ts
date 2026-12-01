@@ -22,6 +22,8 @@ export const ReflectionRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("artifact"),
     revision,
     artifact: z.string().trim().min(1).max(REFLECTION_ARTIFACT_MAX),
+    /** 保存済みの依頼文があっても作り直す。明示の「作り直す」でだけ送る。 */
+    regenerate: z.literal(true).optional(),
   }),
 ]);
 export const ReflectionQuestionsSchema = z
@@ -118,6 +120,8 @@ export const ReflectionResponseSchema = z.object({
   shared: ReflectionSharedSchema,
   selectedArtifact: z.string().max(REFLECTION_ARTIFACT_MAX).nullable(),
   prompt: ReflectionPromptSchema.nullable(),
+  /** 今の手順の版で作った制作依頼文。準備物を選び直したら、ここから出す。 */
+  prompts: z.array(ReflectionPromptSchema).default([]),
 });
 export type ReflectionRequest = z.infer<typeof ReflectionRequestSchema>;
 export type ReflectionContext = z.infer<typeof ReflectionContextSchema>;
@@ -125,4 +129,5 @@ export type ReflectionResearch = z.infer<typeof ReflectionResearchSchema>;
 export type ReflectionPlan = z.infer<typeof ReflectionPlanSchema>;
 export type ReflectionShared = z.infer<typeof ReflectionSharedSchema>;
 export type ReflectionResponse = z.infer<typeof ReflectionResponseSchema>;
+export type ReflectionPrompt = z.infer<typeof ReflectionPromptSchema>;
 export type ReflectionSource = z.infer<typeof ReflectionSourceSchema>;

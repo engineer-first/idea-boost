@@ -73,7 +73,8 @@ export type OutcomeReflectionViewProps = {
   onConfirm: () => void;
   onConfirming: (open: boolean) => void;
   onArtifact: (artifact: string) => void;
-  onGenerate: () => void;
+  /** 依頼文を作る。regenerate は保存済みを作り直すときだけ true。 */
+  onGenerate: (regenerate?: boolean) => void;
   onCopy: () => void;
   onHandoffPurpose: (purpose: AiHandoffPurpose) => void;
   onHandoff: (
@@ -143,7 +144,10 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
       candidates.find((candidate) => getArtifactLabel(candidate) === artifact));
   const showCustomArtifact =
     customEditing || selectedSuggestedArtifact === undefined;
-  const prompt = section === "artifact" ? data?.prompt?.content : undefined;
+  const savedPrompt = data?.prompts.find(
+    (item) => item.artifact === artifact.trim(),
+  )?.content;
+  const prompt = section === "artifact" ? savedPrompt : undefined;
   const workspaceRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const entryRef = useRef<HTMLButtonElement>(null);
@@ -614,13 +618,24 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
                   className={styles.conditionInput}
                 />
               </div>
-              <Button
-                onClick={props.onGenerate}
-                variant={data.prompt ? "outline" : "default"}
-                disabled={!artifact.trim() || busy !== null}
-              >
-                {messages("makeArtifactPrompt")}
-              </Button>
+              {savedPrompt ? (
+                <Button
+                  variant="outline"
+                  onClick={() => props.onGenerate(true)}
+                  disabled={busy !== null}
+                  className="gap-2"
+                >
+                  <RefreshCw aria-hidden="true" />
+                  {messages("regeneratePrompt")}
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => props.onGenerate()}
+                  disabled={!artifact.trim() || busy !== null}
+                >
+                  {messages("makeArtifactPrompt")}
+                </Button>
+              )}
             </section>
           )}
           {prompt && (
