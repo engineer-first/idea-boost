@@ -12,7 +12,10 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
+import {
+  followThroughResponseFixture,
+  withFollowThroughFetch,
+} from "@/contracts/outcome-follow-through.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 
 const noteCommitProbe = vi.hoisted(() => ({
@@ -4823,5 +4826,37 @@ describe("成果を残したあとの AI", () => {
       error.mock.calls.some((args) => String(args[0]).includes("same key")),
     ).toBe(false);
     error.mockRestore();
+  });
+  it("成果画面で読み込んだ次の一歩を、成果をコピーした文の次に試すことに入れる", async () => {
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+      Promise.resolve(
+        String(input).includes("/follow-through")
+          ? Response.json(followThroughResponseFixture())
+          : Response.json({}, { status: 404 }),
+      ),
+    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5, 3),
+      timer: { status: "ended", durationMs: 600_000 },
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+      carryovers: [
+        buildCarryover({ phase: 1, content: "課題" }),
+        buildCarryover({ phase: 2, content: "問い" }),
+      ],
+      outcomePublished: true,
+    });
+    await screen.findByText(
+      "12月7日(月)になったら、山田が同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "成果をコピー" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls[0][0]).toContain(
+      "次に試すこと\n・12月7日(月)になったら、山田が同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く（まだ）\n・佐藤が紙の模型を作って、図書館の前で 3 人に見せる（途中）\n",
+    );
   });
 });
