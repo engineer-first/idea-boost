@@ -47,5 +47,5 @@ it("英語表示では、案内の文・ボタン・読み上げ名を英語で�
   ).toHaveTextContent("Would you like to share how it went?");
   expect(screen.getByRole("button", { name: "Feedback" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Close prompt" })).toBeVisible();
-  expect(container).not.toHaveTextContent(/[ぁ-んァ-ン一-龥]/);
+  expect(container).not.toHaveTextContent(/[぀-ヿ一-鿿]/);
 });
