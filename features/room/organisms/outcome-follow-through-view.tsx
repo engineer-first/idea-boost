@@ -25,6 +25,7 @@ import {
 import {
   draftHypothesis,
   formatHypothesis,
+  formatStepDue,
   type NextStepChange,
 } from "../logic/follow-through";
 import type {
@@ -81,15 +82,6 @@ export type OutcomeFollowThroughViewProps = {
   onExportStoryboard: (panels: string[]) => void;
 };
 
-function formatDue(date: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
-    month: locale === "en" ? "short" : "long",
-    day: "numeric",
-    weekday: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
-
 function StepsCard({
   steps,
   saving,
@@ -132,7 +124,7 @@ function StepsCard({
                 >
                   {step.due
                     ? t("intention", {
-                        date: formatDue(step.due, locale),
+                        date: formatStepDue(step.due, locale),
                         owner: step.owner,
                         action: step.action,
                       })

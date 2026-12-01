@@ -833,3 +833,39 @@ it("書いたコマは「最後のコマを消す」で黙って消さない", a
   fireEvent.click(remove);
   expect(within(card).queryByLabelText("7 コマ目")).not.toBeInTheDocument();
 });
+
+it("読み込んだ次の一歩と、足した後の一覧を、成果の保存・コピーの文のために親へ渡す", async () => {
+  const current = followThroughResponseFixture();
+  const onStepsChange = vi.fn();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(current))
+    .mockImplementation(async (_url, init: RequestInit) =>
+      Response.json({
+        ...current,
+        revision: current.revision + 1,
+        plan: {
+          ...current.plan,
+          steps: JSON.parse(init.body as string).value,
+        },
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeFollowThrough roomId="room" onStepsChange={onStepsChange} />);
+  await waitFor(() =>
+    expect(onStepsChange).toHaveBeenLastCalledWith(current.plan.steps),
+  );
+  fireEvent.change(screen.getByLabelText("誰が"), {
+    target: { value: "鈴木" },
+  });
+  fireEvent.change(screen.getByLabelText("何をする"), {
+    target: { value: "告知文を作る" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "一歩を足す" }));
+  await waitFor(() =>
+    expect(onStepsChange).toHaveBeenLastCalledWith([
+      ...current.plan.steps,
+      expect.objectContaining({ owner: "鈴木", action: "告知文を作る" }),
+    ]),
+  );
+});

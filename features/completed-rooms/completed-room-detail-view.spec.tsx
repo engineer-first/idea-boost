@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   completedBoardFixture,
   completedRoomFixture,
 } from "@/contracts/completed-rooms.fixture";
+import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import {
@@ -131,3 +132,37 @@ it.each([
       expect(element.getAttribute("aria-label")).not.toMatch(JAPANESE);
   },
 );
+
+it("英語表示では、成果をコピーした文の次の一歩も英語の書き方で入れる", async () => {
+  language.value = "en";
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(
+    <CompletedRoomDetailView
+      {...props()}
+      nextSteps={[
+        nextStepFixture({
+          owner: "Sam",
+          action: "ask five classmates",
+          due: "2026-12-08",
+          status: "doing",
+        }),
+        nextStepFixture({
+          id: "4c6f1d2e-8a1b-4c3d-9e7f-0a1b2c3d4e5f",
+          owner: "Kim",
+          action: "draft the notice",
+          due: null,
+          status: "dropped",
+        }),
+      ]}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Copy results" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalled());
+  expect(writeText.mock.calls[0][0]).toContain(
+    "What to try next\n- On Tue, Dec 8, Sam will ask five classmates (In progress)\n- Kim will draft the notice (Dropped)\n",
+  );
+});

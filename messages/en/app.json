@@ -840,6 +840,8 @@
       "statusLabel": "Progress of \"{action}\"",
       "intention": "On {date}, {owner} will {action}",
       "intentionNoDate": "{owner} will {action} (setting a date makes it easier to follow through)",
+      "exportIntentionNoDate": "{owner} will {action}",
+      "exportLine": "- {intention} ({status})",
       "status": {
         "planned": "Not yet",
         "doing": "In progress",

@@ -15,6 +15,29 @@ describe("formatOutcomeText", () => {
     expect(result).not.toContain("決定日時");
   });
 
+  it("次の一歩が無いときは、次に試すことを空の追記欄のまま出す", () => {
+    const outcome = { issue: "課題", hmw: "問い", idea: "採用案" };
+    const exportedAt = new Date("2026-10-01T03:00:00+09:00");
+    expect(formatOutcomeText(outcome, exportedAt, "ja", [])).toBe(
+      formatOutcomeText(outcome, exportedAt),
+    );
+    expect(
+      formatOutcomeText(outcome, exportedAt).endsWith("次に試すこと\n\n"),
+    ).toBe(true);
+  });
+
+  it("渡された次の一歩の行を、次に試すことの下に1行ずつ出す", () => {
+    const result = formatOutcomeText(
+      { issue: "課題", hmw: "問い", idea: "採用案" },
+      new Date("2026-10-01T03:00:00+09:00"),
+      "ja",
+      ["・山田が聞く（まだ）", "・佐藤が作る（やった）"],
+    );
+    expect(result).toContain(
+      "次に試すこと\n・山田が聞く（まだ）\n・佐藤が作る（やった）\n",
+    );
+  });
+
   it("英語では出力日ラベルも英語で出力する", () => {
     const result = formatOutcomeText(
       { issue: "Challenge", hmw: "Question", idea: "Idea" },

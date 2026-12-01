@@ -1,13 +1,17 @@
+import type { AppLocale } from "@/contracts/app-locale";
+
 export type RoomOutcome = {
   issue: string;
   hmw: string;
   idea: string;
 };
 
+/** nextStepLines は、決めた次の一歩を成果画面と同じ書き方にした行（messages の正本から作る）。 */
 export function formatOutcomeText(
   outcome: RoomOutcome,
   exportedAt: Date,
-  locale: "ja" | "en" = "ja",
+  locale: AppLocale = "ja",
+  nextStepLines: readonly string[] = [],
 ): string {
   const date = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", {
     year: "numeric",
@@ -27,6 +31,7 @@ export function formatOutcomeText(
     `${locale === "en" ? "3. Selected idea" : "3. 採用したアイデア"}\n${outcome.idea}`,
     "",
     locale === "en" ? "What to try next" : "次に試すこと",
+    ...nextStepLines,
     "",
     "",
   ].join("\n");
