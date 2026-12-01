@@ -156,10 +156,11 @@ const BRIEF_ROUTES: Record<AiHandoffBriefKind, readonly AiHandoffService[]> = {
 };
 
 // 準備物の名前は AI の提案や自由入力なので、語で見分ける。どれでもなければ文書として扱う。
+// 英語は語の切れ目で見る（Screening questions を画面と取り違えない）。
 const MOCKUP_WORDS =
-  /モック|画面|試作|プロトタイプ|ワイヤー|mock|prototype|wireframe|screen/iu;
+  /モック|画面|試作|プロトタイプ|ワイヤー|\b(?:mock(?:-?ups?)?|prototypes?|wireframes?|screens?)\b/iu;
 const SLIDES_WORDS =
-  /スライド|プレゼン|ピッチ|発表資料|slide|deck|presentation|pitch/iu;
+  /スライド|プレゼン|ピッチ|発表資料|\b(?:slides?|decks?|presentations?|pitch(?:es)?)\b/iu;
 
 export function getAiHandoffBriefKind(artifact: string): AiHandoffBriefKind {
   if (MOCKUP_WORDS.test(artifact)) return "mockup";

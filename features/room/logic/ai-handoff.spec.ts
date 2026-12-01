@@ -153,6 +153,9 @@ describe("getAiHandoffBriefServices", () => {
     ["Explanatory slides", "gamma"],
     ["作業者への事後聞き取り用の質問リスト", "chatgpt"],
     ["ホワイトボード用テンプレート", "chatgpt"],
+    ["Screening questions", "chatgpt"],
+    ["Screener survey for participants", "chatgpt"],
+    ["Mobile screens", "stitch"],
   ] as const)("「%s」の制作依頼文は %s を先頭にすすめる", (artifact, first) => {
     expect(getAiHandoffBriefServices(artifact)[0]).toBe(first);
   });

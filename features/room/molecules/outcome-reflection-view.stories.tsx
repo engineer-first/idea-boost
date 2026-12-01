@@ -128,6 +128,31 @@ export const Prompt: Story = {
     }),
   },
 };
+const briefFor = (artifact: string) => ({ ...savedPrompt, artifact });
+/** モックアップの依頼文は、画面を作る AI（Stitch など）へ渡す。 */
+export const PromptMockup: Story = {
+  args: {
+    section: "artifact",
+    artifact: "モックアップ",
+    data: reflectionResponseFixture({
+      selectedArtifact: "モックアップ",
+      prompt: briefFor("モックアップ"),
+      prompts: [briefFor("モックアップ")],
+    }),
+  },
+};
+/** 説明するスライドの依頼文は、スライドを作る AI（Gamma など）へ渡す。 */
+export const PromptSlides: Story = {
+  args: {
+    section: "artifact",
+    artifact: "説明するスライド",
+    data: reflectionResponseFixture({
+      selectedArtifact: "説明するスライド",
+      prompt: briefFor("説明するスライド"),
+      prompts: [briefFor("説明するスライド")],
+    }),
+  },
+};
 export const Handoff: Story = { args: { section: "handoff" } };
 export const HandoffMockup: Story = {
   args: {
