@@ -678,6 +678,14 @@ describe("ユーザーニーズ調査の準備", () => {
         (await storage.readOrGenerate(user.sub, prompt("制作物0")))?.prompt
           ?.artifact,
       ).toBe("制作物0");
+      await expect(
+        storage.readOrGenerate(user.sub, {
+          action: "artifact",
+          artifact: "制作物0",
+          revision: 0,
+          regenerate: true,
+        }),
+      ).rejects.toThrow(REFLECTION_LIMIT_ERROR);
       expect(generate).toHaveBeenCalledTimes(20);
     });
   });
