@@ -183,7 +183,12 @@ test("成果の画面は、読み上げ用の隠れた要素も含めて画面�
   await page.goto(
     `${origin}/iframe.html?id=room-outcomefollowthroughcontainer--outcome-page&viewMode=story`,
   );
-  await page.getByRole("region", { name: "次の一歩" }).waitFor();
+  // 読み込み後はカード（「次の一歩カード」）も region になるので、欄は完全一致で指す。
+  // 測るのはカードまで出そろってから。読み込み中に測ると、はみ出しを見逃す。
+  await page
+    .getByRole("region", { name: "次の一歩", exact: true })
+    .and(page.locator('[aria-busy="false"]'))
+    .waitFor();
   expect(
     await page.evaluate(() => {
       const root = document.scrollingElement ?? document.documentElement;
