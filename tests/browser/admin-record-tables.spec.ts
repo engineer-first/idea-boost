@@ -23,7 +23,7 @@ const tables = [
 
 for (const table of tables) {
   it.each(widths(360, 768, 1280))(
-    `${table.name}の表が%ipxでメールアドレスを1行で読め、最後の列まで横スクロールで届く`,
+    `${table.name}の表が%ipxでメールアドレスの列が1文字幅に潰れず、最後の列まで横スクロールで届く`,
     async (width) => {
       const browser = await chromium.launch();
       try {
@@ -45,12 +45,14 @@ for (const table of tables) {
           );
           return lines.size;
         });
+        // 潰れると1字ずつ縦に並ぶ。列幅の端で折り返す2行までは読めるものとして許す。
         expect(lineCount).toBeLessThanOrEqual(2);
 
+        // main は縦スクロールの領域なので、横のはみ出しも main の中に出る。本文ごと横に動かないことを main で確かめる。
         expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth,
-          ),
+          await page
+            .getByRole("main")
+            .evaluate((main) => main.scrollWidth <= main.clientWidth),
         ).toBe(true);
 
         const lastHeader = page.getByRole("columnheader", {
