@@ -556,6 +556,20 @@
       "failed": "この場面の保存に失敗しました。",
       "missing": "記録を保存できず、この場面を見返せません。",
       "before-recording": "記録機能の導入前のため、この場面の記録はありません。"
+    },
+    "recordLabel": "完了ルームの記録",
+    "board": {
+      "label": "当時の共有ボード",
+      "noteCount": "共有付箋 · {count}枚",
+      "empty": "その場面の共有付箋は0枚です。",
+      "axes": "縦軸：価値（上ほど高い）／ 横軸：実現のしやすさ（右ほど高い）",
+      "fullTextHint": "配置図の下で、すべての付箋の全文を読めます。",
+      "mapLabel": "共有付箋とグループの配置図",
+      "mapTitle": "当時の共有付箋の配置",
+      "fullText": "付箋の全文",
+      "adopted": "採用済み",
+      "excluded": "除外済み",
+      "group": "グループ：{name}"
     }
   },
   "completedRoomDeleted": {

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import {
   getIdeaMapDimensions,
   getNoteHeight,
@@ -6,6 +7,7 @@ import {
 import type { CompletedBoard } from "@/contracts/completed-rooms";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 export function CompletedBoardView({ board }: { board: CompletedBoard }) {
+  const t = useTranslations("app.completedRoomDetail.board");
   const map = board.phase === 3;
   const dimensions = getIdeaMapDimensions(board.ideaMapSizeLevel);
   const notes = [...board.notes]
@@ -50,27 +52,27 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
       top +
       40;
   return (
-    <section className="space-y-4" aria-label="当時の共有ボード">
-      <h3 className="font-semibold">共有付箋 · {notes.length}枚</h3>
+    <section className="space-y-4" aria-label={t("label")}>
+      <h3 className="font-semibold">
+        {t("noteCount", { count: notes.length })}
+      </h3>
       {notes.length === 0 ? (
-        <p>その場面の共有付箋は0枚です。</p>
+        <p>{t("empty")}</p>
       ) : (
         <>
           {map && (
             <p className="text-base leading-6 text-muted-foreground">
-              縦軸：価値（上ほど高い）／ 横軸：実現のしやすさ（右ほど高い）
+              {t("axes")}
             </p>
           )}
-          <p className="text-base text-muted-foreground">
-            配置図の下で、すべての付箋の全文を読めます。
-          </p>
+          <p className="text-base text-muted-foreground">{t("fullTextHint")}</p>
           <svg
             role="img"
-            aria-label="共有付箋とグループの配置図"
+            aria-label={t("mapLabel")}
             viewBox={`${left} ${top} ${width} ${height}`}
             className="max-h-[520px] w-full rounded-lg border bg-muted/20"
           >
-            <title>当時の共有付箋の配置</title>
+            <title>{t("mapTitle")}</title>
             {map && (
               <g className="stroke-border" strokeWidth={3}>
                 <line
@@ -149,7 +151,7 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
               </g>
             ))}
           </svg>
-          <h3 className="font-semibold">付箋の全文</h3>
+          <h3 className="font-semibold">{t("fullText")}</h3>
           <ul className="grid gap-3 sm:grid-cols-2">
             {notes.map(({ note }) => (
               <li
@@ -162,12 +164,12 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
                 <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
                   {board.decisions.some((d) => d.noteId === note.id) && (
                     <span className="rounded-full border px-2 py-1 font-semibold">
-                      採用済み
+                      {t("adopted")}
                     </span>
                   )}
                   {note.excluded && (
                     <span className="rounded-full border px-2 py-1">
-                      除外済み
+                      {t("excluded")}
                     </span>
                   )}
                   {board.groups
@@ -177,7 +179,7 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
                         key={g.id}
                         className="rounded-full border px-2 py-1 [overflow-wrap:anywhere]"
                       >
-                        グループ：{g.name}
+                        {t("group", { name: g.name })}
                       </span>
                     ))}
                 </div>

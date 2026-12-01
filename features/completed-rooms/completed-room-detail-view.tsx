@@ -180,7 +180,7 @@ export function CompletedRoomDetailView({
         }
         footer={accountLink}
       >
-        <section className="mt-8 space-y-4" aria-label="完了ルームの記録">
+        <section className="mt-8 space-y-4" aria-label={t("recordLabel")}>
           <Button
             className="min-h-11 w-full justify-between"
             variant="outline"
