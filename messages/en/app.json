@@ -1595,5 +1595,39 @@
     "shareFailed": "Couldn’t share. Copy the link and send it instead.",
     "openShareMenu": "Open your device’s share menu",
     "share": "Share"
+  },
+  "accountLink": {
+    "region": "Google account link",
+    "linkButton": "Link with Google",
+    "inlineLead": "To view this on another device,",
+    "inlineLinkButton": "Link with Google",
+    "pending": "Going to Google…",
+    "guestNotice": "Link with Google to view this record from other devices too.",
+    "linkedNotice": "Linked with Google. You can view this from other devices too.",
+    "result": {
+      "linked": "Linked with Google. Sign in with Google on another device to view this record.",
+      "cancelled": "You stopped linking with Google. You can keep using Idea Boost as is.",
+      "failed": "Could not link with Google. Your current record is still here. Please try again.",
+      "google_account_in_use": "This Google account is already used by another record, so it could not be linked. Your current record is still here. You can link a different Google account.",
+      "already_linked": "This record is already linked to another Google account.",
+      "session_changed": "Your sign-in changed after linking started, so nothing was linked. Your current record is still here.",
+      "unavailable": "Linking with Google is not available right now. You can keep using Idea Boost as is."
+    }
+  },
+  "completedRooms": {
+    "home": "Home",
+    "title": "Past outcomes",
+    "description": "Look back at rooms you were in when they finished, and rooms you left after saving the outcome. Outcomes are kept for 180 days after the room finishes.",
+    "refresh": "Get the latest list",
+    "adoptedIdea": "Adopted idea",
+    "completedAt": "Completed (Japan time)",
+    "expiresAt": "Viewable until (Japan time)",
+    "open": "View outcome",
+    "loading": "Loading past outcomes…",
+    "retry": "Retry",
+    "emptyMore": "There are no rooms to show on this page. Check the next rooms.",
+    "empty": "No past outcomes yet.",
+    "emptyHint": "Right after a room finishes, it may take a moment to appear. Wait a little, then try “Get the latest list”.",
+    "more": "Show next rooms"
   }
 }

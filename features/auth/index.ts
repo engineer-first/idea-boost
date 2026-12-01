@@ -21,10 +21,7 @@ export {
 export { completeGoogleAccountLink } from "./logic/account-link";
 export { startGoogleAccountLink } from "./logic/account-link-actions";
 export { classifyAccountLinkCallback } from "./logic/account-link-callback";
-export {
-  getAccountLinkResultMessage,
-  parseAccountLinkResult,
-} from "./logic/account-link-copy";
+export { parseAccountLinkResult } from "./logic/account-link-copy";
 export { accountLinkResultPath } from "./logic/account-link-redirects";
 export {
   type DevAuthState,

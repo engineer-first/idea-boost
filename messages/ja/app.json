@@ -1361,5 +1361,39 @@
     "shareFailed": "共有できませんでした。リンクをコピーして送ってください。",
     "openShareMenu": "端末の共有メニューを開く",
     "share": "共有"
+  },
+  "accountLink": {
+    "region": "Googleとの連携",
+    "linkButton": "Googleと連携する",
+    "inlineLead": "別の端末でも見返すなら",
+    "inlineLinkButton": "Googleと連携",
+    "pending": "Googleへ移動しています…",
+    "guestNotice": "Googleと連携すると、別の端末からもこの記録を見返せます。",
+    "linkedNotice": "Google連携済み。別の端末からも見返せます。",
+    "result": {
+      "linked": "Googleと連携しました。別の端末でもGoogleでログインすると、この記録を見返せます。",
+      "cancelled": "Googleとの連携をやめました。このまま引き続き使えます。",
+      "failed": "Googleと連携できませんでした。いまの記録はそのまま残っています。もう一度お試しください。",
+      "google_account_in_use": "このGoogleアカウントは別の記録で使われているため連携できませんでした。いまの記録はそのまま残っています。別のGoogleアカウントなら連携できます。",
+      "already_linked": "この記録はすでに別のGoogleアカウントと連携しています。",
+      "session_changed": "連携を始めたときと利用状態が変わったため、連携しませんでした。いまの記録はそのまま残っています。",
+      "unavailable": "いまはGoogleと連携できません。このまま引き続き使えます。"
+    }
+  },
+  "completedRooms": {
+    "home": "ホームへ",
+    "title": "過去の成果",
+    "description": "完了時に参加していたルームと、成果を残して途中退出したルームを見返せます。成果の保存期限は完了から180日間です。",
+    "refresh": "最新の一覧を取得",
+    "adoptedIdea": "採用したアイデア",
+    "completedAt": "完了日時（日本時間）",
+    "expiresAt": "閲覧期限（日本時間）",
+    "open": "成果を見る",
+    "loading": "過去の成果を読み込み中…",
+    "retry": "再取得",
+    "emptyMore": "このページに表示できるルームはありません。続きのルームを確認してください。",
+    "empty": "過去の成果はまだありません。",
+    "emptyHint": "完了直後は表示まで時間がかかることがあります。時間をおいて「最新の一覧を取得」をお試しください。",
+    "more": "次のルームを表示"
   }
 }
