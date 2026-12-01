@@ -51,7 +51,7 @@ export function FeedbackListView({
   ) : null;
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <header>
           <p className="text-base text-muted-foreground">
             Idea Boost · 改善のための記録

@@ -28,8 +28,11 @@ export function AdminNav({
   outcomes?: boolean;
 }): ReactElement {
   return (
-    <nav aria-label="管理メニュー" className="shrink-0 border-b bg-background">
-      <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 sm:px-6">
+    <nav
+      aria-label="管理メニュー"
+      className="shrink-0 border-b bg-background px-4 sm:px-8"
+    >
+      <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto">
         {ITEMS.filter((item) => outcomes || item.key !== "outcomes").map(
           (item) => (
             <li key={item.key} className="shrink-0">
