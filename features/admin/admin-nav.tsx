@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 
 export type AdminSection =
   | "overview"
@@ -27,17 +29,35 @@ export function AdminNav({
   current: AdminSection;
   outcomes?: boolean;
 }): ReactElement {
+  const listRef = useRef<HTMLUListElement>(null);
+  // スマホ縦ではタブ列が横にはみ出すため、今のタブが列の外にあれば見える所まで横に送る。
+  // ページ自体は縦に動かさないよう scrollIntoView ではなく列の scrollLeft だけを変える。
+  useEffect(() => {
+    const list = listRef.current;
+    const link = list?.querySelector<HTMLElement>(
+      `a[data-section="${current}"]`,
+    );
+    if (!list || !link) return;
+    const area = list.getBoundingClientRect();
+    const tab = link.getBoundingClientRect();
+    if (tab.left < area.left) list.scrollLeft -= area.left - tab.left;
+    else if (tab.right > area.right) list.scrollLeft += tab.right - area.right;
+  }, [current]);
   return (
     <nav
       aria-label="管理メニュー"
       className="shrink-0 border-b bg-background px-4 sm:px-8"
     >
-      <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto">
+      <ul
+        ref={listRef}
+        className="mx-auto flex max-w-6xl gap-1 overflow-x-auto"
+      >
         {ITEMS.filter((item) => outcomes || item.key !== "outcomes").map(
           (item) => (
             <li key={item.key} className="shrink-0">
               <Link
                 href={item.href}
+                data-section={item.key}
                 aria-current={item.key === current ? "page" : undefined}
                 className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground"
               >
