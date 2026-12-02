@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildOperatorAuditEntry } from "@/contracts/operator-audit.fixture";
 import { OperatorAuditView } from "./operator-audit-view";
@@ -77,5 +77,16 @@ describe("OperatorAuditView", () => {
     );
     const region = screen.getByRole("main", { name: "運営の閲覧記録" });
     expect(region).toHaveAttribute("tabindex", "0");
+  });
+  it("狭い幅で横にスクロールする記録の表に、キーボードで入れて名前が付いている", () => {
+    render(
+      <OperatorAuditView
+        entries={[buildOperatorAuditEntry()]}
+        nextHref={null}
+      />,
+    );
+    const region = screen.getByRole("region", { name: "運営の閲覧記録の表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
   });
 });

@@ -78,3 +78,16 @@ it("ルームを共有成果の一覧と同じ表示 ID で出し、内部の ID
   expect(current).not.toHaveTextContent("48adc061");
   expect(old).toHaveTextContent("123e4567-e89b-42d3-a456-426614174000");
 });
+
+it("狭い幅で横にスクロールする記録の表に、キーボードで入れて名前が付いている", () => {
+  render(
+    <AdminDeletionsView
+      state="ready"
+      nextHref={null}
+      records={[buildDataDeletionRecord({ id: 1 })]}
+    />,
+  );
+  const region = screen.getByRole("region", { name: "削除の記録の表" });
+  expect(region).toHaveAttribute("tabindex", "0");
+  expect(within(region).getByRole("table")).toBeInTheDocument();
+});
