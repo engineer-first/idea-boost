@@ -79,16 +79,22 @@ test.each([
       await page.goto(`${storybook}/iframe.html?id=${story}&viewMode=story`);
       const list = page.getByRole("tablist", { name });
       await list.waitFor();
-      const listBox = await list.boundingBox();
-      if (!listBox) throw new Error("tablist not visible");
-      for (const tab of await list.getByRole("tab").all()) {
-        const box = await tab.boundingBox();
-        if (!box) throw new Error("tab not visible");
+      // 帯とタブを同じ瞬間に測る。別々に測ると、間に上の内容が動いたときに位置がずれる
+      const { listBox, tabBoxes } = await list.evaluate((element) => {
+        const rect = (target: Element) => {
+          const { top, bottom, height } = target.getBoundingClientRect();
+          return { top, bottom, height };
+        };
+        return {
+          listBox: rect(element),
+          tabBoxes: [...element.querySelectorAll('[role="tab"]')].map(rect),
+        };
+      });
+      expect(tabBoxes).toHaveLength(3);
+      for (const box of tabBoxes) {
         expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.y).toBeGreaterThanOrEqual(listBox.y);
-        expect(box.y + box.height).toBeLessThanOrEqual(
-          listBox.y + listBox.height,
-        );
+        expect(box.top).toBeGreaterThanOrEqual(listBox.top);
+        expect(box.bottom).toBeLessThanOrEqual(listBox.bottom);
       }
     } finally {
       await browser.close();
