@@ -488,7 +488,7 @@ export function SharedOutcomesView({
                         <TabsTrigger
                           key={label}
                           value={String(index + 1)}
-                          className="min-h-11"
+                          className="min-h-11 text-muted-foreground"
                         >
                           {label}
                         </TabsTrigger>
