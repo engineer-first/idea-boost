@@ -4042,6 +4042,25 @@ describe("退出・解散ボタン", () => {
     expect(onLeave).not.toHaveBeenCalled();
   });
 
+  it("「退出する」の確認を Esc で閉じると、退出せずにメニューの開くボタンへ戻る", async () => {
+    const onLeave = vi.fn();
+    const user = userEvent.setup();
+    setup({ onLeave });
+    await user.click(
+      screen.getByRole("button", { name: "ルームメニューを開く" }),
+    );
+    await user.click(screen.getByRole("button", { name: "退出する" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "ルームメニューを開く" }),
+    ).toHaveFocus();
+  });
+
   it("isLeaving=true のときホストボタンは disabled で文言が「退出中…」になる", () => {
     setup({ isLeaving: true });
     openRoomMenu();

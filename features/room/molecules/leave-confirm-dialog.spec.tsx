@@ -2,6 +2,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 import { LeaveConfirmDialog } from "./leave-confirm-dialog";
 
 describe("LeaveConfirmDialog（leave）", () => {
@@ -31,6 +36,50 @@ describe("LeaveConfirmDialog（leave）", () => {
     );
     await user.click(screen.getByTestId("leave-confirm-action"));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("後ろに残ったルームメニューが Esc を先に受け取っても、Esc 1回で確認を閉じる", async () => {
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    const dialog = (
+      <LeaveConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn()}
+        isLeaving={false}
+      />
+    );
+    const { rerender } = render(dialog);
+    // 閉じる途中のルームメニューのように、確認より上の層に残った Popover を置く。
+    rerender(
+      <>
+        {dialog}
+        <Popover open onOpenChange={() => {}}>
+          <PopoverAnchor />
+          <PopoverContent aria-label="ルームメニュー">メニュー</PopoverContent>
+        </Popover>
+      </>,
+    );
+    screen.getByRole("button", { name: "キャンセル" }).focus();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("退出中は Esc で確認を閉じない", async () => {
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <LeaveConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn()}
+        isLeaving
+      />,
+    );
+    // ボタンは disabled でフォーカスできないので、確認そのものにフォーカスする。
+    screen.getByRole("alertdialog").focus();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("isLeaving=true のとき全ボタンが disabled になる", () => {
