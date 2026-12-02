@@ -298,3 +298,33 @@ it.each(widths(390, 1280))(
     }
   },
 );
+
+it.each(widths(768, 1280))(
+  "長いメールアドレスの閲覧者でも、取り消すボタンが%ipxでほかの行と同じ右端にそろう",
+  async (width) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      await page.goto(
+        `${origin}/iframe.html?id=access-accessview--mixed-identity-lengths&viewMode=story`,
+      );
+      const buttons = page.getByRole("button", { name: /閲覧権限を取り消す/ });
+      await buttons.first().waitFor();
+      const rights: number[] = [];
+      for (const button of await buttons.all()) {
+        const bounds = await button.boundingBox();
+        if (!bounds) throw new Error("取り消すボタンが表示されていません。");
+        rights.push(bounds.x + bounds.width);
+      }
+      expect(rights).toHaveLength(2);
+      expect(Math.abs(rights[0] - rights[1])).toBeLessThanOrEqual(1);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  },
+);

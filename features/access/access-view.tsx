@@ -92,7 +92,7 @@ export function AccessView({
                   key={user.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-48">
                     <p className="break-all font-medium">
                       {user.name || "名前未設定"}
                     </p>
