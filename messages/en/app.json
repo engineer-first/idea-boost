@@ -874,7 +874,7 @@
       "assumptionPlaceholder": "e.g. Students look for study partners during free periods",
       "method": "How to test",
       "methods": {
-        "interview-five": "Talk to 5 people",
+        "interview-five": "Ask five people",
         "landing-page": "Build only a sign-up page",
         "concierge": "Do it by hand",
         "paper-prototype": "Paper prototype",
@@ -970,11 +970,11 @@
     "experiment": {
       "title": "24-hour mini experiment",
       "description": "Pick a small experiment you can run in 24 hours to get draft questions or announcement copy. If unsure, start with “Ask five people.”",
-      "method": "Method",
+      "method": "How to test",
       "recommended": "Recommended",
       "methods": {
         "interview-five": "Ask five people",
-        "landing-page": "Sign-up page only",
+        "landing-page": "Build only a sign-up page",
         "concierge": "Do it by hand",
         "paper-prototype": "Paper prototype"
       },

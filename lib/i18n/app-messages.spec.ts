@@ -48,3 +48,22 @@ it("同じキーの文言は、日本語と英語で同じ引数を受け取る"
   );
   expect(mismatched).toEqual([]);
 });
+
+it.each([
+  ["日本語", ja],
+  ["英語", en],
+])(
+  "%sの成果画面で、テストカードと24時間ミニ実験は同じ試し方を同じ呼び方で出す",
+  (_, messages) => {
+    const { testCard, experiment } = messages.followThrough;
+    expect(experiment.method).toBe(testCard.method);
+    const shared = Object.keys(experiment.methods) as Array<
+      keyof typeof experiment.methods
+    >;
+    expect(
+      Object.fromEntries(shared.map((key) => [key, experiment.methods[key]])),
+    ).toEqual(
+      Object.fromEntries(shared.map((key) => [key, testCard.methods[key]])),
+    );
+  },
+);

@@ -642,7 +642,7 @@
       "methods": {
         "interview-five": "5 人に聞く",
         "landing-page": "申込みページだけ作る",
-        "concierge": "人の手で代わりにやってみる",
+        "concierge": "人の手で代わりにやる",
         "paper-prototype": "紙の模型",
         "other": "その他"
       },
