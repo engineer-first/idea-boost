@@ -186,6 +186,45 @@ describe("共有する人の表示", () => {
     },
   );
 
+  it.each(widths(1440, 1280, 1180, 768))(
+    "%ipxの自分の発表中に再接続中になっても、下がったタイマーがマイ付箋の欄に重ならない",
+    async (width) => {
+      const page = await browser.newPage({
+        viewport: { width, height: 800 },
+        reducedMotion: "reduce",
+      });
+      try {
+        await page.goto(
+          `${origin}/iframe.html?id=room-roomboardlayout--my-sharing-turn-reconnecting&viewMode=story`,
+        );
+        await page.getByTestId("board-connection-status").waitFor();
+        const dock = page.getByTestId("private-notes-dock");
+        await dock.waitFor();
+        const timer = page.getByTestId("timer-floating");
+        await timer.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await expect
+          .poll(async () => {
+            const [a, b] = await Promise.all([
+              timer.boundingBox(),
+              dock.boundingBox(),
+            ]);
+            if (!a || !b) return "missing";
+            // 円の下端にまたがる残り時間の札（10px）までをタイマーとして見る。
+            return a.x < b.x + b.width &&
+              a.x + a.width > b.x &&
+              a.y < b.y + b.height &&
+              a.y + a.height + 10 > b.y
+              ? `overlap timer=${JSON.stringify(a)} dock=${JSON.stringify(b)}`
+              : "separate";
+          })
+          .toBe("separate");
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
   it("人数が多くても今の発表者を枠内に見せ、並びを手で送るスクロール領域にしない", async () => {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 720 },

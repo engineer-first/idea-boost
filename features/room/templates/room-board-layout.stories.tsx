@@ -398,6 +398,12 @@ export const MySharingTurn: Story = {
     );
   },
 };
+// 自分の発表中に接続が切れ、右上に接続の案内が出てタイマーが下がった状態。
+export const MySharingTurnReconnecting: Story = {
+  ...MySharingTurn,
+  name: "自分の発表中・再接続中",
+  args: { ...MySharingTurn.args, connectionStatus: "reconnecting" },
+};
 export const WaitingForSharingTurn: Story = {
   ...SharingActive,
   name: "ほかの人の発表中・共有待ち",
