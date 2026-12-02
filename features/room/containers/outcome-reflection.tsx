@@ -106,8 +106,13 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
               : messages("errorRefresh"),
           );
         }
+        // 保存済みの手順が無いときは、残っていると言わない。
         throw new Error(
-          input ? messages("errorGenerate") : messages("errorLoad"),
+          !input
+            ? messages("errorLoad")
+            : data?.shared.result?.kind === "plan"
+              ? messages("errorGenerate")
+              : messages("errorGenerateRetry"),
         );
       }
       const result = ReflectionResponseSchema.parse(await response.json());

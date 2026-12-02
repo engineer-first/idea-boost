@@ -349,9 +349,28 @@ it("調査手順なしでも AI で続けると自由入力の制作依頼へ進
     target: { value: "進行台本" },
   });
   fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
-  await screen.findByRole("alert");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "生成できませんでした。もう一度お試しください。",
+  );
+  expect(screen.getByRole("alert")).not.toHaveTextContent("保存済みの手順");
   expect(screen.getByRole("textbox", { name: "別の準備物" })).toHaveValue(
     "進行台本",
+  );
+});
+it("保存済みの手順があるときの生成の失敗では、手順が残っていると伝える", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(reflectionResponseFixture()))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "別の準備物" }), {
+    target: { value: "進行台本" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "生成できませんでした。保存済みの手順は残っています。もう一度お試しください。",
   );
 });
 describe("AI で続ける", () => {

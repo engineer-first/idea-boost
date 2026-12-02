@@ -1102,6 +1102,7 @@
     "errorPermission": "Your access or viewing period could not be verified. Reopen the results.",
     "errorRefresh": "Get the latest version and try again.",
     "errorGenerate": "Could not generate the content. Your saved steps are still available. Please try again.",
+    "errorGenerateRetry": "Could not generate the content. Please try again.",
     "errorLoad": "Could not load the saved content. Get the latest version and try again.",
     "errorUnknown": "Could not load the content.",
     "mockup": "Mockup",
