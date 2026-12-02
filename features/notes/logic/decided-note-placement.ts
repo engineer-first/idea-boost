@@ -37,6 +37,8 @@ export const DEFAULT_DECIDED_NOTE_PLACEMENT: DecidedNotePlacement = {
 const DECIDED_NOTE_SCALE = 1.1;
 const STAMP_RADIUS = 32;
 const STAMP_CENTER_OUTSET_X = 4;
+// 採用した付箋の緑の枠（sticky-note.tsx の outline 4px・outlineOffset 4px）も紙面の外へ出る。
+const DECIDED_OUTLINE_OUTSET = 8;
 
 // note-group-card.tsx のグループ名の欄：枠の上の外側、左から 12px（left-3）、
 // 幅 192px（w-48、枠の幅 - 24px まで）、text-lg 1行と上下の余白・線で 34px。
@@ -49,7 +51,8 @@ const STAMP_CORNERS: DecisionStampCorner[] = [
   "bottom-right",
   "top-left",
 ];
-// 中心からの広がりを優先し、次に辺の中央、最後に角を起点にする。
+// はんこの角ごとに、中心からの広がりを優先し、次に辺の中央、最後に角を起点にして試す。
+// はんこを右上に保てるなら、起点を寄せてでも右上を選ぶ。
 const ORIGINS: [DecidedNoteOrigin, DecidedNoteOrigin][] = [
   [0.5, 0.5],
   [0, 0.5],
@@ -74,7 +77,7 @@ export function groupNameLabelRect(frame: BoardRect): BoardRect {
   };
 }
 
-/** 採用後に付箋の紙面とはんこが占める範囲（はんこは外接する正方形）。 */
+/** 採用後に付箋の紙面（緑の枠まで）とはんこが占める範囲（はんこは外接する正方形）。 */
 export function decidedNoteFootprint(
   note: BoardRect,
   placement: DecidedNotePlacement,
@@ -96,10 +99,10 @@ export function decidedNoteFootprint(
 
   return [
     {
-      x: scaleX(note.x),
-      y: scaleY(note.y),
-      width: note.width * DECIDED_NOTE_SCALE,
-      height: note.height * DECIDED_NOTE_SCALE,
+      x: scaleX(note.x - DECIDED_OUTLINE_OUTSET),
+      y: scaleY(note.y - DECIDED_OUTLINE_OUTSET),
+      width: (note.width + 2 * DECIDED_OUTLINE_OUTSET) * DECIDED_NOTE_SCALE,
+      height: (note.height + 2 * DECIDED_OUTLINE_OUTSET) * DECIDED_NOTE_SCALE,
     },
     {
       x: scaleX(stampCenterX) - stampRadius,
@@ -157,6 +160,7 @@ type BoardNote = {
 };
 
 /**
+ * 本文の逃げ幅ははんこの角によらず同じ幅を取り、角を選び直しても付箋の高さが変わらないようにする。
  * 盤面で採用した付箋の置き方を、ほかの付箋（除外済みを含む）とグループ名の欄を
  * 避けて選ぶ。採用した付箋の高さは、はんこを避けて折り返した本文で測る。
  */

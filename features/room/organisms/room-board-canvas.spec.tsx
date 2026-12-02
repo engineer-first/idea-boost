@@ -752,7 +752,10 @@ describe("RoomBoardCanvas", () => {
       });
 
       const card = decidedCard();
-      expect(card).not.toHaveAttribute("data-stamp-corner", "top-right");
+      expect(card).toHaveAttribute(
+        "data-stamp-corner",
+        expect.stringMatching(/^(bottom-right|top-left)$/),
+      );
       expect(card?.style.getPropertyValue("--decided-note-origin")).toMatch(
         /^100% /,
       );

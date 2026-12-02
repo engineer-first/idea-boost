@@ -597,6 +597,28 @@ export const ResultWithDecision: Story = {
   },
 };
 
+/** 右隣が近いとき盤面が選ぶ左上のはんこ。本文は左の余白を広げて1行目をはんこから逃がす。 */
+export const ResultWithDecisionStampTopLeft: Story = {
+  args: {
+    ...ResultWithLongContent.args,
+    isDecided: true,
+    decisionPlacement: { originX: 1, originY: 0.5, stampCorner: "top-left" },
+  },
+};
+
+/** 右上がグループ名に重なるとき盤面が選ぶ右下のはんこ。左寄せの票の段を隠さない。 */
+export const ResultWithDecisionStampBottomRight: Story = {
+  args: {
+    ...ResultWithLongContent.args,
+    isDecided: true,
+    decisionPlacement: {
+      originX: 0.5,
+      originY: 0,
+      stampCorner: "bottom-right",
+    },
+  },
+};
+
 export const ResultOnDarkCanvas: Story = {
   args: {
     ...ResultWithManyVotes.args,

@@ -43,8 +43,8 @@ describe("chooseDecidedNotePlacement", () => {
     );
   });
 
-  it("2-4：長い付箋の右 8px に除外済みの付箋があると、採用の付箋もはんこも右隣に重ならない", () => {
-    const neighbor = { x: 208, y: 0, width: 200, height: 270 };
+  it("2-4：長い付箋の右 12px に除外済みの付箋があると、採用の付箋（緑の枠まで）もはんこも右隣に重ならない", () => {
+    const neighbor = { x: 212, y: 0, width: 200, height: 270 };
     expect(hitsAny(longNote, DEFAULT_DECIDED_NOTE_PLACEMENT, [neighbor])).toBe(
       true,
     );
