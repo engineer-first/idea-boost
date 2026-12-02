@@ -1,7 +1,8 @@
 .sticky-note-paper,
 .sticky-note-content,
 .sticky-note-stamp-layer {
-  transform-origin: center center;
+  /* 採用で広げる起点。周りの付箋・グループ名に重ならないよう盤面が選ぶ。 */
+  transform-origin: var(--decided-note-origin, center center);
 }
 .sticky-note-content,
 .sticky-note-stamp-layer {
@@ -27,7 +28,7 @@
     box-shadow 0.28s ease-out,
     outline-color 0.2s ease-out;
 }
-/* 位置・大きさを変えたら、本文の逃げ幅 DECISION_STAMP_TEXT_SPACE（sticky-note.tsx）も見直す。 */
+/* 位置・大きさを変えたら、本文の逃げ幅と重なりの判定（decided-note-placement.ts）も見直す。 */
 .sticky-note-stamp {
   pointer-events: none;
   position: absolute;
@@ -50,6 +51,15 @@
   transition:
     opacity 0.15s ease-out,
     transform 0s linear 0.15s;
+}
+/* 右上が周りに重なるとき、盤面が右下か左上へ押し直す（decided-note-placement.ts）。 */
+.sticky-note[data-stamp-corner="bottom-right"] .sticky-note-stamp {
+  top: auto;
+  bottom: -32px;
+}
+.sticky-note[data-stamp-corner="top-left"] .sticky-note-stamp {
+  right: auto;
+  left: -36px;
 }
 .sticky-note-stamp::after {
   content: "";

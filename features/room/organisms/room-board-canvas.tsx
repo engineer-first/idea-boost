@@ -41,6 +41,7 @@ import {
   keyboardVoteStickerPosition,
 } from "@/features/dot-vote";
 import {
+  decidedNotePlacementOnBoard,
   type Note,
   NoteCard,
   NoteGroupCard,
@@ -412,6 +413,12 @@ export function RoomBoardCanvas({
     phase.kind === "step" &&
     phase.phase === 3 &&
     (phase.step >= 2 || notes.length > 0);
+  // 採用した付箋は拡大とはんこで周りへはみ出すので、隣の付箋とグループ名を避ける向きを選ぶ。
+  // 2軸マップは付箋の座標が別の平面なので、既定の置き方のままにする。
+  const decisionPlacement =
+    decision && !isIdeaValueFeasibilityMapVisible
+      ? decidedNotePlacementOnBoard(decision.noteId, notes, renderGroups)
+      : undefined;
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
@@ -683,6 +690,9 @@ export function RoomBoardCanvas({
         }
         candidatePending={pendingCandidateNoteIds.includes(note.id)}
         isDecided={decision?.noteId === note.id}
+        decisionPlacement={
+          decision?.noteId === note.id ? decisionPlacement : undefined
+        }
         onClearDecision={onDecisionClear}
         isAdoptionFocused={
           adoptionFocusNoteId === note.id && decision?.noteId !== note.id
