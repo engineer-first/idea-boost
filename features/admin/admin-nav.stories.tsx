@@ -14,3 +14,5 @@ export const Outcomes: Story = { args: { current: "outcomes" } };
 export const Access: Story = { args: { current: "access" } };
 export const Audit: Story = { args: { current: "audit" } };
 export const WithoutOutcomes: Story = { args: { outcomes: false } };
+// 右端のタブ。スマホ縦の幅で開くと、タブ列が今のタブまで横に送られる（#1631）。
+export const Deletions: Story = { args: { current: "deletions" } };
