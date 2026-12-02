@@ -436,6 +436,7 @@ export function RoomBoardCanvas({
     boardInteractionBlocked && !isInitialPersonalEntryPhase;
   // 1-1・2-1・3-1の執筆エリアは上部の操作欄の直下に固定する。
   // 右のマイ付箋の欄は、接続の案内が出ている間は案内の下から始め、案内を避けて下がったタイマーの段にも重ねない。
+  // 個人ステップの枠（personalWorkspacePanel）は画面を広く使うので跳ねないよう定位置に置くが、右の欄は狭く、見出しが隠れるほうが困るので下げる。
   const privateNotesContainerClassName = isAdditionalWritingStep
     ? `${styles.personalWorkspacePanel} ${styles.additionalWritingPanel} ${writingExpanded ? styles.writingExpanded : ""} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 lg:inset-x-5`
     : isPersonalNoteEntryPhase
