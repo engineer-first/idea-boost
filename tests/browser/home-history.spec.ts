@@ -487,7 +487,9 @@ it.each(widths)(
         .getByRole("heading", { name: "過去の成果", exact: true })
         .waitFor();
       expect(
-        await page.getByRole("link", { name: "ホームへ" }).getAttribute("href"),
+        await page
+          .getByRole("link", { name: "ホームへ戻る", exact: true })
+          .getAttribute("href"),
       ).toBe("/home");
       expect(await page.getByRole("main").count()).toBe(1);
       await page.getByRole("status").waitFor();
@@ -582,7 +584,10 @@ it.each(widths)(
       ).toBe(31);
       expect(await more.count()).toBe(0);
       await expectNoHorizontalOverflow(page);
-      const home = page.getByRole("link", { name: "ホームへ" });
+      const home = page.getByRole("link", {
+        name: "ホームへ戻る",
+        exact: true,
+      });
       await home.scrollIntoViewIfNeeded();
       expect(await home.isVisible()).toBe(true);
     } finally {

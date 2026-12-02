@@ -85,7 +85,7 @@ it("本人情報が無いときは自動遷移せず、Googleは元の成果へ�
     `/login?next=${encodeURIComponent(`/completed-rooms/${id}`)}&guest_next=%2Fhome`,
   );
   expect(
-    screen.queryByRole("link", { name: "ホームへ" }),
+    screen.queryByRole("link", { name: "ホームへ戻る" }),
   ).not.toBeInTheDocument();
 });
 it("不正IDは本人情報が無くてもnotFoundにする", async () => {

@@ -57,7 +57,7 @@ it("英語表示では過去の成果の一覧を英語で出す", () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Past outcomes" }),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute(
     "href",
     "/home",
   );

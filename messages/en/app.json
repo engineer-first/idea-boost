@@ -1630,7 +1630,7 @@
     }
   },
   "completedRooms": {
-    "home": "Home",
+    "home": "Back to home",
     "title": "Past outcomes",
     "description": "Look back at rooms you were in when they finished, and rooms you left after saving the outcome. Outcomes are kept for 180 days after the room finishes.",
     "refresh": "Get the latest list",
