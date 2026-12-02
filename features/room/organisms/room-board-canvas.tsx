@@ -417,7 +417,12 @@ export function RoomBoardCanvas({
   // 2軸マップは付箋の座標が別の平面なので、既定の置き方のままにする。
   const decisionPlacement =
     decision && !isIdeaValueFeasibilityMapVisible
-      ? decidedNotePlacementOnBoard(decision.noteId, notes, renderGroups)
+      ? decidedNotePlacementOnBoard(
+          decision.noteId,
+          notes,
+          // 名前の欄は名前のあるグループにだけ描かれる（NoteGroupCard）。
+          renderGroups.filter((group) => group.name !== ""),
+        )
       : undefined;
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
