@@ -65,7 +65,7 @@ export function AccessView({
           </div>
         )}
         <section
-          className="space-y-3"
+          className="max-w-2xl space-y-3"
           aria-busy={loading || pending}
           aria-live="polite"
         >
@@ -116,7 +116,7 @@ export function AccessView({
           )}
         </section>
         <form
-          className="space-y-3"
+          className="max-w-2xl space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             onAdd();
