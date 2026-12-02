@@ -11,7 +11,7 @@ type AccessUser = z.infer<typeof AccessUserSchema>;
 // 反映中は入力欄とボタンを disabled にするため、ブラウザはフォーカスを body へ外す。
 // 反映が終わったら、操作した権限の欄の中へフォーカスを戻すための記録。
 type FocusReturn =
-  | { kind: "add"; started: boolean }
+  | { kind: "add" | "retry"; started: boolean }
   | { kind: "remove"; email: string; index: number; started: boolean };
 export type AccessViewProps = {
   permission?: ManagedReadPermission;
@@ -42,6 +42,7 @@ export function AccessView({
   const feedback = permission === PERMISSIONS.readFeedback;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const focusReturn = useRef<FocusReturn | null>(null);
   useEffect(() => {
     const target = focusReturn.current;
@@ -54,15 +55,23 @@ export function AccessView({
     focusReturn.current = null;
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    const buttons = Array.from(
-      listRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    );
-    if (target.kind === "remove" && buttons.length > 0) {
-      const kept = users.findIndex((user) => user.email === target.email);
-      const index =
-        kept >= 0 ? kept : Math.min(target.index, buttons.length - 1);
-      buttons[index]?.focus();
+    if (target.kind === "retry" && retryRef.current) {
+      retryRef.current.focus();
       return;
+    }
+    if (target.kind === "remove" && users.length > 0) {
+      const kept = users.findIndex((user) => user.email === target.email);
+      const next =
+        users[kept >= 0 ? kept : Math.min(target.index, users.length - 1)];
+      const button = Array.from(
+        listRef.current?.querySelectorAll<HTMLButtonElement>(
+          "button[data-email]",
+        ) ?? [],
+      ).find((element) => element.dataset.email === next?.email);
+      if (button) {
+        button.focus();
+        return;
+      }
     }
     inputRef.current?.focus();
   }, [pending, loading, users]);
@@ -88,8 +97,12 @@ export function AccessView({
             <Button
               variant="outline"
               className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              ref={retryRef}
               disabled={loading || pending}
-              onClick={onRetry}
+              onClick={() => {
+                focusReturn.current = { kind: "retry", started: false };
+                onRetry();
+              }}
             >
               再試行
             </Button>
@@ -137,6 +150,7 @@ export function AccessView({
                     className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     disabled={pending || loading}
                     aria-label={`${user.email} の閲覧権限を取り消す`}
+                    data-email={user.email}
                     onClick={() => {
                       focusReturn.current = {
                         kind: "remove",

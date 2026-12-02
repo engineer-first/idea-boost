@@ -328,3 +328,60 @@ it.each(widths(768, 1280))(
     }
   },
 );
+
+it.each(widths(1280))(
+  "実ブラウザで追加・取り消しの後も、%ipxでフォーカスが同じ権限の欄に残る",
+  async (width) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      let users = ["a", "b", "c"].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@example.test`,
+      }));
+      await page.route("**/api/admin/access", async (route) => {
+        const method = route.request().method();
+        if (method === "GET") {
+          await route.fulfill({ json: { users } });
+          return;
+        }
+        const { email } = route.request().postDataJSON() as { email: string };
+        // 反映中の disabled でフォーカスが外れる時間を作る。
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        users =
+          method === "POST"
+            ? [...users, { id: email, name: email, email }]
+            : users.filter((user) => user.email !== email);
+        await route.fulfill({ json: { ok: true } });
+      });
+      await page.goto(
+        `${origin}/iframe.html?id=access-accessconsole--default&viewMode=story`,
+      );
+      const remove = (id: string) =>
+        page.getByRole("button", {
+          name: `${id}@example.test の閲覧権限を取り消す`,
+        });
+      await remove("b").focus();
+      await page.keyboard.press("Enter");
+      await remove("b").waitFor({ state: "detached" });
+      await expect
+        .poll(() =>
+          remove("c").evaluate((element) => element === document.activeElement),
+        )
+        .toBe(true);
+      const input = page.getByRole("textbox", { name: "メールアドレス" });
+      await input.focus();
+      await page.keyboard.type("d@example.test");
+      await page.keyboard.press("Enter");
+      await remove("d").waitFor();
+      await expect
+        .poll(() =>
+          input.evaluate((element) => element === document.activeElement),
+        )
+        .toBe(true);
+    } finally {
+      await browser.close();
+    }
+  },
+);

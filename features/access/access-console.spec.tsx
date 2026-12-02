@@ -373,3 +373,37 @@ it("取り消した後は、次の行・前の行・入力欄の順でフォー�
   await remove("a");
   expect(screen.getByRole("textbox", { name: "メールアドレス" })).toHaveFocus();
 });
+
+it("失敗した操作を再試行した後は、もう一度失敗すれば再試行に、成功すれば同じ権限の入力欄にフォーカスを移す", async () => {
+  onTestFinished(emulateFocusFixup());
+  let attempts = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (!init?.method) return Response.json({ users: [] });
+      attempts += 1;
+      if (attempts <= 2) throw new TypeError("Failed to fetch");
+      return Response.json({ ok: true });
+    }),
+  );
+  render(<AccessConsole />);
+  await screen.findByText("閲覧者はいません。");
+  const input = screen.getByRole("textbox", { name: "メールアドレス" });
+  fireEvent.change(input, { target: { value: "reader@example.test" } });
+  fireEvent.submit(input);
+  await screen.findByRole("alert");
+  for (const expected of ["retry", "input"] as const) {
+    const retry = screen.getByRole("button", { name: "再試行" });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(input).toBeDisabled());
+    await waitFor(() => expect(input).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.queryByText("読み込み中…")).not.toBeInTheDocument(),
+    );
+    if (expected === "retry")
+      expect(screen.getByRole("button", { name: "再試行" })).toHaveFocus();
+    else expect(input).toHaveFocus();
+  }
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
