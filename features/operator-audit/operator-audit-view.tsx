@@ -54,7 +54,14 @@ export function OperatorAuditView({
             保持期間内の記録はありません。
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <section
+            // 狭い幅では表が枠の中で横にスクロールし、右の列は枠の先にある。枠の中に押せる部品が無いので、
+            // キーボードでも右の列まで動かせるよう、枠自体を Tab で選べるようにする。
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: 横にスクロールする表をキーボードでも読めるようにする。
+            tabIndex={0}
+            aria-label="運営の閲覧記録の表"
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             <table className="w-full text-left">
               <thead className="border-b text-muted-foreground">
                 <tr>
@@ -92,7 +99,7 @@ export function OperatorAuditView({
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
         {nextHref && (
           <Link

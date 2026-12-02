@@ -58,7 +58,14 @@ export function AdminDeletionsView(
           </p>
         )}
         {props.state === "ready" && props.records.length > 0 && (
-          <div className="overflow-x-auto">
+          <section
+            // 狭い幅では表が枠の中で横にスクロールし、右の列は枠の先にある。枠の中に押せる部品が無いので、
+            // キーボードでも右の列まで動かせるよう、枠自体を Tab で選べるようにする。
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: 横にスクロールする表をキーボードでも読めるようにする。
+            tabIndex={0}
+            aria-label="削除の記録の表"
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             <table className="w-full text-left text-sm">
               <thead className="border-b text-muted-foreground">
                 <tr>
@@ -114,7 +121,7 @@ export function AdminDeletionsView(
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
         {props.state === "ready" && props.nextHref && (
           <Link
