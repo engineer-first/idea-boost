@@ -38,6 +38,15 @@ const props = {
   onMore: vi.fn(),
 };
 
+// 成果の画面と同じく、ホームへのリンクを「ホームへ戻る」と呼ぶ。
+it("ホームへのリンクを成果の画面と同じ「ホームへ戻る」で出す", () => {
+  render(<CompletedRoomsView {...props} rooms={[]} />);
+  expect(screen.getByRole("link", { name: "ホームへ戻る" })).toHaveAttribute(
+    "href",
+    "/home",
+  );
+});
+
 // 英語表示で一覧を開くと、見出しから成果の行まで英語で読める。
 it("英語表示では過去の成果の一覧を英語で出す", () => {
   language.value = "en";
@@ -57,7 +66,7 @@ it("英語表示では過去の成果の一覧を英語で出す", () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Past outcomes" }),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute(
     "href",
     "/home",
   );
