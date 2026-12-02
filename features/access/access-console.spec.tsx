@@ -274,6 +274,9 @@ it("意見側の取得拒否も対象のセクション内で案内し、mainを
   );
   render(<AccessManagement />);
   await screen.findByRole("alert");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "閲覧できる人" }),
+  ).toBeInTheDocument();
   expect(screen.getAllByRole("main")).toHaveLength(1);
   expect(screen.getByRole("region", { name: "意見閲覧権限" })).toContainElement(
     screen.getByRole("alert"),
