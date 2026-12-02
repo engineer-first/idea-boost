@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { AccessConsole } from "./access-console";
 import { AccessManagement } from "./access-management";
 
@@ -278,4 +278,98 @@ it("意見側の取得拒否も対象のセクション内で案内し、mainを
   expect(screen.getByRole("region", { name: "意見閲覧権限" })).toContainElement(
     screen.getByRole("alert"),
   );
+});
+
+// ブラウザはフォーカスのある要素が disabled になるとフォーカスを body へ外すが、jsdom は外さない。
+// 追加・取り消しの後にフォーカスが消える不具合を DOM テストで再現するため、その振る舞いを真似る。
+function emulateFocusFixup(): () => void {
+  const observer = new MutationObserver(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches(":disabled"))
+      active.blur();
+  });
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["disabled"],
+    subtree: true,
+  });
+  return () => observer.disconnect();
+}
+
+it.each(["shared_outcomes:read", "feedback:read"] as const)(
+  "%sで追加した後は、成功しても失敗しても同じ権限のメールアドレス欄にフォーカスを戻す",
+  async (permission) => {
+    onTestFinished(emulateFocusFixup());
+    let users: Array<{ id: string; name: string; email: string }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+        if (!init?.method) return Response.json({ users });
+        const { email } = JSON.parse(String(init.body)) as { email: string };
+        if (email === "missing@example.test")
+          return Response.json({ error: "not found" }, { status: 404 });
+        users = [...users, { id: email, name: email, email }];
+        return Response.json({ ok: true });
+      }),
+    );
+    render(<AccessConsole permission={permission} />);
+    await screen.findByText("閲覧者はいません。");
+    const input = screen.getByRole("textbox", { name: "メールアドレス" });
+    for (const value of ["reader@example.test", "missing@example.test"]) {
+      input.focus();
+      fireEvent.change(input, { target: { value } });
+      fireEvent.submit(input);
+      await waitFor(() => expect(input).toBeDisabled());
+      await waitFor(() => expect(input).toBeEnabled());
+      expect(input).toHaveFocus();
+    }
+    expect(screen.getByRole("alert")).toHaveTextContent("not found");
+  },
+);
+
+it("取り消した後は、次の行・前の行・入力欄の順でフォーカスを移し、失敗したときは押したボタンに残す", async () => {
+  onTestFinished(emulateFocusFixup());
+  let users = ["a", "b", "c"].map((id) => ({
+    id,
+    name: id,
+    email: `${id}@example.test`,
+  }));
+  let fail = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (!init?.method) return Response.json({ users });
+      if (fail) return Response.json({ error: "failed" }, { status: 500 });
+      const { email } = JSON.parse(String(init.body)) as { email: string };
+      users = users.filter((user) => user.email !== email);
+      return Response.json({ ok: true });
+    }),
+  );
+  render(<AccessConsole />);
+  await screen.findByText("a@example.test");
+  const removeButton = (id: string): HTMLElement =>
+    screen.getByRole("button", {
+      name: `${id}@example.test の閲覧権限を取り消す`,
+    });
+  async function remove(id: string): Promise<void> {
+    const button = removeButton(id);
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.queryByText("閲覧権限を反映中…")).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("読み込み中…")).not.toBeInTheDocument(),
+    );
+  }
+  fail = true;
+  await remove("b");
+  expect(removeButton("b")).toHaveFocus();
+  fail = false;
+  await remove("b");
+  expect(removeButton("c")).toHaveFocus();
+  await remove("c");
+  expect(removeButton("a")).toHaveFocus();
+  await remove("a");
+  expect(screen.getByRole("textbox", { name: "メールアドレス" })).toHaveFocus();
 });
