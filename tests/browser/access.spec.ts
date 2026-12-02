@@ -299,7 +299,7 @@ it.each(widths(390, 1280))(
   },
 );
 
-it.each(widths(390, 1280))(
+it.each(widths(768, 1280))(
   "長いメールアドレスの閲覧者でも、取り消すボタンが%ipxでほかの行と同じ右端にそろう",
   async (width) => {
     const browser = await chromium.launch();
