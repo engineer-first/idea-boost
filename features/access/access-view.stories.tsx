@@ -75,6 +75,19 @@ export const LongIdentity: StoryObj<typeof meta> = {
     ],
   },
 };
+export const MixedIdentityLengths: StoryObj<typeof meta> = {
+  args: {
+    users: [
+      { id: "1", name: "Owner", email: "owner@example.test" },
+      {
+        id: "long",
+        name: "長いメールアドレスの閲覧者",
+        email:
+          "long.registered.reader.name.for.layout.verification.of.the.list@example.test",
+      },
+    ],
+  },
+};
 export const PermissionDenied: StoryObj<typeof meta> = {
   render: () => (
     <AccessDeniedView
