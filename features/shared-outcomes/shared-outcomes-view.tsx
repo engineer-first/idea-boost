@@ -480,7 +480,10 @@ export function SharedOutcomesView({
                     </p>
                   )}
                   <Tabs defaultValue="1">
-                    <TabsList aria-label="共有ボードの種類">
+                    <TabsList
+                      aria-label="共有ボードの種類"
+                      className="group-data-horizontal/tabs:h-auto"
+                    >
                       {PHASE_LABELS.map((label, index) => (
                         <TabsTrigger
                           key={label}

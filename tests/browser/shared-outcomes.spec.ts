@@ -57,6 +57,44 @@ test("PC・モバイルで長いルーム名と検索・絞り込みが画面内
     await browser.close();
   }
 });
+test.each([
+  [
+    "成果の詳細",
+    "sharedoutcomes-sharedoutcomesview--detail",
+    "共有ボードの種類",
+  ],
+  [
+    "進行の記録",
+    "sharedoutcomes-progresshistoryview--saved",
+    "記録のボードの種類",
+  ],
+])(
+  "%sの盤面のタブが、44px の高さのまま背景の帯の中に収まる",
+  async (_, story, name) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+      });
+      await page.goto(`${storybook}/iframe.html?id=${story}&viewMode=story`);
+      const list = page.getByRole("tablist", { name });
+      await list.waitFor();
+      const listBox = await list.boundingBox();
+      if (!listBox) throw new Error("tablist not visible");
+      for (const tab of await list.getByRole("tab").all()) {
+        const box = await tab.boundingBox();
+        if (!box) throw new Error("tab not visible");
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(listBox.y);
+        expect(box.y + box.height).toBeLessThanOrEqual(
+          listBox.y + listBox.height,
+        );
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
 describe.skipIf(!app)("専用dev:verifyの共有成果", () => {
   test("追加取得・再試行・詳細・戻る・進むでも位置と取得済み一覧が保たれる", async () => {
     const browser = await chromium.launch();
