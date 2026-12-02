@@ -7,7 +7,7 @@ import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export const metadata: Metadata = {
-  title: "閲覧権限管理 | Idea Boost",
+  title: "閲覧できる人 | Idea Boost",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function AccessPage() {
         />
         <main className="px-4 py-6 sm:px-8">
           <div className="mx-auto max-w-6xl">
-            <h1 className="text-2xl font-semibold">閲覧権限管理</h1>
+            <h1 className="text-2xl font-semibold">閲覧できる人</h1>
             <p role="alert" className="mt-4">
               {status === 403
                 ? "この画面の管理権限がありません。"
