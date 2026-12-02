@@ -247,7 +247,7 @@ export function ProgressHistoryView(props: ProgressHistoryViewProps) {
                 >
                   {PHASE_LABELS.map((label, index) => (
                     <TabsTrigger
-                      className="min-h-11"
+                      className="min-h-11 text-muted-foreground"
                       key={label}
                       value={String(index + 1)}
                     >
