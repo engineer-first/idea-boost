@@ -90,7 +90,7 @@ export function MiniExperimentCard({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 whitespace-normal"
+            className="h-auto min-h-11 whitespace-normal py-2"
             onClick={() => {
               setDraft({
                 ...draft,
