@@ -4042,7 +4042,7 @@ describe("退出・解散ボタン", () => {
     expect(onLeave).not.toHaveBeenCalled();
   });
 
-  it("「退出する」の確認は Esc 1回で閉じ、退出せずにメニューの開くボタンへ戻る", async () => {
+  it("「退出する」の確認を Esc で閉じると、退出せずにメニューの開くボタンへ戻る", async () => {
     const onLeave = vi.fn();
     const user = userEvent.setup();
     setup({ onLeave });

@@ -76,7 +76,8 @@ describe("LeaveConfirmDialog（leave）", () => {
         isLeaving
       />,
     );
-    screen.getByTestId("leave-confirm-action").focus();
+    // ボタンは disabled でフォーカスできないので、確認そのものにフォーカスする。
+    screen.getByRole("alertdialog").focus();
     await user.keyboard("{Escape}");
     expect(onOpenChange).not.toHaveBeenCalled();
   });
