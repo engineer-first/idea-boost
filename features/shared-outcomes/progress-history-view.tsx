@@ -241,7 +241,10 @@ export function ProgressHistoryView(props: ProgressHistoryViewProps) {
                   selected.phase.kind === "step" ? selected.phase.phase : 1,
                 )}
               >
-                <TabsList aria-label="記録のボードの種類">
+                <TabsList
+                  aria-label="記録のボードの種類"
+                  className="group-data-horizontal/tabs:h-auto"
+                >
                   {PHASE_LABELS.map((label, index) => (
                     <TabsTrigger
                       className="min-h-11"

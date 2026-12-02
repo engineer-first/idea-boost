@@ -57,6 +57,50 @@ test("PC・モバイルで長いルーム名と検索・絞り込みが画面内
     await browser.close();
   }
 });
+test.each([
+  [
+    "成果の詳細",
+    "sharedoutcomes-sharedoutcomesview--detail",
+    "共有ボードの種類",
+  ],
+  [
+    "進行の記録",
+    "sharedoutcomes-progresshistoryview--saved",
+    "記録のボードの種類",
+  ],
+])(
+  "%sの盤面のタブが、44px の高さのまま背景の帯の中に収まる",
+  async (_, story, name) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+      });
+      await page.goto(`${storybook}/iframe.html?id=${story}&viewMode=story`);
+      const list = page.getByRole("tablist", { name });
+      await list.waitFor();
+      // 帯とタブを同じ瞬間に測る。別々に測ると、間に上の内容が動いたときに位置がずれる
+      const { listBox, tabBoxes } = await list.evaluate((element) => {
+        const rect = (target: Element) => {
+          const { top, bottom, height } = target.getBoundingClientRect();
+          return { top, bottom, height };
+        };
+        return {
+          listBox: rect(element),
+          tabBoxes: [...element.querySelectorAll('[role="tab"]')].map(rect),
+        };
+      });
+      expect(tabBoxes).toHaveLength(3);
+      for (const box of tabBoxes) {
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.top).toBeGreaterThanOrEqual(listBox.top);
+        expect(box.bottom).toBeLessThanOrEqual(listBox.bottom);
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
 describe.skipIf(!app)("専用dev:verifyの共有成果", () => {
   test("追加取得・再試行・詳細・戻る・進むでも位置と取得済み一覧が保たれる", async () => {
     const browser = await chromium.launch();
