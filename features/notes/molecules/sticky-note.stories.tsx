@@ -33,6 +33,26 @@ export const Decided: Story = {
   args: { isDecided: true },
 };
 
+/** 右上が隣の付箋やグループ名に重なるとき、盤面が選ぶ右下のはんこ（上端を起点に広げる）。 */
+export const DecidedStampBottomRight: Story = {
+  args: {
+    isDecided: true,
+    decisionPlacement: {
+      originX: 0.5,
+      originY: 0,
+      stampCorner: "bottom-right",
+    },
+  },
+};
+
+/** 右隣が近いとき、盤面が選ぶ左上のはんこ（右端を起点に左へ広げる）。 */
+export const DecidedStampTopLeft: Story = {
+  args: {
+    isDecided: true,
+    decisionPlacement: { originX: 1, originY: 0.5, stampCorner: "top-left" },
+  },
+};
+
 export const Selected: Story = {
   args: { isSelected: true },
 };

@@ -34,8 +34,12 @@ import {
   type VoteDisplayMode,
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
+import {
+  DECISION_STAMP_TEXT_SPACE,
+  type DecidedNotePlacement,
+} from "../logic/decided-note-placement";
 import type { Note } from "../logic/notes-reducer";
-import { DECISION_STAMP_TEXT_SPACE, StickyNote } from "./sticky-note";
+import { StickyNote } from "./sticky-note";
 
 export type NoteCardProps = {
   note: Note;
@@ -52,7 +56,9 @@ export type NoteCardProps = {
   interactionTool?: "select" | "hand";
   isMultiSelected?: boolean;
   isDecided?: boolean;
-  /** 渡すと、決定済み付箋の右上のはんこから確定を取り消せる。 */
+  /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */
+  decisionPlacement?: DecidedNotePlacement;
+  /** 渡すと、決定済み付箋のはんこから確定を取り消せる。 */
   onClearDecision?: () => void;
   isAdoptionFocused?: boolean;
   /** 付箋に重なる採用の当たり判定へポインターが乗っている。除外ボタンを出す。 */
@@ -267,6 +273,7 @@ export function NoteCard({
   interactionTool = "select",
   isMultiSelected = false,
   isDecided = false,
+  decisionPlacement,
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
@@ -1158,13 +1165,18 @@ export function NoteCard({
   );
   const textFontSize = bodyFontSize ?? note.fontSize;
   const textLineHeight = Math.ceil(textFontSize * 1.5);
+  const stampTextPadding = decisionStampTextSpace
+    ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
+    : undefined;
+  const isStampOnLeft = decisionPlacement?.stampCorner === "top-left";
   const textStyle = {
     fontSize: `${textFontSize}px`,
     lineHeight: `${textLineHeight}px`,
-    // 決定のはんこが1行目の文字へかぶさらないよう、右の余白を広げて手前で折り返す。
-    paddingRight: decisionStampTextSpace
-      ? `calc(var(--spacing) * 2 + ${decisionStampTextSpace}px)`
-      : undefined,
+    // 決定のはんこが1行目の文字へかぶさらないよう、はんこの側の余白を広げて手前で折り返す。
+    paddingLeft:
+      stampTextPadding && isStampOnLeft ? stampTextPadding : undefined,
+    paddingRight:
+      stampTextPadding && !isStampOnLeft ? stampTextPadding : undefined,
   } satisfies React.CSSProperties;
   // 本文の上は pt-2。下は pb-12、結果表示では pb-2 と票の行（h-10）で、どちらも 48px。
   // キーボードで貼るシールはこの下の帯に置く（keyboardVoteStickerPosition）。
@@ -1189,6 +1201,7 @@ export function NoteCard({
       isLifted={isOwnDrag}
       isSelected={isSelected}
       isDecided={isDecided}
+      decisionPlacement={decisionPlacement}
       onStampClick={onClearDecision}
       stampDisabled={disabled}
       isAdoptionFocused={isAdoptionFocused}

@@ -85,6 +85,7 @@ export function NoteGroupCard({
       }}
     >
       {name !== "" && (
+        // 位置・幅・高さを変えたら、採用のはんこの重なりの判定（decided-note-placement.ts の groupNameLabelRect）も見直す。
         <div
           data-testid="group-name-container"
           data-board-native-control="true"

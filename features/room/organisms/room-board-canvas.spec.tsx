@@ -725,6 +725,88 @@ describe("RoomBoardCanvas", () => {
     ).toBeInTheDocument();
   });
 
+  describe("採用した付箋とはんこを周りに重ねない", () => {
+    const longContent =
+      "長い問いの本文を、付箋が縦に伸びるまで書き続ける。".repeat(4);
+    const decidedCard = () =>
+      screen
+        .getAllByTestId("note-card")
+        .find((card) => card.hasAttribute("data-decided"));
+
+    it("2-4 で長い付箋の右 8px に除外済みの付箋があると、はんこを右上以外に押し、右へは広げない", () => {
+      const phase = buildPhaseStep(4, 2);
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        decision: buildDecision({ noteId: "adopted", phase: 2 }),
+        notes: [
+          buildNote({ id: "adopted", x: 0, y: 0, content: longContent }),
+          buildNote({
+            id: "excluded",
+            x: 208,
+            y: 0,
+            content: longContent,
+            excluded: true,
+          }),
+        ],
+      });
+
+      const card = decidedCard();
+      expect(card).toHaveAttribute(
+        "data-stamp-corner",
+        expect.stringMatching(/^(bottom-right|top-left)$/),
+      );
+      expect(card?.style.getPropertyValue("--decided-note-origin")).toMatch(
+        /^100% /,
+      );
+    });
+
+    it("1-5 で周りが空いている短い付箋は、中心から広げて右上にはんこを押す", () => {
+      const phase = buildPhaseStep(5);
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        decision: buildDecision({ noteId: "adopted", phase: 1 }),
+        notes: [
+          buildNote({ id: "adopted", x: 0, y: 0 }),
+          buildNote({ id: "other", x: 400, y: 0 }),
+        ],
+      });
+
+      const card = decidedCard();
+      expect(card).toHaveAttribute("data-stamp-corner", "top-right");
+      expect(card?.style.getPropertyValue("--decided-note-origin")).toBe(
+        "50% 50%",
+      );
+    });
+
+    it("1-5 で除外により1枚だけの枠に分かれた長い付箋は、はんこを枠のグループ名に重ねない下へ押す", () => {
+      const phase = buildPhaseStep(5);
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        decision: buildDecision({ noteId: "adopted", phase: 1 }),
+        groups: [
+          {
+            id: "group-1",
+            name: "移動の困りごと",
+            noteIds: ["adopted", "excluded", "member"],
+          },
+        ],
+        notes: [
+          buildNote({ id: "adopted", x: 0, y: 0, content: longContent }),
+          buildNote({ id: "excluded", x: 240, y: 0, excluded: true }),
+          buildNote({ id: "member", x: 480, y: 0 }),
+        ],
+      });
+
+      expect(decidedCard()).toHaveAttribute(
+        "data-stamp-corner",
+        "bottom-right",
+      );
+    });
+  });
+
   it("scroller の pointer leave 座標を presence handler へ渡す", () => {
     const onPresencePointerLeave = vi.fn();
     setup({ onPresencePointerLeave });

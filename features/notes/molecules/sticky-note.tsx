@@ -8,13 +8,11 @@ import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_DECIDED_NOTE_PLACEMENT,
+  type DecidedNotePlacement,
+} from "../logic/decided-note-placement";
 import { getNoteShadow } from "../logic/note-shadow";
-
-/**
- * 盤面の決定はんこ（sticky-note.css の .sticky-note-stamp：右上へ 36px はみ出す直径 64px）が
- * 本文の1行目の右端へかぶさる幅。本文はこの分だけ右の余白を足して手前で折り返す。
- */
-export const DECISION_STAMP_TEXT_SPACE = 20;
 
 export type StickyNoteProps = {
   ref?: React.Ref<HTMLDivElement>;
@@ -24,6 +22,8 @@ export type StickyNoteProps = {
   isDecided?: boolean;
   /** board: 拡大して右上へ、reference: 拡大せず内側の右下へはんこを表示する。 */
   decisionPresentation?: "board" | "reference";
+  /** 盤面で採用したときに広げる起点とはんこの角。周りに重ならないよう盤面側が選ぶ。 */
+  decisionPlacement?: DecidedNotePlacement;
   /** 渡すと、盤面の決定はんこが「確定を取り消す」ボタンになる（参照表示では無効）。 */
   onStampClick?: () => void;
   stampDisabled?: boolean;
@@ -49,6 +49,7 @@ export function StickyNote({
   isSelected = false,
   isDecided = false,
   decisionPresentation = "board",
+  decisionPlacement = DEFAULT_DECIDED_NOTE_PLACEMENT,
   onStampClick,
   stampDisabled = false,
   isAdoptionFocused = false,
@@ -73,6 +74,11 @@ export function StickyNote({
       data-selected={isSelected || undefined}
       data-decided={isDecided || undefined}
       data-decision-presentation={decisionPresentation}
+      data-stamp-corner={
+        decisionPresentation === "board"
+          ? decisionPlacement.stampCorner
+          : undefined
+      }
       data-adoption-focused={isAdoptionFocused || undefined}
       data-editing={dataEditing || undefined}
       data-vote-drop-target={dataVoteDropTarget || undefined}
@@ -84,6 +90,7 @@ export function StickyNote({
       style={{
         width: NOTE_WIDTH,
         height,
+        ["--decided-note-origin" as string]: `${decisionPlacement.originX * 100}% ${decisionPlacement.originY * 100}%`,
         ...style,
         color:
           color === null
