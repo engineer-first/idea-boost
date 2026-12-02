@@ -63,9 +63,11 @@ export const EnglishInterviewDraft: Story = {
   },
   decorators: [
     (Story) => (
-      <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
-        <Story />
-      </NextIntlClientProvider>
+      <div lang="en">
+        <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+          <Story />
+        </NextIntlClientProvider>
+      </div>
     ),
   ],
 };
