@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { fn } from "storybook/test";
 import { followThroughResponseFixture } from "@/contracts/outcome-follow-through.fixture";
+import appEn from "@/messages/en/app.json";
 import { draftExperiment } from "../logic/follow-through-tools";
 import { MiniExperimentCard } from "./mini-experiment-card";
 
@@ -50,4 +52,20 @@ export const Saved: Story = {
     ...InterviewDraft.args,
     feedback: { section: "experiment", kind: "saved" },
   },
+};
+/** 英語表示で下書きを入れた後。入れ替えのボタンの文言が長く、狭い幅では2行に折り返す。 */
+export const EnglishInterviewDraft: Story = {
+  args: {
+    experiment: {
+      method: "interview-five",
+      draft: draftExperiment("interview-five", data, "en"),
+    },
+  },
+  decorators: [
+    (Story) => (
+      <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+        <Story />
+      </NextIntlClientProvider>
+    ),
+  ],
 };
