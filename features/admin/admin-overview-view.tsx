@@ -30,7 +30,8 @@ export type AdminOverviewViewProps = {
   exportError: string | null;
   onPreset: (days: number) => void;
   onCustomPeriod: (period: AdminPeriod) => void;
-  onRetry: () => void;
+  // ログイン切れや期間の誤りで断られたときは渡さず、押しても結果の変わらない再試行を出さない。
+  onRetry?: () => void;
   onExport: (format: AdminExportFormat) => void;
   // 成果の保存日数（OUTCOME_RETENTION_DAYS）。0 は完了から24時間。
   retentionDays: number;
@@ -85,10 +86,12 @@ export function AdminOverviewView({
             className="space-y-3 rounded-lg border border-destructive/40 bg-card p-6 text-destructive"
           >
             <p>{error}</p>
-            <Button variant="outline" className="min-h-11" onClick={onRetry}>
-              <RefreshCw aria-hidden />
-              再試行
-            </Button>
+            {onRetry ? (
+              <Button variant="outline" className="min-h-11" onClick={onRetry}>
+                <RefreshCw aria-hidden />
+                再試行
+              </Button>
+            ) : null}
           </div>
         )}
         {!loading && noPermission && (

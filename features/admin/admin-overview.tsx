@@ -33,6 +33,8 @@ export function AdminOverview({
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // ログイン切れや期間の誤りで断られたときは、取り直しても同じ結果になる。
+  const [retryable, setRetryable] = useState(true);
   const [exporting, setExporting] = useState<AdminExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const sequence = useRef(0);
@@ -41,12 +43,15 @@ export function AdminOverview({
     const ticket = ++sequence.current;
     setLoading(true);
     setError(null);
+    setRetryable(true);
     try {
       const response = await fetch(
         `/api/admin/overview?${new URLSearchParams(target)}`,
         { cache: "no-store" },
       );
-      if (!response.ok)
+      if (!response.ok) {
+        if (ticket === sequence.current)
+          setRetryable(![400, 401].includes(response.status));
         throw new Error(
           response.status === 401
             ? "ログインしてください。"
@@ -54,6 +59,7 @@ export function AdminOverview({
               ? "期間を確認してください。"
               : "利用状況を取得できませんでした。再試行してください。",
         );
+      }
       const parsed = AdminOverviewSchema.parse(await response.json());
       if (ticket === sequence.current) setOverview(parsed);
     } catch (caught) {
@@ -128,7 +134,7 @@ export function AdminOverview({
         setPreset(null);
         setPeriod(next);
       }}
-      onRetry={() => void load(period)}
+      onRetry={retryable ? () => void load(period) : undefined}
       onExport={(format) => void exportOutcomes(format)}
       retentionDays={retentionDays}
     />

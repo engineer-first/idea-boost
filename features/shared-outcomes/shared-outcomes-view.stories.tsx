@@ -75,10 +75,17 @@ export const NoSnapshot: Story = {
 };
 export const Empty: Story = { args: { outcomes: [] } };
 export const Loading: Story = { args: { outcomes: [], loading: true } };
+export const Failed: Story = {
+  args: {
+    outcomes: [],
+    error: "成果を取得できませんでした。通信を確認して再試行してください。",
+  },
+};
 export const Unavailable: Story = {
   args: {
     outcomes: [],
     error: "共有成果の閲覧権限がありません。",
+    retryable: false,
   },
 };
 
@@ -127,7 +134,7 @@ export const DetailUnavailable: Story = {
     roomId: record.roomId,
     outcomes: [],
     error: "この成果は存在しないか、保存期間が終了しました。",
-    onRetry: fn(),
+    retryable: false,
   },
 };
 
