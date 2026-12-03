@@ -60,7 +60,7 @@
     "title": "Create a room",
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
-    "placeholder": "e.g. How can we get more people to use our app?",
+    "placeholder": "e.g. How could we build AI features into our app?",
     "pending": "Preparing…",
     "retry": "Try again",
     "submit": "Create a new room"
