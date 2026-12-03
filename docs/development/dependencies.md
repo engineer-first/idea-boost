@@ -73,9 +73,9 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 
 2026-11-28から型検査（`npm run typecheck`）だけをTypeScript 7（Go製のネイティブ版）で回す（#738）。TypeScript 7はJSのCompiler APIを持たず、`typescript` を7にするには上のtsconfckのpeerを書き換えるしかないため、[公式の併用方法](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)にならって2つを分ける。
 
-| パッケージ                                      | 版    | 使う所                                                                                                                                                                                           |
-| ----------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@typescript/native`（`npm:typescript@^7.0.2`） | 7.0.2 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                                       |
+| パッケージ                                      | 版    | 使う所                                                                                                                                                                  |
+| ----------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@typescript/native`（`npm:typescript@^7.0.2`） | 7.0.2 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                              |
 | `typescript`                                    | 5.9.3 | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` を実行する）、エディタのtsserverとNextのTSプラグイン |
 
 - 2つとも `tsc` という実行ファイルを持つ。`node_modules/.bin/tsc` がどちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
