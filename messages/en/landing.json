@@ -272,6 +272,7 @@
     "security": "Security and data handling",
     "contact": "Contact us (Google Form)",
     "footerNav": "Site information",
+    "teamChannels": "From the team",
     "cta": {
       "normal": ["Start for free", "Go to home"],
       "invite": [

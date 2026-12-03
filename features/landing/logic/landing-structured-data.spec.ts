@@ -6,6 +6,7 @@ import {
   getLandingStructuredData,
   serializeStructuredData,
 } from "./landing-structured-data";
+import { TEAM_SAME_AS } from "./team-channels";
 
 type Node = Record<string, unknown> & { "@type": string };
 
@@ -85,5 +86,16 @@ describe.each<AppLocale>(["ja", "en"])(
     it("無料で使えることを isAccessibleForFree でも示す", () => {
       expect(nodeOf(locale, "WebApplication").isAccessibleForFree).toBe(true);
     });
+  },
+);
+
+it.each<AppLocale>(["ja", "en"])(
+  "%s の LP で、運営チームの発信先を Organization の sameAs に並べ、サイトとアプリの運営元にする",
+  (locale) => {
+    const org = nodeOf(locale, "Organization");
+    expect(org.sameAs).toEqual(TEAM_SAME_AS);
+    const ref = { "@id": org["@id"] };
+    expect(nodeOf(locale, "WebSite").publisher).toEqual(ref);
+    expect(nodeOf(locale, "WebApplication").publisher).toEqual(ref);
   },
 );

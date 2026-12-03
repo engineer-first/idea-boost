@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { getLandingContent } from "./landing-content";
 import { getLandingLlmsText } from "./landing-llms-text";
+import { TEAM_CHANNELS } from "./team-channels";
 
 const ja = getLandingContent("ja").landingCopy;
 const en = getLandingContent("en").landingCopy;
@@ -59,10 +60,22 @@ describe("llms.txt", () => {
 
   it("H2 はリンク一覧だけに使い、説明の中に見出しを置かない", () => {
     const headings = text.split("\n").filter((line) => line.startsWith("#"));
-    expect(headings).toEqual(["# Idea Boost", "## リンク"]);
+    expect(headings).toEqual([
+      "# Idea Boost",
+      "## リンク",
+      "## 運営チームの発信",
+    ]);
   });
 
   it("Google の製品ではないことを明記する", () => {
     expect(text).toContain(ja.disclaimer);
   });
+});
+
+it("llms.txt に運営チームの発信先の節を置く", () => {
+  const text = getLandingLlmsText();
+  const section = text.split("## 運営チームの発信")[1];
+  expect(section).toBeDefined();
+  for (const channel of TEAM_CHANNELS)
+    expect(section).toContain(`[${channel.name}](${channel.url})`);
 });

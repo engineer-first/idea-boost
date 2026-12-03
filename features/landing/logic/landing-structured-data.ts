@@ -2,11 +2,14 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { SHARE_IMAGE } from "@/lib/share-image";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
+import { TEAM_NAME, TEAM_SAME_AS } from "./team-channels";
 
 type StructuredData = Record<string, unknown>;
 
 /** 表記ゆれ（IdeaBoost）で探されても、同じサービスだと分かるよう別名として示す。 */
 const ALTERNATE_NAMES = ["IdeaBoost"];
+
+const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 
 /**
  * アプリが取り入れている手法。検索エンジンと AI が、手法の名前で探した人に
@@ -62,11 +65,21 @@ export function getLandingStructuredData(locale: AppLocale): StructuredData {
         alternateName: ALTERNATE_NAMES,
         url: `${SITE_ORIGIN}/`,
         inLanguage: ["ja", "en"],
+        publisher: { "@id": ORGANIZATION_ID },
+      },
+      {
+        // 運営チームの記事・動画の発信先を sameAs で示し、同じ運営元だと結び付けられるようにする。
+        "@type": "Organization",
+        "@id": ORGANIZATION_ID,
+        name: TEAM_NAME,
+        url: `${SITE_ORIGIN}/`,
+        sameAs: TEAM_SAME_AS,
       },
       {
         "@type": "WebApplication",
         "@id": `${url}#app`,
         isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+        publisher: { "@id": ORGANIZATION_ID },
         name: copy.brand,
         alternateName: ALTERNATE_NAMES,
         url,
