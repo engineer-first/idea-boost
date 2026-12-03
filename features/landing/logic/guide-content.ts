@@ -99,6 +99,8 @@ export const GUIDE_UI = {
     published: "公開",
     modified: "更新",
     author: "書き手",
+    /** 横にスクロールする表の枠の名前。表の名前は節の見出しと同じことがあるので、表であることを足す。 */
+    tableRegion: (caption: string) => `${caption}の表`,
     start: {
       heading: "この進め方を、Idea Boostで試す",
       description:
@@ -116,6 +118,7 @@ export const GUIDE_UI = {
     published: "Published",
     modified: "Updated",
     author: "Written by",
+    tableRegion: (caption: string) => `${caption} table`,
     start: {
       heading: "Try this process in Idea Boost",
       description:
