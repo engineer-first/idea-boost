@@ -154,5 +154,10 @@ export const ideaVotingGuideEn: Guide = {
       url: "https://en.wikipedia.org/wiki/Dot-voting",
     },
   ],
-  related: ["brainstorming", "how-might-we", "hackathon-idea"],
+  related: [
+    "brainstorming",
+    "how-might-we",
+    "hackathon-idea",
+    "lightning-decision-jam",
+  ],
 };

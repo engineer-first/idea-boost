@@ -244,5 +244,11 @@ export const howMightWeGuideEn: Guide = {
       url: "https://hbr.org/2012/09/the-secret-phrase-top-innovato",
     },
   ],
-  related: ["brainstorming", "idea-voting", "hackathon-idea", "design-sprint"],
+  related: [
+    "brainstorming",
+    "idea-voting",
+    "hackathon-idea",
+    "design-sprint",
+    "how-might-we-examples",
+  ],
 };
