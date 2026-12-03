@@ -93,6 +93,7 @@ function drawNote(
   fontFamily: string,
   x: number,
   y: number,
+  height: number,
 ): void {
   const colors = NOTE_COLOR_STYLES.yellow;
 
@@ -105,7 +106,7 @@ function drawNote(
   context.shadowOffsetY = 6;
 
   context.fillStyle = colors.backgroundColor;
-  drawRoundedRect(context, x, y, NOTE_WIDTH, note.height, 2);
+  drawRoundedRect(context, x, y, NOTE_WIDTH, height, 2);
   context.fill();
 
   context.restore();
@@ -228,10 +229,11 @@ export async function createOutcomePng(
     context.textBaseline = "top";
     context.fillText(labels.title, PADDING, PADDING);
 
-    // 3枚の付箋を横並びに描画する。
+    // 3枚の付箋を横並びに描画する。本文の行数が違っても、一番高い付箋に
+    // 高さをそろえて下端を一直線にする（英語の見出しは短く、1枚だけ低くなっていた）。
     renderedNotes.forEach((note, index) => {
       const x = PADDING + index * (NOTE_WIDTH + NOTE_GAP);
-      drawNote(context, note, fontFamily, x, notesTop);
+      drawNote(context, note, fontFamily, x, notesTop, notesHeight);
     });
 
     // 下端右寄せにアプリ名とURL。

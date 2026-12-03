@@ -10,10 +10,13 @@ type FillTextCall = { text: string; x: number; y: number; font: string };
 function stubCanvas(): {
   fillTextCalls: FillTextCall[];
   shapeBottom: () => number;
+  filledShapes: { top: number; bottom: number }[];
   cssHeight: () => number;
 } {
   const fillTextCalls: FillTextCall[] = [];
+  const filledShapes: { top: number; bottom: number }[] = [];
   let shapeBottom = 0;
+  let path: number[] = [];
   let lastCanvas: HTMLCanvasElement | null = null;
   let scale = 1;
 
@@ -35,14 +38,21 @@ function stubCanvas(): {
     },
     save: () => {},
     restore: () => {},
-    beginPath: () => {},
-    moveTo: () => {},
+    beginPath: () => {
+      path = [];
+    },
+    moveTo: (_x: number, y: number) => {
+      path.push(y);
+    },
     lineTo: (_x: number, y: number) => {
       shapeBottom = Math.max(shapeBottom, y);
+      path.push(y);
     },
     quadraticCurveTo: () => {},
     closePath: () => {},
-    fill: () => {},
+    fill: () => {
+      filledShapes.push({ top: Math.min(...path), bottom: Math.max(...path) });
+    },
     fillRect: () => {},
   };
 
@@ -64,6 +74,7 @@ function stubCanvas(): {
   return {
     fillTextCalls,
     shapeBottom: () => shapeBottom,
+    filledShapes,
     cssHeight: () => (lastCanvas ? lastHeight / scale : 0),
   };
 }
@@ -136,5 +147,28 @@ describe("createOutcomePng", () => {
         "3. 採用したアイデア",
       ]),
     );
+  });
+
+  it("本文の行数が付箋ごとに違っても、3枚の付箋の上端と下端をそろえて描く", async () => {
+    const canvas = stubCanvas();
+
+    // 英語表示の見出しは1行に収まり、本文の短い1枚目だけが低くなっていた。
+    await createOutcomePng(
+      {
+        issue: "短い課題",
+        hmw: "問いの本文がとても長く、付箋の中で何行にも折り返される。".repeat(
+          4,
+        ),
+        idea: "アイデアの本文も長めに書いて、2行以上に折り返す。".repeat(2),
+      },
+      "en",
+    );
+
+    expect(canvas.filledShapes).toHaveLength(3);
+    const [first, ...rest] = canvas.filledShapes;
+    for (const shape of rest) {
+      expect(shape.top).toBe(first?.top);
+      expect(shape.bottom).toBe(first?.bottom);
+    }
   });
 });

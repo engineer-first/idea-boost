@@ -28,6 +28,28 @@ it("テーマ・お題の例と、オンラインのアイスブレイクの解�
     expect(getGuide(slug, "ja")).toBeDefined();
 });
 
+it("競争の少ない語に答える解説（HMWの例文・LDJ・ブレストのルール）を日本語と英語で公開する", () => {
+  for (const slug of [
+    "how-might-we-examples",
+    "lightning-decision-jam",
+    "brainstorming-rules",
+  ]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
+it("競争の少ない語に答える解説（クレイジー8・1日のデザインスプリント・KJ法のオンライン）を日本語と英語で公開する", () => {
+  for (const slug of [
+    "crazy-8s",
+    "design-sprint-one-day",
+    "kj-method-online",
+  ]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();
@@ -74,6 +96,18 @@ describe.each([
         expect(guide.sources.length).toBeGreaterThan(0);
         for (const source of guide.sources)
           expect(source.url).toMatch(/^https:\/\//);
+      });
+
+      it("手順の構造化データ（HowTo）は、番号付きの手順がある節を指す", () => {
+        if (!guide.howTo) return;
+        const section = guide.sections.find(
+          (item) => item.id === guide.howTo?.sectionId,
+        );
+        expect(
+          section?.blocks.some(
+            (block) => block.kind === "list" && block.ordered,
+          ),
+        ).toBe(true);
       });
 
       it("関連する解説は、同じ言語の存在する別の解説だけを指す", () => {

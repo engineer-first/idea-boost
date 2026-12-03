@@ -276,12 +276,14 @@ export function ShareCardDialog({
               <label htmlFor={`${id}-post`} className="text-base font-bold">
                 {t("postText")}
               </label>
+              {/* スマホ縦では本文が折り返してリンクが3行目以降になるため、行数を固定せず
+                  投稿文の全行に高さを合わせる。対応しないブラウザは rows の2行のまま。 */}
               <textarea
                 id={`${id}-post`}
                 readOnly
                 rows={2}
                 value={postText}
-                className="w-full resize-none rounded-lg border border-border bg-card p-3 text-base leading-6"
+                className="w-full resize-none field-sizing-content rounded-lg border border-border bg-card p-3 text-base leading-6"
                 onFocus={(event) => event.currentTarget.select()}
               />
             </div>
