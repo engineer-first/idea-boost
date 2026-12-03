@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { issueCreationId } from "../../contracts/room-creation";
 import type { ParticipationResult } from "../../contracts/room-participation";
 import {
+  backdateBeforeParticipationIndex,
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
@@ -295,6 +296,10 @@ it("legacy複数在籍を検出し、開いたルームだけを確認なしに�
   await initializeTestRoom(stub, A.sub, A.name, { roomId: old.roomId });
   const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(A.sub));
   // 配備前に作られた旧在籍を再現する（初回索引は未作成）。
+  await backdateBeforeParticipationIndex({
+    users: [A.sub],
+    rooms: [first.roomId, old.roomId],
+  });
   await runInDurableObject(account, async (_account, state) => {
     await state.storage.delete([
       "participation-index",
@@ -600,6 +605,10 @@ it("部分退出のreceiptを照合して、予約失効の満員では残りの
   const survivor = env.ROOM_DO.get(env.ROOM_DO.idFromName(remaining.roomId));
   await survivor.upsertMember(A.sub, A.name);
   // 旧APIで複数在籍になった状態から、初回の照合を行う。
+  await backdateBeforeParticipationIndex({
+    users: [A.sub],
+    rooms: [first.roomId, remaining.roomId],
+  });
   await runInDurableObject(
     env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(A.sub)),
     async (_account, state) => {
@@ -965,9 +974,71 @@ it("アカウント照会の通信障害はWS操作を拒否し、接続を壊�
   socket.close();
 });
 
+/** ルームの参加状況の照会を失敗させる。戻す関数を返す。 */
+async function breakParticipationPreview(
+  roomId: string,
+): Promise<() => Promise<void>> {
+  const schema = await runInRoomDO(roomId, (_room, state) => {
+    const schema = state.storage.sql
+      .exec<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE name='completed_room'",
+      )
+      .one().sql;
+    state.storage.sql.exec("DROP TABLE completed_room");
+    return schema;
+  });
+  return () =>
+    runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(schema);
+    });
+}
+
+it("参加の索引より後に作られた利用者は、旧在籍を探して全ルームを照会せずにルームを作れる", async () => {
+  // 本番ではルームが増えるほど初回の照会が長くなり、新しい利用者の最初の作成が打ち切られた。
+  const unrelated = await createRoomAs(B);
+  await backdateBeforeParticipationIndex({ rooms: [unrelated.roomId] });
+  const restore = await breakParticipationPreview(unrelated.roomId);
+  const newcomer = {
+    sub: crypto.randomUUID(),
+    email: "newcomer634@example.test",
+    name: "はじめての人",
+  };
+  const created = await createRoomAs(newcomer);
+  const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(newcomer.sub));
+  expect(await account.mayOperate(newcomer.sub, created.roomId)).toBe(true);
+  await restore();
+});
+
+it("索引より前からの利用者の旧在籍照合は、索引より後に作られたルームを照会しない", async () => {
+  const source = await createRoomAs(A);
+  await backdateBeforeParticipationIndex({
+    users: [A.sub],
+    rooms: [source.roomId],
+  });
+  const unrelated = await createRoomAs(B);
+  const restore = await breakParticipationPreview(unrelated.roomId);
+  const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(A.sub));
+  await runInDurableObject(account, async (_account, state) => {
+    await state.storage.delete([
+      "participation-index",
+      "participation-index-ready",
+      "participation-index-cursor",
+    ]);
+  });
+  expect(
+    await account.prepare(A.sub, { kind: "revisit", roomId: source.roomId }),
+  ).toMatchObject({ kind: "ready", roomId: source.roomId });
+  expect(await account.mayOperate(A.sub, source.roomId)).toBe(true);
+  await restore();
+});
+
 it("初回の旧在籍照合が失敗したら操作を許可せず、再照合できる結果を返す", async () => {
   const source = await createRoomAs(A);
   const unrelated = await createRoomAs(B);
+  await backdateBeforeParticipationIndex({
+    users: [A.sub],
+    rooms: [source.roomId, unrelated.roomId],
+  });
   const schema = await runInRoomDO(unrelated.roomId, (_room, state) => {
     const schema = state.storage.sql
       .exec<{ sql: string }>(

@@ -116,6 +116,12 @@ function participationUnavailable(): ParticipationResult {
     error: "参加状況を確認できません。もう一度お試しください。",
   };
 }
+/**
+ * 参加の索引（#652）が本番に入った後の日時（D1 の created_at と同じ UTC 表記）。
+ * 本番への反映は 2026-10-15 08:58Z。それ以降の在籍はすべて AccountDO を通って索引に載る。
+ */
+const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
+
 // 各アカウントの要求を直列化する。途中の操作を永続化してから他DOを呼び、
 // source側receiptで応答消失と再起動を照合する。共有状態はRoomDOだけが持つ。
 export class AccountDO extends DurableObject<Env> {
@@ -131,7 +137,21 @@ export class AccountDO extends DurableObject<Env> {
 
   private async ensureIndex(userId: string): Promise<boolean> {
     try {
-      // 初回だけ旧在籍を全走査する。外部RPCをゲートの外で行い、ページの進捗を保存する。
+      if (await this.ctx.storage.get<boolean>("participation-index-ready"))
+        return true;
+      // 索引より後に作られた利用者には旧在籍がない。全ルームの照会は時間がかかり、
+      // 新しい利用者の最初の作成・参加を打ち切らせるため行わない。
+      const user = await this.env.DB.prepare(
+        "SELECT created_at FROM users WHERE id=?",
+      )
+        .bind(userId)
+        .first<{ created_at: string }>();
+      if (user && user.created_at >= PARTICIPATION_INDEX_STARTED_AT) {
+        await this.ctx.storage.put("participation-index-ready", true);
+        return true;
+      }
+      // 初回だけ旧在籍を走査する。外部RPCをゲートの外で行い、ページの進捗を保存する。
+      // 索引より後のルームへの在籍は必ず索引に載るため、それより前のルームだけを照会する。
       while (
         !(await this.ctx.storage.get<boolean>("participation-index-ready"))
       ) {
@@ -139,9 +159,9 @@ export class AccountDO extends DurableObject<Env> {
           (await this.ctx.storage.get<string>("participation-index-cursor")) ??
           "";
         const rows = await this.env.DB.prepare(
-          "SELECT id,invite_code,host_id FROM rooms WHERE creation_visibility IN ('published','legacy') AND id>? ORDER BY id LIMIT 16",
+          "SELECT id,invite_code,host_id FROM rooms WHERE creation_visibility IN ('published','legacy') AND created_at<? AND id>? ORDER BY id LIMIT 16",
         )
-          .bind(cursor)
+          .bind(PARTICIPATION_INDEX_STARTED_AT, cursor)
           .all<{ id: string; invite_code: string; host_id: string }>();
         const found = await Promise.all(
           rows.results.map(async (row) => {

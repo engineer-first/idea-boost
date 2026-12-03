@@ -357,3 +357,23 @@ export async function elapseAdvanceNoticeOnceStartedForTest(
   }
   throw new Error("予告が始まりませんでした。");
 }
+
+/**
+ * 参加の索引（#652）が本番に入る前の状態を再現するため、利用者とルームの作成日時を戻す。
+ * 索引より前の旧在籍は、この時期に作られた利用者とルームの間にしか存在しない。
+ */
+export async function backdateBeforeParticipationIndex(ids: {
+  users?: string[];
+  rooms?: string[];
+}): Promise<void> {
+  const at = "2026-10-01 00:00:00";
+  const statements = [
+    ...(ids.users ?? []).map((id) =>
+      env.DB.prepare("UPDATE users SET created_at=? WHERE id=?").bind(at, id),
+    ),
+    ...(ids.rooms ?? []).map((id) =>
+      env.DB.prepare("UPDATE rooms SET created_at=? WHERE id=?").bind(at, id),
+    ),
+  ];
+  if (statements.length) await env.DB.batch(statements);
+}
