@@ -224,6 +224,16 @@ test.each([
     );
     for (const row of rows)
       expect(row).toEqual({ inside: true, clear: true, fits: true });
+    // 押す先（「◯分」の全体）はタッチで狙える 24px 角を下回らない（WCAG 2.5.8）。
+    const targets = await fields.evaluateAll((elements) =>
+      elements.map((element) => {
+        const target = element.closest("label")?.getBoundingClientRect();
+        return target
+          ? Math.min(target.width, target.height)
+          : element.getBoundingClientRect().width;
+      }),
+    );
+    for (const size of targets) expect(size).toBeGreaterThanOrEqual(24);
     // 押すと数字が選ばれ、そのまま打ち替えられる。
     await fields.first().click();
     expect(

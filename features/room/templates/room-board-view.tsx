@@ -1817,11 +1817,9 @@ export function RoomBoardView({
       }
       // 広い画面で右隣に右上の操作群までの余地が無いときは、吹き出しを先生の真下へ出し、
       // 「個人に戻って書き足す」などの操作名を隠さない。操作群の位置は動かさない。
-      // 個人で書く工程は真下に書き込み欄があるため、欄を動かさないよう右隣のままにする。
+      // 個人で書く工程も同じにする。吹き出しは書き込み欄より上に収まり、欄の位置は動かさない。
       const characterBounds =
-        window.innerWidth >= 640 &&
-        !isPersonalNoteEntryPhase &&
-        characterHint.message
+        window.innerWidth >= 640 && characterHint.message
           ? root
               .querySelector<HTMLElement>(characterSelector)
               ?.getBoundingClientRect()
@@ -1833,7 +1831,13 @@ export function RoomBoardView({
         .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
         ?.getBoundingClientRect();
       const besideGap = 0.375 * rem;
-      // 中央のステップの部品も、同じ段にあれば右隣の余地の終わりとして扱う。
+      // 中央のステップの部品も、右隣に出した吹き出しと同じ段にあれば右隣の余地の終わりとして扱う。
+      // 部品が下の段へ回っているとき（幅 1024 の 3-1 など）は、吹き出しの右隣を塞がない。
+      const besideBubbleBottom = characterBounds
+        ? characterBounds.top +
+          0.25 * rem +
+          (characterBubble?.offsetHeight ?? characterBounds.height)
+        : 0;
       const stepBarBounds =
         stepBar && stepBar.getClientRects().length > 0
           ? stepBar.getBoundingClientRect()
@@ -1846,7 +1850,7 @@ export function RoomBoardView({
                 ? controlBounds.left - 0.5 * rem
                 : window.innerWidth - 0.75 * rem,
               stepBarBounds &&
-                stepBarBounds.top < characterBounds.bottom &&
+                stepBarBounds.top < besideBubbleBottom &&
                 stepBarBounds.left > characterBounds.left
                 ? stepBarBounds.left - 0.5 * rem
                 : Number.POSITIVE_INFINITY,
@@ -1856,15 +1860,27 @@ export function RoomBoardView({
       const besideAvailable = characterBounds
         ? besideRight - characterBounds.right - besideGap
         : Number.POSITIVE_INFINITY;
+      // 折り返すと吹き出しが縦に伸び、下の段へ回ったステップの部品にも届きうる。
+      // 折り返す幅は、段にかかわらずステップの部品の左端までに収める。
+      const wrapAvailable = characterBounds
+        ? Math.min(
+            besideRight,
+            stepBarBounds && stepBarBounds.left > characterBounds.left
+              ? stepBarBounds.left - 0.5 * rem
+              : Number.POSITIVE_INFINITY,
+          ) -
+          characterBounds.right -
+          besideGap
+        : Number.POSITIVE_INFINITY;
       const wrapsBubbleBeside =
         isWideBoard &&
         characterBubble !== null &&
         characterBubble.offsetWidth > besideAvailable &&
-        besideAvailable >= 12 * rem;
+        wrapAvailable >= 12 * rem;
       if (wrapsBubbleBeside) {
         root.style.setProperty(
           "--board-character-bubble-max-width",
-          `${Math.floor(besideAvailable)}px`,
+          `${Math.floor(wrapAvailable)}px`,
         );
       }
       root.style.setProperty(

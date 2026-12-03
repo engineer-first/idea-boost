@@ -165,6 +165,18 @@ describe("時間の打ち替え", () => {
     expect(field).toHaveValue("8");
   });
 
+  it("数字の横の「分」を押しても欄に入り、数字が選ばれる（タッチで狙いやすくする）", async () => {
+    const user = userEvent.setup();
+    const { input } = setup();
+    const field = input("1-2 課題共有") as HTMLInputElement;
+    // 「分」は入力欄と同じ枠の中の文字。枠を押すと欄に入る。
+    const target = field.parentElement;
+    expect(target).toHaveTextContent(/^分$/);
+    await user.click(target as HTMLElement);
+    expect(field).toHaveFocus();
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 1]);
+  });
+
   it("操作できない間は入力欄を止める", () => {
     render(
       <LobbyFlowGuide
