@@ -633,3 +633,30 @@ it("相関した本文保存のunknownは履歴を残し、確定acceptedだけ�
   );
   expect(result.current.undoState.disabled).toBe(true);
 });
+
+describe("AI でグループ分けの当てはめ", () => {
+  it("自分が押した当てはめは移動と同じ履歴に入り、元に戻すで逆操作を送る", () => {
+    const { result, send } = setup();
+    act(() => {
+      result.current.observeOutgoing({
+        type: "group:auto:apply",
+        operationId: "auto",
+        expectedPhaseRevision: 1,
+      });
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "auto",
+        status: "accepted",
+        receipt: receipt("auto", 0, 5),
+      });
+    });
+    expect(result.current.undoState.disabled).toBe(false);
+    act(() => result.current.undo());
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "note:move:inverse",
+        sourceOperationId: "auto",
+      }),
+    );
+  });
+});

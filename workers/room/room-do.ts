@@ -98,6 +98,11 @@ import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
 import { syncRoomAlarm } from "./alarms";
+import {
+  AutoGroupingService,
+  autoGroupingHandlers,
+  generateAutoGrouping,
+} from "./auto-grouping";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   CompletedRoomStorage,
@@ -206,6 +211,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   },
   ...decisionHandlers,
   ...groupHandlers,
+  ...autoGroupingHandlers,
   ...ideaMapHandlers,
   ...phaseHandlers,
   ...rollbackHandlers,
@@ -245,6 +251,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "note:share:status":
     case "note:move:status":
     case "note:update-content":
+    case "group:auto:apply":
       return message.operationId;
     default:
       return undefined;
@@ -253,6 +260,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
 
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
+  private readonly autoGrouping: AutoGroupingService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly broadcaster: RoomBroadcaster;
   private readonly outcomes: SharedOutcomeStorage;
@@ -302,6 +310,17 @@ export class RoomDO extends DurableObject {
         return generateReflection(env.AI, mode, input, locale);
       },
     );
+    this.autoGrouping = new AutoGroupingService({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      // AI_FEATURES=disabled の環境では付箋の本文を AI に渡さない。
+      generate: settings.aiFeatures
+        ? (request) => generateAutoGrouping(env.AI, request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+      onApplied: () =>
+        this.ctx.waitUntil(this.preserveSharedOutcome().catch(() => {})),
+    });
     // スキーマは room-do-migrations/ の版管理で管理する。
     // マイグレーション完了までイベント配信を止め、移行中のストレージに
     // 古い・新しいスキーマ前提の操作が届かないようにする。
@@ -2100,6 +2119,7 @@ export class RoomDO extends DurableObject {
         ),
       operationId,
       broadcaster: this.broadcaster,
+      autoGrouping: this.autoGrouping,
       authorizeMutation: () =>
         this.broadcaster.isAuthorized(ws) && isMember(this.sql, userId),
       refreshSnapshots: () => this.refreshSnapshots(),

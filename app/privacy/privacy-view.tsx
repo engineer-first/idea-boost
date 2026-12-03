@@ -165,10 +165,14 @@ export function PrivacyView({
         </section>
         {aiFeatures ? (
           <section className="space-y-2">
-            <h2 className="font-semibold">押したときだけAIで文を作ります</h2>
+            <h2 className="font-semibold">AIを使う場面</h2>
             <p className="leading-relaxed">
-              完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、Cloudflare,
+              課題を整理するステップ（1-3）では、似た付箋のグループを作るため、そのステップで共有した付箋の本文をCloudflare,
               Inc.（米国）のWorkers
+              AIで処理します。「AIでグループ分け」を押してすぐ並べられるよう、ステップに入ったときに先に処理します。作られたグループ名と所属は、ルームの記録として保存します。
+            </p>
+            <p className="leading-relaxed">
+              完了したルームで調査の手順や依頼文を作るボタンを押すと、決定内容・共有付箋の本文・調査の前提としてチームが入力した回答を、同じWorkers
               AIで処理します。作られた手順や依頼文は、ルームの記録として共有成果と同じ期限まで保存します。
             </p>
           </section>
@@ -176,7 +180,7 @@ export function PrivacyView({
           <section className="space-y-2">
             <h2 className="font-semibold">AIは使いません</h2>
             <p className="leading-relaxed">
-              この環境では、成果からAIで文を作る機能を止めています。決定内容や共有付箋の本文をAIで処理しません。
+              この環境では、付箋のグループ分けと成果からAIで文を作る機能を止めています。決定内容や共有付箋の本文をAIで処理しません。
             </p>
           </section>
         )}

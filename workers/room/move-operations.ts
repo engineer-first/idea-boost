@@ -1,7 +1,10 @@
 // 未確定座標はDBへ保存しない。固定集合・版・lock・receiptをDO SQLiteで所有する。
 
 import { CANVAS_COORDINATE_LIMIT } from "../../contracts/board";
-import { reorganizeGroups } from "../../contracts/grouping";
+import {
+  type PersistentGroup,
+  reorganizeGroups,
+} from "../../contracts/grouping";
 import { isPhaseStep } from "../../contracts/phase";
 import type {
   ClientMessage,
@@ -1310,3 +1313,207 @@ export const moveHandlers: MessageHandlers<
     if (changed) ctx.onSharedDragEnd?.();
   },
 };
+
+// 付箋を決まった位置へまとめて置き、分類を差し替える操作を、1回の移動として記録する。
+// 「AI でグループ分け」の当てはめに使う。receipt と逆操作の期待版を移動と同じ形で保存し、
+// 既存の note:move:inverse（移動を元に戻す）で押す前の位置と分類へ戻せるようにする。
+// 受け付けなければ理由を返し、何も変えない。
+export function placeNotesAsMove(
+  ctx: HandlerCtx,
+  operationId: string,
+  request: Record<string, unknown>,
+  placements: Map<string, { x: number; y: number }>,
+  nextGroups: () => PersistentGroup[],
+): Result {
+  const rejected = (kind: MoveFailureKind, reason: string): Result => {
+    logMoveFailure({ operation: "place", kind });
+    return {
+      type: "note:move:result",
+      operationId,
+      status: "rejected",
+      reason,
+    };
+  };
+  const phase = getPhase(ctx.sql);
+  if (!permitted(ctx) || phase.kind !== "step")
+    return rejected("not-permitted", "今はボードを操作できません。");
+  const rows: NoteRow[] = [];
+  for (const id of placements.keys()) {
+    const row = findNote(ctx.sql, id);
+    if (row?.visibility !== "shared" || row.phase !== phase.phase)
+      return rejected(
+        "note-unavailable",
+        "付箋が変わったため並べ替えられませんでした。もう一度押してください。",
+      );
+    if (hasMoveLock(ctx.sql, row.id) || ctx.broadcaster.findActiveDrag(row.id))
+      return rejected(
+        "note-locked",
+        "ほかの人が付箋を動かしているため、今は並べ替えられません。少し待ってから押してください。",
+      );
+    rows.push(row);
+  }
+  const revisions = moveRevisions(ctx.sql);
+  const groupsBefore = listGroups(ctx.sql);
+  const groupVersionsBefore = groupVersions(ctx.sql);
+  const before = rows.map(position);
+  let receipt: MoveReceipt;
+  try {
+    receipt = ctx.storage.transactionSync(() => {
+      const now = new Date().toISOString();
+      for (const row of rows) {
+        const target = placements.get(row.id);
+        if (target && (target.x !== row.x || target.y !== row.y))
+          ctx.sql.exec(
+            "UPDATE notes SET x=?2,y=?3,updated_at=?4 WHERE id=?1",
+            row.id,
+            target.x,
+            target.y,
+            now,
+          );
+      }
+      saveGroups(ctx.storage, nextGroups());
+      const after = rows.map((row) => position(requiredNote(ctx.sql, row.id)));
+      const changes = changedGroups(groupsBefore, listGroups(ctx.sql));
+      const moved = after.filter((item, index) => {
+        const previous = before[index];
+        return item.x !== previous.x || item.y !== previous.y;
+      });
+      const changed =
+        moved.length > 0 ||
+        changes.before.length > 0 ||
+        changes.after.length > 0;
+      const affectedIds = new Set([
+        ...rows.map((row) => row.id),
+        ...changes.before.flatMap((group) => group.noteIds),
+        ...changes.after.flatMap((group) => group.noteIds),
+      ]);
+      const result: MoveReceipt = {
+        operationId,
+        phaseRevision: getPhaseRevision(ctx.sql),
+        coordinateSpace: usesIdeaMapCoordinates(phase) ? "map" : "canvas",
+        before,
+        after,
+        groupsBefore: changes.before,
+        groupsAfter: changes.after,
+        groupRevisionBefore: revisions.groupRevision,
+        groupRevisionAfter: moveRevisions(ctx.sql).groupRevision,
+        mapRevision: revisions.mapRevision,
+        affected: [...affectedIds].flatMap((id) => {
+          const row = findNote(ctx.sql, id);
+          return row
+            ? [
+                {
+                  noteId: row.id,
+                  positionRevision: row.position_revision ?? 0,
+                  visibilityRevision: row.visibility_revision ?? 0,
+                },
+              ]
+            : [];
+        }),
+        changed,
+      };
+      if (changed)
+        advanceHistory(
+          ctx,
+          result.affected.map(
+            (target) =>
+              before.find((item) => item.noteId === target.noteId) ??
+              position(requiredNote(ctx.sql, target.noteId)),
+          ),
+          result,
+          groupVersionsBefore,
+        );
+      const accepted: Result = {
+        type: "note:move:result",
+        operationId,
+        status: "accepted",
+        receipt: result,
+      };
+      ctx.sql.exec(
+        "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at,result_json) VALUES (?1,?2,?3,?4,'accepted',0,?5,?6)",
+        operationId,
+        ctx.userId,
+        connectionId(ctx),
+        JSON.stringify({
+          ...request,
+          historyExpected: expectedFrom(ctx.sql, result),
+        }),
+        Date.now(),
+        JSON.stringify(accepted),
+      );
+      return result;
+    });
+  } catch {
+    return rejected(
+      "save-failed",
+      "並べ替えを保存できませんでした。もう一度押してください。",
+    );
+  }
+  if (receipt.changed) {
+    ctx.broadcaster.broadcastMoveBatch((viewerId) => ({
+      type: "notes:moved",
+      operationId,
+      notes: receipt.after.map((target) =>
+        projectNoteForViewer(
+          { viewerId, phase: getPhase(ctx.sql) },
+          toProtocolNote(
+            ctx.sql,
+            requiredNote(ctx.sql, target.noteId),
+            viewerId,
+          ),
+        ),
+      ),
+      groups: listBoardGroups(ctx.sql, viewerId, getPhase(ctx.sql)),
+      groupRevision: receipt.groupRevisionAfter,
+    }));
+    for (const target of receipt.after)
+      broadcastNoteUpdated(
+        ctx.sql,
+        ctx.broadcaster,
+        requiredNote(ctx.sql, target.noteId),
+      );
+    const afterIds = new Set(receipt.groupsAfter.map((g) => g.id));
+    for (const group of receipt.groupsBefore)
+      if (!afterIds.has(group.id))
+        ctx.broadcaster.broadcastGroup(
+          {
+            type: "group:deleted",
+            groupRevision: receipt.groupRevisionAfter,
+            groupId: group.id,
+          },
+          (viewerId) =>
+            canViewBoardGroup(ctx.sql, viewerId, group, getPhase(ctx.sql)),
+        );
+    for (const group of receipt.groupsAfter)
+      ctx.broadcaster.broadcastGroup(
+        {
+          type: "group:updated",
+          group,
+          groupRevision: receipt.groupRevisionAfter,
+        },
+        (viewerId) =>
+          canViewBoardGroup(ctx.sql, viewerId, group, getPhase(ctx.sql)),
+      );
+  }
+  const saved = readOperation(ctx.sql, operationId);
+  return saved
+    ? resultFor(ctx, saved)
+    : { type: "note:move:result", operationId, status: "accepted", receipt };
+}
+
+// 同じ操作IDの結果が既にあれば返す（押し直し・再送で二重に当てはめない）。
+export function storedMoveResult(
+  ctx: HandlerCtx,
+  operationId: string,
+): Result | null {
+  const op = readOperation(ctx.sql, operationId);
+  if (!op) return null;
+  if (op.user_id !== ctx.userId)
+    return {
+      type: "note:move:result",
+      operationId,
+      status: "rejected",
+      reason: "この操作は受け付けられません。",
+    };
+  return resultFor(ctx, op);
+}

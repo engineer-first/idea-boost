@@ -260,6 +260,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "decision:clear":
     case "group:create":
     case "group:update-name":
+    case "group:auto:apply":
     case "idea-map:resize":
       return true;
     case "reaction:send":
@@ -268,6 +269,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "presenter-follow:update":
     case "note:share:status":
     case "note:move:status":
+    case "group:auto:prepare":
     case "note:move:cancel":
     case "note:content-status":
     case "cursor:leave":
@@ -329,6 +331,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:end",
       "group:create",
       "group:update-name",
+      "group:auto:apply",
     ],
     4: [
       "note:vote",

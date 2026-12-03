@@ -437,7 +437,8 @@
     "recheckingRoomEntry": "Rechecking room entry…",
     "advanceNoticeHeld": "Someone clicked “Wait!”",
     "advanceNoticeWithdrawn": "Moving on was cancelled",
-    "advanceNoticeUnmet": "Moving on was cancelled because the step is no longer ready"
+    "advanceNoticeUnmet": "Moving on was cancelled because the step is no longer ready",
+    "autoGroupingFailed": "AI could not group the notes. Move them by hand."
   },
   "stepGuide": {
     "slides": {
@@ -1655,5 +1656,16 @@
     "message": "Would you like to share how it went?",
     "open": "Feedback",
     "dismiss": "Close prompt"
+  },
+  "autoGrouping": {
+    "label": "Group with AI",
+    "idle": "AI groups similar notes and lines them up. You can undo it.",
+    "computing": "AI is preparing the groups. Press now and they will be placed as soon as they are ready.",
+    "ready": "AI groups similar notes and lines them up. You can undo it.",
+    "failed": "AI could not group the notes last time. Press to try again.",
+    "pending": "Grouping notes…",
+    "disabled": "AI is turned off in this environment. Move the notes by hand.",
+    "limit": "This room has reached its AI limit. Move the notes by hand.",
+    "offline": "Waiting for the connection."
   }
 }

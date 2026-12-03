@@ -38,6 +38,7 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { Member } from "../logic/room-reducer";
+import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
@@ -250,6 +251,21 @@ export function RoomBoard({
       roomState.outcomePublished,
   });
   historyObserverRef.current = moveHistory.observeOutgoing;
+  const autoGrouping = useAutoGrouping({
+    send,
+    connected: connectionStatus === "open",
+    phase: roomState.phase,
+    phaseRevision: roomState.phaseRevision,
+    notes: notes.notes,
+  });
+  useEffect(() => {
+    if (autoGrouping.failure)
+      notify.error(
+        locale === "en"
+          ? notifications("autoGroupingFailed")
+          : autoGrouping.failure.message,
+      );
+  }, [autoGrouping.failure, locale, notifications]);
   useEffect(() => {
     if (notes.moveFeedback) notify.error(notes.moveFeedback.message);
   }, [notes.moveFeedback]);
@@ -464,6 +480,8 @@ export function RoomBoard({
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
+    autoGrouping.applyMessage(message);
+    if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
     const receivedAt = Date.now();
     drafts.applyMessage(message);
@@ -886,6 +904,17 @@ export function RoomBoard({
           onUndo: moveHistory.undo,
           onRedo: moveHistory.redo,
         }}
+        autoGrouping={
+          aiFeatures && autoGrouping.visible && !roomState.outcomePublished
+            ? {
+                status: autoGrouping.status,
+                reason: autoGrouping.reason,
+                pending: autoGrouping.pending,
+                connected: connectionStatus === "open",
+                onApply: autoGrouping.apply,
+              }
+            : undefined
+        }
         feedback={feedback}
         notes={boardNotes}
         exampleNotes={getPersonalNoteExamples(

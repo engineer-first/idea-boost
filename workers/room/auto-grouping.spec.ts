@@ -1,0 +1,430 @@
+import { describe, expect, it, vi } from "vitest";
+import { calculateClusters } from "../../contracts/grouping";
+import type { ServerMessage } from "../../contracts/room-protocol";
+import { runInRoomDO } from "../test-helpers";
+import {
+  AUTO_GROUPING_ATTEMPT_LIMIT,
+  type AutoGroupingGenerator,
+  type AutoGroupingRequest,
+  AutoGroupingService,
+} from "./auto-grouping";
+import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
+import { listGroups, saveGroups } from "./groups";
+import type { HandlerCtx } from "./handler-context";
+import { moveHandlers } from "./move-operations";
+import { deleteNote, findNote, insertNote, listSharedNotes } from "./notes";
+import {
+  getBoardMutationForbiddenMessage,
+  getPhaseRevision,
+  savePhase,
+} from "./phase";
+import { saveTimerState } from "./timer";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const OP = "55555555-5555-4555-8555-555555555555";
+const OP2 = "66666666-6666-4666-8666-666666666666";
+const UNDO = "77777777-7777-4777-8777-777777777777";
+const note = (n: number) =>
+  `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
+// 1・3 は移動、2・4 はお金の話。
+const CONTENTS = ["電車が混む", "昼食が高い", "バスが来ない", "教科書が高い"];
+
+type Harness = {
+  ctx: HandlerCtx;
+  responses: ServerMessage[];
+  peerMessages: Record<string, unknown>[];
+  service: AutoGroupingService;
+  generate: ReturnType<typeof vi.fn<AutoGroupingGenerator>>;
+  settle: () => Promise<void>;
+  applied: () => number;
+};
+
+function byTopic(request: AutoGroupingRequest) {
+  const transit = request.notes.filter((n) => /電車|バス|自転車/.test(n.text));
+  const money = request.notes.filter((n) => /高い/.test(n.text));
+  return {
+    groups: [
+      ...(transit.length
+        ? [{ name: "通学の移動", notes: transit.map((n) => n.n) }]
+        : []),
+      ...(money.length ? [{ name: "お金", notes: money.map((n) => n.n) }] : []),
+    ],
+  };
+}
+
+function addNote(sql: SqlStorage, n: number, content: string) {
+  insertNote(sql, {
+    id: note(n),
+    author_id: A,
+    content,
+    visibility: "shared",
+    color: "yellow",
+    font_size: 16,
+    x: 100 + n * 400,
+    y: 100 + (n % 2) * 500,
+    stack_order: n,
+    phase: 1,
+    excluded: false,
+    created_at: "2026-12-03T00:00:00.000Z",
+    updated_at: "2026-12-03T00:00:00.000Z",
+  });
+}
+
+async function setup(
+  name: string,
+  test: (h: Harness) => Promise<void>,
+  options: {
+    generate?: AutoGroupingGenerator | null;
+    contents?: string[];
+  } = {},
+) {
+  await runInRoomDO(name, async (_instance, state) => {
+    const sql = state.storage.sql;
+    sql.exec("INSERT INTO members(user_id) VALUES (?1), (?2)", A, B);
+    savePhase(sql, { kind: "step", phase: 1, step: 3 });
+    saveTimerState(sql, {
+      status: "running",
+      endsAt: Date.now() + 60_000,
+      durationMs: 60_000,
+    });
+    for (const [index, content] of (options.contents ?? CONTENTS).entries())
+      addNote(sql, index + 1, content);
+    let attachment: SocketAttachment = {
+      userId: A,
+      sessionExpiresAt: Math.floor(Date.now() / 1000) + 600,
+    };
+    const responses: ServerMessage[] = [];
+    const ws = {
+      deserializeAttachment: () => attachment,
+      serializeAttachment: (next: SocketAttachment) => {
+        attachment = next;
+      },
+      readyState: 1,
+      send: () => {},
+    } as unknown as WebSocket;
+    const peerMessages: Record<string, unknown>[] = [];
+    const peer = {
+      deserializeAttachment: () => ({
+        userId: B,
+        sessionExpiresAt: Math.floor(Date.now() / 1000) + 600,
+      }),
+      readyState: 1,
+      send: (payload: string) => peerMessages.push(JSON.parse(payload)),
+    } as unknown as WebSocket;
+    const ctx: HandlerCtx = {
+      sql,
+      storage: state.storage,
+      userId: A,
+      ws,
+      reply: (response) => responses.push(response),
+      broadcaster: new RoomBroadcaster({ getWebSockets: () => [ws, peer] }),
+      refreshSnapshots: () => {},
+    };
+    const generate = vi.fn<AutoGroupingGenerator>(async (request) =>
+      byTopic(request),
+    );
+    const pending: Promise<unknown>[] = [];
+    let appliedCount = 0;
+    const service = new AutoGroupingService({
+      storage: state.storage,
+      broadcaster: ctx.broadcaster,
+      generate: options.generate === undefined ? generate : options.generate,
+      waitUntil: (promise) => pending.push(promise),
+      onApplied: () => {
+        appliedCount += 1;
+      },
+    });
+    await test({
+      ctx,
+      responses,
+      peerMessages,
+      service,
+      generate,
+      settle: async () => {
+        while (pending.length) await pending.shift();
+      },
+      applied: () => appliedCount,
+    });
+  });
+}
+
+function apply(h: Harness, operationId = OP) {
+  h.service.apply(h.ctx, {
+    type: "group:auto:apply",
+    operationId,
+    expectedPhaseRevision: getPhaseRevision(h.ctx.sql),
+  });
+}
+
+function clustersOf(sql: SqlStorage): string[][] {
+  return calculateClusters(listSharedNotes(sql))
+    .filter((c) => c.length > 1)
+    .map((c) => [...c].sort())
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+const states = (messages: unknown[]) =>
+  messages
+    .filter((m) => (m as { type: string }).type === "group:auto:state")
+    .map((m) => (m as { status: string }).status);
+
+describe("AI でグループ分け", () => {
+  it("1-3 に来た画面の準備要求で1回だけ計算し、同じ付箋の集合では計算し直さない", () =>
+    setup("auto-group-prepare-once", async (h) => {
+      h.service.prepare(h.ctx);
+      h.service.prepare(h.ctx);
+      await h.settle();
+      h.service.prepare(h.ctx);
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(h.generate.mock.calls[0][0].notes.map((n) => n.text)).toEqual(
+        CONTENTS,
+      );
+      expect(states(h.peerMessages)).toContain("computing");
+      expect(states(h.peerMessages).at(-1)).toBe("ready");
+      expect(states(h.responses).at(-1)).toBe("ready");
+    }));
+
+  it("押すと計算済みの分け方をすぐ当てはめ、全員に同じ位置とグループ名を送る", () =>
+    setup("auto-group-apply", async (h) => {
+      h.service.prepare(h.ctx);
+      await h.settle();
+      apply(h);
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(clustersOf(h.ctx.sql)).toEqual([
+        [note(1), note(3)],
+        [note(2), note(4)],
+      ]);
+      expect(
+        listGroups(h.ctx.sql)
+          .map((g) => g.name)
+          .sort(),
+      ).toEqual(["お金", "通学の移動"]);
+      expect(h.responses.at(-1)).toMatchObject({
+        type: "note:move:result",
+        operationId: OP,
+        status: "accepted",
+        receipt: { changed: true },
+      });
+      const moved = h.peerMessages.find((m) => m.type === "notes:moved");
+      expect(moved).toMatchObject({ operationId: OP });
+      expect(moved?.groups).toHaveLength(2);
+      expect(h.applied()).toBe(1);
+    }));
+
+  it("当てはめは既存の「移動を元に戻す」で、押す前の位置とグループに戻せる", () =>
+    setup("auto-group-undo", async (h) => {
+      saveGroups(h.ctx.storage, [
+        { id: OP2, name: "手で付けた名前", noteIds: [note(1), note(2)] },
+      ]);
+      // 手で作ったグループは、付箋が近くにある間だけ枠になる。
+      h.ctx.sql.exec("UPDATE notes SET x=520,y=100 WHERE id=?1", note(2));
+      const before = listSharedNotes(h.ctx.sql).map(({ id, x, y }) => ({
+        id,
+        x,
+        y,
+      }));
+      const groupsBefore = listGroups(h.ctx.sql);
+      h.service.prepare(h.ctx);
+      await h.settle();
+      apply(h);
+      const result = h.responses.at(-1);
+      if (result?.type !== "note:move:result" || !result.receipt)
+        throw new Error("receipt がありません");
+      moveHandlers["note:move:inverse"](h.ctx, {
+        type: "note:move:inverse",
+        operationId: UNDO,
+        sourceOperationId: OP,
+        expectedTargets: result.receipt.affected,
+        expectedGroupRevision: result.receipt.groupRevisionAfter,
+      });
+      expect(h.responses.at(-1)).toMatchObject({
+        operationId: UNDO,
+        status: "accepted",
+      });
+      expect(
+        listSharedNotes(h.ctx.sql).map(({ id, x, y }) => ({ id, x, y })),
+      ).toEqual(before);
+      expect(listGroups(h.ctx.sql)).toEqual(
+        groupsBefore.map((g) => ({ ...g, updatedAt: expect.any(String) })),
+      );
+    }));
+
+  it("付箋が増えたら、押した時点で足りない付箋だけを AI に送って補う", () =>
+    setup("auto-group-delta", async (h) => {
+      h.service.prepare(h.ctx);
+      await h.settle();
+      addNote(h.ctx.sql, 5, "自転車置き場が遠い");
+      apply(h);
+      expect(h.responses.at(-1)).not.toMatchObject({ status: "accepted" });
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(2);
+      const request = h.generate.mock.calls[1][0];
+      expect(request.notes.map((n) => n.text)).toEqual(["自転車置き場が遠い"]);
+      expect([...request.existingGroups].sort()).toEqual([
+        "お金",
+        "通学の移動",
+      ]);
+      expect(h.responses.at(-1)).toMatchObject({
+        operationId: OP,
+        status: "accepted",
+      });
+      expect(clustersOf(h.ctx.sql)).toEqual([
+        [note(1), note(3), note(5)],
+        [note(2), note(4)],
+      ]);
+    }));
+
+  it("付箋が減っただけなら AI を呼ばない", () =>
+    setup("auto-group-removed", async (h) => {
+      addNote(h.ctx.sql, 5, "自転車置き場が遠い");
+      h.service.prepare(h.ctx);
+      await h.settle();
+      deleteNote(h.ctx.sql, note(5));
+      apply(h);
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+      expect(clustersOf(h.ctx.sql)).toEqual([
+        [note(1), note(3)],
+        [note(2), note(4)],
+      ]);
+    }));
+
+  it("AI が失敗したら状態で知らせ、押しても付箋を動かさず理由を返す", () =>
+    setup(
+      "auto-group-failed",
+      async (h) => {
+        const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(states(h.peerMessages).at(-1)).toBe("failed");
+        apply(h);
+        await h.settle();
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: OP,
+          status: "rejected",
+          reason: expect.stringContaining("手で"),
+        });
+        expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(
+          before,
+        );
+      },
+      {
+        generate: async () => {
+          throw new Error("AI down");
+        },
+      },
+    ));
+
+  it("AI の返事の形が違っても、知らない付箋や重複は使わない", () =>
+    setup(
+      "auto-group-invalid",
+      async (h) => {
+        h.service.prepare(h.ctx);
+        await h.settle();
+        apply(h);
+        expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+        expect(clustersOf(h.ctx.sql)).toEqual([[note(1), note(2)]]);
+        expect(listGroups(h.ctx.sql).map((g) => g.name)).toEqual([
+          "とても長いグループ名とても長いグループ名",
+        ]);
+      },
+      {
+        generate: async () => ({
+          groups: [
+            {
+              name: "とても長いグループ名とても長いグループ名です",
+              notes: [1, 2, 2, 99],
+            },
+            { name: "", notes: [1] },
+          ],
+        }),
+      },
+    ));
+
+  it("AI を止めた環境では計算せず、使えないことを返す", () =>
+    setup(
+      "auto-group-disabled",
+      async (h) => {
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(h.responses.at(-1)).toEqual({
+          type: "group:auto:state",
+          status: "unavailable",
+          reason: "disabled",
+        });
+        apply(h);
+        expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
+      },
+      { generate: null },
+    ));
+
+  it("文のある共有付箋が3枚未満なら AI を呼ばない", () =>
+    setup(
+      "auto-group-too-few",
+      async (h) => {
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(h.generate).not.toHaveBeenCalled();
+        expect(states(h.responses).at(-1)).toBe("idle");
+      },
+      { contents: ["電車が混む", "昼食が高い", " "] },
+    ));
+
+  it(`AI を呼ぶのはルームで${AUTO_GROUPING_ATTEMPT_LIMIT}回まで`, () =>
+    setup("auto-group-limit", async (h) => {
+      for (let i = 0; i < AUTO_GROUPING_ATTEMPT_LIMIT + 2; i++) {
+        addNote(h.ctx.sql, 10 + i, `電車 ${i}`);
+        h.service.prepare(h.ctx);
+        await h.settle();
+      }
+      expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT);
+      // 上限の後も、計算済みの分け方は使える。新しい付箋は1枚ずつ離して置く。
+      expect(states(h.responses).at(-1)).toBe("ready");
+      apply(h);
+      expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+    }));
+
+  it("ほかの人が付箋を掴んでいる間は当てはめない", () =>
+    setup("auto-group-locked", async (h) => {
+      h.service.prepare(h.ctx);
+      await h.settle();
+      h.ctx.sql.exec(
+        "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at) VALUES (?1,?2,'c','{}','active',?3,?4)",
+        OP2,
+        B,
+        Date.now() + 15_000,
+        Date.now(),
+      );
+      h.ctx.sql.exec(
+        "INSERT INTO note_move_locks(note_id,operation_id) VALUES (?1,?2)",
+        note(1),
+        OP2,
+      );
+      apply(h);
+      expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
+      expect(findNote(h.ctx.sql, note(2))?.x).toBe(900);
+    }));
+});
+
+describe("AI でグループ分けを受け付けるステップ", () => {
+  const message = {
+    type: "group:auto:apply" as const,
+    operationId: OP,
+    expectedPhaseRevision: 0,
+  };
+  it("1-3 だけで受け付け、ほかのステップでは断る", () => {
+    expect(
+      getBoardMutationForbiddenMessage(
+        { kind: "step", phase: 1, step: 3 },
+        message,
+      ),
+    ).toBeNull();
+    for (const phase of [
+      { kind: "step", phase: 1, step: 4 },
+      { kind: "step", phase: 3, step: 2 },
+    ] as const)
+      expect(getBoardMutationForbiddenMessage(phase, message)).not.toBeNull();
+  });
+});

@@ -23,10 +23,20 @@ it("運営が成果を読まない環境（OPERATOR_OUTCOME_ACCESS=disabled）�
   ).toBeInTheDocument();
 });
 
+it("AI を使う環境では、整理のステップで付箋の本文を先に AI で処理することも示す", () => {
+  render(<PrivacyView />);
+  expect(
+    screen.getByRole("heading", { name: "AIを使う場面" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/ステップに入ったときに先に処理します/),
+  ).toBeInTheDocument();
+});
+
 it("AI を出さない環境（AI_FEATURES=disabled）では、AI で文を作る説明の代わりに AI を使わないことを示す", () => {
   render(<PrivacyView aiFeatures={false} />);
   expect(
-    screen.queryByRole("heading", { name: "押したときだけAIで文を作ります" }),
+    screen.queryByRole("heading", { name: "AIを使う場面" }),
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole("heading", { name: "AIは使いません" }),

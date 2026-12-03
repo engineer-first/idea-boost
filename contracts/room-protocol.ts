@@ -11,6 +11,7 @@
 // - lobby: 開始前ロビー（メンバー確認・招待）。
 // - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
 import { z } from "zod";
+import { AutoGroupingStatusSchema } from "./auto-grouping";
 import {
   CANVAS_COORDINATE_LIMIT,
   IDEA_MAP_SIZE_LEVEL_RANGE,
@@ -621,6 +622,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:create"),
     group: GroupSchema,
   }),
+  // 1-3 に来た画面が送る。RoomDO が AI の分け方を1回だけ先に計算し、状態を返す。
+  z.strictObject({ type: z.literal("group:auto:prepare") }),
+  // 計算済みの分け方を当てはめる。位置とグループ名は RoomDO が決め、画面からは送らない。
+  // 結果は移動と同じ note:move:result で返し、既存の「移動を元に戻す」で戻せる。
+  z.strictObject({
+    type: z.literal("group:auto:apply"),
+    operationId: OptimisticOperationIdSchema,
+    expectedPhaseRevision: z.int().nonnegative(),
+  }),
   z.object({
     type: z.literal("group:update-name"),
     groupId: z.guid(),
@@ -1004,6 +1014,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:deleted"),
     groupRevision: z.int().nonnegative().optional(),
     groupId: z.guid(),
+  }),
+  // AI でグループ分けの準備状態。付箋の本文や分け方は含めない。
+  z.strictObject({
+    type: z.literal("group:auto:state"),
+    status: AutoGroupingStatusSchema,
+    reason: z.enum(["disabled", "limit"]).optional(),
   }),
   // 分類内容が不可視でも、共有の競合検査版は現在memberへ同期する。
   z.strictObject({
