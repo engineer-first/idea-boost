@@ -76,7 +76,7 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 | パッケージ                                      | 版    | 使う所                                                                                                                                                                                           |
 | ----------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@typescript/native`（`npm:typescript@^7.0.2`） | 7.0.2 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                                       |
-| `typescript`                                    | 5.9.3 | Compiler APIを読む部品（Storybook内部のtsconfck・MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` を実行する）、エディタのtsserverとNextのTSプラグイン |
+| `typescript`                                    | 5.9.3 | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` を実行する）、エディタのtsserverとNextのTSプラグイン |
 
 - 2つとも `tsc` という実行ファイルを持つ。`node_modules/.bin/tsc` がどちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
 - 型検査の時間（M4・Node 26.13.1、3回の中央値）：`npm run typecheck` は初回 9.9s→2.4s、2回目 5.2s→1.4s。アプリの tsconfig は初回 6.5s→1.3s。3つの tsconfig とも診断は変わらない（エラー0、故意に入れた型エラーは3つとも検出）。
