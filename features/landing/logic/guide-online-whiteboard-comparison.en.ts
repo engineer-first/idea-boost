@@ -131,7 +131,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
             ],
             [
               "Canva whiteboards",
-              "Voting with reactions",
+              "No vote-counting feature listed (reactions on sticky notes)",
               "Timer with music",
               "Not confirmed on official pages",
               "Not confirmed on official pages",
