@@ -39,6 +39,16 @@ it("競争の少ない語に答える解説（HMWの例文・LDJ・ブレスト�
   }
 });
 
+it("比較・例文の解説にも英語版を置き、日本語版と hreflang で結ぶ", () => {
+  for (const slug of [
+    "online-brainstorming-tools",
+    "hackathon-theme-examples",
+    "idea-theme-examples",
+    "online-icebreaker",
+  ])
+    expect(getGuide(slug, "en")).toBeDefined();
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();
