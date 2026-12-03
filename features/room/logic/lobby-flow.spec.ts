@@ -75,3 +75,23 @@ describe("getLobbyFlowOverview", () => {
     });
   });
 });
+
+describe("getLobbyFlowOverview の時間の変更", () => {
+  it("変えたステップの時間で、フェーズの合計と全体を数え直す", () => {
+    const base = getLobbyFlowOverview("ja");
+    for (const locale of ["ja", "en"] as const) {
+      const changed = getLobbyFlowOverview(locale, { "1-2": 8, "3-5": 1 });
+      const step = (number: string) =>
+        changed.phases
+          .flatMap((phase) => phase.steps)
+          .find((item) => item.number === number);
+      expect(step("1-2")?.minutes).toBe(8);
+      expect(step("3-5")?.minutes).toBe(1);
+      expect(step("1-1")?.minutes).toBe(3);
+      expect(changed.phases[0].minutes).toBe(base.phases[0].minutes + 2);
+      expect(changed.phases[1].minutes).toBe(base.phases[1].minutes);
+      expect(changed.phases[2].minutes).toBe(base.phases[2].minutes - 9);
+      expect(changed.totalMinutes).toBe(base.totalMinutes - 7);
+    }
+  });
+});

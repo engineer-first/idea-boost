@@ -158,7 +158,9 @@
     "phase2": "問いの整理",
     "phase3": "アイデア決定",
     "flowTitle": "全体の流れ",
-    "minuteSuffix": "分"
+    "minuteSuffix": "分",
+    "minutesLabel": "{step}の時間（分）",
+    "minutesFailed": "時間を変えられませんでした。もう一度お試しください。"
   },
   "boardHeader": {
     "votingComplete": "投票完了",

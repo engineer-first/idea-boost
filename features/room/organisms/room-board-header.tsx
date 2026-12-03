@@ -51,6 +51,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { SignOutControl } from "@/features/auth";
 import {
   buildInviteMessage,
@@ -63,7 +64,6 @@ import {
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
-import { getFacilitationGuide } from "../logic/facilitation-guide";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import {
   INITIAL_PHASE_PROGRESS,
@@ -71,6 +71,7 @@ import {
   type PhaseProgressState,
 } from "../logic/room-reducer";
 import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
+import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
 import { BoardContext } from "../molecules/board-context";
@@ -89,9 +90,7 @@ import { TimerSoundControl } from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 
-function getRecommendedTimerDurationMs(phase: RoomPhase): number {
-  return (getFacilitationGuide(phase)?.durationMinutes ?? 3) * 60_000;
-}
+const NO_STEP_MINUTES: StepMinutesMap = {};
 
 export type RoomBoardHeaderProps = {
   children?: ReactNode;
@@ -116,6 +115,8 @@ export type RoomBoardHeaderProps = {
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
+  // 待機室で変えたステップの時間。ステップに入ったときのタイマーの長さに使う。
+  stepMinutes?: StepMinutesMap;
   // ハイドレーション対策込みの「操作を止めるべきか」。判定は view の責務。
   isDisconnected: boolean;
   connectionStatus: RoomScreenConnectionStatus;
@@ -181,6 +182,7 @@ export function RoomBoardHeader({
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
+  stepMinutes = NO_STEP_MINUTES,
   isDisconnected,
   connectionStatus,
   members,
@@ -481,7 +483,7 @@ export function RoomBoardHeader({
       return;
     }
     requestedTimerStart.current = startKey;
-    onTimerStart(getRecommendedTimerDurationMs(phase));
+    onTimerStart(getStepTimerDurationMs(phase, stepMinutes));
   }, [
     guidePhaseKey,
     phase,
@@ -500,6 +502,7 @@ export function RoomBoardHeader({
     onSharingStart,
     sharingDuration,
     onTimerStart,
+    stepMinutes,
   ]);
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1230,7 +1233,7 @@ export function RoomBoardHeader({
               initialDurationMs={
                 activeSharing
                   ? sharingDuration
-                  : getRecommendedTimerDurationMs(phase)
+                  : getStepTimerDurationMs(phase, stepMinutes)
               }
               onStart={
                 activeSharing?.status === "ready"

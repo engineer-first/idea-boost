@@ -177,6 +177,34 @@
 .step > .minutes {
   grid-area: minutes;
 }
+/* 打ち替えられる数字。見た目は今の「◯分」のまま、点線の下線で押せることを示す。 */
+.minutesInput {
+  width: 2.5ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--ib-color-muted);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ib-color-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+.minutesInput:hover:not(:disabled) {
+  background: var(--ib-color-surface-muted);
+}
+.minutesInput:focus-visible,
+.minutesInput:focus {
+  border-bottom-style: solid;
+  border-bottom-color: var(--ib-color-primary);
+  background: var(--ib-color-primary-soft);
+}
+.minutesInput:disabled {
+  border-bottom-color: transparent;
+  color: var(--ib-color-muted);
+}
 
 /* 狭い幅では余白を詰める。見本のボタンは収まらなければ次の行へ送る。 */
 @container lobby-guide (max-width: 359px) {

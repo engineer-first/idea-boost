@@ -1,27 +1,110 @@
 import { useLocale, useTranslations } from "next-intl";
-import { useId } from "react";
+import { useId, useState } from "react";
+import {
+  STEP_MINUTES_MAX,
+  STEP_MINUTES_MIN,
+  type StepKey,
+  StepKeySchema,
+  type StepMinutesMap,
+} from "@/contracts/step-minutes";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
 import styles from "./lobby-flow-guide.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 // 開始待ちの画面で、始める前に「進み方」と「全体の流れ」を見せる説明パネル。
-// 操作は持たない。ステップ名・目安時間は進行の定義から出す。
+// ステップ名・目安時間は進行の定義から出す。変える操作を渡されたときだけ、
+// 「◯分」の数字をその場で打ち替えられる（新しい部品は足さない、#1683）。
 // やることの説明は並べない。文字が詰まって圧迫感が出るため（2026-12-03 オーナーの指摘）。
 
 const PHASE_MARKERS = { 1: "①", 2: "②", 3: "③" } as const;
 
 export type LobbyFlowGuideProps = {
   className?: string;
+  // 待機室で変えたステップの時間。変えていないステップは既定の時間を出す。
+  stepMinutes?: StepMinutesMap;
+  onStepMinutesChange?: (step: StepKey, minutes: number) => void;
+  stepMinutesDisabled?: boolean;
 };
 
-export function LobbyFlowGuide({ className }: LobbyFlowGuideProps) {
+function clampMinutes(value: number): number {
+  return Math.min(STEP_MINUTES_MAX, Math.max(STEP_MINUTES_MIN, value));
+}
+
+// 数字だけを打ち替える欄。押すと数字が選ばれ、Enter か欄を離れると決まる。
+// ↑↓ で 1 分ずつ、Esc で打ちかけを取り消す。空のまま離れたら元の時間に戻す。
+function MinutesInput({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  disabled: boolean;
+  onChange: (minutes: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      enterKeyHint="done"
+      autoComplete="off"
+      maxLength={2}
+      aria-label={label}
+      className={styles.minutesInput}
+      value={draft ?? String(value)}
+      disabled={disabled}
+      onFocus={(event) => {
+        setDraft(String(value));
+        event.currentTarget.select();
+      }}
+      onChange={(event) =>
+        setDraft(event.currentTarget.value.replace(/\D/g, "").slice(0, 2))
+      }
+      onBlur={() => {
+        const text = draft;
+        setDraft(null);
+        if (!text) return;
+        const next = clampMinutes(Number(text));
+        if (next !== value) onChange(next);
+      }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          setDraft(String(value));
+        } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          const base = draft ? Number(draft) : value;
+          const next = clampMinutes(base + (event.key === "ArrowUp" ? 1 : -1));
+          setDraft(String(next));
+          if (next !== value) onChange(next);
+        }
+      }}
+    />
+  );
+}
+
+export function LobbyFlowGuide({
+  className,
+  stepMinutes,
+  onStepMinutesChange,
+  stepMinutesDisabled = false,
+}: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
   const translate = t as (
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const overview = getLobbyFlowOverview(locale === "en" ? "en" : "ja");
+  const overview = getLobbyFlowOverview(
+    locale === "en" ? "en" : "ja",
+    stepMinutes,
+  );
   // 押すボタンの名前を読み上げで区切る引用符。英語表示に日本語のかぎ括弧を混ぜない。
   const [quoteOpen, quoteClose] = locale === "en" ? ["“", "”"] : ["「", "」"];
   const howToTitleId = useId();
@@ -29,8 +112,8 @@ export function LobbyFlowGuide({ className }: LobbyFlowGuideProps) {
   return (
     <section
       aria-label={t("aria")}
-      // 収まらないときは中をスクロールして読む。中に押せる部品が無いので、
-      // Safari でもキーボードで届くようパネル自体を Tab で選べるようにする。
+      // 収まらないときは中をスクロールして読む。Safari は Tab で入力欄にしか止まらず、
+      // 欄の無いところまで送れないため、パネル自体も Tab で選べるようにする。
       // biome-ignore lint/a11y/noNoninteractiveTabindex: スクロールする説明をキーボードでも読めるようにする。
       tabIndex={0}
       className={className ? `${styles.guide} ${className}` : styles.guide}
@@ -122,7 +205,23 @@ export function LobbyFlowGuide({ className }: LobbyFlowGuideProps) {
                         {step.name}
                       </span>
                       <span className={styles.minutes}>
-                        {step.minutes}
+                        {onStepMinutesChange ? (
+                          <MinutesInput
+                            label={translate("minutesLabel", {
+                              step: `${step.number} ${step.name}`,
+                            })}
+                            value={step.minutes}
+                            disabled={stepMinutesDisabled}
+                            onChange={(minutes) =>
+                              onStepMinutesChange(
+                                StepKeySchema.parse(step.number),
+                                minutes,
+                              )
+                            }
+                          />
+                        ) : (
+                          step.minutes
+                        )}
                         {t("minuteSuffix")}
                       </span>
                     </li>

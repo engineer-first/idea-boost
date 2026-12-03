@@ -19,9 +19,16 @@ const avatarControls = {
   cycle: fn(),
 };
 
+const stepMinutesControls = {
+  stepMinutes: {},
+  disabled: false,
+  change: fn(),
+};
+
 const baseArgs: RoomLobbyViewProps = {
   roomName: buildRoomNameControls(),
   avatarChange: avatarControls,
+  stepMinutes: stepMinutesControls,
   members: buildMembers(3, ME),
   currentUserId: ME,
 

@@ -196,6 +196,51 @@ test.each([
   },
 );
 
+test.each([
+  { width: 360, height: 800, touch: true },
+  { width: 1280, height: 699, touch: false },
+])(
+  "幅 $width px でも、打ち替えられる「◯分」は今の数字と同じ位置に収まり、名前に重ならない",
+  async ({ width, height, touch }) => {
+    await open("host-four", width, height, touch);
+    const fields = page
+      .getByTestId("lobby-flow-guide")
+      .getByRole("textbox", { name: /の時間（分）$/ });
+    expect(await fields.count()).toBe(14);
+    const rows = await fields.evaluateAll((elements) =>
+      elements.map((element) => {
+        const row = element.closest("li")?.getBoundingClientRect();
+        const name = element
+          .closest("li")
+          ?.querySelector("span + span")
+          ?.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return {
+          inside: !!row && box.left >= row.left && box.right <= row.right + 0.5,
+          clear: !!name && box.left >= name.right,
+          fits: element.scrollWidth <= element.clientWidth + 1,
+        };
+      }),
+    );
+    for (const row of rows)
+      expect(row).toEqual({ inside: true, clear: true, fits: true });
+    // 押すと数字が選ばれ、そのまま打ち替えられる。
+    await fields.first().click();
+    expect(
+      await fields
+        .first()
+        .evaluate(
+          (element: HTMLInputElement) =>
+            element.selectionStart === 0 &&
+            element.selectionEnd === element.value.length,
+        ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `test-results/board-layout/lobby-step-minutes-${width}.png`,
+    });
+  },
+);
+
 test("20人を5列4段で省略せず表示し、ヘッダーを除く1440×960内で顔・招待・開始を読め、顔も変更できる", async () => {
   await open("host-twenty", 1440, 960);
   const avatars = page.getByTestId("room-members").getByTestId("avatar");

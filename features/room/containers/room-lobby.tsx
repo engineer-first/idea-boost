@@ -32,6 +32,7 @@ import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { useStepMinutes } from "../logic/use-step-minutes";
 import { RoomLobbyView } from "../templates/room-lobby-view";
 
 export type RoomLobbyProps = {
@@ -114,6 +115,12 @@ export function RoomLobby({
     blocked: isStarting || isLeaving,
     send,
   });
+  const stepMinutes = useStepMinutes({
+    stepMinutes: roomState.stepMinutes,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
   const displayName = useRoomDisplayName({
     roomId,
     save: saveDisplayNameAction,
@@ -188,6 +195,7 @@ export function RoomLobby({
     if (roomName.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     if (memberRemoval.applyMessage(message)) return;
+    if (stepMinutes.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
@@ -252,6 +260,7 @@ export function RoomLobby({
       }
       displayName={displayName}
       roomName={roomName}
+      stepMinutes={stepMinutes}
       memberRemoval={memberRemoval}
       members={roomState.members}
       currentUserId={currentUserId}

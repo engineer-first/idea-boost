@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { getFacilitationGuide } from "../logic/facilitation-guide";
@@ -57,3 +59,101 @@ it.each([
     if (locale === "en") expect(guide.textContent).not.toMatch(/[「」]/);
   },
 );
+
+describe("時間の打ち替え", () => {
+  function setup(stepMinutes: StepMinutesMap = {}) {
+    const onStepMinutesChange = vi.fn();
+    const view = render(
+      <LobbyFlowGuide
+        stepMinutes={stepMinutes}
+        onStepMinutesChange={onStepMinutesChange}
+      />,
+    );
+    const input = (name: string) =>
+      screen.getByRole("textbox", { name: `${name}の時間（分）` });
+    return { onStepMinutesChange, input, ...view };
+  }
+
+  it("変えられないときは数字を文字で出し、入力欄を置かない", () => {
+    render(<LobbyFlowGuide stepMinutes={{ "1-2": 8 }} />);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByTestId("lobby-flow-guide")).toHaveTextContent(
+      "1-2 課題共有8分",
+    );
+  });
+
+  it("数字を打ち替えて Enter で決め、合計は渡された時間で数え直す", async () => {
+    const user = userEvent.setup();
+    const { onStepMinutesChange, input, rerender } = setup();
+    const field = input("1-2 課題共有");
+    expect(field).toHaveValue("6");
+    expect(field).toHaveAttribute("inputmode", "numeric");
+    await user.click(field);
+    await user.keyboard("8a{Enter}");
+    expect(onStepMinutesChange).toHaveBeenCalledWith("1-2", 8);
+    expect(field).not.toHaveFocus();
+
+    rerender(
+      <LobbyFlowGuide
+        stepMinutes={{ "1-2": 8 }}
+        onStepMinutesChange={onStepMinutesChange}
+      />,
+    );
+    expect(field).toHaveValue("8");
+    const guide = screen.getByTestId("lobby-flow-guide");
+    expect(guide).toHaveTextContent("① 課題整理28分");
+    expect(guide).toHaveTextContent("3フェーズ・約82分");
+  });
+
+  it("範囲外は 1〜30 分に収め、空のまま離れたら元の時間に戻す", async () => {
+    const user = userEvent.setup();
+    const { onStepMinutesChange, input } = setup();
+    const field = input("1-1 自分の課題（個人）");
+    await user.click(field);
+    await user.keyboard("99");
+    await user.tab();
+    expect(onStepMinutesChange).toHaveBeenLastCalledWith("1-1", 30);
+
+    await user.click(field);
+    await user.keyboard("0{Enter}");
+    expect(onStepMinutesChange).toHaveBeenLastCalledWith("1-1", 1);
+
+    onStepMinutesChange.mockClear();
+    await user.click(field);
+    await user.keyboard("{Backspace}");
+    expect(field).toHaveValue("");
+    await user.tab();
+    expect(onStepMinutesChange).not.toHaveBeenCalled();
+    expect(field).toHaveValue("3");
+  });
+
+  it("↑↓ で 1 分ずつ変え、Esc で打ちかけを取り消す", async () => {
+    const user = userEvent.setup();
+    const { onStepMinutesChange, input } = setup({ "3-5": 30 });
+    const field = input("3-5 アイデアを決定");
+    await user.click(field);
+    await user.keyboard("{ArrowDown}");
+    expect(onStepMinutesChange).toHaveBeenLastCalledWith("3-5", 29);
+    onStepMinutesChange.mockClear();
+    await user.keyboard("{ArrowUp}");
+    expect(onStepMinutesChange).not.toHaveBeenCalledWith("3-5", 31);
+
+    onStepMinutesChange.mockClear();
+    await user.keyboard("12{Escape}");
+    expect(field).toHaveValue("30");
+    await user.tab();
+    expect(onStepMinutesChange).not.toHaveBeenCalled();
+  });
+
+  it("操作できない間は入力欄を止める", () => {
+    render(
+      <LobbyFlowGuide
+        stepMinutes={{}}
+        onStepMinutesChange={vi.fn()}
+        stepMinutesDisabled
+      />,
+    );
+    for (const field of screen.getAllByRole("textbox"))
+      expect(field).toBeDisabled();
+  });
+});

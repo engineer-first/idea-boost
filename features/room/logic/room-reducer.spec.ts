@@ -15,6 +15,7 @@ import {
   applyMemberServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
+  applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
   INITIAL_ADVANCE_NOTICE,
@@ -668,4 +669,47 @@ it("顔変更通知で対象の顔IDだけを更新し、他の参加者は変�
     operationId: "operation",
   });
   expect(next).toEqual([{ ...members[0], avatarId: "face-03" }, members[1]]);
+});
+
+describe("applyStepMinutesServerMessage", () => {
+  const operationId = "33333333-3333-4333-8333-333333333333";
+  it("snapshot で変えた時間を丸ごと置き換え、欠落はすべて既定に戻す", () => {
+    const snapshot = {
+      type: "snapshot",
+      members: [],
+      notes: [],
+      phase: LOBBY,
+      phaseRevision: 0,
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 0,
+    } satisfies ServerMessage;
+    expect(
+      applyStepMinutesServerMessage(
+        { "1-1": 5 },
+        { ...snapshot, stepMinutes: { "1-2": 8 } },
+      ),
+    ).toEqual({ "1-2": 8 });
+    expect(applyStepMinutesServerMessage({ "1-1": 5 }, snapshot)).toEqual({});
+  });
+
+  it("変更の通知でサーバーの時間に置き換え、ほかのメッセージでは変えない", () => {
+    const current = { "1-1": 5 };
+    expect(
+      applyStepMinutesServerMessage(current, {
+        type: "room:step-minutes-changed",
+        stepMinutes: { "1-1": 5, "2-2": 9 },
+        operationId,
+      }),
+    ).toEqual({ "1-1": 5, "2-2": 9 });
+    expect(
+      applyStepMinutesServerMessage(current, {
+        type: "room:entry-lock-changed",
+        locked: true,
+        operationId,
+      }),
+    ).toBe(current);
+  });
 });
