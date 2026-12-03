@@ -4368,14 +4368,14 @@ describe("直前のステップへの復元", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "直前のステップに戻る" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     expect(
       socket.sent
         .map((s) => JSON.parse(s))
         .some((m) => m.type === "phase:rollback"),
     ).toBe(false);
-    fireEvent.pointerDown(screen.getByRole("button", { name: "1-5へ戻る" }));
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "決定へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     expectSent(socket, {
       type: "phase:rollback",
       expectedPhase: buildPhaseStep(1, 2),
@@ -4403,7 +4403,7 @@ describe("直前のステップへの復元", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "直前のステップに戻る" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     act(() =>
       socket.simulateServerMessage({
         type: "phase:updated",
@@ -4413,7 +4413,7 @@ describe("直前のステップへの復元", () => {
       }),
     );
     expect(
-      screen.queryByRole("button", { name: "1-5へ戻る" }),
+      screen.queryByRole("button", { name: "決定へ戻る" }),
     ).not.toBeInTheDocument();
     expect(
       socket.sent

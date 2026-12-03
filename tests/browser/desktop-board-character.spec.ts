@@ -10,7 +10,7 @@ import {
 } from "vitest";
 import { sizes } from "./viewports";
 
-// 広い画面で先生の吹き出しが右上の操作（「◯-1に戻って書き足す」など）を隠さないこと（#1310）。
+// 広い画面で先生の吹き出しが右上の操作（「個人に戻って書き足す」など）を隠さないこと（#1310）。
 // 真下へ出すときも、上部中央のステップの道筋（現在地）を隠さないこと。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;

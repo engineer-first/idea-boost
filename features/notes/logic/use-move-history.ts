@@ -20,7 +20,6 @@ export type MoveHistoryActionState = {
   reason: string;
   disabled: boolean;
 };
-const emptyReason = "戻せる移動履歴がありません。";
 const conflictReason = "ほかの人の変更があるため、この移動は戻せません。";
 export function useMoveHistory({
   send,
@@ -53,28 +52,25 @@ export function useMoveHistory({
     errorReason?: string;
   } | null>(null);
   const generation = useRef(0);
-  const reason = useRef(emptyReason);
   const options = useRef({ connected, blocked });
   options.current = { connected, blocked };
   const [, render] = useState(0);
   const refresh = useCallback(() => render((n) => n + 1), []);
-  const clear = useCallback(
-    (message = "移動以外の操作が確定したため、移動履歴を終了しました。") => {
-      // 履歴終了は送信済み逆操作の取消を意味しない。現在状態はsnapshot/batchで同期し、
-      // 遅延結果で旧cursorを復活させず、旧pendingで新しい訪問を塞がない。
-      pending.current = null;
-      entries.current = [];
-      ownMoves.current.clear();
-      boundaryRequests.current = [];
-      localBatches.current.clear();
-      localGroupRevision.current = null;
-      cursor.current = 0;
-      generation.current++;
-      reason.current = message;
-      refresh();
-    },
-    [refresh],
-  );
+  // 履歴を終えた理由（移動以外の操作・工程や接続の変化）は利用者に説明しない。
+  // 押せない見た目で足り、ツールチップの補足は要らない（2026-12-03 オーナーの指摘）。
+  const clear = useCallback(() => {
+    // 履歴終了は送信済み逆操作の取消を意味しない。現在状態はsnapshot/batchで同期し、
+    // 遅延結果で旧cursorを復活させず、旧pendingで新しい訪問を塞がない。
+    pending.current = null;
+    entries.current = [];
+    ownMoves.current.clear();
+    boundaryRequests.current = [];
+    localBatches.current.clear();
+    localGroupRevision.current = null;
+    cursor.current = 0;
+    generation.current++;
+    refresh();
+  }, [refresh]);
   const observeOutgoing = useCallback((message: ClientMessage) => {
     if (message.type === "note:move:start")
       ownMoves.current.add(message.operationId);
@@ -111,7 +107,7 @@ export function useMoveHistory({
         message.type === "outcome:published" ||
         (message.type === "decision:updated" && message.decision !== null)
       )
-        clear("工程や接続が変わったため、移動履歴を終了しました。");
+        clear();
       const boundary = boundaryRequests.current.find((request) => {
         if (message.type === "error") return false;
         if ("operationId" in request && request.operationId) {
@@ -359,14 +355,15 @@ export function useMoveHistory({
         ? "移動の結果を確認しています。"
         : blocked
           ? "操作中は移動履歴を実行できません。"
-          : (entry?.reason ?? (!entry ? reason.current : ""));
+          : (entry?.reason ?? "");
     const action = direction === "undo" ? "移動を元に戻す" : "移動をやり直す";
     return {
       label: entry
         ? `${action}（${entry.source.before.length}枚: ${entry.source.before.map((t) => notesRef.current.find((n) => n.id === t.noteId)?.content.slice(0, 20) || t.noteId).join("、")}）`
         : action,
       reason: explanation,
-      disabled: Boolean(explanation),
+      // 戻せる履歴が無いときは、理由を出さずに押せなくする。
+      disabled: Boolean(explanation) || !entry,
     };
   };
   const execute = useCallback(

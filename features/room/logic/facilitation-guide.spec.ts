@@ -134,11 +134,11 @@ describe("getFacilitationGuide", () => {
     expect(getFacilitationGuide(phase)?.completion).toContain(criterion);
   });
   it.each([1, 2] as const)(
-    "フェーズ%dの共有の詳細では、書き足しの操作名を戻り先つきで示す",
+    "フェーズ%dの共有の詳細では、書き足しの操作名を戻り先のステップ名つきで示す",
     (phaseNumber) => {
       expect(
         getFacilitationGuide(buildPhaseStep(2, phaseNumber))?.completion,
-      ).toContain(`「${phaseNumber}-1に戻って書き足す」`);
+      ).toContain("「個人に戻って書き足す」");
     },
   );
   it("ロビーではガイドを返さない", () => {

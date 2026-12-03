@@ -552,7 +552,7 @@ describe("2軸評価画面の周辺操作", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     ).toBeVisible();
     const mapSizeHud = screen.getByTestId("idea-map-size-controls-hud");
     expect(mapSizeHud).toContainElement(
@@ -4245,13 +4245,13 @@ describe("反復ワークフロー", () => {
       });
       const controls = within(screen.getByTestId("board-control-hud"));
       const addMore = controls.getByRole("button", {
-        name: `${phase}-1に戻って書き足す`,
+        name: "個人に戻って書き足す",
       });
       expect(addMore).toBeEnabled();
       fireEvent.click(addMore);
       expect(props.onRestartWriting).not.toHaveBeenCalled();
       const dialog = screen.getByRole("alertdialog", {
-        name: `全員で${phase}-1に戻って、付箋を書き足しますか？`,
+        name: "全員で「個人」に戻って、付箋を書き足しますか？",
       });
       fireEvent.click(
         within(dialog).getByRole("button", { name: "キャンセル" }),
@@ -4260,7 +4260,7 @@ describe("反復ワークフロー", () => {
       fireEvent.click(addMore);
       fireEvent.click(
         within(screen.getByRole("alertdialog")).getByRole("button", {
-          name: `${phase}-1に戻って書き足す`,
+          name: "個人に戻って書き足す",
         }),
       );
       expect(props.onRestartWriting).toHaveBeenCalledOnce();
@@ -4283,7 +4283,7 @@ describe("反復ワークフロー", () => {
       onRestartWriting: vi.fn(),
     });
     expect(
-      screen.queryByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.queryByRole("button", { name: "個人に戻って書き足す" }),
     ).toBeNull();
     rerender(
       <TestBoardView
@@ -4296,7 +4296,7 @@ describe("反復ワークフロー", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     ).toBeEnabled();
   });
 
@@ -4307,13 +4307,13 @@ describe("反復ワークフロー", () => {
       onRestartWriting: vi.fn(),
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     );
     expect(screen.getByRole("alertdialog")).toBeVisible();
     rerender(<TestBoardView {...props} connectionStatus="reconnecting" />);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     ).toBeDisabled();
     expect(props.onRestartWriting).not.toHaveBeenCalled();
   });
@@ -4325,11 +4325,11 @@ describe("反復ワークフロー", () => {
       onRestartWriting: vi.fn(),
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     );
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: /^\d-1に戻って書き足す$/,
+        name: "個人に戻って書き足す",
       }),
     );
     rerender(<TestBoardView {...props} isNextPhasePending />);
@@ -4340,7 +4340,7 @@ describe("反復ワークフロー", () => {
     expect(props.onRestartWriting).toHaveBeenCalledOnce();
     rerender(<TestBoardView {...props} isNextPhasePending={false} />);
     fireEvent.click(
-      screen.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
     );
     expect(screen.getByRole("alertdialog")).toBeVisible();
     expect(props.onRestartWriting).toHaveBeenCalledOnce();
@@ -5748,21 +5748,21 @@ it.each([1, 3] as const)(
       onRestartWriting: vi.fn(),
     });
     expect(
-      screen.getAllByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
     ).toHaveLength(1);
     const controls = within(screen.getByTestId("board-control-hud"));
     fireEvent.click(
-      controls.getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      controls.getByRole("button", { name: "個人に戻って書き足す" }),
     );
     const dialog = screen.getByRole("alertdialog", {
-      name: `全員で${phaseNumber}-1に戻って、付箋を書き足しますか？`,
+      name: "全員で「個人」に戻って、付箋を書き足しますか？",
     });
     expect(dialog).toHaveAccessibleDescription(
       "共有済みの付箋と下書きは残ります。",
     );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: /^\d-1に戻って書き足す$/,
+        name: "個人に戻って書き足す",
       }),
     );
     expect(props.onRestartWriting).toHaveBeenCalledOnce();

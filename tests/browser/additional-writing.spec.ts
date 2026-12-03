@@ -352,14 +352,14 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
     exact: true,
   });
   const addWriting = page.getByRole("button", {
-    name: /^\d-1に戻って書き足す$/,
+    name: "個人に戻って書き足す",
   });
   await nextStep.waitFor({ state: "visible" });
   expect(
     await page
       .getByTestId("board-control-hud")
       .getByRole("button", {
-        name: /^\d-1に戻って書き足す$/,
+        name: "個人に戻って書き足す",
       })
       .isVisible(),
   ).toBe(true);
@@ -376,12 +376,12 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
     .click();
   await expect.poll(viewTransform).not.toBe(initial);
   const before = await viewTransform();
-  await page.getByRole("button", { name: /^\d-1に戻って書き足す$/ }).click();
+  await page.getByRole("button", { name: "個人に戻って書き足す" }).click();
   await page
     .getByRole("alertdialog", {
-      name: "全員で1-1に戻って、付箋を書き足しますか？",
+      name: "全員で「個人」に戻って、付箋を書き足しますか？",
     })
-    .getByRole("button", { name: /^\d-1に戻って書き足す$/ })
+    .getByRole("button", { name: "個人に戻って書き足す" })
     .click();
   await expect
     .poll(() =>
@@ -484,10 +484,10 @@ test("3-3から追加執筆へ戻っても2軸マップの配置と表示倍率�
     })
     .toBe(true);
   const before = await note.boundingBox();
-  await page.getByRole("button", { name: /^\d-1に戻って書き足す$/ }).click();
+  await page.getByRole("button", { name: "個人に戻って書き足す" }).click();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: /^\d-1に戻って書き足す$/ })
+    .getByRole("button", { name: "個人に戻って書き足す" })
     .click();
   await expect
     .poll(() =>

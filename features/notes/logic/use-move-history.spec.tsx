@@ -132,8 +132,31 @@ describe("移動履歴", () => {
     accept(receipt("zero", 0, 0));
     expect(result.current.undoState.disabled).toBe(true);
     accept(receipt("move", 0, 1));
-    act(() => result.current.clear("再接続により移動履歴を終了しました。"));
+    act(() => result.current.clear());
     expect(result.current.undoState.disabled).toBe(true);
+  });
+  // 履歴が無い理由（まだ動かしていない・ステップや接続が変わった）は、押せない見た目で足りる。
+  // ツールチップに説明を足さない（2026-12-03 オーナーの指摘）。
+  it("戻せる履歴が無いときは、押せないだけで理由の説明を返さない", () => {
+    const { result, accept } = setup();
+    expect(result.current.undoState).toMatchObject({
+      disabled: true,
+      reason: "",
+    });
+    accept(receipt("move", 0, 1));
+    act(() =>
+      result.current.applyMessage({
+        type: "phase:updated",
+      } as Parameters<typeof result.current.applyMessage>[0]),
+    );
+    expect(result.current.undoState).toMatchObject({
+      disabled: true,
+      reason: "",
+    });
+    expect(result.current.redoState).toMatchObject({
+      disabled: true,
+      reason: "",
+    });
   });
 });
 

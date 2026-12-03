@@ -23,8 +23,6 @@ export type NextStepButtonProps = {
   onPress: () => void;
   // 目を向けてほしいとき（条件がそろった・自分が「まって！」で止めた後）に光らせる。
   emphasized?: boolean;
-  // 次のステップ（「1-2 共有」）。ボタンの横に小さく常に出す。
-  nextStepLabel?: string;
 };
 
 function waitingLabel(
@@ -43,7 +41,6 @@ export function NextStepButton({
   waiting,
   onPress,
   emphasized = false,
-  nextStepLabel,
 }: NextStepButtonProps) {
   const messages = useTranslations("app.boardNextPhase");
   const translate = messages as (
@@ -65,11 +62,6 @@ export function NextStepButton({
   }, [disabled]);
   return (
     <span className={styles.group}>
-      {nextStepLabel ? (
-        <span className={styles.hint} data-testid="next-step-hint">
-          {translate("nextHint", { step: nextStepLabel })}
-        </span>
-      ) : null}
       <Button
         type="button"
         className={`text-sm h-10 px-4 max-[900px]:px-2 max-[900px]:text-sm ${disabled ? styles.pending : emphasized ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`}

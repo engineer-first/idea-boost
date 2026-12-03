@@ -854,6 +854,12 @@ describe("RoomBoardHeader", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("作業画面では、テーマを付けていないルームで「テーマ未設定」を出さない", () => {
+      setup({ roomName: null });
+      expect(screen.queryByTestId("board-room-theme")).not.toBeInTheDocument();
+      expect(screen.queryByText("テーマ未設定")).not.toBeInTheDocument();
+    });
+
     it("作業画面ではルームの状態が届くまで「テーマ未設定」と出さない", () => {
       setup({ roomName: null, roomNameLoaded: false });
       expect(screen.getByTestId("board-room-theme")).not.toHaveTextContent(
@@ -1456,15 +1462,13 @@ describe("RoomBoardHeader", () => {
       expect(props.onNextPhase).not.toHaveBeenCalled();
     });
 
-    it.each([
-      [buildPhaseStep(1), "次は 1-2 共有"],
-      [buildPhaseStep(5), "次は 2-1 個人"],
-      [buildPhaseStep(3, 3), "次は 3-4 投票"],
-    ] as const)(
-      "%o では、ボタンの横に「%s」と次のステップを出す",
-      (phase, hint) => {
+    // 次のステップはステップバーで分かるので、ボタンの横に重ねて出さない（2026-12-03 オーナーの指摘）。
+    it.each([buildPhaseStep(1), buildPhaseStep(5), buildPhaseStep(3, 3)])(
+      "%o では、ボタンの横に「次は …」と次のステップを出さない",
+      (phase) => {
         setup({ phase });
-        expect(screen.getByTestId("next-step-hint")).toHaveTextContent(hint);
+        expect(screen.queryByTestId("next-step-hint")).not.toBeInTheDocument();
+        expect(screen.queryByText(/^次は/)).not.toBeInTheDocument();
       },
     );
 

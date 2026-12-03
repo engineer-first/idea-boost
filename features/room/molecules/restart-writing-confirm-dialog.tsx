@@ -35,12 +35,17 @@ export function RestartWritingConfirmDialog({
   onConfirm,
 }: RestartWritingConfirmDialogProps) {
   const t = useTranslations("app.boardRestart");
+  const locationMessages = useTranslations("app.boardLocation") as (
+    key: string,
+  ) => string;
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const waiting = requested && pending;
-  // 押す前に「全員で書くステップへ戻る」ことが分かるよう、戻り先の番号を操作名に含め、確認の決定ボタンと同じ言葉にする。
-  const actionLabel = t("action", { step: `${phaseNumber}-1` });
+  // 押す前に「全員で書くステップへ戻る」ことが分かるよう、戻り先を操作名に含め、確認の決定ボタンと同じ言葉にする。
+  // 戻り先は番号（1-1）でなく、ステップバーと同じ名前（個人）で言う。番号とステップバーの名前は結びつきにくい（2026-12-03 オーナーの指摘）。
+  const step = locationMessages(`stepNames.${phaseNumber}-1`);
+  const actionLabel = t("action", { step });
   const label = waiting ? t("switching") : actionLabel;
 
   return (
@@ -73,11 +78,9 @@ export function RestartWritingConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle
             className="text-balance"
-            aria-label={t("aria", { step: `${phaseNumber}-1` })}
+            aria-label={t("aria", { step })}
           >
-            <span className="inline-block">
-              {t("lead", { step: `${phaseNumber}-1` })}
-            </span>
+            <span className="inline-block">{t("lead", { step })}</span>
             {locale === "en" ? " " : <wbr />}
             <span className="inline-block">{t("title")}</span>
           </AlertDialogTitle>

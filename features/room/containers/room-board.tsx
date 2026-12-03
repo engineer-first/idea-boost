@@ -836,7 +836,7 @@ export function RoomBoard({
       notes.suspendNoteDrag();
     else notes.cancelNoteDrag();
     notes.clearPeerMoves();
-    moveHistory.clear(notifications("moveHistoryCleared"));
+    moveHistory.clear();
     boardInteractions.cancelCurrentNoteDrag(true);
   }, [
     boardInteractions.cancelCurrentNoteDrag,
@@ -847,7 +847,6 @@ export function RoomBoard({
     moveHistory.clear,
     drafts.setConnected,
     drafts.recoverDisconnected,
-    notifications,
   ]);
 
   return (

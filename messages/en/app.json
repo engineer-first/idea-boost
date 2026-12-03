@@ -312,8 +312,7 @@
     "decision": "Choose an option to continue",
     "votes": "Use all votes to continue",
     "votesOthers": "Waiting for all votes",
-    "next": "Next step",
-    "nextHint": "Next: {step}"
+    "next": "Next step"
   },
   "boardAdvanceNotice": {
     "aria": "Notice before moving to the next step",
@@ -430,7 +429,6 @@
     "undo": "Undo",
     "connectionLost": "Connection lost. Check candidate status after reconnecting.",
     "noteCreationUncertain": "We could not confirm whether the note was added. Checking the connection.",
-    "moveHistoryCleared": "Move history was cleared because the connection was lost.",
     "roomOperationFailed": "The room action could not be completed. Please try again.",
     "leaveFailed": "Could not leave the room. Please try again.",
     "noteCreationFailed": "Could not add the note. Please try again.",
@@ -1200,19 +1198,19 @@
     "from": "From {phase}",
     "to": "Return to {phase}",
     "cancel": "Cancel",
-    "return": "Back to {step}",
+    "return": "Back to “{step}”",
     "lobby": "Waiting to start",
     "changesEnd": "will be discarded",
     "period": "."
   },
   "boardRestart": {
-    "action": "Go back to {step} and add notes",
+    "action": "Go back to “{step}” and add notes",
     "switching": "Switching…",
-    "aria": "Move everyone back to {step} and add more notes?",
+    "aria": "Move everyone back to “{step}” and add more notes?",
     "title": "and add more notes?",
     "description": "Shared notes and drafts will be kept.",
     "cancel": "Cancel",
-    "lead": "Move everyone back to {step}"
+    "lead": "Move everyone back to “{step}”"
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
@@ -1451,7 +1449,6 @@
     "decidedQuestion": "Selected question",
     "decidedChallenge": "Selected challenge",
     "contentLabel": "{label} content",
-    "unsetTheme": "No topic set",
     "themeLabel": "Topic: "
   },
   "boardMap": {

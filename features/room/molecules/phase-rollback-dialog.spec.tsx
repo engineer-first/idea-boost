@@ -23,10 +23,10 @@ describe("PhaseRollbackDialog", () => {
     expect(screen.getByRole("alertdialog")).not.toHaveTextContent(
       "取り消します取り消します",
     );
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.getByText(/この操作は取り消せません/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
   it("最終確認のキャンセルと無効時には実行しない", () => {
@@ -42,7 +42,7 @@ describe("PhaseRollbackDialog", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "直前のステップに戻る" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "1-5へ戻る" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ戻る" }));
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     expect(onConfirm).not.toHaveBeenCalled();
     rerender(

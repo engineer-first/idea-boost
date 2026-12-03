@@ -37,8 +37,11 @@ export function PhaseRollbackDialog({
   const [open, setOpen] = useState(false);
   const [finalConfirmation, setFinalConfirmation] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const targetNumber =
-    target.kind === "step" ? `${target.phase}-${target.step}` : t("lobby");
+  // 戻り先のボタンは、番号でなくステップバーと同じ名前で言う（2026-12-03 オーナーの指摘）。
+  const targetName =
+    target.kind === "step"
+      ? phaseMessages(`stepNames.${target.phase}-${target.step}`)
+      : t("lobby");
   const phaseLabel = (value: RoomPhase) =>
     value.kind === "step"
       ? `${value.phase}-${value.step} ${phaseMessages(`fullSteps.${value.phase}-${value.step}`)}`
@@ -109,7 +112,7 @@ export function PhaseRollbackDialog({
               onClick={onConfirm}
               variant="destructive"
             >
-              {t("return", { step: targetNumber })}
+              {t("return", { step: targetName })}
             </AlertDialogAction>
           ) : (
             <Button
@@ -121,7 +124,7 @@ export function PhaseRollbackDialog({
                 cancelRef.current?.focus();
               }}
             >
-              {t("return", { step: targetNumber })}
+              {t("return", { step: targetName })}
             </Button>
           )}
         </AlertDialogFooter>
