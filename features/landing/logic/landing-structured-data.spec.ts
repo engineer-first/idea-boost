@@ -6,7 +6,7 @@ import {
   getLandingStructuredData,
   serializeStructuredData,
 } from "./landing-structured-data";
-import { TEAM_SAME_AS } from "./team-channels";
+import { TEAM_CHANNELS, TEAM_SAME_AS } from "./team-channels";
 
 type Node = Record<string, unknown> & { "@type": string };
 
@@ -100,8 +100,12 @@ it.each<AppLocale>(["ja", "en"])(
   },
 );
 
-it("Idea Boost 公式の X を Organization の sameAs に含める", () => {
-  expect(nodeOf("ja", "Organization").sameAs).toContain(
-    "https://x.com/ideaboost_dev",
+it("プロダクト公式の発信先は WebSite の sameAs に置き、運営チームの Organization には入れない", () => {
+  const product = TEAM_CHANNELS.filter((channel) => channel.of === "product");
+  expect(product.length).toBeGreaterThan(0);
+  expect(nodeOf("ja", "WebSite").sameAs).toEqual(
+    product.map((channel) => channel.url),
   );
+  for (const channel of product)
+    expect(nodeOf("ja", "Organization").sameAs).not.toContain(channel.url);
 });
