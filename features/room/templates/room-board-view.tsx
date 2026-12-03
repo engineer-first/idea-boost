@@ -1860,15 +1860,27 @@ export function RoomBoardView({
       const besideAvailable = characterBounds
         ? besideRight - characterBounds.right - besideGap
         : Number.POSITIVE_INFINITY;
+      // 折り返すと吹き出しが縦に伸び、下の段へ回ったステップの部品にも届きうる。
+      // 折り返す幅は、段にかかわらずステップの部品の左端までに収める。
+      const wrapAvailable = characterBounds
+        ? Math.min(
+            besideRight,
+            stepBarBounds && stepBarBounds.left > characterBounds.left
+              ? stepBarBounds.left - 0.5 * rem
+              : Number.POSITIVE_INFINITY,
+          ) -
+          characterBounds.right -
+          besideGap
+        : Number.POSITIVE_INFINITY;
       const wrapsBubbleBeside =
         isWideBoard &&
         characterBubble !== null &&
         characterBubble.offsetWidth > besideAvailable &&
-        besideAvailable >= 12 * rem;
+        wrapAvailable >= 12 * rem;
       if (wrapsBubbleBeside) {
         root.style.setProperty(
           "--board-character-bubble-max-width",
-          `${Math.floor(besideAvailable)}px`,
+          `${Math.floor(wrapAvailable)}px`,
         );
       }
       root.style.setProperty(
