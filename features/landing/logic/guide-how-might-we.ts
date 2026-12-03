@@ -230,5 +230,6 @@ export const howMightWeGuide: Guide = {
     "hackathon-idea",
     "design-sprint",
     "idea-theme-examples",
+    "how-might-we-examples",
   ],
 };

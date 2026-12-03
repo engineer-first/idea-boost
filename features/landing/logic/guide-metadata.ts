@@ -97,8 +97,37 @@ export function getGuideIndexMetadata(locale: AppLocale): Metadata {
   );
 }
 
+/** 手順のある解説の HowTo。画面に出している節の見出しと番号付きの手順から作る。 */
+function howToNode(
+  guide: Guide,
+  locale: AppLocale,
+  url: string,
+): Record<string, unknown> | undefined {
+  const howTo = guide.howTo;
+  if (!howTo) return undefined;
+  const section = guide.sections.find((item) => item.id === howTo.sectionId);
+  const list = section?.blocks.find(
+    (block) => block.kind === "list" && block.ordered,
+  );
+  if (!section || list?.kind !== "list") return undefined;
+  return {
+    "@type": "HowTo",
+    "@id": `${url}#howto`,
+    name: section.heading,
+    description: guide.summary,
+    inLanguage: locale,
+    ...(howTo.totalTime ? { totalTime: howTo.totalTime } : {}),
+    step: list.items.map((text, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      text,
+      url: `${url}#${section.id}`,
+    })),
+  };
+}
+
 /**
- * 解説ページを schema.org の JSON-LD で表す。記事（Article）・パンくず・よくある質問を、
+ * 解説ページを schema.org の JSON-LD で表す。記事（Article）・パンくず・よくある質問（手順のある解説は HowTo も）を、
  * 画面と同じ文言で示す。書き手と発行者は運営の Idea Boost。
  */
 export function getGuideStructuredData(
@@ -107,6 +136,7 @@ export function getGuideStructuredData(
 ): Record<string, unknown> {
   const url = guideUrl(guide.slug, locale);
   const indexUrl = guideIndexUrl(locale);
+  const howTo = howToNode(guide, locale, url);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -160,6 +190,7 @@ export function getGuideStructuredData(
           acceptedAnswer: { "@type": "Answer", text: item.answer },
         })),
       },
+      ...(howTo ? [howTo] : []),
     ],
   };
 }

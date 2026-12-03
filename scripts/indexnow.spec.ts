@@ -43,6 +43,29 @@ describe("変わった URL を選ぶ", () => {
     ).toEqual([`${ORIGIN}/guides`, `${ORIGIN}/guides/idea-voting`]);
   });
 
+  it("解説を新しく足したら、本番のサイトマップに載った新しい日本語と英語の URL を送る", () => {
+    const withNewGuide = [
+      ...SITEMAP_URLS,
+      `${ORIGIN}/guides/lightning-decision-jam`,
+      `${ORIGIN}/en/guides/lightning-decision-jam`,
+    ];
+    expect(
+      changedUrls(
+        [
+          "features/landing/logic/guide-content.ts",
+          "features/landing/logic/guide-lightning-decision-jam.ts",
+          "features/landing/logic/guide-lightning-decision-jam.en.ts",
+        ],
+        withNewGuide,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        `${ORIGIN}/guides/lightning-decision-jam`,
+        `${ORIGIN}/en/guides/lightning-decision-jam`,
+      ]),
+    );
+  });
+
   it("英語の解説の本文を変えたら、その英語の解説と英語の一覧だけを送る", () => {
     expect(
       changedUrls(

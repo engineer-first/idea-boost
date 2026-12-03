@@ -40,6 +40,15 @@ export type Guide = {
   sections: readonly GuideSection[];
   faq: readonly { question: string; answer: string }[];
   sources: readonly { label: string; url: string }[];
+  /**
+   * 手順を説明する解説だけが持つ。指した節の最初の番号付きリストを、構造化データの HowTo の手順にする。
+   * 画面に出している手順と同じ文言だけを示すため、手順の文はここに書かない。
+   */
+  howTo?: {
+    sectionId: string;
+    /** 全体にかかる時間の目安（ISO 8601 の期間。例：PT30M）。 */
+    totalTime?: string;
+  };
   /** 関連する解説の slug。 */
   related: readonly string[];
 };
