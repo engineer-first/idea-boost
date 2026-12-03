@@ -78,6 +78,7 @@ import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
+import { useWideBoard } from "../logic/use-wide-board";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
 import {
   AutoGroupButton,
@@ -1069,6 +1070,7 @@ export function RoomBoardView({
 
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
+  const isWideBoard = useWideBoard();
   // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
   const restartWritingControl =
     phase.kind === "step" && canRestartWriting(phase, sharing) ? (
@@ -1736,6 +1738,72 @@ export function RoomBoardView({
         "--board-character-bubble-max-width",
         `${22 * rem}px`,
       );
+      root.style.setProperty("--board-character-bubble-white-space", "nowrap");
+      // 広い画面（900px〜）では、中央のステップの部品を左上のヒントくんと右上の操作群の間に置く。
+      // 間に入り切らないときは操作群の下の段へ下げる（#1680 案B）。
+      const header = root.querySelector<HTMLElement>(
+        '[data-testid="board-header-row"]',
+      );
+      // 左上に決定事項のカード（2・3 フェーズ）があるときは、カードを押し下げずにヒントくんをその右隣に置く。
+      const contextReferences = root.querySelector<HTMLElement>(
+        '[data-testid="board-context-references"]',
+      );
+      const characterBesideReferences =
+        isWideBoard &&
+        contextReferences !== null &&
+        contextReferences.getClientRects().length > 0;
+      const contextColumnRight =
+        root
+          .querySelector<HTMLElement>('[data-testid="board-context-column"]')
+          ?.getBoundingClientRect().right ?? 0;
+      root.style.setProperty(
+        "--board-character-left",
+        characterBesideReferences
+          ? `${Math.ceil(contextColumnRight + 0.75 * rem)}px`
+          : "0.75rem",
+      );
+      const stepBar = root.querySelector<HTMLElement>(
+        '[data-testid="board-step-bar"]',
+      );
+      if (header && stepBar && isWideBoard) {
+        const headerBounds = header.getBoundingClientRect();
+        const hud = root
+          .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
+          ?.getBoundingClientRect();
+        const guide = root
+          .querySelector<HTMLElement>(characterSelector)
+          ?.getBoundingClientRect();
+        const gap = 0.75 * rem;
+        const barWidth = stepBar.offsetWidth;
+        const minLeft = guide ? guide.right - headerBounds.left + gap : 0;
+        const maxRight = hud
+          ? hud.left - headerBounds.left - gap
+          : headerBounds.width;
+        const centered = (headerBounds.width - barWidth) / 2;
+        const fitsTopRow = maxRight - minLeft >= barWidth;
+        const clamp = (value: number, min: number, max: number) =>
+          Math.max(min, Math.min(value, max));
+        const barTop =
+          fitsTopRow || !hud ? 0 : hud.bottom - headerBounds.top + 0.5 * rem;
+        const barLeft = clamp(
+          centered,
+          minLeft,
+          Math.max(
+            minLeft,
+            (fitsTopRow ? maxRight : headerBounds.width) - barWidth,
+          ),
+        );
+        root.style.setProperty("--board-step-bar-top", `${barTop}px`);
+        root.style.setProperty("--board-step-bar-left", `${barLeft}px`);
+        root.style.setProperty(
+          "--board-step-bar-center",
+          `${barLeft + barWidth / 2}px`,
+        );
+        root.style.setProperty(
+          "--board-step-bar-bottom",
+          `${Math.ceil(barTop + stepBar.offsetHeight + 0.5 * rem)}px`,
+        );
+      }
       // 広い画面で右隣に右上の操作群までの余地が無いときは、吹き出しを先生の真下へ出し、
       // 「個人に戻って書き足す」などの操作名を隠さない。操作群の位置は動かさない。
       // 個人で書く工程は真下に書き込み欄があるため、欄を動かさないよう右隣のままにする。
@@ -1754,28 +1822,78 @@ export function RoomBoardView({
         .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
         ?.getBoundingClientRect();
       const besideGap = 0.375 * rem;
+      // 中央のステップの部品も、同じ段にあれば右隣の余地の終わりとして扱う。
+      const stepBarBounds =
+        stepBar && stepBar.getClientRects().length > 0
+          ? stepBar.getBoundingClientRect()
+          : undefined;
       const besideRight =
         controlBounds && characterBounds
-          ? controlBounds.top < characterBounds.bottom &&
-            controlBounds.right > characterBounds.right
-            ? controlBounds.left - 0.5 * rem
-            : window.innerWidth - 0.75 * rem
+          ? Math.min(
+              controlBounds.top < characterBounds.bottom &&
+                controlBounds.right > characterBounds.right
+                ? controlBounds.left - 0.5 * rem
+                : window.innerWidth - 0.75 * rem,
+              stepBarBounds &&
+                stepBarBounds.top < characterBounds.bottom &&
+                stepBarBounds.left > characterBounds.left
+                ? stepBarBounds.left - 0.5 * rem
+                : Number.POSITIVE_INFINITY,
+            )
           : Number.POSITIVE_INFINITY;
+      // 広い画面で左上のヒントくんの右隣に少し余地があれば、真下へ回さず吹き出しを折り返して収める。
+      const besideAvailable = characterBounds
+        ? besideRight - characterBounds.right - besideGap
+        : Number.POSITIVE_INFINITY;
+      const wrapsBubbleBeside =
+        isWideBoard &&
+        characterBubble !== null &&
+        characterBubble.offsetWidth > besideAvailable &&
+        besideAvailable >= 12 * rem;
+      if (wrapsBubbleBeside) {
+        root.style.setProperty(
+          "--board-character-bubble-max-width",
+          `${Math.floor(besideAvailable)}px`,
+        );
+      }
+      root.style.setProperty(
+        "--board-character-bubble-white-space",
+        wrapsBubbleBeside ? "normal" : "nowrap",
+      );
       const placesBubbleBelow =
+        !wrapsBubbleBeside &&
         characterBounds !== undefined &&
         characterBubble !== null &&
         characterBounds.right + besideGap + characterBubble.offsetWidth >
           besideRight;
       if (placesBubbleBelow && characterBounds && characterBubble) {
+        // 広い画面で左上のヒントくんの真下に出すときは、左の列の幅に収めて中央の案内にかけない。
+        if (
+          isWideBoard &&
+          !characterBesideReferences &&
+          contextColumnRight > 0
+        ) {
+          const columnWidth = contextColumnRight - characterBounds.left;
+          if (characterBubble.offsetWidth > columnWidth) {
+            root.style.setProperty(
+              "--board-character-bubble-max-width",
+              `${Math.floor(columnWidth)}px`,
+            );
+            root.style.setProperty(
+              "--board-character-bubble-white-space",
+              "normal",
+            );
+          }
+        }
         const controlBottom =
           controlBounds &&
           controlBounds.top < characterBounds.bottom &&
           controlBounds.right > characterBounds.left
             ? controlBounds.bottom - characterBounds.top
             : 0;
-        // 上部中央のステップの道筋（現在地）も隠さないよう、横に重なるならその下へ出す。
+        // 上部中央のステップの部品（現在地）も隠さないよう、横に重なるならその下へ出す。
         const trail = root.querySelector<HTMLElement>(
-          '[data-testid="phase-step-trail"]',
+          '[data-testid="board-step-bar"]',
         );
         const trailBounds =
           trail && trail.getClientRects().length > 0
@@ -1798,6 +1916,33 @@ export function RoomBoardView({
         root.style.setProperty("--board-character-bubble-top", "0.25rem");
         root.style.setProperty("--board-character-bubble-left", "100%");
         root.style.setProperty("--board-character-bubble-gap", "0.375rem");
+      }
+      // 広い画面では左上のヒントくん（吹き出しを含む）の下から左の列（決定事項・ヒント）を始める。
+      {
+        const guide =
+          isWideBoard && !characterBesideReferences
+            ? root.querySelector<HTMLElement>(characterSelector)
+            : null;
+        const guideBounds =
+          guide && guide.getClientRects().length > 0
+            ? guide.getBoundingClientRect()
+            : undefined;
+        const bubble =
+          guideBounds && characterHint.message
+            ? root.querySelector<HTMLElement>(characterBubbleSelector)
+            : null;
+        // 登場時の拡大率にかかわらず、吹き出しのレイアウト上の下端まで空ける。
+        const bubbleBottom =
+          guideBounds && bubble
+            ? guideBounds.top + bubble.offsetTop + bubble.offsetHeight
+            : 0;
+        const headerTop = header?.getBoundingClientRect().top ?? 0;
+        root.style.setProperty(
+          "--board-context-top",
+          guideBounds
+            ? `${Math.ceil(Math.max(guideBounds.bottom, bubbleBottom) - headerTop + 0.5 * rem)}px`
+            : "0px",
+        );
       }
       if (isPersonalNoteEntryPhase) {
         const frame = root.querySelector<HTMLElement>(
@@ -1940,6 +2085,7 @@ export function RoomBoardView({
       '[data-testid="board-help-panel"]',
       characterSelector,
       characterBubbleSelector,
+      '[data-testid="board-step-bar"]',
       ...referenceSelectors,
     ]) {
       const element = root.querySelector<HTMLElement>(selector);
@@ -1957,6 +2103,8 @@ export function RoomBoardView({
     isIdeaMapWorkspaceStep,
     hmwHintNudge.hasBeenShown,
     characterHint.message,
+    // 中央のステップの部品は広い画面でだけ出るので、幅が切り替わったら測り直す。
+    isWideBoard,
   ]);
 
   const handleNoteSelect = (

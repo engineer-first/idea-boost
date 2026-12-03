@@ -364,7 +364,8 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
       .isVisible(),
   ).toBe(true);
   expect(await page.getByTestId("timer-floating").count()).toBe(0);
-  expect(await nextStep.textContent()).toContain("次のステップへ");
+  // 広い画面の次へは中央のステップの部品の矢印で、名前（aria-label）で読める（#1680）。
+  expect(await nextStep.isVisible()).toBe(true);
   expect(
     await page.getByRole("button", { name: "次の人へ", exact: true }).count(),
   ).toBe(0);

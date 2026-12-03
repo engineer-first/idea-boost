@@ -1,7 +1,8 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { type FocusEvent, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import styles from "./next-step-button.module.css";
 
@@ -23,9 +24,15 @@ export type NextStepButtonProps = {
   onPress: () => void;
   // 目を向けてほしいとき（条件がそろった・自分が「まって！」で止めた後）に光らせる。
   emphasized?: boolean;
+  /**
+   * label：文言つきのボタン（狭い画面の右上の操作欄）。
+   * arrow：中央のステップの帯の右端に置く丸い矢印。名前は文言と同じで読み上げられ、
+   * 待ちの理由は帯の下に別に出す（#1680）。
+   */
+  appearance?: "label" | "arrow";
 };
 
-function waitingLabel(
+export function nextStepWaitingLabel(
   waiting: NextStepWaiting | undefined,
   t: (key: string) => string,
 ) {
@@ -41,13 +48,16 @@ export function NextStepButton({
   waiting,
   onPress,
   emphasized = false,
+  appearance = "label",
 }: NextStepButtonProps) {
   const messages = useTranslations("app.boardNextPhase");
   const translate = messages as (
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const pendingLabel = disabled ? waitingLabel(waiting, translate) : null;
+  const pendingLabel = disabled
+    ? nextStepWaitingLabel(waiting, translate)
+    : null;
   // 予告の間など押せない間にフォーカスを失ったら、また押せるようになったとき、
   // ほかへ移っていない限りここへ戻す（自分の予告を「やめる」で止めた後、
   // ほかの人の予告が「まって！」で止まった後のどちらも）。
@@ -60,18 +70,39 @@ export function NextStepButton({
     if (active && active !== document.body) return;
     buttonRef.current?.focus({ preventScroll: true });
   }, [disabled]);
+  const stateClass = `${disabled ? styles.pending : emphasized ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`;
+  const shared = {
+    ref: buttonRef,
+    disabled,
+    "data-emphasized": (!disabled && emphasized) || undefined,
+    onClick: onPress,
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      lostFocusWhileDisabledRef.current = event.currentTarget.disabled;
+    },
+  };
+  if (appearance === "arrow") {
+    const name = pendingLabel ?? messages("next");
+    return (
+      <span className={styles.group}>
+        <Button
+          type="button"
+          size="icon"
+          className={`size-10 rounded-full ${styles.arrow} ${stateClass}`}
+          aria-label={name}
+          title={name}
+          {...shared}
+        >
+          <ArrowRight aria-hidden="true" className="size-5" />
+        </Button>
+      </span>
+    );
+  }
   return (
     <span className={styles.group}>
       <Button
         type="button"
-        className={`text-sm h-10 px-4 max-[900px]:px-2 max-[900px]:text-sm ${disabled ? styles.pending : emphasized ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`}
-        ref={buttonRef}
-        disabled={disabled}
-        data-emphasized={(!disabled && emphasized) || undefined}
-        onClick={onPress}
-        onBlur={(event) => {
-          lostFocusWhileDisabledRef.current = event.currentTarget.disabled;
-        }}
+        className={`text-sm h-10 px-4 max-[900px]:px-2 max-[900px]:text-sm ${stateClass}`}
+        {...shared}
       >
         {/* 待ちの文言は「{messages("next")}」の幅に収め、隣の操作の位置を動かさない。 */}
         <span className={styles.label}>

@@ -173,6 +173,8 @@ describe("共有する人の表示", () => {
         for (const target of targets) {
           const hud = await target.boundingBox();
           if (!hud) throw new Error("重なりを確かめる表示がない");
+          // 広い画面では左上の現在地カードを出さず、枠だけが高さ 0 で残る（#1680）。
+          if (hud.height === 0) continue;
           const overlaps =
             box.x < hud.x + hud.width &&
             box.x + box.width > hud.x &&

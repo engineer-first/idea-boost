@@ -19,6 +19,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -73,8 +74,13 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
+import { useWideBoard } from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
-import { NextStepButton } from "../molecules/next-step-button";
+import {
+  NextStepButton,
+  type NextStepWaiting,
+  nextStepWaitingLabel,
+} from "../molecules/next-step-button";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
 import { PhaseStepTrail } from "../molecules/phase-step-trail";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
@@ -211,6 +217,8 @@ export function RoomBoardHeader({
   onTimerExtend,
 }: RoomBoardHeaderProps) {
   const t = useTranslations("app.boardHeader");
+  const nextPhaseMessages = useTranslations("app.boardNextPhase");
+  const contextMessages = useTranslations("app.boardContext");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
@@ -516,6 +524,97 @@ export function RoomBoardHeader({
     progress.progressRevision > 0 &&
     !progress.connectedUserIds.includes(presenter.userId);
   // 交代の瞬間だけでなく発表中ずっと出し、誰の番かをボードを見たまま分かるようにする。
+  const isWideBoard = useWideBoard();
+  const showsNextStep =
+    phase.kind === "step" &&
+    !(isResultStep(phase) && isFinalStep) &&
+    (!activeSharing || canCompleteSharing);
+  const nextStepWaiting: NextStepWaiting | undefined = isDisconnected
+    ? { kind: "connection" }
+    : isNextPhaseBlocked && isResultStep(phase)
+      ? { kind: "decision" }
+      : votesRemaining
+        ? { kind: "votes" }
+        : !votingAllComplete
+          ? { kind: "votesOthers" }
+          : undefined;
+  // 待ちの理由。広い画面では矢印の下に小さく出す（#1680）。
+  const nextStepReason =
+    nextStepDisabled && nextStepWaiting
+      ? nextStepWaitingLabel(
+          nextStepWaiting,
+          nextPhaseMessages as (key: string) => string,
+        )
+      : null;
+  const nextStepButton = (appearance: "label" | "arrow") => (
+    <NextStepButton
+      key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
+      waiting={nextStepWaiting}
+      disabled={nextStepDisabled}
+      emphasized={nextStepEmphasized}
+      appearance={appearance}
+      onPress={onNextPhase}
+    />
+  );
+  // 広い画面の発表者の案内は中央のステップの部品の真下に置き、左の列（決定事項・ヒント・左上の
+  // ヒントくん）にかかるときは右へずらす（#1680）。案内と左の列はどちらもこの見出しが持つので、ここで測る。
+  const announcedPresenterId =
+    activeSharing?.status === "active" ? (presenter?.userId ?? null) : null;
+  useLayoutEffect(() => {
+    const header = controlsAreaRef.current?.closest<HTMLElement>(
+      '[data-testid="board-header-row"]',
+    );
+    if (!header || !isWideBoard || announcedPresenterId === null) return;
+    const place = () => {
+      const announcement = header.querySelector<HTMLElement>(
+        '[data-testid="sharing-current-presenter"]',
+      );
+      const column = header.querySelector<HTMLElement>(
+        '[data-testid="board-context-column"]',
+      );
+      const bar = header.querySelector<HTMLElement>(
+        '[data-testid="board-step-bar"]',
+      );
+      if (!announcement || !column || !bar) return;
+      const headerBounds = header.getBoundingClientRect();
+      const barBounds = bar.getBoundingClientRect();
+      const minCenter =
+        column.getBoundingClientRect().right -
+        headerBounds.left +
+        12 +
+        announcement.offsetWidth / 2;
+      // 右のマイ付箋の欄にはかけない。左右どちらにも余地が無いときは右の欄を優先して避ける。
+      const dock = header
+        .closest<HTMLElement>('[data-testid="room-board-view-root"]')
+        ?.querySelector<HTMLElement>('[data-testid="private-notes-dock"]');
+      const dockBounds =
+        dock && dock.getClientRects().length > 0
+          ? dock.getBoundingClientRect()
+          : undefined;
+      const maxCenter = dockBounds
+        ? dockBounds.left -
+          headerBounds.left -
+          12 -
+          announcement.offsetWidth / 2
+        : Number.POSITIVE_INFINITY;
+      header.style.setProperty(
+        "--board-sharing-announcement-center",
+        `${Math.min(Math.max(barBounds.left - headerBounds.left + barBounds.width / 2, minCenter), maxCenter)}px`,
+      );
+    };
+    place();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(header);
+    const bar = header.querySelector<HTMLElement>(
+      '[data-testid="board-step-bar"]',
+    );
+    if (bar) observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      header.style.removeProperty("--board-sharing-announcement-center");
+    };
+  }, [isWideBoard, announcedPresenterId]);
   const sharingAnnouncement =
     activeSharing?.status === "active" && presenter ? (
       <SharingAnnouncement
@@ -539,7 +638,7 @@ export function RoomBoardHeader({
         className={`pointer-events-none absolute inset-x-3 top-3 bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
       >
         <div
-          className="pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain max-[639px]:pointer-events-auto"
+          className="pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain max-[639px]:pointer-events-auto"
           data-testid="board-context-column"
           data-board-fit-edge="top"
         >
@@ -552,7 +651,9 @@ export function RoomBoardHeader({
               decidedHmw={decidedHmw}
               issueReference={issueReference}
               hmwReference={hmwReference}
-              roomName={roomName}
+              roomName={
+                isWideBoard && phase.kind === "step" ? undefined : roomName
+              }
               roomNameLoading={!roomNameLoaded}
               locationOnNarrowOnly={phase.kind === "step"}
               guideControl={
@@ -583,33 +684,69 @@ export function RoomBoardHeader({
           ) : null}
         </div>
 
-        {/* 今のフェーズのステップの並びは、最上段の操作の真下・中央に常に出す。
-            左右を現在地カードの右端で揃えて中央に置き、入り切らないときは左の欄に重ねず右へ寄せる。
-            狭い幅では上段が折り返すため、左上の現在地だけで示す。 */}
-        {phase.kind === "step" ? (
+        {/* 広い画面では、テーマ・ステップの帯・次への矢印を中央の 1 つの部品にまとめ、
+            押せない間の理由を帯の下に小さく出す（#1680 案B）。位置は view が左上のヒントくんと
+            右上の操作欄を避けて決める（--board-step-bar-*）。狭い画面では左上の現在地で示す。 */}
+        {phase.kind === "step" && isWideBoard ? (
           <div
-            className="pointer-events-none absolute inset-x-[var(--board-location-right,23.25rem)] top-[calc(3.5rem+0.75rem)] flex [justify-content:safe_center] max-[900px]:hidden"
+            className="pointer-events-none absolute top-[var(--board-step-bar-top,4.25rem)] left-[var(--board-step-bar-left,calc(50%-16rem))] flex flex-col items-center gap-1 max-[900px]:hidden"
+            data-testid="board-step-bar"
             data-board-fit-edge="top"
+            data-board-fit-occupy="true"
           >
-            <div data-board-fit-occupy="true">
-              <PhaseStepTrail
-                phase={phase}
-                timeUp={
-                  timer.status === "ended" &&
-                  // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
-                  (activeSharing === null ||
-                    activeSharing.status === "complete")
-                }
-                guideTriggerRef={trailGuideTriggerRef}
-                onOpenGuide={
-                  !isDisconnected &&
-                  getStepGuideReferenceSlides(guidePhaseKey).length > 0
-                    ? () =>
-                        stepGuideRef.current?.open(trailGuideTriggerRef.current)
-                    : undefined
-                }
-              />
+            <div className="board-hud pointer-events-auto flex flex-col items-stretch rounded-2xl border border-border bg-background shadow-tool">
+              {roomName !== undefined &&
+              (roomName !== null || !roomNameLoaded) ? (
+                <p
+                  data-testid="board-room-theme"
+                  title={roomName ?? undefined}
+                  aria-busy={!roomNameLoaded || undefined}
+                  className="max-w-[32rem] truncate border-b border-border px-4 pt-1.5 pb-1 text-center text-sm font-bold"
+                >
+                  {!roomNameLoaded || roomName === null ? (
+                    "\u00a0"
+                  ) : (
+                    <>
+                      <span className="sr-only">
+                        {contextMessages("themeLabel")}
+                      </span>
+                      {roomName}
+                    </>
+                  )}
+                </p>
+              ) : null}
+              <div className="flex items-center gap-1 p-1 [&_[data-testid=phase-step-trail]]:border-0 [&_[data-testid=phase-step-trail]]:shadow-none">
+                <PhaseStepTrail
+                  phase={phase}
+                  timeUp={
+                    timer.status === "ended" &&
+                    // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
+                    (activeSharing === null ||
+                      activeSharing.status === "complete")
+                  }
+                  guideTriggerRef={trailGuideTriggerRef}
+                  onOpenGuide={
+                    !isDisconnected &&
+                    getStepGuideReferenceSlides(guidePhaseKey).length > 0
+                      ? () =>
+                          stepGuideRef.current?.open(
+                            trailGuideTriggerRef.current,
+                          )
+                      : undefined
+                  }
+                />
+                {showsNextStep ? nextStepButton("arrow") : null}
+              </div>
             </div>
+            {showsNextStep && nextStepReason ? (
+              <p
+                data-testid="next-step-reason"
+                aria-hidden="true"
+                className="board-hud rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground"
+              >
+                {nextStepReason}
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -932,25 +1069,8 @@ export function RoomBoardHeader({
                   </AlertDialogContent>
                 </AlertDialog>
               )
-            ) : phase.kind === "step" &&
-              (!activeSharing || canCompleteSharing) ? (
-              <NextStepButton
-                key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
-                waiting={
-                  isDisconnected
-                    ? { kind: "connection" }
-                    : isNextPhaseBlocked && isResultStep(phase)
-                      ? { kind: "decision" }
-                      : votesRemaining
-                        ? { kind: "votes" }
-                        : !votingAllComplete
-                          ? { kind: "votesOthers" }
-                          : undefined
-                }
-                disabled={nextStepDisabled}
-                emphasized={nextStepEmphasized}
-                onPress={onNextPhase}
-              />
+            ) : showsNextStep && !isWideBoard ? (
+              nextStepButton("label")
             ) : null}
 
             <Popover open={roomMenuOpen} onOpenChange={setRoomMenuOpen}>
