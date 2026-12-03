@@ -39,6 +39,16 @@ it("競争の少ない語に答える解説（HMWの例文・LDJ・ブレスト�
   }
 });
 
+it("比較・例文の解説にも英語版を置き、日本語版と hreflang で結ぶ", () => {
+  for (const slug of [
+    "online-brainstorming-tools",
+    "hackathon-theme-examples",
+    "idea-theme-examples",
+    "online-icebreaker",
+  ])
+    expect(getGuide(slug, "en")).toBeDefined();
+});
+
 it("競争の少ない語に答える解説（クレイジー8・1日のデザインスプリント・KJ法のオンライン）を日本語と英語で公開する", () => {
   for (const slug of [
     "crazy-8s",
