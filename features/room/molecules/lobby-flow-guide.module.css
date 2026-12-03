@@ -195,6 +195,19 @@
   text-align: right;
   outline: none;
 }
+/* 押す先は「◯分」の全体にし、タッチでも狙える 24px 角を下回らないようにする（WCAG 2.5.8）。
+   行の高さ（24px）と並びは変えない。 */
+.minutesTarget {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 24px;
+  min-height: 24px;
+  cursor: text;
+}
+.minutesTarget:has(:disabled) {
+  cursor: default;
+}
 .minutesInput[data-digits="2"] {
   width: calc(2ch + 2px);
 }

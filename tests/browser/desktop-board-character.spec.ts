@@ -119,6 +119,11 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
         const bubbleBox = await box("board-character-bubble");
         const workspace = await box("private-notes-toolbar");
         expect(overlaps(bubbleBox, workspace)).toBe(false);
+        // 上部中央のステップの道筋（「①課題」など）にもかけない。iPad 縦では道筋を出さない。
+        if (width >= 1024) {
+          const trail = await box("phase-step-trail");
+          expect(overlaps(bubbleBox, trail)).toBe(false);
+        }
       },
     );
   },

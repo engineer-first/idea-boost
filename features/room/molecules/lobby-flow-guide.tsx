@@ -34,11 +34,13 @@ function clampMinutes(value: number): number {
 // ↑↓ で 1 分ずつ、Esc で打ちかけを取り消す。空のまま離れたら元の時間に戻す。
 // 打ち始めるまでは届いた時間を出し続け、押しただけで離れてもほかの人の変更を戻さない。
 function MinutesInput({
+  id,
   label,
   value,
   disabled,
   onChange,
 }: {
+  id: string;
   label: string;
   value: number;
   disabled: boolean;
@@ -47,6 +49,7 @@ function MinutesInput({
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
+      id={id}
       type="text"
       inputMode="numeric"
       enterKeyHint="done"
@@ -113,6 +116,7 @@ export function LobbyFlowGuide({
   const [quoteOpen, quoteClose] = locale === "en" ? ["“", "”"] : ["「", "」"];
   const howToTitleId = useId();
   const flowTitleId = useId();
+  const minutesIdPrefix = useId();
   return (
     <section
       aria-label={t("aria")}
@@ -208,9 +212,14 @@ export function LobbyFlowGuide({
                         <span className={styles.number}>{step.number}</span>{" "}
                         {step.name}
                       </span>
-                      <span className={styles.minutes}>
-                        {onStepMinutesChange ? (
+                      {onStepMinutesChange ? (
+                        // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
+                        <label
+                          htmlFor={`${minutesIdPrefix}-${step.number}`}
+                          className={`${styles.minutes} ${styles.minutesTarget}`}
+                        >
                           <MinutesInput
+                            id={`${minutesIdPrefix}-${step.number}`}
                             label={translate("minutesLabel", {
                               step: `${step.number} ${step.name}`,
                             })}
@@ -223,11 +232,14 @@ export function LobbyFlowGuide({
                               )
                             }
                           />
-                        ) : (
-                          step.minutes
-                        )}
-                        {t("minuteSuffix")}
-                      </span>
+                          {t("minuteSuffix")}
+                        </label>
+                      ) : (
+                        <span className={styles.minutes}>
+                          {step.minutes}
+                          {t("minuteSuffix")}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
