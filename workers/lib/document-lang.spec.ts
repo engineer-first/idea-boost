@@ -32,6 +32,22 @@ describe("withDocumentLang", () => {
     expect(request.headers.has(DOCUMENT_LANG_HEADER)).toBe(false);
   });
 
+  it("公開ページに偽の値を送っても、パスから決めた値で置き換える", () => {
+    const request = withDocumentLang(
+      new Request("https://ideaboost.dev/en", {
+        headers: { [DOCUMENT_LANG_HEADER]: "ja" },
+      }),
+    );
+    expect(request.headers.get(DOCUMENT_LANG_HEADER)).toBe("en");
+  });
+
+  it("HEAD にも付ける", () => {
+    const request = withDocumentLang(
+      new Request("https://ideaboost.dev/guides", { method: "HEAD" }),
+    );
+    expect(request.headers.get(DOCUMENT_LANG_HEADER)).toBe("ja");
+  });
+
   it("GET・HEAD 以外は本文ごとそのまま渡す", async () => {
     const original = new Request("https://ideaboost.dev/en", {
       method: "POST",

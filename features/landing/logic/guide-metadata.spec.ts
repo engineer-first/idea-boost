@@ -1,5 +1,4 @@
 // 解説ページを検索に出し、検索エンジンと AI が記事として読めるようにする。
-
 import { expect, it } from "vitest";
 import { GUIDES, getGuide } from "./guide-content";
 import {

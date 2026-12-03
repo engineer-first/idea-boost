@@ -1,5 +1,7 @@
 // 公開ページの <html lang> を URL の言語に揃えるため、アプリの Worker が Next.js へ
-// 文書の言語をヘッダーで渡す。利用者が送ってきた同名のヘッダーは捨てる。
+// 文書の言語をヘッダーで渡す。GET・HEAD では利用者が送ってきた同名のヘッダーを捨てる。
+// それ以外（Server Action の POST など）は本文に触れないようそのまま渡す。値は ja / en に限るので、
+// 偽っても変わるのは送った本人の画面の lang だけ。
 import {
   DOCUMENT_LANG_HEADER,
   documentLangForPath,

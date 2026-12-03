@@ -1,6 +1,7 @@
 // @vitest-environment node
 // 検索に出す LP と解説ページをサイトマップに載せる（#993・#1041）。
 import { expect, it } from "vitest";
+import { documentLangForPath } from "@/contracts/document-lang";
 import sitemap from "./sitemap";
 
 it("トップの URL を、Next.js が出す canonical・hreflang と同じ末尾 / なしの形で載せる", () => {
@@ -68,4 +69,13 @@ it("セキュリティとデータの扱いを載せる", () => {
   expect(sitemap().map((entry) => entry.url)).toContain(
     "https://ideaboost.dev/security",
   );
+});
+
+it("載せるページはどれも、URL から文書の言語（html lang）が決まる", () => {
+  for (const { url } of sitemap()) {
+    const path = new URL(url).pathname;
+    expect(documentLangForPath(path), path).toBe(
+      path === "/en" || path.startsWith("/en/") ? "en" : "ja",
+    );
+  }
 });
