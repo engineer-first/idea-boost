@@ -9,7 +9,7 @@ export const brainstormingToolsGuideEn: Guide = {
   heading:
     "Free online brainstorming tools for teams compared: FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost",
   description:
-    "Free online brainstorming tools compared: what FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost give you for free, paid prices, voting and timers.",
+    "Free online brainstorming tools compared: FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost: free plans, paid prices, voting and timers.",
   summary: `The main free online brainstorming tools for teams are FigJam, Miro, Mural, Canva's whiteboard, Excalidraw, and Idea Boost. Pick FigJam or Miro to sketch freely and move on to designs or plans, Mural for facilitated workshops with voting and timers on the free plan, Canva to turn ideas into slides, Excalidraw for quick hand-drawn diagrams, and Idea Boost to go from problems to one team idea without a facilitator. Prices and features were checked on each vendor's official US website on ${CHECKED_ON}.`,
   keywords: [
     "free online brainstorming tools",
@@ -57,7 +57,7 @@ export const brainstormingToolsGuideEn: Guide = {
             [
               "FigJam",
               "Starter plan: co-edit up to 3 files (across Figma) with unlimited collaborators",
-              "$3/month per Collab seat (Professional plan)",
+              "$3/month per Collab seat (Professional plan; the price shown with annual billing selected)",
             ],
             [
               "Miro",
@@ -77,7 +77,7 @@ export const brainstormingToolsGuideEn: Guide = {
             [
               "Excalidraw",
               "Free forever on excalidraw.com, unlimited collaborators; the code is open source (MIT)",
-              "$6/month per user (Excalidraw+)",
+              "$6/month per user billed annually, or $7 billed monthly (Excalidraw+)",
             ],
             ["Idea Boost", "Currently free", "No paid plan at the moment"],
           ],
@@ -90,7 +90,7 @@ export const brainstormingToolsGuideEn: Guide = {
             [
               "FigJam",
               "Sticky notes, shapes, and templates; easy to move into UI design in Figma",
-              "Has voting and a shared timer (check the pricing page for which plans include them)",
+              "Shared timer on all plans, including the free Starter plan; voting on Professional and above",
             ],
             [
               "Miro",

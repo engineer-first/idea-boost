@@ -8,7 +8,7 @@ export const hackathonThemeExamplesGuideEn: Guide = {
   description:
     "50 hackathon theme ideas for student, internal, social-good, AI, and beginner hackathons, plus how to scope a theme and turn it into one team idea.",
   summary:
-    "A good hackathon theme names whose problem and which situation to work on, without dictating what to build. Themes like “make school life easier,” “disaster preparedness in our town,” or “use generative AI to remove one hour of busywork” give every team room for different answers. Once the theme is set, each team lists problems within it, rewrites one as a “How might we…?” question, and only then brainstorms solutions.",
+    "A good hackathon theme says whose problem to solve and in what situation, without dictating what to build. Themes like “make school life easier,” “disaster preparedness in our town,” or “use generative AI to remove one hour of busywork” give every team room for different answers. Once the theme is set, each team lists problems within it, rewrites one as a “How might we…?” question, and only then brainstorms solutions.",
   keywords: [
     "hackathon theme ideas",
     "hackathon themes for students",

@@ -52,7 +52,7 @@ export const onlineIcebreakerGuideEn: Guide = {
             ],
             [
               "Regular team meetings",
-              "Good & New, mood as a weather forecast",
+              "Good news check-in, mood as a weather forecast",
               "The same activity every week",
             ],
             [
@@ -84,7 +84,7 @@ export const onlineIcebreakerGuideEn: Guide = {
               "20 sec each",
             ],
             [
-              "Good & New",
+              "Good news check-in (Good & New)",
               "Share one good or new thing from the last 24 hours",
               "30 sec each",
             ],
@@ -217,7 +217,7 @@ export const onlineIcebreakerGuideEn: Guide = {
           kind: "list",
           items: [
             "What did you want to be when you were a kid?",
-            "What do you always end up buying at the convenience store?",
+            "What's your go-to snack?",
             "What's a video or show you enjoyed recently?",
             "Where would you most like to travel right now?",
             "Coffee or tea in the morning?",
