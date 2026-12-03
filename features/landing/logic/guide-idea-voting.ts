@@ -161,5 +161,6 @@ export const ideaVotingGuide: Guide = {
     "how-might-we",
     "hackathon-idea",
     "lightning-decision-jam",
+    "idea-evaluation",
   ],
 };

@@ -17,6 +17,8 @@ import { howMightWeGuide } from "./guide-how-might-we";
 import { howMightWeGuideEn } from "./guide-how-might-we.en";
 import { howMightWeExamplesGuide } from "./guide-how-might-we-examples";
 import { howMightWeExamplesGuideEn } from "./guide-how-might-we-examples.en";
+import { ideaEvaluationGuide } from "./guide-idea-evaluation";
+import { ideaEvaluationGuideEn } from "./guide-idea-evaluation.en";
 import { ideaThemeExamplesGuide } from "./guide-idea-theme-examples";
 import { ideaThemeExamplesGuideEn } from "./guide-idea-theme-examples.en";
 import { ideaVotingGuide } from "./guide-idea-voting";
@@ -29,6 +31,8 @@ import { brainstormingToolsGuide } from "./guide-online-brainstorming-tools";
 import { brainstormingToolsGuideEn } from "./guide-online-brainstorming-tools.en";
 import { onlineIcebreakerGuide } from "./guide-online-icebreaker";
 import { onlineIcebreakerGuideEn } from "./guide-online-icebreaker.en";
+import { onlineWhiteboardComparisonGuide } from "./guide-online-whiteboard-comparison";
+import { onlineWhiteboardComparisonGuideEn } from "./guide-online-whiteboard-comparison.en";
 import type { Guide } from "./guide-types";
 
 /** 公開している解説ページ。一覧・サイトマップ・llms.txt はこの順に並べる。 */
@@ -48,6 +52,8 @@ export const GUIDES: readonly Guide[] = [
   crazy8sGuide,
   designSprintOneDayGuide,
   kjMethodOnlineGuide,
+  ideaEvaluationGuide,
+  onlineWhiteboardComparisonGuide,
 ];
 
 /**
@@ -70,6 +76,8 @@ export const EN_GUIDES: readonly Guide[] = [
   hackathonThemeExamplesGuideEn,
   ideaThemeExamplesGuideEn,
   onlineIcebreakerGuideEn,
+  ideaEvaluationGuideEn,
+  onlineWhiteboardComparisonGuideEn,
 ];
 
 export function getGuides(locale: AppLocale): readonly Guide[] {
