@@ -8,7 +8,7 @@ const meta = {
   args: {
     id: "room-name",
     label: "テーマ（任意）",
-    placeholder: "例：アプリをもっと使ってもらうには",
+    placeholder: "例：僕たちのアプリにAI機能を組み込むには",
   },
   decorators: [
     (Story) => (
