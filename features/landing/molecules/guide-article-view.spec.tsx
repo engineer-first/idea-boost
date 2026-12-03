@@ -67,3 +67,17 @@ it("狭い幅で横にスクロールする表の枠に、キーボードで入�
     expect(within(region).getByRole("table")).toBeInTheDocument();
   }
 });
+
+it("英語の解説では、表の枠の名前を英語で付ける", () => {
+  const english = getGuide("hackathon-idea", "en");
+  if (!english) throw new Error("英語の hackathon-idea がない");
+  render(<GuideArticleView guide={english} locale="en" />);
+  const table = english.sections
+    .flatMap((section) => section.blocks)
+    .find((block) => block.kind === "table");
+  if (table?.kind !== "table")
+    throw new Error("英語の hackathon-idea に表がない");
+  expect(
+    screen.getByRole("region", { name: `${table.caption} table` }),
+  ).toHaveAttribute("tabindex", "0");
+});
