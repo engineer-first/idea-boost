@@ -57,7 +57,7 @@
       "automerge": false
     },
     {
-      "description": "TypeScript 6/7はStorybook内部のtsconfckのpeer条件とCompiler API依存の確認 (#738) が済むまでPRを作らない。#738を閉じたらこのルールを外す",
+      "description": "typescriptのメジャー更新は、TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインが7で動くまでPRを作らない（docs/development/dependencies.md「TypeScript 7の併用」の撤去条件）。撤去条件を満たしたらこのルールを外す",
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,

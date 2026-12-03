@@ -73,17 +73,17 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 
 型検査（`npm run typecheck`）はTypeScript 7（Go製のネイティブ版）で回し、Compiler APIを読む部品にはTypeScript 6を渡す（#738）。TypeScript 7はJSのCompiler APIを持たないため、[公式の併用方法](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)どおり2つを分ける。2026-11-28に型検査だけを7へ移し、2026-12-04に `typescript` を5.9.3から6系へ上げた。
 
-| パッケージ                                           | 版                                                    | 使う所                                                                                                                                                                            |
-| ---------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@typescript/native`（`npm:typescript@^7.0.2`）      | 7.0.2                                                 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                        |
-| `typescript`（`npm:@typescript/typescript6@^6.0.2`） | 6.0.2（中身は `@typescript/old` の typescript 6.0.3） | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` か `tsc6` を実行する）、エディタのtsserverとNextのTSプラグイン |
+| パッケージ                                           | 版                                                    | 使う所                                                                                                                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@typescript/native`（`npm:typescript@^7.0.2`）      | 7.0.2                                                 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                                                 |
+| `typescript`（`npm:@typescript/typescript6@^6.0.2`） | 6.0.2（中身は `@typescript/old` の typescript 6.0.3） | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` か `tsc6` を実行する）、エディタのtsserver（`@typescript/old/lib`）とNextのTSプラグイン |
 
 - 実行ファイルの名前が違う。`@typescript/typescript6` の実行ファイルは `tsc6` で、`node_modules/.bin/tsc` は内側の `@typescript/old`（6.0.3）を指す。どちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
 - 型検査の時間（M4・Node 26.13.1、3回の中央値）：`npm run typecheck` は初回 9.9s→2.4s、2回目 5.2s→1.4s。アプリの tsconfig は初回 6.5s→1.3s。3つの tsconfig とも診断は変わらない（エラー0、故意に入れた型エラーは3つとも検出）。6系へ上げた後も `npm run typecheck` は7.0.2のままで、時間は変わらない。
 - `next build` の型検査（`npm run build:cf` の「Running TypeScript」、各1回）：5.9.3 は 7.7s、6.0.3 は 8.3s。
 - Storybookのdocgen（`storybook-static/services/core/docgen/`）は5.9.3と6.0.3で同じ出力になる（169件のうち props あり160件）。
-- エディタはNextのTSプラグインが動く6系のtsserverを使う。TypeScript 7の言語サーバーはプラグインに対応していない。
-- 撤去条件：TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインがそれで動いたら、`typescript` を7へ上げて `@typescript/native` を外す。Renovateが `typescript` を直接7へ上げるPRは、それまでマージしない（#1698はこの理由で閉じた）。
+- エディタはNextのTSプラグインが動く6系のtsserverを使う。`@typescript/typescript6` は `tsserver.js` を持たないため、`.vscode/settings.json` の `typescript.tsdk` で中身の `node_modules/@typescript/old/lib` を指す。TypeScript 7の言語サーバーはプラグインに対応していない。
+- 撤去条件：TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインがそれで動いたら、`typescript` を7へ上げて `@typescript/native` を外す。それまで `renovate.json` の `typescript` のメジャー更新は承認制にしておき、Renovateが直接7へ上げるPRはマージしない（#1698はこの理由で閉じた）。
 
 ## Miniflareの版
 
