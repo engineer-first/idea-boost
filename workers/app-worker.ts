@@ -12,9 +12,12 @@
 import nextHandler from "../.open-next/worker.js";
 import { withDocumentLang } from "./lib/document-lang";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
+import { servePublicPage } from "./lib/public-page-cache";
 
 type AppWorkerEnv = {
   API_WORKER: { fetch: typeof fetch };
+  /** デプロイの版。公開ページのキャッシュのキーに入れ、デプロイで入れ替える。 */
+  CF_VERSION_METADATA?: { id: string };
 };
 
 export default {
@@ -30,6 +33,13 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return env.API_WORKER.fetch(request);
     }
-    return nextHandler.fetch(withDocumentLang(request), env, ctx);
+    // ログインしていない閲覧者の公開ページだけ、CDN のキャッシュから返す。
+    // 文書の言語（html lang）はパスで決まるので、キャッシュのキーに入れなくてよい。
+    return servePublicPage(
+      request,
+      env.CF_VERSION_METADATA?.id,
+      ctx,
+      (forwarded) => nextHandler.fetch(withDocumentLang(forwarded), env, ctx),
+    );
   },
 };
