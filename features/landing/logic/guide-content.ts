@@ -98,6 +98,7 @@ export const GUIDE_UI = {
     sources: "出典",
     published: "公開",
     modified: "更新",
+    author: "書き手",
     start: {
       heading: "この進め方を、Idea Boostで試す",
       description:
@@ -114,6 +115,7 @@ export const GUIDE_UI = {
     sources: "Sources",
     published: "Published",
     modified: "Updated",
+    author: "Written by",
     start: {
       heading: "Try this process in Idea Boost",
       description:

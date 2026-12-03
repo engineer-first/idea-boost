@@ -43,3 +43,5 @@ export const ReturningMember: Story = {
     entry: getLandingEntry(true, "/shared-outcomes?status=confirmed"),
   },
 };
+/** /about：背景の節のあとに、つくっている人の紹介が入る。 */
+export const About: Story = { args: { showAuthor: true } };

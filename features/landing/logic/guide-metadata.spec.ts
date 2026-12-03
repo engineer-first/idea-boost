@@ -145,3 +145,32 @@ it("手順を持たない解説には HowTo を出さない", () => {
   >[];
   expect(graph.some((node) => node["@type"] === "HowTo")).toBe(false);
 });
+
+it.each([
+  ["ja", "じゅん", "Idea Boost 開発・運営（エンジニアファースト）"],
+  ["en", "Jun", "Developer and operator of Idea Boost (Engineer First)"],
+] as const)(
+  "%s の解説の書き手を、運営チームに属する人（Person）として示す",
+  (locale, name, jobTitle) => {
+    const article = getGuide("hackathon-idea", locale);
+    if (!article) throw new Error("hackathon-idea がない");
+    const graph = getGuideStructuredData(article, locale)["@graph"] as Record<
+      string,
+      unknown
+    >[];
+    const byType = (type: string) =>
+      graph.find((node) => node["@type"] === type);
+    const person = byType("Person");
+    expect(person).toMatchObject({
+      name,
+      jobTitle,
+      url: "https://x.com/junhat6",
+      sameAs: ["https://x.com/junhat6", "https://github.com/junhat6"],
+      worksFor: { "@id": "https://ideaboost.dev/#organization" },
+    });
+    expect(byType("Article")).toMatchObject({
+      author: { "@id": person?.["@id"] },
+      publisher: { "@id": "https://ideaboost.dev/#organization" },
+    });
+  },
+);

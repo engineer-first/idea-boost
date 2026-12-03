@@ -12,6 +12,7 @@ import { getLandingEntry } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
+import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
 import { GuidePage } from "./guide-page";
 
 function GuideBlockView({ block }: { block: GuideBlock }) {
@@ -100,6 +101,7 @@ export function GuideArticleView({
   locale: AppLocale;
 }) {
   const ui = GUIDE_UI[locale];
+  const author = GUIDE_AUTHOR[locale];
   const other: AppLocale = locale === "ja" ? "en" : "ja";
   const entry = getLandingEntry(false, undefined, locale);
   const related = guide.related
@@ -146,6 +148,20 @@ export function GuideArticleView({
           <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
             {guide.heading}
           </h1>
+          <p className="text-sm leading-6 text-[var(--lp-body)]">
+            {ui.author}
+            {locale === "ja" ? "：" : " "}
+            <a
+              href={GUIDE_AUTHOR_URL}
+              target="_blank"
+              rel="noopener author"
+              className="font-medium text-[var(--lp-ink)] underline underline-offset-4 hover:text-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]"
+            >
+              {author.name}
+            </a>
+            {" — "}
+            {author.bio}
+          </p>
           <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
             {guide.summary}
           </p>

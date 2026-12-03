@@ -21,6 +21,7 @@ export default async function AboutPage({ searchParams }: AboutPageProps) {
       locale="ja"
       browserLocale={await getBrowserLocale()}
       isLoggedIn={isLoggedIn}
+      showAuthor
       entry={getLandingEntry(
         isLoggedIn,
         typeof next === "string" ? next : undefined,
