@@ -37,6 +37,10 @@
     "editor.defaultFormatter": "biomejs.biome",
     "editor.formatOnSave": true
   },
+  // typescript は公式の併用パッケージ（@typescript/typescript6）で、tsserver.js を
+  // 持たない。エディタは中身の @typescript/old（6系）の tsserver を使う
+  // （docs/development/dependencies.md「TypeScript 7の併用」）
+  "typescript.tsdk": "node_modules/@typescript/old/lib",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true
 }

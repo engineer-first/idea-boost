@@ -63,7 +63,7 @@ jsdom 31（#1076）は2026-11-22に「上流の修正待ち」として残した
 
 `@node-minify/core → glob`（10.5.0）は2026-11-27に外した（#739）。OpenNext AWS 4.2.0が使うcore 10.5.0はglobに依存しなくなり、適用先が無くなった。外す前後でlockfileの解決結果とauditは変わらない。
 
-OpenNext 1.20.12のpeer条件はNext `>=15.5.28 <16 || >=16.4.1`、Wrangler `^4.148.0`。採用版Next 16.4.2/Wrangler 4.151.1は条件内。Cloudflare Vitest plugin 1.4.4はVitest `^4.1.0 || ^5.0.0`を要求するため、5.0.5を使う。TypeScriptは `typescript` に5.9.3、型検査用の `@typescript/native` に7.0.2を併用し（下の「TypeScript 7の併用」）、Node型も実行基準の26系を使う。MSW 3の `>=5.9.x` も満たす5.9.3へ揃え、peer条件の書換え・検査の省略で通さない。Storybook 10までは内部の `vite-tsconfig-paths → tsconfck 3.1.6` がTypeScript `^5.0.0` のoptional peerを持ち、6.0.3では `npm ls --all` がinvalidで失敗したため5.9.3に留めていた。Storybook 11（#1700）でtsconfckはlockfileから無くなった（下の「TypeScript 7の併用」）。
+OpenNext 1.20.12のpeer条件はNext `>=15.5.28 <16 || >=16.4.1`、Wrangler `^4.148.0`。採用版Next 16.4.2/Wrangler 4.151.1は条件内。Cloudflare Vitest plugin 1.4.4はVitest `^4.1.0 || ^5.0.0`を要求するため、5.0.5を使う。TypeScriptは公式の併用方法で、`typescript` に6系（`@typescript/typescript6`）、型検査用の `@typescript/native` に7.0.2を置き（下の「TypeScript 7の併用」）、Node型も実行基準の26系を使う。peer条件の書換え・検査の省略で通さない。Storybook 10までは内部の `vite-tsconfig-paths → tsconfck 3.1.6` がTypeScript `^5.0.0` のoptional peerを持ち、6.0.3では `npm ls --all` がinvalidで失敗したため5.9.3に留めていた。Storybook 11（#1700）でtsconfckはlockfileから無くなり、6系へ上げた（#738）。
 
 Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれまでどおり `npm run format:md`（remark）に任せ、`biome.json` の `markdown` で無効にする。2つの整形が同じファイルを別の形へ書き換え合うのを避けるため。YAML・CSSはBiomeの整形に揃える。
 
@@ -71,18 +71,19 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 
 ## TypeScript 7の併用
 
-2026-11-28から型検査（`npm run typecheck`）だけをTypeScript 7（Go製のネイティブ版）で回す（#738）。TypeScript 7はJSのCompiler APIを持たず、`typescript` を7にするには上のtsconfckのpeerを書き換えるしかないため、[公式の併用方法](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)にならって2つを分ける。
+型検査（`npm run typecheck`）はTypeScript 7（Go製のネイティブ版）で回し、Compiler APIを読む部品にはTypeScript 6を渡す（#738）。TypeScript 7はJSのCompiler APIを持たないため、[公式の併用方法](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)どおり2つを分ける。2026-11-28に型検査だけを7へ移し、2026-12-04に `typescript` を5.9.3から6系へ上げた。
 
-| パッケージ                                      | 版    | 使う所                                                                                                                                                                  |
-| ----------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@typescript/native`（`npm:typescript@^7.0.2`） | 7.0.2 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                              |
-| `typescript`                                    | 5.9.3 | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` を実行する）、エディタのtsserverとNextのTSプラグイン |
+| パッケージ                                           | 版                                                    | 使う所                                                                                                                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@typescript/native`（`npm:typescript@^7.0.2`）      | 7.0.2                                                 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                                                 |
+| `typescript`（`npm:@typescript/typescript6@^6.0.2`） | 6.0.2（中身は `@typescript/old` の typescript 6.0.3） | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` か `tsc6` を実行する）、エディタのtsserver（`@typescript/old/lib`）とNextのTSプラグイン |
 
-- 2つとも `tsc` という実行ファイルを持つ。`node_modules/.bin/tsc` がどちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
-- 型検査の時間（M4・Node 26.13.1、3回の中央値）：`npm run typecheck` は初回 9.9s→2.4s、2回目 5.2s→1.4s。アプリの tsconfig は初回 6.5s→1.3s。3つの tsconfig とも診断は変わらない（エラー0、故意に入れた型エラーは3つとも検出）。
-- エディタはNextのTSプラグインが動く5.9.3のtsserverのまま。TypeScript 7の言語サーバーはプラグインに対応していない。
-- 撤去条件：Storybookの安定版が11になり、tsconfckのpeerがTypeScript 7を許したら、`typescript` も7へ上げて `@typescript/native` を外す（#738）。
-- 2026-12-04にStorybook 11へ上げ（#1700）、lockfileから `vite-tsconfig-paths`・tsconfckが無くなった。`@storybook/nextjs-vite`・`@storybook/react` 11のpeerは `typescript ^5.9.0 || ^6.0.0 || ^7.0.0`。上の撤去条件のうちStorybookとtsconfckの部分は満たした。残るのは、Compiler APIを読むStorybookのdocgen（`docgenServer`）とMSWがTypeScript 7で動くかの確認。docgenサーバーが止まったときの代わりの `react-docgen` は入れていないので、止まればdocgenが消える。
+- 実行ファイルの名前が違う。`@typescript/typescript6` の実行ファイルは `tsc6` で、`node_modules/.bin/tsc` は内側の `@typescript/old`（6.0.3）を指す。どちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
+- 型検査の時間（M4・Node 26.13.1、3回の中央値）：`npm run typecheck` は初回 9.9s→2.4s、2回目 5.2s→1.4s。アプリの tsconfig は初回 6.5s→1.3s。3つの tsconfig とも診断は変わらない（エラー0、故意に入れた型エラーは3つとも検出）。6系へ上げた後も `npm run typecheck` は7.0.2のままで、時間は変わらない。
+- `next build` の型検査（`npm run build:cf` の「Running TypeScript」、各1回）：5.9.3 は 7.7s、6.0.3 は 8.3s。
+- Storybookのdocgen（`storybook-static/services/core/docgen/`）は5.9.3と6.0.3で同じ出力になる（169件のうち props あり160件）。
+- エディタはNextのTSプラグインが動く6系のtsserverを使う。`@typescript/typescript6` は `tsserver.js` を持たないため、`.vscode/settings.json` の `typescript.tsdk` で中身の `node_modules/@typescript/old/lib` を指す。TypeScript 7の言語サーバーはプラグインに対応していない。
+- 撤去条件：TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインがそれで動いたら、`typescript` を7へ上げて `@typescript/native` を外す。それまで `renovate.json` の `typescript` のメジャー更新は承認制にしておき、Renovateが直接7へ上げるPRはマージしない（#1698はこの理由で閉じた）。
 
 ## Miniflareの版
 
