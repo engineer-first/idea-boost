@@ -160,6 +160,14 @@ describe("共有する人の表示", () => {
         );
         const notice = page.getByTestId("sharing-current-presenter");
         await notice.waitFor();
+        // 案内の位置は中央のステップの部品の幅から ResizeObserver で決まり、幅はフォントの読み込みで変わる。
+        // 読み込みを待ち、置き直しが反映される次の描画まで待ってから測る。
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        });
         const box = await notice.boundingBox();
         if (!box) throw new Error("発表者の案内がない");
         // スマホ縦ではマイ付箋の欄が発表者の案内の上に重なる配置のため、マイ付箋の欄は PC・iPad 幅だけ確かめる。

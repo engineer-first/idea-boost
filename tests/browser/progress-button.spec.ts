@@ -41,6 +41,7 @@ test.each(widths(1280, 390))(
       expect(await complete.isEnabled()).toBe(true);
       await complete.click();
       await page.getByRole("button", { name: "次のステップへ" }).waitFor();
+      await page.evaluate(() => document.fonts.ready);
       expect(await presenter.count()).toBe(0);
       const hud = await page.getByTestId("board-control-hud").boundingBox();
       if (!hud) throw new Error("HUDが表示されません");
@@ -68,6 +69,9 @@ test.each(widths(1280, 390))(
         exact: true,
       });
       await next.waitFor();
+      // 文字の幅はフォントの読み込みで変わる。読み込み途中に枠とボタンを別々に測ると、
+      // 後に測ったボタンだけ広くなって枠からはみ出して見えるため、読み込みを待ってから測る。
+      await page.evaluate(() => document.fonts.ready);
       expect(await next.isEnabled()).toBe(true);
       // 広い画面は中央のステップの部品の矢印、狭い画面は右上の操作欄の文言つきボタン（#1680）。
       const hud = await page
