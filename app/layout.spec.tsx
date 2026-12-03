@@ -6,6 +6,7 @@ const fonts = vi.hoisted(() => ({
   zen: vi.fn(),
 }));
 const language = vi.hoisted(() => ({ value: "en" }));
+const documentLang = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock("next/font/google", () => ({
   Noto_Sans_JP: fonts.noto,
@@ -17,7 +18,12 @@ vi.mock("@/lib/session/current-user", () => ({
 }));
 vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "accept-language": language.value }),
+  headers: async () => {
+    const headers = new Headers({ "accept-language": language.value });
+    if (documentLang.value)
+      headers.set("x-ideaboost-document-lang", documentLang.value);
+    return headers;
+  },
 }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => language.value,
@@ -31,6 +37,7 @@ vi.mock("next-intl", () => ({
 beforeEach(() => {
   vi.resetModules();
   language.value = "en";
+  documentLang.value = null;
 });
 
 it.each([
@@ -43,6 +50,24 @@ it.each([
     const { default: RootLayout } = await import("./layout");
     const markup = renderToStaticMarkup(
       await RootLayout({ children: <main>ログイン</main> }),
+    );
+    const document = new DOMParser().parseFromString(markup, "text/html");
+    expect(document.documentElement.lang).toBe(expected);
+  },
+);
+
+it.each([
+  ["ja", "en", "en"],
+  ["en", "ja", "ja"],
+  ["en", "fr", "en"],
+])(
+  "表示言語 %s でも、URL から決まる文書の言語 %s があればそれを lang にする",
+  async (header, pathLang, expected) => {
+    language.value = header;
+    documentLang.value = pathLang;
+    const { default: RootLayout } = await import("./layout");
+    const markup = renderToStaticMarkup(
+      await RootLayout({ children: <main>本文</main> }),
     );
     const document = new DOMParser().parseFromString(markup, "text/html");
     expect(document.documentElement.lang).toBe(expected);

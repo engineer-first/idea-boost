@@ -1,17 +1,23 @@
 // @vitest-environment node
 // 検索に出す LP と解説ページをサイトマップに載せる（#993・#1041）。
 import { expect, it } from "vitest";
+import { documentLangForPath } from "@/contracts/document-lang";
 import sitemap from "./sitemap";
+
+it("トップの URL を、Next.js が出す canonical・hreflang と同じ末尾 / なしの形で載せる", () => {
+  // Next.js はメタデータの URL からトップの末尾 / を落とす。サイトマップも同じ形にそろえる。
+  expect(sitemap()[0]?.url).toBe("https://ideaboost.dev");
+});
 
 it("日本語と英語の LP を、互いの言語版つきで先頭に載せる", () => {
   const languages = {
-    ja: "https://ideaboost.dev/",
+    ja: "https://ideaboost.dev",
     en: "https://ideaboost.dev/en",
-    "x-default": "https://ideaboost.dev/",
+    "x-default": "https://ideaboost.dev",
   };
   expect(sitemap().slice(0, 2)).toEqual([
     expect.objectContaining({
-      url: "https://ideaboost.dev/",
+      url: "https://ideaboost.dev",
       alternates: { languages },
     }),
     expect.objectContaining({
@@ -63,4 +69,13 @@ it("セキュリティとデータの扱いを載せる", () => {
   expect(sitemap().map((entry) => entry.url)).toContain(
     "https://ideaboost.dev/security",
   );
+});
+
+it("載せるページはどれも、URL から文書の言語（html lang）が決まる", () => {
+  for (const { url } of sitemap()) {
+    const path = new URL(url).pathname;
+    expect(documentLangForPath(path), path).toBe(
+      path === "/en" || path.startsWith("/en/") ? "en" : "ja",
+    );
+  }
 });

@@ -8,6 +8,7 @@ import {
   getGuideStructuredData,
   guideUrl,
 } from "./guide-metadata";
+import { getLandingStructuredData } from "./landing-structured-data";
 
 const guide = getGuide("hackathon-idea", "ja");
 if (!guide) throw new Error("hackathon-idea がない");
@@ -61,13 +62,14 @@ it("記事・パンくず・よくある質問を JSON-LD で示す", () => {
     mainEntityOfPage: guideUrl(guide.slug, "ja"),
     publisher: { "@id": "https://ideaboost.dev/#organization" },
   });
-  expect(byType("Organization")).toMatchObject({
-    "@id": "https://ideaboost.dev/#organization",
-    name: "Idea Boost",
-  });
+  // LP と同じ @id の Organization を、同じ中身で示す（名前が食い違うと別物に見える）。
+  const landingOrganization = (
+    getLandingStructuredData("ja")["@graph"] as Record<string, unknown>[]
+  ).find((node) => node["@type"] === "Organization");
+  expect(byType("Organization")).toEqual(landingOrganization);
   expect(byType("BreadcrumbList")).toMatchObject({
     itemListElement: [
-      { position: 1, item: "https://ideaboost.dev/" },
+      { position: 1, item: "https://ideaboost.dev" },
       { position: 2, item: "https://ideaboost.dev/guides" },
       { position: 3, item: guideUrl(guide.slug, "ja") },
     ],
@@ -103,7 +105,7 @@ it("解説の一覧を、各記事の一覧とパンくずつきの JSON-LD で�
   expect(byType("BreadcrumbList")).toMatchObject({
     "@id": "https://ideaboost.dev/guides#breadcrumb",
     itemListElement: [
-      { position: 1, item: "https://ideaboost.dev/" },
+      { position: 1, item: "https://ideaboost.dev" },
       { position: 2, item: "https://ideaboost.dev/guides" },
     ],
   });

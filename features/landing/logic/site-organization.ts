@@ -1,0 +1,36 @@
+import { SITE_ORIGIN } from "./landing-metadata";
+import { PRODUCT_SAME_AS, TEAM_NAME, TEAM_SAME_AS } from "./team-channels";
+
+/** 運営元の Organization の @id。LP・解説ページの JSON-LD で同じ1つを指す。 */
+export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
+
+/** 運営元のロゴ。public/brand/ideaboost-icon.png の実寸。 */
+const LOGO = {
+  "@type": "ImageObject",
+  url: `${SITE_ORIGIN}/brand/ideaboost-icon.png`,
+  width: 872,
+  height: 872,
+} as const;
+
+/**
+ * 運営チーム（ギリ学生）の Organization。どのページでも同じ中身で出し、
+ * 運営するサービス Idea Boost を brand で示して、チームとブランドが同じ運営元だと結ぶ。
+ * Idea Boost 公式の X はチームそのものではないので、Organization の sameAs でなく brand の sameAs に置く。
+ */
+export function getOrganizationNode(): Record<string, unknown> {
+  return {
+    "@type": "Organization",
+    "@id": ORGANIZATION_ID,
+    name: TEAM_NAME,
+    url: `${SITE_ORIGIN}/`,
+    logo: LOGO,
+    sameAs: TEAM_SAME_AS,
+    brand: {
+      "@type": "Brand",
+      name: "Idea Boost",
+      url: `${SITE_ORIGIN}/`,
+      logo: LOGO,
+      sameAs: PRODUCT_SAME_AS,
+    },
+  };
+}

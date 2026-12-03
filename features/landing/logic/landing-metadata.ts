@@ -18,9 +18,14 @@ export const OG_LOCALES: Record<AppLocale, string> = {
   en: "en_US",
 };
 
-/** 言語ごとの LP の絶対 URL。 */
+/**
+ * 言語ごとの LP の絶対 URL。Next.js はメタデータの URL からトップの末尾 / を落とすので、
+ * canonical・hreflang・サイトマップ・JSON-LD がそろうよう、トップは末尾 / なしの形にする。
+ */
 export function landingUrl(locale: AppLocale): string {
-  return `${SITE_ORIGIN}${LANDING_PATHS[locale]}`;
+  return locale === "ja"
+    ? SITE_ORIGIN
+    : `${SITE_ORIGIN}${LANDING_PATHS[locale]}`;
 }
 
 /** 各言語の LP と、言語が分からないときの版（hreflang）。 */
