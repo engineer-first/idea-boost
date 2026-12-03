@@ -291,3 +291,16 @@ it("存在しないか保存期間が終了した成果の詳細では、押し�
     screen.queryByRole("button", { name: "再試行" }),
   ).not.toBeInTheDocument();
 });
+
+it("最初の読み込みが通信やサーバーの失敗なら再試行でき、成功すると一覧を出す", async () => {
+  window.history.replaceState(null, "", "/shared-outcomes");
+  const fetchMock = vi.fn(async () => new Response(null, { status: 500 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SharedOutcomes />);
+  await screen.findByRole("alert");
+  fetchMock.mockImplementation(async () =>
+    Response.json({ outcomes: [first], nextCursor: null }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "再試行" }));
+  await screen.findByRole("link", { name: /相談ルーム/ });
+});

@@ -47,6 +47,7 @@ export type SharedOutcomesViewProps = {
   onSearch?: (filters: SharedOutcomeFilters) => void;
   onRetry?: () => void;
   // 権限で断られた・成果が無いときは false にし、押しても結果の変わらない再試行を出さない。
+  // onRetry を省くと onRefresh に代わるため、出し分けは別の真偽値で持つ。
   retryable?: boolean;
   onAdjacent?: (id: string) => void;
   onCopyLink?: () => void;

@@ -75,6 +75,12 @@ export const NoSnapshot: Story = {
 };
 export const Empty: Story = { args: { outcomes: [] } };
 export const Loading: Story = { args: { outcomes: [], loading: true } };
+export const Failed: Story = {
+  args: {
+    outcomes: [],
+    error: "成果を取得できませんでした。通信を確認して再試行してください。",
+  },
+};
 export const Unavailable: Story = {
   args: {
     outcomes: [],
