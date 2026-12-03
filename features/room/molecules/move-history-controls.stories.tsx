@@ -12,8 +12,8 @@ const meta = {
       disabled: false,
     },
     redo: {
-      label: "やり直せる移動はありません",
-      reason: "やり直せる移動はありません",
+      label: "移動をやり直す",
+      reason: "",
       disabled: true,
     },
     pending: false,
@@ -34,8 +34,8 @@ export const Available: Story = {};
 export const Empty: Story = {
   args: {
     undo: {
-      label: "戻せる移動はありません",
-      reason: "戻せる移動はありません",
+      label: "移動を元に戻す",
+      reason: "",
       disabled: true,
     },
   },
