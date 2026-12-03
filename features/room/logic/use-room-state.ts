@@ -12,6 +12,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { roomNotify } from "./room-notify";
 import {
   type AdvanceNoticeClientState,
@@ -26,6 +27,7 @@ import {
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applySharingServerMessage,
+  applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
   type Carryover,
@@ -58,6 +60,8 @@ export type UseRoomStateResult = {
   timerUpdateVersion: number;
   completedVoterIds: string[];
   progress: PhaseProgressState;
+  // 待機室で変えたステップの時間。変えていないステップは含まない。
+  stepMinutes: StepMinutesMap;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -97,6 +101,7 @@ export function useRoomState(options: {
   const [progress, setProgress] = useState<PhaseProgressState>(
     INITIAL_PHASE_PROGRESS,
   );
+  const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
   const [advanceNotice, setAdvanceNotice] = useState<AdvanceNoticeClientState>(
     INITIAL_ADVANCE_NOTICE,
   );
@@ -166,6 +171,9 @@ export function useRoomState(options: {
       setProgress((current) =>
         applyPhaseProgressServerMessage(current, message),
       );
+      setStepMinutes((current) =>
+        applyStepMinutesServerMessage(current, message),
+      );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -202,6 +210,7 @@ export function useRoomState(options: {
     timerUpdateVersion: timerState.timerUpdateVersion,
     completedVoterIds,
     progress,
+    stepMinutes,
     advanceNotice,
     applyMessage,
   };

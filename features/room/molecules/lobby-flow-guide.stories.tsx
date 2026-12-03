@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { LobbyFlowGuide } from "./lobby-flow-guide";
+import { useState } from "react";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { LobbyFlowGuide, type LobbyFlowGuideProps } from "./lobby-flow-guide";
 import styles from "./lobby-flow-guide.stories.module.css";
 
 const meta = {
@@ -32,4 +34,34 @@ export const Short: Story = {
   name: "PC の低い画面",
   parameters: { guideWidth: 547, guideHeight: 482 },
   args: { className: styles.fixedHeight },
+};
+
+// 待機室の本番と同じく「◯分」を打ち替えられる。変えると合計と全体の「約◯分」が数え直される。
+function EditableGuide(props: LobbyFlowGuideProps) {
+  const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>(
+    props.stepMinutes ?? {},
+  );
+  return (
+    <LobbyFlowGuide
+      {...props}
+      stepMinutes={stepMinutes}
+      onStepMinutesChange={(step, minutes) =>
+        setStepMinutes((current) => ({ ...current, [step]: minutes }))
+      }
+    />
+  );
+}
+
+export const EditableMinutes: Story = {
+  name: "時間を打ち替えられる",
+  args: { stepMinutes: { "1-2": 8 } },
+  render: (args) => <EditableGuide {...args} />,
+};
+export const EditableMinutesDisabled: Story = {
+  name: "時間を打ち替えられる（接続待ち）",
+  args: {
+    stepMinutes: {},
+    onStepMinutesChange: () => {},
+    stepMinutesDisabled: true,
+  },
 };

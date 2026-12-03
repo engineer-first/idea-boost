@@ -8,11 +8,14 @@ import {
   ROOM_PHASE_STEP_LABELS,
   type RoomStepPhase,
 } from "@/contracts/phase";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { getFacilitationGuide } from "./facilitation-guide";
 import { PHASE_LABELS, PHASE_NUMBERS, type PhaseNumber } from "./phase-labels";
+import { getPlannedStepMinutes } from "./step-minutes";
 
 // 開始待ちの画面に出す「全体の流れ」。ステップ名は contracts の呼び方、
 // 目安時間とやることは進行ガイドから組み立て、画面側で書き写さない。
+// 目安時間は待機室で変えられ、変えた時間が既定より優先される。
 
 export type LobbyFlowStepKind =
   | "write"
@@ -114,20 +117,34 @@ const ENGLISH_STEPS: Record<string, { name: string; action: string }> = {
   "3-5": { name: "Choose a solution", action: "Choose one solution" },
 };
 
+// 待機室で変えた時間をステップへ当て、フェーズの合計と全体を数え直す。
 export function getLobbyFlowOverview(
   locale: AppLocale = "ja",
+  stepMinutes: StepMinutesMap = {},
 ): LobbyFlowOverview {
-  if (locale === "ja") return LOBBY_FLOW_OVERVIEW;
-  const phases = LOBBY_FLOW_OVERVIEW.phases.map((phase) => ({
-    ...phase,
-    title: ENGLISH_PHASE_TITLES[phase.phase],
-    steps: phase.steps.map((step) => ({
+  const english = locale === "en";
+  if (!english && Object.keys(stepMinutes).length === 0)
+    return LOBBY_FLOW_OVERVIEW;
+  const phases = LOBBY_FLOW_OVERVIEW.phases.map((phase) => {
+    const steps = phase.steps.map((step) => ({
       ...step,
-      ...(ENGLISH_STEPS[step.number] ?? {
-        name: step.name,
-        action: step.action,
-      }),
-    })),
-  }));
-  return { totalMinutes: LOBBY_FLOW_OVERVIEW.totalMinutes, phases };
+      ...(english
+        ? (ENGLISH_STEPS[step.number] ?? {
+            name: step.name,
+            action: step.action,
+          })
+        : {}),
+      minutes: getPlannedStepMinutes(
+        { kind: "step", phase: step.phase, step: step.step } as RoomStepPhase,
+        stepMinutes,
+      ),
+    }));
+    return {
+      ...phase,
+      title: english ? ENGLISH_PHASE_TITLES[phase.phase] : phase.title,
+      minutes: sumMinutes(steps),
+      steps,
+    };
+  });
+  return { totalMinutes: sumMinutes(phases), phases };
 }

@@ -158,7 +158,9 @@
     "phase2": "Frame the question",
     "phase3": "Choose an idea",
     "flowTitle": "Overall flow",
-    "minuteSuffix": " min"
+    "minuteSuffix": " min",
+    "minutesLabel": "Minutes for {step}",
+    "minutesFailed": "Couldn't change the time. Please try again."
   },
   "boardHeader": {
     "votingComplete": "Voting complete",

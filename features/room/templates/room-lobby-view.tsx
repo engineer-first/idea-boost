@@ -19,6 +19,7 @@ import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomNameControls } from "../logic/use-room-name";
+import type { StepMinutesControls } from "../logic/use-step-minutes";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
@@ -48,6 +49,8 @@ export type RoomLobbyViewProps = {
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
   avatarChange?: RoomAvatarControls;
+  // ステップの時間の打ち替え。渡さない画面（入室確認の背景など）では数字を文字で出す。
+  stepMinutes?: StepMinutesControls;
   connectedUserIds?: readonly string[];
 };
 
@@ -67,6 +70,7 @@ export function RoomLobbyView({
   displayName,
   roomName,
   avatarChange,
+  stepMinutes,
   connectedUserIds,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
@@ -257,8 +261,15 @@ export function RoomLobbyView({
           </Button>
         </section>
 
-        {/* PC では左の列に置く。操作を持たないので、読み上げ・Tab の順は開始の後でよい。 */}
-        <LobbyFlowGuide className={styles.guide} />
+        {/* PC では左の列に置く。時間の打ち替えは開始より後でよいので、読み上げ・Tab の順も開始の後。 */}
+        <LobbyFlowGuide
+          className={styles.guide}
+          stepMinutes={stepMinutes?.stepMinutes}
+          onStepMinutesChange={stepMinutes?.change}
+          stepMinutesDisabled={
+            !stepMinutes || stepMinutes.disabled || isStarting || isLeaving
+          }
+        />
 
         <footer className={styles.footer}>
           <details className={styles.privacy}>

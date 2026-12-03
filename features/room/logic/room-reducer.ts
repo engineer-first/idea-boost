@@ -18,6 +18,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 
 export type Member = ProtocolMember;
 // 接続中の参加者と、その一覧の更新番号。完了の表明は廃止したので（ADR 0037）、
@@ -80,6 +81,16 @@ export function applyAdvanceNoticeServerMessage(
     return { ...state, notice: null };
   return state;
 }
+// 待機室で変えたステップの時間。真実は RoomDO にあり、配られた形をそのまま持つ。
+export function applyStepMinutesServerMessage(
+  state: StepMinutesMap,
+  message: ServerMessage,
+): StepMinutesMap {
+  if (message.type === "snapshot") return message.stepMinutes ?? {};
+  if (message.type === "room:step-minutes-changed") return message.stepMinutes;
+  return state;
+}
+
 export type Decision = ProtocolDecision;
 export type Carryover = ProtocolCarryover;
 
@@ -183,6 +194,7 @@ export function applyMemberServerMessage(
     case "member:removed":
     case "room:renamed":
     case "room:entry-lock-changed":
+    case "room:step-minutes-changed":
     case "group:auto:state":
     case "error":
       return members;
@@ -267,6 +279,7 @@ export function applyVotingCompletionServerMessage(
     case "phase:notice":
     case "room:renamed":
     case "room:entry-lock-changed":
+    case "room:step-minutes-changed":
     case "group:auto:state":
     case "error":
       return completedVoterIds;
@@ -355,6 +368,7 @@ export function applyDecisionServerMessage(
     case "phase:notice":
     case "room:renamed":
     case "room:entry-lock-changed":
+    case "room:step-minutes-changed":
     case "group:auto:state":
     case "error":
       return decision;
@@ -457,6 +471,7 @@ export function applyPhaseServerMessage(
     case "phase:notice":
     case "room:renamed":
     case "room:entry-lock-changed":
+    case "room:step-minutes-changed":
     case "group:auto:state":
     case "error":
       return phase;

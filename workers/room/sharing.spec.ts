@@ -797,7 +797,8 @@ it.each([1, 2, 3] as const)(
       results: [],
       startsAt: expect.any(Number),
       order: ready.order,
-      durationMs: 30000,
+      // 共有ステップに入り直すと、発表時間は待機室で決めた時間（既定 1 人 3 分）に戻る。
+      durationMs: 180000,
     });
     expect(again.revision).not.toBe(ready.revision);
     owner.ws.send(
