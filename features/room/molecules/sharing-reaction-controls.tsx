@@ -3,7 +3,7 @@
 import { Smile } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -45,6 +45,18 @@ export function SharingReactionControls({
   const [open, setOpen] = useState(false);
   const motion = useSharingReactionMotion(disabled);
   const anchorRef = useRef<ReactionToolbarAnchor | null>(null);
+  // 道具の列が縦なら選ぶ帯を列の右に下端をそろえて、横（スマホ縦）なら列の上に左端をそろえて出す（#1681）。
+  const [side, setSide] = useState<"right" | "top">("right");
+  const updateSide = useCallback(() => {
+    const box = anchorRef.current?.getBoundingClientRect();
+    if (box) setSide(box.width > box.height ? "top" : "right");
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    updateSide();
+    window.addEventListener("resize", updateSide);
+    return () => window.removeEventListener("resize", updateSide);
+  }, [open, updateSide]);
   const attachTrigger = useCallback((trigger: HTMLButtonElement | null) => {
     const anchor =
       trigger?.closest<HTMLElement>("[data-sharing-reaction-anchor]") ??
@@ -84,11 +96,11 @@ export function SharingReactionControls({
               </Button>
             </PopoverTrigger>
           </TooltipTrigger>
-          <TooltipContent side="top">{t("label")}</TooltipContent>
+          <TooltipContent side="right">{t("label")}</TooltipContent>
         </Tooltip>
         <PopoverContent
-          side="top"
-          align="end"
+          side={side}
+          align={side === "top" ? "start" : "end"}
           aria-label={t("choose")}
           className={`${styles.bar} flex w-max items-center justify-center border-border bg-background shadow-tool`}
         >

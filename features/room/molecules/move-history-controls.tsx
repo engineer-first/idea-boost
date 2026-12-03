@@ -24,6 +24,8 @@ export type MoveHistoryControlsProps = {
   pending: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** 左の縦の道具の列に置くとき、元に戻す・やり直すを縦に並べる。 */
+  vertical?: boolean;
 };
 
 export function MoveHistoryControls({
@@ -32,6 +34,7 @@ export function MoveHistoryControls({
   pending,
   onUndo,
   onRedo,
+  vertical = false,
 }: MoveHistoryControlsProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardMoveHistory");
@@ -39,7 +42,7 @@ export function MoveHistoryControls({
   return (
     <TooltipProvider>
       <fieldset
-        className="pointer-events-auto flex min-w-0 shrink-0 items-center gap-1"
+        className={`pointer-events-auto flex min-w-0 shrink-0 items-center gap-1 ${vertical ? "flex-col max-[639px]:flex-row" : ""}`}
         aria-label={t("label")}
         aria-busy={pending}
       >
@@ -107,7 +110,10 @@ export function MoveHistoryControls({
                   </Button>
                 </fieldset>
               </TooltipTrigger>
-              <TooltipContent side="top" className="max-w-64">
+              <TooltipContent
+                side={vertical ? "right" : "top"}
+                className="max-w-64"
+              >
                 {tooltipText}
               </TooltipContent>
               <span id={`${id}-${direction}`} className="sr-only">

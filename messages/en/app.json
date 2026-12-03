@@ -1387,6 +1387,7 @@
     }
   },
   "boardCanvas": {
+    "toolsLabel": "Tools",
     "canvasControls": "Canvas view controls",
     "moveHistoryControls": "Sticky note move history",
     "navigationDescription": "Use the arrow keys to pan the canvas and Page Up/Page Down to scroll vertically. Canvas position and zoom are visible only to you.",

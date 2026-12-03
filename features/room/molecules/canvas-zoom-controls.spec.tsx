@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -302,5 +303,75 @@ describe("HUDのカメラ操作", () => {
       expect(fireEvent.keyDown(button, { key })).toBe(false);
       await waitFor(() => expect(camera.textContent).not.toBe(before));
     }
+  });
+});
+
+// 案A（#1681）：選択・手のひらとステップの道具は左の縦の列、ズームは左下の横の列に分ける。
+describe("道具の列とズームの列", () => {
+  const moveHistory = {
+    undo: { label: "付箋の移動", reason: null, disabled: false },
+    redo: { label: "付箋の移動", reason: null, disabled: false },
+    pending: false,
+    onUndo: vi.fn(),
+    onRedo: vi.fn(),
+  };
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    onToolChange: vi.fn(),
+  };
+
+  it("選択・手のひらは道具の列、ズームと全体表示はズームの列に置く", () => {
+    render(<CanvasZoomControls {...base} />);
+    const tools = screen.getByRole("group", { name: "道具" });
+    const zoom = screen.getByRole("group", { name: "キャンバス表示操作" });
+    expect(
+      within(tools).getByRole("button", { name: "選択ツール" }),
+    ).toBeInTheDocument();
+    expect(
+      within(tools).getByRole("button", { name: "手のひらツール" }),
+    ).toBeInTheDocument();
+    expect(
+      within(zoom).queryByRole("button", { name: "選択ツール" }),
+    ).toBeNull();
+    for (const name of [
+      "キャンバスを縮小",
+      "キャンバスを拡大",
+      "付箋全体を表示",
+    ]) {
+      expect(within(zoom).getByRole("button", { name })).toBeInTheDocument();
+      expect(within(tools).queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByTestId("canvas-step-tools")).toBeNull();
+  });
+
+  it("ステップの道具（リアクション・移動の取り消し）は道具の列の下に区切って足す", () => {
+    render(
+      <CanvasZoomControls
+        {...base}
+        moveHistory={moveHistory}
+        reactionControls={(disabled) => (
+          <SharingReactionControls
+            disabled={disabled}
+            onSendReaction={vi.fn()}
+          />
+        )}
+      />,
+    );
+    const tools = screen.getByRole("group", { name: "道具" });
+    const stepTools = within(tools).getByTestId("canvas-step-tools");
+    for (const name of ["リアクション", "移動を元に戻す", "移動をやり直す"]) {
+      expect(
+        within(stepTools).getByRole("button", { name }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(
+        screen.getByRole("group", { name: "キャンバス表示操作" }),
+      ).queryByRole("button", { name: "リアクション" }),
+    ).toBeNull();
   });
 });

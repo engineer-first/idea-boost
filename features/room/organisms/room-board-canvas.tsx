@@ -996,7 +996,7 @@ export function RoomBoardCanvas({
         >
           <div
             data-testid="canvas-zoom-hud"
-            className="flex max-w-full flex-wrap items-center gap-2"
+            className="flex max-w-full flex-wrap items-end gap-2"
           >
             {canvasZoomControls}
             {mapSizeControls ? (
