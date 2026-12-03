@@ -87,3 +87,20 @@ describe.each<AppLocale>(["ja", "en"])(
     });
   },
 );
+
+it.each<AppLocale>(["ja", "en"])(
+  "%s の LP で、運営チームの発信先を Organization の sameAs に並べ、サイトとアプリの運営元にする",
+  (locale) => {
+    const org = nodeOf(locale, "Organization");
+    expect(org.sameAs).toEqual([
+      "https://note.com/giri_gakusei",
+      "https://qiita.com/girigakusei",
+      "https://zenn.dev/girigakusei",
+      "https://www.youtube.com/@girigakusei",
+      "https://github.com/engineer-first/idea-boost",
+    ]);
+    const ref = { "@id": org["@id"] };
+    expect(nodeOf(locale, "WebSite").publisher).toEqual(ref);
+    expect(nodeOf(locale, "WebApplication").publisher).toEqual(ref);
+  },
+);

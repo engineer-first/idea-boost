@@ -2,6 +2,7 @@ import { EN_GUIDES, GUIDES } from "./guide-content";
 import { guideUrl } from "./guide-metadata";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
+import { TEAM_CHANNELS, TEAM_NAME } from "./team-channels";
 
 type Item = { title: string; description: string };
 
@@ -48,6 +49,14 @@ export function getLandingLlmsText(): string {
       `- [${ja.security}](${SITE_ORIGIN}/security): データの保存先（Cloudflare）・暗号化・保存期間・AI・委託先・企業向けの選択肢と、IPA クラウドサービス安全利用チェックシートへの回答`,
       `- [${ja.terms}](${SITE_ORIGIN}/terms): 利用の条件と禁止事項`,
       `- [${ja.background.source}](${ja.background.sourceUrl}): デザインスプリントの出典`,
+    ].join("\n"),
+    [
+      `## ${ja.teamChannels}`,
+      "",
+      ...TEAM_CHANNELS.map(
+        (channel) =>
+          `- [${channel.name}](${channel.url}): 運営チーム（${TEAM_NAME}）による Idea Boost の発信`,
+      ),
     ].join("\n"),
   ];
   return `${sections.join("\n\n")}\n`;
