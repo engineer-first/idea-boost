@@ -82,6 +82,7 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 - 型検査の時間（M4・Node 26.13.1、3回の中央値）：`npm run typecheck` は初回 9.9s→2.4s、2回目 5.2s→1.4s。アプリの tsconfig は初回 6.5s→1.3s。3つの tsconfig とも診断は変わらない（エラー0、故意に入れた型エラーは3つとも検出）。
 - エディタはNextのTSプラグインが動く5.9.3のtsserverのまま。TypeScript 7の言語サーバーはプラグインに対応していない。
 - 撤去条件：Storybookの安定版が11になり、tsconfckのpeerがTypeScript 7を許したら、`typescript` も7へ上げて `@typescript/native` を外す（#738）。
+- 2026-12-04にStorybook 11へ上げ（#1700）、lockfileから `vite-tsconfig-paths`・tsconfckが無くなった。Storybook 11のpeerは `typescript ^5.9.0 || ^6.0.0 || ^7.0.0`。上の撤去条件のうちStorybookとtsconfckの部分は満たした。残るのは、Compiler APIを読むStorybookのdocgen（`docgenServer`）とMSWがTypeScript 7で動くかの確認。
 
 ## Miniflareの版
 
