@@ -110,3 +110,38 @@ it("解説の一覧を、各記事の一覧とパンくずつきの JSON-LD で�
     ],
   });
 });
+
+it("手順のある解説は、ページに出している番号付きの手順を HowTo で示す", () => {
+  const withSteps = getGuide("lightning-decision-jam", "ja");
+  const sectionId = withSteps?.howTo?.sectionId;
+  if (!withSteps || !sectionId)
+    throw new Error("lightning-decision-jam に手順がない");
+  const section = withSteps.sections.find((item) => item.id === sectionId);
+  const list = section?.blocks.find(
+    (block) => block.kind === "list" && block.ordered,
+  );
+  if (list?.kind !== "list") throw new Error("番号付きの手順がない");
+  const graph = getGuideStructuredData(withSteps, "ja")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const howTo = graph.find((node) => node["@type"] === "HowTo");
+  expect(howTo).toMatchObject({
+    name: section?.heading,
+    inLanguage: "ja",
+    step: list.items.map((text, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      text,
+      url: `${guideUrl(withSteps.slug, "ja")}#${sectionId}`,
+    })),
+  });
+});
+
+it("手順を持たない解説には HowTo を出さない", () => {
+  const graph = getGuideStructuredData(guide, "ja")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  expect(graph.some((node) => node["@type"] === "HowTo")).toBe(false);
+});
