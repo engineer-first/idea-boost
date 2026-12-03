@@ -134,9 +134,7 @@
 .step {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
-  grid-template-areas:
-    "icon name minutes"
-    ". action action";
+  grid-template-areas: "icon name minutes";
   align-items: center;
   column-gap: 10px;
   font-size: 16px;
@@ -159,10 +157,9 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* 名前とやることは語の途中で折り返さず、1文字だけ次の行へ落とさない
+/* 名前は語の途中で折り返さず、1文字だけ次の行へ落とさない
    （auto-phrase 非対応の環境は pretty だけ効く）。 */
-.name,
-.action {
+.name {
   overflow-wrap: anywhere;
   word-break: auto-phrase;
   text-wrap: pretty;
@@ -170,13 +167,6 @@
 .number {
   color: var(--ib-color-muted);
   font-variant-numeric: tabular-nums;
-}
-.action {
-  grid-area: action;
-  min-width: 0;
-  color: var(--ib-color-muted);
-  font-size: 14px;
-  line-height: 20px;
 }
 .minutes {
   color: var(--ib-color-muted);
@@ -186,14 +176,6 @@
 }
 .step > .minutes {
   grid-area: minutes;
-}
-
-/* 幅があれば1ステップを1行にし、名前・やること・時間を横に並べる。 */
-@container lobby-guide (min-width: 500px) {
-  .step {
-    grid-template-columns: 28px minmax(0, 15.5em) minmax(0, 1fr) auto;
-    grid-template-areas: "icon name action minutes";
-  }
 }
 
 /* 狭い幅では余白を詰める。見本のボタンは収まらなければ次の行へ送る。 */

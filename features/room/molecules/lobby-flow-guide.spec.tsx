@@ -25,7 +25,7 @@ afterEach(() => {
   language.value = "ja";
 });
 
-it("全体の流れのステップ名とやることは、進行の定義と同じ文言で示す", () => {
+it("全体の流れはステップ名を進行の定義と同じ文言で示し、やることの説明は並べない", () => {
   render(<LobbyFlowGuide />);
   const guide = screen.getByTestId("lobby-flow-guide");
   for (const phase of [1, 2, 3] as const) {
@@ -37,7 +37,8 @@ it("全体の流れのステップ名とやることは、進行の定義と同�
         step: Number(step),
       } as Parameters<typeof getFacilitationGuide>[0])?.action;
       expect(guide).toHaveTextContent(label);
-      expect(guide).toHaveTextContent(action ?? "");
+      // 説明があると文字が詰まって圧迫感が出る（2026-12-03 オーナーの指摘）。
+      expect(guide).not.toHaveTextContent(action ?? "");
     }
   }
 });

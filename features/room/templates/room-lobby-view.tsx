@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpen, Pencil, Play, UserPlus, Users } from "lucide-react";
+import { DoorOpen, Pencil, Play, Users } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
@@ -223,27 +223,11 @@ export function RoomLobbyView({
           data-testid="room-lobby-view-invite"
           aria-labelledby={inviteTitleId}
         >
-          <div className={styles.inviteHeading}>
-            <span className={styles.inviteIcon}>
-              <UserPlus size={24} aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                className={styles.inviteTitle}
-                id={inviteTitleId}
-                // <wbr> の前後に空白を挟まないよう、名前は一続きで渡す。
-                aria-label={`${t("inviteHeadingFirst")}${
-                  locale === "en" ? " " : ""
-                }${t("inviteHeadingSecond")}`}
-              >
-                {/* 狭い列でも「招／待」と語の途中で折り返さない。 */}
-                {t("inviteHeadingFirst")}
-                <wbr />
-                {locale === "en" ? " " : null}
-                {t("inviteHeadingSecond")}
-              </h2>
-            </div>
-          </div>
+          {/* 見出しは読み上げだけに残す。アイコンと2行の見出しは文字が多く「AIっぽい」と
+              感じられた（2026-12-03 オーナーの指摘）。コードとコピー・共有の操作で伝わる。 */}
+          <h2 className="sr-only" id={inviteTitleId}>
+            {`${t("inviteHeadingFirst")}${locale === "en" ? " " : ""}${t("inviteHeadingSecond")}`}
+          </h2>
           <div className={styles.inviteCode}>
             <span>{t("inviteCode")}</span>
             <CopyInviteButton value={inviteCode} itemLabel={t("inviteCode")} />
