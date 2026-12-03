@@ -32,6 +32,13 @@
   gap: 1rem;
 }
 
+/* スクロールする時だけ枠を Tab で選べる。外側は .slideViewport で切れるので、内側に描く。 */
+.slidePage:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: var(--ib-rounded-xl);
+}
+
 .previewPage {
   pointer-events: none;
 }

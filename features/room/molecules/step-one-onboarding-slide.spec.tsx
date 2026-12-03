@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { StepOneOnboardingSlide } from "./step-one-onboarding-slide";
 
@@ -436,5 +436,105 @@ describe("StepOneOnboardingSlide", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
     rerender(<StepOneOnboardingSlide {...props} />);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("スライドの中身が枠に収まらないとき", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("中身がスクロールする時は、スライドの枠にキーボードで入れて見出しの名前が付く", () => {
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(
+        600,
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+        300,
+      );
+      render(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-overflow"
+          isReady
+        />,
+      );
+      const dialog = screen.getByRole("dialog");
+      const title = within(dialog).getByRole("heading").textContent ?? "";
+      const page = within(dialog).getByRole("group", { name: title });
+      expect(page).toHaveAttribute("tabindex", "0");
+      expect(within(page).getByRole("heading", { name: title })).toBeVisible();
+    });
+
+    it("中身が枠に収まる時は、スライドの枠をフォーカスの行き先にしない", () => {
+      render(
+        <StepOneOnboardingSlide phaseKey="1-3" userId="scroll-fits" isReady />,
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).queryByRole("group")).toBeNull();
+      expect(dialog.querySelector("[tabindex='0']")).toBeNull();
+    });
+
+    it("スライドを送った先の中身があふれる時は、送った後の枠にキーボードで入れる", async () => {
+      let overflowing = false;
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+        () => (overflowing ? 600 : 300),
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+        300,
+      );
+      render(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-next-slide"
+          isReady
+        />,
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).queryByRole("group")).toBeNull();
+      overflowing = true;
+      fireEvent.click(within(dialog).getByRole("button", { name: "次へ" }));
+      await waitFor(() =>
+        expect(within(dialog).getByRole("group")).toHaveAttribute(
+          "tabindex",
+          "0",
+        ),
+      );
+    });
+
+    it("枠にフォーカスがある間に中身が収まっても、枠をフォーカスの行き先から外さない", () => {
+      let overflowing = true;
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+        () => (overflowing ? 600 : 300),
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+        300,
+      );
+      const { rerender } = render(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      const page = within(screen.getByRole("dialog")).getByRole("group");
+      page.focus();
+      overflowing = false;
+      rerender(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      expect(page).toHaveAttribute("tabindex", "0");
+      expect(page).toHaveFocus();
+      fireEvent.blur(page);
+      page.blur();
+      rerender(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      expect(page).not.toHaveAttribute("tabindex");
+    });
   });
 });

@@ -55,6 +55,38 @@ type GuideClosingStyle = CSSProperties & {
   "--guide-target-scale-y": string;
 };
 
+// スマホ縦ではスライドの中身が枠に収まらず縦にスクロールする。枠の中に押せる部品が無いので、
+// スクロールする時だけ枠自体をキーボードで選べるようにし、見出しと説明文まで送れるようにする。
+function useScrollsVertically(element: HTMLElement | null) {
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    if (!element) {
+      setScrolls(false);
+      return;
+    }
+    // フォーカス中に幅が広がって収まっても行き先から外すと、フォーカスがダイアログの外へ落ちる。
+    // 外すのはフォーカスが離れてからにする。
+    const update = () =>
+      setScrolls(
+        element.scrollHeight > element.clientHeight ||
+          element === element.ownerDocument.activeElement,
+      );
+    const updateAfterBlur = () =>
+      setScrolls(element.scrollHeight > element.clientHeight);
+    update();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    for (const child of Array.from(element.children)) observer?.observe(child);
+    element.addEventListener("blur", updateAfterBlur);
+    return () => {
+      observer?.disconnect();
+      element.removeEventListener("blur", updateAfterBlur);
+    };
+  });
+  return scrolls;
+}
+
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -306,6 +338,9 @@ export function StepOneOnboardingSlide({
     : undefined;
   const isLastSlide = slideIndex === slides.length - 1;
   const reduceMotion = useReducedMotion();
+  // ダイアログの中身は親の再描画と別に差し込まれるので、要素が付いた時に測り直せるよう state で持つ。
+  const [currentPage, setCurrentPage] = useState<HTMLDivElement | null>(null);
+  const currentPageScrolls = useScrollsVertically(currentPage);
 
   const finishCloseToGuide = () => {
     if (closeTimerRef.current !== null) {
@@ -439,7 +474,11 @@ export function StepOneOnboardingSlide({
 
   const renderPage = (item: StepGuideSlide, preview: boolean) => (
     <div
+      ref={preview ? undefined : setCurrentPage}
       aria-hidden={preview || undefined}
+      {...(!preview && currentPageScrolls
+        ? { role: "group", "aria-label": item.title, tabIndex: 0 }
+        : {})}
       className={`${styles.slidePage} ${preview ? styles.previewPage : styles.currentPage}`}
       onAnimationEnd={
         preview
