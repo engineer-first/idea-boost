@@ -86,14 +86,14 @@
   flex-shrink: 0;
   color: var(--ib-color-muted);
 }
+/* 面を敷かず、アイコンと人数だけを控えめに置く（灰色の面は浮いて見えた。2026-12-03 オーナーの指摘）。 */
 .memberCount {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-surface-muted);
+  padding: 8px 0;
+  color: var(--ib-color-muted);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -212,29 +212,6 @@
   gap: 12px;
   border-top: 1px solid var(--ib-color-line);
   padding-top: 16px;
-}
-.inviteHeading {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.inviteTitle {
-  margin: 0;
-  word-break: keep-all;
-  font-size: 18px;
-  line-height: 28px;
-  font-weight: 700;
-}
-.inviteIcon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--ib-color-surface-muted);
 }
 .inviteUrl,
 .inviteCode {
@@ -429,9 +406,6 @@
     gap: 8px 16px;
     padding-top: 12px;
   }
-  .inviteHeading {
-    align-self: center;
-  }
   .start {
     position: static;
     justify-self: end;
@@ -456,20 +430,6 @@
   }
   .avatarMessage:empty {
     display: none;
-  }
-  /* 低い画面では見出しを畳み、招待コードの見出しと「リンクをコピー」の文言で伝える。 */
-  .inviteHeading {
-    display: none;
-  }
-}
-
-/* 右の列に余裕があり見出しを出す高さなら、招待の見出しもコード・リンク・スタートと同じ行に並べる。 */
-@media (min-width: 1400px) and (min-height: 761px) {
-  .inviteShelf {
-    grid-template-columns: minmax(150px, 1fr) 128px minmax(0, max-content) auto;
-  }
-  .inviteHeading {
-    grid-column: auto;
   }
 }
 
