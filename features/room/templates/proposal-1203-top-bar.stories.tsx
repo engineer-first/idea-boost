@@ -62,7 +62,7 @@ function TurnBanner() {
 function ProposalAvatarsOne() {
   return (
     <MemberAvatar
-      name="じゅん"
+      name="あおい"
       color="yellow"
       avatarId="face-01"
       size={36}
@@ -148,7 +148,7 @@ function SceneView({
                 <span className="flex w-56 items-center gap-2 rounded-xl bg-primary-soft px-2 py-1">
                   <ProposalAvatarsOne />
                   <span className="text-xs font-bold text-primary-strong">
-                    発表中 じゅん
+                    発表中 あおい
                   </span>
                 </span>
               ) : (
