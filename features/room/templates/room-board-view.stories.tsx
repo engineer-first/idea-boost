@@ -366,6 +366,28 @@ export const GuidePhase1Step2: Story = guideStory(1, 2);
 export const GuidePhase1Step3: Story = guideStory(1, 3);
 export const GuidePhase1Step4: Story = guideStory(1, 4);
 export const GuidePhase1Step5: Story = guideStory(1, 5);
+// 広い画面では、テーマ・ステップの帯・次への矢印を中央の 1 つの部品にまとめる（#1680 案B）。
+export const ThemeInStepBar: Story = {
+  ...guideStory(1, 3),
+  name: "テーマ入りのステップの部品",
+  args: {
+    ...guideStory(1, 3).args,
+    roomName: {
+      name: "AIに何を肩代わりさせようか",
+      loaded: true,
+      open: false,
+      draft: "",
+      pending: false,
+      error: null,
+      disabled: false,
+      request: fn(),
+      onDraftChange: fn(),
+      onOpenChange: fn(),
+      onConfirm: fn(),
+      onClosed: fn(),
+    },
+  },
+};
 export const GuidePhase2Step1: Story = guideStory(2, 1);
 // 2-1 でタイマーを一時停止した状態。付箋は書けず、マイ付箋の入力欄が消える。
 export const GuidePhase2Step1Paused: Story = {

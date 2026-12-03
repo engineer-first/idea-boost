@@ -163,7 +163,11 @@ test("1-1: タイマー未開始でも付箋を追加・日本語入力でき、
         return bottom;
       return Math.max(bottom, element.getBoundingClientRect().bottom);
     }, 0);
+    const timer = document.querySelector<HTMLElement>(
+      '[data-testid="timer-floating"]',
+    );
     return {
+      timerBottom: timer ? timer.getBoundingClientRect().bottom : 0,
       canvasInert: canvas.hasAttribute("inert"),
       canvasFilter: getComputedStyle(canvas).filter,
       backdropExists:
@@ -190,7 +194,10 @@ test("1-1: タイマー未開始でも付箋を追加・日本語入力でき、
   });
   // 最上段の現在地・上部メニューと、その下のステップの並びの直下から始め、接続案内はエリアの前面に重ねる。
   expect(layers.panelTop).toBeGreaterThanOrEqual(layers.headerBottom + 12);
-  expect(layers.panelTop).toBeLessThanOrEqual(layers.headerBottom + 50);
+  // 上部が 1 段にまとまった広い画面では、右上の浮いたタイマーの下が上端になる（#1680）。
+  expect(layers.panelTop).toBeLessThanOrEqual(
+    Math.max(layers.headerBottom, layers.timerBottom) + 50,
+  );
 
   const composer = toolbar.getByRole("textbox", { name: "付箋を書く" });
   expect(await composer.isEnabled()).toBe(true);

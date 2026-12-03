@@ -53,7 +53,7 @@ test.each(widths(1280, 390))(
 );
 
 test.each(widths(1280, 390))(
-  "幅%dで「次のステップへ」は確認なしで押せ、操作欄に収まる",
+  "幅%dで「次のステップへ」は確認なしで押せ、置き場所の枠に収まる",
   async (width) => {
     const page = await browser.newPage({
       viewport: { width, height: 800 },
@@ -69,7 +69,10 @@ test.each(widths(1280, 390))(
       });
       await next.waitFor();
       expect(await next.isEnabled()).toBe(true);
-      const hud = await page.getByTestId("board-control-hud").boundingBox();
+      // 広い画面は中央のステップの部品の矢印、狭い画面は右上の操作欄の文言つきボタン（#1680）。
+      const hud = await page
+        .getByTestId(width >= 900 ? "board-step-bar" : "board-control-hud")
+        .boundingBox();
       if (!hud) throw new Error("HUDが表示されません");
       expect(hud.x).toBeGreaterThanOrEqual(0);
       expect(hud.x + hud.width).toBeLessThanOrEqual(width);

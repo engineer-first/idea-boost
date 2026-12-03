@@ -409,9 +409,12 @@ test.each(widths(1280, 900, 640, 390))(
       const progress = page.getByTestId("phase-loop-hud");
       await controls.waitFor();
       expect(await page.getByTestId("timer-floating").count()).toBe(0);
+      // 次へは、広い画面では中央のステップの部品の矢印に置く（#1680）。
+      const nextArea =
+        width >= 900 ? page.getByTestId("board-step-bar") : controls;
       for (const [area, name] of [
         [progress, "個人に戻って書き足す"],
-        [controls, "次のステップへ"],
+        [nextArea, "次のステップへ"],
       ] as const) {
         const b = area.getByRole("button", { name, exact: true });
         expect(await b.isVisible()).toBe(true);
@@ -491,7 +494,8 @@ test("最後の発表者が「次の人へ」を押した後に上部から次�
         .count(),
     ).toBe(0);
     expect(
-      await controls
+      await page
+        .getByTestId("board-step-bar")
         .getByRole("button", { name: "次のステップへ", exact: true })
         .isVisible(),
     ).toBe(true);

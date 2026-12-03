@@ -117,7 +117,9 @@ export function SharingPresenter({
           aria-label={t("presenterOrderAria")}
           data-member-menu-origin
           aria-describedby={descriptionId}
-          className="h-11 w-[250px] min-w-0 shrink-0 gap-2 rounded-lg border-border bg-primary-soft px-2 text-left hover:bg-muted max-[900px]:min-w-[220px] max-[900px]:flex-1"
+          // 発表中は交代で幅が動かないよう固定し、全員の発表が終わったら中身の幅に縮めて
+          // 右上の操作欄に余白を残さない（#1680）。
+          className={`h-11 ${isActive ? "w-[250px]" : "w-auto max-w-[250px]"} min-w-0 shrink-0 gap-2 rounded-lg border-border bg-primary-soft px-2 text-left hover:bg-muted max-[900px]:min-w-[220px] max-[900px]:flex-1`}
         >
           {/* ボタンの中はフォーカスを置けないので、手で送るスクロール領域にしない。
               はみ出す分は隠し、今の発表者へは scrollIntoView で寄せる。全員は押して開く一覧で見る。 */}

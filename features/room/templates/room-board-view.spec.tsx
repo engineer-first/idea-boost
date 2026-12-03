@@ -4269,7 +4269,10 @@ describe("反復ワークフロー", () => {
         controls.queryByRole("button", { name: "共有を続ける" }),
       ).toBeNull();
       expect(props.onSharingStart).not.toHaveBeenCalled();
-      const next = controls.getByRole("button", { name: "次のステップへ" });
+      const next = within(screen.getByTestId("board-step-bar")).getByRole(
+        "button",
+        { name: "次のステップへ" },
+      );
       expect(next).toBeEnabled();
       fireEvent.click(next);
       expect(props.onNextPhase).toHaveBeenCalledOnce();

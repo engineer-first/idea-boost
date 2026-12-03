@@ -74,3 +74,18 @@
     animation: none;
   }
 }
+
+/* 中央のステップの帯の右端に置く丸い矢印。帯の中の項目と同じ高さにそろえる。 */
+.arrow {
+  flex-shrink: 0;
+}
+
+/* 押せない間は、形と色を残したまま淡くする。理由は帯の下の文言で示す。 */
+.arrow:disabled,
+.arrow.pending:disabled {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  opacity: 0.45;
+}

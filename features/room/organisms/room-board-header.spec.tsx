@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildMembers,
@@ -1212,9 +1212,6 @@ describe("RoomBoardHeader", () => {
     expect(
       within(controls).getByRole("button", { name: "ルームメニューを開く" }),
     ).toBeVisible();
-    expect(
-      within(controls).getByRole("button", { name: "次のステップへ" }),
-    ).toBeVisible();
   });
 
   it("投票以外のステップでは、参加者のアバターに完了の印を出さない", () => {
@@ -1306,9 +1303,6 @@ describe("RoomBoardHeader", () => {
         "motion-reduce:transition-none",
         "text-state-decided-text",
       );
-      expect(
-        screen.getByRole("button", { name: "次のステップへ" }),
-      ).toHaveClass("max-[900px]:px-2", "max-[900px]:text-sm");
     });
   });
 
@@ -1774,7 +1768,7 @@ it("別画面で共有が開始されたらその持ち時間で交代を表示�
   expect(screen.getByRole("timer")).toHaveTextContent("00:30");
 });
 
-it("一巡後はHUDに次の操作を表示する", () => {
+it("一巡後は中央の部品に次の操作を表示する", () => {
   const sharing = buildSharingState({
     status: "complete",
     results: ["done", "passed", "done"],
@@ -1794,9 +1788,11 @@ it("一巡後はHUDに次の操作を表示する", () => {
     />,
   );
   expect(screen.getByText("共有完了")).toBeVisible();
-  const next = screen.getByRole("button", { name: "次のステップへ" });
+  const next = within(screen.getByTestId("board-step-bar")).getByRole(
+    "button",
+    { name: "次のステップへ" },
+  );
   expect(next).toBeEnabled();
-  expect(next).toHaveTextContent("次のステップへ");
   expect(
     screen.queryByRole("button", { name: "次の人へ" }),
   ).not.toBeInTheDocument();
@@ -2207,6 +2203,82 @@ describe("2軸マップのステップのタイマー", () => {
     setup({ phase: buildPhaseStep(3, 1) });
     expect(screen.getByTestId("timer-floating")).not.toHaveAttribute(
       "data-board-fit-edge",
+    );
+  });
+});
+
+// 案B（#1680）：広い画面では、テーマ・ステップの帯・次へを中央の 1 つの部品にまとめる。
+describe("中央のステップの部品", () => {
+  it("テーマ・ステップの帯・次への矢印を 1 つにまとめ、右上の操作欄から次へを外す", () => {
+    setup({ roomName: "J05", phase: buildPhaseStep(3) });
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).getByTestId("board-room-theme")).toHaveTextContent(
+      "テーマ：J05",
+    );
+    expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
+    const next = within(bar).getByRole("button", { name: "次のステップへ" });
+    expect(next).toBeEnabled();
+    expect(next).not.toHaveTextContent("次のステップへ");
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "次のステップへ",
+      }),
+    ).toBeNull();
+  });
+
+  it("テーマを付けていないルームでは、帯だけを出す", () => {
+    setup({ roomName: null, phase: buildPhaseStep(3) });
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).queryByTestId("board-room-theme")).toBeNull();
+    expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
+  });
+
+  it("押せない間は、待ちの理由を帯の下に小さく出し、矢印の名前でも読める", () => {
+    setup({ phase: buildPhaseStep(5), isNextPhaseBlocked: true });
+    const bar = screen.getByTestId("board-step-bar");
+    expect(
+      within(bar).getByRole("button", { name: "採用すると次へ" }),
+    ).toBeDisabled();
+    expect(within(bar).getByTestId("next-step-reason")).toHaveTextContent(
+      "採用すると次へ",
+    );
+  });
+
+  it("押せるときは待ちの理由を出さない", () => {
+    setup({ phase: buildPhaseStep(3) });
+    expect(screen.queryByTestId("next-step-reason")).toBeNull();
+  });
+});
+
+describe("狭い画面の次へ", () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("中央の部品を出さず、右上の操作欄に文言つきの次へを出す", () => {
+    setup({ roomName: "J05", phase: buildPhaseStep(3) });
+    expect(screen.queryByTestId("board-step-bar")).toBeNull();
+    const next = within(screen.getByTestId("board-control-hud")).getByRole(
+      "button",
+      { name: "次のステップへ" },
+    );
+    expect(next).toHaveTextContent("次のステップへ");
+    expect(next).toHaveClass("max-[900px]:px-2", "max-[900px]:text-sm");
+    expect(screen.getByTestId("board-room-theme")).toHaveTextContent(
+      "テーマ：J05",
     );
   });
 });
