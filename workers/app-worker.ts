@@ -10,6 +10,7 @@
 
 // @ts-expect-error -- ビルド時生成物のため型解決できない
 import nextHandler from "../.open-next/worker.js";
+import { withDocumentLang } from "./lib/document-lang";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
 
 type AppWorkerEnv = {
@@ -29,6 +30,6 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return env.API_WORKER.fetch(request);
     }
-    return nextHandler.fetch(request, env, ctx);
+    return nextHandler.fetch(withDocumentLang(request), env, ctx);
   },
 };

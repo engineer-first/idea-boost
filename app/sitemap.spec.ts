@@ -3,15 +3,20 @@
 import { expect, it } from "vitest";
 import sitemap from "./sitemap";
 
+it("トップの URL を、Next.js が出す canonical・hreflang と同じ末尾 / なしの形で載せる", () => {
+  // Next.js はメタデータの URL からトップの末尾 / を落とす。サイトマップも同じ形にそろえる。
+  expect(sitemap()[0]?.url).toBe("https://ideaboost.dev");
+});
+
 it("日本語と英語の LP を、互いの言語版つきで先頭に載せる", () => {
   const languages = {
-    ja: "https://ideaboost.dev/",
+    ja: "https://ideaboost.dev",
     en: "https://ideaboost.dev/en",
-    "x-default": "https://ideaboost.dev/",
+    "x-default": "https://ideaboost.dev",
   };
   expect(sitemap().slice(0, 2)).toEqual([
     expect.objectContaining({
-      url: "https://ideaboost.dev/",
+      url: "https://ideaboost.dev",
       alternates: { languages },
     }),
     expect.objectContaining({
