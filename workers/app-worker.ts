@@ -11,9 +11,12 @@
 // @ts-expect-error -- ビルド時生成物のため型解決できない
 import nextHandler from "../.open-next/worker.js";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
+import { servePublicPage } from "./lib/public-page-cache";
 
 type AppWorkerEnv = {
   API_WORKER: { fetch: typeof fetch };
+  /** デプロイの版。公開ページのキャッシュのキーに入れ、デプロイで入れ替える。 */
+  CF_VERSION_METADATA?: { id: string };
 };
 
 export default {
@@ -29,6 +32,12 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return env.API_WORKER.fetch(request);
     }
-    return nextHandler.fetch(request, env, ctx);
+    // ログインしていない閲覧者の公開ページだけ、CDN のキャッシュから返す。
+    return servePublicPage(
+      request,
+      env.CF_VERSION_METADATA?.id,
+      ctx,
+      (forwarded) => nextHandler.fetch(forwarded, env, ctx),
+    );
   },
 };
