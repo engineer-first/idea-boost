@@ -11,6 +11,8 @@ export const TEAM_CHANNELS: readonly TeamChannel[] = [
   { name: "Qiita", url: "https://qiita.com/girigakusei" },
   { name: "Zenn", url: "https://zenn.dev/girigakusei" },
   { name: "YouTube", url: "https://www.youtube.com/@girigakusei" },
+  // Idea Boost 公式の X（2026-12-03 オーナー依頼）。
+  { name: "X", url: "https://x.com/ideaboost_dev" },
   {
     name: "GitHub",
     url: "https://github.com/engineer-first/idea-boost",

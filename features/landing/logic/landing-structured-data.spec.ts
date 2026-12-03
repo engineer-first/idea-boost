@@ -99,3 +99,9 @@ it.each<AppLocale>(["ja", "en"])(
     expect(nodeOf(locale, "WebApplication").publisher).toEqual(ref);
   },
 );
+
+it("Idea Boost 公式の X を Organization の sameAs に含める", () => {
+  expect(nodeOf("ja", "Organization").sameAs).toContain(
+    "https://x.com/ideaboost_dev",
+  );
+});
