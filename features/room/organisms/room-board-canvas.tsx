@@ -873,7 +873,11 @@ export function RoomBoardCanvas({
                 return;
               drag.didDrag = true;
               event.currentTarget.releasePointerCapture?.(event.pointerId);
-              onNoteDragStart(note.id, event);
+              // 押した位置を起点に渡し、しきい値を越えた最初の動きも付箋に乗せる。
+              onNoteDragStart(note.id, event, {
+                clientX: drag.x,
+                clientY: drag.y,
+              });
             }}
             onPointerUp={(event) => finishAdoptionPointer(event)}
             onPointerCancel={(event) => finishAdoptionPointer(event, true)}
