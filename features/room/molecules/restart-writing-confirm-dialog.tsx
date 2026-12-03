@@ -22,8 +22,6 @@ export type RestartWritingConfirmDialogProps = {
   phaseNumber: RoomStepPhase["phase"];
   disabled: boolean;
   pending?: boolean;
-  /** 狭い画面（900px 以下）で文字を隠し、アイコンだけのボタンにする。ほかの操作と1段に並べるときに使う。 */
-  compactOnNarrow?: boolean;
   onConfirm: () => void;
 };
 
@@ -31,7 +29,6 @@ export function RestartWritingConfirmDialog({
   phaseNumber,
   disabled,
   pending = false,
-  compactOnNarrow = false,
   onConfirm,
 }: RestartWritingConfirmDialogProps) {
   const t = useTranslations("app.boardRestart");
@@ -60,8 +57,7 @@ export function RestartWritingConfirmDialog({
         <Button
           type="button"
           variant="outline"
-          className={`h-10 shrink-0 text-sm ${styles.trigger} ${compactOnNarrow ? styles.compactOnNarrow : ""}`}
-          title={compactOnNarrow ? label : undefined}
+          className={`h-11 shrink-0 text-sm ${styles.trigger}`}
           disabled={disabled || pending}
           aria-busy={waiting || undefined}
         >

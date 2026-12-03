@@ -53,6 +53,7 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { canRestartWriting } from "../logic/back-actions";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
@@ -87,6 +88,7 @@ import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
+import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -1062,6 +1064,40 @@ export function RoomBoardView({
     />
   ) : null;
 
+  const isIdeaMapWorkspaceStep =
+    isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
+  // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
+  const restartWritingControl =
+    phase.kind === "step" && canRestartWriting(phase, sharing) ? (
+      <RestartWritingConfirmDialog
+        key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
+        phaseNumber={phase.phase}
+        disabled={isDisconnected || isRemovingMember || isLeaving}
+        pending={isNextPhasePending}
+        onConfirm={onRestartWriting}
+      />
+    ) : null;
+  const autoGroupControl =
+    autoGrouping && !isIdeaMapWorkspaceStep ? (
+      <AutoGroupButton
+        {...autoGrouping}
+        connected={
+          autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
+        }
+      />
+    ) : null;
+  const progressBarControls =
+    restartWritingControl !== null || autoGroupControl !== null ? (
+      // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
+      // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
+      <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
+        {restartWritingControl}
+        {autoGroupControl}
+      </div>
+    ) : null;
+  const showPhaseLoopHud =
+    !isIdeaMapWorkspaceStep || progressBarControls !== null;
+
   function hasActiveCanvasGesture(): boolean {
     return Boolean(
       rootPressRef.current?.didDrag ||
@@ -1612,8 +1648,6 @@ export function RoomBoardView({
       : (shownAdvanceNotice?.trigger ?? "member");
 
   const hasMoveHistory = moveHistory !== undefined;
-  const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
   // モバイルで画面下に積むHUDの実高を記録する。固定マップ上の操作UIは画面下を占有しない。
   useEffect(() => {
     const root = boardRootRef.current;
@@ -1642,11 +1676,7 @@ export function RoomBoardView({
     ] as const;
     const update = () => {
       for (const [testId, property] of surfaces) {
-        if (
-          isIdeaMapWorkspaceStep &&
-          (testId === "phase-loop-hud" ||
-            testId === "idea-map-size-controls-hud")
-        ) {
+        if (isIdeaMapWorkspaceStep && testId === "idea-map-size-controls-hud") {
           root.style.setProperty(property, "0px");
           continue;
         }
@@ -2340,7 +2370,6 @@ export function RoomBoardView({
           sharing={sharing}
           hasNoUnsharedNotes={hasNoUnsharedNotes}
           onSharingStart={onSharingStart}
-          onRestartWriting={onRestartWriting}
           onSharingAdvance={onSharingAdvance}
           timer={timer}
           timerServerOffsetMs={timerServerOffsetMs}
@@ -2668,29 +2697,21 @@ export function RoomBoardView({
           </div>
         ) : null}
 
-        {!isIdeaMapWorkspaceStep || presenterViewStatusControl !== null ? (
+        {showPhaseLoopHud || presenterViewStatusControl !== null ? (
           <div
             // フォローの帯が下中央にあると、PC 幅未満では左下のツールバーの右端
             // （リアクションなど）に重なる。帯があるときだけツールバーの上へ逃がす。
-            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null ? "min-[640px]:max-[1279px]:bottom-[5.25rem]" : ""}`}
+            // 2 軸マップの書き足しは、上へ逃がすと横軸の名前を隠すので右下へ寄せる。
+            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null ? "min-[640px]:max-[1279px]:bottom-[5.25rem]" : isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:justify-end" : ""}`}
             data-testid={
-              !isIdeaMapWorkspaceStep ? "phase-loop-hud" : "presenter-view-hud"
+              showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
             }
             data-board-fit-edge="bottom"
           >
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
               {presenterViewStatusControl}
               {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
-              {autoGrouping && !isIdeaMapWorkspaceStep ? (
-                <AutoGroupButton
-                  {...autoGrouping}
-                  connected={
-                    autoGrouping.connected &&
-                    !isDisconnected &&
-                    !boardInteractionBlocked
-                  }
-                />
-              ) : null}
+              {progressBarControls}
             </div>
           </div>
         ) : null}

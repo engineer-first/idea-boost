@@ -405,10 +405,15 @@ test.each(widths(1280, 900, 640, 390))(
         `${origin}/iframe.html?id=room-roomboardview--floating-timer-sharing-complete&viewMode=story`,
       );
       const controls = page.getByTestId("board-control-hud");
+      // 戻る操作は下部中央の進行バー、次へは上部の操作欄に置く（#1679）。
+      const progress = page.getByTestId("phase-loop-hud");
       await controls.waitFor();
       expect(await page.getByTestId("timer-floating").count()).toBe(0);
-      for (const name of ["個人に戻って書き足す", "次のステップへ"]) {
-        const b = controls.getByRole("button", { name, exact: true });
+      for (const [area, name] of [
+        [progress, "個人に戻って書き足す"],
+        [controls, "次のステップへ"],
+      ] as const) {
+        const b = area.getByRole("button", { name, exact: true });
         expect(await b.isVisible()).toBe(true);
         const r = await b.boundingBox();
         expect(r?.height).toBeGreaterThanOrEqual(40);
@@ -431,7 +436,7 @@ test.each(widths(1280, 900, 640, 390))(
           .getByRole("button", { name: "共有を続ける", exact: true })
           .count(),
       ).toBe(0);
-      await controls
+      await progress
         .getByRole("button", { name: "個人に戻って書き足す" })
         .click();
       const dialog = page.getByRole("alertdialog", {
@@ -457,7 +462,7 @@ test.each(widths(1280, 900, 640, 390))(
       await dialog.waitFor({ state: "hidden" });
       await expect
         .poll(() =>
-          controls
+          progress
             .getByRole("button", { name: "個人に戻って書き足す" })
             .evaluate((element) => document.activeElement === element),
         )
@@ -476,7 +481,8 @@ test("最後の発表者が「次の人へ」を押した後に上部から次�
     await story(page, "room-roomboardview--sharing-last-presenter");
     await page.getByRole("button", { name: "次の人へ", exact: true }).click();
     const controls = page.getByTestId("board-control-hud");
-    await controls
+    await page
+      .getByTestId("phase-loop-hud")
       .getByRole("button", { name: "個人に戻って書き足す" })
       .waitFor();
     expect(

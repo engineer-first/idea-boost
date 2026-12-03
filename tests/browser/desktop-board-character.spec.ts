@@ -10,7 +10,7 @@ import {
 } from "vitest";
 import { sizes } from "./viewports";
 
-// 広い画面で先生の吹き出しが右上の操作（「個人に戻って書き足す」など）を隠さないこと（#1310）。
+// 広い画面で先生の吹き出しが右上の操作（「次のステップへ」など）を隠さないこと（#1310）。
 // 真下へ出すときも、上部中央のステップの道筋（現在地）を隠さないこと。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -46,7 +46,7 @@ function overlaps(a: Box, b: Box): boolean {
   );
 }
 
-// 共有一巡後（1-2）と、上部に戻る操作が並ぶ 2-2・3-2・3-3。
+// 共有一巡後（1-2）と、上部の操作が増える 2-2・3-2・3-3。
 const STORIES = [
   "floating-timer-sharing-complete",
   "guide-phase-2-step-2",
