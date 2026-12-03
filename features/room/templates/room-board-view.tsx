@@ -110,6 +110,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
   let top = 0;
   let rightInset = 0;
   let bottom = 0;
+  let leftInset = 0;
   for (const group of root?.querySelectorAll<HTMLElement>(
     "[data-board-fit-edge]",
   ) ?? []) {
@@ -158,6 +159,16 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
         }
       }
       if (right <= left || visibleBottom <= visibleTop) continue;
+      // 左下の縦の道具の列は、高さで下の占有に数えるより幅で左の占有に数えるほうが
+      // 狭いときだけ左に数える（#1681）。
+      if (
+        element.dataset.boardFitSide === "left" &&
+        (right - area.left) / area.width <
+          (area.bottom - visibleTop) / area.height
+      ) {
+        leftInset = Math.max(leftInset, right - area.left);
+        continue;
+      }
       if (group.dataset.boardFitEdge === "top")
         top = Math.max(top, visibleBottom - area.top);
       else if (group.dataset.boardFitEdge === "right") {
@@ -199,7 +210,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
     top,
     right: Math.min(rightInset, Math.floor(area.width / 2)),
     bottom,
-    left: 0,
+    left: Math.min(leftInset, Math.floor(area.width / 2)),
   };
 }
 
@@ -2851,8 +2862,8 @@ export function RoomBoardView({
 
         {showPhaseLoopHud || presenterViewStatusControl !== null ? (
           <div
-            // フォローの帯が下中央にあると、PC 幅未満では左下のツールバーの右端
-            // （リアクションなど）に重なる。帯があるときだけツールバーの上へ逃がす。
+            // フォローの帯が下中央にあると、PC 幅未満では左下のズームの列の右端に重なる。
+            // 帯があるときだけズームの列の上へ逃がす。
             // 2 軸マップの書き足しは、上へ逃がすと横軸の名前を隠すので右下へ寄せる。
             className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null ? "min-[640px]:max-[1279px]:bottom-[5.25rem]" : isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:justify-end" : ""}`}
             data-testid={

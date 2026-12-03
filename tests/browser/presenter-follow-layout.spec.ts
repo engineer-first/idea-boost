@@ -48,18 +48,19 @@ test.each(sizes([1180, 820], [1024, 768], [768, 1024], [1280, 800]))(
       await unfollow.waitFor();
       await page.evaluate(() => document.fonts.ready);
       // 帯がツールバーの端に少しでもかかると、端のボタンの一部が押せなくなる。
-      const toolbar = await page
-        .getByTestId("canvas-zoom-controls")
-        .boundingBox();
+      // 道具は左の縦の列、ズームは左下の横の列に分かれているので、列ごとに確かめる（#1681）。
       const banner = await unfollow.locator("..").boundingBox();
-      if (!toolbar || !banner)
-        throw new Error("ツールバーか帯が表示されていません");
-      const separated =
-        banner.x >= toolbar.x + toolbar.width ||
-        banner.x + banner.width <= toolbar.x ||
-        banner.y >= toolbar.y + toolbar.height ||
-        banner.y + banner.height <= toolbar.y;
-      expect(separated).toBe(true);
+      if (!banner) throw new Error("帯が表示されていません");
+      for (const id of ["canvas-tool-bar", "canvas-zoom-bar"]) {
+        const toolbar = await page.getByTestId(id).boundingBox();
+        if (!toolbar) throw new Error(`${id} が表示されていません`);
+        const separated =
+          banner.x >= toolbar.x + toolbar.width ||
+          banner.x + banner.width <= toolbar.x ||
+          banner.y >= toolbar.y + toolbar.height ||
+          banner.y + banner.height <= toolbar.y;
+        expect(separated, id).toBe(true);
+      }
       expect(await isTopmostAtCenter(page, reaction)).toBe(true);
       expect(await isTopmostAtCenter(page, unfollow)).toBe(true);
       await reaction.click();

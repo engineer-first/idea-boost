@@ -414,7 +414,7 @@ describe("RoomBoardCanvas", () => {
       screen.getByRole("button", { name: "キャンバスを拡大" }),
     ).toBeInTheDocument();
     // マップもボードの上にあるので、方向キーで視野を動かせる。
-    expect(screen.getByTestId("canvas-zoom-controls")).toHaveAttribute(
+    expect(screen.getByTestId("canvas-zoom-bar")).toHaveAttribute(
       "aria-description",
       "方向キーで視野を移動、PageUp・PageDownで上下に読む。視野とズームの変更は自分だけの表示です",
     );

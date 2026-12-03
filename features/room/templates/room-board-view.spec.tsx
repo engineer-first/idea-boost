@@ -4665,6 +4665,47 @@ describe("fit HUDの右の欄", () => {
   });
 });
 
+describe("fit HUDの左の縦の道具の列", () => {
+  function render(area: DOMRect) {
+    const root = document.createElement("div");
+    root.dataset.testid = "room-board-view-root";
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => area;
+    root.append(viewport);
+    const wrapper = document.createElement("div");
+    wrapper.dataset.boardFitEdge = "bottom";
+    wrapper.style.pointerEvents = "none";
+    // 左下の縦の道具の列と、その下の横のズームの列。
+    const column = document.createElement("fieldset");
+    column.dataset.boardFitSide = "left";
+    column.style.pointerEvents = "auto";
+    column.getBoundingClientRect = () =>
+      new DOMRect(12, area.height - 176, 54, 100);
+    const zoom = document.createElement("fieldset");
+    zoom.style.pointerEvents = "auto";
+    zoom.getBoundingClientRect = () =>
+      new DOMRect(12, area.height - 64, 226, 52);
+    wrapper.append(column, zoom);
+    root.append(wrapper);
+    document.body.append(root);
+    return { root, viewport };
+  }
+
+  it("縦の列は、高さで数えるより幅で数えるほうが狭いので、左の占有に数える", () => {
+    const { root, viewport } = render(new DOMRect(0, 0, 1180, 820));
+    try {
+      expect(getBoardFitInsets(viewport)).toEqual({
+        top: 0,
+        right: 0,
+        bottom: 64,
+        left: 66,
+      });
+    } finally {
+      root.remove();
+    }
+  });
+});
+
 describe("fit HUDの右の欄（左へ動かした浮動要素）", () => {
   it("右の欄の要素でも、画面の左半分にあるものは右の占有に数えない", () => {
     const root = document.createElement("div");

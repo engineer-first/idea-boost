@@ -1153,6 +1153,7 @@
     }
   },
   "boardCanvas": {
+    "toolsLabel": "道具",
     "canvasControls": "キャンバス表示操作",
     "moveHistoryControls": "付箋の移動履歴",
     "navigationDescription": "方向キーで視野を移動、PageUp・PageDownで上下に読む。視野とズームの変更は自分だけの表示です",

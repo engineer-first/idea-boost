@@ -508,10 +508,17 @@ test.each(
       const feasibilityLow = await feasibilityScale
         .getByText("しにくい", { exact: true })
         .boundingBox();
-      const zoomControls = await page
-        .getByTestId("canvas-zoom-hud")
-        .boundingBox();
-      if (!valueLow || !feasibilityLow || !zoomControls)
+      // 道具の縦の列・ズームの横の列・マップの広さは別の箱なので、箱ごとに確かめる（#1681）。
+      const zoomControls = [];
+      for (const control of await page
+        .locator(
+          '[data-testid="canvas-tool-bar"], [data-testid="canvas-zoom-bar"], [data-testid="idea-map-size-controls-hud"]',
+        )
+        .all()) {
+        const box = await control.boundingBox();
+        if (box && box.width > 0 && box.height > 0) zoomControls.push(box);
+      }
+      if (!valueLow || !feasibilityLow || zoomControls.length === 0)
         throw new Error("軸ラベルか左下操作UIが表示されていません");
 
       const overlaps = (
@@ -543,12 +550,12 @@ test.each(
         }
       } else {
         expect(
-          overlaps(feasibilityLow, zoomControls),
+          zoomControls.some((control) => overlaps(feasibilityLow, control)),
           `${width}×${height}で横軸の「しにくい」とズームUIが重ならない`,
         ).toBe(false);
       }
       expect(
-        overlaps(valueLow, zoomControls),
+        zoomControls.some((control) => overlaps(valueLow, control)),
         `${width}×${height}で縦軸の「低」とズームUIが重ならない`,
       ).toBe(false);
     } finally {

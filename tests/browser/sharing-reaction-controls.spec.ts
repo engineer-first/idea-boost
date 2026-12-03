@@ -103,14 +103,14 @@ test.each(
     { width: 375, story: "sharing-reactions-with-history" },
   ),
 )(
-  "$width px：リアクションバーの右端が、折り返しやリサイズ後もツールバーの右端に揃う",
+  "$width px：リアクションバーは、縦の道具の列なら右に下端をそろえ、横の列なら上に左端をそろえて出る",
   async ({ width, story }) => {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     try {
       await page.goto(
         `${origin}/iframe.html?id=room-canvaszoomcontrols--${story}&viewMode=story`,
       );
-      const toolbar = page.getByTestId("canvas-zoom-controls");
+      const toolbar = page.getByTestId("canvas-tool-bar");
       const trigger = page.getByRole("button", {
         name: "リアクション",
         exact: true,
@@ -127,15 +127,23 @@ test.each(
         );
       });
       expect(await toolbar.boundingBox()).toEqual(closedToolbarBounds);
+      // 縦の列（広い画面）は列の右に出して下端を、横の列（スマホ縦）は列の上に出して左端をそろえる。
       async function expectAligned() {
         await expect
           .poll(async () => {
             const tools = await toolbar.boundingBox();
             const choices = await bar.boundingBox();
             if (!tools || !choices) return Number.POSITIVE_INFINITY;
-            return Math.abs(
-              choices.x + choices.width - (tools.x + tools.width),
-            );
+            if (tools.height > tools.width) {
+              if (choices.x < tools.x + tools.width)
+                return Number.POSITIVE_INFINITY;
+              return Math.abs(
+                choices.y + choices.height - (tools.y + tools.height),
+              );
+            }
+            if (choices.y + choices.height > tools.y)
+              return Number.POSITIVE_INFINITY;
+            return Math.abs(choices.x - tools.x);
           })
           .toBeLessThan(1);
         expect(await bar.boundingBox()).toMatchObject({
