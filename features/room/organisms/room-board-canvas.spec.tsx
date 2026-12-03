@@ -1849,6 +1849,35 @@ it("採用選択中も候補をドラッグでき、ドラッグでは採用し�
   expect(props.onAdoptNote).not.toHaveBeenCalled();
 });
 
+it("採用選択中のドラッグは押した位置を起点に渡し、最初の動きも付箋に乗せる", () => {
+  const phase = buildPhaseStep(5);
+  const { props } = setup({
+    phase,
+    permissions: getBoardPermissions(phase),
+
+    isAdoptMode: true,
+  });
+  const target = screen.getAllByRole("button", { name: /採用する付箋:/ })[0];
+  fireEvent.pointerDown(target, {
+    pointerId: 1,
+    button: 0,
+    isPrimary: true,
+    clientX: 10,
+    clientY: 10,
+  });
+  fireEvent.pointerMove(target, {
+    pointerId: 1,
+    buttons: 1,
+    clientX: 160,
+    clientY: 85,
+  });
+  expect(props.onNoteDragStart).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.anything(),
+    { clientX: 10, clientY: 10 },
+  );
+});
+
 it.each(["secondary", "released", "cancelled"])(
   "採用overlayの%s pointerはhover移動からドラッグを開始しない",
   (kind) => {

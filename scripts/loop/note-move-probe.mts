@@ -1425,6 +1425,36 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    id: "adopt-mode-drag",
+    description:
+      "決定のステップ（3-5）で採用を選ぶ状態のまま、押した後の最初の1回で大きく動かして離す",
+    checkpoint: "3-5",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      for (let i = 0; i < 8; i++) {
+        const id = ids[i % ids.length];
+        if (!id) continue;
+        const since = Date.now();
+        // 1回目で半分を一気に動かす。最初の動きを捨てると、その分だけ手前に保存される。
+        const drag = await dragNote(actor, id, {
+          ...offsets[i % offsets.length],
+          steps: 2,
+        });
+        await settle([actor, peer], since);
+        record(
+          await judge(
+            "adopt-mode-drag",
+            actor,
+            peer,
+            id,
+            since,
+            drag?.expected ?? null,
+          ),
+        );
+      }
+    },
+  },
+  {
     id: "map-parallel",
     description: "2軸マップで2人が同時に別々の付箋を動かす",
     checkpoint: "3-2",

@@ -49,12 +49,16 @@ export function draggableNoteIds() {
       rect.bottom > window.innerHeight - 160
     )
       continue;
-    const hit = document
-      .elementFromPoint(
-        rect.left + rect.width * 0.4,
-        rect.top + rect.height * 0.4,
-      )
-      ?.closest("[data-note-id]");
+    const point = document.elementFromPoint(
+      rect.left + rect.width * 0.4,
+      rect.top + rect.height * 0.4,
+    );
+    // 採用を選ぶ状態では、付箋の上に採用の当たり判定（付箋の隣の要素）が重なる。
+    const hit =
+      point?.closest("[data-note-id]") ??
+      point
+        ?.closest("[data-adopt-target]")
+        ?.parentElement?.querySelector("[data-note-id]");
     const id = card.dataset.noteId;
     if (id && hit?.getAttribute("data-note-id") === id) ids.push(id);
   }
@@ -67,12 +71,14 @@ export function draggableNoteIds() {
  * @returns {string | null}
  */
 export function noteIdAtPoint([x, y]) {
-  return (
-    document
-      .elementFromPoint(x, y)
-      ?.closest("[data-note-id]")
-      ?.getAttribute("data-note-id") ?? null
-  );
+  const point = document.elementFromPoint(x, y);
+  // 採用を選ぶ状態では、付箋の上に採用の当たり判定（付箋の隣の要素）が重なる。
+  const hit =
+    point?.closest("[data-note-id]") ??
+    point
+      ?.closest("[data-adopt-target]")
+      ?.parentElement?.querySelector("[data-note-id]");
+  return hit?.getAttribute("data-note-id") ?? null;
 }
 
 /**
