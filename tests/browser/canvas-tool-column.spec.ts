@@ -12,6 +12,8 @@ const stories = [
   "room-roomboardlayout--phase-1-step-3",
   "room-roomboardview--guide-phase-1-step-4",
   "room-roomboardview--guide-phase-2-step-3",
+  // 結果ステップの「もう一度投票する」「キャンセル」は、下中央の操作でいちばん幅が広い。
+  "room-roomboardview--guide-phase-2-step-4",
   "room-roomboardview--idea-map-workspace",
   "room-roomboardlayout--sharing-complete",
 ] as const;
@@ -55,7 +57,19 @@ async function open(page: Page, story: string) {
   await page.waitForTimeout(300);
 }
 
-it.each(sizes([1280, 800], [1180, 820], [360, 780]))(
+// iPad 縦（768・820）と 900 は、下中央の操作がズームの列と横に重なりやすい幅（#1693）。
+// 640 は、上へ逃がした下中央の操作が道具の列と横に重なりやすい幅。
+it.each(
+  sizes(
+    [1280, 800],
+    [1180, 820],
+    [900, 1000],
+    [640, 900],
+    [820, 1180],
+    [768, 1024],
+    [360, 780],
+  ),
+)(
   "%ix%ipxで道具の列とズームの列がほかの部品と重ならない",
   async (width, height) => {
     const browser = await chromium.launch();
@@ -108,4 +122,29 @@ it.each(sizes([1280, 800], [1180, 820], [360, 780]))(
     }
   },
   120_000,
+);
+
+// 採用を選ぶ間に手のひらにしたときの案内は、上へ逃がした下中央の操作に隠れない（#1693）。
+it.each(sizes([1280, 800], [1024, 768], [768, 1024], [640, 900]))(
+  "%ix%ipxで採用を選ぶ間の「選択に戻す」案内が下中央の操作に隠れない",
+  async (width, height) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await open(page, "room-roomboardview--guide-phase-2-step-4");
+      await page.getByRole("button", { name: "手のひらツール" }).click();
+      const hint = await visibleBox(
+        page.getByRole("status").filter({ hasText: "「選択」に戻して" }),
+      );
+      const hud = await visibleBox(
+        page.locator('[data-testid="phase-loop-hud"] > *'),
+      );
+      expect(hint).not.toBeNull();
+      expect(hud).not.toBeNull();
+      if (hint && hud) expect(overlaps(hint, hud)).toBe(false);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
 );

@@ -2582,7 +2582,8 @@ export function RoomBoardView({
         {isAdoptMode && interactionTool === "hand" ? (
           <p
             role="status"
-            className="pointer-events-none absolute bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-background px-3 py-2 text-sm shadow-tool"
+            // PC 幅未満では下中央の操作をズームの列の上へ逃がすので、その上へ置く（#1693）。
+            className="pointer-events-none absolute bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-background px-3 py-2 text-sm shadow-tool min-[640px]:max-[1279px]:bottom-[10.25rem]"
           >
             {t("switchToSelect")}
           </p>
@@ -2862,10 +2863,12 @@ export function RoomBoardView({
 
         {showPhaseLoopHud || presenterViewStatusControl !== null ? (
           <div
-            // フォローの帯が下中央にあると、PC 幅未満では左下のズームの列の右端に重なる。
-            // 帯があるときだけズームの列の上へ逃がす。
-            // 2 軸マップの書き足しは、上へ逃がすと横軸の名前を隠すので右下へ寄せる。
-            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null ? "min-[640px]:max-[1279px]:bottom-[5.25rem]" : isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:justify-end" : ""}`}
+            // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
+            // 左下のズームの列に横から重なり、ズームのボタンを押せなくする（#1693）。
+            // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
+            // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
+            // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
+            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
             data-testid={
               showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
             }
