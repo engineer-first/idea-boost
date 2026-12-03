@@ -175,7 +175,8 @@ function merge(
 
 export class AutoGroupingService {
   private running: Promise<Prepared> | null = null;
-  private readonly pendingApplies = new Set<string>();
+  // 計算待ちの当てはめ（操作ID → 押した人）。
+  private readonly pendingApplies = new Map<string, string>();
 
   constructor(
     private readonly deps: {
@@ -255,7 +256,12 @@ export class AutoGroupingService {
   }
 
   private broadcastState(): void {
-    this.deps.broadcaster.broadcastToAll(this.stateMessage());
+    const message = this.stateMessage();
+    if (message.type !== "group:auto:state") return;
+    // 外された人の残った接続には送らない。
+    this.deps.broadcaster.broadcastGroup(message, (viewerId) =>
+      isMember(this.sql, viewerId),
+    );
   }
 
   // AI を呼ばずに決まるなら、その結果を返す。呼ぶ必要があれば null。
@@ -343,7 +349,12 @@ export class AutoGroupingService {
       ctx.reply(previous);
       return;
     }
-    if (this.pendingApplies.has(operationId)) return;
+    const waiting = this.pendingApplies.get(operationId);
+    if (waiting !== undefined) {
+      if (waiting !== ctx.userId)
+        ctx.reply({ type: "note:move:result", operationId, status: "unknown" });
+      return;
+    }
     const reject = (reason: string) =>
       ctx.reply({
         type: "note:move:result",
@@ -391,7 +402,7 @@ export class AutoGroupingService {
       return;
     }
     const pending = this.ensure();
-    this.pendingApplies.add(operationId);
+    this.pendingApplies.set(operationId, ctx.userId);
     this.deps.waitUntil(
       pending.then(finish).finally(() => {
         this.pendingApplies.delete(operationId);

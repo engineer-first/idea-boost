@@ -60,6 +60,16 @@ describe("layoutAutoGroups - AI の分け方を盤面の位置へ移す", () => 
     ]);
   });
 
+  it("長い付箋が混ざっても、同じグループの付箋は1つのまとまりのまま（7枚・6枚目だけ長文）", () => {
+    const ids = ["g1", "g2", "g3", "g4", "g5", "g6", "g7"];
+    const seven = ids.map((id, index) =>
+      note(id, index * 500, 0, index === 5 ? "長い文".repeat(40) : id),
+    );
+    const placed = layoutAutoGroups(seven, [{ name: "長文", noteIds: ids }]);
+    const moved = seven.map((n) => ({ ...n, ...placed.get(n.id) }));
+    expect(calculateClusters(moved)).toHaveLength(1);
+  });
+
   it("盤面の端を越える位置には置かない", () => {
     const far = [note("x", 999_900, 999_900), note("y", 999_950, 999_950)];
     const placed = layoutAutoGroups(far, [{ name: "端", noteIds: ["x", "y"] }]);

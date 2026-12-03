@@ -1374,6 +1374,17 @@ export function placeNotesAsMove(
       saveGroups(ctx.storage, nextGroups());
       const after = rows.map((row) => position(requiredNote(ctx.sql, row.id)));
       const changes = changedGroups(groupsBefore, listGroups(ctx.sql));
+      // 押した人に見えない分類を巻き込むなら、位置も含めて取り消す（移動の確定と同じ）。
+      if (
+        ![...changes.before, ...changes.after].every(
+          (group) =>
+            canViewBoardGroup(ctx.sql, ctx.userId, group, phase) &&
+            group.noteIds.every(
+              (id) => findNote(ctx.sql, id)?.visibility === "shared",
+            ),
+        )
+      )
+        throw new InvisibleGroupSideEffect();
       const moved = after.filter((item, index) => {
         const previous = before[index];
         return item.x !== previous.x || item.y !== previous.y;
@@ -1443,7 +1454,12 @@ export function placeNotesAsMove(
       );
       return result;
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof InvisibleGroupSideEffect)
+      return rejected(
+        "invisible-group",
+        "見えない付箋を含むグループがあるため、並べ替えられませんでした。",
+      );
     return rejected(
       "save-failed",
       "並べ替えを保存できませんでした。もう一度押してください。",
@@ -1508,12 +1524,8 @@ export function storedMoveResult(
 ): Result | null {
   const op = readOperation(ctx.sql, operationId);
   if (!op) return null;
+  // ほかの人の操作は、あるかどうかも見せない（移動の結果照会と同じ）。
   if (op.user_id !== ctx.userId)
-    return {
-      type: "note:move:result",
-      operationId,
-      status: "rejected",
-      reason: "この操作は受け付けられません。",
-    };
+    return { type: "note:move:result", operationId, status: "unknown" };
   return resultFor(ctx, op);
 }

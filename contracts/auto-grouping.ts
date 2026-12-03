@@ -46,25 +46,20 @@ type Block = {
   cells: { id: string; dx: number; dy: number }[];
 };
 
+// 各列は上の付箋の下端から INNER_GAP 下に積む。どの付箋も同じ列の上の付箋とつながり、
+// 1行目は横につながるので、付箋の高さが違ってもグループが1つのまとまりのまま保たれる。
 function buildBlock(members: LayoutNote[]): Block {
   const columns = Math.max(1, columnsFor(members.length));
-  const cells: Block["cells"] = [];
-  let dy = 0;
-  for (let row = 0; row * columns < members.length; row++) {
-    const rowNotes = members.slice(row * columns, (row + 1) * columns);
-    let rowHeight = 0;
-    rowNotes.forEach((note, column) => {
-      cells.push({ id: note.id, dx: column * (NOTE_WIDTH + INNER_GAP), dy });
-      rowHeight = Math.max(
-        rowHeight,
-        getNoteHeight(note.content, note.fontSize),
-      );
-    });
-    dy += rowHeight + INNER_GAP;
-  }
+  const bottoms = new Array<number>(columns).fill(0);
+  const cells: Block["cells"] = members.map((note, index) => {
+    const column = index % columns;
+    const dy = index < columns ? 0 : bottoms[column] + INNER_GAP;
+    bottoms[column] = dy + getNoteHeight(note.content, note.fontSize);
+    return { id: note.id, dx: column * (NOTE_WIDTH + INNER_GAP), dy };
+  });
   return {
     width: columns * NOTE_WIDTH + (columns - 1) * INNER_GAP,
-    height: Math.max(0, dy - INNER_GAP),
+    height: Math.max(...bottoms),
     cells,
   };
 }

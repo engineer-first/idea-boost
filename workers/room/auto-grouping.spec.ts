@@ -34,6 +34,7 @@ type Harness = {
   ctx: HandlerCtx;
   responses: ServerMessage[];
   peerMessages: Record<string, unknown>[];
+  outsiderMessages: Record<string, unknown>[];
   service: AutoGroupingService;
   generate: ReturnType<typeof vi.fn<AutoGroupingGenerator>>;
   settle: () => Promise<void>;
@@ -112,13 +113,25 @@ async function setup(
       readyState: 1,
       send: (payload: string) => peerMessages.push(JSON.parse(payload)),
     } as unknown as WebSocket;
+    // メンバーでない人の接続（外された後も残っている端末など）。
+    const outsiderMessages: Record<string, unknown>[] = [];
+    const outsider = {
+      deserializeAttachment: () => ({
+        userId: "99999999-9999-4999-8999-999999999999",
+        sessionExpiresAt: Math.floor(Date.now() / 1000) + 600,
+      }),
+      readyState: 1,
+      send: (payload: string) => outsiderMessages.push(JSON.parse(payload)),
+    } as unknown as WebSocket;
     const ctx: HandlerCtx = {
       sql,
       storage: state.storage,
       userId: A,
       ws,
       reply: (response) => responses.push(response),
-      broadcaster: new RoomBroadcaster({ getWebSockets: () => [ws, peer] }),
+      broadcaster: new RoomBroadcaster({
+        getWebSockets: () => [ws, peer, outsider],
+      }),
       refreshSnapshots: () => {},
     };
     const generate = vi.fn<AutoGroupingGenerator>(async (request) =>
@@ -139,6 +152,7 @@ async function setup(
       ctx,
       responses,
       peerMessages,
+      outsiderMessages,
       service,
       generate,
       settle: async () => {
@@ -405,6 +419,155 @@ describe("AI でグループ分け", () => {
       apply(h);
       expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
       expect(findNote(h.ctx.sql, note(2))?.x).toBe(900);
+    }));
+});
+
+describe("AI でグループ分けの認可と可視性", () => {
+  it("自分だけの付箋や別のフェーズの付箋は AI に送らず、動かさない", () =>
+    setup("auto-group-private", async (h) => {
+      insertNote(h.ctx.sql, {
+        id: note(7),
+        author_id: B,
+        content: "まだ共有していないメモ",
+        visibility: "private",
+        color: "yellow",
+        font_size: 16,
+        x: 5000,
+        y: 5000,
+        stack_order: 7,
+        phase: 1,
+        excluded: false,
+        created_at: "2026-12-03T00:00:00.000Z",
+        updated_at: "2026-12-03T00:00:00.000Z",
+      });
+      insertNote(h.ctx.sql, {
+        id: note(8),
+        author_id: B,
+        content: "フェーズ3の案",
+        visibility: "shared",
+        color: "yellow",
+        font_size: 16,
+        x: 6000,
+        y: 6000,
+        stack_order: 8,
+        phase: 3,
+        excluded: false,
+        created_at: "2026-12-03T00:00:00.000Z",
+        updated_at: "2026-12-03T00:00:00.000Z",
+      });
+      h.service.prepare(h.ctx);
+      await h.settle();
+      apply(h);
+      const sent = h.generate.mock.calls.flatMap(([r]) =>
+        r.notes.map((n) => n.text),
+      );
+      expect(sent).not.toContain("まだ共有していないメモ");
+      expect(sent).not.toContain("フェーズ3の案");
+      expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+      expect(findNote(h.ctx.sql, note(7))).toMatchObject({ x: 5000, y: 5000 });
+      expect(findNote(h.ctx.sql, note(8))).toMatchObject({ x: 6000, y: 6000 });
+    }));
+
+  it.each([
+    [
+      "退出した",
+      (sql: SqlStorage) => sql.exec("DELETE FROM members WHERE user_id=?1", A),
+    ],
+    [
+      "工程が変わった",
+      (sql: SqlStorage) => savePhase(sql, { kind: "step", phase: 1, step: 4 }),
+    ],
+    [
+      "タイマーが止まった",
+      (sql: SqlStorage) =>
+        saveTimerState(sql, {
+          status: "paused",
+          remainingMs: 1000,
+          durationMs: 60_000,
+        }),
+    ],
+  ])("AI の計算を待つ間に%sら、当てはめずに断る", (_label, change) => {
+    let release: (value: unknown) => void = () => {};
+    return setup(
+      `auto-group-wait-${_label}`,
+      async (h) => {
+        const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+        apply(h);
+        change(h.ctx.sql);
+        release({ groups: [{ name: "全部", notes: [1, 2, 3, 4] }] });
+        await h.settle();
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: OP,
+          status: "rejected",
+        });
+        expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(
+          before,
+        );
+      },
+      {
+        generate: () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      },
+    );
+  });
+
+  it("ほかの人の操作 ID には、あるかどうかも中身も返さない", () =>
+    setup("auto-group-foreign-op", async (h) => {
+      h.service.prepare(h.ctx);
+      await h.settle();
+      apply(h);
+      const other: HandlerCtx = { ...h.ctx, userId: B };
+      h.service.apply(other, {
+        type: "group:auto:apply",
+        operationId: OP,
+        expectedPhaseRevision: getPhaseRevision(h.ctx.sql),
+      });
+      expect(h.responses.at(-1)).toEqual({
+        type: "note:move:result",
+        operationId: OP,
+        status: "unknown",
+      });
+    }));
+
+  it("見えない付箋を含むグループを巻き込むときは、位置も含めて何も変えない", () =>
+    setup("auto-group-invisible-group", async (h) => {
+      insertNote(h.ctx.sql, {
+        id: note(7),
+        author_id: B,
+        content: "Bだけのメモ",
+        visibility: "private",
+        color: "yellow",
+        font_size: 16,
+        x: 100,
+        y: 100,
+        stack_order: 7,
+        phase: 1,
+        excluded: false,
+        created_at: "2026-12-03T00:00:00.000Z",
+        updated_at: "2026-12-03T00:00:00.000Z",
+      });
+      h.ctx.sql.exec(
+        "INSERT INTO groups(id,name,note_ids,created_at,updated_at) VALUES (?1,'見えない',?2,'now','now')",
+        OP2,
+        JSON.stringify([note(1), note(7)]),
+      );
+      const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+      h.service.prepare(h.ctx);
+      await h.settle();
+      apply(h);
+      expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
+      expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(before);
+      expect(listGroups(h.ctx.sql).map((g) => g.id)).toEqual([OP2]);
+    }));
+
+  it("準備の状態はメンバーにだけ送る", () =>
+    setup("auto-group-state-members", async (h) => {
+      h.service.prepare(h.ctx);
+      await h.settle();
+      expect(states(h.peerMessages)).toContain("ready");
+      expect(states(h.outsiderMessages)).toEqual([]);
     }));
 });
 

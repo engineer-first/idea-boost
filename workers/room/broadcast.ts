@@ -144,7 +144,13 @@ export class RoomBroadcaster {
   broadcastGroup(
     message: Extract<
       ServerMessage,
-      { type: "group:updated" | "group:deleted" | "group:revision" }
+      {
+        type:
+          | "group:updated"
+          | "group:deleted"
+          | "group:revision"
+          | "group:auto:state";
+      }
     >,
     canView: (viewerId: string) => boolean,
   ): void {
