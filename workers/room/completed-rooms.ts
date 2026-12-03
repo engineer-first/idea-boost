@@ -378,6 +378,7 @@ export class CompletedRoomStorage {
           "progress_history",
           "outcome_reflections",
           "outcome_follow_through",
+          "auto_groupings",
         ])
           this.sql.exec(`DELETE FROM ${table}`);
         this.sql.exec(

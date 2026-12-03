@@ -435,7 +435,8 @@
     "recheckingRoomEntry": "入室を確認し直しています。",
     "advanceNoticeHeld": "「まって！」が押されました",
     "advanceNoticeWithdrawn": "進むのをやめました",
-    "advanceNoticeUnmet": "進める条件を満たさなくなったので、進むのをやめました"
+    "advanceNoticeUnmet": "進める条件を満たさなくなったので、進むのをやめました",
+    "autoGroupingFailed": "AI でグループに分けられませんでした。手で動かしてください。"
   },
   "stepGuide": {
     "slides": {},
@@ -1418,5 +1419,16 @@
     "message": "使ってみた感想を送りませんか？",
     "open": "フィードバック",
     "dismiss": "案内を閉じる"
+  },
+  "autoGrouping": {
+    "label": "AI でグループ分け",
+    "idle": "似た付箋を AI がグループに分けて並べます。元に戻すで戻せます。",
+    "computing": "AI が分け方を準備しています。押すと、準備ができしだい並べます。",
+    "ready": "似た付箋を AI がグループに分けて並べます。元に戻すで戻せます。",
+    "failed": "前回は AI で分けられませんでした。押すともう一度試します。",
+    "pending": "グループに分けています…",
+    "disabled": "この環境では AI を使いません。手で動かしてください。",
+    "limit": "このルームで AI を使える回数の上限に達しました。手で動かしてください。",
+    "offline": "接続を待っています。"
   }
 }

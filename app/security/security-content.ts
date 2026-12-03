@@ -3,7 +3,7 @@
 // まだ出ていない機能は status: "planned" にし、出たらここを書き換える。
 
 /** このページを最後に見直した日。本文の「更新日」とサイトマップの更新日に使う。 */
-export const SECURITY_UPDATED_AT = "2026-11-30";
+export const SECURITY_UPDATED_AT = "2026-12-03";
 
 export type Source = { id: string; label: string; url: string };
 
@@ -85,7 +85,7 @@ export const SECURITY_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "入力した内容は AI の学習に使われますか？",
     answer:
-      "使われません。AI は、完了したルームで参加者が調査の手順や依頼文を作るボタンを押したときだけ、Cloudflare の Workers AI で使います。Cloudflare は Workers AI で処理した入力と出力を AI の学習に使わないと公開しています。名前やアカウント ID は AI に送りません。成果画面の「AIで続ける」で ChatGPT などの外部の AI を開く機能は、利用者のブラウザから決定内容と補足の条件を入れた依頼文を渡すだけで、Idea Boost のサーバーからは送りません。開いた先では、その AI のサービスの規約に従います。",
+      "使われません。AI は次の2つのときだけ、Cloudflare の Workers AI で使います。課題を整理するステップ（1-3）で、共有した付箋の本文から似た付箋のグループを作るとき（ステップに入ったときに先に作っておき、「AI でグループ分け」を押すと並べます）と、完了したルームで参加者が調査の手順や依頼文を作るボタンを押したときです。Cloudflare は Workers AI で処理した入力と出力を AI の学習に使わないと公開しています。名前やアカウント ID は AI に送りません。成果画面の「AIで続ける」で ChatGPT などの外部の AI を開く機能は、利用者のブラウザから決定内容と補足の条件を入れた依頼文を渡すだけで、Idea Boost のサーバーからは送りません。開いた先では、その AI のサービスの規約に従います。",
   },
   {
     question: "運営者はルームの内容を見られますか？",
@@ -137,7 +137,7 @@ export const ENTERPRISE_OPTIONS: readonly {
     title: "専用環境で、AI を使わない設定",
     status: "dedicated",
     detail:
-      "専用環境の設定（AI_FEATURES）で、成果画面と過去の成果に AI のボタンを出さず、サーバーからも AI を呼びません。共用の環境でも、AI はボタンを押したときだけ使います。",
+      "専用環境の設定（AI_FEATURES）で、整理のステップ・成果画面・過去の成果に AI のボタンを出さず、サーバーからも AI を呼びません。共用の環境で AI を使うのは、整理のステップで共有した付箋をグループに分けるときと、成果画面で文を作るボタンを押したときだけです。",
   },
   {
     title: "専用環境で、社内のメールアドレスのドメインだけ参加できる設定",

@@ -1677,3 +1677,66 @@ describe("追加執筆のサーバー状態", () => {
     ).toBeNull();
   });
 });
+
+describe("AI でグループ分け", () => {
+  const OP = "55555555-5555-4555-8555-555555555555";
+  it("準備と当てはめの要求を受け入れる", () => {
+    expect(
+      ClientMessageSchema.safeParse({ type: "group:auto:prepare" }).success,
+    ).toBe(true);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:apply",
+        operationId: OP,
+        expectedPhaseRevision: 3,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("画面から位置やグループ名を送らせない", () => {
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:apply",
+        operationId: OP,
+        expectedPhaseRevision: 3,
+        groups: [{ name: "x", noteIds: [] }],
+      }).success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:apply",
+        operationId: "not-a-guid",
+        expectedPhaseRevision: 3,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("状態の通知は本文を含めず、決まった状態だけを受け入れる", () => {
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:state",
+        status: "ready",
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:state",
+        status: "unavailable",
+        reason: "limit",
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:state",
+        status: "done",
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:state",
+        status: "ready",
+        groups: [{ name: "x", noteIds: [] }],
+      }).success,
+    ).toBe(false);
+  });
+});

@@ -124,6 +124,12 @@ Do not copy leading questions from research: convert them to neutral questions a
     temperature: 0.2,
     chat_template_kwargs: { enable_thinking: false },
   });
+  return parseWorkersAiJson(result);
+}
+
+// Workers AI の JSON 出力は、モデルや応答の形によって文字列・OpenAI 形式・response の
+// いずれかで返る。どれでも同じ JSON の値を取り出す。
+export function parseWorkersAiJson(result: unknown): unknown {
   if (typeof result === "string") return JSON.parse(result);
   const completion = z
     .object({

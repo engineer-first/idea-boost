@@ -11,6 +11,8 @@ export type MoveFailureOperation =
   | "preview"
   | "commit"
   | "inverse"
+  // AI でグループ分けの当てはめ
+  | "place"
   | "lease"
   // 通知を受けて本人側が取り消した（理由は MoveCancelReason）
   | "cancel";

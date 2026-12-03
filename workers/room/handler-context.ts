@@ -5,6 +5,7 @@ import type {
   ClientMessage,
   ServerMessage,
 } from "../../contracts/room-protocol";
+import type { AutoGroupingService } from "./auto-grouping";
 import type { RoomBroadcaster } from "./broadcast";
 
 export type HandlerCtx = {
@@ -28,6 +29,8 @@ export type HandlerCtx = {
   // 結果ステップ遷移時に、接続を維持した各参加者へ受信者別の完全な状態を
   // 再送する。RoomDO が snapshot 構築を一元管理するためのコールバック。
   refreshSnapshots: () => void;
+  // 整理のステップの「AI でグループ分け」。計算の重複を防ぐため RoomDO に1つだけ持つ。
+  autoGrouping?: AutoGroupingService;
   // メンバー除外と通常退出が同じ同期処理を共有する。
   // 外した人（removedByUserId）は残った参加者と外された本人への案内に使う。
   leaveMember?: (userId: string, removedByUserId: string) => void;

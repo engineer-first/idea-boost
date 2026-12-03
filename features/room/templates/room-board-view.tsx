@@ -77,6 +77,10 @@ import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
+import {
+  AutoGroupButton,
+  type AutoGroupButtonProps,
+} from "../molecules/auto-group-button";
 import { BoardCharacter } from "../molecules/board-character";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
@@ -205,6 +209,8 @@ export type RoomBoardViewProps = {
   reactionControls?: (disabled: boolean) => ReactNode;
   feedback?: FeedbackControls;
   moveHistory?: MoveHistoryControlsProps;
+  /** 整理のステップ（1-3）の「AI でグループ分け」。出さないときは undefined。 */
+  autoGrouping?: AutoGroupButtonProps;
   notes: Note[];
   exampleNotes?: readonly string[];
   confirmedNotes?: Note[];
@@ -355,6 +361,7 @@ export function RoomBoardView({
   reactionControls,
   feedback,
   moveHistory,
+  autoGrouping,
   notes,
   exampleNotes = [],
   confirmedNotes = notes,
@@ -2674,6 +2681,16 @@ export function RoomBoardView({
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
               {presenterViewStatusControl}
               {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
+              {autoGrouping && !isIdeaMapWorkspaceStep ? (
+                <AutoGroupButton
+                  {...autoGrouping}
+                  connected={
+                    autoGrouping.connected &&
+                    !isDisconnected &&
+                    !boardInteractionBlocked
+                  }
+                />
+              ) : null}
             </div>
           </div>
         ) : null}
