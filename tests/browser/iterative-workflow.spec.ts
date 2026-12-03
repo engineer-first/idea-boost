@@ -157,7 +157,15 @@ for (const { phase, count } of phases) {
       const loop = page.getByTestId("phase-loop-hud");
       const loopButtons = loop.getByRole("button");
       const canRestartWriting = step === 3 && (phase === 1 || phase === 3);
-      expect(await loopButtons.count()).toBe(isResult ? 2 : 0);
+      // 1-3 の整理では、下中央に「AI でグループ分け」だけを出す。
+      const offersAutoGrouping = phase === 1 && step === 3;
+      expect(await loopButtons.count()).toBe(
+        isResult ? 2 : offersAutoGrouping ? 1 : 0,
+      );
+      if (offersAutoGrouping)
+        await expectReachable(
+          loop.getByRole("button", { name: "AI でグループ分け" }),
+        );
       // 書き足しは共有ステップと同じ上部の操作欄の1か所から出す。
       const addMore = page
         .getByTestId("board-control-hud")
