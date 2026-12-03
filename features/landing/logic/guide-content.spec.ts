@@ -60,6 +60,13 @@ it("競争の少ない語に答える解説（クレイジー8・1日のデザ�
   }
 });
 
+it("競争の少ない語に答える解説（アイデアの評価基準・オンラインホワイトボードの比較）を日本語と英語で公開する", () => {
+  for (const slug of ["idea-evaluation", "online-whiteboard-comparison"]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();

@@ -13,9 +13,8 @@ export const brainstormingToolsGuide: Guide = {
   summary: `チームでオンラインのブレストをするとき、無料で始められる主なツールはFigJam、Miro、Canvaのホワイトボード、Excalidraw、Idea Boostです。図や画面の案まで自由に描き込むならFigJamかMiro、発表資料づくりと一緒に進めるならCanva、手描き風の図をすぐ一緒に描くならExcalidraw、進行役なしで課題から一案を決めるまで進めたいならIdea Boostが向きます。他社の料金と機能は${CHECKED_ON}に各社の公式ページで確かめた内容です。`,
   keywords: [
     "ブレスト ツール 無料",
-    "オンライン ホワイトボード 比較",
     "アイデア出し ツール",
-    "FigJam Miro 比較",
+    "オンライン ブレスト ツール",
   ],
   datePublished: "2026-11-28",
   dateModified: "2026-11-28",
@@ -272,5 +271,6 @@ export const brainstormingToolsGuide: Guide = {
     "idea-voting",
     "hackathon-idea",
     "kj-method-online",
+    "online-whiteboard-comparison",
   ],
 };

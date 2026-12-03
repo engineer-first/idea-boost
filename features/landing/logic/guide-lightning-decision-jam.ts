@@ -207,5 +207,6 @@ export const lightningDecisionJamGuide: Guide = {
     "how-might-we",
     "brainstorming-rules",
     "design-sprint",
+    "idea-evaluation",
   ],
 };
