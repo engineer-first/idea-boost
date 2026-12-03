@@ -46,6 +46,9 @@ export type SharedOutcomesViewProps = {
   paginationError?: boolean;
   onSearch?: (filters: SharedOutcomeFilters) => void;
   onRetry?: () => void;
+  // 権限で断られた・成果が無いときは false にし、押しても結果の変わらない再試行を出さない。
+  // onRetry を省くと onRefresh に代わるため、出し分けは別の真偽値で持つ。
+  retryable?: boolean;
   onAdjacent?: (id: string) => void;
   onCopyLink?: () => void;
   copyMessage?: string | null;
@@ -78,6 +81,7 @@ export function SharedOutcomesView({
   paginationError = false,
   onSearch,
   onRetry,
+  retryable = true,
   onAdjacent,
   onCopyLink,
   copyMessage,
@@ -226,13 +230,15 @@ export function SharedOutcomesView({
             className="rounded-lg border border-destructive/40 bg-card p-6 text-destructive"
           >
             <p>{error}</p>
-            <Button
-              variant="outline"
-              className="mt-3 min-h-11"
-              onClick={onRetry ?? onRefresh}
-            >
-              再試行
-            </Button>
+            {retryable ? (
+              <Button
+                variant="outline"
+                className="mt-3 min-h-11"
+                onClick={onRetry ?? onRefresh}
+              >
+                再試行
+              </Button>
+            ) : null}
           </div>
         )}
         {!detailMode && (outcomes.length > 0 || (!loading && !error)) && (

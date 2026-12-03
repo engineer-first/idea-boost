@@ -116,6 +116,19 @@ describe("RoomBoardHeader", () => {
       expect(props.onTimerStart).toHaveBeenCalledWith(240_000),
     );
   });
+  it("待機室で変えた時間があれば、その時間で自動開始する", async () => {
+    const props = setup({
+      phase: buildPhaseStep(3),
+      stepMinutes: { "1-3": 7, "2-3": 1 },
+      progress: {
+        ...connectedProgress(buildMembers(2, ME)),
+        connectedUserIds: [ME],
+      },
+    });
+    await waitFor(() =>
+      expect(props.onTimerStart).toHaveBeenCalledWith(420_000),
+    );
+  });
   it("ホスト不在なら接続中の参加者が案内終了後に規定時間で自動開始する", async () => {
     const props = setupProps({
       phase: buildPhaseStep(3),

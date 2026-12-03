@@ -570,3 +570,71 @@ describe("開始待ちの画面の通知", () => {
     toaster.unmount();
   });
 });
+
+describe("ステップの時間の打ち替え", () => {
+  function openWithStepMinutes() {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: { "2-1": 4 },
+      });
+    });
+    return socket;
+  }
+
+  it("打ち替えた時間を送り、ほかの参加者が変えた時間も表示する", () => {
+    const socket = openWithStepMinutes();
+    const field = screen.getByRole("spinbutton", {
+      name: "1-1 自分の課題（個人）の時間（分）",
+    });
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "2-1 課題に対する問い（個人）の時間（分）",
+      }),
+    ).toHaveValue("4");
+    act(() => {
+      field.focus();
+    });
+    fireEvent.change(field, { target: { value: "7" } });
+    act(() => {
+      field.blur();
+    });
+    const sent = socket.sent
+      .map((data) => JSON.parse(data))
+      .find((message) => message.type === "room:step-minutes");
+    expect(sent).toMatchObject({ step: "1-1", minutes: 7 });
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "room:step-minutes-changed",
+        stepMinutes: { "1-1": 7, "2-1": 4, "3-3": 12 },
+        operationId: crypto.randomUUID(),
+      });
+    });
+    expect(field).toHaveValue("7");
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "3-3 価値×実現のしやすさで評価の時間（分）",
+      }),
+    ).toHaveValue("12");
+  });
+
+  it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {
+    renderStart();
+    for (const field of screen.getAllByRole("spinbutton", {
+      name: /の時間（分）$/,
+    }))
+      expect(field).toBeDisabled();
+  });
+});

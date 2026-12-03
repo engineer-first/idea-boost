@@ -116,6 +116,10 @@ it("一覧へ戻る再取得で権限を失った場合は、追加済みの成�
   expect(
     screen.queryByRole("link", { name: /相談ルーム/ }),
   ).not.toBeInTheDocument();
+  // 権限で断られたときは、押しても変わらない再試行を出さない。
+  expect(
+    screen.queryByRole("button", { name: "再試行" }),
+  ).not.toBeInTheDocument();
 });
 it("前の検索の遅い応答で新しい条件の結果を上書きしない", async () => {
   const fetchMock = setup();
@@ -267,4 +271,36 @@ it("保存状態の条件が付いたURLで開いても、欄のない条件で�
   expect(
     screen.queryByRole("button", { name: "条件をクリア" }),
   ).not.toBeInTheDocument();
+});
+
+it("存在しないか保存期間が終了した成果の詳細では、押しても変わらない再試行を出さない", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    `/shared-outcomes?roomId=${first.roomId}`,
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 404 })),
+  );
+  render(<SharedOutcomes />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "この成果は存在しないか、保存期間が終了しました。",
+  );
+  expect(
+    screen.queryByRole("button", { name: "再試行" }),
+  ).not.toBeInTheDocument();
+});
+
+it("最初の読み込みが通信やサーバーの失敗なら再試行でき、成功すると一覧を出す", async () => {
+  window.history.replaceState(null, "", "/shared-outcomes");
+  const fetchMock = vi.fn(async () => new Response(null, { status: 500 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SharedOutcomes />);
+  await screen.findByRole("alert");
+  fetchMock.mockImplementation(async () =>
+    Response.json({ outcomes: [first], nextCursor: null }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "再試行" }));
+  await screen.findByRole("link", { name: /相談ルーム/ });
 });

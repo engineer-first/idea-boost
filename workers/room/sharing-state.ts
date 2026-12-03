@@ -4,7 +4,12 @@ import {
   type SharingState,
   SharingStateSchema,
 } from "../../contracts/room-protocol";
+import { stepKeyOf } from "../../contracts/step-minutes";
 import { isMember, listMembers } from "./members";
+import {
+  getStepMinutes,
+  SHARING_TURN_MS_PER_STEP_MINUTE,
+} from "./step-minutes";
 
 export function getSharingState(sql: SqlStorage): SharingState | null {
   const row = sql
@@ -20,6 +25,18 @@ export function saveSharingState(sql: SqlStorage, state: SharingState): void {
     "INSERT INTO sharing_state (id, state_json) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json",
     JSON.stringify(state),
   );
+}
+
+const DEFAULT_SHARING_TURN_MS = 180_000;
+
+// 共有ステップに入るたびに、待機室で決めた時間から発表1人分を決め直す。
+// 変えていなければ既定の 3 分。前の共有ステップや書き直し前に変えた発表時間は持ち越さない。
+function sharingTurnDurationMs(sql: SqlStorage, phase: RoomPhase): number {
+  if (phase.kind !== "step") return DEFAULT_SHARING_TURN_MS;
+  const minutes = getStepMinutes(sql)[stepKeyOf(phase)];
+  return minutes
+    ? minutes * SHARING_TURN_MS_PER_STEP_MINUTE
+    : DEFAULT_SHARING_TURN_MS;
 }
 
 export function resetSharingForPhase(
@@ -51,7 +68,9 @@ export function resetSharingForPhase(
     status: startsFirstTurn ? "active" : sharing ? "ready" : "inactive",
     currentIndex: startsFirstTurn ? passed.length : null,
     results: startsFirstTurn ? passed : [],
-    durationMs: previous?.durationMs ?? 180000,
+    durationMs: sharing
+      ? sharingTurnDurationMs(sql, phase)
+      : (previous?.durationMs ?? DEFAULT_SHARING_TURN_MS),
     startsAt: startsFirstTurn ? Date.now() + 2000 : null,
   });
 }

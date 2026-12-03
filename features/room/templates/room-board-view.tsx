@@ -40,6 +40,7 @@ import {
 } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import { canSendSharingReaction } from "@/contracts/sharing-reactions";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
 import {
   DotVotePalette,
   DotVoteSticker,
@@ -237,6 +238,7 @@ export type RoomBoardViewProps = {
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
+  stepMinutes?: StepMinutesMap;
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
@@ -388,6 +390,7 @@ export function RoomBoardView({
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
+  stepMinutes,
   memberRemoval,
   displayName,
   roomName,
@@ -2374,6 +2377,7 @@ export function RoomBoardView({
           timer={timer}
           timerServerOffsetMs={timerServerOffsetMs}
           timerUpdateVersion={timerUpdateVersion}
+          stepMinutes={stepMinutes}
           onSelectMember={memberRemoval?.request}
           isRemovingMember={isRemovingMember}
           isDisconnected={isDisconnected}
