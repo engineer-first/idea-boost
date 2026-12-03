@@ -64,14 +64,25 @@ function useScrollsVertically(element: HTMLElement | null) {
       setScrolls(false);
       return;
     }
+    // フォーカス中に幅が広がって収まっても行き先から外すと、フォーカスがダイアログの外へ落ちる。
+    // 外すのはフォーカスが離れてからにする。
     const update = () =>
+      setScrolls(
+        element.scrollHeight > element.clientHeight ||
+          element === element.ownerDocument.activeElement,
+      );
+    const updateAfterBlur = () =>
       setScrolls(element.scrollHeight > element.clientHeight);
     update();
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     observer?.observe(element);
     for (const child of Array.from(element.children)) observer?.observe(child);
-    return () => observer?.disconnect();
+    element.addEventListener("blur", updateAfterBlur);
+    return () => {
+      observer?.disconnect();
+      element.removeEventListener("blur", updateAfterBlur);
+    };
   });
   return scrolls;
 }

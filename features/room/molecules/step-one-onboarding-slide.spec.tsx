@@ -470,5 +470,71 @@ describe("StepOneOnboardingSlide", () => {
       expect(within(dialog).queryByRole("group")).toBeNull();
       expect(dialog.querySelector("[tabindex='0']")).toBeNull();
     });
+
+    it("スライドを送った先の中身があふれる時は、送った後の枠にキーボードで入れる", async () => {
+      let overflowing = false;
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+        () => (overflowing ? 600 : 300),
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+        300,
+      );
+      render(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-next-slide"
+          isReady
+        />,
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).queryByRole("group")).toBeNull();
+      overflowing = true;
+      fireEvent.click(within(dialog).getByRole("button", { name: "次へ" }));
+      await waitFor(() =>
+        expect(within(dialog).getByRole("group")).toHaveAttribute(
+          "tabindex",
+          "0",
+        ),
+      );
+    });
+
+    it("枠にフォーカスがある間に中身が収まっても、枠をフォーカスの行き先から外さない", () => {
+      let overflowing = true;
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+        () => (overflowing ? 600 : 300),
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+        300,
+      );
+      const { rerender } = render(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      const page = within(screen.getByRole("dialog")).getByRole("group");
+      page.focus();
+      overflowing = false;
+      rerender(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      expect(page).toHaveAttribute("tabindex", "0");
+      expect(page).toHaveFocus();
+      fireEvent.blur(page);
+      page.blur();
+      rerender(
+        <StepOneOnboardingSlide
+          phaseKey="1-3"
+          userId="scroll-focused"
+          isReady
+        />,
+      );
+      expect(page).not.toHaveAttribute("tabindex");
+    });
   });
 });
