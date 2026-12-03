@@ -155,5 +155,12 @@ export const designSprintGuide: Guide = {
       url: "https://designsprintkit.withgoogle.com/",
     },
   ],
-  related: ["how-might-we", "hackathon-idea", "idea-voting", "brainstorming"],
+  related: [
+    "how-might-we",
+    "hackathon-idea",
+    "idea-voting",
+    "brainstorming",
+    "design-sprint-one-day",
+    "crazy-8s",
+  ],
 };

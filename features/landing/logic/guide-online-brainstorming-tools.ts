@@ -267,5 +267,10 @@ export const brainstormingToolsGuide: Guide = {
       url: "https://github.com/excalidraw/excalidraw",
     },
   ],
-  related: ["brainstorming", "idea-voting", "hackathon-idea"],
+  related: [
+    "brainstorming",
+    "idea-voting",
+    "hackathon-idea",
+    "kj-method-online",
+  ],
 };

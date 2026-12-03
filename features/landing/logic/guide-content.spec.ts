@@ -49,6 +49,17 @@ it("比較・例文の解説にも英語版を置き、日本語版と hreflang 
     expect(getGuide(slug, "en")).toBeDefined();
 });
 
+it("競争の少ない語に答える解説（クレイジー8・1日のデザインスプリント・KJ法のオンライン）を日本語と英語で公開する", () => {
+  for (const slug of [
+    "crazy-8s",
+    "design-sprint-one-day",
+    "kj-method-online",
+  ]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();

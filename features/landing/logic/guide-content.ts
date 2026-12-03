@@ -3,8 +3,12 @@ import { brainstormingGuide } from "./guide-brainstorming";
 import { brainstormingGuideEn } from "./guide-brainstorming.en";
 import { brainstormingRulesGuide } from "./guide-brainstorming-rules";
 import { brainstormingRulesGuideEn } from "./guide-brainstorming-rules.en";
+import { crazy8sGuide } from "./guide-crazy-8s";
+import { crazy8sGuideEn } from "./guide-crazy-8s.en";
 import { designSprintGuide } from "./guide-design-sprint";
 import { designSprintGuideEn } from "./guide-design-sprint.en";
+import { designSprintOneDayGuide } from "./guide-design-sprint-one-day";
+import { designSprintOneDayGuideEn } from "./guide-design-sprint-one-day.en";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
 import { hackathonIdeaGuideEn } from "./guide-hackathon-idea.en";
 import { hackathonThemeExamplesGuide } from "./guide-hackathon-theme-examples";
@@ -17,6 +21,8 @@ import { ideaThemeExamplesGuide } from "./guide-idea-theme-examples";
 import { ideaThemeExamplesGuideEn } from "./guide-idea-theme-examples.en";
 import { ideaVotingGuide } from "./guide-idea-voting";
 import { ideaVotingGuideEn } from "./guide-idea-voting.en";
+import { kjMethodOnlineGuide } from "./guide-kj-method-online";
+import { kjMethodOnlineGuideEn } from "./guide-kj-method-online.en";
 import { lightningDecisionJamGuide } from "./guide-lightning-decision-jam";
 import { lightningDecisionJamGuideEn } from "./guide-lightning-decision-jam.en";
 import { brainstormingToolsGuide } from "./guide-online-brainstorming-tools";
@@ -39,6 +45,9 @@ export const GUIDES: readonly Guide[] = [
   howMightWeExamplesGuide,
   brainstormingRulesGuide,
   lightningDecisionJamGuide,
+  crazy8sGuide,
+  designSprintOneDayGuide,
+  kjMethodOnlineGuide,
 ];
 
 /**
@@ -54,6 +63,9 @@ export const EN_GUIDES: readonly Guide[] = [
   howMightWeExamplesGuideEn,
   brainstormingRulesGuideEn,
   lightningDecisionJamGuideEn,
+  crazy8sGuideEn,
+  designSprintOneDayGuideEn,
+  kjMethodOnlineGuideEn,
   brainstormingToolsGuideEn,
   hackathonThemeExamplesGuideEn,
   ideaThemeExamplesGuideEn,
