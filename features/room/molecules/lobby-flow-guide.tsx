@@ -5,7 +5,8 @@ import styles from "./lobby-flow-guide.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 // 開始待ちの画面で、始める前に「進み方」と「全体の流れ」を見せる説明パネル。
-// 操作は持たない。ステップ名・目安時間・やることは進行の定義から出す。
+// 操作は持たない。ステップ名・目安時間は進行の定義から出す。
+// やることの説明は並べない。文字が詰まって圧迫感が出るため（2026-12-03 オーナーの指摘）。
 
 const PHASE_MARKERS = { 1: "①", 2: "②", 3: "③" } as const;
 
@@ -120,7 +121,6 @@ export function LobbyFlowGuide({ className }: LobbyFlowGuideProps) {
                         <span className={styles.number}>{step.number}</span>{" "}
                         {step.name}
                       </span>
-                      <span className={styles.action}>{step.action}</span>
                       <span className={styles.minutes}>
                         {step.minutes}
                         {t("minuteSuffix")}
