@@ -1,7 +1,7 @@
 // ライト表示の通知。表示位置だけを呼び出し側で変更できる。
 "use client";
 
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useSyncExternalStore } from "react";
 import { Toaster as SonnerToaster } from "sonner";
 
 // sonner の richColors の文字色は淡い背景に対して 4.5:1 に届かないため、
@@ -24,11 +24,48 @@ export type ToasterProps = {
     | "bottom-center";
 };
 
+type ToasterPosition = NonNullable<ToasterProps["position"]>;
+
+// 画面が右下に主な操作を置くとき、その画面にいる間だけ通知の位置を替える。
+// 最後に替えた画面の位置を使い、画面を離れると前の位置へ戻す。
+let positionOverrides: readonly { position: ToasterPosition }[] = [];
+const positionListeners = new Set<() => void>();
+
+function subscribePosition(listener: () => void): () => void {
+  positionListeners.add(listener);
+  return () => positionListeners.delete(listener);
+}
+
+function currentPositionOverride(): ToasterPosition | undefined {
+  return positionOverrides.at(-1)?.position;
+}
+
+function setPositionOverrides(
+  next: readonly { position: ToasterPosition }[],
+): void {
+  positionOverrides = next;
+  for (const listener of positionListeners) listener();
+}
+
+export function useToasterPosition(position: ToasterPosition): void {
+  useEffect(() => {
+    const entry = { position };
+    setPositionOverrides([...positionOverrides, entry]);
+    return () =>
+      setPositionOverrides(positionOverrides.filter((item) => item !== entry));
+  }, [position]);
+}
+
 export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
+  const override = useSyncExternalStore(
+    subscribePosition,
+    currentPositionOverride,
+    () => undefined,
+  );
   return (
     <SonnerToaster
       theme="light"
-      position={position}
+      position={override ?? position}
       style={richTextColors}
       // sonner の既定スタイルは shadcn 風に調整
       toastOptions={{

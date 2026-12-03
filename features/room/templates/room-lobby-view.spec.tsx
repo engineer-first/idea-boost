@@ -9,7 +9,9 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
+import { Toaster } from "@/components/ui/sonner";
 import { buildLobbyPhase } from "@/contracts/phase.fixture";
 import { buildMembers } from "@/contracts/room-protocol.fixture";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
@@ -496,5 +498,28 @@ describe("待機中のアイコン変更", () => {
     expect(
       screen.queryByText(/未使用のアイコンがない/),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("開始待ちの画面の通知", () => {
+  it("開始待ちの画面にいる間は通知を上中央に出し、右下の「スタート」「退出する」に重ねない。画面を離れると右下へ戻す", async () => {
+    const toaster = render(<Toaster />);
+    const view = renderView();
+    act(() => {
+      toast.success("ルーム AB12CDから退出しました");
+    });
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "top");
+      expect(list).toHaveAttribute("data-x-position", "center");
+    });
+
+    view.unmount();
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "bottom");
+      expect(list).toHaveAttribute("data-x-position", "right");
+    });
+    toaster.unmount();
   });
 });
