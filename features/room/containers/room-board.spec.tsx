@@ -4864,3 +4864,73 @@ describe("成果を残したあとの AI", () => {
     );
   });
 });
+
+describe("整理のステップの AI でグループ分け", () => {
+  const shared = ["電車が混む", "昼食が高い", "バスが来ない"].map(
+    (content, index) =>
+      protocolNote({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-00000000000${index}`,
+        content,
+        x: 100 + index * 400,
+      }),
+  );
+  const sentTypes = (socket: FakeWebSocket) =>
+    socket.sent.map((raw) => JSON.parse(raw).type as string);
+
+  it.each([
+    ["有効", undefined, true],
+    ["無効（AI_FEATURES=disabled）", false, false],
+  ] as const)(
+    "AI が%sの環境で、1-3 の下中央にボタンを出す: %s",
+    async (_label, aiFeatures, shown) => {
+      const { socket } = connectWithSnapshot(shared, {
+        phase: buildPhaseStep(3, 1),
+        aiFeatures,
+      });
+      if (shown) {
+        expect(
+          await screen.findByRole("button", { name: "AI でグループ分け" }),
+        ).toBeInTheDocument();
+        expect(sentTypes(socket)).toContain("group:auto:prepare");
+      } else {
+        expect(
+          screen.queryByRole("button", { name: "AI でグループ分け" }),
+        ).not.toBeInTheDocument();
+        // AI を止めた環境では、準備（本文を AI に送るきっかけ）も頼まない。
+        expect(sentTypes(socket)).not.toContain("group:auto:prepare");
+      }
+    },
+  );
+
+  it("1-3 以外のステップでは出さない", () => {
+    connectWithSnapshot(shared, { phase: buildPhaseStep(4, 1) });
+    expect(
+      screen.queryByRole("button", { name: "AI でグループ分け" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("押して断られたら、理由を通知する", async () => {
+    notifyMocks.error.mockClear();
+    const { socket } = connectWithSnapshot(shared, {
+      phase: buildPhaseStep(3, 1),
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "AI でグループ分け" }),
+    );
+    const request = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "group:auto:apply");
+    expect(request).toBeDefined();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "note:move:result",
+        operationId: request.operationId,
+        status: "rejected",
+        reason: "AI でグループに分けられませんでした。手で動かしてください。",
+      }),
+    );
+    expect(notifyMocks.error).toHaveBeenCalledWith(
+      "AI でグループに分けられませんでした。手で動かしてください。",
+    );
+  });
+});

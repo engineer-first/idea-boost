@@ -158,7 +158,21 @@ export const FirstVisitOnboarding: Story = {
 };
 export const Phase1Step1ToStep2: Story = handoffStory(1);
 export const Phase1Step2: Story = step(1, 2);
-export const Phase1Step3: Story = step(1, 3);
+const phase1Step3 = step(1, 3);
+export const Phase1Step3: Story = {
+  ...phase1Step3,
+  args: {
+    ...phase1Step3.args,
+    // 下中央の「AI でグループ分け」も、重なりと押せるかの検査に含める。
+    autoGrouping: {
+      status: "ready",
+      reason: null,
+      pending: false,
+      connected: true,
+      onApply: () => {},
+    },
+  },
+};
 export const Phase1Step4: Story = step(1, 4);
 export const Phase1Step5: Story = step(1, 5);
 export const Phase2Step1: Story = step(2, 1);

@@ -257,6 +257,7 @@ export function RoomBoard({
     phase: roomState.phase,
     phaseRevision: roomState.phaseRevision,
     notes: notes.notes,
+    enabled: aiFeatures && !roomState.outcomePublished,
   });
   useEffect(() => {
     if (autoGrouping.failure)
@@ -905,7 +906,7 @@ export function RoomBoard({
           onRedo: moveHistory.redo,
         }}
         autoGrouping={
-          aiFeatures && autoGrouping.visible && !roomState.outcomePublished
+          autoGrouping.visible
             ? {
                 status: autoGrouping.status,
                 reason: autoGrouping.reason,

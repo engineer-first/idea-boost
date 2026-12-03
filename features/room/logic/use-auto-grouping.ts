@@ -22,6 +22,7 @@ export function useAutoGrouping({
   phase,
   phaseRevision,
   notes,
+  enabled = true,
   createId = () => crypto.randomUUID(),
 }: {
   send: (message: ClientMessage) => boolean | undefined | unknown;
@@ -29,10 +30,12 @@ export function useAutoGrouping({
   phase: RoomPhase;
   phaseRevision: number | undefined;
   notes: ProtocolNote[];
+  // AI_FEATURES=disabled の環境では出さず、準備（本文を AI に送るきっかけ）も頼まない。
+  enabled?: boolean;
   createId?: () => string;
 }) {
   const isGroupingStep = isPhaseStep(phase, 1, 3);
-  const visible = isGroupingStep && canOfferAutoGrouping(notes);
+  const visible = enabled && isGroupingStep && canOfferAutoGrouping(notes);
   const [status, setStatus] = useState<AutoGroupingStatus>("idle");
   const [reason, setReason] = useState<"disabled" | "limit" | null>(null);
   const [pending, setPending] = useState<string | null>(null);
