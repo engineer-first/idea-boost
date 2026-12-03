@@ -23,6 +23,11 @@ import { MemberAvatarIdSchema } from "./member-avatar";
 import { RoomPhaseSchema } from "./phase";
 import { RoomNameSchema } from "./room-name";
 import { SharingReactionKindSchema } from "./sharing-reactions";
+import {
+  StepKeySchema,
+  StepMinutesMapSchema,
+  StepMinutesSchema,
+} from "./step-minutes";
 
 // 既存 ID の受理範囲を Zod のバージョンに依存させない。
 const ProtocolUserIdSchema = z.string().regex(UUID_PATTERN);
@@ -438,6 +443,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("room:entry-lock"),
     locked: z.boolean(),
+    operationId: z.guid(),
+  }),
+  // ステップの目安の時間を変える。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:step-minutes"),
+    step: StepKeySchema,
+    minutes: StepMinutesSchema,
     operationId: z.guid(),
   }),
   z.strictObject({
@@ -857,6 +869,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     locked: z.boolean(),
     operationId: z.guid(),
   }),
+  z.object({
+    type: z.literal("room:step-minutes-changed"),
+    stepMinutes: StepMinutesMapSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -881,6 +898,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     roomName: z.string().nullable().optional(),
     // 入室を締め切っているか。旧サーバーとの入れ替え中は欠落を「締め切っていない」とする。
     entryLocked: z.boolean().optional(),
+    // 変えたステップだけの目安の時間。欠落は「すべて既定」とする。
+    stepMinutes: StepMinutesMapSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

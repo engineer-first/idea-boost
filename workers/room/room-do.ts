@@ -180,6 +180,7 @@ import {
   getSharingState,
   resetSharingForPhase,
 } from "./sharing-state";
+import { getStepMinutes, stepMinutesHandlers } from "./step-minutes";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
 
@@ -198,6 +199,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...memberAvatarHandlers,
   ...roomNameHandlers,
   ...entryLockHandlers,
+  ...stepMinutesHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -227,6 +229,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "member:remove":
     case "room:rename":
     case "room:entry-lock":
+    case "room:step-minutes":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2171,6 +2174,7 @@ export class RoomDO extends DurableObject {
       type: "snapshot",
       roomName: getRoomName(this.sql),
       entryLocked: isEntryLocked(this.sql),
+      stepMinutes: getStepMinutes(this.sql),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,
