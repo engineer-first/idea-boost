@@ -4909,6 +4909,79 @@ describe("整理のステップの AI でグループ分け", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("当てはめが通ったら、押した人の画面だけ付箋全体が見えるように縮める", async () => {
+    const { socket } = connectWithSnapshot(shared, {
+      phase: buildPhaseStep(3, 1),
+    });
+    const canvas = screen.getByTestId("board-canvas");
+    const scroller = canvas.parentElement;
+    if (!scroller) throw new Error("ボードスクローラーがありません");
+    Object.defineProperty(scroller, "getBoundingClientRect", {
+      value: () => new DOMRect(0, 0, 1289, 900),
+    });
+    const placed = shared.map((note, index) => ({
+      ...note,
+      x: index * 1200,
+      y: 0,
+    }));
+    // ほかの人の当てはめで付箋が動いても、自分の視点は動かさない。
+    const othersOperation = "bbbbbbbb-bbbb-4bbb-8bbb-000000000000";
+    act(() =>
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId: othersOperation,
+        groups: [],
+        groupRevision: 1,
+        notes: placed,
+      }),
+    );
+    const cameraBefore = canvas.style.transform;
+    act(() =>
+      socket.simulateServerMessage({
+        type: "note:move:result",
+        operationId: othersOperation,
+        status: "accepted",
+      }),
+    );
+    expect(canvas.style.transform).toBe(cameraBefore);
+    // 付箋を寄せて、自分の当てはめで視点が合わせ直されることを見分けられるようにする。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        groups: [],
+        groupRevision: 2,
+        notes: placed.map((note) => ({ ...note, x: note.x / 10 })),
+      }),
+    );
+    const cameraBeforeApply = canvas.style.transform;
+    fireEvent.click(
+      await screen.findByRole("button", { name: "AI でグループ分け" }),
+    );
+    const request = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "group:auto:apply");
+    act(() => {
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId: request.operationId,
+        groups: [],
+        groupRevision: 3,
+        notes: placed.map((note) => ({ ...note, y: 10 })),
+      });
+      socket.simulateServerMessage({
+        type: "note:move:result",
+        operationId: request.operationId,
+        status: "accepted",
+      });
+    });
+    expect(canvas.style.transform).not.toBe(cameraBeforeApply);
+    const scale = Number(
+      canvas.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1,
+    );
+    // 横に 2400px 以上広がる付箋を幅 1289 に収めるため、1 倍より小さくする。
+    expect(scale).toBeLessThan(1);
+  });
+
   it("押して断られたら、理由を通知する", async () => {
     notifyMocks.error.mockClear();
     const { socket } = connectWithSnapshot(shared, {

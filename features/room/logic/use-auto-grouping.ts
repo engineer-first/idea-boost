@@ -40,6 +40,8 @@ export function useAutoGrouping({
   const [reason, setReason] = useState<"disabled" | "limit" | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<AutoGroupingFailure | null>(null);
+  // 自分の当てはめが通るたびに進める。画面はこれを合図に、押した人の視点だけ全体を表示する。
+  const [appliedCount, setAppliedCount] = useState(0);
   const pendingRef = useRef<string | null>(null);
   pendingRef.current = pending;
   const preparedKey = useRef<string | null>(null);
@@ -111,7 +113,8 @@ export function useAutoGrouping({
     ) {
       pendingRef.current = null;
       setPending(null);
-      if (message.status !== "accepted")
+      if (message.status === "accepted") setAppliedCount((count) => count + 1);
+      else
         setFailure({
           operationId: message.operationId,
           message:
@@ -127,6 +130,7 @@ export function useAutoGrouping({
     reason,
     pending: pending !== null,
     failure,
+    appliedCount,
     disabled: !connected || status === "unavailable",
     apply,
     applyMessage,
