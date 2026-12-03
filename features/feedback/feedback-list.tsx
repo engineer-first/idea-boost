@@ -20,6 +20,7 @@ export function FeedbackList(): ReactElement {
     [error, setError] = useState<string | null>(null),
     [cursor, setCursor] = useState<string | null>(null),
     [retryCursor, setRetryCursor] = useState<string | null>(null),
+    [retryable, setRetryable] = useState(true),
     [canReadOutcomes, setCanReadOutcomes] = useState(false);
   const sequence = useRef(0);
   const load = useCallback(
@@ -29,6 +30,8 @@ export function FeedbackList(): ReactElement {
       setError(null);
       setRetryCursor(null);
       let keepLoadedItems = Boolean(next);
+      // ログイン・権限・絞り込み条件で断られたときは、取り直しても同じ結果になる。
+      let canRetry = true;
       if (!next) {
         setItems([]);
         setCursor(null);
@@ -48,6 +51,7 @@ export function FeedbackList(): ReactElement {
         );
         if (!response.ok) {
           keepLoadedItems = Boolean(next) && response.status >= 500;
+          canRetry = ![400, 401, 403].includes(response.status);
           throw new Error(
             response.status === 401
               ? "ログインしてください。"
@@ -87,6 +91,7 @@ export function FeedbackList(): ReactElement {
             setCursor(null);
             setCanReadOutcomes(false);
           }
+          setRetryable(canRetry);
           setError(
             cause instanceof Error &&
               cause.name !== "ZodError" &&
@@ -132,7 +137,9 @@ export function FeedbackList(): ReactElement {
       canReadOutcomes={canReadOutcomes}
       onFilter={(patch) => setFilters((value) => ({ ...value, ...patch }))}
       onRefresh={() => void load()}
-      onRetry={() => void load(retryCursor ?? undefined)}
+      onRetry={
+        retryable ? () => void load(retryCursor ?? undefined) : undefined
+      }
       onMore={() => {
         if (cursor) void load(cursor);
       }}

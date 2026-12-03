@@ -109,17 +109,25 @@ it("場面を開いたときに管理者が消していたら、本文を隠し�
     screen.queryByRole("button", { name: "再取得" }),
   ).not.toBeInTheDocument();
 });
-it("404 のときは今までどおり再取得を出す", async () => {
-  vi.stubGlobal(
-    "fetch",
-    withFollowThroughFetch(
-      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
-    ),
-  );
-  render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
-  await screen.findByRole("alert");
-  expect(screen.getByRole("button", { name: "再取得" })).toBeInTheDocument();
-});
+it.each([401, 404])(
+  "%d のときは、押しても結果の変わらない再取得を出さない",
+  async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      withFollowThroughFetch(
+        vi.fn().mockResolvedValue(Response.json({}, { status })),
+      ),
+    );
+    render(<CompletedRoomDetail roomId={completedRoomFixture().roomId} />);
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByRole("button", { name: "再取得" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "過去の成果の一覧へ" }),
+    ).toBeInTheDocument();
+  },
+);
 it.each([401, 404])(
   "場面の%sは本文と出力を隠し同じ説明を表示する",
   async (status) => {
@@ -274,6 +282,7 @@ it("通信に失敗したときは、ブラウザの英語のエラー文をそ�
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "成果を取得できませんでした。再取得をお試しください。",
   );
+  expect(screen.getByRole("button", { name: "再取得" })).toBeInTheDocument();
 });
 it("英語表示では、場面の取得に失敗した説明を英語で出す", async () => {
   language.value = "en";

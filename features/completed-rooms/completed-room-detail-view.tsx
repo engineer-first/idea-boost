@@ -49,7 +49,8 @@ export type CompletedRoomDetailViewProps = {
   scene: CompletedBoardResponse | null;
   sceneLoading: boolean;
   sceneError: string | null;
-  onRetry: () => void;
+  // 期限切れ・本人でないなど、取り直しても結果が変わらない失敗では渡さず、再取得を出さない。
+  onRetry?: () => void;
   onToggle: () => void;
   onSelect: (kind: CompletedSceneKind) => void;
   onSceneRetry: () => void;
@@ -99,9 +100,11 @@ export function CompletedRoomDetailView({
           ) : (
             <>
               <p role="alert">{error ?? t("loadFailed")}</p>
-              <Button className="min-h-11" onClick={onRetry}>
-                {t("retry")}
-              </Button>
+              {onRetry ? (
+                <Button className="min-h-11" onClick={onRetry}>
+                  {t("retry")}
+                </Button>
+              ) : null}
             </>
           )}
           {accountLink ? (

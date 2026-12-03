@@ -52,6 +52,15 @@ export const AddFailed: StoryObj<typeof meta> = {
       "member@example.test の閲覧権限を追加できませんでした。通信を確認して再試行してください。",
   },
 };
+// 未登録のメールアドレス。同じ内容で送り直しても変わらないので再試行を出さない。
+export const AddRejected: StoryObj<typeof meta> = {
+  args: {
+    email: "missing@example.test",
+    error:
+      "missing@example.test：このユーザーはまだ Idea Boost に登録されていません。先に Google ログインしてください。",
+    onRetry: undefined,
+  },
+};
 export const RemoveFailed: StoryObj<typeof meta> = {
   args: {
     error:
