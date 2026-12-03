@@ -28,6 +28,8 @@ type ToasterPosition = NonNullable<ToasterProps["position"]>;
 
 // 画面が右下に主な操作を置くとき、その画面にいる間だけ通知の位置を替える。
 // 最後に替えた画面の位置を使い、画面を離れると前の位置へ戻す。
+// Toaster は app/layout.tsx に1つだけで、ページから props を渡せないため、
+// 位置だけをモジュールの変数で持つ。替えている間は Toaster の position より優先する。
 let positionOverrides: readonly { position: ToasterPosition }[] = [];
 const positionListeners = new Set<() => void>();
 

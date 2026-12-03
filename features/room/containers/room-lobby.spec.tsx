@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // useRouter の戻り値は毎レンダー同じ参照にする（effect の再実行ループ防止）。
@@ -47,6 +48,7 @@ vi.mock("../logic/room-notify", () => ({
   },
 }));
 
+import { Toaster } from "@/components/ui/sonner";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ProtocolMember } from "@/contracts/room-protocol";
@@ -540,5 +542,31 @@ describe("開始待ちのテーマ見出し", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "テーマ未設定" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("開始待ちの画面の通知", () => {
+  it("開始待ちの画面にいる間は通知を上中央に出し、右下の「スタート」「退出する」に重ねない。画面を離れると右下へ戻す", async () => {
+    const toaster = render(<Toaster />);
+    const { view } = renderStart();
+    act(() => {
+      toast.success("ルームを作成しました");
+    });
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "top");
+      expect(list).toHaveAttribute("data-x-position", "center");
+    });
+
+    view.unmount();
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "bottom");
+      expect(list).toHaveAttribute("data-x-position", "right");
+    });
+    act(() => {
+      toast.dismiss();
+    });
+    toaster.unmount();
   });
 });

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useToasterPosition } from "@/components/ui/sonner";
 
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 // WebSocket接続と操作の確定はroom-lobby.tsxが持ち、ここでは待機画面を組み立てる。
@@ -85,8 +84,6 @@ export function RoomLobbyView({
     isDisconnected || isStarting || isLeaving || isRemovingMember;
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const memberTriggerRef = useRef<HTMLElement | null>(null);
-  // 右下の「スタート」「退出する」を通知で隠さないよう、この画面では上中央に出す。
-  useToasterPosition("top-center");
 
   return (
     <div
