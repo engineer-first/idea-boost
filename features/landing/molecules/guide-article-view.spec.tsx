@@ -52,3 +52,18 @@ it("検索エンジンと AI 向けに記事の構造化データを埋め込む
     expect.arrayContaining([expect.objectContaining({ "@type": "Article" })]),
   );
 });
+
+it("狭い幅で横にスクロールする表の枠に、キーボードで入れて表の名前が付いている", () => {
+  render(<GuideArticleView guide={guide} locale="ja" />);
+  const tables = guide.sections.flatMap((section) =>
+    section.blocks.flatMap((block) => (block.kind === "table" ? [block] : [])),
+  );
+  expect(tables.length).toBeGreaterThan(0);
+  for (const table of tables) {
+    const region = screen.getByRole("region", {
+      name: `${table.caption}の表`,
+    });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  }
+});

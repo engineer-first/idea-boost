@@ -15,7 +15,13 @@ import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
 import { GuidePage } from "./guide-page";
 
-function GuideBlockView({ block }: { block: GuideBlock }) {
+function GuideBlockView({
+  block,
+  locale,
+}: {
+  block: GuideBlock;
+  locale: AppLocale;
+}) {
   switch (block.kind) {
     case "paragraph":
       return <p className="text-base leading-8">{block.text}</p>;
@@ -33,7 +39,14 @@ function GuideBlockView({ block }: { block: GuideBlock }) {
     }
     case "table":
       return (
-        <div className="overflow-x-auto rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)]">
+        <section
+          // 狭い幅では表が枠の中で横にスクロールし、右の列は枠の先にある。枠の中に押せる部品が無いので、
+          // キーボードでも右の列まで動かせるよう、枠自体を Tab で選べるようにする。
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: 横にスクロールする表をキーボードでも読めるようにする。
+          tabIndex={0}
+          aria-label={GUIDE_UI[locale].tableRegion(block.caption)}
+          className="overflow-x-auto rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-accent)]"
+        >
           <table className="w-full min-w-[32rem] border-collapse text-left text-sm leading-7">
             <caption className="sr-only">{block.caption}</caption>
             <thead>
@@ -69,7 +82,7 @@ function GuideBlockView({ block }: { block: GuideBlock }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
       );
     case "example":
       return (
@@ -196,6 +209,7 @@ export function GuideArticleView({
                 // biome-ignore lint/suspicious/noArrayIndexKey: 固定の本文の並び
                 key={index}
                 block={block}
+                locale={locale}
               />
             ))}
           </section>
