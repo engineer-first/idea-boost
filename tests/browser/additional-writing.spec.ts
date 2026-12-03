@@ -357,7 +357,7 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
   await nextStep.waitFor({ state: "visible" });
   expect(
     await page
-      .getByTestId("board-control-hud")
+      .getByTestId("phase-loop-hud")
       .getByRole("button", {
         name: "個人に戻って書き足す",
       })

@@ -157,20 +157,26 @@ for (const { phase, count } of phases) {
       const loop = page.getByTestId("phase-loop-hud");
       const loopButtons = loop.getByRole("button");
       const canRestartWriting = step === 3 && (phase === 1 || phase === 3);
-      // 1-3 の整理では、下中央に「AI でグループ分け」だけを出す。
+      // 1-3 の整理では、下中央に「書き足す」と「AI でグループ分け」を並べる。
       const offersAutoGrouping = phase === 1 && step === 3;
       expect(await loopButtons.count()).toBe(
-        isResult ? 2 : offersAutoGrouping ? 1 : 0,
+        isResult
+          ? 2
+          : (offersAutoGrouping ? 1 : 0) + (canRestartWriting ? 1 : 0),
       );
       if (offersAutoGrouping)
         await expectReachable(
           loop.getByRole("button", { name: "AI でグループ分け" }),
         );
-      // 書き足しは共有ステップと同じ上部の操作欄の1か所から出す。
-      const addMore = page
-        .getByTestId("board-control-hud")
-        .getByRole("button", { name: "個人に戻って書き足す" });
-      expect(await addMore.count()).toBe(canRestartWriting ? 1 : 0);
+      // 書き足しは、もう一度投票すると同じ下部中央の進行バーの1か所から出す（#1679）。
+      expect(
+        await page
+          .getByRole("button", { name: "個人に戻って書き足す" })
+          .count(),
+      ).toBe(canRestartWriting ? 1 : 0);
+      const addMore = loop.getByRole("button", {
+        name: "個人に戻って書き足す",
+      });
       if (canRestartWriting) await expectReachable(addMore);
       if (isResult) {
         // 採用モードの段は文言とボタンを1本の帯に並べるので、帯全体の位置を測る。
@@ -249,9 +255,9 @@ test("決定内容をキーボードで開閉し、フォーカスを保つ", as
   ).toBe(true);
 });
 
-test("共有一巡後の書き足し操作は上部の操作欄から選べる", async () => {
+test("共有一巡後の書き足し操作は下部中央の進行バーから選べる", async () => {
   await openStory("room-roomboardview--floating-timer-sharing-complete");
-  const controls = page.getByTestId("board-control-hud");
+  const controls = page.getByTestId("phase-loop-hud");
   const trigger = controls.getByRole("button", {
     name: "個人に戻って書き足す",
   });

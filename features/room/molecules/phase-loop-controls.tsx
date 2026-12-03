@@ -1,5 +1,6 @@
 "use client";
 
+import { CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
@@ -54,6 +55,8 @@ export function PhaseLoopControls({
           className="h-11 px-3 text-sm"
           disabled={disabled || candidateCount === 0}
         >
+          {/* 戻る操作は「個人に戻って書き足す」と同じ矢印で、戻る向きだと分かるようにする。 */}
+          <CornerUpLeft aria-hidden="true" />
           {t("revote")}
         </Button>
       </AlertDialogTrigger>

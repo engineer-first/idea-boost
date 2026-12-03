@@ -4244,9 +4244,10 @@ describe("反復ワークフロー", () => {
         onSharingStart: vi.fn(),
       });
       const controls = within(screen.getByTestId("board-control-hud"));
-      const addMore = controls.getByRole("button", {
-        name: "個人に戻って書き足す",
-      });
+      const addMore = within(screen.getByTestId("phase-loop-hud")).getByRole(
+        "button",
+        { name: "個人に戻って書き足す" },
+      );
       expect(addMore).toBeEnabled();
       fireEvent.click(addMore);
       expect(props.onRestartWriting).not.toHaveBeenCalled();
@@ -4296,7 +4297,9 @@ describe("反復ワークフロー", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "個人に戻って書き足す" }),
+      within(screen.getByTestId("phase-loop-hud")).getByRole("button", {
+        name: "個人に戻って書き足す",
+      }),
     ).toBeEnabled();
   });
 
@@ -5741,7 +5744,7 @@ it("作者の退出・表示名更新後も共有付箋に作者名のホバー�
 });
 
 it.each([1, 3] as const)(
-  "フェーズ%dの整理・評価では、共有と同じ上部の操作欄から追加執筆へ戻る",
+  "フェーズ%dの整理・評価では、下部中央の進行バーから追加執筆へ戻る",
   (phaseNumber) => {
     const { props } = setup({
       phase: buildPhaseStep(3, phaseNumber),
@@ -5750,7 +5753,12 @@ it.each([1, 3] as const)(
     expect(
       screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
     ).toHaveLength(1);
-    const controls = within(screen.getByTestId("board-control-hud"));
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "個人に戻って書き足す",
+      }),
+    ).toBeNull();
+    const controls = within(screen.getByTestId("phase-loop-hud"));
     fireEvent.click(
       controls.getByRole("button", { name: "個人に戻って書き足す" }),
     );

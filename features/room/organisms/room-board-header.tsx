@@ -41,7 +41,6 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   isPhaseStep,
-  isRestartWritingAllowedStep,
   isResultStep,
   isVotingStep,
   type RoomPhase,
@@ -78,7 +77,6 @@ import { BoardContext } from "../molecules/board-context";
 import { NextStepButton } from "../molecules/next-step-button";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
 import { PhaseStepTrail } from "../molecules/phase-step-trail";
-import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
@@ -111,7 +109,6 @@ export type RoomBoardHeaderProps = {
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
-  onRestartWriting?: () => void;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -178,7 +175,6 @@ export function RoomBoardHeader({
   hasNoUnsharedNotes = false,
   onSharingStart,
   onSharingAdvance,
-  onRestartWriting,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -304,12 +300,6 @@ export function RoomBoardHeader({
     activeSharing.currentIndex !== null &&
     activeSharing.currentIndex === activeSharing.order.length - 1;
   const canCompleteSharing = activeSharing?.status === "complete";
-  // 書き足しは共有の一巡後と、その後の投票前のステップで、同じ上部の操作欄から出す。
-  const canRestartWriting =
-    canCompleteSharing ||
-    (isRestartWritingAllowedStep(phase) &&
-      phase.kind === "step" &&
-      phase.step > 2);
   const sharingDuration = activeSharing?.durationMs ?? 180000;
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
@@ -634,16 +624,6 @@ export function RoomBoardHeader({
             data-testid="board-control-hud"
             data-board-fit-edge="top"
           >
-            {canRestartWriting && onRestartWriting && phase.kind === "step" ? (
-              <RestartWritingConfirmDialog
-                key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
-                phaseNumber={phase.phase}
-                disabled={isDisconnected || isRemovingMember || isLeaving}
-                pending={isNextPhasePending}
-                compactOnNarrow={!canCompleteSharing}
-                onConfirm={onRestartWriting}
-              />
-            ) : null}
             {activeSharing && !canCompleteSharing ? (
               <Button
                 type="button"

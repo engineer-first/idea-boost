@@ -35,8 +35,8 @@ export function AutoGroupButton({
         ? t(reason === "limit" ? "limit" : "disabled")
         : t(status);
   return (
-    // 上部の操作欄（board HUD）・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
-    <div className="pointer-events-auto flex min-h-14 max-w-full items-center rounded-xl border border-border bg-background p-1.5 shadow-tool">
+    // 枠は置き場所（下部中央の進行バー）が持つ。ここはボタンと説明だけにする。
+    <>
       <Button
         type="button"
         variant="outline"
@@ -61,6 +61,6 @@ export function AutoGroupButton({
       <span id={descriptionId} className="sr-only">
         {description}
       </span>
-    </div>
+    </>
   );
 }
