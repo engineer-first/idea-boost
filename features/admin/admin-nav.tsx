@@ -38,10 +38,20 @@ export function AdminNav({
       `a[data-section="${current}"]`,
     );
     if (!list || !link) return;
-    const area = list.getBoundingClientRect();
-    const tab = link.getBoundingClientRect();
-    if (tab.left < area.left) list.scrollLeft -= area.left - tab.left;
-    else if (tab.right > area.right) list.scrollLeft += tab.right - area.right;
+    const reveal = () => {
+      const area = list.getBoundingClientRect();
+      const tab = link.getBoundingClientRect();
+      if (tab.left < area.left) list.scrollLeft -= area.left - tab.left;
+      else if (tab.right > area.right)
+        list.scrollLeft += tab.right - area.right;
+    };
+    reveal();
+    // Web フォントの読込や画面の回転でタブの幅が変わると、また列の外へ出るので送り直す。
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
+    observer?.observe(list);
+    observer?.observe(link);
+    return () => observer?.disconnect();
   }, [current]);
   return (
     <nav
