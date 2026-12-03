@@ -70,19 +70,33 @@ test.each(widths(1280, 390))(
       await next.waitFor();
       expect(await next.isEnabled()).toBe(true);
       // 広い画面は中央のステップの部品の矢印、狭い画面は右上の操作欄の文言つきボタン（#1680）。
-      const hud = await page
-        .getByTestId(width >= 900 ? "board-step-bar" : "board-control-hud")
-        .boundingBox();
-      if (!hud) throw new Error("HUDが表示されません");
-      expect(hud.x).toBeGreaterThanOrEqual(0);
-      expect(hud.x + hud.width).toBeLessThanOrEqual(width);
-      // ボタンは操作欄からはみ出さない。
-      const button = await next.boundingBox();
-      if (!button) throw new Error("「次のステップへ」が表示されません");
-      expect(button.x).toBeGreaterThanOrEqual(hud.x);
-      expect(button.x + button.width).toBeLessThanOrEqual(
-        hud.x + hud.width + 1,
-      );
+      // Storybook の文字は Google Fonts から文字の範囲ごとに遅れて届き、届くと幅が変わる。
+      // 枠とボタンを別々に測ると間で文字が入れ替わってボタンだけ広く見えるため、
+      // 読み込み中の文字が無くなってから、枠とボタンを同じ瞬間に測る。
+      const hudTestId = width >= 900 ? "board-step-bar" : "board-control-hud";
+      await expect
+        .poll(() =>
+          next.evaluate(
+            (element, { hudTestId, width }) => {
+              const hud = document
+                .querySelector(`[data-testid="${hudTestId}"]`)
+                ?.getBoundingClientRect();
+              if ([...document.fonts].some((font) => font.status === "loading"))
+                return "文字を読み込み中";
+              if (!hud) return "HUDが表示されません";
+              const button = element.getBoundingClientRect();
+              // 枠は画面に収まり、ボタンは枠からはみ出さない。
+              return hud.left >= 0 &&
+                hud.right <= width &&
+                button.left >= hud.left &&
+                button.right <= hud.right + 1
+                ? "fits"
+                : `hud=${hud.left}..${hud.right} button=${button.left}..${button.right}`;
+            },
+            { hudTestId, width },
+          ),
+        )
+        .toBe("fits");
       await next.click();
       expect(await page.getByRole("alertdialog").count()).toBe(0);
     } finally {

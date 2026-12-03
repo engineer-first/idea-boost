@@ -160,28 +160,69 @@ describe("共有する人の表示", () => {
         );
         const notice = page.getByTestId("sharing-current-presenter");
         await notice.waitFor();
-        const box = await notice.boundingBox();
-        if (!box) throw new Error("発表者の案内がない");
         // スマホ縦ではマイ付箋の欄が発表者の案内の上に重なる配置のため、マイ付箋の欄は PC・iPad 幅だけ確かめる。
-        const targets = [
-          page.getByTestId("board-context-hud"),
-          page.getByTestId("board-control-hud"),
-          ...(width >= MOBILE_MAX_WIDTH
-            ? [page.getByTestId("private-notes-dock")]
-            : []),
+        const targetTestIds = [
+          "board-context-hud",
+          "board-control-hud",
+          ...(width >= MOBILE_MAX_WIDTH ? ["private-notes-dock"] : []),
         ];
-        for (const target of targets) {
-          const hud = await target.boundingBox();
-          if (!hud) throw new Error("重なりを確かめる表示がない");
-          // 広い画面では左上の現在地カードを出さず、枠だけが高さ 0 で残る（#1680）。
-          if (hud.height === 0) continue;
-          const overlaps =
-            box.x < hud.x + hud.width &&
-            box.x + box.width > hud.x &&
-            box.y < hud.y + hud.height &&
-            box.y + box.height > hud.y;
-          expect(overlaps).toBe(false);
-        }
+        // 案内の位置は中央のステップの部品と案内の幅から ResizeObserver で決まり、幅は Google Fonts から
+        // 文字の範囲ごとに遅れて届く文字で変わる。読み込み中の文字が無くなり、置き直しが反映された
+        // 後の描画（2 フレーム後）で、案内と各欄を同じ瞬間に測る。
+        await expect
+          .poll(
+            () =>
+              notice.evaluate(
+                (element, targetTestIds) =>
+                  new Promise<string>((resolve) => {
+                    requestAnimationFrame(() =>
+                      requestAnimationFrame(() => {
+                        if (
+                          [...document.fonts].some(
+                            (font) => font.status === "loading",
+                          )
+                        ) {
+                          resolve("文字を読み込み中");
+                          return;
+                        }
+                        const box = element.getBoundingClientRect();
+                        const overlaps: string[] = [];
+                        for (const testId of targetTestIds) {
+                          const hud = document
+                            .querySelector(`[data-testid="${testId}"]`)
+                            ?.getBoundingClientRect();
+                          if (!hud) {
+                            overlaps.push(`${testId}:missing`);
+                            continue;
+                          }
+                          // 広い画面では左上の現在地カードを出さず、枠だけが高さ 0 で残る（#1680）。
+                          if (
+                            testId === "board-context-hud" &&
+                            hud.height === 0
+                          )
+                            continue;
+                          if (hud.width === 0 || hud.height === 0) {
+                            overlaps.push(`${testId}:hidden`);
+                            continue;
+                          }
+                          if (
+                            box.left < hud.right &&
+                            box.right > hud.left &&
+                            box.top < hud.bottom &&
+                            box.bottom > hud.top
+                          ) {
+                            overlaps.push(testId);
+                          }
+                        }
+                        resolve(overlaps.join(","));
+                      }),
+                    );
+                  }),
+                targetTestIds,
+              ),
+            { timeout: 10_000 },
+          )
+          .toBe("");
       } finally {
         await page.close();
       }
