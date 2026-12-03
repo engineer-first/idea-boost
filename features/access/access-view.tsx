@@ -23,7 +23,8 @@ export type AccessViewProps = {
   onEmailChange(value: string): void;
   onAdd(): void;
   onRemove(email: string): void;
-  onRetry(): void;
+  // 送り直しても結果の変わらない失敗では渡さず、再試行を出さない。
+  onRetry?(): void;
 };
 export function AccessView({
   permission = PERMISSIONS.readSharedOutcomes,
@@ -94,18 +95,20 @@ export function AccessView({
             className="flex flex-wrap items-center gap-3 break-all text-base text-destructive"
           >
             {error}
-            <Button
-              variant="outline"
-              className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              ref={retryRef}
-              disabled={loading || pending}
-              onClick={() => {
-                focusReturn.current = { kind: "retry", started: false };
-                onRetry();
-              }}
-            >
-              再試行
-            </Button>
+            {onRetry ? (
+              <Button
+                variant="outline"
+                className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                ref={retryRef}
+                disabled={loading || pending}
+                onClick={() => {
+                  focusReturn.current = { kind: "retry", started: false };
+                  onRetry();
+                }}
+              >
+                再試行
+              </Button>
+            ) : null}
           </div>
         )}
         <section

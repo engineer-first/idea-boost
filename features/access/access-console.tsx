@@ -11,7 +11,13 @@ import {
 import { AccessDeniedView, AccessView } from "./access-view";
 
 type AccessUser = z.infer<typeof AccessUserSchema>;
-type FailedOperation = { method: "POST" | "DELETE"; target: string };
+type FailedOperation = {
+  method: "POST" | "DELETE";
+  target: string;
+  // 形式の誤り・未登録（相手が Google ログインするまで）で断られた操作は、
+  // そのまま送り直しても結果が変わらない。
+  retryable: boolean;
+};
 
 export function AccessConsole({
   permission = PERMISSIONS.readSharedOutcomes,
@@ -83,6 +89,7 @@ export function AccessConsole({
     setPending(true);
     setError(null);
     setFailedOperation(null);
+    let retryable = true;
     let message = `${target} の${label}閲覧権限を${method === "POST" ? "追加" : "取消"}できませんでした。通信を確認して再試行してください。`;
     try {
       const response = await fetch(path, {
@@ -95,6 +102,9 @@ export function AccessConsole({
         return;
       }
       if (!response.ok) {
+        retryable = ![400, 404].includes(response.status);
+        if (!retryable)
+          message = `${target} の${label}閲覧権限を${method === "POST" ? "追加" : "取消"}できませんでした。`;
         const body: unknown = await response.json().catch(() => null);
         message =
           typeof body === "object" &&
@@ -114,7 +124,7 @@ export function AccessConsole({
         );
       }
     } catch {
-      setFailedOperation({ method, target });
+      setFailedOperation({ method, target, retryable });
       setError(message);
     } finally {
       locked.current = false;
@@ -149,12 +159,16 @@ export function AccessConsole({
       }}
       onAdd={() => void mutate("POST", email)}
       onRemove={(value) => void mutate("DELETE", value)}
-      onRetry={() => {
-        if (locked.current || refreshing.current) return;
-        if (failedOperation)
-          void mutate(failedOperation.method, failedOperation.target);
-        else void refresh();
-      }}
+      onRetry={
+        failedOperation?.retryable === false
+          ? undefined
+          : () => {
+              if (locked.current || refreshing.current) return;
+              if (failedOperation)
+                void mutate(failedOperation.method, failedOperation.target);
+              else void refresh();
+            }
+      }
     />
   );
 }

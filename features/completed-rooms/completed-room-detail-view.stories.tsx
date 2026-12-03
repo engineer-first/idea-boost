@@ -216,11 +216,20 @@ export const FeedbackAfterLeave: Story = {
   },
 };
 
+// 本人確認できない・期限切れか本人でないときは、取り直しても同じ結果なので再取得を出さない。
 export const IdentityUnavailable: Story = {
-  args: { room: null, error: appJa.completedRoomDetail.identityError },
+  args: {
+    room: null,
+    error: appJa.completedRoomDetail.identityError,
+    onRetry: undefined,
+  },
 };
 export const AccessUnavailable: Story = {
-  args: { room: null, error: appJa.completedRoomDetail.unavailable },
+  args: {
+    room: null,
+    error: appJa.completedRoomDetail.unavailable,
+    onRetry: undefined,
+  },
 };
 
 export const WithAccountLinkSlot: Story = {

@@ -21,7 +21,8 @@ export type FeedbackListViewProps = {
   canReadOutcomes: boolean;
   onFilter: (patch: Partial<FeedbackFilters>) => void;
   onRefresh: () => void;
-  onRetry: () => void;
+  // 権限や条件で断られたときは渡さず、押しても結果の変わらない再試行を出さない。
+  onRetry?: () => void;
   onMore: () => void;
 };
 export function FeedbackListView({
@@ -44,9 +45,11 @@ export function FeedbackListView({
           表示済みの意見は残っています。続きから再試行できます。
         </p>
       ) : null}
-      <Button variant="outline" disabled={loading} onClick={onRetry}>
-        再試行
-      </Button>
+      {onRetry ? (
+        <Button variant="outline" disabled={loading} onClick={onRetry}>
+          再試行
+        </Button>
+      ) : null}
     </div>
   ) : null;
   return (

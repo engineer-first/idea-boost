@@ -40,6 +40,52 @@ it("登録済みユーザーの付与・剥奪が一覧へ反映される", asyn
   ).toHaveLength(1);
 });
 
+it.each([
+  ["POST", 400],
+  ["DELETE", 404],
+] as const)(
+  "%sが%dで断られたときは、送り直しても変わらないので再試行を出さない",
+  async (method, status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === method
+          ? Response.json({ error: "断られました。" }, { status })
+          : Response.json({
+              users: [
+                {
+                  id: "u1",
+                  email: "member@example.test",
+                  name: "Member",
+                },
+              ],
+            }),
+      ),
+    );
+    render(<AccessConsole />);
+    await screen.findByText("member@example.test");
+    if (method === "POST") {
+      fireEvent.change(
+        screen.getByRole("textbox", { name: "メールアドレス" }),
+        { target: { value: "new@example.test" } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    } else {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "member@example.test の閲覧権限を取り消す",
+        }),
+      );
+    }
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("断られました。"),
+    );
+    expect(
+      screen.queryByRole("button", { name: "再試行" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
 it("未登録メールの案内を表示して再入力できる", async () => {
   vi.stubGlobal(
     "fetch",
@@ -69,6 +115,10 @@ it("未登録メールの案内を表示して再入力できる", async () => {
   expect(screen.getByRole("textbox", { name: "メールアドレス" })).toHaveValue(
     "missing@example.test",
   );
+  // 同じメールアドレスで送り直しても結果は変わらないので、再試行は出さない。
+  expect(
+    screen.queryByRole("button", { name: "再試行" }),
+  ).not.toBeInTheDocument();
 });
 
 it("一覧取得失敗を空一覧と混同せず、再試行で取得し直す", async () => {

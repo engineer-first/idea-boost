@@ -294,6 +294,24 @@ it.each([401, 403])(
   },
 );
 
+it.each([
+  [400, "絞り込み条件を確認してください。"],
+  [401, "ログインしてください。"],
+  [403, "意見の閲覧権限がありません。"],
+])(
+  "取得が%dで断られたときは、押しても結果の変わらない再試行を出さない",
+  async (status, message) => {
+    server.use(
+      http.get("/api/feedback", () => HttpResponse.json({}, { status })),
+    );
+    render(<FeedbackList />);
+    await screen.findByText(message);
+    expect(
+      screen.queryByRole("button", { name: "再試行" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
 it("「わからない」の投稿を表示し、同じ種類で絞り込める", async () => {
   const queries: URLSearchParams[] = [];
   server.use(

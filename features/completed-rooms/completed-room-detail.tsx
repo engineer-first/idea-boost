@@ -27,6 +27,11 @@ function loadErrorOf(status: number): LoadError {
   if (status === 404) return "unavailable";
   return "loadFailedRetry";
 }
+// 本人確認できない・期限切れや本人でないときは、取り直しても同じ結果になる。
+const RETRYABLE_ERRORS: ReadonlySet<LoadError | null> = new Set([
+  "loadFailedRetry",
+  null,
+]);
 export function CompletedRoomDetail({
   roomId,
   accountLink,
@@ -177,7 +182,7 @@ export function CompletedRoomDetail({
       scene={scene}
       sceneLoading={sceneLoading}
       sceneError={sceneError ? t("sceneLoadFailed") : null}
-      onRetry={() => void load()}
+      onRetry={RETRYABLE_ERRORS.has(error) ? () => void load() : undefined}
       onToggle={() => setExpanded((value) => !value)}
       onSelect={(kind) => {
         setScene(null);
