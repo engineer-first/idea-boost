@@ -7,22 +7,23 @@ import { ORGANIZATION_ID } from "./site-organization";
  * 公開アカウントだけにし、学校名・本名などほかの個人情報は足さない。
  */
 const AUTHOR_URL = "https://x.com/junhat6";
-const AUTHOR_SAME_AS = [AUTHOR_URL, "https://github.com/junhat6"];
 
 export const GUIDE_AUTHOR = {
   ja: {
+    heading: "つくっている人",
     name: "じゅん",
     jobTitle: "Idea Boost 開発・運営（エンジニアファースト）",
     bio: "Idea Boost の開発・運営。学生ハッカソン KOBE STUDENT HACK 2027 の運営メンバー。",
   },
   en: {
+    heading: "Who builds Idea Boost",
     name: "Jun",
     jobTitle: "Developer and operator of Idea Boost (Engineer First)",
     bio: "Builds and runs Idea Boost. Organizing team member of the student hackathon KOBE STUDENT HACK 2027.",
   },
 } as const satisfies Record<
   AppLocale,
-  { name: string; jobTitle: string; bio: string }
+  { heading: string; name: string; jobTitle: string; bio: string }
 >;
 
 export const GUIDE_AUTHOR_LINKS = [
@@ -43,7 +44,7 @@ export function getAuthorNode(locale: AppLocale): Record<string, unknown> {
     "@id": AUTHOR_ID,
     name: author.name,
     url: AUTHOR_URL,
-    sameAs: AUTHOR_SAME_AS,
+    sameAs: GUIDE_AUTHOR_LINKS.map((link) => link.url),
     jobTitle: author.jobTitle,
     description: author.bio,
     worksFor: { "@id": ORGANIZATION_ID },

@@ -7,11 +7,6 @@ import {
 } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 
-const HEADING: Record<AppLocale, string> = {
-  ja: "つくっている人",
-  en: "Who builds Idea Boost",
-};
-
 /**
  * /about に置く書き手（解説ページの書き手と同じ人）の紹介。載せるのは名前・肩書き・経歴・
  * 公開アカウントだけ（guide-author.ts）。
@@ -24,12 +19,12 @@ export function LandingAuthorSection({ locale }: { locale: AppLocale }) {
       aria-labelledby="landing-author"
     >
       <h2 id="landing-author" className={landingHeadingClass}>
-        <span className={styles.marker}>{HEADING[locale]}</span>
+        <span className={styles.marker}>{author.heading}</span>
       </h2>
       <div className="mt-6 max-w-3xl space-y-2 text-base leading-8 sm:text-lg">
-        <p className="font-semibold">
+        <p className="flex flex-wrap items-baseline gap-x-3 font-semibold">
           {author.name}
-          <span className="ml-3 text-base font-normal text-[var(--lp-body)]">
+          <span className="text-base font-normal text-[var(--lp-body)]">
             {author.jobTitle}
           </span>
         </p>

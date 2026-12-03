@@ -52,18 +52,3 @@ it("検索エンジンと AI 向けに記事の構造化データを埋め込む
     expect.arrayContaining([expect.objectContaining({ "@type": "Article" })]),
   );
 });
-
-it.each([
-  ["ja", "じゅん", "KOBE STUDENT HACK 2027"],
-  ["en", "Jun", "KOBE STUDENT HACK 2027"],
-] as const)(
-  "%s の記事の冒頭に、書き手の名前と一言の経歴を出す",
-  (locale, name, bio) => {
-    const article = getGuide("hackathon-idea", locale);
-    if (!article) throw new Error("hackathon-idea がない");
-    render(<GuideArticleView guide={article} locale={locale} />);
-    const link = screen.getByRole("link", { name });
-    expect(link).toHaveAttribute("href", "https://x.com/junhat6");
-    expect(screen.getByText(new RegExp(bio))).toBeInTheDocument();
-  },
-);

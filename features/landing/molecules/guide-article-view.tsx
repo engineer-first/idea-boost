@@ -155,7 +155,7 @@ export function GuideArticleView({
               href={GUIDE_AUTHOR_URL}
               target="_blank"
               rel="noopener author"
-              className="font-medium text-[var(--lp-ink)] underline underline-offset-4 hover:text-[var(--lp-accent-hover)]"
+              className="font-medium text-[var(--lp-ink)] underline underline-offset-4 hover:text-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]"
             >
               {author.name}
             </a>
