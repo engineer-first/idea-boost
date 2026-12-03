@@ -36,6 +36,14 @@ export const Failed: Story = {
     error: "利用状況を取得できませんでした。再試行してください。",
   },
 };
+// ログイン切れ（401）は、押しても変わらない再試行を出さない。
+export const SignedOut: Story = {
+  args: {
+    overview: null,
+    error: "ログインしてください。",
+    onRetry: undefined,
+  },
+};
 export const Empty: Story = {
   args: {
     overview: buildAdminOverview({

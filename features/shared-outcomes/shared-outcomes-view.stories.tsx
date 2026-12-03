@@ -79,6 +79,7 @@ export const Unavailable: Story = {
   args: {
     outcomes: [],
     error: "共有成果の閲覧権限がありません。",
+    retryable: false,
   },
 };
 
@@ -127,7 +128,7 @@ export const DetailUnavailable: Story = {
     roomId: record.roomId,
     outcomes: [],
     error: "この成果は存在しないか、保存期間が終了しました。",
-    onRetry: fn(),
+    retryable: false,
   },
 };
 

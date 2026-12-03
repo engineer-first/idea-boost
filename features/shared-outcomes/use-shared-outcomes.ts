@@ -53,6 +53,8 @@ export function useSharedOutcomes() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 権限で断られた・成果が無いときは、取り直しても同じ結果になる。
+  const [retryable, setRetryable] = useState(true);
   const [outcomes, setOutcomes] = useState<SharedOutcomeSummary[]>([]);
   const [detail, setDetail] = useState<SharedOutcomeRecord | null>(null);
   const [roomId, setRoomId] = useState<string | undefined>();
@@ -68,6 +70,7 @@ export function useSharedOutcomes() {
     setOutcomes([]);
     setNextCursor(null);
     pageCount.current = 1;
+    setRetryable(false);
     setError(message);
   }, []);
   const history = useProgressHistory(detail?.roomId, onDenied);
@@ -82,6 +85,7 @@ export function useSharedOutcomes() {
       setLoading(!task.more);
       setLoadingMore(Boolean(task.more));
       setError(null);
+      setRetryable(true);
       async function fetchData(path: string): Promise<unknown> {
         const response = await fetch(path, {
           cache: "no-store",
@@ -137,6 +141,9 @@ export function useSharedOutcomes() {
           onDenied(cause.message);
           return;
         }
+        setRetryable(
+          !(cause instanceof OutcomeFetchError && cause.status === 404),
+        );
         setError(
           cause instanceof OutcomeFetchError
             ? cause.message
@@ -249,6 +256,7 @@ export function useSharedOutcomes() {
     loading,
     loadingMore,
     error,
+    retryable,
     outcomes,
     detail,
     roomId,

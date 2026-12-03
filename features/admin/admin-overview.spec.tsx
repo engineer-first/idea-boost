@@ -153,6 +153,21 @@ describe("管理の概要", () => {
       await screen.findByRole("figure", { name: "使われたルーム" }),
     ).toHaveTextContent("12");
   });
+
+  it.each([
+    [401, "ログインしてください。"],
+    [400, "期間を確認してください。"],
+  ])(
+    "ログインや期間で断られた（%i）ときは、押しても変わらない再試行を出さない",
+    async (status, message) => {
+      serveOverview(buildAdminOverview(), status);
+      render(<AdminOverview />);
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(
+        screen.queryByRole("button", { name: "再試行" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe("成果の書き出し", () => {
