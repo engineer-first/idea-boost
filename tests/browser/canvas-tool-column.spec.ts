@@ -55,7 +55,17 @@ async function open(page: Page, story: string) {
   await page.waitForTimeout(300);
 }
 
-it.each(sizes([1280, 800], [1180, 820], [360, 780]))(
+// iPad 縦（768・820）と 900 は、下中央の操作がズームの列と横に重なりやすい幅（#1693）。
+it.each(
+  sizes(
+    [1280, 800],
+    [1180, 820],
+    [900, 1000],
+    [820, 1180],
+    [768, 1024],
+    [360, 780],
+  ),
+)(
   "%ix%ipxで道具の列とズームの列がほかの部品と重ならない",
   async (width, height) => {
     const browser = await chromium.launch();
