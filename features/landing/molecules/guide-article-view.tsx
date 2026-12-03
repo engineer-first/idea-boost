@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/guide-author";
 import { GUIDE_INDEX, GUIDE_UI, getGuide } from "../logic/guide-content";
 import {
   GUIDES_PATHS,
@@ -13,6 +12,7 @@ import { getLandingEntry } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
+import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
 import { GuidePage } from "./guide-page";
 
 function GuideBlockView({ block }: { block: GuideBlock }) {

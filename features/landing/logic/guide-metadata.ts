@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { SHARE_IMAGE } from "@/lib/share-image";
-import { AUTHOR_ID, getAuthorNode } from "./guide-author";
 import { GUIDE_INDEX, getGuide, getGuides } from "./guide-content";
 import type { Guide } from "./guide-types";
 import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
+import { AUTHOR_ID, getAuthorNode } from "./site-author";
 import { getOrganizationNode, ORGANIZATION_ID } from "./site-organization";
 
 /** 言語ごとの解説の一覧の URL。英語版は LP と同じく /en の下に置く。 */

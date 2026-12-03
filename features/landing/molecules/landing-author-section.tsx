@@ -1,10 +1,10 @@
 import type { AppLocale } from "@/lib/i18n/locale";
-import { GUIDE_AUTHOR, GUIDE_AUTHOR_LINKS } from "../logic/guide-author";
 import {
   landingHeadingClass,
   landingLinkClass,
   landingSectionClass,
 } from "../logic/landing-styles";
+import { GUIDE_AUTHOR, GUIDE_AUTHOR_LINKS } from "../logic/site-author";
 import styles from "./landing.module.css";
 
 /**
