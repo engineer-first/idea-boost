@@ -8,6 +8,13 @@ const config: StorybookConfig = {
     "../components/**/*.stories.@(ts|tsx)",
   ],
   addons: ["@storybook/addon-docs"],
+  // 画面を作るときの起点になるトークンと設計資料を先頭に置き、機能は名前順に並べる。
+  storySorts: [
+    {
+      method: "alphabetical",
+      order: ["Design", "Schema", "Dependencies", "*"],
+    },
+  ],
   staticDirs: [
     "../public",
     { from: "../schema-diagrams", to: "/schema-diagrams" },
