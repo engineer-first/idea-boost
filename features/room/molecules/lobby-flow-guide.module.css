@@ -177,33 +177,38 @@
 .step > .minutes {
   grid-area: minutes;
 }
-/* 打ち替えられる数字。見た目は今の「◯分」のまま、点線の下線で押せることを示す。 */
+/* 打ち替えられる数字。色と並びは今の「◯分」のまま、数字の下の点線で押せることを示す。
+   スマホで押したときに画面が拡大されないよう、入力欄の文字は 16px にする（DESIGN.md）。 */
 .minutesInput {
-  width: 2.5ch;
+  width: calc(1ch + 2px);
   margin: 0;
-  padding: 0;
+  padding: 0 1px;
   border: 0;
-  border-bottom: 1px dashed var(--ib-color-muted);
+  border-bottom: 1px dashed currentColor;
   border-radius: 0;
   background: transparent;
-  color: var(--ib-color-ink);
+  color: inherit;
   font: inherit;
+  font-size: 16px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   text-align: right;
   outline: none;
 }
-.minutesInput:hover:not(:disabled) {
-  background: var(--ib-color-surface-muted);
+.minutesInput[data-digits="2"] {
+  width: calc(2ch + 2px);
 }
-.minutesInput:focus-visible,
+.minutesInput:disabled {
+  border-bottom-color: transparent;
+}
 .minutesInput:focus {
   border-bottom-style: solid;
   border-bottom-color: var(--ib-color-primary);
   background: var(--ib-color-primary-soft);
+  color: var(--ib-color-ink);
 }
-.minutesInput:disabled {
-  border-bottom-color: transparent;
-  color: var(--ib-color-muted);
+.minutesInput:hover:not(:disabled, :focus) {
+  background: var(--ib-color-surface-muted);
 }
 
 /* 狭い幅では余白を詰める。見本のボタンは収まらなければ次の行へ送る。 */

@@ -70,13 +70,13 @@ describe("時間の打ち替え", () => {
       />,
     );
     const input = (name: string) =>
-      screen.getByRole("textbox", { name: `${name}の時間（分）` });
+      screen.getByRole("spinbutton", { name: `${name}の時間（分）` });
     return { onStepMinutesChange, input, ...view };
   }
 
   it("変えられないときは数字を文字で出し、入力欄を置かない", () => {
     render(<LobbyFlowGuide stepMinutes={{ "1-2": 8 }} />);
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(screen.getByTestId("lobby-flow-guide")).toHaveTextContent(
       "1-2 課題共有8分",
     );
@@ -88,6 +88,9 @@ describe("時間の打ち替え", () => {
     const field = input("1-2 課題共有");
     expect(field).toHaveValue("6");
     expect(field).toHaveAttribute("inputmode", "numeric");
+    expect(field).toHaveAttribute("aria-valuemin", "1");
+    expect(field).toHaveAttribute("aria-valuemax", "30");
+    expect(field).toHaveAttribute("aria-valuenow", "6");
     await user.click(field);
     await user.keyboard("8a{Enter}");
     expect(onStepMinutesChange).toHaveBeenCalledWith("1-2", 8);
@@ -145,6 +148,23 @@ describe("時間の打ち替え", () => {
     expect(onStepMinutesChange).not.toHaveBeenCalled();
   });
 
+  it("押しただけで打たずに離れたら、その間にほかの人が変えた時間を戻さない", async () => {
+    const user = userEvent.setup();
+    const { onStepMinutesChange, input, rerender } = setup();
+    const field = input("1-2 課題共有");
+    await user.click(field);
+    rerender(
+      <LobbyFlowGuide
+        stepMinutes={{ "1-2": 8 }}
+        onStepMinutesChange={onStepMinutesChange}
+      />,
+    );
+    expect(field).toHaveValue("8");
+    await user.tab();
+    expect(onStepMinutesChange).not.toHaveBeenCalled();
+    expect(field).toHaveValue("8");
+  });
+
   it("操作できない間は入力欄を止める", () => {
     render(
       <LobbyFlowGuide
@@ -153,7 +173,7 @@ describe("時間の打ち替え", () => {
         stepMinutesDisabled
       />,
     );
-    for (const field of screen.getAllByRole("textbox"))
+    for (const field of screen.getAllByRole("spinbutton"))
       expect(field).toBeDisabled();
   });
 });

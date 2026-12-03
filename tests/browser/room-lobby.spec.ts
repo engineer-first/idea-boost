@@ -200,12 +200,12 @@ test.each([
   { width: 360, height: 800, touch: true },
   { width: 1280, height: 699, touch: false },
 ])(
-  "幅 $width px でも、打ち替えられる「◯分」は今の数字と同じ位置に収まり、名前に重ならない",
+  "幅 $width px で、14 個の「◯分」の入力欄が行に収まって名前に重ならず、押すと数字が全部選ばれる",
   async ({ width, height, touch }) => {
     await open("host-four", width, height, touch);
     const fields = page
       .getByTestId("lobby-flow-guide")
-      .getByRole("textbox", { name: /の時間（分）$/ });
+      .getByRole("spinbutton", { name: /の時間（分）$/ });
     expect(await fields.count()).toBe(14);
     const rows = await fields.evaluateAll((elements) =>
       elements.map((element) => {

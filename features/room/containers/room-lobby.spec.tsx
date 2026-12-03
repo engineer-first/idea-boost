@@ -595,11 +595,11 @@ describe("ステップの時間の打ち替え", () => {
 
   it("打ち替えた時間を送り、ほかの参加者が変えた時間も表示する", () => {
     const socket = openWithStepMinutes();
-    const field = screen.getByRole("textbox", {
+    const field = screen.getByRole("spinbutton", {
       name: "1-1 自分の課題（個人）の時間（分）",
     });
     expect(
-      screen.getByRole("textbox", {
+      screen.getByRole("spinbutton", {
         name: "2-1 課題に対する問い（個人）の時間（分）",
       }),
     ).toHaveValue("4");
@@ -624,7 +624,7 @@ describe("ステップの時間の打ち替え", () => {
     });
     expect(field).toHaveValue("7");
     expect(
-      screen.getByRole("textbox", {
+      screen.getByRole("spinbutton", {
         name: "3-3 価値×実現のしやすさで評価の時間（分）",
       }),
     ).toHaveValue("12");
@@ -632,7 +632,7 @@ describe("ステップの時間の打ち替え", () => {
 
   it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {
     renderStart();
-    for (const field of screen.getAllByRole("textbox", {
+    for (const field of screen.getAllByRole("spinbutton", {
       name: /の時間（分）$/,
     }))
       expect(field).toBeDisabled();

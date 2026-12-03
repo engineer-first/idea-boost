@@ -32,6 +32,7 @@ function clampMinutes(value: number): number {
 
 // 数字だけを打ち替える欄。押すと数字が選ばれ、Enter か欄を離れると決まる。
 // ↑↓ で 1 分ずつ、Esc で打ちかけを取り消す。空のまま離れたら元の時間に戻す。
+// 打ち始めるまでは届いた時間を出し続け、押しただけで離れてもほかの人の変更を戻さない。
 function MinutesInput({
   label,
   value,
@@ -51,14 +52,16 @@ function MinutesInput({
       enterKeyHint="done"
       autoComplete="off"
       maxLength={2}
+      role="spinbutton"
       aria-label={label}
+      aria-valuemin={STEP_MINUTES_MIN}
+      aria-valuemax={STEP_MINUTES_MAX}
+      aria-valuenow={value}
       className={styles.minutesInput}
+      data-digits={(draft ?? String(value)).length > 1 ? 2 : 1}
       value={draft ?? String(value)}
       disabled={disabled}
-      onFocus={(event) => {
-        setDraft(String(value));
-        event.currentTarget.select();
-      }}
+      onFocus={(event) => event.currentTarget.select()}
       onChange={(event) =>
         setDraft(event.currentTarget.value.replace(/\D/g, "").slice(0, 2))
       }
@@ -76,12 +79,13 @@ function MinutesInput({
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
           event.preventDefault();
-          setDraft(String(value));
+          setDraft(null);
         } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
           const base = draft ? Number(draft) : value;
           const next = clampMinutes(base + (event.key === "ArrowUp" ? 1 : -1));
-          setDraft(String(next));
+          // 決めた時間は呼び出し側がすぐ value に返すので、打ちかけは残さない。
+          setDraft(null);
           if (next !== value) onChange(next);
         }
       }}
