@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { ParticipationResult } from "../../contracts/room-participation";
 import {
+  backdateBeforeParticipationIndex,
   createRoomAs,
   joinRoomAs,
   listMemberIds,
@@ -275,6 +276,11 @@ describe("確認しない参加切替", () => {
       actor.name,
       { roomId: old.roomId },
     );
+    // 参加の索引より前に作られた利用者とルームの旧在籍を再現する。
+    await backdateBeforeParticipationIndex({
+      users: [actor.sub],
+      rooms: [source.roomId, old.roomId],
+    });
     const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(actor.sub));
     await runInDurableObject(account, async (_instance, state) => {
       await state.storage.delete([
