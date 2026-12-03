@@ -17,7 +17,7 @@ export const PROPOSAL_MEMBERS: ReadonlyArray<{
   color: NoteColor;
   avatarId: MemberAvatarId;
 }> = [
-  { name: "じゅん", color: "yellow", avatarId: "face-01" },
+  { name: "あおい", color: "yellow", avatarId: "face-01" },
   { name: "さくら", color: "pink", avatarId: "face-02" },
   { name: "ゆうた", color: "green", avatarId: "face-03" },
   { name: "ひかる", color: "blue", avatarId: "face-04" },
