@@ -13,7 +13,12 @@ export const PUBLIC_PAGE_TTL_SECONDS = 600;
 
 const CACHE_STATUS_HEADER = "x-ideaboost-cache";
 
-/** ログイン状態によらず同じ中身で、利用者のデータを含まない公開ページ。 */
+/**
+ * ログイン状態によらず同じ中身で、利用者のデータを含まない公開ページ。
+ * ここに載せるページ（と /guides の下のページ・レイアウト）は、セッションの Cookie と
+ * Accept-Language のほかに、Cookie・searchParams・リクエストのヘッダーを読まないこと。
+ * 読むと、キーに入らない違いが別の閲覧者に返る。
+ */
 const PUBLIC_PAGES = new Set(["/", "/en", "/terms", "/privacy", "/security"]);
 const PUBLIC_SECTIONS = ["/guides", "/en/guides"];
 
@@ -62,13 +67,23 @@ export function publicPageCacheKey(
   return key.toString();
 }
 
-/** ブラウザには保存させず（max-age=0）、CDN にだけ保存させる。 */
-const PUBLIC_CACHE_CONTROL = `public, max-age=0, s-maxage=${PUBLIC_PAGE_TTL_SECONDS}, must-revalidate`;
+/** Cache API に置く写しの見出し。この Worker の Cache API にだけ効く。 */
+const STORED_CACHE_CONTROL = `public, s-maxage=${PUBLIC_PAGE_TTL_SECONDS}`;
+/**
+ * 閲覧者へ返す見出し。Next.js と同じにし、ブラウザや社内の共有プロキシには保存させない
+ * （URL だけで保存されると、同じプロキシの後ろのログイン中の人や別の言語の人に LP が返るため）。
+ */
+const CLIENT_CACHE_CONTROL =
+  "private, no-cache, no-store, max-age=0, must-revalidate";
 
-function withCacheHeaders(response: Response, status: string): Response {
+function withCacheStatus(
+  response: Response,
+  status: string,
+  cacheControl?: string,
+): Response {
   const headers = new Headers(response.headers);
   headers.set(CACHE_STATUS_HEADER, status);
-  if (status !== "BYPASS") headers.set("cache-control", PUBLIC_CACHE_CONTROL);
+  if (cacheControl) headers.set("cache-control", cacheControl);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -100,12 +115,12 @@ export async function servePublicPage(
   if (!key) return render(request);
   const cache = caches.default;
   const cached = await cache.match(key);
-  if (cached) return withCacheHeaders(cached, "HIT");
+  if (cached) return withCacheStatus(cached, "HIT", CLIENT_CACHE_CONTROL);
 
   const response = await render(request);
-  if (!isStorable(response)) return withCacheHeaders(response, "BYPASS");
-  const served = withCacheHeaders(response, "MISS");
-  const stored = served.clone();
+  if (!isStorable(response)) return withCacheStatus(response, "BYPASS");
+  const served = withCacheStatus(response, "MISS", CLIENT_CACHE_CONTROL);
+  const stored = withCacheStatus(served.clone(), "HIT", STORED_CACHE_CONTROL);
   // Next.js の Vary（rsc など）は対象外のリクエストでしか変わらないので、保存する写しからは外す。
   stored.headers.delete("vary");
   ctx.waitUntil(cache.put(key, stored));

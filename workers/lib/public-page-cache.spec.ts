@@ -45,6 +45,19 @@ describe("publicPageCacheKey", () => {
     expect(publicPageCacheKey(request, VERSION)).toBeNull();
   });
 
+  it.each([
+    `${SESSION_COOKIE_NAME}=token`,
+    `a=1;${SESSION_COOKIE_NAME}=token`,
+    `a=1;   ${SESSION_COOKIE_NAME}=token; b=2`,
+  ])(
+    "Cookie の書き方が違ってもセッションがあれば対象にしない（%s）",
+    (cookie) => {
+      expect(
+        publicPageCacheKey(get("/guides", { headers: { cookie } }), VERSION),
+      ).toBeNull();
+    },
+  );
+
   it("GET 以外・クエリ付き・RSC のリクエストは対象にしない", () => {
     expect(
       publicPageCacheKey(get("/guides", { method: "POST" }), VERSION),
@@ -123,18 +136,17 @@ describe("servePublicPage", () => {
     expect(await hit.text()).toBe("<html>page</html>");
   });
 
-  it("ブラウザには保存させず、CDN にだけ保存させる見出しで返す", async () => {
+  it("閲覧者や共有プロキシには保存させない（cache-control は Next.js のまま）", async () => {
     const path = `/guides/cache-header-${crypto.randomUUID()}`;
-    const response = await servePublicPage(
-      get(path),
-      VERSION,
-      ctx(),
-      async () => html(),
-    );
-    const cacheControl = response.headers.get("cache-control") ?? "";
-    expect(cacheControl).toContain("s-maxage=");
-    expect(cacheControl).toContain("max-age=0");
-    expect(cacheControl).not.toContain("private");
+    const render = async () => html();
+    const first = ctx();
+    const miss = await servePublicPage(get(path), VERSION, first, render);
+    await first.settle();
+    const hit = await servePublicPage(get(path), VERSION, ctx(), render);
+    for (const response of [miss, hit])
+      expect(response.headers.get("cache-control")).toBe(
+        "private, no-cache, no-store, max-age=0, must-revalidate",
+      );
   });
 
   it("Set-Cookie を含む応答や 200 以外の応答は保存しない", async () => {
