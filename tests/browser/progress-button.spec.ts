@@ -53,7 +53,7 @@ test.each(widths(1280, 390))(
 );
 
 test.each(widths(1280, 390))(
-  "幅%dで「次のステップへ」は確認なしで押せ、横の次のステップ名ごと操作欄に収まる",
+  "幅%dで「次のステップへ」は確認なしで押せ、操作欄に収まる",
   async (width) => {
     const page = await browser.newPage({
       viewport: { width, height: 800 },
@@ -73,12 +73,13 @@ test.each(widths(1280, 390))(
       if (!hud) throw new Error("HUDが表示されません");
       expect(hud.x).toBeGreaterThanOrEqual(0);
       expect(hud.x + hud.width).toBeLessThanOrEqual(width);
-      // 次のステップ名は操作欄からはみ出さず、ボタンと重ならない。
-      const hint = await page.getByTestId("next-step-hint").boundingBox();
+      // ボタンは操作欄からはみ出さない。
       const button = await next.boundingBox();
-      if (!hint || !button) throw new Error("次のステップの表示がありません");
-      expect(hint.x).toBeGreaterThanOrEqual(hud.x);
-      expect(hint.x + hint.width).toBeLessThanOrEqual(button.x + 1);
+      if (!button) throw new Error("「次のステップへ」が表示されません");
+      expect(button.x).toBeGreaterThanOrEqual(hud.x);
+      expect(button.x + button.width).toBeLessThanOrEqual(
+        hud.x + hud.width + 1,
+      );
       await next.click();
       expect(await page.getByRole("alertdialog").count()).toBe(0);
     } finally {

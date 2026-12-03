@@ -31,7 +31,7 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /^\d-1に戻って書き足す$/,
+        name: "個人に戻って書き足す",
       }),
     );
   },
@@ -53,14 +53,14 @@ export const Pending: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /^\d-1に戻って書き足す$/,
+        name: "個人に戻って書き足す",
       }),
     );
     const dialog = within(canvasElement.ownerDocument.body).getByRole(
       "alertdialog",
     );
     await userEvent.click(
-      within(dialog).getByRole("button", { name: /^\d-1に戻って書き足す$/ }),
+      within(dialog).getByRole("button", { name: "個人に戻って書き足す" }),
     );
   },
 };

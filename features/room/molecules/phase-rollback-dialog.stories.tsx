@@ -34,7 +34,7 @@ export const FinalConfirmation: Story = {
       }),
     );
     await userEvent.click(
-      within(document.body).getByRole("button", { name: "1-5へ戻る" }),
+      within(document.body).getByRole("button", { name: "決定へ戻る" }),
     );
   },
 };

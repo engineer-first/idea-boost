@@ -570,7 +570,7 @@ describe("作業中のテーマ表示", () => {
     expect(theme).toHaveTextContent("テーマ：文化祭の来場者が迷うこと");
     expect(theme).toHaveAttribute("title", "文化祭の来場者が迷うこと");
   });
-  it("テーマが未入力なら「テーマ未設定」と出す", () => {
+  it("テーマが未入力なら「テーマ未設定」も枠も出さない", () => {
     render(
       <BoardContext
         phase={buildPhaseStep(2, 1)}
@@ -579,9 +579,8 @@ describe("作業中のテーマ表示", () => {
         roomName={null}
       />,
     );
-    expect(screen.getByTestId("board-room-theme")).toHaveTextContent(
-      "テーマ未設定",
-    );
+    expect(screen.queryByTestId("board-room-theme")).not.toBeInTheDocument();
+    expect(screen.queryByText("テーマ未設定")).not.toBeInTheDocument();
   });
   it("ルームの状態が届く前は「テーマ未設定」と仮表示せず、枠だけ残す", () => {
     render(

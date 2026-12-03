@@ -62,7 +62,6 @@ import {
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
-import { getNextStepPhase } from "../logic/advance-notice";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { getFacilitationGuide } from "../logic/facilitation-guide";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
@@ -214,8 +213,6 @@ export function RoomBoardHeader({
   onTimerExtend,
 }: RoomBoardHeaderProps) {
   const t = useTranslations("app.boardHeader");
-  const locationMessages = useTranslations("app.boardLocation");
-  const advanceNoticeMessages = useTranslations("app.boardAdvanceNotice");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
@@ -410,17 +407,6 @@ export function RoomBoardHeader({
   // 参加者の並びに出す完了の印は、投票で票を使い切った人だけ。
   const completedMemberIds = isCurrentVotingStep ? completedVoterIds : [];
   const completionLabel = t("votingComplete");
-  const nextStep = getNextStepPhase(phase);
-  const nextStepLabel = nextStep
-    ? advanceNoticeMessages("nextStep", {
-        number: `${nextStep.phase}-${nextStep.step}`,
-        name: locationMessages(
-          `stepNames.${nextStep.phase}-${nextStep.step}` as Parameters<
-            typeof locationMessages
-          >[0],
-        ),
-      })
-    : undefined;
   const nextStepDisabled =
     isDisconnected ||
     isNextPhasePending ||
@@ -980,7 +966,6 @@ export function RoomBoardHeader({
                 }
                 disabled={nextStepDisabled}
                 emphasized={nextStepEmphasized}
-                nextStepLabel={nextStepLabel}
                 onPress={onNextPhase}
               />
             ) : null}

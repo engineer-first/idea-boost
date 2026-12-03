@@ -312,8 +312,7 @@
     "decision": "採用すると次へ",
     "votes": "全票使うと次へ",
     "votesOthers": "投票がそろうと次へ",
-    "next": "次のステップへ",
-    "nextHint": "次は {step}"
+    "next": "次のステップへ"
   },
   "boardAdvanceNotice": {
     "aria": "次のステップへ進む予告",
@@ -430,7 +429,6 @@
     "undo": "元に戻す",
     "connectionLost": "通信が切断されました。再接続後の候補状態を確認してください。",
     "noteCreationUncertain": "付箋を追加できたか確認できません。接続を確認しています。",
-    "moveHistoryCleared": "接続が切れたため、移動履歴を終了しました。",
     "roomOperationFailed": "ルームの操作を完了できませんでした。もう一度お試しください。",
     "leaveFailed": "ルームからの退出に失敗しました。",
     "noteCreationFailed": "付箋を追加できませんでした。もう一度お試しください。",
@@ -974,11 +972,11 @@
   "boardRestart": {
     "action": "{step}に戻って書き足す",
     "switching": "切り替え中…",
-    "aria": "全員で{step}に戻って、付箋を書き足しますか？",
+    "aria": "全員で「{step}」に戻って、付箋を書き足しますか？",
     "title": "付箋を書き足しますか？",
     "description": "共有済みの付箋と下書きは残ります。",
     "cancel": "キャンセル",
-    "lead": "全員で{step}に戻って、"
+    "lead": "全員で「{step}」に戻って、"
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
@@ -1217,7 +1215,6 @@
     "decidedQuestion": "決定した問い",
     "decidedChallenge": "決定した課題",
     "contentLabel": "{label}の本文",
-    "unsetTheme": "テーマ未設定",
     "themeLabel": "テーマ："
   },
   "boardMap": {

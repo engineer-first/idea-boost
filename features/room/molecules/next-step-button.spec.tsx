@@ -48,13 +48,6 @@ describe("NextStepButton", () => {
     ).toBeEnabled();
   });
 
-  it("次のステップの名前を、ボタンの横に出す", () => {
-    setup({ nextStepLabel: "1-2 共有" });
-    expect(screen.getByTestId("next-step-hint")).toHaveTextContent(
-      "次は 1-2 共有",
-    );
-  });
-
   it("目を向けてほしいときだけ、押せるボタンに強調の印を付ける", () => {
     setup({ emphasized: true });
     expect(

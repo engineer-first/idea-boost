@@ -132,9 +132,7 @@ export const ProgressControls: Story = {
     await expect(
       canvas.getByRole("button", { name: "次のステップへ" }),
     ).toBeEnabled();
-    await expect(canvas.getByTestId("next-step-hint")).toHaveTextContent(
-      "次は 1-4 投票",
-    );
+    await expect(canvas.queryByTestId("next-step-hint")).toBeNull();
   },
 };
 

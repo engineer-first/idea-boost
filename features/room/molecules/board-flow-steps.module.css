@@ -65,7 +65,25 @@
   border-radius: var(--ib-rounded-lg);
 }
 .steps > li[aria-current="step"] {
+  background: var(--ib-color-primary-soft);
   font-weight: 600;
+}
+/* 種類の色はステップバー・全体の流れと同じ。終わったステップは決定の色のチェックにする。 */
+.steps > li[data-kind="write"] {
+  --step-kind-color: var(--ib-color-step-write);
+}
+.steps > li[data-kind="share"] {
+  --step-kind-color: var(--ib-color-step-share);
+}
+.steps > li[data-kind="group"],
+.steps > li[data-kind="map"] {
+  --step-kind-color: var(--ib-color-step-organize);
+}
+.steps > li[data-kind="vote"] {
+  --step-kind-color: var(--ib-color-step-vote);
+}
+.steps > li[data-kind="decide"] {
+  --step-kind-color: var(--ib-color-state-decided);
 }
 .stepMarker {
   display: flex;
@@ -74,14 +92,17 @@
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  border: 1px solid var(--border);
   border-radius: 50%;
-  font-size: 12px;
+  background: color-mix(
+    in oklab,
+    var(--step-kind-color, var(--ib-color-ink)) 14%,
+    transparent
+  );
+  color: var(--step-kind-color, var(--ib-color-ink));
 }
-.steps > li[aria-current="step"] .stepMarker {
-  background: var(--foreground);
-  color: var(--background);
-  border-color: var(--foreground);
+.steps > li[data-state="done"] .stepMarker {
+  background: transparent;
+  color: var(--ib-color-state-decided);
 }
 .currentLabel {
   font-size: 12px;

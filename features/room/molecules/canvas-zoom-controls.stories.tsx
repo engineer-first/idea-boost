@@ -36,8 +36,8 @@ export const DisabledTools: Story = {
 const moveHistory: MoveHistoryControlsProps = {
   undo: { label: "2枚の付箋の移動", reason: null, disabled: false },
   redo: {
-    label: "やり直せる移動はありません",
-    reason: "やり直せる移動はありません",
+    label: "移動をやり直す",
+    reason: "",
     disabled: true,
   },
   pending: false,

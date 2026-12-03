@@ -4,7 +4,12 @@ import { ArrowRight, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ROOM_PHASE_STEP_LABELS, type RoomPhase } from "@/contracts/phase";
+import {
+  ROOM_PHASE_STEP_LABELS,
+  type RoomPhase,
+  type RoomStepPhase,
+} from "@/contracts/phase";
+import { getStepKind } from "../logic/lobby-flow";
 import {
   getPhaseProgressState,
   PHASE_MARKERS,
@@ -12,6 +17,7 @@ import {
   type PhaseNumber,
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
+import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {
   phase: RoomPhase;
@@ -19,6 +25,7 @@ export type BoardFlowStepsProps = {
 
 // 3つのフェーズの手順を、フェーズごとのタブで見せる。開いたときは今のフェーズを選ぶ。
 // 左上の現在地と、中央のステップバーのフェーズ名の両方から開く。
+// 各ステップは、ステップバー・開始待ちの「全体の流れ」と同じ絵と色で示す。
 export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
@@ -87,11 +94,19 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
                 phase.kind === "step" &&
                 (number < phase.phase ||
                   (number === phase.phase && Number(step) < phase.step));
+              const kind = getStepKind({
+                kind: "step",
+                phase: number,
+                step: Number(step),
+              } as RoomStepPhase);
+              const Icon = STEP_KIND_ICONS[kind];
               return (
                 <li
                   key={step}
                   aria-current={current ? "step" : undefined}
                   data-testid={current ? "board-current-step" : undefined}
+                  data-kind={kind}
+                  data-state={completed ? "done" : undefined}
                 >
                   {completed ? (
                     <span
@@ -103,7 +118,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
                     </span>
                   ) : (
                     <span aria-hidden="true" className={styles.stepMarker}>
-                      {step}
+                      <Icon className="size-3.5" strokeWidth={2.25} />
                     </span>
                   )}
                   <span className="min-w-0 flex-1 break-words">

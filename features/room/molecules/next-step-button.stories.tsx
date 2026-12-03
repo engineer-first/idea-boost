@@ -8,7 +8,6 @@ const meta = {
   args: {
     disabled: false,
     onPress: fn(),
-    nextStepLabel: "1-2 共有",
   },
 } satisfies Meta<typeof NextStepButton>;
 
@@ -40,7 +39,6 @@ export const WaitingDecision: Story = {
   args: {
     disabled: true,
     waiting: { kind: "decision" },
-    nextStepLabel: "2-1 個人",
   },
 };
 
@@ -49,7 +47,6 @@ export const WaitingOwnVotes: Story = {
   args: {
     disabled: true,
     waiting: { kind: "votes" },
-    nextStepLabel: "1-5 決定",
   },
 };
 
@@ -58,7 +55,6 @@ export const WaitingOthersVotes: Story = {
   args: {
     disabled: true,
     waiting: { kind: "votesOthers" },
-    nextStepLabel: "1-5 決定",
   },
 };
 
