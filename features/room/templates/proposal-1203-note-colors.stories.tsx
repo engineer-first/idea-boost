@@ -73,7 +73,8 @@ function lookOf(color: NoteColor, variant: Variant): Look {
     case "b":
       return { fill: tint(base, 0.6), edge: shade(base, 0.25), band: false };
     case "c":
-      return { fill: tint(base, 0.45), edge: shade(base, 0.2), band: true };
+      // 帯の名前も読めるよう、帯は今の色のまま（本文色とのコントラスト 5.7:1 以上）。
+      return { fill: tint(base, 0.45), edge: base, band: true };
   }
 }
 
