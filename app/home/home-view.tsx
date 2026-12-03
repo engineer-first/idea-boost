@@ -55,11 +55,14 @@ export function HomeView({
             <ArrowRight className="size-4 shrink-0" aria-hidden />
           </Link>
         </nav>
-        <AccountLinkSection
-          status={accountLinkStatus}
-          next="/home"
-          result={accountLinkResult}
-        />
+        {/* 連携済みの人には困りごとが無いので、案内を出さない。連携の結果だけは知らせる。 */}
+        {accountLinkStatus === "guest" || accountLinkResult ? (
+          <AccountLinkSection
+            status={accountLinkStatus}
+            next="/home"
+            result={accountLinkResult}
+          />
+        ) : null}
       </div>
     </div>
   );

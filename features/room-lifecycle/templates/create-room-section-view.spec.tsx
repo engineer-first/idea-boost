@@ -20,7 +20,7 @@ it("テーマの例はプレースホルダーで示し、エラーが無い間�
   const input = screen.getByRole("textbox", { name: "テーマ（任意）" });
   expect(input).toHaveAttribute(
     "placeholder",
-    "例：アプリをもっと使ってもらうには",
+    "例：僕たちのアプリにAI機能を組み込むには",
   );
   expect(input).not.toHaveAttribute("aria-describedby");
 });

@@ -77,10 +77,11 @@ it("認証済みホームの主要領域を一つのmainから辿れる", async 
   ).toBeInTheDocument();
 });
 
-it("アカウント本人には連携済みの案内を表示し連携ボタンを表示しない", async () => {
+it("アカウント本人には連携済みの案内も連携ボタンも表示しない", async () => {
   mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
   render(await HomePage({ searchParams: Promise.resolve({}) }));
-  expect(screen.getByText(/Google連携済み/)).toBeVisible();
+  // 連携済みは困りごとが無いので、ホームでは知らせない（2026-12-03 オーナーの指摘）。
+  expect(screen.queryByText(/Google連携済み/)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", {
       name: "Googleと連携する",
