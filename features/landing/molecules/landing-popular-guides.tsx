@@ -32,10 +32,8 @@ export function LandingPopularGuides({ locale }: { locale: AppLocale }) {
       aria-labelledby={HEADING_ID}
       className="flex flex-wrap items-center gap-x-6 text-sm text-[var(--lp-body)]"
     >
-      <h2 id={HEADING_ID} className="text-sm font-normal">
-        {copy.popularGuides}
-      </h2>
-      <ul className="flex flex-wrap gap-x-6">
+      <span id={HEADING_ID}>{copy.popularGuides}</span>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2">
         {guides.map((guide) => (
           <li key={guide.slug}>
             <Link

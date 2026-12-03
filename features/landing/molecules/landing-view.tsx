@@ -146,10 +146,10 @@ export function LandingView({
             <i className={styles.moodArc} aria-hidden="true" />
           </div>
         </div>
-        <div className="mx-auto max-w-6xl space-y-6 px-6 py-10 sm:px-10">
+        <div className="mx-auto max-w-6xl space-y-4 px-6 py-10 sm:px-10">
           <LandingSiteNav locale={locale} />
           <LandingPopularGuides locale={locale} />
-          <p className="max-w-3xl text-xs leading-6 text-[var(--lp-body)]">
+          <p className="max-w-3xl pt-2 text-xs leading-6 text-[var(--lp-body)]">
             {copy.disclaimer}
           </p>
         </div>
