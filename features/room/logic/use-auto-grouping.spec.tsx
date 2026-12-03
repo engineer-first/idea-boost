@@ -110,6 +110,42 @@ describe("AI でグループ分けのボタン", () => {
     expect(result.current.failure).toBeNull();
   });
 
+  it("自分の当てはめが通ったときだけ、全体を表示する合図を進める", () => {
+    const { result } = setup();
+    expect(result.current.appliedCount).toBe(0);
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "someone-else",
+        status: "accepted",
+      });
+    });
+    expect(result.current.appliedCount).toBe(0);
+    act(() => result.current.apply());
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "op-1",
+        status: "accepted",
+      });
+    });
+    expect(result.current.appliedCount).toBe(1);
+  });
+
+  it("断られたときは、全体を表示する合図を進めない", () => {
+    const { result } = setup();
+    act(() => result.current.apply());
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "op-1",
+        status: "rejected",
+        reason: "だめ",
+      });
+    });
+    expect(result.current.appliedCount).toBe(0);
+  });
+
   it("断られたら理由を返し、もう一度押せる", () => {
     const { result } = setup();
     act(() => result.current.apply());

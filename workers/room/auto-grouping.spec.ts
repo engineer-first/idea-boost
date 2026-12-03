@@ -7,6 +7,7 @@ import {
   type AutoGroupingGenerator,
   type AutoGroupingRequest,
   AutoGroupingService,
+  tidyGroupName,
 } from "./auto-grouping";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import { listGroups, saveGroups } from "./groups";
@@ -357,6 +358,47 @@ describe("AI でグループ分け", () => {
       },
     ));
 
+  it("「連絡・連絡網」のように重なる言葉を並べた名前は、重なりを除いて見出しにする", () =>
+    setup(
+      "auto-group-overlap-name",
+      async (h) => {
+        h.service.prepare(h.ctx);
+        await h.settle();
+        apply(h);
+        expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+        expect(listGroups(h.ctx.sql).map((g) => g.name)).toEqual([
+          "連絡網",
+          "会計・経費",
+        ]);
+      },
+      {
+        generate: async () => ({
+          groups: [
+            { name: "連絡・連絡網", notes: [1, 3] },
+            { name: " 会計 ・ 経費 ・会計 ", notes: [2, 4] },
+          ],
+        }),
+      },
+    ));
+
+  it("前に保存した分け方の重なった名前も、当てはめるときに整える", () =>
+    setup("auto-group-stored-overlap", async (h) => {
+      h.ctx.sql.exec(
+        "INSERT INTO auto_groupings(cache_key,value_json) VALUES('latest','\"old\"'),('result:old',?)",
+        JSON.stringify({
+          groups: [
+            { name: "連絡・連絡網", noteIds: [note(1), note(3)] },
+            { name: "連絡網", noteIds: [note(2), note(4)] },
+          ],
+          covered: [note(1), note(2), note(3), note(4)],
+        }),
+      );
+      apply(h);
+      expect(h.generate).not.toHaveBeenCalled();
+      expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+      expect(listGroups(h.ctx.sql).map((g) => g.name)).toEqual(["連絡網"]);
+    }));
+
   it("AI を止めた環境では計算せず、使えないことを返す", () =>
     setup(
       "auto-group-disabled",
@@ -420,6 +462,25 @@ describe("AI でグループ分け", () => {
       expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
       expect(findNote(h.ctx.sql, note(2))?.x).toBe(900);
     }));
+});
+
+describe("AI が付けたグループ名の整え方", () => {
+  it.each([
+    ["連絡・連絡網", "連絡網"],
+    ["連絡網・連絡", "連絡網"],
+    ["準備・発注管理", "準備・発注管理"],
+    ["通学／通学", "通学"],
+    ["お金", "お金"],
+    ["  ・ ", ""],
+    ["Q&A", "Q&A"],
+    ["A/Bテスト", "A/Bテスト"],
+    [
+      "とても長いグループ名とても長いグルー・別の語",
+      "とても長いグループ名とても長いグルー",
+    ],
+  ])("%s → %s", (raw, expected) => {
+    expect(tidyGroupName(raw)).toBe(expected);
+  });
 });
 
 describe("AI でグループ分けの認可と可視性", () => {

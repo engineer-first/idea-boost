@@ -755,6 +755,15 @@ export function RoomBoard({
       }
     },
   });
+  // AI でグループ分けを押した人の画面だけ、並べた結果の全体が見えるよう合わせる。
+  // ほかの人の視点は動かさない（各自が「付箋全体を表示」で合わせられる）。
+  const onFitToNotes = boardInteractions.onFitToNotes;
+  const fittedAutoGroupingRef = useRef(autoGrouping.appliedCount);
+  useEffect(() => {
+    if (fittedAutoGroupingRef.current === autoGrouping.appliedCount) return;
+    fittedAutoGroupingRef.current = autoGrouping.appliedCount;
+    onFitToNotes();
+  }, [autoGrouping.appliedCount, onFitToNotes]);
 
   useEffect(() => {
     if (
