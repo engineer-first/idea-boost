@@ -4,6 +4,7 @@ import { SHARE_IMAGE } from "@/lib/share-image";
 import { GUIDE_INDEX, getGuide, getGuides } from "./guide-content";
 import type { Guide } from "./guide-types";
 import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
+import { getOrganizationNode, ORGANIZATION_ID } from "./site-organization";
 
 /** 言語ごとの解説の一覧の URL。英語版は LP と同じく /en の下に置く。 */
 export const GUIDES_PATHS: Record<AppLocale, string> = {
@@ -23,7 +24,6 @@ export function guideIndexUrl(locale: AppLocale): string {
   return `${SITE_ORIGIN}${GUIDES_PATHS[locale]}`;
 }
 
-const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const LOCALES: readonly AppLocale[] = ["ja", "en"];
 
 /**
@@ -128,7 +128,7 @@ function howToNode(
 
 /**
  * 解説ページを schema.org の JSON-LD で表す。記事（Article）・パンくず・よくある質問（手順のある解説は HowTo も）を、
- * 画面と同じ文言で示す。書き手と発行者は運営の Idea Boost。
+ * 画面と同じ文言で示す。書き手と発行者は運営チーム（LP と同じ Organization）。
  */
 export function getGuideStructuredData(
   guide: Guide,
@@ -140,13 +140,7 @@ export function getGuideStructuredData(
   return {
     "@context": "https://schema.org",
     "@graph": [
-      {
-        "@type": "Organization",
-        "@id": ORGANIZATION_ID,
-        name: "Idea Boost",
-        url: landingUrl("ja"),
-        logo: `${SITE_ORIGIN}/icon.png`,
-      },
+      getOrganizationNode(),
       {
         "@type": "Article",
         "@id": `${url}#article`,

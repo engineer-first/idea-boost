@@ -20,6 +20,7 @@ import { LandingFaqSection } from "./landing-faq-section";
 import { LandingFeaturesSection } from "./landing-features-section";
 import { LandingFlowSection } from "./landing-flow-section";
 import { LandingHeroSection } from "./landing-hero-section";
+import { LandingPopularGuides } from "./landing-popular-guides";
 import { LandingScenesSection } from "./landing-scenes-section";
 import { LandingSiteNav } from "./landing-site-nav";
 import { LandingStartSection } from "./landing-start-section";
@@ -145,9 +146,10 @@ export function LandingView({
             <i className={styles.moodArc} aria-hidden="true" />
           </div>
         </div>
-        <div className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
+        <div className="mx-auto max-w-6xl space-y-4 px-6 py-10 sm:px-10">
           <LandingSiteNav locale={locale} />
-          <p className="mt-6 max-w-3xl text-xs leading-6 text-[var(--lp-body)]">
+          <LandingPopularGuides locale={locale} />
+          <p className="max-w-3xl pt-2 text-xs leading-6 text-[var(--lp-body)]">
             {copy.disclaimer}
           </p>
         </div>

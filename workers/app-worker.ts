@@ -10,6 +10,7 @@
 
 // @ts-expect-error -- ビルド時生成物のため型解決できない
 import nextHandler from "../.open-next/worker.js";
+import { withDocumentLang } from "./lib/document-lang";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
 import { servePublicPage } from "./lib/public-page-cache";
 
@@ -33,11 +34,12 @@ export default {
       return env.API_WORKER.fetch(request);
     }
     // ログインしていない閲覧者の公開ページだけ、CDN のキャッシュから返す。
+    // 文書の言語（html lang）はパスで決まるので、キャッシュのキーに入れなくてよい。
     return servePublicPage(
       request,
       env.CF_VERSION_METADATA?.id,
       ctx,
-      (forwarded) => nextHandler.fetch(forwarded, env, ctx),
+      (forwarded) => nextHandler.fetch(withDocumentLang(forwarded), env, ctx),
     );
   },
 };

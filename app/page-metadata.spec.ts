@@ -77,7 +77,7 @@ describe("LP のリンクプレビュー", () => {
       expect(metadata.openGraph).toMatchObject({
         title: metadata.title,
         description: metadata.description,
-        url: "https://ideaboost.dev/",
+        url: "https://ideaboost.dev",
         siteName: "Idea Boost",
         locale: "ja_JP",
         type: "website",
@@ -95,9 +95,9 @@ describe("LP のリンクプレビュー", () => {
 
 describe("LP の言語別 URL", () => {
   const languages = {
-    ja: "https://ideaboost.dev/",
+    ja: "https://ideaboost.dev",
     en: "https://ideaboost.dev/en",
-    "x-default": "https://ideaboost.dev/",
+    "x-default": "https://ideaboost.dev",
   };
 
   it("日本語の / と /about は / を正とし、英語版 /en を hreflang で示す", async () => {
@@ -105,7 +105,7 @@ describe("LP の言語別 URL", () => {
     const about = await import("./about/page");
     for (const { metadata } of [top, about]) {
       expect(metadata.alternates).toEqual({
-        canonical: "https://ideaboost.dev/",
+        canonical: "https://ideaboost.dev",
         languages,
       });
       expect(metadata.openGraph).toMatchObject({

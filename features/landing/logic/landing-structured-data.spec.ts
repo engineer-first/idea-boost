@@ -18,7 +18,7 @@ function nodeOf(locale: AppLocale, type: string): Node {
 }
 
 describe.each<[AppLocale, string]>([
-  ["ja", "https://ideaboost.dev/"],
+  ["ja", "https://ideaboost.dev"],
   ["en", "https://ideaboost.dev/en"],
 ])("%s の LP", (locale, url) => {
   const copy = getLandingContent(locale).landingCopy;
@@ -108,4 +108,36 @@ it("プロダクト公式の発信先は WebSite の sameAs に置き、運営�
   );
   for (const channel of product)
     expect(nodeOf("ja", "Organization").sameAs).not.toContain(channel.url);
+});
+
+describe("運営元（ギリ学生）と Idea Boost を同じ運営元として結ぶ", () => {
+  const org = () => nodeOf("ja", "Organization");
+
+  it("Organization にロゴを ImageObject で示す", () => {
+    expect(org().logo).toEqual({
+      "@type": "ImageObject",
+      url: "https://ideaboost.dev/brand/ideaboost-icon.png",
+      width: 872,
+      height: 872,
+    });
+  });
+
+  it("Organization のブランドとして Idea Boost と公式の X を示す", () => {
+    expect(org().brand).toMatchObject({
+      "@type": "Brand",
+      name: "Idea Boost",
+      sameAs: expect.arrayContaining(["https://x.com/ideaboost_dev"]),
+    });
+  });
+
+  it.each<AppLocale>(["ja", "en"])(
+    "%s の WebApplication の author と publisher を Organization にする",
+    (locale) => {
+      const ref = { "@id": nodeOf(locale, "Organization")["@id"] };
+      expect(nodeOf(locale, "WebApplication")).toMatchObject({
+        author: ref,
+        publisher: ref,
+      });
+    },
+  );
 });
