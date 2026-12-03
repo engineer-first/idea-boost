@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { useEffect } from "react";
+import { toast } from "sonner";
 import { fn } from "storybook/test";
+import { Toaster, useToasterPosition } from "@/components/ui/sonner";
 import { buildLobbyPhase } from "@/contracts/phase.fixture";
 import { buildMembers } from "@/contracts/room-protocol.fixture";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
@@ -60,6 +63,32 @@ export const HostSolo: Story = {
 export const HostSix: Story = {
   name: "操作中の参加者・6 人",
   args: { members: buildMembers(6, ME) },
+};
+
+// 作成直後などの通知が、右下の「スタート」「退出する」を覆わず上中央に出ることを見る。
+// 位置は container（RoomLobby）と同じく上中央に替える。
+function RoomCreatedToast() {
+  useToasterPosition("top-center");
+  useEffect(() => {
+    const id = toast.success("ルームを作成しました", { duration: Infinity });
+    return () => {
+      toast.dismiss(id);
+    };
+  }, []);
+  return <Toaster />;
+}
+
+export const WithNotification: Story = {
+  name: "通知が出ている・6 人",
+  args: { members: buildMembers(6, ME) },
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <RoomCreatedToast />
+      </>
+    ),
+  ],
 };
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { ServerMessage } from "@/contracts/room-protocol";
@@ -235,6 +236,10 @@ export function RoomLobby({
     clearStartTimeout,
     memberRemoval.isPending,
   ]);
+
+  // 右下の「スタート」「退出する」を通知で隠さないよう、開始待ちの画面にいる間は上中央に出す。
+  // 入室確認の背景に描く同じ画面（押せる操作が無い）では替えない。
+  useToasterPosition("top-center");
 
   return (
     <RoomLobbyView
