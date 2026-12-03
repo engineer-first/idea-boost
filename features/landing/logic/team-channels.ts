@@ -1,4 +1,5 @@
-export type TeamChannel = { name: string; url: string };
+/** sameAs は運営元そのものを指す URL を置く。リポジトリのように運営元のプロフィールでない所は別に持つ。 */
+export type TeamChannel = { name: string; url: string; sameAs?: string };
 
 /**
  * 運営チーム（ギリ学生）が Idea Boost について記事・動画を出している公式の発信先（2026-12-03 オーナー依頼）。
@@ -10,8 +11,17 @@ export const TEAM_CHANNELS: readonly TeamChannel[] = [
   { name: "Qiita", url: "https://qiita.com/girigakusei" },
   { name: "Zenn", url: "https://zenn.dev/girigakusei" },
   { name: "YouTube", url: "https://www.youtube.com/@girigakusei" },
-  { name: "GitHub", url: "https://github.com/engineer-first/idea-boost" },
+  {
+    name: "GitHub",
+    url: "https://github.com/engineer-first/idea-boost",
+    sameAs: "https://github.com/engineer-first",
+  },
 ];
+
+/** 構造化データの Organization の sameAs に並べる URL。 */
+export const TEAM_SAME_AS: readonly string[] = TEAM_CHANNELS.map(
+  (channel) => channel.sameAs ?? channel.url,
+);
 
 /** 運営チームの名前。構造化データの Organization に使う。 */
 export const TEAM_NAME = "ギリ学生";

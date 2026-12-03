@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { getLandingContent } from "./landing-content";
 import { getLandingLlmsText } from "./landing-llms-text";
+import { TEAM_CHANNELS } from "./team-channels";
 
 const ja = getLandingContent("ja").landingCopy;
 const en = getLandingContent("en").landingCopy;
@@ -75,12 +76,6 @@ it("llms.txt に運営チームの発信先の節を置く", () => {
   const text = getLandingLlmsText();
   const section = text.split("## 運営チームの発信")[1];
   expect(section).toBeDefined();
-  for (const url of [
-    "https://note.com/giri_gakusei",
-    "https://qiita.com/girigakusei",
-    "https://zenn.dev/girigakusei",
-    "https://www.youtube.com/@girigakusei",
-    "https://github.com/engineer-first/idea-boost",
-  ])
-    expect(section).toContain(`](${url})`);
+  for (const channel of TEAM_CHANNELS)
+    expect(section).toContain(`[${channel.name}](${channel.url})`);
 });

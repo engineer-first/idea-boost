@@ -6,6 +6,9 @@ import { LANDING_CONTACT_URL } from "../logic/landing-copy";
 import { landingLinkClass } from "../logic/landing-styles";
 import { TEAM_CHANNELS } from "../logic/team-channels";
 
+// フッターは1ページに1つなので固定の id でよい。
+const TEAM_CHANNELS_HEADING_ID = "landing-team-channels";
+
 /**
  * LP と解説ページのフッターに置くサイト情報のリンク。
  * 検索エンジンがどのページからも解説の一覧へたどれるよう、通常の a 要素で出す。
@@ -54,10 +57,10 @@ export function LandingSiteNav({ locale }: { locale: AppLocale }) {
         </ul>
       </nav>
       <nav
-        aria-label={copy.teamChannels}
+        aria-labelledby={TEAM_CHANNELS_HEADING_ID}
         className="flex flex-wrap items-center gap-x-6 text-sm text-[var(--lp-body)]"
       >
-        <span>{copy.teamChannels}</span>
+        <span id={TEAM_CHANNELS_HEADING_ID}>{copy.teamChannels}</span>
         <ul className="flex flex-wrap gap-x-6">
           {TEAM_CHANNELS.map((channel) => (
             <li key={channel.url}>

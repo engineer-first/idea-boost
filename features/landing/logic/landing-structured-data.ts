@@ -2,7 +2,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { SHARE_IMAGE } from "@/lib/share-image";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
-import { TEAM_CHANNELS, TEAM_NAME } from "./team-channels";
+import { TEAM_NAME, TEAM_SAME_AS } from "./team-channels";
 
 type StructuredData = Record<string, unknown>;
 
@@ -73,7 +73,7 @@ export function getLandingStructuredData(locale: AppLocale): StructuredData {
         "@id": ORGANIZATION_ID,
         name: TEAM_NAME,
         url: `${SITE_ORIGIN}/`,
-        sameAs: TEAM_CHANNELS.map((channel) => channel.url),
+        sameAs: TEAM_SAME_AS,
       },
       {
         "@type": "WebApplication",
