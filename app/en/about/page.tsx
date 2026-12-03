@@ -23,6 +23,7 @@ export default async function EnglishAboutPage({
       locale="en"
       browserLocale={await getBrowserLocale()}
       isLoggedIn={isLoggedIn}
+      showAuthor
       entry={getLandingEntry(
         isLoggedIn,
         typeof next === "string" ? next : undefined,

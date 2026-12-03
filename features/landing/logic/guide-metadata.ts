@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { SHARE_IMAGE } from "@/lib/share-image";
+import { AUTHOR_ID, getAuthorNode } from "./guide-author";
 import { GUIDE_INDEX, getGuide, getGuides } from "./guide-content";
 import type { Guide } from "./guide-types";
 import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
@@ -128,7 +129,7 @@ function howToNode(
 
 /**
  * 解説ページを schema.org の JSON-LD で表す。記事（Article）・パンくず・よくある質問（手順のある解説は HowTo も）を、
- * 画面と同じ文言で示す。書き手と発行者は運営チーム（LP と同じ Organization）。
+ * 画面と同じ文言で示す。書き手は運営チームに属する人（Person）、発行者は運営チーム（LP と同じ Organization）。
  */
 export function getGuideStructuredData(
   guide: Guide,
@@ -141,6 +142,7 @@ export function getGuideStructuredData(
     "@context": "https://schema.org",
     "@graph": [
       getOrganizationNode(),
+      getAuthorNode(locale),
       {
         "@type": "Article",
         "@id": `${url}#article`,
@@ -151,7 +153,7 @@ export function getGuideStructuredData(
         inLanguage: locale,
         mainEntityOfPage: url,
         image: `${SITE_ORIGIN}${SHARE_IMAGE.url}`,
-        author: { "@id": ORGANIZATION_ID },
+        author: { "@id": AUTHOR_ID },
         publisher: { "@id": ORGANIZATION_ID },
         keywords: guide.keywords.join(", "),
       },
