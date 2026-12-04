@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NOTE_WIDTH } from "@/contracts/board";
 import {
   getIdeaMapAxisLabelFontSize,
   getIdeaMapNoteBodyFontSize,
@@ -6,6 +7,7 @@ import {
   getIdeaMapNoteDisplayScale,
   getIdeaMapNoteGeometry,
   getIdeaMapNotePointFromClientPosition,
+  getIdeaMapSizeLevelFromResizePointer,
   getIdeaMapViewportNotePointFromClientPosition,
   getIdeaMapViewportNotePosition,
   getIdeaMapWorldLayout,
@@ -367,5 +369,114 @@ describe("getIdeaMapNoteBodyFontSize", () => {
   it("壊れた倍率では既定の16pxにする", () => {
     expect(getIdeaMapNoteBodyFontSize(0)).toBe(16);
     expect(getIdeaMapNoteBodyFontSize(Number.NaN)).toBe(16);
+  });
+});
+
+describe("getIdeaMapSizeLevelFromResizePointer", () => {
+  // マップ面の中心がボードの原点なので、つまみの位置は中心からの距離で読む。
+  const edgeOf = (level: number) => {
+    const { plane } = getIdeaMapWorldLayout(level);
+    return { x: plane.width / 2, y: plane.height / 2 };
+  };
+
+  it("右の端を段階6の端まで引くと段階6になり、縦の位置は見ない", () => {
+    const edge = edgeOf(6);
+    expect(getIdeaMapSizeLevelFromResizePointer("e", { x: edge.x, y: 0 })).toBe(
+      6,
+    );
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("e", { x: edge.x, y: 99_999 }),
+    ).toBe(6);
+  });
+
+  it("左・上・下の端も、中心からの距離で同じ段階を返す", () => {
+    const edge = edgeOf(3);
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("w", { x: -edge.x, y: 0 }),
+    ).toBe(3);
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("n", { x: 0, y: -edge.y }),
+    ).toBe(3);
+    expect(getIdeaMapSizeLevelFromResizePointer("s", { x: 0, y: edge.y })).toBe(
+      3,
+    );
+  });
+
+  it("段階の間では近いほうの段階に合わせる", () => {
+    const four = edgeOf(4).x;
+    const five = edgeOf(5).x;
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("e", {
+        x: four + (five - four) * 0.3,
+        y: 0,
+      }),
+    ).toBe(4);
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("e", {
+        x: four + (five - four) * 0.7,
+        y: 0,
+      }),
+    ).toBe(5);
+  });
+
+  it("角は横と縦のうち、広くなるほうに合わせる", () => {
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("se", {
+        x: edgeOf(2).x,
+        y: edgeOf(7).y,
+      }),
+    ).toBe(7);
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("nw", {
+        x: -edgeOf(8).x,
+        y: -edgeOf(1).y,
+      }),
+    ).toBe(8);
+  });
+
+  it("最小の段階0より内側、最大の段階15より外側へ引いても範囲の端で止まる", () => {
+    expect(getIdeaMapSizeLevelFromResizePointer("e", { x: 0, y: 0 })).toBe(0);
+    expect(getIdeaMapSizeLevelFromResizePointer("e", { x: -500, y: 0 })).toBe(
+      0,
+    );
+    expect(getIdeaMapSizeLevelFromResizePointer("se", { x: 1e7, y: 1e7 })).toBe(
+      15,
+    );
+    expect(
+      getIdeaMapSizeLevelFromResizePointer("e", { x: Number.NaN, y: 0 }),
+    ).toBe(0);
+  });
+});
+
+describe("マップの広さを変えたときの付箋の位置", () => {
+  it("評価値（0〜100）は変わらず、広げると付箋の中心どうしの間が広がる", () => {
+    const small = getIdeaMapWorldLayout(4).plane;
+    const large = getIdeaMapWorldLayout(9).plane;
+    const points = [
+      { feasibility: 30, value: 40 },
+      { feasibility: 60, value: 70 },
+    ];
+    const centerFraction = (
+      point: { feasibility: number; value: number },
+      plane: { width: number; height: number },
+    ) => {
+      const { left, top } = getIdeaMapWorldNotePosition(point, 150, plane);
+      return {
+        x: left + NOTE_WIDTH / 2,
+        y: top + 150 / 2,
+        fx: ((left + NOTE_WIDTH / 2) / plane.width) * 100,
+        fy: 100 - ((top + 150 / 2) / plane.height) * 100,
+      };
+    };
+    for (const point of points) {
+      for (const plane of [small, large]) {
+        const center = centerFraction(point, plane);
+        expect(center.fx).toBeCloseTo(point.feasibility, 6);
+        expect(center.fy).toBeCloseTo(point.value, 6);
+      }
+    }
+    const gap = (plane: { width: number; height: number }) =>
+      centerFraction(points[1], plane).x - centerFraction(points[0], plane).x;
+    expect(gap(large)).toBeGreaterThan(gap(small));
   });
 });
