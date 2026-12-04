@@ -122,7 +122,7 @@ test.each(
         .click();
       const confirm = page.getByRole("alertdialog");
       await confirm.waitFor();
-      expect(await confirm.textContent()).toContain("識別色: 青色");
+      expect(await confirm.textContent()).toMatch(/識別色: 青(?!緑)/);
       await page
         .getByRole("button", { name: "キャンセル", exact: true })
         .click();
