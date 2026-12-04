@@ -31,19 +31,22 @@ function setup({
     />,
   );
   const frame = screen.getByTestId("idea-map-resize-frame");
-  const { plane } = getIdeaMapWorldLayout(sizeLevel);
-  frame.getBoundingClientRect = () =>
-    ({
-      left: SCREEN_CENTER.x - (plane.width * ZOOM) / 2,
-      top: SCREEN_CENTER.y - (plane.height * ZOOM) / 2,
-      right: SCREEN_CENTER.x + (plane.width * ZOOM) / 2,
-      bottom: SCREEN_CENTER.y + (plane.height * ZOOM) / 2,
-      width: plane.width * ZOOM,
-      height: plane.height * ZOOM,
+  // 枠の画面上の大きさは、今の広さ（style の幅・高さ）から測る。ほかの人が広さを変えても追従する。
+  frame.getBoundingClientRect = () => {
+    const width = Number.parseFloat(frame.style.width) * ZOOM;
+    const height = Number.parseFloat(frame.style.height) * ZOOM;
+    return {
+      left: SCREEN_CENTER.x - width / 2,
+      top: SCREEN_CENTER.y - height / 2,
+      right: SCREEN_CENTER.x + width / 2,
+      bottom: SCREEN_CENTER.y + height / 2,
+      width,
+      height,
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    }) as DOMRect;
+    } as DOMRect;
+  };
   return { onResize, ...view };
 }
 
@@ -206,6 +209,59 @@ describe("IdeaMapResizeFrame", () => {
         onResize={onResize}
       />,
     );
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
+  it("端を引いている途中で手のひらツールに変わったら、送らずにやめ、角でまた変えられる", () => {
+    const { onResize, rerender } = setup({ sizeLevel: 4 });
+    const handle = drag("e", { clientX: screenEdge(9).right, clientY: 0 });
+    const frame = (panTool: boolean) => (
+      <IdeaMapResizeFrame
+        sizeLevel={4}
+        cameraZoom={ZOOM}
+        disabledReason={null}
+        panTool={panTool}
+        onResize={onResize}
+      />
+    );
+    rerender(frame(true));
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(onResize).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId("idea-map-resize-preview"),
+    ).not.toBeInTheDocument();
+    const corner = drag(
+      "se",
+      { clientX: screenEdge(7).right, clientY: screenEdge(7).bottom },
+      4,
+    );
+    fireEvent.pointerUp(corner, { pointerId: 1 });
+    expect(onResize).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it("押している間にほかの人が広さを変え、そのあと少しぶれただけで離しても、古い段階で上書きしない", () => {
+    const { onResize, rerender } = setup({ sizeLevel: 4 });
+    const handle = screen.getByTestId("idea-map-resize-handle-e");
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: screenEdge(4).right,
+      clientY: 400,
+    });
+    rerender(
+      <IdeaMapResizeFrame
+        sizeLevel={8}
+        cameraZoom={ZOOM}
+        disabledReason={null}
+        onResize={onResize}
+      />,
+    );
+    fireEvent.pointerMove(handle, {
+      pointerId: 1,
+      clientX: screenEdge(4).right + 1,
+      clientY: 400,
+    });
     fireEvent.pointerUp(handle, { pointerId: 1 });
     expect(onResize).not.toHaveBeenCalled();
   });

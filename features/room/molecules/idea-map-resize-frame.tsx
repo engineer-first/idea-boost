@@ -156,7 +156,10 @@ export function IdeaMapResizeFrame({
     // 掴んだ位置と、そのときの端（角）の位置。動かした分だけ端を動かす。
     start: { x: number; y: number };
     edge: { x: number; y: number };
-    // 一度も動かしていなければ null。動かさずに離しても送らない。
+    // 押したときの段階。
+    startLevel: number;
+    // 押したときの段階から変わるまで null。変えていなければ離しても送らず、
+    // 押している間にほかの人が変えた広さを、古い段階で上書きしない。
     level: number | null;
   } | null>(null);
   const [previewLevel, setPreviewLevel] = useState<number | null>(null);
@@ -196,11 +199,14 @@ export function IdeaMapResizeFrame({
   );
 
   // 引いている途中で変えられなくなったら（ほかの人の付箋のドラッグ・切断）、変えずにやめる。
+  // 手のひらツールに変わって掴んでいた端の帯が消えたときも、捕捉の終わりが届かないのでここでやめる。
   useEffect(() => {
-    if (!disabled) return;
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (!disabled && !(panTool && drag.handle.length === 1)) return;
     dragRef.current = null;
     setPreviewLevel(null);
-  }, [disabled]);
+  }, [disabled, panTool]);
 
   // 引いている間の Escape は、フォーカスがボードにあっても受けて取り消す。
   // ボードの Escape（選択の解除など）より先に capture で止める。
@@ -242,6 +248,7 @@ export function IdeaMapResizeFrame({
             ? -plane.height / 2
             : 0,
       },
+      startLevel: level,
       level: null,
     };
     setPreviewLevel(level);
@@ -256,8 +263,8 @@ export function IdeaMapResizeFrame({
       x: drag.edge.x + point.x - drag.start.x,
       y: drag.edge.y + point.y - drag.start.y,
     });
-    drag.level = next;
-    setPreviewLevel(next);
+    drag.level = next === drag.startLevel ? null : next;
+    setPreviewLevel(drag.level ?? level);
   };
 
   const handlePointerEnd = (
