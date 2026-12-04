@@ -3,7 +3,8 @@ import {
   MEMBER_COLOR_ASSIGNMENT_ORDER,
   NOTE_COLOR_PALETTE,
 } from "@/contracts/room-protocol";
-import { NOTE_COLOR_STYLES } from "./note-color";
+import appJa from "@/messages/ja/app.json";
+import { NOTE_COLOR_NAMES, NOTE_COLOR_STYLES } from "./note-color";
 
 function relativeLuminance(hexColor: string): number {
   const channels = [1, 3, 5].map(
@@ -72,6 +73,15 @@ describe("NOTE_COLOR_STYLES", () => {
     ).toEqual(MIRO_BASED_PALETTE);
   });
 
+  it("地の色が背景に溶ける所で使う濃い色は、白い面と3:1以上で見分けられる", () => {
+    for (const color of NOTE_COLOR_PALETTE) {
+      expect(
+        contrastRatio(NOTE_COLOR_STYLES[color].accentColor, "#FFFFFF"),
+        color,
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("20色すべてで本文の文字が7:1以上で読める", () => {
     for (const color of NOTE_COLOR_PALETTE) {
       const style = NOTE_COLOR_STYLES[color];
@@ -82,16 +92,13 @@ describe("NOTE_COLOR_STYLES", () => {
     }
   });
 
-  it("20色それぞれに異なる背景色と4.5:1以上の文字色を持つ", () => {
+  it("20色それぞれに異なる背景色を持つ", () => {
     const styles = Object.values(NOTE_COLOR_STYLES);
     expect(styles).toHaveLength(20);
     expect(new Set(styles.map((style) => style.backgroundColor)).size).toBe(20);
     for (const style of styles) {
       expect(style.foregroundColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(style.backgroundColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
-      expect(
-        contrastRatio(style.foregroundColor, style.backgroundColor),
-      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -115,5 +122,11 @@ describe("NOTE_COLOR_STYLES", () => {
 
   it.each(NOTE_COLOR_PALETTE)("%s のアバターに常時枠線を付けない", (color) => {
     expect(NOTE_COLOR_STYLES[color].avatarClassName).toBe("border-transparent");
+  });
+});
+
+describe("NOTE_COLOR_NAMES", () => {
+  it("参加者を外す確認の色の名前（日本語の文言）と同じ名前を持つ", () => {
+    expect(NOTE_COLOR_NAMES).toEqual(appJa.boardMemberRemoval.colors);
   });
 });

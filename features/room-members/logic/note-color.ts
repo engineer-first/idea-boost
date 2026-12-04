@@ -11,39 +11,46 @@ const AVATAR_BORDER_CLASS_NAME = "border-transparent";
 type NoteColorStyle = {
   backgroundColor: string;
   foregroundColor: string;
+  // 地と同じ系統の濃い色（案E の表の枠の色）。付箋とアイコンには付けず、淡い地の色が白い面に
+  // 溶けてしまう所（見ている画面の枠・その表示の縁）で、誰の色かを示すのに使う。
+  accentColor: string;
   avatarClassName: string;
 };
 
-function noteColorStyle(backgroundColor: string): NoteColorStyle {
+function noteColorStyle(
+  backgroundColor: string,
+  accentColor: string,
+): NoteColorStyle {
   return {
     backgroundColor,
     foregroundColor: FOREGROUND_COLOR,
+    accentColor,
     avatarClassName: AVATAR_BORDER_CLASS_NAME,
   };
 }
 
 // 並びは割り当ての順（contracts/room-protocol.ts の MEMBER_COLOR_ASSIGNMENT_ORDER）。
 export const NOTE_COLOR_STYLES: Record<NoteColor, NoteColorStyle> = {
-  yellow: noteColorStyle("#FFE86D"), // 1. 黄色
-  blue: noteColorStyle("#86B4F9"), // 2. 青
-  pink: noteColorStyle("#FDC8CE"), // 3. 薄い赤
-  green: noteColorStyle("#77C7BE"), // 4. 濃い青緑
-  purple: noteColorStyle("#6AE08D"), // 5. 緑
-  orange: noteColorStyle("#DAEBFE"), // 6. 薄い水色
-  teal: noteColorStyle("#FD9AE7"), // 7. ピンク
-  red: noteColorStyle("#FFB575"), // 8. オレンジ
-  indigo: noteColorStyle("#D8C1AB"), // 9. ベージュ
-  lime: noteColorStyle("#FF9E9E"), // 10. 赤
-  fuchsia: noteColorStyle("#FFD2F2"), // 11. 薄いピンク
-  cyan: noteColorStyle("#D1F09F"), // 12. 薄い黄緑
-  amber: noteColorStyle("#B2D0FE"), // 13. 薄い青
-  emerald: noteColorStyle("#B3E65F"), // 14. 黄緑
-  violet: noteColorStyle("#9CE6FF"), // 15. 水色
-  rose: noteColorStyle("#81E7DE"), // 16. 青緑
-  sky: noteColorStyle("#FED9C5"), // 17. 薄いオレンジ
-  stone: noteColorStyle("#E0DAFE"), // 18. 薄い紫
-  slate: noteColorStyle("#FFF79E"), // 19. 薄い黄色
-  zinc: noteColorStyle("#B8ACFB"), // 20. 紫
+  yellow: noteColorStyle("#FFE86D", "#BA8A12"), // 1. 黄色
+  blue: noteColorStyle("#86B4F9", "#5688D3"), // 2. 青
+  pink: noteColorStyle("#FDC8CE", "#AA6C75"), // 3. 薄い赤
+  green: noteColorStyle("#77C7BE", "#05948A"), // 4. 濃い青緑
+  purple: noteColorStyle("#6AE08D", "#0FA83C"), // 5. 緑
+  orange: noteColorStyle("#DAEBFE", "#6683A3"), // 6. 薄い水色
+  teal: noteColorStyle("#FD9AE7", "#D55AC8"), // 7. ピンク
+  red: noteColorStyle("#FFB575", "#DA792B"), // 8. オレンジ
+  indigo: noteColorStyle("#D8C1AB", "#99795A"), // 9. ベージュ
+  lime: noteColorStyle("#FF9E9E", "#DB4F4F"), // 10. 赤
+  fuchsia: noteColorStyle("#FFD2F2", "#D55AC8"), // 11. 薄いピンク
+  cyan: noteColorStyle("#D1F09F", "#759F38"), // 12. 薄い黄緑
+  amber: noteColorStyle("#B2D0FE", "#5688D3"), // 13. 薄い青
+  emerald: noteColorStyle("#B3E65F", "#759F38"), // 14. 黄緑
+  violet: noteColorStyle("#9CE6FF", "#0E9DCD"), // 15. 水色
+  rose: noteColorStyle("#81E7DE", "#11A293"), // 16. 青緑
+  sky: noteColorStyle("#FED9C5", "#A0755E"), // 17. 薄いオレンジ
+  stone: noteColorStyle("#E0DAFE", "#8179A3"), // 18. 薄い紫
+  slate: noteColorStyle("#FFF79E", "#BA8A12"), // 19. 薄い黄色
+  zinc: noteColorStyle("#B8ACFB", "#8167E5"), // 20. 紫
 };
 
 // 表示色を文字でも識別し、同じ表示名や色の見分けにくさを補う。

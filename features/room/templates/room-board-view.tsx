@@ -501,15 +501,14 @@ export function RoomBoardView({
         role="status"
         className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
         style={{
-          borderColor: NOTE_COLOR_STYLES[presenterViewColor].backgroundColor,
+          borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
         }}
       >
         <span
           aria-hidden="true"
           className="size-2 shrink-0 rounded-full"
           style={{
-            backgroundColor:
-              NOTE_COLOR_STYLES[presenterViewColor].backgroundColor,
+            backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
           }}
         />
         <span>{t("followingView")}</span>
@@ -521,15 +520,14 @@ export function RoomBoardView({
       <div
         className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
         style={{
-          borderColor: NOTE_COLOR_STYLES[presenterViewColor].backgroundColor,
+          borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
         }}
       >
         <span
           aria-hidden="true"
           className="size-2 shrink-0 rounded-full"
           style={{
-            backgroundColor:
-              NOTE_COLOR_STYLES[presenterViewColor].backgroundColor,
+            backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
           }}
         />
         <span className="whitespace-nowrap">
@@ -549,7 +547,7 @@ export function RoomBoardView({
         className="pointer-events-auto rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-tool hover:bg-muted"
         style={{
           borderColor: presenterViewColor
-            ? NOTE_COLOR_STYLES[presenterViewColor].backgroundColor
+            ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
             : undefined,
         }}
         onClick={onFollowPresenterView}
