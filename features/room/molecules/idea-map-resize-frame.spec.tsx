@@ -14,9 +14,11 @@ const ZOOM = 0.5;
 function setup({
   sizeLevel = 4,
   disabledReason = null,
+  panTool = false,
 }: {
   sizeLevel?: number;
   disabledReason?: string | null;
+  panTool?: boolean;
 } = {}) {
   const onResize = vi.fn();
   const view = render(
@@ -24,6 +26,7 @@ function setup({
       sizeLevel={sizeLevel}
       cameraZoom={ZOOM}
       disabledReason={disabledReason}
+      panTool={panTool}
       onResize={onResize}
     />,
   );
@@ -53,17 +56,27 @@ function screenEdge(level: number) {
   };
 }
 
+// 今の段階 from の端（角なら角）を掴み、to まで動かす。
 function drag(
   handle: IdeaMapResizeHandle,
   to: { clientX: number; clientY: number },
+  from = 4,
 ) {
   const element = screen.getByTestId(`idea-map-resize-handle-${handle}`);
-  fireEvent.pointerDown(element, {
-    pointerId: 1,
-    button: 0,
-    clientX: SCREEN_CENTER.x,
-    clientY: SCREEN_CENTER.y,
-  });
+  const edge = screenEdge(from);
+  const start = {
+    clientX: handle.includes("e")
+      ? edge.right
+      : handle.includes("w")
+        ? 2 * SCREEN_CENTER.x - edge.right
+        : SCREEN_CENTER.x,
+    clientY: handle.includes("s")
+      ? edge.bottom
+      : handle.includes("n")
+        ? 2 * SCREEN_CENTER.y - edge.bottom
+        : SCREEN_CENTER.y,
+  };
+  fireEvent.pointerDown(element, { pointerId: 1, button: 0, ...start });
   fireEvent.pointerMove(element, { pointerId: 1, ...to });
   return element;
 }
@@ -85,39 +98,134 @@ describe("IdeaMapResizeFrame", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("端の外側を掴んで少し動かしただけでは、広さを変えない", () => {
+    const { onResize } = setup({ sizeLevel: 4 });
+    const handle = screen.getByTestId("idea-map-resize-handle-s");
+    // 下の端の当たり判定の外寄り（端から画面上 22px）を掴み、2px だけ動かす。
+    const y = screenEdge(4).bottom + 22;
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: 500,
+      clientY: y,
+    });
+    fireEvent.pointerMove(handle, {
+      pointerId: 1,
+      clientX: 500,
+      clientY: y + 2,
+    });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
+  it("押してから動かさずに離すと、その間にほかの人が変えた広さを上書きしない", () => {
+    const { onResize, rerender } = setup({ sizeLevel: 4 });
+    const handle = screen.getByTestId("idea-map-resize-handle-e");
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: screenEdge(4).right,
+      clientY: 400,
+    });
+    rerender(
+      <IdeaMapResizeFrame
+        sizeLevel={8}
+        cameraZoom={ZOOM}
+        disabledReason={null}
+        onResize={onResize}
+      />,
+    );
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
   it("角を内側へ引くと狭め、今と同じ段階で離したときは送らない", () => {
     const { onResize } = setup({ sizeLevel: 6 });
-    const handle = drag("se", {
-      clientX: screenEdge(2).right,
-      clientY: screenEdge(2).bottom,
-    });
+    const handle = drag(
+      "se",
+      { clientX: screenEdge(2).right, clientY: screenEdge(2).bottom },
+      6,
+    );
     fireEvent.pointerUp(handle, { pointerId: 1 });
     expect(onResize).toHaveBeenCalledExactlyOnceWith(2);
 
     onResize.mockClear();
-    const same = drag("s", { clientX: 0, clientY: screenEdge(6).bottom });
+    const same = drag("s", { clientX: 0, clientY: screenEdge(6).bottom }, 6);
     fireEvent.pointerUp(same, { pointerId: 1 });
     expect(onResize).not.toHaveBeenCalled();
   });
 
   it("最大より外へ引いても最大の段階で止まる", () => {
     const { onResize } = setup({ sizeLevel: 14 });
-    const handle = drag("e", { clientX: 1e6, clientY: 0 });
+    const handle = drag("e", { clientX: 1e6, clientY: 0 }, 14);
     fireEvent.pointerUp(handle, { pointerId: 1 });
     expect(onResize).toHaveBeenCalledExactlyOnceWith(
       IDEA_MAP_SIZE_LEVEL_RANGE.max,
     );
   });
 
-  it("引いている途中で Escape を押すと、広さを変えずにやめる", () => {
+  it("引いている途中で Escape を押すと、フォーカスがボードにあっても広さを変えずにやめ、ボードの Escape へ流さない", () => {
     const { onResize } = setup({ sizeLevel: 4 });
+    const boardEscape = vi.fn();
+    window.addEventListener("keydown", boardEscape);
     const handle = drag("e", { clientX: screenEdge(9).right, clientY: 0 });
-    fireEvent.keyDown(handle, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
     fireEvent.pointerUp(handle, { pointerId: 1 });
+    window.removeEventListener("keydown", boardEscape);
     expect(onResize).not.toHaveBeenCalled();
+    expect(boardEscape).not.toHaveBeenCalled();
     expect(
       screen.queryByTestId("idea-map-resize-preview"),
     ).not.toBeInTheDocument();
+  });
+
+  it.each(["pointercancel", "lostpointercapture"] as const)(
+    "引いている途中に %s が届いたら、その後に離しても送らない",
+    (type) => {
+      const { onResize } = setup({ sizeLevel: 4 });
+      const handle = drag("e", { clientX: screenEdge(9).right, clientY: 0 });
+      if (type === "pointercancel")
+        fireEvent.pointerCancel(handle, { pointerId: 1 });
+      else fireEvent.lostPointerCapture(handle, { pointerId: 1 });
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      expect(onResize).not.toHaveBeenCalled();
+    },
+  );
+
+  it("引いている途中で変えられなくなったら、その後に離しても送らない", () => {
+    const { onResize, rerender } = setup({ sizeLevel: 4 });
+    const handle = drag("se", {
+      clientX: screenEdge(9).right,
+      clientY: screenEdge(9).bottom,
+    });
+    rerender(
+      <IdeaMapResizeFrame
+        sizeLevel={4}
+        cameraZoom={ZOOM}
+        disabledReason="付箋のドラッグ中は変更できません。"
+        onResize={onResize}
+      />,
+    );
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
+  it("手のひらツールの間は端の帯を出さず、見える角のつまみだけで変える", () => {
+    setup({ panTool: true });
+    for (const handle of ["n", "s", "e", "w"]) {
+      expect(
+        screen.queryByTestId(`idea-map-resize-handle-${handle}`),
+      ).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId("idea-map-resize-handle-se")).toBeInTheDocument();
+  });
+
+  it("PageUp・PageDown では4段階ずつ動かし、範囲の端で止める", () => {
+    const { onResize } = setup({ sizeLevel: 13 });
+    const slider = screen.getByRole("slider");
+    fireEvent.keyDown(slider, { key: "PageUp" });
+    fireEvent.keyDown(slider, { key: "PageDown" });
+    expect(onResize.mock.calls).toEqual([[IDEA_MAP_SIZE_LEVEL_RANGE.max], [9]]);
   });
 
   it("キーボードでは右下の角のつまみで、矢印キーで1段階ずつ、Home・Endで最小・最大にする", () => {

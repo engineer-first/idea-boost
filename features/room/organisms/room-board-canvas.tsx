@@ -1162,6 +1162,7 @@ export function RoomBoardCanvas({
                   sizeLevel={ideaMapSizeLevel}
                   cameraZoom={camera.zoom}
                   disabledReason={ideaMapResizeDisabledReason}
+                  panTool={interactionTool === "hand"}
                   onResize={onIdeaMapResize}
                 />
               ) : null}

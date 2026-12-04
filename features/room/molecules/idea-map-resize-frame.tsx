@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -26,6 +27,9 @@ const CORNER_GRIP_SCREEN_LENGTH = 16;
 const CORNER_GRIP_SCREEN_THICKNESS = 4;
 const CORNER_GRIP_SCREEN_GAP = 4;
 const PREVIEW_LABEL_SCREEN_FONT_SIZE = 14;
+const FOCUS_RING_SCREEN_WIDTH = 2;
+// PageUp・PageDown で動かす段階の数。
+const PAGE_STEP = 4;
 
 const HANDLE_CURSORS: Record<IdeaMapResizeHandle, string> = {
   n: "ns-resize",
@@ -127,6 +131,8 @@ export type IdeaMapResizeFrameProps = {
   cameraZoom: number;
   // 変えられない理由。null なら変えられる。
   disabledReason: string | null;
+  // 手のひらツールの間は、目に見えない端の帯でボードの移動を奪わないよう、角のつまみだけにする。
+  panTool?: boolean;
   onResize: (sizeLevel: number) => void;
 };
 
@@ -138,6 +144,7 @@ export function IdeaMapResizeFrame({
   sizeLevel,
   cameraZoom,
   disabledReason,
+  panTool = false,
   onResize,
 }: IdeaMapResizeFrameProps): ReactElement {
   const t = useTranslations("app.boardMapSize");
@@ -146,7 +153,11 @@ export function IdeaMapResizeFrame({
   const dragRef = useRef<{
     pointerId: number;
     handle: IdeaMapResizeHandle;
-    level: number;
+    // 掴んだ位置と、そのときの端（角）の位置。動かした分だけ端を動かす。
+    start: { x: number; y: number };
+    edge: { x: number; y: number };
+    // 一度も動かしていなければ null。動かさずに離しても送らない。
+    level: number | null;
   } | null>(null);
   const [previewLevel, setPreviewLevel] = useState<number | null>(null);
   const { min, max } = IDEA_MAP_SIZE_LEVEL_RANGE;
@@ -158,20 +169,31 @@ export function IdeaMapResizeFrame({
   const edgeThickness = EDGE_HIT_SCREEN_SIZE / zoom;
   const cornerSize = CORNER_HIT_SCREEN_SIZE / zoom;
 
-  const levelFromPointer = (
-    handle: IdeaMapResizeHandle,
+  // 画面上の位置を、マップ面の中心を原点にしたボード上の位置へ変える。
+  const worldFromClient = (
     clientX: number,
     clientY: number,
-  ): number | null => {
+  ): { x: number; y: number } | null => {
     const rect = frameRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || plane.width <= 0) return null;
     // 表示中の倍率は、マップ面の画面上の幅とボード上の幅の比で測る。
     const screenZoom = rect.width / plane.width;
-    return getIdeaMapSizeLevelFromResizePointer(handle, {
+    return {
       x: (clientX - (rect.left + rect.width / 2)) / screenZoom,
       y: (clientY - (rect.top + rect.height / 2)) / screenZoom,
-    });
+    };
   };
+
+  const finishDrag = useCallback(
+    (commit: boolean) => {
+      const next = dragRef.current?.level ?? null;
+      dragRef.current = null;
+      setPreviewLevel(null);
+      if (commit && next !== null && next !== level && !disabled)
+        onResize(next);
+    },
+    [disabled, level, onResize],
+  );
 
   // 引いている途中で変えられなくなったら（ほかの人の付箋のドラッグ・切断）、変えずにやめる。
   useEffect(() => {
@@ -180,29 +202,60 @@ export function IdeaMapResizeFrame({
     setPreviewLevel(null);
   }, [disabled]);
 
-  const finishDrag = (commit: boolean) => {
-    const next = dragRef.current?.level ?? null;
-    dragRef.current = null;
-    setPreviewLevel(null);
-    if (commit && next !== null && next !== level && !disabled) onResize(next);
-  };
+  // 引いている間の Escape は、フォーカスがボードにあっても受けて取り消す。
+  // ボードの Escape（選択の解除など）より先に capture で止める。
+  const isResizing = previewLevel !== null;
+  useEffect(() => {
+    if (!isResizing) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !dragRef.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      finishDrag(false);
+    };
+    window.addEventListener("keydown", cancel, true);
+    return () => window.removeEventListener("keydown", cancel, true);
+  }, [isResizing, finishDrag]);
 
   const handlePointerDown = (
     handle: IdeaMapResizeHandle,
     event: ReactPointerEvent<HTMLElement>,
   ) => {
     if (disabled || event.button !== 0 || dragRef.current) return;
+    const start = worldFromClient(event.clientX, event.clientY);
+    if (!start) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    dragRef.current = { pointerId: event.pointerId, handle, level };
+    dragRef.current = {
+      pointerId: event.pointerId,
+      handle,
+      start,
+      edge: {
+        x: handle.includes("e")
+          ? plane.width / 2
+          : handle.includes("w")
+            ? -plane.width / 2
+            : 0,
+        y: handle.includes("s")
+          ? plane.height / 2
+          : handle.includes("n")
+            ? -plane.height / 2
+            : 0,
+      },
+      level: null,
+    };
     setPreviewLevel(level);
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const next = levelFromPointer(drag.handle, event.clientX, event.clientY);
-    if (next === null) return;
+    const point = worldFromClient(event.clientX, event.clientY);
+    if (!point) return;
+    const next = getIdeaMapSizeLevelFromResizePointer(drag.handle, {
+      x: drag.edge.x + point.x - drag.start.x,
+      y: drag.edge.y + point.y - drag.start.y,
+    });
     drag.level = next;
     setPreviewLevel(next);
   };
@@ -217,22 +270,21 @@ export function IdeaMapResizeFrame({
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape" && dragRef.current) {
-      event.preventDefault();
-      finishDrag(false);
-      return;
-    }
     if (event.currentTarget.getAttribute("role") !== "slider") return;
     const next =
       event.key === "ArrowRight" || event.key === "ArrowUp"
         ? level + 1
         : event.key === "ArrowLeft" || event.key === "ArrowDown"
           ? level - 1
-          : event.key === "Home"
-            ? min
-            : event.key === "End"
-              ? max
-              : null;
+          : event.key === "PageUp"
+            ? level + PAGE_STEP
+            : event.key === "PageDown"
+              ? level - PAGE_STEP
+              : event.key === "Home"
+                ? min
+                : event.key === "End"
+                  ? max
+                  : null;
     if (next === null) return;
     event.preventDefault();
     event.stopPropagation();
@@ -279,9 +331,10 @@ export function IdeaMapResizeFrame({
       <span id={descriptionId} className="sr-only">
         {disabledReason ?? t("resizeDescription")}
       </span>
+      {/* 段階のラベルは上の案内（発表中の人など）に隠れないよう、マップの中央に出す。 */}
       {preview ? (
         <div
-          aria-live="polite"
+          aria-hidden="true"
           className="pointer-events-none absolute rounded-lg border-dashed border-primary bg-primary/5"
           data-testid="idea-map-resize-preview"
           style={{
@@ -293,24 +346,25 @@ export function IdeaMapResizeFrame({
           }}
         >
           <span
-            className="absolute top-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary font-semibold text-primary-foreground shadow-tool"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary font-semibold text-primary-foreground shadow-tool"
             style={{
               fontSize: PREVIEW_LABEL_SCREEN_FONT_SIZE / zoom,
               padding: `${4 / zoom}px ${10 / zoom}px`,
-              marginTop: 8 / zoom,
             }}
           >
             {t("resizePreview", { level: preview.level + 1 - min, total })}
           </span>
         </div>
       ) : null}
-      {disabled
+      {/* 端の帯は目に見えないので、手のひらツールの間と指（粗いポインター）では出さず、
+          ボードの移動を奪わない。指では見える角のつまみで変える。 */}
+      {disabled || panTool
         ? null
         : EDGE_HANDLES.map((handle) => (
             <div
               key={handle}
               aria-hidden="true"
-              className="group pointer-events-auto absolute touch-none"
+              className="group pointer-events-auto absolute touch-none pointer-coarse:hidden"
               style={{
                 ...edgeHitRect(handle, plane, edgeThickness),
                 cursor: HANDLE_CURSORS[handle],
@@ -343,9 +397,11 @@ export function IdeaMapResizeFrame({
         return (
           <div
             key={handle}
-            className={`pointer-events-auto absolute touch-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${disabled ? "text-muted-foreground/60" : "text-primary hover:text-primary-strong"}`}
+            className={`pointer-events-auto absolute touch-none rounded-sm outline-none focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-[length:var(--resize-ring-width)] focus-visible:outline-offset-[var(--resize-ring-width)] ${disabled ? "text-muted-foreground/40" : "text-muted-foreground hover:text-primary focus-visible:text-primary"}`}
             style={{
               ...cornerHitRect(handle, plane, cornerSize),
+              // フォーカスの枠はボードの倍率で細らないよう、画面上の太さを保つ。
+              ["--resize-ring-width" as string]: `${FOCUS_RING_SCREEN_WIDTH / zoom}px`,
               cursor: disabled ? "not-allowed" : HANDLE_CURSORS[handle],
             }}
             {...(isSlider

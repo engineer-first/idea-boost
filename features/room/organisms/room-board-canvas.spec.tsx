@@ -369,6 +369,20 @@ describe("RoomBoardCanvas", () => {
     },
   );
 
+  it("手のひらツールの間は、マップの端の帯を出さず角のつまみだけを残す", () => {
+    const phase = buildPhaseStep(2, 3);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      ideaMapSizeInitialized: true,
+      interactionTool: "hand",
+    });
+    expect(
+      screen.queryByTestId("idea-map-resize-handle-e"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /マップの広さ/ })).toBeVisible();
+  });
+
   it("付箋のドラッグ中は、マップの端と角で広さを変えられない", () => {
     const phase = buildPhaseStep(2, 3);
     const { props } = setup({
