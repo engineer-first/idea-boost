@@ -23,6 +23,8 @@ export type PhaseStepTrailProps = {
   guideTriggerRef?: Ref<HTMLButtonElement>;
   // タイマーが終わって次へ進める間は、今のステップから次への矢印を動かして知らせる。
   timeUp?: boolean;
+  // 外枠のある部品（上部中央のテーマ・ステップの帯）の中に置くときは、帯自身の枠と影を外す。
+  embedded?: boolean;
 };
 
 type StepState = "done" | "current" | "upcoming";
@@ -35,6 +37,7 @@ export function PhaseStepTrail({
   onOpenGuide,
   guideTriggerRef,
   timeUp = false,
+  embedded = false,
 }: PhaseStepTrailProps) {
   // 全体の流れは、ステップが進んだら閉じて次に開くときに今のフェーズから見せる。
   const stepKey = `${phase.phase}-${phase.step}`;
@@ -46,7 +49,10 @@ export function PhaseStepTrail({
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
-    <div className={`${styles.trail} board-hud`} data-testid="phase-step-trail">
+    <div
+      className={`${styles.trail} ${embedded ? styles.embedded : ""} board-hud`}
+      data-testid="phase-step-trail"
+    >
       <Popover
         open={flowOpen}
         onOpenChange={(open) => setFlow({ stepKey, open })}

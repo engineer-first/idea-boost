@@ -158,36 +158,23 @@
 .handOffButton.handOffButton:focus-visible {
   box-shadow: 0 0 0 3px rgb(from var(--ib-color-primary) r g b / 50%);
 }
-.nextWaiting:disabled {
-  border-color: color-mix(in oklab, var(--foreground) 16%, var(--background));
-  background: var(--muted);
-  color: var(--muted-foreground);
-  opacity: 1;
-}
-.nextReady {
-  box-shadow:
-    0 0 0 3px rgb(59 130 246 / 18%),
-    0 0 16px rgb(59 130 246 / 24%);
-  animation: next-ready-glow 2s ease-in-out infinite alternate;
-}
-@keyframes next-ready-glow {
-  from {
-    box-shadow:
-      0 0 0 2px rgb(59 130 246 / 14%),
-      0 0 8px rgb(59 130 246 / 16%);
-  }
-  to {
-    box-shadow:
-      0 0 0 4px rgb(59 130 246 / 25%),
-      0 0 18px rgb(59 130 246 / 32%);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .nextReady {
-    animation: none;
-  }
   .handOffButton,
   .completionMark {
     transition: none;
   }
+}
+
+/* 3-5 の完了。帯の青い矢印（次のステップへ）と見分けられるよう、決定の緑の面に旗と「完了」を置く。
+   押せない間は、ほかの文字のあるボタンと同じく面を外して破線の枠にする（Button の disabled の形）。 */
+.finalCompletion:enabled {
+  background: var(--ib-color-state-decided-text);
+  color: var(--ib-color-on-primary);
+}
+.finalCompletion:enabled:hover {
+  background: color-mix(
+    in oklab,
+    var(--ib-color-state-decided-text) 88%,
+    var(--ib-color-ink)
+  );
 }

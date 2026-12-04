@@ -28,25 +28,20 @@ describe("NextStepButton", () => {
     expect(props.onPress).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ kind: "decision" }, "採用すると次へ"],
-    [{ kind: "votes" }, "全票使うと次へ"],
-    [{ kind: "votesOthers" }, "投票がそろうと次へ"],
-    [{ kind: "connection" }, "再接続中…"],
-  ] as const)(
-    "押せない理由が %o の間は、ボタンに「%s」と出す",
-    (waiting, label) => {
-      setup({ disabled: true, waiting });
-      expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  it("通信が戻るのを待つ間は、ボタンに「再接続中…」と出す", () => {
+    setup({ disabled: true, waiting: { kind: "connection" } });
+    expect(screen.getByRole("button", { name: "再接続中…" })).toBeDisabled();
+  });
+
+  it.each(["label", "arrow"] as const)(
+    "工程の条件（投票・採用）を待つ間も、%s は待ちの理由を出さず「次のステップへ」のまま押せない形にする",
+    (appearance) => {
+      setup({ disabled: true, appearance });
+      const button = screen.getByRole("button", { name: "次のステップへ" });
+      expect(button).toBeDisabled();
+      expect(screen.queryByText(/すると次へ|そろうと次へ/)).toBeNull();
     },
   );
-
-  it("押せる間は、待つ理由が渡されていても「次のステップへ」と出す", () => {
-    setup({ waiting: { kind: "votes" } });
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeEnabled();
-  });
 
   it("目を向けてほしいときだけ、押せるボタンに強調の印を付ける", () => {
     setup({ emphasized: true });

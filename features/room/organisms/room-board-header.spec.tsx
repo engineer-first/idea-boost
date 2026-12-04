@@ -16,7 +16,6 @@ import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { RoomBoardHeader } from "./room-board-header";
-import styles from "./room-board-header.module.css";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 
@@ -290,8 +289,8 @@ describe("RoomBoardHeader", () => {
           sharing={{ ...sharing, currentIndex: 1 }}
         />,
       );
-      expect(button).not.toHaveAttribute("data-sharing-completion-cue");
-      expect(button).toBeDisabled();
+      // ほかの人の番では、発表者本人の操作なので出さない。
+      expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
     });
 
     it("「次の人へ」を押した後は、同じ発表中に一時切断から復帰しても誘導を出し直さない", () => {
@@ -333,14 +332,14 @@ describe("RoomBoardHeader", () => {
       ).not.toHaveAttribute("data-sharing-completion-cue");
     });
   });
-  it("発表待ちの参加者は共有の完了を押せない", () => {
+  it("発表待ちの参加者には共有の完了（次の人へ）を出さない", () => {
     setup({
       phase: buildPhaseStep(2),
       sharing: buildSharingState({ status: "active", currentIndex: 1 }),
       timer: { status: "ended", durationMs: 180_000 },
       onSharingAdvance: vi.fn(),
     });
-    expect(screen.getByRole("button", { name: "次の人へ" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
   });
   it("投票工程では時間切れでも、全員が票を使い切るまで次に進めず、何を待っているかを出す", () => {
     const members = buildMembers(2, ME);
@@ -354,14 +353,16 @@ describe("RoomBoardHeader", () => {
       timer: { status: "ended", durationMs: 300_000 },
     });
     const { rerender } = render(<RoomBoardHeader {...props} />);
-    // 自分は使い切っていて、ほかの人の票が残っている。
+    // 自分は使い切っていて、ほかの人の票が残っている。待ちの理由の文は出さない。
     expect(
-      screen.getByRole("button", { name: "投票がそろうと次へ" }),
+      screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
+    expect(screen.queryByText("投票がそろうと次へ")).toBeNull();
     rerender(<RoomBoardHeader {...props} completedVoterIds={[]} />);
     expect(
-      screen.getByRole("button", { name: "全票使うと次へ" }),
+      screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
+    expect(screen.queryByText("全票使うと次へ")).toBeNull();
     rerender(
       <RoomBoardHeader
         {...props}
@@ -381,7 +382,7 @@ describe("RoomBoardHeader", () => {
     });
     const button = screen.getByRole("button", { name: "再接続中…" });
     expect(button).toBeDisabled();
-    expect(button).not.toHaveClass(styles.nextReady);
+    expect(button).not.toHaveAttribute("data-emphasized");
   });
   it("採用前に切断しても、1-5・2-4 と同じく再接続を待っていると示す", () => {
     setup({
@@ -1378,7 +1379,7 @@ describe("RoomBoardHeader", () => {
       });
 
       expect(
-        screen.getByRole("button", { name: "採用すると次へ" }),
+        screen.getByRole("button", { name: "次のステップへ" }),
       ).toBeDisabled();
     });
 
@@ -1390,7 +1391,7 @@ describe("RoomBoardHeader", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("最終案の決定前は完了ボタンに採用が要ることを出し、決定後に有効にする", () => {
+    it("最終案の決定前は完了ボタンを押せない形にし、決定後に有効にする", () => {
       const onPublishOutcome = vi.fn();
       const props = setupProps({
         phase: buildPhaseStep(5, 3),
@@ -1400,9 +1401,10 @@ describe("RoomBoardHeader", () => {
       });
       const { rerender } = render(<RoomBoardHeader {...props} />);
       const completion = screen.getByRole("button", {
-        name: "採用すると完了",
+        name: "完了して成果を表示",
       });
       expect(completion).toBeDisabled();
+      expect(screen.queryByText("採用すると完了")).toBeNull();
       fireEvent.click(completion);
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(onPublishOutcome).not.toHaveBeenCalled();
@@ -1441,7 +1443,7 @@ describe("RoomBoardHeader", () => {
       (phase) => {
         const onNextPhase = vi.fn();
         setup({ phase, isNextPhaseBlocked: true, onNextPhase });
-        const next = screen.getByRole("button", { name: "採用すると次へ" });
+        const next = screen.getByRole("button", { name: "次のステップへ" });
         expect(next).toBeDisabled();
         fireEvent.click(next);
         expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -1660,7 +1662,7 @@ describe("共有の進行欄", () => {
       screen.getByText(`${sharing.order[1].name}さんの順番です`),
     ).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("03:00");
-    expect(screen.getByRole("button", { name: "次の人へ" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "今回はパス" }),
     ).not.toBeInTheDocument();
@@ -1700,6 +1702,83 @@ describe("共有の進行欄", () => {
     const banner = screen.getByTestId("sharing-current-presenter");
     expect(banner).toHaveTextContent("あなたの順番です");
     expect(banner).toHaveAttribute("data-self", "true");
+    // 「次の人へ」は発表の順番の部品なので、「あなたの順番です」の中にまとめる。
+    expect(
+      within(banner).getByRole("button", { name: "次の人へ" }),
+    ).toBeEnabled();
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "次の人へ",
+      }),
+    ).toBeNull();
+    // 交代の知らせの読み上げに、ボタンの名前を混ぜない。
+    expect(within(banner).getByRole("status")).not.toHaveTextContent(
+      "次の人へ",
+    );
+  });
+  it("「次の人へ」を押して次の人の番に移っても、フォーカスを発表者の表示に残す", () => {
+    const active = { ...sharing, status: "active" as const, currentIndex: 0 };
+    const props = {
+      ...setupProps({
+        phase: buildPhaseStep(2),
+        currentUserId: active.order[0].userId,
+      }),
+      sharing: active,
+      onSharingStart: vi.fn(),
+      onSharingAdvance: vi.fn(),
+    };
+    const { rerender } = render(<RoomBoardHeader {...props} />);
+    const handOff = screen.getByRole("button", { name: "次の人へ" });
+    handOff.focus();
+    fireEvent.click(handOff);
+    expect(props.onSharingAdvance).toHaveBeenCalledExactlyOnceWith("done");
+    rerender(
+      <RoomBoardHeader
+        {...props}
+        sharing={{ ...active, currentIndex: 1, startsAt: Date.now() + 2000 }}
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByTestId("sharing-current-presenter"),
+    );
+  });
+  it("案内が隠れるスマホ縦では「次の人へ」を右上の操作欄に置く", () => {
+    const active = { ...sharing, status: "active" as const, currentIndex: 0 };
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(2),
+            currentUserId: active.order[0].userId,
+          })}
+          {...{
+            sharing: active,
+            onSharingStart: vi.fn(),
+            onSharingAdvance: vi.fn(),
+          }}
+        />,
+      );
+      expect(
+        within(screen.getByTestId("board-control-hud")).getByRole("button", {
+          name: "次の人へ",
+        }),
+      ).toBeEnabled();
+      expect(
+        within(screen.getByTestId("sharing-current-presenter")).queryByRole(
+          "button",
+          { name: "次の人へ" },
+        ),
+      ).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
   it.each([
     [
@@ -1851,7 +1930,7 @@ it("発表者以外は完了を押せず、計時中でも順番メニューか�
       onSharingAdvance={onSharingAdvance}
     />,
   );
-  expect(screen.getByRole("button", { name: "次の人へ" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
   expect(
     screen.queryByRole("button", { name: "今回はパス" }),
   ).not.toBeInTheDocument();
@@ -1875,7 +1954,8 @@ it.each([{ phaseRevision: 2 }, { isDisconnected: true }])(
     });
     const { rerender } = render(<RoomBoardHeader {...props} />);
     openRoomMenu();
-    expect(screen.getByRole("button", { name: "次の人へ" })).toBeDisabled();
+    // 始まる前は発表者がいないので、「次の人へ」を出さない。
+    expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
     rerender(<RoomBoardHeader {...props} {...changed} />);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(props.onNextPhase).not.toHaveBeenCalled();
@@ -1932,14 +2012,16 @@ it("発表者の完了で交代し、交代中・切断中・他人の番では�
       sharing={buildSharingState({ status: "active", currentIndex: 1 })}
     />,
   );
-  expect(screen.getByRole("button", { name: "次の人へ" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
 });
 
 it("最後の発表中は発表完了操作だけを表示する", () => {
   const onNextPhase = vi.fn();
+  const sharing = buildSharingState({ status: "active", currentIndex: 2 });
   setup({
     phase: buildPhaseStep(2),
-    sharing: buildSharingState({ status: "active", currentIndex: 2 }),
+    sharing,
+    currentUserId: sharing.order[2].userId,
     onNextPhase,
   });
 
@@ -2249,20 +2331,29 @@ describe("中央のステップの部品", () => {
     expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
   });
 
-  it("押せない間は、待ちの理由を帯の下に小さく出し、矢印の名前でも読める", () => {
+  it("押せない間も待ちの理由の文は出さず、矢印を押せない形にする", () => {
     setup({ phase: buildPhaseStep(5), isNextPhaseBlocked: true });
     const bar = screen.getByTestId("board-step-bar");
     expect(
-      within(bar).getByRole("button", { name: "採用すると次へ" }),
+      within(bar).getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
-    expect(within(bar).getByTestId("next-step-reason")).toHaveTextContent(
-      "採用すると次へ",
-    );
+    expect(screen.queryByTestId("next-step-reason")).toBeNull();
+    expect(screen.queryByText("採用すると次へ")).toBeNull();
   });
 
-  it("押せるときは待ちの理由を出さない", () => {
-    setup({ phase: buildPhaseStep(3) });
-    expect(screen.queryByTestId("next-step-reason")).toBeNull();
+  it("3-5 の完了は上部中央の帯の矢印の位置に置き、右上の操作欄には出さない", () => {
+    setup({ phase: buildPhaseStep(5, 3), hasFinalDecision: true });
+    const bar = screen.getByTestId("board-step-bar");
+    const completion = within(bar).getByRole("button", {
+      name: "完了して成果を表示",
+    });
+    expect(completion).toBeEnabled();
+    expect(completion).toHaveAttribute("data-final-completion", "true");
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "完了して成果を表示",
+      }),
+    ).toBeNull();
   });
 });
 

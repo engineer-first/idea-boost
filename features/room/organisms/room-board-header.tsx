@@ -5,6 +5,7 @@
 import {
   Check,
   DoorOpen,
+  Flag,
   Lock,
   LogOut,
   MessageSquare,
@@ -75,12 +76,14 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
-import { useWideBoard } from "../logic/use-wide-board";
+import {
+  useSharingAnnouncementVisible,
+  useWideBoard,
+} from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
 import {
   NextStepButton,
   type NextStepWaiting,
-  nextStepWaitingLabel,
 } from "../molecules/next-step-button";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
 import { PhaseStepTrail } from "../molecules/phase-step-trail";
@@ -364,14 +367,6 @@ export function RoomBoardHeader({
     !isDisconnected &&
     !isRemovingMember &&
     !isNextPhasePending;
-  // 押せない間は、1-5・2-4 の「次へ」と同じく何を待っているかを示す。
-  const finalCompletionWaitingLabel = isDisconnected
-    ? t("completionWaitingReconnect")
-    : !hasFinalDecision
-      ? t("completionWaitingAdoption")
-      : null;
-  const votesRemaining =
-    isCurrentVotingStep && !completedVoterIds.includes(currentUserId);
   // 共有で発表者が交代する「次の人へ」。発表者本人だけが押せる。
   const handOffDisabled = roomActionDisabled || sharingCompletionDisabled;
   const sharingTurnKey =
@@ -531,23 +526,10 @@ export function RoomBoardHeader({
     phase.kind === "step" &&
     !(isResultStep(phase) && isFinalStep) &&
     (!activeSharing || canCompleteSharing);
+  // 投票・採用を待つ間は理由の文を出さず、押せない形だけで示す（2026-12-04 のオーナーの指摘）。
   const nextStepWaiting: NextStepWaiting | undefined = isDisconnected
     ? { kind: "connection" }
-    : isNextPhaseBlocked && isResultStep(phase)
-      ? { kind: "decision" }
-      : votesRemaining
-        ? { kind: "votes" }
-        : !votingAllComplete
-          ? { kind: "votesOthers" }
-          : undefined;
-  // 待ちの理由。広い画面では矢印の下に小さく出す（#1680）。
-  const nextStepReason =
-    nextStepDisabled && nextStepWaiting
-      ? nextStepWaitingLabel(
-          nextStepWaiting,
-          nextPhaseMessages as (key: string) => string,
-        )
-      : null;
+    : undefined;
   const nextStepButton = (appearance: "label" | "arrow") => (
     <NextStepButton
       key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
@@ -558,6 +540,81 @@ export function RoomBoardHeader({
       onPress={onNextPhase}
     />
   );
+  // 3-5 の完了。広い画面では上部中央の帯の矢印の位置に置き、矢印と違う色と「完了」の文字で、
+  // 次のステップではなく完了だと分かるようにする（2026-12-04 のオーナーの指摘）。
+  // 狭い画面はほかのステップの「次のステップへ」と同じ右上の操作欄に置く。
+  const showsFinalCompletion = isResultStep(phase) && isFinalStep;
+  const finalCompletionControl = (appearance: "band" | "label") =>
+    outcomePublished && hasFinalDecision ? (
+      <Button
+        type="button"
+        className={
+          appearance === "band"
+            ? `h-10 shrink-0 gap-1.5 rounded-full px-4 text-sm ${styles.finalCompletion}`
+            : "text-sm h-10 shrink-0 px-3"
+        }
+        onClick={onShowOutcome}
+      >
+        {t("viewOutcome")}
+      </Button>
+    ) : (
+      <AlertDialog
+        key={`${phaseRevision}:${isDisconnected}:${isRemovingMember}`}
+      >
+        <AlertDialogTrigger asChild>
+          {appearance === "band" ? (
+            <Button
+              type="button"
+              className={`h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${styles.finalCompletion}`}
+              // 通信が戻るのを待つ間は、矢印と同じく「再接続中…」と出す。
+              aria-label={isDisconnected ? undefined : t("publishOutcome")}
+              data-final-completion="true"
+              disabled={!canPublishOutcome}
+            >
+              <Flag aria-hidden="true" className="size-4" strokeWidth={2.5} />
+              {isDisconnected
+                ? nextPhaseMessages("reconnecting")
+                : t("finalComplete")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              className={`text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2 max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${styles.finalCompletion}`}
+              data-final-completion="true"
+              disabled={!canPublishOutcome}
+            >
+              <Flag
+                aria-hidden="true"
+                className="size-4 max-[639px]:hidden"
+                strokeWidth={2.5}
+              />
+              {isDisconnected
+                ? nextPhaseMessages("reconnecting")
+                : t("publishOutcome")}
+            </Button>
+          )}
+        </AlertDialogTrigger>
+        <AlertDialogContent aria-describedby={undefined}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("completeSprint")}</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={
+                isDisconnected ||
+                isRemovingMember ||
+                isNextPhasePending ||
+                !hasFinalDecision
+              }
+              onClick={onPublishOutcome}
+            >
+              {t("complete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
   // 広い画面の発表者の案内は中央のステップの部品の真下に置き、左の列（決定事項・ヒント・左上の
   // ヒントくん）にかかるときは右へずらす（#1680）。案内と左の列はどちらもこの見出しが持つので、ここで測る。
   const announcedPresenterId =
@@ -617,10 +674,40 @@ export function RoomBoardHeader({
       header.style.removeProperty("--board-sharing-announcement-center");
     };
   }, [isWideBoard, announcedPresenterId]);
+  // 共有の「次の人へ」。発表の順番の部品なので、案内が見える幅では「あなたの順番です」の中に
+  // まとめ、発表者本人にだけ出す（2026-12-04 のオーナーの指摘）。案内が隠れるスマホ縦は、
+  // 右上の操作欄で発表者と順番の表示の隣に置く。
+  const handOffInAnnouncement = useSharingAnnouncementVisible();
+  const handOffButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton} ${handOffInAnnouncement ? "pointer-events-auto" : ""}`}
+      data-sharing-completion-cue={showSharingCompletionCue || undefined}
+      disabled={handOffDisabled}
+      data-unavailable={handOffDisabled || undefined}
+      title={isLastPresenter ? t("finishPresentation") : t("passToNext")}
+      onClick={() => {
+        if (showSharingCompletionCue)
+          setDismissedSharingTurnKey(sharingTurnKey);
+        onSharingAdvance?.("done");
+      }}
+    >
+      <span className={styles.completionMark} aria-hidden="true">
+        <Check className="size-3.5" strokeWidth={2.5} />
+      </span>
+      <span>{t("handOff")}</span>
+    </Button>
+  );
   const sharingAnnouncement =
     activeSharing?.status === "active" && presenter ? (
       <SharingAnnouncement
         member={presenter}
+        action={
+          handOffInAnnouncement && presenter.userId === currentUserId
+            ? handOffButton
+            : undefined
+        }
         isSelf={presenter.userId === currentUserId}
         isDisconnected={isPresenterDisconnected}
         onPass={
@@ -703,7 +790,7 @@ export function RoomBoardHeader({
                   data-testid="board-room-theme"
                   title={roomName ?? undefined}
                   aria-busy={!roomNameLoaded || undefined}
-                  className="max-w-[32rem] truncate border-b border-border px-4 pt-1.5 pb-1 text-center text-sm font-bold"
+                  className="max-w-[32rem] truncate border-b border-border/60 px-4 pt-1.5 pb-1 text-center text-sm font-bold"
                 >
                   {!roomNameLoaded || roomName === null ? (
                     "\u00a0"
@@ -717,8 +804,9 @@ export function RoomBoardHeader({
                   )}
                 </p>
               ) : null}
-              <div className="flex items-center gap-1 p-1 [&_[data-testid=phase-step-trail]]:border-0 [&_[data-testid=phase-step-trail]]:shadow-none">
+              <div className="flex items-center gap-1 p-1">
                 <PhaseStepTrail
+                  embedded
                   phase={phase}
                   timeUp={
                     timer.status === "ended" &&
@@ -737,18 +825,13 @@ export function RoomBoardHeader({
                       : undefined
                   }
                 />
-                {showsNextStep ? nextStepButton("arrow") : null}
+                {showsNextStep
+                  ? nextStepButton("arrow")
+                  : showsFinalCompletion
+                    ? finalCompletionControl("band")
+                    : null}
               </div>
             </div>
-            {showsNextStep && nextStepReason ? (
-              <p
-                data-testid="next-step-reason"
-                aria-hidden="true"
-                className="board-hud rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground"
-              >
-                {nextStepReason}
-              </p>
-            ) : null}
           </div>
         ) : null}
 
@@ -764,29 +847,9 @@ export function RoomBoardHeader({
             data-board-fit-edge="top"
           >
             {activeSharing && !canCompleteSharing ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton}`}
-                data-sharing-completion-cue={
-                  showSharingCompletionCue || undefined
-                }
-                disabled={handOffDisabled}
-                data-unavailable={handOffDisabled || undefined}
-                title={
-                  isLastPresenter ? t("finishPresentation") : t("passToNext")
-                }
-                onClick={() => {
-                  if (showSharingCompletionCue)
-                    setDismissedSharingTurnKey(sharingTurnKey);
-                  onSharingAdvance?.("done");
-                }}
-              >
-                <span className={styles.completionMark} aria-hidden="true">
-                  <Check className="size-3.5" strokeWidth={2.5} />
-                </span>
-                <span>{t("handOff")}</span>
-              </Button>
+              handOffInAnnouncement ? null : (
+                handOffButton
+              )
             ) : showVotingCompletion ? (
               <span
                 className="shrink-0 max-[900px]:absolute max-[900px]:right-0 max-[900px]:top-full max-[900px]:mt-1 max-[900px]:rounded-full max-[900px]:bg-background max-[900px]:px-2"
@@ -1016,73 +1079,11 @@ export function RoomBoardHeader({
                 {t("startFirstPresenter")}
               </Button>
             ) : null}
-            {isResultStep(phase) && isFinalStep ? (
-              outcomePublished && hasFinalDecision ? (
-                <Button
-                  type="button"
-                  className="text-sm h-10 shrink-0 px-3"
-                  onClick={onShowOutcome}
-                >
-                  {t("viewOutcome")}
-                </Button>
-              ) : (
-                <AlertDialog
-                  key={`${phaseRevision}:${isDisconnected}:${isRemovingMember}`}
-                >
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      type="button"
-                      variant={canPublishOutcome ? "default" : "ghost"}
-                      className={`text-sm h-10 shrink-0 px-3 max-[900px]:px-2 max-[900px]:text-sm max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${canPublishOutcome ? styles.nextReady : styles.nextWaiting}`}
-                      disabled={!canPublishOutcome}
-                    >
-                      {/* 待ちの文言は通常の完了文言と同じ幅に重ね、隣の操作の位置を動かさない。 */}
-                      <span className="grid justify-items-center">
-                        <span className="inline-flex items-center gap-2 [grid-area:1/1]">
-                          {finalCompletionWaitingLabel ?? (
-                            <>
-                              <Check
-                                aria-hidden="true"
-                                className="size-4 max-[639px]:hidden"
-                              />
-                              {t("publishOutcome")}
-                            </>
-                          )}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="invisible inline-flex items-center gap-2 [grid-area:1/1]"
-                        >
-                          <span className="size-4 max-[639px]:hidden" />
-                          {t("publishOutcome")}
-                        </span>
-                      </span>
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent aria-describedby={undefined}>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{t("completeSprint")}</AlertDialogTitle>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                      <AlertDialogAction
-                        disabled={
-                          isDisconnected ||
-                          isRemovingMember ||
-                          isNextPhasePending ||
-                          !hasFinalDecision
-                        }
-                        onClick={onPublishOutcome}
-                      >
-                        {t("complete")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )
-            ) : showsNextStep && !isWideBoard ? (
-              nextStepButton("label")
-            ) : null}
+            {showsFinalCompletion && !isWideBoard
+              ? finalCompletionControl("label")
+              : showsNextStep && !isWideBoard
+                ? nextStepButton("label")
+                : null}
 
             <Popover open={roomMenuOpen} onOpenChange={setRoomMenuOpen}>
               <PopoverTrigger asChild>

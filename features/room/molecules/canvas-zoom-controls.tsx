@@ -15,6 +15,7 @@ import {
   MoveHistoryControls,
   type MoveHistoryControlsProps,
 } from "./move-history-controls";
+import { TOOL_ICON_SCALE } from "./tool-icon-scale";
 
 export type CanvasZoomControlsProps = {
   reactionControls?: (disabled: boolean) => ReactNode;
@@ -87,7 +88,10 @@ export function CanvasZoomControls({
                       disabled={toolDisabled}
                       onClick={() => onToolChange("select")}
                     >
-                      <MousePointer2 aria-hidden="true" />
+                      <MousePointer2
+                        aria-hidden="true"
+                        style={{ scale: TOOL_ICON_SCALE.select }}
+                      />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="right">
@@ -108,7 +112,10 @@ export function CanvasZoomControls({
                       disabled={toolDisabled}
                       onClick={() => onToolChange("hand")}
                     >
-                      <Hand aria-hidden="true" />
+                      <Hand
+                        aria-hidden="true"
+                        style={{ scale: TOOL_ICON_SCALE.hand }}
+                      />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="right" className="max-w-xs">

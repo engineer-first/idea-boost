@@ -180,8 +180,7 @@
     "startFirstPresenter": "Start the first presenter",
     "viewOutcome": "View results",
     "publishOutcome": "Complete and view results",
-    "completionWaitingReconnect": "Reconnecting…",
-    "completionWaitingAdoption": "Adopt an idea to finish",
+    "finalComplete": "Complete",
     "completeSprint": "Finish and show the outcome?",
     "cancel": "Cancel",
     "complete": "Complete",
@@ -311,9 +310,6 @@
   },
   "boardNextPhase": {
     "reconnecting": "Reconnecting…",
-    "decision": "Choose an option to continue",
-    "votes": "Use all votes to continue",
-    "votesOthers": "Waiting for all votes",
     "next": "Next step"
   },
   "boardAdvanceNotice": {

@@ -16,6 +16,7 @@ import {
   arrangeSharingComplete,
   arrangeSharingPresenter,
   currentPhaseExpectation,
+  elapseAdvanceNoticeForTest,
   endTimerForTest,
   initializeTestRoom,
   listMemberIds,
@@ -4050,12 +4051,7 @@ describe("RoomDO phase:next", () => {
       isComplete: true,
     });
 
-    ws.send(
-      JSON.stringify({
-        type: "phase:next",
-        ...(await preparedPhaseExpectation(roomName)),
-      }),
-    );
+    // 票を使い切ると、1人でも投票がそろった予告を経て結果へ進む。
     expect(await nextJson(ws)).toMatchObject({
       type: "snapshot",
       phase: buildPhaseStep(5, 3),
@@ -4818,18 +4814,24 @@ describe("RoomDO phase:next", () => {
       ws.addEventListener("message", resolve, { once: true });
     });
 
+    const notice = new Promise<MessageEvent>((resolve) => {
+      ws.addEventListener("message", resolve, { once: true });
+    });
     ws.send(
       JSON.stringify({
         type: "phase:next",
         ...(await currentPhaseExpectation("room-phase-member")),
       }),
     );
+    // 接続中が1人でも予告を経て進むため、予告の時間が過ぎたことにする。
+    expect(JSON.parse(String((await notice).data)).type).toBe("phase:notice");
 
-    const message = await new Promise<MessageEvent>((resolve) => {
+    const message = new Promise<MessageEvent>((resolve) => {
       ws.addEventListener("message", resolve, { once: true });
     });
+    await elapseAdvanceNoticeForTest("room-phase-member");
 
-    const messageBody = JSON.parse(String(message.data));
+    const messageBody = JSON.parse(String((await message).data));
     expect(messageBody.type).toBe("snapshot");
     expect(messageBody.phase).toEqual(buildPhaseStep(2));
 

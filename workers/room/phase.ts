@@ -609,7 +609,7 @@ async function cancelAdvanceNotice(
 // たびに呼び、次を1か所で決める。
 // - 条件を満たさなくなった予告、延長された時間切れの予告、見る人がいない予告を消す
 // - 最後の1票で全員の投票がそろった時（votesJustCompleted）に予告を出す。
-//   接続中が1人なら予告なしで進める
+//   接続中が1人でも予告を出す（次へ進む前に必ず止められるようにする）
 // - 時間切れで、工程固有の条件を満たしていれば予告を出す（共有の工程を除く）
 // 工程を進めたときは true を返す。
 export async function reconcileAdvanceNotice(
@@ -642,8 +642,6 @@ export async function reconcileAdvanceNotice(
     isVotingStep(phase) &&
     !isVotesNoticeHeld(ctx.sql, getPhaseRevision(ctx.sql))
   ) {
-    if (connected.length === 1)
-      return commitAdvance(ctx, phase, getPhaseRevision(ctx.sql));
     await startAdvanceNotice(ctx, "votes", null);
     return false;
   }
@@ -887,7 +885,8 @@ export const phaseHandlers: MessageHandlers<
   "phase:ready": () => {},
 
   // 現在のステップ → 次のステップ。工程固有の条件を満たしていれば誰でも送れる。
-  // 接続中が2人以上なら予告を始め、1人なら予告なしで進める。
+  // 接続中が1人でも予告を始める（1人で使うときも「まって！」で止められるように）。
+  // 予告を見る人がいない（接続中が0人の）ときだけ、予告なしで進める。
   "phase:next": async (ctx, message) => {
     const current = getPhase(ctx.sql);
     if (!matchesExpectedPhase(ctx, message)) {
@@ -907,7 +906,7 @@ export const phaseHandlers: MessageHandlers<
     }
     // 予告中の2回目は予告を作り直さない（残り時間を延ばさない）。
     if (getAdvanceNotice(ctx.sql)) return;
-    if (listConnectedMemberIds(ctx.sql, ctx.broadcaster).length <= 1) {
+    if (listConnectedMemberIds(ctx.sql, ctx.broadcaster).length === 0) {
       await commitAdvance(ctx, current, message.expectedRevision);
       return;
     }

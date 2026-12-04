@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { ProtocolMember } from "@/contracts/room-protocol";
 import { MemberAvatar } from "@/features/room-members";
@@ -19,6 +19,11 @@ export type SharingAnnouncementProps = {
   /** 接続切れのときだけ、案内の行の代わりに「パスする」を出す。 */
   onPass?: () => void;
   passDisabled?: boolean;
+  /**
+   * 発表の順番の操作（発表者本人の「次の人へ」）。案内の右に並べ、
+   * 誰の番かの知らせと交代の操作を 1 つの部品にまとめる（2026-12-04 のオーナーの指摘）。
+   */
+  action?: ReactNode;
 };
 
 /**
@@ -35,18 +40,24 @@ export function SharingAnnouncement({
   isDisconnected = false,
   onPass,
   passDisabled = false,
+  action,
 }: SharingAnnouncementProps) {
   const t = useTranslations("app.boardSharing");
   const showsDisconnected = isDisconnected && !isSelf;
   const showsPass = showsDisconnected && onPass !== undefined;
   const rootRef = useRef<HTMLDivElement>(null);
   const passedFromButtonRef = useRef(false);
+  const usedActionRef = useRef(false);
   // 押した「パスする」が送信中に押せなくなったり、番が移って消えたりすると、
   // フォーカスが body に落ちて次の Tab が画面の先頭から始まる。押した本人だけ中央の表示へ移す（#1453）。
+  // 右の操作（「次の人へ」）も同じく、押して番が移り操作が消えたら中央の表示へ移す。
   useEffect(() => {
-    if (!passedFromButtonRef.current) return;
-    if (showsPass && !passDisabled) return;
-    passedFromButtonRef.current = false;
+    const actionGone = usedActionRef.current && action === undefined;
+    const passGone =
+      passedFromButtonRef.current && !(showsPass && !passDisabled);
+    if (!actionGone && !passGone) return;
+    if (actionGone) usedActionRef.current = false;
+    if (passGone) passedFromButtonRef.current = false;
     const root = rootRef.current;
     const active = document.activeElement;
     if (!root) return;
@@ -58,61 +69,76 @@ export function SharingAnnouncement({
     <div
       ref={rootRef}
       tabIndex={-1}
-      role="status"
-      aria-live="polite"
       data-testid="sharing-current-presenter"
       data-board-fit-occupy="true"
       data-self={isSelf || undefined}
-      className={`pointer-events-none absolute outline-none focus-visible:ring-3 focus-visible:ring-ring/50 left-[var(--board-sharing-announcement-center,var(--board-step-bar-center,50%))] top-[var(--board-step-bar-bottom,112px)] z-[41] flex max-w-[min(28rem,calc(100%-24px))] -translate-x-1/2 flex-col items-start gap-1 rounded-xl border px-4 py-3 text-base font-semibold shadow-tool max-[900px]:top-[156px] min-[640px]:max-[900px]:left-auto min-[640px]:max-[900px]:right-[calc(15rem+0.75rem)] min-[640px]:max-[900px]:max-w-[min(28rem,calc(100%-15rem-0.75rem))] min-[640px]:max-[900px]:translate-x-0 max-[639px]:top-[288px] ${isSelf ? "border-primary bg-primary-soft text-primary-strong" : "border-border bg-background"}`}
+      className={`pointer-events-none absolute outline-none focus-visible:ring-3 focus-visible:ring-ring/50 left-[var(--board-sharing-announcement-center,var(--board-step-bar-center,50%))] top-[var(--board-step-bar-bottom,112px)] z-[41] flex ${action ? "max-w-[min(34rem,calc(100%-24px))]" : "max-w-[min(28rem,calc(100%-24px))]"} -translate-x-1/2 items-center gap-4 rounded-xl border px-4 py-3 text-base font-semibold shadow-tool max-[900px]:top-[156px] min-[640px]:max-[900px]:left-auto min-[640px]:max-[900px]:right-[calc(15rem+0.75rem)] min-[640px]:max-[900px]:max-w-[min(28rem,calc(100%-15rem-0.75rem))] min-[640px]:max-[900px]:translate-x-0 max-[639px]:top-[288px] ${isSelf ? "border-primary bg-primary-soft text-primary-strong" : "border-border bg-background"}`}
     >
       {/* live region は残したまま中身だけ差し替え、交代を確実に読み上げる。
-          発表者が替わったら中身を出し直し、登場の動きで交代に気づけるようにする。 */}
-      <span
-        key={member.userId}
-        className={`${styles.announcement} flex min-w-0 items-center gap-3`}
+          発表者が替わったら中身を出し直し、登場の動きで交代に気づけるようにする。
+          右の「次の人へ」は読み上げの対象に含めない。 */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-w-0 flex-col items-start gap-1"
       >
-        <MemberAvatar
-          name={member.name}
-          avatarId={member.avatarId}
-          color={member.color}
-          size={32}
-        />
-        <span className="min-w-0 break-words">
-          {isSelf
-            ? t("yourTurn")
-            : showsDisconnected
-              ? t("memberDisconnected", { name: member.name })
-              : t("memberTurn", { name: member.name })}
-        </span>
-      </span>
-
-      {showsPass ? (
-        // 枠は押せない層（pointer-events-none）なので、ボタンだけ押せるようにする。
-        // 接続が切れた人のパスは確認を挟まない（順番のメニューの「パス」と同じ）。
-        <span className="pl-11">
-          <Button
-            type="button"
-            variant="outline"
-            className="pointer-events-auto min-h-11 px-3 text-sm"
-            aria-label={t("passMember", { name: member.name })}
-            disabled={passDisabled}
-            onClick={() => {
-              passedFromButtonRef.current = true;
-              onPass?.();
-            }}
-          >
-            {t("pass")}
-          </Button>
-        </span>
-      ) : showsDisconnected ? null : (
-        // 左の余白はアバター（32px）と間隔（gap-3）の和で、名前の書き出しに揃える。
-        // 900px 未満では、この行で案内を広げず名前の幅で折り返し、狭い画面で案内を細く保つ。
         <span
-          className={`pl-11 text-sm font-normal max-[900px]:self-stretch max-[900px]:[contain:inline-size] ${isSelf ? "text-primary-strong" : "text-muted-foreground"}`}
+          key={member.userId}
+          className={`${styles.announcement} flex min-w-0 items-center gap-3`}
         >
-          {isSelf ? t("selfInstruction") : t("listenerInstruction")}
+          <MemberAvatar
+            name={member.name}
+            avatarId={member.avatarId}
+            color={member.color}
+            size={32}
+          />
+          <span className="min-w-0 break-words">
+            {isSelf
+              ? t("yourTurn")
+              : showsDisconnected
+                ? t("memberDisconnected", { name: member.name })
+                : t("memberTurn", { name: member.name })}
+          </span>
         </span>
-      )}
+
+        {showsPass ? (
+          // 枠は押せない層（pointer-events-none）なので、ボタンだけ押せるようにする。
+          // 接続が切れた人のパスは確認を挟まない（順番のメニューの「パス」と同じ）。
+          <span className="pl-11">
+            <Button
+              type="button"
+              variant="outline"
+              className="pointer-events-auto min-h-11 px-3 text-sm"
+              aria-label={t("passMember", { name: member.name })}
+              disabled={passDisabled}
+              onClick={() => {
+                passedFromButtonRef.current = true;
+                onPass?.();
+              }}
+            >
+              {t("pass")}
+            </Button>
+          </span>
+        ) : showsDisconnected ? null : (
+          // 左の余白はアバター（32px）と間隔（gap-3）の和で、名前の書き出しに揃える。
+          // 900px 未満では、この行で案内を広げず名前の幅で折り返し、狭い画面で案内を細く保つ。
+          <span
+            className={`pl-11 text-sm font-normal max-[900px]:self-stretch max-[900px]:[contain:inline-size] ${isSelf ? "text-primary-strong" : "text-muted-foreground"}`}
+          >
+            {isSelf ? t("selfInstruction") : t("listenerInstruction")}
+          </span>
+        )}
+      </div>
+      {action ? (
+        <div
+          className="shrink-0"
+          onClickCapture={() => {
+            usedActionRef.current = true;
+          }}
+        >
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

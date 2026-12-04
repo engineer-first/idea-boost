@@ -9,6 +9,7 @@ import {
   connectRoomAs,
   createRoomAs,
   currentPhaseExpectation,
+  elapseAdvanceNoticeForTest,
   endTimerForTest,
   initializeTestRoom,
   joinRoomAs,
@@ -61,20 +62,32 @@ describe("本文保存を待たない進行", () => {
     );
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
     try {
-      const updated = new Promise<ServerMessage | null>((resolve) =>
-        socket.addEventListener(
-          "message",
-          (event) => resolve(parseServerMessage(event.data)),
-          { once: true },
-        ),
-      );
+      const received: (ServerMessage | null)[] = [];
+      let onMessage = () => {};
+      socket.addEventListener("message", (event) => {
+        received.push(parseServerMessage(event.data));
+        onMessage();
+      });
+      const nextMessage = () =>
+        new Promise<ServerMessage | null>((resolve) => {
+          const take = () => {
+            if (received.length === 0) return false;
+            onMessage = () => {};
+            resolve(received.shift() ?? null);
+            return true;
+          };
+          if (!take()) onMessage = () => void take();
+        });
       socket.send(
         JSON.stringify({
           type: "phase:next",
           ...(await currentPhaseExpectation(name)),
         }),
       );
-      expect(await updated).toMatchObject({
+      // 接続中が1人でも予告を経て進むため、予告の時間が過ぎたことにする。
+      expect(await nextMessage()).toMatchObject({ type: "phase:notice" });
+      await elapseAdvanceNoticeForTest(name);
+      expect(await nextMessage()).toMatchObject({
         type: "snapshot",
         phase: buildPhaseStep(2),
         pendingPhaseTransition: null,

@@ -80,7 +80,7 @@
   flex-shrink: 0;
 }
 
-/* 押せない間は、形と色を残したまま淡くする。理由は帯の下の文言で示す。 */
+/* 押せない間は、形と色を残したまま淡くする。理由の文は出さない。 */
 .arrow:disabled,
 .arrow.pending:disabled {
   border-style: solid;

@@ -9,14 +9,9 @@ import styles from "./next-step-button.module.css";
 // 「次のステップへ」。工程固有の条件を満たしていれば、参加者の誰でもいつでも押せる
 // （ADR 0037）。押すと全員に予告が出るので、ここでは確認を挟まない。
 
-// 押せない間に、何を待てば進めるかをボタンの文言と面で示す。
-export type NextStepWaiting =
-  | { kind: "decision" }
-  // 自分の票が残っている。
-  | { kind: "votes" }
-  // 自分は使い切ったが、ほかの人の票が残っている。
-  | { kind: "votesOthers" }
-  | { kind: "connection" };
+// 押せない間の理由。工程の条件（投票・採用）を待つ間は文で出さず、押せない形だけで示す
+// （2026-12-04 のオーナーの指摘）。通信が戻るのを待つ間だけ「再接続中…」と出す。
+export type NextStepWaiting = { kind: "connection" };
 
 export type NextStepButtonProps = {
   disabled: boolean;
@@ -26,8 +21,7 @@ export type NextStepButtonProps = {
   emphasized?: boolean;
   /**
    * label：文言つきのボタン（狭い画面の右上の操作欄）。
-   * arrow：中央のステップの帯の右端に置く丸い矢印。名前は文言と同じで読み上げられ、
-   * 待ちの理由は帯の下に別に出す（#1680）。
+   * arrow：中央のステップの帯の右端に置く丸い矢印。名前は文言と同じで読み上げられる（#1680）。
    */
   appearance?: "label" | "arrow";
 };
@@ -37,9 +31,6 @@ export function nextStepWaitingLabel(
   t: (key: string) => string,
 ) {
   if (waiting?.kind === "connection") return t("reconnecting");
-  if (waiting?.kind === "decision") return t("decision");
-  if (waiting?.kind === "votes") return t("votes");
-  if (waiting?.kind === "votesOthers") return t("votesOthers");
   return null;
 }
 
