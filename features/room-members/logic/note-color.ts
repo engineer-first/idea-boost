@@ -13,6 +13,7 @@ type NoteColorStyle = {
   foregroundColor: string;
   // 地と同じ系統の濃い色（案E の表の枠の色）。付箋とアイコンには付けず、淡い地の色が白い面に
   // 溶けてしまう所（見ている画面の枠・その表示の縁）で、誰の色かを示すのに使う。
+  // 同じ値の色どうしがあるため、複数の人を並べて見分ける所には使わない。
   accentColor: string;
   avatarClassName: string;
 };

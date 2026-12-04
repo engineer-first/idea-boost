@@ -37,3 +37,14 @@ export const LongContent: Story = {
     }),
   },
 };
+// 淡い作者色（薄い水色・薄い黄色）の付箋も、縁で配置図の地から形が分かる。
+export const PaleColors: Story = {
+  args: {
+    board: completedBoardFixture({
+      notes: completedBoardFixture().notes.map((note, index) => ({
+        ...note,
+        color: index % 2 === 0 ? "orange" : "slate",
+      })),
+    }),
+  },
+};
