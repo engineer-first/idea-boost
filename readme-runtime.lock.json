@@ -48,7 +48,7 @@
         "features/notes/molecules/sticky-note.css": "c13fbff133b7283818616ef497f11cab4ff20d61bf5d3f8f543adf4c3ad17269",
         "features/notes/molecules/sticky-note.tsx": "e83c8c2d2e4fbfd4d794a79f6e778ebc2d346809e207b90e5e1a5d4bca9089a5",
         "features/notes/organisms/private-notes-toolbar.tsx": "2669feddec2ade8a918aaff66cccf8252b88ed25f5bd5c2d13cac9f2e2479a4c",
-        "features/room-members/logic/note-color.ts": "e849e4f1bcccd599d9861c9f33de4c0157f463aebda9ad675bd590a7856877c5",
+        "features/room-members/logic/note-color.ts": "521b1506955e714f53db13cf261037201af3c19c7d0da8cdb9d79478cee9d19c",
         "lib/paper-shadow.ts": "d6e7b7b43568f69f671bf0850268a31e402a45a1ac39a663625146de0ac68d78",
         "lib/throttle.ts": "b25a08758765c117fe645dbb12f5790e229f7f291500fd5c1a61fd5f23d2e7d8",
         "lib/utils.ts": "8ecc01a67c5fc5b8d7917d193c1e0f7781065cdd811306f888f31fd59e2b18a6",
@@ -57,7 +57,7 @@
         "readme-runtime/demo/vote-to-decide/room-members-colors.ts": "0892ab55dcbe0e49643742e5314637e71593ba04201d15f2ee0b0b9241f7a25c",
         "readme-runtime/demo/vote-to-decide/tsconfig.json": "ae83ae4aa000a28cca50d9f0b230e32f8e01c856e3261d1662708043905622f6"
       },
-      "render": "8bad77e59ea2b367c95bd2a93413364acf307989c84ddf859db74bb3abdd41b1"
+      "render": "08405a9a2fb903ac03895e9cd09136b012935b1ae4a7c5a249326bd65845586d"
     }
   }
 }
