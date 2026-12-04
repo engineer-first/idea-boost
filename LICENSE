@@ -1,7 +1,8 @@
 Copyright (c) 2026 Idea Boost 運営チーム（ギリ学生）. All rights reserved.
 
 このリポジトリのソースコード・文書・画像その他の内容（以下「本リポジトリの内容」）の
-著作権その他の権利は、すべて Idea Boost 運営チーム（ギリ学生）に留保されています。
+著作権その他の権利は、第三者が権利を持つもの（4. を参照）を除き、すべて
+Idea Boost 運営チーム（ギリ学生）に留保されています。
 本リポジトリの内容はオープンソースではありません。
 
 1. 公開の目的
@@ -32,7 +33,8 @@ Copyright (c) 2026 Idea Boost 運営チーム（ギリ学生）. All rights rese
 
 --- English summary (for reference only; the Japanese text above prevails) ---
 
-Copyright (c) 2026 Idea Boost team (Giri Gakusei). All rights reserved.
+Copyright (c) 2026 Idea Boost team (Giri Gakusei). All rights reserved,
+except for third-party materials, which remain under their own licenses.
 
 This repository is not open source. It is public only for operational reasons
 such as CI. No license is granted to use, copy, modify, redistribute, use
