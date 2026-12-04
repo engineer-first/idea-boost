@@ -511,7 +511,7 @@ export function RoomBoardCanvas({
         : undefined;
   const presenterFrameColor =
     presenterViewColor !== null
-      ? NOTE_COLOR_STYLES[presenterViewColor].backgroundColor
+      ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
       : null;
   const resetZoom = onResetZoom;
   const zoomIn = onZoomIn;
