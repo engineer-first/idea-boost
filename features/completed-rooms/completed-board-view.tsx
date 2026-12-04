@@ -131,6 +131,8 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
                   height={h}
                   rx={4}
                   fill={NOTE_COLOR_STYLES[note.color].backgroundColor}
+                  className="stroke-border"
+                  strokeWidth={2}
                 />
                 <foreignObject
                   x={x + 8}

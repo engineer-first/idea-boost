@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildSharedOutcome } from "@/contracts/shared-outcomes.fixture";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { SharedOutcomeBoard } from "./shared-outcome-board";
 
 describe("成果の2軸盤面", () => {
@@ -59,8 +60,14 @@ it("保存した色と重なり順を盤面に再現する", () => {
   snapshot.groups = [];
   render(<SharedOutcomeBoard label="課題" phase={1} snapshot={snapshot} />);
   const rectangles = screen.getByRole("img").querySelectorAll("rect");
-  expect(rectangles[0]).toHaveAttribute("fill", "#F39AB5");
-  expect(rectangles[1]).toHaveAttribute("fill", "#88BDF2");
+  expect(rectangles[0]).toHaveAttribute(
+    "fill",
+    NOTE_COLOR_STYLES.pink.backgroundColor,
+  );
+  expect(rectangles[1]).toHaveAttribute(
+    "fill",
+    NOTE_COLOR_STYLES.blue.backgroundColor,
+  );
 });
 
 it.each([1, 2, 3])(
