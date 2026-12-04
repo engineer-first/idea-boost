@@ -12,6 +12,7 @@ import {
   buildMembers,
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
+import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { RoomBoardHeader } from "./room-board-header";
@@ -1046,6 +1047,21 @@ describe("RoomBoardHeader", () => {
     expect(
       screen.getByRole("progressbar", { name: "全工程の現在地" }),
     ).toHaveAttribute("aria-valuenow", "2");
+  });
+
+  it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
+    setup({ onSelectMember: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    const members = buildMembers(2, ME);
+    for (const member of members) {
+      expect(
+        screen.getByText(`付箋の色：${NOTE_COLOR_NAMES[member.color]}`),
+      ).toBeInTheDocument();
+    }
+    const other = members[1];
+    expect(
+      screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
+    ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
   });
 
   it("狭い画面では進行HUDの幅を守り、操作HUDを折り返せる", () => {

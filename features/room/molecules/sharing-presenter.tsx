@@ -23,6 +23,7 @@ import {
 import type { ProtocolMember, SharingState } from "@/contracts/room-protocol";
 import {
   MemberAvatar,
+  MemberColorChip,
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
@@ -54,6 +55,7 @@ export function SharingPresenter({
   const t = useTranslations("app.boardSharing");
   const headerMessages = useTranslations("app.boardHeader");
   const descriptionId = useId();
+  const colorChipIdPrefix = useId();
   const presentIds = new Set(members.map((member) => member.userId));
   const orderRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
@@ -217,6 +219,7 @@ export function SharingPresenter({
                 }
                 action={member.userId === currentUserId ? undefined : "remove"}
                 className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
+                describedBy={`${colorChipIdPrefix}-order-${member.userId} ${colorChipIdPrefix}-status-${member.userId}`}
                 disabled={selectionDisabled}
                 onSelect={
                   member.userId === currentUserId && onEditSelf
@@ -244,16 +247,27 @@ export function SharingPresenter({
                   }
                   color={member.color}
                   size={28}
+                  showColorRing
                 />
                 <span className="min-w-0 flex-1 break-words">
                   {index + 1}. {member.name}
                   {members.filter((m) => m.name === member.name).length > 1 ? (
-                    <span className="block text-muted-foreground">
+                    <span
+                      aria-hidden="true"
+                      className="block text-muted-foreground"
+                    >
                       {NOTE_COLOR_NAMES[member.color]}
                     </span>
                   ) : null}
                 </span>
-                <span className="shrink-0">
+                <MemberColorChip
+                  color={member.color}
+                  id={`${colorChipIdPrefix}-order-${member.userId}`}
+                />
+                <span
+                  id={`${colorChipIdPrefix}-status-${member.userId}`}
+                  className="min-w-[4em] shrink-0 text-right"
+                >
                   {!presentIds.has(member.userId)
                     ? t("left")
                     : sharing.results[index] === "passed"
@@ -295,6 +309,7 @@ export function SharingPresenter({
                 }
                 action={member.userId === currentUserId ? undefined : "remove"}
                 className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
+                describedBy={`${colorChipIdPrefix}-other-${member.userId}`}
                 disabled={selectionDisabled}
                 onSelect={
                   member.userId === currentUserId && onEditSelf
@@ -320,10 +335,15 @@ export function SharingPresenter({
                   }
                   color={member.color}
                   size={28}
+                  showColorRing
                 />
-                <span className="min-w-0 break-words text-base">
+                <span className="min-w-0 flex-1 break-words text-base">
                   {member.name}
                 </span>
+                <MemberColorChip
+                  color={member.color}
+                  id={`${colorChipIdPrefix}-other-${member.userId}`}
+                />
               </MemberSelection>
             ))}
           </div>

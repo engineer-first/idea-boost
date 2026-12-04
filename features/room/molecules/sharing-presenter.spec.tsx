@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { buildSharingState } from "@/contracts/room-protocol.fixture";
+import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import { SharingPresenter } from "./sharing-presenter";
 
 describe("SharingPresenter", () => {
@@ -201,4 +202,39 @@ describe("今の発表者のパス", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(onPassPresenter).not.toHaveBeenCalled();
   });
+});
+
+it("共有する順番の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
+  const sharing = buildSharingState();
+  const late = {
+    userId: "44444444-4444-4444-8444-444444444444",
+    name: "途中参加",
+    color: "orange" as const,
+  };
+  render(
+    <TooltipProvider>
+      <SharingPresenter
+        sharing={sharing}
+        currentUserId={sharing.order[0].userId}
+        members={[...sharing.order, late]}
+        onSelectMember={vi.fn()}
+      />
+    </TooltipProvider>,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+  );
+  const self = sharing.order[0];
+  expect(
+    screen.getByText(`付箋の色：${NOTE_COLOR_NAMES[self.color]}`),
+  ).toBeInTheDocument();
+  const other = sharing.order[1];
+  expect(
+    screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
+  ).toHaveAccessibleDescription(
+    `付箋の色：${NOTE_COLOR_NAMES[other.color]} これから`,
+  );
+  expect(
+    screen.getByRole("button", { name: "途中参加：ルームから外す" }),
+  ).toHaveAccessibleDescription("付箋の色：薄い水色");
 });

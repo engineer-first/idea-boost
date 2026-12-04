@@ -11,9 +11,9 @@ const AVATAR_BORDER_CLASS_NAME = "border-transparent";
 type NoteColorStyle = {
   backgroundColor: string;
   foregroundColor: string;
-  // 地と同じ系統の濃い色（案E の表の枠の色）。付箋とアイコンには付けず、淡い地の色が白い面に
-  // 溶けてしまう所（見ている画面の枠・その表示の縁）で、誰の色かを示すのに使う。
-  // 同じ値の色どうしがあるため、複数の人を並べて見分ける所には使わない。
+  // 地と同じ系統の濃い色（案E の表の枠の色）。付箋には付けず、淡い地の色が白い面に溶けてしまう所
+  // （見ている画面の枠・その表示の縁、参加者の一覧のアイコンの輪と色見本の縁）で使う。
+  // 同じ値の色どうしがあるため、人を見分ける主役は地の色（色見本の塗り）にし、この色だけに頼らない。
   accentColor: string;
   avatarClassName: string;
 };

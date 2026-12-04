@@ -60,6 +60,7 @@ import {
 } from "@/features/invite";
 import {
   MemberAvatar,
+  MemberColorChip,
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
@@ -216,6 +217,7 @@ export function RoomBoardHeader({
   onTimerResume,
   onTimerExtend,
 }: RoomBoardHeaderProps) {
+  const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
   const contextMessages = useTranslations("app.boardContext");
@@ -930,6 +932,7 @@ export function RoomBoardHeader({
                               : "remove"
                           }
                           className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
+                          describedBy={`${memberColorChipIdPrefix}-${member.userId}`}
                           disabled={roomActionDisabled}
                           onSelect={
                             member.userId === currentUserId &&
@@ -954,6 +957,7 @@ export function RoomBoardHeader({
                             color={member.color}
                             size={32}
                             isMe={member.userId === currentUserId}
+                            showColorRing
                             isVotingComplete={completedMemberIds.includes(
                               member.userId,
                             )}
@@ -979,7 +983,10 @@ export function RoomBoardHeader({
                           ) : null}
                           {members.filter((m) => m.name === member.name)
                             .length > 1 ? (
-                            <span className="shrink-0 text-xs text-muted-foreground">
+                            <span
+                              aria-hidden="true"
+                              className="shrink-0 text-xs text-muted-foreground"
+                            >
                               {NOTE_COLOR_NAMES[member.color]}
                             </span>
                           ) : null}
@@ -988,6 +995,10 @@ export function RoomBoardHeader({
                               {t("you")}
                             </span>
                           ) : null}
+                          <MemberColorChip
+                            color={member.color}
+                            id={`${memberColorChipIdPrefix}-${member.userId}`}
+                          />
                         </MemberSelection>
                       </li>
                     ))}

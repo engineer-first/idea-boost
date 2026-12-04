@@ -1597,7 +1597,8 @@
     "editName": "{name}: change display name",
     "removeFromRoom": "{name}: remove from room",
     "others": "{count} more",
-    "otherMembers": "Other participants"
+    "otherMembers": "Other participants",
+    "noteColor": "Note color: {color}"
   },
   "inviteActions": {
     "defaultItem": "Invitation URL",
