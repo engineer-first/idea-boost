@@ -1602,6 +1602,19 @@ export const SharingFollowingPresenter: Story = {
     ),
   },
 };
+// 淡い作者色（薄い水色）でも、見ている画面の枠と下の帯の縁が白に溶けない。
+export const SharingFollowingPalePresenter: Story = {
+  args: { ...SharingFollowingPresenter.args, presenterViewColor: "orange" },
+};
+export const SharingPresentingPaleColor: Story = {
+  args: {
+    ...SharingFollowingPresenter.args,
+    isFollowingPresenterView: false,
+    isPresenterViewOwner: true,
+    isPresenterViewFollowedByOthers: true,
+    presenterViewColor: "orange",
+  },
+};
 export const MoveHistoryMap: Story = {
   args: { ...MoveHistoryAvailable.args, phase: buildPhaseStep(3, 3) },
 };
