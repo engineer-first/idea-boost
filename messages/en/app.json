@@ -1447,7 +1447,11 @@
     "decreaseTitle": "Narrow the map (applies to everyone)",
     "increaseLabel": "Widen the map",
     "increaseTitle": "Widen the map (applies to everyone)",
-    "currentSize": "Current map size: level {level}."
+    "currentSize": "Current map size: level {level}.",
+    "resizeLabel": "Map size (applies to everyone)",
+    "resizeDescription": "Drag an edge or corner of the map, or use the arrow keys, to change its size. Sticky note evaluation values do not change.",
+    "resizeValueText": "Level {level} of {total}",
+    "resizePreview": "Size {level}/{total} · release to apply to everyone"
   },
   "boardContext": {
     "decidedQuestion": "Selected question",

@@ -1213,7 +1213,11 @@
     "decreaseTitle": "マップを狭くする（全員に反映）",
     "increaseLabel": "マップを広くする",
     "increaseTitle": "マップを広くする（全員に反映）",
-    "currentSize": "現在の広さは{level}段階目です。"
+    "currentSize": "現在の広さは{level}段階目です。",
+    "resizeLabel": "マップの広さ（全員に反映）",
+    "resizeDescription": "マップの端や角を引くか、矢印キーで広さを変えます。付箋の評価値は変わりません。",
+    "resizeValueText": "{level}段階目（全{total}段階）",
+    "resizePreview": "広さ {level}/{total}・離すと全員に反映"
   },
   "boardContext": {
     "decidedQuestion": "決定した問い",

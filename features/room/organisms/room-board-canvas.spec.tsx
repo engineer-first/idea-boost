@@ -59,6 +59,7 @@ function setup(
     onZoomOut: vi.fn(),
     onResetZoom: vi.fn(),
     onFitToNotes: vi.fn(),
+    onIdeaMapResize: vi.fn(),
     onSelect: vi.fn(),
     onNoteDragStart: vi.fn(),
     onNoteContentChange: vi.fn(),
@@ -348,6 +349,46 @@ describe("RoomBoardCanvas", () => {
 
     expect(
       screen.queryByTestId("idea-map-size-controls-hud"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([2, 3])(
+    "3-%iではマップの右下の角で広さを変えると、全員へ送る広さの段階を渡す",
+    (step) => {
+      const phase = buildPhaseStep(step, 3);
+      const { props } = setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        ideaMapSizeLevel: 4,
+        ideaMapSizeInitialized: true,
+      });
+      const slider = screen.getByRole("slider", { name: /マップの広さ/ });
+      expect(screen.getByTestId("board-canvas")).toContainElement(slider);
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+      expect(props.onIdeaMapResize).toHaveBeenCalledExactlyOnceWith(5);
+    },
+  );
+
+  it("付箋のドラッグ中は、マップの端と角で広さを変えられない", () => {
+    const phase = buildPhaseStep(2, 3);
+    const { props } = setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      ideaMapSizeLevel: 4,
+      ideaMapSizeInitialized: true,
+      ideaMapIsDragging: true,
+    });
+    const slider = screen.getByRole("slider", { name: /マップの広さ/ });
+    expect(slider).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(props.onIdeaMapResize).not.toHaveBeenCalled();
+  });
+
+  it.each([4, 5])("3-%iではマップの端と角のつまみを出さない", (step) => {
+    const phase = buildPhaseStep(step, 3);
+    setup({ phase, permissions: getBoardPermissions(phase) });
+    expect(
+      screen.queryByTestId("idea-map-resize-frame"),
     ).not.toBeInTheDocument();
   });
 

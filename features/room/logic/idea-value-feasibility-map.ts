@@ -2,6 +2,7 @@ import {
   getIdeaMapDimensions,
   getNoteHeight,
   IDEA_MAP_BASE_DIMENSIONS,
+  IDEA_MAP_SIZE_LEVEL_RANGE,
   IDEA_VALUE_FEASIBILITY_MAP_RANGE,
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_HEIGHT,
@@ -73,6 +74,53 @@ export function getIdeaMapWorldLayout(sizeLevel: number): IdeaMapWorldLayout {
       height: height + IDEA_MAP_WORLD_X_AXIS_HEIGHT,
     },
   };
+}
+
+// マップ面の端と角のつまみ。n・s・e・w は上・下・右・左。
+export type IdeaMapResizeHandle =
+  | "n"
+  | "s"
+  | "e"
+  | "w"
+  | "ne"
+  | "nw"
+  | "se"
+  | "sw";
+
+/**
+ * つまみを引いた位置（マップ面の中心を原点にしたボード上の px）から、
+ * 全員で共有する広さの段階を返す。マップは中心から広がるので、端は中心からの距離で読む。
+ * 段階の間では近いほうへ合わせ、角は横と縦のうち広くなるほうに合わせる。
+ */
+export function getIdeaMapSizeLevelFromResizePointer(
+  handle: IdeaMapResizeHandle,
+  point: { x: number; y: number },
+): number {
+  const nearestLevel = (halfExtent: number, axis: "width" | "height") => {
+    if (!Number.isFinite(halfExtent)) return IDEA_MAP_SIZE_LEVEL_RANGE.min;
+    let best: number = IDEA_MAP_SIZE_LEVEL_RANGE.min;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (
+      let level = IDEA_MAP_SIZE_LEVEL_RANGE.min;
+      level <= IDEA_MAP_SIZE_LEVEL_RANGE.max;
+      level += 1
+    ) {
+      const distance = Math.abs(
+        getIdeaMapWorldLayout(level).plane[axis] / 2 - halfExtent,
+      );
+      if (distance < bestDistance) {
+        best = level;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  };
+  const levels: number[] = [];
+  if (handle.includes("e")) levels.push(nearestLevel(point.x, "width"));
+  if (handle.includes("w")) levels.push(nearestLevel(-point.x, "width"));
+  if (handle.includes("n")) levels.push(nearestLevel(-point.y, "height"));
+  if (handle.includes("s")) levels.push(nearestLevel(point.y, "height"));
+  return Math.max(...levels);
 }
 
 /**

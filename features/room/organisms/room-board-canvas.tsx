@@ -70,6 +70,7 @@ import type {
 } from "../logic/use-canvas-selection";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
+import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
@@ -325,6 +326,7 @@ export function RoomBoardCanvas({
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
   const canvasMessages = useTranslations("app.boardCanvas");
+  const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
   const publishBlockedHint = canvasMessages("publishBlocked");
   const isAdditionalWritingStep =
@@ -441,6 +443,14 @@ export function RoomBoardCanvas({
         />
       ))
     : null;
+  // マップの端と角のつまみ。広さの±と同じく、変えられない間は理由を伝えて止める。
+  const ideaMapResizeDisabledReason = !ideaMapSizeInitialized
+    ? mapSizeMessages("disabledPreparing")
+    : isDisconnected
+      ? mapSizeMessages("disabledDisconnected")
+      : ideaMapIsDragging
+        ? mapSizeMessages("disabledDragging")
+        : null;
   const isPersonalNoteEntryPhase =
     phase.kind === "step" && phase.step === 1 && phase.phase <= 3;
   const isInitialPersonalEntryPhase = isPhaseStep(phase, 1, 1);
@@ -1146,6 +1156,14 @@ export function RoomBoardCanvas({
                   {orderedNotes.map(renderPositionedNote)}
                   {renderIdeaMapDragGhost()}
                 </IdeaValueFeasibilityMap>
+              ) : null}
+              {isIdeaMapWorkspaceStep ? (
+                <IdeaMapResizeFrame
+                  sizeLevel={ideaMapSizeLevel}
+                  cameraZoom={camera.zoom}
+                  disabledReason={ideaMapResizeDisabledReason}
+                  onResize={onIdeaMapResize}
+                />
               ) : null}
               {renderGroups.map((rg) => {
                 const handleUpdateName = (newName: string) => {
