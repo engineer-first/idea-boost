@@ -219,7 +219,7 @@ export function SharingPresenter({
                 }
                 action={member.userId === currentUserId ? undefined : "remove"}
                 className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
-                describedBy={`${colorChipIdPrefix}-order-${member.userId}`}
+                describedBy={`${colorChipIdPrefix}-order-${member.userId} ${colorChipIdPrefix}-status-${member.userId}`}
                 disabled={selectionDisabled}
                 onSelect={
                   member.userId === currentUserId && onEditSelf
@@ -252,7 +252,10 @@ export function SharingPresenter({
                 <span className="min-w-0 flex-1 break-words">
                   {index + 1}. {member.name}
                   {members.filter((m) => m.name === member.name).length > 1 ? (
-                    <span className="block text-muted-foreground">
+                    <span
+                      aria-hidden="true"
+                      className="block text-muted-foreground"
+                    >
                       {NOTE_COLOR_NAMES[member.color]}
                     </span>
                   ) : null}
@@ -261,7 +264,10 @@ export function SharingPresenter({
                   color={member.color}
                   id={`${colorChipIdPrefix}-order-${member.userId}`}
                 />
-                <span className="min-w-[4em] shrink-0 text-right">
+                <span
+                  id={`${colorChipIdPrefix}-status-${member.userId}`}
+                  className="min-w-[4em] shrink-0 text-right"
+                >
                   {!presentIds.has(member.userId)
                     ? t("left")
                     : sharing.results[index] === "passed"

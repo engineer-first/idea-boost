@@ -983,7 +983,10 @@ export function RoomBoardHeader({
                           ) : null}
                           {members.filter((m) => m.name === member.name)
                             .length > 1 ? (
-                            <span className="shrink-0 text-xs text-muted-foreground">
+                            <span
+                              aria-hidden="true"
+                              className="shrink-0 text-xs text-muted-foreground"
+                            >
                               {NOTE_COLOR_NAMES[member.color]}
                             </span>
                           ) : null}

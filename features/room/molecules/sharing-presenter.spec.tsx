@@ -231,7 +231,9 @@ it("共有する順番の各行に、その人の付箋の色見本を色の名�
   const other = sharing.order[1];
   expect(
     screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
-  ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
+  ).toHaveAccessibleDescription(
+    `付箋の色：${NOTE_COLOR_NAMES[other.color]} これから`,
+  );
   expect(
     screen.getByRole("button", { name: "途中参加：ルームから外す" }),
   ).toHaveAccessibleDescription("付箋の色：薄い水色");
