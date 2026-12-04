@@ -20,7 +20,7 @@ export function MemberColorChip({
     <span className="inline-flex shrink-0" data-testid="member-color-chip">
       <span
         aria-hidden="true"
-        className="inline-block size-5 rounded-sm border"
+        className="inline-block size-5 rounded-note border"
         style={{
           backgroundColor: style.backgroundColor,
           borderColor: style.accentColor,

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { fn, userEvent, within } from "storybook/test";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   buildMembers,
@@ -84,5 +85,41 @@ export const PassAwayPresenter: Story = {
     connectedUserIds: ["11111111-1111-4111-8111-111111111111"],
     onPassPresenter: () => {},
     onSelectMember: () => {},
+  },
+};
+
+// 順番の一覧を開いた状態。各行の色見本とアイコンの作者色の輪、途中参加・退出・同名の人を見る。
+const openOrderSharing = buildSharingState({
+  order: buildMembers(5, "11111111-1111-4111-8111-111111111111"),
+  status: "active",
+  currentIndex: 2,
+  results: ["done", "passed"],
+});
+export const OrderWithColorChips: Story = {
+  args: {
+    sharing: openOrderSharing,
+    currentUserId: openOrderSharing.order[0].userId,
+    members: [
+      ...openOrderSharing.order
+        .slice(0, 4)
+        .map((member, index) =>
+          index === 3
+            ? { ...member, name: openOrderSharing.order[1].name }
+            : member,
+        ),
+      {
+        userId: "99999999-9999-4999-8999-999999999999",
+        name: "途中参加",
+        color: "orange",
+      },
+    ],
+    onSelectMember: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: "発表者と全体の順番を確認",
+      }),
+    );
   },
 };

@@ -86,3 +86,24 @@ export const DisconnectedWithCompletion: Story = {
     isVotingComplete: true,
   },
 };
+
+// 共有する順番・参加者の一覧で使う作者色の輪。切断中・完了表示と重なっても見える。自分（isMe）には付けない。
+export const ColorRing: Story = {
+  name: "作者色の輪（20色・切断中・完了・自分）",
+  render: () => (
+    <div className="grid grid-cols-5 gap-6 p-6">
+      {NOTE_COLOR_PALETTE.map((color, index) => (
+        <MemberAvatar
+          key={color}
+          name={`参加者${index + 1}`}
+          color={color}
+          size={28}
+          showColorRing
+          isConnected={index === 1 ? false : undefined}
+          isVotingComplete={index === 2}
+          isMe={index === 3}
+        />
+      ))}
+    </div>
+  ),
+};

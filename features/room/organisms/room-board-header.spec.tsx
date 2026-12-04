@@ -1050,7 +1050,7 @@ describe("RoomBoardHeader", () => {
   });
 
   it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
-    setup();
+    setup({ onSelectMember: vi.fn() });
     fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
     const members = buildMembers(2, ME);
     for (const member of members) {
@@ -1058,6 +1058,10 @@ describe("RoomBoardHeader", () => {
         screen.getByText(`付箋の色：${NOTE_COLOR_NAMES[member.color]}`),
       ).toBeInTheDocument();
     }
+    const other = members[1];
+    expect(
+      screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
+    ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
   });
 
   it("狭い画面では進行HUDの幅を守り、操作HUDを折り返せる", () => {
