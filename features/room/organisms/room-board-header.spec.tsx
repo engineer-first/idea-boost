@@ -1700,6 +1700,32 @@ describe("共有の進行欄", () => {
       "次の人へ",
     );
   });
+  it("「次の人へ」を押して次の人の番に移っても、フォーカスを発表者の表示に残す", () => {
+    const active = { ...sharing, status: "active" as const, currentIndex: 0 };
+    const props = {
+      ...setupProps({
+        phase: buildPhaseStep(2),
+        currentUserId: active.order[0].userId,
+      }),
+      sharing: active,
+      onSharingStart: vi.fn(),
+      onSharingAdvance: vi.fn(),
+    };
+    const { rerender } = render(<RoomBoardHeader {...props} />);
+    const handOff = screen.getByRole("button", { name: "次の人へ" });
+    handOff.focus();
+    fireEvent.click(handOff);
+    expect(props.onSharingAdvance).toHaveBeenCalledExactlyOnceWith("done");
+    rerender(
+      <RoomBoardHeader
+        {...props}
+        sharing={{ ...active, currentIndex: 1, startsAt: Date.now() + 2000 }}
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByTestId("sharing-current-presenter"),
+    );
+  });
   it("案内が隠れるスマホ縦では「次の人へ」を右上の操作欄に置く", () => {
     const active = { ...sharing, status: "active" as const, currentIndex: 0 };
     const original = window.matchMedia;

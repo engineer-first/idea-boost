@@ -323,6 +323,36 @@ describe("次のステップへ進む前の予告", () => {
     expect(rows).toEqual([]);
   });
 
+  it("接続中が0人に見える間に操作権が失われていた phase:next は、予告なしでも工程を進めない", async () => {
+    const roomId = await setup();
+    const phase = await runInRoomDO(roomId, async (_room, state) => {
+      const sql = state.storage.sql;
+      const broadcaster = new RoomBroadcaster(state);
+      // 前段の await の間に送信者のセッションが期限を過ぎ、接続一覧から外れた状態。
+      broadcaster.connectedUserIds = () => [];
+      broadcaster.authorize = () => false;
+      await phaseHandlers["phase:next"](
+        {
+          sql,
+          storage: state.storage,
+          userId: host.sub,
+          ws: new WebSocketPair()[0],
+          reply: () => {},
+          broadcaster,
+          refreshSnapshots: () => {},
+          authorizeMutation: () => false,
+        },
+        {
+          type: "phase:next",
+          expectedPhase: getPhase(sql),
+          expectedRevision: getPhaseRevision(sql),
+        },
+      );
+      return getPhase(sql);
+    });
+    expect(phase).toEqual(step(1, 1));
+  });
+
   it("押した人がルームから外れたら、その人の予告を取り消す", async () => {
     const roomId = await setup();
     const [a, b] = await connectBoth(roomId);

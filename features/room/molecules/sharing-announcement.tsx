@@ -47,12 +47,17 @@ export function SharingAnnouncement({
   const showsPass = showsDisconnected && onPass !== undefined;
   const rootRef = useRef<HTMLDivElement>(null);
   const passedFromButtonRef = useRef(false);
+  const usedActionRef = useRef(false);
   // 押した「パスする」が送信中に押せなくなったり、番が移って消えたりすると、
   // フォーカスが body に落ちて次の Tab が画面の先頭から始まる。押した本人だけ中央の表示へ移す（#1453）。
+  // 右の操作（「次の人へ」）も同じく、押して番が移り操作が消えたら中央の表示へ移す。
   useEffect(() => {
-    if (!passedFromButtonRef.current) return;
-    if (showsPass && !passDisabled) return;
-    passedFromButtonRef.current = false;
+    const actionGone = usedActionRef.current && action === undefined;
+    const passGone =
+      passedFromButtonRef.current && !(showsPass && !passDisabled);
+    if (!actionGone && !passGone) return;
+    if (actionGone) usedActionRef.current = false;
+    if (passGone) passedFromButtonRef.current = false;
     const root = rootRef.current;
     const active = document.activeElement;
     if (!root) return;
@@ -124,7 +129,16 @@ export function SharingAnnouncement({
           </span>
         )}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? (
+        <div
+          className="shrink-0"
+          onClickCapture={() => {
+            usedActionRef.current = true;
+          }}
+        >
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -23,6 +23,7 @@ export function useWideBoard(): boolean {
 
 // 共有の発表者の案内（「あなたの順番です」）がボードの上に見える幅。
 // これより狭いスマホ縦では案内が左上の欄に隠れるため、順番の操作は右上の操作欄に置く。
+// 境目は SharingAnnouncement の配置（max-[639px]）と同じ。片方だけ変えない。
 export const SHARING_ANNOUNCEMENT_QUERY = "(width >= 640px)";
 
 function subscribeAnnouncement(onChange: () => void): () => void {

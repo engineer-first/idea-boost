@@ -566,7 +566,6 @@ export function RoomBoardHeader({
               className={`h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${styles.finalCompletion}`}
               // 通信が戻るのを待つ間は、矢印と同じく「再接続中…」と出す。
               aria-label={isDisconnected ? undefined : t("publishOutcome")}
-              title={isDisconnected ? undefined : t("publishOutcome")}
               data-final-completion="true"
               disabled={!canPublishOutcome}
             >
