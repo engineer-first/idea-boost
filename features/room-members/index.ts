@@ -3,6 +3,7 @@
 // 両方に適用される）なので、付箋を描画する側（room feature）へも公開する。
 export { NOTE_COLOR_NAMES, NOTE_COLOR_STYLES } from "./logic/note-color";
 export { MemberAvatar } from "./molecules/member-avatar";
+export { MemberColorChip } from "./molecules/member-color-chip";
 export { MemberSelection } from "./molecules/member-selection";
 export {
   ROOM_MEMBERS_MAX_VISIBLE,

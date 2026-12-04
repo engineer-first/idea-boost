@@ -34,6 +34,8 @@ export type MemberAvatarProps = {
   style?: CSSProperties;
   // 自分自身かどうか。true で青いリング（"あなた" マーカー）。
   isMe?: boolean;
+  // 付箋の色見本と並べる一覧で、アイコンの外側に作者色（濃い色）の輪を付ける。
+  showColorRing?: boolean;
   // 現在の工程を完了したメンバーかどうか。投票先は表示しない。
   isVotingComplete?: boolean;
   completionLabel?: string;
@@ -47,6 +49,7 @@ export function MemberAvatar({
   size = 36,
   style,
   isMe = false,
+  showColorRing = false,
   isVotingComplete = false,
   completionLabel,
 }: MemberAvatarProps) {
@@ -74,7 +77,8 @@ export function MemberAvatar({
           }
           data-testid="avatar"
           data-self={isMe ? "true" : undefined}
-          className={`relative inline-flex shrink-0 items-center justify-center rounded-full border ${NOTE_COLOR_STYLES[color].avatarClassName} ${
+          data-color-ring={showColorRing ? "true" : undefined}
+          className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${showColorRing ? "border-2" : `border ${NOTE_COLOR_STYLES[color].avatarClassName}`} ${
             isMe
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
               : ""
@@ -84,6 +88,9 @@ export function MemberAvatar({
             height: size,
             backgroundColor: NOTE_COLOR_STYLES[color].backgroundColor,
             color: NOTE_COLOR_STYLES[color].foregroundColor,
+            borderColor: showColorRing
+              ? NOTE_COLOR_STYLES[color].accentColor
+              : undefined,
             ...style,
           }}
         >

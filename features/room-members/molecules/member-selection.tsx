@@ -7,6 +7,7 @@ export function MemberSelection({
   action,
   children,
   className,
+  describedBy,
   disabled = false,
   onSelect,
 }: {
@@ -15,6 +16,8 @@ export function MemberSelection({
   action?: "remove";
   children: ReactNode;
   className?: string;
+  /** 押せる時は読み上げ名が中身を上書きするので、中身の補足（色見本など）を説明として添える。 */
+  describedBy?: string;
   disabled?: boolean;
   onSelect?: () => void;
 }) {
@@ -29,6 +32,7 @@ export function MemberSelection({
           ? t("removeFromRoom", { name: displayName })
           : displayName
       }
+      aria-describedby={describedBy}
       aria-haspopup="dialog"
       disabled={disabled}
       onClick={(event) => {
