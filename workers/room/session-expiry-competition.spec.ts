@@ -402,6 +402,9 @@ it("期限前に即時確定済みの進行は元接続の失効とalarmで二�
           expectedRevision: revision,
         }),
       );
+      // 接続中が1人でも予告を経て進むため、期限前に予告の時間が過ぎたことにする。
+      state.storage.sql.exec("UPDATE advance_notice SET ends_at = 0");
+      await instance.alarm();
       expect(instance.getPhase()).toEqual(buildPhaseStep(2));
       vi.setSystemTime(now + 2000);
       await instance.webSocketMessage(

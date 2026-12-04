@@ -13,6 +13,12 @@
   /* ボードの上に重なる帯の中で、フェーズ名と今のステップを押せるようにする。 */
   pointer-events: auto;
 }
+/* 外枠のある部品の中では、枠と影を重ねない（線は外枠1本と薄い区切り1本まで）。 */
+.embedded {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .phase {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@ import {
   arrangeSharingComplete,
   connectRoomAs,
   createRoomAs,
+  elapseAdvanceNoticeOnceStartedForTest,
   endTimerForTest,
   type RoomSocket,
   runInRoomDO,
@@ -184,6 +185,8 @@ it("投票ステップを離れる時点では現在フェーズの票を保存�
       expectedPhase: instance.getPhase(),
       expectedRevision: getPhaseRevision(state.storage.sql),
     });
+    // 接続中が1人でも予告を経て進むため、予告の時間が過ぎたことにする。
+    state.storage.sql.exec("UPDATE advance_notice SET ends_at = 0");
     await instance.alarm();
     const row = requireValue(await instance.getProgressHistory()).entries[0];
     expect(
@@ -249,15 +252,20 @@ it("盤面抽出失敗は欠落として時刻を保全し、時刻自体の保�
     state.storage.sql.exec(
       "CREATE TRIGGER reject_history BEFORE UPDATE ON progress_history BEGIN SELECT RAISE(ABORT,'history unavailable'); END",
     );
-    await expect(
-      phaseHandlers["phase:next"](context(state), {
-        type: "phase:next",
-        expectedPhase: current,
-        expectedRevision: getPhaseRevision(state.storage.sql),
-      }),
-    ).rejects.toThrow("history unavailable");
+    await phaseHandlers["phase:next"](context(state), {
+      type: "phase:next",
+      expectedPhase: current,
+      expectedRevision: getPhaseRevision(state.storage.sql),
+    });
+    // 接続中が1人でも予告を経て進むため、確定は予告の時間が過ぎた後の alarm で試みる。
+    state.storage.sql.exec("UPDATE advance_notice SET ends_at = 0");
+    await expect(instance.alarm()).rejects.toThrow("history unavailable");
     expect(instance.getPhase()).toEqual(current);
     expect((await instance.getProgressHistory())?.entries).toHaveLength(2);
+    // 確定できなかった予告の alarm が後の検証へ漏れないよう片付ける。
+    state.storage.sql.exec("DROP TRIGGER reject_history");
+    state.storage.sql.exec("DELETE FROM advance_notice");
+    await state.storage.deleteAlarm();
   });
 });
 
@@ -508,13 +516,15 @@ it("盤面outboxの書込だけ失敗した場合は欠落で進行し、WSで�
       expectedRevision: revision,
     }),
   );
-  expect(await socket.next()).toMatchObject({
-    type: "error",
-    code: "invalid-message",
-  });
-  await runInRoomDO(room.roomId, async (instance) => {
+  // 1人でも予告を経て進むため、確定は予告の時間が過ぎた後の alarm で試みる。
+  await elapseAdvanceNoticeOnceStartedForTest(room.roomId).catch(() => {});
+  await runInRoomDO(room.roomId, async (instance, state) => {
     expect(instance.getPhase()).toEqual({ kind: "step", phase: 1, step: 4 });
     expect((await instance.getProgressHistory())?.entries).toHaveLength(2);
+    // 確定できなかった予告の alarm が後の検証へ漏れないよう、失敗の仕掛けと予告を片付ける。
+    state.storage.sql.exec("DROP TRIGGER reject_timestamps");
+    state.storage.sql.exec("DELETE FROM advance_notice");
+    await state.storage.deleteAlarm();
   });
   socket.close();
 });
@@ -575,6 +585,8 @@ it.each([
       expectedPhase: current,
       expectedRevision: getPhaseRevision(state.storage.sql),
     });
+    // 接続中が1人でも予告を経て進むため、予告の時間が過ぎたことにする。
+    state.storage.sql.exec("UPDATE advance_notice SET ends_at = 0");
     await instance.alarm();
     const rows = requireValue(await instance.getProgressHistory()).entries;
     expect(rows).toHaveLength(2);

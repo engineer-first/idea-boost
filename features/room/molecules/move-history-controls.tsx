@@ -11,6 +11,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { TOOL_ICON_SCALE } from "./tool-icon-scale";
 
 export type MoveHistoryAction = {
   label: string;
@@ -106,7 +107,10 @@ export function MoveHistoryControls({
                     aria-label={name}
                     aria-describedby={`${id}-${direction}`}
                   >
-                    <Icon aria-hidden="true" />
+                    <Icon
+                      aria-hidden="true"
+                      style={{ scale: TOOL_ICON_SCALE.history }}
+                    />
                   </Button>
                 </fieldset>
               </TooltipTrigger>

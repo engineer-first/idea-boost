@@ -29,36 +29,12 @@ export const Emphasized: Story = {
   args: { emphasized: true },
 };
 
-// 予告の間など、待つ理由を示せない場合は破線の枠だけで押せないことを示す。
+// 予告の間や、投票・採用を待つ間。理由の文は出さず、押せない形だけで示す。
 export const Disabled: Story = {
   args: { disabled: true },
 };
 
-// 採用する付箋を確定するまで押せない。
-export const WaitingDecision: Story = {
-  args: {
-    disabled: true,
-    waiting: { kind: "decision" },
-  },
-};
-
-// 自分の票が残っている間。
-export const WaitingOwnVotes: Story = {
-  args: {
-    disabled: true,
-    waiting: { kind: "votes" },
-  },
-};
-
-// 自分は使い切り、ほかの人の投票を待つ間。
-export const WaitingOthersVotes: Story = {
-  args: {
-    disabled: true,
-    waiting: { kind: "votesOthers" },
-  },
-};
-
-// 再接続中。
+// 通信が戻るのを待つ間だけ、ボタンに「再接続中…」と出す。
 export const Reconnecting: Story = {
   args: { disabled: true, waiting: { kind: "connection" } },
 };

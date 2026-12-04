@@ -20,3 +20,28 @@ function getSnapshot(): boolean {
 export function useWideBoard(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => true);
 }
+
+// 共有の発表者の案内（「あなたの順番です」）がボードの上に見える幅。
+// これより狭いスマホ縦では案内が左上の欄に隠れるため、順番の操作は右上の操作欄に置く。
+export const SHARING_ANNOUNCEMENT_QUERY = "(width >= 640px)";
+
+function subscribeAnnouncement(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const query = window.matchMedia(SHARING_ANNOUNCEMENT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getAnnouncementSnapshot(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return true;
+  return window.matchMedia(SHARING_ANNOUNCEMENT_QUERY).matches;
+}
+
+/** 発表者の案内が見える幅か。判定できない環境は見える幅として扱う。 */
+export function useSharingAnnouncementVisible(): boolean {
+  return useSyncExternalStore(
+    subscribeAnnouncement,
+    getAnnouncementSnapshot,
+    () => true,
+  );
+}

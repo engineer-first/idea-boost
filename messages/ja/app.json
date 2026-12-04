@@ -180,8 +180,7 @@
     "startFirstPresenter": "最初の人を開始",
     "viewOutcome": "成果を見る",
     "publishOutcome": "完了して成果を表示",
-    "completionWaitingReconnect": "再接続中…",
-    "completionWaitingAdoption": "採用すると完了",
+    "finalComplete": "完了",
     "completeSprint": "完了して成果を表示しますか？",
     "cancel": "キャンセル",
     "complete": "完了する",
@@ -311,9 +310,6 @@
   },
   "boardNextPhase": {
     "reconnecting": "再接続中…",
-    "decision": "採用すると次へ",
-    "votes": "全票使うと次へ",
-    "votesOthers": "投票がそろうと次へ",
     "next": "次のステップへ"
   },
   "boardAdvanceNotice": {

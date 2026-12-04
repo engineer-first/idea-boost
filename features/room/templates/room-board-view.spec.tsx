@@ -2167,7 +2167,7 @@ describe("RoomBoardView", () => {
       screen.queryByRole("button", { name: "次のステップへ" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "採用すると完了" }),
+      screen.getByRole("button", { name: "完了して成果を表示" }),
     ).toBeDisabled();
 
     rerender(
@@ -3571,14 +3571,9 @@ describe("RoomBoardView", () => {
 
           decision: null,
         });
-        const actionName = (decided: boolean) =>
-          phase === 3
-            ? decided
-              ? "完了して成果を表示"
-              : "採用すると完了"
-            : decided
-              ? "次のステップへ"
-              : "採用すると次へ";
+        // 採用前も待ちの理由の文は出さず、同じ名前のまま押せない形にする。
+        const actionName = (_decided: boolean) =>
+          phase === 3 ? "完了して成果を表示" : "次のステップへ";
         const assertProgress = (decided: boolean) => {
           expect(
             screen.queryAllByTestId("member-voting-complete"),
@@ -3759,7 +3754,7 @@ describe("RoomBoardView", () => {
       });
 
       expect(
-        screen.getByRole("button", { name: "採用すると次へ" }),
+        screen.getByRole("button", { name: "次のステップへ" }),
       ).toBeDisabled();
     });
 
@@ -4359,7 +4354,7 @@ describe("反復ワークフロー", () => {
       timer: { status: "ended", durationMs: 300_000 },
     });
     expect(
-      screen.getByRole("button", { name: "採用すると次へ" }),
+      screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "もう一度投票する" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(

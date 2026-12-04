@@ -376,18 +376,19 @@ describe("次のステップへ進む前の予告", () => {
     }
   });
 
-  it("接続中が1人のとき phase:next は予告なしで次の工程へ進む", async () => {
+  it("接続中が1人でも phase:next は予告を出し、時間が過ぎてから次の工程へ進む", async () => {
     const roomId = await setup();
     const a = await connectRoomAs(host, roomId, DELIVER);
     try {
       await a.next();
       await sendNext(a, roomId);
-      let message = await a.next();
-      while (message.type !== "phase:updated") {
-        expect(message.type).not.toBe("phase:notice");
-        message = await a.next();
-      }
-      expect(message.phase).toEqual(step(1, 2));
+      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+        initiatorUserId: host.sub,
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 1));
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 2));
     } finally {
       a.close();
     }
@@ -637,7 +638,7 @@ describe("投票がそろった時の予告", () => {
     }
   });
 
-  it("接続中が1人のときは、票を使い切った時点で予告なしで結果へ進む", async () => {
+  it("接続中が1人でも、票を使い切った時点で予告を出してから結果へ進む", async () => {
     const roomId = await setup(step(1, 4));
     const noteId = await arrangeVotes(roomId, { [host.sub]: 1 });
     const a = await connectRoomAs(host, roomId, DELIVER);
@@ -646,12 +647,12 @@ describe("投票がそろった時の予告", () => {
       a.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      let message = await a.next();
-      while (message.type !== "phase:updated") {
-        expect(message.type).not.toBe("phase:notice");
-        message = await a.next();
-      }
-      expect(message.phase).toEqual(step(1, 5));
+      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "votes",
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 5));
     } finally {
       a.close();
     }

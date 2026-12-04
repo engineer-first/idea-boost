@@ -16,7 +16,7 @@ describe("共有HUD", () => {
     async (width) => {
       const page = await browser.newPage({ viewport: { width, height: 720 } });
       await page.goto(
-        `${origin}/iframe.html?id=room-roomboardlayout--sharing-active&viewMode=story`,
+        `${origin}/iframe.html?id=room-roomboardlayout--my-sharing-turn&viewMode=story`,
       );
       const speaker = page.getByRole("button", {
         name: "発表者と全体の順番を確認",
@@ -29,11 +29,23 @@ describe("共有HUD", () => {
       const hud = await page.getByTestId("board-control-hud").boundingBox();
       if (!hud) throw new Error("操作HUDがありません");
       expect(timer.y).toBeGreaterThanOrEqual(hud.y + hud.height + 11);
-      const next = await page
+      // 「次の人へ」は「あなたの順番です」の中にまとめ、右上の操作欄やタイマーに重ねない。
+      const announcement = page.getByTestId("sharing-current-presenter");
+      const next = await announcement
         .getByRole("button", { name: "次の人へ", exact: true })
         .boundingBox();
       if (!next) throw new Error("進行ボタンがない");
       expect(next.x + next.width).toBeLessThan(width);
+      const overlaps = (
+        a: { x: number; y: number; width: number; height: number },
+        b: { x: number; y: number; width: number; height: number },
+      ) =>
+        a.x < b.x + b.width &&
+        b.x < a.x + a.width &&
+        a.y < b.y + b.height &&
+        b.y < a.y + a.height;
+      expect(overlaps(next, hud)).toBe(false);
+      expect(overlaps(next, timer)).toBe(false);
       await speaker.click();
       expect(await page.getByText("ホスト", { exact: true }).count()).toBe(0);
       await page.close();
@@ -105,11 +117,10 @@ describe("共有HUD", () => {
       ),
     ).toSatisfy((names: string[]) => names.every((name) => name === "none"));
     expect(await page.getByRole("timer").textContent()).toBe("03:00");
+    // 聞く人には、発表者本人の操作の「次の人へ」を出さない。
     expect(
-      await page
-        .getByRole("button", { name: "次の人へ", exact: true })
-        .isDisabled(),
-    ).toBe(true);
+      await page.getByRole("button", { name: "次の人へ", exact: true }).count(),
+    ).toBe(0);
     await page.close();
   });
 });
