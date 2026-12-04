@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { NOTE_COLOR_PALETTE } from "@/contracts/room-protocol";
+import {
+  MEMBER_COLOR_ASSIGNMENT_ORDER,
+  NOTE_COLOR_PALETTE,
+} from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "./note-color";
 
 function relativeLuminance(hexColor: string): number {
@@ -36,7 +39,49 @@ function compositeHexColor(
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
+// Issue #1682 でオーナーが選んだ案E（Miro の 14 色＋足りない 6 色）。割り当ての順に並べる。
+const MIRO_BASED_PALETTE = [
+  "#FFE86D",
+  "#86B4F9",
+  "#FDC8CE",
+  "#77C7BE",
+  "#6AE08D",
+  "#DAEBFE",
+  "#FD9AE7",
+  "#FFB575",
+  "#D8C1AB",
+  "#FF9E9E",
+  "#FFD2F2",
+  "#D1F09F",
+  "#B2D0FE",
+  "#B3E65F",
+  "#9CE6FF",
+  "#81E7DE",
+  "#FED9C5",
+  "#E0DAFE",
+  "#FFF79E",
+  "#B8ACFB",
+] as const;
+
 describe("NOTE_COLOR_STYLES", () => {
+  it("割り当ての順に、案E の地の色を持つ", () => {
+    expect(
+      MEMBER_COLOR_ASSIGNMENT_ORDER.map(
+        (color) => NOTE_COLOR_STYLES[color].backgroundColor,
+      ),
+    ).toEqual(MIRO_BASED_PALETTE);
+  });
+
+  it("20色すべてで本文の文字が7:1以上で読める", () => {
+    for (const color of NOTE_COLOR_PALETTE) {
+      const style = NOTE_COLOR_STYLES[color];
+      expect(
+        contrastRatio(style.foregroundColor, style.backgroundColor),
+        color,
+      ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it("20色それぞれに異なる背景色と4.5:1以上の文字色を持つ", () => {
     const styles = Object.values(NOTE_COLOR_STYLES);
     expect(styles).toHaveLength(20);

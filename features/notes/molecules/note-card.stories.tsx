@@ -7,7 +7,9 @@ import {
   waitFor,
   within,
 } from "storybook/test";
+import { MEMBER_COLOR_ASSIGNMENT_ORDER } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import { NoteCard } from "./note-card";
 
 const meta = {
@@ -752,4 +754,66 @@ export const DecidedWithVotingStickers: Story = {
     }),
     vote: { ...meta.args.vote, displayMode: "voting", canVote: true },
   },
+};
+
+type ColorGridState = "plain" | "selected" | "adoptionFocused" | "decided";
+
+// 全20色の地の上で、本文・選択の青い輪・注目のオレンジ・決定の緑・投票のシールが見えるかを並べて確かめる。
+// 並びは新しい参加者へ割り当てる順。
+function renderColorGrid(state: ColorGridState): Story["render"] {
+  return (args) => (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(5, 200px)",
+        alignItems: "start",
+        gap: 48,
+      }}
+    >
+      {MEMBER_COLOR_ASSIGNMENT_ORDER.map((color, index) => (
+        <NoteCard
+          {...args}
+          key={color}
+          note={buildNote({
+            id: `color-${color}`,
+            color,
+            content: `${index + 1}. ${NOTE_COLOR_NAMES[color]}`,
+            dotVotes: {
+              subjective: { count: 2, votedByMe: false, ownCount: 0 },
+              objective: { count: 3, votedByMe: false, ownCount: 0 },
+            },
+          })}
+          isSelected={state === "selected"}
+          isAdoptionFocused={state === "adoptionFocused"}
+          isDecided={state === "decided"}
+          vote={{
+            ...args.vote,
+            displayMode: state === "plain" ? "hidden" : "result",
+          }}
+          className="relative"
+          style={{}}
+        />
+      ))}
+    </div>
+  );
+}
+
+export const AllColors: Story = {
+  parameters: { layout: "padded" },
+  render: renderColorGrid("plain"),
+};
+
+export const AllColorsSelected: Story = {
+  ...AllColors,
+  render: renderColorGrid("selected"),
+};
+
+export const AllColorsAdoptionFocused: Story = {
+  ...AllColors,
+  render: renderColorGrid("adoptionFocused"),
+};
+
+export const AllColorsDecided: Story = {
+  ...AllColors,
+  render: renderColorGrid("decided"),
 };
