@@ -243,3 +243,7 @@ Owner・Member・Viewerは既存の開発ログインを使い、別ブラウザ
 ## つくっている人たち
 
 [![Idea Boost のリポジトリにコミットした人たちのアイコン一覧](https://contrib.rocks/image?repo=engineer-first/idea-boost)](https://github.com/engineer-first/idea-boost/graphs/contributors)
+
+## ライセンス
+
+このリポジトリは運用の都合で公開していますが、オープンソースではありません。権利はすべて Idea Boost 運営チーム（ギリ学生）が留保しており、書面による事前の許可なしに利用・複製・改変・再配布・商用利用はできません。詳細と相談先は [LICENSE](LICENSE) を参照してください。

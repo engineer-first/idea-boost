@@ -1,0 +1,45 @@
+Copyright (c) 2026 Idea Boost 運営チーム（ギリ学生）. All rights reserved.
+
+このリポジトリのソースコード・文書・画像その他の内容（以下「本リポジトリの内容」）の
+著作権その他の権利は、すべて Idea Boost 運営チーム（ギリ学生）に留保されています。
+本リポジトリの内容はオープンソースではありません。
+
+1. 公開の目的
+   このリポジトリは、CI などの運用の都合で公開しています。公開していることは、
+   本リポジトリの内容の利用を許諾するものではありません。
+
+2. 禁止事項
+   書面による事前の許可なしに、本リポジトリの内容の全部または一部を利用、複製、改変、
+   再配布、商用利用すること、またはこれをもとにしたサービスを提供することはできません。
+
+3. GitHub 上での閲覧と fork
+   GitHub の利用規約が利用者に認める範囲（GitHub 上での閲覧と fork）は妨げません。
+   ただし、それを超える利用の許諾は含みません。
+
+4. 第三者の権利
+   本リポジトリが利用する第三者のライブラリなどは、それぞれのライセンスに従います。
+
+5. 無保証・免責
+   本リポジトリの内容は「現状のまま」提供され、明示・黙示を問わず、いかなる保証もしません。
+   本リポジトリの内容に関連して生じた損害について、Idea Boost 運営チーム（ギリ学生）は
+   責任を負いません。
+
+6. 利用の相談先
+   利用の許可についてのご相談は、Idea Boost（https://ideaboost.dev）の
+   お問い合わせフォーム（https://forms.gle/Adq3ZMyEVGEnxb169）で受け付けます。
+
+この表示は日本語を正文とします。以下の英語は参考のための要約です。
+
+--- English summary (for reference only; the Japanese text above prevails) ---
+
+Copyright (c) 2026 Idea Boost team (Giri Gakusei). All rights reserved.
+
+This repository is not open source. It is public only for operational reasons
+such as CI. No license is granted to use, copy, modify, redistribute, use
+commercially, or provide any service based on its source code, documents, or
+images without prior written permission. Viewing and forking on GitHub, as
+permitted by the GitHub Terms of Service, are not restricted. Third-party
+libraries remain under their own licenses. The contents are provided "as is",
+without warranty of any kind, and the team is not liable for any damages
+arising from them. For permission, please use the contact form linked from
+https://ideaboost.dev (https://forms.gle/Adq3ZMyEVGEnxb169).
