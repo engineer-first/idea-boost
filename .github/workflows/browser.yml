@@ -4,12 +4,16 @@ name: Browser
 # 検査は3つに分けて並列に回し（1本だと約7分）、同名の集約ジョブ browser が必須チェックを報告する（ADR 0036）。
 # - PR: 画面に関わる変更があるときだけ回す（判定は scripts/ci-scope.mts）。
 #   スマホ幅（600px 未満）は `mobile` ラベルがある PR だけ回す。
+#   ラベル付け（labeled）では起動しない。Renovate やループは PR を開くのと同時にラベルを付けるので、
+#   同じ commit に Browser が2本起き、取り消された側が必須チェック browser の結果として残って
+#   auto-merge が止まる（#1738）。`mobile` を後から付けたときは browser-mobile-label.yml が
+#   この workflow を手動実行（mobile=true）する。
 # - develop へのマージ後: 毎回 PC・iPad 幅を回し、PR で回さなかった変更の影響も拾う。
 # 必須チェック browser が pending で残らないよう、workflow とジョブは常に起動し、
 # 対象外のときはステップだけを飛ばして成功で終える。
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [develop]
   workflow_dispatch:

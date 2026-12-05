@@ -75,6 +75,26 @@ describe("PRごとのCIで待つ検査", () => {
     expect(check?.env?.BROWSER_MOBILE).toContain("steps.scope.outputs.mobile");
   });
 
+  it("browser は PR のラベル付けでは起動しない（同じ commit に必須チェック browser を二重に作らない）", () => {
+    // Renovate やループは PR を開くのと同時にラベルを付ける。labeled でも起動すると同じ commit に
+    // Browser が2本起き、取り消された側が必須チェック browser の結果として残って auto-merge が止まった（#1738）。
+    const types = (browser.on.pull_request as { types?: string[] }).types;
+    expect(types).toEqual(["opened", "synchronize", "reopened"]);
+  });
+
+  it("mobile ラベルを付けたときだけ、別 workflow が Browser をスマホ幅つきで手動実行する", () => {
+    const label = workflow("browser-mobile-label.yml");
+    expect(label.on).toHaveProperty("pull_request.types", ["labeled"]);
+    // 必須チェックの名前を使わない（skipped の browser で結果を上書きしない）。
+    expect(Object.keys(label.jobs)).not.toContain("browser");
+    const job = Object.values(label.jobs)[0];
+    expect(job?.if).toContain("github.event.label.name == 'mobile'");
+    const run = job?.steps.map((s) => s.run ?? "").join("\n");
+    expect(run).toContain("gh workflow run browser.yml");
+    expect(run).toContain("mobile=true");
+    expect(browser.on).toHaveProperty("workflow_dispatch.inputs.mobile");
+  });
+
   it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
     const unit = ci.jobs.unit;
     expect(unit.strategy?.["fail-fast"]).toBe(false);
