@@ -1,13 +1,32 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "security:minimumReleaseAgeNpm"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
   "timezone": "Asia/Tokyo",
   "schedule": ["before 9am"],
   "labels": ["dependencies"],
   "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
   "dependencyDashboard": {
     "enabled": true
   },
+  "lockFileMaintenance": {
+    "description": "推移依存の版を週1回まとめて上げる。公開から3日たっていない版は .npmrc の min-release-age で npm 自身が選ばないので、Renovate 側の待機は外す（解決のたびに npm が待つ）",
+    "enabled": true,
+    "schedule": ["before 9am on monday"],
+    "minimumReleaseAge": null,
+    "automerge": true
+  },
+  "customManagers": [
+    {
+      "description": "readme-runtime.json のビルドコマンドに直書きした assemblyscript の版",
+      "customType": "regex",
+      "managerFilePatterns": ["/^readme-runtime\\.json$/"],
+      "matchStrings": [
+        "-p (?<depName>assemblyscript)@(?<currentValue>[0-9][^ \"]*)"
+      ],
+      "datasourceTemplate": "npm"
+    }
+  ],
   "packageRules": [
     {
       "description": "1.0以上のパッチを1つのPRにまとめ、developの必須チェックが成功した後にGitHubのauto-mergeで取り込む (#395)",
@@ -36,6 +55,38 @@
       "automerge": true
     },
     {
+      "description": "開発にだけ使う依存は、0.xとメジャーもCI（lint・型・unit・Worker・browser・build・smoke）が動かして確かめるので、必須チェックの成功後に自動で取り込む。本番の成果物に効くものは下のルールで外す",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["patch", "minor", "major"],
+      "automerge": true
+    },
+    {
+      "description": "GitHub Actionsは commit SHA に固定し、SHAの更新・パッチ・マイナーを1つのPRにまとめて必須チェックの成功後に取り込む",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["pin", "pinDigest", "digest", "patch", "minor"],
+      "groupName": "github actions",
+      "automerge": true
+    },
+    {
+      "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーと0.xのマイナーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のエージェントによるレビュー）",
+      "matchDepTypes": ["devDependencies"],
+      "matchPackageNames": [
+        "wrangler",
+        "miniflare",
+        "@cloudflare/vitest-plugin",
+        "@opennextjs/cloudflare",
+        "tailwindcss",
+        "@tailwindcss/postcss",
+        "typescript",
+        "@typescript/native",
+        "@types/node",
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
       "description": "WranglerとVitest pluginはMiniflareの版を固定する。直接のMiniflare（preview-smoke用）も同じ版へ揃えるため、3つを同じPRで更新する。ずれると lockfile にMiniflareとworkerdが2つずつ残る（docs/development/dependencies.md のMiniflareの版、.github/scripts/miniflare-version.spec.ts）",
       "matchPackageNames": [
         "wrangler",
@@ -45,10 +96,23 @@
       "groupName": "wrangler and miniflare"
     },
     {
-      "description": "Wranglerが同梱するMiniflareはnpmのbetaタグで公開され、latestは更新の止まった4のまま。既定ではbeta間の更新PRが出ないため、betaにも追従する",
+      "description": "Wranglerが同梱するMiniflareはnpmのbetaタグで公開され、latestは更新の止まった4のまま。既定ではbeta間の更新PRが出ないため、betaにも追従する。Miniflare 5のbetaは版の形（5.<日付>.<n>-beta）でパッチ・マイナーを表すので、Wranglerと同じく必須チェックの成功後に取り込む",
       "matchPackageNames": ["miniflare"],
       "ignoreUnstable": false,
       "respectLatest": false
+    },
+    {
+      "description": "npm本体は package.json の packageManager と mise.toml の npm:npm の2か所に書く。開発端末・CI・ループはmiseが入れたnpmを使うので、2つを同じPRで上げる（.github/scripts/renovate-config.spec.ts で版の一致を検査）",
+      "matchPackageNames": ["npm", "npm:npm"],
+      "matchDepTypes": ["packageManager", "tools"],
+      "groupName": "npm"
+    },
+    {
+      "description": "Nodeは偶数のLTSだけを使う。奇数版（27・29…）へのPRを作らない。LTSのメジャー移行は依存のengine・peer条件を確かめるため、エージェントがレビューする",
+      "matchPackageNames": ["node"],
+      "allowedVersions": "/^\\d*[02468](\\.|$)/",
+      "groupName": "node",
+      "matchDepTypes": ["tools", "engines"]
     },
     {
       "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、Dashboardで承認した時だけ更新する（docs/development/dependencies.md の限定override）",
@@ -61,6 +125,12 @@
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
+      "description": "readme-runtimeのassemblyscriptは、版を上げたらwasmとreadme-runtime.lock.jsonを作り直す必要があり、CIでは作り直しを確かめないので、エージェントがレビューする",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["assemblyscript"],
       "automerge": false
     }
   ]

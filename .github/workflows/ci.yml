@@ -16,14 +16,14 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
           # マージ済み RoomDO migration の不変性をベースとの差分で検査する。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
           cache_max_age_days: 1
@@ -95,15 +95,15 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
-          install_args: node
+          install_args: npm:npm node
           cache_max_age_days: 1
 
       - name: Install dependencies
@@ -116,17 +116,17 @@ jobs:
   workers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
-          install_args: node
+          install_args: npm:npm node
           cache_max_age_days: 1
 
       # worker 系のテストは workerd を起動するため、関係する変更がある PR と develop へのマージ後だけ回す。
@@ -177,15 +177,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
-          install_args: node
+          install_args: npm:npm node
           cache_max_age_days: 1
 
       - name: Install dependencies
@@ -208,15 +208,15 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
-          install_args: node
+          install_args: npm:npm node
           cache_max_age_days: 1
 
       - name: Install dependencies

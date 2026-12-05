@@ -15,14 +15,14 @@ jobs:
   chromatic:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Chromaticがブランチ・コミットを識別するための履歴を取得する。
           fetch-depth: 0
           # 後続にgit push/fetchはないため、トークンをworkspaceに残さない。
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
           cache_max_age_days: 1
@@ -31,7 +31,7 @@ jobs:
         run: npm ci
 
       - name: Publish Storybook
-        uses: chromaui/action@latest
+        uses: chromaui/action@2bf39c5491a49e013e1be4f110a28999b2057601 # v18.17.0
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           # 撮影停止はプロジェクト設定のUI Tests / UI Reviewを両方OFFにする。

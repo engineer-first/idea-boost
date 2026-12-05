@@ -29,6 +29,9 @@ indexの自動更新はしないため、stage後に整形された差分は確�
 構造検査はhookの発火やモデルの判断品質を保証しない。hookを利用しない環境でも
 手動のlint・テストとCIを実行する。Codexには毎ターン全テストを走らせるStop hookを追加しない。
 Claudeの既存hooksは [.claude/settings.json](../../.claude/settings.json) で別途管理する。
+ClaudeのSessionStart hook（[mise-env.sh](../../.claude/hooks/mise-env.sh)）は、`mise env` の結果を `CLAUDE_ENV_FILE` へ書き、
+以後のBashが `mise.toml` で固定したNode・npmを使うようにする。Claude CodeのBashは起動時のPATHを使い続け、
+ディレクトリごとの `mise.toml` を読まないため（[依存関係の保守](dependencies.md#nodejsとnpm)）。
 ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)）は、未コミットのTypeScriptの変更があるときに
 `typecheck` と、変えたファイルに関係するテストだけ（`vitest related`）を回す。`workers/`・`contracts/` を変えたら
 関係するworkerテストも回し、テスト設定・`package.json`・tsconfigを変えたときとTypeScriptのファイルを消したときは全テストを回す。

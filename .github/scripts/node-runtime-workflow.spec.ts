@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 type MiseActionInputs = {
+  install_args?: string;
   cache?: boolean;
   cache_max_age_days?: number;
 };
@@ -16,6 +17,16 @@ type Workflow = {
 };
 
 const directory = new URL("../workflows/", import.meta.url);
+
+// `uses: jdx/mise-action@<SHA> # v5.x.y` のうち、v5のSHAだけを集める
+const miseVersions = readdirSync(directory)
+  .filter((name) => name.endsWith(".yml"))
+  .flatMap((name) => [
+    ...readFileSync(new URL(name, directory), "utf8").matchAll(
+      /uses: (jdx\/mise-action@[0-9a-f]{40}) # v5\./g,
+    ),
+  ])
+  .map((m) => m[1]);
 
 // pull_request / push だけで動き、公開物を作らないworkflow。
 // それ以外（デプロイ・リリース記録・workflow_run・PR Preview build）は、
@@ -35,7 +46,15 @@ describe("CIのNodeセキュリティ更新と外部ダウンロード", () => {
         const label = `${name}の${job}（step ${index + 1}）`;
 
         it(`${label}はGitHub配布の失敗時に別の配布元へ切り替えられるv5を使う`, () => {
-          expect(step.uses).toBe("jdx/mise-action@v5");
+          // SHA固定（renovate-config.spec.ts）のため、版はコメントの方で確かめる
+          expect(step.uses).toMatch(/^jdx\/mise-action@[0-9a-f]{40}$/);
+          expect(miseVersions).toContain(step.uses);
+        });
+
+        it(`${label}はmise.tomlで固定したnpmを入れる（Node同梱のnpmを使わない）`, () => {
+          const args = step.with?.install_args;
+          if (args === undefined) return; // 指定が無ければ mise.toml の全ツールを入れる
+          expect(args.split(/\s+/)).toContain("npm:npm");
         });
 
         if (cacheableWorkflows.has(name)) {

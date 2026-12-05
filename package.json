@@ -19,7 +19,7 @@
     "format": "biome format --write",
     "format:md": "remark . --ext md --quiet --frail --output",
     "cf-typegen": "wrangler types --config workers/wrangler.jsonc workers/worker-configuration.d.ts",
-    "typecheck": "npm run cf-typegen && node node_modules/@typescript/native/bin/tsc --noEmit && node node_modules/@typescript/native/bin/tsc -p workers/tsconfig.json --noEmit && node node_modules/@typescript/native/bin/tsc -p scripts/tsconfig.json --noEmit",
+    "typecheck": "npm run -s cf-typegen > /dev/null && node node_modules/@typescript/native/bin/tsc --noEmit && node node_modules/@typescript/native/bin/tsc -p workers/tsconfig.json --noEmit && node node_modules/@typescript/native/bin/tsc -p scripts/tsconfig.json --noEmit",
     "tsc": "node node_modules/@typescript/native/bin/tsc",
     "test": "vitest run --passWithNoTests",
     "pretest:workers": "npm run gen:room-do-migrations",
@@ -135,7 +135,7 @@
   "engines": {
     "node": "^26.13.1"
   },
-  "packageManager": "npm@11.21.3",
+  "packageManager": "npm@12.2.3",
   "sideEffects": [
     "**/*.css",
     "./instrumentation-client.ts",

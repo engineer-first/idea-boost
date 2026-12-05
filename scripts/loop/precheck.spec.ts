@@ -305,6 +305,32 @@ describe("isStalledPr: ループが流す PR が1時間動いていなければ�
       ),
     ).toBe(true);
   });
+  it("自動マージを待つ Renovate の PR は、必須チェックが落ちるまで起こさない（AI を使わず CI だけで取り込む）", () => {
+    const renovate = (over: Partial<Parameters<typeof isStalledPr>[0]>) =>
+      pr({ labels: ["dependencies"], author: "app/renovate", ...over });
+    expect(isStalledPr(renovate({ autoMerge: true }), ACTOR, NOW)).toBe(false);
+    expect(
+      isStalledPr(
+        renovate({ autoMerge: true, failing: true, updatedAt: hoursAgo(0.3) }),
+        ACTOR,
+        NOW,
+      ),
+    ).toBe(true);
+  });
+  it("自動マージを待つ Renovate の PR も、1日動かなければ止まっているとみなす（チェックが始まらない等）", () => {
+    expect(
+      isStalledPr(
+        pr({
+          labels: ["dependencies"],
+          author: "app/renovate",
+          autoMerge: true,
+          updatedAt: hoursAgo(25),
+        }),
+        ACTOR,
+        NOW,
+      ),
+    ).toBe(true);
+  });
   it("動きがあって1時間たっていなければ、周回が作業中とみなす", () => {
     expect(isStalledPr(pr({ updatedAt: hoursAgo(0.5) }), ACTOR, NOW)).toBe(
       false,
