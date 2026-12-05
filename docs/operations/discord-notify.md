@@ -11,7 +11,7 @@ GitHub の出来事を Discord に送る workflow と、その設定。webhook �
 
 ## 人に頼む通知
 
-`needs-human` は、ループが人にしかできない作業で止まった合図（[ループ開発](../loop/README.md#人に頼むとき)）。ループはオーナーの GitHub アカウントで動くので、GitHub の通知はオーナー本人に届かない。そこで Discord の Issue のチャンネルで、オーナーだけをメンションする。
+`needs-human` は、ループが人にしかできない作業で止まった合図（[ループ開発](../loop/reference.md#人に頼むとき)）。ループはオーナーの GitHub アカウントで動くので、GitHub の通知はオーナー本人に届かない。そこで Discord の Issue のチャンネルで、オーナーだけをメンションする。
 
 - `OWNER_DISCORD_ID`：オーナーの Discord のユーザー ID（数字）。未設定か数字でないときは、メンション無しで送り、workflow に警告を残す。ループが設定・変更してよい。
 - メンションは `allowed_mentions` でこの1人に限る。タイトルに `@everyone` などが入っていても、ほかの人には通知しない。

@@ -119,7 +119,7 @@ bash scripts/setup-worktree.sh
 
 1Password のサービスアカウントを使える Mac（ループの Mac mini）では、
 [.env.tpl](.env.tpl) の参照を `op inject` で埋めて `GOOGLE_CLIENT_ID` などの値も入れます。
-トークンや `op` が無い環境では今までどおり example の値で作ります（[秘密の置き場](docs/loop/README.md#秘密の置き場)）。
+トークンや `op` が無い環境では今までどおり example の値で作ります（[秘密の置き場](docs/loop/reference.md#秘密の置き場)）。
 
 ### 認証のローカル開発
 

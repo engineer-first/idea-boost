@@ -532,3 +532,62 @@ describe("CLI: automation が一時ファイルの symlink 経由で起動して
     expect(r.stderr).toContain("usage");
   });
 });
+
+describe("起こす理由に対象の番号を含め、周回が探し直さずに使え、後で何のために起きたかを集計できる", () => {
+  const build: BuildState = {
+    stopped: false,
+    developRed: false,
+    openLoopPrs: 0,
+    maxOpenLoopPrs: 2,
+    ready: 0,
+    stalledPrs: 0,
+  };
+  it("build は止まっている PR と拾える loop:ready の番号を、流す順に出す", () => {
+    expect(
+      decideBuild({ ...build, stalledPrs: 2, stalledPrNumbers: [12, 34] })
+        .reason,
+    ).toBe("止まっている PR が 2 本（先に流す：#12, #34）");
+    expect(
+      decideBuild({ ...build, ready: 2, readyNumbers: [56, 78] }).reason,
+    ).toBe("拾える loop:ready が 2 件（#56, #78）");
+  });
+  it("番号は5件までにして1行に収める", () => {
+    expect(
+      decideBuild({ ...build, ready: 7, readyNumbers: [1, 2, 3, 4, 5, 6, 7] })
+        .reason,
+    ).toBe("拾える loop:ready が 7 件（#1, #2, #3, #4, #5 ほか2件）");
+  });
+  it("replan は blocked と選べる提案の番号を出す", () => {
+    expect(
+      decideReplan({
+        stopped: false,
+        ready: 5,
+        blocked: 3,
+        blockedNumbers: [7, 8, 9],
+      }).reason,
+    ).toBe("blocked が 3 件（#7, #8, #9）");
+    expect(
+      decideReplan({
+        stopped: false,
+        ready: 5,
+        blocked: 0,
+        proposals: 1,
+        proposalNumbers: [42],
+      }).reason,
+    ).toBe("選べる提案が 1 件（#42）");
+  });
+  it("mend は失敗した run を出す", () => {
+    expect(
+      decideMend({
+        stopped: false,
+        developRed: true,
+        failedRun: "ci.yml run 123 / abc1234",
+      }).reason,
+    ).toBe("develop の CI が赤（ci.yml run 123 / abc1234）");
+  });
+  it("patrol は歩く変更の範囲を出す", () => {
+    expect(decidePatrol(state()).reason).toBe(
+      `画面・境界の変更 1 件（${SHA.slice(0, 7)}..develop）`,
+    );
+  });
+});
