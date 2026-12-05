@@ -124,7 +124,7 @@ it("Preview buildはPR headをcheckoutし、RoomDO SQLもartifactへ含める", 
       "utf8",
     ),
   );
-  const steps = workflow.jobs.build.steps;
+  const steps = workflow.jobs["preview-build"].steps;
   expect(
     steps.find((step: { uses?: string }) =>
       step.uses?.startsWith("actions/checkout@"),

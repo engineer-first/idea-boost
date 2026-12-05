@@ -3,7 +3,7 @@ name: PR Preview Build
 # 人が動く画面でPRを見たいときだけ、PRに preview ラベルを付けてPreviewを作る。
 # ここはSecretなしでPRのコードからPreviewのbundleを作るだけ。公開・削除は
 # preview.yml が develop の定義で行う（workflow_run）。
-# ラベルのないPR・別のリポジトリからのPRでは build ジョブが skipped になり、
+# ラベルのないPR・別のリポジトリからのPRでは preview-build ジョブが skipped になり、
 # preview.yml も起動しない。
 on:
   pull_request:
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  preview-build:
     if: >-
       contains(github.event.pull_request.labels.*.name, 'preview') &&
       github.event.pull_request.head.repo.full_name == github.repository &&

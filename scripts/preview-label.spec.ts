@@ -33,11 +33,16 @@ describe("PR Preview は preview ラベルを付けたときだけ", () => {
     ).toBe(false);
   });
 
+  it("必須チェックと同じ名前のジョブを持たない", () => {
+    for (const required of ["lint", "test", "browser", "build", "smoke"])
+      expect(Object.keys(build.jobs)).not.toContain(required);
+  });
+
   it("Preview build はラベル付け・push で起動し、ラベルのある同じリポジトリの PR だけを build する", () => {
     expect(build.on.pull_request.types).toEqual(
       expect.arrayContaining(["labeled", "synchronize", "reopened"]),
     );
-    const condition = build.jobs.build.if ?? "";
+    const condition = build.jobs["preview-build"].if ?? "";
     expect(condition).toContain(
       "contains(github.event.pull_request.labels.*.name, 'preview')",
     );
