@@ -23,6 +23,7 @@ import {
   type PatrolState,
   pickNext,
   type ReleaseState,
+  requiredChecksSettled,
 } from "./precheck.mts";
 
 const NOW = Date.parse("2026-11-24T12:00:00+09:00");
@@ -331,6 +332,31 @@ describe("isStalledPr: ループが流す PR が1時間動いていなければ�
       ),
     ).toBe(true);
   });
+  it("自動マージを待つ Renovate の PR でも、必須チェックが全部終わって1時間マージされなければ止まっている（#1738）", () => {
+    // チェックが通れば auto-merge は数分で進む。終わったのに open のままなら、
+    // 取り消された重複実行が必須チェックに残る等で GitHub が止めている。
+    const renovate = (over: Partial<Parameters<typeof isStalledPr>[0]>) =>
+      pr({
+        labels: ["dependencies"],
+        author: "app/renovate",
+        autoMerge: true,
+        settled: true,
+        ...over,
+      });
+    expect(isStalledPr(renovate({ updatedAt: hoursAgo(2) }), ACTOR, NOW)).toBe(
+      true,
+    );
+    expect(
+      isStalledPr(renovate({ updatedAt: hoursAgo(0.5) }), ACTOR, NOW),
+    ).toBe(false);
+    expect(
+      isStalledPr(
+        renovate({ settled: false, updatedAt: hoursAgo(2) }),
+        ACTOR,
+        NOW,
+      ),
+    ).toBe(false);
+  });
   it("動きがあって1時間たっていなければ、周回が作業中とみなす", () => {
     expect(isStalledPr(pr({ updatedAt: hoursAgo(0.5) }), ACTOR, NOW)).toBe(
       false,
@@ -409,6 +435,37 @@ describe("isFailingPr: auto-merge が進まない PR を見分ける", () => {
         ],
       }),
     ).toBe(false);
+  });
+});
+
+describe("requiredChecksSettled: 必須チェックが全部終わったか", () => {
+  const check = (name: string, conclusion: string) => ({
+    name,
+    conclusion,
+    startedAt: "2026-12-05T14:13:00Z",
+  });
+  const all = ["lint", "test", "browser", "build"].map((n) =>
+    check(n, "SUCCESS"),
+  );
+  it("必須チェックが全部結論を持てば終わっている（取り消し・飛ばしも結論に数える）", () => {
+    expect(
+      requiredChecksSettled({
+        statusCheckRollup: [
+          ...all,
+          check("smoke", "SKIPPED"),
+          check("browser", "CANCELLED"),
+        ],
+      }),
+    ).toBe(true);
+  });
+  it("実行中か、まだ始まっていない必須チェックがあれば終わっていない", () => {
+    expect(
+      requiredChecksSettled({
+        statusCheckRollup: [...all, check("smoke", "")],
+      }),
+    ).toBe(false);
+    expect(requiredChecksSettled({ statusCheckRollup: all })).toBe(false);
+    expect(requiredChecksSettled({})).toBe(false);
   });
 });
 
