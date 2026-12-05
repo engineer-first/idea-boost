@@ -22,9 +22,13 @@ Node.jsはビルドと検証のホスト。公開先はworkerdであり、Node�
 
 ## Renovateによる更新PR
 
-`renovate.json` を正本とし、方針は `.github/scripts/renovate-config.spec.ts` で検査する。Mend Renovate の GitHub App がこのリポジトリだけを対象に、日本時間9時前に更新PRを作る。どの版も公開から3日たってから取り込み（`minimumReleaseAge`）、直後の取り下げや乗っ取られた版を避ける。1時間あたりのPR作成数の上限（`config:recommended` の既定は2）は外す。パッチ・マイナーをまとめたためPRの数は少なく、上限があると朝の時間帯に作られずに翌日へ持ち越されるため（2026-11-17に発生）。同時に開くPRの上限は既定の10のまま。
+`renovate.json` を正本とし、方針は `.github/scripts/renovate-config.spec.ts` で検査する。Mend Renovate の GitHub App がこのリポジトリだけを対象に更新PRを作る。
 
-依存の更新は、CIで確かめられる範囲を自動マージに任せ、AIも人も読まない（2026-12-05のオーナー方針）。自動マージはGitHubのauto-mergeで、developの必須チェック（`ci.yml` の lint・test・build・smoke と `browser.yml` の browser）が最新headで成功した時だけ取り込む。rulesetと必須チェックは緩めない。developへの取り込みと本番公開は別で、CIで分からない挙動の変化は、本番公開時にreleaseスキルがリリースノートから確かめる。
+依存の更新は人が触らない（2026-12-05のオーナー方針）。CIで確かめられる範囲は自動マージに任せ、それ以外はループ（build）が拾ってマージまで進める。人が承認・チェックを付ける所は作らない。
+
+- **待つのは公開から3日だけ。** どの版も公開から3日たってからPRにする（`minimumReleaseAge`）。直後の取り下げや乗っ取られた版を避けるため。時間帯の `schedule` は置かず、3日たてばその回の実行でPRを作る。lockfileメンテナンスだけは週1回（月曜の日本時間9時前）にまとめる。1時間あたりのPR作成数の上限は外す（`prHourlyLimit: 0`）
+- **自動マージは必須チェックの成功後だけ。** GitHubのauto-mergeで、developの必須チェック（`ci.yml` の lint・test・build・smoke と `browser.yml` の browser）が最新headで成功した時だけ取り込む。rulesetと必須チェックは緩めない。CIで分からない挙動の変化は、本番公開時にreleaseスキルがリリースノートから確かめる
+- **Dependency Dashboard は作らない。** `dependencyDashboard.enabled: false`。承認待ちの更新が無く、ループはPRとラベルから状態を読むので、人に向けたIssueは要らない。止める更新は下の「ループが拾うPR」のとおり `renovate.json` のルールに書く
 
 Renovateが管理する版の指定は次のとおり。ここに無い場所へ版を直書きしない。増やすときは `customManagers` に足す。
 
@@ -36,45 +40,40 @@ Renovateが管理する版の指定は次のとおり。ここに無い場所へ
 | `.github/workflows/*.yml` | actionの版。commit SHAに固定し、版をコメントに残す（`helpers:pinGitHubActionDigestsToSemver`） |
 | `readme-runtime.json`     | ビルドコマンドの assemblyscript（`customManagers`）                                            |
 
-| 更新                                                           | 扱い                                                                                                                                                                                                                                                                                                           |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0以上のパッチ・マイナー                                      | パッチ・マイナーを別々の1つのPRにまとめ、自動マージ。対象は依存・npm本体・miseのツール                                                                                                                                                                                                                         |
-| 開発にだけ使う依存（devDependencies）                          | 0.x・メジャーも自動マージ。lint・型・テスト・build・smokeを動かす道具なので、壊れればCIが落ちる                                                                                                                                                                                                                |
-| lockfileのメンテナンス                                         | 毎週月曜に1つのPRで推移依存を上げ、自動マージ                                                                                                                                                                                                                                                                  |
-| GitHub Actions                                                 | SHA固定・SHAの更新・パッチ・マイナーを1つのPRにまとめ、自動マージ。メジャーはエージェントがレビューする                                                                                                                                                                                                        |
-| npm本体                                                        | `packageManager` と `mise.toml` を同じPRで上げる。パッチ・マイナーは自動マージ、メジャーはエージェントがレビューする                                                                                                                                                                                           |
-| 本番で動く依存のメジャーと0.x                                  | 部品ごとのPR。エージェントがレビューする（next・react・class-variance-authority など）                                                                                                                                                                                                                         |
-| 開発用でも本番の成果物・デプロイ・実行環境に効く依存のメジャー | エージェントがレビューする。対象は `renovate.json` に名前で列挙（Wrangler・Miniflare・Vitest plugin・OpenNext・Tailwind・TypeScript・Node/React の型）                                                                                                                                                         |
-| Node                                                           | 偶数のLTSだけを候補にし（奇数版のPRは作らない）、`mise.toml` と `engines.node` を同じPRで上げる。LTSのメジャー移行はエージェントがレビューする                                                                                                                                                                 |
-| Wrangler・Vitest plugin・Miniflare                             | 3つを1つのPRにまとめる。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」）                                                                                                                                                                                                                         |
-| readme-runtimeの assemblyscript                                | wasmと `readme-runtime.lock.json` の作り直しが要り、CIでは確かめないため、エージェントがレビューする                                                                                                                                                                                                           |
-| `overrides` の固定版                                           | Dashboard で承認した時だけPRを作る。削除・更新は下の「限定override」の条件で判断する                                                                                                                                                                                                                           |
-| TypeScriptのメジャー                                           | #738 の条件を満たすまでDependency Dashboard（Renovateが作るIssue）で承認した時だけPRを作る                                                                                                                                                                                                                     |
-| 脆弱性の修正                                                   | Dependabotのアラートを元にRenovateが予定外でもPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま。修正版が公開から3日たっていないと、`.npmrc` の `min-release-age` でnpmが版を拒み、lockfileを更新できずにCIが落ちる。ループが拾い、その版だけ `--min-release-age=0` で解決してPRに理由を書く |
+| 更新                                                           | 扱い                                                                                                                                                                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0以上のパッチ・マイナー                                      | パッチ・マイナーを別々の1つのPRにまとめ、自動マージ。対象は依存・npm本体・miseのツール                                                                                                                                             |
+| 開発にだけ使う依存（devDependencies）                          | 0.x・メジャーも自動マージ。lint・型・テスト・build・smokeを動かす道具なので、壊れればCIが落ちる                                                                                                                                    |
+| lockfileのメンテナンス                                         | 毎週月曜に1つのPRで推移依存を上げ、自動マージ                                                                                                                                                                                      |
+| GitHub Actions                                                 | SHA固定・SHAの更新・パッチ・マイナーを1つのPRにまとめ、自動マージ。メジャーはループ                                                                                                                                                |
+| npm本体                                                        | `packageManager` と `mise.toml` を同じPRで上げる。パッチ・マイナーは自動マージ、メジャーはループ                                                                                                                                   |
+| readme-runtimeの assemblyscript                                | 自動マージ。版はREADMEのカードを作り直すときに使うだけで、コミット済みのwasm・カードは変わらない（下の注）                                                                                                                         |
+| 本番で動く依存のメジャーと0.x                                  | 部品ごとのPR。ループ（next・react・class-variance-authority など）                                                                                                                                                                 |
+| 開発用でも本番の成果物・デプロイ・実行環境に効く依存のメジャー | ループ。対象は `renovate.json` に名前で列挙（Wrangler・Miniflare・Vitest plugin・OpenNext・Tailwind・TypeScript・Node/React の型）                                                                                                 |
+| Node                                                           | 偶数のLTSだけを候補にし（奇数版のPRは作らない）、`mise.toml` と `engines.node` を同じPRで上げる。LTSのメジャー移行はループ                                                                                                         |
+| Wrangler・Vitest plugin・Miniflare                             | 3つを1つのPRにまとめる。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」）                                                                                                                                             |
+| `overrides` の固定版                                           | まとめに混ぜない個別のPR。lockfileの別の版と比べてパッチと誤判定されるため自動マージせず、ループが下の「限定override」の条件で確かめる                                                                                             |
+| 脆弱性の修正                                                   | Dependabotのアラートを元にRenovateが3日を待たずにPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま。npmが新しすぎる版を拒んでCIが落ちたらループが拾い、その版だけ `--min-release-age=0` で解決してPRに理由を書く |
 
-依存更新PRには `dependencies` ラベルが付く。ループ（build）が見る依存のPRは、**自動マージの対象外のPR**と、**自動マージを予約したが必須チェックが落ちたか競合したPR**だけ。auto-mergeを待っているPRでは、precheckがループを起こさない（`scripts/loop/precheck.mts` の `isStalledPr`）。ただしauto-mergeを予約したまま1日動かないPRは、チェックが始まらない等とみなしてループが拾う。拾ったPRは下の「エージェントによるレビュー」の手順でマージまで進める（[ループ開発の「人の判断待ちにしない PR」](../loop/reference.md#人の判断待ちにしない-pr)）。Renovateのマージはdevelopへのマージ通知（Discord）から外す。本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
+assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だけが変わる。2026-12-05に0.28.20→0.28.21で作り直すと、wasmは同じバイト列で、lockの `inputs`（コマンドを含むハッシュ）だけが変わった。カードとlockはCIで確かめず、部品の変更でも古くなる（READMEの「先頭のカード」）ので、版の更新でまで作り直さない。次にカードを作り直すときに新しい版で揃う。
 
-自動マージが失敗のまま取り込んだ場合（必須チェックが見落とした不具合）は、その範囲の `automerge` を `false` に戻して原因を調べ、検査を足してから戻す。導入時の最初のまとめPR #1000 では、`overrides` の誤判定・OpenNextの設定変更・optional peerの不足で必須チェックが失敗し、取り込まれずに止まった。
+### ループが拾うPR
 
-まとめPRは1つの部品の失敗で全体が止まる。#1000と同じく、必要な修正をそのブランチへ足すか、developで先に直してから取り込む。すぐに直せない部品は `packageRules` で一時的にまとめから外し、外した理由と戻す条件をこの文書に書く。
+依存更新PRには `dependencies` ラベルが付く。ループの build が拾うのは、**自動マージの対象外のPR**（1時間動かなければ）と、**自動マージを予約したが必須チェックが落ちたか競合したPR**（15分）。auto-mergeを待っているPRでは、precheckがループを起こさない。ただし1日動かないPRは、チェックが始まらない等とみなして拾う（`scripts/loop/precheck.mts` の `isStalledPr`、[build.md の止まっているPRを流すとき](../loop/prompts/build.md#止まっている-pr-を流すとき)）。人の指示は要らない。Renovateのマージはdevelopへのマージ通知（Discord）から外す。本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
 
-### エージェントによるレビュー
+拾ったPRは次のどれかで終える。開いたまま残さない。
 
-依存更新は人が管理する手間をなくすための仕組みなので、PRを人が1件ずつ見て承認する前提にしない。自動マージしないPRと、自動マージがCIで落ちたPRは、エージェントがレビューしてマージまで進める。人はマージ通知と、止めたPRの報告だけを見る。
+1. **確かめてマージする。** リリースノート・移行ガイドの破壊的変更を、このリポジトリでの使い方（`git grep` で探した利用箇所、workflowの入力値・イベント）と突き合わせ、必須チェックと変更範囲に応じた検証（[検証](#検証)）が成功してからauto-mergeを予約する。`workflow_run`・Pagesのworkflowはdefault branchの定義で動き、PRのCIでは確かめられない。マージ後の最初の実行で確認する
+2. **直してマージする。** 同じブランチで設定・コード・テストを直す。関係する部品のPRは1つにまとめてよい。テストが落ちたら、上流の不具合か、こちらのテストの前提かを切り分ける（jsdom 31 #1076 はこちらの前提だった）。検査を緩めて通さない。まとめPRは1つの部品の失敗で全体が止まるので、必要な修正をそのブランチへ足すか、developで先に直す
+3. **止める。** 上流の修正や他の移行が先に要る、本番のデータ・認証・課金などCIとPreviewで確かめられない経路を壊す、のどちらかで今は入れられない場合。`renovate.json` にその更新だけを止めるルール（`enabled: false` か `allowedVersions`）を足し、`description` に理由と戻す条件（関係Issueの番号）を書く。戻す条件は、ループが拾える `loop:ready` のIssueにする。ルールをマージすると、Renovateが要らなくなったPRを自分で閉じる（題名に「- autoclosed」が付く）。ルールを外せば次の実行で同じ更新のPRを作り直す
 
-1. リリースノート・移行ガイドの破壊的変更を、このリポジトリでの使い方（`git grep` で探した利用箇所、workflowの入力値・イベント）と突き合わせる
-2. 必要なら同じブランチで設定・コード・テストを直す。関係する部品のPRは1つにまとめてよい
-3. 必須チェックと、変更範囲に応じた検証（[検証](#検証)）が成功してからマージする。`workflow_run`・Pagesのworkflowはdefault branchの定義で動き、PRのCIでは確かめられない。マージ後の最初の実行で確認する
+PRを手で閉じない。Renovateは閉じたPRの題名を覚えて、同じ更新（メジャーならその系列すべて）を二度と出さないため。ブランチへpushしたPRは、ルールで止めてもRenovateが閉じず題名に「- abandoned」を付けるので、そのときだけ手で閉じてブランチを消す。
 
-次の場合はマージせず、理由と再評価の条件をPRまたは関係Issueに残して人へ報告する。PRには `needs-human`（権限が無い）か `blocked`（それ以外）を付け、ループが同じPRで起き続けないようにする。これに当たらないPRを、理由を書いただけで開いたまま残さない。
+権限が無くて進めない場合だけ `needs-human` を付けて報告する。2回流して実らなかったPRは、ループの決まり（[止まり方](../loop/README.md#止まり方)）で `blocked` にし、replanが止めるルールか前提のIssueへ分け直す。
 
-- 通るようにするには、テストを広く書き換える・検査を緩める必要がある
-- 限定override・関係Issue（例: TypeScriptの #738）の条件を満たしていない
-- 本番のデータ・認証・課金など、CIとPreviewでは確かめられない経路に影響する
+自動マージが不具合のまま取り込んだ場合（必須チェックが見落とした不具合）は、その範囲の `automerge` を `false` に戻して原因を調べ、検査を足してから戻す。
 
-2026-11-22にDashboardの承認待ちを処理し、GitHub Actions（#1071）と jest-dom・string-width（#1072）を取り込んだ。TypeScript 7は #738 の条件を満たしていないため止めて残している。npm 12（#1699）は、当時はNode同梱のnpmを使っていて `packageManager` だけを上げると記録と実際がずれたため止めていたが、2026-12-05にnpmをmiseで固定する作りに変えて取り込んだ。開発端末・CI・ループのNodeとnpmは `mise.toml` に従うので、npm本体・Nodeの更新はほかの依存と同じ扱いで、止める理由にしない。
-
-jsdom 31（#1076）は2026-11-22に「上流の修正待ち」として残したが、2026-11-27に取り込んだ。unit 24件の失敗は不具合ではなく、新しいCSS実装がcomputed styleを仕様どおりに返すようになったことによる（`var()` は解決後の値になり、文書から外れた要素では空になる）。製品コードは変えず、Reactが渡した式を確かめるテストを `toHaveInlineStyle`（[vitest.setup.ts](../../vitest.setup.ts)）へ移し、computed styleを読むロジックのテストでは要素を文書へつないだ。「上流待ち」で残す前に、失敗が上流の不具合か、こちらのテストの前提かを切り分ける。
+これまでの判断：TypeScriptのメジャーは、2026-12-04から `typescript` が6系しか無い `@typescript/typescript6` を指すため、Renovateが7へ上げるPR（#1698で閉じた形）は出ない。Dashboardでの承認制を2026-12-05に外した。jsdom 31（#1076）は「上流待ち」で残しかけたが、テストの前提の問題で、2026-11-27に取り込んだ。
 
 ## 限定override
 
@@ -102,7 +101,7 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 - `next build` の型検査（`npm run build:cf` の「Running TypeScript」、各1回）：5.9.3 は 7.7s、6.0.3 は 8.3s。
 - Storybookのdocgen（`storybook-static/services/core/docgen/`）は5.9.3と6.0.3で同じ出力になる（169件のうち props あり160件）。
 - エディタはNextのTSプラグインが動く6系のtsserverを使う。`@typescript/typescript6` は `tsserver.js` を持たないため、`.vscode/settings.json` の `typescript.tsdk` で中身の `node_modules/@typescript/old/lib` を指す。TypeScript 7の言語サーバーはプラグインに対応していない。
-- 撤去条件：TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインがそれで動いたら、`typescript` を7へ上げて `@typescript/native` を外す。それまで `renovate.json` の `typescript` のメジャー更新は承認制にしておき、Renovateが直接7へ上げるPRはマージしない（#1698はこの理由で閉じた）。
+- 撤去条件：TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインがそれで動いたら、`typescript` を7へ上げて `@typescript/native` を外す。`typescript` は6系しか無い `@typescript/typescript6` を指すので、Renovateが `typescript` を7へ上げるPRは出ない（別名にする前の #1698 はこの理由で閉じた）。
 
 ## Miniflareの版
 

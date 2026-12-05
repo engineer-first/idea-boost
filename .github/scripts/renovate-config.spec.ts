@@ -14,12 +14,14 @@ type PackageRule = {
   ignoreUnstable?: boolean;
   respectLatest?: boolean;
   allowedVersions?: string;
+  enabled?: boolean;
 };
 
 type RenovateConfig = {
   extends?: string[];
   labels?: string[];
   dependencyDashboard?: boolean | { enabled?: boolean };
+  schedule?: string[];
   major?: { dependencyDashboardApproval?: boolean; automerge?: boolean };
   packageRules?: PackageRule[];
   vulnerabilityAlerts?: { enabled?: boolean };
@@ -30,6 +32,7 @@ type RenovateConfig = {
     enabled?: boolean;
     automerge?: boolean;
     minimumReleaseAge?: string | null;
+    schedule?: string[];
   };
   customManagers?: {
     managerFilePatterns?: string[];
@@ -113,12 +116,24 @@ describe("Renovateの更新方針 (#395)", () => {
 
   it("lockfileのメンテナンスを週1回行い、必須チェックの成功後に自動で取り込む", () => {
     expect(config.lockFileMaintenance?.enabled).toBe(true);
+    expect(config.lockFileMaintenance?.schedule).toEqual(["* 0-8 * * 1"]);
     expect(config.lockFileMaintenance?.automerge).toBe(true);
   });
 
-  it("メジャーは承認を待たずにPRを作る", () => {
-    expect(config.dependencyDashboard).toEqual({ enabled: true });
-    expect(config.major?.dependencyDashboardApproval).not.toBe(true);
+  it("人が操作する所を作らない。Dashboardを作らず、承認待ちにする更新も無い", () => {
+    // 止める更新は enabled: false などのルールで止め、ループが理由と戻す条件をルールに書く
+    expect(config.dependencyDashboard).toEqual({ enabled: false });
+    expect(config.major?.dependencyDashboardApproval).toBeUndefined();
+    for (const rule of rules) {
+      expect(
+        rule.dependencyDashboardApproval,
+        JSON.stringify(rule),
+      ).toBeUndefined();
+    }
+  });
+
+  it("公開から3日たった版は時間帯を待たずにPRにする", () => {
+    expect(config.schedule).toBeUndefined();
   });
 
   it("1.0以上のパッチ・マイナーは別々の1つのPRにまとめ、必須チェックの成功後に自動マージする", () => {
@@ -166,17 +181,30 @@ describe("Renovateの更新方針 (#395)", () => {
     }
   });
 
-  it("TypeScriptのメジャーは移行Issue (#738) の条件を満たすまでDashboardで承認した時だけPRにする", () => {
-    const typescript = resolve(devDep("typescript", "major"));
-    expect(typescript.dependencyDashboardApproval).toBe(true);
-    expect(typescript.automerge).toBe(false);
+  it("TypeScriptは別名指定で6系と7系を分けているので、メジャーも止めずにエージェントがレビューする", () => {
+    // typescript は @typescript/typescript6（6系しか無い）、@typescript/native は typescript（7系）を指す
+    expect(resolve(devDep("typescript", "major", "7.0.2")).enabled).not.toBe(
+      false,
+    );
+    expect(
+      resolve(devDep("@typescript/typescript6", "major", "6.0.2")).enabled,
+    ).not.toBe(false);
   });
 
-  it("overridesの固定版はまとめPRに混ぜず、Dashboardで承認した時だけ更新する", () => {
+  it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {
     const override = resolve(dep("glob", "patch", "10.5.0", "overrides"));
     expect(override.groupName).toBeUndefined();
-    expect(override.dependencyDashboardApproval).toBe(true);
     expect(override.automerge).toBe(false);
+  });
+
+  it("readme-runtimeのassemblyscriptは、カードの作り直しを待たずに自動マージする", () => {
+    const asc = resolve({
+      manager: "custom.regex",
+      packageName: "assemblyscript",
+      updateType: "patch",
+      currentVersion: "0.28.20",
+    });
+    expect(asc.automerge).toBe(true);
   });
 
   it("GitHub ActionsはSHA固定にし、SHA・パッチ・マイナーの更新を自動マージする。メジャーはレビューする", () => {
