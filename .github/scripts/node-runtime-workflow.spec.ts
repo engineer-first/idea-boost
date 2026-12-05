@@ -18,7 +18,7 @@ type Workflow = {
 const directory = new URL("../workflows/", import.meta.url);
 
 // pull_request / push だけで動き、公開物を作らないworkflow。
-// それ以外（デプロイ・リリース記録・pull_request_target / workflow_run）は、
+// それ以外（デプロイ・リリース記録・workflow_run・PR Preview build）は、
 // 低信頼の実行が書いたcacheを取り込まないようcacheを使わない。
 const cacheableWorkflows = new Set(["ci.yml", "browser.yml", "chromatic.yml"]);
 

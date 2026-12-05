@@ -111,13 +111,14 @@ beforeEach(() => {
       return JSON.stringify({
         number: 587,
         state: "open",
+        labels: [{ name: "preview" }],
         head: { sha, repo: { full_name: "engineer-first/idea-boost" } },
       });
     if (path.includes("actions/runs"))
       return JSON.stringify({
         workflow_runs: [
           {
-            name: "CI",
+            name: "PR Preview Build",
             id: 123,
             run_attempt: 1,
             status: "completed",
@@ -399,6 +400,7 @@ it("5xxの待機を延長しても、3回目以降の通信失敗は再試行し
 it.each(
   [
     "PR終了",
+    "previewラベル外し",
     "head変更",
     "別repo",
     "開き直し",
@@ -419,6 +421,7 @@ it.each(
         if (path.includes("/pulls/")) {
           const pr = JSON.parse(original?.(binary, args, options));
           if (change === "PR終了") pr.state = "closed";
+          if (change === "previewラベル外し") pr.labels = [];
           if (change === "head変更") pr.head.sha = "b".repeat(40);
           if (change === "別repo") pr.head.repo.full_name = "other/repository";
           return JSON.stringify(pr);

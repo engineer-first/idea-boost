@@ -41,14 +41,25 @@ const repository = "engineer-first/idea-boost";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = resolve(root, "node_modules/wrangler/bin/wrangler.js");
 const shaSchema = z.string().regex(/^[a-f0-9]{40}$/);
+// 人が動く画面で見たいPRにだけ付けるラベル。付いている間だけPreviewを置く。
+const previewLabel = "preview";
+// PRのコードからPreviewのbundleを作る、Secretを持たないworkflow。
+const previewBuildWorkflow = "PR Preview Build";
 const prSchema = z.object({
   number: z.number().int().positive(),
   state: z.enum(["open", "closed"]),
+  labels: z.array(z.object({ name: z.string() })),
   head: z.object({
     sha: shaSchema,
     repo: z.object({ full_name: z.string() }).nullable(),
   }),
 });
+function wantsPreview(pr: z.infer<typeof prSchema>): boolean {
+  return (
+    pr.state === "open" &&
+    pr.labels.some((label) => label.name === previewLabel)
+  );
+}
 function gh(path: string, body?: unknown): unknown {
   const args = ["api", `repos/${repository}/${path}`];
   if (body !== undefined) args.push("--method", "POST", "--input", "-");
@@ -216,8 +227,9 @@ function comments(
 const runtime: PreviewRuntime = {
   current: async (number) => {
     const pr = prSchema.parse(gh(`pulls/${number}`));
+    // ラベルを外したPRは閉じたPRと同じく、Previewと保存先を消す。
     return {
-      open: pr.state === "open",
+      open: wantsPreview(pr),
       sameRepository: pr.head.repo?.full_name === repository,
       sha: pr.head.sha,
       generation: generation(number),
@@ -503,7 +515,10 @@ function currentCi(sha: string) {
       ),
     })
     .parse(gh(`actions/runs?head_sha=${sha}&event=pull_request&per_page=100`));
-  return runs.workflow_runs.find((r) => r.name === "CI");
+  // preview 以外のラベル付けで起動し、build しなかった run は数えない。
+  return runs.workflow_runs.find(
+    (r) => r.name === previewBuildWorkflow && r.conclusion !== "skipped",
+  );
 }
 function assertCurrentCi(sha: string, id: number, attempt: number): void {
   const latest = currentCi(sha);
@@ -581,15 +596,17 @@ function planPublication(pr: z.infer<typeof prSchema>, ci: PreviewCiRun): void {
 async function plan(): Promise<void> {
   const event = JSON.parse(readFileSync(required("GITHUB_EVENT_PATH"), "utf8"));
   if (event.pull_request) {
-    const eventPr = prSchema.parse(event.pull_request);
+    const eventPr = prSchema.omit({ labels: true }).parse(event.pull_request);
     const pr = prSchema.parse(gh(`pulls/${eventPr.number}`));
     if (pr.head.repo?.full_name !== repository) return;
+    const active = wantsPreview(pr);
     if (
-      pr.state === "open" &&
-      (event.action === "closed" || eventPr.head.sha !== pr.head.sha)
+      active &&
+      (["closed", "unlabeled"].includes(event.action) ||
+        eventPr.head.sha !== pr.head.sha)
     )
       return;
-    const ci = pr.state === "open" ? currentCi(pr.head.sha) : undefined;
+    const ci = active ? currentCi(pr.head.sha) : undefined;
     if (
       ci &&
       isCurrentSuccessfulCi(ci, { id: ci.id, attempt: ci.run_attempt })
@@ -601,12 +618,7 @@ async function plan(): Promise<void> {
       {
         number: pr.number,
         sha: pr.head.sha,
-        state:
-          pr.state === "closed"
-            ? "closed"
-            : ci?.conclusion
-              ? "failed"
-              : "pending",
+        state: !active ? "closed" : ci?.conclusion ? "failed" : "pending",
       },
       runtime,
     );
@@ -629,7 +641,7 @@ async function plan(): Promise<void> {
   if (
     pr.head.repo?.full_name !== repository ||
     pr.head.sha !== run.head_sha ||
-    pr.state !== "open"
+    !wantsPreview(pr)
   )
     return;
   const latest = currentCi(pr.head.sha);
@@ -673,8 +685,47 @@ function api(): void {
     rmSync(file, { force: true });
   }
 }
+// 閉じたPRのPreviewとD1が消えずに残ったとき、番号を指定して手で消す。
+// 閉じた同じリポジトリのPRだけを対象にし、開いているPRには触れない。
+async function cleanup(): Promise<void> {
+  const numbers = required("PREVIEW_CLEANUP_NUMBERS")
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((value) => z.coerce.number().int().positive().parse(value));
+  const dryRun = process.env.PREVIEW_CLEANUP_DRY_RUN !== "false";
+  const manager = resources();
+  const closed = async (number: number): Promise<boolean> => {
+    const pr = prSchema.parse(gh(`pulls/${number}`));
+    return pr.state === "closed" && pr.head.repo?.full_name === repository;
+  };
+  for (const number of numbers) {
+    const pr = prSchema.parse(gh(`pulls/${number}`));
+    if (pr.head.repo?.full_name !== repository) {
+      console.log(JSON.stringify({ number, action: "skip-other-repo" }));
+      continue;
+    }
+    if (pr.state !== "closed") {
+      console.log(JSON.stringify({ number, action: "skip-open" }));
+      continue;
+    }
+    const left = await manager.inspect(number);
+    if (!left.preview && !left.database) {
+      console.log(JSON.stringify({ number, action: "nothing-left" }));
+      continue;
+    }
+    if (!dryRun) await manager.remove(number, () => closed(number));
+    console.log(
+      JSON.stringify({
+        number,
+        action: dryRun ? "would-remove" : "removed",
+        ...left,
+      }),
+    );
+  }
+}
 const command = process.argv[2];
 if (command === "plan") await plan();
+else if (command === "cleanup") await cleanup();
 else if (command === "publish") await publish();
 else if (command === "api") api();
 else if (command === "failed") {
@@ -701,4 +752,5 @@ else if (command === "failed") {
       appCommit: sha,
       updatedAt: runtime.now(),
     });
-} else throw new Error("Usage: preview-control.mts plan|publish|api");
+} else
+  throw new Error("Usage: preview-control.mts plan|publish|api|failed|cleanup");

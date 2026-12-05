@@ -82,6 +82,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0037](0037-advance-notice-instead-of-ready.md)              | 完了の表明をやめ、誰でも進められる予告つきの進行にする                                             |
 | [0038](0038-loop-does-not-wait-for-owner-approval.md)        | ループとオーナーのセッションは、オーナーの承認を待たずにマージと公開まで進める                     |
 | [0039](0039-advance-notice-even-when-alone.md)               | 1人で使うときも、次のステップへ進む前に予告を出す                                                  |
+| [0040](0040-pr-preview-on-label.md)                          | PR Previewは preview ラベルを付けたPRだけに作る                                                    |
 
 ## 検証
 

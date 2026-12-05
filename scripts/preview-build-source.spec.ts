@@ -117,19 +117,19 @@ it("RoomDOの通常のTypeScript sourceをSQL一覧へ混ぜずbuildできる", 
     buildPreviewBundle(root, git(root, ["rev-parse", "HEAD"])),
   ).resolves.toBeUndefined();
 });
-it("公開するCI buildはPR headをcheckoutし、RoomDO SQLもartifactへ含める", () => {
+it("Preview buildはPR headをcheckoutし、RoomDO SQLもartifactへ含める", () => {
   const workflow = parse(
     readFileSync(
-      new URL("../.github/workflows/ci.yml", import.meta.url),
+      new URL("../.github/workflows/preview-build.yml", import.meta.url),
       "utf8",
     ),
   );
-  const steps = workflow.jobs.build.steps;
+  const steps = workflow.jobs["preview-build"].steps;
   expect(
     steps.find((step: { uses?: string }) =>
       step.uses?.startsWith("actions/checkout@"),
     ).with.ref,
-  ).toBe("$" + "{{ github.event.pull_request.head.sha || github.sha }}");
+  ).toBe("$" + "{{ github.event.pull_request.head.sha }}");
   expect(
     steps.find((step: { uses?: string }) =>
       step.uses?.startsWith("actions/upload-artifact@"),
