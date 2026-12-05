@@ -87,13 +87,6 @@
   border-radius: var(--ib-rounded-md);
   background: var(--ib-color-surface-muted);
 }
-.loadingShape span:first-child {
-  width: 50%;
-  height: 1.5rem;
-}
-.loadingShape span:last-child {
-  width: 65%;
-}
 .route {
   display: grid;
   grid-template-columns: 1.5rem minmax(0, 1fr) 1rem;
@@ -121,10 +114,6 @@
   color: var(--ib-color-muted);
   font-size: 0.875rem;
   line-height: 1.5;
-}
-.route > svg:last-child {
-  width: 1rem;
-  color: var(--ib-color-muted);
 }
 .routeIcon {
   width: 1.5rem;
@@ -508,10 +497,6 @@
 .handoffPurpose strong {
   font-size: 0.9375rem;
 }
-.handoffPurpose > span > span {
-  color: var(--ib-color-muted);
-  font-size: 0.8125rem;
-}
 .handoffHeading {
   margin: 0;
   font-size: 1rem;
@@ -581,12 +566,12 @@
   font-size: 0.8125rem;
   line-height: 1.65;
 }
-.handoffStatus:empty {
-  display: none;
-}
 .handoffStatus {
   font-size: 0.875rem;
   line-height: 1.65;
+}
+.handoffStatus:empty {
+  display: none;
 }
 .artifactSection {
   display: grid;
@@ -643,10 +628,6 @@
   line-height: 1.55;
   cursor: pointer;
 }
-.artifactChoice:has(input:checked) {
-  border-color: var(--ib-color-primary);
-  background: var(--ib-color-primary-soft);
-}
 .artifactChoice input {
   flex: 0 0 auto;
   width: 1rem;
@@ -657,6 +638,10 @@
 .artifactChoice:focus-within {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
+}
+.artifactChoice:has(input:checked) {
+  border-color: var(--ib-color-primary);
+  background: var(--ib-color-primary-soft);
 }
 .promptSection {
   display: grid;
@@ -689,6 +674,22 @@
   color: var(--ib-color-ink);
   font-size: 1rem;
   line-height: 1.7;
+}
+/* 詳細度の高い規則は、同じ要素に当たる詳細度の低い規則より後ろに置く（Biome の noDescendingSpecificity） */
+.handoffPurpose > span > span {
+  color: var(--ib-color-muted);
+  font-size: 0.8125rem;
+}
+.loadingShape span:first-child {
+  width: 50%;
+  height: 1.5rem;
+}
+.loadingShape span:last-child {
+  width: 65%;
+}
+.route > svg:last-child {
+  width: 1rem;
+  color: var(--ib-color-muted);
 }
 @media (prefers-reduced-motion: no-preference) {
   .stepPane {

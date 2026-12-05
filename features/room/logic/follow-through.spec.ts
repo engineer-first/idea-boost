@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FOLLOW_THROUGH_PLAN } from "@/contracts/outcome-follow-through";
 import {
   applyNextStepChange,
   buildCheckInIcs,

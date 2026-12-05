@@ -21,12 +21,6 @@
   cursor: pointer;
 }
 
-.trigger:focus-visible,
-.word:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 4px;
-}
-
 .trigger:disabled {
   cursor: default;
 }
@@ -213,6 +207,12 @@
   transition:
     background 180ms,
     box-shadow 180ms;
+}
+
+.trigger:focus-visible,
+.word:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
 }
 
 .word:nth-child(2) {

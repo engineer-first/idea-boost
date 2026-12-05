@@ -71,9 +71,6 @@
   cursor: pointer;
   transition: background-color 150ms ease;
 }
-.editRoomTrigger:hover:not(:disabled) {
-  background: var(--ib-color-surface-muted);
-}
 .editRoomTrigger:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
@@ -81,6 +78,9 @@
 .editRoomTrigger:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+.editRoomTrigger:hover:not(:disabled) {
+  background: var(--ib-color-surface-muted);
 }
 .editRoomIcon {
   flex-shrink: 0;

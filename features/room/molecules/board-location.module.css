@@ -57,11 +57,6 @@
 .action[data-hidden="true"] {
   visibility: hidden;
 }
-/* 右に「進め方」が並ぶときは、現在地ボタンの右角を丸めない。 */
-.row:has(> .action > *) > .trigger {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
 /* 中央のステップバーは 900px 以上で出るので、同じ幅から現在地の表示をステップバーへ任せる。
    枠の高さも 0 にして、左上に空白を残さない。幅は残し、先生やステップバーの配置の基準に使う。 */
 @media (width >= 900px) {
@@ -86,6 +81,11 @@
 .trigger:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -4px;
+}
+/* 右に「進め方」が並ぶときは、現在地ボタンの右角を丸めない。 */
+.row:has(> .action > *) > .trigger {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
 }
 .progressRail {
   display: flex;

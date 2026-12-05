@@ -13,13 +13,13 @@
   transition-property: background-color, color, border-color;
 }
 
+.choice:focus-visible {
+  background: var(--muted);
+}
+
 /* 通常のボタンの押下表現から、画像だけの動作を独立させる。 */
 .choice:enabled:active {
   translate: none;
-}
-
-.choice:focus-visible {
-  background: var(--muted);
 }
 
 .choice[aria-disabled="true"] {

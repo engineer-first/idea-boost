@@ -170,6 +170,9 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.actions button + button {
+  border-left: 1px solid var(--border);
+}
 .actions button:first-child {
   border-top-left-radius: var(--ib-rounded-xl);
   border-bottom-left-radius: var(--ib-rounded-xl);
@@ -178,8 +181,14 @@
   border-top-right-radius: var(--ib-rounded-xl);
   border-bottom-right-radius: var(--ib-rounded-xl);
 }
-.actions button + button {
-  border-left: 1px solid var(--border);
+.actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.circle:focus-visible,
+.actions button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -4px;
 }
 .actions button:enabled:hover {
   background: var(--muted);
@@ -212,10 +221,6 @@
     var(--ib-color-primary) 24%
   );
 }
-.actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .circle:disabled {
   cursor: default;
 }
@@ -223,11 +228,6 @@
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-}
-.circle:focus-visible,
-.actions button:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: -4px;
 }
 @media (max-width: 639px) {
   .actions button {

@@ -59,17 +59,9 @@ button.peer:hover {
   transition: transform 120ms ease-out;
 }
 
-.avatarButton:not(:disabled):not([aria-disabled="true"]):active {
-  transform: scale(0.96);
-}
 .avatarButton:disabled,
 .avatarButton[aria-disabled="true"] {
   cursor: default;
-}
-.avatarButton:focus-visible,
-.nameButton:focus-visible {
-  outline: 2px solid var(--ib-color-primary);
-  outline-offset: 5px;
 }
 
 /* 顔を変えられることを、押す前から角の小さな印で伝える。 */
@@ -132,6 +124,16 @@ button.peer:hover {
   background: transparent;
   cursor: pointer;
   padding-inline: 20px;
+}
+
+.avatarButton:focus-visible,
+.nameButton:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 5px;
+}
+
+.avatarButton:not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.96);
 }
 
 .nameButton:disabled {
