@@ -91,7 +91,7 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
           items: [
             "You need a team to settle on one idea in limited time, such as at the start of a hackathon or in a class.",
             "There is no facilitator, or nobody is used to facilitating.",
-            "A few voices dominate. You want people to write alone first, share without names, and vote without seeing others' votes.",
+            "A few voices dominate. You want people to write alone before sharing and to vote without seeing others' votes (the presenter's name is shown while sharing).",
             "Many participants are new and have no time to learn a tool.",
           ],
         },

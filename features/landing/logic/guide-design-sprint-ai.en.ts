@@ -127,7 +127,7 @@ export const designSprintAiGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "Only shared note text and decisions are sent to AI—never names or unshared notes. The security page explains the details.",
+          text: "Only shared note text, decisions, and the audience and situation your team enters as research context are sent to AI—never names or unshared notes. The security page explains the details.",
         },
       ],
     },

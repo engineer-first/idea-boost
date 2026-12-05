@@ -8,7 +8,7 @@ export const brainstormingParticipationGuideEn: Guide = {
   description:
     "How to get everyone to participate in brainstorming, online or in person: have people write alone first, share ideas without names, and decide by a hidden vote.",
   summary:
-    "To get everyone to participate in a brainstorm, add three things before any discussion: (1) give everyone time to write ideas silently on their own, (2) share the ideas without names attached, and (3) decide with a vote where nobody sees others' votes, instead of by discussion. Quiet people usually have ideas; the format holds them back—they forget ideas while waiting for a turn, hold back because of how others might react, or watch the group drift toward the loudest voice. Online, taking turns is even harder, so these three changes matter even more.",
+    "To get everyone to participate in a brainstorm, add three things before any discussion: (1) give everyone time to write ideas silently on their own, (2) share the ideas without names attached, and (3) vote before discussing, without anyone seeing others' votes, then discuss the top-voted ideas and pick one. Quiet people usually have ideas; the format holds them back—they forget ideas while waiting for a turn, hold back because of how others might react, or watch the group drift toward the loudest voice. Online, taking turns is even harder, so these three changes matter even more.",
   keywords: [
     "get everyone to participate in brainstorming",
     "how to get everyone to participate in online brainstorming",
@@ -45,7 +45,7 @@ export const brainstormingParticipationGuideEn: Guide = {
             ],
             [
               "The group settles on the loudest or most senior person's idea",
-              "Decide by a vote where nobody sees others' votes",
+              "Vote before discussing, without seeing others' votes, then discuss the top-voted ideas",
             ],
           ],
         },
@@ -119,7 +119,7 @@ export const brainstormingParticipationGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "In the sharing step, people present their own notes one at a time, so everyone gets a turn. Anyone can pause the move to the next step with a “Wait!” button that does not show who pressed it.",
+          text: "In the sharing step, people present their own notes one at a time, so everyone gets a turn. The presenter's name is shown at that point, so it is not fully anonymous; once on the board, notes do not show names. Anyone can pause the move to the next step with a “Wait!” button that does not show who pressed it.",
         },
       ],
     },
