@@ -133,6 +133,8 @@ jobs:
       # 判定は scripts/ci-scope.mts。本番リリース前は deploy の gate でも test:workers を回す。
       - name: Decide worker test scope
         id: scope
+        # pipefail を付ける。差分の取得が落ちたら、途中までの一覧で判定せずステップを失敗させる。
+        shell: bash
         run: |
           if [ "$EVENT" = pull_request ]; then
             git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts

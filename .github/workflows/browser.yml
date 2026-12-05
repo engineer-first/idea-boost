@@ -55,9 +55,19 @@ jobs:
 
       - name: Decide browser scope
         id: scope
+        # pipefail を付ける（shell を書かないと付かない）。判定や差分の取得が落ちたら、
+        # browser=false で検査を省かず、ステップを失敗させて必須チェック browser を落とす。
+        shell: bash
         run: |
           if [ "$EVENT" = pull_request ]; then
             changed=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^browser=//p')
+            case "$changed" in
+              true | false) ;;
+              *)
+                echo "::error::scripts/ci-scope.mts が browser=true/false を返さなかった（$changed）"
+                exit 1
+                ;;
+            esac
             # 再実行や、作成直後に付いたラベルを拾うため、payload でなく今のラベルを読む。
             # 読めなければ payload に戻さず失敗させる（mobile を付けたのにスマホ幅を飛ばして成功させない）。
             mobile=$(gh pr view "$PR" --repo "$REPO" --json labels --jq 'any(.labels[]; .name == "mobile")')
