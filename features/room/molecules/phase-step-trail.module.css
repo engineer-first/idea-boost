@@ -34,11 +34,6 @@
 .phase[aria-expanded="true"] {
   background: var(--muted);
 }
-.phase:focus-visible,
-.stepButton:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
 .disclosure {
   width: 12px;
   height: 12px;
@@ -155,6 +150,11 @@
     var(--ib-color-primary-strong) 8%,
     transparent
   );
+}
+.phase:focus-visible,
+.stepButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 /* タイマーが終わった間は、今のステップと次の間の線を矢印に替え、次へ進めることを知らせる。 */
 .step[data-state="current"]:has(> .nextArrow) + .step::before {

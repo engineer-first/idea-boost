@@ -559,12 +559,6 @@
   margin-left: -0.6cqw;
   background: var(--lp-note-yellow);
 }
-.mockAvatars span:nth-child(2) {
-  background: var(--lp-note-blue);
-}
-.mockAvatars span:nth-child(3) {
-  background: var(--lp-note-pink);
-}
 .mockTimer {
   display: flex;
   align-items: center;
@@ -1512,11 +1506,6 @@
 .comparisonBefore > span {
   white-space: nowrap;
 }
-/* 英語の語句は日本語より長く、1行に収めると狭い画面で切れるため折り返す */
-.comparisonBefore > span:lang(en) {
-  white-space: normal;
-  text-wrap: balance;
-}
 
 .heroContent {
   position: relative;
@@ -1688,12 +1677,6 @@
 }
 .sloganBand .marker::after {
   bottom: -0.05em;
-}
-.sloganBand .marker:nth-child(2) {
-  --marker-color: var(--lp-brand-purple);
-}
-.sloganBand .marker:nth-child(3) {
-  --marker-color: var(--lp-brand-red);
 }
 .closingBand {
   background: var(--lp-brand-yellow);
@@ -1942,10 +1925,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.comparisonNote a:focus-visible {
-  outline: 2px solid var(--lp-accent);
-  outline-offset: 3px;
-}
 @media (max-width: 479px) {
   /* 横に並べると語句が読めない幅では、Before → After を縦に並べる */
   .comparisonContent {
@@ -1990,6 +1969,21 @@
 .heroNote a {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* LP の短い文は語の途中で折らず、1〜2文字だけ次の行に落とさない。
+   word-break と text-wrap は継承されるので、まとまりの親に置く（auto-phrase 非対応の環境は pretty だけ効く） */
+.heroHeading,
+.heroPromises,
+.heroNote,
+.scene {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+/* サブは文ごとに1行にし、狭い画面で折れるときも行の長さをそろえる */
+.heroSubheading {
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 /* 「使うと、こんな時間になります」の6つの場面（#1128） */
@@ -2037,17 +2031,25 @@
   }
 }
 
-/* LP の短い文は語の途中で折らず、1〜2文字だけ次の行に落とさない。
-   word-break と text-wrap は継承されるので、まとまりの親に置く（auto-phrase 非対応の環境は pretty だけ効く） */
-.heroHeading,
-.heroPromises,
-.heroNote,
-.scene {
-  word-break: auto-phrase;
-  text-wrap: pretty;
+/* 詳細度の高い規則は、同じ要素に当たる詳細度の低い規則より後ろに置く（Biome の noDescendingSpecificity） */
+.mockAvatars span:nth-child(2) {
+  background: var(--lp-note-blue);
 }
-/* サブは文ごとに1行にし、狭い画面で折れるときも行の長さをそろえる */
-.heroSubheading {
-  word-break: auto-phrase;
+.mockAvatars span:nth-child(3) {
+  background: var(--lp-note-pink);
+}
+.sloganBand .marker:nth-child(2) {
+  --marker-color: var(--lp-brand-purple);
+}
+.sloganBand .marker:nth-child(3) {
+  --marker-color: var(--lp-brand-red);
+}
+.comparisonNote a:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 3px;
+}
+/* 英語の語句は日本語より長く、1行に収めると狭い画面で切れるため折り返す */
+.comparisonBefore > span:lang(en) {
+  white-space: normal;
   text-wrap: balance;
 }

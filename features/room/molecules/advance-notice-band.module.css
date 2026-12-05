@@ -98,10 +98,6 @@
   cursor: pointer;
 }
 
-.stop:hover:not(:disabled) {
-  background: var(--ib-color-surface-muted);
-}
-
 .stop:focus-visible {
   outline: 3px solid var(--ib-color-primary);
   outline-offset: 2px;
@@ -112,6 +108,10 @@
   border-color: var(--ib-color-line-strong);
   color: var(--ib-color-muted);
   cursor: default;
+}
+
+.stop:hover:not(:disabled) {
+  background: var(--ib-color-surface-muted);
 }
 
 .none {
