@@ -56,7 +56,7 @@ const regex = (pattern: string) => {
 };
 
 // Renovateと同じく、条件に当たるルールを上から順に重ねた結果を返す（このテストで使う条件だけを解釈する）。
-// matchCurrentVersionは「!/re/」と「/re/」だけを扱う。
+// matchCurrentVersionは「!/re/」と「/re/」だけを扱う。packageNameはRenovateと同じく別名指定（npm:）の行き先の名前を渡す。
 function resolve(u: Update): PackageRule {
   const out: PackageRule = {};
   for (const rule of rules) {
@@ -158,7 +158,9 @@ describe("Renovateの更新方針 (#395)", () => {
       "tailwindcss",
       "@tailwindcss/postcss",
       "@types/node",
-      "@typescript/native",
+      // 別名指定はRenovateが行き先の名前で照合する（@typescript/native → typescript）
+      "typescript",
+      "@typescript/typescript6",
     ]) {
       expect(resolve(devDep(name, "major")).automerge, name).toBe(false);
     }
@@ -200,7 +202,7 @@ describe("Renovateの更新方針 (#395)", () => {
     const viaMise = resolve({
       manager: "mise",
       depType: "tools",
-      packageName: "npm:npm",
+      packageName: "npm",
       updateType: "minor",
       currentVersion: "12.2.3",
     });

@@ -68,7 +68,7 @@
       "automerge": true
     },
     {
-      "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーと0.xのマイナーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のエージェントによるレビュー）",
+      "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のエージェントによるレビュー）。名前は別名指定（npm:）の行き先で照合するため、@typescript/native は typescript、typescript は @typescript/typescript6 として書く",
       "matchDepTypes": ["devDependencies"],
       "matchPackageNames": [
         "wrangler",
@@ -78,10 +78,10 @@
         "tailwindcss",
         "@tailwindcss/postcss",
         "typescript",
-        "@typescript/native",
         "@types/node",
         "@types/react",
-        "@types/react-dom"
+        "@types/react-dom",
+        "@typescript/typescript6"
       ],
       "matchUpdateTypes": ["major"],
       "automerge": false
@@ -103,7 +103,7 @@
     },
     {
       "description": "npm本体は package.json の packageManager と mise.toml の npm:npm の2か所に書く。開発端末・CI・ループはmiseが入れたnpmを使うので、2つを同じPRで上げる（.github/scripts/renovate-config.spec.ts で版の一致を検査）",
-      "matchPackageNames": ["npm", "npm:npm"],
+      "matchPackageNames": ["npm"],
       "matchDepTypes": ["packageManager", "tools"],
       "groupName": "npm"
     },
