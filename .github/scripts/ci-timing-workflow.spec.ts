@@ -82,7 +82,9 @@ describe("PRごとのCIで待つ検査", () => {
     expect(types).toEqual(["opened", "synchronize", "reopened"]);
   });
 
-  it("mobile ラベルを付けたときだけ、別 workflow が Browser をスマホ幅つきで手動実行する", () => {
+  it("mobile ラベルを付けたときだけ、別 workflow が PR の Browser を再実行する（同じ check suite に結果を残す）", () => {
+    // workflow_dispatch の実行は PR の必須チェックに数えられず、取り消した PR 側の結果が残って止まった（#1742 で確認）。
+    // 再実行なら同じ check suite の新しい試行になり、必須チェック browser を二重に作らない。
     const label = workflow("browser-mobile-label.yml");
     expect(label.on).toHaveProperty("pull_request.types", ["labeled"]);
     // 必須チェックの名前を使わない（skipped の browser で結果を上書きしない）。
@@ -90,24 +92,14 @@ describe("PRごとのCIで待つ検査", () => {
     const job = Object.values(label.jobs)[0];
     expect(job?.if).toContain("github.event.label.name == 'mobile'");
     const run = job?.steps.map((s) => s.run ?? "").join("\n");
-    expect(run).toContain("gh workflow run browser.yml");
-    expect(run).toContain("mobile=true");
-    expect(browser.on).toHaveProperty("workflow_dispatch.inputs.mobile");
+    expect(run).toContain("gh run rerun");
+    expect(run).not.toContain("gh workflow run");
   });
 
-  it("mobile の手動実行は PR の Browser と同じ concurrency group に入り、スマホ幅の結果をマージの条件にする", () => {
-    // 別 group だと、先に終わる PC・iPad 幅だけの browser で必須チェックが満たされ、
-    // スマホ幅の結果を待たずに auto-merge される。手動実行はラベル付けの後に起きるので、
-    // 取り消されるのは常に古い PR 側の実行になる。
-    const label = workflow("browser-mobile-label.yml");
-    const run = Object.values(label.jobs)[0]
-      ?.steps.map((s) => s.run ?? "")
-      .join("\n");
-    expect(run).toContain("pr=");
-    expect(browser.on).toHaveProperty("workflow_dispatch.inputs.pr");
-    const group = (browser as unknown as { concurrency: { group: string } })
-      .concurrency.group;
-    expect(group).toContain("github.event.pull_request.number || inputs.pr");
+  it("PR の Browser は mobile ラベルを起動時の payload でなく実行時に読む（再実行・作成直後のラベルを拾う）", () => {
+    const scope = browser.jobs.shard.steps.find((s) => s.id === "scope");
+    expect(scope?.run).toContain("gh pr view");
+    expect(scope?.env).toHaveProperty("GH_TOKEN");
   });
 
   it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {

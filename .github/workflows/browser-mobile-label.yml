@@ -1,7 +1,9 @@
 name: Browser Mobile Label
 
-# PR に `mobile` ラベルを付けたとき、Browser をスマホ幅つきで手動実行する。
+# PR に `mobile` ラベルを付けたとき、その commit の PR の Browser を再実行し、スマホ幅も検査させる。
 # Browser 自体は labeled で起動しない（同じ commit に必須チェック browser を二重に作らないため。browser.yml の冒頭）。
+# workflow_dispatch で別に起動すると、その結果は PR の必須チェックに数えられない（#1742 で確認）ので、
+# 同じ check suite の新しい試行になる再実行を使う。Browser はラベルを実行時に読むので mobile が効く。
 # ここでは必須チェックの名前（browser）を使わない。ほかのラベルではジョブを飛ばすだけで、結果は残さない。
 on:
   pull_request:
@@ -11,16 +13,25 @@ permissions:
   actions: write
 
 jobs:
-  dispatch:
+  rerun:
     if: >-
       github.event.label.name == 'mobile' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Run Browser with mobile widths
-        run: gh workflow run browser.yml --repo "$REPO" --ref "$HEAD_REF" -f mobile=true -f pr="$PR"
+      - name: Rerun Browser with mobile widths
+        run: |
+          run_id=$(gh run list --repo "$REPO" --workflow browser.yml --event pull_request --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "::notice::この commit の Browser がまだ無い。起動した Browser が実行時に mobile ラベルを読む。"
+            exit 0
+          fi
+          # 実行中なら止めてから再実行する（再実行は終わった実行にしかできない）。
+          gh run cancel "$run_id" --repo "$REPO" || true
+          until [ "$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)" = completed ]; do sleep 5; done
+          gh run rerun "$run_id" --repo "$REPO"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

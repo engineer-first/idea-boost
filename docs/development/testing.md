@@ -124,7 +124,7 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 - 対象外の検査は、ステップを飛ばしてジョブを成功で終える（smoke は PR ではジョブごと skipped）。
   必須チェックが pending で残らないようにするため。
 - スマホ縦（幅 360 以上）の見た目や操作を変える PR には `mobile` ラベルを付ける。
-  付けると [Browser Mobile Label](../../.github/workflows/browser-mobile-label.yml) が Browser を手動実行し、スマホ幅も検査する。
+  付けると [Browser Mobile Label](../../.github/workflows/browser-mobile-label.yml) が PR の Browser を再実行し、スマホ幅も検査する。
   幅 360 未満は対応外なので検査しない。Browser はラベル付けでは起動しない
   （PR を開くと同時にラベルが付くと同じ commit に2本起き、取り消された側が必須チェック browser に残るため）。
 - develop へのマージ後に browser・Worker テストが落ちたら、その PR の作業者が直す。
