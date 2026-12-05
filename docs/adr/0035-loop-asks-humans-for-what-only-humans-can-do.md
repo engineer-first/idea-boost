@@ -51,6 +51,6 @@ secret の置き場（保管庫と項目の名前）、登録の手順、通知�
 
 ## References
 
-- 委譲先：[ループ開発のR3の線引きと人に頼むとき](../loop/README.md#r3-の線引き)、[秘密の置き場](../loop/README.md#秘密の置き場)、[Discord への通知](../operations/discord-notify.md)、[通知の workflow](../../.github/workflows/discord-needs-human-notify.yml)。
+- 委譲先：[ループ開発のR3の線引きと人に頼むとき](../loop/reference.md#r3-の線引き)、[秘密の置き場](../loop/reference.md#秘密の置き場)、[Discord への通知](../operations/discord-notify.md)、[通知の workflow](../../.github/workflows/discord-needs-human-notify.yml)。
 - 2026-11-27：オーナーが、人がやらないといけない箇所は AI ができるようになる恒久の仕組みと今の対応を考えて人に頼むこと、人による詰まりをできるだけなくし、できない場合はきちんと人に助けを求めることを求めた。同日、Actions variables（PostHog のキー）は AI が設定した。
 - 2026-11-27：オーナーが「1Password で楽できる部分はどんどん活用してほしい」と求めた。秘密の置き場を 1Password の保管庫にすることは AI の提案。同日、サービスアカウントで保管庫に書き込めることと、移した Cloudflare のループ用トークンが有効なことを確かめた。

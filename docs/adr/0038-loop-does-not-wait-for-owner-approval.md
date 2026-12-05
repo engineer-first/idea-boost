@@ -53,6 +53,6 @@ R3 の一覧、提案を選ぶ基準と上限、待つ時間、ラベルの付�
 
 ## References
 
-- 委譲先：[ループ開発の原則・R3 の線引き・提案を選ぶ・人の判断待ちにしない PR](../loop/README.md)、[replan の指示書](../loop/prompts/replan.md)、[build の指示書](../loop/prompts/build.md)、[write-pr skill](../../.agents/skills/write-pr/SKILL.md)。
+- 委譲先：[ループ開発の原則](../loop/README.md)・[R3 の線引き・提案を選ぶ・人の判断待ちにしない PR](../loop/reference.md)、[replan の指示書](../loop/prompts/replan.md)、[build の指示書](../loop/prompts/build.md)、[write-pr skill](../../.agents/skills/write-pr/SKILL.md)。
 - [PR #1469](https://github.com/engineer-first/idea-boost/pull/1469)：2026-11-28 07:13 UTC に作成され、本文に「マージはオーナーの判断を待ちます」と書かれ、同日 15:36 UTC にマージされた（2026-11-29 確認）。
 - 2026-11-29：オーナーが「色々 PR とか判断待ちだったけど、どんどんリリースに載せていいんだよ。僕の判断待ちはあまり必要ない。僕の操作とか AI で大体できないところを僕がやります」と示した。

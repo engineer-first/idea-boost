@@ -1,5 +1,5 @@
 // Orca automation の precheck。exit 0 のときだけ agent を起こし、やることが無い周回の起動と課金を避ける。
-// 条件の正本は docs/loop/README.md。ここは判定と、GitHub から状態を集める処理だけを持つ。
+// 条件の正本は docs/loop/reference.md の「ループの一覧」。ここは判定と、GitHub から状態を集める処理だけを持つ。
 // 使い方: node scripts/loop/precheck.mts <build|polish|patrol|mend|release|replan>
 //         node scripts/loop/precheck.mts next build [--skip N,N]   build が流す1件を JSON で返す
 //         node scripts/loop/precheck.mts claim <Issue番号> <worktree>  着手し、ほかの周回と重なっていないか確かめる
@@ -10,6 +10,18 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export type Decision = { run: boolean; reason: string };
+
+/** 起こす理由に添える対象の番号。1行に収めるため5件まで */
+const numbersOf = (xs: number[] | undefined): string => {
+  if (!xs?.length) return "";
+  const head = xs
+    .slice(0, 5)
+    .map((n) => `#${n}`)
+    .join(", ");
+  return xs.length > 5 ? `${head} ほか${xs.length - 5}件` : head;
+};
+const withNumbers = (reason: string, xs: number[] | undefined) =>
+  xs?.length ? `${reason}（${numbersOf(xs)}）` : reason;
 
 export type PatrolState = {
   /** `loop:stop` の open Issue か PR がある（チームの誰でもループを止められる） */
@@ -46,7 +58,10 @@ export function decidePatrol(s: PatrolState): Decision {
     .changedPathsSince(s.lastSha)
     .filter((p) => PATROL_PATHS.test(p));
   return changed.length > 0
-    ? { run: true, reason: `画面・境界の変更 ${changed.length} 件` }
+    ? {
+        run: true,
+        reason: `画面・境界の変更 ${changed.length} 件（${s.lastSha.slice(0, 7)}..develop）`,
+      }
     : { run: false, reason: "前回の巡回から画面・境界の変更が無い" };
 }
 
@@ -241,6 +256,10 @@ export type BuildState = {
   ready: number;
   /** 止まっている PR（isStalledPr）の数。新しい Issue より先に流す */
   stalledPrs: number;
+  /** 止まっている PR の番号（流す順） */
+  stalledPrNumbers?: number[];
+  /** 拾える loop:ready の番号（流す順） */
+  readyNumbers?: number[];
 };
 
 export function decideBuild(s: BuildState): Decision {
@@ -250,7 +269,9 @@ export function decideBuild(s: BuildState): Decision {
   if (s.stalledPrs > 0)
     return {
       run: true,
-      reason: `止まっている PR が ${s.stalledPrs} 本（先に流す）`,
+      reason: s.stalledPrNumbers?.length
+        ? `止まっている PR が ${s.stalledPrs} 本（先に流す：${numbersOf(s.stalledPrNumbers)}）`
+        : `止まっている PR が ${s.stalledPrs} 本（先に流す）`,
     };
   if (s.openLoopPrs >= s.maxOpenLoopPrs)
     return {
@@ -258,11 +279,20 @@ export function decideBuild(s: BuildState): Decision {
       reason: `ループの open PR が ${s.openLoopPrs} 本（上限 ${s.maxOpenLoopPrs}）`,
     };
   return s.ready > 0
-    ? { run: true, reason: `拾える loop:ready が ${s.ready} 件` }
+    ? {
+        run: true,
+        reason: withNumbers(
+          `拾える loop:ready が ${s.ready} 件`,
+          s.readyNumbers,
+        ),
+      }
     : { run: false, reason: "拾える loop:ready が無い" };
 }
 
-export type PolishState = Omit<BuildState, "ready" | "stalledPrs"> & {
+export type PolishState = Omit<
+  BuildState,
+  "ready" | "stalledPrs" | "stalledPrNumbers" | "readyNumbers"
+> & {
   lastAt: string | undefined;
   now: number;
 };
@@ -285,10 +315,17 @@ export function decidePolish(s: PolishState): Decision {
 export function decideMend(s: {
   stopped: boolean;
   developRed: boolean;
+  /** 失敗した run（workflow・run ID・commit） */
+  failedRun?: string;
 }): Decision {
   if (s.stopped) return STOPPED;
   return s.developRed
-    ? { run: true, reason: "develop の CI が赤" }
+    ? {
+        run: true,
+        reason: s.failedRun
+          ? `develop の CI が赤（${s.failedRun}）`
+          : "develop の CI が赤",
+      }
     : { run: false, reason: "develop の CI は赤ではない" };
 }
 
@@ -350,14 +387,26 @@ export function decideReplan(s: {
   blocked: number;
   /** 選べる提案の数（isSelectableProposal） */
   proposals?: number;
+  readyNumbers?: number[];
+  blockedNumbers?: number[];
+  proposalNumbers?: number[];
 }): Decision {
   if (s.stopped) return STOPPED;
   if (s.ready < 3)
-    return { run: true, reason: `拾える loop:ready が ${s.ready} 件` };
+    return {
+      run: true,
+      reason: withNumbers(`拾える loop:ready が ${s.ready} 件`, s.readyNumbers),
+    };
   if (s.blocked >= 3)
-    return { run: true, reason: `blocked が ${s.blocked} 件` };
+    return {
+      run: true,
+      reason: withNumbers(`blocked が ${s.blocked} 件`, s.blockedNumbers),
+    };
   if ((s.proposals ?? 0) > 0)
-    return { run: true, reason: `選べる提案が ${s.proposals} 件` };
+    return {
+      run: true,
+      reason: withNumbers(`選べる提案が ${s.proposals} 件`, s.proposalNumbers),
+    };
   return { run: false, reason: "待ち行列は足りている" };
 }
 
@@ -418,11 +467,14 @@ const stopped = () =>
     ]),
   );
 
-/** develop への push の CI と Browser のどちらかの、完了した最新の run が失敗 */
-function developRed(): boolean {
-  return ["ci.yml", "browser.yml"].some((wf) =>
-    latestConclusionFailed(
-      ghJson<Run[]>([
+/**
+ * develop への push の CI と Browser のどちらかの、完了した最新の run が失敗なら、その run を1行で返す。
+ * 緑なら undefined。
+ */
+function failedDevelopRun(): string | undefined {
+  for (const wf of ["ci.yml", "browser.yml"]) {
+    const runs =
+      ghJson<(Run & { databaseId: number; headSha: string })[]>([
         "run",
         "list",
         "-R",
@@ -436,11 +488,17 @@ function developRed(): boolean {
         "-L",
         "5",
         "--json",
-        "status,conclusion",
-      ]) ?? [],
-    ),
-  );
+        "status,conclusion,databaseId,headSha",
+      ]) ?? [];
+    if (latestConclusionFailed(runs)) {
+      const run = runs.find((r) => r.status === "completed");
+      return `${wf} run ${run?.databaseId} / ${run?.headSha.slice(0, 7)}`;
+    }
+  }
+  return undefined;
 }
+
+const developRed = () => failedDevelopRun() !== undefined;
 
 const openLoopPrs = () =>
   (
@@ -495,8 +553,12 @@ function openPrs(): NextPr[] {
   }));
 }
 
-const stalledPrs = () =>
-  openPrs().filter((pr) => isStalledPr(pr, ACTOR, Date.now())).length;
+/** 止まっている PR の番号を、pickNext が流す順（動いていない時間が長い順）で */
+const stalledPrNumbers = () =>
+  openPrs()
+    .filter((pr) => isStalledPr(pr, ACTOR, Date.now()))
+    .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
+    .map((pr) => pr.number);
 
 type Nodes<T> = { nodes: T[] };
 type GqlIssue = {
@@ -560,13 +622,27 @@ function readyIssues(): NextIssue[] {
 
 function loopIssues() {
   const issues = readyIssues();
+  // pickNext と同じ順（P0 → loop:ux → 古い順）
+  const readyNumbers = issues
+    .filter((i) => isReady(i, ACTOR))
+    .sort(
+      (a, b) =>
+        issueRank(a) - issueRank(b) ||
+        Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    )
+    .map((i) => i.number);
+  const blockedNumbers = issues
+    .filter((i) => i.labels.includes("blocked"))
+    .map((i) => i.number);
   return {
-    ready: issues.filter((i) => isReady(i, ACTOR)).length,
-    blocked: issues.filter((i) => i.labels.includes("blocked")).length,
+    ready: readyNumbers.length,
+    readyNumbers,
+    blocked: blockedNumbers.length,
+    blockedNumbers,
   };
 }
 
-function selectableProposals(now: number): number {
+function selectableProposals(now: number): number[] {
   const xs =
     ghJson<{ number: number; labels: { name: string }[]; createdAt: string }[]>(
       [
@@ -584,18 +660,20 @@ function selectableProposals(now: number): number {
         "number,labels,createdAt",
       ],
     ) ?? [];
-  return xs.filter((x) => {
-    const issue = {
-      labels: x.labels.map((l) => l.name),
-      createdAt: x.createdAt,
-    };
-    // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない
-    if (!isSelectableProposal(issue, now)) return false;
-    const at = proposedAt(x.number);
-    // 付けた時刻を読めない提案は、早すぎる選択を避けるため選べない側に数える
-    if (at === null) return false;
-    return isSelectableProposal({ ...issue, proposedAt: at }, now);
-  }).length;
+  return xs
+    .filter((x) => {
+      const issue = {
+        labels: x.labels.map((l) => l.name),
+        createdAt: x.createdAt,
+      };
+      // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない
+      if (!isSelectableProposal(issue, now)) return false;
+      const at = proposedAt(x.number);
+      // 付けた時刻を読めない提案は、早すぎる選択を避けるため選べない側に数える
+      if (at === null) return false;
+      return isSelectableProposal({ ...issue, proposedAt: at }, now);
+    })
+    .map((x) => x.number);
 }
 
 /**
@@ -720,15 +798,20 @@ function collectRelease(): ReleaseState {
 
 const LOOPS = {
   patrol: () => decidePatrol(collectPatrol()),
-  build: () =>
-    decideBuild({
+  build: () => {
+    const { ready, readyNumbers } = loopIssues();
+    const stalled = stalledPrNumbers();
+    return decideBuild({
       stopped: stopped(),
       developRed: developRed(),
       openLoopPrs: openLoopPrs(),
       maxOpenLoopPrs: MAX_OPEN_LOOP_PRS,
-      ready: loopIssues().ready,
-      stalledPrs: stalledPrs(),
-    }),
+      ready,
+      readyNumbers,
+      stalledPrs: stalled.length,
+      stalledPrNumbers: stalled,
+    });
+  },
   polish: () =>
     decidePolish({
       stopped: stopped(),
@@ -738,16 +821,25 @@ const LOOPS = {
       lastAt: lastLog(logComments("loop: polish log"), ACTOR).at,
       now: Date.now(),
     }),
-  mend: () => decideMend({ stopped: stopped(), developRed: developRed() }),
+  mend: () => {
+    const failedRun = failedDevelopRun();
+    return decideMend({
+      stopped: stopped(),
+      developRed: failedRun !== undefined,
+      failedRun,
+    });
+  },
   release: () => decideRelease(collectRelease()),
   replan: () => {
     const base = { stopped: stopped(), ...loopIssues() };
     const decision = decideReplan(base);
     // 提案を数える API 呼び出しは、ほかの理由で起こすか止めるか決まらないときだけ行う
     if (decision.run || base.stopped) return decision;
+    const proposals = selectableProposals(Date.now());
     return decideReplan({
       ...base,
-      proposals: selectableProposals(Date.now()),
+      proposals: proposals.length,
+      proposalNumbers: proposals,
     });
   },
 };

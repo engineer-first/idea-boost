@@ -7,7 +7,7 @@
 #
 # 正本は 1Password の Automation 保管庫の項目 `idea-boost-<名前>` のフィールド `credential`。
 # 無ければ移行期間の予備として macOS のキーチェーン `idea-boost/<名前>` を読む。
-# 決まりは docs/loop/README.md の「秘密の置き場」。
+# 決まりは docs/loop/reference.md の「秘密の置き場」。
 set -uo pipefail
 
 VAULT="Automation"

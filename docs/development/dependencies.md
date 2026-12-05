@@ -32,7 +32,7 @@ Node.jsはビルドと検証のホスト。公開先はworkerdであり、Node�
 | `overrides` の固定版               | Dashboard で承認した時だけPRを作る。lockfile にある別の版と比べるため、メジャーをまたぐ更新もパッチと誤判定されることがある。削除・更新は下の「限定override」の条件で判断する                       |
 | 脆弱性の修正                       | Dependabotのアラートを元にRenovateが予定外でもPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま                                                                                   |
 
-依存更新PRには `dependencies` ラベルが付く。CIが失敗したPRと、自動マージしない0.x・メジャーのPRは、1時間動きが無ければbuildループが拾い、下の「エージェントによるレビュー」の手順でマージまで進める（[ループ開発の「人の判断待ちにしない PR」](../loop/README.md#人の判断待ちにしない-pr)）。Renovateのマージはdevelopへのマージ通知（Discord）から外す。developへの取り込みと本番公開は別で、本番公開はループの列車（[列車の決まり](../loop/README.md#列車の決まり)）が行う。
+依存更新PRには `dependencies` ラベルが付く。CIが失敗したPRと、自動マージしない0.x・メジャーのPRは、1時間動きが無ければbuildループが拾い、下の「エージェントによるレビュー」の手順でマージまで進める（[ループ開発の「人の判断待ちにしない PR」](../loop/reference.md#人の判断待ちにしない-pr)）。Renovateのマージはdevelopへのマージ通知（Discord）から外す。developへの取り込みと本番公開は別で、本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
 
 1.0以上のパッチとマイナーは、GitHubのauto-mergeで必須チェックの成功を待って取り込む。マイナーは当初「代表E2Eを整えた後に広げる」としていたが、developへの取り込みは本番公開と別であり、公開前に確かめる場があるため先に広げた。導入時の最初のまとめPR #1000 では、`overrides` の誤判定・OpenNextの設定変更・optional peerの不足で必須チェックが失敗し、取り込まれずに止まった。自動マージが失敗のまま取り込んだ場合は、`automerge` を `false` に戻して原因を調べる。
 
