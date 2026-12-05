@@ -297,5 +297,6 @@ export const ideaThemeExamplesGuide: Guide = {
     "online-icebreaker",
     "how-might-we",
     "brainstorming",
+    "classroom-brainstorming",
   ],
 };

@@ -67,6 +67,17 @@ it("競争の少ない語に答える解説（アイデアの評価基準・オ�
   }
 });
 
+it("入口を増やす解説（1人でのブレスト・ハッカソンでのデザインスプリント・授業やゼミでのアイデア出し）を日本語と英語で公開する", () => {
+  for (const slug of [
+    "brainstorming-alone",
+    "design-sprint-hackathon",
+    "classroom-brainstorming",
+  ]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();
