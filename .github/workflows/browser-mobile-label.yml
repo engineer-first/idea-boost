@@ -25,7 +25,9 @@ jobs:
           # ラベル付けの後に push されていたら、その push の Browser が実行時にラベルを読むので何もしない。
           # 古い commit を再実行すると、同じ concurrency group で新しい commit の Browser を取り消してしまう。
           current_head() { gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid; }
-          if [ "$(current_head)" != "$HEAD_SHA" ]; then
+          # 代入で受ける（if の中のコマンド置換は失敗してもステップを落とさず、空文字で「push された」と誤る）。
+          head=$(current_head)
+          if [ "$head" != "$HEAD_SHA" ]; then
             echo "::notice::ラベル付けの後に push された。新しい commit の Browser が mobile ラベルを読む。"
             exit 0
           fi
@@ -38,7 +40,8 @@ jobs:
           gh run cancel "$run_id" --repo "$REPO" || true
           until [ "$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)" = completed ]; do sleep 5; done
           # 待つ間に push されていたら、新しい commit の Browser を取り消さないよう再実行しない。
-          if [ "$(current_head)" != "$HEAD_SHA" ]; then
+          head=$(current_head)
+          if [ "$head" != "$HEAD_SHA" ]; then
             echo "::notice::待つ間に push された。新しい commit の Browser が mobile ラベルを読む。"
             exit 0
           fi

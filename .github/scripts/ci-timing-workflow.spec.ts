@@ -96,6 +96,8 @@ describe("PRごとのCIで待つ検査", () => {
     expect(run).not.toContain("gh workflow run");
     // ラベル付けの後に push されていたら、古い commit を再実行して新しい commit の Browser を取り消さない。
     expect(run).toContain("headRefOid");
+    // gh が失敗したら空文字で「push された」と誤らず、ステップを落とす（代入で受ける）。
+    expect(run).not.toContain('"$(current_head)" !=');
   });
 
   it("PR の Browser は mobile ラベルを起動時の payload でなく実行時に読む（再実行・作成直後のラベルを拾う）", () => {
