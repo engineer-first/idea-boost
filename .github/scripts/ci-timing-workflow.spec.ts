@@ -75,6 +75,39 @@ describe("PRごとのCIで待つ検査", () => {
     expect(check?.env?.BROWSER_MOBILE).toContain("steps.scope.outputs.mobile");
   });
 
+  it("browser は PR のラベル付けでは起動しない（同じ commit に必須チェック browser を二重に作らない）", () => {
+    // Renovate やループは PR を開くのと同時にラベルを付ける。labeled でも起動すると同じ commit に
+    // Browser が2本起き、取り消された側が必須チェック browser の結果として残って auto-merge が止まった（#1738）。
+    const types = (browser.on.pull_request as { types?: string[] }).types;
+    expect(types).toEqual(["opened", "synchronize", "reopened"]);
+  });
+
+  it("mobile ラベルを付けたときだけ、別 workflow が PR の Browser を再実行する（同じ check suite に結果を残す）", () => {
+    // workflow_dispatch の実行は PR の必須チェックに数えられず、取り消した PR 側の結果が残って止まった（#1742 で確認）。
+    // 再実行なら同じ check suite の新しい試行になり、必須チェック browser を二重に作らない。
+    const label = workflow("browser-mobile-label.yml");
+    expect(label.on).toHaveProperty("pull_request.types", ["labeled"]);
+    // 必須チェックの名前を使わない（skipped の browser で結果を上書きしない）。
+    expect(Object.keys(label.jobs)).not.toContain("browser");
+    const job = Object.values(label.jobs)[0];
+    expect(job?.if).toContain("github.event.label.name == 'mobile'");
+    const run = job?.steps.map((s) => s.run ?? "").join("\n");
+    expect(run).toContain("gh run rerun");
+    expect(run).not.toContain("gh workflow run");
+    // ラベル付けの後に push されていたら、古い commit を再実行して新しい commit の Browser を取り消さない。
+    expect(run).toContain("headRefOid");
+    // gh が失敗したら空文字で「push された」と誤らず、ステップを落とす（代入で受ける）。
+    expect(run).not.toContain('"$(current_head)" !=');
+  });
+
+  it("PR の Browser は mobile ラベルを起動時の payload でなく実行時に読む（再実行・作成直後のラベルを拾う）", () => {
+    const scope = browser.jobs.shard.steps.find((s) => s.id === "scope");
+    expect(scope?.run).toContain("gh pr view");
+    // 読めないときに起動時の payload へ戻すと、mobile を付けたのにスマホ幅を飛ばして成功する。
+    expect(scope?.run).not.toContain("|| echo");
+    expect(scope?.env).toHaveProperty("GH_TOKEN");
+  });
+
   it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
     const unit = ci.jobs.unit;
     expect(unit.strategy?.["fail-fast"]).toBe(false);

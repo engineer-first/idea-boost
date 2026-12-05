@@ -4,12 +4,16 @@ name: Browser
 # 検査は3つに分けて並列に回し（1本だと約7分）、同名の集約ジョブ browser が必須チェックを報告する（ADR 0036）。
 # - PR: 画面に関わる変更があるときだけ回す（判定は scripts/ci-scope.mts）。
 #   スマホ幅（600px 未満）は `mobile` ラベルがある PR だけ回す。
+#   ラベル付け（labeled）では起動しない。Renovate やループは PR を開くのと同時にラベルを付けるので、
+#   同じ commit に Browser が2本起き、取り消された側が必須チェック browser の結果として残って
+#   auto-merge が止まる（#1738）。`mobile` を付けたときは browser-mobile-label.yml が PR の実行を
+#   再実行する（同じ check suite の新しい試行になる）。ラベルは起動時の payload でなく実行時に読む。
 # - develop へのマージ後: 毎回 PC・iPad 幅を回し、PR で回さなかった変更の影響も拾う。
 # 必須チェック browser が pending で残らないよう、workflow とジョブは常に起動し、
 # 対象外のときはステップだけを飛ばして成功で終える。
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [develop]
   workflow_dispatch:
@@ -21,6 +25,8 @@ on:
 
 permissions:
   contents: read
+  # mobile ラベルを実行時に読む
+  pull-requests: read
 
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.ref }}
@@ -52,7 +58,9 @@ jobs:
         run: |
           if [ "$EVENT" = pull_request ]; then
             changed=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^browser=//p')
-            mobile="$MOBILE_LABEL"
+            # 再実行や、作成直後に付いたラベルを拾うため、payload でなく今のラベルを読む。
+            # 読めなければ payload に戻さず失敗させる（mobile を付けたのにスマホ幅を飛ばして成功させない）。
+            mobile=$(gh pr view "$PR" --repo "$REPO" --json labels --jq 'any(.labels[]; .name == "mobile")')
           else
             changed=true
             mobile="${MOBILE_INPUT:-false}"
@@ -66,8 +74,10 @@ jobs:
           fi
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MOBILE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'mobile') }}
           MOBILE_INPUT: ${{ inputs.mobile }}
 
       - name: Install dependencies

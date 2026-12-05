@@ -1,0 +1,53 @@
+name: Browser Mobile Label
+
+# PR に `mobile` ラベルを付けたとき、その commit の PR の Browser を再実行し、スマホ幅も検査させる。
+# Browser 自体は labeled で起動しない（同じ commit に必須チェック browser を二重に作らないため。browser.yml の冒頭）。
+# workflow_dispatch で別に起動すると、その結果は PR の必須チェックに数えられない（#1742 で確認）ので、
+# 同じ check suite の新しい試行になる再実行を使う。Browser はラベルを実行時に読むので mobile が効く。
+# ここでは必須チェックの名前（browser）を使わない。ほかのラベルではジョブを飛ばすだけで、結果は残さない。
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: >-
+      github.event.label.name == 'mobile' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Rerun Browser with mobile widths
+        run: |
+          # ラベル付けの後に push されていたら、その push の Browser が実行時にラベルを読むので何もしない。
+          # 古い commit を再実行すると、同じ concurrency group で新しい commit の Browser を取り消してしまう。
+          current_head() { gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid; }
+          # 代入で受ける（if の中のコマンド置換は失敗してもステップを落とさず、空文字で「push された」と誤る）。
+          head=$(current_head)
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "::notice::ラベル付けの後に push された。新しい commit の Browser が mobile ラベルを読む。"
+            exit 0
+          fi
+          run_id=$(gh run list --repo "$REPO" --workflow browser.yml --event pull_request --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "::notice::この commit の Browser がまだ無い。起動した Browser が実行時に mobile ラベルを読む。"
+            exit 0
+          fi
+          # 実行中なら止めてから再実行する（再実行は終わった実行にしかできない）。
+          gh run cancel "$run_id" --repo "$REPO" || true
+          until [ "$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)" = completed ]; do sleep 5; done
+          # 待つ間に push されていたら、新しい commit の Browser を取り消さないよう再実行しない。
+          head=$(current_head)
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "::notice::待つ間に push された。新しい commit の Browser が mobile ラベルを読む。"
+            exit 0
+          fi
+          gh run rerun "$run_id" --repo "$REPO"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
