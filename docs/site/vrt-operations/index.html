@@ -5,9 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Chromaticの撮影・画像比較を止め、PRごとのStorybook公開と状態別の表示確認を続ける運用ガイド。">
+<meta name="description" content="Chromaticの撮影・画像比較を止め、developのStorybook公開と状態別の表示確認を続ける運用ガイド。">
 <meta property="og:title" content="VRT 運用ガイド — Idea Boost">
-<meta property="og:description" content="画面比較の停止と、Storybook Publishから状態別の画面・構成図を確認する手順。">
+<meta property="og:description" content="画面比較の停止と、developの公開Storybookで状態別の画面・構成図を確認する手順。">
 <meta property="og:type" content="article">
 <title>VRT 運用ガイド — Idea Boost</title>
 <style>
@@ -376,25 +376,25 @@
 </style>
 </head>
 <body>
-<aside class="doc-context" aria-label="文書の位置づけ"><strong>現行運用の解説 / 確認日：2026-10-15</strong><p>Markdownの正本は<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/development/testing.md#公開-storybook-で表示を確認する">テスト方針</a>です。 <a href="../">目次</a></p></aside>
+<aside class="doc-context" aria-label="文書の位置づけ"><strong>現行運用の解説 / 確認日：2026-12-05</strong><p>Markdownの正本は<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/development/testing.md#公開-storybook-で表示を確認する">テスト方針</a>です。 <a href="../">目次</a></p></aside>
 <div class="wrap">
   <header>
     <p class="eyebrow">Idea Boost / 開発チーム向け</p>
     <h1>VRT 運用ガイド：画面比較を停止し、Storybook公開を続ける</h1>
-    <p class="lede">ChromaticではPRごとのStorybookを公開します。エラー時や読み込み中など、実アプリでは準備に手間がかかる画面を、PRの「Storybook Publish」から確認できます。画面の撮影・画像比較は停止します。</p>
+    <p class="lede">Chromaticではdevelopへのpushのときだけ、Storybookを固定URLに公開します。エラー時や読み込み中など、実アプリでは準備に手間がかかる画面を確認できます。PRでは公開せず、画面の撮影・画像比較も停止します。</p>
     <div class="status-banner">
-      <div class="stat"><span class="l">公開</span><div class="v ok">pushごとに継続</div></div>
+      <div class="stat"><span class="l">公開</span><div class="v ok">developへのpushだけ</div></div>
       <div class="stat"><span class="l">撮影・画像比較</span><div class="v">両設定をOFF</div></div>
-      <div class="stat"><span class="l">PRの入口</span><div class="v">Storybook Publish</div></div>
+      <div class="stat"><span class="l">PRで見るとき</span><div class="v">手元のStorybook</div></div>
     </div>
   </header>
   <section aria-labelledby="publish">
-    <h2 id="publish">PRの版を開いて確認する</h2>
-    <p>月間の撮影枠を使い切るとUI Testsが保留になっていました。実アプリの操作は既存のPreview URLで確認し、状態別の画面は公開Storybookで確認します。</p>
+    <h2 id="publish">developの版を開いて確認する</h2>
+    <p>PRは週180本ほどあり、PRごとに公開すると撮影枠と待ち時間を使うため、2026-12-05からdevelopへのpushだけで公開します。PRの見た目を人が確かめたいときは、手元で<code>npm run storybook</code>を起動するか、PRに<code>preview</code>ラベルを付けて実アプリのPreviewを開きます。</p>
     <div class="cycle" aria-label="公開から確認までの流れ">
-      <div class="step"><h3>PRへpushする</h3><p>そのコミットのコードからStorybookと構成図をビルドします。依存更新botのブランチは公開を省略します。</p></div>
+      <div class="step"><h3>developへマージする</h3><p>developへのpushのとき、そのコミットのコードからStorybookと構成図をビルドします。PRのブランチでは動きません。</p></div>
       <div class="step"><h3>Storybookを公開する</h3><p>Chromaticへアップロードします。公開先と閲覧権限は従来の設定を使います。</p></div>
-      <div class="step"><h3>PRから開く</h3><p>チェック欄のStorybook Publishを開き、対象コミットと公開ビルドの対応を確認します。</p></div>
+      <div class="step"><h3>固定URLを開く</h3><p><a href="https://develop--6a4bbd16fb0c79d61671a5d4.chromatic.com">developの固定URL</a>が最新の版に上書きされます。</p></div>
       <div class="step"><h3>状態を選んで見る</h3><p>状態別のstoryと構成図を開き、表示や操作を確認します。</p></div>
     </div>
     <ul class="plain">
@@ -412,9 +412,8 @@
       <thead><tr><th>設定・処理</th><th>現在の扱い</th></tr></thead>
       <tbody>
         <tr><td>UI Tests / UI Review</td><td>プロジェクト設定で両方OFF。新しいビルドの撮影実績も確認します。</td></tr>
-        <tr><td class="cfg">on: push</td><td>従来どおり、そのブランチのコミットを公開します。</td></tr>
-        <tr><td class="cfg">skip</td><td>renovate/**・dependabot/**だけ公開を省略します。全体へのskip: trueは公開も止めるので使いません。</td></tr>
-        <tr><td class="cfg">exitOnceUploaded: true</td><td>公開完了でworkflowを終了します。撮影を止める設定ではありません。</td></tr>
+        <tr><td class="cfg">on: push</td><td>branches: [develop] に絞り、developのコミットだけを公開します。</td></tr>
+                <tr><td class="cfg">exitOnceUploaded: true</td><td>公開完了でworkflowを終了します。撮影を止める設定ではありません。</td></tr>
         <tr><td>撮影対象の追跡・差分承認</td><td>撮影対象を絞る設定、図の変更を撮影へ反映する追跡設定、差分の自動承認を外します。Accept / Denyの操作は不要です。</td></tr>
       </tbody>
     </table></div>
@@ -423,7 +422,7 @@
   <section aria-labelledby="checks">
     <h2 id="checks">公開成功とテスト成功を区別する</h2>
     <div class="checkflow">
-      <div class="cf"><span class="badge2 pass"><span class="dot"></span>Storybook Publish</span><p>その版のStorybookの公開完了を示します。画面比較の合格を示すものではありません。</p></div>
+      <div class="cf"><span class="badge2 pass"><span class="dot"></span>公開workflowの成功</span><p>その版のStorybookの公開完了を示します。画面比較の合格を示すものではありません。</p></div>
       <div class="cf"><span class="badge2 pend"><span class="dot"></span>公開workflowの失敗</span><p>ビルドやアップロードが失敗した場合は、公開失敗としてログを調べます。失敗を成功へ読み替える処理は加えません。</p></div>
       <div class="cf"><span class="badge2 pend"><span class="dot"></span>過去のUI Tests</span><p>過去コミットのpendingは、その時点の検査状況です。新コミットの公開結果とは分けて記録します。新しいビルドでも撮影・保留が続くなら、対象コミットと両設定を確認します。</p></div>
     </div>
