@@ -243,6 +243,11 @@ function assignTempGroupNames(
   }
 }
 
+// グループの枠の色を決める並び順の鍵。所属する付箋の最小の ID で、保存前後で変わらない。
+export function groupColorKey(noteIds: readonly string[]): string {
+  return [...noteIds].sort()[0] ?? "";
+}
+
 // 描画用のグループ枠計算
 export function calculateRenderGroups(
   notes: Note[],
@@ -252,6 +257,8 @@ export function calculateRenderGroups(
   // 描画対象は要素数2以上のクラスターのみ
   const clusters = allClusters.filter((c) => c.length >= 2);
   const renderGroups: RenderGroup[] = [];
+  // renderGroups と同じ順に、各枠の色の並び順の鍵を持つ。
+  const colorKeys: string[] = [];
 
   for (const cluster of clusters) {
     const clusterNoteIds = new Set(cluster);
@@ -327,27 +334,21 @@ export function calculateRenderGroups(
         representativeNoteId: sortedIds[0],
       });
     }
+    colorKeys.push(groupColorKey(cluster));
   }
 
   assignTempGroupNames(renderGroups, groups);
 
-  // 同時表示されているグループの色被りを防ぐため、ID順でソートして等間隔の色相(hue)を割り当てる
+  // 同時表示されているグループの色被りを防ぐため、等間隔の色相(hue)を割り当てる。
+  // 並び順の鍵は枠に入る最小の付箋 ID。1-3 を終えて仮グループが新しい ID で保存されても、
+  // 1-4 以降（getBoardRenderGroups）が同じ鍵で並べるので色が入れ替わらない。
   const count = renderGroups.length;
-  if (count > 0) {
-    const getSeedId = (rg: RenderGroup) =>
-      rg.persistentGroupId || rg.representativeNoteId || rg.id;
-
-    const sortedGroups = [...renderGroups].sort((a, b) =>
-      getSeedId(a).localeCompare(getSeedId(b)),
-    );
-
-    sortedGroups.forEach((rg, index) => {
-      const target = renderGroups.find((g) => g.id === rg.id);
-      if (target) {
-        target.hue = Math.floor((index * 360) / count);
-      }
-    });
-  }
+  const order = renderGroups
+    .map((_, index) => index)
+    .sort((a, b) => colorKeys[a].localeCompare(colorKeys[b]));
+  order.forEach((groupIndex, rank) => {
+    renderGroups[groupIndex].hue = Math.floor((rank * 360) / count);
+  });
 
   return renderGroups;
 }

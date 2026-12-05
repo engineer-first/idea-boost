@@ -2,6 +2,7 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import {
   calculateClusters,
   calculateRenderGroups,
+  groupColorKey,
   type PersistentGroup,
   type RenderGroup,
 } from "@/contracts/grouping";
@@ -30,7 +31,13 @@ export function getBoardRenderGroups(
   // 分類終了後は RoomDO の所属をそのまま表示する。無所属付箋の取り込みや
   // 所属の変更は行わず、除外した付箋を外し、離れて置いた所属付箋は
   // 1-3 と同じ距離のまとまりごとに同じ色・名前の枠を別々に描く。
-  const sortedGroups = [...groups].sort((a, b) => a.id.localeCompare(b.id));
+  // 色の並び順は 1-3 と同じ鍵（所属する最小の付箋 ID）にそろえ、
+  // 仮グループが新しい ID で保存されても 1-3 で見ていた色のまま描く。
+  const sortedGroups = [...groups].sort(
+    (a, b) =>
+      groupColorKey(a.noteIds).localeCompare(groupColorKey(b.noteIds)) ||
+      a.id.localeCompare(b.id),
+  );
   return sortedGroups.flatMap((group, index) => {
     const members = notes.filter(
       (note) => !note.excluded && group.noteIds.includes(note.id),
