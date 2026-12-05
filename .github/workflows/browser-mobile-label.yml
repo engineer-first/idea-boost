@@ -22,6 +22,13 @@ jobs:
     steps:
       - name: Rerun Browser with mobile widths
         run: |
+          # ラベル付けの後に push されていたら、その push の Browser が実行時にラベルを読むので何もしない。
+          # 古い commit を再実行すると、同じ concurrency group で新しい commit の Browser を取り消してしまう。
+          current_head() { gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid; }
+          if [ "$(current_head)" != "$HEAD_SHA" ]; then
+            echo "::notice::ラベル付けの後に push された。新しい commit の Browser が mobile ラベルを読む。"
+            exit 0
+          fi
           run_id=$(gh run list --repo "$REPO" --workflow browser.yml --event pull_request --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           if [ -z "$run_id" ]; then
             echo "::notice::この commit の Browser がまだ無い。起動した Browser が実行時に mobile ラベルを読む。"
@@ -30,8 +37,14 @@ jobs:
           # 実行中なら止めてから再実行する（再実行は終わった実行にしかできない）。
           gh run cancel "$run_id" --repo "$REPO" || true
           until [ "$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)" = completed ]; do sleep 5; done
+          # 待つ間に push されていたら、新しい commit の Browser を取り消さないよう再実行しない。
+          if [ "$(current_head)" != "$HEAD_SHA" ]; then
+            echo "::notice::待つ間に push された。新しい commit の Browser が mobile ラベルを読む。"
+            exit 0
+          fi
           gh run rerun "$run_id" --repo "$REPO"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

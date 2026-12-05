@@ -94,11 +94,15 @@ describe("PRごとのCIで待つ検査", () => {
     const run = job?.steps.map((s) => s.run ?? "").join("\n");
     expect(run).toContain("gh run rerun");
     expect(run).not.toContain("gh workflow run");
+    // ラベル付けの後に push されていたら、古い commit を再実行して新しい commit の Browser を取り消さない。
+    expect(run).toContain("headRefOid");
   });
 
   it("PR の Browser は mobile ラベルを起動時の payload でなく実行時に読む（再実行・作成直後のラベルを拾う）", () => {
     const scope = browser.jobs.shard.steps.find((s) => s.id === "scope");
     expect(scope?.run).toContain("gh pr view");
+    // 読めないときに起動時の payload へ戻すと、mobile を付けたのにスマホ幅を飛ばして成功する。
+    expect(scope?.run).not.toContain("|| echo");
     expect(scope?.env).toHaveProperty("GH_TOKEN");
   });
 

@@ -59,7 +59,8 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             changed=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^browser=//p')
             # 再実行や、作成直後に付いたラベルを拾うため、payload でなく今のラベルを読む。
-            mobile=$(gh pr view "$PR" --repo "$REPO" --json labels --jq 'any(.labels[]; .name == "mobile")' || echo "$MOBILE_LABEL")
+            # 読めなければ payload に戻さず失敗させる（mobile を付けたのにスマホ幅を飛ばして成功させない）。
+            mobile=$(gh pr view "$PR" --repo "$REPO" --json labels --jq 'any(.labels[]; .name == "mobile")')
           else
             changed=true
             mobile="${MOBILE_INPUT:-false}"
@@ -77,7 +78,6 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MOBILE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'mobile') }}
           MOBILE_INPUT: ${{ inputs.mobile }}
 
       - name: Install dependencies
