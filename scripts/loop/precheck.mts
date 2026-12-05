@@ -128,7 +128,8 @@ const AUTO_MERGE_STALLED_AFTER_MS = 86_400_000;
  * 周回は auto-merge を予約して CI を待たずに抜けるため、必須チェックが落ちたか競合した PR（failing）は
  * 15分動きが無ければ止まっているとみなし、次の build ですぐ拾う。
  * Renovate が auto-merge を予約した PR（パッチ・マイナー・開発用の依存など）は CI だけで取り込むので、
- * 必須チェックが落ちるまで起こさない。1日動かなければ、チェックが始まらない等とみなして拾う。
+ * 必須チェックが終わるまで起こさない。終わったのに1時間マージされなければ、取り消された重複実行が
+ * 必須チェックに残る等で GitHub が止めているので拾う（#1738）。チェックが始まらないまま1日動かなくても拾う。
  */
 export function isStalledPr(
   pr: Labels & {
@@ -137,6 +138,8 @@ export function isStalledPr(
     failing?: boolean;
     /** GitHub の auto-merge が予約されている */
     autoMerge?: boolean;
+    /** 必須チェックが全部終わっている（requiredChecksSettled） */
+    settled?: boolean;
   },
   actor: string,
   now: number,
@@ -151,7 +154,7 @@ export function isStalledPr(
   const renovate = pr.author === RENOVATE;
   const after = pr.failing
     ? FAILING_STALLED_AFTER_MS
-    : renovate && pr.autoMerge
+    : renovate && pr.autoMerge && !pr.settled
       ? AUTO_MERGE_STALLED_AFTER_MS
       : STALLED_AFTER_MS;
   return carried && now - Date.parse(pr.updatedAt) >= after;
@@ -186,6 +189,22 @@ export function isFailingPr(pr: {
   return [...latest.values()].some((c) => FAILED.includes(c.conclusion ?? ""));
 }
 
+/**
+ * 必須チェックが全部、結論（成功・失敗・取り消し・飛ばし）を持っている。実行中や未着手が残れば false。
+ * auto-merge はこの後すぐ進むはずなので、open のまま残る PR を止まっているとみなす手がかりにする。
+ */
+export function requiredChecksSettled(pr: {
+  statusCheckRollup?: CheckRun[];
+}): boolean {
+  const checks = (pr.statusCheckRollup ?? []).filter((c) =>
+    REQUIRED_CHECKS.includes(c.name ?? ""),
+  );
+  return (
+    REQUIRED_CHECKS.every((name) => checks.some((c) => c.name === name)) &&
+    checks.every((c) => (c.conclusion ?? "") !== "")
+  );
+}
+
 type Item = { number: number; title: string; url: string };
 export type NextPr = Item &
   Labels & {
@@ -193,6 +212,7 @@ export type NextPr = Item &
     updatedAt: string;
     failing?: boolean;
     autoMerge?: boolean;
+    settled?: boolean;
   };
 export type NextIssue = Item & ReadyIssue & { createdAt: string };
 export type Next =
@@ -568,6 +588,7 @@ function openPrs(): NextPr[] {
     updatedAt: pr.updatedAt,
     failing: isFailingPr(pr),
     autoMerge: pr.autoMergeRequest != null,
+    settled: requiredChecksSettled(pr),
   }));
 }
 

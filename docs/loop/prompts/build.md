@@ -17,7 +17,7 @@
 ## 1. 1件選ぶ
 
 - `node --no-warnings scripts/loop/precheck.mts next build` が、この周回で流す1件を JSON で返す（判定の正本は [precheck](../../../scripts/loop/precheck.mts) の `pickNext`。一覧は読まない）
-  - `{"kind":"pr",...}`：止まっている PR（自分のアカウントの `loop` PR か Renovate の `dependencies` PR で、`needs-human`・`blocked`・`loop:skip` が無く、1時間動いていない。必須チェックが落ちたか競合していれば15分。auto-merge を待つ Renovate の PR は、落ちるまで選ばない）のうち最も長く動いていない1本。Issue は選ばず、下の「止まっている PR を流すとき」へ進む
+  - `{"kind":"pr",...}`：止まっている PR（自分のアカウントの `loop` PR か Renovate の `dependencies` PR で、`needs-human`・`blocked`・`loop:skip` が無く、1時間動いていない。必須チェックが落ちたか競合していれば15分。auto-merge を待つ Renovate の PR は、必須チェックが終わるまで選ばない。終わって1時間マージされなければ選ぶ）のうち最も長く動いていない1本。Issue は選ばず、下の「止まっている PR を流すとき」へ進む
   - `{"kind":"issue",...}`：`loop:ready` のうち、`claimed`・`blocked`・`needs-human`・`loop:skip` が無く、担当者がオーナーか未設定で、blocked-by の前提が open でなく、Issue を閉じる人の open PR（closing キーワードか Development の連携。ループの `loop` PR は除く）が紐づいていないものを `P0` → `loop:ux` → 古い順に1件
   - `{"kind":"none",...}`（exit 1）なら何もせず終わる（replan が補充する）。exit 3 は GitHub を読めなかったので、何もせず終わる
 - `Refs #N` だけで結んだ人の PR は判定に入らない。本文やタイムラインで人の open PR が見つかれば見送る
@@ -66,6 +66,7 @@
 - そのブランチを develop に rebase し、競合を両方の意図が残る形で解く。draft なら `gh pr ready`。Renovate のブランチへ直接 push してよい
 - Renovate の PR は[依存関係の保守の「ループが拾うPR」](../../development/dependencies.md#ループが拾うpr)の手順で、破壊的変更を利用箇所と突き合わせ、マージする・直してマージする・`renovate.json` のルールで止める（develop から別の PR）、のどれかで終える。止めるかは rebase の前に判断し、止めるなら Renovate のブランチへ push せず、止めるルールの PR へのリンクを元の PR にコメントする。「- abandoned」以外は手で閉じない。テストが落ちたら、上流の不具合か、こちらのテストの前提かを切り分けて直す。検査を緩めて通さない。Renovate の PR は本文を書き換えず（Renovate が管理する）、リスク段階・直した内容・検証結果をコメントに書く
 - リスク段階を決め、その段階の検証と別 context のレビューを回し、「4. PR を出してマージする」の決まりで auto-merge を予約する。必須チェックが落ちて拾った PR は、`gh run view <id> --log-failed` で原因を読み、一時的な失敗なら1回だけ再実行してよい
+- 必須チェックが全部通っているのにマージされない（`mergeStateStatus` が `BLOCKED`）PR は、依存の問題ではない。先頭 commit の check run に、同じ名前で `cancelled` の重複実行が無いかを見る（PR が開くと同時にラベルが付くと、同じ workflow が2本起きて片方が取り消されることがある）。あれば `gh run rerun <取り消された run>` で再実行してマージを待ち、回数には数えない
 - 権限が無くて進めない（R3）なら、PR に `needs-human` を付け、止まった場所と足りない権限をコメントして終わる。流せずに終えるときは `loop-failed` をコメントする
 
 ## 5. 閉じる

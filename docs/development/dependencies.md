@@ -59,7 +59,7 @@ assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だ�
 
 ### ループが拾うPR
 
-依存更新PRには `dependencies` ラベルが付く。ループの build が拾うのは、**自動マージの対象外のPR**（1時間動かなければ）と、**自動マージを予約したが必須チェックが落ちたか競合したPR**（15分）。auto-mergeを待っているPRでは、precheckがループを起こさない。ただし1日動かないPRは、チェックが始まらない等とみなして拾う（`scripts/loop/precheck.mts` の `isStalledPr`、[build.md の止まっているPRを流すとき](../loop/prompts/build.md#止まっている-pr-を流すとき)）。人の指示は要らない。Renovateのマージはdevelopへのマージ通知（Discord）から外す。本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
+依存更新PRには `dependencies` ラベルが付く。ループの build が拾うのは、**自動マージの対象外のPR**（1時間動かなければ）と、**自動マージを予約したが必須チェックが落ちたか競合したPR**（15分）。auto-mergeを待っているPRでは、precheckがループを起こさない。ただし必須チェックが全部終わったのに1時間マージされないPR（取り消された重複実行が必須チェックに残る等）と、チェックが終わらないまま1日動かないPRは拾う（`scripts/loop/precheck.mts` の `isStalledPr`、[build.md の止まっているPRを流すとき](../loop/prompts/build.md#止まっている-pr-を流すとき)）。人の指示は要らない。Renovateのマージはdevelopへのマージ通知（Discord）から外す。本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
 
 拾ったPRは次のどれかで終える。開いたまま残さない。
 
