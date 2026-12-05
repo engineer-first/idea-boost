@@ -78,3 +78,46 @@ describe("分類後のグループ枠", () => {
     expect(main && main.x + main.width).toBeLessThan(900);
   });
 });
+
+describe("1-3 から 1-4 へ進んだときのグループの色", () => {
+  const notes = [
+    buildNote({ id: "n1", x: 100, y: 100 }),
+    buildNote({ id: "n2", x: 320, y: 100 }),
+    buildNote({ id: "n3", x: 100, y: 1000 }),
+    buildNote({ id: "n4", x: 320, y: 1000 }),
+    buildNote({ id: "n5", x: 100, y: 2000 }),
+    buildNote({ id: "n6", x: 320, y: 2000 }),
+  ];
+  const named = [
+    { id: "g-learn", name: "学び合う相手探し", noteIds: ["n1", "n2"] },
+    { id: "g-lunch", name: "昼休みの混雑", noteIds: ["n5", "n6"] },
+  ];
+  const hueOf = (groups: ReturnType<typeof getBoardRenderGroups>) =>
+    new Map(
+      groups.map((group) => [
+        notes
+          .filter(
+            (note) =>
+              note.x >= group.x &&
+              note.x < group.x + group.width &&
+              note.y >= group.y &&
+              note.y < group.y + group.height,
+          )
+          .map((note) => note.id)
+          .join(","),
+        group.hue,
+      ]),
+    );
+
+  it("仮グループを新しい ID で保存しても、各グループの色を変えない", () => {
+    const before = getBoardRenderGroups(notes, named, buildPhaseStep(3));
+    // RoomDO は 1-3 を終えるとき、仮グループを並び順の読めない新しい ID で保存する。
+    const saved = [
+      ...named,
+      { id: "0-saved-temp", name: "グループ A", noteIds: ["n3", "n4"] },
+    ];
+    const after = getBoardRenderGroups(notes, saved, buildPhaseStep(4));
+    expect(before).toHaveLength(3);
+    expect(hueOf(after)).toEqual(hueOf(before));
+  });
+});
