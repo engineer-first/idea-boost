@@ -130,8 +130,8 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
 );
 
 // 共有のステップに入った直後、吹き出しを発表者の帯（誰の順番か）に重ねない（#1705）。
-// iPad 縦（768）は帯を出さないため、帯が出る広い画面だけを見る。
-describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
+// iPad 縦（768）は帯が右寄せで下の段に出て、もとから重ならないので、先生の真下から押し下げない。
+describe.each(sizes([1280, 800], [1180, 820], [1024, 768], [768, 1024]))(
   "%i×%i",
   (width, height) => {
     test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(
@@ -155,8 +155,14 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
         const bubbleBox = await box("board-character-bubble");
         const presenter = await box("sharing-current-presenter");
         expect(overlaps(bubbleBox, presenter)).toBe(false);
-        const trail = await box("phase-step-trail");
-        expect(overlaps(bubbleBox, trail)).toBe(false);
+        if (width < 900) {
+          expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(
+            presenter.y,
+          );
+        } else {
+          const trail = await box("phase-step-trail");
+          expect(overlaps(bubbleBox, trail)).toBe(false);
+        }
         const controls = await box("board-control-hud");
         expect(overlaps(bubbleBox, controls)).toBe(false);
       },

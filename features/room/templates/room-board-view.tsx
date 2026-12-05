@@ -1948,17 +1948,24 @@ export function RoomBoardView({
           trailBounds.right > characterBounds.left
             ? trailBounds.bottom - characterBounds.top
             : 0;
+        const belowTop =
+          Math.max(characterBounds.height, controlBottom, trailBottom) +
+          0.25 * rem;
         // 共有のステップでは、ステップの部品の下に出る発表者の帯（誰の順番か）も隠さない（#1705）。
+        // 帯は下の段にあるので、縦にも届くときだけ帯の下へ出し、届かなければ先生の真下に置く。
         const presenterBottom =
           presenterBounds &&
           presenterBounds.left <
             characterBounds.left + characterBubble.offsetWidth &&
-          presenterBounds.right > characterBounds.left
-            ? presenterBounds.bottom - characterBounds.top
+          presenterBounds.right > characterBounds.left &&
+          presenterBounds.top - characterBounds.top <
+            belowTop + characterBubble.offsetHeight &&
+          presenterBounds.bottom - characterBounds.top > belowTop
+            ? presenterBounds.bottom - characterBounds.top + 0.25 * rem
             : 0;
         root.style.setProperty(
           "--board-character-bubble-top",
-          `${Math.ceil(Math.max(characterBounds.height, controlBottom, trailBottom, presenterBottom) + 0.25 * rem)}px`,
+          `${Math.ceil(Math.max(belowTop, presenterBottom))}px`,
         );
         root.style.setProperty("--board-character-bubble-left", "0px");
         root.style.setProperty("--board-character-bubble-gap", "0px");
