@@ -37,7 +37,7 @@ export function CompletedRoomsView({
         </Link>
         <header>
           <h1 className="text-3xl font-bold">{t("title")}</h1>
-          <p className="mt-3 text-base leading-6 text-muted-foreground">
+          <p className="mt-3 text-pretty text-base leading-6 text-muted-foreground [word-break:auto-phrase]">
             {t("description")}
           </p>
           <Button
@@ -58,7 +58,7 @@ export function CompletedRoomsView({
               <p className="text-xs font-semibold text-muted-foreground">
                 {t("adoptedIdea")}
               </p>
-              <h2 className="mt-2 line-clamp-3 whitespace-pre-wrap text-lg font-semibold leading-7 [overflow-wrap:anywhere]">
+              <h2 className="mt-2 line-clamp-3 whitespace-pre-wrap text-pretty text-lg font-semibold leading-7 [overflow-wrap:anywhere] [word-break:auto-phrase]">
                 {room.idea}
               </h2>
               <dl className="mt-4 grid gap-2 text-base sm:grid-cols-2">

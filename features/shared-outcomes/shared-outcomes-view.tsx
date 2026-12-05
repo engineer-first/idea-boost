@@ -136,7 +136,7 @@ export function SharedOutcomesView({
                   ? "成果の詳細"
                   : "共有成果"}
             </h1>
-            <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
+            <p className="max-w-prose text-pretty text-base leading-relaxed text-muted-foreground [word-break:auto-phrase]">
               {detailMode
                 ? "決定した内容と共有ボード、進行の記録を確認できます。"
                 : "ルームに残された成果を、名前・ID・決定した内容・進行状況・利用日から探せます。"}
@@ -461,7 +461,7 @@ export function SharedOutcomesView({
                           <h3 className="text-base font-semibold text-muted-foreground">
                             {label}
                           </h3>
-                          <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed">
+                          <p className="mt-3 whitespace-pre-wrap break-words text-pretty leading-relaxed [word-break:auto-phrase]">
                             {decision?.content || "未決定"}
                           </p>
                         </article>

@@ -61,7 +61,7 @@ export function AdminOverviewView({
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold">管理の概要</h1>
-          <p className="max-w-prose text-base text-muted-foreground">
+          <p className="max-w-prose text-pretty text-base text-muted-foreground [word-break:auto-phrase]">
             この環境で使われたルームと成果、届いた意見を期間ごとにまとめて見られます。
           </p>
         </header>
