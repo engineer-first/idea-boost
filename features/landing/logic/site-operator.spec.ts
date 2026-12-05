@@ -1,7 +1,23 @@
 // @vitest-environment node
 // 専用環境では導入企業が運営者になるため、運営者名と窓口を環境の設定で差し替える。
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readSiteOperator, SITE_OPERATOR } from "./site-operator";
+import {
+  OPERATOR_NAME_EN,
+  OPERATOR_NAME_JA,
+  readSiteOperator,
+  SITE_OPERATOR,
+} from "./site-operator";
+
+it("運営者の名義は、LICENSE の著作権者と日本語・英語とも同じ", () => {
+  const license = readFileSync(
+    new URL("../../../LICENSE", import.meta.url),
+    "utf8",
+  );
+  expect(license).toContain(OPERATOR_NAME_JA);
+  expect(license).toContain(OPERATOR_NAME_EN);
+  expect(SITE_OPERATOR.name).toBe(OPERATOR_NAME_JA);
+});
 
 describe("readSiteOperator", () => {
   it("設定が無い環境は、ideaboost.dev の運営者と Google フォームのまま", () => {

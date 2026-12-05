@@ -31,7 +31,7 @@
 
 ### 運営者名と問い合わせ窓口
 
-専用環境では導入企業が運営者になる。保存とプライバシー（`/privacy`）・利用規約（`/terms`）・セキュリティ（`/security`）に出す運営者名と問い合わせ窓口を、**アプリの Worker** の `vars` で差し替える。設定しない項目は ideaboost.dev の値（「Idea Boost 運営事務局（engineer-first）」と Google フォーム）のまま。読み方の正本は [features/landing/logic/site-operator.ts](../../features/landing/logic/site-operator.ts)。
+専用環境では導入企業が運営者になる。保存とプライバシー（`/privacy`）・利用規約（`/terms`）・セキュリティ（`/security`）に出す運営者名と問い合わせ窓口を、**アプリの Worker** の `vars` で差し替える。設定しない項目は ideaboost.dev の値（「Idea Boost 運営チーム（ギリ学生）」と Google フォーム）のまま。読み方の正本は [features/landing/logic/site-operator.ts](../../features/landing/logic/site-operator.ts)。
 
 | 設定（vars）             | 例                              | 効き方                                                                                                       |
 | ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -39,7 +39,7 @@
 | `OPERATOR_CONTACT_URL`   | `https://intra.acme.co.jp/help` | 問い合わせ窓口のリンク先。`https:` か `mailto:` だけ使え、それ以外や読めない値は既定の Google フォームに戻す |
 | `OPERATOR_CONTACT_LABEL` | `情報システム部（メール）`      | 窓口のリンクの文字。省くと「お問い合わせ窓口」。`OPERATOR_CONTACT_URL` が使えるときだけ効く                  |
 
-- 運営者名と窓口は**両方**設定する。片方だけだと、企業の名前で engineer-first の窓口を案内するなど、食い違った表示になる。
+- 運営者名と窓口は**両方**設定する。片方だけだと、企業の名前で ideaboost.dev の窓口を案内するなど、食い違った表示になる。
 - 3 つのページは実行時の `vars` を読むため、毎回描く（`force-dynamic`）。API の Worker には置かなくてよい。
 - 差し替わるのは名前と窓口だけで、利用規約の条文（運営者による共有成果の閲覧・分析、AI の処理など）は ideaboost.dev 向けのまま、導入企業の名義で読まれる。`OPERATOR_OUTCOME_ACCESS`・`AI_FEATURES` を止める環境では、規約の条件を企業との契約で上書きすることを先に取り決める。
 - `/security` は、運営者名か上の 3 つの設定、または[入室・保存期間・接続元の設定](access-controls.md)（`INVITE_CODE_MAX_AGE_HOURS`・`OUTCOME_RETENTION_DAYS`・`IP_ALLOWLIST`）が ideaboost.dev と違う環境で、冒頭に「この環境の設定」を出し、本文が共用の環境の説明であることを示す。これらの設定はアプリの Worker の `vars` にも置く。

@@ -29,7 +29,7 @@ describe.each(pages)("%s", (_, Page) => {
       expect(
         screen.getAllByText(/株式会社アクメ 情報システム部/).length,
       ).toBeGreaterThan(0);
-      expect(screen.queryByText(/Idea Boost 運営事務局/)).toBeNull();
+      expect(screen.queryByText(/ギリ学生/)).toBeNull();
       const links = screen.getAllByRole("link", { name: "お問い合わせ窓口" });
       for (const link of links)
         expect(link).toHaveAttribute("href", "https://intra.acme.co.jp/help");
@@ -38,7 +38,11 @@ describe.each(pages)("%s", (_, Page) => {
 
   it("設定が無いときは、既定の運営者と Google フォームを出す", () => {
     render(<Page />);
-    expect(screen.getAllByText(/engineer-first/).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Idea Boost 運営チーム（ギリ学生）/).length,
+    ).toBeGreaterThan(0);
+    // 運営者の名義は LICENSE と同じ1つにそろえ、旧名義を出さない。
+    expect(screen.queryByText(/運営事務局/)).toBeNull();
     expect(
       screen.getAllByRole("link", { name: "お問い合わせ（Googleフォーム）" })
         .length,
