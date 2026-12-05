@@ -2,17 +2,16 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
   "timezone": "Asia/Tokyo",
-  "schedule": ["before 9am"],
   "labels": ["dependencies"],
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
   "dependencyDashboard": {
-    "enabled": true
+    "enabled": false
   },
   "lockFileMaintenance": {
-    "description": "推移依存の版を週1回まとめて上げる。公開から3日たっていない版は .npmrc の min-release-age で npm 自身が選ばないので、Renovate 側の待機は外す（解決のたびに npm が待つ）",
+    "description": "推移依存の版を週1回（月曜の日本時間9時前）まとめて上げる。公開から3日たっていない版は .npmrc の min-release-age で npm 自身が選ばないので、Renovate 側の待機は外す（解決のたびに npm が待つ）",
     "enabled": true,
-    "schedule": ["before 9am on monday"],
+    "schedule": ["* 0-8 * * 1"],
     "minimumReleaseAge": null,
     "automerge": true
   },
@@ -68,7 +67,7 @@
       "automerge": true
     },
     {
-      "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のエージェントによるレビュー）。名前は別名指定（npm:）の行き先で照合するため、@typescript/native は typescript、typescript は @typescript/typescript6 として書く",
+      "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のループが拾うPR）。名前は別名指定（npm:）の行き先で照合するため、@typescript/native は typescript、typescript は @typescript/typescript6 として書く",
       "matchDepTypes": ["devDependencies"],
       "matchPackageNames": [
         "wrangler",
@@ -115,23 +114,15 @@
       "matchDepTypes": ["tools", "engines"]
     },
     {
-      "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、Dashboardで承認した時だけ更新する（docs/development/dependencies.md の限定override）",
+      "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、まとめPRに混ぜず自動マージもしない。ループがdocs/development/dependencies.mdの限定overrideの条件で確かめてマージするか、ルールで止める",
       "matchDepTypes": ["overrides"],
-      "dependencyDashboardApproval": true,
       "automerge": false
     },
     {
-      "description": "typescriptのメジャー更新は、TypeScript 7がJSのCompiler APIを持ち、MSW・Storybookのdocgen・NextのTSプラグインが7で動くまでPRを作らない（docs/development/dependencies.md「TypeScript 7の併用」の撤去条件）。撤去条件を満たしたらこのルールを外す",
-      "matchPackageNames": ["typescript"],
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
-      "automerge": false
-    },
-    {
-      "description": "readme-runtimeのassemblyscriptは、版を上げたらwasmとreadme-runtime.lock.jsonを作り直す必要があり、CIでは作り直しを確かめないので、エージェントがレビューする",
+      "description": "readme-runtimeのassemblyscriptは、READMEのカードを作り直すときに使う版。版を上げてもコミット済みのwasmとカードはそのままで、次にカードを作り直すときに新しい版が使われるので、必須チェックの成功後に自動で取り込む（docs/development/dependencies.md）",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["assemblyscript"],
-      "automerge": false
+      "automerge": true
     }
   ]
 }
