@@ -252,5 +252,6 @@ export const designSprintOneDayGuide: Guide = {
     "hackathon-idea",
     "how-might-we",
     "idea-voting",
+    "design-sprint-hackathon",
   ],
 };

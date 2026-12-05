@@ -143,5 +143,6 @@ export const brainstormingGuide: Guide = {
     "online-icebreaker",
     "brainstorming-rules",
     "kj-method-online",
+    "brainstorming-alone",
   ],
 };

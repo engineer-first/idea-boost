@@ -251,5 +251,6 @@ export const hackathonIdeaGuide: Guide = {
     "design-sprint",
     "brainstorming",
     "hackathon-theme-examples",
+    "design-sprint-hackathon",
   ],
 };

@@ -367,5 +367,10 @@ export const ideaThemeExamplesGuideEn: Guide = {
       url: "https://doi.org/10.1037/0022-3514.53.3.497",
     },
   ],
-  related: ["how-might-we", "brainstorming", "hackathon-theme-examples"],
+  related: [
+    "how-might-we",
+    "brainstorming",
+    "hackathon-theme-examples",
+    "classroom-brainstorming",
+  ],
 };

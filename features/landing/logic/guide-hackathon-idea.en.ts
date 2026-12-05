@@ -243,5 +243,11 @@ export const hackathonIdeaGuideEn: Guide = {
     },
   ],
   sources: [GV_SPRINT, IDEO_HMW, DIEHL_STROEBE],
-  related: ["how-might-we", "idea-voting", "design-sprint", "brainstorming"],
+  related: [
+    "how-might-we",
+    "idea-voting",
+    "design-sprint",
+    "brainstorming",
+    "design-sprint-hackathon",
+  ],
 };

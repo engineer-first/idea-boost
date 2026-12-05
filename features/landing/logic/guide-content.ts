@@ -1,12 +1,18 @@
 import type { AppLocale } from "@/lib/i18n/locale";
 import { brainstormingGuide } from "./guide-brainstorming";
 import { brainstormingGuideEn } from "./guide-brainstorming.en";
+import { brainstormingAloneGuide } from "./guide-brainstorming-alone";
+import { brainstormingAloneGuideEn } from "./guide-brainstorming-alone.en";
 import { brainstormingRulesGuide } from "./guide-brainstorming-rules";
 import { brainstormingRulesGuideEn } from "./guide-brainstorming-rules.en";
+import { classroomBrainstormingGuide } from "./guide-classroom-brainstorming";
+import { classroomBrainstormingGuideEn } from "./guide-classroom-brainstorming.en";
 import { crazy8sGuide } from "./guide-crazy-8s";
 import { crazy8sGuideEn } from "./guide-crazy-8s.en";
 import { designSprintGuide } from "./guide-design-sprint";
 import { designSprintGuideEn } from "./guide-design-sprint.en";
+import { designSprintHackathonGuide } from "./guide-design-sprint-hackathon";
+import { designSprintHackathonGuideEn } from "./guide-design-sprint-hackathon.en";
 import { designSprintOneDayGuide } from "./guide-design-sprint-one-day";
 import { designSprintOneDayGuideEn } from "./guide-design-sprint-one-day.en";
 import { hackathonIdeaGuide } from "./guide-hackathon-idea";
@@ -54,6 +60,9 @@ export const GUIDES: readonly Guide[] = [
   kjMethodOnlineGuide,
   ideaEvaluationGuide,
   onlineWhiteboardComparisonGuide,
+  brainstormingAloneGuide,
+  designSprintHackathonGuide,
+  classroomBrainstormingGuide,
 ];
 
 /**
@@ -78,6 +87,9 @@ export const EN_GUIDES: readonly Guide[] = [
   onlineIcebreakerGuideEn,
   ideaEvaluationGuideEn,
   onlineWhiteboardComparisonGuideEn,
+  brainstormingAloneGuideEn,
+  designSprintHackathonGuideEn,
+  classroomBrainstormingGuideEn,
 ];
 
 export function getGuides(locale: AppLocale): readonly Guide[] {
