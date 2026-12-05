@@ -21,7 +21,8 @@ export function FeedbackList(): ReactElement {
     [cursor, setCursor] = useState<string | null>(null),
     [retryCursor, setRetryCursor] = useState<string | null>(null),
     [retryable, setRetryable] = useState(true),
-    [canReadOutcomes, setCanReadOutcomes] = useState(false);
+    [canReadOutcomes, setCanReadOutcomes] = useState(false),
+    [forbidden, setForbidden] = useState(false);
   const sequence = useRef(0);
   const load = useCallback(
     async (next?: string) => {
@@ -32,6 +33,7 @@ export function FeedbackList(): ReactElement {
       let keepLoadedItems = Boolean(next);
       // ログイン・権限・絞り込み条件で断られたときは、取り直しても同じ結果になる。
       let canRetry = true;
+      let denied = false;
       if (!next) {
         setItems([]);
         setCursor(null);
@@ -52,11 +54,12 @@ export function FeedbackList(): ReactElement {
         if (!response.ok) {
           keepLoadedItems = Boolean(next) && response.status >= 500;
           canRetry = ![400, 401, 403].includes(response.status);
+          denied = response.status === 403;
           throw new Error(
             response.status === 401
               ? "ログインしてください。"
               : response.status === 403
-                ? "意見の閲覧権限がありません。"
+                ? "意見を読む権限がありません。意見の閲覧権限を持つ管理者に追加を頼んでください。"
                 : response.status === 400
                   ? "絞り込み条件を確認してください。"
                   : "意見を取得できませんでした。再試行してください。",
@@ -76,6 +79,7 @@ export function FeedbackList(): ReactElement {
         });
         setCursor(result.nextCursor);
         setCanReadOutcomes(result.canReadOutcomes);
+        setForbidden(false);
       } catch (cause) {
         if (ticket === sequence.current) {
           if (
@@ -92,6 +96,7 @@ export function FeedbackList(): ReactElement {
             setCanReadOutcomes(false);
           }
           setRetryable(canRetry);
+          setForbidden(denied);
           setError(
             cause instanceof Error &&
               cause.name !== "ZodError" &&
@@ -135,6 +140,7 @@ export function FeedbackList(): ReactElement {
       error={error}
       nextCursor={cursor}
       canReadOutcomes={canReadOutcomes}
+      forbidden={forbidden}
       onFilter={(patch) => setFilters((value) => ({ ...value, ...patch }))}
       onRefresh={() => void load()}
       onRetry={

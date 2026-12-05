@@ -55,11 +55,13 @@ export const Empty: Story = { args: { items: [], nextCursor: null } };
 export const Loading: Story = {
   args: { items: [], loading: true, nextCursor: null },
 };
-// 権限が無いときは、押しても結果の変わらない再試行を出さない。
+// 権限が無いときは、試しても結果の変わらない絞り込み・更新・再試行を出さず、頼む先だけを出す。
 export const Unavailable: Story = {
   args: {
     items: [],
-    error: "意見の閲覧権限がありません。",
+    forbidden: true,
+    error:
+      "意見を読む権限がありません。意見の閲覧権限を持つ管理者に追加を頼んでください。",
     nextCursor: null,
     onRetry: undefined,
   },

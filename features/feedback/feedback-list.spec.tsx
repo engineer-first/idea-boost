@@ -285,7 +285,7 @@ it.each([401, 403])(
     await screen.findByText(
       status === 401
         ? "ログインしてください。"
-        : "意見の閲覧権限がありません。",
+        : "意見を読む権限がありません。意見の閲覧権限を持つ管理者に追加を頼んでください。",
     );
     expect(screen.queryByText(record.body)).not.toBeInTheDocument();
     expect(
@@ -297,7 +297,10 @@ it.each([401, 403])(
 it.each([
   [400, "絞り込み条件を確認してください。"],
   [401, "ログインしてください。"],
-  [403, "意見の閲覧権限がありません。"],
+  [
+    403,
+    "意見を読む権限がありません。意見の閲覧権限を持つ管理者に追加を頼んでください。",
+  ],
 ])(
   "取得が%dで断られたときは、押しても結果の変わらない再試行を出さない",
   async (status, message) => {
@@ -341,4 +344,36 @@ it("「わからない」の投稿を表示し、同じ種類で絞り込める"
     target: { value: "unclear" },
   });
   await waitFor(() => expect(queries.at(-1)?.get("kind")).toBe("unclear"));
+});
+
+it("意見の閲覧権限が無いと分かったら、絞り込みと更新を出さず、頼む先の1枠だけを出す", async () => {
+  server.use(
+    http.get("/api/feedback", () =>
+      HttpResponse.json({ error: "権限なし" }, { status: 403 }),
+    ),
+  );
+  render(<FeedbackList />);
+  expect(
+    await screen.findByText(
+      "意見を読む権限がありません。意見の閲覧権限を持つ管理者に追加を頼んでください。",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("種類で絞る")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("対象で絞る")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("送信日時（開始）")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("送信日時（終了）")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "更新" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "利用者の意見" })).toBeVisible();
+});
+
+it("通信に失敗したときは、絞り込みと更新を今までどおり出す", async () => {
+  server.use(
+    http.get("/api/feedback", () => HttpResponse.json({}, { status: 500 })),
+  );
+  render(<FeedbackList />);
+  await screen.findByText("意見を取得できませんでした。再試行してください。");
+  expect(screen.getByLabelText("種類で絞る")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "更新" })).toBeInTheDocument();
 });
