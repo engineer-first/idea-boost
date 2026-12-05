@@ -267,5 +267,6 @@ export const designSprintHackathonGuideEn: Guide = {
     "design-sprint",
     "crazy-8s",
     "hackathon-theme-examples",
+    "design-sprint-ai",
   ],
 };

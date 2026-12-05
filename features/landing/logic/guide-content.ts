@@ -3,6 +3,8 @@ import { brainstormingGuide } from "./guide-brainstorming";
 import { brainstormingGuideEn } from "./guide-brainstorming.en";
 import { brainstormingAloneGuide } from "./guide-brainstorming-alone";
 import { brainstormingAloneGuideEn } from "./guide-brainstorming-alone.en";
+import { brainstormingParticipationGuide } from "./guide-brainstorming-participation";
+import { brainstormingParticipationGuideEn } from "./guide-brainstorming-participation.en";
 import { brainstormingRulesGuide } from "./guide-brainstorming-rules";
 import { brainstormingRulesGuideEn } from "./guide-brainstorming-rules.en";
 import { classroomBrainstormingGuide } from "./guide-classroom-brainstorming";
@@ -11,6 +13,8 @@ import { crazy8sGuide } from "./guide-crazy-8s";
 import { crazy8sGuideEn } from "./guide-crazy-8s.en";
 import { designSprintGuide } from "./guide-design-sprint";
 import { designSprintGuideEn } from "./guide-design-sprint.en";
+import { designSprintAiGuide } from "./guide-design-sprint-ai";
+import { designSprintAiGuideEn } from "./guide-design-sprint-ai.en";
 import { designSprintHackathonGuide } from "./guide-design-sprint-hackathon";
 import { designSprintHackathonGuideEn } from "./guide-design-sprint-hackathon.en";
 import { designSprintOneDayGuide } from "./guide-design-sprint-one-day";
@@ -23,6 +27,8 @@ import { howMightWeGuide } from "./guide-how-might-we";
 import { howMightWeGuideEn } from "./guide-how-might-we.en";
 import { howMightWeExamplesGuide } from "./guide-how-might-we-examples";
 import { howMightWeExamplesGuideEn } from "./guide-how-might-we-examples.en";
+import { ideaBoostVsMiroFigjamGuide } from "./guide-idea-boost-vs-miro-figjam";
+import { ideaBoostVsMiroFigjamGuideEn } from "./guide-idea-boost-vs-miro-figjam.en";
 import { ideaEvaluationGuide } from "./guide-idea-evaluation";
 import { ideaEvaluationGuideEn } from "./guide-idea-evaluation.en";
 import { ideaThemeExamplesGuide } from "./guide-idea-theme-examples";
@@ -63,6 +69,9 @@ export const GUIDES: readonly Guide[] = [
   brainstormingAloneGuide,
   designSprintHackathonGuide,
   classroomBrainstormingGuide,
+  designSprintAiGuide,
+  brainstormingParticipationGuide,
+  ideaBoostVsMiroFigjamGuide,
 ];
 
 /**
@@ -90,6 +99,9 @@ export const EN_GUIDES: readonly Guide[] = [
   brainstormingAloneGuideEn,
   designSprintHackathonGuideEn,
   classroomBrainstormingGuideEn,
+  designSprintAiGuideEn,
+  brainstormingParticipationGuideEn,
+  ideaBoostVsMiroFigjamGuideEn,
 ];
 
 export function getGuides(locale: AppLocale): readonly Guide[] {

@@ -253,5 +253,6 @@ export const designSprintOneDayGuide: Guide = {
     "how-might-we",
     "idea-voting",
     "design-sprint-hackathon",
+    "design-sprint-ai",
   ],
 };

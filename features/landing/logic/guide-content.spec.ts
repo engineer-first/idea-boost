@@ -78,6 +78,17 @@ it("入口を増やす解説（1人でのブレスト・ハッカソンでのデ
   }
 });
 
+it("SNSで繰り返し聞かれる問いに答える解説（AI時代のデザインスプリント・発言しない人が出るブレスト・MiroやFigJamとの違い）を日本語と英語で公開する", () => {
+  for (const slug of [
+    "design-sprint-ai",
+    "brainstorming-participation",
+    "idea-boost-vs-miro-figjam",
+  ]) {
+    expect(getGuide(slug, "ja")).toBeDefined();
+    expect(getGuide(slug, "en")).toBeDefined();
+  }
+});
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();

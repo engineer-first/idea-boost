@@ -258,5 +258,6 @@ export const brainstormingRulesGuideEn: Guide = {
     "idea-voting",
     "lightning-decision-jam",
     "hackathon-idea",
+    "brainstorming-participation",
   ],
 };

@@ -298,5 +298,6 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
     "kj-method-online",
     "crazy-8s",
     "brainstorming",
+    "idea-boost-vs-miro-figjam",
   ],
 };

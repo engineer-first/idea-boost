@@ -249,5 +249,6 @@ export const hackathonIdeaGuideEn: Guide = {
     "design-sprint",
     "brainstorming",
     "design-sprint-hackathon",
+    "idea-boost-vs-miro-figjam",
   ],
 };

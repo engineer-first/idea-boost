@@ -267,5 +267,6 @@ export const brainstormingRulesGuide: Guide = {
     "how-might-we",
     "idea-voting",
     "online-brainstorming-tools",
+    "brainstorming-participation",
   ],
 };
