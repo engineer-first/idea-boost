@@ -14,7 +14,7 @@ type PackageRule = {
   ignoreUnstable?: boolean;
   respectLatest?: boolean;
   allowedVersions?: string;
-  enabled?: boolean;
+  schedule?: string[];
 };
 
 type RenovateConfig = {
@@ -123,17 +123,17 @@ describe("Renovateの更新方針 (#395)", () => {
   it("人が操作する所を作らない。Dashboardを作らず、承認待ちにする更新も無い", () => {
     // 止める更新は enabled: false などのルールで止め、ループが理由と戻す条件をルールに書く
     expect(config.dependencyDashboard).toEqual({ enabled: false });
-    expect(config.major?.dependencyDashboardApproval).toBeUndefined();
-    for (const rule of rules) {
-      expect(
-        rule.dependencyDashboardApproval,
-        JSON.stringify(rule),
-      ).toBeUndefined();
-    }
+    // Renovateは設定全体の文字列からこの2つを探し、あればDashboardを閉じずに承認待ちを作る
+    const raw = JSON.stringify(config);
+    expect(raw).not.toContain('"dependencyDashboardApproval":true');
+    expect(raw).not.toContain('"prCreation":"approval"');
   });
 
   it("公開から3日たった版は時間帯を待たずにPRにする", () => {
     expect(config.schedule).toBeUndefined();
+    for (const rule of rules) {
+      expect(rule.schedule, JSON.stringify(rule)).toBeUndefined();
+    }
   });
 
   it("1.0以上のパッチ・マイナーは別々の1つのPRにまとめ、必須チェックの成功後に自動マージする", () => {
@@ -179,16 +179,6 @@ describe("Renovateの更新方針 (#395)", () => {
     ]) {
       expect(resolve(devDep(name, "major")).automerge, name).toBe(false);
     }
-  });
-
-  it("TypeScriptは別名指定で6系と7系を分けているので、メジャーも止めずにエージェントがレビューする", () => {
-    // typescript は @typescript/typescript6（6系しか無い）、@typescript/native は typescript（7系）を指す
-    expect(resolve(devDep("typescript", "major", "7.0.2")).enabled).not.toBe(
-      false,
-    );
-    expect(
-      resolve(devDep("@typescript/typescript6", "major", "6.0.2")).enabled,
-    ).not.toBe(false);
   });
 
   it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {
