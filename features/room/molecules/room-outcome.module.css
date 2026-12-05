@@ -44,6 +44,10 @@
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* 決めた内容を語の途中で折り返さず、最後の行を1文字だけにしない
+     （auto-phrase 非対応の環境は pretty だけ効く）。 */
+  word-break: auto-phrase;
+  text-wrap: pretty;
   user-select: text;
 }
 .adopted p {
