@@ -95,6 +95,21 @@ describe("PRごとのCIで待つ検査", () => {
     expect(browser.on).toHaveProperty("workflow_dispatch.inputs.mobile");
   });
 
+  it("mobile の手動実行は PR の Browser と同じ concurrency group に入り、スマホ幅の結果をマージの条件にする", () => {
+    // 別 group だと、先に終わる PC・iPad 幅だけの browser で必須チェックが満たされ、
+    // スマホ幅の結果を待たずに auto-merge される。手動実行はラベル付けの後に起きるので、
+    // 取り消されるのは常に古い PR 側の実行になる。
+    const label = workflow("browser-mobile-label.yml");
+    const run = Object.values(label.jobs)[0]
+      ?.steps.map((s) => s.run ?? "")
+      .join("\n");
+    expect(run).toContain("pr=");
+    expect(browser.on).toHaveProperty("workflow_dispatch.inputs.pr");
+    const group = (browser as unknown as { concurrency: { group: string } })
+      .concurrency.group;
+    expect(group).toContain("github.event.pull_request.number || inputs.pr");
+  });
+
   it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
     const unit = ci.jobs.unit;
     expect(unit.strategy?.["fail-fast"]).toBe(false);

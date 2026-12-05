@@ -22,12 +22,19 @@ on:
         description: スマホ幅（600px 未満）も検査する
         type: boolean
         default: false
+      pr:
+        description: PR の番号（browser-mobile-label.yml が渡す。PR の Browser と同じ concurrency group に入れる）
+        type: string
+        required: false
 
 permissions:
   contents: read
 
+# mobile の手動実行は PR と同じ group に入り、PC・iPad 幅だけの古い実行を取り消す。別 group だと、
+# 先に終わる古い実行の browser で必須チェックが満たされ、スマホ幅の結果を待たずにマージされる。
+# 手動実行はラベル付けの後に起きるので、取り消されるのは常に古い側（新しい側が結果として残る）。
 concurrency:
-  group: browser-${{ github.event.pull_request.number || github.ref }}
+  group: browser-${{ github.event.pull_request.number || inputs.pr || github.ref }}
   cancel-in-progress: true
 
 jobs:

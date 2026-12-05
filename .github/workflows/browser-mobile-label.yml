@@ -18,8 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Run Browser with mobile widths
-        run: gh workflow run browser.yml --repo "$REPO" --ref "$HEAD_REF" -f mobile=true
+        run: gh workflow run browser.yml --repo "$REPO" --ref "$HEAD_REF" -f mobile=true -f pr="$PR"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
