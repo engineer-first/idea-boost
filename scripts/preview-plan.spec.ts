@@ -14,7 +14,7 @@ afterEach(() => {
 function plan(
   eventSha: string,
   ciStatus = "completed",
-  { labels = ["preview"], workflowRun = false } = {},
+  { labels = ["preview"], workflowRun = false, skippedNewer = false } = {},
 ) {
   const directory = mkdtempSync(resolve(tmpdir(), "preview-plan-test-"));
   paths.push(directory);
@@ -62,7 +62,7 @@ if (process.argv.includes('--input')) {
   console.log('{}');
 } else if (path.endsWith('/pulls/12')) console.log(JSON.stringify({number:12,state:'open',labels:${JSON.stringify(labels.map((name) => ({ name })))},head:{sha:'${sha}',repo:{full_name:'engineer-first/idea-boost'}}}));
 else if (path.includes('/events?')) console.log('[]');
-else if (path.includes('/actions/runs?')) console.log(JSON.stringify({workflow_runs:[{name:'PR Preview Build',id:100,run_attempt:2,status:'${ciStatus}',conclusion:${ciStatus === "completed" ? "'success'" : "null"}}]}));
+else if (path.includes('/actions/runs?')) console.log(JSON.stringify({workflow_runs:[${skippedNewer ? "{name:'PR Preview Build',id:200,run_attempt:1,status:'completed',conclusion:'skipped'}," : ""}{name:'PR Preview Build',id:100,run_attempt:2,status:'${ciStatus}',conclusion:${ciStatus === "completed" ? "'success'" : "null"}}]}));
 else if (path.includes('/comments?')) console.log(JSON.stringify([{id:99,body:'<!-- idea-boost-workers-preview -->\\n状態：疎通確認済み\\nApp commit：${sha}',user:{login:'github-actions[bot]'}}]));
 else if (path.includes('/artifacts?')) console.log(JSON.stringify({artifacts:[{id:101,name:'preview-app-${sha}-attempt-1',expired:false}]}));
 else throw new Error('Unexpected mock path: '+path);
@@ -109,6 +109,13 @@ it("failed jobsだけの再実行が成功したら同じrunの成功buildのart
 
 it("previewラベルのあるPRはPreview buildの成功後に公開する", () => {
   const result = plan(sha, "completed", { workflowRun: true });
+  expect(result.output).toContain("publish=true");
+});
+it("別のラベルを付けて起動したskippedのbuildは、現在のbuildとみなさない", () => {
+  const result = plan(sha, "completed", {
+    workflowRun: true,
+    skippedNewer: true,
+  });
   expect(result.output).toContain("publish=true");
 });
 it("previewラベルのないPRはPreview buildが成功していても公開しない", () => {

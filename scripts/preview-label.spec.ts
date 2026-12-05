@@ -46,6 +46,18 @@ describe("PR Preview は preview ラベルを付けたときだけ", () => {
     );
   });
 
+  it("preview 以外のラベル付けで起動した run は、実行中の build を取り消さない", () => {
+    const { concurrency } = parse(
+      readFileSync(
+        new URL("../.github/workflows/preview-build.yml", import.meta.url),
+        "utf8",
+      ),
+    ) as { concurrency: { group: string; "cancel-in-progress": boolean } };
+    expect(concurrency["cancel-in-progress"]).toBe(true);
+    expect(concurrency.group).toContain("github.event.label.name != 'preview'");
+    expect(concurrency.group).toContain("github.run_id");
+  });
+
   it("公開は Preview build の完了後、片付けはラベルを外したときと閉じたときに走る", () => {
     expect(preview.on.workflow_run.workflows).toEqual([build.name]);
     expect(preview.on.pull_request.types).toEqual(

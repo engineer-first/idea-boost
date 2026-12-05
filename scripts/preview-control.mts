@@ -515,7 +515,10 @@ function currentCi(sha: string) {
       ),
     })
     .parse(gh(`actions/runs?head_sha=${sha}&event=pull_request&per_page=100`));
-  return runs.workflow_runs.find((r) => r.name === previewBuildWorkflow);
+  // preview 以外のラベル付けで起動し、build しなかった run は数えない。
+  return runs.workflow_runs.find(
+    (r) => r.name === previewBuildWorkflow && r.conclusion !== "skipped",
+  );
 }
 function assertCurrentCi(sha: string, id: number, attempt: number): void {
   const latest = currentCi(sha);

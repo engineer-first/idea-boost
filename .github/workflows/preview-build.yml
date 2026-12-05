@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# 同じPRの新しいpushは古いbuildを取り消す。preview 以外のラベル付けで起動した
+# run は build しないので、別のグループに逃がして実行中の build を取り消さない。
 concurrency:
-  group: preview-build-${{ github.event.pull_request.number }}
+  group: preview-build-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'preview' && format('-other-label-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
