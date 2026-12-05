@@ -3,7 +3,7 @@ import { SchemaDiagram } from "./schema-diagram";
 
 // D1 / RoomDO のER図。npm run db:schema:diagrams（storybook 起動時に自動実行）
 // がtblsでマイグレーションから生成したSVGを表示する。
-// PRのStorybook Publishから、そのコミットのスキーマを確認できる。
+// スキーマは手元の `npm run storybook` か、developの公開Storybookで確認できる。
 const meta: Meta<typeof SchemaDiagram> = {
   title: "Schema/SchemaDiagram",
   component: SchemaDiagram,

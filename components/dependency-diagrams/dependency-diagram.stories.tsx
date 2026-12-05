@@ -4,7 +4,7 @@ import { DependencyDiagram } from "./dependency-diagram";
 // features / app の実測依存図。npm run deps:diagrams（storybook 起動時に
 // 自動実行）が import 文の解析から生成した mermaid テキストを表示する。
 // ディレクトリ構造では読めない「誰が誰を使うか」（データフロー）が見える。
-// PRのStorybook Publishから、そのコミットの依存関係を確認できる。
+// 依存関係は手元の `npm run storybook` か、developの公開Storybookで確認できる。
 const meta: Meta<typeof DependencyDiagram> = {
   title: "Dependencies/DependencyDiagram",
   component: DependencyDiagram,

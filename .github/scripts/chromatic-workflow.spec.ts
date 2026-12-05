@@ -18,12 +18,12 @@ const publish: Step = job.steps.find((step: Step) =>
 );
 
 describe("Storybookの公開CI", () => {
-  it("pushした版を公開し、依存更新botだけ公開を省略する", () => {
-    expect(workflow.on).toBe("push");
+  it("developへのpushだけで公開し、PRでは走らせない", () => {
+    expect(workflow.on).toEqual({ push: { branches: ["develop"] } });
     expect(publish.with?.projectToken).toBe(
       ["$", "{{ secrets.CHROMATIC_PROJECT_TOKEN }}"].join(""),
     );
-    expect(publish.with?.skip).toBe("@(renovate/**|dependabot/**)");
+    expect(publish.with).not.toHaveProperty("skip");
     expect(publish.with?.exitOnceUploaded).toBe(true);
   });
 

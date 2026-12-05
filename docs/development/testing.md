@@ -131,12 +131,13 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 
 ## 公開 Storybook で表示を確認する
 
-[Chromatic の workflow](../../.github/workflows/chromatic.yml) は push ごとに Storybook を公開する。
-依存更新 bot（`renovate/**`・`dependabot/**`）のブランチは従来どおり公開をスキップする。
-PR のチェック欄の **Storybook Publish** から対象コミットの版を開き、
+[Chromatic の workflow](../../.github/workflows/chromatic.yml) は develop への push のときだけ Storybook を公開する。
+PR では走らせない（PR は週 180 本ほどあり、撮影枠と待ち時間を使うため。2026-12-05 のオーナー判断）。
+最新 develop の版は固定 URL <https://develop--6a4bbd16fb0c79d61671a5d4.chromatic.com> で開き、
 loading / empty / success / error などの状態を確認する。
 `Schema/*` と `Dependencies/*` の生成図も同じ版に含まれる。
-実アプリの動作確認には [PR Preview](../operations/preview.md) を使う。
+PR の見た目を人が確かめたいときは、手元で `npm run storybook` を起動するか、
+PR に `preview` ラベルを付けて実アプリの [PR Preview](../operations/preview.md) を開く。
 
 Chromatic のプロジェクト設定は **UI Tests と UI Review の両方を OFF** にする。
 [公式のよくある質問](https://www.chromatic.com/docs/faq/disable-ui-tests-and-or-review/)のとおり、
@@ -144,7 +145,7 @@ Chromatic のプロジェクト設定は **UI Tests と UI Review の両方を O
 撮影対象の追跡、差分の Accept / Deny、ベースラインの自動承認は行わない。
 公開全体を止める `skip: true` は指定しない。
 
-workflow と Storybook Publish の成功は公開完了を示し、画面比較の合格を示さない。
+workflow の成功は公開完了を示し、画面比較の合格を示さない。
 ビルド・アップロードの失敗は公開失敗として workflow のログから調べる。
 過去コミットの UI Tests が pending のまま残る場合は、そのコミットの検査状況として扱い、
 新コミットの公開結果・撮影実績とは区別する。新コミットでも撮影や UI Tests / UI Review の
