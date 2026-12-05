@@ -26,16 +26,16 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'preview')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Previewに表示するheadのコードをbuildし、merge treeへ読み替えない。
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
-          install_args: node
+          install_args: npm:npm node
           cache: false
 
       - name: Install dependencies
@@ -62,7 +62,7 @@ jobs:
           CI: true
           PREVIEW_APP_SHA: ${{ github.event.pull_request.head.sha }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-app-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
           include-hidden-files: true

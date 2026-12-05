@@ -17,7 +17,7 @@
 ## 1. 1件選ぶ
 
 - `node --no-warnings scripts/loop/precheck.mts next build` が、この周回で流す1件を JSON で返す（判定の正本は [precheck](../../../scripts/loop/precheck.mts) の `pickNext`。一覧は読まない）
-  - `{"kind":"pr",...}`：止まっている PR（自分のアカウントの `loop` PR か Renovate の `dependencies` PR で、`needs-human`・`blocked`・`loop:skip` が無く、1時間動いていない。必須チェックが落ちたか競合していれば15分）のうち最も長く動いていない1本。Issue は選ばず、下の「止まっている PR を流すとき」へ進む
+  - `{"kind":"pr",...}`：止まっている PR（自分のアカウントの `loop` PR か Renovate の `dependencies` PR で、`needs-human`・`blocked`・`loop:skip` が無く、1時間動いていない。必須チェックが落ちたか競合していれば15分。auto-merge を待つ Renovate の PR は、落ちるまで選ばない）のうち最も長く動いていない1本。Issue は選ばず、下の「止まっている PR を流すとき」へ進む
   - `{"kind":"issue",...}`：`loop:ready` のうち、`claimed`・`blocked`・`needs-human`・`loop:skip` が無く、担当者がオーナーか未設定で、blocked-by の前提が open でなく、Issue を閉じる人の open PR（closing キーワードか Development の連携。ループの `loop` PR は除く）が紐づいていないものを `P0` → `loop:ux` → 古い順に1件
   - `{"kind":"none",...}`（exit 1）なら何もせず終わる（replan が補充する）。exit 3 は GitHub を読めなかったので、何もせず終わる
 - `Refs #N` だけで結んだ人の PR は判定に入らない。本文やタイムラインで人の open PR が見つかれば見送る

@@ -119,15 +119,25 @@ const RED: Decision = {
 const RENOVATE = "app/renovate";
 const STALLED_AFTER_MS = 3_600_000;
 const FAILING_STALLED_AFTER_MS = 900_000;
+// 自動マージを待つ Renovate の PR が、チェックが始まらない等で進まないときの見切り。
+const AUTO_MERGE_STALLED_AFTER_MS = 86_400_000;
 
 /**
  * ループが流す PR（ループのアカウントの `loop` PR と、Renovate の `dependencies` PR）が1時間動いていない。
  * 通る PR は auto-merge でマージされるので、open のまま動かない PR は誰も進めていない。
  * 周回は auto-merge を予約して CI を待たずに抜けるため、必須チェックが落ちたか競合した PR（failing）は
  * 15分動きが無ければ止まっているとみなし、次の build ですぐ拾う。
+ * Renovate が auto-merge を予約した PR（パッチ・マイナー・開発用の依存など）は CI だけで取り込むので、
+ * 必須チェックが落ちるまで起こさない。1日動かなければ、チェックが始まらない等とみなして拾う。
  */
 export function isStalledPr(
-  pr: Labels & { author: string; updatedAt: string; failing?: boolean },
+  pr: Labels & {
+    author: string;
+    updatedAt: string;
+    failing?: boolean;
+    /** GitHub の auto-merge が予約されている */
+    autoMerge?: boolean;
+  },
   actor: string,
   now: number,
 ): boolean {
@@ -138,7 +148,12 @@ export function isStalledPr(
   const carried =
     (pr.labels.includes("loop") && pr.author === actor) ||
     (pr.labels.includes("dependencies") && pr.author === RENOVATE);
-  const after = pr.failing ? FAILING_STALLED_AFTER_MS : STALLED_AFTER_MS;
+  const renovate = pr.author === RENOVATE;
+  const after = pr.failing
+    ? FAILING_STALLED_AFTER_MS
+    : renovate && pr.autoMerge
+      ? AUTO_MERGE_STALLED_AFTER_MS
+      : STALLED_AFTER_MS;
   return carried && now - Date.parse(pr.updatedAt) >= after;
 }
 
@@ -177,6 +192,7 @@ export type NextPr = Item &
     author: string;
     updatedAt: string;
     failing?: boolean;
+    autoMerge?: boolean;
   };
 export type NextIssue = Item & ReadyIssue & { createdAt: string };
 export type Next =
@@ -529,6 +545,7 @@ function openPrs(): NextPr[] {
         updatedAt: string;
         mergeable?: string;
         statusCheckRollup?: CheckRun[];
+        autoMergeRequest?: unknown;
       })[]
     >([
       "pr",
@@ -540,7 +557,7 @@ function openPrs(): NextPr[] {
       "-L",
       "100",
       "--json",
-      "number,title,url,labels,author,updatedAt,mergeable,statusCheckRollup",
+      "number,title,url,labels,author,updatedAt,mergeable,statusCheckRollup,autoMergeRequest",
     ]) ?? []
   ).map((pr) => ({
     number: pr.number,
@@ -550,6 +567,7 @@ function openPrs(): NextPr[] {
     author: pr.author?.login ?? "",
     updatedAt: pr.updatedAt,
     failing: isFailingPr(pr),
+    autoMerge: pr.autoMergeRequest != null,
   }));
 }
 

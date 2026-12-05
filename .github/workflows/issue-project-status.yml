@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out trusted event commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -39,7 +39,7 @@ jobs:
       - name: Create a narrowly scoped organization Project token
         id: project-token
         if: steps.app-config.outputs.configured == 'true'
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.ISSUE_PROJECT_APP_CLIENT_ID }}
           private-key: ${{ secrets.ISSUE_PROJECT_APP_PRIVATE_KEY }}
@@ -50,7 +50,7 @@ jobs:
 
       - name: Synchronize issue status and report the result
         if: steps.app-config.outputs.configured == 'true'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ steps.project-token.outputs.token }}
           script: |
