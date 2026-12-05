@@ -29,9 +29,7 @@ describe.each(pages)("%s", (_, Page) => {
       expect(
         screen.getAllByText(/株式会社アクメ 情報システム部/).length,
       ).toBeGreaterThan(0);
-      expect(
-        screen.queryByText(/Idea Boost 運営チーム（ギリ学生）/),
-      ).toBeNull();
+      expect(screen.queryByText(/ギリ学生/)).toBeNull();
       const links = screen.getAllByRole("link", { name: "お問い合わせ窓口" });
       for (const link of links)
         expect(link).toHaveAttribute("href", "https://intra.acme.co.jp/help");
