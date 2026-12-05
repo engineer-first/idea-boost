@@ -3,7 +3,7 @@
 // まだ出ていない機能は status: "planned" にし、出たらここを書き換える。
 
 /** このページを最後に見直した日。本文の「更新日」とサイトマップの更新日に使う。 */
-export const SECURITY_UPDATED_AT = "2026-12-03";
+export const SECURITY_UPDATED_AT = "2026-12-05";
 
 export type Source = { id: string; label: string; url: string };
 
@@ -330,7 +330,7 @@ export const IPA_CHECKLIST: readonly ChecklistAnswer[] = [
     question: "クラウドサービスを提供する事業者は信頼できる事業者ですか？",
     answer: "一部対応",
     detail:
-      "運営者は{operator}です。Idea Boost の開発元（engineer-first）は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、発表は政府向けの「Cloudflare for Government」の枠組みとして説明されており、Idea Boost が使う契約が登録の対象かは確かめていません。",
+      "運営者は{operator}です。Idea Boost の開発元は ISMS などの第三者認証を取得していません。基盤の Cloudflare は ISO 27001・SOC 2 Type II などを公開しています。Cloudflare は2026年1月に政府情報システムのためのセキュリティ評価制度（ISMAP）への登録を発表しましたが、発表は政府向けの「Cloudflare for Government」の枠組みとして説明されており、Idea Boost が使う契約が登録の対象かは確かめていません。",
   },
   {
     no: 6,

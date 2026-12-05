@@ -113,6 +113,13 @@ it("プロダクト公式の発信先は WebSite の sameAs に置き、運営�
 describe("運営元（ギリ学生）と Idea Boost を同じ運営元として結ぶ", () => {
   const org = () => nodeOf("ja", "Organization");
 
+  it("Organization の別名に、規約・LICENSE と同じ運営者の名義を日本語と英語で示す", () => {
+    expect(org().alternateName).toEqual([
+      "Idea Boost 運営チーム（ギリ学生）",
+      "Idea Boost team (Giri Gakusei)",
+    ]);
+  });
+
   it("Organization にロゴを ImageObject で示す", () => {
     expect(org().logo).toEqual({
       "@type": "ImageObject",

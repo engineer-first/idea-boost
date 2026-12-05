@@ -1,4 +1,5 @@
 import { SITE_ORIGIN } from "./landing-metadata";
+import { OPERATOR_NAME_EN, OPERATOR_NAME_JA } from "./site-operator";
 import { PRODUCT_SAME_AS, TEAM_NAME, TEAM_SAME_AS } from "./team-channels";
 
 /** 運営元の Organization の @id。LP・解説ページの JSON-LD で同じ1つを指す。 */
@@ -16,12 +17,14 @@ const LOGO = {
  * 運営チーム（ギリ学生）の Organization。どのページでも同じ中身で出し、
  * 運営するサービス Idea Boost を brand で示して、チームとブランドが同じ運営元だと結ぶ。
  * Idea Boost 公式の X はチームそのものではないので、Organization の sameAs でなく brand の sameAs に置く。
+ * 名前は発信先と同じチーム名のまま、規約・LICENSE の運営者の名義を alternateName で同じ運営元に結ぶ。
  */
 export function getOrganizationNode(): Record<string, unknown> {
   return {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
     name: TEAM_NAME,
+    alternateName: [OPERATOR_NAME_JA, OPERATOR_NAME_EN],
     url: `${SITE_ORIGIN}/`,
     logo: LOGO,
     sameAs: TEAM_SAME_AS,
