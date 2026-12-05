@@ -175,18 +175,15 @@ How・具体仕様・詳細テストの未決定だけで着手を止めない�
 
 すべての新規 Issue は `未整理` から始める。Issue画面とProjects画面のどちらから操作しても、次のルールで状態を更新する。
 
-| GitHub の操作                                   | 状態の更新                                        | 対象・条件                                                                              |
-| ----------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 担当者を追加（自己アサイン・他人への割当て）    | `未整理` → `壁打ち中`                             | openで現在も追加された担当者がいる。Type・子Issueの有無を問わず、未整理以外は変更しない |
-| 対応するDraft PRを作成                          | `壁打ち中` / `着手可能` → `作業中`                | openで子IssueのないTask / Bug / Spike。直接対応するPRが1件、現在もopen / Draft          |
-| 通常PRを作成、Draftを解除、またはレビューを依頼 | `壁打ち中` / `着手可能` / `作業中` → `レビュー中` | 下記のレビュー条件を満たす。作成・Draft解除ではレビュー依頼先の指定は不要               |
-| PRをConvert to draft                            | `レビュー中` → `作業中`                           | 同じ単一PRによる自動更新の記録と、現在の状態更新時刻が一致する                          |
-| `Closes #番号` のあるPRを `develop` へマージ    | Issueをclose → `完了`                             | GitHubが対応Issueを完了として閉じる。reopen済み・見送りは上書きしない                   |
-| IssueのStatus → 完了                            | Issueを完了としてclose                            | 定期Actionsがopen Issueをcompletedとして閉じる                                          |
-| IssueのStatus → 見送り                          | Issueを対応しないとしてclose                      | 定期Actionsがopen Issueをnot_plannedとして閉じる                                        |
-| Issueを完了としてclose                          | 現在の状態 → `完了`                               | 現在もclosedで、最新のclose理由がCOMPLETED                                              |
-| Issueを対応しない・重複としてclose              | 現在の状態 → `見送り`                             | 最新のclose理由がNOT_PLANNED / DUPLICATE                                                |
-| Issueをreopen                                   | 現在の状態 → `着手可能`                           | 現在もopenでProjectに登録済み                                                           |
+| GitHub の操作                                | 状態の更新                   | 対象・条件                                                                              |
+| -------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
+| 担当者を追加（自己アサイン・他人への割当て） | `未整理` → `壁打ち中`        | openで現在も追加された担当者がいる。Type・子Issueの有無を問わず、未整理以外は変更しない |
+| `Closes #番号` のあるPRを `develop` へマージ | Issueをclose → `完了`        | GitHubが対応Issueを完了として閉じる。reopen済み・見送りは上書きしない                   |
+| IssueのStatus → 完了                         | Issueを完了としてclose       | 定期Actionsがopen Issueをcompletedとして閉じる                                          |
+| IssueのStatus → 見送り                       | Issueを対応しないとしてclose | 定期Actionsがopen Issueをnot_plannedとして閉じる                                        |
+| Issueを完了としてclose                       | 現在の状態 → `完了`          | 現在もclosedで、最新のclose理由がCOMPLETED                                              |
+| Issueを対応しない・重複としてclose           | 現在の状態 → `見送り`        | 最新のclose理由がNOT_PLANNED / DUPLICATE                                                |
+| Issueをreopen                                | 現在の状態 → `着手可能`      | 現在もopenでProjectに登録済み                                                           |
 
 担当者追加では未整理以外の状態を変更しない。割当て解除、Milestone・Priority・Type・Relationshipsの変更、ブランチ作成、closing referenceのないマージ、承認・変更要求だけでは状態を動かさない。PBIへのアサインも未整理から壁打ち中にするだけで、実作業開始とはみなさない。
 
@@ -204,44 +201,31 @@ How・具体仕様・詳細テストの未決定だけで着手を止めない�
 
 Projectの読取には既存Appから読取専用tokenを発行し、Issueのcloseにはこのjobだけに付与した`GITHUB_TOKEN`の`issues: write`を使う。Appの権限拡張や新secretは不要。`GITHUB_TOKEN`によるcloseは後続Actionsを起動しないが、元のStatusがすでに完了・見送りなので追加同期は不要。
 
-## Pull Request とレビュー状態
+## Pull Request と Issue
 
-PR 本文の `<!-- issue-ref:番号 -->` が、その PR が直接対応する Issue の機械判定用マーカー。PR 作成時、`feature/293-description` や `feature/#293-description` のようにブランチ名の最初の区切りが Issue 番号なら、ワークフローが `Closes #293` とマーカーを追記する。`develop` へのマージ時に GitHub が Issue を閉じ、状態同期が Project を `完了` にする。`codex/` や日付形式（`2026-09-20`）のブランチ名、任意箇所に数字を含む名前からは Issue を推測しない。無関係な PR や、マージだけで Issue 全体を完了しない PR は、番号を含むブランチ名にしない。
+PR の作成・Draft の切替・レビュー依頼では Issue の状態を自動で変えない。`作業中`・`レビュー中` は必要なら手で設定する。PR から Issue を閉じるときは、PR 本文に `Closes #番号` を書く（マージだけでは Issue 全体を完了しない PR は `Refs #番号`）。`develop` へのマージで GitHub が Issue を閉じ、Issue の close を受けて状態同期が Project を `完了` にする。
 
-リンク追記と状態同期は並行して始まるため、マーカーがまだない場合だけ、同一リポジトリの番号付きブランチを直接参照として扱う。fork のブランチ名、不正・複数のマーカーでは補完しない。
-
-次の条件をすべて満たすとき、通常PRの作成・Draft解除・レビュー依頼で直接紐づくIssueを `レビュー中` にする。人へのレビュー依頼を基本としつつ、セルフレビュー・セルフマージも扱うため、作成・Draft解除ではレビュー依頼先を必須にしない。
-
-- イベント実行者に対象リポジトリの write / maintain / admin 権限がある。権限照会に失敗したら更新しない。
-- PRがopenかつDraftではない。レビュー依頼イベントでは依頼先が現在も残っていることを確認する。
-- 有効な単一マーカー、または上記の同一リポジトリのブランチにより対象 Issue が確定する。イベント時と最新の参照が違う場合は更新しない。
-- Issue が open で子 Issue を持たず、Type が `Task` / `Bug` / `Spike` / `PBI`。
-- Issue が Project #3 に未アーカイブ状態で登録され、現在の状態が `壁打ち中` / `着手可能` / `作業中`。
-- 同じ Issue に直接対応する PR がこの1件だけである。
-
-一般的な `#番号` の記述、Issue の親子関係、他の Issue の状態は推測に使わない。条件が不明・複数 PR・Project 権限エラーの場合は状態を変更せず、ワークフローを失敗またはスキップとして記録する。レビュー依頼取消し・承認・変更要求は Issue 状態を自動変更しない。
+2026-12-05 に、PR イベントで動いていた状態同期と、ブランチ名から `Closes #番号` を追記するワークフローを廃止した。どちらも `pull_request_target` で起動しており、2026-12-02 から GitHub が public リポジトリで既定で止めるようになったためである。止まっていた間（12/2〜12/5）にマージした PR は、Issue を閉じるものがすべて本文か commit に自分で `Closes` を書いていて、`作業中`・`レビュー中` を読む仕組みもなかった。
 
 ### 自動更新と手動変更の扱い
 
-- アサイン・PR操作では実行者の write / maintain / admin 権限を確認する。Issueのclose/reopenはGitHubが操作を認可済みのイベントとして扱い、Issue作者やProjectsのBotによる操作も最新の状態・close理由から同期する。同一リポジトリの Issue 番号付き実装ブランチから作成された Draft PR に限り、信頼できるブランチ情報を開始の根拠にできる。これにより Agent の Draft PR も扱う。外部 fork の場合やレビュー更新では、この例外を使わない。
-- Project のテキストフィールド `自動レビュー元` にリポジトリ・PR 番号・Status の更新時刻を記録する。通常は人が編集しない。手動で状態を変更した後は、元の状態へ戻しても時刻が違うため Draft 復帰では上書きしない。
+- アサインでは実行者の write / maintain / admin 権限を確認する。Issueのclose/reopenはGitHubが操作を認可済みのイベントとして扱い、Issue作者やProjectsのBotによる操作も最新の状態・close理由から同期する。
 - `.github/workflows/issue-project-status.yml` は Project 更新をキューで直列化し、進行中の処理をキャンセルしない。最大100件の待機を超えた場合は GitHub がキャンセルする。
-- 変更直前にも PR・Issue・Project を再取得し、状態や記録が変わっていたらスキップする。GitHub API は手動操作との原子的な条件付き更新を提供しないため、最終読取と更新の間の競合までは完全に排除できない。
-- Actions Summary に操作、対象 Issue、変更前後、スキップ理由を記録する。API 失敗は失敗として報告する。状態更新後の記録保存に失敗した場合は、自動復帰せず手動で確認する。
+- 変更直前にも Issue・Project を再取得し、状態が変わっていたらスキップする。GitHub API は手動操作との原子的な条件付き更新を提供しないため、最終読取と更新の間の競合までは完全に排除できない。
+- Actions Summary に操作、対象 Issue、変更前後、スキップ理由を記録する。API 失敗は失敗として報告する。
 
 ### 状態同期の初期設定
 
-アサイン・Issueのclose/reopen・PRの作成とレビュー・Draft復帰を連携する。必要な設定と、未設定時の動作は以下の通り。
+アサイン・Issueのclose/reopenを連携する。必要な設定と、未設定時の動作は以下の通り。
 
 GitHub Actions の `GITHUB_TOKEN` は組織 Project を更新できないため、次の権限に絞った GitHub App が必要。App は `idea-boost` リポジトリにのみインストールする。
 
 - 組織権限: Projects read/write
-- リポジトリ権限: Issues read、Pull requests read、Metadata read（実行者の権限照会）
-- Project のテキストフィールド: `自動レビュー元`
+- リポジトリ権限: Issues read、Metadata read（実行者の権限照会）
 - Repository variable: `ISSUE_PROJECT_APP_CLIENT_ID`
 - Repository secret: `ISSUE_PROJECT_APP_PRIVATE_KEY`
 
-ワークフローは実行時に `actions/create-github-app-token` で `idea-boost` に限定した短命 token を発行する。個人 PAT は使わない。実行コードは PR イベントなら base SHA、Issue イベントなら default branch のイベント SHA から取得し、PR 側の変更コードを実行しない。`client-id` は [v3 の公式入力定義](https://github.com/actions/create-github-app-token/blob/v3/action.yml)に準拠する（`app-id` は非推奨）。App の作成・インストール・権限付与と秘密鍵の登録は組織管理者が明示的に承認した後に行う。未設定の間は警告を出して状態同期をスキップする。
+ワークフローは実行時に `actions/create-github-app-token` で `idea-boost` に限定した短命 token を発行する。個人 PAT は使わない。実行コードは Issue イベントの default branch のイベント SHA から取得し、PR 側の変更コードを実行しない。`client-id` は [v3 の公式入力定義](https://github.com/actions/create-github-app-token/blob/v3/action.yml)に準拠する（`app-id` は非推奨）。App の作成・インストール・権限付与と秘密鍵の登録は組織管理者が明示的に承認した後に行う。未設定の間は警告を出して状態同期をスキップする。
 
 ## PBIのドラッグ順と優先順位
 

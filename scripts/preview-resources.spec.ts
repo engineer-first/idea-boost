@@ -360,3 +360,26 @@ it("秒精度のreopenと同じ秒の旧公開は順序を決めつけず削除�
     fetcher.mock.calls.filter(([, init]) => init?.method === "DELETE"),
   ).toHaveLength(0);
 });
+it("残っているPreviewとD1を、削除せずに名前で確かめられる", async () => {
+  const { fetcher, resources } = setup();
+  fetcher
+    .mockResolvedValueOnce(success({ name: "pr-587" }))
+    .mockResolvedValueOnce(
+      success([
+        database,
+        { ...database, name: "idea-boost-preview-pr-5870-lobby" },
+      ]),
+    );
+  expect(await resources.inspect(587)).toEqual({
+    preview: "idea-boost-preview-app/pr-587",
+    database: database.name,
+  });
+  fetcher.mockResolvedValueOnce(missing()).mockResolvedValueOnce(success([]));
+  expect(await resources.inspect(588)).toEqual({
+    preview: null,
+    database: null,
+  });
+  expect(
+    fetcher.mock.calls.filter(([, init]) => init?.method !== "GET"),
+  ).toHaveLength(0);
+});

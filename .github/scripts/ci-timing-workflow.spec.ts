@@ -106,13 +106,14 @@ describe("PRごとのCIで待つ検査", () => {
     }
   });
 
-  it("smoke は PR では build 内の preview-smoke に任せ、develop へのマージ後だけ回す", () => {
-    // build は PR ごとに Preview bundle を workerd で起動して疎通を確かめている。
+  it("smoke は develop へのマージ後だけ回し、PR の build では Preview bundle を作らない", () => {
     // 本番構成の smoke は develop へのマージ後と deploy の gate で確かめる。
+    // Preview bundle の起動確認は preview ラベルを付けた PR だけ preview-build.yml で回す
+    // （人が動く画面で見るときだけ Preview を作る、2026-12-05 のオーナー判断）。
     expect(ci.jobs.smoke.if).toBe("github.event_name == 'push'");
     expect(
       ci.jobs.build.steps.some((s) => s.run?.includes("preview-smoke.mts")),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 

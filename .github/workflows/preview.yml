@@ -1,11 +1,29 @@
 name: PR Workers Preview
 
+# 人が動く画面で見たいPRにだけ preview ラベルを付ける。ラベルのないPRでは
+# build・公開・D1 の作成を一切しない。
+# - 公開：preview-build.yml（Secretなし）の成功後に、developの定義で artifact を公開する。
+# - 更新中の表示：ラベル付きPRへの push・開き直し。
+# - 削除：preview ラベルを外したとき、ラベル付きPRを閉じた・マージしたとき。
+# pull_request_target は 2026-12-02 から public リポジトリで既定で止められるため使わない。
+# pull_request では別のリポジトリからのPRへSecretが渡らず、下の if でも同じリポジトリに限る。
 on:
   workflow_run:
-    workflows: [CI]
-    types: [requested, in_progress, completed]
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed]
+    workflows: [PR Preview Build]
+    types: [completed]
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, closed]
+  # 競合で削除が起動しなかったなど、閉じたPRに残ったPreviewとD1を番号を指定して消す。
+  workflow_dispatch:
+    inputs:
+      numbers:
+        description: 消すPRの番号（空白・カンマ区切り）。閉じた同じリポジトリのPRだけを消す
+        required: true
+        type: string
+      dry_run:
+        description: 残っているものを一覧にするだけで消さない
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -21,9 +39,17 @@ jobs:
   plan:
     if: >-
       vars.PREVIEW_ENABLED == 'true' &&
-      (github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request') &&
-      (github.event.pull_request.head.repo.full_name == github.repository ||
-       github.event.workflow_run.head_repository.full_name == github.repository)
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+          github.event.label.name == 'preview') ||
+         ((github.event.action == 'synchronize' || github.event.action == 'reopened' ||
+           github.event.action == 'closed') &&
+          contains(github.event.pull_request.labels.*.name, 'preview')))) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion != 'skipped' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     outputs:
       publish: ${{ steps.plan.outputs.publish }}
@@ -33,7 +59,7 @@ jobs:
       ci_attempt: ${{ steps.plan.outputs.ci_attempt }}
       artifact_id: ${{ steps.plan.outputs.artifact_id }}
     steps:
-      # pull_request_targetでは信頼済みdefault branch以外のコードを一切実行しない。
+      # Secretを使う処理は、信頼済みdefault branchのプログラムだけで行う。
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -105,3 +131,23 @@ jobs:
           PREVIEW_APP_SHA: ${{ needs.plan.outputs.sha }}
           PREVIEW_CI_RUN_ID: ${{ needs.plan.outputs.ci_run_id }}
           PREVIEW_CI_ATTEMPT: ${{ needs.plan.outputs.ci_attempt }}
+
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with: { install: true, install_args: node, cache: false }
+      - run: npm ci
+      - name: Remove previews left on closed PRs
+        run: node scripts/preview-control.mts cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_CLEANUP_NUMBERS: ${{ inputs.numbers }}
+          PREVIEW_CLEANUP_DRY_RUN: ${{ inputs.dry_run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_SHARED_D1_ID: ${{ vars.PREVIEW_D1_ID }}

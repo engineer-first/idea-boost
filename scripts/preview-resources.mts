@@ -20,6 +20,10 @@ export type PreviewResourceManager = {
     schema: PreviewSchemaPolicy,
   ) => Promise<PreviewDatabase>;
   remove: (number: number, stillValid: () => Promise<boolean>) => Promise<void>;
+  // 削除の前に、対象PRの名前で残っているPreviewとD1を確かめる（書き込みはしない）。
+  inspect: (
+    number: number,
+  ) => Promise<{ preview: string | null; database: string | null }>;
 };
 export type PreviewResourceAudit = {
   time: string;
@@ -217,6 +221,21 @@ export function createPreviewResources(options: {
           state: "succeeded",
         });
       return created;
+    },
+    async inspect(number) {
+      const name = `idea-boost-preview-app/pr-${number}`;
+      const preview = await operation(
+        `/workers/workers/idea-boost-preview-app/previews/pr-${number}`,
+        "GET",
+        name,
+        undefined,
+        true,
+      );
+      const database = await find(number);
+      return {
+        preview: preview === null ? null : name,
+        database: database?.name ?? null,
+      };
     },
     async remove(
       number: number,

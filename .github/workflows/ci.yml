@@ -179,8 +179,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Previewに表示するheadのコードをbuildし、merge treeへ読み替えない。
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
 
@@ -193,46 +191,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify PR head source before building
-        if: github.event_name == 'pull_request'
-        run: node scripts/preview-bundle.mts check-source
-        env:
-          PREVIEW_APP_SHA: ${{ github.event.pull_request.head.sha }}
-
       - name: Build (OpenNext / Cloudflare)
         run: npm run build:cf
         env:
           CI: true
-
-      # PRコードはpull_requestの隔離された権限/cache scopeでのみ実行する。
-      # workflow_run側はこのrun/attemptのartifactを取得して公開するだけ。
-      - name: Prepare PR Preview App and API bundle
-        if: github.event_name == 'pull_request'
-        run: |
-          npx opennextjs-cloudflare build --config wrangler.preview.jsonc --skipNextBuild
-          node scripts/preview-bundle.mts
-          node scripts/preview-smoke.mts
-        env:
-          CI: true
-          PREVIEW_APP_SHA: ${{ github.event.pull_request.head.sha }}
-      - uses: actions/upload-artifact@v7
-        if: github.event_name == 'pull_request'
-        with:
-          name: preview-app-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
-          include-hidden-files: true
-          retention-days: 3
-          path: |
-            .preview-bundle/
-            .open-next/assets/
-            workers/migrations/
-            workers/room-do-migrations/*.sql
 
   smoke:
     # build がビルド成功しか見ていないのに対し、ここは preview:cf 相当の
     # 環境を実際に起動し、Next.js -> サービスバインディング -> api-worker の
     # 経路が生きているかを検証する。同じチェックはローカルでも
     # `npm run smoke` で再現できる。
-    # PR では build ジョブの preview-smoke が Preview bundle を workerd で起動して疎通を確かめる。
+    # PR の Preview bundle の起動確認は、preview ラベルを付けた PR だけ preview-build.yml で回す。
     # 本番構成のこの検査は develop へのマージ後と、リリース時の deploy gate で回す。
     # 必須チェック smoke は、ジョブが飛ばされた（skipped）場合も成功として扱われる。
     if: github.event_name == 'push'

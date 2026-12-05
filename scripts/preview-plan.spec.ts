@@ -11,7 +11,11 @@ afterEach(() => {
   for (const path of paths.splice(0))
     rmSync(path, { recursive: true, force: true });
 });
-function plan(eventSha: string, ciStatus = "completed") {
+function plan(
+  eventSha: string,
+  ciStatus = "completed",
+  { labels = ["preview"], workflowRun = false } = {},
+) {
   const directory = mkdtempSync(resolve(tmpdir(), "preview-plan-test-"));
   paths.push(directory);
   const event = resolve(directory, "event.json");
@@ -21,17 +25,32 @@ function plan(eventSha: string, ciStatus = "completed") {
   writeFileSync(updates, "");
   writeFileSync(
     event,
-    JSON.stringify({
-      action: "synchronize",
-      pull_request: {
-        number: 12,
-        state: "open",
-        head: {
-          sha: eventSha,
-          repo: { full_name: "engineer-first/idea-boost" },
-        },
-      },
-    }),
+    JSON.stringify(
+      workflowRun
+        ? {
+            action: "completed",
+            workflow_run: {
+              id: 100,
+              run_attempt: 2,
+              head_sha: eventSha,
+              head_branch: "feature/12-work",
+              head_repository: { full_name: "engineer-first/idea-boost" },
+              conclusion: ciStatus === "completed" ? "success" : null,
+              pull_requests: [{ number: 12 }],
+            },
+          }
+        : {
+            action: "synchronize",
+            pull_request: {
+              number: 12,
+              state: "open",
+              head: {
+                sha: eventSha,
+                repo: { full_name: "engineer-first/idea-boost" },
+              },
+            },
+          },
+    ),
   );
   writeFileSync(
     resolve(directory, "gh"),
@@ -41,9 +60,9 @@ const path = process.argv[3];
 if (process.argv.includes('--input')) {
   fs.appendFileSync(${JSON.stringify(updates)}, fs.readFileSync(0, 'utf8') + '\\n');
   console.log('{}');
-} else if (path.endsWith('/pulls/12')) console.log(JSON.stringify({number:12,state:'open',head:{sha:'${sha}',repo:{full_name:'engineer-first/idea-boost'}}}));
+} else if (path.endsWith('/pulls/12')) console.log(JSON.stringify({number:12,state:'open',labels:${JSON.stringify(labels.map((name) => ({ name })))},head:{sha:'${sha}',repo:{full_name:'engineer-first/idea-boost'}}}));
 else if (path.includes('/events?')) console.log('[]');
-else if (path.includes('/actions/runs?')) console.log(JSON.stringify({workflow_runs:[{name:'CI',id:100,run_attempt:2,status:'${ciStatus}',conclusion:${ciStatus === "completed" ? "'success'" : "null"}}]}));
+else if (path.includes('/actions/runs?')) console.log(JSON.stringify({workflow_runs:[{name:'PR Preview Build',id:100,run_attempt:2,status:'${ciStatus}',conclusion:${ciStatus === "completed" ? "'success'" : "null"}}]}));
 else if (path.includes('/comments?')) console.log(JSON.stringify([{id:99,body:'<!-- idea-boost-workers-preview -->\\n状態：疎通確認済み\\nApp commit：${sha}',user:{login:'github-actions[bot]'}}]));
 else if (path.includes('/artifacts?')) console.log(JSON.stringify({artifacts:[{id:101,name:'preview-app-${sha}-attempt-1',expired:false}]}));
 else throw new Error('Unexpected mock path: '+path);
@@ -86,6 +105,16 @@ it("failed jobsだけの再実行が成功したら同じrunの成功buildのart
   const result = plan(sha);
   expect(result.output).toContain("ci_attempt=2");
   expect(result.output).toContain("artifact_id=101");
+});
+
+it("previewラベルのあるPRはPreview buildの成功後に公開する", () => {
+  const result = plan(sha, "completed", { workflowRun: true });
+  expect(result.output).toContain("publish=true");
+});
+it("previewラベルのないPRはPreview buildが成功していても公開しない", () => {
+  const result = plan(sha, "completed", { labels: [], workflowRun: true });
+  expect(result.output).toBe("");
+  expect(result.updates).toBe("");
 });
 
 it("artifact IDで取得しても公開runnerが読むcandidate直下へ展開する", () => {

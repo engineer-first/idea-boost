@@ -3,13 +3,9 @@ name: Issue Project Status
 on:
   issues:
     types: [assigned, closed, reopened]
-  pull_request_target:
-    types:
-      [opened, review_requested, ready_for_review, converted_to_draft, closed]
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: issue-project-status-${{ github.repository }}
@@ -23,7 +19,7 @@ jobs:
       - name: Check out trusted event commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Check GitHub App configuration
@@ -50,7 +46,6 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-issues: read
-          permission-pull-requests: read
           permission-organization-projects: write
 
       - name: Synchronize issue status and report the result
