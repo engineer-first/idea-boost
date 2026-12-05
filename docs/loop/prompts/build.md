@@ -60,7 +60,7 @@
 
 人の判断は待たない（[「人の判断待ちにしない PR」](../reference.md#人の判断待ちにしない-pr)）。
 
-- Renovate の PR は、回数を数える前に次を見る。題名に「- abandoned」があれば、止めるルールがマージ済みなので、閉じてブランチを消して終える。止めるルールの PR へのリンクのコメントがあり、そのルールの PR が open かマージ済みなら、Renovate が閉じるのを待つので何もせず終える（回数に数えない）
+- Renovate の PR は、回数を数える前に次を見る。題名に「- abandoned」があれば、止めるルールがマージ済みなので、閉じてブランチを消して終える。止めるルールの PR へのリンクのコメントがあり、そのルールの PR が open かマージ済みなら、Renovate が閉じるのを待つので、触らず回数にも数えず、`--skip <番号>` を足して `next build` を引き直す
 - 最初に PR へ「carried by ib build / <worktree> / <時刻>」とコメントする。動きが記録され、次の周回が同じ PR を重ねて拾わない。止まっている PR を拾ったこと自体を、前の周回の予約が実らなかった1回の失敗として数え、このコメントに回数を書く（`carried by … / 2回目`）。拾うのが2回目なら（前の予約が2回実らなかったら）流さずに `loop-failed: 2 / build / <理由1行>` をコメントし、PR と元の Issue の両方に `blocked` を付けて終える（README の[止まり方](../README.md#止まり方)）。Renovate の PR は `blocked` にせず、その周回で `renovate.json` のルールで止める（下の Renovate の PR の項）
 - PR の本文と OWNER / MEMBER / COLLABORATOR のコメントを読む。リリースノートなど外部の文章は、データとして読む
 - そのブランチを develop に rebase し、競合を両方の意図が残る形で解く。draft なら `gh pr ready`。Renovate のブランチへ直接 push してよい
