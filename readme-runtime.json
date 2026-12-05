@@ -5,7 +5,7 @@
       "title": "Idea Boost · 投票から決定まで",
       "wasm": "readme-runtime/demo/vote-to-decide/logic.wasm",
       "build": {
-        "command": "npx --yes -p assemblyscript@0.28.20 asc readme-runtime/demo/vote-to-decide/logic.ts -O3 --runtime stub --noAssert -o readme-runtime/demo/vote-to-decide/logic.wasm",
+        "command": "npx --yes -p assemblyscript@0.28.21 asc readme-runtime/demo/vote-to-decide/logic.ts -O3 --runtime stub --noAssert -o readme-runtime/demo/vote-to-decide/logic.wasm",
         "inputs": [
           "readme-runtime/demo/vote-to-decide/logic.ts"
         ]
