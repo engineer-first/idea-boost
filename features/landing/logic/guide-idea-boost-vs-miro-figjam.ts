@@ -1,0 +1,167 @@
+import type { Guide } from "./guide-types";
+
+/** 他社の機能・プランを各社の公式ページで確かめた日。本文と表はこの日の内容。 */
+const CHECKED_ON = "2026年12月5日";
+
+export const ideaBoostVsMiroFigjamGuide: Guide = {
+  slug: "idea-boost-vs-miro-figjam",
+  title: "Miro・FigJamとIdea Boostの違いと使い分け | Idea Boost",
+  heading:
+    "Miro・FigJamとIdea Boostの違い：自由なホワイトボードか、進め方が決まったアイデア出しか",
+  description:
+    "Miro・FigJamとIdea Boostの違いと使い分け。自由に描けるホワイトボードが要るならMiro・FigJam、進め方が決まった短時間のアイデア出しならIdea Boost。組み合わせ方も紹介。",
+  summary: `Miro・FigJamは、何でも自由に描けて、計画や画面づくりまで続けられるオンラインホワイトボードです。Idea Boostは、課題→問い→案→投票という決まった順番で、チームの一案を短時間で決めることだけに絞ったWebアプリです。図や画面を描きたい、進め方を自分たちで組み立てたいならMiro・FigJam、進行役がいなくても迷わず一案を決めたいならIdea Boostが向いています。決めるところまでIdea Boost、そのあとの図や画面はMiro・FigJam、という組み合わせもできます。他社の内容は${CHECKED_ON}に各社の公式ページで確かめたものです。`,
+  keywords: [
+    "Miro FigJam Idea Boost 違い",
+    "Miro 代わり アイデア出し",
+    "FigJam 代わり ブレスト",
+  ],
+  datePublished: "2026-12-05",
+  dateModified: "2026-12-05",
+  sections: [
+    {
+      id: "difference",
+      heading: "一番の違いは「自由に描く」か「決まった順に進む」か",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "MiroとFigJamは、付箋・図形・線・テンプレートを使って何でも描けるホワイトボードです。どの順番で何を考えるかは、使うチームが決めます。自由度が高いぶん、慣れた進行役がいると、ワークショップから設計や振り返りまで1つのボードで続けられます。",
+        },
+        {
+          kind: "paragraph",
+          text: "Idea Boostは、何でも描けるホワイトボードではありません。困りごとを出し、「どうしたら〜できる？」の問いにし、案を出して投票する、という順番が最初から決まっていて、画面のガイドとタイマーがその順番に沿って進めます。できることを絞っているぶん、初めてのチームでも進め方を決めずに始められます。",
+        },
+        {
+          kind: "table",
+          caption: "Miro・FigJamとIdea Boostの違い",
+          head: ["比べる点", "Miro", "FigJam", "Idea Boost"],
+          rows: [
+            [
+              "どんな道具か",
+              "自由に描けるホワイトボード。計画・図・振り返りまで幅広く使える",
+              "自由に描けるホワイトボード。Figmaでの画面づくりにつなげやすい",
+              "課題→問い→案→投票の順に一案を決めるWebアプリ",
+            ],
+            [
+              "進め方",
+              "チームが組み立てる（テンプレートあり）",
+              "チームが組み立てる（テンプレートあり）",
+              "決まっている。画面のガイドとタイマーで進む",
+            ],
+            [
+              "投票・タイマー",
+              "投票・タイマー・非公開モードはStarter以上（無料プランは含まない）",
+              "タイマーは全プラン。投票は有料プラン",
+              "無料で使える",
+            ],
+            [
+              "AI",
+              "無料プランでもお試しの回数で、図・表・要約を作れる",
+              "有料プランで、付箋をテーマごとに並べ替え・要約できる",
+              "似た付箋のグループ分けと、決めた案を確かめる調査の手順づくり",
+            ],
+            ["図や画面を描く", "できる", "できる", "できない"],
+          ],
+        },
+      ],
+    },
+    {
+      id: "when-miro-figjam",
+      heading: "Miro・FigJamが向いている場面",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "図や画面、仕組みの絵を自由に描きたい。",
+            "ワークショップの進め方を自分たちで組み立てたい。決まった手法ではなく、自分たちの型がある。",
+            "アイデア出しのあとも、計画・ロードマップ・振り返りを同じボードで続けたい（Miro）。",
+            "決めた案の画面を、そのままFigmaで描き始めたい（FigJam）。",
+            "慣れた進行役がいて、テンプレートや外部連携を使いこなせる。",
+          ],
+        },
+      ],
+    },
+    {
+      id: "when-idea-boost",
+      heading: "Idea Boostが向いている場面",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "ハッカソンの開始直後や授業など、限られた時間でチームの一案を決めたい。",
+            "進行役がいない、または進行に慣れていない。",
+            "発言する人が偏りがち。先に1人で書いてから共有し、ほかの人の票を見ずに投票したい（共有のときは発表する人の名前が出る）。",
+            "初めて使う人が多く、ツールの使い方を覚える時間をとれない。",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "反対に、図を描きたい、進め方を組み替えたい、試作や利用者の検証までツールの中で進めたい、という場合はIdea Boostでは足りません。",
+        },
+      ],
+    },
+    {
+      id: "together",
+      heading: "組み合わせて使う",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "どちらか1つを選ぶ必要はありません。たとえばハッカソンなら、最初の1〜2時間でIdea Boostを使って解く課題と作る案を決め、そのあとの画面や仕組みの図はFigJamやMiroで描く、という分け方ができます。Idea Boostの成果は、コピーするか、テキストかPNG画像で保存して持ち出せます。",
+        },
+      ],
+    },
+    {
+      id: "checked",
+      heading: "他社の内容について",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: `Miro・FigJamの機能とプランは、${CHECKED_ON}に各社の公式ページ（料金ページとヘルプ）で確かめた内容です。料金やプランは変わることがあるため、使う前に各社の公式ページで確かめてください。料金の比較や、Canva・Mural・Lucidsparkを含めた比較は、オンラインホワイトボードの比較のガイドにまとめています。`,
+        },
+      ],
+    },
+  ],
+  faq: [
+    {
+      question: "Idea BoostはMiroやFigJamの代わりになりますか？",
+      answer:
+        "チームで一案を決めるところまでなら代わりになります。図や画面を自由に描く、計画や振り返りまで同じボードで続ける、といった使い方はできないので、その部分はMiroやFigJamと組み合わせて使ってください。",
+    },
+    {
+      question: "MiroやFigJamでも、Idea Boostと同じ進め方はできますか？",
+      answer:
+        "できます。テンプレートを用意し、進行役が時間を区切って、先に1人で書く・投票で決めるを進めれば同じ流れになります。投票やタイマーが使えるプランかどうかは、先に確かめてください。Idea Boostは、その進行をアプリが受け持つので、進行役がいなくても進められます。",
+    },
+    {
+      question: "Idea Boostは無料ですか？",
+      answer:
+        "現在は無料で、有料プランはありません。投票とタイマーも無料で使えます。",
+    },
+  ],
+  sources: [
+    { label: "Miro — 料金プラン", url: "https://miro.com/ja/pricing/" },
+    {
+      label: "Figma — 料金プラン",
+      url: "https://www.figma.com/ja-jp/pricing/",
+    },
+    {
+      label: "Figma Learn — Stay on track with the timer in FigJam（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/4402269549591",
+    },
+    {
+      label: "Figma Learn — Run voting sessions in FigJam（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/9359912208663",
+    },
+    {
+      label: "Figma Learn — Use AI tools in FigJam（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/16822138920343",
+    },
+  ],
+  related: [
+    "online-whiteboard-comparison",
+    "online-brainstorming-tools",
+    "hackathon-idea",
+    "brainstorming-participation",
+    "idea-voting",
+  ],
+};

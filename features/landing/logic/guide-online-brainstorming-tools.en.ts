@@ -307,5 +307,6 @@ export const brainstormingToolsGuideEn: Guide = {
     "idea-voting",
     "hackathon-idea",
     "online-whiteboard-comparison",
+    "idea-boost-vs-miro-figjam",
   ],
 };

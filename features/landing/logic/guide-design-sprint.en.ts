@@ -170,5 +170,6 @@ export const designSprintGuideEn: Guide = {
     "brainstorming",
     "design-sprint-one-day",
     "crazy-8s",
+    "design-sprint-ai",
   ],
 };

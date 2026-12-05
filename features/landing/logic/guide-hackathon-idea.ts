@@ -252,5 +252,6 @@ export const hackathonIdeaGuide: Guide = {
     "brainstorming",
     "hackathon-theme-examples",
     "design-sprint-hackathon",
+    "idea-boost-vs-miro-figjam",
   ],
 };
