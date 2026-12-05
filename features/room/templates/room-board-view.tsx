@@ -1080,6 +1080,9 @@ export function RoomBoardView({
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
   const isWideBoard = useWideBoard();
+  // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
+  const sharingPresenterIndex =
+    sharing?.status === "active" ? sharing.currentIndex : null;
   // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
   const restartWritingControl =
     phase.kind === "step" && canRestartWriting(phase, sharing) ? (
@@ -1677,6 +1680,8 @@ export function RoomBoardView({
     const helpPanelSelector = '[data-testid="board-help-panel"] > div';
     const characterSelector = '[data-testid="board-character"]';
     const characterBubbleSelector = '[data-testid="board-character-bubble"]';
+    // 共有のステップでステップの部品の下に出る、発表者の帯（誰の順番か）。
+    const presenterSelector = '[data-testid="sharing-current-presenter"]';
     const referenceSelectors = [
       '[data-testid="board-context-references"]',
       helpPanelSelector,
@@ -1860,11 +1865,23 @@ export function RoomBoardView({
         : Number.POSITIVE_INFINITY;
       // 折り返すと吹き出しが縦に伸び、下の段へ回ったステップの部品にも届きうる。
       // 折り返す幅は、段にかかわらずステップの部品の左端までに収める。
+      // 共有のステップでは、その下に出る発表者の帯の左端にも収める（#1705）。
+      const presenter =
+        sharingPresenterIndex === null
+          ? null
+          : root.querySelector<HTMLElement>(presenterSelector);
+      const presenterBounds =
+        presenter && presenter.getClientRects().length > 0
+          ? presenter.getBoundingClientRect()
+          : undefined;
       const wrapAvailable = characterBounds
         ? Math.min(
             besideRight,
             stepBarBounds && stepBarBounds.left > characterBounds.left
               ? stepBarBounds.left - 0.5 * rem
+              : Number.POSITIVE_INFINITY,
+            presenterBounds && presenterBounds.left > characterBounds.left
+              ? presenterBounds.left - 0.5 * rem
               : Number.POSITIVE_INFINITY,
           ) -
           characterBounds.right -
@@ -1931,9 +1948,17 @@ export function RoomBoardView({
           trailBounds.right > characterBounds.left
             ? trailBounds.bottom - characterBounds.top
             : 0;
+        // 共有のステップでは、ステップの部品の下に出る発表者の帯（誰の順番か）も隠さない（#1705）。
+        const presenterBottom =
+          presenterBounds &&
+          presenterBounds.left <
+            characterBounds.left + characterBubble.offsetWidth &&
+          presenterBounds.right > characterBounds.left
+            ? presenterBounds.bottom - characterBounds.top
+            : 0;
         root.style.setProperty(
           "--board-character-bubble-top",
-          `${Math.ceil(Math.max(characterBounds.height, controlBottom, trailBottom) + 0.25 * rem)}px`,
+          `${Math.ceil(Math.max(characterBounds.height, controlBottom, trailBottom, presenterBottom) + 0.25 * rem)}px`,
         );
         root.style.setProperty("--board-character-bubble-left", "0px");
         root.style.setProperty("--board-character-bubble-gap", "0px");
@@ -2111,6 +2136,7 @@ export function RoomBoardView({
       characterSelector,
       characterBubbleSelector,
       '[data-testid="board-step-bar"]',
+      presenterSelector,
       ...referenceSelectors,
     ]) {
       const element = root.querySelector<HTMLElement>(selector);
@@ -2130,6 +2156,8 @@ export function RoomBoardView({
     characterHint.message,
     // 中央のステップの部品は広い画面でだけ出るので、幅が切り替わったら測り直す。
     isWideBoard,
+    // 発表者の帯は共有の開始と順番の交代で出入り・幅が変わるので、測り直す。
+    sharingPresenterIndex,
   ]);
 
   const handleNoteSelect = (

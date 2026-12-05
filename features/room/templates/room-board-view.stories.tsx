@@ -406,6 +406,30 @@ export const GuidePhase3Step2: Story = guideStory(3, 2);
 export const GuidePhase3Step3: Story = guideStory(3, 3);
 export const GuidePhase3Step4: Story = guideStory(3, 4);
 export const GuidePhase3Step5: Story = guideStory(3, 5);
+// 共有のステップに入った直後。ヒントくんの吹き出しと発表者の帯が同時に出る（#1705）。
+// 2-2 は聞く人の画面（「◯さんの順番です」）、3-2 は発表者本人の画面（「次の人へ」つき）。
+export const GuidePhase2Step2Sharing: Story = {
+  name: "フェーズ2 Step 2 / 共有中（聞く人）",
+  args: {
+    ...guideStory(2, 2).args,
+    sharing: buildSharingState({
+      status: "active",
+      order: STORY_MEMBERS,
+      currentIndex: 1,
+    }),
+  },
+};
+export const GuidePhase3Step2Sharing: Story = {
+  name: "フェーズ3 Step 2 / 共有中（発表者）",
+  args: {
+    ...guideStory(3, 2).args,
+    sharing: buildSharingState({
+      status: "active",
+      order: STORY_MEMBERS,
+      currentIndex: 0,
+    }),
+  },
+};
 
 // 自分がドラッグ中の付箋がある状態（影が深くなり「持ち上げた」見た目になる）。
 export const Dragging: Story = {
