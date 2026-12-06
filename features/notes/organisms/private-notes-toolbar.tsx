@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   LockKeyhole,
+  Send,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -75,6 +76,13 @@ export type PrivateNotesToolbarProps = {
     event: React.PointerEvent<HTMLElement>,
     origin?: { clientX: number; clientY: number },
   ) => void;
+  /**
+   * スマホ縦で、右の欄ではなく画面下のシートとして出す（B1）。少しだけ見せる（1 段）と
+   * 全部見せるを、上のつまみで切り替える。
+   */
+  sheet?: boolean;
+  /** 渡すと、選んだマイ付箋を盤面へ出すボタンをシートの下に出す。ドラッグで出す操作も残る。 */
+  onPublishSelected?: (noteId: string) => void;
 };
 
 // 参照情報を避けて列が5つ入らないときも、余りを左右に分けて入力欄と同じ中心に並べる。
@@ -309,13 +317,24 @@ export function PrivateNotesToolbar({
   onDraftCompositionEnd,
   onDelete,
   onDragStart,
+  sheet = false,
+  onPublishSelected,
 }: PrivateNotesToolbarProps) {
   const t = useTranslations("app.boardPrivateNotes");
   const isWorkspace = presentation === "workspace";
+  const isSheet = sheet && !isWorkspace;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const displayedExpanded = workspaceCollapsible
-    ? workspaceExpanded
-    : !canCreateNote || isExpanded;
+  // シートは盤面を隠さないよう、少しだけ見せた状態から始める。
+  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  const displayedExpanded = isSheet
+    ? isSheetExpanded
+    : workspaceCollapsible
+      ? workspaceExpanded
+      : !canCreateNote || isExpanded;
+  const publishableNoteId =
+    onPublishSelected && notes.some((note) => note.id === selectedNoteId)
+      ? selectedNoteId
+      : null;
   const isWritingCollapsed = workspaceCollapsible && !displayedExpanded;
   const lastEditedNoteIdRef = useRef<string | null>(null);
   const restoredWorkspaceRef = useRef(false);
@@ -904,30 +923,55 @@ export function PrivateNotesToolbar({
         "flex max-w-full flex-col overflow-hidden transition-[box-shadow,background-color] duration-150",
         isWorkspace
           ? "h-full w-full max-w-7xl rounded-none border-0 bg-transparent shadow-none"
-          : displayedExpanded
+          : isSheet
             ? cn(
-                "w-[min(15rem,calc(100vw-1.5rem))]",
-                !canCreateNote && notes.length === 0
-                  ? "h-auto"
-                  : "h-[calc(100vh-6rem)]",
+                "max-h-full w-full gap-0 py-0",
+                displayedExpanded ? "h-full" : "h-auto",
               )
-            : "h-auto w-[min(15rem,calc(100vw-1.5rem))]",
+            : displayedExpanded
+              ? cn(
+                  "w-[min(15rem,calc(100vw-1.5rem))]",
+                  !canCreateNote && notes.length === 0
+                    ? "h-auto"
+                    : "h-[calc(100vh-6rem)]",
+                )
+              : "h-auto w-[min(15rem,calc(100vw-1.5rem))]",
         className,
       )}
       style={isWorkspace ? workspaceWidths : undefined}
       data-testid="private-notes-toolbar"
       data-presentation={presentation}
       data-expanded={String(displayedExpanded)}
+      data-sheet={isSheet ? "true" : undefined}
     >
+      {isSheet ? (
+        // つまみは引き出せる見た目の手がかりで、押すと少しだけ見せる・全部見せるを切り替える。
+        <button
+          type="button"
+          aria-expanded={displayedExpanded}
+          aria-controls={noteListId}
+          aria-label={t("sheetToggle")}
+          title={t("sheetToggle")}
+          className="flex h-6 w-full shrink-0 cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={() => setIsSheetExpanded((expanded) => !expanded)}
+        >
+          <span
+            aria-hidden="true"
+            className="h-1 w-10 rounded-full bg-line-strong"
+          />
+        </button>
+      ) : null}
       <CardHeader
         data-testid="private-notes-header"
         className={cn(
           "relative z-20 shrink-0",
           isWritingCollapsed
             ? "px-3 py-2"
-            : isWorkspace
-              ? "max-h-full gap-1 px-3 pt-1 pb-1 sm:gap-2 sm:pt-3 md:px-5 md:pt-4"
-              : "gap-2 px-2 pt-3 pb-1",
+            : isSheet
+              ? "gap-1 px-3 pt-0 pb-1"
+              : isWorkspace
+                ? "max-h-full gap-1 px-3 pt-1 pb-1 sm:gap-2 sm:pt-3 md:px-5 md:pt-4"
+                : "gap-2 px-2 pt-3 pb-1",
         )}
       >
         {workspaceCollapsible ? (
@@ -981,7 +1025,7 @@ export function PrivateNotesToolbar({
               data-testid={canCreateNote ? "private-notes-controls" : undefined}
             >
               {headerLabels}
-              {canCreateNote && !isWorkspace ? (
+              {canCreateNote && !isWorkspace && !isSheet ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -1020,7 +1064,7 @@ export function PrivateNotesToolbar({
         ) : null}
       </CardHeader>
       <CardContent
-        hidden={!isWorkspace && !displayedExpanded}
+        hidden={!isWorkspace && !isSheet && !displayedExpanded}
         className="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
       >
         <section
@@ -1028,6 +1072,8 @@ export function PrivateNotesToolbar({
           ref={scrollContainerRef}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+            // 少しだけ見せる間は付箋 1 段ぶん。全部見せるときは欄の上端（案内の下）まで広げる。
+            isSheet && !displayedExpanded && "max-h-[10.5rem]",
             isWorkspace
               ? cn(
                   "px-3 [scrollbar-gutter:stable] md:px-5",
@@ -1211,6 +1257,22 @@ export function PrivateNotesToolbar({
             )}
           </div>
         </section>
+        {publishableNoteId !== null ? (
+          <div
+            data-private-notes-publish=""
+            className="shrink-0 border-t border-border px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          >
+            <Button
+              type="button"
+              className="h-12 w-full text-base [&_svg:not([class*='size-'])]:size-5"
+              disabled={disabled}
+              onClick={() => onPublishSelected?.(publishableNoteId)}
+            >
+              <Send aria-hidden="true" />
+              {t("publish")}
+            </Button>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

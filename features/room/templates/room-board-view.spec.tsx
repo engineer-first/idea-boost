@@ -6388,3 +6388,117 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     ).not.toBeInTheDocument();
   });
 });
+
+describe("スマホ縦のマイ付箋（下のシートと「出す」）", () => {
+  const privateNote = buildNote({
+    id: "private-1",
+    visibility: "private",
+    content: "出したい付箋",
+  });
+  function setupOwnTurn(onPublish = vi.fn(), currentIndex = 0) {
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [],
+      interactions: {
+        ...buildInteractions([], [privateNote]),
+        onPrivateNotePublishToView: onPublish,
+      },
+      sharing: buildSharingState({ status: "active", currentIndex }),
+    });
+    return onPublish;
+  }
+  function selectPrivateNote() {
+    const list = screen.getByTestId("private-notes-list");
+    clickNote(within(list).getByTestId("note-card"));
+  }
+
+  it("自分の番に選んだマイ付箋を「この付箋を出す」で盤面へ出す", () => {
+    mockPhoneWidth();
+    const onPublish = setupOwnTurn();
+    expect(
+      screen.queryByRole("button", { name: "この付箋を出す" }),
+    ).not.toBeInTheDocument();
+    selectPrivateNote();
+    fireEvent.click(screen.getByRole("button", { name: "この付箋を出す" }));
+    expect(onPublish).toHaveBeenCalledWith("private-1");
+    // 出した付箋を選んだままにせず、盤面の付箋の操作シートを重ねて開かない。
+    expect(
+      screen.queryByRole("button", { name: "この付箋を出す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("自分の番でなければ「この付箋を出す」を出さない", () => {
+    mockPhoneWidth();
+    setupOwnTurn(vi.fn(), 1);
+    selectPrivateNote();
+    expect(
+      screen.queryByRole("button", { name: "この付箋を出す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("マイ付箋の欄は下のシートになり、少しだけ見せる・全部見せるを切り替えられる", () => {
+    mockPhoneWidth();
+    setupOwnTurn();
+    const toolbar = screen.getByTestId("private-notes-toolbar");
+    expect(toolbar).toHaveAttribute("data-sheet", "true");
+    const toggle = within(toolbar).getByRole("button", {
+      name: "マイ付箋を全部見る",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // 少しだけ見せる間も、付箋は 1 段見えて選べる。
+    expect(screen.getByTestId("private-notes-list")).toBeVisible();
+    fireEvent.click(toggle);
+    expect(
+      within(toolbar).getByRole("button", { name: "マイ付箋を全部見る" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("タイマーが止まっている間は「この付箋を出す」を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [],
+      interactions: {
+        ...buildInteractions([], [privateNote]),
+        onPrivateNotePublishToView: vi.fn(),
+      },
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+      timer: { status: "paused", remainingMs: 30_000, durationMs: 60_000 },
+    });
+    selectPrivateNote();
+    expect(
+      screen.queryByRole("button", { name: "この付箋を出す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [3, 3],
+  ] as const)(
+    "%i-%i（個人ステップ・2 軸マップ）はスマホ縦でもシートにしない",
+    (phaseNumber, step) => {
+      mockPhoneWidth();
+      setup({
+        phase: buildPhaseStep(step, phaseNumber),
+        notes: [],
+        interactions: buildInteractions([], [privateNote]),
+      });
+      const toolbar = screen.queryByTestId("private-notes-toolbar");
+      if (toolbar) expect(toolbar).not.toHaveAttribute("data-sheet");
+    },
+  );
+
+  it("広い幅では今までどおり右の欄のままで、「出す」は出さない", () => {
+    const onPublish = setupOwnTurn();
+    expect(screen.getByTestId("private-notes-toolbar")).not.toHaveAttribute(
+      "data-sheet",
+    );
+    selectPrivateNote();
+    expect(
+      screen.queryByRole("button", { name: "この付箋を出す" }),
+    ).not.toBeInTheDocument();
+    expect(onPublish).not.toHaveBeenCalled();
+  });
+});

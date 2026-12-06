@@ -1406,6 +1406,69 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
     }
   });
 
+  // スマホ縦では、マイ付箋の欄は画面下のシートになり、最初は 1 段だけ見せる（B1）。
+  function sheetToolbar(): HTMLDivElement {
+    const toolbar = document.createElement("div");
+    toolbar.dataset.presentation = "dock";
+    toolbar.dataset.sheet = "true";
+    toolbar.dataset.expanded = "false";
+    toolbar.getBoundingClientRect = () => new DOMRect(0, 380, 800, 120);
+    return toolbar;
+  }
+
+  it("1 段だけ見せているシートからも、マイ付箋を盤面へ引き出して出せる", () => {
+    const { args, result } = setup({
+      privateToolbarRef: { current: sheetToolbar() },
+    });
+    act(() =>
+      result.current.handlePrivateDragStart(
+        "private-1",
+        pointerEvent(1, 400, 450),
+      ),
+    );
+    act(() => result.current.handlePointerMove(pointerEvent(1, 300, 200)));
+    act(() => result.current.handlePointerEnd(pointerEvent(1, 310, 210)));
+    expect(args.onPrivateNotePublish).toHaveBeenCalledWith(
+      "private-1",
+      310,
+      210,
+    );
+  });
+
+  it("共有付箋を下のシートに重ねて離すと、シートの上へ逃がして隠さない", () => {
+    const toolbar = sheetToolbar();
+    const dock = document.createElement("div");
+    dock.dataset.testid = "private-notes-dock";
+    // シートの列は上の案内の下から下の段の上までの左右いっぱいの箱だが、避けるのは見えるシートだけ。
+    dock.getBoundingClientRect = () => new DOMRect(0, 100, 800, 400);
+    dock.append(toolbar);
+    document.body.append(dock);
+    try {
+      const { args, result } = setup({
+        privateToolbarRef: { current: toolbar },
+      });
+      act(() =>
+        result.current.handleSharedNoteDragStart(
+          "shared-1",
+          pointerEvent(1, 120, 130),
+        ),
+      );
+      act(() => result.current.handlePointerMove(pointerEvent(1, 400, 420)));
+      act(() => result.current.handlePointerEnd(pointerEvent(1, 400, 430)));
+      expect(args.onNoteDragEnd).toHaveBeenCalledTimes(1);
+      const [, x, y] = vi.mocked(args.onNoteDragEnd).mock.calls[0];
+      // 左右はそのまま、付箋の下端がシートの上端 380 から 16px 以上手前に来る位置。
+      expect(x).toBe(380);
+      const shared = args.notes[0];
+      const height = getNoteHeight(shared.content, shared.fontSize);
+      // 落とす前は付箋の下端がシートの上端 380 より下（y=400 付近）にあった。
+      expect(y + height).toBeLessThanOrEqual(364);
+      expect(y).toBeGreaterThan(100);
+    } finally {
+      dock.remove();
+    }
+  });
+
   it("共有付箋をHUD（data-board-fit-edge）の上へ素早くドラッグして離しても元の位置に戻らない", () => {
     const hud = document.createElement("div");
     hud.dataset.boardFitEdge = "top";

@@ -290,7 +290,9 @@
     "list": "マイ付箋一覧",
     "questionExamples": "問いの例",
     "open": "開く",
-    "close": "閉じる"
+    "close": "閉じる",
+    "sheetToggle": "マイ付箋を全部見る",
+    "publish": "この付箋を出す"
   },
   "boardHelp": {
     "label": "考えるヒント",
@@ -1174,6 +1176,7 @@
     "savingBeforeShare": "本文の保存を確認してから共有します…",
     "shareOnMap": "あなたの番です。付箋を2軸マップへドラッグして共有できます。",
     "shareOnBoard": "あなたの番です。付箋をボードへドラッグして共有できます。",
+    "shareOnBoardSheet": "あなたの番です。付箋を選んで「この付箋を出す」か、ボードへドラッグして共有できます。",
     "sharedAllNotes": "説明が終わったら「次の人へ」を押してください。",
     "adoptNoteLabel": "採用する{target}: {content}",
     "noContent": "内容なし",

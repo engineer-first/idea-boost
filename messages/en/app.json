@@ -290,7 +290,9 @@
     "list": "My notes",
     "questionExamples": "Question examples",
     "open": "open",
-    "close": "close"
+    "close": "close",
+    "sheetToggle": "See all my notes",
+    "publish": "Put this note on the board"
   },
   "boardHelp": {
     "label": "Thinking prompts",
@@ -1408,6 +1410,7 @@
     "savingBeforeShare": "Confirming that the note text has been saved before sharing…",
     "shareOnMap": "It is your turn. Drag a sticky note onto the value and feasibility map to share it.",
     "shareOnBoard": "It is your turn. Drag a sticky note onto the board to share it.",
+    "shareOnBoardSheet": "It is your turn. Select a note and tap “Put this note on the board”, or drag it onto the board.",
     "sharedAllNotes": "When you finish explaining, select “Next person”.",
     "adoptNoteLabel": "Select {target} to adopt: {content}",
     "noContent": "No content",

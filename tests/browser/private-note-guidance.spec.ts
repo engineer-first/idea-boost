@@ -50,6 +50,25 @@ async function expectInsideViewport(selector: string) {
   );
 }
 
+// スマホ縦のマイ付箋は画面下に固定したシートなので、付箋を出すと案内文や一覧の高さが
+// 変わり、シートの上端ごと付箋の位置が動く。動き終えてから位置を読む。
+async function settledBox(locator: ReturnType<Page["locator"]>) {
+  let previous = await locator.boundingBox();
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await page.waitForTimeout(50);
+    const current = await locator.boundingBox();
+    if (
+      previous &&
+      current &&
+      previous.x === current.x &&
+      previous.y === current.y
+    )
+      return current;
+    previous = current;
+  }
+  return previous;
+}
+
 for (const width of widths(390, 1280)) {
   test(`${width}px: 全付箋を共有した後、共有付箋を空のマイ付箋欄へドラッグしても未共有へ戻らない`, async () => {
     await openStory("sharing", width);
@@ -60,7 +79,7 @@ for (const width of widths(390, 1280)) {
       const surface = toolbar
         .getByRole("button", { name: "付箋", exact: true })
         .first();
-      const source = await surface.boundingBox();
+      const source = await settledBox(surface);
       if (!source) throw new Error("共有する付箋がありません");
       await page.mouse.move(source.x + 40, source.y + 40);
       await page.mouse.down();
@@ -218,7 +237,10 @@ for (const width of widths(390, 1280)) {
       .poll(() => page.getByTestId("board-note-guidance-first").count())
       .toBe(1);
     expect(await toolbar.getByTestId("note-card").count()).toBe(1);
-    expect(await toolbar.getAttribute("data-expanded")).toBe("true");
+    // スマホ縦では下のシートで、1 段だけ見せたまま付箋を出し入れする（B1）。
+    if (width < 640)
+      expect(await toolbar.getAttribute("data-sheet")).toBe("true");
+    else expect(await toolbar.getAttribute("data-expanded")).toBe("true");
     await page.screenshot({
       path: `${output}/${width}-stays-shared-over-toolbar.png`,
     });

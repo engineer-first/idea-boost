@@ -1549,6 +1549,24 @@ export const CanvasInputSharing: Story = {
   },
 };
 
+// スマホ縦の共有で、自分の番にマイ付箋を下のシートから選び「この付箋を出す」で出す（B1）。
+// 盤面へのドラッグで出す操作も残る。
+export const ShareMyNotesOnPhone: Story = {
+  ...CanvasInputInteraction,
+  args: {
+    ...CanvasInputSharing.args,
+    interactions: {
+      ...INTERACTIONS,
+      privateNotes: buildNotes(3).map((note, index) => ({
+        ...note,
+        id: `private-${index + 1}`,
+        content: `自分の付箋 ${index + 1}`,
+        visibility: "private" as const,
+      })),
+    },
+  },
+};
+
 export const CanvasInputPrivate: Story = {
   ...CanvasInputSharing,
   args: {

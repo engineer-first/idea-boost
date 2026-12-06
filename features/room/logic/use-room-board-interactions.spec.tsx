@@ -28,7 +28,14 @@ function setup({
   draggingNoteId = null,
   ideaMapSizeLevel = 0,
   ideaMapSizeInitialized = true,
+  getFitInsets,
 }: {
+  getFitInsets?: () => {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+  };
   phase?: RoomPhase;
   withSharedDrag?: boolean;
   movePending?: boolean;
@@ -85,6 +92,7 @@ function setup({
         onPrivateNotePublish,
         onCursorMove,
         onCursorLeave,
+        getFitInsets,
       }),
     { initialProps: { sharing } },
   );
@@ -1259,4 +1267,121 @@ it("shared drag 中に scroller から pointerleave しても離脱を送らず�
     expect.any(Number),
   );
   expect(result.current.isNoteDragging).toBe(false);
+});
+
+describe("マイ付箋を「出す」で見えている盤面の中央へ出す（スマホ縦の B1）", () => {
+  const ownTurn = buildSharingState({
+    status: "active",
+    currentIndex: 0,
+    order: [
+      {
+        userId: "11111111-1111-4111-8111-111111111111",
+        name: "本人",
+        color: "yellow",
+      },
+    ],
+  });
+
+  it("下のシートに隠れていない盤面の中央へ、付箋の中心を合わせて出す", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish, toolbar } = setup({
+      phase: buildPhaseStep(2),
+      privateNotes: [note],
+      sharing: ownTurn,
+    });
+    // 盤面は (10,20)-(810,620)。シートは y=420 から下を覆う。
+    toolbar.getBoundingClientRect = () => new DOMRect(10, 420, 800, 200);
+    const camera = result.current.camera;
+    act(() => result.current.onPrivateNotePublishToView?.(note.id));
+
+    expect(onPrivateNotePublish).toHaveBeenCalledTimes(1);
+    const [id, x, y] = onPrivateNotePublish.mock.calls[0];
+    expect(id).toBe(note.id);
+    const center = {
+      x: (400 - camera.x) / camera.zoom,
+      y: (200 - camera.y) / camera.zoom,
+    };
+    expect(x + NOTE_WIDTH / 2).toBeCloseTo(center.x, 0);
+    expect(y + getNoteHeight(note.content, note.fontSize) / 2).toBeCloseTo(
+      center.y,
+      0,
+    );
+  });
+
+  it("上の案内に覆われた所も除いて、見えている盤面の中央へ出す", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish, toolbar } = setup({
+      phase: buildPhaseStep(2),
+      privateNotes: [note],
+      sharing: ownTurn,
+      // 上の 200px は現在地・案内に覆われている。
+      getFitInsets: () => ({ top: 200, right: 0, bottom: 0, left: 0 }),
+    });
+    toolbar.getBoundingClientRect = () => new DOMRect(10, 420, 800, 200);
+    const camera = result.current.camera;
+    act(() => result.current.onPrivateNotePublishToView?.(note.id));
+    const [, , y] = onPrivateNotePublish.mock.calls[0];
+    // 見えている範囲は y=220〜420 なので、中央は画面の y=320（盤面の中では 300）。
+    expect(y + getNoteHeight(note.content, note.fontSize) / 2).toBeCloseTo(
+      (300 - camera.y) / camera.zoom,
+      0,
+    );
+  });
+
+  it("スマホ縦でタイマーの段と発表の案内の下から、見えている盤面の中央へ出す", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish, toolbar } = setup({
+      phase: buildPhaseStep(2),
+      privateNotes: [note],
+      sharing: ownTurn,
+    });
+    toolbar.getBoundingClientRect = () => new DOMRect(10, 420, 800, 200);
+    // 盤面の root は y=20 から。タイマーの段が 120px、発表の案内が 80px を占める。
+    const root = document.createElement("div");
+    root.getBoundingClientRect = () => new DOMRect(10, 20, 800, 600);
+    root.style.setProperty("--board-timer-row-bottom", "120px");
+    root.style.setProperty("--board-mobile-announcement-space", "80px");
+    result.current.boardRootRef.current = root;
+    const camera = result.current.camera;
+    act(() => result.current.onPrivateNotePublishToView?.(note.id));
+    const [, , y] = onPrivateNotePublish.mock.calls[0];
+    // 見えている範囲は y=220〜420 なので、中央は画面の y=320（盤面の中では 300）。
+    expect(y + getNoteHeight(note.content, note.fontSize) / 2).toBeCloseTo(
+      (300 - camera.y) / camera.zoom,
+      0,
+    );
+  });
+
+  it("見えている盤面が付箋より狭いときは、案内の下に付箋の上端をそろえて隠さない", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish, toolbar } = setup({
+      phase: buildPhaseStep(2),
+      privateNotes: [note],
+      sharing: ownTurn,
+    });
+    // 案内の下端は y=220、シートは y=240 から。間は 20px しかない。
+    toolbar.getBoundingClientRect = () => new DOMRect(10, 240, 800, 380);
+    const root = document.createElement("div");
+    root.getBoundingClientRect = () => new DOMRect(10, 20, 800, 600);
+    root.style.setProperty("--board-timer-row-bottom", "120px");
+    root.style.setProperty("--board-mobile-announcement-space", "80px");
+    result.current.boardRootRef.current = root;
+    const camera = result.current.camera;
+    act(() => result.current.onPrivateNotePublishToView?.(note.id));
+    const [, , y] = onPrivateNotePublish.mock.calls[0];
+    // 付箋の上端が、案内の下端（盤面の中では y=200）より下に来る。
+    expect(y).toBeGreaterThanOrEqual((200 - camera.y) / camera.zoom);
+  });
+
+  it("自分の番でなければ出さない", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish } = setup({
+      phase: buildPhaseStep(2),
+      privateNotes: [note],
+      // 既定の順番では本人が 1 番目なので、2 番目の人の番にする。
+      sharing: buildSharingState({ status: "active", currentIndex: 1 }),
+    });
+    act(() => result.current.onPrivateNotePublishToView?.(note.id));
+    expect(onPrivateNotePublish).not.toHaveBeenCalled();
+  });
 });

@@ -69,6 +69,7 @@ import type {
   CanvasTool,
 } from "../logic/use-canvas-selection";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
+import { usePhoneBoard } from "../logic/use-wide-board";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -221,6 +222,8 @@ export type RoomBoardCanvasProps = {
     noteId: string,
     event: ReactPointerEvent<HTMLElement>,
   ) => void;
+  /** スマホ縦で、選んだマイ付箋を見えている盤面の中央へ出す（B1）。 */
+  onPrivateNotePublishToView?: (noteId: string) => void;
   remoteCursors: RenderedRemoteCursorPresence[];
   presenterView?: RemotePresenterView | null;
   isFollowingPresenterView?: boolean;
@@ -323,6 +326,7 @@ export function RoomBoardCanvas({
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
   onPrivateNoteDragStart,
+  onPrivateNotePublishToView,
   remoteCursors,
   expandPrivateNotesRequest = 0,
   addPrivateNoteRequest = 0,
@@ -459,6 +463,14 @@ export function RoomBoardCanvas({
   const isInitialPersonalEntryPhase = isPhaseStep(phase, 1, 1);
   const privateNotesInteractionBlocked =
     boardInteractionBlocked && !isInitialPersonalEntryPhase;
+  // スマホ縦の共有・整理などでは、マイ付箋を右の欄ではなく画面下のシートにして盤面を隠さない（B1）。
+  // 2 軸マップのステップは置き先を選ぶ操作が別にあるので、今は右の欄のまま。
+  const isPhoneBoard = usePhoneBoard();
+  const usesPrivateNotesSheet =
+    isPhoneBoard &&
+    !isPersonalNoteEntryPhase &&
+    !isAdditionalWritingStep &&
+    !isIdeaMapWorkspaceStep;
   // 1-1・2-1・3-1の執筆エリアは上部の操作欄の直下に固定する。
   // 右のマイ付箋の欄は、接続の案内が出ている間は案内の下から始め、案内を避けて下がったタイマーの段にも重ねない。
   // 個人ステップの枠（personalWorkspacePanel）は画面を広く使うので跳ねないよう定位置に置くが、右の欄は狭く、見出しが隠れるほうが困るので下げる。
@@ -467,6 +479,9 @@ export function RoomBoardCanvas({
     : isPersonalNoteEntryPhase
       ? `${styles.personalWorkspacePanel} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 sm:bottom-4 lg:inset-x-5 lg:bottom-5`
       : `pointer-events-none absolute right-3 ${phase.kind === "step" && phase.step === 2 ? "bottom-[5.25rem] lg:bottom-3" : "bottom-[5.25rem]"} top-[var(--board-timer-row-bottom,4.5rem)] min-[640px]:group-data-[connection-status=closed]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=connecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=reconnecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=auth-required]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=unavailable]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] z-30 flex w-[min(15rem,calc(100vw-1.5rem))] items-start max-[639px]:top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] max-[639px]:h-[var(--board-private-dock-height,20rem)] ${moveHistory ? "max-[639px]:bottom-[var(--board-private-dock-bottom)] max-[639px]:max-h-[max(0px,calc(100%-var(--board-private-dock-bottom)-16.5rem))]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[var(--board-private-dock-bottom,11.5rem)] max-[639px]:max-h-[calc(100%-16rem)]" : "max-[639px]:bottom-[var(--board-private-dock-bottom,7.5rem)] max-[639px]:max-h-[calc(100%-12rem)]"}`;
+  // 下のシートは左右いっぱいに広げ、下端は右の欄と同じく下の操作の段の上にそろえる。
+  // 全部見せるときも、右の欄と同じくタイマーの段と発表の案内の下で止める。
+  const privateNotesSheetContainerClassName = `pointer-events-none absolute inset-x-3 top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] z-30 flex items-end ${moveHistory ? "bottom-[var(--board-private-dock-bottom)]" : phase.kind === "step" && phase.step === 2 ? "bottom-[var(--board-private-dock-bottom,11.5rem)]" : "bottom-[var(--board-private-dock-bottom,7.5rem)]"}`;
   const adoptionPointerNoteIdRef = useRef<string | null>(null);
   // 採用の当たり判定は付箋の上に重なるので、付箋側の除外ボタンへホバーを伝える。
   const [adoptionHoverNoteId, setAdoptionHoverNoteId] = useState<string | null>(
@@ -519,7 +534,11 @@ export function RoomBoardCanvas({
         : waitingTurnHint
       : phase.kind === "step" && phase.step === 2
         ? canPublishPrivateNote
-          ? ownTurnHint(canvasMessages("shareOnBoard"))
+          ? ownTurnHint(
+              canvasMessages(
+                usesPrivateNotesSheet ? "shareOnBoardSheet" : "shareOnBoard",
+              ),
+            )
           : waitingTurnHint
         : undefined;
   const presenterFrameColor =
@@ -1331,9 +1350,16 @@ export function RoomBoardCanvas({
             <div
               // 2-1の問いのヒントは、PC・iPad では左の空き列に重ねるので付箋欄を下まで使う。
               // スマホ幅だけは付箋欄の下に入口の高さを空ける。
-              className={`${privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-28" : ""}`}
+              className={`${usesPrivateNotesSheet ? privateNotesSheetContainerClassName : privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-28" : ""}`}
               // 2軸マップの全体表示では、右のマイ付箋の欄の下へマップを入れない。
-              data-board-fit-edge={isIdeaMapWorkspaceStep ? "right" : undefined}
+              // スマホ縦の下のシートは、全体表示と「出す」の置き先から下の占有として除く。
+              data-board-fit-edge={
+                usesPrivateNotesSheet
+                  ? "bottom"
+                  : isIdeaMapWorkspaceStep
+                    ? "right"
+                    : undefined
+              }
               data-testid={
                 isPersonalNoteEntryPhase
                   ? "private-notes-workspace"
@@ -1404,6 +1430,16 @@ export function RoomBoardCanvas({
                 onDraftCompositionEnd={onDraftCompositionEnd}
                 onDelete={onPrivateNoteDelete}
                 onDragStart={onPrivateNoteDragStart}
+                sheet={usesPrivateNotesSheet}
+                onPublishSelected={
+                  usesPrivateNotesSheet &&
+                  onPrivateNotePublishToView &&
+                  canPublishPrivateNote &&
+                  !privateNotesInteractionBlocked &&
+                  !isSavingBeforeShare
+                    ? onPrivateNotePublishToView
+                    : undefined
+                }
               />
             </div>
           </ViewTransition>
