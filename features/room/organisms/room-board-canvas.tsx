@@ -1037,7 +1037,8 @@ export function RoomBoardCanvas({
           <div
             ref={boardScrollerRef}
             // マップより長い付箋も読む。マップ平面の外へ出た本文はカメラ側で視野を切る。
-            className={`personal-canvas-scroller relative h-full ${isInitialPersonalEntryPhase ? "overflow-clip bg-transparent" : "overflow-clip bg-muted/20"} [container-type:size] [&_[data-coordinate-range='0-100']]:overflow-visible ${
+            // 指の操作は盤面が受け持つ（1本でパン、2本で拡大縮小）。ブラウザにページ全体を拡大させない。
+            className={`personal-canvas-scroller relative h-full touch-none ${isInitialPersonalEntryPhase ? "overflow-clip bg-transparent" : "overflow-clip bg-muted/20"} [container-type:size] [&_[data-coordinate-range='0-100']]:overflow-visible ${
               isAdoptMode
                 ? "cursor-crosshair"
                 : selectedVoteKind !== null

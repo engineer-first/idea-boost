@@ -203,6 +203,50 @@ describe("useCanvasCamera", () => {
     expect(result.current.cameraRef.current).toEqual(cameraBeforeRelease);
   });
 
+  it("背景をパン中に2本目の指が触れると、2本の指の間隔で拡大し、指の中点の下の位置を保つ", () => {
+    const viewport = document.createElement("div");
+    const { result } = renderHook(() =>
+      useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+    );
+    const touch = (pointerId: number, clientX: number, clientY: number) =>
+      ({
+        target: viewport,
+        currentTarget: viewport,
+        button: 0,
+        buttons: 1,
+        pointerId,
+        pointerType: "touch",
+        clientX,
+        clientY,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.handlePointerDown(touch(1, 100, 100)));
+    const before = result.current.cameraRef.current;
+    const second = touch(2, 200, 100);
+    act(() => result.current.handlePointerDown(second));
+    // 2本目の指は付箋の上でも、付箋の掴みへ届けない。
+    expect(second.stopPropagation).toHaveBeenCalled();
+
+    act(() => result.current.handlePointerMove(touch(2, 300, 100)));
+
+    const after = result.current.cameraRef.current;
+    expect(after.zoom).toBeCloseTo(before.zoom * 2);
+    // 指を開き始めた中点（150, 100）の下にあった位置が、今の中点（200, 100）の下に来る。
+    const worldBefore = {
+      x: (150 - before.x) / before.zoom,
+      y: (100 - before.y) / before.zoom,
+    };
+    expect((200 - after.x) / after.zoom).toBeCloseTo(worldBefore.x);
+    expect((100 - after.y) / after.zoom).toBeCloseTo(worldBefore.y);
+
+    // 片方の指を離したら拡大を終え、残った指の動きでは視野を動かさない。
+    act(() => result.current.handlePointerEnd(touch(2, 300, 100)));
+    act(() => result.current.handlePointerMove(touch(1, 160, 160)));
+    expect(result.current.cameraRef.current).toEqual(after);
+    expect(result.current.isPanning).toBe(false);
+  });
+
   it("ウィンドウがフォーカスを失ったらパンを終了する", () => {
     const viewport = document.createElement("div");
     const { result } = renderHook(() =>

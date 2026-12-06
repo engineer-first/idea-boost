@@ -2303,6 +2303,15 @@ export function RoomBoardView({
             suppressCanvasClickRef.current = false;
             return;
           }
+          // 背景を指でパンしている間の2本目の指は、盤面の拡大縮小に渡す。
+          if (
+            event.pointerType === "touch" &&
+            interactions.hasPan?.() &&
+            !voteStickerDragRef.current &&
+            !selection.hasGesture() &&
+            !interactions.isNoteDragging
+          )
+            return;
           if (
             rootPressRef.current ||
             voteStickerDragRef.current ||
