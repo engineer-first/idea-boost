@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import toolMotion from "@/components/ui/tool-motion.module.css";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
 
 export type IdeaMapSizeControlsProps = {
@@ -61,7 +62,7 @@ export function IdeaMapSizeControls({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto gap-1 px-2 py-1 text-foreground max-[639px]:px-1"
+            className={`${toolMotion.touchTarget} h-auto gap-1 px-2 py-1 text-foreground max-[639px]:px-1`}
             aria-label={t("helpLabel")}
           >
             <span
@@ -96,6 +97,7 @@ export function IdeaMapSizeControls({
         type="button"
         variant="ghost"
         size="icon-sm"
+        className={toolMotion.touchTarget}
         aria-label={t("decreaseLabel")}
         title={t("decreaseTitle")}
         disabled={disabledReason !== null || boundedLevel <= min}
@@ -107,6 +109,7 @@ export function IdeaMapSizeControls({
         type="button"
         variant="ghost"
         size="icon-sm"
+        className={toolMotion.touchTarget}
         aria-label={t("increaseLabel")}
         title={t("increaseTitle")}
         disabled={disabledReason !== null || boundedLevel >= max}

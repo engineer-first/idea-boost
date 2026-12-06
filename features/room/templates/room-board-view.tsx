@@ -1720,13 +1720,12 @@ export function RoomBoardView({
       );
       const locationBounds = locationCard?.getBoundingClientRect();
       // スマホは決定事項の参照が現在地の下に積まれるため、先生はその下に置いて参照を隠さない。
-      // 個人作業は入力欄の配置とあわせて下で決める。
+      // 個人作業も同じ。マイ付箋の欄は先生と吹き出しの下から始まる（下の --board-private-expanded-top）。
       const references = root.querySelector<HTMLElement>(
         '[data-testid="board-context-references"]',
       );
       const referencesBottom =
         window.innerWidth < 640 &&
-        !isPersonalNoteEntryPhase &&
         references &&
         references.getClientRects().length > 0
           ? references.getBoundingClientRect().bottom
@@ -2240,7 +2239,7 @@ export function RoomBoardView({
             "--board-private-dock-bottom":
               "calc(var(--board-mobile-phase-bottom) + var(--board-phase-hud-height, 0px) + 0.5rem)",
             "--board-private-dock-top":
-              "max(16.5rem, var(--board-timer-row-bottom, 0px), calc(var(--board-connection-notice-bottom, 0px) + 3.5rem))",
+              "max(16.5rem, calc(var(--board-timer-row-bottom, 0px) + var(--board-mobile-announcement-space, 0px)), calc(var(--board-connection-notice-bottom, 0px) + 3.5rem))",
             "--board-private-dock-height":
               hasMoveHistory || connectionStatus === "open"
                 ? "min(20rem, max(0px, calc(100dvh - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"

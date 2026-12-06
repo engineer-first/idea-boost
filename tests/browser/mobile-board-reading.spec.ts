@@ -111,3 +111,47 @@ describe.skipIf(!includeMobile).each([
     },
   );
 });
+
+// 個人作業でも、先生と吹き出しが左上の決定事項・ヒントの欄を隠さない。
+// 3-1 では決定した問い・課題とヒントの欄が現在地の下に積まれ、先生がその上に重なっていた。
+describe.skipIf(!includeMobile).each([
+  [390, 844],
+  [402, 874],
+])("%i×%i の個人作業", (width, height) => {
+  test.each([
+    [2, 1],
+    [3, 1],
+  ])(
+    "フェーズ%i Step %i で先生の吹き出しが決定事項とヒントの欄を隠さない",
+    async (phase, step) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--guide-phase-${phase}-step-${step}&viewMode=story`,
+      );
+      await page.getByTestId("board-control-hud").waitFor();
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => document.fonts.ready);
+      const bubble = page.getByTestId("board-character-bubble");
+      if ((await bubble.count()) === 0) return;
+      await expect
+        .poll(() =>
+          bubble.evaluate((element) => getComputedStyle(element).transform),
+        )
+        .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      await page.waitForTimeout(300);
+      const bubbleBox = await box("board-character-bubble");
+      const characterBox = await box("board-character");
+      for (const testId of [
+        "board-context-references",
+        "board-help-panel",
+        "timer-floating",
+      ]) {
+        if ((await page.getByTestId(testId).count()) === 0) continue;
+        const other = await box(testId);
+        if (other.width === 0 || other.height === 0) continue;
+        expect(overlaps(bubbleBox, other), testId).toBe(false);
+        expect(overlaps(characterBox, other), testId).toBe(false);
+      }
+    },
+  );
+});
