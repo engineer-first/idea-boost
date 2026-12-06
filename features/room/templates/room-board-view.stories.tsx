@@ -1229,6 +1229,34 @@ export const CanvasInputInteraction: Story = {
               });
             });
           }}
+          onNoteVoteRemove={(noteId, kind) => {
+            args.onNoteVoteRemove(noteId, kind);
+            setNotes((current) =>
+              current.map((note) => {
+                if (note.id !== noteId) return note;
+                const removed = note.dotVoteStickers.findLast(
+                  (sticker) => sticker.kind === kind,
+                );
+                const votes = note.dotVotes[kind];
+                const ownCount = Math.max(0, votes.ownCount - 1);
+                return {
+                  ...note,
+                  dotVoteStickers: note.dotVoteStickers.filter(
+                    (sticker) => sticker !== removed,
+                  ),
+                  dotVotes: {
+                    ...note.dotVotes,
+                    [kind]: {
+                      ...votes,
+                      count: Math.max(0, (votes.count ?? 0) - 1),
+                      ownCount,
+                      votedByMe: ownCount > 0,
+                    },
+                  },
+                };
+              }),
+            );
+          }}
           onNoteVoteStickerRemove={(id) => {
             args.onNoteVoteStickerRemove(id);
             setNotes((current) =>
@@ -1533,6 +1561,15 @@ export const CanvasInputVoting: Story = {
   },
 };
 
+// 問いの投票（2-3）は広い幅では付箋を動かせる。スマホ縦では投票中の移動を止める（F1）。
+export const CanvasInputHmwVoting: Story = {
+  ...CanvasInputVoting,
+  args: {
+    ...CanvasInputVoting.args,
+    phase: buildPhaseStep(3, 2),
+    hmwDecidedIssue: GUIDE_ISSUE,
+  },
+};
 export const CanvasInputQuestionVoting: Story = {
   ...CanvasInputVoting,
   args: {
