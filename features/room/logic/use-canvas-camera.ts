@@ -536,6 +536,11 @@ export function useCanvasCamera({
         };
         return;
       }
+      if (panRef.current && panRef.current.pointerId !== event.pointerId) {
+        // パン中のほかの押下（ペンでのパン中の指、拡大縮小中の3本目の指）は、付箋の掴みへ届けない。
+        event.stopPropagation();
+        return;
+      }
       if (!panRef.current) suppressClickRef.current = false;
       if (
         panRef.current ||

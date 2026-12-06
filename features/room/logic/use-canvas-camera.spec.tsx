@@ -247,6 +247,39 @@ describe("useCanvasCamera", () => {
     expect(result.current.isPanning).toBe(false);
   });
 
+  it("パン中のほかの押下は、拡大縮小に使わないものも付箋へ届けない", () => {
+    const viewport = document.createElement("div");
+    const { result } = renderHook(() =>
+      useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+    );
+    const press = (pointerId: number, pointerType: string) =>
+      ({
+        target: viewport,
+        currentTarget: viewport,
+        button: 0,
+        buttons: 1,
+        pointerId,
+        pointerType,
+        clientX: 100 + pointerId * 40,
+        clientY: 100,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as PointerEvent<HTMLDivElement>;
+    // ペンでパン中に指が触れても、拡大縮小にはせず付箋の掴みへも届けない。
+    act(() => result.current.handlePointerDown(press(1, "pen")));
+    const finger = press(2, "touch");
+    act(() => result.current.handlePointerDown(finger));
+    expect(finger.stopPropagation).toHaveBeenCalled();
+    act(() => result.current.handlePointerEnd(press(1, "pen")));
+
+    // 2本の指で拡大縮小中の3本目の指も届けない。
+    act(() => result.current.handlePointerDown(press(3, "touch")));
+    act(() => result.current.handlePointerDown(press(4, "touch")));
+    const third = press(5, "touch");
+    act(() => result.current.handlePointerDown(third));
+    expect(third.stopPropagation).toHaveBeenCalled();
+  });
+
   it("ウィンドウがフォーカスを失ったらパンを終了する", () => {
     const viewport = document.createElement("div");
     const { result } = renderHook(() =>

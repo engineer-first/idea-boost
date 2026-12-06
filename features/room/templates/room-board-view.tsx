@@ -2303,10 +2303,12 @@ export function RoomBoardView({
             suppressCanvasClickRef.current = false;
             return;
           }
-          // 背景を指でパンしている間の2本目の指は、盤面の拡大縮小に渡す。
+          // 背景を指でパンしている間の盤面の中の2本目の指は、盤面に渡して拡大縮小にする。
+          // 盤面の外（マイ付箋の欄など）の押下は、今までどおりここで止める。
           if (
             event.pointerType === "touch" &&
             interactions.hasPan?.() &&
+            boardScrollerRef.current?.contains(event.target as Node) &&
             !voteStickerDragRef.current &&
             !selection.hasGesture() &&
             !interactions.isNoteDragging
