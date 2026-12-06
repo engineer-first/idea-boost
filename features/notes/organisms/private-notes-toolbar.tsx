@@ -33,6 +33,11 @@ import type { Note } from "../logic/notes-reducer";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
 
+// スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
+const SHEET_TAP_SLOP = 8;
+const SHEET_SWIPE_DISTANCE = 24;
+const SHEET_SWIPE_CLICK_WINDOW = 500;
+
 export type PrivateNotesToolbarProps = {
   rollbackRevision?: number;
   notes: Note[];
@@ -332,6 +337,10 @@ export function PrivateNotesToolbar({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   // シートは盤面を隠さないよう、少しだけ見せた状態から始める。
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // つまみを指で引き上げる・引き下げる。指を離した後の click では切り替えない。
+  const sheetSwipeRef = useRef<{ pointerId: number; y: number } | null>(null);
+  // 引いた直後に届く click だけを無視する（届かなかったとき、次のキー操作を飲み込まない）。
+  const sheetSwipedAtRef = useRef(0);
   const displayedExpanded = isSheet
     ? isSheetExpanded
     : workspaceCollapsible
@@ -957,8 +966,40 @@ export function PrivateNotesToolbar({
           aria-controls={noteListId}
           aria-label={t("sheetToggle")}
           title={t("sheetToggle")}
-          className="flex h-6 w-full shrink-0 cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={() => setIsSheetExpanded((expanded) => !expanded)}
+          // 縦に引く指をブラウザのスクロールにせず、つまみの操作として受ける。
+          className="flex h-6 w-full shrink-0 cursor-pointer touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            sheetSwipeRef.current = {
+              pointerId: event.pointerId,
+              y: event.clientY,
+            };
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerUp={(event) => {
+            const start = sheetSwipeRef.current;
+            sheetSwipeRef.current = null;
+            if (start?.pointerId !== event.pointerId) return;
+            const dy = event.clientY - start.y;
+            // 少し動いただけなら押したのと同じに扱う。それより動いたら向きで決め、click では切り替えない。
+            if (Math.abs(dy) <= SHEET_TAP_SLOP) return;
+            sheetSwipedAtRef.current = event.timeStamp;
+            if (dy <= -SHEET_SWIPE_DISTANCE) setIsSheetExpanded(true);
+            else if (dy >= SHEET_SWIPE_DISTANCE) setIsSheetExpanded(false);
+          }}
+          onPointerCancel={() => {
+            sheetSwipeRef.current = null;
+          }}
+          onClick={(event) => {
+            const swipedAt = sheetSwipedAtRef.current;
+            sheetSwipedAtRef.current = 0;
+            if (
+              swipedAt > 0 &&
+              event.timeStamp - swipedAt < SHEET_SWIPE_CLICK_WINDOW
+            )
+              return;
+            setIsSheetExpanded((expanded) => !expanded);
+          }}
         >
           <span
             aria-hidden="true"

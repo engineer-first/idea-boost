@@ -6474,6 +6474,47 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
     ).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("つまみを指で引き上げると全部見せ、引き下げると少しだけ見せる", () => {
+    mockPhoneWidth();
+    setupOwnTurn();
+    const toolbar = screen.getByTestId("private-notes-toolbar");
+    const toggle = within(toolbar).getByRole("button", {
+      name: "マイ付箋を全部見る",
+    });
+    const swipe = (fromY: number, toY: number) => {
+      fireEvent.pointerDown(toggle, {
+        pointerId: 7,
+        pointerType: "touch",
+        isPrimary: true,
+        button: 0,
+        clientX: 200,
+        clientY: fromY,
+      });
+      fireEvent.pointerMove(toggle, {
+        pointerId: 7,
+        pointerType: "touch",
+        isPrimary: true,
+        clientX: 200,
+        clientY: toY,
+      });
+      fireEvent.pointerUp(toggle, {
+        pointerId: 7,
+        pointerType: "touch",
+        isPrimary: true,
+        clientX: 200,
+        clientY: toY,
+      });
+      // 指を離した後にブラウザが送る click では、もう一度切り替えない。
+      fireEvent.click(toggle);
+    };
+    swipe(600, 540);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    swipe(540, 520);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    swipe(520, 600);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("タイマーが止まっている間は「この付箋を出す」を出さない", () => {
     mockPhoneWidth();
     setup({
