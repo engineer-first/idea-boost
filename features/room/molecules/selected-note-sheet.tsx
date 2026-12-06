@@ -10,6 +10,8 @@ export type SelectedNoteSheetProps = {
   note: { color: NoteColor; content: string };
   /** 直せるときだけ渡す。押すとキーボードの上の大きなカードで直す。 */
   onEdit?: () => void;
+  /** 2 軸マップで、マップのタップで置き先を選べる間 true（E1）。 */
+  placingOnMap?: boolean;
   onClose: () => void;
 };
 
@@ -19,13 +21,14 @@ export type SelectedNoteSheetProps = {
 export function SelectedNoteSheet({
   note,
   onEdit,
+  placingOnMap = false,
   onClose,
 }: SelectedNoteSheetProps) {
   const t = useTranslations("app.boardSheet");
   const canvas = useTranslations("app.boardCanvas");
   return (
     <BoardSheet
-      label={t("selectedNote")}
+      label={placingOnMap && !onEdit ? t("placeOnMapLabel") : t("selectedNote")}
       testId="selected-note-sheet"
       onClose={onClose}
     >
@@ -34,6 +37,11 @@ export function SelectedNoteSheet({
         content={note.content}
         placeholder={canvas("noContent")}
       />
+      {placingOnMap ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          {t("placeOnMapHint")}
+        </p>
+      ) : null}
       {onEdit ? (
         <Button
           type="button"

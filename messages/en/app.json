@@ -292,7 +292,8 @@
     "open": "open",
     "close": "close",
     "sheetToggle": "See all my notes",
-    "publish": "Put this note on the board"
+    "publish": "Put this note on the board",
+    "placeOnMapHint": "Tap a spot on the map to put the note there. You can also drag it."
   },
   "boardHelp": {
     "label": "Thinking prompts",
@@ -1409,6 +1410,7 @@
     "waitingYourTurn": "You can present when it is your turn.",
     "savingBeforeShare": "Confirming that the note text has been saved before sharing…",
     "shareOnMap": "It is your turn. Drag a sticky note onto the value and feasibility map to share it.",
+    "shareOnMapSheet": "It is your turn. Select a note and tap a spot on the map, or drag it onto the map.",
     "shareOnBoard": "It is your turn. Drag a sticky note onto the board to share it.",
     "shareOnBoardSheet": "It is your turn. Select a note and tap “Put this note on the board”, or drag it onto the board.",
     "sharedAllNotes": "When you finish explaining, select “Next person”.",
@@ -1680,6 +1682,8 @@
     "selectedNote": "Selected note",
     "edit": "Edit",
     "editLabel": "Edit note",
-    "done": "Done"
+    "done": "Done",
+    "placeOnMapLabel": "Choose where to place",
+    "placeOnMapHint": "Tap a spot on the map to move the note there. You can also drag it."
   }
 }

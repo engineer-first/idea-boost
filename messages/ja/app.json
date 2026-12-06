@@ -292,7 +292,8 @@
     "open": "開く",
     "close": "閉じる",
     "sheetToggle": "マイ付箋を全部見る",
-    "publish": "この付箋を出す"
+    "publish": "この付箋を出す",
+    "placeOnMapHint": "マップの置きたい所をタップすると出せます。指で引いても出せます。"
   },
   "boardHelp": {
     "label": "考えるヒント",
@@ -1175,6 +1176,7 @@
     "waitingYourTurn": "自分の番で発表できます",
     "savingBeforeShare": "本文の保存を確認してから共有します…",
     "shareOnMap": "あなたの番です。付箋を2軸マップへドラッグして共有できます。",
+    "shareOnMapSheet": "あなたの番です。付箋を選んで2軸マップの置きたい所をタップするか、ドラッグで共有できます。",
     "shareOnBoard": "あなたの番です。付箋をボードへドラッグして共有できます。",
     "shareOnBoardSheet": "あなたの番です。付箋を選んで「この付箋を出す」か、ボードへドラッグして共有できます。",
     "sharedAllNotes": "説明が終わったら「次の人へ」を押してください。",
@@ -1446,6 +1448,8 @@
     "selectedNote": "選んだ付箋",
     "edit": "直す",
     "editLabel": "付箋を直す",
-    "done": "完了"
+    "done": "完了",
+    "placeOnMapLabel": "置き先を選ぶ",
+    "placeOnMapHint": "マップの置きたい所をタップすると、そこへ動かします。指で引いても動かせます。"
   }
 }

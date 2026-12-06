@@ -83,6 +83,10 @@ export type PrivateNotesToolbarProps = {
   sheet?: boolean;
   /** 渡すと、選んだマイ付箋を盤面へ出すボタンをシートの下に出す。ドラッグで出す操作も残る。 */
   onPublishSelected?: (noteId: string) => void;
+  /** 渡すと、マイ付箋を選んでいる間シートの下にこの案内を出す（2 軸マップで置き先をタップする E1）。 */
+  selectedHint?: string;
+  /** 少しだけ見せる間を付箋の上端だけにして、シートを低くする（2 軸マップでマップの場所を残す）。 */
+  compactPeek?: boolean;
 };
 
 // 参照情報を避けて列が5つ入らないときも、余りを左右に分けて入力欄と同じ中心に並べる。
@@ -319,6 +323,8 @@ export function PrivateNotesToolbar({
   onDragStart,
   sheet = false,
   onPublishSelected,
+  selectedHint,
+  compactPeek = false,
 }: PrivateNotesToolbarProps) {
   const t = useTranslations("app.boardPrivateNotes");
   const isWorkspace = presentation === "workspace";
@@ -331,10 +337,9 @@ export function PrivateNotesToolbar({
     : workspaceCollapsible
       ? workspaceExpanded
       : !canCreateNote || isExpanded;
+  const isListNoteSelected = notes.some((note) => note.id === selectedNoteId);
   const publishableNoteId =
-    onPublishSelected && notes.some((note) => note.id === selectedNoteId)
-      ? selectedNoteId
-      : null;
+    onPublishSelected && isListNoteSelected ? selectedNoteId : null;
   const isWritingCollapsed = workspaceCollapsible && !displayedExpanded;
   const lastEditedNoteIdRef = useRef<string | null>(null);
   const restoredWorkspaceRef = useRef(false);
@@ -1048,7 +1053,16 @@ export function PrivateNotesToolbar({
             {composer}
           </>
         )}
-        {!isWorkspace && sharingHint ? (
+        {!isWorkspace &&
+        sharingHint &&
+        // 低く見せるシート（2 軸マップ）では、マップを収める高さを残すため、1 段だけ見せる間は
+        // 常時の案内文を出さない。注意で強調するときと全部見せるときは出す。
+        !(
+          isSheet &&
+          compactPeek &&
+          !displayedExpanded &&
+          !sharingHintEmphasized
+        ) ? (
           <p
             role="status"
             // 強調の有無で高さを変えず、ドラッグ中の一覧の位置を保つ。
@@ -1073,7 +1087,9 @@ export function PrivateNotesToolbar({
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-contain",
             // 少しだけ見せる間は付箋 1 段ぶん。全部見せるときは欄の上端（案内の下）まで広げる。
-            isSheet && !displayedExpanded && "max-h-[10.5rem]",
+            isSheet &&
+              !displayedExpanded &&
+              (compactPeek ? "max-h-[5.5rem]" : "max-h-[10.5rem]"),
             isWorkspace
               ? cn(
                   "px-3 [scrollbar-gutter:stable] md:px-5",
@@ -1257,6 +1273,17 @@ export function PrivateNotesToolbar({
             )}
           </div>
         </section>
+        {publishableNoteId === null &&
+        isSheet &&
+        selectedHint &&
+        isListNoteSelected ? (
+          <p
+            role="status"
+            className="shrink-0 border-t border-border px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm font-medium text-primary-strong"
+          >
+            {selectedHint}
+          </p>
+        ) : null}
         {publishableNoteId !== null ? (
           <div
             data-private-notes-publish=""

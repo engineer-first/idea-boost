@@ -1385,3 +1385,79 @@ describe("マイ付箋を「出す」で見えている盤面の中央へ出す�
     expect(onPrivateNotePublish).not.toHaveBeenCalled();
   });
 });
+
+describe("2 軸マップで、選んだ付箋を置き先のタップで置く（スマホ縦の E1）", () => {
+  const ownTurn = buildSharingState({
+    status: "active",
+    currentIndex: 0,
+    order: [
+      {
+        userId: "11111111-1111-4111-8111-111111111111",
+        name: "本人",
+        color: "yellow",
+      },
+    ],
+  });
+
+  it("3-2 の自分の番に、マイ付箋をタップした所を中心に置いて出す", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish } = setup({
+      phase: buildPhaseStep(2, 3),
+      privateNotes: [note],
+      sharing: ownTurn,
+      ideaMapSizeLevel: 2,
+    });
+    result.current.ideaMapPlaneRef.current = mapPlane(
+      new DOMRect(100, 100, 400, 200),
+      0.75,
+    );
+    let placed = false;
+    act(() => {
+      placed = result.current.onNotePlaceOnMap?.(note.id, 300, 200) ?? false;
+    });
+    expect(placed).toBe(true);
+    const [id, x, y] = onPrivateNotePublish.mock.calls[0];
+    expect(id).toBe(note.id);
+    expect(x).toBeCloseTo(50);
+    expect(y).toBeCloseTo(50);
+  });
+
+  it("3-2 で自分の番でなければ出さない", () => {
+    const note = buildNote({ id: "private-1", visibility: "private" });
+    const { result, onPrivateNotePublish } = setup({
+      phase: buildPhaseStep(2, 3),
+      privateNotes: [note],
+      sharing: buildSharingState({ status: "active", currentIndex: 1 }),
+      ideaMapSizeLevel: 2,
+    });
+    result.current.ideaMapPlaneRef.current = mapPlane(
+      new DOMRect(100, 100, 400, 200),
+      0.75,
+    );
+    act(() => {
+      result.current.onNotePlaceOnMap?.(note.id, 300, 200);
+    });
+    expect(onPrivateNotePublish).not.toHaveBeenCalled();
+  });
+
+  it("3-3 では共有付箋を、タップした所を中心に動かす（ドラッグと同じ移動の経路）", () => {
+    const { result, onNoteDragStart, onNoteDragEnd } = setup({
+      phase: buildPhaseStep(3, 3),
+      withSharedDrag: true,
+      sharedNotePosition: { x: 10, y: 10 },
+      ideaMapSizeLevel: 2,
+    });
+    result.current.ideaMapPlaneRef.current = mapPlane(
+      new DOMRect(100, 100, 400, 200),
+      0.75,
+    );
+    act(() => {
+      result.current.onNotePlaceOnMap?.("shared-1", 350, 200);
+    });
+    expect(onNoteDragStart).toHaveBeenCalledWith("shared-1");
+    const [id, x, y] = onNoteDragEnd.mock.calls[0];
+    expect(id).toBe("shared-1");
+    expect(x).toBeCloseTo(62.5);
+    expect(y).toBeCloseTo(50);
+  });
+});

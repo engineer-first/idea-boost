@@ -59,6 +59,7 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
 import type { Decision, Member } from "../logic/room-reducer";
@@ -733,8 +734,60 @@ export function RoomBoardView({
       ? selectedSharedNote
       : null;
   if (editCardNoteId !== null && editCardNote === null) setEditCardNoteId(null);
+
+  // スマホ縦の 2 軸マップでは、マップ全体を入れると付箋が小さく、指で狙って運びにくい。
+  // 付箋を選んでからマップの置きたい所をタップすると、そこを中心に置く（E1）。
+  // マイ付箋（3-2 の自分の番）は出し、共有付箋はドラッグと同じ移動の経路で動かす。
+  // 置く付箋は、今選んでいる付箋。マップの背景を押すと離したときに選択が外れるので、
+  // 押した時点で選んでいた付箋を押下と一緒に覚えておく。選択を外した後は置かない。
+  const usesPhoneMapPlacement =
+    isPhoneBoard &&
+    isIdeaMapViewportStep(phase) &&
+    !isVotingStep(phase) &&
+    !isResultStep(phase) &&
+    !isAdoptMode &&
+    !boardInteractionBlocked &&
+    !outcomePublished &&
+    connectionStatus === "open";
+  const canPublishPrivateNoteOnMap = canPublishNoteInTurn(
+    phase,
+    sharing,
+    currentUserId,
+  );
+  const findMapPlacementNote = (noteId: string | null) => {
+    if (!usesPhoneMapPlacement || noteId === null) return null;
+    const privateNote = canPublishPrivateNoteOnMap
+      ? interactions.privateNotes.find((note) => note.id === noteId)
+      : undefined;
+    if (privateNote) return privateNote;
+    return permissions.canMoveNote
+      ? (confirmedNotes.find(
+          (note) =>
+            note.id === noteId &&
+            note.visibility === "shared" &&
+            !note.excluded,
+        ) ?? null)
+      : null;
+  };
+  const mapPlacementSharedNote = (() => {
+    const note = findMapPlacementNote(selectedNoteId);
+    return note?.visibility === "shared" ? note : null;
+  })();
+  // 指で押した背景はカメラがパンの開始として扱い、クリックを抑える。押した位置を覚えておき、
+  // 動かさずに離したタップだけを置き先にする。
+  const mapPlacementPressRef = useRef<{
+    x: number;
+    y: number;
+    noteId: string | null;
+  } | null>(null);
+  const closeMapPlacement = () => setSelectedNoteId(null);
+  // 選んだ付箋のシートは、直せるとき（C1）か、マップの置き先を選ぶとき（E1）に出す。
   const selectedNoteSheet =
-    canEditSelectedNote && editCardNote === null ? selectedSharedNote : null;
+    editCardNote !== null
+      ? null
+      : canEditSelectedNote
+        ? selectedSharedNote
+        : mapPlacementSharedNote;
 
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
@@ -1623,6 +1676,41 @@ export function RoomBoardView({
         "input, textarea, select, [contenteditable='true'], [data-board-native-control]",
       );
     const suppressedPan = interactions.consumePanClick?.() ?? false;
+    // スマホ縦の 2 軸マップで付箋を選んでいれば、マップの背景のタップをその付箋の置き先にする（E1）。
+    // ほかの付箋のタップは、今までどおりその付箋を選ぶ。指のタップはパンの開始としてクリックを
+    // 抑えられるので、押した位置から動かさずに離したかで見分ける。
+    const placementPress = mapPlacementPressRef.current;
+    mapPlacementPressRef.current = null;
+    const mapPlacementNote = findMapPlacementNote(
+      selectedNoteId ?? placementPress?.noteId ?? null,
+    );
+    if (
+      mapPlacementNote !== null &&
+      targetElement &&
+      ideaMapPlaneRef.current?.contains(targetElement) &&
+      !targetElement.closest("[data-note-id]") &&
+      interactionTool !== "hand" &&
+      !interactions.isNoteDragging &&
+      !suppressCanvasClickRef.current &&
+      (!suppressedPan ||
+        (placementPress !== null &&
+          Math.hypot(
+            event.clientX - placementPress.x,
+            event.clientY - placementPress.y,
+          ) < DRAG_THRESHOLD_PX))
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      const placed =
+        interactions.onNotePlaceOnMap?.(
+          mapPlacementNote.id,
+          event.clientX,
+          event.clientY,
+        ) ?? false;
+      // 置けなかったとき（元に戻すの応答待ちなど）は、選んだままにしてもう一度置けるようにする。
+      setSelectedNoteId(placed ? null : mapPlacementNote.id);
+      return;
+    }
     const nativeCanvasActivation =
       targetElement?.closest("button, summary") &&
       targetElement.dataset.canvasNoteSurface !== "true";
@@ -1824,7 +1912,10 @@ export function RoomBoardView({
           continue;
         }
         const element = root.querySelector<HTMLElement>(
-          `[data-testid="${testId}"]`,
+          testId === "phase-loop-hud"
+            ? // 下中央の帯は、フォローの帯だけのとき（presenter-view-hud）も同じ場所を占める。
+              '[data-testid="phase-loop-hud"], [data-testid="presenter-view-hud"]'
+            : `[data-testid="${testId}"]`,
         );
         root.style.setProperty(
           property,
@@ -2387,6 +2478,13 @@ export function RoomBoardView({
         onPointerDownCapture={(event) => {
           // 次の押下が届いたら、待っていた離す合図はもう届かない。
           releaseWait.giveUpNow();
+          // 2 本目の指（ピンチなど）の押下では、1 本目の押下を上書きしない。
+          if (event.isPrimary !== false)
+            mapPlacementPressRef.current =
+              event.target instanceof Node &&
+              ideaMapPlaneRef.current?.contains(event.target)
+                ? { x: event.clientX, y: event.clientY, noteId: selectedNoteId }
+                : null;
           const element = event.target instanceof Element ? event.target : null;
           const target =
             element?.closest<HTMLElement>("button") ??
@@ -3143,8 +3241,13 @@ export function RoomBoardView({
               content:
                 draftValue?.(selectedNoteSheet.id) ?? selectedNoteSheet.content,
             }}
-            onEdit={() => setEditCardNoteId(selectedNoteSheet.id)}
-            onClose={() => setSelectedNoteId(null)}
+            onEdit={
+              canEditSelectedNote
+                ? () => setEditCardNoteId(selectedNoteSheet.id)
+                : undefined
+            }
+            placingOnMap={mapPlacementSharedNote?.id === selectedNoteSheet.id}
+            onClose={closeMapPlacement}
           />
         ) : null}
         {editCardNote !== null ? (
