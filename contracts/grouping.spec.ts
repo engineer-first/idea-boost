@@ -211,3 +211,77 @@ describe("calculateRenderGroups - 合体時の単一上書き描画", () => {
     expect(combined.id).toContain("combined-");
   });
 });
+
+describe("reorganizeGroups - 付けた名前は、元のメンバーが多く残るまとまりに残す", () => {
+  // x を 220 ずつずらすと、隣どうしの隙間 20px で同じまとまりになる。
+  const at = (id: string, column: number, row = 0) =>
+    buildNote({ id, x: column * 220, y: row * 1000 });
+
+  it("名前付きグループの 1 枚を、名前の無いまとまりへ動かしても、行き先にその名前を付けない", () => {
+    // g1-c を名前の無いまとまり（free-a・free-b）の隣へ動かした。
+    const notes = [
+      at("g1-a", 0),
+      at("g1-b", 1),
+      at("free-a", 0, 1),
+      at("free-b", 1, 1),
+      at("g1-c", 2, 1),
+    ];
+    const updated = reorganizeGroups(notes, [
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b", "g1-c"] },
+    ]);
+    expect(updated).toEqual([
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b"] },
+    ]);
+  });
+
+  it("2 枚の名前付きグループの 1 枚を動かすと、そのグループは消え、行き先にその名前を付けない", () => {
+    const notes = [
+      at("g1-a", 0),
+      at("free-a", 0, 1),
+      at("free-b", 1, 1),
+      at("g1-b", 2, 1),
+    ];
+    const updated = reorganizeGroups(notes, [
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b"] },
+    ]);
+    expect(updated).toEqual([]);
+  });
+
+  it("名前付きグループの 1 枚を、別の名前付きグループへ動かすと、行き先のメンバーになり名前は変わらない", () => {
+    const notes = [
+      at("g1-a", 0),
+      at("g1-b", 1),
+      at("g2-a", 0, 1),
+      at("g2-b", 1, 1),
+      at("g1-c", 2, 1),
+    ];
+    const updated = reorganizeGroups(notes, [
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b", "g1-c"] },
+      { id: "g2", name: "朝の悩み", noteIds: ["g2-a", "g2-b"] },
+    ]);
+    expect(updated).toEqual([
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b"] },
+      { id: "g2", name: "朝の悩み", noteIds: ["g2-a", "g2-b", "g1-c"] },
+    ]);
+  });
+
+  it("名前付きグループが 2 つに分かれたら、名前は多いほうに残し、同じ名前を 2 つ作らない", () => {
+    const notes = [
+      at("g1-a", 0),
+      at("g1-b", 1),
+      at("g1-c", 2),
+      at("g1-d", 0, 1),
+      at("g1-e", 1, 1),
+    ];
+    const updated = reorganizeGroups(notes, [
+      {
+        id: "g1",
+        name: "通知の悩み",
+        noteIds: ["g1-a", "g1-b", "g1-c", "g1-d", "g1-e"],
+      },
+    ]);
+    expect(updated).toEqual([
+      { id: "g1", name: "通知の悩み", noteIds: ["g1-a", "g1-b", "g1-c"] },
+    ]);
+  });
+});
