@@ -114,6 +114,11 @@
       "matchDepTypes": ["tools", "engines"]
     },
     {
+      "description": "next 16.5.0 は OpenNext（@opennextjs/cloudflare 1.20.19）上で、すべてのページが `Dynamic require of /.next/server/functions-config-manifest.json is not supported` で500になり、必須チェックの smoke が develop で赤くなった（#1741 を戻した）。OpenNext が 16.5 に対応した版を入れて smoke が緑になったら、このルールを外す",
+      "matchPackageNames": ["next"],
+      "allowedVersions": "!/^16\\.5\\./"
+    },
+    {
       "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、まとめPRに混ぜず自動マージもしない。ループがdocs/development/dependencies.mdの限定overrideの条件で確かめてマージするか、ルールで止める",
       "matchDepTypes": ["overrides"],
       "automerge": false
