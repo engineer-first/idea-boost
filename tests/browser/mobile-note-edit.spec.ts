@@ -131,6 +131,14 @@ describe.skipIf(!includeMobile).each([
     );
     await sheet.getByRole("button", { name: "閉じる" }).tap();
     expect(await sheet.count()).toBe(0);
+    // 閉じたら、直した付箋へフォーカスを戻す（キーボード・読み上げで続けられる）。
+    await expect
+      .poll(() =>
+        page
+          .locator(`[data-testid='note-card'][data-note-id='${note.id}']`)
+          .evaluate((card) => card.contains(document.activeElement)),
+      )
+      .toBe(true);
   });
 
   test("指で引けば今までどおり付箋を動かせる", async () => {
