@@ -198,6 +198,12 @@ describe("Renovateの更新方針 (#395)", () => {
         resolve(devDep("vitest", type)).groupName,
       );
     }
+    // 週1回のlockfileメンテナンスは範囲内の版を上げて自動マージするので、範囲指定のままだと
+    // OpenNextの単独PRが出ずにループが確かめる機会が消える。版を固定してRenovateのPRに任せる。
+    const pkg = JSON.parse(read("package.json"));
+    expect(pkg.devDependencies["@opennextjs/cloudflare"]).toMatch(
+      /^\d+\.\d+\.\d+$/,
+    );
   });
 
   it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {

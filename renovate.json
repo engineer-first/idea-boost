@@ -119,7 +119,7 @@
       "allowedVersions": "!/^16\\.5\\./"
     },
     {
-      "description": "next 16.5 を止めている間（上のルール）、OpenNext の更新はまとめPRから外して自動マージしない。届いた更新PRを build ループが拾い、その版で next 16.5 の smoke が緑になるかを確かめ、緑なら同じPRで止めるルールとこのルールを外して next も上げる（docs/development/dependencies.md の「止めたルールを外す」、#1744）",
+      "description": "next 16.5 を止めている間（上のルール）、OpenNext の更新はまとめPRから外して自動マージしない。週1回のlockfileメンテナンスが先に上げないよう、package.json では版を固定する。届いた更新PRを build ループが拾い、その版で next 16.5 の smoke が緑になるかを確かめ、緑なら同じPRで止めるルールとこのルールを外して next も上げる（docs/development/dependencies.md の「止めたルールを外す」、#1744）",
       "matchPackageNames": ["@opennextjs/cloudflare"],
       "groupName": "opennext",
       "automerge": false
