@@ -665,10 +665,19 @@ export function RoomBoardHeader({
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     observer?.observe(header);
-    const bar = header.querySelector<HTMLElement>(
+    // 案内の幅は、文字が遅れて届くと案内だけが広がる。案内とマイ付箋の欄の大きさが変わったときも
+    // 置き直さないと、広がった案内が欄に重なったまま残る。
+    for (const selector of [
       '[data-testid="board-step-bar"]',
-    );
-    if (bar) observer?.observe(bar);
+      '[data-testid="sharing-current-presenter"]',
+    ]) {
+      const element = header.querySelector<HTMLElement>(selector);
+      if (element) observer?.observe(element);
+    }
+    const dock = header
+      .closest<HTMLElement>('[data-testid="room-board-view-root"]')
+      ?.querySelector<HTMLElement>('[data-testid="private-notes-dock"]');
+    if (dock) observer?.observe(dock);
     return () => {
       observer?.disconnect();
       header.style.removeProperty("--board-sharing-announcement-center");
