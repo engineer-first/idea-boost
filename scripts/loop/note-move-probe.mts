@@ -20,6 +20,7 @@ import {
   compareWithBaseline,
   type NoteMoveBaseline,
 } from "./note-move-baseline.mts";
+import { dragTowardCenter } from "./note-move-drag.mts";
 import {
   canvasBackgroundAt,
   draggableNoteIds,
@@ -260,6 +261,20 @@ async function world(
   const position: { x: number; y: number; scale: number } | null =
     await card.evaluate(noteWorldPosition);
   return position;
+}
+
+async function mapDragStep(
+  member: Member,
+  id: string,
+  step: { dx: number; dy: number },
+): Promise<{ dx: number; dy: number }> {
+  const note = await box(member, id);
+  if (!note) return step;
+  const plane = await member.page
+    .locator('[data-testid="idea-value-feasibility-map-plane"]')
+    .first()
+    .boundingBox();
+  return dragTowardCenter(note, plane, step);
 }
 
 // 画面の中央寄りにあり、ほかの付箋やHUDに隠れていない共有付箋を選ぶ。
@@ -1466,10 +1481,15 @@ const scenarios: Scenario[] = [
         const a = shared[(2 * i) % shared.length];
         const b = shared[(2 * i + 1) % shared.length];
         if (!a || !b || a === b) continue;
+        // 端の近くの付箋を外へ動かすと、マップの端で止まる（仕様）。中央へ向けて動かす。
+        const [stepA, stepB] = await Promise.all([
+          mapDragStep(actor, a, { dx: 30, dy: 20 }),
+          mapDragStep(peer, b, { dx: -30, dy: 20 }),
+        ]);
         const since = Date.now();
         const [dragA, dragB] = await Promise.all([
-          dragNote(actor, a, { dx: 30, dy: 20, holdMs: 120 }),
-          dragNote(peer, b, { dx: -30, dy: 20, holdMs: 120 }),
+          dragNote(actor, a, { ...stepA, holdMs: 120 }),
+          dragNote(peer, b, { ...stepB, holdMs: 120 }),
         ]);
         await settle([actor, peer], since);
         record(
