@@ -38,9 +38,26 @@ async function findNote(): Promise<Target | null> {
     for (const card of document.querySelectorAll<HTMLElement>(
       "[data-testid='note-card'][data-note-id]",
     )) {
-      // 自分のシールがまだ無い付箋を選ぶ（あれば、タップは外す操作になる）。
+      // 自分のシールがまだ無く、ほかの付箋と重ならない付箋を選ぶ
+      // （シールがあればタップは外す操作になり、重なりがあれば隣の付箋に当たる）。
       if (card.querySelector("[data-vote-sticker-id]")) continue;
       const r = card.getBoundingClientRect();
+      const cards = document.querySelectorAll<HTMLElement>(
+        "[data-testid='note-card'][data-note-id]",
+      );
+      if (
+        [...cards].some((other) => {
+          if (other === card) return false;
+          const o = other.getBoundingClientRect();
+          return (
+            o.left < r.right &&
+            r.left < o.right &&
+            o.top < r.bottom &&
+            r.top < o.bottom
+          );
+        })
+      )
+        continue;
       for (const [fx, fy] of [
         [0.5, 0.4],
         [0.3, 0.3],
@@ -140,5 +157,7 @@ describe.skipIf(!includeMobile).each([
       card.y + card.height * 0.75,
     );
     await expect.poll(() => stickers.count()).toBe(start);
+    // 外した所に貼る見本を残さない。
+    expect(await page.getByTestId("vote-stamp-cursor").count()).toBe(0);
   });
 });

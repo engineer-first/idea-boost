@@ -1639,6 +1639,8 @@ export function RoomBoardView({
       event.preventDefault();
       event.stopPropagation();
       onNoteVoteRemove(noteId, selectedVoteKind);
+      // 指で押した所に貼る見本を残すと、外したのにまだ貼ってあるように見える。
+      setVoteStampPointer(null);
       return;
     }
     const rect = note.getBoundingClientRect();
