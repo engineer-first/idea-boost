@@ -1039,6 +1039,39 @@ export const DecideOnPhone: Story = {
   },
 };
 
+// スマホ縦で共有の付箋をタップで選び、下のシートの「直す」から大きなカードで直す（C1）。
+// 「完了」で直した本文を盤面の付箋へ戻す。
+export const EditNoteOnPhone: Story = {
+  render: function EditNoteOnPhoneRender(args) {
+    const [notes, setNotes] = useState(args.notes);
+    const help = useBoardHelp(args.phase);
+    return (
+      <RoomBoardView
+        {...args}
+        help={help}
+        notes={notes}
+        interactions={{ ...args.interactions, notes }}
+        onNoteContentChange={(noteId, content) => {
+          args.onNoteContentChange(noteId, content);
+          setNotes((current) =>
+            current.map((note) =>
+              note.id === noteId ? { ...note, content } : note,
+            ),
+          );
+        }}
+      />
+    );
+  },
+  args: {
+    phase: STEP_1_2,
+    notes: buildNotes(3).map((note, index) => ({
+      ...note,
+      x: 40 + (index % 2) * 240,
+      y: 160 + Math.floor(index / 2) * 220,
+    })),
+  },
+};
+
 export const FitUnavailable: Story = {
   decorators: [
     (Story) => (

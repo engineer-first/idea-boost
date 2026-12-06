@@ -6306,3 +6306,85 @@ describe("離す合図より先に、捕捉を失ってボタンが離れた移�
     expect(interactions.onNoteDragStart).toHaveBeenCalledOnce();
   });
 });
+
+describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大きなカード）", () => {
+  it("共有の付箋をタップで選ぶと下のシートに「直す」が出て、大きなカードで直して閉じると保存する", () => {
+    mockPhoneWidth();
+    const onNoteContentChange = vi.fn();
+    const onDraftChange = vi.fn();
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      onNoteContentChange,
+      onDraftChange,
+    });
+    clickNote(screen.getByTestId("note-card"));
+    const sheet = screen.getByRole("dialog", { name: "選んだ付箋" });
+    expect(within(sheet).getByTestId("board-sheet-note")).toHaveTextContent(
+      "元の本文",
+    );
+    fireEvent.click(within(sheet).getByRole("button", { name: "直す" }));
+
+    const editor = screen.getByRole("textbox", { name: "付箋を直す" });
+    expect(editor).toHaveValue("元の本文");
+    expect(editor).toHaveFocus();
+    fireEvent.change(editor, { target: { value: "直した本文" } });
+    expect(onDraftChange).toHaveBeenLastCalledWith("note-1", "直した本文");
+    fireEvent.click(screen.getByRole("button", { name: "完了" }));
+    expect(onNoteContentChange).toHaveBeenCalledWith("note-1", "直した本文");
+    expect(
+      screen.queryByRole("textbox", { name: "付箋を直す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("直せないステップ（投票）では選んでも「直す」を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(4),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+    });
+    clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.queryByRole("button", { name: "直す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("広い幅では選んでも下のシートを出さない", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+    });
+    clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.queryByRole("dialog", { name: "選んだ付箋" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("選んだ付箋をもう一度タップしても、盤面の小さな入力欄は開かない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+    });
+    const card = screen.getByTestId("note-card");
+    clickNote(card);
+    clickNote(card);
+    expect(card).not.toHaveAttribute("data-editing");
+    expect(
+      screen.getByRole("dialog", { name: "選んだ付箋" }),
+    ).toBeInTheDocument();
+  });
+
+  it("タイマーが止まっている間は選んでも「直す」を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      timer: { status: "paused", remainingMs: 30_000, durationMs: 60_000 },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.queryByRole("button", { name: "直す" }),
+    ).not.toBeInTheDocument();
+  });
+});
