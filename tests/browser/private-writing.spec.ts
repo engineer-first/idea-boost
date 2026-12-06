@@ -7,7 +7,7 @@ import {
   expect,
   test,
 } from "vitest";
-import { stepGuideOpener } from "./step-guide-opener";
+import { openStepGuide, stepGuideOpener } from "./step-guide-opener";
 import { byViewport, includeMobile, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
@@ -225,7 +225,7 @@ test.each(widths(1440, 1280, 390))(
     const guide = stepGuideOpener(page, width);
     await guide.waitFor();
 
-    await guide.click();
+    await openStepGuide(page, width);
 
     await page
       .getByRole("dialog", { name: "最近あった困ったことを付箋に書き出そう。" })
@@ -322,7 +322,7 @@ test.each(widths(390, 1280))(
       .getByTestId("private-notes-toolbar")
       .getByRole("textbox", { name: "付箋を書く" });
     await composer.click({ trial: true });
-    await guide.click();
+    await openStepGuide(page, width);
     await page.getByRole("dialog", { name: firstSlide }).waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });

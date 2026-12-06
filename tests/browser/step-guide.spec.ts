@@ -1,6 +1,10 @@
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { flowOpener, stepGuideOpener } from "./step-guide-opener";
+import {
+  flowOpener,
+  openStepGuide,
+  stepGuideOpener,
+} from "./step-guide-opener";
 import { checksWidth, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
@@ -50,7 +54,7 @@ test.each(
       expect(await page.getByRole("dialog").count()).toBe(0);
       const canvas = page.getByTestId("board-canvas");
       const camera = await canvas.getAttribute("style");
-      await guide.click();
+      await openStepGuide(page, width);
       const dialog = page.getByRole("dialog");
       await dialog.waitFor();
       const slideCount = phase === 1 && step === 1 ? 3 : 2;
@@ -80,10 +84,10 @@ test.each(
       }
       await dialog.waitFor({ state: "hidden" });
       expect(await canvas.getAttribute("style")).toBe(camera);
-      await guide.click();
+      await openStepGuide(page, width);
       await dialog.getByRole("button", { name: "閉じる" }).click();
       await dialog.waitFor({ state: "hidden" });
-      await guide.click();
+      await openStepGuide(page, width);
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       await flowOpener(page, width).click();

@@ -1690,5 +1690,11 @@
     "moveToGroupHint": "Moves the note next to the group you choose. You can also drag it.",
     "movedToGroup": "Moved to “{name}”",
     "moveToGroupFailed": "There is no free space nearby. Drag the note to move it."
+  },
+  "boardHint": {
+    "open": "Hints and how to proceed",
+    "title": "Hint",
+    "guide": "See how to proceed",
+    "empty": "If you get stuck, check how to proceed."
   }
 }

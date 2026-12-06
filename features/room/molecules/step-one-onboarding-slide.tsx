@@ -29,6 +29,8 @@ import styles from "./step-one-onboarding-slide.module.css";
 
 export type StepGuideController = {
   open: (from?: HTMLElement | null) => void;
+  /** このステップに開ける案内があるか（無ければ open しても何も出ない）。 */
+  hasGuide: () => boolean;
 };
 
 export type StepOneOnboardingSlideProps = {
@@ -430,6 +432,7 @@ export function StepOneOnboardingSlide({
 
   useImperativeHandle(controllerRef, () => ({
     open: (from) => openGuide(from ?? alternateTriggerRef?.current ?? null),
+    hasGuide: () => isReady && slides.length > 0,
   }));
 
   // 開いた部品へ戻す。開いている間に画面幅が変わってその部品が隠れたときや、

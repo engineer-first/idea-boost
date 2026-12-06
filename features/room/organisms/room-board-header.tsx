@@ -82,6 +82,7 @@ import {
   useWideBoard,
 } from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
+import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   NextStepButton,
   type NextStepWaiting,
@@ -103,6 +104,8 @@ const NO_STEP_MINUTES: StepMinutesMap = {};
 
 export type RoomBoardHeaderProps = {
   children?: ReactNode;
+  /** 先生のヒント。スマホ縦では吹き出しでなく、現在地の右のボタンからシートで出す。 */
+  characterMessage?: string | null;
   hasMoveHistory?: boolean;
   onOpenFeedback?: (returnFocusTo: HTMLButtonElement | null) => void;
   hmwDecidedIssue: string | null;
@@ -169,6 +172,7 @@ export type RoomBoardHeaderProps = {
 
 export function RoomBoardHeader({
   children,
+  characterMessage,
   hasMoveHistory = false,
   onOpenFeedback,
   hmwDecidedIssue,
@@ -502,6 +506,7 @@ export function RoomBoardHeader({
   ]);
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
+  const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
   const handleInitialOnboardingReady = useCallback(
     () => handleGuidePhaseReady("1-1"),
     [handleGuidePhaseReady],
@@ -524,6 +529,22 @@ export function RoomBoardHeader({
   // 交代の瞬間だけでなく発表中ずっと出し、誰の番かをボードを見たまま分かるようにする。
   const isWideBoard = useWideBoard();
   const isPhoneBoard = usePhoneBoard();
+  // スマホ縦では、先生の吹き出しと「進め方」を現在地の右の小さなボタンにまとめる（A1）。
+  const usesPhoneHint = isPhoneBoard && phase.kind === "step";
+  const stepGuide = (
+    <StepOneOnboardingSlide
+      controllerRef={stepGuideRef}
+      alternateTriggerRef={
+        usesPhoneHint ? phoneHintButtonRef : trailGuideTriggerRef
+      }
+      phaseKey={
+        phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"
+      }
+      userId={currentUserId}
+      isReady={!isDisconnected}
+      onReady={handleInitialOnboardingReady}
+    />
+  );
   const showsNextStep =
     phase.kind === "step" &&
     !(isResultStep(phase) && isFinalStep) &&
@@ -757,18 +778,23 @@ export function RoomBoardHeader({
               roomNameLoading={!roomNameLoaded}
               locationOnNarrowOnly={phase.kind === "step"}
               guideControl={
-                <StepOneOnboardingSlide
-                  controllerRef={stepGuideRef}
-                  alternateTriggerRef={trailGuideTriggerRef}
-                  phaseKey={
-                    phase.kind === "step"
-                      ? `${phase.phase}-${phase.step}`
-                      : "lobby"
-                  }
-                  userId={currentUserId}
-                  isReady={!isDisconnected}
-                  onReady={handleInitialOnboardingReady}
-                />
+                usesPhoneHint ? (
+                  <>
+                    {/* スマホ縦では「進め方」をヒントのシートから開く。案内そのもの（自動で開く
+                        判定と画面）は置いたまま、ボタンだけ隠す。 */}
+                    <span className="contents [&_[data-testid=step-one-onboarding-trigger]]:hidden">
+                      {stepGuide}
+                    </span>
+                    <BoardHintButton
+                      message={characterMessage ?? null}
+                      buttonRef={phoneHintButtonRef}
+                      hasGuide={() => stepGuideRef.current?.hasGuide() ?? false}
+                      onOpenGuide={(from) => stepGuideRef.current?.open(from)}
+                    />
+                  </>
+                ) : (
+                  stepGuide
+                )
               }
             />
           </div>
@@ -864,7 +890,7 @@ export function RoomBoardHeader({
           className={`pointer-events-none flex min-w-0 flex-col items-end gap-2 max-[900px]:max-w-[426px] max-[639px]:order-first max-[639px]:w-full ${isCurrentVotingStep || isResultStep(phase) ? "max-[900px]:pb-6" : ""}`}
         >
           <fieldset
-            className={`board-hud pointer-events-auto relative flex ${canCompleteSharing ? "min-h-14 flex-wrap" : "h-14"} min-w-0 max-w-full shrink-0 items-center justify-end gap-1 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[900px]:h-auto max-[900px]:max-w-[426px] max-[900px]:flex-wrap max-[639px]:order-first max-[639px]:w-full max-[639px]:justify-start max-[639px]:gap-0 max-[639px]:p-1 max-[639px]:[&>button]:px-2`}
+            className={`board-hud pointer-events-auto relative flex ${canCompleteSharing ? "min-h-14 flex-wrap" : "h-14"} min-w-0 max-w-full shrink-0 items-center justify-end gap-1 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[900px]:h-auto max-[900px]:max-w-[426px] max-[900px]:flex-wrap max-[639px]:order-first max-[639px]:w-full max-[639px]:flex-nowrap max-[639px]:justify-start max-[639px]:gap-0 max-[639px]:p-1 max-[639px]:[&>button]:px-2`}
             aria-label={t("roomControls")}
             data-testid="board-control-hud"
             data-board-fit-edge="top"
