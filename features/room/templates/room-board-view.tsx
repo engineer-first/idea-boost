@@ -93,6 +93,7 @@ import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
+import { MapNoteListButton } from "../molecules/map-note-list-sheet";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
@@ -1274,11 +1275,26 @@ export function RoomBoardView({
         }
       />
     ) : null;
+  // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに選べるよう、一覧から選べる（E1）。
+  const mapNoteListControl =
+    usesPhoneMapPlacement &&
+    isPhaseStep(phase, 3, 3) &&
+    permissions.canMoveNote ? (
+      <MapNoteListButton
+        notes={confirmedNotes.filter(
+          (note) => note.visibility === "shared" && !note.excluded,
+        )}
+        onSelect={setSelectedNoteId}
+      />
+    ) : null;
   const progressBarControls =
-    restartWritingControl !== null || autoGroupControl !== null ? (
+    restartWritingControl !== null ||
+    autoGroupControl !== null ||
+    mapNoteListControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
+        {mapNoteListControl}
         {restartWritingControl}
         {autoGroupControl}
       </div>

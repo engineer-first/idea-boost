@@ -176,4 +176,42 @@ describe.skipIf(!includeMobile).each([
       .poll(async () => (await mapPosition(noteId))?.x ?? 0)
       .toBeGreaterThan((tapped?.x ?? 0) + 20);
   });
+  test("3-3 は、付箋を一覧から選んでも置き先をタップして動かせる", async () => {
+    await open(width, height, "idea-map-only");
+    const noteId = "map-workspace-placed";
+    const start = await mapPosition(noteId);
+    const opener = page.getByRole("button", { name: "付箋を一覧から選ぶ" });
+    expect((await opener.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+    await opener.tap();
+    const list = page.getByRole("dialog", { name: "付箋を選ぶ" });
+    await list.waitFor();
+    const content = await page
+      .getByTestId(`idea-value-feasibility-map-note-${noteId}`)
+      .getByRole("textbox")
+      .inputValue();
+    const item = list.getByRole("button", { name: content, exact: true });
+    // 一覧の付箋は指で押せる大きさで、画面の中に収まる。
+    const itemBox = await item.boundingBox();
+    expect(itemBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((itemBox?.y ?? 0) + (itemBox?.height ?? 0)).toBeLessThanOrEqual(
+      height,
+    );
+    await page.screenshot({ path: `${output}/${width}-3-3-list.png` });
+    await item.tap();
+
+    const sheet = page.getByRole("dialog", { name: "置き先を選ぶ" });
+    await sheet.waitFor();
+    expect(await list.count()).toBe(0);
+    const plane = await box("idea-value-feasibility-map-plane");
+    await page.touchscreen.tap(
+      plane.x + plane.width * 0.25,
+      plane.y + plane.height * 0.75,
+    );
+    await expect.poll(() => sheet.count()).toBe(0);
+    const tapped = await mapPosition(noteId);
+    expect(tapped?.x ?? 100).toBeLessThan(start?.x ?? 0);
+    expect(tapped?.y ?? 100).toBeLessThan(start?.y ?? 0);
+  });
 });
