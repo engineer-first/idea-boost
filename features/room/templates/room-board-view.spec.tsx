@@ -6338,6 +6338,26 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     ).not.toBeInTheDocument();
   });
 
+  it("直して完了した後にシートを閉じると、直した付箋へフォーカスを戻す", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+    });
+    const card = screen.getByTestId("note-card");
+    clickNote(card);
+    fireEvent.click(screen.getByRole("button", { name: "直す" }));
+    fireEvent.click(screen.getByRole("button", { name: "完了" }));
+    const sheet = screen.getByRole("dialog", { name: "選んだ付箋" });
+    expect(sheet).toHaveFocus();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "閉じる" }));
+    expect(
+      screen.queryByRole("dialog", { name: "選んだ付箋" }),
+    ).not.toBeInTheDocument();
+    expect(card.contains(document.activeElement)).toBe(true);
+  });
+
   it("直せないステップ（投票）では選んでも「直す」を出さない", () => {
     mockPhoneWidth();
     setup({

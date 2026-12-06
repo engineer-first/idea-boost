@@ -3320,6 +3320,17 @@ export function RoomBoardView({
                 : undefined
             }
             onClose={closeMapPlacement}
+            // 大きなカードで直した後は開く前の場所が消えているので、選んだ付箋へ戻す。
+            returnFocusTo={() =>
+              Array.from(
+                boardRootRef.current?.querySelectorAll<HTMLElement>(
+                  "[data-testid='note-card'][data-note-id]",
+                ) ?? [],
+              )
+                .find((card) => card.dataset.noteId === selectedNoteSheet.id)
+                ?.querySelector<HTMLElement>("[data-canvas-note-surface]") ??
+              null
+            }
           />
         ) : null}
         {editCardNote !== null ? (

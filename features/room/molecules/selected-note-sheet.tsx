@@ -19,6 +19,8 @@ export type SelectedNoteSheetProps = {
   /** グループへ移動した結果（動かした先、または置けなかったこと）。 */
   groupMoveResult?: { kind: "moved"; name: string } | { kind: "failed" };
   onClose: () => void;
+  /** 開く前の場所が無いときに、閉じたらフォーカスを戻す先（選んだ付箋）。 */
+  returnFocusTo?: () => HTMLElement | null;
 };
 
 // 名前の無いグループは、最初の付箋の本文の書き出しで示す。
@@ -35,6 +37,7 @@ export function SelectedNoteSheet({
   onMoveToGroup,
   groupMoveResult,
   onClose,
+  returnFocusTo,
 }: SelectedNoteSheetProps) {
   const groupHintId = useId();
   const t = useTranslations("app.boardSheet");
@@ -44,6 +47,7 @@ export function SelectedNoteSheet({
       label={placingOnMap && !onEdit ? t("placeOnMapLabel") : t("selectedNote")}
       testId="selected-note-sheet"
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <BoardSheetNote
         color={note.color}

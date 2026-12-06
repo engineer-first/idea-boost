@@ -14,6 +14,10 @@ export type BoardSheetProps = {
   onClose: () => void;
   children: ReactNode;
   testId?: string;
+  /**
+   * 開く前の場所が無い（大きなカードで直した後に開き直したなど）ときに、閉じたらフォーカスを戻す先。
+   */
+  returnFocusTo?: () => HTMLElement | null;
 };
 
 // スマホ縦で、タップで選んだ付箋の操作を出す下のシート。
@@ -27,14 +31,18 @@ export function BoardSheet({
   onClose,
   children,
   testId = "board-sheet",
+  returnFocusTo,
 }: BoardSheetProps) {
   const t = useTranslations("app.boardSheet");
   const sheetRef = useRef<HTMLElement>(null);
+  const returnFocusToRef = useRef(returnFocusTo);
+  returnFocusToRef.current = returnFocusTo;
   // 開いたらシートへフォーカスを移し、読み上げとキーボードで続けて操作できるようにする。
-  // 閉じたら開く前の場所（押した付箋など）へ戻す。その場所が消えていれば戻さない。
+  // 閉じたら開く前の場所（押した付箋など）へ戻す。開く前の場所が無ければ returnFocusTo の先へ戻す。
   useEffect(() => {
     const opener =
-      document.activeElement instanceof HTMLElement
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
         ? document.activeElement
         : null;
     sheetRef.current?.focus({ preventScroll: true });
@@ -45,8 +53,11 @@ export function BoardSheet({
         active === null ||
         active === document.body ||
         sheet?.contains(active) === true;
-      if (focusWasInSheet && opener?.isConnected)
-        opener.focus({ preventScroll: true });
+      if (!focusWasInSheet) return;
+      const target = opener?.isConnected
+        ? opener
+        : (returnFocusToRef.current?.() ?? null);
+      target?.focus({ preventScroll: true });
     };
   }, []);
   return createPortal(
