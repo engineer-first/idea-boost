@@ -22,7 +22,7 @@ import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
-import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import {
   getBoardFitInsets,
@@ -1021,7 +1021,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
   );
 
   it("スマホ縦では投票中にシールを選んでいなくても付箋を掴んで動かせない", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const { props } = setup({
       phase: buildPhaseStep(3, 2),
       notes: [buildNote()],
@@ -1056,7 +1056,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
   });
 
   it("スマホ縦では選んだシールを自分が貼った付箋にもう一度タップすると1票外す", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const note = buildNote({
       dotVotes: {
         subjective: { ownCount: 0, votedByMe: false },
@@ -1412,23 +1412,9 @@ describe("マイ付箋の追加ショートカット", () => {
   });
 });
 
-// スマホ縦の幅（640 未満）だけを当てる。ほかの幅の問い合わせは外れにする。
-function usePhoneWidth(): void {
-  const original = window.matchMedia;
-  window.matchMedia = ((query: string) => ({
-    matches: query === PHONE_BOARD_QUERY,
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
-  onTestFinished(() => {
-    window.matchMedia = original;
-  });
-}
-
 describe("スマホ縦の決定ステップ（下のシートで決める）", () => {
   it("候補をタップすると、決めずに本文と票数のシートを開き、「これに決める」で決める", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const onNoteDecide = vi.fn();
     setup({
       phase: buildPhaseStep(5),
@@ -1465,7 +1451,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
   });
 
   it("シートを閉じると決めずに候補を選び直せる", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const onNoteDecide = vi.fn();
     setup({
       phase: buildPhaseStep(5),
@@ -1495,7 +1481,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
   });
 
   it("接続が切れるとシートを閉じ、決めない", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const onNoteDecide = vi.fn();
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
@@ -1516,7 +1502,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
   });
 
   it("シートで読んでいる間は、候補からフォーカスが外れても注目を候補のまま保ち、閉じると外す", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const onAdoptionFocusChange = vi.fn();
     setup({
       phase: buildPhaseStep(5),
@@ -1542,7 +1528,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
   });
 
   it("開いていた候補が除外されたらシートを閉じ、戻されても勝手に開き直さない", () => {
-    usePhoneWidth();
+    mockPhoneWidth();
     const note = buildNote({ id: "note-1", content: "候補A" });
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),

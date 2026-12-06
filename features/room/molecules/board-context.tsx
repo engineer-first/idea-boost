@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 import {
@@ -14,8 +14,10 @@ import type { Carryover } from "@/contracts/room-protocol";
 import { DotVoteSticker } from "@/features/dot-vote";
 import { StickyNote } from "@/features/notes";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import { usePhoneBoard } from "../logic/use-wide-board";
 import styles from "./board-context.module.css";
 import { BoardLocation } from "./board-location";
+import { BoardSheet } from "./board-sheet";
 
 export type BoardContextProps = {
   initialDisclosureId?: "hmw" | "issue" | null;
@@ -77,6 +79,22 @@ export function BoardContext({
   }
   const openDisclosureId =
     openState.phaseKey === phaseKey ? openState.id : initialId;
+  // スマホ縦では決定事項を小さな札だけにし、押すと下のシートで全文を読む（A1）。
+  // 盤面の上に本文のカードを広げず、付箋の場所を残す。
+  const isPhoneBoard = usePhoneBoard();
+  // 開いたシートはステップが変わるか広い幅になったら閉じ、狭い幅へ戻っても勝手に開き直さない。
+  const [sheetState, setSheetState] = useState<{
+    phaseKey: string;
+    id: string;
+  } | null>(null);
+  if (
+    sheetState !== null &&
+    (sheetState.phaseKey !== phaseKey || !isPhoneBoard)
+  ) {
+    setSheetState(null);
+  }
+  const sheetDisclosureId =
+    isPhoneBoard && sheetState?.phaseKey === phaseKey ? sheetState.id : null;
   const id = useId();
   const disclosures = [
     {
@@ -127,12 +145,15 @@ export function BoardContext({
       ) : null}
       {disclosures.length > 0 ? (
         <div
-          className={`${styles.references} board-hud pointer-events-auto pt-2 ${usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2"}`}
+          className={`${styles.references} board-hud pointer-events-auto pt-2 ${isPhoneBoard ? "flex w-[200px] flex-wrap gap-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2"}`}
           data-layout={usesIdeaMapViewport ? "map-workspace" : "stacked"}
           data-testid="board-context-references"
         >
           {disclosures.map((disclosure) => {
-            const isOpen = openDisclosureId === disclosure.id;
+            // スマホ縦では、開いているのは下のシートだけ。広い幅の既定の展開は使わない。
+            const isOpen = isPhoneBoard
+              ? sheetDisclosureId === disclosure.id
+              : openDisclosureId === disclosure.id;
             const triggerId = `${id}-${disclosure.id}-trigger`;
             const contentId = `${id}-${disclosure.id}-content`;
             const note = (
@@ -189,16 +210,19 @@ export function BoardContext({
                 type="button"
                 aria-label={usesIdeaMapViewport ? disclosure.label : undefined}
                 aria-expanded={isOpen}
-                aria-controls={contentId}
-                className="flex min-h-9 w-full cursor-pointer items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-haspopup={isPhoneBoard ? "dialog" : undefined}
+                aria-controls={isPhoneBoard ? undefined : contentId}
+                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 onClick={
-                  usesIdeaMapViewport
-                    ? undefined
-                    : () =>
-                        setOpenState({
-                          phaseKey,
-                          id: isOpen ? null : disclosure.id,
-                        })
+                  isPhoneBoard
+                    ? () => setSheetState({ phaseKey, id: disclosure.id })
+                    : usesIdeaMapViewport
+                      ? undefined
+                      : () =>
+                          setOpenState({
+                            phaseKey,
+                            id: isOpen ? null : disclosure.id,
+                          })
                 }
               >
                 {disclosure.id === "hmw" || disclosure.id === "issue" ? (
@@ -221,7 +245,7 @@ export function BoardContext({
                   <span className="min-w-0 max-w-full truncate">
                     {disclosure.label}
                   </span>
-                  {usesIdeaMapViewport ? (
+                  {usesIdeaMapViewport && !isPhoneBoard ? (
                     <span
                       className="min-w-[2em] flex-1 basis-0 truncate font-normal text-muted-foreground"
                       title={disclosure.content ?? undefined}
@@ -230,10 +254,17 @@ export function BoardContext({
                     </span>
                   ) : null}
                 </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`size-3.5 shrink-0 text-muted-foreground ${isOpen ? "rotate-180" : ""}`}
-                />
+                {isPhoneBoard ? (
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-3.5 shrink-0 text-muted-foreground ${isOpen ? "rotate-180" : ""}`}
+                  />
+                )}
               </button>
             );
 
@@ -241,7 +272,11 @@ export function BoardContext({
               <section
                 key={disclosure.id}
                 className={
-                  usesIdeaMapViewport ? "relative min-w-0" : "w-[200px]"
+                  isPhoneBoard
+                    ? "min-w-0"
+                    : usesIdeaMapViewport
+                      ? "relative min-w-0"
+                      : "w-[200px]"
                 }
                 data-testid={
                   disclosure.id === "hmw" || disclosure.id === "issue"
@@ -250,7 +285,20 @@ export function BoardContext({
                 }
                 data-open={isOpen}
               >
-                {usesIdeaMapViewport ? (
+                {isPhoneBoard ? (
+                  <>
+                    {trigger}
+                    {sheetDisclosureId === disclosure.id ? (
+                      <BoardSheet
+                        label={disclosure.label}
+                        testId={`board-reference-${disclosure.id}-sheet`}
+                        onClose={() => setSheetState(null)}
+                      >
+                        <div className="flex justify-center pb-1">{note}</div>
+                      </BoardSheet>
+                    ) : null}
+                  </>
+                ) : usesIdeaMapViewport ? (
                   <Popover
                     open={isOpen}
                     onOpenChange={(open) =>
