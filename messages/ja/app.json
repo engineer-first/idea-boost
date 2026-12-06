@@ -366,7 +366,9 @@
     "clickToSelect": "採用する{target}をクリック",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
-    "chooseNote": "採用する付箋を選ぶ"
+    "chooseNote": "採用する付箋を選ぶ",
+    "sheetLabel": "採用する{target}",
+    "decide": "これに決める"
   },
   "boardStickyNote": {
     "undo": "確定を取り消す",
@@ -1434,5 +1436,8 @@
     "disabled": "この環境では AI を使いません。手で動かしてください。",
     "limit": "このルームで AI を使える回数の上限に達しました。手で動かしてください。",
     "offline": "接続を待っています。"
+  },
+  "boardSheet": {
+    "close": "閉じる"
   }
 }

@@ -22,6 +22,7 @@ import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
+import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import {
   getBoardFitInsets,
@@ -1344,6 +1345,163 @@ describe("マイ付箋の追加ショートカット", () => {
     rerender(<TestBoardView {...props} noteCreationPending={false} />);
     expect(props.onAddPrivateNote).not.toHaveBeenCalled();
     expect(composer).toHaveValue("待機中に書いた本文");
+  });
+});
+
+// スマホ縦の幅（640 未満）だけを当てる。ほかの幅の問い合わせは外れにする。
+function usePhoneWidth(): void {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query === PHONE_BOARD_QUERY,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = original;
+  });
+}
+
+describe("スマホ縦の決定ステップ（下のシートで決める）", () => {
+  it("候補をタップすると、決めずに本文と票数のシートを開き、「これに決める」で決める", () => {
+    usePhoneWidth();
+    const onNoteDecide = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [
+        buildNote({
+          id: "note-1",
+          content: "候補A",
+          dotVotes: {
+            subjective: { count: 3, votedByMe: false, ownCount: 0 },
+            objective: { count: 1, votedByMe: false, ownCount: 0 },
+          },
+        }),
+      ],
+      onNoteDecide,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    expect(onNoteDecide).not.toHaveBeenCalled();
+    const sheet = screen.getByRole("dialog", { name: "採用する付箋" });
+    expect(within(sheet).getByTestId("board-sheet-note")).toHaveTextContent(
+      "候補A",
+    );
+    expect(within(sheet).getByRole("img", { name: /3票/ })).toBeInTheDocument();
+
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "これに決める" }),
+    );
+    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("シートを閉じると決めずに候補を選び直せる", () => {
+    usePhoneWidth();
+    const onNoteDecide = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [
+        buildNote({ id: "note-1", content: "候補A" }),
+        buildNote({ id: "note-2", content: "候補B", x: 400 }),
+      ],
+      onNoteDecide,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補B" }),
+    );
+    expect(
+      within(screen.getByRole("dialog", { name: "採用する付箋" })).getByTestId(
+        "board-sheet-note",
+      ),
+    ).toHaveTextContent("候補B");
+    expect(onNoteDecide).not.toHaveBeenCalled();
+  });
+
+  it("接続が切れるとシートを閉じ、決めない", () => {
+    usePhoneWidth();
+    const onNoteDecide = vi.fn();
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "採用する付箋" }),
+    ).toBeInTheDocument();
+    rerender(<TestBoardView {...props} connectionStatus="reconnecting" />);
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
+    expect(onNoteDecide).not.toHaveBeenCalled();
+  });
+
+  it("シートで読んでいる間は、候補からフォーカスが外れても注目を候補のまま保ち、閉じると外す", () => {
+    usePhoneWidth();
+    const onAdoptionFocusChange = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onAdoptionFocusChange,
+    });
+    const candidate = screen.getByRole("button", {
+      name: "採用する付箋: 候補A",
+    });
+    act(() => candidate.focus());
+    fireEvent.click(candidate);
+    expect(screen.getByRole("dialog", { name: "採用する付箋" })).toHaveFocus();
+    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
+
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "採用する付箋" }), {
+      key: "Escape",
+    });
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
+    // 閉じたら押した候補へフォーカスを戻す。
+    expect(candidate).toHaveFocus();
+  });
+
+  it("開いていた候補が除外されたらシートを閉じ、戻されても勝手に開き直さない", () => {
+    usePhoneWidth();
+    const note = buildNote({ id: "note-1", content: "候補A" });
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [note, buildNote({ id: "note-2", content: "候補B", x: 400 })],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    const withExcluded = [{ ...note, excluded: true }, props.notes[1] as Note];
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={withExcluded}
+        interactions={{ ...props.interactions, notes: withExcluded }}
+      />,
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
+    rerender(<TestBoardView {...props} />);
+    expect(
+      screen.queryByRole("dialog", { name: "採用する付箋" }),
+    ).not.toBeInTheDocument();
   });
 });
 

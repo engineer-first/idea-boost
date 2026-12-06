@@ -21,10 +21,33 @@ export function useWideBoard(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => true);
 }
 
+// スマホ縦の UI（付箋をタップで選び、下のシートで操作する型）に切り替える境目。
+// スマホ縦だけの振る舞いはこの幅で決め、ほかの場所で別の幅を書かない。
+// CSS の max-[639px] / min-[640px] も同じ境目。片方だけ変えない。
+const PHONE_BOARD_MIN_WIDE_WIDTH = 640;
+export const PHONE_BOARD_QUERY = `(width < ${PHONE_BOARD_MIN_WIDE_WIDTH}px)`;
+
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const query = window.matchMedia(PHONE_BOARD_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getPhoneSnapshot(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia(PHONE_BOARD_QUERY).matches;
+}
+
+/** スマホ縦の幅か。判定できない環境（サーバー描画など）は広い画面として扱う。 */
+export function usePhoneBoard(): boolean {
+  return useSyncExternalStore(subscribePhone, getPhoneSnapshot, () => false);
+}
+
 // 共有の発表者の案内（「あなたの順番です」）がボードの上に見える幅。
 // これより狭いスマホ縦では案内が左上の欄に隠れるため、順番の操作は右上の操作欄に置く。
-// 境目は SharingAnnouncement の配置（max-[639px]）と同じ。片方だけ変えない。
-export const SHARING_ANNOUNCEMENT_QUERY = "(width >= 640px)";
+// 境目はスマホ縦の UI と同じ。
+export const SHARING_ANNOUNCEMENT_QUERY = `(width >= ${PHONE_BOARD_MIN_WIDE_WIDTH}px)`;
 
 function subscribeAnnouncement(onChange: () => void): () => void {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};
