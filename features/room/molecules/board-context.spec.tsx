@@ -633,4 +633,61 @@ describe("スマホ縦の決定事項（札から下のシートで開く）", (
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     },
   );
+
+  it("札は開いたシートだけを開いた状態として読み上げ、シートの本文にキーボードで入れる", () => {
+    mockPhoneWidth();
+    render(
+      <BoardContext
+        phase={buildPhaseStep(3, 3)}
+        hmwDecidedIssue="決定した課題の本文"
+        decidedHmw="決定した問いの本文"
+      />,
+    );
+    const hmw = screen.getByRole("button", { name: "決定した問い" });
+    const issue = screen.getByRole("button", { name: "決定した課題" });
+    expect(hmw).toHaveAttribute("aria-expanded", "false");
+    expect(issue).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(hmw);
+    expect(hmw).toHaveAttribute("aria-expanded", "true");
+    expect(issue).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("board-reference-hmw-content")).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+  });
+
+  it("2-2 では開く前の札を開いた状態として読み上げない", () => {
+    mockPhoneWidth();
+    render(
+      <BoardContext
+        phase={buildPhaseStep(2, 2)}
+        hmwDecidedIssue="決定した課題の本文"
+        decidedHmw={null}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "決定した課題" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("ステップが変わると開いていたシートを閉じる", () => {
+    mockPhoneWidth();
+    const { rerender } = render(
+      <BoardContext
+        phase={buildPhaseStep(2, 2)}
+        hmwDecidedIssue="決定した課題の本文"
+        decidedHmw={null}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決定した課題" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    rerender(
+      <BoardContext
+        phase={buildPhaseStep(1, 3)}
+        hmwDecidedIssue="決定した課題の本文"
+        decidedHmw="決定した問いの本文"
+      />,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

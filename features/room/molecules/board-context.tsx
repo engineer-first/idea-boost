@@ -82,9 +82,19 @@ export function BoardContext({
   // スマホ縦では決定事項を小さな札だけにし、押すと下のシートで全文を読む（A1）。
   // 盤面の上に本文のカードを広げず、付箋の場所を残す。
   const isPhoneBoard = usePhoneBoard();
-  const [sheetDisclosureId, setSheetDisclosureId] = useState<string | null>(
-    null,
-  );
+  // 開いたシートはステップが変わるか広い幅になったら閉じ、狭い幅へ戻っても勝手に開き直さない。
+  const [sheetState, setSheetState] = useState<{
+    phaseKey: string;
+    id: string;
+  } | null>(null);
+  if (
+    sheetState !== null &&
+    (sheetState.phaseKey !== phaseKey || !isPhoneBoard)
+  ) {
+    setSheetState(null);
+  }
+  const sheetDisclosureId =
+    isPhoneBoard && sheetState?.phaseKey === phaseKey ? sheetState.id : null;
   const id = useId();
   const disclosures = [
     {
@@ -140,7 +150,10 @@ export function BoardContext({
           data-testid="board-context-references"
         >
           {disclosures.map((disclosure) => {
-            const isOpen = openDisclosureId === disclosure.id;
+            // スマホ縦では、開いているのは下のシートだけ。広い幅の既定の展開は使わない。
+            const isOpen = isPhoneBoard
+              ? sheetDisclosureId === disclosure.id
+              : openDisclosureId === disclosure.id;
             const triggerId = `${id}-${disclosure.id}-trigger`;
             const contentId = `${id}-${disclosure.id}-content`;
             const note = (
@@ -197,11 +210,12 @@ export function BoardContext({
                 type="button"
                 aria-label={usesIdeaMapViewport ? disclosure.label : undefined}
                 aria-expanded={isOpen}
-                aria-controls={contentId}
+                aria-haspopup={isPhoneBoard ? "dialog" : undefined}
+                aria-controls={isPhoneBoard ? undefined : contentId}
                 className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 onClick={
                   isPhoneBoard
-                    ? () => setSheetDisclosureId(disclosure.id)
+                    ? () => setSheetState({ phaseKey, id: disclosure.id })
                     : usesIdeaMapViewport
                       ? undefined
                       : () =>
@@ -278,7 +292,7 @@ export function BoardContext({
                       <BoardSheet
                         label={disclosure.label}
                         testId={`board-reference-${disclosure.id}-sheet`}
-                        onClose={() => setSheetDisclosureId(null)}
+                        onClose={() => setSheetState(null)}
                       >
                         <div className="flex justify-center pb-1">{note}</div>
                       </BoardSheet>

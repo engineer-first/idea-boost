@@ -104,9 +104,18 @@ describe.skipIf(!includeMobile).each([
     await sheet.waitFor();
     const body = sheet.getByTestId("board-reference-hmw-content");
     expect((await body.locator("p").textContent())?.length).toBe(2000);
-    await body.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
+    // キーボードでも本文に入って最後まで送れる。
+    await body.focus();
+    await page.keyboard.press("End");
+    await expect
+      .poll(() =>
+        body.evaluate(
+          (element) =>
+            element.scrollTop + element.clientHeight >=
+            element.scrollHeight - 1,
+        ),
+      )
+      .toBe(true);
     const paragraph = await body.locator("p").boundingBox();
     const bodyBounds = await body.boundingBox();
     expect((paragraph?.y ?? 0) + (paragraph?.height ?? 0)).toBeLessThanOrEqual(
