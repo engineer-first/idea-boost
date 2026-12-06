@@ -239,6 +239,43 @@ describe("共有する人の表示", () => {
     },
   );
 
+  // 広い画面の案内は、中央の部品と案内の幅からマイ付箋の欄にかからない位置へ置く。案内の文字が
+  // 遅れて届いて案内の幅だけが変わったときも置き直す。置き直さないと欄に重なったまま残る
+  // （2026-12-06 の develop の Browser で、幅 900 の案内が欄に重なったまま止まった）。
+  it("広い画面で案内の幅だけが後から広がっても、マイ付箋の欄にかからない位置へ置き直す", async () => {
+    const page = await browser.newPage({
+      viewport: { width: 900, height: 900 },
+      reducedMotion: "reduce",
+    });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardlayout--sharing-presenter-disconnected&viewMode=story`,
+      );
+      const notice = page.getByTestId("sharing-current-presenter");
+      const dock = page.getByTestId("private-notes-dock");
+      await notice.waitFor();
+      await dock.waitFor();
+      const gap = async () => {
+        const [noticeBox, dockBox] = await Promise.all([
+          notice.boundingBox(),
+          dock.boundingBox(),
+        ]);
+        if (!noticeBox || !dockBox) throw new Error("案内か欄がない");
+        return dockBox.x - (noticeBox.x + noticeBox.width);
+      };
+      await expect.poll(gap).toBeGreaterThan(0);
+      // 文字が届いて案内だけが広がった状態を、字間で作る。広がる量は元の隙間より大きくする。
+      const before = await gap();
+      await notice.evaluate((element, extra) => {
+        const letters = element.textContent?.length ?? 1;
+        element.style.letterSpacing = `${(extra * 2) / letters + 1}px`;
+      }, before);
+      await expect.poll(gap).toBeGreaterThan(0);
+    } finally {
+      await page.close();
+    }
+  });
+
   // スマホ縦では発表者の案内が左上の欄（縦にスクロールする領域）の外に置かれ、切り取られて見えなかった。
   // 見えていることは、祖先の overflow による切り取りも数える IntersectionObserver の割合で測る。
   it.each(
