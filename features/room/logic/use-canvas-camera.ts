@@ -29,8 +29,24 @@ import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 
 type CanvasPan = {
   pointerId: number;
+  pointerType: string;
   startClientX: number;
   startClientY: number;
+  /** 指を2本にしたときの拡大の起点にするため、最後に届いた位置を持つ。 */
+  lastClientX: number;
+  lastClientY: number;
+  startCamera: CanvasCamera;
+};
+
+/**
+ * 2本の指で広げる・すぼめる拡大縮小。1本目の指で背景をパンしている間に2本目が触れたら始める。
+ * 盤面は touch-action: none なので、ブラウザがページ全体を拡大することはない。
+ */
+type CanvasPinch = {
+  secondPointerId: number;
+  points: Map<number, CanvasPoint>;
+  startDistance: number;
+  startMid: CanvasPoint;
   startCamera: CanvasCamera;
 };
 
@@ -152,6 +168,7 @@ export function useCanvasCamera({
   const getFitInsetsRef = useRef(getFitInsets);
   getFitInsetsRef.current = getFitInsets;
   const panRef = useRef<CanvasPan | null>(null);
+  const pinchRef = useRef<CanvasPinch | null>(null);
   const pendingCameraRef = useRef<CanvasCamera | null>(null);
   const frameRef = useRef<ScheduledFrame | null>(null);
   const followTargetRef = useRef<CanvasCamera | null>(null);
@@ -431,11 +448,17 @@ export function useCanvasCamera({
   const endPan = useCallback(() => {
     const pan = panRef.current;
     if (!pan) return;
+    const pinch = pinchRef.current;
     panRef.current = null;
+    pinchRef.current = null;
     setIsPanning(false);
     const viewport = viewportRef.current;
-    if (viewport?.hasPointerCapture?.(pan.pointerId)) {
-      viewport.releasePointerCapture(pan.pointerId);
+    for (const pointerId of pinch
+      ? [pan.pointerId, pinch.secondPointerId]
+      : [pan.pointerId]) {
+      if (viewport?.hasPointerCapture?.(pointerId)) {
+        viewport.releasePointerCapture(pointerId);
+      }
     }
   }, [viewportRef]);
 
@@ -482,6 +505,42 @@ export function useCanvasCamera({
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
+      const pan = panRef.current;
+      if (
+        pan &&
+        !pinchRef.current &&
+        event.pointerType === "touch" &&
+        pan.pointerType === "touch" &&
+        pan.pointerId !== event.pointerId
+      ) {
+        // 2本目の指は付箋の上でも掴みへ届けず、拡大縮小に使う。
+        // 1本目の指の押下で盤面の操作は止まっている（gestureBlocked）が、その押下はこのパン自身なので見ない。
+        event.preventDefault();
+        event.stopPropagation();
+        const first = getViewportPoint(pan.lastClientX, pan.lastClientY);
+        const second = getViewportPoint(event.clientX, event.clientY);
+        if (!first || !second) return;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        pinchRef.current = {
+          secondPointerId: event.pointerId,
+          points: new Map([
+            [pan.pointerId, first],
+            [event.pointerId, second],
+          ]),
+          startDistance: Math.hypot(second.x - first.x, second.y - first.y),
+          startMid: {
+            x: (first.x + second.x) / 2,
+            y: (first.y + second.y) / 2,
+          },
+          startCamera: cameraRef.current,
+        };
+        return;
+      }
+      if (panRef.current && panRef.current.pointerId !== event.pointerId) {
+        // パン中のほかの押下（ペンでのパン中の指、拡大縮小中の3本目の指）は、付箋の掴みへ届けない。
+        event.stopPropagation();
+        return;
+      }
       if (!panRef.current) suppressClickRef.current = false;
       if (
         panRef.current ||
@@ -519,37 +578,80 @@ export function useCanvasCamera({
       event.currentTarget.setPointerCapture?.(event.pointerId);
       panRef.current = {
         pointerId: event.pointerId,
+        pointerType: event.pointerType,
         startClientX: event.clientX,
         startClientY: event.clientY,
+        lastClientX: event.clientX,
+        lastClientY: event.clientY,
         startCamera: cameraRef.current,
       };
       suppressClickRef.current = true;
       setIsPanning(true);
     },
-    [cancelFollowAnimation, panOnBackground],
+    [cancelFollowAnimation, getViewportPoint, panOnBackground],
   );
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const pan = panRef.current;
+      const pinch = pinchRef.current;
+      if (pan && pinch?.points.has(event.pointerId)) {
+        if (event.buttons === 0) {
+          endPan();
+          return;
+        }
+        const point = getViewportPoint(event.clientX, event.clientY);
+        if (!point) return;
+        pinch.points.set(event.pointerId, point);
+        const first = pinch.points.get(pan.pointerId);
+        const second = pinch.points.get(pinch.secondPointerId);
+        if (!first || !second || pinch.startDistance <= 0) return;
+        const zoom = clampCanvasZoom(
+          (pinch.startCamera.zoom *
+            Math.hypot(second.x - first.x, second.y - first.y)) /
+            pinch.startDistance,
+          baseZoom,
+        );
+        // 指を開き始めた中点の下にあった位置を、今の中点の下に保つ。
+        const world = screenToWorld(pinch.startMid, pinch.startCamera);
+        const mid = {
+          x: (first.x + second.x) / 2,
+          y: (first.y + second.y) / 2,
+        };
+        scheduleCamera({
+          x: mid.x - world.x * zoom,
+          y: mid.y - world.y * zoom,
+          zoom,
+        });
+        onZoomChangeRef.current?.(zoom);
+        return;
+      }
       if (!pan || pan.pointerId !== event.pointerId) return;
       if (event.buttons === 0) {
         endPan();
         return;
       }
+      pan.lastClientX = event.clientX;
+      pan.lastClientY = event.clientY;
       scheduleCamera({
         x: pan.startCamera.x + event.clientX - pan.startClientX,
         y: pan.startCamera.y + event.clientY - pan.startClientY,
         zoom: pan.startCamera.zoom,
       });
     },
-    [endPan, scheduleCamera],
+    [baseZoom, endPan, getViewportPoint, scheduleCamera],
   );
 
   const handlePointerEnd = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const pan = panRef.current;
-      if (!pan || pan.pointerId !== event.pointerId) return;
+      // 拡大縮小中はどちらの指を離しても終える。残った指でパンを続けると視野が跳ぶ。
+      if (
+        !pan ||
+        (pan.pointerId !== event.pointerId &&
+          pinchRef.current?.secondPointerId !== event.pointerId)
+      )
+        return;
       endPan();
     },
     [endPan],
