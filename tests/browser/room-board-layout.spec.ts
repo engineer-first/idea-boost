@@ -1386,7 +1386,8 @@ test.each(widths(1280, 390))(
   60_000,
 );
 
-test.each(widths(1280, 768, 390))(
+// スマホ縦は参照を下のシートで開くので、mobile-board-references.spec.ts で確かめる。
+test.each(widths(1280, 768))(
   "%ipxで長い参照本文の全文と集計に到達でき、閉じた本文へフォーカスしない",
   async (width) => {
     await page.setViewportSize({ width, height: 900 });

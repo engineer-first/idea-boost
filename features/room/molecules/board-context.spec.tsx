@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { buildCarryover } from "@/contracts/room-protocol.fixture";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { BoardContext } from "./board-context";
 
 describe("現在地と補足情報", () => {
@@ -606,4 +607,30 @@ describe("作業中のテーマ表示", () => {
     );
     expect(screen.queryByTestId("board-room-theme")).not.toBeInTheDocument();
   });
+});
+
+describe("スマホ縦の決定事項（札から下のシートで開く）", () => {
+  it.each([
+    [2, 2, "決定した課題"],
+    [3, 3, "決定した問い"],
+  ] as const)(
+    "%i-%i では決定事項を札だけにし、押すと下のシートで全文を読める",
+    (phaseNumber, step, label) => {
+      mockPhoneWidth();
+      render(
+        <BoardContext
+          phase={buildPhaseStep(step, phaseNumber)}
+          hmwDecidedIssue="決定した課題の本文"
+          decidedHmw={phaseNumber === 3 ? "決定した問いの本文" : null}
+        />,
+      );
+      // 札だけを出し、盤面の上に本文のカードを広げない。
+      expect(screen.queryByText(`${label}の本文`)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      const sheet = screen.getByRole("dialog", { name: label });
+      expect(within(sheet).getByText(`${label}の本文`)).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole("button", { name: "閉じる" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
 });

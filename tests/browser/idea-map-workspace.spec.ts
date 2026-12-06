@@ -618,7 +618,7 @@ test("上部は共通HUDを使い、決定事項を横並びにしてもマッ�
 });
 
 test.skipIf(!includeMobile)(
-  "狭い画面では決定事項を縦並びにし、展開時も重ねない",
+  "狭い画面では決定事項を札だけ縦に並べ、押すと下のシートで開く",
   async () => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -630,15 +630,12 @@ test.skipIf(!includeMobile)(
       expect(Math.abs(question.x - issue.x)).toBeLessThanOrEqual(1);
       expect(issue.y).toBeGreaterThanOrEqual(question.y + question.height);
 
+      // スマホ縦では盤面の上にカードを広げず、下のシートで読む（A1）。
       await page.getByRole("button", { name: /決定した問い/ }).click();
       await expect
-        .poll(() => page.getByTestId("board-reference-hmw-content").isVisible())
+        .poll(() => page.getByTestId("board-reference-hmw-sheet").isVisible())
         .toBe(true);
-      const expandedQuestion = await readBounds(page, "board-reference-hmw");
-      const expandedIssue = await readBounds(page, "board-reference-issue");
-      expect(expandedIssue.y).toBeGreaterThanOrEqual(
-        expandedQuestion.y + expandedQuestion.height,
-      );
+      expect(await readBounds(page, "board-reference-issue")).toEqual(issue);
     } finally {
       await page.close();
     }
@@ -651,10 +648,6 @@ test.each(
     { phase: "3-3", width: 1280, height: 720, open: openMapOnly },
     { phase: "3-4", width: 1280, height: 720, open: openVotingMap },
     { phase: "3-5", width: 1280, height: 720, open: openResultMap },
-    { phase: "3-2", width: 390, height: 844, open: openWorkspace },
-    { phase: "3-3", width: 390, height: 844, open: openMapOnly },
-    { phase: "3-4", width: 390, height: 844, open: openVotingMap },
-    { phase: "3-5", width: 390, height: 844, open: openResultMap },
   ),
 )(
   "$phase / （$width×$height）で展開した決定事項の付箋を切らずに表示する",

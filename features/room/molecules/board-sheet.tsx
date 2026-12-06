@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
@@ -20,6 +21,7 @@ export type BoardSheetProps = {
 // 盤面を見せたまま操作できるよう非モーダルにし、ほかの付箋をタップすれば中身が入れ替わる。
 // 盤面の押下の取り扱い（パン・範囲選択）に巻き込まないよう、native の操作部品として印を付ける。
 // notes・dot-vote から room は import できないので、シートは room の templates で組み立てる。
+// 開く札はスマホ縦で縦にスクロールする列の中にもあるので、切り取られないよう body に出す。
 export function BoardSheet({
   label,
   onClose,
@@ -47,7 +49,7 @@ export function BoardSheet({
         opener.focus({ preventScroll: true });
     };
   }, []);
-  return (
+  return createPortal(
     <section
       ref={sheetRef}
       role="dialog"
@@ -56,7 +58,7 @@ export function BoardSheet({
       tabIndex={-1}
       data-testid={testId}
       data-board-native-control=""
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-xl bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-tool outline-none"
+      className="pointer-events-auto fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-xl bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-tool outline-none"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
         event.preventDefault();
@@ -83,7 +85,8 @@ export function BoardSheet({
         </Button>
       </div>
       <div className="min-h-0 overflow-y-auto px-4">{children}</div>
-    </section>
+    </section>,
+    document.body,
   );
 }
 

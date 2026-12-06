@@ -1821,9 +1821,20 @@ export function RoomBoardView({
         "--board-location-right",
         `${locationBounds?.right ?? 372}px`,
       );
+      // 決定事項を札だけにすると、右隣のヒントの欄のほうが下まで伸びることがある。
+      // 先生と吹き出しはヒントの欄の下にも置き、欄を隠さない。
+      const helpPanel = root.querySelector<HTMLElement>(
+        '[data-testid="board-help-panel"]',
+      );
+      const helpBottom =
+        window.innerWidth < 640 &&
+        helpPanel &&
+        helpPanel.getClientRects().length > 0
+          ? helpPanel.getBoundingClientRect().bottom
+          : 0;
       root.style.setProperty(
         "--board-location-bottom",
-        `${Math.ceil(Math.max(locationBounds?.bottom ?? 68, referencesBottom))}px`,
+        `${Math.ceil(Math.max(locationBounds?.bottom ?? 68, referencesBottom, helpBottom))}px`,
       );
       // 「進め方」は現在地カードの中にあるため、吹き出しは先生の右隣に出す。
       const rem =
