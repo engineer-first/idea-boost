@@ -628,25 +628,35 @@ export function RoomBoardView({
   // 選択して貼る間も、ドラッグの閾値に達する前の押下中も、共有付箋の移動を止める。
   const isVoteStickerHeld =
     selectedVoteKind !== null || voteStickerDrag !== null;
+  const isPhoneBoard = usePhoneBoard();
+  // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
+  // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
+  // シールを持っている間だけ止める。
+  const isPhoneVoting = isPhoneBoard && isVotingStep(phase);
   const permissions = {
     ...phasePermissions,
-    canMoveNote: phasePermissions.canMoveNote && !isVoteStickerHeld,
+    canMoveNote:
+      phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
   };
   const moveHistoryControls = moveHistory && {
     ...moveHistory,
     undo: {
       ...moveHistory.undo,
-      disabled: moveHistory.undo.disabled || isVoteStickerHeld,
+      disabled: moveHistory.undo.disabled || isVoteStickerHeld || isPhoneVoting,
       reason: isVoteStickerHeld
         ? t("moveUndoBlocked")
-        : moveHistory.undo.reason,
+        : isPhoneVoting
+          ? t("moveBlockedWhileVoting")
+          : moveHistory.undo.reason,
     },
     redo: {
       ...moveHistory.redo,
-      disabled: moveHistory.redo.disabled || isVoteStickerHeld,
+      disabled: moveHistory.redo.disabled || isVoteStickerHeld || isPhoneVoting,
       reason: isVoteStickerHeld
         ? t("moveRedoBlocked")
-        : moveHistory.redo.reason,
+        : isPhoneVoting
+          ? t("moveBlockedWhileVoting")
+          : moveHistory.redo.reason,
     },
   };
   const boardInteractionBlocked =
@@ -669,7 +679,6 @@ export function RoomBoardView({
       (note) => note.visibility === "shared" && !note.excluded,
     );
 
-  const isPhoneBoard = usePhoneBoard();
   // スマホ縦の決定ステップでは、タップした候補をすぐ決めず、下のシートで本文と票数を
   // 読んでから「これに決める」で決める（G1）。採用モードを抜けたらシートも閉じる。
   const [decideSheetNoteId, setDecideSheetNoteId] = useState<string | null>(
@@ -1617,6 +1626,21 @@ export function RoomBoardView({
       event.preventDefault();
       event.stopPropagation();
       roomNotify.cannotVoteExcludedNote(notifications);
+      return;
+    }
+    // スマホ縦では、同じシールを自分が貼った付箋をもう一度タップすると1票外す（F1）。
+    // 同じ付箋に重ねて貼るときは、パレットからドラッグする。
+    if (
+      isPhoneBoard &&
+      (confirmedNotes.find(({ id }) => id === noteId)?.dotVotes[
+        selectedVoteKind
+      ].ownCount ?? 0) > 0
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      onNoteVoteRemove(noteId, selectedVoteKind);
+      // 指で押した所に貼る見本を残すと、外したのにまだ貼ってあるように見える。
+      setVoteStampPointer(null);
       return;
     }
     const rect = note.getBoundingClientRect();
