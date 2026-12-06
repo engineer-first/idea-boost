@@ -93,6 +93,51 @@ describe.skipIf(!includeMobile).each([
     await page.screenshot({ path: `${output}/${width}-full.png` });
   });
 
+  test("つまみを指で引き上げると全部見せ、引き下げると少しだけ見せる。盤面は動かない", async () => {
+    const toolbar = page.getByTestId("private-notes-toolbar");
+    const handle = toolbar.getByRole("button", { name: "マイ付箋を全部見る" });
+    const box = await handle.boundingBox();
+    if (!box) throw new Error("つまみの位置が取れません");
+    const camera = () =>
+      page.getByTestId("board-canvas").evaluate(async (element) => {
+        // カメラは rAF で反映するため、遅れて動く場合も待つ。
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        return element.style.transform;
+      });
+    const before = await camera();
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (fromY: number, toY: number) => {
+      const x = box.x + box.width / 2;
+      const touch = (
+        type: "touchStart" | "touchMove" | "touchEnd",
+        y: number,
+      ) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+        });
+      await touch("touchStart", fromY);
+      for (let step = 1; step <= 8; step += 1)
+        await touch("touchMove", fromY + ((toY - fromY) * step) / 8);
+      await touch("touchEnd", toY);
+    };
+    const y = box.y + box.height / 2;
+    await swipe(y, y - 120);
+    await expect.poll(() => toolbar.getAttribute("data-expanded")).toBe("true");
+    await page.screenshot({ path: `${output}/${width}-swipe-up.png` });
+    const expanded = await handle.boundingBox();
+    if (!expanded) throw new Error("つまみの位置が取れません");
+    const top = expanded.y + expanded.height / 2;
+    await swipe(top, top + 120);
+    await expect
+      .poll(() => toolbar.getAttribute("data-expanded"))
+      .toBe("false");
+    // つまみを引いても、盤面のパンやピンチにはならない。
+    expect(await camera()).toBe(before);
+  });
+
   test("選んだマイ付箋を「この付箋を出す」で、見えている盤面へ出す", async () => {
     const list = page.getByTestId("private-notes-list");
     const firstNote = list.getByTestId("note-card").first();
