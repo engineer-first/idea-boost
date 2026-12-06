@@ -1689,7 +1689,10 @@
     "unnamedGroup": "Group with “{sample}”",
     "moveToGroupHint": "Moves the note next to the group you choose. You can also drag it.",
     "movedToGroup": "Moved to “{name}”",
-    "moveToGroupFailed": "There is no free space nearby. Drag the note to move it."
+    "moveToGroupFailed": "There is no free space nearby. Drag the note to move it.",
+    "noteListOpen": "Choose a note from the list",
+    "noteListLabel": "Choose a note",
+    "noteListHint": "After choosing, tap where you want it on the map."
   },
   "boardHint": {
     "open": "Hints and how to proceed",

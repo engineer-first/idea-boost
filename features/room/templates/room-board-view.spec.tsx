@@ -6549,6 +6549,58 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     ).not.toBeInTheDocument();
   });
 
+  it("3-3 では付箋を一覧から選んでも、置き先を選ぶシートへ進める", () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const notes = [
+      buildNote({ id: "note-1", content: "科目別の匿名質問箱" }),
+      buildNote({ id: "note-2", content: "朝の5分で振り返る" }),
+      buildNote({ id: "note-3", content: "除外した案", excluded: true }),
+    ];
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes,
+      interactions: { ...buildInteractions(notes, []), onNotePlaceOnMap },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "付箋を一覧から選ぶ" }));
+    const list = screen.getByRole("dialog", { name: "付箋を選ぶ" });
+    // 動かせる付箋だけを、本文で並べる。名前は出さない。
+    expect(
+      within(list)
+        .getAllByRole("button")
+        .filter((button) => button.textContent !== "")
+        .map((button) => button.textContent),
+    ).toEqual(["科目別の匿名質問箱", "朝の5分で振り返る"]);
+
+    fireEvent.click(
+      within(list).getByRole("button", { name: "朝の5分で振り返る" }),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "付箋を選ぶ" }),
+    ).not.toBeInTheDocument();
+    const sheet = screen.getByRole("dialog", { name: "置き先を選ぶ" });
+    expect(within(sheet).getByTestId("board-sheet-note")).toHaveTextContent(
+      "朝の5分で振り返る",
+    );
+    fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"), {
+      clientX: 120,
+      clientY: 80,
+    });
+    expect(onNotePlaceOnMap).toHaveBeenCalledWith("note-2", 120, 80);
+  });
+
+  it("広い幅の 3-3 には付箋の一覧を出さない", () => {
+    const notes = [buildNote({ id: "note-1" })];
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes,
+      interactions: buildInteractions(notes, []),
+    });
+    expect(
+      screen.queryByRole("button", { name: "付箋を一覧から選ぶ" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("指で押した背景のタップは、パンの開始として扱われても、動かさずに離せば置き先にする", () => {
     mockPhoneWidth();
     const onNotePlaceOnMap = vi.fn(() => true);

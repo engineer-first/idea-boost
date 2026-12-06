@@ -1455,7 +1455,10 @@
     "unnamedGroup": "「{sample}」のグループ",
     "moveToGroupHint": "選んだグループの隣へ動かします。指で引いても動かせます。",
     "movedToGroup": "「{name}」へ動かしました",
-    "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。"
+    "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。",
+    "noteListOpen": "付箋を一覧から選ぶ",
+    "noteListLabel": "付箋を選ぶ",
+    "noteListHint": "選ぶと、マップの置きたい所をタップして動かせます。"
   },
   "boardHint": {
     "open": "ヒントと進め方",
