@@ -628,7 +628,7 @@
               <td class="mono">ci.yml</td>
               <td>pull_request</td>
               <td>
-                <b>lint</b> / <b>test</b>（unit、関係する変更時は workers）/ <b>build:cf</b>。<b>smoke</b> は develop へのマージ後。デプロイはしない
+                <b>lint</b> / <b>test</b>（unit、関係する変更時は workers）/ <b>build:cf</b>。<b>smoke</b>（依存・ビルド設定・Worker に入るコードの変更時。ローカルの workerd で起動し、Cloudflare には作らない）。デプロイはしない
               </td>
             </tr>
             <tr>

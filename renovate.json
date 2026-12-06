@@ -114,9 +114,15 @@
       "matchDepTypes": ["tools", "engines"]
     },
     {
-      "description": "next 16.5.0 は OpenNext（@opennextjs/cloudflare 1.20.19）上で、すべてのページが `Dynamic require of /.next/server/functions-config-manifest.json is not supported` で500になり、必須チェックの smoke が develop で赤くなった（#1741 を戻した）。OpenNext が 16.5 に対応した版を入れて smoke が緑になったら、このルールを外す（#1744）",
+      "description": "next 16.5.0 は OpenNext（@opennextjs/cloudflare 1.20.19）上で、すべてのページが `Dynamic require of /.next/server/functions-config-manifest.json is not supported` で500になり、必須チェックの smoke が develop で赤くなった（#1741 を戻した）。OpenNext が 16.5 に対応した版を入れて smoke が緑になったら、このルールと次の OpenNext のルールを外す（#1744）",
       "matchPackageNames": ["next"],
       "allowedVersions": "!/^16\\.5\\./"
+    },
+    {
+      "description": "next 16.5 を止めている間（上のルール）、OpenNext の更新はまとめPRから外して自動マージしない。届いた更新PRを build ループが拾い、その版で next 16.5 の smoke が緑になるかを確かめ、緑なら同じPRで止めるルールとこのルールを外して next も上げる（docs/development/dependencies.md の「止めたルールを外す」、#1744）",
+      "matchPackageNames": ["@opennextjs/cloudflare"],
+      "groupName": "opennext",
+      "automerge": false
     },
     {
       "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、まとめPRに混ぜず自動マージもしない。ループがdocs/development/dependencies.mdの限定overrideの条件で確かめてマージするか、ルールで止める",
