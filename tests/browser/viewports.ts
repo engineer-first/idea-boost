@@ -1,5 +1,5 @@
 // スマホ幅（600px 未満）の browser 検査は、スマホ対応を扱う PR（`mobile` ラベル）でだけ回す。
-// 対応端末は PC・iPad・スマホ縦（幅 360 以上）で、スマホ専用 UI はまだ無い。
+// 対応端末は PC・iPad・スマホ縦（幅 390 以上。docs/development/testing.md）で、スマホ専用 UI はまだ無い。
 // 毎 PR で回すと待ち時間と不安定な失敗が増えるため、既定では除外する。
 // ローカルでスマホ幅も確かめるときは `BROWSER_MOBILE=1 npm run test:browser` を使う。
 

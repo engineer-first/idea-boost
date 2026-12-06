@@ -42,3 +42,23 @@
     transition: none;
   }
 }
+
+/*
+ * タッチでは見た目の大きさを変えずに、押せる範囲を縦 44px まで広げる。
+ * スマホ縦の道具・ズームは 32px 角で並ぶため、指では外しやすい。
+ * 横は隣のボタンに食い込み、押したつもりのボタンと違うものが押されるので広げない。
+ */
+@media (pointer: coarse) {
+  .button,
+  .touchTarget {
+    position: relative;
+  }
+
+  .button::after,
+  .touchTarget::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}

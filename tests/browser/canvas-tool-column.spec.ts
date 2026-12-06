@@ -148,3 +148,50 @@ it.each(sizes([1280, 800], [1024, 768], [768, 1024], [640, 900]))(
   },
   60_000,
 );
+
+// スマホ縦では道具・ズームのボタンを 32px 角で並べる。タッチでは見た目を変えずに、
+// 押せる範囲を縦 44px まで広げ、ボタンの少し上下を触っても同じボタンが押される。
+it.each(sizes([402, 874], [390, 844]))(
+  "%ix%ipxのタッチ端末で、道具とズームのボタンは上下 5px の外側を触っても押せる",
+  async (width, height) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width, height },
+        hasTouch: true,
+        isMobile: true,
+      });
+      await open(page, "room-roomboardlayout--phase-1-step-3");
+      const missed = await page.evaluate(() => {
+        const names = [
+          "選択ツール",
+          "手のひらツール",
+          "キャンバスを縮小",
+          "キャンバスを拡大",
+          "付箋全体を表示",
+        ];
+        const result: string[] = [];
+        for (const name of names) {
+          const button = document.querySelector<HTMLElement>(
+            `button[aria-label="${name}"]`,
+          );
+          if (!button) {
+            result.push(`${name}:missing`);
+            continue;
+          }
+          const box = button.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          for (const y of [box.top - 5, box.bottom + 5]) {
+            const hit = document.elementFromPoint(x, y);
+            if (!hit || !button.contains(hit)) result.push(`${name}@${y}`);
+          }
+        }
+        return result;
+      });
+      expect(missed).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);

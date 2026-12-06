@@ -30,6 +30,8 @@ const SNAP_OBSTACLES =
  */
 const WORKSPACE_TOOLBAR =
   '[data-testid="private-notes-toolbar"][data-presentation="workspace"]:not([data-expanded="false"])';
+/** 共有ステップの発表者の案内。スマホ縦ではタイマーの段の下に置く。 */
+const SHARING_ANNOUNCEMENT = '[data-testid="sharing-current-presenter"]';
 /** 円形タイマーの段の高さ（タイマーと下の余白） */
 const TIMER_ROW_HEIGHT = 84;
 const WORKSPACE_CONTENT =
@@ -113,6 +115,15 @@ export function useFloatingTimer(
     root?.style.setProperty(
       "--board-timer-row-bottom",
       `${rowBottom - bounds.top}px`,
+    );
+    // スマホ縦では発表者の案内をタイマーの段のすぐ下に置き、マイ付箋の欄はその下から始める。
+    const announcement =
+      window.innerWidth < 640
+        ? root?.querySelector<HTMLElement>(SHARING_ANNOUNCEMENT)
+        : null;
+    root?.style.setProperty(
+      "--board-mobile-announcement-space",
+      announcement ? `${announcement.offsetHeight + 8}px` : "0px",
     );
     if (root && settle) {
       const header = root.querySelector<HTMLElement>(
@@ -264,7 +275,9 @@ export function useFloatingTimer(
       if (!root) return;
       observer?.disconnect();
       observer?.observe(root);
-      for (const node of root.querySelectorAll<HTMLElement>(OBSTACLES))
+      for (const node of root.querySelectorAll<HTMLElement>(
+        `${OBSTACLES}, ${SHARING_ANNOUNCEMENT}`,
+      ))
         observer?.observe(node);
     };
     observeObstacles();
@@ -285,6 +298,7 @@ export function useFloatingTimer(
       mutations?.disconnect();
       window.removeEventListener("resize", update);
       root?.style.removeProperty("--board-timer-row-bottom");
+      root?.style.removeProperty("--board-mobile-announcement-space");
       root?.style.removeProperty("--board-private-timer-inset");
       root?.style.removeProperty("--board-private-timer-top");
     };

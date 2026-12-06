@@ -1,6 +1,6 @@
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MOBILE_MAX_WIDTH, widths } from "./viewports";
+import { widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -171,11 +171,10 @@ describe("共有する人の表示", () => {
         );
         const notice = page.getByTestId("sharing-current-presenter");
         await notice.waitFor();
-        // スマホ縦ではマイ付箋の欄が発表者の案内の上に重なる配置のため、マイ付箋の欄は PC・iPad 幅だけ確かめる。
         const targetTestIds = [
           "board-context-hud",
           "board-control-hud",
-          ...(width >= MOBILE_MAX_WIDTH ? ["private-notes-dock"] : []),
+          "private-notes-dock",
         ];
         // 案内の位置は中央のステップの部品と案内の幅から ResizeObserver で決まり、幅は Google Fonts から
         // 文字の範囲ごとに遅れて届く文字で変わる。読み込み中の文字が無くなり、置き直しが反映された
@@ -230,6 +229,78 @@ describe("共有する人の表示", () => {
                     );
                   }),
                 targetTestIds,
+              ),
+            { timeout: 10_000 },
+          )
+          .toBe("");
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  // スマホ縦では発表者の案内が左上の欄（縦にスクロールする領域）の外に置かれ、切り取られて見えなかった。
+  // 見えていることは、祖先の overflow による切り取りも数える IntersectionObserver の割合で測る。
+  it.each(
+    widths(402, 390).flatMap((width) =>
+      [
+        "sharing-active",
+        "my-sharing-turn",
+        "sharing-presenter-disconnected",
+      ].map((story) => [width, story] as const),
+    ),
+  )(
+    "%ipxの%sで発表者の案内が切り取られずに見え、マイ付箋の欄・タイマーに重ならない",
+    async (width, story) => {
+      const page = await browser.newPage({
+        viewport: { width, height: 874 },
+        reducedMotion: "reduce",
+      });
+      try {
+        await page.goto(
+          `${origin}/iframe.html?id=room-roomboardlayout--${story}&viewMode=story`,
+        );
+        const notice = page.getByTestId("sharing-current-presenter");
+        await notice.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await expect
+          .poll(
+            () =>
+              notice.evaluate(
+                (element) =>
+                  new Promise<string>((resolve) => {
+                    const observer = new IntersectionObserver((entries) => {
+                      observer.disconnect();
+                      const ratio = entries[0]?.intersectionRatio ?? 0;
+                      if (ratio < 0.99) {
+                        resolve(`clipped:${ratio.toFixed(2)}`);
+                        return;
+                      }
+                      const box = element.getBoundingClientRect();
+                      const overlaps: string[] = [];
+                      for (const testId of [
+                        "private-notes-dock",
+                        "timer-floating",
+                        "board-context-hud",
+                        "board-control-hud",
+                      ]) {
+                        const other = document
+                          .querySelector(`[data-testid="${testId}"]`)
+                          ?.getBoundingClientRect();
+                        if (!other || other.width === 0 || other.height === 0)
+                          continue;
+                        if (
+                          box.left < other.right &&
+                          box.right > other.left &&
+                          box.top < other.bottom &&
+                          box.bottom > other.top
+                        )
+                          overlaps.push(testId);
+                      }
+                      resolve(overlaps.join(","));
+                    });
+                    observer.observe(element);
+                  }),
               ),
             { timeout: 10_000 },
           )

@@ -761,7 +761,6 @@ export function RoomBoardHeader({
               }
             />
           </div>
-          {sharingAnnouncement}
           {!isIdeaMapWorkspaceStep ||
           (children !== null && children !== undefined) ? (
             <div
@@ -772,6 +771,9 @@ export function RoomBoardHeader({
             </div>
           ) : null}
         </div>
+        {/* 発表者の案内は左上の列の外に置く。スマホ縦の列は縦にスクロールする領域なので、
+            中に置くと列の外へ出た案内が切り取られて見えなくなる。 */}
+        {sharingAnnouncement}
 
         {/* 広い画面では、テーマ・ステップの帯・次への矢印を中央の 1 つの部品にまとめ、
             押せない間の理由を帯の下に小さく出す（#1680 案B）。位置は view が左上のヒントくんと
