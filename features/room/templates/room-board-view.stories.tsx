@@ -1229,6 +1229,34 @@ export const CanvasInputInteraction: Story = {
               });
             });
           }}
+          onNoteVoteRemove={(noteId, kind) => {
+            args.onNoteVoteRemove(noteId, kind);
+            setNotes((current) =>
+              current.map((note) => {
+                if (note.id !== noteId) return note;
+                const removed = note.dotVoteStickers.findLast(
+                  (sticker) => sticker.kind === kind,
+                );
+                const votes = note.dotVotes[kind];
+                const ownCount = Math.max(0, votes.ownCount - 1);
+                return {
+                  ...note,
+                  dotVoteStickers: note.dotVoteStickers.filter(
+                    (sticker) => sticker !== removed,
+                  ),
+                  dotVotes: {
+                    ...note.dotVotes,
+                    [kind]: {
+                      ...votes,
+                      count: Math.max(0, (votes.count ?? 0) - 1),
+                      ownCount,
+                      votedByMe: ownCount > 0,
+                    },
+                  },
+                };
+              }),
+            );
+          }}
           onNoteVoteStickerRemove={(id) => {
             args.onNoteVoteStickerRemove(id);
             setNotes((current) =>
