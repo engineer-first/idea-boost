@@ -1673,6 +1673,10 @@
     "offline": "Waiting for the connection."
   },
   "boardSheet": {
-    "close": "Close"
+    "close": "Close",
+    "selectedNote": "Selected note",
+    "edit": "Edit",
+    "editLabel": "Edit note",
+    "done": "Done"
   }
 }

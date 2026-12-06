@@ -90,11 +90,13 @@ import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { NoteEditCard } from "../molecules/note-edit-card";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
+import { SelectedNoteSheet } from "../molecules/selected-note-sheet";
 import { TimerAlert } from "../molecules/timer-alert";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import { RoomBoardCanvas } from "../organisms/room-board-canvas";
@@ -701,6 +703,38 @@ export function RoomBoardView({
     setDecideSheetNoteId(null);
     handleAdoptionFocusChange(null);
   });
+
+  // スマホ縦で共有の付箋を 1 枚タップで選ぶと、下のシートにその付箋でできる操作を出す（C1）。
+  // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
+  // 操作が 1 つも無いステップ（投票・決定・結果）では、選んでもシートを出さない。
+  const selectedSharedNote =
+    isPhoneBoard &&
+    !isAdoptMode &&
+    !isVotingStep(phase) &&
+    selectedNoteId !== null
+      ? (confirmedNotes.find(
+          (note) =>
+            note.id === selectedNoteId &&
+            note.visibility === "shared" &&
+            !note.excluded,
+        ) ?? null)
+      : null;
+  const canEditSelectedNote =
+    selectedSharedNote !== null &&
+    !boardInteractionBlocked &&
+    permissions.canEditNote &&
+    phase.kind === "step" &&
+    phase.step !== 1 &&
+    !isResultStep(phase) &&
+    !outcomePublished;
+  const [editCardNoteId, setEditCardNoteId] = useState<string | null>(null);
+  const editCardNote =
+    canEditSelectedNote && editCardNoteId === selectedSharedNote?.id
+      ? selectedSharedNote
+      : null;
+  if (editCardNoteId !== null && editCardNote === null) setEditCardNoteId(null);
+  const selectedNoteSheet =
+    canEditSelectedNote && editCardNote === null ? selectedSharedNote : null;
 
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
@@ -2788,6 +2822,7 @@ export function RoomBoardView({
           localDraggingNoteId={interactions.localDraggingNoteId}
           isDisconnected={isDisconnected}
           boardInteractionBlocked={boardInteractionBlocked}
+          sharedNoteInlineEditing={!isPhoneBoard}
           ideaMapSizeLevel={ideaMapSizeLevel}
           ideaMapSizeInitialized={ideaMapSizeInitialized}
           ideaMapSizeControls={
@@ -3089,6 +3124,35 @@ export function RoomBoardView({
             disabled={isDisconnected || isCandidatePending}
             onDecide={() => handleDecideFromSheet(decideSheetNote.id)}
             onClose={closeDecideSheet}
+          />
+        ) : null}
+        {selectedNoteSheet !== null ? (
+          <SelectedNoteSheet
+            key={selectedNoteSheet.id}
+            note={{
+              color: selectedNoteSheet.color,
+              content:
+                draftValue?.(selectedNoteSheet.id) ?? selectedNoteSheet.content,
+            }}
+            onEdit={() => setEditCardNoteId(selectedNoteSheet.id)}
+            onClose={() => setSelectedNoteId(null)}
+          />
+        ) : null}
+        {editCardNote !== null ? (
+          <NoteEditCard
+            key={editCardNote.id}
+            noteId={editCardNote.id}
+            color={editCardNote.color}
+            initialContent={
+              draftValue?.(editCardNote.id) ?? editCardNote.content
+            }
+            onDraftChange={onDraftChange}
+            onDraftCompositionStart={onDraftCompositionStart}
+            onDraftCompositionEnd={onDraftCompositionEnd}
+            onDone={(content) => {
+              onNoteContentChange(editCardNote.id, content);
+              setEditCardNoteId(null);
+            }}
           />
         ) : null}
         {roomName ? <RoomNameDialog controls={roomName} /> : null}

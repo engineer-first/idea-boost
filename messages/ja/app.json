@@ -1439,6 +1439,10 @@
     "offline": "接続を待っています。"
   },
   "boardSheet": {
-    "close": "閉じる"
+    "close": "閉じる",
+    "selectedNote": "選んだ付箋",
+    "edit": "直す",
+    "editLabel": "付箋を直す",
+    "done": "完了"
   }
 }

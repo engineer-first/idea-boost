@@ -132,6 +132,8 @@ export type RoomBoardCanvasProps = {
   localDraggingNoteId?: string | null;
   isDisconnected: boolean;
   boardInteractionBlocked: boolean;
+  /** 共有付箋を盤面の上で直せるか。スマホ縦では下のシートの大きなカードで直すので false。 */
+  sharedNoteInlineEditing?: boolean;
   ideaMapSizeLevel?: number;
   ideaMapSizeInitialized?: boolean;
   ideaMapSizeControls?: ReactNode;
@@ -257,6 +259,7 @@ export function RoomBoardCanvas({
   localDraggingNoteId = null,
   isDisconnected,
   boardInteractionBlocked,
+  sharedNoteInlineEditing = true,
   ideaMapSizeLevel = 0,
   ideaMapSizeInitialized = false,
   ideaMapSizeControls,
@@ -682,6 +685,7 @@ export function RoomBoardCanvas({
           !note.excluded
         }
         canEditNote={
+          sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
           permissions.canEditNote &&
           phase.kind === "step" &&
