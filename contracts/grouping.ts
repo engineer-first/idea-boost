@@ -110,7 +110,29 @@ export function reorganizeGroups(
   const newGroups: PersistentGroup[] = [];
   const processedGroupIds = new Set<string>();
 
-  for (const cluster of clusters) {
+  // グループ（名前と ID）は、元のメンバーが最も多く残るまとまり（居場所）にだけ残す。
+  // 1 枚だけ別のまとまりへ動かした付箋は、行き先では無所属として扱う。こうしないと、
+  // 動かした 1 枚が行き先で支配的なグループになり、行き先に元のグループの名前が付く。
+  // 同数なら、まとまりのうち元のメンバーが占める割合が大きいほうを居場所にする。
+  const homeClusterIndex = new Map<string, number>();
+  for (const group of currentGroups) {
+    let best = -1;
+    let bestCount = 0;
+    let bestShare = 0;
+    clusters.forEach((cluster, index) => {
+      const count = cluster.filter((id) => group.noteIds.includes(id)).length;
+      if (count === 0) return;
+      const share = count / cluster.length;
+      if (count > bestCount || (count === bestCount && share > bestShare)) {
+        best = index;
+        bestCount = count;
+        bestShare = share;
+      }
+    });
+    if (best >= 0) homeClusterIndex.set(group.id, best);
+  }
+
+  for (const [clusterIndex, cluster] of clusters.entries()) {
     // このクラスターに含まれる付箋が、以前どのグループに属していたかをカウント
     const prevGroupCounts = new Map<string, number>();
     const noteIdToPrevGroup = new Map<string, string>();
@@ -122,7 +144,7 @@ export function reorganizeGroups(
       }
 
       const g = currentGroups.find((group) => group.noteIds.includes(noteId));
-      if (g) {
+      if (g && homeClusterIndex.get(g.id) === clusterIndex) {
         prevGroupCounts.set(g.id, (prevGroupCounts.get(g.id) || 0) + 1);
         noteIdToPrevGroup.set(noteId, g.id);
       }
