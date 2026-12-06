@@ -366,7 +366,9 @@
     "clickToSelect": "Select the {target} to adopt",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
-    "chooseNote": "Choose a note to adopt"
+    "chooseNote": "Choose a note to adopt",
+    "sheetLabel": "{target} to adopt",
+    "decide": "Choose this"
   },
   "boardStickyNote": {
     "undo": "Undo this decision",
@@ -1668,5 +1670,8 @@
     "disabled": "AI is turned off in this environment. Move the notes by hand.",
     "limit": "This room has reached its AI limit. Move the notes by hand.",
     "offline": "Waiting for the connection."
+  },
+  "boardSheet": {
+    "close": "Close"
   }
 }

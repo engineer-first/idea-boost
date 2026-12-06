@@ -1020,6 +1020,24 @@ export const IdeaDecisionReselection: Story = {
   },
 };
 
+// スマホ縦の決定ステップ。候補をタップすると下のシートで本文と票数を読んでから決める（G1）。
+export const DecideOnPhone: Story = {
+  render: decisionReselectionRender,
+  args: {
+    decision: null,
+    phase: STEP_1_5,
+    notes: buildNotes(3).map((note, index) => ({
+      ...note,
+      x: 40 + (index % 2) * 240,
+      y: 160 + Math.floor(index / 2) * 220,
+      dotVotes: {
+        subjective: { count: 3 - index, votedByMe: false, ownCount: 0 },
+        objective: { count: index, votedByMe: false, ownCount: 0 },
+      },
+    })),
+  },
+};
+
 export const FitUnavailable: Story = {
   decorators: [
     (Story) => (

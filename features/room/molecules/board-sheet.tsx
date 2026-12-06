@@ -1,0 +1,99 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import type { NoteColor } from "@/contracts/room-protocol";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
+
+export type BoardSheetProps = {
+  /** 読み上げで伝えるシートの名前。 */
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  testId?: string;
+};
+
+// スマホ縦で、タップで選んだ付箋の操作を出す下のシート。
+// 「付箋をタップで選ぶ → 下のシートで操作する」の型を、どのステップでもこの部品でそろえる。
+// 盤面を見せたまま操作できるよう非モーダルにし、ほかの付箋をタップすれば中身が入れ替わる。
+// 盤面の押下の取り扱い（パン・範囲選択）に巻き込まないよう、native の操作部品として印を付ける。
+export function BoardSheet({
+  label,
+  onClose,
+  children,
+  testId = "board-sheet",
+}: BoardSheetProps) {
+  const t = useTranslations("app.boardSheet");
+  const sheetRef = useRef<HTMLElement>(null);
+  // 開いたらシートへフォーカスを移し、読み上げとキーボードで続けて操作できるようにする。
+  useEffect(() => {
+    sheetRef.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <section
+      ref={sheetRef}
+      role="dialog"
+      aria-modal="false"
+      aria-label={label}
+      tabIndex={-1}
+      data-testid={testId}
+      data-board-native-control=""
+      className="pointer-events-auto absolute inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-xl bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-tool outline-none"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {/* つまみは引き出せる見た目の手がかり。閉じるはつまみと同じ段の右に置き、本文に重ねない。 */}
+      <div className="relative flex h-11 shrink-0 justify-center pt-2">
+        <span
+          aria-hidden="true"
+          className="h-1 w-10 rounded-full bg-line-strong"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          aria-label={t("close")}
+          title={t("close")}
+          className="absolute top-1 right-2 [&_svg:not([class*='size-'])]:size-5"
+          onClick={onClose}
+        >
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="min-h-0 overflow-y-auto px-4">{children}</div>
+    </section>
+  );
+}
+
+export type BoardSheetNoteProps = {
+  color: NoteColor;
+  content: string;
+  /** 本文が空のときに出す言葉。 */
+  placeholder: string;
+};
+
+// シートの中で、どの付箋を操作しているかを作者色の紙と全文で示す。名前は出さない。
+export function BoardSheetNote({
+  color,
+  content,
+  placeholder,
+}: BoardSheetNoteProps) {
+  const style = NOTE_COLOR_STYLES[color];
+  return (
+    <p
+      data-testid="board-sheet-note"
+      className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-note p-3 text-base"
+      style={{
+        backgroundColor: style.backgroundColor,
+        color: style.foregroundColor,
+      }}
+    >
+      {content || placeholder}
+    </p>
+  );
+}

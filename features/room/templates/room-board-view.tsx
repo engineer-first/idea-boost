@@ -78,13 +78,14 @@ import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
-import { useWideBoard } from "../logic/use-wide-board";
+import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
 import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
 import { BoardCharacter } from "../molecules/board-character";
+import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
@@ -668,6 +669,22 @@ export function RoomBoardView({
       (note) => note.visibility === "shared" && !note.excluded,
     );
 
+  const isPhoneBoard = usePhoneBoard();
+  // スマホ縦の決定ステップでは、タップした候補をすぐ決めず、下のシートで本文と票数を
+  // 読んでから「これに決める」で決める（G1）。採用モードを抜けたらシートも閉じる。
+  const [decideSheetNoteId, setDecideSheetNoteId] = useState<string | null>(
+    null,
+  );
+  const decideSheetNote =
+    isPhoneBoard && isAdoptMode && decideSheetNoteId !== null
+      ? (confirmedNotes.find(
+          (note) => note.id === decideSheetNoteId && !note.excluded,
+        ) ?? null)
+      : null;
+  useEffect(() => {
+    if (!isAdoptMode || !isPhoneBoard) setDecideSheetNoteId(null);
+  }, [isAdoptMode, isPhoneBoard]);
+
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
     if (!current) return false;
@@ -1135,9 +1152,36 @@ export function RoomBoardView({
       !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
     )
       return;
+    if (isPhoneBoard) {
+      setDecideSheetNoteId(noteId);
+      // シートで読んでいる間も、ほかの参加者にはどの候補を見ているかを示す。
+      handleAdoptionFocusChange(noteId);
+      return;
+    }
+    decideNote(noteId);
+  }
+
+  function decideNote(noteId: string) {
     handleAdoptionFocusChange(null);
     setIsAdoptDismissed(true);
     onNoteDecide(noteId);
+  }
+
+  function closeDecideSheet() {
+    setDecideSheetNoteId(null);
+    handleAdoptionFocusChange(null);
+  }
+
+  function handleDecideFromSheet(noteId: string) {
+    setDecideSheetNoteId(null);
+    if (
+      boardInteractionBlocked ||
+      !isAdoptMode ||
+      isCandidatePending ||
+      !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
+    )
+      return;
+    decideNote(noteId);
   }
 
   function handleAdoptionFocusChange(noteId: string | null): void {
@@ -2920,7 +2964,9 @@ export function RoomBoardView({
           </div>
         ) : null}
 
-        {showPhaseLoopHud || presenterViewStatusControl !== null ? (
+        {/* スマホ縦で決めるシートを開いている間は、下の操作を重ねて出さない。 */}
+        {(showPhaseLoopHud || presenterViewStatusControl !== null) &&
+        decideSheetNote === null ? (
           <div
             // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
             // 左下のズームの列に横から重なり、ズームのボタンを押せなくする（#1693）。
@@ -2978,6 +3024,22 @@ export function RoomBoardView({
               state="preview"
             />
           </div>
+        ) : null}
+        {decideSheetNote !== null && phase.kind === "step" ? (
+          <DecideNoteSheet
+            key={decideSheetNote.id}
+            phaseNumber={phase.phase}
+            votePhase={dotVotePhaseOf(phase)}
+            note={{
+              color: decideSheetNote.color,
+              content: decideSheetNote.content,
+              subjectiveCount: decideSheetNote.dotVotes.subjective.count ?? 0,
+              objectiveCount: decideSheetNote.dotVotes.objective.count ?? 0,
+            }}
+            disabled={isDisconnected || isCandidatePending}
+            onDecide={() => handleDecideFromSheet(decideSheetNote.id)}
+            onClose={closeDecideSheet}
+          />
         ) : null}
         {roomName ? <RoomNameDialog controls={roomName} /> : null}
         {displayName ? <RoomDisplayNameDialog controls={displayName} /> : null}

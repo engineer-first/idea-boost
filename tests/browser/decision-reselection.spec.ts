@@ -89,6 +89,12 @@ for (const width of widths(1280, 375)) {
       )[1];
       if (!content) throw new Error("再採用する候補がありません");
       await candidate.press("Enter");
+      // スマホ縦は候補を押すと下のシートが開き、シートの中で決める（G1）。
+      if (width < 640)
+        await page
+          .getByRole("dialog", { name: `採用する${label}` })
+          .getByRole("button", { name: "これに決める" })
+          .click();
       await cancel.waitFor();
       const decision = page.getByRole("region", {
         name: `採用する${label}の確定状態`,
