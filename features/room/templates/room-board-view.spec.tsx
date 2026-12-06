@@ -6474,10 +6474,9 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
   it.each([
     [1, 1],
     [2, 1],
-    [3, 2],
-    [3, 3],
+    [3, 1],
   ] as const)(
-    "%i-%i（個人ステップ・2 軸マップ）はスマホ縦でもシートにしない",
+    "%i-%i（個人ステップ）はスマホ縦でもシートにしない",
     (phaseNumber, step) => {
       mockPhoneWidth();
       setup({
@@ -6500,5 +6499,228 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
       screen.queryByRole("button", { name: "この付箋を出す" }),
     ).not.toBeInTheDocument();
     expect(onPublish).not.toHaveBeenCalled();
+  });
+});
+
+describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", () => {
+  it("3-3 でマップの付箋を選ぶと置き先を選ぶシートを出し、マップのタップで置く", () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const note = buildNote({ id: "note-1", content: "科目別の匿名質問箱" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: { ...buildInteractions([note], []), onNotePlaceOnMap },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    const sheet = screen.getByRole("dialog", { name: "置き先を選ぶ" });
+    expect(within(sheet).getByTestId("board-sheet-note")).toHaveTextContent(
+      "科目別の匿名質問箱",
+    );
+    expect(sheet).toHaveTextContent("マップの置きたい所をタップ");
+    fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"), {
+      clientX: 120,
+      clientY: 80,
+    });
+    expect(onNotePlaceOnMap).toHaveBeenCalledWith("note-1", 120, 80);
+    expect(
+      screen.queryByRole("dialog", { name: "置き先を選ぶ" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("指で押した背景のタップは、パンの開始として扱われても、動かさずに離せば置き先にする", () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const note = buildNote({ id: "note-1" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: {
+        ...buildInteractions([note], []),
+        onNotePlaceOnMap,
+        // 背景を指で押すと、カメラはパンを始めてクリックを抑える。
+        consumePanClick: () => true,
+      },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    const plane = screen.getByTestId("idea-value-feasibility-map-plane");
+    // 押してから指を大きく動かした（パンした）ときは置かない。
+    fireEvent.pointerDown(plane, {
+      pointerId: 7,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: 40,
+      clientY: 40,
+    });
+    fireEvent.click(plane, { clientX: 120, clientY: 80, detail: 1 });
+    expect(onNotePlaceOnMap).not.toHaveBeenCalled();
+    // パンで選択が外れたら、選び直してから置く。
+    clickNote(screen.getByTestId("note-card"));
+    fireEvent.pointerDown(plane, {
+      pointerId: 8,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: 121,
+      clientY: 79,
+    });
+    fireEvent.click(plane, { clientX: 120, clientY: 80, detail: 1 });
+    expect(onNotePlaceOnMap).toHaveBeenCalledWith("note-1", 120, 80);
+  });
+
+  it("選んだ付箋の選択を外した後は、マップをタップしても置かない", async () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const note = buildNote({ id: "note-1" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: { ...buildInteractions([note], []), onNotePlaceOnMap },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "置き先を選ぶ" })).getByRole(
+        "button",
+        { name: "閉じる" },
+      ),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "置き先を選ぶ" }),
+    ).not.toBeInTheDocument();
+    const plane = screen.getByTestId("idea-value-feasibility-map-plane");
+    fireEvent.pointerDown(plane, {
+      pointerType: "touch",
+      clientX: 120,
+      clientY: 80,
+    });
+    fireEvent.click(plane, { clientX: 120, clientY: 80, detail: 1 });
+    expect(onNotePlaceOnMap).not.toHaveBeenCalled();
+  });
+
+  it("付箋を運んでいる途中のタップでは置かず、置けなかったときは選んだままにする", () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => false);
+    const note = buildNote({ id: "note-1" });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: { ...buildInteractions([note], []), onNotePlaceOnMap },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    rerender(
+      <RoomBoardView
+        {...props}
+        interactions={{ ...props.interactions, isNoteDragging: true }}
+      />,
+    );
+    const plane = screen.getByTestId("idea-value-feasibility-map-plane");
+    fireEvent.click(plane, { clientX: 120, clientY: 80, detail: 1 });
+    expect(onNotePlaceOnMap).not.toHaveBeenCalled();
+    rerender(<RoomBoardView {...props} />);
+    // 運んでいる途中のタップで選択が外れていれば選び直す。
+    if (!screen.queryByRole("dialog", { name: "置き先を選ぶ" }))
+      clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.getByRole("dialog", { name: "置き先を選ぶ" }),
+    ).toBeInTheDocument();
+    fireEvent.click(plane, { clientX: 120, clientY: 80, detail: 1 });
+    expect(onNotePlaceOnMap).toHaveBeenCalledWith("note-1", 120, 80);
+    expect(
+      screen.getByRole("dialog", { name: "置き先を選ぶ" }),
+    ).toBeInTheDocument();
+  });
+
+  it("3-2 の自分の番にマイ付箋を選ぶと、マップのタップで出せると案内し、タップで出す", () => {
+    mockPhoneWidth();
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const privateNote = buildNote({
+      id: "private-1",
+      visibility: "private",
+      content: "出したい案",
+    });
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      interactions: {
+        ...buildInteractions([], [privateNote]),
+        onNotePlaceOnMap,
+      },
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    const toolbar = screen.getByTestId("private-notes-toolbar");
+    expect(toolbar).toHaveAttribute("data-sheet", "true");
+    clickNote(
+      within(screen.getByTestId("private-notes-list")).getByTestId("note-card"),
+    );
+    expect(toolbar).toHaveTextContent(
+      "マップの置きたい所をタップすると出せます",
+    );
+    fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"), {
+      clientX: 120,
+      clientY: 80,
+    });
+    expect(onNotePlaceOnMap).toHaveBeenCalledWith("private-1", 120, 80);
+  });
+
+  it("3-2 のスマホ縦は、1 段だけ見せるシートに常時の案内文を出さず、全部見せると出す", async () => {
+    mockPhoneWidth();
+    const privateNote = buildNote({ id: "private-1", visibility: "private" });
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      interactions: buildInteractions([], [privateNote]),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    const toolbar = screen.getByTestId("private-notes-toolbar");
+    // マップを収める高さを残すため。自分の番は上の案内で、置き方は付箋を選んだ後に示す。
+    expect(toolbar).not.toHaveTextContent(
+      "2軸マップの置きたい所をタップするか",
+    );
+    await userEvent.click(
+      within(toolbar).getByRole("button", { name: "マイ付箋を全部見る" }),
+    );
+    expect(toolbar).toHaveTextContent("2軸マップの置きたい所をタップするか");
+  });
+
+  it("スマホ縦では発表の案内を上の占有に数え、マップを案内の下へ収める（広い幅は数えない）", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    expect(
+      screen
+        .getByTestId("sharing-current-presenter")
+        .closest('[data-board-fit-edge="top"]'),
+    ).not.toBeNull();
+  });
+
+  it("広い幅では発表の案内を全体表示の占有に数えない", () => {
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    expect(
+      screen
+        .getByTestId("sharing-current-presenter")
+        .closest("[data-board-fit-edge]"),
+    ).toBeNull();
+  });
+
+  it("広い幅ではマップの付箋を選んでもシートを出さず、タップで動かさない", () => {
+    const onNotePlaceOnMap = vi.fn(() => true);
+    const note = buildNote({ id: "note-1" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: { ...buildInteractions([note], []), onNotePlaceOnMap },
+    });
+    clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.queryByRole("dialog", { name: "置き先を選ぶ" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"));
+    expect(onNotePlaceOnMap).not.toHaveBeenCalled();
   });
 });

@@ -135,6 +135,15 @@ export type RoomBoardInteractions = {
    * 2 軸マップのステップでは置き先を選ぶ必要があるので使わない。
    */
   onPrivateNotePublishToView?: (noteId: string) => void;
+  /**
+   * 2 軸マップで、選んだ付箋をタップした所を中心に置く（スマホ縦の E1）。マイ付箋は
+   * 自分の番に出し、共有付箋はドラッグと同じ移動の経路で動かす。置けたら true。
+   */
+  onNotePlaceOnMap?: (
+    noteId: string,
+    clientX: number,
+    clientY: number,
+  ) => boolean;
 };
 
 function readPixels(element: HTMLElement, name: string): number {
@@ -324,8 +333,15 @@ export function useRoomBoardInteractions({
     geometry: usesIdeaMapViewport ? undefined : mapNoteGeometry,
     fallbackPointFromClient: worldPointFromClient,
   });
-  const notePositionFromClient = useCallback(
-    (clientX: number, clientY: number, drag: BoardDrag): CanvasPoint | null => {
+  // マップの上の画面座標から、付箋の位置（実現のしやすさ・価値）を求める。
+  // grab は付箋のどこを持っているかの割合（0〜1）。
+  const mapNotePointFromClient = useCallback(
+    (
+      clientX: number,
+      clientY: number,
+      note: Note,
+      grab: { x: number; y: number },
+    ): CanvasPoint | null => {
       if (!usesIdeaMapViewport) return null;
       const plane = ideaMapPlaneRef.current;
       if (!plane) return null;
@@ -342,7 +358,7 @@ export function useRoomBoardInteractions({
         plane.clientWidth > 0 ? rect.width / plane.clientWidth : 1;
       // ボード上のマップでは付箋の大きさを広さで変えない。拡大率は mapZoom に含まれる。
       const metrics = getIdeaMapNoteDisplayMetrics(
-        drag.note,
+        note,
         ideaMapSizeLevel,
         responsiveScale,
         1,
@@ -359,20 +375,20 @@ export function useRoomBoardInteractions({
           bottom: rect.bottom,
         },
         { width: noteWidth, height: noteHeight },
-        {
-          x:
-            drag.previewWidth > 0
-              ? (drag.previewOffsetX / drag.previewWidth) * noteWidth
-              : 0,
-          y:
-            drag.previewHeight > 0
-              ? (drag.previewOffsetY / drag.previewHeight) * noteHeight
-              : 0,
-        },
+        { x: grab.x * noteWidth, y: grab.y * noteHeight },
       );
       return point ? { x: point.feasibility, y: point.value } : null;
     },
     [ideaMapSizeLevel, usesIdeaMapViewport, ideaMapPlaneRef.current],
+  );
+  const notePositionFromClient = useCallback(
+    (clientX: number, clientY: number, drag: BoardDrag): CanvasPoint | null =>
+      mapNotePointFromClient(clientX, clientY, drag.note, {
+        x: drag.previewWidth > 0 ? drag.previewOffsetX / drag.previewWidth : 0,
+        y:
+          drag.previewHeight > 0 ? drag.previewOffsetY / drag.previewHeight : 0,
+      }),
+    [mapNotePointFromClient],
   );
   // 固定マップ以外はdevelopの移動権限と、付箋が収まる高さの制約を維持する。
   const canMoveSharedNotes =
@@ -677,6 +693,32 @@ export function useRoomBoardInteractions({
     if (!holdsSharedNote(event.pointerId)) onCursorLeave();
   }
 
+  const placeNoteOnMap = (
+    noteId: string,
+    clientX: number,
+    clientY: number,
+  ): boolean => {
+    const privateNote = privateNotes.find((note) => note.id === noteId);
+    const sharedNote = notes.find((note) => note.id === noteId);
+    const note = privateNote ?? sharedNote;
+    if (!note || note.excluded) return false;
+    if (privateNote ? !canPublish : !canMoveSharedNotes) return false;
+    const point = mapNotePointFromClient(clientX, clientY, note, {
+      x: 0.5,
+      y: 0.5,
+    });
+    if (!point) return false;
+    if (privateNote) {
+      // 出した後の自動の全体表示で、見ている場所を動かさない。
+      preserveCamera();
+      onPrivateNotePublish(noteId, point.x, point.y);
+      return true;
+    }
+    onNoteDragStart(noteId);
+    onNoteDragEnd(noteId, point.x, point.y);
+    return true;
+  };
+
   const publishPrivateNoteToView = (noteId: string) => {
     if (!canPublish || usesIdeaMapViewport || isIdeaValueFeasibilityMapVisible)
       return;
@@ -807,6 +849,7 @@ export function useRoomBoardInteractions({
       handleSharedNoteDragStart(noteId, event, origin);
     },
     onPrivateNotePublishToView: publishPrivateNoteToView,
+    onNotePlaceOnMap: placeNoteOnMap,
     onPrivateNoteDragStart: (noteId, event, origin) => {
       stopReleaseWait();
       // マイ付箋はviewport外にあるためcameraのpointerdownを通らない。

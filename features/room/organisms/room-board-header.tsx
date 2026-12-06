@@ -77,6 +77,7 @@ import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
 import {
+  usePhoneBoard,
   useSharingAnnouncementVisible,
   useWideBoard,
 } from "../logic/use-wide-board";
@@ -522,6 +523,7 @@ export function RoomBoardHeader({
     !progress.connectedUserIds.includes(presenter.userId);
   // 交代の瞬間だけでなく発表中ずっと出し、誰の番かをボードを見たまま分かるようにする。
   const isWideBoard = useWideBoard();
+  const isPhoneBoard = usePhoneBoard();
   const showsNextStep =
     phase.kind === "step" &&
     !(isResultStep(phase) && isFinalStep) &&
@@ -782,7 +784,17 @@ export function RoomBoardHeader({
         </div>
         {/* 発表者の案内は左上の列の外に置く。スマホ縦の列は縦にスクロールする領域なので、
             中に置くと列の外へ出た案内が切り取られて見えなくなる。 */}
-        {sharingAnnouncement}
+        {/* スマホ縦では案内が盤面の上部を横いっぱいに覆うので、全体表示（2 軸マップを含む）の
+            上の占有に数える。箱は作らず（contents）、幅が変わっても案内を作り直さない。
+            広い幅の全体表示は変えない。 */}
+        <div
+          className="pointer-events-none contents"
+          data-board-fit-edge={
+            sharingAnnouncement && isPhoneBoard ? "top" : undefined
+          }
+        >
+          {sharingAnnouncement}
+        </div>
 
         {/* 広い画面では、テーマ・ステップの帯・次への矢印を中央の 1 つの部品にまとめ、
             押せない間の理由を帯の下に小さく出す（#1680 案B）。位置は view が左上のヒントくんと

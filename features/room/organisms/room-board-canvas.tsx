@@ -335,6 +335,7 @@ export function RoomBoardCanvas({
   const canvasMessages = useTranslations("app.boardCanvas");
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
+  const privateNotesMessages = useTranslations("app.boardPrivateNotes");
   const publishBlockedHint = canvasMessages("publishBlocked");
   const isAdditionalWritingStep =
     isAdditionalWriting && phase.kind === "step" && phase.step === 1;
@@ -464,13 +465,15 @@ export function RoomBoardCanvas({
   const privateNotesInteractionBlocked =
     boardInteractionBlocked && !isInitialPersonalEntryPhase;
   // スマホ縦の共有・整理などでは、マイ付箋を右の欄ではなく画面下のシートにして盤面を隠さない（B1）。
-  // 2 軸マップのステップは置き先を選ぶ操作が別にあるので、今は右の欄のまま。
+  // 2 軸マップ（3-2）も、右の欄でマップを左へ押し込まないよう下のシートにする（E1）。
   const isPhoneBoard = usePhoneBoard();
   const usesPrivateNotesSheet =
-    isPhoneBoard &&
-    !isPersonalNoteEntryPhase &&
-    !isAdditionalWritingStep &&
-    !isIdeaMapWorkspaceStep;
+    isPhoneBoard && !isPersonalNoteEntryPhase && !isAdditionalWritingStep;
+  const canPublishFromSheet =
+    usesPrivateNotesSheet &&
+    canPublishPrivateNote &&
+    !privateNotesInteractionBlocked &&
+    !isSavingBeforeShare;
   // 1-1・2-1・3-1の執筆エリアは上部の操作欄の直下に固定する。
   // 右のマイ付箋の欄は、接続の案内が出ている間は案内の下から始め、案内を避けて下がったタイマーの段にも重ねない。
   // 個人ステップの枠（personalWorkspacePanel）は画面を広く使うので跳ねないよう定位置に置くが、右の欄は狭く、見出しが隠れるほうが困るので下げる。
@@ -530,7 +533,11 @@ export function RoomBoardCanvas({
     ? canvasMessages("savingBeforeShare")
     : isPhaseStep(phase, 3, 2)
       ? canPublishPrivateNote
-        ? ownTurnHint(canvasMessages("shareOnMap"))
+        ? ownTurnHint(
+            canvasMessages(
+              usesPrivateNotesSheet ? "shareOnMapSheet" : "shareOnMap",
+            ),
+          )
         : waitingTurnHint
       : phase.kind === "step" && phase.step === 2
         ? canPublishPrivateNote
@@ -1351,6 +1358,17 @@ export function RoomBoardCanvas({
               // 2-1の問いのヒントは、PC・iPad では左の空き列に重ねるので付箋欄を下まで使う。
               // スマホ幅だけは付箋欄の下に入口の高さを空ける。
               className={`${usesPrivateNotesSheet ? privateNotesSheetContainerClassName : privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-28" : ""}`}
+              // 2 軸マップのシートは、マップを収める高さを残すため、下の道具の段のすぐ上まで下げる。
+              // 段の上に予約した操作の高さは、段の上に操作（「個人に戻って書き足す」など）が
+              // 出ているときだけ空ける。
+              style={
+                usesPrivateNotesSheet && isIdeaMapWorkspaceStep
+                  ? {
+                      bottom:
+                        "calc(var(--board-private-dock-bottom) - var(--board-operation-height, 62px) - 0.5rem + min(calc(var(--board-operation-height, 62px) + 0.5rem), calc(var(--board-phase-hud-height, 0px) * 1000)))",
+                    }
+                  : undefined
+              }
               // 2軸マップの全体表示では、右のマイ付箋の欄の下へマップを入れない。
               // スマホ縦の下のシートは、全体表示と「出す」の置き先から下の占有として除く。
               data-board-fit-edge={
@@ -1432,12 +1450,15 @@ export function RoomBoardCanvas({
                 onDragStart={onPrivateNoteDragStart}
                 sheet={usesPrivateNotesSheet}
                 onPublishSelected={
-                  usesPrivateNotesSheet &&
-                  onPrivateNotePublishToView &&
-                  canPublishPrivateNote &&
-                  !privateNotesInteractionBlocked &&
-                  !isSavingBeforeShare
+                  canPublishFromSheet && !isIdeaMapWorkspaceStep
                     ? onPrivateNotePublishToView
+                    : undefined
+                }
+                compactPeek={usesPrivateNotesSheet && isIdeaMapWorkspaceStep}
+                // 2 軸マップでは置き先を選ぶので「出す」ボタンではなく、マップのタップを案内する。
+                selectedHint={
+                  canPublishFromSheet && isIdeaMapWorkspaceStep
+                    ? privateNotesMessages("placeOnMapHint")
                     : undefined
                 }
               />
