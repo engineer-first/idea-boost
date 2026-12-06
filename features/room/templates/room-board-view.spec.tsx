@@ -1030,6 +1030,31 @@ describe("問いの投票シールと付箋移動の排他", () => {
     expect(props.interactions.onNoteDragStart).not.toHaveBeenCalled();
   });
 
+  it("広い幅では選んだシールを自分が貼った付箋にもう一度タップすると重ねて貼る", () => {
+    const note = buildNote({
+      dotVotes: {
+        subjective: { ownCount: 0, votedByMe: false },
+        objective: { ownCount: 1, votedByMe: true },
+      },
+    });
+    const { props } = setup({
+      phase: buildPhaseStep(3, 2),
+      notes: [note],
+    });
+    const card = screen.getByTestId("note-card");
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    fireEvent.click(
+      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+    );
+    const surface = card.querySelector<HTMLElement>(
+      "[data-canvas-note-surface]",
+    );
+    if (!surface) throw new Error("付箋の面がありません");
+    fireEvent.click(surface, { clientX: 150, clientY: 175 });
+    expect(props.onNoteVote).toHaveBeenCalledOnce();
+    expect(props.onNoteVoteRemove).not.toHaveBeenCalled();
+  });
+
   it("スマホ縦では選んだシールを自分が貼った付箋にもう一度タップすると1票外す", () => {
     usePhoneWidth();
     const note = buildNote({

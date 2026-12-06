@@ -642,17 +642,21 @@ export function RoomBoardView({
     ...moveHistory,
     undo: {
       ...moveHistory.undo,
-      disabled: moveHistory.undo.disabled || isVoteStickerHeld,
+      disabled: moveHistory.undo.disabled || isVoteStickerHeld || isPhoneVoting,
       reason: isVoteStickerHeld
         ? t("moveUndoBlocked")
-        : moveHistory.undo.reason,
+        : isPhoneVoting
+          ? t("moveBlockedWhileVoting")
+          : moveHistory.undo.reason,
     },
     redo: {
       ...moveHistory.redo,
-      disabled: moveHistory.redo.disabled || isVoteStickerHeld,
+      disabled: moveHistory.redo.disabled || isVoteStickerHeld || isPhoneVoting,
       reason: isVoteStickerHeld
         ? t("moveRedoBlocked")
-        : moveHistory.redo.reason,
+        : isPhoneVoting
+          ? t("moveBlockedWhileVoting")
+          : moveHistory.redo.reason,
     },
   };
   const boardInteractionBlocked =

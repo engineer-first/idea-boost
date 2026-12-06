@@ -13,7 +13,8 @@ import { includeMobile } from "./viewports";
 
 // スマホ縦の投票（F1）。投票中は付箋を指で押して引いても動かさず、
 // シールを選んで付箋をタップすると貼り、同じ付箋をもう一度タップすると外す。
-// 広い幅で付箋を動かせる問いの投票（2-3）で確かめる。
+// 広い幅で付箋を動かせる問いの投票（2-3）で確かめる。DOM テストと重なる部分もあるが、
+// ここでは指の押下からクリックが作られる流れと、パンの抑止との兼ね合いを実ブラウザで見る。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-vote-tap";
 let browser: Browser;
@@ -78,7 +79,7 @@ describe.skipIf(!includeMobile).each([
     page = await context.newPage();
     page.setDefaultTimeout(5000);
     await page.goto(
-      `${origin}/iframe.html?id=room-roomboardview--canvas-input-hmw-voting&viewMode=story`,
+      `${origin}/iframe.html?id=room-roomboardview--canvas-input-question-voting&viewMode=story`,
     );
     await page.getByTestId("vote-palette-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);

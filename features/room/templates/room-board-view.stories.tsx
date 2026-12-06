@@ -1561,15 +1561,6 @@ export const CanvasInputVoting: Story = {
   },
 };
 
-// 問いの投票（2-3）は広い幅では付箋を動かせる。スマホ縦では投票中の移動を止める（F1）。
-export const CanvasInputHmwVoting: Story = {
-  ...CanvasInputVoting,
-  args: {
-    ...CanvasInputVoting.args,
-    phase: buildPhaseStep(3, 2),
-    hmwDecidedIssue: GUIDE_ISSUE,
-  },
-};
 export const CanvasInputQuestionVoting: Story = {
   ...CanvasInputVoting,
   args: {
