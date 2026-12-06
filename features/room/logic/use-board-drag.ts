@@ -27,6 +27,8 @@ function isPrivatePanelExpanded(toolbar: HTMLDivElement | null): boolean {
   return (
     toolbar !== null &&
     (toolbar.dataset?.presentation === "workspace" ||
+      // スマホ縦の下のシートは、1 段だけ見せている間も付箋を掴める（B1）。
+      toolbar.dataset?.sheet === "true" ||
       toolbar.dataset?.expanded !== "false")
   );
 }
@@ -199,11 +201,14 @@ function pointerClearOfPrivatePanel({
   clientY,
   drag,
   panel,
+  direction = "left",
 }: {
   clientX: number;
   clientY: number;
   drag: BoardDrag;
   panel: { left: number; top: number; right: number; bottom: number };
+  /** 右の欄は左へ、スマホ縦の下のシートは上へ逃がす。 */
+  direction?: "left" | "up";
 }): { clientX: number; clientY: number } {
   const left = clientX - drag.previewOffsetX;
   const top = clientY - drag.previewOffsetY;
@@ -217,6 +222,11 @@ function pointerClearOfPrivatePanel({
   ) {
     return { clientX, clientY };
   }
+  if (direction === "up")
+    return {
+      clientX,
+      clientY: clientY + panel.top - PRIVATE_PANEL_DROP_GAP_PX - bottom,
+    };
   return {
     clientX: clientX + panel.left - PRIVATE_PANEL_DROP_GAP_PX - right,
     clientY,
@@ -680,11 +690,16 @@ export function useBoardDrag({
       ) {
         return { clientX, clientY };
       }
+      // スマホ縦の下のシートは、置かれる列が左右いっぱいの縦長の箱なので、見えるシートだけを
+      // 避けて上へ逃がす。下は操作の段なので逃がさない。
+      const isSheet = panel?.dataset?.sheet === "true";
       // 欄の高さは中身で変わり、聞き手の欄は発表者より長いことがある。
       // 欄が置かれる列（private-notes-dock）全体を避ける。
-      const column =
-        panel?.closest?.<HTMLElement>("[data-testid='private-notes-dock']") ??
-        panel;
+      const column = isSheet
+        ? panel
+        : (panel?.closest?.<HTMLElement>(
+            "[data-testid='private-notes-dock']",
+          ) ?? panel);
       const rect = column?.getBoundingClientRect();
       if (!rect || rect.right <= rect.left || rect.bottom <= rect.top) {
         return { clientX, clientY };
@@ -694,6 +709,7 @@ export function useBoardDrag({
         clientY,
         drag: current,
         panel: rect,
+        direction: isSheet ? "up" : "left",
       });
     },
     [privateToolbarRef],

@@ -6,7 +6,7 @@ import type {
   RefObject,
 } from "react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { getNoteHeight } from "@/contracts/board";
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { SharingState } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
@@ -130,7 +130,17 @@ export type RoomBoardInteractions = {
     event: ReactPointerEvent<HTMLElement>,
     origin?: { clientX: number; clientY: number },
   ) => void;
+  /**
+   * マイ付箋を、マイ付箋の欄に隠れていない盤面の中央へ出す（スマホ縦の「出す」、B1）。
+   * 2 軸マップのステップでは置き先を選ぶ必要があるので使わない。
+   */
+  onPrivateNotePublishToView?: (noteId: string) => void;
 };
+
+function readPixels(element: HTMLElement, name: string): number {
+  const value = Number.parseFloat(element.style.getPropertyValue(name));
+  return Number.isFinite(value) ? value : 0;
+}
 
 export function useRoomBoardInteractions({
   getFitInsets,
@@ -667,6 +677,70 @@ export function useRoomBoardInteractions({
     if (!holdsSharedNote(event.pointerId)) onCursorLeave();
   }
 
+  const publishPrivateNoteToView = (noteId: string) => {
+    if (!canPublish || usesIdeaMapViewport || isIdeaValueFeasibilityMapVisible)
+      return;
+    const note = privateNotes.find((candidate) => candidate.id === noteId);
+    const scroller = boardScrollerRef.current;
+    if (!note || !scroller) return;
+    const rect = scroller.getBoundingClientRect();
+    // 上の現在地・案内と、マイ付箋の欄（下のシート）に覆われた所を除いた、見えている盤面の中央。
+    const insets = getFitInsets?.(scroller);
+    // スマホ縦の発表の案内は押せない表示なので全体表示の占有に数えない。タイマーの段と案内の
+    // 下端（use-floating-timer が root に書く）からを、見えている盤面とする。
+    const root = boardRootRef.current;
+    const reservedTop = root
+      ? root.getBoundingClientRect().top +
+        readPixels(root, "--board-timer-row-bottom") +
+        readPixels(root, "--board-mobile-announcement-space")
+      : rect.top;
+    const visibleTop = Math.max(rect.top + (insets?.top ?? 0), reservedTop);
+    // 「この付箋を出す」の段は出した直後に消えるので、シートの上端からその高さを除く。
+    const toolbar = privateToolbarRef.current;
+    const toolbarTop =
+      (toolbar?.getBoundingClientRect().top ?? rect.bottom) +
+      (toolbar
+        ?.querySelector?.<HTMLElement>("[data-private-notes-publish]")
+        ?.getBoundingClientRect().height ?? 0);
+    const visibleBottom = Math.max(
+      visibleTop,
+      Math.min(rect.bottom - (insets?.bottom ?? 0), toolbarTop),
+    );
+    const noteHeight = getNoteHeight(note.content, note.fontSize);
+    // 見えている盤面が付箋より狭いときは、中央ではなく案内のすぐ下に上端をそろえる。
+    const noteScreenHeight = noteHeight * camera.zoom;
+    const centerClientY = Math.max(
+      (visibleTop + visibleBottom) / 2,
+      visibleTop + noteScreenHeight / 2 + 8,
+    );
+    const center = worldPointFromClient(
+      rect.left + rect.width / 2,
+      centerClientY,
+    );
+    if (!center) return;
+    let x = Math.round(center.x - NOTE_WIDTH / 2);
+    let y = Math.round(center.y - noteHeight / 2);
+    // 続けて出した付箋がぴったり重ならないよう、同じ場所に付箋があれば斜めにずらす。
+    for (
+      let attempt = 0;
+      attempt < 10 &&
+      notes.some(
+        (shared) => Math.abs(shared.x - x) < 16 && Math.abs(shared.y - y) < 16,
+      );
+      attempt += 1
+    ) {
+      x += 24;
+      y += 24;
+    }
+    // 出した後の自動の全体表示で、見ている場所を動かさない。
+    preserveCamera();
+    onPrivateNotePublish(
+      noteId,
+      clampCanvasCoordinate(x),
+      clampCanvasCoordinate(y),
+    );
+  };
+
   return {
     boardRootRef,
     boardScrollerRef,
@@ -732,6 +806,7 @@ export function useRoomBoardInteractions({
       stopReleaseWait();
       handleSharedNoteDragStart(noteId, event, origin);
     },
+    onPrivateNotePublishToView: publishPrivateNoteToView,
     onPrivateNoteDragStart: (noteId, event, origin) => {
       stopReleaseWait();
       // マイ付箋はviewport外にあるためcameraのpointerdownを通らない。

@@ -2935,6 +2935,15 @@ export function RoomBoardView({
           onPrivateNoteContentChange={onPrivateNoteContentChange}
           onPrivateNoteDelete={onPrivateNoteDelete}
           onPrivateNoteDragStart={handlePrivateDragStart}
+          onPrivateNotePublishToView={
+            isPhoneBoard && interactions.onPrivateNotePublishToView
+              ? (noteId) => {
+                  // 出した付箋を選んだままにすると、盤面の付箋の操作シートが重なって開く。
+                  setSelectedNoteId(null);
+                  interactions.onPrivateNotePublishToView?.(noteId);
+                }
+              : undefined
+          }
           remoteCursors={remoteCursors}
           isFollowingPresenterView={isFollowingPresenterView}
           isPresenterViewOwner={isPresenterViewOwner}
