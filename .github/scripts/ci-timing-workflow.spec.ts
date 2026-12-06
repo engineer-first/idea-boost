@@ -139,11 +139,20 @@ describe("PRごとのCIで待つ検査", () => {
     }
   });
 
-  it("smoke は develop へのマージ後だけ回し、PR の build では Preview bundle を作らない", () => {
-    // 本番構成の smoke は develop へのマージ後と deploy の gate で確かめる。
-    // Preview bundle の起動確認は preview ラベルを付けた PR だけ preview-build.yml で回す
-    // （人が動く画面で見るときだけ Preview を作る、2026-12-05 のオーナー判断）。
-    expect(ci.jobs.smoke.if).toBe("github.event_name == 'push'");
+  it("smoke は依存・Worker に入るコードを変えた PR でもマージ前に回し、skipped で通さない", () => {
+    // next 16.5.0（#1741）は PR で smoke が skipped（成功扱い）のまま自動マージされ、
+    // develop で `/` が 500 になった。ジョブは常に走らせ、判定でステップだけを飛ばす。
+    // Cloudflare に Preview は作らず、wrangler dev（ローカルの workerd）で起動する。
+    const smoke = ci.jobs.smoke;
+    expect(smoke.if).toBeUndefined();
+    // build を待たずに並列に走らせ、PR の待ち時間を延ばさない（smoke は自分で build する）。
+    expect(smoke.needs).toBeUndefined();
+    const run = smoke.steps.find((s) => s.run === "npm run smoke");
+    expect(run?.if).toBe("steps.scope.outputs.smoke == 'true'");
+    expect(smoke.steps.find((s) => s.id === "scope")?.run).toContain(
+      "scripts/ci-scope.mts",
+    );
+    // Preview bundle は preview ラベルを付けた PR だけ preview-build.yml で作る。
     expect(
       ci.jobs.build.steps.some((s) => s.run?.includes("preview-smoke.mts")),
     ).toBe(false);

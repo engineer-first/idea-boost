@@ -55,6 +55,7 @@ function runStep(s: Step, stubs: Record<string, string>) {
 
 const browserScope = step("browser.yml", "shard", "scope");
 const workerScope = step("ci.yml", "workers", "scope");
+const smokeScope = step("ci.yml", "smoke", "scope");
 const mobileLabel = "echo false"; // gh pr view の代わり（mobile ラベル無し）
 
 describe("検査範囲の判定が落ちたら、検査を省かずチェックを失敗させる", () => {
@@ -93,5 +94,34 @@ describe("検査範囲の判定が落ちたら、検査を省かずチェック�
   it("worker：変更ファイルの一覧が取れなければ、ステップが失敗する", () => {
     const r = runStep(workerScope, { git: "echo docs/README.md; exit 1" });
     expect(r.status).not.toBe(0);
+  });
+
+  it("smoke：判定スクリプトが落ちたら、ステップが失敗する（smoke=false で省かない）", () => {
+    const r = runStep(smokeScope, { node: "exit 1" });
+    expect(r.status).not.toBe(0);
+    expect(r.output).not.toContain("smoke=false");
+  });
+
+  it("smoke：変更ファイルの一覧が取れなければ、ステップが失敗する", () => {
+    const r = runStep(smokeScope, { git: "echo docs/README.md; exit 1" });
+    expect(r.status).not.toBe(0);
+  });
+
+  it("smoke：判定が true/false 以外を返したら、ステップが失敗する", () => {
+    const r = runStep(smokeScope, { node: "echo unexpected" });
+    expect(r.status).not.toBe(0);
+    expect(r.output).not.toContain("smoke=false");
+  });
+
+  it("smoke：依存を変えた PR では smoke=true を書く", () => {
+    const r = runStep(smokeScope, { git: "echo package-lock.json" });
+    expect(r.status).toBe(0);
+    expect(r.output).toContain("smoke=true");
+  });
+
+  it("smoke：文書だけの PR では smoke=false を書く", () => {
+    const r = runStep(smokeScope, { git: "echo docs/README.md" });
+    expect(r.status).toBe(0);
+    expect(r.output).toContain("smoke=false");
   });
 });

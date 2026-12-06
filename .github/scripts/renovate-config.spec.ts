@@ -181,6 +181,31 @@ describe("Renovateの更新方針 (#395)", () => {
     }
   });
 
+  it("next 16.5 を止めている間、OpenNext の更新は自動マージせず、ループが止めを外せるか確かめる (#1744)", () => {
+    // 止めを外す条件（OpenNext が next 16.5 に対応）を、人が思い出さなくても
+    // OpenNext の更新PRが届いた時点でループ（build）が確かめられるようにする。
+    const banned = rules.some(
+      (r) =>
+        r.matchPackageNames?.includes("next") &&
+        r.allowedVersions?.includes("16\\.5"),
+    );
+    expect(banned).toBe(true);
+    for (const type of ["patch", "minor"]) {
+      const opennext = resolve(devDep("@opennextjs/cloudflare", type));
+      expect(opennext.automerge, type).toBe(false);
+      // まとめPRに混ぜると、ほかの依存の自動マージまで止まる。
+      expect(opennext.groupName, type).not.toBe(
+        resolve(devDep("vitest", type)).groupName,
+      );
+    }
+    // 週1回のlockfileメンテナンスは範囲内の版を上げて自動マージするので、範囲指定のままだと
+    // OpenNextの単独PRが出ずにループが確かめる機会が消える。版を固定してRenovateのPRに任せる。
+    const pkg = JSON.parse(read("package.json"));
+    expect(pkg.devDependencies["@opennextjs/cloudflare"]).toMatch(
+      /^\d+\.\d+\.\d+$/,
+    );
+  });
+
   it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {
     const override = resolve(dep("glob", "patch", "10.5.0", "overrides"));
     expect(override.groupName).toBeUndefined();

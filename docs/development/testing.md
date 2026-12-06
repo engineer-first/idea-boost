@@ -104,13 +104,13 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 [scripts/ci-scope.mts](../../scripts/ci-scope.mts)、判定できない場所の変更は回す側に倒す。
 エージェントは push 前に、変更範囲に必要な検査をローカルで実行する（[AGENTS.md](../../AGENTS.md#開発と検証)）。
 
-| 検査                                      | PR                                                     | develop へのマージ後 | リリース（deploy gate） |
-| ----------------------------------------- | ------------------------------------------------------ | -------------------- | ----------------------- |
-| lint・型・unit / DOM・build               | 毎回（Preview bundle の起動確認を含む）                | 毎回                 | 毎回                    |
-| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更  | 毎回                 | `test:workers` だけ     |
-| browser（PC・iPad 幅）                    | 画面のコード・`contracts/`・`lib/`・依存の変更         | 毎回                 | なし                    |
-| browser（スマホ幅）                       | `mobile` ラベルを付けた PR・手動実行で指定したときだけ | なし                 | なし                    |
-| smoke（本番構成の疎通・トップとログイン） | なし（build の preview-smoke が代わりに確かめる）      | 毎回                 | 毎回                    |
+| 検査                                      | PR                                                      | develop へのマージ後 | リリース（deploy gate） |
+| ----------------------------------------- | ------------------------------------------------------- | -------------------- | ----------------------- |
+| lint・型・unit / DOM・build               | 毎回                                                    | 毎回                 | 毎回                    |
+| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更   | 毎回                 | `test:workers` だけ     |
+| browser（PC・iPad 幅）                    | 画面のコード・`contracts/`・`lib/`・依存の変更          | 毎回                 | なし                    |
+| browser（スマホ幅）                       | `mobile` ラベルを付けた PR・手動実行で指定したときだけ  | なし                 | なし                    |
+| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更 | 毎回                 | 毎回                    |
 
 - [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke、
   [Browser](../../.github/workflows/browser.yml) は browser を実行する。
@@ -121,8 +121,13 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
   手元で同じ分け方を再現するときは `npm run test -- --shard=1/2` のように渡す。
 - ループの PR は必須チェックを待たずに auto-merge を予約し、落ちた PR は次の build が拾う
   （[ループ開発のマージの決まり](../loop/README.md#マージの決まり)）。
-- 対象外の検査は、ステップを飛ばしてジョブを成功で終える（smoke は PR ではジョブごと skipped）。
-  必須チェックが pending で残らないようにするため。
+- 対象外の検査は、ステップを飛ばしてジョブを成功で終える。ジョブごと skipped にはしない
+  （skipped は成功扱いで、検査が走っていないことが結果から読めない。[ADR 0041](../adr/0041-pr-smoke-before-merge.md)）。
+  必須チェックが pending で残らないようにするため。範囲の判定に失敗したら省かずにジョブを落とす。
+- smoke は PR でも Cloudflare に資源を作らず、runner の中の `wrangler dev`（ローカルの workerd）で起動する。
+  build を待たずに並列に走るので、PR の待ち時間は延びない。PR で省いた変更（文書・CI 以外の workflow・Renovate の設定）が
+  develop の smoke を赤くしたら、mend ループ（毎時 :05 起動）が直すか原因の PR を戻す
+  （[ループの一覧](../loop/reference.md)、[mend](../loop/prompts/mend.md)）。
 - スマホ縦の対応の下限は幅 390px（iPhone 17 世代の 402〜440 を含む）。それ未満は崩れても直さず、幅 360 の既存検査が落ちたら 390 へ上げてよい。
 - スマホ縦の見た目や操作を変える PR には `mobile` ラベルを付ける。
   付けると [Browser Mobile Label](../../.github/workflows/browser-mobile-label.yml) が PR の Browser を再実行し、スマホ幅も検査する。
