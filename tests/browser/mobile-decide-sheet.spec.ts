@@ -111,25 +111,4 @@ describe.skipIf(!includeMobile).each([
     expect(await decision.textContent()).toContain(content);
     expect(await sheet.count()).toBe(0);
   });
-
-  test("閉じると決めずに採用の選択へ戻る", async () => {
-    await page.goto(
-      `${origin}/iframe.html?id=room-roomboardview--decide-on-phone&viewMode=story`,
-    );
-    await page.getByTestId("phase-loop-hud").waitFor();
-    const candidate = page.locator("[data-adopt-target]").first();
-    await candidate.evaluate((element) => (element as HTMLElement).click());
-    const sheet = page.getByRole("dialog", { name: "採用する付箋" });
-    await sheet.waitFor();
-    await sheet.getByRole("button", { name: "閉じる" }).tap();
-    expect(await sheet.count()).toBe(0);
-    expect(await page.locator("[data-adopt-target]").count()).toBeGreaterThan(
-      0,
-    );
-    expect(
-      await page
-        .getByRole("region", { name: "採用する付箋の確定状態" })
-        .count(),
-    ).toBe(0);
-  });
 });

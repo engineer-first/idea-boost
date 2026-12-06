@@ -681,9 +681,17 @@ export function RoomBoardView({
           (note) => note.id === decideSheetNoteId && !note.excluded,
         ) ?? null)
       : null;
+  const isDecideSheetOpenRef = useRef(false);
+  isDecideSheetOpenRef.current = decideSheetNote !== null;
+  // 採用モードを抜けた・幅が広がった・候補が除外されたなどでシートが出せなくなったら、
+  // 開いていた候補も、ほかの参加者へ見せている注目も外す。
+  const decideSheetLost =
+    decideSheetNoteId !== null && decideSheetNote === null;
   useEffect(() => {
-    if (!isAdoptMode || !isPhoneBoard) setDecideSheetNoteId(null);
-  }, [isAdoptMode, isPhoneBoard]);
+    if (!decideSheetLost) return;
+    setDecideSheetNoteId(null);
+    handleAdoptionFocusChange(null);
+  });
 
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
@@ -1173,7 +1181,7 @@ export function RoomBoardView({
   }
 
   function handleDecideFromSheet(noteId: string) {
-    setDecideSheetNoteId(null);
+    closeDecideSheet();
     if (
       boardInteractionBlocked ||
       !isAdoptMode ||
@@ -1182,6 +1190,13 @@ export function RoomBoardView({
     )
       return;
     decideNote(noteId);
+  }
+
+  // シートを開くとフォーカスが候補から外れ、盤面は注目を外そうとする。シートで読んでいる
+  // 間は、ほかの参加者へ見せる注目をシートの候補のまま保つ。
+  function handleCanvasAdoptionFocusChange(noteId: string | null): void {
+    if (isDecideSheetOpenRef.current) return;
+    handleAdoptionFocusChange(noteId);
   }
 
   function handleAdoptionFocusChange(noteId: string | null): void {
@@ -2837,7 +2852,7 @@ export function RoomBoardView({
           onNoteVoteStickerRemove={onNoteVoteStickerRemove}
           onNoteVoteStickerDragStart={handleVoteStickerDragStart}
           isAdoptMode={isAdoptMode}
-          onAdoptionFocusChange={handleAdoptionFocusChange}
+          onAdoptionFocusChange={handleCanvasAdoptionFocusChange}
           onAdoptNote={handleAdoptNote}
           onGroupCreate={onGroupCreate}
           onGroupUpdateName={onGroupUpdateName}

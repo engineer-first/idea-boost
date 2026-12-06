@@ -1021,6 +1021,7 @@ export const IdeaDecisionReselection: Story = {
 };
 
 // スマホ縦の決定ステップ。候補をタップすると下のシートで本文と票数を読んでから決める（G1）。
+// 幅はウィンドウで判定するので、Storybook の viewport を 640 未満（390 など）にして見る。
 export const DecideOnPhone: Story = {
   render: decisionReselectionRender,
   args: {

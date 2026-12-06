@@ -70,7 +70,8 @@ export function DecideNoteSheet({
       </div>
       <Button
         type="button"
-        className="mt-3 h-12 w-full text-base"
+        // アイコンはシートの閉じると同じ 20px にそろえる。
+        className="mt-3 h-12 w-full text-base [&_svg:not([class*='size-'])]:size-5"
         disabled={disabled}
         onClick={onDecide}
       >

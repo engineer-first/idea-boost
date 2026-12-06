@@ -19,6 +19,7 @@ export type BoardSheetProps = {
 // 「付箋をタップで選ぶ → 下のシートで操作する」の型を、どのステップでもこの部品でそろえる。
 // 盤面を見せたまま操作できるよう非モーダルにし、ほかの付箋をタップすれば中身が入れ替わる。
 // 盤面の押下の取り扱い（パン・範囲選択）に巻き込まないよう、native の操作部品として印を付ける。
+// notes・dot-vote から room は import できないので、シートは room の templates で組み立てる。
 export function BoardSheet({
   label,
   onClose,
@@ -28,8 +29,23 @@ export function BoardSheet({
   const t = useTranslations("app.boardSheet");
   const sheetRef = useRef<HTMLElement>(null);
   // 開いたらシートへフォーカスを移し、読み上げとキーボードで続けて操作できるようにする。
+  // 閉じたら開く前の場所（押した付箋など）へ戻す。その場所が消えていれば戻さない。
   useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     sheetRef.current?.focus({ preventScroll: true });
+    return () => {
+      const sheet = sheetRef.current;
+      const active = document.activeElement;
+      const focusWasInSheet =
+        active === null ||
+        active === document.body ||
+        sheet?.contains(active) === true;
+      if (focusWasInSheet && opener?.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <section
@@ -59,7 +75,8 @@ export function BoardSheet({
           size="icon-lg"
           aria-label={t("close")}
           title={t("close")}
-          className="absolute top-1 right-2 [&_svg:not([class*='size-'])]:size-5"
+          // 指で押しやすい 44px 角にし、アイコンはシートの主ボタンと同じ 20px にそろえる。
+          className="absolute top-0 right-1 size-11 [&_svg:not([class*='size-'])]:size-5"
           onClick={onClose}
         >
           <X aria-hidden="true" />
