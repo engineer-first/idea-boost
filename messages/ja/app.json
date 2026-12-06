@@ -1450,6 +1450,11 @@
     "editLabel": "付箋を直す",
     "done": "完了",
     "placeOnMapLabel": "置き先を選ぶ",
-    "placeOnMapHint": "マップの置きたい所をタップすると、そこへ動かします。指で引いても動かせます。"
+    "placeOnMapHint": "マップの置きたい所をタップすると、そこへ動かします。指で引いても動かせます。",
+    "moveToGroup": "グループへ移動",
+    "unnamedGroup": "「{sample}」のグループ",
+    "moveToGroupHint": "選んだグループの隣へ動かします。指で引いても動かせます。",
+    "movedToGroup": "「{name}」へ動かしました",
+    "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。"
   }
 }

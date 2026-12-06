@@ -1684,6 +1684,11 @@
     "editLabel": "Edit note",
     "done": "Done",
     "placeOnMapLabel": "Choose where to place",
-    "placeOnMapHint": "Tap a spot on the map to move the note there. You can also drag it."
+    "placeOnMapHint": "Tap a spot on the map to move the note there. You can also drag it.",
+    "moveToGroup": "Move to group",
+    "unnamedGroup": "Group with “{sample}”",
+    "moveToGroupHint": "Moves the note next to the group you choose. You can also drag it.",
+    "movedToGroup": "Moved to “{name}”",
+    "moveToGroupFailed": "There is no free space nearby. Drag the note to move it."
   }
 }
