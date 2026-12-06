@@ -1567,6 +1567,52 @@ export const ShareMyNotesOnPhone: Story = {
   },
 };
 
+// スマホ縦の 1-3 で、付箋を選んでグループの一覧から行き先を選ぶ（D1）。
+export const MoveToGroupOnPhone: Story = {
+  ...CanvasInputInteraction,
+  args: {
+    ...CanvasInputInteraction.args,
+    phase: STEP_1_3,
+    notes: [
+      buildNote({
+        id: "group-a-1",
+        authorId: ME,
+        x: 0,
+        y: 0,
+        content: "通知が多すぎる",
+      }),
+      buildNote({
+        id: "group-a-2",
+        x: 220,
+        y: 0,
+        content: "大事な通知が埋もれる",
+      }),
+      buildNote({ id: "group-b-1", x: 0, y: 420, content: "朝の準備が遅れる" }),
+      buildNote({
+        id: "group-b-2",
+        authorId: ME,
+        x: 220,
+        y: 420,
+        content: "忘れ物をする",
+      }),
+      buildNote({
+        id: "lone-note",
+        authorId: ME,
+        x: 110,
+        y: 820,
+        content: "どこに入れるか迷う付箋",
+      }),
+    ],
+    groups: [
+      {
+        id: "group-a",
+        name: "通知の悩み",
+        noteIds: ["group-a-1", "group-a-2"],
+      },
+    ],
+  },
+};
+
 export const CanvasInputPrivate: Story = {
   ...CanvasInputSharing,
   args: {

@@ -144,6 +144,11 @@ export type RoomBoardInteractions = {
     clientX: number,
     clientY: number,
   ) => boolean;
+  /**
+   * 共有付箋を、盤面の座標で決めた位置へ動かす（スマホ縦の D1 グループへ移動）。
+   * ドラッグと同じ移動の経路を使う。動かせたら true。
+   */
+  onNoteMoveTo?: (noteId: string, x: number, y: number) => boolean;
 };
 
 function readPixels(element: HTMLElement, name: string): number {
@@ -719,6 +724,14 @@ export function useRoomBoardInteractions({
     return true;
   };
 
+  const moveNoteTo = (noteId: string, x: number, y: number): boolean => {
+    const note = notes.find((candidate) => candidate.id === noteId);
+    if (!note || note.excluded || !canMoveSharedNotes) return false;
+    onNoteDragStart(noteId);
+    onNoteDragEnd(noteId, clampCanvasCoordinate(x), clampCanvasCoordinate(y));
+    return true;
+  };
+
   const publishPrivateNoteToView = (noteId: string) => {
     if (!canPublish || usesIdeaMapViewport || isIdeaValueFeasibilityMapVisible)
       return;
@@ -850,6 +863,7 @@ export function useRoomBoardInteractions({
     },
     onPrivateNotePublishToView: publishPrivateNoteToView,
     onNotePlaceOnMap: placeNoteOnMap,
+    onNoteMoveTo: moveNoteTo,
     onPrivateNoteDragStart: (noteId, event, origin) => {
       stopReleaseWait();
       // マイ付箋はviewport外にあるためcameraのpointerdownを通らない。

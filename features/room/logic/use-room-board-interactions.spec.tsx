@@ -1461,3 +1461,35 @@ describe("2 軸マップで、選んだ付箋を置き先のタップで置く�
     expect(y).toBeCloseTo(50);
   });
 });
+
+describe("選んだ付箋を決めた位置へ動かす（スマホ縦の D1 グループへ移動）", () => {
+  it("1-3 では、ドラッグと同じ移動の経路で、渡した位置へ動かす", () => {
+    const { result, onNoteDragStart, onNoteDragEnd } = setup({
+      phase: buildPhaseStep(3),
+      withSharedDrag: true,
+      sharedNotePosition: { x: 10, y: 10 },
+    });
+    let moved = false;
+    act(() => {
+      moved = result.current.onNoteMoveTo?.("shared-1", 640, 320) ?? false;
+    });
+    expect(moved).toBe(true);
+    expect(onNoteDragStart).toHaveBeenCalledWith("shared-1");
+    expect(onNoteDragEnd).toHaveBeenCalledWith("shared-1", 640, 320);
+  });
+
+  it("動かせないステップ（投票）では動かさない", () => {
+    const { result, onNoteDragStart, onNoteDragEnd } = setup({
+      phase: buildPhaseStep(4),
+      withSharedDrag: true,
+      sharedNotePosition: { x: 10, y: 10 },
+    });
+    let moved = true;
+    act(() => {
+      moved = result.current.onNoteMoveTo?.("shared-1", 640, 320) ?? false;
+    });
+    expect(moved).toBe(false);
+    expect(onNoteDragStart).not.toHaveBeenCalled();
+    expect(onNoteDragEnd).not.toHaveBeenCalled();
+  });
+});

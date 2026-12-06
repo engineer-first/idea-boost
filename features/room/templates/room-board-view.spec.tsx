@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { getNoteHeight } from "@/contracts/board";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildDecision,
@@ -6722,5 +6723,136 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"));
     expect(onNotePlaceOnMap).not.toHaveBeenCalled();
+  });
+});
+
+describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () => {
+  const groupA = [
+    buildNote({ id: "a1", x: 0, y: 0, content: "通知が多すぎる" }),
+    buildNote({ id: "a2", x: 220, y: 0, content: "大事な通知が埋もれる" }),
+  ];
+  const groupB = [
+    buildNote({ id: "b1", x: 1000, y: 0, content: "朝の準備が遅れる" }),
+    buildNote({ id: "b2", x: 1220, y: 0, content: "忘れ物をする" }),
+  ];
+  const lone = buildNote({ id: "lone", x: 500, y: 800, content: "ひとり" });
+  const notes = [...groupA, ...groupB, lone];
+  const cardOf = (id: string) => {
+    const card = screen
+      .getAllByTestId("note-card")
+      .find((element) => element.getAttribute("data-note-id") === id);
+    if (!card) throw new Error(`${id} の付箋がありません`);
+    return card;
+  };
+
+  it("付箋を選ぶとシートにグループの一覧を出し、選んだグループの隣へ動かす", async () => {
+    mockPhoneWidth();
+    const onNoteMoveTo = vi.fn(() => true);
+    setup({
+      phase: buildPhaseStep(3),
+      notes,
+      groups: [{ id: "g-a", name: "通知の悩み", noteIds: ["a1", "a2"] }],
+      interactions: { ...buildInteractions(notes, []), onNoteMoveTo },
+    });
+    clickNote(cardOf("lone"));
+    const sheet = screen.getByRole("dialog", { name: "選んだ付箋" });
+    const list = within(sheet).getByRole("group", { name: "グループへ移動" });
+    expect(
+      within(list).getByRole("button", { name: "通知の悩み" }),
+    ).toBeInTheDocument();
+    // 名前の無いグループは、盤面の枠と同じ「グループ A」で示す。
+    await userEvent.click(
+      within(list).getByRole("button", { name: "グループ A" }),
+    );
+    expect(onNoteMoveTo).toHaveBeenCalledTimes(1);
+    const [id, x, y] = onNoteMoveTo.mock.calls[0] as unknown as [
+      string,
+      number,
+      number,
+    ];
+    expect(id).toBe("lone");
+    // 名前の無いグループ（b1・b2）の隣で、a のグループからは離れた所。
+    expect(x).toBeGreaterThan(900);
+    expect(y).toBeGreaterThanOrEqual(-200);
+    // 動かした後も選んだままにし、どこへ動かしたかを知らせる（行き先が画面の外でも分かる）。
+    expect(
+      screen.getByRole("dialog", { name: "選んだ付箋" }),
+    ).toHaveTextContent("「グループ A」へ動かしました");
+  });
+
+  it("近くに置ける所が無いときは、指で引いて動かすよう知らせる", async () => {
+    mockPhoneWidth();
+    const onNoteMoveTo = vi.fn(() => true);
+    // 行き先（a）の隣に置ける帯のすぐ外を、ほかの付箋の輪で囲む（輪は別のまとまり）。
+    const h = getNoteHeight("", 16);
+    const left = -224 - 30 - 200;
+    const right = 420 + 224 + 30;
+    const top = -(h + 24) - 30 - h;
+    const bottom = h + (h + 24) + 30;
+    const ring: ReturnType<typeof buildNote>[] = [];
+    for (let x = left; x <= right; x += 220) {
+      ring.push(buildNote({ id: `top-${x}`, x, y: top }));
+      ring.push(buildNote({ id: `bottom-${x}`, x, y: bottom }));
+    }
+    for (let y = top; y <= bottom; y += h + 20) {
+      ring.push(buildNote({ id: `left-${y}`, x: left, y }));
+      ring.push(buildNote({ id: `right-${y}`, x: right, y }));
+    }
+    const crowded = [...groupA, ...ring, { ...lone, y: 1200 }];
+    setup({
+      phase: buildPhaseStep(3),
+      notes: crowded,
+      groups: [{ id: "g-a", name: "通知の悩み", noteIds: ["a1", "a2"] }],
+      interactions: { ...buildInteractions(crowded, []), onNoteMoveTo },
+    });
+    clickNote(cardOf("lone"));
+    const sheet = screen.getByRole("dialog", { name: "選んだ付箋" });
+    await userEvent.click(
+      within(
+        within(sheet).getByRole("group", { name: "グループへ移動" }),
+      ).getByRole("button", { name: "通知の悩み" }),
+    );
+    expect(onNoteMoveTo).not.toHaveBeenCalled();
+    expect(sheet).toHaveTextContent("指で引いて動かしてください");
+  });
+
+  it("移動を元に戻している間は、グループの一覧を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(3),
+      notes,
+      groups: [],
+      interactions: {
+        ...buildInteractions(notes, []),
+        onNoteMoveTo: vi.fn(() => true),
+      },
+      moveHistory: {
+        undo: { label: "戻す", reason: null, disabled: false },
+        redo: { label: "やり直す", reason: null, disabled: true },
+        pending: true,
+        onUndo: vi.fn(),
+        onRedo: vi.fn(),
+      },
+    });
+    clickNote(cardOf("lone"));
+    expect(
+      screen.queryByRole("group", { name: "グループへ移動" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("広い幅では選んでもシートを出さない", () => {
+    setup({
+      phase: buildPhaseStep(3),
+      notes,
+      groups: [],
+      interactions: {
+        ...buildInteractions(notes, []),
+        onNoteMoveTo: vi.fn(() => true),
+      },
+    });
+    clickNote(cardOf("lone"));
+    expect(
+      screen.queryByRole("dialog", { name: "選んだ付箋" }),
+    ).not.toBeInTheDocument();
   });
 });

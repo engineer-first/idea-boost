@@ -59,6 +59,10 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import {
+  findGroupMovePosition,
+  getGroupMoveTargets,
+} from "../logic/group-move";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
@@ -781,13 +785,59 @@ export function RoomBoardView({
     noteId: string | null;
   } | null>(null);
   const closeMapPlacement = () => setSelectedNoteId(null);
-  // 選んだ付箋のシートは、直せるとき（C1）か、マップの置き先を選ぶとき（E1）に出す。
+  // スマホ縦の 1-3 では、選んだ付箋をグループの一覧から選んで、そのグループの隣へ動かす（D1）。
+  // 動かす処理はドラッグと同じ移動の経路を使う。
+  const groupMoveNote =
+    isPhoneBoard &&
+    isPhaseStep(phase, 1, 3) &&
+    permissions.canMoveNote &&
+    !boardInteractionBlocked &&
+    !outcomePublished &&
+    // 移動を元に戻している間は動かせないので、一覧を出さない。
+    !moveHistory?.pending &&
+    connectionStatus === "open"
+      ? selectedSharedNote
+      : null;
+  const groupMoveTargets =
+    groupMoveNote !== null
+      ? getGroupMoveTargets(groupMoveNote.id, confirmedNotes, groups)
+      : [];
+  // 動かした後も選んだままにし、どこへ動かしたか（置けなかったか）をシートで知らせる。
+  // 行き先が画面の外でも、動いたことが分かる。
+  const [groupMoveResult, setGroupMoveResult] = useState<{
+    noteId: string;
+    result: { kind: "moved"; name: string } | { kind: "failed" };
+  } | null>(null);
+  // 選択を外したり別の付箋を選んだりしたら、前の結果は出さない。
+  if (groupMoveResult !== null && groupMoveResult.noteId !== selectedNoteId)
+    setGroupMoveResult(null);
+  const moveSelectedNoteToGroup = (noteId: string, groupId: string) => {
+    const target = groupMoveTargets.find((group) => group.id === groupId);
+    if (!target) return;
+    const position = findGroupMovePosition(
+      noteId,
+      confirmedNotes,
+      target.memberIds,
+    );
+    if (!position) {
+      setGroupMoveResult({ noteId, result: { kind: "failed" } });
+      return;
+    }
+    if (interactions.onNoteMoveTo?.(noteId, position.x, position.y))
+      setGroupMoveResult({
+        noteId,
+        result: { kind: "moved", name: target.name },
+      });
+  };
+  // 選んだ付箋のシートは、直せるとき（C1）か、マップの置き先を選ぶとき（E1）か、
+  // グループへ移動できるとき（D1）に出す。
   const selectedNoteSheet =
     editCardNote !== null
       ? null
       : canEditSelectedNote
         ? selectedSharedNote
-        : mapPlacementSharedNote;
+        : (mapPlacementSharedNote ??
+          (groupMoveTargets.length > 0 ? groupMoveNote : null));
 
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
@@ -3247,6 +3297,22 @@ export function RoomBoardView({
                 : undefined
             }
             placingOnMap={mapPlacementSharedNote?.id === selectedNoteSheet.id}
+            groupTargets={
+              groupMoveNote?.id === selectedNoteSheet.id
+                ? groupMoveTargets
+                : undefined
+            }
+            groupMoveResult={
+              groupMoveResult?.noteId === selectedNoteSheet.id
+                ? groupMoveResult.result
+                : undefined
+            }
+            onMoveToGroup={
+              groupMoveNote?.id === selectedNoteSheet.id
+                ? (groupId) =>
+                    moveSelectedNoteToGroup(selectedNoteSheet.id, groupId)
+                : undefined
+            }
             onClose={closeMapPlacement}
           />
         ) : null}
