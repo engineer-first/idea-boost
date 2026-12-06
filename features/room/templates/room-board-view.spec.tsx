@@ -6856,3 +6856,37 @@ describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () 
     ).not.toBeInTheDocument();
   });
 });
+
+describe("スマホ縦の上段（ヒントくんと進め方をシートへ）", () => {
+  const running = {
+    status: "running" as const,
+    endsAt: Date.now() + 180_000,
+    durationMs: 180_000,
+  };
+
+  it("広い幅では、先生の吹き出しを盤面に出し、ヒントのボタンは出さない", () => {
+    setup({ phase: buildPhaseStep(1), timer: running });
+    expect(screen.getByTestId("board-character-bubble")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "ヒントと進め方" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦では、先生を現在地の右の小さなボタンにし、押すとヒントと進め方をシートで出す", async () => {
+    mockPhoneWidth();
+    setup({ phase: buildPhaseStep(1), timer: running });
+    // 盤面の上に吹き出しの段を作らない。
+    expect(screen.queryByTestId("board-character")).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "ヒントと進め方" });
+    expect(button).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(button);
+    const sheet = screen.getByRole("dialog", { name: "ヒント" });
+    expect(sheet).toHaveTextContent("最近困ったこと");
+    await userEvent.click(
+      within(sheet).getByRole("button", { name: "進め方を見る" }),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "ヒント" }),
+    ).not.toBeInTheDocument();
+  });
+});

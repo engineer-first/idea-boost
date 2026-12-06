@@ -22,6 +22,14 @@ const OBSTACLES =
  * 端へ寄せるときだけ避ける、画面の上下中央の案内。
  * 初期配置（右上）とマイ付箋の段組みには関わらないので、通常の配置計算には含めない。
  */
+/**
+ * スマホ縦では、左上の現在地と決定事項の列（board-context-hud）を箱ごと避けると、
+ * 決定事項の札（左の細い列）の下までタイマーが下がる。中の部品ごと避け、札の右に並べる。
+ */
+const PHONE_OBSTACLES = OBSTACLES.replace(
+  '[data-testid="board-context-hud"]',
+  '[data-testid="board-context-hud"] > *, [data-testid="board-context-references"] > *, [data-testid="board-help-slot"] > *',
+);
 const SNAP_OBSTACLES =
   '[data-testid="phase-step-trail"], [data-testid="board-character"], [data-testid="board-character-bubble"], [data-testid="sharing-current-presenter"], [data-testid="phase-loop-hud"] > *';
 /**
@@ -98,7 +106,9 @@ export function useFloatingTimer(
     );
     const hudBottom = hud?.getBoundingClientRect().bottom ?? bounds.top + 56;
     const obstacleNodes = Array.from(
-      root?.querySelectorAll<HTMLElement>(OBSTACLES) ?? [],
+      root?.querySelectorAll<HTMLElement>(
+        window.innerWidth < 640 ? PHONE_OBSTACLES : OBSTACLES,
+      ) ?? [],
     ).filter((node) => node.offsetWidth > 0 && node.offsetHeight > 0);
     /** 障害物が無いときのタイマーの上端（右上 HUD の下） */
     const homeTop = hudBottom + 12;

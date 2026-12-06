@@ -1456,5 +1456,11 @@
     "moveToGroupHint": "選んだグループの隣へ動かします。指で引いても動かせます。",
     "movedToGroup": "「{name}」へ動かしました",
     "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。"
+  },
+  "boardHint": {
+    "open": "ヒントと進め方",
+    "title": "ヒント",
+    "guide": "進め方を見る",
+    "empty": "困ったら、進め方を見てみよう。"
   }
 }

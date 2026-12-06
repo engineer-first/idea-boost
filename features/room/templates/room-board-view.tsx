@@ -2835,6 +2835,7 @@ export function RoomBoardView({
         onPointerLeave={() => setVoteStampPointer(null)}
       >
         <RoomBoardHeader
+          characterMessage={characterHint.message}
           roomName={roomName?.name}
           roomNameLoaded={roomName?.loaded}
           onRenameRoom={roomName?.request}
@@ -2996,7 +2997,12 @@ export function RoomBoardView({
           ideaMapPlaneRef={ideaMapPlaneRef}
           privateToolbarRef={privateToolbarRef}
           camera={camera}
-          character={<BoardCharacter message={characterHint.message} />}
+          character={
+            // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
+            isPhoneBoard ? null : (
+              <BoardCharacter message={characterHint.message} />
+            )
+          }
           displayZoom={interactions.displayZoom}
           gridStyle={gridStyle}
           isPanning={isPanning}
