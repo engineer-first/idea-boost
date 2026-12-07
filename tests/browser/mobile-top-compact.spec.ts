@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { includeMobile } from "./viewports";
 
 // スマホ縦の上段（A1 の残り）。上の操作を 1 行に収め、先生の吹き出しと「進め方」は
-// 現在地の右の小さなボタンからシートで出す。空いた分だけ、タイマー・発表の案内・盤面を上へ詰める。
+// 現在地の右の小さなボタンからシートで出す。タイマーは上端のゲージにし、発表の案内・盤面を上へ詰める。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-top-compact";
 let browser: Browser;
@@ -59,7 +59,7 @@ describe.skipIf(!includeMobile).each([
   [390, 844],
   [430, 932],
 ])("%i×%i", (width, height) => {
-  test("共有のステップで、上の操作は 1 行、先生は小さなボタンになり、タイマーと発表の案内が上に詰まる", async () => {
+  test("共有のステップで、上の操作は 1 行、先生は小さなボタンになり、タイマーは上端のゲージになって発表の案内に重ならない", async () => {
     await open(width, height, "idea-map-workspace");
     // 上の操作（次の人へ・発表中・…）は 1 行に収まる。
     const hud = await box("board-control-hud");
@@ -68,10 +68,10 @@ describe.skipIf(!includeMobile).each([
     expect(await page.getByTestId("board-character").count()).toBe(0);
     const hint = page.getByRole("button", { name: "ヒントと進め方" });
     expect((await hint.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
-    // タイマーは決定事項の札の右に並び、現在地のすぐ下から始まる。
-    const location = await box("board-location-card");
-    const timer = await box("room-timer");
-    expect(timer.y).toBeLessThan(location.y + location.height + 40);
+    // タイマーは画面の上端のゲージになり、上の操作より上に収まる（浮いた丸い時計は出さない）。
+    expect(await page.getByTestId("timer-floating").count()).toBe(0);
+    const timer = await box("timer-gauge");
+    expect(timer.y + timer.height).toBeLessThanOrEqual(hud.y);
     const announcement = await box("sharing-current-presenter");
     expect(overlaps(timer, announcement)).toBe(false);
     for (const chip of await page

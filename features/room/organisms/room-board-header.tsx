@@ -65,7 +65,6 @@ import {
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
-import { getNextLabelKey } from "../logic/advance-notice";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import {
@@ -95,7 +94,6 @@ import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
-import { useBoardSkippedSteps } from "../molecules/skipped-steps-context";
 import {
   type StepGuideController,
   StepOneOnboardingSlide,
@@ -103,6 +101,7 @@ import {
 import { TimerSoundControl } from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
+import { RoomTimerGauge } from "./room-timer-gauge";
 
 const NO_STEP_MINUTES: StepMinutesMap = {};
 
@@ -231,9 +230,7 @@ export function RoomBoardHeader({
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
-  const skippedSteps = useBoardSkippedSteps();
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
-  const locationMessages = useTranslations("app.boardLocation");
   const contextMessages = useTranslations("app.boardContext");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
@@ -737,6 +734,26 @@ export function RoomBoardHeader({
       <span>{t("handOff")}</span>
     </Button>
   );
+  const showsTimer =
+    !outcomePublished && phase.kind === "step" && !canCompleteSharing;
+  const timerProps = {
+    timer,
+    serverOffsetMs: timerServerOffsetMs,
+    disabled:
+      isDisconnected || transitioning || isRemovingMember || isNextPhasePending,
+    initialDurationMs: activeSharing
+      ? sharingDuration
+      : getStepTimerDurationMs(phase, stepMinutes),
+    onStart:
+      activeSharing?.status === "ready"
+        ? (durationMs: number) => onSharingStart?.(durationMs)
+        : onTimerStart,
+    onResume: onTimerResume,
+    onExtend: onTimerExtend,
+  };
+  // スマホ縦はタイマーを上端のゲージにするので、その高さだけ上の欄を下げる。
+  const phoneGaugeOffset =
+    isPhoneBoard && showsTimer ? "max-[639px]:top-11" : "";
   const sharingAnnouncement =
     activeSharing?.status === "active" && presenter ? (
       <SharingAnnouncement
@@ -762,7 +779,7 @@ export function RoomBoardHeader({
       <div
         data-testid="board-header-row"
         data-map-workspace={isIdeaMapWorkspaceStep || undefined}
-        className={`pointer-events-none absolute inset-x-3 top-3 bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
+        className={`pointer-events-none absolute inset-x-3 top-3 ${phoneGaugeOffset} bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
       >
         <div
           className="pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain max-[639px]:pointer-events-auto"
@@ -893,7 +910,7 @@ export function RoomBoardHeader({
         {/* 狭幅の完了表示は操作行の外へ置く。結果でも同じ縦余白を保ち、現在地表示を動かさない。 */}
         <div
           ref={controlsAreaRef}
-          className={`pointer-events-none flex min-w-0 flex-col items-end gap-2 max-[900px]:max-w-[426px] max-[639px]:order-first max-[639px]:w-full ${isCurrentVotingStep || isResultStep(phase) ? "max-[900px]:pb-6" : ""}`}
+          className={`pointer-events-none flex min-w-0 flex-col items-end gap-2 max-[900px]:max-w-[426px] max-[639px]:order-first max-[639px]:w-full ${isCurrentVotingStep || isResultStep(phase) ? "max-[900px]:pb-6 max-[639px]:pb-0" : ""}`}
         >
           <fieldset
             className={`board-hud pointer-events-auto relative flex ${canCompleteSharing ? "min-h-14 flex-wrap" : "h-14"} min-w-0 max-w-full shrink-0 items-center justify-end gap-1 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[900px]:h-auto max-[900px]:max-w-[426px] max-[900px]:flex-wrap max-[639px]:order-first max-[639px]:w-full max-[639px]:flex-nowrap max-[639px]:justify-start max-[639px]:gap-0 max-[639px]:p-1 max-[639px]:[&>button]:px-2`}
@@ -1385,43 +1402,25 @@ export function RoomBoardHeader({
               </PopoverContent>
             </Popover>
           </fieldset>
-          {!outcomePublished && phase.kind === "step" && !canCompleteSharing ? (
-            <RoomTimer
-              timer={timer}
-              // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
-              fitEdge={usesIdeaMapViewport ? "right" : undefined}
-              serverOffsetMs={timerServerOffsetMs}
-              disabled={
-                isDisconnected ||
-                transitioning ||
-                isRemovingMember ||
-                isNextPhasePending
-              }
-              initialDurationMs={
-                activeSharing
-                  ? sharingDuration
-                  : getStepTimerDurationMs(phase, stepMinutes)
-              }
-              onStart={
-                activeSharing?.status === "ready"
-                  ? (durationMs) => onSharingStart?.(durationMs)
-                  : onTimerStart
-              }
-              onResume={onTimerResume}
-              onExtend={onTimerExtend}
-            />
+          {showsTimer ? (
+            isPhoneBoard ? (
+              <RoomTimerGauge {...timerProps} />
+            ) : (
+              <RoomTimer
+                {...timerProps}
+                // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
+                fitEdge={usesIdeaMapViewport ? "right" : undefined}
+              />
+            )
           ) : null}
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
+          {/* スマホ縦は予約の空きが上部の余白に見えるので、案内が出るときだけ場所を取る。 */}
           {connectionStatus !== "open" ||
-          (phase.kind === "step" && phase.step === 1) ? (
+          (phase.kind === "step" && phase.step === 1 && !isPhoneBoard) ? (
             <div
               data-testid="board-connection-slot"
               // 幅が狭いと中央上部のステップの並びが右へはみ出すため、接続の案内を前面に出す。
-              className={`relative z-[1] ${
-                phase.kind === "step" && phase.step === 1
-                  ? "min-h-[38px] sm:min-h-0"
-                  : ""
-              }`}
+              className="relative z-[1]"
             >
               <RoomConnectionNotice
                 returnHref={loginReturnHref}
@@ -1440,9 +1439,6 @@ export function RoomBoardHeader({
       !showsFinalCompletion ? (
         <PullToAdvance
           key={`${phase.phase}-${phase.step}:${phaseRevision}`}
-          nextLabel={(locationMessages as (key: string) => string)(
-            `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
-          )}
           disabled={nextStepDisabled}
           waitingLabel={nextStepWaitingLabel(
             nextStepWaiting,
