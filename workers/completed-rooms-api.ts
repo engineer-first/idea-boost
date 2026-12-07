@@ -12,11 +12,13 @@ import {
   FOLLOW_THROUGH_BODY_MAX,
   FollowThroughUpdateSchema,
 } from "../contracts/outcome-follow-through";
+import { PRD_BODY_MAX, PrdUpdateSchema } from "../contracts/outcome-prd";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
 import { FOLLOW_THROUGH_CONFLICT_ERROR } from "./room/outcome-follow-through";
+import { PRD_CONFLICT_ERROR } from "./room/outcome-prd";
 import {
   REFLECTION_BUSY_ERROR,
   REFLECTION_CONFLICT_ERROR,
@@ -118,6 +120,8 @@ export async function handleCompletedRooms(
   );
   if (followThrough)
     return handleFollowThrough(request, env, userId, followThrough[1]);
+  const prd = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/prd$/);
+  if (prd) return handlePrd(request, env, userId, prd[1]);
   const reflection = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
@@ -292,6 +296,46 @@ async function handleFollowThrough(
         error: FOLLOW_THROUGH_CONFLICT_ERROR,
         latest: result.latest,
       },
+      409,
+    );
+  return completedJson(result.value);
+}
+
+/**
+ * 成果から書き起こす PRD の下書き。画面から人が書く入口で、書き手は常に「人」にする。
+ * 閲覧者の確認と期限は RoomDO の完了成果で行い、閲覧者でなければ不存在と同じ 404 にする。
+ */
+async function handlePrd(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+): Promise<Response> {
+  if (!["GET", "POST"].includes(request.method))
+    return completedJson({ error: "利用できない操作です。" }, 405);
+  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
+    return notFound();
+  const stub = namedDurableObject(env.ROOM_DO, roomId);
+  if (request.method === "GET") {
+    const result = await stub.getOutcomePrd(userId);
+    return result ? completedJson(result) : notFound();
+  }
+  let input: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > PRD_BODY_MAX)
+      return completedJson({ error: "入力が長すぎます。" }, 400);
+    input = JSON.parse(text);
+  } catch {
+    return completedJson({ error: "入力が不正です。" }, 400);
+  }
+  const parsed = PrdUpdateSchema.safeParse(input);
+  if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
+  const result = await stub.updateOutcomePrd(userId, parsed.data, "person");
+  if (!result) return notFound();
+  if (result.kind === "conflict")
+    return completedJson(
+      { error: PRD_CONFLICT_ERROR, latest: result.latest },
       409,
     );
   return completedJson(result.value);
