@@ -384,10 +384,9 @@ export function RoomOutcomeView({
           </p>
         ) : null}
 
-        <div
+        <section
           ref={ideaSection}
           tabIndex={-1}
-          role="group"
           aria-label={t("steps.idea")}
           className={`${styles.decisions} ${styles.section}`}
         >
@@ -439,7 +438,7 @@ export function RoomOutcomeView({
               ))}
             </div>
           </details>
-        </div>
+        </section>
         {/* 決めたアイデアのすぐ後に AI の区画、その後に次の一歩を置く。 */}
         {reflection ? (
           <div ref={aiSection} tabIndex={-1} className={styles.section}>
