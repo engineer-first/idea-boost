@@ -678,7 +678,10 @@ export function RoomBoardView({
     selectedVoteKind !== null || voteStickerDrag !== null;
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦は下にシールの置き場と「次へ」のつまみがあるので、通知は上に出してつまみを隠さない。
-  useToasterPosition(isPhoneBoard ? "top-center" : null);
+  // 上端のタイマーのゲージ（h-9）の下から始め、一時停止・延長のボタンを隠さない。
+  useToasterPosition(isPhoneBoard ? "top-center" : null, {
+    offsetTop: "2.75rem",
+  });
   // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
   // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
   const interactionTool: CanvasTool = isPhoneBoard ? "select" : chosenTool;

@@ -24,7 +24,10 @@ import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
-import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
+import {
+  mockPhoneWidth,
+  mockSwitchablePhoneWidth,
+} from "../logic/use-wide-board.fixture";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import {
   getBoardFitInsets,
@@ -4623,6 +4626,56 @@ describe("スマホ縦の通知の位置", () => {
       toast.dismiss();
     });
     toaster.unmount();
+  });
+
+  it("ボードを開いたまま広い幅に変えると、通知を右下へ戻す", async () => {
+    const setPhone = mockSwitchablePhoneWidth(true);
+    const toaster = render(<Toaster />);
+    onTestFinished(() => {
+      act(() => {
+        toast.dismiss();
+      });
+      toaster.unmount();
+    });
+    setup();
+    act(() => {
+      toast("「まって！」が押されました");
+    });
+    await waitFor(() => {
+      expect(document.querySelector("[data-sonner-toaster]")).toHaveAttribute(
+        "data-y-position",
+        "top",
+      );
+    });
+    act(() => setPhone(false));
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "bottom");
+      expect(list).toHaveAttribute("data-x-position", "right");
+    });
+  });
+
+  it("上に出すときは、どの幅でもタイマーのゲージの下から始める", async () => {
+    mockPhoneWidth();
+    const toaster = render(<Toaster />);
+    onTestFinished(() => {
+      act(() => {
+        toast.dismiss();
+      });
+      toaster.unmount();
+    });
+    setup();
+    act(() => {
+      toast("「まって！」が押されました");
+    });
+    await waitFor(() => {
+      const list = document.querySelector<HTMLElement>("[data-sonner-toaster]");
+      // sonner の 600px 以下用（--mobile-offset-top）と、600〜639px 用（--offset-top）の両方。
+      expect(list?.style.getPropertyValue("--offset-top")).toBe("2.75rem");
+      expect(list?.style.getPropertyValue("--mobile-offset-top")).toBe(
+        "2.75rem",
+      );
+    });
   });
 
   it("PC のボードでは通知の位置を変えない", async () => {
