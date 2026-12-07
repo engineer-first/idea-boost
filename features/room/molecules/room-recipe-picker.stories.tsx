@@ -60,3 +60,15 @@ export const FilteredByScene: Story = {
 };
 
 export const Disabled: Story = { args: { disabled: true } };
+
+// 流れを決めずにフリーボードで始める。見本の最後の 1 行から選び、閉じた欄にも出る。
+export const FreeBoard: Story = {
+  play: async ({ canvasElement }) => {
+    await openList(canvasElement);
+    const body = within(document.body);
+    await userEvent.click(body.getByRole("radio", { name: /フリーボード/ }));
+    await expect(
+      body.getByRole("radio", { name: /フリーボード/ }),
+    ).toBeChecked();
+  },
+};

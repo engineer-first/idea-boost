@@ -154,9 +154,16 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
   });
+  const changeBoardMode = boardMode.change;
+  const chooseFreeBoard = useCallback(
+    () => changeBoardMode("free"),
+    [changeBoardMode],
+  );
   useRoomRecipe({
     roomId,
-    ready: !skippedSteps.disabled && !stepMinutes.disabled,
+    ready:
+      !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
+    chooseFreeBoard,
     skippedSteps: skippedSteps.skippedSteps,
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: skippedSteps.replace,

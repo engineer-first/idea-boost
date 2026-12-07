@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { getRoomRecipe } from "@/contracts/room-recipes";
+import { getRoomRecipe, ROOM_START_FREE_BOARD } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
 import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
@@ -15,9 +15,11 @@ type Options = {
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
   changeStepMinutes: (step: StepKey, minutes: number) => void;
+  // 作るときにフリーボードを選んだ部屋で、進め方をフリーボードにする。
+  chooseFreeBoard: () => void;
 };
 
-// 部屋を作る画面で選んだ流れの見本を、作った本人の開始待ちで 1 回だけ当てる。
+// 部屋を作る画面で選んだ流れの見本（またはフリーボード）を、作った本人の開始待ちで 1 回だけ当てる。
 // 当てた後は開始待ちの設定そのものなので、全員に届き、誰でも 1 つずつ変えられる（ADR 0025）。
 export function useRoomRecipe({
   roomId,
@@ -26,6 +28,7 @@ export function useRoomRecipe({
   stepMinutes,
   replaceSkippedSteps,
   changeStepMinutes,
+  chooseFreeBoard,
 }: Options): void {
   const applied = useRef(false);
   useEffect(() => {
@@ -33,6 +36,10 @@ export function useRoomRecipe({
     applied.current = true;
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
+    if (recipeId === ROOM_START_FREE_BOARD) {
+      chooseFreeBoard();
+      return;
+    }
     applyRoomRecipe(getRoomRecipe(recipeId), {
       skippedSteps,
       stepMinutes,
@@ -46,5 +53,6 @@ export function useRoomRecipe({
     stepMinutes,
     replaceSkippedSteps,
     changeStepMinutes,
+    chooseFreeBoard,
   ]);
 }

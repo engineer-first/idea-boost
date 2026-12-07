@@ -104,7 +104,12 @@
       "later": "You can change each step and its time while waiting to start.",
       "change": "Change the flow (now: {name}, {minutes})",
       "dialogTitle": "Choose a flow",
-      "done": "Use this flow"
+      "done": "Use this flow",
+      "freeBoard": {
+        "name": "Free board",
+        "description": "No set flow. Spread out with notes and a pen"
+      },
+      "changeFree": "Change the flow (now: {name})"
     }
   },
   "joinRoom": {
