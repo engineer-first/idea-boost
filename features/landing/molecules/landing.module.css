@@ -2078,7 +2078,8 @@
   .heroCodeError {
     flex-basis: 100%;
   }
-||||||| parent of 789ddb6b (LP のヘッダーをスクロールしても上に残し、どこからでも「無料で始める」を押せるようにする)
+}
+
 /* LP の上端に残るヘッダー。スクロール中も本文と重ならないよう地の色で塗る */
 .siteHeader {
   position: sticky;
