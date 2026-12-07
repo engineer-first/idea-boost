@@ -7,6 +7,7 @@ import type {
   Decision as ProtocolDecision,
 } from "../../contracts/room-protocol";
 import { findNote } from "./notes";
+import { isVotingSkipped } from "./skipped-steps";
 import { countNoteVotes } from "./votes";
 
 export type Decision = ProtocolDecision;
@@ -81,6 +82,9 @@ export function setDecision(
   noteContent: string,
 ): void {
   const note = findNote(sql, noteId);
+  // 開始待ちで投票を外したフェーズは、票が無いので数えない（成果に 0 票と出さない）。
+  const counted =
+    note !== null && note !== undefined && !isVotingSkipped(sql, phase);
   sql.exec(
     `INSERT OR REPLACE INTO decisions
        (phase, note_id, decided_by, decided_at, note_content, note_color, note_font_size, subjective_votes, objective_votes)
@@ -92,8 +96,8 @@ export function setDecision(
     noteContent,
     note?.color ?? null,
     note?.font_size ?? null,
-    note ? countNoteVotes(sql, noteId, "subjective") : null,
-    note ? countNoteVotes(sql, noteId, "objective") : null,
+    counted ? countNoteVotes(sql, noteId, "subjective") : null,
+    counted ? countNoteVotes(sql, noteId, "objective") : null,
   );
 }
 

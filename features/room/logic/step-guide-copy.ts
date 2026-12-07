@@ -369,3 +369,52 @@ export function withCustomIdeaMapDiagramAxes<
     feasibilityAxis: english ? `Higher ${x} →` : `${x}が高い →`,
   };
 }
+
+const DECISION_STEP_KEYS = new Set(["1-5", "2-4", "3-5"]);
+
+// 開始待ちで投票を外したフェーズの決定。票は無いので、票に触れない説明にし、
+// 票を映す動画は出さない（絵だけにする）。
+export function withoutVotesInDecision(
+  slides: readonly StepGuideSlide[],
+  phaseKey: string,
+  votingSkipped: boolean,
+  locale: AppLocale,
+): readonly StepGuideSlide[] {
+  if (!votingSkipped || !DECISION_STEP_KEYS.has(phaseKey)) return slides;
+  const english = locale === "en";
+  const [purpose, decide, ...rest] = slides;
+  if (!purpose || !decide) return slides;
+  return [
+    {
+      ...purpose,
+      videoSrc: undefined,
+      description: english
+        ? "Compare the shared notes and talk it over."
+        : "共有した付箋を見比べて、話し合いましょう。",
+      illustrationAlt: english
+        ? "Compare the shared notes and discuss as a team"
+        : "共有した付箋を見比べ、チームで1つを話し合う",
+    },
+    {
+      ...decide,
+      videoSrc: undefined,
+      illustrationAlt: english
+        ? "Press the choose button, then pick one note"
+        : "採用する付箋を選ぶボタンを押してから1枚の付箋を選ぶ流れ",
+    },
+    ...rest.map((slide) => ({ ...slide, videoSrc: undefined })),
+  ];
+}
+
+export function withoutVotesInDecisionDiagram<Copy extends { discuss: string }>(
+  copy: Copy,
+  votingSkipped: boolean,
+  locale: AppLocale,
+): Copy {
+  if (!votingSkipped) return copy;
+  return {
+    ...copy,
+    discuss:
+      locale === "en" ? "Talk it over and choose one" : "話し合って1つ決める",
+  };
+}

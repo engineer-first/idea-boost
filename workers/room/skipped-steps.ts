@@ -1,4 +1,4 @@
-import { isLobby } from "../../contracts/phase";
+import { isLobby, VOTING_STEP_BY_PHASE } from "../../contracts/phase";
 import {
   SKIPPABLE_STEP_KEYS,
   type SkippedSteps,
@@ -19,6 +19,13 @@ export function getSkippedSteps(sql: SqlStorage): SkippedSteps {
   return SkippedStepsSchema.parse(
     SKIPPABLE_STEP_KEYS.filter((key) => stored.has(key)),
   );
+}
+
+// 開始待ちで、そのフェーズの投票を外したか。投票のやり直しと、決定の票の記録に使う。
+export function isVotingSkipped(sql: SqlStorage, phase: number): boolean {
+  if (phase !== 1 && phase !== 2 && phase !== 3) return false;
+  const votingStep = `${phase}-${VOTING_STEP_BY_PHASE[phase]}`;
+  return getSkippedSteps(sql).some((key) => key === votingStep);
 }
 
 // 外すステップは、開始待ちの間に在籍する参加者全員が同じ権限で変える

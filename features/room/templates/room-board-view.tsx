@@ -113,7 +113,10 @@ import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
 import { SelectedNoteSheet } from "../molecules/selected-note-sheet";
-import { SkippedStepsProvider } from "../molecules/skipped-steps-context";
+import {
+  isVotingSkippedIn,
+  SkippedStepsProvider,
+} from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
 import { VoteSwipeDeck } from "../molecules/vote-swipe-deck";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
@@ -1200,6 +1203,9 @@ export function RoomBoardView({
     sharingRole: getSharingTimeUpRole(sharing, currentUserId),
     locale,
     customIdeaMapAxes: ideaMapSettings?.axisLabels ?? null,
+    votingSkipped:
+      phase.kind === "step" &&
+      isVotingSkippedIn(`${phase.phase}-${phase.step}`, skippedSteps),
   });
   const timerAlert = useTimerAlert({
     timer,

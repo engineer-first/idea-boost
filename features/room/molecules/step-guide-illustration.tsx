@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import { type DotVotePhase, DotVoteStickerImage } from "@/features/dot-vote";
 import {
@@ -19,8 +20,10 @@ import {
   type StepGuideDiagramKind,
   stepGuideVoteDiagramCopy,
   withCustomIdeaMapDiagramAxes,
+  withoutVotesInDecisionDiagram,
 } from "../logic/step-guide-copy";
 import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 
 // 記号の文字でなく、ボードと同じシールの絵を添えて種類を示す。
 function StickerLabel({
@@ -96,11 +99,21 @@ export function StepGuideIllustration({
   const locale = useLocale();
   const t = useTranslations("app.stepGuide");
   const customIdeaMapAxes = useCustomIdeaMapAxes();
-  const copy = withCustomIdeaMapDiagramAxes(
-    locale === "en"
-      ? (t.raw("diagrams") as typeof STEP_GUIDE_DIAGRAM_COPY)
-      : STEP_GUIDE_DIAGRAM_COPY,
-    customIdeaMapAxes,
+  // 開始待ちで、このフェーズの投票を外したか。決め方の図で票に触れない。
+  const votingSkipped = isSkippedStep(
+    useBoardSkippedSteps(),
+    votePhase,
+    VOTING_STEP_BY_PHASE[votePhase],
+  );
+  const copy = withoutVotesInDecisionDiagram(
+    withCustomIdeaMapDiagramAxes(
+      locale === "en"
+        ? (t.raw("diagrams") as typeof STEP_GUIDE_DIAGRAM_COPY)
+        : STEP_GUIDE_DIAGRAM_COPY,
+      customIdeaMapAxes,
+      locale === "en" ? "en" : "ja",
+    ),
+    votingSkipped,
     locale === "en" ? "en" : "ja",
   );
   const scamperExamples =

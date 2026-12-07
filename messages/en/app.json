@@ -348,6 +348,11 @@
       "3-3": "Put stickers on the ideas you want to back",
       "3-4": "Look at the results and choose one idea"
     },
+    "todoWithoutVotes": {
+      "1": "Talk it over and choose one challenge",
+      "2": "Talk it over and choose one question",
+      "3": "Talk it over and choose one idea"
+    },
     "enough": {
       "1-1": "For now, one note you can talk about is enough",
       "1-2": "For now, it is enough that everyone has brought out their notes",
