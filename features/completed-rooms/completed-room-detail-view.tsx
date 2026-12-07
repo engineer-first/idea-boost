@@ -35,6 +35,8 @@ function formatCompactCompletedDate(value: number): string {
 export type CompletedRoomDetailViewProps = {
   reflection?: ReactNode;
   prd?: ReactNode;
+  /** ② モックアップを作る段。 */
+  mockup?: ReactNode;
   /** ③ AI と PRD を作る段。 */
   canvas?: ReactNode;
   followThrough?: ReactNode;
@@ -61,6 +63,7 @@ export type CompletedRoomDetailViewProps = {
 export function CompletedRoomDetailView({
   reflection,
   prd,
+  mockup,
   canvas,
   followThrough,
   nextSteps,
@@ -128,6 +131,7 @@ export function CompletedRoomDetailView({
       <RoomOutcomeView
         reflection={reflection}
         prd={prd}
+        mockup={mockup}
         canvas={canvas}
         followThrough={followThrough}
         nextSteps={nextSteps}

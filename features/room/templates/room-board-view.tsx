@@ -244,6 +244,8 @@ const NO_SKIPPED_STEPS: SkippedSteps = [];
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
   outcomePrd?: ReactNode;
+  /** 成果画面の ② モックアップを作る段。 */
+  outcomeMockup?: ReactNode;
   /** 成果画面の ③ AI と PRD を作る段。 */
   outcomeCanvas?: ReactNode;
   /** 決めた後の「次の一歩」。成果画面の決定内容の下に置く。 */
@@ -406,6 +408,7 @@ type VoteStampPointer = {
 export function RoomBoardView({
   outcomeReflection,
   outcomePrd,
+  outcomeMockup,
   outcomeCanvas,
   outcomeFollowThrough,
   outcomeNextSteps,
@@ -2580,6 +2583,7 @@ export function RoomBoardView({
         <RoomOutcomeView
           reflection={outcomeReflection}
           prd={outcomePrd}
+          mockup={outcomeMockup}
           canvas={outcomeCanvas}
           followThrough={outcomeFollowThrough}
           nextSteps={outcomeNextSteps}

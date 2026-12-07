@@ -98,3 +98,43 @@ export function graphResponseFixture(): GraphResponse {
     ],
   };
 }
+
+export const MOCKUP_FIXTURE_IDS = {
+  home: "b1000000-0000-4000-8000-000000000001",
+  detail: "b1000000-0000-4000-8000-000000000002",
+} as const;
+
+/** Stitch から 2 画面を取り込み、1 画面に「どこが良かったか」を書いたグラフ。 */
+export function mockupGraphResponseFixture(): GraphResponse {
+  return {
+    ...emptyGraphResponseFixture(),
+    cards: [
+      card({
+        id: MOCKUP_FIXTURE_IDS.home,
+        kind: "mockup",
+        instruction: "ホーム",
+        x: -420,
+        y: 0,
+        mockup: {
+          summary:
+            "見出し: 今日の募集\nボタン: 参加する／募集を出す\n入力欄: 科目で探す",
+          image: true,
+          liked: "募集が一目で分かる",
+        },
+      }),
+      card({
+        id: MOCKUP_FIXTURE_IDS.detail,
+        kind: "mockup",
+        instruction: "募集の詳細",
+        x: -420,
+        y: 200,
+        mine: false,
+        mockup: {
+          summary: "見出し: 線形代数／ボタン: 参加する",
+          image: false,
+          liked: "",
+        },
+      }),
+    ],
+  };
+}

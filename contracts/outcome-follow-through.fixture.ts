@@ -125,7 +125,7 @@ type FetchLike = (
   init?: RequestInit,
 ) => Promise<Response>;
 /**
- * 成果画面のテストで、成果に添える区画（次の一歩・PRD の下書き）の取得を空の応答で返し、
+ * 成果画面のテストで、成果に添える区画（次の一歩・PRD の下書き・取り込んだ画面）の取得を空の応答で返し、
  * ほかの通信は元のモックへ渡す。
  */
 export function withFollowThroughFetch(fetch: FetchLike): FetchLike {
@@ -137,6 +137,11 @@ export function withFollowThroughFetch(fetch: FetchLike): FetchLike {
       );
     if (/\/prd$/.test(url))
       return Promise.resolve(Response.json(emptyPrdResponseFixture()));
+    // モックアップの段が読む、成果のグラフ（取り込んだ画面）。
+    if (/\/graph$/.test(url))
+      return Promise.resolve(
+        Response.json({ ...emptyPrdResponseFixture(), cards: [] }),
+      );
     return fetch(input, init);
   };
 }

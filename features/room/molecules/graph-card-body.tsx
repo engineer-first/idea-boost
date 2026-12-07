@@ -1,6 +1,12 @@
 "use client";
 
-import { GitMerge, Hourglass, MessageSquareText, Sparkles } from "lucide-react";
+import {
+  GitMerge,
+  Hourglass,
+  MessageSquareText,
+  Smartphone,
+  Sparkles,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { GraphCard } from "@/contracts/outcome-graph";
 import type { PrdSource } from "@/contracts/outcome-prd";
@@ -44,7 +50,12 @@ export function GraphCardBody({
   number: number;
 }) {
   const t = useTranslations("app.outcomeGraph");
-  const KindIcon = card.kind === "prompt" ? Sparkles : MessageSquareText;
+  const KindIcon =
+    card.kind === "prompt"
+      ? Sparkles
+      : card.kind === "mockup"
+        ? Smartphone
+        : MessageSquareText;
   return (
     <span className="block space-y-2">
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -76,6 +87,11 @@ export function GraphCardBody({
             {t("waiting")}
           </span>
         )
+      ) : null}
+      {card.mockup?.liked ? (
+        <span className="line-clamp-3 block rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6">
+          {t("liked", { liked: card.mockup.liked })}
+        </span>
       ) : null}
     </span>
   );
