@@ -1107,7 +1107,8 @@
     "number": "#{n}",
     "chip": {
       "prompt": "Prompt",
-      "note": "Context"
+      "note": "Context",
+      "mockup": "Screen"
     },
     "waiting": "Waiting for an answer",
     "answer": "Answer",

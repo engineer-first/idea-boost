@@ -27,6 +27,14 @@ export function GraphRootBody({ source }: { source: PrdSource }) {
   );
 }
 
+/** カードの種類の札。 */
+function chipLabel(
+  t: ReturnType<typeof useTranslations<"app.outcomeGraph">>,
+  kind: GraphCard["kind"],
+): string {
+  if (kind === "mockup") return t("chip.mockup");
+  return kind === "prompt" ? t("chip.prompt") : t("chip.note");
+}
 /** 指示と回答、または人が足した文脈。回答待ちは砂時計で示す。 */
 export function GraphCardBody({
   card,
@@ -41,7 +49,7 @@ export function GraphCardBody({
     <span className="block space-y-2">
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
         <KindIcon aria-hidden="true" className="size-3.5" />
-        <span>{t(`chip.${card.kind}`)}</span>
+        <span>{chipLabel(t, card.kind)}</span>
         <span>{t("number", { n: number })}</span>
         {card.parents.length > 1 ? (
           <span className="inline-flex items-center gap-1">
@@ -81,7 +89,7 @@ export function useGraphCardLabel(): (
   const t = useTranslations("app.outcomeGraph");
   return (card, number) =>
     [
-      t(`chip.${card.kind}`),
+      chipLabel(t, card.kind),
       t("number", { n: number }),
       card.instruction.length > 80
         ? `${card.instruction.slice(0, 80)}…`

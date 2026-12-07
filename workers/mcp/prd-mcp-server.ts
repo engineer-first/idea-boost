@@ -99,7 +99,7 @@ const TOOLS = [
     name: "get_card_context",
     title: "カードの経路を読む",
     description:
-      "カードの指示と、AI に渡す文脈（決めた課題・問い・アイデアと、根からそのカードまでの祖先の指示と回答）を返します。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
+      "カードの指示と、AI に渡す文脈（決めた課題・問い・アイデアと、根からそのカードまでの祖先の指示と回答。モックアップの画面は名前・要約・良かったところ）を返します。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
     schema: GetCardContextInputSchema,
     annotations: { readOnlyHint: true },
   },

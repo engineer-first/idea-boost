@@ -873,7 +873,8 @@
     "number": "#{n}",
     "chip": {
       "prompt": "指示",
-      "note": "文脈"
+      "note": "文脈",
+      "mockup": "画面"
     },
     "waiting": "回答待ち",
     "answer": "回答",
