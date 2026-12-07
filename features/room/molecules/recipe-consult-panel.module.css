@@ -149,3 +149,13 @@
     min-height: 44px;
   }
 }
+.apply {
+  width: 100%;
+  min-width: 0;
+}
+/* スマホ縦では、2 列だとボタンの文字が収まらないので 1 列に並べる。 */
+@container (max-width: 359px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
