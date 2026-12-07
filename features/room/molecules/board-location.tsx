@@ -2,20 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { PHASE_STEP_COUNTS, type RoomPhase } from "@/contracts/phase";
+import type { RoomPhase } from "@/contracts/phase";
+import { listFlowSteps } from "@/contracts/room-flow";
 import { getNextLabelKey } from "../logic/advance-notice";
-import { PHASE_MARKERS, PHASE_NUMBERS } from "../logic/phase-labels";
+import { PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
-
-const FLOW_STEPS = PHASE_NUMBERS.flatMap((phase) =>
-  Array.from({ length: PHASE_STEP_COUNTS[phase] }, (_, index) => ({
-    phase,
-    step: index + 1,
-  })),
-);
+import { useBoardSkippedSteps } from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
 const WIDE_QUERY = "(width >= 900px)";
@@ -114,9 +108,7 @@ export function BoardLocation({
     phase.kind === "step" ? translate(`phaseNames.${phase.phase}`) : title;
   // 開始待ちで外したステップは、進み具合の数にも入れない。
   const skippedSteps = useBoardSkippedSteps();
-  const flowSteps = FLOW_STEPS.filter(
-    (item) => !isSkippedStep(skippedSteps, item.phase, item.step),
-  );
+  const flowSteps = listFlowSteps(skippedSteps);
   const currentPosition =
     phase.kind === "step"
       ? flowSteps.findIndex(

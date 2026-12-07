@@ -4,12 +4,8 @@ import { ArrowRight, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  ROOM_PHASE_STEP_LABELS,
-  type RoomPhase,
-  type RoomStepPhase,
-} from "@/contracts/phase";
-import { getStepKind } from "../logic/lobby-flow";
+import type { RoomPhase } from "@/contracts/phase";
+import { listFlowSteps } from "@/contracts/room-flow";
 import {
   getPhaseProgressState,
   PHASE_MARKERS,
@@ -18,7 +14,7 @@ import {
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
+import { useBoardSkippedSteps } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {
@@ -89,25 +85,18 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
           className={styles.stepScroll}
         >
           <ol aria-label={t("allPhaseSteps")} className={styles.steps}>
-            {Object.keys(ROOM_PHASE_STEP_LABELS[number])
-              // 開始待ちで外したステップは並べない。
-              .filter(
-                (step) => !isSkippedStep(skippedSteps, number, Number(step)),
-              )
-              .map((step) => {
+            {/* 開始待ちで外したステップは並べない。 */}
+            {listFlowSteps(skippedSteps)
+              .filter((item) => item.phase === number)
+              .map(({ step, kind }) => {
                 const current =
                   phase.kind === "step" &&
                   phase.phase === number &&
-                  phase.step === Number(step);
+                  phase.step === step;
                 const completed =
                   phase.kind === "step" &&
                   (number < phase.phase ||
-                    (number === phase.phase && Number(step) < phase.step));
-                const kind = getStepKind({
-                  kind: "step",
-                  phase: number,
-                  step: Number(step),
-                } as RoomStepPhase);
+                    (number === phase.phase && step < phase.step));
                 const Icon = STEP_KIND_ICONS[kind];
                 return (
                   <li
@@ -131,7 +120,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
                       </span>
                     )}
                     <span className="min-w-0 flex-1 break-words">
-                      {number === 3 && step === "3" && customMapStepName
+                      {kind === "map" && customMapStepName
                         ? customMapStepName
                         : translate(`fullSteps.${number}-${step}`)}
                     </span>

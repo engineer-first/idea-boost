@@ -3,6 +3,8 @@
 // 次のステップの材料を作るので外せない。投票を外した決定は、共有した付箋から直接選ぶ。
 import { z } from "zod";
 
+// z.enum に渡すため鍵を書き並べる。正本は room-flow.ts の外せる種類（SKIPPABLE_STEP_KINDS）で、
+// 一致は contracts/room-flow.spec.ts で確かめる。
 export const SKIPPABLE_STEP_KEYS = ["1-3", "1-4", "2-3", "3-3", "3-4"] as const;
 
 export const SkippableStepKeySchema = z.enum(SKIPPABLE_STEP_KEYS);
