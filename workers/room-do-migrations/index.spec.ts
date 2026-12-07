@@ -60,6 +60,7 @@ const ALL_TABLES = [
   "phase_rollback_checkpoints",
   "progress_history",
   "progress_history_outbox",
+  "recipe_consultations",
   "retained_outcome_participants",
   "room_creation_marker",
   "room_entry_lock",

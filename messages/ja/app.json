@@ -208,7 +208,19 @@
     "skipStep": "{step}を外す",
     "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",
-    "restoreStepShort": "このステップを戻す"
+    "restoreStepShort": "このステップを戻す",
+    "consult": {
+      "title": "AI に相談",
+      "remaining": "残り {count} 回",
+      "label": "どんな場面？",
+      "placeholder": "例：高校の授業で文化祭の出し物を決める",
+      "submit": "AI に相談",
+      "pending": "考えています…",
+      "failed": "AI に相談できませんでした。見本から選んでください。",
+      "apply": "この流れにする",
+      "axes": "↑ {y} → {x}",
+      "recipes": "見本"
+    }
   },
   "boardHeader": {
     "votingComplete": "投票完了",

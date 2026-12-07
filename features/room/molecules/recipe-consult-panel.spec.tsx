@@ -1,0 +1,76 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
+import { RecipeConsultPanel } from "./recipe-consult-panel";
+
+const consultation = recipeConsultationFixture;
+
+function renderPanel(
+  props: Partial<Parameters<typeof RecipeConsultPanel>[0]> = {},
+) {
+  const onConsult = vi.fn();
+  const onApply = vi.fn();
+  render(
+    <RecipeConsultPanel
+      state={{ remaining: 2, consultations: [] }}
+      pending={false}
+      failed={false}
+      disabled={false}
+      applyDisabled={false}
+      onConsult={onConsult}
+      onApply={onApply}
+      {...props}
+    />,
+  );
+  return { onConsult, onApply };
+}
+
+describe("開始待ちで AI に流れを相談する欄", () => {
+  it("どんな場面かを書いて相談でき、残りの回数を出す", () => {
+    const { onConsult } = renderPanel();
+    expect(screen.getByText("残り 2 回")).toBeInTheDocument();
+    const consult = screen.getByRole("button", { name: "AI に相談" });
+    expect(consult).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "高校の授業" },
+    });
+    fireEvent.click(consult);
+    expect(onConsult).toHaveBeenCalledWith("高校の授業");
+  });
+
+  it("返事は見本のカードで出し、押すとその流れと 2軸の名前を当てる", () => {
+    const { onApply } = renderPanel({
+      state: { remaining: 1, consultations: [consultation] },
+    });
+    const card = screen.getByRole("group", { name: /さっと/ });
+    expect(card).toHaveTextContent("30分");
+    expect(card).toHaveTextContent("1コマで決めきれる");
+    expect(card).toHaveTextContent("面白さ");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "この流れにする" })[0],
+    );
+    expect(onApply).toHaveBeenCalledWith("quick", {
+      y: "面白さ",
+      x: "準備の軽さ",
+    });
+  });
+
+  it("失敗したときや回数を使い切ったときも、見本から直接選べる", () => {
+    const { onApply } = renderPanel({
+      state: { remaining: 0, consultations: [] },
+      failed: true,
+      disabled: true,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("見本から選んで");
+    expect(
+      screen.queryByRole("button", { name: "AI に相談" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /ちょこっと/ }));
+    expect(onApply).toHaveBeenCalledWith("express", null);
+  });
+
+  it("返事を待つ間は考え中と出し、もう一度は送れない", () => {
+    renderPanel({ pending: true, disabled: true });
+    expect(screen.getByRole("status")).toHaveTextContent("考えています");
+  });
+});

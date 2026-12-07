@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -674,5 +675,81 @@ describe("作るときに選んだ流れの見本", () => {
     expect(
       sent.filter((message) => message.type === "room:step-minutes"),
     ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
+  });
+});
+
+describe("開始待ちで AI に流れを相談する", () => {
+  function openWithConsult() {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        ideaMapSettings: { axisLabels: null, background: "grid" },
+        recipeConsult: {
+          remaining: 1,
+          consultations: [
+            {
+              scene: "授業",
+              cards: [
+                {
+                  recipeId: "quick",
+                  reason: "1コマで決めきれる",
+                  axisLabels: { y: "面白さ", x: "手軽さ" },
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+    return socket;
+  }
+
+  it("場面を送り、返ってきたカードを選ぶと流れと 2 軸の名前を開始待ちの設定として送る", () => {
+    const socket = openWithConsult();
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /さっと/ });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    );
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "room:recipe-consult", scene: "文化祭" }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        type: "room:skipped-steps",
+        skippedSteps: ["1-3", "3-3"],
+      }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        type: "room:idea-map-settings",
+        settings: {
+          axisLabels: { y: "面白さ", x: "手軽さ" },
+          background: "grid",
+        },
+      }),
+    );
+  });
+
+  it("相談を扱えないサーバーでは相談の欄を出さない", () => {
+    renderStart();
+    expect(screen.queryByRole("button", { name: "AI に相談" })).toBeNull();
   });
 });

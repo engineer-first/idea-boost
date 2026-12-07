@@ -17,6 +17,7 @@ function setup(ready: boolean) {
       useRoomRecipe({
         roomId,
         ready,
+        skippedSteps: [],
         stepMinutes: {},
         replaceSkippedSteps,
         changeStepMinutes,

@@ -188,6 +188,11 @@ import {
   isAdditionalWriting,
   ProgressHistoryStorage,
 } from "./progress-history";
+import {
+  generateRecipeConsult,
+  RecipeConsultService,
+  recipeConsultHandlers,
+} from "./recipe-consult";
 import { replyShareStatus } from "./share-operations";
 import { SharedOutcomeStorage } from "./shared-outcome-storage";
 import { captureSharedOutcome, readOutcomeState } from "./shared-outcomes";
@@ -226,6 +231,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...stepMinutesHandlers,
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
+  ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -258,6 +264,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:step-minutes":
     case "room:idea-map-settings":
     case "room:skipped-steps":
+    case "room:recipe-consult":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -292,6 +299,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
+  private readonly recipeConsult: RecipeConsultService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
   private readonly prdDoc: OutcomePrdDoc;
@@ -363,6 +371,15 @@ export class RoomDO extends DurableObject {
       waitUntil: (promise) => this.ctx.waitUntil(promise),
       onApplied: () =>
         this.ctx.waitUntil(this.preserveSharedOutcome().catch(() => {})),
+    });
+    this.recipeConsult = new RecipeConsultService({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      // AI_FEATURES=disabled の環境では場面の文を AI に渡さない。
+      generate: settings.aiFeatures
+        ? (request) => generateRecipeConsult(env.AI, request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
     // スキーマは room-do-migrations/ の版管理で管理する。
     // マイグレーション完了までイベント配信を止め、移行中のストレージに
@@ -2276,6 +2293,7 @@ export class RoomDO extends DurableObject {
       operationId,
       broadcaster: this.broadcaster,
       autoGrouping: this.autoGrouping,
+      recipeConsult: this.recipeConsult,
       authorizeMutation: () =>
         this.broadcaster.isAuthorized(ws) && isMember(this.sql, userId),
       refreshSnapshots: () => this.refreshSnapshots(),
@@ -2330,6 +2348,7 @@ export class RoomDO extends DurableObject {
       stepMinutes: getStepMinutes(this.sql),
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
+      recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

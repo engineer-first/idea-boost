@@ -208,7 +208,19 @@
     "skipStep": "Remove {step}",
     "restoreStep": "Restore {step}",
     "skipStepShort": "Remove this step",
-    "restoreStepShort": "Restore this step"
+    "restoreStepShort": "Restore this step",
+    "consult": {
+      "title": "Ask AI",
+      "remaining": "{count} left",
+      "label": "What's the occasion?",
+      "placeholder": "e.g. Picking a school festival booth in class",
+      "submit": "Ask AI",
+      "pending": "Thinking…",
+      "failed": "Couldn't ask AI. Please pick a preset.",
+      "apply": "Use this flow",
+      "axes": "↑ {y} → {x}",
+      "recipes": "Presets"
+    }
   },
   "boardHeader": {
     "votingComplete": "Voting complete",
