@@ -173,3 +173,22 @@ export function isCanvasBoundsVisible(
     bottom <= viewport.height - insets.bottom
   );
 }
+
+/** 盤面の方眼（点）の位置と間隔。カメラに合わせて背景を動かす。 */
+export function getCanvasGridStyle(camera: CanvasCamera): {
+  backgroundImage: string;
+  backgroundPosition: string;
+  backgroundSize: string;
+} {
+  const step = getCanvasGridStep(camera.zoom);
+  const screenStep = step * camera.zoom;
+  const positionX = ((camera.x % screenStep) + screenStep) % screenStep;
+  const positionY = ((camera.y % screenStep) + screenStep) % screenStep;
+  const dotOffset = 1;
+  return {
+    backgroundImage:
+      "radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--foreground) 30%, transparent) 1px, transparent 1.5px)",
+    backgroundPosition: `${positionX - dotOffset}px ${positionY - dotOffset}px`,
+    backgroundSize: `${screenStep}px ${screenStep}px`,
+  };
+}

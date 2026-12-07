@@ -1258,3 +1258,73 @@ it("発表者の視点に追従したあとで最初の付箋が届いても、�
     vi.unstubAllGlobals();
   }
 });
+
+it("盤面の描画を分けるときは、パンの途中は描き直さず表示中のカメラだけを進め、止まってから camera をそろえる", () => {
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+    ],
+  });
+  try {
+    const viewport = document.createElement("div");
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        deferCameraRender: true,
+      });
+    });
+    const before = result.current.camera;
+    const seen: number[] = [];
+    const unsubscribe = result.current.liveCamera.subscribe(() =>
+      seen.push(result.current.liveCamera.get().x),
+    );
+    const rendersBefore = renders;
+    for (let i = 0; i < 5; i += 1) {
+      act(() => {
+        result.current.handleWheel(
+          new WheelEvent("wheel", { deltaX: 10, cancelable: true }),
+        );
+        vi.advanceTimersByTime(16);
+      });
+    }
+    // 操作のたびに表示中のカメラは進むが、React の描画は起きない。
+    expect(seen).toEqual([
+      before.x - 10,
+      before.x - 20,
+      before.x - 30,
+      before.x - 40,
+      before.x - 50,
+    ]);
+    expect(renders).toBe(rendersBefore);
+    expect(result.current.camera).toEqual(before);
+    // 操作が止まったら、camera を表示中のカメラにそろえる。
+    act(() => vi.advanceTimersByTime(500));
+    expect(result.current.camera).toEqual({ ...before, x: before.x - 50 });
+    expect(result.current.liveCamera.get()).toEqual(result.current.camera);
+    unsubscribe();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("盤面の描画を分けないときも、表示中のカメラは camera と同じ値を通知する", () => {
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+  const { result } = renderHook(() =>
+    useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+  );
+  const listener = vi.fn();
+  const unsubscribe = result.current.liveCamera.subscribe(listener);
+  act(() => {
+    result.current.fitToNotes();
+  });
+  expect(listener).toHaveBeenCalled();
+  expect(result.current.liveCamera.get()).toEqual(result.current.camera);
+  unsubscribe();
+});

@@ -20,12 +20,13 @@ import {
   clampCanvasZoom,
   DEFAULT_CANVAS_ZOOM,
   fitCanvasCamera,
-  getCanvasGridStep,
+  getCanvasGridStyle,
   getDefaultCanvasCamera,
   screenToWorld,
   zoomAtScreenPoint,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
+import type { LiveCamera } from "./live-camera";
 import type { CanvasTool } from "./use-canvas-selection";
 
 type CanvasPan = {
@@ -73,6 +74,9 @@ type UseCanvasCameraArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;
   ideaMapSizeLevel?: number;
   ideaMapSizeInitialized?: boolean;
+  // パン・ズームの途中は camera（React の状態）を変えず、liveCamera だけを 1 フレームごとに進める。
+  // 操作が止まってから camera をそろえる。盤面全体を毎フレーム描き直さないため。
+  deferCameraRender?: boolean;
   // 2軸マップのステップ。変わったら、自分で動かした後でも全体表示に合わせ直す。
   ideaMapFitKey?: string;
   // 周りの案内が入れ替わる合図（発表の順番など）。まだ動かしていなければ合わせ直す。
@@ -117,6 +121,8 @@ function notesBounds(notes: Note[]) {
 
 // 2軸マップの全体表示で、軸の外側に残す余白。周りの操作欄は insets で避ける。
 export const IDEA_MAP_FIT_PADDING = 24;
+// パン・ズームが止まったとみなすまでの時間。止まったら camera（React の状態）をそろえる。
+const CAMERA_SETTLE_DELAY_MS = 150;
 
 // 2軸マップはボード上の決まった位置にあるので、画面の大きさに関係なく
 // 軸まで含めたマップ全体を、周りの操作欄を除いた範囲へ収める。
@@ -151,6 +157,7 @@ export function useCanvasCamera({
   ideaMapSizeInitialized = true,
   ideaMapFitKey,
   ideaMapRefitKey,
+  deferCameraRender = false,
 }: UseCanvasCameraArgs) {
   const baseZoom = fitViewport ? 1 : DEFAULT_CANVAS_ZOOM;
   const [camera, setCamera] = useState<CanvasCamera>({
@@ -160,6 +167,13 @@ export function useCanvasCamera({
   });
   const [isPanning, setIsPanning] = useState(false);
   const cameraRef = useRef(camera);
+  // 画面に今出しているカメラ。描画を分けるときは camera より先に進む。
+  const liveRef = useRef(camera);
+  const liveListenersRef = useRef(new Set<() => void>());
+  const deferCameraRenderRef = useRef(deferCameraRender);
+  deferCameraRenderRef.current = deferCameraRender;
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const baseZoomRef = useRef(1);
   const notesRef = useRef(notes);
   const selectedNoteIdsRef = useRef<readonly string[]>(selectedNoteIds ?? []);
   if (selectedNoteIds) selectedNoteIdsRef.current = selectedNoteIds;
@@ -206,31 +220,93 @@ export function useCanvasCamera({
     setCamera(next);
   }, []);
 
-  const scheduleCamera = useCallback((next: CanvasCamera) => {
-    // 以降の付箋追加・公開で初期フィットが走り、ユーザーの操作位置を
-    // 不意に上書きしないよう、明示的なカメラ操作を記録する。
-    hasFitRef.current = true;
-    cameraRef.current = next;
-    pendingCameraRef.current = next;
-    if (frameRef.current !== null) return;
-    const applyPendingCamera = () => {
-      frameRef.current = null;
-      const pending = pendingCameraRef.current;
-      pendingCameraRef.current = null;
-      if (pending) setCamera(pending);
-    };
-    if (typeof window !== "undefined" && window.requestAnimationFrame) {
-      frameRef.current = {
-        type: "animation",
-        id: window.requestAnimationFrame(applyPendingCamera),
-      };
-    } else {
-      frameRef.current = {
-        type: "timeout",
-        id: globalThis.setTimeout(applyPendingCamera, 0),
-      };
-    }
+  const showLiveCamera = useCallback((next: CanvasCamera) => {
+    if (liveRef.current === next) return;
+    liveRef.current = next;
+    for (const listener of liveListenersRef.current) listener();
   }, []);
+
+  // 操作が止まってから、camera（React の状態）を表示中のカメラにそろえる。
+  const settleCamera = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      globalThis.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    setCamera(cameraRef.current);
+  }, []);
+
+  const scheduleSettleCamera = useCallback(() => {
+    if (settleTimerRef.current !== null)
+      globalThis.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = globalThis.setTimeout(
+      settleCamera,
+      CAMERA_SETTLE_DELAY_MS,
+    );
+  }, [settleCamera]);
+
+  const liveCamera = useMemo<LiveCamera>(
+    () => ({
+      get: () => liveRef.current,
+      subscribe: (listener) => {
+        liveListenersRef.current.add(listener);
+        return () => {
+          liveListenersRef.current.delete(listener);
+        };
+      },
+      toDisplayZoom: (zoom) => zoom / baseZoomRef.current,
+    }),
+    [],
+  );
+
+  // React の状態で変えたカメラ（全体表示・追従など）も、表示中のカメラとして知らせる。
+  useLayoutEffect(() => {
+    showLiveCamera(camera);
+  }, [camera, showLiveCamera]);
+
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current !== null)
+        globalThis.clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+
+  const scheduleCamera = useCallback(
+    (next: CanvasCamera) => {
+      // 以降の付箋追加・公開で初期フィットが走り、ユーザーの操作位置を
+      // 不意に上書きしないよう、明示的なカメラ操作を記録する。
+      hasFitRef.current = true;
+      cameraRef.current = next;
+      if (deferCameraRenderRef.current) {
+        // React を通さないので、次のフレームを待たずにその場で画面へ出す
+        // （ブラウザはホイールやポインターの移動を 1 フレームに 1 回へまとめて届ける）。
+        pendingCameraRef.current = null;
+        showLiveCamera(next);
+        scheduleSettleCamera();
+        return;
+      }
+      pendingCameraRef.current = next;
+      if (frameRef.current !== null) return;
+      const applyPendingCamera = () => {
+        frameRef.current = null;
+        const pending = pendingCameraRef.current;
+        pendingCameraRef.current = null;
+        if (pending) setCamera(pending);
+      };
+      if (typeof window !== "undefined" && window.requestAnimationFrame) {
+        frameRef.current = {
+          type: "animation",
+          id: window.requestAnimationFrame(applyPendingCamera),
+        };
+      } else {
+        frameRef.current = {
+          type: "timeout",
+          id: globalThis.setTimeout(applyPendingCamera, 0),
+        };
+      }
+    },
+    [scheduleSettleCamera, showLiveCamera],
+  );
 
   const cancelFollowAnimation = useCallback(() => {
     followTargetRef.current = null;
@@ -453,6 +529,7 @@ export function useCanvasCamera({
     panRef.current = null;
     pinchRef.current = null;
     setIsPanning(false);
+    if (deferCameraRenderRef.current) settleCamera();
     const viewport = viewportRef.current;
     for (const pointerId of pinch
       ? [pan.pointerId, pinch.secondPointerId]
@@ -461,7 +538,7 @@ export function useCanvasCamera({
         viewport.releasePointerCapture(pointerId);
       }
     }
-  }, [viewportRef]);
+  }, [settleCamera, viewportRef]);
 
   const savedViewRef = useRef<{
     camera: CanvasCamera;
@@ -1073,22 +1150,13 @@ export function useCanvasCamera({
     [cancelFollowAnimation],
   );
 
-  const gridStyle = useMemo(() => {
-    const step = getCanvasGridStep(camera.zoom);
-    const screenStep = step * camera.zoom;
-    const positionX = ((camera.x % screenStep) + screenStep) % screenStep;
-    const positionY = ((camera.y % screenStep) + screenStep) % screenStep;
-    const dotOffset = 1;
-    return {
-      backgroundImage:
-        "radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--foreground) 30%, transparent) 1px, transparent 1.5px)",
-      backgroundPosition: `${positionX - dotOffset}px ${positionY - dotOffset}px`,
-      backgroundSize: `${screenStep}px ${screenStep}px`,
-    };
-  }, [camera]);
+  const gridStyle = useMemo(() => getCanvasGridStyle(camera), [camera]);
+
+  baseZoomRef.current = baseZoom;
 
   return {
     camera,
+    liveCamera,
     displayZoom: camera.zoom / baseZoom,
     cameraRef,
     preserveCamera: () => {

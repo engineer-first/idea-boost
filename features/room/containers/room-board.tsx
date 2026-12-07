@@ -815,6 +815,9 @@ export function RoomBoard({
     onFitToNotes();
   }, [autoGrouping.appliedCount, onFitToNotes]);
 
+  // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
+  const presenterCamera =
+    boardInteractions.liveCamera ?? boardInteractions.camera;
   useEffect(() => {
     if (
       !isCurrentUserPresenter ||
@@ -858,13 +861,15 @@ export function RoomBoard({
         y: (insets.top + rect.height - insets.bottom) / 2,
       };
 
-      const center = screenToWorld(centerScreen, boardInteractions.camera);
+      const camera =
+        "get" in presenterCamera ? presenterCamera.get() : presenterCamera;
+      const center = screenToWorld(centerScreen, camera);
 
       presenterViewPresence.updateView({
         coordinateSpace: "canvas",
         centerX: clampCanvasCoordinate(center.x),
         centerY: clampCanvasCoordinate(center.y),
-        zoom: boardInteractions.camera.zoom,
+        zoom: camera.zoom,
       });
     };
 
@@ -879,9 +884,17 @@ export function RoomBoard({
       observer = new ResizeObserver(publishView);
       observer.observe(viewport);
     });
+    // パン・ズームの途中も、画面に出している視点をそのまま送る。
+    const unsubscribeCamera = (
+      "subscribe" in presenterCamera ? presenterCamera : undefined
+    )?.subscribe(() => {
+      publishedSize = null;
+      publishView();
+    });
 
     return () => {
       disposed = true;
+      unsubscribeCamera?.();
 
       if (frameId !== null) {
         window.cancelAnimationFrame(frameId);
@@ -896,7 +909,7 @@ export function RoomBoard({
     roomState.phase,
     roomState.members,
     currentUserId,
-    boardInteractions.camera,
+    presenterCamera,
     boardInteractions.boardScrollerRef,
     presenterViewPresence.updateView,
   ]);

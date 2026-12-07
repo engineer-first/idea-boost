@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   type RenderOptions,
@@ -983,6 +984,52 @@ describe("RoomBoardCanvas", () => {
     expect(
       screen.getByTestId("remote-cursor-22222222-2222-4222-8222-222222222222"),
     ).toHaveStyle({ transform: "translate3d(230px, 380px, 0)" });
+  });
+
+  it("表示中のカメラが進むと、描き直しを待たずに盤面・方眼・カーソル・倍率の表示を合わせる", () => {
+    let live = { x: 0, y: 0, zoom: 1 };
+    const listeners = new Set<() => void>();
+    const liveCamera = {
+      get: () => live,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      toDisplayZoom: (zoom: number) => zoom,
+    };
+    setup({
+      camera: { x: 0, y: 0, zoom: 1 },
+      liveCamera,
+      gridStyle: { backgroundPosition: "-1px -1px" },
+      remoteCursors: [
+        {
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "Taro",
+          color: "green",
+          x: 100,
+          y: 200,
+          draggingNoteId: null,
+          lastSeenAt: Date.now(),
+          isIdle: false,
+        },
+      ],
+    });
+
+    act(() => {
+      live = { x: 30, y: -20, zoom: 2 };
+      for (const listener of listeners) listener();
+    });
+
+    expect(screen.getByTestId("board-canvas").style.transform).toBe(
+      "translate3d(30px, -20px, 0px) scale(2)",
+    );
+    expect(
+      screen.getByTestId("remote-cursor-22222222-2222-4222-8222-222222222222"),
+    ).toHaveStyle({ transform: "translate3d(230px, 380px, 0)" });
+    expect(
+      screen.getByTestId("board-scroller").style.backgroundPosition,
+    ).not.toBe("-1px -1px");
+    expect(screen.getByText("200%")).toBeInTheDocument();
   });
 
   it("参加者が離脱しても残ったカーソルの名前ラベル位置を維持する", () => {

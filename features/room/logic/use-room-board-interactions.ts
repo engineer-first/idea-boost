@@ -27,6 +27,7 @@ import {
   getIdeaValueFeasibilityMapPointFromClientPosition,
   isIdeaMapViewportStep,
 } from "./idea-value-feasibility-map";
+import type { LiveCamera } from "./live-camera";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
 import { useCanvasCamera } from "./use-canvas-camera";
 import type { CanvasTool } from "./use-canvas-selection";
@@ -97,6 +98,8 @@ export type RoomBoardInteractions = {
   hasActiveNoteDrag?: (pointerId: number) => boolean;
   localDraggingNoteId?: string | null;
   camera: CanvasCamera;
+  // パン・ズームの途中に進む表示中のカメラ（camera は操作が止まってからそろう）。
+  liveCamera?: LiveCamera;
   displayZoom?: number;
   onSelectionChange?: (ids: readonly string[]) => void;
   gridStyle: CSSProperties;
@@ -227,6 +230,7 @@ export function useRoomBoardInteractions({
 
   const {
     camera,
+    liveCamera,
     displayZoom,
     setSelectedNoteIds,
     preserveCamera,
@@ -276,6 +280,9 @@ export function useRoomBoardInteractions({
     ideaMapSizeInitialized,
     onManualPanStart,
     onZoomChange: handleCameraZoomChange,
+    // 2軸マップは倍率で付箋の文字の大きさを変えるので、操作の途中も描き直す。
+    deferCameraRender:
+      !isIdeaValueFeasibilityMapVisible && !usesIdeaMapViewport,
   });
   useEffect(() => {
     if (usesIdeaMapViewport) preserveCamera();
@@ -872,6 +879,7 @@ export function useRoomBoardInteractions({
     hasActiveNoteDrag: hasActiveDragPointer,
     localDraggingNoteId: drag?.note.id ?? null,
     camera,
+    liveCamera,
     displayZoom,
     onSelectionChange: setSelectedNoteIds,
     gridStyle,

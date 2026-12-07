@@ -934,6 +934,7 @@ export const CanvasPanInteraction: Story = {
           notes: args.notes,
           boardScrollerRef,
           camera: camera.camera,
+          liveCamera: camera.liveCamera,
           displayZoom: camera.displayZoom,
           onSelectionChange: camera.setSelectedNoteIds,
           gridStyle: camera.gridStyle,

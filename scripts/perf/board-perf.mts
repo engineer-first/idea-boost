@@ -1,0 +1,286 @@
+// 盤面の操作の重さを測る。本番ビルドの Storybook（計測ストーリーだけ）を実ブラウザで開き、
+// 架空の付箋 N 枚の実際の RoomBoard で、パン・ズーム・付箋ドラッグ・ほかの参加者の同時操作の間の
+// フレーム時間・長いタスク・入力から画面が変わるまでの時間・React の描画回数を数える。
+// 使い方と読み方は docs/development/performance.md。
+//
+//   npm run perf:board                       # ビルドして 20・100・300 枚を CPU 等倍と 4 倍遅くして測る
+//   PERF_BOARD_SKIP_BUILD=1 npm run perf:board
+//
+// 環境変数: PERF_BOARD_COUNTS（例 "20,300"）、PERF_BOARD_CPU（例 "1,4"）、
+// PERF_BOARD_SCENARIOS（例 "pan-wheel,zoom"）、PERF_BOARD_OUT（JSON の出力先）、
+// PERF_BOARD_SKIP_BUILD（1 でビルドを省く）。
+import { spawnSync } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { stat, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { type CDPSession, chromium, type Page } from "playwright";
+import {
+  installProbe,
+  noteCardCount,
+  startPeerMoves,
+  startRecording,
+  stopPeerMoves,
+  stopRecording,
+} from "./board-perf-page.mjs";
+
+const projectDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const outDir = join(projectDir, "tmp/perf-storybook");
+const counts = (process.env.PERF_BOARD_COUNTS ?? "20,100,300")
+  .split(",")
+  .map(Number);
+const cpuRates = (process.env.PERF_BOARD_CPU ?? "1,4").split(",").map(Number);
+const onlyScenarios =
+  process.env.PERF_BOARD_SCENARIOS?.split(",").filter(Boolean);
+const STORY_ID = "room-perf-board--notes-20";
+const VIEWPORT = { width: 1440, height: 900 };
+
+type Metrics = {
+  frames: number;
+  frameP50: number;
+  frameP95: number;
+  frameMax: number;
+  // 33ms を超えたフレーム（60fps の 2 フレーム分以上止まった）の数。
+  slowFrames: number;
+  longTasks: number;
+  longTaskMs: number;
+  // 入力イベントから、画面の DOM が変わった後の最初のフレームまで（目安）。
+  inputToFrameP50: number;
+  inputToFrameP95: number;
+  reactCommits: number;
+  // React が描画し直した部品の数（1 回の操作全体）。
+  componentRenders: number;
+};
+
+const MIME: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+
+function serve(root: string): Promise<{ server: Server; url: string }> {
+  const server = createServer(async (request, response) => {
+    const path = normalize(
+      decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname),
+    );
+    let file = join(root, path);
+    if (!file.startsWith(root)) {
+      response.writeHead(403).end();
+      return;
+    }
+    try {
+      if ((await stat(file)).isDirectory()) file = join(file, "index.html");
+      response.writeHead(200, {
+        "content-type": MIME[extname(file)] ?? "application/octet-stream",
+      });
+      createReadStream(file).pipe(response);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  return new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      resolve({ server, url: `http://127.0.0.1:${port}` });
+    }),
+  );
+}
+
+function percentile(values: number[], p: number): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
+}
+
+async function record(
+  page: Page,
+  action: () => Promise<void>,
+): Promise<Metrics> {
+  await page.evaluate(startRecording);
+  await action();
+  await page.waitForTimeout(300);
+  const raw = (await page.evaluate(stopRecording)) as {
+    frames: number[];
+    longTasks: number[];
+    latencies: number[];
+    commits: number;
+    renders: number;
+  };
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return {
+    frames: raw.frames.length,
+    frameP50: round(percentile(raw.frames, 0.5)),
+    frameP95: round(percentile(raw.frames, 0.95)),
+    frameMax: round(Math.max(0, ...raw.frames)),
+    slowFrames: raw.frames.filter((ms) => ms > 33.4).length,
+    longTasks: raw.longTasks.length,
+    longTaskMs: round(raw.longTasks.reduce((sum, ms) => sum + ms, 0)),
+    inputToFrameP50: round(percentile(raw.latencies, 0.5)),
+    inputToFrameP95: round(percentile(raw.latencies, 0.95)),
+    reactCommits: raw.commits,
+    componentRenders: raw.renders,
+  };
+}
+
+async function center(page: Page): Promise<{ x: number; y: number }> {
+  const box = await page
+    .locator("[data-canvas-background='true']")
+    .first()
+    .boundingBox();
+  if (!box) throw new Error("盤面の背景が見つかりません。");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  // トラックパッドの 2 本指スクロールと同じホイールでのパン。
+  "pan-wheel": async (page) => {
+    const { x, y } = await center(page);
+    await page.mouse.move(x, y);
+    for (let i = 0; i < 60; i += 1) {
+      await page.mouse.wheel(i < 30 ? 12 : -12, i < 30 ? 8 : -8);
+      await page.waitForTimeout(16);
+    }
+  },
+  // 手のひらツールで背景をドラッグしてパン（スマホ・タブレットの 1 本指のパンと同じ経路）。
+  "pan-drag": async (page) => {
+    await page.getByRole("button", { name: "手のひらツール" }).click();
+    const { x, y } = await center(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 0; i < 60; i += 1) {
+      const t = i / 59;
+      await page.mouse.move(x + Math.sin(t * Math.PI * 2) * 300, y + t * 120);
+    }
+    await page.mouse.up();
+    await page.getByRole("button", { name: "選択ツール" }).click();
+  },
+  // Ctrl + ホイール（トラックパッドのピンチと同じ）でズーム。
+  zoom: async (page) => {
+    const { x, y } = await center(page);
+    await page.mouse.move(x, y);
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 40; i += 1) {
+      await page.mouse.wheel(0, i < 20 ? -20 : 20);
+      await page.waitForTimeout(16);
+    }
+    await page.keyboard.up("Control");
+  },
+  // 本人の付箋を 1 枚掴んで動かす。
+  "note-drag": async (page) => {
+    const box = await page
+      .locator("[data-testid='note-card'] button[aria-label='付箋']")
+      .first()
+      .boundingBox();
+    if (!box) throw new Error("付箋が見つかりません。");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 60; i += 1) {
+      await page.mouse.move(x + i * 5, y + Math.sin(i / 6) * 40);
+    }
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+  },
+  // ほかの参加者が付箋を動かし続けている間に、本人がホイールでパンする。
+  "peer-move-while-pan": async (page) => {
+    await page.evaluate(startPeerMoves);
+    await scenarios["pan-wheel"](page);
+    await page.evaluate(stopPeerMoves);
+  },
+};
+
+async function measure(
+  baseUrl: string,
+  count: number,
+  cpu: number,
+  countRenders: boolean,
+) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT });
+    await page.addInitScript(installProbe, countRenders);
+    await page.goto(
+      `${baseUrl}/iframe.html?id=${STORY_ID}&viewMode=story&args=noteCount:${count}`,
+    );
+    const deadline = Date.now() + 60_000;
+    while ((await page.evaluate(noteCardCount)) < count) {
+      if (Date.now() > deadline)
+        throw new Error(`付箋 ${count} 枚が描かれませんでした。`);
+      await page.waitForTimeout(200);
+    }
+    await page.waitForTimeout(1000);
+    const cdp: CDPSession = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+    const results: Record<string, Metrics> = {};
+    for (const [name, run] of Object.entries(scenarios)) {
+      if (onlyScenarios && !onlyScenarios.includes(name)) continue;
+      results[name] = await record(page, () => run(page));
+    }
+    return results;
+  } finally {
+    await browser.close();
+  }
+}
+
+async function main() {
+  if (process.env.PERF_BOARD_SKIP_BUILD !== "1") {
+    const build = spawnSync(
+      process.execPath,
+      [
+        join(projectDir, "node_modules/storybook/dist/bin/dispatcher.js"),
+        "build",
+        "-c",
+        "scripts/perf/storybook",
+        "-o",
+        outDir,
+        "--quiet",
+      ],
+      { cwd: projectDir, stdio: "inherit" },
+    );
+    if (build.status !== 0)
+      throw new Error("Storybook のビルドに失敗しました。");
+  }
+  const { server, url } = await serve(outDir);
+  const report: Record<string, unknown>[] = [];
+  try {
+    for (const count of counts) {
+      for (const cpu of cpuRates) {
+        // 描画回数を数える走査は重いので、時間を測る回とは分けて数える。
+        const timing = await measure(url, count, cpu, false);
+        const renders = await measure(url, count, cpu, true);
+        for (const [scenario, metrics] of Object.entries(timing)) {
+          const row = {
+            notes: count,
+            cpu: `${cpu}x`,
+            scenario,
+            ...metrics,
+            componentRenders: renders[scenario]?.componentRenders ?? 0,
+          };
+          report.push(row);
+          process.stderr.write(
+            `${String(count).padStart(3)}枚 CPU${cpu}x ${scenario.padEnd(20)} ` +
+              `frame p50 ${metrics.frameP50}ms p95 ${metrics.frameP95}ms max ${metrics.frameMax}ms ` +
+              `slow ${metrics.slowFrames}/${metrics.frames} longtask ${metrics.longTasks}(${metrics.longTaskMs}ms) ` +
+              `input→frame p50 ${metrics.inputToFrameP50}ms p95 ${metrics.inputToFrameP95}ms ` +
+              `commits ${metrics.reactCommits} renders ${row.componentRenders}\n`,
+          );
+        }
+      }
+    }
+  } finally {
+    server.close();
+  }
+  const json = JSON.stringify(report, null, 2);
+  if (process.env.PERF_BOARD_OUT)
+    await writeFile(process.env.PERF_BOARD_OUT, json);
+  process.stdout.write(`${json}\n`);
+}
+
+await main();

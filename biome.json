@@ -9,6 +9,8 @@
       "!build",
       "!coverage",
       "!storybook-static",
+      "!tmp/perf-storybook",
+      "!tmp/perf",
       "!schema-diagrams",
       "!**/*.tsbuildinfo",
       "!next-env.d.ts",
