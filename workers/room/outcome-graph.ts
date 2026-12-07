@@ -68,13 +68,18 @@ export class OutcomeGraphStorage {
   }
   private rows(): Row[] {
     return this.sql
-      .exec<Row>("SELECT * FROM outcome_graph_cards ORDER BY seq")
+      .exec<Row>(
+        "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id ORDER BY c.seq",
+      )
       .toArray();
   }
   private row(cardId: string): Row | null {
     return (
       this.sql
-        .exec<Row>("SELECT * FROM outcome_graph_cards WHERE id=?", cardId)
+        .exec<Row>(
+          "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id WHERE c.id=?",
+          cardId,
+        )
         .toArray()[0] ?? null
     );
   }
@@ -180,12 +185,12 @@ export class OutcomeGraphStorage {
       return { kind: "already", card: this.card(row, userId) };
     if (row.requested_by !== userId) return { kind: "forbidden" };
     this.sql.exec(
-      "UPDATE outcome_graph_cards SET answer=?,answer_model=?,answered_by=?,answered_at=? WHERE id=? AND answer IS NULL",
+      "INSERT INTO outcome_graph_answers(card_id,body,model,answered_by,answered_at) VALUES(?,?,?,?,?)",
+      cardId,
       body,
       model,
       userId,
       Date.now(),
-      cardId,
     );
     const saved = this.row(cardId);
     if (!saved) return { kind: "missing" };
