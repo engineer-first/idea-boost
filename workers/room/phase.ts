@@ -61,7 +61,7 @@ import {
   recordProgressTransition,
 } from "./progress-history";
 import { getSharingState, resetSharingForPhase } from "./sharing-state";
-import { getSkippedSteps } from "./skipped-steps";
+import { getSkippedSteps, isVotingSkipped } from "./skipped-steps";
 import { getTimerState, resetTimerState } from "./timer";
 import { deleteNoteVotes, hasCompletedVoting } from "./votes";
 
@@ -948,12 +948,6 @@ export const phaseHandlers: MessageHandlers<
   "phase:restart-writing": (ctx, message) => restartPhase(ctx, message, false),
   "phase:revote": (ctx, message) => restartPhase(ctx, message, true),
 };
-
-// 開始待ちで投票を外したフェーズには、やり直す投票がない。
-function isVotingSkipped(sql: SqlStorage, phase: 1 | 2 | 3): boolean {
-  const votingStep = `${phase}-${VOTING_STEP_BY_PHASE[phase]}`;
-  return getSkippedSteps(sql).some((key) => key === votingStep);
-}
 
 // 両ループも通常の前進と同じ権威状態・競合チェックで確定する。
 async function restartPhase(

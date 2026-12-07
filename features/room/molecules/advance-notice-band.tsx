@@ -8,14 +8,18 @@ import {
   useRef,
   useState,
 } from "react";
-import type { RoomStepPhase } from "@/contracts/phase";
+import {
+  isResultStep,
+  type RoomStepPhase,
+  VOTING_STEP_BY_PHASE,
+} from "@/contracts/phase";
 import {
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
 } from "../logic/advance-notice";
 import styles from "./advance-notice-band.module.css";
-import { useBoardSkippedSteps } from "./skipped-steps-context";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
@@ -136,7 +140,15 @@ export function AdvanceNoticeBand({
               })}
             </p>
             <p className={styles.todo}>
-              {translate(`todo.${getNextLabelKey(phase, skippedSteps)}`)}
+              {next &&
+              isResultStep(next) &&
+              isSkippedStep(
+                skippedSteps,
+                next.phase,
+                VOTING_STEP_BY_PHASE[next.phase],
+              )
+                ? translate(`todoWithoutVotes.${next.phase}`)
+                : translate(`todo.${getNextLabelKey(phase, skippedSteps)}`)}
             </p>
             <p className={styles.enough}>{translate(`enough.${phaseKey}`)}</p>
           </>

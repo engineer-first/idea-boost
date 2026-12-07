@@ -3,8 +3,11 @@ import enAppMessages from "@/messages/en/app.json";
 import {
   getStepGuideReferenceSlides,
   STEP_GUIDE_DIAGRAM_COPY,
+  type StepGuideSlide,
   withCustomIdeaMapAxes,
   withCustomIdeaMapDiagramAxes,
+  withoutVotesInDecision,
+  withoutVotesInDecisionDiagram,
 } from "./step-guide-copy";
 
 describe("共有ステップの案内", () => {
@@ -87,6 +90,48 @@ describe("開始待ちで軸の名前を変えた部屋の 3-3 の案内", () =>
     expect(copy.feasibilityQuestion).toContain("手軽さ");
     expect(
       withCustomIdeaMapDiagramAxes(STEP_GUIDE_DIAGRAM_COPY, null, "ja"),
+    ).toBe(STEP_GUIDE_DIAGRAM_COPY);
+  });
+});
+
+describe("開始待ちで投票を外したフェーズの決定の案内", () => {
+  it("票に触れない説明にし、票を映す動画は出さない。外していなければそのまま", () => {
+    const english = enAppMessages.stepGuide.slides as unknown as Record<
+      string,
+      readonly StepGuideSlide[]
+    >;
+    for (const key of ["1-5", "2-4", "3-5"]) {
+      for (const [locale, source] of [
+        ["ja", getStepGuideReferenceSlides(key)],
+        ["en", english[key] ?? []],
+      ] as const) {
+        const slides = withoutVotesInDecision(source, key, true, locale);
+        for (const slide of slides) {
+          expect(
+            `${slide.title} ${slide.description} ${slide.illustrationAlt}`,
+          ).not.toMatch(/票|vote|discuss the results/i);
+          expect(slide.videoSrc).toBeUndefined();
+        }
+      }
+    }
+    // 3-5 は2軸マップを見て決めることを残す。
+    expect(
+      withoutVotesInDecision(english["3-5"] ?? [], "3-5", true, "en")[0]
+        ?.description,
+    ).toMatch(/map/);
+    const decision = getStepGuideReferenceSlides("1-5");
+    expect(withoutVotesInDecision(decision, "1-5", false, "ja")).toBe(decision);
+    const share = getStepGuideReferenceSlides("1-2");
+    expect(withoutVotesInDecision(share, "1-2", true, "ja")).toBe(share);
+  });
+
+  it("決め方の図の一言も票に触れない", () => {
+    expect(
+      withoutVotesInDecisionDiagram(STEP_GUIDE_DIAGRAM_COPY, true, "ja")
+        .discuss,
+    ).not.toMatch(/票/);
+    expect(
+      withoutVotesInDecisionDiagram(STEP_GUIDE_DIAGRAM_COPY, false, "ja"),
     ).toBe(STEP_GUIDE_DIAGRAM_COPY);
   });
 });

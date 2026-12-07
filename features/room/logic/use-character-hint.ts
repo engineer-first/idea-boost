@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppLocale } from "@/contracts/app-locale";
-import { isPersonalWritingStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isPersonalWritingStep,
+  isResultStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { TimerState } from "@/contracts/room-protocol";
 import type { SharingTimeUpRole } from "./sharing-time-up-role";
 
@@ -19,6 +23,8 @@ type CharacterHintOptions = {
   locale?: AppLocale;
   // 開始待ちで2軸の名前を変えたときの名前。3-3 の最初の一言をこの軸で言う。
   customIdeaMapAxes?: { y: string; x: string } | null;
+  // 開始待ちで今のフェーズの投票を外したか。決定のステップで票に触れない一言にする。
+  votingSkipped?: boolean;
 };
 
 function customMapOpening(
@@ -243,6 +249,48 @@ const STEP_HINTS_EN: StepHints = {
   },
 };
 
+// 投票を外したフェーズの決定。票が無いので、共有した付箋から話し合って決める一言にする。
+const DECISION_WITHOUT_VOTES_HINTS_JA: Record<1 | 2 | 3, readonly string[]> = {
+  1: [
+    "共有した課題から、取り組む課題を決めよう。",
+    "その課題を選ぶ理由を話してみよう。",
+    "みんなが納得できるか確かめよう。",
+    "意見が割れたら、それぞれの理由を聞こう。",
+  ],
+  2: [
+    "共有した問いから、取り組む問いを決めよう。",
+    "その問いを選ぶ理由を話してみよう。",
+    "みんなが納得できるか確かめよう。",
+    "意見が割れたら、それぞれの理由を聞こう。",
+  ],
+  3: [
+    "共有した案から、取り組む案を決めよう。",
+    "その案を選ぶ理由を話してみよう。",
+    "みんなが納得できるか確かめよう。",
+    "意見が割れたら、それぞれの理由を聞こう。",
+  ],
+};
+const DECISION_WITHOUT_VOTES_HINTS_EN: Record<1 | 2 | 3, readonly string[]> = {
+  1: [
+    "Look over the shared notes and decide which challenge to work on.",
+    "Share why you would choose that challenge.",
+    "Check that everyone can agree.",
+    "If opinions are split, hear the reasons on each side.",
+  ],
+  2: [
+    "Look over the shared notes and decide which question to work on.",
+    "Share why you would choose that question.",
+    "Check that everyone can agree.",
+    "If opinions are split, hear the reasons on each side.",
+  ],
+  3: [
+    "Look over the shared notes and decide which idea to pursue.",
+    "Share why you would choose that idea.",
+    "Check that everyone can agree.",
+    "If opinions are split, hear the reasons on each side.",
+  ],
+};
+
 export function useCharacterHint({
   phase,
   timer,
@@ -253,6 +301,7 @@ export function useCharacterHint({
   sharingRole = "presenter",
   locale = "ja",
   customIdeaMapAxes = null,
+  votingSkipped = false,
 }: CharacterHintOptions): { message: string | null } {
   // 同じ文言の案内でも15秒を数え直すよう、表示ごとに新しいオブジェクトにする。
   // timed は残り時間・時間切れの案内。次のタイマーでは古くなるので印を付ける。
@@ -261,9 +310,13 @@ export function useCharacterHint({
   );
   const baseStepHints =
     tipsEnabled && phase.kind === "step"
-      ? (locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA)[phase.phase]?.[
-          phase.step
-        ]
+      ? votingSkipped && isResultStep(phase)
+        ? (locale === "en"
+            ? DECISION_WITHOUT_VOTES_HINTS_EN
+            : DECISION_WITHOUT_VOTES_HINTS_JA)[phase.phase]
+        : (locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA)[phase.phase]?.[
+            phase.step
+          ]
       : undefined;
   const isMapStep =
     phase.kind === "step" && phase.phase === 3 && phase.step === 3;

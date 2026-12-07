@@ -11,7 +11,9 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
+import { getCarryovers, setDecision } from "./decisions";
 import { getPhase } from "./phase";
+import { captureSharedOutcome } from "./shared-outcomes";
 import { getSkippedSteps } from "./skipped-steps";
 
 const sockets: RoomSocket[] = [];
@@ -214,5 +216,55 @@ describe("飛ばした先に候補がないとき", () => {
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual(step(1, 2));
+  });
+});
+
+describe("投票を外したフェーズの決定の記録", () => {
+  it("票を数えず、引き継ぎの記録にも票を載せない。外していないフェーズは票を載せる", async () => {
+    const owner = guest("はな");
+    const { roomId } = await createRoomAs(owner);
+    const carryovers = await runInRoomDO(roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      sql.exec("INSERT INTO skipped_steps(step_key) VALUES('1-4')");
+      const first = crypto.randomUUID();
+      const second = crypto.randomUUID();
+      for (const [id, phase] of [
+        [first, 1],
+        [second, 2],
+      ] as const)
+        sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'案','shared','yellow',0,0,?,'now','now')",
+          id,
+          owner.sub,
+          phase,
+        );
+      setDecision(sql, 1, first, owner.sub, "案");
+      setDecision(sql, 2, second, owner.sub, "案");
+      return getCarryovers(sql, 3);
+    });
+    const byPhase = new Map(carryovers.map((item) => [item.phase, item]));
+    expect(byPhase.get(1)?.dotVotes).toBeNull();
+    expect(byPhase.get(2)?.dotVotes).toEqual({ subjective: 0, objective: 0 });
+  });
+});
+
+describe("投票を外したフェーズの成果の記録", () => {
+  it("共有した成果に、そのフェーズの票を載せない", async () => {
+    const owner = guest("はな");
+    const { roomId } = await createRoomAs(owner);
+    const snapshot = await runInRoomDO(roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      sql.exec("INSERT INTO skipped_steps(step_key) VALUES('1-4')");
+      const noteId = crypto.randomUUID();
+      sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'案','shared','yellow',0,0,1,'now','now')",
+        noteId,
+        owner.sub,
+      );
+      setDecision(sql, 1, noteId, owner.sub, "案");
+      return captureSharedOutcome(sql, 0);
+    });
+    expect(snapshot.decisions[0]?.votes).toBeNull();
+    expect(snapshot.notes.find((note) => note.phase === 1)?.votes).toBeNull();
   });
 });

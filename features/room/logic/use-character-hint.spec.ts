@@ -665,3 +665,24 @@ describe("開始待ちで軸の名前を変えた部屋の 3-3", () => {
     );
   });
 });
+
+describe("開始待ちで投票を外したフェーズの決定", () => {
+  it.each([
+    ["ja", "共有した課題から、取り組む課題を決めよう。"],
+    ["en", "Look over the shared notes and decide which challenge to work on."],
+  ] as const)("%s の最初の一言は投票に触れない", (locale, message) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: { kind: "step", phase: 1, step: 5 },
+        timer: running,
+        serverOffsetMs: 0,
+        noteCount: 1,
+        locale,
+        votingSkipped: true,
+      }),
+    );
+    expect(result.current.message).toBe(message);
+  });
+});

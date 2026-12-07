@@ -13,6 +13,7 @@ import { listVisibleGroups } from "./groups";
 import { getIdeaMapSizeState } from "./idea-map";
 import { listNotes, NULL_VIEWER_ID } from "./notes";
 import { getPhase } from "./phase";
+import { isVotingSkipped } from "./skipped-steps";
 
 export type OutcomeState = {
   room_id: string;
@@ -48,6 +49,10 @@ export function captureSharedOutcome(
     )
     .toArray();
   const current = getPhase(sql);
+  // 開始待ちで投票を外したフェーズ。票は無いので、決定と付箋の票を null にする。
+  const unvotedPhases = new Set(
+    [1, 2, 3].filter((phase) => isVotingSkipped(sql, phase)),
+  );
   const decidedPhases = new Set(decisions.map((row) => row.phase));
   const notes = [1, 2, 3].flatMap((phase) =>
     filterVisible(
@@ -76,7 +81,11 @@ export function captureSharedOutcome(
         phase: row.phase,
         noteId: row.note_id,
         content: row.note_content,
-        votes: note ? votes(note) : { subjective: 0, objective: 0 },
+        votes: unvotedPhases.has(row.phase)
+          ? null
+          : note
+            ? votes(note)
+            : { subjective: 0, objective: 0 },
       };
     }),
     notes: notes.map((note) => ({
@@ -90,9 +99,10 @@ export function captureSharedOutcome(
       stackOrder: note.stackOrder,
       excluded: note.excluded,
       votes:
-        current.kind === "step" &&
-        current.phase === note.phase &&
-        isVotingStep(current)
+        unvotedPhases.has(note.phase) ||
+        (current.kind === "step" &&
+          current.phase === note.phase &&
+          isVotingStep(current))
           ? null
           : decidedPhases.has(note.phase) ||
               (current.kind === "step" &&

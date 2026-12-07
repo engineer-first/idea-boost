@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/contracts/app-locale";
+import { RESULT_STEP_BY_PHASE } from "@/contracts/phase";
 import {
   DOT_VOTE_CRITERIA,
   type DotVotePhase,
@@ -367,5 +368,75 @@ export function withCustomIdeaMapDiagramAxes<
       : `${x}：どのくらい高い？`,
     valueAxis: english ? `↑ Higher ${y}` : `↑ ${y}が高い`,
     feasibilityAxis: english ? `Higher ${x} →` : `${x}が高い →`,
+  };
+}
+
+// 決定のステップの鍵と、決めるものの英語の呼び方。決定のステップは contracts の定義から引く。
+const DECISION_TARGETS_EN: Record<string, string> = Object.fromEntries(
+  (
+    [
+      [1, "challenge"],
+      [2, "question"],
+      [3, "solution"],
+    ] as const
+  ).map(([phase, target]) => [
+    `${phase}-${RESULT_STEP_BY_PHASE[phase]}`,
+    target,
+  ]),
+);
+
+// 開始待ちで投票を外したフェーズの決定。票は無いので、票に触れない説明にし、
+// 票を映す動画は出さない（絵だけにする）。アイデアの決定は2軸マップを見て決めることを残す。
+export function withoutVotesInDecision(
+  slides: readonly StepGuideSlide[],
+  phaseKey: string,
+  votingSkipped: boolean,
+  locale: AppLocale,
+): readonly StepGuideSlide[] {
+  const target = DECISION_TARGETS_EN[phaseKey];
+  if (!votingSkipped || !target) return slides;
+  const english = locale === "en";
+  const withMap = phaseKey.startsWith("3-");
+  const [purpose, decide, ...rest] = slides;
+  if (!purpose || !decide) return slides;
+  return [
+    {
+      ...purpose,
+      videoSrc: undefined,
+      title: english
+        ? `Talk it over and choose one ${target} as a team.`
+        : purpose.title,
+      description: english
+        ? withMap
+          ? "Compare the shared solutions, using the map as a reference."
+          : "Compare the shared notes and talk it over."
+        : withMap
+          ? "共有した案を、2軸マップも見ながら話し合いましょう。"
+          : "共有した付箋を見比べて、話し合いましょう。",
+      illustrationAlt: english
+        ? "Compare the shared notes and discuss as a team"
+        : "共有した付箋を見比べ、チームで1つを話し合う",
+    },
+    {
+      ...decide,
+      videoSrc: undefined,
+      illustrationAlt: english
+        ? "Press the choose button, then pick one note"
+        : "採用する付箋を選ぶボタンを押してから1枚の付箋を選ぶ流れ",
+    },
+    ...rest.map((slide) => ({ ...slide, videoSrc: undefined })),
+  ];
+}
+
+export function withoutVotesInDecisionDiagram<Copy extends { discuss: string }>(
+  copy: Copy,
+  votingSkipped: boolean,
+  locale: AppLocale,
+): Copy {
+  if (!votingSkipped) return copy;
+  return {
+    ...copy,
+    discuss:
+      locale === "en" ? "Talk it over and choose one" : "話し合って1つ決める",
   };
 }

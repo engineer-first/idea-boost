@@ -22,7 +22,10 @@ export const SharedOutcomeSnapshotSchema = z.object({
       phase: z.number(),
       noteId: z.string(),
       content: z.string(),
-      votes: z.object({ subjective: z.number(), objective: z.number() }),
+      // 開始待ちで投票を外したフェーズの決定は、票が無いので null。
+      votes: z
+        .object({ subjective: z.number(), objective: z.number() })
+        .nullable(),
     }),
   ),
   notes: z.array(SharedOutcomeNoteSchema),
