@@ -262,25 +262,6 @@ it("ゲストには、ログインすれば自分の Claude で書けると伝�
   expect(onSignIn).toHaveBeenCalled();
 });
 
-it("成果の PRD の段から、カードを組み立てるキャンバスへ移れる", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockImplementation(async () => Response.json(emptyPrdResponseFixture())),
-  );
-  render(
-    <OutcomePrd
-      roomId="room"
-      canvasHref="/completed-rooms/room/graph"
-      connect={connected().connect}
-    />,
-  );
-  expect(
-    await screen.findByRole("link", { name: "キャンバスで組み立てる" }),
-  ).toHaveAttribute("href", "/completed-rooms/room/graph");
-});
-
 it("本文を全部消しても、開いた入力欄は閉じない（打ち直せる）", async () => {
   vi.stubGlobal(
     "fetch",

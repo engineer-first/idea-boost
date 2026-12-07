@@ -190,9 +190,12 @@ it.each([
       expect(
         screen.getByRole("button", { name: "ほかの AI で形にする" }),
       ).toBeInTheDocument();
+      // AI の道具は、文書の下の「次の一歩と検証の道具」の折りたたみに入る。
       expect(
-        screen.getByRole("button", { name: "AI で形にする" }),
-      ).toBeInTheDocument();
+        screen
+          .getByRole("region", { name: "採用案を次に進める" })
+          .closest("details"),
+      ).toContainElement(screen.getByText("次の一歩と検証の道具"));
     } else {
       expect(
         screen.queryByRole("region", { name: "採用案を次に進める" }),
@@ -203,10 +206,6 @@ it.each([
       // 外部 AI へつなぐ「ほかの AI で形にする」と、そこから開く AI のリンクも出さない。
       expect(
         screen.queryByRole("button", { name: "ほかの AI で形にする" }),
-      ).not.toBeInTheDocument();
-      // 道しるべにも AI の段を出さない。
-      expect(
-        screen.queryByRole("button", { name: "AI で形にする" }),
       ).not.toBeInTheDocument();
       expect(
         screen

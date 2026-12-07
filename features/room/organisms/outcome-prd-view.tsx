@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CloudOff, Pencil, Workflow } from "lucide-react";
+import { Bot, CloudOff, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type ReactNode,
@@ -35,8 +35,6 @@ export type OutcomePrdViewProps = {
   onReload: () => void;
   /** 自分の AI で書く案内など、見出しの下に置くもの。 */
   guide?: ReactNode;
-  /** カードを組み立てるキャンバスへの入口。キャンバスの中の PRD では出さない。 */
-  canvasHref?: string;
 };
 
 /**
@@ -54,10 +52,8 @@ export function OutcomePrdView({
   peers,
   onReload,
   guide,
-  canvasHref,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
-  const tGraph = useTranslations("app.outcomeGraph");
   const headingId = useId();
   const peersId = useId();
   // 一度もそろっていない間（connecting・unreachable）は入力欄を出さない。
@@ -75,14 +71,6 @@ export function OutcomePrdView({
         </h2>
         <p className="mt-1 text-base leading-7">{t("lead")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{t("sharedNote")}</p>
-        {canvasHref ? (
-          <Button asChild variant="secondary" className="mt-3 min-h-11">
-            <a href={canvasHref}>
-              <Workflow aria-hidden="true" />
-              {tGraph("open")}
-            </a>
-          </Button>
-        ) : null}
       </div>
       {guide}
       {loadError ? (

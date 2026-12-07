@@ -6,6 +6,7 @@ import {
   FeedbackPrompt,
   useFeedback,
 } from "@/features/feedback";
+import { OutcomeCanvasEntry } from "./outcome-canvas-entry";
 import { RoomOutcomeView } from "./room-outcome-view";
 
 const meta = {
@@ -34,14 +35,27 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
-/** AI の区画があるときは、採用案のすぐ後に AI の区画を置き、上の道しるべから各段へなめらかに移る。 */
-export const WithAiSection: Story = {
+/** 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。次の一歩と AI の道具は文書の下に折りたたむ。 */
+export const FourSections: Story = {
   args: {
-    followThrough: (
+    mockup: (
+      <section aria-label="モックアップを作る" style={{ marginTop: "2rem" }}>
+        <h2 className="text-lg font-bold">モックアップを作る</h2>
+        <p>画面のたたき台を作って、ここへ戻します。</p>
+      </section>
+    ),
+    canvas: <OutcomeCanvasEntry href="/completed-rooms/room/graph" />,
+    prd: (
       <section
-        aria-label="次の一歩"
+        aria-label="PRD の下書き"
         style={{ marginTop: "2rem", minHeight: "40rem" }}
       >
+        <h2 className="text-lg font-bold">PRD の下書き</h2>
+        <p>課題・使う人・作るもの…</p>
+      </section>
+    ),
+    followThrough: (
+      <section aria-label="次の一歩" style={{ marginTop: "1rem" }}>
         <h2 className="text-lg font-bold">次の一歩</h2>
         <p>決めたことを、来週の行動にします。</p>
       </section>
@@ -53,12 +67,12 @@ export const WithAiSection: Story = {
     ),
   },
 };
-/** 道しるべの「AI で形にする」を押した後。道しるべの下で止まり、着いた段を淡い青で示す。スマホ幅では 4 段を折り返して並べる。 */
-export const ArrivedAtAiSection: Story = {
-  args: { ...WithAiSection.args },
+/** 道しるべの「文書」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
+export const ArrivedAtDocument: Story = {
+  args: { ...FourSections.args },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "AI で形にする" }),
+      within(canvasElement).getByRole("button", { name: "文書" }),
     );
   },
 };

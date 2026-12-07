@@ -120,7 +120,7 @@ export function OutcomeGraph({
         only?.answer ? { card: only, number: numberOf.get(only.id) ?? 0 } : null
       }
       prd={<OutcomePrd roomId={roomId} onSignIn={onSignIn} />}
-      backHref={`/completed-rooms/${encodeURIComponent(roomId)}?${OUTCOME_STEP_PARAM}=prd`}
+      backHref={`/completed-rooms/${encodeURIComponent(roomId)}?${OUTCOME_STEP_PARAM}=canvas`}
       phone={phone}
       wide={wide}
     />

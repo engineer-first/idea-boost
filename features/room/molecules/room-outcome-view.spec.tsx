@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -468,6 +469,9 @@ function renderWithSections() {
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
+      mockup={<section aria-label="モックアップの区画">モック</section>}
+      canvas={<section aria-label="キャンバスの区画">キャンバス</section>}
+      prd={<section aria-label="PRD の区画">PRD</section>}
       followThrough={<section aria-label="次の一歩">次の一歩</section>}
       reflection={<section aria-label="AI の区画">AI</section>}
     />,
@@ -475,6 +479,7 @@ function renderWithSections() {
 }
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 function stubMotion(reduce: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -484,52 +489,46 @@ function stubMotion(reduce: boolean) {
     removeEventListener: () => {},
   }));
 }
-
-it("AI の区画は、決めたアイデアのすぐ後、次の一歩より前に並ぶ", () => {
-  renderWithSections();
-  expect(
-    screen
-      .getByLabelText("AI の区画")
-      .compareDocumentPosition(screen.getByLabelText("次の一歩")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-});
-
-it("PRD の区画があれば、AI の区画の後・次の一歩の前に置き、道しるべにも段を足す", () => {
-  render(
-    <RoomOutcomeView
-      outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
-      connected
-      followThrough={<section aria-label="次の一歩">次の一歩</section>}
-      reflection={<section aria-label="AI の区画">AI</section>}
-      prd={<section aria-label="PRD の区画">PRD</section>}
-    />,
+function follows(before: HTMLElement, after: HTMLElement) {
+  return Boolean(
+    before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
+}
+
+it("上から アイデア → モックアップ → AI と PRD → 文書 の 4 段に並べ、道しるべも同じ順にする", () => {
+  renderWithSections();
+  const idea = screen.getByText("案");
+  const mockup = screen.getByLabelText("モックアップの区画");
+  const canvas = screen.getByLabelText("キャンバスの区画");
   const prd = screen.getByLabelText("PRD の区画");
-  expect(
-    screen.getByLabelText("AI の区画").compareDocumentPosition(prd) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    prd.compareDocumentPosition(screen.getByLabelText("次の一歩")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(follows(idea, mockup)).toBe(true);
+  expect(follows(mockup, canvas)).toBe(true);
+  expect(follows(canvas, prd)).toBe(true);
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const names = ["アイデア", "AI で形にする", "PRD", "次の一歩", "保存・共有"];
+  const names = ["アイデア", "モックアップ", "AI と PRD", "文書"];
   const buttons = within(nav).getAllByRole("button");
   expect(buttons).toHaveLength(names.length);
   for (const [index, name] of names.entries())
     expect(buttons[index]).toHaveAccessibleName(name);
 });
 
-it("進め方の道しるべに、ある段だけを上から順に並べる", () => {
+it("次の一歩と AI の道具は、文書の下の折りたたみに入れる（消さない）。開いたことは覚えておく", () => {
   renderWithSections();
-  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const names = ["アイデア", "AI で形にする", "次の一歩", "保存・共有"];
-  const buttons = within(nav).getAllByRole("button");
-  expect(buttons).toHaveLength(names.length);
-  for (const [index, name] of names.entries())
-    expect(buttons[index]).toHaveAccessibleName(name);
+  const tools = screen.getByText("次の一歩と検証の道具").closest("details");
+  expect(tools).not.toBeNull();
+  expect(tools).not.toHaveAttribute("open");
+  expect(tools).toContainElement(screen.getByLabelText("次の一歩"));
+  expect(tools).toContainElement(screen.getByLabelText("AI の区画"));
+  expect(
+    follows(screen.getByLabelText("PRD の区画"), tools as HTMLElement),
+  ).toBe(true);
+  (tools as HTMLDetailsElement).open = true;
+  fireEvent(tools as HTMLElement, new Event("toggle"));
+  cleanup();
+  renderWithSections();
+  expect(
+    screen.getByText("次の一歩と検証の道具").closest("details"),
+  ).toHaveAttribute("open");
 });
 
 it("道しるべを押すと、その段へなめらかに動き、着いた段にフォーカスと目印を付ける", () => {
@@ -538,9 +537,9 @@ it("道しるべを押すと、その段へなめらかに動き、着いた段�
   Element.prototype.scrollIntoView = scrollIntoView;
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  fireEvent.click(within(nav).getByRole("button", { name: "次の一歩" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "文書" }));
   const target = scrollIntoView.mock.contexts[0] as HTMLElement;
-  expect(target).toContainElement(screen.getByLabelText("次の一歩"));
+  expect(target).toContainElement(screen.getByLabelText("PRD の区画"));
   expect(scrollIntoView).toHaveBeenCalledWith({
     behavior: "smooth",
     block: "start",
@@ -555,26 +554,67 @@ it("動きを減らす設定では、道しるべを押しても動きなしで�
   Element.prototype.scrollIntoView = scrollIntoView;
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  fireEvent.click(within(nav).getByRole("button", { name: "AI で形にする" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "モックアップ" }));
   expect(scrollIntoView).toHaveBeenCalledWith({
     behavior: "auto",
     block: "start",
   });
   expect(scrollIntoView.mock.contexts[0]).toContainElement(
-    screen.getByLabelText("AI の区画"),
+    screen.getByLabelText("モックアップの区画"),
   );
 });
 
-it("AI を使えない環境（AI の区画が無い）では、道しるべに AI の段を出さない", () => {
+it("スクロールで見えている段を、道しるべの現在地にする", () => {
+  let report: IntersectionObserverCallback = () => {};
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        report = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  renderWithSections();
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
+  const canvas = screen.getByLabelText("キャンバスの区画")
+    .parentElement as HTMLElement;
+  act(() =>
+    report(
+      [
+        {
+          target: canvas,
+          isIntersecting: true,
+          intersectionRatio: 0.6,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    ),
+  );
+  expect(
+    within(nav).getByRole("button", { name: "AI と PRD" }),
+  ).toHaveAttribute("aria-current", "step");
+  expect(
+    within(nav).getByRole("button", { name: "アイデア" }),
+  ).not.toHaveAttribute("aria-current");
+});
+
+it("ある段だけを道しるべに出す（AI を使えない環境ではモックアップとキャンバスの段が無い）", () => {
   render(
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
+      prd={<section aria-label="PRD の区画">PRD</section>}
     />,
   );
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
   expect(
-    screen.queryByRole("button", { name: "AI で形にする" }),
-  ).not.toBeInTheDocument();
+    within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["1アイデア", "2文書"]);
 });
 
 it("ログインから戻ったときなど、アドレスの step の段へ移り、印をアドレスから外す", async () => {

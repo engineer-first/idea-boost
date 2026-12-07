@@ -51,6 +51,7 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomePrd } from "./outcome-prd";
@@ -907,7 +908,13 @@ export function RoomBoard({
               key={`prd-${roomId}`}
               roomId={roomId}
               onSignIn={prdSignIn}
-              canvasHref={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
+            />
+          ) : undefined
+        }
+        outcomeCanvas={
+          roomState.outcomePublished ? (
+            <OutcomeCanvasEntry
+              href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
             />
           ) : undefined
         }

@@ -11,6 +11,7 @@ export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
 export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
+export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export {
   OUTCOME_STEP_PARAM,
   RoomOutcomeView,
