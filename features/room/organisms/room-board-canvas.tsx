@@ -32,6 +32,7 @@ import type {
 } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
+import type { NoteStyle } from "@/contracts/note-style";
 import {
   isPhaseStep,
   isResultStep,
@@ -254,6 +255,8 @@ export type RoomBoardCanvasProps = {
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
   boardFeatures?: BoardFeatureControls;
+  // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
+  noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
   onDuplicateNotes?: (noteIds: string[]) => void;
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
@@ -370,6 +373,7 @@ export function RoomBoardCanvas({
   onAddStroke,
   onDeleteStroke,
   boardFeatures,
+  noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
   noteCreationSupported = true,
@@ -777,6 +781,7 @@ export function RoomBoardCanvas({
             : undefined)
         }
         bodyFontSize={ideaMapNoteBodyFontSize}
+        noteStyle={noteStyle}
         isOwnDrag={
           draggingNoteId === note.id || localDraggingNoteId === note.id
         }

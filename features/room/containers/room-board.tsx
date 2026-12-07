@@ -1119,6 +1119,10 @@ export function RoomBoard({
         onDuplicateNotes={handleDuplicateNotes}
         onPlaceNotes={handlePlaceNotes}
         boardFeatures={boardFeatures}
+        // 付箋の形はフリーボードで選ぶ。流れに沿う部屋は付箋型のまま。
+        noteStyle={
+          roomState.boardMode === "free" ? roomState.noteStyle : "sticky"
+        }
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}

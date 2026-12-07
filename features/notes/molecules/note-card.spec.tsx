@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { getNoteHeight } from "@/contracts/board";
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
@@ -2285,4 +2285,32 @@ it("IMEのblur後に予約した保存は、実行前に共有操作が停止し
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("ふきだし型の付箋", () => {
+  it("文字の長さで幅が変わり、付箋型は幅が変わらない", () => {
+    const { view, props } = setup({
+      note: buildNote({ content: "はい" }),
+      noteStyle: "bubble",
+    });
+    const short = Number.parseFloat(getCard().style.width);
+    expect(getCard()).toHaveAttribute("data-note-style", "bubble");
+    expect(short).toBeLessThan(NOTE_WIDTH);
+    view.rerender(
+      <NoteCard
+        {...props}
+        note={buildNote({ content: "駅前の商店街でゴミ拾いイベント" })}
+      />,
+    );
+    expect(Number.parseFloat(getCard().style.width)).toBeGreaterThan(short);
+    view.rerender(
+      <NoteCard
+        {...props}
+        noteStyle="sticky"
+        note={buildNote({ content: "はい" })}
+      />,
+    );
+    expect(getCard().style.width).toBe(`${NOTE_WIDTH}px`);
+    expect(getCard()).not.toHaveAttribute("data-note-style", "bubble");
+  });
 });

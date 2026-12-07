@@ -33,6 +33,7 @@ import { useBoardMode } from "../logic/use-board-mode";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
+import { useNoteStyle } from "../logic/use-note-style";
 import { useRecipeConsult } from "../logic/use-recipe-consult";
 import { useRoomAvatar } from "../logic/use-room-avatar";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -150,6 +151,12 @@ export function RoomLobby({
   });
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
+  const noteStyle = useNoteStyle({
+    noteStyle: roomState.noteStyle,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
@@ -272,6 +279,7 @@ export function RoomLobby({
     if (skippedSteps.applyMessage(message)) return;
     if (boardMode.applyMessage(message)) return;
     if (boardFeatures.applyMessage(message)) return;
+    if (noteStyle.applyMessage(message)) return;
     if (recipeConsult.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
@@ -342,6 +350,7 @@ export function RoomLobby({
       skippedSteps={skippedSteps}
       boardMode={boardMode}
       boardFeatures={boardFeatures}
+      noteStyle={noteStyle}
       recipeConsult={{
         ...recipeConsult,
         apply: applyConsultedRecipe,

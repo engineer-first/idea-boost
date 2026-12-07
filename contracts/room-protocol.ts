@@ -24,6 +24,7 @@ import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
+import { NoteStyleSchema } from "./note-style";
 import { RoomPhaseSchema } from "./phase";
 import {
   RecipeConsultSceneSchema,
@@ -483,6 +484,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("room:board-features"),
     features: BoardFeaturesSchema,
+    operationId: z.guid(),
+  }),
+  // 盤面の付箋の形（付箋型・ふきだし型）。開始待ちの間、中の参加者なら誰でも選べる。
+  z.strictObject({
+    type: z.literal("room:note-style"),
+    noteStyle: NoteStyleSchema,
     operationId: z.guid(),
   }),
   // フリーボードのペン。描き終えた線を 1 本ずつ送る。消すのは id で、誰の線でも消せる（消しゴム）。
@@ -949,6 +956,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     operationId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("room:note-style-changed"),
+    noteStyle: NoteStyleSchema,
+    operationId: z.guid(),
+  }),
+  z.strictObject({
     type: z.literal("stroke:added"),
     stroke: BoardStrokeSchema,
   }),
@@ -998,6 +1010,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     boardMode: BoardModeSchema.optional(),
     // フリーボードで使う機能。欠落は旧サーバーで、既定のとおり使える（切り替えられない）。
     boardFeatures: BoardFeaturesSchema.optional(),
+    // 盤面の付箋の形。欠落は旧サーバーで、付箋型のまま（選べない）。
+    noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
     moveProtocolVersion: z.literal(1).optional(),

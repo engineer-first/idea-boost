@@ -794,7 +794,9 @@ describe("開始待ちで進め方を選ぶ", () => {
         serverNow: Date.now(),
         stepMinutes: {},
         skippedSteps: [],
-        ...(boardMode ? { boardMode, boardFeatures: { pen: true } } : {}),
+        ...(boardMode
+          ? { boardMode, boardFeatures: { pen: true }, noteStyle: "sticky" }
+          : {}),
       });
     });
     return socket;
@@ -829,6 +831,21 @@ describe("開始待ちで進め方を選ぶ", () => {
         .filter((message) => message.type === "room:board-features"),
     ).toEqual([expect.objectContaining({ features: { pen: false } })]);
     expect(pen).not.toBeChecked();
+  });
+
+  it("フリーボードでは付箋の形を選べ、既定の付箋型からふきだし型に変えると送る", () => {
+    const socket = openWithBoardMode("free");
+    const group = screen.getByRole("group", { name: "付箋の形" });
+    const sticky = within(group).getByRole("radio", { name: "付箋" });
+    const bubble = within(group).getByRole("radio", { name: "ふきだし" });
+    expect(sticky).toBeChecked();
+    fireEvent.click(bubble);
+    expect(
+      socket.sent
+        .map((data) => JSON.parse(data))
+        .filter((message) => message.type === "room:note-style"),
+    ).toEqual([expect.objectContaining({ noteStyle: "bubble" })]);
+    expect(bubble).toBeChecked();
   });
 
   it("進め方を扱えないサーバーでは選べない", () => {

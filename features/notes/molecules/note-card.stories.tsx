@@ -817,3 +817,33 @@ export const AllColorsDecided: Story = {
   ...AllColors,
   render: renderColorGrid("decided"),
 };
+
+// ふきだし型。本文の長さで幅が変わり、空でも書き込める幅を残す。
+export const Bubble: Story = {
+  name: "ふきだし型",
+  args: {
+    noteStyle: "bubble",
+    note: buildNote({ content: "駅前でゴミ拾い" }),
+    className: "relative",
+    style: {},
+  },
+  decorators: [
+    (Story, { args }) => (
+      <div className="flex flex-col gap-10">
+        <Story />
+        <NoteCard
+          {...args}
+          note={buildNote({ id: "bubble-short", content: "はい" })}
+        />
+        <NoteCard
+          {...args}
+          note={buildNote({
+            id: "bubble-long",
+            content: "商店街の空き店舗を、放課後の勉強スペースとして開く",
+            color: "blue",
+          })}
+        />
+      </div>
+    ),
+  ],
+};

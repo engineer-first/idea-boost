@@ -16,6 +16,7 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
+import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   ServerMessage,
@@ -38,6 +39,7 @@ import {
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
+  applyNoteStyleServerMessage,
   applyOutcomePublishedServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
@@ -83,6 +85,7 @@ export type UseRoomStateResult = {
   boardMode: BoardMode;
   strokes: BoardStroke[];
   boardFeatures: BoardFeatures;
+  noteStyle: NoteStyle;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -130,6 +133,7 @@ export function useRoomState(options: {
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
+  const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -216,6 +220,7 @@ export function useRoomState(options: {
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
+      setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -259,6 +264,7 @@ export function useRoomState(options: {
     boardMode,
     strokes,
     boardFeatures,
+    noteStyle,
     advanceNotice,
     applyMessage,
   };

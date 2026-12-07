@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
+import type { NoteStyle } from "@/contracts/note-style";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,10 @@ export type StickyNoteProps = {
   color?: NoteColor | null;
   children: React.ReactNode;
   height?: number;
+  /** ふきだし型で、本文の長さに合わせて狭めた幅。付箋型は付箋の幅のまま。 */
+  width?: number;
+  /** bubble: 角を丸め、左下にしっぽを付けたふきだしの形で描く。 */
+  shape?: NoteStyle;
   className?: string;
   style?: React.CSSProperties;
   testId?: string;
@@ -57,6 +62,8 @@ export function StickyNote({
   color = "yellow",
   children,
   height = NOTE_HEIGHT,
+  width = NOTE_WIDTH,
+  shape = "sticky",
   className,
   style,
   testId,
@@ -83,12 +90,14 @@ export function StickyNote({
       data-editing={dataEditing || undefined}
       data-vote-drop-target={dataVoteDropTarget || undefined}
       data-excluded={dataExcluded || undefined}
+      data-note-style={shape === "bubble" ? "bubble" : undefined}
       className={cn(
-        "sticky-note relative isolate flex flex-col rounded-note",
+        "sticky-note relative isolate flex flex-col",
+        shape === "bubble" ? "rounded-xl" : "rounded-note",
         className,
       )}
       style={{
-        width: NOTE_WIDTH,
+        width,
         height,
         ["--decided-note-origin" as string]: `${decisionPlacement.originX * 100}% ${decisionPlacement.originY * 100}%`,
         ...style,
@@ -101,7 +110,10 @@ export function StickyNote({
       {/* 座標・投票・操作面は外側の固定サイズを使い、紙面と中身を同じ原点で拡大する。 */}
       <div
         data-slot="sticky-note-paper"
-        className="sticky-note-paper pointer-events-none absolute inset-0 -z-10 rounded-note"
+        className={cn(
+          "sticky-note-paper pointer-events-none absolute inset-0 -z-10",
+          shape === "bubble" ? "rounded-xl" : "rounded-note",
+        )}
         style={{
           backgroundColor:
             color === null
@@ -137,6 +149,21 @@ export function StickyNote({
           outlineOffset: 4,
         }}
       />
+      {shape === "bubble" ? (
+        // ふきだしのしっぽ。紙と同じ色で左下から下へ出す。
+        <div
+          aria-hidden="true"
+          data-slot="sticky-note-tail"
+          className="pointer-events-none absolute left-4 top-full -z-10 h-3 w-4"
+          style={{
+            backgroundColor:
+              color === null
+                ? "var(--background)"
+                : NOTE_COLOR_STYLES[color].backgroundColor,
+            clipPath: "polygon(0 0, 100% 0, 0 100%)",
+          }}
+        />
+      ) : null}
       {/* はんこは中身のクリップ領域から分け、本文・投票シールより前面に描く。 */}
       <div
         data-slot="sticky-note-stamp-layer"

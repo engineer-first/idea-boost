@@ -28,6 +28,7 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
+import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPhaseStep,
@@ -348,6 +349,7 @@ export type RoomBoardViewProps = {
   onDuplicateNotes?: (noteIds: string[]) => void;
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   boardFeatures?: BoardFeatureControls;
+  noteStyle?: NoteStyle;
   noteCreationSupported?: boolean;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
@@ -503,6 +505,7 @@ export function RoomBoardView({
   onDuplicateNotes,
   onPlaceNotes,
   boardFeatures,
+  noteStyle,
   noteCreationSupported = true,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
@@ -3095,6 +3098,7 @@ export function RoomBoardView({
             onDuplicateNotes={onDuplicateNotes}
             onPlaceNotes={onPlaceNotes}
             boardFeatures={boardFeatures}
+            noteStyle={noteStyle}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
             selectedNoteId={selectedNoteId}

@@ -18,6 +18,7 @@ import {
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
+  applyNoteStyleServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applySkippedStepsServerMessage,
@@ -935,5 +936,37 @@ describe("applyBoardFeaturesServerMessage", () => {
         },
       ),
     ).toEqual({ pen: false });
+  });
+});
+
+describe("applyNoteStyleServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("欠落（旧サーバー）は付箋型、届いた形はそのまま使う", () => {
+    expect(applyNoteStyleServerMessage("bubble", snapshot)).toBe("sticky");
+    expect(
+      applyNoteStyleServerMessage("sticky", {
+        ...snapshot,
+        noteStyle: "bubble",
+      }),
+    ).toBe("bubble");
+    expect(
+      applyNoteStyleServerMessage("sticky", {
+        type: "room:note-style-changed",
+        noteStyle: "bubble",
+        operationId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe("bubble");
   });
 });

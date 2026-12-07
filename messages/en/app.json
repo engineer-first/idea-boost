@@ -2020,6 +2020,12 @@
       "duplicate": "Duplicate",
       "row": "Line up in a row",
       "column": "Line up in a column"
+    },
+    "noteStyle": {
+      "legend": "Note shape",
+      "sticky": "Sticky note",
+      "bubble": "Speech bubble",
+      "failed": "Could not change the note shape."
     }
   }
 }
