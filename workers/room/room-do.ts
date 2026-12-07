@@ -5,6 +5,11 @@ import type {
   FollowThroughUpdate,
 } from "../../contracts/outcome-follow-through";
 import type {
+  PrdAuthor,
+  PrdResponse,
+  PrdUpdate,
+} from "../../contracts/outcome-prd";
+import type {
   ReflectionRequest,
   ReflectionResponse,
 } from "../../contracts/outcome-reflection";
@@ -28,6 +33,7 @@ import {
   FollowThroughConflict,
   OutcomeFollowThroughStorage,
 } from "./outcome-follow-through";
+import { OutcomePrdStorage, type PrdUpdateResult } from "./outcome-prd";
 import {
   generateReflection,
   OutcomeReflectionStorage,
@@ -265,6 +271,7 @@ export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
   private readonly followThrough: OutcomeFollowThroughStorage;
+  private readonly prd: OutcomePrdStorage;
   private readonly broadcaster: RoomBroadcaster;
   private readonly outcomes: SharedOutcomeStorage;
   private readonly history: ProgressHistoryStorage;
@@ -303,6 +310,7 @@ export class RoomDO extends DurableObject {
     );
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
+    this.prd = new OutcomePrdStorage(ctx, this.completed);
     this.reflection = new OutcomeReflectionStorage(
       ctx,
       this.completed,
@@ -1313,6 +1321,19 @@ export class RoomDO extends DurableObject {
         return { kind: "conflict", latest: cause.latest };
       throw cause;
     }
+  }
+
+  async getOutcomePrd(userId: string): Promise<PrdResponse | null> {
+    return this.prd.get(userId);
+  }
+
+  /** PRD の 1 つの節に版を足す。書き手（人か、本人がつないだ AI か）は呼び出す境界が決める。 */
+  async updateOutcomePrd(
+    userId: string,
+    update: PrdUpdate,
+    author: PrdAuthor,
+  ): Promise<PrdUpdateResult | null> {
+    return this.prd.update(userId, update, author);
   }
 
   async getCompletedBoard(
