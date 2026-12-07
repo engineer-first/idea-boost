@@ -154,3 +154,22 @@ export function getDefaultCanvasCamera(viewport: CanvasViewport): CanvasCamera {
     zoom: DEFAULT_CANVAS_ZOOM,
   };
 }
+
+// 盤面の範囲が、道具や書く欄に隠れない所にすべて入っているか。
+export function isCanvasBoundsVisible(
+  bounds: CanvasBounds,
+  camera: CanvasCamera,
+  viewport: CanvasViewport,
+  insets: CanvasFitInsets = { top: 0, right: 0, bottom: 0, left: 0 },
+): boolean {
+  const left = camera.x + bounds.x * camera.zoom;
+  const top = camera.y + bounds.y * camera.zoom;
+  const right = left + bounds.width * camera.zoom;
+  const bottom = top + bounds.height * camera.zoom;
+  return (
+    left >= insets.left &&
+    top >= insets.top &&
+    right <= viewport.width - insets.right &&
+    bottom <= viewport.height - insets.bottom
+  );
+}

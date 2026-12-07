@@ -244,6 +244,71 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.dragPreview?.note.content).toBe("直した本文");
   });
 
+  it("フリーボードで書いた付箋が見えない所に置かれたら、その付箋が見える所へ視点を動かす。見えていれば動かさない", async () => {
+    const near = buildNote({
+      id: "near",
+      visibility: "shared",
+      x: 100,
+      y: 100,
+    });
+    const far = buildNote({
+      id: "far",
+      visibility: "shared",
+      x: 3000,
+      y: 2400,
+    });
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 390, 700);
+    const { result, rerender } = renderHook(
+      ({
+        notes,
+        revealNoteId,
+      }: {
+        notes: (typeof near)[];
+        revealNoteId: string | null;
+      }) => {
+        const interactions = useRoomBoardInteractions({
+          notes,
+          privateNotes: [],
+          currentUserId: near.authorId,
+          draggingNoteId: null,
+          phase: { kind: "free" },
+          revealNoteId,
+          onNoteDragStart: vi.fn(),
+          onNoteDragMove: vi.fn(),
+          onNoteDragEnd: vi.fn(),
+          onNoteDragCancel: vi.fn(),
+          onPrivateNotePublish: vi.fn(),
+          onCursorMove: vi.fn(),
+          onCursorLeave: vi.fn(),
+        });
+        interactions.boardScrollerRef.current = viewport;
+        return interactions;
+      },
+      { initialProps: { notes: [near], revealNoteId: null as string | null } },
+    );
+    act(() => rerender({ notes: [near], revealNoteId: "near" }));
+    const before = result.current.camera;
+    const isVisible = (note: typeof near) => {
+      const { x, y, zoom } = result.current.camera;
+      const left = x + note.x * zoom;
+      const top = y + note.y * zoom;
+      return (
+        left >= 0 &&
+        top >= 0 &&
+        left + 200 * zoom <= 390 &&
+        top + 150 * zoom <= 700
+      );
+    };
+    if (isVisible(near)) expect(result.current.camera).toEqual(before);
+
+    // 書いた付箋の受け取りが先に届き、付箋は後から届く。
+    act(() => rerender({ notes: [near], revealNoteId: "far" }));
+    act(() => rerender({ notes: [near, far], revealNoteId: "far" }));
+    // 視点はなめらかに動くので、動き終わるまで待つ。
+    await vi.waitFor(() => expect(isVisible(far)).toBe(true));
+  });
+
   it("空のボードへ最初のマイ付箋をdropした後も本人のカメラを保つ", () => {
     const note = buildNote({ id: "private-first", visibility: "private" });
     const viewport = document.createElement("div");

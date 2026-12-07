@@ -761,6 +761,8 @@ export function RoomBoard({
     currentUserId,
     draggingNoteId: notes.draggingNoteId,
     phase: roomState.phase,
+    // フリーボードで自分が書いた付箋が見えない所に置かれたら、そこへ視点を動かす。
+    revealNoteId: notes.noteCreationReceipt?.noteId ?? null,
     isAdditionalWriting: roomState.isAdditionalWriting,
     ideaMapSizeLevel: roomState.ideaMap.sizeLevel,
     sharing: roomState.sharing,
