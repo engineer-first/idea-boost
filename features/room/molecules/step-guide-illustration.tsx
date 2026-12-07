@@ -269,11 +269,19 @@ export function StepGuideIllustration({
           <div className="grid gap-4 sm:grid-cols-2">
             <Note>
               {copy.forgotten}
-              <span className="mt-3 block text-xs">{voteCopy.firstVotes}</span>
+              {votingSkipped ? null : (
+                <span className="mt-3 block text-xs">
+                  {voteCopy.firstVotes}
+                </span>
+              )}
             </Note>
             <Note blue>
               {copy.morning}
-              <span className="mt-3 block text-xs">{voteCopy.secondVotes}</span>
+              {votingSkipped ? null : (
+                <span className="mt-3 block text-xs">
+                  {voteCopy.secondVotes}
+                </span>
+              )}
             </Note>
           </div>
           {kind === "decision" ? (

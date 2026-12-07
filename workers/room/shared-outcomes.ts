@@ -13,6 +13,7 @@ import { listVisibleGroups } from "./groups";
 import { getIdeaMapSizeState } from "./idea-map";
 import { listNotes, NULL_VIEWER_ID } from "./notes";
 import { getPhase } from "./phase";
+import { isVotingSkipped } from "./skipped-steps";
 
 export type OutcomeState = {
   room_id: string;
@@ -76,7 +77,11 @@ export function captureSharedOutcome(
         phase: row.phase,
         noteId: row.note_id,
         content: row.note_content,
-        votes: note ? votes(note) : { subjective: 0, objective: 0 },
+        votes: isVotingSkipped(sql, row.phase)
+          ? null
+          : note
+            ? votes(note)
+            : { subjective: 0, objective: 0 },
       };
     }),
     notes: notes.map((note) => ({
@@ -90,9 +95,10 @@ export function captureSharedOutcome(
       stackOrder: note.stackOrder,
       excluded: note.excluded,
       votes:
-        current.kind === "step" &&
-        current.phase === note.phase &&
-        isVotingStep(current)
+        isVotingSkipped(sql, note.phase) ||
+        (current.kind === "step" &&
+          current.phase === note.phase &&
+          isVotingStep(current))
           ? null
           : decidedPhases.has(note.phase) ||
               (current.kind === "step" &&

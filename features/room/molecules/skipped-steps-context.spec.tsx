@@ -9,6 +9,7 @@ import { DecideNoteSheet } from "./decide-note-sheet";
 import { PhaseLoopControls } from "./phase-loop-controls";
 import { PhaseStepTrail } from "./phase-step-trail";
 import { SkippedStepsProvider } from "./skipped-steps-context";
+import { StepGuideIllustration } from "./step-guide-illustration";
 
 function withSkipped(node: React.ReactNode, skippedSteps = ["1-3", "1-4"]) {
   return (
@@ -113,5 +114,19 @@ describe("外したステップのボード上の扱い", () => {
     expect(
       screen.queryByTestId("decide-note-sheet-votes"),
     ).not.toBeInTheDocument();
+  });
+
+  it("投票を外したフェーズの決め方の図は、見本の付箋に票の数を出さない", () => {
+    const { unmount } = render(
+      <StepGuideIllustration kind="decision" alt="決め方" votePhase={1} />,
+    );
+    expect(document.body).toHaveTextContent(/票/);
+    unmount();
+    render(
+      withSkipped(
+        <StepGuideIllustration kind="decision" alt="決め方" votePhase={1} />,
+      ),
+    );
+    expect(document.body).not.toHaveTextContent(/票/);
   });
 });
