@@ -134,7 +134,7 @@ describe.skipIf(!includeMobile).each([
     ).toBe(before);
   });
 
-  test("置き場で「いいね」を選んでから付箋を 2 回タップすると、同じ付箋に 2 票貼れる", async () => {
+  test("置き場で「いいね」を選んでから付箋を 2 回タップすると、同じ所でも同じ付箋に 2 票貼れる", async () => {
     expect(await page.getByTestId("vote-swipe-deck").count()).toBe(0);
     const tile = page
       .getByTestId("vote-palette-hud")
@@ -151,31 +151,12 @@ describe.skipIf(!includeMobile).each([
     if (!note) return;
     await page.touchscreen.tap(note.x, note.y);
     await expect.poll(remaining).toBe(start - 1);
-    // 貼ったシールを避けて、同じ付箋のほかの所をもう一度タップする。
-    const again = await page.evaluate((id) => {
-      const card = document.querySelector<HTMLElement>(
-        `[data-testid='note-card'][data-note-id='${id}']`,
-      );
-      if (!card) return null;
-      const r = card.getBoundingClientRect();
-      for (const [fx, fy] of [
-        [0.2, 0.2],
-        [0.8, 0.2],
-        [0.2, 0.8],
-        [0.8, 0.8],
-      ]) {
-        const x = r.x + r.width * fx;
-        const y = r.y + r.height * fy;
-        const hit = document.elementFromPoint(x, y);
-        if (hit && card.contains(hit) && !hit.closest("[data-vote-sticker-id]"))
-          return { x, y };
-      }
-      return null;
-    }, note.id);
-    expect(again, "もう一度押せる所").not.toBeNull();
-    if (!again) return;
-    await page.touchscreen.tap(again.x, again.y);
+    // 貼ったシールの上をもう一度タップしても、取り消さずに同じ付箋へもう 1 票貼る。
+    await page.touchscreen.tap(note.x, note.y);
     await expect.poll(remaining).toBe(start - 2);
+    expect(await ownStickers(note.id).count()).toBe(2);
+    // 指で貼ったあとは、指の位置にシールの影を残さない。
+    expect(await page.getByTestId("vote-stamp-cursor").count()).toBe(0);
     await page.screenshot({ path: `${output}/${width}-voted.png` });
   });
 });

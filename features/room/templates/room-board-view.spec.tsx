@@ -7063,6 +7063,91 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     );
   });
 
+  it("シールを選んだまま自分のシールの上をタップしても、取り消さずに同じ付箋へもう 1 票貼る", () => {
+    mockPhoneWidth();
+    const { props } = setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [
+        buildNote({
+          id: "note-1",
+          dotVoteStickers: [
+            { id: "own-sticker", kind: "objective", x: 0.25, y: 0.5 },
+          ],
+          dotVotes: {
+            subjective: { ownCount: 0, votedByMe: false },
+            objective: { ownCount: 1, votedByMe: true },
+          },
+        }),
+      ],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+    );
+    const card = screen.getByTestId("note-card");
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    const sticker = card.querySelector<HTMLElement>(
+      '[data-vote-sticker-id="own-sticker"] button',
+    );
+    if (!sticker) throw new Error("自分のシールがありません");
+    fireEvent.click(sticker, { clientX: 150, clientY: 175 });
+    fireEvent.click(sticker, { clientX: 150, clientY: 175 });
+    expect(props.onNoteVoteStickerRemove).not.toHaveBeenCalled();
+    expect(props.onNoteVoteRemove).not.toHaveBeenCalled();
+    expect(props.onNoteVote).toHaveBeenCalledTimes(2);
+    expect(props.onNoteVote).toHaveBeenLastCalledWith(
+      "note-1",
+      "objective",
+      0.25,
+      0.5,
+    );
+  });
+
+  it("指でタップして貼ったあと、指の位置にシールの影を残さない", () => {
+    mockPhoneWidth();
+    const { props } = setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [buildNote({ id: "note-1" })],
+    });
+    const palette = screen.getByRole("button", {
+      name: /「需要ありそう」シール 残り/,
+    });
+    fireEvent.pointerDown(palette, {
+      pointerId: 6,
+      pointerType: "touch",
+      clientX: 200,
+      clientY: 780,
+    });
+    fireEvent.pointerUp(palette, {
+      pointerId: 6,
+      pointerType: "touch",
+      clientX: 200,
+      clientY: 780,
+    });
+    fireEvent.click(palette, { clientX: 200, clientY: 780, detail: 1 });
+    expect(screen.queryByTestId("vote-stamp-cursor")).toBeNull();
+    const card = screen.getAllByTestId("note-card")[0];
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    const surface = card.querySelector<HTMLElement>(
+      "[data-canvas-note-surface]",
+    );
+    if (!surface) throw new Error("付箋の面がありません");
+    fireEvent.pointerDown(surface, {
+      pointerId: 7,
+      pointerType: "touch",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.pointerUp(surface, {
+      pointerId: 7,
+      pointerType: "touch",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.click(surface, { clientX: 150, clientY: 175, detail: 1 });
+    expect(props.onNoteVote).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("vote-stamp-cursor")).toBeNull();
+  });
+
   it("シールを選んでいない間は、付箋をタップしても貼らない", () => {
     mockPhoneWidth();
     const { props } = setup({

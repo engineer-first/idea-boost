@@ -70,7 +70,7 @@ function voteSlides(phase: DotVotePhase): readonly StepGuideSlide[] {
     {
       title: `${allowance}を、付箋に貼ろう。`,
       // スマホ縦はドラッグせず、選んで押す形だけになる。PC も同じ操作で貼れるので、こちらを先に書く。
-      description: `シールを選んで付箋を押すと貼れます（ドラッグでも貼れます）。${labels.objective}は同じ付箋に重ねて貼れます。自分のシールは押すと取り消せます。投票中は他の人の票は見えません。`,
+      description: `シールを選んで付箋を押すと貼れます（ドラッグでも貼れます）。${labels.objective}は同じ付箋に重ねて貼れます。シールを選んでいないときに自分のシールを押すと取り消せます。投票中は他の人の票は見えません。`,
       illustration: "vote",
       videoSrc: "/onboarding/step-1-4.webm",
       illustrationAlt: `${allowance}のパレットから付箋にシールを貼り、取り消すと残票が戻る`,

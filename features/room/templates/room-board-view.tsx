@@ -667,6 +667,8 @@ export function RoomBoardView({
   const [voteStampPointer, setVoteStampPointer] =
     useState<VoteStampPointer | null>(null);
   const suppressPaletteSelectRef = useRef(false);
+  // 直前の押下が指かどうか。指で貼ったあとは、指の位置にシールの影を残さない。
+  const lastPointerTypeRef = useRef<string | null>(null);
   const previousPhase = useRef({ phase, phaseRevision, rollbackRevision });
   const [isMounted, setIsMounted] = useState(false);
   const phasePermissions = getBoardPermissions(phase, decision !== null);
@@ -1750,7 +1752,9 @@ export function RoomBoardView({
     // Enter / Space で選んだときは座標が (0, 0) になり、シールが画面の左上の角に
     // 出てしまう。マウスが盤面の上で動いたときに出す。
     setVoteStampPointer(
-      nextKind === null || event.detail === 0
+      nextKind === null ||
+        event.detail === 0 ||
+        lastPointerTypeRef.current === "touch"
         ? null
         : { clientX: event.clientX, clientY: event.clientY },
     );
@@ -1868,7 +1872,7 @@ export function RoomBoardView({
     }
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest("[data-vote-sticker-id]")) return;
+    // シールを選んでいる間は、自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
 
     const note = target.closest<HTMLElement>("[data-note-id]");
     const noteId = note?.dataset.noteId;
@@ -1896,8 +1900,9 @@ export function RoomBoardView({
     );
     onNoteVote(noteId, selectedVoteKind, x, y);
     // Enter / Space で貼ったときは座標が (0, 0) なので、左上の角に出さない。
+    // 指で貼ったときは指を離すと影が浮いたまま残るので出さない。
     setVoteStampPointer(
-      event.detail === 0
+      event.detail === 0 || lastPointerTypeRef.current === "touch"
         ? null
         : { clientX: event.clientX, clientY: event.clientY },
     );
@@ -2601,6 +2606,7 @@ export function RoomBoardView({
                   : ""
           }`}
           onPointerDownCapture={(event) => {
+            lastPointerTypeRef.current = event.pointerType;
             // 次の押下が届いたら、待っていた離す合図はもう届かない。
             releaseWait.giveUpNow();
             // 2 本目の指（ピンチなど）の押下では、1 本目の押下を上書きしない。
