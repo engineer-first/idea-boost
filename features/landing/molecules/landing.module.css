@@ -2079,3 +2079,12 @@
     flex-basis: 100%;
   }
 }
+
+/* LP の上端に残るヘッダー。スクロール中も本文と重ならないよう地の色で塗る */
+.siteHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--lp-surface);
+  box-shadow: 0 1px 0 var(--lp-line);
+}

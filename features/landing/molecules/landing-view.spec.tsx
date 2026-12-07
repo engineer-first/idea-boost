@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { landingCopy as copy } from "../logic/landing-copy";
 import { getLandingEntry } from "../logic/landing-entry";
@@ -6,13 +6,13 @@ import { LandingView } from "./landing-view";
 
 afterEach(cleanup);
 
-it("ヒーロー・使い始め方・締めのCTAに通常開始と招待のentryの遷移先・ラベルを渡す", () => {
+it("ヘッダー・ヒーロー・使い始め方・締めのCTAに通常開始と招待のentryの遷移先・ラベルを渡す", () => {
   const entry = getLandingEntry(false);
   const { rerender } = render(
     <LandingView locale="ja" isLoggedIn={false} entry={entry} />,
   );
   const links = screen.getAllByRole("link", { name: entry.label });
-  expect(links).toHaveLength(3);
+  expect(links).toHaveLength(4);
   for (const link of links) expect(link).toHaveAttribute("href", entry.href);
 
   const invited = getLandingEntry(false, "/invite/ABC123");
@@ -22,6 +22,42 @@ it("ヒーロー・使い始め方・締めのCTAに通常開始と招待のentr
   for (const link of invitedLinks)
     expect(link).toHaveAttribute("href", invited.href);
   expect(screen.queryByText(copy.gettingStarted.codeHelp)).toBeNull();
+});
+
+it("未ログインの通常開始では、スクロールしても残るヘッダーにログインと始めるボタンを並べる", () => {
+  const entry = getLandingEntry(false);
+  const { container } = render(
+    <LandingView locale="ja" isLoggedIn={false} entry={entry} />,
+  );
+  const header = container.querySelector("main > header");
+  if (!(header instanceof HTMLElement)) throw new Error("header がない");
+  expect(
+    within(header).getByRole("link", { name: entry.label }),
+  ).toHaveAttribute("href", entry.href);
+  expect(
+    within(header).getByRole("link", { name: copy.login }),
+  ).toHaveAttribute("href", entry.loginHref);
+});
+
+it("ログイン中と招待の文脈では、ヘッダーに始めるボタンを足さない", () => {
+  const { container, rerender } = render(
+    <LandingView locale="ja" isLoggedIn entry={getLandingEntry(true)} />,
+  );
+  const header = () => {
+    const element = container.querySelector("main > header");
+    if (!(element instanceof HTMLElement)) throw new Error("header がない");
+    return element;
+  };
+  expect(within(header()).getAllByRole("link")).toHaveLength(1);
+
+  rerender(
+    <LandingView
+      locale="ja"
+      isLoggedIn={false}
+      entry={getLandingEntry(false, "/invite/ABC123")}
+    />,
+  );
+  expect(within(header()).getAllByRole("link")).toHaveLength(1);
 });
 
 it("通常開始の未ログインでは使い始め方に招待コードの入力場所を示す", () => {

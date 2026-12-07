@@ -8,6 +8,7 @@ import { ABOUT_PATHS, LANDING_PATHS } from "../logic/landing-metadata";
 import { getLandingStructuredData } from "../logic/landing-structured-data";
 import {
   landingCtaClass,
+  landingHeaderCtaClass,
   landingHeadingClass,
   landingLinkClass,
 } from "../logic/landing-styles";
@@ -53,42 +54,59 @@ export function LandingView({
   return (
     <main
       lang={locale}
-      className={`${styles.theme} min-h-0 flex-1 overflow-y-auto bg-[var(--lp-surface)] text-[var(--lp-ink)] selection:bg-[var(--lp-tint)] [color-scheme:light]`}
+      className={`${styles.theme} min-h-0 flex-1 overflow-y-auto scroll-pt-20 bg-[var(--lp-surface)] text-[var(--lp-ink)] selection:bg-[var(--lp-tint)] [color-scheme:light]`}
       data-testid="landing-scroll"
     >
       <StructuredDataScript data={getLandingStructuredData(locale)} />
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-2 sm:px-10">
-        <p className="flex items-center gap-2 text-lg font-bold tracking-tight text-[var(--lp-accent)]">
-          <Image
-            src="/brand/ideaboost-icon-96.png"
-            width={32}
-            height={32}
-            alt=""
-            unoptimized
-          />
-          {copy.brand}
-        </p>
-        <div className="flex shrink-0 items-center gap-4 whitespace-nowrap sm:gap-6">
-          {otherLanguage && (
-            <Link
-              href={otherLanguage.href}
-              hrefLang={otherLanguage.locale}
-              lang={otherLanguage.locale}
-              className={landingLinkClass}
+      {/* スクロールしても上に残し、どこからでも始められるようにする（参考 LP の多くが上の固定ヘッダーに始めるボタンを置く）。 */}
+      <header className={styles.siteHeader}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-2 sm:px-10">
+          <p className="flex shrink-0 items-center gap-2 whitespace-nowrap text-lg font-bold tracking-tight text-[var(--lp-accent)]">
+            <Image
+              src="/brand/ideaboost-icon-96.png"
+              width={32}
+              height={32}
+              alt=""
+              unoptimized
+            />
+            {/* 狭い画面では右のリンクとボタンを 1 行に収めるため、名前を読み上げだけに残しアイコンで示す。
+                言語の切り替えも並ぶときはスマホ幅すべて、並ばないときは 380px 未満で隠す */}
+            <span
+              className={
+                otherLanguage ? "max-sm:sr-only" : "max-[380px]:sr-only"
+              }
             >
-              {otherLanguage.label}
-            </Link>
-          )}
-          {/* ログイン中は共通ヘッダーを出さないので、ここからホームへ戻れるようにする。 */}
-          {isLoggedIn ? (
-            <Link href="/home" className={landingLinkClass}>
-              {copy.home}
-            </Link>
-          ) : (
-            <Link href={entry.loginHref} className={landingLinkClass}>
-              {copy.login}
-            </Link>
-          )}
+              {copy.brand}
+            </span>
+          </p>
+          <div className="flex shrink-0 items-center gap-4 whitespace-nowrap sm:gap-6">
+            {otherLanguage && (
+              <Link
+                href={otherLanguage.href}
+                hrefLang={otherLanguage.locale}
+                lang={otherLanguage.locale}
+                className={landingLinkClass}
+              >
+                {otherLanguage.label}
+              </Link>
+            )}
+            {/* ログイン中は共通ヘッダーを出さないので、ここからホームへ戻れるようにする。 */}
+            {isLoggedIn ? (
+              <Link href="/home" className={landingLinkClass}>
+                {copy.home}
+              </Link>
+            ) : (
+              <Link href={entry.loginHref} className={landingLinkClass}>
+                {copy.login}
+              </Link>
+            )}
+            {/* 招待・戻り先の文脈はボタンの文言が長く、行き先もヒーローで示しているので通常開始だけに置く。 */}
+            {!isLoggedIn && entry.showCodeEntry && (
+              <Link href={entry.href} className={landingHeaderCtaClass}>
+                {entry.label}
+              </Link>
+            )}
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
