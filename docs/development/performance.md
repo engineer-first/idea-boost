@@ -47,7 +47,31 @@ CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrot
 - ヘッドレスの Chromium で測るので、GPU の合成の重さ（影・ぼかし）は実機より軽く出る。合成を疑うときは、
   Chrome DevTools の Performance パネルで実機の記録も取る。
 
-## 初回表示の計測
+## 部屋のデータの持ち方の計測（`npm run perf:room`）
 
-本番の公開ページ（ログイン不要のページ）を、`utm_source=agent-check` を付けて Lighthouse で測る。
-ルームの画面はログインが要るので、JS の量はビルドの出力で見る。
+`workers/room/room-load.perf.spec.ts` を workers のテストと同じ実行環境（workerd）で動かし、架空の付箋 20・100・300 枚の
+RoomDO で、1 回の操作で流れる SQL の回数・読み書きした行数と、送るデータの大きさを表で出す。
+通常の `npm run test:workers` と CI からは外している（`IDEA_BOOST_PERF=1` のときだけ動く）。
+
+| 場面            | 操作                                                   |
+| --------------- | ------------------------------------------------------ |
+| `snapshot`      | WebSocket をつないで最初に届く部屋の状態（部屋を開く） |
+| `move-preview`  | 付箋 1 枚・20 枚を動かしている間の 1 回（約 30 回/秒） |
+| `move-commit`   | 付箋 1 枚・20 枚を置いたとき                           |
+| `cursor-update` | カーソルの移動 1 回                                    |
+
+workerd の中では処理の途中に時計が進まないので、時間は測れない。代わりに SQL の回数で比べる。
+付箋の枚数に比例して回数が増える場面は、付箋ごとに問い合わせている（N+1）しるし。
+
+## 初回表示の計測（`npm run perf:load`）
+
+公開ページ（ログイン不要のページ）を Playwright の Chromium で開き、LCP・FCP・読み込んだ JS の量（圧縮後）・
+最初のクリックの反応（INP の目安）を、CPU 等倍と 4 倍遅くして取る。本番を測るときは `utm_source=agent-check` を付ける。
+1 回目はキャッシュが温まっていないので、同じ条件を 2 回以上測って 2 回目以降を見る。
+
+```sh
+PERF_LOAD_URLS="https://ideaboost.dev/?utm_source=agent-check" npm run perf:load
+PERF_LOAD_CPU=1,4,1,4 npm run perf:load   # 同じ条件を 2 回ずつ
+```
+
+ルームの画面はログインが要るので、ここでは測らない。ルームの重さは上の `perf:board` と `perf:room` で見る。

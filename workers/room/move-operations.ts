@@ -36,7 +36,7 @@ import {
   listSharedNotes,
   type NoteRow,
   nextStackOrder,
-  toProtocolNote,
+  toProtocolNotes,
 } from "./notes";
 import {
   getBoardMutationForbiddenMessage,
@@ -906,15 +906,12 @@ export const moveHandlers: MessageHandlers<
     ctx.broadcaster.broadcastMoveBatch((viewerId) => ({
       type: "notes:moved",
       operationId: message.operationId,
-      notes: receipt.after.map((target) =>
-        projectNoteForViewer(
-          { viewerId, phase: getPhase(ctx.sql) },
-          toProtocolNote(
-            ctx.sql,
-            requiredNote(ctx.sql, target.noteId),
-            viewerId,
-          ),
-        ),
+      notes: toProtocolNotes(
+        ctx.sql,
+        receipt.after.map((target) => requiredNote(ctx.sql, target.noteId)),
+        viewerId,
+      ).map((note) =>
+        projectNoteForViewer({ viewerId, phase: getPhase(ctx.sql) }, note),
       ),
       groups: listBoardGroups(ctx.sql, viewerId, getPhase(ctx.sql)),
       groupRevision: receipt.groupRevisionAfter,
@@ -1079,7 +1076,7 @@ export const moveHandlers: MessageHandlers<
           visibilityRevision: row.visibility_revision ?? 0,
         })),
       },
-      active.rows.map((row) => toProtocolNote(ctx.sql, row, ctx.userId)),
+      toProtocolNotes(ctx.sql, active.rows, ctx.userId),
       (viewerId) => isMember(ctx.sql, viewerId),
       ctx.ws,
     );
@@ -1274,11 +1271,12 @@ export const moveHandlers: MessageHandlers<
     ctx.broadcaster.broadcastMoveBatch((viewerId) => ({
       type: "notes:moved",
       operationId: message.operationId,
-      notes: rows.map((row) =>
-        projectNoteForViewer(
-          { viewerId, phase: getPhase(ctx.sql) },
-          toProtocolNote(ctx.sql, findNote(ctx.sql, row.id) ?? row, viewerId),
-        ),
+      notes: toProtocolNotes(
+        ctx.sql,
+        rows.map((row) => findNote(ctx.sql, row.id) ?? row),
+        viewerId,
+      ).map((note) =>
+        projectNoteForViewer({ viewerId, phase: getPhase(ctx.sql) }, note),
       ),
       groups: listBoardGroups(ctx.sql, viewerId, getPhase(ctx.sql)),
       groupRevision: receipt.groupRevisionAfter,
@@ -1472,15 +1470,12 @@ export function placeNotesAsMove(
     ctx.broadcaster.broadcastMoveBatch((viewerId) => ({
       type: "notes:moved",
       operationId,
-      notes: receipt.after.map((target) =>
-        projectNoteForViewer(
-          { viewerId, phase: getPhase(ctx.sql) },
-          toProtocolNote(
-            ctx.sql,
-            requiredNote(ctx.sql, target.noteId),
-            viewerId,
-          ),
-        ),
+      notes: toProtocolNotes(
+        ctx.sql,
+        receipt.after.map((target) => requiredNote(ctx.sql, target.noteId)),
+        viewerId,
+      ).map((note) =>
+        projectNoteForViewer({ viewerId, phase: getPhase(ctx.sql) }, note),
       ),
       groups: listBoardGroups(ctx.sql, viewerId, getPhase(ctx.sql)),
       groupRevision: receipt.groupRevisionAfter,
