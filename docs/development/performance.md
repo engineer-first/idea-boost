@@ -3,6 +3,15 @@
 ボードのパン・ズーム・付箋のドラッグが手の動きに遅れないかを、同じ手順で何度でも測るための手順。
 2026-12-08、オーナーの「ボードを動かすと反映が少し遅れて重たく感じる」を受けて作った。
 推測で直さず、直す前後の数字を PR に書く。CI の必須チェックにはしない（開発の速さを落とさないため）。
+計測のスクリプトと使い方はこの文書にまとめる。足したり変えたりしたら、ここも直す。
+
+| 知りたいこと                                               | 使うもの                                                                            |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 盤面の操作・部屋を開く速さ・ステップの切り替え・ペン       | [`npm run perf:board`](#盤面の計測npm-run-perfboard)                                |
+| どの部品・関数が重いか                                     | [`perf:board` の内訳](#重い所を探す)                                                |
+| 部屋のデータの持ち方（SQL の回数）                         | [`npm run perf:room`](#部屋のデータの持ち方の計測npm-run-perfroom)                  |
+| 公開ページの初回表示（LCP・JS の量）                       | [`npm run perf:load`](#初回表示の計測npm-run-perfload)                              |
+| 付箋の移動が速い操作や同時の操作で崩れないか（壊れの確認） | `npm run probe:note-move`（[付箋の移動の信頼性](../loop/note-move-reliability.md)） |
 
 ## 盤面の計測（`npm run perf:board`）
 
@@ -18,13 +27,33 @@
 | `note-drag`             | 本人の付箋を 1 枚掴んで動かす                                               |
 | `peer-move-while-pan`   | ほかの参加者が付箋を動かし続けている（約 30 回/秒）間に、本人がパンする     |
 | `peer-cursor-while-pan` | ほかの参加者がカーソルだけを動かしている（約 30 回/秒）間に、本人がパンする |
+| `pen-draw`              | フリーボードのペンで 1 本線を描く（`PERF_BOARD_PHASE=free` のときだけ）     |
+| `step-switch`           | 次のステップへ進んだ通知を受け、画面が切り替わるまで（最後に測る）          |
+| `open`（自動）          | ページを開き始めてから付箋が全部出るまでの時間と、その間の長いタスク        |
+
+使えない場面（手のひらツールの無い画面の `pan-drag` など）は飛ばす。
 
 ```sh
 npm run perf:board                                   # 20・100・300 枚 × CPU 等倍・4 倍（約 15 分）
 PERF_BOARD_COUNTS=300 PERF_BOARD_CPU=4 npm run perf:board   # 条件を絞る
+PERF_BOARD_SCENARIOS=note-drag,zoom npm run perf:board      # 場面を絞る
+PERF_BOARD_PHASE=1-4 npm run perf:board              # 投票のステップで測る（free はフリーボード）
+PERF_BOARD_VIEWPORT=390x844 npm run perf:board       # スマホ縦の幅（タッチ・高密度の画面）で測る
 PERF_BOARD_SKIP_BUILD=1 npm run perf:board           # ビルド済みの tmp/perf-storybook を使う
 PERF_BOARD_OUT=tmp/perf/after.json npm run perf:board  # JSON を保存する
 ```
+
+| 変数                    | 既定         | 意味                                                                                   |
+| ----------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| `PERF_BOARD_COUNTS`     | `20,100,300` | 付箋の枚数                                                                             |
+| `PERF_BOARD_CPU`        | `1,4`        | CPU を何倍遅くするか                                                                   |
+| `PERF_BOARD_SCENARIOS`  | すべて       | 測る場面（カンマ区切り）                                                               |
+| `PERF_BOARD_PHASE`      | `1-3`        | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3`  |
+| `PERF_BOARD_VIEWPORT`   | `1440x900`   | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる  |
+| `PERF_BOARD_SKIP_BUILD` | なし         | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない                   |
+| `PERF_BOARD_OUT`        | なし         | 結果の JSON を書くファイル                                                             |
+| `PERF_BOARD_NAMES`      | なし         | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す） |
+| `PERF_BOARD_PROFILE`    | なし         | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す            |
 
 CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrottlingRate`）。手元の Mac より遅い端末の目安にする。
 数字は同じマシンで、変更前と変更後を続けて測って比べる。前後を比べるときは、変更前のコミットを
@@ -47,6 +76,24 @@ CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrot
   手を加えなくても 1〜2 フレーム分（17〜33ms）は残る。
 - ヘッドレスの Chromium で測るので、GPU の合成の重さ（影・ぼかし）は実機より軽く出る。合成を疑うときは、
   Chrome DevTools の Performance パネルで実機の記録も取る。
+- 最初の操作で効果音の準備（`AudioContext` の作成）が 1 回だけ走る。ヘッドレスでは音の出力が擬似のため
+  約 60〜90ms かかる（実際の Chrome では 2〜7ms）。計測の前に背景を 1 回触ってから測る。
+- Storybook の印付け・寸法・枠の表示（highlight・measure・outline）は、ポインターが動くたびに要素の位置を
+  測る。アプリの外の重さなので、計測用の Storybook（`scripts/perf/storybook/main.ts`）では切っている。
+- 付箋の上を触ると付箋を掴むので、指でのパンは背景が見えている点から始める。
+
+## 重い所を探す
+
+1. 同じ条件で `perf:board` を測り、`renders`・`script`・`longtask` が大きい場面を選ぶ。
+2. `PERF_BOARD_NAMES=1` で、描き直した部品の内訳を見る。`memo` で包んだ部品は、包みと中身で 2 回数える
+   （付箋カード 300 枚が 1 回ずつ描き直すと `NoteCard 600`）。
+3. `PERF_BOARD_PROFILE=1` で、CPU を使った関数（自分の時間）の上位を見る。`getBoundingClientRect` が上位なら、
+   続けて出る「← 呼んだ関数」で、どこがレイアウトをやり直させているかが分かる。
+4. 直したら、同じコマンドで前後を測って PR に書く。付箋の移動に関わる変更は `npm run probe:note-move` も回す。
+
+ルームの画面のうち、盤面の外（成果画面・PRD の同時編集など）はこの計測の対象外。
+それらを調べるときは、その画面の Storybook のストーリーを本番ビルドで開き、Chrome DevTools の
+Performance パネルか同じ要領の Playwright のスクリプトで測る。
 
 ## 部屋のデータの持ち方の計測（`npm run perf:room`）
 

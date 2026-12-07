@@ -1,4 +1,5 @@
 // Storybook/実ブラウザのみに使うWS境界。RoomDOの検証はWorker統合テストで行う。
+import type { BoardMode } from "@/contracts/board-mode";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   ClientMessage,
@@ -84,6 +85,8 @@ export type RoomConnectionPreviewOptions = {
   outcomePublished?: boolean;
   // 付箋の移動を今の手順（移動の開始・途中・確定）で扱う接続にする。
   moveProtocolVersion?: 1;
+  // 進め方（フリーボードなど）。省くと旧サーバーと同じく送らない。
+  boardMode?: BoardMode;
 };
 
 class PreviewSocket {
@@ -148,6 +151,7 @@ export function createRoomConnectionPreview(
     ...(options.moveProtocolVersion
       ? { moveProtocolVersion: options.moveProtocolVersion }
       : {}),
+    ...(options.boardMode ? { boardMode: options.boardMode } : {}),
   });
   function open(created: PreviewSocket): void {
     if (created.readyState !== 0 || !canReconnect) return;
