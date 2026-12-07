@@ -9,6 +9,9 @@ export const landingPaperStyle: CSSProperties & {
 
 export const landingCtaClass =
   "inline-flex min-h-14 max-w-full items-center justify-center rounded-lg bg-[var(--lp-accent)] px-8 py-4 text-center text-base font-semibold leading-relaxed text-[var(--lp-paper)] hover:bg-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]";
+/** 上に固定したヘッダーの始めるボタン。ヒーローの主 CTA より小さく、同じ色で並ぶ。 */
+export const landingHeaderCtaClass =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--lp-accent)] px-4 text-sm font-semibold text-[var(--lp-paper)] hover:bg-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]";
 export const landingLinkClass =
   "inline-flex min-h-11 items-center text-base font-medium underline underline-offset-4 hover:text-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]";
 export const landingSectionClass =
