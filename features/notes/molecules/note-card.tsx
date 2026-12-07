@@ -10,6 +10,8 @@ import { useLocale, useTranslations } from "next-intl";
 // 選択集合は親、本文編集は付箋が所有する。clickはpointerupで確定し、
 // drag・Shift・工程コマンドと単一対象の編集を分ける。
 import {
+  type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -226,6 +228,74 @@ function getFloatingPosition(
   };
 }
 
+/**
+ * 候補の操作（除外・戻す）を付箋の外の最前面へ出す。付箋の位置は、操作が見えている間（tracking）
+ * だけ測って追従する（画面の大きさ・スクロール・付箋の大きさ）。見えていない間は透明で押せないので
+ * 位置を測らない。決定のステップへ切り替わったとき、付箋の数だけ測って全部をもう一度描き直さないため。
+ * 位置の状態はこの層だけが持ち、測り直して描き直すのもこの層だけにする。
+ */
+function CandidateOverlayPortal({
+  anchorRef,
+  tracking,
+  children,
+}: {
+  anchorRef: RefObject<HTMLDivElement | null>;
+  tracking: boolean;
+  children: (layout: CandidateOverlayLayout | null) => ReactNode;
+}): ReactNode {
+  const [layout, setLayout] = useState<CandidateOverlayLayout | null>(null);
+  const update = useCallback(() => {
+    const anchor = anchorRef.current?.getBoundingClientRect();
+    if (!anchor) return;
+    const viewport = {
+      height: window.innerHeight,
+      width: window.innerWidth,
+    };
+    const nextLayout: CandidateOverlayLayout = {
+      action: getFloatingPosition(anchor, viewport, {
+        height: CANDIDATE_ACTION_HEIGHT_PX,
+        width: CANDIDATE_ACTION_WIDTH_PX,
+      }),
+      anchor: {
+        height: anchor.height,
+        left: anchor.left,
+        top: anchor.top,
+        width: anchor.width,
+      },
+      menu: getFloatingPosition(anchor, viewport, {
+        height: CANDIDATE_MENU_HEIGHT_PX,
+        width: CANDIDATE_MENU_WIDTH_PX,
+      }),
+    };
+    setLayout((current) =>
+      isSameCandidateOverlayLayout(current, nextLayout) ? current : nextLayout,
+    );
+  }, [anchorRef]);
+
+  useLayoutEffect(() => {
+    if (!tracking) return;
+    update();
+    const anchor = anchorRef.current;
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (anchor) observer?.observe(anchor);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+      observer?.disconnect();
+    };
+  }, [anchorRef, tracking, update]);
+
+  useLayoutEffect(() => {
+    if (tracking) update();
+  });
+
+  if (typeof document === "undefined") return null;
+  return createPortal(children(layout), document.body);
+}
+
 function isSameCandidateOverlayLayout(
   left: CandidateOverlayLayout | null,
   right: CandidateOverlayLayout,
@@ -313,8 +383,6 @@ export function NoteCard({
   const [isTouchActionVisible, setIsTouchActionVisible] = useState(false);
   const [isPointerActionVisible, setIsPointerActionVisible] = useState(false);
   const [isFocusActionVisible, setIsFocusActionVisible] = useState(false);
-  const [candidateOverlayLayout, setCandidateOverlayLayout] =
-    useState<CandidateOverlayLayout | null>(null);
   const wasEditingRef = useRef(false);
   const pointerOriginRef = useRef<PointerOrigin | null>(null);
   const editingPressRef = useRef<Pick<
@@ -363,34 +431,6 @@ export function NoteCard({
       isTouchActionVisible ||
       isPointerActionVisible ||
       isFocusActionVisible);
-
-  const updateCandidateOverlayLayout = useCallback(() => {
-    const anchor = noteRef.current?.getBoundingClientRect();
-    if (!anchor) return;
-    const viewport = {
-      height: window.innerHeight,
-      width: window.innerWidth,
-    };
-    const nextLayout: CandidateOverlayLayout = {
-      action: getFloatingPosition(anchor, viewport, {
-        height: CANDIDATE_ACTION_HEIGHT_PX,
-        width: CANDIDATE_ACTION_WIDTH_PX,
-      }),
-      anchor: {
-        height: anchor.height,
-        left: anchor.left,
-        top: anchor.top,
-        width: anchor.width,
-      },
-      menu: getFloatingPosition(anchor, viewport, {
-        height: CANDIDATE_MENU_HEIGHT_PX,
-        width: CANDIDATE_MENU_WIDTH_PX,
-      }),
-    };
-    setCandidateOverlayLayout((current) =>
-      isSameCandidateOverlayLayout(current, nextLayout) ? current : nextLayout,
-    );
-  }, []);
 
   const cancelPointerActionHide = useCallback(() => {
     if (pointerHideTimeoutRef.current === null) return;
@@ -461,14 +501,9 @@ export function NoteCard({
 
   const schedulePointerActionShow = useCallback(() => {
     cancelPointerActionHide();
-    updateCandidateOverlayLayout();
     claimPointerAction();
     setIsPointerActionVisible(true);
-  }, [
-    cancelPointerActionHide,
-    claimPointerAction,
-    updateCandidateOverlayLayout,
-  ]);
+  }, [cancelPointerActionHide, claimPointerAction]);
 
   const schedulePointerActionHide = useCallback(() => {
     cancelPointerActionHide();
@@ -580,44 +615,6 @@ export function NoteCard({
     hideTouchAction();
     releaseTouchAction();
   }, [canCandidateAction, hideTouchAction, note.excluded, releaseTouchAction]);
-
-  useLayoutEffect(() => {
-    if (canCandidateAction) updateCandidateOverlayLayout();
-  }, [canCandidateAction, updateCandidateOverlayLayout]);
-
-  useLayoutEffect(() => {
-    if (
-      !canCandidateAction ||
-      (!isCandidateActionVisible && !isActionMenuOpen)
-    ) {
-      return;
-    }
-    updateCandidateOverlayLayout();
-
-    const update = () => updateCandidateOverlayLayout();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    if (noteRef.current) observer?.observe(noteRef.current);
-
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-      observer?.disconnect();
-    };
-  }, [
-    canCandidateAction,
-    isActionMenuOpen,
-    isCandidateActionVisible,
-    updateCandidateOverlayLayout,
-  ]);
-
-  useLayoutEffect(() => {
-    if (canCandidateAction && (isCandidateActionVisible || isActionMenuOpen)) {
-      updateCandidateOverlayLayout();
-    }
-  });
 
   useEffect(
     () => () => {
@@ -1010,155 +1007,156 @@ export function NoteCard({
   }
 
   const isPrivateReading = note.visibility === "private" && !isEditing;
-  const candidateOverlay =
-    canCandidateAction &&
-    candidateOverlayLayout &&
-    typeof document !== "undefined"
-      ? createPortal(
-          <>
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none fixed z-[39] transition-opacity ${
-                isCandidateActionVisible ? "opacity-100" : "opacity-0"
-              }`}
-              style={{
-                height: candidateOverlayLayout.anchor.height,
-                left: candidateOverlayLayout.anchor.left,
-                top: candidateOverlayLayout.anchor.top,
-                width: candidateOverlayLayout.anchor.width,
-              }}
-            >
-              <span
-                data-testid="candidate-target-corner"
-                className="absolute left-0 top-0 size-3 border-state-select border-l-2 border-t-2"
-              />
-              <span
-                data-testid="candidate-target-corner"
-                className="absolute right-0 top-0 size-3 border-state-select border-r-2 border-t-2"
-              />
-              <span
-                data-testid="candidate-target-corner"
-                className="absolute bottom-0 left-0 size-3 border-state-select border-b-2 border-l-2"
-              />
-              <span
-                data-testid="candidate-target-corner"
-                className="absolute bottom-0 right-0 size-3 border-state-select border-b-2 border-r-2"
-              />
-            </div>
-            <Button
-              ref={candidateActionRef}
-              type="button"
-              variant="outline"
-              size="lg"
-              aria-label={candidateActionButtonLabel}
-              data-candidate-action="true"
-              data-candidate-action-note-id={note.id}
-              data-placement={candidateOverlayLayout.action.placement}
-              disabled={disabled || candidatePending}
-              aria-busy={candidatePending}
-              tabIndex={isCandidateActionVisible ? 0 : -1}
-              onPointerEnter={() => {
-                isPointerOverCandidateActionRef.current = true;
-                cancelPointerActionHide();
-                claimPointerAction();
-                setIsPointerActionVisible(true);
-              }}
-              onPointerLeave={() => {
-                isPointerOverCandidateActionRef.current = false;
-                schedulePointerActionHide();
-              }}
-              onFocus={() => {
-                cancelFocusActionHide();
-                setIsFocusActionVisible(true);
-              }}
-              onBlur={scheduleFocusActionHide}
-              onKeyDown={(event) => {
-                if (event.key !== "Tab") return;
-                if (event.shiftKey) {
-                  event.preventDefault();
-                  surfaceRef.current?.focus({ preventScroll: true });
-                  return;
-                }
-                const surface = surfaceRef.current;
-                if (!surface) return;
-                const nextFocus = getNextTabbableElement(surface);
-                if (!nextFocus) return;
+  const candidateOverlay = canCandidateAction ? (
+    <CandidateOverlayPortal
+      anchorRef={noteRef}
+      tracking={isCandidateActionVisible || isActionMenuOpen}
+    >
+      {(candidateOverlayLayout) => (
+        <>
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none fixed z-[39] transition-opacity ${
+              isCandidateActionVisible ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              height: candidateOverlayLayout?.anchor.height,
+              left: candidateOverlayLayout?.anchor.left,
+              top: candidateOverlayLayout?.anchor.top,
+              width: candidateOverlayLayout?.anchor.width,
+            }}
+          >
+            <span
+              data-testid="candidate-target-corner"
+              className="absolute left-0 top-0 size-3 border-state-select border-l-2 border-t-2"
+            />
+            <span
+              data-testid="candidate-target-corner"
+              className="absolute right-0 top-0 size-3 border-state-select border-r-2 border-t-2"
+            />
+            <span
+              data-testid="candidate-target-corner"
+              className="absolute bottom-0 left-0 size-3 border-state-select border-b-2 border-l-2"
+            />
+            <span
+              data-testid="candidate-target-corner"
+              className="absolute bottom-0 right-0 size-3 border-state-select border-b-2 border-r-2"
+            />
+          </div>
+          <Button
+            ref={candidateActionRef}
+            type="button"
+            variant="outline"
+            size="lg"
+            aria-label={candidateActionButtonLabel}
+            data-candidate-action="true"
+            data-candidate-action-note-id={note.id}
+            data-placement={candidateOverlayLayout?.action.placement}
+            disabled={disabled || candidatePending}
+            aria-busy={candidatePending}
+            tabIndex={isCandidateActionVisible ? 0 : -1}
+            onPointerEnter={() => {
+              isPointerOverCandidateActionRef.current = true;
+              cancelPointerActionHide();
+              claimPointerAction();
+              setIsPointerActionVisible(true);
+            }}
+            onPointerLeave={() => {
+              isPointerOverCandidateActionRef.current = false;
+              schedulePointerActionHide();
+            }}
+            onFocus={() => {
+              cancelFocusActionHide();
+              setIsFocusActionVisible(true);
+            }}
+            onBlur={scheduleFocusActionHide}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              if (event.shiftKey) {
                 event.preventDefault();
-                nextFocus.focus();
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                performCandidateAction();
-              }}
-              // ほかの道具（メニュー・HUD）と同じ白い浮遊ボタンにし、
-              // 除外の意味は文字とアイコンの危険色だけで伝える（DESIGN.md「ボタン」）。
-              // 送信中も文言・透明度をチラつかせず、当たり判定を保ったまま二重押下だけ防ぐ。
-              className={cn(
-                "fixed z-40 gap-1 px-1 text-xs font-bold shadow-tool transition-opacity",
-                note.excluded
-                  ? "text-foreground"
-                  : "text-danger-text hover:bg-danger-soft hover:text-danger-text",
-                candidatePending ? "disabled:opacity-100" : "",
-                isCandidateActionVisible
-                  ? "pointer-events-auto opacity-100 disabled:pointer-events-auto"
-                  : "pointer-events-none opacity-0",
-              )}
+                surfaceRef.current?.focus({ preventScroll: true });
+                return;
+              }
+              const surface = surfaceRef.current;
+              if (!surface) return;
+              const nextFocus = getNextTabbableElement(surface);
+              if (!nextFocus) return;
+              event.preventDefault();
+              nextFocus.focus();
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+              performCandidateAction();
+            }}
+            // ほかの道具（メニュー・HUD）と同じ白い浮遊ボタンにし、
+            // 除外の意味は文字とアイコンの危険色だけで伝える（DESIGN.md「ボタン」）。
+            // 送信中も文言・透明度をチラつかせず、当たり判定を保ったまま二重押下だけ防ぐ。
+            className={cn(
+              "fixed z-40 gap-1 px-1 text-xs font-bold shadow-tool transition-opacity",
+              note.excluded
+                ? "text-foreground"
+                : "text-danger-text hover:bg-danger-soft hover:text-danger-text",
+              candidatePending ? "disabled:opacity-100" : "",
+              isCandidateActionVisible
+                ? "pointer-events-auto opacity-100 disabled:pointer-events-auto"
+                : "pointer-events-none opacity-0",
+            )}
+            style={{
+              height: CANDIDATE_ACTION_HEIGHT_PX,
+              left: candidateOverlayLayout?.action.left,
+              top: candidateOverlayLayout?.action.top,
+              width: CANDIDATE_ACTION_WIDTH_PX,
+            }}
+          >
+            {note.excluded ? (
+              <ListPlus aria-hidden="true" className="size-4" />
+            ) : (
+              <ListMinus aria-hidden="true" className="size-4" />
+            )}
+            {candidateActionText}
+          </Button>
+          {isActionMenuOpen ? (
+            <div
+              role="menu"
+              aria-label={t("candidateActions")}
+              className="fixed z-[41] min-w-36 rounded-lg border border-border bg-popover p-1 shadow-tool"
               style={{
-                height: CANDIDATE_ACTION_HEIGHT_PX,
-                left: candidateOverlayLayout.action.left,
-                top: candidateOverlayLayout.action.top,
-                width: CANDIDATE_ACTION_WIDTH_PX,
+                left: candidateOverlayLayout?.menu.left,
+                top: candidateOverlayLayout?.menu.top,
+                width: CANDIDATE_MENU_WIDTH_PX,
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || event.nativeEvent.isComposing)
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                setIsActionMenuOpen(false);
+                surfaceRef.current?.focus({ preventScroll: true });
               }}
             >
-              {note.excluded ? (
-                <ListPlus aria-hidden="true" className="size-4" />
-              ) : (
-                <ListMinus aria-hidden="true" className="size-4" />
-              )}
-              {candidateActionText}
-            </Button>
-            {isActionMenuOpen ? (
-              <div
-                role="menu"
-                aria-label={t("candidateActions")}
-                className="fixed z-[41] min-w-36 rounded-lg border border-border bg-popover p-1 shadow-tool"
-                style={{
-                  left: candidateOverlayLayout.menu.left,
-                  top: candidateOverlayLayout.menu.top,
-                  width: CANDIDATE_MENU_WIDTH_PX,
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || event.nativeEvent.isComposing)
-                    return;
-                  event.preventDefault();
+              <button
+                ref={menuItemRef}
+                type="button"
+                role="menuitem"
+                onClick={(event) => {
                   event.stopPropagation();
-                  setIsActionMenuOpen(false);
-                  surfaceRef.current?.focus({ preventScroll: true });
+                  performCandidateAction();
                 }}
+                className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-base font-semibold text-foreground outline-none hover:bg-muted focus:bg-muted"
               >
-                <button
-                  ref={menuItemRef}
-                  type="button"
-                  role="menuitem"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    performCandidateAction();
-                  }}
-                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-base font-semibold text-foreground outline-none hover:bg-muted focus:bg-muted"
-                >
-                  {note.excluded ? (
-                    <ListPlus aria-hidden="true" className="size-4" />
-                  ) : (
-                    <ListMinus aria-hidden="true" className="size-4" />
-                  )}
-                  {candidateActionLabel}
-                </button>
-              </div>
-            ) : null}
-          </>,
-          document.body,
-        )
-      : null;
+                {note.excluded ? (
+                  <ListPlus aria-hidden="true" className="size-4" />
+                ) : (
+                  <ListMinus aria-hidden="true" className="size-4" />
+                )}
+                {candidateActionLabel}
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </CandidateOverlayPortal>
+  ) : null;
 
   const decisionStampTextSpace = isDecided ? DECISION_STAMP_TEXT_SPACE : 0;
   const noteHeight = Math.min(
@@ -1206,304 +1204,309 @@ export function NoteCard({
         )
       : null;
 
+  // 候補の操作は付箋の本体の後ろに置く（本体の ref が付いてから位置を測るため。描く先は body）。
   return (
-    <StickyNote
-      ref={noteRef}
-      noteId={note.id}
-      isLifted={isOwnDrag}
-      isSelected={isSelected}
-      isDecided={isDecided}
-      decisionPlacement={decisionPlacement}
-      onStampClick={onClearDecision}
-      stampDisabled={disabled}
-      isAdoptionFocused={isAdoptionFocused}
-      showDecideHint={showDecideHint}
-      color={note.color}
-      height={bubbleSize ? Math.min(noteHeight, bubbleSize.height) : noteHeight}
-      width={bubbleSize?.width}
-      shape={bubbleSize ? "bubble" : "sticky"}
-      testId="note-card"
-      data-editing={isEditing || undefined}
-      data-vote-drop-target={
-        vote.displayMode === "voting" && vote.canVote ? true : undefined
-      }
-      data-excluded={note.excluded || undefined}
-      className={`${className ?? "absolute"} group ${note.excluded ? "z-0" : "z-10"} ${
-        note.excluded
-          ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale transition-opacity hover:opacity-90 focus-within:opacity-90`
-          : ""
-      }`}
-      style={
-        style ?? {
-          left: note.x,
-          top: note.y,
+    <>
+      <StickyNote
+        ref={noteRef}
+        noteId={note.id}
+        isLifted={isOwnDrag}
+        isSelected={isSelected}
+        isDecided={isDecided}
+        decisionPlacement={decisionPlacement}
+        onStampClick={onClearDecision}
+        stampDisabled={disabled}
+        isAdoptionFocused={isAdoptionFocused}
+        showDecideHint={showDecideHint}
+        color={note.color}
+        height={
+          bubbleSize ? Math.min(noteHeight, bubbleSize.height) : noteHeight
         }
-      }
-    >
-      {candidateOverlay}
-      {note.excluded ? (
-        <span className="pointer-events-none absolute bottom-1 right-1 z-20 rounded-full bg-background/90 px-1 py-0.5 text-xs font-semibold text-muted-foreground">
-          {t("excluded")}
-        </span>
-      ) : null}
-      <textarea
-        ref={textareaRef}
-        value={localContent}
-        readOnly={!isEditing || note.excluded}
-        // サーバー（RoomDO）は上限超過を invalid-message で拒否するため、
-        // UI 側でも同じコントラクト定数で「そもそも入力できない」形に塞ぐ。
-        maxLength={NOTE_CONTENT_MAX_LENGTH}
-        tabIndex={isEditing ? 0 : -1}
-        onPointerDown={handleEditingPointerDown}
-        onPointerMove={handleEditingPointerMove}
-        onPointerUp={endEditingPress}
-        onPointerCancel={endEditingPress}
-        onLostPointerCapture={() => {
-          editingPressRef.current = null;
-        }}
-        onChange={(event) => {
-          if (disabled) return;
-          setLocalContent(event.target.value);
-          onDraftChange?.(note.id, event.target.value);
-        }}
-        onCompositionStart={() => {
-          if (disabled) return;
-          compositionActiveRef.current = true;
-          onDraftCompositionStart?.(note.id);
-        }}
-        onCompositionEnd={(event) => {
-          compositionActiveRef.current = false;
-          if (disabled) {
-            blurDuringCompositionRef.current = false;
-            return;
-          }
-          const composedText = event.currentTarget.value;
-          setLocalContent(composedText);
-          onDraftCompositionEnd?.(note.id, composedText);
-          if (blurDuringCompositionRef.current) {
-            blurDuringCompositionRef.current = false;
-            compositionSaveTimeoutRef.current = setTimeout(() => {
-              compositionSaveTimeoutRef.current = null;
-              const finalText = textareaRef.current?.value ?? composedText;
-              onDraftChange?.(note.id, finalText);
-              onContentChange(note.id, finalText);
-              setIsEditing(false);
-            }, 0);
-          }
-        }}
-        onBlur={(event) => {
-          // 共有操作停止後のblurは、回収済みの入力を盤面の表示値で上書きしない。
-          // 入力はonChangeで下書き層へ渡してある。
-          if (disabled) {
-            setIsEditing(false);
-            return;
-          }
-          if (compositionActiveRef.current) {
-            blurDuringCompositionRef.current = true;
-            onDraftChange?.(note.id, event.target.value);
-            return;
-          }
-          setIsEditing(false);
-          if (editingDisabled || !canEditNote || note.excluded) {
-            return;
-          }
-          if (onDraftChange) onDraftChange(note.id, event.target.value);
-          onContentChange(note.id, event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (
-            compositionActiveRef.current ||
-            event.nativeEvent.isComposing ||
-            event.keyCode === 229
-          ) {
-            event.stopPropagation();
-            return;
-          }
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            // Escape はキャンセルではなく「編集の完了」（tldraw 踏襲）。
-            // 編集終了でフォーカスがサーフェスへ移り、上の onBlur が発火して
-            // 内容が確定する。誤操作で入力を失わせないための意図的な挙動。
-            setIsEditing(false);
-          }
-        }}
-        // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ
-        // 入りきらない行へスクロールでき、入力中の行が隠れないようにする。
-        className={`min-h-0 flex-1 resize-none ${
-          bodyFontSize !== undefined && isEditing
-            ? "overflow-y-auto"
-            : "overflow-y-hidden"
-        } bg-transparent px-2 pt-2 outline-none ${
-          vote.displayMode === "result" ||
-          (bubbleSize && vote.displayMode === "hidden")
-            ? "pb-2"
-            : "pb-12"
-        } ${isEditing ? "" : "pointer-events-none select-none"} ${
-          clampedBodyLines === null ? "text-foreground" : "text-transparent"
+        width={bubbleSize?.width}
+        shape={bubbleSize ? "bubble" : "sticky"}
+        testId="note-card"
+        data-editing={isEditing || undefined}
+        data-vote-drop-target={
+          vote.displayMode === "voting" && vote.canVote ? true : undefined
+        }
+        data-excluded={note.excluded || undefined}
+        className={`${className ?? "absolute"} group ${note.excluded ? "z-0" : "z-10"} ${
+          note.excluded
+            ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale transition-opacity hover:opacity-90 focus-within:opacity-90`
+            : ""
         }`}
-        style={textStyle}
-        placeholder={isPrivateReading ? undefined : t("placeholder")}
-        // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
-        // ならないよう付箋の本文と分かる名前を付ける。ボード上は従来どおり。
-        aria-label={isPrivateReading ? t("body") : undefined}
-      />
-      {clampedBodyLines === null ? null : (
-        <p
-          aria-hidden="true"
-          data-testid="note-card-clamped-body"
-          className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
-          style={{
-            ...textStyle,
-            display: "-webkit-box",
-            WebkitBoxOrient: "vertical",
-            WebkitLineClamp: clampedBodyLines,
-          }}
-        >
-          {localContent}
-        </p>
-      )}
-      {vote.displayMode === "result" ? (
-        <div
-          data-testid="note-vote-results"
-          className="pointer-events-none relative z-20 flex h-10 shrink-0 items-end gap-2 pb-2 pl-2 pr-2"
-        >
-          <DotVoteSticker
-            kind="subjective"
-            count={note.dotVotes.subjective.count ?? 0}
-            state="result"
-            phase={vote.phase}
-          />
-          <DotVoteSticker
-            kind="objective"
-            count={note.dotVotes.objective.count ?? 0}
-            state="result"
-            phase={vote.phase}
-          />
-        </div>
-      ) : null}
-      {vote.displayMode === "voting" ? (
-        <div className="pointer-events-none absolute inset-0 z-20">
-          {(note.dotVoteStickers.length > 0
-            ? note.dotVoteStickers.map((sticker) => ({
-                ...sticker,
-                count: 1,
-              }))
-            : (["subjective", "objective"] as const)
-                .filter((kind) => note.dotVotes[kind].ownCount > 0)
-                .map((kind) => ({
-                  id: `legacy-${kind}`,
-                  kind,
-                  // 結果の集計と同じく、イチオシ！を需要ありそうより左に置く。
-                  x: kind === "subjective" ? 0.62 : 0.72,
-                  y: 0.16,
-                  count: note.dotVotes[kind].ownCount,
-                }))
-          ).map((sticker) => (
-            <div
-              key={sticker.id}
-              data-vote-sticker-id={sticker.id}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
-              style={{
-                left: `${sticker.x * 100}%`,
-                top: `${sticker.y * 100}%`,
-              }}
-            >
-              <DotVoteSticker
-                kind={sticker.kind}
-                phase={vote.phase}
-                count={sticker.count}
-                state={
-                  pendingVoteStickerIds.has(sticker.id) ||
-                  pendingVoteKinds.includes(sticker.kind)
-                    ? "pending"
-                    : "confirmed"
-                }
-                onRemove={
-                  disabled ||
-                  !vote.canVote ||
-                  pendingVoteStickerIds.has(sticker.id) ||
-                  pendingVoteKinds.includes(sticker.kind)
-                    ? undefined
-                    : sticker.id.startsWith("legacy-") ||
-                        vote.onStickerRemove === undefined
-                      ? () => vote.onVoteRemove(note.id, sticker.kind)
-                      : () => vote.onStickerRemove?.(sticker.id)
-                }
-                onDragStart={
-                  disabled ||
-                  !vote.canVote ||
-                  pendingVoteStickerIds.has(sticker.id) ||
-                  pendingVoteKinds.includes(sticker.kind) ||
-                  sticker.id.startsWith("legacy-")
-                    ? undefined
-                    : vote.onStickerDragStart === undefined
-                      ? undefined
-                      : (event) =>
-                          vote.onStickerDragStart?.(
-                            sticker.id,
-                            sticker.kind,
-                            event,
-                          )
-                }
-              />
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {!isEditing && (
-        // 選択・ドラッグ・キー操作を受ける透明なサーフェス。
-        // button要素は対話的な子要素(textarea)を持てないため、カード全体を
-        // buttonにせず、非編集時だけ本文の上に実buttonを重ねる。
-        // 編集中はアンマウントされるので、ポインター操作もBackspaceも
-        // 自然にtextarea側へ渡る。
-        <button
-          ref={surfaceRef}
-          data-canvas-note-surface="true"
-          type="button"
-          aria-label={
-            selectedStampKind === null
-              ? note.excluded
-                ? t("excludedNote")
-                : t("note")
-              : t("voteOnNote", {
-                  sticker: dotVoteStickerName(
-                    selectedStampKind,
-                    vote.phase,
-                    locale === "en" ? "en" : "ja",
-                  ),
-                })
+        style={
+          style ?? {
+            left: note.x,
+            top: note.y,
           }
-          aria-pressed={isSelected}
-          aria-disabled={disabled || undefined}
-          aria-haspopup={canCandidateAction ? "menu" : undefined}
-          aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={cancelPointer}
-          onLostPointerCapture={handlePointerCaptureLost}
-          onPointerEnter={schedulePointerActionShow}
-          onPointerLeave={schedulePointerActionHide}
-          onFocus={() => {
-            cancelFocusActionHide();
-            setIsFocusActionVisible(true);
+        }
+      >
+        {note.excluded ? (
+          <span className="pointer-events-none absolute bottom-1 right-1 z-20 rounded-full bg-background/90 px-1 py-0.5 text-xs font-semibold text-muted-foreground">
+            {t("excluded")}
+          </span>
+        ) : null}
+        <textarea
+          ref={textareaRef}
+          value={localContent}
+          readOnly={!isEditing || note.excluded}
+          // サーバー（RoomDO）は上限超過を invalid-message で拒否するため、
+          // UI 側でも同じコントラクト定数で「そもそも入力できない」形に塞ぐ。
+          maxLength={NOTE_CONTENT_MAX_LENGTH}
+          tabIndex={isEditing ? 0 : -1}
+          onPointerDown={handleEditingPointerDown}
+          onPointerMove={handleEditingPointerMove}
+          onPointerUp={endEditingPress}
+          onPointerCancel={endEditingPress}
+          onLostPointerCapture={() => {
+            editingPressRef.current = null;
           }}
-          onBlur={scheduleFocusActionHide}
-          onKeyDown={handleKeyDown}
-          onContextMenu={handleContextMenu}
-          className={`absolute inset-0 z-10 touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-            disabled
-              ? "cursor-not-allowed"
-              : selectedStampKind !== null
-                ? "cursor-none"
-                : interactionTool === "hand"
-                  ? "cursor-grab"
-                  : isOwnDrag
-                    ? "cursor-grabbing"
-                    : "cursor-default"
+          onChange={(event) => {
+            if (disabled) return;
+            setLocalContent(event.target.value);
+            onDraftChange?.(note.id, event.target.value);
+          }}
+          onCompositionStart={() => {
+            if (disabled) return;
+            compositionActiveRef.current = true;
+            onDraftCompositionStart?.(note.id);
+          }}
+          onCompositionEnd={(event) => {
+            compositionActiveRef.current = false;
+            if (disabled) {
+              blurDuringCompositionRef.current = false;
+              return;
+            }
+            const composedText = event.currentTarget.value;
+            setLocalContent(composedText);
+            onDraftCompositionEnd?.(note.id, composedText);
+            if (blurDuringCompositionRef.current) {
+              blurDuringCompositionRef.current = false;
+              compositionSaveTimeoutRef.current = setTimeout(() => {
+                compositionSaveTimeoutRef.current = null;
+                const finalText = textareaRef.current?.value ?? composedText;
+                onDraftChange?.(note.id, finalText);
+                onContentChange(note.id, finalText);
+                setIsEditing(false);
+              }, 0);
+            }
+          }}
+          onBlur={(event) => {
+            // 共有操作停止後のblurは、回収済みの入力を盤面の表示値で上書きしない。
+            // 入力はonChangeで下書き層へ渡してある。
+            if (disabled) {
+              setIsEditing(false);
+              return;
+            }
+            if (compositionActiveRef.current) {
+              blurDuringCompositionRef.current = true;
+              onDraftChange?.(note.id, event.target.value);
+              return;
+            }
+            setIsEditing(false);
+            if (editingDisabled || !canEditNote || note.excluded) {
+              return;
+            }
+            if (onDraftChange) onDraftChange(note.id, event.target.value);
+            onContentChange(note.id, event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (
+              compositionActiveRef.current ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229
+            ) {
+              event.stopPropagation();
+              return;
+            }
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              // Escape はキャンセルではなく「編集の完了」（tldraw 踏襲）。
+              // 編集終了でフォーカスがサーフェスへ移り、上の onBlur が発火して
+              // 内容が確定する。誤操作で入力を失わせないための意図的な挙動。
+              setIsEditing(false);
+            }
+          }}
+          // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ
+          // 入りきらない行へスクロールでき、入力中の行が隠れないようにする。
+          className={`min-h-0 flex-1 resize-none ${
+            bodyFontSize !== undefined && isEditing
+              ? "overflow-y-auto"
+              : "overflow-y-hidden"
+          } bg-transparent px-2 pt-2 outline-none ${
+            vote.displayMode === "result" ||
+            (bubbleSize && vote.displayMode === "hidden")
+              ? "pb-2"
+              : "pb-12"
+          } ${isEditing ? "" : "pointer-events-none select-none"} ${
+            clampedBodyLines === null ? "text-foreground" : "text-transparent"
           }`}
+          style={textStyle}
+          placeholder={isPrivateReading ? undefined : t("placeholder")}
+          // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
+          // ならないよう付箋の本文と分かる名前を付ける。ボード上は従来どおり。
+          aria-label={isPrivateReading ? t("body") : undefined}
         />
-      )}
-    </StickyNote>
+        {clampedBodyLines === null ? null : (
+          <p
+            aria-hidden="true"
+            data-testid="note-card-clamped-body"
+            className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
+            style={{
+              ...textStyle,
+              display: "-webkit-box",
+              WebkitBoxOrient: "vertical",
+              WebkitLineClamp: clampedBodyLines,
+            }}
+          >
+            {localContent}
+          </p>
+        )}
+        {vote.displayMode === "result" ? (
+          <div
+            data-testid="note-vote-results"
+            className="pointer-events-none relative z-20 flex h-10 shrink-0 items-end gap-2 pb-2 pl-2 pr-2"
+          >
+            <DotVoteSticker
+              kind="subjective"
+              count={note.dotVotes.subjective.count ?? 0}
+              state="result"
+              phase={vote.phase}
+            />
+            <DotVoteSticker
+              kind="objective"
+              count={note.dotVotes.objective.count ?? 0}
+              state="result"
+              phase={vote.phase}
+            />
+          </div>
+        ) : null}
+        {vote.displayMode === "voting" ? (
+          <div className="pointer-events-none absolute inset-0 z-20">
+            {(note.dotVoteStickers.length > 0
+              ? note.dotVoteStickers.map((sticker) => ({
+                  ...sticker,
+                  count: 1,
+                }))
+              : (["subjective", "objective"] as const)
+                  .filter((kind) => note.dotVotes[kind].ownCount > 0)
+                  .map((kind) => ({
+                    id: `legacy-${kind}`,
+                    kind,
+                    // 結果の集計と同じく、イチオシ！を需要ありそうより左に置く。
+                    x: kind === "subjective" ? 0.62 : 0.72,
+                    y: 0.16,
+                    count: note.dotVotes[kind].ownCount,
+                  }))
+            ).map((sticker) => (
+              <div
+                key={sticker.id}
+                data-vote-sticker-id={sticker.id}
+                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `${sticker.x * 100}%`,
+                  top: `${sticker.y * 100}%`,
+                }}
+              >
+                <DotVoteSticker
+                  kind={sticker.kind}
+                  phase={vote.phase}
+                  count={sticker.count}
+                  state={
+                    pendingVoteStickerIds.has(sticker.id) ||
+                    pendingVoteKinds.includes(sticker.kind)
+                      ? "pending"
+                      : "confirmed"
+                  }
+                  onRemove={
+                    disabled ||
+                    !vote.canVote ||
+                    pendingVoteStickerIds.has(sticker.id) ||
+                    pendingVoteKinds.includes(sticker.kind)
+                      ? undefined
+                      : sticker.id.startsWith("legacy-") ||
+                          vote.onStickerRemove === undefined
+                        ? () => vote.onVoteRemove(note.id, sticker.kind)
+                        : () => vote.onStickerRemove?.(sticker.id)
+                  }
+                  onDragStart={
+                    disabled ||
+                    !vote.canVote ||
+                    pendingVoteStickerIds.has(sticker.id) ||
+                    pendingVoteKinds.includes(sticker.kind) ||
+                    sticker.id.startsWith("legacy-")
+                      ? undefined
+                      : vote.onStickerDragStart === undefined
+                        ? undefined
+                        : (event) =>
+                            vote.onStickerDragStart?.(
+                              sticker.id,
+                              sticker.kind,
+                              event,
+                            )
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {!isEditing && (
+          // 選択・ドラッグ・キー操作を受ける透明なサーフェス。
+          // button要素は対話的な子要素(textarea)を持てないため、カード全体を
+          // buttonにせず、非編集時だけ本文の上に実buttonを重ねる。
+          // 編集中はアンマウントされるので、ポインター操作もBackspaceも
+          // 自然にtextarea側へ渡る。
+          <button
+            ref={surfaceRef}
+            data-canvas-note-surface="true"
+            type="button"
+            aria-label={
+              selectedStampKind === null
+                ? note.excluded
+                  ? t("excludedNote")
+                  : t("note")
+                : t("voteOnNote", {
+                    sticker: dotVoteStickerName(
+                      selectedStampKind,
+                      vote.phase,
+                      locale === "en" ? "en" : "ja",
+                    ),
+                  })
+            }
+            aria-pressed={isSelected}
+            aria-disabled={disabled || undefined}
+            aria-haspopup={canCandidateAction ? "menu" : undefined}
+            aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={cancelPointer}
+            onLostPointerCapture={handlePointerCaptureLost}
+            onPointerEnter={schedulePointerActionShow}
+            onPointerLeave={schedulePointerActionHide}
+            onFocus={() => {
+              cancelFocusActionHide();
+              setIsFocusActionVisible(true);
+            }}
+            onBlur={scheduleFocusActionHide}
+            onKeyDown={handleKeyDown}
+            onContextMenu={handleContextMenu}
+            className={`absolute inset-0 z-10 touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+              disabled
+                ? "cursor-not-allowed"
+                : selectedStampKind !== null
+                  ? "cursor-none"
+                  : interactionTool === "hand"
+                    ? "cursor-grab"
+                    : isOwnDrag
+                      ? "cursor-grabbing"
+                      : "cursor-default"
+            }`}
+          />
+        )}
+      </StickyNote>
+      {candidateOverlay}
+    </>
   );
 }

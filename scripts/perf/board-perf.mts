@@ -207,7 +207,10 @@ async function record(
     commits: number;
     renders: number;
     byName: Record<string, number>;
+    commitLog: number[][];
   };
+  if (process.env.PERF_BOARD_COMMITS === "1")
+    process.stderr.write(`    commits ${JSON.stringify(raw.commitLog)}\n`);
   const round = (value: number) => Math.round(value * 10) / 10;
   return {
     frames: raw.frames.length,
@@ -395,6 +398,12 @@ async function measure(
     // 開く速さも同じ CPU の遅さで測るため、開く前から遅くする。
     const cdp: CDPSession = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+    // PERF_BOARD_PROFILE=1 のとき、開き始めから付箋が出るまでの CPU の内訳も出す。
+    const profilingOpen = process.env.PERF_BOARD_PROFILE === "1";
+    if (profilingOpen) {
+      await cdp.send("Profiler.enable");
+      await cdp.send("Profiler.start");
+    }
     await page.goto(
       `${baseUrl}/iframe.html?id=${STORY_ID}&viewMode=story&args=noteCount:${count};phaseKey:${PHASE_KEY}`,
     );
@@ -403,6 +412,10 @@ async function measure(
       timeout: 60_000,
     });
     const opened = await page.evaluate(openedMetrics, count);
+    if (profilingOpen) {
+      process.stderr.write(`  ${count}枚 CPU${cpu}x open の内訳\n`);
+      printProfile(await cdp.send("Profiler.stop"));
+    }
     await page.waitForTimeout(1000);
     // 最初の操作で効果音の準備（AudioContext の作成）が 1 回だけ走る。ヘッドレスでは音の出力が
     // 擬似のため約 60〜90ms かかる（実際の Chrome では数 ms）ので、計測の前に 1 回触っておく。
