@@ -315,3 +315,16 @@ it("離れている間にほかの人が同じ節を保存していたら、戻�
   );
   window.sessionStorage.clear();
 });
+
+it("成果の PRD の段から、カードを組み立てるキャンバスへ移れる", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockImplementation(async () => Response.json(emptyPrdResponseFixture())),
+  );
+  render(<OutcomePrd roomId="room" canvasHref="/completed-rooms/room/graph" />);
+  expect(
+    await screen.findByRole("link", { name: "キャンバスで組み立てる" }),
+  ).toHaveAttribute("href", "/completed-rooms/room/graph");
+});
