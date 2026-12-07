@@ -101,7 +101,10 @@
         "idea": "A 15-minute weekly check-in per team",
         "decided": "Decided"
       },
-      "later": "You can change each step and its time while waiting to start."
+      "later": "You can change each step and its time while waiting to start.",
+      "change": "Change the flow (now: {name}, {minutes})",
+      "dialogTitle": "Choose a flow",
+      "done": "Use this flow"
     }
   },
   "joinRoom": {

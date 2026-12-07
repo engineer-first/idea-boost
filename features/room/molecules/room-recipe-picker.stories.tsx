@@ -18,14 +18,32 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Wide: Story = {};
+// 最初は選んだ見本の 1 行だけ。
+export const Collapsed: Story = {};
 
-export const Narrow: Story = { parameters: { pickerWidth: 358 } };
+const openList = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByRole("button", { name: /流れを変える/ }));
+  return canvas;
+};
+
+export const Wide: Story = {
+  play: async ({ canvasElement }) => {
+    await openList(canvasElement);
+  },
+};
+
+export const Narrow: Story = {
+  parameters: { pickerWidth: 358 },
+  play: async ({ canvasElement }) => {
+    await openList(canvasElement);
+  },
+};
 
 // 30 分に絞ると、収まる見本だけが並び、いちばん長いさっとが大きく出る。
 export const FilteredByTime: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = await openList(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "30分" }));
     await expect(canvas.getByRole("radio", { name: /さっと/ })).toBeChecked();
   },
@@ -35,7 +53,7 @@ export const FilteredByTime: Story = {
 export const FilteredByScene: Story = {
   parameters: { pickerWidth: 358 },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = await openList(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "新しい企画" }));
     await expect(canvas.getByRole("button", { name: "15分" })).toBeDisabled();
   },

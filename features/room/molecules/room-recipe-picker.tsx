@@ -1,8 +1,17 @@
 "use client";
 
-import { Clock, Stamp, Users } from "lucide-react";
+import { ChevronDown, Clock, Stamp, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   listRoomRecipes,
   ROOM_RECIPE_TIME_LIMITS,
@@ -24,12 +33,14 @@ export type RoomRecipePickerProps = {
   disabled?: boolean;
 };
 
-// 部屋を作るときに流れの見本を選ぶ。いちばん合う見本を大きく、できあがりの例と並べ、
+// 部屋を作るときに流れの見本を選ぶ。ホームの作成・参加を 1 画面に収めるため、作成の欄には
+// 選んだ見本を 1 行で出し、「変える」でダイアログを開く。開くと、いちばん合う見本を大きく、できあがりの例と並べ、
 // ほかの見本は時間つきで小さく並べる。時間と場面で絞ると、合う中でいちばん長い見本を選び直す。
 export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
   const t = useTranslations("app.createRoom.recipes");
   const [maxMinutes, setMaxMinutes] = useState<number | undefined>();
   const [scene, setScene] = useState<RoomScene | undefined>();
+  const [open, setOpen] = useState(false);
   const recipes = listRoomRecipes({ maxMinutes, scene });
   const [selected, setSelected] = useState<RoomRecipeId>(
     recipes[0]?.id ?? "thorough",
@@ -51,129 +62,173 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
       minutes: roomRecipeTotalMinutes(recipe),
     })} ${t(`descriptions.${recipe.id}`)}`;
 
+  const current = recipes.find((recipe) => recipe.id === checked);
+  const currentName = current ? t(`names.${current.id}`) : "";
+  const currentMinutes = current
+    ? t("minutes", { minutes: roomRecipeTotalMinutes(current) })
+    : "";
+
   return (
     <fieldset className={styles.picker} disabled={disabled}>
-      <legend className={styles.legend}>{t("legend")}</legend>
-      <div className={styles.filters}>
-        <fieldset className={styles.chips}>
-          <legend className="sr-only">{t("time")}</legend>
-          <Clock aria-hidden className={styles.filterIcon} />
-          {ROOM_RECIPE_TIME_LIMITS.map((limit) => (
-            <button
-              key={limit}
-              type="button"
-              className={styles.chip}
-              aria-pressed={maxMinutes === limit}
-              disabled={
-                listRoomRecipes({ maxMinutes: limit, scene }).length === 0
-              }
-              onClick={() =>
-                filter({
-                  maxMinutes: maxMinutes === limit ? undefined : limit,
-                  scene,
-                })
-              }
-            >
-              {t("minutes", { minutes: limit })}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className={styles.chips}>
-          <legend className="sr-only">{t("scene")}</legend>
-          <Users aria-hidden className={styles.filterIcon} />
-          {ROOM_SCENES.map((candidate) => (
-            <button
-              key={candidate}
-              type="button"
-              className={styles.chip}
-              aria-pressed={scene === candidate}
-              disabled={
-                listRoomRecipes({ maxMinutes, scene: candidate }).length === 0
-              }
-              onClick={() =>
-                filter({
-                  maxMinutes,
-                  scene: scene === candidate ? undefined : candidate,
-                })
-              }
-            >
-              {t(`scenes.${candidate}`)}
-            </button>
-          ))}
-        </fieldset>
-      </div>
-      <div className={styles.options}>
-        {recipes.map((recipe, index) => {
-          const top = index === 0;
-          return (
-            <label
-              key={recipe.id}
-              className={top ? styles.topOption : styles.option}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={recipe.id}
-                checked={checked === recipe.id}
-                onChange={() => setSelected(recipe.id)}
-                aria-label={labelOf(recipe)}
-                className="sr-only"
-              />
-              <span className={styles.summary}>
-                <span className={styles.heading}>
-                  {top && (
-                    <span className={styles.pill}>{t("recommended")}</span>
-                  )}
-                  <b className={styles.name}>{t(`names.${recipe.id}`)}</b>
-                  <span className={styles.minutes}>
-                    {t("minutes", { minutes: roomRecipeTotalMinutes(recipe) })}
-                  </span>
-                </span>
-                <FlowStepTrack
-                  skippedSteps={recipe.skippedSteps}
-                  phaseNames={top ? phaseNames : undefined}
-                  layout={top ? "row" : "stack"}
-                />
-                <span className={styles.description}>
-                  {t(`descriptions.${recipe.id}`)}
-                </span>
-              </span>
-              {top && (
-                <span
-                  className={styles.sample}
-                  role="img"
-                  aria-label={t("sample.aria")}
-                >
-                  {(["problem", "question", "idea"] as const).map(
-                    (key, step) => {
-                      const color = NOTE_COLOR_STYLES[SAMPLE_COLORS[step]];
-                      return (
-                        <span
-                          key={key}
-                          className={styles.sampleNote}
-                          style={{
-                            backgroundColor: color.backgroundColor,
-                            color: color.foregroundColor,
-                          }}
-                        >
-                          {t(`sample.${key}`)}
-                          {key === "idea" && (
-                            <span className={styles.stamp}>
-                              <Stamp aria-hidden />
-                              {t("sample.decided")}
-                            </span>
-                          )}
+      <legend className="sr-only">{t("legend")}</legend>
+      {/* 閉じていても選んだ見本を作成に渡す。 */}
+      <input type="hidden" name={name} value={checked ?? "thorough"} />
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={t("change", { name: currentName, minutes: currentMinutes })}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className={styles.toggleLabel}>{t("legend")}</span>
+        <b className={styles.toggleName}>{currentName}</b>
+        <span className={styles.minutes}>{currentMinutes}</span>
+        <ChevronDown aria-hidden className={styles.chevron} />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto"
+        >
+          <DialogHeader>
+            <DialogTitle>{t("dialogTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className={styles.body}>
+            <div className={styles.filters}>
+              <fieldset className={styles.chips}>
+                <legend className="sr-only">{t("time")}</legend>
+                <Clock aria-hidden className={styles.filterIcon} />
+                {ROOM_RECIPE_TIME_LIMITS.map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={maxMinutes === limit}
+                    disabled={
+                      listRoomRecipes({ maxMinutes: limit, scene }).length === 0
+                    }
+                    onClick={() =>
+                      filter({
+                        maxMinutes: maxMinutes === limit ? undefined : limit,
+                        scene,
+                      })
+                    }
+                  >
+                    {t("minutes", { minutes: limit })}
+                  </button>
+                ))}
+              </fieldset>
+              <fieldset className={styles.chips}>
+                <legend className="sr-only">{t("scene")}</legend>
+                <Users aria-hidden className={styles.filterIcon} />
+                {ROOM_SCENES.map((candidate) => (
+                  <button
+                    key={candidate}
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={scene === candidate}
+                    disabled={
+                      listRoomRecipes({ maxMinutes, scene: candidate })
+                        .length === 0
+                    }
+                    onClick={() =>
+                      filter({
+                        maxMinutes,
+                        scene: scene === candidate ? undefined : candidate,
+                      })
+                    }
+                  >
+                    {t(`scenes.${candidate}`)}
+                  </button>
+                ))}
+              </fieldset>
+            </div>
+            <div className={styles.options}>
+              {recipes.map((recipe, index) => {
+                const top = index === 0;
+                return (
+                  <label
+                    key={recipe.id}
+                    className={top ? styles.topOption : styles.option}
+                  >
+                    <input
+                      type="radio"
+                      name={`${name}-option`}
+                      value={recipe.id}
+                      checked={checked === recipe.id}
+                      onChange={() => setSelected(recipe.id)}
+                      aria-label={labelOf(recipe)}
+                      className="sr-only"
+                    />
+                    <span className={styles.summary}>
+                      <span className={styles.heading}>
+                        {top && (
+                          <span className={styles.pill}>
+                            {t("recommended")}
+                          </span>
+                        )}
+                        <b className={styles.name}>{t(`names.${recipe.id}`)}</b>
+                        <span className={styles.minutes}>
+                          {t("minutes", {
+                            minutes: roomRecipeTotalMinutes(recipe),
+                          })}
                         </span>
-                      );
-                    },
-                  )}
-                </span>
-              )}
-            </label>
-          );
-        })}
-      </div>
-      <p className={styles.later}>{t("later")}</p>
+                      </span>
+                      <FlowStepTrack
+                        skippedSteps={recipe.skippedSteps}
+                        phaseNames={top ? phaseNames : undefined}
+                        layout={top ? "row" : "stack"}
+                      />
+                      <span className={styles.description}>
+                        {t(`descriptions.${recipe.id}`)}
+                      </span>
+                    </span>
+                    {top && (
+                      <span
+                        className={styles.sample}
+                        role="img"
+                        aria-label={t("sample.aria")}
+                      >
+                        {(["problem", "question", "idea"] as const).map(
+                          (key, step) => {
+                            const color =
+                              NOTE_COLOR_STYLES[SAMPLE_COLORS[step]];
+                            return (
+                              <span
+                                key={key}
+                                className={styles.sampleNote}
+                                style={{
+                                  backgroundColor: color.backgroundColor,
+                                  color: color.foregroundColor,
+                                }}
+                              >
+                                {t(`sample.${key}`)}
+                                {key === "idea" && (
+                                  <span className={styles.stamp}>
+                                    <Stamp aria-hidden />
+                                    {t("sample.decided")}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          },
+                        )}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            <p className={styles.later}>{t("later")}</p>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button">{t("done")}</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </fieldset>
   );
 }

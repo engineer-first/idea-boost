@@ -73,21 +73,23 @@ export function CreateRoomSectionView({
               key={intentName ?? "new"}
               placeholder={t("placeholder")}
             />
-            {recipePicker && (
-              <fieldset disabled={pending} className={styles.recipe}>
-                {recipePicker}
-              </fieldset>
-            )}
-            <Button
-              type="submit"
-              size="lg"
-              className={styles.primaryAction}
-              disabled={pending || tooLong}
-              data-icon="inline-start"
-            >
-              <Plus data-icon="inline-start" aria-hidden />
-              {pending ? t("pending") : message ? t("retry") : t("submit")}
-            </Button>
+            <div className={styles.actions}>
+              {recipePicker && (
+                <fieldset disabled={pending} className={styles.recipe}>
+                  {recipePicker}
+                </fieldset>
+              )}
+              <Button
+                type="submit"
+                size="lg"
+                className={styles.primaryAction}
+                disabled={pending || tooLong}
+                data-icon="inline-start"
+              >
+                <Plus data-icon="inline-start" aria-hidden />
+                {pending ? t("pending") : message ? t("retry") : t("submit")}
+              </Button>
+            </div>
           </form>
 
           {message && (
