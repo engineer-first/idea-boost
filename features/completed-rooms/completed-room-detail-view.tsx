@@ -34,6 +34,7 @@ function formatCompactCompletedDate(value: number): string {
 }
 export type CompletedRoomDetailViewProps = {
   reflection?: ReactNode;
+  prd?: ReactNode;
   followThrough?: ReactNode;
   /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */
   nextSteps?: readonly NextStep[];
@@ -57,6 +58,7 @@ export type CompletedRoomDetailViewProps = {
 };
 export function CompletedRoomDetailView({
   reflection,
+  prd,
   followThrough,
   nextSteps,
   feedback,
@@ -122,6 +124,7 @@ export function CompletedRoomDetailView({
     <>
       <RoomOutcomeView
         reflection={reflection}
+        prd={prd}
         followThrough={followThrough}
         nextSteps={nextSteps}
         authorized

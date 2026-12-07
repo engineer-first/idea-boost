@@ -17,7 +17,11 @@ import {
 } from "@/contracts/completed-rooms";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { submitFeedback, useFeedback } from "@/features/feedback";
-import { OutcomeFollowThrough, OutcomeReflection } from "@/features/room";
+import {
+  OutcomeFollowThrough,
+  OutcomePrd,
+  OutcomeReflection,
+} from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
 
 // 取得の失敗は種類で持ち、表示するときに表示言語の文へ訳す。
@@ -166,6 +170,9 @@ export function CompletedRoomDetail({
         ) : undefined
       }
       nextSteps={nextSteps}
+      prd={
+        room ? <OutcomePrd key={`prd-${roomId}`} roomId={roomId} /> : undefined
+      }
       reflection={
         room && aiFeatures ? (
           <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />

@@ -4,6 +4,7 @@
 // feature 内に閉じる。
 
 export { OutcomeFollowThrough } from "./containers/outcome-follow-through";
+export { OutcomePrd } from "./containers/outcome-prd";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";

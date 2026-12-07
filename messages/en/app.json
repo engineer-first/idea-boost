@@ -765,6 +765,7 @@
       "nav": "Outcome steps",
       "idea": "Idea",
       "ai": "Shape with AI",
+      "prd": "PRD",
       "next": "Next steps",
       "save": "Save & share"
     }
@@ -1012,6 +1013,52 @@
       "imageUntitled": "Storyboard",
       "removePanelHint": "You can remove the last panel only when it is empty."
     }
+  },
+  "outcomePrd": {
+    "title": "PRD draft",
+    "lead": "Turn the chosen idea into something a builder can pick up. Save each section on its own; everyone who can see this outcome can write.",
+    "loading": "Loading the PRD draft…",
+    "loadError": "Couldn't load the PRD draft.",
+    "retry": "Reload",
+    "save": "Save",
+    "saved": "Saved",
+    "saveError": "Couldn't save. Please try again in a moment.",
+    "conflict": "Someone else saved this section first. Saving now will replace it with yours.",
+    "useLatest": "Use the latest",
+    "byAi": "Written by AI",
+    "sharedNote": "Earlier versions are kept until the outcome expires.",
+    "sections": {
+      "problem": {
+        "label": "Problem",
+        "hint": "Whose problem, and what is it?"
+      },
+      "users": {
+        "label": "Users",
+        "hint": "Who will use it first, and how they cope today."
+      },
+      "solution": {
+        "label": "Solution",
+        "hint": "How the chosen idea solves the problem."
+      },
+      "features": {
+        "label": "Features",
+        "hint": "What to build first. Fewer means you can test sooner."
+      },
+      "metrics": {
+        "label": "Success metrics",
+        "hint": "Numbers or behaviors that show it worked."
+      },
+      "outOfScope": {
+        "label": "Out of scope",
+        "hint": "What you won't build this time."
+      },
+      "openQuestions": {
+        "label": "Open questions",
+        "hint": "What you still don't know and want to check."
+      }
+    },
+    "write": "Write",
+    "writeSection": "Write {label}"
   },
   "shareCard": {
     "title": "Create a share card",
