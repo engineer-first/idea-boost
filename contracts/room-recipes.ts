@@ -32,7 +32,8 @@ export type RoomScene = (typeof ROOM_SCENES)[number];
 export type RoomRecipe = {
   id: RoomRecipeId;
   skippedSteps: SkippedSteps;
-  // 残るステップすべての時間（分）。外したステップは持たない。
+  // 残るステップすべての時間（分）。外したステップは持たない。共有ステップは開始待ちと同じく
+  // 発表 1 人あたり「分 × 30 秒」になる（workers/room/step-minutes.ts）ので、2 分（1 人 1 分）以上にする。
   stepMinutes: Partial<Record<StepKey, number>>;
   scenes: readonly RoomScene[];
 };
@@ -107,14 +108,14 @@ export const ROOM_RECIPES: readonly RoomRecipe[] = [
     skippedSteps: ["1-3", "1-4", "2-3", "3-3", "3-4"],
     stepMinutes: {
       "1-1": 2,
-      "1-2": 1,
-      "1-5": 2,
+      "1-2": 2,
+      "1-5": 1,
       "2-1": 1,
       "2-2": 2,
       "2-4": 2,
       "3-1": 2,
-      "3-2": 1,
-      "3-5": 2,
+      "3-2": 2,
+      "3-5": 1,
     },
     scenes: ["class", "retro"],
   },

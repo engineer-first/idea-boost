@@ -532,3 +532,39 @@ it("保存中に別タブが選んだ使用済みルームへは移動せず再�
   expect(m.create).not.toHaveBeenCalled();
   expect(m.push).not.toHaveBeenCalled();
 });
+
+it("前のルームからの移動を待って作成した場合も、選んだ流れの見本を作った部屋へ控える", async () => {
+  sessionStorage.clear();
+  m.create.mockImplementation(async (input) => ({
+    ok: false,
+    outcome: "unknown",
+    error: "移動中です",
+    pendingOperation: {
+      kind: "pending",
+      operationId: "22222222-2222-4222-8222-222222222222",
+      progress: "joining",
+      error: "移動中です",
+      target: { kind: "create", input },
+      targetName: "",
+    },
+  }));
+  m.participationQuery.mockResolvedValue({ kind: "ready", roomId: ROOM });
+  render(
+    <CreateRoomSection
+      currentUserId={USER}
+      recipePicker={
+        <input
+          type="radio"
+          name="recipe"
+          value="express"
+          aria-label="ちょこっと"
+        />
+      }
+    />,
+  );
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  await userEvent.click(screen.getByRole("radio", { name: "ちょこっと" }));
+  await click();
+  await waitFor(() => expect(m.push).toHaveBeenCalled());
+  expect(takePendingRoomRecipe(ROOM)).toBe("express");
+});

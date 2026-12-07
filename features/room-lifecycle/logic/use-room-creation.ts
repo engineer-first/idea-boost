@@ -47,6 +47,8 @@ export type RoomCreationControls = {
 
 export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
+  // 選んだ流れの見本。前のルームからの移動を待って作った場合も、作った部屋へ控える。
+  const chosenRecipe = useRef<RoomRecipeId | undefined>(undefined);
   const t = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
@@ -122,6 +124,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     const sameActor = () =>
       actor.current === principal && generation.current === turn;
     submitting.current = true;
+    chosenRecipe.current = recipeId;
     setSubmittedName(name);
     setMessage(undefined);
     startTransition(async () => {
@@ -406,6 +409,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
         target.input.expectedPrincipal !== principal
       )
         return;
+      if (chosenRecipe.current)
+        savePendingRoomRecipe(roomId, chosenRecipe.current);
       const receipt = {
         ...intent,
         state: "known" as const,

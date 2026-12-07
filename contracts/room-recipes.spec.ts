@@ -9,7 +9,7 @@ import {
   roomRecipeTotalMinutes,
 } from "./room-recipes";
 import { SkippedStepsSchema } from "./skipped-steps";
-import { StepMinutesMapSchema } from "./step-minutes";
+import { StepMinutesMapSchema, stepKeyOf } from "./step-minutes";
 
 describe("部屋を作るときに選ぶ流れの見本", () => {
   it("どの見本も、外すステップと残るステップの時間が開始待ちの設定として通る", () => {
@@ -24,6 +24,17 @@ describe("部屋を作るときに選ぶ流れの見本", () => {
       const kept = listFlowSteps(recipe.skippedSteps).map((step) => step.key);
       expect(Object.keys(recipe.stepMinutes).sort()).toEqual([...kept].sort());
     }
+  });
+
+  it("共有ステップは発表 1 人あたりの時間になるので、どの見本も 1 人 1 分（2 分）以上にする", () => {
+    for (const recipe of ROOM_RECIPES)
+      for (const step of listFlowSteps(recipe.skippedSteps).filter(
+        (step) => step.kind === "share",
+      ))
+        expect(
+          recipe.stepMinutes[stepKeyOf(step)],
+          `${recipe.id} ${step.key}`,
+        ).toBeGreaterThanOrEqual(2);
   });
 
   it("合計の時間は、じっくり 80 分・ほどよく 60 分・さっと 30 分・ちょこっと 15 分", () => {

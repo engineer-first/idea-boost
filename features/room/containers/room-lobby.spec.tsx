@@ -673,6 +673,6 @@ describe("作るときに選んだ流れの見本", () => {
     ]);
     expect(
       sent.filter((message) => message.type === "room:step-minutes"),
-    ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 1 }));
+    ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
   });
 });

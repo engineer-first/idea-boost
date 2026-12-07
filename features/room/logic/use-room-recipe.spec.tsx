@@ -1,6 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { listFlowSteps } from "@/contracts/room-flow";
+import { getRoomRecipe } from "@/contracts/room-recipes";
+import { stepKeyOf } from "@/contracts/step-minutes";
 import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
+import { getPlannedStepMinutes } from "./step-minutes";
 import { useRoomRecipe } from "./use-room-recipe";
 
 const roomId = "11111111-1111-4111-8111-111111111111";
@@ -44,6 +48,14 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     rerender({ ready: false });
     rerender({ ready: true });
     expect(replaceSkippedSteps).toHaveBeenCalledTimes(1);
+  });
+
+  it("じっくりの時間は進行ガイドの既定の時間と同じ", () => {
+    const thorough = getRoomRecipe("thorough");
+    for (const { phase, step } of listFlowSteps([]))
+      expect(thorough.stepMinutes[stepKeyOf({ phase, step })]).toBe(
+        getPlannedStepMinutes({ kind: "step", phase, step }, {}),
+      );
   });
 
   it("じっくりは既定のままなので何も送らない", () => {
