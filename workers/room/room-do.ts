@@ -1241,6 +1241,7 @@ export class RoomDO extends DurableObject {
         "sharing_state",
         "phase_rollback_checkpoints",
         "recipe_consultations",
+        "board_strokes",
       ]) {
         const exists = this.sql
           .exec(

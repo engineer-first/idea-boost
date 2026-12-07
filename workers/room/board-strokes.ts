@@ -1,7 +1,9 @@
 // フリーボードのペンの線。描き終えた線を 1 本ずつ保存し、在籍する参加者全員に届ける。
-// 線は誰でも消せる（消しゴム）。誰が描いたかは取り消しのために持つが、画面には出さない。
+// 線は誰でも消せる（消しゴム）。誰が描いたかは取り消しのために持ち、付箋の authorId と同じく
+// 在籍者には届く（匿名にする約束ではない）。画面には名前を出さない。線は在籍者全員に見える。
 import {
   BOARD_STROKE_LIMIT,
+  BOARD_STROKE_TOTAL_POINTS,
   type BoardStroke,
   BoardStrokeSchema,
 } from "../../contracts/board-stroke";
@@ -58,27 +60,34 @@ export const boardStrokeHandlers: MessageHandlers<
   "stroke:add" | "stroke:delete"
 > = {
   "stroke:add": (ctx, message) => {
-    const count = Number(
-      ctx.sql
-        .exec<{ n: number }>("SELECT COUNT(*) AS n FROM board_strokes")
-        .one().n,
-    );
+    const totals = ctx.sql
+      .exec<{ n: number; points: number | null }>(
+        "SELECT COUNT(*) AS n, SUM(point_count) AS points FROM board_strokes",
+      )
+      .one();
+    const pointCount = message.stroke.points.length / 2;
     const exists =
       ctx.sql
         .exec("SELECT 1 FROM board_strokes WHERE id = ?", message.stroke.id)
         .toArray().length > 0;
-    if (!canDraw(ctx) || exists || count >= BOARD_STROKE_LIMIT) {
+    if (
+      !canDraw(ctx) ||
+      exists ||
+      Number(totals.n) >= BOARD_STROKE_LIMIT ||
+      Number(totals.points ?? 0) + pointCount > BOARD_STROKE_TOTAL_POINTS
+    ) {
       replyForbidden(ctx);
       return;
     }
     const { id, color, width, points } = message.stroke;
     ctx.sql.exec(
-      "INSERT INTO board_strokes(id, author_id, color, width, points_json, created_at) VALUES(?, ?, ?, ?, ?, ?)",
+      "INSERT INTO board_strokes(id, author_id, color, width, points_json, point_count, created_at) VALUES(?, ?, ?, ?, ?, ?, ?)",
       id,
       ctx.userId,
       color,
       width,
       JSON.stringify(points),
+      pointCount,
       Date.now(),
     );
     broadcastToMembers(ctx, {

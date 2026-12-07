@@ -532,6 +532,15 @@ describe("RoomDO 解散", () => {
         Date.now(),
       ),
     );
+    // フリーボードの手描きの線も利用者が描いたものなので消す。
+    await runInRoomDO(roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO board_strokes(id,author_id,color,width,points_json,point_count,created_at) VALUES(?,?,'black',2,'[0,0,1,1]',2,?)",
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        Date.now(),
+      ),
+    );
 
     await stub.disband();
     expect(
@@ -544,6 +553,11 @@ describe("RoomDO 解散", () => {
     expect(
       await runInRoomDO(roomId, (_instance, state) =>
         state.storage.sql.exec("SELECT * FROM recipe_consultations").toArray(),
+      ),
+    ).toEqual([]);
+    expect(
+      await runInRoomDO(roomId, (_instance, state) =>
+        state.storage.sql.exec("SELECT * FROM board_strokes").toArray(),
       ),
     ).toEqual([]);
 

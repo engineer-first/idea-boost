@@ -15,6 +15,8 @@ export type BoardStrokeWidth = z.infer<typeof BoardStrokeWidthSchema>;
 // 1 本の線の点の数と、板に残せる線の本数の上限。
 export const BOARD_STROKE_MAX_POINTS = 1000;
 export const BOARD_STROKE_LIMIT = 500;
+// 板の線の点の合計の上限。入室のたびに全部を送るので、1 人で板を重くできないようにする。
+export const BOARD_STROKE_TOTAL_POINTS = 100_000;
 
 const coordinate = z
   .number()
@@ -31,7 +33,9 @@ export const BoardStrokeDraftSchema = z.strictObject({
     .array(coordinate)
     .min(4)
     .max(BOARD_STROKE_MAX_POINTS * 2)
-    .refine((points) => points.length % 2 === 0),
+    .refine((points) => points.length % 2 === 0)
+    // 小数 1 桁より細かい位置は見えないので丸め、送る量と保存する量を抑える。
+    .transform((points) => points.map((value) => Math.round(value * 10) / 10)),
 });
 export type BoardStrokeDraft = z.infer<typeof BoardStrokeDraftSchema>;
 

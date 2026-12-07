@@ -38,4 +38,13 @@ describe("フリーボードのペンの線", () => {
       simplifyStrokePoints([0, 0, 0.5, 0.5, 1, 1, 5, 5, 5.2, 5.2]),
     ).toEqual([0, 0, 5, 5, 5.2, 5.2]);
   });
+
+  it("座標は小数 1 桁に丸めて受ける（送る量を抑える）", () => {
+    expect(
+      BoardStrokeDraftSchema.parse({
+        ...draft,
+        points: [0.123456, 1.98765, 3, 4],
+      }).points,
+    ).toEqual([0.1, 2, 3, 4]);
+  });
 });

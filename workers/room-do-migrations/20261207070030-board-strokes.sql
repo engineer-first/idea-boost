@@ -5,5 +5,6 @@ CREATE TABLE board_strokes (
   color TEXT NOT NULL CHECK (color IN ('black', 'red', 'blue', 'green')),
   width INTEGER NOT NULL CHECK (width IN (2, 4, 8)),
   points_json TEXT NOT NULL,
+  point_count INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
