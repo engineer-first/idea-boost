@@ -125,6 +125,7 @@ import {
 } from "./auto-grouping";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
+import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   CompletedRoomStorage,
@@ -235,6 +236,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
   ...boardModeHandlers,
+  ...boardStrokeHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -1239,6 +1241,7 @@ export class RoomDO extends DurableObject {
         "sharing_state",
         "phase_rollback_checkpoints",
         "recipe_consultations",
+        "board_strokes",
       ]) {
         const exists = this.sql
           .exec(
@@ -2351,6 +2354,7 @@ export class RoomDO extends DurableObject {
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
       boardMode: getBoardMode(this.sql),
+      strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

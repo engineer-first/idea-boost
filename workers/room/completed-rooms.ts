@@ -359,6 +359,7 @@ export class CompletedRoomStorage {
       this.ctx.storage.transactionSync(() => {
         for (const table of [
           "notes",
+          "board_strokes",
           "members",
           "retained_outcome_participants",
           "groups",

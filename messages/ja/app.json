@@ -1438,7 +1438,9 @@
     "sharedNoteReadOnly": "共有付箋・閲覧のみ",
     "closeSharedNoteContent": "共有付箋の全文を閉じる",
     "noSharedNoteBody": "本文はありません",
-    "sharingFinished": "発表は終わりました"
+    "sharingFinished": "発表は終わりました",
+    "penTool": "ペン",
+    "penToolHint": "ペンで描く（P）"
   },
   "boardMapSize": {
     "ariaLabel": "2軸マップの広さ操作",
@@ -1747,6 +1749,22 @@
       "label": "付箋を書く",
       "placeholder": "付箋を書く",
       "submit": "板に出す"
+    },
+    "pen": {
+      "toolbar": "ペンの道具",
+      "colors": {
+        "black": "黒",
+        "red": "赤",
+        "blue": "青",
+        "green": "緑"
+      },
+      "widths": {
+        "2": "細い",
+        "4": "ふつう",
+        "8": "太い"
+      },
+      "eraser": "消しゴム",
+      "undo": "自分の線を取り消す"
     }
   }
 }

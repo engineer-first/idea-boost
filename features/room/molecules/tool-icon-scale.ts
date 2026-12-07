@@ -4,5 +4,7 @@
 export const TOOL_ICON_SCALE = {
   select: 1,
   hand: 0.86,
+  // ペンは斜めの細い絵で小さく見えるので、選択の矢印にそろえて少し大きくする。
+  pen: 1.05,
   history: 1.25,
 } as const;

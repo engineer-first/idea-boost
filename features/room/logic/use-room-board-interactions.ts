@@ -28,6 +28,7 @@ import {
 } from "./idea-value-feasibility-map";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
 import { useCanvasCamera } from "./use-canvas-camera";
+import type { CanvasTool } from "./use-canvas-selection";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
 import { useReleaseWait } from "./use-release-wait";
@@ -98,7 +99,7 @@ export type RoomBoardInteractions = {
   onCanvasPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onCanvasPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onCanvasPointerEnd: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onToolChange?: (tool: "select" | "hand") => void;
+  onToolChange?: (tool: CanvasTool) => void;
   onGestureBlockedChange?: (blocked: boolean) => void;
   hasPan?: () => boolean;
   cancelPan?: () => void;

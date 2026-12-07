@@ -116,6 +116,8 @@ export function applyServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "stroke:added":
+    case "stroke:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error": {

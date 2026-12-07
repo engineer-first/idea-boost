@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 // 入退出 toast（memberJoined / memberLeft）もここで出す — 両画面で同一の方針。
 import { useCallback, useRef, useState } from "react";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -26,6 +27,7 @@ import {
   applyAdvanceNoticeServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardModeServerMessage,
+  applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
@@ -74,6 +76,7 @@ export type UseRoomStateResult = {
   ideaMapSettings: IdeaMapSettings;
   skippedSteps: SkippedSteps;
   boardMode: BoardMode;
+  strokes: BoardStroke[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -117,6 +120,7 @@ export function useRoomState(options: {
   const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
   const [skippedSteps, setSkippedSteps] = useState<SkippedSteps>([]);
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
+  const [strokes, setStrokes] = useState<BoardStroke[]>([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -199,6 +203,7 @@ export function useRoomState(options: {
         applySkippedStepsServerMessage(current, message),
       );
       setBoardMode((current) => applyBoardModeServerMessage(current, message));
+      setStrokes((current) => applyBoardStrokeServerMessage(current, message));
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -240,6 +245,7 @@ export function useRoomState(options: {
     ideaMapSettings,
     skippedSteps,
     boardMode,
+    strokes,
     advanceNotice,
     applyMessage,
   };

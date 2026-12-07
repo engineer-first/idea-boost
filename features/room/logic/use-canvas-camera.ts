@@ -26,6 +26,7 @@ import {
   zoomAtScreenPoint,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
+import type { CanvasTool } from "./use-canvas-selection";
 
 type CanvasPan = {
   pointerId: number;
@@ -191,7 +192,7 @@ export function useCanvasCamera({
   const ideaMapSizeLevelRef = useRef(ideaMapSizeLevel);
   ideaMapSizeLevelRef.current = ideaMapSizeLevel;
   const spacePressedRef = useRef(false);
-  const toolRef = useRef<"select" | "hand">("select");
+  const toolRef = useRef<CanvasTool>("select");
   const gestureBlockedRef = useRef(false);
   const suppressClickRef = useRef(false);
 
@@ -1113,7 +1114,7 @@ export function useCanvasCamera({
     handlePointerEnd,
     handlePointerCancel: handlePointerEnd,
     handleWheel,
-    setInteractionTool: (tool: "select" | "hand") => {
+    setInteractionTool: (tool: CanvasTool) => {
       toolRef.current = tool;
     },
     setGestureBlocked: (blocked: boolean) => {

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect, useRef, useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { Toaster } from "@/components/ui/sonner";
+import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { Decision, TimerState } from "@/contracts/room-protocol";
 import {
@@ -2290,5 +2291,40 @@ export const FreeBoard: Story = {
     phase: { kind: "free" },
     notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
     timer: { status: "idle" },
+  },
+};
+
+// 付箋 1 を囲む赤い線と、付箋 5 へ向かう青い線。
+const FREE_BOARD_STROKES = [
+  buildStroke({
+    id: "stroke-1",
+    authorId: ME,
+    color: "red",
+    points: ellipsePoints(180, 135, 130, 100),
+  }),
+  buildStroke({
+    id: "stroke-2",
+    authorId: "22222222-2222-4222-8222-222222222222",
+    color: "blue",
+    width: 2,
+    points: [320, 140, 380, 180, 420, 230],
+  }),
+];
+
+// フリーボードでペンを選んだところ。書く欄の代わりにペンの道具が出る。線は付箋の上に描く。
+export const FreeBoardPen: Story = {
+  name: "フリーボード：ペン",
+  args: {
+    ...FreeBoard.args,
+    strokes: FREE_BOARD_STROKES,
+    onAddStroke: fn(),
+    onDeleteStroke: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "ペン" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeVisible();
   },
 };
