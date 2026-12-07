@@ -1,5 +1,6 @@
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { boxOf, overlaps } from "./geometry";
 import { sizes } from "./viewports";
 
 // フリーボードの付箋を書く欄は盤面の下の中央に浮かぶ。どの画面幅でも、左下の道具（拡大縮小・
@@ -17,17 +18,6 @@ afterEach(async () => {
   await page?.context().close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
-
 describe.each(
   sizes([390, 844], [640, 800], [768, 1024], [1024, 768], [1280, 800]),
 )("%i×%i", (width, height) => {
@@ -44,18 +34,14 @@ describe.each(
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--free-board&viewMode=story`,
     );
-    const composer = page.getByTestId("free-board-composer");
-    await composer.waitFor();
-    const box = await composer.boundingBox();
-    if (!box) throw new Error("書く欄が見えない");
+    const box = await boxOf(page.getByTestId("free-board-composer"));
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
     for (const id of ["canvas-zoom-hud", "canvas-zoom-controls"]) {
       const tools = page.getByTestId(id);
       if (!(await tools.isVisible())) continue;
-      const other = await tools.boundingBox();
-      if (other) expect(overlaps(box, other), id).toBe(false);
+      expect(overlaps(box, await boxOf(tools)), id).toBe(false);
     }
   });
 });
