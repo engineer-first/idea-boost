@@ -930,7 +930,11 @@ describe("ClientMessageSchema", () => {
     const noteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const operationId = "33333333-3333-4333-8333-333333333333";
     expect(
-      ClientMessageSchema.parse({ type: "note:duplicate", noteId, operationId }),
+      ClientMessageSchema.parse({
+        type: "note:duplicate",
+        noteId,
+        operationId,
+      }),
     ).toEqual({ type: "note:duplicate", noteId, operationId });
     for (const extra of [{ x: 10, y: 10 }, { authorId: USER_A }])
       expect(
