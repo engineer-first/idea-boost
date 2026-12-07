@@ -175,16 +175,20 @@
     border-color: transparent;
     border-radius: 9999px;
   }
-  .card[data-state="compact"] .trigger {
+  /* 開いた全体の流れは読める幅で出す。札の文字は開いても同じ位置・同じ形のまま。 */
+  .card[data-state="expanded"] {
+    width: min(306px, calc(100vw - 24px));
+  }
+  .trigger {
     padding-inline: 14px 12px;
   }
-  .card[data-state="compact"] .next,
-  .card[data-state="compact"] .phaseName,
-  .card[data-state="compact"] .separator {
+  .next,
+  .phaseName,
+  .separator {
     display: none;
   }
-  .card[data-state="compact"] .currentPhase,
-  .card[data-state="compact"] .currentStep {
+  .currentPhase,
+  .currentStep {
     font-size: 15px;
     font-weight: 700;
   }

@@ -19,7 +19,8 @@ afterAll(async () => {
   await browser.close();
 });
 
-test.each(widths(390, 1440))(
+// スマホ縦（640 未満）はマップの広さの操作を出さない（画面に合わせた広さのまま使う）。
+test.each(widths(640, 1440))(
   "%spxで共有範囲を説明し、通常pointerとkeyboardから操作できる",
   async (width) => {
     page = await browser.newPage({ viewport: { width, height: 844 } });
@@ -149,7 +150,7 @@ test.skipIf(!includeMobile).each([
     .toBe(true);
 });
 
-test.each(widths(390, 1440))(
+test.each(widths(640, 1440))(
   "%spxの参加者もマップを閲覧して広さを変更できる",
   async (width) => {
     page = await browser.newPage({ viewport: { width, height: 844 } });
