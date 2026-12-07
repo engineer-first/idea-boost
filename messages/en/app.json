@@ -1689,15 +1689,23 @@
     "unnamedGroup": "Group with “{sample}”",
     "moveToGroupHint": "Moves the note next to the group you choose. You can also drag it.",
     "movedToGroup": "Moved to “{name}”",
-    "moveToGroupFailed": "There is no free space nearby. Drag the note to move it.",
-    "noteListOpen": "Choose a note from the list",
-    "noteListLabel": "Choose a note",
-    "noteListHint": "After choosing, tap where you want it on the map."
+    "moveToGroupFailed": "There is no free space nearby. Drag the note to move it."
   },
   "boardHint": {
     "open": "Hints and how to proceed",
     "title": "Hint",
     "guide": "See how to proceed",
     "empty": "If you get stuck, check how to proceed."
+  },
+  "mapCardDeck": {
+    "label": "Cards to place on the 2-axis map",
+    "roleDescription": "Movable card",
+    "count": "Card {current} of {total}",
+    "card": "Card: {content}",
+    "axes": "↑ Higher value   → Easier",
+    "keyboard": "Use the arrow keys to move the shadow on the board, then press Enter to place it.",
+    "later": "Later",
+    "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later.",
+    "hintDismiss": "Got it"
   }
 }

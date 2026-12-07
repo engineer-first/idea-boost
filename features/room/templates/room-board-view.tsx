@@ -91,9 +91,9 @@ import {
 } from "../molecules/auto-group-button";
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
+import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
-import { MapNoteListButton } from "../molecules/map-note-list-sheet";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
@@ -1278,30 +1278,48 @@ export function RoomBoardView({
         }
       />
     ) : null;
-  // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに選べるよう、一覧から選べる（E1）。
-  const mapNoteListControl =
+  // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに、下のカードで 1 枚ずつ大きく読み、
+  // 指で動かして置く（案 B）。マップの付箋を選んで置き先のシートや直すカードを開いている間は出さない。
+  const mapCardDeckNotes =
     usesPhoneMapPlacement &&
     isPhaseStep(phase, 3, 3) &&
-    permissions.canMoveNote ? (
-      <MapNoteListButton
-        notes={confirmedNotes.filter(
-          (note) => note.visibility === "shared" && !note.excluded,
-        )}
-        onSelect={setSelectedNoteId}
+    permissions.canMoveNote &&
+    selectedNoteSheet === null &&
+    editCardNote === null
+      ? confirmedNotes
+          .filter((note) => note.visibility === "shared" && !note.excluded)
+          .map((note) => ({
+            id: note.id,
+            color: note.color,
+            content: draftValue?.(note.id) ?? note.content,
+            feasibility: note.x,
+            value: note.y,
+          }))
+      : [];
+  const mapCardDeck =
+    mapCardDeckNotes.length > 0 ? (
+      <IdeaMapCardDeck
+        notes={mapCardDeckNotes}
+        getPlaneRect={() =>
+          interactions.ideaMapPlaneRef.current?.getBoundingClientRect() ?? null
+        }
+        onPlace={(noteId, clientX, clientY) =>
+          interactions.onNotePlaceOnMap?.(noteId, clientX, clientY) ?? false
+        }
+        disabled={isDisconnected || boardInteractionBlocked}
+        footer={restartWritingControl}
       />
     ) : null;
   const progressBarControls =
-    restartWritingControl !== null ||
-    autoGroupControl !== null ||
-    mapNoteListControl !== null ? (
+    mapCardDeck ??
+    (restartWritingControl !== null || autoGroupControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
-        {mapNoteListControl}
         {restartWritingControl}
         {autoGroupControl}
       </div>
-    ) : null;
+    ) : null);
   const showPhaseLoopHud =
     !isIdeaMapWorkspaceStep || progressBarControls !== null;
 

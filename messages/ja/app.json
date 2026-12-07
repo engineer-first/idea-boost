@@ -1455,15 +1455,23 @@
     "unnamedGroup": "「{sample}」のグループ",
     "moveToGroupHint": "選んだグループの隣へ動かします。指で引いても動かせます。",
     "movedToGroup": "「{name}」へ動かしました",
-    "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。",
-    "noteListOpen": "付箋を一覧から選ぶ",
-    "noteListLabel": "付箋を選ぶ",
-    "noteListHint": "選ぶと、マップの置きたい所をタップして動かせます。"
+    "moveToGroupFailed": "近くに置ける所がありません。指で引いて動かしてください。"
   },
   "boardHint": {
     "open": "ヒントと進め方",
     "title": "ヒント",
     "guide": "進め方を見る",
     "empty": "困ったら、進め方を見てみよう。"
+  },
+  "mapCardDeck": {
+    "label": "2軸マップに置くカード",
+    "roleDescription": "動かせるカード",
+    "count": "{current} / {total} 枚目",
+    "card": "カード：{content}",
+    "axes": "↑ 価値が高い　→ しやすい",
+    "keyboard": "矢印キーで盤面の影を動かし、Enter で置きます。",
+    "later": "あとで",
+    "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。",
+    "hintDismiss": "わかった"
   }
 }
