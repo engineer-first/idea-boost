@@ -59,6 +59,12 @@ export function installProbe(countRenders) {
       if (countRenders) countRendered(root.current);
     },
   };
+  // 開いてから付箋が出るまでの長いタスク（開く速さを測る）。
+  state.loadLongTasks = [];
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries())
+      state.loadLongTasks.push({ at: entry.startTime, ms: entry.duration });
+  }).observe({ type: "longtask", buffered: true });
   new PerformanceObserver((list) => {
     if (!state.recording) return;
     for (const entry of list.getEntries()) state.longTasks.push(entry.duration);
@@ -119,11 +125,6 @@ export function stopRecording() {
     renders: state.renders,
     byName: state.byName,
   };
-}
-
-/** 付箋カードの数（盤面が描き終わったかを見る）。 */
-export function noteCardCount() {
-  return document.querySelectorAll("[data-testid='note-card']").length;
 }
 
 /**
@@ -187,7 +188,43 @@ export function backgroundPoint() {
     for (let column = 1; column < 10; column += 1) {
       const x = box.left + (box.width * column) / 10;
       const y = box.top + (box.height * row) / 20;
-      if (document.elementFromPoint(x, y) === background) return { x, y };
+      // フリーボードは盤面の背景の上に、付箋を並べる空の層（board-canvas）が重なる。
+      const hit = document.elementFromPoint(x, y);
+      if (
+        hit === background ||
+        hit?.getAttribute("data-testid") === "board-canvas"
+      )
+        return { x, y };
     }
   return null;
+}
+
+/**
+ * 付箋が count 枚描かれるまでの時間（ページを開き始めてから）と、その間の長いタスク。
+ * @param {number} count
+ */
+export function openedMetrics(count) {
+  const cards = document.querySelectorAll("[data-testid='note-card']").length;
+  const now = performance.now();
+  const tasks = window.__ibProbe.loadLongTasks.filter((task) => task.at < now);
+  return {
+    ready: cards >= count,
+    openMs: Math.round(now),
+    longTasks: tasks.length,
+    longTaskMs: Math.round(tasks.reduce((sum, task) => sum + task.ms, 0)),
+  };
+}
+
+/** 工程を 1 つ進めた通知を、本人の接続へ流す（ステップの切り替えの重さを測る）。 */
+export function advanceStep(next) {
+  window.__ibPerf.serverMessage({
+    type: "phase:updated",
+    phase: next,
+    phaseRevision: 1,
+  });
+}
+
+/** 付箋カードが n 枚以上描かれたか（開き終わったかを見る）。 */
+export function cardsAtLeast(n) {
+  return document.querySelectorAll("[data-testid='note-card']").length >= n;
 }

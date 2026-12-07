@@ -17,9 +17,11 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CDPSession, chromium, type Page } from "playwright";
 import {
+  advanceStep,
   backgroundPoint,
+  cardsAtLeast,
   installProbe,
-  noteCardCount,
+  openedMetrics,
   startPeerMoves,
   startRecording,
   stopPeerMoves,
@@ -35,6 +37,8 @@ const cpuRates = (process.env.PERF_BOARD_CPU ?? "1,4").split(",").map(Number);
 const onlyScenarios =
   process.env.PERF_BOARD_SCENARIOS?.split(",").filter(Boolean);
 const STORY_ID = "room-perf-board--notes-20";
+// PERF_BOARD_PHASE=1-4 のように測るステップを選ぶ（"free" はフリーボード）。既定は 1-3（整理）。
+const PHASE_KEY = process.env.PERF_BOARD_PHASE ?? "1-3";
 // PERF_BOARD_VIEWPORT=390x844 でスマホ縦の幅（タッチ・高密度の画面）で測る。
 const [viewportWidth, viewportHeight] = (
   process.env.PERF_BOARD_VIEWPORT ?? "1440x900"
@@ -128,6 +132,7 @@ async function mainThreadTimes(cdp: CDPSession) {
 type ProfileNode = {
   id: number;
   callFrame: { functionName: string; url: string; lineNumber: number };
+  children?: number[];
 };
 
 // PERF_BOARD_PROFILE=1 のとき、操作の間に CPU を使った関数（自分の時間）の上位を出す。
@@ -148,6 +153,35 @@ function printProfile({
   const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
   for (const [key, micros] of top)
     process.stderr.write(`    ${(micros / 1000).toFixed(1)}ms ${key}\n`);
+  // レイアウトを強いる呼び出し（getBoundingClientRect）を、どの関数が呼んだかで分ける。
+  const parent = new Map<number, number>();
+  for (const node of profile.nodes)
+    for (const child of node.children ?? []) parent.set(child, node.id);
+  const callers = new Map<string, number>();
+  (profile.samples ?? []).forEach((id, index) => {
+    if (byId.get(id)?.callFrame.functionName !== "getBoundingClientRect")
+      return;
+    const chain: string[] = [];
+    for (
+      let at = parent.get(id);
+      at !== undefined && chain.length < 3;
+      at = parent.get(at)
+    ) {
+      const frame = byId.get(at)?.callFrame;
+      if (frame) chain.push(frame.functionName || "(anonymous)");
+    }
+    const key = chain.join(" < ");
+    callers.set(
+      key,
+      (callers.get(key) ?? 0) + (profile.timeDeltas?.[index] ?? 0),
+    );
+  });
+  for (const [key, micros] of [...callers.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8))
+    process.stderr.write(
+      `    getBoundingClientRect ${(micros / 1000).toFixed(1)}ms ← ${key}\n`,
+    );
 }
 
 async function record(
@@ -205,6 +239,14 @@ async function center(page: Page): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+async function warmUp(page: Page) {
+  const point = await page.evaluate(backgroundPoint);
+  if (!point) return;
+  if (MOBILE) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(300);
+}
+
 // スマホ縦では手のひらツールが無く、背景を 1 本指でなぞってパンする。
 async function touchPan(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -227,6 +269,27 @@ async function touchPan(page: Page) {
   }
   await touch("touchEnd", x, y);
   await cdp.detach();
+}
+
+// 次のステップ（同じフェーズの次。最後なら次のフェーズの 1）。
+function nextStep(phaseKey: string) {
+  const [phase, step] = phaseKey.split("-").map(Number);
+  const last = { 1: 5, 2: 4, 3: 5 }[phase] ?? 5;
+  return step < last
+    ? { kind: "step", phase, step: step + 1 }
+    : { kind: "step", phase: Math.min(phase + 1, 3), step: 1 };
+}
+
+// ステップやボードの種類で使えない場面を外す。
+async function applies(page: Page, scenario: string): Promise<boolean> {
+  if (scenario === "pen-draw")
+    return (await page.getByRole("button", { name: "ペン" }).count()) > 0;
+  if (scenario === "step-switch") return PHASE_KEY !== "free";
+  if (scenario === "pan-drag" && !MOBILE)
+    return (
+      (await page.getByRole("button", { name: "手のひらツール" }).count()) > 0
+    );
+  return true;
 }
 
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
@@ -290,11 +353,29 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
     await scenarios["pan-wheel"](page);
     await page.evaluate(stopPeerMoves);
   },
+  // フリーボードのペンで 1 本線を描く。
+  "pen-draw": async (page) => {
+    // ペンを選ぶと描く層が盤面を覆うので、描き始める点は先に選ぶ。
+    const point = await page.evaluate(backgroundPoint);
+    if (!point) throw new Error("盤面の背景が見える点が見つかりません。");
+    await page.getByRole("button", { name: "ペン" }).first().click();
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 60; i += 1)
+      await page.mouse.move(point.x + i * 4, point.y + Math.sin(i / 5) * 40);
+    await page.mouse.up();
+    await page.getByRole("button", { name: "ペン" }).first().click();
+  },
   // ほかの参加者がカーソルだけを動かしている間に、本人がパンする。
   "peer-cursor-while-pan": async (page) => {
     await page.evaluate(startPeerMoves, "cursor");
     await scenarios["pan-wheel"](page);
     await page.evaluate(stopPeerMoves);
+  },
+  // 次のステップへ進んだ通知を受けて、画面が切り替わるまで（最後に測る。元へは戻さない）。
+  "step-switch": async (page) => {
+    await page.evaluate(advanceStep, nextStep(PHASE_KEY));
+    await page.waitForTimeout(1000);
   },
 };
 
@@ -311,25 +392,29 @@ async function measure(
       ...(MOBILE ? { deviceScaleFactor: 3, hasTouch: true } : {}),
     });
     await page.addInitScript(installProbe, countRenders);
-    await page.goto(
-      `${baseUrl}/iframe.html?id=${STORY_ID}&viewMode=story&args=noteCount:${count}`,
-    );
-    const deadline = Date.now() + 60_000;
-    while ((await page.evaluate(noteCardCount)) < count) {
-      if (Date.now() > deadline)
-        throw new Error(`付箋 ${count} 枚が描かれませんでした。`);
-      await page.waitForTimeout(200);
-    }
-    await page.waitForTimeout(1000);
+    // 開く速さも同じ CPU の遅さで測るため、開く前から遅くする。
     const cdp: CDPSession = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+    await page.goto(
+      `${baseUrl}/iframe.html?id=${STORY_ID}&viewMode=story&args=noteCount:${count};phaseKey:${PHASE_KEY}`,
+    );
+    await page.waitForFunction(cardsAtLeast, count, {
+      polling: "raf",
+      timeout: 60_000,
+    });
+    const opened = await page.evaluate(openedMetrics, count);
+    await page.waitForTimeout(1000);
+    // 最初の操作で効果音の準備（AudioContext の作成）が 1 回だけ走る。ヘッドレスでは音の出力が
+    // 擬似のため約 60〜90ms かかる（実際の Chrome では数 ms）ので、計測の前に 1 回触っておく。
+    await warmUp(page);
     await cdp.send("Performance.enable");
     const results: Record<string, Metrics> = {};
     for (const [name, run] of Object.entries(scenarios)) {
       if (onlyScenarios && !onlyScenarios.includes(name)) continue;
+      if (!(await applies(page, name))) continue;
       results[name] = await record(page, cdp, () => run(page));
     }
-    return results;
+    return { results, opened };
   } finally {
     await browser.close();
   }
@@ -359,8 +444,23 @@ async function main() {
     for (const count of counts) {
       for (const cpu of cpuRates) {
         // 描画回数を数える走査は重いので、時間を測る回とは分けて数える。
-        const timing = await measure(url, count, cpu, false);
-        const renders = await measure(url, count, cpu, true);
+        const { results: timing, opened } = await measure(
+          url,
+          count,
+          cpu,
+          false,
+        );
+        const { results: renders } = await measure(url, count, cpu, true);
+        report.push({
+          notes: count,
+          cpu: `${cpu}x`,
+          scenario: "open",
+          ...opened,
+        });
+        process.stderr.write(
+          `${String(count).padStart(3)}枚 CPU${cpu}x ${"open".padEnd(20)} ` +
+            `付箋が出るまで ${opened.openMs}ms longtask ${opened.longTasks}(${opened.longTaskMs}ms)\n`,
+        );
         for (const [scenario, metrics] of Object.entries(timing)) {
           const row = {
             notes: count,

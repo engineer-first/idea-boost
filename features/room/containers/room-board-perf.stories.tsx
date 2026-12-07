@@ -4,6 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect, useMemo } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import type { RoomPhase } from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
@@ -17,7 +18,12 @@ import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { RoomBoard } from "./room-board";
 
 const COLORS = ["yellow", "blue", "pink", "green"] as const;
-const PERF_PHASE = buildPhaseStep(3);
+// 測るステップ（"1-3" のような番号）か "free"（フリーボード）。既定は 1-3（整理）。
+function perfPhase(phaseKey: string): RoomPhase {
+  if (phaseKey === "free") return { kind: "free" };
+  const [phase, step] = phaseKey.split("-").map(Number);
+  return buildPhaseStep(step, phase as 1 | 2 | 3);
+}
 
 function perfNoteId(index: number): string {
   return `eeeeeeee-eeee-4eee-8eee-${String(index).padStart(12, "0")}`;
@@ -38,14 +44,16 @@ function buildPerfNotes(count: number) {
   );
 }
 
-type PerfBoardProps = { noteCount: number };
+type PerfBoardProps = { noteCount: number; phaseKey: string };
 
-function PerfBoard({ noteCount }: PerfBoardProps) {
+function PerfBoard({ noteCount, phaseKey }: PerfBoardProps) {
   const notes = useMemo(() => buildPerfNotes(noteCount), [noteCount]);
+  const phase = useMemo(() => perfPhase(phaseKey), [phaseKey]);
   const server = useMemo(
     () =>
       createRoomConnectionPreview("success", {
-        phase: PERF_PHASE,
+        phase,
+        boardMode: phase.kind === "free" ? "free" : undefined,
         currentUserId: PREVIEW_SELF,
         members: ACTIVE_PREVIEW_MEMBERS,
         notes,
@@ -57,7 +65,7 @@ function PerfBoard({ noteCount }: PerfBoardProps) {
         },
         moveProtocolVersion: 1,
       }),
-    [notes],
+    [notes, phase],
   );
   // 本人の接続から送った種類を数え、計測の操作が実際に届いたかを確かめられるようにする。
   const sent = useMemo(() => [] as string[], []);
@@ -101,7 +109,7 @@ function PerfBoard({ noteCount }: PerfBoardProps) {
         inviteCode="ABC234"
         inviteUrl="https://example.test/invite/ABC234"
         currentUserId={PREVIEW_SELF}
-        initialPhase={PERF_PHASE}
+        initialPhase={phase}
         initialMembers={ACTIVE_PREVIEW_MEMBERS}
         webSocketFactory={factory}
         saveDisplayNameAction={server.saveDisplayName}
@@ -116,7 +124,7 @@ const meta = {
   title: "Room/Perf/Board",
   component: PerfBoard,
   parameters: { layout: "fullscreen", activeRoomConnection: true },
-  args: { noteCount: 20 },
+  args: { noteCount: 20, phaseKey: "1-3" },
   decorators: [
     (Story) => {
       for (const phaseKey of ["1-1", "1-2", "1-3", "1-4", "1-5"]) {
