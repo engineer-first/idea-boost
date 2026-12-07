@@ -5264,6 +5264,103 @@ describe("フリーボード", () => {
     ]);
   });
 
+  describe("スマホ縦", () => {
+    const original = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes("width < 640px"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => {
+      window.matchMedia = original;
+    });
+
+    it("ペンを選んで描け、もう一度押すとやめる。「…」から使う道具を開ける", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      const pen = screen.getByRole("button", { name: "ペン" });
+      fireEvent.click(pen);
+      expect(pen).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("toolbar", { name: "ペンの道具" })).toBeVisible();
+      const surface = screen.getByTestId("pen-surface");
+      surface.getBoundingClientRect = () => new DOMRect(0, 0, 390, 700);
+      fireEvent.pointerDown(surface, {
+        pointerId: 1,
+        button: 0,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.pointerMove(surface, {
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 160,
+        clientY: 150,
+      });
+      fireEvent.pointerUp(surface, {
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 160,
+        clientY: 150,
+      });
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "stroke:add"),
+      ).toHaveLength(1);
+      fireEvent.click(pen);
+      expect(pen).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
+      expect(screen.getByRole("checkbox", { name: "ペン" })).toBeChecked();
+    });
+
+    it("付箋をタップすると選んだ付箋の操作が出て、「付箋を足して選ぶ」で 2 枚目も選び、横に並べられる", () => {
+      const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+      const { socket } = connectWithSnapshot(
+        [
+          protocolNote({ x: 700, y: 500 }),
+          protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+        ],
+        { phase: { kind: "free" }, timer: { status: "idle" } },
+      );
+      const tap = (index: number) => {
+        const surface = within(
+          screen.getAllByTestId("note-card")[index],
+        ).getByRole("button", { name: "付箋" });
+        const point = {
+          pointerId: 1,
+          pointerType: "touch",
+          clientX: 10,
+          clientY: 10,
+        };
+        fireEvent.pointerDown(surface, point);
+        fireEvent.pointerUp(surface, point);
+      };
+      tap(0);
+      const actions = () => screen.getByRole("toolbar", { name: "選んだ付箋" });
+      fireEvent.click(
+        within(actions()).getByRole("button", { name: "付箋を足して選ぶ" }),
+      );
+      tap(1);
+      fireEvent.click(
+        within(actions()).getByRole("button", { name: "横に並べる" }),
+      );
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "note:move"),
+      ).toEqual([
+        { type: "note:move", noteId: other, x: 300, y: 500 },
+        { type: "note:move", noteId: NOTE_ID, x: 300 + 224, y: 500 },
+      ]);
+    });
+  });
+
   it("選んだ付箋の操作は、ペンを使っている間は出さず、つながっていない間は押せない", () => {
     const { socket } = connectWithSnapshot([protocolNote({ x: 700, y: 500 })], {
       phase: { kind: "free" },

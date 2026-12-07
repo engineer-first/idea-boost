@@ -32,8 +32,10 @@ export type CanvasZoomControlsProps = {
   interactionTool?: CanvasTool;
   onToolChange?: (tool: CanvasTool) => void;
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
-  // スマホ縦は 1 本指を盤面の移動に使うので道具の切り替えごと出さず、線は見るだけにする。
   showPenTool?: boolean;
+  // スマホ縦のフリーボード。1 本指は盤面の移動に使うので選択・手のひらは出さず、
+  // 押すたびに入る・やめるペンと「…」だけを出す。
+  compactTools?: boolean;
   // 道具の列の最後の「…」。受け取ったクラスで、ほかの道具と同じ大きさのボタンにする。
   moreTools?: (buttonClassName: string) => ReactNode;
   toolDisabled?: boolean;
@@ -51,6 +53,7 @@ export function CanvasZoomControls({
   interactionTool = "select",
   onToolChange,
   showPenTool = false,
+  compactTools = false,
   moreTools,
   toolDisabled = false,
   zoom,
@@ -62,7 +65,15 @@ export function CanvasZoomControls({
   const t = useTranslations("app.boardCanvas");
   // スマホ縦は視野と移動の操作を指（1 本指で動かす・ピンチ）に任せ、共有中のリアクションだけを残す。
   const reactions = reactionControls?.(toolDisabled);
-  if (!showNavigationControls && !moveHistory && reactions == null) return null;
+  const showsCompactTools =
+    compactTools && !showNavigationControls && onToolChange !== undefined;
+  if (
+    !showNavigationControls &&
+    !moveHistory &&
+    reactions == null &&
+    !showsCompactTools
+  )
+    return null;
   const showsToolSwitch = showNavigationControls && onToolChange !== undefined;
   const hasStepTools = moveHistory !== undefined || reactions != null;
   // 道具の列とズームの列はどちらも 44px 角のボタンにそろえる（#1681）。
@@ -78,6 +89,35 @@ export function CanvasZoomControls({
         className="pointer-events-none flex flex-col items-start gap-2 max-[639px]:flex-row max-[639px]:flex-wrap max-[639px]:items-end max-[639px]:gap-1.5"
         data-testid="canvas-zoom-controls"
       >
+        {showsCompactTools ? (
+          <fieldset
+            className="board-hud pointer-events-auto relative flex items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
+            data-testid="canvas-tool-bar"
+            data-board-fit-side="left"
+            aria-label={t("toolsLabel")}
+          >
+            {showPenTool ? (
+              <Button
+                type="button"
+                variant={interactionTool === "pen" ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label={t("penTool")}
+                className={toolButton}
+                aria-pressed={interactionTool === "pen"}
+                disabled={toolDisabled}
+                onClick={() =>
+                  onToolChange?.(interactionTool === "pen" ? "select" : "pen")
+                }
+              >
+                <Pencil
+                  aria-hidden="true"
+                  style={{ scale: TOOL_ICON_SCALE.pen }}
+                />
+              </Button>
+            ) : null}
+            {moreTools?.(toolButton)}
+          </fieldset>
+        ) : null}
         {showsToolSwitch || hasStepTools ? (
           <fieldset
             className="board-hud pointer-events-auto relative flex flex-col items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool max-[639px]:flex-row"
