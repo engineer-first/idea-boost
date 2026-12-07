@@ -134,11 +134,19 @@ describe.skipIf(!includeMobile).each([
           const label = target.getAttribute("aria-label") ?? "";
           if (label === skip) continue;
           const r = target.getBoundingClientRect();
-          const x = r.x + r.width / 2;
-          const y = r.y + Math.min(r.height / 2, 40);
-          if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
-          if (document.elementFromPoint(x, y) === target)
-            return { x, y, label };
+          // 上の段に上半分が隠れた付箋も、見えている所を押せば選べる。
+          for (const [fx, fy] of [
+            [0.5, 0.3],
+            [0.5, 0.6],
+            [0.5, 0.85],
+            [0.2, 0.85],
+          ]) {
+            const x = r.x + r.width * fx;
+            const y = r.y + r.height * fy;
+            if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+            if (document.elementFromPoint(x, y) === target)
+              return { x, y, label };
+          }
         }
         return null;
       }, skip);

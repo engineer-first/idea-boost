@@ -129,6 +129,8 @@ it.each(sizes([1280, 800], [1024, 768], [768, 1024], [640, 900]))(
     try {
       const page = await browser.newPage({ viewport: { width, height } });
       await open(page, "room-roomboardview--guide-phase-2-step-4");
+      // 決定のステップは、入口のボタンで決定するモードに入ってから選ぶ。
+      await page.getByRole("button", { name: /^決定する.+を選ぶ$/ }).click();
       await page.getByRole("button", { name: "手のひらツール" }).click();
       const hint = await visibleBox(
         page.getByRole("status").filter({ hasText: "「選択」に戻して" }),
