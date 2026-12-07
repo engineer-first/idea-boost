@@ -86,9 +86,11 @@ import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   NextStepButton,
   type NextStepWaiting,
+  nextStepWaitingLabel,
 } from "../molecules/next-step-button";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
 import { PhaseStepTrail } from "../molecules/phase-step-trail";
+import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
@@ -228,6 +230,7 @@ export function RoomBoardHeader({
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
+  const locationMessages = useTranslations("app.boardLocation");
   const contextMessages = useTranslations("app.boardContext");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
@@ -1130,7 +1133,7 @@ export function RoomBoardHeader({
             ) : null}
             {showsFinalCompletion && !isWideBoard
               ? finalCompletionControl("label")
-              : showsNextStep && !isWideBoard
+              : showsNextStep && !isWideBoard && !isPhoneBoard
                 ? nextStepButton("label")
                 : null}
 
@@ -1427,6 +1430,25 @@ export function RoomBoardHeader({
           ) : null}
         </div>
       </div>
+      {/* スマホ縦は右上のボタンの代わりに、画面の下端のつまみを引き上げて進む（案 B）。 */}
+      {isPhoneBoard &&
+      phase.kind === "step" &&
+      showsNextStep &&
+      !showsFinalCompletion ? (
+        <PullToAdvance
+          key={`${phase.phase}-${phase.step}:${phaseRevision}`}
+          nextLabel={(locationMessages as (key: string) => string)(
+            `nextLabels.${phase.phase}-${phase.step}`,
+          )}
+          disabled={nextStepDisabled}
+          waitingLabel={nextStepWaitingLabel(
+            nextStepWaiting,
+            nextPhaseMessages as (key: string) => string,
+          )}
+          emphasized={nextStepEmphasized}
+          onAdvance={onNextPhase}
+        />
+      ) : null}
     </TooltipProvider>
   );
 }

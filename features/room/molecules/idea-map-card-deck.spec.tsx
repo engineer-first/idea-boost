@@ -308,7 +308,7 @@ describe("IdeaMapCardDeck", () => {
   });
 
   describe("指の動きの案内", () => {
-    it("初めてのときだけ案内を出し、「わかった」で閉じると次からは出さない", () => {
+    it("初めてのときだけ案内を出し、カードに触れると閉じて次からは出さない", () => {
       window.localStorage.clear();
       const { unmount } = render(
         <IdeaMapCardDeck
@@ -320,7 +320,16 @@ describe("IdeaMapCardDeck", () => {
       expect(screen.getByRole("note")).toHaveTextContent(
         "離すとそこに置けます",
       );
-      fireEvent.click(screen.getByRole("button", { name: "わかった" }));
+      // 案内はカードに重なるが、指はカードへ通り、触れると閉じる（別の閉じるボタンは置かない）。
+      expect(
+        screen.queryByRole("button", { name: "わかった" }),
+      ).not.toBeInTheDocument();
+      fireEvent.pointerDown(screen.getByTestId("idea-map-card"), {
+        pointerId: 1,
+        button: 0,
+        clientX: 200,
+        clientY: 700,
+      });
       expect(screen.queryByRole("note")).not.toBeInTheDocument();
       unmount();
       render(

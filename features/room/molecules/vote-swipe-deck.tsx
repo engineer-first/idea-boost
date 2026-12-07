@@ -153,6 +153,8 @@ export function VoteSwipeDeck({
     if (disabled || event.button !== 0) return;
     if (dragRef.current && dragRef.current.pointerId !== event.pointerId)
       return;
+    // カードに触れたら、重ねていた初めての案内は閉じる（案内に閉じるボタンは置かない）。
+    hint.dismiss();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -241,7 +243,7 @@ export function VoteSwipeDeck({
             role="note"
             // 案内はカードに重ねて出し、操作の箱の高さを変えない（盤面の全体表示がずれないように）。
             // 重ねても指の動きはカードへ通す。
-            className="pointer-events-none absolute inset-y-0 left-1/2 z-10 flex w-[min(18rem,100%)] -translate-x-1/2 flex-col justify-center gap-1 rounded-note bg-muted/95 px-3 py-2 text-sm"
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-10 flex [@media(max-height:560px)]:hidden w-[min(18rem,100%)] -translate-x-1/2 flex-col justify-center gap-1 rounded-note bg-muted/95 px-3 py-2 text-sm"
           >
             <p>
               {t("hint", {
@@ -249,15 +251,6 @@ export function VoteSwipeDeck({
                 subjective: labels.subjective,
               })}
             </p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="pointer-events-auto h-8 self-end"
-              onClick={hint.dismiss}
-            >
-              {t("hintDismiss")}
-            </Button>
           </div>
         ) : null}
         <button
@@ -270,7 +263,7 @@ export function VoteSwipeDeck({
           aria-describedby={instructionsId}
           aria-disabled={disabled || undefined}
           data-testid="vote-swipe-card"
-          className="relative mx-auto block h-28 w-[min(18rem,100%)] overflow-hidden cursor-grab touch-none rounded-note px-4 py-3 text-left text-base leading-snug break-words shadow-tool outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          className="relative mx-auto block h-24 w-[min(18rem,100%)] overflow-hidden [@media(max-height:560px)]:h-10 [@media(max-height:560px)]:py-2 [@media(max-height:560px)]:text-sm cursor-grab touch-none rounded-note px-4 py-3 text-left text-base leading-snug break-words shadow-tool outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
           style={{
             backgroundColor: style.backgroundColor,
             color: style.foregroundColor,
@@ -282,7 +275,7 @@ export function VoteSwipeDeck({
           onPointerCancel={(event) => finishDrag(event, true)}
           onKeyDown={handleKeyDown}
         >
-          <span className="line-clamp-4">
+          <span className="line-clamp-3 [@media(max-height:560px)]:line-clamp-1">
             {current.content || canvas("noContent")}
           </span>
           {pendingLabel !== null ? (
@@ -303,7 +296,7 @@ export function VoteSwipeDeck({
         })}
       </p>
       {/* 何枚目かと貼ったシールの段。シールが無いときも高さを変えず、盤面の全体表示をずらさない。 */}
-      <div className="mt-1 flex h-9 items-center justify-between gap-2">
+      <div className="mt-1 flex h-9 items-center justify-between gap-2 [@media(max-height:560px)]:h-7">
         <p className="shrink-0 text-sm font-bold text-muted-foreground tabular-nums">
           {t("count", { current: position, total: ids.length })}
         </p>

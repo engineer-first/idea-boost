@@ -184,11 +184,19 @@ describe("VoteSwipeDeck", () => {
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
-  it("初めてのときだけ指の動きの案内を出し、1 回はらうと次からは出さない", () => {
+  it("初めてのときだけ指の動きの案内を出し、カードに触れると次からは出さない", () => {
     window.localStorage.clear();
     const { card } = setup();
     expect(screen.getByRole("note")).toHaveTextContent("右へはらうと");
-    swipe(card, 0, 120);
+    expect(
+      screen.queryByRole("button", { name: "わかった" }),
+    ).not.toBeInTheDocument();
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
     expect(
       window.localStorage.getItem(gestureHintStorageKey("vote-swipe")),

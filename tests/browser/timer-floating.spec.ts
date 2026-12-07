@@ -410,13 +410,21 @@ test.each(widths(1280, 900, 640, 390))(
       await controls.waitFor();
       expect(await page.getByTestId("timer-floating").count()).toBe(0);
       // 次へは、広い画面では中央のステップの部品の矢印に置く（#1680）。
-      const nextArea =
-        width >= 900 ? page.getByTestId("board-step-bar") : controls;
-      for (const [area, name] of [
-        [progress, "個人に戻って書き足す"],
-        [nextArea, "次のステップへ"],
-      ] as const) {
-        const b = area.getByRole("button", { name, exact: true });
+      // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
+      const next =
+        width < 640
+          ? page.getByRole("button", { name: /^次のステップへ（/ })
+          : (width >= 900
+              ? page.getByTestId("board-step-bar")
+              : controls
+            ).getByRole("button", { name: "次のステップへ", exact: true });
+      for (const b of [
+        progress.getByRole("button", {
+          name: "個人に戻って書き足す",
+          exact: true,
+        }),
+        next,
+      ]) {
         expect(await b.isVisible()).toBe(true);
         const r = await b.boundingBox();
         expect(r?.height).toBeGreaterThanOrEqual(40);

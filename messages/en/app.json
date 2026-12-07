@@ -1772,8 +1772,7 @@
     "axes": "↑ Higher value   → Easier",
     "keyboard": "Use the arrow keys to move the shadow on the board, then press Enter to place it.",
     "later": "Later",
-    "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later.",
-    "hintDismiss": "Got it"
+    "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."
   },
   "voteSwipeDeck": {
     "label": "Cards to vote on",
@@ -1786,7 +1785,16 @@
     "later": "Later",
     "own": "Your stickers",
     "remove": "Remove one “{sticker}”",
-    "hint": "Swipe the card right to add “{objective}” or up to add “{subjective}”. Swipe down to leave it for later.",
-    "hintDismiss": "Got it"
+    "hint": "Swipe the card right to add “{objective}” or up to add “{subjective}”. Swipe down to leave it for later."
+  },
+  "pullToAdvance": {
+    "label": "Pull up for {next}",
+    "release": "Release for {next}",
+    "name": "Next step ({next})",
+    "confirmTitle": "Move on to {next}?",
+    "confirmDescription": "Everyone will see a 5-second notice before the room moves on.",
+    "confirm": "Move on",
+    "cancel": "Cancel",
+    "hint": "↑ Pull up, or tap to confirm"
   }
 }

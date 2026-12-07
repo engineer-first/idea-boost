@@ -153,6 +153,8 @@ export function IdeaMapCardDeck({
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (disabled || event.button !== 0 || dragRef.current) return;
+    // カードに触れたら、重ねていた初めての案内は閉じる（案内に閉じるボタンは置かない）。
+    hint.dismiss();
     const start = startPoint();
     if (!start) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -251,64 +253,60 @@ export function IdeaMapCardDeck({
   return (
     <section
       aria-label={t("label")}
-      className="pointer-events-auto w-full max-w-[26rem] rounded-2xl bg-background p-3 shadow-tool"
+      className="pointer-events-auto w-full max-w-[26rem] rounded-2xl bg-background px-3 py-2 shadow-tool"
       data-testid="idea-map-card-deck"
     >
-      <p className="mb-2 text-center text-sm font-bold text-muted-foreground tabular-nums">
-        {t("count", { current: position, total: ids.length })}
-      </p>
-      {hint.visible ? (
-        <div
-          role="note"
-          className="mb-2 flex items-start gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
-        >
-          <p className="min-w-0 flex-1">{t("hint")}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 shrink-0"
-            onClick={hint.dismiss}
+      <div className="relative">
+        {/* 初めての案内はカードに重ねて出し、操作の箱の高さを変えない（盤面の全体表示がずれないように）。
+            重ねても指の動きはカードへ通す。 */}
+        {hint.visible ? (
+          <div
+            role="note"
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-10 flex [@media(max-height:560px)]:hidden w-[min(18rem,100%)] -translate-x-1/2 flex-col justify-center gap-1 rounded-note bg-muted/95 px-3 py-2 text-sm"
           >
-            {t("hintDismiss")}
-          </Button>
-        </div>
-      ) : null}
-      <button
-        ref={cardRef}
-        type="button"
-        aria-roledescription={t("roleDescription")}
-        aria-label={t("card", {
-          content: current.content || canvas("noContent"),
-        })}
-        aria-describedby={instructionsId}
-        aria-disabled={disabled || undefined}
-        data-testid="idea-map-card"
-        className="mx-auto block min-h-28 text-left w-[min(18rem,100%)] cursor-grab touch-none rounded-note px-4 py-3 text-base leading-snug break-words shadow-tool outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-        style={{
-          backgroundColor: style.backgroundColor,
-          color: style.foregroundColor,
-          transform: `translate(${offset.dx}px, ${offset.dy}px) rotate(${offset.dx * 0.05}deg)`,
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={(event) => finishDrag(event, false)}
-        onPointerCancel={(event) => finishDrag(event, true)}
-        onKeyDown={handleKeyDown}
-        onBlur={() => {
-          if (!dragRef.current) resetDrag();
-        }}
-      >
-        {current.content || canvas("noContent")}
-      </button>
-      <p
-        id={instructionsId}
-        className="mt-2 text-center text-xs text-muted-foreground"
-      >
-        <span aria-hidden="true">{t("axes")}</span>
-        <span className="sr-only">{t("keyboard")}</span>
-      </p>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <p>{t("hint")}</p>
+          </div>
+        ) : null}
+        <button
+          ref={cardRef}
+          type="button"
+          aria-roledescription={t("roleDescription")}
+          aria-label={t("card", {
+            content: current.content || canvas("noContent"),
+          })}
+          aria-describedby={instructionsId}
+          aria-disabled={disabled || undefined}
+          data-testid="idea-map-card"
+          className="mx-auto block h-24 overflow-hidden [@media(max-height:560px)]:h-10 [@media(max-height:560px)]:py-2 [@media(max-height:560px)]:text-sm text-left w-[min(18rem,100%)] cursor-grab touch-none rounded-note px-4 py-3 text-base leading-snug break-words shadow-tool outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          style={{
+            backgroundColor: style.backgroundColor,
+            color: style.foregroundColor,
+            transform: `translate(${offset.dx}px, ${offset.dy}px) rotate(${offset.dx * 0.05}deg)`,
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(event) => finishDrag(event, false)}
+          onPointerCancel={(event) => finishDrag(event, true)}
+          onKeyDown={handleKeyDown}
+          onBlur={() => {
+            if (!dragRef.current) resetDrag();
+          }}
+        >
+          <span className="line-clamp-3 [@media(max-height:560px)]:line-clamp-1">
+            {current.content || canvas("noContent")}
+          </span>
+        </button>
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <p className="text-sm font-bold tabular-nums">
+          {t("count", { current: position, total: ids.length })}
+        </p>
+        <p id={instructionsId}>
+          <span aria-hidden="true">{t("axes")}</span>
+          <span className="sr-only">{t("keyboard")}</span>
+        </p>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
         <Button
           type="button"
           variant="secondary"

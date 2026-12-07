@@ -2587,11 +2587,14 @@ export function RoomBoardView({
               "max(16.5rem, calc(var(--board-timer-row-bottom, 0px) + var(--board-mobile-announcement-space, 0px)), calc(var(--board-connection-notice-bottom, 0px) + 3.5rem))",
             "--board-private-dock-height":
               hasMoveHistory || connectionStatus === "open"
-                ? "min(20rem, max(0px, calc(100dvh - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
-                : "min(20rem, max(10rem, calc(100dvh - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
+                ? "min(20rem, max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
+                : "min(20rem, max(10rem, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
           } as CSSProperties
         }
-        className={`group/board relative flex h-full min-h-0 flex-col overflow-hidden ${isAdditionalWriting && phase.kind === "step" && phase.step === 1 ? canvasStyles.additionalWritingCanvas : ""} ${
+        // スマホ縦で下端に「引き上げて次へ」のつまみ（固定表示）を出す間は、盤面をつまみの高さだけ縮め、
+        // 下に寄せた操作の箱や付箋のシートがつまみに隠れないようにする。
+        // 高さの低い画面（キーボードを開いたときなど）は、つまみもカードも詰めて出す。
+        className={`group/board relative flex h-full min-h-0 flex-col overflow-hidden max-[639px]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(3.5rem+env(safe-area-inset-bottom))] max-[639px]:[@media(max-height:560px)]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(2.5rem+env(safe-area-inset-bottom))] max-[639px]:has-[[data-pull-advance]]:h-[calc(100%-var(--board-pull-advance-space))] ${isAdditionalWriting && phase.kind === "step" && phase.step === 1 ? canvasStyles.additionalWritingCanvas : ""} ${
           isNoteDragging
             ? // 編集中の本文から始めたドラッグでも、運ぶ間に盤面の文字を選択しない。
               "cursor-grabbing select-none"
@@ -3267,7 +3270,8 @@ export function RoomBoardView({
         ) : null}
         {voteSwipeDeck !== null ? (
           <div
-            className="pointer-events-none absolute inset-x-3 bottom-[var(--board-mobile-controls-bottom)] z-40 flex justify-center"
+            // スマホ縦は道具の列（移動の履歴など）を出さないので、その分の予約を空けずに下へ寄せる。
+            className="pointer-events-none absolute inset-x-3 bottom-[var(--board-operation-bottom)] z-40 flex justify-center"
             data-testid="vote-swipe-hud"
             data-board-fit-edge="bottom"
           >
@@ -3301,10 +3305,11 @@ export function RoomBoardView({
           <div
             // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
             // 左下のズームの列に横から重なり、ズームのボタンを押せなくする（#1693）。
+            // スマホ縦の 3-3 のカード送りは、道具の列（移動の履歴など）を出さないので、その予約を空けずに下へ寄せる。
             // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
             // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
             // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
-            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center max-[639px]:bottom-[var(--board-mobile-phase-bottom)] ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+            className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
             data-testid={
               showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
             }

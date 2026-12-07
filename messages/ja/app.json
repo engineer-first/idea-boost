@@ -1538,8 +1538,7 @@
     "axes": "↑ 価値が高い　→ しやすい",
     "keyboard": "矢印キーで盤面の影を動かし、Enter で置きます。",
     "later": "あとで",
-    "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。",
-    "hintDismiss": "わかった"
+    "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。"
   },
   "voteSwipeDeck": {
     "label": "投票するカード",
@@ -1552,7 +1551,16 @@
     "later": "あとで",
     "own": "貼ったシール",
     "remove": "「{sticker}」を 1 枚外す",
-    "hint": "カードを右へはらうと「{objective}」、上へはらうと「{subjective}」を貼ります。下へはらうと「あとで」。",
-    "hintDismiss": "わかった"
+    "hint": "カードを右へはらうと「{objective}」、上へはらうと「{subjective}」を貼ります。下へはらうと「あとで」。"
+  },
+  "pullToAdvance": {
+    "label": "引き上げて {next}へ",
+    "release": "離すと {next}へ",
+    "name": "次のステップへ（{next}）",
+    "confirmTitle": "{next}へ進みますか？",
+    "confirmDescription": "進むと、全員の画面に 5 秒の予告が出ます。",
+    "confirm": "進む",
+    "cancel": "キャンセル",
+    "hint": "↑ 上へ引くか、押して確かめて進む"
   }
 }
