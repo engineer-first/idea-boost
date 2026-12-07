@@ -147,8 +147,6 @@ test.each(widths(390, 1280))(
   },
 );
 
-// iPhone の Safari はツールバーの分だけ縦が短い。図解の下に置いた見出しが「はじめる」の下に
-// 隠れていた（2026-12-07 の実機の指摘）。スマホ縦では、各スライドの見出しと説明を開いたまま読める。
 async function waitForSlide(page: Page, index: number) {
   const content = page.getByTestId("step-one-onboarding-slide-content");
   await content.waitFor();
@@ -186,6 +184,8 @@ async function readableText(page: Page) {
   };
 }
 
+// iPhone の Safari はツールバーの分だけ縦が短い。図解の下に置いた見出しが「はじめる」の下に
+// 隠れていた（2026-12-07 の実機の指摘）。スマホ縦では、各スライドの見出しと説明を開いたまま読める。
 test.each(
   (
     [
