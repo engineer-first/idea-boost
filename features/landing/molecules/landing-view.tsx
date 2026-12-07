@@ -19,6 +19,7 @@ import { LandingFaqSection } from "./landing-faq-section";
 import { LandingFeaturesSection } from "./landing-features-section";
 import { LandingFlowSection } from "./landing-flow-section";
 import { LandingHeroSection } from "./landing-hero-section";
+import { LandingOutcomesSection } from "./landing-outcomes-section";
 import { LandingPopularGuides } from "./landing-popular-guides";
 import { LandingScenesSection } from "./landing-scenes-section";
 import { LandingSiteNav } from "./landing-site-nav";
@@ -123,6 +124,7 @@ export function LandingView({
         </p>
       </div>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <LandingOutcomesSection locale={locale} />
         <LandingScenesSection locale={locale} />
         <LandingFeaturesSection locale={locale} />
         <LandingFlowSection locale={locale} />
