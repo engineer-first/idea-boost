@@ -34,7 +34,7 @@ import {
 } from "./notes-reducer";
 import { type MoveFeedback, useNoteMove } from "./use-note-move";
 import { useNoteShare } from "./use-note-share";
-import type { PeerPreviewStore } from "./use-peer-note-moves";
+import type { MovePreviewStore } from "./use-peer-note-moves";
 
 type PendingNoteFront = {
   noteId: string;
@@ -76,10 +76,10 @@ type NoteCreation = {
 const NOTE_CREATION_RESPONSE_TIMEOUT_MS = 10_000;
 
 export type UseRoomNotesResult = {
-  /** 確定の付箋（本人の移動は重ねる）。ほかの人の移動の途中位置は peerPreviews にある。 */
+  /** 確定の付箋（本人の移動は掴む・離す・確定の時点の位置を重ねる）。ドラッグ中の最新の位置とほかの人の移動の途中位置は movePreviews にある。 */
   notes: Note[];
   clearPeerMoves: () => void;
-  peerPreviews: PeerPreviewStore;
+  movePreviews: MovePreviewStore;
   movePending: boolean;
   moveFeedback: MoveFeedback | null;
   lastMoveReceipt: MoveReceipt | null;
@@ -891,7 +891,7 @@ export function useRoomNotes({
     ),
     clearPeerMoves: transactionMove.clearPeerMoves,
     // ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。
-    peerPreviews: transactionMove.peerPreviews,
+    movePreviews: transactionMove.movePreviews,
     movePending: transactionMove.pending || transactionShare.pending,
     sharePending: transactionShare.pending,
     lastShareReceipt: transactionShare.receipt,

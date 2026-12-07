@@ -34,7 +34,14 @@ const cpuRates = (process.env.PERF_BOARD_CPU ?? "1,4").split(",").map(Number);
 const onlyScenarios =
   process.env.PERF_BOARD_SCENARIOS?.split(",").filter(Boolean);
 const STORY_ID = "room-perf-board--notes-20";
-const VIEWPORT = { width: 1440, height: 900 };
+// PERF_BOARD_VIEWPORT=390x844 でスマホ縦の幅（タッチ・高密度の画面）で測る。
+const [viewportWidth, viewportHeight] = (
+  process.env.PERF_BOARD_VIEWPORT ?? "1440x900"
+)
+  .split("x")
+  .map(Number);
+const VIEWPORT = { width: viewportWidth, height: viewportHeight };
+const MOBILE = viewportWidth < 768;
 
 type Metrics = {
   frames: number;
@@ -270,7 +277,10 @@ async function measure(
 ) {
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: VIEWPORT });
+    const page = await browser.newPage({
+      viewport: VIEWPORT,
+      ...(MOBILE ? { deviceScaleFactor: 3, hasTouch: true } : {}),
+    });
     await page.addInitScript(installProbe, countRenders);
     await page.goto(
       `${baseUrl}/iframe.html?id=${STORY_ID}&viewMode=story&args=noteCount:${count}`,

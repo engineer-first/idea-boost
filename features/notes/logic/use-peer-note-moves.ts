@@ -13,28 +13,28 @@ import type { ProtocolNote, ServerMessage } from "@/contracts/room-protocol";
 type PreviewMessage = Extract<ServerMessage, { type: "notes:move-preview" }>;
 type Preview = PreviewMessage & { expiresAt: number };
 
-/** ほかの人が動かしている途中の付箋の位置（付箋 id → 位置）。 */
-export type PeerPreviewPositions = ReadonlyMap<
+/** 動かしている途中の付箋の位置（付箋 id → 位置）。 */
+export type MovePreviewPositions = ReadonlyMap<
   string,
   { x: number; y: number }
 >;
 
 /**
- * ほかの人の移動の途中位置。約 30 回/秒届くので React の状態に置かず、
+ * 移動の途中位置（ほかの人の移動と本人のドラッグ）。描くたびに変わるので React の状態に置かず、
  * 付箋を描く盤面だけが購読して確定の付箋へ重ねる（ルームの画面全体を描き直さないため）。
  */
-export type PeerPreviewStore = {
-  get(): PeerPreviewPositions;
+export type MovePreviewStore = {
+  get(): MovePreviewPositions;
   subscribe(listener: () => void): () => void;
 };
 
-const NO_POSITIONS: PeerPreviewPositions = new Map();
+export const NO_POSITIONS: MovePreviewPositions = new Map();
 const NO_EXCLUDED_NOTES: ReadonlySet<string> = new Set();
 
 /** 確定の付箋へ、ほかの人の移動の途中位置を重ねる。 */
-export function applyPeerPreviewPositions<
+export function applyMovePreviewPositions<
   T extends { id: string; x: number; y: number },
->(notes: T[], positions: PeerPreviewPositions): T[] {
+>(notes: T[], positions: MovePreviewPositions): T[] {
   if (positions.size === 0) return notes;
   return notes.map((note) => {
     const position = positions.get(note.id);
@@ -48,21 +48,24 @@ const noSubscription = () => () => {};
  * 付箋を描く部品で、ほかの人の移動の途中位置を重ねた付箋を読む。途中位置が届いても、
  * この部品から下だけが描き直す。ストアが無いとき（stories・テスト）は notes のまま。
  */
-export function usePeerPreviewNotes<
+export function useMovePreviewNotes<
   T extends { id: string; x: number; y: number },
->(store: PeerPreviewStore | undefined, notes: T[]): T[] {
+>(store: MovePreviewStore | undefined, notes: T[]): T[] {
   const positions = useSyncExternalStore(
     store?.subscribe ?? noSubscription,
     () => store?.get() ?? NO_POSITIONS,
     () => store?.get() ?? NO_POSITIONS,
   );
   return useMemo(
-    () => applyPeerPreviewPositions(notes, positions),
+    () => applyMovePreviewPositions(notes, positions),
     [notes, positions],
   );
 }
 
-function samePositions(a: PeerPreviewPositions, b: PeerPreviewPositions) {
+export function samePositions(
+  a: MovePreviewPositions,
+  b: MovePreviewPositions,
+) {
   if (a.size !== b.size) return false;
   for (const [id, position] of a) {
     const other = b.get(id);
@@ -84,9 +87,9 @@ export function usePeerNoteMoves(
   const previews = useRef(new Map<string, Preview>());
   const sequences = useRef(new Map<string, number>());
   const ended = useRef(new Set<string>());
-  const positionsRef = useRef<PeerPreviewPositions>(NO_POSITIONS);
+  const positionsRef = useRef<MovePreviewPositions>(NO_POSITIONS);
   const listeners = useRef(new Set<() => void>());
-  const store = useMemo<PeerPreviewStore>(
+  const store = useMemo<MovePreviewStore>(
     () => ({
       get: () => positionsRef.current,
       subscribe(listener) {

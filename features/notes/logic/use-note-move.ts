@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   CANVAS_COORDINATE_LIMIT,
   DRAG_BROADCAST_THROTTLE_MS,
@@ -15,7 +22,13 @@ import type {
 } from "@/contracts/room-protocol";
 import { createThrottled } from "@/lib/throttle";
 
-import { usePeerNoteMoves } from "./use-peer-note-moves";
+import {
+  type MovePreviewPositions,
+  type MovePreviewStore,
+  NO_POSITIONS,
+  samePositions,
+  usePeerNoteMoves,
+} from "./use-peer-note-moves";
 
 type Operation = {
   id: string;
@@ -51,11 +64,9 @@ type Capability = {
   mapRevision: number;
   space: "canvas" | "map";
 };
-// 表示だけに未確定の移動を重ねる。確定notes・分類・履歴は変更しない。
-function renderMoves(
-  notes: ProtocolNote[],
-  operations: Operation[],
-): ProtocolNote[] {
+// 未確定の移動が決めている付箋の位置。
+function movePositions(operations: Operation[]): MovePreviewPositions {
+  if (operations.length === 0) return NO_POSITIONS;
   const positions = new Map<string, { x: number; y: number }>();
   for (const operation of operations)
     for (const note of operation.before)
@@ -63,6 +74,16 @@ function renderMoves(
         x: note.x + operation.delta.x,
         y: note.y + operation.delta.y,
       });
+  return positions;
+}
+
+// 表示だけに未確定の移動を重ねる。確定notes・分類・履歴は変更しない。
+function renderMoves(
+  notes: ProtocolNote[],
+  operations: Operation[],
+): ProtocolNote[] {
+  const positions = movePositions(operations);
+  if (positions.size === 0) return notes;
   return notes.map((note) => {
     const position = positions.get(note.id);
     return position ? { ...note, ...position } : note;
@@ -205,18 +226,73 @@ export function useNoteMove({
       ),
     [send],
   );
-  const publish = useCallback((next: Operation[], immediate = false) => {
-    operationsRef.current = next;
-    if (immediate) {
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
-      setOperations(next);
-    } else if (frameRef.current === null)
-      frameRef.current = requestAnimationFrame(() => {
-        frameRef.current = null;
-        setOperations(operationsRef.current);
-      });
+  // ドラッグ中の位置は描くたびに変わる。React の状態は掴む・離す・確定などで変え、
+  // 途中の位置は盤面が購読する入れ物へ知らせる（ルームの画面全体を描き直さないため）。
+  const ownPositions = useRef<MovePreviewPositions>(NO_POSITIONS);
+  const ownListeners = useRef(new Set<() => void>());
+  const lastSetOperations = useRef<Operation[]>(operations);
+  // 状態を変えてから描かれるまでは途中の位置を知らせない。先に知らせると、確定で外した
+  // 付箋が古い確定位置で一度描かれて戻って見える。描かれた後に知らせる。
+  const committing = useRef(false);
+  const publishOwn = useCallback(() => {
+    const next = movePositions(operationsRef.current);
+    if (samePositions(ownPositions.current, next)) return;
+    ownPositions.current = next;
+    for (const listener of ownListeners.current) listener();
   }, []);
+  const publish = useCallback(
+    (next: Operation[], immediate = false) => {
+      operationsRef.current = next;
+      if (immediate) {
+        if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+        if (lastSetOperations.current === next) return;
+        lastSetOperations.current = next;
+        committing.current = true;
+        setOperations(next);
+      } else if (frameRef.current === null)
+        frameRef.current = requestAnimationFrame(() => {
+          frameRef.current = null;
+          if (!committing.current) publishOwn();
+        });
+    },
+    [publishOwn],
+  );
+  useLayoutEffect(() => {
+    lastSetOperations.current = operations;
+    committing.current = false;
+    publishOwn();
+  }, [operations, publishOwn]);
+  const previews = useMemo<MovePreviewStore>(() => {
+    let peer: MovePreviewPositions = NO_POSITIONS;
+    let own: MovePreviewPositions = NO_POSITIONS;
+    let merged: MovePreviewPositions = NO_POSITIONS;
+    return {
+      get() {
+        const nextPeer = peerMoves.previews.get();
+        const nextOwn = ownPositions.current;
+        if (nextPeer !== peer || nextOwn !== own) {
+          peer = nextPeer;
+          own = nextOwn;
+          merged =
+            own.size === 0
+              ? peer
+              : peer.size === 0
+                ? own
+                : new Map([...peer, ...own]);
+        }
+        return merged;
+      },
+      subscribe(listener) {
+        const unsubscribe = peerMoves.previews.subscribe(listener);
+        ownListeners.current.add(listener);
+        return () => {
+          unsubscribe();
+          ownListeners.current.delete(listener);
+        };
+      },
+    };
+  }, [peerMoves.previews]);
   const sendStart = useCallback(
     (operation: Operation) => {
       send({
@@ -1010,7 +1086,7 @@ export function useNoteMove({
       peerMoves.applyMessage,
     ],
   );
-  // ほかの人の移動の途中位置は重ねない。盤面が peerPreviews を購読して重ねる。
+  // ほかの人の移動の途中位置と、本人のドラッグ中の最新の位置は、盤面が movePreviews を購読して重ねる。
   const renderedNotes = useMemo(
     () => renderMoves(notes, operations),
     [notes, operations],
@@ -1039,7 +1115,7 @@ export function useNoteMove({
     resume,
     applyMessage,
     clearPeerMoves: peerMoves.clear,
-    peerPreviews: peerMoves.previews,
+    movePreviews: previews,
     start,
     move,
     end,

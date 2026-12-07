@@ -62,7 +62,7 @@ import {
   FeedbackPrompt,
 } from "@/features/feedback";
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
-import type { Note, PeerPreviewStore } from "@/features/notes";
+import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { skipsIntoCandidateStep } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
@@ -265,7 +265,7 @@ export type RoomBoardViewProps = {
   autoGrouping?: AutoGroupButtonProps;
   notes: Note[];
   /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
-  peerPreviews?: PeerPreviewStore;
+  movePreviews?: MovePreviewStore;
   exampleNotes?: readonly string[];
   confirmedNotes?: Note[];
   pendingCandidateNoteIds?: string[];
@@ -437,7 +437,7 @@ export function RoomBoardView({
   moveHistory,
   autoGrouping,
   notes,
-  peerPreviews,
+  movePreviews,
   exampleNotes = [],
   confirmedNotes = notes,
   pendingCandidateNoteIds = [],
@@ -3102,7 +3102,7 @@ export function RoomBoardView({
               rollbackRevision={rollbackRevision}
               moveHistory={moveHistoryControls}
               notes={renderedNotes}
-              peerPreviews={peerPreviews}
+              movePreviews={movePreviews}
               groups={groups}
               phase={phase}
               permissions={permissions}

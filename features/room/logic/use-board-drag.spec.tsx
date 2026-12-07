@@ -158,6 +158,55 @@ describe("useBoardDrag", () => {
     expect(result.current.drag?.clientY).toBe(514);
   });
 
+  it("盤面にある共有付箋を動かしている途中は、フックを使う部品を描き直さず位置を送る", () => {
+    let renders = 0;
+    const onNoteDragMove = vi.fn();
+    const args = {
+      notes: [buildNote({ id: "shared-1", authorId: ME, x: 100, y: 100 })],
+      privateNotes: [],
+      boardScrollerRef: fakeElementRef({
+        left: 0,
+        top: 0,
+        right: 800,
+        bottom: 500,
+      }),
+      worldPointFromClient: (clientX: number, clientY: number) => ({
+        x: clientX,
+        y: clientY,
+      }),
+      privateToolbarRef: fakeElementRef({
+        left: 200,
+        top: 540,
+        right: 600,
+        bottom: 590,
+      }),
+      onNoteDragStart: vi.fn(),
+      onNoteDragMove,
+      onNoteDragEnd: vi.fn(),
+      onNoteDragCancel: vi.fn(),
+      onPrivateNotePublish: vi.fn(),
+    };
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useBoardDrag(args);
+    });
+    act(() => {
+      result.current.handleSharedNoteDragStart(
+        "shared-1",
+        pointerEvent(1, 110, 110),
+        { clientX: 110, clientY: 110 },
+      );
+    });
+    const before = renders;
+    act(() => result.current.handlePointerMove(pointerEvent(1, 150, 140)));
+    act(() => result.current.handlePointerMove(pointerEvent(1, 190, 170)));
+    expect(renders).toBe(before);
+    expect(onNoteDragMove).toHaveBeenLastCalledWith("shared-1", 180, 160);
+    act(() => result.current.handlePointerEnd(pointerEvent(1, 190, 170)));
+    expect(args.onNoteDragEnd).toHaveBeenCalledWith("shared-1", 180, 160);
+    expect(result.current.drag).toBeNull();
+  });
+
   it.each(["shared", "private"] as const)(
     "解放時に初めて認識した%s移動はcaptureを取り直さず終了する",
     (kind) => {
@@ -770,7 +819,6 @@ describe("useBoardDrag", () => {
         200,
         expect.objectContaining({ status: "shared" }),
       );
-      expect(result.current.drag).toMatchObject({ x: 40, y: 60 });
       expect(args.onNoteDragMove).toHaveBeenCalledWith("shared-1", 40, 60);
     } finally {
       if (descriptor)

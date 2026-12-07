@@ -10,6 +10,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -282,6 +283,20 @@ export function useBoardDrag({
     dragRef.current = next;
     setDrag(next);
   }, []);
+  // 盤面にある共有付箋は、動かしている途中の位置を盤面が描く（移動の途中位置の入れ物）。
+  // ここで描き直すと、ポインターが動くたびにルームの画面全体を描き直すので、残像を出す
+  // 付箋（盤面にまだ無い付箋）のときだけ描き直す。
+  const sharedNoteIdsRef = useRef<ReadonlySet<string>>(new Set());
+  useLayoutEffect(() => {
+    sharedNoteIdsRef.current = new Set(notes.map((note) => note.id));
+  }, [notes]);
+  const moveSharedDrag = useCallback(
+    (next: BoardDrag) => {
+      if (sharedNoteIdsRef.current.has(next.note.id)) dragRef.current = next;
+      else updateDrag(next);
+    },
+    [updateDrag],
+  );
 
   // pointermove ごとに再レンダーしないよう、値が変わるときだけ state を更新する。
   const setPublishBlocked = useCallback((next: boolean) => {
@@ -737,7 +752,7 @@ export function useBoardDrag({
           return;
         }
         onNoteDragMove(current.note.id, nextPosition.x, nextPosition.y);
-        updateDrag({
+        moveSharedDrag({
           ...currentAtPointer,
           ...nextPosition,
         });
@@ -813,6 +828,7 @@ export function useBoardDrag({
       notePositionFromClient,
       preservePrivateGrabOffset,
       updateDrag,
+      moveSharedDrag,
     ],
   );
 

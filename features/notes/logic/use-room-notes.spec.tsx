@@ -13,12 +13,12 @@ import type {
   ServerMessage,
 } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
-import { applyPeerPreviewPositions } from "./use-peer-note-moves";
+import { applyMovePreviewPositions } from "./use-peer-note-moves";
 import { useRoomNotes } from "./use-room-notes";
 
 // 盤面に出る付箋。ほかの人の移動の途中位置は、盤面が購読して確定の付箋へ重ねる。
 function shownNotes(current: ReturnType<typeof useRoomNotes>) {
-  return applyPeerPreviewPositions(current.notes, current.peerPreviews.get());
+  return applyMovePreviewPositions(current.notes, current.movePreviews.get());
 }
 
 const NOTE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -302,7 +302,7 @@ describe("useRoomNotes", () => {
     });
     act(() => result.current.applyMessage(snapshotMessage([note])));
     const listener = vi.fn();
-    result.current.peerPreviews.subscribe(listener);
+    result.current.movePreviews.subscribe(listener);
     const before = renders;
     act(() =>
       result.current.applyMessage({
@@ -327,6 +327,43 @@ describe("useRoomNotes", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(result.current.notes[0]).toMatchObject({ x: 100, y: 100 });
     expect(shownNotes(result.current)[0]).toMatchObject({ x: 160, y: 120 });
+  });
+  it("自分が付箋を動かしている途中は、フックを使う部品を描き直さず、購読した部品へ位置を知らせる", () => {
+    vi.useFakeTimers();
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useRoomNotes({ send, createNoteDragId: () => DRAG_ID });
+    });
+    act(() =>
+      result.current.applyMessage({
+        ...snapshotMessage([
+          buildNote({ id: NOTE_ID, x: 100, y: 100, positionRevision: 0 }),
+        ]),
+        moveProtocolVersion: 1,
+        groupRevision: 0,
+        mapRevision: 0,
+      } as ServerMessage),
+    );
+    act(() => result.current.startNoteDrag(NOTE_ID));
+    const listener = vi.fn();
+    result.current.movePreviews.subscribe(listener);
+    const before = renders;
+    act(() => {
+      result.current.moveNote(NOTE_ID, 140, 120);
+      vi.advanceTimersByTime(20);
+    });
+    act(() => {
+      result.current.moveNote(NOTE_ID, 180, 150);
+      vi.advanceTimersByTime(20);
+    });
+    expect(renders).toBe(before);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(shownNotes(result.current)[0]).toMatchObject({ x: 180, y: 150 });
+    act(() => result.current.endNoteDrag(NOTE_ID, 200, 160));
+    expect(result.current.notes[0]).toMatchObject({ x: 200, y: 160 });
+    expect(shownNotes(result.current)[0]).toMatchObject({ x: 200, y: 160 });
+    vi.useRealTimers();
   });
   it("古いpeer previewと終了は新previewや新確定を巻き戻さず本文更新を保つ", () => {
     const { result } = setup();
