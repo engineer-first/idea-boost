@@ -6,11 +6,47 @@ import {
   type DotVoteSticker,
 } from "../../contracts/room-protocol";
 
-type VoteStickerRow = DotVoteSticker & {
+type StoredVoteStickerRow = DotVoteSticker & {
   note_id: string;
   user_id: string;
   created_at: string;
 };
+
+export type VoteStickerRow = DotVoteSticker & {
+  note_id: string;
+  user_id: string;
+};
+
+// 付箋の形を作るためのシール。noteId を省くと部屋の全シールを 1 回で読む。
+// user_id は票数の集計と本人のシールの判定だけに使い、プロトコルへは写さない。
+export function listVoteStickerRows(
+  sql: SqlStorage,
+  noteId?: string,
+): VoteStickerRow[] {
+  const rows =
+    noteId === undefined
+      ? sql
+          .exec(
+            `SELECT id, note_id, user_id, kind, x, y FROM note_vote_stickers
+             ORDER BY created_at, id`,
+          )
+          .toArray()
+      : sql
+          .exec(
+            `SELECT id, note_id, user_id, kind, x, y FROM note_vote_stickers
+             WHERE note_id = ?1 ORDER BY created_at, id`,
+            noteId,
+          )
+          .toArray();
+  return rows.map((row) => ({
+    id: String(row.id),
+    note_id: String(row.note_id),
+    user_id: String(row.user_id),
+    kind: row.kind as DotVoteKind,
+    x: Number(row.x),
+    y: Number(row.y),
+  }));
+}
 
 export function hasVote(
   sql: SqlStorage,
@@ -109,9 +145,9 @@ export function listVoteStickers(
 export function findVoteSticker(
   sql: SqlStorage,
   stickerId: string,
-): VoteStickerRow | null {
+): StoredVoteStickerRow | null {
   const rows = sql
-    .exec<VoteStickerRow>(
+    .exec<StoredVoteStickerRow>(
       `SELECT id, note_id, user_id, kind, x, y, created_at
        FROM note_vote_stickers WHERE id = ?1`,
       stickerId,

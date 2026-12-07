@@ -2,18 +2,21 @@
 // 受信者ごとの可視性を踏まえたノート配信ヘルパをここに集約する。
 
 import { NOTE_LEGACY_FONT_SIZE } from "../../contracts/board";
-import { isVotingStep, notePhaseOf } from "../../contracts/phase";
-import type { NoteColor, ProtocolNote } from "../../contracts/room-protocol";
+import {
+  isVotingStep,
+  notePhaseOf,
+  type RoomPhase,
+} from "../../contracts/phase";
+import type {
+  DotVoteKind,
+  NoteColor,
+  ProtocolNote,
+} from "../../contracts/room-protocol";
 import { projectNoteForViewer, visibleTo } from "../visibility";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
 import { getPhase } from "./phase";
-import {
-  countNoteVotes,
-  countUserNoteVotes,
-  hasVote,
-  listVoteStickers,
-} from "./votes";
+import { listVoteStickerRows, type VoteStickerRow } from "./votes";
 
 export type NoteRow = {
   id: string;
@@ -155,12 +158,10 @@ export function listNotes(
             NOTE_LEGACY_FONT_SIZE,
           )
           .toArray();
-  return rows.map((row) =>
-    toProtocolNote(
-      sql,
-      normalizeNoteRow(row as Record<string, unknown>),
-      viewerId,
-    ),
+  return toProtocolNotes(
+    sql,
+    rows.map((row) => normalizeNoteRow(row as Record<string, unknown>)),
+    viewerId,
   );
 }
 
@@ -538,51 +539,110 @@ export function toProtocolNote(
   row: NoteRow,
   viewerId: string,
 ): ProtocolNote {
-  const phase = getPhase(sql);
-  const moveVersion = sql
+  return projectNote(row, viewerId, loadNoteExtras(sql, row.id));
+}
+
+// 複数の付箋をまとめて形にする。付箋ごとに問い合わせず、移動の版・一括除外・
+// 投票シールを表ごとに 1 回で読む（部屋を開くときに付箋の枚数だけ SQL が増えないように）。
+export function toProtocolNotes(
+  sql: SqlStorage,
+  rows: readonly NoteRow[],
+  viewerId: string,
+): ProtocolNote[] {
+  if (rows.length === 0) return [];
+  const extras = loadNoteExtras(
+    sql,
+    rows.length === 1 ? rows[0]?.id : undefined,
+  );
+  return rows.map((row) => projectNote(row, viewerId, extras));
+}
+
+type NoteExtras = {
+  phase: RoomPhase;
+  moveVersions: Map<string, { position: number; visibility: number }>;
+  exclusions: Map<string, string>;
+  stickers: Map<string, VoteStickerRow[]>;
+};
+
+// noteId を渡すとその 1 枚だけ、省くと部屋の全付箋の分を読む。
+function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
+  const where = noteId === undefined ? "" : " WHERE note_id = ?1";
+  const bindings = noteId === undefined ? [] : [noteId];
+  const moveVersions = new Map<
+    string,
+    { position: number; visibility: number }
+  >();
+  for (const row of sql
     .exec(
-      "SELECT position_revision,visibility_revision FROM note_move_versions WHERE note_id=?1",
-      row.id,
+      `SELECT note_id, position_revision, visibility_revision FROM note_move_versions${where}`,
+      ...bindings,
     )
-    .toArray()[0];
+    .toArray())
+    moveVersions.set(String(row.note_id), {
+      position: Number(row.position_revision ?? 0),
+      visibility: Number(row.visibility_revision ?? 0),
+    });
+  const exclusions = new Map<string, string>();
+  for (const row of sql
+    .exec(
+      `SELECT note_id, operation_id FROM note_bulk_exclusions${where}`,
+      ...bindings,
+    )
+    .toArray())
+    exclusions.set(String(row.note_id), String(row.operation_id));
+  const stickers = new Map<string, VoteStickerRow[]>();
+  for (const sticker of listVoteStickerRows(sql, noteId)) {
+    const list = stickers.get(sticker.note_id);
+    if (list) list.push(sticker);
+    else stickers.set(sticker.note_id, [sticker]);
+  }
+  return { phase: getPhase(sql), moveVersions, exclusions, stickers };
+}
+
+function projectNote(
+  row: NoteRow,
+  viewerId: string,
+  extras: NoteExtras,
+): ProtocolNote {
+  const moveVersion = extras.moveVersions.get(row.id);
+  const stickers = extras.stickers.get(row.id) ?? [];
+  const tally = (kind: DotVoteKind) => {
+    let count = 0;
+    let ownCount = 0;
+    for (const sticker of stickers) {
+      if (sticker.kind !== kind) continue;
+      count += 1;
+      if (sticker.user_id === viewerId) ownCount += 1;
+    }
+    return { count, votedByMe: ownCount > 0, ownCount };
+  };
+  const voting = isVotingStep(extras.phase);
   return {
     id: row.id,
     authorId: row.author_id,
     content: row.content,
     contentRevision: row.content_revision ?? 0,
-    positionRevision: Number(moveVersion?.position_revision ?? 0),
-    visibilityRevision: Number(moveVersion?.visibility_revision ?? 0),
+    positionRevision: moveVersion?.position ?? 0,
+    visibilityRevision: moveVersion?.visibility ?? 0,
     visibility: row.visibility,
     color: row.color,
     fontSize: row.font_size,
     x: row.x,
     y: row.y,
     excluded: row.excluded,
-    exclusionOperationId:
-      (sql
-        .exec(
-          "SELECT operation_id FROM note_bulk_exclusions WHERE note_id = ?1",
-          row.id,
-        )
-        .toArray()[0]?.operation_id as string | undefined) ?? null,
+    exclusionOperationId: extras.exclusions.get(row.id) ?? null,
     stackOrder: row.stack_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     dotVotes: {
-      subjective: {
-        count: countNoteVotes(sql, row.id, "subjective"),
-        votedByMe: hasVote(sql, row.id, viewerId, "subjective"),
-        ownCount: countUserNoteVotes(sql, row.id, viewerId, "subjective"),
-      },
-      objective: {
-        count: countNoteVotes(sql, row.id, "objective"),
-        votedByMe: hasVote(sql, row.id, viewerId, "objective"),
-        ownCount: countUserNoteVotes(sql, row.id, viewerId, "objective"),
-      },
+      subjective: tally("subjective"),
+      objective: tally("objective"),
     },
-    dotVoteStickers: isVotingStep(phase)
-      ? listVoteStickers(sql, row.id, viewerId)
-      : listVoteStickers(sql, row.id),
+    // 投票中は受信者本人のシールだけ、結果では全シールを返す。
+    // user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
+    dotVoteStickers: stickers
+      .filter((sticker) => !voting || sticker.user_id === viewerId)
+      .map(({ id, kind, x, y }) => ({ id, kind, x, y })),
   };
 }
 

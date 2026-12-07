@@ -39,6 +39,10 @@ export default defineConfig({
     exclude: [
       "workers/**/*.verification.spec.ts",
       "workers/**/*.preview.spec.ts",
+      // 重さの計測（npm run perf:room）は CI の必須チェックに入れない。
+      ...(process.env.IDEA_BOOST_PERF === "1"
+        ? []
+        : ["workers/**/*.perf.spec.ts"]),
     ],
     setupFiles: ["./workers/test-setup.ts"],
   },
