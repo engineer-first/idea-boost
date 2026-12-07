@@ -80,20 +80,27 @@ test("キーボードでカードへ移れ、画面の外のカードへ移る�
 // ページでは上にアプリのヘッダーがあり、キャンバスはその下の残りの高さに収まる必要がある。
 const underHeader = `${origin}/iframe.html?id=room-outcomegraphview--empty&viewMode=story`;
 test.each([
-  { width: 1280, height: 800, wide: true },
-  { width: 1289, height: 948, wide: true },
-  { width: 1024, height: 768, wide: false },
+  { width: 1280, height: 800, wide: true, phone: false },
+  { width: 1289, height: 948, wide: true, phone: false },
+  { width: 1024, height: 768, wide: false, phone: false },
   { width: 390, height: 844, wide: false, phone: true },
 ])(
-  "アプリのヘッダーの下でも、$width×$height で「置く」と拡大・縮小・全体表示が画面の中にある",
-  async ({ width, height, wide }) => {
+  "アプリのヘッダーの下でも、$width×$height で「置く」とキャンバスの拡大・縮小・全体表示が画面の中にある",
+  async ({ width, height, wide, phone }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(wide ? underHeader : `${underHeader}&args=wide:!false`);
+    await page.goto(
+      wide
+        ? underHeader
+        : `${underHeader}&args=wide:!false${phone ? ";phone:!true" : ""}`,
+    );
+    // スマホはキャンバスの代わりに一覧なので、拡大・縮小・全体表示は無い。
     const controls = [
       page.getByRole("button", { name: "置く", exact: true }),
-      page.getByRole("button", { name: "拡大", exact: true }),
-      page.getByRole("button", { name: "縮小", exact: true }),
-      page.getByRole("button", { name: "全体を表示", exact: true }),
+      ...(phone
+        ? []
+        : ["拡大", "縮小", "全体を表示"].map((name) =>
+            page.getByRole("button", { name, exact: true }),
+          )),
     ];
     // ヘッダーの下の残り（overflow: hidden）からはみ出していない。はみ出すと、中で勝手にずれて隠れる。
     const main = page.getByTestId("app-main");

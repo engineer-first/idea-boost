@@ -56,6 +56,7 @@ const meta = {
   decorators: [
     (Story) => (
       <div className="flex h-dvh flex-col overflow-hidden">
+        {/* AppHeader（app/app-header.tsx）の実際の高さ。 */}
         <div aria-hidden="true" className="h-[69px] shrink-0 border-b" />
         <div
           data-testid="app-main"
