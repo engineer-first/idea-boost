@@ -42,7 +42,7 @@ export function LandingScenesSection({
         {scenes.heading.map((phrase, index) => (
           <Fragment key={phrase}>
             {locale === "en" && index > 0 ? " " : null}
-            <span className={styles.marker}>{phrase}</span>
+            <span className="inline-block">{phrase}</span>
           </Fragment>
         ))}
       </h2>

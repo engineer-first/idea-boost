@@ -1850,6 +1850,8 @@
   font-size: 20px;
   line-height: 1.7;
   font-weight: 800;
+  /* 句ごとに折る設定のままだと、768px の 3 列で長い句が付箋の外へはみ出すため、入らないときだけ句の途中でも折る */
+  overflow-wrap: anywhere;
 }
 .outcomeNote .marker {
   --marker-color: var(--lp-tape);

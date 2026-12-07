@@ -23,7 +23,7 @@ export function LandingFlowSection({ locale = "ja" }: { locale?: AppLocale }) {
         {copy.stepsHeading.map((phrase, index) => (
           <Fragment key={phrase}>
             {locale === "en" && index > 0 ? " " : null}
-            <span className={`inline-block ${styles.marker}`}>{phrase}</span>
+            <span className="inline-block">{phrase}</span>
           </Fragment>
         ))}
       </h2>

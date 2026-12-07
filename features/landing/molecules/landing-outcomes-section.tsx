@@ -22,7 +22,7 @@ export function LandingOutcomesSection({
           id="landing-outcomes"
           className="text-2xl font-bold sm:text-3xl leading-relaxed"
         >
-          <span className={styles.marker}>{copy.examples.heading}</span>
+          {copy.examples.heading}
         </h2>
         <Image
           src="/landing/mood-d.webp"

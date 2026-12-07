@@ -19,7 +19,7 @@ export function LandingAuthorSection({ locale }: { locale: AppLocale }) {
       aria-labelledby="landing-author"
     >
       <h2 id="landing-author" className={landingHeadingClass}>
-        <span className={styles.marker}>{author.heading}</span>
+        {author.heading}
       </h2>
       <div className="mt-6 max-w-3xl space-y-2 text-base leading-8 sm:text-lg">
         <p className="flex flex-wrap items-baseline gap-x-3 font-semibold">
