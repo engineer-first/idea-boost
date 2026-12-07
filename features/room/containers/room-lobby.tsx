@@ -6,7 +6,9 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
+import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { ServerMessage } from "@/contracts/room-protocol";
+import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -24,10 +26,12 @@ import {
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
+import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
+import { useRecipeConsult } from "../logic/use-recipe-consult";
 import { useRoomAvatar } from "../logic/use-room-avatar";
 import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
@@ -139,10 +143,35 @@ export function RoomLobby({
   useRoomRecipe({
     roomId,
     ready: !skippedSteps.disabled && !stepMinutes.disabled,
+    skippedSteps: skippedSteps.skippedSteps,
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: skippedSteps.replace,
     changeStepMinutes: stepMinutes.change,
   });
+  const recipeConsult = useRecipeConsult({
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
+  // 相談で選んだ見本を、作るときに選んだ見本と同じく開始待ちの設定として送る。
+  // 軸の名前が付いたカードは 2 軸の名前も変える（背景はそのまま）。
+  const applyConsultedRecipe = (
+    recipeId: RoomRecipeId,
+    axisLabels: RecipeConsultCard["axisLabels"],
+  ) => {
+    if (skippedSteps.disabled || stepMinutes.disabled) return;
+    applyRoomRecipe(getRoomRecipe(recipeId), {
+      skippedSteps: skippedSteps.skippedSteps,
+      stepMinutes: stepMinutes.stepMinutes,
+      replaceSkippedSteps: skippedSteps.replace,
+      changeStepMinutes: stepMinutes.change,
+    });
+    if (axisLabels && !ideaMapSettings.disabled)
+      ideaMapSettings.change({
+        ...ideaMapSettings.ideaMapSettings,
+        axisLabels,
+      });
+  };
   const displayName = useRoomDisplayName({
     roomId,
     save: saveDisplayNameAction,
@@ -220,6 +249,7 @@ export function RoomLobby({
     if (stepMinutes.applyMessage(message)) return;
     if (ideaMapSettings.applyMessage(message)) return;
     if (skippedSteps.applyMessage(message)) return;
+    if (recipeConsult.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
@@ -287,6 +317,15 @@ export function RoomLobby({
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skippedSteps}
+      recipeConsult={{
+        ...recipeConsult,
+        apply: applyConsultedRecipe,
+        applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
+        currentRecipeId: findCurrentRoomRecipe(
+          skippedSteps.skippedSteps,
+          stepMinutes.stepMinutes,
+        ),
+      }}
       memberRemoval={memberRemoval}
       members={roomState.members}
       currentUserId={currentUserId}

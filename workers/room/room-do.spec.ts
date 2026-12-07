@@ -524,6 +524,14 @@ describe("RoomDO 解散", () => {
         JSON.stringify({ privateContent: "下書きコピー" }),
       ),
     );
+    // AI に相談した場面の文も利用者が書いた文なので、付箋と同じく消す。
+    await runInRoomDO(roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO recipe_consultations(scene, cards_json, created_at) VALUES(?, NULL, ?)",
+        "社外秘の企画の場面",
+        Date.now(),
+      ),
+    );
 
     await stub.disband();
     expect(
@@ -531,6 +539,11 @@ describe("RoomDO 解散", () => {
         state.storage.sql
           .exec("SELECT * FROM phase_rollback_checkpoints")
           .toArray(),
+      ),
+    ).toEqual([]);
+    expect(
+      await runInRoomDO(roomId, (_instance, state) =>
+        state.storage.sql.exec("SELECT * FROM recipe_consultations").toArray(),
       ),
     ).toEqual([]);
 

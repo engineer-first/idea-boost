@@ -1,21 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { listFlowSteps } from "@/contracts/room-flow";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
-import {
-  type StepKey,
-  type StepMinutesMap,
-  stepKeyOf,
-} from "@/contracts/step-minutes";
+import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
 import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
-import { getPlannedStepMinutes } from "./step-minutes";
+import { applyRoomRecipe } from "./room-recipe";
 
 type Options = {
   roomId: string;
   // 外すステップとステップの時間を変えられる状態（開始待ちで、つながっていて、サーバーが対応している）。
   ready: boolean;
+  skippedSteps: SkippedSteps;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
   changeStepMinutes: (step: StepKey, minutes: number) => void;
@@ -26,6 +22,7 @@ type Options = {
 export function useRoomRecipe({
   roomId,
   ready,
+  skippedSteps,
   stepMinutes,
   replaceSkippedSteps,
   changeStepMinutes,
@@ -36,18 +33,18 @@ export function useRoomRecipe({
     applied.current = true;
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
-    const recipe = getRoomRecipe(recipeId);
-    if (recipe.skippedSteps.length > 0)
-      replaceSkippedSteps(recipe.skippedSteps);
-    for (const { phase, step } of listFlowSteps(recipe.skippedSteps)) {
-      const key = stepKeyOf({ phase, step });
-      const minutes = recipe.stepMinutes[key];
-      if (
-        minutes !== undefined &&
-        minutes !==
-          getPlannedStepMinutes({ kind: "step", phase, step }, stepMinutes)
-      )
-        changeStepMinutes(key, minutes);
-    }
-  }, [ready, roomId, stepMinutes, replaceSkippedSteps, changeStepMinutes]);
+    applyRoomRecipe(getRoomRecipe(recipeId), {
+      skippedSteps,
+      stepMinutes,
+      replaceSkippedSteps,
+      changeStepMinutes,
+    });
+  }, [
+    ready,
+    roomId,
+    skippedSteps,
+    stepMinutes,
+    replaceSkippedSteps,
+    changeStepMinutes,
+  ]);
 }

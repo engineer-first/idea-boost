@@ -7,6 +7,8 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { isLobby, type RoomPhase } from "@/contracts/phase";
+import type { RecipeConsultCard } from "@/contracts/recipe-consult";
+import type { RoomRecipeId } from "@/contracts/room-recipes";
 // WebSocket接続と操作の確定はroom-lobby.tsxが持ち、ここでは待機画面を組み立てる。
 import {
   buildInviteMessage,
@@ -17,6 +19,7 @@ import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
+import type { RecipeConsultControls } from "../logic/use-recipe-consult";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomNameControls } from "../logic/use-room-name";
@@ -25,6 +28,7 @@ import type { StepMinutesControls } from "../logic/use-step-minutes";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
+import { RecipeConsultPanel } from "../molecules/recipe-consult-panel";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
@@ -57,6 +61,15 @@ export type RoomLobbyViewProps = {
   ideaMapSettings?: IdeaMapSettingsControls;
   skippedSteps?: SkippedStepsControls;
   connectedUserIds?: readonly string[];
+  // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
+  recipeConsult?: RecipeConsultControls & {
+    apply: (
+      recipeId: RoomRecipeId,
+      axisLabels: RecipeConsultCard["axisLabels"],
+    ) => void;
+    applyDisabled: boolean;
+    currentRecipeId: RoomRecipeId | null;
+  };
 };
 
 export function RoomLobbyView({
@@ -79,6 +92,7 @@ export function RoomLobbyView({
   ideaMapSettings,
   skippedSteps,
   connectedUserIds,
+  recipeConsult,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobby");
@@ -288,6 +302,22 @@ export function RoomLobbyView({
           onSkipToggle={skippedSteps?.toggle}
           skipDisabled={
             !skippedSteps || skippedSteps.disabled || isStarting || isLeaving
+          }
+          consult={
+            recipeConsult?.state ? (
+              <RecipeConsultPanel
+                state={recipeConsult.state}
+                pending={recipeConsult.pending}
+                failed={recipeConsult.failed}
+                disabled={recipeConsult.disabled}
+                applyDisabled={
+                  recipeConsult.applyDisabled || isStarting || isLeaving
+                }
+                currentRecipeId={recipeConsult.currentRecipeId}
+                onConsult={recipeConsult.consult}
+                onApply={recipeConsult.apply}
+              />
+            ) : null
           }
         />
 
