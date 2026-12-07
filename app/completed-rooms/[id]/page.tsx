@@ -7,12 +7,14 @@ import {
   AccountLinkSection,
   getLoginPath,
   parseAccountLinkResult,
+  startGoogleAccountLink,
 } from "@/features/auth";
 import {
   CompletedRoomDetail,
   CompletedRoomsUnavailableView,
   getCompletedRoomsTitle,
 } from "@/features/completed-rooms";
+import { OUTCOME_STEP_PARAM } from "@/features/room";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
@@ -41,7 +43,16 @@ export default async function CompletedRoomPage({
     <CompletedRoomDetail
       key={`${user.sub}:${id}`}
       roomId={id}
+      userId={user.sub}
       aiFeatures={getDeploymentSettings().aiFeatures}
+      prdSignIn={
+        user.kind === "guest"
+          ? startGoogleAccountLink.bind(
+              null,
+              `/completed-rooms/${id}?${OUTCOME_STEP_PARAM}=prd`,
+            )
+          : undefined
+      }
       accountLink={
         <AccountLinkSection
           layout="inline"

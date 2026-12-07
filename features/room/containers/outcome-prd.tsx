@@ -16,10 +16,14 @@ import {
 
 export type OutcomePrdProps = {
   roomId: string;
+  /** 書きかけをタブに残すときの持ち主。無ければ残さない（同じタブでほかの人に見せない）。 */
+  userId?: string;
+  /** ゲストが自分の Claude をつなぐために Google でログインする。ログイン後はこの段へ戻る。 */
+  onSignIn?: () => Promise<void>;
 };
 
 /** 成果の PRD の下書きを読み、節ごとに保存する。版が重なったら最新を見せ、上書きは人に任せる。 */
-export function OutcomePrd({ roomId }: OutcomePrdProps) {
+export function OutcomePrd({ roomId, userId, onSignIn }: OutcomePrdProps) {
   const t = useTranslations("app.outcomePrd");
   const [data, setData] = useState<PrdResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,9 +110,15 @@ export function OutcomePrd({ roomId }: OutcomePrdProps) {
       onSave={(section, body) => void save(section, body)}
       guide={
         data?.connector ? (
-          <PrdConnectorGuide url={data.connector.url} roomId={roomId} />
+          <PrdConnectorGuide
+            url={data.connector.url}
+            roomId={roomId}
+            signInRequired={data.connector.signInRequired}
+            onSignIn={onSignIn}
+          />
         ) : undefined
       }
+      draftKey={userId ? `idea-boost:prd-draft:${userId}:${roomId}` : undefined}
     />
   );
 }

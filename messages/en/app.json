@@ -1070,7 +1070,9 @@
       "copy": "Copy connector URL",
       "copied": "Copied",
       "copyFailed": "Couldn't copy. Select the URL and copy it.",
-      "note": "Claude can read only the outcomes you can see and their PRD drafts. You can remove it anytime in Claude's settings."
+      "note": "Claude can read only the outcomes you can see and their PRD drafts. You can remove it anytime in Claude's settings.",
+      "signIn": "Sign in with Google to connect",
+      "signInLead": "Only people signed in with Google can connect their own Claude. After you sign in, you'll come back to this step, with anything you were writing."
     }
   },
   "shareCard": {

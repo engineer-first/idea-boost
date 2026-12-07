@@ -40,9 +40,15 @@ export function CompletedRoomDetail({
   roomId,
   accountLink,
   aiFeatures = true,
+  prdSignIn,
+  userId,
 }: {
   roomId: string;
+  /** 見ている人。PRD の書きかけをこの人のものとしてタブに残す。 */
+  userId?: string;
   accountLink?: ReactNode;
+  /** ゲストが PRD の段から自分の Claude をつなぐために Google でログインする。戻り先はこの成果の PRD の段。 */
+  prdSignIn?: () => Promise<void>;
   // AI_FEATURES=disabled の環境では AI を出さず、「次に試すこと」の案内にする。
   aiFeatures?: boolean;
 }) {
@@ -171,7 +177,14 @@ export function CompletedRoomDetail({
       }
       nextSteps={nextSteps}
       prd={
-        room ? <OutcomePrd key={`prd-${roomId}`} roomId={roomId} /> : undefined
+        room ? (
+          <OutcomePrd
+            key={`prd-${roomId}`}
+            roomId={roomId}
+            userId={userId}
+            onSignIn={prdSignIn}
+          />
+        ) : undefined
       }
       reflection={
         room && aiFeatures ? (

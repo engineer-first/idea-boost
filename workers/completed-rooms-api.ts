@@ -314,9 +314,13 @@ async function handlePrd(
   roomId: string,
   sessionKind: "account" | "guest",
 ): Promise<Response> {
-  // 自分の AI からつなげるのは Google でログインした人だけ。つなげない人・環境には案内を返さない。
-  const url = sessionKind === "account" ? mcpConnectorUrl(env) : null;
-  const connector = url ? { url } : null;
+  // 自分の AI からつなげるのは Google でログインした人だけ。ゲストにはログインすればつなげることを返す。
+  const url = mcpConnectorUrl(env);
+  const connector = url
+    ? sessionKind === "account"
+      ? { url }
+      : { url, signInRequired: true }
+    : null;
   if (!["GET", "POST"].includes(request.method))
     return completedJson({ error: "利用できない操作です。" }, 405);
   if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
