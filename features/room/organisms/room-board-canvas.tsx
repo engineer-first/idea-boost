@@ -69,7 +69,10 @@ import {
   getCursorLabelOffset,
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
-import { arrangeNotes } from "../logic/free-board-arrange";
+import {
+  arrangeNotes,
+  selectionActionsAnchor,
+} from "../logic/free-board-arrange";
 import {
   getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
@@ -1246,45 +1249,56 @@ export function RoomBoardCanvas({
             !marquee &&
             draggingNoteId === null &&
             localDraggingNoteId === null &&
-            selectedSharedNotes.length > 0 ? (
-              // 選んだ付箋のいちばん上の左端に合わせ、そのすぐ上に出す。拡大しても大きさは変えない。
-              <div
-                className="absolute z-30"
-                style={{
-                  left:
-                    camera.x +
-                    Math.min(...selectedSharedNotes.map((note) => note.x)) *
-                      camera.zoom,
-                  top:
-                    camera.y +
-                    Math.min(...selectedSharedNotes.map((note) => note.y)) *
-                      camera.zoom,
-                  transform: "translateY(calc(-100% - 8px))",
-                }}
-              >
-                <SelectionActions
-                  count={selectedSharedNotes.length}
-                  disabled={isDisconnected}
-                  onDuplicate={() =>
-                    onDuplicateNotes(selectedSharedNotes.map((note) => note.id))
-                  }
-                  onArrange={(arrangement) =>
-                    // すでにその位置にある付箋は送らない。
-                    onPlaceNotes(
-                      arrangeNotes(selectedSharedNotes, arrangement).filter(
-                        (next) =>
-                          !selectedSharedNotes.some(
-                            (note) =>
-                              note.id === next.id &&
-                              note.x === next.x &&
-                              note.y === next.y,
-                          ),
-                      ),
-                    )
-                  }
-                />
-              </div>
-            ) : null}
+            selectedSharedNotes.length > 0
+              ? // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
+                (() => {
+                  const anchor = selectionActionsAnchor(
+                    selectedSharedNotes,
+                    camera,
+                  );
+                  return (
+                    <div
+                      className="absolute z-30"
+                      data-placement={anchor.placement}
+                      style={{
+                        left: anchor.left,
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? "translateY(calc(-100% - 8px))"
+                            : "translateY(8px)",
+                      }}
+                    >
+                      <SelectionActions
+                        count={selectedSharedNotes.length}
+                        disabled={isDisconnected}
+                        onDuplicate={() =>
+                          onDuplicateNotes(
+                            selectedSharedNotes.map((note) => note.id),
+                          )
+                        }
+                        onArrange={(arrangement) =>
+                          // すでにその位置にある付箋は送らない。
+                          onPlaceNotes(
+                            arrangeNotes(
+                              selectedSharedNotes,
+                              arrangement,
+                            ).filter(
+                              (next) =>
+                                !selectedSharedNotes.some(
+                                  (note) =>
+                                    note.id === next.id &&
+                                    note.x === next.x &&
+                                    note.y === next.y,
+                                ),
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  );
+                })()
+              : null}
             <div
               data-testid="board-canvas"
               data-canvas-background="true"

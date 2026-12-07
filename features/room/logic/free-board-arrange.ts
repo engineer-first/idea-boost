@@ -27,3 +27,24 @@ export function arrangeNotes(
         },
   );
 }
+
+// 上の帯や四隅の道具に隠れない余白。これより上に入りきらなければ、選んだ付箋の下に出す。
+const ACTIONS_TOP_CLEARANCE = 120;
+const ACTIONS_EDGE = 8;
+
+// 選んだ付箋の操作を出す画面上の位置。ふだんは付箋のいちばん上・左端のすぐ上。
+export function selectionActionsAnchor(
+  notes: readonly { x: number; y: number }[],
+  camera: { x: number; y: number; zoom: number },
+): { left: number; top: number; placement: "above" | "below" } {
+  const left = Math.max(
+    ACTIONS_EDGE,
+    camera.x + Math.min(...notes.map((note) => note.x)) * camera.zoom,
+  );
+  const top = camera.y + Math.min(...notes.map((note) => note.y)) * camera.zoom;
+  if (top >= ACTIONS_TOP_CLEARANCE) return { left, top, placement: "above" };
+  const bottom =
+    camera.y +
+    Math.max(...notes.map((note) => note.y + NOTE_HEIGHT)) * camera.zoom;
+  return { left, top: bottom, placement: "below" };
+}

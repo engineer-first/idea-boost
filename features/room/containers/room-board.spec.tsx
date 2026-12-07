@@ -5185,6 +5185,43 @@ describe("フリーボード", () => {
     ]);
   });
 
+  it("選んだ付箋の操作は、ペンを使っている間は出さず、つながっていない間は押せない", () => {
+    const { socket } = connectWithSnapshot([protocolNote({ x: 700, y: 500 })], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const surface = within(screen.getByTestId("note-card")).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    const point = { pointerId: 1, clientX: 10, clientY: 10 };
+    fireEvent.pointerDown(surface, point);
+    fireEvent.pointerUp(surface, point);
+    const actions = () => screen.queryByRole("toolbar", { name: "選んだ付箋" });
+    expect(actions()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    expect(actions()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "選択ツール" }));
+    const again = within(screen.getByTestId("note-card")).getByRole("button", {
+      name: "付箋",
+    });
+    fireEvent.pointerDown(again, point);
+    fireEvent.pointerUp(again, point);
+    expect(actions()).not.toBeNull();
+
+    act(() => socket.simulateUnexpectedClose());
+    // つながっていない間は、操作の列を出さないか、出しても押せない。
+    const duplicate = screen.queryByRole("button", { name: "複製" });
+    if (duplicate) expect(duplicate).toBeDisabled();
+    fireEvent.click(duplicate ?? document.body);
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:duplicate"),
+    ).toEqual([]);
+  });
+
   it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
     const { socket } = connectWithSnapshot([], {
       phase: { kind: "free" },

@@ -238,14 +238,17 @@ export const noteHandlers: MessageHandlers<
       notePhase === null ||
       !source ||
       source.phase !== notePhase ||
-      source.visibility !== "shared"
+      source.visibility !== "shared" ||
+      !isVisibleTo(source, ctx.userId)
     ) {
       refuse();
       return;
     }
     const footprints = listFreeBoardFootprints(ctx.sql, notePhase);
     if (footprints.length >= FREE_BOARD_NOTE_LIMIT) {
-      refuse(`フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`);
+      refuse(
+        `フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`,
+      );
       return;
     }
     const now = new Date().toISOString();

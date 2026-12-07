@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
-import { arrangeNotes } from "./free-board-arrange";
+import { arrangeNotes, selectionActionsAnchor } from "./free-board-arrange";
 
 const notes = [
   { id: "c", x: 900, y: 420 },
@@ -35,5 +35,32 @@ describe("選んだ付箋を並べる", () => {
         return before?.x !== next.x || before?.y !== next.y;
       }),
     ).toEqual([]);
+  });
+});
+
+describe("選んだ付箋の操作を出す場所", () => {
+  const camera = { x: 0, y: 0, zoom: 1 };
+  it("選んだ付箋のいちばん上・左端のすぐ上に出す", () => {
+    expect(
+      selectionActionsAnchor(
+        [
+          { x: 300, y: 400 },
+          { x: 500, y: 600 },
+        ],
+        camera,
+      ),
+    ).toEqual({ left: 300, top: 400, placement: "above" });
+  });
+
+  it("上に入りきらなければ選んだ付箋の下に出し、左は画面の外に出さない", () => {
+    expect(
+      selectionActionsAnchor(
+        [
+          { x: -50, y: 20 },
+          { x: 100, y: 60 },
+        ],
+        camera,
+      ),
+    ).toEqual({ left: 8, top: 60 + NOTE_HEIGHT, placement: "below" });
   });
 });
