@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 
 // useRouter の戻り値は毎レンダー同じ参照にする（effect の再実行ループ防止）。
 const bindEntry = vi.hoisted(() => vi.fn());
@@ -636,5 +637,42 @@ describe("ステップの時間の打ち替え", () => {
       name: /の時間（分）$/,
     }))
       expect(field).toBeDisabled();
+  });
+});
+
+describe("作るときに選んだ流れの見本", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("作った本人の開始待ちで、外すステップと時間を 1 回だけ送る", () => {
+    savePendingRoomRecipe(ROOM_ID, "express");
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+      });
+    });
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(
+      sent.filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([
+      expect.objectContaining({
+        skippedSteps: ["1-3", "1-4", "2-3", "3-3", "3-4"],
+      }),
+    ]);
+    expect(
+      sent.filter((message) => message.type === "room:step-minutes"),
+    ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
   });
 });
