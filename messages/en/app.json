@@ -1056,7 +1056,22 @@
       }
     },
     "write": "Write",
-    "writeSection": "Write {label}"
+    "writeSection": "Write {label}",
+    "connector": {
+      "title": "Write with your own Claude",
+      "lead": "Connect Idea Boost to Claude, and Claude reads this outcome, drafts each section, and saves it here. Earlier versions are kept.",
+      "start": "Start in Claude from this outcome",
+      "prompt": "Draft a PRD from my Idea Boost outcome (room ID: {roomId}). Use get_prd_context to read what we decided and the current draft, then save one empty section at a time with save_prd_draft. Ask me before rewriting a section a person wrote.",
+      "setupTitle": "First time: connect Claude",
+      "step1": "Copy the connector URL below.",
+      "step2": "In Claude, open Settings → Connectors → Add custom connector, paste it, and name it Idea Boost.",
+      "step3": "When the Idea Boost sign-in page opens, sign in with Google and choose Allow.",
+      "urlLabel": "Connector URL",
+      "copy": "Copy connector URL",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the URL and copy it.",
+      "note": "Claude can read only the outcomes you can see and their PRD drafts. You can remove it anytime in Claude's settings."
+    }
   },
   "shareCard": {
     "title": "Create a share card",

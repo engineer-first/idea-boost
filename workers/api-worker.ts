@@ -100,6 +100,7 @@ import {
 import { cleanupRoomCreations } from "./lib/room-creation-cleanup";
 import { getSessionFromRequest } from "./lib/session";
 import { requireSessionSecret } from "./lib/session-secret";
+import { handleMcpGateway, isMcpGatewayPath } from "./mcp/oauth-gateway";
 import {
   deleteExpiredOperatorAudit,
   listOperatorAudit,
@@ -129,6 +130,10 @@ export { AccountDO, RoomDO };
 // secret binding は生成されないため、公開境界で SESSION_SECRET を明示する。
 export type ApiWorkerEnv = Env & {
   SESSION_SECRET: string;
+  /** 自分の AI からつなぐ MCP の OAuth の保存先。未設定の環境では MCP を出さない。 */
+  OAUTH_KV?: KVNamespace;
+  /** MCP の資源 URL（例: https://ideaboost.dev/api/mcp）。未設定の環境では MCP を出さない。 */
+  MCP_RESOURCE?: string;
 };
 
 const SyncRequestSchema = z.object({ assertion: z.string().min(1) });
@@ -580,14 +585,22 @@ export type AuthenticatedRoute = (
 
 export type ApiWorkerHandler = {
   scheduled(controller: ScheduledController, env: ApiWorkerEnv): Promise<void>;
-  fetch(request: Request, env: ApiWorkerEnv): Promise<Response>;
+  fetch(
+    request: Request,
+    env: ApiWorkerEnv,
+    ctx?: ExecutionContext,
+  ): Promise<Response>;
 };
 
 export function createApiWorker(
   extension?: AuthenticatedRoute,
 ): ApiWorkerHandler {
   return {
-    async fetch(request: Request, env: ApiWorkerEnv): Promise<Response> {
+    async fetch(
+      request: Request,
+      env: ApiWorkerEnv,
+      ctx?: ExecutionContext,
+    ): Promise<Response> {
       const url = new URL(request.url);
       const { pathname } = url;
       const method = request.method;
@@ -613,6 +626,10 @@ export function createApiWorker(
       }
 
       const settings = readDeploymentSettings(env);
+
+      // 自分の AI からつなぐ MCP と OAuth。Cookie でなく、許可した本人のトークンで確かめる。
+      if (isMcpGatewayPath(pathname))
+        return handleMcpGateway(request, env, ctx);
 
       if (method === "POST" && pathname === "/api/auth/sync") {
         return handleAuthSync(request, env, settings);
@@ -809,7 +826,7 @@ export function createApiWorker(
         pathname === "/api/completed-rooms" ||
         pathname.startsWith("/api/completed-rooms/")
       )
-        return handleCompletedRooms(request, env, session.sub);
+        return handleCompletedRooms(request, env, session.sub, session.kind);
 
       if (pathname === "/api/recent-rooms")
         return handleRecentRooms(request, env, session.sub);

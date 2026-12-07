@@ -1,0 +1,234 @@
+import {
+  AuthorizationError,
+  type ConsentDescription,
+  getOAuthApi,
+  OAuthProvider,
+  type OAuthProviderOptions,
+} from "@cloudflare/workers-oauth-provider";
+import { z } from "zod";
+import {
+  isEmailDomainAllowed,
+  readDeploymentSettings,
+} from "../../contracts/deployment-settings";
+import type { VerifiedSession } from "../../contracts/session";
+import { isDeletedAccount } from "../account-deletion";
+import type { ApiWorkerEnv } from "../api-worker";
+import { findUserIdentityById } from "../lib/db";
+import { getSessionFromRequest } from "../lib/session";
+import { handlePrdMcp } from "./prd-mcp-server";
+
+/**
+ * 参加者が自分の AI（Claude のカスタムコネクタなど）から Idea Boost につなぐ入口。
+ * - /api/mcp: トークンを確かめてから MCP へ渡す
+ * - /api/oauth/*・/.well-known/oauth-*: OAuth（許可の画面は Idea Boost のログインを使う）
+ * つなげるのは Google でログインした人だけ。OAUTH_KV と MCP_RESOURCE の無い環境では、どれも無いものとして 404 にする。
+ */
+export const MCP_PATH = "/api/mcp";
+const AUTHORIZE_PATH = "/api/oauth/authorize";
+
+export function isMcpGatewayPath(pathname: string): boolean {
+  return (
+    pathname === MCP_PATH ||
+    pathname.startsWith("/api/oauth/") ||
+    pathname.startsWith("/.well-known/oauth-")
+  );
+}
+
+/** つなぐ設定がそろった環境での、カスタムコネクタに貼る URL。 */
+export function mcpConnectorUrl(env: ApiWorkerEnv): string | null {
+  return env.OAUTH_KV && env.MCP_RESOURCE ? env.MCP_RESOURCE : null;
+}
+
+const PropsSchema = z.object({ userId: z.string().min(1) });
+
+function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
+  return {
+    apiRoute: MCP_PATH,
+    apiHandler: {
+      async fetch(request, handlerEnv, ctx) {
+        const props = PropsSchema.safeParse(
+          (ctx as ExecutionContext & { props?: unknown }).props,
+        );
+        // 許可した後に退会した・許可ドメインから外れたアカウントのトークンは使わせない。
+        if (
+          !props.success ||
+          !(await isAllowedAccount(handlerEnv, props.data.userId))
+        )
+          return new Response(null, { status: 401 });
+        return handlePrdMcp(request, handlerEnv, props.data.userId);
+      },
+    },
+    defaultHandler: {
+      async fetch(request, handlerEnv) {
+        if (new URL(request.url).pathname !== AUTHORIZE_PATH)
+          return new Response(null, { status: 404 });
+        return authorize(request, handlerEnv as ApiWorkerEnv);
+      },
+    },
+    authorizeEndpoint: AUTHORIZE_PATH,
+    tokenEndpoint: "/api/oauth/token",
+    clientRegistrationEndpoint: "/api/oauth/register",
+    resourceMetadata: { resource: env.MCP_RESOURCE ?? "" },
+    // 30 日使わなければつなぎ直す。
+    refreshTokenIdleTTL: 30 * 24 * 60 * 60,
+  };
+}
+
+/**
+ * 退会した人がつないだ AI の許可（grant と、そのトークン）を消す。
+ * 退会後のトークンは使うたびの確認で止まるが、本人の記録を残さないために消す。
+ */
+export async function revokeMcpGrants(
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<void> {
+  if (!mcpConnectorUrl(env)) return;
+  const oauth = getOAuthApi(options(env), env);
+  let cursor: string | undefined;
+  do {
+    const page = await oauth.listUserGrants(userId, { cursor });
+    for (const grant of page.items) await oauth.revokeGrant(grant.id, userId);
+    cursor = page.cursor;
+  } while (cursor);
+}
+
+export async function handleMcpGateway(
+  request: Request,
+  env: ApiWorkerEnv,
+  ctx: ExecutionContext | undefined,
+): Promise<Response> {
+  if (!mcpConnectorUrl(env) || !ctx) return new Response(null, { status: 404 });
+  return new OAuthProvider(options(env)).fetch(request, env, ctx);
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+function page(title: string, body: string, status = 200, headers?: Headers) {
+  const merged = new Headers(headers);
+  merged.set("Content-Type", "text/html; charset=utf-8");
+  merged.set("Cache-Control", "no-store");
+  merged.set("X-Frame-Options", "DENY");
+  merged.set(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+  );
+  return new Response(
+    `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Idea Boost</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#0f172a}h1{font-size:1.25rem}.note{background:#fef3c7;padding:.75rem 1rem;border-radius:.75rem}button{min-height:2.75rem;padding:0 1.25rem;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;font:inherit;cursor:pointer}button[value=approve]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.actions{display:flex;gap:.75rem;margin-top:1.5rem}</style></head><body>${body}</body></html>`,
+    { status, headers: merged },
+  );
+}
+
+/**
+ * 今もつなげるアカウントか。トークンは許可した時点の本人なので、使うたびに D1 の今の状態で確かめ直す。
+ * Google のアカウント（メールがある）で、退会しておらず、許可ドメインの中にいること。
+ */
+async function isAllowedAccount(
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<boolean> {
+  const identity = await findUserIdentityById(env.DB, userId);
+  if (!identity?.email || (await isDeletedAccount(env.DB, userId)))
+    return false;
+  const domains = readDeploymentSettings(env).allowedEmailDomains;
+  return domains === null || isEmailDomainAllowed(domains, identity.email);
+}
+
+/** 許可できる本人か。Google でログインした、許可された組織の、退会していない人だけ。 */
+async function signedInAccount(
+  request: Request,
+  env: ApiWorkerEnv,
+): Promise<VerifiedSession | "anonymous" | "refused"> {
+  const session = await getSessionFromRequest(request, env.SESSION_SECRET);
+  if (!session) return "anonymous";
+  const domains = readDeploymentSettings(env).allowedEmailDomains;
+  if (
+    session.kind !== "account" ||
+    (domains !== null && !isEmailDomainAllowed(domains, session.email)) ||
+    (await isDeletedAccount(env.DB, session.sub))
+  )
+    return "refused";
+  return session;
+}
+
+function consentPage(details: ConsentDescription, handle: string): string {
+  const origin = details.clientDomain
+    ? `<p>発行元：<strong>${escapeHtml(details.clientDomain)}</strong></p>`
+    : "<p>この AI の名前は、AI が自分で名乗ったものです。</p>";
+  return `<h1>${escapeHtml(details.clientName)} を Idea Boost につなぎますか？</h1>
+${origin}
+<p>許可すると、この AI はあなたとして、あなたが見られる成果を読み、PRD の下書きを書けます。ほかの人の成果や、ルームの付箋は読みません。</p>
+<p>送り先：<strong>${escapeHtml(details.redirectHost)}</strong></p>
+${details.redirectIsLoopback ? '<p class="note">送り先はこのパソコンの中のアプリです。いま自分でつなぎ始めたときだけ許可してください。</p>' : ""}
+<form method="post">
+<input type="hidden" name="handle" value="${escapeHtml(handle)}">
+<div class="actions"><button name="decision" value="approve">許可する</button><button name="decision" value="deny">許可しない</button></div>
+</form>`;
+}
+
+async function authorize(
+  request: Request,
+  env: ApiWorkerEnv,
+): Promise<Response> {
+  const account = await signedInAccount(request, env);
+  if (account === "anonymous") {
+    if (request.method !== "GET") return new Response(null, { status: 401 });
+    const url = new URL(request.url);
+    const login = new URL("/login", url.origin);
+    login.searchParams.set("next", `${url.pathname}${url.search}`);
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${login.pathname}${login.search}` },
+    });
+  }
+  if (account === "refused")
+    return page(
+      "つなげません",
+      "<h1>自分の AI につなげるのは、Google でログインした人だけです</h1><p>Idea Boost に Google でログインしてから、もう一度つないでください。</p>",
+      403,
+    );
+  const oauth = getOAuthApi(options(env), env);
+  try {
+    if (request.method === "GET") {
+      const parsed = await oauth.parseAuthRequest(request);
+      const details = await oauth.describeConsent(parsed);
+      const consent = await oauth.beginConsent(parsed);
+      return page(
+        "AI をつなぐ",
+        consentPage(details, consent.handle),
+        200,
+        consent.headers,
+      );
+    }
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const form = await request.formData();
+    const handle = String(form.get("handle") ?? "");
+    if (form.get("decision") !== "approve") {
+      const denied = await oauth.denyConsent(request, handle);
+      denied.headers.set("Location", denied.redirectTo);
+      return new Response(null, { status: 302, headers: denied.headers });
+    }
+    const approved = await oauth.approveConsent(request, handle);
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: approved.request,
+      userId: account.sub,
+      metadata: {},
+      scope: approved.request.scope,
+      props: { userId: account.sub },
+    });
+    approved.headers.set("Location", redirectTo);
+    return new Response(null, { status: 302, headers: approved.headers });
+  } catch (error) {
+    if (!(error instanceof AuthorizationError)) throw error;
+    if (error.redirectTo)
+      return new Response(null, {
+        status: 302,
+        headers: { Location: error.redirectTo },
+      });
+    return page(
+      "つなげません",
+      `<h1>つなぐ手続きを続けられませんでした</h1><p>AI の画面から、もう一度つなぎ直してください。</p><p>${escapeHtml(error.description ?? "")}</p>`,
+      400,
+    );
+  }
+}

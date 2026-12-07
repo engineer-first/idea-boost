@@ -44,6 +44,8 @@ export const PrdResponseSchema = z.object({
   source: PrdSourceSchema,
   /** PRD_SECTION_KEYS の順に、すべての節を返す。 */
   sections: z.array(PrdSectionSchema),
+  /** 自分の AI からつなぐ先。Google でログインした人に、つなげる環境でだけ返す。 */
+  connector: z.object({ url: z.url() }).nullable().optional(),
 });
 /** 1 つの節を差し替える。revision はその節の版で、違えば 409 で最新を返す。書き手は境界の内側で決める。 */
 export const PrdUpdateSchema = z.strictObject({

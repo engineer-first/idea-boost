@@ -7,6 +7,7 @@ import {
 import type { VerifiedSession } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
 import { namedDurableObject } from "./lib/durable-object-location";
+import { revokeMcpGrants } from "./mcp/oauth-gateway";
 
 // 本人による退会と、使われなくなったゲストの自動削除。
 //
@@ -118,6 +119,7 @@ export async function handleDeleteAccount(
       await namedDurableObject(env.ROOM_DO, roomId).forgetAccount(userId);
     await account.forgetAccount();
     await env.DB.batch(forgetInD1(env.DB, userId, Date.now()));
+    await revokeMcpGrants(env, userId);
   } catch {
     return json(
       {
