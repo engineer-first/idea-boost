@@ -762,7 +762,7 @@ describe("開始待ちで進め方を選ぶ", () => {
         serverNow: Date.now(),
         stepMinutes: {},
         skippedSteps: [],
-        ...(boardMode ? { boardMode } : {}),
+        ...(boardMode ? { boardMode, boardFeatures: { pen: true } } : {}),
       });
     });
     return socket;
@@ -784,6 +784,19 @@ describe("開始待ちで進め方を選ぶ", () => {
     ).toBeNull();
     // フリーボードには次のステップがないので、進め方の説明（次へ・まって！）も出さない。
     expect(screen.queryByRole("list", { name: "進み方" })).toBeNull();
+  });
+
+  it("フリーボードを選ぶと使う道具を選べ、ペンを外すと送る", () => {
+    const socket = openWithBoardMode("free");
+    const pen = screen.getByRole("checkbox", { name: "ペン" });
+    expect(pen).toBeChecked();
+    fireEvent.click(pen);
+    expect(
+      socket.sent
+        .map((data) => JSON.parse(data))
+        .filter((message) => message.type === "room:board-features"),
+    ).toEqual([expect.objectContaining({ features: { pen: false } })]);
+    expect(pen).not.toBeChecked();
   });
 
   it("進め方を扱えないサーバーでは選べない", () => {

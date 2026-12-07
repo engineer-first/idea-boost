@@ -21,6 +21,7 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
+import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
@@ -78,6 +79,7 @@ import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
 import type { Decision, Member } from "../logic/room-reducer";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
+import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import {
   type CanvasSelectionOptions,
@@ -343,6 +345,7 @@ export type RoomBoardViewProps = {
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
+  boardFeatures?: BoardFeatureControls;
   noteCreationSupported?: boolean;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
@@ -495,6 +498,7 @@ export function RoomBoardView({
   strokes,
   onAddStroke,
   onDeleteStroke,
+  boardFeatures,
   noteCreationSupported = true,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
@@ -692,7 +696,18 @@ export function RoomBoardView({
   });
   // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
   // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
-  const interactionTool: CanvasTool = isPhoneBoard ? "select" : chosenTool;
+  // ペンはフリーボードで、ペンを使う設定のときだけ。切られたらペンを使っていた人は選択に戻る。
+  const penAvailable =
+    phase.kind === "free" &&
+    onAddStroke !== undefined &&
+    isBoardFeatureOn(boardFeatures?.features, "pen");
+  const interactionTool: CanvasTool =
+    isPhoneBoard || (chosenTool === "pen" && !penAvailable)
+      ? "select"
+      : chosenTool;
+  useEffect(() => {
+    if (!penAvailable && chosenTool === "pen") setInteractionTool("select");
+  }, [penAvailable, chosenTool]);
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
@@ -1160,7 +1175,7 @@ export function RoomBoardView({
       if (key === "h" || key === "v") {
         changeTool(key === "h" ? "hand" : "select");
         event.preventDefault();
-      } else if (key === "p" && phase.kind === "free" && onAddStroke) {
+      } else if (key === "p" && penAvailable) {
         changeTool("pen");
         event.preventDefault();
       }
@@ -3073,6 +3088,7 @@ export function RoomBoardView({
             strokes={strokes}
             onAddStroke={onAddStroke}
             onDeleteStroke={onDeleteStroke}
+            boardFeatures={boardFeatures}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
             selectedNoteId={selectedNoteId}

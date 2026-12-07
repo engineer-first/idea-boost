@@ -1780,3 +1780,34 @@ describe("フリーボードのペン", () => {
     ).toMatchObject({ strokeId: stroke.id });
   });
 });
+
+describe("フリーボードの機能のオン・オフ", () => {
+  const operationId = "55555555-5555-4555-8555-555555555555";
+
+  it("使う機能をまとめて送り、変わった機能が全員に届く", () => {
+    expect(
+      ClientMessageSchema.parse({
+        type: "room:board-features",
+        features: { pen: false },
+        operationId,
+      }),
+    ).toMatchObject({ features: { pen: false } });
+    expect(
+      ServerMessageSchema.parse({
+        type: "room:board-features-changed",
+        features: { pen: true },
+        operationId,
+      }),
+    ).toMatchObject({ features: { pen: true } });
+  });
+
+  it("知らない機能は送れない", () => {
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "room:board-features",
+        features: { pen: true, chat: true },
+        operationId,
+      }).success,
+    ).toBe(false);
+  });
+});

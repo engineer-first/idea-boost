@@ -2319,6 +2319,7 @@ export const FreeBoardPen: Story = {
     strokes: FREE_BOARD_STROKES,
     onAddStroke: fn(),
     onDeleteStroke: fn(),
+    boardFeatures: { features: { pen: true }, disabled: false, change: fn() },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -7,6 +7,10 @@
 // - phase はサーバーが真実を持つ。lobby がデフォルト。
 // - timer は serverNow と受信時刻の差でクライアント時計を補正する。
 
+import {
+  type BoardFeatures,
+  DEFAULT_BOARD_FEATURES,
+} from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
@@ -132,6 +136,17 @@ export function applyBoardModeServerMessage(
   return state;
 }
 
+// フリーボードで使う機能。欠落（旧サーバー）は既定のとおり使える。
+export function applyBoardFeaturesServerMessage(
+  state: BoardFeatures,
+  message: ServerMessage,
+): BoardFeatures {
+  if (message.type === "snapshot")
+    return message.boardFeatures ?? DEFAULT_BOARD_FEATURES;
+  if (message.type === "room:board-features-changed") return message.features;
+  return state;
+}
+
 // フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
 export function applyBoardStrokeServerMessage(
   state: BoardStroke[],
@@ -254,6 +269,7 @@ export function applyMemberServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:board-features-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -345,6 +361,7 @@ export function applyVotingCompletionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:board-features-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -440,6 +457,7 @@ export function applyDecisionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:board-features-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -549,6 +567,7 @@ export function applyPhaseServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:board-features-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":

@@ -10,6 +10,7 @@ import {
 import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
@@ -894,5 +895,45 @@ describe("applyBoardStrokeServerMessage", () => {
         strokeId: line.id,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("applyBoardFeaturesServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の機能に置き換え、欠落（旧サーバー）は既定のとおり使える", () => {
+    expect(
+      applyBoardFeaturesServerMessage(
+        { pen: true },
+        { ...snapshot, boardFeatures: { pen: false } },
+      ),
+    ).toEqual({ pen: false });
+    expect(applyBoardFeaturesServerMessage({ pen: false }, snapshot)).toEqual({
+      pen: true,
+    });
+  });
+
+  it("変更の通知で置き換える", () => {
+    expect(
+      applyBoardFeaturesServerMessage(
+        { pen: true },
+        {
+          type: "room:board-features-changed",
+          features: { pen: false },
+          operationId: "55555555-5555-4555-8555-555555555555",
+        },
+      ),
+    ).toEqual({ pen: false });
   });
 });

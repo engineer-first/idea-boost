@@ -350,6 +350,8 @@ function connectWithSnapshot(
       ideaMapSizeLevel: options?.ideaMapSizeLevel,
       ideaMapSizeInitialized: options?.ideaMapSizeInitialized,
       ideaMapDragging: options?.ideaMapDragging,
+      boardFeatures:
+        options?.phase?.kind === "free" ? { pen: true } : undefined,
     }),
   );
 
@@ -5137,5 +5139,35 @@ describe("フリーボード", () => {
     expect(
       sent().filter((message) => message.type === "stroke:add"),
     ).toHaveLength(1);
+  });
+
+  it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
+    const pen = screen.getByRole("menuitemcheckbox", { name: "ペン" });
+    expect(pen).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(pen);
+    const sent = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .filter((message) => message.type === "room:board-features");
+    expect(sent).toEqual([
+      expect.objectContaining({ features: { pen: false } }),
+    ]);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "room:board-features-changed",
+        features: { pen: false },
+        operationId: sent[0].operationId,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "ペン" })).toBeNull();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
   });
 });

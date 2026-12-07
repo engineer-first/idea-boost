@@ -123,6 +123,8 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
+import { boardFeatureHandlers } from "./board-features";
+import { getBoardFeatures } from "./board-features-store";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
@@ -236,6 +238,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
   ...boardModeHandlers,
+  ...boardFeatureHandlers,
   ...boardStrokeHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
@@ -272,6 +275,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:skipped-steps":
     case "room:recipe-consult":
     case "room:board-mode":
+    case "room:board-features":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2354,6 +2358,7 @@ export class RoomDO extends DurableObject {
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
       boardMode: getBoardMode(this.sql),
+      boardFeatures: getBoardFeatures(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,

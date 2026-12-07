@@ -2,6 +2,11 @@ import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 import { ScrollRegion } from "@/components/ui/scroll-region";
+import {
+  BOARD_FEATURE_NAMES,
+  type BoardFeatures,
+  DEFAULT_BOARD_FEATURES,
+} from "@/contracts/board-features";
 import type { BoardMode } from "@/contracts/board-mode";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
@@ -51,6 +56,10 @@ export type LobbyFlowGuideProps = {
   boardMode?: BoardMode;
   onBoardModeChange?: (boardMode: BoardMode) => void;
   boardModeDisabled?: boolean;
+  // フリーボードで使う機能（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
+  boardFeatures?: BoardFeatures;
+  onBoardFeaturesChange?: (features: BoardFeatures) => void;
+  boardFeaturesDisabled?: boolean;
 };
 
 function clampMinutes(value: number): number {
@@ -138,9 +147,13 @@ export function LobbyFlowGuide({
   boardMode = "flow",
   onBoardModeChange,
   boardModeDisabled = false,
+  boardFeatures = DEFAULT_BOARD_FEATURES,
+  onBoardFeaturesChange,
+  boardFeaturesDisabled = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
+  const features = useTranslations("app.freeBoard.features");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
   // フェーズの短い名前は、ルームを作成の見本の絵と同じ文言を使う。
@@ -234,7 +247,32 @@ export function LobbyFlowGuide({
           </fieldset>
         )}
         {boardMode === "free" ? (
-          <p className={styles.freeHint}>{t("boardMode.freeHint")}</p>
+          <>
+            <p className={styles.freeHint}>{t("boardMode.freeHint")}</p>
+            {onBoardFeaturesChange ? (
+              <fieldset className={styles.features}>
+                <legend className={styles.featuresLegend}>
+                  {features("legend")}
+                </legend>
+                {BOARD_FEATURE_NAMES.map((feature) => (
+                  <label key={feature} className={styles.boardModeOption}>
+                    <input
+                      type="checkbox"
+                      checked={boardFeatures[feature]}
+                      disabled={boardFeaturesDisabled}
+                      onChange={(event) =>
+                        onBoardFeaturesChange({
+                          ...boardFeatures,
+                          [feature]: event.target.checked,
+                        })
+                      }
+                    />
+                    {features(feature)}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+          </>
         ) : (
           <>
             {consult}
