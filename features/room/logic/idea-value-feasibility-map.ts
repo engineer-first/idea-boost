@@ -28,8 +28,17 @@ const AXIS_LABEL_BASE_FONT_SIZE = 48;
 const AXIS_LABEL_MIN_FONT_SIZE = 42;
 const AXIS_LABEL_MAX_FONT_SIZE = 87;
 
-export function isIdeaMapViewportStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.phase === 3 && phase.step >= 2;
+// freeBoardRoom: フリーボードで始めた部屋。投票・決定へ進んでも2軸マップは使わない。
+export function isIdeaMapViewportStep(
+  phase: RoomPhase,
+  freeBoardRoom = false,
+): boolean {
+  return (
+    !freeBoardRoom &&
+    phase.kind === "step" &&
+    phase.phase === 3 &&
+    phase.step >= 2
+  );
 }
 
 export function getIdeaValueFeasibilityMapDimensions(level: number): {

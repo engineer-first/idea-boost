@@ -13,6 +13,7 @@ import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { Carryover } from "@/contracts/room-protocol";
 import { DotVoteSticker } from "@/features/dot-vote";
 import { StickyNote } from "@/features/notes";
+import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import styles from "./board-context.module.css";
@@ -51,7 +52,7 @@ export function BoardContext({
   roomNameLoading = false,
 }: BoardContextProps) {
   const t = useTranslations("app.boardContext");
-  const usesIdeaMapViewport = isIdeaMapViewportStep(phase);
+  const usesIdeaMapViewport = isIdeaMapViewportStep(phase, useFreeBoardRoom());
   // 2軸マップのステップは、前のステップで開いたカードを持ち越さず閉じて入る。
   // 開いたカードがマップの左上と縦軸の「高」を隠すため。
   const phaseKey =

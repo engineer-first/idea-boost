@@ -548,10 +548,13 @@ export function getAdvanceBlock(
 ): { message: string | null } | null {
   if (isLobby(current))
     return { message: "ロビー中は次フェーズに進めません。" };
-  if (current.kind === "free")
-    return { message: "フリーボードには次のステップがありません。" };
   if (isRoomClosed(ctx.sql))
     return { message: "完了したルームは変更できません。" };
+  // フリーボードからは、書いた付箋があれば投票・決定へ進める。
+  if (current.kind === "free")
+    return hasCandidateNotes(ctx.sql, 3)
+      ? null
+      : { message: "付箋がないため投票へ進めません。" };
   if (current.step === 2) {
     const sharing = getSharingState(ctx.sql);
     if (sharing && sharing.status !== "complete")
@@ -718,6 +721,8 @@ async function commitAdvance(
   current: RoomPhase,
   expectedRevision: number,
 ): Promise<boolean> {
+  if (current.kind === "free")
+    return commitFreeBoardAdvance(ctx, current, expectedRevision);
   if (current.kind !== "step") return false;
   const next = nextRoomPhase(ctx.sql, current);
   if (next.kind !== "step" || next === current) return false;
@@ -867,6 +872,52 @@ async function commitAdvance(
     ...(isAdditionalWriting(ctx.sql, next)
       ? { isAdditionalWriting: true }
       : {}),
+    phaseRevision: getPhaseRevision(ctx.sql),
+    rollbackTarget: getRollbackTarget(ctx.sql),
+  });
+  return true;
+}
+
+// フリーボードから投票・決定へ移る。書いた付箋はすでに全員の板にあるアイデアなので、
+// 掃除や持ち越しはせず、工程だけを進める。戻る先（rollback）は作らない。
+async function commitFreeBoardAdvance(
+  ctx: HandlerCtx,
+  current: Extract<RoomPhase, { kind: "free" }>,
+  expectedRevision: number,
+): Promise<boolean> {
+  const next = nextRoomPhase(ctx.sql, current);
+  if (next.kind !== "step") return false;
+  const committed = await runAuthorizedMutationTransaction(ctx, async () => {
+    if (
+      getPhaseRevision(ctx.sql) !== expectedRevision ||
+      encodePhase(getPhase(ctx.sql)) !== encodePhase(current) ||
+      getAdvanceBlock(ctx, current) !== null
+    ) {
+      replyForbidden(ctx);
+      return false;
+    }
+    recordProgressTransition(ctx.sql, current, next, "next");
+    savePhase(ctx.sql, next);
+    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
+    resetTimerState(ctx.sql);
+    await syncRoomAlarm(ctx.storage, ctx.sql);
+    return true;
+  });
+  if (!committed) return false;
+  ctx.broadcaster.retireAllActiveDrags();
+  // 投票の数え方と候補を、投票の工程の形で全員に配り直す。
+  ctx.refreshSnapshots();
+  ctx.broadcaster.broadcastToAll({
+    type: "phase:updated",
+    groupRevision: Number(
+      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
+        .group_revision,
+    ),
+    mapRevision: Number(
+      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
+        .map_revision,
+    ),
+    phase: next,
     phaseRevision: getPhaseRevision(ctx.sql),
     rollbackTarget: getRollbackTarget(ctx.sql),
   });

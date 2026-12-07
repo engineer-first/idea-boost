@@ -66,6 +66,7 @@ import {
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
+import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import {
   INITIAL_PHASE_PROGRESS,
@@ -83,6 +84,7 @@ import {
 } from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
 import { BoardHintButton } from "../molecules/board-hint-button";
+import { FreeBoardNextMenu } from "../molecules/free-board-next-menu";
 import {
   NextStepButton,
   type NextStepWaiting,
@@ -236,7 +238,8 @@ export function RoomBoardHeader({
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
-  const usesIdeaMapViewport = isIdeaMapViewportStep(phase);
+  const freeBoardRoom = useFreeBoardRoom();
+  const usesIdeaMapViewport = isIdeaMapViewportStep(phase, freeBoardRoom);
   useEffect(() => {
     const area = controlsAreaRef.current;
     const header = area?.closest<HTMLElement>(
@@ -569,7 +572,10 @@ export function RoomBoardHeader({
   // 3-5 の完了。広い画面では上部中央の帯の矢印の位置に置き、矢印と違う色と「完了」の文字で、
   // 次のステップではなく完了だと分かるようにする（2026-12-04 のオーナーの指摘）。
   // 狭い画面はほかのステップの「次のステップへ」と同じ右上の操作欄に置く。
-  const showsFinalCompletion = isResultStep(phase) && isFinalStep;
+  // フリーボードから進んだ部屋は課題・問いを決めていないので、3 件をまとめる成果の完了は出さない。
+  // 決めたアイデアは盤面のはんこで残る。
+  const showsFinalCompletion =
+    isResultStep(phase) && isFinalStep && !freeBoardRoom;
   const finalCompletionControl = (appearance: "band" | "label") =>
     outcomePublished && hasFinalDecision ? (
       <Button
@@ -801,7 +807,12 @@ export function RoomBoardHeader({
               roomNameLoading={!roomNameLoaded}
               locationOnNarrowOnly={phase.kind === "step"}
               guideControl={
-                usesPhoneHint ? (
+                phase.kind === "free" ? (
+                  <FreeBoardNextMenu
+                    disabled={nextStepDisabled}
+                    onVote={onNextPhase}
+                  />
+                ) : usesPhoneHint ? (
                   <>
                     {/* スマホ縦では「進め方」をヒントのシートから開く。案内そのもの（自動で開く
                         判定と画面）は置いたまま、ボタンだけ隠す。 */}

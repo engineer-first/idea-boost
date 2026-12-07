@@ -8,9 +8,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type { RoomStepPhase } from "@/contracts/phase";
+import { type RoomStepPhase, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { getNextLabelKey } from "../logic/advance-notice";
+import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
@@ -50,6 +51,8 @@ export function PhaseStepTrail({
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   const skippedSteps = useBoardSkippedSteps();
+  // フリーボードから進んだ部屋は、書き出し・共有・2軸評価を通っていないので、投票と決定だけを並べる。
+  const freeBoardRoom = useFreeBoardRoom();
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
     <div
@@ -88,7 +91,11 @@ export function PhaseStepTrail({
       >
         {/* 開始待ちで外したステップは並べない。 */}
         {listFlowSteps(skippedSteps)
-          .filter((item) => item.phase === phase.phase)
+          .filter(
+            (item) =>
+              item.phase === phase.phase &&
+              (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
+          )
           .map(({ step, kind, key }) => {
             const name = translate(`stepNames.${phase.phase}-${step}`);
             const state: StepState =

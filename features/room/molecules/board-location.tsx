@@ -146,6 +146,7 @@ export function BoardLocation({
             <span className={`${styles.static} ${styles.currentAction}`}>
               <span className={styles.currentStep}>{t("free")}</span>
             </span>
+            <div className={styles.action}>{action}</div>
           </div>
         </div>
       </div>

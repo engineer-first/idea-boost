@@ -435,7 +435,8 @@
       "3-1": "For now, one idea you can talk about is enough",
       "3-2": "For now, it is enough that everyone has brought out their notes",
       "3-3": "For now, rough positions are enough",
-      "3-4": "For now, it is enough that all votes are used"
+      "3-4": "For now, it is enough that all votes are used",
+      "free": "For now, it's enough to have notes to talk about"
     }
   },
   "boardAdopt": {
@@ -2026,6 +2027,11 @@
       "sticky": "Sticky note",
       "bubble": "Speech bubble",
       "failed": "Could not change the note shape."
+    },
+    "next": {
+      "menu": "What's next",
+      "vote": "Vote and decide",
+      "voteHint": "Put stickers on notes and pick one idea"
     }
   }
 }
