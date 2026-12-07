@@ -174,43 +174,46 @@ export function LobbyFlowGuide({
         <h2 id={howToTitleId} className={styles.title}>
           {t("howTo")}
         </h2>
-        <ol aria-labelledby={howToTitleId} className={styles.howTo}>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              1
-            </span>
-            <span className={styles.howToText}>{t("doStep")}</span>
-          </li>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              2
-            </span>
-            <span className={styles.howToText}>
-              {t("anyone")}
-              {/* 押せない見本。実際のボタンと同じ形で、どれを押すかを伝える。 */}
-              <span className={styles.nextSample}>
-                <span className="sr-only">{quoteOpen}</span>
-                {t("next")}
-                <span className="sr-only">{quoteClose}</span>
+        {/* フリーボードには次のステップがないので、次へ・まって！の説明は出さない。 */}
+        {boardMode !== "free" && (
+          <ol aria-labelledby={howToTitleId} className={styles.howTo}>
+            <li>
+              <span aria-hidden="true" className={styles.howToNumber}>
+                1
               </span>
-              {t("anyoneAfter")}
-            </span>
-          </li>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              3
-            </span>
-            <span className={styles.howToText}>
-              {t("notice")}
-              <span className={styles.holdSample}>
-                <span className="sr-only">{quoteOpen}</span>
-                {notice("hold")}
-                <span className="sr-only">{quoteClose}</span>
+              <span className={styles.howToText}>{t("doStep")}</span>
+            </li>
+            <li>
+              <span aria-hidden="true" className={styles.howToNumber}>
+                2
               </span>
-              {t("noticeAfter")}
-            </span>
-          </li>
-        </ol>
+              <span className={styles.howToText}>
+                {t("anyone")}
+                {/* 押せない見本。実際のボタンと同じ形で、どれを押すかを伝える。 */}
+                <span className={styles.nextSample}>
+                  <span className="sr-only">{quoteOpen}</span>
+                  {t("next")}
+                  <span className="sr-only">{quoteClose}</span>
+                </span>
+                {t("anyoneAfter")}
+              </span>
+            </li>
+            <li>
+              <span aria-hidden="true" className={styles.howToNumber}>
+                3
+              </span>
+              <span className={styles.howToText}>
+                {t("notice")}
+                <span className={styles.holdSample}>
+                  <span className="sr-only">{quoteOpen}</span>
+                  {notice("hold")}
+                  <span className="sr-only">{quoteClose}</span>
+                </span>
+                {t("noticeAfter")}
+              </span>
+            </li>
+          </ol>
+        )}
 
         {onBoardModeChange && (
           <fieldset className={styles.boardMode}>

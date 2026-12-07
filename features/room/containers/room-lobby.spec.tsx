@@ -782,6 +782,8 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(
       screen.queryByRole("spinbutton", { name: /の時間（分）$/ }),
     ).toBeNull();
+    // フリーボードには次のステップがないので、進め方の説明（次へ・まって！）も出さない。
+    expect(screen.queryByRole("list", { name: "進み方" })).toBeNull();
   });
 
   it("進め方を扱えないサーバーでは選べない", () => {
