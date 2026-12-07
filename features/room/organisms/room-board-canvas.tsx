@@ -11,6 +11,7 @@ import type {
   RefObject,
 } from "react";
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -92,6 +93,7 @@ import {
   useLiveCamera,
 } from "../logic/live-camera";
 import type { Decision } from "../logic/room-reducer";
+import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type {
   CanvasMarquee,
@@ -124,6 +126,9 @@ const NO_STROKES: readonly BoardStroke[] = [];
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
+// 盤面の付箋カード。付箋 1 枚が動いたときに、ほかの付箋カードを描き直さない。
+const BoardNoteCard = memo(NoteCard, arePropsShallowEqual);
+
 // カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
 function LiveCameraView({
   live,
@@ -628,6 +633,7 @@ export function RoomBoardCanvas({
     ? (keyboardDecideHintNoteId ?? adoptionHoverNoteId)
     : null;
   const canvasZoom = displayZoom ?? camera.zoom;
+  const stableHandlers = useStableHandlers();
   const boardCanvasRef = useRef<HTMLDivElement>(null);
   const gridBackdropRef = useRef<HTMLDivElement>(null);
   // パン・ズームの途中は React を通さず、盤面の移動と方眼の位置だけを書き換える。
@@ -828,8 +834,9 @@ export function RoomBoardCanvas({
     displayScale: number | "responsive-map" = 1,
     isAdoptTarget = false,
   ) {
+    const handler = stableHandlers;
     return (
-      <NoteCard
+      <BoardNoteCard
         key={`${note.id}:${rollbackRevision}`}
         note={note}
         maxDisplayHeight={
@@ -880,7 +887,7 @@ export function RoomBoardCanvas({
         decisionPlacement={
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
-        onClearDecision={onDecisionClear}
+        onClearDecision={handler("onClearDecision", onDecisionClear)}
         isAdoptionFocused={
           adoptionFocusNoteId === note.id && decision?.noteId !== note.id
         }
@@ -888,21 +895,33 @@ export function RoomBoardCanvas({
         // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
         showDecideHint={isAdoptTarget && decideHintNoteId === note.id}
         disabled={isDisconnected}
-        onSelect={(id, options) => {
-          if (writingCollapsed && id) setPreviewNoteId(id);
-          else if (phoneAddModeOn && id)
-            onSelect(id, { ...options, shiftKey: true });
-          else onSelect(id, options);
-        }}
-        onDragStart={onNoteDragStart}
-        onContentChange={onNoteContentChange}
+        onSelect={handler(
+          "onSelect",
+          (
+            id: string,
+            options?: { shiftKey?: boolean; bringToFront?: boolean },
+          ) => {
+            if (writingCollapsed && id) setPreviewNoteId(id);
+            else if (phoneAddModeOn && id)
+              onSelect(id, { ...options, shiftKey: true });
+            else onSelect(id, options);
+          },
+        )}
+        onDragStart={handler("onDragStart", onNoteDragStart)}
+        onContentChange={handler("onContentChange", onNoteContentChange)}
         draftValue={draftValue?.(note.id)}
-        onDraftChange={onDraftChange}
-        onDraftCompositionStart={onDraftCompositionStart}
-        onDraftCompositionEnd={onDraftCompositionEnd}
-        onDelete={handleNoteDelete}
-        onExclude={onNoteExclude}
-        onRestore={onNoteRestore}
+        onDraftChange={handler("onDraftChange", onDraftChange)}
+        onDraftCompositionStart={handler(
+          "onDraftCompositionStart",
+          onDraftCompositionStart,
+        )}
+        onDraftCompositionEnd={handler(
+          "onDraftCompositionEnd",
+          onDraftCompositionEnd,
+        )}
+        onDelete={handler("onDelete", handleNoteDelete)}
+        onExclude={handler("onExclude", onNoteExclude)}
+        onRestore={handler("onRestore", onNoteRestore)}
         vote={{
           phase: dotVotePhaseOf(phase),
           displayMode: voteDisplayMode,
@@ -914,16 +933,22 @@ export function RoomBoardCanvas({
           // 通常のポインター投票は RoomBoardView がパレットからのドロップ座標を
           // 受けて送る。キーボードは指す位置が無いので、本文の下の余白に、
           // 貼られたシールを避けて置く。
-          onVote: (noteId, kind, noteHeightPx) => {
-            const { x, y } = keyboardVoteStickerPosition(
-              note.dotVoteStickers,
-              noteHeightPx,
-            );
-            onNoteVote(noteId, kind, x, y);
-          },
-          onVoteRemove: onNoteVoteRemove,
-          onStickerRemove: onNoteVoteStickerRemove,
-          onStickerDragStart: onNoteVoteStickerDragStart,
+          onVote: handler(
+            `${note.id}:onVote`,
+            (noteId: string, kind: DotVoteKind, noteHeightPx: number) => {
+              const { x, y } = keyboardVoteStickerPosition(
+                note.dotVoteStickers,
+                noteHeightPx,
+              );
+              onNoteVote(noteId, kind, x, y);
+            },
+          ),
+          onVoteRemove: handler("onVoteRemove", onNoteVoteRemove),
+          onStickerRemove: handler("onStickerRemove", onNoteVoteStickerRemove),
+          onStickerDragStart: handler(
+            "onStickerDragStart",
+            onNoteVoteStickerDragStart,
+          ),
         }}
         className="relative pointer-events-auto"
         style={
