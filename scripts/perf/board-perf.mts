@@ -17,6 +17,7 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CDPSession, chromium, type Page } from "playwright";
 import {
+  backgroundPoint,
   installProbe,
   noteCardCount,
   startPeerMoves,
@@ -204,6 +205,30 @@ async function center(page: Page): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+// スマホ縦では手のひらツールが無く、背景を 1 本指でなぞってパンする。
+async function touchPan(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const point = await page.evaluate(backgroundPoint);
+  if (!point) throw new Error("盤面の背景が見える点が見つかりません。");
+  const { x, y } = point;
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    px: number,
+    py: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py, id: 1 }],
+    });
+  await touch("touchStart", x, y);
+  for (let i = 0; i < 60; i += 1) {
+    const t = i / 59;
+    await touch("touchMove", x + Math.sin(t * Math.PI * 2) * 120, y + t * 120);
+  }
+  await touch("touchEnd", x, y);
+  await cdp.detach();
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
   // トラックパッドの 2 本指スクロールと同じホイールでのパン。
   "pan-wheel": async (page) => {
@@ -216,6 +241,10 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
   },
   // 手のひらツールで背景をドラッグしてパン（スマホ・タブレットの 1 本指のパンと同じ経路）。
   "pan-drag": async (page) => {
+    if (MOBILE) {
+      await touchPan(page);
+      return;
+    }
     await page.getByRole("button", { name: "手のひらツール" }).click();
     const { x, y } = await center(page);
     await page.mouse.move(x, y);
