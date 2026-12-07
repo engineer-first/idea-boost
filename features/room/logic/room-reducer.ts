@@ -225,6 +225,7 @@ export function applyMemberServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
       return members;
@@ -312,6 +313,7 @@ export function applyVotingCompletionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
       return completedVoterIds;
@@ -403,6 +405,7 @@ export function applyDecisionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
       return decision;
@@ -508,6 +511,7 @@ export function applyPhaseServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
       return phase;

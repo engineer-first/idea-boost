@@ -1,6 +1,6 @@
 import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   type SkippableStepKey,
@@ -41,6 +41,8 @@ export type LobbyFlowGuideProps = {
   skippedSteps?: SkippedSteps;
   onSkipToggle?: (step: SkippableStepKey) => void;
   skipDisabled?: boolean;
+  // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
+  consult?: ReactNode;
 };
 
 function clampMinutes(value: number): number {
@@ -124,6 +126,7 @@ export function LobbyFlowGuide({
   skippedSteps,
   onSkipToggle,
   skipDisabled = false,
+  consult,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -199,6 +202,7 @@ export function LobbyFlowGuide({
           </li>
         </ol>
 
+        {consult}
         <div className={styles.flowHeading}>
           <h2 id={flowTitleId} className={styles.title}>
             {t("flowTitle")}

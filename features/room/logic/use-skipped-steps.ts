@@ -15,6 +15,8 @@ export type SkippedStepsControls = {
   disabled: boolean;
   // ステップを外す・戻すを切り替える。
   toggle: (key: SkippableStepKey) => void;
+  // 外すステップを丸ごと置き換える（作るときに選んだ流れの見本を当てる）。
+  replace: (skippedSteps: SkippedSteps) => void;
 };
 
 type Options = {
@@ -55,6 +57,9 @@ export function useSkippedSteps({
   return {
     skippedSteps: value,
     ...controls,
+    replace(next) {
+      change(SKIPPABLE_STEP_KEYS.filter((key) => next.includes(key)));
+    },
     toggle(key) {
       const skipped = value.includes(key);
       change(

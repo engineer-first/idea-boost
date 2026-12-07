@@ -22,6 +22,10 @@ import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { RoomPhaseSchema } from "./phase";
+import {
+  RecipeConsultSceneSchema,
+  RecipeConsultStateSchema,
+} from "./recipe-consult";
 import { RoomNameSchema } from "./room-name";
 import { SharingReactionKindSchema } from "./sharing-reactions";
 import { SkippedStepsSchema } from "./skipped-steps";
@@ -466,6 +470,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema,
     operationId: z.guid(),
   }),
+  // 開始待ちで「どんな場面？」を AI に相談する。中の参加者なら誰でも、部屋で 2 回まで。
+  z.strictObject({
+    type: z.literal("room:recipe-consult"),
+    scene: RecipeConsultSceneSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -898,6 +908,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema,
     operationId: z.guid(),
   }),
+  // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
+  z.strictObject({
+    type: z.literal("room:recipe-consulted"),
+    recipeConsult: RecipeConsultStateSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -928,6 +944,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     ideaMapSettings: IdeaMapSettingsSchema.optional(),
     // 開始待ちで外したステップ。欠落は旧サーバーで、外せない（すべて行う）とする。
     skippedSteps: SkippedStepsSchema.optional(),
+    // AI への流れの相談。欠落は旧サーバーか AI を使えない環境で、相談の欄を出さない。
+    recipeConsult: RecipeConsultStateSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

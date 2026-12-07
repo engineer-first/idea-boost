@@ -63,7 +63,49 @@
     "placeholder": "例：僕たちのアプリにAI機能を組み込むには",
     "pending": "準備中…",
     "retry": "もう一度試す",
-    "submit": "新しいルームを作成"
+    "submit": "新しいルームを作成",
+    "recipes": {
+      "legend": "流れ",
+      "time": "時間",
+      "scene": "場面",
+      "minutes": "{minutes}分",
+      "recommended": "おすすめ",
+      "phases": {
+        "1": "課題",
+        "2": "問い",
+        "3": "アイデア"
+      },
+      "names": {
+        "thorough": "じっくり",
+        "balanced": "ほどよく",
+        "quick": "さっと",
+        "express": "ちょこっと"
+      },
+      "descriptions": {
+        "thorough": "すべてのステップ",
+        "balanced": "すべてのステップを短めに",
+        "quick": "整理と 2軸評価を省く",
+        "express": "個人・共有・決定だけ"
+      },
+      "scenes": {
+        "hackathon": "ハッカソン",
+        "class": "授業",
+        "retro": "会議のふりかえり",
+        "planning": "新しい企画",
+        "festival": "文化祭"
+      },
+      "sample": {
+        "aria": "できあがりの例",
+        "problem": "準備が直前に集中する",
+        "question": "どうすれば準備を前倒しできる？",
+        "idea": "係ごとに週1の15分会",
+        "decided": "決定"
+      },
+      "later": "ステップと時間は、開始待ちで 1 つずつ変えられます。",
+      "change": "流れを変える（いま：{name} {minutes}）",
+      "dialogTitle": "流れを選ぶ",
+      "done": "この流れにする"
+    }
   },
   "joinRoom": {
     "title": "ルームに参加",
@@ -166,7 +208,20 @@
     "skipStep": "{step}を外す",
     "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",
-    "restoreStepShort": "このステップを戻す"
+    "restoreStepShort": "このステップを戻す",
+    "consult": {
+      "title": "AI に相談",
+      "remaining": "残り {count} 回",
+      "label": "どんな場面？",
+      "placeholder": "例：高校の授業で文化祭の出し物を決める",
+      "submit": "AI に相談",
+      "pending": "考えています…",
+      "failed": "AI に相談できませんでした。見本から選んでください。",
+      "apply": "この流れにする",
+      "axes": "↑ {y} → {x}",
+      "axesLabel": "縦の軸 {y}、横の軸 {x}",
+      "recipes": "見本"
+    }
   },
   "boardHeader": {
     "votingComplete": "投票完了",

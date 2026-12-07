@@ -17,6 +17,7 @@ export {
   OUTCOME_STEP_PARAM,
   RoomOutcomeView,
 } from "./molecules/room-outcome-view";
+export { RoomRecipePicker } from "./molecules/room-recipe-picker";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

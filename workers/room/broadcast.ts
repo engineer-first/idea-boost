@@ -149,7 +149,8 @@ export class RoomBroadcaster {
           | "group:updated"
           | "group:deleted"
           | "group:revision"
-          | "group:auto:state";
+          | "group:auto:state"
+          | "room:recipe-consulted";
       }
     >,
     canView: (viewerId: string) => boolean,

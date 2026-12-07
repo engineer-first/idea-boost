@@ -15,6 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { issueCreationId } from "@/contracts/room-creation";
+import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import type { RoomCreationIntent } from "../logic/room-creation-storage";
 
 const m = vi.hoisted(() => ({
@@ -134,6 +135,24 @@ describe("ホームからのルーム作成", () => {
       expect.objectContaining({ name: "相談" }),
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+  it("選んだ流れの見本を、作った部屋の開始待ちへ控える", async () => {
+    sessionStorage.clear();
+    render(
+      <CreateRoomSection
+        currentUserId={USER}
+        recipePicker={
+          <input type="radio" name="recipe" value="quick" aria-label="さっと" />
+        }
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+    await userEvent.click(screen.getByRole("radio", { name: "さっと" }));
+    await click();
+    await waitFor(() =>
+      expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
+    );
+    expect(takePendingRoomRecipe(ROOM)).toBe("quick");
   });
   it("未送信の前回分を再送せず新しいIDと名前で作成する", async () => {
     const previous = { ...intent(), state: "prepared" as const };
@@ -512,4 +531,40 @@ it("保存中に別タブが選んだ使用済みルームへは移動せず再�
   await screen.findByRole("button", { name: "もう一度試す" });
   expect(m.create).not.toHaveBeenCalled();
   expect(m.push).not.toHaveBeenCalled();
+});
+
+it("前のルームからの移動を待って作成した場合も、選んだ流れの見本を作った部屋へ控える", async () => {
+  sessionStorage.clear();
+  m.create.mockImplementation(async (input) => ({
+    ok: false,
+    outcome: "unknown",
+    error: "移動中です",
+    pendingOperation: {
+      kind: "pending",
+      operationId: "22222222-2222-4222-8222-222222222222",
+      progress: "joining",
+      error: "移動中です",
+      target: { kind: "create", input },
+      targetName: "",
+    },
+  }));
+  m.participationQuery.mockResolvedValue({ kind: "ready", roomId: ROOM });
+  render(
+    <CreateRoomSection
+      currentUserId={USER}
+      recipePicker={
+        <input
+          type="radio"
+          name="recipe"
+          value="express"
+          aria-label="ちょこっと"
+        />
+      }
+    />,
+  );
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  await userEvent.click(screen.getByRole("radio", { name: "ちょこっと" }));
+  await click();
+  await waitFor(() => expect(m.push).toHaveBeenCalled());
+  expect(takePendingRoomRecipe(ROOM)).toBe("express");
 });

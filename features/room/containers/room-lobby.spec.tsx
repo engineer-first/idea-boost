@@ -7,9 +7,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
+import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 
 // useRouter の戻り値は毎レンダー同じ参照にする（effect の再実行ループ防止）。
 const bindEntry = vi.hoisted(() => vi.fn());
@@ -636,5 +639,107 @@ describe("ステップの時間の打ち替え", () => {
       name: /の時間（分）$/,
     }))
       expect(field).toBeDisabled();
+  });
+});
+
+describe("作るときに選んだ流れの見本", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("作った本人の開始待ちで、外すステップと時間を 1 回だけ送る", () => {
+    savePendingRoomRecipe(ROOM_ID, "express");
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+      });
+    });
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(
+      sent.filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([
+      expect.objectContaining({
+        skippedSteps: ["1-3", "1-4", "2-3", "3-3", "3-4"],
+      }),
+    ]);
+    expect(
+      sent.filter((message) => message.type === "room:step-minutes"),
+    ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
+  });
+});
+
+describe("開始待ちで AI に流れを相談する", () => {
+  function openWithConsult() {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        ideaMapSettings: { axisLabels: null, background: "grid" },
+        recipeConsult: {
+          remaining: 1,
+          consultations: [recipeConsultationFixture],
+        },
+      });
+    });
+    return socket;
+  }
+
+  it("場面を送り、返ってきたカードを選ぶと流れと 2 軸の名前を開始待ちの設定として送る", () => {
+    const socket = openWithConsult();
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /さっと/ });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    );
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "room:recipe-consult", scene: "文化祭" }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        type: "room:skipped-steps",
+        skippedSteps: ["1-3", "3-3"],
+      }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        type: "room:idea-map-settings",
+        settings: {
+          axisLabels: { y: "面白さ", x: "準備の軽さ" },
+          background: "grid",
+        },
+      }),
+    );
+  });
+
+  it("相談を扱えないサーバーでは相談の欄を出さない", () => {
+    renderStart();
+    expect(screen.queryByRole("button", { name: "AI に相談" })).toBeNull();
   });
 });
