@@ -74,6 +74,7 @@ import {
   arrangeNotes,
   selectionActionsAnchor,
 } from "../logic/free-board-arrange";
+import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { formatFreeBoardText } from "../logic/free-board-text";
 import {
   getIdeaMapNoteBodyFontSize,
@@ -500,7 +501,10 @@ export function RoomBoardCanvas({
   const adoptionTargetLabel = adoptionMessages(adoptionTargetKey);
   // 3-2からボード上の2軸マップで共有・配置し、投票・決定まで同じマップを引き継ぐ。
   // 配置済みの付箋がある3-1の書き足しでも、同じマップを後ろに見せる。
+  // フリーボードで始めた部屋は、投票・決定へ進んでも書いた場所の付箋のまま見せる。
+  const freeBoardRoom = useFreeBoardRoom();
   const isIdeaValueFeasibilityMapVisible =
+    !freeBoardRoom &&
     phase.kind === "step" &&
     phase.phase === 3 &&
     (phase.step >= 2 || notes.length > 0);

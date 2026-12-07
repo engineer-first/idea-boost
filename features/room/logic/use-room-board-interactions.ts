@@ -45,6 +45,8 @@ export type UseRoomBoardInteractionsArgs = {
   currentUserId: string;
   draggingNoteId: string | null;
   phase: RoomPhase;
+  // フリーボードで始めた部屋。投票・決定へ進んでも2軸マップを使わず、付箋に合わせる。
+  freeBoardRoom?: boolean;
   isAdditionalWriting?: boolean;
   sharing?: SharingState | null;
   isDecided?: boolean;
@@ -171,6 +173,7 @@ export function useRoomBoardInteractions({
   currentUserId,
   draggingNoteId,
   phase,
+  freeBoardRoom = false,
   isAdditionalWriting = false,
   sharing = null,
   isDecided = false,
@@ -191,7 +194,7 @@ export function useRoomBoardInteractions({
   const boardRootRef = useRef<HTMLDivElement>(null);
   const boardScrollerRef = useRef<HTMLDivElement>(null);
   const privateToolbarRef = useRef<HTMLDivElement>(null);
-  const usesIdeaMapViewport = isIdeaMapViewportStep(phase);
+  const usesIdeaMapViewport = isIdeaMapViewportStep(phase, freeBoardRoom);
   const presenterViewRef = useRef<RemotePresenterView | null>(presenterView);
   presenterViewRef.current = presenterView;
 
@@ -217,6 +220,7 @@ export function useRoomBoardInteractions({
     zoomRatioRef.current = zoom / view.zoom;
   }, []);
   const isIdeaValueFeasibilityMapVisible =
+    !freeBoardRoom &&
     phase.kind === "step" &&
     phase.phase === 3 &&
     (phase.step >= 2 || notes.length > 0);
@@ -252,7 +256,9 @@ export function useRoomBoardInteractions({
     getFitInsets,
     notes,
     selectedNoteIds,
+    // 2軸マップの枠に合わせる。フリーボードで始めた部屋は付箋に合わせる。
     fitViewport:
+      !freeBoardRoom &&
       phase.kind === "step" &&
       phase.phase === 3 &&
       (phase.step >= 2 || notes.length > 0),

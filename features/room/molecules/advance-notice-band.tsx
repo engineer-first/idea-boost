@@ -8,12 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { isResultStep, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import {
-  isResultStep,
-  type RoomStepPhase,
-  VOTING_STEP_BY_PHASE,
-} from "@/contracts/phase";
-import {
+  type AdvanceFromPhase,
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
@@ -40,8 +37,8 @@ export type AdvanceNoticeBandProps = {
   cause: "self" | "member" | "votes" | "timer";
   // cause が member のときの、押した人の名前。
   initiatorName?: string;
-  // いまのステップ。次のステップと文言はここから決める。
-  phase: RoomStepPhase;
+  // いまのステップ（フリーボードを含む）。次のステップと文言はここから決める。
+  phase: AdvanceFromPhase;
   endsAt: number;
   durationMs: number;
   serverOffsetMs: number;
@@ -99,7 +96,8 @@ export function AdvanceNoticeBand({
       : 0;
   // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
   const next = getNextStepPhase(phase, skippedSteps);
-  const phaseKey = `${phase.phase}-${phase.step}`;
+  const phaseKey =
+    phase.kind === "free" ? "free" : `${phase.phase}-${phase.step}`;
   const who =
     cause === "member"
       ? translate("whoMember", { name: initiatorName ?? "" })

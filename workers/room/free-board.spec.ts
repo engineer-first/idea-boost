@@ -201,7 +201,7 @@ describe("フリーボードで進める", () => {
     expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
   });
 
-  it("フリーボードから次のステップへは進まない", async () => {
+  it("付箋が無いフリーボードからは、投票へ進まない", async () => {
     const { roomId, a } = await startFree();
     send(a, {
       type: "phase:next",
@@ -209,6 +209,59 @@ describe("フリーボードで進める", () => {
       expectedRevision: await phaseRevision(roomId),
     });
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(
+      await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
+    ).toEqual({ kind: "free" });
+  });
+
+  it("付箋があれば、誰でも次にすることで予告を出し、止められなければ全員がドット投票へ進む", async () => {
+    const { roomId, a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "古着の交換会",
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(b, "note:inserted");
+    send(b, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    for (const socket of [a, b])
+      expect(await replyOf(socket, "phase:updated")).toMatchObject({
+        phase: { kind: "step", phase: 3, step: 4 },
+      });
+  });
+
+  it("フリーボードからの予告も、全員が「まって！」で止められる", async () => {
+    const owner = guest("はな");
+    const peer = guest("たろう");
+    const { roomId, inviteCode } = await createRoomAs(owner);
+    await joinRoomAs(peer, inviteCode);
+    const a = await connectRoomAs(owner, roomId, { notices: "deliver" });
+    const b = await connectRoomAs(peer, roomId, { notices: "deliver" });
+    sockets.push(a, b);
+    chooseMode(a, "free");
+    await replyOf(b, "room:board-mode-changed");
+    send(a, { type: "start_phase" });
+    await replyOf(b, "phase:updated");
+    send(a, {
+      type: "note:create",
+      content: "古着の交換会",
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(b, "note:inserted");
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    await replyOf(a, "phase:notice");
+    const notice = (await replyOf(b, "phase:notice")) as {
+      notice: { noticeId: string };
+    };
+    send(b, { type: "phase:hold", noticeId: notice.notice.noticeId });
+    expect(await replyOf(a, "phase:notice")).toMatchObject({ notice: null });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual({ kind: "free" });

@@ -103,9 +103,17 @@ export function getNextRoomPhase(
   current: RoomPhase,
   skippedSteps: readonly string[],
 ): RoomPhase {
-  // フリーボードは「次のステップへ」で進まない。
-  if (current.kind === "free") return current;
   const flow = listFlowSteps(skippedSteps);
+  // フリーボードの次は、書いた付箋（アイデアのフェーズ）にシールを貼るドット投票。
+  // 投票を外した部屋は決定へ進む。
+  if (current.kind === "free") {
+    const next = flow.find(
+      (item) => item.phase === 3 && item.step >= VOTING_STEP_BY_PHASE[3],
+    );
+    return next
+      ? { kind: "step", phase: next.phase, step: next.step }
+      : current;
+  }
   const next =
     current.kind === "lobby"
       ? flow[0]

@@ -301,6 +301,7 @@ function connectWithSnapshot(
     members?: Array<{ userId: string; name: string; color: "yellow" | "blue" }>;
     progress?: PhaseProgress;
     aiFeatures?: boolean;
+    boardMode?: "flow" | "free";
   },
   beforeSnapshot?: () => void,
 ) {
@@ -322,6 +323,7 @@ function connectWithSnapshot(
       notes,
       members: options?.members ?? [],
       phase: options?.phase ?? buildPhaseStep(1),
+      ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       sharing:
         options?.sharing !== undefined
           ? options.sharing
@@ -5014,6 +5016,83 @@ describe("整理のステップの AI でグループ分け", () => {
 });
 
 describe("フリーボード", () => {
+  it("付箋があれば「次にすること」から投票へ進む予告を出せ、届いた予告は全員が「まって！」で止められる", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
+    fireEvent.click(screen.getByRole("button", { name: "投票して決める" }));
+    expectSent(socket, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: 0,
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:notice",
+        notice: {
+          noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          phaseRevision: 0,
+          trigger: "member",
+          initiatorUserId: OTHER_USER_ID,
+          endsAt: Date.now() + 5000,
+          durationMs: 5000,
+        },
+        serverNow: Date.now(),
+      }),
+    );
+    const band = screen.getByRole("status", { name: "次のステップへ進む予告" });
+    expect(band).toHaveTextContent("3-4 投票");
+    fireEvent.click(within(band).getByRole("button", { name: "まって！" }));
+    expectSent(socket, {
+      type: "phase:hold",
+      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    });
+  });
+
+  it("フリーボードから進んだ投票・決定は、2軸マップに置かず、書いた場所の付箋のまま見せる", () => {
+    connectWithSnapshot([protocolNote({ x: 900, y: 600 })], {
+      phase: buildPhaseStep(4, 3),
+      boardMode: "free",
+    });
+    expect(
+      screen.queryByTestId("idea-value-feasibility-map-x-scale-bar"),
+    ).toBeNull();
+    expect(screen.getByTestId(`board-note-${NOTE_ID}`)).not.toHaveAttribute(
+      "data-map-x",
+    );
+    // 通っていない書き出し・共有・2軸評価は、ステップの並びに出さない。
+    expect(
+      within(screen.getByTestId("phase-step-trail"))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["投票", "決定"]);
+  });
+
+  it("フリーボードから進んで決めた後は、成果のまとめ（課題・問いが無い）へ完了させない", () => {
+    connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5, 3),
+      boardMode: "free",
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+    });
+    expect(screen.getByText("アイデアを1件確定済み")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "完了して成果を表示" }),
+    ).toBeNull();
+  });
+
+  it("付箋が無いうちは、投票へ進めない", () => {
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
+    expect(
+      screen.getByRole("button", { name: "投票して決める" }),
+    ).toBeDisabled();
+  });
+
   it("盤面の下の欄に書いて Enter で、本文つきの付箋の作成を送り、つながっていない間は送れない", () => {
     const { socket } = connectWithSnapshot([], {
       phase: { kind: "free" },

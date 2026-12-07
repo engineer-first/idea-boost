@@ -771,6 +771,7 @@ export function RoomBoard({
     [drafts.saveBeforeShare, currentUserId],
   );
   const boardInteractions = useRoomBoardInteractions({
+    freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
     // 通常移動は先の保存待ちでも、共有の応答待ちでも入力を保持する。逆操作とは重ねない。
     moveBlocked: moveHistory.pending,
@@ -1123,6 +1124,7 @@ export function RoomBoard({
         noteStyle={
           roomState.boardMode === "free" ? roomState.noteStyle : "sticky"
         }
+        freeBoardRoom={roomState.boardMode === "free"}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}
