@@ -71,6 +71,20 @@ export function matchIdeaMapAxisPreset(
   return "custom";
 }
 
+// 候補の軸は選んだ人の言語の名前で保存されるので、見る人の言語の名前に置き換える。
+// 自分で書いた名前はそのまま出す。
+export function localizeIdeaMapSettings(
+  settings: IdeaMapSettings,
+  locale: AppLocale,
+): IdeaMapSettings {
+  const preset = matchIdeaMapAxisPreset(settings);
+  if (preset === "custom" || settings.axisLabels === null) return settings;
+  const names = PRESET_NAMES[locale][preset];
+  if (names.y === settings.axisLabels.y && names.x === settings.axisLabels.x)
+    return settings;
+  return { ...settings, axisLabels: { ...names } };
+}
+
 // 盤面と開始待ちに出す軸の名前。custom のときは端を「低・高」で示す。
 export function resolveIdeaMapAxisLabels(
   settings: IdeaMapSettings,
@@ -78,5 +92,6 @@ export function resolveIdeaMapAxisLabels(
 ): { y: string; x: string; custom: boolean } {
   if (settings.axisLabels === null)
     return { ...PRESET_NAMES[locale]["value-feasibility"], custom: false };
-  return { ...settings.axisLabels, custom: true };
+  const { axisLabels } = localizeIdeaMapSettings(settings, locale);
+  return { ...(axisLabels ?? settings.axisLabels), custom: true };
 }

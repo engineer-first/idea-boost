@@ -1,13 +1,19 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   getIdeaMapDimensions,
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
 import type { CompletedBoard } from "@/contracts/completed-rooms";
+import { localizeIdeaMapSettings } from "@/features/room";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 export function CompletedBoardView({ board }: { board: CompletedBoard }) {
   const t = useTranslations("app.completedRoomDetail.board");
+  const locale = useLocale() === "en" ? "en" : "ja";
+  // 候補の軸は、見る人の言語の名前で示す。
+  const axisLabels = board.ideaMapSettings
+    ? localizeIdeaMapSettings(board.ideaMapSettings, locale).axisLabels
+    : null;
   const map = board.phase === 3;
   const dimensions = getIdeaMapDimensions(board.ideaMapSizeLevel);
   const notes = [...board.notes]
@@ -62,9 +68,7 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
         <>
           {map && (
             <p className="text-base leading-6 text-muted-foreground">
-              {board.ideaMapSettings?.axisLabels
-                ? t("axesCustom", board.ideaMapSettings.axisLabels)
-                : t("axes")}
+              {axisLabels ? t("axesCustom", axisLabels) : t("axes")}
             </p>
           )}
           <p className="text-base text-muted-foreground">{t("fullTextHint")}</p>

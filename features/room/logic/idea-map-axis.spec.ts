@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import {
   getIdeaMapAxisPresets,
+  localizeIdeaMapSettings,
   matchIdeaMapAxisPreset,
   resolveIdeaMapAxisLabels,
 } from "./idea-map-axis";
@@ -61,5 +62,27 @@ describe("2軸マップの軸の候補", () => {
         "ja",
       ),
     ).toEqual({ y: "おいしさ", x: "安さ", custom: true });
+  });
+
+  it("ほかの言語で選んだ候補は、見る人の言語の名前で示す。自分で書いた名前はそのまま", () => {
+    const pickedInJapanese = {
+      axisLabels: { y: "効果", x: "手軽さ" },
+      background: "cross" as const,
+    };
+    expect(localizeIdeaMapSettings(pickedInJapanese, "en")).toEqual({
+      axisLabels: getIdeaMapAxisPresets("en").find(
+        (preset) => preset.id === "impact-ease",
+      )?.axisLabels,
+      background: "cross",
+    });
+    expect(resolveIdeaMapAxisLabels(pickedInJapanese, "en").y).not.toBe("効果");
+    const written = {
+      axisLabels: { y: "おいしさ", x: "安さ" },
+      background: "grid" as const,
+    };
+    expect(localizeIdeaMapSettings(written, "en")).toEqual(written);
+    expect(localizeIdeaMapSettings(DEFAULT_IDEA_MAP_SETTINGS, "en")).toEqual(
+      DEFAULT_IDEA_MAP_SETTINGS,
+    );
   });
 });

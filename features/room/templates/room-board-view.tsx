@@ -15,6 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -68,6 +69,7 @@ import {
   findGroupMovePosition,
   getGroupMoveTargets,
 } from "../logic/group-move";
+import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
@@ -423,7 +425,7 @@ export function RoomBoardView({
   timerServerOffsetMs,
   timerUpdateVersion = 0,
   stepMinutes,
-  ideaMapSettings,
+  ideaMapSettings: serverIdeaMapSettings,
   memberRemoval,
   displayName,
   roomName,
@@ -506,6 +508,13 @@ export function RoomBoardView({
 }: RoomBoardViewProps) {
   const t = useTranslations("app.boardFlow");
   const locale = useLocale() === "en" ? "en" : "ja";
+  // 候補の軸は、見る人の言語の名前でボード全体に出す。
+  const ideaMapSettings = useMemo(
+    () =>
+      serverIdeaMapSettings &&
+      localizeIdeaMapSettings(serverIdeaMapSettings, locale),
+    [serverIdeaMapSettings, locale],
+  );
   const notifications = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
