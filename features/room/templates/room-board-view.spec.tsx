@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
@@ -4597,6 +4598,50 @@ function notificationFixture(): HTMLElement {
   document.body.append(toaster);
   return toaster;
 }
+
+// スマホ縦は下にシールの置き場と「次へ」のつまみがあり、下に出る通知がつまみの文字を隠していた
+// （2026-12-07 の実機の指摘）。スマホ縦のボードにいる間は通知を上中央に出す。
+describe("スマホ縦の通知の位置", () => {
+  it("スマホ縦のボードでは通知を上中央に出し、ボードを離れると右下へ戻す", async () => {
+    mockPhoneWidth();
+    const toaster = render(<Toaster />);
+    const { unmount } = setup();
+    act(() => {
+      toast("「まって！」が押されました");
+    });
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "top");
+      expect(list).toHaveAttribute("data-x-position", "center");
+    });
+    unmount();
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "bottom");
+    });
+    act(() => {
+      toast.dismiss();
+    });
+    toaster.unmount();
+  });
+
+  it("PC のボードでは通知の位置を変えない", async () => {
+    const toaster = render(<Toaster />);
+    setup();
+    act(() => {
+      toast("「まって！」が押されました");
+    });
+    await waitFor(() => {
+      const list = document.querySelector("[data-sonner-toaster]");
+      expect(list).toHaveAttribute("data-y-position", "bottom");
+      expect(list).toHaveAttribute("data-x-position", "right");
+    });
+    act(() => {
+      toast.dismiss();
+    });
+    toaster.unmount();
+  });
+});
 
 describe("通知の重なり", () => {
   it("通知が表示されてもボードの配置を変える余白を追加しない", () => {

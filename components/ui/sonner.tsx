@@ -49,8 +49,10 @@ function setPositionOverrides(
   for (const listener of positionListeners) listener();
 }
 
-export function useToasterPosition(position: ToasterPosition): void {
+// null のときは替えない（画面の幅などで替えるかを決める呼び出し側のため）。
+export function useToasterPosition(position: ToasterPosition | null): void {
   useEffect(() => {
+    if (position === null) return;
     const entry = { position };
     setPositionOverrides([...positionOverrides, entry]);
     return () =>
@@ -81,6 +83,8 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
         },
       }}
+      // スマホ幅で上に出すときは、ボードの上端のタイマーのゲージ（h-9）を隠さない。
+      mobileOffset={{ top: "calc(2.75rem + env(safe-area-inset-top))" }}
       richColors
       closeButton
     />
