@@ -18,6 +18,7 @@ import {
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import {
+  OutcomeCanvasEntry,
   OutcomeFollowThrough,
   OutcomePrd,
   OutcomeReflection,
@@ -179,7 +180,13 @@ export function CompletedRoomDetail({
             key={`prd-${roomId}`}
             roomId={roomId}
             onSignIn={prdSignIn}
-            canvasHref={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
+          />
+        ) : undefined
+      }
+      canvas={
+        room ? (
+          <OutcomeCanvasEntry
+            href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
           />
         ) : undefined
       }

@@ -764,11 +764,11 @@
     "steps": {
       "nav": "Outcome steps",
       "idea": "Idea",
-      "ai": "Shape with AI",
-      "prd": "PRD",
-      "next": "Next steps",
-      "save": "Save & share"
-    }
+      "mockup": "Mockup",
+      "canvas": "AI & PRD",
+      "prd": "Document"
+    },
+    "tools": "Next steps and validation tools"
   },
   "completedRoomDetail": {
     "backToList": "Back to past outcomes",
@@ -1077,6 +1077,10 @@
       "signIn": "Sign in with Google to connect",
       "signInLead": "Only people signed in with Google can connect their own Claude. After you sign in, you'll come back to this step, with anything you were writing."
     }
+  },
+  "outcomeCanvas": {
+    "title": "Build the PRD with AI",
+    "lead": "Connect cards to work out the PRD with AI."
   },
   "outcomeGraph": {
     "title": "AI & PRD",

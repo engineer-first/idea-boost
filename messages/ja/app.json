@@ -530,11 +530,11 @@
     "steps": {
       "nav": "成果の進め方",
       "idea": "アイデア",
-      "ai": "AI で形にする",
-      "prd": "PRD",
-      "next": "次の一歩",
-      "save": "保存・共有"
-    }
+      "mockup": "モックアップ",
+      "canvas": "AI と PRD",
+      "prd": "文書"
+    },
+    "tools": "次の一歩と検証の道具"
   },
   "completedRoomDetail": {
     "backToList": "過去の成果の一覧へ",
@@ -843,6 +843,10 @@
       "signIn": "Google でログインしてつなぐ",
       "signInLead": "自分の Claude につなげるのは、Google でログインした人だけです。ログインすると、この画面のこの段に戻ります。書きかけの内容も残ります。"
     }
+  },
+  "outcomeCanvas": {
+    "title": "AI と PRD を作る",
+    "lead": "カードをつないで、AI と PRD の中身を詰めます。"
   },
   "outcomeGraph": {
     "title": "AI と PRD",

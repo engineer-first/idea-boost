@@ -8,11 +8,23 @@ let page: Page;
 beforeAll(async () => {
   browser = await chromium.launch();
   page = await browser.newPage();
+  // 折りたたみを開いたことはブラウザに残る。毎回閉じた状態から始める。
+  await page.addInitScript(() =>
+    window.localStorage.removeItem("ib:outcome-tools-open"),
+  );
 });
 afterAll(async () => {
   await page?.close();
   await browser?.close();
 });
+
+/** 成果の画面を開き、文書の下に折りたたんだ「次の一歩と検証の道具」を開く。 */
+async function openOutcomeTools(): Promise<void> {
+  await page.goto(
+    `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
+  );
+  await page.getByText("次の一歩と検証の道具", { exact: true }).click();
+}
 
 async function createStudy(): Promise<void> {
   await page
@@ -37,15 +49,16 @@ test.each(byViewport({ width: 1280, height: 800 }))(
   "$width pxで最初の画面から調査へ進め、手順送りと戻る操作で現在地へフォーカスする",
   async (viewport) => {
     await page.setViewportSize(viewport);
-    await page.goto(
-      `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
-    );
+    await openOutcomeTools();
     const entry = page.getByRole("button", {
       name: "AI で調査の手順を作る",
       exact: true,
     });
     await entry.waitFor();
-    // 実アプリの上部ヘッダー69pxを除いても、最初の操作が収まる。
+    // 折りたたみを開いて操作へ移ると、実アプリの上部ヘッダー69pxを除いても操作が収まる。
+    await entry.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
     const bounds = await entry.boundingBox();
     expect(bounds).not.toBeNull();
     expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(
@@ -103,9 +116,7 @@ test.skipIf(!includeMobile)(
   async () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(
-      `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
-    );
+    await openOutcomeTools();
     await page.getByRole("button", { name: "AI で調査の手順を作る" }).click();
     await createStudy();
     const article = page.getByRole("article", { name: "調査の手順" });
@@ -132,9 +143,7 @@ test.skipIf(!includeMobile)(
 
 test("キーボード操作で遷移した見出しにfocus-visibleの枠を表示する", async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(
-    `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,
-  );
+  await openOutcomeTools();
   const entry = page.getByRole("button", {
     name: "AI で調査の手順を作る",
     exact: true,
@@ -183,6 +192,7 @@ test("成果の画面は、読み上げ用の隠れた要素も含めて画面�
   await page.goto(
     `${origin}/iframe.html?id=room-outcomefollowthroughcontainer--outcome-page&viewMode=story`,
   );
+  await page.getByText("次の一歩と検証の道具", { exact: true }).click();
   // 読み込み後はカード（「次の一歩カード」）も region になるので、欄は完全一致で指す。
   // 測るのはカードまで出そろってから。読み込み中に測ると、はみ出しを見逃す。
   await page

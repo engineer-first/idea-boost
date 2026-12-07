@@ -16,13 +16,17 @@ it("成果の持ち帰り操作と同じ画面でAI振り返りを表示する",
   expect(
     screen.getByRole("button", { name: "テキストを保存" }),
   ).toBeInTheDocument();
+  // AI の道具は、保存の操作の下の「次の一歩と検証の道具」に折りたたむ。
   expect(
     screen
-      .getByRole("button", { name: "AIと振り返る" })
+      .getByRole("button", { name: "テキストを保存" })
       .compareDocumentPosition(
-        screen.getByRole("button", { name: "テキストを保存" }),
+        screen.getByRole("button", { name: "AIと振り返る" }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "AIと振り返る" }).closest("details"),
+  ).toContainElement(screen.getByText("次の一歩と検証の道具"));
   const context = screen.getByText("課題・問いを見返す").closest("details");
   expect(context).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("課題・問いを見返す"));

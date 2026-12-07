@@ -25,10 +25,15 @@ export type RoomOutcomeViewProps = {
   connected?: boolean;
   authorized?: boolean;
   children?: ReactNode;
+  /** AI で調べる・ほかの AI に渡す道具。文書の下の折りたたみに入れる。 */
   reflection?: ReactNode;
-  /** 成果から書き起こす PRD の下書き。AI の区画の後、次の一歩の前に置く。 */
+  /** ② モックアップを作る段。 */
+  mockup?: ReactNode;
+  /** ③ AI と PRD を作る段（カードを組み立てるキャンバスへの入口）。 */
+  canvas?: ReactNode;
+  /** ④ 文書の段。成果から書き起こす PRD。 */
   prd?: ReactNode;
-  /** 決めた後の「次の一歩」。決定内容のすぐ下に置く。 */
+  /** 決めた後の「次の一歩」。文書の下の折りたたみに入れる。 */
   followThrough?: ReactNode;
   /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
   nextSteps?: readonly NextStep[];
@@ -45,6 +50,8 @@ export type RoomOutcomeViewProps = {
 
 /** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
 export const OUTCOME_STEP_PARAM = "step";
+/** 文書の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
+const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
 
 export function RoomOutcomeView({
   outcome,
@@ -52,6 +59,8 @@ export function RoomOutcomeView({
   authorized,
   children,
   reflection,
+  mockup,
+  canvas,
   prd,
   followThrough,
   nextSteps = [],
@@ -83,10 +92,19 @@ export function RoomOutcomeView({
   const [shareSession, setShareSession] = useState(0);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
   const ideaSection = useRef<HTMLElement>(null);
-  const aiSection = useRef<HTMLDivElement>(null);
+  const mockupSection = useRef<HTMLDivElement>(null);
+  const canvasSection = useRef<HTMLDivElement>(null);
   const prdSection = useRef<HTMLDivElement>(null);
-  const nextSection = useRef<HTMLDivElement>(null);
-  const saveSection = useRef<HTMLElement>(null);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(TOOLS_OPEN_KEY) === "true")
+        setToolsOpen(true);
+    } catch {
+      // 覚えておけなくても、閉じた状態で出す。
+    }
+  }, []);
   const arrivedTimer = useRef<number | null>(null);
   const active = useRef(true);
   const exportGeneration = useRef(0);
@@ -178,10 +196,9 @@ export function RoomOutcomeView({
       window.clearTimeout(arrivedTimer.current);
     for (const other of [
       ideaSection.current,
-      aiSection.current,
+      mockupSection.current,
+      canvasSection.current,
       prdSection.current,
-      nextSection.current,
-      saveSection.current,
     ])
       other?.removeAttribute("data-arrived");
     section.setAttribute("data-arrived", "true");
@@ -190,19 +207,18 @@ export function RoomOutcomeView({
       arrivedTimer.current = null;
     }, 1200);
   }
+  // 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。ある段だけを並べる。
   const steps = [
     { key: "idea", label: t("steps.idea"), ref: ideaSection },
-    ...(reflection
-      ? [{ key: "ai", label: t("steps.ai"), ref: aiSection }]
+    ...(mockup
+      ? [{ key: "mockup", label: t("steps.mockup"), ref: mockupSection }]
+      : []),
+    ...(canvas
+      ? [{ key: "canvas", label: t("steps.canvas"), ref: canvasSection }]
       : []),
     ...(prd ? [{ key: "prd", label: t("steps.prd"), ref: prdSection }] : []),
-    ...(followThrough
-      ? [{ key: "next", label: t("steps.next"), ref: nextSection }]
-      : []),
-    ...(canExport
-      ? [{ key: "save", label: t("steps.save"), ref: saveSection }]
-      : []),
   ];
+  const stepKeys = steps.map((step) => step.key).join(",");
   // ログインから戻ったときなど、アドレスの step の段へ一度だけ移り、印をアドレスから外す。
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
@@ -219,6 +235,35 @@ export function RoomOutcomeView({
     // 開発時の二度呼びでも一度だけ移るよう、取り消さない（2 回目は印が無く何もしない）。
     window.requestAnimationFrame(() => goToRef.current(target.ref.current));
   }, []);
+  // 見えている段を道しるべの現在地にする。初めて画面に入った段だけ、下から一度だけ出す。
+  useEffect(() => {
+    if (typeof IntersectionObserver !== "function") return;
+    // 段が増減したら（成果が読み込まれたなど）見張り直す。
+    const keys = new Set(stepKeys.split(","));
+    const keyOf = new Map<Element, string>();
+    for (const step of stepsRef.current)
+      if (keys.has(step.key) && step.ref.current)
+        keyOf.set(step.ref.current, step.key);
+    let first = true;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const key = keyOf.get(entry.target);
+          if (key) setCurrent(key);
+          if (!entry.target.hasAttribute("data-shown")) {
+            entry.target.setAttribute("data-shown", "true");
+            // 開いた時点で見えている段は動かさない。
+            if (!first) entry.target.setAttribute("data-entering", "true");
+          }
+        }
+        first = false;
+      },
+      { rootMargin: "-20% 0px -60% 0px" },
+    );
+    for (const element of keyOf.keys()) observer.observe(element);
+    return () => observer.disconnect();
+  }, [stepKeys]);
 
   function saveText() {
     if (!canExport || copyPending || pngPending) return;
@@ -384,6 +429,7 @@ export function RoomOutcomeView({
                   <button
                     type="button"
                     className={styles.step}
+                    aria-current={current === step.key ? "step" : undefined}
                     onClick={() => goTo(step.ref.current)}
                   >
                     <span aria-hidden="true" className={styles.stepNumber}>
@@ -464,10 +510,14 @@ export function RoomOutcomeView({
             </div>
           </details>
         </section>
-        {/* 決めたアイデアのすぐ後に AI の区画、その後に次の一歩を置く。 */}
-        {reflection ? (
-          <div ref={aiSection} tabIndex={-1} className={styles.section}>
-            {reflection}
+        {mockup ? (
+          <div ref={mockupSection} tabIndex={-1} className={styles.section}>
+            {mockup}
+          </div>
+        ) : null}
+        {canvas ? (
+          <div ref={canvasSection} tabIndex={-1} className={styles.section}>
+            {canvas}
           </div>
         ) : null}
         {prd ? (
@@ -475,25 +525,8 @@ export function RoomOutcomeView({
             {prd}
           </div>
         ) : null}
-        {followThrough ? (
-          <div ref={nextSection} tabIndex={-1} className={styles.section}>
-            {followThrough}
-          </div>
-        ) : reflection ? null : (
-          /* 次の一歩の欄も AI の区画も無いときだけ、一般的な案内を出す。 */
-          <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
-            <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
-            <p className="mt-2 text-base leading-7">
-              {t("nextStepsDescription")}
-            </p>
-          </section>
-        )}
         {canExport ? (
-          <section
-            ref={saveSection}
-            tabIndex={-1}
-            className={`${styles.export} ${styles.section}`}
-          >
+          <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -584,6 +617,34 @@ export function RoomOutcomeView({
             />
           </div>
         ) : null}
+        {/* 次の一歩と AI の道具は消さず、文書の下に折りたたんで置く。 */}
+        {followThrough || reflection ? (
+          <details
+            open={toolsOpen}
+            onToggle={(event) => {
+              const open = event.currentTarget.open;
+              setToolsOpen(open);
+              try {
+                window.localStorage.setItem(TOOLS_OPEN_KEY, String(open));
+              } catch {
+                // 覚えておけなくても、開け閉めはできる。
+              }
+            }}
+            className={styles.tools}
+          >
+            <summary>{t("tools")}</summary>
+            {followThrough}
+            {reflection}
+          </details>
+        ) : (
+          /* 次の一歩の欄も AI の区画も無いときだけ、一般的な案内を出す。 */
+          <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
+            <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
+            <p className="mt-2 text-base leading-7">
+              {t("nextStepsDescription")}
+            </p>
+          </section>
+        )}
         {feedbackPrompt}
         {children}
         {recordInfo}
