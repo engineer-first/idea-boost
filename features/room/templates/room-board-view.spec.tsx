@@ -7088,6 +7088,46 @@ describe("スマホ縦の投票（カードをはらう）", () => {
     );
   });
 
+  it("貼れなかったときは、カードの中にその知らせを出す", () => {
+    mockPhoneWidth();
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [buildNote({ id: "note-1" })],
+      voteFeedback: {
+        state: "failed",
+        message: "この付箋には投票できません。",
+      },
+    });
+    expect(
+      within(screen.getByTestId("vote-swipe-deck")).getByRole("status"),
+    ).toHaveTextContent("この付箋には投票できません。");
+  });
+
+  it("広い幅でシールを選んだまま幅がスマホ縦になると、選んだシールを外し、付箋のタップで貼らない", () => {
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    const note = buildNote({ id: "note-1" });
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [note],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+    );
+    mockPhoneWidth();
+    rerender(<TestBoardView {...props} />);
+    const card = screen.getByTestId("note-card");
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    const surface = card.querySelector<HTMLElement>(
+      "[data-canvas-note-surface]",
+    );
+    if (!surface) throw new Error("付箋の面がありません");
+    fireEvent.click(surface, { clientX: 150, clientY: 175 });
+    expect(props.onNoteVote).not.toHaveBeenCalled();
+  });
+
   it("広い幅では今まで通りシールの置き場を出し、カードは出さない", () => {
     const notes = [buildNote({ id: "note-1" })];
     setup({ phase: buildPhaseStep(4, 3), notes });

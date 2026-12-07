@@ -646,6 +646,13 @@ export function RoomBoardView({
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
   const isPhoneVoting = isPhoneBoard && isVotingStep(phase);
+  // スマホ縦の投票はシールを選ぶ置き場を出さず、カードをはらって貼る。広い幅で選んだまま
+  // 幅が狭まったときに、見えないシールで付箋のタップが貼る操作にならないよう、選択を外す。
+  useEffect(() => {
+    if (!isPhoneVoting) return;
+    setSelectedVoteKind(null);
+    setVoteStampPointer(null);
+  }, [isPhoneVoting]);
   const permissions = {
     ...phasePermissions,
     canMoveNote:
@@ -1334,10 +1341,18 @@ export function RoomBoardView({
         phase={dotVotePhaseOf(phase)}
         remaining={voteRemaining}
         disabled={isDisconnected || boardInteractionBlocked}
+        feedback={voteFeedback}
         onVote={(noteId, kind) => {
           const note = voteSwipeNotes.find(({ id }) => id === noteId);
           if (!note) return;
-          const { x, y } = keyboardVoteStickerPosition(note.dotVoteStickers, 0);
+          // 背の高い付箋でも本文に重ねないよう、盤面に出ている付箋の高さで下の余白を決める。
+          const card = boardRootRef.current?.querySelector<HTMLElement>(
+            `[data-testid="note-card"][data-note-id="${CSS.escape(noteId)}"]`,
+          );
+          const { x, y } = keyboardVoteStickerPosition(
+            note.dotVoteStickers,
+            card?.offsetHeight ?? 0,
+          );
           onNoteVote(noteId, kind, x, y);
         }}
         onRemove={onNoteVoteRemove}
@@ -2020,7 +2035,10 @@ export function RoomBoardView({
           testId === "phase-loop-hud"
             ? // 下中央の帯は、フォローの帯だけのとき（presenter-view-hud）も同じ場所を占める。
               '[data-testid="phase-loop-hud"], [data-testid="presenter-view-hud"]'
-            : `[data-testid="${testId}"]`,
+            : testId === "vote-palette-hud"
+              ? // スマホ縦の投票は、置き場の代わりにはらって投票するカードが同じ場所を占める。
+                '[data-testid="vote-palette-hud"], [data-testid="vote-swipe-hud"]'
+              : `[data-testid="${testId}"]`,
         );
         root.style.setProperty(
           property,

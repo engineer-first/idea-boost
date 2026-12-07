@@ -1485,7 +1485,7 @@
     "count": "{current} / {total} 枚目",
     "card": "カード：{content}",
     "keyboard": "→ キーで「{objective}」、↑ キーで「{subjective}」を貼り、↓ キーで「あとで」にします。",
-    "vote": "「{sticker}」を貼る",
+    "voteWithRemaining": "「{sticker}」を貼る（残り {count}）",
     "remaining": "残り {count}",
     "later": "あとで",
     "own": "貼ったシール",

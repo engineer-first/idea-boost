@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { DotVoteKind, NoteColor } from "@/contracts/room-protocol";
 import {
+  type DotVoteFeedback,
   type DotVotePhase,
   DotVoteStickerImage,
   dotVoteLabels,
@@ -42,6 +43,8 @@ export type VoteSwipeDeckProps = {
   /** 自分が貼ったシールを 1 枚外す。 */
   onRemove: (noteId: string, kind: DotVoteKind) => void;
   disabled?: boolean;
+  /** 貼った結果の知らせ。貼れなかったときだけ文で出す。 */
+  feedback?: DotVoteFeedback | null;
   footer?: ReactNode;
 };
 
@@ -72,6 +75,7 @@ export function VoteSwipeDeck({
   onVote,
   onRemove,
   disabled = false,
+  feedback = null,
   footer,
 }: VoteSwipeDeckProps) {
   const t = useTranslations("app.voteSwipeDeck");
@@ -215,9 +219,20 @@ export function VoteSwipeDeck({
   return (
     <section
       aria-label={t("label")}
-      className="pointer-events-auto w-full max-w-[26rem] rounded-2xl bg-background px-3 py-2 shadow-tool"
+      className="pointer-events-auto relative w-full max-w-[26rem] rounded-2xl bg-background px-3 py-2 shadow-tool"
       data-testid="vote-swipe-deck"
     >
+      {/* 貼れなかったときの知らせ。箱の上に重ねて出し、箱の高さを変えない。 */}
+      <p
+        role="status"
+        className="pointer-events-none absolute inset-x-3 bottom-full mb-2 text-center empty:hidden"
+      >
+        {feedback?.state === "failed" ? (
+          <span className="inline-block rounded-full bg-destructive px-3 py-1 text-sm font-bold text-white shadow-tool">
+            {feedback.message}
+          </span>
+        ) : null}
+      </p>
       <div className="relative">
         {hint.visible ? (
           <div
@@ -336,7 +351,10 @@ export function VoteSwipeDeck({
             variant="outline"
             className="h-auto min-h-11 flex-col gap-0 px-2 py-1"
             disabled={!canVote(kind)}
-            aria-label={`${t("vote", { sticker: labels[kind] })}（${t("remaining", { count: remaining[kind] })}）`}
+            aria-label={t("voteWithRemaining", {
+              sticker: labels[kind],
+              count: remaining[kind],
+            })}
             onClick={() => act(kind)}
           >
             <span className="text-sm leading-tight font-bold whitespace-normal">

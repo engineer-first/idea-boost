@@ -170,6 +170,20 @@ describe("VoteSwipeDeck", () => {
     ).toBeDisabled();
   });
 
+  it("貼れなかったときは、その知らせをカードの中に出す", () => {
+    setup({
+      feedback: { state: "failed", message: "この付箋には投票できません。" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "この付箋には投票できません。",
+    );
+  });
+
+  it("貼れたときの知らせは文で出さない", () => {
+    setup({ feedback: { state: "confirmed", message: "貼りました" } });
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
   it("初めてのときだけ指の動きの案内を出し、1 回はらうと次からは出さない", () => {
     window.localStorage.clear();
     const { card } = setup();

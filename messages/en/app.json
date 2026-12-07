@@ -1719,7 +1719,7 @@
     "count": "Card {current} of {total}",
     "card": "Card: {content}",
     "keyboard": "Press → to add “{objective}”, ↑ to add “{subjective}”, and ↓ to leave it for later.",
-    "vote": "Add “{sticker}”",
+    "voteWithRemaining": "Add “{sticker}” ({count} left)",
     "remaining": "{count} left",
     "later": "Later",
     "own": "Your stickers",
