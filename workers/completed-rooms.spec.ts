@@ -641,6 +641,12 @@ it("フリーボードの部屋は、決めたアイデア 1 件だけで完了�
   expect(result.scenes).toEqual([
     expect.objectContaining({ kind: "idea-decision" }),
   ]);
+  // 見返す盤面は 2 軸マップではなく、書いた場所のままの板として描く。
+  await runInRoomDO(room.roomId, (instance) => instance.alarm());
+  const scene = (await (
+    await request(`completed-rooms/${room.roomId}/scenes/idea-decision`)
+  ).json()) as { board: { layout?: string } | null };
+  expect(scene.board).toMatchObject({ layout: "board" });
   room.socket.close();
 });
 it("確定した3件が揃わない破損状態では完了成功を返さない", async () => {

@@ -181,3 +181,20 @@ it("読み込めなければ、読み直す操作を出す", async () => {
     await screen.findByRole("button", { name: /PRD の骨子に/ }),
   ).toBeInTheDocument();
 });
+
+it("決めていない課題・問い（フリーボードから決めた部屋）は、決めた内容のカードに空の行で出さない", async () => {
+  const empty = emptyGraphResponseFixture();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...empty,
+        source: { issue: "", question: "", idea: "駅前で朝市を開く" },
+      }),
+    ),
+  );
+  render(<OutcomeGraph roomId="room" signedIn />);
+  const root = await screen.findByRole("button", { name: /決めた内容/ });
+  expect(root).toHaveTextContent("駅前で朝市を開く");
+  expect(root).not.toHaveTextContent("—");
+});

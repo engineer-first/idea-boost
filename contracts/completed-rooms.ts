@@ -71,6 +71,9 @@ export const CompletedBoardSchema = z.object({
     }),
   ),
   ideaMapSizeLevel: z.number(),
+  // 見返す盤面の描き方。map は 2 軸マップ、board は書いた場所のままの板
+  // （課題・問いのフェーズと、フリーボードから決めた部屋）。欠落は旧サーバーで、フェーズ 3 なら map として読む。
+  layout: z.enum(["map", "board"]).optional(),
   // 開始待ちで決めた2軸の軸の名前と背景。欠落は旧サーバーで、既定の軸として読む。
   ideaMapSettings: IdeaMapSettingsSchema.optional(),
   decisions: z.array(CompletedDecisionSchema),

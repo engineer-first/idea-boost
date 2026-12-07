@@ -281,6 +281,10 @@ export class CompletedRoomStorage {
           }))
           .filter((g) => g.noteIds.length > 0),
         ideaMapSizeLevel: snapshot.ideaMapSizeLevel,
+        layout:
+          phase === 3 && getBoardMode(this.sql) !== "free"
+            ? ("map" as const)
+            : ("board" as const),
         // 軸の設定は開始待ちでしか変えられないので、いまの値が記録したときの値と同じ。
         ideaMapSettings: getIdeaMapSettings(this.sql),
         decisions: snapshot.decisions

@@ -23,12 +23,15 @@ export function GraphRootBody({ source }: { source: PrdSource }) {
   return (
     <span className="block space-y-1.5">
       <span className="block text-sm font-bold">{t("root")}</span>
-      {(["issue", "question", "idea"] as const).map((key) => (
-        <span key={key} className="block text-sm leading-6">
-          <span className="text-xs text-muted-foreground">{t(key)}</span>
-          <span className="line-clamp-2 block">{source[key] || "—"}</span>
-        </span>
-      ))}
+      {(["issue", "question", "idea"] as const)
+        // 決めていない課題・問い（フリーボードから決めた部屋）は、空の行で出さない。
+        .filter((key) => key === "idea" || source[key].trim() !== "")
+        .map((key) => (
+          <span key={key} className="block text-sm leading-6">
+            <span className="text-xs text-muted-foreground">{t(key)}</span>
+            <span className="line-clamp-2 block">{source[key] || "—"}</span>
+          </span>
+        ))}
     </span>
   );
 }
