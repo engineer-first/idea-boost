@@ -12,8 +12,8 @@ export const STEP_KINDS = [
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
-export type PhaseNumber = 1 | 2 | 3;
-export const PHASE_NUMBERS: readonly PhaseNumber[] = [1, 2, 3];
+export const PHASE_NUMBERS = [1, 2, 3] as const;
+export type PhaseNumber = (typeof PHASE_NUMBERS)[number];
 
 // 書く（個人）→ 共有 →（整理・2軸）→ 投票 → 決定。
 export const ROOM_FLOW = {

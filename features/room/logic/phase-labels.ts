@@ -1,7 +1,9 @@
 import type { RoomPhase, RoomStepPhase } from "@/contracts/phase";
 
-export const PHASE_NUMBERS = [1, 2, 3] as const;
-export type PhaseNumber = (typeof PHASE_NUMBERS)[number];
+import { PHASE_NUMBERS, type PhaseNumber } from "@/contracts/room-flow";
+
+// フェーズの番号は、ステップの並び（contracts/room-flow.ts）と同じ定義を使う。
+export { PHASE_NUMBERS, type PhaseNumber };
 
 export const PHASE_LABELS: Record<PhaseNumber, string> = {
   1: "課題整理",

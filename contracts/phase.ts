@@ -1,6 +1,8 @@
 // ルームの進行状態コントラクト。lobby と、フェーズごとのステップを
-// 判別可能な直和で表す。後続フェーズを追加するときは PHASE_STEP_COUNTS、
-// ROOM_PHASE_STEP_LABELS、RoomPhaseSchema の3箇所を拡張する。
+// 判別可能な直和で表す。ステップの並び（数・投票と決定の位置）の正本は room-flow.ts の
+// ROOM_FLOW。ステップを足すときは ROOM_FLOW を先に変え、ROOM_PHASE_STEP_LABELS・
+// skipped-steps.ts の SKIPPABLE_STEP_KEYS・画面のステップ名（messages）をそろえる。
+// フェーズを足すときは RoomPhaseSchema も拡張する。
 import { z } from "zod";
 import { listFlowSteps, ROOM_FLOW, stepNumberOf } from "./room-flow";
 
