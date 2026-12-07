@@ -28,6 +28,7 @@ import {
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
+import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
@@ -147,6 +148,12 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
   });
+  const boardFeatures = useBoardFeatures({
+    features: roomState.boardFeatures,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
   useRoomRecipe({
     roomId,
     ready: !skippedSteps.disabled && !stepMinutes.disabled,
@@ -257,6 +264,7 @@ export function RoomLobby({
     if (ideaMapSettings.applyMessage(message)) return;
     if (skippedSteps.applyMessage(message)) return;
     if (boardMode.applyMessage(message)) return;
+    if (boardFeatures.applyMessage(message)) return;
     if (recipeConsult.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
@@ -326,6 +334,7 @@ export function RoomLobby({
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skippedSteps}
       boardMode={boardMode}
+      boardFeatures={boardFeatures}
       recipeConsult={{
         ...recipeConsult,
         apply: applyConsultedRecipe,

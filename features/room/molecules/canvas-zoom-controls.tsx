@@ -34,6 +34,8 @@ export type CanvasZoomControlsProps = {
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
   // スマホ縦は 1 本指を盤面の移動に使うので道具の切り替えごと出さず、線は見るだけにする。
   showPenTool?: boolean;
+  // 道具の列の最後の「…」。受け取ったクラスで、ほかの道具と同じ大きさのボタンにする。
+  moreTools?: (buttonClassName: string) => ReactNode;
   toolDisabled?: boolean;
   zoom: number;
   onZoomOut: () => void;
@@ -49,6 +51,7 @@ export function CanvasZoomControls({
   interactionTool = "select",
   onToolChange,
   showPenTool = false,
+  moreTools,
   toolDisabled = false,
   zoom,
   onZoomOut,
@@ -181,6 +184,8 @@ export function CanvasZoomControls({
                 </div>
               </>
             ) : null}
+            {/* ふだん使わない切り替えをしまう「…」。道具の列の最後に置く。 */}
+            {showsToolSwitch ? moreTools?.(toolButton) : null}
           </fieldset>
         ) : null}
         {showNavigationControls ? (

@@ -274,6 +274,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:skipped-steps":
     case "room:recipe-consult":
     case "room:board-mode":
+    case "room:board-features":
     case "member:rename":
     case "member:cycle-avatar":
     case "start_phase":

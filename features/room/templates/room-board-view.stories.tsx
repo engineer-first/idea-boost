@@ -2311,6 +2311,17 @@ const FREE_BOARD_STROKES = [
   }),
 ];
 
+// フリーボードでペンを切ったところ。道具の列にペンが無く、最後に「…」だけ残る。
+export const FreeBoardPenOff: Story = {
+  name: "フリーボード：ペンなし",
+  args: {
+    ...FreeBoard.args,
+    onAddStroke: fn(),
+    onDeleteStroke: fn(),
+    boardFeatures: { features: { pen: false }, disabled: false, change: fn() },
+  },
+};
+
 // フリーボードでペンを選んだところ。書く欄の代わりにペンの道具が出る。線は付箋の上に描く。
 export const FreeBoardPen: Story = {
   name: "フリーボード：ペン",
@@ -2319,6 +2330,7 @@ export const FreeBoardPen: Story = {
     strokes: FREE_BOARD_STROKES,
     onAddStroke: fn(),
     onDeleteStroke: fn(),
+    boardFeatures: { features: { pen: true }, disabled: false, change: fn() },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -146,7 +146,22 @@ export const BoardModeFlow: Story = {
 // フリーボードを選ぶと、全体の流れの代わりに短い説明だけを出す。
 export const BoardModeFree: Story = {
   name: "進め方：フリーボード",
-  args: { boardMode: "free", onBoardModeChange: () => {} },
+  args: {
+    boardMode: "free",
+    onBoardModeChange: () => {},
+    boardFeatures: { pen: true },
+    onBoardFeaturesChange: () => {},
+  },
+};
+// 使う道具からペンを外したところ。
+export const BoardModeFreePenOff: Story = {
+  name: "進め方：フリーボード（ペンなし）",
+  args: {
+    boardMode: "free",
+    onBoardModeChange: () => {},
+    boardFeatures: { pen: false },
+    onBoardFeaturesChange: () => {},
+  },
 };
 // つながっていない間などは選べない（破線）。選んでいる方は太字で分かる。
 export const BoardModeDisabled: Story = {

@@ -18,6 +18,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
+import { BoardFeaturesSchema } from "./board-features";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
@@ -478,6 +479,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     boardMode: BoardModeSchema,
     operationId: z.guid(),
   }),
+  // フリーボードで使う機能のオン・オフ。開始待ちでもその場でも、中の参加者なら誰でも切り替えられる。
+  z.strictObject({
+    type: z.literal("room:board-features"),
+    features: BoardFeaturesSchema,
+    operationId: z.guid(),
+  }),
   // フリーボードのペン。描き終えた線を 1 本ずつ送る。消すのは id で、誰の線でも消せる（消しゴム）。
   z.strictObject({
     type: z.literal("stroke:add"),
@@ -931,6 +938,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     operationId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("room:board-features-changed"),
+    features: BoardFeaturesSchema,
+    operationId: z.guid(),
+  }),
+  z.strictObject({
     type: z.literal("stroke:added"),
     stroke: BoardStrokeSchema,
   }),
@@ -978,6 +990,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
+    // フリーボードで使う機能。欠落は旧サーバーで、既定のとおり使える（切り替えられない）。
+    boardFeatures: BoardFeaturesSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
     moveProtocolVersion: z.literal(1).optional(),

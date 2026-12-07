@@ -162,6 +162,20 @@
     min-height: 44px;
   }
 }
+/* フリーボードで使う道具。進め方と同じ札の形にし、外した道具は札の選択の色が消える。 */
+.features {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.featuresLegend {
+  float: left;
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--ib-color-muted);
+}
 .freeHint {
   margin: 0;
   color: var(--ib-color-muted);

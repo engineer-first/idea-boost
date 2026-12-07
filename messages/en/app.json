@@ -1999,6 +1999,12 @@
       },
       "eraser": "Eraser",
       "undo": "Undo my last line"
+    },
+    "features": {
+      "legend": "Tools to use",
+      "pen": "Pen",
+      "menu": "More tools",
+      "failed": "Couldn't change the tools."
     }
   }
 }

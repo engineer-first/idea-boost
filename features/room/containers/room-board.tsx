@@ -40,6 +40,7 @@ import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { Member } from "../logic/room-reducer";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
+import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
@@ -196,6 +197,13 @@ export function RoomBoard({
   const roomName = useRoomName({
     connected: connectionStatus === "open",
     blocked: isLeaving || roomState.outcomePublished,
+    send,
+  });
+  // フリーボードの最中に、使う道具をその場で切り替える。
+  const boardFeatures = useBoardFeatures({
+    features: roomState.boardFeatures,
+    connected: connectionStatus === "open",
+    blocked: isLeaving || roomState.phase.kind !== "free",
     send,
   });
   const entryLock = useRoomEntryLock({
@@ -488,6 +496,7 @@ export function RoomBoard({
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
+    if (boardFeatures.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
     if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
@@ -1084,6 +1093,7 @@ export function RoomBoard({
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}
+        boardFeatures={boardFeatures}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}

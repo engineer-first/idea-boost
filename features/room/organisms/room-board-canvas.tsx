@@ -23,6 +23,7 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
+import { isBoardFeatureOn } from "@/contracts/board-features";
 import type {
   BoardStroke,
   BoardStrokeColor,
@@ -75,6 +76,7 @@ import {
   IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
 } from "../logic/idea-value-feasibility-map";
 import type { Decision } from "../logic/room-reducer";
+import type { BoardFeatureControls } from "../logic/use-board-features";
 import type {
   CanvasMarquee,
   CanvasSelectionOptions,
@@ -83,6 +85,7 @@ import type {
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardStrokes } from "../molecules/board-strokes";
+import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
@@ -243,6 +246,8 @@ export type RoomBoardCanvasProps = {
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
+  // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
+  boardFeatures?: BoardFeatureControls;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -355,6 +360,7 @@ export function RoomBoardCanvas({
   strokes = NO_STROKES,
   onAddStroke,
   onDeleteStroke,
+  boardFeatures,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -380,10 +386,11 @@ export function RoomBoardCanvas({
   const [penErasing, setPenErasing] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
-  const penActive =
+  const penAvailable =
     phase.kind === "free" &&
-    interactionTool === "pen" &&
-    onAddStroke !== undefined;
+    onAddStroke !== undefined &&
+    isBoardFeatureOn(boardFeatures?.features, "pen");
+  const penActive = penAvailable && interactionTool === "pen";
   // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
   const undoingStrokeIds = useRef(new Set<string>());
   const latestOwnStroke = currentUserId
@@ -865,7 +872,19 @@ export function RoomBoardCanvas({
       showNavigationControls={!isPhoneBoard}
       interactionTool={interactionTool}
       onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
-      showPenTool={phase.kind === "free" && onAddStroke !== undefined}
+      showPenTool={penAvailable}
+      moreTools={
+        phase.kind === "free" && boardFeatures
+          ? (buttonClassName) => (
+              <BoardToolsMenu
+                features={boardFeatures.features}
+                disabled={boardFeatures.disabled}
+                onChange={boardFeatures.change}
+                buttonClassName={buttonClassName}
+              />
+            )
+          : undefined
+      }
       toolDisabled={toolDisabled}
       zoom={canvasZoom}
       onZoomOut={zoomOut}
