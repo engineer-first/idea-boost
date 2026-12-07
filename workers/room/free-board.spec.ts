@@ -232,6 +232,55 @@ describe("フリーボードで進める", () => {
     });
   });
 
+  it("ほかの人の付箋も複製でき、同じ本文が元のすぐ右に複製した人の付箋として出る", async () => {
+    const { peer, a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "駅前で朝市",
+      operationId: crypto.randomUUID(),
+    });
+    const source = (
+      (await replyOf(b, "note:inserted")) as {
+        note: { id: string; x: number; y: number };
+      }
+    ).note;
+    await replyOf(a, "note:inserted");
+    const operationId = crypto.randomUUID();
+    send(b, { type: "note:duplicate", noteId: source.id, operationId });
+    const copy = (await replyOf(a, "note:inserted")) as {
+      note: Record<string, unknown>;
+    };
+    expect(copy.note).toMatchObject({
+      content: "駅前で朝市",
+      visibility: "shared",
+      authorId: peer.sub,
+      y: source.y,
+    });
+    expect(copy.note.id).not.toBe(source.id);
+    expect(copy.note.x).toBeGreaterThan(source.x);
+    expect(await replyOf(b, "note:inserted")).toMatchObject({ operationId });
+  });
+
+  it("流れに沿って進めるときは複製を受けない", async () => {
+    const { a } = await setup();
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    send(a, {
+      type: "note:create",
+      content: "個人の付箋",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(a, "note:inserted")) as {
+      note: { id: string };
+    };
+    const operationId = crypto.randomUUID();
+    send(a, { type: "note:duplicate", noteId: created.note.id, operationId });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId,
+    });
+  });
+
   it("自分の付箋は消せ、ほかの人の付箋は消せない", async () => {
     const { a, b } = await startFree();
     send(a, {

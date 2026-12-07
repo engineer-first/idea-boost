@@ -10,6 +10,7 @@ import {
 import {
   FREE_BOARD_NOTE_LIMIT,
   placeFreeBoardNote,
+  placeFreeBoardNoteNear,
 } from "../../contracts/free-board-placement";
 import {
   isPersonalWritingStep,
@@ -157,6 +158,7 @@ export const noteHandlers: MessageHandlers<
   | "note:update-font-size"
   | "note:move"
   | "note:bring-to-front"
+  | "note:duplicate"
   | "note:drag:start"
   | "note:drag:move"
   | "note:drag:end"
@@ -207,6 +209,54 @@ export const noteHandlers: MessageHandlers<
       visibility: free ? "shared" : "private",
       color: color,
       font_size: NOTE_DEFAULT_FONT_SIZE,
+      x: position.x,
+      y: position.y,
+      stack_order: nextStackOrder(ctx.sql),
+      created_at: now,
+      updated_at: now,
+      phase: notePhase,
+      excluded: false,
+    };
+    insertNote(ctx.sql, note);
+    broadcastNoteInserted(ctx.sql, ctx.broadcaster, note, message.operationId);
+  },
+
+  // フリーボードでは、ほかの人の付箋も複製できる。複製は複製した人の付箋として、元のすぐ隣に出す。
+  "note:duplicate": (ctx, message) => {
+    const refuse = (reason?: string) =>
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: reason ?? "この付箋は複製できません。",
+        operationId: message.operationId,
+      });
+    const phase = getPhase(ctx.sql);
+    const notePhase = notePhaseOf(phase);
+    const source = findNote(ctx.sql, message.noteId);
+    if (
+      phase.kind !== "free" ||
+      notePhase === null ||
+      !source ||
+      source.phase !== notePhase ||
+      source.visibility !== "shared"
+    ) {
+      refuse();
+      return;
+    }
+    const footprints = listFreeBoardFootprints(ctx.sql, notePhase);
+    if (footprints.length >= FREE_BOARD_NOTE_LIMIT) {
+      refuse(`フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`);
+      return;
+    }
+    const now = new Date().toISOString();
+    const position = placeFreeBoardNoteNear(source, footprints);
+    const note: NoteRow = {
+      id: crypto.randomUUID(),
+      author_id: ctx.userId,
+      content: source.content,
+      visibility: "shared",
+      color: getMemberColor(ctx.sql, ctx.userId) ?? "yellow",
+      font_size: source.font_size,
       x: position.x,
       y: position.y,
       stack_order: nextStackOrder(ctx.sql),

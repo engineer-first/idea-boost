@@ -36,3 +36,24 @@ export function placeFreeBoardNote(existing: readonly Placed[]): {
     }
   return { x: FREE_BOARD_ORIGIN.x, y: FREE_BOARD_ORIGIN.y + MAX_ROWS * pitchY };
 }
+
+// 複製した付箋は元の付箋のすぐ隣に置く。右・下・左・上の順に空いた所を探し、
+// どこもふさがっていれば、ふだんの置き場所の決め方に任せる。
+export function placeFreeBoardNoteNear(
+  source: { x: number; y: number },
+  existing: readonly Placed[],
+): { x: number; y: number } {
+  const pitchX = NOTE_WIDTH + FREE_BOARD_GAP;
+  const pitchY = NOTE_HEIGHT + FREE_BOARD_GAP;
+  const candidates = [
+    { x: source.x + pitchX, y: source.y },
+    { x: source.x, y: source.y + pitchY },
+    { x: source.x - pitchX, y: source.y },
+    { x: source.x, y: source.y - pitchY },
+  ];
+  return (
+    candidates.find(
+      ({ x, y }) => !existing.some((note) => overlaps(x, y, note)),
+    ) ?? placeFreeBoardNote(existing)
+  );
+}

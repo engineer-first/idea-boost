@@ -5,6 +5,7 @@ import {
   FREE_BOARD_GAP,
   FREE_BOARD_ORIGIN,
   placeFreeBoardNote,
+  placeFreeBoardNoteNear,
 } from "./free-board-placement";
 
 const overlaps = (
@@ -46,5 +47,44 @@ describe("フリーボードで書いた付箋の置き場所", () => {
     ];
     const next = placeFreeBoardNote(existing);
     for (const note of existing) expect(overlaps(next, note)).toBe(false);
+  });
+});
+
+describe("フリーボードで複製した付箋の置き場所", () => {
+  const source = { x: 1000, y: 600 };
+  const pitchX = NOTE_WIDTH + FREE_BOARD_GAP;
+  const pitchY = NOTE_HEIGHT + FREE_BOARD_GAP;
+
+  it("元の付箋のすぐ右に置く", () => {
+    expect(placeFreeBoardNoteNear(source, [source])).toEqual({
+      x: source.x + pitchX,
+      y: source.y,
+    });
+  });
+
+  it("右がふさがっていれば下、下もふさがっていれば左、上の順に空いた所へ置く", () => {
+    const right = { x: source.x + pitchX, y: source.y };
+    const below = { x: source.x, y: source.y + pitchY };
+    const left = { x: source.x - pitchX, y: source.y };
+    expect(placeFreeBoardNoteNear(source, [source, right])).toEqual(below);
+    expect(placeFreeBoardNoteNear(source, [source, right, below])).toEqual(
+      left,
+    );
+    expect(
+      placeFreeBoardNoteNear(source, [source, right, below, left]),
+    ).toEqual({ x: source.x, y: source.y - pitchY });
+  });
+
+  it("まわりが全部ふさがっていれば、ふだんの置き場所の決め方で置く", () => {
+    const around = [
+      source,
+      { x: source.x + pitchX, y: source.y },
+      { x: source.x, y: source.y + pitchY },
+      { x: source.x - pitchX, y: source.y },
+      { x: source.x, y: source.y - pitchY },
+    ];
+    expect(placeFreeBoardNoteNear(source, around)).toEqual(
+      placeFreeBoardNote(around),
+    );
   });
 });

@@ -69,6 +69,7 @@ import {
   getCursorLabelOffset,
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
+import { arrangeNotes } from "../logic/free-board-arrange";
 import {
   getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
@@ -95,6 +96,7 @@ import type { MoveHistoryControlsProps } from "../molecules/move-history-control
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
+import { SelectionActions } from "../molecules/selection-actions";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isSkippedStep,
@@ -248,6 +250,9 @@ export type RoomBoardCanvasProps = {
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
   boardFeatures?: BoardFeatureControls;
+  // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
+  onDuplicateNotes?: (noteIds: string[]) => void;
+  onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -361,6 +366,8 @@ export function RoomBoardCanvas({
   onAddStroke,
   onDeleteStroke,
   boardFeatures,
+  onDuplicateNotes,
+  onPlaceNotes,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -443,6 +450,9 @@ export function RoomBoardCanvas({
   const selectionIds =
     selectedNoteIds ?? (selectedNoteId ? [selectedNoteId] : []);
   const isMultiSelected = selectionIds.length > 1;
+  const selectedSharedNotes = notes.filter(
+    (note) => selectionIds.includes(note.id) && note.visibility === "shared",
+  );
   const renderGroups = getBoardRenderGroups(
     notes,
     groups,
@@ -1227,6 +1237,53 @@ export function RoomBoardCanvas({
                 className="pointer-events-none absolute z-30 border border-state-select bg-state-select/10"
                 style={marquee}
               />
+            ) : null}
+            {phase.kind === "free" &&
+            onDuplicateNotes &&
+            onPlaceNotes &&
+            !isPhoneBoard &&
+            !penActive &&
+            !marquee &&
+            draggingNoteId === null &&
+            localDraggingNoteId === null &&
+            selectedSharedNotes.length > 0 ? (
+              // 選んだ付箋のいちばん上の左端に合わせ、そのすぐ上に出す。拡大しても大きさは変えない。
+              <div
+                className="absolute z-30"
+                style={{
+                  left:
+                    camera.x +
+                    Math.min(...selectedSharedNotes.map((note) => note.x)) *
+                      camera.zoom,
+                  top:
+                    camera.y +
+                    Math.min(...selectedSharedNotes.map((note) => note.y)) *
+                      camera.zoom,
+                  transform: "translateY(calc(-100% - 8px))",
+                }}
+              >
+                <SelectionActions
+                  count={selectedSharedNotes.length}
+                  disabled={isDisconnected}
+                  onDuplicate={() =>
+                    onDuplicateNotes(selectedSharedNotes.map((note) => note.id))
+                  }
+                  onArrange={(arrangement) =>
+                    // すでにその位置にある付箋は送らない。
+                    onPlaceNotes(
+                      arrangeNotes(selectedSharedNotes, arrangement).filter(
+                        (next) =>
+                          !selectedSharedNotes.some(
+                            (note) =>
+                              note.id === next.id &&
+                              note.x === next.x &&
+                              note.y === next.y,
+                          ),
+                      ),
+                    )
+                  }
+                />
+              </div>
             ) : null}
             <div
               data-testid="board-canvas"

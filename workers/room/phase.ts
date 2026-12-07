@@ -231,6 +231,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "note:move:commit":
     case "note:move":
     case "note:bring-to-front":
+    case "note:duplicate":
     case "note:drag:start":
     case "note:drag:move":
     case "note:drag:end":
@@ -304,6 +305,7 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:update-font-size",
   "note:move",
   "note:bring-to-front",
+  "note:duplicate",
   "note:drag:start",
   "note:drag:move",
   "note:drag:end",

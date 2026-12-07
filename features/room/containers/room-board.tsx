@@ -627,6 +627,27 @@ export function RoomBoard({
     [send],
   );
 
+  // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
+  const handleDuplicateNotes = useCallback(
+    (noteIds: string[]) => {
+      for (const noteId of noteIds)
+        send({
+          type: "note:duplicate",
+          noteId,
+          operationId: crypto.randomUUID(),
+        });
+    },
+    [send],
+  );
+  // 並べ直した付箋の新しい位置を送る。
+  const handlePlaceNotes = useCallback(
+    (positions: { id: string; x: number; y: number }[]) => {
+      for (const { id, x, y } of positions)
+        send({ type: "note:move", noteId: id, x, y });
+    },
+    [send],
+  );
+
   const handleNoteDecide = useCallback(
     (noteId: string) => send({ type: "note:decide", noteId }),
     [send],
@@ -1095,6 +1116,8 @@ export function RoomBoard({
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}
+        onDuplicateNotes={handleDuplicateNotes}
+        onPlaceNotes={handlePlaceNotes}
         boardFeatures={boardFeatures}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}

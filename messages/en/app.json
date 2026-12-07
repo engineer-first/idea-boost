@@ -2011,6 +2011,12 @@
       "pen": "Pen",
       "menu": "More tools",
       "failed": "Couldn't change the tools."
+    },
+    "selection": {
+      "label": "Selected notes",
+      "duplicate": "Duplicate",
+      "row": "Line up in a row",
+      "column": "Line up in a column"
     }
   }
 }

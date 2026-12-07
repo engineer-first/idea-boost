@@ -5141,6 +5141,50 @@ describe("フリーボード", () => {
     ).toHaveLength(1);
   });
 
+  it("フリーボードで付箋を選ぶと横に操作が出て、複製を送れる。2 枚選ぶと横や縦に並べ直して送る", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote({ x: 700, y: 500 }),
+        protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+      ],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    const surfaceOf = (index: number) =>
+      within(screen.getAllByTestId("note-card")[index]).getByRole("button", {
+        name: "付箋",
+      });
+    const press = (index: number, shiftKey = false) => {
+      const surface = surfaceOf(index);
+      const point = { pointerId: 1, clientX: 10, clientY: 10, shiftKey };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    };
+    expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
+    press(0);
+    const actions = screen.getByRole("toolbar", { name: "選んだ付箋" });
+    expect(
+      within(actions).queryByRole("button", { name: "横に並べる" }),
+    ).toBeNull();
+    fireEvent.click(within(actions).getByRole("button", { name: "複製" }));
+    expect(
+      sent().filter((message) => message.type === "note:duplicate"),
+    ).toEqual([expect.objectContaining({ noteId: NOTE_ID })]);
+
+    press(1, true);
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "横に並べる" },
+      ),
+    );
+    expect(sent().filter((message) => message.type === "note:move")).toEqual([
+      { type: "note:move", noteId: other, x: 300, y: 500 },
+      { type: "note:move", noteId: NOTE_ID, x: 300 + 224, y: 500 },
+    ]);
+  });
+
   it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
     const { socket } = connectWithSnapshot([], {
       phase: { kind: "free" },
