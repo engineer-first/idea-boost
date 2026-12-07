@@ -1088,6 +1088,40 @@
       "signInLead": "Only people signed in with Google can connect their own Claude. After you sign in, you'll come back to this step, with anything you were writing."
     }
   },
+  "outcomeMockup": {
+    "title": "Make a mockup",
+    "lead": "Draft the screens, then bring them back here. Each screen becomes a context card you can pass to AI on the canvas.",
+    "import": "Add finished screens",
+    "formats": ".zip (Stitch export) or images (PNG / JPEG / WebP)",
+    "paste": "Paste code",
+    "codeLabel": "Screen code",
+    "codePlaceholder": "Paste the HTML copied with Stitch's \"Code to Clipboard\"",
+    "fromCode": "Add from code",
+    "privacy": "Code is summarized into headings, buttons and text on this page before it is sent. Images are sent shrunk.",
+    "importing": "Adding screens…",
+    "imported": "Added {count} screens. You can pass them to AI on the canvas.",
+    "placeFailed": "Could not add the screens ({count} added). Please try again.",
+    "likedFailed": "Could not save what was good. Please try again.",
+    "loading": "Loading screens…",
+    "loadError": "Could not load the screens.",
+    "retry": "Reload",
+    "summary": "Screen summary",
+    "liked": "What was good",
+    "likedLabel": "What was good about {title}",
+    "likedPlaceholder": "What worked (also passed to AI)",
+    "untitled": "Screen {n}",
+    "source": {
+      "issue": "Problem",
+      "question": "Question",
+      "idea": "Chosen idea"
+    },
+    "errors": {
+      "unreadable": "Could not read the zip. Add a .zip exported from Stitch, or images.",
+      "empty": "No screens (HTML or images) were found in the zip.",
+      "too-large": "The zip is too large. Add the screens in smaller parts."
+    },
+    "imageAlt": "Screen: {title}"
+  },
   "outcomeCanvas": {
     "title": "Build the PRD with AI",
     "lead": "Connect cards to work out the PRD with AI."
@@ -1148,7 +1182,8 @@
       "zoomOut": "Zoom out",
       "fitView": "Fit view"
     },
-    "onPath": "Sent to AI"
+    "onPath": "Sent to AI",
+    "liked": "What was good: {liked}"
   },
   "shareCard": {
     "title": "Create a share card",

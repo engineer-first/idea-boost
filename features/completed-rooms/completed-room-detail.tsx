@@ -20,6 +20,7 @@ import { submitFeedback, useFeedback } from "@/features/feedback";
 import {
   OutcomeCanvasEntry,
   OutcomeFollowThrough,
+  OutcomeMockup,
   OutcomePrd,
   OutcomeReflection,
 } from "@/features/room";
@@ -180,6 +181,15 @@ export function CompletedRoomDetail({
             key={`prd-${roomId}`}
             roomId={roomId}
             onSignIn={prdSignIn}
+          />
+        ) : undefined
+      }
+      mockup={
+        room ? (
+          <OutcomeMockup
+            key={`mockup-${roomId}`}
+            roomId={roomId}
+            handoff={aiFeatures}
           />
         ) : undefined
       }

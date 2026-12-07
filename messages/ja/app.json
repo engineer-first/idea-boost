@@ -854,6 +854,40 @@
       "signInLead": "自分の Claude につなげるのは、Google でログインした人だけです。ログインすると、この画面のこの段に戻ります。書きかけの内容も残ります。"
     }
   },
+  "outcomeMockup": {
+    "title": "モックアップを作る",
+    "lead": "画面のたたき台を作って、ここへ戻します。入れた画面は、キャンバスで AI に渡す文脈のカードになります。",
+    "import": "できた画面を入れる",
+    "formats": ".zip（Stitch の Export）・画像（PNG / JPEG / WebP）",
+    "paste": "コードを貼る",
+    "codeLabel": "画面のコード",
+    "codePlaceholder": "Stitch の「Code to Clipboard」でコピーした HTML を貼る",
+    "fromCode": "コードから入れる",
+    "privacy": "コードはこの画面で見出し・ボタン・文言の要約にしてから送ります。画像は縮小して送ります。",
+    "importing": "画面を入れています…",
+    "imported": "{count} 画面を入れました。キャンバスで AI に渡せます。",
+    "placeFailed": "画面を入れられませんでした（{count} 画面まで入れました）。もう一度お試しください。",
+    "likedFailed": "良かったところを保存できませんでした。もう一度お試しください。",
+    "loading": "入れた画面を読み込み中…",
+    "loadError": "入れた画面を読み込めませんでした。",
+    "retry": "もう一度読み込む",
+    "summary": "画面の要約",
+    "liked": "良かったところ",
+    "likedLabel": "{title}の良かったところ",
+    "likedPlaceholder": "どこが良かったか（AI にも渡します）",
+    "untitled": "画面 {n}",
+    "source": {
+      "issue": "課題",
+      "question": "問い",
+      "idea": "採用したアイデア"
+    },
+    "errors": {
+      "unreadable": "zip を読めませんでした。Stitch の Export で書き出した .zip か、画像を入れてください。",
+      "empty": "zip の中に画面（HTML か画像）が見つかりませんでした。",
+      "too-large": "zip が大きすぎます。画面を分けて入れてください。"
+    },
+    "imageAlt": "{title}の画面"
+  },
   "outcomeCanvas": {
     "title": "AI と PRD を作る",
     "lead": "カードをつないで、AI と PRD の中身を詰めます。"
@@ -914,7 +948,8 @@
       "zoomOut": "縮小",
       "fitView": "全体を表示"
     },
-    "onPath": "AI に渡る"
+    "onPath": "AI に渡る",
+    "liked": "良かったところ：{liked}"
   },
   "shareCard": {
     "title": "共有カードを作る",

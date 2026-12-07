@@ -5,6 +5,7 @@
 
 export { OutcomeFollowThrough } from "./containers/outcome-follow-through";
 export { OutcomeGraph } from "./containers/outcome-graph";
+export { OutcomeMockup } from "./containers/outcome-mockup";
 export { OutcomePrd } from "./containers/outcome-prd";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";

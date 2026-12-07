@@ -54,6 +54,7 @@ import { useRoomState } from "../logic/use-room-state";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
+import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomePrd } from "./outcome-prd";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
@@ -908,6 +909,15 @@ export function RoomBoard({
               key={`prd-${roomId}`}
               roomId={roomId}
               onSignIn={prdSignIn}
+            />
+          ) : undefined
+        }
+        outcomeMockup={
+          roomState.outcomePublished ? (
+            <OutcomeMockup
+              key={`mockup-${roomId}`}
+              roomId={roomId}
+              handoff={aiFeatures}
             />
           ) : undefined
         }
