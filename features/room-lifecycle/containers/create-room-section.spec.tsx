@@ -15,6 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { issueCreationId } from "@/contracts/room-creation";
+import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import type { RoomCreationIntent } from "../logic/room-creation-storage";
 
 const m = vi.hoisted(() => ({
@@ -135,6 +136,24 @@ describe("ホームからのルーム作成", () => {
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+  it("選んだ流れの見本を、作った部屋の開始待ちへ控える", async () => {
+    sessionStorage.clear();
+    render(
+      <CreateRoomSection
+        currentUserId={USER}
+        recipePicker={
+          <input type="radio" name="recipe" value="quick" aria-label="さっと" />
+        }
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+    await userEvent.click(screen.getByRole("radio", { name: "さっと" }));
+    await click();
+    await waitFor(() =>
+      expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
+    );
+    expect(takePendingRoomRecipe(ROOM)).toBe("quick");
+  });
   it("未送信の前回分を再送せず新しいIDと名前で作成する", async () => {
     const previous = { ...intent(), state: "prepared" as const };
     m.read.mockResolvedValue(previous);
@@ -199,7 +218,12 @@ describe("ホームからのルーム作成", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent(
       /作成要求|internal-id|参加状況|保存/,
     );
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    // 操作は再試行だけ（流れの見本の絞り込みの札は除く）。
+    expect(
+      screen
+        .getAllByRole("button")
+        .filter((button) => button.getAttribute("type") === "submit"),
+    ).toHaveLength(1);
     const first = m.create.mock.calls[0][0];
     await click("もう一度試す");
     await waitFor(() => expect(m.push).toHaveBeenCalled());

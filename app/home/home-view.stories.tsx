@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
+import { RoomRecipePicker } from "@/features/room";
 import {
   CreateRoomSectionView,
   JoinRoomSectionView,
@@ -94,6 +95,7 @@ export const AllStates: Story = {
                 {error ? <HomeErrorAlert message={error} /> : null}
                 <CreateRoomSectionView
                   pending={false}
+                  recipePicker={<RoomRecipePicker name="recipe" />}
                   onSubmit={fn()}
                   message={
                     label === "Recovering"

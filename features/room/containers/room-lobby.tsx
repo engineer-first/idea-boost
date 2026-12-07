@@ -32,6 +32,7 @@ import { useRoomAvatar } from "../logic/use-room-avatar";
 import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomName } from "../logic/use-room-name";
+import { useRoomRecipe } from "../logic/use-room-recipe";
 import { useRoomState } from "../logic/use-room-state";
 import { useSkippedSteps } from "../logic/use-skipped-steps";
 import { useStepMinutes } from "../logic/use-step-minutes";
@@ -134,6 +135,13 @@ export function RoomLobby({
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+  });
+  useRoomRecipe({
+    roomId,
+    ready: !skippedSteps.disabled && !stepMinutes.disabled,
+    stepMinutes: stepMinutes.stepMinutes,
+    replaceSkippedSteps: skippedSteps.replace,
+    changeStepMinutes: stepMinutes.change,
   });
   const displayName = useRoomDisplayName({
     roomId,

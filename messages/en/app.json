@@ -63,7 +63,46 @@
     "placeholder": "e.g. How could we build AI features into our app?",
     "pending": "Preparing…",
     "retry": "Try again",
-    "submit": "Create a new room"
+    "submit": "Create a new room",
+    "recipes": {
+      "legend": "Flow",
+      "time": "Time",
+      "scene": "Scene",
+      "minutes": "{minutes} min",
+      "recommended": "Recommended",
+      "phases": {
+        "1": "Problem",
+        "2": "Question",
+        "3": "Idea"
+      },
+      "names": {
+        "thorough": "In depth",
+        "balanced": "Balanced",
+        "quick": "Quick",
+        "express": "Express"
+      },
+      "descriptions": {
+        "thorough": "Every step",
+        "balanced": "Every step, a little shorter",
+        "quick": "Skips grouping and the 2-axis map",
+        "express": "Just write, share and decide"
+      },
+      "scenes": {
+        "hackathon": "Hackathon",
+        "class": "Class",
+        "retro": "Meeting retro",
+        "planning": "New project",
+        "festival": "School festival"
+      },
+      "sample": {
+        "aria": "Example outcome",
+        "problem": "Prep piles up at the last minute",
+        "question": "How might we start preparing earlier?",
+        "idea": "A 15-minute weekly check-in per team",
+        "decided": "Decided"
+      },
+      "later": "You can change each step and its time while waiting to start."
+    }
   },
   "joinRoom": {
     "title": "Join a room",

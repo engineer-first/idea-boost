@@ -11,11 +11,13 @@ export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
 export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
+export { FlowStepTrack } from "./molecules/flow-step-track";
 export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export {
   OUTCOME_STEP_PARAM,
   RoomOutcomeView,
 } from "./molecules/room-outcome-view";
+export { RoomRecipePicker } from "./molecules/room-recipe-picker";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

@@ -59,6 +59,11 @@ it("保存できなくても同じ画面内で作成を試み、失敗後は再�
   expect(await screen.findByRole("status")).not.toHaveTextContent(
     /保存|internal/,
   );
-  expect(screen.getAllByRole("button")).toHaveLength(1);
+  // 操作は再試行だけ（流れの見本の絞り込みの札は除く）。
+  expect(
+    screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("type") === "submit"),
+  ).toHaveLength(1);
   expect(screen.getByRole("button", { name: "もう一度試す" })).toBeEnabled();
 });

@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { RoomRecipePicker } from "./room-recipe-picker";
+
+// 作成の欄と同じく、フォームの radio（name="recipe"）で選んだ見本を送る。
+function renderPicker(
+  onSubmit: (name: string, recipe: unknown) => void = vi.fn(),
+  disabled = false,
+) {
+  render(
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit("", new FormData(event.currentTarget).get("recipe"));
+      }}
+    >
+      <RoomRecipePicker name="recipe" disabled={disabled} />
+      <button type="submit">作る</button>
+    </form>,
+  );
+}
+
+describe("流れの見本を選んで作る", () => {
+  it("何も選ばなければ、おすすめのじっくり（80分）で作る", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    expect(screen.getByRole("radio", { name: /じっくり/ })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: /じっくり/ }),
+    ).toHaveAccessibleName(expect.stringContaining("80分"));
+    fireEvent.click(screen.getByRole("button", { name: "作る" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "thorough");
+  });
+
+  it("時間で絞ると、収まる見本だけを出していちばん長いものを選び、その見本で作る", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    fireEvent.click(screen.getByRole("button", { name: "30分" }));
+    expect(screen.getByRole("button", { name: "30分" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
+    ).toEqual(["quick", "express"]);
+    expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: /ちょこっと/ }));
+    fireEvent.click(screen.getByRole("button", { name: "作る" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "express");
+
+    // もう一度押すと絞り込みを外す。
+    fireEvent.click(screen.getByRole("button", { name: "30分" }));
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+  });
+
+  it("場面で絞ると合う見本だけを出し、合う見本がなくなる時間は押せない", () => {
+    renderPicker();
+    fireEvent.click(screen.getByRole("button", { name: "新しい企画" }));
+    expect(
+      screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
+    ).toEqual(["thorough", "balanced"]);
+    expect(screen.getByRole("button", { name: "60分" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "30分" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "15分" })).toBeDisabled();
+  });
+
+  it("作成中は見本も絞り込みも変えられない", () => {
+    renderPicker(vi.fn(), true);
+    for (const radio of screen.getAllByRole("radio"))
+      expect(radio).toBeDisabled();
+    expect(screen.getByRole("button", { name: "15分" })).toBeDisabled();
+  });
+});

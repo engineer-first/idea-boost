@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CreateRoomSectionView } from "./create-room-section-view";
 
 it("30文字を受け付け31文字でエラーと作成不可を示す", () => {
@@ -34,4 +34,39 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
   );
   fireEvent.change(input, { target: { value: example } });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+describe("流れの見本を選んで作る", () => {
+  it("見本の欄がなければ、おすすめのじっくりで作る", () => {
+    const onSubmit = vi.fn();
+    render(<CreateRoomSectionView onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "thorough");
+  });
+
+  it("差し込んだ欄で選んだ見本で作り、作成中は欄の中を変えられない", () => {
+    const onSubmit = vi.fn();
+    const picker = (
+      <input
+        type="radio"
+        name="recipe"
+        value="quick"
+        aria-label="さっと"
+        defaultChecked
+      />
+    );
+    const { rerender } = render(
+      <CreateRoomSectionView onSubmit={onSubmit} recipePicker={picker} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "quick");
+    rerender(
+      <CreateRoomSectionView
+        pending
+        onSubmit={onSubmit}
+        recipePicker={picker}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "さっと" })).toBeDisabled();
+  });
 });

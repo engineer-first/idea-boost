@@ -201,3 +201,11 @@
     border-color: var(--foreground);
   }
 }
+
+/* 流れの見本の欄。作成中は中の選択と絞り込みをまとめて止める。 */
+.recipe {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

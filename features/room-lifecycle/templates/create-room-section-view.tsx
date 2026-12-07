@@ -2,18 +2,26 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import {
+  type RoomRecipeId,
+  RoomRecipeIdSchema,
+} from "@/contracts/room-recipes";
 import { RoomEntryField } from "../molecules/room-entry-field";
 import styles from "./room-entry-section.module.css";
 
 export type CreateRoomSectionViewProps = {
   pending?: boolean;
-  onSubmit?: (name: string) => void;
+  // 選んだ流れの見本も渡す。作った部屋の開始待ちで当てる。
+  onSubmit?: (name: string, recipeId: RoomRecipeId) => void;
   intentName?: string;
   message?: string;
+  // 流れの見本を選ぶ欄。ルームの流れは room feature が持つので、画面（app/）が差し込む。
+  // 欄の中の radio（name="recipe"）で選んだ見本を作成に渡す。
+  recipePicker?: ReactNode;
 };
 
 // 入力だけをviewに持ち、作成・再試行はcontainerの同じ操作へ渡す。
@@ -22,6 +30,7 @@ export function CreateRoomSectionView({
   onSubmit,
   intentName,
   message,
+  recipePicker,
 }: CreateRoomSectionViewProps) {
   const t = useTranslations("app.createRoom");
   const [input, setInput] = useState({ intentName, value: intentName ?? "" });
@@ -39,10 +48,12 @@ export function CreateRoomSectionView({
             className="flex w-full flex-col gap-1"
             onSubmit={(event) => {
               event.preventDefault();
-              const name = String(
-                new FormData(event.currentTarget).get("name") ?? "",
+              const form = new FormData(event.currentTarget);
+              const name = String(form.get("name") ?? "");
+              const recipe = RoomRecipeIdSchema.catch("thorough").parse(
+                form.get("recipe"),
               );
-              if (!tooLong) onSubmit?.(name);
+              if (!tooLong) onSubmit?.(name, recipe);
             }}
           >
             <RoomEntryField
@@ -62,6 +73,11 @@ export function CreateRoomSectionView({
               key={intentName ?? "new"}
               placeholder={t("placeholder")}
             />
+            {recipePicker && (
+              <fieldset disabled={pending} className={styles.recipe}>
+                {recipePicker}
+              </fieldset>
+            )}
             <Button
               type="submit"
               size="lg"

@@ -1,0 +1,44 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { RoomRecipePicker } from "./room-recipe-picker";
+
+// ホームのルームを作成の欄と同じ幅で見る。PC は 720px、スマホ縦は 358px（390px の画面の内側）。
+const meta = {
+  title: "Room/RoomRecipePicker",
+  component: RoomRecipePicker,
+  args: { name: "recipe" },
+  decorators: [
+    (Story, context) => (
+      <form style={{ width: context.parameters.pickerWidth ?? 720 }}>
+        <Story />
+      </form>
+    ),
+  ],
+} satisfies Meta<typeof RoomRecipePicker>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Wide: Story = {};
+
+export const Narrow: Story = { parameters: { pickerWidth: 358 } };
+
+// 30 分に絞ると、収まる見本だけが並び、いちばん長いさっとが大きく出る。
+export const FilteredByTime: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "30分" }));
+    await expect(canvas.getByRole("radio", { name: /さっと/ })).toBeChecked();
+  },
+};
+
+// 新しい企画では 30 分・15 分に合う見本がないので、その札は押せない。
+export const FilteredByScene: Story = {
+  parameters: { pickerWidth: 358 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "新しい企画" }));
+    await expect(canvas.getByRole("button", { name: "15分" })).toBeDisabled();
+  },
+};
+
+export const Disabled: Story = { args: { disabled: true } };
