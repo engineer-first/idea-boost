@@ -2282,3 +2282,13 @@ export const NextEmphasizedAfterHold: Story = {
     nextEmphasized: true,
   },
 };
+
+// フリーボード。書いた付箋がすぐ全員の板に出て、置き場所はアプリが決める。
+export const FreeBoard: Story = {
+  name: "フリーボード",
+  args: {
+    phase: { kind: "free" },
+    notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
+    timer: { status: "idle" },
+  },
+};

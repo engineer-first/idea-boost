@@ -25,6 +25,7 @@ const ALL_TABLES = [
   "advance_notice",
   "advance_notice_votes_hold",
   "auto_groupings",
+  "board_mode",
   "completed_room",
   "data_retention",
   "decisions",

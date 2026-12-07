@@ -1,15 +1,21 @@
 // note:* メッセージのハンドラ。各ハンドラは
 // 「認可（author / 可視性）→ 保存 → 配信 → 必要なら自動再編成」の順で閉じる。
 import {
+  getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_SPAWN_JITTER,
   NOTE_SPAWN_X_MIN,
   NOTE_SPAWN_Y_MIN,
 } from "../../contracts/board";
 import {
+  FREE_BOARD_NOTE_LIMIT,
+  placeFreeBoardNote,
+} from "../../contracts/free-board-placement";
+import {
   isPersonalWritingStep,
   isPhaseStep,
   isVotingStep,
+  notePhaseOf,
 } from "../../contracts/phase";
 import {
   canPublishNoteInTurn,
@@ -111,6 +117,27 @@ function isFrozenSharedNoteAtPersonalStep(
   );
 }
 
+// フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
+function listFreeBoardFootprints(
+  sql: SqlStorage,
+  phase: number,
+): { x: number; y: number; height: number }[] {
+  return sql
+    .exec<{ x: number; y: number; content: string; font_size: number }>(
+      `SELECT n.x, n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
+         FROM notes n LEFT JOIN note_appearances a ON a.note_id = n.id
+        WHERE n.phase = ?1 AND n.visibility = 'shared'`,
+      phase,
+      NOTE_DEFAULT_FONT_SIZE,
+    )
+    .toArray()
+    .map((row) => ({
+      x: Number(row.x),
+      y: Number(row.y),
+      height: getNoteHeight(String(row.content), Number(row.font_size)),
+    }));
+}
+
 async function contentDigest(content: string): Promise<string> {
   const bytes = await crypto.subtle.digest(
     "SHA-256",
@@ -147,26 +174,45 @@ export const noteHandlers: MessageHandlers<
 > = {
   "note:create": (ctx, message) => {
     const phase = getPhase(ctx.sql);
-    if (phase.kind !== "step") {
+    const notePhase = notePhaseOf(phase);
+    if (notePhase === null) {
       replyForbidden(ctx);
       return;
     }
     const now = new Date().toISOString();
     const color = getMemberColor(ctx.sql, ctx.userId) ?? "yellow";
+    // フリーボードは書いたらすぐ全員の板に出し、置き場所はアプリが空いた所に決める。
+    const free = phase.kind === "free";
+    const footprints = free ? listFreeBoardFootprints(ctx.sql, notePhase) : [];
+    if (free && footprints.length >= FREE_BOARD_NOTE_LIMIT) {
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: `フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`,
+        operationId: message.operationId,
+      });
+      return;
+    }
+    const position = free
+      ? placeFreeBoardNote(footprints)
+      : {
+          x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
+          y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
+        };
 
     const note: NoteRow = {
       id: crypto.randomUUID(),
       author_id: ctx.userId,
       content: message.content ?? "",
-      visibility: "private",
+      visibility: free ? "shared" : "private",
       color: color,
       font_size: NOTE_DEFAULT_FONT_SIZE,
-      x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
-      y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
+      x: position.x,
+      y: position.y,
       stack_order: nextStackOrder(ctx.sql),
       created_at: now,
       updated_at: now,
-      phase: phase.phase,
+      phase: notePhase,
       excluded: false,
     };
     insertNote(ctx.sql, note);
@@ -557,8 +603,7 @@ export const noteHandlers: MessageHandlers<
     const accepted = Boolean(
       row &&
         (row.visibility === "shared" || isPrivateIdeaMapDrag) &&
-        phase.kind === "step" &&
-        row.phase === phase.phase &&
+        row.phase === notePhaseOf(phase) &&
         canEdit(row, ctx.userId) &&
         (isActiveRetry ||
           (!current &&

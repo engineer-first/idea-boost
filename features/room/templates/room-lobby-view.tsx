@@ -17,6 +17,7 @@ import {
 } from "@/features/invite";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
+import type { BoardModeControls } from "../logic/use-board-mode";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { RecipeConsultControls } from "../logic/use-recipe-consult";
@@ -60,6 +61,8 @@ export type RoomLobbyViewProps = {
   // 2軸の軸の名前と背景の型。渡さない画面では入口を出さない。
   ideaMapSettings?: IdeaMapSettingsControls;
   skippedSteps?: SkippedStepsControls;
+  // 進め方（流れに沿って／フリーボード）。渡さない画面では選ぶ欄を出さない。
+  boardMode?: BoardModeControls;
   connectedUserIds?: readonly string[];
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
   recipeConsult?: RecipeConsultControls & {
@@ -93,6 +96,7 @@ export function RoomLobbyView({
   skippedSteps,
   connectedUserIds,
   recipeConsult,
+  boardMode,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobby");
@@ -117,7 +121,9 @@ export function RoomLobbyView({
       className={styles.lobby}
       data-testid="room-lobby-view"
       data-phase={
-        isLobby(phase) ? "lobby" : `phase${phase.phase}-step${phase.step}`
+        phase.kind === "step"
+          ? `phase${phase.phase}-step${phase.step}`
+          : phase.kind
       }
       data-member-density={members.length <= 10 ? "few" : "many"}
     >
@@ -302,6 +308,11 @@ export function RoomLobbyView({
           onSkipToggle={skippedSteps?.toggle}
           skipDisabled={
             !skippedSteps || skippedSteps.disabled || isStarting || isLeaving
+          }
+          boardMode={boardMode?.boardMode}
+          onBoardModeChange={boardMode?.change}
+          boardModeDisabled={
+            !boardMode || boardMode.disabled || isStarting || isLeaving
           }
           consult={
             recipeConsult?.state ? (

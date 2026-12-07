@@ -384,7 +384,8 @@ const FACILITATION_GUIDES: Record<
 export function getFacilitationGuide(
   phase: RoomPhase,
 ): FacilitationGuideContent | null {
-  if (phase.kind === "lobby") return null;
+  // フリーボードは進め方を案内しない（白板として自由に使う）。
+  if (phase.kind !== "step") return null;
   const guide = FACILITATION_GUIDES[phase.phase][phase.step];
   return {
     ...guide,

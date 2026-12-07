@@ -18,6 +18,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
+import { BoardModeSchema } from "./board-mode";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
@@ -470,6 +471,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema,
     operationId: z.guid(),
   }),
+  // 進め方（流れに沿う／フリーボード）を選ぶ。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:board-mode"),
+    boardMode: BoardModeSchema,
+    operationId: z.guid(),
+  }),
   // 開始待ちで「どんな場面？」を AI に相談する。中の参加者なら誰でも、部屋で 2 回まで。
   z.strictObject({
     type: z.literal("room:recipe-consult"),
@@ -908,6 +915,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema,
     operationId: z.guid(),
   }),
+  z.strictObject({
+    type: z.literal("room:board-mode-changed"),
+    boardMode: BoardModeSchema,
+    operationId: z.guid(),
+  }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
   z.strictObject({
     type: z.literal("room:recipe-consulted"),
@@ -946,6 +958,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema.optional(),
     // AI への流れの相談。欠落は旧サーバーか AI を使えない環境で、相談の欄を出さない。
     recipeConsult: RecipeConsultStateSchema.optional(),
+    // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
+    boardMode: BoardModeSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

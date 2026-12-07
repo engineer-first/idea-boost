@@ -32,6 +32,7 @@ import {
   saveAdvanceNotice,
 } from "./advance-notice";
 import { syncRoomAlarm } from "./alarms";
+import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
 import { clearUsedNoteDragIds } from "./drag-operations";
@@ -77,6 +78,8 @@ export function isTimerExemptPersonalNoteMutation(
   phase: RoomPhase,
   message: ClientMessage,
 ): boolean {
+  // フリーボードには時間がないので、付箋の操作はいつでもできる。
+  if (phase.kind === "free") return FREE_BOARD_MUTATIONS.includes(message.type);
   if (!isPhaseStep(phase, 1, 1)) return false;
   switch (message.type) {
     case "note:create":
@@ -130,14 +133,16 @@ function matchesExpectedPhase(
 
 function encodePhase(phase: RoomPhase): string {
   if (isLobby(phase)) return "lobby";
+  if (phase.kind === "free") return "free";
   return `phase${phase.phase}-step${phase.step}`;
 }
 
-// 保存形式は encodePhase が書く「lobby / phaseN-stepM」だけ。旧フラット形式
+// 保存形式は encodePhase が書く「lobby / free / phaseN-stepM」だけ。旧フラット形式
 // （writing / phase1..4）は migration normalize-legacy-phase-values が保存時に
 // 正規化済み。未知の値は lobby へ fail-safe する（進行を勝手に進めない側に倒す）。
 function decodePhase(value: string): RoomPhase {
   if (value === "lobby") return { kind: "lobby" };
+  if (value === "free") return { kind: "free" };
   const match = /^phase(\d+)-step(\d+)$/.exec(value);
   if (!match) return { kind: "lobby" };
   const parsed = RoomPhaseSchema.safeParse({
@@ -266,6 +271,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:idea-map-settings":
     case "room:skipped-steps":
     case "room:recipe-consult":
+    case "room:board-mode":
     case "member:rename":
     case "member:cycle-avatar":
     case "start_phase":
@@ -286,6 +292,20 @@ export function isBoardMutation(message: ClientMessage): boolean {
       return false;
   }
 }
+
+// フリーボードは白板として、付箋を書く・直す・動かす・消すだけを許す。
+// 投票・決定・グループ・除外は流れに沿って進めるときの操作なので受けない。
+const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
+  "note:create",
+  "note:update-content",
+  "note:update-font-size",
+  "note:move",
+  "note:bring-to-front",
+  "note:drag:start",
+  "note:drag:move",
+  "note:drag:end",
+  "note:delete",
+];
 
 const allowedBoardMutationsByPhase: {
   [Phase in keyof typeof PHASE_STEP_COUNTS]: Record<
@@ -460,7 +480,7 @@ function isIdeaValueFeasibilityMapPositionMessage(
 
 function isIdeaValueFeasibilityMappingStep(phase: RoomPhase): boolean {
   return (
-    !isLobby(phase) &&
+    phase.kind === "step" &&
     phase.phase === 3 &&
     (phase.step === 2 || phase.step === 3 || phase.step === 5)
   );
@@ -486,6 +506,10 @@ export function getBoardMutationForbiddenMessage(
       y: 0,
     });
   if (isLobby(phase)) return "ボード開始前はボードを変更できません。";
+  if (phase.kind === "free")
+    return FREE_BOARD_MUTATIONS.includes(message.type)
+      ? null
+      : "フリーボードではこの操作を行えません。";
   if (
     isIdeaValueFeasibilityMappingStep(phase) &&
     isIdeaValueFeasibilityMapPositionMessage(message)
@@ -516,6 +540,8 @@ export function getAdvanceBlock(
 ): { message: string | null } | null {
   if (isLobby(current))
     return { message: "ロビー中は次フェーズに進めません。" };
+  if (current.kind === "free")
+    return { message: "フリーボードには次のステップがありません。" };
   if (isRoomClosed(ctx.sql))
     return { message: "完了したルームは変更できません。" };
   if (current.step === 2) {
@@ -548,7 +574,7 @@ export function getAdvanceBlock(
     encodePhase(next) !== encodePhase(getNextRoomPhase(current, []));
   if (
     skipsSteps &&
-    !isLobby(next) &&
+    next.kind === "step" &&
     next.phase === current.phase &&
     (isVotingStep(next) || isResultStep(next)) &&
     !hasCandidateNotes(ctx.sql, current.phase)
@@ -562,7 +588,7 @@ export function getAdvanceBlock(
   // フェーズ境界を越えるときは、現在フェーズの決定が確定していることを
   // 要求する（fail-closed）。
   if (
-    !isLobby(next) &&
+    next.kind === "step" &&
     current.phase !== next.phase &&
     !getDecision(ctx.sql, current.phase)
   )
@@ -858,7 +884,11 @@ export const phaseHandlers: MessageHandlers<
       });
       return;
     }
-    const firstStep: RoomPhase = { kind: "step", phase: 1, step: 1 };
+    // フリーボードを選んだルームは、1-1 ではなくフリーボードに入る。
+    const firstStep: RoomPhase =
+      getBoardMode(ctx.sql) === "free"
+        ? { kind: "free" }
+        : { kind: "step", phase: 1, step: 1 };
     ctx.storage.transactionSync(() => {
       recordProgressTransition(ctx.sql, getPhase(ctx.sql), firstStep, "next");
       savePhase(ctx.sql, firstStep);

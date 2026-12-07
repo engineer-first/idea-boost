@@ -5010,3 +5010,19 @@ describe("整理のステップの AI でグループ分け", () => {
     );
   });
 });
+
+describe("フリーボード", () => {
+  it("盤面の下の欄に書いて Enter で、本文つきの付箋の作成を送り、つながっていない間は送れない", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const composer = submitPrivateNote("駅前で朝市");
+    expectSent(socket, { type: "note:create", content: "駅前で朝市" });
+    expect(composer).toHaveValue("");
+
+    act(() => socket.simulateUnexpectedClose());
+    fireEvent.change(composer, { target: { value: "まだ" } });
+    expect(screen.getByRole("button", { name: "板に出す" })).toBeDisabled();
+  });
+});

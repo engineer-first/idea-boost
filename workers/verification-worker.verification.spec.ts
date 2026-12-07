@@ -374,7 +374,7 @@ describe("検証用の初期状態", () => {
       users.map((u) => u.sub).sort(),
     );
     await runInDurableObject(stub, (_instance, state) => {
-      if (!target || target.kind === "lobby") return;
+      if (target?.kind !== "step") return;
       const notes = listNotes(state.storage.sql, users[0].sub, target.phase);
       expect(notes).toHaveLength(12);
       expect(

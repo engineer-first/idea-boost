@@ -5,7 +5,7 @@ import {
   type PersistentGroup,
   reorganizeGroups,
 } from "../../contracts/grouping";
-import { isPhaseStep } from "../../contracts/phase";
+import { isPhaseStep, notePhaseOf } from "../../contracts/phase";
 import type {
   ClientMessage,
   MoveReceipt,
@@ -216,7 +216,7 @@ function presenceOperation(
   const phase = getPhase(sql);
   const revisions = moveRevisions(sql);
   if (
-    phase.kind !== "step" ||
+    notePhaseOf(phase) === null ||
     request.start.expectedPhaseRevision !== getPhaseRevision(sql) ||
     request.start.expectedMapRevision !== revisions.mapRevision ||
     getBoardMutationForbiddenMessage(phase, {
@@ -238,7 +238,7 @@ function presenceOperation(
     const row = findNote(sql, target.noteId);
     if (
       row?.visibility !== "shared" ||
-      row.phase !== phase.phase ||
+      row.phase !== notePhaseOf(phase) ||
       (row.position_revision ?? 0) !== target.positionRevision ||
       (row.visibility_revision ?? 0) !== target.visibilityRevision ||
       !locks.some((lock) => lock.note_id === target.noteId)
@@ -315,16 +315,16 @@ function resultFor(ctx: HandlerCtx, op: Operation): Result {
     for (const id of group.noteIds) ids.add(id);
   const visible =
     isMember(ctx.sql, ctx.userId) &&
-    phase.kind === "step" &&
+    notePhaseOf(phase) !== null &&
     [...ids].every((id) => {
       const note = findNote(ctx.sql, id);
       return (
         note !== null &&
-        note.phase === phase.phase &&
+        note.phase === notePhaseOf(phase) &&
         isVisibleTo(note, ctx.userId)
       );
     }) &&
-    (phase.phase !== 2 ||
+    (notePhaseOf(phase) !== 2 ||
       (receipt.groupsBefore.length === 0 && receipt.groupsAfter.length === 0));
   return visible
     ? result
@@ -519,7 +519,7 @@ function validate(
   const { start } = request;
   const phase = getPhase(ctx.sql);
   const revisions = moveRevisions(ctx.sql);
-  if (!permitted(ctx) || phase.kind !== "step") return "not-permitted";
+  if (!permitted(ctx) || notePhaseOf(phase) === null) return "not-permitted";
   if (start.expectedPhaseRevision !== getPhaseRevision(ctx.sql))
     return "phase-revision";
   if (start.expectedMapRevision !== revisions.mapRevision)
@@ -531,7 +531,7 @@ function validate(
   const rows: NoteRow[] = [];
   for (const target of start.targets) {
     const row = findNote(ctx.sql, target.noteId);
-    if (row?.visibility !== "shared" || row.phase !== phase.phase)
+    if (row?.visibility !== "shared" || row.phase !== notePhaseOf(phase))
       return "note-unavailable";
     if (
       (row.position_revision ?? 0) !== target.positionRevision ||
@@ -687,7 +687,10 @@ export const moveHandlers: MessageHandlers<
       const saved = readOperation(ctx.sql, message.operationId);
       if (saved) ctx.reply(resultFor(ctx, saved));
     };
-    if (getTimerState(ctx.sql).status !== "running") {
+    if (
+      getTimerState(ctx.sql).status !== "running" &&
+      getPhase(ctx.sql).kind !== "free"
+    ) {
       denied(
         "timer-stopped",
         "タイマーが動作していないため、ボードを操作できません。",
@@ -733,7 +736,7 @@ export const moveHandlers: MessageHandlers<
       denied("other-connection");
       return;
     }
-    if (!permitted(ctx) || phase.kind !== "step") {
+    if (!permitted(ctx) || notePhaseOf(phase) === null) {
       denied("not-permitted");
       return;
     }
@@ -769,7 +772,7 @@ export const moveHandlers: MessageHandlers<
     );
     for (const [index, row] of affected.entries()) {
       const kind: MoveFailureKind | null =
-        row?.visibility !== "shared" || row.phase !== phase.phase
+        row?.visibility !== "shared" || row.phase !== notePhaseOf(phase)
           ? "note-unavailable"
           : (row.position_revision ?? 0) !==
                 expected.targets[index].positionRevision ||
@@ -1335,12 +1338,12 @@ export function placeNotesAsMove(
     };
   };
   const phase = getPhase(ctx.sql);
-  if (!permitted(ctx) || phase.kind !== "step")
+  if (!permitted(ctx) || notePhaseOf(phase) === null)
     return rejected("not-permitted", "今はボードを操作できません。");
   const rows: NoteRow[] = [];
   for (const id of placements.keys()) {
     const row = findNote(ctx.sql, id);
-    if (row?.visibility !== "shared" || row.phase !== phase.phase)
+    if (row?.visibility !== "shared" || row.phase !== notePhaseOf(phase))
       return rejected(
         "note-unavailable",
         "付箋が変わったため並べ替えられませんでした。もう一度押してください。",

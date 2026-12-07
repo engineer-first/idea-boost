@@ -2,7 +2,7 @@
 // 受信者ごとの可視性を踏まえたノート配信ヘルパをここに集約する。
 
 import { NOTE_LEGACY_FONT_SIZE } from "../../contracts/board";
-import { isVotingStep } from "../../contracts/phase";
+import { isVotingStep, notePhaseOf } from "../../contracts/phase";
 import type { NoteColor, ProtocolNote } from "../../contracts/room-protocol";
 import { projectNoteForViewer, visibleTo } from "../visibility";
 import type { RoomBroadcaster } from "./broadcast";
@@ -85,7 +85,8 @@ export function requireNoteInCurrentPhase(
   const row = requireNote(ctx, noteId);
   if (!row) return null;
   const phase = getPhase(ctx.sql);
-  if (phase.kind !== "step" || row.phase !== phase.phase) {
+  const notePhase = notePhaseOf(phase);
+  if (notePhase === null || row.phase !== notePhase) {
     ctx.reply({
       type: "error",
       code: "forbidden",

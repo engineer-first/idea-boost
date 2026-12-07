@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
-import { getBoardPermissions } from "./board-permissions";
+import { canDeleteBoardNote, getBoardPermissions } from "./board-permissions";
 
 describe("getBoardPermissions", () => {
   it.each([
@@ -85,3 +85,43 @@ it.each([
     });
   },
 );
+
+describe("フリーボード", () => {
+  it("付箋を書く・直す・動かす・消すだけができ、マイ付箋の欄・投票・グループ・決定は出さない", () => {
+    expect(getBoardPermissions({ kind: "free" })).toEqual({
+      showPrivateToolbar: false,
+      canCreateNote: true,
+      canEditNote: true,
+      canDeleteNote: true,
+      canMoveNote: true,
+      canExcludeNote: false,
+      canRestoreNote: false,
+      canGroupNote: false,
+      canShowVote: false,
+      canVote: false,
+      canDecide: false,
+    });
+  });
+});
+
+describe("canDeleteBoardNote", () => {
+  const me = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+  const note = (authorId: string, excluded = false) => ({ authorId, excluded });
+
+  it("フリーボードでは自分の付箋だけ消せる", () => {
+    expect(canDeleteBoardNote({ kind: "free" }, note(me), me)).toBe(true);
+    expect(canDeleteBoardNote({ kind: "free" }, note(other), me)).toBe(false);
+  });
+
+  it("流れに沿って進めるときは、書くステップ以外で外していない付箋を消せる", () => {
+    expect(canDeleteBoardNote(buildPhaseStep(2, 1), note(other), me)).toBe(
+      true,
+    );
+    expect(canDeleteBoardNote(buildPhaseStep(1, 1), note(me), me)).toBe(false);
+    expect(canDeleteBoardNote(buildPhaseStep(2, 1), note(me, true), me)).toBe(
+      false,
+    );
+    expect(canDeleteBoardNote({ kind: "lobby" }, note(me), me)).toBe(false);
+  });
+});

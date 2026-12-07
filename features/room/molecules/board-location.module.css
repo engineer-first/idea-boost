@@ -37,6 +37,14 @@
   border-radius: inherit;
   white-space: nowrap;
 }
+/* フリーボードの札。押せないので、指のカーソル・ホバーの面・開く印の列を持たない。 */
+.static {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
 .row {
   display: flex;
   align-items: stretch;
@@ -125,7 +133,8 @@
   .card[data-state="compact"] {
     height: 56px;
   }
-  .trigger {
+  .trigger,
+  .static {
     min-height: 54px;
   }
 }
@@ -179,7 +188,8 @@
   .card[data-state="expanded"] {
     width: min(306px, calc(100vw - 24px));
   }
-  .trigger {
+  .trigger,
+  .static {
     padding-inline: 14px 12px;
   }
   .next,
