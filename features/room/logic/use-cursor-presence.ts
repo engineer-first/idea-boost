@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { createThrottled, type Throttled } from "@/lib/throttle";
@@ -16,13 +10,16 @@ import {
   applyCursorPresenceMessage,
   CURSOR_SEND_INTERVAL_MS,
   isCursorPresenceAllowed,
-  isRemoteCursorIdle,
-  type RemoteCursorPresence,
-  type RenderedRemoteCursorPresence,
 } from "./cursor-presence";
+import {
+  createRemoteCursorStore,
+  type RemoteCursorStore,
+} from "./remote-cursor-store";
 
 export type UseCursorPresenceResult = {
-  remoteCursors: RenderedRemoteCursorPresence[];
+  // ほかの人のカーソル。React の状態に置かず、購読した小さな部品だけが描き直す
+  // （カーソルは約 25 回/秒届くので、ルームの画面全体を描き直さないため）。
+  remoteCursorStore: RemoteCursorStore;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
   updateCursor: (point: CanvasPoint, draggingNoteId: string | null) => void;
   leaveCanvas: () => void;
@@ -39,8 +36,12 @@ export function useCursorPresence({
   connectionStatus: RoomScreenConnectionStatus;
   send: (message: ClientMessage) => void;
 }): UseCursorPresenceResult {
-  const [cursors, setCursors] = useState<RemoteCursorPresence[]>([]);
-  const [now, setNow] = useState(() => Date.now());
+  const storeRef = useRef<ReturnType<typeof createRemoteCursorStore> | null>(
+    null,
+  );
+  storeRef.current ??= createRemoteCursorStore();
+  const store = storeRef.current;
+  const idleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sendRef = useRef(send);
   const phaseRef = useRef(phase);
   const connectionStatusRef = useRef(connectionStatus);
@@ -87,55 +88,63 @@ export function useCursorPresence({
     [],
   );
 
+  // 受信済みのカーソルがあり、共有できる間だけ、止まったカーソルを薄くする時計を回す。
+  const syncIdleTimer = useCallback(() => {
+    const active =
+      store.cursors().length > 0 &&
+      connectionStatusRef.current === "open" &&
+      isCursorPresenceAllowed(phaseRef.current);
+    if (active && idleTimerRef.current === null) {
+      idleTimerRef.current = globalThis.setInterval(
+        () => store.refreshIdle(Date.now()),
+        1_000,
+      );
+    } else if (!active && idleTimerRef.current !== null) {
+      globalThis.clearInterval(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, [store]);
+
   const applyMessage = useCallback(
     (message: ServerMessage, receivedAt = Date.now()) => {
       if (message.type === "phase:updated" || message.type === "snapshot") {
         phaseRef.current = message.phase;
       }
-      setNow(receivedAt);
-      setCursors((current) =>
+      store.set(
         applyCursorPresenceMessage(
-          current,
+          store.cursors(),
           message,
           currentUserId,
           phaseRef.current,
           receivedAt,
         ),
+        receivedAt,
       );
+      syncIdleTimer();
     },
-    [currentUserId],
+    [currentUserId, store, syncIdleTimer],
   );
 
   useEffect(() => {
     if (connectionStatus !== "open" || !isCursorPresenceAllowed(phase)) {
       leaveCanvas();
-      setCursors((current) => (current.length === 0 ? current : []));
+      store.set([], Date.now());
     }
-  }, [connectionStatus, leaveCanvas, phase]);
-
-  const isIdleTrackingActive =
-    cursors.length > 0 &&
-    connectionStatus === "open" &&
-    isCursorPresenceAllowed(phase);
-
-  useEffect(() => {
-    if (!isIdleTrackingActive) return;
-    const timer = globalThis.setInterval(() => setNow(Date.now()), 1_000);
-    return () => globalThis.clearInterval(timer);
-  }, [isIdleTrackingActive]);
+    syncIdleTimer();
+  }, [connectionStatus, leaveCanvas, phase, store, syncIdleTimer]);
 
   useEffect(
     () => () => {
       throttledRef.current?.cancel();
+      if (idleTimerRef.current !== null)
+        globalThis.clearInterval(idleTimerRef.current);
+      idleTimerRef.current = null;
     },
     [],
   );
 
   return {
-    remoteCursors: cursors.map((cursor) => ({
-      ...cursor,
-      isIdle: isRemoteCursorIdle(cursor, now),
-    })),
+    remoteCursorStore: store,
     applyMessage,
     updateCursor,
     leaveCanvas,

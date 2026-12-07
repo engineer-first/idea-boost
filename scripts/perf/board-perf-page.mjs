@@ -123,7 +123,8 @@ export function noteCardCount() {
  * ほかの参加者が付箋を 1 枚掴んで動かし続ける（途中位置とカーソルを約 30 回/秒）。
  * 本物の RoomDO が送るのと同じ形の通知を、本人の接続へ流す。
  */
-export function startPeerMoves() {
+/** ほかの参加者の操作を約 30 回/秒で流す。kind: "both"（移動とカーソル）か "cursor"（カーソルだけ）。 */
+export function startPeerMoves(kind = "both") {
   const perf = window.__ibPerf;
   const noteId = perf.noteIds[1];
   const operationId = crypto.randomUUID();
@@ -132,24 +133,27 @@ export function startPeerMoves() {
     sequence += 1;
     const x = 400 + Math.sin(sequence / 5) * 200;
     const y = 300 + sequence * 2;
-    perf.serverMessage({
-      type: "notes:move-preview",
-      operationId,
-      userId: perf.peerId,
-      phaseRevision: 0,
-      sequence,
-      leaseMs: 5000,
-      positions: [{ noteId, x, y, positionRevision: 0, visibilityRevision: 0 }],
-    });
+    if (kind !== "cursor")
+      perf.serverMessage({
+        type: "notes:move-preview",
+        operationId,
+        userId: perf.peerId,
+        phaseRevision: 0,
+        sequence,
+        leaseMs: 5000,
+        positions: [
+          { noteId, x, y, positionRevision: 0, visibilityRevision: 0 },
+        ],
+      });
     perf.serverMessage({
       type: "cursor:updated",
       cursor: {
         userId: perf.peerId,
-        name: "Hana Sato",
+        name: "計測の相手",
         color: "blue",
         x: x + 20,
         y: y + 20,
-        draggingNoteId: noteId,
+        draggingNoteId: kind === "cursor" ? null : noteId,
       },
     });
   }, 33);

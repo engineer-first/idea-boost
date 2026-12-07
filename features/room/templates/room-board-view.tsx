@@ -78,6 +78,7 @@ import {
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
+import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import { roomNotify } from "../logic/room-notify";
 import type { Decision, Member } from "../logic/room-reducer";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
@@ -325,7 +326,9 @@ export type RoomBoardViewProps = {
   isSavingBeforeShare?: boolean;
   interactions: RoomBoardInteractions;
   help: BoardHelpControls;
-  remoteCursors: RenderedRemoteCursorPresence[];
+  /** stories・テスト用。実際の画面は remoteCursorStore から読む。 */
+  remoteCursors?: RenderedRemoteCursorPresence[];
+  remoteCursorStore?: RemoteCursorStore;
   presenterView?: RemotePresenterView | null;
   isFollowingPresenterView?: boolean;
   canFollowPresenterView?: boolean;
@@ -482,6 +485,7 @@ export function RoomBoardView({
   interactions,
   help,
   remoteCursors,
+  remoteCursorStore,
   isFollowingPresenterView = false,
   canFollowPresenterView = false,
   isPresenterViewOwner = false,
@@ -3281,6 +3285,7 @@ export function RoomBoardView({
                   : undefined
               }
               remoteCursors={remoteCursors}
+              remoteCursorStore={remoteCursorStore}
               isFollowingPresenterView={isFollowingPresenterView}
               isPresenterViewOwner={isPresenterViewOwner}
               isPresenterViewFollowedByOthers={isPresenterViewFollowedByOthers}

@@ -190,7 +190,13 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
   },
   // ほかの参加者が付箋を動かし続けている間に、本人がホイールでパンする。
   "peer-move-while-pan": async (page) => {
-    await page.evaluate(startPeerMoves);
+    await page.evaluate(startPeerMoves, "both");
+    await scenarios["pan-wheel"](page);
+    await page.evaluate(stopPeerMoves);
+  },
+  // ほかの参加者がカーソルだけを動かしている間に、本人がパンする。
+  "peer-cursor-while-pan": async (page) => {
+    await page.evaluate(startPeerMoves, "cursor");
     await scenarios["pan-wheel"](page);
     await page.evaluate(stopPeerMoves);
   },
