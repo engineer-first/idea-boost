@@ -7391,3 +7391,48 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     expect(props.onNoteVote).not.toHaveBeenCalled();
   });
 });
+
+describe("盤面の寸法の変数を書く場所", () => {
+  // 盤面の根元の変数は付箋の層まで引き継がれ、書くたびに付箋を含む中身全部のスタイルを
+  // 計算し直させる（300 枚・CPU 等倍で 1 回約 9ms）。付箋の層が使わない変数は、使う入れ物へ書く。
+  it("現在地・ヒントくん・左上の欄の位置は、根元でなく使う入れ物へ書く", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        switch (this.dataset.testid) {
+          case "board-frame":
+            return new DOMRect(0, 100, 1280, 700);
+          case "board-location-slot":
+            return new DOMRect(12, 110, 200, 40);
+          case "board-control-hud":
+            return new DOMRect(900, 110, 300, 56);
+          default:
+            return new DOMRect(0, 0, 0, 0);
+        }
+      },
+    );
+
+    setup({ phase: buildPhaseStep(1, 3) });
+
+    const root = screen.getByTestId("room-board-view-root");
+    const character = screen.getByTestId("board-character-slot");
+    const header = screen.getByTestId("board-header-row");
+    for (const name of [
+      "--board-location-top",
+      "--board-location-right",
+      "--board-location-bottom",
+      "--board-character-left",
+      "--board-context-top",
+    ])
+      expect(root.style.getPropertyValue(name)).toBe("");
+    expect(character.style.getPropertyValue("--board-location-top")).toBe(
+      "110px",
+    );
+    expect(character.style.getPropertyValue("--board-location-right")).toBe(
+      "212px",
+    );
+    expect(character.style.getPropertyValue("--board-character-left")).not.toBe(
+      "",
+    );
+    expect(header.style.getPropertyValue("--board-context-top")).not.toBe("");
+  });
+});
