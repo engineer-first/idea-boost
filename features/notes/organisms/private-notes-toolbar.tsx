@@ -873,7 +873,8 @@ export function PrivateNotesToolbar({
       {canCreateNote ? (
         <p
           id={composerHelpId}
-          className="ms-auto text-right text-xs text-muted-foreground"
+          // スマホ縦は画面のキーボードで Shift+Enter を使えないので、見た目からは外す。
+          className="ms-auto text-right text-xs text-muted-foreground max-[639px]:sr-only"
         >
           {t("inputHint")}
         </p>

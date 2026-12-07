@@ -101,7 +101,7 @@ test.each([
 );
 
 test.each(sizes([768, 1024], [390, 844]))(
-  "%i×%iで全14工程の棒・現在位置・表示幅ごとの高さを保つ",
+  "%i×%iで全14工程の棒・現在位置・表示幅ごとの高さを保つ（スマホ縦は棒の代わりに上端のタイマーのゲージ）",
   async (width, height) => {
     await page.setViewportSize({ width, height });
     let position = 0;
@@ -116,6 +116,14 @@ test.each(sizes([768, 1024], [390, 844]))(
         const card = page.getByTestId("board-location-card");
         expect((await card.boundingBox())?.height).toBe(width >= 901 ? 56 : 44);
         const trigger = page.getByTestId("board-location-trigger");
+        if (width < 640) {
+          // スマホ縦は進み具合の線を出さず、画面の上端をタイマーのゲージに使う。
+          expect(await trigger.getByRole("progressbar").count()).toBe(0);
+          const gauge = await page.getByTestId("timer-gauge").boundingBox();
+          expect(gauge?.y).toBe(0);
+          expect(gauge?.width).toBe(width);
+          continue;
+        }
         const rail = trigger.getByRole("progressbar", {
           name: "全工程の現在地",
         });
@@ -135,14 +143,6 @@ test.each(sizes([768, 1024], [390, 844]))(
         const widths = boxes.map((box) => box.width);
         expect(Math.min(...widths)).toBeGreaterThan(0);
         expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
-        if (width < 640) {
-          // スマホ縦は、進み具合を札の中でなく画面の上端の細い線で示す。
-          const railBox = await rail.boundingBox();
-          expect(railBox?.y).toBe(0);
-          expect(boxes[0].left).toBeGreaterThanOrEqual(0);
-          expect(boxes[13].right).toBeLessThanOrEqual(width);
-          continue;
-        }
         const cardBox = await card.boundingBox();
         expect(boxes[0].left).toBeGreaterThanOrEqual(cardBox?.x ?? 0);
         expect(boxes[13].right).toBeLessThanOrEqual(
@@ -277,9 +277,11 @@ test.each(sizes([768, 1024], [390, 844]))(
     expect(await trigger.getByTestId("board-location-step").textContent()).toBe(
       "2軸評価",
     );
-    expect(
-      await trigger.getByRole("progressbar").getAttribute("aria-valuenow"),
-    ).toBe("12");
+    // スマホ縦は進み具合の線を出さない（上端はタイマーのゲージ）。
+    if (width >= 640)
+      expect(
+        await trigger.getByRole("progressbar").getAttribute("aria-valuenow"),
+      ).toBe("12");
     await trigger.click();
     await trigger.click();
     expect(
@@ -295,7 +297,9 @@ test.each(sizes([768, 1024], [390, 844]))(
     // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
     await reachable(
       width < 640
-        ? page.getByRole("button", { name: /^次のステップへ（/ })
+        ? page
+            .getByTestId("pull-to-advance")
+            .getByRole("button", { name: "次のステップへ" })
         : page.getByRole("button", { name: "次のステップへ", exact: true }),
     );
     await open("room-roomboardlayout--phase-3-step-1");

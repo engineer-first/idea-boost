@@ -23,8 +23,6 @@ const DRAG_START_DISTANCE = 8;
 const MAX_LIFT = 96;
 
 export type PullToAdvanceProps = {
-  /** 次のステップの名前（「投票」など）。 */
-  nextLabel: string;
   disabled: boolean;
   /** 進めない理由のうち、文で出すもの（「再接続中…」）。 */
   waitingLabel?: string | null;
@@ -37,10 +35,10 @@ export type PullToAdvanceProps = {
 type Drag = { pointerId: number; startY: number; moved: boolean };
 
 // スマホ縦の「次のステップへ」（案 B）。画面の下端のつまみを上へ引いて離すと進み、
+// つまみには次のステップの名前を出さず「次へ」とだけ出し、全体の流れを知らなくても進めるようにする。
 // 押したときは誤って進まないよう確かめてから進む。どちらも全員に予告の帯が出て、
 // そこで止められる。
 export function PullToAdvance({
-  nextLabel,
   disabled,
   waitingLabel = null,
   emphasized = false,
@@ -140,7 +138,7 @@ export function PullToAdvance({
       <button
         ref={handleRef}
         type="button"
-        aria-label={t("name", { next: nextLabel })}
+        aria-label={t("name")}
         aria-disabled={disabled || undefined}
         aria-describedby={label ? waitingId : undefined}
         data-emphasized={(!disabled && emphasized) || undefined}
@@ -168,18 +166,13 @@ export function PullToAdvance({
           />
         )}
         <span id={waitingId} aria-hidden="true">
-          {label ??
-            (ready
-              ? t("release", { next: nextLabel })
-              : t("label", { next: nextLabel }))}
+          {label ?? (ready ? t("release") : t("label"))}
         </span>
       </button>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("confirmTitle", { next: nextLabel })}
-            </AlertDialogTitle>
+            <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("confirmDescription")}
             </AlertDialogDescription>

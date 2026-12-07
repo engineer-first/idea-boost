@@ -1471,7 +1471,8 @@
     "timeUpCheckConditions": "Time is up. Check the conditions for continuing.",
     "timeUpExtend": "Time is up. You can add one minute.",
     "circleLabel": "{label}. {action}",
-    "circleTitle": "{label} ({instructions})"
+    "circleTitle": "{label} ({instructions})",
+    "gaugeLabel": "Time left"
   },
   "boardIdeaGuide": {
     "heading": "Write ways to answer the question",
@@ -1957,10 +1958,10 @@
     "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."
   },
   "pullToAdvance": {
-    "label": "Pull up for {next}",
-    "release": "Release for {next}",
-    "name": "Next step ({next})",
-    "confirmTitle": "Move on to {next}?",
+    "label": "Pull up for next step",
+    "release": "Release for next step",
+    "name": "Next step",
+    "confirmTitle": "Move on to the next step?",
     "confirmDescription": "Everyone will see a 5-second notice before the room moves on.",
     "confirm": "Move on",
     "cancel": "Cancel",
