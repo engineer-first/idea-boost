@@ -20,9 +20,25 @@ export const CARD_CONTEXT_MAX = 120000;
 export const GRAPH_BODY_MAX = 16384;
 /** カードを置ける範囲。キャンバスの外へ飛ばないようにする。 */
 export const GRAPH_POSITION_LIMIT = 100000;
+/** モックアップの画面の名前・要約・良かったところの上限。 */
+export const GRAPH_MOCKUP_TITLE_MAX = 100;
+export const GRAPH_MOCKUP_SUMMARY_MAX = 4000;
+export const GRAPH_MOCKUP_LIKED_MAX = 1000;
+/** 画面の縮小画像（data URL の文字数）。ブラウザで縮小してから送る。 */
+export const GRAPH_MOCKUP_IMAGE_MAX = 400_000;
+/** 画面を入れる 1 回の本文の上限。画像に要約と JSON の余白を足す。 */
+export const GRAPH_MOCKUP_BODY_MAX = GRAPH_MOCKUP_IMAGE_MAX + 32_768;
+/** 縮小画像として受ける形式。HTML などは受けない。 */
+export const GRAPH_MOCKUP_IMAGE_PATTERN =
+  /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
-/** prompt は AI に頼む指示、note は人が足す文脈（回答を持たない）。 */
-export const GraphCardKindSchema = z.enum(["prompt", "note"]);
+/**
+ * prompt は AI に頼む指示、note は人が足す文脈（回答を持たない）。
+ * mockup は取り込んだモックアップの 1 画面（文脈。要約と良かったところを持つ）。
+ */
+export const GraphCardKindSchema = z.enum(["prompt", "note", "mockup"]);
+/** 画面から人が書いて置けるカード。モックアップの画面は取り込みで置く。 */
+export const GraphPlaceKindSchema = z.enum(["prompt", "note"]);
 export const GraphCardIdSchema = z.guid();
 export const GraphParentIdSchema = z.union([
   z.literal(GRAPH_ROOT_ID),
@@ -42,11 +58,20 @@ export const GraphAnswerSchema = z.object({
   /** 自分の AI が答えたか。ほかの人の ID は返さない。 */
   mine: z.boolean(),
 });
+/** モックアップの画面のカードだけが持つ中身。画像そのものは別の場所で読む（グラフを軽く保つ）。 */
+export const GraphMockupSchema = z.object({
+  /** 画面の見出し・ボタン・入力欄・文言をブラウザで抜き出した要約。 */
+  summary: z.string().max(GRAPH_MOCKUP_SUMMARY_MAX),
+  /** 縮小画像があるか。 */
+  image: z.boolean(),
+  /** 「どこが良かったか」。閲覧者の誰でも書き換えられ、書いた人は残さない。 */
+  liked: z.string().max(GRAPH_MOCKUP_LIKED_MAX),
+});
 export const GraphCardSchema = z.object({
   id: GraphCardIdSchema,
   kind: GraphCardKindSchema,
   parents: z.array(GraphParentIdSchema).min(1).max(GRAPH_PARENTS_MAX),
-  /** prompt では指示、note では本文。 */
+  /** prompt では指示、note では本文、mockup では画面の名前。 */
   instruction: z.string().max(CARD_INSTRUCTION_MAX),
   /** prompt で回答が入るまでは null（実行待ち）。note は常に null。 */
   answer: GraphAnswerSchema.nullable(),
@@ -55,6 +80,8 @@ export const GraphCardSchema = z.object({
   createdAt: z.number(),
   /** 自分が置いたカードか。 */
   mine: z.boolean(),
+  /** mockup のカードだけが持つ。 */
+  mockup: GraphMockupSchema.optional(),
 });
 export const GraphResponseSchema = z.object({
   expiresAt: z.number(),
@@ -66,7 +93,7 @@ export const GraphResponseSchema = z.object({
 /** 画面から人が書く操作。回答は各自の AI（MCP）だけが書く。 */
 export const GraphCreateCardSchema = z.strictObject({
   action: z.literal("create"),
-  kind: GraphCardKindSchema,
+  kind: GraphPlaceKindSchema,
   parents: z.array(GraphParentIdSchema).min(1).max(GRAPH_PARENTS_MAX),
   instruction: z.string().trim().min(1).max(CARD_INSTRUCTION_MAX),
   x: position,
@@ -78,9 +105,30 @@ export const GraphMoveCardSchema = z.strictObject({
   x: position,
   y: position,
 });
+/** 取り込んだモックアップの 1 画面を、根につながる文脈のカードとして置く。 */
+export const GraphCreateMockupSchema = z.strictObject({
+  action: z.literal("mockup"),
+  title: z.string().trim().min(1).max(GRAPH_MOCKUP_TITLE_MAX),
+  summary: z.string().trim().max(GRAPH_MOCKUP_SUMMARY_MAX),
+  image: z
+    .string()
+    .max(GRAPH_MOCKUP_IMAGE_MAX)
+    .regex(GRAPH_MOCKUP_IMAGE_PATTERN)
+    .nullable(),
+  x: position,
+  y: position,
+});
+/** モックアップの画面の「どこが良かったか」を書き換える。 */
+export const GraphLikedSchema = z.strictObject({
+  action: z.literal("liked"),
+  cardId: GraphCardIdSchema,
+  liked: z.string().trim().max(GRAPH_MOCKUP_LIKED_MAX),
+});
 export const GraphActionSchema = z.discriminatedUnion("action", [
   GraphCreateCardSchema,
   GraphMoveCardSchema,
+  GraphCreateMockupSchema,
+  GraphLikedSchema,
 ]);
 
 /** AI に渡す経路の 1 歩。根から選んだカードの手前まで、共有の祖先は 1 回だけ並ぶ。 */
@@ -105,6 +153,10 @@ export const GraphCardContextSchema = z.object({
 });
 
 export type GraphCardKind = z.infer<typeof GraphCardKindSchema>;
+export type GraphPlaceKind = z.infer<typeof GraphPlaceKindSchema>;
+export type GraphMockup = z.infer<typeof GraphMockupSchema>;
+export type GraphCreateMockup = z.infer<typeof GraphCreateMockupSchema>;
+export type GraphLiked = z.infer<typeof GraphLikedSchema>;
 export type GraphParentId = z.infer<typeof GraphParentIdSchema>;
 export type GraphAnswer = z.infer<typeof GraphAnswerSchema>;
 export type GraphCard = z.infer<typeof GraphCardSchema>;

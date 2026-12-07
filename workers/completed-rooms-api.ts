@@ -12,7 +12,12 @@ import {
   FOLLOW_THROUGH_BODY_MAX,
   FollowThroughUpdateSchema,
 } from "../contracts/outcome-follow-through";
-import { GRAPH_BODY_MAX, GraphActionSchema } from "../contracts/outcome-graph";
+import {
+  GRAPH_BODY_MAX,
+  GRAPH_MOCKUP_BODY_MAX,
+  GraphActionSchema,
+  GraphCardIdSchema,
+} from "../contracts/outcome-graph";
 import { PRD_BODY_MAX, PrdUpdateSchema } from "../contracts/outcome-prd";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
@@ -140,6 +145,17 @@ export async function handleCompletedRooms(
   if (prd) return handlePrd(request, env, userId, prd[1], sessionKind);
   const graph = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/graph$/);
   if (graph) return handleGraph(request, env, userId, graph[1]);
+  const mockupImage = url.pathname.match(
+    /^\/api\/completed-rooms\/([^/]+)\/graph\/mockups\/([^/]+)\/image$/,
+  );
+  if (mockupImage)
+    return handleMockupImage(
+      request,
+      env,
+      userId,
+      mockupImage[1],
+      mockupImage[2],
+    );
   const reflection = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
@@ -418,15 +434,24 @@ async function handleGraph(
     return result ? completedJson(result) : notFound();
   }
   let input: unknown;
+  let length = 0;
   try {
     const text = await request.text();
-    if (text.length > GRAPH_BODY_MAX)
+    length = text.length;
+    // 画面を入れる操作だけは縮小画像の分まで受け、ほかはこれまでどおり小さく止める。
+    if (length > GRAPH_MOCKUP_BODY_MAX)
       return completedJson({ error: "入力が長すぎます。" }, 400);
     input = JSON.parse(text);
   } catch {
     return completedJson({ error: "入力が不正です。" }, 400);
   }
   const parsed = GraphActionSchema.safeParse(input);
+  if (
+    parsed.success &&
+    parsed.data.action !== "mockup" &&
+    length > GRAPH_BODY_MAX
+  )
+    return completedJson({ error: "入力が長すぎます。" }, 400);
   if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
   const result = await stub.actOnOutcomeGraph(userId, parsed.data);
   if (!result) return notFound();
@@ -440,4 +465,34 @@ async function handleGraph(
     case "missing":
       return completedJson({ error: "カードが見つかりません。" }, 404);
   }
+}
+
+/** モックアップの画面の縮小画像。グラフと同じく、公開済みの成果の閲覧者だけが読める。 */
+async function handleMockupImage(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+  cardId: string,
+): Promise<Response> {
+  if (request.method !== "GET")
+    return completedJson({ error: "利用できない操作です。" }, 405);
+  if (
+    !isUuid(roomId) ||
+    !GraphCardIdSchema.safeParse(cardId).success ||
+    !(await isCreationPublished(env.DB, roomId))
+  )
+    return notFound();
+  const image = await namedDurableObject(
+    env.ROOM_DO,
+    roomId,
+  ).getOutcomeGraphMockupImage(userId, cardId);
+  if (!image) return notFound();
+  return new Response(image.bytes, {
+    headers: {
+      "Content-Type": image.type,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ToggleGroup } from "radix-ui";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { GraphCardKind } from "@/contracts/outcome-graph";
+import type { GraphPlaceKind } from "@/contracts/outcome-graph";
 import { cn } from "@/lib/utils";
 
 /** 選んだカードで、次にできること。 */
@@ -37,7 +37,7 @@ export function GraphComposer({
   merging: boolean;
   onToggleMerge: () => void;
   /** 置けたら true。入力欄を空に戻す。 */
-  onPlace: (kind: GraphCardKind, instruction: string) => Promise<boolean>;
+  onPlace: (kind: GraphPlaceKind, instruction: string) => Promise<boolean>;
   placing: boolean;
   error: string | null;
   onReadAll?: () => void;
@@ -46,7 +46,7 @@ export function GraphComposer({
   const t = useTranslations("app.outcomeGraph");
   const headingId = useId();
   const fieldId = useId();
-  const [kind, setKind] = useState<GraphCardKind>("prompt");
+  const [kind, setKind] = useState<GraphPlaceKind>("prompt");
   const [text, setText] = useState("");
   const ready = text.trim() !== "" && !placing;
   async function submit() {

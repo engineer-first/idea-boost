@@ -1380,6 +1380,14 @@ export class RoomDO extends DurableObject {
     return this.graph.act(userId, action);
   }
 
+  /** モックアップの画面の縮小画像。閲覧者でなければ null、画像が無ければ undefined。 */
+  async getOutcomeGraphMockupImage(
+    userId: string,
+    cardId: string,
+  ): Promise<{ type: string; bytes: ArrayBuffer } | null | undefined> {
+    return this.graph.mockupImage(userId, cardId);
+  }
+
   /** 本人がつないだ AI の回答を、指示のカードに 1 度だけ入れる。 */
   async answerGraphCard(
     userId: string,

@@ -7,6 +7,7 @@ import {
   type GraphCardContext,
   GraphCardKindSchema,
   type GraphCreateCard,
+  type GraphCreateMockup,
   type GraphPathStep,
   type GraphResponse,
 } from "../../contracts/outcome-graph";
@@ -27,6 +28,11 @@ type Row = {
   x: number;
   y: number;
   created_at: number;
+  /** モックアップの画面のカードなら、その行の card_id。 */
+  mockup_id: string | null;
+  summary: string | null;
+  liked: string | null;
+  has_image: number | null;
 };
 type Viewer = NonNullable<ReturnType<CompletedRoomStorage["viewer"]>>;
 
@@ -42,6 +48,9 @@ export type GraphAnswerResult =
   | { kind: "forbidden" }
   | { kind: "missing" };
 
+const SELECT =
+  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id";
+
 export const GRAPH_FULL_ERROR = `カードは 1 つの成果に ${GRAPH_CARDS_MAX} 枚までです。`;
 
 function source(viewer: Viewer): PrdSource {
@@ -49,6 +58,28 @@ function source(viewer: Viewer): PrdSource {
     viewer.decisions.find((decision) => decision.phase === phase)?.content ??
     "";
   return { issue: content(1), question: content(2), idea: content(3) };
+}
+/** DB では note として置き、画面の行があるカードを mockup として返す。 */
+function kindOf(row: Row) {
+  return row.mockup_id !== null
+    ? "mockup"
+    : GraphCardKindSchema.parse(row.kind);
+}
+/** AI に渡す経路では、画面の名前・要約・良かったところを 1 つの文にする。 */
+function instructionOf(row: Row): string {
+  if (row.mockup_id === null) return row.instruction;
+  return [
+    `モックアップの画面「${row.instruction}」`,
+    row.summary ? `画面の要約: ${row.summary}` : null,
+    row.liked ? `良かったところ: ${row.liked}` : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+}
+function decodeImage(dataUrl: string): { type: string; bytes: Uint8Array } {
+  const [head, body = ""] = dataUrl.split(",", 2);
+  const type = head?.slice("data:".length, head.indexOf(";")) ?? "";
+  return { type, bytes: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)) };
 }
 function parentsOf(row: Row): string[] {
   return JSON.parse(row.parents_json) as string[];
@@ -67,27 +98,18 @@ export class OutcomeGraphStorage {
     return this.ctx.storage.sql;
   }
   private rows(): Row[] {
-    return this.sql
-      .exec<Row>(
-        "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id ORDER BY c.seq",
-      )
-      .toArray();
+    return this.sql.exec<Row>(`${SELECT} ORDER BY c.seq`).toArray();
   }
   private row(cardId: string): Row | null {
     return (
-      this.sql
-        .exec<Row>(
-          "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id WHERE c.id=?",
-          cardId,
-        )
-        .toArray()[0] ?? null
+      this.sql.exec<Row>(`${SELECT} WHERE c.id=?`, cardId).toArray()[0] ?? null
     );
   }
   /** ほかの人の ID は返さず、自分のものかだけを返す。 */
   private card(row: Row, userId: string): GraphCard {
     return {
       id: row.id,
-      kind: GraphCardKindSchema.parse(row.kind),
+      kind: kindOf(row),
       parents: parentsOf(row),
       instruction: row.instruction,
       answer:
@@ -103,6 +125,15 @@ export class OutcomeGraphStorage {
       y: row.y,
       createdAt: row.created_at,
       mine: row.requested_by === userId,
+      ...(row.mockup_id !== null
+        ? {
+            mockup: {
+              summary: row.summary ?? "",
+              image: Boolean(row.has_image),
+              liked: row.liked ?? "",
+            },
+          }
+        : {}),
     };
   }
   private respond(viewer: Viewer, userId: string): GraphResponse {
@@ -130,19 +161,35 @@ export class OutcomeGraphStorage {
       );
       return { kind: "ok", value: this.respond(viewer, userId) };
     }
+    if (action.action === "liked") {
+      const row = this.row(action.cardId);
+      if (!row) return { kind: "missing" };
+      if (row.mockup_id === null)
+        return {
+          kind: "invalid",
+          error: "良かったところはモックアップの画面にだけ書けます。",
+        };
+      this.sql.exec(
+        "UPDATE outcome_graph_mockups SET liked=? WHERE card_id=?",
+        action.liked,
+        action.cardId,
+      );
+      return { kind: "ok", value: this.respond(viewer, userId) };
+    }
+    if (action.action === "mockup") {
+      const full = this.full();
+      if (full) return full;
+      this.placeMockup(userId, action);
+      return { kind: "ok", value: this.respond(viewer, userId) };
+    }
     const problem = this.checkParents(action);
     if (problem) return { kind: "invalid", error: problem };
-    const counts = this.sql
-      .exec<{ count: number; seq: number | null }>(
-        "SELECT COUNT(*) AS count, MAX(seq) AS seq FROM outcome_graph_cards",
-      )
-      .toArray()[0];
-    if ((counts?.count ?? 0) >= GRAPH_CARDS_MAX)
-      return { kind: "full", error: GRAPH_FULL_ERROR };
+    const full = this.full();
+    if (full) return full;
     this.sql.exec(
       "INSERT INTO outcome_graph_cards(id,seq,kind,parents_json,instruction,requested_by,x,y,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
       crypto.randomUUID(),
-      (counts?.seq ?? 0) + 1,
+      this.nextSeq(),
       action.kind,
       JSON.stringify(action.parents),
       action.instruction,
@@ -152,6 +199,62 @@ export class OutcomeGraphStorage {
       Date.now(),
     );
     return { kind: "ok", value: this.respond(viewer, userId) };
+  }
+  private counts() {
+    return this.sql
+      .exec<{ count: number; seq: number | null }>(
+        "SELECT COUNT(*) AS count, MAX(seq) AS seq FROM outcome_graph_cards",
+      )
+      .toArray()[0];
+  }
+  private nextSeq(): number {
+    return (this.counts()?.seq ?? 0) + 1;
+  }
+  private full(): GraphActionResult | null {
+    return (this.counts()?.count ?? 0) >= GRAPH_CARDS_MAX
+      ? { kind: "full", error: GRAPH_FULL_ERROR }
+      : null;
+  }
+  /** 画面のカードは根につなぐ文脈（note）として置き、要約と縮小画像を別の表に持つ。 */
+  private placeMockup(userId: string, action: GraphCreateMockup): void {
+    const id = crypto.randomUUID();
+    const image = action.image ? decodeImage(action.image) : null;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "INSERT INTO outcome_graph_cards(id,seq,kind,parents_json,instruction,requested_by,x,y,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+        id,
+        this.nextSeq(),
+        "note",
+        JSON.stringify([GRAPH_ROOT_ID]),
+        action.title,
+        userId,
+        action.x,
+        action.y,
+        Date.now(),
+      );
+      this.sql.exec(
+        "INSERT INTO outcome_graph_mockups(card_id,summary,image_type,image,liked) VALUES(?,?,?,?,'')",
+        id,
+        action.summary,
+        image?.type ?? null,
+        image?.bytes ?? null,
+      );
+    });
+  }
+  /** 画面の縮小画像。閲覧者でなければ null、画像が無ければ undefined。 */
+  mockupImage(
+    userId: string,
+    cardId: string,
+  ): { type: string; bytes: ArrayBuffer } | null | undefined {
+    if (!this.completed.viewer(userId)) return null;
+    const row = this.sql
+      .exec<{ image_type: string | null; image: ArrayBuffer | null }>(
+        "SELECT image_type,image FROM outcome_graph_mockups WHERE card_id=?",
+        cardId,
+      )
+      .toArray()[0];
+    if (!row?.image || !row.image_type) return undefined;
+    return { type: row.image_type, bytes: row.image };
   }
   /** 親は根か、置いてあるカード。回答のまだ無い指示にはつなげない（経路が欠けるため）。 */
   private checkParents(action: GraphCreateCard): string | null {
@@ -233,8 +336,8 @@ export class OutcomeGraphStorage {
       .filter((row) => ancestors.has(row.id))
       .map((row) => ({
         id: row.id,
-        kind: GraphCardKindSchema.parse(row.kind),
-        instruction: row.instruction,
+        kind: kindOf(row),
+        instruction: instructionOf(row),
         answer: row.answer,
       }));
     const sizeOf = (step: GraphPathStep) =>
@@ -251,7 +354,7 @@ export class OutcomeGraphStorage {
       omitted,
       card: {
         id: target.id,
-        instruction: target.instruction,
+        instruction: instructionOf(target),
         answer: target.answer,
         merged: parentsOf(target).length > 1,
       },

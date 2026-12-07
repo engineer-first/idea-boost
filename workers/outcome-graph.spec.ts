@@ -5,7 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   CARD_CONTEXT_MAX,
   CARD_INSTRUCTION_MAX,
+  GRAPH_BODY_MAX,
   GRAPH_CARDS_MAX,
+  GRAPH_MOCKUP_IMAGE_MAX,
+  GRAPH_MOCKUP_LIKED_MAX,
+  GRAPH_MOCKUP_SUMMARY_MAX,
   GRAPH_ROOT_ID,
   type GraphCard,
   type GraphResponse,
@@ -479,5 +483,208 @@ describe("成果から PRD を組み立てるグラフ", () => {
     const graph = (await (await request(room.roomId)).json()) as GraphResponse;
     expect(graph.cards).toEqual([]);
     room.socket.ws.close();
+  });
+
+  describe("モックアップの画面", () => {
+    // 1x1 の PNG。
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    function mockup(
+      roomId: string,
+      input: { title?: string; summary?: string; image?: string | null } = {},
+      user: TestUser = host,
+    ) {
+      return request(roomId, user, {
+        action: "mockup",
+        title: input.title ?? "ホーム",
+        summary: input.summary ?? "見出し: 今日の募集／ボタン: 参加する",
+        image:
+          input.image === undefined
+            ? `data:image/png;base64,${png}`
+            : input.image,
+        x: 10,
+        y: 20,
+      });
+    }
+    async function imageAs(
+      roomId: string,
+      cardId: string,
+      user: TestUser | null,
+    ) {
+      return worker.fetch(
+        new Request(
+          `https://api.test/api/completed-rooms/${roomId}/graph/mockups/${cardId}/image`,
+          { headers: user ? { Cookie: await sessionCookieFor(user) } : {} },
+        ),
+        env,
+      );
+    }
+
+    it("画面を入れると、根につながる文脈のカードになり、画像は閲覧者だけが別に読める", async () => {
+      const room = await complete();
+      const response = await mockup(room.roomId, {}, guest);
+      expect(response.status).toBe(200);
+      const card = ((await response.json()) as GraphResponse).cards.at(-1);
+      expect(card).toMatchObject({
+        kind: "mockup",
+        parents: [GRAPH_ROOT_ID],
+        instruction: "ホーム",
+        answer: null,
+        x: 10,
+        y: 20,
+        mine: true,
+        mockup: {
+          summary: "見出し: 今日の募集／ボタン: 参加する",
+          image: true,
+          liked: "",
+        },
+      });
+      const id = card?.id ?? "";
+      const picture = await imageAs(room.roomId, id, host);
+      expect(picture.status).toBe(200);
+      expect(picture.headers.get("Content-Type")).toBe("image/png");
+      expect(picture.headers.get("Cache-Control")).toContain("private");
+      expect(new Uint8Array(await picture.arrayBuffer())).toEqual(
+        Uint8Array.from(atob(png), (char) => char.charCodeAt(0)),
+      );
+      expect((await imageAs(room.roomId, id, outsider)).status).toBe(404);
+      expect((await imageAs(room.roomId, id, null)).status).toBe(401);
+      room.socket.ws.close();
+    });
+
+    it("画像の無い画面（コードを貼った）も置け、画像は 404 にする", async () => {
+      const room = await complete();
+      const response = await mockup(room.roomId, { image: null });
+      const card = ((await response.json()) as GraphResponse).cards.at(-1);
+      expect(card?.mockup).toEqual({
+        summary: "見出し: 今日の募集／ボタン: 参加する",
+        image: false,
+        liked: "",
+      });
+      expect((await imageAs(room.roomId, card?.id ?? "", host)).status).toBe(
+        404,
+      );
+      room.socket.ws.close();
+    });
+
+    it("良かったところは閲覧者の誰でも書き換えられ、AI に渡す経路に要約と一緒に入る", async () => {
+      const room = await complete();
+      const placed = (
+        (await (await mockup(room.roomId)).json()) as GraphResponse
+      ).cards[0] as GraphCard;
+      const liked = await request(room.roomId, guest, {
+        action: "liked",
+        cardId: placed.id,
+        liked: "募集が一目で分かる",
+      });
+      expect(liked.status).toBe(200);
+      expect(
+        ((await liked.json()) as GraphResponse).cards[0]?.mockup?.liked,
+      ).toBe("募集が一目で分かる");
+      const prompt = await create(room.roomId, {
+        parents: [placed.id],
+        instruction: "この画面から MVP を",
+      });
+      const context = await runInRoomDO(room.roomId, (instance) =>
+        instance.getGraphCardContext(host.sub, prompt.id),
+      );
+      expect(context?.path).toEqual([
+        {
+          id: placed.id,
+          kind: "mockup",
+          instruction:
+            "モックアップの画面「ホーム」\n画面の要約: 見出し: 今日の募集／ボタン: 参加する\n良かったところ: 募集が一目で分かる",
+          answer: null,
+        },
+      ]);
+      expect(
+        (
+          await request(room.roomId, outsider, {
+            action: "liked",
+            cardId: placed.id,
+            liked: "外から",
+          })
+        ).status,
+      ).toBe(404);
+      room.socket.ws.close();
+    });
+
+    it("指示や文脈のカードには良かったところを書けず、知らないカードは 404 にする", async () => {
+      const room = await complete();
+      const note = await create(room.roomId, {
+        kind: "note",
+        instruction: "文脈",
+      });
+      expect(
+        (
+          await request(room.roomId, host, {
+            action: "liked",
+            cardId: note.id,
+            liked: "書けない",
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await request(room.roomId, host, {
+            action: "liked",
+            cardId: crypto.randomUUID(),
+            liked: "無い",
+          })
+        ).status,
+      ).toBe(404);
+      room.socket.ws.close();
+    });
+
+    it("画像でないデータ・大きすぎる画像・長すぎる要約と良かったところは 400 で拒み、画面のほかは大きな本文を受けない", async () => {
+      const room = await complete();
+      for (const input of [
+        { image: "data:text/html;base64,PHNjcmlwdD4=" },
+        { image: "https://example.com/a.png" },
+        {
+          image: `data:image/jpeg;base64,${"A".repeat(GRAPH_MOCKUP_IMAGE_MAX)}`,
+        },
+        { summary: "あ".repeat(GRAPH_MOCKUP_SUMMARY_MAX + 1) },
+        { title: "" },
+      ])
+        expect((await mockup(room.roomId, input)).status).toBe(400);
+      const placed = (
+        (await (await mockup(room.roomId)).json()) as GraphResponse
+      ).cards[0] as GraphCard;
+      expect(
+        (
+          await request(room.roomId, host, {
+            action: "liked",
+            cardId: placed.id,
+            liked: "あ".repeat(GRAPH_MOCKUP_LIKED_MAX + 1),
+          })
+        ).status,
+      ).toBe(400);
+      // 画面のほかの操作は、これまでどおり小さな本文しか受けない。
+      const padded = await worker.fetch(
+        new Request(
+          `https://api.test/api/completed-rooms/${room.roomId}/graph`,
+          {
+            method: "POST",
+            headers: {
+              Cookie: await sessionCookieFor(host),
+              "Content-Type": "application/json",
+            },
+            body: `${JSON.stringify({
+              action: "create",
+              kind: "note",
+              parents: [GRAPH_ROOT_ID],
+              instruction: "あ",
+              x: 0,
+              y: 0,
+            })}${" ".repeat(GRAPH_BODY_MAX)}`,
+          },
+        ),
+        env,
+      );
+      expect(padded.status).toBe(400);
+      expect(await padded.json()).toEqual({ error: "入力が長すぎます。" });
+      room.socket.ws.close();
+    });
   });
 });

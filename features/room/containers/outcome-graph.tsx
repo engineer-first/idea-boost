@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   GRAPH_PARENTS_MAX,
   GRAPH_ROOT_ID,
-  type GraphCardKind,
+  type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
 import { canContinueFrom, pathOf } from "../logic/outcome-graph-layout";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
@@ -82,7 +82,7 @@ export function OutcomeGraph({
       : selected.every((id) => canContinueFrom(id, byId))
         ? { kind: "compose" }
         : { kind: "blocked" };
-  async function onPlace(kind: GraphCardKind, instruction: string) {
+  async function onPlace(kind: GraphPlaceKind, instruction: string) {
     const id = await state.place(kind, selected, instruction);
     if (!id) return false;
     setSelected([id]);

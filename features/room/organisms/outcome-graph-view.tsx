@@ -13,7 +13,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   GraphCard,
-  GraphCardKind,
+  GraphPlaceKind,
   GraphResponse,
 } from "@/contracts/outcome-graph";
 import { GraphCardList } from "../molecules/graph-card-list";
@@ -37,7 +37,7 @@ export type OutcomeGraphViewProps = {
   composer: {
     from: string;
     mode: GraphComposerMode;
-    onPlace: (kind: GraphCardKind, instruction: string) => Promise<boolean>;
+    onPlace: (kind: GraphPlaceKind, instruction: string) => Promise<boolean>;
     placing: boolean;
     error: string | null;
   };

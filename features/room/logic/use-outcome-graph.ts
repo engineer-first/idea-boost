@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type GraphAction,
-  type GraphCardKind,
+  type GraphPlaceKind,
   type GraphResponse,
   GraphResponseSchema,
 } from "@/contracts/outcome-graph";
@@ -20,7 +20,7 @@ export type OutcomeGraphState = {
   reload: () => void;
   /** 選んだ親の先にカードを置く。置けたら新しいカードの ID を返す。 */
   place: (
-    kind: GraphCardKind,
+    kind: GraphPlaceKind,
     parents: string[],
     instruction: string,
   ) => Promise<string | null>;
@@ -85,7 +85,7 @@ export function useOutcomeGraph(roomId: string): OutcomeGraphState {
   );
 
   const place = useCallback(
-    async (kind: GraphCardKind, parents: string[], instruction: string) => {
+    async (kind: GraphPlaceKind, parents: string[], instruction: string) => {
       const before = graphRef.current?.cards ?? [];
       setPlacing(true);
       setError(null);

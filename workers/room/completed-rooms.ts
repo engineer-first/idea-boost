@@ -384,6 +384,7 @@ export class CompletedRoomStorage {
           "outcome_prd_versions",
           "outcome_prd_doc_updates",
           "outcome_graph_answers",
+          "outcome_graph_mockups",
           "outcome_graph_cards",
           "auto_groupings",
         ])
