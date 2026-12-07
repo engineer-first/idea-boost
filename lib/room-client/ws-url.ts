@@ -16,3 +16,18 @@ export function roomWebSocketUrl(
     url.protocol === "https:" || url.protocol === "wss:" ? "wss:" : "ws:";
   return url.toString();
 }
+
+// 成果の PRD を同時に書く接続の頭。y-websocket は末尾に `/ws`（部屋名）を足してつなぐ。
+// 接続先は `/api/completed-rooms/:id/prd/ws`（contracts/outcome-prd-doc.ts）。
+export function prdDocServerUrl(
+  roomId: string,
+  options?: { base?: string; origin?: string },
+): string {
+  const room = roomWebSocketUrl(roomId, options);
+  const url = new URL(room);
+  url.pathname = `/api/completed-rooms/${encodeURIComponent(roomId)}/prd`;
+  return url.toString();
+}
+
+/** prdDocServerUrl に足す部屋名。 */
+export const PRD_DOC_ROOM_NAME = "ws";

@@ -906,7 +906,6 @@ export function RoomBoard({
             <OutcomePrd
               key={`prd-${roomId}`}
               roomId={roomId}
-              userId={currentUserId}
               onSignIn={prdSignIn}
               canvasHref={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
             />

@@ -13,8 +13,27 @@ import {
   pathOf,
   placeChild,
 } from "../logic/outcome-graph-layout";
+import { usePrdDoc } from "../logic/use-prd-doc";
+import { previewPrdDoc } from "../logic/use-prd-doc.fixture";
 import { OutcomeGraphView } from "./outcome-graph-view";
 import { OutcomePrdView } from "./outcome-prd-view";
+
+const prd = prdResponseFixture();
+const connectPrd = previewPrdDoc(prd);
+/** 手元の文書（サーバーの代わり）につないだ PRD。 */
+function PreviewPrd() {
+  const doc = usePrdDoc("room", { connect: connectPrd });
+  return (
+    <OutcomePrdView
+      data={prd}
+      loading={false}
+      loadError={null}
+      onRetry={fn()}
+      onReload={fn()}
+      {...doc}
+    />
+  );
+}
 
 const graph = graphResponseFixture();
 const numbers = new Map(graph.cards.map((card, index) => [card.id, index + 1]));
@@ -53,17 +72,7 @@ const meta = {
       error: null,
     },
     readable: null,
-    prd: (
-      <OutcomePrdView
-        data={prdResponseFixture()}
-        loading={false}
-        loadError={null}
-        saving={null}
-        feedback={null}
-        onRetry={fn()}
-        onSave={fn()}
-      />
-    ),
+    prd: <PreviewPrd />,
     backHref: "#",
     phone: false,
     wide: true,

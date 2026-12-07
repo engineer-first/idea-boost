@@ -43,7 +43,6 @@ export default async function CompletedRoomPage({
     <CompletedRoomDetail
       key={`${user.sub}:${id}`}
       roomId={id}
-      userId={user.sub}
       aiFeatures={getDeploymentSettings().aiFeatures}
       prdSignIn={
         user.kind === "guest"
