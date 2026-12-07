@@ -29,8 +29,13 @@ type ToasterPosition = NonNullable<ToasterProps["position"]>;
 // 画面が右下に主な操作を置くとき、その画面にいる間だけ通知の位置を替える。
 // 最後に替えた画面の位置を使い、画面を離れると前の位置へ戻す。
 // Toaster は app/layout.tsx に1つだけで、ページから props を渡せないため、
-// 位置だけをモジュールの変数で持つ。替えている間は Toaster の position より優先する。
-let positionOverrides: readonly { position: ToasterPosition }[] = [];
+// 位置と上の余白をモジュールの変数で持つ。替えている間は Toaster の position より優先する。
+type PositionOverride = {
+  position: ToasterPosition;
+  // 上に出すときの画面の上端からの余白。画面の上端に固定の部品があるときに渡す。
+  offsetTop?: string;
+};
+let positionOverrides: readonly PositionOverride[] = [];
 const positionListeners = new Set<() => void>();
 
 function subscribePosition(listener: () => void): () => void {
@@ -38,24 +43,29 @@ function subscribePosition(listener: () => void): () => void {
   return () => positionListeners.delete(listener);
 }
 
-function currentPositionOverride(): ToasterPosition | undefined {
-  return positionOverrides.at(-1)?.position;
+function currentPositionOverride(): PositionOverride | undefined {
+  return positionOverrides.at(-1);
 }
 
-function setPositionOverrides(
-  next: readonly { position: ToasterPosition }[],
-): void {
+function setPositionOverrides(next: readonly PositionOverride[]): void {
   positionOverrides = next;
   for (const listener of positionListeners) listener();
 }
 
-export function useToasterPosition(position: ToasterPosition): void {
+// null のときは替えない（画面の幅などで替えるかを決める呼び出し側のため）。
+// 幅が変わると替え直すので、その画面が積み直されていちばん上になる。
+export function useToasterPosition(
+  position: ToasterPosition | null,
+  options: { offsetTop?: string } = {},
+): void {
+  const { offsetTop } = options;
   useEffect(() => {
-    const entry = { position };
+    if (position === null) return;
+    const entry: PositionOverride = { position, offsetTop };
     setPositionOverrides([...positionOverrides, entry]);
     return () =>
       setPositionOverrides(positionOverrides.filter((item) => item !== entry));
-  }, [position]);
+  }, [position, offsetTop]);
 }
 
 export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
@@ -67,7 +77,12 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
   return (
     <SonnerToaster
       theme="light"
-      position={override ?? position}
+      position={override?.position ?? position}
+      // sonner は 600px 以下だけ mobileOffset を使うので、幅を問わず同じ余白になるよう両方に渡す。
+      offset={override?.offsetTop ? { top: override.offsetTop } : undefined}
+      mobileOffset={
+        override?.offsetTop ? { top: override.offsetTop } : undefined
+      }
       style={richTextColors}
       // sonner の既定スタイルは shadcn 風に調整
       toastOptions={{
