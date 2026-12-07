@@ -1853,6 +1853,66 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
   });
 
+  it("ほかの人が動かしている途中の付箋は盤面で途中の位置に出て、確定すると確定の位置に移る", () => {
+    const { socket } = connectWithSnapshot([
+      protocolNote({
+        authorId: OTHER_USER_ID,
+        visibility: "shared",
+        x: 100,
+        y: 100,
+        positionRevision: 0,
+        visibilityRevision: 0,
+      }),
+    ]);
+    const card = () => screen.getByTestId(`board-note-${NOTE_ID}`);
+    expect(card()).toHaveStyle({ left: "100px", top: "100px" });
+
+    act(() =>
+      socket.simulateServerMessage({
+        type: "notes:move-preview",
+        operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        userId: OTHER_USER_ID,
+        phaseRevision: 0,
+        sequence: 1,
+        leaseMs: 15000,
+        positions: [
+          {
+            noteId: NOTE_ID,
+            x: 160,
+            y: 130,
+            positionRevision: 0,
+            visibilityRevision: 0,
+          },
+        ],
+      }),
+    );
+    expect(card()).toHaveStyle({ left: "160px", top: "130px" });
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        notes: [
+          protocolNote({
+            authorId: OTHER_USER_ID,
+            visibility: "shared",
+            x: 170,
+            y: 140,
+            positionRevision: 1,
+            visibilityRevision: 0,
+          }),
+        ],
+        groups: [],
+        groupRevision: 0,
+      });
+      socket.simulateServerMessage({
+        type: "notes:move-ended",
+        operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      });
+    });
+    expect(card()).toHaveStyle({ left: "170px", top: "140px" });
+  });
+
   it("移動の確定応答後は選択中でも永続順へ戻る", () => {
     const dragged = protocolNote({
       content: "移動する付箋",

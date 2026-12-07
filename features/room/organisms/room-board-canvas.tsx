@@ -12,6 +12,7 @@ import type {
 } from "react";
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -56,8 +57,10 @@ import {
   type Note,
   NoteCard,
   NoteGroupCard,
+  type PeerPreviewStore,
   PrivateNotesToolbar,
   StickyNote,
+  usePeerPreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
@@ -133,6 +136,8 @@ const NO_STROKES: readonly BoardStroke[] = [];
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
 // 盤面の付箋カード。付箋 1 枚が動いたときに、ほかの付箋カードを描き直さない。
 const BoardNoteCard = memo(NoteCard, arePropsShallowEqual);
+// 倍率・道具の操作欄。盤面が描き直しても、受け取る値が同じなら描き直さない（ツールチップが多く重い）。
+const BoardZoomControls = memo(CanvasZoomControls, arePropsShallowEqual);
 
 const NO_REMOTE_CURSORS: RenderedRemoteCursorPresence[] = [];
 
@@ -186,6 +191,8 @@ export type RoomBoardCanvasProps = {
   moveHistory?: MoveHistoryControlsProps;
   reactionControls?: (disabled: boolean) => ReactNode;
   notes: Note[];
+  /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
+  peerPreviews?: PeerPreviewStore;
   exampleNotes?: readonly string[];
   groups: PersistentGroup[];
   phase: RoomPhase;
@@ -334,10 +341,11 @@ export type RoomBoardCanvasProps = {
 };
 
 export function RoomBoardCanvas({
+  peerPreviews,
   rollbackRevision = 0,
   moveHistory,
   reactionControls,
-  notes,
+  notes: boardNotes,
   groups,
   phase,
   isAdditionalWriting = false,
@@ -442,6 +450,29 @@ export function RoomBoardCanvas({
   addPrivateNoteRequest = 0,
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
+  // ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
+  const notes = usePeerPreviewNotes(peerPreviews, boardNotes);
+  const notesRef = useRef(notes);
+  useLayoutEffect(() => {
+    notesRef.current = notes;
+  });
+  const freeBoardFeatures = phase.kind === "free" ? boardFeatures : undefined;
+  // 操作欄を描き直さないよう、道具の項目は機能の設定が変わったときだけ作り直す。
+  const moreTools = useCallback(
+    (buttonClassName: string) =>
+      freeBoardFeatures ? (
+        <BoardToolsMenu
+          features={freeBoardFeatures.features}
+          disabled={freeBoardFeatures.disabled}
+          onChange={freeBoardFeatures.change}
+          onCopyText={() =>
+            navigator.clipboard.writeText(formatFreeBoardText(notesRef.current))
+          }
+          buttonClassName={buttonClassName}
+        />
+      ) : null,
+    [freeBoardFeatures],
+  );
   const canvasMessages = useTranslations("app.boardCanvas");
   const skippedSteps = useBoardSkippedSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
@@ -999,7 +1030,7 @@ export function RoomBoardCanvas({
   const canvasZoomControls = (
     <LiveCameraView live={liveCamera} fallback={camera}>
       {(live) => (
-        <CanvasZoomControls
+        <BoardZoomControls
           reactionControls={reactionControls}
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
@@ -1007,21 +1038,7 @@ export function RoomBoardCanvas({
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
-          moreTools={
-            phase.kind === "free" && boardFeatures
-              ? (buttonClassName) => (
-                  <BoardToolsMenu
-                    features={boardFeatures.features}
-                    disabled={boardFeatures.disabled}
-                    onChange={boardFeatures.change}
-                    onCopyText={() =>
-                      navigator.clipboard.writeText(formatFreeBoardText(notes))
-                    }
-                    buttonClassName={buttonClassName}
-                  />
-                )
-              : undefined
-          }
+          moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
             liveCamera

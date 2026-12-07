@@ -13,7 +13,13 @@ import type {
   ServerMessage,
 } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { applyPeerPreviewPositions } from "./use-peer-note-moves";
 import { useRoomNotes } from "./use-room-notes";
+
+// 盤面に出る付箋。ほかの人の移動の途中位置は、盤面が購読して確定の付箋へ重ねる。
+function shownNotes(current: ReturnType<typeof useRoomNotes>) {
+  return applyPeerPreviewPositions(current.notes, current.peerPreviews.get());
+}
 
 const NOTE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const DRAG_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -98,7 +104,7 @@ describe("useRoomNotes", () => {
         type: "note:create",
         operationId: CREATE_OPERATION_ID,
       });
-      expect(result.current.notes).toHaveLength(0);
+      expect(shownNotes(result.current)).toHaveLength(0);
       expect(result.current.noteCreationPending).toBe(true);
       act(() =>
         result.current.applyMessage({
@@ -145,7 +151,7 @@ describe("useRoomNotes", () => {
         noteId: NOTE_ID,
       });
       expect(
-        result.current.notes.find((note) => note.id === NOTE_ID)?.content,
+        shownNotes(result.current).find((note) => note.id === NOTE_ID)?.content,
       ).toBe(content);
     });
 
@@ -171,7 +177,7 @@ describe("useRoomNotes", () => {
       );
       expect(result.current.noteCreationPending).toBe(false);
       expect(result.current.noteCreationReceipt).toBeNull();
-      expect(result.current.notes).toHaveLength(0);
+      expect(shownNotes(result.current)).toHaveLength(0);
     });
 
     it("送信できなかった追加は待機せず、仮の付箋も表示しない", () => {
@@ -179,7 +185,7 @@ describe("useRoomNotes", () => {
       sendCreation.mockReturnValue(false);
       act(() => expect(result.current.requestAddNote()).toBeNull());
       expect(result.current.noteCreationPending).toBe(false);
-      expect(result.current.notes).toHaveLength(0);
+      expect(shownNotes(result.current)).toHaveLength(0);
     });
 
     it("応答が消失したら再同期だけ要求し、snapshot確認までは作成を重ねない", () => {
@@ -272,14 +278,55 @@ describe("useRoomNotes", () => {
         })),
       } as unknown as ServerMessage),
     );
-    expect(result.current.notes.map((n) => n.x)).toEqual([130, 230]);
+    expect(shownNotes(result.current).map((n) => n.x)).toEqual([130, 230]);
     act(() =>
       result.current.applyMessage({
         type: "notes:move-ended",
         operationId: DRAG_ID,
       } as unknown as ServerMessage),
     );
-    expect(result.current.notes.map((n) => n.x)).toEqual([100, 200]);
+    expect(shownNotes(result.current).map((n) => n.x)).toEqual([100, 200]);
+  });
+  it("ほかの人の移動の途中位置を受けても、フックを使う部品を描き直さず、購読した部品へ知らせる", () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useRoomNotes({ send, createNoteDragId: () => DRAG_ID });
+    });
+    const note = buildNote({
+      id: NOTE_ID,
+      x: 100,
+      y: 100,
+      positionRevision: 0,
+      visibilityRevision: 0,
+    });
+    act(() => result.current.applyMessage(snapshotMessage([note])));
+    const listener = vi.fn();
+    result.current.peerPreviews.subscribe(listener);
+    const before = renders;
+    act(() =>
+      result.current.applyMessage({
+        type: "notes:move-preview",
+        operationId: DRAG_ID,
+        userId: FONT_SIZE_OPERATION_ID,
+        phaseRevision: 0,
+        sequence: 1,
+        leaseMs: 15000,
+        positions: [
+          {
+            noteId: NOTE_ID,
+            x: 160,
+            y: 120,
+            positionRevision: 0,
+            visibilityRevision: 0,
+          },
+        ],
+      } as unknown as ServerMessage),
+    );
+    expect(renders).toBe(before);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(result.current.notes[0]).toMatchObject({ x: 100, y: 100 });
+    expect(shownNotes(result.current)[0]).toMatchObject({ x: 160, y: 120 });
   });
   it("古いpeer previewと終了は新previewや新確定を巻き戻さず本文更新を保つ", () => {
     const { result } = setup();
@@ -309,14 +356,14 @@ describe("useRoomNotes", () => {
     act(() => result.current.applyMessage(snapshotMessage([note])));
     act(() => result.current.applyMessage(preview(DRAG_ID, 2, 140)));
     act(() => result.current.applyMessage(preview(DRAG_ID, 1, 110)));
-    expect(result.current.notes[0].x).toBe(140);
+    expect(shownNotes(result.current)[0].x).toBe(140);
     act(() =>
       result.current.applyMessage({
         type: "note:updated",
         note: { ...note, content: "new body", contentRevision: 1 },
       }),
     );
-    expect(result.current.notes[0]).toMatchObject({
+    expect(shownNotes(result.current)[0]).toMatchObject({
       x: 140,
       content: "new body",
     });
@@ -328,7 +375,7 @@ describe("useRoomNotes", () => {
       }),
     );
     act(() => result.current.applyMessage(preview(DRAG_ID, 4, 120)));
-    expect(result.current.notes[0].x).toBe(160);
+    expect(shownNotes(result.current)[0].x).toBe(160);
     act(() =>
       result.current.applyMessage({
         type: "notes:moved",
@@ -338,7 +385,7 @@ describe("useRoomNotes", () => {
         groupRevision: 0,
       }),
     );
-    expect(result.current.notes[0].x).toBe(180);
+    expect(shownNotes(result.current)[0].x).toBe(180);
     act(() =>
       result.current.applyMessage({
         type: "notes:move-ended",
@@ -349,7 +396,7 @@ describe("useRoomNotes", () => {
     act(() =>
       result.current.applyMessage(preview(FONT_SIZE_OPERATION_ID, 5, 200)),
     );
-    expect(result.current.notes[0]).toMatchObject({
+    expect(shownNotes(result.current)[0]).toMatchObject({
       x: 180,
       content: "new body",
     });
@@ -385,7 +432,7 @@ describe("useRoomNotes", () => {
           ],
         }),
       );
-      expect(result.current.notes[0].x).toBe(150);
+      expect(shownNotes(result.current)[0].x).toBe(150);
       act(() => {
         if (reason === "expiry") vi.advanceTimersByTime(15000);
         if (reason === "disconnect") result.current.clearPeerMoves();
@@ -412,7 +459,7 @@ describe("useRoomNotes", () => {
             },
           });
       });
-      expect(result.current.notes[0].x).toBe(100);
+      expect(shownNotes(result.current)[0].x).toBe(100);
     },
   );
   it("peerの一対象がprivateまたは新版なら全件を表示しない", () => {
@@ -450,7 +497,7 @@ describe("useRoomNotes", () => {
         })),
       }),
     );
-    expect(result.current.notes[0].x).toBe(100);
+    expect(shownNotes(result.current)[0].x).toBe(100);
   });
   it("端末時計がsnapshot後に進んでもpeer移動は受信からのlease期間表示する", () => {
     const { result } = setup();
@@ -484,9 +531,9 @@ describe("useRoomNotes", () => {
         ],
       } as unknown as ServerMessage),
     );
-    expect(result.current.notes[0].x).toBe(150);
+    expect(shownNotes(result.current)[0].x).toBe(150);
     act(() => vi.advanceTimersByTime(15000));
-    expect(result.current.notes[0].x).toBe(100);
+    expect(shownNotes(result.current)[0].x).toBe(100);
   });
   it("snapshotを適用するたびにsnapshotVersionを進める", () => {
     const { result } = setup();
@@ -502,8 +549,8 @@ describe("useRoomNotes", () => {
   it("snapshot で notes を全置換する", () => {
     const { result } = setup();
     act(() => result.current.applyMessage(snapshotMessage()));
-    expect(result.current.notes).toHaveLength(1);
-    expect(result.current.notes[0]?.id).toBe(NOTE_ID);
+    expect(shownNotes(result.current)).toHaveLength(1);
+    expect(shownNotes(result.current)[0]?.id).toBe(NOTE_ID);
   });
 
   it("最前面への要求を送り、確定応答までだけ一時最前面を維持する", () => {
@@ -590,7 +637,7 @@ describe("useRoomNotes", () => {
 
     act(() => result.current.changeNoteFontSize(NOTE_ID, 24));
 
-    expect(result.current.notes[0]?.fontSize).toBe(24);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(24);
     expect(send).toHaveBeenCalledWith({
       type: "note:update-font-size",
       noteId: NOTE_ID,
@@ -607,7 +654,7 @@ describe("useRoomNotes", () => {
       }),
     );
 
-    expect(result.current.notes[0]?.fontSize).toBe(14);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(14);
   });
 
   it.each([11, 12.5, 25, Number.POSITIVE_INFINITY])(
@@ -618,7 +665,7 @@ describe("useRoomNotes", () => {
 
       act(() => result.current.changeNoteFontSize(NOTE_ID, fontSize));
 
-      expect(result.current.notes[0]?.fontSize).toBe(14);
+      expect(shownNotes(result.current)[0]?.fontSize).toBe(14);
       expect(send).not.toHaveBeenCalled();
     },
   );
@@ -644,7 +691,7 @@ describe("useRoomNotes", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     );
-    expect(result.current.notes[0]?.fontSize).toBe(16);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(16);
 
     act(() =>
       result.current.applyMessage({
@@ -654,7 +701,7 @@ describe("useRoomNotes", () => {
         operationId: "66666666-6666-4666-8666-666666666666",
       }),
     );
-    expect(result.current.notes[0]?.fontSize).toBe(14);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(14);
   });
 
   it("連続した文字サイズ変更は先の確定応答より最新の楽観値を優先する", () => {
@@ -677,7 +724,7 @@ describe("useRoomNotes", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     );
-    expect(result.current.notes[0]?.fontSize).toBe(16);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(16);
 
     act(() =>
       result.current.applyMessage({
@@ -686,7 +733,7 @@ describe("useRoomNotes", () => {
         operationId: "66666666-6666-4666-8666-666666666666",
       }),
     );
-    expect(result.current.notes[0]?.fontSize).toBe(16);
+    expect(shownNotes(result.current)[0]?.fontSize).toBe(16);
   });
 
   it("deleteNote は楽観更新せず、note:deleted の確定で消える", () => {
@@ -697,12 +744,12 @@ describe("useRoomNotes", () => {
 
     // 送信はするが、ローカルにはまだ残る（「消えたのに戻る」揺れ防止）。
     expect(send).toHaveBeenCalledWith({ type: "note:delete", noteId: NOTE_ID });
-    expect(result.current.notes).toHaveLength(1);
+    expect(shownNotes(result.current)).toHaveLength(1);
 
     act(() =>
       result.current.applyMessage({ type: "note:deleted", noteId: NOTE_ID }),
     );
-    expect(result.current.notes).toHaveLength(0);
+    expect(shownNotes(result.current)).toHaveLength(0);
   });
 
   it("voteNote は上限内ならドロップ座標へシールを楽観表示して送る", () => {
@@ -711,7 +758,7 @@ describe("useRoomNotes", () => {
 
     act(() => result.current.voteNote(NOTE_ID, "subjective", 0.25, 0.75));
 
-    expect(result.current.notes[0]?.dotVotes.subjective).toMatchObject({
+    expect(shownNotes(result.current)[0]?.dotVotes.subjective).toMatchObject({
       count: 1,
       votedByMe: true,
       ownCount: 1,
@@ -725,7 +772,7 @@ describe("useRoomNotes", () => {
       y: 0.75,
       operationId: "33333333-3333-4333-8333-333333333333",
     });
-    expect(result.current.notes[0]?.dotVoteStickers).toEqual([
+    expect(shownNotes(result.current)[0]?.dotVoteStickers).toEqual([
       {
         id: "44444444-4444-4444-8444-444444444444",
         kind: "subjective",
@@ -750,7 +797,7 @@ describe("useRoomNotes", () => {
         action: "add",
       },
     ]);
-    expect(result.current.notes[0]?.dotVotes.objective.ownCount).toBe(1);
+    expect(shownNotes(result.current)[0]?.dotVotes.objective.ownCount).toBe(1);
 
     act(() =>
       result.current.applyMessage({
@@ -762,8 +809,8 @@ describe("useRoomNotes", () => {
     );
 
     expect(result.current.pendingVoteOperations).toEqual([]);
-    expect(result.current.notes[0]?.dotVotes.objective.ownCount).toBe(0);
-    expect(result.current.notes[0]?.dotVoteStickers).toEqual([]);
+    expect(shownNotes(result.current)[0]?.dotVotes.objective.ownCount).toBe(0);
+    expect(shownNotes(result.current)[0]?.dotVoteStickers).toEqual([]);
     expect(result.current.voteFeedback).toEqual({
       state: "failed",
       message: "投票上限を超えています。",
@@ -784,12 +831,12 @@ describe("useRoomNotes", () => {
 
     act(() => result.current.removeVoteSticker(STICKER_ID));
 
-    expect(result.current.notes[0]?.dotVotes.objective).toEqual({
+    expect(shownNotes(result.current)[0]?.dotVotes.objective).toEqual({
       count: 1,
       votedByMe: false,
       ownCount: 0,
     });
-    expect(result.current.notes[0]?.dotVoteStickers).toEqual([]);
+    expect(shownNotes(result.current)[0]?.dotVoteStickers).toEqual([]);
     expect(send).toHaveBeenCalledWith({
       type: "note:vote-sticker:remove",
       stickerId: STICKER_ID,
@@ -806,12 +853,12 @@ describe("useRoomNotes", () => {
     );
 
     expect(result.current.pendingVoteOperations).toEqual([]);
-    expect(result.current.notes[0]?.dotVotes.objective).toEqual({
+    expect(shownNotes(result.current)[0]?.dotVotes.objective).toEqual({
       count: 2,
       votedByMe: true,
       ownCount: 1,
     });
-    expect(result.current.notes[0]?.dotVoteStickers).toEqual([
+    expect(shownNotes(result.current)[0]?.dotVoteStickers).toEqual([
       { id: STICKER_ID, kind: "objective", x: 0.2, y: 0.3 },
     ]);
     expect(result.current.voteFeedback).toEqual({
@@ -856,7 +903,7 @@ describe("useRoomNotes", () => {
       });
       expect(result.current.pendingVoteOperations).toHaveLength(1);
       expect(result.current.voteFeedback).toBeNull();
-      const note = result.current.notes.find(
+      const note = shownNotes(result.current).find(
         ({ id }) =>
           id ===
           (action === "add" || action === "move" ? TARGET_NOTE_ID : NOTE_ID),
@@ -891,7 +938,7 @@ describe("useRoomNotes", () => {
 
     act(() => result.current.voteNote(NOTE_ID, "objective"));
 
-    expect(result.current.notes[0]?.dotVotes.objective.count).toBe(3);
+    expect(shownNotes(result.current)[0]?.dotVotes.objective.count).toBe(3);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -920,16 +967,16 @@ describe("useRoomNotes", () => {
       y: 0.9,
       operationId: "33333333-3333-4333-8333-333333333333",
     });
-    expect(result.current.notes[0]?.dotVoteStickers).toEqual([]);
-    expect(result.current.notes[1]?.dotVoteStickers).toEqual([
+    expect(shownNotes(result.current)[0]?.dotVoteStickers).toEqual([]);
+    expect(shownNotes(result.current)[1]?.dotVoteStickers).toEqual([
       { id: STICKER_ID, kind: "objective", x: 0.8, y: 0.9 },
     ]);
-    expect(result.current.notes[0]?.dotVotes.objective).toEqual({
+    expect(shownNotes(result.current)[0]?.dotVotes.objective).toEqual({
       count: 0,
       votedByMe: false,
       ownCount: 0,
     });
-    expect(result.current.notes[1]?.dotVotes.objective).toEqual({
+    expect(shownNotes(result.current)[1]?.dotVotes.objective).toEqual({
       count: 1,
       votedByMe: true,
       ownCount: 1,
@@ -956,7 +1003,7 @@ describe("useRoomNotes", () => {
 
     act(() => result.current.resetNoteVote(NOTE_ID, "objective"));
 
-    expect(result.current.notes[0]?.dotVotes.objective).toMatchObject({
+    expect(shownNotes(result.current)[0]?.dotVotes.objective).toMatchObject({
       count: 1,
       votedByMe: false,
       ownCount: 0,
@@ -1017,7 +1064,7 @@ describe("useRoomNotes", () => {
     act(() => result.current.withdrawLatestVoteOfKind("subjective"));
 
     const notesById = new Map(
-      result.current.notes.map((note) => [note.id, note]),
+      shownNotes(result.current).map((note) => [note.id, note]),
     );
     expect(notesById.get(TARGET_NOTE_ID)?.dotVotes.subjective).toMatchObject({
       votedByMe: false,
@@ -1088,10 +1135,11 @@ describe("useRoomNotes", () => {
         serverNow: Date.now(),
       }),
     );
-    expect(hook.result.current.notes).toEqual(notes);
+    expect(shownNotes(hook.result.current)).toEqual(notes);
     act(() => hook.result.current.changeNoteFontSize(NOTE_ID, 24));
     expect(
-      hook.result.current.notes.find((note) => note.id === NOTE_ID)?.fontSize,
+      shownNotes(hook.result.current).find((note) => note.id === NOTE_ID)
+        ?.fontSize,
     ).toBe(24);
   });
 });
@@ -1202,7 +1250,7 @@ describe("transaction move", () => {
     );
     act(() => result.current.moveNote(NOTE_ID, 100, 50));
     act(() => vi.advanceTimersByTime(20));
-    expect(result.current.notes.map((n) => [n.x, n.y])).toEqual([
+    expect(shownNotes(result.current).map((n) => [n.x, n.y])).toEqual([
       [85, 50],
       [95, 70],
       [100, 80],
@@ -1241,7 +1289,7 @@ describe("transaction move", () => {
         status: "active",
       } as ServerMessage),
     );
-    expect(result.current.notes[0].x).toBe(100);
+    expect(shownNotes(result.current)[0].x).toBe(100);
     expect(send.mock.calls.at(-1)?.[0]).toMatchObject({
       type: "note:move:cancel",
     });
@@ -1360,7 +1408,7 @@ it("canvas両端の集合previewとcommit deltaを位置域へclampする", () =
   );
   act(() => result.current.startNoteDrag(NOTE_ID, [NOTE_ID, TARGET_NOTE_ID]));
   act(() => result.current.endNoteDrag(NOTE_ID, CANVAS_COORDINATE_LIMIT, 100));
-  expect(result.current.notes.map((n) => n.x)).toEqual([
+  expect(shownNotes(result.current).map((n) => n.x)).toEqual([
     CANVAS_COORDINATE_LIMIT - 40,
     CANVAS_COORDINATE_LIMIT,
   ]);
@@ -1482,7 +1530,7 @@ it("moveProtocolVersion省略時は複数付箋の移動を開始せず、要求
   act(() => result.current.endNoteDrag(NOTE_ID, 150, 140));
   expect(send).not.toHaveBeenCalled();
   expect(result.current.draggingNoteId).toBe(null);
-  expect(result.current.notes[0].x).toBe(100);
+  expect(shownNotes(result.current)[0].x).toBe(100);
 });
 it.each(["position", "visibility", "phase"] as const)(
   "遅延成功receiptで%s新版の盤面を戻さない",
@@ -1527,7 +1575,7 @@ it.each(["position", "visibility", "phase"] as const)(
         receipt: successfulMoveReceipt(),
       }),
     );
-    expect(result.current.notes[0]).toMatchObject({
+    expect(shownNotes(result.current)[0]).toMatchObject({
       x: 700,
       y: 800,
       visibility: latest.visibility,
@@ -1580,7 +1628,7 @@ describe("描画と効果の間に届いた通知 (#1545)", () => {
       rerender({ step: 1 });
     });
     const x = (id: string) =>
-      result.current.notes.find((note) => note.id === id)?.x;
+      shownNotes(result.current).find((note) => note.id === id)?.x;
     expect(x(NOTE_ID)).toBe(50);
     expect(x(TARGET_NOTE_ID)).toBe(300);
   });

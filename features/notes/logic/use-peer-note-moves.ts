@@ -1,41 +1,103 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import type { ProtocolNote, ServerMessage } from "@/contracts/room-protocol";
 
 type PreviewMessage = Extract<ServerMessage, { type: "notes:move-preview" }>;
 type Preview = PreviewMessage & { expiresAt: number };
+
+/** ほかの人が動かしている途中の付箋の位置（付箋 id → 位置）。 */
+export type PeerPreviewPositions = ReadonlyMap<
+  string,
+  { x: number; y: number }
+>;
+
+/**
+ * ほかの人の移動の途中位置。約 30 回/秒届くので React の状態に置かず、
+ * 付箋を描く盤面だけが購読して確定の付箋へ重ねる（ルームの画面全体を描き直さないため）。
+ */
+export type PeerPreviewStore = {
+  get(): PeerPreviewPositions;
+  subscribe(listener: () => void): () => void;
+};
+
+const NO_POSITIONS: PeerPreviewPositions = new Map();
+const NO_EXCLUDED_NOTES: ReadonlySet<string> = new Set();
+
+/** 確定の付箋へ、ほかの人の移動の途中位置を重ねる。 */
+export function applyPeerPreviewPositions<
+  T extends { id: string; x: number; y: number },
+>(notes: T[], positions: PeerPreviewPositions): T[] {
+  if (positions.size === 0) return notes;
+  return notes.map((note) => {
+    const position = positions.get(note.id);
+    return position ? { ...note, x: position.x, y: position.y } : note;
+  });
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * 付箋を描く部品で、ほかの人の移動の途中位置を重ねた付箋を読む。途中位置が届いても、
+ * この部品から下だけが描き直す。ストアが無いとき（stories・テスト）は notes のまま。
+ */
+export function usePeerPreviewNotes<
+  T extends { id: string; x: number; y: number },
+>(store: PeerPreviewStore | undefined, notes: T[]): T[] {
+  const positions = useSyncExternalStore(
+    store?.subscribe ?? noSubscription,
+    () => store?.get() ?? NO_POSITIONS,
+    () => store?.get() ?? NO_POSITIONS,
+  );
+  return useMemo(
+    () => applyPeerPreviewPositions(notes, positions),
+    [notes, positions],
+  );
+}
+
+function samePositions(a: PeerPreviewPositions, b: PeerPreviewPositions) {
+  if (a.size !== b.size) return false;
+  for (const [id, position] of a) {
+    const other = b.get(id);
+    if (!other || other.x !== position.x || other.y !== position.y)
+      return false;
+  }
+  return true;
+}
+
 // 確定notesを変更せず、現在の版が全件一致する操作の座標だけ重ねる。
-export function usePeerNoteMoves(notes: ProtocolNote[]) {
+// excludedNoteIds は本人の移動が位置を決めている付箋（本人の表示を優先する）。
+export function usePeerNoteMoves(
+  notes: ProtocolNote[],
+  excludedNoteIds: ReadonlySet<string> = NO_EXCLUDED_NOTES,
+) {
   const notesRef = useRef(notes);
-  notesRef.current = notes;
+  const excludedRef = useRef(excludedNoteIds);
   const phaseRevision = useRef(0);
   const previews = useRef(new Map<string, Preview>());
   const sequences = useRef(new Map<string, number>());
   const ended = useRef(new Set<string>());
-  const [published, setPublished] = useState<Preview[]>([]);
-  const publish = useCallback(
-    () => setPublished([...previews.current.values()]),
+  const positionsRef = useRef<PeerPreviewPositions>(NO_POSITIONS);
+  const listeners = useRef(new Set<() => void>());
+  const store = useMemo<PeerPreviewStore>(
+    () => ({
+      get: () => positionsRef.current,
+      subscribe(listener) {
+        listeners.current.add(listener);
+        return () => {
+          listeners.current.delete(listener);
+        };
+      },
+    }),
     [],
   );
-  const clear = useCallback(() => {
-    for (const id of previews.current.keys()) ended.current.add(id);
-    previews.current.clear();
-    publish();
-  }, [publish]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      let changed = false;
-      for (const [id, preview] of previews.current) {
-        if (preview.expiresAt <= performance.now()) {
-          previews.current.delete(id);
-          changed = true;
-        }
-      }
-      if (changed) publish();
-    }, 250);
-    return () => clearInterval(timer);
-  }, [publish]);
   const valid = useCallback(
     (preview: Preview, current: ProtocolNote[]) =>
       preview.phaseRevision === phaseRevision.current &&
@@ -51,6 +113,47 @@ export function usePeerNoteMoves(notes: ProtocolNote[]) {
       ),
     [],
   );
+  // 確定（notes:moved など）で途中位置を外した後、確定の付箋が描き直されるまで知らせない。
+  // 先に知らせると、盤面が古い確定位置で一度描かれて付箋が戻って見える。
+  const awaitingConfirmedSince = useRef<number | null>(null);
+  const publish = useCallback(() => {
+    if (awaitingConfirmedSince.current !== null) return;
+    const positions = new Map<string, { x: number; y: number }>();
+    for (const preview of previews.current.values()) {
+      if (!valid(preview, notesRef.current)) continue;
+      for (const position of preview.positions)
+        if (!excludedRef.current.has(position.noteId))
+          positions.set(position.noteId, { x: position.x, y: position.y });
+    }
+    const next = positions.size === 0 ? NO_POSITIONS : positions;
+    if (samePositions(positionsRef.current, next)) return;
+    positionsRef.current = next;
+    for (const listener of listeners.current) listener();
+  }, [valid]);
+  const clear = useCallback(() => {
+    for (const id of previews.current.keys()) ended.current.add(id);
+    previews.current.clear();
+    publish();
+  }, [publish]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      let changed = false;
+      for (const [id, preview] of previews.current) {
+        if (preview.expiresAt <= performance.now()) {
+          previews.current.delete(id);
+          changed = true;
+        }
+      }
+      // 確定を待ったまま描き直しが来なかったときも、止めたままにしない。
+      const awaiting = awaitingConfirmedSince.current;
+      if (awaiting !== null && performance.now() - awaiting > 200) {
+        awaitingConfirmedSince.current = null;
+        changed = true;
+      }
+      if (changed) publish();
+    }, 250);
+    return () => clearInterval(timer);
+  }, [publish]);
   const applyMessage = useCallback(
     (message: ServerMessage) => {
       if (message.type === "notes:move-preview") {
@@ -106,7 +209,7 @@ export function usePeerNoteMoves(notes: ProtocolNote[]) {
           }
         }
         if (message.operationId) ended.current.add(message.operationId);
-        publish();
+        awaitingConfirmedSince.current = performance.now();
       } else if (
         message.type === "snapshot" ||
         message.type === "phase:updated"
@@ -148,22 +251,17 @@ export function usePeerNoteMoves(notes: ProtocolNote[]) {
             previews.current.delete(id);
           }
         }
-        publish();
+        awaitingConfirmedSince.current = performance.now();
       }
     },
     [clear, publish, valid],
   );
-  const renderedNotes = useMemo(() => {
-    const positions = new Map<string, Preview["positions"][number]>();
-    for (const preview of published) {
-      if (!valid(preview, notes)) continue;
-      for (const position of preview.positions)
-        positions.set(position.noteId, position);
-    }
-    return notes.map((note) => {
-      const position = positions.get(note.id);
-      return position ? { ...note, x: position.x, y: position.y } : note;
-    });
-  }, [notes, published, valid]);
-  return { notes: renderedNotes, applyMessage, clear };
+  // 確定の付箋（版）や本人の移動が変わったら、重ねてよい途中位置を選び直す。
+  useLayoutEffect(() => {
+    notesRef.current = notes;
+    excludedRef.current = excludedNoteIds;
+    awaitingConfirmedSince.current = null;
+    publish();
+  }, [notes, excludedNoteIds, publish]);
+  return { previews: store, applyMessage, clear };
 }

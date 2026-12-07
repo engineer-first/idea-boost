@@ -101,7 +101,26 @@ export type NoteHeightOptions = {
   extraRightSpace?: number;
 };
 
+// 高さは本文・文字の大きさ・右の余白だけで決まる。グループ枠の近さの判定では付箋の組ごとに
+// 呼ばれ、盤面を描き直すたびに数万回になるので、計算した高さを覚えておく。
+const NOTE_HEIGHT_CACHE_LIMIT = 4096;
+const noteHeightCache = new Map<string, number>();
+
 export function getNoteHeight(
+  content: string,
+  fontSize: number,
+  options: NoteHeightOptions = {},
+): number {
+  const key = `${fontSize}|${options.extraRightSpace ?? 0}|${content}`;
+  const cached = noteHeightCache.get(key);
+  if (cached !== undefined) return cached;
+  const height = computeNoteHeight(content, fontSize, options);
+  if (noteHeightCache.size >= NOTE_HEIGHT_CACHE_LIMIT) noteHeightCache.clear();
+  noteHeightCache.set(key, height);
+  return height;
+}
+
+function computeNoteHeight(
   content: string,
   fontSize: number,
   { extraRightSpace = 0 }: NoteHeightOptions = {},

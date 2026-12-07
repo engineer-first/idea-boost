@@ -25,9 +25,8 @@ export interface RenderGroup {
 const DISTANCE_THRESHOLD = 60;
 const GROUP_PADDING = 16;
 
-function isClose(a: Note, b: Note): boolean {
-  const aHeight = getNoteHeight(a.content, a.fontSize);
-  const bHeight = getNoteHeight(b.content, b.fontSize);
+// 高さは付箋ごとに 1 回だけ求めて渡す（組ごとに求めると、300 枚で約 4.5 万回になる）。
+function isClose(a: Note, aHeight: number, b: Note, bHeight: number): boolean {
   const dx = Math.max(
     0,
     Math.max(a.x, b.x) - Math.min(a.x + NOTE_WIDTH, b.x + NOTE_WIDTH),
@@ -51,11 +50,14 @@ export function calculateClusters(notes: Note[]): string[][] {
     adj.set(note.id, []);
   }
 
+  const heights = notes.map((note) =>
+    getNoteHeight(note.content, note.fontSize),
+  );
   for (let i = 0; i < notes.length; i++) {
     for (let j = i + 1; j < notes.length; j++) {
       const noteA = notes[i];
       const noteB = notes[j];
-      if (isClose(noteA, noteB)) {
+      if (isClose(noteA, heights[i] ?? 0, noteB, heights[j] ?? 0)) {
         const neighborsA = adj.get(noteA.id);
         const neighborsB = adj.get(noteB.id);
         if (neighborsA && neighborsB) {

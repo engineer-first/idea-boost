@@ -17,6 +17,7 @@ export function installProbe(countRenders) {
     latencies: [],
     commits: 0,
     renders: 0,
+    byName: {},
   };
   window.__ibProbe = state;
   const PerformedWork = 1;
@@ -32,8 +33,12 @@ export function installProbe(countRenders) {
       if (
         componentTags.has(node.tag) &&
         (previous === null || (node.flags & PerformedWork) === PerformedWork)
-      )
+      ) {
         state.renders += 1;
+        const type = node.type?.render ?? node.type?.type ?? node.type;
+        const name = type?.displayName ?? type?.name ?? "?";
+        state.byName[name] = (state.byName[name] ?? 0) + 1;
+      }
       if (node.child && !(previous && previous.child === node.child))
         stack.push(node.child);
     }
@@ -98,6 +103,7 @@ export function startRecording() {
     latencies: [],
     commits: 0,
     renders: 0,
+    byName: {},
     lastFrame: 0,
   });
 }
@@ -111,6 +117,7 @@ export function stopRecording() {
     latencies: state.latencies,
     commits: state.commits,
     renders: state.renders,
+    byName: state.byName,
   };
 }
 

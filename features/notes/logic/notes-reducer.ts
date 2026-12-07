@@ -25,6 +25,25 @@ export type ApplyServerMessageOptions = {
   draggingNoteId: string | null;
 };
 
+/**
+ * applyServerMessage が付箋の一覧を変えうるメッセージか。変えないメッセージ（移動の途中位置・
+ * カーソルなど、約 30 回/秒届くもの）では状態の更新を予約せず、ルームの画面を描き直さない。
+ */
+export function changesNotes(message: ServerMessage): boolean {
+  switch (message.type) {
+    case "snapshot":
+    case "notes:moved":
+    case "note:inserted":
+    case "note:updated":
+    case "note:deleted":
+    case "note:bulk-excluded":
+    case "note:bulk-restored":
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function applyServerMessage(
   notes: Note[],
   message: ServerMessage,
