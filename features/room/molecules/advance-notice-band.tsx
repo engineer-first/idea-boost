@@ -21,9 +21,9 @@ import styles from "./advance-notice-band.module.css";
 // いまの目安（小）。残り秒と止めるボタンは「大」と同じ強さにする。
 
 export type AdvanceNoticeStop = {
-  // hold: ほかの人が止める「まって！」 / withdraw: 押した本人の「やめる」 /
-  // extend: 時間切れの「＋1分」。
-  kind: "hold" | "withdraw" | "extend";
+  // hold: 予告を止める「まって！」。押した本人もほかの人も同じ文言にする
+  // （ADR 0037。「やめる」などに変えない） / extend: 時間切れの「＋1分」。
+  kind: "hold" | "extend";
   onStop: () => void;
   disabled?: boolean;
 };
@@ -75,7 +75,7 @@ export function AdvanceNoticeBand({
   const stopRef = useRef<HTMLButtonElement>(null);
   const movesFocus = cause === "self" && stop !== null;
   // 自分で「次のステップへ」を押すと、そのボタンは予告の間押せなくなり、
-  // フォーカスが body に落ちる。押した本人だけ「やめる」へ移す。ほかの人の操作は
+  // フォーカスが body に落ちる。押した本人だけ「まって！」へ移す。ほかの人の操作は
   // 奪わない。やめた後に「次のステップへ」へ戻すのは、そのボタンが受け持つ。
   useLayoutEffect(() => {
     if (!movesFocus || !isFocusLost(document.activeElement)) return;
@@ -100,12 +100,7 @@ export function AdvanceNoticeBand({
         : cause === "votes"
           ? t("whoVotes")
           : t("whoTimer");
-  const stopLabel =
-    stop?.kind === "withdraw"
-      ? t("withdraw")
-      : stop?.kind === "extend"
-        ? t("extend")
-        : t("hold");
+  const stopLabel = stop?.kind === "extend" ? t("extend") : t("hold");
 
   return (
     <div

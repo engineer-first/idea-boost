@@ -45,7 +45,7 @@ async function focusedName(page: Page): Promise<string> {
 
 // AUTH_APP_TEST_URL の専用 dev:verify だけを操作。2人が接続していると予告が出る。
 describe.skipIf(!app)("予告の間のフォーカス", () => {
-  test("キーボードで「次のステップへ」を押すと「やめる」へ移り、やめると「次のステップへ」へ戻る。ほかの人のフォーカスは動かさない", async () => {
+  test("キーボードで「次のステップへ」を押すと「まって！」へ移り、止めると「次のステップへ」へ戻る。ほかの人のフォーカスは動かさない", async () => {
     const browser = await chromium.launch();
     try {
       const actor = await browser.newPage({
@@ -68,7 +68,7 @@ describe.skipIf(!app)("予告の間のフォーカス", () => {
       await actor.keyboard.press("Enter");
       await actor.getByTestId("advance-notice-band").waitFor();
       await peer.getByTestId("advance-notice-band").waitFor();
-      await expect.poll(() => focusedName(actor)).toBe("やめる");
+      await expect.poll(() => focusedName(actor)).toBe("まって！");
       expect(await focusedName(peer)).not.toBe("まって！");
       await actor.keyboard.press("Enter");
       await actor

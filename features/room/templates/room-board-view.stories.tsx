@@ -2239,7 +2239,7 @@ export const AdvanceNoticeByMember: Story = {
   },
 };
 
-// 自分が押した。「やめる」で取り消せる。
+// 自分が押した。ほかの人と同じ「まって！」で取り消せる。
 export const AdvanceNoticeBySelf: Story = advanceNoticeStory(
   "予告 / 自分が進める",
   "member",

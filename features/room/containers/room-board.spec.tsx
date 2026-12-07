@@ -3450,7 +3450,7 @@ describe("保存待ちを伴わない工程進行", () => {
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
-    fireEvent.click(within(band).getByRole("button", { name: "やめる" }));
+    fireEvent.click(within(band).getByRole("button", { name: "まって！" }));
     expectSent(socket, { type: "phase:hold", noticeId: NOTICE.noticeId });
     act(() =>
       socket.simulateServerMessage({

@@ -41,12 +41,12 @@ export const PressedByMember: Story = {
   },
 };
 
-// 自分が押した。「やめる」で取り消せる。
+// 自分が押した。ほかの人と同じ「まって！」で取り消せる。
 export const PressedBySelf: Story = {
   args: {
     cause: "self",
     initiatorName: undefined,
-    stop: { kind: "withdraw", onStop: fn() },
+    stop: { kind: "hold", onStop: fn() },
   },
 };
 

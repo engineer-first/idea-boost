@@ -746,7 +746,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     // 旧クライアントの入力互換のみ。RoomDO は読まない。
     confirmedProgressRevision: z.int().nonnegative().optional(),
   }),
-  // 予告を取り消す（「まって！」・押した本人の「やめる」）。止めた人は
+  // 予告を取り消す（「まって！」。押した本人も同じ）。止めた人は
   // 認証済みソケットから RoomDO が導出し、ほかの参加者へは配らない。
   z.strictObject({
     type: z.literal("phase:hold"),

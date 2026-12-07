@@ -78,7 +78,7 @@ describe("AdvanceNoticeBand", () => {
   });
 
   it.each([
-    ["self", "あなたが進めます", "やめる", "withdraw"],
+    ["self", "あなたが進めます", "まって！", "hold"],
     ["votes", "全員の投票がそろいました", "まって！", "hold"],
     ["timer", "時間になりました", "＋1分", "extend"],
   ] as const)(
@@ -140,13 +140,13 @@ describe("AdvanceNoticeBand", () => {
     expect(props.stop?.onStop).not.toHaveBeenCalled();
   });
 
-  it("自分が押した予告では、押せなくなった「次のステップへ」から「やめる」へフォーカスを移す", () => {
+  it("自分が押した予告では、押せなくなった「次のステップへ」から「まって！」へフォーカスを移す", () => {
     renderWithNextStepButton({
       cause: "self",
       initiatorName: undefined,
-      stop: { kind: "withdraw", onStop: vi.fn() },
+      stop: { kind: "hold", onStop: vi.fn() },
     });
-    expect(screen.getByRole("button", { name: "やめる" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "まって！" })).toHaveFocus();
   });
 
   it.each([
@@ -169,7 +169,7 @@ describe("AdvanceNoticeBand", () => {
     setup({
       cause: "self",
       initiatorName: undefined,
-      stop: { kind: "withdraw", onStop: vi.fn() },
+      stop: { kind: "hold", onStop: vi.fn() },
     });
     expect(outside).toHaveFocus();
   });
