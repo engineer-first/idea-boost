@@ -1414,13 +1414,16 @@ export function RoomBoardHeader({
             )
           ) : null}
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
-          {/* スマホ縦は予約の空きが上部の余白に見えるので、案内が出るときだけ場所を取る。 */}
           {connectionStatus !== "open" ||
-          (phase.kind === "step" && phase.step === 1 && !isPhoneBoard) ? (
+          (phase.kind === "step" && phase.step === 1) ? (
             <div
               data-testid="board-connection-slot"
               // 幅が狭いと中央上部のステップの並びが右へはみ出すため、接続の案内を前面に出す。
-              className="relative z-[1]"
+              className={`relative z-[1] ${
+                phase.kind === "step" && phase.step === 1
+                  ? "min-h-[38px] sm:min-h-0"
+                  : ""
+              }`}
             >
               <RoomConnectionNotice
                 returnHref={loginReturnHref}

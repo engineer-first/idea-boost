@@ -2,8 +2,9 @@
 
 import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
+import { usePhoneTopRow } from "../logic/use-phone-top-row";
 import { type RoomTimerProps, TIMER_DEFAULT_DURATION_MS } from "./room-timer";
 
 export type RoomTimerGaugeProps = Omit<RoomTimerProps, "fitEdge">;
@@ -27,6 +28,8 @@ export function RoomTimerGauge({
   const locale = useLocale();
   const t = useTranslations("app.boardTimer");
   const [now, setNow] = useState(getNow);
+  const gaugeRef = useRef<HTMLDivElement>(null);
+  usePhoneTopRow(gaugeRef);
   const display = getRoomTimerDisplay(
     timer,
     initialDurationMs,
@@ -70,6 +73,7 @@ export function RoomTimerGauge({
 
   return (
     <div
+      ref={gaugeRef}
       data-testid="timer-gauge"
       data-urgency={display.urgency}
       data-status={ended ? "ended" : timer.status}
