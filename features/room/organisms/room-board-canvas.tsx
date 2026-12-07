@@ -1278,11 +1278,11 @@ export function RoomBoardCanvas({
                     camera,
                   );
                   return (
+                    // 左右の端から 8px 内側に置き、狭い画面では左の空きが縮んで操作の列が画面からはみ出さない。
                     <div
-                      className="absolute z-30"
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
                       data-placement={anchor.placement}
                       style={{
-                        left: anchor.left,
                         top: anchor.top,
                         transform:
                           anchor.placement === "above"
@@ -1290,6 +1290,12 @@ export function RoomBoardCanvas({
                             : "translateY(8px)",
                       }}
                     >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                        }}
+                      />
                       <SelectionActions
                         count={selectedSharedNotes.length}
                         disabled={isDisconnected}
