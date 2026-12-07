@@ -7,6 +7,7 @@ import { PHASE_MARKERS, PHASE_NUMBERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 
 const FLOW_STEPS = PHASE_NUMBERS.flatMap((phase) =>
   Array.from({ length: PHASE_STEP_COUNTS[phase] }, (_, index) => ({
@@ -110,9 +111,14 @@ export function BoardLocation({
       : t("waiting");
   const phaseName =
     phase.kind === "step" ? translate(`phaseNames.${phase.phase}`) : title;
+  // 開始待ちで外したステップは、進み具合の数にも入れない。
+  const skippedSteps = useBoardSkippedSteps();
+  const flowSteps = FLOW_STEPS.filter(
+    (item) => !isSkippedStep(skippedSteps, item.phase, item.step),
+  );
   const currentPosition =
     phase.kind === "step"
-      ? FLOW_STEPS.findIndex(
+      ? flowSteps.findIndex(
           (item) => item.phase === phase.phase && item.step === phase.step,
         ) + 1
       : 0;
@@ -223,17 +229,17 @@ export function BoardLocation({
                 role="progressbar"
                 aria-label={t("progressLabel")}
                 aria-valuemin={0}
-                aria-valuemax={FLOW_STEPS.length}
+                aria-valuemax={flowSteps.length}
                 aria-valuenow={currentPosition}
                 aria-valuetext={t("progressText", {
-                  total: FLOW_STEPS.length,
+                  total: flowSteps.length,
                   current: currentPosition,
                   step: fullStepLabel,
                 })}
                 className={styles.progressRail}
                 data-testid="board-progress-rail"
               >
-                {FLOW_STEPS.map((item, index) => (
+                {flowSteps.map((item, index) => (
                   <span
                     key={`${item.phase}-${item.step}`}
                     aria-hidden="true"

@@ -16,6 +16,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { roomNotify } from "./room-notify";
 import {
@@ -32,6 +33,7 @@ import {
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applySharingServerMessage,
+  applySkippedStepsServerMessage,
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
@@ -68,6 +70,7 @@ export type UseRoomStateResult = {
   // 待機室で変えたステップの時間。変えていないステップは含まない。
   stepMinutes: StepMinutesMap;
   ideaMapSettings: IdeaMapSettings;
+  skippedSteps: SkippedSteps;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -109,6 +112,7 @@ export function useRoomState(options: {
     INITIAL_PHASE_PROGRESS,
   );
   const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
+  const [skippedSteps, setSkippedSteps] = useState<SkippedSteps>([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -187,6 +191,9 @@ export function useRoomState(options: {
       setIdeaMapSettings((current) =>
         applyIdeaMapSettingsServerMessage(current, message),
       );
+      setSkippedSteps((current) =>
+        applySkippedStepsServerMessage(current, message),
+      );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -226,6 +233,7 @@ export function useRoomState(options: {
     progress,
     stepMinutes,
     ideaMapSettings,
+    skippedSteps,
     advanceNotice,
     applyMessage,
   };

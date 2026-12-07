@@ -1,0 +1,82 @@
+// 開始待ちで外したステップは、ボードのステップの並び・予告の行き先・やり直しの操作から消える。
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { buildPhaseStep } from "@/contracts/phase.fixture";
+import { AdvanceNoticeBand } from "./advance-notice-band";
+import { BoardFlowSteps } from "./board-flow-steps";
+import { BoardLocation } from "./board-location";
+import { PhaseLoopControls } from "./phase-loop-controls";
+import { PhaseStepTrail } from "./phase-step-trail";
+import { SkippedStepsProvider } from "./skipped-steps-context";
+
+function withSkipped(node: React.ReactNode, skippedSteps = ["1-3", "1-4"]) {
+  return (
+    <SkippedStepsProvider skippedSteps={skippedSteps as never}>
+      {node}
+    </SkippedStepsProvider>
+  );
+}
+
+describe("外したステップのボード上の扱い", () => {
+  it("今のフェーズのステップの帯に、外したステップを並べない", () => {
+    render(withSkipped(<PhaseStepTrail phase={buildPhaseStep(2)} />));
+    const trail = screen.getByTestId("phase-step-trail");
+    const items = within(trail).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(trail).not.toHaveTextContent("整理");
+    expect(trail).not.toHaveTextContent("投票");
+  });
+
+  it("全体の流れに外したステップを並べない", () => {
+    render(withSkipped(<BoardFlowSteps phase={buildPhaseStep(2)} />));
+    const list = screen.getAllByRole("list")[0];
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(list).not.toHaveTextContent("グループ化");
+  });
+
+  it("進み具合の数から外したステップを除く", () => {
+    render(withSkipped(<BoardLocation phase={buildPhaseStep(5)} />));
+    const rail = screen.getByTestId("board-progress-rail");
+    expect(rail).toHaveAttribute("aria-valuemax", "12");
+    expect(rail).toHaveAttribute("aria-valuenow", "3");
+  });
+
+  it("予告は外したステップを飛ばした行き先を、全員に同じく示す", () => {
+    render(
+      withSkipped(
+        <AdvanceNoticeBand
+          cause="member"
+          initiatorName="あおい"
+          phase={{ kind: "step", phase: 1, step: 2 }}
+          endsAt={Date.now() + 5000}
+          durationMs={5000}
+          serverOffsetMs={0}
+          stop={{ kind: "hold", onStop: vi.fn() }}
+        />,
+      ),
+    );
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("1-5");
+    expect(band).not.toHaveTextContent("1-3");
+  });
+
+  it("投票を外したフェーズの決定では、もう一度投票する操作を出さない", () => {
+    render(
+      withSkipped(
+        <PhaseLoopControls
+          phase={buildPhaseStep(5)}
+          isSelecting={false}
+          decisionContent={null}
+          candidateCount={2}
+          disabled={false}
+          onRevote={vi.fn()}
+          onStartSelection={vi.fn()}
+          onCancelSelection={vi.fn()}
+        />,
+      ),
+    );
+    expect(
+      screen.queryByRole("button", { name: "もう一度投票する" }),
+    ).not.toBeInTheDocument();
+  });
+});

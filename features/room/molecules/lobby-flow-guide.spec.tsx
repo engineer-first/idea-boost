@@ -239,3 +239,64 @@ it("軸の名前を変えたら、2軸評価の時間の入力欄も同じステ
     }),
   ).toBeInTheDocument();
 });
+
+describe("ステップを外す", () => {
+  it("外せるグループ化・投票・2軸評価にだけ外すボタンを置き、押すとそのステップを渡す", async () => {
+    const onSkipToggle = vi.fn();
+    render(<LobbyFlowGuide skippedSteps={[]} onSkipToggle={onSkipToggle} />);
+    const buttons = screen.getAllByRole("button", { name: /を外す$/ });
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "1-3 グループ化を外す",
+      "1-4 投票を外す",
+      "2-3 投票を外す",
+      "3-3 価値×実現のしやすさで評価を外す",
+      "3-4 ドット投票を外す",
+    ]);
+    expect(
+      screen.queryByRole("button", { name: /課題共有を外す/ }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(buttons[0]);
+    expect(onSkipToggle).toHaveBeenCalledWith("1-3");
+  });
+
+  it("外したステップは時間を出さず、戻すボタンにし、合計から除く", () => {
+    const { rerender } = render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} />,
+    );
+    const total = () =>
+      Number(
+        screen.getByText(/^3フェーズ・約/).textContent?.match(/約(\d+)/)?.[1] ??
+          Number.NaN,
+      );
+    const before = total();
+    rerender(<LobbyFlowGuide skippedSteps={["1-3"]} onSkipToggle={vi.fn()} />);
+    const row = screen
+      .getByRole("button", { name: "1-3 グループ化を戻す" })
+      .closest("li");
+    expect(row).toHaveAttribute("data-skipped", "true");
+    expect(row).not.toHaveTextContent(/\d+分/);
+    expect(total()).toBeLessThan(before);
+  });
+
+  it("2軸評価を外したら、軸の名前の入口を出さない", () => {
+    render(
+      <LobbyFlowGuide
+        skippedSteps={["3-3"]}
+        onSkipToggle={vi.fn()}
+        ideaMapSettings={{ axisLabels: null, background: "grid" }}
+        onIdeaMapSettingsChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByTestId("idea-map-settings-trigger"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("変えられない間は外すボタンを止める", () => {
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} skipDisabled />,
+    );
+    for (const button of screen.getAllByRole("button", { name: /を外す$/ }))
+      expect(button).toBeDisabled();
+  });
+});

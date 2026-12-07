@@ -161,7 +161,12 @@
     "minutesLabel": "Minutes for {step}",
     "minutesFailed": "Couldn't change the time. Please try again.",
     "ideaMapFailed": "Couldn't change the map settings. Please try again.",
-    "mapStepName": "Compare by {y} and {x}"
+    "mapStepName": "Compare by {y} and {x}",
+    "skipFailed": "Couldn't update the steps. Please try again.",
+    "skipStep": "Remove {step}",
+    "restoreStep": "Restore {step}",
+    "skipStepShort": "Remove this step",
+    "restoreStepShort": "Restore this step"
   },
   "boardHeader": {
     "votingComplete": "Voting complete",

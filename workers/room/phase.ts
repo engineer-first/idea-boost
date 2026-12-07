@@ -4,6 +4,7 @@ import {
   isIdeaValueFeasibilityMapCoordinate,
 } from "../../contracts/board";
 import {
+  getNextRoomPhase,
   getRoomPhaseLabel,
   isLobby,
   isPhaseStep,
@@ -60,6 +61,7 @@ import {
   recordProgressTransition,
 } from "./progress-history";
 import { getSharingState, resetSharingForPhase } from "./sharing-state";
+import { getSkippedSteps } from "./skipped-steps";
 import { getTimerState, resetTimerState } from "./timer";
 import { deleteNoteVotes, hasCompletedVoting } from "./votes";
 
@@ -146,27 +148,9 @@ function decodePhase(value: string): RoomPhase {
   return parsed.success ? parsed.data : { kind: "lobby" };
 }
 
-function nextRoomPhase(current: RoomPhase): RoomPhase {
-  if (isLobby(current)) return { kind: "step", phase: 1, step: 1 };
-  if (current.phase === 1 && current.step < 5) {
-    return { ...current, step: current.step + 1 };
-  }
-  if (current.phase === 1 && current.step === 5) {
-    return { kind: "step", phase: 2, step: 1 };
-  }
-  if (current.phase === 2 && current.step === 1) {
-    return { kind: "step", phase: 2, step: 2 };
-  }
-  if (current.phase === 2 && current.step >= 2 && current.step < 4) {
-    return { ...current, step: current.step + 1 };
-  }
-  if (current.phase === 2 && current.step === 4) {
-    return { kind: "step", phase: 3, step: 1 };
-  }
-  if (current.phase === 3 && current.step < 5) {
-    return { ...current, step: current.step + 1 };
-  }
-  return current;
+// 開始待ちで外したステップは飛ばす。
+function nextRoomPhase(sql: SqlStorage, current: RoomPhase): RoomPhase {
+  return getNextRoomPhase(current, getSkippedSteps(sql));
 }
 
 // 同フェーズの下書きは保持し、次フェーズまたは最終完了時に破棄する。
@@ -280,6 +264,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:entry-lock":
     case "room:step-minutes":
     case "room:idea-map-settings":
+    case "room:skipped-steps":
     case "member:rename":
     case "member:cycle-avatar":
     case "start_phase":
@@ -549,7 +534,7 @@ export function getAdvanceBlock(
   }
   if (isResultStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
     return { message: "候補がないため次のフェーズへ進めません。" };
-  const next = nextRoomPhase(current);
+  const next = nextRoomPhase(ctx.sql, current);
   if (
     isVotingStep(next) &&
     current.step !== 2 &&
@@ -687,7 +672,7 @@ async function commitAdvance(
   expectedRevision: number,
 ): Promise<boolean> {
   if (current.kind !== "step") return false;
-  const next = nextRoomPhase(current);
+  const next = nextRoomPhase(ctx.sql, current);
   if (next.kind !== "step" || next === current) return false;
   const crossesPhaseBoundary = !isLobby(next) && current.phase !== next.phase;
   const entersVotingStep = !isVotingStep(current) && isVotingStep(next);
@@ -952,6 +937,12 @@ export const phaseHandlers: MessageHandlers<
   "phase:revote": (ctx, message) => restartPhase(ctx, message, true),
 };
 
+// 開始待ちで投票を外したフェーズには、やり直す投票がない。
+function isVotingSkipped(sql: SqlStorage, phase: 1 | 2 | 3): boolean {
+  const votingStep = `${phase}-${VOTING_STEP_BY_PHASE[phase]}`;
+  return getSkippedSteps(sql).some((key) => key === votingStep);
+}
+
 // 両ループも通常の前進と同じ権威状態・競合チェックで確定する。
 async function restartPhase(
   ctx: HandlerCtx,
@@ -967,7 +958,9 @@ async function restartPhase(
     current.kind !== "step" ||
     getDecision(ctx.sql, current.phase) ||
     (revote
-      ? !isResultStep(current) || !hasCandidateNotes(ctx.sql, current.phase)
+      ? !isResultStep(current) ||
+        !hasCandidateNotes(ctx.sql, current.phase) ||
+        isVotingSkipped(ctx.sql, current.phase)
       : !isRestartWritingAllowedStep(current))
   ) {
     replyForbidden(ctx);

@@ -1,6 +1,12 @@
+import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
+import {
+  type SkippableStepKey,
+  SkippableStepKeySchema,
+  type SkippedSteps,
+} from "@/contracts/skipped-steps";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
@@ -31,6 +37,10 @@ export type LobbyFlowGuideProps = {
   ideaMapSettings?: IdeaMapSettings;
   onIdeaMapSettingsChange?: (settings: IdeaMapSettings) => void;
   ideaMapSettingsDisabled?: boolean;
+  // 開始待ちで外したステップ。外す操作を渡されたときだけ、外せるステップに外す・戻すボタンを出す。
+  skippedSteps?: SkippedSteps;
+  onSkipToggle?: (step: SkippableStepKey) => void;
+  skipDisabled?: boolean;
 };
 
 function clampMinutes(value: number): number {
@@ -111,6 +121,9 @@ export function LobbyFlowGuide({
   ideaMapSettings,
   onIdeaMapSettingsChange,
   ideaMapSettingsDisabled = false,
+  skippedSteps,
+  onSkipToggle,
+  skipDisabled = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -123,6 +136,7 @@ export function LobbyFlowGuide({
   const overview = getLobbyFlowOverview(
     locale === "en" ? "en" : "ja",
     stepMinutes,
+    skippedSteps,
   );
   // 押すボタンの名前を読み上げで区切る引用符。英語表示に日本語のかぎ括弧を混ぜない。
   const [quoteOpen, quoteClose] = locale === "en" ? ["“", "”"] : ["「", "」"];
@@ -224,6 +238,8 @@ export function LobbyFlowGuide({
                       key={step.number}
                       className={styles.step}
                       data-kind={step.kind}
+                      data-skipped={step.skipped || undefined}
+                      data-skippable={onSkipToggle ? true : undefined}
                     >
                       <span aria-hidden="true" className={styles.icon}>
                         <Icon className="size-4" />
@@ -232,7 +248,7 @@ export function LobbyFlowGuide({
                         <span className={styles.number}>{step.number}</span>{" "}
                         {stepName}
                       </span>
-                      {onStepMinutesChange ? (
+                      {step.skipped ? null : onStepMinutesChange ? (
                         // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
                         <label
                           htmlFor={`${minutesIdPrefix}-${step.number}`}
@@ -260,7 +276,33 @@ export function LobbyFlowGuide({
                           {t("minuteSuffix")}
                         </span>
                       )}
-                      {step.kind === "map" &&
+                      {onSkipToggle && step.skippable ? (
+                        <button
+                          type="button"
+                          className={styles.skipToggle}
+                          aria-label={translate(
+                            step.skipped ? "restoreStep" : "skipStep",
+                            { step: `${step.number} ${stepName}` },
+                          )}
+                          title={translate(
+                            step.skipped ? "restoreStepShort" : "skipStepShort",
+                          )}
+                          disabled={skipDisabled}
+                          onClick={() =>
+                            onSkipToggle(
+                              SkippableStepKeySchema.parse(step.number),
+                            )
+                          }
+                        >
+                          {step.skipped ? (
+                            <Undo2 aria-hidden="true" className="size-4" />
+                          ) : (
+                            <X aria-hidden="true" className="size-4" />
+                          )}
+                        </button>
+                      ) : null}
+                      {!step.skipped &&
+                      step.kind === "map" &&
                       ideaMapSettings &&
                       onIdeaMapSettingsChange ? (
                         <span className={styles.stepExtra}>

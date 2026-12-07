@@ -998,6 +998,7 @@ export function RoomBoard({
         timerServerOffsetMs={roomState.timerServerOffsetMs}
         stepMinutes={roomState.stepMinutes}
         ideaMapSettings={roomState.ideaMapSettings}
+        skippedSteps={roomState.skippedSteps}
         timerUpdateVersion={roomState.timerUpdateVersion}
         displayName={displayName}
         roomName={roomName}

@@ -17,6 +17,7 @@ import {
   applyMemberServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
+  applySkippedStepsServerMessage,
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
@@ -761,5 +762,47 @@ describe("applyIdeaMapSettingsServerMessage", () => {
         operationId,
       }),
     ).toBe(custom);
+  });
+});
+
+describe("applySkippedStepsServerMessage", () => {
+  const operationId = "55555555-5555-4555-8555-555555555555";
+  it("snapshot の外したステップに置き換え、欠落は何も外さない", () => {
+    const snapshot = {
+      type: "snapshot",
+      members: [],
+      notes: [],
+      phase: LOBBY,
+      phaseRevision: 0,
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 0,
+    } satisfies ServerMessage;
+    expect(
+      applySkippedStepsServerMessage([], {
+        ...snapshot,
+        skippedSteps: ["3-3"],
+      }),
+    ).toEqual(["3-3"]);
+    expect(applySkippedStepsServerMessage(["3-3"], snapshot)).toEqual([]);
+  });
+
+  it("変更の通知でサーバーの形に置き換え、ほかのメッセージでは変えない", () => {
+    expect(
+      applySkippedStepsServerMessage([], {
+        type: "room:skipped-steps-changed",
+        skippedSteps: ["1-3", "1-4"],
+        operationId,
+      }),
+    ).toEqual(["1-3", "1-4"]);
+    expect(
+      applySkippedStepsServerMessage(["1-3"], {
+        type: "room:entry-lock-changed",
+        locked: true,
+        operationId,
+      }),
+    ).toEqual(["1-3"]);
   });
 });

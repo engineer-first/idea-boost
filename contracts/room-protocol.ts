@@ -24,6 +24,7 @@ import { MemberAvatarIdSchema } from "./member-avatar";
 import { RoomPhaseSchema } from "./phase";
 import { RoomNameSchema } from "./room-name";
 import { SharingReactionKindSchema } from "./sharing-reactions";
+import { SkippedStepsSchema } from "./skipped-steps";
 import {
   StepKeySchema,
   StepMinutesMapSchema,
@@ -459,6 +460,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     settings: IdeaMapSettingsSchema,
     operationId: z.guid(),
   }),
+  // 外すステップを丸ごと送る。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:skipped-steps"),
+    skippedSteps: SkippedStepsSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -886,6 +893,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     ideaMapSettings: IdeaMapSettingsSchema,
     operationId: z.guid(),
   }),
+  z.object({
+    type: z.literal("room:skipped-steps-changed"),
+    skippedSteps: SkippedStepsSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -914,6 +926,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     stepMinutes: StepMinutesMapSchema.optional(),
     // 2軸マップの設定。欠落は旧サーバーで、変えられない（既定のまま）とする。
     ideaMapSettings: IdeaMapSettingsSchema.optional(),
+    // 開始待ちで外したステップ。欠落は旧サーバーで、外せない（すべて行う）とする。
+    skippedSteps: SkippedStepsSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

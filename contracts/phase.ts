@@ -68,6 +68,33 @@ export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   );
 }
 
+function followingRoomPhase(current: RoomPhase): RoomPhase {
+  if (current.kind === "lobby") return { kind: "step", phase: 1, step: 1 };
+  if (current.step < PHASE_STEP_COUNTS[current.phase])
+    return { ...current, step: current.step + 1 };
+  if (current.phase === 3) return current;
+  return { kind: "step", phase: (current.phase + 1) as 2 | 3, step: 1 };
+}
+
+// 「次のステップへ」で進む先。開始待ちで外したステップ（"1-3" の形）は飛ばす。
+// 最後のステップ（3-5）では current をそのまま返す。
+export function getNextRoomPhase(
+  current: RoomPhase,
+  skippedSteps: readonly string[],
+): RoomPhase {
+  let next = followingRoomPhase(current);
+  while (
+    next !== current &&
+    next.kind === "step" &&
+    skippedSteps.includes(`${next.phase}-${next.step}`)
+  ) {
+    const following = followingRoomPhase(next);
+    if (following === next) return current;
+    next = following;
+  }
+  return next;
+}
+
 export function isLobby(
   phase: RoomPhase,
 ): phase is Extract<RoomPhase, { kind: "lobby" }> {

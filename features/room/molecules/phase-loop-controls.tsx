@@ -15,8 +15,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { isResultStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isResultStep,
+  type RoomPhase,
+  VOTING_STEP_BY_PHASE,
+} from "@/contracts/phase";
 import { AdoptNoteControl } from "./adopt-note-control";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 
 export type PhaseLoopControlsProps = {
   phase: RoomPhase;
@@ -45,8 +50,15 @@ export function PhaseLoopControls({
 }: PhaseLoopControlsProps) {
   const t = useTranslations("app.boardPhaseLoop");
   const [revoteOpen, setRevoteOpen] = useState(false);
+  const skippedSteps = useBoardSkippedSteps();
   if (phase.kind !== "step" || !isResultStep(phase)) return null;
-  const revoteControl = (
+  // 開始待ちで投票を外したフェーズには、やり直す投票がない。
+  const votingSkipped = isSkippedStep(
+    skippedSteps,
+    phase.phase,
+    VOTING_STEP_BY_PHASE[phase.phase],
+  );
+  const revoteControl = votingSkipped ? null : (
     <AlertDialog open={revoteOpen} onOpenChange={setRevoteOpen}>
       <AlertDialogTrigger asChild>
         <Button

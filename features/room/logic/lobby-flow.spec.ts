@@ -95,3 +95,33 @@ describe("getLobbyFlowOverview の時間の変更", () => {
     }
   });
 });
+
+describe("getLobbyFlowOverview の外したステップ", () => {
+  it("外せるのはグループ化・投票・2軸評価だけで、外したステップは時間の合計に入れない", () => {
+    const base = getLobbyFlowOverview("ja");
+    const all = base.phases.flatMap((phase) => phase.steps);
+    expect(
+      all.filter((step) => step.skippable).map((step) => step.number),
+    ).toEqual(["1-3", "1-4", "2-3", "3-3", "3-4"]);
+    expect(all.some((step) => step.skipped)).toBe(false);
+    const changed = getLobbyFlowOverview("ja", {}, ["1-3", "3-4"]);
+    const step = (number: string) =>
+      changed.phases
+        .flatMap((phase) => phase.steps)
+        .find((item) => item.number === number);
+    expect(step("1-3")?.skipped).toBe(true);
+    expect(step("3-4")?.skipped).toBe(true);
+    expect(step("1-4")?.skipped).toBe(false);
+    const minutesOf = (number: string) =>
+      all.find((item) => item.number === number)?.minutes ?? 0;
+    expect(changed.phases[0].minutes).toBe(
+      base.phases[0].minutes - minutesOf("1-3"),
+    );
+    expect(changed.phases[2].minutes).toBe(
+      base.phases[2].minutes - minutesOf("3-4"),
+    );
+    expect(changed.totalMinutes).toBe(
+      base.totalMinutes - minutesOf("1-3") - minutesOf("3-4"),
+    );
+  });
+});

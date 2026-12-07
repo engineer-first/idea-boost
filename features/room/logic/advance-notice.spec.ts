@@ -26,6 +26,15 @@ describe("getNextStepPhase", () => {
     expect(getNextStepPhase(current)).toEqual(next);
   });
 
+  it("開始待ちで外したステップは飛ばし、予告の行き先も同じにする", () => {
+    expect(
+      getNextStepPhase({ kind: "step", phase: 1, step: 2 }, ["1-3", "1-4"]),
+    ).toEqual({ kind: "step", phase: 1, step: 5 });
+    expect(
+      getNextStepPhase({ kind: "step", phase: 3, step: 2 }, ["3-3"]),
+    ).toEqual({ kind: "step", phase: 3, step: 4 });
+  });
+
   it("最終ステップ（3-5）と開始待ちには次のステップが無い", () => {
     expect(getNextStepPhase({ kind: "step", phase: 3, step: 5 })).toBeNull();
     expect(getNextStepPhase({ kind: "lobby" })).toBeNull();

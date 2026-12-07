@@ -13,6 +13,7 @@ import { getStepKind } from "../logic/lobby-flow";
 import { PHASE_MARKERS, STEP_SHORT_NAMES } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type PhaseStepTrailProps = {
@@ -47,6 +48,7 @@ export function PhaseStepTrail({
   const flowOpen = flow.stepKey === stepKey && flow.open;
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
+  const skippedSteps = useBoardSkippedSteps();
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
     <div
@@ -85,6 +87,8 @@ export function PhaseStepTrail({
       >
         {STEP_SHORT_NAMES[phase.phase].map((shortName, index) => {
           const step = index + 1;
+          // 開始待ちで外したステップは並べない。
+          if (isSkippedStep(skippedSteps, phase.phase, step)) return null;
           const name = translate(`stepNames.${phase.phase}-${step}`);
           const state: StepState =
             step < phase.step

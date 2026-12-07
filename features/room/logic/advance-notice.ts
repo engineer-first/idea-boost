@@ -1,16 +1,18 @@
 import {
-  PHASE_STEP_COUNTS,
+  getNextRoomPhase,
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
 
-// 「次のステップへ」で進む先。最終ステップ（3-5）の次は無い（成果の公開は別の操作）。
-export function getNextStepPhase(phase: RoomPhase): RoomStepPhase | null {
+// 「次のステップへ」で進む先。RoomDO と同じく、開始待ちで外したステップは飛ばす。
+// 最終ステップ（3-5）の次は無い（成果の公開は別の操作）。
+export function getNextStepPhase(
+  phase: RoomPhase,
+  skippedSteps: readonly string[] = [],
+): RoomStepPhase | null {
   if (phase.kind !== "step") return null;
-  if (phase.step < PHASE_STEP_COUNTS[phase.phase])
-    return { ...phase, step: phase.step + 1 };
-  if (phase.phase === 3) return null;
-  return { kind: "step", phase: (phase.phase + 1) as 2 | 3, step: 1 };
+  const next = getNextRoomPhase(phase, skippedSteps);
+  return next === phase || next.kind !== "step" ? null : next;
 }
 
 // 予告の残り秒。配られた終了時刻を、サーバー時刻との差で手元の時計に合わせる。
