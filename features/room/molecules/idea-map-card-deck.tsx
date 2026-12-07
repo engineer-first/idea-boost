@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -11,8 +11,13 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import {
   isFlickDown,
   mapPointToScreen,
@@ -43,6 +48,8 @@ export type IdeaMapCardDeckProps = {
   disabled?: boolean;
   /** カードの下に並べるほかの操作（「個人に戻って書き足す」など）。 */
   footer?: ReactNode;
+  /** 開始待ちで決めた2軸の設定。渡さなければ価値×実現のしやすさ。 */
+  settings?: IdeaMapSettings;
 };
 
 // 指を動かしたとみなす距離（px）。これ未満で離したときは置かない。
@@ -70,8 +77,13 @@ export function IdeaMapCardDeck({
   onPlace,
   disabled = false,
   footer,
+  settings = DEFAULT_IDEA_MAP_SETTINGS,
 }: IdeaMapCardDeckProps) {
   const t = useTranslations("app.mapCardDeck");
+  const axes = resolveIdeaMapAxisLabels(
+    settings,
+    useLocale() === "en" ? "en" : "ja",
+  );
   const canvas = useTranslations("app.boardCanvas");
   const instructionsId = useId();
   const ids = notes.map((note) => note.id);
@@ -302,7 +314,11 @@ export function IdeaMapCardDeck({
           {t("count", { current: position, total: ids.length })}
         </p>
         <p id={instructionsId}>
-          <span aria-hidden="true">{t("axes")}</span>
+          <span aria-hidden="true">
+            {axes.custom
+              ? t("axesCustom", { y: axes.y, x: axes.x })
+              : t("axes")}
+          </span>
           <span className="sr-only">{t("keyboard")}</span>
         </p>
       </div>

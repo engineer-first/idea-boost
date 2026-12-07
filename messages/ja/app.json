@@ -159,7 +159,9 @@
     "flowTitle": "全体の流れ",
     "minuteSuffix": "分",
     "minutesLabel": "{step}の時間（分）",
-    "minutesFailed": "時間を変えられませんでした。もう一度お試しください。"
+    "minutesFailed": "時間を変えられませんでした。もう一度お試しください。",
+    "ideaMapFailed": "2軸の設定を変えられませんでした。もう一度お試しください。",
+    "mapStepName": "{y}×{x}で評価"
   },
   "boardHeader": {
     "votingComplete": "投票完了",
@@ -1306,7 +1308,22 @@
     "feasibilityLow": "しにくい",
     "feasibilityHigh": "しやすい",
     "valueScaleAriaLabel": "価値: 低から高",
-    "feasibilityScaleAriaLabel": "実現のしやすさ: 左ほどしにくく、右ほどしやすい"
+    "feasibilityScaleAriaLabel": "実現のしやすさ: 左ほどしにくく、右ほどしやすい",
+    "customAriaLabel": "{y}と{x}の2軸マップ",
+    "customYScaleAriaLabel": "{axis}: 低から高",
+    "customXScaleAriaLabel": "{axis}: 左ほど低く、右ほど高い"
+  },
+  "ideaMapSettings": {
+    "open": "2軸の軸と背景を変える（いま：{y} × {x}）",
+    "axes": "軸",
+    "custom": "自分で書く",
+    "yAxis": "縦の軸",
+    "xAxis": "横の軸",
+    "apply": "決める",
+    "background": "背景",
+    "grid": "方眼",
+    "cross": "十字",
+    "plain": "なし"
   },
   "ideaSupportPanel": {
     "loading": "発想支援を読み込んでいます",
@@ -1536,6 +1553,7 @@
     "count": "{current} / {total} 枚目",
     "card": "カード：{content}",
     "axes": "↑ 価値が高い　→ しやすい",
+    "axesCustom": "↑ {y}　→ {x}",
     "keyboard": "矢印キーで盤面の影を動かし、Enter で置きます。",
     "later": "あとで",
     "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。"

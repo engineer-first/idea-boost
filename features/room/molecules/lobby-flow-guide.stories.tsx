@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { LobbyFlowGuide, type LobbyFlowGuideProps } from "./lobby-flow-guide";
 import styles from "./lobby-flow-guide.stories.module.css";
@@ -64,4 +68,34 @@ export const EditableMinutesDisabled: Story = {
     onStepMinutesChange: () => {},
     stepMinutesDisabled: true,
   },
+};
+
+// 2軸評価のステップの下に、軸の名前と背景を選ぶ入口が出る。選ぶとステップ名も同じ軸になる。
+function EditableIdeaMap(props: LobbyFlowGuideProps) {
+  const [settings, setSettings] = useState<IdeaMapSettings>(
+    props.ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS,
+  );
+  return (
+    <LobbyFlowGuide
+      {...props}
+      ideaMapSettings={settings}
+      onIdeaMapSettingsChange={setSettings}
+    />
+  );
+}
+
+export const EditableIdeaMapSettings: Story = {
+  name: "2軸の軸と背景を選べる",
+  render: (args) => <EditableIdeaMap {...args} />,
+};
+export const CustomIdeaMapSettingsNarrow: Story = {
+  name: "2軸の軸を変えた（スマホ幅）",
+  parameters: { guideWidth: 328 },
+  args: {
+    ideaMapSettings: {
+      axisLabels: { y: "ワクワク", x: "できそう" },
+      background: "cross",
+    },
+  },
+  render: (args) => <EditableIdeaMap {...args} />,
 };

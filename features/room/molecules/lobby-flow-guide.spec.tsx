@@ -189,3 +189,35 @@ describe("時間の打ち替え", () => {
       expect(field).toBeDisabled();
   });
 });
+
+it("2軸の設定を渡されたときだけ、2軸評価のステップの中に軸の名前の入口を出す", () => {
+  const { rerender } = render(<LobbyFlowGuide />);
+  expect(screen.queryByTestId("idea-map-settings-trigger")).toBeNull();
+  rerender(
+    <LobbyFlowGuide
+      ideaMapSettings={{
+        axisLabels: { y: "効果", x: "手軽さ" },
+        background: "grid",
+      }}
+      onIdeaMapSettingsChange={vi.fn()}
+    />,
+  );
+  const trigger = screen.getByTestId("idea-map-settings-trigger");
+  expect(trigger).toHaveAccessibleName(/効果.*手軽さ/);
+  expect(trigger.closest("li")).toHaveAttribute("data-kind", "map");
+});
+
+it("軸の名前を変えたら、2軸評価のステップ名も同じ軸で示す", () => {
+  render(
+    <LobbyFlowGuide
+      ideaMapSettings={{
+        axisLabels: { y: "効果", x: "手軽さ" },
+        background: "grid",
+      }}
+      onIdeaMapSettingsChange={vi.fn()}
+    />,
+  );
+  const step = screen.getByTestId("idea-map-settings-trigger").closest("li");
+  expect(step).toHaveTextContent("3-3 効果×手軽さで評価");
+  expect(step).not.toHaveTextContent("価値×実現のしやすさ");
+});

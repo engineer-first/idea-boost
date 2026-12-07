@@ -362,3 +362,25 @@ describe("IdeaMapCardDeck", () => {
     });
   });
 });
+
+describe("軸の名前", () => {
+  it("開始待ちで決めた軸の名前で、上と右の向きを示す", () => {
+    render(
+      <IdeaMapCardDeck
+        notes={notes}
+        getPlaneRect={() => plane}
+        onPlace={vi.fn(() => true)}
+        settings={{
+          axisLabels: { y: "効果", x: "手軽さ" },
+          background: "grid",
+        }}
+      />,
+    );
+    expect(screen.getByText(/^↑ 効果\s+→ 手軽さ$/)).toBeInTheDocument();
+  });
+
+  it("軸の名前を変えていなければ、価値と実現のしやすさで示す", () => {
+    setup();
+    expect(screen.getByText(/^↑ 価値が高い\s+→ しやすい$/)).toBeInTheDocument();
+  });
+});

@@ -77,3 +77,45 @@ describe("IdeaValueFeasibilityMap", () => {
     );
   });
 });
+
+describe("IdeaValueFeasibilityMap の軸の名前と背景の型", () => {
+  it("開始待ちで決めた軸の名前を出し、端は低・高で示す", () => {
+    render(
+      <IdeaValueFeasibilityMap
+        settings={{
+          axisLabels: { y: "効果", x: "手軽さ" },
+          background: "grid",
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole("region", { name: "効果と手軽さの2軸マップ" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "効果: 低から高" }),
+    ).toHaveTextContent(/^高[\s\S]*効果[\s\S]*低$/);
+    expect(
+      screen.getByRole("group", { name: "手軽さ: 左ほど低く、右ほど高い" }),
+    ).toHaveTextContent(/^低[\s\S]*手軽さ[\s\S]*高$/);
+  });
+
+  it.each([
+    ["grid", true, true],
+    ["cross", false, true],
+    ["plain", false, false],
+  ] as const)(
+    "背景 %s では方眼=%s・中央の十字=%s",
+    (background, grid, cross) => {
+      render(
+        <IdeaValueFeasibilityMap settings={{ axisLabels: null, background }} />,
+      );
+      expect(
+        screen.queryByTestId("idea-value-feasibility-map-plane-grid") !== null,
+      ).toBe(grid);
+      expect(
+        screen.queryAllByTestId("idea-value-feasibility-map-center-line")
+          .length,
+      ).toBe(cross ? 2 : 0);
+    },
+  );
+});

@@ -25,6 +25,7 @@ import {
 } from "@/lib/room-client/entry-tab-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { Member } from "../logic/room-reducer";
+import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import { useRoomAvatar } from "../logic/use-room-avatar";
@@ -121,6 +122,12 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
   });
+  const ideaMapSettings = useIdeaMapSettings({
+    ideaMapSettings: roomState.ideaMapSettings,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
   const displayName = useRoomDisplayName({
     roomId,
     save: saveDisplayNameAction,
@@ -196,6 +203,7 @@ export function RoomLobby({
     if (displayName.applyMessage(message)) return;
     if (memberRemoval.applyMessage(message)) return;
     if (stepMinutes.applyMessage(message)) return;
+    if (ideaMapSettings.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
@@ -261,6 +269,7 @@ export function RoomLobby({
       displayName={displayName}
       roomName={roomName}
       stepMinutes={stepMinutes}
+      ideaMapSettings={ideaMapSettings}
       memberRemoval={memberRemoval}
       members={roomState.members}
       currentUserId={currentUserId}

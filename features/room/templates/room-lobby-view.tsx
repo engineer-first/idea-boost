@@ -15,6 +15,7 @@ import {
 } from "@/features/invite";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
+import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
@@ -51,6 +52,8 @@ export type RoomLobbyViewProps = {
   avatarChange?: RoomAvatarControls;
   // ステップの時間の打ち替え。渡さない画面（入室確認の背景など）では数字を文字で出す。
   stepMinutes?: StepMinutesControls;
+  // 2軸の軸の名前と背景の型。渡さない画面では入口を出さない。
+  ideaMapSettings?: IdeaMapSettingsControls;
   connectedUserIds?: readonly string[];
 };
 
@@ -71,6 +74,7 @@ export function RoomLobbyView({
   roomName,
   avatarChange,
   stepMinutes,
+  ideaMapSettings,
   connectedUserIds,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
@@ -268,6 +272,14 @@ export function RoomLobbyView({
           onStepMinutesChange={stepMinutes?.change}
           stepMinutesDisabled={
             !stepMinutes || stepMinutes.disabled || isStarting || isLeaving
+          }
+          ideaMapSettings={ideaMapSettings?.ideaMapSettings}
+          onIdeaMapSettingsChange={ideaMapSettings?.change}
+          ideaMapSettingsDisabled={
+            !ideaMapSettings ||
+            ideaMapSettings.disabled ||
+            isStarting ||
+            isLeaving
           }
         />
 

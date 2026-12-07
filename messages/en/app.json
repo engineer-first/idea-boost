@@ -159,7 +159,9 @@
     "flowTitle": "Overall flow",
     "minuteSuffix": " min",
     "minutesLabel": "Minutes for {step}",
-    "minutesFailed": "Couldn't change the time. Please try again."
+    "minutesFailed": "Couldn't change the time. Please try again.",
+    "ideaMapFailed": "Couldn't change the map settings. Please try again.",
+    "mapStepName": "Compare by {y} and {x}"
   },
   "boardHeader": {
     "votingComplete": "Voting complete",
@@ -1540,7 +1542,22 @@
     "feasibilityLow": "Harder",
     "feasibilityHigh": "Easier",
     "valueScaleAriaLabel": "Value: low to high",
-    "feasibilityScaleAriaLabel": "Feasibility: harder on the left, easier on the right"
+    "feasibilityScaleAriaLabel": "Feasibility: harder on the left, easier on the right",
+    "customAriaLabel": "{y} and {x} map",
+    "customYScaleAriaLabel": "{axis}: low to high",
+    "customXScaleAriaLabel": "{axis}: lower to the left, higher to the right"
+  },
+  "ideaMapSettings": {
+    "open": "Change the map axes and background (now: {y} × {x})",
+    "axes": "Axes",
+    "custom": "Write your own",
+    "yAxis": "Vertical axis",
+    "xAxis": "Horizontal axis",
+    "apply": "Apply",
+    "background": "Background",
+    "grid": "Grid",
+    "cross": "Cross",
+    "plain": "None"
   },
   "ideaSupportPanel": {
     "loading": "Loading inspiration tools",
@@ -1770,6 +1787,7 @@
     "count": "Card {current} of {total}",
     "card": "Card: {content}",
     "axes": "↑ Higher value   → Easier",
+    "axesCustom": "↑ {y}  → {x}",
     "keyboard": "Use the arrow keys to move the shadow on the board, then press Enter to place it.",
     "later": "Later",
     "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."

@@ -1,0 +1,222 @@
+/* 入口は全体の流れのステップ名の下に並ぶ、淡い面の小さな札。枠線は足さない。 */
+.trigger {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--ib-rounded-full);
+  background: color-mix(
+    in oklab,
+    var(--ib-color-step-organize) 12%,
+    transparent
+  );
+  color: var(--ib-color-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trigger:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.trigger:disabled {
+  cursor: default;
+}
+.trigger:hover:not(:disabled) {
+  background: color-mix(
+    in oklab,
+    var(--ib-color-step-organize) 20%,
+    transparent
+  );
+}
+.axisName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.axisMark {
+  color: var(--ib-color-step-organize);
+  font-weight: 700;
+}
+.times {
+  color: var(--ib-color-muted);
+  margin-inline: 2px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(300px, calc(100vw - 32px));
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ib-color-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.option {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--ib-rounded-md);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.option:hover {
+  background: var(--ib-color-surface-muted);
+}
+.option[data-checked="true"] {
+  background: var(--ib-color-primary-soft);
+  color: var(--ib-color-primary-strong);
+}
+.option:has(:focus-visible) {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 1px;
+}
+.optionText {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.option[data-checked="true"] .check {
+  visibility: visible;
+}
+.customForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+/* スマホで押したときに画面が拡大されないよう、入力欄の文字は 16px にする（DESIGN.md）。 */
+.input {
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--ib-color-line-strong);
+  border-radius: var(--ib-rounded-md);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.input:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 0;
+}
+.apply {
+  grid-column: 1 / -1;
+  height: 40px;
+  border: 0;
+  border-radius: var(--ib-rounded-md);
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.apply:disabled {
+  background: var(--ib-color-surface-muted);
+  color: var(--ib-color-muted);
+  cursor: default;
+}
+
+.backgrounds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.backgroundOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--ib-rounded-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.backgroundOption:hover {
+  background: var(--ib-color-surface-muted);
+}
+.backgroundOption:has(:focus-visible) {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 1px;
+}
+.backgroundOption[data-checked="true"] {
+  background: var(--ib-color-primary-soft);
+  color: var(--ib-color-primary-strong);
+}
+/* 盤面と同じ塗り・線で描いた小さな見本。 */
+.sample {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--ib-rounded-note);
+  background-color: var(--ib-color-primary-soft);
+}
+.sample[data-background="grid"] {
+  background-image:
+    linear-gradient(var(--ib-color-line-strong), var(--ib-color-line-strong)),
+    linear-gradient(var(--ib-color-line-strong), var(--ib-color-line-strong)),
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--ib-color-line-strong) 35%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--ib-color-line-strong) 35%, transparent) 1px,
+      transparent 1px
+    );
+  background-size:
+    1px 100%,
+    100% 1px,
+    20% 100%,
+    100% 25%;
+  background-position:
+    center,
+    center,
+    0 0,
+    0 0;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+.sample[data-background="cross"] {
+  background-image:
+    linear-gradient(var(--ib-color-line-strong), var(--ib-color-line-strong)),
+    linear-gradient(var(--ib-color-line-strong), var(--ib-color-line-strong));
+  background-size:
+    1px 100%,
+    100% 1px;
+  background-position: center, center;
+  background-repeat: no-repeat;
+}

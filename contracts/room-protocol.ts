@@ -18,6 +18,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
+import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { RoomPhaseSchema } from "./phase";
@@ -452,6 +453,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     minutes: StepMinutesSchema,
     operationId: z.guid(),
   }),
+  // 2軸マップの軸の名前と背景の型を変える。開始待ちの間、中の参加者なら誰でもできる。
+  z.strictObject({
+    type: z.literal("room:idea-map-settings"),
+    settings: IdeaMapSettingsSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -874,6 +881,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     stepMinutes: StepMinutesMapSchema,
     operationId: z.guid(),
   }),
+  z.object({
+    type: z.literal("room:idea-map-settings-changed"),
+    ideaMapSettings: IdeaMapSettingsSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -900,6 +912,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     entryLocked: z.boolean().optional(),
     // 変えたステップだけの目安の時間。欠落は「すべて既定」とする。
     stepMinutes: StepMinutesMapSchema.optional(),
+    // 2軸マップの設定。欠落は旧サーバーで、変えられない（既定のまま）とする。
+    ideaMapSettings: IdeaMapSettingsSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

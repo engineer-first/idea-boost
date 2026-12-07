@@ -30,6 +30,7 @@ const ALL_TABLES = [
   "decisions",
   "group_history_versions",
   "groups",
+  "idea_map_settings",
   "legacy_note_drag_leases",
   "member_account_name_revisions",
   "member_avatar_assignments",

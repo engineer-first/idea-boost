@@ -1,7 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type CSSProperties, type ReactNode, type Ref, useId } from "react";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
+import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import {
   getIdeaMapWorldLayout,
   IDEA_MAP_WORLD_X_AXIS_HEIGHT,
@@ -132,6 +137,8 @@ function screenSafeFontSize(
 
 export type IdeaValueFeasibilityMapProps = {
   children?: ReactNode;
+  // 開始待ちで決めた軸の名前と背景の型。渡さなければ既定（価値×実現のしやすさ・方眼）。
+  settings?: IdeaMapSettings;
   overlay?: ReactNode;
   planeRef?: Ref<HTMLDivElement>;
   sizeLevel?: number;
@@ -148,8 +155,27 @@ export function IdeaValueFeasibilityMap({
   planeRef,
   sizeLevel = 0,
   cameraZoom = 1,
+  settings = DEFAULT_IDEA_MAP_SETTINGS,
 }: IdeaValueFeasibilityMapProps) {
   const t = useTranslations("app.boardMap");
+  const locale = useLocale() === "en" ? "en" : "ja";
+  const axes = resolveIdeaMapAxisLabels(settings, locale);
+  // 軸の名前を変えたときは、どの名前にも合うよう端を「低・高」で示す。
+  const labels = axes.custom
+    ? {
+        ariaLabel: t("customAriaLabel", { y: axes.y, x: axes.x }),
+        yScale: t("customYScaleAriaLabel", { axis: axes.y }),
+        xScale: t("customXScaleAriaLabel", { axis: axes.x }),
+        xLow: t("low"),
+        xHigh: t("high"),
+      }
+    : {
+        ariaLabel: t("ariaLabel"),
+        yScale: t("valueScaleAriaLabel"),
+        xScale: t("feasibilityScaleAriaLabel"),
+        xLow: t("feasibilityLow"),
+        xHigh: t("feasibilityHigh"),
+      };
   const { plane } = getIdeaMapWorldLayout(sizeLevel);
   const axisNameStyle = {
     fontSize: screenSafeFontSize(
@@ -180,7 +206,7 @@ export function IdeaValueFeasibilityMap({
 
   return (
     <section
-      aria-label={t("ariaLabel")}
+      aria-label={labels.ariaLabel}
       className="pointer-events-none absolute z-10 grid select-none"
       data-testid="idea-value-feasibility-map"
       style={{
@@ -194,7 +220,7 @@ export function IdeaValueFeasibilityMap({
     >
       <span className="sr-only">{t("title")}</span>
       <fieldset
-        aria-label={t("valueScaleAriaLabel")}
+        aria-label={labels.yScale}
         className="relative col-start-1 row-start-1 m-0 min-h-0 border-0 p-0 pr-3 text-muted-foreground"
       >
         <span
@@ -216,7 +242,7 @@ export function IdeaValueFeasibilityMap({
           data-testid="idea-value-feasibility-map-y-axis-label"
           style={{ ...axisNameStyle, writingMode: "vertical-rl" }}
         >
-          {t("value")}
+          {axes.y}
         </span>
         <span
           className="absolute bottom-0 left-[calc(50%-6px)] -translate-x-1/2 font-medium"
@@ -239,20 +265,28 @@ export function IdeaValueFeasibilityMap({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] border border-border"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit]"
-          data-testid="idea-value-feasibility-map-plane-grid"
-          style={MAP_GRID_STYLE}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-line-strong"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line-strong"
-        />
+        {settings.background === "grid" ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[inherit]"
+            data-testid="idea-value-feasibility-map-plane-grid"
+            style={MAP_GRID_STYLE}
+          />
+        ) : null}
+        {settings.background === "plain" ? null : (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-line-strong"
+              data-testid="idea-value-feasibility-map-center-line"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line-strong"
+              data-testid="idea-value-feasibility-map-center-line"
+            />
+          </>
+        )}
         {children}
         {overlay ? (
           <div className="pointer-events-none absolute inset-0 z-[2147483647]">
@@ -262,7 +296,7 @@ export function IdeaValueFeasibilityMap({
       </div>
 
       <fieldset
-        aria-label={t("feasibilityScaleAriaLabel")}
+        aria-label={labels.xScale}
         className="relative col-start-2 row-start-2 m-0 min-w-0 border-0 p-0 text-muted-foreground"
       >
         <div
@@ -274,21 +308,21 @@ export function IdeaValueFeasibilityMap({
             className="shrink-0"
             data-testid="idea-value-feasibility-map-x-low-label"
           >
-            {t("feasibilityLow")}
+            {labels.xLow}
           </span>
           <span
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-background px-2 font-bold tracking-wide text-foreground"
             data-testid="idea-value-feasibility-map-x-axis-label"
             style={axisNameStyle}
           >
-            {t("feasibility")}
+            {axes.x}
           </span>
           <AxisStroke axis="x" className="h-4 min-w-0 flex-1" />
           <span
             className="shrink-0"
             data-testid="idea-value-feasibility-map-x-high-label"
           >
-            {t("feasibilityHigh")}
+            {labels.xHigh}
           </span>
         </div>
       </fieldset>

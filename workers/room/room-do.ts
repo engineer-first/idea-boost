@@ -138,6 +138,10 @@ import {
   ideaMapHandlers,
   isIdeaMapVisiblePhase,
 } from "./idea-map";
+import {
+  getIdeaMapSettings,
+  ideaMapSettingsHandlers,
+} from "./idea-map-settings";
 import { memberRemovalHandlers } from "./member-removal";
 import {
   findMember,
@@ -217,6 +221,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...roomNameHandlers,
   ...entryLockHandlers,
   ...stepMinutesHandlers,
+  ...ideaMapSettingsHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -247,6 +252,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:rename":
     case "room:entry-lock":
     case "room:step-minutes":
+    case "room:idea-map-settings":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2243,6 +2249,7 @@ export class RoomDO extends DurableObject {
       roomName: getRoomName(this.sql),
       entryLocked: isEntryLocked(this.sql),
       stepMinutes: getStepMinutes(this.sql),
+      ideaMapSettings: getIdeaMapSettings(this.sql),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

@@ -20,6 +20,7 @@ import {
 } from "react";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
+import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPhaseStep,
@@ -263,6 +264,8 @@ export type RoomBoardViewProps = {
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
   stepMinutes?: StepMinutesMap;
+  // 開始待ちで決めた2軸マップの軸の名前と背景の型。
+  ideaMapSettings?: IdeaMapSettings;
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
@@ -416,6 +419,7 @@ export function RoomBoardView({
   timerServerOffsetMs,
   timerUpdateVersion = 0,
   stepMinutes,
+  ideaMapSettings,
   memberRemoval,
   displayName,
   roomName,
@@ -1319,6 +1323,7 @@ export function RoomBoardView({
         }
         disabled={isDisconnected || boardInteractionBlocked}
         footer={restartWritingControl}
+        settings={ideaMapSettings}
       />
     ) : null;
   // スマホ縦の投票では、下半分を使うシールの置き場の代わりに、候補の付箋を 1 枚ずつカードで読み、
@@ -3004,6 +3009,7 @@ export function RoomBoardView({
           </p>
         ) : null}
         <RoomBoardCanvas
+          ideaMapSettings={ideaMapSettings}
           isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
           reactionControls={
             canSendSharingReaction(phase) ? reactionControls : undefined
