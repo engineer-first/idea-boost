@@ -153,6 +153,8 @@ export function VoteSwipeDeck({
     if (disabled || event.button !== 0) return;
     if (dragRef.current && dragRef.current.pointerId !== event.pointerId)
       return;
+    // カードに触れたら、重ねていた初めての案内は閉じる（案内に閉じるボタンは置かない）。
+    hint.dismiss();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -249,15 +251,6 @@ export function VoteSwipeDeck({
                 subjective: labels.subjective,
               })}
             </p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="pointer-events-auto h-8 self-end"
-              onClick={hint.dismiss}
-            >
-              {t("hintDismiss")}
-            </Button>
           </div>
         ) : null}
         <button

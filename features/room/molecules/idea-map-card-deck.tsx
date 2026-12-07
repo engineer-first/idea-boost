@@ -153,6 +153,8 @@ export function IdeaMapCardDeck({
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (disabled || event.button !== 0 || dragRef.current) return;
+    // カードに触れたら、重ねていた初めての案内は閉じる（案内に閉じるボタンは置かない）。
+    hint.dismiss();
     const start = startPoint();
     if (!start) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -263,15 +265,6 @@ export function IdeaMapCardDeck({
             className="pointer-events-none absolute inset-y-0 left-1/2 z-10 flex [@media(max-height:560px)]:hidden w-[min(18rem,100%)] -translate-x-1/2 flex-col justify-center gap-1 rounded-note bg-muted/95 px-3 py-2 text-sm"
           >
             <p>{t("hint")}</p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="pointer-events-auto h-8 self-end"
-              onClick={hint.dismiss}
-            >
-              {t("hintDismiss")}
-            </Button>
           </div>
         ) : null}
         <button

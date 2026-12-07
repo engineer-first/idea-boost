@@ -2,7 +2,7 @@
 
 import { ChevronUp } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useId, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,7 +54,9 @@ export function PullToAdvance({
   const suppressClickRef = useRef(false);
   const handleRef = useRef<HTMLButtonElement>(null);
   const hint = useGestureHint("pull-advance", !disabled);
-  const ready = lift >= PULL_ADVANCE_DISTANCE;
+  const waitingId = useId();
+  // 引いている途中で進めなくなったら（ほかの人が進めたなど）、離すと進むとは見せない。
+  const ready = !disabled && lift >= PULL_ADVANCE_DISTANCE;
 
   // iPhone の Safari は Web から振動できないため、つまみを小さく揺らして知らせる。
   const nudge = () => {
@@ -80,6 +82,10 @@ export function PullToAdvance({
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (disabled || event.button !== 0) return;
+    // 大きく引いた後は click が来ないことがあるので、押し始めるたびに前の抑止を外す。
+    suppressClickRef.current = false;
+    // つまみに触れたら、初めての案内は役目を終えたとして閉じる。
+    hint.dismiss();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -136,6 +142,7 @@ export function PullToAdvance({
         type="button"
         aria-label={t("name", { next: nextLabel })}
         aria-disabled={disabled || undefined}
+        aria-describedby={label ? waitingId : undefined}
         data-emphasized={(!disabled && emphasized) || undefined}
         data-ready={ready || undefined}
         className="pointer-events-auto flex h-14 w-full [@media(max-height:560px)]:h-10 max-w-[26rem] touch-none flex-col items-center justify-center gap-0.5 rounded-t-2xl border border-b-0 border-border bg-background text-sm font-bold text-foreground shadow-tool outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:text-muted-foreground data-emphasized:border-primary data-emphasized:text-primary data-ready:bg-primary data-ready:text-primary-foreground"
@@ -149,7 +156,7 @@ export function PullToAdvance({
         {/* 初めての 1 回だけ、矢印の代わりに指の動きの短い案内を出す。重ねて出さず、つまみの高さも変えない。 */}
         {hint.visible ? (
           <span
-            role="note"
+            aria-hidden="true"
             className="text-xs font-normal text-muted-foreground [@media(max-height:560px)]:hidden"
           >
             {t("hint")}
@@ -160,7 +167,7 @@ export function PullToAdvance({
             className="size-5 [@media(max-height:560px)]:hidden"
           />
         )}
-        <span aria-hidden="true">
+        <span id={waitingId} aria-hidden="true">
           {label ??
             (ready
               ? t("release", { next: nextLabel })
