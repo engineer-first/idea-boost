@@ -2,6 +2,7 @@
 
 import { ExternalLink, GitMerge, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ToggleGroup } from "radix-ui";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { GraphCardKind } from "@/contracts/outcome-graph";
@@ -56,7 +57,7 @@ export function GraphComposer({
     <section
       aria-labelledby={headingId}
       className={cn(
-        "space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-tool",
+        "space-y-3 rounded-xl bg-card p-4 text-card-foreground shadow-tool",
         className,
       )}
     >
@@ -85,6 +86,11 @@ export function GraphComposer({
       {merging ? (
         <p className="text-sm text-muted-foreground">{t("mergeHint")}</p>
       ) : null}
+      {error ? (
+        <p role="alert" className="text-sm text-danger-text">
+          {error}
+        </p>
+      ) : null}
       {mode.kind === "compose" ? (
         <form
           className="space-y-3"
@@ -93,30 +99,28 @@ export function GraphComposer({
             void submit();
           }}
         >
-          <div
-            role="radiogroup"
+          <ToggleGroup.Root
+            type="single"
+            value={kind}
+            onValueChange={(value) => {
+              if (value === "prompt" || value === "note") setKind(value);
+            }}
             aria-label={t("kind")}
             className="inline-flex rounded-lg bg-secondary p-1"
           >
             {(["prompt", "note"] as const).map((option) => (
-              // biome-ignore lint/a11y/useSemanticElements: 見た目を切り替えの帯にそろえるため、ボタンに radio の役割を持たせる。
-              <button
+              <ToggleGroup.Item
                 key={option}
-                type="button"
-                role="radio"
-                aria-checked={kind === option}
-                onClick={() => setKind(option)}
+                value={option}
                 className={cn(
-                  "min-h-9 rounded-md px-3 text-sm",
-                  kind === option
-                    ? "bg-card font-semibold shadow-tool"
-                    : "text-muted-foreground",
+                  "min-h-9 rounded-md px-3 text-sm text-muted-foreground",
+                  "data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground",
                 )}
               >
                 {t(`kinds.${option}`)}
-              </button>
+              </ToggleGroup.Item>
             ))}
-          </div>
+          </ToggleGroup.Root>
           <label htmlFor={fieldId} className="sr-only">
             {t(`field.${kind}`)}
           </label>
@@ -136,11 +140,6 @@ export function GraphComposer({
             className="w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-base leading-7"
           />
           <div className="flex items-center justify-end gap-3">
-            {error ? (
-              <p role="alert" className="mr-auto text-sm text-danger-text">
-                {error}
-              </p>
-            ) : null}
             <Button type="submit" disabled={!ready} className="min-h-11">
               {t("place")}
             </Button>

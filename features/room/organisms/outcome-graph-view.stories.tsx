@@ -117,6 +117,15 @@ export const Empty: Story = {
 };
 /** タブレット幅：キャンバスと PRD をタブで切り替える。 */
 export const Narrow: Story = { args: { wide: false } };
+/** タブレット幅で PRD のタブを開いたところ。 */
+export const NarrowPrd: Story = {
+  args: { wide: false },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("tab", { name: "PRD" }),
+    );
+  },
+};
 /** スマホ縦：キャンバスの代わりに一覧にし、下に操作を置く。 */
 export const Phone: Story = {
   args: { wide: false, phone: true },
