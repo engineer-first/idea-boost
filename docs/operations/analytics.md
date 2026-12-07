@@ -54,6 +54,35 @@
 
 Do Not Track を有効にしているブラウザからは送らない。匿名の識別子は cookie ではなく localStorage に置く。実装は `lib/analytics/`、送る直前の整形は `sanitizeAnalyticsProperties`。
 
+## 運営チームのアクセスを除く
+
+流入の数字（1 日 5〜10 人ほど）に運営チームのメンバー自身のアクセスが混ざらないよう、メンバーの端末に印を付ける。
+
+- メンバーは、使うブラウザごとに 1 回だけ <https://ideaboost.dev/team-device> を開く。外すときは <https://ideaboost.dev/team-device?off=1> を開く。どこからもリンクせず、検索にも出さない（noindex）。合言葉は無い。印は数字を分けるためだけのもので、権限は何も変わらない。
+- 開くと、その端末の PostHog に `is_team` を付ける（`lib/analytics/team-device.ts`）。以後のすべてのイベントに super property（`posthog.register`、localStorage に保存）で `is_team: true` が付き、person にも `$set` で `is_team: true` を付ける。外すと super property を消し、person を `is_team: false` にする。
+- 新しいイベントは足さない。person を作るのは印を付けた端末だけで、ほかの訪問者は今までどおり person の無い匿名のまま（`person_profiles: "identified_only"`）。計測しないビルドや Do Not Track の端末では何もしない。
+- ブラウザのデータを消すと印も消えるので、もう一度開く。印を付ける前のアクセスも、同じ端末（同じ匿名の識別子）のものなら下の形で除ける。
+- 管理画面の「内部ユーザーを除く」フィルター（test account filters）は別に bot が設定する。
+
+除外の確かめ方（HogQL）。このプロジェクトは person on events が有効で、`person.properties` は**イベントを受け取った時点**の値になる。印を付ける前のイベントには付いていないため、今の person の値を引く `person_distinct_ids` で、その人の匿名の識別子ごと除く。
+
+```sql
+-- 直近 7 日の画面閲覧と訪問者数（運営チームの端末を除く）
+SELECT count() AS pageviews, count(DISTINCT distinct_id) AS visitors
+FROM events
+WHERE event = '$pageview'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  -- 印を付けた後のイベント（super property）
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  -- 印を付ける前も含め、今 is_team が true の人のイベント
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+```
+
+2026-12-07 に本番のプロジェクトで実行し、文法が通ることと、印がまだ無い状態では件数が条件なしと同じ（273 件・83 人）になることを確かめた。
+
 ## UTM の付け方
 
 施策ごとに `utm_source`（例：`youtube`・`x`・`note`・`hackathon`）と `utm_campaign`（例：`kobe-student-hack-2027`）を LP の URL に付ける。決まりは #1043 で決める。
