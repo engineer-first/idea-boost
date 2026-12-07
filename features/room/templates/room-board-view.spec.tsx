@@ -7137,7 +7137,9 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     );
     const sticker = screen
       .getByTestId("note-card")
-      .querySelector<HTMLElement>('[data-vote-sticker-id="own-sticker"] button');
+      .querySelector<HTMLElement>(
+        '[data-vote-sticker-id="own-sticker"] button',
+      );
     if (!sticker) throw new Error("自分のシールがありません");
     fireEvent.pointerDown(sticker, {
       pointerId: 12,
