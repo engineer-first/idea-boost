@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { type Box, boxOf } from "./geometry";
 import { includeMobile } from "./viewports";
 
 // スマホ縦の 2 軸マップ（E1）。付箋を選んでからマップの置きたい所をタップすると、
@@ -21,8 +22,6 @@ afterEach(async () => {
   await page?.context().close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-
 async function open(width: number, height: number, story: string) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -40,10 +39,8 @@ async function open(width: number, height: number, story: string) {
   await page.keyboard.press("Escape");
 }
 
-async function box(testId: string): Promise<Box> {
-  const found = await page.getByTestId(testId).boundingBox();
-  if (!found) throw new Error(`${testId} の位置が取れません`);
-  return found;
+function box(testId: string): Promise<Box> {
+  return boxOf(page.getByTestId(testId));
 }
 
 // マップのうち、上の案内と下のシートに隠れずに見えている範囲。

@@ -3,7 +3,7 @@ import { readAccessControls } from "@/contracts/access-controls";
 import {
   getSiteOperator,
   SITE_ORIGIN,
-  serializeStructuredData,
+  StructuredDataScript,
 } from "@/features/landing";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { SECURITY_FAQ } from "./security-content";
@@ -46,14 +46,7 @@ export default function SecurityPage() {
   });
   return (
     <>
-      <script
-        type="application/ld+json"
-        // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
-        dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(structuredData),
-        }}
-      />
+      <StructuredDataScript data={structuredData} />
       <SecurityView
         operator={getSiteOperator()}
         environment={{

@@ -8,6 +8,7 @@ import {
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   type TestUser,
@@ -55,14 +56,6 @@ function nextFace(avatarId: MemberAvatarId): MemberAvatarId {
   return MEMBER_AVATAR_IDS[
     (MEMBER_AVATAR_IDS.indexOf(avatarId) + 1) % MEMBER_AVATAR_IDS.length
   ];
-}
-
-async function responseFor(socket: RoomSocket, type: string) {
-  for (let i = 0; i < 100; i++) {
-    const message = await socket.next();
-    if (message.type === type || message.type === "error") return message;
-  }
-  throw new Error("顔アイコンの応答がありませんでした。");
 }
 
 describe("ルーム単位の顔アイコン", () => {
@@ -160,7 +153,7 @@ describe("ルーム単位の顔アイコン", () => {
     const before = await stub.listMembers();
     const oldSelf = before.find((m) => m.userId === owner.sub);
     change(a);
-    expect(await responseFor(a, "member:avatar-updated")).toMatchObject({
+    expect(await nextOfType(a, "member:avatar-updated", 100)).toMatchObject({
       type: "member:avatar-updated",
       member: {
         userId: owner.sub,
@@ -184,7 +177,7 @@ describe("ルーム単位の顔アイコン", () => {
     await stub.leave(peer.sub);
     for (let i = 0; i < 10; i++) {
       change(a);
-      await responseFor(a, "member:avatar-updated");
+      await nextOfType(a, "member:avatar-updated", 100);
     }
     expect((await stub.listMembers())[0].avatarId).not.toBe(original?.avatarId);
     await joinRoomAs(peer, inviteCode);
@@ -269,7 +262,7 @@ it("退出者を含め20種類を確保済みでも、在籍者は変更でき�
   const before = await stub.listMembers();
   const oldSelf = before.find((m) => m.userId === owner.sub);
   const operationId = change(a);
-  expect(await responseFor(a, "member:avatar-updated")).toMatchObject({
+  expect(await nextOfType(a, "member:avatar-updated", 100)).toMatchObject({
     type: "member:avatar-updated",
     operationId,
     member: {

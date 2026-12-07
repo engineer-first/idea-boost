@@ -40,7 +40,7 @@ async function visibleBox(locator: Locator) {
   return box && box.width > 0 && box.height > 0 ? box : null;
 }
 
-function overlaps(
+function overlapsBeyondOnePixel(
   a: { x: number; y: number; width: number; height: number },
   b: { x: number; y: number; width: number; height: number },
 ) {
@@ -100,15 +100,21 @@ it.each(
         for (const id of neighbors) {
           const other = await visibleBox(page.locator(id));
           if (!other) continue;
-          expect(overlaps(tools, other), `${story} ${id}`).toBe(false);
-          expect(overlaps(zoom, other), `${story} ${id}`).toBe(false);
+          expect(overlapsBeyondOnePixel(tools, other), `${story} ${id}`).toBe(
+            false,
+          );
+          expect(overlapsBeyondOnePixel(zoom, other), `${story} ${id}`).toBe(
+            false,
+          );
         }
         // 下部中央の操作（AI でグループ分け・戻る操作・投票）はヒントくんと重ならない。
         const character = await visibleBox(page.getByTestId("board-character"));
         for (const id of bottomCenter) {
           const hud = await visibleBox(page.locator(id));
           if (!hud || !character) continue;
-          expect(overlaps(hud, character), `${story} ${id}`).toBe(false);
+          expect(overlapsBeyondOnePixel(hud, character), `${story} ${id}`).toBe(
+            false,
+          );
         }
         await page.screenshot({
           path: `${output}/canvas-tool-column-${story.split("--")[1]}-${width}.png`,
@@ -138,7 +144,7 @@ it.each(sizes([1280, 800], [1024, 768], [768, 1024], [640, 900]))(
       );
       expect(hint).not.toBeNull();
       expect(hud).not.toBeNull();
-      if (hint && hud) expect(overlaps(hint, hud)).toBe(false);
+      if (hint && hud) expect(overlapsBeyondOnePixel(hint, hud)).toBe(false);
     } finally {
       await browser.close();
     }

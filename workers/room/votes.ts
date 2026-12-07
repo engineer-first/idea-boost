@@ -111,13 +111,13 @@ export function findVoteSticker(
   stickerId: string,
 ): VoteStickerRow | null {
   const rows = sql
-    .exec(
+    .exec<VoteStickerRow>(
       `SELECT id, note_id, user_id, kind, x, y, created_at
        FROM note_vote_stickers WHERE id = ?1`,
       stickerId,
     )
     .toArray();
-  return rows.length === 0 ? null : (rows[0] as unknown as VoteStickerRow);
+  return rows[0] ?? null;
 }
 
 export function hasReachedVoteLimit(

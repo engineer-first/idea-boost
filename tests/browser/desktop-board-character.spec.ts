@@ -8,6 +8,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { type Box, boxOf, overlaps } from "./geometry";
 import { sizes } from "./viewports";
 
 // 広い画面で先生の吹き出しが右上の操作（「次のステップへ」など）を隠さないこと（#1310）。
@@ -29,21 +30,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-async function box(testId: string): Promise<Box> {
-  const target = page.getByTestId(testId).first();
-  await target.waitFor();
-  const value = await target.boundingBox();
-  expect(value, testId).not.toBeNull();
-  return value as Box;
-}
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
+function box(testId: string): Promise<Box> {
+  return boxOf(page.getByTestId(testId).first());
 }
 
 // 共有一巡後（1-2）と、上部の操作が増える 2-2・3-2・3-3。

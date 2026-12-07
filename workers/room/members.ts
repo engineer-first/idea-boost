@@ -21,12 +21,12 @@ export function findMember(
   sql: SqlStorage,
   userId: string,
 ): ProtocolMember | null {
-  const row = sql
-    .exec(
+  const row: MemberRow | undefined = sql
+    .exec<MemberRow>(
       "SELECT m.user_id, m.name, m.color, a.avatar_id FROM members m LEFT JOIN member_avatar_assignments a ON a.user_id=m.user_id WHERE m.user_id = ?1",
       userId,
     )
-    .toArray()[0] as unknown as MemberRow | undefined;
+    .toArray()[0];
   return row
     ? {
         userId: row.user_id,
@@ -129,12 +129,11 @@ export function removeMember(sql: SqlStorage, userId: string): void {
 // メンバー一覧を参加順（joined_at 昇順）で返す。snapshot 構築に使う。
 export function listMembers(sql: SqlStorage): ProtocolMember[] {
   const rows = sql
-    .exec(
+    .exec<MemberRow>(
       "SELECT m.user_id, m.name, m.color, a.avatar_id FROM members m LEFT JOIN member_avatar_assignments a ON a.user_id=m.user_id ORDER BY m.joined_at, m.user_id",
     )
     .toArray();
-  return rows.map((row) => {
-    const member = row as unknown as MemberRow;
+  return rows.map((member) => {
     return {
       userId: member.user_id,
       name: member.name,

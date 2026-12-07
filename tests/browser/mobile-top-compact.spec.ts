@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { type Box, boxOf, overlaps } from "./geometry";
 import { includeMobile } from "./viewports";
 
 // スマホ縦の上段（A1 の残り）。上の操作を 1 行に収め、先生の吹き出しと「進め方」は
@@ -20,17 +21,6 @@ afterEach(async () => {
   await page?.context().close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
-
 async function open(width: number, height: number, story: string) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -48,10 +38,8 @@ async function open(width: number, height: number, story: string) {
   await page.keyboard.press("Escape");
 }
 
-async function box(testId: string): Promise<Box> {
-  const found = await page.getByTestId(testId).first().boundingBox();
-  if (!found) throw new Error(`${testId} の位置が取れません`);
-  return found;
+function box(testId: string): Promise<Box> {
+  return boxOf(page.getByTestId(testId).first());
 }
 
 describe.skipIf(!includeMobile).each([

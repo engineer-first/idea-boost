@@ -4,13 +4,13 @@ import {
   type RoomPhase,
   VOTING_STEP_BY_PHASE,
 } from "../../contracts/phase";
-import type { ServerMessage } from "../../contracts/room-protocol";
 import {
   arrangeSharingComplete,
   connectRoomAs,
   createRoomAs,
   endTimerForTest,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   startTimerForTest,
@@ -82,7 +82,7 @@ async function startTimer(
       durationMs: 60000,
     });
     for (const socket of [room.a, room.b]) {
-      expect(await until(socket, "sharing:updated")).toMatchObject({
+      expect(await nextOfType(socket, "sharing:updated")).toMatchObject({
         type: "sharing:updated",
         timer: { status: "idle" },
       });
@@ -95,7 +95,7 @@ async function startTimer(
       await instance.alarm();
     });
     for (const socket of [room.a, room.b]) {
-      expect(await until(socket, "sharing:updated")).toMatchObject({
+      expect(await nextOfType(socket, "sharing:updated")).toMatchObject({
         type: "sharing:updated",
         timer: { status: "running" },
       });
@@ -103,24 +103,12 @@ async function startTimer(
   } else {
     send(room.a, { type: "timer:start", durationMs: 60000 });
     for (const socket of [room.a, room.b]) {
-      expect(await until(socket, "timer:updated")).toMatchObject({
+      expect(await nextOfType(socket, "timer:updated")).toMatchObject({
         type: "timer:updated",
         timer: { status: "running" },
       });
     }
   }
-}
-
-async function until(
-  socket: RoomSocket,
-  type: ServerMessage["type"],
-): Promise<ServerMessage> {
-  for (let i = 0; i < 20; i++) {
-    const message = await socket.next();
-
-    if (message.type === "error" || message.type === type) return message;
-  }
-  throw new Error("応答が見つかりません");
 }
 
 function send(socket: RoomSocket, message: object) {
@@ -143,7 +131,7 @@ for (const phase of [1, 2, 3] as const) {
         await startTimer(room);
         send(room.b, transition("phase:restart-writing", current));
         for (const socket of [room.a, room.b]) {
-          expect(await until(socket, "phase:updated")).toMatchObject({
+          expect(await nextOfType(socket, "phase:updated")).toMatchObject({
             type: "phase:updated",
             phase: { kind: "step", phase, step: 1 },
             isAdditionalWriting: true,
@@ -215,7 +203,7 @@ for (const phase of [1, 2, 3] as const) {
         ),
       ).toBe(8);
       send(room.b, transition("phase:revote", current));
-      expect(await until(room.a, "snapshot")).toMatchObject({
+      expect(await nextOfType(room.a, "snapshot")).toMatchObject({
         type: "snapshot",
         completedVoterIds: [],
         notes: expect.arrayContaining([
@@ -226,7 +214,7 @@ for (const phase of [1, 2, 3] as const) {
           }),
         ]),
       });
-      expect(await until(room.a, "phase:updated")).toMatchObject({
+      expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
         phase: { kind: "step", phase, step: VOTING_STEP_BY_PHASE[phase] },
       });
       expect(
@@ -238,12 +226,13 @@ for (const phase of [1, 2, 3] as const) {
               .one().count,
         ),
       ).toBe(0);
+      await startTimerForTest(room.roomId);
       send(room.a, {
         type: "note:vote",
         noteId: candidateId,
         kind: "subjective",
       });
-      await until(room.a, "note:updated");
+      await nextOfType(room.a, "note:updated");
       const reconnect = await connectRoomAs(member, room.roomId);
       const snap = await reconnect.next();
       expect(
@@ -276,17 +265,17 @@ for (const phase of [1, 2, 3] as const) {
         type: "note:updated",
         note: { excluded: true, x: 55, y: 60 },
       });
-      await until(room.a, "note:updated");
+      await nextOfType(room.a, "note:updated");
       send(room.a, { type: "note:decide", noteId: candidateId });
-      await until(room.a, "decision:updated");
-      await until(room.b, "decision:updated");
+      await nextOfType(room.a, "decision:updated");
+      await nextOfType(room.b, "decision:updated");
       // 非作者の参加者でも共有付箋は動かせるが、未共有の付箋は動かせない。
       send(room.b, { type: "note:move", noteId: draftId, x: 80, y: 90 });
       expect(await room.b.next()).toMatchObject({ type: "error" });
       for (const noteId of [candidateId, excludedId]) {
         send(room.b, { type: "note:move", noteId, x: 80, y: 90 });
         for (const socket of [room.a, room.b]) {
-          expect(await until(socket, "note:updated")).toMatchObject({
+          expect(await nextOfType(socket, "note:updated")).toMatchObject({
             note: { id: noteId, x: 80, y: 90 },
           });
         }
@@ -342,13 +331,13 @@ for (const phase of [1, 2, 3] as const) {
           );
       });
       send(room.a, { type: "note:decide", noteId: candidateId });
-      expect(await until(room.a, "decision:updated")).toMatchObject({
+      expect(await nextOfType(room.a, "decision:updated")).toMatchObject({
         decision: { noteId: candidateId },
       });
-      await until(room.b, "decision:updated");
+      await nextOfType(room.b, "decision:updated");
       send(room.b, { type: "decision:clear", noteId: candidateId });
       for (const socket of [room.a, room.b]) {
-        expect(await until(socket, "decision:updated")).toMatchObject({
+        expect(await nextOfType(socket, "decision:updated")).toMatchObject({
           type: "decision:updated",
           decision: null,
         });
@@ -381,8 +370,7 @@ for (const phase of [1, 2, 3] as const) {
       reconnect.close();
       if (phase < 3) {
         send(room.a, transition("phase:next", current));
-        expect(await until(room.a, "phase:updated")).toMatchObject({
-          type: "error",
+        expect(await nextOfType(room.a, "error")).toMatchObject({
           code: "forbidden",
         });
       } else {
@@ -393,13 +381,13 @@ for (const phase of [1, 2, 3] as const) {
         });
       }
       send(room.a, { type: "note:restore", noteId: excludedId });
-      await until(room.a, "note:updated");
-      await until(room.b, "note:updated");
+      await nextOfType(room.a, "note:updated");
+      await nextOfType(room.b, "note:updated");
       send(room.a, { type: "note:decide", noteId: excludedId });
-      expect(await until(room.a, "decision:updated")).toMatchObject({
+      expect(await nextOfType(room.a, "decision:updated")).toMatchObject({
         decision: { noteId: excludedId },
       });
-      expect(await until(room.b, "decision:updated")).toMatchObject({
+      expect(await nextOfType(room.b, "decision:updated")).toMatchObject({
         decision: { noteId: excludedId },
       });
       // 古いタブから届く前の決定の取消で、新しく採用した候補を消さない。
@@ -433,7 +421,7 @@ for (const phase of [1, 2, 3] as const) {
       send(room.a, transition("phase:next", current));
       if (current.kind === "step" && current.step === 2) {
         for (const socket of [room.a, room.b])
-          expect(await until(socket, "phase:updated")).toMatchObject({
+          expect(await nextOfType(socket, "phase:updated")).toMatchObject({
             phase: { kind: "step", phase, step: VOTING_STEP_BY_PHASE[phase] },
           });
       } else
@@ -454,12 +442,12 @@ for (const phase of [1, 2, 3] as const) {
         },
       );
       send(room.a, transition("phase:revote", result, resultRevision));
-      expect(await until(room.a, "error")).toMatchObject({
+      expect(await nextOfType(room.a, "error")).toMatchObject({
         type: "error",
         code: "forbidden",
       });
       send(room.a, transition("phase:restart-writing", result, resultRevision));
-      expect(await until(room.a, "error")).toMatchObject({
+      expect(await nextOfType(room.a, "error")).toMatchObject({
         type: "error",
         code: "forbidden",
       });
@@ -473,7 +461,7 @@ it("重複・競合の前進とABA遷移を拒否する", async () => {
   const room = await setup(current);
   await arrangeSharingComplete(room.roomId);
   send(room.a, transition("phase:next", current));
-  expect(await until(room.a, "phase:updated")).toMatchObject({
+  expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
     phase: { kind: "step", phase: 1, step: 3 },
   });
   send(room.a, transition("phase:next", current));
@@ -485,14 +473,14 @@ it("重複・競合の前進とABA遷移を拒否する", async () => {
     room.a,
     transition("phase:restart-writing", { kind: "step", phase: 1, step: 3 }, 3),
   );
-  expect(await until(room.a, "phase:updated")).toMatchObject({
+  expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
     type: "phase:updated",
   });
   send(
     room.a,
     transition("phase:next", { kind: "step", phase: 1, step: 1 }, 4),
   );
-  expect(await until(room.a, "phase:updated")).toMatchObject({
+  expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
     type: "phase:updated",
   });
   send(room.a, transition("phase:next", current));
@@ -543,7 +531,7 @@ it.each([1, 2, 3] as const)(
     const room = await setup(result);
     await startTimerForTest(room.roomId);
     send(room.a, { type: "note:decide", noteId: candidateId });
-    expect(await until(room.a, "decision:updated")).toMatchObject({
+    expect(await nextOfType(room.a, "decision:updated")).toMatchObject({
       type: "decision:updated",
     });
     if (phase !== 3) {
@@ -560,7 +548,7 @@ it.each([1, 2, 3] as const)(
       ).toBe(1);
       await endTimerForTest(room.roomId);
       send(room.a, transition("phase:next", result));
-      expect(await until(room.a, "phase:updated")).toMatchObject({
+      expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
         type: "phase:updated",
       });
     }
@@ -577,7 +565,7 @@ it.each([1, 2, 3] as const)(
       });
       await endTimerForTest(room.roomId);
       send(room.a, { type: "outcome:publish" });
-      expect(await until(room.a, "outcome:published")).toMatchObject({
+      expect(await nextOfType(room.a, "outcome:published")).toMatchObject({
         type: "outcome:published",
       });
     }
@@ -625,13 +613,13 @@ it.each([1, 2, 3] as const)(
     for (let round = 0; round < 2; round++) {
       const revision = 2 + round * 2;
       send(room.a, transition("phase:revote", result, revision));
-      expect(await until(room.a, "phase:updated")).toMatchObject({
+      expect(await nextOfType(room.a, "phase:updated")).toMatchObject({
         type: "phase:updated",
       });
-      expect(await until(room.b, "phase:updated")).toMatchObject({
+      expect(await nextOfType(room.b, "phase:updated")).toMatchObject({
         type: "phase:updated",
       });
-      expect(await until(secondHost, "phase:updated")).toMatchObject({
+      expect(await nextOfType(secondHost, "phase:updated")).toMatchObject({
         type: "phase:updated",
       });
       // phase:revote はタイマーをリセットするため、投票の振る舞いを検証する前に再開する。
@@ -644,20 +632,20 @@ it.each([1, 2, 3] as const)(
           "objective",
         ]) {
           send(socket, { type: "note:vote", noteId: candidateId, kind });
-          expect(await until(socket, "note:updated")).toMatchObject({
+          expect(await nextOfType(socket, "note:updated")).toMatchObject({
             type: "note:updated",
           });
         }
       }
       // 全員が票を使い切ると、予告を経て結果へ進む（このファイルでは予告の時間を待たない）。
       for (const socket of [room.a, room.b, secondHost])
-        expect(await until(socket, "phase:updated")).toMatchObject({
+        expect(await nextOfType(socket, "phase:updated")).toMatchObject({
           type: "phase:updated",
           phase: result,
           phaseRevision: revision + 2,
         });
       send(secondHost, transition("phase:revote", result, 2));
-      expect(await until(secondHost, "error")).toMatchObject({
+      expect(await nextOfType(secondHost, "error")).toMatchObject({
         type: "error",
         code: "forbidden",
       });
@@ -708,7 +696,7 @@ it.each([
     send(room.a, transition(type, current));
 
     for (const socket of [room.a, room.b]) {
-      expect(await until(socket, "phase:updated")).toEqual({
+      expect(await nextOfType(socket, "phase:updated")).toEqual({
         type: "phase:updated",
         groupRevision: expect.any(Number),
         mapRevision: expect.any(Number),
@@ -737,7 +725,7 @@ it.each([
     await endTimerForTest(room.roomId);
     send(room.a, transition("phase:next", middle, 3));
     for (const socket of [room.a, room.b]) {
-      expect(await until(socket, "phase:updated")).toEqual({
+      expect(await nextOfType(socket, "phase:updated")).toEqual({
         type: "phase:updated",
         groupRevision: expect.any(Number),
         mapRevision: expect.any(Number),
@@ -775,7 +763,7 @@ it.each(["グループ A", "学び合い"])(
       }
       send(room.a, transition("phase:next", current));
       for (const socket of [room.a, room.b]) {
-        expect(await until(socket, "snapshot")).toMatchObject({
+        expect(await nextOfType(socket, "snapshot")).toMatchObject({
           groups: [
             expect.objectContaining({
               name,
@@ -783,7 +771,7 @@ it.each(["グループ A", "学び合い"])(
             }),
           ],
         });
-        expect(await until(socket, "phase:updated")).toMatchObject({
+        expect(await nextOfType(socket, "phase:updated")).toMatchObject({
           phase: { kind: "step", phase: 1, step: 4 },
         });
       }
@@ -817,7 +805,7 @@ it("追加執筆の判定は共有0枚で再入室しても残り、別フェー
     state.storage.sql.exec("DELETE FROM notes"),
   );
   send(room.b, transition("phase:restart-writing", current));
-  expect(await until(room.b, "phase:updated")).toMatchObject({
+  expect(await nextOfType(room.b, "phase:updated")).toMatchObject({
     isAdditionalWriting: true,
   });
   const rejoined = await connectRoomAs(host, room.roomId);
@@ -843,7 +831,7 @@ it("1-3の名前未編集のまとまりも追加執筆と再入室で保持し�
   const current: RoomPhase = { kind: "step", phase: 1, step: 3 };
   const room = await setup(current);
   send(room.b, transition("phase:restart-writing", current));
-  expect(await until(room.b, "phase:updated")).toMatchObject({
+  expect(await nextOfType(room.b, "phase:updated")).toMatchObject({
     isAdditionalWriting: true,
   });
   const rejoined = await connectRoomAs(member, room.roomId);

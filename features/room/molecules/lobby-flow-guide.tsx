@@ -1,6 +1,7 @@
 import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   type SkippableStepKey,
@@ -154,12 +155,8 @@ export function LobbyFlowGuide({
   const flowTitleId = useId();
   const minutesIdPrefix = useId();
   return (
-    <section
+    <ScrollRegion
       aria-label={t("aria")}
-      // 収まらないときは中をスクロールして読む。Safari は Tab で入力欄にしか止まらず、
-      // 欄の無いところまで送れないため、パネル自体も Tab で選べるようにする。
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: スクロールする説明をキーボードでも読めるようにする。
-      tabIndex={0}
       className={className ? `${styles.guide} ${className}` : styles.guide}
       data-testid="lobby-flow-guide"
     >
@@ -339,6 +336,6 @@ export function LobbyFlowGuide({
           ))}
         </ol>
       </div>
-    </section>
+    </ScrollRegion>
   );
 }

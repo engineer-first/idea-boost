@@ -10,6 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { getNoteHeight, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import {
@@ -193,11 +194,9 @@ export function HmwHintCharacter({
                     <p className={styles.cloudCaption}>
                       {t("questionCaption")}
                     </p>
-                    <section
+                    <ScrollRegion
                       ref={questionRef}
                       aria-label={t("questionExample")}
-                      // biome-ignore lint/a11y/noNoninteractiveTabindex: 長い文例のスクロールをキーボードでも操作できるようにする。
-                      tabIndex={0}
                       className={styles.question}
                       // 採用後に作られる付箋と同じ高さで見せ、書き出し後の見た目を先に伝える。
                       style={{
@@ -205,7 +204,7 @@ export function HmwHintCharacter({
                       }}
                     >
                       <p>{question}</p>
-                    </section>
+                    </ScrollRegion>
                     {tooLong ? (
                       <p role="alert" className={styles.error}>
                         {t("tooLong", { max: NOTE_CONTENT_MAX_LENGTH })}

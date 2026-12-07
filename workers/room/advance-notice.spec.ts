@@ -4,7 +4,6 @@ import type { RoomPhase } from "../../contracts/phase";
 import {
   ADVANCE_NOTICE_MS,
   ADVANCE_NOTICE_TIMEOUT_MS,
-  type ServerMessage,
 } from "../../contracts/room-protocol";
 import {
   connectRoomAs,
@@ -12,6 +11,7 @@ import {
   currentPhaseExpectation,
   elapseAdvanceNoticeForTest,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   startTimerForTest,
@@ -54,18 +54,6 @@ async function connectBoth(roomId: string): Promise<[RoomSocket, RoomSocket]> {
   const b = await connectRoomAs(member, roomId, DELIVER);
   await b.next();
   return [a, b];
-}
-
-async function untilType<T extends ServerMessage["type"]>(
-  socket: RoomSocket,
-  type: T,
-): Promise<Extract<ServerMessage, { type: T }>> {
-  for (let i = 0; i < 40; i++) {
-    const message = await socket.next();
-    if (message.type === type)
-      return message as Extract<ServerMessage, { type: T }>;
-  }
-  throw new Error(`応答 ${type} が見つかりません`);
 }
 
 function phaseOf(roomId: string): Promise<RoomPhase> {
@@ -126,7 +114,7 @@ describe("次のステップへ進む前の予告", () => {
     try {
       await sendNext(a, roomId);
       for (const socket of [a, b]) {
-        const message = await untilType(socket, "phase:notice");
+        const message = await nextOfType(socket, "phase:notice");
         expect(message.notice).toMatchObject({
           trigger: "member",
           initiatorUserId: host.sub,
@@ -157,10 +145,10 @@ describe("次のステップへ進む前の予告", () => {
     try {
       const before = await countHistory();
       await sendNext(a, roomId);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       expect(await countHistory()).toBe(before);
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(b, "phase:updated")).phase).toEqual(step(1, 2));
+      expect((await nextOfType(b, "phase:updated")).phase).toEqual(step(1, 2));
       expect(await countHistory()).toBeGreaterThan(before);
       expect(await noticeRows(roomId)).toEqual([]);
     } finally {
@@ -176,8 +164,8 @@ describe("次のステップへ進む前の予告", () => {
     a.ws.addEventListener("message", (event) => raw.push(String(event.data)));
     try {
       await sendNext(a, roomId);
-      const started = await untilType(b, "phase:notice");
-      await untilType(a, "phase:notice");
+      const started = await nextOfType(b, "phase:notice");
+      await nextOfType(a, "phase:notice");
       b.ws.send(
         JSON.stringify({
           type: "phase:hold",
@@ -185,7 +173,7 @@ describe("次のステップへ進む前の予告", () => {
         }),
       );
       for (const socket of [a, b])
-        expect(await untilType(socket, "phase:notice")).toMatchObject({
+        expect(await nextOfType(socket, "phase:notice")).toMatchObject({
           notice: null,
           reason: "held",
         });
@@ -207,15 +195,15 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      const started = await untilType(a, "phase:notice");
+      const started = await nextOfType(a, "phase:notice");
       a.ws.send(
         JSON.stringify({
           type: "phase:hold",
           noticeId: started.notice?.noticeId,
         }),
       );
-      await untilType(b, "phase:notice");
-      expect(await untilType(b, "phase:notice")).toMatchObject({
+      await nextOfType(b, "phase:notice");
+      expect(await nextOfType(b, "phase:notice")).toMatchObject({
         notice: null,
         reason: "withdrawn",
       });
@@ -230,11 +218,11 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       b.ws.send(
         JSON.stringify({ type: "phase:hold", noticeId: crypto.randomUUID() }),
       );
-      expect(await untilType(b, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(b, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toHaveLength(1);
     } finally {
       a.close();
@@ -247,17 +235,17 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      const first = await untilType(b, "phase:notice");
+      const first = await nextOfType(b, "phase:notice");
       const hold = JSON.stringify({
         type: "phase:hold",
         noticeId: first.notice?.noticeId,
       });
       b.ws.send(hold);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       await sendNext(a, roomId);
-      expect((await untilType(b, "phase:notice")).notice).not.toBeNull();
+      expect((await nextOfType(b, "phase:notice")).notice).not.toBeNull();
       b.ws.send(hold);
-      expect(await untilType(b, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(b, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toHaveLength(1);
     } finally {
       a.close();
@@ -270,7 +258,7 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      const started = await untilType(b, "phase:notice");
+      const started = await nextOfType(b, "phase:notice");
       // 接続は残ったまま、在籍だけが無くなった状態。
       await runInRoomDO(roomId, (_room, state) => {
         state.storage.sql.exec(
@@ -284,7 +272,7 @@ describe("次のステップへ進む前の予告", () => {
           noticeId: started.notice?.noticeId,
         }),
       );
-      expect(await untilType(b, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(b, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toHaveLength(1);
     } finally {
       a.close();
@@ -358,9 +346,9 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       await env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId)).leave(host.sub);
-      expect(await untilType(b, "phase:notice")).toMatchObject({
+      expect(await nextOfType(b, "phase:notice")).toMatchObject({
         notice: null,
         reason: "withdrawn",
       });
@@ -393,12 +381,12 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       const [first] = await noticeRows(roomId);
       await sendNext(b, roomId);
       // 2回目が処理された後の状態を、後続の応答（タイマー拒否）で待ち合わせる。
       b.ws.send(JSON.stringify({ type: "timer:pause" }));
-      await untilType(b, "error");
+      await nextOfType(b, "error");
       expect(await noticeRows(roomId)).toEqual([first]);
     } finally {
       a.close();
@@ -412,13 +400,13 @@ describe("次のステップへ進む前の予告", () => {
     try {
       await a.next();
       await sendNext(a, roomId);
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "member",
         initiatorUserId: host.sub,
       });
       expect(await phaseOf(roomId)).toEqual(step(1, 1));
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 2));
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 2));
     } finally {
       a.close();
     }
@@ -429,7 +417,7 @@ describe("次のステップへ進む前の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      const started = await untilType(a, "phase:notice");
+      const started = await nextOfType(a, "phase:notice");
       const c = await connectRoomAs(member, roomId, DELIVER);
       try {
         expect(await c.next()).toMatchObject({
@@ -451,10 +439,10 @@ describe("次のステップへ進む前の予告", () => {
     try {
       // 1-1 → 1-2 へ進めて、戻り先を作る。
       await sendNext(a, roomId);
-      await untilType(a, "phase:notice");
+      await nextOfType(a, "phase:notice");
       await elapseAdvanceNoticeForTest(roomId);
-      await untilType(a, "phase:updated");
-      await untilType(b, "phase:updated");
+      await nextOfType(a, "phase:updated");
+      await nextOfType(b, "phase:updated");
       await runInRoomDO(roomId, (_room, state) => {
         state.storage.sql.exec(
           "INSERT INTO advance_notice(id,notice_id,phase_revision,cause,initiator_user_id,ends_at,duration_ms) VALUES(1,?,(SELECT phase_revision FROM room_state WHERE id=1),'member',?,?,5000)",
@@ -470,7 +458,7 @@ describe("次のステップへ進む前の予告", () => {
         }),
       );
       // 戻した後は snapshot だけを配り直す。予告は含まれない。
-      expect(await untilType(b, "snapshot")).toMatchObject({
+      expect(await nextOfType(b, "snapshot")).toMatchObject({
         phase: step(1, 1),
         advanceNotice: null,
       });
@@ -487,7 +475,7 @@ describe("次のステップへ進む前の予告", () => {
     const roomId = await setup();
     const [a, b] = await connectBoth(roomId);
     await sendNext(a, roomId);
-    await untilType(b, "phase:notice");
+    await nextOfType(b, "phase:notice");
     a.close();
     b.close();
     await expect.poll(() => noticeRows(roomId), { timeout: 3000 }).toEqual([]);
@@ -508,7 +496,7 @@ describe("次のステップへ進む前の予告", () => {
       );
       a.ws.send(JSON.stringify({ type: "timer:pause" }));
       // 先に送った phase:ready がエラーを返していれば、ここで code が一致しない。
-      expect(await untilType(a, "error")).toMatchObject({
+      expect(await nextOfType(a, "error")).toMatchObject({
         message: "この状態ではその操作はできません。",
       });
       expect(
@@ -535,7 +523,7 @@ describe("個人ワークの「次のステップへ」", () => {
       try {
         await sendNext(b, roomId);
         for (const socket of [a, b]) {
-          const message = await untilType(socket, "phase:notice");
+          const message = await nextOfType(socket, "phase:notice");
           expect(message.notice).toMatchObject({
             trigger: "member",
             initiatorUserId: member.sub,
@@ -544,7 +532,7 @@ describe("個人ワークの「次のステップへ」", () => {
         }
         expect(await phaseOf(roomId)).toEqual(step(phase, 1));
         await elapseAdvanceNoticeForTest(roomId);
-        expect((await untilType(a, "phase:updated")).phase).toEqual(
+        expect((await nextOfType(a, "phase:updated")).phase).toEqual(
           step(phase, 2),
         );
       } finally {
@@ -567,13 +555,13 @@ describe("投票がそろった時の予告", () => {
       b.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "votes",
         initiatorUserId: null,
         durationMs: ADVANCE_NOTICE_MS,
       });
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 5));
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 5));
     } finally {
       a.close();
       b.close();
@@ -586,7 +574,7 @@ describe("投票がそろった時の予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
-      expect(await untilType(a, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toEqual([]);
     } finally {
       a.close();
@@ -605,18 +593,18 @@ describe("投票がそろった時の予告", () => {
       b.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      await untilType(a, "phase:notice");
+      await nextOfType(a, "phase:notice");
       b.ws.send(
         JSON.stringify({ type: "note:vote-remove", noteId, kind: "objective" }),
       );
-      expect(await untilType(a, "phase:notice")).toMatchObject({
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
         notice: null,
         reason: "unmet",
       });
       b.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "votes",
       });
     } finally {
@@ -636,14 +624,14 @@ describe("投票がそろった時の予告", () => {
       b.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      const started = await untilType(a, "phase:notice");
+      const started = await nextOfType(a, "phase:notice");
       a.ws.send(
         JSON.stringify({
           type: "phase:hold",
           noticeId: started.notice?.noticeId,
         }),
       );
-      expect(await untilType(a, "phase:notice")).toMatchObject({
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
         notice: null,
         reason: "held",
       });
@@ -655,10 +643,10 @@ describe("投票がそろった時の予告", () => {
       );
       // 2つの投票が処理された後の状態を、後続の応答で待ち合わせる。
       b.ws.send(JSON.stringify({ type: "timer:pause" }));
-      await untilType(b, "error");
+      await nextOfType(b, "error");
       expect(await noticeRows(roomId)).toEqual([]);
       await sendNext(a, roomId);
-      expect((await untilType(b, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(b, "phase:notice")).notice).toMatchObject({
         trigger: "member",
         initiatorUserId: host.sub,
       });
@@ -677,12 +665,12 @@ describe("投票がそろった時の予告", () => {
       a.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "votes",
       });
       expect(await phaseOf(roomId)).toEqual(step(1, 4));
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 5));
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 5));
     } finally {
       a.close();
     }
@@ -737,7 +725,7 @@ describe("時間切れの予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await expireTimer(roomId);
-      const started = await untilType(a, "phase:notice");
+      const started = await nextOfType(a, "phase:notice");
       expect(started.notice).toMatchObject({
         trigger: "timer",
         initiatorUserId: null,
@@ -745,7 +733,7 @@ describe("時間切れの予告", () => {
       });
       expect(await phaseOf(roomId)).toEqual(step(1, 1));
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 2));
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 2));
     } finally {
       a.close();
       b.close();
@@ -759,7 +747,7 @@ describe("時間切れの予告", () => {
       const [a, b] = await connectBoth(roomId);
       try {
         await expireTimer(roomId);
-        const started = await untilType(b, "phase:notice");
+        const started = await nextOfType(b, "phase:notice");
         expect(started.notice).toMatchObject({
           trigger: "timer",
           initiatorUserId: null,
@@ -767,7 +755,7 @@ describe("時間切れの予告", () => {
         });
         expect(await phaseOf(roomId)).toEqual(step(phase, 1));
         await elapseAdvanceNoticeForTest(roomId);
-        expect((await untilType(b, "phase:updated")).phase).toEqual(
+        expect((await nextOfType(b, "phase:updated")).phase).toEqual(
           step(phase, 2),
         );
       } finally {
@@ -782,9 +770,9 @@ describe("時間切れの予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await expireTimer(roomId);
-      await untilType(b, "phase:notice");
+      await nextOfType(b, "phase:notice");
       a.ws.send(JSON.stringify({ type: "timer:extend" }));
-      expect(await untilType(b, "phase:notice")).toMatchObject({
+      expect(await nextOfType(b, "phase:notice")).toMatchObject({
         notice: null,
         reason: "extended",
       });
@@ -806,14 +794,14 @@ describe("時間切れの予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await expireTimer(roomId);
-      const started = await untilType(b, "phase:notice");
+      const started = await nextOfType(b, "phase:notice");
       b.ws.send(
         JSON.stringify({
           type: "phase:hold",
           noticeId: started.notice?.noticeId,
         }),
       );
-      expect(await untilType(b, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(b, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toHaveLength(1);
     } finally {
       a.close();
@@ -826,12 +814,12 @@ describe("時間切れの予告", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       await expireTimer(roomId, true);
-      await untilType(a, "phase:notice");
+      await nextOfType(a, "phase:notice");
       a.ws.send(JSON.stringify({ type: "timer:extend" }));
-      expect(await untilType(a, "error")).toMatchObject({ code: "forbidden" });
+      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toHaveLength(1);
       await elapseAdvanceNoticeForTest(roomId);
-      expect((await untilType(a, "phase:updated")).phase).toEqual(step(1, 2));
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 2));
     } finally {
       a.close();
       b.close();
@@ -844,7 +832,7 @@ describe("時間切れの予告", () => {
     try {
       await a.next();
       await expireTimer(roomId);
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "timer",
       });
       expect(await phaseOf(roomId)).toEqual(step(1, 1));
@@ -866,7 +854,7 @@ describe("時間切れの予告", () => {
       b.ws.send(
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
-      expect((await untilType(a, "phase:notice")).notice).not.toBeNull();
+      expect((await nextOfType(a, "phase:notice")).notice).not.toBeNull();
     } finally {
       a.close();
       b.close();
@@ -880,7 +868,7 @@ describe("時間切れの予告", () => {
     const a = await connectRoomAs(host, roomId, DELIVER);
     try {
       await a.next();
-      expect((await untilType(a, "phase:notice")).notice).toMatchObject({
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
         trigger: "timer",
       });
     } finally {
@@ -926,7 +914,7 @@ describe("最終ステップ（3-5）の成果の公開", () => {
     const [a, b] = await connectBoth(roomId);
     try {
       b.ws.send(JSON.stringify({ type: "outcome:publish" }));
-      expect(await untilType(a, "outcome:published")).toMatchObject({
+      expect(await nextOfType(a, "outcome:published")).toMatchObject({
         published: true,
       });
       expect(await noticeRows(roomId)).toEqual([]);

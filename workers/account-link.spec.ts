@@ -1,6 +1,5 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ServerMessage } from "../contracts/room-protocol";
 import { TOKEN_AUDIENCE } from "../contracts/session";
 import { signToken } from "../lib/session/token";
 import { upsertUserFromAssertion } from "./lib/db";
@@ -10,6 +9,7 @@ import {
   createRoomAs,
   endTimerForTest,
   listMemberIds,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   sessionCookieFor,
@@ -69,17 +69,6 @@ async function link(
 async function conflict(response: Response, reason: string) {
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ ok: false, reason });
-}
-async function receive<T extends ServerMessage["type"]>(
-  socket: RoomSocket,
-  type: T,
-): Promise<Extract<ServerMessage, { type: T }>> {
-  for (;;) {
-    const message = await socket.next();
-    if (message.type === "error") throw new Error(JSON.stringify(message));
-    if (message.type === type)
-      return message as Extract<ServerMessage, { type: T }>;
-  }
 }
 
 describe("ゲスト本人へのGoogle連携", () => {
@@ -250,14 +239,14 @@ describe("ゲスト本人へのGoogle連携", () => {
     const { roomId } = await createRoomAs(user);
     const socket = await connectRoomAs(user, roomId);
     sockets.push(socket);
-    await receive(socket, "snapshot");
+    await nextOfType(socket, "snapshot");
     socket.ws.send(JSON.stringify({ type: "start_phase" }));
-    await receive(socket, "phase:updated");
+    await nextOfType(socket, "phase:updated");
     await startTimerForTest(roomId);
     socket.ws.send(
       JSON.stringify({ type: "note:create", content: "引き継ぐ成果" }),
     );
-    const { note } = await receive(socket, "note:inserted");
+    const { note } = await nextOfType(socket, "note:inserted");
     const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId));
     await stub.setPhase({ kind: "step", phase: 1, step: 2 }, user.sub);
     await arrangeSharingPresenter(roomId, user.sub);
@@ -265,7 +254,7 @@ describe("ゲスト本人へのGoogle連携", () => {
     socket.ws.send(
       JSON.stringify({ type: "note:publish", noteId: note.id, x: 30, y: 40 }),
     );
-    await receive(socket, "note:inserted");
+    await nextOfType(socket, "note:inserted");
     await stub.setPhase({ kind: "step", phase: 1, step: 4 }, user.sub);
     await startTimerForTest(roomId);
     socket.ws.send(
@@ -275,7 +264,7 @@ describe("ゲスト本人へのGoogle連携", () => {
         kind: "subjective",
       }),
     );
-    await receive(socket, "note:updated");
+    await nextOfType(socket, "note:updated");
     const readWork = () =>
       runInRoomDO(roomId, (_room, state) => ({
         notes: state.storage.sql.exec("SELECT * FROM notes").toArray(),
@@ -305,13 +294,13 @@ describe("ゲスト本人へのGoogle連携", () => {
     expect(await listMemberIds(roomId)).toEqual([user.sub]);
     const reconnected = await connectRoomAs(account, roomId);
     sockets.push(reconnected);
-    expect(await receive(reconnected, "snapshot")).toMatchObject({
+    expect(await nextOfType(reconnected, "snapshot")).toMatchObject({
       members: [expect.objectContaining({ userId: user.sub })],
     });
     expect(await readWork()).toEqual(before);
     await endTimerForTest(roomId);
     reconnected.ws.send(JSON.stringify({ type: "timer:extend" }));
-    expect(await receive(reconnected, "timer:updated")).toMatchObject({
+    expect(await nextOfType(reconnected, "timer:updated")).toMatchObject({
       timer: { status: "running", durationMs: 60_000, extensionUsed: true },
     });
     await runInRoomDO(roomId, async (room, state) => {

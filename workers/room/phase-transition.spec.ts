@@ -13,7 +13,7 @@ import {
   endTimerForTest,
   initializeTestRoom,
   joinRoomAs,
-  type RoomSocket,
+  nextOfType,
   runInRoomDO,
   startTimerForTest,
 } from "../test-helpers";
@@ -21,17 +21,6 @@ import { HOST_ID_HEADER, USER_ID_HEADER } from "./room-do";
 
 const hostId = "11111111-1111-4111-8111-111111111111";
 const memberId = "22222222-2222-4222-8222-222222222222";
-
-async function untilType(
-  socket: RoomSocket,
-  type: ServerMessage["type"],
-): Promise<ServerMessage> {
-  for (let i = 0; i < 30; i++) {
-    const message = await socket.next();
-    if (message.type === type) return message;
-  }
-  throw new Error(`応答 ${type} が見つかりません`);
-}
 
 // 以前の画面が自動保存していた「HMWの例」と同じ文章。
 // 自動保存された付箋と、利用者が自分で書いた付箋は見分けられないため、消さずに残す。
@@ -215,18 +204,18 @@ describe("本文保存を待たない進行", () => {
         expectedPhaseRevision: expectation.expectedRevision,
       }),
     );
-    await untilType(memberSocket, "note:content-saved");
-    await untilType(ownerSocket, "note:updated");
+    await nextOfType(memberSocket, "note:content-saved");
+    await nextOfType(ownerSocket, "note:updated");
 
     await endTimerForTest(roomId);
     ownerSocket.ws.send(JSON.stringify({ type: "phase:next", ...expectation }));
     const [ownerSnapshot, memberSnapshot] = await Promise.all([
-      untilType(ownerSocket, "snapshot"),
-      untilType(memberSocket, "snapshot"),
+      nextOfType(ownerSocket, "snapshot"),
+      nextOfType(memberSocket, "snapshot"),
     ]);
     await Promise.all([
-      untilType(ownerSocket, "phase:updated"),
-      untilType(memberSocket, "phase:updated"),
+      nextOfType(ownerSocket, "phase:updated"),
+      nextOfType(memberSocket, "phase:updated"),
     ]);
     expect(ownerSnapshot.type).toBe("snapshot");
     expect(memberSnapshot.type).toBe("snapshot");
@@ -336,7 +325,7 @@ describe("本文保存を待たない進行", () => {
           expectedRevision: before.expectedRevision + 1,
         }),
       );
-      expect(await untilType(ownerSocket, "error")).toMatchObject({
+      expect(await nextOfType(ownerSocket, "error")).toMatchObject({
         code: "forbidden",
       });
       expect(
@@ -353,12 +342,12 @@ describe("本文保存を待たない進行", () => {
       );
 
       const [ownerSnapshot, memberSnapshot] = await Promise.all([
-        untilType(ownerSocket, "snapshot"),
-        untilType(memberSocket, "snapshot"),
+        nextOfType(ownerSocket, "snapshot"),
+        nextOfType(memberSocket, "snapshot"),
       ]);
       await Promise.all([
-        untilType(ownerSocket, "phase:updated"),
-        untilType(memberSocket, "phase:updated"),
+        nextOfType(ownerSocket, "phase:updated"),
+        nextOfType(memberSocket, "phase:updated"),
       ]);
       expect(ownerSnapshot.type).toBe("snapshot");
       expect(memberSnapshot.type).toBe("snapshot");
@@ -419,7 +408,7 @@ describe("本文保存を待たない進行", () => {
             expectedPhaseRevision: current.expectedRevision - 1,
           }),
         );
-        expect(await untilType(memberSocket, "error")).toMatchObject({
+        expect(await nextOfType(memberSocket, "error")).toMatchObject({
           code: "content-conflict",
         });
         memberSocket.ws.send(
@@ -433,7 +422,7 @@ describe("本文保存を待たない進行", () => {
           }),
         );
         expect(
-          await untilType(memberSocket, "note:content-saved"),
+          await nextOfType(memberSocket, "note:content-saved"),
         ).toMatchObject({ contentRevision: 1 });
         // 他人の個人付箋を書き換えたり共有したりできない。
         ownerSocket.ws.send(
@@ -446,7 +435,7 @@ describe("本文保存を待たない進行", () => {
             expectedPhaseRevision: current.expectedRevision,
           }),
         );
-        expect(await untilType(ownerSocket, "error")).toMatchObject({
+        expect(await nextOfType(ownerSocket, "error")).toMatchObject({
           code: "forbidden",
         });
         // 問いの共有→投票に必要な候補だけを追加する。
@@ -468,15 +457,15 @@ describe("本文保存を待たない進行", () => {
             ...(await currentPhaseExpectation(roomId)),
           }),
         );
-        const nextSnapshot = await untilType(ownerSocket, "snapshot");
+        const nextSnapshot = await nextOfType(ownerSocket, "snapshot");
         expect(nextSnapshot).toMatchObject({ phase: buildPhaseStep(3, phase) });
         if (nextSnapshot.type !== "snapshot")
           throw new Error("snapshot missing");
         expect(
           nextSnapshot.notes.some(({ id }) => id === noteIds.ownerEmpty),
         ).toBe(false);
-        await untilType(ownerSocket, "phase:updated");
-        const memberNext = await untilType(memberSocket, "snapshot");
+        await nextOfType(ownerSocket, "phase:updated");
+        const memberNext = await nextOfType(memberSocket, "snapshot");
         expect(memberNext).toMatchObject({
           notes: expect.arrayContaining([
             expect.objectContaining({
@@ -485,7 +474,7 @@ describe("本文保存を待たない進行", () => {
             }),
           ]),
         });
-        await untilType(memberSocket, "phase:updated");
+        await nextOfType(memberSocket, "phase:updated");
         memberSocket.ws.send(
           JSON.stringify({
             type: "note:update-content",
@@ -496,7 +485,7 @@ describe("本文保存を待たない進行", () => {
             expectedPhaseRevision: current.expectedRevision + 1,
           }),
         );
-        expect(await untilType(memberSocket, "error")).toMatchObject({
+        expect(await nextOfType(memberSocket, "error")).toMatchObject({
           code: "forbidden",
         });
         const reconnected = await connectRoomAs(host, roomId);
@@ -554,15 +543,15 @@ describe("本文保存を待たない進行", () => {
         expectedRevision: expectation.expectedRevision + 1,
       }),
     );
-    expect(await untilType(ownerSocket, "error")).toMatchObject({
+    expect(await nextOfType(ownerSocket, "error")).toMatchObject({
       code: "forbidden",
     });
 
     ownerSocket.ws.send(
       JSON.stringify({ type: "phase:restart-writing", ...expectation }),
     );
-    await untilType(ownerSocket, "snapshot");
-    expect(await untilType(ownerSocket, "phase:updated")).toMatchObject({
+    await nextOfType(ownerSocket, "snapshot");
+    expect(await nextOfType(ownerSocket, "phase:updated")).toMatchObject({
       phase: buildPhaseStep(1),
     });
     const remaining = await runInRoomDO(roomId, (_room, state) =>
@@ -634,7 +623,7 @@ describe("整理・評価ステップのタイマー", () => {
           expectedRevision: expectation.expectedRevision + 1,
         }),
       );
-      await untilType(socket, "error");
+      await nextOfType(socket, "error");
       const rejected = await connectRoomAs(host, roomId);
       expect(await rejected.next()).toMatchObject({
         phase: buildPhaseStep(2, phase),
@@ -652,14 +641,14 @@ describe("整理・評価ステップのタイマー", () => {
           ...(await currentPhaseExpectation(roomId)),
         }),
       );
-      const snapshot = await untilType(socket, "snapshot");
+      const snapshot = await nextOfType(socket, "snapshot");
       expect(snapshot).toMatchObject({
         phase: buildPhaseStep(3, phase),
         timer: { status: "idle" },
       });
       socket.ws.send(JSON.stringify({ type: "phase:next", ...expectation }));
-      await untilType(socket, "phase:updated");
-      await untilType(socket, "error");
+      await nextOfType(socket, "phase:updated");
+      await nextOfType(socket, "error");
       const stillRunning = await connectRoomAs(host, roomId);
       expect(await stillRunning.next()).toMatchObject({
         timer: snapshot.type === "snapshot" ? snapshot.timer : undefined,
@@ -676,14 +665,14 @@ describe("整理・評価ステップのタイマー", () => {
           ...(await currentPhaseExpectation(roomId)),
         }),
       );
-      await untilType(reconnected, "phase:updated");
+      await nextOfType(reconnected, "phase:updated");
       reconnected.ws.send(
         JSON.stringify({
           type: "phase:next",
           ...(await currentPhaseExpectation(roomId)),
         }),
       );
-      await untilType(reconnected, "phase:updated");
+      await nextOfType(reconnected, "phase:updated");
       await runInRoomDO(roomId, (_room, state) =>
         state.storage.sql.exec(
           "UPDATE sharing_state SET state_json=json_set(state_json,'$.status','complete','$.currentIndex',NULL) WHERE id=1",
@@ -696,7 +685,7 @@ describe("整理・評価ステップのタイマー", () => {
           ...(await currentPhaseExpectation(roomId)),
         }),
       );
-      const reentered = await untilType(reconnected, "snapshot");
+      const reentered = await nextOfType(reconnected, "snapshot");
       expect(reentered).toMatchObject({
         phase: buildPhaseStep(3, phase),
         timer: { status: "idle" },

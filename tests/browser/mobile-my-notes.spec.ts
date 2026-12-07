@@ -9,6 +9,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { overlaps } from "./geometry";
 import { includeMobile } from "./viewports";
 
 // スマホ縦のマイ付箋（B1）。共有のステップでは、マイ付箋を右の欄ではなく画面下のシートに出し、
@@ -28,17 +29,6 @@ afterAll(async () => {
 afterEach(async () => {
   await page?.context().close();
 });
-
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 
 describe.skipIf(!includeMobile).each([
   [390, 844],

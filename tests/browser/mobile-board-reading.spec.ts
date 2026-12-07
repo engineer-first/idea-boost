@@ -8,6 +8,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { type Box, boxOf, overlaps } from "./geometry";
 import { includeMobile } from "./viewports";
 
 // スマホ縦で招待から入った参加者が、ボードを見るだけで今のステップと残り時間を追えること（#1289）。
@@ -28,21 +29,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-async function box(testId: string): Promise<Box> {
-  const target = page.getByTestId(testId).first();
-  await target.waitFor();
-  const value = await target.boundingBox();
-  expect(value, testId).not.toBeNull();
-  return value as Box;
-}
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
+function box(testId: string): Promise<Box> {
+  return boxOf(page.getByTestId(testId).first());
 }
 
 // 個人作業（各フェーズの Step 1）は入力欄との配置を別の検査で確かめる。
