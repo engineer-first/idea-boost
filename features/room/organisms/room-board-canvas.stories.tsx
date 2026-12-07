@@ -1449,6 +1449,7 @@ function TransactionMovePreview({ args }: { args: RoomBoardCanvasStoryProps }) {
         {...interactions}
         onNotePointerCaptureLost={interactions.onPointerCaptureLost}
         notes={roomNotes.notes}
+        movePreviews={roomNotes.movePreviews}
         selectedNoteId={selectedIds[0] ?? null}
         // 画面と同じく選択中の全付箋を渡し、一緒に動く付箋を遅らせない。
         selectedNoteIds={selectedIds}
