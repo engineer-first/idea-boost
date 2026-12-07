@@ -1,11 +1,15 @@
+/* 置き場所が狭い幅（左下の道具を避けた中くらいの幅）では 2 段に折り返し、はみ出さない。 */
 .bar {
   pointer-events: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   align-items: center;
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--ib-color-line);
-  border-radius: var(--ib-rounded-full);
+  border-radius: var(--ib-rounded-xl);
   background: var(--ib-color-surface);
   box-shadow: var(--elevation-tool);
 }

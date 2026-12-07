@@ -15,6 +15,8 @@ import { strokePath } from "./board-strokes";
 const ERASER_REACH_PX = 10;
 
 export type PenSurfaceProps = {
+  // つながっていない間は描けない（送れずに線が消えるため）。
+  disabled?: boolean;
   camera: CanvasCamera;
   erasing: boolean;
   color: BoardStrokeColor;
@@ -28,6 +30,7 @@ export type PenSurfaceProps = {
 // ペンを選んでいる間だけ盤面に重ね、描く・消す操作を受ける。付箋の選択や盤面の移動には渡さない。
 // 描いている途中の線は画面の座標で手元に描き、描き終えたら盤面の座標にして送る。
 export function PenSurface({
+  disabled = false,
   camera,
   erasing,
   color,
@@ -74,10 +77,16 @@ export function PenSurface({
   return (
     <div
       data-testid="pen-surface"
-      className={`absolute inset-0 z-10 touch-none ${erasing ? "cursor-cell" : "cursor-crosshair"}`}
+      className={`absolute inset-0 z-10 touch-none ${disabled ? "cursor-not-allowed" : erasing ? "cursor-cell" : "cursor-crosshair"}`}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || disabled) return;
         event.stopPropagation();
+        // 2 本目の指が触れたら、描きかけの線を捨てて拡大・移動に任せる。
+        if (drawing.current && drawing.current.pointerId !== event.pointerId) {
+          drawing.current = null;
+          setDraft(null);
+          return;
+        }
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {

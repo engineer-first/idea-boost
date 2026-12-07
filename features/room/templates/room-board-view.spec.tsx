@@ -5204,6 +5204,27 @@ describe("キャンバス入力の統合", () => {
       "true",
     );
   });
+  it("フリーボードでは P でペンになり、Esc で選択に戻る。流れに沿って進めるときは P で変わらない", () => {
+    const notes = buildNotes(1);
+    const interactions = buildInteractions(notes, []);
+    const { rerender, props } = setup({
+      notes,
+      interactions,
+      phase: { kind: "free" },
+      onAddStroke: vi.fn(),
+    });
+    const viewport = screen.getByTestId("board-scroller");
+    fireEvent.keyDown(viewport, { key: "p" });
+    expect(viewport).toHaveAttribute("data-interaction-tool", "pen");
+    fireEvent.keyDown(viewport, { key: "Escape" });
+    expect(viewport).toHaveAttribute("data-interaction-tool", "select");
+    rerender(<TestBoardView {...props} phase={buildPhaseStep(3)} />);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "p" });
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
+  });
   it("手のひらのまま画面がスマホ縦の幅になると、切り替えのボタンが無いので選択として扱う", () => {
     const { viewport, rerender, props } = prepare();
     fireEvent.keyDown(viewport, { key: "h" });

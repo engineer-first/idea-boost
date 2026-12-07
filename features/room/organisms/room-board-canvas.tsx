@@ -378,12 +378,19 @@ export function RoomBoardCanvas({
   const [penColor, setPenColor] = useState<BoardStrokeColor>("black");
   const [penWidth, setPenWidth] = useState<BoardStrokeWidth>(4);
   const [penErasing, setPenErasing] = useState(false);
+  // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
+  const [, setUndoCount] = useState(0);
   const penActive =
     phase.kind === "free" &&
     interactionTool === "pen" &&
     onAddStroke !== undefined;
+  // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
+  const undoingStrokeIds = useRef(new Set<string>());
   const latestOwnStroke = currentUserId
-    ? findLatestStrokeBy(strokes, currentUserId)
+    ? findLatestStrokeBy(
+        strokes.filter((stroke) => !undoingStrokeIds.current.has(stroke.id)),
+        currentUserId,
+      )
     : null;
   const [previewNoteId, setPreviewNoteId] = useState<string | null>(null);
   const writingKey =
@@ -1321,6 +1328,7 @@ export function RoomBoardCanvas({
             </div>
             {penActive ? (
               <PenSurface
+                disabled={isDisconnected}
                 camera={camera}
                 erasing={penErasing}
                 color={penColor}
@@ -1436,7 +1444,10 @@ export function RoomBoardCanvas({
                 onWidthChange={setPenWidth}
                 onErasingChange={setPenErasing}
                 onUndo={() => {
-                  if (latestOwnStroke) onDeleteStroke?.(latestOwnStroke.id);
+                  if (!latestOwnStroke) return;
+                  undoingStrokeIds.current.add(latestOwnStroke.id);
+                  setUndoCount((count) => count + 1);
+                  onDeleteStroke?.(latestOwnStroke.id);
                 }}
               />
             ) : (

@@ -124,8 +124,8 @@ import {
   generateAutoGrouping,
 } from "./auto-grouping";
 import { boardModeHandlers } from "./board-mode";
-import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { getBoardMode } from "./board-mode-store";
+import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   CompletedRoomStorage,

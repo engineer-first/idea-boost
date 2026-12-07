@@ -883,7 +883,10 @@ describe("applyBoardStrokeServerMessage", () => {
     });
     expect(added).toEqual([line]);
     expect(
-      applyBoardStrokeServerMessage(added, { type: "stroke:added", stroke: line }),
+      applyBoardStrokeServerMessage(added, {
+        type: "stroke:added",
+        stroke: line,
+      }),
     ).toBe(added);
     expect(
       applyBoardStrokeServerMessage(added, {

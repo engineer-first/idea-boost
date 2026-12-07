@@ -5049,9 +5049,22 @@ describe("フリーボード", () => {
 
     const surface = screen.getByTestId("pen-surface");
     surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
-    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 150, clientY: 140 });
-    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 200, clientY: 180 });
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 150,
+      clientY: 140,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 180,
+    });
     fireEvent.pointerUp(surface, { pointerId: 1, clientX: 200, clientY: 180 });
     const added = socket.sent
       .map((raw) => JSON.parse(raw))
@@ -5059,5 +5072,70 @@ describe("フリーボード", () => {
     expect(added).toHaveLength(1);
     expect(added[0].stroke).toMatchObject({ color: "black", width: 4 });
     expect(added[0].stroke.points.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("選んだ色で描いて送り、取り消しは自分が最後に描いた線を 1 回だけ消す。つながっていない間は描けない", () => {
+    const mine = {
+      id: "88888888-8888-4888-8888-888888888888",
+      authorId: USER_ID,
+      color: "black" as const,
+      width: 4 as const,
+      points: [0, 0, 50, 50],
+    };
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    act(() =>
+      socket.simulateServerMessage({ type: "stroke:added", stroke: mine }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    fireEvent.click(screen.getByRole("button", { name: "赤" }));
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 180,
+      clientY: 160,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 180, clientY: 160 });
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    expect(
+      sent().filter((message) => message.type === "stroke:add")[0].stroke,
+    ).toMatchObject({ color: "red" });
+
+    const undo = screen.getByRole("button", { name: "自分の線を取り消す" });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(
+      sent().filter((message) => message.type === "stroke:delete"),
+    ).toEqual([{ type: "stroke:delete", strokeId: mine.id }]);
+
+    act(() => socket.simulateUnexpectedClose());
+    fireEvent.pointerDown(screen.getByTestId("pen-surface"), {
+      pointerId: 2,
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(screen.getByTestId("pen-surface"), {
+      pointerId: 2,
+      clientX: 180,
+      clientY: 160,
+    });
+    fireEvent.pointerUp(screen.getByTestId("pen-surface"), {
+      pointerId: 2,
+      clientX: 180,
+      clientY: 160,
+    });
+    expect(
+      sent().filter((message) => message.type === "stroke:add"),
+    ).toHaveLength(1);
   });
 });

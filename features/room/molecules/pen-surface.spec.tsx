@@ -1,15 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BoardStroke } from "@/contracts/board-stroke";
+import { buildStroke } from "@/contracts/board-stroke.fixture";
 import { PenSurface, type PenSurfaceProps } from "./pen-surface";
 
-const line: BoardStroke = {
-  id: "33333333-3333-4333-8333-333333333333",
-  authorId: "11111111-1111-4111-8111-111111111111",
-  color: "black",
-  width: 4,
-  points: [0, 0, 100, 0],
-};
+const line = buildStroke();
 
 function setup(props: Partial<PenSurfaceProps> = {}) {
   const onCommit = vi.fn();

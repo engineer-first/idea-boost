@@ -1773,7 +1773,10 @@ describe("フリーボードのペン", () => {
       }),
     ).toMatchObject({ stroke: { authorId } });
     expect(
-      ServerMessageSchema.parse({ type: "stroke:deleted", strokeId: stroke.id }),
+      ServerMessageSchema.parse({
+        type: "stroke:deleted",
+        strokeId: stroke.id,
+      }),
     ).toMatchObject({ strokeId: stroke.id });
   });
 });

@@ -174,4 +174,15 @@ describe("フリーボードのペン", () => {
     const snapshot = (await again.next()) as { strokes?: unknown };
     expect(snapshot.strokes).toBeUndefined();
   });
+
+  it("同じ線を続けて消しても（取り消しの連打・二人が同時に消す）、2 回目は何もしない", async () => {
+    const { a, b } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(b, "stroke:added");
+    send(a, { type: "stroke:delete", strokeId: line.id });
+    send(b, { type: "stroke:delete", strokeId: line.id });
+    await replyOf(a, "stroke:deleted");
+    await expect(replyOf(b, "error")).rejects.toThrow();
+  });
 });

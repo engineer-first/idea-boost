@@ -32,6 +32,7 @@ export type CanvasZoomControlsProps = {
   interactionTool?: CanvasTool;
   onToolChange?: (tool: CanvasTool) => void;
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
+  // スマホ縦は 1 本指を盤面の移動に使うので道具の切り替えごと出さず、線は見るだけにする。
   showPenTool?: boolean;
   toolDisabled?: boolean;
   zoom: number;

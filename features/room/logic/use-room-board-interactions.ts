@@ -28,10 +28,10 @@ import {
 } from "./idea-value-feasibility-map";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
 import { useCanvasCamera } from "./use-canvas-camera";
+import type { CanvasTool } from "./use-canvas-selection";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
 import { useReleaseWait } from "./use-release-wait";
-import type { CanvasTool } from "./use-canvas-selection";
 
 export type UseRoomBoardInteractionsArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;

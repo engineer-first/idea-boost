@@ -70,13 +70,20 @@ export const boardStrokeHandlers: MessageHandlers<
       ctx.sql
         .exec("SELECT 1 FROM board_strokes WHERE id = ?", message.stroke.id)
         .toArray().length > 0;
+    if (!canDraw(ctx) || exists) {
+      replyForbidden(ctx);
+      return;
+    }
     if (
-      !canDraw(ctx) ||
-      exists ||
       Number(totals.n) >= BOARD_STROKE_LIMIT ||
       Number(totals.points ?? 0) + pointCount > BOARD_STROKE_TOTAL_POINTS
     ) {
-      replyForbidden(ctx);
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message:
+          "板に描ける線がいっぱいです。いらない線を消してから描いてください。",
+      });
       return;
     }
     const { id, color, width, points } = message.stroke;
@@ -96,18 +103,19 @@ export const boardStrokeHandlers: MessageHandlers<
     });
   },
   "stroke:delete": (ctx, message) => {
-    const deleted = canDraw(ctx)
-      ? ctx.sql
-          .exec(
-            "DELETE FROM board_strokes WHERE id = ? RETURNING id",
-            message.strokeId,
-          )
-          .toArray().length > 0
-      : false;
-    if (!deleted) {
+    if (!canDraw(ctx)) {
       replyForbidden(ctx);
       return;
     }
+    // もう消えている線（取り消しの連打・二人が同時に消した）は、何もしない。
+    const deleted =
+      ctx.sql
+        .exec(
+          "DELETE FROM board_strokes WHERE id = ? RETURNING id",
+          message.strokeId,
+        )
+        .toArray().length > 0;
+    if (!deleted) return;
     broadcastToMembers(ctx, {
       type: "stroke:deleted",
       strokeId: message.strokeId,

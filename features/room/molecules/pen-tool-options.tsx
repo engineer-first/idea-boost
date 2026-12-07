@@ -9,6 +9,7 @@ import {
   type BoardStrokeWidth,
 } from "@/contracts/board-stroke";
 import styles from "./pen-tool-options.module.css";
+import { TOOL_ICON_SCALE } from "./tool-icon-scale";
 
 export type PenToolOptionsProps = {
   color: BoardStrokeColor;
@@ -102,7 +103,7 @@ export function PenToolOptions({
         disabled={disabled || !canUndo}
         onClick={onUndo}
       >
-        <Undo2 aria-hidden="true" style={{ scale: 1.25 }} />
+        <Undo2 aria-hidden="true" style={{ scale: TOOL_ICON_SCALE.history }} />
       </button>
     </div>
   );
