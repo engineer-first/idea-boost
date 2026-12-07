@@ -6,6 +6,7 @@
 2. 状態ごとに進める
    - `current`：公開する差分が無い。記録して終わる
    - `running`：表示された run を `gh run watch` で見届け、終わったら status をやり直す。再 dispatch しない
+   - `abandonedRuns` がある：queued のままジョブ 0 件で 2 時間以上たった run（GitHub 側の残骸）。待たずに進み、報告に run の URL を書く
    - `retry-record`：`npm run release:operator -- retry-record --confirm`
    - `deployment-failed`：失敗した job のログを読み、リリース運用の「失敗時の判断」に従う。コードの問題なら develop で直す PR を出してマージし（README のマージの決まり）、次の便に任せる。自動で全再実行しない
    - `ready`：次へ
