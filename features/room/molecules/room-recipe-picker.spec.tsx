@@ -73,7 +73,7 @@ describe("流れの見本を選んで作る", () => {
     );
     expect(
       screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
-    ).toEqual(["quick", "express"]);
+    ).toEqual(["quick", "express", "free-board"]);
     expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: /ちょこっと/ }));
     done();
@@ -83,7 +83,8 @@ describe("流れの見本を選んで作る", () => {
 
     // もう一度押すと絞り込みを外す。
     fireEvent.click(screen.getByRole("button", { name: "30分" }));
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    // フリーボードは時間を決めないので、絞っても最後に残る。
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
   });
 
   it("場面で絞ると合う見本だけを出し、合う見本がなくなる時間は押せない", () => {
@@ -92,7 +93,7 @@ describe("流れの見本を選んで作る", () => {
     fireEvent.click(screen.getByRole("button", { name: "新しい企画" }));
     expect(
       screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
-    ).toEqual(["thorough", "balanced"]);
+    ).toEqual(["thorough", "balanced", "free-board"]);
     expect(screen.getByRole("button", { name: "60分" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "30分" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "15分" })).toBeDisabled();
@@ -101,5 +102,28 @@ describe("流れの見本を選んで作る", () => {
   it("作成中は見本も絞り込みも変えられない", () => {
     renderPicker(vi.fn(), true);
     expect(screen.getByRole("button", { name: /流れを変える/ })).toBeDisabled();
+  });
+
+  it("流れを決めずにフリーボードでも作れ、閉じた欄にもフリーボードと出る", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
+    expect(screen.getByRole("radio", { name: /じっくり/ })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "フリーボードにする" }));
+    const toggle = screen.getByRole("button", { name: /流れを変える/ });
+    expect(toggle).toHaveTextContent("フリーボード");
+    expect(toggle).not.toHaveTextContent("分");
+    fireEvent.click(screen.getByRole("button", { name: "作る" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+  });
+
+  it("フリーボードを選んだ後に時間で絞ると、時間の決まった見本を選び直す", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
+    fireEvent.click(screen.getByRole("button", { name: "30分" }));
+    expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
   });
 });

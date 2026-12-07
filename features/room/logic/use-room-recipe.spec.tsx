@@ -12,6 +12,7 @@ const roomId = "11111111-1111-4111-8111-111111111111";
 function setup(ready: boolean) {
   const replaceSkippedSteps = vi.fn();
   const changeStepMinutes = vi.fn();
+  const chooseFreeBoard = vi.fn();
   const hook = renderHook(
     ({ ready }) =>
       useRoomRecipe({
@@ -21,10 +22,11 @@ function setup(ready: boolean) {
         stepMinutes: {},
         replaceSkippedSteps,
         changeStepMinutes,
+        chooseFreeBoard,
       }),
     { initialProps: { ready } },
   );
-  return { replaceSkippedSteps, changeStepMinutes, ...hook };
+  return { replaceSkippedSteps, changeStepMinutes, chooseFreeBoard, ...hook };
 }
 
 afterEach(() => sessionStorage.clear());
@@ -66,9 +68,26 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(changeStepMinutes).not.toHaveBeenCalled();
   });
 
-  it("見本を選ばずに作った部屋や、ほかの人の部屋では何もしない", () => {
-    const { replaceSkippedSteps, changeStepMinutes } = setup(true);
+  it("作るときにフリーボードを選んだ部屋は、開始待ちでフリーボードにし、流れの設定は送らない", () => {
+    savePendingRoomRecipe(roomId, "free-board");
+    const {
+      replaceSkippedSteps,
+      changeStepMinutes,
+      chooseFreeBoard,
+      rerender,
+    } = setup(true);
+    expect(chooseFreeBoard).toHaveBeenCalledOnce();
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
+    rerender({ ready: true });
+    expect(chooseFreeBoard).toHaveBeenCalledOnce();
+  });
+
+  it("見本を選ばずに作った部屋や、ほかの人の部屋では何もしない", () => {
+    const { replaceSkippedSteps, changeStepMinutes, chooseFreeBoard } =
+      setup(true);
+    expect(replaceSkippedSteps).not.toHaveBeenCalled();
+    expect(changeStepMinutes).not.toHaveBeenCalled();
+    expect(chooseFreeBoard).not.toHaveBeenCalled();
   });
 });

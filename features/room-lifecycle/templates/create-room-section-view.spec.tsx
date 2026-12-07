@@ -69,4 +69,16 @@ describe("流れの見本を選んで作る", () => {
     );
     expect(screen.getByRole("radio", { name: "さっと" })).toBeDisabled();
   });
+
+  it("フリーボードを選ぶと、流れの見本ではなくフリーボードで作る", () => {
+    const onSubmit = vi.fn();
+    render(
+      <CreateRoomSectionView
+        onSubmit={onSubmit}
+        recipePicker={<input type="hidden" name="recipe" value="free-board" />}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+  });
 });

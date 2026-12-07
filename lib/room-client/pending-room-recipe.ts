@@ -1,15 +1,15 @@
 import {
-  type RoomRecipeId,
-  RoomRecipeIdSchema,
+  type RoomStartChoice,
+  RoomStartChoiceSchema,
 } from "@/contracts/room-recipes";
 
-// 部屋を作る画面で選んだ流れの見本を、作った部屋の開始待ちへ渡す控え。
+// 部屋を作る画面で選んだ流れの見本（またはフリーボード）を、作った部屋の開始待ちへ渡す控え。
 // 作った本人のタブだけが開始待ちで 1 回当てる。使えないストレージでは見本なし（既定の流れ）になる。
 const keyOf = (roomId: string) => `idea-boost:room-recipe:${roomId}`;
 
 export function savePendingRoomRecipe(
   roomId: string,
-  recipeId: RoomRecipeId,
+  recipeId: RoomStartChoice,
 ): void {
   try {
     sessionStorage.setItem(keyOf(roomId), recipeId);
@@ -18,12 +18,12 @@ export function savePendingRoomRecipe(
   }
 }
 
-export function takePendingRoomRecipe(roomId: string): RoomRecipeId | null {
+export function takePendingRoomRecipe(roomId: string): RoomStartChoice | null {
   try {
     const saved = sessionStorage.getItem(keyOf(roomId));
     if (saved === null) return null;
     sessionStorage.removeItem(keyOf(roomId));
-    const parsed = RoomRecipeIdSchema.safeParse(saved);
+    const parsed = RoomStartChoiceSchema.safeParse(saved);
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

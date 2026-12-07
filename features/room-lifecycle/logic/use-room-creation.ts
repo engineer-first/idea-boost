@@ -7,7 +7,7 @@ import type {
   ParticipationConfirmation,
   ParticipationResult,
 } from "@/contracts/room-participation";
-import type { RoomRecipeId } from "@/contracts/room-recipes";
+import type { RoomStartChoice } from "@/contracts/room-recipes";
 import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
 import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import {
@@ -40,7 +40,7 @@ export type RoomCreationControls = {
   reauthentication?: RoomEntryOperation;
   onCancelReauthentication: () => void;
   pending: boolean;
-  onSubmit: (name: string, recipeId?: RoomRecipeId) => void;
+  onSubmit: (name: string, recipeId?: RoomStartChoice) => void;
   intentName?: string;
   message?: string;
 };
@@ -48,7 +48,7 @@ export type RoomCreationControls = {
 export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
   // 選んだ流れの見本。前のルームからの移動を待って作った場合も、作った部屋へ控える。
-  const chosenRecipe = useRef<RoomRecipeId | undefined>(undefined);
+  const chosenRecipe = useRef<RoomStartChoice | undefined>(undefined);
   const t = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
@@ -111,7 +111,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     };
   }, [currentUserId]);
 
-  function handleSubmit(name: string, recipeId?: RoomRecipeId) {
+  function handleSubmit(name: string, recipeId?: RoomStartChoice) {
     if (
       submitting.current ||
       navigating ||

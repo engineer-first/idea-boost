@@ -16,6 +16,14 @@ export const ROOM_RECIPE_IDS = [
 export const RoomRecipeIdSchema = z.enum(ROOM_RECIPE_IDS);
 export type RoomRecipeId = z.infer<typeof RoomRecipeIdSchema>;
 
+// 部屋を作るときの選び方。流れの見本のどれかか、流れを決めずに始めるフリーボード。
+export const ROOM_START_FREE_BOARD = "free-board";
+export const RoomStartChoiceSchema = z.union([
+  RoomRecipeIdSchema,
+  z.literal(ROOM_START_FREE_BOARD),
+]);
+export type RoomStartChoice = z.infer<typeof RoomStartChoiceSchema>;
+
 // 時間で絞るときの区切り（分）。
 export const ROOM_RECIPE_TIME_LIMITS = [15, 30, 60] as const;
 

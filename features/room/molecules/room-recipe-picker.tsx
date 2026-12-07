@@ -16,9 +16,11 @@ import {
   listRoomRecipes,
   ROOM_RECIPE_TIME_LIMITS,
   ROOM_SCENES,
+  ROOM_START_FREE_BOARD,
   type RoomRecipe,
   type RoomRecipeId,
   type RoomScene,
+  type RoomStartChoice,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
@@ -42,12 +44,14 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
   const [scene, setScene] = useState<RoomScene | undefined>();
   const [open, setOpen] = useState(false);
   const recipes = listRoomRecipes({ maxMinutes, scene });
-  const [selected, setSelected] = useState<RoomRecipeId>(
+  const [selected, setSelected] = useState<RoomStartChoice>(
     recipes[0]?.id ?? "thorough",
   );
-  const checked = recipes.some((recipe) => recipe.id === selected)
-    ? selected
-    : recipes[0]?.id;
+  const free = selected === ROOM_START_FREE_BOARD;
+  const checked: RoomStartChoice | undefined =
+    free || recipes.some((recipe) => recipe.id === selected)
+      ? selected
+      : recipes[0]?.id;
 
   function filter(next: { maxMinutes?: number; scene?: RoomScene }) {
     setMaxMinutes(next.maxMinutes);
@@ -63,7 +67,11 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
     })} ${t(`descriptions.${recipe.id}`)}`;
 
   const current = recipes.find((recipe) => recipe.id === checked);
-  const currentName = current ? t(`names.${current.id}`) : "";
+  const currentName = free
+    ? t("freeBoard.name")
+    : current
+      ? t(`names.${current.id}`)
+      : "";
   const currentMinutes = current
     ? t("minutes", { minutes: roomRecipeTotalMinutes(current) })
     : "";
@@ -78,12 +86,16 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
         className={styles.toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={t("change", { name: currentName, minutes: currentMinutes })}
+        aria-label={
+          free
+            ? t("changeFree", { name: currentName })
+            : t("change", { name: currentName, minutes: currentMinutes })
+        }
         onClick={() => setOpen((value) => !value)}
       >
         <span className={styles.toggleLabel}>{t("legend")}</span>
         <b className={styles.toggleName}>{currentName}</b>
-        <span className={styles.minutes}>{currentMinutes}</span>
+        {!free && <span className={styles.minutes}>{currentMinutes}</span>}
         <ChevronDown aria-hidden className={styles.chevron} />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -219,12 +231,32 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
                   </label>
                 );
               })}
+              {/* 流れを決めずに始める道。見本とは別の 1 行として最後に置く。 */}
+              <label className={styles.option}>
+                <input
+                  type="radio"
+                  name={`${name}-option`}
+                  value={ROOM_START_FREE_BOARD}
+                  checked={free}
+                  onChange={() => setSelected(ROOM_START_FREE_BOARD)}
+                  aria-label={`${t("freeBoard.name")} ${t("freeBoard.description")}`}
+                  className="sr-only"
+                />
+                <span className={styles.summary}>
+                  <span className={styles.heading}>
+                    <b className={styles.name}>{t("freeBoard.name")}</b>
+                  </span>
+                  <span className={styles.description}>
+                    {t("freeBoard.description")}
+                  </span>
+                </span>
+              </label>
             </div>
-            <p className={styles.later}>{t("later")}</p>
+            {!free && <p className={styles.later}>{t("later")}</p>}
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button">{t("done")}</Button>
+              <Button type="button">{free ? t("doneFree") : t("done")}</Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>

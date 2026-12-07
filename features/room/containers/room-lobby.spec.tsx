@@ -663,6 +663,7 @@ describe("作るときに選んだ流れの見本", () => {
         serverNow: Date.now(),
         stepMinutes: {},
         skippedSteps: [],
+        boardMode: "flow",
       });
     });
     const sent = socket.sent.map((data) => JSON.parse(data));
@@ -676,6 +677,37 @@ describe("作るときに選んだ流れの見本", () => {
     expect(
       sent.filter((message) => message.type === "room:step-minutes"),
     ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
+  });
+
+  it("作るときにフリーボードを選んだら、作った本人の開始待ちでフリーボードに切り替える", () => {
+    savePendingRoomRecipe(ROOM_ID, "free-board");
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        boardFeatures: { pen: true },
+      });
+    });
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(
+      sent.filter((message) => message.type === "room:board-mode"),
+    ).toEqual([expect.objectContaining({ boardMode: "free" })]);
+    expect(
+      sent.filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([]);
   });
 });
 

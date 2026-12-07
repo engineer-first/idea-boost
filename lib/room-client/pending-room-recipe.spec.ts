@@ -21,8 +21,13 @@ describe("作った部屋に当てる流れの見本の控え", () => {
   });
 
   it("知らない見本の ID は取り出さない", () => {
-    sessionStorage.setItem(`idea-boost:room-recipe:${roomId}`, "free-board");
+    sessionStorage.setItem(`idea-boost:room-recipe:${roomId}`, "kanban");
     expect(takePendingRoomRecipe(roomId)).toBeNull();
+  });
+
+  it("流れを決めないフリーボードも控えて取り出せる", () => {
+    savePendingRoomRecipe(roomId, "free-board");
+    expect(takePendingRoomRecipe(roomId)).toBe("free-board");
   });
 
   it("ストレージが使えなくても例外を出さず、控えなしとして扱う", () => {

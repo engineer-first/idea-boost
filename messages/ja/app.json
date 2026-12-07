@@ -104,7 +104,13 @@
       "later": "ステップと時間は、開始待ちで 1 つずつ変えられます。",
       "change": "流れを変える（いま：{name} {minutes}）",
       "dialogTitle": "流れを選ぶ",
-      "done": "この流れにする"
+      "done": "この流れにする",
+      "freeBoard": {
+        "name": "フリーボード",
+        "description": "流れを決めず、付箋とペンで自由に広げる"
+      },
+      "changeFree": "流れを変える（いま：{name}）",
+      "doneFree": "フリーボードにする"
     }
   },
   "joinRoom": {
