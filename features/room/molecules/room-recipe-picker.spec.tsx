@@ -110,11 +110,20 @@ describe("流れの見本を選んで作る", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
     expect(screen.getByRole("radio", { name: /じっくり/ })).not.toBeChecked();
-    done();
+    fireEvent.click(screen.getByRole("button", { name: "フリーボードにする" }));
     const toggle = screen.getByRole("button", { name: /流れを変える/ });
     expect(toggle).toHaveTextContent("フリーボード");
     expect(toggle).not.toHaveTextContent("分");
     fireEvent.click(screen.getByRole("button", { name: "作る" }));
     expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+  });
+
+  it("フリーボードを選んだ後に時間で絞ると、時間の決まった見本を選び直す", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
+    fireEvent.click(screen.getByRole("button", { name: "30分" }));
+    expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
   });
 });

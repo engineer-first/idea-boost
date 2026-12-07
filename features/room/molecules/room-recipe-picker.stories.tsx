@@ -72,3 +72,19 @@ export const FreeBoard: Story = {
     ).toBeChecked();
   },
 };
+
+// フリーボードを選んで閉じた欄。時間は出さない。
+export const FreeBoardChosen: Story = {
+  parameters: { pickerWidth: 358 },
+  play: async ({ canvasElement }) => {
+    const canvas = await openList(canvasElement);
+    const body = within(document.body);
+    await userEvent.click(body.getByRole("radio", { name: /フリーボード/ }));
+    await userEvent.click(
+      body.getByRole("button", { name: "フリーボードにする" }),
+    );
+    await expect(
+      canvas.getByRole("button", { name: /流れを変える/ }),
+    ).toHaveTextContent("フリーボード");
+  },
+};

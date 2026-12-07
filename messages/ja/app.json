@@ -109,7 +109,8 @@
         "name": "フリーボード",
         "description": "流れを決めず、付箋とペンで自由に広げる"
       },
-      "changeFree": "流れを変える（いま：{name}）"
+      "changeFree": "流れを変える（いま：{name}）",
+      "doneFree": "フリーボードにする"
     }
   },
   "joinRoom": {

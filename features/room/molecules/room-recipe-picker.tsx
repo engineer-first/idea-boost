@@ -252,11 +252,11 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
                 </span>
               </label>
             </div>
-            <p className={styles.later}>{t("later")}</p>
+            {!free && <p className={styles.later}>{t("later")}</p>}
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button">{t("done")}</Button>
+              <Button type="button">{free ? t("doneFree") : t("done")}</Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>

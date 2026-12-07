@@ -109,7 +109,8 @@
         "name": "Free board",
         "description": "No set flow. Spread out with notes and a pen"
       },
-      "changeFree": "Change the flow (now: {name})"
+      "changeFree": "Change the flow (now: {name})",
+      "doneFree": "Use the free board"
     }
   },
   "joinRoom": {
