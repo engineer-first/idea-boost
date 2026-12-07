@@ -119,9 +119,11 @@ test.skipIf(!includeMobile)(
       await page.goto(
         `${origin}/iframe.html?id=room-roomboardheader--progress-controls&viewMode=story`,
       );
-      const handle = page.getByRole("button", { name: /^次のステップへ（/ });
+      const handle = page
+        .getByTestId("pull-to-advance")
+        .getByRole("button", { name: "次のステップへ" });
       await handle.waitFor();
-      expect(await page.getByText(/引き上げて .+へ/).count()).toBe(1);
+      expect(await page.getByText("引き上げて 次へ").count()).toBe(1);
       const box = await handle.boundingBox();
       if (!box) throw new Error("つまみが表示されません");
       expect(box.x).toBeGreaterThanOrEqual(0);

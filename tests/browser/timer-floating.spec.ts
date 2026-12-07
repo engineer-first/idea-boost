@@ -12,7 +12,11 @@ afterAll(async () => {
 });
 async function story(page: Page, id: string) {
   await page.goto(`${origin}/iframe.html?id=${id}&viewMode=story`);
-  await page.getByTestId("timer-floating").waitFor({ state: "attached" });
+  // スマホ縦は浮いた円の代わりに上端のゲージを出す。
+  await page
+    .locator('[data-testid="timer-floating"], [data-testid="timer-gauge"]')
+    .first()
+    .waitFor({ state: "attached" });
 }
 async function rect(page: Page, id: string) {
   const r = await page.getByTestId(id).boundingBox();
@@ -189,7 +193,35 @@ test.skipIf(!includeMobile)(
   },
 );
 
-test.each(widths(1280, 768, 390))(
+test.skipIf(!includeMobile)(
+  "幅390ではタイマーを上端のゲージにし、HUDとマイ付箋に重ねない",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 900 },
+      reducedMotion: "reduce",
+    });
+    try {
+      await story(page, "room-roomboardview--floating-timer-running");
+      expect(await page.getByTestId("timer-floating").count()).toBe(0);
+      const gauge = await rect(page, "timer-gauge");
+      const hud = await rect(page, "board-control-hud");
+      expect(gauge.y).toBe(0);
+      expect(gauge.width).toBe(390);
+      expect(gauge.y + gauge.height).toBeLessThanOrEqual(hud.y);
+      const openNotes = page.getByRole("button", {
+        name: "マイ付箋を開く",
+        exact: true,
+      });
+      if (await openNotes.count()) await openNotes.click();
+      const notes = await rect(page, "private-notes-toolbar");
+      expect(notes.y).toBeGreaterThanOrEqual(gauge.y + gauge.height);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+test.each(widths(1280, 768))(
   "幅%dでHUD・タイマー・開いたマイ付箋を重ねず、移動先も画面内に収める",
   async (width) => {
     const page = await browser.newPage({
@@ -413,7 +445,9 @@ test.each(widths(1280, 900, 640, 390))(
       // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
       const next =
         width < 640
-          ? page.getByRole("button", { name: /^次のステップへ（/ })
+          ? page
+              .getByTestId("pull-to-advance")
+              .getByRole("button", { name: "次のステップへ" })
           : (width >= 900
               ? page.getByTestId("board-step-bar")
               : controls

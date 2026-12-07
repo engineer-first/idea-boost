@@ -14,16 +14,11 @@ afterEach(() => {
 function setup(overrides: Partial<Parameters<typeof PullToAdvance>[0]> = {}) {
   const onAdvance = vi.fn();
   render(
-    <PullToAdvance
-      nextLabel="投票"
-      disabled={false}
-      onAdvance={onAdvance}
-      {...overrides}
-    />,
+    <PullToAdvance disabled={false} onAdvance={onAdvance} {...overrides} />,
   );
   return {
     onAdvance,
-    handle: screen.getByRole("button", { name: "次のステップへ（投票）" }),
+    handle: screen.getByRole("button", { name: "次のステップへ" }),
   };
 }
 
@@ -49,9 +44,9 @@ function pull(handle: HTMLElement, distance: number, click = true) {
 }
 
 describe("PullToAdvance", () => {
-  it("つまみに次のステップの名前を出す", () => {
+  it("つまみにはステップの名前を出さず「次へ」とだけ出す（全体の流れを知らなくても進める）", () => {
     setup();
-    expect(screen.getByText("引き上げて 投票へ")).toBeInTheDocument();
+    expect(screen.getByText("引き上げて 次へ")).toBeInTheDocument();
   });
 
   it("上へ十分に引いて離すと、確かめずに進める", () => {
@@ -81,14 +76,14 @@ describe("PullToAdvance", () => {
       clientX: 200,
       clientY: 840 - PULL_ADVANCE_DISTANCE - 4,
     });
-    expect(screen.getByText("離すと 投票へ")).toBeInTheDocument();
+    expect(screen.getByText("離すと 次へ")).toBeInTheDocument();
   });
 
   it("つまみを押すと確かめる画面を出し、「進む」で進める", () => {
     const { onAdvance, handle } = setup();
     fireEvent.click(handle);
     const dialog = screen.getByRole("alertdialog", {
-      name: "投票へ進みますか？",
+      name: "次のステップへ進みますか？",
     });
     expect(onAdvance).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "進む" }));
@@ -101,7 +96,7 @@ describe("PullToAdvance", () => {
     // 指で押す：押し始めて、動かさずに離すと click が来る。
     pull(handle, 0);
     expect(
-      screen.getByRole("alertdialog", { name: "投票へ進みますか？" }),
+      screen.getByRole("alertdialog", { name: "次のステップへ進みますか？" }),
     ).toBeInTheDocument();
     expect(onAdvance).not.toHaveBeenCalled();
   });
@@ -130,10 +125,10 @@ describe("PullToAdvance", () => {
   it("引いている途中で進めなくなったら、離すと進むとは出さない", () => {
     const onAdvance = vi.fn();
     const { rerender } = render(
-      <PullToAdvance nextLabel="投票" disabled={false} onAdvance={onAdvance} />,
+      <PullToAdvance disabled={false} onAdvance={onAdvance} />,
     );
     const handle = screen.getByRole("button", {
-      name: "次のステップへ（投票）",
+      name: "次のステップへ",
     });
     fireEvent.pointerDown(handle, {
       pointerId: 1,
@@ -146,8 +141,8 @@ describe("PullToAdvance", () => {
       clientX: 200,
       clientY: 840 - PULL_ADVANCE_DISTANCE - 4,
     });
-    rerender(<PullToAdvance nextLabel="投票" disabled onAdvance={onAdvance} />);
-    expect(screen.queryByText("離すと 投票へ")).not.toBeInTheDocument();
+    rerender(<PullToAdvance disabled onAdvance={onAdvance} />);
+    expect(screen.queryByText("離すと 次へ")).not.toBeInTheDocument();
     fireEvent.pointerUp(handle, {
       pointerId: 1,
       clientX: 200,
@@ -173,16 +168,11 @@ describe("PullToAdvance", () => {
 
   it("通信を待つ間は、待っている理由をつまみに出し、読み上げでも伝える", () => {
     render(
-      <PullToAdvance
-        nextLabel="投票"
-        disabled
-        waitingLabel="再接続中…"
-        onAdvance={vi.fn()}
-      />,
+      <PullToAdvance disabled waitingLabel="再接続中…" onAdvance={vi.fn()} />,
     );
     expect(screen.getByText("再接続中…")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "次のステップへ（投票）" }),
+      screen.getByRole("button", { name: "次のステップへ" }),
     ).toHaveAccessibleDescription("再接続中…");
   });
 

@@ -427,7 +427,10 @@ test.each(
     await page.setViewportSize({ width, height });
     await openStory(`room-roomboardlayout--phase-${phase}-step-1`);
     const composer = page.getByRole("textbox", { name: "付箋を書く" });
-    const timer = page.getByTestId("timer-floating");
+    // スマホ縦のタイマーは上端のゲージ。
+    const timer = page.getByTestId(
+      width < 640 ? "timer-gauge" : "timer-floating",
+    );
     await expect
       .poll(async () => {
         const [input, clock] = await Promise.all([

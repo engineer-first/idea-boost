@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -2399,17 +2400,19 @@ describe("スマホ縦の「次のステップへ」（引き上げて進む）"
     window.localStorage.removeItem("gesture-hint-seen:pull-advance");
   });
 
-  it("右上のボタンの代わりに、下端のつまみに次のステップの名前を出し、引き上げると進める", () => {
+  it("右上のボタンの代わりに、下端のつまみに「次へ」と出し、引き上げると進める", () => {
     mockPhoneWidth();
     const onNextPhase = vi.fn();
     setup({ phase: buildPhaseStep(3, 3), onNextPhase });
     expect(
-      screen.queryByRole("button", { name: "次のステップへ" }),
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "次のステップへ",
+      }),
     ).not.toBeInTheDocument();
     const handle = screen.getByRole("button", {
-      name: "次のステップへ（投票）",
+      name: "次のステップへ",
     });
-    expect(handle).toHaveTextContent("引き上げて 投票へ");
+    expect(handle).toHaveTextContent("引き上げて 次へ");
     fireEvent.pointerDown(handle, {
       pointerId: 1,
       button: 0,
@@ -2425,9 +2428,7 @@ describe("スマホ縦の「次のステップへ」（引き上げて進む）"
     mockPhoneWidth();
     const onNextPhase = vi.fn();
     setup({ phase: buildPhaseStep(3, 3), onNextPhase });
-    fireEvent.click(
-      screen.getByRole("button", { name: "次のステップへ（投票）" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "次のステップへ" }));
     expect(onNextPhase).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "進む" }));
     expect(onNextPhase).toHaveBeenCalledOnce();
@@ -2442,7 +2443,7 @@ describe("スマホ縦の「次のステップへ」（引き上げて進む）"
       advanceNoticeActive: true,
     });
     const handle = screen.getByRole("button", {
-      name: "次のステップへ（投票）",
+      name: "次のステップへ",
     });
     fireEvent.pointerDown(handle, {
       pointerId: 1,
@@ -2458,5 +2459,54 @@ describe("スマホ縦の「次のステップへ」（引き上げて進む）"
   it("広い幅ではつまみを出さない", () => {
     setup({ phase: buildPhaseStep(3, 3) });
     expect(screen.queryByTestId("pull-to-advance")).not.toBeInTheDocument();
+  });
+});
+
+// スマホ縦では、上端の進み具合の線と浮いた丸いタイマーをやめ、上端のゲージ 1 本で残り時間を示す
+// （2026-12-07 のオーナーの実機での指摘：タイマーで上部の配置が崩れ、進み具合の帯は要らない）。
+describe("スマホ縦のタイマーのゲージ", () => {
+  it("上端に残り時間のゲージと秒数を出し、浮いた丸いタイマーと進み具合の線は出さない", () => {
+    mockPhoneWidth();
+    const endsAt = Date.now() + 90_000;
+    setup({
+      phase: buildPhaseStep(1, 3),
+      timer: { status: "running", durationMs: 180_000, endsAt },
+    });
+    const gauge = screen.getByTestId("timer-gauge");
+    const bar = within(gauge).getByRole("progressbar");
+    expect(Number(bar.getAttribute("aria-valuenow"))).toBeGreaterThan(45);
+    expect(Number(bar.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(50);
+    expect(gauge).toHaveTextContent(/01:(29|30)/);
+    expect(screen.queryByTestId("timer-floating")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-progress-rail")).not.toBeInTheDocument();
+  });
+
+  it("未開始のゲージを押すと設定時間で始め、止まっている間は再開できる", () => {
+    mockPhoneWidth();
+    const props = setup({ phase: buildPhaseStep(1, 3) });
+    fireEvent.click(screen.getByTestId("room-timer"));
+    expect(props.onTimerStart).toHaveBeenCalledOnce();
+    cleanup();
+    const paused = setup({
+      phase: buildPhaseStep(1, 3),
+      timer: { status: "paused", durationMs: 180_000, remainingMs: 60_000 },
+    });
+    expect(screen.getByTestId("timer-gauge")).toHaveTextContent("01:00");
+    fireEvent.click(screen.getByRole("button", { name: /再開/ }));
+    expect(paused.onTimerResume).toHaveBeenCalledOnce();
+  });
+
+  it("時間切れでは延長できる", () => {
+    mockPhoneWidth();
+    const props = setup({
+      phase: buildPhaseStep(1, 3),
+      timer: { status: "ended", durationMs: 180_000 },
+    });
+    fireEvent.click(
+      within(screen.getByTestId("timer-gauge")).getByRole("button", {
+        name: /延長/,
+      }),
+    );
+    expect(props.onTimerExtend).toHaveBeenCalledOnce();
   });
 });
