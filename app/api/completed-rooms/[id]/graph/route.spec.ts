@@ -66,3 +66,33 @@ it("本人の操作を検証済みの形で Worker へ転送し、結果をそ�
     90000,
   );
 });
+
+it("画面を入れる操作だけは、縮小画像の分まで大きな本文を Worker へ渡す", async () => {
+  mocks.user.mockResolvedValue({ sub: "user" });
+  const mockup = {
+    action: "mockup",
+    title: "ホーム",
+    summary: "見出し: 今日の募集",
+    image: `data:image/jpeg;base64,${"A".repeat(60000)}`,
+    x: -420,
+    y: 0,
+  };
+  expect((await POST(request(mockup), context)).status).toBe(200);
+  expect(mocks.api).toHaveBeenCalledWith(
+    "/api/completed-rooms/room/graph",
+    expect.objectContaining({ body: JSON.stringify(mockup) }),
+    90000,
+  );
+  // ほかの操作は、これまでどおり小さな本文しか渡さない。
+  mocks.api.mockClear();
+  const padded = new Request(
+    "https://app.test/api/completed-rooms/room/graph",
+    {
+      method: "POST",
+      headers: { Origin: "https://app.test" },
+      body: `${JSON.stringify(place)}${" ".repeat(20000)}`,
+    },
+  );
+  expect((await POST(padded, context)).status).toBe(400);
+  expect(mocks.api).not.toHaveBeenCalled();
+});
