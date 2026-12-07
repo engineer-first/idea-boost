@@ -7,6 +7,10 @@
 // - phase はサーバーが真実を持つ。lobby がデフォルト。
 // - timer は serverNow と受信時刻の差でクライアント時計を補正する。
 
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AdvanceNotice,
@@ -88,6 +92,18 @@ export function applyStepMinutesServerMessage(
 ): StepMinutesMap {
   if (message.type === "snapshot") return message.stepMinutes ?? {};
   if (message.type === "room:step-minutes-changed") return message.stepMinutes;
+  return state;
+}
+
+// 開始待ちで変えた2軸マップの設定。真実は RoomDO にあり、配られた形をそのまま持つ。
+export function applyIdeaMapSettingsServerMessage(
+  state: IdeaMapSettings,
+  message: ServerMessage,
+): IdeaMapSettings {
+  if (message.type === "snapshot")
+    return message.ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS;
+  if (message.type === "room:idea-map-settings-changed")
+    return message.ideaMapSettings;
   return state;
 }
 
@@ -195,6 +211,7 @@ export function applyMemberServerMessage(
     case "room:renamed":
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
+    case "room:idea-map-settings-changed":
     case "group:auto:state":
     case "error":
       return members;
@@ -280,6 +297,7 @@ export function applyVotingCompletionServerMessage(
     case "room:renamed":
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
+    case "room:idea-map-settings-changed":
     case "group:auto:state":
     case "error":
       return completedVoterIds;
@@ -369,6 +387,7 @@ export function applyDecisionServerMessage(
     case "room:renamed":
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
+    case "room:idea-map-settings-changed":
     case "group:auto:state":
     case "error":
       return decision;
@@ -472,6 +491,7 @@ export function applyPhaseServerMessage(
     case "room:renamed":
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
+    case "room:idea-map-settings-changed":
     case "group:auto:state":
     case "error":
       return phase;

@@ -1,5 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
@@ -7,7 +8,9 @@ import {
   StepKeySchema,
   type StepMinutesMap,
 } from "@/contracts/step-minutes";
+import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
+import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
@@ -24,6 +27,10 @@ export type LobbyFlowGuideProps = {
   stepMinutes?: StepMinutesMap;
   onStepMinutesChange?: (step: StepKey, minutes: number) => void;
   stepMinutesDisabled?: boolean;
+  // 2軸評価の軸の名前と背景の型。変える操作を渡されたときだけ、そのステップの中に入口を出す。
+  ideaMapSettings?: IdeaMapSettings;
+  onIdeaMapSettingsChange?: (settings: IdeaMapSettings) => void;
+  ideaMapSettingsDisabled?: boolean;
 };
 
 function clampMinutes(value: number): number {
@@ -101,6 +108,9 @@ export function LobbyFlowGuide({
   stepMinutes,
   onStepMinutesChange,
   stepMinutesDisabled = false,
+  ideaMapSettings,
+  onIdeaMapSettingsChange,
+  ideaMapSettingsDisabled = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -116,6 +126,10 @@ export function LobbyFlowGuide({
   );
   // 押すボタンの名前を読み上げで区切る引用符。英語表示に日本語のかぎ括弧を混ぜない。
   const [quoteOpen, quoteClose] = locale === "en" ? ["“", "”"] : ["「", "」"];
+  // 2軸の名前を変えたときは、ステップ名も同じ軸で示す。
+  const mapAxes = ideaMapSettings
+    ? resolveIdeaMapAxisLabels(ideaMapSettings, locale === "en" ? "en" : "ja")
+    : null;
   const howToTitleId = useId();
   const flowTitleId = useId();
   const minutesIdPrefix = useId();
@@ -201,6 +215,10 @@ export function LobbyFlowGuide({
               <ol className={styles.steps}>
                 {phase.steps.map((step) => {
                   const Icon = STEP_KIND_ICONS[step.kind];
+                  const stepName =
+                    step.kind === "map" && mapAxes?.custom
+                      ? translate("mapStepName", { y: mapAxes.y, x: mapAxes.x })
+                      : step.name;
                   return (
                     <li
                       key={step.number}
@@ -212,7 +230,7 @@ export function LobbyFlowGuide({
                       </span>
                       <span className={styles.name}>
                         <span className={styles.number}>{step.number}</span>{" "}
-                        {step.name}
+                        {stepName}
                       </span>
                       {onStepMinutesChange ? (
                         // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
@@ -223,7 +241,7 @@ export function LobbyFlowGuide({
                           <MinutesInput
                             id={`${minutesIdPrefix}-${step.number}`}
                             label={translate("minutesLabel", {
-                              step: `${step.number} ${step.name}`,
+                              step: `${step.number} ${stepName}`,
                             })}
                             value={step.minutes}
                             disabled={stepMinutesDisabled}
@@ -242,6 +260,17 @@ export function LobbyFlowGuide({
                           {t("minuteSuffix")}
                         </span>
                       )}
+                      {step.kind === "map" &&
+                      ideaMapSettings &&
+                      onIdeaMapSettingsChange ? (
+                        <span className={styles.stepExtra}>
+                          <IdeaMapSettingsPicker
+                            settings={ideaMapSettings}
+                            onChange={onIdeaMapSettingsChange}
+                            disabled={ideaMapSettingsDisabled}
+                          />
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}

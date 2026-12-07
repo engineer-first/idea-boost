@@ -1,3 +1,4 @@
+import type { AppLocale } from "@/contracts/app-locale";
 import {
   DOT_VOTE_CRITERIA,
   type DotVotePhase,
@@ -302,5 +303,69 @@ export function stepGuideVoteDiagramCopy(
     objectiveRemaining: `${labels.objective} 残り3票 → 2票`,
     firstVotes: `${labels.subjective} 2票 ・ ${labels.objective} 1票`,
     secondVotes: `${labels.subjective} 1票 ・ ${labels.objective} 2票`,
+  };
+}
+
+// 開始待ちで2軸の名前を変えた部屋では、3-3 の案内を選んだ軸の名前で言う。
+// 既定の軸を映した動画は出さず、図だけで見せる。名前を変えていなければ元の案内をそのまま返す。
+type CustomAxes = { y: string; x: string } | null;
+
+export function withCustomIdeaMapAxes(
+  slides: readonly StepGuideSlide[],
+  phaseKey: string,
+  axes: CustomAxes,
+  locale: AppLocale,
+): readonly StepGuideSlide[] {
+  if (!axes || phaseKey !== "3-3" || slides.length < 2) return slides;
+  const { y, x } = axes;
+  const [purpose, evaluation, ...rest] = slides;
+  if (!purpose || !evaluation) return slides;
+  const english = locale === "en";
+  return [
+    {
+      ...purpose,
+      title: english
+        ? `Compare solutions by ${y} and ${x}.`
+        : `${y}と${x}で、解決策を比べよう。`,
+      description: english
+        ? `Talk about the ${y} and the ${x} of each solution.`
+        : `それぞれの案の${y}と${x}を話し合いましょう。`,
+      illustrationAlt: english
+        ? `Compare solutions from two angles: ${y} and ${x}`
+        : `解決策を${y}と${x}の2つの観点で比べる`,
+    },
+    {
+      ...evaluation,
+      videoSrc: undefined,
+      description: english
+        ? `Higher ${y} goes up, higher ${x} goes right. You can adjust the notes placed while sharing.`
+        : `${y}が高いほど上、${x}が高いほど右に置きます。前の共有で置いた付箋の位置を見直せます。`,
+      illustrationAlt: english
+        ? `Move notes on a map where up is higher ${y} and right is higher ${x}`
+        : `上ほど${y}が高く、右ほど${x}が高い2軸マップで付箋を動かす`,
+    },
+    ...rest,
+  ];
+}
+
+export function withCustomIdeaMapDiagramAxes<
+  Copy extends {
+    valueQuestion: string;
+    feasibilityQuestion: string;
+    valueAxis: string;
+    feasibilityAxis: string;
+  },
+>(copy: Copy, axes: CustomAxes, locale: AppLocale): Copy {
+  if (!axes) return copy;
+  const { y, x } = axes;
+  const english = locale === "en";
+  return {
+    ...copy,
+    valueQuestion: english ? `${y}: how high is it?` : `${y}：どのくらい高い？`,
+    feasibilityQuestion: english
+      ? `${x}: how high is it?`
+      : `${x}：どのくらい高い？`,
+    valueAxis: english ? `↑ Higher ${y}` : `↑ ${y}が高い`,
+    feasibilityAxis: english ? `Higher ${x} →` : `${x}が高い →`,
   };
 }

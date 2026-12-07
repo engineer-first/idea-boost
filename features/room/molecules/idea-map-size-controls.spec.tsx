@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
+import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
 import { IdeaMapSizeControls } from "./idea-map-size-controls";
 
 describe("IdeaMapSizeControls", () => {
@@ -127,5 +128,33 @@ describe("IdeaMapSizeControls", () => {
     expect(
       screen.getByRole("button", { name: "マップを広くする" }),
     ).toBeDisabled();
+  });
+});
+
+describe("開始待ちで軸の名前を変えた部屋", () => {
+  it("マップの説明の向きを、選んだ軸の名前で言う", () => {
+    render(
+      <IdeaMapSettingsProvider
+        settings={{
+          axisLabels: { y: "効果", x: "手軽さ" },
+          background: "grid",
+        }}
+      >
+        <IdeaMapSizeControls
+          sizeLevel={2}
+          initialized
+          isDisconnected={false}
+          isDragging={false}
+          onResize={vi.fn()}
+        />
+      </IdeaMapSettingsProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "マップの広さについて" }),
+    );
+    expect(
+      screen.getByText(/上ほど効果が高く、右ほど手軽さが高いアイデアです。/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/価値が高く/)).toBeNull();
   });
 });

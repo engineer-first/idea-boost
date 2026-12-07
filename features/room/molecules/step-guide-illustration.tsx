@@ -18,7 +18,9 @@ import {
   STEP_GUIDE_DIAGRAM_COPY,
   type StepGuideDiagramKind,
   stepGuideVoteDiagramCopy,
+  withCustomIdeaMapDiagramAxes,
 } from "../logic/step-guide-copy";
+import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 
 // 記号の文字でなく、ボードと同じシールの絵を添えて種類を示す。
 function StickerLabel({
@@ -93,10 +95,14 @@ export function StepGuideIllustration({
 }: StepGuideIllustrationProps) {
   const locale = useLocale();
   const t = useTranslations("app.stepGuide");
-  const copy =
+  const customIdeaMapAxes = useCustomIdeaMapAxes();
+  const copy = withCustomIdeaMapDiagramAxes(
     locale === "en"
       ? (t.raw("diagrams") as typeof STEP_GUIDE_DIAGRAM_COPY)
-      : STEP_GUIDE_DIAGRAM_COPY;
+      : STEP_GUIDE_DIAGRAM_COPY,
+    customIdeaMapAxes,
+    locale === "en" ? "en" : "ja",
+  );
   const scamperExamples =
     locale === "en"
       ? (t.raw("scamperExamples") as typeof SCAMPER_QUESTION_EXAMPLES)

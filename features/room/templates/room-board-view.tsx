@@ -15,11 +15,16 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPhaseStep,
@@ -64,6 +69,7 @@ import {
   findGroupMovePosition,
   getGroupMoveTargets,
 } from "../logic/group-move";
+import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
@@ -93,6 +99,7 @@ import {
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
+import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
@@ -263,6 +270,8 @@ export type RoomBoardViewProps = {
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
   stepMinutes?: StepMinutesMap;
+  // 開始待ちで決めた2軸マップの軸の名前と背景の型。
+  ideaMapSettings?: IdeaMapSettings;
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
@@ -416,6 +425,7 @@ export function RoomBoardView({
   timerServerOffsetMs,
   timerUpdateVersion = 0,
   stepMinutes,
+  ideaMapSettings: serverIdeaMapSettings,
   memberRemoval,
   displayName,
   roomName,
@@ -498,6 +508,13 @@ export function RoomBoardView({
 }: RoomBoardViewProps) {
   const t = useTranslations("app.boardFlow");
   const locale = useLocale() === "en" ? "en" : "ja";
+  // 候補の軸は、見る人の言語の名前でボード全体に出す。
+  const ideaMapSettings = useMemo(
+    () =>
+      serverIdeaMapSettings &&
+      localizeIdeaMapSettings(serverIdeaMapSettings, locale),
+    [serverIdeaMapSettings, locale],
+  );
   const notifications = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
@@ -1173,6 +1190,7 @@ export function RoomBoardView({
     tipsEnabled: !isPhaseStep(phase, 2, 1),
     sharingRole: getSharingTimeUpRole(sharing, currentUserId),
     locale,
+    customIdeaMapAxes: ideaMapSettings?.axisLabels ?? null,
   });
   const timerAlert = useTimerAlert({
     timer,
@@ -1319,6 +1337,7 @@ export function RoomBoardView({
         }
         disabled={isDisconnected || boardInteractionBlocked}
         footer={restartWritingControl}
+        settings={ideaMapSettings}
       />
     ) : null;
   // スマホ縦の投票では、下半分を使うシールの置き場の代わりに、候補の付箋を 1 枚ずつカードで読み、
@@ -2564,7 +2583,9 @@ export function RoomBoardView({
   }
 
   return (
-    <>
+    <IdeaMapSettingsProvider
+      settings={ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS}
+    >
       <div
         ref={boardRootRef}
         data-testid="room-board-view-root"
@@ -3004,6 +3025,7 @@ export function RoomBoardView({
           </p>
         ) : null}
         <RoomBoardCanvas
+          ideaMapSettings={ideaMapSettings}
           isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
           reactionControls={
             canSendSharingReaction(phase) ? reactionControls : undefined
@@ -3466,6 +3488,6 @@ export function RoomBoardView({
         />
       </div>
       {feedback ? <FeedbackPanel feedback={feedback} /> : null}
-    </>
+    </IdeaMapSettingsProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ProtocolMember, ServerMessage } from "@/contracts/room-protocol";
@@ -12,6 +13,7 @@ import {
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
+  applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
@@ -711,5 +713,53 @@ describe("applyStepMinutesServerMessage", () => {
         operationId,
       }),
     ).toBe(current);
+  });
+});
+
+describe("applyIdeaMapSettingsServerMessage", () => {
+  const operationId = "44444444-4444-4444-8444-444444444444";
+  const custom = {
+    axisLabels: { y: "効果", x: "手軽さ" },
+    background: "cross",
+  } as const;
+  it("snapshot の設定に置き換え、欠落は既定に戻す", () => {
+    const snapshot = {
+      type: "snapshot",
+      members: [],
+      notes: [],
+      phase: LOBBY,
+      phaseRevision: 0,
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 0,
+    } satisfies ServerMessage;
+    expect(
+      applyIdeaMapSettingsServerMessage(DEFAULT_IDEA_MAP_SETTINGS, {
+        ...snapshot,
+        ideaMapSettings: custom,
+      }),
+    ).toEqual(custom);
+    expect(applyIdeaMapSettingsServerMessage(custom, snapshot)).toEqual(
+      DEFAULT_IDEA_MAP_SETTINGS,
+    );
+  });
+
+  it("変更の通知でサーバーの設定に置き換え、ほかのメッセージでは変えない", () => {
+    expect(
+      applyIdeaMapSettingsServerMessage(DEFAULT_IDEA_MAP_SETTINGS, {
+        type: "room:idea-map-settings-changed",
+        ideaMapSettings: custom,
+        operationId,
+      }),
+    ).toEqual(custom);
+    expect(
+      applyIdeaMapSettingsServerMessage(custom, {
+        type: "room:entry-lock-changed",
+        locked: true,
+        operationId,
+      }),
+    ).toBe(custom);
   });
 });

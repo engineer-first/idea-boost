@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { NoteColorSchema } from "./room-protocol";
 
 export const CompletedSceneKindSchema = z.enum([
@@ -66,6 +67,8 @@ export const CompletedBoardSchema = z.object({
     }),
   ),
   ideaMapSizeLevel: z.number(),
+  // 開始待ちで決めた2軸の軸の名前と背景。欠落は旧サーバーで、既定の軸として読む。
+  ideaMapSettings: IdeaMapSettingsSchema.optional(),
   decisions: z.array(CompletedDecisionSchema),
 });
 export type CompletedRoomSummary = z.infer<typeof CompletedRoomSummarySchema>;

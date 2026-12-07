@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppLocale } from "@/contracts/app-locale";
 import { isPersonalWritingStep, type RoomPhase } from "@/contracts/phase";
 import type { TimerState } from "@/contracts/room-protocol";
@@ -17,7 +17,18 @@ type CharacterHintOptions = {
   sharingRole?: SharingTimeUpRole;
   // 一言を出す言語。参加者ごとの表示言語に合わせる。
   locale?: AppLocale;
+  // 開始待ちで2軸の名前を変えたときの名前。3-3 の最初の一言をこの軸で言う。
+  customIdeaMapAxes?: { y: string; x: string } | null;
 };
+
+function customMapOpening(
+  locale: AppLocale,
+  axes: { y: string; x: string },
+): string {
+  return locale === "en"
+    ? `Line up ideas by ${axes.y} and ${axes.x}.`
+    : `${axes.y}と${axes.x}で、案を並べよう。`;
+}
 
 const HINTS_JA = {
   empty: "思いついたことを、まず1枚書いてみよう。",
@@ -241,18 +252,34 @@ export function useCharacterHint({
   tipsEnabled = true,
   sharingRole = "presenter",
   locale = "ja",
+  customIdeaMapAxes = null,
 }: CharacterHintOptions): { message: string | null } {
   // 同じ文言の案内でも15秒を数え直すよう、表示ごとに新しいオブジェクトにする。
   // timed は残り時間・時間切れの案内。次のタイマーでは古くなるので印を付ける。
   const [hint, setHint] = useState<{ text: string; timed: boolean } | null>(
     null,
   );
-  const stepHints =
+  const baseStepHints =
     tipsEnabled && phase.kind === "step"
       ? (locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA)[phase.phase]?.[
           phase.step
         ]
       : undefined;
+  const isMapStep =
+    phase.kind === "step" && phase.phase === 3 && phase.step === 3;
+  const customY = isMapStep ? customIdeaMapAxes?.y : undefined;
+  const customX = isMapStep ? customIdeaMapAxes?.x : undefined;
+  // 開始の一言を送り直す条件（stepHints の変化）を、軸の名前が変わったときだけに保つ。
+  const stepHints = useMemo(
+    () =>
+      baseStepHints && customY !== undefined && customX !== undefined
+        ? [
+            customMapOpening(locale, { y: customY, x: customX }),
+            ...baseStepHints.slice(1),
+          ]
+        : baseStepHints,
+    [baseStepHints, customY, customX, locale],
+  );
   const hints = locale === "en" ? HINTS_EN : HINTS_JA;
   const seen = useRef(new Set<string>());
   // 出し終えたコツの数。null は工程に入ってからまだ数えていない状態。

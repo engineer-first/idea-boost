@@ -177,6 +177,12 @@
 .step > .minutes {
   grid-area: minutes;
 }
+/* ステップの設定（2軸の軸の名前など）は、名前の下に同じ字下げで置く。 */
+.stepExtra {
+  grid-column: 2 / -1;
+  min-width: 0;
+  margin-top: 4px;
+}
 /* 打ち替えられる数字。色と並びは今の「◯分」のまま、数字の下の点線で押せることを示す。
    スマホで押したときに画面が拡大されないよう、入力欄の文字は 16px にする（DESIGN.md）。 */
 .minutesInput {

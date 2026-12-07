@@ -24,6 +24,7 @@ import {
   NOTE_WIDTH,
 } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
+import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   isPhaseStep,
   isResultStep,
@@ -136,6 +137,8 @@ export type RoomBoardCanvasProps = {
   /** 共有付箋を盤面の上で直せるか。スマホ縦では下のシートの大きなカードで直すので false。 */
   sharedNoteInlineEditing?: boolean;
   ideaMapSizeLevel?: number;
+  // 開始待ちで決めた2軸マップの軸の名前と背景の型。
+  ideaMapSettings?: IdeaMapSettings;
   ideaMapSizeInitialized?: boolean;
   ideaMapSizeControls?: ReactNode;
   ideaMapIsDragging?: boolean;
@@ -264,6 +267,7 @@ export function RoomBoardCanvas({
   boardInteractionBlocked,
   sharedNoteInlineEditing = true,
   ideaMapSizeLevel = 0,
+  ideaMapSettings,
   ideaMapSizeInitialized = false,
   ideaMapSizeControls,
   ideaMapIsDragging = false,
@@ -1170,6 +1174,7 @@ export function RoomBoardCanvas({
             >
               {isIdeaValueFeasibilityMapVisible ? (
                 <IdeaValueFeasibilityMap
+                  settings={ideaMapSettings}
                   planeRef={ideaMapPlaneRef}
                   sizeLevel={ideaMapSizeLevel}
                   cameraZoom={camera.zoom}

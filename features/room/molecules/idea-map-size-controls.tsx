@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 import toolMotion from "@/components/ui/tool-motion.module.css";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
+import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 
 export type IdeaMapSizeControlsProps = {
   sizeLevel: number;
@@ -28,6 +29,7 @@ export function IdeaMapSizeControls({
   onResize,
 }: IdeaMapSizeControlsProps): ReactElement | null {
   const t = useTranslations("app.boardMapSize");
+  const customIdeaMapAxes = useCustomIdeaMapAxes();
   const { min, max } = IDEA_MAP_SIZE_LEVEL_RANGE;
   const boundedLevel = Math.min(max, Math.max(min, sizeLevel));
   const disabledReason = !initialized
@@ -86,7 +88,11 @@ export function IdeaMapSizeControls({
           <p className="font-semibold">{t("helpTitle")}</p>
           <p>{t("scope")}</p>
           <p>{t("camera")}</p>
-          <p>{t("direction")}</p>
+          <p>
+            {customIdeaMapAxes
+              ? t("directionCustom", customIdeaMapAxes)
+              : t("direction")}
+          </p>
           <p className="text-muted-foreground">{sizeDescription}</p>
           {disabledReason || limitDescription ? (
             <p role="status">{disabledReason ?? limitDescription}</p>

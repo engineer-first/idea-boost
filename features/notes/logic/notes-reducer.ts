@@ -113,6 +113,7 @@ export function applyServerMessage(
     case "room:renamed":
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
+    case "room:idea-map-settings-changed":
     case "group:auto:state":
     case "error": {
       // ノート以外の状態は別リデューサが担当する（room-reducer.ts）。

@@ -46,3 +46,21 @@ export const Widened: Story = {
   name: "価値 × 実現のしやすさ / 広げたマップ（4段階）",
   args: { sizeLevel: 4, cameraZoom: 0.3 },
 };
+
+// 開始待ちで軸の名前と背景の型を変えたとき。端は「低・高」で示す。
+export const CustomAxesCross: Story = {
+  name: "効果 × 手軽さ / 十字だけの背景",
+  args: {
+    settings: { axisLabels: { y: "効果", x: "手軽さ" }, background: "cross" },
+  },
+};
+
+export const CustomAxesPlain: Story = {
+  name: "ワクワク × できそう / 線なしの背景",
+  args: {
+    settings: {
+      axisLabels: { y: "ワクワク", x: "できそう" },
+      background: "plain",
+    },
+  },
+};

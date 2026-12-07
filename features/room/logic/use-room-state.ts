@@ -6,6 +6,10 @@ import { useTranslations } from "next-intl";
 // 共通のまま害がない）。畳み込みの実体は room-reducer.ts の純関数群。
 // 入退出 toast（memberJoined / memberLeft）もここで出す — 両画面で同一の方針。
 import { useCallback, useRef, useState } from "react";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   ServerMessage,
@@ -22,6 +26,7 @@ import {
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
+  applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyOutcomePublishedServerMessage,
   applyPhaseProgressServerMessage,
@@ -62,6 +67,7 @@ export type UseRoomStateResult = {
   progress: PhaseProgressState;
   // 待機室で変えたステップの時間。変えていないステップは含まない。
   stepMinutes: StepMinutesMap;
+  ideaMapSettings: IdeaMapSettings;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -103,6 +109,9 @@ export function useRoomState(options: {
     INITIAL_PHASE_PROGRESS,
   );
   const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
+  const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
+    DEFAULT_IDEA_MAP_SETTINGS,
+  );
   const [advanceNotice, setAdvanceNotice] = useState<AdvanceNoticeClientState>(
     INITIAL_ADVANCE_NOTICE,
   );
@@ -175,6 +184,9 @@ export function useRoomState(options: {
       setStepMinutes((current) =>
         applyStepMinutesServerMessage(current, message),
       );
+      setIdeaMapSettings((current) =>
+        applyIdeaMapSettingsServerMessage(current, message),
+      );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -213,6 +225,7 @@ export function useRoomState(options: {
     completedVoterIds,
     progress,
     stepMinutes,
+    ideaMapSettings,
     advanceNotice,
     applyMessage,
   };
