@@ -37,10 +37,11 @@ export function AutoGroupButton({
   return (
     // 枠は置き場所（下部中央の進行バー）が持つ。ここはボタンと説明だけにする。
     <>
+      {/* AI が手伝う操作だと一目で分かるよう、紫から主色の青へのグラデーションの面にする（DESIGN.md の `ai`）。
+         押せない間は Button の既定どおり白地・破線枠にもどす。 */}
       <Button
         type="button"
-        variant="outline"
-        className="h-11 px-3 text-sm"
+        className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:to-primary-strong disabled:bg-none"
         disabled={pending || unavailable || !connected}
         aria-busy={pending}
         aria-describedby={descriptionId}
