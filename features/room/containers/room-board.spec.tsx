@@ -5148,8 +5148,8 @@ describe("フリーボード", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "ペン" }));
     fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-    const pen = screen.getByRole("menuitemcheckbox", { name: "ペン" });
-    expect(pen).toHaveAttribute("aria-checked", "true");
+    const pen = screen.getByRole("checkbox", { name: "ペン" });
+    expect(pen).toBeChecked();
     fireEvent.click(pen);
     const sent = socket.sent
       .map((raw) => JSON.parse(raw))

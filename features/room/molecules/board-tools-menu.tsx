@@ -47,27 +47,32 @@ export function BoardToolsMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent side="right" align="end" className={styles.menu}>
-        <div role="menu" aria-label={t("legend")}>
-          <p className={styles.heading}>{t("legend")}</p>
+        {/* 項目は少なく Tab で回れるので、矢印キーで動く menu ではなく checkbox の組にする。
+            Popover の中身は dialog なので、開いている間は盤面のキー操作が止まる。 */}
+        <fieldset className={styles.group}>
+          <legend className={styles.heading}>{t("legend")}</legend>
           {BOARD_FEATURE_NAMES.map((feature) => (
-            <button
+            <label
               key={feature}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={features[feature]}
-              disabled={disabled}
               className={styles.item}
-              onClick={() =>
-                onChange({ ...features, [feature]: !features[feature] })
-              }
+              data-disabled={disabled || undefined}
             >
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={features[feature]}
+                disabled={disabled}
+                onChange={() =>
+                  onChange({ ...features, [feature]: !features[feature] })
+                }
+              />
               <span aria-hidden="true" className={styles.check}>
                 {features[feature] ? <Check /> : null}
               </span>
               {t(feature)}
-            </button>
+            </label>
           ))}
-        </div>
+        </fieldset>
       </PopoverContent>
     </Popover>
   );

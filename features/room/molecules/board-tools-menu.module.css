@@ -2,6 +2,9 @@
   width: 200px;
   padding: 6px;
 }
+.group {
+  min-width: 0;
+}
 .heading {
   padding: 4px 8px 6px;
   font-size: 12px;
@@ -23,11 +26,12 @@
 .item:hover {
   background: var(--ib-color-surface-muted);
 }
-.item:focus-visible {
+.item:has(:focus-visible) {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: -2px;
 }
-.item:disabled {
+/* メニューの行に破線の枠は合わないので、押せない間は薄くするだけにする。 */
+.item[data-disabled] {
   opacity: 0.5;
   cursor: default;
 }
@@ -36,7 +40,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  color: var(--ib-color-primary);
+  color: var(--ib-color-state-select);
 }
 .check svg {
   width: 16px;

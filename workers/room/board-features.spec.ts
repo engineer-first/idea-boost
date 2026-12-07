@@ -114,6 +114,27 @@ describe("フリーボードの機能のオン・オフ", () => {
     });
   });
 
+  it("ペンを切った板では、残っている線も消しゴムで消せない", async () => {
+    const { a, b } = await setup();
+    await startFree(a, b);
+    const strokeId = crypto.randomUUID();
+    send(a, {
+      type: "stroke:add",
+      stroke: {
+        id: strokeId,
+        color: "black",
+        width: 4,
+        points: [0, 0, 10, 10],
+      },
+    });
+    await replyOf(b, "stroke:added");
+    setFeatures(a, { pen: false });
+    await replyOf(b, "room:board-features-changed");
+    send(b, { type: "stroke:delete", strokeId });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
+  });
+
   it("流れに沿って進めている間や、在籍していない接続からは変えられない", async () => {
     const { roomId, owner, a } = await setup();
     send(a, { type: "start_phase" });

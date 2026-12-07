@@ -24,8 +24,8 @@ export const Open: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
     await expect(
-      within(document.body).getByRole("menuitemcheckbox", { name: "ペン" }),
-    ).toHaveAttribute("aria-checked", "true");
+      within(document.body).getByRole("checkbox", { name: "ペン" }),
+    ).toBeChecked();
   },
 };
 
@@ -33,5 +33,11 @@ export const Open: Story = {
 export const PenOff: Story = {
   name: "ペンを外した",
   args: { features: { pen: false } },
-  play: Open.play,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    await expect(
+      within(document.body).getByRole("checkbox", { name: "ペン" }),
+    ).not.toBeChecked();
+  },
 };
