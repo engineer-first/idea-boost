@@ -84,6 +84,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0039](0039-advance-notice-even-when-alone.md)               | 1人で使うときも、次のステップへ進む前に予告を出す                                                  |
 | [0040](0040-pr-preview-on-label.md)                          | PR Previewは preview ラベルを付けたPRだけに作る                                                    |
 | [0041](0041-pr-smoke-before-merge.md)                        | Workerに入る変更のPRでは、マージ前に本番構成のsmokeを回す                                          |
+| [0042](0042-prd-character-level-coediting.md)                | 成果の PRD は Yjs で文字単位に同時に書き、文書の真実を RoomDO に置く                               |
 
 ## 検証
 

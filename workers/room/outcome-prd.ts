@@ -93,12 +93,55 @@ export class OutcomePrdStorage {
       return { kind: "conflict", latest: current };
     if (section.revision > 0 && section.body === update.body)
       return { kind: "saved", value: current };
+    this.write(section, update.body, author);
+    return { kind: "saved", value: this.respond(viewer) };
+  }
+  /** 各節の最新の本文。まだ書いていない節は空。 */
+  bodies(): Map<string, string> {
+    return new Map(
+      this.sql
+        .exec<Pick<Row, "section" | "body">>(
+          "SELECT section,body FROM outcome_prd_versions v WHERE revision=(SELECT MAX(revision) FROM outcome_prd_versions WHERE section=v.section)",
+        )
+        .toArray()
+        .map((row) => [row.section, row.body]),
+    );
+  }
+  /**
+   * 同時編集の文書で打たれた本文を、版の確認なしに節の版へ写す。閲覧者の確認は呼び出し側で済ませる。
+   * 最新と同じ本文なら何もしない。
+   */
+  record(key: PrdSection["key"], body: string, author: PrdAuthor): void {
+    const rows = this.sql
+      .exec<Row>(
+        "SELECT section,revision,body,author,created_at FROM outcome_prd_versions WHERE section=? ORDER BY revision DESC LIMIT 1",
+        key,
+      )
+      .toArray();
+    const row = rows[0];
+    if (row ? row.body === body : body === "") return;
+    const parsed = PrdAuthorSchema.safeParse(row?.author);
+    this.write(
+      row
+        ? {
+            key,
+            body: row.body,
+            revision: row.revision,
+            updatedAt: row.created_at,
+            author: parsed.success ? parsed.data : null,
+          }
+        : { key, body: "", revision: 0, updatedAt: null, author: null },
+      body,
+      author,
+    );
+  }
+  private write(section: PrdSection, body: string, author: PrdAuthor): void {
     const now = Date.now();
     const count =
       this.sql
         .exec<{ count: number }>(
           "SELECT COUNT(*) AS count FROM outcome_prd_versions WHERE section=?",
-          update.section,
+          section.key,
         )
         .toArray()[0]?.count ?? 0;
     const continuing =
@@ -113,21 +156,20 @@ export class OutcomePrdStorage {
       this.sql.exec(
         "UPDATE outcome_prd_versions SET revision=?,body=?,author=?,created_at=? WHERE section=? AND revision=?",
         section.revision + 1,
-        update.body,
+        body,
         author,
         now,
-        update.section,
+        section.key,
         section.revision,
       );
     else
       this.sql.exec(
         "INSERT INTO outcome_prd_versions(section,revision,body,author,created_at) VALUES(?,?,?,?,?)",
-        update.section,
+        section.key,
         section.revision + 1,
-        update.body,
+        body,
         author,
         now,
       );
-    return { kind: "saved", value: this.respond(viewer) };
   }
 }
