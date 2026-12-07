@@ -1,175 +1,162 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PrdResponse } from "@/contracts/outcome-prd";
+import { Awareness } from "y-protocols/awareness";
+import type * as Y from "yjs";
 import {
   emptyPrdResponseFixture,
   prdResponseFixture,
 } from "@/contracts/outcome-prd.fixture";
+import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
+import type { PrdDocConnection } from "../logic/use-prd-doc";
 import { OutcomePrd } from "./outcome-prd";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function bodyOf(call: unknown[]): Record<string, unknown> {
-  return JSON.parse((call[1] as RequestInit).body as string);
-}
-function withSection(
-  base: PrdResponse,
-  key: string,
-  patch: Partial<PrdResponse["sections"][number]>,
-): PrdResponse {
+// 同時に書く文書の接続の代わり。サーバーから届いた・切れた・閉じたことにする操作を返す。
+function connected(options: { synced?: boolean } = {}) {
+  const state: {
+    doc: Y.Doc | null;
+    awareness: Awareness | null;
+    sync: ((synced: boolean) => void)[];
+    status: ((status: "connected" | "connecting" | "disconnected") => void)[];
+    closed: ((code: number) => void)[];
+  } = { doc: null, awareness: null, sync: [], status: [], closed: [] };
+  const connect = (doc: Y.Doc): PrdDocConnection => {
+    state.doc = doc;
+    state.awareness = new Awareness(doc);
+    return {
+      awareness: state.awareness,
+      onSync: (listener) => {
+        state.sync.push(listener);
+        if (options.synced !== false) queueMicrotask(() => listener(true));
+      },
+      onStatus: (listener) => state.status.push(listener),
+      onClosed: (listener) => state.closed.push(listener),
+      destroy: () => {},
+    };
+  };
   return {
-    ...base,
-    sections: base.sections.map((section) =>
-      section.key === key ? { ...section, ...patch } : section,
-    ),
+    connect,
+    state,
+    text(section: string): Y.Text {
+      if (!state.doc) throw new Error("つないでいません");
+      return state.doc.getText(prdDocTextKey(section));
+    },
   };
 }
 
-it("節ごとに書いて、その節の版を付けて保存する", async () => {
-  const empty = emptyPrdResponseFixture();
-  const saved = withSection(empty, "problem", {
-    body: "仲間が見つからない",
-    revision: 1,
-    updatedAt: 1,
-    author: "person",
-  });
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json(empty))
-    .mockResolvedValueOnce(Response.json(saved));
-  vi.stubGlobal("fetch", fetch);
-  render(<OutcomePrd roomId="room" />);
-  const problem = await screen.findByRole("group", { name: "課題" });
-  // 空の節は畳んであり、書くと開いて入力欄へフォーカスが移る。
-  expect(within(problem).queryByRole("textbox")).toBeNull();
-  fireEvent.click(within(problem).getByRole("button", { name: "課題を書く" }));
-  expect(within(problem).getByRole("textbox")).toHaveFocus();
-  fireEvent.change(within(problem).getByRole("textbox"), {
-    target: { value: "仲間が見つからない" },
-  });
-  fireEvent.click(within(problem).getByRole("button", { name: "保存する" }));
-  expect(
-    await within(problem).findByText("保存しました", {
-      selector: '[role="status"]',
-    }),
-  ).toBeInTheDocument();
-  expect(fetch.mock.calls[1][0]).toBe("/api/completed-rooms/room/prd");
-  expect(bodyOf(fetch.mock.calls[1])).toEqual({
-    section: "problem",
-    revision: 0,
-    body: "仲間が見つからない",
-  });
-});
-
-it("AI が書いた節には、AI が書いたことを添える", async () => {
+it("文書がそろうまでは読み込み中にし、そろったら節を出す。ほかの人が打った文字はその節に出る", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(Response.json(prdResponseFixture())),
+    vi.fn().mockResolvedValue(Response.json(emptyPrdResponseFixture())),
   );
-  render(<OutcomePrd roomId="room" />);
+  const fake = connected({ synced: false });
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  expect(await screen.findByText("PRD の下書きを読み込み中…")).toBeVisible();
+  expect(screen.queryByRole("group", { name: "課題" })).toBeNull();
+  act(() => {
+    fake.text("problem").insert(0, "仲間が見つからない");
+    for (const listener of fake.state.sync) listener(true);
+  });
+  const problem = await screen.findByRole("group", { name: "課題" });
+  expect(within(problem).getByText("仲間が見つからない")).toBeVisible();
+  // 空の節は畳み、書くと決めたら開く。保存のボタンは無い（打った分はすぐ届く）。
+  const users = screen.getByRole("group", { name: "使う人" });
+  expect(
+    within(users).getByRole("button", { name: "使う人を書く" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "保存する" })).toBeNull();
+  act(() => fake.text("users").insert(0, "通勤する人"));
+  expect(await within(users).findByText("通勤する人")).toBeVisible();
+});
+
+it("AI が書いた節には、人が書き足すまで AI が書いたことを添える", async () => {
+  const data = prdResponseFixture();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
+  const fake = connected({ synced: false });
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  const ai = data.sections.find((section) => section.author === "ai");
+  if (!ai) throw new Error("AI の節がありません");
+  act(() => {
+    for (const section of data.sections)
+      fake.text(section.key).insert(0, section.body);
+    for (const listener of fake.state.sync) listener(true);
+  });
   const solution = await screen.findByRole("group", { name: "解決策" });
   expect(within(solution).getByText("AI が書きました")).toBeVisible();
   const problem = screen.getByRole("group", { name: "課題" });
   expect(within(problem).queryByText("AI が書きました")).toBeNull();
+  act(() => fake.text(ai.key).insert(0, "人が足した "));
+  expect(within(solution).queryByText("AI が書きました")).toBeNull();
 });
 
-it("ほかの人が先に同じ節を保存したら、書きかけを残して最新に戻せるようにする", async () => {
-  const empty = emptyPrdResponseFixture();
-  const latest = withSection(empty, "users", {
-    body: "先に書かれた使う人",
-    revision: 1,
-    updatedAt: 1,
-    author: "person",
-  });
+it("いま一緒に開いている人を、名前と付箋の色で出す", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json(empty))
-      .mockResolvedValueOnce(
-        Response.json({ error: "conflict", latest }, { status: 409 }),
-      ),
+    vi.fn().mockResolvedValue(Response.json(emptyPrdResponseFixture())),
   );
-  render(<OutcomePrd roomId="room" />);
-  const users = await screen.findByRole("group", { name: "使う人" });
-  fireEvent.click(within(users).getByRole("button", { name: "使う人を書く" }));
-  const field = within(users).getByRole("textbox");
-  fireEvent.change(field, { target: { value: "私の書きかけ" } });
-  fireEvent.click(within(users).getByRole("button", { name: "保存する" }));
-  expect(await within(users).findByRole("status")).toHaveTextContent(
-    /ほかの人がこの節を先に保存しました/,
-  );
-  expect(field).toHaveValue("私の書きかけ");
-  fireEvent.click(
-    within(users).getByRole("button", { name: "最新の内容にする" }),
-  );
-  expect(field).toHaveValue("先に書かれた使う人");
-  // 押したボタンは消えるので、本文の欄へフォーカスを戻す。
-  expect(field).toHaveFocus();
+  const fake = connected();
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  await screen.findByRole("group", { name: "課題" });
+  act(() => {
+    const awareness = fake.state.awareness;
+    if (!awareness) throw new Error("つないでいません");
+    awareness.states.set(7, { user: { name: "Guest", colorId: "blue" } });
+    awareness.meta.set(7, { clock: 1, lastUpdated: Date.now() });
+    awareness.emit("change", [
+      { added: [7], updated: [], removed: [] },
+      "remote",
+    ]);
+  });
+  const peers = await screen.findByRole("list", {
+    name: "いま一緒に書いている人",
+  });
+  expect(within(peers).getByText("Guest")).toBeVisible();
+  expect(within(peers).getByTestId("member-color-chip")).toBeVisible();
 });
 
-it("保存できなかったら知らせ、書きかけを残す", async () => {
+it("切れたら、打った分は残りつながると届くと知らせ、書くのは止めない", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json(emptyPrdResponseFixture()))
-      .mockResolvedValueOnce(new Response(null, { status: 500 })),
+    vi.fn().mockResolvedValue(Response.json(emptyPrdResponseFixture())),
   );
-  render(<OutcomePrd roomId="room" />);
-  const metrics = await screen.findByRole("group", { name: "成功の指標" });
-  fireEvent.click(
-    within(metrics).getByRole("button", { name: "成功の指標を書く" }),
-  );
-  const field = within(metrics).getByRole("textbox");
-  fireEvent.change(field, { target: { value: "週 3 回使われる" } });
-  fireEvent.click(within(metrics).getByRole("button", { name: "保存する" }));
-  expect(await within(metrics).findByRole("alert")).toHaveTextContent(
-    "保存できませんでした",
-  );
-  expect(field).toHaveValue("週 3 回使われる");
-});
-
-it("保存の返事を待つ間は、もう一度押しても送らない", async () => {
-  let finish: (response: Response) => void = () => {};
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json(emptyPrdResponseFixture()))
-    .mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finish = resolve;
-        }),
-    );
-  vi.stubGlobal("fetch", fetch);
-  render(<OutcomePrd roomId="room" />);
-  const features = await screen.findByRole("group", { name: "機能" });
-  fireEvent.click(within(features).getByRole("button", { name: "機能を書く" }));
-  fireEvent.change(within(features).getByRole("textbox"), {
-    target: { value: "募集の一覧" },
+  const fake = connected();
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  await screen.findByRole("group", { name: "課題" });
+  act(() => {
+    for (const listener of fake.state.status) listener("disconnected");
   });
-  const save = within(features).getByRole("button", { name: "保存する" });
-  fireEvent.click(save);
-  fireEvent.click(save);
-  expect(fetch).toHaveBeenCalledTimes(2);
-  expect(save).toHaveAttribute("aria-disabled", "true");
-  finish(
-    Response.json(
-      withSection(emptyPrdResponseFixture(), "features", {
-        body: "募集の一覧",
-        revision: 1,
-        updatedAt: 1,
-        author: "person",
-      }),
-    ),
-  );
+  const message =
+    "つながっていません。打った内容はこの画面に残り、つながると届きます。";
+  // 見える知らせと、読み上げの領域の両方に出す。
   expect(
-    await within(features).findByText("保存しました", {
-      selector: '[role="status"]',
-    }),
+    await screen.findByText(message, { selector: "p[aria-hidden]" }),
+  ).toBeVisible();
+  expect(
+    screen.getByText(message, { selector: "[role=status]" }),
   ).toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "課題" })).toBeVisible();
+});
+
+it("サーバーが閉じたら書けないことを知らせ、読み込み直せるようにする", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json(prdResponseFixture())),
+  );
+  const reload = vi.fn();
+  vi.stubGlobal("location", { ...window.location, reload });
+  const fake = connected();
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  await screen.findByRole("group", { name: "課題" });
+  act(() => {
+    for (const listener of fake.state.closed) listener(4401);
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("この PRD に書けなくなりました");
+  fireEvent.click(screen.getByRole("button", { name: "読み込み直す" }));
+  expect(reload).toHaveBeenCalled();
 });
 
 it("読み込めないときは知らせて、もう一度読み込める", async () => {
@@ -178,7 +165,7 @@ it("読み込めないときは知らせて、もう一度読み込める", asyn
     .mockResolvedValueOnce(new Response(null, { status: 500 }))
     .mockResolvedValueOnce(Response.json(emptyPrdResponseFixture()));
   vi.stubGlobal("fetch", fetch);
-  render(<OutcomePrd roomId="room" />);
+  render(<OutcomePrd roomId="room" connect={connected().connect} />);
   fireEvent.click(await screen.findByRole("button", { name: "再読み込み" }));
   expect(await screen.findByRole("group", { name: "課題" })).toBeVisible();
 });
@@ -195,7 +182,12 @@ it("つなげる人には、自分の Claude で書く案内と、この成果�
       }),
     ),
   );
-  render(<OutcomePrd roomId="9c7a1e2b-1111-4111-8111-111111111111" />);
+  render(
+    <OutcomePrd
+      roomId="9c7a1e2b-1111-4111-8111-111111111111"
+      connect={connected().connect}
+    />,
+  );
   const guide = await screen.findByRole("region", {
     name: "自分の Claude で書く",
   });
@@ -223,7 +215,7 @@ it("つなげない人・環境には、自分の Claude の案内を出さな�
         Response.json({ ...emptyPrdResponseFixture(), connector: null }),
       ),
   );
-  render(<OutcomePrd roomId="room" />);
+  render(<OutcomePrd roomId="room" connect={connected().connect} />);
   await screen.findByRole("group", { name: "課題" });
   expect(
     screen.queryByRole("region", { name: "自分の Claude で書く" }),
@@ -244,7 +236,13 @@ it("ゲストには、ログインすれば自分の Claude で書けると伝�
       }),
     ),
   );
-  render(<OutcomePrd roomId="room" onSignIn={onSignIn} />);
+  render(
+    <OutcomePrd
+      roomId="room"
+      onSignIn={onSignIn}
+      connect={connected().connect}
+    />,
+  );
   const guide = await screen.findByRole("region", {
     name: "自分の Claude で書く",
   });
@@ -257,65 +255,6 @@ it("ゲストには、ログインすれば自分の Claude で書けると伝�
   expect(onSignIn).toHaveBeenCalled();
 });
 
-it("ログインなどで画面を離れても、書きかけの節を同じタブに残して戻す", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockImplementation(async () => Response.json(emptyPrdResponseFixture())),
-  );
-  const first = render(<OutcomePrd roomId="room-draft" userId="user-a" />);
-  const problem = await screen.findByRole("group", { name: "課題" });
-  fireEvent.click(within(problem).getByRole("button", { name: "課題を書く" }));
-  fireEvent.change(within(problem).getByRole("textbox"), {
-    target: { value: "書きかけの課題" },
-  });
-  first.unmount();
-  // 同じタブでも、ほかの人には書きかけを出さない。
-  const other = render(<OutcomePrd roomId="room-draft" userId="user-b" />);
-  const otherProblem = await screen.findByRole("group", { name: "課題" });
-  expect(within(otherProblem).queryByRole("textbox")).toBeNull();
-  other.unmount();
-  render(<OutcomePrd roomId="room-draft" userId="user-a" />);
-  const restored = await screen.findByRole("group", { name: "課題" });
-  expect(within(restored).getByRole("textbox")).toHaveValue("書きかけの課題");
-  expect(
-    within(restored).getByRole("button", { name: "保存する" }),
-  ).toHaveAttribute("aria-disabled", "false");
-  window.sessionStorage.clear();
-});
-
-it("離れている間にほかの人が同じ節を保存していたら、戻した書きかけで黙って上書きせず知らせる", async () => {
-  const empty = emptyPrdResponseFixture();
-  const later = withSection(empty, "solution", {
-    body: "離れている間に書かれた解決策",
-    revision: 1,
-    updatedAt: 1,
-    author: "ai",
-  });
-  const fetch = vi
-    .fn()
-    .mockImplementationOnce(async () => Response.json(empty))
-    .mockImplementation(async () => Response.json(later));
-  vi.stubGlobal("fetch", fetch);
-  const first = render(<OutcomePrd roomId="room-away" userId="user-a" />);
-  const solution = await screen.findByRole("group", { name: "解決策" });
-  fireEvent.click(
-    within(solution).getByRole("button", { name: "解決策を書く" }),
-  );
-  fireEvent.change(within(solution).getByRole("textbox"), {
-    target: { value: "私の書きかけ" },
-  });
-  first.unmount();
-  render(<OutcomePrd roomId="room-away" userId="user-a" />);
-  const restored = await screen.findByRole("group", { name: "解決策" });
-  expect(within(restored).getByRole("textbox")).toHaveValue("私の書きかけ");
-  expect(within(restored).getByRole("status")).toHaveTextContent(
-    /ほかの人がこの節を先に保存しました/,
-  );
-  window.sessionStorage.clear();
-});
-
 it("成果の PRD の段から、カードを組み立てるキャンバスへ移れる", async () => {
   vi.stubGlobal(
     "fetch",
@@ -323,7 +262,13 @@ it("成果の PRD の段から、カードを組み立てるキャンバスへ�
       .fn()
       .mockImplementation(async () => Response.json(emptyPrdResponseFixture())),
   );
-  render(<OutcomePrd roomId="room" canvasHref="/completed-rooms/room/graph" />);
+  render(
+    <OutcomePrd
+      roomId="room"
+      canvasHref="/completed-rooms/room/graph"
+      connect={connected().connect}
+    />,
+  );
   expect(
     await screen.findByRole("link", { name: "キャンバスで組み立てる" }),
   ).toHaveAttribute("href", "/completed-rooms/room/graph");

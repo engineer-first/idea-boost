@@ -41,11 +41,8 @@ export function CompletedRoomDetail({
   accountLink,
   aiFeatures = true,
   prdSignIn,
-  userId,
 }: {
   roomId: string;
-  /** 見ている人。PRD の書きかけをこの人のものとしてタブに残す。 */
-  userId?: string;
   accountLink?: ReactNode;
   /** ゲストが PRD の段から自分の Claude をつなぐために Google でログインする。戻り先はこの成果の PRD の段。 */
   prdSignIn?: () => Promise<void>;
@@ -181,7 +178,6 @@ export function CompletedRoomDetail({
           <OutcomePrd
             key={`prd-${roomId}`}
             roomId={roomId}
-            userId={userId}
             onSignIn={prdSignIn}
             canvasHref={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
           />

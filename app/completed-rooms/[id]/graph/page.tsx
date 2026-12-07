@@ -32,7 +32,6 @@ export default async function CompletedRoomGraphPage({
     <OutcomeGraph
       key={`${user.sub}:${id}`}
       roomId={id}
-      userId={user.sub}
       signedIn={user.kind === "account"}
       onSignIn={
         user.kind === "guest"

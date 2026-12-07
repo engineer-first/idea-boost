@@ -18,8 +18,6 @@ import { OutcomePrd } from "./outcome-prd";
 
 export type OutcomeGraphProps = {
   roomId: string;
-  /** 見ている人。PRD の書きかけをこの人のものとしてタブに残す。 */
-  userId?: string;
   /** Google でログインしているか。自分の Claude で実行できるのはログインした人だけ。 */
   signedIn: boolean;
   /** ゲストが Google でログインする。ログイン後はこの画面へ戻る。 */
@@ -32,7 +30,6 @@ export type OutcomeGraphProps = {
  */
 export function OutcomeGraph({
   roomId,
-  userId,
   signedIn,
   onSignIn,
 }: OutcomeGraphProps) {
@@ -122,7 +119,7 @@ export function OutcomeGraph({
       readable={
         only?.answer ? { card: only, number: numberOf.get(only.id) ?? 0 } : null
       }
-      prd={<OutcomePrd roomId={roomId} userId={userId} onSignIn={onSignIn} />}
+      prd={<OutcomePrd roomId={roomId} onSignIn={onSignIn} />}
       backHref={`/completed-rooms/${encodeURIComponent(roomId)}?${OUTCOME_STEP_PARAM}=prd`}
       phone={phone}
       wide={wide}
