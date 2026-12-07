@@ -5,10 +5,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import type { LandingEntry } from "../logic/landing-entry";
 import { ABOUT_PATHS, LANDING_PATHS } from "../logic/landing-metadata";
-import {
-  getLandingStructuredData,
-  serializeStructuredData,
-} from "../logic/landing-structured-data";
+import { getLandingStructuredData } from "../logic/landing-structured-data";
 import {
   landingCtaClass,
   landingHeadingClass,
@@ -25,6 +22,7 @@ import { LandingPopularGuides } from "./landing-popular-guides";
 import { LandingScenesSection } from "./landing-scenes-section";
 import { LandingSiteNav } from "./landing-site-nav";
 import { LandingStartSection } from "./landing-start-section";
+import { StructuredDataScript } from "./structured-data-script";
 
 export type LandingViewProps = {
   isLoggedIn: boolean;
@@ -58,14 +56,7 @@ export function LandingView({
       className={`${styles.theme} min-h-0 flex-1 overflow-y-auto bg-[var(--lp-surface)] text-[var(--lp-ink)] selection:bg-[var(--lp-tint)] [color-scheme:light]`}
       data-testid="landing-scroll"
     >
-      <script
-        type="application/ld+json"
-        // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
-        dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(getLandingStructuredData(locale)),
-        }}
-      />
+      <StructuredDataScript data={getLandingStructuredData(locale)} />
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-2 sm:px-10">
         <p className="flex items-center gap-2 text-lg font-bold tracking-tight text-[var(--lp-accent)]">
           <Image

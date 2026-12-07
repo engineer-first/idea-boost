@@ -1,0 +1,74 @@
+# 同じ回避策・ヘルパーを各ファイルに書き写さず、1 か所の部品・ヘルパーを使わせる。
+# エージェントは近くの例を写すため、写しが 1 つ残ると次の変更で増える。
+# 一本化した場所（ignores）だけで書けるようにし、新しく書いたらここで止める。
+id: structured-data-through-shared-script
+language: tsx
+severity: error
+ignores:
+  - features/landing/molecules/structured-data-script.tsx
+  - components/dependency-diagrams/dependency-diagram-view.tsx
+message: dangerouslySetInnerHTML を書かない。構造化データ（JSON-LD）は StructuredDataScript を使う
+note: |
+  `import { StructuredDataScript } from "@/features/landing"`（landing 内は相対 import）。
+  `<` を逃がした JSON で埋め込む処理と、Biome の例外はその部品の 1 か所にだけ置く。
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: ^dangerouslySetInnerHTML$
+---
+id: keyboard-scroll-region-through-shared-component
+language: tsx
+severity: error
+message: スクロール領域を Tab で選べるようにするときは、tabIndex と biome-ignore を書かず ScrollRegion を使う
+note: |
+  `import { ScrollRegion } from "@/components/ui/scroll-region"`。`as="main"` で main にもなり、
+  aria-label か aria-labelledby を型で必須にしている。
+rule:
+  kind: comment
+  regex: noNoninteractiveTabindex
+---
+id: worker-specs-use-next-of-type
+language: typescript
+severity: error
+files:
+  - workers/**/*.spec.ts
+message: WS のメッセージを種類で待つ関数を spec に書かない。workers/test-helpers.ts の nextOfType を使う
+note: |
+  `await nextOfType(socket, "phase:updated")`。待っている種類のほかに error が届いたら失敗し、
+  error を待つときは `nextOfType(socket, "error")`。届くまでに多く読むなら第 3 引数で上限を上げる。
+# 「目当ての種類が来たらループの中で返す」関数を見る。次の 1 通を確かめる関数（ループの外で返す）は対象外。
+rule:
+  kind: function_declaration
+  has:
+    stopBy: end
+    any:
+      - kind: for_statement
+      - kind: while_statement
+    all:
+      - has:
+          stopBy: end
+          pattern: await $S.next()
+      - has:
+          stopBy: end
+          kind: return_statement
+---
+id: browser-specs-use-shared-geometry
+language: typescript
+severity: error
+files:
+  - tests/browser/**/*.spec.ts
+message: 位置の型・重なりの判定・位置の取得を spec に書かない。tests/browser/geometry.ts の Box・overlaps・boxOf を使う
+note: |
+  `import { type Box, boxOf, overlaps } from "./geometry"`。判定を変えたいとき（許容幅など）は、
+  別の名前で目的が分かる関数にする。
+rule:
+  any:
+    - kind: type_alias_declaration
+      has:
+        field: name
+        regex: ^Box$
+    - kind: function_declaration
+      has:
+        field: name
+        regex: ^overlaps$

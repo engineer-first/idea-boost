@@ -5,6 +5,7 @@ import {
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   type TestUser,
@@ -44,14 +45,6 @@ function change(socket: RoomSocket, settings: unknown) {
   return operationId;
 }
 
-async function replyOf(socket: RoomSocket, type: string) {
-  for (let i = 0; i < 10; i++) {
-    const message = await socket.next();
-    if (message.type === type) return message;
-  }
-  throw new Error(`${type} が届きませんでした。`);
-}
-
 function stored(roomId: string) {
   return runInRoomDO(roomId, (_room, state) =>
     getIdeaMapSettings(state.storage.sql),
@@ -74,7 +67,9 @@ describe("2軸マップの設定の変更", () => {
     const { roomId, peer, a, b } = await setup();
     const operationId = change(b, CUSTOM);
     for (const socket of [a, b])
-      expect(await replyOf(socket, "room:idea-map-settings-changed")).toEqual({
+      expect(
+        await nextOfType(socket, "room:idea-map-settings-changed"),
+      ).toEqual({
         type: "room:idea-map-settings-changed",
         ideaMapSettings: CUSTOM,
         operationId,
@@ -90,11 +85,13 @@ describe("2軸マップの設定の変更", () => {
   it("既定の軸へ戻せる", async () => {
     const { roomId, a } = await setup();
     change(a, CUSTOM);
-    await replyOf(a, "room:idea-map-settings-changed");
+    await nextOfType(a, "room:idea-map-settings-changed");
     change(a, DEFAULT);
-    expect(await replyOf(a, "room:idea-map-settings-changed")).toMatchObject({
-      ideaMapSettings: DEFAULT,
-    });
+    expect(await nextOfType(a, "room:idea-map-settings-changed")).toMatchObject(
+      {
+        ideaMapSettings: DEFAULT,
+      },
+    );
     expect(await stored(roomId)).toEqual(DEFAULT);
   });
 
@@ -120,7 +117,7 @@ describe("2軸マップの設定の変更", () => {
       room.setPhase({ kind: "step", phase: 1, step: 1 }, owner.sub),
     );
     const operationId = change(a, CUSTOM);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
@@ -133,7 +130,7 @@ describe("2軸マップの設定の変更", () => {
       state.storage.sql.exec("DELETE FROM members WHERE user_id=?", owner.sub),
     );
     const operationId = change(a, CUSTOM);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });

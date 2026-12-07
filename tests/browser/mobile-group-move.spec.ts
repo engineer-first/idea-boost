@@ -9,6 +9,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { type Box, boxOf } from "./geometry";
 import { includeMobile } from "./viewports";
 
 // スマホ縦の 1-3（D1）。付箋をタップで選ぶと下のシートにグループの一覧を出し、
@@ -28,12 +29,8 @@ afterEach(async () => {
   await page?.context().close();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
-
-async function box(testId: string): Promise<Box> {
-  const found = await page.getByTestId(testId).boundingBox();
-  if (!found) throw new Error(`${testId} の位置が取れません`);
-  return found;
+function box(testId: string): Promise<Box> {
+  return boxOf(page.getByTestId(testId));
 }
 
 function center(target: Box) {

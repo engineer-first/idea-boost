@@ -6,9 +6,9 @@ import {
   getGuideIndexStructuredData,
   guidePath,
 } from "../logic/guide-metadata";
-import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingLinkClass } from "../logic/landing-styles";
 import { GuidePage } from "./guide-page";
+import { StructuredDataScript } from "./structured-data-script";
 
 /** 解説の一覧（/guides・/en/guides）。 */
 export function GuideIndexView({ locale }: { locale: AppLocale }) {
@@ -16,14 +16,7 @@ export function GuideIndexView({ locale }: { locale: AppLocale }) {
   const other: AppLocale = locale === "ja" ? "en" : "ja";
   return (
     <GuidePage locale={locale} alternateHref={GUIDES_PATHS[other]}>
-      <script
-        type="application/ld+json"
-        // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
-        dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(getGuideIndexStructuredData(locale)),
-        }}
-      />
+      <StructuredDataScript data={getGuideIndexStructuredData(locale)} />
       <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
         {index.heading}
       </h1>

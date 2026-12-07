@@ -6,6 +6,7 @@ import {
   createRoomAs,
   currentPhaseExpectation,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   sessionCookieFor,
@@ -37,16 +38,6 @@ const guest = {
   email: "guest@example.test",
 };
 const roomIdBySocket = new WeakMap<RoomSocket, string>();
-async function until(
-  socket: RoomSocket,
-  type: string,
-): Promise<Record<string, unknown>> {
-  for (;;) {
-    const message = await socket.next();
-
-    if (message.type === type) return message;
-  }
-}
 async function setup() {
   const { roomId, inviteCode } = await createRoomAs(host);
   await joinRoomAs(guest, inviteCode);
@@ -111,7 +102,7 @@ describe("一人ずつの共有", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    await until(owner, "phase:updated");
+    await nextOfType(owner, "phase:updated");
     const reconnect = await connectRoomAs(host, roomId);
     expect(await reconnect.next()).toMatchObject({
       type: "snapshot",
@@ -191,7 +182,7 @@ describe("一人ずつの共有", () => {
         broadcaster: new RoomBroadcaster(state),
       });
     });
-    const ready = (await sharingMessage(owner)).sharing;
+    const ready = (await nextOfType(owner, "sharing:updated")).sharing;
     member.ws.send(
       JSON.stringify({
         type: "sharing:start",
@@ -199,9 +190,9 @@ describe("一人ずつの共有", () => {
         durationMs: 30000,
       }),
     );
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     await makeTurnDue(roomId);
-    const firstTurn = (await sharingMessage(owner)).sharing;
+    const firstTurn = (await nextOfType(owner, "sharing:updated")).sharing;
     await expireTurn(roomId);
     owner.ws.send(
       JSON.stringify({
@@ -210,9 +201,9 @@ describe("一人ずつの共有", () => {
         outcome: "done",
       }),
     );
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     await makeTurnDue(roomId);
-    const finalTurn = (await sharingMessage(owner)).sharing;
+    const finalTurn = (await nextOfType(owner, "sharing:updated")).sharing;
     await expireTurn(roomId);
 
     member.ws.send(
@@ -222,12 +213,12 @@ describe("一人ずつの共有", () => {
         outcome: "done",
       }),
     );
-    let completed = await until(member, "sharing:updated");
+    let completed = await nextOfType(member, "sharing:updated");
     while (
       completed.type === "sharing:updated" &&
       (completed.sharing as SharingState).status !== "complete"
     )
-      completed = await until(member, "sharing:updated");
+      completed = await nextOfType(member, "sharing:updated");
     if (completed.type !== "sharing:updated") {
       throw new Error(`sharing:updatedを期待: ${completed.type}`);
     }
@@ -245,7 +236,7 @@ describe("一人ずつの共有", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    expect(await until(owner, "phase:updated")).toMatchObject({
+    expect(await nextOfType(owner, "phase:updated")).toMatchObject({
       phase: { kind: "step", phase: 1, step: 1 },
       isAdditionalWriting: true,
     });
@@ -258,13 +249,6 @@ describe("一人ずつの共有", () => {
   });
 });
 
-// 状態はWSの観測値を使い、時刻境界だけをテスト用DO内部から進める。
-async function sharingMessage(socket: RoomSocket) {
-  for (;;) {
-    const message = await socket.next();
-    if (message.type === "sharing:updated") return message;
-  }
-}
 async function enterSharing(owner: RoomSocket, roomId: string) {
   owner.ws.send(
     JSON.stringify({
@@ -272,7 +256,7 @@ async function enterSharing(owner: RoomSocket, roomId: string) {
       ...(await currentPhaseExpectation(roomId)),
     }),
   );
-  await until(owner, "phase:updated");
+  await nextOfType(owner, "phase:updated");
   const connection = await connectRoomAs(host, roomId);
   const snapshot = await connection.next();
   connection.close();
@@ -336,7 +320,7 @@ describe("共有の遷移と同期", () => {
           durationMs: 180000,
         }),
       );
-      const pending = await sharingMessage(owner);
+      const pending = await nextOfType(owner, "sharing:updated");
       expect(pending.sharing).toMatchObject({
         status: "active",
         currentIndex: 0,
@@ -345,14 +329,14 @@ describe("共有の遷移と同期", () => {
       expect(pending.sharing.startsAt).toBe(before + 2000);
       clock.mockReturnValue(before + 1999);
       expect(pending.timer).toEqual({ status: "idle" });
-      expect(await sharingMessage(member)).toEqual(pending);
+      expect(await nextOfType(member, "sharing:updated")).toEqual(pending);
       await runInRoomDO(roomId, (instance) => instance.alarm());
       expect(await stub.getTimerState()).toEqual({ status: "idle" });
       expect((await currentSnapshot(roomId)).sharing).toEqual(pending.sharing);
       // 実際のAlarm経路で、予告期限ちょうどに持ち時間が始まることを検証する。
       clock.mockReturnValue(before + 2000);
       await runInRoomDO(roomId, (instance) => instance.alarm());
-      const running = await sharingMessage(owner);
+      const running = await nextOfType(owner, "sharing:updated");
       expect(running.timer).toMatchObject({
         status: "running",
         durationMs: 180000,
@@ -363,7 +347,7 @@ describe("共有の遷移と同期", () => {
       expect(running.timer.endsAt).toBe(before + 2000 + 180000);
       expect(running.timer.endsAt - running.serverNow).toBe(180000);
       expect(running.sharing.startsAt).toBeNull();
-      expect(await sharingMessage(member)).toEqual(running);
+      expect(await nextOfType(member, "sharing:updated")).toEqual(running);
     } finally {
       clock.mockRestore();
       owner.close();
@@ -381,7 +365,7 @@ describe("共有の遷移と同期", () => {
         durationMs: 30000,
       }),
     );
-    const pending = await sharingMessage(owner);
+    const pending = await nextOfType(owner, "sharing:updated");
     owner.ws.send(
       JSON.stringify({
         type: "sharing:advance",
@@ -389,9 +373,11 @@ describe("共有の遷移と同期", () => {
         outcome: "done",
       }),
     );
-    expect((await sharingMessage(owner)).sharing).toEqual(pending.sharing);
+    expect((await nextOfType(owner, "sharing:updated")).sharing).toEqual(
+      pending.sharing,
+    );
     await makeTurnDue(roomId);
-    let state = (await sharingMessage(owner)).sharing;
+    let state = (await nextOfType(owner, "sharing:updated")).sharing;
     member.ws.send(
       JSON.stringify({
         type: "sharing:advance",
@@ -399,22 +385,24 @@ describe("共有の遷移と同期", () => {
         outcome: "done",
       }),
     );
-    expect(await until(member, "error")).toMatchObject({ code: "forbidden" });
+    expect(await nextOfType(member, "error")).toMatchObject({
+      code: "forbidden",
+    });
     await expireTurn(roomId);
-    expect(await until(owner, "timer:updated")).toMatchObject({
+    expect(await nextOfType(owner, "timer:updated")).toMatchObject({
       timer: { status: "ended" },
     });
-    expect(await until(member, "timer:updated")).toMatchObject({
+    expect(await nextOfType(member, "timer:updated")).toMatchObject({
       timer: { status: "ended" },
     });
     owner.ws.send(JSON.stringify({ type: "timer:extend" }));
-    const extended = await until(owner, "timer:updated");
+    const extended = await nextOfType(owner, "timer:updated");
     expect(extended).toMatchObject({
       timer: { status: "running", durationMs: 60000, extensionUsed: true },
     });
-    expect(await until(member, "timer:updated")).toEqual(extended);
+    expect(await nextOfType(member, "timer:updated")).toEqual(extended);
     await expireTurn(roomId);
-    expect(await until(owner, "timer:updated")).toMatchObject({
+    expect(await nextOfType(owner, "timer:updated")).toMatchObject({
       timer: { status: "ended", extensionUsed: true },
     });
     const advance = {
@@ -424,24 +412,28 @@ describe("共有の遷移と同期", () => {
     };
     owner.ws.send(JSON.stringify(advance));
     owner.ws.send(JSON.stringify(advance));
-    state = (await sharingMessage(owner)).sharing;
+    state = (await nextOfType(owner, "sharing:updated")).sharing;
     expect(state).toMatchObject({
       currentIndex: 1,
       results: ["done"],
       durationMs: 30000,
     });
-    expect((await sharingMessage(member)).sharing).toEqual(state);
-    expect((await sharingMessage(owner)).sharing).toEqual(state);
-    expect((await sharingMessage(owner)).sharing).toEqual(state);
+    expect((await nextOfType(member, "sharing:updated")).sharing).toEqual(
+      state,
+    );
+    expect((await nextOfType(owner, "sharing:updated")).sharing).toEqual(state);
+    expect((await nextOfType(owner, "sharing:updated")).sharing).toEqual(state);
     await makeTurnDue(roomId);
-    const second = await sharingMessage(owner);
+    const second = await nextOfType(owner, "sharing:updated");
     expect(second.timer).toMatchObject({
       status: "running",
       durationMs: 30000,
     });
     expect(second.timer).not.toHaveProperty("extensionUsed");
     owner.ws.send(JSON.stringify(advance));
-    expect((await sharingMessage(owner)).sharing.currentIndex).toBe(1);
+    expect(
+      (await nextOfType(owner, "sharing:updated")).sharing.currentIndex,
+    ).toBe(1);
     await expireTurn(roomId);
     member.ws.send(
       JSON.stringify({
@@ -450,7 +442,7 @@ describe("共有の遷移と同期", () => {
         outcome: "done",
       }),
     );
-    const completed = await sharingMessage(owner);
+    const completed = await nextOfType(owner, "sharing:updated");
     expect(completed.sharing).toMatchObject({
       status: "complete",
       currentIndex: null,
@@ -478,7 +470,7 @@ describe("共有の遷移と同期", () => {
     };
     await joinRoomAs(late, inviteCode);
     await joinRoomAs(late, inviteCode);
-    const joined = (await sharingMessage(owner)).sharing;
+    const joined = (await nextOfType(owner, "sharing:updated")).sharing;
     expect(joined.order.map(({ userId }) => userId)).toEqual([
       ...ready.order.map(({ userId }) => userId),
       late.sub,
@@ -490,7 +482,7 @@ describe("共有の遷移と同期", () => {
         durationMs: 30000,
       }),
     );
-    const pending = await sharingMessage(owner);
+    const pending = await nextOfType(owner, "sharing:updated");
     const returned = await currentSnapshot(roomId);
     expect(returned).toMatchObject({
       sharing: pending.sharing,
@@ -522,7 +514,7 @@ describe("共有の遷移と同期", () => {
         revision: ready.revision,
       }),
     );
-    const startedMessage = await until(member, "sharing:updated");
+    const startedMessage = await nextOfType(member, "sharing:updated");
     if (startedMessage.type !== "sharing:updated") {
       throw new Error(`sharing:updatedを期待: ${startedMessage.type}`);
     }
@@ -534,7 +526,7 @@ describe("共有の遷移と同期", () => {
         revision: started.revision,
       }),
     );
-    expect(await until(member, "sharing:updated")).toMatchObject({
+    expect(await nextOfType(member, "sharing:updated")).toMatchObject({
       type: "sharing:updated",
     });
     const outsider = {
@@ -625,12 +617,12 @@ it.each([
     owner.ws.send(
       JSON.stringify({ type: "note:create", content: "ホストだけの下書き" }),
     );
-    const hostInserted = await until(owner, "note:inserted");
+    const hostInserted = await nextOfType(owner, "note:inserted");
     const hostNoteId = (hostInserted.note as { id: string }).id;
     member.ws.send(
       JSON.stringify({ type: "note:create", content: "参加者の説明" }),
     );
-    const inserted = await until(member, "note:inserted");
+    const inserted = await nextOfType(member, "note:inserted");
     const noteId = (inserted.note as { id: string }).id;
     const ready = await prepareLegacySharing(owner, roomId);
     const publish = async (socket: RoomSocket, id: string) => {
@@ -653,7 +645,7 @@ it.each([
             : {}),
         }),
       );
-      return until(socket, receipt ? "note:share:result" : "error");
+      return nextOfType(socket, receipt ? "note:share:result" : "error");
     };
     const rejected = receipt ? { status: "rejected" } : { code: "forbidden" };
     expect(await publish(member, noteId)).toMatchObject(rejected);
@@ -664,10 +656,10 @@ it.each([
         durationMs: 30000,
       }),
     );
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     expect(await publish(owner, hostNoteId)).toMatchObject(rejected);
     await makeTurnDue(roomId);
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     expect(await publish(member, noteId)).toMatchObject(rejected);
     const running = await currentSnapshot(roomId);
     await expireTurn(roomId);
@@ -678,9 +670,9 @@ it.each([
         outcome: "done",
       }),
     );
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     await makeTurnDue(roomId);
-    await sharingMessage(owner);
+    await nextOfType(owner, "sharing:updated");
     expect(await publish(owner, hostNoteId)).toMatchObject(rejected);
     const memberTurn = await currentSnapshot(roomId);
     expect(memberTurn.sharing).toMatchObject({
@@ -704,7 +696,7 @@ it.each([
       }),
     );
     expect(
-      await until(member, receipt ? "note:share:result" : "note:inserted"),
+      await nextOfType(member, receipt ? "note:share:result" : "note:inserted"),
     ).toMatchObject(
       receipt
         ? { status: "committed" }
@@ -745,7 +737,7 @@ it.each([1, 2, 3] as const)(
         durationMs: 30000,
       }),
     );
-    const pending = await sharingMessage(owner);
+    const pending = await nextOfType(owner, "sharing:updated");
     expect(pending.sharing.startsAt).not.toBeNull();
     expect(pending.timer).toEqual({ status: "idle" });
     owner.ws.send(
@@ -756,7 +748,7 @@ it.each([1, 2, 3] as const)(
       }),
     );
     await owner.next();
-    await until(owner, "phase:updated");
+    await nextOfType(owner, "phase:updated");
     await runInRoomDO(roomId, async (_, state) => {
       const row = state.storage.sql
         .exec(
@@ -808,7 +800,7 @@ it.each([1, 2, 3] as const)(
         durationMs: 30000,
       }),
     );
-    expect((await sharingMessage(owner)).sharing).toEqual(again);
+    expect((await nextOfType(owner, "sharing:updated")).sharing).toEqual(again);
     owner.close();
     member.close();
   },
@@ -824,7 +816,7 @@ it.each([1, 2, 3] as const)(
       ...(await currentPhaseExpectation(roomId)),
     };
     member.ws.send(JSON.stringify(request));
-    expect(await until(member, "phase:updated")).toMatchObject({
+    expect(await nextOfType(member, "phase:updated")).toMatchObject({
       phase: { kind: "step", phase, step: 2 },
     });
     const snapshot = await currentSnapshot(roomId);
@@ -847,9 +839,11 @@ it.each([1, 2, 3] as const)(
         durationMs: 180000,
       }),
     );
-    expect((await sharingMessage(owner)).sharing).toEqual(scheduled);
+    expect((await nextOfType(owner, "sharing:updated")).sharing).toEqual(
+      scheduled,
+    );
     await makeTurnDue(roomId);
-    const started = await sharingMessage(owner);
+    const started = await nextOfType(owner, "sharing:updated");
     expect(started.sharing).toMatchObject({
       status: "active",
       currentIndex: 0,
@@ -860,7 +854,9 @@ it.each([1, 2, 3] as const)(
       status: "running",
       durationMs: 180000,
     });
-    expect((await sharingMessage(member)).sharing).toEqual(started.sharing);
+    expect((await nextOfType(member, "sharing:updated")).sharing).toEqual(
+      started.sharing,
+    );
     expect((await currentSnapshot(roomId)).timer).toEqual(started.timer);
     owner.close();
     member.close();

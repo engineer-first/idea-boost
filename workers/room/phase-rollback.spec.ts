@@ -6,6 +6,7 @@ import {
   currentPhaseExpectation,
   endTimerForTest,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   startTimerForTest,
@@ -69,7 +70,10 @@ describe("直前ステップへの復元", () => {
     await stub.setPhase({ kind: "step", phase: 1, step: 1 }, host.sub);
     const expected = await currentPhaseExpectation(roomId);
     a.ws.send(JSON.stringify({ type: "phase:next", ...expected }));
-    await Promise.all([until(a, "phase:updated"), until(b, "phase:updated")]);
+    await Promise.all([
+      nextOfType(a, "phase:updated"),
+      nextOfType(b, "phase:updated"),
+    ]);
     a.ws.send(
       JSON.stringify({
         type: "phase:rollback",
@@ -179,14 +183,6 @@ describe("直前ステップへの復元", () => {
   });
 });
 
-async function until(socket: RoomSocket, type: string) {
-  for (let i = 0; i < 30; i++) {
-    const message = await socket.next();
-    if (message.type === "error") throw new Error(JSON.stringify(message));
-    if (message.type === type) return message;
-  }
-  throw new Error(`missing ${type}`);
-}
 async function next(roomId: string, a: RoomSocket, b: RoomSocket) {
   const expected = await currentPhaseExpectation(roomId);
   await runInRoomDO(roomId, (_room, state) => {
@@ -248,7 +244,10 @@ async function next(roomId: string, a: RoomSocket, b: RoomSocket) {
       ...expected,
     }),
   );
-  await Promise.all([until(a, "phase:updated"), until(b, "phase:updated")]);
+  await Promise.all([
+    nextOfType(a, "phase:updated"),
+    nextOfType(b, "phase:updated"),
+  ]);
 }
 async function rollback(
   roomId: string,
@@ -263,7 +262,7 @@ async function rollback(
       ...(await currentPhaseExpectation(roomId)),
     }),
   );
-  return Promise.all([until(a, "snapshot"), until(b, "snapshot")]);
+  return Promise.all([nextOfType(a, "snapshot"), nextOfType(b, "snapshot")]);
 }
 async function seed(roomId: string, author = host.sub) {
   const id = crypto.randomUUID();
@@ -360,7 +359,10 @@ describe("復元の競合と連続進行", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    await Promise.all([until(a, "phase:updated"), until(b, "phase:updated")]);
+    await Promise.all([
+      nextOfType(a, "phase:updated"),
+      nextOfType(b, "phase:updated"),
+    ]);
     await runInRoomDO(roomId, (_room, state) => {
       const sql = state.storage.sql;
       sql.exec("UPDATE notes SET content='変更後',x=99,y=88 WHERE id=?", id);
@@ -412,8 +414,8 @@ describe("復元の競合と連続進行", () => {
         JSON.stringify({ type, ...(await currentPhaseExpectation(roomId)) }),
       );
       const [snapshot] = await Promise.all([
-        until(a, "snapshot"),
-        until(b, "snapshot"),
+        nextOfType(a, "snapshot"),
+        nextOfType(b, "snapshot"),
       ]);
       expect(snapshot).toMatchObject({ rollbackTarget: null });
     },
@@ -491,7 +493,10 @@ describe("復元後の会員情報と本文保存の世代", () => {
           ...(await currentPhaseExpectation(roomId)),
         }),
       );
-      await Promise.all([until(a, "phase:updated"), until(b, "phase:updated")]);
+      await Promise.all([
+        nextOfType(a, "phase:updated"),
+        nextOfType(b, "phase:updated"),
+      ]);
       if (status === "active") {
         await runInRoomDO(roomId, (_room, state) => {
           const sql = state.storage.sql;
@@ -540,7 +545,7 @@ describe("復元後の会員情報と本文保存の世代", () => {
             durationMs: 60000,
           }),
         );
-        expect(await until(a, "sharing:updated")).toMatchObject({
+        expect(await nextOfType(a, "sharing:updated")).toMatchObject({
           sharing: {
             status: "active",
             currentIndex: 2,
