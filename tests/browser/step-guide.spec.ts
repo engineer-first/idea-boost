@@ -180,9 +180,7 @@ test.each(
       const description = await dialog.locator("h2 + p").first().boundingBox();
       if (!title || !description) throw new Error("見出し・説明がありません");
       expect(title.y).toBeGreaterThanOrEqual(0);
-      expect(description.y + description.height).toBeLessThanOrEqual(
-        footer.y,
-      );
+      expect(description.y + description.height).toBeLessThanOrEqual(footer.y);
     } finally {
       await page.close();
     }
