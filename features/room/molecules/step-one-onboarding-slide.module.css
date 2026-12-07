@@ -159,8 +159,11 @@
     transform: none;
   }
 
+  /* iPhone の Safari はツールバーの分だけ縦が短く、図解の下の見出しが「はじめる」の下に隠れた。
+     伝えたいことの見出しと説明を先に置き、続く図解をスクロールで見せる。 */
   .slideText {
-    padding: 0.5rem 0;
+    order: -1;
+    padding: 0 0 0.75rem;
   }
 }
 

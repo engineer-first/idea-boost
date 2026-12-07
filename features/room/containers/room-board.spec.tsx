@@ -987,7 +987,7 @@ it.each([1, 2, 3] as const)(
       revision: crypto.randomUUID(),
     };
     receive(myTurn);
-    expect(toolbar).toHaveTextContent("あなたの番です");
+    expect(toolbar).toHaveTextContent("ひとこと説明しよう");
     dragPrivate();
     expect(screen.getByTestId("private-note-drag-preview")).toBeInTheDocument();
     receive({ ...sharing, revision: crypto.randomUUID() });

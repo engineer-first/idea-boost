@@ -6802,12 +6802,12 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     const toolbar = screen.getByTestId("private-notes-toolbar");
     // マップを収める高さを残すため。自分の番は上の案内で、置き方は付箋を選んだ後に示す。
     expect(toolbar).not.toHaveTextContent(
-      "2軸マップの置きたい所をタップするか",
+      "2軸マップの置きたい所をタップして出し",
     );
     await userEvent.click(
       within(toolbar).getByRole("button", { name: "マイ付箋を全部見る" }),
     );
-    expect(toolbar).toHaveTextContent("2軸マップの置きたい所をタップするか");
+    expect(toolbar).toHaveTextContent("2軸マップの置きたい所をタップして出し");
   });
 
   it("スマホ縦では発表の案内を上の占有に数え、マップを案内の下へ収める（広い幅は数えない）", () => {

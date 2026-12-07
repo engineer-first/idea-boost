@@ -146,3 +146,45 @@ test.each(widths(390, 1280))(
     }
   },
 );
+
+// iPhone の Safari はツールバーの分だけ縦が短い。図解の下に置いた見出しが「はじめる」の下に
+// 隠れていた（2026-12-07 の実機の指摘）。スマホ縦では、各スライドの見出しと説明を開いたまま読める。
+test.each(
+  (
+    [
+      [390, 700, "room-steponeonboardingslide--question-example"],
+      [402, 700, "room-steponeonboardingslide--sharing-operation"],
+      [402, 700, "room-steponeonboardingslide--decision-operation"],
+      [402, 700, "room-steponeonboardingslide--solution-example"],
+    ] as const
+  ).filter(([width]) => checksWidth(width)),
+)(
+  "%i×%iの %s で、見出しと説明がスクロールせずに見える",
+  async (width, height, story) => {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(10_000);
+    try {
+      await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const footer = await dialog
+        .getByRole("button", { name: /はじめる|次へ/ })
+        .last()
+        .boundingBox();
+      if (!footer) throw new Error("はじめるボタンがありません");
+      const title = await dialog.locator("h2").first().boundingBox();
+      const description = await dialog.locator("h2 + p").first().boundingBox();
+      if (!title || !description) throw new Error("見出し・説明がありません");
+      expect(title.y).toBeGreaterThanOrEqual(0);
+      expect(description.y + description.height).toBeLessThanOrEqual(
+        footer.y,
+      );
+    } finally {
+      await page.close();
+    }
+  },
+);
