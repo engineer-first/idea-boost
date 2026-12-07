@@ -64,6 +64,9 @@ describe("外したステップのボード上の扱い", () => {
     const band = screen.getByRole("status");
     expect(band).toHaveTextContent("1-5");
     expect(band).not.toHaveTextContent("1-3");
+    // 行き先でやることも、飛ばした先のものを示す。
+    expect(band).toHaveTextContent("結果を見て、課題を1つ決める");
+    expect(band).not.toHaveTextContent("似た付箋を寄せて");
   });
 
   it("投票を外したフェーズの決定では、もう一度投票する操作を出さない", () => {

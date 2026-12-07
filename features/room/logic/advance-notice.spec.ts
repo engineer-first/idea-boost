@@ -3,6 +3,7 @@ import {
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
+  skipsIntoCandidateStep,
 } from "./advance-notice";
 
 describe("getNextStepPhase", () => {
@@ -65,5 +66,19 @@ describe("getNextLabelKey", () => {
     expect(getNextLabelKey(at(3, 2), ["3-3", "3-4"])).toBe("3-4");
     expect(getNextLabelKey(at(1, 5), [])).toBe("1-5");
     expect(getNextLabelKey(at(3, 5), ["3-4"])).toBe("3-5");
+  });
+});
+
+describe("skipsIntoCandidateStep", () => {
+  const at = (phase: 1 | 2 | 3, step: number) =>
+    ({ kind: "step", phase, step }) as const;
+  it("外したステップを飛ばして同じフェーズの投票・決定へ入るときだけ true", () => {
+    expect(skipsIntoCandidateStep(at(1, 2), ["1-3"])).toBe(true);
+    expect(skipsIntoCandidateStep(at(1, 3), ["1-4"])).toBe(true);
+    expect(skipsIntoCandidateStep(at(3, 2), ["3-3"])).toBe(true);
+    // 飛ばさない（いまと同じ）進み方と、フェーズをまたぐときは対象外。
+    expect(skipsIntoCandidateStep(at(1, 2), [])).toBe(false);
+    expect(skipsIntoCandidateStep(at(2, 2), [])).toBe(false);
+    expect(skipsIntoCandidateStep(at(1, 5), ["1-3"])).toBe(false);
   });
 });

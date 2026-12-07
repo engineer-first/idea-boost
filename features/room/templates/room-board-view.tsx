@@ -61,6 +61,7 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { skipsIntoCandidateStep } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
@@ -1250,7 +1251,9 @@ export function RoomBoardView({
     (phase.kind === "step" &&
       phase.step > 2 &&
       !isResultStep(phase) &&
-      candidateNotes.length === 0);
+      candidateNotes.length === 0) ||
+    (candidateNotes.length === 0 &&
+      skipsIntoCandidateStep(phase, skippedSteps));
   const hasFinalDecision = isPhaseStep(phase, 3, 5) && decision?.phase === 3;
   const outcomeIdea =
     decision?.phase === 3

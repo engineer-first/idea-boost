@@ -11,6 +11,7 @@ import {
 import type { RoomStepPhase } from "@/contracts/phase";
 import {
   getAdvanceNoticeSecondsLeft,
+  getNextLabelKey,
   getNextStepPhase,
 } from "../logic/advance-notice";
 import styles from "./advance-notice-band.module.css";
@@ -134,7 +135,9 @@ export function AdvanceNoticeBand({
                 ),
               })}
             </p>
-            <p className={styles.todo}>{translate(`todo.${phaseKey}`)}</p>
+            <p className={styles.todo}>
+              {translate(`todo.${getNextLabelKey(phase, skippedSteps)}`)}
+            </p>
             <p className={styles.enough}>{translate(`enough.${phaseKey}`)}</p>
           </>
         ) : null}

@@ -1,5 +1,7 @@
 import {
   getNextRoomPhase,
+  isResultStep,
+  isVotingStep,
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
@@ -26,6 +28,23 @@ export function getNextLabelKey(
   if (!next || next.phase !== phase.phase)
     return `${phase.phase}-${phase.step}`;
   return `${next.phase}-${next.step - 1}`;
+}
+
+// 開始待ちで外したステップを飛ばして、同じフェーズの投票・決定へ入るか。飛ばさなければ
+// 手前のステップで候補の有無を確かめていたので、RoomDO と同じく候補を求める。
+export function skipsIntoCandidateStep(
+  phase: RoomPhase,
+  skippedSteps: readonly string[],
+): boolean {
+  if (phase.kind !== "step") return false;
+  const next = getNextStepPhase(phase, skippedSteps);
+  const following = getNextStepPhase(phase);
+  return (
+    next !== null &&
+    next.phase === phase.phase &&
+    next.step !== following?.step &&
+    (isVotingStep(next) || isResultStep(next))
+  );
 }
 
 // 予告の残り秒。配られた終了時刻を、サーバー時刻との差で手元の時計に合わせる。

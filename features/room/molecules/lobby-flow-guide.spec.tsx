@@ -278,7 +278,7 @@ describe("ステップを外す", () => {
     expect(total()).toBeLessThan(before);
   });
 
-  it("2軸評価を外したら、軸の名前の入口を出さない", () => {
+  it("2軸評価を外しても、3-2 から2軸マップは出るので、軸の名前の入口は残す", () => {
     render(
       <LobbyFlowGuide
         skippedSteps={["3-3"]}
@@ -287,9 +287,7 @@ describe("ステップを外す", () => {
         onIdeaMapSettingsChange={vi.fn()}
       />,
     );
-    expect(
-      screen.queryByTestId("idea-map-settings-trigger"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("idea-map-settings-trigger")).toBeInTheDocument();
   });
 
   it("変えられない間は外すボタンを止める", () => {

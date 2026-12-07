@@ -301,8 +301,8 @@ export function LobbyFlowGuide({
                           )}
                         </button>
                       ) : null}
-                      {!step.skipped &&
-                      step.kind === "map" &&
+                      {/* 2軸評価を外しても、3-2 から2軸マップは出るので入口は残す。 */}
+                      {step.kind === "map" &&
                       ideaMapSettings &&
                       onIdeaMapSettingsChange ? (
                         <span className={styles.stepExtra}>
