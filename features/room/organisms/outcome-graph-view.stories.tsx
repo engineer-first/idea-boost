@@ -52,6 +52,21 @@ const meta = {
   title: "Room/OutcomeGraphView",
   component: OutcomeGraphView,
   parameters: { layout: "fullscreen" },
+  // 実際のページと同じく、上にアプリのヘッダーがある画面の残りに置く。
+  decorators: [
+    (Story) => (
+      <div className="flex h-dvh flex-col overflow-hidden">
+        {/* AppHeader（app/app-header.tsx）の実際の高さ。 */}
+        <div aria-hidden="true" className="h-[69px] shrink-0 border-b" />
+        <div
+          data-testid="app-main"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
   args: {
     graph,
     loadFailed: false,

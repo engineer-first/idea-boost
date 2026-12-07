@@ -146,7 +146,7 @@ export function OutcomeGraphView({
   return (
     <>
       {wide ? (
-        <div className="flex h-dvh flex-col bg-background text-foreground">
+        <div className="flex min-h-0 flex-1 flex-col bg-background text-foreground">
           {header(null)}
           <div className="flex min-h-0 flex-1">
             <main className="relative min-h-0 min-w-0 flex-1">
@@ -164,7 +164,7 @@ export function OutcomeGraphView({
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value === "prd" ? "prd" : "cards")}
-          className="flex h-dvh flex-col gap-0 bg-background text-foreground"
+          className="flex min-h-0 flex-1 flex-col gap-0 bg-background text-foreground"
         >
           {header(
             <TabsList aria-label={t("title")} className="ml-auto">
