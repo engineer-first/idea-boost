@@ -143,8 +143,10 @@
   font-weight: 700;
   cursor: pointer;
 }
+/* 押せない間は面を外して破線の枠で示す（DESIGN.md）。 */
 .apply:disabled {
-  background: var(--ib-color-surface-muted);
+  border: 1px dashed var(--ib-color-line-strong);
+  background: var(--ib-color-surface);
   color: var(--ib-color-muted);
   cursor: default;
 }
