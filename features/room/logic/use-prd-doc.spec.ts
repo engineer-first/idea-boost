@@ -101,7 +101,8 @@ it("ほかの人のカーソルに、サーバーが付けた付箋の色を当�
   expect(awareness.getStates().get(42)).toMatchObject({
     user: {
       name: "Guest",
-      color: NOTE_COLOR_STYLES.blue.backgroundColor,
+      color: NOTE_COLOR_STYLES.blue.accentColor,
+      colorLight: NOTE_COLOR_STYLES.blue.backgroundColor,
     },
   });
   expect(result.current.peers).toEqual([

@@ -151,12 +151,19 @@ it("サーバーが閉じたら書けないことを知らせ、読み込み直�
   render(<OutcomePrd roomId="room" connect={fake.connect} />);
   await screen.findByRole("group", { name: "課題" });
   act(() => {
+    fake.text("problem").insert(0, "届いていた課題");
     for (const listener of fake.state.closed) listener(4401);
   });
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("この PRD に書けなくなりました");
   fireEvent.click(screen.getByRole("button", { name: "読み込み直す" }));
   expect(reload).toHaveBeenCalled();
+  // 届いていた本文は読めるまま残し、書けないようにする。
+  const problem = screen.getByRole("group", { name: "課題" });
+  expect(within(problem).getByRole("textbox")).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
 });
 
 it("読み込めないときは知らせて、もう一度読み込める", async () => {
@@ -272,4 +279,56 @@ it("成果の PRD の段から、カードを組み立てるキャンバスへ�
   expect(
     await screen.findByRole("link", { name: "キャンバスで組み立てる" }),
   ).toHaveAttribute("href", "/completed-rooms/room/graph");
+});
+
+it("本文を全部消しても、開いた入力欄は閉じない（打ち直せる）", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json(emptyPrdResponseFixture())),
+  );
+  const fake = connected({ synced: false });
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  act(() => {
+    fake.text("problem").insert(0, "書き直す前");
+    for (const listener of fake.state.sync) listener(true);
+  });
+  const problem = await screen.findByRole("group", { name: "課題" });
+  act(() => {
+    const text = fake.text("problem");
+    text.delete(0, text.length);
+  });
+  expect(within(problem).getByRole("textbox")).toBeVisible();
+  expect(
+    within(problem).queryByRole("button", { name: "課題を書く" }),
+  ).toBeNull();
+});
+
+it("しばらくつながらなければ、つながらないことを知らせて読み込み直せるようにする", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(emptyPrdResponseFixture())),
+    );
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const fake = connected({ synced: false });
+    render(<OutcomePrd roomId="room" connect={fake.connect} />);
+    await screen.findByText("PRD の下書きを読み込み中…");
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("PRD の下書きにつながりません");
+    fireEvent.click(screen.getByRole("button", { name: "読み込み直す" }));
+    expect(reload).toHaveBeenCalled();
+    // 後からつながれば、そのまま書ける。
+    act(() => {
+      for (const listener of fake.state.sync) listener(true);
+    });
+    expect(await screen.findByRole("group", { name: "課題" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

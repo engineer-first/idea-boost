@@ -17,6 +17,8 @@ export type PrdSectionEditorProps = {
   describedBy?: string;
   /** 開いた直後に入力欄へ移る。 */
   autoFocus?: boolean;
+  /** 書けなくなった（サーバーが閉じた）とき。本文は読めるまま残す。 */
+  readOnly?: boolean;
 };
 
 // 色は DESIGN.md の名前（CSS 変数）で書く。相手のカーソルの色は付箋の色で、y-codemirror.next が当てる。
@@ -32,14 +34,23 @@ const theme = EditorView.theme({
   ".cm-content": { padding: "0", minHeight: "5.25rem", caretColor: "auto" },
   ".cm-line": { padding: "0" },
   // 相手の名前は、触れなくても常に出す（誰がどこを書いているかを見せる）。
+  // 白地に本文色で読みやすくし、縁をカーソルと同じ色（border-color を受け継ぐ）にする。
+  // 下の文字を押せるよう札はクリックを通し、長い名前は省略して横にはみ出さない。
   ".cm-ySelectionInfo": {
     opacity: "1",
     color: "var(--foreground)",
+    backgroundColor: "var(--background)",
+    border: "1px solid",
+    borderColor: "inherit",
     fontFamily: "inherit",
     fontSize: "0.75rem",
     borderRadius: "0.25rem",
     top: "-1.25rem",
     padding: "0 0.25rem",
+    pointerEvents: "none",
+    maxWidth: "8rem",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   },
   ".cm-ySelectionCaret": { borderLeftWidth: "2px", borderRightWidth: "0" },
 });
@@ -52,6 +63,14 @@ const limit = EditorState.changeFilter.of(
     transaction.newDoc.length <= transaction.startState.doc.length,
 );
 
+// 相手の名前の札は本文の文字ではないので、読み上げから外す（札は描き直されるたびに付け直す）。
+const hideCaretLabels = EditorView.updateListener.of((update) => {
+  for (const caret of update.view.contentDOM.querySelectorAll(
+    ".cm-ySelectionCaret:not([aria-hidden])",
+  ))
+    caret.setAttribute("aria-hidden", "true");
+});
+
 /** PRD の 1 つの節を、ほかの人と同じ文を同時に打てる入力欄。相手のカーソルと名前も出す。 */
 export function PrdSectionEditor({
   text,
@@ -59,6 +78,7 @@ export function PrdSectionEditor({
   labelledBy,
   describedBy,
   autoFocus = false,
+  readOnly = false,
 }: PrdSectionEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const focusOnMount = useRef(autoFocus);
@@ -77,10 +97,14 @@ export function PrdSectionEditor({
           EditorView.contentAttributes.of({
             "aria-labelledby": labelledBy,
             "aria-multiline": "true",
+            "aria-readonly": String(readOnly),
             ...(describedBy ? { "aria-describedby": describedBy } : {}),
           }),
           limit,
           theme,
+          hideCaretLabels,
+          EditorState.readOnly.of(readOnly),
+          EditorView.editable.of(!readOnly),
         ],
       }),
     });
@@ -89,7 +113,7 @@ export function PrdSectionEditor({
       view.focus();
     }
     return () => view.destroy();
-  }, [text, awareness, labelledBy, describedBy]);
+  }, [text, awareness, labelledBy, describedBy, readOnly]);
 
   return (
     <div

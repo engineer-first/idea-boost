@@ -1024,6 +1024,7 @@
     "peers": "Writing with you now",
     "offline": "You are offline. What you type stays on this screen and is sent when you reconnect.",
     "closed": "You can no longer write in this PRD. Your sign-in may have expired, or you can no longer see this outcome.",
+    "unreachable": "Cannot connect to the PRD draft. Check your connection and reload.",
     "reload": "Reload",
     "byAi": "Written by AI",
     "sharedNote": "Earlier versions are kept until the outcome expires.",

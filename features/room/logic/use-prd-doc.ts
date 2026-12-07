@@ -27,9 +27,17 @@ export type ConnectPrdDoc = (doc: Y.Doc) => PrdDocConnection;
  * - connecting: 最初の同期を待っている
  * - synced: 書ける
  * - offline: 切れている。打った分は手元に残り、つながると届く
+ * - unreachable: しばらくたっても最初の同期が終わらない。つなぎ直しは続け、届いたら synced へ戻る
  * - closed: サーバーが閉じた。読み込み直すまで書けない
  */
-export type PrdDocStatus = "connecting" | "synced" | "offline" | "closed";
+export type PrdDocStatus =
+  | "connecting"
+  | "synced"
+  | "offline"
+  | "unreachable"
+  | "closed";
+/** 最初の同期をこれだけ待っても終わらなければ、つながらないと知らせる。 */
+export const PRD_DOC_UNREACHABLE_MS = 12_000;
 /** いま同じ PRD を開いているほかの人。名前と色はサーバーが付けたもの。 */
 export type PrdPeer = {
   clientId: number;
@@ -66,7 +74,7 @@ type RemoteUser = {
 
 /**
  * 相手のカーソルに、サーバーが付けた付箋の色 ID から色を当てる。
- * 名前の札は付箋の地の色に本文色で出し、付箋と同じ 7:1 以上で読める（note-color.ts）。
+ * カーソルの線は濃い色（accentColor、白と 3:1 以上）、選択範囲は付箋の地の色にする（DESIGN.md の作者色）。
  * y-codemirror.next は user.color と user.colorLight を読むので、相手の状態にその場で書き足す。
  */
 function paintPeers(awareness: Awareness): PrdPeer[] {
@@ -78,8 +86,9 @@ function paintPeers(awareness: Awareness): PrdPeer[] {
     const color = NoteColorSchema.safeParse(user.colorId);
     if (color.success) {
       const style = NOTE_COLOR_STYLES[color.data];
-      user.color = style.backgroundColor;
-      user.colorLight = `${style.backgroundColor}66`;
+      // 線は白地で 3:1 以上の濃い色、選択範囲は付箋の地の色。名前の札は白地に本文色で出す（テーマ）。
+      user.color = style.accentColor;
+      user.colorLight = style.backgroundColor;
     }
     peers.push({
       clientId,
@@ -133,9 +142,13 @@ export function usePrdDoc(
         return samePeers(current, next) ? current : next;
       });
     awareness.on("change", onChange);
+    const unreachable = setTimeout(() => {
+      if (!closed && !synced) setStatus("unreachable");
+    }, PRD_DOC_UNREACHABLE_MS);
     connection.onSync((value) => {
       if (closed || !value) return;
       synced = true;
+      clearTimeout(unreachable);
       setStatus("synced");
     });
     connection.onStatus((value) => {
@@ -144,11 +157,13 @@ export function usePrdDoc(
     });
     connection.onClosed(() => {
       closed = true;
+      clearTimeout(unreachable);
       setStatus("closed");
     });
     setSession({ doc, awareness });
     setStatus("connecting");
     return () => {
+      clearTimeout(unreachable);
       awareness.off("change", onChange);
       connection.destroy();
       doc.destroy();

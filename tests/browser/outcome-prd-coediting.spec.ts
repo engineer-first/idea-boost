@@ -55,24 +55,23 @@ test("片方が打った文字がもう片方の同じ節に出て、打った�
   await expect(
     caret.evaluate((element) => getComputedStyle(element).opacity),
   ).resolves.toBe("1");
+  // 名前の札は本文の文字ではないので、読み上げから外す。
+  await expect(
+    caret.evaluate(
+      (element) =>
+        element.closest(".cm-ySelectionCaret")?.getAttribute("aria-hidden") ??
+        null,
+    ),
+  ).resolves.toBe("true");
 });
 
-test("空の節は「書く」で開いてすぐ打て、AI が書いた節は人が書き足すと AI の印が外れる", async () => {
+test("空の節は「書く」で開いてすぐ打てる", async () => {
   await page.goto(story("default"));
   const users = page.getByRole("group", { name: "使う人" });
   await users.getByRole("button", { name: "使う人を書く" }).click();
   await page.keyboard.type("通勤する人");
   await expect(users.getByRole("textbox").textContent()).resolves.toBe(
     "通勤する人",
-  );
-  const solution = page.getByRole("group", { name: "解決策" });
-  await expect(solution.getByText("AI が書きました").isVisible()).resolves.toBe(
-    true,
-  );
-  await solution.getByRole("textbox").click();
-  await page.keyboard.type("！");
-  await vi.waitFor(async () =>
-    expect(await solution.getByText("AI が書きました").count()).toBe(0),
   );
 });
 

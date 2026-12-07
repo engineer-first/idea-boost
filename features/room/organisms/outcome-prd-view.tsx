@@ -60,7 +60,13 @@ export function OutcomePrdView({
   const tGraph = useTranslations("app.outcomeGraph");
   const headingId = useId();
   const peersId = useId();
-  const ready = data !== null && doc !== null && status !== "connecting";
+  // 一度もそろっていない間（connecting・unreachable）は入力欄を出さない。
+  // サーバーが閉じた後は、届いていた本文を読めるまま残す。
+  const ready =
+    data !== null &&
+    doc !== null &&
+    status !== "connecting" &&
+    status !== "unreachable";
   return (
     <section aria-labelledby={headingId} className="mt-8 space-y-4">
       <div>
@@ -92,9 +98,11 @@ export function OutcomePrdView({
           </Button>
         </div>
       ) : null}
-      {status === "closed" ? (
+      {status === "closed" || status === "unreachable" ? (
         <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
-          <p role="alert">{t("closed")}</p>
+          <p role="alert">
+            {status === "closed" ? t("closed") : t("unreachable")}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -118,7 +126,7 @@ export function OutcomePrdView({
           {t("offline")}
         </p>
       ) : null}
-      {ready && status !== "closed" ? (
+      {ready ? (
         <div className={`${cardClass} space-y-6`}>
           {peers.length > 0 ? (
             <div className="space-y-2">
@@ -146,12 +154,11 @@ export function OutcomePrdView({
               section={section}
               text={doc.getText(prdDocTextKey(section.key))}
               awareness={awareness}
+              readOnly={status === "closed"}
             />
           ))}
         </div>
-      ) : (loading || status === "connecting") &&
-        !loadError &&
-        status !== "closed" ? (
+      ) : (loading || status === "connecting") && !loadError ? (
         <p role="status" className="text-base text-muted-foreground">
           {t("loading")}
         </p>
@@ -180,11 +187,13 @@ function PrdSectionField({
   section,
   text,
   awareness,
+  readOnly,
 }: {
   /** REST で読んだ節。AI が書いた節かを見分けるのに使う。 */
   section: PrdSection;
   text: Y.Text;
   awareness: Awareness | null;
+  readOnly: boolean;
 }) {
   const t = useTranslations("app.outcomePrd");
   const id = useId();
@@ -193,8 +202,11 @@ function PrdSectionField({
   const byAi = section.author === "ai" && body === section.body;
   const label = t(`sections.${section.key}.label`);
   // 空の節は畳み、書くと決めた節だけ入力欄を開く。区画が縦に長くなりすぎないようにする。
-  const [opened, setOpened] = useState(false);
-  const expanded = opened || body !== "";
+  // 一度開いた欄は、本文を全部消しても閉じない（打ち直している人の欄が消えないように）。
+  const [opened, setOpened] = useState(body !== "");
+  if (body !== "" && !opened) setOpened(true);
+  const [focusOnOpen, setFocusOnOpen] = useState(false);
+  const expanded = opened;
   return (
     <fieldset aria-labelledby={`${id}-label`} className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -221,15 +233,19 @@ function PrdSectionField({
           labelledBy={`${id}-label`}
           // 入力欄を作り直さないよう固定する。AI の印が無いときの id は読み上げで無視される。
           describedBy={`${id}-hint ${id}-ai`}
-          autoFocus={opened && body === ""}
+          autoFocus={focusOnOpen}
+          readOnly={readOnly}
         />
-      ) : (
+      ) : readOnly ? null : (
         <Button
           type="button"
           variant="outline"
           className="min-h-11"
           aria-label={t("writeSection", { label })}
-          onClick={() => setOpened(true)}
+          onClick={() => {
+            setFocusOnOpen(true);
+            setOpened(true);
+          }}
         >
           <Pencil aria-hidden="true" />
           {t("write")}
