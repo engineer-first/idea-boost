@@ -51,6 +51,8 @@ const KEY_STEP_RATIO = 0.1;
 
 type Drag = {
   pointerId: number;
+  /** 押し始めたときのカードの付箋。離すまでに今のカードが替わったら置かない。 */
+  noteId: string;
   startX: number;
   startY: number;
   ghostStart: ScreenPoint;
@@ -126,14 +128,16 @@ export function IdeaMapCardDeck({
     quadrantRef.current = quadrant;
   };
 
+  const resetDrag = () => {
+    setGhost(null);
+    setOffset({ dx: 0, dy: 0 });
+  };
+
   const place = (point: ScreenPoint) => {
     const placed = onPlace(current.id, point.x, point.y);
     hint.dismiss();
     if (placed) advance();
-    else {
-      setGhost(null);
-      setOffset({ dx: 0, dy: 0 });
-    }
+    else resetDrag();
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -143,6 +147,7 @@ export function IdeaMapCardDeck({
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
+      noteId: current.id,
       startX: event.clientX,
       startY: event.clientY,
       ghostStart: start.point,
@@ -176,9 +181,8 @@ export function IdeaMapCardDeck({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (cancel || !drag.moved) {
-      setGhost(null);
-      setOffset({ dx: 0, dy: 0 });
+    if (cancel || !drag.moved || drag.noteId !== current.id) {
+      resetDrag();
       return;
     }
     drag.samples.push({ y: event.clientY, time: performance.now() });
@@ -188,7 +192,10 @@ export function IdeaMapCardDeck({
       return;
     }
     const plane = getPlaneRect();
-    if (!plane) return;
+    if (!plane) {
+      resetDrag();
+      return;
+    }
     place(
       moveGhost(
         drag.ghostStart,
@@ -277,6 +284,9 @@ export function IdeaMapCardDeck({
         onPointerUp={(event) => finishDrag(event, false)}
         onPointerCancel={(event) => finishDrag(event, true)}
         onKeyDown={handleKeyDown}
+        onBlur={() => {
+          if (!dragRef.current) resetDrag();
+        }}
       >
         {current.content || canvas("noContent")}
       </button>

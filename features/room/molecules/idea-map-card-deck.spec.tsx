@@ -179,6 +179,89 @@ describe("IdeaMapCardDeck", () => {
     expect(screen.getByRole("button", { name: "あとで" })).toBeDisabled();
   });
 
+  it("動かしている間に今の付箋が消えたときは、離してもほかの付箋を置かない", () => {
+    const onPlace = vi.fn(() => true);
+    const { rerender } = render(
+      <IdeaMapCardDeck
+        notes={notes}
+        getPlaneRect={() => plane}
+        onPlace={onPlace}
+      />,
+    );
+    const card = screen.getByRole("button", { name: /カード/ });
+    now = 0;
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    now = 300;
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    rerender(
+      <IdeaMapCardDeck
+        notes={notes.slice(1)}
+        getPlaneRect={() => plane}
+        onPlace={onPlace}
+      />,
+    );
+    now = 600;
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    expect(onPlace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("idea-map-card-ghost")).not.toBeInTheDocument();
+  });
+
+  it("離すときにマップが見えなくなっていたら、影を消して置かない", () => {
+    let visible = true;
+    const onPlace = vi.fn(() => true);
+    render(
+      <IdeaMapCardDeck
+        notes={notes}
+        getPlaneRect={() => (visible ? plane : null)}
+        onPlace={onPlace}
+      />,
+    );
+    const card = screen.getByRole("button", { name: /カード/ });
+    now = 0;
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    now = 300;
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    visible = false;
+    now = 600;
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    expect(onPlace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("idea-map-card-ghost")).not.toBeInTheDocument();
+  });
+
+  it("矢印キーで影を出したまま離れると、影を消す", () => {
+    const { card } = setup();
+    fireEvent.keyDown(card, { key: "ArrowRight" });
+    expect(screen.getByTestId("idea-map-card-ghost")).toBeInTheDocument();
+    fireEvent.blur(card);
+    expect(screen.queryByTestId("idea-map-card-ghost")).not.toBeInTheDocument();
+  });
+
+  it("動かしている途中で指の操作が取り消されたら、影を消して置かない", () => {
+    const { onPlace, card } = setup();
+    now = 0;
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    now = 300;
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    fireEvent.pointerCancel(card, { pointerId: 1, clientX: 240, clientY: 690 });
+    expect(onPlace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("idea-map-card-ghost")).not.toBeInTheDocument();
+  });
+
   describe("指の動きの案内", () => {
     it("初めてのときだけ案内を出し、「わかった」で閉じると次からは出さない", () => {
       window.localStorage.clear();
