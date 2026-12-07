@@ -70,7 +70,6 @@ import {
   getGroupMoveTargets,
 } from "../logic/group-move";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
-import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
@@ -100,6 +99,7 @@ import {
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
+import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";

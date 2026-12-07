@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/popover";
 import toolMotion from "@/components/ui/tool-motion.module.css";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
-import { useCustomIdeaMapAxes } from "../logic/idea-map-settings-context";
+import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 
 export type IdeaMapSizeControlsProps = {
   sizeLevel: number;

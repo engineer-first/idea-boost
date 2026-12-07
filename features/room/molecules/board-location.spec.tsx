@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
-import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
 import { BoardLocation } from "./board-location";
+import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
 
 type Listener = (event: { matches: boolean }) => void;
 

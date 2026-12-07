@@ -18,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useCustomIdeaMapAxes } from "../logic/idea-map-settings-context";
 import {
   getStepGuideReferenceSlides,
   getStepGuideSlides,
@@ -26,6 +25,7 @@ import {
   withCustomIdeaMapAxes,
 } from "../logic/step-guide-copy";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 import { StepGuideIllustration } from "./step-guide-illustration";
 import styles from "./step-one-onboarding-slide.module.css";
 

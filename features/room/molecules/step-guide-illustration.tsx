@@ -13,7 +13,6 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import { type DotVotePhase, DotVoteStickerImage } from "@/features/dot-vote";
-import { useCustomIdeaMapAxes } from "../logic/idea-map-settings-context";
 import {
   SCAMPER_QUESTION_EXAMPLES,
   STEP_GUIDE_DIAGRAM_COPY,
@@ -21,6 +20,7 @@ import {
   stepGuideVoteDiagramCopy,
   withCustomIdeaMapDiagramAxes,
 } from "../logic/step-guide-copy";
+import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 
 // 記号の文字でなく、ボードと同じシールの絵を添えて種類を示す。
 function StickerLabel({

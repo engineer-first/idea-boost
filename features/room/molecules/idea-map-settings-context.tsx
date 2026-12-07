@@ -6,7 +6,7 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
-import { resolveIdeaMapAxisLabels } from "./idea-map-axis";
+import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 
 // 開始待ちで決めた2軸の設定を、ボードの中の案内（ステップ名・ガイド・一言など）へ配る。
 // 真実は RoomDO にあり、ここは useRoomState が畳み込んだ値をそのまま渡すだけ。

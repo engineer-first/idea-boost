@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { RoomPhase } from "@/contracts/phase";
-import { useCustomMapStepName } from "../logic/idea-map-settings-context";
+import { useCustomMapStepName } from "./idea-map-settings-context";
 
 export type PhaseRollbackDialogProps = {
   phase: RoomPhase;

@@ -9,7 +9,6 @@ import {
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
-import { useCustomMapStepName } from "../logic/idea-map-settings-context";
 import { getStepKind } from "../logic/lobby-flow";
 import {
   getPhaseProgressState,
@@ -18,6 +17,7 @@ import {
   type PhaseNumber,
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
+import { useCustomMapStepName } from "./idea-map-settings-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {

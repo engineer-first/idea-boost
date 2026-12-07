@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
-import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
+import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
 import { IdeaMapSizeControls } from "./idea-map-size-controls";
 
 describe("IdeaMapSizeControls", () => {
