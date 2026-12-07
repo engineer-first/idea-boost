@@ -115,63 +115,95 @@
   }
 }
 
-/* 成果画面の上の方から AI の区画へ移る入口。AI を使えない環境では出さない。 */
-.aiShortcut {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem;
-  gap: 0.75rem;
+/* 成果画面の進め方の道しるべ。スクロールしても上に残し、押した段へ移る。 */
+.steps {
+  position: sticky;
+  top: -2rem;
+  z-index: 10;
+  margin: 1rem -0.5rem 0;
+  padding: 0.5rem;
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(6px);
+}
+.steps ol {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.step {
+  display: inline-flex;
   align-items: center;
-  width: 100%;
-  min-height: 3.5rem;
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--ib-color-line);
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
   border-radius: var(--ib-rounded-md);
-  background: var(--ib-color-primary-soft);
-  text-align: left;
-  cursor: pointer;
-}
-.aiShortcut:hover {
-  border-color: var(--ib-color-primary);
-}
-.aiShortcut:focus-visible {
-  outline: 3px solid var(--ib-color-primary);
-  outline-offset: 4px;
-}
-.aiShortcut:active {
-  transform: scale(0.99);
-}
-.aiShortcut > svg:last-child {
-  width: 1rem;
-  color: var(--ib-color-muted);
-}
-.aiShortcutIcon {
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--ib-color-primary);
-}
-.aiShortcutCopy {
-  display: grid;
-  gap: 0.2rem;
-}
-.aiShortcutCopy strong {
-  font-size: 1rem;
-  font-weight: 700;
-}
-.aiShortcutCopy span {
-  color: var(--ib-color-muted);
   font-size: 0.875rem;
-  line-height: 1.5;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ib-color-muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
-.aiSection {
-  scroll-margin-top: 1rem;
+.step:hover {
+  background: var(--ib-color-surface-muted);
+  color: var(--ib-color-ink);
 }
-.aiSection:focus-visible {
+.step:focus-visible {
+  outline: 3px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.stepNumber {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: var(--ib-color-surface-muted);
+  font-size: 0.75rem;
+}
+/* 道しるべから移る先。上に残る道しるべの下で止め、着いた段を淡い青で一度だけ示す。 */
+.section {
+  scroll-margin-top: 4.5rem;
+  border-radius: var(--ib-rounded-md);
+}
+.section[data-arrived="true"] {
+  animation: arrived 1.2s ease-out;
+}
+@keyframes arrived {
+  0%,
+  35% {
+    background-color: var(--ib-color-primary-soft);
+    box-shadow: 0 0 0 0.5rem var(--ib-color-primary-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0.5rem transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .section[data-arrived="true"] {
+    animation: none;
+    background-color: var(--ib-color-primary-soft);
+  }
+  .step {
+    transition: none;
+  }
+}
+.section:focus-visible {
   outline: 3px solid var(--ib-color-primary);
   outline-offset: 4px;
-  border-radius: var(--ib-rounded-md);
 }
 /* マウスで押したときは枠を出さず、キーボードで移ったときだけ移った先を枠で示す。 */
-.aiSection:focus:not(:focus-visible) {
+.section:focus:not(:focus-visible) {
   outline: none;
+}
+@media (max-width: 767px) {
+  .steps {
+    top: -1.5rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
 }

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
@@ -462,31 +463,82 @@ it("決めた次の一歩を、テキストの保存とコピーの文の次に�
   }
 });
 
-it("AI の区画があるときは上の方に「AI に任せる」を出し、押すと AI の区画へ移る", () => {
-  const scrollIntoView = vi.fn();
-  Element.prototype.scrollIntoView = scrollIntoView;
+function renderWithSections() {
   render(
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
-      nextSteps={[nextStepFixture()]}
       followThrough={<section aria-label="次の一歩">次の一歩</section>}
       reflection={<section aria-label="AI の区画">AI</section>}
     />,
   );
-  const shortcut = screen.getByRole("button", { name: /AI に任せる/ });
+}
+function stubMotion(reduce: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: reduce && query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+}
+
+it("AI の区画は、決めたアイデアのすぐ後、次の一歩より前に並ぶ", () => {
+  renderWithSections();
   expect(
-    shortcut.compareDocumentPosition(screen.getByLabelText("次の一歩")) &
+    screen
+      .getByLabelText("AI の区画")
+      .compareDocumentPosition(screen.getByLabelText("次の一歩")) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  fireEvent.click(shortcut);
-  expect(scrollIntoView).toHaveBeenCalled();
+});
+
+it("進め方の道しるべに、ある段だけを上から順に並べる", () => {
+  renderWithSections();
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
+  const names = ["アイデア", "AI で形にする", "次の一歩", "保存・共有"];
+  const buttons = within(nav).getAllByRole("button");
+  expect(buttons).toHaveLength(names.length);
+  for (const [index, name] of names.entries())
+    expect(buttons[index]).toHaveAccessibleName(name);
+});
+
+it("道しるべを押すと、その段へなめらかに動き、着いた段にフォーカスと目印を付ける", () => {
+  stubMotion(false);
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  renderWithSections();
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
+  fireEvent.click(within(nav).getByRole("button", { name: "次の一歩" }));
+  const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+  expect(target).toContainElement(screen.getByLabelText("次の一歩"));
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    behavior: "smooth",
+    block: "start",
+  });
+  expect(target).toHaveFocus();
+  expect(target).toHaveAttribute("data-arrived", "true");
+});
+
+it("動きを減らす設定では、道しるべを押しても動きなしでその段へ移る", () => {
+  stubMotion(true);
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  renderWithSections();
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
+  fireEvent.click(within(nav).getByRole("button", { name: "AI で形にする" }));
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    behavior: "auto",
+    block: "start",
+  });
   expect(scrollIntoView.mock.contexts[0]).toContainElement(
     screen.getByLabelText("AI の区画"),
   );
 });
 
-it("AI を使えない環境（AI の区画が無い）では「AI に任せる」を出さない", () => {
+it("AI を使えない環境（AI の区画が無い）では、道しるべに AI の段を出さない", () => {
   render(
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
@@ -494,6 +546,6 @@ it("AI を使えない環境（AI の区画が無い）では「AI に任せる�
     />,
   );
   expect(
-    screen.queryByRole("button", { name: /AI に任せる/ }),
+    screen.queryByRole("button", { name: "AI で形にする" }),
   ).not.toBeInTheDocument();
 });

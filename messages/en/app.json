@@ -761,8 +761,13 @@
     "backHome": "Back to home",
     "retention": "You can revisit completed rooms from “View past outcomes” on the home page. Results are kept for 180 days after completion.",
     "feedback": "Feedback",
-    "aiShortcut": "Let AI do it",
-    "aiShortcutHint": "Make a research plan, screen drafts, and slides with AI"
+    "steps": {
+      "nav": "Outcome steps",
+      "idea": "Idea",
+      "ai": "Shape with AI",
+      "next": "Next steps",
+      "save": "Save & share"
+    }
   },
   "completedRoomDetail": {
     "backToList": "Back to past outcomes",

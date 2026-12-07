@@ -34,7 +34,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
-/** AI の区画があるときは、採用案の下に「AI に任せる」を出し、次の一歩の欄を飛ばして AI の区画へ移る。 */
+/** AI の区画があるときは、採用案のすぐ後に AI の区画を置き、上の道しるべから各段へなめらかに移る。 */
 export const WithAiSection: Story = {
   args: {
     followThrough: (

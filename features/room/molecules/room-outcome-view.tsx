@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, Share2, Sparkles } from "lucide-react";
+import { Share2 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -76,7 +76,11 @@ export function RoomOutcomeView({
   // 開くたびに番号を進め、ダイアログを作り直して「何も載せない」既定から始める。
   const [shareSession, setShareSession] = useState(0);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
+  const ideaSection = useRef<HTMLDivElement>(null);
   const aiSection = useRef<HTMLDivElement>(null);
+  const nextSection = useRef<HTMLDivElement>(null);
+  const saveSection = useRef<HTMLElement>(null);
+  const arrivedTimer = useRef<number | null>(null);
   const active = useRef(true);
   const exportGeneration = useRef(0);
   const available = authorized ?? connected;
@@ -125,6 +129,8 @@ export function RoomOutcomeView({
       if (pngSavedTimeout.current !== null) {
         window.clearTimeout(pngSavedTimeout.current);
       }
+      if (arrivedTimer.current !== null)
+        window.clearTimeout(arrivedTimer.current);
     };
   }, []);
   const canExport = available && outcome !== null;
@@ -149,6 +155,45 @@ export function RoomOutcomeView({
   const outputText = outcome
     ? formatOutcomeText(outcome, new Date(), locale, nextStepLines)
     : "";
+
+  // 道しるべから段へ移る。動きを減らす設定では動かさずに移り、着いた段に目印とフォーカスを付ける。
+  function goTo(section: HTMLElement | null) {
+    if (!section) return;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({
+      behavior: reduce ? "auto" : "smooth",
+      block: "start",
+    });
+    section.focus({ preventScroll: true });
+    if (arrivedTimer.current !== null)
+      window.clearTimeout(arrivedTimer.current);
+    for (const other of [
+      ideaSection.current,
+      aiSection.current,
+      nextSection.current,
+      saveSection.current,
+    ])
+      other?.removeAttribute("data-arrived");
+    section.setAttribute("data-arrived", "true");
+    arrivedTimer.current = window.setTimeout(() => {
+      section.removeAttribute("data-arrived");
+      arrivedTimer.current = null;
+    }, 1200);
+  }
+  const steps = [
+    { key: "idea", label: t("steps.idea"), ref: ideaSection },
+    ...(reflection
+      ? [{ key: "ai", label: t("steps.ai"), ref: aiSection }]
+      : []),
+    ...(followThrough
+      ? [{ key: "next", label: t("steps.next"), ref: nextSection }]
+      : []),
+    ...(canExport
+      ? [{ key: "save", label: t("steps.save"), ref: saveSection }]
+      : []),
+  ];
 
   function saveText() {
     if (!canExport || copyPending || pngPending) return;
@@ -306,6 +351,26 @@ export function RoomOutcomeView({
     <main className={styles.page} data-testid="room-outcome-view">
       <div className={styles.content}>
         <h1 className={styles.title}>{t("title")}</h1>
+        {steps.length > 1 ? (
+          <nav aria-label={t("steps.nav")} className={styles.steps}>
+            <ol>
+              {steps.map((step, index) => (
+                <li key={step.key}>
+                  <button
+                    type="button"
+                    className={styles.step}
+                    onClick={() => goTo(step.ref.current)}
+                  >
+                    <span aria-hidden="true" className={styles.stepNumber}>
+                      {index + 1}
+                    </span>
+                    {step.label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        ) : null}
         {!available || !outcome ? (
           <p
             role="alert"
@@ -319,7 +384,11 @@ export function RoomOutcomeView({
           </p>
         ) : null}
 
-        <div className={styles.decisions}>
+        <div
+          ref={ideaSection}
+          tabIndex={-1}
+          className={`${styles.decisions} ${styles.section}`}
+        >
           <StickyNote
             noteId="outcome-idea"
             color="yellow"
@@ -369,31 +438,18 @@ export function RoomOutcomeView({
             </div>
           </details>
         </div>
+        {/* 決めたアイデアのすぐ後に AI の区画、その後に次の一歩を置く。 */}
         {reflection ? (
-          <button
-            type="button"
-            className={styles.aiShortcut}
-            onClick={() => {
-              // 次の一歩の欄は動かさず、AI の区画へ移る。
-              aiSection.current?.scrollIntoView({ block: "start" });
-              aiSection.current?.focus({ preventScroll: true });
-            }}
-          >
-            <Sparkles aria-hidden="true" className={styles.aiShortcutIcon} />
-            <span className={styles.aiShortcutCopy}>
-              <strong>{t("aiShortcut")}</strong>
-              <span>{t("aiShortcutHint")}</span>
-            </span>
-            <ArrowDown aria-hidden="true" />
-          </button>
-        ) : null}
-        {followThrough}
-        {/* 次の一歩の欄があるときは、同じ趣旨の一般的な案内を重ねない。 */}
-        {reflection ? (
-          <div ref={aiSection} tabIndex={-1} className={styles.aiSection}>
+          <div ref={aiSection} tabIndex={-1} className={styles.section}>
             {reflection}
           </div>
-        ) : followThrough ? null : (
+        ) : null}
+        {followThrough ? (
+          <div ref={nextSection} tabIndex={-1} className={styles.section}>
+            {followThrough}
+          </div>
+        ) : reflection ? null : (
+          /* 次の一歩の欄も AI の区画も無いときだけ、一般的な案内を出す。 */
           <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
             <p className="mt-2 text-base leading-7">
@@ -402,7 +458,11 @@ export function RoomOutcomeView({
           </section>
         )}
         {canExport ? (
-          <section className={styles.export}>
+          <section
+            ref={saveSection}
+            tabIndex={-1}
+            className={`${styles.export} ${styles.section}`}
+          >
             <h2 className="text-lg font-bold">{t("save")}</h2>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">

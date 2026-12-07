@@ -527,8 +527,13 @@
     "backHome": "ホームへ戻る",
     "retention": "完了したルームは、ホームの「過去の成果を見る」から見返せます。保存期限は完了から180日間です。",
     "feedback": "フィードバック",
-    "aiShortcut": "AI に任せる",
-    "aiShortcutHint": "調査の手順・画面のたたき台・説明スライドを AI で作る"
+    "steps": {
+      "nav": "成果の進め方",
+      "idea": "アイデア",
+      "ai": "AI で形にする",
+      "next": "次の一歩",
+      "save": "保存・共有"
+    }
   },
   "completedRoomDetail": {
     "backToList": "過去の成果の一覧へ",
