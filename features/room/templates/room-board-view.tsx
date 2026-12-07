@@ -2096,17 +2096,29 @@ export function RoomBoardView({
       ["vote-palette-hud", "--board-vote-hud-height"],
       ["private-notes-toolbar", "--board-private-toolbar-height"],
     ] as const;
+    // 付箋の層が使わない変数は、使う入れ物（左上の欄・ヒントくん）へ書く。根元へ書くと付箋の層まで
+    // 引き継がれ、書いた後に寸法を読むたびに付箋を含む中身全部のスタイルを計算し直させる。
+    const setVariable = (name: string, value: string) => {
+      const holder = /^--board-(step-bar|context-top)/.test(name)
+        ? root.querySelector<HTMLElement>('[data-testid="board-header-row"]')
+        : /^--board-(location-(top|right|bottom)|character-)/.test(name)
+          ? root.querySelector<HTMLElement>(
+              '[data-testid="board-character-slot"]',
+            )
+          : root;
+      holder?.style.setProperty(name, value);
+    };
     const update = () => {
       for (const [testId, property] of surfaces) {
         if (isIdeaMapWorkspaceStep && testId === "idea-map-size-controls-hud") {
-          root.style.setProperty(property, "0px");
+          setVariable(property, "0px");
           continue;
         }
         if (
           testId === "idea-map-size-controls-hud" &&
           (phase.kind !== "step" || phase.phase !== 3)
         ) {
-          root.style.setProperty(property, "0px");
+          setVariable(property, "0px");
           continue;
         }
         const element = root.querySelector<HTMLElement>(
@@ -2115,7 +2127,7 @@ export function RoomBoardView({
               '[data-testid="phase-loop-hud"], [data-testid="presenter-view-hud"]'
             : `[data-testid="${testId}"]`,
         );
-        root.style.setProperty(
+        setVariable(
           property,
           `${element?.getBoundingClientRect().height ?? 0}px`,
         );
@@ -2136,11 +2148,8 @@ export function RoomBoardView({
         references.getClientRects().length > 0
           ? references.getBoundingClientRect().bottom
           : 0;
-      root.style.setProperty(
-        "--board-location-top",
-        `${locationBounds?.top ?? 12}px`,
-      );
-      root.style.setProperty(
+      setVariable("--board-location-top", `${locationBounds?.top ?? 12}px`);
+      setVariable(
         "--board-location-right",
         `${locationBounds?.right ?? 372}px`,
       );
@@ -2155,7 +2164,7 @@ export function RoomBoardView({
         helpPanel.getClientRects().length > 0
           ? helpPanel.getBoundingClientRect().bottom
           : 0;
-      root.style.setProperty(
+      setVariable(
         "--board-location-bottom",
         `${Math.ceil(Math.max(locationBounds?.bottom ?? 68, referencesBottom, helpBottom))}px`,
       );
@@ -2164,11 +2173,8 @@ export function RoomBoardView({
         Number.parseFloat(
           getComputedStyle(document.documentElement).fontSize,
         ) || 16;
-      root.style.setProperty(
-        "--board-character-bubble-max-width",
-        `${22 * rem}px`,
-      );
-      root.style.setProperty("--board-character-bubble-white-space", "nowrap");
+      setVariable("--board-character-bubble-max-width", `${22 * rem}px`);
+      setVariable("--board-character-bubble-white-space", "nowrap");
       // 広い画面（900px〜）では、中央のステップの部品を左上のヒントくんと右上の操作群の間に置く。
       // 間に入り切らないときは操作群の下の段へ下げる（#1680 案B）。
       const header = root.querySelector<HTMLElement>(
@@ -2186,7 +2192,7 @@ export function RoomBoardView({
         root
           .querySelector<HTMLElement>('[data-testid="board-context-column"]')
           ?.getBoundingClientRect().right ?? 0;
-      root.style.setProperty(
+      setVariable(
         "--board-character-left",
         characterBesideReferences
           ? `${Math.ceil(contextColumnRight + 0.75 * rem)}px`
@@ -2223,13 +2229,10 @@ export function RoomBoardView({
             (fitsTopRow ? maxRight : headerBounds.width) - barWidth,
           ),
         );
-        root.style.setProperty("--board-step-bar-top", `${barTop}px`);
-        root.style.setProperty("--board-step-bar-left", `${barLeft}px`);
-        root.style.setProperty(
-          "--board-step-bar-center",
-          `${barLeft + barWidth / 2}px`,
-        );
-        root.style.setProperty(
+        setVariable("--board-step-bar-top", `${barTop}px`);
+        setVariable("--board-step-bar-left", `${barLeft}px`);
+        setVariable("--board-step-bar-center", `${barLeft + barWidth / 2}px`);
+        setVariable(
           "--board-step-bar-bottom",
           `${Math.ceil(barTop + stepBar.offsetHeight + 0.5 * rem)}px`,
         );
@@ -2309,12 +2312,12 @@ export function RoomBoardView({
         characterBubble.offsetWidth > besideAvailable &&
         wrapAvailable >= 12 * rem;
       if (wrapsBubbleBeside) {
-        root.style.setProperty(
+        setVariable(
           "--board-character-bubble-max-width",
           `${Math.floor(wrapAvailable)}px`,
         );
       }
-      root.style.setProperty(
+      setVariable(
         "--board-character-bubble-white-space",
         wrapsBubbleBeside ? "normal" : "nowrap",
       );
@@ -2333,14 +2336,11 @@ export function RoomBoardView({
         ) {
           const columnWidth = contextColumnRight - characterBounds.left;
           if (characterBubble.offsetWidth > columnWidth) {
-            root.style.setProperty(
+            setVariable(
               "--board-character-bubble-max-width",
               `${Math.floor(columnWidth)}px`,
             );
-            root.style.setProperty(
-              "--board-character-bubble-white-space",
-              "normal",
-            );
+            setVariable("--board-character-bubble-white-space", "normal");
           }
         }
         const controlBottom =
@@ -2379,16 +2379,16 @@ export function RoomBoardView({
           presenterBounds.bottom - characterBounds.top > belowTop
             ? presenterBounds.bottom - characterBounds.top + 0.25 * rem
             : 0;
-        root.style.setProperty(
+        setVariable(
           "--board-character-bubble-top",
           `${Math.ceil(Math.max(belowTop, presenterBottom))}px`,
         );
-        root.style.setProperty("--board-character-bubble-left", "0px");
-        root.style.setProperty("--board-character-bubble-gap", "0px");
+        setVariable("--board-character-bubble-left", "0px");
+        setVariable("--board-character-bubble-gap", "0px");
       } else {
-        root.style.setProperty("--board-character-bubble-top", "0.25rem");
-        root.style.setProperty("--board-character-bubble-left", "100%");
-        root.style.setProperty("--board-character-bubble-gap", "0.375rem");
+        setVariable("--board-character-bubble-top", "0.25rem");
+        setVariable("--board-character-bubble-left", "100%");
+        setVariable("--board-character-bubble-gap", "0.375rem");
       }
       // 広い画面では左上のヒントくん（吹き出しを含む）の下から左の列（決定事項・ヒント）を始める。
       {
@@ -2410,7 +2410,7 @@ export function RoomBoardView({
             ? guideBounds.top + bubble.offsetTop + bubble.offsetHeight
             : 0;
         const headerTop = header?.getBoundingClientRect().top ?? 0;
-        root.style.setProperty(
+        setVariable(
           "--board-context-top",
           guideBounds
             ? `${Math.ceil(Math.max(guideBounds.bottom, bubbleBottom) - headerTop + 0.5 * rem)}px`
@@ -2479,7 +2479,7 @@ export function RoomBoardView({
               bubbleBottom,
             );
           }
-          root.style.setProperty(
+          setVariable(
             "--board-private-expanded-top",
             `${Math.ceil(headerBottom + 12)}px`,
           );
@@ -2490,7 +2490,7 @@ export function RoomBoardView({
               ? (visibleBounds('[data-testid="board-context-references"]')
                   ?.right ?? 0)
               : 0;
-          root.style.setProperty(
+          setVariable(
             "--board-private-panel-left",
             panelLeft > 0 ? `${Math.ceil(panelLeft + 12)}px` : "0px",
           );
@@ -2515,7 +2515,7 @@ export function RoomBoardView({
             workspace && referenceRight > 0
               ? referenceRight - workspace.getBoundingClientRect().left + 16
               : 0;
-          root.style.setProperty(
+          setVariable(
             "--board-private-reference-inset",
             `${Math.max(0, Math.ceil(referenceInset))}px`,
           );
