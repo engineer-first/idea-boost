@@ -92,6 +92,11 @@ import {
   type LiveCamera,
   useLiveCamera,
 } from "../logic/live-camera";
+import {
+  type RemoteCursorStore,
+  usePeerDraggingNoteIds,
+  useRemoteCursors,
+} from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
@@ -128,6 +133,21 @@ const NO_STROKES: readonly BoardStroke[] = [];
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
 // 盤面の付箋カード。付箋 1 枚が動いたときに、ほかの付箋カードを描き直さない。
 const BoardNoteCard = memo(NoteCard, arePropsShallowEqual);
+
+const NO_REMOTE_CURSORS: RenderedRemoteCursorPresence[] = [];
+
+// ほかの人のカーソルを描く部品だけが、カーソルが届くたびに描き直す。盤面全体は描き直さない。
+function RemoteCursorsView({
+  store,
+  fallback,
+  children,
+}: {
+  store: RemoteCursorStore | undefined;
+  fallback: RenderedRemoteCursorPresence[];
+  children: (cursors: RenderedRemoteCursorPresence[]) => ReactNode;
+}) {
+  return children(useRemoteCursors(store, fallback));
+}
 
 // カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
 function LiveCameraView({
@@ -301,7 +321,9 @@ export type RoomBoardCanvasProps = {
   ) => void;
   /** スマホ縦で、選んだマイ付箋を見えている盤面の中央へ出す（B1）。 */
   onPrivateNotePublishToView?: (noteId: string) => void;
-  remoteCursors: RenderedRemoteCursorPresence[];
+  /** stories・テスト用。実際の画面は remoteCursorStore から読む。 */
+  remoteCursors?: RenderedRemoteCursorPresence[];
+  remoteCursorStore?: RemoteCursorStore;
   presenterView?: RemotePresenterView | null;
   isFollowingPresenterView?: boolean;
   onPresenterViewChange?: (view: PresenterView) => void;
@@ -414,7 +436,8 @@ export function RoomBoardCanvas({
   onPrivateNoteDelete,
   onPrivateNoteDragStart,
   onPrivateNotePublishToView,
-  remoteCursors,
+  remoteCursors = NO_REMOTE_CURSORS,
+  remoteCursorStore,
   expandPrivateNotesRequest = 0,
   addPrivateNoteRequest = 0,
   privateNoteAddRef,
@@ -507,6 +530,10 @@ export function RoomBoardCanvas({
   );
   // 候補外を先に描き、付箋単位の wrapper で重なり順を管理する。
   // カードと採用領域を同じ単位に収め、見えている候補とクリック先を一致させる。
+  const peerDraggingNoteIds = usePeerDraggingNoteIds(
+    remoteCursorStore,
+    remoteCursors,
+  );
   const orderedNotes = [...notes].sort(
     (left, right) => Number(right.excluded) - Number(left.excluded),
   );
@@ -1029,9 +1056,7 @@ export function RoomBoardCanvas({
       note.visibility === "shared" &&
       !note.excluded &&
       decision === null;
-    const isRemoteDrag =
-      !isDisconnected &&
-      remoteCursors.some((cursor) => cursor.draggingNoteId === note.id);
+    const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
     const isTemporarilyFront = draggingNoteId === note.id || isRemoteDrag;
     // 他者の移動は約40msごとに届く。カーソルと同じ補間で位置をつなぎ、
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
@@ -1439,20 +1464,29 @@ export function RoomBoardCanvas({
                   planeRef={ideaMapPlaneRef}
                   sizeLevel={ideaMapSizeLevel}
                   cameraZoom={camera.zoom}
-                  overlay={remoteCursors.map((cursor) => (
-                    <RemoteCursor
-                      key={cursor.userId}
-                      cursor={cursor}
-                      isIdle={cursor.isIdle}
-                      labelOffset={getCursorLabelOffset(cursor.userId)}
-                      className="z-[2147483647]"
-                      style={{
-                        left: `${cursor.x}%`,
-                        bottom: `${cursor.y}%`,
-                        transform: "none",
-                      }}
-                    />
-                  ))}
+                  overlay={
+                    <RemoteCursorsView
+                      store={remoteCursorStore}
+                      fallback={remoteCursors}
+                    >
+                      {(cursors) =>
+                        cursors.map((cursor) => (
+                          <RemoteCursor
+                            key={cursor.userId}
+                            cursor={cursor}
+                            isIdle={cursor.isIdle}
+                            labelOffset={getCursorLabelOffset(cursor.userId)}
+                            className="z-[2147483647]"
+                            style={{
+                              left: `${cursor.x}%`,
+                              bottom: `${cursor.y}%`,
+                              transform: "none",
+                            }}
+                          />
+                        ))
+                      }
+                    </RemoteCursorsView>
+                  }
                 >
                   {orderedNotes.map(renderPositionedNote)}
                   {renderIdeaMapDragGhost()}
@@ -1559,22 +1593,31 @@ export function RoomBoardCanvas({
                 )}
               </LiveCameraView>
             ) : null}
-            {!isIdeaValueFeasibilityMapVisible && remoteCursors.length > 0 ? (
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) =>
-                  remoteCursors.map((cursor) => (
-                    <RemoteCursor
-                      key={cursor.userId}
-                      cursor={{
-                        ...cursor,
-                        ...worldToScreen(cursor, liveCameraValue),
-                      }}
-                      isIdle={cursor.isIdle}
-                      labelOffset={getCursorLabelOffset(cursor.userId)}
-                    />
-                  ))
+            {!isIdeaValueFeasibilityMapVisible ? (
+              <RemoteCursorsView
+                store={remoteCursorStore}
+                fallback={remoteCursors}
+              >
+                {(cursors) =>
+                  cursors.length > 0 ? (
+                    <LiveCameraView live={liveCamera} fallback={camera}>
+                      {(liveCameraValue) =>
+                        cursors.map((cursor) => (
+                          <RemoteCursor
+                            key={cursor.userId}
+                            cursor={{
+                              ...cursor,
+                              ...worldToScreen(cursor, liveCameraValue),
+                            }}
+                            isIdle={cursor.isIdle}
+                            labelOffset={getCursorLabelOffset(cursor.userId)}
+                          />
+                        ))
+                      }
+                    </LiveCameraView>
+                  ) : null
                 }
-              </LiveCameraView>
+              </RemoteCursorsView>
             ) : null}
           </div>
         </div>

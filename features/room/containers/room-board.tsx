@@ -1099,7 +1099,7 @@ export function RoomBoard({
         sessionKind={sessionKind}
         interactions={boardInteractions}
         help={help}
-        remoteCursors={cursorPresence.remoteCursors}
+        remoteCursorStore={cursorPresence.remoteCursorStore}
         presenterView={remotePresenterView}
         isFollowingPresenterView={
           isFollowingPresenterView &&

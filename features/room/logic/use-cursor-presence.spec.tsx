@@ -111,8 +111,45 @@ describe("useCursorPresence", () => {
 
     expect(result.current).not.toHaveProperty("areCursorsVisible");
     expect(result.current).not.toHaveProperty("toggleCursors");
-    expect(result.current.remoteCursors).toHaveLength(1);
+    expect(result.current.remoteCursorStore.get()).toHaveLength(1);
     localStorage.removeItem("idea-boost:cursor-visibility");
+  });
+
+  it("ほかの人のカーソルや、ほかのメッセージを受けても、フックを使う部品を描き直さない", () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useCursorPresence({
+        currentUserId: ME,
+        phase: buildPhaseStep(2),
+        connectionStatus: "open",
+        send: vi.fn(),
+      });
+    });
+    const listener = vi.fn();
+    result.current.remoteCursorStore.subscribe(listener);
+    const before = renders;
+
+    act(() =>
+      result.current.applyMessage({
+        type: "cursor:updated",
+        cursor: {
+          userId: OTHER,
+          name: "計測の相手",
+          color: "green",
+          x: 10,
+          y: 20,
+          draggingNoteId: null,
+        },
+      }),
+    );
+    act(() => result.current.applyMessage({ type: "member_left", userId: ME }));
+
+    expect(renders).toBe(before);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(result.current.remoteCursorStore.get()).toEqual([
+      expect.objectContaining({ userId: OTHER, x: 10, y: 20, isIdle: false }),
+    ]);
   });
 
   it("ステルス投票中はカーソルを送信しない", () => {
@@ -164,10 +201,10 @@ describe("useCursorPresence", () => {
         },
       }),
     );
-    expect(result.current.remoteCursors).toHaveLength(1);
+    expect(result.current.remoteCursorStore.get()).toHaveLength(1);
 
     rerender({ connectionStatus: "closed" });
-    expect(result.current.remoteCursors).toEqual([]);
+    expect(result.current.remoteCursorStore.get()).toEqual([]);
   });
 
   it("リモートカーソルが共有可能な間だけアイドル監視を動かす", () => {
