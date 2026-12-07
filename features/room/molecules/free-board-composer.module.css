@@ -30,9 +30,13 @@
 .input::placeholder {
   color: var(--ib-color-muted);
 }
+/* 枠を重ねないよう、書いている間の印は欄ではなく道具の外側に出す。 */
 .input:focus-visible {
+  outline: none;
+}
+.composer:has(.input:focus-visible) {
   outline: 2px solid var(--ib-color-primary);
-  outline-offset: 0;
+  outline-offset: 2px;
 }
 /* 書いたら押す、この画面で次にやることなので主色にする。 */
 .submit {

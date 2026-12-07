@@ -144,7 +144,7 @@ export function BoardLocation({
         >
           <div className={styles.row}>
             <span className={`${styles.trigger} ${styles.currentAction}`}>
-              <span className={styles.phaseName}>{t("free")}</span>
+              <span className={styles.currentStep}>{t("free")}</span>
             </span>
           </div>
         </div>
