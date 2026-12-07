@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { GUIDE_INDEX, GUIDE_UI, getGuide } from "../logic/guide-content";
 import {
@@ -10,10 +11,10 @@ import {
 import type { Guide, GuideBlock } from "../logic/guide-types";
 import { getLandingEntry } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
-import { serializeStructuredData } from "../logic/landing-structured-data";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
 import { GuidePage } from "./guide-page";
+import { StructuredDataScript } from "./structured-data-script";
 
 function GuideBlockView({
   block,
@@ -39,11 +40,7 @@ function GuideBlockView({
     }
     case "table":
       return (
-        <section
-          // 狭い幅では表が枠の中で横にスクロールし、右の列は枠の先にある。枠の中に押せる部品が無いので、
-          // キーボードでも右の列まで動かせるよう、枠自体を Tab で選べるようにする。
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: 横にスクロールする表をキーボードでも読めるようにする。
-          tabIndex={0}
+        <ScrollRegion
           aria-label={GUIDE_UI[locale].tableRegion(block.caption)}
           className="overflow-x-auto rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-accent)]"
         >
@@ -82,7 +79,7 @@ function GuideBlockView({
               ))}
             </tbody>
           </table>
-        </section>
+        </ScrollRegion>
       );
     case "example":
       return (
@@ -129,16 +126,7 @@ export function GuideArticleView({
           : undefined
       }
     >
-      <script
-        type="application/ld+json"
-        // 自前の固定文言だけを、< を逃がした JSON で埋め込む（Next.js の JSON-LD ガイドの形）。
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: 構造化データは実行しない JSON
-        dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(
-            getGuideStructuredData(guide, locale),
-          ),
-        }}
-      />
+      <StructuredDataScript data={getGuideStructuredData(guide, locale)} />
       <nav aria-label={ui.breadcrumb} className="text-sm">
         <ol className="flex flex-wrap items-center gap-x-2 text-[var(--lp-body)]">
           <li>

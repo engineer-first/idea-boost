@@ -5,7 +5,7 @@ import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
 import { getOrganizationNode, ORGANIZATION_ID } from "./site-organization";
 import { PRODUCT_SAME_AS } from "./team-channels";
 
-type StructuredData = Record<string, unknown>;
+export type StructuredData = Record<string, unknown>;
 
 /** 表記ゆれ（IdeaBoost）で探されても、同じサービスだと分かるよう別名として示す。 */
 const ALTERNATE_NAMES = ["IdeaBoost"];

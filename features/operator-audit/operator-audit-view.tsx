@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { JSX, ReactNode } from "react";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { OperatorAuditEntry } from "@/contracts/operator-audit";
 import {
   formatAuditTime,
@@ -32,11 +33,8 @@ export function OperatorAuditView({
   nextHref,
 }: OperatorAuditViewProps): JSX.Element {
   return (
-    <main
-      // 記録が画面の高さを超えると main の中をスクロールする。中に押せる部品が無いこともあるので、
-      // キーボードでも下の記録まで動かせるよう、領域自体を Tab で選べるようにする。
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: スクロールする記録をキーボードでも読めるようにする。
-      tabIndex={0}
+    <ScrollRegion
+      as="main"
       aria-labelledby="operator-audit-title"
       className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 sm:px-8 sm:py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
@@ -54,11 +52,7 @@ export function OperatorAuditView({
             保持期間内の記録はありません。
           </p>
         ) : (
-          <section
-            // 狭い幅では表が枠の中で横にスクロールし、右の列は枠の先にある。枠の中に押せる部品が無いので、
-            // キーボードでも右の列まで動かせるよう、枠自体を Tab で選べるようにする。
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: 横にスクロールする表をキーボードでも読めるようにする。
-            tabIndex={0}
+          <ScrollRegion
             aria-label="運営の閲覧記録の表"
             className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -99,7 +93,7 @@ export function OperatorAuditView({
                 ))}
               </tbody>
             </table>
-          </section>
+          </ScrollRegion>
         )}
         {nextHref && (
           <Link
@@ -110,7 +104,7 @@ export function OperatorAuditView({
           </Link>
         )}
       </div>
-    </main>
+    </ScrollRegion>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   type TestUser,
@@ -41,14 +42,6 @@ function change(socket: RoomSocket, step: string, minutes: unknown) {
   return operationId;
 }
 
-async function replyOf(socket: RoomSocket, type: string) {
-  for (let i = 0; i < 10; i++) {
-    const message = await socket.next();
-    if (message.type === type) return message;
-  }
-  throw new Error(`${type} が届きませんでした。`);
-}
-
 function storedMinutes(roomId: string) {
   return runInRoomDO(roomId, (_room, state) =>
     getStepMinutes(state.storage.sql),
@@ -65,13 +58,13 @@ describe("ステップの時間の変更", () => {
     const { roomId, peer, a, b } = await setup();
     const operationId = change(b, "1-2", 8);
     for (const socket of [a, b])
-      expect(await replyOf(socket, "room:step-minutes-changed")).toEqual({
+      expect(await nextOfType(socket, "room:step-minutes-changed")).toEqual({
         type: "room:step-minutes-changed",
         stepMinutes: { "1-2": 8 },
         operationId,
       });
     change(a, "3-1", 1);
-    expect(await replyOf(b, "room:step-minutes-changed")).toMatchObject({
+    expect(await nextOfType(b, "room:step-minutes-changed")).toMatchObject({
       stepMinutes: { "1-2": 8, "3-1": 1 },
     });
     const again = await connectRoomAs(peer, roomId);
@@ -105,7 +98,7 @@ describe("ステップの時間の変更", () => {
       room.setPhase({ kind: "step", phase: 1, step: 1 }, owner.sub),
     );
     const operationId = change(a, "1-2", 8);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
@@ -118,7 +111,7 @@ describe("ステップの時間の変更", () => {
       state.storage.sql.exec("DELETE FROM members WHERE user_id=?", owner.sub),
     );
     const operationId = change(a, "1-2", 8);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
@@ -128,7 +121,7 @@ describe("ステップの時間の変更", () => {
   it("共有ステップの時間は、発表1人分の時間（半分）として使う", async () => {
     const { roomId, a } = await setup();
     change(a, "2-2", 8);
-    await replyOf(a, "room:step-minutes-changed");
+    await nextOfType(a, "room:step-minutes-changed");
     const durations = await runInRoomDO(roomId, (_room, state) => {
       const sql = state.storage.sql;
       resetSharingForPhase(sql, { kind: "step", phase: 1, step: 2 });

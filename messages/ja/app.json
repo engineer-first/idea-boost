@@ -1723,19 +1723,6 @@
     "later": "あとで",
     "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。"
   },
-  "voteSwipeDeck": {
-    "label": "投票するカード",
-    "roleDescription": "はらえるカード",
-    "count": "{current} / {total} 枚目",
-    "card": "カード：{content}",
-    "keyboard": "→ キーで「{objective}」、↑ キーで「{subjective}」を貼り、↓ キーで「あとで」にします。",
-    "voteWithRemaining": "「{sticker}」を貼る（残り {count}）",
-    "remaining": "残り {count}",
-    "later": "あとで",
-    "own": "貼ったシール",
-    "remove": "「{sticker}」を 1 枚外す",
-    "hint": "カードを右へはらうと「{objective}」、上へはらうと「{subjective}」を貼ります。下へはらうと「あとで」。"
-  },
   "pullToAdvance": {
     "label": "引き上げて 次へ",
     "release": "離すと 次へ",

@@ -2053,3 +2053,29 @@
   white-space: normal;
   text-wrap: balance;
 }
+
+/* PC（1024px 以上）は約束と招待コード欄を 1 行ずつにまとめ、1 画面目で動くボードの付箋とカーソルまで見せる。
+   参考 LP の多くが、主見出しのすぐ下で製品画面の動きを大きく見せていた（idea-boost-research/lp-refs の patterns.md） */
+@media (min-width: 1024px) {
+  .heroPromises {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 24px;
+    margin-top: 16px;
+  }
+  .heroCodeEntry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    margin-top: 12px;
+  }
+  .heroCodeLabel {
+    margin-bottom: 0;
+  }
+  .heroCodeError {
+    flex-basis: 100%;
+  }
+}

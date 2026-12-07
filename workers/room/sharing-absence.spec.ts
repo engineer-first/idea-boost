@@ -1,13 +1,11 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
-import type {
-  ServerMessage,
-  SharingState,
-} from "../../contracts/room-protocol";
+import type { SharingState } from "../../contracts/room-protocol";
 import {
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   startTimerForTest,
@@ -35,17 +33,6 @@ const sockets: RoomSocket[] = [];
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.close();
 });
-
-async function until<T extends ServerMessage["type"]>(
-  socket: RoomSocket,
-  type: T,
-): Promise<Extract<ServerMessage, { type: T }>> {
-  for (;;) {
-    const message = await socket.next();
-    if (message.type === type)
-      return message as Extract<ServerMessage, { type: T }>;
-  }
-}
 
 // 発表順と現在の発表者を固定し、計時中の共有ターンを用意する。
 async function setup(
@@ -77,7 +64,7 @@ async function setup(
   await startTimerForTest(roomId);
   const a = await connectRoomAs(A, roomId);
   sockets.push(a);
-  const snapshot = await until(a, "snapshot");
+  const snapshot = await nextOfType(a, "snapshot");
   if (!snapshot.sharing) throw new Error("共有状態がない");
   return { roomId, stub, a, sharing: snapshot.sharing };
 }
@@ -96,7 +83,7 @@ describe("発表中の参加者の退出と除外", () => {
   it("発表中の参加者を外すとパスとして記録し、次の参加者へ交代する", async () => {
     const { a } = await setup([B.sub, A.sub, C.sub], 0);
     removeMember(a, B.sub);
-    const { sharing, timer } = await until(a, "sharing:updated");
+    const { sharing, timer } = await nextOfType(a, "sharing:updated");
     expect(sharing).toMatchObject({
       status: "active",
       currentIndex: 1,
@@ -111,7 +98,7 @@ describe("発表中の参加者の退出と除外", () => {
     await stub.leave(B.sub);
     const snapshot = await connectRoomAs(A, roomId);
     sockets.push(snapshot);
-    expect((await until(snapshot, "snapshot")).sharing).toMatchObject({
+    expect((await nextOfType(snapshot, "snapshot")).sharing).toMatchObject({
       currentIndex: 1,
       results: ["passed"],
     });
@@ -120,7 +107,7 @@ describe("発表中の参加者の退出と除外", () => {
   it("最後の発表者を外すと共有を完了する", async () => {
     const { a } = await setup([A.sub, C.sub, B.sub], 2, ["done", "done"]);
     removeMember(a, B.sub);
-    expect((await until(a, "sharing:updated")).sharing).toMatchObject({
+    expect((await nextOfType(a, "sharing:updated")).sharing).toMatchObject({
       status: "complete",
       currentIndex: null,
       results: ["done", "done", "passed"],
@@ -130,7 +117,7 @@ describe("発表中の参加者の退出と除外", () => {
   it("発表前に退出した参加者の番は自動でパスとして飛ばす", async () => {
     const { a, sharing } = await setup([A.sub, B.sub, C.sub], 0);
     removeMember(a, B.sub);
-    await until(a, "member:removed");
+    await nextOfType(a, "member:removed");
     a.ws.send(
       JSON.stringify({
         type: "sharing:advance",
@@ -138,7 +125,7 @@ describe("発表中の参加者の退出と除外", () => {
         revision: sharing.revision,
       }),
     );
-    expect((await until(a, "sharing:updated")).sharing).toMatchObject({
+    expect((await nextOfType(a, "sharing:updated")).sharing).toMatchObject({
       status: "active",
       currentIndex: 2,
       results: ["done", "passed"],
@@ -161,7 +148,7 @@ describe("発表者のパス", () => {
         revision: sharing.revision,
       }),
     );
-    expect((await until(a, "sharing:updated")).sharing).toMatchObject({
+    expect((await nextOfType(a, "sharing:updated")).sharing).toMatchObject({
       currentIndex: 1,
       results: ["passed"],
     });

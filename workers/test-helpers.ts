@@ -329,15 +329,30 @@ export async function elapseAdvanceNoticeForTest(
   });
 }
 
+// 指定した種類のメッセージが届くまで読み進める。待っている種類のほかに error が届いたら、
+// その場で失敗させる。limit 件読んでも届かなければ失敗させる。
+export async function nextOfType<T extends ServerMessage["type"]>(
+  socket: RoomSocket,
+  type: T,
+  limit = 50,
+): Promise<Extract<ServerMessage, { type: T }>> {
+  for (let i = 0; i < limit; i++) {
+    const message = await socket.next();
+    if (message.type === type)
+      return message as Extract<ServerMessage, { type: T }>;
+    if (message.type === "error")
+      throw new Error(
+        `${type} を待つ間に error が届きました: ${message.message}`,
+      );
+  }
+  throw new Error(`${type} が ${limit} 件のうちに届きませんでした。`);
+}
+
 // 工程が進むところまで読み進める。予告は connectRoomAs の既定で時間が過ぎたことになる。
-export async function nextPhaseUpdated(
+export function nextPhaseUpdated(
   socket: RoomSocket,
 ): Promise<Extract<ServerMessage, { type: "phase:updated" }>> {
-  for (;;) {
-    const message = await socket.next();
-    if (message.type === "error") throw new Error(message.message);
-    if (message.type === "phase:updated") return message;
-  }
+  return nextOfType(socket, "phase:updated", Number.POSITIVE_INFINITY);
 }
 
 // 時間切れの予告は既定では勝手に進めない。時間切れから進むところまでを検証する

@@ -7,6 +7,7 @@ import {
   createRoomAs,
   currentPhaseExpectation,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   type TestUser,
@@ -47,14 +48,6 @@ function change(socket: RoomSocket, skippedSteps: unknown) {
   return operationId;
 }
 
-async function replyOf(socket: RoomSocket, type: string) {
-  for (let i = 0; i < 20; i++) {
-    const message = await socket.next();
-    if (message.type === type) return message;
-  }
-  throw new Error(`${type} が届きませんでした。`);
-}
-
 function stored(roomId: string) {
   return runInRoomDO(roomId, (_room, state) =>
     getSkippedSteps(state.storage.sql),
@@ -71,7 +64,7 @@ describe("開始待ちで外すステップ", () => {
     const { roomId, peer, a, b } = await setup();
     const operationId = change(b, ["3-4", "1-3"]);
     for (const socket of [a, b])
-      expect(await replyOf(socket, "room:skipped-steps-changed")).toEqual({
+      expect(await nextOfType(socket, "room:skipped-steps-changed")).toEqual({
         type: "room:skipped-steps-changed",
         skippedSteps: ["1-3", "3-4"],
         operationId,
@@ -87,9 +80,9 @@ describe("開始待ちで外すステップ", () => {
   it("外したステップを戻せる", async () => {
     const { roomId, a } = await setup();
     change(a, ["3-3"]);
-    await replyOf(a, "room:skipped-steps-changed");
+    await nextOfType(a, "room:skipped-steps-changed");
     change(a, []);
-    expect(await replyOf(a, "room:skipped-steps-changed")).toMatchObject({
+    expect(await nextOfType(a, "room:skipped-steps-changed")).toMatchObject({
       skippedSteps: [],
     });
     expect(await stored(roomId)).toEqual([]);
@@ -111,7 +104,7 @@ describe("開始待ちで外すステップ", () => {
     const { roomId, owner, a } = await setup();
     await runInRoomDO(roomId, (room) => room.setPhase(step(1, 1), owner.sub));
     const operationId = change(a, ["1-3"]);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
@@ -124,7 +117,7 @@ describe("開始待ちで外すステップ", () => {
       state.storage.sql.exec("DELETE FROM members WHERE user_id=?", owner.sub),
     );
     const operationId = change(a, ["1-3"]);
-    expect(await replyOf(a, "error")).toMatchObject({
+    expect(await nextOfType(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
@@ -145,7 +138,7 @@ describe("外したステップを飛ばして進む", () => {
   it("投票を外すと、グループ化から決定へ進む", async () => {
     const { roomId, owner, a } = await single();
     change(a, ["1-4"]);
-    await replyOf(a, "room:skipped-steps-changed");
+    await nextOfType(a, "room:skipped-steps-changed");
     await runInRoomDO(roomId, (room, state) => {
       state.storage.sql.exec(
         "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'課題','shared','yellow',0,0,1,'now','now')",
@@ -160,7 +153,7 @@ describe("外したステップを飛ばして進む", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    expect(await replyOf(a, "phase:updated")).toMatchObject({
+    expect(await nextOfType(a, "phase:updated")).toMatchObject({
       phase: step(1, 5),
     });
     expect(
@@ -171,7 +164,7 @@ describe("外したステップを飛ばして進む", () => {
   it("投票を外したフェーズでは、決定から投票のやり直しへ戻れない", async () => {
     const { roomId, owner, a } = await single();
     change(a, ["2-3"]);
-    await replyOf(a, "room:skipped-steps-changed");
+    await nextOfType(a, "room:skipped-steps-changed");
     await runInRoomDO(roomId, (room, state) => {
       state.storage.sql.exec(
         "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'問い','shared','yellow',0,0,2,'now','now')",
@@ -186,7 +179,7 @@ describe("外したステップを飛ばして進む", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual(step(2, 4));
@@ -201,7 +194,7 @@ describe("飛ばした先に候補がないとき", () => {
     sockets.push(a);
     await a.next();
     change(a, ["1-3", "1-4"]);
-    await replyOf(a, "room:skipped-steps-changed");
+    await nextOfType(a, "room:skipped-steps-changed");
     await runInRoomDO(roomId, (room) => room.setPhase(step(1, 2), owner.sub));
     await runInRoomDO(roomId, (_room, state) =>
       state.storage.sql.exec("DELETE FROM sharing_state"),
@@ -212,7 +205,7 @@ describe("飛ばした先に候補がないとき", () => {
         ...(await currentPhaseExpectation(roomId)),
       }),
     );
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual(step(1, 2));

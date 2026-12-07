@@ -7,6 +7,7 @@ import {
   createRoomAs,
   currentPhaseExpectation,
   joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
   sessionCookieFor,
@@ -22,14 +23,6 @@ const listener = {
   name: "聞き手",
   email: "listener@example.test",
 };
-
-async function until(socket: RoomSocket, type: string) {
-  for (;;) {
-    const message = await socket.next();
-    if (message.type === type) return message;
-    if (message.type === "error") throw new Error(JSON.stringify(message));
-  }
-}
 
 async function setup(phase: RoomPhase = { kind: "step", phase: 1, step: 2 }) {
   const { roomId, inviteCode } = await createRoomAs(host);
@@ -133,7 +126,7 @@ describe("共有中のリアクション", () => {
             phaseRevision: revision,
           }),
         );
-        await until(owner, "reaction:received");
+        await nextOfType(owner, "reaction:received");
         // 有効な送信の処理後に返信を要求し、退出した接続に配信されていないことを確かめる。
         member.ws.send(
           JSON.stringify({
@@ -186,11 +179,11 @@ describe("共有中のリアクション", () => {
           phaseRevision: revision,
         }),
       );
-      expect(await until(owner, "reaction:received")).toMatchObject({
+      expect(await nextOfType(owner, "reaction:received")).toMatchObject({
         kind: "question",
         senderId: listener.sub,
       });
-      await until(member, "reaction:received");
+      await nextOfType(member, "reaction:received");
       other.ws.send(JSON.stringify({ type: "reaction:send", kind: "invalid" }));
       expect(await other.next()).toMatchObject({
         type: "error",
@@ -508,7 +501,7 @@ describe("共有中のリアクション", () => {
             phaseRevision: revision,
           }),
         );
-        const event = await until(member, "reaction:received");
+        const event = await nextOfType(member, "reaction:received");
         expect(event).toEqual({
           type: "reaction:received",
           id: expect.any(String),
@@ -516,7 +509,7 @@ describe("共有中のリアクション", () => {
           kind,
           phaseRevision: revision,
         });
-        expect(await until(owner, "reaction:received")).toEqual(event);
+        expect(await nextOfType(owner, "reaction:received")).toEqual(event);
         const reconnect = await connectRoomAs(listener, roomId);
         try {
           expect(await reconnect.next()).not.toHaveProperty("reactions");

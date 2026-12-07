@@ -843,11 +843,7 @@ test.each([
       await openVotingMap(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
       await waitForLayoutAnimations(plane);
-      // スマホ縦は投票パレットの代わりに、はらって投票するカードを出す。
-      const palette = await readBounds(
-        page,
-        viewport.width < 640 ? "vote-swipe-hud" : "vote-palette-hud",
-      );
+      const palette = await readBounds(page, "vote-palette-hud");
       const map = await readBounds(page, "idea-value-feasibility-map-plane");
       const axisRow = await readBounds(
         page,
