@@ -82,7 +82,7 @@ describe.skipIf(!includeMobile).each([
       expect(hint.x + hint.width).toBeLessThanOrEqual(
         location.x + location.width + 1,
       );
-      const timer = await box("timer-floating");
+      const timer = await box("timer-gauge");
       expect(overlaps(timer, location), "location").toBe(false);
       const references = page.getByTestId("board-context-references");
       if (await references.count()) {
@@ -127,7 +127,7 @@ describe.skipIf(!includeMobile).each([
       await page.evaluate(() => document.fonts.ready);
       expect(await page.getByTestId("board-character").count()).toBe(0);
       await page.getByTestId("board-hint-button").waitFor();
-      const timer = await box("timer-floating");
+      const timer = await box("timer-gauge");
       for (const testId of ["board-context-references", "board-help-panel"]) {
         if ((await page.getByTestId(testId).count()) === 0) continue;
         const other = await box(testId);

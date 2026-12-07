@@ -63,7 +63,49 @@
     "placeholder": "e.g. How could we build AI features into our app?",
     "pending": "Preparing…",
     "retry": "Try again",
-    "submit": "Create a new room"
+    "submit": "Create a new room",
+    "recipes": {
+      "legend": "Flow",
+      "time": "Time",
+      "scene": "Scene",
+      "minutes": "{minutes} min",
+      "recommended": "Recommended",
+      "phases": {
+        "1": "Problem",
+        "2": "Question",
+        "3": "Idea"
+      },
+      "names": {
+        "thorough": "In depth",
+        "balanced": "Balanced",
+        "quick": "Quick",
+        "express": "Express"
+      },
+      "descriptions": {
+        "thorough": "Every step",
+        "balanced": "Every step, a little shorter",
+        "quick": "Skips grouping and the 2-axis map",
+        "express": "Just write, share and decide"
+      },
+      "scenes": {
+        "hackathon": "Hackathon",
+        "class": "Class",
+        "retro": "Meeting retro",
+        "planning": "New project",
+        "festival": "School festival"
+      },
+      "sample": {
+        "aria": "Example outcome",
+        "problem": "Prep piles up at the last minute",
+        "question": "How might we start preparing earlier?",
+        "idea": "A 15-minute weekly check-in per team",
+        "decided": "Decided"
+      },
+      "later": "You can change each step and its time while waiting to start.",
+      "change": "Change the flow (now: {name}, {minutes})",
+      "dialogTitle": "Choose a flow",
+      "done": "Use this flow"
+    }
   },
   "joinRoom": {
     "title": "Join a room",
@@ -166,7 +208,20 @@
     "skipStep": "Remove {step}",
     "restoreStep": "Restore {step}",
     "skipStepShort": "Remove this step",
-    "restoreStepShort": "Restore this step"
+    "restoreStepShort": "Restore this step",
+    "consult": {
+      "title": "Ask AI",
+      "remaining": "{count} left",
+      "label": "What's the occasion?",
+      "placeholder": "e.g. Picking a school festival booth in class",
+      "submit": "Ask AI",
+      "pending": "Thinking…",
+      "failed": "Couldn't ask AI. Please pick a preset.",
+      "apply": "Use this flow",
+      "axes": "↑ {y} → {x}",
+      "axesLabel": "Vertical axis {y}, horizontal axis {x}",
+      "recipes": "Presets"
+    }
   },
   "boardHeader": {
     "votingComplete": "Voting complete",
@@ -1417,7 +1472,8 @@
     "timeUpCheckConditions": "Time is up. Check the conditions for continuing.",
     "timeUpExtend": "Time is up. You can add one minute.",
     "circleLabel": "{label}. {action}",
-    "circleTitle": "{label} ({instructions})"
+    "circleTitle": "{label} ({instructions})",
+    "gaugeLabel": "Time left"
   },
   "boardIdeaGuide": {
     "heading": "Write ways to answer the question",
@@ -1916,10 +1972,10 @@
     "hint": "Swipe the card right to add “{objective}” or up to add “{subjective}”. Swipe down to leave it for later."
   },
   "pullToAdvance": {
-    "label": "Pull up for {next}",
-    "release": "Release for {next}",
-    "name": "Next step ({next})",
-    "confirmTitle": "Move on to {next}?",
+    "label": "Pull up for next step",
+    "release": "Release for next step",
+    "name": "Next step",
+    "confirmTitle": "Move on to the next step?",
     "confirmDescription": "Everyone will see a 5-second notice before the room moves on.",
     "confirm": "Move on",
     "cancel": "Cancel",

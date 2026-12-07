@@ -298,3 +298,13 @@ describe("ステップを外す", () => {
       expect(button).toBeDisabled();
   });
 });
+
+it("全体の流れの見出しの下に、いまの流れを種類ごとの色の絵で 1 行に示し、外したステップは絵からも消える", () => {
+  const { rerender } = render(<LobbyFlowGuide skippedSteps={[]} />);
+  const track = () => screen.getByTestId("lobby-flow-track");
+  expect(track().querySelectorAll("[data-kind]")).toHaveLength(14);
+  expect(track()).toHaveTextContent("課題問いアイデア");
+  rerender(<LobbyFlowGuide skippedSteps={["1-3", "3-3"]} />);
+  expect(track().querySelectorAll("[data-kind]")).toHaveLength(12);
+  expect(track().querySelector('[data-kind="map"]')).toBeNull();
+});

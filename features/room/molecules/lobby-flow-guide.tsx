@@ -1,6 +1,6 @@
 import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   type SkippableStepKey,
@@ -16,6 +16,7 @@ import {
 } from "@/contracts/step-minutes";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
+import { FlowStepTrack } from "./flow-step-track";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
@@ -41,6 +42,8 @@ export type LobbyFlowGuideProps = {
   skippedSteps?: SkippedSteps;
   onSkipToggle?: (step: SkippableStepKey) => void;
   skipDisabled?: boolean;
+  // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
+  consult?: ReactNode;
 };
 
 function clampMinutes(value: number): number {
@@ -124,11 +127,14 @@ export function LobbyFlowGuide({
   skippedSteps,
   onSkipToggle,
   skipDisabled = false,
+  consult,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
+  // フェーズの短い名前は、ルームを作成の見本の絵と同じ文言を使う。
+  const recipeText = useTranslations("app.createRoom.recipes");
   const translate = t as (
     key: string,
     values?: Record<string, string | number>,
@@ -199,6 +205,7 @@ export function LobbyFlowGuide({
           </li>
         </ol>
 
+        {consult}
         <div className={styles.flowHeading}>
           <h2 id={flowTitleId} className={styles.title}>
             {t("flowTitle")}
@@ -207,6 +214,17 @@ export function LobbyFlowGuide({
             {translate("total", { minutes: overview.totalMinutes })}
           </span>
         </div>
+        {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
+        <FlowStepTrack
+          skippedSteps={skippedSteps ?? []}
+          phaseNames={{
+            1: recipeText("phases.1"),
+            2: recipeText("phases.2"),
+            3: recipeText("phases.3"),
+          }}
+          className={styles.track}
+          data-testid="lobby-flow-track"
+        />
         <ol aria-labelledby={flowTitleId} className={styles.phases}>
           {overview.phases.map((phase) => (
             <li

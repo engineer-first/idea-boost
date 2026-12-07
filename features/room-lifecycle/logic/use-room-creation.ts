@@ -7,7 +7,9 @@ import type {
   ParticipationConfirmation,
   ParticipationResult,
 } from "@/contracts/room-participation";
+import type { RoomRecipeId } from "@/contracts/room-recipes";
 import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
+import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import {
   createRoom,
   issueRoomCreation,
@@ -38,13 +40,15 @@ export type RoomCreationControls = {
   reauthentication?: RoomEntryOperation;
   onCancelReauthentication: () => void;
   pending: boolean;
-  onSubmit: (name: string) => void;
+  onSubmit: (name: string, recipeId?: RoomRecipeId) => void;
   intentName?: string;
   message?: string;
 };
 
 export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
+  // 選んだ流れの見本。前のルームからの移動を待って作った場合も、作った部屋へ控える。
+  const chosenRecipe = useRef<RoomRecipeId | undefined>(undefined);
   const t = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
@@ -107,7 +111,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     };
   }, [currentUserId]);
 
-  function handleSubmit(name: string) {
+  function handleSubmit(name: string, recipeId?: RoomRecipeId) {
     if (
       submitting.current ||
       navigating ||
@@ -120,6 +124,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     const sameActor = () =>
       actor.current === principal && generation.current === turn;
     submitting.current = true;
+    chosenRecipe.current = recipeId;
     setSubmittedName(name);
     setMessage(undefined);
     startTransition(async () => {
@@ -358,6 +363,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           destination.entryToken,
         );
         if (!(await selected())) return;
+        // 選んだ流れの見本は、作った部屋の開始待ちで本人のタブが当てる。
+        if (recipeId) savePendingRoomRecipe(roomId, recipeId);
         setNavigating(true);
         lifecycleNotify.rememberDeparture(
           roomId,
@@ -402,6 +409,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
         target.input.expectedPrincipal !== principal
       )
         return;
+      if (chosenRecipe.current)
+        savePendingRoomRecipe(roomId, chosenRecipe.current);
       const receipt = {
         ...intent,
         state: "known" as const,

@@ -1,0 +1,161 @@
+/* 開始待ちの「AI に相談」。全体の流れの上に、枠を足さず淡い面 1 枚で置く。 */
+.panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-surface-muted);
+  container-type: inline-size;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ib-color-muted);
+}
+.title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.remaining {
+  margin-left: auto;
+  color: var(--ib-color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.form {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ib-color-line-strong);
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 16px;
+}
+.input::placeholder {
+  color: var(--ib-color-muted);
+}
+.input:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.status {
+  color: var(--ib-color-muted);
+  font-size: 14px;
+}
+.consultation {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.scene {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+}
+.card {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  align-content: start;
+  gap: 6px;
+  height: 100%;
+  padding: 10px;
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-surface);
+}
+.cardHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.minutes {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.reason {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.axes {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+}
+/* AI を使わずに見本から直接選ぶ。相談できないときの逃げ道にもなる。 */
+.recipes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.recipesLabel {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+}
+.recipe {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.recipe:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.recipe:disabled {
+  border-style: dashed;
+  border-color: var(--ib-color-line-strong);
+  color: var(--ib-color-muted);
+  cursor: default;
+}
+.recipe:hover:not(:disabled) {
+  border-color: var(--ib-color-line-strong);
+}
+/* いま当たっている見本。ルームを作成の見本の選び方と同じ、選択の色の内側の線で示す。 */
+.recipe[aria-pressed="true"],
+.apply[aria-pressed="true"] {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--ib-color-state-select);
+}
+@media (pointer: coarse) {
+  .recipe {
+    min-height: 44px;
+  }
+}
+.apply {
+  width: 100%;
+  min-width: 0;
+}
+/* スマホ縦では、2 列だとボタンの文字が収まらないので 1 列に並べる。 */
+@container (max-width: 359px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

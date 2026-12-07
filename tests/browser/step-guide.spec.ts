@@ -118,7 +118,9 @@ test.each(widths(390, 1280))(
         members,
         // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
         width < 640
-          ? page.getByRole("button", { name: /^次のステップへ（/ })
+          ? page
+              .getByTestId("pull-to-advance")
+              .getByRole("button", { name: "次のステップへ" })
           : page.getByRole("button", { name: "次のステップへ", exact: true }),
         stepGuideOpener(page, width),
       ]) {
