@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  GRAPH_ROOT_ID,
   type GraphAction,
   type GraphResponse,
   GraphResponseSchema,
@@ -17,6 +18,7 @@ import {
   screenFromImage,
   screensFromZip,
 } from "../logic/mockup-import";
+import { placeChild } from "../logic/outcome-graph-layout";
 import type { AiHandoffStatus } from "../molecules/ai-handoff-links";
 import {
   type MockupCardItem,
@@ -30,10 +32,6 @@ export type OutcomeMockupProps = {
   /** 画面の画像を縮小する。テストで差し替える。 */
   shrink?: (image: Blob) => Promise<string | null>;
 };
-
-// 取り込んだ画面は、キャンバスで決めた内容の左に縦に並べる。
-const COLUMN_X = -420;
-const ROW_HEIGHT = 220;
 
 /**
  * 成果画面の ② モックアップを作る段。取り込んだ画面は成果のグラフ（RoomDO）に文脈のカードとして置く。
@@ -93,18 +91,18 @@ export function OutcomeMockup({
     setImported(null);
     let count = 0;
     try {
-      const placed =
-        graph?.cards.filter((card) => card.kind === "mockup").length ?? 0;
+      let cards = graph?.cards ?? [];
       for (const screen of screens) {
         const image = screen.image ? await shrink(screen.image) : null;
+        // キャンバスでは、ほかの子と同じく決めた内容の右に、重ならないよう並べる。
         const next = await send({
           action: "mockup",
           title: screen.title,
           summary: screen.summary,
           image,
-          x: COLUMN_X,
-          y: (placed + count) * ROW_HEIGHT,
+          ...placeChild(cards, [GRAPH_ROOT_ID]),
         });
+        cards = next.cards;
         count += 1;
         if (active.current) setGraph(next);
       }

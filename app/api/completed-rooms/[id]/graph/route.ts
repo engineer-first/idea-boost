@@ -1,4 +1,8 @@
-import { GRAPH_BODY_MAX, GraphActionSchema } from "@/contracts/outcome-graph";
+import {
+  GRAPH_BODY_MAX,
+  GRAPH_MOCKUP_BODY_MAX,
+  GraphActionSchema,
+} from "@/contracts/outcome-graph";
 import { proxyCompletedRooms } from "../../proxy";
 
 type Context = { params: Promise<{ id: string }> };
@@ -23,9 +27,12 @@ export async function POST(
       { status: 403, headers },
     );
   let input: unknown;
+  let length = 0;
   try {
     const body = await request.text();
-    if (body.length > GRAPH_BODY_MAX) throw new Error();
+    length = body.length;
+    // 画面を入れる操作だけは縮小画像の分まで受ける（api-worker と同じ上限）。
+    if (length > GRAPH_MOCKUP_BODY_MAX) throw new Error();
     input = JSON.parse(body);
   } catch {
     return Response.json(
@@ -34,7 +41,10 @@ export async function POST(
     );
   }
   const result = GraphActionSchema.safeParse(input);
-  if (!result.success)
+  if (
+    !result.success ||
+    (result.data.action !== "mockup" && length > GRAPH_BODY_MAX)
+  )
     return Response.json(
       { error: "入力が不正です。" },
       { status: 400, headers },

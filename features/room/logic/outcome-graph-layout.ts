@@ -32,7 +32,10 @@ export function pathOf(
   return path;
 }
 
-/** その先に続きを書けるか。根・文脈・回答の入った指示からは書け、回答待ちの指示からは書けない（経路が欠けるため）。 */
+/**
+ * その先に続きを書けるか。根・文脈・取り込んだ画面・回答の入った指示からは書け、
+ * 回答待ちの指示からは書けない（経路が欠けるため）。
+ */
 export function canContinueFrom(
   id: string,
   byId: ReadonlyMap<string, GraphCard>,
@@ -40,7 +43,7 @@ export function canContinueFrom(
   if (id === GRAPH_ROOT_ID) return true;
   const card = byId.get(id);
   if (!card) return false;
-  return card.kind === "note" || card.answer !== null;
+  return card.kind !== "prompt" || card.answer !== null;
 }
 
 function positionOf(id: string, byId: ReadonlyMap<string, GraphCard>) {
