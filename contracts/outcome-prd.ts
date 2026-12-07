@@ -39,6 +39,16 @@ export const PrdSourceSchema = z.object({
   question: z.string(),
   idea: z.string(),
 });
+/**
+ * 本人がつないだ AI に渡す、決めた内容。決めていない課題・問い（フリーボードから決めた部屋）は
+ * 項目ごと入れない。フリーボードから決めた部屋は、決めたときの板の付箋（外したものと決めた案を除く）を添える。
+ */
+export const AiOutcomeSchema = z.object({
+  issue: z.string().min(1).optional(),
+  question: z.string().min(1).optional(),
+  idea: z.string(),
+  boardNotes: z.array(z.string().min(1)).optional(),
+});
 export const PrdResponseSchema = z.object({
   expiresAt: z.number(),
   source: PrdSourceSchema,
@@ -70,3 +80,4 @@ export type PrdSection = z.infer<typeof PrdSectionSchema>;
 export type PrdSource = z.infer<typeof PrdSourceSchema>;
 export type PrdResponse = z.infer<typeof PrdResponseSchema>;
 export type PrdUpdate = z.infer<typeof PrdUpdateSchema>;
+export type AiOutcome = z.infer<typeof AiOutcomeSchema>;

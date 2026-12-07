@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PrdSourceSchema } from "./outcome-prd";
+import { AiOutcomeSchema, PrdSourceSchema } from "./outcome-prd";
 
 /**
  * 成果から PRD を組み立てるグラフ。1 枚のカードは「人が書いた指示と、AI の回答」か「人が足した文脈」。
@@ -139,7 +139,7 @@ export const GraphPathStepSchema = z.object({
   answer: z.string().nullable(),
 });
 export const GraphCardContextSchema = z.object({
-  outcome: PrdSourceSchema,
+  outcome: AiOutcomeSchema,
   path: z.array(GraphPathStepSchema),
   /** 上限を超えて外した祖先の数。 */
   omitted: z.int().nonnegative(),
