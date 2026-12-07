@@ -6601,11 +6601,13 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     ).not.toBeInTheDocument();
   });
 
-  it("3-3 では付箋を一覧から選んでも、置き先を選ぶシートへ進める", () => {
+  it("3-3 では下のカードで付箋を 1 枚ずつ見せ、動かして離すと影の位置へ置く", () => {
     mockPhoneWidth();
+    window.localStorage.setItem("gesture-hint-seen:map-card", "1");
+    onTestFinished(() => window.localStorage.clear());
     const onNotePlaceOnMap = vi.fn(() => true);
     const notes = [
-      buildNote({ id: "note-1", content: "科目別の匿名質問箱" }),
+      buildNote({ id: "note-1", content: "科目別の匿名質問箱", x: 50, y: 50 }),
       buildNote({ id: "note-2", content: "朝の5分で振り返る" }),
       buildNote({ id: "note-3", content: "除外した案", excluded: true }),
     ];
@@ -6614,43 +6616,71 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
       notes,
       interactions: { ...buildInteractions(notes, []), onNotePlaceOnMap },
     });
-    fireEvent.click(screen.getByRole("button", { name: "付箋を一覧から選ぶ" }));
-    const list = screen.getByRole("dialog", { name: "付箋を選ぶ" });
-    // 動かせる付箋だけを、本文で並べる。名前は出さない。
     expect(
-      within(list)
-        .getAllByRole("button")
-        .filter((button) => button.textContent !== "")
-        .map((button) => button.textContent),
-    ).toEqual(["科目別の匿名質問箱", "朝の5分で振り返る"]);
-
-    fireEvent.click(
-      within(list).getByRole("button", { name: "朝の5分で振り返る" }),
-    );
-    expect(
-      screen.queryByRole("dialog", { name: "付箋を選ぶ" }),
+      screen.queryByRole("button", { name: "付箋を一覧から選ぶ" }),
     ).not.toBeInTheDocument();
-    const sheet = screen.getByRole("dialog", { name: "置き先を選ぶ" });
-    expect(within(sheet).getByTestId("board-sheet-note")).toHaveTextContent(
-      "朝の5分で振り返る",
-    );
-    fireEvent.click(screen.getByTestId("idea-value-feasibility-map-plane"), {
-      clientX: 120,
-      clientY: 80,
+    const deck = screen.getByTestId("idea-map-card-deck");
+    // 動かせる付箋だけを数え、本文で見せる。名前は出さない。
+    expect(deck).toHaveTextContent("1 / 2 枚目");
+    const card = within(deck).getByRole("button", {
+      name: /科目別の匿名質問箱/,
     });
-    expect(onNotePlaceOnMap).toHaveBeenCalledWith("note-2", 120, 80);
+    screen.getByTestId(
+      "idea-value-feasibility-map-plane",
+    ).getBoundingClientRect = () => new DOMRect(20, 100, 200, 200);
+    fireEvent.pointerDown(card, {
+      pointerId: 7,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    fireEvent.pointerMove(card, { pointerId: 7, clientX: 230, clientY: 660 });
+    fireEvent.pointerUp(card, { pointerId: 7, clientX: 230, clientY: 660 });
+    // 実現 50・価値 50 はマップ面の中央（120, 200）。指と同じだけ動かした所へ置く。
+    expect(onNotePlaceOnMap).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      150,
+      160,
+    );
+    expect(deck).toHaveTextContent("朝の5分で振り返る");
   });
 
-  it("広い幅の 3-3 には付箋の一覧を出さない", () => {
+  it("3-3 でマップの付箋を選んで置き先のシートを開いている間は、下のカードを出さない", () => {
+    mockPhoneWidth();
+    const note = buildNote({ id: "note-1" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: buildInteractions([note], []),
+    });
+    expect(screen.getByTestId("idea-map-card-deck")).toBeInTheDocument();
+    clickNote(screen.getByTestId("note-card"));
+    expect(
+      screen.getByRole("dialog", { name: "置き先を選ぶ" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
+  });
+
+  it("3-3 で接続が切れている間は、下のカードを出さない", () => {
+    mockPhoneWidth();
+    const note = buildNote({ id: "note-1" });
+    setup({
+      phase: buildPhaseStep(3, 3),
+      notes: [note],
+      interactions: buildInteractions([note], []),
+      connectionStatus: "reconnecting",
+    });
+    expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
+  });
+
+  it("広い幅の 3-3 には下のカードを出さない", () => {
     const notes = [buildNote({ id: "note-1" })];
     setup({
       phase: buildPhaseStep(3, 3),
       notes,
       interactions: buildInteractions(notes, []),
     });
-    expect(
-      screen.queryByRole("button", { name: "付箋を一覧から選ぶ" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
   });
 
   it("指で押した背景のタップは、パンの開始として扱われても、動かさずに離せば置き先にする", () => {

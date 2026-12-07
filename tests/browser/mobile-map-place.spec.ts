@@ -5,6 +5,7 @@ import { includeMobile } from "./viewports";
 
 // スマホ縦の 2 軸マップ（E1）。付箋を選んでからマップの置きたい所をタップすると、
 // 3-2 の自分の番はマイ付箋を出し、3-3 は共有の付箋をそこへ動かす。指で引く操作も残る。
+// 3-3 は下のカードを指で動かしても置ける（案 B）。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-map-place";
 let browser: Browser;
@@ -176,42 +177,76 @@ describe.skipIf(!includeMobile).each([
       .poll(async () => (await mapPosition(noteId))?.x ?? 0)
       .toBeGreaterThan((tapped?.x ?? 0) + 20);
   });
-  test("3-3 は、付箋を一覧から選んでも置き先をタップして動かせる", async () => {
+  test("3-3 は、下のカードを指で動かすと盤面の影が同じだけ動き、離すとそこへ置いて次のカードへ進む", async () => {
     await open(width, height, "idea-map-only");
-    const noteId = "map-workspace-placed";
+    const deck = page.getByTestId("idea-map-card-deck");
+    const card = deck.getByTestId("idea-map-card");
+    // カードは指で押せる大きさで、画面の中に収まる。
+    const cardBox = await card.boundingBox();
+    if (!cardBox) throw new Error("カードが見つかりません");
+    expect(cardBox.height).toBeGreaterThanOrEqual(44);
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(height);
+    const count = await deck.getByText(/枚目/).textContent();
+    // カードの本文から、盤面の同じ付箋を探す。
+    const content = (await card.textContent()) ?? "";
+    const mapNote = page
+      .locator("[data-testid^='idea-value-feasibility-map-note-']")
+      .filter({ has: page.locator(`textarea:text-is("${content}")`) });
+    const noteId = (await mapNote.getAttribute("data-testid"))?.replace(
+      "idea-value-feasibility-map-note-",
+      "",
+    );
+    if (!noteId) throw new Error("カードの付箋が盤面に見つかりません");
     const start = await mapPosition(noteId);
-    const opener = page.getByRole("button", { name: "付箋を一覧から選ぶ" });
-    expect((await opener.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
-      44,
-    );
-    await opener.tap();
-    const list = page.getByRole("dialog", { name: "付箋を選ぶ" });
-    await list.waitFor();
-    const content = await page
-      .getByTestId(`idea-value-feasibility-map-note-${noteId}`)
-      .getByRole("textbox")
-      .inputValue();
-    const item = list.getByRole("button", { name: content, exact: true });
-    // 一覧の付箋は指で押せる大きさで、画面の中に収まる。
-    const itemBox = await item.boundingBox();
-    expect(itemBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((itemBox?.y ?? 0) + (itemBox?.height ?? 0)).toBeLessThanOrEqual(
-      height,
-    );
-    await page.screenshot({ path: `${output}/${width}-3-3-list.png` });
-    await item.tap();
+    if (!start) throw new Error("付箋のマップの位置が取れません");
+    // 影がマップの端で止まらないよう、マップの中央へ向かって動かす。
+    const sx = start.x > 50 ? -1 : 1;
+    const sy = start.y > 50 ? 1 : -1;
 
-    const sheet = page.getByRole("dialog", { name: "置き先を選ぶ" });
-    await sheet.waitFor();
-    expect(await list.count()).toBe(0);
-    const plane = await box("idea-value-feasibility-map-plane");
-    await page.touchscreen.tap(
-      plane.x + plane.width * 0.25,
-      plane.y + plane.height * 0.75,
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x: number,
+      y: number,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+      });
+    const from = {
+      x: cardBox.x + cardBox.width / 2,
+      y: cardBox.y + cardBox.height / 2,
+    };
+    await touch("touchStart", from.x, from.y);
+    for (let step = 1; step <= 6; step += 1)
+      await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
+    const ghost = page.getByTestId("idea-map-card-ghost");
+    const ghostBefore = await ghost.boundingBox();
+    for (let step = 7; step <= 12; step += 1)
+      await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
+    const ghostAfter = await ghost.boundingBox();
+    // 影は指と同じ向き・同じ距離（左右・上下とも 24px）だけ動く。
+    expect((ghostAfter?.x ?? 0) - (ghostBefore?.x ?? 0)).toBeCloseTo(
+      sx * 24,
+      0,
     );
-    await expect.poll(() => sheet.count()).toBe(0);
-    const tapped = await mapPosition(noteId);
-    expect(tapped?.x ?? 100).toBeLessThan(start?.x ?? 0);
-    expect(tapped?.y ?? 100).toBeLessThan(start?.y ?? 0);
+    expect((ghostAfter?.y ?? 0) - (ghostBefore?.y ?? 0)).toBeCloseTo(
+      sy * 24,
+      0,
+    );
+    await page.screenshot({ path: `${output}/${width}-3-3-card-drag.png` });
+    await touch("touchEnd", 0, 0);
+
+    // 指を動かした向きへ置き（画面の下は価値が低い）、次のカードへ進む。
+    await expect
+      .poll(async () =>
+        Math.sign(((await mapPosition(noteId))?.x ?? start.x) - start.x),
+      )
+      .toBe(sx);
+    expect(
+      Math.sign(((await mapPosition(noteId))?.y ?? start.y) - start.y),
+    ).toBe(-sy);
+    expect(await ghost.count()).toBe(0);
+    expect(await deck.getByText(/枚目/).textContent()).not.toBe(count);
   });
 });
