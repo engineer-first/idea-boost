@@ -53,6 +53,15 @@ export const WithAiSection: Story = {
     ),
   },
 };
+/** 道しるべの「AI で形にする」を押した後。道しるべの下で止まり、着いた段を淡い青で示す。スマホ幅では 4 段を折り返して並べる。 */
+export const ArrivedAtAiSection: Story = {
+  args: { ...WithAiSection.args },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "AI で形にする" }),
+    );
+  },
+};
 export const LongContent: Story = {
   args: {
     outcome: {

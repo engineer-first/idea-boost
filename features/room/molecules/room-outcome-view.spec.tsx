@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
 import { createOutcomePng } from "../logic/outcome-png";
 import { RoomOutcomeView } from "./room-outcome-view";
@@ -473,16 +473,16 @@ function renderWithSections() {
     />,
   );
 }
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 function stubMotion(reduce: boolean) {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: (query: string) => ({
-      matches: reduce && query.includes("prefers-reduced-motion"),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
-  });
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: reduce && query.includes("prefers-reduced-motion"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 }
 
 it("AI の区画は、決めたアイデアのすぐ後、次の一歩より前に並ぶ", () => {

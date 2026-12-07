@@ -387,6 +387,8 @@ export function RoomOutcomeView({
         <div
           ref={ideaSection}
           tabIndex={-1}
+          role="group"
+          aria-label={t("steps.idea")}
           className={`${styles.decisions} ${styles.section}`}
         >
           <StickyNote
