@@ -7,7 +7,10 @@ import {
   NOTE_SPAWN_X_MIN,
   NOTE_SPAWN_Y_MIN,
 } from "../../contracts/board";
-import { placeFreeBoardNote } from "../../contracts/free-board-placement";
+import {
+  FREE_BOARD_NOTE_LIMIT,
+  placeFreeBoardNote,
+} from "../../contracts/free-board-placement";
 import {
   isPersonalWritingStep,
   isPhaseStep,
@@ -180,8 +183,18 @@ export const noteHandlers: MessageHandlers<
     const color = getMemberColor(ctx.sql, ctx.userId) ?? "yellow";
     // フリーボードは書いたらすぐ全員の板に出し、置き場所はアプリが空いた所に決める。
     const free = phase.kind === "free";
+    const footprints = free ? listFreeBoardFootprints(ctx.sql, notePhase) : [];
+    if (free && footprints.length >= FREE_BOARD_NOTE_LIMIT) {
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: `フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`,
+        operationId: message.operationId,
+      });
+      return;
+    }
     const position = free
-      ? placeFreeBoardNote(listFreeBoardFootprints(ctx.sql, notePhase))
+      ? placeFreeBoardNote(footprints)
       : {
           x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
           y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
@@ -590,8 +603,7 @@ export const noteHandlers: MessageHandlers<
     const accepted = Boolean(
       row &&
         (row.visibility === "shared" || isPrivateIdeaMapDrag) &&
-        phase.kind === "step" &&
-        row.phase === phase.phase &&
+        row.phase === notePhaseOf(phase) &&
         canEdit(row, ctx.userId) &&
         (isActiveRetry ||
           (!current &&

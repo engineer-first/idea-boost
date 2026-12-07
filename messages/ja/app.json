@@ -1744,7 +1744,7 @@
   "freeBoard": {
     "composer": {
       "label": "付箋を書く",
-      "placeholder": "書いて Enter で板に出す",
+      "placeholder": "付箋を書く",
       "submit": "板に出す"
     }
   }

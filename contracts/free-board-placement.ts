@@ -5,6 +5,8 @@ import { NOTE_HEIGHT, NOTE_WIDTH } from "./board";
 export const FREE_BOARD_ORIGIN = { x: 400, y: 300 } as const;
 export const FREE_BOARD_GAP = 24;
 export const FREE_BOARD_COLUMNS = 6;
+// 1 枚書くたびに空いた所を探すので、板に出せる枚数に上限を置く。
+export const FREE_BOARD_NOTE_LIMIT = 300;
 // 探す行数の上限。埋まりきったら最後の候補の下に置く。
 const MAX_ROWS = 200;
 

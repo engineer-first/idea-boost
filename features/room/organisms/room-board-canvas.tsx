@@ -51,7 +51,10 @@ import {
   StickyNote,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import type { BoardPermissions } from "../logic/board-permissions";
+import {
+  type BoardPermissions,
+  canDeleteBoardNote,
+} from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { type CanvasCamera, worldToScreen } from "../logic/canvas-camera";
 import {
@@ -223,6 +226,8 @@ export type RoomBoardCanvasProps = {
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
+  // フリーボードで、自分の付箋にだけ削除ボタンを出すのに使う。
+  currentUserId?: string;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -331,6 +336,7 @@ export function RoomBoardCanvas({
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
+  currentUserId,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -725,9 +731,7 @@ export function RoomBoardCanvas({
         canDeleteNote={
           !boardInteractionBlocked &&
           permissions.canDeleteNote &&
-          phase.kind === "step" &&
-          phase.step !== 1 &&
-          !note.excluded
+          canDeleteBoardNote(phase, note, currentUserId)
         }
         canEditNote={
           sharedNoteInlineEditing &&
@@ -1368,12 +1372,14 @@ export function RoomBoardCanvas({
           </p>
         ) : null}
         {phase.kind === "free" ? (
-          // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置き、スマホ縦では
-          // 左下の拡大縮小の段と重ならないよう、その上に上げる。
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem]">
+          // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置く。スマホ縦では
+          // 左下の拡大縮小の段の上に上げ、中くらいの幅では左下の道具の右に寄せる。
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]">
             <FreeBoardComposer
               onAdd={(content) => onAddPrivateNote(content)}
               disabled={!permissions.canCreateNote || isDisconnected}
+              pending={noteCreationPending}
+              receipt={noteCreationReceipt}
             />
           </div>
         ) : null}

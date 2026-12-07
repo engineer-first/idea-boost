@@ -143,7 +143,7 @@ export function BoardLocation({
           data-testid="board-location-card"
         >
           <div className={styles.row}>
-            <span className={`${styles.trigger} ${styles.currentAction}`}>
+            <span className={`${styles.static} ${styles.currentAction}`}>
               <span className={styles.currentStep}>{t("free")}</span>
             </span>
           </div>

@@ -1978,7 +1978,7 @@
   "freeBoard": {
     "composer": {
       "label": "Write a note",
-      "placeholder": "Type and press Enter to post",
+      "placeholder": "Write a note",
       "submit": "Post"
     }
   }

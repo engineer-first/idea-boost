@@ -60,10 +60,9 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
+/* アイコンだけの小さいボタンは、押せない間は破線にせず薄くするだけにする（DESIGN.md のボタン）。 */
 .submit:disabled {
-  border: 1px dashed var(--ib-color-line-strong);
-  background: var(--ib-color-surface);
-  color: var(--ib-color-muted);
+  opacity: 0.4;
   cursor: default;
 }
 @media (pointer: coarse) {

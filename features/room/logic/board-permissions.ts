@@ -332,3 +332,14 @@ export function getBoardPermissions(
     canRestoreNote: canManageExclusion,
   };
 }
+
+// 板の付箋の削除ボタンを出すか。権限（canDeleteNote）と合わせて使う。
+// フリーボードは誰でも書き直せるが、消せるのは書いた本人だけにする（サーバーと同じ）。
+export function canDeleteBoardNote(
+  phase: RoomPhase,
+  note: { authorId: string; excluded: boolean },
+  currentUserId: string | undefined,
+): boolean {
+  if (phase.kind === "free") return note.authorId === currentUserId;
+  return phase.kind === "step" && phase.step !== 1 && !note.excluded;
+}

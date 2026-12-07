@@ -137,3 +137,23 @@ export const SkippableStepsNarrow: Story = {
   args: { skippedSteps: ["1-4", "2-3"] },
   render: (args) => <SkippableSteps {...args} />,
 };
+
+// 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
+export const BoardModeFlow: Story = {
+  name: "進め方：流れに沿って",
+  args: { boardMode: "flow", onBoardModeChange: () => {} },
+};
+// フリーボードを選ぶと、全体の流れの代わりに短い説明だけを出す。
+export const BoardModeFree: Story = {
+  name: "進め方：フリーボード",
+  args: { boardMode: "free", onBoardModeChange: () => {} },
+};
+// つながっていない間などは選べない（破線）。選んでいる方は太字で分かる。
+export const BoardModeDisabled: Story = {
+  name: "進め方：選べない",
+  args: {
+    boardMode: "free",
+    onBoardModeChange: () => {},
+    boardModeDisabled: true,
+  },
+};

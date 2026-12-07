@@ -79,7 +79,7 @@ export function isTimerExemptPersonalNoteMutation(
   message: ClientMessage,
 ): boolean {
   // フリーボードには時間がないので、付箋の操作はいつでもできる。
-  if (phase.kind === "free") return true;
+  if (phase.kind === "free") return FREE_BOARD_MUTATIONS.includes(message.type);
   if (!isPhaseStep(phase, 1, 1)) return false;
   switch (message.type) {
     case "note:create":

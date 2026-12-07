@@ -45,4 +45,40 @@ describe("フリーボードで付箋を書く欄", () => {
     expect(onAdd).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "板に出す" })).toBeDisabled();
   });
+
+  it("サーバーが付箋を作れなかったときは、書いた文を欄に戻す", () => {
+    const onAdd = vi.fn((): string | null => "op-1");
+    const view = render(
+      <FreeBoardComposer onAdd={onAdd} disabled={false} pending={false} />,
+    );
+    const input = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(input, { target: { value: "戻る" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("");
+    view.rerender(<FreeBoardComposer onAdd={onAdd} disabled={false} pending />);
+    view.rerender(
+      <FreeBoardComposer onAdd={onAdd} disabled={false} pending={false} />,
+    );
+    expect(input).toHaveValue("戻る");
+  });
+
+  it("作れたときは欄を空のままにする", () => {
+    const onAdd = vi.fn((): string | null => "op-1");
+    const view = render(
+      <FreeBoardComposer onAdd={onAdd} disabled={false} pending={false} />,
+    );
+    const input = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(input, { target: { value: "出た" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    view.rerender(<FreeBoardComposer onAdd={onAdd} disabled={false} pending />);
+    view.rerender(
+      <FreeBoardComposer
+        onAdd={onAdd}
+        disabled={false}
+        pending={false}
+        receipt={{ operationId: "op-1", noteId: "n" }}
+      />,
+    );
+    expect(input).toHaveValue("");
+  });
 });

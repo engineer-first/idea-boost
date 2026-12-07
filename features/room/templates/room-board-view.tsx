@@ -3048,6 +3048,7 @@ export function RoomBoardView({
             privateNoteAddRef={privateNoteAddRef}
             noteCreationPending={noteCreationPending}
             noteCreationReceipt={noteCreationReceipt}
+            currentUserId={currentUserId}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
             selectedNoteId={selectedNoteId}

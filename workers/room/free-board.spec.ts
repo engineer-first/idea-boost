@@ -1,6 +1,7 @@
 // フリーボード。開始待ちで中の参加者なら誰でも「流れに沿って」と「フリーボード」を選べ、
 // フリーボードで始めると、書いた付箋はすぐ全員の板に出て、置き場所はアプリが決める。
 import { afterEach, describe, expect, it } from "vitest";
+import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import {
   connectRoomAs,
   createRoomAs,
@@ -211,5 +212,102 @@ describe("フリーボードで進める", () => {
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual({ kind: "free" });
+  });
+
+  it("ほかの人の付箋もつまんで動かせ、動かしている間は全員に見える", async () => {
+    const { a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "動かす",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(b, "note:inserted")) as {
+      note: { id: string };
+    };
+    const dragId = crypto.randomUUID();
+    send(b, { type: "note:drag:start", noteId: created.note.id, dragId });
+    expect(await replyOf(b, "note:drag:result")).toMatchObject({
+      dragId,
+      accepted: true,
+    });
+  });
+
+  it("自分の付箋は消せ、ほかの人の付箋は消せない", async () => {
+    const { a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "消す",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(b, "note:inserted")) as {
+      note: { id: string };
+    };
+    send(b, { type: "note:delete", noteId: created.note.id });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "note:delete", noteId: created.note.id });
+    expect(await replyOf(b, "note:deleted")).toMatchObject({
+      noteId: created.note.id,
+    });
+  });
+
+  it.each([
+    ["見せ方を戻す", { type: "note:unpublish" }],
+    ["見せる", { type: "note:publish" }],
+    ["外す", { type: "note:exclude" }],
+    ["まとめて外す", { type: "note:bulk-exclude" }],
+    ["決める", { type: "note:decide" }],
+    ["共有して動かし始める", { type: "note:move:start" }],
+    ["書き直しに戻る", { type: "phase:restart-writing" }],
+  ])("流れに沿って進めるときの操作（%s）は受けない", async (_label, base) => {
+    const { roomId, a } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "対象",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(a, "note:inserted")) as {
+      note: { id: string };
+    };
+    const revision = await phaseRevision(roomId);
+    const operationId = crypto.randomUUID();
+    send(a, {
+      ...base,
+      noteId: created.note.id,
+      noteIds: [created.note.id],
+      expectedPhase: { kind: "free" },
+      expectedRevision: revision,
+      expectedPhaseRevision: revision,
+      moveId: crypto.randomUUID(),
+      operationId,
+    });
+    const reply = (await replyOf(a, "error")) as { code: string };
+    expect(["forbidden", "invalid-message"]).toContain(reply.code);
+    const note = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec(
+          "SELECT visibility, excluded FROM notes WHERE id=?",
+          created.note.id,
+        )
+        .one(),
+    );
+    expect(note).toMatchObject({ visibility: "shared", excluded: 0 });
+  });
+
+  it(`付箋は板に ${FREE_BOARD_NOTE_LIMIT} 枚まで`, async () => {
+    const { roomId, owner, a } = await startFree();
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < FREE_BOARD_NOTE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'埋める','shared','yellow',0,0,3,'now','now')",
+          crypto.randomUUID(),
+          owner.sub,
+        );
+    });
+    const operationId = crypto.randomUUID();
+    send(a, { type: "note:create", content: "あふれる", operationId });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId,
+    });
   });
 });

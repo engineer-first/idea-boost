@@ -153,6 +153,10 @@
   color: var(--ib-color-muted);
   cursor: default;
 }
+/* 選べない間は、選んでいる方を太字だけで示し、選択の色は出さない。 */
+.boardModeOption:has(input:disabled:checked) {
+  box-shadow: none;
+}
 @media (pointer: coarse) {
   .boardModeOption {
     min-height: 44px;
