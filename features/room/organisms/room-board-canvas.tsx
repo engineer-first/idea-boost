@@ -30,6 +30,7 @@ import {
   isResultStep,
   isVotingStep,
   type RoomPhase,
+  VOTING_STEP_BY_PHASE,
 } from "@/contracts/phase";
 import type {
   DotVoteKind,
@@ -78,6 +79,10 @@ import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
+import {
+  isSkippedStep,
+  useBoardSkippedSteps,
+} from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
 
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
@@ -337,6 +342,7 @@ export function RoomBoardCanvas({
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
   const canvasMessages = useTranslations("app.boardCanvas");
+  const skippedSteps = useBoardSkippedSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
   const privateNotesMessages = useTranslations("app.boardPrivateNotes");
@@ -407,9 +413,13 @@ export function RoomBoardCanvas({
     maxNoteStackOrder + 1,
     TEMPORARY_FRONT_Z_INDEX - 1,
   );
+  // 開始待ちで投票を外したフェーズの決定では、票の結果（0票）を出さない。
+  const votingSkipped =
+    phase.kind === "step" &&
+    isSkippedStep(skippedSteps, phase.phase, VOTING_STEP_BY_PHASE[phase.phase]);
   const voteDisplayMode = isVotingStep(phase)
     ? "voting"
-    : isResultStep(phase)
+    : isResultStep(phase) && !votingSkipped
       ? "result"
       : "hidden";
   const adoptionTargetKey =

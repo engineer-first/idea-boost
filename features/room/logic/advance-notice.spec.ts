@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getAdvanceNoticeSecondsLeft,
+  getNextLabelKey,
   getNextStepPhase,
 } from "./advance-notice";
 
@@ -51,5 +52,18 @@ describe("getAdvanceNoticeSecondsLeft", () => {
 
   it("サーバー時刻との差を足して、手元の時計のずれを打ち消す", () => {
     expect(getAdvanceNoticeSecondsLeft(5000, -2000, 2000)).toBe(5);
+  });
+});
+
+describe("getNextLabelKey", () => {
+  it("「次:」の呼び方は、外したステップを飛ばした行き先の手前のステップの鍵で引く", () => {
+    const at = (phase: 1 | 2 | 3, step: number) =>
+      ({ kind: "step", phase, step }) as const;
+    expect(getNextLabelKey(at(1, 2), [])).toBe("1-2");
+    expect(getNextLabelKey(at(1, 2), ["1-3"])).toBe("1-3");
+    expect(getNextLabelKey(at(1, 2), ["1-3", "1-4"])).toBe("1-4");
+    expect(getNextLabelKey(at(3, 2), ["3-3", "3-4"])).toBe("3-4");
+    expect(getNextLabelKey(at(1, 5), [])).toBe("1-5");
+    expect(getNextLabelKey(at(3, 5), ["3-4"])).toBe("3-5");
   });
 });

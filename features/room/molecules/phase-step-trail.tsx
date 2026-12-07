@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { RoomStepPhase } from "@/contracts/phase";
+import { getNextLabelKey } from "../logic/advance-notice";
 import { getStepKind } from "../logic/lobby-flow";
 import { PHASE_MARKERS, STEP_SHORT_NAMES } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
@@ -143,7 +144,9 @@ export function PhaseStepTrail({
                 <span
                   role="img"
                   aria-label={t("nextAvailable", {
-                    step: translate(`nextLabels.${phase.phase}-${phase.step}`),
+                    step: translate(
+                      `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
+                    ),
                   })}
                   className={styles.nextArrow}
                 >

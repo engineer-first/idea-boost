@@ -541,6 +541,18 @@ export function getAdvanceBlock(
     !hasCandidateNotes(ctx.sql, current.phase)
   )
     return { message: "この操作を行う権限がありません。" };
+  // 開始待ちで外したステップを飛ばして投票・決定に入るときも、候補がなければ進めない。
+  // 飛ばさなければ手前のステップ（グループ化・投票）で止まっていたため。
+  const skipsSteps =
+    encodePhase(next) !== encodePhase(getNextRoomPhase(current, []));
+  if (
+    skipsSteps &&
+    !isLobby(next) &&
+    next.phase === current.phase &&
+    (isVotingStep(next) || isResultStep(next)) &&
+    !hasCandidateNotes(ctx.sql, current.phase)
+  )
+    return { message: "候補がないため次のステップへ進めません。" };
   // 次のステップが無い状態では nextRoomPhase が current をそのまま返す。
   // ここで no-op を配信すると、クライアントの decision 表示がフェーズ単位で
   // 無条件クリアされてしまう（DB上の decision は残るため、再接続時の snapshot

@@ -15,6 +15,19 @@ export function getNextStepPhase(
   return next === phase || next.kind !== "step" ? null : next;
 }
 
+// 「次:」の短い呼び方（nextLabels）を引く鍵。nextLabels は手前のステップの鍵で次を示すので、
+// 外したステップを飛ばした行き先の、ひとつ手前のステップの鍵を返す。フェーズをまたぐときと
+// 最後のステップでは、いまのステップの鍵のまま（次のフェーズ・成果を示す）。
+export function getNextLabelKey(
+  phase: RoomStepPhase,
+  skippedSteps: readonly string[] = [],
+): string {
+  const next = getNextStepPhase(phase, skippedSteps);
+  if (!next || next.phase !== phase.phase)
+    return `${phase.phase}-${phase.step}`;
+  return `${next.phase}-${next.step - 1}`;
+}
+
 // 予告の残り秒。配られた終了時刻を、サーバー時刻との差で手元の時計に合わせる。
 export function getAdvanceNoticeSecondsLeft(
   endsAt: number,

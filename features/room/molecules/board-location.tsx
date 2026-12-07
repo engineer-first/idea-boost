@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { PHASE_STEP_COUNTS, type RoomPhase } from "@/contracts/phase";
+import { getNextLabelKey } from "../logic/advance-notice";
 import { PHASE_MARKERS, PHASE_NUMBERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
@@ -212,7 +213,9 @@ export function BoardLocation({
               {phase.kind === "step" && !outcomePublished && (
                 <span className={styles.next}>
                   {t("next")}
-                  {translate(`nextLabels.${phase.phase}-${phase.step}`)}
+                  {translate(
+                    `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
+                  )}
                 </span>
               )}
             </span>

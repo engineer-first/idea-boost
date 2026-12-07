@@ -162,7 +162,7 @@
     "minutesFailed": "時間を変えられませんでした。もう一度お試しください。",
     "ideaMapFailed": "2軸の設定を変えられませんでした。もう一度お試しください。",
     "mapStepName": "{y}×{x}で評価",
-    "skipFailed": "ステップを外せませんでした。もう一度お試しください。",
+    "skipFailed": "ステップの設定を変えられませんでした。もう一度お試しください。",
     "skipStep": "{step}を外す",
     "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",

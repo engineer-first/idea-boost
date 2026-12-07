@@ -41,6 +41,12 @@ describe("外したステップのボード上の扱い", () => {
     expect(rail).toHaveAttribute("aria-valuenow", "3");
   });
 
+  it("現在地の「次:」は外したステップを飛ばした行き先を示す", () => {
+    render(withSkipped(<BoardLocation phase={buildPhaseStep(2)} />));
+    expect(screen.getByText(/^次/).parentElement).toHaveTextContent("決定");
+    expect(screen.getByText(/^次/).parentElement).not.toHaveTextContent("整理");
+  });
+
   it("予告は外したステップを飛ばした行き先を、全員に同じく示す", () => {
     render(
       withSkipped(

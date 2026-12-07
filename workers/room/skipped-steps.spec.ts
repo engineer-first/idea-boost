@@ -144,7 +144,14 @@ describe("外したステップを飛ばして進む", () => {
     const { roomId, owner, a } = await single();
     change(a, ["1-4"]);
     await replyOf(a, "room:skipped-steps-changed");
-    await runInRoomDO(roomId, (room) => room.setPhase(step(1, 3), owner.sub));
+    await runInRoomDO(roomId, (room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'課題','shared','yellow',0,0,1,'now','now')",
+        crypto.randomUUID(),
+        owner.sub,
+      );
+      return room.setPhase(step(1, 3), owner.sub);
+    });
     a.ws.send(
       JSON.stringify({
         type: "phase:next",
@@ -181,5 +188,31 @@ describe("外したステップを飛ばして進む", () => {
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual(step(2, 4));
+  });
+});
+
+describe("飛ばした先に候補がないとき", () => {
+  it("共有した付箋がないまま、グループ化と投票を飛ばして決定へは進めない", async () => {
+    const owner = guest("はな");
+    const { roomId } = await createRoomAs(owner);
+    const a = await connectRoomAs(owner, roomId);
+    sockets.push(a);
+    await a.next();
+    change(a, ["1-3", "1-4"]);
+    await replyOf(a, "room:skipped-steps-changed");
+    await runInRoomDO(roomId, (room) => room.setPhase(step(1, 2), owner.sub));
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("DELETE FROM sharing_state"),
+    );
+    a.ws.send(
+      JSON.stringify({
+        type: "phase:next",
+        ...(await currentPhaseExpectation(roomId)),
+      }),
+    );
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(
+      await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
+    ).toEqual(step(1, 2));
   });
 });
