@@ -5070,16 +5070,37 @@ describe("フリーボード", () => {
     ).toEqual(["投票", "決定"]);
   });
 
-  it("フリーボードから進んで決めた後は、成果のまとめ（課題・問いが無い）へ完了させない", () => {
-    connectWithSnapshot([protocolNote()], {
+  it("フリーボードから進んで決めた後も、通常の部屋と同じ確認で完了して成果を表示できる", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5, 3),
       boardMode: "free",
+      timer: { status: "ended", durationMs: 600_000 },
       decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
     });
     expect(screen.getByText("アイデアを1件確定済み")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
+    expect(socket.sent).toEqual([]);
+    fireEvent.click(
+      within(
+        screen.getByRole("alertdialog", {
+          name: "完了して成果を表示しますか？",
+        }),
+      ).getByRole("button", { name: "完了する" }),
+    );
+    expectSent(socket, { type: "outcome:publish" });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    // 成果は決めたアイデアだけで組み立て、課題・問いの欄を空で出さない。
     expect(
-      screen.queryByRole("button", { name: "完了して成果を表示" }),
-    ).toBeNull();
+      screen.getByRole("heading", { name: "チームで決めた成果" }),
+    ).toBeVisible();
+    expect(screen.getAllByText("最初の付箋").length).toBeGreaterThan(0);
+    expect(screen.queryByText("決定した課題")).toBeNull();
+    expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
   it("付箋が無いうちは、投票へ進めない", () => {

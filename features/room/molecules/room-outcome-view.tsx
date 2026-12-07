@@ -75,10 +75,13 @@ export function RoomOutcomeView({
   feedbackPrompt,
 }: RoomOutcomeViewProps) {
   const t = useTranslations("app.roomOutcome");
-  const cards = [
-    { label: t("issue"), key: "issue" },
-    { label: t("question"), key: "hmw" },
-  ] as const;
+  // 決めていない課題・問い（フリーボードから決めた部屋）は、空の欄を出さない。
+  const cards = (
+    [
+      { label: t("issue"), key: "issue" },
+      { label: t("question"), key: "hmw" },
+    ] as const
+  ).filter(({ key }) => outcome === null || outcome[key] !== null);
   const [pngPending, setPngPending] = useState(false);
   const [pngSaved, setPngSaved] = useState(false);
   const pngSavedTimeout = useRef<number | null>(null);
@@ -481,34 +484,36 @@ export function RoomOutcomeView({
               </p>
             </div>
           </StickyNote>
-          <details open={!reflection} className={styles.decisionContext}>
-            <summary>{t("reviewContext")}</summary>
-            <div className={styles.contextNotes}>
-              {cards.map(({ label, key }) => (
-                <StickyNote
-                  key={key}
-                  noteId={`outcome-${key}`}
-                  color={null}
-                  decisionPresentation="reference"
-                  className={styles.contextNote}
-                  style={{ width: "100%", height: "auto" }}
-                >
-                  <div className={styles.noteContent}>
-                    <h2>{label}</h2>
-                    <p>
-                      {!available && (
-                        <>
-                          <span>{t("unconfirmed")}</span>
-                          {"\n"}
-                        </>
-                      )}
-                      {outcome?.[key] ?? t("unknown")}
-                    </p>
-                  </div>
-                </StickyNote>
-              ))}
-            </div>
-          </details>
+          {cards.length > 0 ? (
+            <details open={!reflection} className={styles.decisionContext}>
+              <summary>{t("reviewContext")}</summary>
+              <div className={styles.contextNotes}>
+                {cards.map(({ label, key }) => (
+                  <StickyNote
+                    key={key}
+                    noteId={`outcome-${key}`}
+                    color={null}
+                    decisionPresentation="reference"
+                    className={styles.contextNote}
+                    style={{ width: "100%", height: "auto" }}
+                  >
+                    <div className={styles.noteContent}>
+                      <h2>{label}</h2>
+                      <p>
+                        {!available && (
+                          <>
+                            <span>{t("unconfirmed")}</span>
+                            {"\n"}
+                          </>
+                        )}
+                        {outcome?.[key] ?? t("unknown")}
+                      </p>
+                    </div>
+                  </StickyNote>
+                ))}
+              </div>
+            </details>
+          ) : null}
         </section>
         {mockup ? (
           <div ref={mockupSection} tabIndex={-1} className={styles.section}>

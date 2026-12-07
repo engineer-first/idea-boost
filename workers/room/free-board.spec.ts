@@ -5,6 +5,7 @@ import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import {
   connectRoomAs,
   createRoomAs,
+  endTimerForTest,
   joinRoomAs,
   type RoomSocket,
   runInRoomDO,
@@ -231,6 +232,46 @@ describe("フリーボードで進める", () => {
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
         phase: { kind: "step", phase: 3, step: 4 },
       });
+  });
+
+  it("投票・決定へ進んでアイデアを決めれば、課題・問いが無くても完了して成果を残せる", async () => {
+    const { roomId, owner, a, b } = await startFree();
+    const operationId = crypto.randomUUID();
+    send(a, { type: "note:create", content: "古着の交換会", operationId });
+    const inserted = await replyOf(b, "note:inserted");
+    const noteId = (inserted as { note: { id: string } }).note.id;
+    send(b, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    await replyOf(a, "phase:updated");
+    // 投票を終えて決定へ進んだところ（投票の進み方はほかの検査で確かめる）。
+    await runInRoomDO(roomId, (room) =>
+      room.setPhase({ kind: "step", phase: 3, step: 5 }, owner.sub),
+    );
+    await endTimerForTest(roomId);
+    send(a, { type: "note:decide", noteId });
+    await replyOf(a, "decision:updated");
+    send(a, { type: "outcome:publish" });
+    expect(await replyOf(a, "outcome:published")).toMatchObject({
+      published: true,
+    });
+    const completion = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec<{ decisions_json: string; scenes_json: string }>(
+          "SELECT decisions_json, scenes_json FROM completed_room WHERE id=1",
+        )
+        .one(),
+    );
+    expect(JSON.parse(completion.decisions_json)).toEqual([
+      { phase: 3, noteId, content: "古着の交換会" },
+    ]);
+    expect(
+      JSON.parse(completion.scenes_json).map(
+        (scene: { kind: string }) => scene.kind,
+      ),
+    ).toEqual(["idea-decision"]);
   });
 
   it("フリーボードからの予告も、全員が「まって！」で止められる", async () => {

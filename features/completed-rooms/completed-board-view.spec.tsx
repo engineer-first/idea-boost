@@ -49,4 +49,18 @@ describe("参加者向け成果の付箋一覧", () => {
     ).toBeVisible();
     expect(screen.queryByText(/価値/)).not.toBeInTheDocument();
   });
+  it("フリーボードから決めた部屋（板の描き方）は、アイデアのフェーズでも 2 軸を出さず、書いた場所のまま描く", () => {
+    const board = completedBoardFixture({
+      kind: "idea-decision",
+      phase: 3,
+      layout: "board",
+    });
+    board.notes[0].x = 1145.5;
+    board.notes[0].y = 320.25;
+    render(<CompletedBoardView board={board} />);
+    expect(screen.queryByText(/上ほど高い/)).not.toBeInTheDocument();
+    const rectangles = screen.getByRole("img").querySelectorAll("rect");
+    expect(rectangles[1]).toHaveAttribute("x", "1145.5");
+    expect(rectangles[1]).toHaveAttribute("y", "320.25");
+  });
 });

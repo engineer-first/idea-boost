@@ -164,11 +164,14 @@ export function OutcomeMockup({
               { label: t("source.issue"), content: graph.source.issue },
               { label: t("source.question"), content: graph.source.question },
               { label: t("source.idea"), content: graph.source.idea },
-            ].map((source, index) => ({
-              ...source,
-              id: `decision-${index + 1}`,
-              scene: null,
-            })),
+            ]
+              .map((source, index) => ({
+                ...source,
+                id: `decision-${index + 1}`,
+                scene: null,
+              }))
+              // 決めていない課題・問い（フリーボードから決めた部屋）は、空の見出しで渡さない。
+              .filter((source) => source.content.trim() !== ""),
             context: { audience: "", situation: "" },
             truncated: false,
           },

@@ -81,9 +81,14 @@ export function ShareCardDialog({
     hmw: tOutcome("question"),
     issue: tOutcome("issue"),
   };
-  const entries: ShareCardEntry[] = SHARE_CARD_ITEMS.filter((item) =>
-    selected.has(item),
-  ).map((item) => ({ label: labels[item], text: outcome[item] }));
+  // 決めていない課題・問い（フリーボードから決めた部屋）は、載せる項目に出さない。
+  const items = SHARE_CARD_ITEMS.filter((item) => outcome[item] !== null);
+  const entries: ShareCardEntry[] = items.flatMap((item) => {
+    const text = outcome[item];
+    return selected.has(item) && text !== null
+      ? [{ label: labels[item], text }]
+      : [];
+  });
   const content = {
     headline: t("headline"),
     tagline: t("tagline"),
@@ -232,7 +237,7 @@ export function ShareCardDialog({
         <div className="grid gap-6 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
           <fieldset className="grid content-start gap-3">
             <legend className="mb-3 text-base font-bold">{t("items")}</legend>
-            {SHARE_CARD_ITEMS.map((item) => (
+            {items.map((item) => (
               <label
                 key={item}
                 className="flex min-h-11 cursor-pointer items-center gap-3 text-base"

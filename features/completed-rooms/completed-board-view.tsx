@@ -14,7 +14,8 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
   const axisLabels = board.ideaMapSettings
     ? localizeIdeaMapSettings(board.ideaMapSettings, locale).axisLabels
     : null;
-  const map = board.phase === 3;
+  // 旧サーバーは描き方を送らないので、アイデアのフェーズを 2 軸マップとして読む。
+  const map = board.layout ? board.layout === "map" : board.phase === 3;
   const dimensions = getIdeaMapDimensions(board.ideaMapSizeLevel);
   const notes = [...board.notes]
     .sort((a, b) => a.stackOrder - b.stackOrder)

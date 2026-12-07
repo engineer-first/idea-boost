@@ -355,3 +355,33 @@ it("別のルームへ切り替えたら、前のルームの次の一歩をコ�
   await waitFor(() => expect(writeText).toHaveBeenCalled());
   expect(writeText.mock.calls.at(-1)?.[0]).not.toContain("山田");
 });
+
+it("決めたアイデアだけの部屋（フリーボード）は、経緯を開くとアイデアの決定の場面を取りに行き、ほかの場面を選ばせない", async () => {
+  const room = completedRoomFixture({
+    decisions: [{ phase: 3, noteId: "idea", content: "駅前で朝市を開く" }],
+    idea: "駅前で朝市を開く",
+    scenes: [
+      { kind: "idea-decision", recordedAt: 1790683000000, status: "pending" },
+    ],
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(room))
+    .mockResolvedValueOnce(
+      Response.json({ scene: room.scenes[0], board: null }),
+    );
+  vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
+  render(<CompletedRoomDetail roomId={room.roomId} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "検討の経緯を見る" }),
+  );
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/scenes/idea-decision"),
+      expect.anything(),
+    ),
+  );
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["アイデアを決めたとき"]);
+});

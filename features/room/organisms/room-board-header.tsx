@@ -572,10 +572,8 @@ export function RoomBoardHeader({
   // 3-5 の完了。広い画面では上部中央の帯の矢印の位置に置き、矢印と違う色と「完了」の文字で、
   // 次のステップではなく完了だと分かるようにする（2026-12-04 のオーナーの指摘）。
   // 狭い画面はほかのステップの「次のステップへ」と同じ右上の操作欄に置く。
-  // フリーボードから進んだ部屋は課題・問いを決めていないので、3 件をまとめる成果の完了は出さない。
-  // 決めたアイデアは盤面のはんこで残る。
-  const showsFinalCompletion =
-    isResultStep(phase) && isFinalStep && !freeBoardRoom;
+  // フリーボードから進んだ部屋も、決めたアイデアだけで完了し、成果はそのアイデアだけで組み立てる。
+  const showsFinalCompletion = isResultStep(phase) && isFinalStep;
   const finalCompletionControl = (appearance: "band" | "label") =>
     outcomePublished && hasFinalDecision ? (
       <Button

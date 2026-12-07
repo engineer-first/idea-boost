@@ -171,6 +171,33 @@ it("同じ段から、決めた内容を入れた依頼文で Stitch を開け�
   expect(prompt).toContain("画面のたたき台");
 });
 
+it("決めていない課題・問い（フリーボードから決めた部屋）は、Stitch への依頼文に空の見出しで入れない", async () => {
+  const graph = mockupGraphResponseFixture();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...graph,
+        source: { issue: "", question: "", idea: "駅前で朝市を開く" },
+      }),
+    ),
+  );
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+  render(<OutcomeMockup roomId="room" />);
+  const link = await screen.findByRole("link", { name: /Stitch/ });
+  await act(async () => {
+    fireEvent.click(link);
+  });
+  const prompt = writeText.mock.calls[0]?.[0] as string;
+  expect(prompt).toContain("駅前で朝市を開く");
+  expect(prompt).not.toContain("課題");
+  expect(prompt).not.toMatch(/問い/);
+});
+
 it("AI を使えない環境では、Stitch へ移る入口を出さず、画面を入れることはできる", async () => {
   vi.stubGlobal(
     "fetch",

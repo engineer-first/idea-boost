@@ -1,8 +1,9 @@
 import type { AppLocale } from "@/contracts/app-locale";
 
+// 課題・問いは、流れに沿って決めた部屋だけにある。フリーボードから決めた部屋は null。
 export type RoomOutcome = {
-  issue: string;
-  hmw: string;
+  issue: string | null;
+  hmw: string | null;
   idea: string;
 };
 
@@ -47,10 +48,10 @@ export function formatOutcomeText(
     labels.title,
     locale === "en" ? `Exported: ${date}` : `出力日: ${date}`,
     "",
-    `${labels.issue}\n${outcome.issue}`,
-    "",
-    `${labels.hmw}\n${outcome.hmw}`,
-    "",
+    ...(outcome.issue === null
+      ? []
+      : [`${labels.issue}\n${outcome.issue}`, ""]),
+    ...(outcome.hmw === null ? [] : [`${labels.hmw}\n${outcome.hmw}`, ""]),
     `${labels.idea}\n${outcome.idea}`,
     "",
     locale === "en" ? "What to try next" : "次に試すこと",

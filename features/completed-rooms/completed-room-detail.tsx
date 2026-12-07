@@ -70,8 +70,12 @@ export function CompletedRoomDetail({
     [roomId],
   );
   const [expanded, setExpanded] = useState(false);
-  const [selected, setSelected] =
-    useState<CompletedSceneKind>("problem-grouping");
+  const [chosen, setChosen] = useState<CompletedSceneKind | null>(null);
+  // 選んでいなければ、その部屋が通った最初の場面（フリーボードから決めた部屋はアイデアの決定）。
+  const selected: CompletedSceneKind =
+    chosen !== null && room?.scenes.some((scene) => scene.kind === chosen)
+      ? chosen
+      : (room?.scenes[0]?.kind ?? "problem-grouping");
   const [scene, setScene] = useState<CompletedBoardResponse | null>(null);
   const [sceneLoading, setSceneLoading] = useState(false);
   const [sceneError, setSceneError] = useState(false);
@@ -221,7 +225,7 @@ export function CompletedRoomDetail({
       onSelect={(kind) => {
         setScene(null);
         setSceneLoading(true);
-        setSelected(kind);
+        setChosen(kind);
       }}
       onSceneRetry={() => setRetry({ roomId })}
     />

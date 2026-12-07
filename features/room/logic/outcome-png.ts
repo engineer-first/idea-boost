@@ -165,14 +165,18 @@ export async function createOutcomePng(
   }
 
   const labels = outcomeLabels(locale);
-  const renderedNotes = NOTE_KEYS.map((key) =>
-    prepareNote(measureContext, fontFamily, labels[key], outcome[key]),
-  );
+  // 決めていない課題・問い（フリーボードから決めた部屋）の付箋は描かない。
+  const renderedNotes = NOTE_KEYS.flatMap((key) => {
+    const content = outcome[key];
+    return content === null
+      ? []
+      : [prepareNote(measureContext, fontFamily, labels[key], content)];
+  });
 
   const canvasWidth =
     PADDING * 2 +
-    NOTE_WIDTH * NOTE_KEYS.length +
-    NOTE_GAP * (NOTE_KEYS.length - 1);
+    NOTE_WIDTH * renderedNotes.length +
+    NOTE_GAP * (renderedNotes.length - 1);
 
   const notesTop = PADDING + TITLE_LINE_HEIGHT + TITLE_TO_NOTES_GAP;
   const notesHeight = Math.max(...renderedNotes.map((note) => note.height));
