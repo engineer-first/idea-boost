@@ -44,6 +44,8 @@
 }
 
 .illustration {
+  /* DOM では見出し・説明が先。PC は図解を上の段に置く。 */
+  order: -1;
   min-height: 0;
   overflow: hidden;
   border-radius: var(--ib-rounded-xl);
@@ -160,10 +162,13 @@
   }
 
   /* iPhone の Safari はツールバーの分だけ縦が短く、図解の下の見出しが「はじめる」の下に隠れた。
-     伝えたいことの見出しと説明を先に置き、続く図解をスクロールで見せる。 */
+     スマホ縦は DOM の順のまま見出しと説明を先に置き、続く図解をスクロールで見せる。 */
+  .illustration {
+    order: 0;
+  }
+
   .slideText {
-    order: -1;
-    padding: 0 0 0.75rem;
+    padding: 0;
   }
 }
 

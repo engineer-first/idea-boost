@@ -264,6 +264,10 @@ describe("RoomBoardCanvas", () => {
       expect(within(toolbar).getByRole("status")).toHaveTextContent(
         "ひとこと説明しよう",
       );
+      // 自分の番は上の帯「あなたの順番です」が伝えるので、欄では繰り返さない。
+      expect(within(toolbar).getByRole("status")).not.toHaveTextContent(
+        "あなたの番です",
+      );
 
       // 最後の1枚を一覧の外へ運んでいる間は、まだ出し終えていない。
       rerender(

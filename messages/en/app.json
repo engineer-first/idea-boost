@@ -537,7 +537,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "When it is your turn, put out a private note and say a few words about it. When you finish, select “Next person” to hand over. The order is shown at the top.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -614,7 +614,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "When it is your turn, put out a private note and say a few words about it. When you finish, select “Next person” to hand over. The order is shown at the top.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -676,7 +676,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "When it is your turn, put out a private note and say a few words about it. When you finish, select “Next person” to hand over. The order is shown at the top.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -1422,7 +1422,7 @@
     "cancel": "Cancel",
     "pass": "Pass",
     "otherParticipants": "Other participants",
-    "selfInstruction": "Put out your notes and say a few words",
+    "selfInstruction": "Share your notes and say a few words about them",
     "listenerInstruction": "Listen and send a reaction",
     "passShort": "Pass"
   },
