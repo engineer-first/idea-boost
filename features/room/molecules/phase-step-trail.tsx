@@ -9,12 +9,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { RoomStepPhase } from "@/contracts/phase";
+import { listFlowSteps } from "@/contracts/room-flow";
 import { getNextLabelKey } from "../logic/advance-notice";
-import { getStepKind } from "../logic/lobby-flow";
-import { PHASE_MARKERS, STEP_SHORT_NAMES } from "../logic/phase-labels";
+import { PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
-import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
+import { useBoardSkippedSteps } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type PhaseStepTrailProps = {
@@ -86,76 +86,75 @@ export function PhaseStepTrail({
         aria-label={t("trailSteps", { phase: phaseName })}
         className={styles.steps}
       >
-        {STEP_SHORT_NAMES[phase.phase].map((shortName, index) => {
-          const step = index + 1;
-          // 開始待ちで外したステップは並べない。
-          if (isSkippedStep(skippedSteps, phase.phase, step)) return null;
-          const name = translate(`stepNames.${phase.phase}-${step}`);
-          const state: StepState =
-            step < phase.step
-              ? "done"
-              : step === phase.step
-                ? "current"
-                : "upcoming";
-          const kind = getStepKind({ ...phase, step });
-          const Icon = STEP_KIND_ICONS[kind];
-          const content = (
-            <>
-              {state === "done" ? (
-                <span
-                  role="img"
-                  aria-label={t("completed")}
-                  className={styles.mark}
-                >
-                  <Check aria-hidden="true" strokeWidth={3} />
-                </span>
-              ) : (
-                <span aria-hidden="true" className={styles.mark}>
-                  <Icon aria-hidden="true" strokeWidth={2.25} />
-                </span>
-              )}
-              {name}
-            </>
-          );
-          return (
-            <li
-              key={shortName}
-              aria-current={state === "current" ? "step" : undefined}
-              data-state={state}
-              data-kind={kind}
-              className={styles.step}
-            >
-              {state === "current" && onOpenGuide ? (
-                <button
-                  ref={guideTriggerRef}
-                  type="button"
-                  aria-label={t("openGuide", { step: name })}
-                  title={t("guideTitle")}
-                  className={styles.stepButton}
-                  data-testid="phase-step-trail-guide"
-                  onClick={onOpenGuide}
-                >
-                  {content}
-                </button>
-              ) : (
-                content
-              )}
-              {state === "current" && timeUp ? (
-                <span
-                  role="img"
-                  aria-label={t("nextAvailable", {
-                    step: translate(
-                      `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
-                    ),
-                  })}
-                  className={styles.nextArrow}
-                >
-                  <ChevronRight aria-hidden="true" strokeWidth={3} />
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
+        {/* 開始待ちで外したステップは並べない。 */}
+        {listFlowSteps(skippedSteps)
+          .filter((item) => item.phase === phase.phase)
+          .map(({ step, kind, key }) => {
+            const name = translate(`stepNames.${phase.phase}-${step}`);
+            const state: StepState =
+              step < phase.step
+                ? "done"
+                : step === phase.step
+                  ? "current"
+                  : "upcoming";
+            const Icon = STEP_KIND_ICONS[kind];
+            const content = (
+              <>
+                {state === "done" ? (
+                  <span
+                    role="img"
+                    aria-label={t("completed")}
+                    className={styles.mark}
+                  >
+                    <Check aria-hidden="true" strokeWidth={3} />
+                  </span>
+                ) : (
+                  <span aria-hidden="true" className={styles.mark}>
+                    <Icon aria-hidden="true" strokeWidth={2.25} />
+                  </span>
+                )}
+                {name}
+              </>
+            );
+            return (
+              <li
+                key={key}
+                aria-current={state === "current" ? "step" : undefined}
+                data-state={state}
+                data-kind={kind}
+                className={styles.step}
+              >
+                {state === "current" && onOpenGuide ? (
+                  <button
+                    ref={guideTriggerRef}
+                    type="button"
+                    aria-label={t("openGuide", { step: name })}
+                    title={t("guideTitle")}
+                    className={styles.stepButton}
+                    data-testid="phase-step-trail-guide"
+                    onClick={onOpenGuide}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  content
+                )}
+                {state === "current" && timeUp ? (
+                  <span
+                    role="img"
+                    aria-label={t("nextAvailable", {
+                      step: translate(
+                        `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
+                      ),
+                    })}
+                    className={styles.nextArrow}
+                  >
+                    <ChevronRight aria-hidden="true" strokeWidth={3} />
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
       </ol>
     </div>
   );

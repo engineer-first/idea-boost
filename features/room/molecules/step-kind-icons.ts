@@ -7,11 +7,11 @@ import {
   Stamp,
   Sticker,
 } from "lucide-react";
-import type { LobbyFlowStepKind } from "../logic/lobby-flow";
+import type { StepKind } from "@/contracts/room-flow";
 
 // 画面でやることそのものの絵にする。鉛筆で書く・メガホンで発表する・仲間分けする・
 // シールを貼る・はんこで決める・縦横の軸に置く。
-export const STEP_KIND_ICONS: Record<LobbyFlowStepKind, LucideIcon> = {
+export const STEP_KIND_ICONS: Record<StepKind, LucideIcon> = {
   write: Pencil,
   share: Megaphone,
   group: Group,

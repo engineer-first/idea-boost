@@ -1,14 +1,14 @@
 import type { AppLocale } from "@/contracts/app-locale";
 import {
-  isPersonalWritingStep,
-  isPhaseStep,
-  isResultStep,
-  isVotingStep,
   PHASE_STEP_COUNTS,
   ROOM_PHASE_STEP_LABELS,
   type RoomStepPhase,
 } from "@/contracts/phase";
-import { isSkippableStepKey } from "@/contracts/skipped-steps";
+import {
+  SKIPPABLE_STEP_KINDS,
+  type StepKind,
+  stepKindAt,
+} from "@/contracts/room-flow";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { getFacilitationGuide } from "./facilitation-guide";
 import { PHASE_LABELS, PHASE_NUMBERS, type PhaseNumber } from "./phase-labels";
@@ -18,13 +18,8 @@ import { getPlannedStepMinutes } from "./step-minutes";
 // 目安時間とやることは進行ガイドから組み立て、画面側で書き写さない。
 // 目安時間は待機室で変えられ、変えた時間が既定より優先される。
 
-export type LobbyFlowStepKind =
-  | "write"
-  | "share"
-  | "group"
-  | "vote"
-  | "decide"
-  | "map";
+// ステップでやることの種類。ステップの並び（contracts/room-flow.ts）の種類と同じ。
+export type LobbyFlowStepKind = StepKind;
 
 export type LobbyFlowStep = {
   phase: PhaseNumber;
@@ -54,12 +49,10 @@ export type LobbyFlowOverview = {
 
 // ステップでやることの種類。開始待ちの全体の流れと、ボードのステップバーで同じ絵と色にする。
 export function getStepKind(phase: RoomStepPhase): LobbyFlowStepKind {
-  if (isPersonalWritingStep(phase)) return "write";
-  if (phase.step === 2) return "share";
-  if (isVotingStep(phase)) return "vote";
-  if (isResultStep(phase)) return "decide";
-  if (isPhaseStep(phase, 3, 3)) return "map";
-  return "group";
+  const kind = stepKindAt(phase.phase, phase.step);
+  if (!kind)
+    throw new Error(`ステップがありません: ${phase.phase}-${phase.step}`);
+  return kind;
 }
 
 function buildStep(phaseNumber: PhaseNumber, step: number): LobbyFlowStep {
@@ -75,7 +68,7 @@ function buildStep(phaseNumber: PhaseNumber, step: number): LobbyFlowStep {
     action: guide.action,
     minutes: guide.durationMinutes,
     kind: getStepKind(phase),
-    skippable: isSkippableStepKey(`${phaseNumber}-${step}`),
+    skippable: SKIPPABLE_STEP_KINDS.includes(getStepKind(phase)),
     skipped: false,
   };
 }

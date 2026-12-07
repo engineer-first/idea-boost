@@ -2,8 +2,14 @@
 // 判別可能な直和で表す。後続フェーズを追加するときは PHASE_STEP_COUNTS、
 // ROOM_PHASE_STEP_LABELS、RoomPhaseSchema の3箇所を拡張する。
 import { z } from "zod";
+import { listFlowSteps, ROOM_FLOW, stepNumberOf } from "./room-flow";
 
-export const PHASE_STEP_COUNTS = { 1: 5, 2: 4, 3: 5 } as const;
+// ステップ数・投票と決定の位置は、ステップの並び（room-flow.ts）から決める。
+export const PHASE_STEP_COUNTS = {
+  1: ROOM_FLOW[1].length,
+  2: ROOM_FLOW[2].length,
+  3: ROOM_FLOW[3].length,
+} as const;
 
 export const ROOM_PHASE_STEP_LABELS = {
   1: {
@@ -28,9 +34,27 @@ export const ROOM_PHASE_STEP_LABELS = {
   },
 } as const;
 
-export const VOTING_STEP_BY_PHASE = { 1: 4, 2: 3, 3: 4 } as const;
+function requiredStepNumberOf(
+  phase: 1 | 2 | 3,
+  kind: "vote" | "decide",
+): number {
+  const step = stepNumberOf(phase, kind);
+  if (step === null)
+    throw new Error(`${phase} に ${kind} のステップがありません`);
+  return step;
+}
 
-export const RESULT_STEP_BY_PHASE = { 1: 5, 2: 4, 3: 5 } as const;
+export const VOTING_STEP_BY_PHASE = {
+  1: requiredStepNumberOf(1, "vote"),
+  2: requiredStepNumberOf(2, "vote"),
+  3: requiredStepNumberOf(3, "vote"),
+} as const;
+
+export const RESULT_STEP_BY_PHASE = {
+  1: requiredStepNumberOf(1, "decide"),
+  2: requiredStepNumberOf(2, "decide"),
+  3: requiredStepNumberOf(3, "decide"),
+} as const;
 
 export const RoomPhaseSchema = z.union([
   z.object({ kind: z.literal("lobby") }),
@@ -68,31 +92,22 @@ export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   );
 }
 
-function followingRoomPhase(current: RoomPhase): RoomPhase {
-  if (current.kind === "lobby") return { kind: "step", phase: 1, step: 1 };
-  if (current.step < PHASE_STEP_COUNTS[current.phase])
-    return { ...current, step: current.step + 1 };
-  if (current.phase === 3) return current;
-  return { kind: "step", phase: (current.phase + 1) as 2 | 3, step: 1 };
-}
-
-// 「次のステップへ」で進む先。開始待ちで外したステップ（"1-3" の形）は飛ばす。
-// 最後のステップ（3-5）では current をそのまま返す。
+// 「次のステップへ」で進む先。ステップの並びで次のものへ進み、開始待ちで外したステップ
+// （"1-3" の形）は飛ばす。最後のステップ（3-5）では current をそのまま返す。
 export function getNextRoomPhase(
   current: RoomPhase,
   skippedSteps: readonly string[],
 ): RoomPhase {
-  let next = followingRoomPhase(current);
-  while (
-    next !== current &&
-    next.kind === "step" &&
-    skippedSteps.includes(`${next.phase}-${next.step}`)
-  ) {
-    const following = followingRoomPhase(next);
-    if (following === next) return current;
-    next = following;
-  }
-  return next;
+  const flow = listFlowSteps(skippedSteps);
+  const next =
+    current.kind === "lobby"
+      ? flow[0]
+      : flow.find(
+          (item) =>
+            item.phase > current.phase ||
+            (item.phase === current.phase && item.step > current.step),
+        );
+  return next ? { kind: "step", phase: next.phase, step: next.step } : current;
 }
 
 export function isLobby(
