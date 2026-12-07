@@ -1096,7 +1096,6 @@
     "answer": "Answer",
     "mine": "You",
     "merged": "From {count} cards",
-    "path": "Blue lines show the path the AI receives for the selected card.",
     "selected": "Selected cards",
     "from": "Continue from {cards}",
     "kind": "Type",
@@ -1130,7 +1129,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "fitView": "Fit view"
-    }
+    },
+    "onPath": "Sent to AI"
   },
   "shareCard": {
     "title": "Create a share card",

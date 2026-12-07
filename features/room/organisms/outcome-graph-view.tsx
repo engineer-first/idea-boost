@@ -10,12 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   GraphCard,
   GraphCardKind,
   GraphResponse,
 } from "@/contracts/outcome-graph";
-import { cn } from "@/lib/utils";
 import { GraphCardList } from "../molecules/graph-card-list";
 import {
   GraphComposer,
@@ -74,8 +74,6 @@ export function OutcomeGraphView({
   const t = useTranslations("app.outcomeGraph");
   const [tab, setTab] = useState<"cards" | "prd">("cards");
   const [reading, setReading] = useState(false);
-  const showCards = wide || tab === "cards";
-  const showPrd = wide || tab === "prd";
   const composerPanel = graph ? (
     <GraphComposer
       key={selected.join(",")}
@@ -89,108 +87,111 @@ export function OutcomeGraphView({
       onReadAll={readable ? () => setReading(true) : undefined}
     />
   ) : null;
+  const cardsPanel = !graph ? (
+    <div className="p-6">
+      {loadFailed ? (
+        <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
+          <p role="alert">{t("loadError")}</p>
+          <Button variant="secondary" onClick={onRetry}>
+            {t("retry")}
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="text-muted-foreground">
+          {t("loading")}
+        </p>
+      )}
+    </div>
+  ) : phone ? (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4">
+        <GraphCardList
+          graph={graph}
+          selected={selected}
+          path={path}
+          labelOf={labelOf}
+          onSelect={(id) => onSelect(id, merging)}
+        />
+      </div>
+      <div className="max-h-[55dvh] overflow-y-auto border-t border-border bg-background p-3">
+        {composerPanel}
+      </div>
+    </div>
+  ) : (
+    <>
+      <OutcomeGraphCanvas
+        graph={graph}
+        selected={selected}
+        path={path}
+        onSelect={(id, add) => onSelect(id, add || merging)}
+        onMove={onMove}
+      />
+      <div className="absolute right-4 bottom-4 w-[min(32rem,calc(100%-6rem))]">
+        {composerPanel}
+      </div>
+    </>
+  );
+  const header = (tabs: ReactNode) => (
+    <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
+      <Button asChild variant="ghost" size="sm">
+        <a href={backHref}>
+          <ArrowLeft aria-hidden="true" />
+          {t("back")}
+        </a>
+      </Button>
+      <h1 className="text-base font-bold">{t("title")}</h1>
+      {tabs}
+    </header>
+  );
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
-        <Button asChild variant="ghost" size="sm">
-          <a href={backHref}>
-            <ArrowLeft aria-hidden="true" />
-            {t("back")}
-          </a>
-        </Button>
-        <h1 className="text-base font-bold">{t("title")}</h1>
-        {wide ? null : (
-          <div
-            role="tablist"
-            aria-label={t("title")}
-            className="ml-auto inline-flex rounded-lg bg-secondary p-1"
-          >
-            {(["cards", "prd"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="tab"
-                aria-selected={tab === option}
-                onClick={() => setTab(option)}
-                className={cn(
-                  "min-h-9 rounded-md px-4 text-sm",
-                  tab === option
-                    ? "bg-card font-semibold shadow-tool"
-                    : "text-muted-foreground",
-                )}
-              >
-                {t(option)}
-              </button>
-            ))}
+    <>
+      {wide ? (
+        <div className="flex h-dvh flex-col bg-background text-foreground">
+          {header(null)}
+          <div className="flex min-h-0 flex-1">
+            <main className="relative min-h-0 min-w-0 flex-1">
+              {cardsPanel}
+            </main>
+            <aside
+              aria-label={t("prd")}
+              className="min-h-0 w-[440px] shrink-0 overflow-y-auto border-l border-border bg-background px-4 pb-10"
+            >
+              {prd}
+            </aside>
           </div>
-        )}
-      </header>
-      <div className="flex min-h-0 flex-1">
-        {showCards ? (
-          <main className="relative min-h-0 min-w-0 flex-1">
-            {!graph ? (
-              <div className="p-6">
-                {loadFailed ? (
-                  <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
-                    <p role="alert">{t("loadError")}</p>
-                    <Button variant="secondary" onClick={onRetry}>
-                      {t("retry")}
-                    </Button>
-                  </div>
-                ) : (
-                  <p role="status" className="text-muted-foreground">
-                    {t("loading")}
-                  </p>
-                )}
-              </div>
-            ) : phone ? (
-              <div className="flex h-full flex-col">
-                <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4">
-                  <GraphCardList
-                    graph={graph}
-                    selected={selected}
-                    path={path}
-                    labelOf={labelOf}
-                    onSelect={(id) => onSelect(id, merging)}
-                  />
-                </div>
-                <div className="max-h-[55dvh] overflow-y-auto border-t border-border bg-background p-3">
-                  {composerPanel}
-                </div>
-              </div>
-            ) : (
-              <>
-                <OutcomeGraphCanvas
-                  graph={graph}
-                  selected={selected}
-                  path={path}
-                  onSelect={(id, add) => onSelect(id, add || merging)}
-                  onMove={onMove}
-                />
-                <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-tool">
-                  {t("path")}
-                </p>
-                <div className="absolute right-4 bottom-4 w-[min(32rem,calc(100%-6rem))]">
-                  {composerPanel}
-                </div>
-              </>
-            )}
-          </main>
-        ) : null}
-        {showPrd ? (
-          <aside
-            aria-label={t("prd")}
-            className={cn(
-              "min-h-0 overflow-y-auto bg-background px-4 pb-10",
-              wide ? "w-[440px] shrink-0 border-l border-border" : "flex-1",
-            )}
+        </div>
+      ) : (
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value === "prd" ? "prd" : "cards")}
+          className="flex h-dvh flex-col gap-0 bg-background text-foreground"
+        >
+          {header(
+            <TabsList aria-label={t("title")} className="ml-auto">
+              <TabsTrigger value="cards" className="min-h-9 px-4">
+                {t("cards")}
+              </TabsTrigger>
+              <TabsTrigger value="prd" className="min-h-9 px-4">
+                {t("prd")}
+              </TabsTrigger>
+            </TabsList>,
+          )}
+          <TabsContent value="cards" className="relative min-h-0 flex-1">
+            {cardsPanel}
+          </TabsContent>
+          <TabsContent
+            value="prd"
+            className="min-h-0 flex-1 overflow-y-auto px-4 pb-10"
           >
             {prd}
-          </aside>
-        ) : null}
-      </div>
+          </TabsContent>
+        </Tabs>
+      )}
       <Dialog open={reading && readable !== null} onOpenChange={setReading}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {readable ? t("number", { n: readable.number }) : ""}
@@ -217,6 +218,6 @@ export function OutcomeGraphView({
           ) : null}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

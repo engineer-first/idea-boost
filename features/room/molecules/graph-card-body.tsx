@@ -4,11 +4,10 @@ import { GitMerge, Hourglass, MessageSquareText, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { GraphCard } from "@/contracts/outcome-graph";
 import type { PrdSource } from "@/contracts/outcome-prd";
-import { cn } from "@/lib/utils";
 
-/** キャンバスと一覧で同じに見せるカードの面。枠線は付けず、選んだときだけ選択の輪を出す。 */
+/** キャンバスと一覧で同じに見せるカードの面。選んだときだけ選択の輪を出す。影はキャンバスの上でだけ付ける。 */
 export const graphCardSurfaceClass =
-  "w-[280px] rounded-xl bg-card p-3 text-left text-card-foreground shadow-tool";
+  "w-[280px] rounded-lg bg-card p-3 text-left text-card-foreground";
 export const graphCardSelectedClass =
   "ring-2 ring-state-select ring-offset-2 ring-offset-canvas";
 
@@ -64,11 +63,7 @@ export function GraphCardBody({
             </span>
           </span>
         ) : (
-          <span
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-2.5 py-2 text-xs text-muted-foreground",
-            )}
-          >
+          <span className="flex items-center gap-1.5 rounded-lg bg-secondary px-2.5 py-2 text-xs text-muted-foreground">
             <Hourglass aria-hidden="true" className="size-3.5" />
             {t("waiting")}
           </span>
@@ -76,4 +71,23 @@ export function GraphCardBody({
       ) : null}
     </span>
   );
+}
+
+/** カードを選ぶボタンの読み上げ名。回答の全文は読み上げず、種類・番号・指示の頭・回答待ちかを伝える。 */
+export function useGraphCardLabel(): (
+  card: GraphCard,
+  number: number,
+) => string {
+  const t = useTranslations("app.outcomeGraph");
+  return (card, number) =>
+    [
+      t(`chip.${card.kind}`),
+      t("number", { n: number }),
+      card.instruction.length > 80
+        ? `${card.instruction.slice(0, 80)}…`
+        : card.instruction,
+      card.kind === "prompt" && card.answer === null ? t("waiting") : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
 }

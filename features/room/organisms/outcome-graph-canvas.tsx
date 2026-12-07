@@ -14,7 +14,14 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import { useTranslations } from "next-intl";
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { GRAPH_ROOT_ID, type GraphResponse } from "@/contracts/outcome-graph";
 import { cn } from "@/lib/utils";
 import {
@@ -27,6 +34,7 @@ import {
   GraphRootBody,
   graphCardSelectedClass,
   graphCardSurfaceClass,
+  useGraphCardLabel,
 } from "../molecules/graph-card-body";
 
 type Select = (id: string, add: boolean) => void;
@@ -35,6 +43,8 @@ type CardNodeData = {
   index: number;
   selected: boolean;
   onSelect: Select;
+  /** キーボードでカードへ移ったとき、そのカードを画面の中へ寄せる。 */
+  onFocusCard: (id: string) => void;
 };
 type CardNode = Node<CardNodeData, "card">;
 
@@ -42,6 +52,8 @@ const hiddenHandle = { opacity: 0, pointerEvents: "none" } as const;
 
 /** キャンバスの上のカード。選ぶのは中のボタンで、キーボードでも選べる。 */
 function CardNodeView({ id, data }: NodeProps<CardNode>) {
+  const t = useTranslations("app.outcomeGraph");
+  const labelOf = useGraphCardLabel();
   const card = data.index >= 0 ? data.graph.cards[data.index] : undefined;
   return (
     <>
@@ -55,13 +67,18 @@ function CardNodeView({ id, data }: NodeProps<CardNode>) {
       ) : null}
       <button
         type="button"
+        aria-label={card ? labelOf(card, data.index + 1) : t("root")}
         aria-pressed={data.selected}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible"))
+            data.onFocusCard(id);
+        }}
         onClick={(event: MouseEvent) =>
           data.onSelect(id, event.metaKey || event.ctrlKey || event.shiftKey)
         }
         className={cn(
           graphCardSurfaceClass,
-          "block cursor-pointer",
+          "block cursor-pointer shadow-tool",
           data.selected && graphCardSelectedClass,
         )}
       >
@@ -86,6 +103,7 @@ function buildNodes(
   graph: GraphResponse,
   selected: readonly string[],
   onSelect: Select,
+  onFocusCard: (id: string) => void,
 ): CardNode[] {
   const root: CardNode = {
     id: GRAPH_ROOT_ID,
@@ -97,6 +115,7 @@ function buildNodes(
       index: -1,
       selected: selected.includes(GRAPH_ROOT_ID),
       onSelect,
+      onFocusCard,
     },
   };
   return [
@@ -111,6 +130,7 @@ function buildNodes(
           index,
           selected: selected.includes(card.id),
           onSelect,
+          onFocusCard,
         },
       }),
     ),
@@ -135,14 +155,26 @@ export function OutcomeGraphCanvas({
   onMove: (cardId: string, x: number, y: number) => void;
 }) {
   const t = useTranslations("app.outcomeGraph");
+  const flow = useRef<ReactFlowInstance<CardNode> | null>(null);
+  // キーボードで移ったカードを、見えていなければ画面の中へ寄せる。
+  const onFocusCard = useCallback((id: string) => {
+    const instance = flow.current;
+    const node = instance?.getNode(id);
+    if (!instance || !node) return;
+    void instance.setCenter(
+      node.position.x + GRAPH_CARD_WIDTH / 2,
+      node.position.y + GRAPH_CARD_HEIGHT / 2,
+      { zoom: instance.getZoom(), duration: 200 },
+    );
+  }, []);
   const [nodes, setNodes] = useState(() =>
-    buildNodes(graph, selected, onSelect),
+    buildNodes(graph, selected, onSelect, onFocusCard),
   );
   // 読み直した結果を、ブラウザが測った大きさを残したまま重ねる。動かしている最中のカードは位置を動かさない。
   useEffect(() => {
     setNodes((current) => {
       const previous = new Map(current.map((node) => [node.id, node]));
-      return buildNodes(graph, selected, onSelect).map((node) => {
+      return buildNodes(graph, selected, onSelect, onFocusCard).map((node) => {
         const before = previous.get(node.id);
         if (!before) return node;
         return {
@@ -152,10 +184,9 @@ export function OutcomeGraphCanvas({
         };
       });
     });
-  }, [graph, selected, onSelect]);
+  }, [graph, selected, onSelect, onFocusCard]);
   // 自分が置いたばかりのカード（増えたカードを、その後に選んだ）を画面の中へ寄せる。
   // 増えるのと選ぶのは別の描画で起きるので、増えたカードを覚えておく。
-  const flow = useRef<ReactFlowInstance<CardNode> | null>(null);
   const count = useRef(graph.cards.length);
   const newest = useRef<string | null>(null);
   useEffect(() => {
