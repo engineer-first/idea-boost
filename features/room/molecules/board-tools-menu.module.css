@@ -51,3 +51,27 @@
     min-height: 44px;
   }
 }
+.separator {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--ib-color-line);
+}
+.status {
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--ib-color-muted);
+}
+.status:empty {
+  display: none;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--ib-color-ink);
+}
+.icon svg {
+  width: 16px;
+  height: 16px;
+}

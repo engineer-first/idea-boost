@@ -69,6 +69,7 @@ import {
   getCursorLabelOffset,
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
+import { formatFreeBoardText } from "../logic/free-board-text";
 import {
   arrangeNotes,
   selectionActionsAnchor,
@@ -893,6 +894,9 @@ export function RoomBoardCanvas({
                 features={boardFeatures.features}
                 disabled={boardFeatures.disabled}
                 onChange={boardFeatures.change}
+                onCopyText={() =>
+                  navigator.clipboard.writeText(formatFreeBoardText(notes))
+                }
                 buttonClassName={buttonClassName}
               />
             )

@@ -41,3 +41,18 @@ export const PenOff: Story = {
     ).not.toBeChecked();
   },
 };
+
+// 付箋を文字でコピーしたところ。自分の AI や議事録へ貼れる。
+export const CopyText: Story = {
+  name: "文字でコピー",
+  args: { onCopyText: fn(async () => {}) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    const body = within(document.body);
+    await userEvent.click(
+      body.getByRole("button", { name: "付箋を文字でコピー" }),
+    );
+    await expect(await body.findByText("コピーしました")).toBeVisible();
+  },
+};

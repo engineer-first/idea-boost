@@ -5222,6 +5222,37 @@ describe("フリーボード", () => {
     ).toEqual([]);
   });
 
+  it("道具の「…」から、板の付箋を読む順に文字でコピーできる", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    connectWithSnapshot(
+      [
+        protocolNote({ content: "右", x: 700, y: 100 }),
+        protocolNote({
+          id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          content: "左",
+          x: 100,
+          y: 110,
+        }),
+      ],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "付箋を文字でコピー" }),
+      );
+    });
+    expect(writeText).toHaveBeenCalledWith("- 左\n- 右");
+    expect(screen.getByText("コピーしました")).toHaveAttribute(
+      "role",
+      "status",
+    );
+  });
+
   it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
     const { socket } = connectWithSnapshot([], {
       phase: { kind: "free" },
