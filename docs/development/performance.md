@@ -63,7 +63,15 @@ RoomDO で、1 回の操作で流れる SQL の回数・読み書きした行数
 workerd の中では処理の途中に時計が進まないので、時間は測れない。代わりに SQL の回数で比べる。
 付箋の枚数に比例して回数が増える場面は、付箋ごとに問い合わせている（N+1）しるし。
 
-## 初回表示の計測
+## 初回表示の計測（`npm run perf:load`）
 
-本番の公開ページ（ログイン不要のページ）を、`utm_source=agent-check` を付けて Lighthouse で測る。
-ルームの画面はログインが要るので、JS の量はビルドの出力で見る。
+公開ページ（ログイン不要のページ）を Playwright の Chromium で開き、LCP・FCP・読み込んだ JS の量（圧縮後）・
+最初のクリックの反応（INP の目安）を、CPU 等倍と 4 倍遅くして取る。本番を測るときは `utm_source=agent-check` を付ける。
+1 回目はキャッシュが温まっていないので、同じ条件を 2 回以上測って 2 回目以降を見る。
+
+```sh
+PERF_LOAD_URLS="https://ideaboost.dev/?utm_source=agent-check" npm run perf:load
+PERF_LOAD_CPU=1,4,1,4 npm run perf:load   # 同じ条件を 2 回ずつ
+```
+
+ルームの画面はログインが要るので、ここでは測らない。ルームの重さは上の `perf:board` と `perf:room` で見る。
