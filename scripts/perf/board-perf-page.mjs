@@ -174,3 +174,20 @@ export function stopPeerMoves() {
 export function sentMessageTypes() {
   return [...window.__ibPerf.sent];
 }
+
+/**
+ * 盤面の背景が見えている点（付箋や道具の下でない点）。付箋の上を触ると付箋を掴むので、
+ * 指でのパンはここから始める。見つからなければ null。
+ */
+export function backgroundPoint() {
+  const background = document.querySelector("[data-canvas-background='true']");
+  if (!background) return null;
+  const box = background.getBoundingClientRect();
+  for (let row = 1; row < 20; row += 1)
+    for (let column = 1; column < 10; column += 1) {
+      const x = box.left + (box.width * column) / 10;
+      const y = box.top + (box.height * row) / 20;
+      if (document.elementFromPoint(x, y) === background) return { x, y };
+    }
+  return null;
+}

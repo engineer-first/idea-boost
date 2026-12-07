@@ -9,8 +9,8 @@ export { useMoveHistory } from "./logic/use-move-history";
 export { useNoteAutosave } from "./logic/use-note-autosave";
 export { useNoteGroups } from "./logic/use-note-groups";
 export {
-  type PeerPreviewStore,
-  usePeerPreviewNotes,
+  type MovePreviewStore,
+  useMovePreviewNotes,
 } from "./logic/use-peer-note-moves";
 export {
   type PendingVoteOperation,

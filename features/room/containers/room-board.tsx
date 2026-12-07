@@ -1014,7 +1014,7 @@ export function RoomBoard({
         }
         feedback={feedback}
         notes={boardNotes}
-        peerPreviews={notes.peerPreviews}
+        movePreviews={notes.movePreviews}
         exampleNotes={getPersonalNoteExamples(
           roomState.phase,
           locale === "en"

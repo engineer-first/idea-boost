@@ -6,6 +6,7 @@ import type {
   ServerMessage,
 } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { applyMovePreviewPositions } from "./use-peer-note-moves";
 import { useRoomNotes } from "./use-room-notes";
 
 const N = "11111111-1111-4111-8111-111111111111";
@@ -86,7 +87,12 @@ function setup() {
       status: "accepted",
       receipt: receipt(index, from, to),
     });
-  const x = () => hook.result.current.notes.find((n) => n.id === N)?.x;
+  // 画面に出る位置（ドラッグ中の最新の位置は movePreviews にある）。
+  const x = () =>
+    applyMovePreviewPositions(
+      hook.result.current.notes,
+      hook.result.current.movePreviews.get(),
+    ).find((n) => n.id === N)?.x;
   return { ...hook, send, apply, start, end, accept, x };
 }
 beforeEach(() => vi.useFakeTimers());

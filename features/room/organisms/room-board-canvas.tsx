@@ -54,13 +54,13 @@ import {
 } from "@/features/dot-vote";
 import {
   decidedNotePlacementOnBoard,
+  type MovePreviewStore,
   type Note,
   NoteCard,
   NoteGroupCard,
-  type PeerPreviewStore,
   PrivateNotesToolbar,
   StickyNote,
-  usePeerPreviewNotes,
+  useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
@@ -192,7 +192,7 @@ export type RoomBoardCanvasProps = {
   reactionControls?: (disabled: boolean) => ReactNode;
   notes: Note[];
   /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
-  peerPreviews?: PeerPreviewStore;
+  movePreviews?: MovePreviewStore;
   exampleNotes?: readonly string[];
   groups: PersistentGroup[];
   phase: RoomPhase;
@@ -341,7 +341,7 @@ export type RoomBoardCanvasProps = {
 };
 
 export function RoomBoardCanvas({
-  peerPreviews,
+  movePreviews,
   rollbackRevision = 0,
   moveHistory,
   reactionControls,
@@ -451,7 +451,7 @@ export function RoomBoardCanvas({
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
   // ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
-  const notes = usePeerPreviewNotes(peerPreviews, boardNotes);
+  const notes = useMovePreviewNotes(movePreviews, boardNotes);
   const notesRef = useRef(notes);
   useLayoutEffect(() => {
     notesRef.current = notes;
