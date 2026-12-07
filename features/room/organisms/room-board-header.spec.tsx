@@ -15,6 +15,7 @@ import {
 import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { RoomBoardHeader } from "./room-board-header";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -2387,5 +2388,75 @@ describe("狭い画面の次へ", () => {
     expect(screen.getByTestId("board-room-theme")).toHaveTextContent(
       "テーマ：J05",
     );
+  });
+});
+
+describe("スマホ縦の「次のステップへ」（引き上げて進む）", () => {
+  beforeEach(() => {
+    window.localStorage.setItem("gesture-hint-seen:pull-advance", "1");
+  });
+  afterEach(() => {
+    window.localStorage.removeItem("gesture-hint-seen:pull-advance");
+  });
+
+  it("右上のボタンの代わりに、下端のつまみに次のステップの名前を出し、引き上げると進める", () => {
+    mockPhoneWidth();
+    const onNextPhase = vi.fn();
+    setup({ phase: buildPhaseStep(3, 3), onNextPhase });
+    expect(
+      screen.queryByRole("button", { name: "次のステップへ" }),
+    ).not.toBeInTheDocument();
+    const handle = screen.getByRole("button", {
+      name: "次のステップへ（投票）",
+    });
+    expect(handle).toHaveTextContent("引き上げて 投票へ");
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 840,
+    });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 200, clientY: 740 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200, clientY: 740 });
+    expect(onNextPhase).toHaveBeenCalledOnce();
+  });
+
+  it("つまみを押すと確かめてから進める", () => {
+    mockPhoneWidth();
+    const onNextPhase = vi.fn();
+    setup({ phase: buildPhaseStep(3, 3), onNextPhase });
+    fireEvent.click(
+      screen.getByRole("button", { name: "次のステップへ（投票）" }),
+    );
+    expect(onNextPhase).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "進む" }));
+    expect(onNextPhase).toHaveBeenCalledOnce();
+  });
+
+  it("予告の間は、つまみを引いても進めない", () => {
+    mockPhoneWidth();
+    const onNextPhase = vi.fn();
+    setup({
+      phase: buildPhaseStep(3, 3),
+      onNextPhase,
+      advanceNoticeActive: true,
+    });
+    const handle = screen.getByRole("button", {
+      name: "次のステップへ（投票）",
+    });
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 840,
+    });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 200, clientY: 740 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200, clientY: 740 });
+    expect(onNextPhase).not.toHaveBeenCalled();
+  });
+
+  it("広い幅ではつまみを出さない", () => {
+    setup({ phase: buildPhaseStep(3, 3) });
+    expect(screen.queryByTestId("pull-to-advance")).not.toBeInTheDocument();
   });
 });

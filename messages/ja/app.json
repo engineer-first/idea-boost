@@ -1490,5 +1490,15 @@
     "remove": "「{sticker}」を 1 枚外す",
     "hint": "カードを右へはらうと「{objective}」、上へはらうと「{subjective}」を貼ります。下へはらうと「あとで」。",
     "hintDismiss": "わかった"
+  },
+  "pullToAdvance": {
+    "label": "引き上げて {next}へ",
+    "release": "離すと {next}へ",
+    "name": "次のステップへ（{next}）",
+    "confirmTitle": "{next}へ進みますか？",
+    "confirmDescription": "進むと、全員の画面に 5 秒の予告が出ます。",
+    "confirm": "進む",
+    "cancel": "キャンセル",
+    "hint": "↑ 上へ引くか、押して確かめて進む"
   }
 }

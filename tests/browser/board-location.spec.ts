@@ -292,8 +292,11 @@ test.each(sizes([768, 1024], [390, 844]))(
       true,
     );
     expect(await page.getByTestId("step-guide").count()).toBe(0);
+    // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
     await reachable(
-      page.getByRole("button", { name: "次のステップへ", exact: true }),
+      width < 640
+        ? page.getByRole("button", { name: /^次のステップへ（/ })
+        : page.getByRole("button", { name: "次のステップへ", exact: true }),
     );
     await open("room-roomboardlayout--phase-3-step-1");
     const hint = page.getByRole("button", {

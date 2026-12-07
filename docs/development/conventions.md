@@ -59,6 +59,9 @@
   contracts 型のビルダーは `contracts/*.fixture.ts`、feature 固有の fixture は実装と同居。
 - データに依存する UI の loading / empty / success / error と、DOM・browser・stories の
   検証責務は [テスト方針](testing.md) に従う。
+- スマホ幅の画面は AI が自分で判断して作り・直す。人にスマホ画面の案や確認を求めない。
+  新機能は PC 画面を主に設計し、スマホ幅でも使える状態（崩れ・はみ出し・押せない所が無い）を
+  必ず一緒に出す。スマホの体験が悪いと PC でも使われなくなるので、質は保つ（2026-12-07 のオーナーの方針）。
 
 ## API
 

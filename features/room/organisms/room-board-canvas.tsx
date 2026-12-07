@@ -479,10 +479,12 @@ export function RoomBoardCanvas({
   // 1-1・2-1・3-1の執筆エリアは上部の操作欄の直下に固定する。
   // 右のマイ付箋の欄は、接続の案内が出ている間は案内の下から始め、案内を避けて下がったタイマーの段にも重ねない。
   // 個人ステップの枠（personalWorkspacePanel）は画面を広く使うので跳ねないよう定位置に置くが、右の欄は狭く、見出しが隠れるほうが困るので下げる。
+  // 個人ステップの枠は画面に固定して置くので、スマホ縦の下端の「引き上げて次へ」のつまみの高さ
+  // （盤面が持つ --board-pull-advance-space）だけ上げ、つまみに隠れないようにする。
   const privateNotesContainerClassName = isAdditionalWritingStep
-    ? `${styles.personalWorkspacePanel} ${styles.additionalWritingPanel} ${writingExpanded ? styles.writingExpanded : ""} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 lg:inset-x-5`
+    ? `${styles.personalWorkspacePanel} ${styles.additionalWritingPanel} ${writingExpanded ? styles.writingExpanded : ""} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 lg:inset-x-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
     : isPersonalNoteEntryPhase
-      ? `${styles.personalWorkspacePanel} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 sm:bottom-4 lg:inset-x-5 lg:bottom-5`
+      ? `${styles.personalWorkspacePanel} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 sm:bottom-4 lg:inset-x-5 lg:bottom-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
       : `pointer-events-none absolute right-3 ${phase.kind === "step" && phase.step === 2 ? "bottom-[5.25rem] lg:bottom-3" : "bottom-[5.25rem]"} top-[var(--board-timer-row-bottom,4.5rem)] min-[640px]:group-data-[connection-status=closed]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=connecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=reconnecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=auth-required]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=unavailable]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] z-30 flex w-[min(15rem,calc(100vw-1.5rem))] items-start max-[639px]:top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] max-[639px]:h-[var(--board-private-dock-height,20rem)] ${moveHistory ? "max-[639px]:bottom-[var(--board-private-dock-bottom)] max-[639px]:max-h-[max(0px,calc(100%-var(--board-private-dock-bottom)-16.5rem))]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[var(--board-private-dock-bottom,11.5rem)] max-[639px]:max-h-[calc(100%-16rem)]" : "max-[639px]:bottom-[var(--board-private-dock-bottom,7.5rem)] max-[639px]:max-h-[calc(100%-12rem)]"}`;
   // 下のシートは左右いっぱいに広げ、下端は右の欄と同じく下の操作の段の上にそろえる。
   // 全部見せるときも、右の欄と同じくタイマーの段と発表の案内の下で止める。
@@ -1359,7 +1361,7 @@ export function RoomBoardCanvas({
             <div
               // 2-1の問いのヒントは、PC・iPad では左の空き列に重ねるので付箋欄を下まで使う。
               // スマホ幅だけは付箋欄の下に入口の高さを空ける。
-              className={`${usesPrivateNotesSheet ? privateNotesSheetContainerClassName : privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-28" : ""}`}
+              className={`${usesPrivateNotesSheet ? privateNotesSheetContainerClassName : privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-[calc(7rem+var(--board-pull-advance-space,0px))]" : ""}`}
               // 2 軸マップのシートは、マップを収める高さを残すため、下の道具の段のすぐ上まで下げる。
               // 段の上に予約した操作の高さは、段の上に操作（「個人に戻って書き足す」など）が
               // 出ているときだけ空ける。

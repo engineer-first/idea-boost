@@ -1,6 +1,6 @@
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { widths } from "./viewports";
+import { includeMobile, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -52,7 +52,8 @@ test.each(widths(1280, 390))(
   },
 );
 
-test.each(widths(1280, 390))(
+// スマホ縦（640px 未満）は右上のボタンの代わりに下端のつまみを出すので、下の検査で見る。
+test.each(widths(1280, 640))(
   "幅%dで「次のステップへ」は確認なしで押せ、置き場所の枠に収まる",
   async (width) => {
     const page = await browser.newPage({
@@ -99,6 +100,39 @@ test.each(widths(1280, 390))(
         .toBe("fits");
       await next.click();
       expect(await page.getByRole("alertdialog").count()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+test.skipIf(!includeMobile)(
+  "幅390の「次のステップへ」は下端のつまみで、画面の下端に収まり、押すと確かめてから進む",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 800 },
+      reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardheader--progress-controls&viewMode=story`,
+      );
+      const handle = page.getByRole("button", { name: /^次のステップへ（/ });
+      await handle.waitFor();
+      expect(await page.getByText(/引き上げて .+へ/).count()).toBe(1);
+      const box = await handle.boundingBox();
+      if (!box) throw new Error("つまみが表示されません");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(Math.round(box.y + box.height)).toBe(800);
+      await handle.tap();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.waitFor();
+      expect(await dialog.textContent()).toContain("進みますか");
+      await dialog.getByRole("button", { name: "進む" }).tap();
+      await expect.poll(() => dialog.count()).toBe(0);
     } finally {
       await page.close();
     }

@@ -1724,5 +1724,15 @@
     "remove": "Remove one “{sticker}”",
     "hint": "Swipe the card right to add “{objective}” or up to add “{subjective}”. Swipe down to leave it for later.",
     "hintDismiss": "Got it"
+  },
+  "pullToAdvance": {
+    "label": "Pull up for {next}",
+    "release": "Release for {next}",
+    "name": "Next step ({next})",
+    "confirmTitle": "Move on to {next}?",
+    "confirmDescription": "Everyone will see a 5-second notice before the room moves on.",
+    "confirm": "Move on",
+    "cancel": "Cancel",
+    "hint": "↑ Pull up, or tap to confirm"
   }
 }
