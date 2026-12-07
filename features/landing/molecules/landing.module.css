@@ -1884,7 +1884,7 @@
   }
 }
 
-.outcomeHeading h3 {
+.outcomeHeading h2 {
   word-break: auto-phrase;
   text-wrap: balance;
 }
