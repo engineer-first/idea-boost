@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
@@ -607,6 +608,16 @@ export function RoomBoard({
     roomState.phaseRevision,
   ]);
 
+  // フリーボードのペン。線は RoomDO から届いてから板に描く。
+  const handleAddStroke = useCallback(
+    (stroke: BoardStrokeDraft) => send({ type: "stroke:add", stroke }),
+    [send],
+  );
+  const handleDeleteStroke = useCallback(
+    (strokeId: string) => send({ type: "stroke:delete", strokeId }),
+    [send],
+  );
+
   const handleNoteDecide = useCallback(
     (noteId: string) => send({ type: "note:decide", noteId }),
     [send],
@@ -1070,6 +1081,9 @@ export function RoomBoard({
         noteCreationPending={notes.noteCreationPending}
         noteCreationSupported={notes.noteCreationSupported}
         noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
+        strokes={roomState.strokes}
+        onAddStroke={handleAddStroke}
+        onDeleteStroke={handleDeleteStroke}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}

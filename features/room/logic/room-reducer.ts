@@ -8,6 +8,7 @@
 // - timer は serverNow と受信時刻の差でクライアント時計を補正する。
 
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -131,6 +132,21 @@ export function applyBoardModeServerMessage(
   return state;
 }
 
+// フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
+export function applyBoardStrokeServerMessage(
+  state: BoardStroke[],
+  message: ServerMessage,
+): BoardStroke[] {
+  if (message.type === "snapshot") return message.strokes ?? [];
+  if (message.type === "stroke:added")
+    return state.some((stroke) => stroke.id === message.stroke.id)
+      ? state
+      : [...state, message.stroke];
+  if (message.type === "stroke:deleted")
+    return state.filter((stroke) => stroke.id !== message.strokeId);
+  return state;
+}
+
 export type Decision = ProtocolDecision;
 export type Carryover = ProtocolCarryover;
 
@@ -238,6 +254,8 @@ export function applyMemberServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "stroke:added":
+    case "stroke:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -327,6 +345,8 @@ export function applyVotingCompletionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "stroke:added":
+    case "stroke:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -420,6 +440,8 @@ export function applyDecisionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "stroke:added":
+    case "stroke:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -527,6 +549,8 @@ export function applyPhaseServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "stroke:added":
+    case "stroke:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":

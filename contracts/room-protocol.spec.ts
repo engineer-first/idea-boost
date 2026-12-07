@@ -1740,3 +1740,40 @@ describe("AI でグループ分け", () => {
     ).toBe(false);
   });
 });
+
+describe("フリーボードのペン", () => {
+  const stroke = {
+    id: "11111111-1111-4111-8111-111111111111",
+    color: "red",
+    width: 2,
+    points: [0, 0, 10, 10],
+  };
+
+  it("描いた線を送り、消す線を id で送れる。描いた人は送れない", () => {
+    expect(
+      ClientMessageSchema.parse({ type: "stroke:add", stroke }),
+    ).toMatchObject({ type: "stroke:add", stroke });
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "stroke:add",
+        stroke: { ...stroke, authorId: stroke.id },
+      }).success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.parse({ type: "stroke:delete", strokeId: stroke.id }),
+    ).toMatchObject({ type: "stroke:delete" });
+  });
+
+  it("サーバーは描いた人つきの線と、消えた線の id を届ける", () => {
+    const authorId = "22222222-2222-4222-8222-222222222222";
+    expect(
+      ServerMessageSchema.parse({
+        type: "stroke:added",
+        stroke: { ...stroke, authorId },
+      }),
+    ).toMatchObject({ stroke: { authorId } });
+    expect(
+      ServerMessageSchema.parse({ type: "stroke:deleted", strokeId: stroke.id }),
+    ).toMatchObject({ strokeId: stroke.id });
+  });
+});

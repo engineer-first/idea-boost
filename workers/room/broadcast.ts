@@ -150,7 +150,9 @@ export class RoomBroadcaster {
           | "group:deleted"
           | "group:revision"
           | "group:auto:state"
-          | "room:recipe-consulted";
+          | "room:recipe-consulted"
+          | "stroke:added"
+          | "stroke:deleted";
       }
     >,
     canView: (viewerId: string) => boolean,

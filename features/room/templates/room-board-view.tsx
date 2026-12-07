@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
+import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -337,6 +338,10 @@ export type RoomBoardViewProps = {
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
+  // フリーボードのペンの線と、描く・消すの送り先。
+  strokes?: readonly BoardStroke[];
+  onAddStroke?: (stroke: BoardStrokeDraft) => void;
+  onDeleteStroke?: (strokeId: string) => void;
   noteCreationSupported?: boolean;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
@@ -486,6 +491,9 @@ export function RoomBoardView({
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
+  strokes,
+  onAddStroke,
+  onDeleteStroke,
   noteCreationSupported = true,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
@@ -1132,7 +1140,7 @@ export function RoomBoardView({
           event.preventDefault();
           return;
         }
-        if (interactionTool === "hand") {
+        if (interactionTool === "hand" || interactionTool === "pen") {
           changeTool("select");
           event.preventDefault();
         }
@@ -1142,8 +1150,12 @@ export function RoomBoardView({
       const viewport = interactions.boardScrollerRef.current;
       if (target !== viewport && target.dataset.canvasBackground !== "true")
         return;
-      if (event.key.toLowerCase() === "h" || event.key.toLowerCase() === "v") {
-        changeTool(event.key.toLowerCase() === "h" ? "hand" : "select");
+      const key = event.key.toLowerCase();
+      if (key === "h" || key === "v") {
+        changeTool(key === "h" ? "hand" : "select");
+        event.preventDefault();
+      } else if (key === "p" && phase.kind === "free" && onAddStroke) {
+        changeTool("pen");
         event.preventDefault();
       }
     }
@@ -3052,6 +3064,9 @@ export function RoomBoardView({
             noteCreationPending={noteCreationPending}
             noteCreationReceipt={noteCreationReceipt}
             currentUserId={currentUserId}
+            strokes={strokes}
+            onAddStroke={onAddStroke}
+            onDeleteStroke={onDeleteStroke}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
             selectedNoteId={selectedNoteId}

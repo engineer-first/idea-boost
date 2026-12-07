@@ -11,7 +11,7 @@ import {
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { Note } from "@/features/notes";
 
-export type CanvasTool = "select" | "hand";
+export type CanvasTool = "select" | "hand" | "pen";
 export type CanvasSelectionOptions = {
   shiftKey?: boolean;
   bringToFront?: boolean;

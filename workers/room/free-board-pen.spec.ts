@@ -1,0 +1,140 @@
+// フリーボードのペン。描き終えた線はすぐ全員の板に出て、入り直しても残る。
+// 線は誰でも消せる（消しゴム）。流れに沿って進めるときは描けない。
+import { afterEach, describe, expect, it } from "vitest";
+import { BOARD_STROKE_LIMIT } from "../../contracts/board-stroke";
+import {
+  connectRoomAs,
+  createRoomAs,
+  joinRoomAs,
+  type RoomSocket,
+  runInRoomDO,
+  type TestUser,
+} from "../test-helpers";
+
+const sockets: RoomSocket[] = [];
+afterEach(() => {
+  for (const socket of sockets.splice(0)) socket.close();
+});
+function guest(name: string): TestUser {
+  return { sub: crypto.randomUUID(), kind: "guest", email: null, name };
+}
+function send(socket: RoomSocket, message: Record<string, unknown>) {
+  socket.ws.send(JSON.stringify(message));
+}
+async function replyOf(socket: RoomSocket, type: string) {
+  for (let i = 0; i < 30; i++) {
+    const message = await Promise.race([
+      socket.next(),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error(`${type} が届きませんでした。`)),
+          2000,
+        ),
+      ),
+    ]);
+    if (message.type === type) return message;
+  }
+  throw new Error(`${type} が届きませんでした。`);
+}
+
+async function setup(mode: "flow" | "free") {
+  const owner = guest("はな");
+  const peer = guest("たろう");
+  const { roomId, inviteCode } = await createRoomAs(owner);
+  await joinRoomAs(peer, inviteCode);
+  const a = await connectRoomAs(owner, roomId);
+  const b = await connectRoomAs(peer, roomId);
+  sockets.push(a, b);
+  await a.next();
+  await b.next();
+  if (mode === "free") {
+    send(a, {
+      type: "room:board-mode",
+      boardMode: "free",
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(b, "room:board-mode-changed");
+  }
+  send(a, { type: "start_phase" });
+  await replyOf(a, "phase:updated");
+  await replyOf(b, "phase:updated");
+  return { roomId, owner, peer, a, b };
+}
+
+function stroke(overrides: Record<string, unknown> = {}) {
+  return {
+    id: crypto.randomUUID(),
+    color: "blue",
+    width: 4,
+    points: [10, 10, 40, 60, 90, 80],
+    ...overrides,
+  };
+}
+
+describe("フリーボードのペン", () => {
+  it("描き終えた線は描いた人つきで全員に届き、入り直しても残る", async () => {
+    const { roomId, owner, peer, a, b } = await setup("free");
+    const line = stroke();
+    send(b, { type: "stroke:add", stroke: line });
+    for (const socket of [a, b])
+      expect(await replyOf(socket, "stroke:added")).toEqual({
+        type: "stroke:added",
+        stroke: { ...line, authorId: peer.sub },
+      });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      strokes: [{ ...line, authorId: peer.sub }],
+    });
+  });
+
+  it("ほかの人の線も消しゴムで消せ、全員の板から消える", async () => {
+    const { a, b } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(b, "stroke:added");
+    send(b, { type: "stroke:delete", strokeId: line.id });
+    expect(await replyOf(a, "stroke:deleted")).toEqual({
+      type: "stroke:deleted",
+      strokeId: line.id,
+    });
+  });
+
+  it("同じ id の線は二重に残さない", async () => {
+    const { roomId, a } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    send(a, { type: "stroke:add", stroke: line });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    const count = await runInRoomDO(roomId, (_room, state) =>
+      Number(
+        state.storage.sql.exec("SELECT COUNT(*) AS n FROM board_strokes").one()
+          .n,
+      ),
+    );
+    expect(count).toBe(1);
+  });
+
+  it(`線は板に ${BOARD_STROKE_LIMIT} 本まで`, async () => {
+    const { roomId, owner, a } = await setup("free");
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < BOARD_STROKE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_strokes(id,author_id,color,width,points_json,created_at) VALUES(?,?,'black',2,'[0,0,1,1]',?)",
+          crypto.randomUUID(),
+          owner.sub,
+          i,
+        );
+    });
+    send(a, { type: "stroke:add", stroke: stroke() });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("流れに沿って進めるときは描けない", async () => {
+    const { a } = await setup("flow");
+    send(a, { type: "stroke:add", stroke: stroke() });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+});

@@ -23,6 +23,12 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
+import type {
+  BoardStroke,
+  BoardStrokeColor,
+  BoardStrokeDraft,
+  BoardStrokeWidth,
+} from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
@@ -56,6 +62,7 @@ import {
   canDeleteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
+import { findLatestStrokeBy } from "../logic/board-strokes";
 import { type CanvasCamera, worldToScreen } from "../logic/canvas-camera";
 import {
   getCursorLabelOffset,
@@ -75,12 +82,15 @@ import type {
 } from "../logic/use-canvas-selection";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
+import { BoardStrokes } from "../molecules/board-strokes";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { PenSurface } from "../molecules/pen-surface";
+import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
@@ -90,6 +100,7 @@ import {
 import styles from "./room-board-canvas.module.css";
 
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
+const NO_STROKES: readonly BoardStroke[] = [];
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -228,6 +239,10 @@ export type RoomBoardCanvasProps = {
   noteCreationReceipt?: { operationId: string; noteId: string };
   // フリーボードで、自分の付箋にだけ削除ボタンを出すのに使う。
   currentUserId?: string;
+  // フリーボードのペンの線と、描く・消すの送り先。
+  strokes?: readonly BoardStroke[];
+  onAddStroke?: (stroke: BoardStrokeDraft) => void;
+  onDeleteStroke?: (strokeId: string) => void;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -337,6 +352,9 @@ export function RoomBoardCanvas({
   noteCreationPending = false,
   noteCreationReceipt,
   currentUserId,
+  strokes = NO_STROKES,
+  onAddStroke,
+  onDeleteStroke,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -357,6 +375,16 @@ export function RoomBoardCanvas({
   const isAdditionalWritingStep =
     isAdditionalWriting && phase.kind === "step" && phase.step === 1;
   const [writingExpanded, setWritingExpanded] = useState(false);
+  const [penColor, setPenColor] = useState<BoardStrokeColor>("black");
+  const [penWidth, setPenWidth] = useState<BoardStrokeWidth>(4);
+  const [penErasing, setPenErasing] = useState(false);
+  const penActive =
+    phase.kind === "free" &&
+    interactionTool === "pen" &&
+    onAddStroke !== undefined;
+  const latestOwnStroke = currentUserId
+    ? findLatestStrokeBy(strokes, currentUserId)
+    : null;
   const [previewNoteId, setPreviewNoteId] = useState<string | null>(null);
   const writingKey =
     isAdditionalWritingStep && phase.kind === "step" ? phase.phase : null;
@@ -830,6 +858,7 @@ export function RoomBoardCanvas({
       showNavigationControls={!isPhoneBoard}
       interactionTool={interactionTool}
       onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
+      showPenTool={phase.kind === "free" && onAddStroke !== undefined}
       toolDisabled={toolDisabled}
       zoom={canvasZoom}
       onZoomOut={zoomOut}
@@ -1286,7 +1315,28 @@ export function RoomBoardCanvas({
                   </p>
                 </StickyNote>
               ) : null}
+              {phase.kind === "free" ? (
+                <BoardStrokes strokes={strokes} />
+              ) : null}
             </div>
+            {penActive ? (
+              <PenSurface
+                camera={camera}
+                erasing={penErasing}
+                color={penColor}
+                width={penWidth}
+                strokes={strokes}
+                onCommit={(points) =>
+                  onAddStroke?.({
+                    id: crypto.randomUUID(),
+                    color: penColor,
+                    width: penWidth,
+                    points,
+                  })
+                }
+                onErase={(strokeId) => onDeleteStroke?.(strokeId)}
+              />
+            ) : null}
             {!isIdeaValueFeasibilityMapVisible
               ? remoteCursors.map((cursor) => (
                   <RemoteCursor
@@ -1375,12 +1425,28 @@ export function RoomBoardCanvas({
           // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置く。スマホ縦では
           // 左下の拡大縮小の段の上に上げ、中くらいの幅では左下の道具の右に寄せる。
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]">
-            <FreeBoardComposer
-              onAdd={(content) => onAddPrivateNote(content)}
-              disabled={!permissions.canCreateNote || isDisconnected}
-              pending={noteCreationPending}
-              receipt={noteCreationReceipt}
-            />
+            {penActive ? (
+              <PenToolOptions
+                color={penColor}
+                width={penWidth}
+                erasing={penErasing}
+                canUndo={latestOwnStroke !== null}
+                disabled={isDisconnected}
+                onColorChange={setPenColor}
+                onWidthChange={setPenWidth}
+                onErasingChange={setPenErasing}
+                onUndo={() => {
+                  if (latestOwnStroke) onDeleteStroke?.(latestOwnStroke.id);
+                }}
+              />
+            ) : (
+              <FreeBoardComposer
+                onAdd={(content) => onAddPrivateNote(content)}
+                disabled={!permissions.canCreateNote || isDisconnected}
+                pending={noteCreationPending}
+                receipt={noteCreationReceipt}
+              />
+            )}
           </div>
         ) : null}
         {permissions.showPrivateToolbar ? (

@@ -11,6 +11,7 @@ import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyBoardModeServerMessage,
+  applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
@@ -844,5 +845,51 @@ describe("applyBoardModeServerMessage", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe("free");
+  });
+});
+
+describe("applyBoardStrokeServerMessage", () => {
+  const line = {
+    id: "33333333-3333-4333-8333-333333333333",
+    authorId: A.userId,
+    color: "black" as const,
+    width: 4 as const,
+    points: [0, 0, 10, 10],
+  };
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の線に置き換え、欠落は線なしにする", () => {
+    expect(
+      applyBoardStrokeServerMessage([], { ...snapshot, strokes: [line] }),
+    ).toEqual([line]);
+    expect(applyBoardStrokeServerMessage([line], snapshot)).toEqual([]);
+  });
+
+  it("届いた線を足し（同じ id は重ねない）、消えた線を除く", () => {
+    const added = applyBoardStrokeServerMessage([], {
+      type: "stroke:added",
+      stroke: line,
+    });
+    expect(added).toEqual([line]);
+    expect(
+      applyBoardStrokeServerMessage(added, { type: "stroke:added", stroke: line }),
+    ).toBe(added);
+    expect(
+      applyBoardStrokeServerMessage(added, {
+        type: "stroke:deleted",
+        strokeId: line.id,
+      }),
+    ).toEqual([]);
   });
 });

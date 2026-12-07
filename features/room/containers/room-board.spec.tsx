@@ -5025,4 +5025,39 @@ describe("フリーボード", () => {
     fireEvent.change(composer, { target: { value: "まだ" } });
     expect(screen.getByRole("button", { name: "板に出す" })).toBeDisabled();
   });
+
+  it("ペンを選ぶと書く欄の代わりにペンの道具が出て、描き終えた線を送る。届いた線は板に描く", () => {
+    const line = {
+      id: "99999999-9999-4999-8999-999999999999",
+      authorId: OTHER_USER_ID,
+      color: "red" as const,
+      width: 2 as const,
+      points: [0, 0, 50, 50],
+    };
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    act(() =>
+      socket.simulateServerMessage({ type: "stroke:added", stroke: line }),
+    );
+    expect(screen.getAllByTestId("board-stroke")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    expect(screen.queryByRole("textbox", { name: "付箋を書く" })).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "ペンの道具" })).toBeVisible();
+
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 150, clientY: 140 });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 200, clientY: 180 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 200, clientY: 180 });
+    const added = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .filter((message) => message.type === "stroke:add");
+    expect(added).toHaveLength(1);
+    expect(added[0].stroke).toMatchObject({ color: "black", width: 4 });
+    expect(added[0].stroke.points.length).toBeGreaterThanOrEqual(4);
+  });
 });

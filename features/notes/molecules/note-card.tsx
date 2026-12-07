@@ -53,7 +53,7 @@ export type NoteCardProps = {
    * この大きさで表示し、入りきらない本文は行の途中で切らずに「…」で省く。
    */
   bodyFontSize?: number;
-  interactionTool?: "select" | "hand";
+  interactionTool?: "select" | "hand" | "pen";
   isMultiSelected?: boolean;
   isDecided?: boolean;
   /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */

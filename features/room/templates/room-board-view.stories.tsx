@@ -2292,3 +2292,45 @@ export const FreeBoard: Story = {
     timer: { status: "idle" },
   },
 };
+
+// 付箋 1 を囲む赤い線と、付箋 5 へ向かう青い線。
+function circlePoints(cx: number, cy: number, rx: number, ry: number) {
+  return Array.from({ length: 37 }, (_, i) => {
+    const angle = (i / 36) * Math.PI * 2;
+    return [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry];
+  }).flat();
+}
+const FREE_BOARD_STROKES = [
+  {
+    id: "stroke-1",
+    authorId: ME,
+    color: "red" as const,
+    width: 4 as const,
+    points: circlePoints(180, 135, 130, 100),
+  },
+  {
+    id: "stroke-2",
+    authorId: "22222222-2222-4222-8222-222222222222",
+    color: "blue" as const,
+    width: 2 as const,
+    points: [320, 140, 380, 180, 420, 230],
+  },
+];
+
+// フリーボードでペンを選んだところ。書く欄の代わりにペンの道具が出る。線は付箋の上に描く。
+export const FreeBoardPen: Story = {
+  name: "フリーボード：ペン",
+  args: {
+    ...FreeBoard.args,
+    strokes: FREE_BOARD_STROKES,
+    onAddStroke: fn(),
+    onDeleteStroke: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "ペン" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeVisible();
+  },
+};

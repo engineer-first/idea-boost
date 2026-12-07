@@ -1672,7 +1672,9 @@
     "sharedNoteReadOnly": "Shared sticky note · Read only",
     "closeSharedNoteContent": "Close shared sticky note text",
     "noSharedNoteBody": "No text",
-    "sharingFinished": "Sharing is finished"
+    "sharingFinished": "Sharing is finished",
+    "penTool": "Pen",
+    "penToolHint": "Draw with a pen (P)"
   },
   "boardMapSize": {
     "ariaLabel": "Idea map size controls",
@@ -1981,6 +1983,22 @@
       "label": "Write a note",
       "placeholder": "Write a note",
       "submit": "Post"
+    },
+    "pen": {
+      "toolbar": "Pen tools",
+      "colors": {
+        "black": "Black",
+        "red": "Red",
+        "blue": "Blue",
+        "green": "Green"
+      },
+      "widths": {
+        "2": "Thin",
+        "4": "Medium",
+        "8": "Thick"
+      },
+      "eraser": "Eraser",
+      "undo": "Undo my last line"
     }
   }
 }

@@ -1,6 +1,13 @@
 "use client";
 
-import { Hand, Maximize2, Minus, MousePointer2, Plus } from "lucide-react";
+import {
+  Hand,
+  Maximize2,
+  Minus,
+  MousePointer2,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { CanvasTool } from "../logic/use-canvas-selection";
 import {
   MoveHistoryControls,
   type MoveHistoryControlsProps,
@@ -21,8 +29,10 @@ export type CanvasZoomControlsProps = {
   reactionControls?: (disabled: boolean) => ReactNode;
   moveHistory?: MoveHistoryControlsProps;
   showNavigationControls?: boolean;
-  interactionTool?: "select" | "hand";
-  onToolChange?: (tool: "select" | "hand") => void;
+  interactionTool?: CanvasTool;
+  onToolChange?: (tool: CanvasTool) => void;
+  // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
+  showPenTool?: boolean;
   toolDisabled?: boolean;
   zoom: number;
   onZoomOut: () => void;
@@ -37,6 +47,7 @@ export function CanvasZoomControls({
   showNavigationControls = true,
   interactionTool = "select",
   onToolChange,
+  showPenTool = false,
   toolDisabled = false,
   zoom,
   onZoomOut,
@@ -121,6 +132,32 @@ export function CanvasZoomControls({
                     {t("handToolHint")}
                   </TooltipContent>
                 </Tooltip>
+                {showPenTool ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={
+                          interactionTool === "pen" ? "secondary" : "ghost"
+                        }
+                        size="icon-sm"
+                        aria-label={t("penTool")}
+                        className={toolButton}
+                        aria-pressed={interactionTool === "pen"}
+                        disabled={toolDisabled}
+                        onClick={() => onToolChange("pen")}
+                      >
+                        <Pencil
+                          aria-hidden="true"
+                          style={{ scale: TOOL_ICON_SCALE.pen }}
+                        />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {t("penToolHint")}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
               </>
             ) : null}
             {hasStepTools ? (

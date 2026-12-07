@@ -19,6 +19,7 @@ import {
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
 import { BoardModeSchema } from "./board-mode";
+import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
@@ -477,6 +478,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     boardMode: BoardModeSchema,
     operationId: z.guid(),
   }),
+  // フリーボードのペン。描き終えた線を 1 本ずつ送る。消すのは id で、誰の線でも消せる（消しゴム）。
+  z.strictObject({
+    type: z.literal("stroke:add"),
+    stroke: BoardStrokeDraftSchema,
+  }),
+  z.strictObject({
+    type: z.literal("stroke:delete"),
+    strokeId: z.guid(),
+  }),
   // 開始待ちで「どんな場面？」を AI に相談する。中の参加者なら誰でも、部屋で 2 回まで。
   z.strictObject({
     type: z.literal("room:recipe-consult"),
@@ -920,6 +930,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     boardMode: BoardModeSchema,
     operationId: z.guid(),
   }),
+  z.strictObject({
+    type: z.literal("stroke:added"),
+    stroke: BoardStrokeSchema,
+  }),
+  z.strictObject({
+    type: z.literal("stroke:deleted"),
+    strokeId: z.guid(),
+  }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
   z.strictObject({
     type: z.literal("room:recipe-consulted"),
@@ -960,6 +978,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
+    // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
+    strokes: z.array(BoardStrokeSchema).optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),
