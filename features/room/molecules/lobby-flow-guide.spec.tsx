@@ -221,3 +221,21 @@ it("軸の名前を変えたら、2軸評価のステップ名も同じ軸で示
   expect(step).toHaveTextContent("3-3 効果×手軽さで評価");
   expect(step).not.toHaveTextContent("価値×実現のしやすさ");
 });
+
+it("軸の名前を変えたら、2軸評価の時間の入力欄も同じステップ名で読み上げる", () => {
+  render(
+    <LobbyFlowGuide
+      ideaMapSettings={{
+        axisLabels: { y: "効果", x: "手軽さ" },
+        background: "grid",
+      }}
+      onIdeaMapSettingsChange={vi.fn()}
+      onStepMinutesChange={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole("spinbutton", {
+      name: "3-3 効果×手軽さで評価の時間（分）",
+    }),
+  ).toBeInTheDocument();
+});

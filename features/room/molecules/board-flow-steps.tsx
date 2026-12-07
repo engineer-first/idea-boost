@@ -9,6 +9,7 @@ import {
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
+import { useCustomMapStepName } from "../logic/idea-map-settings-context";
 import { getStepKind } from "../logic/lobby-flow";
 import {
   getPhaseProgressState,
@@ -29,6 +30,7 @@ export type BoardFlowStepsProps = {
 export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
+  const customMapStepName = useCustomMapStepName();
   const [viewedPhase, setViewedPhase] = useState<PhaseNumber>(
     phase.kind === "step" ? phase.phase : 1,
   );
@@ -122,7 +124,9 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
                     </span>
                   )}
                   <span className="min-w-0 flex-1 break-words">
-                    {translate(`fullSteps.${number}-${step}`)}
+                    {number === 3 && step === "3" && customMapStepName
+                      ? customMapStepName
+                      : translate(`fullSteps.${number}-${step}`)}
                   </span>
                   {current ? (
                     <span className={styles.currentLabel}>{t("current")}</span>

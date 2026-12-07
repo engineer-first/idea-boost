@@ -3,6 +3,8 @@ import enAppMessages from "@/messages/en/app.json";
 import {
   getStepGuideReferenceSlides,
   STEP_GUIDE_DIAGRAM_COPY,
+  withCustomIdeaMapAxes,
+  withCustomIdeaMapDiagramAxes,
 } from "./step-guide-copy";
 
 describe("共有ステップの案内", () => {
@@ -41,5 +43,50 @@ describe("共有ステップの案内", () => {
 
   it("共有の図で交代に押すボタンは「次の人へ」と示す", () => {
     expect(STEP_GUIDE_DIAGRAM_COPY.handOffButton).toBe("次の人へ");
+  });
+});
+
+describe("開始待ちで軸の名前を変えた部屋の 3-3 の案内", () => {
+  const axes = { y: "効果", x: "手軽さ" };
+
+  it("3-3 の案内を選んだ軸の名前で言い、既定の軸の動画は出さない", () => {
+    const slides = withCustomIdeaMapAxes(
+      getStepGuideReferenceSlides("3-3"),
+      "3-3",
+      axes,
+      "ja",
+    );
+    expect(slides).toHaveLength(2);
+    const text = slides
+      .map(
+        (slide) => `${slide.title}${slide.description}${slide.illustrationAlt}`,
+      )
+      .join("");
+    expect(text).toContain("効果");
+    expect(text).toContain("手軽さ");
+    expect(text).not.toMatch(/価値|実現/);
+    expect(slides.some((slide) => slide.videoSrc)).toBe(false);
+  });
+
+  it("ほかのステップと、軸の名前を変えていない部屋の案内は変えない", () => {
+    const share = getStepGuideReferenceSlides("3-2");
+    expect(withCustomIdeaMapAxes(share, "3-2", axes, "ja")).toBe(share);
+    const map = getStepGuideReferenceSlides("3-3");
+    expect(withCustomIdeaMapAxes(map, "3-3", null, "ja")).toBe(map);
+  });
+
+  it("図の軸の文字も選んだ軸の名前にする", () => {
+    const copy = withCustomIdeaMapDiagramAxes(
+      STEP_GUIDE_DIAGRAM_COPY,
+      axes,
+      "ja",
+    );
+    expect(copy.valueAxis).toBe("↑ 効果が高い");
+    expect(copy.feasibilityAxis).toBe("手軽さが高い →");
+    expect(copy.valueQuestion).toContain("効果");
+    expect(copy.feasibilityQuestion).toContain("手軽さ");
+    expect(
+      withCustomIdeaMapDiagramAxes(STEP_GUIDE_DIAGRAM_COPY, null, "ja"),
+    ).toBe(STEP_GUIDE_DIAGRAM_COPY);
   });
 });

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { RoomPhase } from "@/contracts/phase";
+import { useCustomMapStepName } from "../logic/idea-map-settings-context";
 
 export type PhaseRollbackDialogProps = {
   phase: RoomPhase;
@@ -31,6 +32,7 @@ export function PhaseRollbackDialog({
   onConfirm,
 }: PhaseRollbackDialogProps) {
   const t = useTranslations("app.boardRollback");
+  const customMapStepName = useCustomMapStepName();
   const phaseMessages = useTranslations("app.boardLocation") as (
     key: string,
   ) => string;
@@ -44,7 +46,7 @@ export function PhaseRollbackDialog({
       : t("lobby");
   const phaseLabel = (value: RoomPhase) =>
     value.kind === "step"
-      ? `${value.phase}-${value.step} ${phaseMessages(`fullSteps.${value.phase}-${value.step}`)}`
+      ? `${value.phase}-${value.step} ${value.phase === 3 && value.step === 3 && customMapStepName ? customMapStepName : phaseMessages(`fullSteps.${value.phase}-${value.step}`)}`
       : phaseMessages("waiting");
   return (
     <AlertDialog

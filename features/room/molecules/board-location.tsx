@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { PHASE_STEP_COUNTS, type RoomPhase } from "@/contracts/phase";
+import { useCustomMapStepName } from "../logic/idea-map-settings-context";
 import { PHASE_MARKERS, PHASE_NUMBERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
@@ -119,9 +120,12 @@ export function BoardLocation({
     phase.kind === "step"
       ? translate(`stepNames.${phase.phase}-${phase.step}`)
       : "";
+  const customMapStepName = useCustomMapStepName();
   const fullStepLabel =
     phase.kind === "step"
-      ? translate(`fullSteps.${phase.phase}-${phase.step}`)
+      ? phase.phase === 3 && phase.step === 3 && customMapStepName
+        ? customMapStepName
+        : translate(`fullSteps.${phase.phase}-${phase.step}`)
       : title;
   return (
     <div

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
+import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
 import { BoardLocation } from "./board-location";
 
 type Listener = (event: { matches: boolean }) => void;
@@ -59,5 +60,24 @@ describe("現在地カード", () => {
     act(() => media.widen());
 
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("開始待ちで軸の名前を変えた部屋", () => {
+  it("3-3 の現在地と全体の流れを、選んだ軸の名前で示す", () => {
+    render(
+      <IdeaMapSettingsProvider
+        settings={{
+          axisLabels: { y: "効果", x: "手軽さ" },
+          background: "grid",
+        }}
+      >
+        <BoardLocation phase={buildPhaseStep(3, 3)} />
+      </IdeaMapSettingsProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: /効果×手軽さで評価/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/価値×実現のしやすさ/)).toBeNull();
   });
 });

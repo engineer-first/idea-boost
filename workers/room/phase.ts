@@ -279,6 +279,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:rename":
     case "room:entry-lock":
     case "room:step-minutes":
+    case "room:idea-map-settings":
     case "member:rename":
     case "member:cycle-avatar":
     case "start_phase":

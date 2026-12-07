@@ -215,6 +215,10 @@ export function LobbyFlowGuide({
               <ol className={styles.steps}>
                 {phase.steps.map((step) => {
                   const Icon = STEP_KIND_ICONS[step.kind];
+                  const stepName =
+                    step.kind === "map" && mapAxes?.custom
+                      ? translate("mapStepName", { y: mapAxes.y, x: mapAxes.x })
+                      : step.name;
                   return (
                     <li
                       key={step.number}
@@ -226,12 +230,7 @@ export function LobbyFlowGuide({
                       </span>
                       <span className={styles.name}>
                         <span className={styles.number}>{step.number}</span>{" "}
-                        {step.kind === "map" && mapAxes?.custom
-                          ? translate("mapStepName", {
-                              y: mapAxes.y,
-                              x: mapAxes.x,
-                            })
-                          : step.name}
+                        {stepName}
                       </span>
                       {onStepMinutesChange ? (
                         // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
@@ -242,7 +241,7 @@ export function LobbyFlowGuide({
                           <MinutesInput
                             id={`${minutesIdPrefix}-${step.number}`}
                             label={translate("minutesLabel", {
-                              step: `${step.number} ${step.name}`,
+                              step: `${step.number} ${stepName}`,
                             })}
                             value={step.minutes}
                             disabled={stepMinutesDisabled}

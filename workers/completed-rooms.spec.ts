@@ -322,6 +322,10 @@ it("同時刻でも最後の通常前進だけを固定し、戻る直前・再�
     transition(2, 4, 3, 1, "next");
     transition(3, 3, 3, 4, "next");
     sql.exec("UPDATE notes SET content='完了時の現在盤面'");
+    // 開始待ちで決めた2軸の設定は、完了した記録を開いたときにも軸の名前として出す。
+    sql.exec(
+      "INSERT INTO idea_map_settings(id,y_label,x_label,background) VALUES(1,'効果','手軽さ','cross')",
+    );
     sql.exec("DELETE FROM progress_history WHERE exited_at IS NULL");
     await instance.alarm();
   });
@@ -332,6 +336,7 @@ it("同時刻でも最後の通常前進だけを固定し、戻る直前・再�
     board: {
       notes: Array<{ content: string; x: number }>;
       decisions: unknown[];
+      ideaMapSettings?: unknown;
     };
     scene: { status: string };
   };
@@ -339,6 +344,10 @@ it("同時刻でも最後の通常前進だけを固定し、戻る直前・再�
   expect(result.board.notes).toEqual([
     expect.objectContaining({ content: "最後に前進した整理", x: 55 }),
   ]);
+  expect(result.board.ideaMapSettings).toEqual({
+    axisLabels: { y: "効果", x: "手軽さ" },
+    background: "cross",
+  });
   expect(JSON.stringify(result)).not.toMatch(
     /votes|subjective|objective|authorId|rank/,
   );

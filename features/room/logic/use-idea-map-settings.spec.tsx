@@ -133,4 +133,47 @@ describe("2軸マップの設定の変更", () => {
     expect(result.current.ideaMapSettings).toEqual(DEFAULT_IDEA_MAP_SETTINGS);
     expect(notify.error).toHaveBeenCalledTimes(1);
   });
+
+  it("続けて変えても、前の変更の返事を待つ時間は延ばさない", () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => {
+      result.current.applyMessage(snapshot(DEFAULT_IDEA_MAP_SETTINGS));
+    });
+    act(() => {
+      result.current.change({
+        ...DEFAULT_IDEA_MAP_SETTINGS,
+        background: "plain",
+      });
+    });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    act(() => {
+      result.current.change(CUSTOM);
+    });
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    // 1回目の返事は来ないまま5秒たったので知らせる。2回目はまだ待つ。
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(result.current.ideaMapSettings).toEqual(CUSTOM);
+  });
+
+  it("切れたら待っている変更をまとめて戻し、知らせは1回にする", () => {
+    const { result, rerender } = setup();
+    act(() => {
+      result.current.applyMessage(snapshot(DEFAULT_IDEA_MAP_SETTINGS));
+    });
+    act(() => {
+      result.current.change({
+        ...DEFAULT_IDEA_MAP_SETTINGS,
+        background: "plain",
+      });
+      result.current.change(CUSTOM);
+    });
+    rerender({ ideaMapSettings: DEFAULT_IDEA_MAP_SETTINGS, connected: false });
+    expect(result.current.ideaMapSettings).toEqual(DEFAULT_IDEA_MAP_SETTINGS);
+    expect(notify.error).toHaveBeenCalledTimes(1);
+  });
 });

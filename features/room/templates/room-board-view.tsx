@@ -20,7 +20,10 @@ import {
 } from "react";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
-import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPhaseStep,
@@ -65,6 +68,7 @@ import {
   findGroupMovePosition,
   getGroupMoveTargets,
 } from "../logic/group-move";
+import { IdeaMapSettingsProvider } from "../logic/idea-map-settings-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import { roomNotify } from "../logic/room-notify";
@@ -1177,6 +1181,7 @@ export function RoomBoardView({
     tipsEnabled: !isPhaseStep(phase, 2, 1),
     sharingRole: getSharingTimeUpRole(sharing, currentUserId),
     locale,
+    customIdeaMapAxes: ideaMapSettings?.axisLabels ?? null,
   });
   const timerAlert = useTimerAlert({
     timer,
@@ -2569,7 +2574,9 @@ export function RoomBoardView({
   }
 
   return (
-    <>
+    <IdeaMapSettingsProvider
+      settings={ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS}
+    >
       <div
         ref={boardRootRef}
         data-testid="room-board-view-root"
@@ -3472,6 +3479,6 @@ export function RoomBoardView({
         />
       </div>
       {feedback ? <FeedbackPanel feedback={feedback} /> : null}
-    </>
+    </IdeaMapSettingsProvider>
   );
 }

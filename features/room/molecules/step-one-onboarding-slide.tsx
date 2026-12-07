@@ -18,10 +18,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useCustomIdeaMapAxes } from "../logic/idea-map-settings-context";
 import {
   getStepGuideReferenceSlides,
   getStepGuideSlides,
   type StepGuideSlide,
+  withCustomIdeaMapAxes,
 } from "../logic/step-guide-copy";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { StepGuideIllustration } from "./step-guide-illustration";
@@ -330,10 +332,15 @@ export function StepOneOnboardingSlide({
   const activeVisitRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
   // 「進め方」から開ける案内。自動で開くかどうかは getStepGuideSlides で決める。
-  const slides =
+  const customIdeaMapAxes = useCustomIdeaMapAxes();
+  const slides = withCustomIdeaMapAxes(
     locale === "en"
       ? (englishSlides[phaseKey] ?? [])
-      : getStepGuideReferenceSlides(phaseKey);
+      : getStepGuideReferenceSlides(phaseKey),
+    phaseKey,
+    customIdeaMapAxes,
+    locale === "en" ? "en" : "ja",
+  );
   const slide = slides[slideIndex] ?? slides[0];
   const previewSlide = slideTransition
     ? slides[pendingSlideIndexRef.current]

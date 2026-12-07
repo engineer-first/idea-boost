@@ -5,6 +5,7 @@ import type {
   CompletedSceneKind,
 } from "../../contracts/completed-rooms";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
+import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
 import { readOutcomeState } from "./shared-outcomes";
@@ -272,6 +273,8 @@ export class CompletedRoomStorage {
           }))
           .filter((g) => g.noteIds.length > 0),
         ideaMapSizeLevel: snapshot.ideaMapSizeLevel,
+        // 軸の設定は開始待ちでしか変えられないので、いまの値が記録したときの値と同じ。
+        ideaMapSettings: getIdeaMapSettings(this.sql),
         decisions: snapshot.decisions
           .filter((d) => d.phase === phase)
           .map(({ phase, noteId, content }) => ({ phase, noteId, content })),

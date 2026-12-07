@@ -37,4 +37,16 @@ describe("参加者向け成果の付箋一覧", () => {
     expect(rectangles[1]).toHaveAttribute("x", "1145.80481372");
     expect(rectangles[1]).toHaveAttribute("y", "-16.08523418");
   });
+  it("開始待ちで軸の名前を変えた部屋は、記録の軸の説明も選んだ軸で示す", () => {
+    const board = completedBoardFixture({ phase: 3 });
+    board.ideaMapSettings = {
+      axisLabels: { y: "効果", x: "手軽さ" },
+      background: "cross",
+    };
+    render(<CompletedBoardView board={board} />);
+    expect(
+      screen.getByText("縦軸：効果（上ほど高い）／ 横軸：手軽さ（右ほど高い）"),
+    ).toBeVisible();
+    expect(screen.queryByText(/価値/)).not.toBeInTheDocument();
+  });
 });

@@ -62,7 +62,9 @@ export function CompletedBoardView({ board }: { board: CompletedBoard }) {
         <>
           {map && (
             <p className="text-base leading-6 text-muted-foreground">
-              {t("axes")}
+              {board.ideaMapSettings?.axisLabels
+                ? t("axesCustom", board.ideaMapSettings.axisLabels)
+                : t("axes")}
             </p>
           )}
           <p className="text-base text-muted-foreground">{t("fullTextHint")}</p>

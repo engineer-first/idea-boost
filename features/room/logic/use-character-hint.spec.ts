@@ -627,3 +627,41 @@ describe("キャラクターの一言", () => {
     expect(result.current.message).toBeNull();
   });
 });
+
+describe("開始待ちで軸の名前を変えた部屋の 3-3", () => {
+  it.each([
+    ["ja", "効果と手軽さで、案を並べよう。"],
+    ["en", "Line up ideas by 効果 and 手軽さ."],
+  ] as const)("%s の最初の一言は選んだ軸の名前で言う", (locale, message) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: { kind: "step", phase: 3, step: 3 },
+        timer: running,
+        serverOffsetMs: 0,
+        noteCount: 1,
+        locale,
+        customIdeaMapAxes: { y: "効果", x: "手軽さ" },
+      }),
+    );
+    expect(result.current.message).toBe(message);
+  });
+
+  it("軸の名前を変えていなければ、価値と実現のしやすさで言う", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: { kind: "step", phase: 3, step: 3 },
+        timer: running,
+        serverOffsetMs: 0,
+        noteCount: 1,
+        customIdeaMapAxes: null,
+      }),
+    );
+    expect(result.current.message).toBe(
+      "価値と実現のしやすさで、案を並べよう。",
+    );
+  });
+});

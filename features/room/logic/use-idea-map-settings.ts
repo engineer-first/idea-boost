@@ -39,36 +39,36 @@ export function useIdeaMapSettings({
   const t = useTranslations("app.lobbyFlow");
   const [supported, setSupported] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const operationIds = useRef(new Set<string>());
+  // 送った変更ごとに返事を待つ時計を持つ。後の変更で前の変更の待ち時間を延ばさない。
+  const timeouts = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const disabled = !connected || blocked || !supported;
   const settle = useCallback(
     (operationId: string, failed: boolean) => {
-      if (!operationIds.current.delete(operationId)) return;
+      const timeout = timeouts.current.get(operationId);
+      if (timeout === undefined) return;
+      clearTimeout(timeout);
+      timeouts.current.delete(operationId);
       setPending((current) =>
         current?.operationId === operationId ? null : current,
       );
-      if (operationIds.current.size === 0 && timeout.current) {
-        clearTimeout(timeout.current);
-        timeout.current = null;
-      }
       if (failed) notify.error(t("ideaMapFailed"));
     },
     [t],
   );
-  const settleAll = useCallback(() => {
-    for (const operationId of [...operationIds.current])
-      settle(operationId, true);
-  }, [settle]);
-  useEffect(
-    () => () => {
-      if (timeout.current) clearTimeout(timeout.current);
-    },
-    [],
-  );
   useEffect(() => {
-    if (!connected) settleAll();
-  }, [connected, settleAll]);
+    const active = timeouts.current;
+    return () => {
+      for (const timeout of active.values()) clearTimeout(timeout);
+    };
+  }, []);
+  useEffect(() => {
+    if (connected || timeouts.current.size === 0) return;
+    // 切れたら待っている変更をまとめて戻し、知らせは1回にする。
+    for (const timeout of timeouts.current.values()) clearTimeout(timeout);
+    timeouts.current.clear();
+    setPending(null);
+    notify.error(t("ideaMapFailed"));
+  }, [connected, t]);
   const shown = pending?.settings ?? ideaMapSettings;
   return {
     ideaMapSettings: shown,
@@ -80,9 +80,10 @@ export function useIdeaMapSettings({
         notify.error(t("ideaMapFailed"));
         return;
       }
-      operationIds.current.add(operationId);
-      if (timeout.current) clearTimeout(timeout.current);
-      timeout.current = setTimeout(settleAll, REPLY_TIMEOUT_MS);
+      timeouts.current.set(
+        operationId,
+        setTimeout(() => settle(operationId, true), REPLY_TIMEOUT_MS),
+      );
       setPending({ operationId, settings });
     },
     applyMessage(message) {
@@ -94,7 +95,7 @@ export function useIdeaMapSettings({
       if (
         message.type === "error" &&
         message.operationId &&
-        operationIds.current.has(message.operationId)
+        timeouts.current.has(message.operationId)
       ) {
         settle(message.operationId, true);
         return true;
