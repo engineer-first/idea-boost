@@ -3,7 +3,7 @@ import { fn } from "storybook/test";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { RecipeConsultPanel } from "./recipe-consult-panel";
 
-// 開始待ちの説明パネルの中と同じ幅で見る。PC は 560px、スマホ縦は 358px。
+// 開始待ちの説明パネルの内側と同じ幅で見る。PC は 518px、スマホ縦（390px の画面）は 324px。
 const meta = {
   title: "Room/RecipeConsultPanel",
   component: RecipeConsultPanel,
@@ -18,7 +18,7 @@ const meta = {
   },
   decorators: [
     (Story, context) => (
-      <div style={{ width: context.parameters.panelWidth ?? 560 }}>
+      <div style={{ width: context.parameters.panelWidth ?? 518 }}>
         <Story />
       </div>
     ),
@@ -60,7 +60,22 @@ export const UsedUp: Story = {
   },
 };
 
+// 当てた見本は、カードのボタンと見本のチップを選択の線で示す。
+export const Applied: Story = {
+  args: { ...Answered.args, currentRecipeId: "quick" },
+};
+
+// 開始中などで当てられない。押せないボタンは破線。
+export const ApplyDisabled: Story = {
+  args: { ...Answered.args, applyDisabled: true },
+};
+
 export const Mobile: Story = {
-  args: Answered.args,
-  parameters: { panelWidth: 358 },
+  args: Applied.args,
+  parameters: { panelWidth: 324 },
+};
+
+export const MobileUsedUp: Story = {
+  args: UsedUp.args,
+  parameters: { panelWidth: 324 },
 };

@@ -219,6 +219,7 @@
       "failed": "Couldn't ask AI. Please pick a preset.",
       "apply": "Use this flow",
       "axes": "↑ {y} → {x}",
+      "axesLabel": "Vertical axis {y}, horizontal axis {x}",
       "recipes": "Presets"
     }
   },

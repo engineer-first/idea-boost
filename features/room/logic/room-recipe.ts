@@ -1,5 +1,9 @@
 import { listFlowSteps } from "@/contracts/room-flow";
-import type { RoomRecipe } from "@/contracts/room-recipes";
+import {
+  ROOM_RECIPES,
+  type RoomRecipe,
+  type RoomRecipeId,
+} from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import {
   type StepKey,
@@ -40,4 +44,22 @@ export function applyRoomRecipe(
     )
       changeStepMinutes(key, minutes);
   }
+}
+
+// いまの開始待ちの設定と、外したステップも時間もそろう見本。どれとも違えば null。
+export function findCurrentRoomRecipe(
+  skippedSteps: SkippedSteps,
+  stepMinutes: StepMinutesMap,
+): RoomRecipeId | null {
+  const recipe = ROOM_RECIPES.find(
+    (candidate) =>
+      candidate.skippedSteps.length === skippedSteps.length &&
+      candidate.skippedSteps.every((key) => skippedSteps.includes(key)) &&
+      listFlowSteps(candidate.skippedSteps).every(
+        ({ phase, step }) =>
+          candidate.stepMinutes[stepKeyOf({ phase, step })] ===
+          getPlannedStepMinutes({ kind: "step", phase, step }, stepMinutes),
+      ),
+  );
+  return recipe?.id ?? null;
 }

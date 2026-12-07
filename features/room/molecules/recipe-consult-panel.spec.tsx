@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { RecipeConsultPanel } from "./recipe-consult-panel";
@@ -72,5 +72,37 @@ describe("開始待ちで AI に流れを相談する欄", () => {
   it("返事を待つ間は考え中と出し、もう一度は送れない", () => {
     renderPanel({ pending: true, disabled: true });
     expect(screen.getByRole("status")).toHaveTextContent("考えています");
+  });
+});
+
+describe("いま当たっている見本", () => {
+  it("同じ見本のカードとチップを押された形で示す", () => {
+    renderPanel({
+      state: { remaining: 1, consultations: [recipeConsultationFixture] },
+      currentRecipeId: "quick",
+    });
+    const card = screen.getByRole("group", { name: /さっと/ });
+    expect(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^さっと/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /^じっくり/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("相談を送れない間は、場面を書いても送らない", () => {
+    const { onConsult } = renderPanel({ disabled: true });
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "授業" },
+    });
+    const button = screen.getByRole("button", { name: "AI に相談" });
+    expect(button).toBeDisabled();
+    fireEvent.submit(button.closest("form") as HTMLFormElement);
+    expect(onConsult).not.toHaveBeenCalled();
   });
 });

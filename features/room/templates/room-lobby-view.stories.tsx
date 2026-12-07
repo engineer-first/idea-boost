@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { fn } from "storybook/test";
 import { Toaster, useToasterPosition } from "@/components/ui/sonner";
 import { buildLobbyPhase } from "@/contracts/phase.fixture";
+import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { buildMembers } from "@/contracts/room-protocol.fixture";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { buildLobbyMembers } from "../organisms/lobby-members.fixture";
@@ -309,3 +310,20 @@ export const AvatarError: Story = {
 };
 
 export const Empty: Story = { args: { members: [] } };
+
+// 開始待ちで AI に流れを相談した後。全体の流れの上に、返ってきた見本のカードが出る。
+export const RecipeConsulted: Story = {
+  name: "AI に流れを相談した後",
+  args: {
+    recipeConsult: {
+      state: { remaining: 1, consultations: [recipeConsultationFixture] },
+      pending: false,
+      failed: false,
+      disabled: false,
+      consult: fn(),
+      apply: fn(),
+      applyDisabled: false,
+      currentRecipeId: null,
+    },
+  },
+};

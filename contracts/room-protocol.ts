@@ -909,7 +909,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     operationId: z.guid(),
   }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
-  z.object({
+  z.strictObject({
     type: z.literal("room:recipe-consulted"),
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),

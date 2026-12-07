@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { Check, LoaderCircle, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ export type RecipeConsultPanelProps = {
   disabled: boolean;
   // 見本を当てられない（開始中・設定を変えられない）。
   applyDisabled: boolean;
+  // いまの設定とそろう見本。押した結果が下の「全体の流れ」まで見えなくても分かるよう、形で示す。
+  currentRecipeId?: RoomRecipeId | null;
   onConsult: (scene: string) => void;
   onApply: (
     recipeId: RoomRecipeId,
@@ -41,6 +43,7 @@ export function RecipeConsultPanel({
   failed,
   disabled,
   applyDisabled,
+  currentRecipeId = null,
   onConsult,
   onApply,
 }: RecipeConsultPanelProps) {
@@ -62,9 +65,9 @@ export function RecipeConsultPanel({
     <section aria-labelledby={titleId} className={styles.panel}>
       <div className={styles.heading}>
         <Sparkles aria-hidden className={styles.icon} />
-        <h3 id={titleId} className={styles.title}>
+        <h2 id={titleId} className={styles.title}>
           {t("title")}
-        </h3>
+        </h2>
         <span className={styles.remaining}>
           {t("remaining", { count: state.remaining })}
         </span>
@@ -135,16 +138,23 @@ export function RecipeConsultPanel({
                     <span className={styles.reason}>{card.reason}</span>
                     {card.axisLabels && (
                       <span className={styles.axes}>
-                        {t("axes", card.axisLabels)}
+                        <span aria-hidden>{t("axes", card.axisLabels)}</span>
+                        <span className="sr-only">
+                          {t("axesLabel", card.axisLabels)}
+                        </span>
                       </span>
                     )}
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-11 px-3 text-sm"
                       disabled={applyDisabled}
+                      aria-pressed={currentRecipeId === card.recipeId}
+                      className={`h-11 px-3 text-sm ${styles.apply}`}
                       onClick={() => onApply(card.recipeId, card.axisLabels)}
                     >
+                      {currentRecipeId === card.recipeId && (
+                        <Check aria-hidden />
+                      )}
                       {t("apply")}
                     </Button>
                   </fieldset>
@@ -162,6 +172,7 @@ export function RecipeConsultPanel({
             type="button"
             className={styles.recipe}
             disabled={applyDisabled}
+            aria-pressed={currentRecipeId === recipe.id}
             onClick={() => onApply(recipe.id, null)}
           >
             {recipeText(`names.${recipe.id}`)}

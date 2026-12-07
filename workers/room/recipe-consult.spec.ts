@@ -260,7 +260,7 @@ describe("開始待ちで AI に流れを相談する", () => {
     );
   });
 
-  it("始まった後・在籍していない人・AI を使えない環境では断り、AI を呼ばない", async () => {
+  it("始まった後・在籍していない人・セッションの切れた接続・AI を使えない環境では断り、AI を呼ばない", async () => {
     await setup("recipe-consult-started", async (h) => {
       savePhase(h.ctx.sql, { kind: "step", phase: 1, step: 1 });
       await consult(h, "授業");
@@ -269,6 +269,13 @@ describe("開始待ちで AI に流れを相談する", () => {
     });
     await setup("recipe-consult-outsider", async (h) => {
       h.ctx.userId = OUTSIDER;
+      await consult(h, "授業");
+      expect(errors(h.responses)).toHaveLength(1);
+      expect(h.generate).not.toHaveBeenCalled();
+    });
+    await setup("recipe-consult-expired", async (h) => {
+      // セッションの切れた接続からの相談は受けない。
+      h.ctx.authorizeMutation = () => false;
       await consult(h, "授業");
       expect(errors(h.responses)).toHaveLength(1);
       expect(h.generate).not.toHaveBeenCalled();

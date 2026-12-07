@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { getRoomRecipe } from "@/contracts/room-recipes";
-import { applyRoomRecipe } from "./room-recipe";
+import { applyRoomRecipe, findCurrentRoomRecipe } from "./room-recipe";
 
 describe("流れの見本を開始待ちの設定に当てる", () => {
   it("外すステップが今と違えば丸ごと置き換え、既定や今と違う時間だけを送る", () => {
@@ -28,5 +28,22 @@ describe("流れの見本を開始待ちの設定に当てる", () => {
     });
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
+  });
+});
+
+describe("いまの開始待ちの設定がどの見本と同じか", () => {
+  it("外したステップと時間がそろう見本を返し、1 つでも違えば null", () => {
+    expect(findCurrentRoomRecipe([], {})).toBe("thorough");
+    const quick = getRoomRecipe("quick");
+    expect(findCurrentRoomRecipe(quick.skippedSteps, quick.stepMinutes)).toBe(
+      "quick",
+    );
+    expect(
+      findCurrentRoomRecipe(quick.skippedSteps, {
+        ...quick.stepMinutes,
+        "1-1": 9,
+      }),
+    ).toBeNull();
+    expect(findCurrentRoomRecipe(["1-3"], {})).toBeNull();
   });
 });

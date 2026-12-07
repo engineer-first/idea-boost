@@ -68,6 +68,7 @@ export type RoomLobbyViewProps = {
       axisLabels: RecipeConsultCard["axisLabels"],
     ) => void;
     applyDisabled: boolean;
+    currentRecipeId: RoomRecipeId | null;
   };
 };
 
@@ -308,10 +309,11 @@ export function RoomLobbyView({
                 state={recipeConsult.state}
                 pending={recipeConsult.pending}
                 failed={recipeConsult.failed}
-                disabled={recipeConsult.disabled || isStarting || isLeaving}
+                disabled={recipeConsult.disabled}
                 applyDisabled={
                   recipeConsult.applyDisabled || isStarting || isLeaving
                 }
+                currentRecipeId={recipeConsult.currentRecipeId}
                 onConsult={recipeConsult.consult}
                 onApply={recipeConsult.apply}
               />

@@ -26,7 +26,7 @@ import {
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
-import { applyRoomRecipe } from "../logic/room-recipe";
+import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
@@ -321,6 +321,10 @@ export function RoomLobby({
         ...recipeConsult,
         apply: applyConsultedRecipe,
         applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
+        currentRecipeId: findCurrentRoomRecipe(
+          skippedSteps.skippedSteps,
+          stepMinutes.stepMinutes,
+        ),
       }}
       memberRemoval={memberRemoval}
       members={roomState.members}

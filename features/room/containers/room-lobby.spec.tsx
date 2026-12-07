@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 
 // useRouter の戻り値は毎レンダー同じ参照にする（effect の再実行ループ防止）。
@@ -699,18 +700,7 @@ describe("開始待ちで AI に流れを相談する", () => {
         ideaMapSettings: { axisLabels: null, background: "grid" },
         recipeConsult: {
           remaining: 1,
-          consultations: [
-            {
-              scene: "授業",
-              cards: [
-                {
-                  recipeId: "quick",
-                  reason: "1コマで決めきれる",
-                  axisLabels: { y: "面白さ", x: "手軽さ" },
-                },
-              ],
-            },
-          ],
+          consultations: [recipeConsultationFixture],
         },
       });
     });
@@ -741,7 +731,7 @@ describe("開始待ちで AI に流れを相談する", () => {
       expect.objectContaining({
         type: "room:idea-map-settings",
         settings: {
-          axisLabels: { y: "面白さ", x: "手軽さ" },
+          axisLabels: { y: "面白さ", x: "準備の軽さ" },
           background: "grid",
         },
       }),
