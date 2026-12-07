@@ -1055,35 +1055,6 @@ describe("問いの投票シールと付箋移動の排他", () => {
     expect(props.onNoteVote).toHaveBeenCalledOnce();
     expect(props.onNoteVoteRemove).not.toHaveBeenCalled();
   });
-
-  it("スマホ縦では選んだシールを自分が貼った付箋にもう一度タップすると1票外す", () => {
-    mockPhoneWidth();
-    const note = buildNote({
-      dotVotes: {
-        subjective: { ownCount: 0, votedByMe: false },
-        objective: { ownCount: 1, votedByMe: true },
-      },
-    });
-    const { props } = setup({
-      phase: buildPhaseStep(3, 2),
-      notes: [note],
-    });
-    const card = screen.getByTestId("note-card");
-    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
-    fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
-    );
-    const surface = card.querySelector<HTMLElement>(
-      "[data-canvas-note-surface]",
-    );
-    if (!surface) throw new Error("付箋の面がありません");
-    fireEvent.click(surface, { clientX: 150, clientY: 175 });
-    expect(props.onNoteVoteRemove).toHaveBeenCalledExactlyOnceWith(
-      note.id,
-      "objective",
-    );
-    expect(props.onNoteVote).not.toHaveBeenCalled();
-  });
 });
 
 describe("マイ付箋の追加ショートカット", () => {
@@ -7045,5 +7016,125 @@ describe("スマホ縦の上段（ヒントくんと進め方をシートへ）"
     expect(
       screen.queryByRole("dialog", { name: "ヒント" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("スマホ縦の投票（カードをはらう）", () => {
+  function swipe(card: HTMLElement, dx: number, dy: number) {
+    fireEvent.pointerDown(card, {
+      pointerId: 9,
+      button: 0,
+      clientX: 200,
+      clientY: 600,
+    });
+    fireEvent.pointerMove(card, {
+      pointerId: 9,
+      clientX: 200 + dx,
+      clientY: 600 + dy,
+    });
+    fireEvent.pointerUp(card, {
+      pointerId: 9,
+      clientX: 200 + dx,
+      clientY: 600 + dy,
+    });
+  }
+
+  it("候補の付箋をカードで 1 枚ずつ見せ、右へはらうと客観のシールを付箋の下の余白へ貼る", () => {
+    mockPhoneWidth();
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    const notes = [
+      buildNote({ id: "note-1", content: "科目別の匿名質問箱" }),
+      buildNote({ id: "note-2", content: "朝の5分で振り返る" }),
+      buildNote({ id: "note-3", content: "除外した案", excluded: true }),
+    ];
+    const { props } = setup({ phase: buildPhaseStep(4, 3), notes });
+    const deck = screen.getByTestId("vote-swipe-deck");
+    expect(deck).toHaveTextContent("1 / 2 枚目");
+    // 下半分を使っていたシールの置き場は、スマホ縦では出さない。
+    expect(screen.queryByTestId("vote-palette-hud")).not.toBeInTheDocument();
+    swipe(
+      within(deck).getByRole("button", { name: /科目別の匿名質問箱/ }),
+      120,
+      0,
+    );
+    expect(props.onNoteVote).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "objective",
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(deck).toHaveTextContent("朝の5分で振り返る");
+  });
+
+  it("自分が貼ったシールをカードから 1 枚外せる", () => {
+    mockPhoneWidth();
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    const voted = buildNote({ id: "note-1", content: "科目別の匿名質問箱" });
+    const notes = [
+      {
+        ...voted,
+        dotVotes: {
+          ...voted.dotVotes,
+          subjective: { ownCount: 1, votedByMe: true },
+        },
+      },
+    ];
+    const { props } = setup({ phase: buildPhaseStep(4, 3), notes });
+    fireEvent.click(
+      screen.getByRole("button", { name: "「イチオシ！」を 1 枚外す" }),
+    );
+    expect(props.onNoteVoteRemove).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "subjective",
+    );
+  });
+
+  it("貼れなかったときは、カードの中にその知らせを出す", () => {
+    mockPhoneWidth();
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [buildNote({ id: "note-1" })],
+      voteFeedback: {
+        state: "failed",
+        message: "この付箋には投票できません。",
+      },
+    });
+    expect(
+      within(screen.getByTestId("vote-swipe-deck")).getByRole("status"),
+    ).toHaveTextContent("この付箋には投票できません。");
+  });
+
+  it("広い幅でシールを選んだまま幅がスマホ縦になると、選んだシールを外し、付箋のタップで貼らない", () => {
+    window.localStorage.setItem("gesture-hint-seen:vote-swipe", "1");
+    onTestFinished(() => window.localStorage.clear());
+    const note = buildNote({ id: "note-1" });
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [note],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+    );
+    mockPhoneWidth();
+    rerender(<TestBoardView {...props} />);
+    const card = screen.getByTestId("note-card");
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    const surface = card.querySelector<HTMLElement>(
+      "[data-canvas-note-surface]",
+    );
+    if (!surface) throw new Error("付箋の面がありません");
+    fireEvent.click(surface, { clientX: 150, clientY: 175 });
+    expect(props.onNoteVote).not.toHaveBeenCalled();
+  });
+
+  it("広い幅では今まで通りシールの置き場を出し、カードは出さない", () => {
+    const notes = [buildNote({ id: "note-1" })];
+    setup({ phase: buildPhaseStep(4, 3), notes });
+    expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
+    expect(screen.queryByTestId("vote-swipe-deck")).not.toBeInTheDocument();
   });
 });

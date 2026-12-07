@@ -221,19 +221,26 @@ describe.skipIf(!includeMobile).each([
     for (let step = 1; step <= 6; step += 1)
       await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
     const ghost = page.getByTestId("idea-map-card-ghost");
+    // 動かした分を描き終えてから、影の位置を読む。
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
     const ghostBefore = await ghost.boundingBox();
     for (let step = 7; step <= 12; step += 1)
       await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
-    const ghostAfter = await ghost.boundingBox();
-    // 影は指と同じ向き・同じ距離（左右・上下とも 24px）だけ動く。
-    expect((ghostAfter?.x ?? 0) - (ghostBefore?.x ?? 0)).toBeCloseTo(
-      sx * 24,
-      0,
-    );
-    expect((ghostAfter?.y ?? 0) - (ghostBefore?.y ?? 0)).toBeCloseTo(
-      sy * 24,
-      0,
-    );
+    // 影は指と同じ向き・同じ距離（左右・上下とも 24px）だけ動く。描き終えるのを待って読む。
+    await expect
+      .poll(async () => {
+        const after = await ghost.boundingBox();
+        return [
+          Math.round((after?.x ?? 0) - (ghostBefore?.x ?? 0)),
+          Math.round((after?.y ?? 0) - (ghostBefore?.y ?? 0)),
+        ];
+      })
+      .toEqual([sx * 24, sy * 24]);
     await page.screenshot({ path: `${output}/${width}-3-3-card-drag.png` });
     await touch("touchEnd", 0, 0);
 

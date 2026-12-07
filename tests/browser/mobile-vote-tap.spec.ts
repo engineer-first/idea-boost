@@ -11,8 +11,8 @@ import {
 } from "vitest";
 import { includeMobile } from "./viewports";
 
-// スマホ縦の投票（F1）。投票中は付箋を指で押して引いても動かさず、
-// シールを選んで付箋をタップすると貼り、同じ付箋をもう一度タップすると外す。
+// スマホ縦の投票（F1・案 B）。投票中は付箋を指で押して引いても動かさず、
+// 下のカードを右へはらうと、その付箋にシールを貼って次のカードへ進む。
 // 広い幅で付箋を動かせる問いの投票（2-3）で確かめる。DOM テストと重なる部分もあるが、
 // ここでは指の押下からクリックが作られる流れと、パンの抑止との兼ね合いを実ブラウザで見る。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
@@ -98,7 +98,7 @@ describe.skipIf(!includeMobile).each([
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-question-voting&viewMode=story`,
     );
-    await page.getByTestId("vote-palette-hud").waitFor();
+    await page.getByTestId("vote-swipe-deck").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.keyboard.press("Escape");
   });
@@ -133,31 +133,52 @@ describe.skipIf(!includeMobile).each([
     ).toBe(before);
   });
 
-  test("シールを選んで付箋をタップすると貼り、もう一度タップすると外す", async () => {
-    const palette = page.getByRole("button", { name: /「いいね」シール 残り/ });
-    await palette.first().tap();
-    const note = await findNote();
-    expect(note, "押せる付箋").not.toBeNull();
-    if (!note) return;
-    const stickers = ownStickers(note.id);
+  test("下のカードを右へはらうと、その付箋にシールを貼って次のカードへ進む", async () => {
+    const deck = page.getByTestId("vote-swipe-deck");
+    // シールの置き場は出さない。
+    expect(await page.getByTestId("vote-palette-hud").count()).toBe(0);
+    const card = deck.getByTestId("vote-swipe-card");
+    const content = ((await card.textContent()) ?? "").trim();
+    const count = await deck.getByText(/枚目/).textContent();
+    // カードの本文から、盤面の同じ付箋を探す。
+    const noteId = await page.evaluate((text) => {
+      for (const note of document.querySelectorAll<HTMLElement>(
+        "[data-testid='note-card'][data-note-id]",
+      )) {
+        const value =
+          note.querySelector("textarea")?.value ?? note.textContent ?? "";
+        if (value.trim() === text) return note.dataset.noteId ?? null;
+      }
+      return null;
+    }, content);
+    expect(noteId, "カードの付箋").not.toBeNull();
+    if (!noteId) return;
+    const stickers = ownStickers(noteId);
     const start = await stickers.count();
-    const card = await page
-      .locator(`[data-testid='note-card'][data-note-id='${note.id}']`)
-      .boundingBox();
-    if (!card) throw new Error("付箋の位置が取れません");
-    await page.touchscreen.tap(
-      card.x + card.width * 0.25,
-      card.y + card.height * 0.3,
-    );
+    const box = await card.boundingBox();
+    if (!box) throw new Error("カードの位置が取れません");
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x: number,
+      y: number,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+      });
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch("touchStart", from.x, from.y);
+    for (let step = 1; step <= 10; step += 1)
+      await touch("touchMove", from.x + step * 12, from.y);
+    // はらえる所まで動くと、離す前に何が起きるかをカードに出す。
+    await expect
+      .poll(() => deck.getByTestId("vote-swipe-pending").textContent())
+      .toBe("いいね");
+    await page.screenshot({ path: `${output}/${width}-swipe.png` });
+    await touch("touchEnd", 0, 0);
     await expect.poll(() => stickers.count()).toBe(start + 1);
+    expect(await deck.getByText(/枚目/).textContent()).not.toBe(count);
     await page.screenshot({ path: `${output}/${width}-voted.png` });
-    // 貼ったシールから離れた所をタップしても、同じ付箋なら外れる。
-    await page.touchscreen.tap(
-      card.x + card.width * 0.8,
-      card.y + card.height * 0.75,
-    );
-    await expect.poll(() => stickers.count()).toBe(start);
-    // 外した所に貼る見本を残さない。
-    expect(await page.getByTestId("vote-stamp-cursor").count()).toBe(0);
   });
 });

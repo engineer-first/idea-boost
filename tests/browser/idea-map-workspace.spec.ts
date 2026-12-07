@@ -836,14 +836,18 @@ test.each([
   { width: 1280, height: 800 },
   { width: 390, height: 720 },
 ])(
-  "3-4（$width×$height）の全体表示では、マップ面と横軸の行を下の投票パレットと重ねない",
+  "3-4（$width×$height）の全体表示では、マップ面と横軸の行を下の投票の操作と重ねない",
   async (viewport) => {
     const page = await browser.newPage({ viewport });
     try {
       await openVotingMap(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
       await waitForLayoutAnimations(plane);
-      const palette = await readBounds(page, "vote-palette-hud");
+      // スマホ縦は投票パレットの代わりに、はらって投票するカードを出す。
+      const palette = await readBounds(
+        page,
+        viewport.width < 640 ? "vote-swipe-hud" : "vote-palette-hud",
+      );
       const map = await readBounds(page, "idea-value-feasibility-map-plane");
       const axisRow = await readBounds(
         page,
@@ -860,7 +864,7 @@ test.each([
       ] as const) {
         expect(
           box.y + box.height,
-          `${name}は投票パレットより上に収める`,
+          `${name}は下の投票の操作より上に収める`,
         ).toBeLessThanOrEqual(palette.y);
       }
       await page.screenshot({
