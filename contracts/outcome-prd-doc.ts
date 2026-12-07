@@ -16,6 +16,13 @@ export const PRD_DOC_MESSAGE_SYNC = 0;
 export const PRD_DOC_MESSAGE_AWARENESS = 1;
 export const PRD_DOC_MESSAGE_QUERY_AWARENESS = 3;
 
+/**
+ * カーソル（awareness）の状態の `user` に、サーバーが上書きして入れるもの。本人の申告は使わない。
+ * - name: ルームの参加者名
+ * - colorId: ボードの付箋の色 ID（`NoteColor`）。割り当てが無ければ null
+ */
+export type PrdCursorUser = { name: string; colorId: string | null };
+
 /** 1 つのメッセージの上限（バイト）。節の上限を貼り付けても収まる大きさ。 */
 export const PRD_DOC_MESSAGE_MAX = 256 * 1024;
 

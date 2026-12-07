@@ -17,6 +17,7 @@ import {
   PRD_DOC_MESSAGE_MAX,
   PRD_DOC_MESSAGE_QUERY_AWARENESS,
   PRD_DOC_MESSAGE_SYNC,
+  type PrdCursorUser,
   prdDocTextKey,
 } from "../../contracts/outcome-prd-doc";
 import type { CompletedRoomStorage } from "./completed-rooms";
@@ -99,8 +100,8 @@ function awarenessMessage(entries: AwarenessEntry[]): Uint8Array {
   return encoding.toUint8Array(message);
 }
 
-/** カーソルに出す名前は本人の申告でなく、ルームの参加者名にする。 */
-function stampName(state: string, name: string): string | null {
+/** カーソルに出す名前と色は本人の申告でなく、ルームの記録で上書きする。 */
+function stampIdentity(state: string, identity: PrdCursorUser): string | null {
   try {
     const parsed: unknown = JSON.parse(state);
     if (parsed === null) return "null";
@@ -112,7 +113,7 @@ function stampName(state: string, name: string): string | null {
       !Array.isArray(record.user)
         ? (record.user as Record<string, unknown>)
         : {};
-    return JSON.stringify({ ...record, user: { ...user, name } });
+    return JSON.stringify({ ...record, user: { ...user, ...identity } });
   } catch {
     return null;
   }
@@ -141,7 +142,7 @@ export class OutcomePrdDoc {
       "viewer" | "liveViewers"
     >,
     private readonly prd: OutcomePrdStorage,
-    private readonly nameOf: (userId: string) => string,
+    private readonly identityOf: (userId: string) => PrdCursorUser,
   ) {}
 
   private get sql(): SqlStorage {
@@ -365,14 +366,14 @@ export class OutcomePrdDoc {
     attachment: PrdSocketAttachment,
     update: Uint8Array,
   ): void {
-    const name = this.nameOf(attachment.userId);
+    const identity = this.identityOf(attachment.userId);
     const accepted: AwarenessEntry[] = [];
     const clients = new Set(attachment.clients);
     for (const entry of readAwareness(update)) {
       // 他の接続が出したカーソルは動かせない。
       const current = this.awareness.get(entry.clientId);
       if (current && current.owner !== ws) continue;
-      const state = stampName(entry.state, name);
+      const state = stampIdentity(entry.state, identity);
       if (state === null) continue;
       if (state === "null") {
         this.awareness.delete(entry.clientId);

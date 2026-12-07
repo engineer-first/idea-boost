@@ -15,6 +15,7 @@ import type {
   PrdResponse,
   PrdUpdate,
 } from "../../contracts/outcome-prd";
+import type { PrdCursorUser } from "../../contracts/outcome-prd-doc";
 import type {
   ReflectionRequest,
   ReflectionResponse,
@@ -336,7 +337,7 @@ export class RoomDO extends DurableObject {
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.prd = new OutcomePrdStorage(ctx, this.completed);
     this.prdDoc = new OutcomePrdDoc(ctx, this.completed, this.prd, (userId) =>
-      this.memberName(userId),
+      this.cursorIdentity(userId),
     );
     this.graph = new OutcomeGraphStorage(ctx, this.completed);
     this.reflection = new OutcomeReflectionStorage(
@@ -1474,8 +1475,8 @@ export class RoomDO extends DurableObject {
       .filter((socket) => !this.isPrdSocket(socket));
   }
 
-  /** PRD のカーソルに出す名前。ルームの参加者名で、抜けた人は表示名の記録から引く。 */
-  private memberName(userId: string): string {
+  /** PRD のカーソルに出す名前と色。ルームの参加者名と付箋の色で、抜けた人は表示名の記録から引く。 */
+  private cursorIdentity(userId: string): PrdCursorUser {
     const row =
       this.sql
         .exec<{ name: string }>(
@@ -1489,7 +1490,13 @@ export class RoomDO extends DurableObject {
           userId,
         )
         .toArray()[0];
-    return row?.name ?? "";
+    const color = this.sql
+      .exec<{ color: string }>(
+        "SELECT color FROM member_color_assignments WHERE user_id=?",
+        userId,
+      )
+      .toArray()[0];
+    return { name: row?.name ?? "", colorId: color?.color ?? null };
   }
 
   override async fetch(request: Request): Promise<Response> {

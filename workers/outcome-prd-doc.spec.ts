@@ -334,14 +334,26 @@ describe("成果の PRD の同時編集", () => {
     peer.close();
   });
 
-  it("相手のカーソルが届き、名前はサーバーが決めた参加者の名前になる", async () => {
+  it("相手のカーソルが届き、名前と色はサーバーが決めた参加者の名前と付箋の色になる", async () => {
     const room = await complete();
     const a = await connect(room.roomId, host);
     const b = await connect(room.roomId, guest);
-    a.sendAwareness({ user: { name: "なりすまし", color: "#123456" } });
+    a.sendAwareness({ user: { name: "なりすまし", colorId: "偽の色" } });
     await b.until(() => b.others.has(a.doc.clientID));
+    const hostColor = await runInRoomDO(
+      room.roomId,
+      (_instance, state) =>
+        state.storage.sql
+          .exec<{ color: string }>(
+            "SELECT color FROM member_color_assignments WHERE user_id=?",
+            host.sub,
+          )
+          .toArray()[0]?.color,
+    );
+    expect(hostColor).toBeTruthy();
+    // 名前と色（ボードの付箋と同じ色）はサーバーが決め、本人の申告は使わない。
     expect(b.others.get(a.doc.clientID)).toMatchObject({
-      user: { name: "Host", color: "#123456" },
+      user: { name: "Host", colorId: hostColor },
     });
     // 抜けた人のカーソルは消える。
     a.close();
