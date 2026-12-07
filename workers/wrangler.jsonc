@@ -42,6 +42,12 @@
       "database_id": "8e57430c-fd84-4b6d-b9b3-62b4c74ee6dd",
       "migrations_dir": "migrations"
     }
+  ],
+  // 参加者が自分の AI（Claude のカスタムコネクタ）からつなぐ OAuth のクライアント・許可・トークンの保存先。
+  // つなぐ URL の MCP_RESOURCE は本番だけ `wrangler secret put MCP_RESOURCE` で入れる（ここに書くと
+  // ローカル開発でも本番の URL を案内する）。どちらかが無い環境では /api/mcp と OAuth の入口は 404。
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "459a426c184544c7aa4b83efb48a937d" }
   ]
   // SESSION_SECRET は vars に置かない（vars は secret put で上書きしない限り
   // 本番へ適用され、秘密の平文コミットは事故になる）。

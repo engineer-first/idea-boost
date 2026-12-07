@@ -15,3 +15,19 @@ it.each(["workers/wrangler.jsonc", "wrangler.jsonc"])(
     expect(config.account_id).toBe("b50fc9e60dea7830912d07e616822266");
   },
 );
+
+it("本番の api-worker は、自分の AI からつなぐ OAuth の保存先 OAUTH_KV を持ち、つなぐ URL は設定に書かない", () => {
+  const config = unstable_readConfig({
+    config: fileURLToPath(
+      new URL("../workers/wrangler.jsonc", import.meta.url),
+    ),
+  });
+  expect(config.kv_namespaces).toEqual([
+    expect.objectContaining({
+      binding: "OAUTH_KV",
+      id: "459a426c184544c7aa4b83efb48a937d",
+    }),
+  ]);
+  // MCP_RESOURCE は本番だけ secret で入れる。設定に書くとローカルの開発でも本番の URL を案内してしまう。
+  expect(config.vars).not.toHaveProperty("MCP_RESOURCE");
+});

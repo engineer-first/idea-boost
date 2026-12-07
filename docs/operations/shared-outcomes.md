@@ -106,9 +106,10 @@
 - つなげるのは、Google でログインした、許可された組織の、退会していない人だけ。許可の画面は Idea Boost のログインを使い、つなぐ AI の名前（自己申告）と送り先のホストを出す。ゲストには許可させない。
 - 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）と、グラフのカード用の `list_waiting_cards`（自分が置き、回答を待つ指示のカード）・`get_card_context`（カードの指示と経路）・`submit_card_answer`（回答を 1 度だけ入れる）。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。
 - アクセストークンは 1 時間、リフレッシュトークンは 30 日使わなければ切れる。呼び出しのたびに D1 の今のアカウントを確かめ、退会した・許可ドメインから外れたアカウントのトークンは 401 にする。退会したときは、その人がつないだ許可も `OAUTH_KV` から消す。
-- 本番で使うには、api-worker（`workers/wrangler.jsonc`）に次の 2 つが要る。どちらかが無い環境では、入口はすべて 404 で、成果画面にも案内を出さない。
-  - KV の binding `OAUTH_KV`（OAuth のクライアント・許可・トークンの保存先）
-  - var の `MCP_RESOURCE`（例: `https://ideaboost.dev/api/mcp`。成果画面の「つなぐ URL」にもなる）
+- 使うには、api-worker に次の 2 つが要る。どちらかが無い環境では、入口はすべて 404 で、成果画面にも案内を出さない。
+  - KV の binding `OAUTH_KV`（OAuth のクライアント・許可・トークンの保存先）。本番は `workers/wrangler.jsonc` の KV namespace `idea-flow-oauth`。
+  - `MCP_RESOURCE`（`https://ideaboost.dev/api/mcp`。成果画面の「つなぐ URL」にもなる）。本番だけ `wrangler secret put MCP_RESOURCE --name idea-flow-api` で入れ、設定ファイルには書かない（ローカル開発で本番の URL を案内しないため）。ローカルで試すときは `.dev.vars` に書く。
+  - 止めるときは `wrangler secret delete MCP_RESOURCE --name idea-flow-api` で、入口はすべて 404 に戻る。
 
 ## PRD を組み立てるグラフの保存と期限
 
