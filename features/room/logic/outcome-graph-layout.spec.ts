@@ -4,6 +4,8 @@ import {
   emptyGraphResponseFixture,
   graphResponseFixture,
   GRAPH_FIXTURE_IDS as ids,
+  MOCKUP_FIXTURE_IDS,
+  mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
 import {
   canContinueFrom,
@@ -42,6 +44,11 @@ describe("続きを書けるカード", () => {
     expect(canContinueFrom(ids.pain, byId)).toBe(true);
     expect(canContinueFrom(ids.merge, byId)).toBe(false);
     expect(canContinueFrom("unknown", byId)).toBe(false);
+  });
+  it("取り込んだモックアップの画面（回答を持たない文脈）の先にも書ける", () => {
+    const { cards } = mockupGraphResponseFixture();
+    const byId = new Map(cards.map((card) => [card.id, card]));
+    expect(canContinueFrom(MOCKUP_FIXTURE_IDS.home, byId)).toBe(true);
   });
 });
 

@@ -103,6 +103,8 @@ it("画像を入れると、縮小してから画面として送る", async () =
     summary: "",
     image: "data:image/jpeg;base64,AAAA",
   });
+  // キャンバスでは、ほかの子と同じく決めた内容の右に置く（線が根の右から出る）。
+  expect(bodyOf(fetch.mock.calls[1]).x).toBeGreaterThan(0);
 });
 
 it("読めない zip は、分かる言葉で知らせて何も送らない", async () => {
