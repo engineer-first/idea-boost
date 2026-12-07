@@ -13,6 +13,7 @@ export type FlowStepTrackProps = {
   // stack は常にフェーズごとに行を分ける。
   layout?: "row" | "stack";
   className?: string;
+  "data-testid"?: string;
 };
 
 // 流れの絵。ステップの種類ごとに同じアイコンと色で並べ、フェーズは間の矢印と余白で分ける。
@@ -22,10 +23,15 @@ export function FlowStepTrack({
   phaseNames,
   layout = "row",
   className,
+  "data-testid": testId,
 }: FlowStepTrackProps) {
   const steps = listFlowSteps(skippedSteps);
   return (
-    <div aria-hidden className={cn(styles.frame, className)}>
+    <div
+      aria-hidden
+      className={cn(styles.frame, className)}
+      data-testid={testId}
+    >
       <div className={styles.track} data-layout={layout}>
         {PHASE_NUMBERS.map((phase) => (
           <div key={phase} className={styles.phaseGroup}>

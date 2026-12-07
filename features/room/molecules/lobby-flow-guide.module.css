@@ -109,6 +109,10 @@
   padding: 0;
   list-style: none;
 }
+/* 全体の流れの 1 行の絵。下の一覧と同じ種類の色で、フェーズは矢印と余白で分ける。 */
+.track {
+  padding-bottom: 4px;
+}
 .phases {
   display: flex;
   flex-direction: column;
