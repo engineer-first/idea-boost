@@ -49,12 +49,13 @@ async function complete(
   prepare?: Parameters<typeof runInRoomDO>[1],
   participant: TestUser = guest,
   creator: TestUser = host,
+  decidedPhases: readonly number[] = [1, 2, 3],
 ) {
   const room = await createRoomAs(creator);
   await joinRoomAs(participant, room.inviteCode);
   await runInRoomDO(room.roomId, async (instance, state) => {
     await instance.setPhase({ kind: "step", phase: 3, step: 5 }, creator.sub);
-    for (const phase of [1, 2, 3])
+    for (const phase of decidedPhases)
       state.storage.sql.exec(
         "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(?,?,?,?,?)",
         phase,
@@ -614,6 +615,34 @@ it("削除失敗中も期限拒否を保ち、再試行で属性・本文・索�
   room.socket.close();
 });
 
+it("フリーボードの部屋は、決めたアイデア 1 件だけで完了でき、本人はその 1 件と、通った決定の場面だけを取得する", async () => {
+  const room = await complete(
+    (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+    },
+    guest,
+    host,
+    [3],
+  );
+  const response = await request(`completed-rooms/${room.roomId}`);
+  expect(response.status).toBe(200);
+  const result = (await response.json()) as {
+    idea: string;
+    decisions: { phase: number; content: string }[];
+    scenes: unknown[];
+  };
+  expect(result.idea).toBe("決定3");
+  expect(result.decisions).toEqual([
+    expect.objectContaining({ phase: 3, content: "決定3" }),
+  ]);
+  // 整理・課題・問い・2軸の場面は通っていないので、「記録の導入前」として出さない。
+  expect(result.scenes).toEqual([
+    expect.objectContaining({ kind: "idea-decision" }),
+  ]);
+  room.socket.close();
+});
 it("確定した3件が揃わない破損状態では完了成功を返さない", async () => {
   const room = await createRoomAs(host);
   await runInRoomDO(room.roomId, async (instance, state) => {

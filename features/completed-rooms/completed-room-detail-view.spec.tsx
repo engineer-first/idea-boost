@@ -166,3 +166,40 @@ it("英語表示では、成果をコピーした文の次の一歩も英語の�
     "What to try next\n- On Tue, Dec 8, Sam will ask five classmates (In progress)\n- Kim will draft the notice (Dropped)\n",
   );
 });
+
+it("決めたアイデアだけの部屋（フリーボード）は、課題と問いの欄を空で出さず、コピーする文にも入れない", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(
+    <CompletedRoomDetailView
+      {...props({
+        room: completedRoomFixture({
+          idea: "駅前で朝市を開く",
+          decisions: [
+            { phase: 3, noteId: "idea", content: "駅前で朝市を開く" },
+          ],
+          scenes: [
+            {
+              kind: "idea-decision",
+              recordedAt: 1790683000000,
+              status: "pending",
+            },
+          ],
+        }),
+      })}
+    />,
+  );
+  expect(screen.getAllByText("駅前で朝市を開く").length).toBeGreaterThan(0);
+  expect(screen.queryByText("決定した課題")).not.toBeInTheDocument();
+  expect(screen.queryByText("決定した問い")).not.toBeInTheDocument();
+  expect(screen.queryByText("課題・問いを見返す")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "成果をコピー" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalled());
+  const text = writeText.mock.calls[0][0] as string;
+  expect(text).toContain("3. 採用したアイデア\n駅前で朝市を開く");
+  expect(text).not.toContain("決定した課題");
+  expect(text).not.toContain("決定した問い");
+});

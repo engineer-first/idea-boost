@@ -245,3 +245,16 @@ export const WithAccountLinkSlot: Story = {
     ),
   },
 };
+// フリーボードから進んで決めた部屋。課題・問いは決めていないので、決めたアイデアだけで組み立てる。
+export const IdeaOnly: Story = {
+  args: {
+    room: completedRoomFixture({
+      idea: "駅前で朝市を開く",
+      decisions: [{ phase: 3, noteId: "idea", content: "駅前で朝市を開く" }],
+      scenes: [
+        { kind: "idea-decision", recordedAt: 1790683000000, status: "saved" },
+      ],
+    }),
+    selected: "idea-decision",
+  },
+};

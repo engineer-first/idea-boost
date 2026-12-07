@@ -1320,10 +1320,15 @@ export function RoomBoardView({
     decision?.phase === 3
       ? (notes.find((note) => note.id === decision.noteId)?.content ?? null)
       : null;
+  // フリーボードから進んだ部屋は課題・問いを決めていないので、決めたアイデアだけで成果を組み立てる。
   const outcome =
-    hmwDecidedIssue !== null && decidedHmw !== null && outcomeIdea !== null
-      ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-      : null;
+    outcomeIdea === null
+      ? null
+      : freeBoardRoom
+        ? { issue: null, hmw: null, idea: outcomeIdea }
+        : hmwDecidedIssue !== null && decidedHmw !== null
+          ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
+          : null;
   const decisionContent =
     decision === null
       ? null

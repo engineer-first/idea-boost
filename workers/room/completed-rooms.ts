@@ -5,6 +5,7 @@ import type {
   CompletedSceneKind,
 } from "../../contracts/completed-rooms";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
+import { getBoardMode } from "./board-mode-store";
 import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
@@ -66,34 +67,41 @@ export function fixCompletion(
   now: number,
 ): void {
   if (readCompletion(sql)) return;
+  // 通った決定のステップの分だけ決定が要る。流れに沿った部屋は決定を外せないので 3 件、
+  // フリーボードから進んだ部屋は 3-5 の決めたアイデアだけ。
+  const freeBoard = getBoardMode(sql) === "free";
+  const requiredPhases = freeBoard ? [3] : [1, 2, 3];
   if (
-    ![1, 2, 3].every((phase) =>
+    !requiredPhases.every((phase) =>
       snapshot.decisions.some((d) => d.phase === phase),
     )
   )
-    throw new Error("確定した3件が揃っていません。");
+    throw new Error("確定した決定が揃っていません。");
   const outcome = readOutcomeState(sql);
   if (!outcome || outcome.disbanded)
     throw new Error("完了記録の保存先がありません。");
-  const scenes: FixedScene[] = sceneTransitions.map((t) => {
-    const row = sql
-      .exec<{ id: string; exited_at: number; save_status: string }>(
-        `SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=? AND json_extract(phase_json,'$.step')=? AND action=? AND (? IS NULL OR (json_extract(next_phase_json,'$.phase')=? AND json_extract(next_phase_json,'$.step')=?)) ORDER BY sequence DESC LIMIT 1`,
-        t.phase,
-        t.step,
-        t.nextPhase === null ? "complete" : "next",
-        t.nextPhase,
-        t.nextPhase,
-        t.nextStep,
-      )
-      .toArray()[0];
-    return {
-      kind: t.kind,
-      recordId: row?.id ?? null,
-      recordedAt: row?.exited_at ?? null,
-      missing: row?.save_status === "missing",
-    };
-  });
+  // フリーボードから進んだ部屋は、整理・課題・問い・2軸を通らないので、アイデアの決定の場面だけを残す。
+  const scenes: FixedScene[] = sceneTransitions
+    .filter((t) => !freeBoard || t.kind === "idea-decision")
+    .map((t) => {
+      const row = sql
+        .exec<{ id: string; exited_at: number; save_status: string }>(
+          `SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=? AND json_extract(phase_json,'$.step')=? AND action=? AND (? IS NULL OR (json_extract(next_phase_json,'$.phase')=? AND json_extract(next_phase_json,'$.step')=?)) ORDER BY sequence DESC LIMIT 1`,
+          t.phase,
+          t.step,
+          t.nextPhase === null ? "complete" : "next",
+          t.nextPhase,
+          t.nextPhase,
+          t.nextStep,
+        )
+        .toArray()[0];
+      return {
+        kind: t.kind,
+        recordId: row?.id ?? null,
+        recordedAt: row?.exited_at ?? null,
+        missing: row?.save_status === "missing",
+      };
+    });
   const viewers = sql
     .exec<{ user_id: string }>(
       "SELECT user_id FROM members UNION SELECT user_id FROM retained_outcome_participants ORDER BY user_id",

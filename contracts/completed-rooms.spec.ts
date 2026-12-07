@@ -1,6 +1,7 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CompletedRoomDeletedSchema,
+  CompletedRoomSchema,
   LeaveRoomRequestSchema,
 } from "./completed-rooms";
 
@@ -37,4 +38,33 @@ it("管理者が消した成果の応答は、理由と消した日時だけを�
     CompletedRoomDeletedSchema.safeParse({ ...deleted, requestedBy: "x" })
       .success,
   ).toBe(false);
+});
+
+describe("完了した部屋の決定", () => {
+  const room = (phases: number[], sceneCount = 5) => ({
+    roomId: "11111111-1111-4111-8111-111111111111",
+    idea: "朝市",
+    completedAt: 1,
+    expiresAt: 2,
+    decisions: phases.map((phase) => ({
+      phase,
+      noteId: `n${phase}`,
+      content: `決定${phase}`,
+    })),
+    scenes: Array.from({ length: sceneCount }, () => ({
+      kind: "idea-decision",
+      recordedAt: null,
+      status: "before-recording",
+    })),
+  });
+  it("フリーボードのように、決めたアイデアだけの完了も受け付ける", () => {
+    expect(CompletedRoomSchema.safeParse(room([3], 1)).success).toBe(true);
+    expect(CompletedRoomSchema.safeParse(room([1, 2, 3])).success).toBe(true);
+  });
+  it("決定が無い・アイデアが無い・同じフェーズが重なる完了は受け付けない", () => {
+    expect(CompletedRoomSchema.safeParse(room([])).success).toBe(false);
+    expect(CompletedRoomSchema.safeParse(room([1, 2])).success).toBe(false);
+    expect(CompletedRoomSchema.safeParse(room([3, 3])).success).toBe(false);
+    expect(CompletedRoomSchema.safeParse(room([3], 0)).success).toBe(false);
+  });
 });

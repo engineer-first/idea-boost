@@ -27,17 +27,21 @@ export const CompletedRoomSummarySchema = z.object({
   expiresAt: z.number(),
 });
 export const CompletedRoomSchema = CompletedRoomSummarySchema.extend({
+  // 決めたアイデア（3）は必ずある。課題（1）・問い（2）は流れに沿って決めた部屋だけにある
+  // （フリーボードから進んだ部屋は決めたアイデアだけ）。
   decisions: z
     .array(CompletedDecisionSchema)
-    .length(3)
+    .min(1)
+    .max(3)
     .refine(
       (decisions) =>
-        [1, 2, 3].every((phase) =>
-          decisions.some((decision) => decision.phase === phase),
-        ),
-      "3フェーズの確定内容が必要です。",
+        decisions.some((decision) => decision.phase === 3) &&
+        new Set(decisions.map((decision) => decision.phase)).size ===
+          decisions.length,
+      "決めたアイデアと、重ならないフェーズの確定内容が必要です。",
     ),
-  scenes: z.array(CompletedSceneSchema).length(5),
+  // 部屋が通った場面だけ（流れに沿った部屋は 5 つ、フリーボードから進んだ部屋はアイデアの決定だけ）。
+  scenes: z.array(CompletedSceneSchema).min(1).max(5),
 });
 export const CompletedRoomsResponseSchema = z.object({
   rooms: z.array(CompletedRoomSummarySchema),

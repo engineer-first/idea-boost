@@ -15,6 +15,16 @@ describe("formatOutcomeText", () => {
     expect(result).not.toContain("決定日時");
   });
 
+  it("決めていない課題・問い（フリーボードから決めた部屋）は、見出しごと出さない", () => {
+    const result = formatOutcomeText(
+      { issue: null, hmw: null, idea: "採用案" },
+      new Date("2026-10-01T03:00:00+09:00"),
+    );
+    expect(result).not.toContain("決定した課題");
+    expect(result).not.toContain("決定した問い");
+    expect(result).toContain("3. 採用したアイデア\n採用案");
+  });
+
   it("次の一歩が無いときは、次に試すことを空の追記欄のまま出す", () => {
     const outcome = { issue: "課題", hmw: "問い", idea: "採用案" };
     const exportedAt = new Date("2026-10-01T03:00:00+09:00");

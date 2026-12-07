@@ -122,8 +122,8 @@ export function CompletedRoomDetailView({
       </main>
     );
   const outcome = {
-    issue: room.decisions.find((d) => d.phase === 1)?.content ?? "",
-    hmw: room.decisions.find((d) => d.phase === 2)?.content ?? "",
+    issue: room.decisions.find((d) => d.phase === 1)?.content ?? null,
+    hmw: room.decisions.find((d) => d.phase === 2)?.content ?? null,
     idea: room.decisions.find((d) => d.phase === 3)?.content ?? "",
   };
   return (
