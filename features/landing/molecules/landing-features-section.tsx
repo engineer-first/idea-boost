@@ -20,7 +20,7 @@ export function LandingFeaturesSection({
       aria-labelledby="landing-features"
     >
       <h2 id="landing-features" className={landingHeadingClass}>
-        <span className={styles.marker}>{copy.features.heading}</span>
+        {copy.features.heading}
       </h2>
       <div className={styles.featureGrid}>
         {copy.features.items.map((item, index) => {

@@ -21,7 +21,7 @@ export function LandingBackgroundSection({
       aria-labelledby="landing-background"
     >
       <h2 id="landing-background" className={landingHeadingClass}>
-        <span className={styles.marker}>{background.heading}</span>
+        {background.heading}
       </h2>
       <p className="mt-6 max-w-3xl text-base leading-8 sm:text-lg text-[var(--lp-body)]">
         {background.description}
