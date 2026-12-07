@@ -312,10 +312,13 @@ export class OutcomeGraphStorage {
       .map((row) => this.card(row, userId));
   }
   /**
-   * AI に渡す文脈。根（決めた内容）と、選んだカードの祖先を置いた順に 1 回ずつ並べる。
+   * AI に渡す文脈。選んだカードの祖先を置いた順に 1 回ずつ並べる（根の決めた内容は RoomDO が足す）。
    * 上限を超えたら古い祖先から外す。閲覧者でなければ null、カードが無ければ undefined。
    */
-  context(userId: string, cardId: string): GraphCardContext | null | undefined {
+  context(
+    userId: string,
+    cardId: string,
+  ): Omit<GraphCardContext, "outcome"> | null | undefined {
     const viewer = this.completed.viewer(userId);
     if (!viewer) return null;
     const rows = this.rows();
@@ -349,7 +352,6 @@ export class OutcomeGraphStorage {
       omitted += 1;
     }
     return {
-      outcome: source(viewer),
       path: steps.slice(omitted),
       omitted,
       card: {

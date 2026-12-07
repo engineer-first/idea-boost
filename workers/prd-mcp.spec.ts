@@ -410,6 +410,77 @@ describe("自分の AI からつなぐ MCP", () => {
     }
   });
 
+  it("フリーボードの成果は、決めていない課題・問いを AI に渡さず、決めたアイデアと板の付箋を渡す", async () => {
+    const room = await createRoomAs(host);
+    await joinRoomAs(guest, room.inviteCode);
+    const ideaId = crypto.randomUUID();
+    await runInRoomDO(room.roomId, async (instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+      await instance.setPhase({ kind: "step", phase: 3, step: 5 }, host.sub);
+      const note = (id: string, content: string, excluded: number) =>
+        sql.exec(
+          "INSERT INTO notes(id,author_id,content,x,y,created_at,updated_at,visibility,phase,excluded) VALUES(?,?,?,10,20,'2026-12-07','2026-12-07','shared',3,?)",
+          id,
+          host.sub,
+          content,
+          excluded,
+        );
+      note(ideaId, "駅前で朝市を開く", 0);
+      note(crypto.randomUUID(), "空き店舗を勉強部屋に", 0);
+      note(crypto.randomUUID(), "外した案", 1);
+      note(crypto.randomUUID(), "   ", 0);
+      sql.exec(
+        "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(3,?,'駅前で朝市を開く',?,?)",
+        ideaId,
+        host.sub,
+        new Date().toISOString(),
+      );
+    });
+    await endTimerForTest(room.roomId);
+    const socket = await connectRoomAs(host, room.roomId);
+    await socket.next();
+    socket.ws.send(JSON.stringify({ type: "outcome:publish" }));
+    expect(await socket.next()).toMatchObject({ type: "outcome:published" });
+    await runInRoomDO(room.roomId, (instance) => instance.alarm());
+    try {
+      const expected = {
+        idea: "駅前で朝市を開く",
+        boardNotes: ["空き店舗を勉強部屋に"],
+      };
+      const token = await connect(host);
+      const prd = await tool(token, "get_prd_context", { roomId: room.roomId });
+      expect(prd.structuredContent?.outcome).toEqual(expected);
+      const cookie = await sessionCookieFor(host);
+      const placed = (await (
+        await call(`/api/completed-rooms/${room.roomId}/graph`, {
+          method: "POST",
+          headers: { Cookie: cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "create",
+            kind: "prompt",
+            parents: [GRAPH_ROOT_ID],
+            instruction: "誰の困りごとかを 3 行で",
+            x: 0,
+            y: 0,
+          }),
+        })
+      ).json()) as GraphResponse;
+      const card = await tool(token, "get_card_context", {
+        roomId: room.roomId,
+        cardId: placed.cards[0]?.id,
+      });
+      expect(card.structuredContent?.outcome).toEqual(expected);
+      // AI が読む本文にも、空の課題・問いの項目を入れない。
+      for (const result of [prd, card])
+        expect(result.content[0]?.text).not.toMatch(/"issue"|"question"/);
+    } finally {
+      socket.close();
+    }
+  });
+
   it("グラフで実行を待つカードの経路を読み、回答を 1 度だけ入れる", async () => {
     const room = await complete();
     try {

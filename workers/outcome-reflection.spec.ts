@@ -539,6 +539,52 @@ describe("ユーザーニーズ調査の準備", () => {
       );
     });
   });
+  it("フリーボードから決めた成果は、決めたアイデアと決めたときの板の付箋から組み立てる", async () => {
+    const room = await createRoomAs(user);
+    await runInRoomDO(room.roomId, async (_instance, state) => {
+      const generate = generator();
+      const store = {
+        get: async () =>
+          completedRoomFixture({
+            expiresAt: Date.now() + 60000,
+            idea: "駅前で朝市を開く",
+            decisions: [
+              { phase: 3, noteId: "idea", content: "駅前で朝市を開く" },
+            ],
+            scenes: [
+              { kind: "idea-decision", recordedAt: 123, status: "saved" },
+            ],
+          }),
+        board: vi.fn(async (_userId, kind) => {
+          const board = completedSceneBoardFixture(kind);
+          return {
+            scene: { kind, recordedAt: 123, status: "saved" as const },
+            board: {
+              ...board,
+              notes: board.notes.map((note, index) => ({
+                ...note,
+                id: index === 0 ? "idea" : note.id,
+              })),
+            },
+          };
+        }),
+      };
+      const storage = new OutcomeReflectionStorage(state, store, generate);
+      await storage.readOrGenerate(user.sub, research());
+      const input = JSON.parse(generate.mock.calls[0][1]);
+      expect(
+        input.sources.map((source: { id: string; label: string }) => [
+          source.id,
+          source.label,
+        ]),
+      ).toEqual([
+        ["decision-3", "採用したアイデア"],
+        ["idea-decision:other", "アイデアの共有付箋"],
+      ]);
+      expect(JSON.stringify(input)).not.toMatch(/確定した課題|確定した問い/);
+    });
+  });
+
   it("制作依頼文に選んだ制作物・補足・調査手順・観察・整理を引き継ぐ", async () => {
     const room = await createRoomAs(user);
     await runInRoomDO(room.roomId, async (_instance, state) => {

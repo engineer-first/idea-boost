@@ -176,6 +176,7 @@ const SOURCE_LABELS = {
   "problem-grouping": { ja: "課題の共有付箋", en: "Shared challenge notes" },
   "question-decision": { ja: "問いの共有付箋", en: "Shared question notes" },
   "idea-mapping": { ja: "アイデアの共有付箋", en: "Shared idea notes" },
+  "idea-decision": { ja: "アイデアの共有付箋", en: "Shared idea notes" },
 } as const;
 function labelSources(
   sources: ReflectionSource[],
@@ -244,11 +245,11 @@ export class OutcomeReflectionStorage {
     const decidedIds = new Set(
       room.decisions.map((decision) => decision.noteId),
     );
-    for (const kind of [
-      "problem-grouping",
-      "question-decision",
-      "idea-mapping",
-    ] as const) {
+    // フリーボードから決めた部屋は整理・問い・2 軸を通らないので、決めたときの板の付箋を読む。
+    const kinds = room.scenes.some((scene) => scene.kind === "idea-mapping")
+      ? (["problem-grouping", "question-decision", "idea-mapping"] as const)
+      : (["idea-decision"] as const);
+    for (const kind of kinds) {
       if (
         !room.scenes.some(
           (scene) => scene.kind === kind && scene.status === "saved",

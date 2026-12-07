@@ -4,6 +4,7 @@ import type {
   CompletedScene,
   CompletedSceneKind,
 } from "../../contracts/completed-rooms";
+import type { AiOutcome } from "../../contracts/outcome-prd";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
 import { getBoardMode } from "./board-mode-store";
 import { getIdeaMapSettings } from "./idea-map-settings";
@@ -231,6 +232,40 @@ export class CompletedRoomStorage {
       idea: decisions.find((d) => d.phase === 3)?.content ?? "",
       decisions,
       scenes,
+    };
+  }
+  /**
+   * 本人がつないだ AI に渡す、決めた内容。決めていない課題・問いは項目ごと入れず、
+   * フリーボードから決めた部屋は、決めたときの板の付箋（外したもの・空・決めた案を除く）を添える。
+   */
+  async aiOutcome(userId: string): Promise<AiOutcome | null> {
+    const room = await this.get(userId);
+    if (!room) return null;
+    const decided = (phase: number) => {
+      const content = room.decisions
+        .find((decision) => decision.phase === phase)
+        ?.content.trim();
+      return content ? content : undefined;
+    };
+    const issue = decided(1);
+    const question = decided(2);
+    const outcome: AiOutcome = {
+      ...(issue ? { issue } : {}),
+      ...(question ? { question } : {}),
+      idea: room.idea,
+    };
+    if (getBoardMode(this.sql) !== "free") return outcome;
+    const decidedIds = new Set(room.decisions.map((d) => d.noteId));
+    const scene = await this.board(userId, "idea-decision");
+    if (!this.authorized(userId)) return null;
+    return {
+      ...outcome,
+      boardNotes: (scene?.board?.notes ?? [])
+        .filter(
+          (note) =>
+            !note.excluded && note.content.trim() && !decidedIds.has(note.id),
+        )
+        .map((note) => note.content.trim()),
     };
   }
   async board(

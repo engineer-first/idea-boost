@@ -11,6 +11,7 @@ import type {
   GraphResponse,
 } from "../../contracts/outcome-graph";
 import type {
+  AiOutcome,
   PrdAuthor,
   PrdResponse,
   PrdUpdate,
@@ -1438,7 +1439,15 @@ export class RoomDO extends DurableObject {
     userId: string,
     cardId: string,
   ): Promise<GraphCardContext | null> {
-    return this.graph.context(userId, cardId) ?? null;
+    const context = this.graph.context(userId, cardId);
+    if (!context) return null;
+    const outcome = await this.completed.aiOutcome(userId);
+    return outcome ? { ...context, outcome } : null;
+  }
+
+  /** 本人がつないだ AI に渡す、決めた内容（決めていない項目は入れない）。閲覧者でなければ null。 */
+  async getOutcomeForAi(userId: string): Promise<AiOutcome | null> {
+    return this.completed.aiOutcome(userId);
   }
 
   async listWaitingGraphCards(userId: string): Promise<GraphCard[] | null> {

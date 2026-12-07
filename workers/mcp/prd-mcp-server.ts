@@ -75,7 +75,7 @@ const TOOLS = [
     name: "get_prd_context",
     title: "成果と PRD の下書きを読む",
     description:
-      "完了ルームで決めた課題・問い・アイデアと、PRD の下書きの各節（本文・revision・書き手）を返します。",
+      "完了ルームで決めた内容（outcome）と、PRD の下書きの各節（本文・revision・書き手）を返します。outcome は決めた項目だけを持ち（課題 issue・問い question は決めた部屋だけ。アイデア idea は必ずある）、フリーボードから決めた部屋は、決めたときの板の付箋 boardNotes を添えます。",
     schema: GetPrdContextInputSchema,
     annotations: { readOnlyHint: true },
   },
@@ -99,7 +99,7 @@ const TOOLS = [
     name: "get_card_context",
     title: "カードの経路を読む",
     description:
-      "カードの指示と、AI に渡す文脈（決めた課題・問い・アイデアと、根からそのカードまでの祖先の指示と回答。モックアップの画面は名前・要約・良かったところ）を返します。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
+      "カードの指示と、AI に渡す文脈（決めた内容 outcome と、根からそのカードまでの祖先の指示と回答。モックアップの画面は名前・要約・良かったところ）を返します。outcome は get_prd_context と同じ形で、決めていない項目は入りません。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
     schema: GetCardContextInputSchema,
     annotations: { readOnlyHint: true },
   },
@@ -141,10 +141,11 @@ async function runTool(
       if (!parsed.success) return fail("入力が不正です。");
       const stub = await readableStub(env, parsed.data.roomId);
       const prd = stub ? await stub.getOutcomePrd(userId) : null;
-      if (!prd) return fail(NOT_FOUND);
+      const outcome = stub ? await stub.getOutcomeForAi(userId) : null;
+      if (!prd || !outcome) return fail(NOT_FOUND);
       return ok({
         roomId: parsed.data.roomId,
-        outcome: prd.source,
+        outcome,
         expiresAt: prd.expiresAt,
         sections: prd.sections.map(({ key, body, revision, author }) => ({
           key,
