@@ -92,9 +92,6 @@ it.each(widths(390, 1280))(
         });
       }
 
-      // スマホ縦（640px 未満）の盤面は、投票パレットの代わりにはらって投票するカードを出す
-      // （mobile-vote-tap で確かめる）。盤面に置いたパレットはパレットが出る幅だけで見る。
-      if (width < 640) return;
       for (const state of states.slice(0, 5)) {
         await page.goto(
           `${origin}/iframe.html?id=room-roomboardvotefeedback--${state.story}&viewMode=story`,

@@ -1958,19 +1958,6 @@
     "later": "Later",
     "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."
   },
-  "voteSwipeDeck": {
-    "label": "Cards to vote on",
-    "roleDescription": "Swipeable card",
-    "count": "Card {current} of {total}",
-    "card": "Card: {content}",
-    "keyboard": "Press → to add “{objective}”, ↑ to add “{subjective}”, and ↓ to leave it for later.",
-    "voteWithRemaining": "Add “{sticker}” ({count} left)",
-    "remaining": "{count} left",
-    "later": "Later",
-    "own": "Your stickers",
-    "remove": "Remove one “{sticker}”",
-    "hint": "Swipe the card right to add “{objective}” or up to add “{subjective}”. Swipe down to leave it for later."
-  },
   "pullToAdvance": {
     "label": "Pull up for next step",
     "release": "Release for next step",
