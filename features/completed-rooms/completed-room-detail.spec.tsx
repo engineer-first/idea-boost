@@ -191,7 +191,7 @@ it.each([
         screen.getByRole("button", { name: "ほかの AI で形にする" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /AI に任せる/ }),
+        screen.getByRole("button", { name: "AI で形にする" }),
       ).toBeInTheDocument();
     } else {
       expect(
@@ -204,9 +204,9 @@ it.each([
       expect(
         screen.queryByRole("button", { name: "ほかの AI で形にする" }),
       ).not.toBeInTheDocument();
-      // 上の方の「AI に任せる」も出さない。
+      // 道しるべにも AI の段を出さない。
       expect(
-        screen.queryByRole("button", { name: /AI に任せる/ }),
+        screen.queryByRole("button", { name: "AI で形にする" }),
       ).not.toBeInTheDocument();
       expect(
         screen
