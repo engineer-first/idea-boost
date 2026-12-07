@@ -707,15 +707,21 @@ export function RoomBoardView({
   });
   // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
   // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
+  // ペンはスマホ縦でも、フリーボードの道具の列から入ってやめられる。
   // ペンはフリーボードで、ペンを使う設定のときだけ。切られたらペンを使っていた人は選択に戻る。
   const penAvailable =
     phase.kind === "free" &&
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
+  // スマホ縦のフリーボードは、押すたびに入る・やめるペンだけを選べる（手のひらは選択として扱う）。
   const interactionTool: CanvasTool =
-    isPhoneBoard || (chosenTool === "pen" && !penAvailable)
-      ? "select"
-      : chosenTool;
+    chosenTool === "pen"
+      ? penAvailable
+        ? "pen"
+        : "select"
+      : isPhoneBoard
+        ? "select"
+        : chosenTool;
   useEffect(() => {
     if (!penAvailable && chosenTool === "pen") setInteractionTool("select");
   }, [penAvailable, chosenTool]);

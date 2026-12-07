@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Copy, Rows3 } from "lucide-react";
+import { Columns3, Copy, CopyPlus, Rows3 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { NoteArrangement } from "../logic/free-board-arrange";
 import styles from "./selection-actions.module.css";
@@ -11,6 +11,9 @@ export type SelectionActionsProps = {
   disabled: boolean;
   onDuplicate: () => void;
   onArrange: (arrangement: NoteArrangement) => void;
+  // スマホ縦は Shift もドラッグの範囲選択も無いので、押している間はタップした付箋を選んだ付箋に足す。
+  addMode?: boolean;
+  onToggleAddMode?: () => void;
 };
 
 // フリーボードで選んだ付箋のすぐ上に出す、小さな操作の列。
@@ -20,6 +23,8 @@ export function SelectionActions({
   disabled,
   onDuplicate,
   onArrange,
+  addMode = false,
+  onToggleAddMode,
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   return (
@@ -39,6 +44,19 @@ export function SelectionActions({
       >
         <Copy aria-hidden="true" />
       </button>
+      {onToggleAddMode ? (
+        <button
+          type="button"
+          className={styles.option}
+          aria-label={t("addMore")}
+          aria-pressed={addMode}
+          title={t("addMore")}
+          disabled={disabled}
+          onClick={onToggleAddMode}
+        >
+          <CopyPlus aria-hidden="true" />
+        </button>
+      ) : null}
       {count > 1 ? (
         <>
           <span aria-hidden="true" className={styles.separator} />

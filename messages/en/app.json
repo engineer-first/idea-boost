@@ -2020,7 +2020,8 @@
       "label": "Selected notes",
       "duplicate": "Duplicate",
       "row": "Line up in a row",
-      "column": "Line up in a column"
+      "column": "Line up in a column",
+      "addMore": "Add notes to the selection"
     },
     "noteStyle": {
       "legend": "Note shape",

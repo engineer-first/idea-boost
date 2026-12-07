@@ -462,6 +462,12 @@ export function RoomBoardCanvas({
   const selectedSharedNotes = notes.filter(
     (note) => selectionIds.includes(note.id) && note.visibility === "shared",
   );
+  // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
+  const [phoneAddMode, setPhoneAddMode] = useState(false);
+  const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;
+  useEffect(() => {
+    if (phoneAddMode && selectionIds.length === 0) setPhoneAddMode(false);
+  }, [phoneAddMode, selectionIds.length]);
   const renderGroups = getBoardRenderGroups(
     notes,
     groups,
@@ -836,6 +842,8 @@ export function RoomBoardCanvas({
         disabled={isDisconnected}
         onSelect={(id, options) => {
           if (writingCollapsed && id) setPreviewNoteId(id);
+          else if (phoneAddModeOn && id)
+            onSelect(id, { ...options, shiftKey: true });
           else onSelect(id, options);
         }}
         onDragStart={onNoteDragStart}
@@ -893,6 +901,7 @@ export function RoomBoardCanvas({
       reactionControls={reactionControls}
       moveHistory={isPhoneBoard ? undefined : moveHistory}
       showNavigationControls={!isPhoneBoard}
+      compactTools={isPhoneBoard && phase.kind === "free"}
       interactionTool={interactionTool}
       onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
       showPenTool={penAvailable}
@@ -1257,7 +1266,6 @@ export function RoomBoardCanvas({
             {phase.kind === "free" &&
             onDuplicateNotes &&
             onPlaceNotes &&
-            !isPhoneBoard &&
             !penActive &&
             !marquee &&
             draggingNoteId === null &&
@@ -1270,11 +1278,11 @@ export function RoomBoardCanvas({
                     camera,
                   );
                   return (
+                    // 左右の端から 8px 内側に置き、狭い画面では左の空きが縮んで操作の列が画面からはみ出さない。
                     <div
-                      className="absolute z-30"
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
                       data-placement={anchor.placement}
                       style={{
-                        left: anchor.left,
                         top: anchor.top,
                         transform:
                           anchor.placement === "above"
@@ -1282,9 +1290,21 @@ export function RoomBoardCanvas({
                             : "translateY(8px)",
                       }}
                     >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                        }}
+                      />
                       <SelectionActions
                         count={selectedSharedNotes.length}
                         disabled={isDisconnected}
+                        addMode={phoneAddModeOn}
+                        onToggleAddMode={
+                          isPhoneBoard
+                            ? () => setPhoneAddMode((on) => !on)
+                            : undefined
+                        }
                         onDuplicate={() =>
                           onDuplicateNotes(
                             selectedSharedNotes.map((note) => note.id),

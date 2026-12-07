@@ -1786,7 +1786,8 @@
       "label": "選んだ付箋",
       "duplicate": "複製",
       "row": "横に並べる",
-      "column": "縦に並べる"
+      "column": "縦に並べる",
+      "addMore": "付箋を足して選ぶ"
     },
     "noteStyle": {
       "legend": "付箋の形",
