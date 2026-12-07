@@ -300,9 +300,9 @@ export function RoomBoard({
     useState(true);
 
   const phaseKey =
-    roomState.phase.kind === "lobby"
-      ? "lobby"
-      : `${roomState.phase.phase}-${roomState.phase.step}`;
+    roomState.phase.kind === "step"
+      ? `${roomState.phase.phase}-${roomState.phase.step}`
+      : roomState.phase.kind;
 
   const shouldFollowPresenterView = isPresenterViewFollowStep(roomState.phase);
 

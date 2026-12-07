@@ -1,0 +1,36 @@
+import { NOTE_HEIGHT, NOTE_WIDTH } from "./board";
+
+// フリーボードで書いた付箋は、アプリが置き場所を決める。左上から書いた順に
+// 左から右へ並べ、列が埋まったら次の行へ進む。人が動かした付箋と重なる場所は飛ばす。
+export const FREE_BOARD_ORIGIN = { x: 400, y: 300 } as const;
+export const FREE_BOARD_GAP = 24;
+export const FREE_BOARD_COLUMNS = 6;
+// 探す行数の上限。埋まりきったら最後の候補の下に置く。
+const MAX_ROWS = 200;
+
+type Placed = { x: number; y: number; height?: number };
+
+function overlaps(x: number, y: number, note: Placed): boolean {
+  const height = note.height ?? NOTE_HEIGHT;
+  return (
+    x < note.x + NOTE_WIDTH &&
+    note.x < x + NOTE_WIDTH &&
+    y < note.y + height &&
+    note.y < y + NOTE_HEIGHT
+  );
+}
+
+export function placeFreeBoardNote(existing: readonly Placed[]): {
+  x: number;
+  y: number;
+} {
+  const pitchX = NOTE_WIDTH + FREE_BOARD_GAP;
+  const pitchY = NOTE_HEIGHT + FREE_BOARD_GAP;
+  for (let row = 0; row < MAX_ROWS; row++)
+    for (let column = 0; column < FREE_BOARD_COLUMNS; column++) {
+      const x = FREE_BOARD_ORIGIN.x + column * pitchX;
+      const y = FREE_BOARD_ORIGIN.y + row * pitchY;
+      if (!existing.some((note) => overlaps(x, y, note))) return { x, y };
+    }
+  return { x: FREE_BOARD_ORIGIN.x, y: FREE_BOARD_ORIGIN.y + MAX_ROWS * pitchY };
+}

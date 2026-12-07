@@ -14,14 +14,17 @@ export const PHASE_LABELS: Record<PhaseNumber, string> = {
 export type PhaseProgressState = "completed" | "current" | "upcoming";
 
 export function getPhaseTitle(phase: RoomPhase): string {
-  return phase.kind === "lobby" ? "開始待ち" : PHASE_LABELS[phase.phase];
+  if (phase.kind === "lobby") return "開始待ち";
+  if (phase.kind === "free") return "フリーボード";
+  return PHASE_LABELS[phase.phase];
 }
 
 export function getPhaseProgressState(
   phase: RoomPhase,
   targetPhase: PhaseNumber,
 ): PhaseProgressState {
-  if (phase.kind === "lobby") return "upcoming";
+  // フリーボードは 3 つのフェーズを通らないので、どれも「これから」とする。
+  if (phase.kind !== "step") return "upcoming";
   if (targetPhase < phase.phase) return "completed";
   if (targetPhase === phase.phase) return "current";
   return "upcoming";

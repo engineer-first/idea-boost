@@ -60,6 +60,8 @@ export const RESULT_STEP_BY_PHASE = {
 
 export const RoomPhaseSchema = z.union([
   z.object({ kind: z.literal("lobby") }),
+  // フリーボード（contracts/board-mode.ts）。ステップを持たず、付箋はアイデアのフェーズ（3）に属する。
+  z.object({ kind: z.literal("free") }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(1),
@@ -86,6 +88,7 @@ type RoomPhaseLabelTarget =
 
 export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   if (phase.kind === "lobby") return "開始待ち";
+  if (phase.kind === "free") return "フリーボード";
   const labels = ROOM_PHASE_STEP_LABELS[
     phase.phase as keyof typeof ROOM_PHASE_STEP_LABELS
   ] as Record<number, string> | undefined;
@@ -100,6 +103,8 @@ export function getNextRoomPhase(
   current: RoomPhase,
   skippedSteps: readonly string[],
 ): RoomPhase {
+  // フリーボードは「次のステップへ」で進まない。
+  if (current.kind === "free") return current;
   const flow = listFlowSteps(skippedSteps);
   const next =
     current.kind === "lobby"
@@ -110,6 +115,20 @@ export function getNextRoomPhase(
             (item.phase === current.phase && item.step > current.step),
         );
   return next ? { kind: "step", phase: next.phase, step: next.step } : current;
+}
+
+export function isFreeBoard(
+  phase: RoomPhase,
+): phase is Extract<RoomPhase, { kind: "free" }> {
+  return phase.kind === "free";
+}
+
+// 付箋が属するフェーズ。フリーボードの付箋はアイデアのフェーズ（3）に置く。
+// 開始待ちは付箋を持たない。
+export function notePhaseOf(phase: RoomPhase): 1 | 2 | 3 | null {
+  if (phase.kind === "step") return phase.phase;
+  if (phase.kind === "free") return 3;
+  return null;
 }
 
 export function isLobby(

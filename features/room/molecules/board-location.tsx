@@ -129,6 +129,27 @@ export function BoardLocation({
         ? customMapStepName
         : translate(`fullSteps.${phase.phase}-${phase.step}`)
       : title;
+  // フリーボードは 3 つのフェーズを通らないので、名前だけを出し、流れを開く入口は置かない。
+  if (phase.kind === "free")
+    return (
+      <div
+        className={styles.slot}
+        data-narrow-only={narrowOnly || undefined}
+        data-testid="board-location-slot"
+      >
+        <div
+          className={`${styles.card} board-hud`}
+          data-state="compact"
+          data-testid="board-location-card"
+        >
+          <div className={styles.row}>
+            <span className={`${styles.trigger} ${styles.currentAction}`}>
+              <span className={styles.phaseName}>{t("free")}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div
       className={styles.slot}

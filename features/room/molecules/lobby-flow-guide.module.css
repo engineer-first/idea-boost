@@ -109,6 +109,61 @@
   padding: 0;
   list-style: none;
 }
+/* 進め方の 2 択。枠を足さず、選んだほうだけを選択の色の線で示す。 */
+.boardMode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.boardModeOption {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.boardModeOption input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.boardModeOption:has(input:checked) {
+  border-color: var(--ib-color-state-select);
+  box-shadow: inset 0 0 0 1px var(--ib-color-state-select);
+  font-weight: 700;
+}
+.boardModeOption:has(input:focus-visible) {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.boardModeOption:has(input:disabled) {
+  border-style: dashed;
+  border-color: var(--ib-color-line-strong);
+  color: var(--ib-color-muted);
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .boardModeOption {
+    min-height: 44px;
+  }
+}
+.freeHint {
+  margin: 0;
+  color: var(--ib-color-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
 /* 全体の流れの 1 行の絵。下の一覧と同じ種類の色で、フェーズは矢印と余白で分ける。 */
 .track {
   padding-bottom: 4px;

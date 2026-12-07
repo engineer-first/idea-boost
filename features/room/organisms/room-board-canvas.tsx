@@ -73,6 +73,7 @@ import type {
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
+import { FreeBoardComposer } from "../molecules/free-board-composer";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
@@ -1365,6 +1366,16 @@ export function RoomBoardCanvas({
           >
             {canvasMessages("noSharedNotes")}
           </p>
+        ) : null}
+        {phase.kind === "free" ? (
+          // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置き、スマホ縦では
+          // 左下の拡大縮小の段と重ならないよう、その上に上げる。
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem]">
+            <FreeBoardComposer
+              onAdd={(content) => onAddPrivateNote(content)}
+              disabled={!permissions.canCreateNote || isDisconnected}
+            />
+          </div>
         ) : null}
         {permissions.showPrivateToolbar ? (
           <ViewTransition

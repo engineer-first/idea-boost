@@ -743,3 +743,49 @@ describe("開始待ちで AI に流れを相談する", () => {
     expect(screen.queryByRole("button", { name: "AI に相談" })).toBeNull();
   });
 });
+
+describe("開始待ちで進め方を選ぶ", () => {
+  function openWithBoardMode(boardMode?: "flow" | "free") {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        ...(boardMode ? { boardMode } : {}),
+      });
+    });
+    return socket;
+  }
+
+  it("フリーボードを選ぶと送り、選んだ間は全体の流れのステップを出さない", () => {
+    const socket = openWithBoardMode("flow");
+    const free = screen.getByRole("radio", { name: "フリーボード" });
+    expect(screen.getByRole("radio", { name: "流れに沿って" })).toBeChecked();
+    fireEvent.click(free);
+    expect(
+      socket.sent
+        .map((data) => JSON.parse(data))
+        .filter((message) => message.type === "room:board-mode"),
+    ).toEqual([expect.objectContaining({ boardMode: "free" })]);
+    expect(free).toBeChecked();
+    expect(
+      screen.queryByRole("spinbutton", { name: /の時間（分）$/ }),
+    ).toBeNull();
+  });
+
+  it("進め方を扱えないサーバーでは選べない", () => {
+    openWithBoardMode();
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeDisabled();
+  });
+});

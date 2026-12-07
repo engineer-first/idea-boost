@@ -205,6 +205,13 @@
     "ideaMapFailed": "2軸の設定を変えられませんでした。もう一度お試しください。",
     "mapStepName": "{y}×{x}で評価",
     "skipFailed": "ステップの設定を変えられませんでした。もう一度お試しください。",
+    "boardModeFailed": "進め方を変えられませんでした。もう一度お試しください。",
+    "boardMode": {
+      "legend": "進め方",
+      "flow": "流れに沿って",
+      "free": "フリーボード",
+      "freeHint": "書いた付箋がすぐ全員の板に出ます。置き場所はアプリが決めます。"
+    },
     "skipStep": "{step}を外す",
     "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",
@@ -275,6 +282,7 @@
     "completed": "完了",
     "current": "現在",
     "waiting": "開始待ち",
+    "free": "フリーボード",
     "phaseNames": {
       "1": "課題",
       "2": "問い",
@@ -1732,5 +1740,12 @@
     "confirm": "進む",
     "cancel": "キャンセル",
     "hint": "↑ 上へ引くか、押して確かめて進む"
+  },
+  "freeBoard": {
+    "composer": {
+      "label": "付箋を書く",
+      "placeholder": "書いて Enter で板に出す",
+      "submit": "板に出す"
+    }
   }
 }

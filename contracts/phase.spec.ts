@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  getNextRoomPhase,
   getRoomPhaseLabel,
   isAtOrAfterGroupingStep,
+  isFreeBoard,
   isLobby,
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
   isVotingStep,
+  notePhaseOf,
   PHASE_STEP_COUNTS,
   RoomPhaseSchema,
 } from "./phase";
@@ -188,5 +191,17 @@ describe("RoomPhase の表示ラベル", () => {
     [{ kind: "step", phase: 4, step: 1 } as const, "フェーズ4・ステップ1"],
   ] as const)("%o を %s と表示する", (phase, label) => {
     expect(getRoomPhaseLabel(phase)).toBe(label);
+  });
+});
+
+describe("フリーボードの進行状態", () => {
+  it("フリーボードを受け、次のステップへは進まず、付箋はアイデアのフェーズに属する", () => {
+    expect(RoomPhaseSchema.safeParse({ kind: "free" }).success).toBe(true);
+    expect(getNextRoomPhase({ kind: "free" }, [])).toEqual({ kind: "free" });
+    expect(notePhaseOf({ kind: "free" })).toBe(3);
+    expect(notePhaseOf({ kind: "step", phase: 2, step: 1 })).toBe(2);
+    expect(notePhaseOf({ kind: "lobby" })).toBeNull();
+    expect(isFreeBoard({ kind: "free" })).toBe(true);
+    expect(isFreeBoard({ kind: "lobby" })).toBe(false);
   });
 });

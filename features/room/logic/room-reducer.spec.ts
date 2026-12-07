@@ -10,6 +10,7 @@ import {
 import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyBoardModeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
@@ -804,5 +805,44 @@ describe("applySkippedStepsServerMessage", () => {
         operationId,
       }),
     ).toEqual(["1-3"]);
+  });
+});
+
+describe("applyBoardModeServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の進め方に置き換え、欠落（旧サーバー）は流れに沿って進める", () => {
+    expect(
+      applyBoardModeServerMessage("flow", { ...snapshot, boardMode: "free" }),
+    ).toBe("free");
+    expect(applyBoardModeServerMessage("free", snapshot)).toBe("flow");
+  });
+
+  it("変更の通知で置き換え、ほかのメッセージでは変えない", () => {
+    expect(
+      applyBoardModeServerMessage("flow", {
+        type: "room:board-mode-changed",
+        boardMode: "free",
+        operationId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe("free");
+    expect(
+      applyBoardModeServerMessage("free", {
+        type: "room:skipped-steps-changed",
+        skippedSteps: [],
+        operationId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe("free");
   });
 });

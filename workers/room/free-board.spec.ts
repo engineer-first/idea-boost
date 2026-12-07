@@ -1,0 +1,215 @@
+// フリーボード。開始待ちで中の参加者なら誰でも「流れに沿って」と「フリーボード」を選べ、
+// フリーボードで始めると、書いた付箋はすぐ全員の板に出て、置き場所はアプリが決める。
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  connectRoomAs,
+  createRoomAs,
+  joinRoomAs,
+  type RoomSocket,
+  runInRoomDO,
+  type TestUser,
+} from "../test-helpers";
+import { getPhase } from "./phase";
+
+const sockets: RoomSocket[] = [];
+afterEach(() => {
+  for (const socket of sockets.splice(0)) socket.close();
+});
+function guest(name: string): TestUser {
+  return { sub: crypto.randomUUID(), kind: "guest", email: null, name };
+}
+
+async function setup() {
+  const owner = guest("はな");
+  const peer = guest("たろう");
+  const { roomId, inviteCode } = await createRoomAs(owner);
+  await joinRoomAs(peer, inviteCode);
+  const a = await connectRoomAs(owner, roomId);
+  const b = await connectRoomAs(peer, roomId);
+  sockets.push(a, b);
+  const snapshot = await a.next();
+  await b.next();
+  return { roomId, owner, peer, a, b, snapshot };
+}
+
+function send(socket: RoomSocket, message: Record<string, unknown>) {
+  socket.ws.send(JSON.stringify(message));
+}
+
+function chooseMode(socket: RoomSocket, boardMode: unknown) {
+  const operationId = crypto.randomUUID();
+  send(socket, { type: "room:board-mode", boardMode, operationId });
+  return operationId;
+}
+
+async function replyOf(socket: RoomSocket, type: string) {
+  const seen: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    const message = await Promise.race([
+      socket.next(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`seen: ${seen.join(" | ")}`)), 2000),
+      ),
+    ]);
+    seen.push(JSON.stringify(message).slice(0, 160));
+    if (message.type === type) return message;
+  }
+  throw new Error(`${type} が届きませんでした。`);
+}
+
+function phaseRevision(roomId: string) {
+  return runInRoomDO(roomId, (_room, state) =>
+    Number(
+      state.storage.sql
+        .exec("SELECT phase_revision FROM room_state WHERE id=1")
+        .one().phase_revision,
+    ),
+  );
+}
+
+async function startFree() {
+  const room = await setup();
+  chooseMode(room.b, "free");
+  await replyOf(room.a, "room:board-mode-changed");
+  await replyOf(room.b, "room:board-mode-changed");
+  send(room.a, { type: "start_phase" });
+  await replyOf(room.a, "phase:updated");
+  await replyOf(room.b, "phase:updated");
+  return room;
+}
+
+describe("開始待ちで進め方を選ぶ", () => {
+  it("作ったばかりのルームは流れに沿って進む", async () => {
+    const { snapshot } = await setup();
+    expect(snapshot).toMatchObject({ type: "snapshot", boardMode: "flow" });
+  });
+
+  it("作った人でなくても選べ、全員に伝わり、入り直しても残る", async () => {
+    const { roomId, peer, a, b } = await setup();
+    const operationId = chooseMode(b, "free");
+    for (const socket of [a, b])
+      expect(await replyOf(socket, "room:board-mode-changed")).toEqual({
+        type: "room:board-mode-changed",
+        boardMode: "free",
+        operationId,
+      });
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      boardMode: "free",
+    });
+  });
+
+  it("知らない進め方は受けない", async () => {
+    const { a } = await setup();
+    chooseMode(a, "kanban");
+    expect(await a.next()).toMatchObject({
+      type: "error",
+      code: "invalid-message",
+    });
+  });
+
+  it("始まった後や、在籍していない接続からは変えられない", async () => {
+    const { roomId, owner, a } = await setup();
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    const started = chooseMode(a, "free");
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId: started,
+    });
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("DELETE FROM members WHERE user_id=?", owner.sub),
+    );
+    const outsider = chooseMode(a, "flow");
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId: outsider,
+    });
+  });
+});
+
+describe("フリーボードで進める", () => {
+  it("フリーボードを選んで始めると、1-1 ではなくフリーボードに入り、入り直しても残る", async () => {
+    const { roomId, owner } = await startFree();
+    expect(
+      await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
+    ).toEqual({ kind: "free" });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      phase: { kind: "free" },
+    });
+  });
+
+  it("書いた付箋は最初から全員の板に出て、2 枚目は 1 枚目と重ならない場所に置かれる", async () => {
+    const { a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "駅前で朝市",
+      operationId: crypto.randomUUID(),
+    });
+    const first = await replyOf(b, "note:inserted");
+    expect(first).toMatchObject({
+      note: { content: "駅前で朝市", visibility: "shared" },
+    });
+    send(b, {
+      type: "note:create",
+      content: "夜の図書館",
+      operationId: crypto.randomUUID(),
+    });
+    const second = await replyOf(b, "note:inserted");
+    const p = (first as { note: { x: number; y: number } }).note;
+    const q = (second as { note: { x: number; y: number } }).note;
+    expect(p.x !== q.x || p.y !== q.y).toBe(true);
+    expect(Math.abs(p.x - q.x) >= 200 || Math.abs(p.y - q.y) >= 150).toBe(true);
+  });
+
+  it("ほかの人の付箋も書き直せ、動かせる。投票はできない", async () => {
+    const { roomId, a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "下書き",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(b, "note:inserted")) as {
+      note: { id: string; contentRevision: number };
+    };
+    send(b, {
+      type: "note:update-content",
+      noteId: created.note.id,
+      content: "書き直した",
+      expectedContentRevision: created.note.contentRevision,
+      expectedPhaseRevision: await phaseRevision(roomId),
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: { content: "書き直した" },
+    });
+    send(b, { type: "note:move", noteId: created.note.id, x: 900, y: 700 });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: { id: created.note.id, x: 900, y: 700 },
+    });
+    send(b, {
+      type: "note:vote",
+      noteId: created.note.id,
+      kind: "subjective",
+    });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("フリーボードから次のステップへは進まない", async () => {
+    const { roomId, a } = await startFree();
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(
+      await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
+    ).toEqual({ kind: "free" });
+  });
+});

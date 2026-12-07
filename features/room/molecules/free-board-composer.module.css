@@ -1,0 +1,73 @@
+/* フリーボードの書く欄。板の下の中央に浮かぶ道具として、ほかの浮かぶ道具と同じ面と影にする。 */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: min(560px, 100%);
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--ib-rounded-xl);
+  background: var(--background);
+  box-shadow: var(--elevation-tool);
+  pointer-events: auto;
+}
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 160px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--ib-rounded-lg);
+  background: transparent;
+  color: var(--ib-color-ink);
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  field-sizing: content;
+}
+.input::placeholder {
+  color: var(--ib-color-muted);
+}
+.input:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 0;
+}
+/* 書いたら押す、この画面で次にやることなので主色にする。 */
+.submit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  cursor: pointer;
+}
+.submit svg {
+  width: 20px;
+  height: 20px;
+}
+.submit:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.submit:disabled {
+  border: 1px dashed var(--ib-color-line-strong);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-muted);
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .input {
+    min-height: 44px;
+  }
+  .submit {
+    width: 44px;
+    height: 44px;
+  }
+}

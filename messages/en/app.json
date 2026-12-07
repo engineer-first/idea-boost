@@ -205,6 +205,13 @@
     "ideaMapFailed": "Couldn't change the map settings. Please try again.",
     "mapStepName": "Compare by {y} and {x}",
     "skipFailed": "Couldn't update the steps. Please try again.",
+    "boardModeFailed": "Couldn't change how to run the room. Please try again.",
+    "boardMode": {
+      "legend": "How to run",
+      "flow": "Follow the flow",
+      "free": "Free board",
+      "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
+    },
     "skipStep": "Remove {step}",
     "restoreStep": "Restore {step}",
     "skipStepShort": "Remove this step",
@@ -275,6 +282,7 @@
     "completed": "Completed",
     "current": "Current",
     "waiting": "Waiting to start",
+    "free": "Free board",
     "phaseNames": {
       "1": "Challenge",
       "2": "Question",
@@ -1966,5 +1974,12 @@
     "confirm": "Move on",
     "cancel": "Cancel",
     "hint": "↑ Pull up, or tap to confirm"
+  },
+  "freeBoard": {
+    "composer": {
+      "label": "Write a note",
+      "placeholder": "Type and press Enter to post",
+      "submit": "Post"
+    }
   }
 }

@@ -2,6 +2,7 @@ import { Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 import { ScrollRegion } from "@/components/ui/scroll-region";
+import type { BoardMode } from "@/contracts/board-mode";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   type SkippableStepKey,
@@ -28,6 +29,7 @@ import { STEP_KIND_ICONS } from "./step-kind-icons";
 // やることの説明は並べない。文字が詰まって圧迫感が出るため（2026-12-03 オーナーの指摘）。
 
 const PHASE_MARKERS = { 1: "①", 2: "②", 3: "③" } as const;
+const BOARD_MODES: readonly BoardMode[] = ["flow", "free"];
 
 export type LobbyFlowGuideProps = {
   className?: string;
@@ -45,6 +47,10 @@ export type LobbyFlowGuideProps = {
   skipDisabled?: boolean;
   // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
   consult?: ReactNode;
+  // 進め方（流れに沿って／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
+  boardMode?: BoardMode;
+  onBoardModeChange?: (boardMode: BoardMode) => void;
+  boardModeDisabled?: boolean;
 };
 
 function clampMinutes(value: number): number {
@@ -129,6 +135,9 @@ export function LobbyFlowGuide({
   onSkipToggle,
   skipDisabled = false,
   consult,
+  boardMode = "flow",
+  onBoardModeChange,
+  boardModeDisabled = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -153,6 +162,7 @@ export function LobbyFlowGuide({
     : null;
   const howToTitleId = useId();
   const flowTitleId = useId();
+  const boardModeName = useId();
   const minutesIdPrefix = useId();
   return (
     <ScrollRegion
@@ -202,139 +212,168 @@ export function LobbyFlowGuide({
           </li>
         </ol>
 
-        {consult}
-        <div className={styles.flowHeading}>
-          <h2 id={flowTitleId} className={styles.title}>
-            {t("flowTitle")}
-          </h2>
-          <span className={styles.total}>
-            {translate("total", { minutes: overview.totalMinutes })}
-          </span>
-        </div>
-        {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
-        <FlowStepTrack
-          skippedSteps={skippedSteps ?? []}
-          phaseNames={{
-            1: recipeText("phases.1"),
-            2: recipeText("phases.2"),
-            3: recipeText("phases.3"),
-          }}
-          className={styles.track}
-          data-testid="lobby-flow-track"
-        />
-        <ol aria-labelledby={flowTitleId} className={styles.phases}>
-          {overview.phases.map((phase) => (
-            <li
-              key={phase.phase}
-              aria-labelledby={`${flowTitleId}-phase${phase.phase}`}
-              className={styles.phase}
-            >
-              <h3
-                id={`${flowTitleId}-phase${phase.phase}`}
-                className={styles.phaseHeading}
-              >
-                <span>
-                  {PHASE_MARKERS[phase.phase]} {phase.title}
-                </span>
-                <span className={styles.minutes}>
-                  {phase.minutes}
-                  {t("minuteSuffix")}
-                </span>
-              </h3>
-              <ol className={styles.steps}>
-                {phase.steps.map((step) => {
-                  const Icon = STEP_KIND_ICONS[step.kind];
-                  const stepName =
-                    step.kind === "map" && mapAxes?.custom
-                      ? translate("mapStepName", { y: mapAxes.y, x: mapAxes.x })
-                      : step.name;
-                  return (
-                    <li
-                      key={step.number}
-                      className={styles.step}
-                      data-kind={step.kind}
-                      data-skipped={step.skipped || undefined}
-                      data-skippable={onSkipToggle ? true : undefined}
-                    >
-                      <span aria-hidden="true" className={styles.icon}>
-                        <Icon className="size-4" />
-                      </span>
-                      <span className={styles.name}>
-                        <span className={styles.number}>{step.number}</span>{" "}
-                        {stepName}
-                      </span>
-                      {step.skipped ? null : onStepMinutesChange ? (
-                        // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
-                        <label
-                          htmlFor={`${minutesIdPrefix}-${step.number}`}
-                          className={`${styles.minutes} ${styles.minutesTarget}`}
+        {onBoardModeChange && (
+          <fieldset className={styles.boardMode}>
+            <legend className="sr-only">{t("boardMode.legend")}</legend>
+            {BOARD_MODES.map((mode) => (
+              <label key={mode} className={styles.boardModeOption}>
+                <input
+                  type="radio"
+                  name={boardModeName}
+                  value={mode}
+                  checked={boardMode === mode}
+                  disabled={boardModeDisabled}
+                  onChange={() => onBoardModeChange(mode)}
+                />
+                {t(`boardMode.${mode}`)}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {boardMode === "free" ? (
+          <p className={styles.freeHint}>{t("boardMode.freeHint")}</p>
+        ) : (
+          <>
+            {consult}
+            <div className={styles.flowHeading}>
+              <h2 id={flowTitleId} className={styles.title}>
+                {t("flowTitle")}
+              </h2>
+              <span className={styles.total}>
+                {translate("total", { minutes: overview.totalMinutes })}
+              </span>
+            </div>
+            {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
+            <FlowStepTrack
+              skippedSteps={skippedSteps ?? []}
+              phaseNames={{
+                1: recipeText("phases.1"),
+                2: recipeText("phases.2"),
+                3: recipeText("phases.3"),
+              }}
+              className={styles.track}
+              data-testid="lobby-flow-track"
+            />
+            <ol aria-labelledby={flowTitleId} className={styles.phases}>
+              {overview.phases.map((phase) => (
+                <li
+                  key={phase.phase}
+                  aria-labelledby={`${flowTitleId}-phase${phase.phase}`}
+                  className={styles.phase}
+                >
+                  <h3
+                    id={`${flowTitleId}-phase${phase.phase}`}
+                    className={styles.phaseHeading}
+                  >
+                    <span>
+                      {PHASE_MARKERS[phase.phase]} {phase.title}
+                    </span>
+                    <span className={styles.minutes}>
+                      {phase.minutes}
+                      {t("minuteSuffix")}
+                    </span>
+                  </h3>
+                  <ol className={styles.steps}>
+                    {phase.steps.map((step) => {
+                      const Icon = STEP_KIND_ICONS[step.kind];
+                      const stepName =
+                        step.kind === "map" && mapAxes?.custom
+                          ? translate("mapStepName", {
+                              y: mapAxes.y,
+                              x: mapAxes.x,
+                            })
+                          : step.name;
+                      return (
+                        <li
+                          key={step.number}
+                          className={styles.step}
+                          data-kind={step.kind}
+                          data-skipped={step.skipped || undefined}
+                          data-skippable={onSkipToggle ? true : undefined}
                         >
-                          <MinutesInput
-                            id={`${minutesIdPrefix}-${step.number}`}
-                            label={translate("minutesLabel", {
-                              step: `${step.number} ${stepName}`,
-                            })}
-                            value={step.minutes}
-                            disabled={stepMinutesDisabled}
-                            onChange={(minutes) =>
-                              onStepMinutesChange(
-                                StepKeySchema.parse(step.number),
-                                minutes,
-                              )
-                            }
-                          />
-                          {t("minuteSuffix")}
-                        </label>
-                      ) : (
-                        <span className={styles.minutes}>
-                          {step.minutes}
-                          {t("minuteSuffix")}
-                        </span>
-                      )}
-                      {onSkipToggle && step.skippable ? (
-                        <button
-                          type="button"
-                          className={styles.skipToggle}
-                          aria-label={translate(
-                            step.skipped ? "restoreStep" : "skipStep",
-                            { step: `${step.number} ${stepName}` },
-                          )}
-                          title={translate(
-                            step.skipped ? "restoreStepShort" : "skipStepShort",
-                          )}
-                          disabled={skipDisabled}
-                          onClick={() =>
-                            onSkipToggle(
-                              SkippableStepKeySchema.parse(step.number),
-                            )
-                          }
-                        >
-                          {step.skipped ? (
-                            <Undo2 aria-hidden="true" className="size-4" />
+                          <span aria-hidden="true" className={styles.icon}>
+                            <Icon className="size-4" />
+                          </span>
+                          <span className={styles.name}>
+                            <span className={styles.number}>{step.number}</span>{" "}
+                            {stepName}
+                          </span>
+                          {step.skipped ? null : onStepMinutesChange ? (
+                            // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
+                            <label
+                              htmlFor={`${minutesIdPrefix}-${step.number}`}
+                              className={`${styles.minutes} ${styles.minutesTarget}`}
+                            >
+                              <MinutesInput
+                                id={`${minutesIdPrefix}-${step.number}`}
+                                label={translate("minutesLabel", {
+                                  step: `${step.number} ${stepName}`,
+                                })}
+                                value={step.minutes}
+                                disabled={stepMinutesDisabled}
+                                onChange={(minutes) =>
+                                  onStepMinutesChange(
+                                    StepKeySchema.parse(step.number),
+                                    minutes,
+                                  )
+                                }
+                              />
+                              {t("minuteSuffix")}
+                            </label>
                           ) : (
-                            <X aria-hidden="true" className="size-4" />
+                            <span className={styles.minutes}>
+                              {step.minutes}
+                              {t("minuteSuffix")}
+                            </span>
                           )}
-                        </button>
-                      ) : null}
-                      {/* 2軸評価を外しても、3-2 から2軸マップは出るので入口は残す。 */}
-                      {step.kind === "map" &&
-                      ideaMapSettings &&
-                      onIdeaMapSettingsChange ? (
-                        <span className={styles.stepExtra}>
-                          <IdeaMapSettingsPicker
-                            settings={ideaMapSettings}
-                            onChange={onIdeaMapSettingsChange}
-                            disabled={ideaMapSettingsDisabled}
-                          />
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ol>
-            </li>
-          ))}
-        </ol>
+                          {onSkipToggle && step.skippable ? (
+                            <button
+                              type="button"
+                              className={styles.skipToggle}
+                              aria-label={translate(
+                                step.skipped ? "restoreStep" : "skipStep",
+                                { step: `${step.number} ${stepName}` },
+                              )}
+                              title={translate(
+                                step.skipped
+                                  ? "restoreStepShort"
+                                  : "skipStepShort",
+                              )}
+                              disabled={skipDisabled}
+                              onClick={() =>
+                                onSkipToggle(
+                                  SkippableStepKeySchema.parse(step.number),
+                                )
+                              }
+                            >
+                              {step.skipped ? (
+                                <Undo2 aria-hidden="true" className="size-4" />
+                              ) : (
+                                <X aria-hidden="true" className="size-4" />
+                              )}
+                            </button>
+                          ) : null}
+                          {/* 2軸評価を外しても、3-2 から2軸マップは出るので入口は残す。 */}
+                          {step.kind === "map" &&
+                          ideaMapSettings &&
+                          onIdeaMapSettingsChange ? (
+                            <span className={styles.stepExtra}>
+                              <IdeaMapSettingsPicker
+                                settings={ideaMapSettings}
+                                onChange={onIdeaMapSettingsChange}
+                                disabled={ideaMapSettingsDisabled}
+                              />
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </div>
     </ScrollRegion>
   );
