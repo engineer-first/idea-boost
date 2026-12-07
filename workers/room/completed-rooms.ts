@@ -382,6 +382,7 @@ export class CompletedRoomStorage {
           "outcome_reflections",
           "outcome_follow_through",
           "outcome_prd_versions",
+          "outcome_prd_doc_updates",
           "outcome_graph_answers",
           "outcome_graph_cards",
           "auto_groupings",

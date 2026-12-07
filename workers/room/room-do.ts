@@ -45,6 +45,7 @@ import {
   OutcomeGraphStorage,
 } from "./outcome-graph";
 import { OutcomePrdStorage, type PrdUpdateResult } from "./outcome-prd";
+import { OutcomePrdDoc, PRD_SOCKET_TAG } from "./outcome-prd-doc";
 import {
   generateReflection,
   OutcomeReflectionStorage,
@@ -289,6 +290,7 @@ export class RoomDO extends DurableObject {
   private readonly autoGrouping: AutoGroupingService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
+  private readonly prdDoc: OutcomePrdDoc;
   private readonly graph: OutcomeGraphStorage;
   private readonly broadcaster: RoomBroadcaster;
   private readonly outcomes: SharedOutcomeStorage;
@@ -302,16 +304,20 @@ export class RoomDO extends DurableObject {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.broadcaster = new RoomBroadcaster(ctx, (socket) => {
-      this.ctx.waitUntil(
-        this.webSocketClose(
-          socket,
-          WS_CLOSE_AUTH_REQUIRED,
-          WS_CLOSE_AUTH_REQUIRED_REASON,
-          true,
-        ),
-      );
-    });
+    // PRD の同時編集の接続は部屋の配信・在室に数えない。
+    this.broadcaster = new RoomBroadcaster(
+      { getWebSockets: () => this.roomSockets() },
+      (socket) => {
+        this.ctx.waitUntil(
+          this.webSocketClose(
+            socket,
+            WS_CLOSE_AUTH_REQUIRED,
+            WS_CLOSE_AUTH_REQUIRED_REASON,
+            true,
+          ),
+        );
+      },
+    );
     const settings = readDeploymentSettings(env);
     this.history = new ProgressHistoryStorage(
       ctx,
@@ -329,6 +335,9 @@ export class RoomDO extends DurableObject {
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.prd = new OutcomePrdStorage(ctx, this.completed);
+    this.prdDoc = new OutcomePrdDoc(ctx, this.completed, this.prd, (userId) =>
+      this.memberName(userId),
+    );
     this.graph = new OutcomeGraphStorage(ctx, this.completed);
     this.reflection = new OutcomeReflectionStorage(
       ctx,
@@ -363,7 +372,7 @@ export class RoomDO extends DurableObject {
       // 環境の保存期間（OUTCOME_RETENTION_DAYS）を、期限の計算に使う表へ写す。
       syncRetentionFromEnv(this.sql, env);
       // 段階デプロイ前から生きる旧attachmentにも、最初の復帰時に有限leaseを与える。
-      for (const socket of this.ctx.getWebSockets()) {
+      for (const socket of this.roomSockets()) {
         const attachment =
           socket.deserializeAttachment() as SocketAttachment | null;
         if (!attachment?.activeDrag) continue;
@@ -1034,7 +1043,7 @@ export class RoomDO extends DurableObject {
     const retiredSharedNotes = new Set<string>();
     const followedPresenterIds = new Set<string>();
     let hadPresence = false;
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.roomSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (attachment?.userId !== userId) continue;
@@ -1161,7 +1170,7 @@ export class RoomDO extends DurableObject {
 
   // 閉鎖と在籍消去は、参加要求と競合しないようawaitより前に確定する。
   private closeRoom(operationId?: string, byUserId?: string): void {
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.roomSockets()) {
       try {
         socket.close(WS_CLOSE_ROOM_DISBANDED, WS_CLOSE_ROOM_DISBANDED_REASON);
       } catch {
@@ -1249,7 +1258,7 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM room_idle_deadline");
       return;
     }
-    const connected = this.ctx.getWebSockets().some((socket) => {
+    const connected = this.roomSockets().some((socket) => {
       if (socket === exclude || !this.broadcaster.isAuthorized(socket))
         return false;
       const attachment =
@@ -1343,7 +1352,7 @@ export class RoomDO extends DurableObject {
   }
 
   async getOutcomePrd(userId: string): Promise<PrdResponse | null> {
-    return this.prd.get(userId);
+    return this.prdDoc.get(userId);
   }
 
   /** PRD の 1 つの節に版を足す。書き手（人か、本人がつないだ AI か）は呼び出す境界が決める。 */
@@ -1352,7 +1361,7 @@ export class RoomDO extends DurableObject {
     update: PrdUpdate,
     author: PrdAuthor,
   ): Promise<PrdUpdateResult | null> {
-    return this.prd.update(userId, update, author);
+    return this.prdDoc.update(userId, update, author);
   }
 
   async getOutcomeGraph(userId: string): Promise<GraphResponse | null> {
@@ -1449,6 +1458,40 @@ export class RoomDO extends DurableObject {
   // WebSocket 接続
   // ------------------------------------------------------------
 
+  private isPrdSocket(ws: WebSocket): boolean {
+    try {
+      return this.ctx.getTags(ws).includes(PRD_SOCKET_TAG);
+    } catch {
+      // acceptWebSocket で受けていない接続（印を持たない）は部屋の接続として扱う。
+      return false;
+    }
+  }
+
+  /** 部屋の接続だけ。PRD の同時編集の接続（印 prd）は含めない。 */
+  private roomSockets(): WebSocket[] {
+    return this.ctx
+      .getWebSockets()
+      .filter((socket) => !this.isPrdSocket(socket));
+  }
+
+  /** PRD のカーソルに出す名前。ルームの参加者名で、抜けた人は表示名の記録から引く。 */
+  private memberName(userId: string): string {
+    const row =
+      this.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM members WHERE user_id=?",
+          userId,
+        )
+        .toArray()[0] ??
+      this.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM member_display_names WHERE user_id=?",
+          userId,
+        )
+        .toArray()[0];
+    return row?.name ?? "";
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("expected websocket", { status: 426 });
@@ -1460,6 +1503,12 @@ export class RoomDO extends DurableObject {
     );
     if (!expiry.success || expiry.data <= Math.floor(Date.now() / 1000))
       return new Response("authentication required", { status: 401 });
+    // 完了した成果の PRD を同時に書く接続。閲覧者だけで、部屋のメンバーかは問わない。
+    if (new URL(request.url).pathname.endsWith("/prd/ws")) {
+      const userId = request.headers.get(USER_ID_HEADER);
+      if (!userId) return new Response("not found", { status: 404 });
+      return this.prdDoc.accept(userId, expiry.data);
+    }
     this.closeExpiredIdleRoom();
     if (!(await this.processExpiredTransition()))
       return new Response("保存期限後の削除を再試行しています。", {
@@ -1515,6 +1564,10 @@ export class RoomDO extends DurableObject {
     ws: WebSocket,
     raw: ArrayBuffer | string,
   ): Promise<void> {
+    if (this.isPrdSocket(ws)) {
+      this.prdDoc.message(ws, raw);
+      return;
+    }
     const previous = this.socketMessages.get(ws) ?? Promise.resolve();
     const current = previous.then(() => this.processSocketMessage(ws, raw));
     // 失敗した要求は呼び出し元へ返し、後続要求の処理は継続する。
@@ -1583,6 +1636,10 @@ export class RoomDO extends DurableObject {
     _reason: string,
     _wasClean: boolean,
   ): Promise<void> {
+    if (this.isPrdSocket(ws)) {
+      this.prdDoc.close(ws);
+      return;
+    }
     // メンバーシップ自体は REST leave まで維持するが、一時カーソルと
     // 付箋の移動者表示は切断時に消す。
     const previousAttachment =
@@ -1692,6 +1749,10 @@ export class RoomDO extends DurableObject {
   }
 
   override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
+    if (this.isPrdSocket(ws)) {
+      this.prdDoc.close(ws);
+      return;
+    }
     ws.close(1011, "websocket error");
     await this.webSocketClose(ws, 1011, "websocket error", false);
   }
@@ -2211,7 +2272,7 @@ export class RoomDO extends DurableObject {
   // ノートの射影を更新する。添付情報がないソケットは有効な Room 接続ではない
   // ためスキップする。
   private refreshSnapshots(): void {
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.roomSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (!attachment) continue;

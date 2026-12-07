@@ -826,7 +826,13 @@ export function createApiWorker(
         pathname === "/api/completed-rooms" ||
         pathname.startsWith("/api/completed-rooms/")
       )
-        return handleCompletedRooms(request, env, session.sub, session.kind);
+        return handleCompletedRooms(
+          request,
+          env,
+          session.sub,
+          session.kind,
+          session.exp,
+        );
 
       if (pathname === "/api/recent-rooms")
         return handleRecentRooms(request, env, session.sub);

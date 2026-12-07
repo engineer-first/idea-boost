@@ -27,6 +27,7 @@ import {
   REFLECTION_LIMIT_ERROR,
   REFLECTION_RESEARCH_LIMIT_ERROR,
 } from "./room/outcome-reflection";
+import { SESSION_EXPIRES_AT_HEADER, USER_ID_HEADER } from "./room/room-do";
 
 export function completedJson(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -116,8 +117,20 @@ export async function handleCompletedRooms(
   env: ApiWorkerEnv,
   userId: string,
   sessionKind: "account" | "guest" = "account",
+  sessionExpiresAt = 0,
 ): Promise<Response> {
   const url = new URL(request.url);
+  const prdSocket = url.pathname.match(
+    /^\/api\/completed-rooms\/([^/]+)\/prd\/ws$/,
+  );
+  if (prdSocket)
+    return handlePrdSocket(
+      request,
+      env,
+      userId,
+      prdSocket[1],
+      sessionExpiresAt,
+    );
   const followThrough = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/follow-through$/,
   );
@@ -352,6 +365,29 @@ async function handlePrd(
       409,
     );
   return completedJson({ ...result.value, connector });
+}
+
+/**
+ * 成果の PRD を文字単位で同時に書く WebSocket。閲覧者でなければ不存在と同じ 404 にする。
+ * 確かめた本人とセッションの期限は、入力の同名ヘッダーを上書きして RoomDO へ渡す。
+ */
+async function handlePrdSocket(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+  sessionExpiresAt: number,
+): Promise<Response> {
+  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
+    return notFound();
+  if (request.headers.get("Upgrade") !== "websocket")
+    return completedJson({ error: "WebSocket でアクセスしてください。" }, 426);
+  const headers = new Headers(request.headers);
+  headers.set(USER_ID_HEADER, userId);
+  headers.set(SESSION_EXPIRES_AT_HEADER, String(sessionExpiresAt));
+  return namedDurableObject(env.ROOM_DO, roomId).fetch(request.url, {
+    headers,
+  });
 }
 
 /**
