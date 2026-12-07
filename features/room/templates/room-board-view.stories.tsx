@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect, useRef, useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import {
+  expect,
+  fireEvent,
+  fn,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import { Toaster } from "@/components/ui/sonner";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
@@ -2291,6 +2298,33 @@ export const FreeBoard: Story = {
     phase: { kind: "free" },
     notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
     timer: { status: "idle" },
+  },
+};
+
+// フリーボードで付箋を 2 枚選んだところ。すぐ上に複製と並べ直しの操作が出る。
+export const FreeBoardSelection: Story = {
+  name: "フリーボード：選んだ付箋の操作",
+  args: {
+    ...FreeBoard.args,
+    onDuplicateNotes: fn(),
+    onPlaceNotes: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const surfaces = await canvas.findAllByRole("button", { name: "付箋" });
+    for (const [index, surface] of surfaces.slice(3, 5).entries()) {
+      const point = {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        shiftKey: index > 0,
+      };
+      await fireEvent.pointerDown(surface, point);
+      await fireEvent.pointerUp(surface, point);
+    }
+    await expect(
+      await canvas.findByRole("toolbar", { name: "選んだ付箋" }),
+    ).toBeVisible();
   },
 };
 

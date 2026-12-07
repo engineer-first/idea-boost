@@ -926,6 +926,27 @@ describe("ClientMessageSchema", () => {
     ).toBe(false);
   });
 
+  it("note:duplicate は複製する付箋の noteId と operationId だけを受け、置き場所や作者は受けない", () => {
+    const noteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const operationId = "33333333-3333-4333-8333-333333333333";
+    expect(
+      ClientMessageSchema.parse({
+        type: "note:duplicate",
+        noteId,
+        operationId,
+      }),
+    ).toEqual({ type: "note:duplicate", noteId, operationId });
+    for (const extra of [{ x: 10, y: 10 }, { authorId: USER_A }])
+      expect(
+        ClientMessageSchema.safeParse({
+          type: "note:duplicate",
+          noteId,
+          operationId,
+          ...extra,
+        }).success,
+      ).toBe(false);
+  });
+
   it("一括候補外は対象IDや認可情報を受け取らず、Undoはoperation IDだけを受け入れる", () => {
     const operationId = "33333333-3333-4333-8333-333333333333";
     expect(

@@ -70,6 +70,10 @@ import {
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
 import {
+  arrangeNotes,
+  selectionActionsAnchor,
+} from "../logic/free-board-arrange";
+import {
   getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
   getIdeaMapWorldNotePosition,
@@ -95,6 +99,7 @@ import type { MoveHistoryControlsProps } from "../molecules/move-history-control
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
+import { SelectionActions } from "../molecules/selection-actions";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isSkippedStep,
@@ -248,6 +253,9 @@ export type RoomBoardCanvasProps = {
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
   boardFeatures?: BoardFeatureControls;
+  // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
+  onDuplicateNotes?: (noteIds: string[]) => void;
+  onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -361,6 +369,8 @@ export function RoomBoardCanvas({
   onAddStroke,
   onDeleteStroke,
   boardFeatures,
+  onDuplicateNotes,
+  onPlaceNotes,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -443,6 +453,9 @@ export function RoomBoardCanvas({
   const selectionIds =
     selectedNoteIds ?? (selectedNoteId ? [selectedNoteId] : []);
   const isMultiSelected = selectionIds.length > 1;
+  const selectedSharedNotes = notes.filter(
+    (note) => selectionIds.includes(note.id) && note.visibility === "shared",
+  );
   const renderGroups = getBoardRenderGroups(
     notes,
     groups,
@@ -1228,6 +1241,64 @@ export function RoomBoardCanvas({
                 style={marquee}
               />
             ) : null}
+            {phase.kind === "free" &&
+            onDuplicateNotes &&
+            onPlaceNotes &&
+            !isPhoneBoard &&
+            !penActive &&
+            !marquee &&
+            draggingNoteId === null &&
+            localDraggingNoteId === null &&
+            selectedSharedNotes.length > 0
+              ? // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
+                (() => {
+                  const anchor = selectionActionsAnchor(
+                    selectedSharedNotes,
+                    camera,
+                  );
+                  return (
+                    <div
+                      className="absolute z-30"
+                      data-placement={anchor.placement}
+                      style={{
+                        left: anchor.left,
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? "translateY(calc(-100% - 8px))"
+                            : "translateY(8px)",
+                      }}
+                    >
+                      <SelectionActions
+                        count={selectedSharedNotes.length}
+                        disabled={isDisconnected}
+                        onDuplicate={() =>
+                          onDuplicateNotes(
+                            selectedSharedNotes.map((note) => note.id),
+                          )
+                        }
+                        onArrange={(arrangement) =>
+                          // すでにその位置にある付箋は送らない。
+                          onPlaceNotes(
+                            arrangeNotes(
+                              selectedSharedNotes,
+                              arrangement,
+                            ).filter(
+                              (next) =>
+                                !selectedSharedNotes.some(
+                                  (note) =>
+                                    note.id === next.id &&
+                                    note.x === next.x &&
+                                    note.y === next.y,
+                                ),
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  );
+                })()
+              : null}
             <div
               data-testid="board-canvas"
               data-canvas-background="true"

@@ -635,6 +635,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("note:bring-to-front"),
     noteId: z.guid(),
   }),
+  // フリーボードで付箋を複製する。置き場所と作者はサーバーが決める。
+  z.strictObject({
+    type: z.literal("note:duplicate"),
+    noteId: z.guid(),
+    operationId: OptimisticOperationIdSchema,
+  }),
   z.strictObject({
     type: z.literal("note:drag:start"),
     noteId: z.guid(),

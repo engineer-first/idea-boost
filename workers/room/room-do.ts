@@ -279,6 +279,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
+    case "note:duplicate":
     case "note:exclude":
     case "note:restore":
     case "note:bulk-exclude":

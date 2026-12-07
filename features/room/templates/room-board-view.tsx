@@ -345,6 +345,8 @@ export type RoomBoardViewProps = {
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
+  onDuplicateNotes?: (noteIds: string[]) => void;
+  onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   boardFeatures?: BoardFeatureControls;
   noteCreationSupported?: boolean;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -498,6 +500,8 @@ export function RoomBoardView({
   strokes,
   onAddStroke,
   onDeleteStroke,
+  onDuplicateNotes,
+  onPlaceNotes,
   boardFeatures,
   noteCreationSupported = true,
   onPrivateNoteContentChange,
@@ -3088,6 +3092,8 @@ export function RoomBoardView({
             strokes={strokes}
             onAddStroke={onAddStroke}
             onDeleteStroke={onDeleteStroke}
+            onDuplicateNotes={onDuplicateNotes}
+            onPlaceNotes={onPlaceNotes}
             boardFeatures={boardFeatures}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
