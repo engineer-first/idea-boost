@@ -2004,6 +2004,7 @@ export function RoomBoardView({
     privateNotePublishBlocked,
     isNoteDragging,
     camera,
+    liveCamera,
     gridStyle,
     isPanning,
     onCanvasPointerDown: handleCanvasPointerDown,
@@ -3167,6 +3168,7 @@ export function RoomBoardView({
               ideaMapPlaneRef={ideaMapPlaneRef}
               privateToolbarRef={privateToolbarRef}
               camera={camera}
+              liveCamera={liveCamera}
               character={
                 // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
                 isPhoneBoard ? null : (

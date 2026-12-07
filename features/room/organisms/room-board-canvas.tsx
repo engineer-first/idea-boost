@@ -65,7 +65,11 @@ import {
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { findLatestStrokeBy } from "../logic/board-strokes";
-import { type CanvasCamera, worldToScreen } from "../logic/canvas-camera";
+import {
+  type CanvasCamera,
+  getCanvasGridStyle,
+  worldToScreen,
+} from "../logic/canvas-camera";
 import {
   getCursorLabelOffset,
   type RenderedRemoteCursorPresence,
@@ -82,6 +86,11 @@ import {
   getIdeaMapWorldNotePosition,
   IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
 } from "../logic/idea-value-feasibility-map";
+import {
+  cameraTransform,
+  type LiveCamera,
+  useLiveCamera,
+} from "../logic/live-camera";
 import type { Decision } from "../logic/room-reducer";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type {
@@ -115,6 +124,19 @@ const NO_STROKES: readonly BoardStroke[] = [];
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
+// カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
+function LiveCameraView({
+  live,
+  fallback,
+  children,
+}: {
+  live: LiveCamera | undefined;
+  fallback: CanvasCamera;
+  children: (camera: CanvasCamera) => ReactNode;
+}) {
+  return children(useLiveCamera(live, fallback));
+}
+
 function getMapDragPreviewTextStyle(
   displayScale: number,
   noteHeight: number,
@@ -203,6 +225,9 @@ export type RoomBoardCanvasProps = {
   privateToolbarRef: RefObject<HTMLDivElement | null>;
   permissions: BoardPermissions;
   camera: CanvasCamera;
+  // パン・ズームの途中に進む表示中のカメラ。渡すと、盤面の移動・方眼・カーソルなどは
+  // camera の描き直しを待たずにこちらへ合わせる。
+  liveCamera?: LiveCamera;
   displayZoom?: number;
   character?: ReactNode;
   gridStyle: CSSProperties;
@@ -327,6 +352,7 @@ export function RoomBoardCanvas({
   privateToolbarRef,
   permissions,
   camera,
+  liveCamera,
   displayZoom,
   character,
   gridStyle,
@@ -602,6 +628,28 @@ export function RoomBoardCanvas({
     ? (keyboardDecideHintNoteId ?? adoptionHoverNoteId)
     : null;
   const canvasZoom = displayZoom ?? camera.zoom;
+  const boardCanvasRef = useRef<HTMLDivElement>(null);
+  const gridBackdropRef = useRef<HTMLDivElement>(null);
+  // パン・ズームの途中は React を通さず、盤面の移動と方眼の位置だけを書き換える。
+  useLayoutEffect(() => {
+    if (!liveCamera) return;
+    const apply = () => {
+      const live = liveCamera.get();
+      if (boardCanvasRef.current)
+        boardCanvasRef.current.style.transform = cameraTransform(live);
+      const grid = getCanvasGridStyle(live);
+      for (const element of [
+        boardScrollerRef.current,
+        gridBackdropRef.current,
+      ]) {
+        if (!element) continue;
+        element.style.backgroundPosition = grid.backgroundPosition;
+        element.style.backgroundSize = grid.backgroundSize;
+      }
+    };
+    apply();
+    return liveCamera.subscribe(apply);
+  }, [liveCamera, boardScrollerRef]);
   const ideaMapNoteBodyFontSize = isIdeaValueFeasibilityMapVisible
     ? getIdeaMapNoteBodyFontSize(camera.zoom)
     : undefined;
@@ -897,36 +945,46 @@ export function RoomBoardCanvas({
   }
 
   const canvasZoomControls = (
-    <CanvasZoomControls
-      reactionControls={reactionControls}
-      moveHistory={isPhoneBoard ? undefined : moveHistory}
-      showNavigationControls={!isPhoneBoard}
-      compactTools={isPhoneBoard && phase.kind === "free"}
-      interactionTool={interactionTool}
-      onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
-      showPenTool={penAvailable}
-      moreTools={
-        phase.kind === "free" && boardFeatures
-          ? (buttonClassName) => (
-              <BoardToolsMenu
-                features={boardFeatures.features}
-                disabled={boardFeatures.disabled}
-                onChange={boardFeatures.change}
-                onCopyText={() =>
-                  navigator.clipboard.writeText(formatFreeBoardText(notes))
-                }
-                buttonClassName={buttonClassName}
-              />
-            )
-          : undefined
-      }
-      toolDisabled={toolDisabled}
-      zoom={canvasZoom}
-      onZoomOut={zoomOut}
-      onResetZoom={resetZoom}
-      onZoomIn={zoomIn}
-      onFitToNotes={fitToNotes}
-    />
+    <LiveCameraView live={liveCamera} fallback={camera}>
+      {(live) => (
+        <CanvasZoomControls
+          reactionControls={reactionControls}
+          moveHistory={isPhoneBoard ? undefined : moveHistory}
+          showNavigationControls={!isPhoneBoard}
+          compactTools={isPhoneBoard && phase.kind === "free"}
+          interactionTool={interactionTool}
+          onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
+          showPenTool={penAvailable}
+          moreTools={
+            phase.kind === "free" && boardFeatures
+              ? (buttonClassName) => (
+                  <BoardToolsMenu
+                    features={boardFeatures.features}
+                    disabled={boardFeatures.disabled}
+                    onChange={boardFeatures.change}
+                    onCopyText={() =>
+                      navigator.clipboard.writeText(formatFreeBoardText(notes))
+                    }
+                    buttonClassName={buttonClassName}
+                  />
+                )
+              : undefined
+          }
+          toolDisabled={toolDisabled}
+          zoom={
+            liveCamera
+              ? displayZoom === undefined
+                ? live.zoom
+                : liveCamera.toDisplayZoom(live.zoom)
+              : canvasZoom
+          }
+          onZoomOut={zoomOut}
+          onResetZoom={resetZoom}
+          onZoomIn={zoomIn}
+          onFitToNotes={fitToNotes}
+        />
+      )}
+    </LiveCameraView>
   );
 
   function renderPositionedNote(note: Note) {
@@ -1127,6 +1185,7 @@ export function RoomBoardCanvas({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-muted/20"
             data-testid="private-workspace-canvas-backdrop"
+            ref={gridBackdropRef}
             style={gridStyle}
           />
         ) : null}
@@ -1270,12 +1329,13 @@ export function RoomBoardCanvas({
             !marquee &&
             draggingNoteId === null &&
             localDraggingNoteId === null &&
-            selectedSharedNotes.length > 0
-              ? // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
-                (() => {
+            selectedSharedNotes.length > 0 ? (
+              // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
                   const anchor = selectionActionsAnchor(
                     selectedSharedNotes,
-                    camera,
+                    liveCameraValue,
                   );
                   return (
                     // 左右の端から 8px 内側に置き、狭い画面では左の空きが縮んで操作の列が画面からはみ出さない。
@@ -1330,9 +1390,11 @@ export function RoomBoardCanvas({
                       />
                     </div>
                   );
-                })()
-              : null}
+                }}
+              </LiveCameraView>
+            ) : null}
             <div
+              ref={boardCanvasRef}
               data-testid="board-canvas"
               data-canvas-background="true"
               className={
@@ -1341,7 +1403,7 @@ export function RoomBoardCanvas({
                   : "absolute top-0 left-0 min-h-full min-w-full"
               }
               style={{
-                transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
+                transform: cameraTransform(camera),
                 transformOrigin: "0 0",
                 willChange: "transform",
               }}
@@ -1450,34 +1512,45 @@ export function RoomBoardCanvas({
               ) : null}
             </div>
             {penActive ? (
-              <PenSurface
-                disabled={isDisconnected}
-                camera={camera}
-                erasing={penErasing}
-                color={penColor}
-                width={penWidth}
-                strokes={strokes}
-                onCommit={(points) =>
-                  onAddStroke?.({
-                    id: crypto.randomUUID(),
-                    color: penColor,
-                    width: penWidth,
-                    points,
-                  })
-                }
-                onErase={(strokeId) => onDeleteStroke?.(strokeId)}
-              />
-            ) : null}
-            {!isIdeaValueFeasibilityMapVisible
-              ? remoteCursors.map((cursor) => (
-                  <RemoteCursor
-                    key={cursor.userId}
-                    cursor={{ ...cursor, ...worldToScreen(cursor, camera) }}
-                    isIdle={cursor.isIdle}
-                    labelOffset={getCursorLabelOffset(cursor.userId)}
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => (
+                  <PenSurface
+                    disabled={isDisconnected}
+                    camera={liveCameraValue}
+                    erasing={penErasing}
+                    color={penColor}
+                    width={penWidth}
+                    strokes={strokes}
+                    onCommit={(points) =>
+                      onAddStroke?.({
+                        id: crypto.randomUUID(),
+                        color: penColor,
+                        width: penWidth,
+                        points,
+                      })
+                    }
+                    onErase={(strokeId) => onDeleteStroke?.(strokeId)}
                   />
-                ))
-              : null}
+                )}
+              </LiveCameraView>
+            ) : null}
+            {!isIdeaValueFeasibilityMapVisible && remoteCursors.length > 0 ? (
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) =>
+                  remoteCursors.map((cursor) => (
+                    <RemoteCursor
+                      key={cursor.userId}
+                      cursor={{
+                        ...cursor,
+                        ...worldToScreen(cursor, liveCameraValue),
+                      }}
+                      isIdle={cursor.isIdle}
+                      labelOffset={getCursorLabelOffset(cursor.userId)}
+                    />
+                  ))
+                }
+              </LiveCameraView>
+            ) : null}
           </div>
         </div>
         {dragPreview && typeof document !== "undefined"
@@ -1528,21 +1601,26 @@ export function RoomBoardCanvas({
         {writingCollapsed &&
         previewNoteId &&
         notes.some((note) => note.id === previewNoteId) ? (
-          <SharedNotePreview
-            note={notes.find((note) => note.id === previewNoteId) as Note}
-            anchor={
-              Array.from(
-                boardScrollerRef.current?.querySelectorAll<HTMLElement>(
-                  "[data-testid='note-card']",
-                ) ?? [],
-              ).find((element) => element.dataset.noteId === previewNoteId) ??
-              null
-            }
-            viewport={boardScrollerRef.current}
-            panel={privateToolbarRef.current}
-            layoutKey={`${camera.x}:${camera.y}:${camera.zoom}`}
-            onClose={() => setPreviewNoteId(null)}
-          />
+          <LiveCameraView live={liveCamera} fallback={camera}>
+            {(liveCameraValue) => (
+              <SharedNotePreview
+                note={notes.find((note) => note.id === previewNoteId) as Note}
+                anchor={
+                  Array.from(
+                    boardScrollerRef.current?.querySelectorAll<HTMLElement>(
+                      "[data-testid='note-card']",
+                    ) ?? [],
+                  ).find(
+                    (element) => element.dataset.noteId === previewNoteId,
+                  ) ?? null
+                }
+                viewport={boardScrollerRef.current}
+                panel={privateToolbarRef.current}
+                layoutKey={`${liveCameraValue.x}:${liveCameraValue.y}:${liveCameraValue.zoom}`}
+                onClose={() => setPreviewNoteId(null)}
+              />
+            )}
+          </LiveCameraView>
         ) : null}
         {writingCollapsed && notes.length === 0 ? (
           <p

@@ -82,6 +82,8 @@ export type RoomConnectionPreviewOptions = {
   currentUserId?: string;
   decision?: Decision | null;
   outcomePublished?: boolean;
+  // 付箋の移動を今の手順（移動の開始・途中・確定）で扱う接続にする。
+  moveProtocolVersion?: 1;
 };
 
 class PreviewSocket {
@@ -143,6 +145,9 @@ export function createRoomConnectionPreview(
     sharing: options.sharing ?? null,
     timer: options.timer ?? { status: "idle" },
     serverNow: Date.now(),
+    ...(options.moveProtocolVersion
+      ? { moveProtocolVersion: options.moveProtocolVersion }
+      : {}),
   });
   function open(created: PreviewSocket): void {
     if (created.readyState !== 0 || !canReconnect) return;
@@ -220,6 +225,10 @@ export function createRoomConnectionPreview(
       return { ok: true, name: input.name };
     },
     factory,
+    // 計測用のストーリーが、ほかの参加者の操作（途中位置・カーソル）を本人の接続へ流す。
+    serverMessage(message: ServerMessage) {
+      socket?.message(message);
+    },
     // テストはサーバーからの非同期イベントをこのfixture専用境界へ送る。
     serverEvent(kind: RoomPreviewServerEvent) {
       if (kind === "disconnect") {

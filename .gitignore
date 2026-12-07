@@ -71,6 +71,10 @@ workers/.wrangler/
 /tmp/*.sqlite
 /schema-diagrams/
 
+# 盤面の操作の重さの計測（scripts/perf/board-perf.mts）が作るビルドと結果。
+/tmp/perf-storybook/
+/tmp/perf/
+
 # 依存図生成の成果物（scripts/build-dependency-diagrams.mts が生成）。
 # storybook / build-storybook が自動再生成するためコミットしない。
 /dependency-diagrams/

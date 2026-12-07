@@ -4,35 +4,35 @@
 
 ## 知りたいことから探す
 
-| 知りたいこと                               | 読む資料                                                                                                    |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| 何を作るか・誰のためか                     | [PRD](prd.md)                                                                                               |
-| ステップ・操作・成果の振る舞い             | [進行仕様](product/sprint-flow.md)                                                                          |
-| キャンバス操作の方針を3分で読む            | [操作概要](product/canvas-interactions.md) → [実装用詳細](product/canvas-interactions/details.md)           |
-| FigJam / Miroの画像・GIFで操作を比較したい | [参考ギャラリー](product/canvas-interactions/reference-gallery.md)                                          |
-| 画面の色・文字・角丸・影をどうするか       | [DESIGN.md](../DESIGN.md)                                                                                   |
-| 画面や文書で何をどう呼ぶか                 | [用語集](glossary.md)                                                                                       |
-| コードをどこに置くか                       | [開発規約](development/conventions.md)                                                                      |
-| 何をどう検証するか                         | [テスト方針](development/testing.md)、[ローカル検証](development/local-verification.md)                     |
-| 本番の閲覧権限を付けたい                   | [認証と権限付与](operations/access.md)                                                                      |
-| PRの変更版をローカル起動なしで試したい     | [PR Preview](operations/preview.md)                                                                         |
-| 流入元・利用の計測を有効にしたい           | [利用分析](operations/analytics.md)                                                                         |
-| 本番を公開・復旧したい                     | [リリース運用](operations/release.md)                                                                       |
-| 企業ごとの専用環境を立てたい               | [専用環境](operations/dedicated-environment.md)                                                             |
-| Discord への通知を設定したい               | [Discord への通知](operations/discord-notify.md)                                                            |
-| データを置く地域（配置ヒント）を知りたい   | [データの置き場所](operations/data-location.md)                                                             |
-| 退会・ゲストの削除で何が消えるか知りたい   | [退会とゲストの自動削除](operations/account-deletion.md)                                                    |
-| 成果・意見の保存や削除を確認したい         | [共有成果](operations/shared-outcomes.md)、[意見](operations/feedback.md)                                   |
-| 専用環境で入室・保存期間・接続元を絞りたい | [入室・保存期間・接続元の設定](operations/access-controls.md)                                               |
-| 現在の構成とデータ責務を知りたい           | [構成概要](architecture/overview.md)                                                                        |
-| なぜこの設計を選んだか                     | [ADR](adr/README.md)                                                                                        |
-| Issue・チームの仕事を進めたい              | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md) |
-| エージェントのループで開発を進めたい       | [ループ開発](loop/README.md)、[完成台帳](loop/completion.json)                                              |
-| CodeRabbitのレビューを進めたい             | [レビュー運用](team/code-review.md)                                                                         |
-| 指示・skill・hookを保守したい              | [エージェント指示の保守](development/agent-maintenance.md)                                                  |
-| 開発サーバーの期限と常駐を選びたい         | [開発サーバーの起動と停止](development/dev-server-lifecycle.md)                                             |
-| 図や操作デモで理解したい                   | [公開HTMLの目次](site/index.html) / [GitHub Pages](https://engineer-first.github.io/idea-boost/)            |
-| 当時の検討を辿りたい                       | [過去資料](archive/README.md)                                                                               |
+| 知りたいこと                               | 読む資料                                                                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 何を作るか・誰のためか                     | [PRD](prd.md)                                                                                                                           |
+| ステップ・操作・成果の振る舞い             | [進行仕様](product/sprint-flow.md)                                                                                                      |
+| キャンバス操作の方針を3分で読む            | [操作概要](product/canvas-interactions.md) → [実装用詳細](product/canvas-interactions/details.md)                                       |
+| FigJam / Miroの画像・GIFで操作を比較したい | [参考ギャラリー](product/canvas-interactions/reference-gallery.md)                                                                      |
+| 画面の色・文字・角丸・影をどうするか       | [DESIGN.md](../DESIGN.md)                                                                                                               |
+| 画面や文書で何をどう呼ぶか                 | [用語集](glossary.md)                                                                                                                   |
+| コードをどこに置くか                       | [開発規約](development/conventions.md)                                                                                                  |
+| 何をどう検証するか                         | [テスト方針](development/testing.md)、[ローカル検証](development/local-verification.md)、[操作の重さを測る](development/performance.md) |
+| 本番の閲覧権限を付けたい                   | [認証と権限付与](operations/access.md)                                                                                                  |
+| PRの変更版をローカル起動なしで試したい     | [PR Preview](operations/preview.md)                                                                                                     |
+| 流入元・利用の計測を有効にしたい           | [利用分析](operations/analytics.md)                                                                                                     |
+| 本番を公開・復旧したい                     | [リリース運用](operations/release.md)                                                                                                   |
+| 企業ごとの専用環境を立てたい               | [専用環境](operations/dedicated-environment.md)                                                                                         |
+| Discord への通知を設定したい               | [Discord への通知](operations/discord-notify.md)                                                                                        |
+| データを置く地域（配置ヒント）を知りたい   | [データの置き場所](operations/data-location.md)                                                                                         |
+| 退会・ゲストの削除で何が消えるか知りたい   | [退会とゲストの自動削除](operations/account-deletion.md)                                                                                |
+| 成果・意見の保存や削除を確認したい         | [共有成果](operations/shared-outcomes.md)、[意見](operations/feedback.md)                                                               |
+| 専用環境で入室・保存期間・接続元を絞りたい | [入室・保存期間・接続元の設定](operations/access-controls.md)                                                                           |
+| 現在の構成とデータ責務を知りたい           | [構成概要](architecture/overview.md)                                                                                                    |
+| なぜこの設計を選んだか                     | [ADR](adr/README.md)                                                                                                                    |
+| Issue・チームの仕事を進めたい              | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md)                             |
+| エージェントのループで開発を進めたい       | [ループ開発](loop/README.md)、[完成台帳](loop/completion.json)                                                                          |
+| CodeRabbitのレビューを進めたい             | [レビュー運用](team/code-review.md)                                                                                                     |
+| 指示・skill・hookを保守したい              | [エージェント指示の保守](development/agent-maintenance.md)                                                                              |
+| 開発サーバーの期限と常駐を選びたい         | [開発サーバーの起動と停止](development/dev-server-lifecycle.md)                                                                         |
+| 図や操作デモで理解したい                   | [公開HTMLの目次](site/index.html) / [GitHub Pages](https://engineer-first.github.io/idea-boost/)                                        |
+| 当時の検討を辿りたい                       | [過去資料](archive/README.md)                                                                                                           |
 
 LPの画面イメージの更新は[HTML/CSSモックの更新](development/landing-mock.md)を参照。
 

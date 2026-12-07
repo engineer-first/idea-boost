@@ -504,6 +504,44 @@ it("発表者の表示領域の大きさが変わったら、スクロールし�
   }
 });
 
+it("発表者がホイールで動かしている途中も、止まるのを待たずに視点を送る", async () => {
+  stubResizeObserver();
+
+  const { view, socket } = connectWithSnapshot(
+    [],
+    { phase: buildPhaseStep(2, 1), members: presenterFollowMembers },
+    () => {
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, 1180, 820);
+    },
+  );
+
+  try {
+    const viewport = screen.getByTestId("board-scroller");
+    await waitFor(() => {
+      expect(sentViewUpdates(socket)).toHaveLength(1);
+    });
+    const [first] = sentViewUpdates(socket);
+
+    act(() => {
+      viewport.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaX: 120,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    // 送る間隔の間引きを待って、動かした後の視点が届く。
+    await waitFor(() => {
+      expect(sentViewUpdates(socket).at(-1)?.view).not.toEqual(first.view);
+    });
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("発表者でない人の表示領域の大きさが変わっても、視点を送らない", async () => {
   const resize = stubResizeObserver();
 

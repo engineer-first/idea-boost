@@ -54,6 +54,7 @@
     "dev:verify": "node --no-warnings scripts/dev-server.mts -- scripts/verification.mts",
     "dev:verify:persistent": "node --no-warnings scripts/dev-server.mts --persistent -- scripts/verification.mts",
     "probe:note-move": "node --no-warnings scripts/loop/note-move-probe.mts",
+    "perf:board": "node --no-warnings scripts/perf/board-perf.mts",
     "test:verification": "npm run gen:room-do-migrations && vitest run --config vitest.verification.config.mts",
     "release:record": "node scripts/release-history.mts",
     "release:submit": "node scripts/deploy-production.mts submit",
