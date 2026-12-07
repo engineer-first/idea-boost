@@ -91,9 +91,9 @@ const DECISION_SLIDES: readonly StepGuideSlide[] = [
     illustrationAlt: "付箋上の票を参考に、チームで1つを話し合う",
   },
   {
-    title: "「採用する付箋を選ぶ」から1枚選ぼう。",
+    title: "決定するモードに入って、1枚選ぼう。",
     description:
-      "ボタンを押してから付箋を選ぶと、チームの決定になります。決定したら、右上のボタンで次へ進みましょう。",
+      "「決定する付箋を選ぶ」を押してから付箋を押すと、チームの決定になります。決定したら、次のステップへ進みましょう。",
     illustration: "decision",
     videoSrc: "/onboarding/step-1-5.webm",
     illustrationAlt:

@@ -50,6 +50,10 @@ describe.skipIf(!includeMobile).each([
     );
     await page.getByTestId("phase-loop-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // 開いた直後は決定するモードの外。入口を押してモードに入る。
+    await page
+      .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
+      .tap();
     // 画面の中で、ほかの部品に隠れていない候補を指で押す。
     const point = await page.evaluate(() => {
       for (const target of document.querySelectorAll<HTMLElement>(

@@ -376,10 +376,11 @@
     "selected": "Selected {target}",
     "confirmed": "One {target} selected",
     "undo": "Undo selection",
-    "clickToSelect": "Select the {target} to adopt",
+    "modeTitle": "Decide mode",
+    "clickToSelect": "Tap the {target} to decide",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
-    "chooseNote": "Choose a note to adopt",
+    "chooseNote": "Choose the {target} to decide",
     "sheetLabel": "{target} to adopt",
     "decide": "Choose this"
   },

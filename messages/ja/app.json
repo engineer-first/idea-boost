@@ -376,10 +376,11 @@
     "selected": "採用する{target}の確定状態",
     "confirmed": "{target}を1件確定済み",
     "undo": "確定を取り消す",
-    "clickToSelect": "採用する{target}をクリック",
+    "modeTitle": "決定するモード",
+    "clickToSelect": "決める{target}を押してください",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
-    "chooseNote": "採用する付箋を選ぶ",
+    "chooseNote": "決定する{target}を選ぶ",
     "sheetLabel": "採用する{target}",
     "decide": "これに決める"
   },
