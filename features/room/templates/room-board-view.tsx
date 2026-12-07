@@ -45,6 +45,7 @@ import {
   DotVotePalette,
   DotVoteSticker,
   dotVotePhaseOf,
+  keyboardVoteStickerPosition,
 } from "@/features/dot-vote";
 import {
   type FeedbackControls,
@@ -104,6 +105,7 @@ import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
 import { SelectedNoteSheet } from "../molecules/selected-note-sheet";
 import { TimerAlert } from "../molecules/timer-alert";
+import { VoteSwipeDeck } from "../molecules/vote-swipe-deck";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import { RoomBoardCanvas } from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
@@ -1310,6 +1312,37 @@ export function RoomBoardView({
         footer={restartWritingControl}
       />
     ) : null;
+  // スマホ縦の投票では、下半分を使うシールの置き場の代わりに、候補の付箋を 1 枚ずつカードで読み、
+  // はらった向きでシールを貼る（案 B）。指す位置が無いので、キーボードで貼るときと同じく
+  // 付箋の下の余白へ、貼られたシールを避けて置く。
+  const voteSwipeNotes =
+    isPhoneVoting && phasePermissions.canVote
+      ? confirmedNotes.filter((note) => !note.excluded)
+      : null;
+  const voteSwipeDeck =
+    voteSwipeNotes !== null ? (
+      <VoteSwipeDeck
+        notes={voteSwipeNotes.map((note) => ({
+          id: note.id,
+          color: note.color,
+          content: draftValue?.(note.id) ?? note.content,
+          own: {
+            subjective: note.dotVotes.subjective.ownCount,
+            objective: note.dotVotes.objective.ownCount,
+          },
+        }))}
+        phase={dotVotePhaseOf(phase)}
+        remaining={voteRemaining}
+        disabled={isDisconnected || boardInteractionBlocked}
+        onVote={(noteId, kind) => {
+          const note = voteSwipeNotes.find(({ id }) => id === noteId);
+          if (!note) return;
+          const { x, y } = keyboardVoteStickerPosition(note.dotVoteStickers, 0);
+          onNoteVote(noteId, kind, x, y);
+        }}
+        onRemove={onNoteVoteRemove}
+      />
+    ) : null;
   const progressBarControls =
     mapCardDeck ??
     (restartWritingControl !== null || autoGroupControl !== null ? (
@@ -1835,21 +1868,6 @@ export function RoomBoardView({
       event.preventDefault();
       event.stopPropagation();
       roomNotify.cannotVoteExcludedNote(notifications);
-      return;
-    }
-    // スマホ縦では、同じシールを自分が貼った付箋をもう一度タップすると1票外す（F1）。
-    // 同じ付箋に重ねて貼るときは、パレットからドラッグする。
-    if (
-      isPhoneBoard &&
-      (confirmedNotes.find(({ id }) => id === noteId)?.dotVotes[
-        selectedVoteKind
-      ].ownCount ?? 0) > 0
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      onNoteVoteRemove(noteId, selectedVoteKind);
-      // 指で押した所に貼る見本を残すと、外したのにまだ貼ってあるように見える。
-      setVoteStampPointer(null);
       return;
     }
     const rect = note.getBoundingClientRect();
@@ -3227,7 +3245,15 @@ export function RoomBoardView({
             </div>
           </div>
         ) : null}
-        {isVotingStep(phase) ? (
+        {voteSwipeDeck !== null ? (
+          <div
+            className="pointer-events-none absolute inset-x-3 bottom-[var(--board-mobile-controls-bottom)] z-40 flex justify-center"
+            data-testid="vote-swipe-hud"
+            data-board-fit-edge="bottom"
+          >
+            {voteSwipeDeck}
+          </div>
+        ) : isVotingStep(phase) ? (
           <div
             className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-mobile-controls-bottom)]"
             data-testid="vote-palette-hud"
