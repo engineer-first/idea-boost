@@ -5,6 +5,12 @@ import type {
   FollowThroughUpdate,
 } from "../../contracts/outcome-follow-through";
 import type {
+  GraphAction,
+  GraphCard,
+  GraphCardContext,
+  GraphResponse,
+} from "../../contracts/outcome-graph";
+import type {
   PrdAuthor,
   PrdResponse,
   PrdUpdate,
@@ -33,6 +39,11 @@ import {
   FollowThroughConflict,
   OutcomeFollowThroughStorage,
 } from "./outcome-follow-through";
+import {
+  type GraphActionResult,
+  type GraphAnswerResult,
+  OutcomeGraphStorage,
+} from "./outcome-graph";
 import { OutcomePrdStorage, type PrdUpdateResult } from "./outcome-prd";
 import {
   generateReflection,
@@ -272,6 +283,7 @@ export class RoomDO extends DurableObject {
   private readonly autoGrouping: AutoGroupingService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
+  private readonly graph: OutcomeGraphStorage;
   private readonly broadcaster: RoomBroadcaster;
   private readonly outcomes: SharedOutcomeStorage;
   private readonly history: ProgressHistoryStorage;
@@ -311,6 +323,7 @@ export class RoomDO extends DurableObject {
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.prd = new OutcomePrdStorage(ctx, this.completed);
+    this.graph = new OutcomeGraphStorage(ctx, this.completed);
     this.reflection = new OutcomeReflectionStorage(
       ctx,
       this.completed,
@@ -1334,6 +1347,40 @@ export class RoomDO extends DurableObject {
     author: PrdAuthor,
   ): Promise<PrdUpdateResult | null> {
     return this.prd.update(userId, update, author);
+  }
+
+  async getOutcomeGraph(userId: string): Promise<GraphResponse | null> {
+    return this.graph.get(userId);
+  }
+
+  /** グラフへの人の操作（カードを置く・動かす）。回答は answerGraphCard だけが入れる。 */
+  async actOnOutcomeGraph(
+    userId: string,
+    action: GraphAction,
+  ): Promise<GraphActionResult | null> {
+    return this.graph.act(userId, action);
+  }
+
+  /** 本人がつないだ AI の回答を、指示のカードに 1 度だけ入れる。 */
+  async answerGraphCard(
+    userId: string,
+    cardId: string,
+    body: string,
+    model: string | null,
+  ): Promise<GraphAnswerResult | null> {
+    return this.graph.answer(userId, cardId, body, model);
+  }
+
+  /** AI に渡す経路。閲覧者でない・カードが無いときは null。 */
+  async getGraphCardContext(
+    userId: string,
+    cardId: string,
+  ): Promise<GraphCardContext | null> {
+    return this.graph.context(userId, cardId) ?? null;
+  }
+
+  async listWaitingGraphCards(userId: string): Promise<GraphCard[] | null> {
+    return this.graph.waiting(userId);
   }
 
   async getCompletedBoard(

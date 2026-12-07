@@ -3,6 +3,7 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { GRAPH_ROOT_ID, type GraphResponse } from "../contracts/outcome-graph";
 import type { PrdResponse } from "../contracts/outcome-prd";
 import worker, { type ApiWorkerEnv } from "./api-worker";
 import {
@@ -366,6 +367,9 @@ describe("自分の AI からつなぐ MCP", () => {
         "list_my_rooms",
         "get_prd_context",
         "save_prd_draft",
+        "list_waiting_cards",
+        "get_card_context",
+        "submit_card_answer",
       ]);
       const rooms = await tool(token, "list_my_rooms", {});
       expect(rooms.structuredContent?.rooms).toEqual(
@@ -406,6 +410,89 @@ describe("自分の AI からつなぐ MCP", () => {
     }
   });
 
+  it("グラフで実行を待つカードの経路を読み、回答を 1 度だけ入れる", async () => {
+    const room = await complete();
+    try {
+      const cookie = await sessionCookieFor(host);
+      const placed = (await (
+        await call(`/api/completed-rooms/${room.roomId}/graph`, {
+          method: "POST",
+          headers: { Cookie: cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "create",
+            kind: "prompt",
+            parents: [GRAPH_ROOT_ID],
+            instruction: "誰の困りごとかを 3 行で",
+            x: 0,
+            y: 0,
+          }),
+        })
+      ).json()) as GraphResponse;
+      const card = placed.cards[0];
+      // ほかの閲覧者の AI には、待ち一覧にも出さず、答えさせない。
+      const other = await connect(guest);
+      expect(
+        (await tool(other, "list_waiting_cards", { roomId: room.roomId }))
+          .structuredContent?.cards,
+      ).toEqual([]);
+      const stolen = await tool(other, "submit_card_answer", {
+        roomId: room.roomId,
+        cardId: card?.id,
+        answer: "横取り",
+      });
+      expect(stolen.isError).toBe(true);
+      const token = await connect(host);
+      const waiting = await tool(token, "list_waiting_cards", {
+        roomId: room.roomId,
+      });
+      expect(waiting.structuredContent?.cards).toEqual([
+        expect.objectContaining({
+          id: card?.id,
+          instruction: "誰の困りごとかを 3 行で",
+          mine: true,
+        }),
+      ]);
+      const context = await tool(token, "get_card_context", {
+        roomId: room.roomId,
+        cardId: card?.id,
+      });
+      expect(context.structuredContent).toMatchObject({
+        outcome: { issue: "決定1", question: "決定2", idea: "決定3" },
+        path: [],
+        card: { id: card?.id, instruction: "誰の困りごとかを 3 行で" },
+      });
+      const submitted = await tool(token, "submit_card_answer", {
+        roomId: room.roomId,
+        cardId: card?.id,
+        answer: "1・2 年生。空きコマに一人。",
+        model: "claude-test",
+      });
+      expect(submitted.isError).toBeFalsy();
+      const again = await tool(token, "submit_card_answer", {
+        roomId: room.roomId,
+        cardId: card?.id,
+        answer: "書き換え",
+      });
+      expect(again.isError).toBe(true);
+      const read = (await (
+        await call(`/api/completed-rooms/${room.roomId}/graph`, {
+          headers: { Cookie: await sessionCookieFor(guest) },
+        })
+      ).json()) as GraphResponse;
+      expect(read.cards[0]?.answer).toMatchObject({
+        body: "1・2 年生。空きコマに一人。",
+        model: "claude-test",
+        mine: false,
+      });
+      expect(
+        (await tool(token, "list_waiting_cards", { roomId: room.roomId }))
+          .structuredContent?.cards,
+      ).toEqual([]);
+    } finally {
+      room.socket.close();
+    }
+  });
+
   it("閲覧できない成果は、ある成果と同じく見つからないと返し、書かせない", async () => {
     const room = await complete();
     // 部外者も Idea Boost のアカウントは持っている（自分のルームを作ったことがある）。
@@ -422,6 +509,15 @@ describe("自分の AI からつなぐ MCP", () => {
           { roomId: room.roomId, section: "problem", revision: 0, body: "x" },
         ],
         ["get_prd_context", { roomId: crypto.randomUUID() }],
+        ["list_waiting_cards", { roomId: room.roomId }],
+        [
+          "get_card_context",
+          { roomId: room.roomId, cardId: crypto.randomUUID() },
+        ],
+        [
+          "submit_card_answer",
+          { roomId: room.roomId, cardId: crypto.randomUUID(), answer: "x" },
+        ],
       ] as const) {
         const result = await tool(token, name, args);
         expect(result.isError).toBe(true);

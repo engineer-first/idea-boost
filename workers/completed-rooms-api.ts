@@ -12,6 +12,7 @@ import {
   FOLLOW_THROUGH_BODY_MAX,
   FollowThroughUpdateSchema,
 } from "../contracts/outcome-follow-through";
+import { GRAPH_BODY_MAX, GraphActionSchema } from "../contracts/outcome-graph";
 import { PRD_BODY_MAX, PrdUpdateSchema } from "../contracts/outcome-prd";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
@@ -124,6 +125,8 @@ export async function handleCompletedRooms(
     return handleFollowThrough(request, env, userId, followThrough[1]);
   const prd = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/prd$/);
   if (prd) return handlePrd(request, env, userId, prd[1], sessionKind);
+  const graph = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/graph$/);
+  if (graph) return handleGraph(request, env, userId, graph[1]);
   const reflection = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
@@ -349,4 +352,48 @@ async function handlePrd(
       409,
     );
   return completedJson({ ...result.value, connector });
+}
+
+/**
+ * 成果から PRD を組み立てるグラフ。画面から人がカードを置き、動かす入口で、回答はここでは書かせない（MCP だけ）。
+ * 閲覧者の確認と期限は RoomDO の完了成果で行い、閲覧者でなければ不存在と同じ 404 にする。
+ */
+async function handleGraph(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+): Promise<Response> {
+  if (!["GET", "POST"].includes(request.method))
+    return completedJson({ error: "利用できない操作です。" }, 405);
+  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
+    return notFound();
+  const stub = namedDurableObject(env.ROOM_DO, roomId);
+  if (request.method === "GET") {
+    const result = await stub.getOutcomeGraph(userId);
+    return result ? completedJson(result) : notFound();
+  }
+  let input: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > GRAPH_BODY_MAX)
+      return completedJson({ error: "入力が長すぎます。" }, 400);
+    input = JSON.parse(text);
+  } catch {
+    return completedJson({ error: "入力が不正です。" }, 400);
+  }
+  const parsed = GraphActionSchema.safeParse(input);
+  if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
+  const result = await stub.actOnOutcomeGraph(userId, parsed.data);
+  if (!result) return notFound();
+  switch (result.kind) {
+    case "ok":
+      return completedJson(result.value);
+    case "invalid":
+      return completedJson({ error: result.error }, 400);
+    case "full":
+      return completedJson({ error: result.error }, 409);
+    case "missing":
+      return completedJson({ error: "カードが見つかりません。" }, 404);
+  }
 }

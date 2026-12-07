@@ -103,11 +103,23 @@
 
 - 入口は `/api/mcp`（MCP の Streamable HTTP。JSON 応答だけで、状態を持たない）。OAuth は `/api/oauth/authorize`・`/api/oauth/token`・`/api/oauth/register`（動的クライアント登録）と、`/.well-known/oauth-authorization-server`・`/.well-known/oauth-protected-resource/api/mcp`。実装は `workers/mcp/`、道具の入力は `contracts/prd-mcp.ts`。
 - つなげるのは、Google でログインした、許可された組織の、退会していない人だけ。許可の画面は Idea Boost のログインを使い、つなぐ AI の名前（自己申告）と送り先のホストを出す。ゲストには許可させない。
-- 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）の 3 つ。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。
+- 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）と、グラフのカード用の `list_waiting_cards`（自分が置き、回答を待つ指示のカード）・`get_card_context`（カードの指示と経路）・`submit_card_answer`（回答を 1 度だけ入れる）。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。
 - アクセストークンは 1 時間、リフレッシュトークンは 30 日使わなければ切れる。呼び出しのたびに D1 の今のアカウントを確かめ、退会した・許可ドメインから外れたアカウントのトークンは 401 にする。退会したときは、その人がつないだ許可も `OAUTH_KV` から消す。
 - 本番で使うには、api-worker（`workers/wrangler.jsonc`）に次の 2 つが要る。どちらかが無い環境では、入口はすべて 404 で、成果画面にも案内を出さない。
   - KV の binding `OAUTH_KV`（OAuth のクライアント・許可・トークンの保存先）
   - var の `MCP_RESOURCE`（例: `https://ideaboost.dev/api/mcp`。成果画面の「つなぐ URL」にもなる）
+
+## PRD を組み立てるグラフの保存と期限
+
+成果から PRD を組み立てるカード（人が書いた指示と AI の回答、または人が足した文脈）を、どこに置き、誰に見せ、いつ消すか。
+
+- RoomDO の `outcome_graph_cards` にだけ置く。D1 へは写さないので、運営向け閲覧・`d1:export` の対象外で、運営は読まない。
+- 人の操作（カードを置く・動かす）は `/api/completed-rooms/:id/graph`。回答は各自の AI が MCP の `submit_card_answer` で入れ、画面からは入れられない。閲覧者と期限の確かめ方は PRD の下書きと同じで、それ以外は不存在と同じ 404 にする。
+- カードを置いた人・答えた AI の持ち主のアカウント ID は RoomDO に残すが、画面へは「自分のものか」だけを返し、ほかの人の ID は返さない。
+- 回答を入れられるのは、カードを置いた人がつないだ AI だけ（ほかの閲覧者が先回りして固定しないように）。回答は 1 度だけ入り、入った後は指示・回答・親を書き換えない。作り直しは同じ親から別のカードを置く。位置だけは閲覧者の誰でも動かせる。カードは消さない。
+- 親は根（決めた内容）か、置いてあるカードで、回答のまだ無い指示にはつなげない。親は最大 `GRAPH_PARENTS_MAX`、カードは 1 つの成果に `GRAPH_CARDS_MAX` まで（`contracts/outcome-graph.ts`）。
+- AI に渡す経路はサーバーが組み立てる。決めた 3 件と、選んだカードの祖先を置いた順に 1 回ずつ並べ、`CARD_CONTEXT_MAX` を超えたら古い祖先から外して外した数を伝える。
+- 完了成果の期限（初回完了から180日）で、ほかの成果と同じ削除の中でカードごと消す。
 
 ## AIエージェントへデータを渡す
 

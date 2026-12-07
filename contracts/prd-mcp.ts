@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARD_ANSWER_MAX, GraphCardIdSchema } from "./outcome-graph";
 import { PRD_SECTION_BODY_MAX, PrdSectionKeySchema } from "./outcome-prd";
 
 /**
@@ -30,6 +31,30 @@ export const SavePrdDraftInputSchema = z.strictObject({
     .string()
     .max(PRD_SECTION_BODY_MAX)
     .describe("節の本文（Markdown 可）。前の版は Idea Boost に残る"),
+});
+
+const roomId = z.guid().describe("list_my_rooms で得た完了ルームの ID");
+const cardId = GraphCardIdSchema.describe(
+  "list_waiting_cards で得たカードの ID、または利用者が伝えたカードの ID",
+);
+export const ListWaitingCardsInputSchema = z.strictObject({ roomId });
+export const GetCardContextInputSchema = z.strictObject({ roomId, cardId });
+export const SubmitCardAnswerInputSchema = z.strictObject({
+  roomId,
+  cardId,
+  answer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CARD_ANSWER_MAX)
+    .describe(
+      "カードの指示への回答（Markdown 可）。入れた後は書き換えられない",
+    ),
+  model: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("回答を作ったモデルの名前（分かれば）"),
 });
 
 export type GetPrdContextInput = z.infer<typeof GetPrdContextInputSchema>;
