@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type { PRD_SECTION_KEYS } from "../../contracts/outcome-prd";
 import {
+  GetCardContextInputSchema,
   GetPrdContextInputSchema,
   ListMyRoomsInputSchema,
+  ListWaitingCardsInputSchema,
   MCP_PROTOCOL_VERSIONS,
   MCP_ROOMS_LIMIT,
   SavePrdDraftInputSchema,
+  SubmitCardAnswerInputSchema,
 } from "../../contracts/prd-mcp";
 import type { ApiWorkerEnv } from "../api-worker";
 import { listCompletedRooms } from "../completed-rooms-api";
@@ -18,7 +21,10 @@ import { isCreationPublished } from "../lib/room-creation";
  */
 const SERVER_INFO = { name: "idea-boost", version: "1.0.0" };
 const INSTRUCTIONS =
-  "Idea Boost のルームで決めたアイデアから、PRD の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。";
+  "Idea Boost のルームで決めたアイデアから、PRD の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。" +
+  "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。";
+const CARD_NOT_FOUND =
+  "カードが見つかりません。成果の期限が過ぎたか、閲覧できない成果です。";
 const NOT_FOUND =
   "成果が見つかりません。期限が過ぎたか、閲覧できない成果です。";
 const SECTION_GUIDE: Record<(typeof PRD_SECTION_KEYS)[number], string> = {
@@ -79,6 +85,30 @@ const TOOLS = [
     description:
       "PRD の下書きの 1 つの節を保存します。revision は get_prd_context で読んだその節の値です。ほかの人が先に書いていれば保存せず、最新を返します。前の版は消えません。",
     schema: SavePrdDraftInputSchema,
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  {
+    name: "list_waiting_cards",
+    title: "実行を待つカードの一覧",
+    description:
+      "成果のグラフで、あなたが置き、AI の回答を待っている指示のカードを返します。",
+    schema: ListWaitingCardsInputSchema,
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_card_context",
+    title: "カードの経路を読む",
+    description:
+      "カードの指示と、AI に渡す文脈（決めた課題・問い・アイデアと、根からそのカードまでの祖先の指示と回答）を返します。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
+    schema: GetCardContextInputSchema,
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "submit_card_answer",
+    title: "カードに回答を入れる",
+    description:
+      "あなたが置いた指示のカードに回答を入れ、カードを固定します。入れられるのは 1 度だけです。すでに回答があれば入れずに、その回答を返します。",
+    schema: SubmitCardAnswerInputSchema,
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
 ] as const;
@@ -145,6 +175,56 @@ async function runTool(
           structuredContent: { conflict: true, section },
         };
       return ok({ saved: true, section });
+    }
+    case "list_waiting_cards": {
+      const parsed = ListWaitingCardsInputSchema.safeParse(input);
+      if (!parsed.success) return fail("入力が不正です。");
+      const stub = await readableStub(env, parsed.data.roomId);
+      const cards = stub ? await stub.listWaitingGraphCards(userId) : null;
+      if (!cards) return fail(NOT_FOUND);
+      return ok({
+        roomId: parsed.data.roomId,
+        cards: cards.map(({ id, instruction, parents, createdAt, mine }) => ({
+          id,
+          instruction,
+          merged: parents.length > 1,
+          createdAt,
+          mine,
+        })),
+      });
+    }
+    case "get_card_context": {
+      const parsed = GetCardContextInputSchema.safeParse(input);
+      if (!parsed.success) return fail("入力が不正です。");
+      const stub = await readableStub(env, parsed.data.roomId);
+      const context = stub
+        ? await stub.getGraphCardContext(userId, parsed.data.cardId)
+        : null;
+      if (!context) return fail(CARD_NOT_FOUND);
+      return ok({ roomId: parsed.data.roomId, ...context });
+    }
+    case "submit_card_answer": {
+      const parsed = SubmitCardAnswerInputSchema.safeParse(input);
+      if (!parsed.success) return fail("入力が不正です。");
+      const { roomId, cardId, answer, model } = parsed.data;
+      const stub = await readableStub(env, roomId);
+      const result = stub
+        ? await stub.answerGraphCard(userId, cardId, answer, model ?? null)
+        : null;
+      if (!result || result.kind === "missing") return fail(CARD_NOT_FOUND);
+      if (result.kind === "invalid") return fail(result.error);
+      if (result.kind === "forbidden")
+        return fail(
+          "このカードは、置いた人の AI だけが答えられます。同じ親から自分のカードを置いてもらい、そのカードに答えてください。",
+        );
+      if (result.kind === "already")
+        return {
+          ...fail(
+            "このカードにはもう回答が入っています。回答は書き換えられません。別の答えを出すときは、利用者に同じ親から新しいカードを置いてもらってください。",
+          ),
+          structuredContent: { already: true, card: result.card },
+        };
+      return ok({ answered: true, card: result.card });
     }
     default:
       return null;

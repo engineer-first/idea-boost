@@ -48,6 +48,8 @@ const ALL_TABLES = [
   "note_votes",
   "notes",
   "outcome_follow_through",
+  "outcome_graph_answers",
+  "outcome_graph_cards",
   "outcome_prd_versions",
   "outcome_reflections",
   "pending_phase_transition",

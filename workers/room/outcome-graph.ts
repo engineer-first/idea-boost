@@ -1,0 +1,260 @@
+import {
+  CARD_CONTEXT_MAX,
+  GRAPH_CARDS_MAX,
+  GRAPH_ROOT_ID,
+  type GraphAction,
+  type GraphCard,
+  type GraphCardContext,
+  GraphCardKindSchema,
+  type GraphCreateCard,
+  type GraphPathStep,
+  type GraphResponse,
+} from "../../contracts/outcome-graph";
+import type { PrdSource } from "../../contracts/outcome-prd";
+import type { CompletedRoomStorage } from "./completed-rooms";
+
+type Row = {
+  id: string;
+  seq: number;
+  kind: string;
+  parents_json: string;
+  instruction: string;
+  requested_by: string;
+  answer: string | null;
+  answer_model: string | null;
+  answered_by: string | null;
+  answered_at: number | null;
+  x: number;
+  y: number;
+  created_at: number;
+};
+type Viewer = NonNullable<ReturnType<CompletedRoomStorage["viewer"]>>;
+
+export type GraphActionResult =
+  | { kind: "ok"; value: GraphResponse }
+  | { kind: "invalid"; error: string }
+  | { kind: "full"; error: string }
+  | { kind: "missing" };
+export type GraphAnswerResult =
+  | { kind: "answered"; card: GraphCard }
+  | { kind: "already"; card: GraphCard }
+  | { kind: "invalid"; error: string }
+  | { kind: "forbidden" }
+  | { kind: "missing" };
+
+export const GRAPH_FULL_ERROR = `カードは 1 つの成果に ${GRAPH_CARDS_MAX} 枚までです。`;
+
+function source(viewer: Viewer): PrdSource {
+  const content = (phase: number) =>
+    viewer.decisions.find((decision) => decision.phase === phase)?.content ??
+    "";
+  return { issue: content(1), question: content(2), idea: content(3) };
+}
+function parentsOf(row: Row): string[] {
+  return JSON.parse(row.parents_json) as string[];
+}
+
+/**
+ * 完了ルームの、PRD を組み立てるグラフ。RoomDO の SQLite だけに置き、D1 へは写さない。
+ * 回答の入ったカードは書き換えず、カードは消さない。成果の期限で CompletedRoomStorage.expire が表ごと消す。
+ */
+export class OutcomeGraphStorage {
+  constructor(
+    private readonly ctx: DurableObjectState,
+    private readonly completed: Pick<CompletedRoomStorage, "viewer">,
+  ) {}
+  private get sql(): SqlStorage {
+    return this.ctx.storage.sql;
+  }
+  private rows(): Row[] {
+    return this.sql
+      .exec<Row>(
+        "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id ORDER BY c.seq",
+      )
+      .toArray();
+  }
+  private row(cardId: string): Row | null {
+    return (
+      this.sql
+        .exec<Row>(
+          "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id WHERE c.id=?",
+          cardId,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+  /** ほかの人の ID は返さず、自分のものかだけを返す。 */
+  private card(row: Row, userId: string): GraphCard {
+    return {
+      id: row.id,
+      kind: GraphCardKindSchema.parse(row.kind),
+      parents: parentsOf(row),
+      instruction: row.instruction,
+      answer:
+        row.answer !== null && row.answered_at !== null
+          ? {
+              body: row.answer,
+              model: row.answer_model,
+              answeredAt: row.answered_at,
+              mine: row.answered_by === userId,
+            }
+          : null,
+      x: row.x,
+      y: row.y,
+      createdAt: row.created_at,
+      mine: row.requested_by === userId,
+    };
+  }
+  private respond(viewer: Viewer, userId: string): GraphResponse {
+    return {
+      expiresAt: viewer.expiresAt,
+      source: source(viewer),
+      cards: this.rows().map((row) => this.card(row, userId)),
+    };
+  }
+  get(userId: string): GraphResponse | null {
+    const viewer = this.completed.viewer(userId);
+    return viewer ? this.respond(viewer, userId) : null;
+  }
+  /** 人の操作（置く・動かす）。閲覧者でなければ null。 */
+  act(userId: string, action: GraphAction): GraphActionResult | null {
+    const viewer = this.completed.viewer(userId);
+    if (!viewer) return null;
+    if (action.action === "move") {
+      if (!this.row(action.cardId)) return { kind: "missing" };
+      this.sql.exec(
+        "UPDATE outcome_graph_cards SET x=?,y=? WHERE id=?",
+        action.x,
+        action.y,
+        action.cardId,
+      );
+      return { kind: "ok", value: this.respond(viewer, userId) };
+    }
+    const problem = this.checkParents(action);
+    if (problem) return { kind: "invalid", error: problem };
+    const counts = this.sql
+      .exec<{ count: number; seq: number | null }>(
+        "SELECT COUNT(*) AS count, MAX(seq) AS seq FROM outcome_graph_cards",
+      )
+      .toArray()[0];
+    if ((counts?.count ?? 0) >= GRAPH_CARDS_MAX)
+      return { kind: "full", error: GRAPH_FULL_ERROR };
+    this.sql.exec(
+      "INSERT INTO outcome_graph_cards(id,seq,kind,parents_json,instruction,requested_by,x,y,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+      crypto.randomUUID(),
+      (counts?.seq ?? 0) + 1,
+      action.kind,
+      JSON.stringify(action.parents),
+      action.instruction,
+      userId,
+      action.x,
+      action.y,
+      Date.now(),
+    );
+    return { kind: "ok", value: this.respond(viewer, userId) };
+  }
+  /** 親は根か、置いてあるカード。回答のまだ無い指示にはつなげない（経路が欠けるため）。 */
+  private checkParents(action: GraphCreateCard): string | null {
+    if (new Set(action.parents).size !== action.parents.length)
+      return "同じカードを 2 回つなげません。";
+    for (const parent of action.parents) {
+      if (parent === GRAPH_ROOT_ID) continue;
+      const row = this.row(parent);
+      if (!row) return "つなぐカードが見つかりません。";
+      if (row.kind === "prompt" && row.answer === null)
+        return "回答のまだ無いカードにはつなげません。";
+    }
+    return null;
+  }
+  /**
+   * 指示のカードに、本人がつないだ AI の回答を入れる。入れられるのは 1 度だけで、後から書き換えない。
+   * 答えられるのはカードを置いた人の AI だけ（ほかの閲覧者が先回りして固定しないように）。閲覧者でなければ null。
+   */
+  answer(
+    userId: string,
+    cardId: string,
+    body: string,
+    model: string | null,
+  ): GraphAnswerResult | null {
+    if (!this.completed.viewer(userId)) return null;
+    const row = this.row(cardId);
+    if (!row) return { kind: "missing" };
+    if (row.kind !== "prompt")
+      return { kind: "invalid", error: "文脈のカードには回答を入れません。" };
+    if (row.answer !== null)
+      return { kind: "already", card: this.card(row, userId) };
+    if (row.requested_by !== userId) return { kind: "forbidden" };
+    this.sql.exec(
+      "INSERT INTO outcome_graph_answers(card_id,body,model,answered_by,answered_at) VALUES(?,?,?,?,?)",
+      cardId,
+      body,
+      model,
+      userId,
+      Date.now(),
+    );
+    const saved = this.row(cardId);
+    if (!saved) return { kind: "missing" };
+    return { kind: "answered", card: this.card(saved, userId) };
+  }
+  /** 自分が置き、回答を待っている指示のカード。古い順に返す。 */
+  waiting(userId: string): GraphCard[] | null {
+    if (!this.completed.viewer(userId)) return null;
+    return this.rows()
+      .filter(
+        (row) =>
+          row.kind === "prompt" &&
+          row.answer === null &&
+          row.requested_by === userId,
+      )
+      .map((row) => this.card(row, userId));
+  }
+  /**
+   * AI に渡す文脈。根（決めた内容）と、選んだカードの祖先を置いた順に 1 回ずつ並べる。
+   * 上限を超えたら古い祖先から外す。閲覧者でなければ null、カードが無ければ undefined。
+   */
+  context(userId: string, cardId: string): GraphCardContext | null | undefined {
+    const viewer = this.completed.viewer(userId);
+    if (!viewer) return null;
+    const rows = this.rows();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const target = byId.get(cardId);
+    if (!target) return undefined;
+    const ancestors = new Set<string>();
+    const queue = parentsOf(target);
+    while (queue.length > 0) {
+      const id = queue.pop();
+      if (!id || id === GRAPH_ROOT_ID || ancestors.has(id)) continue;
+      const row = byId.get(id);
+      if (!row) continue;
+      ancestors.add(id);
+      queue.push(...parentsOf(row));
+    }
+    const steps: GraphPathStep[] = rows
+      .filter((row) => ancestors.has(row.id))
+      .map((row) => ({
+        id: row.id,
+        kind: GraphCardKindSchema.parse(row.kind),
+        instruction: row.instruction,
+        answer: row.answer,
+      }));
+    const sizeOf = (step: GraphPathStep) =>
+      step.instruction.length + (step.answer?.length ?? 0);
+    let size = steps.reduce((sum, step) => sum + sizeOf(step), 0);
+    let omitted = 0;
+    while (size > CARD_CONTEXT_MAX && omitted < steps.length) {
+      size -= sizeOf(steps[omitted] as GraphPathStep);
+      omitted += 1;
+    }
+    return {
+      outcome: source(viewer),
+      path: steps.slice(omitted),
+      omitted,
+      card: {
+        id: target.id,
+        instruction: target.instruction,
+        answer: target.answer,
+        merged: parentsOf(target).length > 1,
+      },
+    };
+  }
+}
