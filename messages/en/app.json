@@ -1075,6 +1075,63 @@
       "signInLead": "Only people signed in with Google can connect their own Claude. After you sign in, you'll come back to this step, with anything you were writing."
     }
   },
+  "outcomeGraph": {
+    "title": "AI & PRD",
+    "back": "Back to outcome",
+    "loading": "Loading cards…",
+    "loadError": "Could not load the cards.",
+    "retry": "Reload",
+    "cards": "Cards",
+    "prd": "PRD",
+    "root": "Decisions",
+    "issue": "Issue",
+    "question": "Question",
+    "idea": "Idea",
+    "number": "#{n}",
+    "chip": {
+      "prompt": "Prompt",
+      "note": "Context"
+    },
+    "waiting": "Waiting for an answer",
+    "answer": "Answer",
+    "mine": "You",
+    "merged": "From {count} cards",
+    "path": "Blue lines show the path the AI receives for the selected card.",
+    "selected": "Selected cards",
+    "from": "Continue from {cards}",
+    "kind": "Type",
+    "kinds": {
+      "prompt": "Ask the AI",
+      "note": "Add context"
+    },
+    "field": {
+      "prompt": "Prompt for the AI",
+      "note": "Context to add"
+    },
+    "place": "Place",
+    "placeError": "Could not place the card. Please try again.",
+    "moveError": "Could not move the card.",
+    "merge": "Merge",
+    "mergeHint": "Select more cards to pass them to the AI together.",
+    "cannotContinue": "You can continue from this card after it gets an answer.",
+    "run": "Run with my Claude",
+    "runPrompt": "Run card {cardId} of the Idea Boost outcome (room ID: {roomId}). Read the path with get_card_context, answer the card's prompt, and submit it with submit_card_answer.",
+    "runHint": "The answer appears here once Claude submits it. If this is your first time, connect from \"Write with my Claude\" in the PRD.",
+    "waitingOthers": "Waiting for the AI of the person who placed it.",
+    "signIn": "Sign in with Google to run",
+    "readAll": "Read all",
+    "close": "Close",
+    "model": "Answer by {model}",
+    "canvasLabel": "Card canvas",
+    "open": "Build on the canvas",
+    "after": "After {cards}",
+    "controls": {
+      "label": "View controls",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit view"
+    }
+  },
   "shareCard": {
     "title": "Create a share card",
     "items": "Show on the card",

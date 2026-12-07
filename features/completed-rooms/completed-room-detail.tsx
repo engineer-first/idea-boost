@@ -183,6 +183,7 @@ export function CompletedRoomDetail({
             roomId={roomId}
             userId={userId}
             onSignIn={prdSignIn}
+            canvasHref={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
           />
         ) : undefined
       }

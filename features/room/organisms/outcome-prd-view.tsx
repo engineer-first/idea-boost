@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, Pencil } from "lucide-react";
+import { Bot, Check, Pencil, Workflow } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type FormEvent,
@@ -40,6 +40,8 @@ export type OutcomePrdViewProps = {
   onSave: (section: PrdSectionKey, body: string) => void;
   /** 自分の AI で書く案内など、見出しの下に置くもの。 */
   guide?: ReactNode;
+  /** カードを組み立てるキャンバスへの入口。キャンバスの中の PRD では出さない。 */
+  canvasHref?: string;
   /**
    * 書きかけを同じタブの sessionStorage に残すときの鍵の頭。
    * ログインなどで画面を離れて戻っても、保存していない書きかけを戻す。
@@ -61,8 +63,10 @@ export function OutcomePrdView({
   onSave,
   guide,
   draftKey,
+  canvasHref,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
+  const tGraph = useTranslations("app.outcomeGraph");
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="mt-8 space-y-4">
@@ -72,6 +76,14 @@ export function OutcomePrdView({
         </h2>
         <p className="mt-1 text-base leading-7">{t("lead")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{t("sharedNote")}</p>
+        {canvasHref ? (
+          <Button asChild variant="secondary" className="mt-3 min-h-11">
+            <a href={canvasHref}>
+              <Workflow aria-hidden="true" />
+              {tGraph("open")}
+            </a>
+          </Button>
+        ) : null}
       </div>
       {guide}
       {loadError ? (

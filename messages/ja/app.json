@@ -841,6 +841,63 @@
       "signInLead": "自分の Claude につなげるのは、Google でログインした人だけです。ログインすると、この画面のこの段に戻ります。書きかけの内容も残ります。"
     }
   },
+  "outcomeGraph": {
+    "title": "AI と PRD",
+    "back": "成果へ",
+    "loading": "カードを読み込み中…",
+    "loadError": "カードを読み込めませんでした。",
+    "retry": "もう一度読み込む",
+    "cards": "カード",
+    "prd": "PRD",
+    "root": "決めた内容",
+    "issue": "課題",
+    "question": "問い",
+    "idea": "アイデア",
+    "number": "#{n}",
+    "chip": {
+      "prompt": "指示",
+      "note": "文脈"
+    },
+    "waiting": "回答待ち",
+    "answer": "回答",
+    "mine": "あなた",
+    "merged": "{count} 枚から",
+    "path": "青い線が、選んだカードで AI に渡る経路です。",
+    "selected": "選んだカード",
+    "from": "{cards} の先に書く",
+    "kind": "種類",
+    "kinds": {
+      "prompt": "AI に頼む",
+      "note": "文脈を足す"
+    },
+    "field": {
+      "prompt": "AI への指示",
+      "note": "足す文脈"
+    },
+    "place": "置く",
+    "placeError": "カードを置けませんでした。もう一度置いてください。",
+    "moveError": "カードを動かせませんでした。",
+    "merge": "合流させる",
+    "mergeHint": "ほかのカードも選ぶと、まとめて AI に渡せます。",
+    "cannotContinue": "回答が入るまで、このカードの先には書けません。",
+    "run": "自分の Claude で実行",
+    "runPrompt": "Idea Boost の成果（ルーム ID: {roomId}）のカード {cardId} を実行してください。get_card_context で経路を読み、カードの指示に答えて、submit_card_answer で回答を入れてください。",
+    "runHint": "Claude で回答が入ると、ここに出ます。はじめてのときは、PRD の「自分の Claude で書く」でつないでください。",
+    "waitingOthers": "置いた人の AI の回答を待っています。",
+    "signIn": "Google でログインして実行",
+    "readAll": "全文を読む",
+    "close": "閉じる",
+    "model": "{model} の回答",
+    "canvasLabel": "カードのキャンバス",
+    "open": "キャンバスで組み立てる",
+    "after": "{cards} から",
+    "controls": {
+      "label": "表示の操作",
+      "zoomIn": "拡大",
+      "zoomOut": "縮小",
+      "fitView": "全体を表示"
+    }
+  },
   "shareCard": {
     "title": "共有カードを作る",
     "items": "カードに載せる内容",
