@@ -89,3 +89,7 @@ export const WithConnector: Story = {
     ),
   },
 };
+/** 成果の PRD の段。カードを組み立てるキャンバスへの入口を出す。 */
+export const WithCanvasEntry: Story = {
+  args: { canvasHref: "/completed-rooms/room/graph" },
+};

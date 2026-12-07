@@ -865,7 +865,6 @@
     "answer": "回答",
     "mine": "あなた",
     "merged": "{count} 枚から",
-    "path": "青い線が、選んだカードで AI に渡る経路です。",
     "selected": "選んだカード",
     "from": "{cards} の先に書く",
     "kind": "種類",
@@ -899,7 +898,8 @@
       "zoomIn": "拡大",
       "zoomOut": "縮小",
       "fitView": "全体を表示"
-    }
+    },
+    "onPath": "AI に渡る"
   },
   "shareCard": {
     "title": "共有カードを作る",

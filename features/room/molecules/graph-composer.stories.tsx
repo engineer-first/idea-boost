@@ -69,3 +69,5 @@ export const PlaceFailed: Story = {
   args: { error: "カードを置けませんでした。もう一度置いてください。" },
 };
 export const ReadAll: Story = { args: { onReadAll: fn() } };
+/** 置いている間。二重に置けないようにする。 */
+export const Placing: Story = { args: { placing: true } };
