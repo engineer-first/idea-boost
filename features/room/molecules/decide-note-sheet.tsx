@@ -3,10 +3,12 @@
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { type DotVotePhase, DotVoteSticker } from "@/features/dot-vote";
 import type { AdoptionPhaseNumber } from "./adopt-note-control";
 import { BoardSheet, BoardSheetNote } from "./board-sheet";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 
 export type DecideNoteSheetProps = {
   phaseNumber: AdoptionPhaseNumber;
@@ -34,6 +36,12 @@ export function DecideNoteSheet({
 }: DecideNoteSheetProps) {
   const t = useTranslations("app.boardAdopt");
   const canvas = useTranslations("app.boardCanvas");
+  // 開始待ちで投票を外したフェーズでは、票の数（0票）を出さない。
+  const votingSkipped = isSkippedStep(
+    useBoardSkippedSteps(),
+    phaseNumber,
+    VOTING_STEP_BY_PHASE[phaseNumber],
+  );
   const targetLabel = t(
     phaseNumber === 1
       ? "targetNote"
@@ -53,20 +61,25 @@ export function DecideNoteSheet({
           content={note.content}
           placeholder={canvas("noContent")}
         />
-        <div className="flex items-center gap-2">
-          <DotVoteSticker
-            kind="subjective"
-            count={note.subjectiveCount}
-            state="result"
-            phase={votePhase}
-          />
-          <DotVoteSticker
-            kind="objective"
-            count={note.objectiveCount}
-            state="result"
-            phase={votePhase}
-          />
-        </div>
+        {votingSkipped ? null : (
+          <div
+            data-testid="decide-note-sheet-votes"
+            className="flex items-center gap-2"
+          >
+            <DotVoteSticker
+              kind="subjective"
+              count={note.subjectiveCount}
+              state="result"
+              phase={votePhase}
+            />
+            <DotVoteSticker
+              kind="objective"
+              count={note.objectiveCount}
+              state="result"
+              phase={votePhase}
+            />
+          </div>
+        )}
       </div>
       <Button
         type="button"

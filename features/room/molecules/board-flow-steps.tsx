@@ -18,6 +18,7 @@ import {
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
+import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {
@@ -31,6 +32,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   const customMapStepName = useCustomMapStepName();
+  const skippedSteps = useBoardSkippedSteps();
   const [viewedPhase, setViewedPhase] = useState<PhaseNumber>(
     phase.kind === "step" ? phase.phase : 1,
   );
@@ -87,53 +89,60 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
           className={styles.stepScroll}
         >
           <ol aria-label={t("allPhaseSteps")} className={styles.steps}>
-            {Object.keys(ROOM_PHASE_STEP_LABELS[number]).map((step) => {
-              const current =
-                phase.kind === "step" &&
-                phase.phase === number &&
-                phase.step === Number(step);
-              const completed =
-                phase.kind === "step" &&
-                (number < phase.phase ||
-                  (number === phase.phase && Number(step) < phase.step));
-              const kind = getStepKind({
-                kind: "step",
-                phase: number,
-                step: Number(step),
-              } as RoomStepPhase);
-              const Icon = STEP_KIND_ICONS[kind];
-              return (
-                <li
-                  key={step}
-                  aria-current={current ? "step" : undefined}
-                  data-testid={current ? "board-current-step" : undefined}
-                  data-kind={kind}
-                  data-state={completed ? "done" : undefined}
-                >
-                  {completed ? (
-                    <span
-                      role="img"
-                      aria-label={t("completed")}
-                      className={styles.stepMarker}
-                    >
-                      <Check aria-hidden="true" className="size-3.5" />
+            {Object.keys(ROOM_PHASE_STEP_LABELS[number])
+              // 開始待ちで外したステップは並べない。
+              .filter(
+                (step) => !isSkippedStep(skippedSteps, number, Number(step)),
+              )
+              .map((step) => {
+                const current =
+                  phase.kind === "step" &&
+                  phase.phase === number &&
+                  phase.step === Number(step);
+                const completed =
+                  phase.kind === "step" &&
+                  (number < phase.phase ||
+                    (number === phase.phase && Number(step) < phase.step));
+                const kind = getStepKind({
+                  kind: "step",
+                  phase: number,
+                  step: Number(step),
+                } as RoomStepPhase);
+                const Icon = STEP_KIND_ICONS[kind];
+                return (
+                  <li
+                    key={step}
+                    aria-current={current ? "step" : undefined}
+                    data-testid={current ? "board-current-step" : undefined}
+                    data-kind={kind}
+                    data-state={completed ? "done" : undefined}
+                  >
+                    {completed ? (
+                      <span
+                        role="img"
+                        aria-label={t("completed")}
+                        className={styles.stepMarker}
+                      >
+                        <Check aria-hidden="true" className="size-3.5" />
+                      </span>
+                    ) : (
+                      <span aria-hidden="true" className={styles.stepMarker}>
+                        <Icon className="size-3.5" strokeWidth={2.25} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 break-words">
+                      {number === 3 && step === "3" && customMapStepName
+                        ? customMapStepName
+                        : translate(`fullSteps.${number}-${step}`)}
                     </span>
-                  ) : (
-                    <span aria-hidden="true" className={styles.stepMarker}>
-                      <Icon className="size-3.5" strokeWidth={2.25} />
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1 break-words">
-                    {number === 3 && step === "3" && customMapStepName
-                      ? customMapStepName
-                      : translate(`fullSteps.${number}-${step}`)}
-                  </span>
-                  {current ? (
-                    <span className={styles.currentLabel}>{t("current")}</span>
-                  ) : null}
-                </li>
-              );
-            })}
+                    {current ? (
+                      <span className={styles.currentLabel}>
+                        {t("current")}
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
           </ol>
         </TabsContent>
       ))}

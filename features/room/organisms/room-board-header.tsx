@@ -65,6 +65,7 @@ import {
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
+import { getNextLabelKey } from "../logic/advance-notice";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import {
@@ -94,6 +95,7 @@ import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
+import { useBoardSkippedSteps } from "../molecules/skipped-steps-context";
 import {
   type StepGuideController,
   StepOneOnboardingSlide,
@@ -229,6 +231,7 @@ export function RoomBoardHeader({
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
+  const skippedSteps = useBoardSkippedSteps();
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
   const locationMessages = useTranslations("app.boardLocation");
   const contextMessages = useTranslations("app.boardContext");
@@ -1438,7 +1441,7 @@ export function RoomBoardHeader({
         <PullToAdvance
           key={`${phase.phase}-${phase.step}:${phaseRevision}`}
           nextLabel={(locationMessages as (key: string) => string)(
-            `nextLabels.${phase.phase}-${phase.step}`,
+            `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
           )}
           disabled={nextStepDisabled}
           waitingLabel={nextStepWaitingLabel(

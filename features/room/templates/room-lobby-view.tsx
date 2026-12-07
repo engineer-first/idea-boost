@@ -20,6 +20,7 @@ import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomNameControls } from "../logic/use-room-name";
+import type { SkippedStepsControls } from "../logic/use-skipped-steps";
 import type { StepMinutesControls } from "../logic/use-step-minutes";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
@@ -54,6 +55,7 @@ export type RoomLobbyViewProps = {
   stepMinutes?: StepMinutesControls;
   // 2軸の軸の名前と背景の型。渡さない画面では入口を出さない。
   ideaMapSettings?: IdeaMapSettingsControls;
+  skippedSteps?: SkippedStepsControls;
   connectedUserIds?: readonly string[];
 };
 
@@ -75,6 +77,7 @@ export function RoomLobbyView({
   avatarChange,
   stepMinutes,
   ideaMapSettings,
+  skippedSteps,
   connectedUserIds,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
@@ -280,6 +283,11 @@ export function RoomLobbyView({
             ideaMapSettings.disabled ||
             isStarting ||
             isLeaving
+          }
+          skippedSteps={skippedSteps?.skippedSteps}
+          onSkipToggle={skippedSteps?.toggle}
+          skipDisabled={
+            !skippedSteps || skippedSteps.disabled || isStarting || isLeaving
           }
         />
 

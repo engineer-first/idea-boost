@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   type RenderOptions,
   render,
@@ -23,6 +24,7 @@ import {
   IDEA_MAP_WORLD_Y_AXIS_WIDTH,
 } from "../logic/idea-value-feasibility-map";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
+import { SkippedStepsProvider } from "../molecules/skipped-steps-context";
 import { RoomBoardCanvas } from "./room-board-canvas";
 
 function setup(
@@ -2381,4 +2383,26 @@ it("追加執筆の共有グループは所属と名前を表示し、名前編�
   );
   fireEvent.doubleClick(screen.getByTestId("group-name-display"));
   expect(screen.queryByTestId("group-name-input")).not.toBeInTheDocument();
+});
+
+describe("開始待ちで投票を外したフェーズ", () => {
+  it("決定では票の結果を付箋に出さない。外していなければ出す", () => {
+    const phase = buildPhaseStep(5);
+    setup({ phase, permissions: getBoardPermissions(phase) });
+    expect(screen.getAllByTestId("note-vote-results").length).toBeGreaterThan(
+      0,
+    );
+    cleanup();
+    setup(
+      { phase, permissions: getBoardPermissions(phase) },
+      {
+        wrapper: ({ children }) => (
+          <SkippedStepsProvider skippedSteps={["1-4"]}>
+            {children}
+          </SkippedStepsProvider>
+        ),
+      },
+    );
+    expect(screen.queryByTestId("note-vote-results")).not.toBeInTheDocument();
+  });
 });

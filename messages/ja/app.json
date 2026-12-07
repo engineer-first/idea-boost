@@ -161,7 +161,12 @@
     "minutesLabel": "{step}の時間（分）",
     "minutesFailed": "時間を変えられませんでした。もう一度お試しください。",
     "ideaMapFailed": "2軸の設定を変えられませんでした。もう一度お試しください。",
-    "mapStepName": "{y}×{x}で評価"
+    "mapStepName": "{y}×{x}で評価",
+    "skipFailed": "ステップの設定を変えられませんでした。もう一度お試しください。",
+    "skipStep": "{step}を外す",
+    "restoreStep": "{step}を戻す",
+    "skipStepShort": "このステップを外す",
+    "restoreStepShort": "このステップを戻す"
   },
   "boardHeader": {
     "votingComplete": "投票完了",

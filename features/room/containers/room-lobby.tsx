@@ -33,6 +33,7 @@ import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { useSkippedSteps } from "../logic/use-skipped-steps";
 import { useStepMinutes } from "../logic/use-step-minutes";
 import { RoomLobbyView } from "../templates/room-lobby-view";
 
@@ -128,6 +129,12 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
   });
+  const skippedSteps = useSkippedSteps({
+    skippedSteps: roomState.skippedSteps,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
   const displayName = useRoomDisplayName({
     roomId,
     save: saveDisplayNameAction,
@@ -204,6 +211,7 @@ export function RoomLobby({
     if (memberRemoval.applyMessage(message)) return;
     if (stepMinutes.applyMessage(message)) return;
     if (ideaMapSettings.applyMessage(message)) return;
+    if (skippedSteps.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
@@ -270,6 +278,7 @@ export function RoomLobby({
       roomName={roomName}
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
+      skippedSteps={skippedSteps}
       memberRemoval={memberRemoval}
       members={roomState.members}
       currentUserId={currentUserId}

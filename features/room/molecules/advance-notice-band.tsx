@@ -11,9 +11,11 @@ import {
 import type { RoomStepPhase } from "@/contracts/phase";
 import {
   getAdvanceNoticeSecondsLeft,
+  getNextLabelKey,
   getNextStepPhase,
 } from "../logic/advance-notice";
 import styles from "./advance-notice-band.module.css";
+import { useBoardSkippedSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
@@ -85,12 +87,14 @@ export function AdvanceNoticeBand({
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
+  const skippedSteps = useBoardSkippedSteps();
   const seconds = getAdvanceNoticeSecondsLeft(endsAt, serverOffsetMs, now);
   const leftRatio =
     durationMs > 0
       ? Math.min(1, Math.max(0, (endsAt - (now + serverOffsetMs)) / durationMs))
       : 0;
-  const next = getNextStepPhase(phase);
+  // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
+  const next = getNextStepPhase(phase, skippedSteps);
   const phaseKey = `${phase.phase}-${phase.step}`;
   const who =
     cause === "member"
@@ -131,7 +135,9 @@ export function AdvanceNoticeBand({
                 ),
               })}
             </p>
-            <p className={styles.todo}>{translate(`todo.${phaseKey}`)}</p>
+            <p className={styles.todo}>
+              {translate(`todo.${getNextLabelKey(phase, skippedSteps)}`)}
+            </p>
             <p className={styles.enough}>{translate(`enough.${phaseKey}`)}</p>
           </>
         ) : null}

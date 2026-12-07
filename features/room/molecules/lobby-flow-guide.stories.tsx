@@ -4,6 +4,10 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
+import {
+  SKIPPABLE_STEP_KEYS,
+  type SkippedSteps,
+} from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { LobbyFlowGuide, type LobbyFlowGuideProps } from "./lobby-flow-guide";
 import styles from "./lobby-flow-guide.stories.module.css";
@@ -98,4 +102,38 @@ export const CustomIdeaMapSettingsNarrow: Story = {
     },
   },
   render: (args) => <EditableIdeaMap {...args} />,
+};
+
+function SkippableSteps(props: LobbyFlowGuideProps) {
+  const [skipped, setSkipped] = useState<SkippedSteps>(
+    props.skippedSteps ?? [],
+  );
+  return (
+    <LobbyFlowGuide
+      {...props}
+      skippedSteps={skipped}
+      onSkipToggle={(key) =>
+        setSkipped((current) =>
+          SKIPPABLE_STEP_KEYS.filter((candidate) =>
+            candidate === key
+              ? !current.includes(candidate)
+              : current.includes(candidate),
+          ),
+        )
+      }
+      onStepMinutesChange={() => {}}
+    />
+  );
+}
+
+export const SkippableStepsWide: Story = {
+  name: "ステップを外せる",
+  args: { skippedSteps: ["1-3", "3-3"] },
+  render: (args) => <SkippableSteps {...args} />,
+};
+export const SkippableStepsNarrow: Story = {
+  name: "ステップを外せる（スマホ幅）",
+  parameters: { guideWidth: 328 },
+  args: { skippedSteps: ["1-4", "2-3"] },
+  render: (args) => <SkippableSteps {...args} />,
 };

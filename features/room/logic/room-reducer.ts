@@ -22,6 +22,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 
 export type Member = ProtocolMember;
@@ -104,6 +105,17 @@ export function applyIdeaMapSettingsServerMessage(
     return message.ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS;
   if (message.type === "room:idea-map-settings-changed")
     return message.ideaMapSettings;
+  return state;
+}
+
+// 開始待ちで外したステップ。真実は RoomDO にあり、配られた形をそのまま持つ。
+export function applySkippedStepsServerMessage(
+  state: SkippedSteps,
+  message: ServerMessage,
+): SkippedSteps {
+  if (message.type === "snapshot") return message.skippedSteps ?? [];
+  if (message.type === "room:skipped-steps-changed")
+    return message.skippedSteps;
   return state;
 }
 
@@ -212,6 +224,7 @@ export function applyMemberServerMessage(
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
+    case "room:skipped-steps-changed":
     case "group:auto:state":
     case "error":
       return members;
@@ -298,6 +311,7 @@ export function applyVotingCompletionServerMessage(
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
+    case "room:skipped-steps-changed":
     case "group:auto:state":
     case "error":
       return completedVoterIds;
@@ -388,6 +402,7 @@ export function applyDecisionServerMessage(
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
+    case "room:skipped-steps-changed":
     case "group:auto:state":
     case "error":
       return decision;
@@ -492,6 +507,7 @@ export function applyPhaseServerMessage(
     case "room:entry-lock-changed":
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
+    case "room:skipped-steps-changed":
     case "group:auto:state":
     case "error":
       return phase;

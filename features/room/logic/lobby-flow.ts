@@ -8,6 +8,7 @@ import {
   ROOM_PHASE_STEP_LABELS,
   type RoomStepPhase,
 } from "@/contracts/phase";
+import { isSkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { getFacilitationGuide } from "./facilitation-guide";
 import { PHASE_LABELS, PHASE_NUMBERS, type PhaseNumber } from "./phase-labels";
@@ -33,6 +34,10 @@ export type LobbyFlowStep = {
   action: string;
   minutes: number;
   kind: LobbyFlowStepKind;
+  // 開始待ちで外せるステップか。外せるのはグループ化・投票・2軸評価だけ。
+  skippable: boolean;
+  // 開始待ちで外したステップ。時間の合計に入れない。
+  skipped: boolean;
 };
 
 export type LobbyFlowPhase = {
@@ -70,11 +75,18 @@ function buildStep(phaseNumber: PhaseNumber, step: number): LobbyFlowStep {
     action: guide.action,
     minutes: guide.durationMinutes,
     kind: getStepKind(phase),
+    skippable: isSkippableStepKey(`${phaseNumber}-${step}`),
+    skipped: false,
   };
 }
 
-function sumMinutes(items: readonly { minutes: number }[]): number {
-  return items.reduce((total, item) => total + item.minutes, 0);
+function sumMinutes(
+  items: readonly { minutes: number; skipped?: boolean }[],
+): number {
+  return items.reduce(
+    (total, item) => (item.skipped ? total : total + item.minutes),
+    0,
+  );
 }
 
 const LOBBY_FLOW_OVERVIEW: LobbyFlowOverview = (() => {
@@ -121,9 +133,14 @@ const ENGLISH_STEPS: Record<string, { name: string; action: string }> = {
 export function getLobbyFlowOverview(
   locale: AppLocale = "ja",
   stepMinutes: StepMinutesMap = {},
+  skippedSteps: readonly string[] = [],
 ): LobbyFlowOverview {
   const english = locale === "en";
-  if (!english && Object.keys(stepMinutes).length === 0)
+  if (
+    !english &&
+    Object.keys(stepMinutes).length === 0 &&
+    skippedSteps.length === 0
+  )
     return LOBBY_FLOW_OVERVIEW;
   const phases = LOBBY_FLOW_OVERVIEW.phases.map((phase) => {
     const steps = phase.steps.map((step) => ({
@@ -138,6 +155,7 @@ export function getLobbyFlowOverview(
         { kind: "step", phase: step.phase, step: step.step } as RoomStepPhase,
         stepMinutes,
       ),
+      skipped: skippedSteps.includes(step.number),
     }));
     return {
       ...phase,

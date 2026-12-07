@@ -203,6 +203,7 @@ import {
   getSharingState,
   resetSharingForPhase,
 } from "./sharing-state";
+import { getSkippedSteps, skippedStepsHandlers } from "./skipped-steps";
 import { getStepMinutes, stepMinutesHandlers } from "./step-minutes";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
@@ -224,6 +225,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...entryLockHandlers,
   ...stepMinutesHandlers,
   ...ideaMapSettingsHandlers,
+  ...skippedStepsHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -255,6 +257,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:entry-lock":
     case "room:step-minutes":
     case "room:idea-map-settings":
+    case "room:skipped-steps":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2318,6 +2321,7 @@ export class RoomDO extends DurableObject {
       entryLocked: isEntryLocked(this.sql),
       stepMinutes: getStepMinutes(this.sql),
       ideaMapSettings: getIdeaMapSettings(this.sql),
+      skippedSteps: getSkippedSteps(this.sql),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,
