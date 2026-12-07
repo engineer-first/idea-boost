@@ -211,6 +211,51 @@ describe("IdeaMapCardDeck", () => {
     expect(screen.queryByTestId("idea-map-card-ghost")).not.toBeInTheDocument();
   });
 
+  it("動かしている間にカードが無くなり、また出てきたときも動かして置ける", () => {
+    const onPlace = vi.fn(() => true);
+    const { rerender } = render(
+      <IdeaMapCardDeck
+        notes={notes}
+        getPlaneRect={() => plane}
+        onPlace={onPlace}
+      />,
+    );
+    now = 0;
+    fireEvent.pointerDown(screen.getByRole("button", { name: /カード/ }), {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    rerender(
+      <IdeaMapCardDeck
+        notes={[]}
+        getPlaneRect={() => plane}
+        onPlace={onPlace}
+      />,
+    );
+    rerender(
+      <IdeaMapCardDeck
+        notes={notes}
+        getPlaneRect={() => plane}
+        onPlace={onPlace}
+      />,
+    );
+    // 新しい指（別の pointerId）で動かす。
+    const card = screen.getByRole("button", { name: /カード/ });
+    now = 1000;
+    fireEvent.pointerDown(card, {
+      pointerId: 2,
+      button: 0,
+      clientX: 200,
+      clientY: 700,
+    });
+    now = 1400;
+    fireEvent.pointerMove(card, { pointerId: 2, clientX: 240, clientY: 690 });
+    fireEvent.pointerUp(card, { pointerId: 2, clientX: 240, clientY: 690 });
+    expect(onPlace).toHaveBeenCalledOnce();
+  });
+
   it("離すときにマップが見えなくなっていたら、影を消して置かない", () => {
     let visible = true;
     const onPlace = vi.fn(() => true);

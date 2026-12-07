@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -83,6 +84,16 @@ export function IdeaMapCardDeck({
   const cardRef = useRef<HTMLButtonElement>(null);
   const quadrantRef = useRef<string | null>(null);
   const hint = useGestureHint("map-card");
+
+  const empty = current === null;
+  // 動かしている間にカードが無くなると指を離す合図が届かないので、残った動きを捨てる。
+  // 捨てないと、カードがまた出てきても動かせない。
+  useEffect(() => {
+    if (!empty) return;
+    dragRef.current = null;
+    setGhost(null);
+    setOffset({ dx: 0, dy: 0 });
+  }, [empty]);
 
   if (current === null) return null;
   const position = ids.indexOf(current.id) + 1;
