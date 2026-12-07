@@ -1224,7 +1224,8 @@
     "timeUpCheckConditions": "時間になりました。進行条件を確認してください。",
     "timeUpExtend": "時間になりました。1分延長できます。",
     "circleLabel": "{label}。{action}",
-    "circleTitle": "{label}（{instructions}）"
+    "circleTitle": "{label}（{instructions}）",
+    "gaugeLabel": "残り時間"
   },
   "boardIdeaGuide": {
     "heading": "問いに答える方法を書こう",

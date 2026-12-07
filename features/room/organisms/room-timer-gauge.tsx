@@ -13,6 +13,7 @@ const systemNow = (): number => Date.now();
 // スマホ縦のタイマー。浮いた丸い時計の代わりに、画面の上端に残り時間のゲージと秒数を 1 行で出す。
 // 時計は上部の現在地や案内に重なって配置を崩すため、スマホでは場所を取らない帯にする
 // （2026-12-07 のオーナーの実機での指摘）。操作（開始・再開・＋1分）は帯の右端のボタンで行う。
+// 延長も使い切った時間切れでも、PC のように消さず空のゲージを残し、上の欄の位置を動かさない。
 export function RoomTimerGauge({
   timer,
   serverOffsetMs,
@@ -63,22 +64,23 @@ export function RoomTimerGauge({
     time: display.label,
   });
   const percent = Math.round(display.remainingRatio * 100);
+  // 押せない間は面を外し、破線の枠で示す（DESIGN.md のボタン）。
   const actionClass =
-    "pointer-events-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+    "pointer-events-auto inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary px-3 text-xs font-bold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-dashed disabled:border-line-strong disabled:bg-background disabled:text-muted-foreground";
 
   return (
     <div
       data-testid="timer-gauge"
       data-urgency={display.urgency}
       data-status={ended ? "ended" : timer.status}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] flex h-9 items-center gap-2 bg-background px-3 pt-[env(safe-area-inset-top)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[70] flex h-9 items-center gap-2 bg-background px-3"
     >
       <span className="sr-only" role="timer" aria-label={label}>
         {display.label}
       </span>
       <span
         role="progressbar"
-        aria-label={label}
+        aria-label={t("gaugeLabel")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}

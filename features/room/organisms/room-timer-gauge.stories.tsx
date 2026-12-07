@@ -57,3 +57,13 @@ export const Paused: Story = {
 export const Ended: Story = {
   args: { timer: buildEndedTimer() },
 };
+/** 延長も使い切った時間切れ。PC は円ごと消すが、ゲージは空のまま残して上の欄を動かさない。 */
+export const EndedAfterExtension: Story = {
+  args: {
+    timer: { status: "ended", durationMs: 60_000, extensionUsed: true },
+  },
+};
+/** 切断中など押せない間は、ボタンの面を外して破線の枠にする。 */
+export const Disabled: Story = {
+  args: { timer: buildPausedTimer(), disabled: true },
+};
