@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, ClipboardCopy, MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ export type BoardToolsMenuProps = {
   features: BoardFeatures;
   disabled: boolean;
   onChange: (features: BoardFeatures) => void;
+  // 板の付箋を文字にしてコピーする。自分の AI や議事録へ貼るため。失敗したら reject する。
+  onCopyText?: () => Promise<void>;
   // 道具の列のほかのボタンと同じ大きさにするクラス。
   buttonClassName?: string;
 };
@@ -29,12 +31,20 @@ export function BoardToolsMenu({
   features,
   disabled,
   onChange,
+  onCopyText,
   buttonClassName,
 }: BoardToolsMenuProps) {
   const t = useTranslations("app.freeBoard.features");
   const [open, setOpen] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setCopy("idle");
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -73,6 +83,31 @@ export function BoardToolsMenu({
             </label>
           ))}
         </fieldset>
+        {onCopyText ? (
+          <>
+            <hr className={styles.separator} />
+            <button
+              type="button"
+              className={styles.item}
+              onClick={() => {
+                onCopyText().then(
+                  () => setCopy("copied"),
+                  () => setCopy("failed"),
+                );
+              }}
+            >
+              <span aria-hidden="true" className={styles.icon}>
+                <ClipboardCopy />
+              </span>
+              {t("copyText")}
+            </button>
+            <p role="status" className={styles.status}>
+              {copy === "idle"
+                ? null
+                : t(copy === "copied" ? "copied" : "copyFailed")}
+            </p>
+          </>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

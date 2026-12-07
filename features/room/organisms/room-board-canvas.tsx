@@ -73,6 +73,7 @@ import {
   arrangeNotes,
   selectionActionsAnchor,
 } from "../logic/free-board-arrange";
+import { formatFreeBoardText } from "../logic/free-board-text";
 import {
   getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
@@ -893,6 +894,9 @@ export function RoomBoardCanvas({
                 features={boardFeatures.features}
                 disabled={boardFeatures.disabled}
                 onChange={boardFeatures.change}
+                onCopyText={() =>
+                  navigator.clipboard.writeText(formatFreeBoardText(notes))
+                }
                 buttonClassName={buttonClassName}
               />
             )

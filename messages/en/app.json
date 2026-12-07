@@ -2010,7 +2010,10 @@
       "legend": "Tools to use",
       "pen": "Pen",
       "menu": "More tools",
-      "failed": "Couldn't change the tools."
+      "failed": "Couldn't change the tools.",
+      "copyText": "Copy notes as text",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy"
     },
     "selection": {
       "label": "Selected notes",
