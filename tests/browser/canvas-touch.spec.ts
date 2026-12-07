@@ -20,7 +20,8 @@ it.each(sizes([402, 874], [820, 1180]))(
       await page.goto(
         `${origin}/iframe.html?id=room-roomboardview--canvas-pan-interaction&viewMode=story`,
       );
-      await page.getByTestId("canvas-zoom-bar").waitFor();
+      // スマホ縦は拡大縮小の道具を出さないので、盤面が出るのを待つ。
+      await page.getByTestId("board-canvas").waitFor();
       await page.evaluate(() => document.fonts.ready);
       await page.keyboard.press("Escape");
       await page.waitForTimeout(1000);
@@ -61,11 +62,9 @@ it.each(sizes([402, 874], [820, 1180]))(
         page
           .getByTestId("board-canvas")
           .evaluate((element) => element.style.transform);
-      const zoom = () =>
-        page
-          .getByRole("button", { name: "ズームを100%に戻す" })
-          .textContent()
-          .then((text) => text ?? "");
+      // 倍率は盤面の scale から読む（スマホ縦は倍率の表示が無い）。
+      const zoom = async () =>
+        Number(/scale\((-?[\d.]+)\)/.exec(await transform())?.[1]);
 
       const before = await transform();
       await touch("touchStart", [[start.x, start.y]]);
@@ -80,7 +79,7 @@ it.each(sizes([402, 874], [820, 1180]))(
       const original = translateX(before);
       expect(panned - original).toBeCloseTo(60, 0);
 
-      const zoomBefore = Number.parseInt(await zoom(), 10);
+      const zoomBefore = await zoom();
       // パンで盤面が動いたので、空いた点を探し直す。
       const pinchStart = await findStart();
       expect(pinchStart).not.toBeNull();
@@ -97,9 +96,7 @@ it.each(sizes([402, 874], [820, 1180]))(
           [pinchStart.x + 65 + step * 5, pinchStart.y],
         ]);
       await touch("touchEnd", []);
-      await expect
-        .poll(async () => Number.parseInt(await zoom(), 10))
-        .toBeGreaterThan(zoomBefore);
+      await expect.poll(zoom).toBeGreaterThan(zoomBefore);
       expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
     } finally {
       await browser.close();

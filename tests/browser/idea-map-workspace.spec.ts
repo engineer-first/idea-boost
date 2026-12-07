@@ -487,8 +487,7 @@ test.each(
     { phase: "3-3", width: 900, height: 720, open: openMapOnly },
     { phase: "3-2", width: 640, height: 900, open: openWorkspace },
     { phase: "3-3", width: 640, height: 900, open: openMapOnly },
-    { phase: "3-2", width: 390, height: 720, open: openWorkspace },
-    { phase: "3-3", width: 390, height: 720, open: openMapOnly },
+    // スマホ縦（640 未満）は左下の道具・ズーム・広さの操作を出さないので、重なりを確かめる相手がない。
   ),
 )(
   "$phase / （$width×$height）で低い軸ラベルを操作UIと重ねない",

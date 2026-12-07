@@ -440,17 +440,20 @@ export function RoomBoardCanvas({
   const ideaMapWorldPlane = getIdeaMapWorldLayout(ideaMapSizeLevel).plane;
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。
   // 3-1の書き足し中は3-2/3-3にならないので、広さ操作は常にボードの操作欄に置く。
-  const mapSizeControls = isIdeaMapWorkspaceStep
-    ? (ideaMapSizeControls ?? (
-        <IdeaMapSizeControls
-          sizeLevel={ideaMapSizeLevel}
-          initialized={ideaMapSizeInitialized}
-          isDisconnected={isDisconnected}
-          isDragging={ideaMapIsDragging}
-          onResize={onIdeaMapResize}
-        />
-      ))
-    : null;
+  // スマホ縦は画面に合わせた広さのまま使い、広さの操作を出さない。
+  const isPhoneBoard = usePhoneBoard();
+  const mapSizeControls =
+    isIdeaMapWorkspaceStep && !isPhoneBoard
+      ? (ideaMapSizeControls ?? (
+          <IdeaMapSizeControls
+            sizeLevel={ideaMapSizeLevel}
+            initialized={ideaMapSizeInitialized}
+            isDisconnected={isDisconnected}
+            isDragging={ideaMapIsDragging}
+            onResize={onIdeaMapResize}
+          />
+        ))
+      : null;
   // マップの端と角のつまみ。広さの±と同じく、変えられない間は理由を伝えて止める。
   const ideaMapResizeDisabledReason = !ideaMapSizeInitialized
     ? mapSizeMessages("disabledPreparing")
@@ -466,7 +469,6 @@ export function RoomBoardCanvas({
     boardInteractionBlocked && !isInitialPersonalEntryPhase;
   // スマホ縦の共有・整理などでは、マイ付箋を右の欄ではなく画面下のシートにして盤面を隠さない（B1）。
   // 2 軸マップ（3-2）も、右の欄でマップを左へ押し込まないよう下のシートにする（E1）。
-  const isPhoneBoard = usePhoneBoard();
   const usesPrivateNotesSheet =
     isPhoneBoard && !isPersonalNoteEntryPhase && !isAdditionalWritingStep;
   const canPublishFromSheet =
@@ -803,8 +805,8 @@ export function RoomBoardCanvas({
   const canvasZoomControls = (
     <CanvasZoomControls
       reactionControls={reactionControls}
-      moveHistory={moveHistory}
-      showNavigationControls
+      moveHistory={isPhoneBoard ? undefined : moveHistory}
+      showNavigationControls={!isPhoneBoard}
       interactionTool={interactionTool}
       onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
       toolDisabled={toolDisabled}
@@ -1188,7 +1190,7 @@ export function RoomBoardCanvas({
                   {renderIdeaMapDragGhost()}
                 </IdeaValueFeasibilityMap>
               ) : null}
-              {isIdeaMapWorkspaceStep ? (
+              {isIdeaMapWorkspaceStep && !isPhoneBoard ? (
                 <IdeaMapResizeFrame
                   sizeLevel={ideaMapSizeLevel}
                   cameraZoom={camera.zoom}

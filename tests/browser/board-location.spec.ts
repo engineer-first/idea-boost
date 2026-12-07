@@ -135,6 +135,14 @@ test.each(sizes([768, 1024], [390, 844]))(
         const widths = boxes.map((box) => box.width);
         expect(Math.min(...widths)).toBeGreaterThan(0);
         expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
+        if (width < 640) {
+          // スマホ縦は、進み具合を札の中でなく画面の上端の細い線で示す。
+          const railBox = await rail.boundingBox();
+          expect(railBox?.y).toBe(0);
+          expect(boxes[0].left).toBeGreaterThanOrEqual(0);
+          expect(boxes[13].right).toBeLessThanOrEqual(width);
+          continue;
+        }
         const cardBox = await card.boundingBox();
         expect(boxes[0].left).toBeGreaterThanOrEqual(cardBox?.x ?? 0);
         expect(boxes[13].right).toBeLessThanOrEqual(
@@ -158,9 +166,15 @@ test.each(sizes([542, 618], [390, 844]))(
     await open("room-roomboardlayout--phase-2-step-1");
     const trigger = page.getByRole("button", { name: /現在地/ });
     const card = page.getByTestId("board-location-card");
+    // スマホ縦の札は開くと流れを読める幅に広がるので、入口の位置（左上）だけを保つ。
+    const place = async () => {
+      const box = await trigger.boundingBox();
+      return width < 640 ? { x: box?.x, y: box?.y } : box;
+    };
     const before = await trigger.boundingBox();
+    const beforePlace = await place();
     await trigger.click();
-    expect(await trigger.boundingBox()).toEqual(before);
+    expect(await place()).toEqual(beforePlace);
     const expanded = await card.boundingBox();
     expect(expanded).not.toBeNull();
     expect(expanded?.y).toBe((before?.y ?? 0) - 1);
@@ -172,7 +186,7 @@ test.each(sizes([542, 618], [390, 844]))(
         .locator("li")
         .last(),
     );
-    expect(await trigger.boundingBox()).toEqual(before);
+    expect(await place()).toEqual(beforePlace);
     await trigger.click();
     expect(await trigger.boundingBox()).toEqual(before);
   },
@@ -192,8 +206,20 @@ test("画面を狭めても現在地は横に広がらず、開いた詳細も�
     await reachable(trigger);
     const before = await trigger.boundingBox();
     await trigger.click();
-    expect(await trigger.boundingBox()).toEqual(before);
-    expect((await card.boundingBox())?.width).toBe(previousWidth);
+    if (width < 640) {
+      // スマホ縦の札は小さいので、開いた流れは読める幅に広げ、入口の位置だけを保つ。
+      const opened = await trigger.boundingBox();
+      expect({ x: opened?.x, y: opened?.y }).toEqual({
+        x: before?.x,
+        y: before?.y,
+      });
+      expect((await card.boundingBox())?.width).toBeGreaterThanOrEqual(
+        previousWidth,
+      );
+    } else {
+      expect(await trigger.boundingBox()).toEqual(before);
+      expect((await card.boundingBox())?.width).toBe(previousWidth);
+    }
     await reachable(page.getByTestId("board-current-step"));
     await trigger.click();
   }
@@ -509,7 +535,8 @@ const nextLabels = [
   ["共有", "投票", "決定", "アイデア"],
   ["共有", "2軸評価", "投票", "決定", "成果"],
 ];
-test.each(sizes([390, 844], [768, 1024]))(
+// スマホ縦の札は「次：」を出さず、開いた全体の流れで読む。
+test.each(sizes([768, 1024]))(
   "%i×%iで14工程の現在地と次をHUD用の高さで同じ行に収める",
   async (width, height) => {
     await page.setViewportSize({ width, height });

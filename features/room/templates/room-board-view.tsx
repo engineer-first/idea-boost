@@ -578,7 +578,7 @@ export function RoomBoardView({
   const selectedNoteId =
     selectedNoteIds.length === 1 ? selectedNoteIds[0] : null;
   const setSelectedNoteId = selection.selectNote;
-  const [interactionTool, setInteractionTool] = useState<CanvasTool>("select");
+  const [chosenTool, setInteractionTool] = useState<CanvasTool>("select");
   const [rootPointerPressed, setRootPointerPressed] = useState(false);
   const rootPressRef = useRef<{
     pointerId: number;
@@ -637,6 +637,9 @@ export function RoomBoardView({
   const isVoteStickerHeld =
     selectedVoteKind !== null || voteStickerDrag !== null;
   const isPhoneBoard = usePhoneBoard();
+  // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
+  // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
+  const interactionTool: CanvasTool = isPhoneBoard ? "select" : chosenTool;
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。

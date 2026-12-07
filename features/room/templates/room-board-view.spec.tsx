@@ -5173,6 +5173,17 @@ describe("キャンバス入力の統合", () => {
       "true",
     );
   });
+  it("手のひらのまま画面がスマホ縦の幅になると、切り替えのボタンが無いので選択として扱う", () => {
+    const { viewport, rerender, props } = prepare();
+    fireEvent.keyDown(viewport, { key: "h" });
+    expect(viewport).toHaveAttribute("data-interaction-tool", "hand");
+    mockPhoneWidth();
+    rerender(<TestBoardView {...props} />);
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
+  });
   it("手のひらは工程変更後も保持し、付箋Enterでは投票・編集しない", () => {
     const { viewport, cards, rerender, props } = prepare();
     fireEvent.keyDown(viewport, { key: "h" });

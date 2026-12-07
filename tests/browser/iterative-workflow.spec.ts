@@ -421,35 +421,6 @@ test("課題の確定後は取消と、時間切れ後の次フェーズ進行�
 });
 
 test.skipIf(!includeMobile)(
-  "390px fit失敗の案内がルーム操作/閉じる操作を遮らず、案内を閉じられる",
-  async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openStory("room-roomboardview--fit-unavailable");
-    await page.getByRole("button", { name: "付箋全体を表示" }).click();
-    const notice = page.getByText(/ヒント・マイ付箋を閉じてから/);
-    await notice.waitFor();
-    const control = page.getByTestId("board-control-hud");
-    expect(
-      await control.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return el.contains(
-          document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          ),
-        );
-      }),
-    ).toBe(true);
-    const dismiss = page.getByRole("button", {
-      name: /通知を閉じる|Close toast/,
-    });
-    expect(await dismiss.count()).toBeGreaterThan(0);
-    await dismiss.click();
-    await notice.waitFor({ state: "hidden" });
-  },
-);
-
-test.skipIf(!includeMobile)(
   "390px template展開後のprivate本文がdock内で通常pointerとEnterから編集できる",
   async () => {
     await page.setViewportSize({ width: 390, height: 844 });

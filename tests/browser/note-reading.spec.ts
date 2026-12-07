@@ -73,7 +73,8 @@ test("長文の編集を終えて全体表示しても、フォーカスがカ�
   );
 });
 
-test.each(widths(1280, 390))(
+// スマホ縦（640px 未満）は全体表示・拡大縮小の道具を出さないので、道具が出るいちばん狭い幅で確かめる。
+test.each(widths(1280, 640))(
   "%ipx: 選択付箋からSpace＋dragでパンし、本文や編集状態を変えない",
   async (width) => {
     await page.setViewportSize({ width, height: 844 });
@@ -102,7 +103,7 @@ test.each(widths(1280, 390))(
   },
 );
 
-test.each(widths(1280, 390))(
+test.each(widths(1280, 640))(
   "%ipx: 最大長を既定の16pxで読み、ズーム・キーボードで視野を回復する",
   async (width) => {
     await page.setViewportSize({ width, height: 844 });

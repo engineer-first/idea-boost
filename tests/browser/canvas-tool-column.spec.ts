@@ -52,7 +52,8 @@ function overlaps(
 
 async function open(page: Page, story: string) {
   await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
-  await page.getByTestId("canvas-zoom-bar").waitFor();
+  // スマホ縦は道具とズームを出さないので、どの幅にもある盤面を待つ。
+  await page.getByTestId("board-canvas").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
 }
@@ -80,26 +81,22 @@ it.each(
         await open(page, story);
         const tools = await visibleBox(page.getByTestId("canvas-tool-bar"));
         const zoom = await visibleBox(page.getByTestId("canvas-zoom-bar"));
+        if (width < 640) {
+          // スマホ縦は道具とズームを出さず、1 本指で動かす・ピンチで拡大に任せる。
+          expect(tools, story).toBeNull();
+          expect(zoom, story).toBeNull();
+          await page.screenshot({
+            path: `${output}/canvas-tool-column-${story.split("--")[1]}-${width}.png`,
+          });
+          continue;
+        }
         expect(tools, story).not.toBeNull();
         expect(zoom, story).not.toBeNull();
         if (!tools || !zoom) continue;
-        if (width >= 640) {
-          // 広い画面：道具は縦の列で、ズームの列の上に左をそろえて置く。
-          expect(tools.height, story).toBeGreaterThan(tools.width);
-          expect(tools.y + tools.height, story).toBeLessThanOrEqual(zoom.y);
-          expect(Math.abs(tools.x - zoom.x), story).toBeLessThanOrEqual(1);
-        } else {
-          // スマホ縦：下部中央の操作の場所を取らないよう、道具を横にしてズームと同じ段に置く。
-          // 道具が多くて入りきらないときだけ、ズームを下の段へ左をそろえて折り返す。
-          expect(tools.width, story).toBeGreaterThan(tools.height);
-          const sameRow =
-            Math.abs(tools.y + tools.height - (zoom.y + zoom.height)) <= 1;
-          const wrapped =
-            tools.y + tools.height <= zoom.y && Math.abs(tools.x - zoom.x) <= 1;
-          expect(sameRow || wrapped, story).toBe(true);
-          if (story === "room-roomboardlayout--phase-1-step-3")
-            expect(sameRow, story).toBe(true);
-        }
+        // 広い画面：道具は縦の列で、ズームの列の上に左をそろえて置く。
+        expect(tools.height, story).toBeGreaterThan(tools.width);
+        expect(tools.y + tools.height, story).toBeLessThanOrEqual(zoom.y);
+        expect(Math.abs(tools.x - zoom.x), story).toBeLessThanOrEqual(1);
         for (const id of neighbors) {
           const other = await visibleBox(page.locator(id));
           if (!other) continue;
@@ -142,53 +139,6 @@ it.each(sizes([1280, 800], [1024, 768], [768, 1024], [640, 900]))(
       expect(hint).not.toBeNull();
       expect(hud).not.toBeNull();
       if (hint && hud) expect(overlaps(hint, hud)).toBe(false);
-    } finally {
-      await browser.close();
-    }
-  },
-  60_000,
-);
-
-// スマホ縦では道具・ズームのボタンを 32px 角で並べる。タッチでは見た目を変えずに、
-// 押せる範囲を縦 44px まで広げ、ボタンの少し上下を触っても同じボタンが押される。
-it.each(sizes([402, 874], [390, 844]))(
-  "%ix%ipxのタッチ端末で、道具とズームのボタンは上下 5px の外側を触っても押せる",
-  async (width, height) => {
-    const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage({
-        viewport: { width, height },
-        hasTouch: true,
-        isMobile: true,
-      });
-      await open(page, "room-roomboardlayout--phase-1-step-3");
-      const missed = await page.evaluate(() => {
-        const names = [
-          "選択ツール",
-          "手のひらツール",
-          "キャンバスを縮小",
-          "キャンバスを拡大",
-          "付箋全体を表示",
-        ];
-        const result: string[] = [];
-        for (const name of names) {
-          const button = document.querySelector<HTMLElement>(
-            `button[aria-label="${name}"]`,
-          );
-          if (!button) {
-            result.push(`${name}:missing`);
-            continue;
-          }
-          const box = button.getBoundingClientRect();
-          const x = box.left + box.width / 2;
-          for (const y of [box.top - 5, box.bottom + 5]) {
-            const hit = document.elementFromPoint(x, y);
-            if (!hit || !button.contains(hit)) result.push(`${name}@${y}`);
-          }
-        }
-        return result;
-      });
-      expect(missed).toEqual([]);
     } finally {
       await browser.close();
     }
