@@ -23,6 +23,11 @@ export const PRD_DOC_MESSAGE_QUERY_AWARENESS = 3;
  */
 export type PrdCursorUser = { name: string; colorId: string | null };
 
+/** 1 つの接続が出せるカーソル（awareness の clientID）の数。y-websocket は通常 1 つ。 */
+export const PRD_DOC_CURSORS_PER_SOCKET = 4;
+/** 1 つのカーソルの状態（JSON）の上限（文字）。 */
+export const PRD_DOC_CURSOR_STATE_MAX = 2048;
+
 /** 1 つのメッセージの上限（バイト）。節の上限を貼り付けても収まる大きさ。 */
 export const PRD_DOC_MESSAGE_MAX = 256 * 1024;
 

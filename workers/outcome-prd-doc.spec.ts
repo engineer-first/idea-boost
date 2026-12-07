@@ -14,6 +14,7 @@ import {
   PRD_DOC_CLOSE_FORBIDDEN,
   PRD_DOC_CLOSE_INVALID,
   PRD_DOC_CLOSE_SESSION,
+  PRD_DOC_CURSORS_PER_SOCKET,
   PRD_DOC_MESSAGE_AWARENESS,
   PRD_DOC_MESSAGE_SYNC,
   prdDocTextKey,
@@ -258,7 +259,12 @@ describe("成果の PRD の同時編集", () => {
     const room = await complete();
     expect((await upgrade(room.roomId, host, {})).status).toBe(426);
     expect((await upgrade(room.roomId, null)).status).toBe(401);
-    expect((await upgrade(room.roomId, outsider)).status).toBe(404);
+    // 閲覧者でないときと成果が無いときは、本文まで同じ 404 にする。
+    const notViewer = await upgrade(room.roomId, outsider);
+    const missing = await upgrade(crypto.randomUUID(), host);
+    expect(notViewer.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(await notViewer.text()).toBe(await missing.text());
     expect((await upgrade("not-a-uuid", host)).status).toBe(404);
   });
 
@@ -425,6 +431,71 @@ describe("成果の PRD の同時編集", () => {
       return doc.getText(prdDocTextKey("problem")).toString();
     });
     expect(texts).toBe("");
+  });
+
+  it("権限を失った接続は、自分で何も送らなくても、ほかの人の文字とカーソルを受け取らずに閉じる", async () => {
+    const room = await complete();
+    const a = await connect(room.roomId, host);
+    const silent = await connect(room.roomId, guest);
+    // 同期を終えてから権限を失わせ、以後は silent から何も送らない。
+    a.doc.getText(prdDocTextKey("problem")).insert(0, "前");
+    await silent.until(() => silent.text("problem") === "前");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      for (const socket of state.getWebSockets()) {
+        const attachment = socket.deserializeAttachment() as {
+          userId?: string;
+        } | null;
+        if (attachment?.userId === guest.sub)
+          socket.serializeAttachment({ ...attachment, sessionExpiresAt: 1 });
+      }
+    });
+    a.doc.getText(prdDocTextKey("problem")).insert(1, "見せない文");
+    a.sendAwareness({ user: {} });
+    expect((await silent.closed).code).toBe(PRD_DOC_CLOSE_SESSION);
+    expect(silent.text("problem")).toBe("前");
+    expect(silent.others.size).toBe(0);
+    a.close();
+  });
+
+  it("ほかの接続のカーソルの clientID は使えず、1 つの接続が出せるカーソルの数にも上限がある", async () => {
+    const room = await complete();
+    const a = await connect(room.roomId, host);
+    const b = await connect(room.roomId, guest);
+    const watcher = await connect(room.roomId, host);
+    a.sendAwareness({ user: {}, cursor: "a" });
+    await watcher.until(() => watcher.others.has(a.doc.clientID));
+    // B が A の clientID でカーソルを出そうとしても、A のままにする。
+    const forged = encoding.createEncoder();
+    encoding.writeVarUint(forged, 1);
+    encoding.writeVarUint(forged, a.doc.clientID);
+    encoding.writeVarUint(forged, 99);
+    encoding.writeVarString(forged, JSON.stringify({ cursor: "b" }));
+    const message = encoding.createEncoder();
+    encoding.writeVarUint(message, PRD_DOC_MESSAGE_AWARENESS);
+    encoding.writeVarUint8Array(message, encoding.toUint8Array(forged));
+    b.send(encoding.toUint8Array(message));
+    // 1 つの接続から大量の clientID を出しても、上限を超えた分は配らない。
+    const many = encoding.createEncoder();
+    encoding.writeVarUint(many, 50);
+    for (let i = 0; i < 50; i++) {
+      encoding.writeVarUint(many, 1_000_000 + i);
+      encoding.writeVarUint(many, 1);
+      encoding.writeVarString(many, "{}");
+    }
+    const flood = encoding.createEncoder();
+    encoding.writeVarUint(flood, PRD_DOC_MESSAGE_AWARENESS);
+    encoding.writeVarUint8Array(flood, encoding.toUint8Array(many));
+    b.send(encoding.toUint8Array(flood));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(watcher.others.get(a.doc.clientID)).toMatchObject({ cursor: "a" });
+    const flooded = [...watcher.others.keys()].filter(
+      (id) => id >= 1_000_000 && id < 1_000_050,
+    );
+    expect(flooded.length).toBeLessThanOrEqual(PRD_DOC_CURSORS_PER_SOCKET);
+    a.close();
+    b.close();
+    watcher.close();
   });
 
   it("書き込みが積もったら 1 行にまとめ、まとめた後も同じ文を読める", async () => {

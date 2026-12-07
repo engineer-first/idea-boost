@@ -378,16 +378,24 @@ async function handlePrdSocket(
   roomId: string,
   sessionExpiresAt: number,
 ): Promise<Response> {
-  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
-    return notFound();
+  // 既存の部屋の WebSocket と同じく、公開済みかを調べる前に 426 を返す（公開の有無を漏らさない）。
   if (request.headers.get("Upgrade") !== "websocket")
     return completedJson({ error: "WebSocket でアクセスしてください。" }, 426);
-  const headers = new Headers(request.headers);
+  if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
+    return notFound();
+  // 内部のヘッダーは入力から消し、確かめた本人と期限だけを入れる。
+  const headers = new Headers();
+  for (const [name, value] of request.headers)
+    if (!name.toLowerCase().startsWith("x-idea-boost-"))
+      headers.set(name, value);
   headers.set(USER_ID_HEADER, userId);
   headers.set(SESSION_EXPIRES_AT_HEADER, String(sessionExpiresAt));
-  return namedDurableObject(env.ROOM_DO, roomId).fetch(request.url, {
-    headers,
-  });
+  const response = await namedDurableObject(env.ROOM_DO, roomId).fetch(
+    request.url,
+    { headers },
+  );
+  // 閲覧者でないときも、成果が無いときと同じ 404 にする。
+  return response.status === 404 ? notFound() : response;
 }
 
 /**

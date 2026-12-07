@@ -13,6 +13,8 @@ import {
   PRD_DOC_CLOSE_FORBIDDEN,
   PRD_DOC_CLOSE_INVALID,
   PRD_DOC_CLOSE_SESSION,
+  PRD_DOC_CURSOR_STATE_MAX,
+  PRD_DOC_CURSORS_PER_SOCKET,
   PRD_DOC_MESSAGE_AWARENESS,
   PRD_DOC_MESSAGE_MAX,
   PRD_DOC_MESSAGE_QUERY_AWARENESS,
@@ -107,13 +109,8 @@ function stampIdentity(state: string, identity: PrdCursorUser): string | null {
     if (parsed === null) return "null";
     if (typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const record = parsed as Record<string, unknown>;
-    const user =
-      typeof record.user === "object" &&
-      record.user !== null &&
-      !Array.isArray(record.user)
-        ? (record.user as Record<string, unknown>)
-        : {};
-    return JSON.stringify({ ...record, user: { ...user, ...identity } });
+    // user は名前と色だけにし、本人の申告（color など）は配らない。
+    return JSON.stringify({ ...record, user: { ...identity } });
   } catch {
     return null;
   }
@@ -149,12 +146,34 @@ export class OutcomePrdDoc {
     return this.ctx.storage.sql;
   }
 
+  /**
+   * 送り先の接続。送るたびに受け手の閲覧者とセッションの期限を確かめ、だめな接続は閉じて外す。
+   * 自分で何も送らない接続にも、権限を失った後の文字とカーソルを届けない。
+   */
   private sockets(except?: WebSocket): WebSocket[] {
     return this.ctx
       .getWebSockets(PRD_SOCKET_TAG)
       .filter(
-        (socket) => socket !== except && socket.readyState === WebSocket.OPEN,
+        (socket) =>
+          socket !== except &&
+          socket.readyState === WebSocket.OPEN &&
+          this.permitted(socket),
       );
+  }
+
+  /** 接続の本人が今も閲覧者で、セッションも切れていないか。だめなら閉じる。 */
+  private permitted(ws: WebSocket): boolean {
+    const attachment = ws.deserializeAttachment() as PrdSocketAttachment | null;
+    if (!attachment) return false;
+    if (attachment.sessionExpiresAt <= Math.floor(Date.now() / 1000)) {
+      this.drop(ws, PRD_DOC_CLOSE_SESSION, "session expired");
+      return false;
+    }
+    if (!this.alive() || !this.completed.viewer(attachment.userId)) {
+      this.drop(ws, PRD_DOC_CLOSE_FORBIDDEN, "not found");
+      return false;
+    }
+    return true;
   }
 
   /** 成果が消えた・期限を過ぎたら、手元の文書も捨てる。 */
@@ -296,16 +315,8 @@ export class OutcomePrdDoc {
   }
 
   message(ws: WebSocket, raw: ArrayBuffer | string): void {
-    const attachment = ws.deserializeAttachment() as PrdSocketAttachment | null;
-    if (!attachment) return;
-    if (attachment.sessionExpiresAt <= Math.floor(Date.now() / 1000)) {
-      this.drop(ws, PRD_DOC_CLOSE_SESSION, "session expired");
-      return;
-    }
-    if (!this.alive() || !this.completed.viewer(attachment.userId)) {
-      this.drop(ws, PRD_DOC_CLOSE_FORBIDDEN, "not found");
-      return;
-    }
+    if (!this.permitted(ws)) return;
+    const attachment = ws.deserializeAttachment() as PrdSocketAttachment;
     if (typeof raw === "string" || raw.byteLength > PRD_DOC_MESSAGE_MAX) {
       this.drop(ws, PRD_DOC_CLOSE_INVALID, "invalid message");
       return;
@@ -369,12 +380,28 @@ export class OutcomePrdDoc {
     const identity = this.identityOf(attachment.userId);
     const accepted: AwarenessEntry[] = [];
     const clients = new Set(attachment.clients);
+    // 他の接続が出したカーソルは動かせない。ハイバネーションで手元の記憶が消えても、
+    // 各接続の attachment に残した clientID で持ち主を確かめる。
+    const others = new Set<number>();
+    for (const socket of this.ctx.getWebSockets(PRD_SOCKET_TAG)) {
+      if (socket === ws) continue;
+      const other =
+        socket.deserializeAttachment() as PrdSocketAttachment | null;
+      for (const clientId of other?.clients ?? []) others.add(clientId);
+    }
     for (const entry of readAwareness(update)) {
-      // 他の接続が出したカーソルは動かせない。
       const current = this.awareness.get(entry.clientId);
-      if (current && current.owner !== ws) continue;
+      if (others.has(entry.clientId) || (current && current.owner !== ws))
+        continue;
+      if (entry.state.length > PRD_DOC_CURSOR_STATE_MAX) continue;
       const state = stampIdentity(entry.state, identity);
       if (state === null) continue;
+      if (
+        state !== "null" &&
+        !clients.has(entry.clientId) &&
+        clients.size >= PRD_DOC_CURSORS_PER_SOCKET
+      )
+        continue;
       if (state === "null") {
         this.awareness.delete(entry.clientId);
         clients.delete(entry.clientId);
