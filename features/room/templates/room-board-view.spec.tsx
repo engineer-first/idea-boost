@@ -3859,7 +3859,7 @@ describe("RoomBoardView", () => {
       ).toBeDisabled();
     });
 
-    it("自分が押した予告は「あなたが進めます」と出し、止めるボタンを「やめる」にする", () => {
+    it("自分が押した予告は「あなたが進めます」と出し、止めるボタンはほかの人と同じ「まって！」にする（ADR 0037）", () => {
       setup({
         phase: buildPhaseStep(1),
         phaseRevision: 3,
@@ -3875,8 +3875,11 @@ describe("RoomBoardView", () => {
       });
       expect(band).toHaveTextContent("あなたが進めます");
       expect(
-        within(band).getByRole("button", { name: "やめる" }),
+        within(band).getByRole("button", { name: "まって！" }),
       ).toBeEnabled();
+      expect(
+        within(band).queryByRole("button", { name: "やめる" }),
+      ).not.toBeInTheDocument();
     });
 
     it("時間切れの予告は「＋1分」で延長を求め、延長済みなら止めるボタンを出さない", () => {

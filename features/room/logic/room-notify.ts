@@ -53,11 +53,15 @@ export const roomNotify = {
     );
   },
   // 予告が止まったことだけを短く伝える。誰が止めたかは出さない（ADR 0037）。
-  advanceNoticeHeld(t?: Translate): void {
-    toast(message(t, "advanceNoticeHeld", "「まって！」が押されました"), {
-      id: "advance-notice-ended",
-      duration: 4000,
-    });
+  // 止めるボタンの文言は予告の帯と同じ翻訳キーから受け取る（ADR 0037）。
+  advanceNoticeHeld(t?: Translate, hold = "まって！"): void {
+    toast(
+      message(t, "advanceNoticeHeld", `「${hold}」が押されました`, { hold }),
+      {
+        id: "advance-notice-ended",
+        duration: 4000,
+      },
+    );
   },
   advanceNoticeWithdrawn(t?: Translate): void {
     toast(message(t, "advanceNoticeWithdrawn", "進むのをやめました"), {

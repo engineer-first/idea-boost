@@ -104,6 +104,8 @@ export function LobbyFlowGuide({
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
+  // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
+  const notice = useTranslations("app.boardAdvanceNotice");
   const translate = t as (
     key: string,
     values?: Record<string, string | number>,
@@ -161,7 +163,7 @@ export function LobbyFlowGuide({
               {t("notice")}
               <span className={styles.holdSample}>
                 <span className="sr-only">{quoteOpen}</span>
-                {t("hold")}
+                {notice("hold")}
                 <span className="sr-only">{quoteClose}</span>
               </span>
               {t("noticeAfter")}

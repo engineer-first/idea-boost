@@ -50,7 +50,7 @@ export function NextStepButton({
     ? nextStepWaitingLabel(waiting, translate)
     : null;
   // 予告の間など押せない間にフォーカスを失ったら、また押せるようになったとき、
-  // ほかへ移っていない限りここへ戻す（自分の予告を「やめる」で止めた後、
+  // ほかへ移っていない限りここへ戻す（自分の予告を「まって！」で止めた後、
   // ほかの人の予告が「まって！」で止まった後のどちらも）。
   const buttonRef = useRef<HTMLButtonElement>(null);
   const lostFocusWhileDisabledRef = useRef(false);

@@ -150,7 +150,6 @@
     "anyone": "Anyone can click",
     "anyoneAfter": "",
     "notice": "A 5-second notice appears. Click",
-    "hold": "Wait!",
     "noticeAfter": "to stop it.",
     "next": "Next step",
     "total": "3 phases · about {minutes} min",
@@ -325,7 +324,6 @@
     "nextStep": "{number} {name}",
     "secondsLeft": "{seconds} seconds left",
     "hold": "Wait!",
-    "withdraw": "Cancel",
     "extend": "+1 min",
     "extensionUsed": "The extra minute has been used. Moving on.",
     "todo": {
@@ -436,7 +434,7 @@
     "leaveFailed": "Could not leave the room. Please try again.",
     "noteCreationFailed": "Could not add the note. Please try again.",
     "recheckingRoomEntry": "Rechecking room entry…",
-    "advanceNoticeHeld": "Someone clicked “Wait!”",
+    "advanceNoticeHeld": "Someone clicked “{hold}”",
     "advanceNoticeWithdrawn": "Moving on was cancelled",
     "advanceNoticeUnmet": "Moving on was cancelled because the step is no longer ready",
     "autoGroupingFailed": "AI could not group the notes. Move them by hand."

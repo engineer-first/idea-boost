@@ -78,6 +78,7 @@ export function useRoomState(options: {
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  const holdLabel = useTranslations("app.boardAdvanceNotice")("hold");
   const [sharing, setSharing] = useState<SharingState | null>(null);
   const [members, setMembers] = useState<Member[]>(options.initialMembers);
   const [authorNames, setAuthorNames] = useState<ReadonlyMap<string, string>>(
@@ -179,7 +180,8 @@ export function useRoomState(options: {
       );
       // 予告が進行以外で消えた理由を知らせる。誰が止めたかは届かない。
       if (message.type === "phase:notice" && message.notice === null) {
-        if (message.reason === "held") roomNotify.advanceNoticeHeld(t);
+        if (message.reason === "held")
+          roomNotify.advanceNoticeHeld(t, holdLabel);
         else if (message.reason === "withdrawn")
           roomNotify.advanceNoticeWithdrawn(t);
         else if (message.reason === "unmet") roomNotify.advanceNoticeUnmet(t);
@@ -188,7 +190,7 @@ export function useRoomState(options: {
         applyTimerServerMessage(current, message, receivedAt),
       );
     },
-    [currentUserId, t],
+    [currentUserId, holdLabel, t],
   );
 
   return {

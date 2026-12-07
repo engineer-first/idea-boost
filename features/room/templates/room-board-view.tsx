@@ -284,7 +284,7 @@ export type RoomBoardViewProps = {
   progress?: import("../logic/room-reducer").PhaseProgressState;
   // 次のステップへ進む前の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice?: import("../logic/room-reducer").AdvanceNoticeClientState;
-  // 予告を取り消す（「まって！」・押した本人の「やめる」）。
+  // 予告を取り消す（「まって！」。押した本人も同じ文言）。
   onHoldAdvanceNotice?: () => void;
   // 自分が「まって！」で止めた後。準備ができたら自分で押すよう、次へを光らせる。
   nextEmphasized?: boolean;
@@ -3217,8 +3217,7 @@ export function RoomBoardView({
                         }
                       : null
                     : {
-                        kind:
-                          advanceNoticeCause === "self" ? "withdraw" : "hold",
+                        kind: "hold",
                         onStop: () => onHoldAdvanceNotice?.(),
                         disabled: isDisconnected || !onHoldAdvanceNotice,
                       }

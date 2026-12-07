@@ -150,7 +150,6 @@
     "anyone": "だれでも",
     "anyoneAfter": "を押せる",
     "notice": "5秒の予告が出る。",
-    "hold": "まって！",
     "noticeAfter": "で止められる",
     "next": "次のステップへ",
     "total": "3フェーズ・約{minutes}分",
@@ -325,7 +324,6 @@
     "nextStep": "{number} {name}",
     "secondsLeft": "あと{seconds}秒",
     "hold": "まって！",
-    "withdraw": "やめる",
     "extend": "＋1分",
     "extensionUsed": "延長は使いました。このまま進みます。",
     "todo": {
@@ -436,7 +434,7 @@
     "leaveFailed": "ルームからの退出に失敗しました。",
     "noteCreationFailed": "付箋を追加できませんでした。もう一度お試しください。",
     "recheckingRoomEntry": "入室を確認し直しています。",
-    "advanceNoticeHeld": "「まって！」が押されました",
+    "advanceNoticeHeld": "「{hold}」が押されました",
     "advanceNoticeWithdrawn": "進むのをやめました",
     "advanceNoticeUnmet": "進める条件を満たさなくなったので、進むのをやめました",
     "autoGroupingFailed": "AI でグループに分けられませんでした。手で動かしてください。"

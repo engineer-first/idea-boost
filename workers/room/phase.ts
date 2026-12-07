@@ -918,7 +918,7 @@ export const phaseHandlers: MessageHandlers<
     await startAdvanceNotice(ctx, "member", ctx.userId);
   },
 
-  // 予告の取り消し。「まって！」と、押した本人の「やめる」が同じ要求を送る。
+  // 予告の取り消し。押した本人もほかの人も「まって！」で同じ要求を送る。
   "phase:hold": async (ctx, message) => {
     const notice = getAdvanceNotice(ctx.sql);
     // 時間切れの予告は「＋1分」（timer:extend）でだけ止められる。
