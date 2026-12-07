@@ -16,6 +16,9 @@ export const ROOM_RECIPE_IDS = [
 export const RoomRecipeIdSchema = z.enum(ROOM_RECIPE_IDS);
 export type RoomRecipeId = z.infer<typeof RoomRecipeIdSchema>;
 
+// 時間で絞るときの区切り（分）。
+export const ROOM_RECIPE_TIME_LIMITS = [15, 30, 60] as const;
+
 // 日常の言葉で選べる場面。ハッカソン・授業・会議のふりかえり・新しい企画・文化祭。
 export const ROOM_SCENES = [
   "hackathon",

@@ -218,12 +218,7 @@ describe("ホームからのルーム作成", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent(
       /作成要求|internal-id|参加状況|保存/,
     );
-    // 操作は再試行だけ（流れの見本の絞り込みの札は除く）。
-    expect(
-      screen
-        .getAllByRole("button")
-        .filter((button) => button.getAttribute("type") === "submit"),
-    ).toHaveLength(1);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     const first = m.create.mock.calls[0][0];
     await click("もう一度試す");
     await waitFor(() => expect(m.push).toHaveBeenCalled());

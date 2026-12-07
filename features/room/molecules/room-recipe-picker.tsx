@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   listRoomRecipes,
+  ROOM_RECIPE_TIME_LIMITS,
   ROOM_SCENES,
   type RoomRecipe,
   type RoomRecipeId,
@@ -15,7 +16,6 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { FlowStepTrack } from "./flow-step-track";
 import styles from "./room-recipe-picker.module.css";
 
-const TIME_LIMITS = [15, 30, 60] as const;
 const SAMPLE_COLORS = ["yellow", "pink", "cyan"] as const;
 
 export type RoomRecipePickerProps = {
@@ -58,7 +58,7 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
         <fieldset className={styles.chips}>
           <legend className="sr-only">{t("time")}</legend>
           <Clock aria-hidden className={styles.filterIcon} />
-          {TIME_LIMITS.map((limit) => (
+          {ROOM_RECIPE_TIME_LIMITS.map((limit) => (
             <button
               key={limit}
               type="button"

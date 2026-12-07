@@ -73,6 +73,7 @@ export const AllStates: Story = {
       {(
         [
           ["Default", undefined],
+          ["Creating", undefined],
           ["Recovering", undefined],
           ["WithCreateError", "ルームを作成できませんでした。"],
           [
@@ -94,7 +95,7 @@ export const AllStates: Story = {
                 <h1 className="sr-only">ホーム</h1>
                 {error ? <HomeErrorAlert message={error} /> : null}
                 <CreateRoomSectionView
-                  pending={false}
+                  pending={label === "Creating"}
                   recipePicker={<RoomRecipePicker name="recipe" />}
                   onSubmit={fn()}
                   message={
