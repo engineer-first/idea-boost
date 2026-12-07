@@ -1451,7 +1451,11 @@ export function RoomBoardCanvas({
         {phase.kind === "free" ? (
           // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置く。スマホ縦では
           // 左下の拡大縮小の段の上に上げ、中くらいの幅では左下の道具の右に寄せる。
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]">
+          // 書く欄は盤面の下を占めるので、付箋を見せる・合わせるときの下の余白に数える。
+          <div
+            data-board-fit-edge="bottom"
+            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
+          >
             {penActive ? (
               <PenToolOptions
                 color={penColor}

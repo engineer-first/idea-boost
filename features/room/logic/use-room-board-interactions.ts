@@ -17,6 +17,7 @@ import {
   type CanvasFitInsets,
   type CanvasPoint,
   clampCanvasCoordinate,
+  isCanvasBoundsVisible,
 } from "./canvas-camera";
 import {
   clampIdeaValueFeasibilityMapCoordinate,
@@ -49,6 +50,8 @@ export type UseRoomBoardInteractionsArgs = {
   isDecided?: boolean;
   ideaMapSizeLevel?: number;
   ideaMapSizeInitialized?: boolean;
+  // フリーボードで自分が書いた付箋。見えない所に置かれたら、見える所へ視点を動かす。
+  revealNoteId?: string | null;
   onNoteDragStart: (
     noteId: string,
     selectedNoteIds?: readonly string[],
@@ -173,6 +176,7 @@ export function useRoomBoardInteractions({
   isDecided = false,
   ideaMapSizeLevel = 0,
   ideaMapSizeInitialized = true,
+  revealNoteId = null,
   onNoteDragStart,
   onNoteDragMove,
   onNoteDragEnd,
@@ -321,6 +325,53 @@ export function useRoomBoardInteractions({
     followWorldCenter,
     cancelFollowAnimation,
     presenterView,
+  ]);
+  // フリーボードでは置き場所をアプリが決めるので、書いた付箋が画面の外や書く欄の下に出ることがある。
+  // 書いた本人の視点だけを、その付箋が見える所へ 1 回動かす。届く前に受け取りが来ても、届いてから動かす。
+  const revealedNoteIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      phase.kind !== "free" ||
+      !revealNoteId ||
+      revealedNoteIdRef.current === revealNoteId
+    )
+      return;
+    const note = notes.find(({ id }) => id === revealNoteId);
+    const viewport = boardScrollerRef.current;
+    if (!note || !viewport) return;
+    revealedNoteIdRef.current = revealNoteId;
+    const rect = viewport.getBoundingClientRect();
+    const size = {
+      width: rect.width || viewport.clientWidth,
+      height: rect.height || viewport.clientHeight,
+    };
+    if (size.width <= 0 || size.height <= 0) return;
+    const bounds = {
+      x: note.x,
+      y: note.y,
+      width: NOTE_WIDTH,
+      height: getNoteHeight(note.content, note.fontSize),
+    };
+    if (
+      isCanvasBoundsVisible(
+        bounds,
+        cameraRef.current,
+        size,
+        getFitInsets?.(viewport),
+      )
+    )
+      return;
+    followWorldCenter(
+      { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+      cameraRef.current.zoom,
+    );
+  }, [
+    phase.kind,
+    revealNoteId,
+    notes,
+    cameraRef,
+    followWorldCenter,
+    getFitInsets,
   ]);
   const mapNoteGeometry = useMemo(
     () =>

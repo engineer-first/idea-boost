@@ -5,6 +5,7 @@ import {
   clampCanvasZoom,
   fitCanvasCamera,
   getCanvasGridStep,
+  isCanvasBoundsVisible,
   screenToWorld,
   worldToScreen,
   zoomAtScreenPoint,
@@ -294,5 +295,52 @@ describe("HUDを避ける本人fit", () => {
         { top: 400, right: 0, bottom: 200, left: 0 },
       ),
     ).toBeNull();
+  });
+});
+
+describe("書いた付箋が見えているか", () => {
+  const viewport = { width: 390, height: 700 };
+  const insets = { top: 60, right: 0, bottom: 160, left: 0 };
+  const camera = { x: 0, y: 0, zoom: 1 };
+
+  it("道具や書く欄に隠れない所に付箋がすべて入っていれば見えている", () => {
+    expect(
+      isCanvasBoundsVisible(
+        { x: 20, y: 80, width: 200, height: 150 },
+        camera,
+        viewport,
+        insets,
+      ),
+    ).toBe(true);
+  });
+
+  it("画面の外や、下の書く欄に隠れる所にはみ出していれば見えていない", () => {
+    expect(
+      isCanvasBoundsVisible(
+        { x: 400, y: 80, width: 200, height: 150 },
+        camera,
+        viewport,
+        insets,
+      ),
+    ).toBe(false);
+    expect(
+      isCanvasBoundsVisible(
+        { x: 20, y: 450, width: 200, height: 150 },
+        camera,
+        viewport,
+        insets,
+      ),
+    ).toBe(false);
+  });
+
+  it("拡大縮小と視点の位置を入れて見る", () => {
+    expect(
+      isCanvasBoundsVisible(
+        { x: 400, y: 300, width: 200, height: 150 },
+        { x: -100, y: -50, zoom: 0.5 },
+        viewport,
+        insets,
+      ),
+    ).toBe(true);
   });
 });
