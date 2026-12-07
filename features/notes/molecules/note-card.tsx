@@ -23,7 +23,7 @@ import {
   getNoteHeight,
   RELEASE_WAIT_MS,
 } from "@/contracts/board";
-
+import type { NoteStyle } from "@/contracts/note-style";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import {
@@ -34,6 +34,7 @@ import {
   type VoteDisplayMode,
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
+import { bubbleNoteSize } from "../logic/bubble-note-size";
 import {
   DECISION_STAMP_TEXT_SPACE,
   type DecidedNotePlacement,
@@ -53,6 +54,8 @@ export type NoteCardProps = {
    * この大きさで表示し、入りきらない本文は行の途中で切らずに「…」で省く。
    */
   bodyFontSize?: number;
+  /** 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。 */
+  noteStyle?: NoteStyle;
   interactionTool?: "select" | "hand" | "pen";
   isMultiSelected?: boolean;
   isDecided?: boolean;
@@ -270,6 +273,7 @@ export function NoteCard({
   editingDisabled = false,
   maxDisplayHeight = Number.POSITIVE_INFINITY,
   bodyFontSize,
+  noteStyle = "sticky",
   interactionTool = "select",
   isMultiSelected = false,
   isDecided = false,
@@ -1163,6 +1167,14 @@ export function NoteCard({
       extraRightSpace: decisionStampTextSpace,
     }),
   );
+  // ふきだし型は盤面の上だけ。本文を拡大して読む表示は付箋の大きさのまま使う。
+  const bubbleSize =
+    noteStyle === "bubble" && bodyFontSize === undefined
+      ? bubbleNoteSize(localContent, note.fontSize, {
+          bottomSpace: vote.displayMode === "hidden" ? 8 : 48,
+          extraRightSpace: decisionStampTextSpace,
+        })
+      : null;
   const textFontSize = bodyFontSize ?? note.fontSize;
   const textLineHeight = Math.ceil(textFontSize * 1.5);
   const stampTextPadding = decisionStampTextSpace
@@ -1207,7 +1219,9 @@ export function NoteCard({
       isAdoptionFocused={isAdoptionFocused}
       showDecideHint={showDecideHint}
       color={note.color}
-      height={noteHeight}
+      height={bubbleSize ? Math.min(noteHeight, bubbleSize.height) : noteHeight}
+      width={bubbleSize?.width}
+      shape={bubbleSize ? "bubble" : "sticky"}
       testId="note-card"
       data-editing={isEditing || undefined}
       data-vote-drop-target={
@@ -1320,7 +1334,10 @@ export function NoteCard({
             ? "overflow-y-auto"
             : "overflow-y-hidden"
         } bg-transparent px-2 pt-2 outline-none ${
-          vote.displayMode === "result" ? "pb-2" : "pb-12"
+          vote.displayMode === "result" ||
+          (bubbleSize && vote.displayMode === "hidden")
+            ? "pb-2"
+            : "pb-12"
         } ${isEditing ? "" : "pointer-events-none select-none"} ${
           clampedBodyLines === null ? "text-foreground" : "text-transparent"
         }`}

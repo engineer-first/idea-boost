@@ -10,6 +10,11 @@ import {
 import type { BoardMode } from "@/contracts/board-mode";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
+  DEFAULT_NOTE_STYLE,
+  NOTE_STYLES,
+  type NoteStyle,
+} from "@/contracts/note-style";
+import {
   type SkippableStepKey,
   SkippableStepKeySchema,
   type SkippedSteps,
@@ -60,6 +65,9 @@ export type LobbyFlowGuideProps = {
   boardFeatures?: BoardFeatures;
   onBoardFeaturesChange?: (features: BoardFeatures) => void;
   boardFeaturesDisabled?: boolean;
+  noteStyle?: NoteStyle;
+  onNoteStyleChange?: (noteStyle: NoteStyle) => void;
+  noteStyleDisabled?: boolean;
 };
 
 function clampMinutes(value: number): number {
@@ -150,10 +158,14 @@ export function LobbyFlowGuide({
   boardFeatures = DEFAULT_BOARD_FEATURES,
   onBoardFeaturesChange,
   boardFeaturesDisabled = false,
+  noteStyle = DEFAULT_NOTE_STYLE,
+  onNoteStyleChange,
+  noteStyleDisabled = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
   const features = useTranslations("app.freeBoard.features");
+  const noteStyles = useTranslations("app.freeBoard.noteStyle");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
   // フェーズの短い名前は、ルームを作成の見本の絵と同じ文言を使う。
@@ -176,6 +188,7 @@ export function LobbyFlowGuide({
   const howToTitleId = useId();
   const flowTitleId = useId();
   const boardModeName = useId();
+  const noteStyleName = useId();
   const minutesIdPrefix = useId();
   return (
     <ScrollRegion
@@ -268,6 +281,26 @@ export function LobbyFlowGuide({
                       }
                     />
                     {features(feature)}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+            {onNoteStyleChange ? (
+              <fieldset className={styles.features}>
+                <legend className={styles.featuresLegend}>
+                  {noteStyles("legend")}
+                </legend>
+                {NOTE_STYLES.map((style) => (
+                  <label key={style} className={styles.boardModeOption}>
+                    <input
+                      type="radio"
+                      name={noteStyleName}
+                      value={style}
+                      checked={noteStyle === style}
+                      disabled={noteStyleDisabled}
+                      onChange={() => onNoteStyleChange(style)}
+                    />
+                    {noteStyles(style)}
                   </label>
                 ))}
               </fieldset>

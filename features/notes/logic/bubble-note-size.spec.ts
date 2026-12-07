@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import { bubbleNoteSize } from "./bubble-note-size";
+
+describe("ふきだしの大きさ", () => {
+  it("短い文ほど幅が狭く、長い文ほど広い。付箋の幅を超えない", () => {
+    const short = bubbleNoteSize("はい", 16, { bottomSpace: 8 });
+    const middle = bubbleNoteSize("駅前でゴミ拾い", 16, { bottomSpace: 8 });
+    const long = bubbleNoteSize("あ".repeat(40), 16, { bottomSpace: 8 });
+    expect(short.width).toBeLessThan(middle.width);
+    expect(middle.width).toBeLessThan(long.width);
+    expect(long.width).toBe(NOTE_WIDTH);
+  });
+
+  it("英数字は全角より幅を狭く見積もる", () => {
+    expect(bubbleNoteSize("abcdef", 16, { bottomSpace: 8 }).width).toBeLessThan(
+      bubbleNoteSize("あいうえおか", 16, { bottomSpace: 8 }).width,
+    );
+  });
+
+  it("空でも書き込める幅を残し、いちばん長い行に合わせる", () => {
+    const empty = bubbleNoteSize("", 16, { bottomSpace: 8 });
+    expect(empty.width).toBeGreaterThanOrEqual(96);
+    expect(
+      bubbleNoteSize("あ\nあいうえおかきく", 16, { bottomSpace: 8 }).width,
+    ).toBe(bubbleNoteSize("あいうえおかきく", 16, { bottomSpace: 8 }).width);
+  });
+
+  it("高さは行数で決まり、盤面が付箋として確保する高さを超えない", () => {
+    const one = bubbleNoteSize("はい", 16, { bottomSpace: 8 });
+    const three = bubbleNoteSize("一\n二\n三", 16, { bottomSpace: 8 });
+    expect(three.height - one.height).toBe(2 * 24);
+    for (const content of ["", "はい", "あ".repeat(120), "a\nb\nc\nd\ne\nf"])
+      expect(
+        bubbleNoteSize(content, 16, { bottomSpace: 48 }).height,
+      ).toBeLessThanOrEqual(getNoteHeight(content, 16));
+  });
+});

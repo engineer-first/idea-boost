@@ -1786,6 +1786,12 @@
       "duplicate": "複製",
       "row": "横に並べる",
       "column": "縦に並べる"
+    },
+    "noteStyle": {
+      "legend": "付箋の形",
+      "sticky": "付箋",
+      "bubble": "ふきだし",
+      "failed": "付箋の形を変えられませんでした。"
     }
   }
 }

@@ -1,0 +1,53 @@
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+
+// ふきだしの最小の幅。空でも書き込める大きさを残す。
+const BUBBLE_MIN_WIDTH = 96;
+// 本文の左右の余白（px-2）。
+const HORIZONTAL_SPACE = 16;
+// 本文の上の余白（pt-2）。
+const TOP_SPACE = 8;
+
+// 全角は文字の大きさ、半角は細めに見積もる。折り返しを起こさないよう少し広めにとる。
+function textWidth(line: string, fontSize: number): number {
+  let width = 0;
+  for (const char of line)
+    width += char.charCodeAt(0) < 0x2000 ? fontSize * 0.62 : fontSize;
+  return width;
+}
+
+// ふきだし型の付箋の見た目の大きさ。いちばん長い行に合わせて幅を決め、付箋の幅を超えない。
+// 高さは盤面が付箋として確保する高さ（getNoteHeight）を超えないので、配置や重なりの判定は付箋のまま使える。
+export function bubbleNoteSize(
+  content: string,
+  fontSize: number,
+  {
+    bottomSpace,
+    extraRightSpace = 0,
+  }: { bottomSpace: number; extraRightSpace?: number },
+): { width: number; height: number } {
+  const innerMax = NOTE_WIDTH - HORIZONTAL_SPACE;
+  const lines = content.split("\n");
+  const widest = Math.max(0, ...lines.map((line) => textWidth(line, fontSize)));
+  const width = Math.min(
+    NOTE_WIDTH,
+    Math.max(
+      BUBBLE_MIN_WIDTH,
+      Math.ceil(Math.min(innerMax, widest + fontSize / 2) + HORIZONTAL_SPACE),
+    ),
+  );
+  const inner = Math.max(fontSize, width - HORIZONTAL_SPACE - extraRightSpace);
+  const lineCount = lines.reduce(
+    (count, line) =>
+      count + Math.max(1, Math.ceil(textWidth(line, fontSize) / inner)),
+    0,
+  );
+  const lineHeight = Math.ceil(fontSize * 1.5);
+  const height = TOP_SPACE + lineCount * lineHeight + bottomSpace;
+  return {
+    width,
+    height: Math.min(
+      height,
+      getNoteHeight(content, fontSize, { extraRightSpace }),
+    ),
+  };
+}

@@ -168,6 +168,8 @@ import {
   syncMovePresence,
 } from "./move-operations";
 import { noteHandlers } from "./note-handlers";
+import { noteStyleHandlers } from "./note-style";
+import { getNoteStyle } from "./note-style-store";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import {
   completeDueAdvanceNotice,
@@ -239,6 +241,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...skippedStepsHandlers,
   ...boardModeHandlers,
   ...boardFeatureHandlers,
+  ...noteStyleHandlers,
   ...boardStrokeHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
@@ -276,6 +279,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:recipe-consult":
     case "room:board-mode":
     case "room:board-features":
+    case "room:note-style":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2360,6 +2364,7 @@ export class RoomDO extends DurableObject {
       skippedSteps: getSkippedSteps(this.sql),
       boardMode: getBoardMode(this.sql),
       boardFeatures: getBoardFeatures(this.sql),
+      noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,

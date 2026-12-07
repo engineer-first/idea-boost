@@ -17,6 +17,7 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
+import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AdvanceNotice,
@@ -133,6 +134,17 @@ export function applyBoardModeServerMessage(
   if (message.type === "snapshot")
     return message.boardMode ?? DEFAULT_BOARD_MODE;
   if (message.type === "room:board-mode-changed") return message.boardMode;
+  return state;
+}
+
+// 盤面の付箋の形。欠落（旧サーバー）は付箋型。
+export function applyNoteStyleServerMessage(
+  state: NoteStyle,
+  message: ServerMessage,
+): NoteStyle {
+  if (message.type === "snapshot")
+    return message.noteStyle ?? DEFAULT_NOTE_STYLE;
+  if (message.type === "room:note-style-changed") return message.noteStyle;
   return state;
 }
 
@@ -270,6 +282,7 @@ export function applyMemberServerMessage(
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
     case "room:board-features-changed":
+    case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -362,6 +375,7 @@ export function applyVotingCompletionServerMessage(
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
     case "room:board-features-changed":
+    case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -458,6 +472,7 @@ export function applyDecisionServerMessage(
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
     case "room:board-features-changed":
+    case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":
@@ -568,6 +583,7 @@ export function applyPhaseServerMessage(
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
     case "room:board-features-changed":
+    case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
     case "room:recipe-consulted":

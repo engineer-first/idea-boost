@@ -151,6 +151,20 @@ export const BoardModeFree: Story = {
     onBoardModeChange: () => {},
     boardFeatures: { pen: true },
     onBoardFeaturesChange: () => {},
+    noteStyle: "sticky",
+    onNoteStyleChange: () => {},
+  },
+};
+// 付箋の形でふきだし型を選んだところ。
+export const BoardModeFreeBubble: Story = {
+  name: "進め方：フリーボード（ふきだし型）",
+  args: {
+    boardMode: "free",
+    onBoardModeChange: () => {},
+    boardFeatures: { pen: true },
+    onBoardFeaturesChange: () => {},
+    noteStyle: "bubble",
+    onNoteStyleChange: () => {},
   },
 };
 // 使う道具からペンを外したところ。
