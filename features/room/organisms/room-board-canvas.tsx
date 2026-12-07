@@ -69,11 +69,11 @@ import {
   getCursorLabelOffset,
   type RenderedRemoteCursorPresence,
 } from "../logic/cursor-presence";
-import { formatFreeBoardText } from "../logic/free-board-text";
 import {
   arrangeNotes,
   selectionActionsAnchor,
 } from "../logic/free-board-arrange";
+import { formatFreeBoardText } from "../logic/free-board-text";
 import {
   getIdeaMapNoteBodyFontSize,
   getIdeaMapWorldLayout,
