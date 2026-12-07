@@ -205,6 +205,13 @@
     "ideaMapFailed": "Couldn't change the map settings. Please try again.",
     "mapStepName": "Compare by {y} and {x}",
     "skipFailed": "Couldn't update the steps. Please try again.",
+    "boardModeFailed": "Couldn't change how to run the room. Please try again.",
+    "boardMode": {
+      "legend": "How to run",
+      "flow": "Follow the flow",
+      "free": "Free board",
+      "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
+    },
     "skipStep": "Remove {step}",
     "restoreStep": "Restore {step}",
     "skipStepShort": "Remove this step",
@@ -275,6 +282,7 @@
     "completed": "Completed",
     "current": "Current",
     "waiting": "Waiting to start",
+    "free": "Free board",
     "phaseNames": {
       "1": "Challenge",
       "2": "Question",
@@ -431,10 +439,11 @@
     "selected": "Selected {target}",
     "confirmed": "One {target} selected",
     "undo": "Undo selection",
-    "clickToSelect": "Select the {target} to adopt",
+    "modeTitle": "Decide mode",
+    "clickToSelect": "Select the {target} to decide",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
-    "chooseNote": "Choose a note to adopt",
+    "chooseNote": "Choose the {target} to decide",
     "sheetLabel": "{target} to adopt",
     "decide": "Choose this"
   },
@@ -583,10 +592,10 @@
           "votePhase": 1
         },
         {
-          "title": "Select one note using “Choose a note to adopt.”",
-          "description": "Select the button first, then choose a note on the board. Once the team has decided, use the button in the top-right to continue.",
+          "title": "Enter decide mode, then pick one.",
+          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a note after entering adoption mode",
+          "illustrationAlt": "Selecting a note after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 1
         }
@@ -645,10 +654,10 @@
           "votePhase": 2
         },
         {
-          "title": "Select one note using “Choose a note to adopt.”",
-          "description": "Select the button first, then choose a note on the board. Once the team has decided, use the button in the top-right to continue.",
+          "title": "Enter decide mode, then pick one.",
+          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a question after entering adoption mode",
+          "illustrationAlt": "Selecting a question after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 2
         }
@@ -722,10 +731,10 @@
           "votePhase": 3
         },
         {
-          "title": "Select one note using “Choose a note to adopt.”",
-          "description": "Select the button first, then choose a note on the board. Once the team has decided, use “Complete and view results” in the top-right to finish.",
+          "title": "Enter decide mode, then pick one.",
+          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, finish with “Complete and view results.”",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a solution after entering adoption mode",
+          "illustrationAlt": "Selecting a solution after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 3
         }
@@ -751,7 +760,7 @@
       "attach": "Place →",
       "returnSticker": "← Return",
       "cancelVote": "Select or return your own sticker to withdraw a vote",
-      "startDecision": "1. Choose a note to adopt",
+      "startDecision": "1. Enter decide mode",
       "selectNote": "2. Select a note",
       "discuss": "Discuss the votes and decide on one together",
       "decidedIssue": "Selected challenge",
@@ -1966,5 +1975,12 @@
     "confirm": "Move on",
     "cancel": "Cancel",
     "hint": "↑ Pull up, or tap to confirm"
+  },
+  "freeBoard": {
+    "composer": {
+      "label": "Write a note",
+      "placeholder": "Write a note",
+      "submit": "Post"
+    }
   }
 }

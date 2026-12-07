@@ -205,6 +205,13 @@
     "ideaMapFailed": "2軸の設定を変えられませんでした。もう一度お試しください。",
     "mapStepName": "{y}×{x}で評価",
     "skipFailed": "ステップの設定を変えられませんでした。もう一度お試しください。",
+    "boardModeFailed": "進め方を変えられませんでした。もう一度お試しください。",
+    "boardMode": {
+      "legend": "進め方",
+      "flow": "流れに沿って",
+      "free": "フリーボード",
+      "freeHint": "書いた付箋がすぐ全員の板に出ます。置き場所はアプリが決めます。"
+    },
     "skipStep": "{step}を外す",
     "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",
@@ -275,6 +282,7 @@
     "completed": "完了",
     "current": "現在",
     "waiting": "開始待ち",
+    "free": "フリーボード",
     "phaseNames": {
       "1": "課題",
       "2": "問い",
@@ -431,10 +439,11 @@
     "selected": "採用する{target}の確定状態",
     "confirmed": "{target}を1件確定済み",
     "undo": "確定を取り消す",
-    "clickToSelect": "採用する{target}をクリック",
+    "modeTitle": "決定するモード",
+    "clickToSelect": "決める{target}を押してください",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
-    "chooseNote": "採用する付箋を選ぶ",
+    "chooseNote": "決定する{target}を選ぶ",
     "sheetLabel": "採用する{target}",
     "decide": "これに決める"
   },
@@ -528,7 +537,7 @@
       "attach": "貼る →",
       "returnSticker": "← 戻す",
       "cancelVote": "自分のシールを押す／戻す → 取り消した分の残票が戻る",
-      "startDecision": "① 採用する付箋を選ぶ",
+      "startDecision": "① 決定するモードに入る",
       "selectNote": "② 付箋を選ぶ",
       "discuss": "票を参考に、話し合って1つ決める",
       "decidedIssue": "決めた課題",
@@ -1732,5 +1741,12 @@
     "confirm": "進む",
     "cancel": "キャンセル",
     "hint": "↑ 上へ引くか、押して確かめて進む"
+  },
+  "freeBoard": {
+    "composer": {
+      "label": "付箋を書く",
+      "placeholder": "付箋を書く",
+      "submit": "板に出す"
+    }
   }
 }

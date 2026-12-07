@@ -635,7 +635,7 @@ export const SelectingCandidate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: "採用する付箋を選ぶ" }),
+      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
     );
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
@@ -663,7 +663,7 @@ export const SelectingAt768px: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: "採用する付箋を選ぶ" }),
+      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
     );
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
@@ -685,7 +685,7 @@ export const SelectingIdeaMapCandidate: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(
       await canvas.findByRole("button", {
-        name: "採用する付箋を選ぶ",
+        name: "決定する付箋を選ぶ",
       }),
     );
     await userEvent.hover(
@@ -2280,5 +2280,15 @@ export const NextEmphasizedAfterHold: Story = {
     phase: buildPhaseStep(3),
     members: NOTICE_MEMBERS,
     nextEmphasized: true,
+  },
+};
+
+// フリーボード。書いた付箋がすぐ全員の板に出て、置き場所はアプリが決める。
+export const FreeBoard: Story = {
+  name: "フリーボード",
+  args: {
+    phase: { kind: "free" },
+    notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
+    timer: { status: "idle" },
   },
 };

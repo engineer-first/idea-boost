@@ -49,6 +49,18 @@ function getBaseBoardPermissions(phase: RoomPhase): BaseBoardPermissions {
     return ALL_DISABLED;
   }
 
+  // フリーボードは白板として、付箋を書く・直す・動かす・消すだけができる。
+  // 書いたらすぐ全員の板に出るので、マイ付箋の欄は使わない。
+  if (phase.kind === "free") {
+    return {
+      ...ALL_DISABLED,
+      canCreateNote: true,
+      canEditNote: true,
+      canDeleteNote: true,
+      canMoveNote: true,
+    };
+  }
+
   // フェーズ1
   if (phase.phase === 1) {
     switch (phase.step) {
@@ -319,4 +331,15 @@ export function getBoardPermissions(
     canExcludeNote: canManageExclusion,
     canRestoreNote: canManageExclusion,
   };
+}
+
+// 板の付箋の削除ボタンを出すか。権限（canDeleteNote）と合わせて使う。
+// フリーボードは誰でも書き直せるが、消せるのは書いた本人だけにする（サーバーと同じ）。
+export function canDeleteBoardNote(
+  phase: RoomPhase,
+  note: { authorId: string; excluded: boolean },
+  currentUserId: string | undefined,
+): boolean {
+  if (phase.kind === "free") return note.authorId === currentUserId;
+  return phase.kind === "step" && phase.step !== 1 && !note.excluded;
 }

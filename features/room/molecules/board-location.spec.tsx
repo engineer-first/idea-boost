@@ -81,3 +81,13 @@ describe("開始待ちで軸の名前を変えた部屋", () => {
     expect(screen.queryByText(/価値×実現のしやすさ/)).toBeNull();
   });
 });
+
+describe("フリーボードの現在地", () => {
+  it("フリーボードと出し、3 つのフェーズの流れを開く入口は出さない", () => {
+    render(<BoardLocation phase={{ kind: "free" }} />);
+    expect(screen.getByTestId("board-location-card")).toHaveTextContent(
+      "フリーボード",
+    );
+    expect(screen.queryByTestId("board-location-trigger")).toBeNull();
+  });
+});

@@ -87,6 +87,7 @@ import type {
 import {
   isPhaseStep,
   isVotingStep,
+  notePhaseOf,
   type RoomPhase,
 } from "../../contracts/phase";
 import {
@@ -122,6 +123,8 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
+import { boardModeHandlers } from "./board-mode";
+import { getBoardMode } from "./board-mode-store";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   CompletedRoomStorage,
@@ -231,6 +234,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...stepMinutesHandlers,
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
+  ...boardModeHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -265,6 +269,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:idea-map-settings":
     case "room:skipped-steps":
     case "room:recipe-consult":
+    case "room:board-mode":
     case "member:rename":
     case "member:cycle-avatar":
     case "note:create":
@@ -2335,11 +2340,7 @@ export class RoomDO extends DurableObject {
     );
     const notes = filterVisible(
       { viewerId: userId },
-      listNotes(
-        this.sql,
-        userId,
-        phase.kind === "step" ? phase.phase : undefined,
-      ),
+      listNotes(this.sql, userId, notePhaseOf(phase) ?? undefined),
     ).map((note) => projectNoteForViewer({ viewerId: userId, phase }, note));
 
     this.broadcaster.sendTo(ws, {
@@ -2349,6 +2350,7 @@ export class RoomDO extends DurableObject {
       stepMinutes: getStepMinutes(this.sql),
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
+      boardMode: getBoardMode(this.sql),
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

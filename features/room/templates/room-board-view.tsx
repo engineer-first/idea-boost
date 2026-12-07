@@ -641,7 +641,7 @@ export function RoomBoardView({
       press.owner.releasePointerCapture(press.pointerId);
     return true;
   }, []);
-  const [isAdoptDismissed, setIsAdoptDismissed] = useState(false);
+  const [isAdoptDismissed, setIsAdoptDismissed] = useState(true);
   const [expandPrivateNotesRequest, setExpandPrivateNotesRequest] = useState(0);
   const privateNoteAddRef = useRef<((content?: string) => void) | null>(null);
   // 2-1の問いの型・3-1の考えるヒントの書き出しは、＋で足すときと同じ経路で
@@ -717,14 +717,17 @@ export function RoomBoardView({
   };
   const boardInteractionBlocked =
     timer.status === "idle" || timer.status === "paused";
-  // 決定ステップの主目的は採用なので、未確定の間は最初から採用モードにする。
-  // キャンセル・Escape・採用で外したときだけ、ステップか確定が変わるまで外す。
+  // 決定ステップは、開いた直後は決定するモードに入らない。「決定する付箋を選ぶ」で入り、
+  // 付箋を押して決める（2026-12-07 のオーナーの実機での指摘：最初からモードだと、
+  // 付箋を見ようと触っただけで決める操作になり、操作が分かりにくい）。
+  // ステップか確定が変わったら、モードの外へ戻す。
   const decidedNoteId = decision?.noteId ?? null;
-  const [previousDecidedNoteId, setPreviousDecidedNoteId] =
-    useState(decidedNoteId);
-  if (previousDecidedNoteId !== decidedNoteId) {
-    setPreviousDecidedNoteId(decidedNoteId);
-    setIsAdoptDismissed(false);
+  const adoptResetKey = `${phaseKey}:${decidedNoteId}`;
+  const [previousAdoptResetKey, setPreviousAdoptResetKey] =
+    useState(adoptResetKey);
+  if (previousAdoptResetKey !== adoptResetKey) {
+    setPreviousAdoptResetKey(adoptResetKey);
+    setIsAdoptDismissed(true);
   }
   const isAdoptMode =
     !isAdoptDismissed &&
@@ -963,7 +966,7 @@ export function RoomBoardView({
       selected?.visibility === "private" &&
       selected.authorId === currentUserId &&
       !selected.excluded;
-    setIsAdoptDismissed(false);
+    setIsAdoptDismissed(true);
     cancelRootPress();
     selection.cancel();
     interactions.cancelCurrentNoteDrag(true);
@@ -3054,6 +3057,7 @@ export function RoomBoardView({
             privateNoteAddRef={privateNoteAddRef}
             noteCreationPending={noteCreationPending}
             noteCreationReceipt={noteCreationReceipt}
+            currentUserId={currentUserId}
             noteCreationSupported={noteCreationSupported}
             noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
             selectedNoteId={selectedNoteId}
@@ -3324,11 +3328,11 @@ export function RoomBoardView({
             <div
               // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
               // 左下のズームの列に横から重なり、ズームのボタンを押せなくする（#1693）。
-              // スマホ縦の 3-3 のカード送りは、道具の列（移動の履歴など）を出さないので、その予約を空けずに下へ寄せる。
+              // スマホ縦の 3-3 のカード送りと決定のステップは、道具の列（移動の履歴など）を出さないので、その予約を空けずに下へ寄せる。
               // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
               // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
               // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
-              className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+              className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null || isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
               data-testid={
                 showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
               }

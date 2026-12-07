@@ -7,6 +7,7 @@
 // - phase はサーバーが真実を持つ。lobby がデフォルト。
 // - timer は serverNow と受信時刻の差でクライアント時計を補正する。
 
+import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -119,6 +120,17 @@ export function applySkippedStepsServerMessage(
   return state;
 }
 
+// 進め方。真実は RoomDO にあり、欠落（旧サーバー）は流れに沿って進める。
+export function applyBoardModeServerMessage(
+  state: BoardMode,
+  message: ServerMessage,
+): BoardMode {
+  if (message.type === "snapshot")
+    return message.boardMode ?? DEFAULT_BOARD_MODE;
+  if (message.type === "room:board-mode-changed") return message.boardMode;
+  return state;
+}
+
 export type Decision = ProtocolDecision;
 export type Carryover = ProtocolCarryover;
 
@@ -225,6 +237,7 @@ export function applyMemberServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:board-mode-changed":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -313,6 +326,7 @@ export function applyVotingCompletionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:board-mode-changed":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -405,6 +419,7 @@ export function applyDecisionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:board-mode-changed":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -511,6 +526,7 @@ export function applyPhaseServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:board-mode-changed":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
