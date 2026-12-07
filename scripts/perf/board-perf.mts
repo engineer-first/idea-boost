@@ -51,6 +51,12 @@ type Metrics = {
   reactCommits: number;
   // React が描画し直した部品の数（1 回の操作全体）。
   componentRenders: number;
+  // 操作の間にメインスレッドが使った時間の内訳（CDP の Performance.getMetrics の差分）。
+  scriptMs: number;
+  layoutMs: number;
+  styleMs: number;
+  // 描き直しの多い部品（PERF_BOARD_NAMES=1 のときだけ意味のある名前になる）。
+  topRenders: [string, number][];
 };
 
 const MIME: Record<string, string> = {
@@ -98,19 +104,67 @@ function percentile(values: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
 }
 
+async function mainThreadTimes(cdp: CDPSession) {
+  const { metrics } = (await cdp.send("Performance.getMetrics")) as {
+    metrics: { name: string; value: number }[];
+  };
+  const value = (name: string) =>
+    metrics.find((metric) => metric.name === name)?.value ?? 0;
+  return {
+    script: value("ScriptDuration"),
+    layout: value("LayoutDuration"),
+    style: value("RecalcStyleDuration"),
+  };
+}
+
+type ProfileNode = {
+  id: number;
+  callFrame: { functionName: string; url: string; lineNumber: number };
+};
+
+// PERF_BOARD_PROFILE=1 のとき、操作の間に CPU を使った関数（自分の時間）の上位を出す。
+function printProfile({
+  profile,
+}: {
+  profile: { nodes: ProfileNode[]; samples?: number[]; timeDeltas?: number[] };
+}) {
+  const byId = new Map(profile.nodes.map((node) => [node.id, node]));
+  const self = new Map<string, number>();
+  (profile.samples ?? []).forEach((id, index) => {
+    const frame = byId.get(id)?.callFrame;
+    if (!frame) return;
+    const file = frame.url.split("/").at(-1) ?? "";
+    const key = `${frame.functionName || "(anonymous)"} ${file}:${frame.lineNumber + 1}`;
+    self.set(key, (self.get(key) ?? 0) + (profile.timeDeltas?.[index] ?? 0));
+  });
+  const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
+  for (const [key, micros] of top)
+    process.stderr.write(`    ${(micros / 1000).toFixed(1)}ms ${key}\n`);
+}
+
 async function record(
   page: Page,
+  cdp: CDPSession,
   action: () => Promise<void>,
 ): Promise<Metrics> {
+  const before = await mainThreadTimes(cdp);
+  const profiling = process.env.PERF_BOARD_PROFILE === "1";
+  if (profiling) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.start");
+  }
   await page.evaluate(startRecording);
   await action();
   await page.waitForTimeout(300);
+  const after = await mainThreadTimes(cdp);
+  if (profiling) printProfile(await cdp.send("Profiler.stop"));
   const raw = (await page.evaluate(stopRecording)) as {
     frames: number[];
     longTasks: number[];
     latencies: number[];
     commits: number;
     renders: number;
+    byName: Record<string, number>;
   };
   const round = (value: number) => Math.round(value * 10) / 10;
   return {
@@ -125,6 +179,12 @@ async function record(
     inputToFrameP95: round(percentile(raw.latencies, 0.95)),
     reactCommits: raw.commits,
     componentRenders: raw.renders,
+    scriptMs: Math.round((after.script - before.script) * 1000),
+    layoutMs: Math.round((after.layout - before.layout) * 1000),
+    styleMs: Math.round((after.style - before.style) * 1000),
+    topRenders: Object.entries(raw.byName)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 50),
   };
 }
 
@@ -224,10 +284,11 @@ async function measure(
     await page.waitForTimeout(1000);
     const cdp: CDPSession = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+    await cdp.send("Performance.enable");
     const results: Record<string, Metrics> = {};
     for (const [name, run] of Object.entries(scenarios)) {
       if (onlyScenarios && !onlyScenarios.includes(name)) continue;
-      results[name] = await record(page, () => run(page));
+      results[name] = await record(page, cdp, () => run(page));
     }
     return results;
   } finally {
@@ -268,6 +329,7 @@ async function main() {
             scenario,
             ...metrics,
             componentRenders: renders[scenario]?.componentRenders ?? 0,
+            topRenders: renders[scenario]?.topRenders ?? [],
           };
           report.push(row);
           process.stderr.write(
@@ -275,8 +337,13 @@ async function main() {
               `frame p50 ${metrics.frameP50}ms p95 ${metrics.frameP95}ms max ${metrics.frameMax}ms ` +
               `slow ${metrics.slowFrames}/${metrics.frames} longtask ${metrics.longTasks}(${metrics.longTaskMs}ms) ` +
               `input→frame p50 ${metrics.inputToFrameP50}ms p95 ${metrics.inputToFrameP95}ms ` +
-              `commits ${metrics.reactCommits} renders ${row.componentRenders}\n`,
+              `commits ${metrics.reactCommits} renders ${row.componentRenders} ` +
+              `script ${metrics.scriptMs}ms layout ${metrics.layoutMs}ms style ${metrics.styleMs}ms\n`,
           );
+          if (process.env.PERF_BOARD_NAMES === "1")
+            process.stderr.write(
+              `    ${row.topRenders.map(([name, count]) => `${name} ${count}`).join(", ")}\n`,
+            );
         }
       }
     }

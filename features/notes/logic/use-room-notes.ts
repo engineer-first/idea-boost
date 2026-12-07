@@ -23,6 +23,7 @@ import {
 import {
   addVoteStickerLocally,
   applyServerMessage,
+  changesNotes,
   moveVoteStickerLocally,
   type Note,
   removeOneNoteVoteLocally,
@@ -33,6 +34,7 @@ import {
 } from "./notes-reducer";
 import { type MoveFeedback, useNoteMove } from "./use-note-move";
 import { useNoteShare } from "./use-note-share";
+import type { PeerPreviewStore } from "./use-peer-note-moves";
 
 type PendingNoteFront = {
   noteId: string;
@@ -74,8 +76,10 @@ type NoteCreation = {
 const NOTE_CREATION_RESPONSE_TIMEOUT_MS = 10_000;
 
 export type UseRoomNotesResult = {
+  /** 確定の付箋（本人の移動は重ねる）。ほかの人の移動の途中位置は peerPreviews にある。 */
   notes: Note[];
   clearPeerMoves: () => void;
+  peerPreviews: PeerPreviewStore;
   movePending: boolean;
   moveFeedback: MoveFeedback | null;
   lastMoveReceipt: MoveReceipt | null;
@@ -452,6 +456,7 @@ export function useRoomNotes({
         });
       }
 
+      if (!changesNotes(message)) return;
       updateNotes((current) => {
         const next = applyServerMessage(current, message, {
           draggingNoteId: null,
@@ -885,6 +890,8 @@ export function useRoomNotes({
       transactionMove.movedNoteIds,
     ),
     clearPeerMoves: transactionMove.clearPeerMoves,
+    // ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。
+    peerPreviews: transactionMove.peerPreviews,
     movePending: transactionMove.pending || transactionShare.pending,
     sharePending: transactionShare.pending,
     lastShareReceipt: transactionShare.receipt,

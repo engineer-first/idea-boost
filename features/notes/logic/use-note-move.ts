@@ -167,7 +167,6 @@ export function useNoteMove({
   createId: () => string;
   updateNotes: (update: (notes: ProtocolNote[]) => ProtocolNote[]) => void;
 }) {
-  const peerMoves = usePeerNoteMoves(notes);
   const capability = useRef<Capability>({
     enabled: false,
     phaseRevision: 0,
@@ -178,6 +177,18 @@ export function useNoteMove({
   });
   const operationsRef = useRef<Operation[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
+  // 位置を移動の表示が決めている付箋。共有の応答待ちの表示や、ほかの人の移動の途中位置が
+  // 位置を上書きしないために使う。
+  const movedNoteIds = useMemo(
+    () =>
+      new Set(
+        operations.flatMap((operation) =>
+          operation.before.map((note) => note.id),
+        ),
+      ),
+    [operations],
+  );
+  const peerMoves = usePeerNoteMoves(notes, movedNoteIds);
   const [feedback, setFeedback] = useState<MoveFeedback | null>(null);
   const [receipt, setReceipt] = useState<MoveReceipt | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -999,9 +1010,10 @@ export function useNoteMove({
       peerMoves.applyMessage,
     ],
   );
+  // ほかの人の移動の途中位置は重ねない。盤面が peerPreviews を購読して重ねる。
   const renderedNotes = useMemo(
-    () => renderMoves(peerMoves.notes, operations),
-    [peerMoves.notes, operations],
+    () => renderMoves(notes, operations),
+    [notes, operations],
   );
   const enabled = useCallback(() => capability.current.enabled, []);
   const owns = useCallback(
@@ -1010,16 +1022,6 @@ export function useNoteMove({
         (operation) => !id || operation.anchorId === id,
       ),
     [],
-  );
-  // 位置を移動の表示が決めている付箋。共有の応答待ちの表示が位置を上書きしないために使う。
-  const movedNoteIds = useMemo(
-    () =>
-      new Set(
-        operations.flatMap((operation) =>
-          operation.before.map((note) => note.id),
-        ),
-      ),
-    [operations],
   );
   const last = operations.at(-1);
   return {
@@ -1037,6 +1039,7 @@ export function useNoteMove({
     resume,
     applyMessage,
     clearPeerMoves: peerMoves.clear,
+    peerPreviews: peerMoves.previews,
     start,
     move,
     end,

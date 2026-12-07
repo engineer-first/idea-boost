@@ -58,6 +58,16 @@ describe("note typography", () => {
     expect(getNoteHeight("あ".repeat(22), 24)).toBe(200);
   });
 
+  it("同じ本文でも、文字の大きさや右の余白が違えば、それぞれの高さを返す", () => {
+    const content = "あ".repeat(40);
+    const plain = getNoteHeight(content, 24);
+    const narrower = getNoteHeight(content, 24, { extraRightSpace: 60 });
+    expect(narrower).toBeGreaterThan(plain);
+    expect(getNoteHeight(content, 12)).toBeLessThan(plain);
+    expect(getNoteHeight(content, 24)).toBe(plain);
+    expect(getNoteHeight(content, 24, { extraRightSpace: 60 })).toBe(narrower);
+  });
+
   it("右に余白を足した本文は、狭まった幅で折り返した行数を高さへ反映する", () => {
     // 16pxの全角は余白なしで11文字、右に20px足すと10文字で折り返す。
     expect(getNoteHeight("あ".repeat(44), 16)).toBe(152);
