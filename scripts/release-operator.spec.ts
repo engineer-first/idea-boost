@@ -466,3 +466,51 @@ it("300ファイル以上でもGitの全差分を使い、取得失敗時は公�
     "git fetch failed",
   );
 });
+
+describe("ジョブが始まらないまま残った実行", () => {
+  const now = new Date("2026-12-08T08:00:00Z");
+  function withPromotion(run: Record<string, unknown>, jobs: number) {
+    const { api: base } = server();
+    return vi.fn<GitHubApi>(async (method, path, data) => {
+      if (path.startsWith("/actions/workflows/promote-release.yml/runs?"))
+        return { workflow_runs: [{ id: 47, run_attempt: 1, ...run }] };
+      if (path.startsWith("/actions/runs/47/attempts/1/jobs"))
+        return { total_count: jobs, jobs: [] };
+      return base(method, path, data);
+    });
+  }
+  const queued = {
+    status: "queued",
+    created_at: "2026-12-07T19:13:50Z",
+    updated_at: "2026-12-07T19:13:50Z",
+  };
+
+  it("queued のままジョブが 0 件で 2 時間以上たった実行は待たず、残骸として示す", async () => {
+    const result = await inspectRelease(withPromotion(queued, 0), now);
+    expect(result.status).toBe("ready");
+    expect(result.abandonedRuns?.map((run) => run.id)).toEqual([47]);
+  });
+  it("ジョブが 1 件でもある実行は待つ", async () => {
+    const result = await inspectRelease(withPromotion(queued, 1), now);
+    expect(result.status).toBe("running");
+  });
+  it("作成から 2 時間たっていない実行は待つ", async () => {
+    const result = await inspectRelease(
+      withPromotion({ ...queued, created_at: "2026-12-08T06:30:00Z" }, 0),
+      now,
+    );
+    expect(result.status).toBe("running");
+  });
+  it("進行中の実行は、古くてジョブが無くても待つ", async () => {
+    const result = await inspectRelease(
+      withPromotion({ ...queued, status: "in_progress" }, 0),
+      now,
+    );
+    expect(result.status).toBe("running");
+  });
+  it("作成時刻が分からない実行は待つ", async () => {
+    const { created_at: _, ...run } = queued;
+    const result = await inspectRelease(withPromotion(run, 0), now);
+    expect(result.status).toBe("running");
+  });
+});

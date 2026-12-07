@@ -23,6 +23,7 @@ const Run = z.object({
   id: z.number().int().positive(),
   run_attempt: z.number().int().positive(),
   status: z.string(),
+  created_at: z.string().optional(),
   updated_at: z.string(),
   head_sha: Commit.optional(),
   conclusion: z.string().nullable().optional(),
@@ -66,6 +67,8 @@ export type ReleaseSnapshot = {
   files: z.infer<typeof File>[];
   commits: { sha: string; message: string }[];
   run?: Run;
+  /** ジョブが始まらないまま残った実行（待たずに次のリリースへ進む。中身は状況の説明用）。 */
+  abandonedRuns?: Run[];
   savedPlan?: SavedPromotion;
   previousPromotion?: SavedPromotion;
 };
@@ -83,6 +86,33 @@ async function workflowRuns(workflow: string, api: GitHubApi): Promise<Run[]> {
     runs.push(...batch.filter((run) => run.updated_at > BASELINE_TIME));
     if (batch.length < 100) return runs;
   }
+}
+/** queued のままこの時間を過ぎ、ジョブが 1 件も無い実行は、GitHub 側で止まったものとして待たない。 */
+export const ABANDONED_RUN_AGE_MS = 2 * 60 * 60 * 1000;
+/**
+ * GitHub の障害で、ジョブを 1 件も作らないまま queued に残り、取り消しも削除もできない実行がある
+ * （2026-12-07 の Promote Release 47899688836）。それを待ち続けると次のリリースを始められない。
+ * queued・作成から 2 時間以上・ジョブ 0 件の 3 つがそろったときだけ、止まったものとして扱う。
+ * 遅れて動き出しても、同じ concurrency group で直列になり、promote-release は release が
+ * 対象より古いときだけ fast-forward するので、同じ版を 2 回出さない。
+ */
+async function isAbandoned(
+  run: Run,
+  now: Date,
+  api: GitHubApi,
+): Promise<boolean> {
+  if (run.status !== "queued" || !run.created_at) return false;
+  if (now.getTime() - Date.parse(run.created_at) < ABANDONED_RUN_AGE_MS)
+    return false;
+  const jobs = z
+    .object({ total_count: z.number().int().nonnegative() })
+    .parse(
+      await api(
+        "GET",
+        `/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=1`,
+      ),
+    );
+  return jobs.total_count === 0;
 }
 /** runのhead_shaはdispatch入力の対象とは限らない。workflowの対象付きrun-nameだけで関連付ける。 */
 async function savedPromotion(
@@ -145,10 +175,16 @@ export async function inspectRelease(
   const deployments = await workflowRuns("deploy.yml", api);
   const promotions = await workflowRuns("promote-release.yml", api);
   const records = await workflowRuns("release-history.yml", api);
-  const running = [...deployments, ...promotions, ...records].find(
+  const unfinished = [...deployments, ...promotions, ...records].filter(
     (run) => run.status !== "completed",
   );
-  if (running) return { ...snapshot, status: "running", run: running };
+  const abandonedRuns: Run[] = [];
+  for (const run of unfinished) {
+    if (!(await isAbandoned(run, now, api)))
+      return { ...snapshot, status: "running", run };
+    abandonedRuns.push(run);
+  }
+  if (abandonedRuns.length > 0) snapshot.abandonedRuns = abandonedRuns;
   const unrecorded: Run[] = [];
   let failed: Run | undefined;
   for (const run of deployments) {
