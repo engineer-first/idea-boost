@@ -30,7 +30,11 @@ export default {
     const denied = rejectDisallowedIp(request, env, "edge");
     if (denied) return denied;
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
+    // 自分の AI からつなぐ OAuth のメタデータ（RFC 8414・9728）も api-worker が返す。
+    if (
+      url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/.well-known/oauth-")
+    ) {
       return env.API_WORKER.fetch(request);
     }
     // ログインしていない閲覧者の公開ページだけ、CDN のキャッシュから返す。

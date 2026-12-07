@@ -18,7 +18,10 @@ export default defineConfig({
           // テスト専用のセッション秘密。SESSION_SECRET は本番構成（wrangler.jsonc）に
           // 置かず、ここで注入する。既知漏洩値でも短すぎる値でもない任意の固定値。
           SESSION_SECRET: "test-only-session-secret-not-committed-to-prod",
+          // 自分の AI からつなぐ MCP の資源 URL。本番は vars で設定する。
+          MCP_RESOURCE: "https://api.test/api/mcp",
         },
+        kvNamespaces: ["OAUTH_KV"],
         // 共有のテスト用ユーザーが多数のテストで参加しても、招待コードの試行回数の上限
         // （本番は1分30回）に当たらないようにする。上限に当たったときの応答は
         // deployment-settings.spec.ts で制限器を差し替えて確かめる。

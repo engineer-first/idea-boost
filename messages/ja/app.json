@@ -822,7 +822,22 @@
       }
     },
     "write": "書く",
-    "writeSection": "{label}を書く"
+    "writeSection": "{label}を書く",
+    "connector": {
+      "title": "自分の Claude で書く",
+      "lead": "Idea Boost を Claude につなぐと、Claude がこの成果を読んで節ごとに下書きし、ここへ保存します。前の版は残ります。",
+      "start": "この成果から Claude で始める",
+      "prompt": "Idea Boost の成果（ルーム ID: {roomId}）から PRD の下書きを作ってください。get_prd_context で決めた内容と今の下書きを読み、空いている節から 1 つずつ save_prd_draft で保存してください。人が書いた節を書き換える前に、私に確かめてください。",
+      "setupTitle": "はじめてのとき：Claude につなぐ",
+      "step1": "下のつなぐ URL をコピーします。",
+      "step2": "Claude の「設定」→「コネクタ」→「カスタムコネクタを追加」に貼り、名前を Idea Boost にします。",
+      "step3": "Idea Boost のログイン画面が開いたら、Google でログインして「許可する」を押します。",
+      "urlLabel": "つなぐ URL",
+      "copy": "つなぐ URL をコピー",
+      "copied": "コピーしました",
+      "copyFailed": "コピーできませんでした。URL を選んでコピーしてください。",
+      "note": "Claude が読めるのは、あなたが見られる成果と PRD の下書きだけです。Claude の設定からいつでも外せます。"
+    }
   },
   "shareCard": {
     "title": "共有カードを作る",

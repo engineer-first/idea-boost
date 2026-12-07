@@ -182,3 +182,50 @@ it("読み込めないときは知らせて、もう一度読み込める", asyn
   fireEvent.click(await screen.findByRole("button", { name: "再読み込み" }));
   expect(await screen.findByRole("group", { name: "課題" })).toBeVisible();
 });
+
+it("つなげる人には、自分の Claude で書く案内と、この成果から始めるリンクを出す", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...emptyPrdResponseFixture(),
+        connector: { url: "https://ideaboost.test/api/mcp" },
+      }),
+    ),
+  );
+  render(<OutcomePrd roomId="9c7a1e2b-1111-4111-8111-111111111111" />);
+  const guide = await screen.findByRole("region", {
+    name: "自分の Claude で書く",
+  });
+  const start = within(guide).getByRole("link", { name: /Claude で始める/ });
+  const href = new URL(start.getAttribute("href") ?? "");
+  expect(href.origin).toBe("https://claude.ai");
+  expect(href.searchParams.get("q")).toContain(
+    "9c7a1e2b-1111-4111-8111-111111111111",
+  );
+  expect(start).toHaveAttribute("target", "_blank");
+  fireEvent.click(within(guide).getByText("はじめてのとき：Claude につなぐ"));
+  fireEvent.click(
+    within(guide).getByRole("button", { name: "つなぐ URL をコピー" }),
+  );
+  expect(writeText).toHaveBeenCalledWith("https://ideaboost.test/api/mcp");
+  expect(await within(guide).findByText("コピーしました")).toBeVisible();
+});
+
+it("つなげない人・環境には、自分の Claude の案内を出さない", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ ...emptyPrdResponseFixture(), connector: null }),
+      ),
+  );
+  render(<OutcomePrd roomId="room" />);
+  await screen.findByRole("group", { name: "課題" });
+  expect(
+    screen.queryByRole("region", { name: "自分の Claude で書く" }),
+  ).toBeNull();
+});

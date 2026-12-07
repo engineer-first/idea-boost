@@ -17,6 +17,7 @@ import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
+import { mcpConnectorUrl } from "./mcp/oauth-gateway";
 import { FOLLOW_THROUGH_CONFLICT_ERROR } from "./room/outcome-follow-through";
 import { PRD_CONFLICT_ERROR } from "./room/outcome-prd";
 import {
@@ -113,6 +114,7 @@ export async function handleCompletedRooms(
   request: Request,
   env: ApiWorkerEnv,
   userId: string,
+  sessionKind: "account" | "guest" = "account",
 ): Promise<Response> {
   const url = new URL(request.url);
   const followThrough = url.pathname.match(
@@ -121,7 +123,7 @@ export async function handleCompletedRooms(
   if (followThrough)
     return handleFollowThrough(request, env, userId, followThrough[1]);
   const prd = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/prd$/);
-  if (prd) return handlePrd(request, env, userId, prd[1]);
+  if (prd) return handlePrd(request, env, userId, prd[1], sessionKind);
   const reflection = url.pathname.match(
     /^\/api\/completed-rooms\/([^/]+)\/reflection$/,
   );
@@ -310,7 +312,11 @@ async function handlePrd(
   env: ApiWorkerEnv,
   userId: string,
   roomId: string,
+  sessionKind: "account" | "guest",
 ): Promise<Response> {
+  // 自分の AI からつなげるのは Google でログインした人だけ。つなげない人・環境には案内を返さない。
+  const url = sessionKind === "account" ? mcpConnectorUrl(env) : null;
+  const connector = url ? { url } : null;
   if (!["GET", "POST"].includes(request.method))
     return completedJson({ error: "利用できない操作です。" }, 405);
   if (!isUuid(roomId) || !(await isCreationPublished(env.DB, roomId)))
@@ -318,7 +324,7 @@ async function handlePrd(
   const stub = namedDurableObject(env.ROOM_DO, roomId);
   if (request.method === "GET") {
     const result = await stub.getOutcomePrd(userId);
-    return result ? completedJson(result) : notFound();
+    return result ? completedJson({ ...result, connector }) : notFound();
   }
   let input: unknown;
   try {
@@ -338,5 +344,5 @@ async function handlePrd(
       { error: PRD_CONFLICT_ERROR, latest: result.latest },
       409,
     );
-  return completedJson(result.value);
+  return completedJson({ ...result.value, connector });
 }

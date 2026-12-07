@@ -5,6 +5,7 @@ import {
   emptyPrdResponseFixture,
   prdResponseFixture,
 } from "@/contracts/outcome-prd.fixture";
+import { PrdConnectorGuide } from "../molecules/prd-connector-guide";
 import { OutcomePrdView } from "./outcome-prd-view";
 
 const meta = {
@@ -75,5 +76,16 @@ export const Stale: Story = {
     await userEvent.click(
       canvas.getByRole("button", { name: "ほかの人が保存する（story 用）" }),
     );
+  },
+};
+/** Google でログインした人に、自分の Claude で書く案内を見出しの下に置く。 */
+export const WithConnector: Story = {
+  args: {
+    guide: (
+      <PrdConnectorGuide
+        url="https://ideaboost.dev/api/mcp"
+        roomId="9c7a1e2b-1111-4111-8111-111111111111"
+      />
+    ),
   },
 };

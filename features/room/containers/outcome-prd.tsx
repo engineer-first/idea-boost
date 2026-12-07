@@ -1,19 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PrdConflictSchema,
   type PrdResponse,
   PrdResponseSchema,
   type PrdSectionKey,
 } from "@/contracts/outcome-prd";
+import { PrdConnectorGuide } from "../molecules/prd-connector-guide";
 import {
   OutcomePrdView,
   type PrdFeedback,
@@ -21,12 +16,10 @@ import {
 
 export type OutcomePrdProps = {
   roomId: string;
-  /** 自分の AI で書く案内。見出しの下に置く。 */
-  guide?: ReactNode;
 };
 
 /** 成果の PRD の下書きを読み、節ごとに保存する。版が重なったら最新を見せ、上書きは人に任せる。 */
-export function OutcomePrd({ roomId, guide }: OutcomePrdProps) {
+export function OutcomePrd({ roomId }: OutcomePrdProps) {
   const t = useTranslations("app.outcomePrd");
   const [data, setData] = useState<PrdResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,7 +104,11 @@ export function OutcomePrd({ roomId, guide }: OutcomePrdProps) {
       feedback={feedback}
       onRetry={() => void load()}
       onSave={(section, body) => void save(section, body)}
-      guide={guide}
+      guide={
+        data?.connector ? (
+          <PrdConnectorGuide url={data.connector.url} roomId={roomId} />
+        ) : undefined
+      }
     />
   );
 }

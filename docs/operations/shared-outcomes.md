@@ -97,6 +97,18 @@
 - 書くたびに版を 1 行足し、前の版は消さない。同じ本文なら版を進めない。人が 10 分以内に続けて直した分と、版の数が上限（`PRD_SECTION_VERSIONS_MAX`）に達した後の分は、最新の版の行に重ねる（AI が書いた版には人の直しを重ねない）。上限で誰も書けなくなることはない。
 - 完了成果の期限（初回完了から180日）で、ほかの成果と同じ削除の中で版ごと消す。
 
+## 自分の AI から PRD を書く（MCP）
+
+参加者が自分の Claude（カスタムコネクタ）などから Idea Boost につなぎ、PRD の下書きを書く入口。費用は各自の AI の契約で払い、Idea Boost の AI（Workers AI）は使わない。
+
+- 入口は `/api/mcp`（MCP の Streamable HTTP。JSON 応答だけで、状態を持たない）。OAuth は `/api/oauth/authorize`・`/api/oauth/token`・`/api/oauth/register`（動的クライアント登録）と、`/.well-known/oauth-authorization-server`・`/.well-known/oauth-protected-resource/api/mcp`。実装は `workers/mcp/`、道具の入力は `contracts/prd-mcp.ts`。
+- つなげるのは、Google でログインした、許可された組織の、退会していない人だけ。許可の画面は Idea Boost のログインを使い、つなぐ AI の名前（自己申告）と送り先のホストを出す。ゲストには許可させない。
+- 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）の 3 つ。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。
+- アクセストークンは 1 時間、リフレッシュトークンは 30 日使わなければ切れる。呼び出しのたびに D1 の今のアカウントを確かめ、退会した・許可ドメインから外れたアカウントのトークンは 401 にする。退会したときは、その人がつないだ許可も `OAUTH_KV` から消す。
+- 本番で使うには、api-worker（`workers/wrangler.jsonc`）に次の 2 つが要る。どちらかが無い環境では、入口はすべて 404 で、成果画面にも案内を出さない。
+  - KV の binding `OAUTH_KV`（OAuth のクライアント・許可・トークンの保存先）
+  - var の `MCP_RESOURCE`（例: `https://ideaboost.dev/api/mcp`。成果画面の「つなぐ URL」にもなる）
+
 ## AIエージェントへデータを渡す
 
 運営者は `npm run d1:export` で D1 を読み取り専用で JSON ファイルへ書き出し、Claude Code・Codex 等へ分析させられる。書き込み・削除はしない。本番は [認証と権限付与](access.md#前提を確認する) と同じ Wrangler 認証で `--remote` を付ける。
