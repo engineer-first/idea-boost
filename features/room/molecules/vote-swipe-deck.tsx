@@ -222,16 +222,18 @@ export function VoteSwipeDeck({
       className="pointer-events-auto relative w-full max-w-[26rem] rounded-2xl bg-background px-3 py-2 shadow-tool"
       data-testid="vote-swipe-deck"
     >
-      {/* 貼れなかったときの知らせ。箱の上に重ねて出し、箱の高さを変えない。 */}
+      {/* 貼れなかったときの知らせ。投票パレットと同じく、空でも読み上げの領域は残して確実に読み上げ、
+          出すときは箱の上に浮かべて箱の高さを変えない。 */}
       <p
         role="status"
-        className="pointer-events-none absolute inset-x-3 bottom-full mb-2 text-center empty:hidden"
+        aria-live="polite"
+        className={
+          feedback?.state === "failed"
+            ? "pointer-events-none absolute inset-x-3 bottom-full mb-2 rounded-lg border border-border bg-background px-3 py-2 text-sm leading-snug text-foreground shadow-tool"
+            : "sr-only"
+        }
       >
-        {feedback?.state === "failed" ? (
-          <span className="inline-block rounded-full bg-destructive px-3 py-1 text-sm font-bold text-white shadow-tool">
-            {feedback.message}
-          </span>
-        ) : null}
+        {feedback?.state === "failed" ? feedback.message : null}
       </p>
       <div className="relative">
         {hint.visible ? (
