@@ -115,6 +115,7 @@ export function applyServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:recipe-consulted":
     case "group:auto:state":
     case "error": {
       // ノート以外の状態は別リデューサが担当する（room-reducer.ts）。

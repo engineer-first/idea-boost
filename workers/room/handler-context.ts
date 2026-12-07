@@ -7,6 +7,7 @@ import type {
 } from "../../contracts/room-protocol";
 import type { AutoGroupingService } from "./auto-grouping";
 import type { RoomBroadcaster } from "./broadcast";
+import type { RecipeConsultService } from "./recipe-consult";
 
 export type HandlerCtx = {
   sql: SqlStorage;
@@ -31,6 +32,8 @@ export type HandlerCtx = {
   refreshSnapshots: () => void;
   // 整理のステップの「AI でグループ分け」。計算の重複を防ぐため RoomDO に1つだけ持つ。
   autoGrouping?: AutoGroupingService;
+  // 開始待ちの「AI に流れを相談」。返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
+  recipeConsult?: RecipeConsultService;
   // メンバー除外と通常退出が同じ同期処理を共有する。
   // 外した人（removedByUserId）は残った参加者と外された本人への案内に使う。
   leaveMember?: (userId: string, removedByUserId: string) => void;
