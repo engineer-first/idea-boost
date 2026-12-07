@@ -16,7 +16,7 @@ describe("AdoptNoteControl", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "採用する付箋を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
     expect(onStartSelection).toHaveBeenCalledTimes(1);
   });
 
@@ -34,7 +34,7 @@ describe("AdoptNoteControl", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "採用する問いをクリック",
+      "決定するモード決める問いを押してください",
     );
     expect(screen.getByRole("status")).not.toHaveTextContent("Escape");
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));

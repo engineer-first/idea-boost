@@ -42,7 +42,7 @@ describe("PhaseLoopControls", () => {
       screen.getByRole("button", { name: "もう一度投票する" }),
     ).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "採用する付箋を選ぶ" }),
+      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
     ).toBeDisabled();
   });
   it("参加者へ操作を出さず、候補0件の待機を案内する", () => {

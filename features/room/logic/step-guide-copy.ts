@@ -91,13 +91,12 @@ const DECISION_SLIDES: readonly StepGuideSlide[] = [
     illustrationAlt: "付箋上の票を参考に、チームで1つを話し合う",
   },
   {
-    title: "「採用する付箋を選ぶ」から1枚選ぼう。",
+    title: "決定するモードに入って、1枚選ぼう。",
     description:
-      "ボタンを押してから付箋を選ぶと、チームの決定になります。決定したら、右上のボタンで次へ進みましょう。",
+      "まずボタンを押して決定するモードに入り、それから付箋を押すと、チームの決定になります。決定したら、次のステップへ進みましょう。",
     illustration: "decision",
     videoSrc: "/onboarding/step-1-5.webm",
-    illustrationAlt:
-      "票を比べ、採用する付箋を選ぶボタンを押してから1枚の付箋を選ぶ流れ",
+    illustrationAlt: "票を比べ、決定するモードに入ってから1枚の付箋を選ぶ流れ",
   },
 ];
 
@@ -261,7 +260,7 @@ export const STEP_GUIDE_DIAGRAM_COPY = {
   attach: "貼る →",
   returnSticker: "← 戻す",
   cancelVote: "自分のシールを押す／戻す → 取り消した分の残票が戻る",
-  startDecision: "① 採用する付箋を選ぶ",
+  startDecision: "① 決定するモードに入る",
   selectNote: "② 付箋を選ぶ",
   discuss: "票を参考に、話し合って1つ決める",
   decidedIssue: "決めた課題",
@@ -421,8 +420,8 @@ export function withoutVotesInDecision(
       ...decide,
       videoSrc: undefined,
       illustrationAlt: english
-        ? "Press the choose button, then pick one note"
-        : "採用する付箋を選ぶボタンを押してから1枚の付箋を選ぶ流れ",
+        ? "Enter decide mode, then pick one note"
+        : "決定するモードに入ってから1枚の付箋を選ぶ流れ",
     },
     ...rest.map((slide) => ({ ...slide, videoSrc: undefined })),
   ];

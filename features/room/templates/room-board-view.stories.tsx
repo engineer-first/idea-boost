@@ -635,7 +635,7 @@ export const SelectingCandidate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: "採用する付箋を選ぶ" }),
+      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
     );
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
@@ -663,7 +663,7 @@ export const SelectingAt768px: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: "採用する付箋を選ぶ" }),
+      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
     );
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
@@ -685,7 +685,7 @@ export const SelectingIdeaMapCandidate: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(
       await canvas.findByRole("button", {
-        name: "採用する付箋を選ぶ",
+        name: "決定する付箋を選ぶ",
       }),
     );
     await userEvent.hover(

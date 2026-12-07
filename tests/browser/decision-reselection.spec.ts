@@ -65,7 +65,10 @@ for (const width of widths(1280, 375)) {
         path: `${output}/${phase}-${width}-decided.png`,
       });
       await cancel.click();
-      // 取り消した後も採用モードのまま、開始ボタンを押さずに選び直せる。
+      // 取り消した後は決定するモードの外に戻り、入口から入り直して選び直す。
+      await page
+        .getByRole("button", { name: `決定する${label}を選ぶ`, exact: true })
+        .click();
       await page
         .getByRole("button", { name: "選択をキャンセル", exact: true })
         .waitFor();

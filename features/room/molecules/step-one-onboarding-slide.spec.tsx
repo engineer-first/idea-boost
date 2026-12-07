@@ -99,11 +99,11 @@ describe("StepOneOnboardingSlide", () => {
         fireEvent.click(screen.getByRole("button", { name: "進め方" }));
       fireEvent.click(await screen.findByRole("button", { name: "次へ" }));
       const dialog = await screen.findByRole("dialog", {
-        name: "「採用する付箋を選ぶ」から1枚選ぼう。",
+        name: "決定するモードに入って、1枚選ぼう。",
       });
       expect(dialog).not.toHaveTextContent("次のフェーズ");
       expect(dialog).toHaveTextContent(
-        "決定したら、右上のボタンで次へ進みましょう。",
+        "決定したら、次のステップへ進みましょう。",
       );
     },
   );

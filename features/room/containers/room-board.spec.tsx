@@ -1515,6 +1515,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 最初の付箋" }),
@@ -1562,6 +1563,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
     const target = screen.getByRole("button", {
       name: "採用する付箋: 最初の付箋",
     });
@@ -1620,7 +1622,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         decision: null,
       }),
     );
-    // 取消後は採用モードのまま、開始ボタンを押さずに選び直せる。
+    // 取消後は決定するモードに入り直して選び直せる。
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
     fireEvent.click(screen.getByRole("button", { name: /採用する付箋:/ }));
     expect(socket.sent).toContain(
       JSON.stringify({ type: "note:decide", noteId: NOTE_ID }),

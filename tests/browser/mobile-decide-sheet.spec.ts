@@ -50,6 +50,10 @@ describe.skipIf(!includeMobile).each([
     );
     await page.getByTestId("phase-loop-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // 開いた直後は決定するモードの外。入口を押してモードに入る。
+    await page
+      .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
+      .tap();
     // 画面の中で、ほかの部品に隠れていない候補を指で押す。
     const point = await page.evaluate(() => {
       for (const target of document.querySelectorAll<HTMLElement>(
@@ -110,5 +114,58 @@ describe.skipIf(!includeMobile).each([
     await decision.waitFor();
     expect(await decision.textContent()).toContain(content);
     expect(await sheet.count()).toBe(0);
+  });
+
+  test("シートを開いたまま別の候補を指で押すと、シートがその候補に切り替わる", async () => {
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--decide-on-phone&viewMode=story`,
+    );
+    await page.getByTestId("phase-loop-hud").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page
+      .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
+      .tap();
+    // 画面の中で、シートやほかの部品に隠れていない候補を、除く 1 枚以外から探す。
+    const visibleTarget = (skip: string) =>
+      page.evaluate((skip) => {
+        for (const target of document.querySelectorAll<HTMLElement>(
+          "[data-adopt-target]",
+        )) {
+          const label = target.getAttribute("aria-label") ?? "";
+          if (label === skip) continue;
+          const r = target.getBoundingClientRect();
+          // 上の段に上半分が隠れた付箋も、見えている所を押せば選べる。
+          for (const [fx, fy] of [
+            [0.5, 0.3],
+            [0.5, 0.6],
+            [0.5, 0.85],
+            [0.2, 0.85],
+          ]) {
+            const x = r.x + r.width * fx;
+            const y = r.y + r.height * fy;
+            if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+            if (document.elementFromPoint(x, y) === target)
+              return { x, y, label };
+          }
+        }
+        return null;
+      }, skip);
+    const first = await visibleTarget("");
+    expect(first, "押せる候補").not.toBeNull();
+    if (!first) return;
+    await page.touchscreen.tap(first.x, first.y);
+    const sheet = page.getByRole("dialog", { name: "採用する付箋" });
+    await sheet.waitFor();
+    const note = sheet.getByTestId("board-sheet-note");
+    expect(await note.textContent()).toBe(first.label.split(": ")[1] ?? "");
+
+    const second = await visibleTarget(first.label);
+    expect(second, "シートを開いたまま押せる別の候補").not.toBeNull();
+    if (!second) return;
+    await page.touchscreen.tap(second.x, second.y);
+    await expect
+      .poll(() => note.textContent())
+      .toBe(second.label.split(": ")[1] ?? "");
+    await page.screenshot({ path: `${output}/${width}-switched.png` });
   });
 });

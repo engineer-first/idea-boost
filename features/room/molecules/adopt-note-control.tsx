@@ -104,6 +104,9 @@ export function AdoptNoteControl({
         </span>
         <div className="flex-1">
           <p className="whitespace-nowrap text-sm font-bold">
+            {t("modeTitle")}
+          </p>
+          <p className="whitespace-nowrap text-xs text-muted-foreground">
             {t("clickToSelect", { target: targetLabel })}
           </p>
         </div>
@@ -130,7 +133,7 @@ export function AdoptNoteControl({
       onClick={onStartSelection}
     >
       <MousePointerClick aria-hidden="true" />
-      {t("chooseNote")}
+      {t("chooseNote", { target: targetLabel })}
     </Button>
   );
 }

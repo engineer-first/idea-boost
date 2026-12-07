@@ -72,6 +72,11 @@ function submitPrivateNote(content: string) {
 
 const ME = "11111111-1111-4111-8111-111111111111";
 
+/** 決定のステップで、決定するモードに入る（開いた直後はモードの外）。 */
+function enterDecideMode() {
+  fireEvent.click(screen.getByRole("button", { name: /^決定する.+を選ぶ$/ }));
+}
+
 describe("タイマーの画面中央の通知", () => {
   it("作業中に残り1分と時間切れを画面中央へ一時表示する", () => {
     vi.useFakeTimers();
@@ -1384,6 +1389,51 @@ describe("マイ付箋の追加ショートカット", () => {
   });
 });
 
+// 決定のステップは、開いた直後は決めるモードに入らず、「決定する付箋を選ぶ」で
+// 決定するモードに入ってから付箋を押して決める（2026-12-07 のオーナーの実機での指摘）。
+describe("決定するモード", () => {
+  it("開いた直後は付箋を押しても決めず、モードに入ってから押すと決める", () => {
+    const onNoteDecide = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+    });
+    expect(
+      screen.queryByRole("button", { name: "採用する付箋: 候補A" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    expect(screen.getByText("決定するモード")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+  });
+
+  it("スマホ縦でシートを開いたまま別の付箋を押すと、シートをその付箋に切り替える", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [
+        buildNote({ id: "note-1", content: "候補A" }),
+        buildNote({ id: "note-2", content: "候補B", x: 400 }),
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補B" }),
+    );
+    expect(
+      within(screen.getByRole("dialog", { name: "採用する付箋" })).getByTestId(
+        "board-sheet-note",
+      ),
+    ).toHaveTextContent("候補B");
+  });
+});
+
 describe("スマホ縦の決定ステップ（下のシートで決める）", () => {
   it("候補をタップすると、決めずに本文と票数のシートを開き、「これに決める」で決める", () => {
     mockPhoneWidth();
@@ -1402,6 +1452,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       ],
       onNoteDecide,
     });
+    enterDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1433,6 +1484,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       ],
       onNoteDecide,
     });
+    enterDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1460,6 +1512,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
+    enterDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1481,6 +1534,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onAdoptionFocusChange,
     });
+    enterDecideMode();
     const candidate = screen.getByRole("button", {
       name: "採用する付箋: 候補A",
     });
@@ -1506,6 +1560,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       phase: buildPhaseStep(5),
       notes: [note, buildNote({ id: "note-2", content: "候補B", x: 400 })],
     });
+    enterDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1528,21 +1583,6 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
 });
 
 describe("決定ステップの採用モードの既定", () => {
-  it("決定ステップに入ると、開始ボタンを押さずに付箋をクリックして採用できる", () => {
-    const onNoteDecide = vi.fn();
-    setup({
-      phase: buildPhaseStep(5),
-      notes: [buildNote({ id: "note-1", content: "候補A" })],
-      onNoteDecide,
-    });
-
-    expect(screen.getByText("採用する付箋をクリック")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
-    );
-    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
-  });
-
   it("キーボードで採用すると、フォーカスを採用した付箋に残す", () => {
     setup({
       phase: buildPhaseStep(5),
@@ -1551,6 +1591,7 @@ describe("決定ステップの採用モードの既定", () => {
         buildNote({ id: "note-2", content: "候補B", x: 400 }),
       ],
     });
+    enterDecideMode();
     const target = screen.getByRole("button", {
       name: "採用する付箋: 候補B",
     });
@@ -1572,6 +1613,7 @@ describe("決定ステップの採用モードの既定", () => {
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
     });
+    enterDecideMode();
     const target = screen.getByRole("button", {
       name: "採用する付箋: 候補A",
     });
@@ -1595,6 +1637,7 @@ describe("決定ステップの採用モードの既定", () => {
       decision: buildDecision({ noteId: "note-1" }),
     });
     rerender(<TestBoardView {...props} decision={null} />);
+    enterDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補B" }),
@@ -1609,6 +1652,7 @@ describe("決定ステップの採用モードの既定", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteExclude,
     });
+    enterDecideMode();
 
     fireEvent.pointerEnter(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1626,6 +1670,7 @@ describe("決定ステップの採用モードの既定", () => {
         phase: buildPhaseStep(5),
         notes: [buildNote({ id: "note-1", content: "候補A" })],
       });
+      enterDecideMode();
       const target = screen.getByRole("button", {
         name: "採用する付箋: 候補A",
       });
@@ -1650,7 +1695,7 @@ describe("決定ステップの採用モードの既定", () => {
       decision: buildDecision({ noteId: "note-1" }),
     });
     expect(
-      screen.queryByText("採用する付箋をクリック"),
+      screen.queryByText("決める付箋を押してください"),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
       "data-adopt-mode",
@@ -1662,19 +1707,20 @@ describe("決定ステップの採用モードの既定", () => {
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
     });
+    enterDecideMode();
 
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
     expect(
-      screen.queryByText("採用する付箋をクリック"),
+      screen.queryByText("決める付箋を押してください"),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "採用する付箋を選ぶ" }));
-    expect(screen.getByText("採用する付箋をクリック")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    expect(screen.getByText("決める付箋を押してください")).toBeInTheDocument();
   });
 });
 
 describe("採用する付箋の選択モード", () => {
   const reopenSelection = () =>
-    fireEvent.click(screen.getByRole("button", { name: "採用する付箋を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
 
   it("hover・focus を共有し、Escape・キャンセル・確定・切断で解除を通知する", () => {
     const onAdoptionFocusChange = vi.fn();
@@ -1684,6 +1730,7 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onAdoptionFocusChange,
     });
+    enterDecideMode();
     const target = () =>
       screen.getByRole("button", { name: "採用する付箋: 候補A" });
 
@@ -1714,12 +1761,13 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
+    enterDecideMode();
 
     expect(
       screen
         .getAllByRole("status")
         .some((status) =>
-          status.textContent?.includes("採用する付箋をクリック"),
+          status.textContent?.includes("決める付箋を押してください"),
         ),
     ).toBe(true);
 
@@ -1728,7 +1776,7 @@ describe("採用する付箋の選択モード", () => {
     );
     expect(onNoteDecide).toHaveBeenCalledWith("note-1");
     expect(
-      screen.queryByText("採用する付箋をクリック", {
+      screen.queryByText("決める付箋を押してください", {
         exact: false,
       }),
     ).not.toBeInTheDocument();
@@ -1738,11 +1786,14 @@ describe("採用する付箋の選択モード", () => {
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
     });
+    enterDecideMode();
     const expectSelectionModeOpen = () =>
-      expect(screen.getByText("採用する付箋をクリック")).toBeInTheDocument();
+      expect(
+        screen.getByText("決める付箋を押してください"),
+      ).toBeInTheDocument();
     const expectSelectionModeClosed = () =>
       expect(
-        screen.queryByText("採用する付箋をクリック"),
+        screen.queryByText("決める付箋を押してください"),
       ).not.toBeInTheDocument();
 
     expectSelectionModeOpen();
@@ -1756,8 +1807,10 @@ describe("採用する付箋の選択モード", () => {
     rerender(<TestBoardView {...props} phase={buildPhaseStep(1, 2)} />);
     expectSelectionModeClosed();
 
-    // 別のステップから戻ると、キャンセル前の既定（採用モード）に戻る。
+    // 別のステップから戻っても、決定するモードの外から始める。
     rerender(<TestBoardView {...props} phase={buildPhaseStep(5)} />);
+    expectSelectionModeClosed();
+    reopenSelection();
     expectSelectionModeOpen();
     rerender(<TestBoardView {...props} connectionStatus="closed" />);
     expectSelectionModeClosed();
@@ -1771,6 +1824,7 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補外", excluded: true })],
       onNoteDecide,
     });
+    enterDecideMode();
     fireEvent.pointerUp(screen.getByTestId("board-canvas"), {
       pointerId: 1,
       clientX: 20,
@@ -1781,7 +1835,7 @@ describe("採用する付箋の選択モード", () => {
       screen.queryByRole("button", { name: /採用する付箋:/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "採用する付箋を選ぶ" }),
+      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
     ).toBeDisabled();
   });
 
@@ -1846,6 +1900,7 @@ describe("考えるヒントの外部制御", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "確定を取り消す" }));
     rerender(<TestBoardView {...props} decision={null} />);
+    enterDecideMode();
     expect(
       screen.queryByRole("dialog", { name: "投票結果" }),
     ).not.toBeInTheDocument();
@@ -4556,6 +4611,7 @@ describe("反復ワークフロー", () => {
 
         notes: [buildNote({ id: "candidate", content: "選んだ候補" })],
       });
+      enterDecideMode();
       expect(props.onNoteDecide).not.toHaveBeenCalled();
       fireEvent.click(
         screen.getByRole("button", { name: `採用する${label}: 選んだ候補` }),
@@ -5003,6 +5059,7 @@ describe("付箋上の投票結果", () => {
       expect(
         screen.getByRole("img", { name: objectiveName }),
       ).toBeInTheDocument();
+      enterDecideMode();
       fireEvent.click(
         screen.getByRole("button", { name: /^採用する.*比較する候補/ }),
       );
@@ -5856,6 +5913,7 @@ describe("CI-PHASE002: 採用semantic activationとgesture所有", () => {
 
         notes: buildNotes(3),
       });
+      enterDecideMode();
       const target = screen.getByRole("button", {
         name: "採用する付箋: 付箋 2",
       });
