@@ -40,6 +40,11 @@ export type OutcomePrdViewProps = {
   onSave: (section: PrdSectionKey, body: string) => void;
   /** 自分の AI で書く案内など、見出しの下に置くもの。 */
   guide?: ReactNode;
+  /**
+   * 書きかけを同じタブの sessionStorage に残すときの鍵の頭。
+   * ログインなどで画面を離れて戻っても、保存していない書きかけを戻す。
+   */
+  draftKey?: string;
 };
 
 /**
@@ -55,6 +60,7 @@ export function OutcomePrdView({
   onRetry,
   onSave,
   guide,
+  draftKey,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
   const headingId = useId();
@@ -90,6 +96,7 @@ export function OutcomePrdView({
               saving={saving}
               feedback={feedback?.section === section.key ? feedback : null}
               onSave={(body) => onSave(section.key, body)}
+              draftKey={draftKey ? `${draftKey}:${section.key}` : undefined}
             />
           ))}
         </div>
@@ -102,25 +109,79 @@ export function OutcomePrdView({
   );
 }
 
+/** 書きかけと、書き始めたときの本文と版。戻したときに、離れている間の保存を見分けるために版も残す。 */
+type StoredDraft = { body: string; baseBody: string; baseRevision: number };
+
+/** 同じタブに残した書きかけを読む。読めない環境（保存を止めた・プライベート）や形の違うものは無いものとする。 */
+function readDraft(key: string | undefined): StoredDraft | null {
+  if (!key) return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "body" in value &&
+      "baseBody" in value &&
+      "baseRevision" in value &&
+      typeof value.body === "string" &&
+      typeof value.baseBody === "string" &&
+      typeof value.baseRevision === "number"
+    )
+      return {
+        body: value.body,
+        baseBody: value.baseBody,
+        baseRevision: value.baseRevision,
+      };
+    return null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(key: string | undefined, value: StoredDraft | null) {
+  if (!key) return;
+  try {
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 残せなくても書くことはできる。
+  }
+}
+
 function PrdSectionForm({
   section,
   saving,
   feedback,
   onSave,
+  draftKey,
 }: {
   section: PrdSection;
+  draftKey?: string;
   saving: PrdSectionKey | null;
   feedback: PrdFeedback;
   onSave: (body: string) => void;
 }) {
   const t = useTranslations("app.outcomePrd");
   const id = useId();
-  const [draft, setDraft] = useState(section.body);
+  const [stored] = useState(() => readDraft(draftKey));
+  const [draft, setDraft] = useState(() => stored?.body ?? section.body);
   // 書き始めたときの本文と版。版が進んだとき、書きかけかどうかをこれで見分ける。
-  const [base, setBase] = useState({
-    body: section.body,
-    revision: section.revision,
-  });
+  // 戻した書きかけは、書き始めたときの版を引き継ぎ、離れている間の保存を知らせる。
+  const [base, setBase] = useState(() =>
+    stored
+      ? { body: stored.baseBody, revision: stored.baseRevision }
+      : { body: section.body, revision: section.revision },
+  );
+  // 保存していない書きかけだけを残し、保存した・最新に戻したら消す。
+  useEffect(() => {
+    writeDraft(
+      draftKey,
+      draft !== section.body
+        ? { body: draft, baseBody: base.body, baseRevision: base.revision }
+        : null,
+    );
+  }, [draftKey, draft, section.body, base]);
   if (
     section.revision !== base.revision &&
     (draft === base.body || draft === section.body)

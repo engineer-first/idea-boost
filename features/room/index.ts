@@ -9,7 +9,10 @@ export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
-export { RoomOutcomeView } from "./molecules/room-outcome-view";
+export {
+  OUTCOME_STEP_PARAM,
+  RoomOutcomeView,
+} from "./molecules/room-outcome-view";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

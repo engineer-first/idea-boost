@@ -576,3 +576,23 @@ it("AI を使えない環境（AI の区画が無い）では、道しるべに 
     screen.queryByRole("button", { name: "AI で形にする" }),
   ).not.toBeInTheDocument();
 });
+
+it("ログインから戻ったときなど、アドレスの step の段へ移り、印をアドレスから外す", async () => {
+  stubMotion(false);
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", "/completed-rooms/room?step=prd&x=1");
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
+      connected
+      prd={<section aria-label="PRD の区画">PRD</section>}
+    />,
+  );
+  await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+  expect(scrollIntoView.mock.contexts[0]).toContainElement(
+    screen.getByLabelText("PRD の区画"),
+  );
+  expect(window.location.search).toBe("?x=1");
+  window.history.replaceState(null, "", "/");
+});

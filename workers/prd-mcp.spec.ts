@@ -159,9 +159,10 @@ async function tool(token: string, name: string, args: unknown) {
     content: { type: string; text: string }[];
   };
 }
-async function complete() {
+async function complete(others: TestUser[] = []) {
   const room = await createRoomAs(host);
-  await joinRoomAs(guest, room.inviteCode);
+  for (const member of [guest, ...others])
+    await joinRoomAs(member, room.inviteCode);
   await runInRoomDO(room.roomId, async (instance, state) => {
     await instance.setPhase({ kind: "step", phase: 3, step: 5 }, host.sub);
     for (const phase of [1, 2, 3])
@@ -436,21 +437,26 @@ describe("自分の AI からつなぐ MCP", () => {
     }
   });
 
-  it("成果の PRD を開いた Google の参加者にだけ、つなぐ先を返す", async () => {
-    const room = await complete();
+  it("成果の PRD を開いた Google の参加者にはつなぐ先を、ゲストにはログインすればつなげることを返す", async () => {
+    const room = await complete([guestOnly]);
     try {
       const path = `/api/completed-rooms/${room.roomId}/prd`;
       const read = async (
         bindings: Partial<ApiWorkerEnv> & Record<string, unknown> = {},
+        user: TestUser = guest,
       ) =>
         (await (
           await call(
             path,
-            { headers: { Cookie: await sessionCookieFor(guest) } },
+            { headers: { Cookie: await sessionCookieFor(user) } },
             bindings,
           )
         ).json()) as PrdResponse;
       expect((await read()).connector).toEqual({ url: `${origin}/api/mcp` });
+      expect((await read({}, guestOnly)).connector).toEqual({
+        url: `${origin}/api/mcp`,
+        signInRequired: true,
+      });
       expect(
         (await read({ OAUTH_KV: undefined, MCP_RESOURCE: undefined }))
           .connector,

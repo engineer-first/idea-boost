@@ -229,3 +229,89 @@ it("つなげない人・環境には、自分の Claude の案内を出さな�
     screen.queryByRole("region", { name: "自分の Claude で書く" }),
   ).toBeNull();
 });
+
+it("ゲストには、ログインすれば自分の Claude で書けると伝え、押すとこの段へ戻るログインを始める", async () => {
+  const onSignIn = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...emptyPrdResponseFixture(),
+        connector: {
+          url: "https://ideaboost.test/api/mcp",
+          signInRequired: true,
+        },
+      }),
+    ),
+  );
+  render(<OutcomePrd roomId="room" onSignIn={onSignIn} />);
+  const guide = await screen.findByRole("region", {
+    name: "自分の Claude で書く",
+  });
+  expect(
+    within(guide).queryByRole("link", { name: /Claude で始める/ }),
+  ).toBeNull();
+  fireEvent.click(
+    within(guide).getByRole("button", { name: "Google でログインしてつなぐ" }),
+  );
+  expect(onSignIn).toHaveBeenCalled();
+});
+
+it("ログインなどで画面を離れても、書きかけの節を同じタブに残して戻す", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockImplementation(async () => Response.json(emptyPrdResponseFixture())),
+  );
+  const first = render(<OutcomePrd roomId="room-draft" userId="user-a" />);
+  const problem = await screen.findByRole("group", { name: "課題" });
+  fireEvent.click(within(problem).getByRole("button", { name: "課題を書く" }));
+  fireEvent.change(within(problem).getByRole("textbox"), {
+    target: { value: "書きかけの課題" },
+  });
+  first.unmount();
+  // 同じタブでも、ほかの人には書きかけを出さない。
+  const other = render(<OutcomePrd roomId="room-draft" userId="user-b" />);
+  const otherProblem = await screen.findByRole("group", { name: "課題" });
+  expect(within(otherProblem).queryByRole("textbox")).toBeNull();
+  other.unmount();
+  render(<OutcomePrd roomId="room-draft" userId="user-a" />);
+  const restored = await screen.findByRole("group", { name: "課題" });
+  expect(within(restored).getByRole("textbox")).toHaveValue("書きかけの課題");
+  expect(
+    within(restored).getByRole("button", { name: "保存する" }),
+  ).toHaveAttribute("aria-disabled", "false");
+  window.sessionStorage.clear();
+});
+
+it("離れている間にほかの人が同じ節を保存していたら、戻した書きかけで黙って上書きせず知らせる", async () => {
+  const empty = emptyPrdResponseFixture();
+  const later = withSection(empty, "solution", {
+    body: "離れている間に書かれた解決策",
+    revision: 1,
+    updatedAt: 1,
+    author: "ai",
+  });
+  const fetch = vi
+    .fn()
+    .mockImplementationOnce(async () => Response.json(empty))
+    .mockImplementation(async () => Response.json(later));
+  vi.stubGlobal("fetch", fetch);
+  const first = render(<OutcomePrd roomId="room-away" userId="user-a" />);
+  const solution = await screen.findByRole("group", { name: "解決策" });
+  fireEvent.click(
+    within(solution).getByRole("button", { name: "解決策を書く" }),
+  );
+  fireEvent.change(within(solution).getByRole("textbox"), {
+    target: { value: "私の書きかけ" },
+  });
+  first.unmount();
+  render(<OutcomePrd roomId="room-away" userId="user-a" />);
+  const restored = await screen.findByRole("group", { name: "解決策" });
+  expect(within(restored).getByRole("textbox")).toHaveValue("私の書きかけ");
+  expect(within(restored).getByRole("status")).toHaveTextContent(
+    /ほかの人がこの節を先に保存しました/,
+  );
+  window.sessionStorage.clear();
+});

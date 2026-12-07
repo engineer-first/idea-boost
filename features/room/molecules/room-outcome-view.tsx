@@ -43,6 +43,9 @@ export type RoomOutcomeViewProps = {
   feedbackPrompt?: ReactNode;
 };
 
+/** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
+export const OUTCOME_STEP_PARAM = "step";
+
 export function RoomOutcomeView({
   outcome,
   connected = false,
@@ -200,6 +203,22 @@ export function RoomOutcomeView({
       ? [{ key: "save", label: t("steps.save"), ref: saveSection }]
       : []),
   ];
+  // ログインから戻ったときなど、アドレスの step の段へ一度だけ移り、印をアドレスから外す。
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const step = url.searchParams.get(OUTCOME_STEP_PARAM);
+    if (!step) return;
+    url.searchParams.delete(OUTCOME_STEP_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+    const target = stepsRef.current.find((item) => item.key === step);
+    if (!target) return;
+    // 開発時の二度呼びでも一度だけ移るよう、取り消さない（2 回目は印が無く何もしない）。
+    window.requestAnimationFrame(() => goToRef.current(target.ref.current));
+  }, []);
 
   function saveText() {
     if (!canExport || copyPending || pngPending) return;

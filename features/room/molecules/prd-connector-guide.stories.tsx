@@ -23,3 +23,7 @@ export const SetupOpen: Story = {
     );
   },
 };
+/** ゲスト向け。Google でログインしてからつなぐ。ログイン後はこの段へ戻り、書きかけも残る。 */
+export const SignInRequired: Story = {
+  args: { signInRequired: true, onSignIn: async () => {} },
+};
