@@ -546,7 +546,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -623,7 +623,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -685,7 +685,7 @@
         },
         {
           "title": "Present when it is your turn, then hand over to the next person.",
-          "description": "Check the presenter shown at the top of the screen. When it is your turn, drag your private notes onto the board and explain them. When you finish, select “Next person” to hand over.",
+          "description": "When it is your turn, share your notes and say a few words about each. When you finish explaining, select “Next person” to hand over. The order is shown at the top.",
           "illustration": "share",
           "illustrationAlt": "Waiting for the previous presenter, sharing a note on your turn, then selecting Next person to hand over"
         }
@@ -1431,7 +1431,7 @@
     "cancel": "Cancel",
     "pass": "Pass",
     "otherParticipants": "Other participants",
-    "selfInstruction": "Put your notes on the board and explain them",
+    "selfInstruction": "Share your notes and say a few words about them",
     "listenerInstruction": "Listen and send a reaction",
     "passShort": "Pass"
   },
@@ -1651,11 +1651,11 @@
     "publishBlocked": "You can share your notes when it is your turn.",
     "waitingYourTurn": "You can present when it is your turn.",
     "savingBeforeShare": "Confirming that the note text has been saved before sharing…",
-    "shareOnMap": "It is your turn. Drag a sticky note onto the value and feasibility map to share it.",
-    "shareOnMapSheet": "It is your turn. Select a note and tap a spot on the map, or drag it onto the map.",
-    "shareOnBoard": "It is your turn. Drag a sticky note onto the board to share it.",
-    "shareOnBoardSheet": "It is your turn. Select a note and tap “Put this note on the board”, or drag it onto the board.",
-    "sharedAllNotes": "When you finish explaining, select “Next person”.",
+    "shareOnMap": "Drag a sticky note onto the value and feasibility map, then say a few words about it.",
+    "shareOnMapSheet": "Select a note and tap a spot on the map, then say a few words about it. You can also drag it.",
+    "shareOnBoard": "Drag a sticky note onto the board, then say a few words about it.",
+    "shareOnBoardSheet": "Select a note and tap “Put this note on the board”, then say a few words about it. You can also drag it.",
+    "sharedAllNotes": "When you finish explaining, select “Next person” to hand over.",
     "adoptNoteLabel": "Select {target} to adopt: {content}",
     "noContent": "No content",
     "notePlaceholder": "Write a note…",

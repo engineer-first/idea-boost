@@ -262,6 +262,10 @@ describe("RoomBoardCanvas", () => {
       const { props: rendered, rerender } = setup(props);
       const toolbar = openPrivateNotesToolbar();
       expect(within(toolbar).getByRole("status")).toHaveTextContent(
+        "ひとこと説明しよう",
+      );
+      // 自分の番は上の帯「あなたの順番です」が伝えるので、欄では繰り返さない。
+      expect(within(toolbar).getByRole("status")).not.toHaveTextContent(
         "あなたの番です",
       );
 
@@ -280,7 +284,7 @@ describe("RoomBoardCanvas", () => {
         />,
       );
       expect(within(toolbar).getByRole("status")).toHaveTextContent(
-        "あなたの番です",
+        "ひとこと説明しよう",
       );
 
       rerender(
@@ -289,10 +293,10 @@ describe("RoomBoardCanvas", () => {
 
       const status = within(toolbar).getByRole("status");
       expect(status).toHaveTextContent(
-        "説明が終わったら「次の人へ」を押してください。",
+        "説明が終わったら「次の人へ」を押して交代しよう。",
       );
       expect(status).not.toHaveTextContent("全部出せました");
-      expect(status).not.toHaveTextContent("ドラッグして共有できます");
+      expect(status).not.toHaveTextContent("ドラッグしても出せます");
     },
   );
 

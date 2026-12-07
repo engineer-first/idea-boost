@@ -1,4 +1,4 @@
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   flowOpener,
@@ -141,6 +141,106 @@ test.each(widths(390, 1280))(
       await page
         .getByRole("button", { name: "Hana Sato：ルームから外す", exact: true })
         .waitFor();
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+async function waitForSlide(page: Page, index: number) {
+  const content = page.getByTestId("step-one-onboarding-slide-content");
+  await content.waitFor();
+  await expect
+    .poll(() =>
+      content.evaluate(
+        (element, index) =>
+          element.getAttribute("data-slide-transition") === "idle" &&
+          element
+            .querySelectorAll("ol > li")
+            [index]?.getAttribute("aria-current") === "step",
+        index,
+      ),
+    )
+    .toBe(true);
+}
+
+async function readableText(page: Page) {
+  const dialog = page.getByRole("dialog");
+  const footer = await dialog
+    .getByRole("button", { name: /はじめる|次へ/ })
+    .last()
+    .boundingBox();
+  const viewport = await dialog
+    .getByTestId("step-one-onboarding-slide-content")
+    .locator(":scope > div:nth-child(2)")
+    .boundingBox();
+  const title = await dialog.locator("h2").first().boundingBox();
+  const description = await dialog.locator("h2 + p").first().boundingBox();
+  if (!footer || !viewport || !title || !description)
+    throw new Error("見出し・説明・はじめるボタンがありません");
+  return {
+    titleTop: title.y - viewport.y,
+    belowFooter: description.y + description.height - footer.y,
+  };
+}
+
+// iPhone の Safari はツールバーの分だけ縦が短い。図解の下に置いた見出しが「はじめる」の下に
+// 隠れていた（2026-12-07 の実機の指摘）。スマホ縦では、各スライドの見出しと説明を開いたまま読める。
+test.each(
+  (
+    [
+      [390, 700, "room-steponeonboardingslide--question-example"],
+      [402, 700, "room-steponeonboardingslide--sharing-operation"],
+      [402, 700, "room-steponeonboardingslide--decision-operation"],
+      [402, 700, "room-steponeonboardingslide--solution-example"],
+    ] as const
+  ).filter(([width]) => checksWidth(width)),
+)(
+  "%i×%iの %s で、見出しと説明がスクロールせずに見える",
+  async (width, height, story) => {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(15_000);
+    try {
+      await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
+      await waitForSlide(page, 1);
+      await page.evaluate(() => document.fonts.ready);
+      const text = await readableText(page);
+      expect(text.titleTop).toBeGreaterThanOrEqual(0);
+      expect(text.belowFooter).toBeLessThanOrEqual(0);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+test.skipIf(!checksWidth(402))(
+  "402×480で 1 枚目を下までスクロールしてから次へ進んでも、2 枚目の見出しが上に隠れない",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 402, height: 480 },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(15_000);
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-steponeonboardingslide--question-purpose&viewMode=story`,
+      );
+      await waitForSlide(page, 0);
+      const scrolled = await page
+        .getByTestId("step-one-onboarding-slide-content")
+        .locator(":scope > div:nth-child(2) > div")
+        .first()
+        .evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+          return element.scrollTop;
+        });
+      expect(scrolled, "1 枚目がスクロールする").toBeGreaterThan(0);
+      await page.getByRole("button", { name: "次へ" }).click();
+      await waitForSlide(page, 1);
+      expect((await readableText(page)).titleTop).toBeGreaterThanOrEqual(0);
     } finally {
       await page.close();
     }

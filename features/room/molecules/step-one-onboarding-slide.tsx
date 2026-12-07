@@ -65,7 +65,7 @@ type GuideClosingStyle = CSSProperties & {
 };
 
 // スマホ縦ではスライドの中身が枠に収まらず縦にスクロールする。枠の中に押せる部品が無いので、
-// スクロールする時だけ枠自体をキーボードで選べるようにし、見出しと説明文まで送れるようにする。
+// スクロールする時だけ枠自体をキーボードで選べるようにし、見出しの後ろの図解まで送れるようにする。
 function useScrollsVertically(element: HTMLElement | null) {
   const [scrolls, setScrolls] = useState(false);
   useLayoutEffect(() => {
@@ -361,6 +361,11 @@ export function StepOneOnboardingSlide({
   // ダイアログの中身は親の再描画と別に差し込まれるので、要素が付いた時に測り直せるよう state で持つ。
   const [currentPage, setCurrentPage] = useState<HTMLDivElement | null>(null);
   const currentPageScrolls = useScrollsVertically(currentPage);
+  // 表示中のスライドの枠は使い回すので、前のスライドで送った位置のまま次の見出しが上に隠れないよう先頭へ戻す。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: スライドが替わるたびに戻す
+  useLayoutEffect(() => {
+    if (currentPage) currentPage.scrollTop = 0;
+  }, [currentPage, slideIndex]);
 
   const finishCloseToGuide = () => {
     if (closeTimerRef.current !== null) {
@@ -515,6 +520,26 @@ export function StepOneOnboardingSlide({
             }
       }
     >
+      {/* 読み上げとキーボードは見出し・説明を先にたどる。PC は CSS の order で図解を上に置く。 */}
+      <DialogHeader className={styles.slideText}>
+        {preview ? (
+          <>
+            <h2 className="text-xl font-semibold leading-snug">{item.title}</h2>
+            <p className="max-w-2xl text-balance text-base leading-6 text-muted-foreground">
+              {item.description}
+            </p>
+          </>
+        ) : (
+          <>
+            <DialogTitle className="text-xl leading-snug">
+              {item.title}
+            </DialogTitle>
+            <DialogDescription className="max-w-2xl text-balance text-base leading-6">
+              {item.description}
+            </DialogDescription>
+          </>
+        )}
+      </DialogHeader>
       <figure className={styles.illustration}>
         {item.videoSrc ? (
           <video
@@ -536,25 +561,6 @@ export function StepOneOnboardingSlide({
           />
         )}
       </figure>
-      <DialogHeader className={styles.slideText}>
-        {preview ? (
-          <>
-            <h2 className="text-xl font-semibold leading-snug">{item.title}</h2>
-            <p className="max-w-2xl text-balance text-base leading-6 text-muted-foreground">
-              {item.description}
-            </p>
-          </>
-        ) : (
-          <>
-            <DialogTitle className="text-xl leading-snug">
-              {item.title}
-            </DialogTitle>
-            <DialogDescription className="max-w-2xl text-balance text-base leading-6">
-              {item.description}
-            </DialogDescription>
-          </>
-        )}
-      </DialogHeader>
     </div>
   );
 
