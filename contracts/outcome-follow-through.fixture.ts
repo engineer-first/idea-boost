@@ -4,6 +4,7 @@ import {
   type FollowThroughResponse,
   type NextStep,
 } from "./outcome-follow-through";
+import { emptyPrdResponseFixture } from "./outcome-prd.fixture";
 
 export function nextStepFixture(overrides: Partial<NextStep> = {}): NextStep {
   return {
@@ -123,10 +124,19 @@ type FetchLike = (
   input: RequestInfo | URL,
   init?: RequestInit,
 ) => Promise<Response>;
-/** 成果画面のテストで、次の一歩の取得だけを空の応答で返し、ほかの通信は元のモックへ渡す。 */
+/**
+ * 成果画面のテストで、成果に添える区画（次の一歩・PRD の下書き）の取得を空の応答で返し、
+ * ほかの通信は元のモックへ渡す。
+ */
 export function withFollowThroughFetch(fetch: FetchLike): FetchLike {
-  return (input, init) =>
-    String(input).includes("/follow-through")
-      ? Promise.resolve(Response.json(emptyFollowThroughResponseFixture()))
-      : fetch(input, init);
+  return (input, init) => {
+    const url = String(input);
+    if (url.includes("/follow-through"))
+      return Promise.resolve(
+        Response.json(emptyFollowThroughResponseFixture()),
+      );
+    if (/\/prd$/.test(url))
+      return Promise.resolve(Response.json(emptyPrdResponseFixture()));
+    return fetch(input, init);
+  };
 }

@@ -495,6 +495,33 @@ it("AI の区画は、決めたアイデアのすぐ後、次の一歩より前�
   ).toBeTruthy();
 });
 
+it("PRD の区画があれば、AI の区画の後・次の一歩の前に置き、道しるべにも段を足す", () => {
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
+      connected
+      followThrough={<section aria-label="次の一歩">次の一歩</section>}
+      reflection={<section aria-label="AI の区画">AI</section>}
+      prd={<section aria-label="PRD の区画">PRD</section>}
+    />,
+  );
+  const prd = screen.getByLabelText("PRD の区画");
+  expect(
+    screen.getByLabelText("AI の区画").compareDocumentPosition(prd) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    prd.compareDocumentPosition(screen.getByLabelText("次の一歩")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
+  const names = ["アイデア", "AI で形にする", "PRD", "次の一歩", "保存・共有"];
+  const buttons = within(nav).getAllByRole("button");
+  expect(buttons).toHaveLength(names.length);
+  for (const [index, name] of names.entries())
+    expect(buttons[index]).toHaveAccessibleName(name);
+});
+
 it("進め方の道しるべに、ある段だけを上から順に並べる", () => {
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });

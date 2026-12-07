@@ -26,6 +26,8 @@ export type RoomOutcomeViewProps = {
   authorized?: boolean;
   children?: ReactNode;
   reflection?: ReactNode;
+  /** 成果から書き起こす PRD の下書き。AI の区画の後、次の一歩の前に置く。 */
+  prd?: ReactNode;
   /** 決めた後の「次の一歩」。決定内容のすぐ下に置く。 */
   followThrough?: ReactNode;
   /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
@@ -47,6 +49,7 @@ export function RoomOutcomeView({
   authorized,
   children,
   reflection,
+  prd,
   followThrough,
   nextSteps = [],
   additionalNavigation,
@@ -76,8 +79,9 @@ export function RoomOutcomeView({
   // 開くたびに番号を進め、ダイアログを作り直して「何も載せない」既定から始める。
   const [shareSession, setShareSession] = useState(0);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
-  const ideaSection = useRef<HTMLDivElement>(null);
+  const ideaSection = useRef<HTMLElement>(null);
   const aiSection = useRef<HTMLDivElement>(null);
+  const prdSection = useRef<HTMLDivElement>(null);
   const nextSection = useRef<HTMLDivElement>(null);
   const saveSection = useRef<HTMLElement>(null);
   const arrivedTimer = useRef<number | null>(null);
@@ -172,6 +176,7 @@ export function RoomOutcomeView({
     for (const other of [
       ideaSection.current,
       aiSection.current,
+      prdSection.current,
       nextSection.current,
       saveSection.current,
     ])
@@ -187,6 +192,7 @@ export function RoomOutcomeView({
     ...(reflection
       ? [{ key: "ai", label: t("steps.ai"), ref: aiSection }]
       : []),
+    ...(prd ? [{ key: "prd", label: t("steps.prd"), ref: prdSection }] : []),
     ...(followThrough
       ? [{ key: "next", label: t("steps.next"), ref: nextSection }]
       : []),
@@ -443,6 +449,11 @@ export function RoomOutcomeView({
         {reflection ? (
           <div ref={aiSection} tabIndex={-1} className={styles.section}>
             {reflection}
+          </div>
+        ) : null}
+        {prd ? (
+          <div ref={prdSection} tabIndex={-1} className={styles.section}>
+            {prd}
           </div>
         ) : null}
         {followThrough ? (
