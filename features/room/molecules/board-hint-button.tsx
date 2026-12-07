@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen } from "lucide-react";
+import { BookOpen, Lightbulb } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { type Ref, useRef, useState } from "react";
@@ -51,22 +51,15 @@ export function BoardHintButton({
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="board-hint-button"
-        className="pointer-events-auto relative h-auto shrink-0 rounded-none rounded-r-xl border-0 border-l border-border px-2"
+        className="pointer-events-auto relative h-auto shrink-0 rounded-none rounded-r-full border-0 border-l border-border pr-3 pl-2.5"
         onClick={() => {
           setGuideAvailable(hasGuide());
           setOpen(true);
           setSeenMessage(message);
         }}
       >
-        <Image
-          src="/room/teacher.webp"
-          width={118}
-          height={139}
-          alt=""
-          aria-hidden="true"
-          className="h-8 w-auto"
-          draggable={false}
-        />
+        {/* 上の札を小さく保つため、先生の絵はシートの中だけに出し、入口は電球にする。 */}
+        <Lightbulb aria-hidden="true" className="size-5" />
         {hasUnseen ? (
           <span
             aria-hidden="true"

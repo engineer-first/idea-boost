@@ -181,9 +181,12 @@ export function BoardLocation({
                 <>
                   <span className={styles.currentPhase}>
                     {PHASE_MARKERS[phase.phase]}
-                    {phaseName}
+                    <span className={styles.phaseName}>{phaseName}</span>
                   </span>
-                  <span aria-hidden="true" className="text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={`${styles.separator} text-muted-foreground`}
+                  >
                     ｜
                   </span>
                   <span

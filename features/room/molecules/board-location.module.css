@@ -165,3 +165,51 @@
   white-space: nowrap;
   color: var(--muted-foreground);
 }
+
+/* スマホ縦は、上の帯を小さな札（フェーズの番号とステップ名）にし、進み具合は画面の上端の細い線で示す。
+   「次：」は札を開いた全体の流れで読める。札は枠線を持たず、影だけで盤面から浮かせる。 */
+@media (width < 640px) {
+  .card[data-state="compact"] {
+    width: fit-content;
+    max-width: 100%;
+    border-color: transparent;
+    border-radius: 9999px;
+  }
+  .card[data-state="compact"] .trigger {
+    padding-inline: 14px 12px;
+  }
+  .card[data-state="compact"] .next,
+  .card[data-state="compact"] .phaseName,
+  .card[data-state="compact"] .separator {
+    display: none;
+  }
+  .card[data-state="compact"] .currentPhase,
+  .card[data-state="compact"] .currentStep {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .progressRail {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 70;
+    height: 4px;
+    gap: 2px;
+    padding: 0;
+    pointer-events: none;
+  }
+  .progressRail > span {
+    height: 4px;
+    border: 0;
+    border-radius: 0;
+    background: var(--border);
+  }
+  .progressRail > span[data-phase-start="true"] {
+    margin-left: 4px;
+  }
+  .progressRail > span[data-reached="true"] {
+    background: var(--primary);
+  }
+  .progressRail > span[data-current="true"] {
+    outline: 0;
+  }
+}

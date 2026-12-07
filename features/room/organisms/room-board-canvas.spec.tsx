@@ -22,6 +22,7 @@ import {
   getIdeaMapWorldNotePosition,
   IDEA_MAP_WORLD_Y_AXIS_WIDTH,
 } from "../logic/idea-value-feasibility-map";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { RoomBoardCanvas } from "./room-board-canvas";
 
 function setup(
@@ -445,6 +446,56 @@ describe("RoomBoardCanvas", () => {
     expect(props.onZoomIn).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "付箋全体を表示" }));
     expect(props.onFitToNotes).toHaveBeenCalledOnce();
+  });
+
+  describe("スマホ縦", () => {
+    it("3-2では道具の切り替え・移動の履歴・ズーム・マップの広さの操作を出さない", () => {
+      mockPhoneWidth();
+      const phase = buildPhaseStep(2, 3);
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        moveHistory: {
+          undo: { label: "付箋の移動", reason: null, disabled: false },
+          redo: { label: "付箋の移動", reason: null, disabled: false },
+          pending: false,
+          onUndo: vi.fn(),
+          onRedo: vi.fn(),
+        },
+      });
+      for (const name of [
+        "選択ツール",
+        "手のひらツール",
+        "移動を元に戻す",
+        "移動をやり直す",
+        "キャンバスを拡大",
+        "キャンバスを縮小",
+        "付箋全体を表示",
+      ])
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("idea-map-size-controls-hud"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("idea-map-resize-frame"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("共有中のリアクションの入口は残す", () => {
+      mockPhoneWidth();
+      const phase = buildPhaseStep(2, 1);
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
+        reactionControls: () => <button type="button">リアクション</button>,
+      });
+      expect(
+        screen.getByRole("button", { name: "リアクション" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "キャンバスを拡大" }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("3-3にも共通ズーム・履歴操作を表示する", () => {

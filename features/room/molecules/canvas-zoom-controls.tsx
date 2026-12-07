@@ -45,11 +45,10 @@ export function CanvasZoomControls({
   onFitToNotes,
 }: CanvasZoomControlsProps) {
   const t = useTranslations("app.boardCanvas");
-  if (!showNavigationControls && !moveHistory) return null;
+  // スマホ縦は視野と移動の操作を指（1 本指で動かす・ピンチ）に任せ、共有中のリアクションだけを残す。
+  const reactions = reactionControls?.(toolDisabled);
+  if (!showNavigationControls && !moveHistory && reactions == null) return null;
   const showsToolSwitch = showNavigationControls && onToolChange !== undefined;
-  const reactions = showNavigationControls
-    ? reactionControls?.(toolDisabled)
-    : undefined;
   const hasStepTools = moveHistory !== undefined || reactions != null;
   // 道具の列とズームの列はどちらも 44px 角のボタンにそろえる（#1681）。
   // スマホ縦は下部中央の操作とマップの場所を残すため、今までどおり 32px 角で 1 段に収める。
