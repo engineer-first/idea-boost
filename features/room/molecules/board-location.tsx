@@ -6,6 +6,7 @@ import type { RoomPhase } from "@/contracts/phase";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { getNextLabelKey } from "../logic/advance-notice";
 import { PHASE_MARKERS } from "../logic/phase-labels";
+import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
@@ -120,6 +121,8 @@ export function BoardLocation({
       ? translate(`stepNames.${phase.phase}-${phase.step}`)
       : "";
   const customMapStepName = useCustomMapStepName();
+  // スマホ縦は上端をタイマーのゲージに使うので、進み具合の線は出さない。全体の流れは札を開いて見る。
+  const isPhoneBoard = usePhoneBoard();
   const fullStepLabel =
     phase.kind === "step"
       ? phase.phase === 3 && phase.step === 3 && customMapStepName
@@ -219,7 +222,7 @@ export function BoardLocation({
             >
               <path d="M2 4h8L6 8z" fill="currentColor" />
             </svg>
-            {phase.kind === "step" ? (
+            {phase.kind === "step" && !isPhoneBoard ? (
               <span
                 role="progressbar"
                 aria-label={t("progressLabel")}

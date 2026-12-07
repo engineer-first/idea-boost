@@ -1237,7 +1237,8 @@
     "timeUpCheckConditions": "時間になりました。進行条件を確認してください。",
     "timeUpExtend": "時間になりました。1分延長できます。",
     "circleLabel": "{label}。{action}",
-    "circleTitle": "{label}（{instructions}）"
+    "circleTitle": "{label}（{instructions}）",
+    "gaugeLabel": "残り時間"
   },
   "boardIdeaGuide": {
     "heading": "問いに答える方法を書こう",
@@ -1736,10 +1737,10 @@
     "hint": "カードを右へはらうと「{objective}」、上へはらうと「{subjective}」を貼ります。下へはらうと「あとで」。"
   },
   "pullToAdvance": {
-    "label": "引き上げて {next}へ",
-    "release": "離すと {next}へ",
-    "name": "次のステップへ（{next}）",
-    "confirmTitle": "{next}へ進みますか？",
+    "label": "引き上げて 次へ",
+    "release": "離すと 次へ",
+    "name": "次のステップへ",
+    "confirmTitle": "次のステップへ進みますか？",
     "confirmDescription": "進むと、全員の画面に 5 秒の予告が出ます。",
     "confirm": "進む",
     "cancel": "キャンセル",
