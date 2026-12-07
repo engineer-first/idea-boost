@@ -18,6 +18,7 @@ export function installProbe(countRenders) {
     commits: 0,
     renders: 0,
     byName: {},
+    commitLog: [],
   };
   window.__ibProbe = state;
   const PerformedWork = 1;
@@ -56,7 +57,16 @@ export function installProbe(countRenders) {
     onCommitFiberRoot(_id, root) {
       if (!state.recording) return;
       state.commits += 1;
+      const before = state.renders;
+      const cardsBefore = state.byName.NoteCard ?? 0;
       if (countRenders) countRendered(root.current);
+      // コミットごとの [時刻, 描き直した部品の数, そのうち付箋カード]。同じ操作で付箋を 2 回描き直して
+      // いないかを見る（PERF_BOARD_COMMITS=1。部品の名前は PERF_BOARD_NAMES=1 のビルドでだけ分かる）。
+      state.commitLog.push([
+        Math.round(performance.now()),
+        state.renders - before,
+        (state.byName.NoteCard ?? 0) - cardsBefore,
+      ]);
     },
   };
   // 開いてから付箋が出るまでの長いタスク（開く速さを測る）。
@@ -110,6 +120,7 @@ export function startRecording() {
     commits: 0,
     renders: 0,
     byName: {},
+    commitLog: [],
     lastFrame: 0,
   });
 }
@@ -124,6 +135,7 @@ export function stopRecording() {
     commits: state.commits,
     renders: state.renders,
     byName: state.byName,
+    commitLog: state.commitLog,
   };
 }
 

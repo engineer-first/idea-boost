@@ -43,17 +43,18 @@ PERF_BOARD_SKIP_BUILD=1 npm run perf:board           # ビルド済みの tmp/pe
 PERF_BOARD_OUT=tmp/perf/after.json npm run perf:board  # JSON を保存する
 ```
 
-| 変数                    | 既定         | 意味                                                                                   |
-| ----------------------- | ------------ | -------------------------------------------------------------------------------------- |
-| `PERF_BOARD_COUNTS`     | `20,100,300` | 付箋の枚数                                                                             |
-| `PERF_BOARD_CPU`        | `1,4`        | CPU を何倍遅くするか                                                                   |
-| `PERF_BOARD_SCENARIOS`  | すべて       | 測る場面（カンマ区切り）                                                               |
-| `PERF_BOARD_PHASE`      | `1-3`        | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3`  |
-| `PERF_BOARD_VIEWPORT`   | `1440x900`   | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる  |
-| `PERF_BOARD_SKIP_BUILD` | なし         | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない                   |
-| `PERF_BOARD_OUT`        | なし         | 結果の JSON を書くファイル                                                             |
-| `PERF_BOARD_NAMES`      | なし         | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す） |
-| `PERF_BOARD_PROFILE`    | なし         | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す            |
+| 変数                    | 既定         | 意味                                                                                      |
+| ----------------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| `PERF_BOARD_COUNTS`     | `20,100,300` | 付箋の枚数                                                                                |
+| `PERF_BOARD_CPU`        | `1,4`        | CPU を何倍遅くするか                                                                      |
+| `PERF_BOARD_SCENARIOS`  | すべて       | 測る場面（カンマ区切り）                                                                  |
+| `PERF_BOARD_PHASE`      | `1-3`        | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3`     |
+| `PERF_BOARD_VIEWPORT`   | `1440x900`   | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる     |
+| `PERF_BOARD_SKIP_BUILD` | なし         | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない                      |
+| `PERF_BOARD_OUT`        | なし         | 結果の JSON を書くファイル                                                                |
+| `PERF_BOARD_NAMES`      | なし         | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す）    |
+| `PERF_BOARD_PROFILE`    | なし         | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す（開く間も）   |
+| `PERF_BOARD_COMMITS`    | なし         | `1` で場面ごとに、React の反映 1 回ずつの `[時刻, 描き直した部品の数, 付箋カード]` を出す |
 
 CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrottlingRate`）。手元の Mac より遅い端末の目安にする。
 数字は同じマシンで、変更前と変更後を続けて測って比べる。前後を比べるときは、変更前のコミットを
@@ -87,9 +88,17 @@ CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrot
 1. 同じ条件で `perf:board` を測り、`renders`・`script`・`longtask` が大きい場面を選ぶ。
 2. `PERF_BOARD_NAMES=1` で、描き直した部品の内訳を見る。`memo` で包んだ部品は、包みと中身で 2 回数える
    （付箋カード 300 枚が 1 回ずつ描き直すと `NoteCard 600`）。
-3. `PERF_BOARD_PROFILE=1` で、CPU を使った関数（自分の時間）の上位を見る。`getBoundingClientRect` が上位なら、
+3. 付箋カードの数が枚数の 2 倍を超えるときは、`PERF_BOARD_COMMITS=1 PERF_BOARD_NAMES=1` で、どの反映で
+   付箋を描き直したかを見る。同じ操作の 2 回目の反映で付箋をもう一度描き直していたら、付箋の中で
+   位置を測って状態を書き直していないかを疑う（2026-12-08、決定のステップへの切り替えがこれだった）。
+4. `PERF_BOARD_PROFILE=1` で、CPU を使った関数（自分の時間）の上位を見る。`getBoundingClientRect` が上位なら、
    続けて出る「← 呼んだ関数」で、どこがレイアウトをやり直させているかが分かる。
-4. 直したら、同じコマンドで前後を測って PR に書く。付箋の移動に関わる変更は `npm run probe:note-move` も回す。
+5. 直したら、同じコマンドで前後を測って PR に書く。付箋の移動に関わる変更は `npm run probe:note-move` も回す。
+
+盤面の根元（`room-board-view-root`）の CSS 変数を新しい値に書くと、付箋を含む中身全部のスタイルを
+計算し直す。300 枚・CPU 4 倍で、書いた後に寸法を 1 回読むたびに約 33ms かかる（同じ値なら 0ms）。
+部屋を開くとき、HUD の寸法を測る処理がこれを 4 回くり返す（約 136ms）。寸法を読む処理を足すときは、
+根元の変数を書いた後に読まないようにする。
 
 ルームの画面のうち、盤面の外（成果画面・PRD の同時編集など）はこの計測の対象外。
 それらを調べるときは、その画面の Storybook のストーリーを本番ビルドで開き、Chrome DevTools の
