@@ -1872,7 +1872,14 @@ export function RoomBoardView({
     }
     const target = event.target;
     if (!(target instanceof Element)) return;
-    // シールを選んでいる間は、自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
+    // スマホで指で続けて貼るときは小さなシールに当たりやすいので、シールを選んでいる間は
+    // 自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
+    // マウス・キーボードでは、シールの「取り消す」ボタンの名前どおり取り消す。
+    if (
+      target.closest("[data-vote-sticker-id]") &&
+      (event.detail === 0 || lastPointerTypeRef.current !== "touch")
+    )
+      return;
 
     const note = target.closest<HTMLElement>("[data-note-id]");
     const noteId = note?.dataset.noteId;

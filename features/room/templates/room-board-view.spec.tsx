@@ -7063,7 +7063,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     );
   });
 
-  it("シールを選んだまま自分のシールの上をタップしても、取り消さずに同じ付箋へもう 1 票貼る", () => {
+  it("シールを選んだまま自分のシールの上を指でタップしても、取り消さずに同じ付箋へもう 1 票貼る", () => {
     mockPhoneWidth();
     const { props } = setup({
       phase: buildPhaseStep(4, 3),
@@ -7089,8 +7089,21 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       '[data-vote-sticker-id="own-sticker"] button',
     );
     if (!sticker) throw new Error("自分のシールがありません");
-    fireEvent.click(sticker, { clientX: 150, clientY: 175 });
-    fireEvent.click(sticker, { clientX: 150, clientY: 175 });
+    for (let tap = 0; tap < 2; tap += 1) {
+      fireEvent.pointerDown(sticker, {
+        pointerId: 9 + tap,
+        pointerType: "touch",
+        clientX: 150,
+        clientY: 175,
+      });
+      fireEvent.pointerUp(sticker, {
+        pointerId: 9 + tap,
+        pointerType: "touch",
+        clientX: 150,
+        clientY: 175,
+      });
+      fireEvent.click(sticker, { clientX: 150, clientY: 175, detail: 1 });
+    }
     expect(props.onNoteVoteStickerRemove).not.toHaveBeenCalled();
     expect(props.onNoteVoteRemove).not.toHaveBeenCalled();
     expect(props.onNoteVote).toHaveBeenCalledTimes(2);
@@ -7100,6 +7113,47 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       0.25,
       0.5,
     );
+  });
+
+  it("マウスで自分のシールの「取り消す」を押したときは、シールを選んでいても票を足さずに取り消す", () => {
+    mockPhoneWidth();
+    const { props } = setup({
+      phase: buildPhaseStep(4, 3),
+      notes: [
+        buildNote({
+          id: "note-1",
+          dotVoteStickers: [
+            { id: "own-sticker", kind: "objective", x: 0.25, y: 0.5 },
+          ],
+          dotVotes: {
+            subjective: { ownCount: 0, votedByMe: false },
+            objective: { ownCount: 1, votedByMe: true },
+          },
+        }),
+      ],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+    );
+    const sticker = screen
+      .getByTestId("note-card")
+      .querySelector<HTMLElement>('[data-vote-sticker-id="own-sticker"] button');
+    if (!sticker) throw new Error("自分のシールがありません");
+    fireEvent.pointerDown(sticker, {
+      pointerId: 12,
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.pointerUp(sticker, {
+      pointerId: 12,
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.click(sticker, { clientX: 150, clientY: 175, detail: 1 });
+    expect(props.onNoteVote).not.toHaveBeenCalled();
+    expect(props.onNoteVoteStickerRemove).toHaveBeenCalledWith("own-sticker");
   });
 
   it("指でタップして貼ったあと、指の位置にシールの影を残さない", () => {
