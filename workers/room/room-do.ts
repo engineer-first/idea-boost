@@ -124,11 +124,11 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
+import { boardBranchHandlers, listBoardBranches } from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
-import { boardBranchHandlers, listBoardBranches } from "./board-branches";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
@@ -2387,8 +2387,7 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
-      branches:
-        phase.kind === "free" ? listBoardBranches(this.sql) : undefined,
+      branches: phase.kind === "free" ? listBoardBranches(this.sql) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

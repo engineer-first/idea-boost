@@ -7,12 +7,12 @@
 // - phase はサーバーが真実を持つ。lobby がデフォルト。
 // - timer は serverNow と受信時刻の差でクライアント時計を補正する。
 
+import type { BoardBranch } from "@/contracts/board-branch";
 import {
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
-import type { BoardBranch } from "@/contracts/board-branch";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,

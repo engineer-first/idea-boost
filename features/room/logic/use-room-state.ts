@@ -6,12 +6,12 @@ import { useTranslations } from "next-intl";
 // 共通のまま害がない）。畳み込みの実体は room-reducer.ts の純関数群。
 // 入退出 toast（memberJoined / memberLeft）もここで出す — 両画面で同一の方針。
 import { useCallback, useRef, useState } from "react";
+import type { BoardBranch } from "@/contracts/board-branch";
 import {
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
-import type { BoardBranch } from "@/contracts/board-branch";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -33,9 +33,9 @@ import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyAuthorNamesServerMessage,
+  applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
-  applyBoardBranchServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
@@ -229,9 +229,7 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
-      setBranches((current) =>
-        applyBoardBranchServerMessage(current, message),
-      );
+      setBranches((current) => applyBoardBranchServerMessage(current, message));
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );

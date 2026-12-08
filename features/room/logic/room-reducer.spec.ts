@@ -10,9 +10,9 @@ import {
 import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
-  applyBoardBranchServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
