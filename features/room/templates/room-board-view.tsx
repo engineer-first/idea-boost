@@ -763,8 +763,11 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
+  // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードには
+  // 時間が無く、タイマーはいつも止まったままなので、止まっていても板を触れる（サーバーと同じ）。
   const boardInteractionBlocked =
-    timer.status === "idle" || timer.status === "paused";
+    phase.kind !== "free" &&
+    (timer.status === "idle" || timer.status === "paused");
   // 決定ステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
   // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
   // スマホ縦は候補を押すとシートで読んでから決める。それより広い幅は、重ねると「決定する」の

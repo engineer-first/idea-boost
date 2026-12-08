@@ -5338,15 +5338,57 @@ describe("フリーボード", () => {
     ).toHaveLength(1);
   });
 
+  // フリーボードにはタイマーが無く、いつも止まった（idle）ままになる。止まったタイマーで
+  // 板の操作を止める流れの決まりを当てると、付箋を動かせなくなる（12/8 の指摘）。
+  it("タイマーが止まったままでも、ほかの人の付箋を掴んで動かせる", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+      {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        moveProtocolVersion: 1,
+      },
+    );
+    const surface = within(screen.getAllByTestId("note-card")[0]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 130,
+      clientY: 130,
+    });
+    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 250, clientY: 200 });
+    expectSent(socket, {
+      type: "note:move:start",
+      targets: [expect.objectContaining({ noteId: NOTE_ID })],
+    });
+    expectSent(socket, {
+      type: "note:move:commit",
+      delta: expect.not.objectContaining({ x: 0, y: 0 }),
+    });
+  });
+
   it("フリーボードで付箋を選ぶと横に操作が出て、複製を送れる。2 枚選ぶと横や縦に並べ直して送る", () => {
     const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-    const { socket } = connectWithSnapshot(
-      [
-        protocolNote({ x: 700, y: 500 }),
-        protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
-      ],
-      { phase: { kind: "free" }, timer: { status: "idle" } },
-    );
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
     const sent = () => socket.sent.map((raw) => JSON.parse(raw));
     const surfaceOf = (index: number) =>
       within(screen.getAllByTestId("note-card")[index]).getByRole("button", {
@@ -5439,13 +5481,14 @@ describe("フリーボード", () => {
 
     it("付箋をタップすると選んだ付箋の操作が出て、「付箋を足して選ぶ」で 2 枚目も選び、横に並べられる", () => {
       const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-      const { socket } = connectWithSnapshot(
-        [
-          protocolNote({ x: 700, y: 500 }),
-          protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
-        ],
-        { phase: { kind: "free" }, timer: { status: "idle" } },
-      );
+      const notes = [
+        protocolNote({ x: 700, y: 500 }),
+        protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+      ];
+      const { socket } = connectWithSnapshot(notes, {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
       const tap = (index: number) => {
         const surface = within(
           screen.getAllByTestId("note-card")[index],
@@ -5480,7 +5523,8 @@ describe("フリーボード", () => {
   });
 
   it("選んだ付箋の操作は、ペンを使っている間は出さず、つながっていない間は押せない", () => {
-    const { socket } = connectWithSnapshot([protocolNote({ x: 700, y: 500 })], {
+    const notes = [protocolNote({ x: 700, y: 500 })];
+    const { socket } = connectWithSnapshot(notes, {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });

@@ -326,6 +326,78 @@ describe("フリーボードで進める", () => {
     });
   });
 
+  // 板の付箋を掴んで動かすと、画面は note:move:start → preview → commit で送る。
+  // フリーボードはタイマーが止まったままなので、タイマーで止めずに動かした位置を残す（12/8 の指摘）。
+  it("付箋を掴んで動かした位置が残り、ほかの人にも届く", async () => {
+    const { roomId, a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "動かす",
+      operationId: crypto.randomUUID(),
+    });
+    const { note } = (await replyOf(b, "note:inserted")) as {
+      note: {
+        id: string;
+        x: number;
+        y: number;
+        positionRevision: number;
+        visibilityRevision: number;
+      };
+    };
+    const revisions = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec(
+          "SELECT phase_revision, group_revision, map_revision FROM room_state WHERE id = 1",
+        )
+        .one(),
+    );
+    const operationId = crypto.randomUUID();
+    send(b, {
+      type: "note:move:start",
+      operationId,
+      expectedPhaseRevision: Number(revisions.phase_revision),
+      expectedGroupRevision: Number(revisions.group_revision),
+      expectedMapRevision: Number(revisions.map_revision),
+      coordinateSpace: "canvas",
+      targets: [
+        {
+          noteId: note.id,
+          positionRevision: note.positionRevision,
+          visibilityRevision: note.visibilityRevision,
+        },
+      ],
+    });
+    expect(await replyOf(b, "note:move:result")).toMatchObject({
+      operationId,
+      status: "active",
+    });
+    send(b, {
+      type: "note:move:commit",
+      operationId,
+      delta: { x: 120, y: 80 },
+    });
+    expect(await replyOf(b, "note:move:result")).toMatchObject({
+      operationId,
+      status: "accepted",
+    });
+    expect(await replyOf(a, "notes:moved")).toMatchObject({
+      notes: [
+        expect.objectContaining({
+          id: note.id,
+          x: note.x + 120,
+          y: note.y + 80,
+        }),
+      ],
+    });
+    expect(
+      await runInRoomDO(roomId, (_room, state) =>
+        state.storage.sql
+          .exec("SELECT x, y FROM notes WHERE id = ?1", note.id)
+          .one(),
+      ),
+    ).toEqual({ x: note.x + 120, y: note.y + 80 });
+  });
+
   it("ほかの人の付箋も複製でき、同じ本文が元のすぐ右に複製した人の付箋として出る", async () => {
     const { peer, a, b } = await startFree();
     send(a, {

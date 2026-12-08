@@ -78,8 +78,12 @@ export function isTimerExemptPersonalNoteMutation(
   phase: RoomPhase,
   message: ClientMessage,
 ): boolean {
-  // フリーボードには時間がないので、付箋の操作はいつでもできる。
-  if (phase.kind === "free") return FREE_BOARD_MUTATIONS.includes(message.type);
+  // フリーボードには時間がないので、付箋の操作はいつでもできる。掴んで動かす
+  // note:move:start / preview / commit / inverse は、工程の判定と同じく note:move として扱う。
+  if (phase.kind === "free")
+    return FREE_BOARD_MUTATIONS.includes(
+      isNoteMoveTransactionMessage(message) ? "note:move" : message.type,
+    );
   if (!isPhaseStep(phase, 1, 1)) return false;
   switch (message.type) {
     case "note:create":
@@ -89,6 +93,15 @@ export function isTimerExemptPersonalNoteMutation(
     default:
       return false;
   }
+}
+
+function isNoteMoveTransactionMessage(message: ClientMessage): boolean {
+  return (
+    message.type === "note:move:inverse" ||
+    message.type === "note:move:start" ||
+    message.type === "note:move:preview" ||
+    message.type === "note:move:commit"
+  );
 }
 
 export function savePhase(sql: SqlStorage, phase: RoomPhase): void {
@@ -501,12 +514,7 @@ export function getBoardMutationForbiddenMessage(
   message: ClientMessage,
 ): string | null {
   if (!isBoardMutation(message)) return null;
-  if (
-    message.type === "note:move:inverse" ||
-    message.type === "note:move:start" ||
-    message.type === "note:move:preview" ||
-    message.type === "note:move:commit"
-  )
+  if (isNoteMoveTransactionMessage(message))
     return getBoardMutationForbiddenMessage(phase, {
       type: "note:move",
       noteId: "",
