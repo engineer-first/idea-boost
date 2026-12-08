@@ -12,6 +12,7 @@ import {
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardBranch } from "@/contracts/board-branch";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -186,6 +187,28 @@ export function applyBoardStrokeServerMessage(
   return state;
 }
 
+// フリーボードの枝。真実は RoomDO にあり、引いた人の画面も届いた枝で描く。子は親を 1 つだけ持つ。
+export function applyBoardBranchServerMessage(
+  state: BoardBranch[],
+  message: ServerMessage,
+): BoardBranch[] {
+  if (message.type === "snapshot") return message.branches ?? [];
+  if (message.type === "branch:added")
+    return [
+      ...state.filter((branch) => branch.childId !== message.branch.childId),
+      message.branch,
+    ];
+  if (message.type === "branch:deleted")
+    return state.filter((branch) => branch.childId !== message.childId);
+  // 付箋が消えたら、その付箋につながる枝も描かない（RoomDO も同時に消す）。
+  if (message.type === "note:deleted")
+    return state.filter(
+      (branch) =>
+        branch.childId !== message.noteId && branch.parentId !== message.noteId,
+    );
+  return state;
+}
+
 export type Decision = ProtocolDecision;
 export type Carryover = ProtocolCarryover;
 
@@ -298,6 +321,8 @@ export function applyMemberServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "branch:added":
+    case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -392,6 +417,8 @@ export function applyVotingCompletionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "branch:added":
+    case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -490,6 +517,8 @@ export function applyDecisionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "branch:added":
+    case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":
@@ -602,6 +631,8 @@ export function applyPhaseServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "branch:added":
+    case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error":

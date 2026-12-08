@@ -1,6 +1,14 @@
-.bar {
+/* 操作の列と、その下に開く枝の先に書く欄。 */
+.stack {
   pointer-events: auto;
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+.bar {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -52,5 +60,58 @@
   .option {
     width: 44px;
     height: 44px;
+  }
+}
+/* 枝の先に書く欄。操作の列の中で、ボタンの右に続けて開く。 */
+.grow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 3px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-xl);
+  background: var(--ib-color-surface);
+  box-shadow: var(--elevation-tool);
+}
+.growInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding-inline: 10px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 14px;
+}
+.growInput:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 1px;
+}
+.growSubmit {
+  height: 36px;
+  padding-inline: 12px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.growSubmit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.growSubmit:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .growInput,
+  .growSubmit {
+    height: 44px;
+    font-size: 16px;
   }
 }

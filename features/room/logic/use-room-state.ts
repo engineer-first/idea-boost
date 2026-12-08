@@ -11,6 +11,7 @@ import {
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardBranch } from "@/contracts/board-branch";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -34,6 +35,7 @@ import {
   applyAuthorNamesServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
+  applyBoardBranchServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyDecisionServerMessage,
@@ -88,6 +90,7 @@ export type UseRoomStateResult = {
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
   strokes: BoardStroke[];
+  branches: BoardBranch[];
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
@@ -135,6 +138,7 @@ export function useRoomState(options: {
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
+  const [branches, setBranches] = useState<BoardBranch[]>([]);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
@@ -225,6 +229,9 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
+      setBranches((current) =>
+        applyBoardBranchServerMessage(current, message),
+      );
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
@@ -272,6 +279,7 @@ export function useRoomState(options: {
     boardMode,
     startPhase,
     strokes,
+    branches,
     boardFeatures,
     noteStyle,
     advanceNotice,

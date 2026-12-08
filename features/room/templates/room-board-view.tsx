@@ -21,6 +21,7 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
+import type { BoardBranch } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
@@ -128,7 +129,10 @@ import {
 } from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
-import { RoomBoardCanvas } from "../organisms/room-board-canvas";
+import {
+  type BranchToolAction,
+  RoomBoardCanvas,
+} from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
 import { RoomBoardHeader } from "../organisms/room-board-header";
 
@@ -355,6 +359,12 @@ export type RoomBoardViewProps = {
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
+  // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
+  branches?: readonly BoardBranch[];
+  onGrowBranch?: (parentId: string, content: string) => boolean;
+  onConnectBranch?: (parentId: string, childId: string) => void;
+  onDisconnectBranch?: (childId: string) => void;
+  onBranchToolUsed?: (action: BranchToolAction) => void;
   onDuplicateNotes?: (noteIds: string[]) => void;
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   onFreeBoardHoldChange?: (hold: FreeBoardHoldState) => void;
@@ -518,6 +528,11 @@ export function RoomBoardView({
   strokes,
   onAddStroke,
   onDeleteStroke,
+  branches,
+  onGrowBranch,
+  onConnectBranch,
+  onDisconnectBranch,
+  onBranchToolUsed,
   onDuplicateNotes,
   onPlaceNotes,
   onFreeBoardHoldChange,
@@ -3146,6 +3161,11 @@ export function RoomBoardView({
                 strokes={strokes}
                 onAddStroke={onAddStroke}
                 onDeleteStroke={onDeleteStroke}
+                branches={branches}
+                onGrowBranch={onGrowBranch}
+                onConnectBranch={onConnectBranch}
+                onDisconnectBranch={onDisconnectBranch}
+                onBranchToolUsed={onBranchToolUsed}
                 onDuplicateNotes={onDuplicateNotes}
                 onPlaceNotes={onPlaceNotes}
                 onFreeBoardHoldChange={onFreeBoardHoldChange}

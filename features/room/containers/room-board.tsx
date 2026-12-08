@@ -33,6 +33,7 @@ import {
   useNoteGroups,
   useRoomNotes,
 } from "@/features/notes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { notify } from "@/lib/notify";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -55,6 +56,7 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
+import type { BranchToolAction } from "../organisms/room-board-canvas";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
@@ -628,6 +630,30 @@ export function RoomBoard({
     [send],
   );
 
+  // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
+  const handleGrowBranch = useCallback(
+    (parentId: string, content: string) =>
+      send({
+        type: "branch:grow",
+        parentId,
+        content,
+        operationId: crypto.randomUUID(),
+      }) !== false,
+    [send],
+  );
+  const handleConnectBranch = useCallback(
+    (parentId: string, childId: string) =>
+      send({ type: "branch:connect", parentId, childId }),
+    [send],
+  );
+  const handleDisconnectBranch = useCallback(
+    (childId: string) => send({ type: "branch:disconnect", childId }),
+    [send],
+  );
+  const handleBranchToolUsed = useCallback((action: BranchToolAction) => {
+    void captureAnalyticsEvent("branch_tool_used", { action });
+  }, []);
+
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
   const handleDuplicateNotes = useCallback(
     (noteIds: string[]) => {
@@ -1140,6 +1166,11 @@ export function RoomBoard({
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}
+        branches={roomState.branches}
+        onGrowBranch={handleGrowBranch}
+        onConnectBranch={handleConnectBranch}
+        onDisconnectBranch={handleDisconnectBranch}
+        onBranchToolUsed={handleBranchToolUsed}
         onDuplicateNotes={handleDuplicateNotes}
         onPlaceNotes={handlePlaceNotes}
         onFreeBoardHoldChange={setFreeBoardHold}

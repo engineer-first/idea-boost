@@ -1,8 +1,20 @@
 "use client";
 
-import { Columns3, Copy, CopyPlus, Rows3 } from "lucide-react";
+import {
+  Columns3,
+  Copy,
+  CopyPlus,
+  GitBranchPlus,
+  ListTree,
+  Rows3,
+  Spline,
+  Unlink,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useCallback, useState } from "react";
+import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import type { NoteArrangement } from "../logic/free-board-arrange";
+import type { BranchActions } from "../logic/free-board-branches";
 import styles from "./selection-actions.module.css";
 
 export type SelectionActionsProps = {
@@ -14,6 +26,17 @@ export type SelectionActionsProps = {
   // スマホ縦は Shift もドラッグの範囲選択も無いので、押している間はタップした付箋を選んだ付箋に足す。
   addMode?: boolean;
   onToggleAddMode?: () => void;
+  // フリーボードの枝。枝を切ったボードでは渡さない。
+  branch?: SelectionBranchProps;
+};
+
+export type SelectionBranchProps = {
+  actions: BranchActions;
+  /** 子の付箋を書いて足す。送れなかったら false を返し、書いた文を残す。 */
+  onGrow: (content: string) => boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onArrange: () => void;
 };
 
 // フリーボードで選んだ付箋のすぐ上に出す、小さな操作の列。
@@ -25,62 +48,176 @@ export function SelectionActions({
   onArrange,
   addMode = false,
   onToggleAddMode,
+  branch,
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
+  const tb = useTranslations("app.freeBoard.branch");
+  const [growing, setGrowing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const actions = branch?.actions;
+  const focusOnOpen = useCallback((input: HTMLInputElement | null) => {
+    input?.focus();
+  }, []);
+  const growOpen = growing && actions?.grow != null;
+  const submitGrow = () => {
+    const content = draft.trim();
+    if (!branch || content === "") return;
+    if (branch.onGrow(content)) setDraft("");
+  };
+  const hasBranchAction =
+    actions !== undefined &&
+    (actions.grow !== null ||
+      actions.connect !== null ||
+      actions.disconnect !== null ||
+      actions.arrange !== null);
   return (
-    <div
-      role="toolbar"
-      aria-label={t("label")}
-      className={styles.bar}
-      data-board-native-control
-    >
-      <button
-        type="button"
-        className={styles.option}
-        aria-label={t("duplicate")}
-        title={t("duplicate")}
-        disabled={disabled}
-        onClick={onDuplicate}
-      >
-        <Copy aria-hidden="true" />
-      </button>
-      {onToggleAddMode ? (
+    <div className={styles.stack} data-board-native-control>
+      <div role="toolbar" aria-label={t("label")} className={styles.bar}>
         <button
           type="button"
           className={styles.option}
-          aria-label={t("addMore")}
-          aria-pressed={addMode}
-          title={t("addMore")}
+          aria-label={t("duplicate")}
+          title={t("duplicate")}
           disabled={disabled}
-          onClick={onToggleAddMode}
+          onClick={onDuplicate}
         >
-          <CopyPlus aria-hidden="true" />
+          <Copy aria-hidden="true" />
         </button>
-      ) : null}
-      {count > 1 ? (
-        <>
-          <span aria-hidden="true" className={styles.separator} />
+        {onToggleAddMode ? (
           <button
             type="button"
             className={styles.option}
-            aria-label={t("row")}
-            title={t("row")}
+            aria-label={t("addMore")}
+            aria-pressed={addMode}
+            title={t("addMore")}
             disabled={disabled}
-            onClick={() => onArrange("row")}
+            onClick={onToggleAddMode}
           >
-            <Columns3 aria-hidden="true" />
+            <CopyPlus aria-hidden="true" />
           </button>
+        ) : null}
+        {count > 1 ? (
+          <>
+            <span aria-hidden="true" className={styles.separator} />
+            <button
+              type="button"
+              className={styles.option}
+              aria-label={t("row")}
+              title={t("row")}
+              disabled={disabled}
+              onClick={() => onArrange("row")}
+            >
+              <Columns3 aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.option}
+              aria-label={t("column")}
+              title={t("column")}
+              disabled={disabled}
+              onClick={() => onArrange("column")}
+            >
+              <Rows3 aria-hidden="true" />
+            </button>
+          </>
+        ) : null}
+        {branch && actions && hasBranchAction ? (
+          <>
+            <span aria-hidden="true" className={styles.separator} />
+            {actions.grow !== null ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={tb("grow")}
+                aria-expanded={growOpen}
+                title={tb("grow")}
+                disabled={disabled}
+                onClick={() => setGrowing((open) => !open)}
+              >
+                <GitBranchPlus aria-hidden="true" />
+              </button>
+            ) : null}
+            {actions.connect !== null ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={tb("connect")}
+                title={tb("connect")}
+                disabled={disabled}
+                onClick={branch.onConnect}
+              >
+                <Spline aria-hidden="true" />
+              </button>
+            ) : null}
+            {actions.arrange !== null ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={tb("arrange")}
+                title={tb("arrange")}
+                disabled={disabled}
+                onClick={branch.onArrange}
+              >
+                <ListTree aria-hidden="true" />
+              </button>
+            ) : null}
+            {actions.disconnect !== null ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={tb("disconnect")}
+                title={tb("disconnect")}
+                disabled={disabled}
+                onClick={branch.onDisconnect}
+              >
+                <Unlink aria-hidden="true" />
+              </button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      {growOpen ? (
+        <form
+          className={styles.grow}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitGrow();
+          }}
+        >
+          <input
+            // 押して開いた欄なので、開いたらそのまま書けるようにする。
+            ref={focusOnOpen}
+            className={styles.growInput}
+            aria-label={tb("growLabel")}
+            placeholder={tb("growPlaceholder")}
+            maxLength={NOTE_CONTENT_MAX_LENGTH}
+            value={draft}
+            disabled={disabled}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setGrowing(false);
+                return;
+              }
+              if (
+                event.key !== "Enter" ||
+                event.nativeEvent.isComposing ||
+                event.keyCode === 229
+              )
+                return;
+              event.preventDefault();
+              submitGrow();
+            }}
+          />
           <button
-            type="button"
-            className={styles.option}
-            aria-label={t("column")}
-            title={t("column")}
-            disabled={disabled}
-            onClick={() => onArrange("column")}
+            type="submit"
+            className={styles.growSubmit}
+            disabled={disabled || draft.trim() === ""}
           >
-            <Rows3 aria-hidden="true" />
+            {tb("growSubmit")}
           </button>
-        </>
+        </form>
       ) : null}
     </div>
   );

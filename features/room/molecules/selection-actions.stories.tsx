@@ -45,3 +45,44 @@ export const Disabled: Story = {
   name: "押せない",
   args: { count: 3, disabled: true },
 };
+
+// フリーボードで枝を使えるとき、1 枚選ぶと伸ばす・並べ直す・外すが増える。
+export const WithBranch: Story = {
+  name: "枝（1 枚）",
+  args: {
+    branch: {
+      actions: { grow: "a", disconnect: "a", arrange: "a", connect: null },
+      onGrow: () => true,
+      onConnect: fn(),
+      onDisconnect: fn(),
+      onArrange: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole("button", { name: "枝を伸ばす" }).click();
+    await expect(
+      await canvas.findByRole("textbox", { name: "枝の先に書く" }),
+    ).toHaveFocus();
+  },
+};
+
+// 2 枚選ぶと、左の付箋を親にしてつなげる。
+export const WithBranchConnect: Story = {
+  name: "枝（2 枚）",
+  args: {
+    count: 2,
+    branch: {
+      actions: {
+        grow: null,
+        disconnect: null,
+        arrange: null,
+        connect: { parentId: "a", childId: "b" },
+      },
+      onGrow: () => true,
+      onConnect: fn(),
+      onDisconnect: fn(),
+      onArrange: fn(),
+    },
+  },
+};

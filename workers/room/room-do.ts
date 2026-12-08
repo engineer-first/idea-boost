@@ -128,6 +128,7 @@ import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
+import { boardBranchHandlers, listBoardBranches } from "./board-branches";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
@@ -247,6 +248,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
+  ...boardBranchHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -1256,6 +1258,7 @@ export class RoomDO extends DurableObject {
         "phase_rollback_checkpoints",
         "recipe_consultations",
         "board_strokes",
+        "board_branches",
       ]) {
         const exists = this.sql
           .exec(
@@ -2384,6 +2387,8 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
+      branches:
+        phase.kind === "free" ? listBoardBranches(this.sql) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

@@ -140,6 +140,8 @@ export function applyServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "branch:added":
+    case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
     case "error": {
