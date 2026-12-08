@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CircleCheck,
   Clipboard,
   Eye,
   FileText,
@@ -42,6 +43,7 @@ import {
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
 import { AiNoTrainingNote } from "./ai-no-training-note";
+import { AiWaitStatus } from "./ai-wait-status";
 import styles from "./outcome-reflection.module.css";
 
 export type ReflectionSection = "research" | "handoff" | "artifact";
@@ -111,6 +113,21 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  // AI に頼んだ生成が終わったら知らせる。失敗したときや読み込みだけのときは知らせない。
+  const [previousBusy, setPreviousBusy] = useState(busy);
+  const [finished, setFinished] = useState<"research" | "artifact" | null>(
+    null,
+  );
+  if (previousBusy !== busy) {
+    setPreviousBusy(busy);
+    setFinished(
+      busy === null &&
+        error === null &&
+        (previousBusy === "research" || previousBusy === "artifact")
+        ? previousBusy
+        : null,
+    );
+  }
   const shared = data?.shared;
   const result = shared?.result;
   const plan = result?.kind === "plan" ? result : null;
@@ -272,13 +289,38 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
           <h2 ref={titleRef} tabIndex={-1} className={styles.workspaceTitle}>
             {translate(`sectionTitle.${section}`)}
           </h2>
-          {busy && (
+          {busy === "load" && (
             <p role="status" className="text-base">
-              {busy === "load"
-                ? messages("loading")
-                : busy === "research"
-                  ? messages("planning")
-                  : messages("generatingArtifact")}
+              {messages("loading")}
+            </p>
+          )}
+          {busy === "research" && (
+            <AiWaitStatus
+              stages={[
+                messages("waitResearch.sent"),
+                messages("waitResearch.writing"),
+                messages("waitResearch.still"),
+              ]}
+            />
+          )}
+          {busy === "artifact" && (
+            <AiWaitStatus
+              stages={[
+                messages("waitArtifact.sent"),
+                messages("waitArtifact.writing"),
+                messages("waitArtifact.still"),
+              ]}
+            />
+          )}
+          {finished && !error && (
+            <p role="status" className="flex items-center gap-2 text-base">
+              <CircleCheck
+                aria-hidden="true"
+                className="size-4 shrink-0 text-primary"
+              />
+              {finished === "research"
+                ? messages("finishedResearch")
+                : messages("finishedArtifact")}
             </p>
           )}
           {busy === "load" && !data && (

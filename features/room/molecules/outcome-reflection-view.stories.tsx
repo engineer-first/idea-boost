@@ -63,6 +63,10 @@ export const Empty: Story = {
 };
 export const Loading: Story = { args: { data: null, busy: "load" } };
 export const Generating: Story = { args: { busy: "research" } };
+// 制作依頼文を作っている間。何をしているかの文を切り替える。
+export const GeneratingArtifact: Story = {
+  args: { section: "artifact", busy: "artifact" },
+};
 export const Failed: Story = {
   args: {
     error: "生成に失敗しました。表示中の手順はそのままに、もう一度試せます。",

@@ -357,6 +357,47 @@ it("調査手順なしでも AI で続けると自由入力の制作依頼へ進
     "進行台本",
   );
 });
+it("依頼文を作っている間は何をしているかを出し、できたら知らせる。失敗したときは「できました」と言わない", async () => {
+  const mock = {
+    revision: 1,
+    artifact: "モックアップ",
+    content: "モックアップの画面を作成してください。",
+    generatedAt: Date.now(),
+  };
+  let finish: (response: Response) => void = () => {};
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(reflectionResponseFixture()))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "モックアップ" }));
+  fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
+  expect(
+    await screen.findByText(
+      "選んだ準備物と、チームで決めたことを AI に渡しました",
+    ),
+  ).toBeVisible();
+  finish(
+    Response.json(
+      reflectionResponseFixture({
+        prompt: mock,
+        prompts: [mock],
+        selectedArtifact: mock.artifact,
+      }),
+    ),
+  );
+  expect(await screen.findByText("制作依頼文ができました")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "作り直す" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("制作依頼文ができました")).toBeNull();
+});
 it("保存済みの手順があるときの生成の失敗では、手順が残っていると伝える", async () => {
   const fetch = vi
     .fn()

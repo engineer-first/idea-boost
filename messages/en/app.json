@@ -1344,8 +1344,18 @@
     "backActions": "Back to next actions",
     "refresh": "Get latest version",
     "loading": "Loading saved information…",
-    "planning": "Preparing a research plan…",
-    "generatingArtifact": "Creating your production brief…",
+    "waitResearch": {
+      "sent": "Sent what your team decided to the AI",
+      "writing": "The AI is putting together research steps",
+      "still": "Still working on it. Please wait here"
+    },
+    "waitArtifact": {
+      "sent": "Sent the deliverable you chose and what your team decided to the AI",
+      "writing": "The AI is writing your production brief",
+      "still": "Still writing. Please wait here"
+    },
+    "finishedResearch": "Your research steps are ready",
+    "finishedArtifact": "Your production brief is ready",
     "researchAriaTitle": "User needs research",
     "editingConditions": "Shared research context",
     "checkBefore": "Before you start",
