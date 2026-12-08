@@ -2088,7 +2088,8 @@
     "loadFailed": "Could not load.",
     "retry": "Try again",
     "none": "No other options",
-    "noRecord": "This step was not recorded"
+    "noRecord": "This step was not recorded",
+    "count": " ({count})"
   },
   "aiNoTraining": {
     "full": "Your input is not used to train AI",

@@ -45,7 +45,7 @@
   border-top: 2px solid var(--ib-color-line-strong);
 }
 .levelLabel {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.6;
   color: var(--ib-color-state-decided-text);
@@ -84,7 +84,7 @@
   color: var(--ib-color-ink);
 }
 .branchToggle:focus-visible {
-  outline: 2px solid var(--ib-color-state-focus);
+  outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
 .branchToggle svg {
@@ -94,7 +94,7 @@
 .count {
   margin-left: 0.25rem;
   min-width: 1.5rem;
-  border-radius: 999px;
+  border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface-muted);
   padding-inline: 0.375rem;
   font-size: 0.75rem;

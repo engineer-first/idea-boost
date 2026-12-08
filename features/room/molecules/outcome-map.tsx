@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, LoaderCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -131,9 +131,14 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
                     )}
                     {t(`others.${level}`)}
                     {others ? (
-                      <span aria-hidden="true" className={styles.count}>
-                        {others.length}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className={styles.count}>
+                          {others.length}
+                        </span>
+                        <span className="sr-only">
+                          {t("count", { count: others.length })}
+                        </span>
+                      </>
                     ) : null}
                   </button>
                   {expanded ? (
@@ -141,7 +146,11 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
                       {alternatives.status === "loading" ||
                       alternatives.status === "idle" ? (
                         <p role="status" className={styles.branchNote}>
-                          {t("loading")}
+                          <LoaderCircle
+                            aria-hidden="true"
+                            className="size-4 motion-safe:animate-spin"
+                          />
+                          <span className="sr-only">{t("loading")}</span>
                         </p>
                       ) : alternatives.status === "failed" ? (
                         <div className={styles.branchNote}>

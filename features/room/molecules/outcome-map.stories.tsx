@@ -30,11 +30,43 @@ export const BranchesOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "ほかに出たアイデア" }),
+      canvas.getByRole("button", { name: /ほかに出たアイデア/ }),
     );
     await expect(
       canvas.getByRole("list", { name: "ほかに出たアイデア" }),
     ).toBeVisible();
+  },
+};
+
+/** 枝を開いたが、ほかに出た案が無い段。 */
+export const BranchEmpty: Story = {
+  args: {
+    alternatives: {
+      status: "loaded",
+      data: { ...data, hmw: [] },
+      onLoad: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: /ほかに出た問い/ }),
+    );
+  },
+};
+
+/** 記録の前に完了した部屋など、その場面の記録が無い段。 */
+export const BranchNoRecord: Story = {
+  args: {
+    alternatives: {
+      status: "loaded",
+      data: { ...data, issue: null },
+      onLoad: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "ほかに出た課題" }),
+    );
   },
 };
 

@@ -65,6 +65,7 @@ it("「ほかに出た問い」を押すと、まだ読んでいなければ読�
       }}
     />,
   );
+  expect(toggle).toHaveAccessibleName("ほかに出た問い（2 件）");
   const branch = screen.getByRole("list", { name: "ほかに出た問い" });
   expect(within(branch).getAllByRole("listitem")).toHaveLength(2);
   expect(within(branch).getByText("問い2")).toBeInTheDocument();
@@ -90,7 +91,9 @@ it("ほかに出た案が無い段は、無いことを書く", () => {
       }}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ほかに出たアイデア" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "ほかに出たアイデア（0 件）" }),
+  );
   expect(screen.getByText("ほかに出た案はありません")).toBeInTheDocument();
 });
 
