@@ -983,6 +983,8 @@ export function PrivateNotesToolbar({
         }}
         onCompositionEnd={() => {
           composerComposingRef.current = false;
+          // マイクを出すのは端末内の認識を持つ Chromium 系だけで、変換を確定した input は
+          // compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
           flushPendingVoiceTexts();
         }}
         onBlur={() => {
