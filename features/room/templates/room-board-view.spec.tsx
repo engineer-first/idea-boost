@@ -1430,6 +1430,7 @@ describe("決定するモード", () => {
       <TestBoardView
         {...props}
         notes={[...notes, buildNote({ id: "note-2", content: "候補B" })]}
+        phaseRevision={(props.phaseRevision ?? 0) + 1}
       />,
     );
     expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
