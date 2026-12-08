@@ -7,19 +7,20 @@ const IDEO_HMW = {
 
 export const howMightWeGuideEn: Guide = {
   slug: "how-might-we",
-  title: "How Might We Examples: How to Write HMW Questions | Idea Boost",
-  heading: "How Might We examples: how to write HMW questions that spark ideas",
+  title: "How Might We Questions: Template, Examples & Tips | Idea Boost",
+  heading:
+    "How Might We (HMW) questions: what they are, a template, and examples",
   description:
-    "How Might We examples, plus a simple way to write HMW questions: reframe a problem, fix questions that are too broad or too narrow, and check them.",
+    "How Might We questions turn a problem into an open question a team can brainstorm. A copyable HMW template, 3 steps, examples, and common mistakes.",
   summary:
-    "A How Might We (HMW) question reframes a problem as “How might we…?” so a team can brainstorm in the same direction. To write one: (1) describe whose problem it is and when it happens in one sentence, (2) describe what they want instead and phrase it as “How might we…?”, and (3) check that it is neither too broad nor too narrow and does not contain a solution.",
+    "A How Might We (HMW) question is a short, open question that starts with “How might we…?” and turns a problem into an opportunity a team can brainstorm on. “How” assumes a solution exists, “might” leaves room for many answers, and “we” makes it a team effort. To write one: (1) describe whose problem it is and when it happens in one sentence, (2) describe what they want instead and phrase it as “How might we help [who] [do what] when [situation]?”, and (3) check that it is neither too broad nor too narrow and does not contain a solution.",
   keywords: [
-    "how might we examples",
     "how might we questions",
+    "how might we template",
     "HMW statement",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-08",
   sections: [
     {
       id: "what",
@@ -32,6 +33,75 @@ export const howMightWeGuideEn: Guide = {
         {
           kind: "paragraph",
           text: "Each word does a job. “How” assumes there is an answer. “Might” says there could be many answers. “We” makes it a team effort. Looking at a problem tends to surface reasons it cannot be solved; asking a question switches the team into looking for answers.",
+        },
+        {
+          kind: "paragraph",
+          text: "“HMW question,” “HMW statement,” and “How Might We prompt” all mean the same thing. Design teams usually write them on sticky notes, one question per note.",
+        },
+      ],
+    },
+    {
+      id: "when",
+      heading: "When to use How Might We questions",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Use HMW questions in the gap between understanding a problem and generating ideas. In design thinking, that is the moment you move from define to ideate: you have observed users or collected complaints, and you want the whole team to brainstorm toward the same target.",
+        },
+        {
+          kind: "list",
+          items: [
+            "After user interviews or research: turn each insight or pain point into one or more HMW questions.",
+            "In a design sprint: on Monday, everyone writes HMW notes while listening to experts, then the team groups them and votes on the most useful ones.",
+            "At the start of a hackathon or class project: agree on one HMW question before anyone pitches a product.",
+            "When a meeting is stuck on complaints: reframe the complaint as an HMW question to shift the room from blame to ideas.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "HMW questions are less useful when the answer is already known and you only need to execute, or when you do not yet understand who has the problem. Do the research first.",
+        },
+      ],
+    },
+    {
+      id: "template",
+      heading: "How Might We template you can copy",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "A good HMW question names three things: who has the problem, the situation where it shows up, and what they want instead. Fill in the brackets and read the question aloud. If it sounds like a task you could hand to a team, it works.",
+        },
+        {
+          kind: "example",
+          label: "HMW templates",
+          items: [
+            {
+              label: "Basic",
+              text: "How might we help [who] [do what they want] when [situation]?",
+            },
+            {
+              label: "With an outcome",
+              text: "How might we [verb] for [who] so that [outcome they care about]?",
+            },
+            {
+              label: "From a research insight",
+              text: "[Who] needs a way to [need] because [insight]. → How might we [meet that need] for [who]?",
+            },
+          ],
+        },
+        {
+          kind: "example",
+          label: "Filled-in example",
+          items: [
+            {
+              label: "Insight",
+              text: "First-year students skip office hours because they think their questions are too basic",
+            },
+            {
+              label: "HMW question",
+              text: "How might we help first-year students ask “basic” questions without feeling judged?",
+            },
+          ],
         },
       ],
     },
@@ -74,7 +144,7 @@ export const howMightWeGuideEn: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Everyday problems turned into HMW questions. Each one invites several different ideas.",
+          text: "Everyday problems turned into HMW questions. Each one invites several different ideas. For 30 more, each rewritten from a weak version to a better one, see the How Might We statement examples guide linked below.",
         },
         {
           kind: "table",
@@ -231,6 +301,21 @@ export const howMightWeGuideEn: Guide = {
       answer:
         "Brainstorm answers to it: write ideas alone, then share and build on them. When you have enough ideas, dot vote and discuss to pick one.",
     },
+    {
+      question: "Is an HMW statement the same as a problem statement?",
+      answer:
+        "Not quite. A problem statement describes the problem (who struggles with what, and why). An HMW question takes that problem and asks it as an open question, so the team can start generating ideas. Write the problem statement first, then turn it into one or more HMW questions.",
+    },
+    {
+      question: "Where does “How Might We” come from?",
+      answer:
+        "Nielsen Norman Group traces the format to Procter & Gamble in the 1970s; the design firm IDEO adopted it and helped spread it. A 2012 Harvard Business Review article described it as a phrase used at Google, Facebook, and IDEO.",
+    },
+    {
+      question: "Can I use HMW questions on my own?",
+      answer:
+        "Yes. Write three versions of the question at different scopes, pick the one that gives you the most ideas in five minutes, and brainstorm on it. Working alone, it helps to set a timer so you do not stop at the first idea.",
+    },
   ],
   sources: [
     {
@@ -244,11 +329,13 @@ export const howMightWeGuideEn: Guide = {
       url: "https://hbr.org/2012/09/the-secret-phrase-top-innovato",
     },
   ],
+  howTo: { sectionId: "steps", totalTime: "PT15M" },
   related: [
+    "how-might-we-examples",
     "brainstorming",
     "idea-voting",
-    "hackathon-idea",
     "design-sprint",
-    "how-might-we-examples",
+    "lightning-decision-jam",
+    "hackathon-idea",
   ],
 };
