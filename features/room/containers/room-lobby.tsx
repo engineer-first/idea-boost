@@ -42,6 +42,7 @@ import { useRoomName } from "../logic/use-room-name";
 import { useRoomRecipe } from "../logic/use-room-recipe";
 import { useRoomState } from "../logic/use-room-state";
 import { useSkippedSteps } from "../logic/use-skipped-steps";
+import { useStartPhase } from "../logic/use-start-phase";
 import { useStepMinutes } from "../logic/use-step-minutes";
 import { RoomLobbyView } from "../templates/room-lobby-view";
 
@@ -149,6 +150,12 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
   });
+  const startPhase = useStartPhase({
+    startPhase: roomState.startPhase,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+  });
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
@@ -166,11 +173,17 @@ export function RoomLobby({
     () => changeBoardMode("free"),
     [changeBoardMode],
   );
+  const changeStartPhase = startPhase.change;
+  const chooseIdeasOnly = useCallback(
+    () => changeStartPhase(3),
+    [changeStartPhase],
+  );
   useRoomRecipe({
     roomId,
     ready:
       !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
     chooseFreeBoard,
+    chooseIdeasOnly,
     skippedSteps: skippedSteps.skippedSteps,
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: skippedSteps.replace,
@@ -278,6 +291,7 @@ export function RoomLobby({
     if (ideaMapSettings.applyMessage(message)) return;
     if (skippedSteps.applyMessage(message)) return;
     if (boardMode.applyMessage(message)) return;
+    if (startPhase.applyMessage(message)) return;
     if (boardFeatures.applyMessage(message)) return;
     if (noteStyle.applyMessage(message)) return;
     if (recipeConsult.applyMessage(message)) return;
@@ -349,6 +363,7 @@ export function RoomLobby({
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skippedSteps}
       boardMode={boardMode}
+      startPhase={startPhase}
       boardFeatures={boardFeatures}
       noteStyle={noteStyle}
       recipeConsult={{

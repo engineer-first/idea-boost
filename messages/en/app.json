@@ -92,7 +92,8 @@
         "tags": {
           "problem": "Chosen problem",
           "question": "Chosen question",
-          "idea": "Chosen idea"
+          "idea": "Chosen idea",
+          "theme": "Theme"
         },
         "how": {
           "write": "Everyone writes",
@@ -110,6 +111,10 @@
         }
       },
       "later": "You can change each step and its time while waiting to start.",
+      "ideasOnly": {
+        "name": "Ideas only",
+        "description": "Generate ideas for the theme, then choose with the map and votes"
+      },
       "freeBoard": {
         "name": "Free board",
         "description": "No set flow. Spread out with notes and a pen"
@@ -212,7 +217,7 @@
     "notice": "A 5-second notice appears. Click",
     "noticeAfter": "to stop it.",
     "next": "Next step",
-    "total": "3 phases · about {minutes} min",
+    "total": "{phases, plural, one {# phase} other {# phases}} · about {minutes} min",
     "phase1": "Frame the problem",
     "phase2": "Frame the question",
     "phase3": "Choose an idea",
@@ -226,7 +231,8 @@
     "boardModeFailed": "Couldn't change how to run the room. Please try again.",
     "boardMode": {
       "legend": "How to run",
-      "flow": "Follow the flow",
+      "flow": "From challenge to idea",
+      "ideas": "Ideas only",
       "free": "Free board",
       "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
     },
@@ -798,6 +804,7 @@
       "exampleIssue": "Challenge: We often forget things",
       "scamper": "SCAMPER is a method for expanding ideas from seven perspectives. Here, we use “Substitute” and “Eliminate” to broaden the question.",
       "decidedQuestion": "Selected question",
+      "theme": "Theme",
       "solutionA": "Solution A",
       "solutionB": "Solution B",
       "exampleQuestion": "How might we check what we need without relying on memory?",

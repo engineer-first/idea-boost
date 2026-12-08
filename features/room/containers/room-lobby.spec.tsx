@@ -679,6 +679,43 @@ describe("作るときに選んだ流れの見本", () => {
     ).toContainEqual(expect.objectContaining({ step: "1-2", minutes: 2 }));
   });
 
+  it("作るときにアイデアだけ出すを選んだら、作った本人の開始待ちでアイデアから始めるにする", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        boardFeatures: { pen: true },
+        startPhase: 1,
+      });
+    });
+    const sent = socket.sent.map((data) => JSON.parse(data));
+    expect(
+      sent.filter((message) => message.type === "room:start-phase"),
+    ).toEqual([expect.objectContaining({ startPhase: 3 })]);
+    expect(
+      sent.filter(
+        (message) =>
+          message.type === "room:skipped-steps" ||
+          message.type === "room:step-minutes" ||
+          message.type === "room:board-mode",
+      ),
+    ).toEqual([]);
+  });
+
   it("作るときにフリーボードを選んだら、作った本人の開始待ちでフリーボードに切り替える", () => {
     savePendingRoomRecipe(ROOM_ID, "free-board");
     const { socket } = renderStart({ open: false });
@@ -805,7 +842,9 @@ describe("開始待ちで進め方を選ぶ", () => {
   it("フリーボードを選ぶと送り、選んだ間は全体の流れのステップを出さない", () => {
     const socket = openWithBoardMode("flow");
     const free = screen.getByRole("radio", { name: "フリーボード" });
-    expect(screen.getByRole("radio", { name: "流れに沿って" })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    ).toBeChecked();
     fireEvent.click(free);
     expect(
       socket.sent
@@ -818,6 +857,87 @@ describe("開始待ちで進め方を選ぶ", () => {
     ).toBeNull();
     // フリーボードには次のステップがないので、進め方の説明（次へ・まって！）も出さない。
     expect(screen.queryByRole("list", { name: "進み方" })).toBeNull();
+  });
+
+  function openWithStartPhase(boardMode: "flow" | "free", startPhase?: 1 | 3) {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode,
+        boardFeatures: { pen: true },
+        noteStyle: "sticky",
+        ...(startPhase ? { startPhase } : {}),
+      });
+    });
+    const sentOf = (type: string) =>
+      socket.sent
+        .map((data) => JSON.parse(data))
+        .filter((message) => message.type === type);
+    return { socket, sentOf };
+  }
+
+  it("アイデアだけ出すを選ぶとアイデアから始めると送り、全体の流れはアイデアのフェーズだけになる", () => {
+    const { sentOf } = openWithStartPhase("flow", 1);
+    const ideas = screen.getByRole("radio", { name: "アイデアだけ出す" });
+    fireEvent.click(ideas);
+    expect(sentOf("room:start-phase")).toEqual([
+      expect.objectContaining({ startPhase: 3 }),
+    ]);
+    expect(sentOf("room:board-mode")).toEqual([]);
+    expect(ideas).toBeChecked();
+    expect(screen.getByText("1フェーズ・約31分")).toBeVisible();
+    expect(
+      screen.queryByRole("spinbutton", { name: /^1-1 / }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("spinbutton", { name: /^3-1 / }),
+    ).toBeInTheDocument();
+  });
+
+  it("アイデアから始める部屋は、アイデアだけ出すを選んだ状態で開き、課題からアイデアまでに戻すと課題からと送る", () => {
+    const { sentOf } = openWithStartPhase("flow", 3);
+    expect(
+      screen.getByRole("radio", { name: "アイデアだけ出す" }),
+    ).toBeChecked();
+    fireEvent.click(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    );
+    expect(sentOf("room:start-phase")).toEqual([
+      expect.objectContaining({ startPhase: 1 }),
+    ]);
+    expect(screen.getByText("3フェーズ・約80分")).toBeVisible();
+  });
+
+  it("フリーボードからアイデアだけ出すに変えると、流れに戻してアイデアから始めると送る", () => {
+    const { sentOf } = openWithStartPhase("free", 1);
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    expect(sentOf("room:board-mode")).toEqual([
+      expect.objectContaining({ boardMode: "flow" }),
+    ]);
+    expect(sentOf("room:start-phase")).toEqual([
+      expect.objectContaining({ startPhase: 3 }),
+    ]);
+  });
+
+  it("始めるフェーズを扱えないサーバーでは、アイデアだけ出すを選べない", () => {
+    openWithStartPhase("flow");
+    expect(
+      screen.getByRole("radio", { name: "アイデアだけ出す" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeEnabled();
   });
 
   it("フリーボードを選ぶと使う道具を選べ、ペンを外すと送る", () => {

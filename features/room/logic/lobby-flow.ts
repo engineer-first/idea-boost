@@ -123,39 +123,44 @@ const ENGLISH_STEPS: Record<string, { name: string; action: string }> = {
 };
 
 // 待機室で変えた時間をステップへ当て、フェーズの合計と全体を数え直す。
+// アイデアから始める部屋（startPhase 3）は、通らない課題・問いのフェーズを並べず、時間にも数えない。
 export function getLobbyFlowOverview(
   locale: AppLocale = "ja",
   stepMinutes: StepMinutesMap = {},
   skippedSteps: readonly string[] = [],
+  startPhase: PhaseNumber = 1,
 ): LobbyFlowOverview {
   const english = locale === "en";
   if (
     !english &&
     Object.keys(stepMinutes).length === 0 &&
-    skippedSteps.length === 0
+    skippedSteps.length === 0 &&
+    startPhase === 1
   )
     return LOBBY_FLOW_OVERVIEW;
-  const phases = LOBBY_FLOW_OVERVIEW.phases.map((phase) => {
-    const steps = phase.steps.map((step) => ({
-      ...step,
-      ...(english
-        ? (ENGLISH_STEPS[step.number] ?? {
-            name: step.name,
-            action: step.action,
-          })
-        : {}),
-      minutes: getPlannedStepMinutes(
-        { kind: "step", phase: step.phase, step: step.step } as RoomStepPhase,
-        stepMinutes,
-      ),
-      skipped: skippedSteps.includes(step.number),
-    }));
-    return {
-      ...phase,
-      title: english ? ENGLISH_PHASE_TITLES[phase.phase] : phase.title,
-      minutes: sumMinutes(steps),
-      steps,
-    };
-  });
+  const phases = LOBBY_FLOW_OVERVIEW.phases
+    .filter((phase) => phase.phase >= startPhase)
+    .map((phase) => {
+      const steps = phase.steps.map((step) => ({
+        ...step,
+        ...(english
+          ? (ENGLISH_STEPS[step.number] ?? {
+              name: step.name,
+              action: step.action,
+            })
+          : {}),
+        minutes: getPlannedStepMinutes(
+          { kind: "step", phase: step.phase, step: step.step } as RoomStepPhase,
+          stepMinutes,
+        ),
+        skipped: skippedSteps.includes(step.number),
+      }));
+      return {
+        ...phase,
+        title: english ? ENGLISH_PHASE_TITLES[phase.phase] : phase.title,
+        minutes: sumMinutes(steps),
+        steps,
+      };
+    });
   return { totalMinutes: sumMinutes(phases), phases };
 }

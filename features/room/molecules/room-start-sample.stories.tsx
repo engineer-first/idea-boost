@@ -43,6 +43,9 @@ export const Default: Story = {};
 // 投票だけで決める：整理と 2軸評価の言葉が消える。
 export const VoteOnly: Story = { parameters: { choice: "quick" } };
 
+// アイデアだけ出す：テーマの下に選ばれたアイデアだけを置く。
+export const IdeasOnly: Story = { parameters: { choice: "ideas-only" } };
+
 // フリーボード：決まった形がないので付箋を散らす。
 export const FreeBoard: Story = { parameters: { choice: "free-board" } };
 

@@ -1,5 +1,9 @@
 import { ArrowRight } from "lucide-react";
-import { listFlowSteps, PHASE_NUMBERS } from "@/contracts/room-flow";
+import {
+  listFlowPhases,
+  listFlowSteps,
+  type PhaseNumber,
+} from "@/contracts/room-flow";
 import { cn } from "@/lib/utils";
 import styles from "./flow-step-track.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
@@ -7,6 +11,8 @@ import { STEP_KIND_ICONS } from "./step-kind-icons";
 export type FlowStepTrackProps = {
   // 開始待ちで外すステップ（"1-3" の形）。外したステップは並びに出さない。
   skippedSteps: readonly string[];
+  // 始めるフェーズ。アイデアから始める流れ（3）は、課題・問いのフェーズを並べない。
+  startPhase?: PhaseNumber;
   // フェーズの短い名前（課題・問い・アイデア）。渡せばアイコンの列の上に出す。
   phaseNames?: Record<1 | 2 | 3, string>;
   // row は 1 行に矢印でつなぐ（収まらない幅ではフェーズごとの行に切り替える）。
@@ -20,12 +26,13 @@ export type FlowStepTrackProps = {
 // 読み上げは呼び出し側の文言で伝えるので、絵そのものは読ませない。
 export function FlowStepTrack({
   skippedSteps,
+  startPhase = 1,
   phaseNames,
   layout = "row",
   className,
   "data-testid": testId,
 }: FlowStepTrackProps) {
-  const steps = listFlowSteps(skippedSteps);
+  const steps = listFlowSteps(skippedSteps, startPhase);
   return (
     <div
       aria-hidden
@@ -33,9 +40,9 @@ export function FlowStepTrack({
       data-testid={testId}
     >
       <div className={styles.track} data-layout={layout}>
-        {PHASE_NUMBERS.map((phase) => (
+        {listFlowPhases(startPhase).map((phase) => (
           <div key={phase} className={styles.phaseGroup}>
-            {phase > 1 && layout === "row" && (
+            {phase > startPhase && layout === "row" && (
               <ArrowRight className={styles.arrow} />
             )}
             <div className={styles.phase}>

@@ -140,8 +140,22 @@ export const SkippableStepsNarrow: Story = {
 
 // 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
 export const BoardModeFlow: Story = {
-  name: "進め方：流れに沿って",
-  args: { boardMode: "flow", onBoardModeChange: () => {} },
+  name: "進め方：課題からアイデアまで",
+  args: {
+    boardMode: "flow",
+    onBoardModeChange: () => {},
+    onStartPhaseChange: () => {},
+  },
+};
+// アイデアだけ出すを選ぶと、全体の流れにアイデアのフェーズだけを並べ、AI への相談は出さない。
+export const BoardModeIdeasOnly: Story = {
+  name: "進め方：アイデアだけ出す",
+  args: {
+    boardMode: "flow",
+    startPhase: 3,
+    onBoardModeChange: () => {},
+    onStartPhaseChange: () => {},
+  },
 };
 // フリーボードを選ぶと、全体の流れの代わりに短い説明だけを出す。
 export const BoardModeFree: Story = {

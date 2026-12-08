@@ -23,7 +23,11 @@ import {
   withoutVotesInDecisionDiagram,
 } from "../logic/step-guide-copy";
 import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
-import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
+import {
+  isSkippedStep,
+  useBoardSkippedSteps,
+  useBoardStartPhase,
+} from "./skipped-steps-context";
 
 // 記号の文字でなく、ボードと同じシールの絵を添えて種類を示す。
 function StickerLabel({
@@ -99,6 +103,7 @@ export function StepGuideIllustration({
   const locale = useLocale();
   const t = useTranslations("app.stepGuide");
   const customIdeaMapAxes = useCustomIdeaMapAxes();
+  const startPhase = useBoardStartPhase();
   // 開始待ちで、このフェーズの投票を外したか。決め方の図で票に触れない。
   const votingSkipped = isSkippedStep(
     useBoardSkippedSteps(),
@@ -344,7 +349,10 @@ export function StepGuideIllustration({
     case "solution-purpose":
       content = (
         <Flow>
-          <Note blue>{copy.decidedQuestion}</Note>
+          {/* アイデアから始めた部屋には決めた問いが無いので、テーマから考える。 */}
+          <Note blue>
+            {startPhase === 3 ? copy.theme : copy.decidedQuestion}
+          </Note>
           <Arrow />
           <div className="grid grid-cols-2 gap-3">
             <Note>{copy.solutionA}</Note>

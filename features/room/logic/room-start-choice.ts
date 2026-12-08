@@ -3,6 +3,7 @@
 import { createContext, useContext, useState } from "react";
 import {
   ROOM_START_FREE_BOARD,
+  ROOM_START_IDEAS_ONLY,
   type RoomStartChoice,
 } from "@/contracts/room-recipes";
 
@@ -13,6 +14,7 @@ export const ROOM_START_DEFAULT = "thorough" satisfies RoomStartChoice;
 // 残りの見本（balanced・express）は開始待ちの「AI に相談」だけで使う。
 export const ROOM_START_PRESETS = [
   ROOM_START_DEFAULT,
+  ROOM_START_IDEAS_ONLY,
   "quick",
   ROOM_START_FREE_BOARD,
 ] as const satisfies readonly RoomStartChoice[];

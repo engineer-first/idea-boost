@@ -124,7 +124,7 @@ const STEP_HINTS_JA: StepHints = {
   },
   3: {
     1: [
-      "問いへのアイデアを、1枚に1つずつ書こう。",
+      "思いついたアイデアを、1枚に1つずつ書こう。",
       "実現できるかは後で考えて、広げよう。",
       "身近な工夫を組み合わせてみよう。",
       "質より数、まずはたくさん出そう。",
@@ -217,7 +217,7 @@ const STEP_HINTS_EN: StepHints = {
   },
   3: {
     1: [
-      "Write ideas for the question, one per note.",
+      "Write your ideas, one per note.",
       "Think about feasibility later. Go wide for now.",
       "Try combining everyday tricks you already know.",
       "Quantity over quality. Get lots of ideas out first.",

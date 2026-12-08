@@ -3,9 +3,16 @@
 import { Stamp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { listFlowSteps, type PhaseNumber } from "@/contracts/room-flow";
-import { getRoomRecipe, ROOM_START_FREE_BOARD } from "@/contracts/room-recipes";
+import {
+  getRoomRecipe,
+  ROOM_START_FREE_BOARD,
+  ROOM_START_IDEAS_ONLY,
+} from "@/contracts/room-recipes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { useRoomStartChoice } from "../logic/room-start-choice";
+import {
+  ROOM_START_DEFAULT,
+  useRoomStartChoice,
+} from "../logic/room-start-choice";
 import styles from "./room-start-sample.module.css";
 
 const OUTCOMES = [
@@ -50,9 +57,16 @@ export function RoomStartSample() {
       </div>
     );
 
+  // アイデアだけ出すは、課題・問いを決めず、テーマに対するアイデアだけを出して選ぶ。
+  const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
+  const recipe = getRoomRecipe(ideasOnly ? ROOM_START_DEFAULT : choice);
+  // 決まった課題・問いの代わりに、ルームのテーマを上に置く（問いの例文をテーマの例に使う）。
+  const outcomes = ideasOnly
+    ? OUTCOMES.filter(({ phase }) => phase !== 1)
+    : OUTCOMES;
   const kinds = (phase: PhaseNumber) =>
     new Set(
-      listFlowSteps(getRoomRecipe(choice).skippedSteps)
+      listFlowSteps(recipe.skippedSteps)
         .filter((step) => step.phase === phase)
         .map((step) => step.kind),
     );
@@ -71,10 +85,14 @@ export function RoomStartSample() {
   return (
     <div className={styles.board} role="img" aria-label={t("aria")}>
       <ol className={styles.steps}>
-        {OUTCOMES.map(({ phase, key, color }) => (
+        {outcomes.map(({ phase, key, color }) => (
           <li key={key} className={styles.step}>
             <span className={styles.note} style={noteStyle(color)}>
-              <span className={styles.tag}>{t(`tags.${key}`)}</span>
+              <span className={styles.tag}>
+                {ideasOnly && key === "question"
+                  ? t("tags.theme")
+                  : t(`tags.${key}`)}
+              </span>
               <span>
                 {t(key)}
                 {key === "idea" && (
@@ -84,7 +102,9 @@ export function RoomStartSample() {
                   </span>
                 )}
               </span>
-              <span className={styles.noteHow}>{howOf(phase)}</span>
+              {!(ideasOnly && key === "question") && (
+                <span className={styles.noteHow}>{howOf(phase)}</span>
+              )}
             </span>
           </li>
         ))}

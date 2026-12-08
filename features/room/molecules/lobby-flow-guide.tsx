@@ -20,6 +20,7 @@ import {
   SkippableStepKeySchema,
   type SkippedSteps,
 } from "@/contracts/skipped-steps";
+import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
@@ -40,7 +41,9 @@ import { STEP_KIND_ICONS } from "./step-kind-icons";
 // やることの説明は並べない。文字が詰まって圧迫感が出るため（2026-12-03 オーナーの指摘）。
 
 const PHASE_MARKERS = { 1: "①", 2: "②", 3: "③" } as const;
-const BOARD_MODES: readonly BoardMode[] = ["flow", "free"];
+// 進め方の選択肢。アイデアだけ出すは、流れに沿ったままアイデアのフェーズから始める。
+const START_CHOICES = ["flow", "ideas", "free"] as const;
+type StartChoice = (typeof START_CHOICES)[number];
 
 export type LobbyFlowGuideProps = {
   className?: string;
@@ -58,10 +61,15 @@ export type LobbyFlowGuideProps = {
   skipDisabled?: boolean;
   // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
   consult?: ReactNode;
-  // 進め方（流れに沿って／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
+  // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
   boardMode?: BoardMode;
   onBoardModeChange?: (boardMode: BoardMode) => void;
   boardModeDisabled?: boolean;
+  // 始めるフェーズ。アイデアから始める（3）ときは、全体の流れにアイデアのフェーズだけを並べる。
+  // 変える操作が無い（旧サーバー）ときは、アイデアだけ出すを選べない。
+  startPhase?: StartPhase;
+  onStartPhaseChange?: (startPhase: StartPhase) => void;
+  startPhaseDisabled?: boolean;
   // フリーボードで使う機能（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
   boardFeatures?: BoardFeatures;
   onBoardFeaturesChange?: (features: BoardFeatures) => void;
@@ -156,6 +164,9 @@ export function LobbyFlowGuide({
   boardMode = "flow",
   onBoardModeChange,
   boardModeDisabled = false,
+  startPhase = DEFAULT_START_PHASE,
+  onStartPhaseChange,
+  startPhaseDisabled = false,
   boardFeatures = DEFAULT_BOARD_FEATURES,
   onBoardFeaturesChange,
   boardFeaturesDisabled = false,
@@ -179,7 +190,20 @@ export function LobbyFlowGuide({
     locale === "en" ? "en" : "ja",
     stepMinutes,
     skippedSteps,
+    startPhase,
   );
+  const startChoice: StartChoice =
+    boardMode === "free" ? "free" : startPhase === 3 ? "ideas" : "flow";
+  // 進め方と始めるフェーズは別の設定なので、選んだ形になるよう違うほうだけを送る。
+  const chooseStart = (choice: StartChoice) => {
+    if (choice === "free") {
+      onBoardModeChange?.("free");
+      return;
+    }
+    if (boardMode !== "flow") onBoardModeChange?.("flow");
+    const nextStartPhase: StartPhase = choice === "ideas" ? 3 : 1;
+    if (startPhase !== nextStartPhase) onStartPhaseChange?.(nextStartPhase);
+  };
   // 押すボタンの名前を読み上げで区切る引用符。英語表示に日本語のかぎ括弧を混ぜない。
   const [quoteOpen, quoteClose] = locale === "en" ? ["“", "”"] : ["「", "」"];
   // 2軸の名前を変えたときは、ステップ名も同じ軸で示す。
@@ -245,17 +269,22 @@ export function LobbyFlowGuide({
         {onBoardModeChange && (
           <fieldset className={styles.boardMode}>
             <legend className="sr-only">{t("boardMode.legend")}</legend>
-            {BOARD_MODES.map((mode) => (
-              <label key={mode} className={styles.boardModeOption}>
+            {START_CHOICES.map((choice) => (
+              <label key={choice} className={styles.boardModeOption}>
                 <input
                   type="radio"
                   name={boardModeName}
-                  value={mode}
-                  checked={boardMode === mode}
-                  disabled={boardModeDisabled}
-                  onChange={() => onBoardModeChange(mode)}
+                  value={choice}
+                  checked={startChoice === choice}
+                  disabled={
+                    boardModeDisabled ||
+                    (choice !== "free" &&
+                      startPhase !== (choice === "ideas" ? 3 : 1) &&
+                      (!onStartPhaseChange || startPhaseDisabled))
+                  }
+                  onChange={() => chooseStart(choice)}
                 />
-                {t(`boardMode.${mode}`)}
+                {t(`boardMode.${choice}`)}
               </label>
             ))}
           </fieldset>
@@ -309,18 +338,23 @@ export function LobbyFlowGuide({
           </>
         ) : (
           <>
-            {consult}
+            {/* AI に相談する見本はどれも 3 フェーズの流れなので、アイデアだけ出す間は出さない。 */}
+            {startPhase !== 3 && consult}
             <div className={styles.flowHeading}>
               <h2 id={flowTitleId} className={styles.title}>
                 {t("flowTitle")}
               </h2>
               <span className={styles.total}>
-                {translate("total", { minutes: overview.totalMinutes })}
+                {translate("total", {
+                  phases: overview.phases.length,
+                  minutes: overview.totalMinutes,
+                })}
               </span>
             </div>
             {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
             <FlowStepTrack
               skippedSteps={skippedSteps ?? []}
+              startPhase={startPhase}
               phaseNames={{
                 1: recipeText("phases.1"),
                 2: recipeText("phases.2"),

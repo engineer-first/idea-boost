@@ -54,6 +54,7 @@ describe("ルームを作るときの流れ", () => {
     const radios = screen.getAllByRole("radio");
     expect(radios.map((radio) => radio.getAttribute("value"))).toEqual([
       "thorough",
+      "ideas-only",
       "quick",
       "free-board",
     ]);
@@ -88,6 +89,17 @@ describe("ルームを作るときの流れ", () => {
     expect(onSubmit).toHaveBeenLastCalledWith("thorough");
   });
 
+  it("アイデアだけ出すは、アイデアのフェーズの時間を出し、選ぶとその流れで作る", () => {
+    const onSubmit = vi.fn();
+    renderHome(onSubmit);
+    fireEvent.click(customize());
+    const ideas = screen.getByRole("radio", { name: /アイデアだけ出す/ });
+    expect(ideas).toHaveAccessibleName(expect.stringContaining("31分"));
+    fireEvent.click(ideas);
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith("ideas-only");
+  });
+
   it("フリーボードを選ぶと、流れを決めずに作る", () => {
     const onSubmit = vi.fn();
     renderHome(onSubmit);
@@ -110,6 +122,10 @@ describe("ルームを作るときの流れ", () => {
     fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
     expect(sample()).not.toHaveTextContent("整理して");
     expect(sample()).not.toHaveTextContent("2軸で比べて");
+    fireEvent.click(screen.getByRole("radio", { name: /アイデアだけ出す/ }));
+    expect(within(sample()).queryByText("決まった課題")).toBeNull();
+    expect(within(sample()).queryByText("決まった問い")).toBeNull();
+    expect(within(sample()).getByText("選ばれたアイデア")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
     expect(within(sample()).queryByText("決まった課題")).toBeNull();
     expect(sample()).toHaveTextContent("流れを決めず");
