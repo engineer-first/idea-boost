@@ -2065,7 +2065,8 @@
       "failed": "Couldn't change the tools.",
       "copyText": "Copy notes as text",
       "copied": "Copied",
-      "copyFailed": "Couldn't copy"
+      "copyFailed": "Couldn't copy",
+      "branch": "Branches"
     },
     "selection": {
       "label": "Selected notes",
@@ -2084,6 +2085,18 @@
       "menu": "What's next",
       "vote": "Vote and decide",
       "voteHint": "Put stickers on notes and pick one idea"
+    },
+    "branch": {
+      "grow": "Add a branch",
+      "growLabel": "Write on the new branch",
+      "growPlaceholder": "Type, then Enter",
+      "growSubmit": "Add",
+      "connect": "Connect with a branch (left note is the parent)",
+      "disconnect": "Remove the branch",
+      "arrange": "Tidy the branches",
+      "collapse": "Collapse the branches",
+      "expand": "Expand the collapsed branches ({count, plural, one {# note} other {# notes}})",
+      "growFailed": "Couldn't add the branch. The parent note may be gone, or the board is full. What you wrote: {content}"
     }
   },
   "outcomeMap": {

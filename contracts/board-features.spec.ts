@@ -26,4 +26,12 @@ describe("フリーボードで使う機能", () => {
       BoardFeaturesSchema.safeParse({ pen: true, chat: true }).success,
     ).toBe(false);
   });
+
+  it("枝の道具は、既定で使い、切ったときだけ切れる", () => {
+    expect(isBoardFeatureOn(undefined, "branch")).toBe(true);
+    expect(isBoardFeatureOn({ pen: true }, "branch")).toBe(true);
+    expect(isBoardFeatureOn({ pen: true, branch: false }, "branch")).toBe(
+      false,
+    );
+  });
 });

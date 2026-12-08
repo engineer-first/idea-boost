@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 // 共通のまま害がない）。畳み込みの実体は room-reducer.ts の純関数群。
 // 入退出 toast（memberJoined / memberLeft）もここで出す — 両画面で同一の方針。
 import { useCallback, useRef, useState } from "react";
+import type { BoardBranch } from "@/contracts/board-branch";
 import {
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
@@ -32,6 +33,7 @@ import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyAuthorNamesServerMessage,
+  applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
@@ -88,6 +90,7 @@ export type UseRoomStateResult = {
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
   strokes: BoardStroke[];
+  branches: BoardBranch[];
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
@@ -135,6 +138,7 @@ export function useRoomState(options: {
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
+  const [branches, setBranches] = useState<BoardBranch[]>([]);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
@@ -225,6 +229,7 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
+      setBranches((current) => applyBoardBranchServerMessage(current, message));
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
@@ -272,6 +277,7 @@ export function useRoomState(options: {
     boardMode,
     startPhase,
     strokes,
+    branches,
     boardFeatures,
     noteStyle,
     advanceNotice,

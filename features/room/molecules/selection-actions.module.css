@@ -1,6 +1,14 @@
-.bar {
+/* 操作の列と、その下に開く枝の先に書く欄。 */
+.stack {
   pointer-events: auto;
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+.bar {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -51,6 +59,66 @@
 @media (pointer: coarse) {
   .option {
     width: 44px;
+    height: 44px;
+  }
+}
+/* 付箋の上に出しているときは、書く欄を列の上に開く（押した列が指の下から動かない）。 */
+.stack[data-placement="above"] {
+  flex-direction: column-reverse;
+}
+/* 枝の先に書く欄。操作の列とは別の小さなパネルで、列のすぐ下（上に出ているときは上）に開く。 */
+.grow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 3px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-xl);
+  background: var(--ib-color-surface);
+  box-shadow: var(--elevation-tool);
+}
+.growInput {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding-inline: 10px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-md);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 16px;
+}
+.growInput:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 1px;
+}
+.growSubmit {
+  height: 40px;
+  padding-inline: 14px;
+  border: 1px solid var(--ib-color-primary);
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* 押せない間は面を外して破線の枠にする（DESIGN.md のボタン）。 */
+.growSubmit:disabled {
+  border: 1px dashed var(--ib-color-line-strong);
+  background: transparent;
+  color: var(--ib-color-muted);
+  cursor: default;
+}
+.growSubmit:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .growInput,
+  .growSubmit {
     height: 44px;
   }
 }

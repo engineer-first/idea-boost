@@ -114,6 +114,27 @@ describe("フリーボードの機能のオン・オフ", () => {
     ).toEqual({ pen: false });
   });
 
+  it("枝は既定で使い、切ると入り直しても切れたまま。枝を知らない古い画面が変えても残る", async () => {
+    const { roomId, owner, a, b, snapshot } = await setup();
+    expect(
+      (snapshot as { boardFeatures: Record<string, boolean> }).boardFeatures,
+    ).not.toHaveProperty("branch");
+    setFeatures(b, { pen: true, branch: false });
+    for (const socket of [a, b])
+      expect(
+        await replyOf(socket, "room:board-features-changed"),
+      ).toMatchObject({ features: { pen: true, branch: false } });
+    setFeatures(a, { pen: false });
+    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
+      features: { pen: false, branch: false },
+    });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      boardFeatures: { pen: false, branch: false },
+    });
+  });
+
   it("始まった後のフリーボードでもその場で切り替えられ、切ったペンでは描けない", async () => {
     const { a, b } = await setup();
     await startFree(a, b);

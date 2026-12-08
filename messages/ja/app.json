@@ -1831,7 +1831,8 @@
       "failed": "使う道具を変えられませんでした。",
       "copyText": "付箋を文字でコピー",
       "copied": "コピーしました",
-      "copyFailed": "コピーできませんでした"
+      "copyFailed": "コピーできませんでした",
+      "branch": "枝"
     },
     "selection": {
       "label": "選んだ付箋",
@@ -1850,6 +1851,18 @@
       "menu": "次にすること",
       "vote": "投票して決める",
       "voteHint": "シールを貼って、1つに決める"
+    },
+    "branch": {
+      "grow": "枝を伸ばす",
+      "growLabel": "枝の先に書く",
+      "growPlaceholder": "書いて Enter",
+      "growSubmit": "足す",
+      "connect": "枝でつなぐ（左の付箋が親）",
+      "disconnect": "枝を外す",
+      "arrange": "枝を並べ直す",
+      "collapse": "枝をたたむ",
+      "expand": "たたんだ枝を広げる（{count} 枚）",
+      "growFailed": "枝を伸ばせませんでした。親の付箋が消えたか、板がいっぱいです。書いた文：{content}"
     }
   },
   "outcomeMap": {

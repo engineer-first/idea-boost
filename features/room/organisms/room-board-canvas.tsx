@@ -25,6 +25,7 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
+import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type {
   BoardStroke,
@@ -53,6 +54,7 @@ import {
   keyboardVoteStickerPosition,
 } from "@/features/dot-vote";
 import {
+  bubbleNoteSize,
   type DecideHintKind,
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
@@ -85,6 +87,12 @@ import {
   arrangeNotes,
   selectionActionsAnchor,
 } from "../logic/free-board-arrange";
+import {
+  arrangeBranch,
+  type BranchToolAction,
+  branchActionsFor,
+  hiddenByCollapse,
+} from "../logic/free-board-branches";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { formatFreeBoardText } from "../logic/free-board-text";
 import {
@@ -118,6 +126,10 @@ import {
 } from "../logic/use-free-board-hold";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
+import {
+  BoardBranchLines,
+  BoardBranchToggles,
+} from "../molecules/board-branches";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
@@ -141,6 +153,8 @@ import styles from "./room-board-canvas.module.css";
 
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 const NO_STROKES: readonly BoardStroke[] = [];
+const NO_BRANCHES: readonly BoardBranch[] = [];
+const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -321,6 +335,13 @@ export type RoomBoardCanvasProps = {
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
+  // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
+  branches?: readonly BoardBranch[];
+  onGrowBranch?: (parentId: string, content: string) => boolean;
+  onConnectBranch?: (parentId: string, childId: string) => void;
+  onDisconnectBranch?: (childId: string) => void;
+  // 枝の道具を使った回数を数える（たたむ・広げる・並べ直すは送り先が無いので、ここで知らせる）。
+  onBranchToolUsed?: (action: BranchToolAction) => void;
   // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
   boardFeatures?: BoardFeatureControls;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
@@ -446,6 +467,11 @@ export function RoomBoardCanvas({
   strokes = NO_STROKES,
   onAddStroke,
   onDeleteStroke,
+  branches = NO_BRANCHES,
+  onGrowBranch,
+  onConnectBranch,
+  onDisconnectBranch,
+  onBranchToolUsed,
   boardFeatures,
   noteStyle = "sticky",
   onDuplicateNotes,
@@ -505,6 +531,39 @@ export function RoomBoardCanvas({
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
   const penActive = penAvailable && interactionTool === "pen";
+  // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
+  const branchAvailable =
+    phase.kind === "free" &&
+    onGrowBranch !== undefined &&
+    isBoardFeatureOn(boardFeatures?.features, "branch");
+  const [collapsedBranches, setCollapsedBranches] =
+    useState<ReadonlySet<string>>(NO_HIDDEN_NOTES);
+  const hiddenNoteIds = branchAvailable
+    ? hiddenByCollapse(branches, collapsedBranches)
+    : NO_HIDDEN_NOTES;
+  const toggleBranchCollapse = (noteId: string, counted = true) => {
+    const collapsing = !collapsedBranches.has(noteId);
+    // 隠れる付箋を選んだままにしない（見えないまま動かしたり数えたりしない）。
+    if (collapsing) {
+      const hiding = new Set(descendantsOf(branches, noteId));
+      if (selectionIds.some((id) => hiding.has(id))) onSelect(null);
+    }
+    setCollapsedBranches((current) => {
+      const next = new Set(current);
+      if (next.has(noteId)) next.delete(noteId);
+      else next.add(noteId);
+      return next;
+    });
+    if (counted) onBranchToolUsed?.(collapsing ? "collapse" : "expand");
+  };
+  // 子がいなくなった付箋は、たたんだ印を外す（あとで子をつないだときにいきなり隠さない）。
+  useEffect(() => {
+    setCollapsedBranches((current) => {
+      const parents = new Set(branches.map((branch) => branch.parentId));
+      const next = new Set([...current].filter((id) => parents.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [branches]);
   // フリーボードで書いた付箋は、書いた本人の画面でだけ、書く欄のすぐ上にいったん置く（置き場所を選ぶ）。
   // 掴んで板に置けばその場所へ動かし、触らなければ約 3 秒でアプリが決めた場所へ入る様子を見せる。
   // ペンに持ち替えたら、待たずに板へ入れる。
@@ -671,7 +730,10 @@ export function RoomBoardCanvas({
     selectedNoteIds ?? (selectedNoteId ? [selectedNoteId] : []);
   const isMultiSelected = selectionIds.length > 1;
   const selectedSharedNotes = notes.filter(
-    (note) => selectionIds.includes(note.id) && note.visibility === "shared",
+    (note) =>
+      selectionIds.includes(note.id) &&
+      note.visibility === "shared" &&
+      !hiddenNoteIds.has(note.id),
   );
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
@@ -691,9 +753,25 @@ export function RoomBoardCanvas({
     remoteCursorStore,
     remoteCursors,
   );
-  const orderedNotes = [...notes].sort(
-    (left, right) => Number(right.excluded) - Number(left.excluded),
-  );
+  const orderedNotes = notes
+    .filter((note) => !hiddenNoteIds.has(note.id))
+    .sort((left, right) => Number(right.excluded) - Number(left.excluded));
+  // 枝の線とたたむボタンを付ける、盤面に描いている付箋の大きさ（ふきだし型は本文で幅が変わる）。
+  const branchNotes = branchAvailable
+    ? orderedNotes
+        .filter((note) => note.visibility === "shared")
+        .map((note) => ({
+          id: note.id,
+          x: note.x,
+          y: note.y,
+          ...(noteStyle === "bubble"
+            ? bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
+            : {
+                width: NOTE_WIDTH,
+                height: getNoteHeight(note.content, note.fontSize),
+              }),
+        }))
+    : [];
   const maxNoteStackOrder = notes.reduce(
     (max, note) => Math.max(max, note.stackOrder),
     0,
@@ -1668,6 +1746,7 @@ export function RoomBoardCanvas({
                       />
                       <SelectionActions
                         count={selectedSharedNotes.length}
+                        placement={anchor.placement}
                         disabled={isDisconnected}
                         addMode={phoneAddModeOn}
                         onToggleAddMode={
@@ -1679,6 +1758,68 @@ export function RoomBoardCanvas({
                           onDuplicateNotes(
                             selectedSharedNotes.map((note) => note.id),
                           )
+                        }
+                        branch={
+                          branchAvailable
+                            ? {
+                                actions: branchActionsFor(
+                                  selectedSharedNotes,
+                                  branches,
+                                ),
+                                onGrow: (content) => {
+                                  const parentId = selectedSharedNotes[0]?.id;
+                                  if (!parentId || !onGrowBranch) return false;
+                                  // 畳んだ枝に足したら、足した付箋が見えるように広げる。
+                                  if (collapsedBranches.has(parentId))
+                                    toggleBranchCollapse(parentId, false);
+                                  const sent = onGrowBranch(parentId, content);
+                                  if (sent) onBranchToolUsed?.("grow");
+                                  return sent;
+                                },
+                                onConnect: () => {
+                                  const connect = branchActionsFor(
+                                    selectedSharedNotes,
+                                    branches,
+                                  ).connect;
+                                  if (!connect) return;
+                                  onConnectBranch?.(
+                                    connect.parentId,
+                                    connect.childId,
+                                  );
+                                  onBranchToolUsed?.("connect");
+                                },
+                                onDisconnect: () => {
+                                  const childId = selectedSharedNotes[0]?.id;
+                                  if (!childId) return;
+                                  onDisconnectBranch?.(childId);
+                                  onBranchToolUsed?.("disconnect");
+                                },
+                                onArrange: () => {
+                                  const rootId = selectedSharedNotes[0]?.id;
+                                  if (!rootId) return;
+                                  const shared = notes.filter(
+                                    (note) => note.visibility === "shared",
+                                  );
+                                  // すでにその位置にある付箋は送らない。
+                                  onPlaceNotes(
+                                    arrangeBranch(
+                                      rootId,
+                                      shared,
+                                      branches,
+                                    ).filter(
+                                      (next) =>
+                                        !shared.some(
+                                          (note) =>
+                                            note.id === next.id &&
+                                            note.x === next.x &&
+                                            note.y === next.y,
+                                        ),
+                                    ),
+                                  );
+                                  onBranchToolUsed?.("arrange");
+                                },
+                              }
+                            : undefined
                         }
                         onArrange={(arrangement) =>
                           // すでにその位置にある付箋は送らない。
@@ -1784,9 +1925,20 @@ export function RoomBoardCanvas({
                 );
               })}
 
+              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
+                <BoardBranchLines notes={branchNotes} branches={branches} />
+              ) : null}
               {!isIdeaValueFeasibilityMapVisible
                 ? orderedNotes.map(renderPositionedNote)
                 : null}
+              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
+                <BoardBranchToggles
+                  notes={branchNotes}
+                  branches={branches}
+                  collapsed={collapsedBranches}
+                  onToggle={toggleBranchCollapse}
+                />
+              ) : null}
               {isResultStep(phase) &&
               notes.filter((note) => !note.excluded).length === 0 ? (
                 <div

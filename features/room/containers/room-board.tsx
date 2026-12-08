@@ -33,10 +33,12 @@ import {
   useNoteGroups,
   useRoomNotes,
 } from "@/features/notes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { notify } from "@/lib/notify";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
+import type { BranchToolAction } from "../logic/free-board-branches";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { Member } from "../logic/room-reducer";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
@@ -138,6 +140,7 @@ export function RoomBoard({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  const branchMessages = useTranslations("app.freeBoard.branch");
   const completionNavigationStarted = useRef(false);
   // 自分が「まって！」で止めた工程。準備ができたら自分で押すよう、次へを光らせる。
   const [heldPhaseRevision, setHeldPhaseRevision] = useState<number | null>(
@@ -504,6 +507,22 @@ export function RoomBoard({
     const receivedAt = Date.now();
     drafts.applyMessage(message);
     if (candidates.applyMessage(message)) return;
+    if (message.type === "note:inserted" && message.operationId !== undefined)
+      pendingGrowsRef.current.delete(message.operationId);
+    if (
+      message.type === "error" &&
+      message.operationId !== undefined &&
+      pendingGrowsRef.current.has(message.operationId)
+    ) {
+      const content = pendingGrowsRef.current.get(message.operationId) ?? "";
+      pendingGrowsRef.current.delete(message.operationId);
+      notify.error(
+        branchMessages("growFailed", {
+          content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
+        }),
+      );
+      return;
+    }
     if (message.type === "error") {
       notes.applyMessage(message);
       if (message.operationId !== undefined) {
@@ -627,6 +646,32 @@ export function RoomBoard({
     (strokeId: string) => send({ type: "stroke:delete", strokeId }),
     [send],
   );
+
+  // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
+  // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
+  const pendingGrowsRef = useRef(new Map<string, string>());
+  const handleGrowBranch = useCallback(
+    (parentId: string, content: string) => {
+      const operationId = crypto.randomUUID();
+      const sent =
+        send({ type: "branch:grow", parentId, content, operationId }) !== false;
+      if (sent) pendingGrowsRef.current.set(operationId, content);
+      return sent;
+    },
+    [send],
+  );
+  const handleConnectBranch = useCallback(
+    (parentId: string, childId: string) =>
+      send({ type: "branch:connect", parentId, childId }),
+    [send],
+  );
+  const handleDisconnectBranch = useCallback(
+    (childId: string) => send({ type: "branch:disconnect", childId }),
+    [send],
+  );
+  const handleBranchToolUsed = useCallback((action: BranchToolAction) => {
+    void captureAnalyticsEvent("branch_tool_used", { action });
+  }, []);
 
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
   const handleDuplicateNotes = useCallback(
@@ -1140,6 +1185,11 @@ export function RoomBoard({
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}
+        branches={roomState.branches}
+        onGrowBranch={handleGrowBranch}
+        onConnectBranch={handleConnectBranch}
+        onDisconnectBranch={handleDisconnectBranch}
+        onBranchToolUsed={handleBranchToolUsed}
         onDuplicateNotes={handleDuplicateNotes}
         onPlaceNotes={handlePlaceNotes}
         onFreeBoardHoldChange={setFreeBoardHold}

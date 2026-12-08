@@ -58,6 +58,12 @@
 | `outcome_map_branch_opened` | 「ほかに出た…」の枝を開いた                   | `level`：`issue`・`hmw`・`idea` |
 | `outcome_map_copied`        | 「Markdown でコピー」でコピーできた           | `format`：`markdown`            |
 
+フリーボードの枝の道具が使われているかを見るイベント：
+
+| イベント           | いつ                                                         | 値                                                                         |
+| ------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `branch_tool_used` | 枝を伸ばした・つないだ・外した・並べ直した・たたんだ・広げた | `action`：`grow`・`connect`・`disconnect`・`arrange`・`collapse`・`expand` |
+
 戻ってきた印の `checkin=1` は、読んだらすぐアドレスから外す（画面閲覧のパスにはもともとクエリを送らない）。
 
 Do Not Track を有効にしているブラウザからは送らない。匿名の識別子は cookie ではなく localStorage に置く。実装は `lib/analytics/`、送る直前の整形は `sanitizeAnalyticsProperties`。

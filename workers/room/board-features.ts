@@ -22,10 +22,16 @@ export const boardFeatureHandlers: MessageHandlers<"room:board-features"> = {
       message.features.hold === undefined
         ? getBoardFeatures(ctx.sql).hold !== false
         : message.features.hold;
+    // branch も同じく、送らない画面は今の設定を変えない。
+    const branch =
+      message.features.branch === undefined
+        ? getBoardFeatures(ctx.sql).branch !== false
+        : message.features.branch;
     ctx.sql.exec(
-      "INSERT INTO board_features(id, pen, hold) VALUES(1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen, hold = excluded.hold",
+      "INSERT INTO board_features(id, pen, hold, branch) VALUES(1, ?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen, hold = excluded.hold, branch = excluded.branch",
       message.features.pen ? 1 : 0,
       hold ? 1 : 0,
+      branch ? 1 : 0,
     );
     ctx.broadcaster.broadcastToAll({
       type: "room:board-features-changed",

@@ -10,6 +10,7 @@ import {
 import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
@@ -1008,5 +1009,44 @@ describe("applyNoteStyleServerMessage", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe("bubble");
+  });
+});
+
+describe("applyBoardBranchServerMessage", () => {
+  const parentId = "44444444-4444-4444-8444-444444444444";
+  const childId = "55555555-5555-4555-8555-555555555555";
+  const otherId = "66666666-6666-4666-8666-666666666666";
+
+  it("届いた枝を足し、同じ子の枝はつなぎ直しとして置き換える", () => {
+    const first = applyBoardBranchServerMessage([], {
+      type: "branch:added",
+      branch: { parentId, childId },
+    });
+    expect(first).toEqual([{ parentId, childId }]);
+    expect(
+      applyBoardBranchServerMessage(first, {
+        type: "branch:added",
+        branch: { parentId: otherId, childId },
+      }),
+    ).toEqual([{ parentId: otherId, childId }]);
+  });
+
+  it("外した枝と、消えた付箋につながる枝を消す", () => {
+    const state = [
+      { parentId, childId },
+      { parentId: childId, childId: otherId },
+    ];
+    expect(
+      applyBoardBranchServerMessage(state, {
+        type: "branch:deleted",
+        childId: otherId,
+      }),
+    ).toEqual([{ parentId, childId }]);
+    expect(
+      applyBoardBranchServerMessage(state, {
+        type: "note:deleted",
+        noteId: childId,
+      }),
+    ).toEqual([]);
   });
 });

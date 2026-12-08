@@ -18,6 +18,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
+import { BoardBranchSchema } from "./board-branch";
 import { BoardFeaturesSchema } from "./board-features";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
@@ -508,6 +509,28 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("stroke:delete"),
     strokeId: z.guid(),
   }),
+  // フリーボードの枝。選んだ付箋（親）から枝を伸ばして子の付箋を書く。置き場所と作者はサーバーが決める。
+  z.strictObject({
+    type: z.literal("branch:grow"),
+    parentId: z.guid(),
+    content: z
+      .string()
+      .trim()
+      .min(1)
+      .max(NOTE_CONTENT_MAX_LENGTH, "本文は2000文字以内で入力してください。"),
+    operationId: OptimisticOperationIdSchema,
+  }),
+  // 板にある付箋どうしを枝でつなぐ。子がほかの親とつながっていれば、つなぎ直す。
+  z.strictObject({
+    type: z.literal("branch:connect"),
+    parentId: z.guid(),
+    childId: z.guid(),
+  }),
+  // 子から親への枝を外す。付箋はそのまま残る。
+  z.strictObject({
+    type: z.literal("branch:disconnect"),
+    childId: z.guid(),
+  }),
   // 開始待ちで「どんな場面？」を AI に相談する。中の参加者なら誰でも、部屋で 2 回まで。
   z.strictObject({
     type: z.literal("room:recipe-consult"),
@@ -980,6 +1003,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("stroke:deleted"),
     strokeId: z.guid(),
   }),
+  z.strictObject({
+    type: z.literal("branch:added"),
+    branch: BoardBranchSchema,
+  }),
+  z.strictObject({
+    type: z.literal("branch:deleted"),
+    childId: z.guid(),
+  }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
   z.strictObject({
     type: z.literal("room:recipe-consulted"),
@@ -1028,6 +1059,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
+    // フリーボードの枝。欠落は旧サーバーかフリーボード以外。
+    branches: z.array(BoardBranchSchema).optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

@@ -8,6 +8,9 @@ export const BoardFeaturesSchema = z.strictObject({
   // 既定で使う。ペンしか知らない古い画面が知らない名前で止まらないよう、サーバーは切ったときだけ
   // false を送る（無い＝使う）。画面から送らないときは、今の設定を変えない。
   hold: z.boolean().optional(),
+  // 付箋から付箋へ枝を伸ばす・つなぐ・たたむ道具。既定で使う。hold と同じく、古い画面が止まらないよう
+  // サーバーは切ったときだけ false を送る（無い＝使う）。
+  branch: z.boolean().optional(),
 });
 export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 export type BoardFeature = keyof BoardFeatures;
@@ -15,6 +18,7 @@ export type BoardFeature = keyof BoardFeatures;
 export const BOARD_FEATURE_NAMES = [
   "pen",
   "hold",
+  "branch",
 ] as const satisfies readonly BoardFeature[];
 
 export const DEFAULT_BOARD_FEATURES: BoardFeatures = { pen: true };

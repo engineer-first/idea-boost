@@ -274,6 +274,9 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "idea-map:resize":
     case "stroke:add":
     case "stroke:delete":
+    case "branch:grow":
+    case "branch:connect":
+    case "branch:disconnect":
       return true;
     case "reaction:send":
     case "cursor:update":
@@ -319,7 +322,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
   }
 }
 
-// フリーボードは白板として、付箋を書く・直す・動かす・消すことと、ペンで描く・消すことだけを許す。
+// フリーボードは白板として、付箋を書く・直す・動かす・消すこと、ペンで描く・消すこと、枝を伸ばす・つなぐ・外すことだけを許す。
 // 投票・決定・グループ・除外は流れに沿って進めるときの操作なので受けない。
 const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:create",
@@ -334,6 +337,9 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:delete",
   "stroke:add",
   "stroke:delete",
+  "branch:grow",
+  "branch:connect",
+  "branch:disconnect",
 ];
 
 const allowedBoardMutationsByPhase: {
