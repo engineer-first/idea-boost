@@ -1,6 +1,11 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useVoiceInput } from "../logic/use-voice-input";
+
+// 画面の言語ごとに、聞く言語。
+const SPEECH_LANG: Record<string, string> = { ja: "ja-JP", en: "en-US" };
+
 import { VoiceInputButton } from "./voice-input-button";
 
 export type VoiceInputControlProps = {
@@ -13,14 +18,19 @@ export type VoiceInputControlProps = {
 };
 
 // マイ付箋の入力欄のマイク。初回表示の JS に含めないよう、入力欄から遅れて読み込む。
-// 端末内で日本語を認識できないブラウザでは何も出さない。
+// 端末内で画面の言語を認識できないブラウザでは何も出さない。
 export function VoiceInputControl({
   onText,
   onPressed,
   disabled,
   className,
 }: VoiceInputControlProps) {
-  const voice = useVoiceInput({ enabled: true, onText });
+  const locale = useLocale();
+  const voice = useVoiceInput({
+    enabled: true,
+    lang: SPEECH_LANG[locale] ?? "ja-JP",
+    onText,
+  });
   if (voice.status === "unsupported" || voice.status === "checking")
     return null;
   return (

@@ -34,10 +34,13 @@ export type FakeSpeechRecognitionControl = {
 export function installFakeSpeechRecognition({
   availability,
   autoStart = false,
+  startThrows = false,
 }: {
   availability: Availability;
   /** start() で、すぐに start イベントを起こす（stories で押したらすぐ聞いている形にする）。 */
   autoStart?: boolean;
+  /** start() で例外を投げる（端末内の認識を始められないブラウザ）。 */
+  startThrows?: boolean;
 }): FakeSpeechRecognitionControl {
   const control: FakeSpeechRecognitionControl = {
     availableCalls: [],
@@ -79,6 +82,8 @@ export function installFakeSpeechRecognition({
     }
 
     start() {
+      if (startThrows)
+        throw new DOMException("not supported", "NotSupportedError");
       this.started = true;
       if (autoStart) queueMicrotask(() => this.emitStart());
     }

@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 
 // 声で付箋の本文を書く。ブラウザの音声認識（Web Speech API）を端末内だけで動かす（processLocally）。
-// 端末内で日本語を認識できないブラウザ（Safari・Firefox・スマホなど）では使えない扱いにし、
+// 端末内で画面の言語を認識できないブラウザ（Safari・Firefox・スマホなど）では使えない扱いにし、
 // 音声をクラウドの認識へ送る既定の動きには頼らない。音声は保存しない。
 // 押したときだけマイクを使い、もう一度押すか上限の時間で止める。
 
-const LANG = "ja-JP";
+const DEFAULT_LANG = "ja-JP";
 /** 押し忘れてマイクが開いたままにならないよう、聞き始めてからこの時間で止める。 */
 export const VOICE_INPUT_MAX_MS = 60_000;
 
@@ -53,7 +53,14 @@ type LocalSpeechRecognitionConstructor = {
   install?: (options: RecognitionOptions) => Promise<boolean>;
 };
 
-const OPTIONS: RecognitionOptions = { langs: [LANG], processLocally: true };
+function recognitionOptions(lang: string): RecognitionOptions {
+  return { langs: [lang], processLocally: true };
+}
+
+/** 端末内の音声認識（available / install）を持つブラウザか。持たなければマイクの部品を読み込まない。 */
+export function hasLocalSpeechRecognition(): boolean {
+  return getRecognitionConstructor() !== null;
+}
 
 // 端末内の認識（available / install / processLocally）を持つ実装だけを使う。
 function getRecognitionConstructor(): LocalSpeechRecognitionConstructor | null {
@@ -72,9 +79,12 @@ function getRecognitionConstructor(): LocalSpeechRecognitionConstructor | null {
 
 export function useVoiceInput({
   enabled,
+  lang = DEFAULT_LANG,
   onText,
 }: {
   enabled: boolean;
+  /** 聞く言語（BCP 47）。画面の言語に合わせる。 */
+  lang?: string;
   /** 確定した文だけを渡す。途中の文は渡さない。 */
   onText: (text: string) => void;
 }): {
@@ -104,7 +114,7 @@ export function useVoiceInput({
     }
     let cancelled = false;
     // 対応の問い合わせだけで、認識データは取得しない（押したときに install する）。
-    Recognition.available(OPTIONS).then(
+    Recognition.available(recognitionOptions(lang)).then(
       (availability) => {
         if (cancelled) return;
         installedRef.current = availability === "available";
@@ -117,26 +127,29 @@ export function useVoiceInput({
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, lang]);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
   }, []);
 
-  useEffect(
-    () => () => {
+  // 認識データの取得を待つ間に画面から外れたら、取得が終わっても聞き始めない。
+  const unmountedRef = useRef(false);
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
       clearTimer();
       recognitionRef.current?.abort();
       recognitionRef.current = null;
-    },
-    [clearTimer],
-  );
+    };
+  }, [clearTimer]);
 
   const start = useCallback(
     (Recognition: LocalSpeechRecognitionConstructor) => {
       const recognition = new Recognition();
-      recognition.lang = LANG;
+      recognition.lang = lang;
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.processLocally = true;
@@ -176,9 +189,16 @@ export function useVoiceInput({
       recognitionRef.current = recognition;
       // マイクの許可を待つ間も、押したことが分かるようにする。
       setStatus("preparing");
-      recognition.start();
+      try {
+        recognition.start();
+      } catch {
+        // 端末内で始められない（言語や processLocally を受け付けない）ときは、準備中のままにしない。
+        recognitionRef.current = null;
+        setStatus("idle");
+        setError("failed");
+      }
     },
-    [clearTimer],
+    [clearTimer, lang],
   );
 
   const toggle = useCallback(async () => {
@@ -193,8 +213,11 @@ export function useVoiceInput({
     setError(null);
     if (!installedRef.current) {
       setStatus("preparing");
-      // 日本語の認識データ（ブラウザが持つ。ほかのサイトとも共用）を、押したときだけ取得する。
-      const installed = await Recognition.install(OPTIONS).catch(() => false);
+      // 言語の認識データ（ブラウザが持つ。ほかのサイトとも共用）を、押したときだけ取得する。
+      const installed = await Recognition.install(
+        recognitionOptions(lang),
+      ).catch(() => false);
+      if (unmountedRef.current) return;
       if (!installed) {
         setStatus("idle");
         setError("failed");
@@ -203,7 +226,7 @@ export function useVoiceInput({
       installedRef.current = true;
     }
     start(Recognition);
-  }, [start, status]);
+  }, [lang, start, status]);
 
   return { status, error, toggle };
 }

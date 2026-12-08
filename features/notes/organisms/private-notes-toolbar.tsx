@@ -33,6 +33,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import type { Note } from "../logic/notes-reducer";
+import { hasLocalSpeechRecognition } from "../logic/use-voice-input";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
 import { useVoiceInputSetting } from "../molecules/voice-input-setting";
@@ -43,13 +44,6 @@ const VoiceInputControl = lazy(() =>
     default: module.VoiceInputControl,
   })),
 );
-
-// 端末内の音声認識（Web Speech API の available / install）を持つブラウザか。持たなければ読み込まない。
-function hasLocalSpeechRecognition(): boolean {
-  const recognition = (window as unknown as Record<string, unknown>)
-    .SpeechRecognition as { available?: unknown } | undefined;
-  return typeof recognition?.available === "function";
-}
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -378,8 +372,8 @@ export function PrivateNotesToolbar({
     slideIn: boolean;
   } | null>(null);
   const [composerValue, setComposerValue] = useState("");
-  // 入力欄の文に声で書いた分が入っているか。付箋にしたときに数えるだけで、本文は送らない。
-  const composerHasVoiceRef = useRef(false);
+  // 入力欄の文に声で書いた分が入っているか（最後に声で足した文）。付箋にしたときに数えるだけで、本文は送らない。
+  const composerVoiceTextRef = useRef<string | null>(null);
   const voiceInputSetting = useVoiceInputSetting();
   const [voiceInputSupported, setVoiceInputSupported] = useState(false);
   useEffect(() => {
@@ -388,7 +382,7 @@ export function PrivateNotesToolbar({
   const hasVoiceInput = voiceInputSetting && voiceInputSupported;
   const handleVoiceText = useCallback((text: string) => {
     // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
-    composerHasVoiceRef.current = true;
+    composerVoiceTextRef.current = text;
     setComposerValue((value) =>
       `${value}${text}`.slice(0, NOTE_CONTENT_MAX_LENGTH),
     );
@@ -514,10 +508,10 @@ export function PrivateNotesToolbar({
         return;
       const operationId = onAdd(composerValue);
       if (!operationId) return;
-      if (composerHasVoiceRef.current) {
-        composerHasVoiceRef.current = false;
+      const voiceText = composerVoiceTextRef.current;
+      composerVoiceTextRef.current = null;
+      if (voiceText !== null && composerValue.includes(voiceText))
         void captureAnalyticsEvent("voice_input_note_added", {});
-      }
       pendingComposerCreationRef.current = {
         operationId,
         content: composerValue,
@@ -949,7 +943,10 @@ export function PrivateNotesToolbar({
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         onChange={(event) => {
           const value = event.currentTarget.value;
-          if (value === "") composerHasVoiceRef.current = false;
+          // 声で足した文を消したり打ち直したりしたら、声から書いた付箋として数えない。
+          const voiceText = composerVoiceTextRef.current;
+          if (voiceText !== null && !value.includes(voiceText))
+            composerVoiceTextRef.current = null;
           setComposerValue(value);
         }}
         onCompositionStart={() => {

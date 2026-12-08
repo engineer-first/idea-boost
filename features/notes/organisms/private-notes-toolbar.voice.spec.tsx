@@ -102,4 +102,25 @@ describe("PrivateNotesToolbar の音声入力", () => {
       {},
     );
   });
+  it("声で書いた文を全部選んで打ち直した付箋は、音声から書いた付箋として数えない", async () => {
+    const props = renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    const recognition = fake.last();
+    act(() => {
+      recognition?.emitStart();
+      recognition?.emitResult("空いている席を探す", true);
+      recognition?.emitEnd();
+    });
+    fireEvent.change(composer, { target: { value: "手で打ち直した案" } });
+    fireEvent.keyDown(composer, { key: "Enter" });
+    expect(props.onAdd).toHaveBeenCalledWith("手で打ち直した案");
+    expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+      "voice_input_note_added",
+      {},
+    );
+  });
 });

@@ -176,4 +176,49 @@ describe("useVoiceInput", () => {
     unmount();
     expect(recognition.aborted).toBe(true);
   });
+  it("認識データの取得中に画面から外れたら、取得が終わってもマイクを開かない", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result, unmount } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    unmount();
+    fake.finishInstall(true);
+    await pressed;
+    expect(fake.last()).toBeUndefined();
+  });
+
+  it("聞き始められなかったら（start が例外）、準備中のままにせず失敗を知らせる", async () => {
+    const fake = installFakeSpeechRecognition({
+      availability: "available",
+      startThrows: true,
+    });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    expect(result.current.status).toBe("idle");
+    expect(result.current.error).toBe("failed");
+  });
+
+  it("渡した言語で聞く（英語の画面では en-US）", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, lang: "en-US", onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    expect(fake.availableCalls).toEqual([
+      { langs: ["en-US"], processLocally: true },
+    ]);
+    await act(() => result.current.toggle());
+    expect(fake.last()?.lang).toBe("en-US");
+  });
 });
