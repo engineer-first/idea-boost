@@ -1,5 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import en from "@/messages/en/app.json";
+import ja from "@/messages/ja/app.json";
 import { CreateRoomSectionView } from "./create-room-section-view";
 
 it("30文字を受け付け31文字でエラーと作成不可を示す", () => {
@@ -34,6 +37,61 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
   );
   fireEvent.change(input, { target: { value: example } });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+describe("押せるテーマの例", () => {
+  it("例を押すとテーマの欄に入り、そのまま主ボタンでその題のルームを作れる", () => {
+    const onSubmit = vi.fn();
+    render(<CreateRoomSectionView onSubmit={onSubmit} />);
+    const examples = screen.getByRole("group", { name: "テーマの例" });
+    fireEvent.click(
+      within(examples).getByRole("button", { name: "文化祭の出し物を決める" }),
+    );
+    const input = screen.getByRole("textbox", { name: "テーマ（任意）" });
+    expect(input).toHaveValue("文化祭の出し物を決める");
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith("文化祭の出し物を決める", "thorough");
+  });
+
+  it("書きかけの欄でも、押した例に置き換え、続けて直せる", () => {
+    const onSubmit = vi.fn();
+    render(<CreateRoomSectionView onSubmit={onSubmit} />);
+    const input = screen.getByRole("textbox", { name: "テーマ（任意）" });
+    fireEvent.change(input, { target: { value: "書きかけ" } });
+    const [first] = within(
+      screen.getByRole("group", { name: "テーマの例" }),
+    ).getAllByRole("button");
+    fireEvent.click(first);
+    expect(input).toHaveValue(first.textContent);
+    expect(input).toHaveFocus();
+    fireEvent.change(input, {
+      target: { value: `${first.textContent}（2年）` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      `${first.textContent}（2年）`,
+      "thorough",
+    );
+  });
+
+  it("どの例も、日本語でも英語でも文字数の上限に収まる", () => {
+    for (const items of [
+      ja.createRoom.examples.items,
+      en.createRoom.examples.items,
+    ])
+      for (const example of Object.values(items))
+        expect(example.length).toBeLessThanOrEqual(ROOM_CREATION_NAME_MAX);
+  });
+
+  it("作成中は例を出さない", () => {
+    render(<CreateRoomSectionView onSubmit={vi.fn()} pending />);
+    expect(screen.queryByRole("group", { name: "テーマの例" })).toBeNull();
+  });
+});
+
+it("作成に失敗した後は、テーマの例を出さず再試行だけにする", () => {
+  render(<CreateRoomSectionView onSubmit={vi.fn()} message="失敗しました" />);
+  expect(screen.queryByRole("group", { name: "テーマの例" })).toBeNull();
 });
 
 describe("流れの見本を選んで作る", () => {

@@ -60,6 +60,15 @@
     "label": "テーマ（任意）",
     "tooLong": "テーマは{max}文字以内で入力してください。",
     "placeholder": "例：僕たちのアプリにAI機能を組み込むには",
+    "examples": {
+      "label": "テーマの例",
+      "lead": "例：",
+      "items": {
+        "festival": "文化祭の出し物を決める",
+        "hackathon": "ハッカソンの題材",
+        "team": "チームの定例の見直し"
+      }
+    },
     "pending": "準備中…",
     "retry": "もう一度試す",
     "submit": "新しいルームを作成",

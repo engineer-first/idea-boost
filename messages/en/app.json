@@ -60,6 +60,15 @@
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
     "placeholder": "e.g. How could we build AI features into our app?",
+    "examples": {
+      "label": "Topic examples",
+      "lead": "e.g.",
+      "items": {
+        "festival": "Our school festival booth",
+        "hackathon": "A hackathon project",
+        "team": "Better team meetings"
+      }
+    },
     "pending": "Preparing…",
     "retry": "Try again",
     "submit": "Create a new room",

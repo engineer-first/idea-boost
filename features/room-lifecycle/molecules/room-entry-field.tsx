@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,8 @@ export type RoomEntryFieldProps = Omit<
   id: string;
   label: string;
   error?: string;
+  // エラーが無い間だけ、エラー用の余白に出す補助（テーマの例など）。
+  hint?: ReactNode;
 };
 
 // 作成・参加で入力の寸法とエラー用の余白を揃える。検証・送信処理は持たない。
@@ -17,6 +19,7 @@ export function RoomEntryField({
   id,
   label,
   error,
+  hint,
   className,
   ...inputProps
 }: RoomEntryFieldProps) {
@@ -41,7 +44,9 @@ export function RoomEntryField({
           <FieldError id={errorId} role="alert">
             {error}
           </FieldError>
-        ) : null}
+        ) : (
+          hint
+        )}
       </div>
     </div>
   );

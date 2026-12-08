@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
@@ -26,6 +26,10 @@ export type CreateRoomSectionViewProps = {
   sample?: ReactNode;
 };
 
+// 学校・ハッカソン・チームの課題など、Idea Boost を使う場面の題。実在の会社名や人名は使わない。
+// 広い画面で 1 行に収まる長さにし、入力欄の下の余白から主ボタンを押し下げない。
+const EXAMPLE_KEYS = ["festival", "hackathon", "team"] as const;
+
 // 入力だけをviewに持ち、作成・再試行はcontainerの同じ操作へ渡す。
 export function CreateRoomSectionView({
   pending = false,
@@ -40,6 +44,9 @@ export function CreateRoomSectionView({
   const draft =
     input.intentName === intentName ? input.value : (intentName ?? "");
   const tooLong = draft.trim().length > ROOM_CREATION_NAME_MAX;
+  const inputRef = useRef<HTMLInputElement>(null);
+  // 押せるテーマの例。押すと欄に入り、そのまま主ボタンで作れる。AI は呼ばない。
+  const examples = EXAMPLE_KEYS.map((key) => t(`examples.items.${key}`));
   return (
     <Card className={styles.create} data-testid="home-create-room">
       <div className={styles.createLayout}>
@@ -79,9 +86,38 @@ export function CreateRoomSectionView({
                     : undefined
                 }
                 disabled={pending}
-                defaultValue={intentName}
-                key={intentName ?? "new"}
+                ref={inputRef}
+                value={draft}
                 placeholder={t("placeholder")}
+                // 作成中と、作成に失敗した後（「もう一度試す」だけを出す）は、別の題を勧めない。
+                hint={
+                  !message &&
+                  !pending && (
+                    <div
+                      role="group"
+                      aria-label={t("examples.label")}
+                      className={styles.examples}
+                    >
+                      <span aria-hidden className={styles.examplesLead}>
+                        {t("examples.lead")}
+                      </span>
+                      {examples.map((example) => (
+                        <button
+                          key={example}
+                          type="button"
+                          className={styles.example}
+                          disabled={pending}
+                          onClick={() => {
+                            setInput({ intentName, value: example });
+                            inputRef.current?.focus();
+                          }}
+                        >
+                          {example}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                }
               />
               <Button
                 type="submit"
