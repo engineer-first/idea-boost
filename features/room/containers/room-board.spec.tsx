@@ -5017,6 +5017,30 @@ describe("整理のステップの AI でグループ分け", () => {
     ).not.toBeInTheDocument();
   });
 
+  // 押すとまず案を頼み、届いた案のカードで「これにする」を押して初めて当てはめを送る。
+  async function chooseAutoGroupProposal(socket: FakeWebSocket) {
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "AI でグループ分け" }),
+    );
+    const preview = sent().find(
+      (message) => message.type === "group:auto:preview",
+    );
+    expect(sent().some((m) => m.type === "group:auto:apply")).toBe(false);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "group:auto:proposal",
+        operationId: preview.operationId,
+        groups: [{ name: "まとめ", noteIds: shared.map((note) => note.id) }],
+      }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "グループの案" }),
+    ).toHaveTextContent("まとめ");
+    fireEvent.click(screen.getByRole("button", { name: "これにする" }));
+    return sent().find((message) => message.type === "group:auto:apply");
+  }
+
   it("当てはめが通ったら、押した人の画面だけ付箋全体が見えるように縮める", async () => {
     const { socket } = connectWithSnapshot(shared, {
       phase: buildPhaseStep(3, 1),
@@ -5062,12 +5086,7 @@ describe("整理のステップの AI でグループ分け", () => {
       }),
     );
     const cameraBeforeApply = canvas.style.transform;
-    fireEvent.click(
-      await screen.findByRole("button", { name: "AI でグループ分け" }),
-    );
-    const request = socket.sent
-      .map((raw) => JSON.parse(raw))
-      .find((message) => message.type === "group:auto:apply");
+    const request = await chooseAutoGroupProposal(socket);
     act(() => {
       socket.simulateServerMessage({
         type: "notes:moved",
@@ -5095,12 +5114,7 @@ describe("整理のステップの AI でグループ分け", () => {
     const { socket } = connectWithSnapshot(shared, {
       phase: buildPhaseStep(3, 1),
     });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "AI でグループ分け" }),
-    );
-    const request = socket.sent
-      .map((raw) => JSON.parse(raw))
-      .find((message) => message.type === "group:auto:apply");
+    const request = await chooseAutoGroupProposal(socket);
     expect(request).toBeDefined();
     act(() =>
       socket.simulateServerMessage({

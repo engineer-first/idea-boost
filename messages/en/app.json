@@ -1995,14 +1995,28 @@
   },
   "autoGrouping": {
     "label": "Group with AI",
-    "idle": "AI groups similar notes and lines them up. You can undo it.",
-    "computing": "AI is preparing the groups. Press now and they will be placed as soon as they are ready.",
-    "ready": "AI groups similar notes and lines them up. You can undo it.",
+    "idle": "AI suggests groups of similar notes. Choose \"Use this\" to line them up. You can undo it.",
+    "computing": "AI is working out the groups.",
+    "ready": "AI suggests groups of similar notes. Choose \"Use this\" to line them up. You can undo it.",
     "failed": "AI could not group the notes last time. Press to try again.",
     "pending": "Grouping notes…",
     "disabled": "AI is turned off in this environment. Move the notes by hand.",
     "limit": "This room has reached its AI limit. Move the notes by hand.",
-    "offline": "Waiting for the connection."
+    "offline": "Waiting for the connection.",
+    "proposalTitle": "Suggested groups",
+    "previewing": "AI is looking for similar notes",
+    "count": "{count, plural, one {# note} other {# notes}}",
+    "retry": "Try again",
+    "reason": {
+      "not-now": "Grouping is not available right now.",
+      "disabled": "AI is turned off in this environment. Move the notes by hand.",
+      "too-few": "There are too few notes for AI to group.",
+      "limit": "This room has reached its AI limit. Move the notes by hand.",
+      "failed": "AI could not group the notes. Try again or move them by hand."
+    },
+    "noGroups": "No notes fit together. Move them by hand.",
+    "close": "Close",
+    "apply": "Use this"
   },
   "boardSheet": {
     "close": "Close",

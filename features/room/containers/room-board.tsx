@@ -1062,6 +1062,12 @@ export function RoomBoard({
                 reason: autoGrouping.reason,
                 pending: autoGrouping.pending,
                 connected: connectionStatus === "open",
+                open: autoGrouping.open,
+                previewing: autoGrouping.previewing,
+                proposal: autoGrouping.proposal,
+                proposalError: autoGrouping.proposalError,
+                onPreview: autoGrouping.preview,
+                onClose: autoGrouping.close,
                 onApply: autoGrouping.apply,
               }
             : undefined

@@ -1,14 +1,16 @@
 // 整理のステップ（1-3）の「AI でグループ分け」。
-// - 1-3 に来た画面の準備要求で、RoomDO が共有付箋の文から分け方（グループ名と所属）を
-//   1回だけ先に計算して保存する。同じ付箋の集合では計算し直さない。
+// - AI を呼ぶのは人が押したときだけ。押すと RoomDO が共有付箋の文から分け方（グループ名と所属）を
+//   1回だけ計算して保存し、押した人に案として返す。同じ付箋の集合では計算し直さない。
 // - 付箋が増えたら足りない付箋だけを AI に送って補い、減っただけなら AI を呼ばない。
-// - 押されたら計算済みの分け方を位置に直し、1回の移動として当てはめる（元に戻せる）。
+// - 案の「これにする」で、計算済みの分け方を位置に直し、1回の移動として当てはめる（元に戻せる）。
 // AI に送るのは文のある共有付箋の本文だけ。名前・アカウント ID・自分だけの付箋は送らない。
 import { z } from "zod";
 import {
   AUTO_GROUP_NAME_MAX,
   AUTO_GROUPING_MIN_NOTES,
+  AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
   type AutoGroup,
+  type AutoGroupingRejectReason,
   type AutoGroupingStatus,
   isAutoGroupingTarget,
   layoutAutoGroups,
@@ -25,6 +27,7 @@ import type {
 } from "../../contracts/room-protocol";
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
+import { getDecision } from "./decisions";
 import { listGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
@@ -39,8 +42,6 @@ export const AUTO_GROUPING_ATTEMPT_LIMIT = 10;
 // 1回に送る付箋の数と1枚の文の長さ。超えた分は送らず、1枚ずつ離して置く。
 export const AUTO_GROUPING_NOTE_LIMIT = 150;
 const NOTE_TEXT_MAX = 200;
-// 失敗した直後に、別の人の画面の準備要求で何度も呼び直さない。押したときは呼び直す。
-const RETRY_AFTER_FAILURE_MS = 60_000;
 const PHASE = 1;
 
 export type AutoGroupingRequest = {
@@ -111,6 +112,28 @@ type Prepared =
 
 const FAILED_REASON =
   "AI でグループに分けられませんでした。もう一度押すか、手で動かしてください。";
+const NOT_NOW_REASON = "今はグループ分けを使えません。";
+const STALE_REASON =
+  "付箋が変わったため、案と合いません。もう一度押して案を確かめてください。";
+
+function unreadyReason(kind: Exclude<Prepared["kind"], "ready">): string {
+  return kind === "disabled"
+    ? "この環境では AI を使えません。手で動かしてください。"
+    : kind === "too-few"
+      ? "付箋が少ないため、AI で分けられません。"
+      : kind === "limit"
+        ? "このルームで AI を使える回数の上限に達しました。手で動かしてください。"
+        : FAILED_REASON;
+}
+
+// 案に出すグループと当てはめるグループを同じにする。今ある共有付箋だけで、2枚以上のまとまりに絞る。
+function usableGroups(sql: SqlStorage, result: Stored): AutoGroup[] {
+  const ids = new Set(listSharedNotes(sql, PHASE).map((note) => note.id));
+  return restrict(result, ids)
+    .groups.filter((group) => group.noteIds.length >= 2)
+    .slice(0, AUTO_GROUPING_PROPOSAL_MAX_GROUPS)
+    .map((group) => ({ name: group.name, noteIds: group.noteIds }));
+}
 
 function targetNotes(sql: SqlStorage): ProtocolNote[] {
   return listSharedNotes(sql, PHASE)
@@ -212,8 +235,6 @@ function merge(
 
 export class AutoGroupingService {
   private running: Promise<Prepared> | null = null;
-  // 計算待ちの当てはめ（操作ID → 押した人）。
-  private readonly pendingApplies = new Map<string, string>();
 
   constructor(
     private readonly deps: {
@@ -364,16 +385,54 @@ export class AutoGroupingService {
     return running;
   }
 
-  // 1-3 に来た画面が送る。状態を返し、まだ無ければ裏で計算を始める。
+  // 1-3 に来た画面が送る。状態だけを返す。AI は押されるまで呼ばない。
   prepare(ctx: HandlerCtx): void {
     if (!isPhaseStep(getPhase(ctx.sql), PHASE, 3)) return;
-    const failedAt = this.read("failedAt");
-    const recentlyFailed =
-      typeof failedAt === "number" &&
-      Date.now() - failedAt < RETRY_AFTER_FAILURE_MS;
-    if (!this.running && !recentlyFailed && !this.immediate())
-      this.deps.waitUntil(this.ensure());
     ctx.reply(this.stateMessage());
+  }
+
+  // 押した人に分け方の案を返す。付箋は動かさない。計算済みなら AI を呼ばずに同じ案を返す。
+  preview(
+    ctx: HandlerCtx,
+    message: Extract<ClientMessage, { type: "group:auto:preview" }>,
+  ): void {
+    const { operationId } = message;
+    const reply = (groups: AutoGroup[], reason?: AutoGroupingRejectReason) =>
+      ctx.reply({
+        type: "group:auto:proposal",
+        operationId,
+        groups,
+        ...(reason === undefined ? {} : { reason }),
+      });
+    const allowed = () => this.allowed(ctx, message.expectedPhaseRevision);
+    if (!allowed()) {
+      reply([], "not-now");
+      return;
+    }
+    const finish = (prepared: Prepared) => {
+      if (prepared.kind !== "ready") reply([], prepared.kind);
+      else if (!allowed()) reply([], "not-now");
+      else reply(usableGroups(ctx.sql, prepared.result));
+    };
+    const known = this.running ? null : this.immediate();
+    if (known) {
+      finish(known);
+      return;
+    }
+    this.deps.waitUntil(this.ensure().then(finish));
+  }
+
+  private allowed(ctx: HandlerCtx, expectedPhaseRevision: number): boolean {
+    return (
+      ctx.authorizeMutation?.() !== false &&
+      isMember(ctx.sql, ctx.userId) &&
+      !isRoomClosed(ctx.sql) &&
+      isPhaseStep(getPhase(ctx.sql), PHASE, 3) &&
+      // 採用を決めた後は盤面を変えられない（apply は前段で止まる）。案のために AI も呼ばない。
+      getDecision(ctx.sql, PHASE) === null &&
+      getPhaseRevision(ctx.sql) === expectedPhaseRevision &&
+      ["running", "ended"].includes(getTimerState(ctx.sql).status)
+    );
   }
 
   apply(
@@ -386,12 +445,6 @@ export class AutoGroupingService {
       ctx.reply(previous);
       return;
     }
-    const waiting = this.pendingApplies.get(operationId);
-    if (waiting !== undefined) {
-      if (waiting !== ctx.userId)
-        ctx.reply({ type: "note:move:result", operationId, status: "unknown" });
-      return;
-    }
     const reject = (reason: string) =>
       ctx.reply({
         type: "note:move:result",
@@ -399,52 +452,26 @@ export class AutoGroupingService {
         status: "rejected",
         reason,
       });
-    const allowed = () =>
-      ctx.authorizeMutation?.() !== false &&
-      isMember(ctx.sql, ctx.userId) &&
-      !isRoomClosed(ctx.sql) &&
-      isPhaseStep(getPhase(ctx.sql), PHASE, 3) &&
-      getPhaseRevision(ctx.sql) === message.expectedPhaseRevision &&
-      ["running", "ended"].includes(getTimerState(ctx.sql).status);
+    const allowed = () => this.allowed(ctx, message.expectedPhaseRevision);
     if (!allowed()) {
-      reject("今はグループ分けを使えません。");
+      reject(NOT_NOW_REASON);
       return;
     }
-    const finish = (prepared: Prepared) => {
-      if (prepared.kind !== "ready") {
-        reject(
-          prepared.kind === "disabled"
-            ? "この環境では AI を使えません。手で動かしてください。"
-            : prepared.kind === "too-few"
-              ? "付箋が少ないため、AI で分けられません。"
-              : prepared.kind === "limit"
-                ? "このルームで AI を使える回数の上限に達しました。手で動かしてください。"
-                : FAILED_REASON,
-        );
-        return;
-      }
-      if (!allowed()) {
-        reject("今はグループ分けを使えません。");
-        return;
-      }
-      const result = this.applyResult(ctx, operationId, prepared.result);
-      ctx.reply(result);
-      if (result.status === "accepted" && result.receipt?.changed)
-        this.deps.onApplied();
-    };
-    // 計算済みなら同じイベントの中で当てはめる。計算が要るときだけ待ち、接続の処理は止めない。
+    // 「これにする」は見せた案を当てはめるだけで、AI を呼ばない。
+    // 案がまだ無い・計算中・付箋が増えて案と合わないときは、案を開き直してもらう。
     const known = this.running ? null : this.immediate();
-    if (known) {
-      finish(known);
+    if (!known) {
+      reject(STALE_REASON);
       return;
     }
-    const pending = this.ensure();
-    this.pendingApplies.set(operationId, ctx.userId);
-    this.deps.waitUntil(
-      pending.then(finish).finally(() => {
-        this.pendingApplies.delete(operationId);
-      }),
-    );
+    if (known.kind !== "ready") {
+      reject(unreadyReason(known.kind));
+      return;
+    }
+    const result = this.applyResult(ctx, operationId, known.result);
+    ctx.reply(result);
+    if (result.status === "accepted" && result.receipt?.changed)
+      this.deps.onApplied();
   }
 
   private applyResult(
@@ -453,11 +480,7 @@ export class AutoGroupingService {
     result: Stored,
   ): Extract<ServerMessage, { type: "note:move:result" }> {
     const shared = listSharedNotes(ctx.sql, PHASE);
-    const ids = new Set(shared.map((note) => note.id));
-    const usable = restrict(result, ids);
-    const groups: AutoGroup[] = usable.groups
-      .filter((group) => group.noteIds.length >= 2)
-      .map((group) => ({ name: group.name, noteIds: group.noteIds }));
+    const groups = usableGroups(ctx.sql, result);
     // 空の付箋やグループに入らない付箋も、まとまりへ混ざらないよう離して置く。
     const placements = layoutAutoGroups(shared, groups);
     const current = listGroups(ctx.sql);
@@ -493,7 +516,7 @@ export class AutoGroupingService {
 }
 
 export const autoGroupingHandlers: MessageHandlers<
-  "group:auto:prepare" | "group:auto:apply"
+  "group:auto:prepare" | "group:auto:preview" | "group:auto:apply"
 > = {
   "group:auto:prepare": (ctx) => {
     if (ctx.autoGrouping) ctx.autoGrouping.prepare(ctx);
@@ -501,6 +524,16 @@ export const autoGroupingHandlers: MessageHandlers<
       ctx.reply({
         type: "group:auto:state",
         status: "unavailable",
+        reason: "disabled",
+      });
+  },
+  "group:auto:preview": (ctx, message) => {
+    if (ctx.autoGrouping) ctx.autoGrouping.preview(ctx, message);
+    else
+      ctx.reply({
+        type: "group:auto:proposal",
+        operationId: message.operationId,
+        groups: [],
         reason: "disabled",
       });
   },

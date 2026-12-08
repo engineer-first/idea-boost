@@ -1761,6 +1761,81 @@ describe("AI でグループ分け", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("案を見る要求は操作 ID と版だけを受け入れる", () => {
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:preview",
+        operationId: OP,
+        expectedPhaseRevision: 3,
+      }).success,
+    ).toBe(true);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:preview",
+        operationId: OP,
+        expectedPhaseRevision: 3,
+        groups: [{ name: "x", noteIds: [OP] }],
+      }).success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "group:auto:preview",
+        operationId: "not-a-guid",
+        expectedPhaseRevision: 3,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("案はグループ名と付箋 ID だけを返し、本文や位置を含めない", () => {
+    const group = { name: "お金", noteIds: [OP] };
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [group],
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [],
+        reason: "failed",
+      }).success,
+    ).toBe(true);
+    // 理由は種類だけを返し、文は画面の言語で選ぶ。
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [],
+        reason: "今はグループ分けを使えません。",
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [{ ...group, content: "昼食が高い" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [group],
+        placements: [{ noteId: OP, x: 0, y: 0 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "group:auto:proposal",
+        operationId: OP,
+        groups: [{ name: "", noteIds: [OP] }],
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("フリーボードのペン", () => {

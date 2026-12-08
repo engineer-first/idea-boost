@@ -325,6 +325,7 @@ export function applyMemberServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
+    case "group:auto:proposal":
     case "error":
       return members;
     default: {
@@ -421,6 +422,7 @@ export function applyVotingCompletionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
+    case "group:auto:proposal":
     case "error":
       return completedVoterIds;
     default: {
@@ -521,6 +523,7 @@ export function applyDecisionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
+    case "group:auto:proposal":
     case "error":
       return decision;
     default: {
@@ -635,6 +638,7 @@ export function applyPhaseServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "group:auto:state":
+    case "group:auto:proposal":
     case "error":
       return phase;
     default: {

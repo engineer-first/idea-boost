@@ -10,6 +10,7 @@ import {
   tidyGroupName,
 } from "./auto-grouping";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
+import { setDecision } from "./decisions";
 import { listGroups, saveGroups } from "./groups";
 import type { HandlerCtx } from "./handler-context";
 import { moveHandlers } from "./move-operations";
@@ -26,6 +27,7 @@ const B = "22222222-2222-4222-8222-222222222222";
 const OP = "55555555-5555-4555-8555-555555555555";
 const OP2 = "66666666-6666-4666-8666-666666666666";
 const UNDO = "77777777-7777-4777-8777-777777777777";
+const PREVIEW = "88888888-8888-4888-8888-888888888888";
 const note = (n: number) =>
   `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
 // 1・3 は移動、2・4 はお金の話。
@@ -172,6 +174,19 @@ function apply(h: Harness, operationId = OP) {
   });
 }
 
+function preview(h: Harness, operationId = PREVIEW, ctx = h.ctx) {
+  h.service.preview(ctx, {
+    type: "group:auto:preview",
+    operationId,
+    expectedPhaseRevision: getPhaseRevision(h.ctx.sql),
+  });
+}
+
+const proposals = (messages: unknown[]) =>
+  messages.filter(
+    (m) => (m as { type: string }).type === "group:auto:proposal",
+  ) as Extract<ServerMessage, { type: "group:auto:proposal" }>[];
+
 function clustersOf(sql: SqlStorage): string[][] {
   return calculateClusters(listSharedNotes(sql))
     .filter((c) => c.length > 1)
@@ -185,25 +200,64 @@ const states = (messages: unknown[]) =>
     .map((m) => (m as { status: string }).status);
 
 describe("AI でグループ分け", () => {
-  it("1-3 に来た画面の準備要求で1回だけ計算し、同じ付箋の集合では計算し直さない", () =>
-    setup("auto-group-prepare-once", async (h) => {
+  it("1-3 に来た画面の準備要求では AI を呼ばず、状態だけを返す", () =>
+    setup("auto-group-prepare-no-ai", async (h) => {
       h.service.prepare(h.ctx);
       h.service.prepare(h.ctx);
       await h.settle();
-      h.service.prepare(h.ctx);
+      expect(h.generate).not.toHaveBeenCalled();
+      expect(states(h.responses)).toEqual(["idle", "idle"]);
+    }));
+
+  it("押すと1回だけ計算し、押した人にだけ案を返す。開き直しても作り直さず、付箋は動かさない", () =>
+    setup("auto-group-preview-once", async (h) => {
+      const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+      preview(h);
+      preview(h, OP2);
+      await h.settle();
+      preview(h, UNDO);
       await h.settle();
       expect(h.generate).toHaveBeenCalledTimes(1);
+      const sent = proposals(h.responses);
+      expect(sent.map((p) => p.operationId)).toEqual([PREVIEW, OP2, UNDO]);
+      for (const proposal of sent) {
+        expect(proposal.reason).toBeUndefined();
+        expect(
+          proposal.groups.map((g) => [g.name, [...g.noteIds].sort()]).sort(),
+        ).toEqual([
+          ["お金", [note(2), note(4)]],
+          ["通学の移動", [note(1), note(3)]],
+        ]);
+      }
+      expect(proposals(h.peerMessages)).toEqual([]);
+      expect(proposals(h.outsiderMessages)).toEqual([]);
+      expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(before);
+      expect(h.generate.mock.calls[0][0].notes.map((n) => n.text)).toEqual(
+        CONTENTS,
+      );
       expect(h.generate.mock.calls[0][0].notes.map((n) => n.text)).toEqual(
         CONTENTS,
       );
       expect(states(h.peerMessages)).toContain("computing");
       expect(states(h.peerMessages).at(-1)).toBe("ready");
-      expect(states(h.responses).at(-1)).toBe("ready");
     }));
 
-  it("押すと計算済みの分け方をすぐ当てはめ、全員に同じ位置とグループ名を送る", () =>
+  it("1枚だけのグループは案にも当てはめにも出さない", () =>
+    setup(
+      "auto-group-preview-single",
+      async (h) => {
+        preview(h);
+        await h.settle();
+        expect(proposals(h.responses).at(-1)?.groups).toEqual([
+          { name: "お金", noteIds: [note(2), note(4)] },
+        ]);
+      },
+      { contents: ["電車が混む", "昼食が高い", "眠い", "教科書が高い"] },
+    ));
+
+  it("案を見た後の「これにする」は同じ分け方をすぐ当てはめ、全員に同じ位置とグループ名を送る", () =>
     setup("auto-group-apply", async (h) => {
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       apply(h);
       expect(h.generate).toHaveBeenCalledTimes(1);
@@ -241,7 +295,7 @@ describe("AI でグループ分け", () => {
         y,
       }));
       const groupsBefore = listGroups(h.ctx.sql);
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       apply(h);
       const result = h.responses.at(-1);
@@ -266,14 +320,15 @@ describe("AI でグループ分け", () => {
       );
     }));
 
-  it("付箋が増えたら、押した時点で足りない付箋だけを AI に送って補う", () =>
+  it("付箋が増えたら、案を開き直した時点で足りない付箋だけを AI に送って補う", () =>
     setup("auto-group-delta", async (h) => {
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       addNote(h.ctx.sql, 5, "自転車置き場が遠い");
-      apply(h);
-      expect(h.responses.at(-1)).not.toMatchObject({ status: "accepted" });
+      preview(h, OP2);
       await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(2);
+      apply(h);
       expect(h.generate).toHaveBeenCalledTimes(2);
       const request = h.generate.mock.calls[1][0];
       expect(request.notes.map((n) => n.text)).toEqual(["自転車置き場が遠い"]);
@@ -294,7 +349,7 @@ describe("AI でグループ分け", () => {
   it("付箋が減っただけなら AI を呼ばない", () =>
     setup("auto-group-removed", async (h) => {
       addNote(h.ctx.sql, 5, "自転車置き場が遠い");
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       deleteNote(h.ctx.sql, note(5));
       apply(h);
@@ -311,7 +366,7 @@ describe("AI でグループ分け", () => {
       "auto-group-failed",
       async (h) => {
         const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
-        h.service.prepare(h.ctx);
+        preview(h);
         await h.settle();
         expect(states(h.peerMessages).at(-1)).toBe("failed");
         apply(h);
@@ -319,7 +374,7 @@ describe("AI でグループ分け", () => {
         expect(h.responses.at(-1)).toMatchObject({
           operationId: OP,
           status: "rejected",
-          reason: expect.stringContaining("手で"),
+          reason: expect.any(String),
         });
         expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(
           before,
@@ -336,7 +391,7 @@ describe("AI でグループ分け", () => {
     setup(
       "auto-group-invalid",
       async (h) => {
-        h.service.prepare(h.ctx);
+        preview(h);
         await h.settle();
         apply(h);
         expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
@@ -362,7 +417,7 @@ describe("AI でグループ分け", () => {
     setup(
       "auto-group-overlap-name",
       async (h) => {
-        h.service.prepare(h.ctx);
+        preview(h);
         await h.settle();
         apply(h);
         expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
@@ -404,10 +459,17 @@ describe("AI でグループ分け", () => {
       "auto-group-disabled",
       async (h) => {
         h.service.prepare(h.ctx);
-        await h.settle();
         expect(h.responses.at(-1)).toEqual({
           type: "group:auto:state",
           status: "unavailable",
+          reason: "disabled",
+        });
+        preview(h);
+        await h.settle();
+        expect(proposals(h.responses).at(-1)).toEqual({
+          type: "group:auto:proposal",
+          operationId: PREVIEW,
+          groups: [],
           reason: "disabled",
         });
         apply(h);
@@ -420,10 +482,13 @@ describe("AI でグループ分け", () => {
     setup(
       "auto-group-too-few",
       async (h) => {
-        h.service.prepare(h.ctx);
+        preview(h);
         await h.settle();
         expect(h.generate).not.toHaveBeenCalled();
-        expect(states(h.responses).at(-1)).toBe("idle");
+        expect(proposals(h.responses).at(-1)).toMatchObject({
+          groups: [],
+          reason: "too-few",
+        });
       },
       { contents: ["電車が混む", "昼食が高い", " "] },
     ));
@@ -432,19 +497,21 @@ describe("AI でグループ分け", () => {
     setup("auto-group-limit", async (h) => {
       for (let i = 0; i < AUTO_GROUPING_ATTEMPT_LIMIT + 2; i++) {
         addNote(h.ctx.sql, 10 + i, `電車 ${i}`);
-        h.service.prepare(h.ctx);
+        preview(h);
         await h.settle();
       }
       expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT);
       // 上限の後も、計算済みの分け方は使える。新しい付箋は1枚ずつ離して置く。
+      h.service.prepare(h.ctx);
       expect(states(h.responses).at(-1)).toBe("ready");
+      expect(proposals(h.responses).at(-1)?.groups.length).toBeGreaterThan(0);
       apply(h);
       expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
     }));
 
   it("ほかの人が付箋を掴んでいる間は当てはめない", () =>
     setup("auto-group-locked", async (h) => {
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       h.ctx.sql.exec(
         "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at) VALUES (?1,?2,'c','{}','active',?3,?4)",
@@ -516,8 +583,13 @@ describe("AI でグループ分けの認可と可視性", () => {
         created_at: "2026-12-03T00:00:00.000Z",
         updated_at: "2026-12-03T00:00:00.000Z",
       });
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
+      const shown = proposals(h.responses).flatMap((p) =>
+        p.groups.flatMap((g) => g.noteIds),
+      );
+      expect(shown).not.toContain(note(7));
+      expect(shown).not.toContain(note(8));
       apply(h);
       const sent = h.generate.mock.calls.flatMap(([r]) =>
         r.notes.map((n) => n.text),
@@ -527,6 +599,31 @@ describe("AI でグループ分けの認可と可視性", () => {
       expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
       expect(findNote(h.ctx.sql, note(7))).toMatchObject({ x: 5000, y: 5000 });
       expect(findNote(h.ctx.sql, note(8))).toMatchObject({ x: 6000, y: 6000 });
+    }));
+
+  it("「これにする」では AI を呼ばない。まだ案が無い・付箋が増えて案と合わないときは断る", () =>
+    setup("auto-group-apply-no-ai", async (h) => {
+      const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+      apply(h);
+      expect(h.responses.at(-1)).toMatchObject({
+        operationId: OP,
+        status: "rejected",
+      });
+      preview(h);
+      await h.settle();
+      addNote(h.ctx.sql, 5, "自転車置き場が遠い");
+      apply(h, OP2);
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(h.responses.at(-1)).toMatchObject({
+        operationId: OP2,
+        status: "rejected",
+      });
+      expect(
+        listSharedNotes(h.ctx.sql)
+          .filter((n) => n.id !== note(5))
+          .map((n) => [n.x, n.y]),
+      ).toEqual(before);
     }));
 
   it.each([
@@ -547,23 +644,23 @@ describe("AI でグループ分けの認可と可視性", () => {
           durationMs: 60_000,
         }),
     ],
-  ])("AI の計算を待つ間に%sら、当てはめずに断る", (_label, change) => {
+  ])("AI の計算を待つ間に%sら、案を返さない", (_label, change) => {
     let release: (value: unknown) => void = () => {};
     return setup(
       `auto-group-wait-${_label}`,
       async (h) => {
-        const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
-        apply(h);
+        preview(h);
         change(h.ctx.sql);
         release({ groups: [{ name: "全部", notes: [1, 2, 3, 4] }] });
         await h.settle();
-        expect(h.responses.at(-1)).toMatchObject({
-          operationId: OP,
-          status: "rejected",
-        });
-        expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(
-          before,
-        );
+        expect(proposals(h.responses)).toEqual([
+          {
+            type: "group:auto:proposal",
+            operationId: PREVIEW,
+            groups: [],
+            reason: "not-now",
+          },
+        ]);
       },
       {
         generate: () =>
@@ -576,7 +673,7 @@ describe("AI でグループ分けの認可と可視性", () => {
 
   it("ほかの人の操作 ID には、あるかどうかも中身も返さない", () =>
     setup("auto-group-foreign-op", async (h) => {
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       apply(h);
       const other: HandlerCtx = { ...h.ctx, userId: B };
@@ -615,7 +712,7 @@ describe("AI でグループ分けの認可と可視性", () => {
         JSON.stringify([note(1), note(7)]),
       );
       const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       apply(h);
       expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
@@ -623,9 +720,114 @@ describe("AI でグループ分けの認可と可視性", () => {
       expect(listGroups(h.ctx.sql).map((g) => g.id)).toEqual([OP2]);
     }));
 
+  it.each([
+    [
+      "メンバーでない人",
+      (h: Harness) => {
+        h.ctx.sql.exec("DELETE FROM members WHERE user_id=?1", A);
+      },
+    ],
+    [
+      "1-3 以外のステップ",
+      (h: Harness) => {
+        savePhase(h.ctx.sql, { kind: "step", phase: 1, step: 4 });
+      },
+    ],
+    [
+      "タイマーが止まっているとき",
+      (h: Harness) => {
+        saveTimerState(h.ctx.sql, {
+          status: "paused",
+          remainingMs: 1000,
+          durationMs: 60_000,
+        });
+      },
+    ],
+    [
+      "課題の採用を決めた後",
+      (h: Harness) => {
+        setDecision(h.ctx.sql, 1, note(1), A, "電車が混む");
+      },
+    ],
+    [
+      "セッションの切れた接続",
+      (h: Harness) => {
+        h.ctx.authorizeMutation = () => false;
+      },
+    ],
+  ])("%sには案を返さず、AI も呼ばない", (label, change) =>
+    setup(`auto-group-preview-deny-${label}`, async (h) => {
+      change(h);
+      preview(h);
+      await h.settle();
+      expect(h.generate).not.toHaveBeenCalled();
+      expect(proposals(h.responses)).toEqual([
+        {
+          type: "group:auto:proposal",
+          operationId: PREVIEW,
+          groups: [],
+          reason: "not-now",
+        },
+      ]);
+    }),
+  );
+
+  it("古い版からの案の要求には案を返さない", () =>
+    setup("auto-group-preview-stale", async (h) => {
+      h.service.preview(h.ctx, {
+        type: "group:auto:preview",
+        operationId: PREVIEW,
+        expectedPhaseRevision: getPhaseRevision(h.ctx.sql) + 1,
+      });
+      await h.settle();
+      expect(h.generate).not.toHaveBeenCalled();
+      expect(proposals(h.responses).at(-1)?.groups).toEqual([]);
+    }));
+
+  it("計算を待つ間に外されたら、案を返さない", () => {
+    let release: (value: unknown) => void = () => {};
+    return setup(
+      "auto-group-preview-removed",
+      async (h) => {
+        preview(h);
+        h.ctx.sql.exec("DELETE FROM members WHERE user_id=?1", A);
+        release({ groups: [{ name: "全部", notes: [1, 2, 3, 4] }] });
+        await h.settle();
+        expect(proposals(h.responses).at(-1)).toMatchObject({
+          groups: [],
+          reason: "not-now",
+        });
+      },
+      {
+        generate: () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      },
+    );
+  });
+
+  it("案を作った後に共有を取り消した付箋は、開き直した案に出さない", () =>
+    setup("auto-group-preview-unpublished", async (h) => {
+      preview(h);
+      await h.settle();
+      h.ctx.sql.exec(
+        "UPDATE notes SET visibility='private' WHERE id=?1",
+        note(3),
+      );
+      preview(h, OP2);
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      const ids = proposals(h.responses)
+        .at(-1)
+        ?.groups.flatMap((g) => g.noteIds);
+      expect(ids).not.toContain(note(3));
+      expect(ids).toEqual(expect.arrayContaining([note(2), note(4)]));
+    }));
+
   it("準備の状態はメンバーにだけ送る", () =>
     setup("auto-group-state-members", async (h) => {
-      h.service.prepare(h.ctx);
+      preview(h);
       await h.settle();
       expect(states(h.peerMessages)).toContain("ready");
       expect(states(h.outsiderMessages)).toEqual([]);
