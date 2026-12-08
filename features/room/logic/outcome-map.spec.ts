@@ -52,7 +52,18 @@ describe("formatOutcomeMapMarkdown", () => {
     expect(
       formatOutcomeMapMarkdown(
         { issue: null, hmw: null, idea: "# 案" },
-        { issue: [], hmw: [], idea: ["- 価格が高い", "1. 価格", "-1 は数"] },
+        {
+          issue: [],
+          hmw: [],
+          idea: [
+            "- 価格が高い",
+            "1. 価格",
+            "## 見出し",
+            "---",
+            "```js",
+            "12 個",
+          ],
+        },
         "ja",
       ),
     ).toBe(
@@ -63,7 +74,10 @@ describe("formatOutcomeMapMarkdown", () => {
         "- ほかに出たアイデア",
         "  - \\- 価格が高い",
         "  - 1\\. 価格",
-        "  - -1 は数",
+        "  - \\## 見出し",
+        "  - \\---",
+        "  - \\```js",
+        "  - 12 個",
         "",
       ].join("\n"),
     );

@@ -53,7 +53,7 @@ function oneLine(text: string): string {
 /** 本文が箇条書きや見出しの記号で始まっても、入れ子の形を崩さないよう記号を文字として書く。 */
 function markdownText(text: string): string {
   return oneLine(text)
-    .replace(/^([-*+#>])(?=\s|$)/, "\\$1")
+    .replace(/^[-*+#>`~_=]/, "\\$&")
     .replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2");
 }
 
