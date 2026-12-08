@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { getRoomRecipe } from "@/contracts/room-recipes";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { stepKeyOf } from "@/contracts/step-minutes";
 import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import { getPlannedStepMinutes } from "./step-minutes";
@@ -9,17 +10,20 @@ import { useRoomRecipe } from "./use-room-recipe";
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 
-function setup(ready: boolean, ideasOnlyReady = true) {
+function setup(ready: boolean, ideasOnlyReady = true, customReady = true) {
   const replaceSkippedSteps = vi.fn();
   const changeStepMinutes = vi.fn();
   const chooseFreeBoard = vi.fn();
   const chooseIdeasOnly = vi.fn();
+  const applyCustomSetup = vi.fn();
   const hook = renderHook(
-    ({ ready, ideasOnlyReady }) =>
+    ({ ready, ideasOnlyReady, customReady }) =>
       useRoomRecipe({
         roomId,
         ready,
         ideasOnlyReady,
+        customReady,
+        applyCustomSetup,
         skippedSteps: [],
         stepMinutes: {},
         replaceSkippedSteps,
@@ -27,13 +31,14 @@ function setup(ready: boolean, ideasOnlyReady = true) {
         chooseFreeBoard,
         chooseIdeasOnly,
       }),
-    { initialProps: { ready, ideasOnlyReady } },
+    { initialProps: { ready, ideasOnlyReady, customReady } },
   );
   return {
     replaceSkippedSteps,
     changeStepMinutes,
     chooseFreeBoard,
     chooseIdeasOnly,
+    applyCustomSetup,
     ...hook,
   };
 }
@@ -46,7 +51,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     const { replaceSkippedSteps, changeStepMinutes, rerender } = setup(false);
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
 
-    rerender({ ready: true, ideasOnlyReady: true });
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
     expect(replaceSkippedSteps).toHaveBeenCalledExactlyOnceWith(["1-3", "3-3"]);
     // 3-3 は外すので時間を送らない。既定と同じ時間も送らない。
     expect(changeStepMinutes).toHaveBeenCalledWith("1-1", 2);
@@ -57,8 +62,8 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     );
     expect(changeStepMinutes).toHaveBeenCalledTimes(12);
 
-    rerender({ ready: false, ideasOnlyReady: true });
-    rerender({ ready: true, ideasOnlyReady: true });
+    rerender({ ready: false, ideasOnlyReady: true, customReady: true });
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
     expect(replaceSkippedSteps).toHaveBeenCalledTimes(1);
   });
 
@@ -88,7 +93,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(chooseFreeBoard).toHaveBeenCalledOnce();
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
-    rerender({ ready: true, ideasOnlyReady: true });
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
     expect(chooseFreeBoard).toHaveBeenCalledOnce();
   });
 
@@ -105,8 +110,27 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     savePendingRoomRecipe(roomId, "ideas-only");
     const { chooseIdeasOnly, rerender } = setup(true, false);
     expect(chooseIdeasOnly).not.toHaveBeenCalled();
-    rerender({ ready: true, ideasOnlyReady: true });
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
     expect(chooseIdeasOnly).toHaveBeenCalledOnce();
+  });
+
+  it("自分で組み立てた流れは、すべての設定を変えられるようになるまで待って、設定一式を 1 回だけ当てる", () => {
+    const custom = {
+      ...DEFAULT_ROOM_SETUP,
+      skippedSteps: ["3-3" as const],
+      noteStyle: "bubble" as const,
+    };
+    savePendingRoomRecipe(roomId, { kind: "custom", setup: custom });
+    const { applyCustomSetup, replaceSkippedSteps, rerender } = setup(
+      true,
+      true,
+      false,
+    );
+    expect(applyCustomSetup).not.toHaveBeenCalled();
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
+    expect(applyCustomSetup).toHaveBeenCalledExactlyOnceWith(custom);
+    expect(replaceSkippedSteps).not.toHaveBeenCalled();
   });
 
   it("見本を選ばずに作った部屋や、ほかの人の部屋では何もしない", () => {

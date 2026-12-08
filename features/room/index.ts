@@ -17,6 +17,7 @@ export {
   type OutcomeMapLevel,
 } from "./logic/outcome-map";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
+export { roomSetupOf } from "./logic/room-setup";
 export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export {
@@ -24,6 +25,7 @@ export {
   RoomOutcomeView,
 } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
+export { RoomSetupBuilder } from "./molecules/room-setup-builder";
 export { RoomStartChoiceProvider } from "./molecules/room-start-choice-provider";
 export { RoomStartSample } from "./molecules/room-start-sample";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";

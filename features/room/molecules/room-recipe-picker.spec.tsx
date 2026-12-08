@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
 import { RoomRecipePicker } from "./room-recipe-picker";
 import { RoomStartChoiceProvider } from "./room-start-choice-provider";
 import { RoomStartSample } from "./room-start-sample";
@@ -17,7 +18,11 @@ function renderHome(
           onSubmit(new FormData(event.currentTarget).get("recipe"));
         }}
       >
-        <RoomRecipePicker name="recipe" disabled={disabled} />
+        <RoomRecipePicker
+          name="recipe"
+          disabled={disabled}
+          customHref="/home/flow"
+        />
         <button type="submit">作る</button>
       </form>
       <RoomStartSample />
@@ -136,7 +141,19 @@ describe("ルームを作るときの流れ", () => {
     expect(sample()).toHaveTextContent("流れを決めず");
   });
 
-  it("作成中は流れを変えられない", () => {
+  it("「自分でカスタム」は、選んでいるプリセットをもとにする組み立ての画面へのリンクで、テーマは URL に載せない", () => {
+    renderHome();
+    fireEvent.click(customize());
+    expect(
+      screen.getByRole("link", { name: /^自分でカスタム/ }),
+    ).toHaveAttribute("href", "/home/flow?base=thorough");
+    fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
+    expect(
+      screen.getByRole("link", { name: /^自分でカスタム/ }),
+    ).toHaveAttribute("href", "/home/flow?base=quick");
+  });
+
+  it("作成中は流れを変えられず、組み立ての画面へも移れない", () => {
     renderHome(vi.fn(), true);
     expect(customize()).toBeDisabled();
   });

@@ -47,6 +47,8 @@ type StartChoice = (typeof START_CHOICES)[number];
 
 export type LobbyFlowGuideProps = {
   className?: string;
+  // ルームの中の進み方（次へ・まって！）の説明を出すか。ホームで流れを組み立てる画面では出さない。
+  showHowTo?: boolean;
   // 待機室で変えたステップの時間。変えていないステップは既定の時間を出す。
   stepMinutes?: StepMinutesMap;
   onStepMinutesChange?: (step: StepKey, minutes: number) => void;
@@ -151,6 +153,7 @@ function MinutesInput({
 
 export function LobbyFlowGuide({
   className,
+  showHowTo = true,
   stepMinutes,
   onStepMinutesChange,
   stepMinutesDisabled = false,
@@ -226,7 +229,7 @@ export function LobbyFlowGuide({
           {t("howTo")}
         </h2>
         {/* フリーボードには次のステップがないので、次へ・まって！の説明は出さない。 */}
-        {boardMode !== "free" && (
+        {showHowTo && boardMode !== "free" && (
           <ol aria-labelledby={howToTitleId} className={styles.howTo}>
             <li>
               <span aria-hidden="true" className={styles.howToNumber}>

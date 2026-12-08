@@ -6,6 +6,7 @@ import {
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
 } from "@/contracts/room-recipes";
+import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
 import {
@@ -20,6 +21,10 @@ type Options = {
   ready: boolean;
   // 始めるフェーズを変えられる状態。扱えないサーバーの間は、アイデアだけ出すの控えを消さずに待つ。
   ideasOnlyReady: boolean;
+  // 自分で組み立てた流れの設定（進め方・始めるフェーズ・2軸・道具・付箋の形を含む）をすべて変えられる状態。
+  customReady: boolean;
+  // 自分で組み立てた流れの設定一式を当てる。
+  applyCustomSetup: (setup: RoomSetup) => void;
   skippedSteps: SkippedSteps;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
@@ -36,6 +41,8 @@ export function useRoomRecipe({
   roomId,
   ready,
   ideasOnlyReady,
+  customReady,
+  applyCustomSetup,
   skippedSteps,
   stepMinutes,
   replaceSkippedSteps,
@@ -46,14 +53,16 @@ export function useRoomRecipe({
   const applied = useRef(false);
   useEffect(() => {
     if (!ready || applied.current) return;
-    if (
-      !ideasOnlyReady &&
-      peekPendingRoomRecipe(roomId) === ROOM_START_IDEAS_ONLY
-    )
-      return;
+    const pending = peekPendingRoomRecipe(roomId);
+    if (!ideasOnlyReady && pending === ROOM_START_IDEAS_ONLY) return;
+    if (!customReady && typeof pending === "object" && pending !== null) return;
     applied.current = true;
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
+    if (typeof recipeId === "object") {
+      applyCustomSetup(recipeId.setup);
+      return;
+    }
     if (recipeId === ROOM_START_FREE_BOARD) {
       chooseFreeBoard();
       return;
@@ -72,6 +81,8 @@ export function useRoomRecipe({
   }, [
     ready,
     ideasOnlyReady,
+    customReady,
+    applyCustomSetup,
     roomId,
     skippedSteps,
     stepMinutes,

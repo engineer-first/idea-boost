@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import {
@@ -22,12 +23,18 @@ export type RoomRecipePickerProps = {
   // フォームに載せる名前。選んだプリセットの ID がこの名前で送られる。
   name: string;
   disabled?: boolean;
+  // 「自分でカスタム」で移る組み立ての画面。画面（app/）が渡す。無ければ入口を出さない。
+  customHref?: string;
 };
 
 // ルームを作るときの流れ。初めての人は何も選ばずに主ボタンで作れば、すべてのステップの流れになる。
 // 慣れた人だけが「自分でカスタマイズ」を開き、プリセットを選ぶ。主役の所には時間を出さず、
 // 開いたプリセットの所だけに時間を出す（2026-12-08 のオーナーの決定）。
-export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
+export function RoomRecipePicker({
+  name,
+  disabled,
+  customHref,
+}: RoomRecipePickerProps) {
   const t = useTranslations("app.createRoom.recipes");
   const { choice, setChoice } = useRoomStartChoice();
   const [open, setOpen] = useState(false);
@@ -114,6 +121,26 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
                 );
               })}
             </div>
+            {customHref && (
+              // 選んでいるプリセットをもとに、同じタブで組み立ての画面へ移る。テーマは控えで引き継ぐ。
+              <Link
+                href={`${customHref}?base=${choice}`}
+                className={styles.custom}
+                aria-disabled={disabled || undefined}
+                tabIndex={disabled ? -1 : undefined}
+                onClick={(event) => {
+                  if (disabled) event.preventDefault();
+                }}
+              >
+                <span className={styles.customText}>
+                  <b className={styles.name}>{t("custom.name")}</b>
+                  <span className={styles.description}>
+                    {t("custom.description")}
+                  </span>
+                </span>
+                <ArrowRight aria-hidden className={styles.customArrow} />
+              </Link>
+            )}
             <p className={styles.later}>{t("later")}</p>
           </>
         )}

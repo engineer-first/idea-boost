@@ -51,7 +51,7 @@
   min-width: 0;
   padding: 0;
 }
-.create input:not([type="radio"]),
+.create [data-slot="field"] input,
 .join input {
   height: 52px;
   border-color: var(--ib-color-line-strong);
@@ -61,18 +61,18 @@
   color: var(--foreground);
   font-size: 16px;
 }
-.create input::placeholder,
+.create [data-slot="field"] input::placeholder,
 .join input::placeholder {
   color: var(--ib-color-muted);
   opacity: 1;
 }
-.create input:focus-visible,
+.create [data-slot="field"] input:focus-visible,
 .join input:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 3px;
   box-shadow: none;
 }
-.create input[aria-invalid="true"],
+.create [data-slot="field"] input[aria-invalid="true"],
 .join input[aria-invalid="true"] {
   border-color: var(--destructive);
 }
@@ -325,4 +325,12 @@
   margin: 4px 0 0;
   padding: 0;
   border: 0;
+}
+
+/* 「自分でカスタム」の画面は付箋の絵を持たないので、作成の欄を 1 列で幅いっぱいに使う。 */
+.create[data-variant="custom"] .createLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.create[data-variant="custom"] .recipe {
+  margin: 8px 0 16px;
 }

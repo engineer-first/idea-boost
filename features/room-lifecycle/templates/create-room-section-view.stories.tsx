@@ -113,3 +113,26 @@ export const WideTooLong: Story = {
   args: { intentName: "あ".repeat(31) },
   decorators: wide,
 };
+
+// 「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
+const builderSlot = (
+  <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+    組み立てる欄（RoomSetupBuilder）
+  </div>
+);
+export const Custom: Story = {
+  args: { variant: "custom", recipePicker: builderSlot },
+  parameters: { width: 680 },
+};
+export const CustomPending: Story = {
+  args: { variant: "custom", recipePicker: builderSlot, pending: true },
+  parameters: { width: 680 },
+};
+export const CustomFailure: Story = {
+  args: {
+    variant: "custom",
+    recipePicker: builderSlot,
+    message: "ルームを作成できませんでした。もう一度お試しください。",
+  },
+  parameters: { width: 680 },
+};

@@ -2,21 +2,26 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import {
-  type RoomStartChoice,
-  RoomStartChoiceSchema,
-} from "@/contracts/room-recipes";
+  readHomeThemeDraft,
+  saveHomeThemeDraft,
+} from "@/lib/room-client/home-theme-draft";
+import {
+  type PendingRoomStart,
+  parseCustomRoomStart,
+} from "@/lib/room-client/pending-room-recipe";
 import { RoomEntryField } from "../molecules/room-entry-field";
 import styles from "./room-entry-section.module.css";
 
 export type CreateRoomSectionViewProps = {
   pending?: boolean;
   // 選んだ流れの見本も渡す。作った部屋の開始待ちで当てる。
-  onSubmit?: (name: string, recipeId: RoomStartChoice) => void;
+  onSubmit?: (name: string, start: PendingRoomStart) => void;
   intentName?: string;
   message?: string;
   // 流れの見本を選ぶ欄。ルームの流れは room feature が持つので、画面（app/）が差し込む。
@@ -24,6 +29,8 @@ export type CreateRoomSectionViewProps = {
   recipePicker?: ReactNode;
   // これからすることとできあがりの例（付箋の絵）。作成の欄の右に置く。狭い幅では作成の欄の下。
   sample?: ReactNode;
+  // custom は「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
+  variant?: "home" | "custom";
 };
 
 // 学校・ハッカソン・チームの課題など、Idea Boost を使う場面の題。実在の会社名や人名は使わない。
@@ -38,48 +45,80 @@ export function CreateRoomSectionView({
   message,
   recipePicker,
   sample,
+  variant = "home",
 }: CreateRoomSectionViewProps) {
   const t = useTranslations("app.createRoom");
+  const custom = variant === "custom";
   const [input, setInput] = useState({ intentName, value: intentName ?? "" });
+  // ホームでは書きかけのテーマを控え、「自分でカスタム」の画面で引き継ぐ（描画の後に読む）。
+  const changeName = (value: string) => {
+    setInput({ intentName, value });
+    if (!custom) saveHomeThemeDraft(value);
+  };
+  useEffect(() => {
+    if (!custom) return;
+    const draft = readHomeThemeDraft();
+    if (draft)
+      setInput((current) =>
+        current.value ? current : { ...current, value: draft },
+      );
+  }, [custom]);
   const draft =
     input.intentName === intentName ? input.value : (intentName ?? "");
   const tooLong = draft.trim().length > ROOM_CREATION_NAME_MAX;
   const inputRef = useRef<HTMLInputElement>(null);
+  const picker = recipePicker && (
+    <fieldset disabled={pending} className={styles.recipe}>
+      {recipePicker}
+    </fieldset>
+  );
   // 押せるテーマの例。押すと欄に入り、そのまま主ボタンで作れる。AI は呼ばない。
   const examples = EXAMPLE_KEYS.map((key) => t(`examples.items.${key}`));
   return (
-    <Card className={styles.create} data-testid="home-create-room">
+    <Card
+      className={styles.create}
+      data-testid="home-create-room"
+      data-variant={variant}
+    >
       <div className={styles.createLayout}>
         <div className={styles.createMain}>
-          <CardHeader className={styles.createHeader}>
-            <h2>
-              <span>{t("titleLead")}</span>
-              {/* 英語は語の間に空白が要る。区切りの span の中の行末の空白は消えるので外に置く。 */}
-              {t("titleGap")}
-              <span>{t("titleRest")}</span>
-            </h2>
-            <p className={styles.lead}>{t("lead")}</p>
-          </CardHeader>
+          {!custom && (
+            <CardHeader className={styles.createHeader}>
+              <h2>
+                <span>{t("titleLead")}</span>
+                {/* 英語は語の間に空白が要る。区切りの span の中の行末の空白は消えるので外に置く。 */}
+                {t("titleGap")}
+                <span>{t("titleRest")}</span>
+              </h2>
+              <p className={styles.lead}>{t("lead")}</p>
+            </CardHeader>
+          )}
           <CardContent className={styles.createContent}>
             <form
               className="flex w-full flex-col gap-1"
               onSubmit={(event) => {
                 event.preventDefault();
+                // 組み立てる欄の中の別のフォーム（Portal で出す 2軸の名前など）の送信は、React の
+                // 木を伝ってここへ届く。このフォーム自身の送信だけで作る。
+                if (event.target !== event.currentTarget) return;
+                // 作るテーマは控えから消し、次の組み立てへ持ち越さない。
+                if (!custom) saveHomeThemeDraft("");
                 const form = new FormData(event.currentTarget);
                 const name = String(form.get("name") ?? "");
-                const recipe = RoomStartChoiceSchema.catch("thorough").parse(
-                  form.get("recipe"),
-                );
-                if (!tooLong) onSubmit?.(name, recipe);
+                // 組み立てた流れの設定一式があればそれで、無ければ選んだ見本で作る。
+                const start =
+                  parseCustomRoomStart(form.get("setup")) ??
+                  RoomStartChoiceSchema.catch("thorough").parse(
+                    form.get("recipe"),
+                  );
+                if (!tooLong) onSubmit?.(name, start);
               }}
             >
               <RoomEntryField
                 id="room-name"
                 label={t("label")}
                 name="name"
-                onChange={(event) =>
-                  setInput({ intentName, value: event.target.value })
-                }
+                onChange={(event) => changeName(event.target.value)}
                 error={
                   tooLong
                     ? t("tooLong", { max: ROOM_CREATION_NAME_MAX })
@@ -107,7 +146,7 @@ export function CreateRoomSectionView({
                           className={styles.example}
                           disabled={pending}
                           onClick={() => {
-                            setInput({ intentName, value: example });
+                            changeName(example);
                             inputRef.current?.focus();
                           }}
                         >
@@ -118,6 +157,7 @@ export function CreateRoomSectionView({
                   )
                 }
               />
+              {custom && picker}
               <Button
                 type="submit"
                 size="lg"
@@ -126,13 +166,15 @@ export function CreateRoomSectionView({
                 data-icon="inline-start"
               >
                 <Plus data-icon="inline-start" aria-hidden />
-                {pending ? t("pending") : message ? t("retry") : t("submit")}
+                {pending
+                  ? t("pending")
+                  : message
+                    ? t("retry")
+                    : custom
+                      ? t("submitCustom")
+                      : t("submit")}
               </Button>
-              {recipePicker && (
-                <fieldset disabled={pending} className={styles.recipe}>
-                  {recipePicker}
-                </fieldset>
-              )}
+              {!custom && picker}
             </form>
 
             {message && (

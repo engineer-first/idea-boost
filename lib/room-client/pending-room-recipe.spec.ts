@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
   savePendingRoomRecipe,
   takePendingRoomRecipe,
@@ -28,6 +29,29 @@ describe("作った部屋に当てる流れの見本の控え", () => {
   it("流れを決めないフリーボードも控えて取り出せる", () => {
     savePendingRoomRecipe(roomId, "free-board");
     expect(takePendingRoomRecipe(roomId)).toBe("free-board");
+  });
+
+  it("自分で組み立てた流れの設定一式も控えて取り出せる", () => {
+    const setup = {
+      ...DEFAULT_ROOM_SETUP,
+      skippedSteps: ["1-3" as const],
+      stepMinutes: { "1-1": 4 },
+      noteStyle: "bubble" as const,
+    };
+    savePendingRoomRecipe(roomId, { kind: "custom", setup });
+    expect(takePendingRoomRecipe(roomId)).toEqual({ kind: "custom", setup });
+    expect(takePendingRoomRecipe(roomId)).toBeNull();
+  });
+
+  it("形の合わない設定一式は取り出さない", () => {
+    sessionStorage.setItem(
+      `idea-boost:room-recipe:${roomId}`,
+      JSON.stringify({
+        kind: "custom",
+        setup: { ...DEFAULT_ROOM_SETUP, stepMinutes: { "1-1": 99 } },
+      }),
+    );
+    expect(takePendingRoomRecipe(roomId)).toBeNull();
   });
 
   it("ストレージが使えなくても例外を出さず、控えなしとして扱う", () => {

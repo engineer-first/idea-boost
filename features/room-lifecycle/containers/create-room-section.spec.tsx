@@ -15,6 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { issueCreationId } from "@/contracts/room-creation";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import type { RoomCreationIntent } from "../logic/room-creation-storage";
 
@@ -164,6 +165,27 @@ describe("ホームからのルーム作成", () => {
       expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
     );
     expect(takePendingRoomRecipe(ROOM)).toBe("quick");
+  });
+  it("自分で組み立てた流れは、設定一式を開始待ちへ控え、カスタムで作ったと数える", async () => {
+    sessionStorage.clear();
+    const setup = { ...DEFAULT_ROOM_SETUP, noteStyle: "bubble" as const };
+    render(
+      <CreateRoomSection
+        currentUserId={USER}
+        recipePicker={
+          <input type="hidden" name="setup" value={JSON.stringify(setup)} />
+        }
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+    await click();
+    await waitFor(() =>
+      expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
+    );
+    expect(takePendingRoomRecipe(ROOM)).toEqual({ kind: "custom", setup });
+    expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {
+      start: "custom",
+    });
   });
   it("作るとき、どの流れで作ったかだけを数え、テーマは送らない", async () => {
     render(<CreateRoomSection currentUserId={USER} />);

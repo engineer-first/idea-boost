@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { createPortal } from "react-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
 import { CreateRoomSectionView } from "./create-room-section-view";
@@ -38,6 +40,8 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
   fireEvent.change(input, { target: { value: example } });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+afterEach(() => sessionStorage.clear());
 
 describe("押せるテーマの例", () => {
   it("例を押すとテーマの欄に入り、そのまま主ボタンでその題のルームを作れる", () => {
@@ -95,6 +99,29 @@ it("作成に失敗した後は、テーマの例を出さず再試行だけに�
 });
 
 describe("流れの見本を選んで作る", () => {
+  it("差し込んだ欄に組み立てた流れの設定一式があれば、それで作る。形が合わなければ既定で作る", () => {
+    const onSubmit = vi.fn();
+    const setup = { ...DEFAULT_ROOM_SETUP, skippedSteps: ["1-3" as const] };
+    const { rerender } = render(
+      <CreateRoomSectionView
+        onSubmit={onSubmit}
+        recipePicker={
+          <input type="hidden" name="setup" value={JSON.stringify(setup)} />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenLastCalledWith("", { kind: "custom", setup });
+    rerender(
+      <CreateRoomSectionView
+        onSubmit={onSubmit}
+        recipePicker={<input type="hidden" name="setup" value="{broken" />}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenLastCalledWith("", "thorough");
+  });
+
   it("見本の欄がなければ、おすすめの課題からアイデアまでで作る", () => {
     const onSubmit = vi.fn();
     render(<CreateRoomSectionView onSubmit={onSubmit} />);
@@ -140,5 +167,72 @@ describe("流れの見本を選んで作る", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
     expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+  });
+});
+
+// Portal で body の下に出す、組み立てる欄の中の別のフォーム（2軸の名前を書く欄など）。
+function InnerForm() {
+  return createPortal(
+    <form onSubmit={(event) => event.preventDefault()}>
+      <button type="submit">当てる</button>
+    </form>,
+    document.body,
+  );
+}
+
+describe("自分で流れを組み立てる画面の作成の欄", () => {
+  it("組み立てる欄の中の別のフォーム（2軸の名前など）を送っても、ルームは作らない", () => {
+    const onSubmit = vi.fn();
+    render(
+      <CreateRoomSectionView
+        variant="custom"
+        onSubmit={onSubmit}
+        recipePicker={<InnerForm />}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "当てる" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("ホームで書きかけたテーマを引き継ぎ、見出しを出さず、組み立てる欄の後ろに作るボタンを置く", async () => {
+    const onSubmit = vi.fn();
+    const home = render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "テーマ（任意）" }), {
+      target: { value: "文化祭の出し物を決める" },
+    });
+    home.unmount();
+    render(
+      <CreateRoomSectionView
+        variant="custom"
+        onSubmit={onSubmit}
+        recipePicker={<p>組み立てる欄</p>}
+      />,
+    );
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(
+      await screen.findByDisplayValue("文化祭の出し物を決める"),
+    ).toHaveAccessibleName("テーマ（任意）");
+    const submit = screen.getByRole("button", {
+      name: "この流れでルームを作る",
+    });
+    expect(
+      screen.getByText("組み立てる欄").compareDocumentPosition(submit) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(submit);
+    expect(onSubmit).toHaveBeenCalledWith("文化祭の出し物を決める", "thorough");
+  });
+
+  it("ホームで作った後は、書きかけのテーマを次の組み立てへ持ち越さない", () => {
+    const home = render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "テーマ（任意）" }), {
+      target: { value: "前のテーマ" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    home.unmount();
+    render(<CreateRoomSectionView variant="custom" onSubmit={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: "テーマ（任意）" })).toHaveValue(
+      "",
+    );
   });
 });

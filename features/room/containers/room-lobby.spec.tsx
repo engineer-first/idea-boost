@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
   savePendingRoomRecipe,
   takePendingRoomRecipe,
@@ -717,6 +718,80 @@ describe("作るときに選んだ流れの見本", () => {
           message.type === "room:board-mode",
       ),
     ).toEqual([]);
+  });
+
+  it("自分で組み立てた流れで作ったら、作った本人の開始待ちで、既定と違う設定だけを送る", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: {
+        ...DEFAULT_ROOM_SETUP,
+        startPhase: 3,
+        skippedSteps: ["3-3"],
+        stepMinutes: { "3-1": 8 },
+        ideaMapSettings: {
+          axisLabels: { y: "効果", x: "手軽さ" },
+          background: "cross",
+        },
+        noteStyle: "bubble",
+      },
+    });
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        boardFeatures: { pen: true },
+        startPhase: 1,
+        ideaMapSettings: { axisLabels: null, background: "grid" },
+        noteStyle: "sticky",
+      });
+    });
+    const sent = socket.sent
+      .map((data) => JSON.parse(data))
+      .filter((message) => message.type.startsWith("room:"));
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "room:start-phase", startPhase: 3 }),
+        expect.objectContaining({
+          type: "room:skipped-steps",
+          skippedSteps: ["3-3"],
+        }),
+        expect.objectContaining({
+          type: "room:step-minutes",
+          step: "3-1",
+          minutes: 8,
+        }),
+        expect.objectContaining({
+          type: "room:idea-map-settings",
+          settings: {
+            axisLabels: { y: "効果", x: "手軽さ" },
+            background: "cross",
+          },
+        }),
+        expect.objectContaining({
+          type: "room:note-style",
+          noteStyle: "bubble",
+        }),
+      ]),
+    );
+    expect(sent.map((message) => message.type)).not.toContain(
+      "room:board-mode",
+    );
+    expect(sent.map((message) => message.type)).not.toContain(
+      "room:board-features",
+    );
   });
 
   it("始めるフェーズを扱えないサーバーの間は、アイデアだけ出すの控えを消さずに残す", () => {
