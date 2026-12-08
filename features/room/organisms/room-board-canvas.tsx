@@ -1733,6 +1733,7 @@ export function RoomBoardCanvas({
                       />
                       <SelectionActions
                         count={selectedSharedNotes.length}
+                        placement={anchor.placement}
                         disabled={isDisconnected}
                         addMode={phoneAddModeOn}
                         onToggleAddMode={

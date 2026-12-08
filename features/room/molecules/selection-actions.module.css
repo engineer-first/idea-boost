@@ -63,7 +63,7 @@
   }
 }
 /* 付箋の上に出しているときは、書く欄を列の上に開く（押した列が指の下から動かない）。 */
-:global([data-placement="above"]) > .stack {
+.stack[data-placement="above"] {
   flex-direction: column-reverse;
 }
 /* 枝の先に書く欄。操作の列とは別の小さなパネルで、列のすぐ下（上に出ているときは上）に開く。 */

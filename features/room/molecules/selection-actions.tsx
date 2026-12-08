@@ -28,6 +28,8 @@ export type SelectionActionsProps = {
   onToggleAddMode?: () => void;
   // フリーボードの枝。枝を切ったボードでは渡さない。
   branch?: SelectionBranchProps;
+  // 付箋の上に出しているか下に出しているか。上なら書く欄を列の上に開く。
+  placement?: "above" | "below";
 };
 
 export type SelectionBranchProps = {
@@ -49,6 +51,7 @@ export function SelectionActions({
   addMode = false,
   onToggleAddMode,
   branch,
+  placement = "below",
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   const tb = useTranslations("app.freeBoard.branch");
@@ -71,7 +74,11 @@ export function SelectionActions({
       actions.disconnect !== null ||
       actions.arrange !== null);
   return (
-    <div className={styles.stack} data-board-native-control>
+    <div
+      className={styles.stack}
+      data-placement={placement}
+      data-board-native-control
+    >
       <div role="toolbar" aria-label={t("label")} className={styles.bar}>
         <button
           type="button"
