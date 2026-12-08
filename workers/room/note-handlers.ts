@@ -70,6 +70,7 @@ import {
 } from "./phase";
 import { commitShare } from "./share-operations";
 import { getSharingState } from "./sharing-state";
+import { getStartPhase } from "./start-phase-store";
 import { getTimerState } from "./timer";
 import {
   addUserNoteVote,
@@ -467,11 +468,15 @@ export const noteHandlers: MessageHandlers<
       });
       return;
     }
-    // 1-1の個人下書きは、タイマー状態に関係なく本文を確定できる。
+    // 最初のステップ（1-1、アイデアから始めたルームは 3-1）の個人下書きは、タイマー状態に関係なく本文を確定できる。
     // それ以外の工程も時間切れ後は操作可だが、digest待機中の未開始・一時停止は拒否する。
     if (
       !["running", "ended"].includes(getTimerState(ctx.sql).status) &&
-      !isTimerExemptPersonalNoteMutation(getPhase(ctx.sql), message)
+      !isTimerExemptPersonalNoteMutation(
+        getPhase(ctx.sql),
+        message,
+        getStartPhase(ctx.sql),
+      )
     ) {
       ctx.reply({
         type: "error",

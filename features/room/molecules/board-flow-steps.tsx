@@ -5,16 +5,18 @@ import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RoomPhase } from "@/contracts/phase";
-import { listFlowSteps } from "@/contracts/room-flow";
+import { listFlowPhases, listFlowSteps } from "@/contracts/room-flow";
 import {
   getPhaseProgressState,
   PHASE_MARKERS,
-  PHASE_NUMBERS,
   type PhaseNumber,
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import { useBoardSkippedSteps } from "./skipped-steps-context";
+import {
+  useBoardSkippedSteps,
+  useBoardStartPhase,
+} from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {
@@ -29,8 +31,11 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   const customMapStepName = useCustomMapStepName();
   const skippedSteps = useBoardSkippedSteps();
+  // アイデアから始めた部屋は、通らない課題・問いのフェーズのタブを出さない。
+  const startPhase = useBoardStartPhase();
+  const phases = listFlowPhases(startPhase);
   const [viewedPhase, setViewedPhase] = useState<PhaseNumber>(
-    phase.kind === "step" ? phase.phase : 1,
+    phase.kind === "step" ? phase.phase : startPhase,
   );
   return (
     <Tabs
@@ -44,7 +49,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
         variant="line"
         className={styles.phases}
       >
-        {PHASE_NUMBERS.map((number, index) => (
+        {phases.map((number, index) => (
           <Fragment key={number}>
             <TabsTrigger
               value={String(number)}
@@ -69,7 +74,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
               </span>
               <span>{translate(`phaseNames.${number}`)}</span>
             </TabsTrigger>
-            {index < 2 ? (
+            {index < phases.length - 1 ? (
               <ArrowRight
                 aria-hidden="true"
                 className="size-3 shrink-0 text-muted-foreground"
@@ -78,7 +83,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
           </Fragment>
         ))}
       </TabsList>
-      {PHASE_NUMBERS.map((number) => (
+      {phases.map((number) => (
         <TabsContent
           key={number}
           value={String(number)}
@@ -86,7 +91,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
         >
           <ol aria-label={t("allPhaseSteps")} className={styles.steps}>
             {/* 開始待ちで外したステップは並べない。 */}
-            {listFlowSteps(skippedSteps)
+            {listFlowSteps(skippedSteps, startPhase)
               .filter((item) => item.phase === number)
               .map(({ step, kind }) => {
                 const current =

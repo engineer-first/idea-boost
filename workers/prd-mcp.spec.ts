@@ -481,6 +481,48 @@ describe("自分の AI からつなぐ MCP", () => {
     }
   });
 
+  it("アイデアから始めた成果も、通らなかった課題・問いを AI に渡さず、決めたアイデアと板の付箋を渡す", async () => {
+    const room = await createRoomAs(host);
+    await joinRoomAs(guest, room.inviteCode);
+    const ideaId = crypto.randomUUID();
+    await runInRoomDO(room.roomId, async (instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec("INSERT INTO start_phase(id, phase) VALUES(1, 3)");
+      await instance.setPhase({ kind: "step", phase: 3, step: 5 }, host.sub);
+      const note = (id: string, content: string) =>
+        sql.exec(
+          "INSERT INTO notes(id,author_id,content,x,y,created_at,updated_at,visibility,phase,excluded) VALUES(?,?,?,10,20,'2026-12-08','2026-12-08','shared',3,0)",
+          id,
+          host.sub,
+          content,
+        );
+      note(ideaId, "駅前で朝市を開く");
+      note(crypto.randomUUID(), "空き店舗を勉強部屋に");
+      sql.exec(
+        "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(3,?,'駅前で朝市を開く',?,?)",
+        ideaId,
+        host.sub,
+        new Date().toISOString(),
+      );
+    });
+    await endTimerForTest(room.roomId);
+    const socket = await connectRoomAs(host, room.roomId);
+    await socket.next();
+    socket.ws.send(JSON.stringify({ type: "outcome:publish" }));
+    expect(await socket.next()).toMatchObject({ type: "outcome:published" });
+    await runInRoomDO(room.roomId, (instance) => instance.alarm());
+    try {
+      const token = await connect(host);
+      const prd = await tool(token, "get_prd_context", { roomId: room.roomId });
+      expect(prd.structuredContent?.outcome).toEqual({
+        idea: "駅前で朝市を開く",
+        boardNotes: ["空き店舗を勉強部屋に"],
+      });
+    } finally {
+      socket.close();
+    }
+  });
+
   it("グラフで実行を待つカードの経路を読み、回答を 1 度だけ入れる", async () => {
     const room = await complete();
     try {

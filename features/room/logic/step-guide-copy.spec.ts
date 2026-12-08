@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import enAppMessages from "@/messages/en/app.json";
 import {
   getStepGuideReferenceSlides,
+  getStepGuideSlides,
   STEP_GUIDE_DIAGRAM_COPY,
   type StepGuideSlide,
   withCustomIdeaMapAxes,
   withCustomIdeaMapDiagramAxes,
+  withoutDecidedQuestion,
   withoutVotesInDecision,
   withoutVotesInDecisionDiagram,
 } from "./step-guide-copy";
@@ -133,5 +135,26 @@ describe("開始待ちで投票を外したフェーズの決定の案内", () =
     expect(
       withoutVotesInDecisionDiagram(STEP_GUIDE_DIAGRAM_COPY, false, "ja"),
     ).toBe(STEP_GUIDE_DIAGRAM_COPY);
+  });
+});
+
+describe("withoutDecidedQuestion", () => {
+  it("アイデアから始めた部屋の 3-1 は、決めた問いではなくテーマに答える案内にする", () => {
+    const slides = withoutDecidedQuestion(
+      getStepGuideSlides("3-1"),
+      "3-1",
+      3,
+      "ja",
+    );
+    expect(slides).toHaveLength(2);
+    expect(slides.map((slide) => slide.title).join(" ")).not.toMatch(/問い/);
+    expect(slides[0]?.title).toMatch(/テーマ/);
+  });
+
+  it("課題から始めた部屋や、3-1 以外のステップは変えない", () => {
+    const slides = getStepGuideSlides("3-1");
+    expect(withoutDecidedQuestion(slides, "3-1", 1, "ja")).toBe(slides);
+    const decision = getStepGuideSlides("3-3");
+    expect(withoutDecidedQuestion(decision, "3-3", 3, "ja")).toBe(decision);
   });
 });

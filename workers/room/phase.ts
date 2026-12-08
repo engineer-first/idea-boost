@@ -24,6 +24,10 @@ import {
   type ClientMessage,
 } from "../../contracts/room-protocol";
 import {
+  DEFAULT_START_PHASE,
+  type StartPhase,
+} from "../../contracts/start-phase";
+import {
   broadcastAdvanceNotice,
   clearAdvanceNotice,
   getAdvanceNotice,
@@ -63,6 +67,7 @@ import {
 } from "./progress-history";
 import { getSharingState, resetSharingForPhase } from "./sharing-state";
 import { getSkippedSteps, isVotingSkipped } from "./skipped-steps";
+import { getStartPhase } from "./start-phase-store";
 import { getTimerState, resetTimerState } from "./timer";
 import { deleteNoteVotes, hasCompletedVoting } from "./votes";
 
@@ -72,11 +77,13 @@ export function getPhase(sql: SqlStorage): RoomPhase {
   return decodePhase(row?.phase ?? "lobby");
 }
 
-// 1-1の下書き（本人専用付箋）だけは、タイマーの開始・終了に関わらず
-// 作成・編集・削除できる。可視性と作者の検証は各note handlerで別途行う。
+// 最初のステップの下書き（本人専用付箋）だけは、タイマーの開始・終了に関わらず
+// 作成・編集・削除できる。最初のステップは 1-1、アイデアから始めたルームは 3-1。
+// 可視性と作者の検証は各note handlerで別途行う。
 export function isTimerExemptPersonalNoteMutation(
   phase: RoomPhase,
   message: ClientMessage,
+  startPhase: StartPhase = DEFAULT_START_PHASE,
 ): boolean {
   // フリーボードには時間がないので、付箋の操作はいつでもできる。掴んで動かす
   // note:move:start / preview / commit / inverse は、工程の判定と同じく note:move として扱う。
@@ -84,7 +91,7 @@ export function isTimerExemptPersonalNoteMutation(
     return FREE_BOARD_MUTATIONS.includes(
       isNoteMoveTransactionMessage(message) ? "note:move" : message.type,
     );
-  if (!isPhaseStep(phase, 1, 1)) return false;
+  if (!isPhaseStep(phase, startPhase, 1)) return false;
   switch (message.type) {
     case "note:create":
     case "note:update-content":
@@ -288,6 +295,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:skipped-steps":
     case "room:recipe-consult":
     case "room:board-mode":
+    case "room:start-phase":
     case "room:board-features":
     case "room:note-style":
     case "member:rename":
@@ -952,10 +960,11 @@ export const phaseHandlers: MessageHandlers<
       return;
     }
     // フリーボードを選んだルームは、1-1 ではなくフリーボードに入る。
+    // アイデアから始めるルームは、課題と問いのフェーズを通らず 3-1 に入る。
     const firstStep: RoomPhase =
       getBoardMode(ctx.sql) === "free"
         ? { kind: "free" }
-        : { kind: "step", phase: 1, step: 1 };
+        : { kind: "step", phase: getStartPhase(ctx.sql), step: 1 };
     ctx.storage.transactionSync(() => {
       recordProgressTransition(ctx.sql, getPhase(ctx.sql), firstStep, "next");
       savePhase(ctx.sql, firstStep);

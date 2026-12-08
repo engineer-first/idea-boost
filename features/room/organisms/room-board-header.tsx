@@ -96,6 +96,7 @@ import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
+import { useBoardStartPhase } from "../molecules/skipped-steps-context";
 import {
   type StepGuideController,
   StepOneOnboardingSlide,
@@ -454,6 +455,8 @@ export function RoomBoardHeader({
     null,
   );
   const requestedTimerStart = useRef<string | null>(null);
+  // 最初のステップ（1-1、アイデアから始めた部屋は 3-1）は、案内を閉じてからタイマーを始める。
+  const startPhase = useBoardStartPhase();
   const handleGuidePhaseReady = useCallback(
     (readyPhaseKey: string) => {
       if (readyPhaseKey === guidePhaseKey) setReadyGuidePhaseKey(readyPhaseKey);
@@ -466,7 +469,8 @@ export function RoomBoardHeader({
       return;
     }
     if (
-      (isPhaseStep(phase, 1, 1) && readyGuidePhaseKey !== guidePhaseKey) ||
+      (isPhaseStep(phase, startPhase, 1) &&
+        readyGuidePhaseKey !== guidePhaseKey) ||
       phase.kind !== "step" ||
       !isAutomaticStarter ||
       isRemovingMember ||
@@ -509,15 +513,16 @@ export function RoomBoardHeader({
     sharingDuration,
     onTimerStart,
     stepMinutes,
+    startPhase,
   ]);
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
   const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
   const handleInitialOnboardingReady = useCallback(
-    () => handleGuidePhaseReady("1-1"),
-    [handleGuidePhaseReady],
+    () => handleGuidePhaseReady(`${startPhase}-1`),
+    [handleGuidePhaseReady, startPhase],
   );
-  const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, 1, 1);
+  const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry =
     phase.kind === "step" && phase.phase === 3 && phase.step === 1;
   const isFinalStep = isPhaseStep(phase, 3, 5);

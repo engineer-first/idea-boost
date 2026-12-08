@@ -218,6 +218,8 @@ import {
   resetSharingForPhase,
 } from "./sharing-state";
 import { getSkippedSteps, skippedStepsHandlers } from "./skipped-steps";
+import { startPhaseHandlers } from "./start-phase";
+import { getStartPhase } from "./start-phase-store";
 import { getStepMinutes, stepMinutesHandlers } from "./step-minutes";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
@@ -241,6 +243,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
   ...boardModeHandlers,
+  ...startPhaseHandlers,
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
@@ -279,6 +282,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:skipped-steps":
     case "room:recipe-consult":
     case "room:board-mode":
+    case "room:start-phase":
     case "room:board-features":
     case "room:note-style":
     case "member:rename":
@@ -2110,7 +2114,11 @@ export class RoomDO extends DurableObject {
       isBoardMutation(message) &&
       message.type !== "note:update-font-size" &&
       message.type !== "idea-map:resize" &&
-      !isTimerExemptPersonalNoteMutation(phase, message) &&
+      !isTimerExemptPersonalNoteMutation(
+        phase,
+        message,
+        getStartPhase(this.sql),
+      ) &&
       !["running", "ended"].includes(getTimerState(this.sql).status) &&
       // ステップが進む直前に離した移動は、進んだ直後に限り保存する（#1442）。
       !isReleasedBeforeStepAdvance(this.sql, message);
@@ -2372,6 +2380,7 @@ export class RoomDO extends DurableObject {
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
       boardMode: getBoardMode(this.sql),
+      startPhase: getStartPhase(this.sql),
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,

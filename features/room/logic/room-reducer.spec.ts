@@ -22,6 +22,7 @@ import {
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applySkippedStepsServerMessage,
+  applyStartPhaseServerMessage,
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
@@ -808,6 +809,45 @@ describe("applySkippedStepsServerMessage", () => {
         operationId,
       }),
     ).toEqual(["1-3"]);
+  });
+});
+
+describe("applyStartPhaseServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の始めるフェーズに置き換え、欠落（旧サーバー）は課題から始める", () => {
+    expect(
+      applyStartPhaseServerMessage(1, { ...snapshot, startPhase: 3 }),
+    ).toBe(3);
+    expect(applyStartPhaseServerMessage(3, snapshot)).toBe(1);
+  });
+
+  it("変更の通知で置き換え、ほかのメッセージでは変えない", () => {
+    expect(
+      applyStartPhaseServerMessage(1, {
+        type: "room:start-phase-changed",
+        startPhase: 3,
+        operationId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe(3);
+    expect(
+      applyStartPhaseServerMessage(3, {
+        type: "room:board-mode-changed",
+        boardMode: "free",
+        operationId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe(3);
   });
 });
 

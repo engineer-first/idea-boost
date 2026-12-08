@@ -1,5 +1,6 @@
 import type { AppLocale } from "@/contracts/app-locale";
 import { RESULT_STEP_BY_PHASE } from "@/contracts/phase";
+import type { StartPhase } from "@/contracts/start-phase";
 import {
   DOT_VOTE_CRITERIA,
   type DotVotePhase,
@@ -383,6 +384,41 @@ const DECISION_TARGETS_EN: Record<string, string> = Object.fromEntries(
     target,
   ]),
 );
+
+// アイデアから始めた部屋（課題・問いのフェーズを通らない）の 3-1。決めた問いは無いので、
+// ルームのテーマに答える案内にする。絵（問いから案を考える例）はそのまま使う。
+export function withoutDecidedQuestion(
+  slides: readonly StepGuideSlide[],
+  phaseKey: string,
+  startPhase: StartPhase,
+  locale: AppLocale,
+): readonly StepGuideSlide[] {
+  if (startPhase !== 3 || phaseKey !== "3-1") return slides;
+  const english = locale === "en";
+  const [purpose, example, ...rest] = slides;
+  if (!purpose || !example) return slides;
+  return [
+    {
+      ...purpose,
+      title: english
+        ? "Write solutions to the room's theme, one per note."
+        : "テーマに答える解決策を、1枚に1つ書こう。",
+      illustrationAlt: english
+        ? "Think of solutions to the theme, one per note"
+        : "テーマに対し、1枚に1つずつ解決策を考える",
+    },
+    {
+      ...example,
+      title: english
+        ? "Use the theme as a hint for solutions."
+        : "テーマをヒントに、解決策を考えてみよう。",
+      description: english
+        ? "Example: How might we check our belongings without relying on memory?"
+        : "例：どうしたら、記憶に頼らず持ち物を確認できるだろう？",
+    },
+    ...rest,
+  ];
+}
 
 // 開始待ちで投票を外したフェーズの決定。票は無いので、票に触れない説明にし、
 // 票を映す動画は出さない（絵だけにする）。アイデアの決定は2軸マップを見て決めることを残す。

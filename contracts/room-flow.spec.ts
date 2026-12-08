@@ -6,6 +6,7 @@ import {
   VOTING_STEP_BY_PHASE,
 } from "./phase";
 import {
+  listFlowPhases,
   listFlowSteps,
   ROOM_FLOW,
   SKIPPABLE_STEP_KINDS,
@@ -65,5 +66,18 @@ describe("ステップを種類の並びで持つ", () => {
         next ? { kind: "step", phase: next.phase, step: next.step } : current,
       );
     }
+  });
+});
+
+describe("始めるフェーズ", () => {
+  it("アイデアから始めると、課題・問いのフェーズを通らず、アイデアのフェーズだけを進む", () => {
+    expect(listFlowPhases(3)).toEqual([3]);
+    expect(listFlowPhases()).toEqual([1, 2, 3]);
+    expect(listFlowSteps(["3-3"], 3).map((step) => step.key)).toEqual([
+      "3-1",
+      "3-2",
+      "3-4",
+      "3-5",
+    ]);
   });
 });

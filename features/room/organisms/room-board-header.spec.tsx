@@ -17,6 +17,7 @@ import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
+import { StartPhaseProvider } from "../molecules/skipped-steps-context";
 import { RoomBoardHeader } from "./room-board-header";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -117,6 +118,28 @@ describe("RoomBoardHeader", () => {
     await waitFor(() =>
       expect(props.onTimerStart).toHaveBeenCalledWith(240_000),
     );
+  });
+  it("アイデアから始めた部屋は、最初の 3-1 で案内を閉じてからタイマーを始める", async () => {
+    localStorage.removeItem(stepGuideSeenStorageKey(ME, "3-1"));
+    const props = setupProps({
+      phase: buildPhaseStep(1, 3),
+      progress: {
+        ...connectedProgress(buildMembers(2, ME)),
+        connectedUserIds: [ME],
+      },
+    });
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <RoomBoardHeader {...props} />
+      </StartPhaseProvider>,
+    );
+    const guide = await screen.findByRole("dialog", {
+      name: "テーマに答える解決策を、1枚に1つ書こう。",
+    });
+    expect(guide).toBeVisible();
+    expect(props.onTimerStart).not.toHaveBeenCalled();
+    fireEvent.keyDown(guide, { key: "Escape" });
+    await waitFor(() => expect(props.onTimerStart).toHaveBeenCalledTimes(1));
   });
   it("待機室で変えた時間があれば、その時間で自動開始する", async () => {
     const props = setup({

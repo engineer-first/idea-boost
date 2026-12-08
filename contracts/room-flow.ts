@@ -52,16 +52,25 @@ export type FlowStep = {
   key: string;
 };
 
-// 3フェーズのステップを進む順に並べる。開始待ちで外したステップ（"1-3" の形）は除く。
+// 通るフェーズ。アイデアから始めたルーム（startPhase 3）は、課題・問いのフェーズを通らない。
+export function listFlowPhases(startPhase: PhaseNumber = 1): PhaseNumber[] {
+  return PHASE_NUMBERS.filter((phase) => phase >= startPhase);
+}
+
+// 3フェーズのステップを進む順に並べる。開始待ちで外したステップ（"1-3" の形）と、
+// 始めるフェーズより前のフェーズのステップは除く。
 export function listFlowSteps(
   skippedSteps: readonly string[],
+  startPhase: PhaseNumber = 1,
 ): readonly FlowStep[] {
-  return PHASE_NUMBERS.flatMap((phase) =>
-    ROOM_FLOW[phase].map((kind, index) => ({
-      phase,
-      step: index + 1,
-      kind,
-      key: `${phase}-${index + 1}`,
-    })),
-  ).filter((item) => !skippedSteps.includes(item.key));
+  return listFlowPhases(startPhase)
+    .flatMap((phase) =>
+      ROOM_FLOW[phase].map((kind, index) => ({
+        phase,
+        step: index + 1,
+        kind,
+        key: `${phase}-${index + 1}`,
+      })),
+    )
+    .filter((item) => !skippedSteps.includes(item.key));
 }
