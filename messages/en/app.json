@@ -1514,7 +1514,7 @@
     "gaugeLabel": "Time left"
   },
   "boardIdeaGuide": {
-    "heading": "Write ways to answer the question",
+    "heading": "Write ways to solve it",
     "description": "Write one possible solution on each note.",
     "hintDescription": "Selecting a hint creates one private note. Add your own idea to it.",
     "hint1": "Make it easier",

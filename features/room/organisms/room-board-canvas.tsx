@@ -135,6 +135,7 @@ import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isSkippedStep,
   useBoardSkippedSteps,
+  useBoardStartPhase,
 } from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
 
@@ -769,7 +770,12 @@ export function RoomBoardCanvas({
         : null;
   const isPersonalNoteEntryPhase =
     phase.kind === "step" && phase.step === 1 && phase.phase <= 3;
-  const isInitialPersonalEntryPhase = isPhaseStep(phase, 1, 1);
+  // 最初のステップ（1-1、アイデアから始めた部屋は 3-1）は、タイマーの前でも自分の付箋を書ける（RoomDO と同じ）。
+  const isInitialPersonalEntryPhase = isPhaseStep(
+    phase,
+    useBoardStartPhase(),
+    1,
+  );
   const privateNotesInteractionBlocked =
     boardInteractionBlocked && !isInitialPersonalEntryPhase;
   // スマホ縦の共有・整理などでは、マイ付箋を右の欄ではなく画面下のシートにして盤面を隠さない（B1）。

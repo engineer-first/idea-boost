@@ -11,6 +11,7 @@ import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
 import { readOutcomeState } from "./shared-outcomes";
+import { getStartPhase } from "./start-phase-store";
 
 type FixedScene = {
   kind: CompletedSceneKind;
@@ -68,10 +69,11 @@ export function fixCompletion(
   now: number,
 ): void {
   if (readCompletion(sql)) return;
-  // 通った決定のステップの分だけ決定が要る。流れに沿った部屋は決定を外せないので 3 件、
-  // フリーボードから進んだ部屋は 3-5 の決めたアイデアだけ。
+  // 通った決定のステップの分だけ決定が要る。流れに沿った部屋は決定を外せないので、
+  // 始めたフェーズから 3 までの件数。フリーボードから進んだ部屋は 3-5 の決めたアイデアだけ。
   const freeBoard = getBoardMode(sql) === "free";
-  const requiredPhases = freeBoard ? [3] : [1, 2, 3];
+  const startPhase = freeBoard ? 3 : getStartPhase(sql);
+  const requiredPhases = [1, 2, 3].filter((phase) => phase >= startPhase);
   if (
     !requiredPhases.every((phase) =>
       snapshot.decisions.some((d) => d.phase === phase),
@@ -82,8 +84,10 @@ export function fixCompletion(
   if (!outcome || outcome.disbanded)
     throw new Error("完了記録の保存先がありません。");
   // フリーボードから進んだ部屋は、整理・課題・問い・2軸を通らないので、アイデアの決定の場面だけを残す。
+  // アイデアから始めた部屋は、通らなかった課題・問いのフェーズの場面を残さない。
   const scenes: FixedScene[] = sceneTransitions
     .filter((t) => !freeBoard || t.kind === "idea-decision")
+    .filter((t) => t.phase >= startPhase)
     .map((t) => {
       const row = sql
         .exec<{ id: string; exited_at: number; save_status: string }>(
@@ -236,7 +240,8 @@ export class CompletedRoomStorage {
   }
   /**
    * 本人がつないだ AI に渡す、決めた内容。決めていない課題・問いは項目ごと入れず、
-   * フリーボードから決めた部屋は、決めたときの板の付箋（外したもの・空・決めた案を除く）を添える。
+   * フリーボードやアイデアから始めた部屋は、決めたときの板の付箋（外したもの・空・決めた案を除く）を添える。
+   * 課題・問いが無い分、ほかに出た案が AI の手がかりになる。
    */
   async aiOutcome(userId: string): Promise<AiOutcome | null> {
     const room = await this.get(userId);
@@ -254,7 +259,8 @@ export class CompletedRoomStorage {
       ...(question ? { question } : {}),
       idea: room.idea,
     };
-    if (getBoardMode(this.sql) !== "free") return outcome;
+    if (getBoardMode(this.sql) !== "free" && getStartPhase(this.sql) !== 3)
+      return outcome;
     const decidedIds = new Set(room.decisions.map((d) => d.noteId));
     const scene = await this.board(userId, "idea-decision");
     if (!this.authorized(userId)) return null;

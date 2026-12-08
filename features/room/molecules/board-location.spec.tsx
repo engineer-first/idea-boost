@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { BoardLocation } from "./board-location";
 import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
+import { StartPhaseProvider } from "./skipped-steps-context";
 
 type Listener = (event: { matches: boolean }) => void;
 
@@ -89,5 +90,27 @@ describe("フリーボードの現在地", () => {
       "フリーボード",
     );
     expect(screen.queryByTestId("board-location-trigger")).toBeNull();
+  });
+});
+
+describe("アイデアから始めた部屋の現在地", () => {
+  it("進み具合はアイデアのフェーズのステップだけで数え、全体の流れにも課題・問いのフェーズを出さない", () => {
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <BoardLocation phase={buildPhaseStep(1, 3)} />
+      </StartPhaseProvider>,
+    );
+    expect(screen.getByTestId("board-progress-rail")).toHaveAttribute(
+      "aria-valuemax",
+      "5",
+    );
+    expect(screen.getByTestId("board-progress-rail")).toHaveAttribute(
+      "aria-valuenow",
+      "1",
+    );
+    fireEvent.click(screen.getByTestId("board-location-trigger"));
+    expect(screen.queryByTestId("board-phase-1")).toBeNull();
+    expect(screen.queryByTestId("board-phase-2")).toBeNull();
+    expect(screen.getByTestId("board-phase-3")).toBeInTheDocument();
   });
 });

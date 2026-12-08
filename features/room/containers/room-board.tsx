@@ -1149,6 +1149,7 @@ export function RoomBoard({
           roomState.boardMode === "free" ? roomState.noteStyle : "sticky"
         }
         freeBoardRoom={roomState.boardMode === "free"}
+        startPhase={roomState.startPhase}
         onPrivateNoteContentChange={drafts.blur}
         onPrivateNoteDelete={notes.deleteNote}
         onNextPhase={handleNextPhase}

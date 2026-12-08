@@ -30,6 +30,7 @@ import type {
   TimerState,
 } from "@/contracts/room-protocol";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
+import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 
 export type Member = ProtocolMember;
@@ -134,6 +135,17 @@ export function applyBoardModeServerMessage(
   if (message.type === "snapshot")
     return message.boardMode ?? DEFAULT_BOARD_MODE;
   if (message.type === "room:board-mode-changed") return message.boardMode;
+  return state;
+}
+
+// 始めるフェーズ。真実は RoomDO にあり、欠落（旧サーバー）は課題から始める。
+export function applyStartPhaseServerMessage(
+  state: StartPhase,
+  message: ServerMessage,
+): StartPhase {
+  if (message.type === "snapshot")
+    return message.startPhase ?? DEFAULT_START_PHASE;
+  if (message.type === "room:start-phase-changed") return message.startPhase;
   return state;
 }
 
@@ -281,6 +293,7 @@ export function applyMemberServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:start-phase-changed":
     case "room:board-features-changed":
     case "room:note-style-changed":
     case "stroke:added":
@@ -374,6 +387,7 @@ export function applyVotingCompletionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:start-phase-changed":
     case "room:board-features-changed":
     case "room:note-style-changed":
     case "stroke:added":
@@ -471,6 +485,7 @@ export function applyDecisionServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:start-phase-changed":
     case "room:board-features-changed":
     case "room:note-style-changed":
     case "stroke:added":
@@ -582,6 +597,7 @@ export function applyPhaseServerMessage(
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
     case "room:board-mode-changed":
+    case "room:start-phase-changed":
     case "room:board-features-changed":
     case "room:note-style-changed":
     case "stroke:added":

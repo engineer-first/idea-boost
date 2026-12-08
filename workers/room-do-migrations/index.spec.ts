@@ -79,6 +79,7 @@ const ALL_TABLES = [
   "shared_outcome_state",
   "sharing_state",
   "skipped_steps",
+  "start_phase",
   "step_minutes",
   "timer_state",
   "used_note_drag_ids",

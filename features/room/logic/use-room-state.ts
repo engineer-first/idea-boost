@@ -24,6 +24,7 @@ import type {
   TimerState,
 } from "@/contracts/room-protocol";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
+import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { roomNotify } from "./room-notify";
 import {
@@ -45,6 +46,7 @@ import {
   applyPhaseServerMessage,
   applySharingServerMessage,
   applySkippedStepsServerMessage,
+  applyStartPhaseServerMessage,
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
@@ -83,6 +85,8 @@ export type UseRoomStateResult = {
   ideaMapSettings: IdeaMapSettings;
   skippedSteps: SkippedSteps;
   boardMode: BoardMode;
+  // 始めるフェーズ（課題から／アイデアから）。
+  startPhase: StartPhase;
   strokes: BoardStroke[];
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
@@ -129,6 +133,7 @@ export function useRoomState(options: {
   const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
   const [skippedSteps, setSkippedSteps] = useState<SkippedSteps>([]);
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
+  const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
@@ -216,6 +221,9 @@ export function useRoomState(options: {
         applySkippedStepsServerMessage(current, message),
       );
       setBoardMode((current) => applyBoardModeServerMessage(current, message));
+      setStartPhase((current) =>
+        applyStartPhaseServerMessage(current, message),
+      );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
@@ -262,6 +270,7 @@ export function useRoomState(options: {
     ideaMapSettings,
     skippedSteps,
     boardMode,
+    startPhase,
     strokes,
     boardFeatures,
     noteStyle,

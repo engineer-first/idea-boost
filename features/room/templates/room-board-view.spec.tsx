@@ -2491,6 +2491,24 @@ describe("RoomBoardView", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeVisible();
   });
 
+  it("アイデアから始めた部屋は、課題・問いが無くても決めたアイデアで成果を見せる", () => {
+    const idea = buildNote({
+      id: "99999999-9999-4999-8999-999999999999",
+      content: "駅前で朝市を開く",
+    });
+    setup({
+      phase: buildPhaseStep(5, 3),
+      notes: [idea],
+      decision: buildDecision({ phase: 3, noteId: idea.id }),
+      outcomePublished: true,
+      startPhase: 3,
+    });
+    expect(
+      screen.getByRole("heading", { name: "チームで決めた成果" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "成果をコピー" })).toBeVisible();
+  });
+
   it("成果が欠けた状態や切断時は保存を許さず再接続を案内する", () => {
     const idea = buildNote({
       id: "99999999-9999-4999-8999-999999999999",
@@ -4080,6 +4098,16 @@ describe("RoomBoardView", () => {
 
       fireEvent.keyDown(getNoteSurface(card), { key: "Backspace" });
       expect(props.onPrivateNoteDelete).toHaveBeenCalledWith(privateNote.id);
+    });
+
+    it("アイデアから始めた部屋は、最初のステップの 3-1 でタイマー未開始でも個人付箋を書ける", () => {
+      setup({
+        phase: buildPhaseStep(1, 3),
+        timer: { status: "idle" },
+        notes: [],
+        startPhase: 3,
+      });
+      expect(getPrivateNoteComposer()).toBeEnabled();
     });
 
     it("個人執筆中は共有済み付箋を背景に表示して操作不可にし、個人付箋は入力できる", () => {

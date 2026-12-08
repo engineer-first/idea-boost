@@ -3,8 +3,9 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
+import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 
-// 開始待ちで外したステップを、ボードの中のステップの並び・予告・決定の操作へ配る。
+// 開始待ちで外したステップと始めるフェーズを、ボードの中のステップの並び・予告・決定の操作へ配る。
 // 真実は RoomDO にあり、ここは useRoomState が畳み込んだ値をそのまま渡すだけ。
 const SkippedStepsContext = createContext<SkippedSteps>([]);
 
@@ -24,6 +25,28 @@ export function SkippedStepsProvider({
 
 export function useBoardSkippedSteps(): SkippedSteps {
   return useContext(SkippedStepsContext);
+}
+
+// 始めるフェーズ（課題から／アイデアから）を、ステップの並び・現在地へ配る。
+// アイデアから始めた部屋は、課題・問いのフェーズを並べない。真実は RoomDO にある。
+const StartPhaseContext = createContext<StartPhase>(DEFAULT_START_PHASE);
+
+export function StartPhaseProvider({
+  startPhase,
+  children,
+}: {
+  startPhase: StartPhase;
+  children: ReactNode;
+}) {
+  return (
+    <StartPhaseContext.Provider value={startPhase}>
+      {children}
+    </StartPhaseContext.Provider>
+  );
+}
+
+export function useBoardStartPhase(): StartPhase {
+  return useContext(StartPhaseContext);
 }
 
 // そのステップを開始待ちで外したか。

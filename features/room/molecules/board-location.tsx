@@ -10,7 +10,10 @@ import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import { useBoardSkippedSteps } from "./skipped-steps-context";
+import {
+  useBoardSkippedSteps,
+  useBoardStartPhase,
+} from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
 const WIDE_QUERY = "(width >= 900px)";
@@ -108,8 +111,9 @@ export function BoardLocation({
   const phaseName =
     phase.kind === "step" ? translate(`phaseNames.${phase.phase}`) : title;
   // 開始待ちで外したステップは、進み具合の数にも入れない。
+  // アイデアから始めた部屋は、通らない課題・問いのフェーズのステップも数えない。
   const skippedSteps = useBoardSkippedSteps();
-  const flowSteps = listFlowSteps(skippedSteps);
+  const flowSteps = listFlowSteps(skippedSteps, useBoardStartPhase());
   const currentPosition =
     phase.kind === "step"
       ? flowSteps.findIndex(

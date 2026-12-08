@@ -33,6 +33,7 @@ import {
 import { RoomNameSchema } from "./room-name";
 import { SharingReactionKindSchema } from "./sharing-reactions";
 import { SkippedStepsSchema } from "./skipped-steps";
+import { StartPhaseSchema } from "./start-phase";
 import {
   StepKeySchema,
   StepMinutesMapSchema,
@@ -472,6 +473,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("room:skipped-steps"),
     skippedSteps: SkippedStepsSchema,
+    operationId: z.guid(),
+  }),
+  // 始めるフェーズ（課題から／アイデアから）を選ぶ。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:start-phase"),
+    startPhase: StartPhaseSchema,
     operationId: z.guid(),
   }),
   // 進め方（流れに沿う／フリーボード）を選ぶ。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
@@ -946,6 +953,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     operationId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("room:start-phase-changed"),
+    startPhase: StartPhaseSchema,
+    operationId: z.guid(),
+  }),
+  z.strictObject({
     type: z.literal("room:board-mode-changed"),
     boardMode: BoardModeSchema,
     operationId: z.guid(),
@@ -1008,6 +1020,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
+    // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。
+    startPhase: StartPhaseSchema.optional(),
     // フリーボードで使う機能。欠落は旧サーバーで、既定のとおり使える（切り替えられない）。
     boardFeatures: BoardFeaturesSchema.optional(),
     // 盤面の付箋の形。欠落は旧サーバーで、付箋型のまま（選べない）。
