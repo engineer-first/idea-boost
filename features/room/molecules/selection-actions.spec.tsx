@@ -14,7 +14,7 @@ function setup(branch: Partial<SelectionBranchProps> = {}, count = 1) {
     onArrange: vi.fn(),
     ...branch,
   };
-  render(
+  const result = render(
     <SelectionActions
       count={count}
       disabled={false}
@@ -23,8 +23,19 @@ function setup(branch: Partial<SelectionBranchProps> = {}, count = 1) {
       branch={props}
     />,
   );
+  rerenderWith = (next: SelectionBranchProps) =>
+    result.rerender(
+      <SelectionActions
+        count={count}
+        disabled={false}
+        onDuplicate={vi.fn()}
+        onArrange={vi.fn()}
+        branch={next}
+      />,
+    );
   return props;
 }
+let rerenderWith: (next: SelectionBranchProps) => void = () => {};
 
 describe("選んだ付箋の枝の操作", () => {
   it("枝を伸ばすを押すと書く欄が開き、Enter で子の付箋を足して続けて書ける", () => {
@@ -80,5 +91,19 @@ describe("選んだ付箋の枝の操作", () => {
       screen.getByRole("button", { name: "枝でつなぐ（左の付箋が親）" }),
     );
     expect(props.onConnect).toHaveBeenCalledOnce();
+  });
+
+  it("選ぶ付箋が変わったら、開いた欄と書きかけを閉じる（前の付箋の子にしない）", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "枝の先に書く" }), {
+      target: { value: "書きかけ" },
+    });
+    rerenderWith({ ...props, actions: { ...props.actions, grow: "q" } });
+    expect(screen.queryByRole("textbox", { name: "枝の先に書く" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveValue(
+      "",
+    );
   });
 });

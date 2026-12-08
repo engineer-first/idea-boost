@@ -12,7 +12,12 @@ const MAX_ROWS = 200;
 
 type Placed = { x: number; y: number; height?: number };
 
-function overlaps(x: number, y: number, note: Placed): boolean {
+/** (x, y) に置く付箋が、置いてある付箋と重なるか。 */
+export function overlapsFreeBoardNote(
+  x: number,
+  y: number,
+  note: Placed,
+): boolean {
   const height = note.height ?? NOTE_HEIGHT;
   return (
     x < note.x + NOTE_WIDTH &&
@@ -32,7 +37,8 @@ export function placeFreeBoardNote(existing: readonly Placed[]): {
     for (let column = 0; column < FREE_BOARD_COLUMNS; column++) {
       const x = FREE_BOARD_ORIGIN.x + column * pitchX;
       const y = FREE_BOARD_ORIGIN.y + row * pitchY;
-      if (!existing.some((note) => overlaps(x, y, note))) return { x, y };
+      if (!existing.some((note) => overlapsFreeBoardNote(x, y, note)))
+        return { x, y };
     }
   return { x: FREE_BOARD_ORIGIN.x, y: FREE_BOARD_ORIGIN.y + MAX_ROWS * pitchY };
 }
@@ -53,7 +59,7 @@ export function placeFreeBoardNoteNear(
   ];
   return (
     candidates.find(
-      ({ x, y }) => !existing.some((note) => overlaps(x, y, note)),
+      ({ x, y }) => !existing.some((note) => overlapsFreeBoardNote(x, y, note)),
     ) ?? placeFreeBoardNote(existing)
   );
 }

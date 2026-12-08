@@ -192,8 +192,16 @@ describe("フリーボードの枝", () => {
     expect(count).toBe(0);
   });
 
-  it("流れに沿って進めるときは、枝を伸ばせない", async () => {
+  it("流れに沿って進めるときは、枝を伸ばすこともつなぐことも外すこともできない", async () => {
     const { a } = await setup("flow");
+    send(a, {
+      type: "branch:connect",
+      parentId: crypto.randomUUID(),
+      childId: crypto.randomUUID(),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "branch:disconnect", childId: crypto.randomUUID() });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
     send(a, {
       type: "branch:grow",
       parentId: crypto.randomUUID(),

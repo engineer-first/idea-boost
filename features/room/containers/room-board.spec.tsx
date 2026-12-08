@@ -5344,6 +5344,42 @@ describe("フリーボード", () => {
 
   // フリーボードにはタイマーが無く、いつも止まった（idle）ままになる。止まったタイマーで
   // 板の操作を止める流れの決まりを当てると、付箋を動かせなくなる（12/8 の指摘）。
+  it("選んだ付箋から枝を伸ばして送り、断られたら書いた文を添えて知らせる", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    const surface = within(screen.getAllByTestId("note-card")[0]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    fireEvent.change(input, { target: { value: "食べ物" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expectSent(socket, {
+      type: "branch:grow",
+      parentId: NOTE_ID,
+      content: "食べ物",
+    });
+    const grow = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .findLast((message) => message.type === "branch:grow");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "error",
+        code: "forbidden",
+        message: "この付箋から枝を伸ばせません。",
+        operationId: grow.operationId,
+      }),
+    );
+    expect(notifyMocks.error).toHaveBeenLastCalledWith(
+      expect.stringContaining("食べ物"),
+    );
+  });
+
   it("タイマーが止まったままでも、ほかの人の付箋を掴んで動かせる", () => {
     const { socket } = connectWithSnapshot(
       [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],

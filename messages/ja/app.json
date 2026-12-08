@@ -1851,7 +1851,8 @@
       "disconnect": "枝を外す",
       "arrange": "枝を並べ直す",
       "collapse": "枝をたたむ",
-      "expand": "たたんだ枝を広げる（{count} 枚）"
+      "expand": "たたんだ枝を広げる（{count} 枚）",
+      "growFailed": "枝を伸ばせませんでした。親の付箋が消えたか、板がいっぱいです。書いた文：{content}"
     }
   },
   "outcomeMap": {

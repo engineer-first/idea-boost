@@ -120,7 +120,7 @@ function isFrozenSharedNoteAtPersonalStep(
 }
 
 // フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
-function listFreeBoardFootprints(
+export function listFreeBoardFootprints(
   sql: SqlStorage,
   phase: number,
 ): { x: number; y: number; height: number }[] {

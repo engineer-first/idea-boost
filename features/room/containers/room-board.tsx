@@ -140,6 +140,7 @@ export function RoomBoard({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  const branchMessages = useTranslations("app.freeBoard.branch");
   const completionNavigationStarted = useRef(false);
   // 自分が「まって！」で止めた工程。準備ができたら自分で押すよう、次へを光らせる。
   const [heldPhaseRevision, setHeldPhaseRevision] = useState<number | null>(
@@ -506,6 +507,22 @@ export function RoomBoard({
     const receivedAt = Date.now();
     drafts.applyMessage(message);
     if (candidates.applyMessage(message)) return;
+    if (message.type === "note:inserted" && message.operationId !== undefined)
+      pendingGrowsRef.current.delete(message.operationId);
+    if (
+      message.type === "error" &&
+      message.operationId !== undefined &&
+      pendingGrowsRef.current.has(message.operationId)
+    ) {
+      const content = pendingGrowsRef.current.get(message.operationId) ?? "";
+      pendingGrowsRef.current.delete(message.operationId);
+      notify.error(
+        branchMessages("growFailed", {
+          content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
+        }),
+      );
+      return;
+    }
     if (message.type === "error") {
       notes.applyMessage(message);
       if (message.operationId !== undefined) {
@@ -631,14 +648,16 @@ export function RoomBoard({
   );
 
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
+  // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
+  const pendingGrowsRef = useRef(new Map<string, string>());
   const handleGrowBranch = useCallback(
-    (parentId: string, content: string) =>
-      send({
-        type: "branch:grow",
-        parentId,
-        content,
-        operationId: crypto.randomUUID(),
-      }) !== false,
+    (parentId: string, content: string) => {
+      const operationId = crypto.randomUUID();
+      const sent =
+        send({ type: "branch:grow", parentId, content, operationId }) !== false;
+      if (sent) pendingGrowsRef.current.set(operationId, content);
+      return sent;
+    },
     [send],
   );
   const handleConnectBranch = useCallback(

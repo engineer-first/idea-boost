@@ -25,7 +25,7 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import type { BoardBranch } from "@/contracts/board-branch";
+import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type {
   BoardStroke,
@@ -541,16 +541,29 @@ export function RoomBoardCanvas({
   const hiddenNoteIds = branchAvailable
     ? hiddenByCollapse(branches, collapsedBranches)
     : NO_HIDDEN_NOTES;
-  const toggleBranchCollapse = (noteId: string) => {
+  const toggleBranchCollapse = (noteId: string, counted = true) => {
     const collapsing = !collapsedBranches.has(noteId);
+    // 隠れる付箋を選んだままにしない（見えないまま動かしたり数えたりしない）。
+    if (collapsing) {
+      const hiding = new Set(descendantsOf(branches, noteId));
+      if (selectionIds.some((id) => hiding.has(id))) onSelect(null);
+    }
     setCollapsedBranches((current) => {
       const next = new Set(current);
       if (next.has(noteId)) next.delete(noteId);
       else next.add(noteId);
       return next;
     });
-    onBranchToolUsed?.(collapsing ? "collapse" : "expand");
+    if (counted) onBranchToolUsed?.(collapsing ? "collapse" : "expand");
   };
+  // 子がいなくなった付箋は、たたんだ印を外す（あとで子をつないだときにいきなり隠さない）。
+  useEffect(() => {
+    setCollapsedBranches((current) => {
+      const parents = new Set(branches.map((branch) => branch.parentId));
+      const next = new Set([...current].filter((id) => parents.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [branches]);
   // フリーボードで書いた付箋は、書いた本人の画面でだけ、書く欄のすぐ上にいったん置く（置き場所を選ぶ）。
   // 掴んで板に置けばその場所へ動かし、触らなければ約 3 秒でアプリが決めた場所へ入る様子を見せる。
   // ペンに持ち替えたら、待たずに板へ入れる。
@@ -1758,7 +1771,7 @@ export function RoomBoardCanvas({
                                   if (!parentId || !onGrowBranch) return false;
                                   // 畳んだ枝に足したら、足した付箋が見えるように広げる。
                                   if (collapsedBranches.has(parentId))
-                                    toggleBranchCollapse(parentId);
+                                    toggleBranchCollapse(parentId, false);
                                   const sent = onGrowBranch(parentId, content);
                                   if (sent) onBranchToolUsed?.("grow");
                                   return sent;

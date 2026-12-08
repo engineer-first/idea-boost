@@ -12,6 +12,7 @@ import {
   MEMBER_COLOR_ASSIGNMENT_ORDER,
   MemberSchema,
   NOTE_COLOR_PALETTE,
+  NOTE_CONTENT_MAX_LENGTH,
   NoteColorSchema,
   NoteSchema,
   parseClientMessage,
@@ -1830,5 +1831,73 @@ describe("フリーボードの機能のオン・オフ", () => {
         operationId,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("フリーボードの枝", () => {
+  const parentId = "11111111-1111-4111-8111-111111111111";
+  const childId = "22222222-2222-4222-8222-222222222222";
+  const operationId = "33333333-3333-4333-8333-333333333333";
+
+  it("伸ばす・つなぐ・外すを送れる。伸ばす本文の前後の空白は落とす", () => {
+    expect(
+      ClientMessageSchema.parse({
+        type: "branch:grow",
+        parentId,
+        content: "  食べ物 ",
+        operationId,
+      }),
+    ).toMatchObject({ content: "食べ物" });
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "branch:connect",
+        parentId,
+        childId,
+      }).success,
+    ).toBe(true);
+    expect(
+      ClientMessageSchema.safeParse({ type: "branch:disconnect", childId })
+        .success,
+    ).toBe(true);
+  });
+
+  it("空の本文・長すぎる本文・置き場所や作った人の指定・id でない値は受けない", () => {
+    const grow = { type: "branch:grow", parentId, operationId };
+    for (const content of ["", "   ", "あ".repeat(NOTE_CONTENT_MAX_LENGTH + 1)])
+      expect(ClientMessageSchema.safeParse({ ...grow, content }).success).toBe(
+        false,
+      );
+    expect(
+      ClientMessageSchema.safeParse({ ...grow, content: "子", x: 0, y: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "branch:connect",
+        parentId,
+        childId,
+        authorId: childId,
+      }).success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "branch:connect",
+        parentId: "root",
+        childId,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("サーバーは足した枝と外した子の id を届ける", () => {
+    expect(
+      ServerMessageSchema.parse({
+        type: "branch:added",
+        branch: { parentId, childId },
+      }),
+    ).toMatchObject({ branch: { parentId, childId } });
+    expect(
+      ServerMessageSchema.safeParse({ type: "branch:deleted", childId })
+        .success,
+    ).toBe(true);
   });
 });

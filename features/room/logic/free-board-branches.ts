@@ -1,4 +1,8 @@
-import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import {
+  CANVAS_COORDINATE_LIMIT,
+  getNoteHeight,
+  NOTE_WIDTH,
+} from "@/contracts/board";
 import {
   BOARD_BRANCH_GAP_X,
   type BoardBranch,
@@ -91,6 +95,9 @@ export function hiddenByCollapse(
  * 枝を並べ直す。親は動かさず、子を親の右に今の上からの順で積み、孫はさらに右へ置く。
  * 押したときだけ動かし、並べた後も付箋はいつでも動かせる（木の形に固定しない）。
  */
+const clamp = (value: number) =>
+  Math.min(CANVAS_COORDINATE_LIMIT, Math.max(-CANVAS_COORDINATE_LIMIT, value));
+
 export function arrangeBranch(
   rootId: string,
   notes: readonly BranchNote[],
@@ -109,7 +116,8 @@ export function arrangeBranch(
   const seen = new Set([rootId]);
   // 付箋を置き、その枝全体が使う高さを返す。
   const place = (note: BranchNote, x: number, y: number): number => {
-    if (note.id !== rootId) positions.push({ id: note.id, x, y });
+    if (note.id !== rootId)
+      positions.push({ id: note.id, x: clamp(x), y: clamp(y) });
     const height = getNoteHeight(note.content, note.fontSize);
     let cursor = y;
     let placed = false;

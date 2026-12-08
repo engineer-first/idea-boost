@@ -2,22 +2,14 @@
 // 枝は在籍者全員に見える共有付箋どうしだけを結び、在籍者全員に届ける。誰が引いたかは画面に出さない。
 // 枝は線を描くだけで、付箋の位置は縛らない。枝を切ったフリーボードでは受けない。
 
+import { NOTE_DEFAULT_FONT_SIZE } from "../../contracts/board";
 import {
-  CANVAS_COORDINATE_LIMIT,
-  getNoteHeight,
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_WIDTH,
-} from "../../contracts/board";
-import {
-  BOARD_BRANCH_GAP_X,
   type BoardBranch,
+  placeBranchChild,
   wouldCreateCycle,
 } from "../../contracts/board-branch";
 import { isBoardFeatureOn } from "../../contracts/board-features";
-import {
-  FREE_BOARD_GAP,
-  FREE_BOARD_NOTE_LIMIT,
-} from "../../contracts/free-board-placement";
+import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import { notePhaseOf } from "../../contracts/phase";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { visibleTo } from "../visibility";
@@ -25,6 +17,7 @@ import { getBoardFeatures } from "./board-features-store";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { getMemberColor, isMember } from "./members";
+import { listFreeBoardFootprints } from "./note-handlers";
 import {
   broadcastNoteInserted,
   findNote,
@@ -164,43 +157,6 @@ function saveBranch(ctx: HandlerCtx, parent: NoteRow, child: NoteRow): void {
   );
 }
 
-/** 親の右に、今ある子の下へ続けて置く。子が無ければ親と同じ高さ。 */
-function placeChild(
-  ctx: HandlerCtx,
-  parent: NoteRow,
-): { x: number; y: number } {
-  const children = ctx.sql
-    .exec<{ y: number; content: string; font_size: number }>(
-      `SELECT n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
-         FROM board_branches b
-         JOIN notes n ON n.id = b.child_note_id
-         LEFT JOIN note_appearances a ON a.note_id = n.id
-        WHERE b.parent_note_id = ?1`,
-      parent.id,
-      NOTE_DEFAULT_FONT_SIZE,
-    )
-    .toArray();
-  const y =
-    children.length === 0
-      ? parent.y
-      : Math.max(
-          ...children.map(
-            (child) =>
-              Number(child.y) +
-              getNoteHeight(String(child.content), Number(child.font_size)),
-          ),
-        ) + FREE_BOARD_GAP;
-  const clamp = (value: number) =>
-    Math.min(
-      CANVAS_COORDINATE_LIMIT,
-      Math.max(-CANVAS_COORDINATE_LIMIT, value),
-    );
-  return {
-    x: clamp(parent.x + NOTE_WIDTH + BOARD_BRANCH_GAP_X),
-    y: clamp(y),
-  };
-}
-
 export const boardBranchHandlers: MessageHandlers<
   "branch:grow" | "branch:connect" | "branch:disconnect"
 > = {
@@ -237,7 +193,10 @@ export const boardBranchHandlers: MessageHandlers<
       return;
     }
     const now = new Date().toISOString();
-    const position = placeChild(ctx, parent);
+    const position = placeBranchChild(
+      parent,
+      listFreeBoardFootprints(ctx.sql, notePhase),
+    );
     const note: NoteRow = {
       id: crypto.randomUUID(),
       author_id: ctx.userId,
@@ -273,7 +232,12 @@ export const boardBranchHandlers: MessageHandlers<
       // 輪の判定は、見える・見えないに関わらずすべての枝で行う。
       wouldCreateCycle(allBoardBranches(ctx.sql), parent.id, child.id)
     ) {
-      replyForbidden(ctx);
+      // 二人がほぼ同時に操作して付箋が消えた・輪になったときなど。権限の話ではない。
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: "この 2 枚は枝でつなげませんでした。",
+      });
       return;
     }
     saveBranch(ctx, parent, child);

@@ -58,6 +58,14 @@ export function SelectionActions({
   const [growing, setGrowing] = useState(false);
   const [draft, setDraft] = useState("");
   const actions = branch?.actions;
+  // 選ぶ付箋が変わったら、開いた欄と書きかけを前の付箋の子にしない。
+  const growTarget = actions?.grow ?? null;
+  const [openedFor, setOpenedFor] = useState(growTarget);
+  if (openedFor !== growTarget) {
+    setOpenedFor(growTarget);
+    setGrowing(false);
+    setDraft("");
+  }
   const focusOnOpen = useCallback((input: HTMLInputElement | null) => {
     input?.focus();
   }, []);

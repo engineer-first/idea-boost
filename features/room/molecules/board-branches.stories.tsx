@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { NOTE_WIDTH } from "@/contracts/board";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
   BoardBranchLines,
   BoardBranchToggles,
@@ -39,7 +40,7 @@ function Frame({
             width: note.width,
             height: note.height,
             padding: 8,
-            background: "#fff3a6",
+            background: NOTE_COLOR_STYLES.yellow.backgroundColor,
             borderRadius: 4,
           }}
         >

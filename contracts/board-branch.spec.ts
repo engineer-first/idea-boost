@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { NOTE_HEIGHT, NOTE_WIDTH } from "./board";
 import {
   ancestorsOf,
+  BOARD_BRANCH_GAP_X,
   type BoardBranch,
   descendantsOf,
+  placeBranchChild,
   wouldCreateCycle,
 } from "./board-branch";
+import { FREE_BOARD_GAP } from "./free-board-placement";
 
 const [a, b, c, d] = [
   "11111111-1111-4111-8111-111111111111",
@@ -38,5 +42,20 @@ describe("フリーボードの枝の木", () => {
     ];
     expect(ancestorsOf(loop, a)).toEqual([b]);
     expect(descendantsOf(loop, a)).toEqual([b]);
+  });
+});
+
+describe("placeBranchChild", () => {
+  const parent = { x: 0, y: 0 };
+  const x = NOTE_WIDTH + BOARD_BRANCH_GAP_X;
+  it("親の右の、親と同じ高さに置く", () => {
+    expect(placeBranchChild(parent, [parent])).toEqual({ x, y: 0 });
+  });
+  it("右にある付箋（前に伸ばした子やほかの付箋）と重ならない所まで下へずらす", () => {
+    const tall = { x, y: 0, height: NOTE_HEIGHT * 2 };
+    expect(placeBranchChild(parent, [parent, tall])).toEqual({
+      x,
+      y: NOTE_HEIGHT * 2 + FREE_BOARD_GAP,
+    });
   });
 });

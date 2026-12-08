@@ -1,6 +1,8 @@
 // フリーボードの枝。付箋（親）から付箋（子）へ伸びる線で、子は親を 1 つだけ持つ（木の形）。
 // 枝は線を描くだけで、付箋の位置は縛らない（付箋はいつでも動かせる）。
 import { z } from "zod";
+import { CANVAS_COORDINATE_LIMIT, NOTE_HEIGHT, NOTE_WIDTH } from "./board";
+import { FREE_BOARD_GAP, overlapsFreeBoardNote } from "./free-board-placement";
 
 export const BoardBranchSchema = z.strictObject({
   parentId: z.guid(),
@@ -10,6 +12,36 @@ export type BoardBranch = z.infer<typeof BoardBranchSchema>;
 
 // 枝を伸ばしたとき、子の付箋を親の右のどれだけ先に置くか。
 export const BOARD_BRANCH_GAP_X = 72;
+// 重ならない所を探して下へずらす回数の上限（板に出せる付箋の枚数より多くしておく）。
+const MAX_SLIDES = 400;
+
+/**
+ * 枝を伸ばした子の付箋の置き場所。親の右の、親と同じ高さから始め、
+ * 右にある付箋（前に伸ばした子やほかの付箋）と重ならない所まで下へずらす。
+ */
+export function placeBranchChild(
+  parent: { x: number; y: number },
+  existing: readonly { x: number; y: number; height?: number }[],
+): { x: number; y: number } {
+  const clamp = (value: number) =>
+    Math.min(
+      CANVAS_COORDINATE_LIMIT,
+      Math.max(-CANVAS_COORDINATE_LIMIT, value),
+    );
+  const x = clamp(parent.x + NOTE_WIDTH + BOARD_BRANCH_GAP_X);
+  let y = parent.y;
+  for (let i = 0; i < MAX_SLIDES; i++) {
+    const blocker = existing.filter((note) =>
+      overlapsFreeBoardNote(x, y, note),
+    );
+    if (blocker.length === 0) break;
+    y =
+      Math.max(
+        ...blocker.map((note) => note.y + (note.height ?? NOTE_HEIGHT)),
+      ) + FREE_BOARD_GAP;
+  }
+  return { x, y: clamp(y) };
+}
 
 /** 子から親へたどった先祖の id（近い順）。壊れた輪があっても止まる。 */
 export function ancestorsOf(

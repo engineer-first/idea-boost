@@ -2085,7 +2085,8 @@
       "disconnect": "Remove the branch",
       "arrange": "Tidy the branches",
       "collapse": "Collapse the branches",
-      "expand": "Expand the collapsed branches ({count, plural, one {# note} other {# notes}})"
+      "expand": "Expand the collapsed branches ({count, plural, one {# note} other {# notes}})",
+      "growFailed": "Couldn't add the branch. The parent note may be gone, or the board is full. What you wrote: {content}"
     }
   },
   "outcomeMap": {
