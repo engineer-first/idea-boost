@@ -257,6 +257,68 @@
   }
 }
 
+/* 押せるテーマの例。入力欄のすぐ下の、エラー用の余白に小さな丸い札で 1 行に並べる。
+   折り返さず、入りきらない分は横に送って見る。主ボタンを下へ押し下げない。 */
+.examples {
+  display: flex;
+  min-width: 0;
+  border: 0;
+  align-items: center;
+  gap: 6px;
+  /* 横に送る枠でフォーカスの輪と押せる範囲を切らないよう内側に余白を取り、外側の負の余白で
+     打ち消す。広い画面でも、エラー用に確保した 1 行（28px）から高さを増やさない。 */
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* 狭い幅では入りきらない札があるので、右端を薄くして横に続くことを見せる（マスクは色の濃さだけを使う）。 */
+@media (max-width: 719px) {
+  .examples {
+    mask-image: linear-gradient(
+      to right,
+      var(--ib-color-ink) calc(100% - 32px),
+      transparent
+    );
+  }
+}
+.examples > * {
+  flex: none;
+}
+/* 例の負の余白を、エラー用の枠の外へ抜けさせない。 */
+.create [data-slot="field"] + div {
+  display: flow-root;
+}
+.examplesLead {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+}
+.example {
+  position: relative;
+  min-height: 24px;
+  padding: 1px 10px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+/* 見た目は小さく、押せる範囲は上下に広げる。 */
+.example::after {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
+}
+.example:hover {
+  background: var(--ib-color-primary-soft);
+}
+/* 横に送る枠の内側の余白（4px）に輪が収まるよう、ほかのボタンより輪を近づける。 */
+.create .example:focus-visible {
+  outline-offset: 1px;
+}
+
 /* 作成中は中の選択をまとめて止める。主ボタンのすぐ下に置く。 */
 .recipe {
   min-width: 0;

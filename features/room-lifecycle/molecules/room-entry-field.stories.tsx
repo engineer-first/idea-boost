@@ -32,6 +32,13 @@ export const RoomNameTooLong: Story = {
   },
 };
 
+// エラーが無い間は、同じ枠に補助（テーマの例など）を出せる。エラーが出ると置き換わる。
+export const RoomNameWithHint: Story = {
+  args: {
+    hint: <p className="text-sm text-muted-foreground">補助の一文</p>,
+  },
+};
+
 export const InviteCode: Story = {
   args: {
     id: "code",
