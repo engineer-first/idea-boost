@@ -151,6 +151,8 @@ it("不足項目を回答し、共通手順の更新確認後に参照版と補�
     await screen.findByRole("textbox", { name: "誰の困りごとですか？" }),
     { target: { value: "分からない" } },
   );
+  // 問い返しのときは、手順はまだできていないので「できました」と言わない。
+  expect(screen.queryByText("調べる手順ができました")).toBeNull();
   expect(
     screen.queryByRole("textbox", { name: "どんな場面の困りごと？" }),
   ).not.toBeInTheDocument();
@@ -158,6 +160,7 @@ it("不足項目を回答し、共通手順の更新確認後に参照版と補�
   expect(fetch).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "共通の手順を更新する" }));
   await screen.findByText(reflectionPlanFixture().method);
+  expect(screen.getByText("調べる手順ができました")).toBeVisible();
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
     action: "research",
     revision: 1,
@@ -381,7 +384,7 @@ it("依頼文を作っている間は何をしているかを出し、できた�
   fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
   expect(
     await screen.findByText(
-      "選んだ準備物と、チームで決めたことを AI に渡しました",
+      "選んだ準備物と、チームの記録・調査の手順を AI に渡しています",
     ),
   ).toBeVisible();
   finish(
@@ -394,6 +397,13 @@ it("依頼文を作っている間は何をしているかを出し、できた�
     ),
   );
   expect(await screen.findByText("制作依頼文ができました")).toBeVisible();
+  // 別の欄を開いて戻ったら、前の知らせは残さない。
+  fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  expect(
+    await screen.findByRole("radio", { name: "モックアップ" }),
+  ).toBeVisible();
+  expect(screen.queryByText("制作依頼文ができました")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "作り直す" }));
   await screen.findByRole("alert");
   expect(screen.queryByText("制作依頼文ができました")).toBeNull();

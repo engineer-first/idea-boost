@@ -1345,12 +1345,12 @@
     "refresh": "Get latest version",
     "loading": "Loading saved information…",
     "waitResearch": {
-      "sent": "Sent what your team decided to the AI",
+      "sent": "Sending your team's notes and research conditions to the AI",
       "writing": "The AI is putting together research steps",
       "still": "Still working on it. Please wait here"
     },
     "waitArtifact": {
-      "sent": "Sent the deliverable you chose and what your team decided to the AI",
+      "sent": "Sending the deliverable you chose, your team's notes, and the research steps to the AI",
       "writing": "The AI is writing your production brief",
       "still": "Still writing. Please wait here"
     },

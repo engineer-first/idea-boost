@@ -59,6 +59,8 @@ export type OutcomeReflectionViewProps = {
   editing: boolean;
   confirming: boolean;
   busy: ReflectionBusy | null;
+  /** AI に頼んで作り終えた欄。作り始めたとき・失敗したときは null。 */
+  finished?: "research" | "artifact" | null;
   error: string | null;
   copy: "idle" | "success" | "failed";
   /** 「ほかの AI で形にする」で選んでいる目的と、外部 AI へ渡したかの表示。 */
@@ -102,6 +104,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
     editing,
     confirming,
     busy,
+    finished = null,
     error,
     copy,
     handoffPurpose,
@@ -113,21 +116,6 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  // AI に頼んだ生成が終わったら知らせる。失敗したときや読み込みだけのときは知らせない。
-  const [previousBusy, setPreviousBusy] = useState(busy);
-  const [finished, setFinished] = useState<"research" | "artifact" | null>(
-    null,
-  );
-  if (previousBusy !== busy) {
-    setPreviousBusy(busy);
-    setFinished(
-      busy === null &&
-        error === null &&
-        (previousBusy === "research" || previousBusy === "artifact")
-        ? previousBusy
-        : null,
-    );
-  }
   const shared = data?.shared;
   const result = shared?.result;
   const plan = result?.kind === "plan" ? result : null;
@@ -289,40 +277,39 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
           <h2 ref={titleRef} tabIndex={-1} className={styles.workspaceTitle}>
             {translate(`sectionTitle.${section}`)}
           </h2>
-          {busy === "load" && (
-            <p role="status" className="text-base">
-              {messages("loading")}
-            </p>
-          )}
-          {busy === "research" && (
-            <AiWaitStatus
-              stages={[
-                messages("waitResearch.sent"),
-                messages("waitResearch.writing"),
-                messages("waitResearch.still"),
-              ]}
-            />
-          )}
-          {busy === "artifact" && (
-            <AiWaitStatus
-              stages={[
-                messages("waitArtifact.sent"),
-                messages("waitArtifact.writing"),
-                messages("waitArtifact.still"),
-              ]}
-            />
-          )}
-          {finished && !error && (
-            <p role="status" className="flex items-center gap-2 text-base">
-              <CircleCheck
-                aria-hidden="true"
-                className="size-4 shrink-0 text-primary"
+          {/* 読み込み・AI を待つ間・できた知らせは、常にある 1 つの読み上げ枠の中身だけを切り替える。 */}
+          <div role="status" className="text-base empty:hidden">
+            {busy === "load" ? (
+              <p>{messages("loading")}</p>
+            ) : busy === "research" ? (
+              <AiWaitStatus
+                stages={[
+                  messages("waitResearch.sent"),
+                  messages("waitResearch.writing"),
+                  messages("waitResearch.still"),
+                ]}
               />
-              {finished === "research"
-                ? messages("finishedResearch")
-                : messages("finishedArtifact")}
-            </p>
-          )}
+            ) : busy === "artifact" ? (
+              <AiWaitStatus
+                stages={[
+                  messages("waitArtifact.sent"),
+                  messages("waitArtifact.writing"),
+                  messages("waitArtifact.still"),
+                ]}
+              />
+            ) : finished !== null && finished === section ? (
+              // 作れたと知らせるのは、作った欄を開いている間だけ。
+              <p className="flex items-center gap-2">
+                <CircleCheck
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-state-decided-text"
+                />
+                {finished === "research"
+                  ? messages("finishedResearch")
+                  : messages("finishedArtifact")}
+              </p>
+            ) : null}
+          </div>
           {busy === "load" && !data && (
             <div className={styles.loadingShape} aria-hidden="true">
               <span />
