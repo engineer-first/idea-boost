@@ -5403,10 +5403,10 @@ describe("フリーボード", () => {
       protocolNote({ x: 700, y: 500 }),
       protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
     ];
-    const { socket } = connectWithSnapshot(
-      notes,
-      { phase: { kind: "free" }, timer: { status: "idle" } },
-    );
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
     const sent = () => socket.sent.map((raw) => JSON.parse(raw));
     const surfaceOf = (index: number) =>
       within(screen.getAllByTestId("note-card")[index]).getByRole("button", {
