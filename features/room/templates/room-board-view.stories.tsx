@@ -15,6 +15,7 @@ import type { Decision, TimerState } from "@/contracts/room-protocol";
 import {
   buildCarryover,
   buildDecision,
+  buildGroup,
   buildMembers,
   buildNote,
   buildNotes,
@@ -709,6 +710,84 @@ export const Decided: Story = {
       noteId: "note-1",
       decidedBy: ME,
     }),
+  },
+};
+
+// 1-5 の案内動画（public/onboarding/step-1-5.webm）の撮影用。架空の付箋・グループ・票の盤面で、
+// 開いた直後から決定するモードになり、はんこのカーソルで押すとはんこが落ちるまでを撮る。
+const DECIDE_GUIDE_NOTES = [
+  [
+    "decide-a-1",
+    "空きコマに一緒に勉強する仲間が見つからない",
+    "pink",
+    100,
+    430,
+    3,
+    2,
+  ],
+  ["decide-a-2", "授業の後に質問できる人がいない", "blue", 320, 430, 0, 3],
+  ["decide-a-3", "同じ授業を受けている人を知らない", "yellow", 540, 430, 1, 1],
+  ["decide-b-1", "昼休みが短く感じる", "yellow", 800, 430, 0, 2],
+  ["decide-b-2", "学食の席が見つからない", "blue", 1020, 430, 1, 4],
+] as const;
+
+export const DecideGuideRecording: Story = {
+  name: "1-5 決定の案内動画の撮影用",
+  args: {
+    phase: STEP_1_5,
+    members: buildMembers(3, ME),
+    notes: DECIDE_GUIDE_NOTES.map(
+      ([id, content, color, x, y, subjective, objective], index) =>
+        buildNote({
+          id,
+          content,
+          color,
+          x,
+          y,
+          stackOrder: index,
+          dotVotes: {
+            subjective: { count: subjective, votedByMe: false, ownCount: 0 },
+            objective: { count: objective, votedByMe: false, ownCount: 0 },
+          },
+        }),
+    ),
+    groups: [
+      buildGroup({
+        id: "decide-group-a",
+        name: "学び合う相手探し",
+        noteIds: ["decide-a-1", "decide-a-2", "decide-a-3"],
+      }),
+      buildGroup({
+        id: "decide-group-b",
+        name: "昼休みの混雑",
+        noteIds: ["decide-b-1", "decide-b-2"],
+      }),
+    ],
+  },
+  render: function Render(args) {
+    const [decision, setDecision] = useState<Decision | null>(null);
+    const help = useBoardHelp(args.phase);
+    return (
+      <RoomBoardView
+        {...args}
+        help={help}
+        interactions={{
+          ...args.interactions,
+          notes: args.notes,
+          camera: storyBoardCamera(
+            args.interactions.camera,
+            args.phase,
+            args.ideaMapSizeLevel,
+          ),
+        }}
+        decision={decision}
+        onNoteDecide={(noteId) => {
+          args.onNoteDecide(noteId);
+          setDecision(buildDecision({ noteId, decidedBy: ME }));
+        }}
+        onDecisionClear={() => setDecision(null)}
+      />
+    );
   },
 };
 

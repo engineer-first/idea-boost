@@ -475,7 +475,9 @@
     "excludedNote": "Excluded sticky note",
     "note": "Sticky note",
     "voteOnNote": "Sticky note (place {sticker})",
-    "decideHint": "Select this"
+    "decideHintClick": "Click to decide",
+    "decideHintKeyboard": "Press Enter to decide",
+    "decideHintTap": "Tap again to decide"
   },
   "boardVote": {
     "palette": "Voting palette",

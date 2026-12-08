@@ -61,9 +61,33 @@ export const AdoptionFocused: Story = {
   args: { isAdoptionFocused: true },
 };
 
-/** 採用選択中に自分がポインターかフォーカスを合わせた候補。 */
+/** 決定するモードで、マウスを重ねた候補（はんこのカーソル。位置は盤面が渡す）。 */
 export const DecideHint: Story = {
-  args: { isAdoptionFocused: true, showDecideHint: true },
+  args: {
+    isAdoptionFocused: true,
+    decideHint: "pointer",
+    style: {
+      ["--decide-cursor-x" as string]: "70px",
+      ["--decide-cursor-y" as string]: "60px",
+    },
+  },
+};
+
+/** 決定するモードで、キーボードでフォーカスした候補（中央にはんこ）。 */
+export const DecideHintKeyboard: Story = {
+  args: { isAdoptionFocused: true, decideHint: "keyboard" },
+};
+
+/** 決定するモードで、タブレットで 1 回タップした候補（もう一度のタップを待つ）。 */
+export const DecideHintTouch: Story = {
+  args: {
+    isAdoptionFocused: true,
+    decideHint: "touch",
+    style: {
+      ["--decide-cursor-x" as string]: "90px",
+      ["--decide-cursor-y" as string]: "70px",
+    },
+  },
 };
 
 export const Excluded: Story = {
