@@ -56,3 +56,16 @@ export const CopyText: Story = {
     await expect(await body.findByText("コピーしました")).toBeVisible();
   },
 };
+
+// 「置き場所を選ぶ」を切ったところ。書いた付箋は手元に置かず、すぐ板に出る。
+export const HoldOff: Story = {
+  name: "置き場所を選ぶを切った",
+  args: { features: { pen: true, hold: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    await expect(
+      within(document.body).getByRole("checkbox", { name: "置き場所を選ぶ" }),
+    ).not.toBeChecked();
+  },
+};

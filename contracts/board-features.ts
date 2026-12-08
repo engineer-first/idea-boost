@@ -4,20 +4,25 @@ import { z } from "zod";
 
 export const BoardFeaturesSchema = z.strictObject({
   pen: z.boolean(),
+  // 書いた付箋をいったん手元（書く欄のすぐ上）に置き、触れば人が置き、触らなければアプリが置く。
+  // 既定で使う。ペンしか知らない古い画面が知らない名前で止まらないよう、サーバーは切ったときだけ
+  // false を送る（無い＝使う）。画面から送らないときは、今の設定を変えない。
+  hold: z.boolean().optional(),
 });
 export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 export type BoardFeature = keyof BoardFeatures;
 
 export const BOARD_FEATURE_NAMES = [
   "pen",
+  "hold",
 ] as const satisfies readonly BoardFeature[];
 
 export const DEFAULT_BOARD_FEATURES: BoardFeatures = { pen: true };
 
-// 欠落（旧サーバー）は既定のとおりに使える。
+// 欠落（旧サーバー・送らない既定の機能）は既定のとおりに使える。
 export function isBoardFeatureOn(
   features: BoardFeatures | undefined,
   feature: BoardFeature,
 ): boolean {
-  return (features ?? DEFAULT_BOARD_FEATURES)[feature];
+  return (features ?? DEFAULT_BOARD_FEATURES)[feature] ?? true;
 }

@@ -1,13 +1,5 @@
 "use client";
 
-// ルームボードのコンテナ。関心ごとの hook を束ねて view に渡すだけにする。
-//   - WebSocket 接続と切断時の遷移: use-room-connection
-//   - 付箋の状態・楽観更新ポリシー・プロトコル化: use-room-notes
-//   - グループの状態とプロトコル化: use-note-groups
-//   - members / phase / timer の適用と入退出通知: use-room-state
-// このファイルに残るのはフェーズ進行の操作と画面反応だけ。
-//
-// 確定状態の真実はサーバー（RoomDO）側にあり、再接続時は snapshot で復元される。
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -44,6 +36,15 @@ import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
+// ルームボードのコンテナ。関心ごとの hook を束ねて view に渡すだけにする。
+//   - WebSocket 接続と切断時の遷移: use-room-connection
+//   - 付箋の状態・楽観更新ポリシー・プロトコル化: use-room-notes
+//   - グループの状態とプロトコル化: use-note-groups
+//   - members / phase / timer の適用と入退出通知: use-room-state
+// このファイルに残るのはフェーズ進行の操作と画面反応だけ。
+//
+// 確定状態の真実はサーバー（RoomDO）側にあり、再接続時は snapshot で復元される。
+import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import { usePresenterView } from "../logic/use-presenter-view";
@@ -770,6 +771,12 @@ export function RoomBoard({
     },
     [drafts.saveBeforeShare, currentUserId],
   );
+  // フリーボードで書いた付箋を手元に置いている間は、アプリの場所へ視点を動かさない。
+  // 手元から板へ入ったとき（人が置かなかったとき）に、見えない所なら視点を動かす。
+  const [freeBoardHold, setFreeBoardHold] = useState<FreeBoardHoldState>({
+    enabled: false,
+    releasedNoteId: null,
+  });
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
@@ -784,7 +791,9 @@ export function RoomBoard({
     draggingNoteId: notes.draggingNoteId,
     phase: roomState.phase,
     // フリーボードで自分が書いた付箋が見えない所に置かれたら、そこへ視点を動かす。
-    revealNoteId: notes.noteCreationReceipt?.noteId ?? null,
+    revealNoteId: freeBoardHold.enabled
+      ? freeBoardHold.releasedNoteId
+      : (notes.noteCreationReceipt?.noteId ?? null),
     isAdditionalWriting: roomState.isAdditionalWriting,
     ideaMapSizeLevel: roomState.ideaMap.sizeLevel,
     sharing: roomState.sharing,
@@ -1133,6 +1142,7 @@ export function RoomBoard({
         onDeleteStroke={handleDeleteStroke}
         onDuplicateNotes={handleDuplicateNotes}
         onPlaceNotes={handlePlaceNotes}
+        onFreeBoardHoldChange={setFreeBoardHold}
         boardFeatures={boardFeatures}
         // 付箋の形はフリーボードで選ぶ。流れに沿う部屋は付箋型のまま。
         noteStyle={

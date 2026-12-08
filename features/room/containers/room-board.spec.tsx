@@ -2,6 +2,7 @@
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
 // RoomBoardView / NoteCard / notes-reducer 自体の仕様は各ファイルの spec が担う。
+
 import {
   act,
   fireEvent,
@@ -12,6 +13,7 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BoardFeatures } from "@/contracts/board-features";
 import {
   followThroughResponseFixture,
   withFollowThroughFetch,
@@ -302,6 +304,7 @@ function connectWithSnapshot(
     progress?: PhaseProgress;
     aiFeatures?: boolean;
     boardMode?: "flow" | "free";
+    boardFeatures?: BoardFeatures;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -353,7 +356,8 @@ function connectWithSnapshot(
       ideaMapSizeInitialized: options?.ideaMapSizeInitialized,
       ideaMapDragging: options?.ideaMapDragging,
       boardFeatures:
-        options?.phase?.kind === "free" ? { pen: true } : undefined,
+        options?.boardFeatures ??
+        (options?.phase?.kind === "free" ? { pen: true } : undefined),
     }),
   );
 
@@ -5376,6 +5380,258 @@ describe("フリーボード", () => {
     expectSent(socket, {
       type: "note:move:commit",
       delta: expect.not.objectContaining({ x: 0, y: 0 }),
+    });
+  });
+
+  describe("書いた付箋を手元に置く", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // 書いて作れた付箋を、サーバーが板に置いた場所つきで返す。
+    function post(
+      socket: FakeWebSocket,
+      id: string,
+      content: string,
+      at: { x: number; y: number } = { x: 400, y: 300 },
+    ) {
+      submitPrivateNote(content);
+      const create = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:create")
+        .at(-1);
+      const note = protocolNote({ id, content, ...at });
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          operationId: create.operationId,
+          note,
+        }),
+      );
+      return note;
+    }
+    const boardNote = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="board-note-${id}"]`);
+    // 板の付箋が見えているか。手元にある間は板では見せない。
+    const isHiddenOnBoard = (id: string) => {
+      const note = boardNote(id);
+      if (!note) throw new Error(`板に付箋 ${id} がありません。`);
+      return getComputedStyle(note).visibility === "hidden";
+    };
+
+    it("書いた付箋は書く欄の上に出て板では見えず、触らなければ約 3 秒で板に入る", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      const held = screen.getByTestId("free-board-held-note");
+      expect(held).toHaveTextContent("駅前で朝市");
+      expect(boardNote(NOTE_ID)).not.toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
+
+      act(() => vi.advanceTimersByTime(2900));
+      expect(screen.getByTestId("free-board-held-note")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+      // アプリが置いた場所のまま。移動は送らない。
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "note:move"),
+      ).toEqual([]);
+    });
+
+    it("掴んでいる間は時間を止め、板の上で離すとその場所へ動かし、届くまで板では見せない", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      const note = post(socket, NOTE_ID, "駅前で朝市");
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      const held = screen.getByTestId("free-board-held-note");
+      held.getBoundingClientRect = () => new DOMRect(400, 600, 144, 108);
+      fireEvent.pointerDown(held, {
+        pointerId: 5,
+        button: 0,
+        clientX: 400,
+        clientY: 600,
+      });
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.getByTestId("free-board-held-note")).toHaveAttribute(
+        "data-paused",
+      );
+      fireEvent.pointerMove(held, { pointerId: 5, clientX: 300, clientY: 300 });
+      fireEvent.pointerUp(held, { pointerId: 5, clientX: 200, clientY: 150 });
+      const moves = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:move");
+      expect(moves).toHaveLength(1);
+      expect(moves[0]).toMatchObject({ noteId: NOTE_ID });
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:updated",
+          note: { ...note, x: moves[0].x, y: moves[0].y, positionRevision: 1 },
+        }),
+      );
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+    });
+
+    it("盤面の外や触っただけで離したら手元に戻し、残りの時間から数える", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      act(() => vi.advanceTimersByTime(1000));
+      const held = screen.getByTestId("free-board-held-note");
+      fireEvent.pointerDown(held, {
+        pointerId: 5,
+        button: 0,
+        clientX: 400,
+        clientY: 600,
+      });
+      act(() => vi.advanceTimersByTime(5000));
+      fireEvent.pointerUp(held, { pointerId: 5, clientX: 1200, clientY: 900 });
+      expect(screen.getByTestId("free-board-held-note")).not.toHaveAttribute(
+        "data-paused",
+      );
+      act(() => vi.advanceTimersByTime(1900));
+      expect(screen.getByTestId("free-board-held-note")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "note:move"),
+      ).toEqual([]);
+    });
+
+    it("書く欄や道具の上で離したら、板に置かず手元に戻す", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      const held = screen.getByTestId("free-board-held-note");
+      const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+      // 離した所には、掴んでいる手元の付箋とその下の書く欄がある。
+      // jsdom には当たり判定が無いので、離した所にある要素を与える。
+      Object.defineProperty(document, "elementsFromPoint", {
+        configurable: true,
+        value: () => [held, composer],
+      });
+      fireEvent.pointerDown(held, {
+        pointerId: 5,
+        button: 0,
+        clientX: 400,
+        clientY: 700,
+      });
+      fireEvent.pointerUp(held, { pointerId: 5, clientX: 420, clientY: 760 });
+      Reflect.deleteProperty(document, "elementsFromPoint");
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "note:move"),
+      ).toEqual([]);
+      expect(screen.getByTestId("free-board-held-note")).toBeInTheDocument();
+    });
+
+    it("見えない所に置かれる付箋は、手元にある間は視点を動かさず、板へ入るときに見える所へ動かす", () => {
+      // 板に付箋がある状態から始め、最初に板を合わせる動きと見分ける。
+      const { socket } = connectWithSnapshot(
+        [protocolNote({ id: TARGET_NOTE_ID, x: 400, y: 300 })],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+        },
+      );
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      const canvas = screen.getByTestId("board-canvas");
+      // 視点の左上が、遠くの付箋（x 6000）の近くまで動いたか。
+      const followsFarNote = () =>
+        Number.parseFloat(
+          /translate3d\((-?[\d.]+)px/.exec(canvas.style.transform)?.[1] ?? "0",
+        ) < -3000;
+      post(socket, NOTE_ID, "駅前で朝市", { x: 6000, y: 4000 });
+      act(() => vi.advanceTimersByTime(1000));
+      expect(followsFarNote()).toBe(false);
+      act(() => vi.advanceTimersByTime(2500));
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      // 視点は少しかけて動く。
+      act(() => vi.advanceTimersByTime(1000));
+      expect(followsFarNote()).toBe(true);
+    });
+
+    it("続けて書いたら、前の付箋は待たずに板へ入れ、手元には新しい 1 枚だけを置く", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "ひとつめ");
+      post(socket, TARGET_NOTE_ID, "ふたつめ");
+      const held = screen.getAllByTestId("free-board-held-note");
+      expect(held).toHaveLength(1);
+      expect(held[0]).toHaveTextContent("ふたつめ");
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+      expect(isHiddenOnBoard(TARGET_NOTE_ID)).toBe(true);
+    });
+
+    it("手元にある間にペンへ持ち替えたら、待たずに板へ入れる", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+    });
+
+    it("手元にある間にほかの人が「置き場所を選ぶ」を切ったら、待たずに板へ入れる", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "room:board-features-changed",
+          features: { pen: true, hold: false },
+          operationId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        }),
+      );
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+    });
+
+    it("「置き場所を選ぶ」を切った板では手元に置かず、すぐ板に出す", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        boardFeatures: { pen: true, hold: false },
+      });
+      post(socket, NOTE_ID, "駅前で朝市");
+      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+      fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
+      expect(
+        screen.getByRole("checkbox", { name: "置き場所を選ぶ" }),
+      ).not.toBeChecked();
     });
   });
 

@@ -17,9 +17,15 @@ export const boardFeatureHandlers: MessageHandlers<"room:board-features"> = {
       replyForbidden(ctx);
       return;
     }
+    // hold を送らない画面（使う既定・ペンしか知らない古い画面）は、今の設定を変えない。
+    const hold =
+      message.features.hold === undefined
+        ? getBoardFeatures(ctx.sql).hold !== false
+        : message.features.hold;
     ctx.sql.exec(
-      "INSERT INTO board_features(id, pen) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen",
+      "INSERT INTO board_features(id, pen, hold) VALUES(1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen, hold = excluded.hold",
       message.features.pen ? 1 : 0,
+      hold ? 1 : 0,
     );
     ctx.broadcaster.broadcastToAll({
       type: "room:board-features-changed",

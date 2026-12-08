@@ -83,6 +83,37 @@ describe("フリーボードの機能のオン・オフ", () => {
     expect(await again.next()).toMatchObject({ boardFeatures: { pen: false } });
   });
 
+  it("書いた付箋を手元に置く動きは既定で使い、切ると入り直しても切れたまま。ペンだけを送る古い画面が変えても残る", async () => {
+    const { roomId, owner, a, b, snapshot } = await setup();
+    // 使っている間は送らない（ペンしか知らない古い画面が、知らない名前で止まらないように）。
+    expect(snapshot).toMatchObject({ boardFeatures: { pen: true } });
+    expect(
+      (snapshot as { boardFeatures: Record<string, boolean> }).boardFeatures,
+    ).not.toHaveProperty("hold");
+    setFeatures(b, { pen: true, hold: false });
+    for (const socket of [a, b])
+      expect(
+        await replyOf(socket, "room:board-features-changed"),
+      ).toMatchObject({ features: { pen: true, hold: false } });
+    setFeatures(a, { pen: false });
+    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
+      features: { pen: false, hold: false },
+    });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      boardFeatures: { pen: false, hold: false },
+    });
+    setFeatures(a, { pen: false, hold: true });
+    expect(
+      (
+        (await replyOf(b, "room:board-features-changed")) as {
+          features: Record<string, boolean>;
+        }
+      ).features,
+    ).toEqual({ pen: false });
+  });
+
   it("始まった後のフリーボードでもその場で切り替えられ、切ったペンでは描けない", async () => {
     const { a, b } = await setup();
     await startFree(a, b);

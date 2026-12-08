@@ -12,6 +12,7 @@ import {
 import {
   BOARD_FEATURE_NAMES,
   type BoardFeatures,
+  isBoardFeatureOn,
 } from "@/contracts/board-features";
 import styles from "./board-tools-menu.module.css";
 
@@ -70,14 +71,17 @@ export function BoardToolsMenu({
               <input
                 type="checkbox"
                 className="sr-only"
-                checked={features[feature]}
+                checked={isBoardFeatureOn(features, feature)}
                 disabled={disabled}
                 onChange={() =>
-                  onChange({ ...features, [feature]: !features[feature] })
+                  onChange({
+                    ...features,
+                    [feature]: !isBoardFeatureOn(features, feature),
+                  })
                 }
               />
               <span aria-hidden="true" className={styles.check}>
-                {features[feature] ? <Check /> : null}
+                {isBoardFeatureOn(features, feature) ? <Check /> : null}
               </span>
               {t(feature)}
             </label>

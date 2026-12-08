@@ -90,6 +90,7 @@ import {
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
+import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { useReleaseWait } from "../logic/use-release-wait";
@@ -354,6 +355,7 @@ export type RoomBoardViewProps = {
   onDeleteStroke?: (strokeId: string) => void;
   onDuplicateNotes?: (noteIds: string[]) => void;
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
+  onFreeBoardHoldChange?: (hold: FreeBoardHoldState) => void;
   boardFeatures?: BoardFeatureControls;
   noteStyle?: NoteStyle;
   // フリーボードで始めた部屋。投票・決定へ進んでも2軸マップを使わない。
@@ -514,6 +516,7 @@ export function RoomBoardView({
   onDeleteStroke,
   onDuplicateNotes,
   onPlaceNotes,
+  onFreeBoardHoldChange,
   boardFeatures,
   noteStyle,
   freeBoardRoom = false,
@@ -3134,6 +3137,7 @@ export function RoomBoardView({
               onDeleteStroke={onDeleteStroke}
               onDuplicateNotes={onDuplicateNotes}
               onPlaceNotes={onPlaceNotes}
+              onFreeBoardHoldChange={onFreeBoardHoldChange}
               boardFeatures={boardFeatures}
               noteStyle={noteStyle}
               noteCreationSupported={noteCreationSupported}
