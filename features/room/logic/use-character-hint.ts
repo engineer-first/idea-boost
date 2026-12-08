@@ -124,7 +124,7 @@ const STEP_HINTS_JA: StepHints = {
   },
   3: {
     1: [
-      "問いへのアイデアを、1枚に1つずつ書こう。",
+      "思いついたアイデアを、1枚に1つずつ書こう。",
       "実現できるかは後で考えて、広げよう。",
       "身近な工夫を組み合わせてみよう。",
       "質より数、まずはたくさん出そう。",
@@ -143,7 +143,7 @@ const STEP_HINTS_JA: StepHints = {
     ],
     4: [
       "試してみたいアイデアに、票を入れよう。",
-      "課題への効果を思い浮かべよう。",
+      "どれだけ効きそうか思い浮かべよう。",
       "小さく試せる案にも注目しよう。",
       "票の数を見て、最後まで使い切ろう。",
     ],
@@ -217,7 +217,7 @@ const STEP_HINTS_EN: StepHints = {
   },
   3: {
     1: [
-      "Write ideas for the question, one per note.",
+      "Write your ideas, one per note.",
       "Think about feasibility later. Go wide for now.",
       "Try combining everyday tricks you already know.",
       "Quantity over quality. Get lots of ideas out first.",
@@ -236,7 +236,7 @@ const STEP_HINTS_EN: StepHints = {
     ],
     4: [
       "Vote for the ideas you want to try.",
-      "Picture the effect each would have on the challenge.",
+      "Picture how much each would help.",
       "Pay attention to ideas you can try in a small way.",
       "Check your remaining votes and use them all.",
     ],

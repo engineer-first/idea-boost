@@ -6,6 +6,7 @@ import { useId, useRef, useState } from "react";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
+  ROOM_START_IDEAS_ONLY,
   type RoomStartChoice,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
@@ -35,15 +36,24 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
   const phaseNames = { 1: t("phases.1"), 2: t("phases.2"), 3: t("phases.3") };
 
   const nameOf = (id: RoomStartChoice) =>
-    id === ROOM_START_FREE_BOARD ? t("freeBoard.name") : t(`names.${id}`);
+    id === ROOM_START_FREE_BOARD
+      ? t("freeBoard.name")
+      : id === ROOM_START_IDEAS_ONLY
+        ? t("ideasOnly.name")
+        : t(`names.${id}`);
   const descriptionOf = (id: RoomStartChoice) =>
     id === ROOM_START_FREE_BOARD
       ? t("freeBoard.description")
-      : t(`descriptions.${id}`);
-  const minutesOf = (id: RoomStartChoice) =>
-    id === ROOM_START_FREE_BOARD
-      ? null
-      : t("minutes", { minutes: roomRecipeTotalMinutes(getRoomRecipe(id)) });
+      : id === ROOM_START_IDEAS_ONLY
+        ? t("ideasOnly.description")
+        : t(`descriptions.${id}`);
+  const minutesOf = (id: RoomStartChoice) => {
+    if (id === ROOM_START_FREE_BOARD) return null;
+    const flow = startFlowOf(id);
+    return t("minutes", {
+      minutes: roomRecipeTotalMinutes(flow.recipe, flow.startPhase),
+    });
+  };
 
   return (
     <fieldset className={styles.picker} disabled={disabled}>
@@ -94,7 +104,8 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
                     </span>
                     {id !== ROOM_START_FREE_BOARD && (
                       <FlowStepTrack
-                        skippedSteps={getRoomRecipe(id).skippedSteps}
+                        skippedSteps={startFlowOf(id).recipe.skippedSteps}
+                        startPhase={startFlowOf(id).startPhase}
                         phaseNames={phaseNames}
                         layout="row"
                       />
@@ -133,4 +144,13 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
       </div>
     </fieldset>
   );
+}
+
+// アイデアだけ出すは、課題からアイデアまでの見本のうち、アイデアのフェーズだけを行う。
+function startFlowOf(
+  id: Exclude<RoomStartChoice, typeof ROOM_START_FREE_BOARD>,
+) {
+  return id === ROOM_START_IDEAS_ONLY
+    ? { recipe: getRoomRecipe(ROOM_START_DEFAULT), startPhase: 3 as const }
+    : { recipe: getRoomRecipe(id), startPhase: 1 as const };
 }

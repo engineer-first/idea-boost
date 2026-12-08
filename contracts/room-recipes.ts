@@ -2,8 +2,9 @@
 // 外すステップと各ステップの時間だけを変える。作った後は開始待ちの設定（外したステップ・
 // ステップの時間）として RoomDO に入り、そこから先は開始待ちで 1 つずつ変えられる。
 // ホームの「自分でカスタマイズ」はこのうちのプリセットだけを並べ、開始待ちの「AI に相談」はすべてから選ぶ。
+// 見本とは別に、課題・問いのフェーズを通らない「アイデアだけ出す」と、流れを決めないフリーボードがある。
 import { z } from "zod";
-import { listFlowSteps } from "./room-flow";
+import { listFlowSteps, type PhaseNumber } from "./room-flow";
 import type { SkippedSteps } from "./skipped-steps";
 import { type StepKey, stepKeyOf } from "./step-minutes";
 
@@ -16,10 +17,13 @@ export const ROOM_RECIPE_IDS = [
 export const RoomRecipeIdSchema = z.enum(ROOM_RECIPE_IDS);
 export type RoomRecipeId = z.infer<typeof RoomRecipeIdSchema>;
 
-// 部屋を作るときの選び方。流れの見本のどれかか、流れを決めずに始めるフリーボード。
+// 部屋を作るときの選び方。流れの見本のどれか、テーマに対するアイデアのフェーズから始める
+// 「アイデアだけ出す」（contracts/start-phase.ts）、流れを決めずに始めるフリーボード。
 export const ROOM_START_FREE_BOARD = "free-board";
+export const ROOM_START_IDEAS_ONLY = "ideas-only";
 export const RoomStartChoiceSchema = z.union([
   RoomRecipeIdSchema,
+  z.literal(ROOM_START_IDEAS_ONLY),
   z.literal(ROOM_START_FREE_BOARD),
 ]);
 export type RoomStartChoice = z.infer<typeof RoomStartChoiceSchema>;
@@ -117,8 +121,12 @@ export function getRoomRecipe(id: RoomRecipeId): RoomRecipe {
   return recipe;
 }
 
-export function roomRecipeTotalMinutes(recipe: RoomRecipe): number {
-  return listFlowSteps(recipe.skippedSteps).reduce(
+// 見本の全体の時間。始めるフェーズを渡すと、それより前のフェーズのステップは数えない。
+export function roomRecipeTotalMinutes(
+  recipe: RoomRecipe,
+  startPhase: PhaseNumber = 1,
+): number {
+  return listFlowSteps(recipe.skippedSteps, startPhase).reduce(
     (total, step) => total + (recipe.stepMinutes[stepKeyOf(step)] ?? 0),
     0,
   );

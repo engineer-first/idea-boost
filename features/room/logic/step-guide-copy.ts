@@ -270,6 +270,7 @@ export const STEP_GUIDE_DIAGRAM_COPY = {
   scamper:
     "SCAMPER法は7つの視点から発想を広げる方法。ここでは「置き換える」「削除する」の2つを、問いを広げるために応用しています。",
   decidedQuestion: "決めた問い",
+  theme: "テーマ",
   solutionA: "解決策 A",
   solutionB: "解決策 B",
   exampleQuestion: SCAMPER_QUESTION_EXAMPLES[0].question,

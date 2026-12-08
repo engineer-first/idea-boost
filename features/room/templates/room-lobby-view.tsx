@@ -27,6 +27,7 @@ import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomNameControls } from "../logic/use-room-name";
 import type { SkippedStepsControls } from "../logic/use-skipped-steps";
+import type { StartPhaseControls } from "../logic/use-start-phase";
 import type { StepMinutesControls } from "../logic/use-step-minutes";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
@@ -63,8 +64,10 @@ export type RoomLobbyViewProps = {
   // 2軸の軸の名前と背景の型。渡さない画面では入口を出さない。
   ideaMapSettings?: IdeaMapSettingsControls;
   skippedSteps?: SkippedStepsControls;
-  // 進め方（流れに沿って／フリーボード）。渡さない画面では選ぶ欄を出さない。
+  // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。渡さない画面では選ぶ欄を出さない。
   boardMode?: BoardModeControls;
+  // 始めるフェーズ。渡さない画面や旧サーバーでは、アイデアだけ出すを選べない。
+  startPhase?: StartPhaseControls;
   boardFeatures?: BoardFeatureControls;
   noteStyle?: NoteStyleControls;
   connectedUserIds?: readonly string[];
@@ -101,6 +104,7 @@ export function RoomLobbyView({
   connectedUserIds,
   recipeConsult,
   boardMode,
+  startPhase,
   boardFeatures,
   noteStyle,
 }: RoomLobbyViewProps) {
@@ -319,6 +323,11 @@ export function RoomLobbyView({
           onBoardModeChange={boardMode?.change}
           boardModeDisabled={
             !boardMode || boardMode.disabled || isStarting || isLeaving
+          }
+          startPhase={startPhase?.startPhase}
+          onStartPhaseChange={startPhase?.change}
+          startPhaseDisabled={
+            !startPhase || startPhase.disabled || isStarting || isLeaving
           }
           boardFeatures={boardFeatures?.features}
           onBoardFeaturesChange={boardFeatures?.change}
