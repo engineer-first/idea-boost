@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
+import { fitStepMinutes } from "../logic/fit-step-minutes";
 import { roomSetupOf } from "../logic/room-setup";
 import { RoomSetupBuilder } from "./room-setup-builder";
 
@@ -37,4 +38,14 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+// 「全体の時間を合わせる」で 30 分にそろえたところ。
+export const FittedTo30: Story = {
+  args: {
+    initial: {
+      ...DEFAULT_ROOM_SETUP,
+      stepMinutes: fitStepMinutes(DEFAULT_ROOM_SETUP, 30),
+    },
+  },
 };

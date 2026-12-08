@@ -49,6 +49,8 @@ export type LobbyFlowGuideProps = {
   className?: string;
   // ルームの中の進み方（次へ・まって！）の説明を出すか。ホームで流れを組み立てる画面では出さない。
   showHowTo?: boolean;
+  // 全体の流れの合計のすぐ下に置く操作（流れを組み立てる画面の「全体の時間を合わせる」）。
+  totalAction?: ReactNode;
   // 待機室で変えたステップの時間。変えていないステップは既定の時間を出す。
   stepMinutes?: StepMinutesMap;
   onStepMinutesChange?: (step: StepKey, minutes: number) => void;
@@ -154,6 +156,7 @@ function MinutesInput({
 export function LobbyFlowGuide({
   className,
   showHowTo = true,
+  totalAction,
   stepMinutes,
   onStepMinutesChange,
   stepMinutesDisabled = false,
@@ -354,6 +357,7 @@ export function LobbyFlowGuide({
                 })}
               </span>
             </div>
+            {totalAction}
             {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
             <FlowStepTrack
               skippedSteps={skippedSteps ?? []}

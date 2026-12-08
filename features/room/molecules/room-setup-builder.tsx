@@ -1,9 +1,16 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { fitStepMinutes } from "../logic/fit-step-minutes";
 import { LobbyFlowGuide } from "./lobby-flow-guide";
+import styles from "./room-setup-builder.module.css";
+
+// 「全体を ◯ 分に合わせる」で選べる合計。1 回の授業・会議に収まる長さを並べる。
+const FIT_TARGETS = [60, 45, 30, 15] as const;
 
 export type RoomSetupBuilderProps = {
   // 作成のフォームに載せる名前。設定一式を JSON でこの名前で送る。
@@ -19,7 +26,18 @@ export function RoomSetupBuilder({
   initial,
   className,
 }: RoomSetupBuilderProps) {
+  const t = useTranslations("app.homeFlow.fit");
   const [setup, setSetup] = useState(initial);
+  // 「全体の時間を合わせる」の比率の元。札を続けて押しても丸めの誤差をためないよう、最初に押す前の
+  // 時間を覚えておき、手で時間を変えたら取り直す。
+  const [fitBase, setFitBase] = useState<StepMinutesMap | null>(null);
+  const fit = (target: number) => {
+    const base = fitBase ?? setup.stepMinutes;
+    setFitBase(base);
+    update({
+      stepMinutes: fitStepMinutes({ ...setup, stepMinutes: base }, target),
+    });
+  };
   const update = (change: Partial<RoomSetup>) =>
     setSetup((current) => ({ ...current, ...change }));
   const toggleSkip = (step: SkippableStepKey) =>
@@ -42,18 +60,37 @@ export function RoomSetupBuilder({
         skippedSteps={setup.skippedSteps}
         onSkipToggle={toggleSkip}
         stepMinutes={setup.stepMinutes}
-        onStepMinutesChange={(step, minutes) =>
+        onStepMinutesChange={(step, minutes) => {
+          setFitBase(null);
           setSetup((current) => ({
             ...current,
             stepMinutes: { ...current.stepMinutes, [step]: minutes },
-          }))
-        }
+          }));
+        }}
         ideaMapSettings={setup.ideaMapSettings}
         onIdeaMapSettingsChange={(ideaMapSettings) =>
           update({ ideaMapSettings })
         }
         boardFeatures={setup.boardFeatures}
         onBoardFeaturesChange={(boardFeatures) => update({ boardFeatures })}
+        totalAction={
+          <fieldset className={styles.fit}>
+            <legend className={styles.fitLegend}>{t("legend")}</legend>
+            <div className={styles.fitOptions}>
+              {FIT_TARGETS.map((target) => (
+                <button
+                  key={target}
+                  type="button"
+                  className={styles.fitOption}
+                  onClick={() => fit(target)}
+                >
+                  {t("minutes", { minutes: target })}
+                </button>
+              ))}
+            </div>
+            <p className={styles.fitHint}>{t("hint")}</p>
+          </fieldset>
+        }
         noteStyle={setup.noteStyle}
         onNoteStyleChange={(noteStyle) => update({ noteStyle })}
       />
