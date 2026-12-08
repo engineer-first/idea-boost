@@ -1,5 +1,13 @@
 "use client";
 
+// ルームボードのコンテナ。関心ごとの hook を束ねて view に渡すだけにする。
+//   - WebSocket 接続と切断時の遷移: use-room-connection
+//   - 付箋の状態・楽観更新ポリシー・プロトコル化: use-room-notes
+//   - グループの状態とプロトコル化: use-note-groups
+//   - members / phase / timer の適用と入退出通知: use-room-state
+// このファイルに残るのはフェーズ進行の操作と画面反応だけ。
+//
+// 確定状態の真実はサーバー（RoomDO）側にあり、再接続時は snapshot で復元される。
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -36,14 +44,6 @@ import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
-// ルームボードのコンテナ。関心ごとの hook を束ねて view に渡すだけにする。
-//   - WebSocket 接続と切断時の遷移: use-room-connection
-//   - 付箋の状態・楽観更新ポリシー・プロトコル化: use-room-notes
-//   - グループの状態とプロトコル化: use-note-groups
-//   - members / phase / timer の適用と入退出通知: use-room-state
-// このファイルに残るのはフェーズ進行の操作と画面反応だけ。
-//
-// 確定状態の真実はサーバー（RoomDO）側にあり、再接続時は snapshot で復元される。
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
