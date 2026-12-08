@@ -599,10 +599,10 @@
           "votePhase": 1
         },
         {
-          "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
+          "title": "Pick one in decide mode.",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, move on to the next step.",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a note after entering decide mode",
+          "illustrationAlt": "Selecting a note in decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 1
         }
@@ -661,10 +661,10 @@
           "votePhase": 2
         },
         {
-          "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
+          "title": "Pick one in decide mode.",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, move on to the next step.",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a question after entering decide mode",
+          "illustrationAlt": "Selecting a question in decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 2
         }
@@ -738,10 +738,10 @@
           "votePhase": 3
         },
         {
-          "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, finish with “Complete and view results.”",
+          "title": "Pick one in decide mode.",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, finish with “Complete and view results.”",
           "illustration": "decision",
-          "illustrationAlt": "Selecting a solution after entering decide mode",
+          "illustrationAlt": "Selecting a solution in decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
           "votePhase": 3
         }
@@ -767,7 +767,7 @@
       "attach": "Place →",
       "returnSticker": "← Return",
       "cancelVote": "Select or return your own sticker to withdraw a vote",
-      "startDecision": "1. Enter decide mode",
+      "startDecision": "1. Decide mode",
       "selectNote": "2. Select a note",
       "discuss": "Discuss the votes and decide on one together",
       "decidedIssue": "Selected challenge",

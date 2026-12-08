@@ -142,8 +142,8 @@ for (const { phase, count } of phases) {
       expect(await context.textContent()).not.toContain("次の作業");
       await location.click();
 
-      // 決定ステップは開いた直後は決定するモードの外なので、再投票と決定するモードの入口が並ぶ。
-      const expected = isResult ? 2 : 0;
+      // 決定ステップは最初から決定するモードなので、進める操作は再投票だけが残る。
+      const expected = isResult ? 1 : 0;
       const actions = page
         .getByRole("button", { name: progression })
         .and(page.locator("button:enabled"));
@@ -312,15 +312,12 @@ test.each(phases)(
         .getByRole("button", { name: progression })
         .and(page.locator("button:enabled"))
         .count(),
-    ).toBe(2);
+    ).toBe(1);
   },
 );
 
 test("採用モード中も付箋から除外ボタンへポインターを移して押せる", async () => {
   await openStory("room-roomboardview--ready-to-decide");
-  await page
-    .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
-    .click();
   const target = page.locator("[data-adopt-target]").first();
   await target.hover();
   const exclude = page.locator(
@@ -345,10 +342,7 @@ test("採用モード中も付箋から除外ボタンへポインターを移�
 
 test("採用はキーボードで候補を選ぶと確認ダイアログなしで選択を終える", async () => {
   await openStory("room-roomboardview--ready-to-decide");
-  // 決定ステップは入口から決定するモードに入り、再投票も同じ段から選べる。
-  await page
-    .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
-    .click();
+  // 決定ステップは最初から決定するモードで、再投票も同じ段から選べる。
   const cancel = page.getByRole("button", {
     name: "選択をキャンセル",
     exact: true,

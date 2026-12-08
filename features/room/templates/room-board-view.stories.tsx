@@ -642,9 +642,8 @@ export const SelectingCandidate: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
-    );
+    // 決定のステップは、開いた直後から決定するモードに入っている。
+    await canvas.findByText("決定するモード");
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
     );
@@ -670,9 +669,8 @@ export const SelectingAt768px: Story = {
   ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", { name: "決定する付箋を選ぶ" }),
-    );
+    // 決定のステップは、開いた直後から決定するモードに入っている。
+    await canvas.findByText("決定するモード");
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用する付箋:/ })[0],
     );
@@ -691,11 +689,8 @@ export const SelectingIdeaMapCandidate: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", {
-        name: "決定する付箋を選ぶ",
-      }),
-    );
+    // 決定のステップは、開いた直後から決定するモードに入っている。
+    await canvas.findByText("決定するモード");
     await userEvent.hover(
       canvas.getAllByRole("button", { name: /採用するアイデア:/ })[0],
     );
