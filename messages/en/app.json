@@ -2085,7 +2085,7 @@
       "disconnect": "Remove the branch",
       "arrange": "Tidy the branches",
       "collapse": "Collapse the branches",
-      "expand": "Expand the collapsed branches ({count} notes)"
+      "expand": "Expand the collapsed branches ({count, plural, one {# note} other {# notes}})"
     }
   },
   "outcomeMap": {

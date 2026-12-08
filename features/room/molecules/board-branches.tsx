@@ -2,16 +2,16 @@
 
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import styles from "./board-branches.module.css";
 
+/** 盤面に描いている付箋の位置と大きさ（ふきだし型は本文で幅が変わる）。 */
 export type BranchNote = {
   id: string;
   x: number;
   y: number;
-  content: string;
-  fontSize: number;
+  width: number;
+  height: number;
 };
 
 // 枝の線は付箋より下（付箋に隠れてよい）、たたむボタンは付箋より上に置く。
@@ -22,10 +22,9 @@ const TOGGLE_OFFSET = 6;
 const TOGGLE_SIZE = 32;
 
 function anchors(note: BranchNote) {
-  const height = getNoteHeight(note.content, note.fontSize);
   return {
-    right: { x: note.x + NOTE_WIDTH, y: note.y + height / 2 },
-    left: { x: note.x, y: note.y + height / 2 },
+    right: { x: note.x + note.width, y: note.y + note.height / 2 },
+    left: { x: note.x, y: note.y + note.height / 2 },
   };
 }
 

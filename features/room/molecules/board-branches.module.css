@@ -18,10 +18,21 @@
   background: var(--ib-color-surface);
   color: var(--ib-color-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
+}
+/* 盤面と一緒に縮んでも押せるよう、見た目より広く押せる範囲を取る。 */
+.toggle::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+@media (pointer: coarse) {
+  .toggle::before {
+    inset: -16px;
+  }
 }
 .toggle svg {
   width: 14px;

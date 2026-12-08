@@ -5373,6 +5373,51 @@ describe("キャンバス入力の統合", () => {
       "select",
     );
   });
+  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。枝を切ると線もボタンも出さない", () => {
+    const notes = buildNotes(3).map((note) => ({
+      ...note,
+      visibility: "shared" as const,
+    }));
+    const branches = [
+      { parentId: "note-1", childId: "note-2" },
+      { parentId: "note-2", childId: "note-3" },
+    ];
+    const onBranchToolUsed = vi.fn();
+    const { rerender, props } = setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+      branches,
+      onGrowBranch: vi.fn(() => true),
+      onBranchToolUsed,
+    });
+    expect(screen.getAllByTestId("board-branch")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "枝をたたむ" })[0]);
+    expect(screen.queryByTestId("board-note-note-2")).toBeNull();
+    expect(screen.queryByTestId("board-note-note-3")).toBeNull();
+    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
+    expect(onBranchToolUsed).toHaveBeenLastCalledWith("collapse");
+    fireEvent.click(
+      screen.getByRole("button", { name: "たたんだ枝を広げる（2 枚）" }),
+    );
+    expect(screen.getByTestId("board-note-note-3")).toBeInTheDocument();
+    expect(onBranchToolUsed).toHaveBeenLastCalledWith("expand");
+
+    rerender(
+      <TestBoardView
+        {...props}
+        boardFeatures={{
+          features: { pen: true, branch: false },
+          disabled: false,
+          change: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "枝をたたむ" })).toBeNull();
+    rerender(<TestBoardView {...props} phase={buildPhaseStep(3)} />);
+    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
+  });
   it("手のひらのまま画面がスマホ縦の幅になると、切り替えのボタンが無いので選択として扱う", () => {
     const { viewport, rerender, props } = prepare();
     fireEvent.keyDown(viewport, { key: "h" });

@@ -54,6 +54,7 @@ import {
   keyboardVoteStickerPosition,
 } from "@/features/dot-vote";
 import {
+  bubbleNoteSize,
   type DecideHintKind,
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
@@ -88,6 +89,7 @@ import {
 } from "../logic/free-board-arrange";
 import {
   arrangeBranch,
+  type BranchToolAction,
   branchActionsFor,
   hiddenByCollapse,
 } from "../logic/free-board-branches";
@@ -153,14 +155,6 @@ const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
-
-export type BranchToolAction =
-  | "grow"
-  | "connect"
-  | "disconnect"
-  | "arrange"
-  | "collapse"
-  | "expand";
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -749,6 +743,22 @@ export function RoomBoardCanvas({
   const orderedNotes = notes
     .filter((note) => !hiddenNoteIds.has(note.id))
     .sort((left, right) => Number(right.excluded) - Number(left.excluded));
+  // 枝の線とたたむボタンを付ける、盤面に描いている付箋の大きさ（ふきだし型は本文で幅が変わる）。
+  const branchNotes = branchAvailable
+    ? orderedNotes
+        .filter((note) => note.visibility === "shared")
+        .map((note) => ({
+          id: note.id,
+          x: note.x,
+          y: note.y,
+          ...(noteStyle === "bubble"
+            ? bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
+            : {
+                width: NOTE_WIDTH,
+                height: getNoteHeight(note.content, note.fontSize),
+              }),
+        }))
+    : [];
   const maxNoteStackOrder = notes.reduce(
     (max, note) => Math.max(max, note.stackOrder),
     0,
@@ -1902,16 +1912,14 @@ export function RoomBoardCanvas({
               })}
 
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <BoardBranchLines notes={orderedNotes} branches={branches} />
+                <BoardBranchLines notes={branchNotes} branches={branches} />
               ) : null}
               {!isIdeaValueFeasibilityMapVisible
                 ? orderedNotes.map(renderPositionedNote)
                 : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchToggles
-                  notes={orderedNotes.filter(
-                    (note) => note.visibility === "shared",
-                  )}
+                  notes={branchNotes}
                   branches={branches}
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}

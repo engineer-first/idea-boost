@@ -15,6 +15,15 @@ type BranchNote = {
   fontSize: number;
 };
 
+/** 計測に送る、使った枝の道具の種類。 */
+export type BranchToolAction =
+  | "grow"
+  | "connect"
+  | "disconnect"
+  | "arrange"
+  | "collapse"
+  | "expand";
+
 export type BranchActions = {
   /** 枝を伸ばせる親の付箋。 */
   grow: string | null;

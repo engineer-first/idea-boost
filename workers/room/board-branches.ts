@@ -20,6 +20,7 @@ import {
 } from "../../contracts/free-board-placement";
 import { notePhaseOf } from "../../contracts/phase";
 import type { ServerMessage } from "../../contracts/room-protocol";
+import { visibleTo } from "../visibility";
 import { getBoardFeatures } from "./board-features-store";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
@@ -34,16 +35,76 @@ import {
 } from "./notes";
 import { getPhase } from "./phase";
 
-export function listBoardBranches(sql: SqlStorage): BoardBranch[] {
+function allBoardBranches(sql: SqlStorage): BoardBranch[] {
   return sql
     .exec<{ parent_note_id: string; child_note_id: string }>(
-      "SELECT parent_note_id, child_note_id FROM board_branches ORDER BY created_at, rowid",
+      "SELECT parent_note_id, child_note_id FROM board_branches",
     )
     .toArray()
     .map((row) => ({
       parentId: String(row.parent_note_id),
       childId: String(row.child_note_id),
     }));
+}
+
+/** 見る人が親と子の両方の付箋を見られる枝だけを返す（見えない付箋の id を渡さない）。 */
+export function listBoardBranches(
+  sql: SqlStorage,
+  viewerId: string,
+): BoardBranch[] {
+  return sql
+    .exec<{
+      parent_note_id: string;
+      child_note_id: string;
+      parent_visibility: NoteRow["visibility"];
+      parent_author: string;
+      child_visibility: NoteRow["visibility"];
+      child_author: string;
+    }>(
+      `SELECT b.parent_note_id, b.child_note_id,
+              p.visibility AS parent_visibility, p.author_id AS parent_author,
+              c.visibility AS child_visibility, c.author_id AS child_author
+         FROM board_branches b
+         JOIN notes p ON p.id = b.parent_note_id
+         JOIN notes c ON c.id = b.child_note_id
+        ORDER BY b.created_at, b.rowid`,
+    )
+    .toArray()
+    .filter(
+      (row) =>
+        visibleTo(
+          { viewerId },
+          {
+            visibility: row.parent_visibility,
+            authorId: String(row.parent_author),
+          },
+        ) &&
+        visibleTo(
+          { viewerId },
+          {
+            visibility: row.child_visibility,
+            authorId: String(row.child_author),
+          },
+        ),
+    )
+    .map((row) => ({
+      parentId: String(row.parent_note_id),
+      childId: String(row.child_note_id),
+    }));
+}
+
+/** 枝の付箋を見られる在籍者にだけ届ける。 */
+function broadcastToViewers(
+  ctx: HandlerCtx,
+  message: Extract<ServerMessage, { type: "branch:added" | "branch:deleted" }>,
+  notes: readonly NoteRow[],
+): void {
+  ctx.broadcaster.broadcastGroup(
+    message,
+    (viewerId) =>
+      isMember(ctx.sql, viewerId) &&
+      notes.every((note) => isVisibleTo(note, viewerId)),
+  );
 }
 
 /** 枝を使えるときの、今のフェーズの付箋の段。使えなければ null。 */
@@ -78,24 +139,29 @@ function branchableNote(
   return row;
 }
 
-function broadcastToMembers(
-  ctx: HandlerCtx,
-  message: Extract<ServerMessage, { type: "branch:added" | "branch:deleted" }>,
-): void {
-  ctx.broadcaster.broadcastGroup(message, (viewerId) =>
-    isMember(ctx.sql, viewerId),
-  );
-}
-
-function saveBranch(ctx: HandlerCtx, branch: BoardBranch): void {
+function saveBranch(ctx: HandlerCtx, parent: NoteRow, child: NoteRow): void {
+  // 同じ親へのつなぎ直しは、保存も送信もしない。
+  const current = ctx.sql
+    .exec<{ parent_note_id: string }>(
+      "SELECT parent_note_id FROM board_branches WHERE child_note_id = ?",
+      child.id,
+    )
+    .toArray()[0];
+  if (current && String(current.parent_note_id) === parent.id) return;
   ctx.sql.exec(
-    "INSERT INTO board_branches(child_note_id, parent_note_id, author_id, created_at) VALUES(?1, ?2, ?3, ?4) ON CONFLICT(child_note_id) DO UPDATE SET parent_note_id = excluded.parent_note_id, author_id = excluded.author_id, created_at = excluded.created_at",
-    branch.childId,
-    branch.parentId,
-    ctx.userId,
+    "INSERT INTO board_branches(child_note_id, parent_note_id, created_at) VALUES(?1, ?2, ?3) ON CONFLICT(child_note_id) DO UPDATE SET parent_note_id = excluded.parent_note_id, created_at = excluded.created_at",
+    child.id,
+    parent.id,
     Date.now(),
   );
-  broadcastToMembers(ctx, { type: "branch:added", branch });
+  broadcastToViewers(
+    ctx,
+    {
+      type: "branch:added",
+      branch: { parentId: parent.id, childId: child.id },
+    },
+    [parent, child],
+  );
 }
 
 /** 親の右に、今ある子の下へ続けて置く。子が無ければ親と同じ高さ。 */
@@ -189,27 +255,36 @@ export const boardBranchHandlers: MessageHandlers<
     };
     insertNote(ctx.sql, note);
     broadcastNoteInserted(ctx.sql, ctx.broadcaster, note, message.operationId);
-    saveBranch(ctx, { parentId: parent.id, childId: note.id });
+    saveBranch(ctx, parent, note);
   },
   "branch:connect": (ctx, message) => {
     const notePhase = branchPhase(ctx);
+    const parent =
+      notePhase === null
+        ? null
+        : branchableNote(ctx, message.parentId, notePhase);
+    const child =
+      notePhase === null
+        ? null
+        : branchableNote(ctx, message.childId, notePhase);
     if (
-      notePhase === null ||
-      !branchableNote(ctx, message.parentId, notePhase) ||
-      !branchableNote(ctx, message.childId, notePhase) ||
-      wouldCreateCycle(
-        listBoardBranches(ctx.sql),
-        message.parentId,
-        message.childId,
-      )
+      !parent ||
+      !child ||
+      // 輪の判定は、見える・見えないに関わらずすべての枝で行う。
+      wouldCreateCycle(allBoardBranches(ctx.sql), parent.id, child.id)
     ) {
       replyForbidden(ctx);
       return;
     }
-    saveBranch(ctx, { parentId: message.parentId, childId: message.childId });
+    saveBranch(ctx, parent, child);
   },
   "branch:disconnect": (ctx, message) => {
-    if (branchPhase(ctx) === null) {
+    const notePhase = branchPhase(ctx);
+    const child =
+      notePhase === null
+        ? null
+        : branchableNote(ctx, message.childId, notePhase);
+    if (!child) {
       replyForbidden(ctx);
       return;
     }
@@ -222,9 +297,8 @@ export const boardBranchHandlers: MessageHandlers<
         )
         .toArray().length > 0;
     if (!deleted) return;
-    broadcastToMembers(ctx, {
-      type: "branch:deleted",
-      childId: message.childId,
-    });
+    broadcastToViewers(ctx, { type: "branch:deleted", childId: child.id }, [
+      child,
+    ]);
   },
 };

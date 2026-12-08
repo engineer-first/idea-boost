@@ -2387,7 +2387,8 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
-      branches: phase.kind === "free" ? listBoardBranches(this.sql) : undefined,
+      branches:
+        phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

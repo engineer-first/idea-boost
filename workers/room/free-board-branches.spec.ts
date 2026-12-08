@@ -2,6 +2,7 @@
 // 枝は在籍者全員に届き、入り直しても残る。流れに沿って進めるとき・枝を切ったときは受けない。
 import { afterEach, describe, expect, it } from "vitest";
 import { NOTE_WIDTH } from "../../contracts/board";
+import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import {
   connectRoomAs,
   createRoomAs,
@@ -221,5 +222,109 @@ describe("フリーボードの枝", () => {
       operationId: crypto.randomUUID(),
     });
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("外された人の接続からは伸ばす・つなぐ・外すができず、ほかの人の枝も届かない", async () => {
+    const { roomId, peer, a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const child = await writeNote(a, [b], "子");
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("DELETE FROM members WHERE user_id=?", peer.sub),
+    );
+    send(b, {
+      type: "branch:grow",
+      parentId: parent.id,
+      content: "子2",
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(b, { type: "branch:connect", parentId: parent.id, childId: child.id });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "branch:connect", parentId: parent.id, childId: child.id });
+    await replyOf(a, "branch:added");
+    send(b, { type: "branch:disconnect", childId: child.id });
+    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "branch:disconnect", childId: child.id });
+    await replyOf(a, "branch:deleted");
+    await expect(replyOf(b, "branch:added")).rejects.toThrow();
+  });
+
+  it("見られない付箋につながる枝は、入室時にも変わったときにも渡さない", async () => {
+    const { roomId, peer, a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const child = await writeNote(a, [b], "子");
+    send(a, { type: "branch:connect", parentId: parent.id, childId: child.id });
+    await replyOf(b, "branch:added");
+    // フリーボードに今は無いが、共有から外れた付箋を想定する。
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "UPDATE notes SET visibility='private' WHERE id=?",
+        child.id,
+      ),
+    );
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    const snapshot = (await again.next()) as Message;
+    expect(snapshot.branches).toEqual([]);
+    send(a, { type: "branch:disconnect", childId: child.id });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    await expect(replyOf(b, "branch:deleted")).rejects.toThrow();
+  });
+
+  it("枝を切ったフリーボードでは外すこともできない", async () => {
+    const { a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const child = await writeNote(a, [b], "子");
+    send(a, { type: "branch:connect", parentId: parent.id, childId: child.id });
+    await replyOf(a, "branch:added");
+    send(a, {
+      type: "room:board-features",
+      features: { pen: true, branch: false },
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(b, "room:board-features-changed");
+    send(a, { type: "branch:disconnect", childId: child.id });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("付箋の上限に達したフリーボードでは、枝を伸ばして付箋を増やせない", async () => {
+    const { roomId, a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    await runInRoomDO(roomId, (_room, state) => {
+      const row = state.storage.sql
+        .exec("SELECT * FROM notes WHERE id=?", parent.id)
+        .one();
+      for (let i = 1; i < FREE_BOARD_NOTE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO notes(id, author_id, content, visibility, color, x, y, stack_order, created_at, updated_at, phase, excluded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+          crypto.randomUUID(),
+          row.author_id,
+          `付箋${i}`,
+          "shared",
+          row.color,
+          0,
+          0,
+          i + 1,
+          row.created_at,
+          row.updated_at,
+          row.phase,
+          0,
+        );
+    });
+    send(a, {
+      type: "branch:grow",
+      parentId: parent.id,
+      content: "あふれる",
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("流れに沿って進めるときの入室には枝を載せない", async () => {
+    const { roomId, owner } = await setup("flow");
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    const snapshot = (await again.next()) as Message;
+    expect(snapshot.branches).toBeUndefined();
   });
 });

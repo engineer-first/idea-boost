@@ -3,7 +3,6 @@
 CREATE TABLE board_branches (
   child_note_id TEXT PRIMARY KEY,
   parent_note_id TEXT NOT NULL,
-  author_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   CHECK (child_note_id <> parent_note_id)
 );

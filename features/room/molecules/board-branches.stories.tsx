@@ -1,26 +1,31 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { NOTE_WIDTH } from "@/contracts/board";
-import { BoardBranchLines, BoardBranchToggles } from "./board-branches";
+import {
+  BoardBranchLines,
+  BoardBranchToggles,
+  type BranchNote,
+} from "./board-branches";
+import {
+  branchesFixture,
+  branchNoteLabels,
+  branchNotesFixture,
+} from "./board-branches.fixture";
 
-const notes = [
-  { id: "root", x: 16, y: 120, content: "文化祭の出し物", fontSize: 16 },
-  { id: "a", x: 16 + NOTE_WIDTH + 72, y: 16, content: "食べ物", fontSize: 16 },
-  { id: "b", x: 16 + NOTE_WIDTH + 72, y: 224, content: "展示", fontSize: 16 },
-];
-const branches = [
-  { parentId: "root", childId: "a" },
-  { parentId: "root", childId: "b" },
-];
-
-// 盤面の層に置く部品なので、付箋の代わりに同じ大きさの枠を並べて見せる。
-function Frame({ children }: { children: React.ReactNode }) {
+// 盤面の層に置く部品なので、付箋の代わりに同じ位置・大きさの枠を並べて見せる。
+function Frame({
+  notes,
+  children,
+}: {
+  notes: readonly BranchNote[];
+  children: React.ReactNode;
+}) {
   return (
     <div
       style={{
         position: "relative",
-        width: 2 * NOTE_WIDTH + 140,
-        height: 440,
+        width: 3 * NOTE_WIDTH + 200,
+        height: 420,
         background: "var(--ib-color-canvas)",
       }}
     >
@@ -31,14 +36,14 @@ function Frame({ children }: { children: React.ReactNode }) {
             position: "absolute",
             left: note.x,
             top: note.y,
-            width: NOTE_WIDTH,
-            height: 200,
+            width: note.width,
+            height: note.height,
             padding: 8,
             background: "#fff3a6",
             borderRadius: 4,
           }}
         >
-          {note.content}
+          {branchNoteLabels[note.id]}
         </div>
       ))}
       {children}
@@ -50,13 +55,13 @@ const meta = {
   title: "Room/BoardBranches",
   component: BoardBranchToggles,
   args: {
-    notes,
-    branches,
+    notes: branchNotesFixture,
+    branches: branchesFixture,
     collapsed: new Set<string>(),
     onToggle: fn(),
   },
   render: (args) => (
-    <Frame>
+    <Frame notes={args.notes}>
       <BoardBranchLines notes={args.notes} branches={args.branches} />
       <BoardBranchToggles {...args} />
     </Frame>
@@ -65,20 +70,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 親の右から子の左へ線を引き、親の右にたたむボタンを出す。
+// 親の右から子の左へ線を引き、子のある付箋の右にたたむボタンを出す。
 export const Open: Story = {
   name: "広げている",
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const toggle = canvas.getByRole("button", { name: "枝をたたむ" });
-    await expect(toggle).toBeVisible();
-    toggle.click();
+    const [toggle] = canvas.getAllByRole("button", { name: "枝をたたむ" });
+    await userEvent.click(toggle);
     await expect(args.onToggle).toHaveBeenCalledWith("root");
   },
 };
 
-// たたむと子の付箋と線を隠し、隠れた枚数を出す（ここでは子の枠も残して位置だけ見せる）。
+// たたむと子孫の付箋と線を隠し、隠れた枚数を出す。
 export const Collapsed: Story = {
   name: "たたんでいる",
-  args: { notes: notes.slice(0, 1), collapsed: new Set(["root"]) },
+  args: {
+    notes: branchNotesFixture.slice(0, 1),
+    collapsed: new Set(["root"]),
+  },
+};
+
+// ふきだし型は本文で幅が変わるので、描いている幅の右端に付ける。
+export const Bubble: Story = {
+  name: "ふきだし型（幅が狭い）",
+  args: {
+    notes: branchNotesFixture.map((note) => ({
+      ...note,
+      width: 96,
+      height: 56,
+    })),
+  },
 };

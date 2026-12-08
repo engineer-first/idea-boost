@@ -72,6 +72,7 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
 import {
   findGroupMovePosition,
@@ -129,10 +130,7 @@ import {
 } from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
-import {
-  type BranchToolAction,
-  RoomBoardCanvas,
-} from "../organisms/room-board-canvas";
+import { RoomBoardCanvas } from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
 import { RoomBoardHeader } from "../organisms/room-board-header";
 
