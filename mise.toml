@@ -1,7 +1,0 @@
-[tools]
-# npm は node より先に書く。mise は先に書いたツールの実行ファイルを優先するので、
-# Node 同梱の npm ではなく、ここで固定した npm が使われる。版は package.json の packageManager とそろえる
-# （Renovate が 2 か所を同じ PR で上げる。docs/development/dependencies.md の Node.js と npm）
-"npm:npm" = "12.2.3"
-node = "26"
-tbls = "1.97.0"
