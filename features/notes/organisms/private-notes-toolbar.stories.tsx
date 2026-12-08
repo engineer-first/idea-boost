@@ -247,3 +247,35 @@ export const WithVoiceInput: Story = {
     ),
   ],
 };
+
+/** たたんだ入力欄（追加執筆）で、マイクを押して聞いている間。右端に「聞いています」が並んでも入力欄が潰れないか。 */
+export const WithVoiceInputListeningCollapsed: Story = {
+  args: { workspaceCollapsible: true, presentation: "workspace" },
+  beforeEach: () =>
+    installFakeSpeechRecognition({ availability: "available", autoStart: true })
+      .restore,
+  decorators: WithVoiceInput.decorators,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "声で書く" }),
+    );
+  },
+};
+
+/** マイクを拒否された後。入力欄の右端に理由を出す。 */
+let deniedSpeech: ReturnType<typeof installFakeSpeechRecognition> | undefined;
+export const WithVoiceInputDenied: Story = {
+  beforeEach: () => {
+    deniedSpeech = installFakeSpeechRecognition({ availability: "available" });
+    return deniedSpeech.restore;
+  },
+  decorators: WithVoiceInput.decorators,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "声で書く" }),
+    );
+    const recognition = deniedSpeech?.last();
+    recognition?.emitError("not-allowed");
+    recognition?.emitEnd();
+  },
+};

@@ -8,7 +8,7 @@ import {
   LockKeyhole,
   Send,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   lazy,
   Suspense,
@@ -32,8 +32,8 @@ import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
+import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
-import { hasLocalSpeechRecognition } from "../logic/use-voice-input";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
 import { useVoiceInputSetting } from "../molecules/voice-input-setting";
@@ -44,6 +44,13 @@ const VoiceInputControl = lazy(() =>
     default: module.VoiceInputControl,
   })),
 );
+
+// 声で書いた文を入力欄の末尾に足す。日本語は詰めて、ほかの言語は空白 1 つでつなぐ。
+function appendVoiceText(value: string, text: string, locale: string): string {
+  const separator =
+    locale === "ja" || value === "" || /\s$/.test(value) ? "" : " ";
+  return `${value}${separator}${text}`.slice(0, NOTE_CONTENT_MAX_LENGTH);
+}
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -380,17 +387,39 @@ export function PrivateNotesToolbar({
     if (voiceInputSetting) setVoiceInputSupported(hasLocalSpeechRecognition());
   }, [voiceInputSetting]);
   const hasVoiceInput = voiceInputSetting && voiceInputSupported;
-  const handleVoiceText = useCallback((text: string) => {
-    // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
-    composerVoiceTextRef.current = text;
-    setComposerValue((value) =>
-      `${value}${text}`.slice(0, NOTE_CONTENT_MAX_LENGTH),
-    );
-  }, []);
+  const locale = useLocale();
+  const composerComposingRef = useRef(false);
+  // 日本語を変換している間に確定した声の文。変換を壊さないよう、変換が終わってから足す。
+  const pendingVoiceTextsRef = useRef<string[]>([]);
+  const appendVoiceTexts = useCallback(
+    (texts: readonly string[]) => {
+      // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
+      setComposerValue((value) => {
+        const next = texts.reduce(
+          (current, text) => appendVoiceText(current, text, locale),
+          value,
+        );
+        // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。
+        const added = next.slice(value.length).trim();
+        if (added) composerVoiceTextRef.current = added;
+        return next;
+      });
+    },
+    [locale],
+  );
+  const handleVoiceText = useCallback(
+    (text: string) => {
+      if (composerComposingRef.current) {
+        pendingVoiceTextsRef.current.push(text);
+        return;
+      }
+      appendVoiceTexts([text]);
+    },
+    [appendVoiceTexts],
+  );
   const composerHelpId = useId();
   const noteListId = useId();
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const composerComposingRef = useRef(false);
   const pendingComposerCreationRef = useRef<{
     operationId: string;
     content: string;
@@ -954,6 +983,11 @@ export function PrivateNotesToolbar({
         }}
         onCompositionEnd={() => {
           composerComposingRef.current = false;
+          const pending = pendingVoiceTextsRef.current;
+          if (pending.length === 0) return;
+          pendingVoiceTextsRef.current = [];
+          // 変換を確定した入力（ブラウザにより compositionend の後に届く）を受けてから足す。
+          setTimeout(() => appendVoiceTexts(pending), 0);
         }}
         onKeyDown={handleComposerKeyDown}
         placeholder={t("placeholder")}

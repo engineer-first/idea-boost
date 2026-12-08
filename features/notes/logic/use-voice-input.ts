@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import {
+  getRecognitionConstructor,
+  type LocalSpeechRecognition,
+  type LocalSpeechRecognitionConstructor,
+  recognitionOptions,
+} from "./local-speech-recognition";
 
 // 声で付箋の本文を書く。ブラウザの音声認識（Web Speech API）を端末内だけで動かす（processLocally）。
 // 端末内で画面の言語を認識できないブラウザ（Safari・Firefox・スマホなど）では使えない扱いにし、
@@ -19,63 +25,6 @@ export type VoiceInputStatus =
   | "preparing"
   | "listening";
 export type VoiceInputError = "denied" | "failed";
-
-type Availability =
-  | "available"
-  | "downloadable"
-  | "downloading"
-  | "unavailable";
-type RecognitionOptions = { langs: string[]; processLocally: boolean };
-
-type SpeechAlternative = { transcript: string };
-type SpeechResultEvent = {
-  resultIndex: number;
-  results: ArrayLike<ArrayLike<SpeechAlternative> & { isFinal: boolean }>;
-};
-
-type LocalSpeechRecognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  processLocally: boolean;
-  onstart: (() => void) | null;
-  onresult: ((event: SpeechResultEvent) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-};
-
-type LocalSpeechRecognitionConstructor = {
-  new (): LocalSpeechRecognition;
-  available?: (options: RecognitionOptions) => Promise<Availability>;
-  install?: (options: RecognitionOptions) => Promise<boolean>;
-};
-
-function recognitionOptions(lang: string): RecognitionOptions {
-  return { langs: [lang], processLocally: true };
-}
-
-/** 端末内の音声認識（available / install）を持つブラウザか。持たなければマイクの部品を読み込まない。 */
-export function hasLocalSpeechRecognition(): boolean {
-  return getRecognitionConstructor() !== null;
-}
-
-// 端末内の認識（available / install / processLocally）を持つ実装だけを使う。
-function getRecognitionConstructor(): LocalSpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") return null;
-  const value = (window as unknown as Record<string, unknown>)
-    .SpeechRecognition;
-  if (typeof value !== "function") return null;
-  const recognition = value as LocalSpeechRecognitionConstructor;
-  if (
-    typeof recognition.available !== "function" ||
-    typeof recognition.install !== "function"
-  )
-    return null;
-  return recognition;
-}
 
 export function useVoiceInput({
   enabled,
@@ -101,6 +50,8 @@ export function useVoiceInput({
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
   const installedRef = useRef(false);
+  // 認識データを取得している間か。もう一度押されたら取り消す。
+  const installingRef = useRef<{ cancelled: boolean } | null>(null);
 
   useEffect(() => {
     if (!enabled) {
@@ -113,6 +64,8 @@ export function useVoiceInput({
       return;
     }
     let cancelled = false;
+    // 言語が変わったら、前の言語の取得済みを引き継がない。
+    installedRef.current = false;
     // 対応の問い合わせだけで、認識データは取得しない（押したときに install する）。
     Recognition.available(recognitionOptions(lang)).then(
       (availability) => {
@@ -157,10 +110,6 @@ export function useVoiceInput({
         if (recognitionRef.current !== recognition) return;
         setStatus("listening");
         void captureAnalyticsEvent("voice_input_started", {});
-        clearTimer();
-        timerRef.current = setTimeout(() => {
-          recognition.stop();
-        }, VOICE_INPUT_MAX_MS);
       };
       recognition.onresult = (event) => {
         if (recognitionRef.current !== recognition) return;
@@ -191,6 +140,11 @@ export function useVoiceInput({
       setStatus("preparing");
       try {
         recognition.start();
+        // 押してから上限の時間で止める（開始の知らせが遅れても・来なくても）。
+        clearTimer();
+        timerRef.current = setTimeout(() => {
+          recognition.stop();
+        }, VOICE_INPUT_MAX_MS);
       } catch {
         // 端末内で始められない（言語や processLocally を受け付けない）ときは、準備中のままにしない。
         recognitionRef.current = null;
@@ -207,17 +161,27 @@ export function useVoiceInput({
       current.stop();
       return;
     }
+    const installing = installingRef.current;
+    if (installing) {
+      // 取得を待つ間にもう一度押したら取り消す。取得は続いても、終わった後に聞き始めない。
+      installing.cancelled = true;
+      installingRef.current = null;
+      setStatus("idle");
+      return;
+    }
     const Recognition = getRecognitionConstructor();
-    if (!Recognition?.install || status === "preparing") return;
-    if (status !== "idle") return;
+    if (!Recognition?.install || status !== "idle") return;
     setError(null);
     if (!installedRef.current) {
+      const current = { cancelled: false };
+      installingRef.current = current;
       setStatus("preparing");
       // 言語の認識データ（ブラウザが持つ。ほかのサイトとも共用）を、押したときだけ取得する。
       const installed = await Recognition.install(
         recognitionOptions(lang),
       ).catch(() => false);
-      if (unmountedRef.current) return;
+      if (unmountedRef.current || current.cancelled) return;
+      installingRef.current = null;
       if (!installed) {
         setStatus("idle");
         setError("failed");

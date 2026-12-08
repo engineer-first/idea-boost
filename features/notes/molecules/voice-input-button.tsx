@@ -42,7 +42,12 @@ export function VoiceInputButton({
         aria-live="polite"
         className={cn(
           "text-xs whitespace-nowrap",
-          listening || error ? "text-danger-text" : "text-muted-foreground",
+          // 赤い文字は失敗だけ。聞いている間はボタンの赤い印で示し、文は普通の色にする。
+          error && !listening && !preparing
+            ? "text-danger-text"
+            : listening
+              ? "text-foreground"
+              : "text-muted-foreground",
           !message && "sr-only",
         )}
       >

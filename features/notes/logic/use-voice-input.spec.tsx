@@ -221,4 +221,39 @@ describe("useVoiceInput", () => {
     await act(() => result.current.toggle());
     expect(fake.last()?.lang).toBe("en-US");
   });
+  it("認識データの取得中にもう一度押すと取り消し、取得が終わってもマイクを開かない", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    expect(result.current.status).toBe("preparing");
+    await act(() => result.current.toggle());
+    expect(result.current.status).toBe("idle");
+    await act(async () => {
+      fake.finishInstall(true);
+      await pressed;
+    });
+    expect(fake.last()).toBeUndefined();
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("聞き始めの知らせ（start イベント）が来なくても、押してから上限の時間で止める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    vi.useFakeTimers();
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => vi.advanceTimersByTime(VOICE_INPUT_MAX_MS));
+    expect(recognition.stopped).toBe(true);
+  });
 });

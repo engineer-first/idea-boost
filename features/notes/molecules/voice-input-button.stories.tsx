@@ -25,3 +25,6 @@ export const Denied: Story = { args: { error: "denied" } };
 
 /** 認識データを取得できなかった・文字にできなかった後。 */
 export const Failed: Story = { args: { error: "failed" } };
+
+/** 入力欄が使えない間（押す前だけ）。小さいアイコンのボタンなので破線にせず薄くする。 */
+export const Disabled: Story = { args: { disabled: true } };

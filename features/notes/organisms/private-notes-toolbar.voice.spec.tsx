@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildNote } from "@/contracts/room-protocol.fixture";
@@ -11,6 +17,22 @@ import { PrivateNotesToolbar } from "./private-notes-toolbar";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+// 文言は共通の設定（日本語）のまま、画面の言語だけを差し替える。
+const locale = vi.hoisted(() => ({ value: "ja" }));
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>();
+  const { default: app } = await import("@/messages/ja/app.json");
+  return {
+    ...actual,
+    useLocale: () => locale.value,
+    useTranslations: (namespace?: string) =>
+      actual.createTranslator({
+        locale: "ja",
+        messages: { app },
+        namespace: namespace as never,
+      }),
+  };
+});
 
 function renderToolbar(wrapper?: (children: ReactNode) => ReactNode) {
   const props = {
@@ -46,6 +68,7 @@ describe("PrivateNotesToolbar の音声入力", () => {
 
   afterEach(() => {
     fake.restore();
+    locale.value = "ja";
   });
 
   it("設定が無い画面ではマイクのボタンを出さない", async () => {
@@ -122,5 +145,41 @@ describe("PrivateNotesToolbar の音声入力", () => {
       "voice_input_note_added",
       {},
     );
+  });
+  it("英語の画面では、続けて確定した文と前の文を空白でつなぐ", async () => {
+    locale.value = "en";
+    renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(composer, { target: { value: "Map" } });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    const recognition = fake.last();
+    expect(recognition?.lang).toBe("en-US");
+    act(() => {
+      recognition?.emitStart();
+      recognition?.emitResult("find a seat", true);
+      recognition?.emitResult("near the window", true);
+    });
+    expect(composer).toHaveValue("Map find a seat near the window");
+  });
+
+  it("日本語を変換している間に確定した文は、変換が終わってから入力欄に足す", async () => {
+    renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    const recognition = fake.last();
+    act(() => recognition?.emitStart());
+    fireEvent.compositionStart(composer);
+    fireEvent.change(composer, { target: { value: "ちず" } });
+    act(() => recognition?.emitResult("空いている席", true));
+    expect(composer).toHaveValue("ちず");
+    fireEvent.change(composer, { target: { value: "地図" } });
+    fireEvent.compositionEnd(composer);
+    await waitFor(() => expect(composer).toHaveValue("地図空いている席"));
   });
 });
