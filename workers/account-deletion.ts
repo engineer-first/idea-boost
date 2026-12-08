@@ -38,7 +38,7 @@ export async function isDeletedAccount(
     .first());
 }
 
-/** D1 にある本人の情報を消す文。users は墓標にし、権限と見返しの索引を消す。 */
+/** D1 にある本人の情報を消す文。users は墓標にし、権限と見返しの索引、残した流れを消す。 */
 function forgetInD1(
   db: D1Database,
   userId: string,
@@ -57,6 +57,7 @@ function forgetInD1(
     db
       .prepare("DELETE FROM completed_room_deletion_notices WHERE user_id=?")
       .bind(userId),
+    db.prepare("DELETE FROM saved_room_flows WHERE user_id=?").bind(userId),
   ];
 }
 

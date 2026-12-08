@@ -49,6 +49,14 @@
   line-height: 1.6;
   text-wrap: pretty;
 }
+/* 残した流れを開けなかった知らせ。危険ではないので、淡い面に本文の色で出す。 */
+.missing {
+  padding: 8px 12px;
+  border-radius: var(--ib-rounded-md);
+  background: var(--ib-color-surface-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
 @media (min-width: 720px) {
   .page {
     padding: 32px 24px 40px;

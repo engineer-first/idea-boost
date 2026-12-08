@@ -10,6 +10,11 @@ export { OutcomePrd } from "./containers/outcome-prd";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
+export {
+  RoomFlowBuilder,
+  SavedRoomFlowBase,
+  SavedRoomFlows,
+} from "./containers/saved-room-flows";
 export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
 export {
   alternativesFromBoard,
@@ -18,6 +23,7 @@ export {
 } from "./logic/outcome-map";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
+export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
 export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export {

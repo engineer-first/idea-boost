@@ -64,7 +64,25 @@
       "legend": "Fit the total time",
       "minutes": "{minutes} min",
       "hint": "Stretches or shrinks the included steps, keeping their proportions."
-    }
+    },
+    "save": {
+      "label": "Save this flow with a name",
+      "placeholder": "e.g. Weekly 30 min",
+      "submit": "Save",
+      "saved": "Saved \"{name}\". Next time, pick it from \"Customize\" on the home screen.",
+      "failed": "Couldn't save. Check your connection and try again."
+    },
+    "savedBase": {
+      "lead": "Building from \"{name}\"",
+      "delete": "Delete this flow",
+      "confirm": "Delete \"{name}\"?",
+      "confirmDelete": "Delete",
+      "cancel": "Cancel",
+      "deleted": "Deleted \"{name}\". Your current settings stay as they are.",
+      "failed": "Couldn't delete. Check your connection and try again.",
+      "confirmLead": "A deleted flow can't be restored. Your current settings stay as they are."
+    },
+    "missing": "Couldn't open the saved flow. Starting from the preset instead."
   },
   "createRoom": {
     "label": "Topic (optional)",
@@ -148,7 +166,11 @@
       "current": "Creating with “{name}”",
       "reset": "Reset",
       "resetAria": "Reset to “{name}”",
-      "sameAsMain": "Same as Create"
+      "sameAsMain": "Same as Create",
+      "saved": {
+        "heading": "Saved flows",
+        "loadFailed": "Couldn't load your saved flows."
+      }
     },
     "titleLead": "From a real problem",
     "titleGap": " ",

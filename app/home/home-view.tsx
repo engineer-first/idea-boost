@@ -12,6 +12,7 @@ import {
   RoomRecipePicker,
   RoomStartChoiceProvider,
   RoomStartSample,
+  SavedRoomFlows,
 } from "@/features/room";
 import {
   CreateRoomSection,
@@ -54,7 +55,16 @@ export function HomeView({
           <CreateRoomSection
             currentUserId={currentUserId}
             recipePicker={
-              <RoomRecipePicker name="recipe" customHref="/home/flow" />
+              <RoomRecipePicker
+                name="recipe"
+                customHref="/home/flow"
+                savedFlows={
+                  <SavedRoomFlows
+                    currentUserId={currentUserId}
+                    href="/home/flow"
+                  />
+                }
+              />
             }
             sample={<RoomStartSample />}
           />

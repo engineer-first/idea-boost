@@ -122,6 +122,10 @@ import {
   participationResponse,
   roomParticipationResponse,
 } from "./room-participation-api";
+import {
+  handleSavedRoomFlows,
+  isSavedRoomFlowsPath,
+} from "./saved-room-flows-api";
 import { handleSharedOutcomes } from "./shared-outcomes-api";
 
 export { AccountDO, RoomDO };
@@ -688,6 +692,9 @@ export function createApiWorker(
 
       if (pathname.startsWith("/api/room-participation/"))
         return handleRoomParticipation(request, env, session);
+
+      if (isSavedRoomFlowsPath(pathname))
+        return handleSavedRoomFlows(request, env, session.sub, pathname);
 
       if (pathname === "/api/me/display-name") {
         if (method === "GET")

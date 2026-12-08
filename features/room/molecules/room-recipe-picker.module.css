@@ -165,7 +165,7 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
-.custom[aria-disabled="true"] {
+.picker:disabled .custom {
   border: 1px dashed var(--ib-color-line-strong);
   background: transparent;
   box-shadow: none;
