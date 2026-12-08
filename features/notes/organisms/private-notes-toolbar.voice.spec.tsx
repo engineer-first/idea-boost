@@ -180,6 +180,22 @@ describe("PrivateNotesToolbar の音声入力", () => {
     expect(composer).toHaveValue("ちず");
     fireEvent.change(composer, { target: { value: "地図" } });
     fireEvent.compositionEnd(composer);
-    await waitFor(() => expect(composer).toHaveValue("地図空いている席"));
+    expect(composer).toHaveValue("地図空いている席");
+  });
+  it("変換中のまま入力欄から離れたら、待たせていた声の文をすぐ入力欄に足す", async () => {
+    renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    const recognition = fake.last();
+    act(() => recognition?.emitStart());
+    fireEvent.compositionStart(composer);
+    act(() => recognition?.emitResult("空いている席", true));
+    fireEvent.blur(composer);
+    expect(composer).toHaveValue("空いている席");
+    act(() => recognition?.emitResult("窓の近く", true));
+    expect(composer).toHaveValue("空いている席窓の近く");
   });
 });

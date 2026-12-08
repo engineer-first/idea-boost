@@ -34,6 +34,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
+import { appendVoiceText, speechLangFor } from "../logic/voice-text";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
 import { useVoiceInputSetting } from "../molecules/voice-input-setting";
@@ -44,13 +45,6 @@ const VoiceInputControl = lazy(() =>
     default: module.VoiceInputControl,
   })),
 );
-
-// 声で書いた文を入力欄の末尾に足す。日本語は詰めて、ほかの言語は空白 1 つでつなぐ。
-function appendVoiceText(value: string, text: string, locale: string): string {
-  const separator =
-    locale === "ja" || value === "" || /\s$/.test(value) ? "" : " ";
-  return `${value}${separator}${text}`.slice(0, NOTE_CONTENT_MAX_LENGTH);
-}
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -387,7 +381,7 @@ export function PrivateNotesToolbar({
     if (voiceInputSetting) setVoiceInputSupported(hasLocalSpeechRecognition());
   }, [voiceInputSetting]);
   const hasVoiceInput = voiceInputSetting && voiceInputSupported;
-  const locale = useLocale();
+  const speechLang = speechLangFor(useLocale());
   const composerComposingRef = useRef(false);
   // 日本語を変換している間に確定した声の文。変換を壊さないよう、変換が終わってから足す。
   const pendingVoiceTextsRef = useRef<string[]>([]);
@@ -396,7 +390,7 @@ export function PrivateNotesToolbar({
       // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
       setComposerValue((value) => {
         const next = texts.reduce(
-          (current, text) => appendVoiceText(current, text, locale),
+          (current, text) => appendVoiceText(current, text, speechLang),
           value,
         );
         // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。
@@ -405,8 +399,14 @@ export function PrivateNotesToolbar({
         return next;
       });
     },
-    [locale],
+    [speechLang],
   );
+  const flushPendingVoiceTexts = useCallback(() => {
+    const pending = pendingVoiceTextsRef.current;
+    if (pending.length === 0) return;
+    pendingVoiceTextsRef.current = [];
+    appendVoiceTexts(pending);
+  }, [appendVoiceTexts]);
   const handleVoiceText = useCallback(
     (text: string) => {
       if (composerComposingRef.current) {
@@ -983,11 +983,12 @@ export function PrivateNotesToolbar({
         }}
         onCompositionEnd={() => {
           composerComposingRef.current = false;
-          const pending = pendingVoiceTextsRef.current;
-          if (pending.length === 0) return;
-          pendingVoiceTextsRef.current = [];
-          // 変換を確定した入力（ブラウザにより compositionend の後に届く）を受けてから足す。
-          setTimeout(() => appendVoiceTexts(pending), 0);
+          flushPendingVoiceTexts();
+        }}
+        onBlur={() => {
+          // 変換を終えずに離れたとき（compositionend が来ない）も、待たせた声の文を足す。
+          composerComposingRef.current = false;
+          flushPendingVoiceTexts();
         }}
         onKeyDown={handleComposerKeyDown}
         placeholder={t("placeholder")}

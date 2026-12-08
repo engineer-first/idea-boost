@@ -56,8 +56,9 @@ export function VoiceInputButton({
       <button
         type="button"
         aria-label={t("label")}
-        aria-pressed={listening}
-        title={listening ? t("stop") : t("hint")}
+        // 準備中も押すと取り消せるので、聞いている間と同じく押した状態として示す。
+        aria-pressed={listening || preparing}
+        title={listening || preparing ? t("stop") : t("hint")}
         disabled={disabled}
         onClick={onToggle}
         className={cn(

@@ -15,7 +15,7 @@ import {
 // 押したときだけマイクを使い、もう一度押すか上限の時間で止める。
 
 const DEFAULT_LANG = "ja-JP";
-/** 押し忘れてマイクが開いたままにならないよう、聞き始めてからこの時間で止める。 */
+/** 押し忘れてマイクが開いたままにならないよう、押して聞き始めてから（マイクの許可を待つ間も含めて）この時間で止める。 */
 export const VOICE_INPUT_MAX_MS = 60_000;
 
 export type VoiceInputStatus =
@@ -51,7 +51,11 @@ export function useVoiceInput({
   onTextRef.current = onText;
   const installedRef = useRef(false);
   // 認識データを取得している間か。もう一度押されたら取り消す。
-  const installingRef = useRef<{ cancelled: boolean } | null>(null);
+  const installingRef = useRef<{ cancelled: boolean; lang: string } | null>(
+    null,
+  );
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => {
     if (!enabled) {
@@ -64,8 +68,12 @@ export function useVoiceInput({
       return;
     }
     let cancelled = false;
-    // 言語が変わったら、前の言語の取得済みを引き継がない。
+    // 言語が変わったら、前の言語の取得済みを引き継がず、取得中なら取り消す。
     installedRef.current = false;
+    if (installingRef.current) {
+      installingRef.current.cancelled = true;
+      installingRef.current = null;
+    }
     // 対応の問い合わせだけで、認識データは取得しない（押したときに install する）。
     Recognition.available(recognitionOptions(lang)).then(
       (availability) => {
@@ -173,13 +181,16 @@ export function useVoiceInput({
     if (!Recognition?.install || status !== "idle") return;
     setError(null);
     if (!installedRef.current) {
-      const current = { cancelled: false };
+      const current = { cancelled: false, lang };
       installingRef.current = current;
       setStatus("preparing");
       // 言語の認識データ（ブラウザが持つ。ほかのサイトとも共用）を、押したときだけ取得する。
       const installed = await Recognition.install(
         recognitionOptions(lang),
       ).catch(() => false);
+      // 取り消した後でも、同じ言語の取得が済んでいれば次に押したときに取得し直さない。
+      if (installed && current.lang === langRef.current)
+        installedRef.current = true;
       if (unmountedRef.current || current.cancelled) return;
       installingRef.current = null;
       if (!installed) {

@@ -256,4 +256,45 @@ describe("useVoiceInput", () => {
     act(() => vi.advanceTimersByTime(VOICE_INPUT_MAX_MS));
     expect(recognition.stopped).toBe(true);
   });
+  it("認識データの取得中に言語が変わったら取り消し、前の言語で聞き始めない", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result, rerender } = renderHook(
+      ({ lang }) => useVoiceInput({ enabled: true, lang, onText: vi.fn() }),
+      { initialProps: { lang: "ja-JP" } },
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    rerender({ lang: "en-US" });
+    await act(async () => {
+      fake.finishInstall(true);
+      await pressed;
+    });
+    expect(fake.last()).toBeUndefined();
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+  });
+
+  it("取り消した後も取得が済んでいれば、次に押したときは取得し直さずに聞き始める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    await act(() => result.current.toggle());
+    await act(async () => {
+      fake.finishInstall(true);
+      await pressed;
+    });
+    await act(() => result.current.toggle());
+    expect(fake.installCalls).toHaveLength(1);
+    expect(fake.last()?.started).toBe(true);
+  });
 });

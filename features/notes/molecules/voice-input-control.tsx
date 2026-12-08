@@ -2,10 +2,8 @@
 
 import { useLocale } from "next-intl";
 import { useVoiceInput } from "../logic/use-voice-input";
+import { speechLangFor } from "../logic/voice-text";
 import { VoiceInputButton } from "./voice-input-button";
-
-// 画面の言語ごとに、聞く言語。無い言語は既定（日本語）で聞く。
-const SPEECH_LANG: Record<string, string> = { ja: "ja-JP", en: "en-US" };
 
 export type VoiceInputControlProps = {
   /** 確定した文。入力欄に足すだけで、付箋にはしない。 */
@@ -27,7 +25,7 @@ export function VoiceInputControl({
   const locale = useLocale();
   const voice = useVoiceInput({
     enabled: true,
-    lang: SPEECH_LANG[locale],
+    lang: speechLangFor(locale),
     onText,
   });
   if (voice.status === "unsupported" || voice.status === "checking")
