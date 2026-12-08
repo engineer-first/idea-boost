@@ -6,6 +6,7 @@ import {
   BOARD_FEATURE_NAMES,
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
+  isBoardFeatureOn,
 } from "@/contracts/board-features";
 import type { BoardMode } from "@/contracts/board-mode";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
@@ -271,7 +272,7 @@ export function LobbyFlowGuide({
                   <label key={feature} className={styles.boardModeOption}>
                     <input
                       type="checkbox"
-                      checked={boardFeatures[feature]}
+                      checked={isBoardFeatureOn(boardFeatures, feature)}
                       disabled={boardFeaturesDisabled}
                       onChange={(event) =>
                         onBoardFeaturesChange({

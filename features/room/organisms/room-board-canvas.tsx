@@ -71,7 +71,9 @@ import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { findLatestStrokeBy } from "../logic/board-strokes";
 import {
   type CanvasCamera,
+  clampCanvasCoordinate,
   getCanvasGridStyle,
+  screenToWorld,
   worldToScreen,
 } from "../logic/canvas-camera";
 import {
@@ -108,12 +110,18 @@ import type {
   CanvasSelectionOptions,
   CanvasTool,
 } from "../logic/use-canvas-selection";
+import {
+  FREE_BOARD_HOLD_MS,
+  type FreeBoardHoldState,
+  useFreeBoardHold,
+} from "../logic/use-free-board-hold";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
+import { FreeBoardHeldNote } from "../molecules/free-board-held-note";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
@@ -318,6 +326,8 @@ export type RoomBoardCanvasProps = {
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
   onDuplicateNotes?: (noteIds: string[]) => void;
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
+  // 書いた付箋を手元に置くか、手元からアプリの場所へ入った付箋はどれかを知らせる（視点を動かすため）。
+  onFreeBoardHoldChange?: (hold: FreeBoardHoldState) => void;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
@@ -438,6 +448,7 @@ export function RoomBoardCanvas({
   noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
+  onFreeBoardHoldChange,
   noteCreationSupported = true,
   noteCreationFocusContext,
   onPrivateNoteContentChange,
@@ -492,6 +503,119 @@ export function RoomBoardCanvas({
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
   const penActive = penAvailable && interactionTool === "pen";
+  // フリーボードで書いた付箋は、書いた本人の画面でだけ、書く欄のすぐ上にいったん置く（置き場所を選ぶ）。
+  // 掴んで板に置けばその場所へ動かし、触らなければ約 3 秒でアプリが決めた場所へ入る様子を見せる。
+  // ペンに持ち替えたら、待たずに板へ入れる。
+  const holdEnabled =
+    phase.kind === "free" &&
+    onPlaceNotes !== undefined &&
+    !penActive &&
+    isBoardFeatureOn(boardFeatures?.features, "hold");
+  const hold = useFreeBoardHold({
+    createdNoteId: noteCreationReceipt?.noteId ?? null,
+    enabled: holdEnabled,
+  });
+  const heldNote =
+    hold.heldNoteId === null
+      ? null
+      : (notes.find(({ id }) => id === hold.heldNoteId) ?? null);
+  const heldNoteRef = useRef<HTMLDivElement>(null);
+  const heldFromRect = useRef<DOMRect | null>(null);
+  // 人が置いた付箋は、置いた場所が届くまで隠したままにし、アプリの場所に一度見えないようにする。
+  const [placingNote, setPlacingNote] = useState<{
+    id: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const placingCurrent = placingNote
+    ? notes.find(({ id }) => id === placingNote.id)
+    : undefined;
+  const placingArrived =
+    placingNote === null ||
+    placingCurrent === undefined ||
+    (placingCurrent.x === placingNote.x && placingCurrent.y === placingNote.y);
+  useEffect(() => {
+    if (placingNote === null) return;
+    if (placingArrived) {
+      setPlacingNote(null);
+      return;
+    }
+    // 届かなければ（サーバーが場所を整えたなど）、待たずに見せる。
+    const timer = setTimeout(() => setPlacingNote(null), 2000);
+    return () => clearTimeout(timer);
+  }, [placingNote, placingArrived]);
+  const hiddenBoardNoteId =
+    hold.heldNoteId ?? (placingArrived ? null : (placingNote?.id ?? null));
+  // 手元の付箋が板へ入るときに、手元の場所から飛んでいくように見せるため、手元にある間の位置を控える。
+  useLayoutEffect(() => {
+    if (hold.heldNoteId !== null && heldNoteRef.current)
+      heldFromRect.current = heldNoteRef.current.getBoundingClientRect();
+  });
+  const releasedCount = hold.released?.count ?? 0;
+  const releasedNoteId = hold.released?.noteId ?? null;
+  useEffect(() => {
+    onFreeBoardHoldChange?.({ enabled: holdEnabled, releasedNoteId });
+  }, [onFreeBoardHoldChange, holdEnabled, releasedNoteId]);
+  useLayoutEffect(() => {
+    const from = heldFromRect.current;
+    heldFromRect.current = null;
+    if (releasedCount === 0 || releasedNoteId === null || from === null) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const element = boardScrollerRef.current?.querySelector<HTMLElement>(
+      `[data-testid="board-note-${releasedNoteId}"]`,
+    );
+    if (!element || typeof element.animate !== "function") return;
+    const to = element.getBoundingClientRect();
+    const zoom = element.offsetWidth > 0 ? to.width / element.offsetWidth : 0;
+    if (zoom <= 0 || to.width <= 0) return;
+    element.animate(
+      [
+        {
+          transformOrigin: "0 0",
+          transform: `translate(${(from.left - to.left) / zoom}px, ${(from.top - to.top) / zoom}px) scale(${from.width / to.width})`,
+        },
+        { transformOrigin: "0 0", transform: "none" },
+      ],
+      { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+  }, [releasedCount, releasedNoteId, boardScrollerRef]);
+  function dropHeldNote(
+    clientX: number,
+    clientY: number,
+    grab: { x: number; y: number },
+  ): boolean {
+    const viewport = boardScrollerRef.current;
+    if (!heldNote || !viewport || !onPlaceNotes) return false;
+    const rect = viewport.getBoundingClientRect();
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    )
+      return false;
+    // 書く欄・道具・ダイアログの上で離したら置かない。指の下の手元の付箋そのものは除いて見る。
+    const hit = document
+      .elementsFromPoint?.(clientX, clientY)
+      .find((element) => !heldNoteRef.current?.contains(element));
+    if (
+      hit?.closest(
+        "[data-board-fit-edge], [data-cursor-private='true'], [role='dialog']",
+      )
+    )
+      return false;
+    const world = screenToWorld(
+      { x: clientX - rect.left, y: clientY - rect.top },
+      liveCamera ? liveCamera.get() : camera,
+    );
+    const height = getNoteHeight(heldNote.content, heldNote.fontSize);
+    const x = Math.round(clampCanvasCoordinate(world.x - grab.x * NOTE_WIDTH));
+    const y = Math.round(clampCanvasCoordinate(world.y - grab.y * height));
+    onPlaceNotes([{ id: heldNote.id, x, y }]);
+    setPlacingNote({ id: heldNote.id, x, y });
+    hold.place();
+    return true;
+  }
   // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
   const undoingStrokeIds = useRef(new Set<string>());
   const latestOwnStroke = currentUserId
@@ -1716,13 +1840,18 @@ export function RoomBoardCanvas({
             {canvasMessages("noSharedNotes")}
           </p>
         ) : null}
+        {hiddenBoardNoteId ? (
+          // 手元に置いている付箋と、人が置いて場所が届く前の付箋は、板の上では見せない。
+          // 付箋カードを描き直さないよう、見た目だけを外から消す。
+          <style>{`[data-testid="board-note-${hiddenBoardNoteId}"]{visibility:hidden}`}</style>
+        ) : null}
         {phase.kind === "free" ? (
           // フリーボードは書いたらすぐ板に出す。下の中央に書く欄を置く。スマホ縦では
           // 左下の拡大縮小の段の上に上げ、中くらいの幅では左下の道具の右に寄せる。
           // 書く欄は盤面の下を占めるので、付箋を見せる・合わせるときの下の余白に数える。
           <div
             data-board-fit-edge="bottom"
-            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
+            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
           >
             {penActive ? (
               <PenToolOptions
@@ -1742,12 +1871,29 @@ export function RoomBoardCanvas({
                 }}
               />
             ) : (
-              <FreeBoardComposer
-                onAdd={(content) => onAddPrivateNote(content)}
-                disabled={!permissions.canCreateNote || isDisconnected}
-                pending={noteCreationPending}
-                receipt={noteCreationReceipt}
-              />
+              <>
+                {heldNote ? (
+                  <FreeBoardHeldNote
+                    key={heldNote.id}
+                    ref={heldNoteRef}
+                    noteId={heldNote.id}
+                    content={heldNote.content}
+                    color={heldNote.color}
+                    durationMs={FREE_BOARD_HOLD_MS}
+                    paused={hold.paused}
+                    disabled={isDisconnected}
+                    onGrab={hold.pause}
+                    onDrop={dropHeldNote}
+                    onCancel={hold.resume}
+                  />
+                ) : null}
+                <FreeBoardComposer
+                  onAdd={(content) => onAddPrivateNote(content)}
+                  disabled={!permissions.canCreateNote || isDisconnected}
+                  pending={noteCreationPending}
+                  receipt={noteCreationReceipt}
+                />
+              </>
             )}
           </div>
         ) : null}

@@ -2010,6 +2010,7 @@
     "features": {
       "legend": "Tools to use",
       "pen": "Pen",
+      "hold": "Choose where to place",
       "menu": "More tools",
       "failed": "Couldn't change the tools.",
       "copyText": "Copy notes as text",
