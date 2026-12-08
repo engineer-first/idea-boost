@@ -9,6 +9,8 @@ import type { ProtocolNote } from "./room-protocol";
 export const AUTO_GROUPING_MIN_NOTES = 3;
 // グループ名は枠の見出しに出す。保存できる長さ（50文字）より短く切る。
 export const AUTO_GROUP_NAME_MAX = 20;
+// 案に並べるグループの数の上限（付箋の上限 150 枚を2枚ずつ分けても収まる数）。
+export const AUTO_GROUPING_PROPOSAL_MAX_GROUPS = 75;
 
 // unavailable: この環境で AI を止めている、またはルームの上限に達した。
 export const AutoGroupingStatusSchema = z.enum([
@@ -19,6 +21,19 @@ export const AutoGroupingStatusSchema = z.enum([
   "unavailable",
 ]);
 export type AutoGroupingStatus = z.infer<typeof AutoGroupingStatusSchema>;
+
+// 案を出せなかった理由の種類。文は画面の言語で選ぶ。
+// not-now: 今は使えない（メンバーでない・1-3 でない・版が古い・タイマーが止まっている）。
+export const AutoGroupingRejectReasonSchema = z.enum([
+  "not-now",
+  "disabled",
+  "too-few",
+  "limit",
+  "failed",
+]);
+export type AutoGroupingRejectReason = z.infer<
+  typeof AutoGroupingRejectReasonSchema
+>;
 
 export const AutoGroupSchema = z.object({
   name: z.string().min(1).max(AUTO_GROUP_NAME_MAX),

@@ -19,11 +19,12 @@ function setup(
   } = {},
 ) {
   const send = vi.fn<(message: ClientMessage) => boolean | undefined>();
+  let counter = 0;
   const hook = renderHook(
     (props) =>
       useAutoGrouping({
         send,
-        createId: () => "op-1",
+        createId: () => `op-${++counter}`,
         phaseRevision: 7,
         ...props,
       }),
@@ -178,6 +179,165 @@ describe("AI でグループ分けのボタン", () => {
     });
     expect(result.current.pending).toBe(false);
     expect(result.current.failure?.message).toBe("今はこの操作を行えません。");
+  });
+
+  it("押すと案を頼んでカードを開き、届いた案を付箋の文と一緒に出す。付箋はまだ動かさない", () => {
+    const { result, send } = setup();
+    send.mockClear();
+    act(() => result.current.preview());
+    act(() => result.current.preview());
+    expect(send.mock.calls).toEqual([
+      [
+        {
+          type: "group:auto:preview",
+          operationId: "op-1",
+          expectedPhaseRevision: 7,
+        },
+      ],
+    ]);
+    expect(result.current.open).toBe(true);
+    expect(result.current.previewing).toBe(true);
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [
+          { name: "まとめ", noteIds: ["a", "c", "unknown"] },
+          // 今の画面で 1 枚しか残らないグループは、当てはめでも作られないので出さない。
+          { name: "ひとつ", noteIds: ["b", "gone"] },
+        ],
+      });
+    });
+    expect(result.current.previewing).toBe(false);
+    expect(result.current.proposal).toEqual({
+      groups: [
+        {
+          name: "まとめ",
+          notes: [
+            { id: "a", content: "付箋 a" },
+            { id: "c", content: "付箋 c" },
+          ],
+        },
+      ],
+    });
+    expect(result.current.pending).toBe(false);
+  });
+
+  it("ほかの操作 ID の案は使わない", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "someone-else",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    expect(result.current.proposal).toBeNull();
+  });
+
+  it("案を出せないときは理由をカードに出す", () => {
+    const { result } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [],
+        reason: "failed",
+      });
+    });
+    expect(result.current.proposal).toBeNull();
+    expect(result.current.proposalError).toBe("failed");
+  });
+
+  it("「これにする」が通ったらカードを閉じる", () => {
+    const { result } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    act(() => result.current.apply());
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "op-2",
+        status: "accepted",
+      });
+    });
+    expect(result.current.open).toBe(false);
+  });
+
+  it("閉じても、開き直せば同じ案をもう一度頼める", () => {
+    const { result, send } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    act(() => result.current.close());
+    expect(result.current.open).toBe(false);
+    send.mockClear();
+    act(() => result.current.preview());
+    expect(result.current.open).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("案の要求が前段で断られたら（error）、待ちを解いて理由を出し、もう一度頼める", () => {
+    const { result, send } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "error",
+        code: "forbidden",
+        message: "今はこの操作を行えません。",
+        operationId: "op-1",
+      });
+    });
+    expect(result.current.previewing).toBe(false);
+    expect(result.current.proposalError).toBe("not-now");
+    send.mockClear();
+    act(() => result.current.preview());
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("つなぎ直し（snapshot）ではカードを閉じ、遅れて届いた古い案は使わない", () => {
+    const { result } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({ type: "snapshot" } as never);
+    });
+    expect(result.current.open).toBe(false);
+    expect(result.current.previewing).toBe(false);
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    expect(result.current.proposal).toBeNull();
+  });
+
+  it("付箋が減ってボタンが消えたら、カードも閉じる", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.preview());
+    rerender({ phase: STEP_1_3, notes: notes.slice(0, 2), connected: true });
+    expect(result.current.open).toBe(false);
+  });
+
+  it("1-3 を離れたらカードを閉じる", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.preview());
+    rerender({ phase: STEP_1_4, notes, connected: true });
+    expect(result.current.open).toBe(false);
+    expect(result.current.previewing).toBe(false);
   });
 
   it("送れなかったら押せる状態に戻す", () => {

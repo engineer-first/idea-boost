@@ -11,7 +11,12 @@
 // - lobby: 開始前ロビー（メンバー確認・招待）。
 // - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
 import { z } from "zod";
-import { AutoGroupingStatusSchema } from "./auto-grouping";
+import {
+  AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
+  AutoGroupingRejectReasonSchema,
+  AutoGroupingStatusSchema,
+  AutoGroupSchema,
+} from "./auto-grouping";
 import {
   CANVAS_COORDINATE_LIMIT,
   IDEA_MAP_SIZE_LEVEL_RANGE,
@@ -734,6 +739,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     operationId: OptimisticOperationIdSchema,
     expectedPhaseRevision: z.int().nonnegative(),
   }),
+  // 当てはめる前に、分け方の案（グループ名と所属）を押した人だけに見せる。
+  // 計算済みの案があれば AI を呼ばずに返し、同じ付箋の集合では作り直さない。
+  z.strictObject({
+    type: z.literal("group:auto:preview"),
+    operationId: OptimisticOperationIdSchema,
+    expectedPhaseRevision: z.int().nonnegative(),
+  }),
   z.object({
     type: z.literal("group:update-name"),
     groupId: z.guid(),
@@ -1200,6 +1212,16 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:auto:state"),
     status: AutoGroupingStatusSchema,
     reason: z.enum(["disabled", "limit"]).optional(),
+  }),
+  // 案を見る要求への返事。押した人だけに送る。本文と位置は含めず、画面が持つ共有付箋の ID で示す。
+  // 出せないときは groups を空にして reason で理由の種類を返す。
+  z.strictObject({
+    type: z.literal("group:auto:proposal"),
+    operationId: OptimisticOperationIdSchema,
+    groups: z
+      .array(z.strictObject(AutoGroupSchema.shape))
+      .max(AUTO_GROUPING_PROPOSAL_MAX_GROUPS),
+    reason: AutoGroupingRejectReasonSchema.optional(),
   }),
   // 分類内容が不可視でも、共有の競合検査版は現在memberへ同期する。
   z.strictObject({
