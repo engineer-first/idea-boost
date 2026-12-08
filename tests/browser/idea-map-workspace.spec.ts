@@ -222,8 +222,6 @@ test("3-5の固定マップで投票結果を表示し、採用する付箋を�
     expect(
       await note.getByTestId("dot-vote-result-count-objective").textContent(),
     ).toBe("6");
-    // 決定のステップは、入口のボタンで決定するモードに入ってから選ぶ。
-    await page.getByRole("button", { name: /^決定する.+を選ぶ$/ }).click();
     await note.getByRole("button", { name: /採用するアイデア:/ }).click();
     await expect
       .poll(() => page.getByTestId("canvas-input-adoption-count").textContent())

@@ -1071,8 +1071,6 @@ for (const gesture of ["pan", "note-drag"] as const) {
       await page.goto(
         `${origin}/iframe.html?id=room-roomboardview--canvas-input-adoption&viewMode=story`,
       );
-      // 決定のステップは、入口のボタンで決定するモードに入ってから選ぶ。
-      await page.getByRole("button", { name: /^決定する.+を選ぶ$/ }).click();
       const targets = page.locator("[data-adopt-target]");
       const target = targets.nth(1);
       const camera = await transform();

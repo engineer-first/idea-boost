@@ -50,10 +50,10 @@ describe.skipIf(!includeMobile).each([
     );
     await page.getByTestId("phase-loop-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);
-    // 開いた直後は決定するモードの外。入口を押してモードに入る。
+    // 開いた直後から決定するモードに入っている。
     await page
-      .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
-      .tap();
+      .getByRole("button", { name: "選択をキャンセル", exact: true })
+      .waitFor();
     // 画面の中で、ほかの部品に隠れていない候補を指で押す。
     const point = await page.evaluate(() => {
       for (const target of document.querySelectorAll<HTMLElement>(
@@ -123,8 +123,8 @@ describe.skipIf(!includeMobile).each([
     await page.getByTestId("phase-loop-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page
-      .getByRole("button", { name: "決定する付箋を選ぶ", exact: true })
-      .tap();
+      .getByRole("button", { name: "選択をキャンセル", exact: true })
+      .waitFor();
     // 画面の中で、シートやほかの部品に隠れていない候補を、除く 1 枚以外から探す。
     const visibleTarget = (skip: string) =>
       page.evaluate((skip) => {

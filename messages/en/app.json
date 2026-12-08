@@ -600,7 +600,7 @@
         },
         {
           "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, move on to the next step.",
           "illustration": "decision",
           "illustrationAlt": "Selecting a note after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
@@ -662,7 +662,7 @@
         },
         {
           "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, move on to the next step.",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, move on to the next step.",
           "illustration": "decision",
           "illustrationAlt": "Selecting a question after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",
@@ -739,7 +739,7 @@
         },
         {
           "title": "Enter decide mode, then pick one.",
-          "description": "First press the button to enter decide mode, then select a note on the board. Once the team has decided, finish with “Complete and view results.”",
+          "description": "In decide mode, select a note on the board to make it the team’s decision. Once the team has decided, finish with “Complete and view results.”",
           "illustration": "decision",
           "illustrationAlt": "Selecting a solution after entering decide mode",
           "videoSrc": "/onboarding/step-1-5.webm",

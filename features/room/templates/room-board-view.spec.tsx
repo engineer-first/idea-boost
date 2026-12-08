@@ -76,9 +76,9 @@ function submitPrivateNote(content: string) {
 
 const ME = "11111111-1111-4111-8111-111111111111";
 
-/** 決定のステップで、決定するモードに入る（開いた直後はモードの外）。 */
-function enterDecideMode() {
-  fireEvent.click(screen.getByRole("button", { name: /^決定する.+を選ぶ$/ }));
+/** 決定のステップを開いた直後から、決定するモードに入っていることを確かめる。 */
+function expectDecideMode() {
+  expect(screen.getByText("決定するモード")).toBeInTheDocument();
 }
 
 describe("タイマーの画面中央の通知", () => {
@@ -1393,25 +1393,49 @@ describe("マイ付箋の追加ショートカット", () => {
   });
 });
 
-// 決定のステップは、開いた直後は決めるモードに入らず、「決定する付箋を選ぶ」で
-// 決定するモードに入ってから付箋を押して決める（2026-12-07 のオーナーの実機での指摘）。
+// 決定のステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
+// ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
+// 人がモードを抜けたら、同じステップのうちは戻さない。
 describe("決定するモード", () => {
-  it("開いた直後は付箋を押しても決めず、モードに入ってから押すと決める", () => {
+  it("決定のステップを開くと、最初から決定するモードで、付箋を押すと決める", () => {
     const onNoteDecide = vi.fn();
     setup({
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    expect(
-      screen.queryByRole("button", { name: "採用する付箋: 候補A" }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
     expect(screen.getByText("決定するモード")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "決定する付箋を選ぶ" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
     expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+  });
+
+  it("決めないステップから決定のステップへ進むと、決定するモードに入る", () => {
+    const notes = [buildNote({ id: "note-1", content: "候補A" })];
+    const { props, rerender } = setup({ phase: buildPhaseStep(4), notes });
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    rerender(<TestBoardView {...props} phase={buildPhaseStep(5)} />);
+    expect(screen.getByText("決定するモード")).toBeVisible();
+  });
+
+  it("モードを抜けたら、同じステップのうちは描き直しても決定するモードに戻さない", () => {
+    const notes = [buildNote({ id: "note-1", content: "候補A" })];
+    const { props, rerender } = setup({ phase: buildPhaseStep(5), notes });
+    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={[...notes, buildNote({ id: "note-2", content: "候補B" })]}
+      />,
+    );
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
+    ).toBeVisible();
   });
 
   it("スマホ縦でシートを開いたまま別の付箋を押すと、シートをその付箋に切り替える", () => {
@@ -1423,7 +1447,7 @@ describe("決定するモード", () => {
         buildNote({ id: "note-2", content: "候補B", x: 400 }),
       ],
     });
-    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    expectDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1456,7 +1480,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       ],
       onNoteDecide,
     });
-    enterDecideMode();
+    expectDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1488,7 +1512,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       ],
       onNoteDecide,
     });
-    enterDecideMode();
+    expectDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1516,7 +1540,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    enterDecideMode();
+    expectDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1538,7 +1562,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onAdoptionFocusChange,
     });
-    enterDecideMode();
+    expectDecideMode();
     const candidate = screen.getByRole("button", {
       name: "採用する付箋: 候補A",
     });
@@ -1564,7 +1588,7 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
       phase: buildPhaseStep(5),
       notes: [note, buildNote({ id: "note-2", content: "候補B", x: 400 })],
     });
-    enterDecideMode();
+    expectDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1595,7 +1619,7 @@ describe("決定ステップの採用モードの既定", () => {
         buildNote({ id: "note-2", content: "候補B", x: 400 }),
       ],
     });
-    enterDecideMode();
+    expectDecideMode();
     const target = screen.getByRole("button", {
       name: "採用する付箋: 候補B",
     });
@@ -1617,7 +1641,7 @@ describe("決定ステップの採用モードの既定", () => {
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
     });
-    enterDecideMode();
+    expectDecideMode();
     const target = screen.getByRole("button", {
       name: "採用する付箋: 候補A",
     });
@@ -1641,7 +1665,7 @@ describe("決定ステップの採用モードの既定", () => {
       decision: buildDecision({ noteId: "note-1" }),
     });
     rerender(<TestBoardView {...props} decision={null} />);
-    enterDecideMode();
+    expectDecideMode();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補B" }),
@@ -1656,7 +1680,7 @@ describe("決定ステップの採用モードの既定", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteExclude,
     });
-    enterDecideMode();
+    expectDecideMode();
 
     fireEvent.pointerEnter(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
@@ -1674,7 +1698,7 @@ describe("決定ステップの採用モードの既定", () => {
         phase: buildPhaseStep(5),
         notes: [buildNote({ id: "note-1", content: "候補A" })],
       });
-      enterDecideMode();
+      expectDecideMode();
       const target = screen.getByRole("button", {
         name: "採用する付箋: 候補A",
       });
@@ -1711,7 +1735,7 @@ describe("決定ステップの採用モードの既定", () => {
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
     });
-    enterDecideMode();
+    expectDecideMode();
 
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
     expect(
@@ -1734,7 +1758,7 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onAdoptionFocusChange,
     });
-    enterDecideMode();
+    expectDecideMode();
     const target = () =>
       screen.getByRole("button", { name: "採用する付箋: 候補A" });
 
@@ -1765,7 +1789,7 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    enterDecideMode();
+    expectDecideMode();
 
     expect(
       screen
@@ -1790,7 +1814,7 @@ describe("採用する付箋の選択モード", () => {
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
     });
-    enterDecideMode();
+    expectDecideMode();
     const expectSelectionModeOpen = () =>
       expect(
         screen.getByText("決める付箋を押してください"),
@@ -1811,10 +1835,8 @@ describe("採用する付箋の選択モード", () => {
     rerender(<TestBoardView {...props} phase={buildPhaseStep(1, 2)} />);
     expectSelectionModeClosed();
 
-    // 別のステップから戻っても、決定するモードの外から始める。
+    // 別のステップから戻ると、決定するモードに入り直す。
     rerender(<TestBoardView {...props} phase={buildPhaseStep(5)} />);
-    expectSelectionModeClosed();
-    reopenSelection();
     expectSelectionModeOpen();
     rerender(<TestBoardView {...props} connectionStatus="closed" />);
     expectSelectionModeClosed();
@@ -1828,7 +1850,6 @@ describe("採用する付箋の選択モード", () => {
       notes: [buildNote({ id: "note-1", content: "候補外", excluded: true })],
       onNoteDecide,
     });
-    enterDecideMode();
     fireEvent.pointerUp(screen.getByTestId("board-canvas"), {
       pointerId: 1,
       clientX: 20,
@@ -1904,7 +1925,7 @@ describe("考えるヒントの外部制御", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "確定を取り消す" }));
     rerender(<TestBoardView {...props} decision={null} />);
-    enterDecideMode();
+    expectDecideMode();
     expect(
       screen.queryByRole("dialog", { name: "投票結果" }),
     ).not.toBeInTheDocument();
@@ -4615,7 +4636,7 @@ describe("反復ワークフロー", () => {
 
         notes: [buildNote({ id: "candidate", content: "選んだ候補" })],
       });
-      enterDecideMode();
+      expectDecideMode();
       expect(props.onNoteDecide).not.toHaveBeenCalled();
       fireEvent.click(
         screen.getByRole("button", { name: `採用する${label}: 選んだ候補` }),
@@ -5157,7 +5178,7 @@ describe("付箋上の投票結果", () => {
       expect(
         screen.getByRole("img", { name: objectiveName }),
       ).toBeInTheDocument();
-      enterDecideMode();
+      expectDecideMode();
       fireEvent.click(
         screen.getByRole("button", { name: /^採用する.*比較する候補/ }),
       );
@@ -6032,7 +6053,7 @@ describe("CI-PHASE002: 採用semantic activationとgesture所有", () => {
 
         notes: buildNotes(3),
       });
-      enterDecideMode();
+      expectDecideMode();
       const target = screen.getByRole("button", {
         name: "採用する付箋: 付箋 2",
       });

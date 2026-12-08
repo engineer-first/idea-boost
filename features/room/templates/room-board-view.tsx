@@ -671,7 +671,8 @@ export function RoomBoardView({
       press.owner.releasePointerCapture(press.pointerId);
     return true;
   }, []);
-  const [isAdoptDismissed, setIsAdoptDismissed] = useState(true);
+  // 決定するモードかは、下の adoptResetKey でステップごとに決め直す。
+  const [isAdoptDismissed, setIsAdoptDismissed] = useState(decision !== null);
   const [expandPrivateNotesRequest, setExpandPrivateNotesRequest] = useState(0);
   const privateNoteAddRef = useRef<((content?: string) => void) | null>(null);
   // 2-1の問いの型・3-1の考えるヒントの書き出しは、＋で足すときと同じ経路で
@@ -764,17 +765,18 @@ export function RoomBoardView({
   };
   const boardInteractionBlocked =
     timer.status === "idle" || timer.status === "paused";
-  // 決定ステップは、開いた直後は決定するモードに入らない。「決定する付箋を選ぶ」で入り、
-  // 付箋を押して決める（2026-12-07 のオーナーの実機での指摘：最初からモードだと、
-  // 付箋を見ようと触っただけで決める操作になり、操作が分かりにくい）。
-  // ステップか確定が変わったら、モードの外へ戻す。
+  // 決定ステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
+  // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
+  // PC は付箋を押しても「決定する」の目印が出るだけで、もう一度押すまで決めない。
+  // 人がキャンセル・Escape で抜けたら、同じステップのうちは戻さない。
+  // ステップが変わるか確定が取り消されたらモードに入り、確定したらモードの外へ出す。
   const decidedNoteId = decision?.noteId ?? null;
   const adoptResetKey = `${phaseKey}:${decidedNoteId}`;
   const [previousAdoptResetKey, setPreviousAdoptResetKey] =
     useState(adoptResetKey);
   if (previousAdoptResetKey !== adoptResetKey) {
     setPreviousAdoptResetKey(adoptResetKey);
-    setIsAdoptDismissed(true);
+    setIsAdoptDismissed(decidedNoteId !== null);
   }
   const isAdoptMode =
     !isAdoptDismissed &&
@@ -1013,7 +1015,6 @@ export function RoomBoardView({
       selected?.visibility === "private" &&
       selected.authorId === currentUserId &&
       !selected.excluded;
-    setIsAdoptDismissed(true);
     cancelRootPress();
     selection.cancel();
     interactions.cancelCurrentNoteDrag(true);

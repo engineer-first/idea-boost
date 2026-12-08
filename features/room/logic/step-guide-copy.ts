@@ -93,7 +93,7 @@ const DECISION_SLIDES: readonly StepGuideSlide[] = [
   {
     title: "決定するモードに入って、1枚選ぼう。",
     description:
-      "まずボタンを押して決定するモードに入り、それから付箋を押すと、チームの決定になります。決定したら、次のステップへ進みましょう。",
+      "決定するモードで付箋を押すと、チームの決定になります。決定したら、次のステップへ進みましょう。",
     illustration: "decision",
     videoSrc: "/onboarding/step-1-5.webm",
     illustrationAlt: "票を比べ、決定するモードに入ってから1枚の付箋を選ぶ流れ",
