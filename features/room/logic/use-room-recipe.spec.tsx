@@ -9,16 +9,17 @@ import { useRoomRecipe } from "./use-room-recipe";
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 
-function setup(ready: boolean) {
+function setup(ready: boolean, ideasOnlyReady = true) {
   const replaceSkippedSteps = vi.fn();
   const changeStepMinutes = vi.fn();
   const chooseFreeBoard = vi.fn();
   const chooseIdeasOnly = vi.fn();
   const hook = renderHook(
-    ({ ready }) =>
+    ({ ready, ideasOnlyReady }) =>
       useRoomRecipe({
         roomId,
         ready,
+        ideasOnlyReady,
         skippedSteps: [],
         stepMinutes: {},
         replaceSkippedSteps,
@@ -26,7 +27,7 @@ function setup(ready: boolean) {
         chooseFreeBoard,
         chooseIdeasOnly,
       }),
-    { initialProps: { ready } },
+    { initialProps: { ready, ideasOnlyReady } },
   );
   return {
     replaceSkippedSteps,
@@ -45,7 +46,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     const { replaceSkippedSteps, changeStepMinutes, rerender } = setup(false);
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
 
-    rerender({ ready: true });
+    rerender({ ready: true, ideasOnlyReady: true });
     expect(replaceSkippedSteps).toHaveBeenCalledExactlyOnceWith(["1-3", "3-3"]);
     // 3-3 は外すので時間を送らない。既定と同じ時間も送らない。
     expect(changeStepMinutes).toHaveBeenCalledWith("1-1", 2);
@@ -56,8 +57,8 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     );
     expect(changeStepMinutes).toHaveBeenCalledTimes(12);
 
-    rerender({ ready: false });
-    rerender({ ready: true });
+    rerender({ ready: false, ideasOnlyReady: true });
+    rerender({ ready: true, ideasOnlyReady: true });
     expect(replaceSkippedSteps).toHaveBeenCalledTimes(1);
   });
 
@@ -87,7 +88,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(chooseFreeBoard).toHaveBeenCalledOnce();
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
-    rerender({ ready: true });
+    rerender({ ready: true, ideasOnlyReady: true });
     expect(chooseFreeBoard).toHaveBeenCalledOnce();
   });
 
@@ -98,6 +99,14 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(chooseIdeasOnly).toHaveBeenCalledOnce();
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
+  });
+
+  it("アイデアだけ出すは、始めるフェーズを変えられるようになるまで待って当てる", () => {
+    savePendingRoomRecipe(roomId, "ideas-only");
+    const { chooseIdeasOnly, rerender } = setup(true, false);
+    expect(chooseIdeasOnly).not.toHaveBeenCalled();
+    rerender({ ready: true, ideasOnlyReady: true });
+    expect(chooseIdeasOnly).toHaveBeenCalledOnce();
   });
 
   it("見本を選ばずに作った部屋や、ほかの人の部屋では何もしない", () => {

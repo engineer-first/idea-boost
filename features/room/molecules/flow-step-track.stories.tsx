@@ -22,3 +22,15 @@ export const MinimalSteps: Story = {
 
 // 狭い所では、フェーズごとに行を分けて並べる。
 export const Stacked: Story = { args: { layout: "stack" } };
+
+// アイデアだけ出す部屋は、アイデアのフェーズだけを並べる。
+export const IdeasOnly: Story = {
+  args: { startPhase: 3, phaseNames: { 1: "課題", 2: "問い", 3: "アイデア" } },
+};
+export const IdeasOnlyStacked: Story = {
+  args: {
+    startPhase: 3,
+    phaseNames: { 1: "課題", 2: "問い", 3: "アイデア" },
+    layout: "stack",
+  },
+};

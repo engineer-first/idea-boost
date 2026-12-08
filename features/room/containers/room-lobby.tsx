@@ -182,6 +182,7 @@ export function RoomLobby({
     roomId,
     ready:
       !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
+    ideasOnlyReady: !startPhase.disabled,
     chooseFreeBoard,
     chooseIdeasOnly,
     skippedSteps: skippedSteps.skippedSteps,

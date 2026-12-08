@@ -8,13 +8,18 @@ import {
 } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
-import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
+import {
+  peekPendingRoomRecipe,
+  takePendingRoomRecipe,
+} from "@/lib/room-client/pending-room-recipe";
 import { applyRoomRecipe } from "./room-recipe";
 
 type Options = {
   roomId: string;
   // 外すステップとステップの時間を変えられる状態（開始待ちで、つながっていて、サーバーが対応している）。
   ready: boolean;
+  // 始めるフェーズを変えられる状態。扱えないサーバーの間は、アイデアだけ出すの控えを消さずに待つ。
+  ideasOnlyReady: boolean;
   skippedSteps: SkippedSteps;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
@@ -30,6 +35,7 @@ type Options = {
 export function useRoomRecipe({
   roomId,
   ready,
+  ideasOnlyReady,
   skippedSteps,
   stepMinutes,
   replaceSkippedSteps,
@@ -40,6 +46,11 @@ export function useRoomRecipe({
   const applied = useRef(false);
   useEffect(() => {
     if (!ready || applied.current) return;
+    if (
+      !ideasOnlyReady &&
+      peekPendingRoomRecipe(roomId) === ROOM_START_IDEAS_ONLY
+    )
+      return;
     applied.current = true;
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
@@ -60,6 +71,7 @@ export function useRoomRecipe({
     });
   }, [
     ready,
+    ideasOnlyReady,
     roomId,
     skippedSteps,
     stepMinutes,

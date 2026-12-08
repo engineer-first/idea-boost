@@ -12,7 +12,10 @@ import {
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
-import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
+import {
+  savePendingRoomRecipe,
+  takePendingRoomRecipe,
+} from "@/lib/room-client/pending-room-recipe";
 
 // useRouter の戻り値は毎レンダー同じ参照にする（effect の再実行ループ防止）。
 const bindEntry = vi.hoisted(() => vi.fn());
@@ -714,6 +717,31 @@ describe("作るときに選んだ流れの見本", () => {
           message.type === "room:board-mode",
       ),
     ).toEqual([]);
+  });
+
+  it("始めるフェーズを扱えないサーバーの間は、アイデアだけ出すの控えを消さずに残す", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        boardFeatures: { pen: true },
+      });
+    });
+    expect(takePendingRoomRecipe(ROOM_ID)).toBe("ideas-only");
   });
 
   it("作るときにフリーボードを選んだら、作った本人の開始待ちでフリーボードに切り替える", () => {

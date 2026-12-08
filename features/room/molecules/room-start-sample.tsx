@@ -60,7 +60,7 @@ export function RoomStartSample() {
   // アイデアだけ出すは、課題・問いを決めず、テーマに対するアイデアだけを出して選ぶ。
   const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
   const recipe = getRoomRecipe(ideasOnly ? ROOM_START_DEFAULT : choice);
-  // 決まった課題・問いの代わりに、ルームのテーマを上に置く（問いの例文をテーマの例に使う）。
+  // 決まった課題・問いの代わりに、ルームのテーマを上に置く。
   const outcomes = ideasOnly
     ? OUTCOMES.filter(({ phase }) => phase !== 1)
     : OUTCOMES;
@@ -94,7 +94,7 @@ export function RoomStartSample() {
                   : t(`tags.${key}`)}
               </span>
               <span>
-                {t(key)}
+                {ideasOnly && key === "question" ? t("theme") : t(key)}
                 {key === "idea" && (
                   <span className={styles.stamp}>
                     <Stamp aria-hidden />

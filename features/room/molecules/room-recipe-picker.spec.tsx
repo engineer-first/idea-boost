@@ -126,6 +126,11 @@ describe("ルームを作るときの流れ", () => {
     expect(within(sample()).queryByText("決まった課題")).toBeNull();
     expect(within(sample()).queryByText("決まった問い")).toBeNull();
     expect(within(sample()).getByText("選ばれたアイデア")).toBeInTheDocument();
+    // テーマは問いの形ではなく、入力欄の例と同じ「〜には」の形で見せる。
+    expect(
+      within(sample()).getByText("準備を前倒しするには"),
+    ).toBeInTheDocument();
+    expect(sample()).not.toHaveTextContent("どうすれば");
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
     expect(within(sample()).queryByText("決まった課題")).toBeNull();
     expect(sample()).toHaveTextContent("流れを決めず");

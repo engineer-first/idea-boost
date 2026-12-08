@@ -157,6 +157,11 @@ export const BoardModeIdeasOnly: Story = {
     onStartPhaseChange: () => {},
   },
 };
+// 始めるフェーズを扱えないサーバーにつながっている間は、アイデアだけ出すを押せない。
+export const BoardModeIdeasUnavailable: Story = {
+  name: "進め方：アイデアだけ出すを選べない",
+  args: { boardMode: "flow", onBoardModeChange: () => {} },
+};
 // フリーボードを選ぶと、全体の流れの代わりに短い説明だけを出す。
 export const BoardModeFree: Story = {
   name: "進め方：フリーボード",

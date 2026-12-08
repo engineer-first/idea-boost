@@ -143,7 +143,7 @@ const STEP_HINTS_JA: StepHints = {
     ],
     4: [
       "試してみたいアイデアに、票を入れよう。",
-      "課題への効果を思い浮かべよう。",
+      "どれだけ効きそうか思い浮かべよう。",
       "小さく試せる案にも注目しよう。",
       "票の数を見て、最後まで使い切ろう。",
     ],
@@ -236,7 +236,7 @@ const STEP_HINTS_EN: StepHints = {
     ],
     4: [
       "Vote for the ideas you want to try.",
-      "Picture the effect each would have on the challenge.",
+      "Picture how much each would help.",
       "Pay attention to ideas you can try in a small way.",
       "Check your remaining votes and use them all.",
     ],

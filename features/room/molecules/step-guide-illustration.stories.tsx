@@ -3,6 +3,7 @@ import {
   getStepGuideSlides,
   type StepGuideDiagramKind,
 } from "../logic/step-guide-copy";
+import { StartPhaseProvider } from "./skipped-steps-context";
 import { StepGuideIllustration } from "./step-guide-illustration";
 
 const meta = {
@@ -31,5 +32,14 @@ export const AllDiagrams: Story = {
         )),
       )}
     </div>
+  ),
+};
+// アイデアから始めた部屋では決めた問いが無いので、テーマから解決策を考える絵にする。
+export const SolutionPurposeFromTheme: Story = {
+  args: { kind: "solution-purpose", alt: "テーマから解決する方法を考える様子" },
+  render: (args) => (
+    <StartPhaseProvider startPhase={3}>
+      <StepGuideIllustration {...args} />
+    </StartPhaseProvider>
   ),
 };
