@@ -2,15 +2,15 @@ import type { Guide } from "./guide-types";
 
 export const howMightWeGuide: Guide = {
   slug: "how-might-we",
-  title: "HMW（How Might We）の問いの作り方と例文 | Idea Boost",
-  heading: "HMW（How Might We）の問いの作り方：例文と、よい問いの確かめ方",
+  title: "HMWとは？How Might Weの問いの作り方と例文 | Idea Boost",
+  heading: "HMW（How Might We）とは：問いの作り方、テンプレート、例文",
   description:
-    "HMW（How Might We／どうしたら〜できる？）の問いの作り方を例文つきで解説。課題を問いに言い換える手順、広すぎ・狭すぎを避けるコツ、よい問いのチェックリスト、チームで1つ選ぶ方法まで。",
+    "HMW（How Might We）とは、課題を「どうしたら〜できる？」の問いに言い換える方法。コピーして使えるテンプレート、作り方の3手順、例文、よくある間違いと直し方まで。",
   summary:
-    "HMW（How Might We）は、課題を「どうしたら〜できる？」という問いに言い換えて、アイデアを出す方向をチームでそろえる方法です。①誰の、どんな困りごとかを1文で書く、②望む状態を「どうしたら〜できる？」の形にする、③広すぎず狭すぎないか、解決策が入っていないかを確かめる、の順に作ります。",
-  keywords: ["HMW 問い 作り方", "How Might We 例", "HMW とは"],
+    "HMW（How Might We）とは、課題を「どうしたら〜できる？（How might we…?）」という問いに言い換えて、アイデアを出す方向をチームでそろえる方法です。①誰の、どんな困りごとかを1文で書く、②望む状態を「どうしたら［誰が］［どんな場面で］［どうなれる］？」の形にする、③広すぎず狭すぎないか、解決策が入っていないかを確かめる、の順に作ります。",
+  keywords: ["HMW とは", "HMW 問い 作り方", "How Might We 例"],
   datePublished: "2026-11-27",
-  dateModified: "2026-11-27",
+  dateModified: "2026-12-08",
   sections: [
     {
       id: "what",
@@ -23,6 +23,75 @@ export const howMightWeGuide: Guide = {
         {
           kind: "paragraph",
           text: "課題をそのまま見るとできない理由が目に入りますが、問いにすると「答えを探す」頭に切り替わります。チームで同じ問いに答えるので、出てくる案の方向もそろいます。",
+        },
+        {
+          kind: "paragraph",
+          text: "3つの語にはそれぞれ役目があります。How（どうしたら）は答えがあると考えること、Might（〜かもしれない）は答えが1つでないこと、We（私たち）はチームで考えることを表します。「HMWの問い」「HMWステートメント」はどれも同じものを指し、付箋1枚に1つずつ書くのが一般的です。",
+        },
+      ],
+    },
+    {
+      id: "when",
+      heading: "HMWを使う場面",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "HMWは、困りごとをつかんだあと、アイデアを出す前に使います。デザイン思考でいえば、課題を定める段階からアイデアを出す段階へ移るところです。",
+        },
+        {
+          kind: "list",
+          items: [
+            "利用者への聞き取りや調べものの後：分かった困りごとを1つずつ問いにする。",
+            "デザインスプリントの月曜：詳しい人の話を聞きながら各自がHMWを付箋に書き、まとめて投票し、狙う所を選ぶ。",
+            "ハッカソンや授業のチーム制作の最初：作るものを決める前に、答える問いを1つ決める。",
+            "会議が不満の言い合いで止まったとき：不満を問いに言い換えて、案を出す話に切り替える。",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "答えがすでに決まっていて実行するだけのときや、誰が困っているのかがまだ分からないときには向きません。先に困っている人の話を聞きます。",
+        },
+      ],
+    },
+    {
+      id: "template",
+      heading: "HMWのテンプレート（コピーして使える型）",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "よい問いには、誰が・どんな場面で・どうなれたらうれしいか、の3つが入っています。［ ］を埋めて声に出して読み、チームに渡せるお題に聞こえれば使えます。",
+        },
+        {
+          kind: "example",
+          label: "HMWの型",
+          items: [
+            {
+              label: "基本の型",
+              text: "どうしたら［誰］が［どんな場面］で［望む状態］になれる？",
+            },
+            {
+              label: "目的まで入れる型",
+              text: "どうしたら［誰］のために［何を］して、［その人にとってうれしい結果］にできる？",
+            },
+            {
+              label: "気づきから作る型",
+              text: "［誰］は［〜したい］。なぜなら［気づいたこと］だから。→ どうしたら［誰］が［〜できる］？",
+            },
+          ],
+        },
+        {
+          kind: "example",
+          label: "埋めた例",
+          items: [
+            {
+              label: "気づいたこと",
+              text: "1年生は「こんな初歩的なことを聞いていいのか」と思って、質問に行かない",
+            },
+            {
+              label: "HMWの問い",
+              text: "どうしたら1年生が初歩的な質問を気兼ねなくできる？",
+            },
+          ],
         },
       ],
     },
@@ -65,7 +134,7 @@ export const howMightWeGuide: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "身近な困りごとを問いにした例です。どれも、答えになる案がいくつも考えられます。",
+          text: "身近な困りごとを問いにした例です。どれも、答えになる案がいくつも考えられます。授業・ハッカソン・社内・地域・サービス開発の場面別に、悪い例を良い例に直した30個は、下の「How Might We 例文30選」にまとめています。",
         },
         {
           kind: "table",
@@ -207,6 +276,21 @@ export const howMightWeGuide: Guide = {
       answer:
         "その問いに答えるアイデアを、まず一人で書き出してから共有して広げます。案がそろったら投票で絞り、話し合って1つに決めます。",
     },
+    {
+      question: "HMWと課題文（問題の定義）は何が違いますか？",
+      answer:
+        "課題文は「誰が、何に、なぜ困っているか」を書いたものです。HMWはその課題を、案を出せる問いの形に言い換えたものです。先に課題文を書き、そこからHMWを1つ以上作ります。",
+    },
+    {
+      question: "HMWはどこから始まったのですか？",
+      answer:
+        "Nielsen Norman Groupによると、1970年代にP&Gで使われ始め、デザイン会社のIDEOが取り入れて広まりました。2012年のHarvard Business Reviewの記事では、Google・Facebook・IDEOで使われている言葉として紹介されています。",
+    },
+    {
+      question: "一人でもHMWは使えますか？",
+      answer:
+        "使えます。広さを変えた問いを3つ書き、5分で一番多く案が出た問いを選んで考えます。一人のときはタイマーをかけると、最初の案で止まらずに済みます。",
+    },
   ],
   sources: [
     {
@@ -224,12 +308,14 @@ export const howMightWeGuide: Guide = {
       url: "https://hbr.org/2012/09/the-secret-phrase-top-innovato",
     },
   ],
+  howTo: { sectionId: "steps", totalTime: "PT15M" },
   related: [
+    "how-might-we-examples",
     "brainstorming",
     "idea-voting",
-    "hackathon-idea",
     "design-sprint",
+    "lightning-decision-jam",
+    "hackathon-idea",
     "idea-theme-examples",
-    "how-might-we-examples",
   ],
 };

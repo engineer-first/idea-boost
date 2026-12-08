@@ -7,20 +7,20 @@ const GV_SPRINT = {
 
 export const designSprintGuideEn: Guide = {
   slug: "design-sprint",
-  title:
-    "How to Run a Design Sprint: 5-Day Agenda & Short Version | Idea Boost",
-  heading: "How to run a design sprint: the 5-day plan and a shorter version",
+  title: "Design Sprint: What It Is, 5-Day Process, Roles & Tips | Idea Boost",
+  heading:
+    "What is a design sprint? The 5-day process, roles, and a shorter version",
   description:
-    "How to run a design sprint: the 5-day agenda, team roles (Decider, Facilitator), what to do each day, and what to keep when you run a shorter sprint.",
+    "A design sprint tests an idea with a prototype and five users in five days. What happens each day, roles, prep, how it differs from design thinking, mistakes.",
   summary:
-    "A design sprint is a five-day process that Jake Knapp started at Google and refined at GV. Monday you map the problem and pick a target, Tuesday you sketch solutions, Wednesday you decide, Thursday you build a prototype, and Friday you test it with five users. If you cannot spare five days, you can compress the part up to choosing one idea (Monday to Wednesday) as long as you keep solo thinking time, frame a question before ideas, and vote before you discuss.",
+    "A design sprint is a five-day process for answering a big question with a prototype and real users before you commit to building. Jake Knapp started it at Google in 2010 and refined it at GV. Monday you set a goal and map the problem, Tuesday everyone sketches solutions, Wednesday you decide, Thursday you build a realistic prototype, and Friday you test it with five customers. If you cannot spare five days, you can compress the part up to choosing one idea (Monday to Wednesday) as long as you keep solo thinking time, frame a question before ideas, and vote before you discuss.",
   keywords: [
+    "design sprint",
     "how to run a design sprint",
     "design sprint agenda",
-    "design sprint roles",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-08",
   sections: [
     {
       id: "what",
@@ -34,6 +34,69 @@ export const designSprintGuideEn: Guide = {
           kind: "paragraph",
           text: "Its signature is alternating between working alone and deciding together, instead of open-ended discussion. Ending with real user reactions keeps the team from building on assumptions.",
         },
+        {
+          kind: "paragraph",
+          text: "The process is written up in the 2016 book “Sprint: How to Solve Big Problems and Test New Ideas in Just Five Days” by Jake Knapp, John Zeratsky, and Braden Kowitz. GV lists Slack, Blue Bottle Coffee, and Savioke among the companies it ran sprints with.",
+        },
+      ],
+    },
+    {
+      id: "merit",
+      heading: "Benefits of a design sprint, and when to use one",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Learn before you build: find out in a week whether an idea works, instead of after months of development.",
+            "Reach a decision: the Decider makes the final call, so debates do not loop.",
+            "Hear from everyone: people sketch alone and share anonymously, so the loudest voice does not win by default.",
+            "Time-boxed: clear five days on the calendar and nothing else.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "Sprints fit big, high-stakes problems, situations where you are short on time and need a direction fast, and teams stuck in disagreement. They are overkill for small, well-understood improvements you already know how to build.",
+        },
+      ],
+    },
+    {
+      id: "compare",
+      heading: "Design sprint vs. design thinking vs. agile sprint",
+      blocks: [
+        {
+          kind: "table",
+          caption: "How a design sprint compares with similar terms",
+          head: [
+            "Aspect",
+            "Design sprint",
+            "Design thinking",
+            "Agile (Scrum) sprint",
+          ],
+          rows: [
+            [
+              "What it is",
+              "A fixed five-day schedule from problem to tested prototype",
+              "A mindset: understand users, define the problem, ideate, prototype, test",
+              "A repeating development cycle where the team builds and reviews",
+            ],
+            [
+              "Length",
+              "Five days (shorter versions exist)",
+              "Not fixed",
+              "One to four weeks, repeated",
+            ],
+            [
+              "What you have at the end",
+              "A prototype and reactions from five customers",
+              "Depends on the project",
+              "A working increment of the product",
+            ],
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "A useful way to think about it: a design sprint packs the design thinking process into a five-day schedule. Teams often run one before agile development starts, to decide what is worth building.",
+        },
       ],
     },
     {
@@ -46,6 +109,23 @@ export const designSprintGuideEn: Guide = {
             "Seven people or fewer, from different backgrounds: people who know the problem and people who will build the solution.",
             "Decider: makes the final call when the team is split. Usually the team lead or the person responsible for the problem.",
             "Facilitator: manages time and keeps the conversation moving.",
+            "Others with finance, customer, technical, and design knowledge keep the solution realistic. People who cannot join all five days can drop in for the Monday expert interviews.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "prepare",
+      heading: "Design sprint preparation checklist",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Pick one big challenge and get the Decider to commit to the week.",
+            "Block five days. The book's schedule runs 10 a.m. to 5 p.m. (9 a.m. on Friday).",
+            "Start recruiting five target customers for Friday by Tuesday at the latest.",
+            "Get sticky notes, thick markers, two whiteboards, dot stickers for voting, and a timer.",
+            "Agree that laptops and phones stay out of the room, except on prototype day.",
           ],
         },
       ],
@@ -76,6 +156,23 @@ export const designSprintGuideEn: Guide = {
               "Friday",
               "Have five target customers try the prototype and watch their reactions",
             ],
+          ],
+        },
+      ],
+    },
+    {
+      id: "each-day",
+      heading: "Design sprint process, day by day",
+      blocks: [
+        {
+          kind: "list",
+          ordered: true,
+          items: [
+            "Monday (map): Agree on a long-term goal and turn your fears about reaching it into questions. Draw a simple map of the customer's journey in five to fifteen steps. In the afternoon, interview experts while everyone writes “How might we…?” notes; group and vote on them, and let the Decider pick a target on the map.",
+            "Tuesday (sketch): Run lightning demos, where each person shows a useful example from another product in three minutes. Then everyone sketches alone in four steps: notes, ideas, Crazy 8s (eight ideas in eight minutes), and a detailed solution sketch. Sketches are anonymous and must explain themselves.",
+            "Wednesday (decide): Hang the sketches like an art museum and add dot stickers to strong parts (a heat map). Critique each sketch in three minutes, take a straw poll, and let the Decider cast the supervote. Turn the winner into a storyboard of five to fifteen frames.",
+            "Thursday (prototype): Build a realistic-looking prototype that follows the storyboard, just real enough for customers to react honestly. Do a trial run in the afternoon and write the interview script.",
+            "Friday (test): Interview five customers one at a time while the rest of the team watches from another room and takes notes. After five interviews, big patterns emerge. Close by checking which sprint questions you answered and deciding the next step.",
           ],
         },
       ],
@@ -125,6 +222,39 @@ export const designSprintGuideEn: Guide = {
       ],
     },
     {
+      id: "mistakes",
+      heading: "Common design sprint mistakes",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Common mistakes and how to avoid them",
+          head: ["Mistake", "How to avoid it"],
+          rows: [
+            [
+              "The Decider leaves, and the decision is overturned later",
+              "Name a delegate for any time the Decider is away, and agree in advance to stand by their call",
+            ],
+            [
+              "The challenge is too small to justify five days",
+              "Pick something high-stakes or contested. Small improvements only need a short sprint",
+            ],
+            [
+              "Ideas come from open discussion, and the loudest person wins",
+              "Sketch alone, post anonymously, and vote before you talk",
+            ],
+            [
+              "The prototype is over-built and not ready by Friday",
+              "Build only the screens and moments customers will see",
+            ],
+            [
+              "No customers show up on Friday",
+              "Start recruiting on Monday and confirm five people who match your target",
+            ],
+          ],
+        },
+      ],
+    },
+    {
       id: "after",
       heading: "What to do after the decision",
       blocks: [
@@ -151,6 +281,22 @@ export const designSprintGuideEn: Guide = {
       answer:
         "Yes. It suits the moment at the start of a team project or hackathon when you decide what to build. If there is a theme, keep the problems you list inside it.",
     },
+    {
+      question: "How long is a design sprint, and how many people join?",
+      answer:
+        "The original format is five days, Monday to Friday, with seven people or fewer. Always include a Decider and a Facilitator, plus people who know the problem and people who will build the solution.",
+    },
+    {
+      question:
+        "What is the difference between design thinking and a design sprint?",
+      answer:
+        "Design thinking is a way of working: understand users, define the problem, generate ideas, prototype, and test. A design sprint turns that flow into a fixed five-day schedule that ends with a prototype and feedback from five customers.",
+    },
+    {
+      question: "Can you run a design sprint remotely?",
+      answer:
+        "Yes. Use an online board for notes and sketches, and have everyone vote at the same time without seeing names. Attention fades faster on video calls, so consider shorter days spread over more of them, and take more breaks.",
+    },
   ],
   sources: [
     GV_SPRINT,
@@ -163,13 +309,14 @@ export const designSprintGuideEn: Guide = {
       url: "https://designsprintkit.withgoogle.com/",
     },
   ],
+  howTo: { sectionId: "each-day", totalTime: "P5D" },
   related: [
-    "how-might-we",
-    "hackathon-idea",
-    "idea-voting",
-    "brainstorming",
     "design-sprint-one-day",
+    "how-might-we",
     "crazy-8s",
+    "idea-voting",
+    "design-sprint-hackathon",
+    "lightning-decision-jam",
     "design-sprint-ai",
   ],
 };
