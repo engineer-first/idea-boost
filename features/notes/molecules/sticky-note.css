@@ -130,3 +130,58 @@
     color 0.12s ease-out,
     transform 0.12s ease-out;
 }
+
+/* 決定するモードの「はんこのカーソル」（案 E）。決定のはんこと同じ二重の輪と傾きを小さくし、
+   押す前から押した後の形を見せる。位置は盤面が --decide-cursor-x/y（付箋の左上からの px）で渡し、
+   渡さないキーボードのフォーカスは付箋の中央に置く。 */
+.decide-stamp-cursor {
+  pointer-events: none;
+  position: absolute;
+  left: var(--decide-cursor-x, 50%);
+  top: var(--decide-cursor-y, 50%);
+  z-index: 1;
+}
+.decide-stamp-cursor-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ib-color-state-decided);
+  background: rgb(from var(--ib-color-surface) r g b / 92%);
+  color: var(--ib-color-state-decided-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+.decide-stamp-cursor-mark::after {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  border: 1.2px solid var(--ib-color-state-decided-text);
+  border-radius: 50%;
+}
+.decide-stamp-cursor-caption {
+  position: absolute;
+  left: 26px;
+  top: 12px;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--ib-color-ink);
+  color: var(--ib-color-surface);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+/* キーボードはカーソルが無いので、中央のはんこの真下に案内を置く。 */
+.decide-stamp-cursor[data-kind="keyboard"] .decide-stamp-cursor-caption {
+  left: 0;
+  top: 28px;
+  transform: translateX(-50%);
+}

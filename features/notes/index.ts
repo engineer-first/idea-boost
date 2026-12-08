@@ -20,5 +20,5 @@ export {
 export { NoteCard } from "./molecules/note-card";
 export { NoteDraftRecovery } from "./molecules/note-draft-recovery";
 export { NoteGroupCard } from "./molecules/note-group-card";
-export { StickyNote } from "./molecules/sticky-note";
+export { type DecideHintKind, StickyNote } from "./molecules/sticky-note";
 export { PrivateNotesToolbar } from "./organisms/private-notes-toolbar";

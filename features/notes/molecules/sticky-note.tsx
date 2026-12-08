@@ -1,7 +1,6 @@
 "use client";
 
 import "./sticky-note.css";
-import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
@@ -14,6 +13,13 @@ import {
   type DecidedNotePlacement,
 } from "../logic/decided-note-placement";
 import { getNoteShadow } from "../logic/note-shadow";
+
+/**
+ * 決定するモードで、押せば決定できる付箋に出す「はんこのカーソル」の出し方。
+ * pointer: マウスの位置に付いて動く。keyboard: 付箋の中央に置く。
+ * touch: タップした所に置き、もう一度のタップを待つ。
+ */
+export type DecideHintKind = "pointer" | "keyboard" | "touch";
 
 export type StickyNoteProps = {
   ref?: React.Ref<HTMLDivElement>;
@@ -29,8 +35,8 @@ export type StickyNoteProps = {
   onStampClick?: () => void;
   stampDisabled?: boolean;
   isAdoptionFocused?: boolean;
-  /** 押せば決定できる付箋に、はんこと同じ緑の「決定する」の目印を出す。 */
-  showDecideHint?: boolean;
+  /** 押せば決定できる付箋に、決定のはんこと同じ形の小さなはんこを出す。 */
+  decideHint?: DecideHintKind | null;
   color?: NoteColor | null;
   children: React.ReactNode;
   height?: number;
@@ -58,7 +64,7 @@ export function StickyNote({
   onStampClick,
   stampDisabled = false,
   isAdoptionFocused = false,
-  showDecideHint = false,
+  decideHint = null,
   color = "yellow",
   children,
   height = NOTE_HEIGHT,
@@ -198,15 +204,26 @@ export function StickyNote({
             {t("decision")}
           </span>
         )}
-        {showDecideHint && !isDecided ? (
-          // 当たり判定は付箋全体なので、これは押せる場所の目印だけを担う。
-          // 読み上げは当たり判定の名前に任せる。下端の投票結果の段を隠さない高さに置く。
+        {decideHint !== null && !isDecided ? (
+          // 当たり判定は付箋全体なので、これは押せることの手がかりだけを担う。
+          // 読み上げは当たり判定の名前に任せる。位置は盤面が --decide-cursor-x/y で渡す
+          // （渡さなければ付箋の中央）。
           <span
             aria-hidden="true"
-            className="absolute bottom-12 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border-2 border-state-decided bg-background px-3 py-1.5 text-sm font-bold text-state-decided-text shadow-tool"
+            data-testid="decide-stamp-cursor"
+            data-kind={decideHint}
+            className="decide-stamp-cursor"
           >
-            <Check aria-hidden="true" className="size-4" strokeWidth={3} />
-            {t("decideHint")}
+            <span className="decide-stamp-cursor-mark">{t("decision")}</span>
+            <span className="decide-stamp-cursor-caption">
+              {t(
+                decideHint === "keyboard"
+                  ? "decideHintKeyboard"
+                  : decideHint === "touch"
+                    ? "decideHintTap"
+                    : "decideHintClick",
+              )}
+            </span>
           </span>
         ) : null}
       </div>

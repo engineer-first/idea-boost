@@ -42,7 +42,7 @@ import {
   type DecidedNotePlacement,
 } from "../logic/decided-note-placement";
 import type { Note } from "../logic/notes-reducer";
-import { StickyNote } from "./sticky-note";
+import { type DecideHintKind, StickyNote } from "./sticky-note";
 
 export type NoteCardProps = {
   note: Note;
@@ -68,8 +68,8 @@ export type NoteCardProps = {
   isAdoptionFocused?: boolean;
   /** 付箋に重なる採用の当たり判定へポインターが乗っている。除外ボタンを出す。 */
   isAdoptionTargetHovered?: boolean;
-  /** 自分が今押せば決定できる付箋に「決定する」を示す。 */
-  showDecideHint?: boolean;
+  /** 自分が今押せば決定できる付箋に、はんこのカーソルを示す（出し方は DecideHintKind）。 */
+  decideHint?: DecideHintKind | null;
   // WebSocket未接続時（connecting/closed）に親から渡す。true の間は選択・
   // ドラッグ・編集開始・削除を無効化する。room-client.send() は未openだと
   // メッセージを黙って破棄するため、UI操作自体を止めないと「入力したのに
@@ -351,7 +351,7 @@ export function NoteCard({
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
-  showDecideHint = false,
+  decideHint = null,
   disabled = false,
   canEditNote,
   canDeleteNote,
@@ -1217,7 +1217,7 @@ export function NoteCard({
         onStampClick={onClearDecision}
         stampDisabled={disabled}
         isAdoptionFocused={isAdoptionFocused}
-        showDecideHint={showDecideHint}
+        decideHint={decideHint}
         color={note.color}
         height={
           bubbleSize ? Math.min(noteHeight, bubbleSize.height) : noteHeight

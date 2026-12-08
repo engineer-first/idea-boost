@@ -475,7 +475,9 @@
     "excludedNote": "除外済みの付箋",
     "note": "付箋",
     "voteOnNote": "付箋（{sticker}を貼る）",
-    "decideHint": "決定する"
+    "decideHintClick": "クリックで決定",
+    "decideHintKeyboard": "Enter で決定",
+    "decideHintTap": "もう一度タップで決定"
   },
   "boardVote": {
     "palette": "投票パレット",
