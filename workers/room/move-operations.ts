@@ -490,7 +490,8 @@ function permitted(ctx: HandlerCtx): boolean {
       x: 0,
       y: 0,
     }) &&
-    phase.kind === "step"
+    // 流れに沿うステップと、フリーボード（付箋は 3 の段に置く）で動かせる。
+    notePhaseOf(phase) !== null
   );
 }
 function position(row: NoteRow): MoveReceipt["before"][number] {

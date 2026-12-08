@@ -210,6 +210,24 @@ class FakeWebSocket {
   }
 }
 
+// 付箋を選ぶと最前面へ送る。届いた返事（重なり順が上がった付箋）を返し、前へ出す待ちを終える。
+function answerBringToFront(
+  socket: FakeWebSocket,
+  notes: readonly ProtocolNote[],
+): void {
+  const requests = socket.sent
+    .map((raw) => JSON.parse(raw))
+    .filter((message) => message.type === "note:bring-to-front");
+  const note = notes.find(({ id }) => id === requests.at(-1)?.noteId);
+  if (!note) return;
+  act(() =>
+    socket.simulateServerMessage({
+      type: "note:updated",
+      note: { ...note, stackOrder: note.stackOrder + requests.length },
+    }),
+  );
+}
+
 function expectSent(socket: FakeWebSocket, expected: object): void {
   expect(socket.sent.map((payload) => JSON.parse(payload))).toContainEqual(
     expect.objectContaining(expected),
@@ -5338,13 +5356,55 @@ describe("フリーボード", () => {
     ).toHaveLength(1);
   });
 
+  // フリーボードにはタイマーが無く、いつも止まった（idle）ままになる。止まったタイマーで
+  // 板の操作を止める流れの決まりを当てると、付箋を動かせなくなる（12/8 の指摘）。
+  it("タイマーが止まったままでも、ほかの人の付箋を掴んで動かせる", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+      {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        moveProtocolVersion: 1,
+      },
+    );
+    const surface = within(screen.getAllByTestId("note-card")[0]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 130,
+      clientY: 130,
+    });
+    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 250, clientY: 200 });
+    expectSent(socket, {
+      type: "note:move:start",
+      targets: [expect.objectContaining({ noteId: NOTE_ID })],
+    });
+    expectSent(socket, {
+      type: "note:move:commit",
+      delta: expect.not.objectContaining({ x: 0, y: 0 }),
+    });
+  });
+
   it("フリーボードで付箋を選ぶと横に操作が出て、複製を送れる。2 枚選ぶと横や縦に並べ直して送る", () => {
     const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
     const { socket } = connectWithSnapshot(
-      [
-        protocolNote({ x: 700, y: 500 }),
-        protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
-      ],
+      notes,
       { phase: { kind: "free" }, timer: { status: "idle" } },
     );
     const sent = () => socket.sent.map((raw) => JSON.parse(raw));
@@ -5357,6 +5417,7 @@ describe("フリーボード", () => {
       const point = { pointerId: 1, clientX: 10, clientY: 10, shiftKey };
       fireEvent.pointerDown(surface, point);
       fireEvent.pointerUp(surface, point);
+      answerBringToFront(socket, notes);
     };
     expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
     press(0);
@@ -5439,13 +5500,14 @@ describe("フリーボード", () => {
 
     it("付箋をタップすると選んだ付箋の操作が出て、「付箋を足して選ぶ」で 2 枚目も選び、横に並べられる", () => {
       const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-      const { socket } = connectWithSnapshot(
-        [
-          protocolNote({ x: 700, y: 500 }),
-          protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
-        ],
-        { phase: { kind: "free" }, timer: { status: "idle" } },
-      );
+      const notes = [
+        protocolNote({ x: 700, y: 500 }),
+        protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+      ];
+      const { socket } = connectWithSnapshot(notes, {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
       const tap = (index: number) => {
         const surface = within(
           screen.getAllByTestId("note-card")[index],
@@ -5458,6 +5520,7 @@ describe("フリーボード", () => {
         };
         fireEvent.pointerDown(surface, point);
         fireEvent.pointerUp(surface, point);
+        answerBringToFront(socket, notes);
       };
       tap(0);
       const actions = () => screen.getByRole("toolbar", { name: "選んだ付箋" });
@@ -5480,7 +5543,8 @@ describe("フリーボード", () => {
   });
 
   it("選んだ付箋の操作は、ペンを使っている間は出さず、つながっていない間は押せない", () => {
-    const { socket } = connectWithSnapshot([protocolNote({ x: 700, y: 500 })], {
+    const notes = [protocolNote({ x: 700, y: 500 })];
+    const { socket } = connectWithSnapshot(notes, {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
@@ -5491,6 +5555,7 @@ describe("フリーボード", () => {
     const point = { pointerId: 1, clientX: 10, clientY: 10 };
     fireEvent.pointerDown(surface, point);
     fireEvent.pointerUp(surface, point);
+    answerBringToFront(socket, notes);
     const actions = () => screen.queryByRole("toolbar", { name: "選んだ付箋" });
     expect(actions()).not.toBeNull();
 
@@ -5502,6 +5567,7 @@ describe("フリーボード", () => {
     });
     fireEvent.pointerDown(again, point);
     fireEvent.pointerUp(again, point);
+    answerBringToFront(socket, notes);
     expect(actions()).not.toBeNull();
 
     act(() => socket.simulateUnexpectedClose());
