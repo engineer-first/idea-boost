@@ -43,7 +43,7 @@ const QUICK: RoomSetup = {
   stepMinutes: { "1-1": 5 },
 };
 
-function save(user: TestUser, name = "定例", setup = QUICK) {
+function save(user: TestUser, name = "定例", setup: unknown = QUICK) {
   return call("/api/me/room-flows", user, "POST", {
     expectedPrincipal: user.sub,
     name,
