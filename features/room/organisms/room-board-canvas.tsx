@@ -817,6 +817,22 @@ export function RoomBoardCanvas({
   // タブレット（スマホ縦より広いタッチ）は重ねて見る手段が無いので、1 回目のタップで
   // はんこを置いて示し、同じ付箋をもう一度タップすると決める。スマホ縦は下のシートで決める。
   const [touchArmedNoteId, setTouchArmedNoteId] = useState<string | null>(null);
+  // 置いた付箋が除外された・道具を手のひらにした・切断したなど、押せなくなったら置いた状態を捨てる。
+  // 戻ったときに 1 回のタップで決まらないよう、表示を隠すだけでなく状態ごと消す。
+  const isTouchArmedValid =
+    touchArmedNoteId !== null &&
+    interactionTool === "select" &&
+    !isDisconnected &&
+    notes.some(
+      (note) =>
+        note.id === touchArmedNoteId &&
+        note.visibility === "shared" &&
+        !note.excluded,
+    );
+  useEffect(() => {
+    if (touchArmedNoteId !== null && !isTouchArmedValid)
+      setTouchArmedNoteId(null);
+  }, [touchArmedNoteId, isTouchArmedValid]);
   const adoptionPointerTypeRef = useRef<string | null>(null);
   // マウス・指で押した候補。押したことで入るフォーカスを、キーボードの操作と見分ける。
   const adoptionPressNoteIdRef = useRef<string | null>(null);
@@ -827,7 +843,7 @@ export function RoomBoardCanvas({
       ? null
       : keyboardDecideHintNoteId !== null
         ? { noteId: keyboardDecideHintNoteId, kind: "keyboard" }
-        : touchArmedNoteId !== null
+        : touchArmedNoteId !== null && isTouchArmedValid
           ? { noteId: touchArmedNoteId, kind: "touch" }
           : adoptionHoverNoteId !== null && !adoptionHoverIsTouch
             ? { noteId: adoptionHoverNoteId, kind: "pointer" }
@@ -931,13 +947,22 @@ export function RoomBoardCanvas({
     adoptionPointerNoteIdRef.current = noteId;
     setAdoptionHoverNoteId(noteId);
     setAdoptionHoverIsTouch(event.pointerType === "touch");
-    if (event.pointerType !== "touch") moveDecideCursor(event);
+    if (event.pointerType !== "touch") {
+      // タッチ対応の PC で、指で置いたはんこの後にマウスへ持ち替えたら、マウスの手がかりに戻す。
+      setTouchArmedNoteId(null);
+      moveDecideCursor(noteId, event);
+    }
     publishAdoptionFocus();
   }
 
   // はんこのカーソルの位置を、付箋の左上からの px で枠に書く。マウスの動きごとに
   // React を通さず CSS 変数だけを書き換え、盤面全体を描き直さない。
-  function moveDecideCursor(event: ReactPointerEvent<HTMLElement>): void {
+  function moveDecideCursor(
+    noteId: string,
+    event: ReactPointerEvent<HTMLElement>,
+  ): void {
+    // キーボードで選んでいる付箋のはんこは中央に留め、マウスに付いて動かさない。
+    if (keyboardDecideHintNoteId === noteId) return;
     const target = event.currentTarget;
     const frame = target.parentElement;
     if (!frame) return;
@@ -1017,6 +1042,8 @@ export function RoomBoardCanvas({
     cancelled = false,
   ): void {
     const drag = adoptionDragRef.current;
+    // click が来ない押し方（ドラッグ・取り消し）では、押した印をここで消す。
+    if (cancelled || drag?.didDrag) adoptionPressNoteIdRef.current = null;
     if (drag?.pointerId !== event.pointerId) return;
     suppressAdoptionClickRef.current = cancelled || drag.didDrag;
     adoptionDragRef.current = null;
@@ -1318,7 +1345,8 @@ export function RoomBoardCanvas({
               if (event.button !== 0 || event.isPrimary === false) return;
               adoptionPointerTypeRef.current = event.pointerType;
               adoptionPressNoteIdRef.current = note.id;
-              if (event.pointerType === "touch") moveDecideCursor(event);
+              if (event.pointerType === "touch")
+                moveDecideCursor(note.id, event);
               suppressAdoptionClickRef.current = false;
               event.currentTarget.setPointerCapture?.(event.pointerId);
               adoptionDragRef.current = {
@@ -1330,7 +1358,8 @@ export function RoomBoardCanvas({
               };
             }}
             onPointerMove={(event) => {
-              if (event.pointerType !== "touch") moveDecideCursor(event);
+              if (event.pointerType !== "touch")
+                moveDecideCursor(note.id, event);
               const drag = adoptionDragRef.current;
               if ((event.buttons & 1) === 0) {
                 adoptionDragRef.current = null;
