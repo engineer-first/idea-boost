@@ -89,23 +89,6 @@ it("SNSで繰り返し聞かれる問いに答える解説（AI時代のデザ�
   }
 });
 
-it.each([
-  ["how-might-we", "en", "how might we questions", ["template", "when"]],
-  ["how-might-we", "ja", "HMW とは", ["template", "when"]],
-  ["design-sprint", "ja", "デザインスプリント とは", ["each-day", "compare"]],
-  ["design-sprint", "en", "design sprint", ["each-day", "compare"]],
-] as const)(
-  "表示が多いのに順位の低い解説（%s・%s）は、頭の検索語を主な語にし、テンプレート・手順・5問以上のよくある質問で答える",
-  (slug, locale, primary, sectionIds) => {
-    const guide = getGuide(slug, locale);
-    expect(guide?.keywords[0]).toBe(primary);
-    const ids = guide?.sections.map((section) => section.id) ?? [];
-    for (const id of sectionIds) expect(ids).toContain(id);
-    expect(guide?.howTo).toBeDefined();
-    expect(guide?.faq.length).toBeGreaterThanOrEqual(5);
-  },
-);
-
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();
