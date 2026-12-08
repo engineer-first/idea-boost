@@ -368,7 +368,16 @@
     "close": "close",
     "sheetToggle": "See all my notes",
     "publish": "Put this note on the board",
-    "placeOnMapHint": "Tap a spot on the map to put the note there. You can also drag it."
+    "placeOnMapHint": "Tap a spot on the map to put the note there. You can also drag it.",
+    "voice": {
+      "label": "Write by voice",
+      "hint": "Write by voice. Speech is turned into text on this device and never sent. People nearby can hear you",
+      "stop": "Stop",
+      "listening": "Listening",
+      "preparing": "Getting ready",
+      "denied": "Microphone is not available",
+      "failed": "Could not turn speech into text"
+    }
   },
   "boardHelp": {
     "label": "Thinking prompts",

@@ -8,8 +8,10 @@ import {
   LockKeyhole,
   Send,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -28,10 +30,21 @@ import {
 } from "@/contracts/board";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
+import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
+import { appendVoiceText, speechLangFor } from "../logic/voice-text";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
+import { useVoiceInputSetting } from "../molecules/voice-input-setting";
+
+// マイクは押す人のブラウザでだけ使うので、初回表示の JS に含めず後から読み込む。
+const VoiceInputControl = lazy(() =>
+  import("../molecules/voice-input-control").then((module) => ({
+    default: module.VoiceInputControl,
+  })),
+);
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -360,10 +373,53 @@ export function PrivateNotesToolbar({
     slideIn: boolean;
   } | null>(null);
   const [composerValue, setComposerValue] = useState("");
+  // 入力欄の文に声で書いた分が入っているか（最後に声で足した文）。付箋にしたときに数えるだけで、本文は送らない。
+  const composerVoiceTextRef = useRef<string | null>(null);
+  const voiceInputSetting = useVoiceInputSetting();
+  const [voiceInputSupported, setVoiceInputSupported] = useState(false);
+  useEffect(() => {
+    if (voiceInputSetting) setVoiceInputSupported(hasLocalSpeechRecognition());
+  }, [voiceInputSetting]);
+  const hasVoiceInput = voiceInputSetting && voiceInputSupported;
+  const speechLang = speechLangFor(useLocale());
+  const composerComposingRef = useRef(false);
+  // 日本語を変換している間に確定した声の文。変換を壊さないよう、変換が終わってから足す。
+  const pendingVoiceTextsRef = useRef<string[]>([]);
+  const appendVoiceTexts = useCallback(
+    (texts: readonly string[]) => {
+      // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
+      setComposerValue((value) => {
+        const next = texts.reduce(
+          (current, text) => appendVoiceText(current, text, speechLang),
+          value,
+        );
+        // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。
+        const added = next.slice(value.length).trim();
+        if (added) composerVoiceTextRef.current = added;
+        return next;
+      });
+    },
+    [speechLang],
+  );
+  const flushPendingVoiceTexts = useCallback(() => {
+    const pending = pendingVoiceTextsRef.current;
+    if (pending.length === 0) return;
+    pendingVoiceTextsRef.current = [];
+    appendVoiceTexts(pending);
+  }, [appendVoiceTexts]);
+  const handleVoiceText = useCallback(
+    (text: string) => {
+      if (composerComposingRef.current) {
+        pendingVoiceTextsRef.current.push(text);
+        return;
+      }
+      appendVoiceTexts([text]);
+    },
+    [appendVoiceTexts],
+  );
   const composerHelpId = useId();
   const noteListId = useId();
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const composerComposingRef = useRef(false);
   const pendingComposerCreationRef = useRef<{
     operationId: string;
     content: string;
@@ -481,6 +537,10 @@ export function PrivateNotesToolbar({
         return;
       const operationId = onAdd(composerValue);
       if (!operationId) return;
+      const voiceText = composerVoiceTextRef.current;
+      composerVoiceTextRef.current = null;
+      if (voiceText !== null && composerValue.includes(voiceText))
+        void captureAnalyticsEvent("voice_input_note_added", {});
       pendingComposerCreationRef.current = {
         operationId,
         content: composerValue,
@@ -892,6 +952,7 @@ export function PrivateNotesToolbar({
           : "min-h-14 max-h-32",
         workspaceCollapsible && !isWritingCollapsed && "col-span-2 row-start-2",
         isWorkspace && !workspaceCollapsible && workspaceComposer,
+        hasVoiceInput && "grid-cols-[minmax(0,1fr)_auto]",
       )}
     >
       <div
@@ -910,13 +971,26 @@ export function PrivateNotesToolbar({
         disabled={disabled || editingDisabled}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         onChange={(event) => {
-          setComposerValue(event.currentTarget.value);
+          const value = event.currentTarget.value;
+          // 声で足した文を消したり打ち直したりしたら、声から書いた付箋として数えない。
+          const voiceText = composerVoiceTextRef.current;
+          if (voiceText !== null && !value.includes(voiceText))
+            composerVoiceTextRef.current = null;
+          setComposerValue(value);
         }}
         onCompositionStart={() => {
           composerComposingRef.current = true;
         }}
         onCompositionEnd={() => {
           composerComposingRef.current = false;
+          // マイクを出すのは端末内の認識を持つ Chromium 系だけで、変換を確定した input は
+          // compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
+          flushPendingVoiceTexts();
+        }}
+        onBlur={() => {
+          // 変換を終えずに離れたとき（compositionend が来ない）も、待たせた声の文を足す。
+          composerComposingRef.current = false;
+          flushPendingVoiceTexts();
         }}
         onKeyDown={handleComposerKeyDown}
         placeholder={t("placeholder")}
@@ -928,6 +1002,20 @@ export function PrivateNotesToolbar({
           isWritingCollapsed && "px-3 py-2",
         )}
       />
+      {hasVoiceInput ? (
+        <Suspense fallback={null}>
+          <VoiceInputControl
+            onText={handleVoiceText}
+            // 押した後も入力欄で直せるよう、書く場所へ戻す。
+            onPressed={() => composerRef.current?.focus()}
+            disabled={disabled || editingDisabled}
+            className={cn(
+              "col-start-2 row-start-1 pe-1.5",
+              isWritingCollapsed ? "self-center" : "self-end pb-1.5",
+            )}
+          />
+        </Suspense>
+      ) : null}
     </div>
   ) : null;
 
