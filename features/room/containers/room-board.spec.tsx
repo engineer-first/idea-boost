@@ -210,24 +210,6 @@ class FakeWebSocket {
   }
 }
 
-// 付箋を選ぶと最前面へ送る。届いた返事（重なり順が上がった付箋）を返し、前へ出す待ちを終える。
-function answerBringToFront(
-  socket: FakeWebSocket,
-  notes: readonly ProtocolNote[],
-): void {
-  const requests = socket.sent
-    .map((raw) => JSON.parse(raw))
-    .filter((message) => message.type === "note:bring-to-front");
-  const note = notes.find(({ id }) => id === requests.at(-1)?.noteId);
-  if (!note) return;
-  act(() =>
-    socket.simulateServerMessage({
-      type: "note:updated",
-      note: { ...note, stackOrder: note.stackOrder + requests.length },
-    }),
-  );
-}
-
 function expectSent(socket: FakeWebSocket, expected: object): void {
   expect(socket.sent.map((payload) => JSON.parse(payload))).toContainEqual(
     expect.objectContaining(expected),
@@ -5417,7 +5399,6 @@ describe("フリーボード", () => {
       const point = { pointerId: 1, clientX: 10, clientY: 10, shiftKey };
       fireEvent.pointerDown(surface, point);
       fireEvent.pointerUp(surface, point);
-      answerBringToFront(socket, notes);
     };
     expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
     press(0);
@@ -5520,7 +5501,6 @@ describe("フリーボード", () => {
         };
         fireEvent.pointerDown(surface, point);
         fireEvent.pointerUp(surface, point);
-        answerBringToFront(socket, notes);
       };
       tap(0);
       const actions = () => screen.getByRole("toolbar", { name: "選んだ付箋" });
@@ -5555,7 +5535,6 @@ describe("フリーボード", () => {
     const point = { pointerId: 1, clientX: 10, clientY: 10 };
     fireEvent.pointerDown(surface, point);
     fireEvent.pointerUp(surface, point);
-    answerBringToFront(socket, notes);
     const actions = () => screen.queryByRole("toolbar", { name: "選んだ付箋" });
     expect(actions()).not.toBeNull();
 
@@ -5567,7 +5546,6 @@ describe("フリーボード", () => {
     });
     fireEvent.pointerDown(again, point);
     fireEvent.pointerUp(again, point);
-    answerBringToFront(socket, notes);
     expect(actions()).not.toBeNull();
 
     act(() => socket.simulateUnexpectedClose());

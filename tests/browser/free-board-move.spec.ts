@@ -53,6 +53,15 @@ describe.skipIf(!app)("フリーボードの付箋の移動（実 RoomDO）", ()
       await fixed.waitFor();
       const href = await fixed.getAttribute("href");
       if (!href) throw new Error("検証ルームURLがありません。");
+      // 動かした位置は、サーバーが受け付けた後に読む（画面の見込みの位置と比べない）。
+      const results: { type: string; status?: string }[] = [];
+      actor.on("websocket", (socket) =>
+        socket.on("framereceived", ({ payload }) => {
+          const text = String(payload);
+          if (!text.includes('"note:move:result"')) return;
+          results.push(JSON.parse(text) as { type: string; status?: string });
+        }),
+      );
       await actor.goto(`${app}${href}`);
       await actor.getByText("フリーボード", { exact: true }).first().click();
       await actor.getByRole("button", { name: "スタート" }).click();
@@ -80,6 +89,9 @@ describe.skipIf(!app)("フリーボードの付箋の移動（実 RoomDO）", ()
       await actor.mouse.move(start.x + 160, start.y + 120, { steps: 10 });
       await actor.mouse.up();
 
+      await expect
+        .poll(() => results.some(({ status }) => status === "accepted"))
+        .toBe(true);
       await expect
         .poll(async () => (await position(note)).x - before.x)
         .toBeGreaterThan(50);

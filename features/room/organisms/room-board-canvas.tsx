@@ -1395,7 +1395,7 @@ export function RoomBoardCanvas({
             onPlaceNotes &&
             !penActive &&
             !marquee &&
-            draggingNoteId === null &&
+            // 掴んで動かしている間だけ隠す。付箋を選ぶと最前面へ送るが、その返事は待たずに出す。
             localDraggingNoteId === null &&
             selectedSharedNotes.length > 0 ? (
               // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
