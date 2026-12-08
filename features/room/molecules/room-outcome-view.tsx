@@ -17,6 +17,7 @@ import { StickyNote } from "@/features/notes";
 import { formatStepDue } from "../logic/follow-through";
 import { createOutcomePng } from "../logic/outcome-png";
 import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
+import { OutcomeMap, type OutcomeMapAlternativesState } from "./outcome-map";
 import styles from "./room-outcome.module.css";
 import { ShareCardDialog } from "./share-card-dialog";
 
@@ -35,6 +36,8 @@ export type RoomOutcomeViewProps = {
   prd?: ReactNode;
   /** 決めた後の「次の一歩」。文書の下の折りたたみに入れる。 */
   followThrough?: ReactNode;
+  /** まとめマップで、ほかに出た案の枝を広げられるとき渡す（過去の成果）。 */
+  mapAlternatives?: OutcomeMapAlternativesState;
   /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
   nextSteps?: readonly NextStep[];
   additionalNavigation?: ReactNode;
@@ -63,6 +66,7 @@ export function RoomOutcomeView({
   canvas,
   prd,
   followThrough,
+  mapAlternatives,
   nextSteps = [],
   additionalNavigation,
   recordInfo,
@@ -513,6 +517,9 @@ export function RoomOutcomeView({
                 ))}
               </div>
             </details>
+          ) : null}
+          {available && outcome ? (
+            <OutcomeMap outcome={outcome} alternatives={mapAlternatives} />
           ) : null}
         </section>
         {mockup ? (

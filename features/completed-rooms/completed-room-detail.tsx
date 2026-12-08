@@ -25,6 +25,7 @@ import {
   OutcomeReflection,
 } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
+import { useOutcomeMapAlternatives } from "./use-outcome-map-alternatives";
 
 // 取得の失敗は種類で持ち、表示するときに表示言語の文へ訳す。
 type LoadError = "identityError" | "unavailable" | "loadFailedRetry";
@@ -167,8 +168,10 @@ export function CompletedRoomDetail({
     })();
     return () => request.abort();
   }, [roomId, selected, expanded, room, retry]);
+  const mapAlternatives = useOutcomeMapAlternatives(roomId, room);
   return (
     <CompletedRoomDetailView
+      mapAlternatives={mapAlternatives}
       followThrough={
         room ? (
           <OutcomeFollowThrough

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import type { AutoGroupingStatus } from "@/contracts/auto-grouping";
+import { AiNoTrainingNote } from "./ai-no-training-note";
 
 export type AutoGroupButtonProps = {
   status: AutoGroupingStatus;
@@ -61,6 +62,10 @@ export function AutoGroupButton({
       <span id={descriptionId} className="sr-only">
         {description}
       </span>
+      {/* AI を使わない環境では、AI に送らないので添えない。 */}
+      {unavailable && reason === "disabled" ? null : (
+        <AiNoTrainingNote compact className="px-1 max-[639px]:justify-center" />
+      )}
     </>
   );
 }

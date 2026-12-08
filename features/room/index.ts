@@ -11,8 +11,14 @@ export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
 export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
+export {
+  alternativesFromBoard,
+  type OutcomeMapAlternatives,
+  type OutcomeMapLevel,
+} from "./logic/outcome-map";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
+export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export {
   OUTCOME_STEP_PARAM,
   RoomOutcomeView,

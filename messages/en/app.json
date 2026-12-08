@@ -2066,5 +2066,34 @@
       "vote": "Vote and decide",
       "voteHint": "Put stickers on notes and pick one idea"
     }
+  },
+  "outcomeMap": {
+    "title": "Summary map",
+    "lead": "The path from the selected challenge to the question and the idea. Open a branch to see the other options.",
+    "copyMarkdown": "Copy as Markdown",
+    "copied": "Copied. Paste it into your notes or your own AI.",
+    "copyFailed": "Could not copy. Select the text below and copy it.",
+    "markdownLabel": "Summary map in Markdown",
+    "decided": {
+      "issue": "Selected challenge",
+      "hmw": "Selected question",
+      "idea": "Selected idea"
+    },
+    "others": {
+      "issue": "Other challenges",
+      "hmw": "Other questions",
+      "idea": "Other ideas"
+    },
+    "loading": "Loading…",
+    "loadFailed": "Could not load.",
+    "retry": "Try again",
+    "none": "No other options",
+    "noRecord": "This step was not recorded",
+    "count": " ({count})"
+  },
+  "aiNoTraining": {
+    "full": "Your input is not used to train AI",
+    "short": "Not used to train AI",
+    "details": "Learn more"
   }
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { RoomOutcomeView } from "./room-outcome-view";
 
@@ -30,7 +30,7 @@ it("成果の持ち帰り操作と同じ画面でAI振り返りを表示する",
   const context = screen.getByText("課題・問いを見返す").closest("details");
   expect(context).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("課題・問いを見返す"));
-  expect(screen.getByText("問い")).toBeVisible();
+  expect(within(context as HTMLElement).getByText("問い")).toBeVisible();
 });
 
 it("認可済み再訪では作業用接続なしで全文コピーでき、ボードへ戻る操作を出さない", async () => {

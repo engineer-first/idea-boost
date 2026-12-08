@@ -103,4 +103,11 @@ describe("いま当たっている見本", () => {
     fireEvent.submit(button.closest("form") as HTMLFormElement);
     expect(onConsult).not.toHaveBeenCalled();
   });
+
+  it("相談できる間は、入力が AI の学習に使われないことを添える", () => {
+    renderPanel();
+    expect(
+      screen.getByText("入力は AI の学習に使われません"),
+    ).toBeInTheDocument();
+  });
 });

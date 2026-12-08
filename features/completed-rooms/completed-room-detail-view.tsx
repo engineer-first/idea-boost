@@ -14,7 +14,10 @@ import {
   FeedbackPanel,
   FeedbackPrompt,
 } from "@/features/feedback";
-import { RoomOutcomeView } from "@/features/room";
+import {
+  type OutcomeMapAlternativesState,
+  RoomOutcomeView,
+} from "@/features/room";
 import { CompletedBoardView } from "./completed-board-view";
 import {
   formatCompletedDate,
@@ -40,6 +43,8 @@ export type CompletedRoomDetailViewProps = {
   /** ③ AI と PRD を作る段。 */
   canvas?: ReactNode;
   followThrough?: ReactNode;
+  /** まとめマップの、ほかに出た案の枝。 */
+  mapAlternatives?: OutcomeMapAlternativesState;
   /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */
   nextSteps?: readonly NextStep[];
   accountLink?: ReactNode;
@@ -66,6 +71,7 @@ export function CompletedRoomDetailView({
   mockup,
   canvas,
   followThrough,
+  mapAlternatives,
   nextSteps,
   feedback,
   room,
@@ -134,6 +140,7 @@ export function CompletedRoomDetailView({
         mockup={mockup}
         canvas={canvas}
         followThrough={followThrough}
+        mapAlternatives={mapAlternatives}
         nextSteps={nextSteps}
         authorized
         outcome={outcome}

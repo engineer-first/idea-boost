@@ -41,6 +41,7 @@ import {
   isDecisionSource,
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
+import { AiNoTrainingNote } from "./ai-no-training-note";
 import styles from "./outcome-reflection.module.css";
 
 export type ReflectionSection = "research" | "handoff" | "artifact";
@@ -365,6 +366,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
                   <Button onClick={props.onResearch} disabled={busy !== null}>
                     {messages("createSteps")}
                   </Button>
+                  <AiNoTrainingNote />
                 </div>
               )}
               {plan && current && !editing && (
@@ -637,6 +639,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
                   {messages("makeArtifactPrompt")}
                 </Button>
               )}
+              <AiNoTrainingNote />
             </section>
           )}
           {prompt && (

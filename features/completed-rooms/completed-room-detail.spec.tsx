@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import type { CompletedSceneKind } from "@/contracts/completed-rooms";
 import {
   completedRoomDeletedFixture,
   completedRoomFixture,
+  completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
 import {
   followThroughResponseFixture,
@@ -182,7 +184,7 @@ it.each([
     render(
       <CompletedRoomDetail roomId={room.roomId} aiFeatures={aiFeatures} />,
     );
-    await screen.findByText(room.idea);
+    await screen.findAllByText(room.idea);
     if (shown) {
       expect(
         await screen.findByRole("region", { name: "採用案を次に進める" }),
@@ -232,7 +234,7 @@ it("成果の操作を押しても「次の一歩」と「採用案を次に進�
   vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   render(<CompletedRoomDetail roomId={room.roomId} aiFeatures />);
-  await screen.findByText(room.idea);
+  await screen.findAllByText(room.idea);
   await screen.findAllByRole("region", { name: "次の一歩" });
   await screen.findAllByRole("region", { name: "採用案を次に進める" });
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
@@ -384,4 +386,36 @@ it("決めたアイデアだけの部屋（フリーボード）は、経緯を�
   expect(
     screen.getAllByRole("option").map((option) => option.textContent),
   ).toEqual(["アイデアを決めたとき"]);
+});
+it("まとめマップの枝を開くと、決める場面の記録を 1 度だけ読み、ほかに出た問いを並べる", async () => {
+  const room = completedRoomFixture();
+  const fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const kind = url.match(/\/scenes\/([a-z-]+)$/)?.[1];
+    if (kind)
+      return Response.json({
+        scene: { kind, recordedAt: 1790683000000, status: "saved" },
+        board: completedSceneBoardFixture(kind as CompletedSceneKind),
+      });
+    return Response.json(room);
+  });
+  vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
+  render(<CompletedRoomDetail roomId={room.roomId} aiFeatures={false} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "ほかに出た問い" }),
+  );
+  const branch = await screen.findByRole("list", { name: "ほかに出た問い" });
+  expect(branch).toHaveTextContent("声をかけるきっかけがない");
+  expect(branch).not.toHaveTextContent(room.decisions[1].content);
+  // 別の段を開いても、同じ記録を読み直さない。
+  fireEvent.click(screen.getByRole("button", { name: /ほかに出た課題/ }));
+  await screen.findByRole("list", { name: "ほかに出た課題" });
+  const sceneCalls = fetch.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => url.includes("/scenes/"));
+  expect(sceneCalls.toSorted()).toEqual([
+    `/api/completed-rooms/${room.roomId}/scenes/idea-decision`,
+    `/api/completed-rooms/${room.roomId}/scenes/problem-decision`,
+    `/api/completed-rooms/${room.roomId}/scenes/question-decision`,
+  ]);
 });
