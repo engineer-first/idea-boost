@@ -151,6 +151,8 @@ it("不足項目を回答し、共通手順の更新確認後に参照版と補�
     await screen.findByRole("textbox", { name: "誰の困りごとですか？" }),
     { target: { value: "分からない" } },
   );
+  // 問い返しのときは、手順はまだできていないので「できました」と言わない。
+  expect(screen.queryByText("調べる手順ができました")).toBeNull();
   expect(
     screen.queryByRole("textbox", { name: "どんな場面の困りごと？" }),
   ).not.toBeInTheDocument();
@@ -158,6 +160,7 @@ it("不足項目を回答し、共通手順の更新確認後に参照版と補�
   expect(fetch).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "共通の手順を更新する" }));
   await screen.findByText(reflectionPlanFixture().method);
+  expect(screen.getByText("調べる手順ができました")).toBeVisible();
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
     action: "research",
     revision: 1,
@@ -356,6 +359,54 @@ it("調査手順なしでも AI で続けると自由入力の制作依頼へ進
   expect(screen.getByRole("textbox", { name: "別の準備物" })).toHaveValue(
     "進行台本",
   );
+});
+it("依頼文を作っている間は何をしているかを出し、できたら知らせる。失敗したときは「できました」と言わない", async () => {
+  const mock = {
+    revision: 1,
+    artifact: "モックアップ",
+    content: "モックアップの画面を作成してください。",
+    generatedAt: Date.now(),
+  };
+  let finish: (response: Response) => void = () => {};
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(reflectionResponseFixture()))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "モックアップ" }));
+  fireEvent.click(screen.getByRole("button", { name: "制作依頼文を作る" }));
+  expect(
+    await screen.findByText(
+      "選んだ準備物と、チームの記録・調査の手順を AI に渡しています",
+    ),
+  ).toBeVisible();
+  finish(
+    Response.json(
+      reflectionResponseFixture({
+        prompt: mock,
+        prompts: [mock],
+        selectedArtifact: mock.artifact,
+      }),
+    ),
+  );
+  expect(await screen.findByText("制作依頼文ができました")).toBeVisible();
+  // 別の欄を開いて戻ったら、前の知らせは残さない。
+  fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
+  fireEvent.click(screen.getByRole("button", { name: "調査の準備物を選ぶ" }));
+  expect(
+    await screen.findByRole("radio", { name: "モックアップ" }),
+  ).toBeVisible();
+  expect(screen.queryByText("制作依頼文ができました")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "作り直す" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("制作依頼文ができました")).toBeNull();
 });
 it("保存済みの手順があるときの生成の失敗では、手順が残っていると伝える", async () => {
   const fetch = vi

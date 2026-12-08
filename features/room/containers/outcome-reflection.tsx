@@ -36,6 +36,10 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<ReflectionBusy | null>(null);
+  // AI に頼んで作り終えた欄。できたと知らせるのに使う。
+  const [finished, setFinished] = useState<"research" | "artifact" | null>(
+    null,
+  );
   const [handoffPurpose, setHandoffPurpose] =
     useState<AiHandoffPurpose>("competition");
   const [handoffStatus, setHandoffStatus] = useState<AiHandoffStatus>(null);
@@ -78,6 +82,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
     const controller = new AbortController();
     request.current = controller;
     setBusy(input?.action ?? "load");
+    if (input) setFinished(null);
     setError(null);
     setCopy("idle");
     copyGeneration.current++;
@@ -138,6 +143,12 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       });
       setContext(result.shared.context);
       if (data?.shared.revision !== result.shared.revision) setStep(0);
+      // 問い返し（questions）が返ったときは、手順はまだできていないので知らせない。
+      if (
+        input?.action === "artifact" ||
+        (input?.action === "research" && result.shared.result?.kind === "plan")
+      )
+        setFinished(input.action);
       setArtifact(
         (previous) =>
           previous ||
@@ -161,6 +172,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
   }
   async function open(next: ReflectionSection) {
     setSection(next);
+    setFinished(null);
     setHandoffStatus(null);
     setCopy("idle");
     copyGeneration.current++;
@@ -214,6 +226,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       editing={editing}
       confirming={confirming}
       busy={busy}
+      finished={finished}
       error={error}
       copy={copy}
       handoffPurpose={handoffPurpose}

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CircleCheck,
   Clipboard,
   Eye,
   FileText,
@@ -42,6 +43,7 @@ import {
 } from "../logic/ai-handoff";
 import { AiHandoffLinks, type AiHandoffStatus } from "./ai-handoff-links";
 import { AiNoTrainingNote } from "./ai-no-training-note";
+import { AiWaitStatus } from "./ai-wait-status";
 import styles from "./outcome-reflection.module.css";
 
 export type ReflectionSection = "research" | "handoff" | "artifact";
@@ -57,6 +59,8 @@ export type OutcomeReflectionViewProps = {
   editing: boolean;
   confirming: boolean;
   busy: ReflectionBusy | null;
+  /** AI に頼んで作り終えた欄。作り始めたとき・失敗したときは null。 */
+  finished?: "research" | "artifact" | null;
   error: string | null;
   copy: "idle" | "success" | "failed";
   /** 「ほかの AI で形にする」で選んでいる目的と、外部 AI へ渡したかの表示。 */
@@ -100,6 +104,7 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
     editing,
     confirming,
     busy,
+    finished = null,
     error,
     copy,
     handoffPurpose,
@@ -272,15 +277,39 @@ export function OutcomeReflectionView(props: OutcomeReflectionViewProps) {
           <h2 ref={titleRef} tabIndex={-1} className={styles.workspaceTitle}>
             {translate(`sectionTitle.${section}`)}
           </h2>
-          {busy && (
-            <p role="status" className="text-base">
-              {busy === "load"
-                ? messages("loading")
-                : busy === "research"
-                  ? messages("planning")
-                  : messages("generatingArtifact")}
-            </p>
-          )}
+          {/* 読み込み・AI を待つ間・できた知らせは、常にある 1 つの読み上げ枠の中身だけを切り替える。 */}
+          <div role="status" className="text-base empty:hidden">
+            {busy === "load" ? (
+              <p>{messages("loading")}</p>
+            ) : busy === "research" ? (
+              <AiWaitStatus
+                stages={[
+                  messages("waitResearch.sent"),
+                  messages("waitResearch.writing"),
+                  messages("waitResearch.still"),
+                ]}
+              />
+            ) : busy === "artifact" ? (
+              <AiWaitStatus
+                stages={[
+                  messages("waitArtifact.sent"),
+                  messages("waitArtifact.writing"),
+                  messages("waitArtifact.still"),
+                ]}
+              />
+            ) : finished !== null && finished === section ? (
+              // 作れたと知らせるのは、作った欄を開いている間だけ。
+              <p className="flex items-center gap-2">
+                <CircleCheck
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-state-decided-text"
+                />
+                {finished === "research"
+                  ? messages("finishedResearch")
+                  : messages("finishedArtifact")}
+              </p>
+            ) : null}
+          </div>
           {busy === "load" && !data && (
             <div className={styles.loadingShape} aria-hidden="true">
               <span />

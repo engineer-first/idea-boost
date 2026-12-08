@@ -1110,8 +1110,18 @@
     "backActions": "次のアクションに戻る",
     "refresh": "最新版を取得",
     "loading": "保存された内容を読み込んでいます…",
-    "planning": "調査の進め方を用意しています…",
-    "generatingArtifact": "制作依頼文を作っています…",
+    "waitResearch": {
+      "sent": "チームの記録と調査の条件を AI に渡しています",
+      "writing": "AI が調べる手順を組み立てています",
+      "still": "まだ組み立てています。このまま待ってください"
+    },
+    "waitArtifact": {
+      "sent": "選んだ準備物と、チームの記録・調査の手順を AI に渡しています",
+      "writing": "AI が制作依頼文を書いています",
+      "still": "まだ書いています。このまま待ってください"
+    },
+    "finishedResearch": "調べる手順ができました",
+    "finishedArtifact": "制作依頼文ができました",
     "researchAriaTitle": "ユーザーニーズの調査",
     "editingConditions": "チームの調査条件",
     "checkBefore": "調査の前に確認",

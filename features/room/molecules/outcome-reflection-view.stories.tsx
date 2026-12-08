@@ -63,6 +63,18 @@ export const Empty: Story = {
 };
 export const Loading: Story = { args: { data: null, busy: "load" } };
 export const Generating: Story = { args: { busy: "research" } };
+// 制作依頼文ができたとき。作った欄を開いている間だけ知らせる。
+export const FinishedArtifact: Story = {
+  args: { section: "artifact", finished: "artifact" },
+};
+// 調べる手順ができたとき。
+export const FinishedResearch: Story = {
+  args: { finished: "research" },
+};
+// 制作依頼文を作っている間。何をしているかの文を切り替える。
+export const GeneratingArtifact: Story = {
+  args: { section: "artifact", busy: "artifact" },
+};
 export const Failed: Story = {
   args: {
     error: "生成に失敗しました。表示中の手順はそのままに、もう一度試せます。",
