@@ -59,7 +59,12 @@
   "homeFlow": {
     "title": "Build your flow",
     "lead": "Choose the phases, steps, times, and 2-axis names, then create the room. You can still change them before starting.",
-    "back": "Back to home"
+    "back": "Back to home",
+    "fit": {
+      "legend": "Fit the total time",
+      "minutes": "{minutes} min",
+      "hint": "Stretches or shrinks the included steps, keeping their proportions."
+    }
   },
   "createRoom": {
     "label": "Topic (optional)",

@@ -1,0 +1,50 @@
+/* 「全体の時間を合わせる」。全体の流れの合計のすぐ下に、合計の候補を進め方と同じ丸い札で並べる。 */
+.fit {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.fitLegend {
+  padding: 0;
+  color: var(--ib-color-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.fitOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fitOption {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.fitOption:hover {
+  background: var(--ib-color-surface-muted);
+}
+.fitOption:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .fitOption {
+    min-height: 44px;
+  }
+}
+.fitHint {
+  color: var(--ib-color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

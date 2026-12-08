@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
+import {
+  fitStepMinutes,
+  roomSetupTotalMinutes,
+} from "../logic/fit-step-minutes";
 import { RoomSetupBuilder } from "./room-setup-builder";
 
 // 作成のフォームに載せる設定一式（name="setup" の JSON）を読む。
@@ -58,5 +62,27 @@ describe("自分で流れを組み立てる", () => {
       boardMode: "free",
       noteStyle: "bubble",
     });
+  });
+
+  it("「全体を 30 分に合わせる」で、通るステップの時間を合計 30 分にそろえる。フリーボードでは出さない", () => {
+    const { container } = render(
+      <RoomSetupBuilder name="setup" initial={DEFAULT_ROOM_SETUP} />,
+    );
+    const fit = screen.getByRole("group", { name: "全体の時間を合わせる" });
+    fireEvent.click(within(fit).getByRole("button", { name: "30分" }));
+    expect(roomSetupTotalMinutes(current(container))).toBe(30);
+    expect(screen.getByTestId("lobby-flow-guide")).toHaveTextContent(
+      "3フェーズ・約30分",
+    );
+    // 続けて押しても、最初の比率から合わせ直す（丸めの誤差をためない）。
+    fireEvent.click(within(fit).getByRole("button", { name: "15分" }));
+    fireEvent.click(within(fit).getByRole("button", { name: "60分" }));
+    expect(current(container).stepMinutes).toEqual(
+      fitStepMinutes(DEFAULT_ROOM_SETUP, 60),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "フリーボード" }));
+    expect(
+      screen.queryByRole("group", { name: "全体の時間を合わせる" }),
+    ).toBeNull();
   });
 });
