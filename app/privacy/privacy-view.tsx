@@ -181,7 +181,7 @@ export function PrivacyView({
             <p className="leading-relaxed">
               ルームを始める前の「AI
               に相談」で場面を書いて送ると、書いた場面の文と流れの見本の一覧を、同じWorkers
-              AIで処理します。返った流れの案は、ルームの記録として保存します。
+              AIで処理します。書いた場面の文と返った流れの案は、ルームの記録として保存し、ルームの参加者全員に見えます。
             </p>
             <p className="leading-relaxed">
               Cloudflareは、Workers

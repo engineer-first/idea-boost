@@ -48,6 +48,27 @@ describe("formatOutcomeMapMarkdown", () => {
     );
   });
 
+  it("本文が箇条書きや見出しの記号で始まっても、記号を文字として書き、入れ子を崩さない", () => {
+    expect(
+      formatOutcomeMapMarkdown(
+        { issue: null, hmw: null, idea: "# 案" },
+        { issue: [], hmw: [], idea: ["- 価格が高い", "1. 価格", "-1 は数"] },
+        "ja",
+      ),
+    ).toBe(
+      [
+        "# まとめマップ",
+        "",
+        "- 採用したアイデア：# 案",
+        "- ほかに出たアイデア",
+        "  - \\- 価格が高い",
+        "  - 1\\. 価格",
+        "  - -1 は数",
+        "",
+      ].join("\n"),
+    );
+  });
+
   it("課題・問いを決めていない部屋（フリーボード）は、採用したアイデアから始める", () => {
     expect(
       formatOutcomeMapMarkdown(

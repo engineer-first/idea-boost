@@ -50,6 +50,13 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** 本文が箇条書きや見出しの記号で始まっても、入れ子の形を崩さないよう記号を文字として書く。 */
+function markdownText(text: string): string {
+  return oneLine(text)
+    .replace(/^([-*+#>])(?=\s|$)/, "\\$1")
+    .replace(/^(\d+)([.)])(?=\s|$)/, "$1\\$2");
+}
+
 /**
  * まとめマップを Markdown の入れ子の箇条書きにする。利用者が自分の AI やメモへ持ち出す。
  * ほかに出た案は、それが出た親（課題の下の問い、問いの下のアイデア）の下に置く。
@@ -78,7 +85,8 @@ export function formatOutcomeMapMarkdown(
     if (others.length === 0) continue;
     const indent = "  ".repeat(depth);
     lines.push(`${indent}- ${text.others[level]}`);
-    for (const other of others) lines.push(`${indent}  - ${oneLine(other)}`);
+    for (const other of others)
+      lines.push(`${indent}  - ${markdownText(other)}`);
   }
   return [`# ${text.title}`, "", ...lines, ""].join("\n");
 }
