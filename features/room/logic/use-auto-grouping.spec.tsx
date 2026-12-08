@@ -271,6 +271,32 @@ describe("AI でグループ分けのボタン", () => {
     expect(result.current.open).toBe(false);
   });
 
+  it("「これにする」が断られたら、古い案のカードを閉じて消す（開き直すと頼み直す）", () => {
+    const { result, send } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    act(() => result.current.apply());
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "op-2",
+        status: "rejected",
+        reason: "付箋が変わったため、案と合いません。",
+      });
+    });
+    expect(result.current.open).toBe(false);
+    expect(result.current.proposal).toBeNull();
+    send.mockClear();
+    act(() => result.current.preview());
+    expect(send.mock.calls[0][0].type).toBe("group:auto:preview");
+  });
+
   it("閉じても、開き直せば同じ案をもう一度頼める", () => {
     const { result, send } = setup();
     act(() => result.current.preview());

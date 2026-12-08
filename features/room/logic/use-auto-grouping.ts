@@ -204,13 +204,17 @@ export function useAutoGrouping({
       if (message.status === "accepted") {
         setAppliedCount((count) => count + 1);
         setOpen(false);
-      } else
+      } else {
+        // 断られた案（付箋が変わった等）は押せるまま残さない。開き直すと案を頼み直す。
+        setOpen(false);
+        setProposalGroups(null);
         setFailure({
           operationId: message.operationId,
           message:
             message.reason ??
             "AI でグループに分けられませんでした。手で動かしてください。",
         });
+      }
     }
   }, []);
 
