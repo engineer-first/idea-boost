@@ -93,8 +93,7 @@ export function CreateRoomSectionView({
                 hint={
                   !message &&
                   !pending && (
-                    <div
-                      role="group"
+                    <fieldset
                       aria-label={t("examples.label")}
                       className={styles.examples}
                     >
@@ -115,7 +114,7 @@ export function CreateRoomSectionView({
                           {example}
                         </button>
                       ))}
-                    </div>
+                    </fieldset>
                   )
                 }
               />

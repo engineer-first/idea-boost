@@ -261,6 +261,8 @@
    折り返さず、入りきらない分は横に送って見る。主ボタンを下へ押し下げない。 */
 .examples {
   display: flex;
+  min-width: 0;
+  border: 0;
   align-items: center;
   gap: 6px;
   /* 横に送る枠でフォーカスの輪と押せる範囲を切らないよう内側に余白を取り、外側の負の余白で
@@ -270,10 +272,14 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-/* 狭い幅では入りきらない札があるので、右端を薄くして横に続くことを見せる。 */
+/* 狭い幅では入りきらない札があるので、右端を薄くして横に続くことを見せる（マスクは色の濃さだけを使う）。 */
 @media (max-width: 719px) {
   .examples {
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(
+      to right,
+      var(--ib-color-ink) calc(100% - 32px),
+      transparent
+    );
   }
 }
 .examples > * {
