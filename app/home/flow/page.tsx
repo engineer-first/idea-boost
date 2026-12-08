@@ -3,7 +3,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { getLoginPath } from "@/features/auth";
 import { getCurrentUser } from "@/lib/session/current-user";
@@ -21,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type HomeFlowPageProps = {
-  searchParams: Promise<{ base?: string | string[]; name?: string | string[] }>;
+  searchParams: Promise<{ base?: string | string[] }>;
 };
 
 export default async function HomeFlowPage({
@@ -29,16 +28,13 @@ export default async function HomeFlowPage({
 }: HomeFlowPageProps) {
   if (!isAuthConfigured()) redirect("/home");
   const user = await getCurrentUser();
-  if (!user) redirect(getLoginPath("/home/flow"));
   const params = await searchParams;
-  const name = typeof params.name === "string" ? params.name : "";
+  const base = RoomStartChoiceSchema.catch("thorough").parse(params.base);
+  // ログインし直しても、選んでいたプリセットから組み立てを始める。
+  if (!user) redirect(getLoginPath(`/home/flow?base=${base}`));
   return (
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <HomeFlowView
-        currentUserId={user.sub}
-        base={RoomStartChoiceSchema.catch("thorough").parse(params.base)}
-        initialName={name.slice(0, ROOM_CREATION_NAME_MAX + 10)}
-      />
+      <HomeFlowView currentUserId={user.sub} base={base} />
     </main>
   );
 }

@@ -144,30 +144,32 @@
   line-height: 1.5;
   text-wrap: pretty;
 }
-/* プリセットに無い組み合わせは、組み立てる画面へ移って作る。プリセットと同じ淡い面に矢印を添える。 */
+/* プリセットに無い組み合わせは、組み立てる画面へ移って作る。プリセットと同じ淡い面に、移ることを示す矢印を添える。
+   押せない間だけ面を外して破線にする（DESIGN.md のボタンの押せない状態）。 */
 .custom {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
   padding: 12px;
-  border: 1px dashed var(--ib-color-line-strong);
   border-radius: var(--ib-rounded-lg);
-  background: transparent;
+  background: var(--ib-color-surface-muted);
   color: inherit;
-  text-align: left;
-  cursor: pointer;
+  text-decoration: none;
 }
 .custom:hover {
-  background: var(--ib-color-surface-muted);
+  background: var(--ib-color-surface);
+  box-shadow: inset 0 0 0 1px var(--ib-color-line-strong);
 }
 .custom:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
-.custom:disabled {
+.custom[aria-disabled="true"] {
+  border: 1px dashed var(--ib-color-line-strong);
+  background: transparent;
+  box-shadow: none;
   cursor: default;
-  opacity: 0.6;
 }
 .customText {
   display: grid;

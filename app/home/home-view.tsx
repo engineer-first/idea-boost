@@ -53,7 +53,9 @@ export function HomeView({
         <RoomStartChoiceProvider>
           <CreateRoomSection
             currentUserId={currentUserId}
-            recipePicker={<RoomRecipePicker name="recipe" />}
+            recipePicker={
+              <RoomRecipePicker name="recipe" customHref="/home/flow" />
+            }
             sample={<RoomStartSample />}
           />
         </RoomStartChoiceProvider>

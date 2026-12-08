@@ -11,14 +11,9 @@ import styles from "./home-flow-view.module.css";
 export type HomeFlowViewProps = {
   currentUserId: string;
   base: RoomStartChoice;
-  initialName?: string;
 };
 
-export function HomeFlowView({
-  currentUserId,
-  base,
-  initialName,
-}: HomeFlowViewProps) {
+export function HomeFlowView({ currentUserId, base }: HomeFlowViewProps) {
   const t = useTranslations("app.homeFlow");
   return (
     <div className={styles.page} data-testid="home-flow-view">
@@ -34,13 +29,8 @@ export function HomeFlowView({
         <CreateRoomSection
           currentUserId={currentUserId}
           variant="custom"
-          initialName={initialName}
           recipePicker={
-            <RoomSetupBuilder
-              name="setup"
-              initial={roomSetupOf(base)}
-              className={styles.builder}
-            />
+            <RoomSetupBuilder name="setup" initial={roomSetupOf(base)} />
           }
         />
       </div>

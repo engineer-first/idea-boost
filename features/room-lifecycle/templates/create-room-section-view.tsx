@@ -2,11 +2,15 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
+import {
+  readHomeThemeDraft,
+  saveHomeThemeDraft,
+} from "@/lib/room-client/home-theme-draft";
 import {
   type PendingRoomStart,
   parseCustomRoomStart,
@@ -27,8 +31,6 @@ export type CreateRoomSectionViewProps = {
   sample?: ReactNode;
   // custom は「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
   variant?: "home" | "custom";
-  // ホームで書きかけたテーマを引き継ぐ。
-  initialName?: string;
 };
 
 // 学校・ハッカソン・チームの課題など、Idea Boost を使う場面の題。実在の会社名や人名は使わない。
@@ -44,14 +46,23 @@ export function CreateRoomSectionView({
   recipePicker,
   sample,
   variant = "home",
-  initialName,
 }: CreateRoomSectionViewProps) {
   const t = useTranslations("app.createRoom");
   const custom = variant === "custom";
-  const [input, setInput] = useState({
-    intentName,
-    value: intentName ?? initialName ?? "",
-  });
+  const [input, setInput] = useState({ intentName, value: intentName ?? "" });
+  // ホームでは書きかけのテーマを控え、「自分でカスタム」の画面で引き継ぐ（描画の後に読む）。
+  const changeName = (value: string) => {
+    setInput({ intentName, value });
+    if (!custom) saveHomeThemeDraft(value);
+  };
+  useEffect(() => {
+    if (!custom) return;
+    const draft = readHomeThemeDraft();
+    if (draft)
+      setInput((current) =>
+        current.value ? current : { ...current, value: draft },
+      );
+  }, [custom]);
   const draft =
     input.intentName === intentName ? input.value : (intentName ?? "");
   const tooLong = draft.trim().length > ROOM_CREATION_NAME_MAX;
@@ -87,6 +98,11 @@ export function CreateRoomSectionView({
               className="flex w-full flex-col gap-1"
               onSubmit={(event) => {
                 event.preventDefault();
+                // 組み立てる欄の中の別のフォーム（Portal で出す 2軸の名前など）の送信は、React の
+                // 木を伝ってここへ届く。このフォーム自身の送信だけで作る。
+                if (event.target !== event.currentTarget) return;
+                // 作るテーマは控えから消し、次の組み立てへ持ち越さない。
+                if (!custom) saveHomeThemeDraft("");
                 const form = new FormData(event.currentTarget);
                 const name = String(form.get("name") ?? "");
                 // 組み立てた流れの設定一式があればそれで、無ければ選んだ見本で作る。
@@ -102,9 +118,7 @@ export function CreateRoomSectionView({
                 id="room-name"
                 label={t("label")}
                 name="name"
-                onChange={(event) =>
-                  setInput({ intentName, value: event.target.value })
-                }
+                onChange={(event) => changeName(event.target.value)}
                 error={
                   tooLong
                     ? t("tooLong", { max: ROOM_CREATION_NAME_MAX })
@@ -132,7 +146,7 @@ export function CreateRoomSectionView({
                           className={styles.example}
                           disabled={pending}
                           onClick={() => {
-                            setInput({ intentName, value: example });
+                            changeName(example);
                             inputRef.current?.focus();
                           }}
                         >

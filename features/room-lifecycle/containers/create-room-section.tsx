@@ -17,9 +17,8 @@ export type CreateRoomSectionProps = {
   recipePicker?: ReactNode;
   // これからすることとできあがりの例（app/ が room feature の部品を差し込む）。
   sample?: ReactNode;
-  // 「自分でカスタム」の画面で使う形と、ホームから引き継いだテーマ。
+  // 「自分でカスタム」の画面で使う形。
   variant?: "home" | "custom";
-  initialName?: string;
 };
 
 export function CreateRoomSection({
@@ -27,7 +26,6 @@ export function CreateRoomSection({
   recipePicker,
   sample,
   variant,
-  initialName,
 }: CreateRoomSectionProps) {
   const controls = useRoomCreation(currentUserId);
   // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
@@ -46,7 +44,6 @@ export function CreateRoomSection({
         recipePicker={recipePicker}
         sample={sample}
         variant={variant}
-        initialName={initialName}
       />
       {controls.switching && (
         <ParticipationSwitch

@@ -21,7 +21,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-// ホームで「投票だけで決める」を選び、テーマを書きかけてから来たとき。
-export const FromQuickWithTheme: Story = {
-  args: { base: "quick", initialName: "文化祭の出し物を決める" },
+// ホームで「投票だけで決める」を選んでから来たとき。
+export const FromQuick: Story = { args: { base: "quick" } };
+// スマホ幅。1 列で、組み立てる欄の後ろの作るボタンまで画面ごと送る。
+export const Narrow: Story = {
+  parameters: { viewport: { defaultViewport: "mobile1" } },
 };
