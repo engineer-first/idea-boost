@@ -56,6 +56,11 @@
     "title": "ホーム",
     "previousRoom": "前のルーム"
   },
+  "homeFlow": {
+    "title": "流れを組み立てる",
+    "lead": "使うフェーズとステップ、時間、2軸の名前を決めてルームを作ります。作ったあとも開始待ちで変えられます。",
+    "back": "ホームに戻る"
+  },
   "createRoom": {
     "label": "テーマ（任意）",
     "tooLong": "テーマは{max}文字以内で入力してください。",
@@ -72,7 +77,12 @@
     "pending": "準備中…",
     "retry": "もう一度試す",
     "submit": "新しいルームを作成",
+    "submitCustom": "この流れでルームを作る",
     "recipes": {
+      "custom": {
+        "name": "自分でカスタム",
+        "description": "フェーズ・ステップ・時間・2軸の名前を自分で決めて作る"
+      },
       "legend": "流れ",
       "minutes": "{minutes}分",
       "phases": {

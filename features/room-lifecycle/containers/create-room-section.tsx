@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
-import type { RoomStartChoice } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import type { PendingRoomStart } from "@/lib/room-client/pending-room-recipe";
 import {
   participationSwitchKey,
   participationSwitchProps,
@@ -17,18 +17,25 @@ export type CreateRoomSectionProps = {
   recipePicker?: ReactNode;
   // これからすることとできあがりの例（app/ が room feature の部品を差し込む）。
   sample?: ReactNode;
+  // 「自分でカスタム」の画面で使う形と、ホームから引き継いだテーマ。
+  variant?: "home" | "custom";
+  initialName?: string;
 };
 
 export function CreateRoomSection({
   currentUserId,
   recipePicker,
   sample,
+  variant,
+  initialName,
 }: CreateRoomSectionProps) {
   const controls = useRoomCreation(currentUserId);
-  // 主ボタンだけで作ったか、どのプリセットで作ったかを数える。テーマは送らない。
-  const submit = (name: string, recipeId: RoomStartChoice = "thorough") => {
-    void captureAnalyticsEvent("room_create_submitted", { start: recipeId });
-    controls.onSubmit(name, recipeId);
+  // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
+  const submit = (name: string, start: PendingRoomStart = "thorough") => {
+    void captureAnalyticsEvent("room_create_submitted", {
+      start: typeof start === "string" ? start : "custom",
+    });
+    controls.onSubmit(name, start);
   };
   return (
     <>
@@ -38,6 +45,8 @@ export function CreateRoomSection({
         onSubmit={submit}
         recipePicker={recipePicker}
         sample={sample}
+        variant={variant}
+        initialName={initialName}
       />
       {controls.switching && (
         <ParticipationSwitch

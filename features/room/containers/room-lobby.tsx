@@ -28,6 +28,7 @@ import {
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
+import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
@@ -183,6 +184,29 @@ export function RoomLobby({
     ready:
       !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
     ideasOnlyReady: !startPhase.disabled,
+    customReady:
+      !startPhase.disabled &&
+      !boardFeatures.disabled &&
+      !noteStyle.disabled &&
+      !ideaMapSettings.disabled,
+    applyCustomSetup: (setup) =>
+      applyRoomSetup(setup, {
+        boardMode: { value: boardMode.boardMode, change: boardMode.change },
+        startPhase: { value: startPhase.startPhase, change: startPhase.change },
+        ideaMapSettings: {
+          value: ideaMapSettings.ideaMapSettings,
+          change: ideaMapSettings.change,
+        },
+        boardFeatures: {
+          value: boardFeatures.features,
+          change: boardFeatures.change,
+        },
+        noteStyle: { value: noteStyle.noteStyle, change: noteStyle.change },
+        skippedSteps: skippedSteps.skippedSteps,
+        stepMinutes: stepMinutes.stepMinutes,
+        replaceSkippedSteps: skippedSteps.replace,
+        changeStepMinutes: stepMinutes.change,
+      }),
     chooseFreeBoard,
     chooseIdeasOnly,
     skippedSteps: skippedSteps.skippedSteps,

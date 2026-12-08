@@ -144,6 +144,43 @@
   line-height: 1.5;
   text-wrap: pretty;
 }
+/* プリセットに無い組み合わせは、組み立てる画面へ移って作る。プリセットと同じ淡い面に矢印を添える。 */
+.custom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px dashed var(--ib-color-line-strong);
+  border-radius: var(--ib-rounded-lg);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.custom:hover {
+  background: var(--ib-color-surface-muted);
+}
+.custom:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+.custom:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.customText {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.customArrow {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ib-color-muted);
+}
 .later {
   color: var(--ib-color-muted);
   font-size: 12px;

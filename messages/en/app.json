@@ -56,6 +56,11 @@
     "title": "Home",
     "previousRoom": "Previous room"
   },
+  "homeFlow": {
+    "title": "Build your flow",
+    "lead": "Choose the phases, steps, times, and 2-axis names, then create the room. You can still change them before starting.",
+    "back": "Back to home"
+  },
   "createRoom": {
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
@@ -72,7 +77,12 @@
     "pending": "Preparing…",
     "retry": "Try again",
     "submit": "Create a new room",
+    "submitCustom": "Create a room with this flow",
     "recipes": {
+      "custom": {
+        "name": "Customize it yourself",
+        "description": "Pick the phases, steps, times, and 2-axis names yourself"
+      },
       "legend": "Flow",
       "minutes": "{minutes} min",
       "phases": {

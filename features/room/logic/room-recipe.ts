@@ -22,7 +22,7 @@ type Current = {
 // 流れの見本を開始待ちの設定（外したステップ・ステップの時間）として当てる。
 // 今と違うものだけを送る。送った後は全員に届き、誰でも 1 つずつ変えられる（ADR 0025）。
 export function applyRoomRecipe(
-  recipe: RoomRecipe,
+  recipe: Pick<RoomRecipe, "skippedSteps" | "stepMinutes">,
   {
     skippedSteps,
     stepMinutes,

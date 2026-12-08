@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
 import { CreateRoomSectionView } from "./create-room-section-view";
@@ -95,6 +96,29 @@ it("作成に失敗した後は、テーマの例を出さず再試行だけに�
 });
 
 describe("流れの見本を選んで作る", () => {
+  it("差し込んだ欄に組み立てた流れの設定一式があれば、それで作る。形が合わなければ既定で作る", () => {
+    const onSubmit = vi.fn();
+    const setup = { ...DEFAULT_ROOM_SETUP, skippedSteps: ["1-3" as const] };
+    const { rerender } = render(
+      <CreateRoomSectionView
+        onSubmit={onSubmit}
+        recipePicker={
+          <input type="hidden" name="setup" value={JSON.stringify(setup)} />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenLastCalledWith("", { kind: "custom", setup });
+    rerender(
+      <CreateRoomSectionView
+        onSubmit={onSubmit}
+        recipePicker={<input type="hidden" name="setup" value="{broken" />}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenLastCalledWith("", "thorough");
+  });
+
   it("見本の欄がなければ、おすすめの課題からアイデアまでで作る", () => {
     const onSubmit = vi.fn();
     render(<CreateRoomSectionView onSubmit={onSubmit} />);
@@ -140,5 +164,32 @@ describe("流れの見本を選んで作る", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
     expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+  });
+});
+
+describe("自分で流れを組み立てる画面の作成の欄", () => {
+  it("ホームの見出しを出さず、テーマを引き継ぎ、組み立てる欄の後ろに作るボタンを置く", () => {
+    const onSubmit = vi.fn();
+    render(
+      <CreateRoomSectionView
+        variant="custom"
+        initialName="文化祭の出し物を決める"
+        onSubmit={onSubmit}
+        recipePicker={<p>組み立てる欄</p>}
+      />,
+    );
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "テーマ（任意）" })).toHaveValue(
+      "文化祭の出し物を決める",
+    );
+    const submit = screen.getByRole("button", {
+      name: "この流れでルームを作る",
+    });
+    expect(
+      screen.getByText("組み立てる欄").compareDocumentPosition(submit) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(submit);
+    expect(onSubmit).toHaveBeenCalledWith("文化祭の出し物を決める", "thorough");
   });
 });

@@ -1,5 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
 import { RoomRecipePicker } from "./room-recipe-picker";
 import { RoomStartChoiceProvider } from "./room-start-choice-provider";
 import { RoomStartSample } from "./room-start-sample";
@@ -17,6 +21,7 @@ function renderHome(
           onSubmit(new FormData(event.currentTarget).get("recipe"));
         }}
       >
+        <input name="name" aria-label="テーマ" defaultValue="" />
         <RoomRecipePicker name="recipe" disabled={disabled} />
         <button type="submit">作る</button>
       </form>
@@ -134,6 +139,19 @@ describe("ルームを作るときの流れ", () => {
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
     expect(within(sample()).queryByText("決まった課題")).toBeNull();
     expect(sample()).toHaveTextContent("流れを決めず");
+  });
+
+  it("「自分でカスタム」は、選んでいるプリセットと書きかけのテーマを持って、同じタブで組み立てる画面へ移る", () => {
+    renderHome();
+    fireEvent.change(screen.getByRole("textbox", { name: "テーマ" }), {
+      target: { value: "文化祭の出し物を決める" },
+    });
+    fireEvent.click(customize());
+    fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^自分でカスタム/ }));
+    expect(push).toHaveBeenCalledWith(
+      `/home/flow?base=quick&name=${encodeURIComponent("文化祭の出し物を決める")}`,
+    );
   });
 
   it("作成中は流れを変えられない", () => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import {
@@ -32,6 +33,15 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
   const { choice, setChoice } = useRoomStartChoice();
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  // 選んでいるプリセットと書きかけのテーマを持って、同じタブで組み立てる画面へ移る。
+  const openCustom = () => {
+    const form = toggleRef.current?.form;
+    const name = form ? String(new FormData(form).get("name") ?? "") : "";
+    const params = new URLSearchParams({ base: choice });
+    if (name.trim()) params.set("name", name);
+    router.push(`/home/flow?${params.toString().replaceAll("+", "%20")}`);
+  };
   const panelId = useId();
   const phaseNames = { 1: t("phases.1"), 2: t("phases.2"), 3: t("phases.3") };
 
@@ -114,6 +124,19 @@ export function RoomRecipePicker({ name, disabled }: RoomRecipePickerProps) {
                 );
               })}
             </div>
+            <button
+              type="button"
+              className={styles.custom}
+              onClick={openCustom}
+            >
+              <span className={styles.customText}>
+                <b className={styles.name}>{t("custom.name")}</b>
+                <span className={styles.description}>
+                  {t("custom.description")}
+                </span>
+              </span>
+              <ArrowRight aria-hidden className={styles.customArrow} />
+            </button>
             <p className={styles.later}>{t("later")}</p>
           </>
         )}
