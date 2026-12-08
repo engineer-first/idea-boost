@@ -42,7 +42,7 @@ describe("開始待ちで AI に流れを相談する欄", () => {
     const { onApply } = renderPanel({
       state: { remaining: 1, consultations: [consultation] },
     });
-    const card = screen.getByRole("group", { name: /さっと/ });
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
     expect(card).toHaveTextContent("30分");
     expect(card).toHaveTextContent("1コマで決めきれる");
     expect(card).toHaveTextContent("面白さ");
@@ -65,7 +65,7 @@ describe("開始待ちで AI に流れを相談する欄", () => {
     expect(
       screen.queryByRole("button", { name: "AI に相談" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /ちょこっと/ }));
+    fireEvent.click(screen.getByRole("button", { name: /書いて決めるだけ/ }));
     expect(onApply).toHaveBeenCalledWith("express", null);
   });
 
@@ -81,18 +81,16 @@ describe("いま当たっている見本", () => {
       state: { remaining: 1, consultations: [recipeConsultationFixture] },
       currentRecipeId: "quick",
     });
-    const card = screen.getByRole("group", { name: /さっと/ });
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
     expect(
       within(card).getByRole("button", { name: "この流れにする" }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /^さっと/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: /^じっくり/ })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: /^投票だけで決める/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: /^課題からアイデアまで/ }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 
   it("相談を送れない間は、場面を書いても送らない", () => {

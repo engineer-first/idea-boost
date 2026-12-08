@@ -22,6 +22,8 @@ export type CreateRoomSectionViewProps = {
   // 流れの見本を選ぶ欄。ルームの流れは room feature が持つので、画面（app/）が差し込む。
   // 欄の中の radio（name="recipe"）で選んだ見本を作成に渡す。
   recipePicker?: ReactNode;
+  // これからすることとできあがりの例（付箋の絵）。作成の欄の右に置く。狭い幅では作成の欄の下。
+  sample?: ReactNode;
 };
 
 // 入力だけをviewに持ち、作成・再試行はcontainerの同じ操作へ渡す。
@@ -31,6 +33,7 @@ export function CreateRoomSectionView({
   intentName,
   message,
   recipePicker,
+  sample,
 }: CreateRoomSectionViewProps) {
   const t = useTranslations("app.createRoom");
   const [input, setInput] = useState({ intentName, value: intentName ?? "" });
@@ -40,45 +43,46 @@ export function CreateRoomSectionView({
   return (
     <Card className={styles.create} data-testid="home-create-room">
       <div className={styles.createLayout}>
-        <CardHeader className={styles.createHeader}>
-          <h2>{t("title")}</h2>
-        </CardHeader>
-        <CardContent className={styles.createContent}>
-          <form
-            className="flex w-full flex-col gap-1"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const name = String(form.get("name") ?? "");
-              const recipe = RoomStartChoiceSchema.catch("thorough").parse(
-                form.get("recipe"),
-              );
-              if (!tooLong) onSubmit?.(name, recipe);
-            }}
-          >
-            <RoomEntryField
-              id="room-name"
-              label={t("label")}
-              name="name"
-              onChange={(event) =>
-                setInput({ intentName, value: event.target.value })
-              }
-              error={
-                tooLong
-                  ? t("tooLong", { max: ROOM_CREATION_NAME_MAX })
-                  : undefined
-              }
-              disabled={pending}
-              defaultValue={intentName}
-              key={intentName ?? "new"}
-              placeholder={t("placeholder")}
-            />
-            <div className={styles.actions}>
-              {recipePicker && (
-                <fieldset disabled={pending} className={styles.recipe}>
-                  {recipePicker}
-                </fieldset>
-              )}
+        <div className={styles.createMain}>
+          <CardHeader className={styles.createHeader}>
+            <h2>
+              <span>{t("titleLead")}</span>
+              {/* 英語は語の間に空白が要る。区切りの span の中の行末の空白は消えるので外に置く。 */}
+              {t("titleGap")}
+              <span>{t("titleRest")}</span>
+            </h2>
+            <p className={styles.lead}>{t("lead")}</p>
+          </CardHeader>
+          <CardContent className={styles.createContent}>
+            <form
+              className="flex w-full flex-col gap-1"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const name = String(form.get("name") ?? "");
+                const recipe = RoomStartChoiceSchema.catch("thorough").parse(
+                  form.get("recipe"),
+                );
+                if (!tooLong) onSubmit?.(name, recipe);
+              }}
+            >
+              <RoomEntryField
+                id="room-name"
+                label={t("label")}
+                name="name"
+                onChange={(event) =>
+                  setInput({ intentName, value: event.target.value })
+                }
+                error={
+                  tooLong
+                    ? t("tooLong", { max: ROOM_CREATION_NAME_MAX })
+                    : undefined
+                }
+                disabled={pending}
+                defaultValue={intentName}
+                key={intentName ?? "new"}
+                placeholder={t("placeholder")}
+              />
               <Button
                 type="submit"
                 size="lg"
@@ -89,15 +93,21 @@ export function CreateRoomSectionView({
                 <Plus data-icon="inline-start" aria-hidden />
                 {pending ? t("pending") : message ? t("retry") : t("submit")}
               </Button>
-            </div>
-          </form>
+              {recipePicker && (
+                <fieldset disabled={pending} className={styles.recipe}>
+                  {recipePicker}
+                </fieldset>
+              )}
+            </form>
 
-          {message && (
-            <p role="status" className="mt-3 text-base leading-relaxed">
-              {message}
-            </p>
-          )}
-        </CardContent>
+            {message && (
+              <p role="status" className="mt-3 text-base leading-relaxed">
+                {message}
+              </p>
+            )}
+          </CardContent>
+        </div>
+        {sample && <div className={styles.sample}>{sample}</div>}
       </div>
     </Card>
   );

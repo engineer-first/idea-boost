@@ -18,6 +18,15 @@
   line-height: 1.4;
   letter-spacing: -0.025em;
 }
+/* 見出しは「困りごとから、」「使われるアイデアまで。」の区切りでだけ折り返す。 */
+.createHeader h2 span {
+  display: inline-block;
+}
+.lead {
+  color: var(--ib-color-muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
 .description {
   color: var(--ib-color-muted);
   font-size: 14px;
@@ -28,13 +37,21 @@
 }
 .createLayout {
   display: grid;
+  gap: 24px;
+}
+.createMain {
+  display: grid;
   gap: 20px;
+  min-width: 0;
+}
+.sample {
+  min-width: 0;
 }
 .createContent {
   min-width: 0;
   padding: 0;
 }
-.create input,
+.create input:not([type="radio"]),
 .join input {
   height: 52px;
   border-color: var(--ib-color-line-strong);
@@ -70,11 +87,6 @@
   color: var(--ib-color-on-primary);
   font-size: 16px;
   font-weight: 600;
-}
-/* 流れの見本の 1 行と並べるときは、横の残りを分け合う。 */
-.create .actions > button[type="submit"] {
-  flex: 1.4 1 240px;
-  width: auto;
 }
 /* 押せない間は、ほかのボタンと同じく面を外して破線の枠にする（DESIGN.md）。
    青い面や淡い面のままだと、押せないときも押せるように見える。参加も同じ。 */
@@ -161,8 +173,30 @@
     gap: 48px;
     align-items: start;
   }
-  .createHeader {
-    padding-top: 34px;
+  .createLayout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 40px;
+  }
+  /* 広い画面では見出しを 1 行に収め、作成と参加を初めの画面に収める。 */
+  .createHeader h2 {
+    font-size: 26px;
+  }
+  /* プリセットを開いて左の列が伸びても、付箋の絵は見出しの横に留める。 */
+  .sample {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    padding-top: 8px;
+  }
+  .createMain {
+    gap: 16px;
+  }
+  /* 主ボタンは入力欄の幅いっぱいにせず、押す所として目に留まる大きさにする。 */
+  .create button[type="submit"] {
+    align-self: flex-start;
+    width: auto;
+    min-width: 240px;
+    padding-inline: 32px;
   }
   /* 入力が広い間はエラーが1行に収まるので、作成ボタンまでの確保を1行にする。 */
   .create [data-slot="field"] + div {
@@ -179,7 +213,23 @@
     margin-top: 28px;
   }
 }
+/* 作成の欄が横に広がった分、参加の欄との間は詰めて、ノートPCの高さに収める。 */
+@media (min-width: 1024px) {
+  .join {
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+}
 @media (min-width: 1024px) and (max-height: 680px) {
+  .createHeader h2 {
+    font-size: 24px;
+  }
+  .createMain {
+    gap: 12px;
+  }
+  .recipe {
+    margin-top: 0;
+  }
   .join {
     margin-top: 8px;
     padding-top: 16px;
@@ -207,17 +257,10 @@
   }
 }
 
-/* 流れの見本の 1 行と作成ボタンを横に並べ、作成・参加を 1 画面に収める。狭い幅では縦に積む。 */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-/* 作成中は中の選択をまとめて止める。 */
+/* 作成中は中の選択をまとめて止める。主ボタンのすぐ下に置く。 */
 .recipe {
-  flex: 1 1 200px;
   min-width: 0;
-  margin: 0;
+  margin: 4px 0 0;
   padding: 0;
   border: 0;
 }

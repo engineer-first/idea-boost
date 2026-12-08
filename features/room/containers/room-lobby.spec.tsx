@@ -745,7 +745,7 @@ describe("開始待ちで AI に流れを相談する", () => {
       target: { value: "文化祭" },
     });
     fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
-    const card = screen.getByRole("group", { name: /さっと/ });
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
     fireEvent.click(
       within(card).getByRole("button", { name: "この流れにする" }),
     );

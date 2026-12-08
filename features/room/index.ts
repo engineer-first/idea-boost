@@ -18,6 +18,8 @@ export {
   RoomOutcomeView,
 } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
+export { RoomStartChoiceProvider } from "./molecules/room-start-choice-provider";
+export { RoomStartSample } from "./molecules/room-start-sample";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

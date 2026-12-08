@@ -53,7 +53,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(replaceSkippedSteps).toHaveBeenCalledTimes(1);
   });
 
-  it("じっくりの時間は進行ガイドの既定の時間と同じ", () => {
+  it("課題からアイデアまでの時間は進行ガイドの既定の時間と同じ", () => {
     const thorough = getRoomRecipe("thorough");
     for (const { phase, step } of listFlowSteps([]))
       expect(thorough.stepMinutes[stepKeyOf({ phase, step })]).toBe(
@@ -61,7 +61,7 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
       );
   });
 
-  it("じっくりは既定のままなので何も送らない", () => {
+  it("課題からアイデアまでは既定のままなので何も送らない", () => {
     savePendingRoomRecipe(roomId, "thorough");
     const { replaceSkippedSteps, changeStepMinutes } = setup(true);
     expect(replaceSkippedSteps).not.toHaveBeenCalled();

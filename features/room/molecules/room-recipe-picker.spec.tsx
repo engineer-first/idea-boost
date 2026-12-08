@@ -1,129 +1,122 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RoomRecipePicker } from "./room-recipe-picker";
+import { RoomStartChoiceProvider } from "./room-start-choice-provider";
+import { RoomStartSample } from "./room-start-sample";
 
-// 作成の欄と同じく、フォームの radio（name="recipe"）で選んだ見本を送る。
-function renderPicker(
-  onSubmit: (name: string, recipe: unknown) => void = vi.fn(),
+// ホームと同じく、作成の欄（フォーム）と右のできあがりの例が、選んだ流れを分け合う。
+function renderHome(
+  onSubmit: (recipe: unknown) => void = vi.fn(),
   disabled = false,
 ) {
   render(
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit("", new FormData(event.currentTarget).get("recipe"));
-      }}
-    >
-      <RoomRecipePicker name="recipe" disabled={disabled} />
-      <button type="submit">作る</button>
-    </form>,
+    <RoomStartChoiceProvider>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit(new FormData(event.currentTarget).get("recipe"));
+        }}
+      >
+        <RoomRecipePicker name="recipe" disabled={disabled} />
+        <button type="submit">作る</button>
+      </form>
+      <RoomStartSample />
+    </RoomStartChoiceProvider>,
   );
 }
 
-// 見本の一覧は「変える」でダイアログを開き、「この流れにする」で閉じる。
-function open() {
-  fireEvent.click(screen.getByRole("button", { name: /流れを変える/ }));
-}
-function done() {
-  fireEvent.click(screen.getByRole("button", { name: "この流れにする" }));
-}
+const customize = () =>
+  screen.getByRole("button", { name: "自分でカスタマイズ" });
+const submit = () =>
+  fireEvent.click(screen.getByRole("button", { name: "作る" }));
+const sample = () =>
+  screen.getByRole("img", { name: "これからすることとできあがりの例" });
 
-describe("流れの見本を選んで作る", () => {
-  it("最初は選んだ見本を 1 行で出し、「変える」で一覧を広げる", () => {
+describe("ルームを作るときの流れ", () => {
+  it("何も選ばずに作ると課題からアイデアまでの流れになり、時間もダイアログも出さない", () => {
     const onSubmit = vi.fn();
-    renderPicker(onSubmit);
-    const toggle = screen.getByRole("button", { name: /流れを変える/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent("じっくり");
-    expect(toggle).toHaveTextContent("80分");
+    renderHome(onSubmit);
+    expect(customize()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "作る" }));
-    expect(onSubmit).toHaveBeenCalledWith("", "thorough");
-    open();
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(screen.getByRole("radio", { name: /さっと/ }));
-    done();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent("さっと");
-    fireEvent.click(screen.getByRole("button", { name: "作る" }));
-    expect(onSubmit).toHaveBeenLastCalledWith("", "quick");
-  });
-
-  it("何も選ばなければ、おすすめのじっくり（80分）で作る", () => {
-    const onSubmit = vi.fn();
-    renderPicker(onSubmit);
-    open();
-    expect(screen.getByRole("radio", { name: /じっくり/ })).toBeChecked();
-    expect(
-      screen.getByRole("radio", { name: /じっくり/ }),
-    ).toHaveAccessibleName(expect.stringContaining("80分"));
-    done();
-    fireEvent.click(screen.getByRole("button", { name: "作る" }));
-    expect(onSubmit).toHaveBeenCalledWith("", "thorough");
-  });
-
-  it("時間で絞ると、収まる見本だけを出していちばん長いものを選び、その見本で作る", () => {
-    const onSubmit = vi.fn();
-    renderPicker(onSubmit);
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "30分" }));
-    expect(screen.getByRole("button", { name: "30分" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "流れ" })).not.toHaveTextContent(
+      /\d+分/,
     );
-    expect(
-      screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
-    ).toEqual(["quick", "express", "free-board"]);
-    expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: /ちょこっと/ }));
-    done();
-    fireEvent.click(screen.getByRole("button", { name: "作る" }));
-    expect(onSubmit).toHaveBeenCalledWith("", "express");
-    open();
-
-    // もう一度押すと絞り込みを外す。
-    fireEvent.click(screen.getByRole("button", { name: "30分" }));
-    // フリーボードは時間を決めないので、絞っても最後に残る。
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith("thorough");
   });
 
-  it("場面で絞ると合う見本だけを出し、合う見本がなくなる時間は押せない", () => {
-    renderPicker();
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "新しい企画" }));
-    expect(
-      screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
-    ).toEqual(["thorough", "balanced", "free-board"]);
-    expect(screen.getByRole("button", { name: "60分" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "30分" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "15分" })).toBeDisabled();
-  });
-
-  it("作成中は見本も絞り込みも変えられない", () => {
-    renderPicker(vi.fn(), true);
-    expect(screen.getByRole("button", { name: /流れを変える/ })).toBeDisabled();
-  });
-
-  it("流れを決めずにフリーボードでも作れ、閉じた欄にもフリーボードと出る", () => {
+  it("「自分でカスタマイズ」を開くと、プリセットを時間つきで並べ、選んだもので作る", () => {
     const onSubmit = vi.fn();
-    renderPicker(onSubmit);
-    open();
-    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
-    expect(screen.getByRole("radio", { name: /じっくり/ })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "フリーボードにする" }));
-    const toggle = screen.getByRole("button", { name: /流れを変える/ });
-    expect(toggle).toHaveTextContent("フリーボード");
-    expect(toggle).not.toHaveTextContent("分");
-    fireEvent.click(screen.getByRole("button", { name: "作る" }));
-    expect(onSubmit).toHaveBeenCalledWith("", "free-board");
+    renderHome(onSubmit);
+    fireEvent.click(customize());
+    expect(customize()).toHaveAttribute("aria-expanded", "true");
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((radio) => radio.getAttribute("value"))).toEqual([
+      "thorough",
+      "quick",
+      "free-board",
+    ]);
+    const main = screen.getByRole("radio", { name: /課題からアイデアまで/ });
+    expect(main).toBeChecked();
+    expect(main).toHaveAccessibleName(expect.stringContaining("80分"));
+    const votes = screen.getByRole("radio", { name: /投票だけで決める/ });
+    expect(votes).toHaveAccessibleName(expect.stringContaining("30分"));
+    fireEvent.click(votes);
+    expect(screen.getByText("「投票だけで決める」で作ります")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith("quick");
   });
 
-  it("フリーボードを選んだ後に時間で絞ると、時間の決まった見本を選び直す", () => {
+  it("「戻す」で課題からアイデアまでの流れに戻す", () => {
     const onSubmit = vi.fn();
-    renderPicker(onSubmit);
-    open();
+    renderHome(onSubmit);
+    fireEvent.click(customize());
+    fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
+    fireEvent.click(screen.getByRole("button", { name: /戻す/ }));
+    // 押したボタンは消えるので、キーボードの位置は入口へ戻る。
+    expect(customize()).toHaveFocus();
+    expect(screen.queryByText(/で作ります/)).toBeNull();
+    expect(
+      screen.getByRole("radio", { name: /課題からアイデアまで/ }),
+    ).toBeChecked();
+    expect(screen.queryByRole("button", { name: /戻す/ })).toBeNull();
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith("thorough");
+  });
+
+  it("フリーボードを選ぶと、流れを決めずに作る", () => {
+    const onSubmit = vi.fn();
+    renderHome(onSubmit);
+    fireEvent.click(customize());
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
-    fireEvent.click(screen.getByRole("button", { name: "30分" }));
-    expect(screen.getByRole("radio", { name: /さっと/ })).toBeChecked();
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith("free-board");
+  });
+
+  it("できあがりの例は、選んだプリセットでやることに合わせて変わる", () => {
+    renderHome();
+    expect(within(sample()).getByText("決まった課題")).toBeInTheDocument();
+    expect(sample()).toHaveTextContent(
+      "みんなで書いて、整理して、投票して決める",
+    );
+    expect(sample()).toHaveTextContent(
+      "みんなで書いて、2軸で比べて、投票して決める",
+    );
+    fireEvent.click(customize());
+    fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
+    expect(sample()).not.toHaveTextContent("整理して");
+    expect(sample()).not.toHaveTextContent("2軸で比べて");
+    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
+    expect(within(sample()).queryByText("決まった課題")).toBeNull();
+    expect(sample()).toHaveTextContent("流れを決めず");
+  });
+
+  it("作成中は流れを変えられない", () => {
+    renderHome(vi.fn(), true);
+    expect(customize()).toBeDisabled();
   });
 });

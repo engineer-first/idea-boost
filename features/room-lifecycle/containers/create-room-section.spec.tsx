@@ -35,6 +35,7 @@ const m = vi.hoisted(() => ({
   opened: vi.fn(),
   refresh: () => {},
   participationQuery: vi.fn(),
+  capture: vi.fn(),
 }));
 vi.mock("@/features/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/auth")>()),
@@ -71,6 +72,9 @@ vi.mock("../logic/room-creation-storage", () => ({
   notifyRoomCreations: vi.fn(),
 }));
 vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn() } }));
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: m.capture,
+}));
 vi.mock("../logic/lifecycle-notify", () => ({
   lifecycleNotify: { roomCreated: vi.fn(), rememberDeparture: vi.fn() },
 }));
@@ -142,17 +146,34 @@ describe("ホームからのルーム作成", () => {
       <CreateRoomSection
         currentUserId={USER}
         recipePicker={
-          <input type="radio" name="recipe" value="quick" aria-label="さっと" />
+          <input
+            type="radio"
+            name="recipe"
+            value="quick"
+            aria-label="投票だけで決める"
+          />
         }
       />,
     );
     await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
-    await userEvent.click(screen.getByRole("radio", { name: "さっと" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "投票だけで決める" }),
+    );
     await click();
     await waitFor(() =>
       expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
     );
     expect(takePendingRoomRecipe(ROOM)).toBe("quick");
+  });
+  it("作るとき、どの流れで作ったかだけを数え、テーマは送らない", async () => {
+    render(<CreateRoomSection currentUserId={USER} />);
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+    await userEvent.type(screen.getByRole("textbox"), "相談");
+    await click();
+    await waitFor(() => expect(m.create).toHaveBeenCalledOnce());
+    expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {
+      start: "thorough",
+    });
   });
   it("未送信の前回分を再送せず新しいIDと名前で作成する", async () => {
     const previous = { ...intent(), state: "prepared" as const };
@@ -557,13 +578,15 @@ it("前のルームからの移動を待って作成した場合も、選んだ�
           type="radio"
           name="recipe"
           value="express"
-          aria-label="ちょこっと"
+          aria-label="書いて決めるだけ"
         />
       }
     />,
   );
   await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
-  await userEvent.click(screen.getByRole("radio", { name: "ちょこっと" }));
+  await userEvent.click(
+    screen.getByRole("radio", { name: "書いて決めるだけ" }),
+  );
   await click();
   await waitFor(() => expect(m.push).toHaveBeenCalled());
   expect(takePendingRoomRecipe(ROOM)).toBe("express");

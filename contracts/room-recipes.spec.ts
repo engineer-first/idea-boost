@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { listFlowSteps } from "./room-flow";
 import {
   getRoomRecipe,
-  listRoomRecipes,
   ROOM_RECIPES,
-  ROOM_SCENES,
   RoomRecipeIdSchema,
   roomRecipeTotalMinutes,
 } from "./room-recipes";
@@ -37,7 +35,7 @@ describe("部屋を作るときに選ぶ流れの見本", () => {
         ).toBeGreaterThanOrEqual(2);
   });
 
-  it("合計の時間は、じっくり 80 分・ほどよく 60 分・さっと 30 分・ちょこっと 15 分", () => {
+  it("合計の時間は、thorough 80 分・balanced 60 分・quick 30 分・express 15 分", () => {
     expect(
       ROOM_RECIPES.map((recipe) => [recipe.id, roomRecipeTotalMinutes(recipe)]),
     ).toEqual([
@@ -48,8 +46,9 @@ describe("部屋を作るときに選ぶ流れの見本", () => {
     ]);
   });
 
-  it("じっくりは何も外さず、ちょこっとは外せるステップをすべて外す", () => {
+  it("thorough は何も外さず、quick は整理と 2軸評価を、express は外せるステップをすべて外す", () => {
     expect(getRoomRecipe("thorough").skippedSteps).toEqual([]);
+    expect(getRoomRecipe("quick").skippedSteps).toEqual(["1-3", "3-3"]);
     expect(getRoomRecipe("express").skippedSteps).toEqual([
       "1-3",
       "1-4",
@@ -57,43 +56,6 @@ describe("部屋を作るときに選ぶ流れの見本", () => {
       "3-3",
       "3-4",
     ]);
-  });
-
-  it("時間で絞ると、その時間に収まる見本だけを長い順に返す", () => {
-    expect(listRoomRecipes({ maxMinutes: 60 }).map((r) => r.id)).toEqual([
-      "balanced",
-      "quick",
-      "express",
-    ]);
-    expect(listRoomRecipes({ maxMinutes: 15 }).map((r) => r.id)).toEqual([
-      "express",
-    ]);
-    expect(listRoomRecipes({}).map((r) => r.id)).toEqual([
-      "thorough",
-      "balanced",
-      "quick",
-      "express",
-    ]);
-  });
-
-  it("場面で絞ると、その場面に合う見本だけを返し、時間とも重ねて絞れる", () => {
-    expect(ROOM_SCENES).toEqual([
-      "hackathon",
-      "class",
-      "retro",
-      "planning",
-      "festival",
-    ]);
-    for (const scene of ROOM_SCENES) {
-      expect(listRoomRecipes({ scene }).length).toBeGreaterThan(0);
-    }
-    expect(listRoomRecipes({ scene: "retro" }).map((r) => r.id)).toEqual([
-      "quick",
-      "express",
-    ]);
-    expect(
-      listRoomRecipes({ scene: "planning", maxMinutes: 60 }).map((r) => r.id),
-    ).toEqual(["balanced"]);
   });
 
   it("見本の ID は決まったものだけを受理する", () => {

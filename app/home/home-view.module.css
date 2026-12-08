@@ -73,11 +73,15 @@
 }
 @media (min-width: 1024px) {
   .home {
-    padding-top: 40px;
+    padding-top: 32px;
     padding-bottom: 16px;
   }
   .content > [data-testid="home-create-room"] {
-    padding-block: 40px 48px;
+    padding-block: 8px 16px;
+  }
+  .content > section[aria-label="前のルーム"],
+  .content > section[aria-labelledby="recent-rooms-heading"] {
+    margin-bottom: 24px;
   }
   .history {
     margin-top: 0;
