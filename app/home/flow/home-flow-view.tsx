@@ -4,16 +4,30 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { RoomStartChoice } from "@/contracts/room-recipes";
-import { RoomSetupBuilder, roomSetupOf } from "@/features/room";
+import type { SavedRoomFlow } from "@/contracts/saved-room-flows";
+import {
+  RoomFlowBuilder,
+  roomSetupOf,
+  SavedRoomFlowBase,
+} from "@/features/room";
 import { CreateRoomSection } from "@/features/room-lifecycle";
 import styles from "./home-flow-view.module.css";
 
 export type HomeFlowViewProps = {
   currentUserId: string;
   base: RoomStartChoice;
+  // ホームの「残した流れ」から来たときの、その流れ。
+  savedFlow?: SavedRoomFlow;
+  // 残した流れから来たのに、消されていた・読めなかったとき。
+  savedFlowMissing?: boolean;
 };
 
-export function HomeFlowView({ currentUserId, base }: HomeFlowViewProps) {
+export function HomeFlowView({
+  currentUserId,
+  base,
+  savedFlow,
+  savedFlowMissing,
+}: HomeFlowViewProps) {
   const t = useTranslations("app.homeFlow");
   return (
     <div className={styles.page} data-testid="home-flow-view">
@@ -26,11 +40,18 @@ export function HomeFlowView({ currentUserId, base }: HomeFlowViewProps) {
           <h1>{t("title")}</h1>
           <p>{t("lead")}</p>
         </header>
+        {savedFlowMissing && <p className={styles.missing}>{t("missing")}</p>}
+        {savedFlow && (
+          <SavedRoomFlowBase currentUserId={currentUserId} flow={savedFlow} />
+        )}
         <CreateRoomSection
           currentUserId={currentUserId}
           variant="custom"
           recipePicker={
-            <RoomSetupBuilder name="setup" initial={roomSetupOf(base)} />
+            <RoomFlowBuilder
+              currentUserId={currentUserId}
+              initial={savedFlow?.setup ?? roomSetupOf(base)}
+            />
           }
         />
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
@@ -17,6 +17,8 @@ export type RoomSetupBuilderProps = {
   name: string;
   initial: RoomSetup;
   className?: string;
+  // 組み立ての欄の下に置くもの（名前をつけて残す欄など）。今の設定一式を渡す。
+  footer?: (setup: RoomSetup) => ReactNode;
 };
 
 // ホームの「自分でカスタム」で、作る前に流れを組み立てる。開始待ちと同じ部品・同じ範囲で組み、
@@ -25,6 +27,7 @@ export function RoomSetupBuilder({
   name,
   initial,
   className,
+  footer,
 }: RoomSetupBuilderProps) {
   const t = useTranslations("app.homeFlow.fit");
   const [setup, setSetup] = useState(initial);
@@ -94,6 +97,7 @@ export function RoomSetupBuilder({
         noteStyle={setup.noteStyle}
         onNoteStyleChange={(noteStyle) => update({ noteStyle })}
       />
+      {footer?.(setup)}
     </>
   );
 }

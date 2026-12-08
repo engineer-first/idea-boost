@@ -3,8 +3,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import { isUuid } from "@/contracts/ids";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { getLoginPath } from "@/features/auth";
+import { loadSavedRoomFlows } from "@/features/room";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { isAuthConfigured } from "@/lib/session/env";
 import { HomeFlowView } from "./home-flow-view";
@@ -20,7 +22,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type HomeFlowPageProps = {
-  searchParams: Promise<{ base?: string | string[] }>;
+  searchParams: Promise<{
+    base?: string | string[];
+    flow?: string | string[];
+  }>;
 };
 
 export default async function HomeFlowPage({
@@ -32,9 +37,22 @@ export default async function HomeFlowPage({
   const base = RoomStartChoiceSchema.catch("thorough").parse(params.base);
   // ログインし直しても、選んでいたプリセットから組み立てを始める。
   if (!user) redirect(getLoginPath(`/home/flow?base=${base}`));
+  // 残した流れから始めるときは、本人の一覧から ID で選ぶ（ほかの人の流れは一覧に無い）。
+  // 見つからない・読めないときは、もとにするプリセットから始める。
+  const flowId = typeof params.flow === "string" ? params.flow : null;
+  const saved =
+    flowId && isUuid(flowId) ? await loadSavedRoomFlows(user.sub) : null;
+  const savedFlow = saved?.ok
+    ? saved.flows.find((flow) => flow.id === flowId)
+    : undefined;
   return (
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <HomeFlowView currentUserId={user.sub} base={base} />
+      <HomeFlowView
+        currentUserId={user.sub}
+        base={base}
+        savedFlow={savedFlow}
+        savedFlowMissing={!!saved && !savedFlow}
+      />
     </main>
   );
 }

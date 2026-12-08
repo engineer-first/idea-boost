@@ -10,6 +10,7 @@ function renderHome(
   onSubmit: (recipe: unknown) => void = vi.fn(),
   disabled = false,
 ) {
+  const saved = <a href="/home/flow?flow=x">定例の30分</a>;
   render(
     <RoomStartChoiceProvider>
       <form
@@ -22,11 +23,27 @@ function renderHome(
           name="recipe"
           disabled={disabled}
           customHref="/home/flow"
+          savedFlows={saved}
         />
         <button type="submit">作る</button>
       </form>
       <RoomStartSample />
     </RoomStartChoiceProvider>,
+  );
+}
+
+// ホームでは、作成中に外側の作成の欄（fieldset）ごと押せなくなる。
+function HomeWhileCreating({ pending }: { pending: boolean }) {
+  return (
+    <RoomStartChoiceProvider>
+      <fieldset disabled={pending}>
+        <RoomRecipePicker
+          name="recipe"
+          customHref="/home/flow"
+          savedFlows={<a href="/home/flow?flow=x">定例の30分</a>}
+        />
+      </fieldset>
+    </RoomStartChoiceProvider>
   );
 }
 
@@ -151,6 +168,27 @@ describe("ルームを作るときの流れ", () => {
     expect(
       screen.getByRole("link", { name: /^自分でカスタム/ }),
     ).toHaveAttribute("href", "/home/flow?base=quick");
+  });
+
+  it("残した流れは、開いたときだけ「自分でカスタム」の下に出す", () => {
+    renderHome();
+    expect(screen.queryByRole("link", { name: "定例の30分" })).toBeNull();
+    fireEvent.click(customize());
+    const custom = screen.getByRole("link", { name: /^自分でカスタム/ });
+    const saved = screen.getByRole("link", { name: "定例の30分" });
+    expect(
+      custom.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("開いたまま作成が始まったら、組み立ての画面へも残した流れへも移れない", () => {
+    const { rerender } = render(<HomeWhileCreating pending={false} />);
+    fireEvent.click(customize());
+    rerender(<HomeWhileCreating pending />);
+    for (const name of [/^自分でカスタム/, "定例の30分"]) {
+      const link = screen.getByRole("link", { name });
+      expect(fireEvent.click(link)).toBe(false);
+    }
   });
 
   it("作成中は流れを変えられず、組み立ての画面へも移れない", () => {

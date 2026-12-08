@@ -3,7 +3,7 @@
 import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -25,6 +25,8 @@ export type RoomRecipePickerProps = {
   disabled?: boolean;
   // 「自分でカスタム」で移る組み立ての画面。画面（app/）が渡す。無ければ入口を出さない。
   customHref?: string;
+  // 本人が名前をつけて残した流れの一覧。画面（app/）が渡す。開いている間だけ出す。
+  savedFlows?: ReactNode;
 };
 
 // ルームを作るときの流れ。初めての人は何も選ばずに主ボタンで作れば、すべてのステップの流れになる。
@@ -34,6 +36,7 @@ export function RoomRecipePicker({
   name,
   disabled,
   customHref,
+  savedFlows,
 }: RoomRecipePickerProps) {
   const t = useTranslations("app.createRoom.recipes");
   const { choice, setChoice } = useRoomStartChoice();
@@ -78,7 +81,21 @@ export function RoomRecipePicker({
         <ChevronRight aria-hidden className={styles.chevron} />
         {t("customize")}
       </button>
-      <div id={panelId} className={styles.panel} hidden={!open}>
+      {/* 開いたまま作成が始まると、外側の作成の欄（fieldset）ごと押せなくなる。リンクは
+          fieldset で止まらないので、押せない間は組み立ての画面・残した流れへ移らない。 */}
+      <div
+        id={panelId}
+        className={styles.panel}
+        hidden={!open}
+        onClickCapture={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("a") &&
+            event.currentTarget.closest("fieldset:disabled")
+          )
+            event.preventDefault();
+        }}
+      >
         {open && (
           <>
             <div className={styles.options}>
@@ -126,11 +143,7 @@ export function RoomRecipePicker({
               <Link
                 href={`${customHref}?base=${choice}`}
                 className={styles.custom}
-                aria-disabled={disabled || undefined}
                 tabIndex={disabled ? -1 : undefined}
-                onClick={(event) => {
-                  if (disabled) event.preventDefault();
-                }}
               >
                 <span className={styles.customText}>
                   <b className={styles.name}>{t("custom.name")}</b>
@@ -141,6 +154,7 @@ export function RoomRecipePicker({
                 <ArrowRight aria-hidden className={styles.customArrow} />
               </Link>
             )}
+            {savedFlows}
             <p className={styles.later}>{t("later")}</p>
           </>
         )}
