@@ -33,6 +33,8 @@ type HomeLayout = {
   create: CardLayout;
   join: CardLayout;
   entry: Bounds;
+  // これからすることとできあがりの例（付箋の絵）。
+  sample: Bounds;
 };
 
 async function capture(
@@ -82,6 +84,11 @@ async function measureHomeLayout(page: Page): Promise<HomeLayout> {
       create: card("home-create-room"),
       join: card("home-join-room"),
       entry: bounds(home.querySelector('a[href="/completed-rooms"]')),
+      sample: bounds(
+        home.querySelector(
+          '[role="img"][aria-label="これからすることとできあがりの例"]',
+        ),
+      ),
     };
   });
 }
@@ -102,20 +109,25 @@ function expectEntryLayout(
     .soft(join.card.y, `${context}: 参加は作成の下段`)
     .toBeGreaterThanOrEqual(create.card.y + create.card.height);
   if (width >= 1024) {
-    // 作成も参加も左に見出し、右に入力を置き、入力の左端を揃える。
+    // 作成は左の列に見出し・入力・主ボタンを縦に積み、右の列に付箋の絵を置く。
+    // 参加は左に見出し、右に入力を置き、付箋の絵の左端と入力の左端を揃える。
     expectClose(
       create.card.width,
       join.card.width,
       `${context}: 作成と参加の幅`,
     );
-    expectClose(
-      create.input.x,
-      join.input.x,
-      `${context}: 作成と参加の入力の左端`,
-    );
     expect
-      .soft(create.input.x, `${context}: 作成の入力は見出しの右`)
-      .toBeGreaterThanOrEqual(create.header.x + create.header.width);
+      .soft(create.input.y, `${context}: 作成の入力は見出しの下`)
+      .toBeGreaterThanOrEqual(create.header.y + create.header.height);
+    expect
+      .soft(layout.sample.x, `${context}: 付箋の絵は作成の入力の右`)
+      .toBeGreaterThanOrEqual(create.form.x + create.form.width);
+    expect
+      .soft(
+        layout.sample.x + layout.sample.width,
+        `${context}: 付箋の絵は作成の欄の中`,
+      )
+      .toBeLessThanOrEqual(create.card.x + create.card.width + 1);
     expect
       .soft(join.button.x, `${context}: 参加操作はコードの右`)
       .toBeGreaterThanOrEqual(join.input.x + join.input.width);
@@ -331,6 +343,21 @@ it.each(filterWidths(390, 640, 1280))(
       }
       await expectNoHorizontalOverflow(page);
       await capture(page, `home-invite-${width}-initial`, initialLayout);
+
+      // 「自分でカスタマイズ」を開いても、プリセットが画面の中に収まり、Tab で届く。
+      const customize = page.getByRole("button", {
+        name: "自分でカスタマイズ",
+      });
+      await customize.click();
+      const presets = page.getByRole("radio");
+      expect(await presets.count()).toBe(3);
+      for (const preset of await presets.all()) {
+        await expectReachable(page, preset.locator("xpath=ancestor::label[1]"));
+      }
+      await expectNoHorizontalOverflow(page);
+      await capture(page, `home-invite-${width}-customize`);
+      await customize.click();
+      expect(await presets.count()).toBe(0);
 
       await code.focus();
       await page.keyboard.press("Tab");

@@ -57,7 +57,6 @@
     "previousRoom": "前のルーム"
   },
   "createRoom": {
-    "title": "ルームを作成",
     "label": "テーマ（任意）",
     "tooLong": "テーマは{max}文字以内で入力してください。",
     "placeholder": "例：僕たちのアプリにAI機能を組み込むには",
@@ -66,52 +65,65 @@
     "submit": "新しいルームを作成",
     "recipes": {
       "legend": "流れ",
-      "time": "時間",
-      "scene": "場面",
       "minutes": "{minutes}分",
-      "recommended": "おすすめ",
       "phases": {
         "1": "課題",
         "2": "問い",
         "3": "アイデア"
       },
       "names": {
-        "thorough": "じっくり",
-        "balanced": "ほどよく",
-        "quick": "さっと",
-        "express": "ちょこっと"
+        "thorough": "課題からアイデアまで",
+        "balanced": "全ステップを短めに",
+        "quick": "投票だけで決める",
+        "express": "書いて決めるだけ"
       },
       "descriptions": {
-        "thorough": "すべてのステップ",
-        "balanced": "すべてのステップを短めに",
-        "quick": "整理と 2軸評価を省く",
+        "thorough": "困りごとを決め、問いにして、アイデアを選ぶ",
+        "balanced": "すべてのステップを、短めの時間で",
+        "quick": "整理と 2軸評価を省き、3 つとも投票で決める",
         "express": "個人・共有・決定だけ"
       },
-      "scenes": {
-        "hackathon": "ハッカソン",
-        "class": "授業",
-        "retro": "会議のふりかえり",
-        "planning": "新しい企画",
-        "festival": "文化祭"
-      },
       "sample": {
-        "aria": "できあがりの例",
+        "aria": "これからすることとできあがりの例",
         "problem": "準備が直前に集中する",
         "question": "どうすれば準備を前倒しできる？",
         "idea": "係ごとに週1の15分会",
-        "decided": "決定"
+        "decided": "決定",
+        "tags": {
+          "problem": "決まった課題",
+          "question": "決まった問い",
+          "idea": "選ばれたアイデア"
+        },
+        "how": {
+          "write": "みんなで書いて",
+          "group": "整理して",
+          "map": "2軸で比べて",
+          "vote": "投票して決める",
+          "decide": "決める",
+          "separator": "、"
+        },
+        "free": {
+          "1": "朝の準備が慌ただしい",
+          "2": "係を前倒しで決める？",
+          "3": "チェック表を貼る",
+          "how": "流れを決めず、付箋とペンで自由に広げる"
+        }
       },
       "later": "ステップと時間は、開始待ちで 1 つずつ変えられます。",
-      "change": "流れを変える（いま：{name} {minutes}）",
-      "dialogTitle": "流れを選ぶ",
-      "done": "この流れにする",
       "freeBoard": {
         "name": "フリーボード",
         "description": "流れを決めず、付箋とペンで自由に広げる"
       },
-      "changeFree": "流れを変える（いま：{name}）",
-      "doneFree": "フリーボードにする"
-    }
+      "customize": "自分でカスタマイズ",
+      "current": "「{name}」で作ります",
+      "reset": "戻す",
+      "resetAria": "「{name}」に戻す",
+      "sameAsMain": "ルームを作ると同じ"
+    },
+    "titleLead": "困りごとから、",
+    "titleGap": "",
+    "titleRest": "使われるアイデアまで。",
+    "lead": "アイデア出しに困ったら、ここから。"
   },
   "joinRoom": {
     "title": "ルームに参加",

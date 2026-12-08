@@ -37,7 +37,7 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
 });
 
 describe("流れの見本を選んで作る", () => {
-  it("見本の欄がなければ、おすすめのじっくりで作る", () => {
+  it("見本の欄がなければ、おすすめの課題からアイデアまでで作る", () => {
     const onSubmit = vi.fn();
     render(<CreateRoomSectionView onSubmit={onSubmit} />);
     fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
@@ -51,7 +51,7 @@ describe("流れの見本を選んで作る", () => {
         type="radio"
         name="recipe"
         value="quick"
-        aria-label="さっと"
+        aria-label="投票だけで決める"
         defaultChecked
       />
     );
@@ -67,7 +67,9 @@ describe("流れの見本を選んで作る", () => {
         recipePicker={picker}
       />,
     );
-    expect(screen.getByRole("radio", { name: "さっと" })).toBeDisabled();
+    expect(
+      screen.getByRole("radio", { name: "投票だけで決める" }),
+    ).toBeDisabled();
   });
 
   it("フリーボードを選ぶと、流れの見本ではなくフリーボードで作る", () => {

@@ -14,8 +14,8 @@ const meta = {
     onSubmit: fn(),
   },
   decorators: [
-    (Story) => (
-      <div style={{ width: 320 }}>
+    (Story, context) => (
+      <div style={{ width: context.parameters.width ?? 320 }}>
         <Story />
       </div>
     ),
@@ -26,6 +26,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+// ホームと同じく、主ボタンの下に流れの入口、右に付箋の絵を差し込んだ形。
+// 中身は room feature の部品なので、ここでは同じ大きさの置き場だけを見せる（本物は Home/HomeView）。
+const pickerSlot = (
+  <button type="button" style={{ minHeight: 44, fontSize: 14 }}>
+    自分でカスタマイズ
+  </button>
+);
+const sampleSlot = (
+  <div
+    style={{
+      minHeight: 240,
+      borderRadius: 12,
+      border: "1px solid var(--ib-color-line)",
+      background: "var(--ib-color-canvas)",
+    }}
+  />
+);
+
+export const WithSlots: Story = {
+  args: { recipePicker: pickerSlot, sample: sampleSlot },
+  parameters: { width: 960 },
+};
+
+export const WithSlotsNarrow: Story = {
+  args: { recipePicker: pickerSlot, sample: sampleSlot },
+  parameters: { width: 358 },
+};
 
 export const Pending: Story = {
   args: {

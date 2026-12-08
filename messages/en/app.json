@@ -57,7 +57,6 @@
     "previousRoom": "Previous room"
   },
   "createRoom": {
-    "title": "Create a room",
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
     "placeholder": "e.g. How could we build AI features into our app?",
@@ -66,52 +65,65 @@
     "submit": "Create a new room",
     "recipes": {
       "legend": "Flow",
-      "time": "Time",
-      "scene": "Scene",
       "minutes": "{minutes} min",
-      "recommended": "Recommended",
       "phases": {
         "1": "Problem",
         "2": "Question",
         "3": "Idea"
       },
       "names": {
-        "thorough": "In depth",
-        "balanced": "Balanced",
-        "quick": "Quick",
-        "express": "Express"
+        "thorough": "Problem to idea",
+        "balanced": "Every step, shorter",
+        "quick": "Decide by voting",
+        "express": "Write and decide"
       },
       "descriptions": {
-        "thorough": "Every step",
-        "balanced": "Every step, a little shorter",
-        "quick": "Skips grouping and the 2-axis map",
+        "thorough": "Pick a problem, turn it into a question, choose an idea",
+        "balanced": "Every step, with shorter times",
+        "quick": "Skips grouping and the 2-axis map; vote to decide all three",
         "express": "Just write, share and decide"
       },
-      "scenes": {
-        "hackathon": "Hackathon",
-        "class": "Class",
-        "retro": "Meeting retro",
-        "planning": "New project",
-        "festival": "School festival"
-      },
       "sample": {
-        "aria": "Example outcome",
+        "aria": "What you will do and an example outcome",
         "problem": "Prep piles up at the last minute",
         "question": "How might we start preparing earlier?",
         "idea": "A 15-minute weekly check-in per team",
-        "decided": "Decided"
+        "decided": "Decided",
+        "tags": {
+          "problem": "Chosen problem",
+          "question": "Chosen question",
+          "idea": "Chosen idea"
+        },
+        "how": {
+          "write": "Everyone writes",
+          "group": "groups",
+          "map": "compares on 2 axes",
+          "vote": "votes to decide",
+          "decide": "decides",
+          "separator": ", "
+        },
+        "free": {
+          "1": "Mornings are rushed",
+          "2": "Assign roles earlier?",
+          "3": "Post a checklist",
+          "how": "No set flow. Spread out with notes and a pen"
+        }
       },
       "later": "You can change each step and its time while waiting to start.",
-      "change": "Change the flow (now: {name}, {minutes})",
-      "dialogTitle": "Choose a flow",
-      "done": "Use this flow",
       "freeBoard": {
         "name": "Free board",
         "description": "No set flow. Spread out with notes and a pen"
       },
-      "changeFree": "Change the flow (now: {name})",
-      "doneFree": "Use the free board"
-    }
+      "customize": "Customize",
+      "current": "Creating with “{name}”",
+      "reset": "Reset",
+      "resetAria": "Reset to “{name}”",
+      "sameAsMain": "Same as Create"
+    },
+    "titleLead": "From a real problem",
+    "titleGap": " ",
+    "titleRest": "to ideas people use.",
+    "lead": "Stuck for ideas? Start here."
   },
   "joinRoom": {
     "title": "Join a room",

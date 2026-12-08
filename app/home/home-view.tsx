@@ -8,7 +8,11 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type AccountLinkResult, AccountLinkSection } from "@/features/auth";
-import { RoomRecipePicker } from "@/features/room";
+import {
+  RoomRecipePicker,
+  RoomStartChoiceProvider,
+  RoomStartSample,
+} from "@/features/room";
 import {
   CreateRoomSection,
   JoinRoomSection,
@@ -45,10 +49,14 @@ export function HomeView({
         ) : (
           <ReturnRoomSection currentUserId={currentUserId} />
         )}
-        <CreateRoomSection
-          currentUserId={currentUserId}
-          recipePicker={<RoomRecipePicker name="recipe" />}
-        />
+        {/* 選ぶ所と右の付箋の絵が、同じ選んだ流れを見る。 */}
+        <RoomStartChoiceProvider>
+          <CreateRoomSection
+            currentUserId={currentUserId}
+            recipePicker={<RoomRecipePicker name="recipe" />}
+            sample={<RoomStartSample />}
+          />
+        </RoomStartChoiceProvider>
         <JoinRoomSection />
         <nav aria-label={t("historyAria")} className={styles.history}>
           <Link
