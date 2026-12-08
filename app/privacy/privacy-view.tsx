@@ -15,6 +15,8 @@ export type PrivacyViewProps = {
   operatorOutcomeAccess?: boolean;
   // false は AI_FEATURES=disabled の専用環境。AI のボタンを出さない。
   aiFeatures?: boolean;
+  // false は VOICE_INPUT=disabled の専用環境。マイクのボタンを出さない。
+  voiceInput?: boolean;
   // 専用環境の OUTCOME_RETENTION_DAYS。0 は会の直後に見る分（24 時間）だけ残す。
   outcomeRetentionDays?: OutcomeRetentionDays;
   // 専用環境では導入企業の運営者名と窓口に差し替える（OPERATOR_NAME など）。
@@ -24,6 +26,7 @@ export type PrivacyViewProps = {
 export function PrivacyView({
   operatorOutcomeAccess = true,
   aiFeatures = true,
+  voiceInput = true,
   outcomeRetentionDays = DEFAULT_OUTCOME_RETENTION_DAYS,
   operator = SITE_OPERATOR,
 }: PrivacyViewProps) {
@@ -184,6 +187,15 @@ export function PrivacyView({
             </p>
           </section>
         )}
+        {voiceInput ? (
+          <section className="space-y-2">
+            <h2 className="font-semibold">声で書くとき</h2>
+            <p className="leading-relaxed">
+              マイ付箋の入力欄のマイクを押している間だけ、マイクを使います。声はブラウザが端末の中で文字にし、音声をIdea
+              Boostや外部のサービスへ送らず、保存もしません。文字になった文は入力欄に入るだけで、付箋にするまでほかの人には見えません。端末の中で文字にできるブラウザ（パソコンのChrome）でだけマイクを出します。初めて使うときは、文字にするための日本語のデータをブラウザが取得します。
+            </p>
+          </section>
+        ) : null}
         <section className="space-y-2">
           <h2 className="font-semibold">成果を外部のAIで続けるとき</h2>
           <p className="leading-relaxed">

@@ -10,6 +10,7 @@ import { isLobby } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
 import { getLoginPath, signOut, startGoogleAccountLink } from "@/features/auth";
 import { buildInviteUrl } from "@/features/invite";
+import { VoiceInputSettingProvider } from "@/features/notes";
 import {
   getRoomPageMetadata,
   OUTCOME_STEP_PARAM,
@@ -149,30 +150,33 @@ export default async function RoomPage({
   // key={roomId} で、クライアント遷移（/rooms/A → /rooms/B）時に RoomBoard を
   // 強制的に再マウントする。これがないと notes state（や draggingNoteId）が
   // 旧ルームの値を保持し、新ルームの snapshot が届くまで旧データが表示される。
+  const settings = getDeploymentSettings();
   const content = (
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {follow && <VerificationFollower roomId={id} />}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <RoomBoard
-          key={parsed.data.roomId}
-          roomId={parsed.data.roomId}
-          inviteCode={parsed.data.inviteCode}
-          inviteUrl={inviteUrl}
-          currentUserId={user.sub}
-          initialMembers={initialMembers}
-          initialPhase={parsed.data.phase}
-          sessionKind={user.kind}
-          signOutAction={signOut}
-          prdSignIn={
-            user.kind === "guest"
-              ? startGoogleAccountLink.bind(
-                  null,
-                  `/completed-rooms/${parsed.data.roomId}?${OUTCOME_STEP_PARAM}=prd`,
-                )
-              : undefined
-          }
-          aiFeatures={getDeploymentSettings().aiFeatures}
-        />
+        <VoiceInputSettingProvider enabled={settings.voiceInput}>
+          <RoomBoard
+            key={parsed.data.roomId}
+            roomId={parsed.data.roomId}
+            inviteCode={parsed.data.inviteCode}
+            inviteUrl={inviteUrl}
+            currentUserId={user.sub}
+            initialMembers={initialMembers}
+            initialPhase={parsed.data.phase}
+            sessionKind={user.kind}
+            signOutAction={signOut}
+            prdSignIn={
+              user.kind === "guest"
+                ? startGoogleAccountLink.bind(
+                    null,
+                    `/completed-rooms/${parsed.data.roomId}?${OUTCOME_STEP_PARAM}=prd`,
+                  )
+                : undefined
+            }
+            aiFeatures={settings.aiFeatures}
+          />
+        </VoiceInputSettingProvider>
       </div>
     </main>
   );

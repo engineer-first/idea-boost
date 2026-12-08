@@ -1,0 +1,179 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type FakeSpeechRecognition,
+  installFakeSpeechRecognition,
+} from "./fake-speech-recognition.fixture";
+import { useVoiceInput, VOICE_INPUT_MAX_MS } from "./use-voice-input";
+
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
+describe("useVoiceInput", () => {
+  let restore: (() => void) | undefined;
+
+  beforeEach(() => {
+    captureAnalyticsEvent.mockClear();
+  });
+
+  afterEach(() => {
+    restore?.();
+    restore = undefined;
+    vi.useRealTimers();
+  });
+
+  it("ブラウザに音声認識が無ければ、使えない状態のままにする", async () => {
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("unsupported"));
+  });
+
+  it("端末内で日本語を認識できないブラウザ（unavailable）では使えない状態にする", async () => {
+    restore = installFakeSpeechRecognition({
+      availability: "unavailable",
+    }).restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("unsupported"));
+  });
+
+  it("設定で切った環境では、ブラウザに問い合わせず使えない状態にする", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: false, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("unsupported"));
+    expect(fake.availableCalls).toEqual([]);
+  });
+
+  it("押すと端末内だけで日本語を聞き、確定した文を渡す。もう一度押すと止める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const onText = vi.fn();
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    expect(fake.availableCalls).toEqual([
+      { langs: ["ja-JP"], processLocally: true },
+    ]);
+
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    expect(recognition.lang).toBe("ja-JP");
+    expect(recognition.processLocally).toBe(true);
+    expect(recognition.started).toBe(true);
+    act(() => recognition.emitStart());
+    expect(result.current.status).toBe("listening");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "voice_input_started",
+      {},
+    );
+
+    act(() => recognition.emitResult("忘れ物を知らせるアプリ", false));
+    expect(onText).not.toHaveBeenCalled();
+    act(() => recognition.emitResult("忘れ物を知らせるアプリ", true));
+    expect(onText).toHaveBeenCalledWith("忘れ物を知らせるアプリ");
+
+    await act(() => result.current.toggle());
+    expect(recognition.stopped).toBe(true);
+    act(() => recognition.emitEnd());
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("日本語の認識データが端末に無ければ、押したときだけ取得してから聞き始める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    expect(fake.installCalls).toEqual([]);
+
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    expect(result.current.status).toBe("preparing");
+    expect(fake.installCalls).toEqual([
+      { langs: ["ja-JP"], processLocally: true },
+    ]);
+    expect(fake.last()).toBeUndefined();
+
+    await act(async () => {
+      fake.finishInstall(true);
+      await pressed;
+    });
+    expect(fake.last()?.started).toBe(true);
+  });
+
+  it("認識データを取得できなければ、聞き始めずに失敗を知らせる", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    let pressed: Promise<void> | undefined;
+    act(() => {
+      pressed = result.current.toggle();
+    });
+    await act(async () => {
+      fake.finishInstall(false);
+      await pressed;
+    });
+    expect(fake.last()).toBeUndefined();
+    expect(result.current.status).toBe("idle");
+    expect(result.current.error).toBe("failed");
+  });
+
+  it("マイクを拒否されたら止めて、拒否されたことを知らせる", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => {
+      recognition.emitError("not-allowed");
+      recognition.emitEnd();
+    });
+    expect(result.current.status).toBe("idle");
+    expect(result.current.error).toBe("denied");
+  });
+
+  it("聞き始めてから上限の時間が過ぎたら、押さなくても止める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    vi.useFakeTimers();
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => recognition.emitStart());
+    act(() => vi.advanceTimersByTime(VOICE_INPUT_MAX_MS - 1));
+    expect(recognition.stopped).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
+    expect(recognition.stopped).toBe(true);
+  });
+
+  it("画面から外れたら聞くのをやめる", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result, unmount } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    unmount();
+    expect(recognition.aborted).toBe(true);
+  });
+});

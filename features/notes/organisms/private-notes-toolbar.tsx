@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -28,10 +30,26 @@ import {
 } from "@/contracts/board";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import type { Note } from "../logic/notes-reducer";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
+import { useVoiceInputSetting } from "../molecules/voice-input-setting";
+
+// マイクは押す人のブラウザでだけ使うので、初回表示の JS に含めず後から読み込む。
+const VoiceInputControl = lazy(() =>
+  import("../molecules/voice-input-control").then((module) => ({
+    default: module.VoiceInputControl,
+  })),
+);
+
+// 端末内の音声認識（Web Speech API の available / install）を持つブラウザか。持たなければ読み込まない。
+function hasLocalSpeechRecognition(): boolean {
+  const recognition = (window as unknown as Record<string, unknown>)
+    .SpeechRecognition as { available?: unknown } | undefined;
+  return typeof recognition?.available === "function";
+}
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -360,6 +378,21 @@ export function PrivateNotesToolbar({
     slideIn: boolean;
   } | null>(null);
   const [composerValue, setComposerValue] = useState("");
+  // 入力欄の文に声で書いた分が入っているか。付箋にしたときに数えるだけで、本文は送らない。
+  const composerHasVoiceRef = useRef(false);
+  const voiceInputSetting = useVoiceInputSetting();
+  const [voiceInputSupported, setVoiceInputSupported] = useState(false);
+  useEffect(() => {
+    if (voiceInputSetting) setVoiceInputSupported(hasLocalSpeechRecognition());
+  }, [voiceInputSetting]);
+  const hasVoiceInput = voiceInputSetting && voiceInputSupported;
+  const handleVoiceText = useCallback((text: string) => {
+    // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
+    composerHasVoiceRef.current = true;
+    setComposerValue((value) =>
+      `${value}${text}`.slice(0, NOTE_CONTENT_MAX_LENGTH),
+    );
+  }, []);
   const composerHelpId = useId();
   const noteListId = useId();
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -481,6 +514,10 @@ export function PrivateNotesToolbar({
         return;
       const operationId = onAdd(composerValue);
       if (!operationId) return;
+      if (composerHasVoiceRef.current) {
+        composerHasVoiceRef.current = false;
+        void captureAnalyticsEvent("voice_input_note_added", {});
+      }
       pendingComposerCreationRef.current = {
         operationId,
         content: composerValue,
@@ -892,6 +929,7 @@ export function PrivateNotesToolbar({
           : "min-h-14 max-h-32",
         workspaceCollapsible && !isWritingCollapsed && "col-span-2 row-start-2",
         isWorkspace && !workspaceCollapsible && workspaceComposer,
+        hasVoiceInput && "grid-cols-[minmax(0,1fr)_auto]",
       )}
     >
       <div
@@ -910,7 +948,9 @@ export function PrivateNotesToolbar({
         disabled={disabled || editingDisabled}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         onChange={(event) => {
-          setComposerValue(event.currentTarget.value);
+          const value = event.currentTarget.value;
+          if (value === "") composerHasVoiceRef.current = false;
+          setComposerValue(value);
         }}
         onCompositionStart={() => {
           composerComposingRef.current = true;
@@ -928,6 +968,20 @@ export function PrivateNotesToolbar({
           isWritingCollapsed && "px-3 py-2",
         )}
       />
+      {hasVoiceInput ? (
+        <Suspense fallback={null}>
+          <VoiceInputControl
+            onText={handleVoiceText}
+            // 押した後も入力欄で直せるよう、書く場所へ戻す。
+            onPressed={() => composerRef.current?.focus()}
+            disabled={disabled || editingDisabled}
+            className={cn(
+              "col-start-2 row-start-1 pe-1.5",
+              isWritingCollapsed ? "self-center" : "self-end pb-1.5",
+            )}
+          />
+        </Suspense>
+      ) : null}
     </div>
   ) : null;
 

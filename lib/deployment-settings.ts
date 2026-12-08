@@ -9,6 +9,7 @@ export function getDeploymentSettings(): DeploymentSettings {
   return readDeploymentSettings({
     OPERATOR_OUTCOME_ACCESS: process.env.OPERATOR_OUTCOME_ACCESS,
     AI_FEATURES: process.env.AI_FEATURES,
+    VOICE_INPUT: process.env.VOICE_INPUT,
     ALLOWED_EMAIL_DOMAINS: process.env.ALLOWED_EMAIL_DOMAINS,
   });
 }

@@ -9,8 +9,18 @@ describe("readDeploymentSettings", () => {
     expect(readDeploymentSettings({})).toEqual({
       operatorOutcomeAccess: true,
       aiFeatures: true,
+      voiceInput: true,
       allowedEmailDomains: null,
     });
+  });
+
+  it("VOICE_INPUT が enabled 以外なら、マイク入力のボタンを出さない設定にする", () => {
+    expect(readDeploymentSettings({ VOICE_INPUT: "disabled" }).voiceInput).toBe(
+      false,
+    );
+    expect(readDeploymentSettings({ VOICE_INPUT: "enabled" }).voiceInput).toBe(
+      true,
+    );
   });
 
   it("enabled 以外の値は、運営の閲覧と AI を止める側に倒す", () => {
