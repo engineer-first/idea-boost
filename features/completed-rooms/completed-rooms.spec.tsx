@@ -77,7 +77,7 @@ describe("本人の完了ルーム", () => {
     await act(async () =>
       resolveIndexed(Response.json({ rooms: [detail], nextCursor: null })),
     );
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     expect(
       screen.queryByText("過去の成果はまだありません。"),
     ).not.toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("本人の完了ルーム", () => {
       ),
     ).toBeVisible();
     fireEvent.click(more);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     expect(fetcher.mock.calls[1][0]).toBe(
       "/api/completed-rooms?cursor=remaining",
     );
@@ -142,7 +142,7 @@ describe("本人の完了ルーム", () => {
       );
     vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRooms />);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "次のルームを表示" }));
     await screen.findByText("次の成果");
     expect(screen.getAllByRole("link", { name: "成果を見る" })).toHaveLength(2);
@@ -167,7 +167,7 @@ describe("本人の完了ルーム", () => {
         .mockResolvedValueOnce(Response.json({}, { status }));
       vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
       render(<CompletedRooms />);
-      await screen.findByText("採用の全文");
+      await screen.findAllByText("採用の全文");
       fireEvent.click(screen.getByRole("button", { name: "最新の一覧を取得" }));
       await screen.findByRole("alert");
       expect(screen.queryByText("採用の全文")).not.toBeInTheDocument();
@@ -225,7 +225,7 @@ describe("本人の完了ルーム", () => {
       screen.queryByText("過去の成果はまだありません。"),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "再取得" }));
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "次のルームを表示" }));
     await screen.findByText("次の成果");
     expect(screen.getAllByRole("link", { name: "成果を見る" })).toHaveLength(2);
@@ -247,7 +247,7 @@ describe("本人の完了ルーム", () => {
       );
     vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
@@ -285,7 +285,7 @@ describe("本人の完了ルーム", () => {
       );
     vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
     await screen.findByText(/まだ表示できません/);
     fireEvent.click(screen.getByRole("button", { name: "場面を再取得" }));
@@ -331,7 +331,7 @@ it("反映待ちから同じ場面を再取得して正常な0枚を表示する
     );
   vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
-  await screen.findByText("採用の全文");
+  await screen.findAllByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
   await screen.findByText(/まだ表示できません/);
   fireEvent.click(screen.getByRole("button", { name: "場面を再取得" }));
@@ -355,7 +355,7 @@ it("場面の通信エラーを記録欠落と断定せず、再取得できる"
     );
   vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
-  await screen.findByText("採用の全文");
+  await screen.findAllByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
   await screen.findByRole("alert");
   expect(screen.queryByText(/記録機能の導入前/)).not.toBeInTheDocument();
@@ -374,7 +374,7 @@ describe("read-only成果から感想へ", () => {
       withFollowThroughFetch(vi.fn().mockResolvedValue(Response.json(detail))),
     );
     render(<CompletedRoomDetail roomId={roomId} />);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     const entry = screen.getByRole("button", { name: "フィードバック" });
     entry.focus();
     fireEvent.click(entry);
@@ -396,7 +396,7 @@ describe("read-only成果から感想へ", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "受領画面を閉じる" }));
     expect(entry).toHaveFocus();
-    expect(screen.getByText("採用の全文")).toBeVisible();
+    expect(screen.getAllByText("採用の全文")[0]).toBeVisible();
   });
 
   it("退出後404ではpendingを解除し入力を保持、受付を偽らず成果の出力を保つ", async () => {
@@ -419,7 +419,7 @@ describe("read-only成果から感想へ", () => {
     const copy = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
     render(<CompletedRoomDetail roomId={roomId} />);
-    await screen.findByText("採用の全文");
+    await screen.findAllByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "フィードバック" }));
     fireEvent.click(screen.getByRole("radio", { name: "よかった" }));
     fireEvent.change(screen.getByRole("textbox", { name: "文章（任意）" }), {

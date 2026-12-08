@@ -497,7 +497,7 @@ function follows(before: HTMLElement, after: HTMLElement) {
 
 it("上から アイデア → モックアップ → AI と PRD → 文書 の 4 段に並べ、道しるべも同じ順にする", () => {
   renderWithSections();
-  const idea = screen.getByText("案");
+  const [idea] = screen.getAllByText("案");
   const mockup = screen.getByLabelText("モックアップの区画");
   const canvas = screen.getByLabelText("キャンバスの区画");
   const prd = screen.getByLabelText("PRD の区画");

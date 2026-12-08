@@ -15,6 +15,7 @@ import {
   type RoomRecipeId,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
+import { AiNoTrainingNote } from "./ai-no-training-note";
 import { FlowStepTrack } from "./flow-step-track";
 import styles from "./recipe-consult-panel.module.css";
 
@@ -108,6 +109,7 @@ export function RecipeConsultPanel({
           </Button>
         </form>
       )}
+      {state.remaining > 0 && <AiNoTrainingNote />}
       {(pending || failed) && (
         <p role="status" className={styles.status}>
           {pending ? t("pending") : t("failed")}

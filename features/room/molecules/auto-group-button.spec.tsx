@@ -50,4 +50,16 @@ describe("AutoGroupButton", () => {
       screen.getByRole("button", { name: "AI でグループ分け" }),
     ).toHaveAccessibleDescription(/もう一度試します/);
   });
+
+  it("AI を使う環境では、入力が AI の学習に使われないことを添え、AI を使わない環境では添えない", () => {
+    const { unmount } = render(<AutoGroupButton {...base} />);
+    expect(screen.getByText("AI の学習に使われません")).toBeInTheDocument();
+    unmount();
+    render(
+      <AutoGroupButton {...base} status="unavailable" reason="disabled" />,
+    );
+    expect(
+      screen.queryByText("AI の学習に使われません"),
+    ).not.toBeInTheDocument();
+  });
 });
