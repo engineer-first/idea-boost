@@ -32,6 +32,21 @@ function renderHome(
   );
 }
 
+// ホームでは、作成中に外側の作成の欄（fieldset）ごと押せなくなる。
+function HomeWhileCreating({ pending }: { pending: boolean }) {
+  return (
+    <RoomStartChoiceProvider>
+      <fieldset disabled={pending}>
+        <RoomRecipePicker
+          name="recipe"
+          customHref="/home/flow"
+          savedFlows={<a href="/home/flow?flow=x">定例の30分</a>}
+        />
+      </fieldset>
+    </RoomStartChoiceProvider>
+  );
+}
+
 const customize = () =>
   screen.getByRole("button", { name: "自分でカスタマイズ" });
 const submit = () =>
@@ -167,23 +182,9 @@ describe("ルームを作るときの流れ", () => {
   });
 
   it("開いたまま作成が始まったら、組み立ての画面へも残した流れへも移れない", () => {
-    // ホームでは、作成中に外側の作成の欄（fieldset）ごと押せなくなる。
-    function Home({ pending }: { pending: boolean }) {
-      return (
-        <RoomStartChoiceProvider>
-          <fieldset disabled={pending}>
-            <RoomRecipePicker
-              name="recipe"
-              customHref="/home/flow"
-              savedFlows={<a href="/home/flow?flow=x">定例の30分</a>}
-            />
-          </fieldset>
-        </RoomStartChoiceProvider>
-      );
-    }
-    const { rerender } = render(<Home pending={false} />);
+    const { rerender } = render(<HomeWhileCreating pending={false} />);
     fireEvent.click(customize());
-    rerender(<Home pending />);
+    rerender(<HomeWhileCreating pending />);
     for (const name of [/^自分でカスタム/, "定例の30分"]) {
       const link = screen.getByRole("link", { name });
       expect(fireEvent.click(link)).toBe(false);
