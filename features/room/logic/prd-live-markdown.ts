@@ -130,7 +130,10 @@ export const prdSlashField = StateField.define<PrdSlashState | null>({
       !armed
     ) {
       // 「・」だけを確定したら一覧を開く。「・学生」のように続けて確定したら文として残す。
+      // 変換中にほかの人が前へ文を入れたら、打った時と同じ決め方で見直す。
       if (query !== "") return null;
+      const before = from > 0 ? doc.sliceString(from - 1, from) : "";
+      if (!opensAt(next.trigger, before)) return null;
       armed = true;
     }
     if (
@@ -579,11 +582,22 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
 
   // 変換を確定したら、「・」の一覧を開くか閉じるかを決め、確定した記号（＃　など）を直す。
   // CodeMirror が確定した文を読み込むのを待ってから見る。
+  // 変換を始めた時のカーソルの行。変換で行が変わらなければ、確定しても直さない。
+  const lineAtStart = new WeakMap<EditorView, string>();
+  const cursorLine = (view: EditorView) =>
+    view.state.doc.lineAt(view.state.selection.main.head).text;
   const onCompositionEnd = EditorView.domEventHandlers({
+    compositionstart(_event, view) {
+      lineAtStart.set(view, cursorLine(view));
+      return false;
+    },
     compositionend(_event, view) {
       setTimeout(() => {
         if (view.composing || !view.dom.isConnected) return;
         view.dispatch({ effects: compositionCommitted.of(null) });
+        const before = lineAtStart.get(view);
+        lineAtStart.delete(view);
+        if (before !== undefined && before === cursorLine(view)) return;
         rewriteAtCursor(view);
       }, 60);
       return false;

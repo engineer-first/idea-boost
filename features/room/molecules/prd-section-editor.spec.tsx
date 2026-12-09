@@ -288,6 +288,29 @@ describe("日本語入力のままの「/」", () => {
     expect(text.toString()).toBe("・学生");
   });
 
+  it("変換中に、ほかの人が「・」の前へ文を入れたら、確定しても一覧は開かない", async () => {
+    const { text, view } = setup("", source);
+    compose(view, 0, ["・"]);
+    remoteEdit(text, (remote) => remote.insert(0, "学生"));
+    await commit(view);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(text.toString()).toBe("学生・");
+  });
+
+  it.each([
+    ["打って消した", ["あ", ""]],
+    ["何も打たなかった", []],
+  ])(
+    "変換で文が変わらなければ（%s）、確定しても区切り線の行を組み替えない",
+    async (_label, steps) => {
+      const { text, view } = setup("文\n---");
+      moveTo(view, 5);
+      compose(view, 5, steps);
+      await commit(view);
+      expect(text.toString()).toBe("文\n---");
+    },
+  );
+
   it("文の途中の「・」では開かない", () => {
     const { view } = setup("学生", source);
     moveTo(view, 2);
