@@ -37,13 +37,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 主ボタンだけで作るときの絵。課題 → 問い → アイデアと、それぞれでやること。
+// 主ボタンだけで作るときの絵。課題からアイデアまでの盤面を、ステップの順に 1 周送って最後の決定で止まる。
 export const Default: Story = {};
 
-// 投票だけで決める：整理と 2軸評価の言葉が消える。
+// 投票だけで決める：グループ化と 2軸評価の盤面を通らない。
 export const VoteOnly: Story = { parameters: { choice: "quick" } };
 
-// アイデアだけ出す：テーマの下に選ばれたアイデアだけを置く。
+// アイデアだけ出す：アイデアのフェーズの盤面だけを送る。
 export const IdeasOnly: Story = { parameters: { choice: "ideas-only" } };
 
 // フリーボード：決まった形がないので付箋を散らす。

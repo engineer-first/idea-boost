@@ -1,6 +1,8 @@
 /* 盤面の見本の絵。本物の盤面と同じ淡い地に、縮めた付箋を並べる。 */
+/* 高さは盤面と同じ縦横比で CSS が決める。幅を測る前に描いても高さが変わらない。 */
 .frame {
   position: relative;
+  aspect-ratio: 720 / 440;
   overflow: hidden;
   border: 1px solid var(--ib-color-line);
   border-radius: var(--ib-rounded-lg);

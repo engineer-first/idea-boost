@@ -22,7 +22,7 @@ function Choose({
 }
 
 function renderSample(choice: RoomStartChoice = "thorough") {
-  render(
+  return render(
     <RoomStartChoiceProvider>
       <Choose choice={choice}>
         <RoomStartSample />
@@ -79,7 +79,7 @@ it("動きを減らす設定では送らず、最初のフェーズの決定の�
   expect(scene()).toBe("1-5");
 });
 
-it("マインドマップとフリーボードは、それぞれの形の盤面を見せる", () => {
+it("マインドマップは、テーマから枝を伸ばした盤面を見せる", () => {
   renderSample("mind-map");
   expect(picture()).toHaveAttribute("data-shape", "mindmap");
   expect(picture()).toHaveTextContent("新しい機能");
@@ -89,4 +89,45 @@ it("フリーボードは流れを決めずに付箋を散らす", () => {
   renderSample("free-board");
   expect(picture()).toHaveAttribute("data-shape", "free");
   expect(picture()).toHaveTextContent("チェック表を貼る");
+});
+
+it("最後のステップまで 1 周送ったら、最後の決定の盤面で止まる", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  reduceMotion(false);
+  renderSample("quick");
+  const steps = picture().getAttribute("data-steps")?.split(" ") ?? [];
+  for (let step = 1; step < steps.length + 3; step += 1)
+    act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(scene()).toBe(steps.at(-1));
+  expect(scene()).toBe("3-5");
+});
+
+it("プリセットを変えてすぐ戻しても、最初のステップから見せる", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  reduceMotion(false);
+  const view = renderSample("thorough");
+  for (let step = 0; step < 3; step += 1)
+    act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(scene()).toBe("1-4");
+  view.rerender(
+    <RoomStartChoiceProvider>
+      <Choose choice="quick">
+        <RoomStartSample />
+      </Choose>
+    </RoomStartChoiceProvider>,
+  );
+  view.rerender(
+    <RoomStartChoiceProvider>
+      <Choose choice="thorough">
+        <RoomStartSample />
+      </Choose>
+    </RoomStartChoiceProvider>,
+  );
+  expect(scene()).toBe("1-1");
 });

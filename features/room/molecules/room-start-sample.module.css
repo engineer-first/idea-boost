@@ -7,6 +7,10 @@
 .caption {
   margin: 0;
   color: var(--ib-color-muted);
+  overflow: hidden;
   font-size: 12px;
   line-height: 1.5;
+  /* 場面ごとに長さが変わっても 1 行に収め、下の欄を上下に動かさない。 */
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

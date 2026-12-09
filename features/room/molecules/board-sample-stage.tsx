@@ -68,16 +68,16 @@ const NOTE_COUNT = SHARED.length;
 
 // フリーボード：流れを決めず、色の違う付箋を散らす。
 const FREE_NOTES = [
-  { key: "1", color: "yellow", x: 64, y: 72 },
-  { key: "2", color: "pink", x: 336, y: 48 },
-  { key: "3", color: "cyan", x: 208, y: 260 },
+  { key: "1", color: "yellow", x: 72, y: 64 },
+  { key: "2", color: "pink", x: 472, y: 40 },
+  { key: "3", color: "cyan", x: 280, y: 264 },
 ] as const;
 // マインドマップ：真ん中のテーマから右へ 3 本の枝を伸ばす。
 const MIND_CENTER = { x: 56, y: 164 };
 const MIND_BRANCHES = [
-  { key: "1", x: 480, y: 24 },
+  { key: "1", x: 480, y: 16 },
   { key: "2", x: 480, y: 164 },
-  { key: "3", x: 480, y: 304 },
+  { key: "3", x: 480, y: 312 },
 ] as const;
 
 function placementOf(scene: BoardSampleScene): readonly Point[] {
@@ -110,7 +110,6 @@ export function BoardSampleStage({
   data,
 }: BoardSampleStageProps) {
   const t = useTranslations("app.boardSample");
-  const shapes = useTranslations("app.createRoom.recipes.sample");
   const locale = useLocale();
   const reducedMotion = usePrefersReducedMotion();
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
@@ -138,12 +137,9 @@ export function BoardSampleStage({
   const isStamped = scene !== null && stamped === scene.key;
 
   return (
-    <div
-      ref={setFrame}
-      className={styles.frame}
-      style={{ height: STAGE_HEIGHT * scale }}
-    >
+    <div ref={setFrame} className={styles.frame}>
       <div
+        {...data}
         role="img"
         aria-label={label}
         className={styles.stage}
@@ -153,7 +149,6 @@ export function BoardSampleStage({
         data-mapped={scene?.mapped || undefined}
         data-decided={isStamped || undefined}
         data-reduced-motion={reducedMotion || undefined}
-        {...data}
         style={{
           width: BOARD_SAMPLE_STAGE_WIDTH,
           height: STAGE_HEIGHT,
@@ -174,7 +169,7 @@ export function BoardSampleStage({
                 height={NOTE_HEIGHT}
                 className={styles.noteBody}
               >
-                {shapes(`free.${note.key}`)}
+                {t(`free.${note.key}`)}
               </StickyNote>
             </div>
           ))
@@ -210,7 +205,7 @@ export function BoardSampleStage({
                 height={NOTE_HEIGHT}
                 className={styles.noteBody}
               >
-                {shapes("mindMap.center")}
+                {t("mindMap.center")}
               </StickyNote>
             </div>
             {MIND_BRANCHES.map((branch) => (
@@ -226,7 +221,7 @@ export function BoardSampleStage({
                   height={NOTE_HEIGHT}
                   className={styles.noteBody}
                 >
-                  {shapes(`mindMap.${branch.key}`)}
+                  {t(`mindMap.${branch.key}`)}
                 </StickyNote>
               </div>
             ))}

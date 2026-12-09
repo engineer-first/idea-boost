@@ -2,7 +2,11 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { listFlowSteps } from "@/contracts/room-flow";
+import {
+  type FlowStep,
+  listFlowSteps,
+  type PhaseNumber,
+} from "@/contracts/room-flow";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -40,24 +44,6 @@ export function RoomStartSample() {
   const steps = recipe ? listFlowSteps(recipe.skippedSteps, startPhase) : [];
   const stepKeys = steps.map((step) => step.key).join(" ");
 
-  // 送っている位置。プリセットを変えたら最初から。
-  const [position, setPosition] = useState({ stepKeys, index: 0 });
-  const index = position.stepKeys === stepKeys ? position.index : 0;
-  useEffect(() => {
-    if (reducedMotion || !stepKeys) return;
-    const count = stepKeys.split(" ").length;
-    const timer = setInterval(
-      () =>
-        setPosition((current) => ({
-          stepKeys,
-          index:
-            ((current.stepKeys === stepKeys ? current.index : 0) + 1) % count,
-        })),
-      ROOM_START_SAMPLE_SCENE_MS,
-    );
-    return () => clearInterval(timer);
-  }, [reducedMotion, stepKeys]);
-
   if (!recipe)
     return (
       <BoardSampleStage
@@ -68,30 +54,73 @@ export function RoomStartSample() {
       />
     );
 
-  // 動きを減らす設定では、決定のはんこまで見える最初の決定の盤面で止める。
-  const shown = reducedMotion
-    ? (steps.find((step) => step.kind === "decide") ?? steps[0])
-    : steps[index];
-  const scene = shown ? boardSampleSceneAt(steps, shown.key) : null;
-  if (!scene) return null;
   const overview = getLobbyFlowOverview(
     locale === "en" ? "en" : "ja",
     undefined,
     recipe.skippedSteps,
     startPhase,
   );
-  const phase = overview.phases.find((item) => item.phase === scene.phase);
-  const stepName = phase?.steps.find((step) => step.number === scene.key)?.name;
+  // プリセットを変えたら、送る位置ごと作り直して最初から見せる。
+  return (
+    <FlowStartSample
+      key={stepKeys}
+      steps={steps}
+      reducedMotion={reducedMotion}
+      label={t("aria")}
+      phaseTitle={(phase) =>
+        overview.phases.find((item) => item.phase === phase)?.title
+      }
+      stepName={(key) =>
+        overview.phases
+          .flatMap((phase) => phase.steps)
+          .find((step) => step.number === key)?.name
+      }
+    />
+  );
+}
+
+function FlowStartSample({
+  steps,
+  reducedMotion,
+  label,
+  phaseTitle,
+  stepName,
+}: {
+  steps: readonly FlowStep[];
+  reducedMotion: boolean;
+  label: string;
+  phaseTitle: (phase: PhaseNumber) => string | undefined;
+  stepName: (key: string) => string | undefined;
+}) {
+  // 1 周だけ送り、最後のステップ（最後の決定）で止める。動き続けないようにする。
+  const [index, setIndex] = useState(0);
+  const last = steps.length - 1;
+  const done = index >= last;
+  useEffect(() => {
+    if (reducedMotion || done) return;
+    const timer = setInterval(
+      () => setIndex((current) => Math.min(current + 1, last)),
+      ROOM_START_SAMPLE_SCENE_MS,
+    );
+    return () => clearInterval(timer);
+  }, [reducedMotion, done, last]);
+  // 動きを減らす設定では、決定のはんこまで見える最初の決定の盤面で止める。
+  const shown = reducedMotion
+    ? (steps.find((step) => step.kind === "decide") ?? steps[0])
+    : steps[index];
+  const scene = shown ? boardSampleSceneAt(steps, shown.key) : null;
+  if (!scene) return null;
+  const name = stepName(scene.key);
   return (
     <div className={styles.sample}>
       <BoardSampleStage
         picture={{ shape: "flow", scene }}
-        label={t("aria")}
-        data={{ "data-steps": stepKeys }}
+        label={label}
+        data={{ "data-steps": steps.map((step) => step.key).join(" ") }}
       />
       <p aria-hidden="true" className={styles.caption}>
-        {phase?.title}
-        {stepName ? ` · ${stepName}` : null}
+        {phaseTitle(scene.phase)}
+        {name ? ` · ${name}` : null}
       </p>
     </div>
   );
