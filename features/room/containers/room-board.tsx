@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -39,6 +40,8 @@ import {
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
+import type { BoardImageSource } from "../logic/board-image-input";
+import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
@@ -51,6 +54,9 @@ import type { Member } from "../logic/room-reducer";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardImageInput } from "../logic/use-board-image-input";
+import { useBoardImageTexts } from "../logic/use-board-image-texts";
+import { useBoardImages } from "../logic/use-board-images";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
@@ -64,6 +70,9 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { BoardImageLayer } from "../molecules/board-image-layer";
+import { BoardImageTool } from "../molecules/board-image-tool";
+import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
@@ -76,6 +85,15 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
+
+// 付箋の元に戻すに入る、自分が送る操作。画面のカードの元に戻すと、どちらが新しいかを比べる。
+const NOTE_HISTORY_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
+  "note:delete",
+  "note:undelete",
+  "note:move",
+  "note:move:commit",
+  "note:drag:end",
+]);
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -147,6 +165,7 @@ export function RoomBoard({
   ) => string;
   const branchMessages = useTranslations("app.freeBoard.branch");
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
+  const boardImageMessages = useTranslations("app.boardImages");
   const mindMapCenterOperationRef = useRef<string | null>(null);
   const [mindMapCenterId, setMindMapCenterId] = useState<string | null>(null);
   // 一度選んだら（枝を使えず選ばなかったときも）忘れる。後から選択を奪わない。
@@ -327,9 +346,13 @@ export function RoomBoard({
   };
   const undeleteRef = useRef(undelete);
   undeleteRef.current = undelete;
+  // 付箋と画面のどちらを先に元に戻すかを、最後に自分が送った操作の時刻で決める。
+  const noteHistoryAtRef = useRef(0);
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
+    if (NOTE_HISTORY_MESSAGES.has(message.type))
+      noteHistoryAtRef.current = Date.now();
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -1066,6 +1089,113 @@ export function RoomBoard({
     ],
   );
 
+  // フリーボードの画面のカード（ADR 0046）。貼った・落とした・選んだ画面を、見えている所の空きに置く。
+  const imageBoardEnabled =
+    freeBoardPhase &&
+    connectionStatus === "open" &&
+    !roomState.outcomePublished;
+  const boardImages = useBoardImages({
+    roomId,
+    images: roomState.images,
+    send,
+    connected: connectionStatus === "open",
+    enabled: freeBoardPhase && !roomState.outcomePublished,
+  });
+  const boardImageTexts = useBoardImageTexts({
+    roomId,
+    images: roomState.images,
+  });
+  const [openImageId, setOpenImageId] = useState<string | null>(null);
+  const openImage =
+    roomState.images.find((image) => image.id === openImageId) ?? null;
+  const { add: addBoardImages } = boardImages;
+  const placeBoardImageSources = useCallback(
+    (sources: BoardImageSource[]) => {
+      const viewport = boardScrollerRef.current;
+      if (!viewport) return;
+      const rect = viewport.getBoundingClientRect();
+      const area = freeBoardPlacementArea({
+        size: { width: rect.width, height: rect.height },
+        insets: getBoardFitInsets(viewport),
+        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+      });
+      if (!area) return;
+      const obstacles = [
+        ...notes.notes
+          .filter((note) => note.visibility === "shared")
+          .map((note) => ({
+            x: note.x,
+            y: note.y,
+            width: NOTE_WIDTH,
+            height: getNoteHeight(note.content, note.fontSize),
+          })),
+        ...roomState.images,
+        // 成果から続けたルームの札と戻る道。
+        ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
+      ];
+      void addBoardImages(sources, area, obstacles);
+    },
+    [
+      addBoardImages,
+      boardCamera,
+      boardLiveCamera,
+      boardScrollerRef,
+      continuationAreas,
+      notes.notes,
+      roomState.images,
+    ],
+  );
+  const { showNotice: showBoardImageNotice } = boardImages;
+  useBoardImageInput({
+    enabled: imageBoardEnabled,
+    onSources: placeBoardImageSources,
+    onRejected: () => showBoardImageNotice("format"),
+  });
+  const imageBoard = freeBoardPhase
+    ? {
+        layer: (
+          <BoardImageLayer
+            images={roomState.images}
+            srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
+            codeTexts={boardImageTexts}
+            selectedIds={boardImages.selectedIds}
+            canArrange={boardImages.canArrange}
+            disabled={!imageBoardEnabled}
+            getZoom={() =>
+              (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
+            }
+            onSelect={boardImages.select}
+            onMove={boardImages.move}
+            onDelete={boardImages.removeSelected}
+            onArrange={boardImages.arrange}
+            onOpen={setOpenImageId}
+            onClearSelection={boardImages.clearSelection}
+          />
+        ),
+        tool: (buttonClassName: string, side: "top" | "right") => (
+          <BoardImageTool
+            buttonClassName={buttonClassName}
+            side={side}
+            pending={boardImages.pending}
+            notice={boardImages.notice}
+            disabled={!imageBoardEnabled}
+            onFiles={(files) => {
+              void boardImageSourcesFromFiles(files).then(
+                ({ sources, rejected }) => {
+                  if (sources.length > 0) placeBoardImageSources(sources);
+                  if (rejected) showBoardImageNotice("format");
+                },
+              );
+            }}
+            onDismissNotice={boardImages.dismissNotice}
+          />
+        ),
+      }
+    : undefined;
+  const imageUndoFirst =
+    boardImages.canUndo &&
+    (boardImages.lastActionAt ?? 0) > noteHistoryAtRef.current;
+
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
   // 置けなかったとき（送れない・断られた）は置き直さない。手で書ける。
@@ -1293,34 +1423,50 @@ export function RoomBoard({
         sharingReactionDisplay={<RoomSharingReactionDisplay />}
         reactionControls={renderSharingReactionControls}
         loginReturnHref={`/rooms/${roomId}`}
+        boardImages={imageBoard}
         moveHistory={
-          // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
-          !moveHistory.hasUndoEntry &&
-          !moveHistory.pending &&
-          notes.draggingNoteId === null &&
-          deleteUndo.canUndo
+          // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
+          imageUndoFirst
             ? {
                 undo: {
-                  label: notifications("undeleteNotes", {
-                    count: deleteUndo.count,
-                  }),
+                  label: boardImageMessages("undo"),
                   reason: null,
                   disabled: false,
                 },
                 redo: moveHistory.redoState,
                 pending: false,
-                onUndo: () => undelete("history"),
+                onUndo: boardImages.undo,
                 onRedo: moveHistory.redo,
                 undoName: notifications("undo"),
-                undoDescription: notifications("undeleteDescription"),
+                undoDescription: boardImageMessages("undo"),
               }
-            : {
-                undo: moveHistory.undoState,
-                redo: moveHistory.redoState,
-                pending: moveHistory.pending,
-                onUndo: moveHistory.undo,
-                onRedo: moveHistory.redo,
-              }
+            : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
+              !moveHistory.hasUndoEntry &&
+                !moveHistory.pending &&
+                notes.draggingNoteId === null &&
+                deleteUndo.canUndo
+              ? {
+                  undo: {
+                    label: notifications("undeleteNotes", {
+                      count: deleteUndo.count,
+                    }),
+                    reason: null,
+                    disabled: false,
+                  },
+                  redo: moveHistory.redoState,
+                  pending: false,
+                  onUndo: () => undelete("history"),
+                  onRedo: moveHistory.redo,
+                  undoName: notifications("undo"),
+                  undoDescription: notifications("undeleteDescription"),
+                }
+              : {
+                  undo: moveHistory.undoState,
+                  redo: moveHistory.redoState,
+                  pending: moveHistory.pending,
+                  onUndo: moveHistory.undo,
+                  onRedo: moveHistory.redo,
+                }
         }
         autoGrouping={
           autoGrouping.visible
@@ -1529,6 +1675,12 @@ export function RoomBoard({
         isLeaving={isLeaving}
       />
       <NoteDraftRecovery items={drafts.recoveries} />
+      <BoardImageViewer
+        image={openImage}
+        src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}
+        codeText={openImage ? boardImageTexts[openImage.id] : undefined}
+        onClose={() => setOpenImageId(null)}
+      />
     </RoomSharingReactions>
   );
 }

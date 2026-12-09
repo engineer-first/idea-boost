@@ -141,6 +141,9 @@ export function applyServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "image:added":
+    case "image:placed":
+    case "image:deleted":
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":

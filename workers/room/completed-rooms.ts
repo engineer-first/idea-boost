@@ -413,6 +413,7 @@ export class CompletedRoomStorage {
         for (const table of [
           "notes",
           "board_strokes",
+          "board_images",
           "board_branches",
           "members",
           "retained_outcome_participants",

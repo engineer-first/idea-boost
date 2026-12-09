@@ -218,6 +218,12 @@ const ADOPTION_TARGET_CLASS_NAME =
 const GROW_PANEL_WIDTH = 300;
 const GROW_PANEL_HEIGHT = 44 + 3 * 2 + 2 + 6;
 
+/** フリーボードの画面のカード。層は container が作り、ここは置く場所だけを決める。 */
+export type BoardImagesSlot = {
+  layer: ReactNode;
+  tool: (buttonClassName: string, side: "top" | "right") => ReactNode;
+};
+
 export type RoomBoardCanvasProps = {
   rollbackRevision?: number;
   moveHistory?: MoveHistoryControlsProps;
@@ -375,6 +381,8 @@ export type RoomBoardCanvasProps = {
   freeModeControl?: ReactNode;
   // フリーボードの道具欄に置く「AI でグループ分け」。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /** フリーボードの画面のカード（ADR 0046）。板の座標の上の層と、道具の列の「画像」。 */
+  boardImages?: BoardImagesSlot;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
   noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
@@ -511,6 +519,7 @@ export function RoomBoardCanvas({
   freeVoting = false,
   onFreeVoteToggle,
   aiTool,
+  boardImages,
   freeModeControl,
   noteStyle = "sticky",
   onDuplicateNotes,
@@ -1604,6 +1613,7 @@ export function RoomBoardCanvas({
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
           aiTool={phase.kind === "free" ? aiTool : undefined}
+          imageTool={phase.kind === "free" ? boardImages?.tool : undefined}
           moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
@@ -2316,6 +2326,9 @@ export function RoomBoardCanvas({
                   noteStyle={noteStyle}
                 />
               ) : null}
+              {phase.kind === "free" && !isIdeaValueFeasibilityMapVisible
+                ? boardImages?.layer
+                : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines notes={branchNotes} branches={branches} />
               ) : null}

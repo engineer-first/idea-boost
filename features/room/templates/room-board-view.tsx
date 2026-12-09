@@ -139,7 +139,10 @@ import {
 } from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
-import { RoomBoardCanvas } from "../organisms/room-board-canvas";
+import {
+  type BoardImagesSlot,
+  RoomBoardCanvas,
+} from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
 import { RoomBoardHeader } from "../organisms/room-board-header";
 
@@ -375,6 +378,8 @@ export type RoomBoardViewProps = {
   continuation?: RoomContinuation | null;
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
+  /** フリーボードの画面のカード（ADR 0046）。 */
+  boardImages?: BoardImagesSlot;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
@@ -557,6 +562,7 @@ export function RoomBoardView({
   noteCreationReceipt,
   continuation,
   strokes,
+  boardImages,
   onAddStroke,
   onDeleteStroke,
   branches,
@@ -3309,6 +3315,7 @@ export function RoomBoardView({
                 boardFeatures={boardFeatures}
                 freeVoting={isFreeVoting}
                 aiTool={freeAiTool}
+                boardImages={boardImages}
                 freeModeControl={
                   phase.kind === "free" && isAdoptMode ? (
                     <AdoptNoteControl

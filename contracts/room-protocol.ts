@@ -26,6 +26,11 @@ import {
 } from "./board";
 import { BoardBranchSchema } from "./board-branch";
 import { BoardFeaturesSchema } from "./board-features";
+import {
+  BOARD_IMAGE_LIMIT,
+  BoardImagePlacementSchema,
+  BoardImageSchema,
+} from "./board-image";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { RoomContinuationSchema } from "./canvas-continuation";
@@ -544,6 +549,24 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("stroke:delete"),
     strokeId: z.guid(),
+  }),
+  // フリーボードの画面のカード。置くのは HTTP（中身が大きい）で、ここでは動かす・並べる・消す・戻すだけ。
+  // 動かすのも「横に並べる」も、その取り消しも、位置と大きさをまとめて送る。誰の画面でも動かせる。
+  z.strictObject({
+    type: z.literal("image:place"),
+    placements: z
+      .array(BoardImagePlacementSchema)
+      .min(1)
+      .max(BOARD_IMAGE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("image:delete"),
+    imageId: z.guid(),
+  }),
+  // 消した画面を戻す。誰が消した画面でも戻せる（取り消しは消した人の画面から送る）。
+  z.strictObject({
+    type: z.literal("image:undelete"),
+    imageId: z.guid(),
   }),
   // フリーボードの枝。選んだ付箋（親）から枝を伸ばして子の付箋を書く。置き場所と作者はサーバーが決める。
   z.strictObject({
@@ -1080,6 +1103,21 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     strokeId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("image:added"),
+    image: BoardImageSchema,
+  }),
+  z.strictObject({
+    type: z.literal("image:placed"),
+    placements: z
+      .array(BoardImagePlacementSchema)
+      .min(1)
+      .max(BOARD_IMAGE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("image:deleted"),
+    imageId: z.guid(),
+  }),
+  z.strictObject({
     type: z.literal("branch:added"),
     branch: BoardBranchSchema,
   }),
@@ -1137,6 +1175,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
+    // フリーボードの画面のカード。欠落は旧サーバーかフリーボード以外。
+    images: z.array(BoardImageSchema).optional(),
     // フリーボードの枝。欠落は旧サーバーかフリーボード以外。
     branches: z.array(BoardBranchSchema).optional(),
     // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。欠落は続きのルームではない。

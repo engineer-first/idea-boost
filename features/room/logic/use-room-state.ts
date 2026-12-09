@@ -11,6 +11,7 @@ import {
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
+import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
@@ -39,6 +40,7 @@ import {
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
+  applyBoardImageServerMessage,
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
@@ -95,6 +97,7 @@ export type UseRoomStateResult = {
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
   strokes: BoardStroke[];
+  images: BoardImage[];
   branches: BoardBranch[];
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
@@ -143,6 +146,7 @@ export function useRoomState(options: {
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
+  const [images, setImages] = useState<BoardImage[]>([]);
   const [branches, setBranches] = useState<BoardBranch[]>([]);
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
@@ -245,6 +249,7 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
+      setImages((current) => applyBoardImageServerMessage(current, message));
       setBranches((current) => applyBoardBranchServerMessage(current, message));
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
@@ -296,6 +301,7 @@ export function useRoomState(options: {
     boardMode,
     startPhase,
     strokes,
+    images,
     branches,
     continuation,
     boardFeatures,
