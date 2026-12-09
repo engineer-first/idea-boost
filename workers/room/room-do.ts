@@ -86,7 +86,6 @@ import type {
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
 import {
-  isPhaseStep,
   isVotingStep,
   notePhaseOf,
   type RoomPhase,
@@ -137,7 +136,7 @@ import {
   isRoomClosed,
   readCompletion,
 } from "./completed-rooms";
-import { decisionHandlers } from "./decision-handlers";
+import { decisionHandlers, isOutcomePhase } from "./decision-handlers";
 import { getCarryovers, getDecision } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { groupHandlers, listBoardGroups } from "./groups";
@@ -2180,7 +2179,7 @@ export class RoomDO extends DurableObject {
     // 完了の成功通知より先に、同じ瞬間の盤面と再試行情報を永続化する。
     if (
       message.type === "outcome:publish" &&
-      isPhaseStep(phase, 3, 5) &&
+      isOutcomePhase(phase) &&
       getDecision(this.sql, 3)
     ) {
       if (
@@ -2423,7 +2422,11 @@ export class RoomDO extends DurableObject {
       ideaMapSizeInitialized: ideaMapState.initialized,
       ideaMapDragging: ideaMapState.isDragging,
       decision:
-        phase.kind === "step" ? getDecision(this.sql, phase.phase) : null,
+        phase.kind === "step"
+          ? getDecision(this.sql, phase.phase)
+          : phase.kind === "free"
+            ? getDecision(this.sql, 3)
+            : null,
       outcomePublished:
         this.sql
           .exec("SELECT outcome_published FROM room_state WHERE id = 1")

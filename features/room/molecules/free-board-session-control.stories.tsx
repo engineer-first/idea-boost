@@ -38,7 +38,9 @@ export const Idle: Story = {};
 export const IdleOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: /タイマーと投票/ }),
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
     );
     await expect(
       within(document.body).getByRole("button", { name: "5分で始める" }),
@@ -57,7 +59,9 @@ export const RunningOpen: Story = {
   args: Running.args,
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: /タイマーと投票/ }),
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
     );
   },
 };
@@ -81,4 +85,61 @@ export const VotingWhileRunning: Story = {
 export const PhoneRunning: Story = {
   args: Running.args,
   parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
+// 決定するモードの入口。開いた欄のいちばん下で、付箋を押して決めるモードに入る。
+export const DecideOpen: Story = {
+  args: {
+    decide: {
+      deciding: false,
+      decisionContent: null,
+      canStart: true,
+      onToggle: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
+    );
+    await expect(
+      within(document.body).getByRole("button", { name: "決定する" }),
+    ).toBeEnabled();
+  },
+};
+
+// 決定するモードの間。閉じていても決定中と分かる。
+export const Deciding: Story = {
+  args: {
+    decide: {
+      deciding: true,
+      decisionContent: null,
+      canStart: true,
+      onToggle: fn(),
+    },
+  },
+};
+
+// 決めた後。欄には決めたアイデアと取り消しを出す。
+export const DecidedOpen: Story = {
+  args: {
+    decide: {
+      deciding: false,
+      decisionContent: "駅前で朝だけ開く小さな本屋",
+      canStart: false,
+      onToggle: fn(),
+      onClear: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
+    );
+    await expect(
+      within(document.body).getByRole("button", { name: "決定を取り消す" }),
+    ).toBeVisible();
+  },
 };

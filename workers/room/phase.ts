@@ -358,6 +358,9 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "group:create",
   "group:update-name",
   "group:delete",
+  // 決定は工程ではなく、いつでも入って抜けられるモードで選ぶ。
+  "note:decide",
+  "decision:clear",
 ];
 
 const allowedBoardMutationsByPhase: {

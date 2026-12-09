@@ -330,6 +330,8 @@ export function getBoardPermissions(
     ...(isResultStep(phase)
       ? { canMoveNote: true, canDecide: !isDecided }
       : {}),
+    // フリーボードは工程を進めずに、決定するモードに入ればいつでも決められる。
+    ...(phase.kind === "free" ? { canDecide: !isDecided } : {}),
     canExcludeNote: canManageExclusion,
     canRestoreNote: canManageExclusion,
   };

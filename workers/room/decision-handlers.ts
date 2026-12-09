@@ -1,5 +1,9 @@
 // 採用と取消の認可・永続化・全員配信。現在の決定ステップでだけ選び直せる。
-import { isPhaseStep, isResultStep } from "../../contracts/phase";
+import {
+  isPhaseStep,
+  isResultStep,
+  type RoomPhase,
+} from "../../contracts/phase";
 import { clearDecision, getDecision, setDecision } from "./decisions";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -18,11 +22,13 @@ export const decisionHandlers: MessageHandlers<
     }
 
     // phase はクライアントに送らせず、RoomDO の権威状態からだけ導出する。
+    // フリーボードは工程を進めずに、書いたアイデアから 1 つ決める（アイデアのフェーズ 3 の決定として残す）。
     const phase = getPhase(ctx.sql);
-    if (phase.kind !== "step") {
+    if (phase.kind !== "step" && phase.kind !== "free") {
       replyForbidden(ctx);
       return;
     }
+    const decisionPhase = phase.kind === "free" ? 3 : phase.phase;
 
     if (ctx.broadcaster.retireAllAdoptionFocus()) {
       ctx.broadcaster.broadcastToAll({
@@ -34,18 +40,18 @@ export const decisionHandlers: MessageHandlers<
     ctx.storage.transactionSync(() => {
       setDecision(
         ctx.sql,
-        phase.phase,
+        decisionPhase,
         message.noteId,
         ctx.userId,
         note.content,
       );
     });
     ctx.broadcaster.retireAllActiveDrags();
-    if (phase.phase === 3) ctx.refreshSnapshots();
+    if (decisionPhase === 3) ctx.refreshSnapshots();
     ctx.broadcaster.broadcastToAll({
       type: "decision:updated",
       decision: {
-        phase: phase.phase,
+        phase: decisionPhase,
         noteId: message.noteId,
         decidedBy: ctx.userId,
       },
@@ -55,13 +61,13 @@ export const decisionHandlers: MessageHandlers<
     const phase = getPhase(ctx.sql);
     if (
       !isMember(ctx.sql, ctx.userId) ||
-      phase.kind !== "step" ||
-      !isResultStep(phase)
+      !(phase.kind === "free" || (phase.kind === "step" && isResultStep(phase)))
     ) {
       replyForbidden(ctx);
       return;
     }
-    const decision = getDecision(ctx.sql, phase.phase);
+    const decisionPhase = phase.kind === "free" ? 3 : phase.phase;
+    const decision = getDecision(ctx.sql, decisionPhase);
     if (decision && decision.noteId !== message.noteId) {
       replyForbidden(ctx);
       return;
@@ -71,7 +77,7 @@ export const decisionHandlers: MessageHandlers<
       ctx.reply({ type: "decision:updated", decision: null });
       return;
     }
-    clearDecision(ctx.sql, phase.phase);
+    clearDecision(ctx.sql, decisionPhase);
     ctx.broadcaster.broadcastToAll({
       type: "decision:updated",
       decision: null,
@@ -79,7 +85,7 @@ export const decisionHandlers: MessageHandlers<
   },
   "outcome:publish": (ctx) => {
     const phase = getPhase(ctx.sql);
-    if (!isPhaseStep(phase, 3, 5) || !getDecision(ctx.sql, 3)) {
+    if (!isOutcomePhase(phase) || !getDecision(ctx.sql, 3)) {
       replyForbidden(ctx);
       return;
     }
@@ -95,3 +101,8 @@ export const decisionHandlers: MessageHandlers<
     else ctx.reply(published);
   },
 };
+
+// 成果を残せるのは、アイデアを決める 3-5 と、決めたアイデアのあるフリーボード。
+export function isOutcomePhase(phase: RoomPhase): boolean {
+  return phase.kind === "free" || isPhaseStep(phase, 3, 5);
+}

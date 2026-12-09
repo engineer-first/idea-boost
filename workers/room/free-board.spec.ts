@@ -728,7 +728,6 @@ describe("フリーボードで進める", () => {
     ["見せる", { type: "note:publish" }],
     ["外す", { type: "note:exclude" }],
     ["まとめて外す", { type: "note:bulk-exclude" }],
-    ["決める", { type: "note:decide" }],
     ["共有して動かし始める", { type: "note:move:start" }],
     ["書き直しに戻る", { type: "phase:restart-writing" }],
   ])("流れに沿って進めるときの操作（%s）は受けない", async (_label, base) => {
@@ -994,5 +993,123 @@ describe("フリーボードのグループ", () => {
     expect(await replyOf(b, "note:inserted")).toMatchObject({
       note: { content: "三" },
     });
+  });
+});
+
+describe("フリーボードで決める", () => {
+  async function freeWithNotes() {
+    const room = await startFree();
+    send(room.a, {
+      type: "note:create",
+      content: "古着の交換会",
+      operationId: crypto.randomUUID(),
+    });
+    const first = (await replyOf(room.b, "note:inserted")) as {
+      note: { id: string; contentRevision: number };
+    };
+    send(room.b, {
+      type: "note:create",
+      content: "朝市",
+      operationId: crypto.randomUUID(),
+    });
+    // b の付箋は、b に届く 2 通目の note:inserted（1 通目は a の付箋）。
+    const second = (await replyOf(room.b, "note:inserted")) as {
+      note: { id: string; contentRevision: number };
+    };
+    return {
+      ...room,
+      ideaId: first.note.id,
+      otherId: second.note.id,
+      revisions: {
+        idea: first.note.contentRevision,
+        other: second.note.contentRevision,
+      },
+    };
+  }
+
+  it("工程を進めずに付箋を決められ、全員に届き、入り直しても決定が残る", async () => {
+    const { roomId, owner, a, b, ideaId } = await freeWithNotes();
+    send(b, { type: "note:decide", noteId: ideaId });
+    const updated = { decision: { phase: 3, noteId: ideaId } };
+    expect(await replyOf(a, "decision:updated")).toMatchObject(updated);
+    expect(await replyOf(b, "decision:updated")).toMatchObject(updated);
+    expect(
+      await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
+    ).toEqual({ kind: "free" });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      phase: { kind: "free" },
+      ...updated,
+    });
+  });
+
+  it("決めた後も板は自由に使え、決めた付箋だけは書き直し・消しができない。取り消せば戻る", async () => {
+    const { roomId, a, b, ideaId, otherId, revisions } = await freeWithNotes();
+    send(a, { type: "note:decide", noteId: ideaId });
+    await replyOf(a, "decision:updated");
+    await replyOf(b, "decision:updated");
+    send(b, {
+      type: "note:update-content",
+      noteId: otherId,
+      content: "朝市を週末に",
+      expectedContentRevision: revisions.other,
+      expectedPhaseRevision: await phaseRevision(roomId),
+      operationId: crypto.randomUUID(),
+    });
+    expect(await updateOf(a, otherId)).toMatchObject({
+      content: "朝市を週末に",
+    });
+    send(a, {
+      type: "note:update-content",
+      noteId: ideaId,
+      content: "書き換え",
+      expectedContentRevision: revisions.idea,
+      expectedPhaseRevision: await phaseRevision(roomId),
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "note:delete", noteId: ideaId });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(b, { type: "decision:clear", noteId: ideaId });
+    expect(await replyOf(a, "decision:updated")).toMatchObject({
+      decision: null,
+    });
+    send(a, { type: "note:delete", noteId: ideaId });
+    expect(await replyOf(b, "note:deleted")).toMatchObject({ noteId: ideaId });
+  });
+
+  it("決めた後に完了すると成果を残せる。決める前は完了できない", async () => {
+    const { roomId, a, ideaId } = await freeWithNotes();
+    send(a, { type: "outcome:publish" });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "note:decide", noteId: ideaId });
+    await replyOf(a, "decision:updated");
+    send(a, { type: "outcome:publish" });
+    expect(await replyOf(a, "outcome:published")).toMatchObject({
+      published: true,
+    });
+    const completion = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec<{ decisions_json: string }>(
+          "SELECT decisions_json FROM completed_room WHERE id=1",
+        )
+        .one(),
+    );
+    expect(JSON.parse(completion.decisions_json)).toEqual([
+      { phase: 3, noteId: ideaId, content: "古着の交換会" },
+    ]);
+  });
+
+  it("在籍していない人は決められない", async () => {
+    const { roomId, ideaId } = await freeWithNotes();
+    const stranger = guest("よそ");
+    const socket = await connectRoomAs(stranger, roomId).catch(() => null);
+    if (socket === null) return;
+    sockets.push(socket);
+    await socket.next();
+    send(socket, { type: "note:decide", noteId: ideaId });
+    expect(await replyOf(socket, "error")).toMatchObject({ code: "forbidden" });
   });
 });

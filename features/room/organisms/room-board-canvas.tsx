@@ -357,6 +357,8 @@ export type RoomBoardCanvasProps = {
   freeVoting?: boolean;
   // 渡すと道具の列に「投票」を出す（フリーボードだけ）。
   onFreeVoteToggle?: () => void;
+  // フリーボードで決定するモードの間、書く欄の代わりに出す案内（押して決める・キャンセル）。
+  freeModeControl?: ReactNode;
   // フリーボードの道具欄に置く「AI でグループ分け」。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
@@ -492,6 +494,7 @@ export function RoomBoardCanvas({
   freeVoting = false,
   onFreeVoteToggle,
   aiTool,
+  freeModeControl,
   noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
@@ -1267,8 +1270,10 @@ export function RoomBoardCanvas({
     !boardInteractionBlocked &&
     permissions.canDeleteNote &&
     selectedSharedNotes.length > 0 &&
-    selectedSharedNotes.every((note) =>
-      canDeleteBoardNote(phase, note, currentUserId),
+    selectedSharedNotes.every(
+      (note) =>
+        canDeleteBoardNote(phase, note, currentUserId) &&
+        decision?.noteId !== note.id,
     );
   // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
@@ -1326,11 +1331,16 @@ export function RoomBoardCanvas({
         isSelected={selectionIds.includes(note.id)}
         isMultiSelected={isMultiSelected}
         interactionTool={isAdditionalWritingStep ? "select" : interactionTool}
-        editingDisabled={isResultStep(phase)}
+        // フリーボードで決めた付箋は、決定を取り消すまで書き直さず消さない（成果は決めた本文で組み立てる）。
+        editingDisabled={
+          isResultStep(phase) ||
+          (phase.kind === "free" && decision?.noteId === note.id)
+        }
         canDeleteNote={
           !boardInteractionBlocked &&
           permissions.canDeleteNote &&
-          canDeleteBoardNote(phase, note, currentUserId)
+          canDeleteBoardNote(phase, note, currentUserId) &&
+          !(phase.kind === "free" && decision?.noteId === note.id)
         }
         deletesSharedNote={phase.kind === "free"}
         onDeleteSelection={
@@ -1500,7 +1510,7 @@ export function RoomBoardCanvas({
       isAdoptMode &&
       interactionTool === "select" &&
       !isDisconnected &&
-      isResultStep(phase) &&
+      (isResultStep(phase) || phase.kind === "free") &&
       note.visibility === "shared" &&
       !note.excluded &&
       decision === null;
@@ -2384,7 +2394,9 @@ export function RoomBoardCanvas({
                   onDeleteStroke?.(latestOwnStroke.id);
                 }}
               />
-            ) : freeVoting ? null : (
+            ) : freeVoting ? null : freeModeControl ? (
+              freeModeControl
+            ) : (
               <>
                 {heldNote ? (
                   <FreeBoardHeldNote

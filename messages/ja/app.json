@@ -1294,7 +1294,8 @@
       "（例）どうすれば、小さいタスクを忘れずに取り組めるだろう？",
       "（例）どうすれば、買い物を忘れずに安くできるだろう？"
     ],
-    "moveBlockedWhileVoting": "投票中は付箋を動かせません。"
+    "moveBlockedWhileVoting": "投票中は付箋を動かせません。",
+    "endFreeVote": "投票を終える"
   },
   "boardSharing": {
     "yourTurn": "あなたの順番です",
@@ -1346,8 +1347,8 @@
     "lead": "全員で「{step}」に戻って、"
   },
   "freeBoardSession": {
-    "label": "タイマーと投票",
-    "short": "タイマー・投票",
+    "label": "タイマー・投票・決定",
+    "short": "タイマー・投票・決定",
     "timer": "タイマー",
     "vote": "投票",
     "voting": "投票中",
@@ -1360,7 +1361,13 @@
     "resume": "再開",
     "reset": "リセット",
     "voteStart": "投票を始める",
-    "voteEnd": "投票を終える"
+    "voteEnd": "投票を終える",
+    "decide": "決定",
+    "deciding": "決定中",
+    "decideStart": "決定する",
+    "decideEnd": "決定をやめる",
+    "decided": "決めたアイデア",
+    "clearDecision": "決定を取り消す"
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
@@ -1986,11 +1993,6 @@
       "sticky": "付箋",
       "bubble": "ふきだし",
       "failed": "付箋の形を変えられませんでした。"
-    },
-    "next": {
-      "menu": "次にすること",
-      "vote": "決定へ進む",
-      "voteHint": "票を見て、アイデアを1つ決める"
     },
     "branch": {
       "grow": "枝を伸ばす",
