@@ -120,7 +120,6 @@ import type {
   CanvasTool,
 } from "../logic/use-canvas-selection";
 import {
-  FREE_BOARD_HOLD_MS,
   type FreeBoardHoldState,
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
@@ -669,8 +668,18 @@ export function RoomBoardCanvas({
       { x: clientX - rect.left, y: clientY - rect.top },
       liveCamera ? liveCamera.get() : camera,
     );
-    const height = getNoteHeight(heldNote.content, heldNote.fontSize);
-    const x = Math.round(clampCanvasCoordinate(world.x - grab.x * NOTE_WIDTH));
+    // 掴んだ所が指の下に残るよう、板に出る形（ふきだしは文字に合わせた大きさ）で戻す。
+    const size =
+      noteStyle === "bubble"
+        ? bubbleNoteSize(heldNote.content, heldNote.fontSize, {
+            bottomSpace: 8,
+          })
+        : {
+            width: NOTE_WIDTH,
+            height: getNoteHeight(heldNote.content, heldNote.fontSize),
+          };
+    const height = size.height;
+    const x = Math.round(clampCanvasCoordinate(world.x - grab.x * size.width));
     const y = Math.round(clampCanvasCoordinate(world.y - grab.y * height));
     onPlaceNotes([{ id: heldNote.id, x, y }]);
     setPlacingNote({ id: heldNote.id, x, y });
@@ -2149,7 +2158,7 @@ export function RoomBoardCanvas({
                     noteId={heldNote.id}
                     content={heldNote.content}
                     color={heldNote.color}
-                    durationMs={FREE_BOARD_HOLD_MS}
+                    shape={noteStyle}
                     paused={hold.paused}
                     disabled={isDisconnected}
                     onGrab={hold.pause}
@@ -2162,6 +2171,7 @@ export function RoomBoardCanvas({
                   disabled={!permissions.canCreateNote || isDisconnected}
                   pending={noteCreationPending}
                   receipt={noteCreationReceipt}
+                  noteStyle={noteStyle}
                 />
               </>
             )}

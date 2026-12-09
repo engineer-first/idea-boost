@@ -5,6 +5,20 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { StickyNote } from "./sticky-note";
 
 describe("StickyNote", () => {
+  it("ふきだし型は下のしっぽを付けず、作者色の濃い枠で形を示す（紙の影は付けない）", () => {
+    render(
+      <StickyNote noteId="bubble" testId="sticky-note" shape="bubble">
+        本文
+      </StickyNote>,
+    );
+    const note = screen.getByTestId("sticky-note");
+    expect(note.querySelector('[data-slot="sticky-note-tail"]')).toBeNull();
+    const paper = note.querySelector<HTMLElement>(
+      '[data-slot="sticky-note-paper"]',
+    );
+    expect(paper?.style.borderStyle).toBe("solid");
+    expect(paper?.style.borderColor).not.toBe("");
+  });
   it("通常は枠線なしの紙面、候補外は影なしの灰色破線に切り替わる", () => {
     const { rerender } = render(
       <StickyNote noteId="normal" testId="sticky-note">

@@ -21,6 +21,10 @@ export {
 export { NoteCard } from "./molecules/note-card";
 export { NoteDraftRecovery } from "./molecules/note-draft-recovery";
 export { NoteGroupCard } from "./molecules/note-group-card";
-export { type DecideHintKind, StickyNote } from "./molecules/sticky-note";
+export {
+  bubbleBorderColor,
+  type DecideHintKind,
+  StickyNote,
+} from "./molecules/sticky-note";
 export { VoiceInputSettingProvider } from "./molecules/voice-input-setting";
 export { PrivateNotesToolbar } from "./organisms/private-notes-toolbar";
