@@ -1228,21 +1228,11 @@
     "write": "Write",
     "writeSection": "Write {label}",
     "connector": {
-      "title": "Write with your own Claude",
-      "lead": "Connect Idea Boost to Claude, and Claude reads this outcome, drafts each section, and saves it here. Earlier versions are kept.",
+      "title": "Write with your own AI",
+      "lead": "Connect your own AI, and it reads this outcome, drafts each section, and saves it here. Earlier versions are kept.",
       "start": "Start in Claude from this outcome",
       "prompt": "Draft a PRD from my Idea Boost outcome (room ID: {roomId}). Use get_prd_context to read what we decided and the current draft, then save one empty section at a time with save_prd_draft. Ask me before rewriting a section a person wrote.",
-      "setupTitle": "First time: connect Claude",
-      "step1": "Copy the connector URL below.",
-      "step2": "In Claude, open Settings → Connectors → Add custom connector, paste it, and name it Idea Boost.",
-      "step3": "When the Idea Boost sign-in page opens, sign in with Google and choose Allow.",
-      "urlLabel": "Connector URL",
-      "copy": "Copy connector URL",
-      "copied": "Copied",
-      "copyFailed": "Couldn't copy. Select the URL and copy it.",
-      "note": "Claude can read only the outcomes you can see and their PRD drafts. You can remove it anytime in Claude's settings.",
-      "signIn": "Sign in with Google to connect",
-      "signInLead": "Only people signed in with Google can connect their own Claude. After you sign in, you'll come back to this step, with anything you were writing."
+      "connect": "Connect your AI"
     }
   },
   "outcomeMockup": {
@@ -2213,5 +2203,94 @@
     "full": "Your input is not used to train AI",
     "short": "Not used to train AI",
     "details": "Learn more"
+  },
+  "aiConnect": {
+    "entry": {
+      "label": "Connect your AI",
+      "short": "Connect AI",
+      "narrow": "AI"
+    },
+    "title": "Connect your own AI",
+    "lead": "Once connected, your AI reads your Idea Boost outcomes, drafts the PRD, and saves it here.",
+    "scope": "Your AI can read only the outcomes you can see and their PRD drafts. It doesn't read sticky notes or other people's outcomes. Usage is paid under your own AI plan.",
+    "loading": "Checking connections…",
+    "connected": "Connected",
+    "lastUsed": "{name} · last used {date}",
+    "connectedOn": "{name} · connected {date}",
+    "justConnected": "{name} is connected",
+    "none": "Not connected yet. Pick the AI you use.",
+    "loadError": "Couldn't load your connections.",
+    "retry": "Try again",
+    "unavailable": "You can't connect your own AI in this environment.",
+    "signInLead": "Only people signed in with Google can connect their own AI. After you sign in, you'll come back here to finish.",
+    "signIn": "Sign in with Google to connect",
+    "toolsHeading": "Pick the AI you use",
+    "installIn": "Open in {tool}",
+    "copyAndOpen": "Copy URL and open",
+    "copyCommand": "Copy command",
+    "copyJson": "Copy config",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Copy it from “Set up manually”.",
+    "next": "Next: {text}",
+    "manualTitle": "Set up manually",
+    "manualTools": "AI",
+    "copy": "Copy",
+    "afterTitle": "What to ask after connecting",
+    "afterLead": "Ask your AI like this, and it picks one of your outcomes and drafts the PRD.",
+    "prompt": "Draft a PRD from my Idea Boost outcomes. Show my outcomes with list_my_rooms and ask me which one to use.",
+    "copyPrompt": "Copy the request",
+    "tools": {
+      "claude": {
+        "name": "Claude",
+        "sub": "claude.ai · Desktop",
+        "next": "In Claude, choose + → Add custom connector, paste, add, then choose Allow",
+        "step1": "Copy the connector URL below.",
+        "step2": "In Claude, open Customize → Connectors, choose + → Add custom connector, paste the URL, name it Idea Boost, and choose Add.",
+        "step3": "Sign in with Google on the Idea Boost page and choose Allow. On Team and Enterprise, an organization admin adds it first."
+      },
+      "claude-code": {
+        "name": "Claude Code",
+        "sub": "Terminal",
+        "next": "Run it in your terminal, then sign in from /mcp in Claude Code and choose Allow",
+        "step1": "Run the command below in your terminal.",
+        "step2": "In Claude Code, open /mcp, pick ideaboost, sign in, and choose Allow."
+      },
+      "chatgpt": {
+        "name": "ChatGPT",
+        "sub": "Business · Enterprise · Edu on the web",
+        "next": "In Plugins, choose + → Add custom MCP server, paste, create, then choose Allow",
+        "step1": "Copy the connector URL below.",
+        "step2": "In ChatGPT Plugins, choose + → Add custom MCP server, name it Idea Boost, and paste the URL under Connection.",
+        "step3": "Sign in with Google on the Idea Boost page and choose Allow. Only workspace admins or people with permission can add it."
+      },
+      "cursor": {
+        "name": "Cursor",
+        "sub": "Editor",
+        "next": "When Cursor opens, confirm the install, sign in, and choose Allow",
+        "step1": "Add the JSON below to Cursor's MCP settings (mcp.json).",
+        "step2": "Connect ideaboost in Cursor's MCP settings and choose Allow on the Idea Boost page."
+      },
+      "vscode": {
+        "name": "VS Code",
+        "sub": "GitHub Copilot",
+        "next": "When VS Code opens, review and add it, sign in, and choose Allow",
+        "step1": "Add the JSON below to .mcp.json in your workspace (or ~/.copilot/mcp-config.json for just you), or choose MCP: Add Server → HTTP in the Command Palette and enter the URL.",
+        "step2": "Start ideaboost and choose Allow on the Idea Boost page."
+      },
+      "codex": {
+        "name": "Codex",
+        "sub": "CLI",
+        "next": "Run it in your terminal, then choose Allow on the sign-in page in your browser",
+        "step1": "Run the command below in your terminal.",
+        "step2": "When the sign-in page opens in your browser, choose Allow. If it doesn't, run codex mcp login ideaboost."
+      },
+      "other": {
+        "name": "Other",
+        "sub": "Any MCP-capable AI",
+        "next": "Add it to your AI's MCP settings, sign in, and choose Allow",
+        "step1": "Add the JSON above to your AI's MCP settings, or add the connector URL below as a remote MCP server (HTTP).",
+        "step2": "Sign in with Google on the Idea Boost page and choose Allow."
+      }
+    }
   }
 }

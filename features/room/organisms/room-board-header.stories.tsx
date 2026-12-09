@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { emptyAiConnectionsFixture } from "@/contracts/ai-connections.fixture";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildMembers,
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
+import { AiConnectProvider } from "@/features/ai-connect";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { RoomBoardHeader } from "./room-board-header";
@@ -545,4 +547,23 @@ export const EntryLocked: Story = {
       setLocked: fn(),
     },
   },
+};
+
+/** 右上の操作欄の「AI をつなぐ」。参加者と「…」の間に置き、タイマーと進む操作は動かさない。 */
+export const WithAiConnect: Story = {
+  decorators: [
+    (Story) => (
+      <AiConnectProvider
+        fetchConnections={async () => emptyAiConnectionsFixture()}
+      >
+        <Story />
+      </AiConnectProvider>
+    ),
+  ],
+};
+
+/** スマホ縦（360px）では入口を「AI」だけにして、操作欄からはみ出さない。 */
+export const WithAiConnectPhone: Story = {
+  ...WithAiConnect,
+  parameters: { viewport: { defaultViewport: "mobile1" } },
 };

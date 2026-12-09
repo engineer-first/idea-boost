@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useRef } from "react";
 import { fn, userEvent, within } from "storybook/test";
+import { emptyAiConnectionsFixture } from "@/contracts/ai-connections.fixture";
+import { AiConnectButton, AiConnectProvider } from "@/features/ai-connect";
 import {
   FeedbackPanel,
   FeedbackPrompt,
@@ -174,4 +176,18 @@ export const WithFeedback: Story = {
       </>
     );
   },
+};
+
+/** 盤面から来た成果画面。見出しの右に「自分の AI をつなぐ」を置く。 */
+export const WithAiConnect: Story = {
+  args: { headerAction: <AiConnectButton from="outcome" /> },
+  decorators: [
+    (Story) => (
+      <AiConnectProvider
+        fetchConnections={async () => emptyAiConnectionsFixture()}
+      >
+        <Story />
+      </AiConnectProvider>
+    ),
+  ],
 };

@@ -69,15 +69,10 @@ export const LoadError: Story = {
 export const Offline: Story = { args: { status: "offline" } };
 /** サーバーが閉じた（ログインの期限・閲覧できなくなった）。 */
 export const Closed: Story = { args: { status: "closed" } };
-/** Google でログインした人に、自分の Claude で書く案内を見出しの下に置く。 */
+/** Google でログインした人に、自分の AI で書く案内を見出しの下に置く。 */
 export const WithConnector: Story = {
   args: {
-    guide: (
-      <PrdConnectorGuide
-        url="https://ideaboost.dev/api/mcp"
-        roomId="9c7a1e2b-1111-4111-8111-111111111111"
-      />
-    ),
+    guide: <PrdConnectorGuide roomId="9c7a1e2b-1111-4111-8111-111111111111" />,
   },
 };
 

@@ -994,21 +994,11 @@
     "write": "書く",
     "writeSection": "{label}を書く",
     "connector": {
-      "title": "自分の Claude で書く",
-      "lead": "Idea Boost を Claude につなぐと、Claude がこの成果を読んで節ごとに下書きし、ここへ保存します。前の版は残ります。",
+      "title": "自分の AI で書く",
+      "lead": "自分の AI をつなぐと、AI がこの成果を読んで節ごとに下書きし、ここへ保存します。前の版は残ります。",
       "start": "この成果から Claude で始める",
       "prompt": "Idea Boost の成果（ルーム ID: {roomId}）から PRD の下書きを作ってください。get_prd_context で決めた内容と今の下書きを読み、空いている節から 1 つずつ save_prd_draft で保存してください。人が書いた節を書き換える前に、私に確かめてください。",
-      "setupTitle": "はじめてのとき：Claude につなぐ",
-      "step1": "下のつなぐ URL をコピーします。",
-      "step2": "Claude の「設定」→「コネクタ」→「カスタムコネクタを追加」に貼り、名前を Idea Boost にします。",
-      "step3": "Idea Boost のログイン画面が開いたら、Google でログインして「許可する」を押します。",
-      "urlLabel": "つなぐ URL",
-      "copy": "つなぐ URL をコピー",
-      "copied": "コピーしました",
-      "copyFailed": "コピーできませんでした。URL を選んでコピーしてください。",
-      "note": "Claude が読めるのは、あなたが見られる成果と PRD の下書きだけです。Claude の設定からいつでも外せます。",
-      "signIn": "Google でログインしてつなぐ",
-      "signInLead": "自分の Claude につなげるのは、Google でログインした人だけです。ログインすると、この画面のこの段に戻ります。書きかけの内容も残ります。"
+      "connect": "自分の AI をつなぐ"
     }
   },
   "outcomeMockup": {
@@ -1979,5 +1969,94 @@
     "full": "入力は AI の学習に使われません",
     "short": "AI の学習に使われません",
     "details": "詳しく"
+  },
+  "aiConnect": {
+    "entry": {
+      "label": "自分の AI をつなぐ",
+      "short": "AI をつなぐ",
+      "narrow": "AI"
+    },
+    "title": "自分の AI をつなぐ",
+    "lead": "つなぐと、あなたの AI が Idea Boost の成果を読み、PRD の下書きを書いてここへ保存します。",
+    "scope": "AI が読めるのは、あなたが見られる成果と PRD の下書きだけです。付箋やほかの人の成果は読みません。AI の利用料は、あなたの AI の契約の中で払います。",
+    "loading": "つながりを確かめています…",
+    "connected": "つながっています",
+    "lastUsed": "{name}・最後に使った日 {date}",
+    "connectedOn": "{name}・{date} につないだ",
+    "justConnected": "{name} がつながりました",
+    "none": "まだつないでいません。使っている AI を選んでください。",
+    "loadError": "つながりを読めませんでした。",
+    "retry": "もう一度読む",
+    "unavailable": "この環境では、自分の AI をつなげません。",
+    "signInLead": "自分の AI をつなげるのは、Google でログインした人だけです。ログインすると、この画面に戻って続きからつなげます。",
+    "signIn": "Google でログインしてつなぐ",
+    "toolsHeading": "使っている AI を選ぶ",
+    "installIn": "{tool} で開く",
+    "copyAndOpen": "URL をコピーして開く",
+    "copyCommand": "コマンドをコピー",
+    "copyJson": "設定をコピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした。「手動で入れる」から選んでコピーしてください。",
+    "next": "次に：{text}",
+    "manualTitle": "手動で入れる",
+    "manualTools": "AI の種類",
+    "copy": "コピー",
+    "afterTitle": "つないだ後に頼むこと",
+    "afterLead": "AI に次のように頼むと、あなたの成果を選んで PRD の下書きを書きます。",
+    "prompt": "Idea Boost の私の成果から PRD の下書きを作ってください。list_my_rooms で成果を見せて、どれにするか私に聞いてください。",
+    "copyPrompt": "頼む文をコピー",
+    "tools": {
+      "claude": {
+        "name": "Claude",
+        "sub": "claude.ai・デスクトップ",
+        "next": "Claude の「+」→「カスタムコネクタを追加」に貼って追加し、「許可する」を押す",
+        "step1": "下のつなぐ URL をコピーします。",
+        "step2": "Claude の「カスタマイズ」→「コネクタ」で「+」→「カスタムコネクタを追加」を選び、URL を貼って名前を Idea Boost にし、「追加」を押します。",
+        "step3": "Idea Boost のログイン画面で Google でログインし、「許可する」を押します。Team・Enterprise では、組織の管理者が先に追加します。"
+      },
+      "claude-code": {
+        "name": "Claude Code",
+        "sub": "端末",
+        "next": "端末で実行し、Claude Code の /mcp からログインして「許可する」を押す",
+        "step1": "下のコマンドを端末で実行します。",
+        "step2": "Claude Code で /mcp を開き、ideaboost を選んでログインし、「許可する」を押します。"
+      },
+      "chatgpt": {
+        "name": "ChatGPT",
+        "sub": "Business・Enterprise・Edu の Web",
+        "next": "Plugins の「+」→「Add custom MCP server」に貼って作り、「許可する」を押す",
+        "step1": "下のつなぐ URL をコピーします。",
+        "step2": "ChatGPT の Plugins で「+」→「Add custom MCP server」を選び、名前を Idea Boost にして、Connection に URL を貼ります。",
+        "step3": "Idea Boost のログイン画面で Google でログインし、「許可する」を押します。追加できるのは、ワークスペースの管理者か権限のある人です。"
+      },
+      "cursor": {
+        "name": "Cursor",
+        "sub": "エディタ",
+        "next": "Cursor が開いたら追加を確かめ、ログインして「許可する」を押す",
+        "step1": "Cursor の MCP の設定（mcp.json）に、下の JSON を足します。",
+        "step2": "Cursor の MCP の設定で ideaboost をつなぎ、Idea Boost のログイン画面で「許可する」を押します。"
+      },
+      "vscode": {
+        "name": "VS Code",
+        "sub": "GitHub Copilot",
+        "next": "VS Code が開いたら設定を確かめて追加し、ログインして「許可する」を押す",
+        "step1": "ワークスペースの .mcp.json（自分だけなら ~/.copilot/mcp-config.json）に下の JSON を足すか、コマンドパレットで「MCP: Add Server」→「HTTP」を選んで URL を入れます。",
+        "step2": "ideaboost を起動し、Idea Boost のログイン画面で「許可する」を押します。"
+      },
+      "codex": {
+        "name": "Codex",
+        "sub": "CLI",
+        "next": "端末で実行し、ブラウザのログイン画面で「許可する」を押す",
+        "step1": "下のコマンドを端末で実行します。",
+        "step2": "ブラウザにログイン画面が開いたら「許可する」を押します。開かなければ codex mcp login ideaboost を実行します。"
+      },
+      "other": {
+        "name": "その他",
+        "sub": "MCP に対応した AI",
+        "next": "AI の MCP の設定に足し、ログインして「許可する」を押す",
+        "step1": "AI の MCP の設定に、上の JSON を足すか、下のつなぐ URL をリモートの MCP（HTTP）として入れます。",
+        "step2": "Idea Boost のログイン画面で Google でログインし、「許可する」を押します。"
+      }
+    }
   }
 }

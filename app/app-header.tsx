@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AiConnectButton } from "@/features/ai-connect";
 import { signOut } from "@/features/auth";
 
 // root layoutがAppHeaderを描画しない匿名LPでは、ユーザーメニューのchunkを取得しない。
@@ -81,6 +82,16 @@ export function AppHeader({
         </p>
       )}
       <div className="flex min-w-0 items-center gap-3">
+        {/* 自分の AI をつなぐ入口。盤面・成果画面の入口と同じアイコンと言葉にする。 */}
+        <AiConnectButton
+          from={
+            pathname === "/home"
+              ? "home"
+              : /^\/completed-rooms\/[^/]+$/.test(pathname)
+                ? "outcome"
+                : "page"
+          }
+        />
         {/* 画面を移ったらメニューと確認の開閉状態を初期化する。 */}
         <UserMenu
           key={pathname}

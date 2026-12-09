@@ -53,6 +53,7 @@ import type {
   TimerState,
 } from "@/contracts/room-protocol";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { AiConnectButton } from "@/features/ai-connect";
 import { SignOutControl } from "@/features/auth";
 import {
   buildInviteMessage,
@@ -1186,6 +1187,11 @@ export function RoomBoardHeader({
                 ? nextStepButton("label")
                 : null}
 
+            {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}
+            <AiConnectButton
+              from={phase.kind === "free" ? "free-board" : "board"}
+              variant="hud"
+            />
             <Popover open={roomMenuOpen} onOpenChange={setRoomMenuOpen}>
               <PopoverTrigger asChild>
                 <Button

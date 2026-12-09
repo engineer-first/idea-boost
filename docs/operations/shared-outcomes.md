@@ -102,6 +102,8 @@
 
 参加者が自分の Claude（カスタムコネクタ）などから Idea Boost につなぎ、PRD の下書きを書く入口。費用は各自の AI の契約で払い、Idea Boost の AI（Workers AI）は使わない。
 
+- 画面の入口は「自分の AI をつなぐ」ダイアログ 1 つ（`features/ai-connect/`）。ログインした人のどの画面からも開ける：共通ヘッダーの右上（ホーム・成果の一覧と詳細など）、盤面とフリーボードの右上の操作欄、成果画面の見出しの右と PRD の段。道具ごとのつなぎ方（Cursor・VS Code は公式の追加リンク、ほかはコピーする 1 行）は `features/ai-connect/ai-connect-tools.ts` に、確かめた公式の説明と日付と一緒に置く。
+- ダイアログは `/api/me/ai-connections` でつなぐ先と、本人がつないだ AI（AI が名乗った名前・つないだ日・最後に使った日）を読む。最後に使った日は、トークンを渡すたび（最初の許可と 1 時間ごとの取り直し）に `OAUTH_KV` の `ib-last-used:<grant ID>` に残し、30 日で消える。許可・トークンの ID や値は返さない。ゲストには `signInRequired` を返し、ダイアログは Google でログインしてから開いた画面へ戻す（`?ai_connect=1`）。
 - 入口は `/api/mcp`（MCP の Streamable HTTP。JSON 応答だけで、状態を持たない）。OAuth は `/api/oauth/authorize`・`/api/oauth/token`・`/api/oauth/register`（動的クライアント登録）と、`/.well-known/oauth-authorization-server`・`/.well-known/oauth-protected-resource/api/mcp`。実装は `workers/mcp/`、道具の入力は `contracts/prd-mcp.ts`。
 - つなげるのは、Google でログインした、許可された組織の、退会していない人だけ。許可の画面は Idea Boost のログインを使い、つなぐ AI の名前（自己申告）と送り先のホストを出す。ゲストには許可させない。
 - 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）と、グラフのカード用の `list_waiting_cards`（自分が置き、回答を待つ指示のカード）・`get_card_context`（カードの指示と経路）・`submit_card_answer`（回答を 1 度だけ入れる）。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。

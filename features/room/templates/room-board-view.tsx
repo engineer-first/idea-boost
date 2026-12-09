@@ -53,6 +53,7 @@ import { canSendSharingReaction } from "@/contracts/sharing-reactions";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { AiConnectButton } from "@/features/ai-connect";
 import {
   DotVotePalette,
   DotVoteSticker,
@@ -2706,6 +2707,7 @@ export function RoomBoardView({
           }
           outcome={outcome}
           connected={!isDisconnected}
+          headerAction={<AiConnectButton from="outcome" />}
         />
         {feedback ? <FeedbackPanel feedback={feedback} /> : null}
       </>

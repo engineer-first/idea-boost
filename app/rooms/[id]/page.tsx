@@ -8,12 +8,11 @@ import {
 import { isUuid } from "@/contracts/ids";
 import { isLobby } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
-import { getLoginPath, signOut, startGoogleAccountLink } from "@/features/auth";
+import { getLoginPath, signOut } from "@/features/auth";
 import { buildInviteUrl } from "@/features/invite";
 import { VoiceInputSettingProvider } from "@/features/notes";
 import {
   getRoomPageMetadata,
-  OUTCOME_STEP_PARAM,
   RoomBoard,
   RoomEntryPreview,
 } from "@/features/room";
@@ -166,14 +165,6 @@ export default async function RoomPage({
             initialPhase={parsed.data.phase}
             sessionKind={user.kind}
             signOutAction={signOut}
-            prdSignIn={
-              user.kind === "guest"
-                ? startGoogleAccountLink.bind(
-                    null,
-                    `/completed-rooms/${parsed.data.roomId}?${OUTCOME_STEP_PARAM}=prd`,
-                  )
-                : undefined
-            }
             aiFeatures={settings.aiFeatures}
           />
         </VoiceInputSettingProvider>
