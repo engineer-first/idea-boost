@@ -138,6 +138,8 @@ it("良かったところは、書き終えて欄を離れたときに送る", a
   const liked = await screen.findByRole("textbox", {
     name: "募集の詳細の良かったところ",
   });
+  // 人と同じく、欄に入ってから書く。
+  fireEvent.focus(liked);
   fireEvent.change(liked, { target: { value: "参加までが短い" } });
   expect(fetch).toHaveBeenCalledTimes(1);
   await act(async () => {

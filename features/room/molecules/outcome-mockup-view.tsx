@@ -187,7 +187,12 @@ function MockupCard({
   const [liked, setLiked] = useState(screen.liked);
   // ほかの人が書き換えたら、書いていない間だけ取り込む。欄を離れただけでは書いた文を戻さない。
   const editing = useRef(false);
+  // 最初に描いた値は state の初期値で済んでいる。描いた直後（効果が走る前）に打ち始めても
+  // 打った文を初期値で戻さないよう、届いた値が変わったときだけ取り込む。
+  const received = useRef(screen.liked);
   useEffect(() => {
+    if (received.current === screen.liked) return;
+    received.current = screen.liked;
     if (!editing.current) setLiked(screen.liked);
   }, [screen.liked]);
   return (
