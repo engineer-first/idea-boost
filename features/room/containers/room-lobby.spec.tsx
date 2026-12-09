@@ -781,6 +781,49 @@ describe("ステップの時間の打ち替え", () => {
     }
   });
 
+  it("待ちを過ぎた後に別の失敗の帯へ替わっていたら、遅れて通っても消さない", () => {
+    vi.useFakeTimers();
+    try {
+      const socket = openWithStepMinutes();
+      const field = screen.getByRole("spinbutton", {
+        name: "2-1 課題に対する問い（個人）の時間（分）",
+      });
+      act(() => {
+        field.focus();
+      });
+      fireEvent.change(field, { target: { value: "9" } });
+      act(() => {
+        field.blur();
+      });
+      const sent = socket.sent
+        .map((data) => JSON.parse(data))
+        .find((message) => message.type === "room:step-minutes");
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      act(() => {
+        socket.simulateServerMessage({
+          type: "error",
+          code: "invalid-message",
+          kind: "failure",
+          message: "進行の記録を保存できませんでした。",
+        });
+      });
+      act(() => {
+        socket.simulateServerMessage({
+          type: "room:step-minutes-changed",
+          stepMinutes: { "2-1": 9 },
+          operationId: sent.operationId,
+        });
+      });
+      expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+        "進行の記録を保存できませんでした。",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {
     renderStart();
     for (const field of screen.getAllByRole("spinbutton", {

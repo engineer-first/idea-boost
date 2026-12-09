@@ -71,6 +71,8 @@ export function useStepMinutes({
   }, []);
   useEffect(() => {
     if (connected) return;
+    // 切れた後の通知は届かないので、取り下げの控えも捨てる（つなぎ直した状態で値を見せる）。
+    lateOperations.current.clear();
     for (const operationId of [...timeouts.current.keys()])
       settle(operationId, true);
   }, [connected, settle]);
@@ -108,6 +110,9 @@ export function useStepMinutes({
         if (lateOperations.current.delete(message.operationId))
           onRecoveredRef.current?.(t("minutesFailed"));
       }
+      // 待ちを過ぎた後に断られたなら、伝えた失敗のとおりなので取り下げの控えを外す。
+      if (message.type === "error" && message.operationId)
+        lateOperations.current.delete(message.operationId);
       if (
         message.type === "error" &&
         message.operationId &&

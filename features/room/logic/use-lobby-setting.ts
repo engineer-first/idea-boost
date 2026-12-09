@@ -82,7 +82,10 @@ export function useLobbySetting<T>({
     };
   }, []);
   useEffect(() => {
-    if (connected || timeouts.current.size === 0) return;
+    if (connected) return;
+    // 切れた後の通知は届かないので、取り下げの控えも捨てる（つなぎ直した状態で値を見せる）。
+    lateOperations.current.clear();
+    if (timeouts.current.size === 0) return;
     // 切れたら待っている変更をまとめて戻し、知らせは1回にする。
     for (const timeout of timeouts.current.values()) clearTimeout(timeout);
     timeouts.current.clear();
@@ -115,6 +118,9 @@ export function useLobbySetting<T>({
       if (changed) settle(changed, false);
       if (changed && lateOperations.current.delete(changed))
         onRecoveredRef.current?.(failedMessage);
+      // 待ちを過ぎた後に断られたなら、伝えた失敗のとおりなので取り下げの控えを外す。
+      if (message.type === "error" && message.operationId)
+        lateOperations.current.delete(message.operationId);
       if (
         message.type === "error" &&
         message.operationId &&
