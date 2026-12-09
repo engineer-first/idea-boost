@@ -2,7 +2,7 @@
 
 import { Pause, Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { FlowStep, PhaseNumber } from "@/contracts/room-flow";
 import type { NoteColor } from "@/contracts/room-protocol";
@@ -14,6 +14,8 @@ import {
   boardSampleSceneAt,
 } from "../logic/board-sample-scene";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
+import { useElementWidth } from "../logic/use-element-width";
+import { usePrefersReducedMotion } from "../logic/use-prefers-reduced-motion";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 import styles from "./flow-board-sample.module.css";
 import { SkippedStepsProvider } from "./skipped-steps-context";
@@ -80,47 +82,15 @@ function placementOf(scene: BoardSampleScene): readonly Point[] {
   return SHARED;
 }
 
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (!window.matchMedia) return;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
-
-// 枠の幅に合わせて盤面を縮める倍率。
-function useStageScale(): [RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.6);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const update = () => {
-      const width = element.clientWidth;
-      if (width > 0) setScale(width / STAGE_WIDTH);
-    };
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, scale];
-}
-
 export type FlowBoardSampleProps = {
   // 並んでいるステップ（外したステップは含めない）。
   steps: readonly FlowStep[];
   skippedSteps: SkippedSteps;
   selected: string;
   onSelect: (key: string) => void;
-  // ステップの印から選んだとき。渡さなければ onSelect を使う。
-  onDotSelect?: (key: string) => void;
+  // 押したボタンが見本ごと別の所へ移りうる選び方（印・止める）。移った先の同じボタンへ
+  // フォーカスを渡せるよう、どのボタンかも渡す。渡さなければ onSelect を使う。
+  onSelectKeepingFocus?: (key: string, target: "dot" | "play") => void;
   // 通しで見ている間に映しているステップ。止まっているときは null。
   onPlayingChange?: (key: string | null) => void;
   stepName: (key: string) => string;
@@ -132,15 +102,19 @@ export function FlowBoardSample({
   skippedSteps,
   selected,
   onSelect,
-  onDotSelect,
+  onSelectKeepingFocus,
   onPlayingChange,
   stepName,
   className,
 }: FlowBoardSampleProps) {
   const t = useTranslations("app.boardSample");
   const locale = useLocale();
-  const reducedMotion = useReducedMotion();
-  const [stageRef, scale] = useStageScale();
+  const reducedMotion = usePrefersReducedMotion();
+  // 枠の幅に合わせて盤面を縮める。
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const frameWidth = useElementWidth(frame);
+  const scale = frameWidth > 0 ? frameWidth / STAGE_WIDTH : 0.6;
+  const rootRef = useRef<HTMLElement>(null);
   // 通しで見ている間の位置。notice: 次へ進む前の予告の帯を出している。
   const [playing, setPlaying] = useState<{
     key: string;
@@ -159,17 +133,38 @@ export function FlowBoardSample({
     onPlayingChangeRef.current?.(playingKey);
   }, [playingKey]);
 
+  // 止めて、映していた画面を選んだままにする。押したボタンが見本ごと移っても、
+  // フォーカスが見本の中にあれば移った先の「通しで見る」へ渡す。
+  const finishRef = useRef<(key: string) => void>(() => {});
+  finishRef.current = (key: string) => {
+    const keepFocus = rootRef.current?.contains(document.activeElement);
+    setPlaying(null);
+    if (keepFocus && onSelectKeepingFocus) onSelectKeepingFocus(key, "play");
+    else onSelect(key);
+  };
+  const stop = () => {
+    if (playing) finishRef.current(playing.key);
+  };
+  // 通しで見ている間にほかから選ばれたら（行を押したなど）、止めてそれを見せる。
+  const [seenSelected, setSeenSelected] = useState(selected);
+  if (seenSelected !== selected) {
+    setSeenSelected(selected);
+    if (playing) setPlaying(null);
+  }
+
+  // 次へ進むタイマー。親が描き直しても数え直さないよう、次のステップは鍵で持つ。
+  const playingIndex = playing
+    ? steps.findIndex((step) => step.key === playing.key)
+    : -1;
+  const nextKey = playing ? (steps[playingIndex + 1]?.key ?? null) : null;
   useEffect(() => {
     if (!playing) return;
-    const index = steps.findIndex((step) => step.key === playing.key);
-    const next = steps[index + 1];
     const timer = setTimeout(
       () => {
         if (!playing.notice) {
           // 最後の画面まで見せたら、そこで止める。
-          if (!next) {
-            setPlaying(null);
-            onSelect(playing.key);
+          if (!nextKey) {
+            finishRef.current(playing.key);
             return;
           }
           setPlaying({
@@ -179,19 +174,12 @@ export function FlowBoardSample({
           });
           return;
         }
-        if (next) setPlaying({ key: next.key, notice: false, endsAt: 0 });
+        if (nextKey) setPlaying({ key: nextKey, notice: false, endsAt: 0 });
       },
       playing.notice ? BOARD_SAMPLE_NOTICE_MS : BOARD_SAMPLE_SCENE_MS,
     );
     return () => clearTimeout(timer);
-  }, [playing, steps, onSelect]);
-
-  // 止めたら、いま映している画面を選んだままにする。
-  const stop = () => {
-    if (!playing) return;
-    onSelect(playing.key);
-    setPlaying(null);
-  };
+  }, [playing, nextKey]);
 
   // 決定の画面に入ってから押す。本物と同じはんこの動きを見せる。
   const [stamped, setStamped] = useState<string | null>(null);
@@ -223,11 +211,12 @@ export function FlowBoardSample({
 
   return (
     <section
+      ref={rootRef}
       aria-label={t("title")}
       className={className ? `${styles.sample} ${className}` : styles.sample}
     >
       <div
-        ref={stageRef}
+        ref={setFrame}
         className={styles.frame}
         style={{ height: STAGE_HEIGHT * scale }}
       >
@@ -367,14 +356,21 @@ export function FlowBoardSample({
                 title={stepName(step.key)}
                 onClick={() => {
                   setPlaying(null);
-                  (onDotSelect ?? onSelect)(step.key);
+                  if (onSelectKeepingFocus)
+                    onSelectKeepingFocus(step.key, "dot");
+                  else onSelect(step.key);
                 }}
               />
             );
           })}
         </div>
         {playing ? (
-          <button type="button" className={styles.play} onClick={stop}>
+          <button
+            type="button"
+            className={styles.play}
+            data-sample-play
+            onClick={stop}
+          >
             <Pause aria-hidden="true" className="size-4" />
             {t("stop")}
           </button>
@@ -382,6 +378,7 @@ export function FlowBoardSample({
           <button
             type="button"
             className={styles.play}
+            data-sample-play
             onClick={() => {
               const first = steps[0];
               if (first)

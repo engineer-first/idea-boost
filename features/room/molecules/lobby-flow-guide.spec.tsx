@@ -622,3 +622,120 @@ it("狭い幅で見本の印を押すと、見本が移った先の同じ印に�
     document.querySelector('li[data-flow-step="2-1"]')?.contains(dot),
   ).toBe(true);
 });
+
+function ModeGuide() {
+  const [boardMode, setBoardMode] = useState<"flow" | "free">("flow");
+  return (
+    <LobbyFlowGuide
+      skippedSteps={[]}
+      onSkipToggle={() => {}}
+      boardSample
+      boardMode={boardMode}
+      onBoardModeChange={setBoardMode}
+    />
+  );
+}
+
+describe("盤面の見本の行き来", () => {
+  const listed = (key: string) => {
+    const found = document.querySelector<HTMLElement>(
+      `li[data-flow-step="${key}"]`,
+    );
+    if (!found) throw new Error(`${key} の行が無い`);
+    return found;
+  };
+  const wide = () => {
+    const spy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1000);
+    onTestFinished(() => spy.mockRestore());
+  };
+
+  it("狭い幅で行の中の × にフォーカスが入っても、見本は動かない", () => {
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    act(() =>
+      screen.getByRole("button", { name: "1-3 グループ化を外す" }).focus(),
+    );
+    expect(
+      listed("1-1").contains(screen.getByTestId("flow-board-sample")),
+    ).toBe(true);
+  });
+
+  it("フリーボードから流れに戻しても、広い幅では見本を右の列に置く", () => {
+    // 外れた要素は幅 0 と知らせる、本物の ResizeObserver に似せた見張り。
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.isConnected ? 1000 : 0;
+      });
+    onTestFinished(() => width.mockRestore());
+    const observers = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: () => void) {}
+        observe() {
+          observers.add(this.callback);
+        }
+        disconnect() {
+          observers.delete(this.callback);
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const notify = () =>
+      act(() => {
+        for (const callback of [...observers]) callback();
+      });
+    render(<ModeGuide />);
+    fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
+    notify();
+    fireEvent.click(
+      screen.getByRole("radio", { name: /課題からアイデアまで/ }),
+    );
+    notify();
+    const sample = screen.getByTestId("flow-board-sample");
+    expect(listed("1-1").contains(sample)).toBe(false);
+  });
+
+  it("狭い幅で通しで見るを止めると、見本が移った先の「通しで見る」にフォーカスが残る", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "通しで見る" }));
+    act(() => vi.advanceTimersByTime(2600));
+    act(() => vi.advanceTimersByTime(3000));
+    const stop = screen.getByRole("button", { name: "止める" });
+    act(() => stop.focus());
+    fireEvent.click(stop);
+    const play = screen.getByRole("button", { name: "通しで見る" });
+    expect(listed("1-2").contains(play)).toBe(true);
+    expect(play).toHaveFocus();
+  });
+
+  it("広い幅で通しで見ている間に行を押すと、止めてその行を見せる", () => {
+    wide();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "通しで見る" }));
+    fireEvent.click(listed("2-2"));
+    expect(screen.queryByRole("button", { name: "止める" })).toBeNull();
+    expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+      "data-scene",
+      "2-2",
+    );
+  });
+});

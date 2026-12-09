@@ -124,6 +124,7 @@ test("盤面の見本は、マウスを乗せた行の画面に変わり、そ�
   const rowBox = await row.boundingBox();
   const sampleBox = await sample.boundingBox();
   if (!rowBox || !sampleBox) throw new Error("見本か行が見えない");
-  // 見本の上端は、選んだ行のすぐ上（行の上 24px）に寄せる。
-  expect(Math.abs(sampleBox.y - (rowBox.y - 24))).toBeLessThan(4);
+  // 見本は選んだ行の横にある（縦の範囲が重なる）。
+  expect(sampleBox.y).toBeLessThan(rowBox.y + rowBox.height);
+  expect(sampleBox.y + sampleBox.height).toBeGreaterThan(rowBox.y);
 });

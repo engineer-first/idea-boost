@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listFlowSteps } from "@/contracts/room-flow";
+import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { FlowBoardSample } from "./flow-board-sample";
 
 const stepName = (key: string) => `${key} の名前`;
@@ -16,14 +17,14 @@ function Sample({
   skipped = [],
   initial = "1-1",
 }: {
-  skipped?: string[];
+  skipped?: SkippedSteps;
   initial?: string;
 }) {
   const [selected, setSelected] = useState(initial);
   return (
     <FlowBoardSample
       steps={listFlowSteps(skipped)}
-      skippedSteps={skipped as never}
+      skippedSteps={skipped}
       selected={selected}
       onSelect={setSelected}
       stepName={stepName}

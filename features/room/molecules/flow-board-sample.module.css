@@ -29,7 +29,7 @@
 .noteBody {
   padding: 12px 14px;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.45;
 }
 .votes {
@@ -133,15 +133,17 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* 丸は 1 段に並べ、狭い幅では丸の間を詰める。 */
 .dots {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
 }
-/* 押せる大きさは 22×32px、見える印は中の小さな丸。 */
+/* 押せる大きさは 24×32px、見える印は中の小さな丸。 */
 .dot {
   display: grid;
   place-items: center;
-  width: 22px;
+  flex: 0 1 24px;
+  min-width: 20px;
   height: 32px;
   border-radius: var(--ib-rounded-full);
   cursor: pointer;
@@ -175,7 +177,7 @@
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 .play:hover {

@@ -4,7 +4,6 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type Ref,
-  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -62,6 +61,7 @@ import {
 } from "../logic/flow-step-slots";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
+import { useElementWidth } from "../logic/use-element-width";
 import { useFlowStepDrag } from "../logic/use-flow-step-drag";
 import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
@@ -125,25 +125,6 @@ export type LobbyFlowGuideProps = {
 const SIDE_SAMPLE_MIN_WIDTH = 940;
 // マウスが行の上を通り過ぎただけで見本が切り替わらないよう、少し止まってから選ぶ。
 const HOVER_SELECT_MS = 120;
-
-function useWideEnough(
-  ref: RefObject<HTMLElement | null>,
-  enabled: boolean,
-  minWidth: number,
-): boolean {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!enabled || !element) return;
-    const update = () => setWide(element.clientWidth >= minWidth);
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, enabled, minWidth]);
-  return enabled && wide;
-}
 
 function kindOfKey(key: string): StepKind | undefined {
   const [phase, step] = key.split("-").map(Number);
@@ -642,12 +623,12 @@ export function LobbyFlowGuide({
   // 通しで見ている間に映しているステップ。行の印はこちらを追う。
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const highlighted = playingKey ?? previewed;
-  const builderRef = useRef<HTMLDivElement>(null);
-  const wideSample = useWideEnough(
-    builderRef,
-    boardSample,
-    SIDE_SAMPLE_MIN_WIDTH,
+  // 組み立ての欄はフリーボードの間は描かないので、要素そのものを持って見張り直す。
+  const [builderElement, setBuilderElement] = useState<HTMLDivElement | null>(
+    null,
   );
+  const builderWidth = useElementWidth(boardSample ? builderElement : null);
+  const wideSample = boardSample && builderWidth >= SIDE_SAMPLE_MIN_WIDTH;
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -655,15 +636,13 @@ export function LobbyFlowGuide({
     },
     [],
   );
-  // 狭い幅で見本の印を押すと見本が別の行へ移るので、移った先の同じ印へフォーカスを渡す。
-  const [sampleDotFocus, setSampleDotFocus] = useState<string | null>(null);
+  // 狭い幅で見本の印・止めるを押すと見本が別の行へ移るので、移った先の同じボタンへフォーカスを渡す。
+  const [sampleFocus, setSampleFocus] = useState<string | null>(null);
   useEffect(() => {
-    if (!sampleDotFocus) return;
-    setSampleDotFocus(null);
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-sample-dot="${sampleDotFocus}"]`)
-      ?.focus();
-  }, [sampleDotFocus]);
+    if (!sampleFocus) return;
+    setSampleFocus(null);
+    listRef.current?.querySelector<HTMLElement>(sampleFocus)?.focus();
+  }, [sampleFocus]);
   // 広い幅では、見本を選んだ行の高さに合わせて右の列に置く。ページには貼り付けない。
   const sampleColumnRef = useRef<HTMLDivElement>(null);
   const samplePanelRef = useRef<HTMLDivElement>(null);
@@ -686,8 +665,10 @@ export function LobbyFlowGuide({
     };
     place();
     if (typeof ResizeObserver === "undefined") return;
+    // 列の高さと、見本自身の高さ（縮める倍率で変わる）のどちらが変わっても置き直す。
     const observer = new ResizeObserver(place);
     observer.observe(column);
+    observer.observe(panel);
     return () => observer.disconnect();
   }, [wideSample, sampleAnchor]);
   const sample =
@@ -697,9 +678,14 @@ export function LobbyFlowGuide({
         skippedSteps={skippedSteps ?? []}
         selected={previewed}
         onSelect={setPreviewKey}
-        onDotSelect={(key) => {
+        onSelectKeepingFocus={(key, target) => {
           setPreviewKey(key);
-          if (!wideSample) setSampleDotFocus(key);
+          if (!wideSample)
+            setSampleFocus(
+              target === "dot"
+                ? `[data-sample-dot="${key}"]`
+                : "[data-sample-play]",
+            );
         }}
         onPlayingChange={setPlayingKey}
         stepName={stepLabel}
@@ -864,7 +850,7 @@ export function LobbyFlowGuide({
               data-testid="lobby-flow-band"
             />
             <div
-              ref={builderRef}
+              ref={setBuilderElement}
               className={styles.builder}
               data-editable={editable || undefined}
               data-side-sample={wideSample || undefined}
@@ -951,7 +937,10 @@ export function LobbyFlowGuide({
                               data-flow-draggable={movable || undefined}
                               data-flow-step={step.number}
                               data-previewed={
-                                boardSample && highlighted === step.number
+                                // 狭い幅では見本を入れた行に印を残し、印と見本を離さない。
+                                boardSample &&
+                                (wideSample ? highlighted : previewed) ===
+                                  step.number
                                   ? true
                                   : undefined
                               }
@@ -976,11 +965,9 @@ export function LobbyFlowGuide({
                               onFocus={
                                 boardSample
                                   ? (event) => {
-                                      if (
-                                        (event.target as Element).closest(
-                                          "[data-no-drag]",
-                                        )
-                                      )
+                                      // 行そのものに入ったときだけ選ぶ。× や ＋ に入ったときに見本が動くと、
+                                      // 押したボタンが押す前にずれてしまう。
+                                      if (event.target !== event.currentTarget)
                                         return;
                                       setPreviewKey(step.number);
                                     }

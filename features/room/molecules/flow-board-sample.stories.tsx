@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
+import { userEvent, within } from "storybook/test";
 import { listFlowSteps } from "@/contracts/room-flow";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { FlowBoardSample } from "./flow-board-sample";
@@ -54,4 +55,16 @@ export const Decide: Story = { name: "決定", args: { initial: "1-5" } };
 export const DecideWithoutVote: Story = {
   name: "決定（投票・グループ化を外した）",
   args: { initial: "1-5", skipped: ["1-3", "1-4"] },
+};
+
+// 通しで見るの途中。ステップの間に本物の予告の帯を縮めて重ねる。
+export const PlayingNotice: Story = {
+  name: "通しで見る（予告の帯）",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "通しで見る" }));
+    await canvas.findByTestId("advance-notice-band", undefined, {
+      timeout: 4000,
+    });
+  },
 };
