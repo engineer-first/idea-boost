@@ -8,9 +8,6 @@ import {
   usePhaseTransition,
 } from "./use-phase-transition";
 
-const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
-
 const step = (phase: 1 | 2 | 3, stepNumber: number): RoomPhase =>
   ({ kind: "step", phase, step: stepNumber }) as RoomPhase;
 
@@ -45,7 +42,6 @@ describe("usePhaseTransition", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     reduced = false;
-    captureAnalyticsEvent.mockClear();
     vi.stubGlobal(
       "matchMedia",
       vi.fn((query: string) => ({
@@ -80,10 +76,6 @@ describe("usePhaseTransition", () => {
     const { result, rerender } = setup(step(1, 5));
     rerender({ live: true, phase: step(2, 1) });
     expect(result.current).toMatchObject({ from: 1, to: 2, reduced: false });
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_phase_entered", {
-      phase: "hmw",
-      motion: "full",
-    });
     act(() => vi.advanceTimersByTime(PHASE_TRANSITION_MS - 1));
     expect(result.current).not.toBeNull();
     act(() => vi.advanceTimersByTime(1));
@@ -107,10 +99,6 @@ describe("usePhaseTransition", () => {
     });
     rerender({ live: true, phase: step(2, 1) });
     expect(result.current).toBeNull();
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_phase_entered", {
-      phase: "hmw",
-      motion: "skipped",
-    });
 
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -142,6 +130,5 @@ describe("usePhaseTransition", () => {
     const { result, rerender } = setup(step(1, 4));
     rerender({ live: true, phase: step(1, 5) });
     expect(result.current).toBeNull();
-    expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
 });

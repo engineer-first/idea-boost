@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomPhase } from "@/contracts/phase";
 import type { PhaseNumber } from "@/contracts/room-flow";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 
 // フェーズの変わり目（課題 → 問い、問い → アイデア）で、盤面を引いて隣の盤面へ移る動きの長さ。
 // タイマーや進行の時間は食わない（サーバーの進行とは別に、手元で上に重ねて見せるだけ）。
@@ -17,12 +16,6 @@ export type ActivePhaseTransition = PhaseTransition & {
   /** 動きごとに変わる鍵。続けて進んだときも動きを始めからやり直す。 */
   key: number;
   reduced: boolean;
-};
-
-const ANALYTICS_PHASE: Record<PhaseNumber, string> = {
-  1: "issue",
-  2: "hmw",
-  3: "idea",
 };
 
 // 前に見ていた工程から、次のフェーズへ進んだときだけ盤面を移る。
@@ -67,16 +60,12 @@ export function usePhaseTransition(
     }
     const transition = getPhaseTransition(previous, phase);
     if (!transition) return;
-    const hidden = document.visibilityState === "hidden";
-    const reduced = prefersReducedMotion();
-    void captureAnalyticsEvent("room_phase_entered", {
-      phase: ANALYTICS_PHASE[transition.to],
-      motion: hidden ? "skipped" : reduced ? "reduced" : "full",
-    });
-    if (hidden) {
+    // フェーズに入ったことは room_step_entered（use-room-state）で数えるので、ここでは送らない。
+    if (document.visibilityState === "hidden") {
       setActive(null);
       return;
     }
+    const reduced = prefersReducedMotion();
     keyRef.current += 1;
     setActive({ ...transition, key: keyRef.current, reduced });
   }, [phaseKey, live]);
