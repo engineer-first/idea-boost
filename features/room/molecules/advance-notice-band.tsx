@@ -8,15 +8,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { isResultStep, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import {
   type AdvanceFromPhase,
   getAdvanceNoticeSecondsLeft,
-  getNextLabelKey,
-  getNextStepPhase,
+  nextFlowStepOf,
+  nextLabelKeyOf,
 } from "../logic/advance-notice";
 import styles from "./advance-notice-band.module.css";
-import { isSkippedStep, useBoardSkippedSteps } from "./skipped-steps-context";
+import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
@@ -88,16 +87,22 @@ export function AdvanceNoticeBand({
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
-  const skippedSteps = useBoardSkippedSteps();
+  // 外したステップは並ばず、並べ替えたルームはその順（ADR 0045）。
+  const flowSteps = useBoardFlowSteps();
   const seconds = getAdvanceNoticeSecondsLeft(endsAt, serverOffsetMs, now);
   const leftRatio =
     durationMs > 0
       ? Math.min(1, Math.max(0, (endsAt - (now + serverOffsetMs)) / durationMs))
       : 0;
   // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
-  const next = getNextStepPhase(phase, skippedSteps);
+  const next = nextFlowStepOf(phase, flowSteps);
+  const nextKind = next
+    ? flowSteps.find(
+        (item) => item.phase === next.phase && item.step === next.step,
+      )?.kind
+    : undefined;
   const phaseKey =
-    phase.kind === "free" ? "free" : `${phase.phase}-${phase.step}`;
+    phase.kind === "free" ? "free" : stepNameKeyAt(flowSteps, phase);
   const who =
     cause === "member"
       ? translate("whoMember", { name: initiatorName ?? "" })
@@ -133,20 +138,17 @@ export function AdvanceNoticeBand({
               {translate("nextStep", {
                 number: `${next.phase}-${next.step}`,
                 name: (stepNames as (key: string) => string)(
-                  `stepNames.${next.phase}-${next.step}`,
+                  `stepNames.${stepNameKeyAt(flowSteps, next)}`,
                 ),
               })}
             </p>
             <p className={styles.todo}>
-              {next &&
-              isResultStep(next) &&
-              isSkippedStep(
-                skippedSteps,
-                next.phase,
-                VOTING_STEP_BY_PHASE[next.phase],
+              {nextKind === "decide" &&
+              !flowSteps.some(
+                (item) => item.phase === next.phase && item.kind === "vote",
               )
                 ? translate(`todoWithoutVotes.${next.phase}`)
-                : translate(`todo.${getNextLabelKey(phase, skippedSteps)}`)}
+                : translate(`todo.${nextLabelKeyOf(phase, flowSteps)}`)}
             </p>
             <p className={styles.enough}>{translate(`enough.${phaseKey}`)}</p>
           </>

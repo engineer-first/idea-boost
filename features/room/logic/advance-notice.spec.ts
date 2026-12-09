@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { boardFlowStepsOf, defaultFlowSteps } from "@/contracts/flow-steps";
 import {
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
+  nextFlowStepOf,
+  nextLabelKeyOf,
   skipsIntoCandidateStep,
 } from "./advance-notice";
 
@@ -80,5 +83,33 @@ describe("skipsIntoCandidateStep", () => {
     expect(skipsIntoCandidateStep(at(1, 2), [])).toBe(false);
     expect(skipsIntoCandidateStep(at(2, 2), [])).toBe(false);
     expect(skipsIntoCandidateStep(at(1, 5), ["1-3"])).toBe(false);
+  });
+});
+
+describe("並べ替えたルームの次のステップと「次:」の呼び方（ADR 0045）", () => {
+  // アイデアのフェーズで、投票を2軸評価の前へ動かした並び。
+  const arranged = defaultFlowSteps([], 1);
+  const map = arranged.findIndex((step) => step.id === "3-3");
+  [arranged[map], arranged[map + 1]] = [arranged[map + 1], arranged[map]];
+  const steps = boardFlowStepsOf(arranged, [], 1);
+  const at = (phase: 1 | 2 | 3, step: number) =>
+    ({ kind: "step", phase, step }) as const;
+
+  it("次は並びの次の位置", () => {
+    expect(nextFlowStepOf(at(3, 2), steps)).toEqual(at(3, 3));
+    expect(nextFlowStepOf(at(2, 4), steps)).toEqual(at(3, 1));
+    expect(nextFlowStepOf(at(3, 5), steps)).toBeNull();
+    expect(nextFlowStepOf({ kind: "free" }, steps)).toEqual(at(3, 5));
+    expect(nextFlowStepOf({ kind: "lobby" }, steps)).toBeNull();
+  });
+
+  it("「次:」は、次のステップの名前（並べ替えた先の種類）で示す", () => {
+    // 共有の次は投票（既定の鍵 3-4 の手前の 3-3 で引く）、投票の次は2軸評価。
+    expect(nextLabelKeyOf(at(3, 2), steps)).toBe("3-3");
+    expect(nextLabelKeyOf(at(3, 3), steps)).toBe("3-2");
+    expect(nextLabelKeyOf(at(3, 4), steps)).toBe("3-4");
+    // フェーズの最後と最終ステップは、次のフェーズ・成果を示す。
+    expect(nextLabelKeyOf(at(2, 4), steps)).toBe("2-4");
+    expect(nextLabelKeyOf(at(3, 5), steps)).toBe("3-5");
   });
 });

@@ -29,8 +29,8 @@ import {
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 import {
-  isVotingSkippedIn,
-  useBoardSkippedSteps,
+  isVotingSkippedInSteps,
+  useBoardFlowSteps,
   useBoardStartPhase,
 } from "./skipped-steps-context";
 import { StepGuideIllustration } from "./step-guide-illustration";
@@ -340,7 +340,7 @@ export function StepOneOnboardingSlide({
   const wasOpenRef = useRef(false);
   // 「進め方」から開ける案内。自動で開くかどうかは getStepGuideSlides で決める。
   const customIdeaMapAxes = useCustomIdeaMapAxes();
-  const skippedSteps = useBoardSkippedSteps();
+  const flowSteps = useBoardFlowSteps();
   const startPhase = useBoardStartPhase();
   const slides = withoutDecidedQuestion(
     withoutVotesInDecision(
@@ -353,7 +353,7 @@ export function StepOneOnboardingSlide({
         locale === "en" ? "en" : "ja",
       ),
       phaseKey,
-      isVotingSkippedIn(phaseKey, skippedSteps),
+      isVotingSkippedInSteps(flowSteps, Number(phaseKey.split("-")[0])),
       locale === "en" ? "en" : "ja",
     ),
     phaseKey,

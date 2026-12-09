@@ -1415,6 +1415,7 @@ export function RoomBoard({
         skippedSteps={
           roomState.boardMode === "free" ? undefined : roomState.skippedSteps
         }
+        flowSteps={roomState.boardMode === "free" ? null : roomState.flowSteps}
         timerUpdateVersion={roomState.timerUpdateVersion}
         displayName={displayName}
         roomName={roomName}

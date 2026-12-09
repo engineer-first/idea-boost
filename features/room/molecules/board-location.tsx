@@ -3,17 +3,13 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { RoomPhase } from "@/contracts/phase";
-import { listFlowSteps } from "@/contracts/room-flow";
-import { getNextLabelKey } from "../logic/advance-notice";
+import { nextLabelKeyOf } from "../logic/advance-notice";
 import { PHASE_MARKERS } from "../logic/phase-labels";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import {
-  useBoardSkippedSteps,
-  useBoardStartPhase,
-} from "./skipped-steps-context";
+import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
 const WIDE_QUERY = "(width >= 900px)";
@@ -112,8 +108,8 @@ export function BoardLocation({
     phase.kind === "step" ? translate(`phaseNames.${phase.phase}`) : title;
   // 開始待ちで外したステップは、進み具合の数にも入れない。
   // アイデアから始めた部屋は、通らない課題・問いのフェーズのステップも数えない。
-  const skippedSteps = useBoardSkippedSteps();
-  const flowSteps = listFlowSteps(skippedSteps, useBoardStartPhase());
+  // 並べ替えたルームは、その並びの順に数え、その位置の種類の名前で示す（ADR 0045）。
+  const flowSteps = useBoardFlowSteps();
   const currentPosition =
     phase.kind === "step"
       ? flowSteps.findIndex(
@@ -122,16 +118,16 @@ export function BoardLocation({
       : 0;
   const stepLabel =
     phase.kind === "step"
-      ? translate(`stepNames.${phase.phase}-${phase.step}`)
+      ? translate(`stepNames.${stepNameKeyAt(flowSteps, phase)}`)
       : "";
   const customMapStepName = useCustomMapStepName();
   // スマホ縦は上端をタイマーのゲージに使うので、進み具合の線は出さない。全体の流れは札を開いて見る。
   const isPhoneBoard = usePhoneBoard();
   const fullStepLabel =
     phase.kind === "step"
-      ? phase.phase === 3 && phase.step === 3 && customMapStepName
+      ? stepNameKeyAt(flowSteps, phase) === "3-3" && customMapStepName
         ? customMapStepName
-        : translate(`fullSteps.${phase.phase}-${phase.step}`)
+        : translate(`fullSteps.${stepNameKeyAt(flowSteps, phase)}`)
       : title;
   // フリーボードは 3 つのフェーズを通らないので、名前だけを出し、流れを開く入口は置かない。
   if (phase.kind === "free")
@@ -234,9 +230,7 @@ export function BoardLocation({
               {phase.kind === "step" && !outcomePublished && (
                 <span className={styles.next}>
                   {t("next")}
-                  {translate(
-                    `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
-                  )}
+                  {translate(`nextLabels.${nextLabelKeyOf(phase, flowSteps)}`)}
                 </span>
               )}
             </span>
