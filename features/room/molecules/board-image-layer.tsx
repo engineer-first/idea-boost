@@ -31,6 +31,9 @@ export type BoardImageLayerProps = {
   onDraggingChange?: (dragging: boolean) => void;
 };
 
+/** カードの上に出す「画面 n」の札の高さ（板の座標）。操作の列はこの上に出す。 */
+export const BOARD_IMAGE_LABEL_SPACE = 28;
+
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
 const DRAG_THRESHOLD = 4;
 const SELECTED_SHADOW =
@@ -202,7 +205,8 @@ export function BoardImageLayer({
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-7 left-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+              style={{ top: -BOARD_IMAGE_LABEL_SPACE }}
+              className="pointer-events-none absolute left-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
             >
               {label}
             </span>

@@ -72,7 +72,10 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { BoardImageActions } from "../molecules/board-image-actions";
-import { BoardImageLayer } from "../molecules/board-image-layer";
+import {
+  BOARD_IMAGE_LABEL_SPACE,
+  BoardImageLayer,
+} from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
@@ -1183,7 +1186,13 @@ export function RoomBoard({
         actions:
           selectedBoardImages.length > 0 && !boardImageDragging
             ? {
-                boxes: selectedBoardImages,
+                // 「画面 n」の札も含めた枠にし、操作の列が札を隠さないようにする。
+                boxes: selectedBoardImages.map((image) => ({
+                  x: image.x,
+                  y: image.y - BOARD_IMAGE_LABEL_SPACE,
+                  width: image.width,
+                  height: image.height + BOARD_IMAGE_LABEL_SPACE,
+                })),
                 node: (
                   <BoardImageActions
                     count={selectedBoardImages.length}
