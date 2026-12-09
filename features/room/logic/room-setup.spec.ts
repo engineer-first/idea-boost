@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
-import { roomSetupOf } from "./room-setup";
+import type { SkippedSteps } from "@/contracts/skipped-steps";
+import { applyRoomSetup, roomSetupOf } from "./room-setup";
 
 // 「自分でカスタム」は、ホームで選んでいたプリセットを組み立てのもとにする。
 describe("プリセットをもとにした設定一式", () => {
@@ -28,5 +30,59 @@ describe("プリセットをもとにした設定一式", () => {
       boardMode: "free",
       boardFeatures: { branch: true },
     });
+  });
+});
+
+// 組み立てた並び（ADR 0045）は、外したステップを送った後に、ルームの並びとして送る。
+describe("組み立てた設定一式を開始待ちへ当てる", () => {
+  const arranged = (() => {
+    const steps = defaultFlowSteps([], 1);
+    const index = steps.findIndex((step) => step.id === "1-3");
+    [steps[index], steps[index + 1]] = [steps[index + 1], steps[index]];
+    return steps;
+  })();
+  const targets = (flowSteps: FlowSteps | null) => {
+    const calls: string[] = [];
+    const setting = <T>(value: T) => ({ value, change: vi.fn() });
+    return {
+      calls,
+      targets: {
+        boardMode: setting(DEFAULT_ROOM_SETUP.boardMode),
+        startPhase: setting(DEFAULT_ROOM_SETUP.startPhase),
+        ideaMapSettings: setting(DEFAULT_ROOM_SETUP.ideaMapSettings),
+        boardFeatures: setting(DEFAULT_ROOM_SETUP.boardFeatures),
+        noteStyle: setting(DEFAULT_ROOM_SETUP.noteStyle),
+        skippedSteps: [],
+        stepMinutes: {},
+        replaceSkippedSteps: (skipped: SkippedSteps) =>
+          calls.push(`skips:${skipped.join(",")}`),
+        changeStepMinutes: vi.fn(),
+        flowSteps: {
+          value: flowSteps,
+          arrange: (steps: FlowSteps) =>
+            calls.push(`arrange:${steps.map((step) => step.id).join(",")}`),
+        },
+      },
+    };
+  };
+
+  it("並べ替えた並びは、ルームの並びとして送る", () => {
+    const { calls, targets: t } = targets(defaultFlowSteps([], 1));
+    applyRoomSetup({ ...DEFAULT_ROOM_SETUP, steps: arranged }, t);
+    expect(calls).toEqual([
+      `arrange:${arranged.map((step) => step.id).join(",")}`,
+    ]);
+  });
+
+  it("プリセットの順の設定を、並べ替えたルームへ当てると、外したステップを送り直して並べ替えをやめる", () => {
+    const { calls, targets: t } = targets(arranged);
+    applyRoomSetup(DEFAULT_ROOM_SETUP, t);
+    expect(calls).toEqual(["skips:"]);
+  });
+
+  it("並びを配らない旧サーバーには、並びを送らない", () => {
+    const { calls, targets: t } = targets(null);
+    applyRoomSetup({ ...DEFAULT_ROOM_SETUP, steps: arranged }, t);
+    expect(calls).toEqual([]);
   });
 });

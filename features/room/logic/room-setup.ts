@@ -1,5 +1,6 @@
 import type { BoardFeatures } from "@/contracts/board-features";
 import type { BoardMode } from "@/contracts/board-mode";
+import type { FlowSteps } from "@/contracts/flow-steps";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import {
@@ -13,6 +14,7 @@ import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
+import { isPresetOrder } from "./flow-step-order";
 import { applyRoomRecipe } from "./room-recipe";
 
 type Setting<T> = { value: T; change: (value: T) => void };
@@ -27,6 +29,8 @@ export type RoomSetupTargets = {
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
   changeStepMinutes: (step: StepKey, minutes: number) => void;
+  // ルームの並び（ADR 0045）。value が null なら並びを配らない旧サーバーなので、並びは送らない。
+  flowSteps?: { value: FlowSteps | null; arrange: (steps: FlowSteps) => void };
 };
 
 // 自分で組み立てた流れの設定一式を、開始待ちの設定として送る。今と同じ設定は送らない。
@@ -40,10 +44,21 @@ export function applyRoomSetup(
   sendIfChanged(targets.boardFeatures, setup.boardFeatures);
   sendIfChanged(targets.noteStyle, setup.noteStyle);
   sendIfChanged(targets.ideaMapSettings, setup.ideaMapSettings);
+  const room = targets.flowSteps?.value ? targets.flowSteps : null;
+  const steps = setup.steps && !isPresetOrder(setup.steps) ? setup.steps : null;
+  // 並べ替えたルームへプリセットの順を当てるときは、外したステップが同じでも送り直す
+  // （RoomDO は外したステップを受けると並べ替えをやめる）。
+  const roomArranged = !!room?.value && !isPresetOrder(room.value);
+  if (roomArranged && !steps) targets.replaceSkippedSteps(setup.skippedSteps);
   applyRoomRecipe(
     { skippedSteps: setup.skippedSteps, stepMinutes: setup.stepMinutes },
-    targets,
+    roomArranged && !steps
+      ? { ...targets, skippedSteps: setup.skippedSteps }
+      : targets,
   );
+  // 並べ替えた並びは、外したステップを送った後に送る（外したステップを受けると並べ替えをやめるため）。
+  if (room && steps && JSON.stringify(room.value) !== JSON.stringify(steps))
+    room.arrange(steps);
 }
 
 function sendIfChanged<T>({ value, change }: Setting<T>, next: T): void {
