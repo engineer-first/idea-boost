@@ -133,14 +133,17 @@ test("盤面の見本は、マウスを乗せた行の画面に変わり、そ�
 
 // そのフェーズの行の識別子（足したステップは "x" で始まる）。
 const phaseRows = (phase: number) =>
-  page.getByTestId("lobby-flow-guide").evaluate((guide, marker) => {
-    const heading = Array.from(guide.querySelectorAll("h3")).find((item) =>
-      item.textContent?.startsWith(marker),
-    );
-    return Array.from(
-      heading?.closest("li")?.querySelectorAll("li[data-flow-step]") ?? [],
-    ).map((item) => (item as HTMLElement).dataset.flowStep ?? "");
-  }, "①②③"[phase - 1]);
+  page.getByTestId("lobby-flow-guide").evaluate(
+    (guide, marker) => {
+      const heading = Array.from(guide.querySelectorAll("h3")).find((item) =>
+        item.textContent?.startsWith(marker),
+      );
+      return Array.from(
+        heading?.closest("li")?.querySelectorAll("li[data-flow-step]") ?? [],
+      ).map((item) => (item as HTMLElement).dataset.flowStep ?? "");
+    },
+    "①②③"[phase - 1],
+  );
 
 test("並べ替えられる流れでは、書く・共有・決定も含めどの行も持って動かせ、離した所へ入る", async () => {
   await open("room-lobbyflowguide--arrangeable-steps-wide");

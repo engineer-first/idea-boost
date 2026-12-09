@@ -19,6 +19,14 @@ import {
   type SkippableStepKey,
 } from "@/contracts/skipped-steps";
 
+// 持っているもの。並んでいる行（識別子）か、部品の一覧の部品（種類）。
+export type FlowDragSource =
+  | { type: "step"; key: string }
+  | { type: "part"; kind: StepKind };
+
+// 並びを配らない旧サーバーで、部品の一覧に並べる種類（外せる種類）。
+export const FLOW_PART_KINDS = ["group", "map", "vote"] as const;
+
 // 行の間の名前。"フェーズ:その後ろの行の識別子"、フェーズの最後は "フェーズ:end"。
 export type FlowGapId = `${PhaseNumber}:${string}`;
 

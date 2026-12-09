@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import type { RoomPhase } from "@/contracts/phase";
 import { useCustomMapStepName } from "./idea-map-settings-context";
 
@@ -40,13 +41,14 @@ export function PhaseRollbackDialog({
   const [finalConfirmation, setFinalConfirmation] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   // 戻り先のボタンは、番号でなくステップバーと同じ名前で言う（2026-12-03 オーナーの指摘）。
+  // 名前は種類から引く（並べ替えたルームでは、位置の番号と既定のステップが食い違う）。
   const targetName =
     target.kind === "step"
-      ? phaseMessages(`stepNames.${target.phase}-${target.step}`)
+      ? phaseMessages(`stepNames.${defaultStepKeyOf(target)}`)
       : t("lobby");
   const phaseLabel = (value: RoomPhase) =>
     value.kind === "step"
-      ? `${value.phase}-${value.step} ${value.phase === 3 && value.step === 3 && customMapStepName ? customMapStepName : phaseMessages(`fullSteps.${value.phase}-${value.step}`)}`
+      ? `${value.phase}-${value.step} ${defaultStepKeyOf(value) === "3-3" && customMapStepName ? customMapStepName : phaseMessages(`fullSteps.${defaultStepKeyOf(value)}`)}`
       : phaseMessages("waiting");
   return (
     <AlertDialog

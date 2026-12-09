@@ -11,6 +11,7 @@ import {
   moveStepToGap,
   presetOrderOf,
   removeStepFrom,
+  skippedStepGapOf,
   skippedStepsOf,
   stepMoveTargets,
 } from "./flow-step-order";
@@ -156,6 +157,18 @@ describe("流れの一覧でステップを並べ替える", () => {
       "1-4",
       "1-5",
     ]);
+  });
+
+  it("外した既定のステップは、並んでいる既定のステップのうち、後ろの番号の行の前へ戻る", () => {
+    const skipped = PRESET.filter((step) => !["1-3", "1-4"].includes(step.id));
+    expect(skippedStepGapOf(skipped, "1-3")).toBe("1:1-5");
+    expect(skippedStepGapOf(skipped, "1-4")).toBe("1:1-5");
+    expect(skippedStepGapOf(removeStepFrom(PRESET, "3-4"), "3-4")).toBe(
+      "3:3-5",
+    );
+    // 後ろの行が無ければ、フェーズの最後へ。
+    const noDecide = removeStepFrom(removeStepFrom(PRESET, "2-3"), "2-4");
+    expect(skippedStepGapOf(noDecide, "2-3")).toBe("2:end");
   });
 
   it("並びから外したステップを、通らないフェーズの外したステップを残して求める", () => {

@@ -59,6 +59,8 @@ import {
   addStepOfKind,
   canAddStep,
   canRemoveStep,
+  FLOW_PART_KINDS,
+  type FlowDragSource,
   type FlowWarning,
   flowGapsOf,
   flowWarningsOf,
@@ -71,7 +73,6 @@ import {
   skippedStepsOf,
   stepMoveTargets,
 } from "../logic/flow-step-order";
-import { FLOW_PART_KINDS, type FlowDragSource } from "../logic/flow-step-slots";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import {
   getArrangedFlowOverview,
