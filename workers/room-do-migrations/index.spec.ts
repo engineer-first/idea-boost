@@ -27,6 +27,8 @@ const ALL_TABLES = [
   "auto_groupings",
   "board_branches",
   "board_features",
+  "board_image_counter",
+  "board_images",
   "board_mode",
   "board_strokes",
   "completed_room",

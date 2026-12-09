@@ -82,6 +82,10 @@ import { getRoomName, roomNameHandlers } from "./room-name";
 
 import { DurableObject } from "cloudflare:workers";
 import type {
+  BoardImageDraft,
+  BoardImageUploadResponse,
+} from "../../contracts/board-image";
+import type {
   CompletedBoardResponse,
   CompletedRoom,
   CompletedSceneKind,
@@ -130,6 +134,13 @@ import {
 import { boardBranchHandlers, listBoardBranches } from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
+import {
+  addBoardImage,
+  boardImageHandlers,
+  listBoardImages,
+  readBoardImage,
+  readBoardImageBody,
+} from "./board-images";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
@@ -269,6 +280,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
+  ...boardImageHandlers,
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
@@ -1323,6 +1335,8 @@ export class RoomDO extends DurableObject {
         // 成果から続けたルームの、引き継いだ決定の写しと入れる人（ADR 0044）。
         "room_continuation",
         "room_continuation_viewers",
+        "board_images",
+        "board_image_counter",
       ]) {
         const exists = this.sql
           .exec(
@@ -1616,6 +1630,58 @@ export class RoomDO extends DurableObject {
     action: GraphAction,
   ): Promise<GraphActionResult | null> {
     return this.graph.act(userId, action);
+  }
+
+  /**
+   * フリーボードの画面を置く・読む人を確かめる。WS の接続と同じく、在籍していて、ルームが閉じておらず、
+   * 続きのルームなら元の成果を今も見返せる人だけ（ADR 0044・0046）。
+   */
+  private async mayUseBoardImages(userId: string): Promise<boolean> {
+    if (isRoomClosed(this.sql) || !isMember(this.sql, userId)) return false;
+    const originRoomId = readContinuation(this.sql)?.originRoomId;
+    if (!originRoomId) return true;
+    try {
+      const access = await namedDurableObject(
+        this.env.ROOM_DO,
+        originRoomId,
+      ).continuationAccess(userId);
+      if (access !== "ok") return false;
+    } catch {
+      // 通信の失敗では止めない（WS の接続と同じ）。
+    }
+    // 問い合わせの間に抜けた・閉じた場合は受け入れない。
+    return !isRoomClosed(this.sql) && isMember(this.sql, userId);
+  }
+
+  /**
+   * フリーボードに画面を置く（ADR 0046）。在籍者だけが置ける。中身の形式と大きさもここで確かめる。
+   * 在籍していなければ null（呼ぶ側は存在しないルームと同じ 404 にする）。
+   */
+  async addBoardImage(
+    userId: string,
+    draft: BoardImageDraft,
+    contentType: string,
+    body: ArrayBuffer,
+  ): Promise<BoardImageUploadResponse | null> {
+    if (!(await this.mayUseBoardImages(userId))) return null;
+    const read = readBoardImageBody(
+      draft.kind,
+      contentType,
+      new Uint8Array(body),
+    );
+    if (!read.ok) return read;
+    return this.ctx.storage.transactionSync(() =>
+      addBoardImage(this.sql, this.broadcaster, userId, draft, read),
+    );
+  }
+
+  /** フリーボードの画面の中身。在籍者だけが読める。 */
+  async getBoardImage(
+    userId: string,
+    imageId: string,
+  ): Promise<{ type: string; bytes: ArrayBuffer } | null> {
+    if (!(await this.mayUseBoardImages(userId))) return null;
+    return readBoardImage(this.sql, imageId);
   }
 
   /** モックアップの画面の縮小画像。閲覧者でなければ null、画像が無ければ undefined。 */
@@ -2610,6 +2676,7 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
+      images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,

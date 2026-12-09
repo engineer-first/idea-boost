@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildBoardImage } from "@/contracts/board-image.fixture";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
@@ -12,6 +13,7 @@ import {
   applyAdvanceNoticeServerMessage,
   applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
+  applyBoardImageServerMessage,
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
@@ -1084,5 +1086,43 @@ describe("applyContinuationServerMessage", () => {
         userId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe(continuation);
+  });
+});
+
+describe("applyBoardImageServerMessage", () => {
+  const one = buildBoardImage();
+  const two = buildBoardImage({
+    id: "72222222-2222-4222-8222-222222222222",
+    seq: 2,
+    x: 400,
+  });
+  it("snapshot で置き換え、置いた・戻した画面を番号の順に足し、同じ画面は重ねない", () => {
+    const snapshot = {
+      type: "snapshot",
+      images: [two],
+    } as unknown as ServerMessage;
+    let state = applyBoardImageServerMessage([], snapshot);
+    expect(state).toEqual([two]);
+    state = applyBoardImageServerMessage(state, {
+      type: "image:added",
+      image: one,
+    });
+    expect(state).toEqual([one, two]);
+    expect(
+      applyBoardImageServerMessage(state, { type: "image:added", image: one }),
+    ).toBe(state);
+  });
+  it("動かした・並べた位置と大きさを当て、消した画面を外す", () => {
+    let state = [one, two];
+    state = applyBoardImageServerMessage(state, {
+      type: "image:placed",
+      placements: [{ imageId: two.id, x: 5, y: 6, width: 100, height: 80 }],
+    });
+    expect(state[1]).toEqual({ ...two, x: 5, y: 6, width: 100, height: 80 });
+    state = applyBoardImageServerMessage(state, {
+      type: "image:deleted",
+      imageId: one.id,
+    });
+    expect(state.map((image) => image.id)).toEqual([two.id]);
   });
 });

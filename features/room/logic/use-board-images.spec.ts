@@ -1,0 +1,198 @@
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BoardImage } from "@/contracts/board-image";
+import { buildBoardImage } from "@/contracts/board-image.fixture";
+
+const mocks = vi.hoisted(() => ({ shrink: vi.fn() }));
+vi.mock("./board-image-shrink", () => ({ shrinkBoardImage: mocks.shrink }));
+
+import { useBoardImages } from "./use-board-images";
+
+const roomId = "60000000-0000-4000-8000-000000000000";
+const area = { x: 0, y: 0, width: 1200, height: 800 };
+const one = buildBoardImage({ x: 0, y: 0, width: 200, height: 100 });
+const two = buildBoardImage({
+  id: "72222222-2222-4222-8222-222222222222",
+  seq: 2,
+  x: 600,
+  y: 300,
+  width: 100,
+  height: 200,
+});
+
+function setup(images: BoardImage[] = [one, two]) {
+  const send = vi.fn();
+  const upload = vi.fn(async () =>
+    Response.json({ ok: true, image: buildBoardImage() }),
+  );
+  const hook = renderHook(
+    (props: { images: BoardImage[] }) =>
+      useBoardImages({
+        roomId,
+        images: props.images,
+        send,
+        connected: true,
+        enabled: true,
+        upload,
+      }),
+    { initialProps: { images } },
+  );
+  return { send, upload, hook };
+}
+beforeEach(() => vi.resetAllMocks());
+
+describe("useBoardImages", () => {
+  it("縮めた画像とコードの要約を、見えている所の空きに置く大きさで送る", async () => {
+    const { upload, hook } = setup([]);
+    mocks.shrink.mockResolvedValue({
+      blob: new Blob(["x"], { type: "image/webp" }),
+      width: 1600,
+      height: 800,
+    });
+    await act(() =>
+      hook.result.current.add(
+        [
+          { kind: "image", blob: new Blob(["a"], { type: "image/png" }) },
+          { kind: "code", summary: "見出し: ログイン" },
+        ],
+        area,
+        [],
+      ),
+    );
+    expect(upload).toHaveBeenCalledTimes(2);
+    const [url, init] = upload.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    const query = new URL(url, "https://app.test").searchParams;
+    expect(url.startsWith(`/api/rooms/${roomId}/images?`)).toBe(true);
+    expect(query.get("kind")).toBe("image");
+    expect(query.get("width")).toBe("480");
+    expect(query.get("height")).toBe("240");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
+      "image/webp",
+    );
+    const [, codeInit] = upload.mock.calls[1] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect((codeInit.headers as Record<string, string>)["Content-Type"]).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(hook.result.current.notice).toBeNull();
+  });
+
+  it("上限・形式で置けなければ、その場の知らせにして残りを送らない", async () => {
+    const { upload, hook } = setup([]);
+    upload.mockResolvedValueOnce(Response.json({ ok: false, reason: "limit" }));
+    await act(() =>
+      hook.result.current.add(
+        [
+          { kind: "code", summary: "1" },
+          { kind: "code", summary: "2" },
+        ],
+        area,
+        [],
+      ),
+    );
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.notice).toBe("limit");
+    act(() => hook.result.current.showNotice("format"));
+    expect(hook.result.current.notice).toBe("format");
+    act(() => hook.result.current.dismissNotice());
+    expect(hook.result.current.notice).toBeNull();
+  });
+
+  it("読めない画像は形式の知らせにする", async () => {
+    const { upload, hook } = setup([]);
+    mocks.shrink.mockResolvedValue(null);
+    await act(() =>
+      hook.result.current.add(
+        [{ kind: "image", blob: new Blob(["a"], { type: "image/png" }) }],
+        area,
+        [],
+      ),
+    );
+    expect(upload).not.toHaveBeenCalled();
+    expect(hook.result.current.notice).toBe("format");
+  });
+
+  it("選んだ画面を横に並べ、元に戻すと前の位置と大きさに戻す", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.select(one.id, false));
+    act(() => hook.result.current.select(two.id, true));
+    expect(hook.result.current.canArrange).toBe(true);
+    act(() => hook.result.current.arrange());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:place",
+      placements: [
+        { imageId: one.id, x: 0, y: 0, width: 200, height: 100 },
+        { imageId: two.id, x: 232, y: 0, width: 50, height: 100 },
+      ],
+    });
+    expect(hook.result.current.canUndo).toBe(true);
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:place",
+      placements: [
+        { imageId: one.id, x: 0, y: 0, width: 200, height: 100 },
+        { imageId: two.id, x: 600, y: 300, width: 100, height: 200 },
+      ],
+    });
+    expect(hook.result.current.canUndo).toBe(false);
+  });
+
+  it("動かした画面を元に戻せる", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.move(two.id, 10, 20));
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:place",
+      placements: [{ imageId: two.id, x: 10, y: 20, width: 100, height: 200 }],
+    });
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:place",
+      placements: [
+        { imageId: two.id, x: 600, y: 300, width: 100, height: 200 },
+      ],
+    });
+  });
+
+  it("選んだ画面を消し、元に戻すと戻す。板から消えた画面は選びから外す", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.select(one.id, false));
+    act(() => hook.result.current.removeSelected());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:delete",
+      imageId: one.id,
+    });
+    hook.rerender({ images: [two] });
+    expect(hook.result.current.selectedIds.size).toBe(0);
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:undelete",
+      imageId: one.id,
+    });
+  });
+
+  it("消す画面を渡せば、選んでいる画面ではなくその画面だけを消す", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.select(one.id, false));
+    act(() => hook.result.current.removeSelected([two.id]));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:delete",
+      imageId: two.id,
+    });
+  });
+
+  it("次の元に戻すで戻る操作の時刻を出し、戻すと前の操作の時刻になる", () => {
+    const { hook } = setup();
+    expect(hook.result.current.undoAt).toBeNull();
+    act(() => hook.result.current.move(one.id, 10, 10));
+    expect(hook.result.current.undoAt).toEqual(expect.any(Number));
+    act(() => hook.result.current.undo());
+    expect(hook.result.current.undoAt).toBeNull();
+  });
+});

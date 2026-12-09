@@ -2616,3 +2616,22 @@ describe("開始待ちで投票を外したフェーズ", () => {
     expect(screen.queryByTestId("note-vote-results")).not.toBeInTheDocument();
   });
 });
+
+describe("フリーボードの画面のカード", () => {
+  it("画面のカードを押すと、選んでいた付箋の選びを外し、操作の列を重ねない", () => {
+    const phase = { kind: "free" } as const;
+    const { props } = setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes: [buildNote({ id: "note-1" })],
+      selectedNoteId: "note-1",
+      boardImages: {
+        layer: <div data-board-image="" data-testid="board-image-card" />,
+        tool: () => null,
+        actions: null,
+      },
+    });
+    fireEvent.pointerDown(screen.getByTestId("board-image-card"));
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+  });
+});

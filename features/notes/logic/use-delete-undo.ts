@@ -117,8 +117,11 @@ export function useDeleteUndo({
   );
 
   const count = enabled && connected ? (live().at(-1)?.noteIds.length ?? 0) : 0;
+  const latest = enabled && connected ? live().at(-1) : undefined;
   return {
     canUndo: count > 0,
+    /** 次の元に戻すで戻る消しの時刻。戻せる消しが無ければ null。 */
+    latestAt: latest?.at ?? null,
     /** 次の元に戻すで戻る枚数。 */
     count,
     undo,

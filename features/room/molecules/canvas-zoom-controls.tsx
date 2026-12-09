@@ -49,6 +49,8 @@ export type CanvasZoomControlsProps = {
   // フリーボードの「AI でグループ分け」。受け取ったクラスでほかの道具と同じ大きさのボタンにし、
   // side の向きに案のカードを開く（縦の列は右、スマホ縦の横の列は上）。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /** フリーボードの「画像」（画面のカードを置く）。 */
+  imageTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   // スマホ縦のフリーボード。1 本指は盤面の移動に使うので選択・手のひらは出さず、
   // 押すたびに入る・やめるペンと「…」だけを出す。
   compactTools?: boolean;
@@ -75,6 +77,7 @@ export function CanvasZoomControls({
   voteToolActive = false,
   onVoteToolToggle,
   aiTool,
+  imageTool,
   compactTools = false,
   moreTools,
   toolDisabled = false,
@@ -152,6 +155,7 @@ export function CanvasZoomControls({
                 />
               </Button>
             ) : null}
+            {imageTool?.(toolButton, "top")}
             {aiTool?.(toolButton, "top")}
             {moreTools?.(toolButton)}
           </fieldset>
@@ -262,6 +266,7 @@ export function CanvasZoomControls({
                     </TooltipContent>
                   </Tooltip>
                 ) : null}
+                {imageTool?.(toolButton, "right")}
                 {aiTool?.(toolButton, "right")}
               </>
             ) : null}

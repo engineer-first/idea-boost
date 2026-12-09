@@ -153,6 +153,9 @@ export class RoomBroadcaster {
           | "room:recipe-consulted"
           | "stroke:added"
           | "stroke:deleted"
+          | "image:added"
+          | "image:placed"
+          | "image:deleted"
           | "branch:added"
           | "branch:deleted";
       }

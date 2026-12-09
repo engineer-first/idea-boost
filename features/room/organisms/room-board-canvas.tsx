@@ -218,6 +218,20 @@ const ADOPTION_TARGET_CLASS_NAME =
 const GROW_PANEL_WIDTH = 300;
 const GROW_PANEL_HEIGHT = 44 + 3 * 2 + 2 + 6;
 
+/** フリーボードの画面のカード。層は container が作り、ここは置く場所だけを決める。 */
+export type BoardImagesSlot = {
+  layer: ReactNode;
+  tool: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /**
+   * 選んだ画面の枠（板の座標）と操作の列。付箋の操作の列と同じく画面の座標に出し、拡大しても大きさを変えない。
+   * 選んでいない・引きずっている間は null。
+   */
+  actions: {
+    boxes: readonly { x: number; y: number; width: number; height: number }[];
+    node: ReactNode;
+  } | null;
+};
+
 export type RoomBoardCanvasProps = {
   rollbackRevision?: number;
   moveHistory?: MoveHistoryControlsProps;
@@ -375,6 +389,8 @@ export type RoomBoardCanvasProps = {
   freeModeControl?: ReactNode;
   // フリーボードの道具欄に置く「AI でグループ分け」。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /** フリーボードの画面のカード（ADR 0046）。板の座標の上の層と、道具の列の「画像」。 */
+  boardImages?: BoardImagesSlot;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
   noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
@@ -511,6 +527,7 @@ export function RoomBoardCanvas({
   freeVoting = false,
   onFreeVoteToggle,
   aiTool,
+  boardImages,
   freeModeControl,
   noteStyle = "sticky",
   onDuplicateNotes,
@@ -1604,6 +1621,7 @@ export function RoomBoardCanvas({
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
           aiTool={phase.kind === "free" ? aiTool : undefined}
+          imageTool={phase.kind === "free" ? boardImages?.tool : undefined}
           moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
@@ -2229,6 +2247,45 @@ export function RoomBoardCanvas({
                 }}
               </LiveCameraView>
             ) : null}
+            {phase.kind === "free" &&
+            !isIdeaValueFeasibilityMapVisible &&
+            !penActive &&
+            boardImages?.actions &&
+            boardImages.actions.boxes.length > 0 ? (
+              // 選んだ画面のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
+                  const actions = boardImages.actions;
+                  if (!actions) return null;
+                  const anchor = selectionActionsAnchor(
+                    actions.boxes,
+                    liveCameraValue,
+                  );
+                  return (
+                    <div
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
+                      data-placement={anchor.placement}
+                      data-testid="board-image-actions-anchor"
+                      style={{
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
+                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                        }}
+                      />
+                      {actions.node}
+                    </div>
+                  );
+                }}
+              </LiveCameraView>
+            ) : null}
             <div
               ref={boardCanvasRef}
               data-testid="board-canvas"
@@ -2315,6 +2372,25 @@ export function RoomBoardCanvas({
                   continuation={continuation}
                   noteStyle={noteStyle}
                 />
+              ) : null}
+              {phase.kind === "free" &&
+              !isIdeaValueFeasibilityMapVisible &&
+              boardImages ? (
+                // 画面のカードを押したら付箋の選びを外し、付箋と画面の操作の列を重ねない。
+                <div
+                  className="contents"
+                  onPointerDownCapture={(event) => {
+                    if (
+                      (selectedNoteId !== null ||
+                        selectedSharedNotes.length > 0) &&
+                      event.target instanceof Element &&
+                      event.target.closest("[data-board-image]")
+                    )
+                      onSelect(null);
+                  }}
+                >
+                  {boardImages.layer}
+                </div>
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines notes={branchNotes} branches={branches} />

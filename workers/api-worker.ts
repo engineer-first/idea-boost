@@ -20,6 +20,10 @@ import {
   RoomLookupFailureSchema,
   RoomLookupResponseSchema,
 } from "../contracts/api";
+import {
+  BOARD_IMAGE_MAX_BYTES,
+  BoardImageDraftSchema,
+} from "../contracts/board-image";
 import { LeaveRoomRequestSchema } from "../contracts/completed-rooms";
 import {
   type DeploymentSettings,
@@ -454,6 +458,80 @@ async function handleListMembers(
 
   const members = await stub.listMembers();
   return json({ members });
+}
+
+// POST /api/rooms/:id/images — フリーボードに画面を置く。中身は本文、置き方は検索文字列で送る。
+// 在籍していなければ存在しないルームと同じ 404。置けない理由（形式・大きさ・上限）は 200 で返す。
+async function handleUploadBoardImage(
+  request: Request,
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+  roomId: string,
+): Promise<Response> {
+  const draft = BoardImageDraftSchema.safeParse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  );
+  if (!draft.success) return error(400, "リクエスト形式が不正です。");
+  const declared = Number(request.headers.get("Content-Length") ?? "0");
+  if (declared > BOARD_IMAGE_MAX_BYTES)
+    return json({ ok: false, reason: "too-large" });
+  const body = await readLimitedBody(request, BOARD_IMAGE_MAX_BYTES + 1);
+  if (!body) return json({ ok: false, reason: "too-large" });
+  const result = await roomStub(env, roomId).addBoardImage(
+    session.sub,
+    draft.data,
+    request.headers.get("Content-Type") ?? "",
+    body,
+  );
+  if (!result) return error(404, "ルームが見つかりませんでした。");
+  return json(result);
+}
+
+// 本文を上限まで読む。上限を超えたら null（大きな本文を最後まで読まない）。
+async function readLimitedBody(
+  request: Request,
+  limit: number,
+): Promise<ArrayBuffer | null> {
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return joined.buffer;
+}
+
+// GET /api/rooms/:id/images/:imageId — 在籍者だけが画面の中身を読める。
+async function handleReadBoardImage(
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+  roomId: string,
+  imageId: string,
+): Promise<Response> {
+  const image = await roomStub(env, roomId).getBoardImage(session.sub, imageId);
+  if (!image) return error(404, "見つかりませんでした。");
+  return new Response(image.bytes, {
+    headers: {
+      "Content-Type": image.type,
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 // POST /api/rooms/:id/leave — 在籍者本人の退出。非在籍者には404を返す。
@@ -1109,6 +1187,21 @@ export function createApiWorker(
           return error(404, "ルームが見つかりませんでした。");
         }
         return handleListMembers(env, session, membersMatch[1]);
+      }
+
+      // /images はフリーボードの画面のカード（ADR 0046）。置くのも読むのも在籍者だけ。
+      const imagesMatch = pathname.match(
+        /^\/api\/rooms\/([^/]+)\/images(?:\/([^/]+))?$/,
+      );
+      if (imagesMatch?.[1]) {
+        const [, imageRoomId, imageId] = imagesMatch;
+        if (!isUuid(imageRoomId) || (imageId !== undefined && !isUuid(imageId)))
+          return error(404, "ルームが見つかりませんでした。");
+        if (method === "POST" && imageId === undefined)
+          return handleUploadBoardImage(request, env, session, imageRoomId);
+        if (method === "GET" && imageId !== undefined)
+          return handleReadBoardImage(env, session, imageRoomId, imageId);
+        return error(405, "利用できない操作です。");
       }
 
       // /leave は /ws /members と同じく「/rooms/:id/...」のサフィックス。

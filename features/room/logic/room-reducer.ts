@@ -13,6 +13,7 @@ import {
   type BoardFeatures,
   DEFAULT_BOARD_FEATURES,
 } from "@/contracts/board-features";
+import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import {
@@ -197,6 +198,32 @@ export function applyBoardStrokeServerMessage(
   return state;
 }
 
+// フリーボードの画面のカード。真実は RoomDO にあり、置いた人の画面も届いた位置で描く（ADR 0046）。
+export function applyBoardImageServerMessage(
+  state: BoardImage[],
+  message: ServerMessage,
+): BoardImage[] {
+  if (message.type === "snapshot") return message.images ?? [];
+  if (message.type === "image:added") {
+    if (state.some((image) => image.id === message.image.id)) return state;
+    return [...state, message.image].sort((a, b) => a.seq - b.seq);
+  }
+  if (message.type === "image:placed") {
+    const placed = new Map(
+      message.placements.map((placement) => [placement.imageId, placement]),
+    );
+    return state.map((image) => {
+      const placement = placed.get(image.id);
+      if (!placement) return image;
+      const { imageId: _, ...position } = placement;
+      return { ...image, ...position };
+    });
+  }
+  if (message.type === "image:deleted")
+    return state.filter((image) => image.id !== message.imageId);
+  return state;
+}
+
 // フリーボードの枝。真実は RoomDO にあり、引いた人の画面も届いた枝で描く。子は親を 1 つだけ持つ。
 export function applyBoardBranchServerMessage(
   state: BoardBranch[],
@@ -332,6 +359,9 @@ export function applyMemberServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "image:added":
+    case "image:placed":
+    case "image:deleted":
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
@@ -430,6 +460,9 @@ export function applyVotingCompletionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "image:added":
+    case "image:placed":
+    case "image:deleted":
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
@@ -532,6 +565,9 @@ export function applyDecisionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "image:added":
+    case "image:placed":
+    case "image:deleted":
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
@@ -648,6 +684,9 @@ export function applyPhaseServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "image:added":
+    case "image:placed":
+    case "image:deleted":
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":

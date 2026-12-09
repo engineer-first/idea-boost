@@ -34,7 +34,7 @@ const receipt = (id: string, from: number, to: number): MoveReceipt => ({
   affected: [{ noteId: "note", positionRevision: to, visibilityRevision: 0 }],
   changed: from !== to,
 });
-function setup() {
+function setup(now?: () => number) {
   const send = vi.fn();
   const hook = renderHook(() =>
     useMoveHistory({
@@ -42,6 +42,7 @@ function setup() {
       connected: true,
       blocked: false,
       createId: () => "inverse",
+      now,
     }),
   );
   const accept = (r: MoveReceipt) =>
@@ -691,5 +692,37 @@ describe("AI でグループ分けの当てはめ", () => {
         sourceOperationId: "auto",
       }),
     );
+  });
+
+  it("いちばん新しい戻せる移動の、受け付けた時刻を出す。やり直した移動は、やり直した時刻になる", () => {
+    let now = 100;
+    const { result, accept } = setup(() => now);
+    expect(result.current.undoEntryAt).toBeNull();
+    accept(receipt("first", 0, 1));
+    now = 200;
+    accept(receipt("second", 1, 2));
+    expect(result.current.undoEntryAt).toBe(200);
+    now = 300;
+    act(() => result.current.undo());
+    act(() =>
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "inverse",
+        status: "accepted",
+        receipt: receipt("inverse", 2, 1),
+      }),
+    );
+    expect(result.current.undoEntryAt).toBe(100);
+    now = 400;
+    act(() => result.current.redo());
+    act(() =>
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "inverse",
+        status: "accepted",
+        receipt: receipt("inverse", 1, 2),
+      }),
+    );
+    expect(result.current.undoEntryAt).toBe(400);
   });
 });

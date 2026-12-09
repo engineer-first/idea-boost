@@ -1,0 +1,255 @@
+"use client";
+
+// フリーボードの画面のカード（ADR 0046）。置く（HTTP）・選ぶ・動かす・横に並べる・消す・元に戻すを束ねる。
+// 板にある画面の真実は RoomDO で、ここはその畳み込み（images）に対する操作と、自分の操作の履歴だけを持つ。
+import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  type BoardImage,
+  type BoardImagePlacement,
+  type BoardImageRejection,
+  BoardImageUploadResponseSchema,
+} from "@/contracts/board-image";
+import type { ClientMessage } from "@/contracts/room-protocol";
+import type { BoardImageSource } from "./board-image-input";
+import {
+  arrangeBoardImagesInRow,
+  type BoardRect,
+  boardImageDisplaySize,
+  placeBoardImages,
+} from "./board-image-layout";
+import { shrinkBoardImage } from "./board-image-shrink";
+
+/** 置けなかったときに、その場に出す知らせ。 */
+export type BoardImageNotice = BoardImageRejection | "failed";
+
+// コードの画面の板の上での大きさ。要約の数行が読める大きさにする。
+const CODE_SIZE = { width: 320, height: 240 } as const;
+
+type HistoryEntry =
+  | { kind: "place"; before: BoardImagePlacement[]; at: number }
+  | { kind: "delete"; imageIds: string[]; at: number };
+
+export type UseBoardImagesOptions = {
+  roomId: string;
+  images: readonly BoardImage[];
+  send: (message: ClientMessage) => unknown;
+  connected: boolean;
+  /** フリーボードのときだけ true。 */
+  enabled: boolean;
+  /** テストで差し替える送信。 */
+  upload?: (url: string, init: RequestInit) => Promise<Response>;
+  now?: () => number;
+};
+
+function placementOf(image: BoardImage): BoardImagePlacement {
+  return {
+    imageId: image.id,
+    x: image.x,
+    y: image.y,
+    width: image.width,
+    height: image.height,
+  };
+}
+
+export function useBoardImages({
+  roomId,
+  images,
+  send,
+  connected,
+  enabled,
+  upload = (url, init) => fetch(url, init),
+  now = Date.now,
+}: UseBoardImagesOptions) {
+  const [pending, setPending] = useState(0);
+  const [notice, setNotice] = useState<BoardImageNotice | null>(null);
+  const [chosenIds, setChosenIds] = useState<ReadonlySet<string>>(new Set());
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const latest = useRef({ images, send, connected, enabled, upload, now });
+  latest.current = { images, send, connected, enabled, upload, now };
+
+  // 板から消えた画面（ほかの人が消した等）は選びから外す。
+  const selectedIds = useMemo<ReadonlySet<string>>(() => {
+    const present = new Set(images.map((image) => image.id));
+    const kept = [...chosenIds].filter((id) => present.has(id));
+    return kept.length === chosenIds.size ? chosenIds : new Set(kept);
+  }, [images, chosenIds]);
+
+  const record = useCallback((entry: HistoryEntry) => {
+    setHistory((current) => [...current.slice(-49), entry]);
+  }, []);
+
+  const add = useCallback(
+    async (
+      sources: readonly BoardImageSource[],
+      area: BoardRect,
+      obstacles: readonly BoardRect[],
+    ): Promise<void> => {
+      if (!latest.current.enabled || sources.length === 0) return;
+      setNotice(null);
+      setPending((count) => count + sources.length);
+      try {
+        const prepared: {
+          body: Blob;
+          kind: "image" | "code";
+          size: { width: number; height: number };
+        }[] = [];
+        for (const source of sources) {
+          if (source.kind === "code") {
+            prepared.push({
+              kind: "code",
+              body: new Blob([source.summary], {
+                type: "text/plain; charset=utf-8",
+              }),
+              size: CODE_SIZE,
+            });
+            continue;
+          }
+          const shrunk = await shrinkBoardImage(source.blob);
+          if (!shrunk) {
+            setNotice("format");
+            return;
+          }
+          prepared.push({
+            kind: "image",
+            body: shrunk.blob,
+            size: boardImageDisplaySize(shrunk.width, shrunk.height),
+          });
+        }
+        const rects = placeBoardImages(
+          prepared.map((item) => item.size),
+          area,
+          obstacles,
+        );
+        for (const [index, item] of prepared.entries()) {
+          const rect = rects[index];
+          if (!rect) continue;
+          const query = new URLSearchParams({
+            id: crypto.randomUUID(),
+            kind: item.kind,
+            x: String(Math.round(rect.x)),
+            y: String(Math.round(rect.y)),
+            width: String(rect.width),
+            height: String(rect.height),
+          });
+          let rejection: BoardImageNotice | null = null;
+          try {
+            const response = await latest.current.upload(
+              `/api/rooms/${roomId}/images?${query}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": item.body.type },
+                body: item.body,
+              },
+            );
+            const result = BoardImageUploadResponseSchema.safeParse(
+              await response.json().catch(() => null),
+            );
+            if (!result.success) rejection = "failed";
+            else if (!result.data.ok) rejection = result.data.reason;
+          } catch {
+            rejection = "failed";
+          }
+          if (rejection) {
+            setNotice(rejection);
+            return;
+          }
+        }
+      } finally {
+        setPending((count) => Math.max(0, count - sources.length));
+      }
+    },
+    [roomId],
+  );
+
+  const select = useCallback((imageId: string, additive: boolean) => {
+    setChosenIds((current) => {
+      if (!additive) return new Set([imageId]);
+      const next = new Set(current);
+      if (next.has(imageId)) next.delete(imageId);
+      else next.add(imageId);
+      return next;
+    });
+  }, []);
+  const clearSelection = useCallback(() => setChosenIds(new Set()), []);
+
+  const place = useCallback(
+    (placements: BoardImagePlacement[]) => {
+      const { images: current, send: post, connected: open } = latest.current;
+      if (!open || placements.length === 0) return;
+      const before = placements.flatMap((placement) => {
+        const image = current.find((item) => item.id === placement.imageId);
+        return image ? [placementOf(image)] : [];
+      });
+      post({ type: "image:place", placements });
+      record({ kind: "place", before, at: latest.current.now() });
+    },
+    [record],
+  );
+
+  const move = useCallback(
+    (imageId: string, x: number, y: number) => {
+      const image = latest.current.images.find((item) => item.id === imageId);
+      if (!image || (image.x === x && image.y === y)) return;
+      place([{ ...placementOf(image), x: Math.round(x), y: Math.round(y) }]);
+    },
+    [place],
+  );
+
+  const selectedImages = images.filter((image) => selectedIds.has(image.id));
+  const canArrange = enabled && connected && selectedImages.length >= 2;
+  const arrange = useCallback(() => {
+    const chosen = latest.current.images.filter((image) =>
+      selectedIds.has(image.id),
+    );
+    if (chosen.length < 2) return;
+    place(arrangeBoardImagesInRow(chosen));
+  }, [place, selectedIds]);
+
+  // 渡した画面を消す。渡さなければ、選んでいる画面を消す。
+  const removeSelected = useCallback(
+    (imageIds?: readonly string[]) => {
+      const { send: post, connected: open } = latest.current;
+      const ids = imageIds ? [...imageIds] : [...selectedIds];
+      if (!open || ids.length === 0) return;
+      for (const imageId of ids) post({ type: "image:delete", imageId });
+      record({ kind: "delete", imageIds: ids, at: latest.current.now() });
+      setChosenIds(new Set());
+    },
+    [record, selectedIds],
+  );
+
+  const undo = useCallback(() => {
+    const { send: post, connected: open, images: current } = latest.current;
+    const entry = history.at(-1);
+    if (!open || !entry) return;
+    setHistory((items) => items.slice(0, -1));
+    if (entry.kind === "delete") {
+      for (const imageId of entry.imageIds)
+        post({ type: "image:undelete", imageId });
+      return;
+    }
+    const present = new Set(current.map((image) => image.id));
+    const placements = entry.before.filter((item) => present.has(item.imageId));
+    if (placements.length > 0) post({ type: "image:place", placements });
+  }, [history]);
+
+  return {
+    /** 送っている途中の画面の数。 */
+    pending,
+    notice,
+    showNotice: setNotice,
+    dismissNotice: useCallback(() => setNotice(null), []),
+    add,
+    selectedIds,
+    select,
+    clearSelection,
+    move,
+    canArrange,
+    arrange,
+    removeSelected,
+    canUndo: enabled && connected && history.length > 0,
+    /** 次の元に戻すで戻る自分の操作の時刻。戻せなければ null（付箋の操作と、どちらを先に戻すかに使う）。 */
+    undoAt: enabled && connected ? (history.at(-1)?.at ?? null) : null,
+    undo,
+  };
+}

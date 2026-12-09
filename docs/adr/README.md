@@ -88,6 +88,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0043](0043-loop-work-queue-on-beads.md)                     | ループの作業の待ち行列を beads に移し、GitHub Issue は人の入口に残す                               |
 | [0044](0044-canvas-continuation-room.md)                     | 成果からキャンバスで続けるときは、別の続きのルームを 1 つだけ作る                                  |
 | [0045](0045-room-flow-as-ordered-steps.md)                   | ルームの流れを、ルームごとに持つステップの並びにする                                               |
+| [0046](0046-board-images-in-room-do.md)                      | フリーボードに貼る画面の案は、RoomDO に BLOB で持つ                                                |
 
 ## 検証
 

@@ -2400,5 +2400,28 @@
       "2": "When it hurts",
       "3": "What gets better"
     }
+  },
+  "boardImages": {
+    "tool": "Image",
+    "toolHint": "Place images or screen code. You can also paste with ⌘V / Ctrl+V or drop files",
+    "layer": "Screens on the board",
+    "label": "Screen {n}",
+    "codeLoading": "Loading the code screen…",
+    "codeError": "Could not load the code screen.",
+    "imageAlt": "Screen {n}",
+    "arrange": "Line up",
+    "delete": "Delete",
+    "open": "View larger",
+    "viewerDescription": "Only you see this larger view.",
+    "uploading": "Placing screens…",
+    "undo": "Undo the screen change",
+    "notice": {
+      "limit": "A board can hold up to 40 screens. Delete some before adding more.",
+      "format": "You can place PNG, JPEG, or WebP images, Stitch zips, and screen code.",
+      "too-large": "The image is too large to place.",
+      "unavailable": "Screens can only be placed on a free board.",
+      "failed": "Could not place the screen. Please try again."
+    },
+    "dismiss": "Close the notice"
   }
 }
