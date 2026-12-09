@@ -1825,6 +1825,17 @@
     "close": "閉じる",
     "apply": "これにする"
   },
+  "demoNotes": {
+    "label": "デモの付箋",
+    "title": "デモの付箋を入れる",
+    "description": "発表用の作り物の付箋を、この盤面にまとめて入れます。入れた後に「AI でグループ分け」を押してください。",
+    "count": "{count} 枚",
+    "added": "入れました",
+    "sets": {
+      "hackathon": "学生ハッカソン：学生生活の困りごと",
+      "class-retro": "授業のふりかえり：チーム開発の演習"
+    }
+  },
   "boardSheet": {
     "close": "閉じる",
     "selectedNote": "選んだ付箋",

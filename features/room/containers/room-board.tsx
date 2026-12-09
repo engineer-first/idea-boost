@@ -48,6 +48,7 @@ import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
+import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
@@ -279,6 +280,13 @@ export function RoomBoard({
     phaseRevision: roomState.phaseRevision,
     notes: notes.notes,
     enabled: aiFeatures && !roomState.outcomePublished,
+  });
+  // 発表・レビュー用。URL に ?demo を付けたときだけ、1-3 にデモの付箋を入れる入口を出す。
+  const demoNotesRequested = useDemoNotesRequested();
+  const demoNotes = useDemoNotes({
+    send,
+    requested: demoNotesRequested && !roomState.outcomePublished,
+    phase: roomState.phase,
   });
   useEffect(() => {
     if (autoGrouping.failure)
@@ -1126,6 +1134,15 @@ export function RoomBoard({
                 onPreview: autoGrouping.preview,
                 onClose: autoGrouping.close,
                 onApply: autoGrouping.apply,
+              }
+            : undefined
+        }
+        demoNotes={
+          demoNotes.visible
+            ? {
+                added: demoNotes.added,
+                disabled: connectionStatus !== "open",
+                onAdd: demoNotes.add,
               }
             : undefined
         }
