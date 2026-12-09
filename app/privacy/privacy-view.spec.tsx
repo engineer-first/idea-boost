@@ -33,6 +33,9 @@ it("AI を使う環境では、整理のステップに入ったときに付箋�
       /ステップに入ったとき（つなぎ直したときを含む）に先に処理します/,
     ),
   ).toBeInTheDocument();
+  expect(
+    screen.getByText(/フリーボードでは、「AI でグループ分け」を押したときだけ/),
+  ).toBeInTheDocument();
 });
 
 it("AI を出さない環境（AI_FEATURES=disabled）では、AI で文を作る説明の代わりに AI を使わないことを示す", () => {

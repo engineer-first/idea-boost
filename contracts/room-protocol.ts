@@ -15,6 +15,7 @@ import {
   AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
   AutoGroupingRejectReasonSchema,
   AutoGroupingStatusSchema,
+  AutoGroupingStyleSchema,
   AutoGroupSchema,
 } from "./auto-grouping";
 import {
@@ -763,6 +764,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:auto:apply"),
     operationId: OptimisticOperationIdSchema,
     expectedPhaseRevision: z.int().nonnegative(),
+    // 当てはめる案の分け方。省くと既定（似た内容）。
+    style: AutoGroupingStyleSchema.optional(),
   }),
   // 発表・レビュー用に、作り物の付箋のセットを整理のステップ（1-3）の盤面へまとめて入れる。
   // 本文は RoomDO が持ち、画面はセットの ID だけを送る。付箋は送った人の共有付箋になる。
@@ -776,6 +779,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:auto:preview"),
     operationId: OptimisticOperationIdSchema,
     expectedPhaseRevision: z.int().nonnegative(),
+    // 分け方ごとに案を作って保存する。同じ付箋の集合・同じ分け方では AI を呼び直さない。
+    style: AutoGroupingStyleSchema.optional(),
   }),
   // フリーボードでグループを解く。付箋は動かさず、枠と名前だけを消す。
   z.strictObject({
@@ -1258,6 +1263,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .array(z.strictObject(AutoGroupSchema.shape))
       .max(AUTO_GROUPING_PROPOSAL_MAX_GROUPS),
     reason: AutoGroupingRejectReasonSchema.optional(),
+    style: AutoGroupingStyleSchema.optional(),
   }),
   // 分類内容が不可視でも、共有の競合検査版は現在memberへ同期する。
   z.strictObject({

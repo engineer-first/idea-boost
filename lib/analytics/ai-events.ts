@@ -10,8 +10,12 @@ export type AiFeature =
   | "outcome-research"
   | "outcome-artifact";
 
-export function captureAiRequested(feature: AiFeature): void {
-  void captureAnalyticsEvent("ai_requested", { feature });
+// extra は AI でグループ分けの盤面（free）と分け方（既定でないとき）だけ。
+export function captureAiRequested(
+  feature: AiFeature,
+  extra: { board?: "free"; style?: "similar" | "broad" | "fine" } = {},
+): void {
+  void captureAnalyticsEvent("ai_requested", { feature, ...extra });
 }
 
 export function captureAiFinished(

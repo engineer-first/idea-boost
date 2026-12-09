@@ -5041,6 +5041,75 @@ describe("成果を残したあとの AI", () => {
   });
 });
 
+describe("フリーボードの AI でグループ分け", () => {
+  const shared = [
+    "電車が混む",
+    "昼食が高い",
+    "バスが来ない",
+    "教科書が高い",
+  ].map((content, index) =>
+    protocolNote({
+      id: `aaaaaaaa-aaaa-4aaa-8aaa-00000000000${index}`,
+      content,
+      x: 100 + index * 400,
+    }),
+  );
+  const sent = (socket: FakeWebSocket) =>
+    socket.sent.map((raw) => JSON.parse(raw));
+
+  it("道具欄に出し、入っただけでは AI を頼まない。押すと案を頼み、分け方を変えると頼み直し、「これにする」で同じ分け方を送る", async () => {
+    const { socket } = connectWithSnapshot(shared, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const tools = screen.getByRole("group", { name: "道具" });
+    const button = within(tools).getByRole("button", {
+      name: "AI でグループ分け",
+    });
+    expect(sent(socket).map((m) => m.type)).not.toContain("group:auto:prepare");
+    fireEvent.click(button);
+    const first = sent(socket).find((m) => m.type === "group:auto:preview");
+    expect(first).toEqual({
+      type: "group:auto:preview",
+      operationId: expect.any(String),
+      expectedPhaseRevision: 0,
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "group:auto:proposal",
+        operationId: first.operationId,
+        groups: [
+          { name: "移動", noteIds: [shared[0].id, shared[2].id] },
+          { name: "お金", noteIds: [shared[1].id, shared[3].id] },
+        ],
+      }),
+    );
+    const card = await screen.findByRole("dialog", { name: "グループの案" });
+    expect(card).toHaveTextContent("移動");
+    fireEvent.click(within(card).getByRole("radio", { name: "大まかに" }));
+    const second = sent(socket)
+      .filter((m) => m.type === "group:auto:preview")
+      .at(-1);
+    expect(second.style).toBe("broad");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "group:auto:proposal",
+        operationId: second.operationId,
+        style: "broad",
+        groups: [{ name: "困りごと", noteIds: shared.map((note) => note.id) }],
+      }),
+    );
+    expect(card).toHaveTextContent("困りごと");
+    fireEvent.click(within(card).getByRole("button", { name: "これにする" }));
+    expect(sent(socket).find((m) => m.type === "group:auto:apply")).toEqual({
+      type: "group:auto:apply",
+      operationId: expect.any(String),
+      expectedPhaseRevision: 0,
+      style: "broad",
+    });
+  });
+});
+
 describe("整理のステップの AI でグループ分け", () => {
   const shared = ["電車が混む", "昼食が高い", "バスが来ない"].map(
     (content, index) =>

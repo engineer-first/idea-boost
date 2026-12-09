@@ -12,6 +12,12 @@ export const AUTO_GROUP_NAME_MAX = 20;
 // 案に並べるグループの数の上限（付箋の上限 150 枚を2枚ずつ分けても収まる数）。
 export const AUTO_GROUPING_PROPOSAL_MAX_GROUPS = 75;
 
+// 分け方。既定は similar（似た内容でまとめる）で、変えたい人だけが選ぶ。
+// broad は少ない大きなまとまり、fine は小さく細かいまとまりにする。
+export const AutoGroupingStyleSchema = z.enum(["similar", "broad", "fine"]);
+export type AutoGroupingStyle = z.infer<typeof AutoGroupingStyleSchema>;
+export const DEFAULT_AUTO_GROUPING_STYLE: AutoGroupingStyle = "similar";
+
 // unavailable: この環境で AI を止めている、またはルームの上限に達した。
 export const AutoGroupingStatusSchema = z.enum([
   "idle",
@@ -81,9 +87,11 @@ function buildBlock(members: LayoutNote[]): Block {
 
 // AI の分け方を、各グループが1つのまとまりになる位置へ移す。グループに入らない付箋は
 // 1枚ずつ離して置く。元の付箋が並んでいた範囲の左上から、横へ並べて折り返す。
+// avoid は動かさない付箋（フリーボードの手で作ったグループなど）。並べた範囲が重なるなら、その下へずらす。
 export function layoutAutoGroups(
   notes: LayoutNote[],
   groups: readonly { name?: string; noteIds: string[] }[],
+  avoid: readonly LayoutNote[] = [],
 ): Map<string, { x: number; y: number }> {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const used = new Set<string>();
@@ -130,10 +138,24 @@ export function layoutAutoGroups(
     -limit,
     Math.min(limit - maxX, Math.min(...notes.map((n) => n.x))),
   );
-  const originY = Math.max(
+  let originY = Math.max(
     -limit,
     Math.min(limit - maxY, Math.min(...notes.map((n) => n.y))),
   );
+  const bottomOf = (note: LayoutNote) =>
+    note.y + getNoteHeight(note.content, note.fontSize);
+  const overlaps = avoid.some(
+    (note) =>
+      note.x < originX + maxX + OUTER_GAP / 2 &&
+      note.x + NOTE_WIDTH + OUTER_GAP / 2 > originX &&
+      note.y < originY + maxY + OUTER_GAP / 2 &&
+      bottomOf(note) + OUTER_GAP / 2 > originY,
+  );
+  if (overlaps)
+    originY = Math.max(
+      -limit,
+      Math.min(limit - maxY, Math.max(...avoid.map(bottomOf)) + OUTER_GAP),
+    );
   for (const item of relative)
     placements.set(item.id, { x: originX + item.x, y: originY + item.y });
   return placements;

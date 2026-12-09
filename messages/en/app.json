@@ -2057,6 +2057,12 @@
     "limit": "This room has reached its AI limit. Move the notes by hand.",
     "offline": "Waiting for the connection.",
     "proposalTitle": "Suggested groups",
+    "styleLegend": "How to group",
+    "style": {
+      "similar": "Similar",
+      "broad": "Broad",
+      "fine": "Fine"
+    },
     "previewing": "AI is looking for similar notes",
     "count": "{count, plural, one {# note} other {# notes}}",
     "retry": "Try again",

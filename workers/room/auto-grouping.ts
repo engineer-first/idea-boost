@@ -1,6 +1,8 @@
-// 整理のステップ（1-3）の「AI でグループ分け」。
-// - ステップに入った画面の準備要求で、RoomDO が共有付箋の文から分け方（グループ名と所属）を
-//   1回だけ先に計算して保存する。押すと計算済みの案をすぐ押した人に返す。同じ付箋の集合では計算し直さない。
+// 「AI でグループ分け」。整理のステップ（1-3）とフリーボードで使う。
+// - 整理のステップは、入った画面の準備要求で RoomDO が共有付箋の文から分け方（グループ名と所属）を
+//   1回だけ先に計算して保存する。押すと計算済みの案をすぐ押した人に返す。
+// - フリーボードは、人が押したときに初めて計算する。手で作ったグループの付箋は送らず、崩さない。
+// - 分け方（似た内容・大まかに・細かく）ごとに保存し、同じ付箋の集合・同じ分け方では計算し直さない。
 // - 付箋が増えたら足りない付箋だけを AI に送って補い、減っただけなら AI を呼ばない。
 // - 案の「これにする」で、計算済みの分け方を位置に直し、1回の移動として当てはめる（元に戻せる）。
 // AI に送るのは文のある共有付箋の本文だけ。名前・アカウント ID・自分だけの付箋は送らない。
@@ -12,6 +14,8 @@ import {
   type AutoGroup,
   type AutoGroupingRejectReason,
   type AutoGroupingStatus,
+  type AutoGroupingStyle,
+  DEFAULT_AUTO_GROUPING_STYLE,
   isAutoGroupingTarget,
   layoutAutoGroups,
 } from "../../contracts/auto-grouping";
@@ -19,7 +23,7 @@ import {
   type PersistentGroup,
   reorganizeGroups,
 } from "../../contracts/grouping";
-import { isPhaseStep } from "../../contracts/phase";
+import { isPhaseStep, type RoomPhase } from "../../contracts/phase";
 import type {
   ClientMessage,
   ProtocolNote,
@@ -37,16 +41,25 @@ import { parseWorkersAiJson } from "./outcome-reflection";
 import { getPhase, getPhaseRevision } from "./phase";
 import { getTimerState } from "./timer";
 
-// 1ルームで AI を呼ぶ回数の上限。付箋を書き足して戻るたびに補っても届かない回数にする。
+// 1ルーム・1つの分け方で AI を呼ぶ回数の上限。付箋を書き足して戻るたびに補っても届かない回数にする。
+// 分け方ごとに数え、ほかの分け方を使い切っても既定の分け方は使えるようにする。
 export const AUTO_GROUPING_ATTEMPT_LIMIT = 10;
 // 1回に送る付箋の数と1枚の文の長さ。超えた分は送らず、1枚ずつ離して置く。
 export const AUTO_GROUPING_NOTE_LIMIT = 150;
 const NOTE_TEXT_MAX = 200;
 // 失敗した直後に、別の人の画面の準備要求で何度も呼び直さない。押したときは呼び直す。
 const RETRY_AFTER_FAILURE_MS = 60_000;
-const PHASE = 1;
+
+// AI でまとめる盤面。整理のステップは 1 の付箋、フリーボードは 3 の付箋を扱う。
+type Board = { notePhase: number; free: boolean };
+function boardOf(phase: RoomPhase): Board | null {
+  if (isPhaseStep(phase, 1, 3)) return { notePhase: 1, free: false };
+  if (phase.kind === "free") return { notePhase: 3, free: true };
+  return null;
+}
 
 export type AutoGroupingRequest = {
+  style: AutoGroupingStyle;
   notes: { n: number; text: string }[];
   // 付箋を補うときだけ、既にあるグループ名を渡して同じ名前に入れてもらう。
   existingGroups: string[];
@@ -72,17 +85,29 @@ Do not join several words with "・", "/" or "、", and never repeat the same wo
 Give every new group a different name, and do not reuse the main word of another new group's name.
 Do not use generic names such as "Other" or "Group 1" unless nothing else fits.
 Put each note in exactly one group. A note that matches no other note may form a group by itself.
-Aim for 2 to 8 groups depending on the number of notes.
+{granularity}
 If existingGroups is not empty, put each note into one of those groups by repeating the exact same name when the meaning fits, and only create a new group when none fits.`;
+
+// 分け方ごとの、まとまりの大きさの頼み方。
+const GRANULARITY: Record<AutoGroupingStyle, string> = {
+  similar: "Aim for 2 to 8 groups depending on the number of notes.",
+  broad:
+    "Make a few broad groups: aim for 2 to 4 groups, merging related themes into one.",
+  fine: "Make small, specific groups of 2 to 4 notes each: aim for 4 to 12 groups depending on the number of notes.",
+};
 
 export async function generateAutoGrouping(
   ai: Ai,
   request: AutoGroupingRequest,
 ): Promise<unknown> {
+  const { style, ...input } = request;
   const result = await ai.run("@cf/qwen/qwen3.8-27b", {
     messages: [
-      { role: "system", content: SYSTEM },
-      { role: "user", content: JSON.stringify(request) },
+      {
+        role: "system",
+        content: SYSTEM.replace("{granularity}", GRANULARITY[style]),
+      },
+      { role: "user", content: JSON.stringify(input) },
     ],
     response_format: {
       type: "json_schema",
@@ -129,18 +154,37 @@ function unreadyReason(kind: Exclude<Prepared["kind"], "ready">): string {
 }
 
 // 案に出すグループと当てはめるグループを同じにする。今ある共有付箋だけで、2枚以上のまとまりに絞る。
-function usableGroups(sql: SqlStorage, result: Stored): AutoGroup[] {
-  const ids = new Set(listSharedNotes(sql, PHASE).map((note) => note.id));
+// フリーボードは、手で作ったグループに入った付箋を案に入れない。
+function usableGroups(
+  sql: SqlStorage,
+  board: Board,
+  result: Stored,
+): AutoGroup[] {
+  const ids = new Set(
+    (board.free
+      ? targetNotes(sql, board)
+      : listSharedNotes(sql, board.notePhase)
+    ).map((note) => note.id),
+  );
   return restrict(result, ids)
     .groups.filter((group) => group.noteIds.length >= 2)
     .slice(0, AUTO_GROUPING_PROPOSAL_MAX_GROUPS)
     .map((group) => ({ name: group.name, noteIds: group.noteIds }));
 }
 
-function targetNotes(sql: SqlStorage): ProtocolNote[] {
-  return listSharedNotes(sql, PHASE)
-    .filter(isAutoGroupingTarget)
+function targetNotes(sql: SqlStorage, board: Board): ProtocolNote[] {
+  const grouped = board.free
+    ? new Set(listGroups(sql).flatMap((group) => group.noteIds))
+    : new Set<string>();
+  return listSharedNotes(sql, board.notePhase)
+    .filter((note) => isAutoGroupingTarget(note) && !grouped.has(note.id))
     .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// 保存の鍵の頭。整理のステップの既定の分け方は、前からの鍵をそのまま使う。
+function keyPrefix(board: Board, style: AutoGroupingStyle): string {
+  if (!board.free && style === DEFAULT_AUTO_GROUPING_STYLE) return "";
+  return `${board.free ? "free" : "step"}:${style}:`;
 }
 
 async function setKey(ids: string[]): Promise<string> {
@@ -236,7 +280,8 @@ function merge(
 }
 
 export class AutoGroupingService {
-  private running: Promise<Prepared> | null = null;
+  // 分け方・盤面ごとの計算中の約束。同じ鍵の計算は1つにまとめる。
+  private readonly running = new Map<string, Promise<Prepared>>();
 
   constructor(
     private readonly deps: {
@@ -272,21 +317,24 @@ export class AutoGroupingService {
     );
   }
 
-  private attempts(): number {
-    const value = this.read("attempts");
+  private attempts(prefix: string): number {
+    const value = this.read(`${prefix}attempts`);
     return typeof value === "number" ? value : 0;
   }
 
-  private latest(): Stored | null {
-    const key = this.read("latest");
+  private latest(prefix: string): Stored | null {
+    const key = this.read(`${prefix}latest`);
     if (typeof key !== "string") return null;
-    const stored = this.read(`result:${key}`);
+    const stored = this.read(`${prefix}result:${key}`);
     return stored ? StoredSchema.parse(stored) : null;
   }
 
   // 今の付箋の集合に対して、AI を呼ばずに使える結果があるか。
-  private cached(ids: string[]): { result: Stored | null; missing: string[] } {
-    const latest = this.latest();
+  private cached(
+    prefix: string,
+    ids: string[],
+  ): { result: Stored | null; missing: string[] } {
+    const latest = this.latest(prefix);
     if (!latest) return { result: null, missing: ids };
     const covered = new Set(latest.covered);
     return {
@@ -295,19 +343,24 @@ export class AutoGroupingService {
     };
   }
 
+  // 準備の状態は、今の盤面の既定の分け方で示す。付箋の本文や分け方は含めない。
   status(): { status: AutoGroupingStatus; reason?: "disabled" | "limit" } {
     if (!this.deps.generate)
       return { status: "unavailable", reason: "disabled" };
-    if (this.running) return { status: "computing" };
-    const ids = targetNotes(this.sql).map((note) => note.id);
+    const board = boardOf(getPhase(this.sql));
+    if (!board) return { status: "idle" };
+    const prefix = keyPrefix(board, DEFAULT_AUTO_GROUPING_STYLE);
+    if (this.running.size > 0) return { status: "computing" };
+    const ids = targetNotes(this.sql, board).map((note) => note.id);
     if (ids.length < AUTO_GROUPING_MIN_NOTES) return { status: "idle" };
-    const { result, missing } = this.cached(ids);
+    const { result, missing } = this.cached(prefix, ids);
     if (result && missing.length === 0) return { status: "ready" };
-    if (this.attempts() >= AUTO_GROUPING_ATTEMPT_LIMIT)
+    if (this.attempts(prefix) >= AUTO_GROUPING_ATTEMPT_LIMIT)
       return result
         ? { status: "ready" }
         : { status: "unavailable", reason: "limit" };
-    if (typeof this.read("failedAt") === "number") return { status: "failed" };
+    if (typeof this.read(`${prefix}failedAt`) === "number")
+      return { status: "failed" };
     return result ? { status: "ready" } : { status: "idle" };
   }
 
@@ -325,34 +378,38 @@ export class AutoGroupingService {
   }
 
   // AI を呼ばずに決まるなら、その結果を返す。呼ぶ必要があれば null。
-  private immediate(): Prepared | null {
+  private immediate(board: Board, style: AutoGroupingStyle): Prepared | null {
     if (!this.deps.generate) return { kind: "disabled" };
-    const ids = targetNotes(this.sql).map((note) => note.id);
+    const ids = targetNotes(this.sql, board).map((note) => note.id);
     if (ids.length < AUTO_GROUPING_MIN_NOTES) return { kind: "too-few" };
-    const { result, missing } = this.cached(ids);
+    const prefix = keyPrefix(board, style);
+    const { result, missing } = this.cached(prefix, ids);
     if (result && missing.length === 0) return { kind: "ready", result };
-    if (this.attempts() >= AUTO_GROUPING_ATTEMPT_LIMIT)
+    if (this.attempts(prefix) >= AUTO_GROUPING_ATTEMPT_LIMIT)
       return result ? { kind: "ready", result } : { kind: "limit" };
     return null;
   }
 
   // 今の付箋の集合に対する分け方を用意する。足りない付箋があれば AI を1回呼ぶ。
-  private ensure(): Promise<Prepared> {
-    if (this.running) return this.running;
-    const known = this.immediate();
+  private ensure(board: Board, style: AutoGroupingStyle): Promise<Prepared> {
+    const prefix = keyPrefix(board, style);
+    const current = this.running.get(prefix);
+    if (current) return current;
+    const known = this.immediate(board, style);
     if (known) return Promise.resolve(known);
     const generate = this.deps.generate;
     if (!generate) return Promise.resolve({ kind: "disabled" });
-    const notes = targetNotes(this.sql);
+    const notes = targetNotes(this.sql, board);
     const ids = notes.map((note) => note.id);
-    const { result, missing } = this.cached(ids);
-    this.write("attempts", this.attempts() + 1);
+    const { result, missing } = this.cached(prefix, ids);
+    this.write(`${prefix}attempts`, this.attempts(prefix) + 1);
     const missingSet = new Set(missing);
     const sending = notes
       .filter((note) => missingSet.has(note.id))
       .slice(0, AUTO_GROUPING_NOTE_LIMIT);
     const sent = sending.map((note, index) => ({ n: index + 1, id: note.id }));
     const request: AutoGroupingRequest = {
+      style,
       notes: sending.map((note, index) => ({
         n: index + 1,
         text: [...note.content.trim()].slice(0, NOTE_TEXT_MAX).join(""),
@@ -365,9 +422,12 @@ export class AutoGroupingService {
         // 送らなかった付箋（上限を超えた分）も見たことにして、呼び直しを繰り返さない。
         merged.covered = [...new Set([...merged.covered, ...missing])];
         const key = await setKey(ids);
-        this.write(`result:${key}`, merged);
-        this.write("latest", key);
-        this.sql.exec("DELETE FROM auto_groupings WHERE cache_key='failedAt'");
+        this.write(`${prefix}result:${key}`, merged);
+        this.write(`${prefix}latest`, key);
+        this.sql.exec(
+          "DELETE FROM auto_groupings WHERE cache_key=?",
+          `${prefix}failedAt`,
+        );
         return { kind: "ready", result: restrict(merged, new Set(ids)) };
       } catch (error) {
         // 付箋の本文やルームの ID は残さず、失敗の種類だけを数える。
@@ -375,27 +435,34 @@ export class AutoGroupingService {
           event: "auto_grouping_failed",
           error: error instanceof Error ? error.name : "unknown",
         });
-        this.write("failedAt", Date.now());
+        this.write(`${prefix}failedAt`, Date.now());
         return { kind: "failed" };
       } finally {
-        this.running = null;
+        this.running.delete(prefix);
         this.broadcastState();
       }
     })();
-    this.running = running;
+    this.running.set(prefix, running);
     this.broadcastState();
     return running;
   }
 
   // 1-3 に来た画面が送る。状態を返し、まだ無ければ裏で先に計算を始める（押したらすぐ案を出すため）。
+  // フリーボードでは計算を始めない（押したときに初めて計算する）。
   prepare(ctx: HandlerCtx): void {
-    if (!isPhaseStep(getPhase(ctx.sql), PHASE, 3)) return;
-    const failedAt = this.read("failedAt");
+    if (!isPhaseStep(getPhase(ctx.sql), 1, 3)) return;
+    const board: Board = { notePhase: 1, free: false };
+    const style = DEFAULT_AUTO_GROUPING_STYLE;
+    const failedAt = this.read(`${keyPrefix(board, style)}failedAt`);
     const recentlyFailed =
       typeof failedAt === "number" &&
       Date.now() - failedAt < RETRY_AFTER_FAILURE_MS;
-    if (!this.running && !recentlyFailed && !this.immediate())
-      this.deps.waitUntil(this.ensure());
+    if (
+      !this.running.has(keyPrefix(board, style)) &&
+      !recentlyFailed &&
+      !this.immediate(board, style)
+    )
+      this.deps.waitUntil(this.ensure(board, style));
     ctx.reply(this.stateMessage());
   }
 
@@ -405,41 +472,59 @@ export class AutoGroupingService {
     message: Extract<ClientMessage, { type: "group:auto:preview" }>,
   ): void {
     const { operationId } = message;
+    const style = message.style ?? DEFAULT_AUTO_GROUPING_STYLE;
     const reply = (groups: AutoGroup[], reason?: AutoGroupingRejectReason) =>
       ctx.reply({
         type: "group:auto:proposal",
         operationId,
         groups,
+        // 分け方を指定した要求にだけ、どの分け方の案かを添える。
+        ...(message.style === undefined ? {} : { style }),
         ...(reason === undefined ? {} : { reason }),
       });
-    const allowed = () => this.allowed(ctx, message.expectedPhaseRevision);
-    if (!allowed()) {
+    const board = this.allowedBoard(ctx, message.expectedPhaseRevision);
+    if (!board) {
       reply([], "not-now");
       return;
     }
     const finish = (prepared: Prepared) => {
+      const still = this.allowedBoard(ctx, message.expectedPhaseRevision);
       if (prepared.kind !== "ready") reply([], prepared.kind);
-      else if (!allowed()) reply([], "not-now");
-      else reply(usableGroups(ctx.sql, prepared.result));
+      else if (!still || still.free !== board.free) reply([], "not-now");
+      else reply(usableGroups(ctx.sql, board, prepared.result));
     };
-    const known = this.running ? null : this.immediate();
+    const known = this.running.has(keyPrefix(board, style))
+      ? null
+      : this.immediate(board, style);
     if (known) {
       finish(known);
       return;
     }
-    this.deps.waitUntil(this.ensure().then(finish));
+    this.deps.waitUntil(this.ensure(board, style).then(finish));
   }
 
-  private allowed(ctx: HandlerCtx, expectedPhaseRevision: number): boolean {
+  // 今この人が案を見たり当てはめたりできる盤面。できなければ null。
+  private allowedBoard(
+    ctx: HandlerCtx,
+    expectedPhaseRevision: number,
+  ): Board | null {
+    const board = boardOf(getPhase(ctx.sql));
+    if (
+      !board ||
+      ctx.authorizeMutation?.() === false ||
+      !isMember(ctx.sql, ctx.userId) ||
+      isRoomClosed(ctx.sql) ||
+      getPhaseRevision(ctx.sql) !== expectedPhaseRevision
+    )
+      return null;
+    // フリーボードはタイマーと決定に関わらず、いつでも使える。
+    if (board.free) return board;
     return (
-      ctx.authorizeMutation?.() !== false &&
-      isMember(ctx.sql, ctx.userId) &&
-      !isRoomClosed(ctx.sql) &&
-      isPhaseStep(getPhase(ctx.sql), PHASE, 3) &&
       // 採用を決めた後は盤面を変えられない（apply は前段で止まる）。案のために AI も呼ばない。
-      getDecision(ctx.sql, PHASE) === null &&
-      getPhaseRevision(ctx.sql) === expectedPhaseRevision &&
-      ["running", "ended"].includes(getTimerState(ctx.sql).status)
+      getDecision(ctx.sql, board.notePhase) === null &&
+        ["running", "ended"].includes(getTimerState(ctx.sql).status)
+        ? board
+        : null
     );
   }
 
@@ -448,6 +533,7 @@ export class AutoGroupingService {
     message: Extract<ClientMessage, { type: "group:auto:apply" }>,
   ): void {
     const { operationId } = message;
+    const style = message.style ?? DEFAULT_AUTO_GROUPING_STYLE;
     const previous = storedMoveResult(ctx, operationId);
     if (previous) {
       ctx.reply(previous);
@@ -460,14 +546,16 @@ export class AutoGroupingService {
         status: "rejected",
         reason,
       });
-    const allowed = () => this.allowed(ctx, message.expectedPhaseRevision);
-    if (!allowed()) {
+    const board = this.allowedBoard(ctx, message.expectedPhaseRevision);
+    if (!board) {
       reject(NOT_NOW_REASON);
       return;
     }
     // 「これにする」は見せた案を当てはめるだけで、AI を呼ばない。
     // 案がまだ無い・計算中・付箋が増えて案と合わないときは、案を開き直してもらう。
-    const known = this.running ? null : this.immediate();
+    const known = this.running.has(keyPrefix(board, style))
+      ? null
+      : this.immediate(board, style);
     if (!known) {
       reject(STALE_REASON);
       return;
@@ -476,7 +564,7 @@ export class AutoGroupingService {
       reject(unreadyReason(known.kind));
       return;
     }
-    const result = this.applyResult(ctx, operationId, known.result);
+    const result = this.applyResult(ctx, operationId, board, known.result);
     ctx.reply(result);
     if (result.status === "accepted" && result.receipt?.changed)
       this.deps.onApplied();
@@ -485,13 +573,37 @@ export class AutoGroupingService {
   private applyResult(
     ctx: HandlerCtx,
     operationId: string,
+    board: Board,
     result: Stored,
   ): Extract<ServerMessage, { type: "note:move:result" }> {
-    const shared = listSharedNotes(ctx.sql, PHASE);
-    const groups = usableGroups(ctx.sql, result);
+    const shared = listSharedNotes(ctx.sql, board.notePhase);
+    const groups = usableGroups(ctx.sql, board, result);
+    const current = listGroups(ctx.sql);
+    if (board.free) {
+      // フリーボードは案のグループの付箋だけを動かし、手で作ったグループやほかの付箋は動かさない。
+      const moving = new Set(groups.flatMap((group) => group.noteIds));
+      const placements = layoutAutoGroups(
+        shared.filter((note) => moving.has(note.id)),
+        groups,
+        shared.filter((note) => !moving.has(note.id)),
+      );
+      return placeNotesAsMove(
+        ctx,
+        operationId,
+        { autoGroup: { operationId } },
+        placements,
+        () => [
+          ...current.map(({ id, name, noteIds }) => ({ id, name, noteIds })),
+          ...groups.map((group) => ({
+            id: crypto.randomUUID(),
+            name: group.name,
+            noteIds: group.noteIds,
+          })),
+        ],
+      );
+    }
     // 空の付箋やグループに入らない付箋も、まとまりへ混ざらないよう離して置く。
     const placements = layoutAutoGroups(shared, groups);
-    const current = listGroups(ctx.sql);
     const nextGroups = (): PersistentGroup[] => {
       const used = new Set<string>();
       const persistent = groups.map((group) => {
@@ -511,7 +623,10 @@ export class AutoGroupingService {
           noteIds: same?.noteIds ?? group.noteIds,
         };
       });
-      return reorganizeGroups(listSharedNotes(ctx.sql, PHASE), persistent);
+      return reorganizeGroups(
+        listSharedNotes(ctx.sql, board.notePhase),
+        persistent,
+      );
     };
     return placeNotesAsMove(
       ctx,
