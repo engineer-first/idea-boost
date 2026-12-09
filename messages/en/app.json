@@ -2374,5 +2374,42 @@
         "step2": "Sign in with Google on the Idea Boost page and choose Allow."
       }
     }
+  },
+  "boardSample": {
+    "aria": "Preview of the {step} screen",
+    "title": "Screen preview",
+    "play": "Play through",
+    "stop": "Stop",
+    "show": "Show the {step} screen",
+    "mine": "My notes",
+    "mineHint": "Only you can see these",
+    "writeField": "Write a note",
+    "notes": {
+      "1": [
+        "Meetings always run long",
+        "Finding documents takes time",
+        "New members hesitate to ask",
+        "Decisions don't get shared",
+        "No time for small talk"
+      ],
+      "2": [
+        "How might we finish meetings in 30 minutes?",
+        "How might we find documents quickly?",
+        "How might we make asking easy?",
+        "How might we keep track of decisions?",
+        "How might we spark small talk?"
+      ],
+      "3": [
+        "Send the agenda the day before",
+        "Hold 15-minute stand-ups",
+        "Open a questions-only channel",
+        "Put decisions on one page",
+        "Add a weekly tea break"
+      ]
+    },
+    "groups": {
+      "a": "Meetings",
+      "b": "People"
+    }
   }
 }

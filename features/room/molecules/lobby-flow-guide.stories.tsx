@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
+import { userEvent, within } from "storybook/test";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -149,6 +150,35 @@ export const SkippableStepsDisabled: Story = {
   name: "ステップを外せる（変えられない間）",
   args: { skippedSteps: ["1-3", "3-3"], skipDisabled: true },
   render: (args) => <SkippableSteps {...args} />,
+};
+
+// 流れを組み立てる画面。行を選ぶと、そのステップのルームの画面を見本で見せる。
+// 広い幅では一覧の右、狭い幅では選んだ行の下に出す。
+export const BoardSampleWide: Story = {
+  name: "盤面の見本",
+  parameters: { guideWidth: 1080 },
+  args: { skippedSteps: [], boardSample: true },
+  render: (args) => <SkippableSteps {...args} />,
+};
+export const BoardSampleNarrow: Story = {
+  name: "盤面の見本（スマホ幅）",
+  parameters: { guideWidth: 358 },
+  args: { skippedSteps: [], boardSample: true },
+  render: (args) => <SkippableSteps {...args} />,
+};
+// スマホ幅で通しで見るの途中。縮めた予告の帯が見本の枠に収まるか。
+export const BoardSampleNarrowPlaying: Story = {
+  name: "盤面の見本（スマホ幅・通しで見る）",
+  parameters: { guideWidth: 358 },
+  args: { skippedSteps: [], boardSample: true },
+  render: (args) => <SkippableSteps {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "通しで見る" }));
+    await canvas.findByTestId("advance-notice-band", undefined, {
+      timeout: 4000,
+    });
+  },
 };
 
 // 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。

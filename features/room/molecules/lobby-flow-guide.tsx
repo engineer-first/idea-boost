@@ -6,6 +6,7 @@ import {
   type Ref,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -30,6 +31,7 @@ import {
   type NoteStyle,
 } from "@/contracts/note-style";
 import {
+  listFlowSteps,
   type PhaseNumber,
   ROOM_FLOW,
   type StepKind,
@@ -59,7 +61,9 @@ import {
 } from "../logic/flow-step-slots";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
+import { useElementWidth } from "../logic/use-element-width";
 import { useFlowStepDrag } from "../logic/use-flow-step-drag";
+import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
@@ -113,7 +117,14 @@ export type LobbyFlowGuideProps = {
   noteStyle?: NoteStyle;
   onNoteStyleChange?: (noteStyle: NoteStyle) => void;
   noteStyleDisabled?: boolean;
+  // 行を選ぶと、そのステップのルームの画面を見本で見せる（流れを組み立てる画面）。
+  boardSample?: boolean;
 };
+
+// 見本を一覧の右の列に置ける組み立ての欄の幅。狭いときは選んだ行の下に出す。
+const SIDE_SAMPLE_MIN_WIDTH = 940;
+// マウスが行の上を通り過ぎただけで見本が切り替わらないよう、少し止まってから選ぶ。
+const HOVER_SELECT_MS = 120;
 
 function kindOfKey(key: string): StepKind | undefined {
   const [phase, step] = key.split("-").map(Number);
@@ -452,6 +463,7 @@ export function LobbyFlowGuide({
   noteStyle = DEFAULT_NOTE_STYLE,
   onNoteStyleChange,
   noteStyleDisabled = false,
+  boardSample = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -602,6 +614,101 @@ export function LobbyFlowGuide({
       if (source.type === "step") removeStep(source.key);
     },
   });
+  // 盤面の見本で見せるステップ。外したら先頭へ戻す。
+  const flowSteps = boardSample ? listFlowSteps(skipped, startPhase) : [];
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const previewed = flowSteps.some((step) => step.key === previewKey)
+    ? previewKey
+    : (flowSteps[0]?.key ?? null);
+  // 通しで見ている間に映しているステップ。行の印はこちらを追う。
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const highlighted = playingKey ?? previewed;
+  // 組み立ての欄はフリーボードの間は描かないので、要素そのものを持って見張り直す。
+  const [builderElement, setBuilderElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const builderWidth = useElementWidth(boardSample ? builderElement : null);
+  const wideSample = boardSample && builderWidth >= SIDE_SAMPLE_MIN_WIDTH;
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 行をポインターで押している間。押したときに入るフォーカスでは選ばず、離した後のクリックで選ぶ。
+  // 押した時点で見本が移ると、押した行がカーソルの下から逃げ、持ち上げた影もずれる。
+  const rowPressed = useRef(false);
+  useEffect(() => {
+    if (!boardSample) return;
+    const release = () => {
+      rowPressed.current = false;
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    // ブラウザの外で離したときは pointerup が届かないので、窓を離れたら下ろす。
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("blur", release);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [boardSample]);
+  useEffect(
+    () => () => {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+  // 狭い幅で見本の印・止めるを押すと見本が別の行へ移るので、移った先の同じボタンへフォーカスを渡す。
+  const [sampleFocus, setSampleFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sampleFocus) return;
+    setSampleFocus(null);
+    listRef.current?.querySelector<HTMLElement>(sampleFocus)?.focus();
+  }, [sampleFocus]);
+  // 広い幅では、見本を選んだ行の高さに合わせて右の列に置く。ページには貼り付けない。
+  const sampleColumnRef = useRef<HTMLDivElement>(null);
+  const samplePanelRef = useRef<HTMLDivElement>(null);
+  const [sampleTop, setSampleTop] = useState(0);
+  // 通しで見ている間は、映しているステップの行の高さへ見本を寄せる。
+  const sampleAnchor = wideSample ? highlighted : previewed;
+  useLayoutEffect(() => {
+    if (!wideSample || !sampleAnchor) return;
+    const column = sampleColumnRef.current;
+    const panel = samplePanelRef.current;
+    const rowElement = listRef.current?.querySelector<HTMLElement>(
+      `[data-flow-step="${sampleAnchor}"]`,
+    );
+    if (!column || !panel || !rowElement) return;
+    const place = () => {
+      const columnTop = column.getBoundingClientRect().top;
+      const rowTop = rowElement.getBoundingClientRect().top;
+      const room = column.clientHeight - panel.offsetHeight;
+      setSampleTop(Math.max(0, Math.min(rowTop - columnTop - 24, room)));
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    // 列の高さと、見本自身の高さ（縮める倍率で変わる）のどちらが変わっても置き直す。
+    const observer = new ResizeObserver(place);
+    observer.observe(column);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [wideSample, sampleAnchor]);
+  const sample =
+    boardSample && previewed ? (
+      <FlowBoardSample
+        steps={flowSteps}
+        skippedSteps={skippedSteps ?? []}
+        selected={previewed}
+        onSelect={setPreviewKey}
+        onSelectKeepingFocus={(key, target) => {
+          setPreviewKey(key);
+          if (!wideSample)
+            setSampleFocus(
+              target === "dot"
+                ? `[data-sample-dot="${key}"]`
+                : "[data-sample-play]",
+            );
+        }}
+        onPlayingChange={setPlayingKey}
+        stepName={stepLabel}
+      />
+    ) : null;
   const moveHintId = useId();
   const howToTitleId = useId();
   const flowTitleId = useId();
@@ -761,8 +868,10 @@ export function LobbyFlowGuide({
               data-testid="lobby-flow-band"
             />
             <div
+              ref={setBuilderElement}
               className={styles.builder}
               data-editable={editable || undefined}
+              data-side-sample={wideSample || undefined}
               data-holding={drag ? true : undefined}
             >
               {editable ? (
@@ -845,6 +954,79 @@ export function LobbyFlowGuide({
                               data-dragging={dragging || undefined}
                               data-flow-draggable={movable || undefined}
                               data-flow-step={step.number}
+                              onPointerDownCapture={
+                                boardSample
+                                  ? () => {
+                                      rowPressed.current = true;
+                                    }
+                                  : undefined
+                              }
+                              data-previewed={
+                                // 狭い幅では見本を入れた行に印を残し、印と見本を離さない。
+                                boardSample &&
+                                (wideSample ? highlighted : previewed) ===
+                                  step.number
+                                  ? true
+                                  : undefined
+                              }
+                              onClick={
+                                boardSample
+                                  ? (event) => {
+                                      // 持って離した直後と、行の中の押せる所・見本の中は選ばない。
+                                      if (
+                                        consumeDragClick() ||
+                                        !event.currentTarget.contains(
+                                          event.target as Node,
+                                        ) ||
+                                        (event.target as Element).closest(
+                                          "button, input, label, a, [data-no-drag]",
+                                        )
+                                      )
+                                        return;
+                                      setPreviewKey(step.number);
+                                    }
+                                  : undefined
+                              }
+                              onFocus={
+                                boardSample
+                                  ? (event) => {
+                                      // 行そのものに入ったときだけ選ぶ。× や ＋ に入ったときに見本が動くと、
+                                      // 押したボタンが押す前にずれてしまう。
+                                      if (
+                                        event.target !== event.currentTarget ||
+                                        rowPressed.current
+                                      )
+                                        return;
+                                      setPreviewKey(step.number);
+                                    }
+                                  : undefined
+                              }
+                              onPointerEnter={
+                                wideSample
+                                  ? (event) => {
+                                      if (
+                                        event.pointerType !== "mouse" ||
+                                        drag ||
+                                        playingKey
+                                      )
+                                        return;
+                                      if (hoverTimer.current)
+                                        clearTimeout(hoverTimer.current);
+                                      hoverTimer.current = setTimeout(
+                                        () => setPreviewKey(step.number),
+                                        HOVER_SELECT_MS,
+                                      );
+                                    }
+                                  : undefined
+                              }
+                              onPointerLeave={
+                                wideSample
+                                  ? () => {
+                                      if (hoverTimer.current)
+                                        clearTimeout(hoverTimer.current);
+                                    }
+                                  : undefined
+                              }
                               // 行そのものを持つ。見えるつまみは置かず、キーボードでは外せる行にだけ Tab で止まり、
                               // Delete で外す。外せない行は止まらず、足した後のフォーカスの行き先にだけ使う。
                               tabIndex={
@@ -979,6 +1161,11 @@ export function LobbyFlowGuide({
                                   />
                                 </span>
                               ) : null}
+                              {!wideSample && previewed === step.number ? (
+                                <div className={styles.stepSample} data-no-drag>
+                                  {sample}
+                                </div>
+                              ) : null}
                             </li>
                           );
                         })}
@@ -987,6 +1174,17 @@ export function LobbyFlowGuide({
                   );
                 })}
               </ol>
+              {wideSample ? (
+                <div ref={sampleColumnRef} className={styles.sampleColumn}>
+                  <div
+                    ref={samplePanelRef}
+                    className={styles.samplePanel}
+                    style={{ top: sampleTop }}
+                  >
+                    {sample}
+                  </div>
+                </div>
+              ) : null}
             </div>
             {editable ? (
               <>

@@ -56,6 +56,7 @@ export function RoomSetupBuilder({
       <LobbyFlowGuide
         className={className}
         showHowTo={false}
+        boardSample
         boardMode={setup.boardMode}
         onBoardModeChange={(boardMode) => update({ boardMode })}
         startPhase={setup.startPhase}
