@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { getGuide } from "../logic/guide-content";
+import { getGuideVideos } from "../logic/team-videos";
 import { GuideArticleView } from "./guide-article-view";
 
 afterEach(cleanup);
@@ -80,4 +81,42 @@ it("英語の解説では、表の枠の名前を英語で付ける", () => {
   expect(
     screen.getByRole("region", { name: `${table.caption} table` }),
   ).toHaveAttribute("tabindex", "0");
+});
+
+it("題材に合う動画がある解説は、関連する動画をサムネイルと YouTube へのリンクで出す", () => {
+  const hmw = getGuide("how-might-we", "ja");
+  if (!hmw) throw new Error("how-might-we がない");
+  render(<GuideArticleView guide={hmw} locale="ja" />);
+  const section = screen.getByRole("region", { name: "関連する動画" });
+  for (const video of getGuideVideos("how-might-we")) {
+    expect(
+      within(section).getByRole("button", { name: `「${video.title}」を再生` }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", {
+        name: `「${video.title}」を YouTube で開く`,
+      }),
+    ).toBeInTheDocument();
+  }
+});
+
+it("英語版の解説にも同じ動画を出し、英語の見出しと日本語の動画であることを添える", () => {
+  const en = getGuide("how-might-we", "en");
+  if (!en) throw new Error("英語版の how-might-we がない");
+  render(<GuideArticleView guide={en} locale="en" />);
+  const section = screen.getByRole("region", { name: "Related videos" });
+  const videos = getGuideVideos("how-might-we");
+  for (const video of videos) {
+    expect(
+      within(section).getByRole("button", { name: `Play "${video.title}"` }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", {
+        name: `Open "${video.title}" on YouTube`,
+      }),
+    ).toBeInTheDocument();
+  }
+  expect(within(section).getAllByText("Japanese audio")).toHaveLength(
+    videos.length,
+  );
 });

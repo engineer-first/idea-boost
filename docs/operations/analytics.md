@@ -32,7 +32,7 @@
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
-カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
+カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
@@ -173,6 +173,28 @@ WHERE event = 'cta_clicked'
     WHERE toString(person.properties.is_team) = 'true'
   )
 GROUP BY page, guide, cta
+ORDER BY clicks DESC
+```
+
+解説ページの動画（`features/landing/logic/team-videos.ts`）が押されたかを見るイベント。動画は押すまで YouTube のプレーヤーを読み込まないので、見ようとした数はこの押した数で見る（端末によっては自動再生が止められ、もう一度押すことがある）：
+
+| イベント        | いつ                                                                 | 値                                                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `video_clicked` | 解説の一覧・解説ページの動画のサムネイルか「YouTube で開く」を押した | `video`：YouTube の動画 ID（公開している 11 文字の ID。題は送らない）、`action`：`play`（その場で再生）・`open`（YouTube で開く）、`page`：`guides`・`guide`、`guide`：解説の slug |
+
+```sql
+-- 直近 7 日：どの解説のどの動画が押されたか（運営チームの端末を除く）
+SELECT properties.page AS page, properties.guide AS guide, properties.video AS video,
+  properties.action AS action, count() AS clicks
+FROM events
+WHERE event = 'video_clicked'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+GROUP BY page, guide, video, action
 ORDER BY clicks DESC
 ```
 
