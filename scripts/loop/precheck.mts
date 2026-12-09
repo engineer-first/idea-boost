@@ -594,6 +594,24 @@ export const readBdJson = <T,>(
   run: () => string | undefined,
   warn: (m: string) => void = warnStderr,
 ): T[] => tryReadBdJson<T>(run, warn) ?? [];
+/**
+ * beads の控えを、公開リポジトリの外の控え先（`bd backup init` で決めた場所）へ送る（ADR 0043 の第3段）。
+ * 控え先が無い PC では何もしない。失敗しても周回は止めず、標準エラーに1行出す。
+ */
+export function syncBeadsBackup(
+  run: () => string | undefined,
+  warn: (m: string) => void = warnStderr,
+): boolean {
+  try {
+    return run() !== undefined;
+  } catch (e) {
+    const line = firstLine(e);
+    if (!/no backup destination configured/i.test(line))
+      warn(`beads の控えを送れなかった: ${line}`);
+    return false;
+  }
+}
+
 const tryBdJson = <T,>(args: string[]) =>
   tryReadBdJson<T>(() => bd([...args, "--json"]));
 const bdJson = <T,>(args: string[]): T[] => tryBdJson<T>(args) ?? [];
@@ -1019,6 +1037,8 @@ function collectRelease(): ReleaseState {
 const LOOPS = {
   patrol: () => decidePatrol(collectPatrol()),
   build: () => {
+    // build の precheck は30分ごとに動くので、ここで控えを送る（判定には使わない）
+    syncBeadsBackup(() => bd(["backup", "sync"]));
     const { ready, readyNumbers } = loopBeads();
     const stalled = stalledPrNumbers();
     return decideBuild({

@@ -29,6 +29,7 @@ import {
   type ReleaseState,
   readBdJson,
   requiredChecksSettled,
+  syncBeadsBackup,
   tryReadBdJson,
 } from "./precheck.mts";
 
@@ -809,5 +810,46 @@ describe("bd の失敗でループを止めない：beads を読めなければ�
       claimed: true,
       holder: "me",
     });
+  });
+});
+
+describe("syncBeadsBackup: beads の控えを公開リポジトリの外へ送る（ADR 0043 の第3段）", () => {
+  const fail = (stderr: string) => () => {
+    throw Object.assign(new Error("Command failed"), { stderr });
+  };
+  it("送れたら true。控え先が無い PC では何も出さずに false", () => {
+    const warns: string[] = [];
+    expect(
+      syncBeadsBackup(
+        () => "Backup synced",
+        (m) => warns.push(m),
+      ),
+    ).toBe(true);
+    expect(
+      syncBeadsBackup(
+        fail(
+          "Error: no backup destination configured. Run 'bd backup init <path>' first",
+        ),
+        (m) => warns.push(m),
+      ),
+    ).toBe(false);
+    expect(
+      syncBeadsBackup(
+        () => undefined,
+        (m) => warns.push(m),
+      ),
+    ).toBe(false);
+    expect(warns).toEqual([]);
+  });
+  it("ほかの失敗は標準エラーに1行出し、周回は止めない", () => {
+    const warns: string[] = [];
+    expect(
+      syncBeadsBackup(fail("Error: database is locked\nmore"), (m) =>
+        warns.push(m),
+      ),
+    ).toBe(false);
+    expect(warns).toEqual([
+      "beads の控えを送れなかった: Error: database is locked",
+    ]);
   });
 });
