@@ -1,5 +1,5 @@
 // 採用選択中の一時フォーカス。永続化せず SocketAttachment にだけ保持し、
-// RoomDO がホスト権限・現在ステップ・候補妥当性を毎回再検証する。
+// RoomDO が在籍・現在ステップ・候補妥当性を毎回再検証する。
 import { isResultStep } from "../../contracts/phase";
 import { getDecision } from "./decisions";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
@@ -19,12 +19,16 @@ export const adoptionFocusHandlers: MessageHandlers<"adoption-focus:update"> = {
       return;
     }
 
+    // フリーボードの決定は、誰でもいつでも入れるモードで付箋を押して選ぶ（アイデアのフェーズ 3 の決定として残す）。
+    // 押す前に見ている付箋を全員に見せるのも、本流の決定のステップと同じく受ける。
     const phase = getPhase(ctx.sql);
-    if (
-      phase.kind !== "step" ||
-      !isResultStep(phase) ||
-      getDecision(ctx.sql, phase.phase)
-    ) {
+    const decisionPhase =
+      phase.kind === "free"
+        ? 3
+        : phase.kind === "step" && isResultStep(phase)
+          ? phase.phase
+          : null;
+    if (decisionPhase === null || getDecision(ctx.sql, decisionPhase)) {
       replyForbidden(ctx);
       return;
     }

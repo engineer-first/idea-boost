@@ -1102,6 +1102,18 @@ describe("フリーボードで決める", () => {
     ]);
   });
 
+  it("決めるモードで付箋に指を置くと、断られず、どの付箋を見ているかが全員に届く。決めた後は届けない", async () => {
+    const { a, b, ideaId } = await freeWithNotes();
+    send(a, { type: "adoption-focus:update", noteId: ideaId });
+    expect(await replyOf(b, "adoption-focus:updated")).toMatchObject({
+      noteId: ideaId,
+    });
+    send(a, { type: "note:decide", noteId: ideaId });
+    await replyOf(a, "decision:updated");
+    send(a, { type: "adoption-focus:update", noteId: ideaId });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
   it("在籍していない人は決められない", async () => {
     const { roomId, ideaId } = await freeWithNotes();
     const stranger = guest("よそ");
