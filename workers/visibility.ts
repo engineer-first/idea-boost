@@ -36,6 +36,12 @@ export function filterVisible(
   return notes.filter((note) => visibleTo(context, note));
 }
 
+// 投票の間は、シールの位置を貼った本人にだけ返す（誰がどこへ貼ったかを隠す）。
+// フリーボードはいつでも投票できるので、常にこの扱い。票の数は全員に届く。
+export function showsOnlyOwnVoteStickers(phase: RoomPhase): boolean {
+  return isVotingStep(phase) || phase.kind === "free";
+}
+
 // 可視性判定を通過したノートを、受信者とフェーズに応じたプロトコル形へ
 // 非破壊で射影する。viewerId は本人票（votedByMe / ownCount）を維持する
 // 受信者向け API の一部として明示的に受け取る。本人票の組み立て自体は

@@ -1122,7 +1122,8 @@ export function RoomBoardView({
     );
   });
 
-  function changeTool(tool: CanvasTool): void {
+  // 持ち替えられたかを返す。操作の途中などで持ち替えないときは false。
+  function changeTool(tool: CanvasTool): boolean {
     if (
       rootPressRef.current !== null ||
       selection.hasGesture() ||
@@ -1134,16 +1135,18 @@ export function RoomBoardView({
       ) ||
       document.querySelector("[role='dialog'], [role='menu']")
     )
-      return;
+      return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
     // ペンに持ち替えたら投票モードから抜ける（シールとペンを同時に持たない）。
     if (tool === "pen") setFreeVoteMode(false);
+    return true;
   }
 
   function toggleFreeVote(): void {
     const entering = !freeVoteMode;
-    if (entering && chosenTool === "pen") changeTool("select");
+    // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
+    if (entering && chosenTool === "pen" && !changeTool("select")) return;
     setFreeVoteMode(entering);
     void captureAnalyticsEvent("free_board_vote_mode", {
       action: entering ? "enter" : "leave",

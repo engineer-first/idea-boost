@@ -1,4 +1,5 @@
 // RoomBoard（コンテナ）の統合テスト。
+import type { SkippedSteps } from "@/contracts/skipped-steps";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
 // RoomBoardView / NoteCard / notes-reducer 自体の仕様は各ファイルの spec が担う。
@@ -308,6 +309,7 @@ function connectWithSnapshot(
     aiFeatures?: boolean;
     boardMode?: "flow" | "free";
     boardFeatures?: BoardFeatures;
+    skippedSteps?: SkippedSteps;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -330,6 +332,7 @@ function connectWithSnapshot(
       members: options?.members ?? [],
       phase: options?.phase ?? buildPhaseStep(1),
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
+      ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
       sharing:
         options?.sharing !== undefined
           ? options.sharing
@@ -5277,6 +5280,48 @@ describe("フリーボード", () => {
     expect(voteTool).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
+  });
+
+  it("ペンを持ち替えられない間は、投票モードに入らない", () => {
+    connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const controls = within(screen.getByTestId("canvas-zoom-controls"));
+    fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
+    expect(screen.queryByTestId("free-board-composer")).toBeNull();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    try {
+      fireEvent.click(controls.getByRole("button", { name: "投票" }));
+    } finally {
+      dialog.remove();
+    }
+    expect(controls.getByRole("button", { name: "投票" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+  });
+
+  it("フリーボードの部屋は、投票の工程を外していても決定で票の数を出す", () => {
+    connectWithSnapshot(
+      [
+        protocolNote({
+          dotVotes: {
+            subjective: { count: 1, votedByMe: false, ownCount: 0 },
+            objective: { count: 2, votedByMe: false, ownCount: 0 },
+          },
+        }),
+      ],
+      {
+        phase: { kind: "step", phase: 3, step: 5 },
+        boardMode: "free",
+        skippedSteps: ["3-4"],
+      },
+    );
+    expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
   });
 
   it("投票モードの外では、票の入った付箋に票の数を出す", () => {

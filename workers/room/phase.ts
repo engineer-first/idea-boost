@@ -906,8 +906,10 @@ async function commitAdvance(
   return true;
 }
 
-// フリーボードから投票・決定へ移る。書いた付箋はすでに全員の板にあるアイデアなので、
+// フリーボードから決定へ移る。書いた付箋はすでに全員の板にあるアイデアなので、
 // 掃除や持ち越しはせず、工程だけを進める。戻る先（rollback）は作らない。
+// 投票は板の上でいつでも自由に入れるもので、全員の投票完了は待たない。
+// 投票の工程（3-4→3-5）と違い、票の無い付箋も外さず決定の候補に残す。
 async function commitFreeBoardAdvance(
   ctx: HandlerCtx,
   current: Extract<RoomPhase, { kind: "free" }>,

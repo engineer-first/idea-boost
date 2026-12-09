@@ -4,7 +4,12 @@
 import { describe, expect, it } from "vitest";
 import { buildPhaseStep } from "../contracts/phase.fixture";
 import type { ProtocolNote } from "../contracts/room-protocol";
-import { filterVisible, projectNoteForViewer, visibleTo } from "./visibility";
+import {
+  filterVisible,
+  projectNoteForViewer,
+  showsOnlyOwnVoteStickers,
+  visibleTo,
+} from "./visibility";
 
 const AUTHOR = "11111111-1111-4111-8111-111111111111";
 const VIEWER = "22222222-2222-4222-8222-222222222222";
@@ -307,6 +312,7 @@ describe("projectNoteForViewer", () => {
     ["step 2-4 決定", buildPhaseStep(4, 2)],
     ["step 3-1 再執筆", buildPhaseStep(1, 3)],
     ["step 3-5 決定", buildPhaseStep(5, 3)],
+    ["フリーボード", { kind: "free" } as const],
   ])("%s では投票集計を保持する", (_name, phase) => {
     const source = note({
       dotVotes: {
@@ -343,6 +349,19 @@ describe("projectNoteForViewer", () => {
       expect(source.dotVotes.objective.count).toBe(4);
     },
   );
+});
+
+describe("showsOnlyOwnVoteStickers", () => {
+  it.each([
+    ["step 1-4 投票", buildPhaseStep(4), true],
+    ["step 3-4 投票", buildPhaseStep(4, 3), true],
+    // フリーボードはいつでも投票できるので、シールの位置は貼った本人にだけ返す。
+    ["フリーボード", { kind: "free" } as const, true],
+    ["step 3-5 決定", buildPhaseStep(5, 3), false],
+    ["step 1-1", buildPhaseStep(1), false],
+  ])("%s → %s", (_name, phase, expected) => {
+    expect(showsOnlyOwnVoteStickers(phase)).toBe(expected);
+  });
 });
 
 import { vi } from "vitest";
