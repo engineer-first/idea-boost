@@ -63,6 +63,27 @@ export const roomNotify = {
       },
     );
   },
+  // フリーボードで自分が付箋を消した直後。続けて消したときは同じ通知を置き換える。
+  notesDeleted(count: number, onUndo: () => void, t?: Translate): void {
+    toast(
+      message(
+        t,
+        "notesDeleted",
+        count === 1 ? "付箋を消しました" : `付箋を${count}枚消しました`,
+        { count },
+      ),
+      {
+        id: "notes-deleted",
+        // ボタンを押す間が要るので、ほかの通知（4 秒）より長く出す。
+        duration: 6000,
+        action: { label: message(t, "undo", "元に戻す"), onClick: onUndo },
+      },
+    );
+  },
+  // Ctrl/⌘+Z などで戻したら、消した直後の通知を閉じる。
+  dismissNotesDeleted(): void {
+    toast.dismiss("notes-deleted");
+  },
   advanceNoticeWithdrawn(t?: Translate): void {
     toast(message(t, "advanceNoticeWithdrawn", "進むのをやめました"), {
       id: "advance-notice-ended",

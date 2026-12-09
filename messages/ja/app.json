@@ -602,6 +602,9 @@
     "leaveFailed": "ルームからの退出に失敗しました。",
     "noteCreationFailed": "付箋を追加できませんでした。もう一度お試しください。",
     "recheckingRoomEntry": "入室を確認し直しています。",
+    "notesDeleted": "{count, plural, =1 {付箋を消しました} other {付箋を#枚消しました}}",
+    "undeleteNotes": "消した付箋を戻す（{count}枚）",
+    "undeleteDescription": "消した付箋を戻します",
     "advanceNoticeHeld": "「{hold}」が押されました",
     "advanceNoticeWithdrawn": "進むのをやめました",
     "advanceNoticeUnmet": "進める条件を満たさなくなったので、進むのをやめました",
@@ -1472,7 +1475,7 @@
   },
   "boardMoveHistory": {
     "label": "付箋の移動履歴",
-    "description": "本人の付箋移動だけを元に戻します。本文編集中は通常の文字入力の取り消しです。",
+    "description": "本人の付箋の移動と、フリーボードで消した付箋を元に戻します。本文編集中は通常の文字入力の取り消しです。",
     "undo": "移動を元に戻す",
     "redo": "移動をやり直す",
     "unavailable": "現在この操作はできません。",

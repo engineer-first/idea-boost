@@ -80,6 +80,8 @@ const notifyMocks = vi.hoisted(() => ({
   advanceNoticeHeld: vi.fn(),
   advanceNoticeWithdrawn: vi.fn(),
   advanceNoticeUnmet: vi.fn(),
+  notesDeleted: vi.fn(),
+  dismissNotesDeleted: vi.fn(),
 }));
 
 vi.mock("@/lib/notify", () => ({
@@ -101,6 +103,8 @@ vi.mock("../logic/room-notify", () => ({
     advanceNoticeHeld: notifyMocks.advanceNoticeHeld,
     advanceNoticeWithdrawn: notifyMocks.advanceNoticeWithdrawn,
     advanceNoticeUnmet: notifyMocks.advanceNoticeUnmet,
+    notesDeleted: notifyMocks.notesDeleted,
+    dismissNotesDeleted: notifyMocks.dismissNotesDeleted,
   },
 }));
 
@@ -6110,6 +6114,74 @@ describe("フリーボード", () => {
     act(() => socket.simulateUnexpectedClose());
     fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
     expect(deleted()).toHaveLength(8);
+  });
+
+  it("フリーボードで自分が消した付箋は、消した直後の「元に戻す」と Ctrl/⌘+Z で戻せる", () => {
+    const second = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote({ x: 700, y: 500 }),
+        protocolNote({ id: second, content: "ふたつめ", x: 300, y: 620 }),
+      ],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    const undeleted = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:undelete")
+        .map((message) => message.noteId);
+    const surfaceOf = (id: string) =>
+      within(
+        screen
+          .getAllByTestId("note-card")
+          .find((card) => card.dataset.noteId === id) as HTMLElement,
+      ).getByRole("button", { name: "付箋" });
+    const removeNote = (id: string) => {
+      const surface = surfaceOf(id);
+      const point = { pointerId: 1, clientX: 10, clientY: 10 };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+      fireEvent.keyDown(surface, { key: "Delete" });
+      act(() =>
+        socket.simulateServerMessage({ type: "note:deleted", noteId: id }),
+      );
+    };
+    notifyMocks.notesDeleted.mockClear();
+
+    removeNote(NOTE_ID);
+    expect(notifyMocks.notesDeleted).toHaveBeenCalledTimes(1);
+    const [count, onUndo] = notifyMocks.notesDeleted.mock.calls[0];
+    expect(count).toBe(1);
+    captureAnalyticsEvent.mockClear();
+    act(() => onUndo());
+    expect(undeleted()).toEqual([NOTE_ID]);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("notes_undeleted", {
+      via: "notice",
+      count: "1",
+    });
+
+    removeNote(second);
+    notifyMocks.dismissNotesDeleted.mockClear();
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), {
+      key: "z",
+      ctrlKey: true,
+    });
+    expect(undeleted()).toEqual([NOTE_ID, second]);
+    // 戻したら通知を閉じる。残った通知のボタンを押しても、別の消しは戻さない。
+    expect(notifyMocks.dismissNotesDeleted).toHaveBeenCalled();
+    const [, staleUndo] = notifyMocks.notesDeleted.mock.calls[1];
+    act(() => staleUndo());
+    expect(undeleted()).toEqual([NOTE_ID, second]);
+    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith("notes_undeleted", {
+      via: "history",
+      count: "1",
+    });
+    // 戻すものが無くなったら、もう送らない。
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), {
+      key: "z",
+      metaKey: true,
+    });
+    expect(undeleted()).toEqual([NOTE_ID, second]);
   });
 
   it("フリーボードで 2 枚選ぶとグループにでき、枠と名前が出る。グループの付箋を選ぶと解ける", () => {

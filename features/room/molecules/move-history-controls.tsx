@@ -27,6 +27,9 @@ export type MoveHistoryControlsProps = {
   onRedo: () => void;
   /** 左の縦の道具の列に置くとき、元に戻す・やり直すを縦に並べる。 */
   vertical?: boolean;
+  /** 次の元に戻すが移動でないとき（フリーボードで消した付箋を戻すとき）の名前と、英語の説明。 */
+  undoName?: string;
+  undoDescription?: string;
 };
 
 export function MoveHistoryControls({
@@ -36,6 +39,8 @@ export function MoveHistoryControls({
   onUndo,
   onRedo,
   vertical = false,
+  undoName,
+  undoDescription,
 }: MoveHistoryControlsProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardMoveHistory");
@@ -52,7 +57,7 @@ export function MoveHistoryControls({
           [
             {
               action: undo,
-              name: t("undo"),
+              name: undoName ?? t("undo"),
               shortcut: "Ctrl / Cmd + Z",
               onClick: onUndo,
               Icon: Undo2,
@@ -75,7 +80,9 @@ export function MoveHistoryControls({
               : (action.reason ?? "");
           const actionDescription =
             locale === "en"
-              ? t(direction === "undo" ? "undoDescription" : "redoDescription")
+              ? direction === "undo"
+                ? (undoDescription ?? t("undoDescription"))
+                : t("redoDescription")
               : action.label;
           const description =
             locale === "en"

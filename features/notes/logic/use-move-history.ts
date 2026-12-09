@@ -422,6 +422,10 @@ export function useMoveHistory({
   return {
     undoState: state("undo"),
     redoState: state("redo"),
+    // 戻せる移動が履歴にあるか（押せるかどうかは undoState で見る）。無いか、ほかの人の変更で戻せない移動だけなら、
+    // 消した付箋を戻す番になる。自分が消すと履歴は空になる（note:delete は境界）。
+    hasUndoEntry:
+      cursor.current > 0 && !entries.current[cursor.current - 1]?.reason,
     pending: Boolean(pending.current),
     undo: () => execute("undo"),
     redo: () => execute("redo"),

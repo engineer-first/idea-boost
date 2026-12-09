@@ -32,6 +32,7 @@ const ALL_TABLES = [
   "completed_room",
   "data_retention",
   "decisions",
+  "deleted_notes",
   "group_history_versions",
   "groups",
   "idea_map_settings",
