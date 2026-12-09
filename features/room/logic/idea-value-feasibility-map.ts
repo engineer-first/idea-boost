@@ -8,7 +8,11 @@ import {
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { isPersonalWritingStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isIdeaMappingStep,
+  isPersonalWritingStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 
 export { IDEA_VALUE_FEASIBILITY_MAP_RANGE } from "@/contracts/board";
 
@@ -33,11 +37,12 @@ export function isIdeaMapViewportStep(
   phase: RoomPhase,
   freeBoardRoom = false,
 ): boolean {
+  // 並べ替えたルーム（ADR 0045）では、アイデアの外のフェーズに置いた2軸評価でも出す。
   return (
     !freeBoardRoom &&
     phase.kind === "step" &&
-    phase.phase === 3 &&
-    !isPersonalWritingStep(phase)
+    ((phase.phase === 3 && !isPersonalWritingStep(phase)) ||
+      isIdeaMappingStep(phase))
   );
 }
 

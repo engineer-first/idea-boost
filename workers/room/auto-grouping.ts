@@ -32,7 +32,7 @@ import type {
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
-import { listGroups } from "./groups";
+import { listGroups, listPhaseGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
 import { placeNotesAsMove, storedMoveResult } from "./move-operations";
@@ -50,10 +50,12 @@ const NOTE_TEXT_MAX = 200;
 // 失敗した直後に、別の人の画面の準備要求で何度も呼び直さない。押したときは呼び直す。
 const RETRY_AFTER_FAILURE_MS = 60_000;
 
-// AI でまとめる盤面。整理のステップは 1 の付箋、フリーボードは 3 の付箋を扱う。
+// AI でまとめる盤面。整理のステップはそのフェーズの付箋（並べ替えたルームでは課題の外にも置ける、
+// ADR 0045）、フリーボードは 3 の付箋を扱う。
 type Board = { notePhase: number; free: boolean };
 function boardOf(phase: RoomPhase): Board | null {
-  if (isGroupingStep(phase)) return { notePhase: 1, free: false };
+  if (isGroupingStep(phase) && phase.kind === "step")
+    return { notePhase: phase.phase, free: false };
   if (phase.kind === "free") return { notePhase: 3, free: true };
   return null;
 }
@@ -182,9 +184,12 @@ function targetNotes(sql: SqlStorage, board: Board): ProtocolNote[] {
 }
 
 // 保存の鍵の頭。整理のステップの既定の分け方は、前からの鍵をそのまま使う。
+// 課題の外のフェーズの整理は、フェーズごとに別の鍵にする（課題の整理の案を拾わない）。
 function keyPrefix(board: Board, style: AutoGroupingStyle): string {
-  if (!board.free && style === DEFAULT_AUTO_GROUPING_STYLE) return "";
-  return `${board.free ? "free" : "step"}:${style}:`;
+  const phase =
+    !board.free && board.notePhase !== 1 ? `p${board.notePhase}:` : "";
+  if (!board.free && style === DEFAULT_AUTO_GROUPING_STYLE) return phase;
+  return `${phase}${board.free ? "free" : "step"}:${style}:`;
 }
 
 async function setKey(ids: string[]): Promise<string> {
@@ -450,8 +455,9 @@ export class AutoGroupingService {
   // 1-3 に来た画面が送る。状態を返し、まだ無ければ裏で先に計算を始める（押したらすぐ案を出すため）。
   // フリーボードでは計算を始めない（押したときに初めて計算する）。
   prepare(ctx: HandlerCtx): void {
-    if (!isGroupingStep(getPhase(ctx.sql))) return;
-    const board: Board = { notePhase: 1, free: false };
+    const phase = getPhase(ctx.sql);
+    if (!isGroupingStep(phase) || phase.kind !== "step") return;
+    const board: Board = { notePhase: phase.phase, free: false };
     const style = DEFAULT_AUTO_GROUPING_STYLE;
     const failedAt = this.read(`${keyPrefix(board, style)}failedAt`);
     const recentlyFailed =
@@ -578,7 +584,9 @@ export class AutoGroupingService {
   ): Extract<ServerMessage, { type: "note:move:result" }> {
     const shared = listSharedNotes(ctx.sql, board.notePhase);
     const groups = usableGroups(ctx.sql, board, result);
-    const current = listGroups(ctx.sql);
+    const current = board.free
+      ? listGroups(ctx.sql)
+      : listPhaseGroups(ctx.sql, board.notePhase);
     if (board.free) {
       // フリーボードは案のグループの付箋だけを動かし、手で作ったグループやほかの付箋は動かさない。
       const moving = new Set(groups.flatMap((group) => group.noteIds));

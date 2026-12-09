@@ -16,6 +16,7 @@ import {
   getIdeaValueFeasibilityMapNotePosition,
   getIdeaValueFeasibilityMapPointFromClientPosition,
   getIdeaValueFeasibilityMapPosition,
+  isIdeaMapViewportStep,
 } from "./idea-value-feasibility-map";
 
 describe("getIdeaValueFeasibilityMapPosition", () => {
@@ -478,5 +479,28 @@ describe("マップの広さを変えたときの付箋の位置", () => {
     const gap = (plane: { width: number; height: number }) =>
       centerFraction(points[1], plane).x - centerFraction(points[0], plane).x;
     expect(gap(large)).toBeGreaterThan(gap(small));
+  });
+});
+
+describe("2軸の盤面を出すステップ（ADR 0045）", () => {
+  it("並べ替えて課題のフェーズに置いた2軸評価でも出し、課題のほかのステップでは出さない", () => {
+    expect(
+      isIdeaMapViewportStep({
+        kind: "step",
+        phase: 1,
+        step: 3,
+        stepKind: "map",
+        stepId: "xm1",
+      }),
+    ).toBe(true);
+    expect(
+      isIdeaMapViewportStep({
+        kind: "step",
+        phase: 1,
+        step: 4,
+        stepKind: "decide",
+        stepId: "1-5",
+      }),
+    ).toBe(false);
   });
 });

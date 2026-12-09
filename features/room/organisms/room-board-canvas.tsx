@@ -33,6 +33,7 @@ import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import {
+  isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
@@ -1044,8 +1045,9 @@ export function RoomBoardCanvas({
   const isIdeaValueFeasibilityMapVisible =
     !freeBoardRoom &&
     phase.kind === "step" &&
-    phase.phase === 3 &&
-    (!isPersonalWritingStep(phase) || notes.length > 0);
+    ((phase.phase === 3 &&
+      (!isPersonalWritingStep(phase) || notes.length > 0)) ||
+      isIdeaMappingStep(phase));
   // 採用した付箋は拡大とはんこで周りへはみ出すので、隣の付箋とグループ名を避ける向きを選ぶ。
   // 2軸マップは付箋の座標が別の平面なので、既定の置き方のままにする。
   const decisionPlacement =
@@ -1058,7 +1060,7 @@ export function RoomBoardCanvas({
         )
       : undefined;
   const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
+    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
   const ideaMapWorldPlane = getIdeaMapWorldLayout(ideaMapSizeLevel).plane;
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。

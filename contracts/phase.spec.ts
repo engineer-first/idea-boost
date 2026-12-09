@@ -299,7 +299,10 @@ describe("共有・整理・2軸のステップも種類で判定する（ADR 00
     expect(isSharingStep(at(2, 2, "write"))).toBe(false);
     expect(isGroupingStep(at(1, 2, "group"))).toBe(true);
     expect(isGroupingStep(at(1, 3, "vote"))).toBe(false);
-    expect(isGroupingStep(at(2, 2, "group"))).toBe(false);
+    // 問いのフェーズに置いたグループ化も、そのフェーズの付箋をまとめる整理のステップ。
+    expect(isGroupingStep(at(2, 2, "group"))).toBe(true);
+    // アイデアのフェーズの付箋は2軸の上にあり、近さでまとめられない。
+    expect(isGroupingStep(at(3, 3, "group"))).toBe(false);
     expect(isIdeaSharingStep(at(3, 1, "share"))).toBe(true);
     expect(isIdeaSharingStep(at(1, 2, "share"))).toBe(false);
     expect(isIdeaMappingStep(at(3, 4, "map"))).toBe(true);

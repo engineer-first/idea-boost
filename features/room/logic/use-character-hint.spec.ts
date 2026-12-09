@@ -148,6 +148,24 @@ describe("キャラクターの一言", () => {
     expect(result.current.message).toBe("取り組みたい課題に、票を入れよう。");
   });
 
+  it("問いのフェーズに置いたグループ化は、課題でなく付箋をまとめる一言を出す", () => {
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: {
+          kind: "step",
+          phase: 2,
+          step: 3,
+          stepKind: "group",
+          stepId: "xg2",
+        },
+        timer: { status: "idle" },
+        serverOffsetMs: 0,
+        noteCount: 1,
+      }),
+    );
+    expect(result.current.message).toBe("似ている付箋を、近くに集めよう。");
+  });
+
   it("未開始でも工程開始を案内し、工程変更で次の案内へ切り替える", () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(

@@ -12,7 +12,7 @@ import {
   CANVAS_COORDINATE_LIMIT,
   DRAG_BROADCAST_THROTTLE_MS,
 } from "@/contracts/board";
-import { isPhaseStep } from "@/contracts/phase";
+import { isIdeaMappingStep, isPhaseStep } from "@/contracts/phase";
 import type {
   ClientMessage,
   MoveCancelReason,
@@ -678,7 +678,7 @@ export function useNoteMove({
           mapRevision: message.mapRevision ?? 0,
           space:
             isPhaseStep(message.phase, 3, 2) ||
-            isPhaseStep(message.phase, 3, 3) ||
+            isIdeaMappingStep(message.phase) ||
             isPhaseStep(message.phase, 3, 5)
               ? "map"
               : "canvas",
@@ -735,7 +735,7 @@ export function useNoteMove({
           message.phase.kind === "step" ? message.phase.phase : 0;
         capability.current.space =
           isPhaseStep(message.phase, 3, 2) ||
-          isPhaseStep(message.phase, 3, 3) ||
+          isIdeaMappingStep(message.phase) ||
           isPhaseStep(message.phase, 3, 5)
             ? "map"
             : "canvas";

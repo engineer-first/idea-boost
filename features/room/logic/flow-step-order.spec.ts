@@ -200,13 +200,14 @@ describe("成り立ちにくい並びの知らせ", () => {
     ]);
   });
 
-  it("まとめる道具や2軸の出ないフェーズのグループ化・2軸評価を知らせる", () => {
+  it("どのフェーズの2軸評価と、課題・問いのフェーズのグループ化は成り立つので知らせず、アイデアのフェーズのグループ化だけ知らせる", () => {
     const next = counter();
     const group = addStepOfKind(PRESET, "group", 2, "2:2-3", next);
     const map = addStepOfKind(group, "map", 1, "1:1-4", next);
-    expect(flowWarningsOf(map, 1)).toEqual([
-      { phase: 1, type: "offPhase", kind: "map" },
-      { phase: 2, type: "offPhase", kind: "group" },
+    expect(flowWarningsOf(map, 1)).toEqual([]);
+    const ideaGroup = addStepOfKind(PRESET, "group", 3, "3:3-4", next);
+    expect(flowWarningsOf(ideaGroup, 1)).toEqual([
+      { phase: 3, type: "offPhase", kind: "group" },
     ]);
   });
 

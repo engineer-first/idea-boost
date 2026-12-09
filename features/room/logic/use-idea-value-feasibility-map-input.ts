@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isIdeaMappingStep,
+  isPhaseStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { CanvasPoint } from "./canvas-camera";
 import {
   getIdeaMapNotePointFromClientPosition,
@@ -29,7 +33,7 @@ export function useIdeaValueFeasibilityMapInput({
   const ideaMapPlaneRef = useRef<HTMLDivElement>(null);
   const isIdeaValueFeasibilityMappingStep =
     isPhaseStep(phase, 3, 2) ||
-    isPhaseStep(phase, 3, 3) ||
+    isIdeaMappingStep(phase) ||
     isPhaseStep(phase, 3, 5);
 
   const pointFromClient = useCallback(

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppLocale } from "@/contracts/app-locale";
 import { defaultStepPositionOf } from "@/contracts/flow-steps";
 import {
+  isGroupingStep,
+  isIdeaMappingStep,
   isPersonalWritingStep,
-  isPhaseStep,
   isResultStep,
   isSharingStep,
   type RoomPhase,
@@ -76,6 +77,21 @@ function stepHintsAt(
 ): readonly [string, string, string, string] | undefined {
   return hints[position.phase]?.[position.step];
 }
+
+// 課題のフェーズの外に置いたグループ化は、付箋が課題とは限らないので、付箋をまとめる一言にする。
+const GROUP_OUTSIDE_CHALLENGES_HINTS_JA = [
+  "似ている付箋を、近くに集めよう。",
+  "共通する考えを探してみよう。",
+  "まとまりに、伝わる名前を付けよう。",
+  "迷う付箋は、いったん外に置いておこう。",
+] as const;
+
+const GROUP_OUTSIDE_CHALLENGES_HINTS_EN = [
+  "Gather similar notes close together.",
+  "Look for the idea they have in common.",
+  "Give each group a name that explains it.",
+  "Set aside notes you are unsure about for now.",
+] as const;
 
 const STEP_HINTS_JA: StepHints = {
   1: {
@@ -328,12 +344,16 @@ export function useCharacterHint({
         ? (locale === "en"
             ? DECISION_WITHOUT_VOTES_HINTS_EN
             : DECISION_WITHOUT_VOTES_HINTS_JA)[phase.phase]
-        : stepHintsAt(
-            locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA,
-            defaultStepPositionOf(phase),
-          )
+        : isGroupingStep(phase) && phase.phase !== 1
+          ? locale === "en"
+            ? GROUP_OUTSIDE_CHALLENGES_HINTS_EN
+            : GROUP_OUTSIDE_CHALLENGES_HINTS_JA
+          : stepHintsAt(
+              locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA,
+              defaultStepPositionOf(phase),
+            )
       : undefined;
-  const isMapStep = isPhaseStep(phase, 3, 3);
+  const isMapStep = isIdeaMappingStep(phase);
   const customY = isMapStep ? customIdeaMapAxes?.y : undefined;
   const customX = isMapStep ? customIdeaMapAxes?.x : undefined;
   // 開始の一言を送り直す条件（stepHints の変化）を、軸の名前が変わったときだけに保つ。

@@ -155,3 +155,37 @@ describe("フリーボードのグループの枠", () => {
     expect(frame?.height).toBe(600 + 40 + 32);
   });
 });
+
+describe("並べ替えたルームのグループ化（ADR 0045）", () => {
+  const notes = [
+    buildNote({ id: "a", x: 100, y: 100 }),
+    buildNote({ id: "b", x: 140, y: 110 }),
+  ];
+  it("問いのフェーズに置いたグループ化でも、近い付箋をまとまりとして描く", () => {
+    const phase = {
+      kind: "step",
+      phase: 2,
+      step: 3,
+      stepKind: "group",
+      stepId: "xg2",
+    } as const;
+    expect(getBoardRenderGroups(notes, [], phase)).toEqual(
+      getBoardRenderGroups(notes, [], buildPhaseStep(3, 1)),
+    );
+    expect(getBoardRenderGroups(notes, [], phase)).not.toEqual([]);
+  });
+
+  it("そのあとの投票・決定でも、そのフェーズのグループの枠を描く", () => {
+    const groups = [
+      { id: "g", name: "アイデアのまとまり", noteIds: ["a", "b"] },
+    ];
+    const vote = {
+      kind: "step",
+      phase: 3,
+      step: 4,
+      stepKind: "vote",
+      stepId: "3-4",
+    } as const;
+    expect(getBoardRenderGroups(notes, groups, vote)).toHaveLength(1);
+  });
+});

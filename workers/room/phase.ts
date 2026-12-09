@@ -872,11 +872,25 @@ async function commitAdvance(
   const crossesPhaseBoundary = !isLobby(next) && current.phase !== next.phase;
   const entersVotingStep = !isVotingStep(current) && isVotingStep(next);
   // アイデアの書く→共有、共有→2軸へ進むときに、2軸の大きさを最初に決める。
+  // 並べ替えたルーム（ADR 0045）は、どのフェーズでも2軸評価へ入るときに決める（まだ決めていなければ）。
+  const arrangedEntersMap =
+    hasArrangedFlowSteps(ctx.sql) &&
+    isIdeaMappingStep(next) &&
+    !isIdeaMappingStep(current);
+  // 課題・問いのフェーズに置いた2軸評価（ADR 0045）。そのフェーズの盤面の座標（px）と2軸の座標
+  // （0〜100）は別なので、入るときと出るときに付箋の座標を移し替える。アイデアのフェーズは共有から
+  // 先がずっと2軸の上なので移し替えない。
+  const mapsOutsideIdeas =
+    hasArrangedFlowSteps(ctx.sql) &&
+    current.phase !== 3 &&
+    next.phase === current.phase &&
+    isIdeaMappingStep(next) !== isIdeaMappingStep(current);
   const initializesIdeaMapSize =
-    current.phase === 3 &&
-    next.phase === 3 &&
-    ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
-      (isIdeaSharingStep(current) && isIdeaMappingStep(next)));
+    (current.phase === 3 &&
+      next.phase === 3 &&
+      ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
+        (isIdeaSharingStep(current) && isIdeaMappingStep(next)))) ||
+    arrangedEntersMap;
   const entersIdeaMapStep =
     isIdeaSharingStep(next) && !isIdeaSharingStep(current);
   // 投票終了時点の結果で候補整理を行う。
@@ -887,6 +901,7 @@ async function commitAdvance(
     isSharingStep(current) ||
     entersVotingStep ||
     entersIdeaMapStep ||
+    mapsOutsideIdeas ||
     isSharingStep(next);
   let timerWasReset = false;
   let automaticExclusion:
@@ -907,7 +922,7 @@ async function commitAdvance(
     }
     captureRollbackCheckpoint(ctx.sql, current);
     if (isGroupingStep(current)) {
-      finalizeGrouping(ctx.storage);
+      finalizeGrouping(ctx.storage, current.phase);
     }
     recordProgressTransition(ctx.sql, current, next, "next");
     discardedEmptySharedNotes = discardEmptySharedNotes(ctx.sql, current.phase);
@@ -923,16 +938,24 @@ async function commitAdvance(
     if (crossesPhaseBoundary) {
       discardPrivateNotes(ctx.sql);
     }
+    if (mapsOutsideIdeas)
+      moveNotesBetweenBoardAndMap(
+        ctx.sql,
+        current.phase,
+        isIdeaMappingStep(next) ? "map" : "board",
+      );
     if (initializesIdeaMapSize) {
       const initializedRow = ctx.sql
         .exec("SELECT idea_map_size_initialized FROM room_state WHERE id = 1")
         .toArray()[0] as { idea_map_size_initialized: number } | undefined;
       if (initializedRow?.idea_map_size_initialized !== 1) {
         // 初回共有は本文付き下書き、旧ルームの未初期化評価は共有済み案を基準にする。
+        // 並べ替えたルームで2軸評価へ入るときは、そのフェーズの共有済みの付箋を数える。
         const count = ctx.sql
           .exec(
-            "SELECT content FROM notes WHERE phase = 3 AND visibility = ?1",
+            "SELECT content FROM notes WHERE phase = ?2 AND visibility = ?1",
             isPersonalWritingStep(current) ? "private" : "shared",
+            arrangedEntersMap ? next.phase : 3,
           )
           .toArray()
           .filter(({ content }) => String(content).trim() !== "").length;
@@ -1235,7 +1258,8 @@ async function restartPhase(
   const committed = ctx.storage.transactionSync(() => {
     if (ctx.authorizeMutation?.() === false) return false;
     clearRollbackHistory(ctx.sql);
-    if (!revote && isGroupingStep(current)) finalizeGrouping(ctx.storage);
+    if (!revote && isGroupingStep(current) && current.kind === "step")
+      finalizeGrouping(ctx.storage, current.phase);
     recordProgressTransition(
       ctx.sql,
       current,
@@ -1275,4 +1299,61 @@ async function restartPhase(
     phaseRevision: getPhaseRevision(ctx.sql),
     rollbackTarget: getRollbackTarget(ctx.sql),
   });
+}
+
+// 2軸の座標（0〜100）と盤面の座標の対応。2軸の基準の広さ（1600×900）を盤面の px に当てる。
+const MAP_TO_BOARD = { width: 1600, height: 900 } as const;
+// 2軸へ移すときに使う範囲。端に貼り付かないよう、内側 10〜90 に収める。
+const MAP_MARGIN = 10;
+
+// 課題・問いのフェーズに置いた2軸評価へ入る・出るときに、そのフェーズの共有した付箋の座標を移し替える。
+// 入るときは盤面の並びをそのまま縮めて2軸の内側へ（上ほど価値が高い）、出るときは2軸の並びのまま
+// 盤面の広さへ戻す。どちらも並びの左右・上下は変えない。
+function moveNotesBetweenBoardAndMap(
+  sql: SqlStorage,
+  notePhase: number,
+  to: "map" | "board",
+): void {
+  const rows = sql
+    .exec(
+      "SELECT id, x, y FROM notes WHERE phase = ?1 AND visibility = 'shared'",
+      notePhase,
+    )
+    .toArray()
+    .map((row) => ({ id: String(row.id), x: Number(row.x), y: Number(row.y) }));
+  if (rows.length === 0) return;
+  const now = new Date().toISOString();
+  const place = (id: string, x: number, y: number) =>
+    sql.exec(
+      "UPDATE notes SET x = ?2, y = ?3, updated_at = ?4 WHERE id = ?1",
+      id,
+      x,
+      y,
+      now,
+    );
+  if (to === "board") {
+    for (const row of rows)
+      place(
+        row.id,
+        Math.round((row.x / 100) * MAP_TO_BOARD.width),
+        Math.round(((100 - row.y) / 100) * MAP_TO_BOARD.height),
+      );
+    return;
+  }
+  const xs = rows.map((row) => row.x);
+  const ys = rows.map((row) => row.y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  const spanX = Math.max(...xs) - left;
+  const spanY = Math.max(...ys) - top;
+  const inner = 100 - 2 * MAP_MARGIN;
+  for (const row of rows) {
+    const across = spanX > 0 ? (row.x - left) / spanX : 0.5;
+    const down = spanY > 0 ? (row.y - top) / spanY : 0.5;
+    place(
+      row.id,
+      Math.round((MAP_MARGIN + across * inner) * 10) / 10,
+      Math.round((100 - MAP_MARGIN - down * inner) * 10) / 10,
+    );
+  }
 }
