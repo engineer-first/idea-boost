@@ -1,6 +1,6 @@
 // 整理のステップ（1-3）の「AI でグループ分け」。
-// - AI を呼ぶのは人が押したときだけ。押すと RoomDO が共有付箋の文から分け方（グループ名と所属）を
-//   1回だけ計算して保存し、押した人に案として返す。同じ付箋の集合では計算し直さない。
+// - ステップに入った画面の準備要求で、RoomDO が共有付箋の文から分け方（グループ名と所属）を
+//   1回だけ先に計算して保存する。押すと計算済みの案をすぐ押した人に返す。同じ付箋の集合では計算し直さない。
 // - 付箋が増えたら足りない付箋だけを AI に送って補い、減っただけなら AI を呼ばない。
 // - 案の「これにする」で、計算済みの分け方を位置に直し、1回の移動として当てはめる（元に戻せる）。
 // AI に送るのは文のある共有付箋の本文だけ。名前・アカウント ID・自分だけの付箋は送らない。
@@ -42,6 +42,8 @@ export const AUTO_GROUPING_ATTEMPT_LIMIT = 10;
 // 1回に送る付箋の数と1枚の文の長さ。超えた分は送らず、1枚ずつ離して置く。
 export const AUTO_GROUPING_NOTE_LIMIT = 150;
 const NOTE_TEXT_MAX = 200;
+// 失敗した直後に、別の人の画面の準備要求で何度も呼び直さない。押したときは呼び直す。
+const RETRY_AFTER_FAILURE_MS = 60_000;
 const PHASE = 1;
 
 export type AutoGroupingRequest = {
@@ -385,9 +387,15 @@ export class AutoGroupingService {
     return running;
   }
 
-  // 1-3 に来た画面が送る。状態だけを返す。AI は押されるまで呼ばない。
+  // 1-3 に来た画面が送る。状態を返し、まだ無ければ裏で先に計算を始める（押したらすぐ案を出すため）。
   prepare(ctx: HandlerCtx): void {
     if (!isPhaseStep(getPhase(ctx.sql), PHASE, 3)) return;
+    const failedAt = this.read("failedAt");
+    const recentlyFailed =
+      typeof failedAt === "number" &&
+      Date.now() - failedAt < RETRY_AFTER_FAILURE_MS;
+    if (!this.running && !recentlyFailed && !this.immediate())
+      this.deps.waitUntil(this.ensure());
     ctx.reply(this.stateMessage());
   }
 

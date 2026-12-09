@@ -199,15 +199,44 @@ const states = (messages: unknown[]) =>
     .filter((m) => (m as { type: string }).type === "group:auto:state")
     .map((m) => (m as { status: string }).status);
 
+const failing = vi.fn<AutoGroupingGenerator>(async () => {
+  throw new Error("ai down");
+});
+
 describe("AI でグループ分け", () => {
-  it("1-3 に来た画面の準備要求では AI を呼ばず、状態だけを返す", () =>
-    setup("auto-group-prepare-no-ai", async (h) => {
+  it("1-3 に来た画面の準備要求で1回だけ先に計算し、押すと AI を呼ばずにすぐ案を返す", () =>
+    setup("auto-group-prepare-once", async (h) => {
       h.service.prepare(h.ctx);
       h.service.prepare(h.ctx);
       await h.settle();
-      expect(h.generate).not.toHaveBeenCalled();
-      expect(states(h.responses)).toEqual(["idle", "idle"]);
+      h.service.prepare(h.ctx);
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(states(h.peerMessages)).toContain("computing");
+      expect(states(h.responses).at(-1)).toBe("ready");
+      const before = listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y]);
+      preview(h);
+      // 計算済みなので、待たずにその場で案が返る。付箋は動かさない。
+      expect(proposals(h.responses).at(-1)?.groups.length).toBe(2);
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(before);
     }));
+
+  it("先回りの計算が失敗した直後は、ほかの人の準備要求で呼び直さない。押したときは呼び直す", () =>
+    setup(
+      "auto-group-prepare-failed",
+      async (h) => {
+        h.service.prepare(h.ctx);
+        await h.settle();
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(failing).toHaveBeenCalledTimes(1);
+        preview(h);
+        await h.settle();
+        expect(failing).toHaveBeenCalledTimes(2);
+      },
+      { generate: failing },
+    ));
 
   it("押すと1回だけ計算し、押した人にだけ案を返す。開き直しても作り直さず、付箋は動かさない", () =>
     setup("auto-group-preview-once", async (h) => {
