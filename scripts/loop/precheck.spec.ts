@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   type BuildState,
+  beadClaimHolder,
   claimHolder,
   decideBuild,
   decideMend,
@@ -13,8 +14,10 @@ import {
   decidePolish,
   decideRelease,
   decideReplan,
+  isBeadId,
   isFailingPr,
   isReady,
+  isReadyBead,
   isScrumRecord,
   isSelectableProposal,
   isStalledPr,
@@ -233,7 +236,7 @@ describe("pickNext: build が流す1件を選ぶ（止まっている PR → P0 
   it("何も無ければ none と理由を返す", () => {
     expect(pick({ prs: [pr(3, 0.5)] })).toEqual({
       kind: "none",
-      reason: "止まっている PR も拾える loop:ready も無い",
+      reason: "止まっている PR も拾える loop:ready も bead も無い",
     });
   });
 });
@@ -710,5 +713,84 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
     expect(decidePatrol(state()).reason).toBe(
       `画面・境界の変更 1 件（${SHA.slice(0, 7)}..develop）`,
     );
+  });
+});
+
+describe("beads：AI 同士の仕事の列（ADR 0043）を build が Issue と並べて拾う", () => {
+  const bead = (id: string, priority: number, h: number, over = {}) => ({
+    id,
+    title: `bead ${id}`,
+    status: "open",
+    priority,
+    labels: [] as string[],
+    created_at: hoursAgo(h),
+    ...over,
+  });
+  const iss = (number: number) => ({
+    number,
+    title: `Issue ${number}`,
+    url: `u/${number}`,
+    labels: ["loop:ready"],
+    assignees: [],
+    createdAt: hoursAgo(1),
+  });
+  const pick = (over: Partial<Parameters<typeof pickNext>[0]> = {}) =>
+    pickNext({ prs: [], issues: [], actor: ACTOR, now: NOW, ...over });
+
+  it("止める印（hold・needs-human・skip）の付いた bead と、open でない bead は拾わない", () => {
+    expect(isReadyBead(bead("ib-a", 2, 1))).toBe(true);
+    for (const l of ["hold", "needs-human", "skip"])
+      expect(isReadyBead(bead("ib-a", 2, 1, { labels: [l] }))).toBe(false);
+    expect(isReadyBead(bead("ib-a", 2, 1, { status: "in_progress" }))).toBe(
+      false,
+    );
+  });
+
+  it("移行中は、残っている loop:ready の Issue を先に流し、無ければ bead を優先度 → 古い順で1件返す", () => {
+    const beads = [
+      bead("ib-old", 2, 50),
+      bead("ib-p1", 1, 1),
+      bead("ib-p0", 0, 0.1),
+    ];
+    expect(pick({ issues: [iss(10)], beads })).toMatchObject({
+      kind: "issue",
+      number: 10,
+    });
+    expect(pick({ beads })).toMatchObject({ kind: "bead", id: "ib-p0" });
+    expect(
+      pick({ beads: [bead("ib-new", 2, 1), bead("ib-old", 2, 3)] }),
+    ).toMatchObject({ id: "ib-old" });
+    expect(pick({ beads, skip: ["ib-p0"] })).toMatchObject({ id: "ib-p1" });
+    expect(pick({ beads: [] }).kind).toBe("none");
+  });
+
+  it("claim の引数が bead の ID か Issue の番号かを見分ける", () => {
+    expect(isBeadId("ib-j5p")).toBe(true);
+    expect(isBeadId("ib-a1b2.3")).toBe(true);
+    expect(isBeadId("1828")).toBe(false);
+    expect(isBeadId("ib")).toBe(false);
+  });
+
+  it("bd が「すでにほかの周回が持っている」と断ったら、その持ち主を返す", () => {
+    expect(
+      beadClaimHolder(
+        "Error updating ib-p4r: issue already claimed by ib build / wt-1\n",
+      ),
+    ).toBe("ib build / wt-1");
+    expect(beadClaimHolder("Error: database is locked")).toBeUndefined();
+  });
+
+  it("起こす理由に bead の ID も含める", () => {
+    expect(
+      decideBuild({
+        stopped: false,
+        developRed: false,
+        openLoopPrs: 0,
+        maxOpenLoopPrs: 2,
+        ready: 2,
+        readyNumbers: [12, "ib-p0"],
+        stalledPrs: 0,
+      }).reason,
+    ).toBe("拾える loop:ready が 2 件（#12, ib-p0）");
   });
 });
