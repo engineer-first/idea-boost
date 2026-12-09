@@ -231,6 +231,7 @@ export function getGuideIndexStructuredData(
         publisher: { "@id": ORGANIZATION_ID },
         breadcrumb: { "@id": breadcrumbId },
         mainEntity: { "@id": `${indexUrl}#list` },
+        video: listed.map((video) => ({ "@id": videoCanonicalUrl(video) })),
       },
       {
         "@type": "ItemList",

@@ -2,7 +2,7 @@
 
 import { Play } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { analyticsPageOf } from "@/lib/analytics/cta-clicks";
 import type { AppLocale } from "@/lib/i18n/locale";
@@ -40,14 +40,20 @@ export function GuideVideoCard({
 }) {
   const ui = GUIDE_UI[locale].videos;
   const [playing, setPlaying] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  // 押したボタンはプレーヤーに替わって消えるので、フォーカスをプレーヤーへ移して現在地を保つ。
+  useEffect(() => {
+    if (playing) frame.current?.focus();
+  }, [playing]);
   const short = video.format === "short";
   return (
-    <li className={`flex min-w-0 shrink-0 flex-col gap-1 ${className}`}>
+    <li className={`flex min-w-0 shrink-0 flex-col gap-2 ${className}`}>
       <div
         className={`relative overflow-hidden rounded-xl bg-[var(--lp-soft)] ${short ? "aspect-[9/16]" : "aspect-video"}`}
       >
         {playing ? (
           <iframe
+            ref={frame}
             src={`${videoEmbedUrl(video)}?autoplay=1&playsinline=1&rel=0`}
             title={video.title}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -86,11 +92,11 @@ export function GuideVideoCard({
         )}
       </div>
       {ui.language ? (
-        <p className="mt-1 text-xs font-medium text-[var(--lp-body)]">
+        <p className="text-xs font-medium text-[var(--lp-body)]">
           {ui.language}
         </p>
       ) : null}
-      <p className="mt-1 line-clamp-3 text-sm font-bold leading-6" lang="ja">
+      <p className="line-clamp-3 text-sm font-bold leading-6" lang="ja">
         {video.title}
       </p>
       <a

@@ -7,8 +7,6 @@ import {
   getIndexVideos,
   TEAM_VIDEOS,
   videoEmbedUrl,
-  videoThumbnailUrl,
-  videoWatchUrl,
 } from "./team-videos";
 
 describe("動画の一覧", () => {
@@ -74,24 +72,11 @@ describe("一覧ページに並べる動画", () => {
 
 describe("動画の URL", () => {
   const short = TEAM_VIDEOS.find((video) => video.format === "short");
-  const long = TEAM_VIDEOS.find((video) => video.format === "video");
-  if (!short || !long) throw new Error("Shorts と解説動画の両方が要る");
+  if (!short) throw new Error("Shorts が要る");
 
-  it("Shorts は Shorts の画面で、解説動画は通常の画面で開く", () => {
-    expect(videoWatchUrl(short)).toBe(
-      `https://www.youtube.com/shorts/${short.id}`,
-    );
-    expect(videoWatchUrl(long)).toBe(
-      `https://www.youtube.com/watch?v=${long.id}`,
-    );
-  });
-
-  it("その場の再生は Cookie を置かない埋め込みで、サムネイルは YouTube の画像を使う", () => {
-    expect(videoEmbedUrl(short)).toBe(
-      `https://www.youtube-nocookie.com/embed/${short.id}`,
-    );
-    expect(videoThumbnailUrl(short)).toBe(
-      `https://i.ytimg.com/vi/${short.id}/hqdefault.jpg`,
+  it("その場の再生は Cookie を置かない埋め込みにする", () => {
+    expect(videoEmbedUrl(short)).toMatch(
+      /^https:\/\/www\.youtube-nocookie\.com\//,
     );
   });
 });

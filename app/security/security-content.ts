@@ -258,7 +258,8 @@ export const SUBPROCESSORS: readonly {
   {
     name: "PostHog, Inc.",
     country: "米国",
-    purpose: "利用状況の計測（画面の閲覧と離脱、選んだ操作の種類）",
+    purpose:
+      "利用状況の計測（画面の閲覧と離脱、選んだ操作の種類、解説ページで押した動画の公開ID）",
     data: "閲覧した画面のパス（招待コード・ルーム ID を除く）、流入元、ブラウザ・OS・画面サイズ・おおよその地域、押したボタンや操作の種類と成功・失敗、ルームが進んだステップの種類と参加人数の帯。名前・メール・本文・声・AI に渡した文は送らない",
     location: "米国（PostHog Cloud US）",
   },

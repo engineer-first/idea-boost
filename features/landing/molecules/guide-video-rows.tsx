@@ -1,6 +1,4 @@
-import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { GUIDE_UI } from "../logic/guide-content";
 import type { TeamVideo } from "../logic/team-videos";
 import { GuideVideoCard } from "./guide-video-card";
 
@@ -15,15 +13,15 @@ export function GuideVideoRows({
   videos: readonly TeamVideo[];
   locale: AppLocale;
 }) {
-  const ui = GUIDE_UI[locale].videos;
   const long = videos.filter((video) => video.format === "video");
   const shorts = videos.filter((video) => video.format === "short");
   const rowClass =
-    "-mx-6 overflow-x-auto px-6 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--lp-accent)]";
+    // 中の再生ボタンとリンクを Tab でたどればスクロールも付いてくるので、行そのものは止まり先にしない。
+    "-mx-6 overflow-x-auto px-6 pb-2";
   return (
     <div className="space-y-4">
       {long.length > 0 ? (
-        <ScrollRegion aria-label={ui.longRow} className={rowClass}>
+        <div className={rowClass}>
           <ul className="flex gap-4 sm:grid sm:grid-cols-2">
             {long.map((video) => (
               <GuideVideoCard
@@ -34,10 +32,10 @@ export function GuideVideoRows({
               />
             ))}
           </ul>
-        </ScrollRegion>
+        </div>
       ) : null}
       {shorts.length > 0 ? (
-        <ScrollRegion aria-label={ui.shortsRow} className={rowClass}>
+        <div className={rowClass}>
           <ul className="flex gap-3">
             {shorts.map((video) => (
               <GuideVideoCard
@@ -48,7 +46,7 @@ export function GuideVideoRows({
               />
             ))}
           </ul>
-        </ScrollRegion>
+        </div>
       ) : null}
     </div>
   );

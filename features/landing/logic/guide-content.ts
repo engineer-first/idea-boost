@@ -136,9 +136,7 @@ export const GUIDE_UI = {
       heading: "関連する動画",
       indexHeading: "動画で見る",
       indexDescription:
-        "運営チームのYouTubeチャンネルで、ブレスト・HMW・デザインスプリントなどの進め方を動画で説明しています。押すとこのページで再生します。",
-      longRow: "解説動画",
-      shortsRow: "ショート動画",
+        "運営チームのYouTubeチャンネルで、ブレスト・HMW・デザインスプリントなどの進め方を動画で説明しています。",
       play: (title: string) => `「${title}」を再生`,
       open: (title: string) => `「${title}」を YouTube で開く`,
       openLabel: "YouTube で開く",
@@ -167,9 +165,7 @@ export const GUIDE_UI = {
       heading: "Related videos",
       indexHeading: "Watch videos",
       indexDescription:
-        "Our team explains brainstorming, HMW, and design sprints in short videos on YouTube. The videos are in Japanese (Japanese audio and subtitles). Press one to play it on this page.",
-      longRow: "Explainer videos",
-      shortsRow: "Shorts",
+        "Our team explains brainstorming, HMW, and design sprints in short videos on YouTube.",
       play: (title: string) => `Play "${title}"`,
       open: (title: string) => `Open "${title}" on YouTube`,
       openLabel: "Open on YouTube",

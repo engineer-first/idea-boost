@@ -15,7 +15,7 @@ import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
 import { getGuideVideos } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";
-import { GuideVideoRows } from "./guide-video-section";
+import { GuideVideoRows } from "./guide-video-rows";
 import { StructuredDataScript } from "./structured-data-script";
 
 function GuideBlockView({

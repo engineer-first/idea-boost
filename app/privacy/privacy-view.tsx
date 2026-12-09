@@ -137,7 +137,7 @@ export function PrivacyView({
         </section>
         <section className="space-y-2">
           <h2 className="font-semibold">
-            解説ページの動画は、押したときだけYouTubeを読み込みます
+            解説ページの動画のプレーヤーは、押したときだけ読み込みます
           </h2>
           <p className="leading-relaxed">
             解説ページの動画は、最初は動画の画像（YouTubeのサーバーから表示）と題だけを出します。再生を押したときに初めて、Google

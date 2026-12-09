@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { getGuideVideos, getIndexVideos } from "../logic/team-videos";
-import { GuideVideoRows } from "./guide-video-section";
+import { GuideVideoRows } from "./guide-video-rows";
 import styles from "./landing.module.css";
 
 const meta = {

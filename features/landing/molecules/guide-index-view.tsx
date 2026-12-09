@@ -9,7 +9,7 @@ import {
 import { landingLinkClass } from "../logic/landing-styles";
 import { getIndexVideos, TEAM_YOUTUBE_CHANNEL_URL } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";
-import { GuideVideoRows } from "./guide-video-section";
+import { GuideVideoRows } from "./guide-video-rows";
 import { StructuredDataScript } from "./structured-data-script";
 
 /** 解説の一覧（/guides・/en/guides）。 */

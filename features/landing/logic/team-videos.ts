@@ -5,6 +5,8 @@
  * 他人のチャンネルの動画は載せない。
  */
 
+import { TEAM_CHANNELS } from "./team-channels";
+
 export type TeamVideo = {
   /** YouTube の動画 ID（11 文字）。 */
   id: string;
@@ -19,7 +21,9 @@ export type TeamVideo = {
   duration: string;
 };
 
-export const TEAM_YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@girigakusei";
+/** チャンネルの URL。発信先の一覧（TEAM_CHANNELS）の YouTube と同じものを引く。 */
+export const TEAM_YOUTUBE_CHANNEL_URL: string =
+  TEAM_CHANNELS.find((channel) => channel.name === "YouTube")?.url ?? "";
 
 /** チャンネルの動画。並び順は問わない（一覧ページでは公開日時で並べ直す）。 */
 export const TEAM_VIDEOS: readonly TeamVideo[] = [
