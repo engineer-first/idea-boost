@@ -306,6 +306,8 @@ export function useMoveHistory({
           entry.source = saved;
           entry.expected = saved.affected;
           entry.groupRevision = saved.groupRevisionAfter;
+          // やり直した移動は、いちばん新しい自分の操作になる。
+          if (active.direction === "redo") entry.at = nowRef.current();
           cursor.current += active.direction === "undo" ? -1 : 1;
           for (const other of entries.current) {
             other.expected = other.expected.map((t) => {

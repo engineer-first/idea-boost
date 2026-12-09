@@ -694,7 +694,7 @@ describe("AI でグループ分けの当てはめ", () => {
     );
   });
 
-  it("いちばん新しい戻せる移動の、受け付けた時刻を出す。やり直すと、その移動の時刻に戻る", () => {
+  it("いちばん新しい戻せる移動の、受け付けた時刻を出す。やり直した移動は、やり直した時刻になる", () => {
     let now = 100;
     const { result, accept } = setup(() => now);
     expect(result.current.undoEntryAt).toBeNull();
@@ -713,6 +713,7 @@ describe("AI でグループ分けの当てはめ", () => {
       }),
     );
     expect(result.current.undoEntryAt).toBe(100);
+    now = 400;
     act(() => result.current.redo());
     act(() =>
       result.current.applyMessage({
@@ -722,6 +723,6 @@ describe("AI でグループ分けの当てはめ", () => {
         receipt: receipt("inverse", 1, 2),
       }),
     );
-    expect(result.current.undoEntryAt).toBe(200);
+    expect(result.current.undoEntryAt).toBe(400);
   });
 });
