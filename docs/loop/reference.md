@@ -279,6 +279,8 @@ AI 同士の仕事（待ち行列・依存・着手・詰まり・巡回の所�
 - **ラベル。** `ux`（巡回の所見）。`hold`（[今の注力](#今の注力)で止めている）・`needs-human`（R3。あわせて GitHub に `needs-human` の Issue を立てて通知を届ける）・`skip`（人が止めた）が付くと、build は拾わない。
 - **状態。** `open` → `in_progress`（`claim`）→ `closed`（auto-merge を予約したら `bd close <ID> --reason "PR #<番号>"`）。2回失敗したら `bd update <ID> --status blocked` と `bd unclaim <ID>` にして、理由を `bd comment` に書く。
 - **読む。** 一覧は `bd ready --json --brief`、1件は `bd show <ID> --json`。全件を読み直さない。
+- **控え。** build の precheck が30分ごとに `bd backup sync` で、mini のリポジトリの外（`~/.local/share/beads-backup/idea-boost`）へ送る。控え先は mini のローカルの設定（`bd backup init <場所>`）で、控え先が無い PC では送らない。DoltHub など有料・公開の置き場所は使わない。main の clone や `.beads` を失ったら、clone し直して `bd init --stealth --non-interactive -p ib` → `bd backup restore ~/.local/share/beads-backup/idea-boost --force` → `bd config set actor ib-agent` と `bd config set dolt.local-only true` で戻す。
+- **別の PC で動かすとき（未決定）。** mini の外でもループを回すなら、無料で非公開の Dolt の置き場所（GitHub の非公開リポジトリの `refs/dolt/data` など）か、mini の server モードに1台ずつ書かせる形を決める。公開の `origin` には送らない。
 - **bd が失敗したとき。** precheck は bead を読めなければ標準エラーに1行出し、止まっている PR だけを見て続ける。取り込み（`intake`）と提案の選択は、bead を読めなければ候補を出さない（二重に取り込まない）。`claim` は失敗したら取れなかった側に倒す。
 - **戻し方。** 段ごとの PR を revert する。第2段を戻すと、precheck は GitHub の `loop:ready`・`loop:ux` も読む第1段に戻る。第1段まで戻すと Issue だけで回る（bd が無いか、初期化していない場所の precheck も同じ）。open の bead は `bd list --json` で読み、要るものだけを Issue に立て直す。
 
