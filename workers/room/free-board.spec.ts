@@ -1162,6 +1162,47 @@ describe("フリーボードで決める", () => {
     });
   });
 
+  it("保存期限後の削除を再試行している間は、時間をおいて押し直せる失敗として知らせる", async () => {
+    const { roomId, a } = await freeWithNotes();
+    await runInRoomDO(roomId, (room) => {
+      (
+        room as unknown as { processExpiredTransition: () => Promise<boolean> }
+      ).processExpiredTransition = async () => false;
+    });
+    send(a, { type: "note:create", operationId: crypto.randomUUID() });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "invalid-message",
+      kind: "failure",
+      message: expect.stringContaining("保存期限後の削除"),
+    });
+  });
+
+  it("参加状況を確認できないときは、ホームから開き直せる失敗として知らせる", async () => {
+    const { roomId, a } = await freeWithNotes();
+    await runInRoomDO(roomId, (room) => {
+      const target = room as unknown as { env: Record<string, unknown> };
+      target.env = {
+        ...target.env,
+        // アカウント側へ参加状況を問い合わせられない（通信の失敗）状態を作る。
+        // ルームの所在は付箋を足したときに確かめ済みなので、ここでは問い合わせだけが走る。
+        ACCOUNT_DO: {
+          idFromName: (name: string) => name,
+          get: () => ({
+            mayOperate: async () => {
+              throw new Error("参加状況の問い合わせの失敗を再現する");
+            },
+          }),
+        },
+      };
+    });
+    send(a, { type: "note:create", operationId: crypto.randomUUID() });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      kind: "failure",
+      message: expect.stringContaining("参加状況を確認できません"),
+    });
+  });
+
   it("在籍していない人は決められない", async () => {
     const { roomId, ideaId } = await freeWithNotes();
     const stranger = guest("よそ");
