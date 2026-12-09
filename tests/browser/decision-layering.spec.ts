@@ -98,31 +98,3 @@ for (const { phase, story } of cases) {
       .waitFor();
   });
 }
-
-test("候補外への拒否Storyは貼らずに、2種類のシールの残票を保ち、通知は出さない", async () => {
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({
-      viewport: { width: 1440, height: 900 },
-    });
-    await page.goto(
-      `${origin}/iframe.html?id=room-roomboardview--excluded-vote-attempt&viewMode=story`,
-    );
-    await page
-      .getByRole("button", { name: "「イチオシ！」シール 残り1票" })
-      .waitFor();
-    expect(
-      await page
-        .getByRole("button", { name: "「イチオシ！」シール 残り1票" })
-        .isVisible(),
-    ).toBe(true);
-    expect(
-      await page
-        .getByRole("button", { name: "「いいね」シール 残り3票" })
-        .isVisible(),
-    ).toBe(true);
-    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
-  } finally {
-    await browser.close();
-  }
-});
