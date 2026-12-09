@@ -1,4 +1,9 @@
-import type { RoomPhase } from "@/contracts/phase";
+import {
+  isIdeaDecisionStep,
+  isSharingStep,
+  type RoomPhase,
+  stepIdOf,
+} from "@/contracts/phase";
 import {
   DOT_VOTE_CRITERIA,
   type DotVotePhase,
@@ -386,14 +391,17 @@ export function getFacilitationGuide(
 ): FacilitationGuideContent | null {
   // フリーボードは進め方を案内しない（白板として自由に使う）。
   if (phase.kind !== "step") return null;
-  const guide = FACILITATION_GUIDES[phase.phase][phase.step];
+  // 並べ替えた並び（ADR 0045）でも、そのステップの識別子の案内を使う。
+  const [guidePhase, guideStep] = stepIdOf(phase).split("-").map(Number);
+  const guide =
+    FACILITATION_GUIDES[guidePhase as 1 | 2 | 3]?.[guideStep] ??
+    FACILITATION_GUIDES[phase.phase][phase.step];
   return {
     ...guide,
-    hostTimerGuide:
-      phase.step === 2
-        ? "発表ごとのタイマーは自動で始まります。本人の「次の人へ」で交代します。時間切れ後は1回だけ1分延長でき、延長終了後は自動で交代します。最後の人が完了したら、上部で次の操作を選べます。"
-        : phase.phase === 3 && phase.step === 5
-          ? "進め方の案内を閉じると規定時間のタイマーが自動で始まります。採用案を確定したら、右上の「完了して成果を表示」で成果を公開します。1分延長は1回だけで、成果の公開は自動で行いません。"
-          : "進め方の案内を閉じると規定時間のタイマーが自動で始まります。誰でもいつでも画面上の「次のステップへ」を押せ、全員に5秒の予告が出て、誰も「まって！」を押さなければ進みます。時間になると10秒の予告が出て進み、予告の間に1回だけ1分延長できます。投票や採用などの条件が揃っていない間は、揃うまで待ちます。",
+    hostTimerGuide: isSharingStep(phase)
+      ? "発表ごとのタイマーは自動で始まります。本人の「次の人へ」で交代します。時間切れ後は1回だけ1分延長でき、延長終了後は自動で交代します。最後の人が完了したら、上部で次の操作を選べます。"
+      : isIdeaDecisionStep(phase)
+        ? "進め方の案内を閉じると規定時間のタイマーが自動で始まります。採用案を確定したら、右上の「完了して成果を表示」で成果を公開します。1分延長は1回だけで、成果の公開は自動で行いません。"
+        : "進め方の案内を閉じると規定時間のタイマーが自動で始まります。誰でもいつでも画面上の「次のステップへ」を押せ、全員に5秒の予告が出て、誰も「まって！」を押さなければ進みます。時間になると10秒の予告が出て進み、予告の間に1回だけ1分延長できます。投票や採用などの条件が揃っていない間は、揃うまで待ちます。",
   };
 }

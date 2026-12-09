@@ -22,3 +22,26 @@ describe("getStepTimerDurationMs", () => {
     );
   });
 });
+
+describe("並べ替えた並び（ADR 0045）の時間は、位置でなくステップの識別子で引く", () => {
+  // 課題の3番目に投票（1-4）を置いた並び。位置は 1-3 だが、時間と目安は投票のもの。
+  const moved = {
+    kind: "step",
+    phase: 1,
+    step: 3,
+    stepKind: "vote",
+    stepId: "1-4",
+  } as const;
+
+  it("変えた時間は、そのステップの識別子の時間を使う", () => {
+    expect(getStepTimerDurationMs(moved, { "1-3": 9, "1-4": 4 })).toBe(
+      4 * 60_000,
+    );
+  });
+
+  it("変えていなければ、そのステップの識別子の進行ガイドの目安を使う", () => {
+    expect(getStepTimerDurationMs(moved, {})).toBe(
+      getStepTimerDurationMs(buildPhaseStep(4, 1), {}),
+    );
+  });
+});

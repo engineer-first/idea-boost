@@ -187,11 +187,23 @@ describe("並べ替えた並びで進む", () => {
     send(a, { type: "start_phase" });
     for (const socket of [a, b])
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
-        phase: { kind: "step", phase: 1, step: 1, stepKind: "write" },
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 1,
+          stepKind: "write",
+          stepId: "1-1",
+        },
       });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 1, stepKind: "write" });
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 1,
+      stepKind: "write",
+      stepId: "1-1",
+    });
   });
 
   it("保存した並びでは、進行状態にその位置のステップの種類を添える", async () => {
@@ -208,7 +220,13 @@ describe("並べ替えた並びで進む", () => {
     // 既定の並びでは 1-3 は整理だが、この並びでは投票。
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 3, stepKind: "vote" });
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 3,
+      stepKind: "vote",
+      stepId: "1-4",
+    });
   });
 
   it("並びに無い位置の保存は、進行を勝手に進めないよう開始待ちとして読む", async () => {

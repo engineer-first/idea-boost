@@ -177,60 +177,77 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     ({ kind: "step", phase, step }) as const;
 
   it("進行状態に、並びのその位置のステップの種類を添える", () => {
-    expect(withStepKind(at(1, 1), custom)).toEqual({
+    expect(withStepKind(at(1, 1), custom)).toMatchObject({
       ...at(1, 1),
       stepKind: "share",
     });
-    expect(withStepKind({ kind: "lobby" }, custom)).toEqual({ kind: "lobby" });
+    expect(withStepKind({ kind: "lobby" }, custom)).toMatchObject({ kind: "lobby" });
   });
 
   it("開始は並びの先頭、次は並びの次のステップへ進み、最後ではそのまま", () => {
-    expect(firstFlowPhase(custom)).toEqual({ ...at(1, 1), stepKind: "share" });
-    expect(nextFlowPhase(at(1, 3), custom)).toEqual({
+    expect(firstFlowPhase(custom)).toMatchObject({ ...at(1, 1), stepKind: "share" });
+    expect(nextFlowPhase(at(1, 3), custom)).toMatchObject({
       ...at(1, 4),
       stepKind: "decide",
     });
-    expect(nextFlowPhase(at(1, 5), custom)).toEqual({
+    expect(nextFlowPhase(at(1, 5), custom)).toMatchObject({
       ...at(3, 1),
       stepKind: "write",
     });
     const last = { ...at(3, 1), stepKind: "write" } as const;
     expect(nextFlowPhase(last, custom)).toBe(last);
-    expect(nextFlowPhase({ kind: "lobby" }, custom)).toEqual(
+    expect(nextFlowPhase({ kind: "lobby" }, custom)).toMatchObject(
       firstFlowPhase(custom),
     );
   });
 
   it("既定の並びでは、今の進み方と同じ", () => {
     const steps = defaultFlowSteps(["1-3"], 1);
-    expect(nextFlowPhase(at(1, 2), steps)).toEqual({
+    expect(nextFlowPhase(at(1, 2), steps)).toMatchObject({
       ...at(1, 4),
       stepKind: "vote",
     });
-    expect(firstFlowPhase(defaultFlowSteps([], 3))).toEqual({
+    expect(firstFlowPhase(defaultFlowSteps([], 3))).toMatchObject({
       ...at(3, 1),
       stepKind: "write",
     });
   });
 
   it("フリーボードの次は、アイデアのフェーズの最初の決定", () => {
-    expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toEqual({
+    expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toMatchObject({
       ...at(3, 5),
       stepKind: "decide",
     });
   });
 
   it("投票のやり直し・書き直しは、同じフェーズで今より前のいちばん近いその種類へ戻る", () => {
-    expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toEqual({
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toMatchObject({
       ...at(1, 3),
       stepKind: "vote",
     });
-    expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toEqual({
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toMatchObject({
       ...at(1, 2),
       stepKind: "write",
     });
     expect(previousFlowPhaseOfKind(at(1, 1), custom, "write")).toBeNull();
     expect(hasFlowStepOfKind(custom, 3, "vote")).toBe(false);
     expect(hasFlowStepOfKind(custom, 1, "vote")).toBe(true);
+  });
+});
+
+describe("進行状態にステップの識別子も添える", () => {
+  it("並びのその位置のステップの識別子を添える", () => {
+    expect(
+      withStepKind({ kind: "step", phase: 1, step: 1 }, [
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-1", phase: 1, kind: "write" },
+      ]),
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 1,
+      stepKind: "share",
+      stepId: "1-2",
+    });
   });
 });

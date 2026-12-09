@@ -149,6 +149,7 @@ function toRoomPhase(item: OrderedFlowStep): RoomPhase {
     phase: item.phase,
     step: item.step,
     stepKind: item.kind,
+    stepId: item.id,
   } as RoomPhase;
 }
 
