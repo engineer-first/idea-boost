@@ -78,7 +78,8 @@ export function clearArrangedFlowSteps(
 // 段階的な導入（ADR 0045）：時間配分・決定の持ち越し・完了・票をステップ単位で扱う受け口が
 // そろうまで、今の受け口で最後まで進められる並びだけを受け付ける。
 // - 通るフェーズは、始めるフェーズから最後（アイデア）までのすべて（課題から／アイデアから）
-// - 各フェーズは既定のステップ数まで、同じ種類を重ねず、決定で終わる
+// - 各フェーズは既定のステップ数まで、同じ種類を重ねず、書く→共有→…→決定の順に外せない3つを持つ
+//   （決定の候補は共有した付箋なので、書く・共有が決定より前に無いと進めなくなる）
 // 受け口をそろえる PR で、この制限を外す。
 function isSupportedArrangement(
   steps: readonly FlowStepItem[],
@@ -93,6 +94,8 @@ function isSupportedArrangement(
       kinds.length > 0 &&
       kinds.length <= PHASE_STEP_COUNTS[phase] &&
       new Set(kinds).size === kinds.length &&
+      kinds[0] === "write" &&
+      kinds[1] === "share" &&
       kinds.at(-1) === "decide"
     );
   });

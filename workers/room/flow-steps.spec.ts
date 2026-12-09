@@ -62,13 +62,18 @@ function stored(roomId: string) {
   return runInRoomDO(roomId, (_room, state) => getFlowSteps(state.storage.sql));
 }
 
-// 共有から始め、書くを2番目に置き、問いはすぐ決め、アイデアを書いて決める並び。
+// 課題は投票のあとにまとめ、問いは投票せずに決め、アイデアは2軸と投票を外す並び。
 const CUSTOM = [
-  { id: "1-2", phase: 1, kind: "share" },
   { id: "1-1", phase: 1, kind: "write" },
+  { id: "1-2", phase: 1, kind: "share" },
+  { id: "1-4", phase: 1, kind: "vote" },
+  { id: "1-3", phase: 1, kind: "group" },
   { id: "1-5", phase: 1, kind: "decide" },
+  { id: "2-1", phase: 2, kind: "write" },
+  { id: "2-2", phase: 2, kind: "share" },
   { id: "2-4", phase: 2, kind: "decide" },
   { id: "x1", phase: 3, kind: "write" },
+  { id: "3-2", phase: 3, kind: "share" },
   { id: "3-5", phase: 3, kind: "decide" },
 ];
 
@@ -182,33 +187,28 @@ describe("並べ替えた並びで進む", () => {
     send(a, { type: "start_phase" });
     for (const socket of [a, b])
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
-        phase: { kind: "step", phase: 1, step: 1, stepKind: "share" },
+        phase: { kind: "step", phase: 1, step: 1, stepKind: "write" },
       });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 1, stepKind: "share" });
+    ).toEqual({ kind: "step", phase: 1, step: 1, stepKind: "write" });
   });
 
   it("保存した並びでは、進行状態にその位置のステップの種類を添える", async () => {
     const { roomId, a } = await setup();
-    arrange(a, [
-      { id: "1-1", phase: 1, kind: "write" },
-      { id: "1-2", phase: 1, kind: "share" },
-      { id: "1-5", phase: 1, kind: "decide" },
-      { id: "2-4", phase: 2, kind: "decide" },
-      { id: "3-5", phase: 3, kind: "decide" },
-    ]);
+    arrange(a, CUSTOM);
     await replyOf(a, "room:flow-steps-changed");
     send(a, { type: "start_phase" });
     await replyOf(a, "phase:updated");
     await runInRoomDO(roomId, (_room, state) =>
       state.storage.sql.exec(
-        "UPDATE room_state SET phase = 'phase1-step2' WHERE id = 1",
+        "UPDATE room_state SET phase = 'phase1-step3' WHERE id = 1",
       ),
     );
+    // 既定の並びでは 1-3 は整理だが、この並びでは投票。
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 2, stepKind: "share" });
+    ).toEqual({ kind: "step", phase: 1, step: 3, stepKind: "vote" });
   });
 
   it("並びに無い位置の保存は、進行を勝手に進めないよう開始待ちとして読む", async () => {
@@ -217,7 +217,7 @@ describe("並べ替えた並びで進む", () => {
     await replyOf(a, "room:flow-steps-changed");
     await runInRoomDO(roomId, (_room, state) =>
       state.storage.sql.exec(
-        "UPDATE room_state SET phase = 'phase1-step4' WHERE id = 1",
+        "UPDATE room_state SET phase = 'phase2-step4' WHERE id = 1",
       ),
     );
     expect(
@@ -225,17 +225,29 @@ describe("並べ替えた並びで進む", () => {
     ).toEqual({ kind: "lobby" });
   });
 
-  it("許す操作は、並べ替えた位置のステップの種類で決まる（共有から始めると、先頭では付箋を書けない）", async () => {
-    const { a } = await setup();
+  it("進めるかどうかは、並べ替えた位置のステップの種類で決まる（3番目の投票では、全員が投票するまで進めない）", async () => {
+    const { roomId, a } = await setup();
     arrange(a, CUSTOM);
     await replyOf(a, "room:flow-steps-changed");
     send(a, { type: "start_phase" });
     await replyOf(a, "phase:updated");
-    const operationId = crypto.randomUUID();
-    send(a, { type: "note:create", content: "先に書く", operationId });
+    const revision = await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_state SET phase = 'phase1-step3' WHERE id = 1",
+      );
+      return Number(
+        state.storage.sql
+          .exec("SELECT phase_revision FROM room_state WHERE id = 1")
+          .one().phase_revision,
+      );
+    });
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "step", phase: 1, step: 3 },
+      expectedRevision: revision,
+    });
     expect(await replyOf(a, "error")).toMatchObject({
-      code: "forbidden",
-      operationId,
+      message: "全員の投票が完了するまで次へ進めません。",
     });
   });
 
@@ -248,6 +260,19 @@ describe("並べ替えた並びで進む", () => {
         { id: "1-1", phase: 1, kind: "write" },
         { id: "x1", phase: 1, kind: "write" },
         { id: "1-5", phase: 1, kind: "decide" },
+      ],
+    ],
+    [
+      "書くが無い",
+      [
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-5", phase: 1, kind: "decide" },
+        { id: "2-1", phase: 2, kind: "write" },
+        { id: "2-2", phase: 2, kind: "share" },
+        { id: "2-4", phase: 2, kind: "decide" },
+        { id: "3-1", phase: 3, kind: "write" },
+        { id: "3-2", phase: 3, kind: "share" },
+        { id: "3-5", phase: 3, kind: "decide" },
       ],
     ],
     [
