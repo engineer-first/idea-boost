@@ -62,12 +62,13 @@ function stored(roomId: string) {
   return runInRoomDO(roomId, (_room, state) => getFlowSteps(state.storage.sql));
 }
 
-// 共有から始め、書くを2番目に置き、課題の決定のあとアイデアだけを書く並び。
+// 共有から始め、書くを2番目に置き、課題の決定のあとアイデアを書いて決める並び。
 const CUSTOM = [
   { id: "1-2", phase: 1, kind: "share" },
   { id: "1-1", phase: 1, kind: "write" },
   { id: "1-5", phase: 1, kind: "decide" },
   { id: "x1", phase: 3, kind: "write" },
+  { id: "3-5", phase: 3, kind: "decide" },
 ];
 
 describe("ステップの並びを並べ替える", () => {
@@ -192,6 +193,7 @@ describe("並べ替えた並びで進む", () => {
     arrange(a, [
       { id: "1-1", phase: 1, kind: "write" },
       { id: "1-2", phase: 1, kind: "share" },
+      { id: "1-5", phase: 1, kind: "decide" },
     ]);
     await replyOf(a, "room:flow-steps-changed");
     send(a, { type: "start_phase" });
@@ -218,5 +220,47 @@ describe("並べ替えた並びで進む", () => {
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
     ).toEqual({ kind: "lobby" });
+  });
+
+  it("許す操作は、並べ替えた位置のステップの種類で決まる（共有から始めると、先頭では付箋を書けない）", async () => {
+    const { a } = await setup();
+    arrange(a, CUSTOM);
+    await replyOf(a, "room:flow-steps-changed");
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    const operationId = crypto.randomUUID();
+    send(a, { type: "note:create", content: "先に書く", operationId });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId,
+    });
+  });
+
+  // 同じ種類の重ね・既定より長いフェーズ・決定の無いフェーズは、画面と RoomDO の受け口
+  // （時間配分・決定の持ち越し・完了）がそろうまで受け付けない（ADR 0045 の段階的な導入）。
+  it.each([
+    [
+      "同じフェーズに同じ種類を重ねる",
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "x1", phase: 1, kind: "write" },
+        { id: "1-5", phase: 1, kind: "decide" },
+      ],
+    ],
+    [
+      "決定の無いフェーズがある",
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-2", phase: 1, kind: "share" },
+      ],
+    ],
+  ])("まだ受け口の無い並び（%s）は断り、今の並びのまま", async (_, steps) => {
+    const { roomId, a } = await setup();
+    const operationId = arrange(a, steps);
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      operationId,
+    });
+    expect((await stored(roomId)).length).toBe(14);
   });
 });

@@ -12,6 +12,7 @@ import {
   PHASE_STEP_COUNTS,
   type RoomPhase,
 } from "../../contracts/phase";
+import { PHASE_NUMBERS } from "../../contracts/room-flow";
 import type { HandlerCtx } from "./handler-context";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -74,6 +75,23 @@ export function clearArrangedFlowSteps(
   });
 }
 
+// 段階的な導入（ADR 0045）：時間配分・決定の持ち越し・完了・票をステップ単位で扱う受け口が
+// そろうまで、同じフェーズに同じ種類を重ねる並び、既定より長いフェーズ、決定の無いフェーズは
+// 受け付けない。受け口をそろえる PR で、この制限を外す。
+function isSupportedArrangement(steps: readonly FlowStepItem[]): boolean {
+  return PHASE_NUMBERS.every((phase) => {
+    const kinds = steps
+      .filter((step) => step.phase === phase)
+      .map((step) => step.kind);
+    return (
+      kinds.length === 0 ||
+      (kinds.length <= PHASE_STEP_COUNTS[phase] &&
+        new Set(kinds).size === kinds.length &&
+        kinds.includes("decide"))
+    );
+  });
+}
+
 // 並びは、開始待ちの間に在籍する参加者全員が同じ権限で変える（ホストなし、ADR 0025）。
 // 始まった後は進む先が変わるため変えない。
 export const flowStepsHandlers: MessageHandlers<"room:flow-steps"> = {
@@ -81,7 +99,8 @@ export const flowStepsHandlers: MessageHandlers<"room:flow-steps"> = {
     if (
       ctx.authorizeMutation?.() === false ||
       !isMember(ctx.sql, ctx.userId) ||
-      !isLobby(getPhase(ctx.sql))
+      !isLobby(getPhase(ctx.sql)) ||
+      !isSupportedArrangement(message.steps)
     ) {
       replyForbidden(ctx);
       return;
