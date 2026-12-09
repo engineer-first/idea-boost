@@ -164,7 +164,7 @@ import {
   isRoomClosed,
   readCompletion,
 } from "./completed-rooms";
-import { decisionHandlers, isOutcomePhase } from "./decision-handlers";
+import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
@@ -2486,8 +2486,7 @@ export class RoomDO extends DurableObject {
     // 完了の成功通知より先に、同じ瞬間の盤面と再試行情報を永続化する。
     if (
       message.type === "outcome:publish" &&
-      isOutcomePhase(phase) &&
-      getDecision(this.sql, 3)
+      canPublishOutcome(this.sql, phase)
     ) {
       if (
         this.sql

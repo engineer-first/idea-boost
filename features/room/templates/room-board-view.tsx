@@ -72,6 +72,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
+import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
@@ -1452,9 +1453,15 @@ export function RoomBoardView({
     // フリーボードから投票へ進むのは、書いた付箋があるときだけ（RoomDO と同じ）。
     (phase.kind === "free" &&
       !candidateNotes.some((note) => note.content.trim() !== ""));
+  // 完了できるか。並べ替えたルームは流れの最後のステップで、アイデアの決定が無くても完了できる。
+  const completion = boardCompletionOf({
+    phase,
+    flowSteps: boardFlowStepsOf(flowSteps, skippedSteps, startPhase),
+    ideaDecided: decision?.phase === 3,
+    candidateCount: candidateNotes.length,
+  });
   const hasFinalDecision =
-    (isPhaseStep(phase, 3, 5) || phase.kind === "free") &&
-    decision?.phase === 3;
+    phase.kind === "free" ? decision?.phase === 3 : completion.canComplete;
   const outcomeIdea =
     decision?.phase === 3
       ? (notes.find((note) => note.id === decision.noteId)?.content ?? null)
@@ -1466,9 +1473,12 @@ export function RoomBoardView({
       ? null
       : freeBoardRoom || phase.kind === "free" || startPhase === 3
         ? { issue: null, hmw: null, idea: outcomeIdea }
-        : hmwDecidedIssue !== null && decidedHmw !== null
+        : // 自由に並べたルームは、決めていない課題・問いを空けたまま、決めたものだけで組み立てる。
+          phase.kind === "step" && phase.stepKind !== undefined
           ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-          : null;
+          : hmwDecidedIssue !== null && decidedHmw !== null
+            ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
+            : null;
   const decisionContent =
     decision === null
       ? null
@@ -3226,6 +3236,7 @@ export function RoomBoardView({
                   phase.kind === "step" && decision?.phase === phase.phase
                 }
                 hasFinalDecision={hasFinalDecision}
+                isFinalStep={completion.isFinalStep}
                 outcomePublished={outcomePublished}
                 onPublishOutcome={onPublishOutcome}
                 signOutAction={signOutAction}

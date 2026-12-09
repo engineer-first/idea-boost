@@ -177,6 +177,8 @@ export type RoomBoardHeaderProps = {
   isNextPhaseBlocked: boolean;
   hasCurrentDecision?: boolean;
   hasFinalDecision: boolean;
+  // 流れの最後のステップか（完了のボタンを出す所）。渡さなければ今と同じく 3-5。
+  isFinalStep?: boolean;
   outcomePublished: boolean;
   isLeaving: boolean;
   sessionKind?: "guest" | "account";
@@ -245,6 +247,7 @@ export function RoomBoardHeader({
   isRemovingMember = false,
   isNextPhaseBlocked,
   hasFinalDecision,
+  isFinalStep: finalStep,
   outcomePublished,
   isLeaving,
   signOutAction,
@@ -556,7 +559,12 @@ export function RoomBoardHeader({
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry =
     phase.kind === "step" && phase.phase === 3 && phase.step === 1;
-  const isFinalStep = isPhaseStep(phase, 3, 5);
+  const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);
+  // 自由に並べたルーム（RoomDO が種類を添える）は、最後のステップがどの種類でも完了で終える。
+  const completesHere =
+    isFinalStep &&
+    (isResultStep(phase) ||
+      (phase.kind === "step" && phase.stepKind !== undefined));
   const currentMember = members.find(
     (member) => member.userId === currentUserId,
   );
@@ -589,7 +597,7 @@ export function RoomBoardHeader({
   );
   const showsNextStep =
     phase.kind === "step" &&
-    !(isResultStep(phase) && isFinalStep) &&
+    !completesHere &&
     (!activeSharing || canCompleteSharing);
   // 投票・採用を待つ間は理由の文を出さず、押せない形だけで示す（2026-12-04 のオーナーの指摘）。
   const nextStepWaiting: NextStepWaiting | undefined = isDisconnected
@@ -611,8 +619,7 @@ export function RoomBoardHeader({
   // フリーボードから進んだ部屋も、決めたアイデアだけで完了し、成果はそのアイデアだけで組み立てる。
   // フリーボードは工程が無いので、アイデアを決めたらいつでも右上から完了できる。
   const showsFinalCompletion =
-    (isResultStep(phase) && isFinalStep) ||
-    (phase.kind === "free" && hasFinalDecision);
+    completesHere || (phase.kind === "free" && hasFinalDecision);
   const finalCompletionControl = (appearance: "band" | "label") =>
     outcomePublished && hasFinalDecision ? (
       <Button

@@ -7,6 +7,7 @@ import type {
 import type { AiOutcome } from "../../contracts/outcome-prd";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
 import { getBoardMode } from "./board-mode-store";
+import { hasArrangedFlowSteps } from "./flow-steps";
 import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
@@ -43,6 +44,34 @@ const sceneTransitions: Array<{
   { kind: "idea-mapping", phase: 3, step: 3, nextPhase: 3, nextStep: 4 },
   { kind: "idea-decision", phase: 3, step: 5, nextPhase: null, nextStep: null },
 ];
+// 自由に並べたルームの場面は、位置でなくステップの種類で、そのフェーズで最後に通った記録を使う。
+// アイデアの決定の場面は、完了した時の記録（最後のステップがどの種類でも）。
+const SCENE_KINDS: Record<CompletedSceneKind, string> = {
+  "problem-grouping": "group",
+  "problem-decision": "decide",
+  "question-decision": "decide",
+  "idea-mapping": "map",
+  "idea-decision": "decide",
+};
+function arrangedSceneRecord(
+  sql: SqlStorage,
+  scene: (typeof sceneTransitions)[number],
+): { id: string; exited_at: number; save_status: string } | undefined {
+  if (scene.nextPhase === null)
+    return sql
+      .exec<{ id: string; exited_at: number; save_status: string }>(
+        "SELECT id,exited_at,save_status FROM progress_history WHERE action='complete' ORDER BY sequence DESC LIMIT 1",
+      )
+      .toArray()[0];
+  return sql
+    .exec<{ id: string; exited_at: number; save_status: string }>(
+      "SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=? AND json_extract(phase_json,'$.stepKind')=? AND action='next' ORDER BY sequence DESC LIMIT 1",
+      scene.phase,
+      SCENE_KINDS[scene.kind],
+    )
+    .toArray()[0];
+}
+
 export function readCompletion(sql: SqlStorage): CompletionRow | null {
   return (
     sql
@@ -73,7 +102,11 @@ export function fixCompletion(
   // 始めたフェーズから 3 までの件数。フリーボードから進んだ部屋は 3-5 の決めたアイデアだけ。
   const freeBoard = getBoardMode(sql) === "free";
   const startPhase = freeBoard ? 3 : getStartPhase(sql);
-  const requiredPhases = [1, 2, 3].filter((phase) => phase >= startPhase);
+  // 自由に並べたルーム（ADR 0045）は、決定の無いフェーズがあっても完了できる。
+  const arranged = !freeBoard && hasArrangedFlowSteps(sql);
+  const requiredPhases = arranged
+    ? []
+    : [1, 2, 3].filter((phase) => phase >= startPhase);
   if (
     !requiredPhases.every((phase) =>
       snapshot.decisions.some((d) => d.phase === phase),
@@ -89,17 +122,19 @@ export function fixCompletion(
     .filter((t) => !freeBoard || t.kind === "idea-decision")
     .filter((t) => t.phase >= startPhase)
     .map((t) => {
-      const row = sql
-        .exec<{ id: string; exited_at: number; save_status: string }>(
-          `SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=? AND json_extract(phase_json,'$.step')=? AND action=? AND (? IS NULL OR (json_extract(next_phase_json,'$.phase')=? AND json_extract(next_phase_json,'$.step')=?)) ORDER BY sequence DESC LIMIT 1`,
-          t.phase,
-          t.step,
-          t.nextPhase === null ? "complete" : "next",
-          t.nextPhase,
-          t.nextPhase,
-          t.nextStep,
-        )
-        .toArray()[0];
+      const row = arranged
+        ? arrangedSceneRecord(sql, t)
+        : sql
+            .exec<{ id: string; exited_at: number; save_status: string }>(
+              `SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=? AND json_extract(phase_json,'$.step')=? AND action=? AND (? IS NULL OR (json_extract(next_phase_json,'$.phase')=? AND json_extract(next_phase_json,'$.step')=?)) ORDER BY sequence DESC LIMIT 1`,
+              t.phase,
+              t.step,
+              t.nextPhase === null ? "complete" : "next",
+              t.nextPhase,
+              t.nextPhase,
+              t.nextStep,
+            )
+            .toArray()[0];
       return {
         kind: t.kind,
         recordId: row?.id ?? null,
