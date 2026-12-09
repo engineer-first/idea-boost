@@ -2059,6 +2059,17 @@
     "close": "Close",
     "apply": "Use this"
   },
+  "demoNotes": {
+    "label": "Demo notes",
+    "title": "Add demo notes",
+    "description": "Adds a set of made-up notes for presentations to this board (only in a room where you are the only member), then press “Group with AI”. The notes are in Japanese.",
+    "count": "{count} notes",
+    "added": "Added",
+    "sets": {
+      "hackathon": "Student hackathon: campus life problems",
+      "class-retro": "Class retrospective: team development"
+    }
+  },
   "boardSheet": {
     "close": "Close",
     "selectedNote": "Selected note",

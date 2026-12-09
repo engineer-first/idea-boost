@@ -2018,3 +2018,21 @@ describe("フリーボードの枝", () => {
     ).toBe(true);
   });
 });
+
+describe("demo:notes:add", () => {
+  it("決まったセットの ID だけを受け付け、本文や書き手は受け付けない", () => {
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "demo:notes:add",
+        set: "hackathon",
+      }).success,
+    ).toBe(true);
+    for (const message of [
+      { type: "demo:notes:add", set: "unknown" },
+      { type: "demo:notes:add" },
+      { type: "demo:notes:add", set: "hackathon", content: "本文" },
+      { type: "demo:notes:add", set: "hackathon", authorId: "x" },
+    ])
+      expect(ClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+});

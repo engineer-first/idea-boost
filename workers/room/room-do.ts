@@ -139,6 +139,7 @@ import {
 } from "./completed-rooms";
 import { decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision } from "./decisions";
+import { demoNoteHandlers } from "./demo-notes";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -264,6 +265,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...decisionHandlers,
   ...groupHandlers,
   ...autoGroupingHandlers,
+  ...demoNoteHandlers,
   ...ideaMapHandlers,
   ...phaseHandlers,
   ...rollbackHandlers,

@@ -112,6 +112,10 @@ import {
 } from "../molecules/auto-group-button";
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
+import {
+  DemoNotesButton,
+  type DemoNotesButtonProps,
+} from "../molecules/demo-notes-button";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -271,6 +275,8 @@ export type RoomBoardViewProps = {
   moveHistory?: MoveHistoryControlsProps;
   /** 整理のステップ（1-3）の「AI でグループ分け」。出さないときは undefined。 */
   autoGrouping?: AutoGroupButtonProps;
+  /** 発表用に URL へ ?demo を付けたときだけ、1-3 に出す「デモの付箋」。出さないときは undefined。 */
+  demoNotes?: DemoNotesButtonProps;
   notes: Note[];
   /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
   movePreviews?: MovePreviewStore;
@@ -454,6 +460,7 @@ export function RoomBoardView({
   feedback,
   moveHistory,
   autoGrouping,
+  demoNotes,
   notes,
   movePreviews,
   exampleNotes = [],
@@ -1449,6 +1456,12 @@ export function RoomBoardView({
         }
       />
     ) : null;
+  const demoNotesControl = demoNotes ? (
+    <DemoNotesButton
+      {...demoNotes}
+      disabled={demoNotes.disabled || isDisconnected || boardInteractionBlocked}
+    />
+  ) : null;
   // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに、下のカードで 1 枚ずつ大きく読み、
   // 指で動かして置く（案 B）。マップの付箋を選んで置き先のシートや直すカードを開いている間は出さない。
   const mapCardDeckNotes =
@@ -1484,11 +1497,14 @@ export function RoomBoardView({
     ) : null;
   const progressBarControls =
     mapCardDeck ??
-    (restartWritingControl !== null || autoGroupControl !== null ? (
+    (restartWritingControl !== null ||
+    autoGroupControl !== null ||
+    demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
         {restartWritingControl}
+        {demoNotesControl}
         {autoGroupControl}
       </div>
     ) : null);

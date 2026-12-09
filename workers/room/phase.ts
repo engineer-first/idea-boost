@@ -272,6 +272,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "group:update-name":
     case "group:delete":
     case "group:auto:apply":
+    case "demo:notes:add":
     case "idea-map:resize":
     case "stroke:add":
     case "stroke:delete":
@@ -386,6 +387,7 @@ const allowedBoardMutationsByPhase: {
       "group:create",
       "group:update-name",
       "group:auto:apply",
+      "demo:notes:add",
     ],
     4: [
       "note:vote",

@@ -179,6 +179,14 @@ export const Phase1Step3: Story = {
     },
   },
 };
+// 発表用（URL に ?demo）の「デモの付箋」を並べた、下中央の操作がいちばん多い 1-3。
+export const Phase1Step3Demo: Story = {
+  ...Phase1Step3,
+  args: {
+    ...Phase1Step3.args,
+    demoNotes: { added: [], disabled: false, onAdd: () => {} },
+  },
+};
 export const Phase1Step4: Story = step(1, 4);
 export const Phase1Step5: Story = step(1, 5);
 export const Phase2Step1: Story = step(2, 1);

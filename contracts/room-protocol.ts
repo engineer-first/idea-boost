@@ -27,6 +27,7 @@ import { BoardBranchSchema } from "./board-branch";
 import { BoardFeaturesSchema } from "./board-features";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
+import { DemoNoteSetIdSchema } from "./demo-notes";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
@@ -762,6 +763,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("group:auto:apply"),
     operationId: OptimisticOperationIdSchema,
     expectedPhaseRevision: z.int().nonnegative(),
+  }),
+  // 発表・レビュー用に、作り物の付箋のセットを整理のステップ（1-3）の盤面へまとめて入れる。
+  // 本文は RoomDO が持ち、画面はセットの ID だけを送る。付箋は送った人の共有付箋になる。
+  z.strictObject({
+    type: z.literal("demo:notes:add"),
+    set: DemoNoteSetIdSchema,
   }),
   // 当てはめる前に、分け方の案（グループ名と所属）を押した人だけに見せる。
   // 計算済みの案があれば AI を呼ばずに返し、同じ付箋の集合では作り直さない。
