@@ -75,7 +75,7 @@ export const HostSix: Story = {
 
 // 前のルームから退出した知らせなどの通知が、右下の「スタート」「退出する」を覆わず上中央に出ることを見る。
 // 位置は container（RoomLobby）と同じく上中央に替える。
-function RoomCreatedToast() {
+function DepartureToast() {
   useToasterPosition("top-center");
   useEffect(() => {
     const id = toast.success("朝の相談から退出しました", {
@@ -95,7 +95,7 @@ export const WithNotification: Story = {
     (Story) => (
       <>
         <Story />
-        <RoomCreatedToast />
+        <DepartureToast />
       </>
     ),
   ],

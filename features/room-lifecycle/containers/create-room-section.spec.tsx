@@ -20,7 +20,6 @@ import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import type { RoomCreationIntent } from "../logic/room-creation-storage";
 
 const m = vi.hoisted(() => ({
-  roomCreated: vi.fn(),
   push: vi.fn(),
   create: vi.fn(),
   issue: vi.fn(),
@@ -74,11 +73,15 @@ vi.mock("../logic/room-creation-storage", () => ({
   notifyRoomCreations: vi.fn(),
 }));
 vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn() } }));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/analytics/capture-event", () => ({
   captureAnalyticsEvent: m.capture,
 }));
 vi.mock("../logic/lifecycle-notify", () => ({
-  lifecycleNotify: { roomCreated: m.roomCreated, rememberDeparture: vi.fn() },
+  lifecycleNotify: { rememberDeparture: vi.fn() },
 }));
 
 import { useRoomCreation } from "../logic/use-room-creation";
@@ -141,7 +144,8 @@ describe("ホームからのルーム作成", () => {
       expect.objectContaining({ name: "相談" }),
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(m.roomCreated).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
   it("選んだ流れの見本を、作った部屋の開始待ちへ控える", async () => {
     sessionStorage.clear();

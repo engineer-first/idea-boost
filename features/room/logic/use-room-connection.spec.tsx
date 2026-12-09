@@ -19,10 +19,7 @@ vi.mock("./room-notify", () => ({
   roomNotify: {
     roomDisbanded: notifyMocks.roomDisbanded,
     removedFromRoom: notifyMocks.removedFromRoom,
-    roomLeft: vi.fn(),
     roomDisbandedBySelf: vi.fn(),
-    memberJoined: vi.fn(),
-    memberLeft: vi.fn(),
   },
 }));
 

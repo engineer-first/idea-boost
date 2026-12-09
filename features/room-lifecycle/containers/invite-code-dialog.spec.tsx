@@ -24,16 +24,18 @@ vi.mock("../logic/actions", () => ({
 }));
 
 const notifyMocks = vi.hoisted(() => ({
-  joinedAsGuest: vi.fn(),
   rememberDeparture: vi.fn(),
   error: vi.fn(),
 }));
 vi.mock("@/lib/notify", () => ({
   notify: { error: notifyMocks.error },
 }));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
 vi.mock("../logic/lifecycle-notify", () => ({
   lifecycleNotify: {
-    joinedAsGuest: notifyMocks.joinedAsGuest,
     rememberDeparture: notifyMocks.rememberDeparture,
   },
 }));
@@ -57,7 +59,8 @@ describe("InviteCodeDialog", () => {
     localStorage.clear();
     PUSH.mockReset();
     JOIN_ROOM.mockReset();
-    notifyMocks.joinedAsGuest.mockReset();
+    toast.mockReset();
+    toast.success.mockReset();
     notifyMocks.error.mockReset();
   });
 
@@ -87,7 +90,8 @@ describe("InviteCodeDialog", () => {
         "/rooms/123e4567-e89b-42d3-a456-426614174000/start",
       );
     });
-    expect(notifyMocks.joinedAsGuest).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     const formData = JOIN_ROOM.mock.calls[0]?.[0] as FormData | undefined;
     expect(formData?.get("code")).toBe("ABC234");
   });
@@ -128,7 +132,8 @@ describe("InviteCodeDialog", () => {
       "move",
       ["元の相談"],
     );
-    expect(notifyMocks.joinedAsGuest).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("button", { name: "退出して参加する" }),
     ).not.toBeInTheDocument();

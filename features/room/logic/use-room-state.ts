@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 // メンバー一覧・進行状態・タイマーのサーバーメッセージ適用の hook。
 // ロビーとボードの両方で使う（ロビーはタイマーを表示しないが、状態の畳み込みは
 // 共通のまま害がない）。畳み込みの実体は room-reducer.ts の純関数群。
-// 入退出 toast（memberJoined / memberLeft）もここで出す — 両画面で同一の方針。
+// 参加者の出入りは画面のアバターで分かるので、通知は出さない（両画面で同じ方針）。
 import { useCallback, useRef, useState } from "react";
 import type { BoardBranch } from "@/contracts/board-branch";
 import {

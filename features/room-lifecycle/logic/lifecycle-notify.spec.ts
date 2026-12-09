@@ -1,5 +1,5 @@
 // lifecycleNotify ヘルパの単体テスト。sonner の toast 関数をモックして、
-// 作成・参加フローの通知文言と呼び出しが期待通りであることを検証する。
+// 前のルームから抜けた知らせの文言と、重複させないことを検証する。
 import { createTranslator } from "next-intl";
 import { expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
