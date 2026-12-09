@@ -65,7 +65,7 @@ export const RESULT_STEP_BY_PHASE = {
   3: requiredStepNumberOf(3, "decide"),
 } as const;
 
-// 今のステップの種類。並べ替えた流れ（ADR 0044）では、RoomDO が進行状態に添える。
+// 今のステップの種類。並べ替えた流れ（ADR 0045）では、RoomDO が進行状態に添える。
 // 添えない進行状態は、今の固定の並び（ROOM_FLOW）の位置から種類を引く。
 const StepKindSchema = z.enum(STEP_KINDS);
 
@@ -159,7 +159,7 @@ export function isLobby(
   return phase.kind === "lobby";
 }
 
-// 今のステップの種類。開始待ち・フリーボードは null。判定は位置でなくこの種類で行う（ADR 0044）。
+// 今のステップの種類。開始待ち・フリーボードは null。判定は位置でなくこの種類で行う（ADR 0045）。
 export function stepKindOf(phase: RoomPhase): StepKind | null {
   if (phase.kind !== "step") return null;
   return phase.stepKind ?? stepKindAt(phase.phase, phase.step);
