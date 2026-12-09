@@ -71,7 +71,7 @@ describe("InviteCodeDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("「参加する」確定で toast して start へ遷移する", async () => {
+  it("「参加する」確定で start へ遷移し、参加できたことは画面が移ることで伝える（通知は出さない）", async () => {
     const user = userEvent.setup();
     JOIN_ROOM.mockResolvedValueOnce({
       ok: true,
@@ -83,11 +83,11 @@ describe("InviteCodeDialog", () => {
       expect(readLastRoom("11111111-1111-4111-8111-111111111111")).toBe(
         "123e4567-e89b-42d3-a456-426614174000",
       );
-      expect(notifyMocks.joinedAsGuest).toHaveBeenCalledTimes(1);
       expect(PUSH).toHaveBeenCalledWith(
         "/rooms/123e4567-e89b-42d3-a456-426614174000/start",
       );
     });
+    expect(notifyMocks.joinedAsGuest).not.toHaveBeenCalled();
     const formData = JOIN_ROOM.mock.calls[0]?.[0] as FormData | undefined;
     expect(formData?.get("code")).toBe("ABC234");
   });

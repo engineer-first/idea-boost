@@ -1,7 +1,7 @@
 // lifecycleNotify ヘルパの単体テスト。sonner の toast 関数をモックして、
 // 作成・参加フローの通知文言と呼び出しが期待通りであることを検証する。
 import { createTranslator } from "next-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 
@@ -32,25 +32,6 @@ function translator(locale: "ja" | "en"): Translate {
 }
 const ja = translator("ja");
 
-describe("lifecycleNotify", () => {
-  beforeEach(() => {
-    mocks.toast.mockReset();
-    mocks.success.mockReset();
-  });
-
-  it("roomCreated は toast.success を「ルームを作成しました」で呼ぶ", () => {
-    lifecycleNotify.roomCreated(ja);
-    expect(mocks.success).toHaveBeenCalledTimes(1);
-    expect(mocks.success).toHaveBeenCalledWith("ルームを作成しました");
-  });
-
-  it("joinedAsGuest は toast.success で「ルームに参加しました」を呼ぶ", () => {
-    lifecycleNotify.joinedAsGuest(ja);
-    expect(mocks.success).toHaveBeenCalledTimes(1);
-    expect(mocks.success).toHaveBeenCalledWith("ルームに参加しました");
-  });
-});
-
 it("退出通知は到着後に元ルーム名で1回にまとめ、再送・StrictModeでも重複しない", () => {
   mocks.success.mockReset();
   lifecycleNotify.rememberDeparture("destination", "operation", [
@@ -78,11 +59,9 @@ it("元ルームがなければ退出通知を出さない", () => {
   expect(mocks.success).not.toHaveBeenCalled();
 });
 
-it("翻訳を渡すと、作成・参加・退出の通知をその言語で出す", () => {
+it("翻訳を渡すと、退出の通知をその言語で出す", () => {
   const t = translator("en");
   mocks.success.mockReset();
-  lifecycleNotify.roomCreated(t);
-  lifecycleNotify.joinedAsGuest(t);
   lifecycleNotify.rememberDeparture("translated", "translated-one", ["Lab"]);
   lifecycleNotify.arrived("translated", t);
   lifecycleNotify.rememberDeparture("translated", "translated-many", [
@@ -92,8 +71,6 @@ it("翻訳を渡すと、作成・参加・退出の通知をその言語で出�
   ]);
   lifecycleNotify.arrived("translated", t);
   expect(mocks.success.mock.calls).toEqual([
-    ["Room created"],
-    ["Joined the room"],
     ["Left Lab"],
     ["Left Lab and 2 more"],
   ]);

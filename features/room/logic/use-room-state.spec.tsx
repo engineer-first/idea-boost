@@ -1,24 +1,13 @@
 // useRoomState（メンバー・進行状態・タイマーのサーバーメッセージ適用）の単体テスト。
 // 純関数 reducer 自体の仕様は room-reducer.spec が担うため、ここでは
-// 「state への配線」と「入退出 toast の出し分け」だけを検証する。
+// 「state への配線」と「入退出で通知を出さないこと」だけを検証する（参加者の顔ぶれは画面のアバターで分かる）。
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const notifyMocks = vi.hoisted(() => ({
-  memberJoined: vi.fn(),
-  memberLeft: vi.fn(),
-  memberRemoved: vi.fn(),
-}));
-vi.mock("./room-notify", () => ({
-  roomNotify: {
-    memberJoined: notifyMocks.memberJoined,
-    memberLeft: notifyMocks.memberLeft,
-    memberRemoved: notifyMocks.memberRemoved,
-    roomLeft: vi.fn(),
-    roomDisbanded: vi.fn(),
-    roomDisbandedBySelf: vi.fn(),
-  },
-}));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
@@ -33,9 +22,9 @@ import { useRoomState } from "./use-room-state";
 
 describe("useRoomState", () => {
   beforeEach(() => {
-    notifyMocks.memberJoined.mockReset();
-    notifyMocks.memberLeft.mockReset();
-    notifyMocks.memberRemoved.mockReset();
+    toast.mockReset();
+    toast.success.mockReset();
+    toast.error.mockReset();
   });
 
   function setup() {
@@ -242,7 +231,7 @@ describe("useRoomState", () => {
     expect(result.current.adoptionFocusNoteId).toBeNull();
   });
 
-  it("member_joined で追加し、memberJoined を toast する", () => {
+  it("member_joined で追加し、通知は出さない", () => {
     const { result } = setup();
     act(() =>
       result.current.applyMessage({
@@ -252,13 +241,10 @@ describe("useRoomState", () => {
     );
 
     expect(result.current.members).toHaveLength(1);
-    expect(notifyMocks.memberJoined).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it("member_left は除去前の一覧から名前を引いて memberLeft を toast する", () => {
+  it("member_left で除き、通知は出さない", () => {
     const { result } = setup();
     act(() =>
       result.current.applyMessage({
@@ -271,13 +257,10 @@ describe("useRoomState", () => {
     );
 
     expect(result.current.members).toHaveLength(0);
-    expect(notifyMocks.memberLeft).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it("外された member_left は、外した本人とそれ以外で言い分け、退出とは区別する", () => {
+  it("外された member_left も、外した本人とそれ以外のどちらにも通知は出さない", () => {
     const { result } = renderHook(() =>
       useRoomState({
         initialMembers: [
@@ -286,7 +269,6 @@ describe("useRoomState", () => {
           { userId: "u2", name: "Hana", color: "pink" },
         ],
         initialPhase: buildLobbyPhase(),
-        currentUserId: "me",
       }),
     );
     act(() =>
@@ -305,37 +287,7 @@ describe("useRoomState", () => {
     );
 
     expect(result.current.members.map((m) => m.userId)).toEqual(["me"]);
-    expect(notifyMocks.memberRemoved).toHaveBeenNthCalledWith(
-      1,
-      "Taro",
-      true,
-      expect.any(Function),
-    );
-    expect(notifyMocks.memberRemoved).toHaveBeenNthCalledWith(
-      2,
-      "Hana",
-      false,
-      expect.any(Function),
-    );
-    expect(notifyMocks.memberLeft).not.toHaveBeenCalled();
-  });
-
-  it("連続メッセージでも ref 同期により最新の members から名前を引ける", () => {
-    const { result } = setup();
-    // 同一 act 内（= 再レンダー前）に joined → left が連続で届くケース。
-    act(() => {
-      result.current.applyMessage({
-        type: "member_joined",
-        member: { userId: "u1", name: "Taro", color: "yellow" },
-      });
-      result.current.applyMessage({ type: "member_left", userId: "u1" });
-    });
-
-    expect(notifyMocks.memberLeft).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
-    expect(result.current.members).toHaveLength(0);
+    expect(toast).not.toHaveBeenCalled();
   });
 });
 

@@ -73,12 +73,14 @@ export const HostSix: Story = {
   args: { members: buildMembers(6, ME) },
 };
 
-// 作成直後などの通知が、右下の「スタート」「退出する」を覆わず上中央に出ることを見る。
+// 前のルームから退出した知らせなどの通知が、右下の「スタート」「退出する」を覆わず上中央に出ることを見る。
 // 位置は container（RoomLobby）と同じく上中央に替える。
 function RoomCreatedToast() {
   useToasterPosition("top-center");
   useEffect(() => {
-    const id = toast.success("ルームを作成しました", { duration: Infinity });
+    const id = toast.success("朝の相談から退出しました", {
+      duration: Infinity,
+    });
     return () => {
       toast.dismiss(id);
     };

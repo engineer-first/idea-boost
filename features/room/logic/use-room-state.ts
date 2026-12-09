@@ -105,8 +105,6 @@ export function useRoomState(options: {
   // SSR 時にサーバーから取得した初期状態。再接続時の flicker を抑える。
   initialMembers: Member[];
   initialPhase: RoomPhase;
-  // 外した本人かどうかで退出 toast の文言を言い分ける。
-  currentUserId?: string;
 }): UseRoomStateResult {
   const t = useTranslations("app.notifications") as (
     key: string,
@@ -164,30 +162,10 @@ export function useRoomState(options: {
   const stepKeyRef = useRef(roomStepKey(options.initialPhase));
   // 完了は1つの画面で1度だけ数える（同時に押すと公開の知らせが2通届くことがある）。
   const completedCountedRef = useRef(false);
-  const { currentUserId } = options;
 
   const applyMessage = useCallback(
     (message: ServerMessage, receivedAt = Date.now()) => {
-      // member_joined / member_left は自分以外の参加者から届く通知。
-      // 自分自身の参加・退出はサーバから届かない（broadcastToAllExcept）。
-      if (message.type === "member_joined") {
-        roomNotify.memberJoined(message.member.name, t);
-      }
-      if (message.type === "member_left") {
-        // member_left は userId のみなので、除去前の members から名前を引く。
-        const left = membersRef.current.find(
-          (m) => m.userId === message.userId,
-        );
-        if (left && message.removedByUserId) {
-          roomNotify.memberRemoved(
-            left.name,
-            message.removedByUserId === currentUserId,
-            t,
-          );
-        } else if (left) {
-          roomNotify.memberLeft(left.name, t);
-        }
-      }
+      // 参加者の出入りは画面のアバターで分かるので、通知は出さない。
       const nextMembers = applyMemberServerMessage(membersRef.current, message);
       membersRef.current = nextMembers;
       setMembers(nextMembers);
@@ -280,7 +258,7 @@ export function useRoomState(options: {
         applyTimerServerMessage(current, message, receivedAt),
       );
     },
-    [currentUserId, holdLabel, t],
+    [holdLabel, t],
   );
 
   return {

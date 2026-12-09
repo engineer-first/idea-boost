@@ -1,11 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+
+// 付与・剥奪できたことは一覧の行の増減で分かるので、成功の通知は出さない。
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
+
 import { AccessConsole } from "./access-console";
 import { AccessManagement } from "./access-management";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("登録済みユーザーの付与・剥奪が一覧へ反映される", async () => {
+it("登録済みユーザーの付与・剥奪が一覧へ反映され、成功の通知は出さない", async () => {
   let users: Array<{ id: string; name: string; email: string }> = [];
   const fetcher = vi.fn(
     async (_path: RequestInfo | URL, init?: RequestInit) => {
@@ -26,6 +33,7 @@ it("登録済みユーザーの付与・剥奪が一覧へ反映される", asyn
   fireEvent.click(screen.getByRole("button", { name: "追加" }));
   await screen.findByText("Reader");
   expect(screen.getByText("reader@example.test")).toBeInTheDocument();
+  expect(toast.success).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole("button", {
       name: "reader@example.test の閲覧権限を取り消す",

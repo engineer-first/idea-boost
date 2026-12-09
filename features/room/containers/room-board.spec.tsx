@@ -77,8 +77,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 const notifyMocks = vi.hoisted(() => ({
-  memberJoined: vi.fn(),
-  memberLeft: vi.fn(),
   roomDisbanded: vi.fn(),
   error: vi.fn(),
   advanceNoticeHeld: vi.fn(),
@@ -99,10 +97,7 @@ vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
 
 vi.mock("../logic/room-notify", () => ({
   roomNotify: {
-    memberJoined: notifyMocks.memberJoined,
-    memberLeft: notifyMocks.memberLeft,
     roomDisbanded: notifyMocks.roomDisbanded,
-    roomLeft: vi.fn(),
     roomDisbandedBySelf: vi.fn(),
     advanceNoticeHeld: notifyMocks.advanceNoticeHeld,
     advanceNoticeWithdrawn: notifyMocks.advanceNoticeWithdrawn,
@@ -1169,60 +1164,8 @@ afterEach(() => {
     value: nativeElementFromPoint,
   });
   navigationMocks.replace.mockReset();
-  notifyMocks.memberJoined.mockReset();
-  notifyMocks.memberLeft.mockReset();
   notifyMocks.roomDisbanded.mockReset();
   notifyMocks.error.mockReset();
-});
-
-describe("メンバー参加・退出の通知", () => {
-  it("member_joined を受信すると notify.memberJoined を呼ぶ", () => {
-    const { socket } = connectWithSnapshot([]);
-    act(() =>
-      socket.simulateServerMessage({
-        type: "member_joined",
-        member: { userId: OTHER_USER_ID, name: "Taro", color: "yellow" },
-      }),
-    );
-    expect(notifyMocks.memberJoined).toHaveBeenCalledTimes(1);
-    expect(notifyMocks.memberJoined).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
-  });
-
-  it("member_left を受信すると members から名前を引き、notify.memberLeft を呼ぶ", () => {
-    const { socket } = renderBoard();
-    act(() =>
-      socket.simulateServerMessage({
-        type: "snapshot",
-        phaseRevision: 0,
-        notes: [],
-        members: [
-          { userId: USER_ID, name: "Host", color: "yellow" },
-          { userId: OTHER_USER_ID, name: "Taro", color: "green" },
-        ],
-        phase: buildPhaseStep(1),
-
-        decision: null,
-        carryovers: [],
-        completedVoterIds: [],
-        timer: { status: "idle" },
-        serverNow: Date.now(),
-      }),
-    );
-    act(() =>
-      socket.simulateServerMessage({
-        type: "member_left",
-        userId: OTHER_USER_ID,
-      }),
-    );
-    expect(notifyMocks.memberLeft).toHaveBeenCalledTimes(1);
-    expect(notifyMocks.memberLeft).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
-  });
 });
 
 describe("サーバーメッセージ → 画面反映", () => {

@@ -166,11 +166,7 @@ export function RoomBoard({
     useState(false);
   const privateNotesHandoffCleanupRef = useRef<(() => void) | null>(null);
 
-  const roomState = useRoomState({
-    initialMembers,
-    initialPhase,
-    currentUserId,
-  });
+  const roomState = useRoomState({ initialMembers, initialPhase });
   // ルーム完了後は、既存の成果詳細画面へ移動する。
   useEffect(() => {
     if (!roomState.outcomePublished) return;

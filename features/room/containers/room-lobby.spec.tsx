@@ -33,8 +33,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 const notifyMocks = vi.hoisted(() => ({
-  memberJoined: vi.fn(),
-  memberLeft: vi.fn(),
   roomDisbanded: vi.fn(),
   error: vi.fn(),
 }));
@@ -47,10 +45,7 @@ vi.mock("@/lib/notify", () => ({
 
 vi.mock("../logic/room-notify", () => ({
   roomNotify: {
-    memberJoined: notifyMocks.memberJoined,
-    memberLeft: notifyMocks.memberLeft,
     roomDisbanded: notifyMocks.roomDisbanded,
-    roomLeft: vi.fn(),
     roomDisbandedBySelf: vi.fn(),
   },
 }));
@@ -201,8 +196,6 @@ function renderStart(
 afterEach(() => {
   vi.restoreAllMocks();
   navigationMocks.replace.mockReset();
-  notifyMocks.memberJoined.mockReset();
-  notifyMocks.memberLeft.mockReset();
   notifyMocks.roomDisbanded.mockReset();
   notifyMocks.error.mockReset();
 });
@@ -301,22 +294,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getAllByTestId("avatar")).toHaveLength(1);
   });
 
-  it("member_joined を受信すると notify.memberJoined を呼ぶ", () => {
-    const { socket } = renderStart();
-    act(() =>
-      socket.simulateServerMessage({
-        type: "member_joined",
-        member: { userId: MEMBER_ID, name: "Taro", color: "yellow" },
-      }),
-    );
-    expect(notifyMocks.memberJoined).toHaveBeenCalledTimes(1);
-    expect(notifyMocks.memberJoined).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
-    );
-  });
-
-  it("member_left を受信すると members から名前を引き、notify.memberLeft を呼ぶ", () => {
+  it("member_left を受信すると、退出者のアバターが消える", () => {
     const { socket } = renderStart({
       initialMembers: [
         { userId: HOST_ID, name: "Host", color: "yellow" },
@@ -328,11 +306,6 @@ describe("サーバーメッセージ → 画面反映", () => {
         type: "member_left",
         userId: MEMBER_ID,
       }),
-    );
-    expect(notifyMocks.memberLeft).toHaveBeenCalledTimes(1);
-    expect(notifyMocks.memberLeft).toHaveBeenCalledWith(
-      "Taro",
-      expect.any(Function),
     );
     // 退出者は一覧から消える
     expect(screen.getAllByTestId("avatar")).toHaveLength(1);
@@ -557,7 +530,7 @@ describe("開始待ちの画面の通知", () => {
     const toaster = render(<Toaster />);
     const { view } = renderStart();
     act(() => {
-      toast.success("ルームを作成しました");
+      toast.success("朝の相談から退出しました");
     });
     await waitFor(() => {
       const list = document.querySelector("[data-sonner-toaster]");

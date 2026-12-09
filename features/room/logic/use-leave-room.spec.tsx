@@ -7,23 +7,15 @@ vi.mock("./actions", () => ({
   leaveRoom: (...args: unknown[]) => LEAVE_ROOM(...args),
 }));
 
-const notifyMocks = vi.hoisted(() => ({
-  error: vi.fn(),
-  roomLeft: vi.fn(),
-  roomDisbandedBySelf: vi.fn(),
-}));
+const notifyMocks = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("@/lib/notify", () => ({
   notify: { error: notifyMocks.error },
 }));
-vi.mock("./room-notify", () => ({
-  roomNotify: {
-    roomLeft: notifyMocks.roomLeft,
-    roomDisbandedBySelf: notifyMocks.roomDisbandedBySelf,
-    roomDisbanded: vi.fn(),
-    memberJoined: vi.fn(),
-    memberLeft: vi.fn(),
-  },
-}));
+// 退出できたことはホームへ移ることで分かるので、成功の通知は出さない。
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
 
 import {
   readLastRoom,
@@ -44,8 +36,8 @@ describe("useLeaveRoom", () => {
   beforeEach(() => {
     LEAVE_ROOM.mockReset();
     notifyMocks.error.mockReset();
-    notifyMocks.roomLeft.mockReset();
-    notifyMocks.roomDisbandedBySelf.mockReset();
+    toast.mockReset();
+    toast.success.mockReset();
   });
 
   it("leave() は isLeaving を立て、ref は setState を待たず同期で立つ", async () => {
@@ -63,30 +55,18 @@ describe("useLeaveRoom", () => {
     expect(formData.get("roomId")).toBe(ROOM_ID);
   });
 
-  it("成功（NEXT_REDIRECT）で参加者なら roomLeft を toast する", async () => {
+  it("成功（NEXT_REDIRECT）では前回のルームを忘れ、通知は出さない", async () => {
+    rememberLastRoom("me", ROOM_ID);
     LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
     const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
 
     act(() => result.current.leave());
 
-    await waitFor(() => {
-      expect(notifyMocks.roomLeft).toHaveBeenCalledTimes(1);
-    });
-    expect(notifyMocks.roomDisbandedBySelf).not.toHaveBeenCalled();
+    await waitFor(() => expect(readLastRoom("me")).toBeNull());
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     // 遷移中なので isLeaving は立てたまま（ボタンは disabled のまま遷移する）。
     expect(result.current.isLeaving).toBe(true);
-  });
-
-  it("成功（NEXT_REDIRECT）でホストなら roomDisbandedBySelf を toast する", async () => {
-    LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
-    const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
-
-    act(() => result.current.leave());
-
-    await waitFor(() => {
-      expect(notifyMocks.roomLeft).toHaveBeenCalledTimes(1);
-    });
-    expect(notifyMocks.roomDisbandedBySelf).not.toHaveBeenCalled();
   });
 
   it("5xx 等の失敗では error を toast し、再操作できる状態に戻す", async () => {
@@ -119,18 +99,17 @@ describe("useLeaveRoom", () => {
 
 it("完了後のホストは本人退出を送り、解散通知を出さない", async () => {
   LEAVE_ROOM.mockReset();
-  notifyMocks.roomLeft.mockReset();
-  notifyMocks.roomDisbandedBySelf.mockReset();
+  toast.mockReset();
   LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
   const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
   act(() => result.current.leave());
-  await waitFor(() => expect(notifyMocks.roomLeft).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(LEAVE_ROOM).toHaveBeenCalledTimes(1));
   const formData = LEAVE_ROOM.mock.calls[0]?.[0];
   expect(formData).toBeInstanceOf(FormData);
   if (!(formData instanceof FormData))
     throw new Error("退出要求が送信されていない");
   expect(formData.get("intent")).toBe("self");
-  expect(notifyMocks.roomDisbandedBySelf).not.toHaveBeenCalled();
+  expect(toast).not.toHaveBeenCalled();
 });
 
 it("ホストの解散と参加者の退出は明示的な意図と現在改訂を送る", () => {

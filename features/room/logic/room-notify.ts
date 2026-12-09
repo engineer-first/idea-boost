@@ -100,35 +100,10 @@ export const roomNotify = {
       { id: "advance-notice-ended", duration: 4000 },
     );
   },
-  memberJoined(name: string, t?: Translate): void {
-    toast(message(t, "memberJoined", `${name} さんが参加しました`, { name }));
-  },
-  memberLeft(name: string, t?: Translate): void {
-    toast(message(t, "memberLeft", `${name} さんが退出しました`, { name }));
-  },
-  // ほかの参加者がルームから外されたとき。外した本人には操作の結果として伝える。
-  memberRemoved(name: string, removedByMe: boolean, t?: Translate): void {
-    toast(
-      removedByMe
-        ? message(
-            t,
-            "memberRemovedByMe",
-            `${name} さんをルームから外しました`,
-            { name },
-          )
-        : message(t, "memberRemoved", `${name} さんがルームから外されました`, {
-            name,
-          }),
-    );
-  },
   // 自分がほかの参加者にルームから外されたとき。
   removedFromRoom(t?: Translate): void {
     toast(
       message(t, "removedFromRoom", "ほかの参加者にルームから外されました"),
     );
-  },
-  // 自分からルームを退出したとき。
-  roomLeft(t?: Translate): void {
-    toast(message(t, "roomLeft", "ルームから退出しました"));
   },
 };

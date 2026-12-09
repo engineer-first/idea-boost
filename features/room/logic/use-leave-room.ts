@@ -8,7 +8,6 @@ import { useCallback, useRef, useState, useTransition } from "react";
 import { notify } from "@/lib/notify";
 import { clearLastRoom } from "@/lib/room-client/last-room-storage";
 import { leaveRoom } from "./actions";
-import { roomNotify } from "./room-notify";
 
 // redirect() は NEXT_REDIRECT を digest に持つ例外を throw する仕様（Next.js の
 // 内部）。成功パスの判定に使う。
@@ -55,9 +54,8 @@ export function useLeaveRoom(options: { roomId: string }): UseLeaveRoomResult {
         await leaveRoom(formData);
       } catch (error) {
         if (isNextRedirectError(error)) {
+          // 退出できたことはホームへ移ることで分かるので、通知は出さない。
           clearLastRoom(roomId);
-          // 自分の操作成功をトーストで伝える（ホーム遷移後も Toaster は root にある）。
-          roomNotify.roomLeft(t);
           return;
         }
         // 5xx 等: WS は開いたまま、操作可能に戻す。

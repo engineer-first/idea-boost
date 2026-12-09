@@ -125,8 +125,7 @@ export default async function StartPage({
     parsed.data.inviteCode,
   );
 
-  // 作成/参加直後の toast はホーム / 招待 URL 側クライアントが成功時に出し、
-  // その後 router.push でこのスタート画面へ遷移する。
+  // 作成/参加はホーム / 招待 URL 側クライアントが成功時に router.push でこのスタート画面へ遷移させる。
   const enough = hasRoomEntryTime(user);
   const admission = enough
     ? await issueRoomEntry(id, user, "board")
