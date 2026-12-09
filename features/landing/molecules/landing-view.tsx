@@ -93,17 +93,29 @@ export function LandingView({
             )}
             {/* ログイン中は共通ヘッダーを出さないので、ここからホームへ戻れるようにする。 */}
             {isLoggedIn ? (
-              <Link href="/home" className={landingLinkClass}>
+              <Link
+                href="/home"
+                className={landingLinkClass}
+                data-analytics-cta="header-home"
+              >
                 {copy.home}
               </Link>
             ) : (
-              <Link href={entry.loginHref} className={landingLinkClass}>
+              <Link
+                href={entry.loginHref}
+                className={landingLinkClass}
+                data-analytics-cta="header-login"
+              >
                 {copy.login}
               </Link>
             )}
             {/* 招待・戻り先の文脈はボタンの文言が長く、行き先もヒーローで示しているので通常開始だけに置く。 */}
             {!isLoggedIn && entry.showCodeEntry && (
-              <Link href={entry.href} className={landingHeaderCtaClass}>
+              <Link
+                href={entry.href}
+                className={landingHeaderCtaClass}
+                data-analytics-cta="header"
+              >
                 {entry.label}
               </Link>
             )}
@@ -145,7 +157,11 @@ export function LandingView({
                   </Fragment>
                 ))}
               </h2>
-              <Link href={entry.href} className={landingCtaClass}>
+              <Link
+                href={entry.href}
+                className={landingCtaClass}
+                data-analytics-cta="closing"
+              >
                 {entry.label}
               </Link>
             </div>

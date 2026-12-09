@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   remove: vi.fn(),
   replace: vi.fn(),
+  capture: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: mocks.capture,
 }));
 vi.mock("../logic/saved-room-flow-actions", () => ({
   loadSavedRoomFlows: mocks.load,
@@ -76,6 +80,8 @@ describe("組み立ての画面で残す", () => {
       name: "定例の30分",
       setup: FLOW.setup,
     });
+    // 残せたことだけを数える。名前や設定は送らない。
+    expect(mocks.capture).toHaveBeenCalledWith("room_flow_saved", {});
   });
 });
 

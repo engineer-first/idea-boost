@@ -20,6 +20,9 @@ vi.mock("./room-notify", () => ({
   },
 }));
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildCarryover,
@@ -431,4 +434,89 @@ it("追加執筆はsnapshotから復元し、次フェーズの初回執筆で�
     }),
   );
   expect(result.current.isAdditionalWriting).toBe(false);
+});
+
+describe("useRoomState の計測", () => {
+  beforeEach(() => {
+    captureAnalyticsEvent.mockReset();
+  });
+
+  it("ステップが切り替わったら、ステップの種類・番号と人数の帯を数える。同じステップの知らせは数え直さない", () => {
+    const { result } = renderHook(() =>
+      useRoomState({
+        initialMembers: buildMembers(3),
+        initialPhase: buildLobbyPhase(),
+      }),
+    );
+    const next = { kind: "step", phase: 1, step: 1 } as const;
+    act(() =>
+      result.current.applyMessage({
+        type: "phase:updated",
+        phase: next,
+        phaseRevision: 1,
+      }),
+    );
+    act(() =>
+      result.current.applyMessage({
+        type: "phase:updated",
+        phase: next,
+        phaseRevision: 2,
+        isAdditionalWriting: true,
+      }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledTimes(1);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_step_entered", {
+      phase: "1",
+      step: "1",
+      kind: "write",
+      members: "3-4",
+    });
+  });
+
+  it("入り直し（snapshot）ではステップを数えない", () => {
+    const { result } = renderHook(() =>
+      useRoomState({ initialMembers: [], initialPhase: buildLobbyPhase() }),
+    );
+    act(() =>
+      result.current.applyMessage({
+        type: "snapshot",
+        phaseRevision: 3,
+        notes: [],
+        members: buildMembers(2),
+        completedVoterIds: [],
+        phase: buildPhaseStep(2),
+        decision: null,
+        carryovers: [],
+        timer: { status: "idle" },
+        serverNow: 0,
+      }),
+    );
+    expect(captureAnalyticsEvent).not.toHaveBeenCalled();
+  });
+
+  it("成果が公開されたら、完了として人数の帯を数える", () => {
+    const { result } = renderHook(() =>
+      useRoomState({
+        initialMembers: buildMembers(5),
+        initialPhase: buildPhaseStep(3),
+      }),
+    );
+    act(() =>
+      result.current.applyMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    // 同時に押して公開の知らせが2通届いても、1度だけ数える。
+    act(() =>
+      result.current.applyMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "room_completed",
+      { members: "5-8" },
+    );
+  });
 });

@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyInviteButton } from "./copy-invite-button";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 const url = "https://idea-flow.example/invite/ABC234";
 const originalClipboard = Object.getOwnPropertyDescriptor(
   navigator,
@@ -165,5 +168,29 @@ describe("CopyInviteButton", () => {
     expect(vi.getTimerCount()).toBe(1);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it("コピーできたら、招待リンクか招待コードかだけを数える。値は送らない", async () => {
+    captureAnalyticsEvent.mockClear();
+    stubClipboard(() => Promise.resolve());
+    render(<CopyInviteButton value={url} analyticsVia="link" />);
+    await clickCopy();
+    render(<CopyInviteButton value="ABC234" itemLabel="招待コード" />);
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "招待コードをコピー" }),
+      ),
+    );
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["invite_shared", { via: "link" }],
+      ["invite_shared", { via: "code" }],
+    ]);
+  });
+
+  it("コピーに失敗したら数えない", async () => {
+    captureAnalyticsEvent.mockClear();
+    stubClipboard(() => Promise.reject(new Error("denied")));
+    render(<CopyInviteButton value={url} />);
+    await clickCopy();
+    expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { StickyNote } from "@/features/notes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { formatStepDue } from "../logic/follow-through";
 import { createOutcomePng } from "../logic/outcome-png";
 import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
@@ -297,6 +298,7 @@ export function RoomOutcomeView({
       setCopySucceeded(false);
       setCopyFailed(false);
       onExportSuccess?.();
+      void captureAnalyticsEvent("outcome_exported", { format: "text" });
     } catch {
       setDownloadStarted(false);
       setSaveFailed(true);
@@ -372,6 +374,7 @@ export function RoomOutcomeView({
       }, 5000);
 
       onExportSuccess?.();
+      void captureAnalyticsEvent("outcome_exported", { format: "png" });
     } catch (error) {
       console.error("[PNG保存失敗]", error);
 
@@ -413,6 +416,7 @@ export function RoomOutcomeView({
       setCopySucceeded(true);
       setCopyFailed(false);
       onExportSuccess?.();
+      void captureAnalyticsEvent("outcome_exported", { format: "copy" });
     } catch {
       if (!active.current || generation !== exportGeneration.current) return;
       onExportFailure?.();

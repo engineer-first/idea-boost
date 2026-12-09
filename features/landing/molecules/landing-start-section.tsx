@@ -42,7 +42,11 @@ export function LandingStartSection({
         ))}
       </ol>
       <div className="mt-10">
-        <Link href={entry.href} className={landingCtaClass}>
+        <Link
+          href={entry.href}
+          className={landingCtaClass}
+          data-analytics-cta="start"
+        >
           {entry.label}
         </Link>
         {entry.showStartHelp && (

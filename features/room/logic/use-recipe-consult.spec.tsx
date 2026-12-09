@@ -4,6 +4,9 @@ import type { RecipeConsultState } from "@/contracts/recipe-consult";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { useRecipeConsult } from "./use-recipe-consult";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 function snapshot(recipeConsult?: RecipeConsultState): ServerMessage {
   return {
     type: "snapshot",
@@ -33,7 +36,10 @@ function setup() {
   return { send, ...hook };
 }
 
-beforeEach(() => vi.useRealTimers());
+beforeEach(() => {
+  vi.useRealTimers();
+  captureAnalyticsEvent.mockClear();
+});
 
 describe("開始待ちで AI に流れを相談する", () => {
   it("相談を扱えないサーバーや AI を使えない環境では欄を出さない", () => {
@@ -68,6 +74,11 @@ describe("開始待ちで AI に流れを相談する", () => {
       remaining: 1,
       consultations: [consultation],
     });
+    // 押した回数と成功を数える。場面の文は送らない。
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["ai_requested", { feature: "recipe-consult" }],
+      ["ai_finished", { feature: "recipe-consult", result: "success" }],
+    ]);
   });
 
   it("ほかの人の相談の結果も出し、自分の返事待ちは続ける", () => {
@@ -109,11 +120,21 @@ describe("開始待ちで AI に流れを相談する", () => {
     });
     expect(result.current.failed).toBe(true);
     expect(result.current.pending).toBe(false);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "recipe-consult",
+      result: "failed",
+      reason: "rejected",
+    });
 
     act(() => result.current.consult("授業"));
     act(() => vi.advanceTimersByTime(30_000));
     expect(result.current.failed).toBe(true);
     expect(result.current.pending).toBe(false);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "recipe-consult",
+      result: "failed",
+      reason: "timeout",
+    });
   });
 
   it("失敗の知らせの直後に届いた自分の相談の残り回数は、失敗のまま回数だけ更新する", () => {

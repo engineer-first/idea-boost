@@ -11,6 +11,9 @@ vi.mock("../logic/share-card-png", async (importOriginal) => ({
 
 const createShareCardPngMock = vi.mocked(createShareCardPng);
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 const outcome = {
   issue: "空きコマに仲間が見つからない",
   hmw: "どうすれば空きコマに仲間と出会えるだろう？",
@@ -21,6 +24,7 @@ const originalCreateObjectURL = URL.createObjectURL;
 const originalRevokeObjectURL = URL.revokeObjectURL;
 
 beforeEach(() => {
+  captureAnalyticsEvent.mockClear();
   createShareCardPngMock.mockReset();
   createShareCardPngMock.mockImplementation(
     async () => new Blob(["png"], { type: "image/png" }),
@@ -185,6 +189,9 @@ describe("共有カード", () => {
       expect(await blob?.text()).toBe(
         JSON.stringify([{ label: "決定した問い", text: outcome.hmw }]),
       );
+      expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_shared", {
+        via: "image",
+      });
     } finally {
       click.mockRestore();
     }
@@ -213,6 +220,11 @@ describe("共有カード", () => {
     expect(data.files?.[0]).toBeInstanceOf(File);
     expect(data.files?.[0].type).toBe("image/png");
     expect(data.text).toContain("?ref=card");
+    await waitFor(() =>
+      expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_shared", {
+        via: "share",
+      }),
+    );
   });
 
   it("カードを作れなかったら失敗を伝えて保存を押せなくし、項目を選び直すと作り直す", async () => {

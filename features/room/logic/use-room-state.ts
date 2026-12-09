@@ -27,6 +27,9 @@ import type {
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { countBand } from "@/lib/analytics/count-band";
+import { roomStepKey, roomStepProperties } from "./room-analytics";
 import { roomNotify } from "./room-notify";
 import {
   type AdvanceNoticeClientState,
@@ -157,6 +160,10 @@ export function useRoomState(options: {
   // ref を同期更新して、連続メッセージ（再レンダー前）でも最新 members を
   // 引けるようにする（member_left の名前解決に必要）。
   const membersRef = useRef<Member[]>(options.initialMembers);
+  // 計測で同じステップを2度数えないよう、最後に見たステップを持つ（入り直しの snapshot でも合わせる）。
+  const stepKeyRef = useRef(roomStepKey(options.initialPhase));
+  // 完了は1つの画面で1度だけ数える（同時に押すと公開の知らせが2通届くことがある）。
+  const completedCountedRef = useRef(false);
   const { currentUserId } = options;
 
   const applyMessage = useCallback(
@@ -184,6 +191,30 @@ export function useRoomState(options: {
       const nextMembers = applyMemberServerMessage(membersRef.current, message);
       membersRef.current = nextMembers;
       setMembers(nextMembers);
+      // どのステップまで進んだか・完了したかを数える。入り直し（snapshot）は数えず、今のステップだけ合わせる。
+      if (message.type === "snapshot")
+        stepKeyRef.current = roomStepKey(message.phase);
+      if (message.type === "phase:updated") {
+        const key = roomStepKey(message.phase);
+        if (key !== stepKeyRef.current) {
+          stepKeyRef.current = key;
+          const properties = roomStepProperties(
+            message.phase,
+            nextMembers.length,
+          );
+          if (properties)
+            void captureAnalyticsEvent("room_step_entered", properties);
+        }
+      }
+      if (
+        message.type === "outcome:published" &&
+        !completedCountedRef.current
+      ) {
+        completedCountedRef.current = true;
+        void captureAnalyticsEvent("room_completed", {
+          members: countBand(nextMembers.length),
+        });
+      }
       setAuthorNames((current) =>
         applyAuthorNamesServerMessage(current, message),
       );

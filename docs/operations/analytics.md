@@ -21,14 +21,14 @@
 
 ## 送る情報と送らない情報
 
-| 送る                                                                                                                                             | 送らない                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| 画面の閲覧・離脱（`$pageview` / `$pageleave`）                                                                                                   | クリックの自動収集・画面録画・ヒートマップ・アンケート・Web Vitals・例外（すべて無効）                                       |
-| 成果画面の「ほかの AI で形にする」と制作依頼文で押した目的と行き先（`ai_handoff_opened`）                                                        | 外部 AI に渡した依頼文・決定内容・付箋の本文                                                                                 |
-| 成果画面の「次の一歩」で保存した欄・選んだ試し方・画像の書き出し・カレンダーに入れた・戻った、まとめマップを見た・枝を開いた段の種類・コピーした | 次の一歩・仮説・前提・プレモーテム・ミニ実験の下書き・ストーリーボード・テストカード・学びカードに書いた文、担当の名前、日付 |
-| 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換）                                                                                 | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ                                                          |
-| 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など                                                                                   | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする）                                                    |
-| ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目）                                                                                 | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文                                               |
+| 送る                                                                                                                                                     | 送らない                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 画面の閲覧・離脱（`$pageview` / `$pageleave`）                                                                                                           | クリックの自動収集・画面録画・ヒートマップ・アンケート・Web Vitals・例外（すべて無効）          |
+| 成果画面の「ほかの AI で形にする」と制作依頼文で押した目的と行き先（`ai_handoff_opened`）                                                                | 外部 AI に渡した依頼文・決定内容・付箋の本文                                                    |
+| 押したボタン・操作の種類と成功・失敗（下の表のイベント）、ルームが進んだステップの種類と番号、参加人数の帯、成果画面の「次の一歩」で保存した欄の種類など | 付箋・テーマ・相談の場面・AI に渡した文と返った文、次の一歩などに書いた文、担当の名前、日付、声 |
+| 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換）                                                                                         | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ                             |
+| 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など                                                                                           | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする）                       |
+| ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目）                                                                                         | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文                  |
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
@@ -61,6 +61,122 @@ WHERE event LIKE 'voice_input_%'
     WHERE toString(person.properties.is_team) = 'true'
   )
 ```
+
+ホームの入口（テーマの例・自分でカスタマイズ・残した流れ）が使われているかを見るイベント：
+
+| イベント                | いつ                                                           | 値                                                        |
+| ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| `theme_example_used`    | ホームのテーマの例を押した                                     | `example`：`festival`・`hackathon`・`team`                |
+| `room_customize_opened` | ホームの「自分でカスタマイズ」を開いた                         | なし                                                      |
+| `room_preset_selected`  | 開いた中でプリセットを選んだ                                   | `preset`：`thorough`・`ideas-only`・`quick`・`free-board` |
+| `room_flow_opened`      | 「自分でカスタム」か残した流れを押して、組み立ての画面へ進んだ | `source`：`custom`・`saved`                               |
+| `room_flow_saved`       | 組み立てた流れに名前をつけて残せた                             | なし（名前と設定は送らない）                              |
+
+```sql
+-- 直近 7 日の入口：例を押した・カスタマイズを開いた・プリセットを選んだ・作った（運営チームの端末を除く）
+SELECT event, properties.example AS example, properties.preset AS preset,
+  properties.source AS source, properties.start AS start, count() AS n
+FROM events
+WHERE event IN ('theme_example_used', 'room_customize_opened', 'room_preset_selected',
+    'room_flow_opened', 'room_flow_saved', 'room_create_submitted')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+GROUP BY event, example, preset, source, start
+ORDER BY event, n DESC
+```
+
+ルームがどこまで進んだか、どこで離れたかを見るイベント。ルーム ID は送らないため、**参加者の画面ごと**に 1 件になる（3 人のルームなら 3 件）。人数の帯で割るか、`members` で分けて見る。
+
+| イベント              | いつ                                                                                                                               | 値                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `room_step_entered`   | ルームのステップ（またはフリーボード）が切り替わった。前のステップへ戻したときも数える。入り直し・同じステップの知らせでは数えない | `phase`：`1`・`2`・`3`・`free`、`step`：ステップの番号（フリーボードは `0`）、`kind`：`write`・`share`・`group`・`vote`・`map`・`decide`・`free`、`members`：`0`（名簿が届く前）・`1`・`2`・`3-4`・`5-8`・`9-plus` |
+| `room_completed`      | 成果が公開された（完了）                                                                                                           | `members`                                                                                                                                                                                                          |
+| `advance_notice_held` | 進む予告の帯で「まって！」を押した                                                                                                 | `kind`：今のステップの種類                                                                                                                                                                                         |
+
+途中で離れた場所は、同じ人（`distinct_id`）の最後の `room_step_entered` で見る。その後に `room_completed` が無ければ、そのステップで離れた。フリーボードは成果を公開しない（`room_completed` が出ない）ので、下の例では除く。
+
+```sql
+-- 直近 7 日：完了しなかった参加者が最後にいたステップ（運営チームの端末を除く）
+SELECT last_step, count() AS people
+FROM (
+  SELECT distinct_id,
+    argMax(concat(toString(properties.phase), '-', toString(properties.step), ' ', toString(properties.kind)), timestamp) AS last_step,
+    countIf(event = 'room_completed') AS completed
+  FROM events
+  WHERE event IN ('room_step_entered', 'room_completed')
+    AND coalesce(toString(properties.kind), '') != 'free'
+    AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+    AND distinct_id NOT IN (
+      SELECT distinct_id FROM person_distinct_ids
+      WHERE toString(person.properties.is_team) = 'true'
+    )
+  GROUP BY distinct_id
+)
+WHERE completed = 0
+GROUP BY last_step
+ORDER BY people DESC
+```
+
+AI のボタンが押されたか、うまくいったかを見るイベント。AI に渡した文と返った文は送らない。
+
+| イベント       | いつ                   | 値                                                                                                                                                                                                                                                                                                               |
+| -------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai_requested` | AI のボタンを押した    | `feature`：`grouping-preview`（整理の「AI でグループ分け」で案を開く）・`grouping-apply`（「これにする」）・`recipe-consult`（開始待ちの「どんな場面？」の相談）・`outcome-research`（成果画面の調査の手順）・`outcome-artifact`（成果画面の制作依頼文）                                                         |
+| `ai_finished`  | 結果が届いた・失敗した | `feature`、`result`：`success`・`failed`、`reason`（分かるときだけ）：グループ分けの案は `not-now`・`disabled`・`too-few`・`limit`・`failed`（「これにする」が断られたときは理由なし）、相談は `rejected`・`timeout`。どの機能も、送れなかったときは `not-sent`、返事を待つ間につなぎ直したときは `disconnected` |
+
+```sql
+-- 直近 7 日の AI：機能ごとの押した数と成功・失敗（運営チームの端末を除く）
+SELECT properties.feature AS feature,
+  countIf(event = 'ai_requested') AS requested,
+  countIf(event = 'ai_finished' AND properties.result = 'success') AS succeeded,
+  countIf(event = 'ai_finished' AND properties.result = 'failed') AS failed
+FROM events
+WHERE event IN ('ai_requested', 'ai_finished')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+GROUP BY feature
+ORDER BY requested DESC
+```
+
+成果が持ち出されたか、招待が送られたかを見るイベント：
+
+| イベント           | いつ                                                                                       | 値                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `outcome_exported` | 成果画面で「成果をコピー」「テキストを保存」「PNGで保存」ができた                          | `format`：`copy`・`text`・`png`                                |
+| `outcome_shared`   | 共有カードで画像を保存した・共有シートで送った・投稿文をコピーした                         | `via`：`image`・`share`・`copy`                                |
+| `invite_shared`    | 招待リンク・招待コードをコピーできた、共有シートで招待リンクを送った（取り消しは数えない） | `via`：`link`・`code`・`share`（リンクやコードの値は送らない） |
+
+解説ページ・トップからアプリへ進むボタンが押されたかを見るイベント（リンクに `data-analytics-cta` を付けたものだけ。`lib/analytics/cta-clicks.ts` がまとめて拾う）：
+
+| イベント      | いつ                     | 値                                                                                                                                                                                          |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
+
+```sql
+-- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
+SELECT properties.page AS page, properties.guide AS guide, properties.cta AS cta, count() AS clicks
+FROM events
+WHERE event = 'cta_clicked'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+GROUP BY page, guide, cta
+ORDER BY clicks DESC
+```
+
+フリーボードを開いたかは `room_step_entered` の `kind = 'free'` で、枝の道具は下の `branch_tool_used` で見る。
 
 成果画面の「次の一歩」で、出して終わりにならずに続いたかを見るイベント：
 
