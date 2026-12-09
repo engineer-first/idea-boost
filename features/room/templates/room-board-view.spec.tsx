@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildDecision,
@@ -351,6 +352,26 @@ function setup(
 
   return { ...renderResult, props: resolvedProps };
 }
+
+describe("並べ替えたルームのボード（ADR 0045）", () => {
+  it("ルームの並びを受け取り、現在地にその位置のステップの名前を出す", () => {
+    const moved = defaultFlowSteps([], 1);
+    [moved[2], moved[3]] = [moved[3], moved[2]];
+    setup({
+      phase: {
+        kind: "step",
+        phase: 1,
+        step: 3,
+        stepKind: "vote",
+        stepId: "1-4",
+      },
+      flowSteps: moved,
+    });
+
+    for (const step of screen.getAllByTestId("board-location-step"))
+      expect(step).toHaveTextContent("投票");
+  });
+});
 
 describe("共有ステップのマイ付箋の欄の案内", () => {
   const privateNote = buildNote({

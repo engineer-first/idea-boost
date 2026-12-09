@@ -177,7 +177,9 @@ describe("並べ替えたルームのボード上の扱い（ADR 0045）", () =>
       ),
     );
     expect(screen.getByTestId("board-location-step")).toHaveTextContent("投票");
-    expect(screen.getByText(/^次/).parentElement).toHaveTextContent("整理");
+    expect(screen.getByTestId("board-location-trigger")).toHaveTextContent(
+      "次：整理",
+    );
   });
 
   it("全体の流れは、並びの順に並べる", () => {
