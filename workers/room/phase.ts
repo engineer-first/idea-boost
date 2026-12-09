@@ -872,11 +872,17 @@ async function commitAdvance(
   const crossesPhaseBoundary = !isLobby(next) && current.phase !== next.phase;
   const entersVotingStep = !isVotingStep(current) && isVotingStep(next);
   // アイデアの書く→共有、共有→2軸へ進むときに、2軸の大きさを最初に決める。
+  // 並べ替えたルーム（ADR 0045）は、どのフェーズでも2軸評価へ入るときに決める（まだ決めていなければ）。
+  const arrangedEntersMap =
+    hasArrangedFlowSteps(ctx.sql) &&
+    isIdeaMappingStep(next) &&
+    !isIdeaMappingStep(current);
   const initializesIdeaMapSize =
-    current.phase === 3 &&
-    next.phase === 3 &&
-    ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
-      (isIdeaSharingStep(current) && isIdeaMappingStep(next)));
+    (current.phase === 3 &&
+      next.phase === 3 &&
+      ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
+        (isIdeaSharingStep(current) && isIdeaMappingStep(next)))) ||
+    arrangedEntersMap;
   const entersIdeaMapStep =
     isIdeaSharingStep(next) && !isIdeaSharingStep(current);
   // 投票終了時点の結果で候補整理を行う。
@@ -929,10 +935,12 @@ async function commitAdvance(
         .toArray()[0] as { idea_map_size_initialized: number } | undefined;
       if (initializedRow?.idea_map_size_initialized !== 1) {
         // 初回共有は本文付き下書き、旧ルームの未初期化評価は共有済み案を基準にする。
+        // 並べ替えたルームで2軸評価へ入るときは、そのフェーズの共有済みの付箋を数える。
         const count = ctx.sql
           .exec(
-            "SELECT content FROM notes WHERE phase = 3 AND visibility = ?1",
+            "SELECT content FROM notes WHERE phase = ?2 AND visibility = ?1",
             isPersonalWritingStep(current) ? "private" : "shared",
+            arrangedEntersMap ? next.phase : 3,
           )
           .toArray()
           .filter(({ content }) => String(content).trim() !== "").length;

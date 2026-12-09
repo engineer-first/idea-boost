@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppLocale } from "@/contracts/app-locale";
 import { defaultStepPositionOf } from "@/contracts/flow-steps";
 import {
+  isIdeaMappingStep,
   isPersonalWritingStep,
-  isPhaseStep,
   isResultStep,
   isSharingStep,
   type RoomPhase,
@@ -333,7 +333,7 @@ export function useCharacterHint({
             defaultStepPositionOf(phase),
           )
       : undefined;
-  const isMapStep = isPhaseStep(phase, 3, 3);
+  const isMapStep = isIdeaMappingStep(phase);
   const customY = isMapStep ? customIdeaMapAxes?.y : undefined;
   const customX = isMapStep ? customIdeaMapAxes?.x : undefined;
   // 開始の一言を送り直す条件（stepHints の変化）を、軸の名前が変わったときだけに保つ。

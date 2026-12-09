@@ -43,6 +43,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import {
+  isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
@@ -275,7 +276,7 @@ export function RoomBoardHeader({
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
+    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   const freeBoardRoom = useFreeBoardRoom();
   const usesIdeaMapViewport = isIdeaMapViewportStep(phase, freeBoardRoom);
   useEffect(() => {

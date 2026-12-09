@@ -243,9 +243,10 @@ export function isIdeaDecisionStep(phase: RoomPhase): boolean {
   return phase.kind === "step" && phase.phase === 3 && isResultStep(phase);
 }
 
-// アイデアのフェーズの2軸（価値×実現のしやすさで評価する）。
+// 2軸（価値×実現のしやすさで評価する）のステップ。並べ替えたルーム（ADR 0045）では
+// アイデアのフェーズの外にも置け、そのフェーズの付箋を2軸の上で並べる。
 export function isIdeaMappingStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "map");
+  return isStepKind(phase, "map");
 }
 
 export function isPhaseStep(

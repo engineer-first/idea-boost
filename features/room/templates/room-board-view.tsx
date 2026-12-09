@@ -35,6 +35,7 @@ import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isGroupingStep,
+  isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
@@ -1511,7 +1512,7 @@ export function RoomBoardView({
   ) : null;
 
   const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isPhaseStep(phase, 3, 3);
+    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   const isWideBoard = useWideBoard();
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
@@ -1563,7 +1564,7 @@ export function RoomBoardView({
   // 指で動かして置く（案 B）。マップの付箋を選んで置き先のシートや直すカードを開いている間は出さない。
   const mapCardDeckNotes =
     usesPhoneMapPlacement &&
-    isPhaseStep(phase, 3, 3) &&
+    isIdeaMappingStep(phase) &&
     permissions.canMoveNote &&
     selectedNoteSheet === null &&
     editCardNote === null

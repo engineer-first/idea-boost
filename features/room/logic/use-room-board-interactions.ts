@@ -8,6 +8,7 @@ import type {
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import {
+  isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
   type RoomPhase,
@@ -235,8 +236,9 @@ export function useRoomBoardInteractions({
   const isIdeaValueFeasibilityMapVisible =
     !freeBoardRoom &&
     phase.kind === "step" &&
-    phase.phase === 3 &&
-    (!isPersonalWritingStep(phase) || notes.length > 0);
+    ((phase.phase === 3 &&
+      (!isPersonalWritingStep(phase) || notes.length > 0)) ||
+      isIdeaMappingStep(phase));
 
   const {
     camera,
@@ -273,8 +275,9 @@ export function useRoomBoardInteractions({
     fitViewport:
       !freeBoardRoom &&
       phase.kind === "step" &&
-      phase.phase === 3 &&
-      (!isPersonalWritingStep(phase) || notes.length > 0),
+      ((phase.phase === 3 &&
+        (!isPersonalWritingStep(phase) || notes.length > 0)) ||
+        isIdeaMappingStep(phase)),
     ideaMapFitKey:
       usesIdeaMapViewport && phase.kind === "step"
         ? `${phase.phase}-${phase.step}`
