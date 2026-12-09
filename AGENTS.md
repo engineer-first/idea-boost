@@ -64,11 +64,3 @@ IssueはWhyと提供したい体験を短く伝え、PBI本文冒頭のユーザ
 
 指示は短く、最新に保ち、重複させない。静的検査で強制できるルールは
 Biome / [ast-grep](rules/ast-grep) 等へ追加し、指示には判断に必要な意図と参照を残す。
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->

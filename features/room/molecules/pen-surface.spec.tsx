@@ -117,4 +117,25 @@ describe("ペンで描く面", () => {
       vi.useRealTimers();
     }
   });
+
+  it("届かない線は、あとから描いた線に関わらず、送ってから 4 秒で外す", () => {
+    vi.useFakeTimers();
+    try {
+      const onCommit = vi
+        .fn<PenSurfaceProps["onCommit"]>()
+        .mockReturnValueOnce("66666666-6666-4666-8666-666666666666")
+        .mockReturnValueOnce("77777777-7777-4777-8777-777777777777");
+      const { surface } = setup({ onCommit });
+      draw(surface);
+      act(() => vi.advanceTimersByTime(3000));
+      draw(surface);
+      act(() => vi.advanceTimersByTime(1500));
+      // 1 本目は外れ、2 本目（まだ 1.5 秒）だけが残る。
+      expect(
+        screen.getByTestId("pen-draft").querySelectorAll("path"),
+      ).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

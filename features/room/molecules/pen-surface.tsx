@@ -21,6 +21,8 @@ type CommittedLine = {
   points: number[];
   color: BoardStrokeColor;
   width: BoardStrokeWidth;
+  // 送った時刻。届かないまま COMMIT_WAIT_MS 過ぎたら外す。
+  sentAt: number;
 };
 
 export type PenSurfaceProps = {
@@ -61,10 +63,20 @@ export function PenSurface({
       current.filter((line) => !arrived.includes(line)),
     );
 
-  // 届かない線（断られた・消された）は待ちすぎずに外す。
+  // 届かない線（断られた・消された）は、送ってから待ちすぎずに外す。線ごとに送った時刻で数え、
+  // あとから描いた線で数え直さない。
   useEffect(() => {
     if (committed.length === 0) return;
-    const timer = setTimeout(() => setCommitted([]), COMMIT_WAIT_MS);
+    const oldest = Math.min(...committed.map((line) => line.sentAt));
+    const timer = setTimeout(
+      () => {
+        const now = Date.now();
+        setCommitted((current) =>
+          current.filter((line) => now - line.sentAt < COMMIT_WAIT_MS),
+        );
+      },
+      Math.max(0, oldest + COMMIT_WAIT_MS - Date.now()),
+    );
     return () => clearTimeout(timer);
   }, [committed]);
 
@@ -99,7 +111,10 @@ export function PenSurface({
     const points = simplifyStrokePoints(current.points, 1 / camera.zoom);
     const id = onCommit(points);
     if (id !== null)
-      setCommitted((lines) => [...lines, { id, points, color, width }]);
+      setCommitted((lines) => [
+        ...lines,
+        { id, points, color, width, sentAt: Date.now() },
+      ]);
   }
 
   return (
