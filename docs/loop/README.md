@@ -21,6 +21,7 @@
 - 秘密の値を表示・ログ・ファイル・コメントに出さない（[秘密の置き場](reference.md#秘密の置き場)）。
 - **人の作業を奪わない。** 担当者がオーナー以外の Issue、人の open PR がある Issue、人の PR・ブランチには触らない。Renovate の PR はループが流す。人がループの PR を直したいときは、コメントか `loop:stop` で止めてから。
 - open の Issue か PR に `loop:stop` があれば、全ループは起きない。
+- **学校のスクラム用の記録は拾わない。** PBI 型の Issue、親が PBI の Task、`scrum-record` の付いた Issue は、仕様でも指示でもない（[AGENTS.md](../../AGENTS.md#常に守ること)）。`loop:ready`・`loop:proposal`・`loop:hold` を付けず、提案・根拠・待つ理由にせず、PR に紐づけない。precheck もこれらを拾わない。
 
 ## リスク段階
 

@@ -15,6 +15,7 @@ import {
   decideReplan,
   isFailingPr,
   isReady,
+  isScrumRecord,
   isSelectableProposal,
   isStalledPr,
   isStopped,
@@ -99,6 +100,43 @@ describe("isReady: build が拾ってよい Issue", () => {
   it("オーナー以外の担当者がいる Issue は人の作業なので拾わない", () => {
     expect(isReady(issue(["loop:ready"], [ACTOR]), ACTOR)).toBe(true);
     expect(isReady(issue(["loop:ready"], ["teammate"]), ACTOR)).toBe(false);
+  });
+});
+
+describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task）は仕様でも指示でもない", () => {
+  it("PBI 型、親が PBI の Issue、scrum-record ラベルの Issue は記録", () => {
+    expect(isScrumRecord({ labels: [], issueType: "PBI" })).toBe(true);
+    expect(
+      isScrumRecord({ labels: [], issueType: "Task", parentType: "PBI" }),
+    ).toBe(true);
+    expect(isScrumRecord({ labels: ["scrum-record"] })).toBe(true);
+  });
+  it("親の無い Task や Bug は記録ではない", () => {
+    expect(isScrumRecord({ labels: [], issueType: "Task" })).toBe(false);
+    expect(isScrumRecord({ labels: ["bug"], issueType: "Bug" })).toBe(false);
+  });
+  it("build は loop:ready が付いていても記録を拾わない", () => {
+    expect(isReady({ ...issue(["loop:ready"]), issueType: "PBI" }, ACTOR)).toBe(
+      false,
+    );
+    expect(
+      isReady(
+        { ...issue(["loop:ready"]), issueType: "Task", parentType: "PBI" },
+        ACTOR,
+      ),
+    ).toBe(false);
+    expect(isReady(issue(["loop:ready", "scrum-record"]), ACTOR)).toBe(false);
+  });
+  it("replan は記録の提案を選ばない", () => {
+    expect(
+      isSelectableProposal(
+        {
+          labels: ["loop:proposal", "scrum-record"],
+          createdAt: hoursAgo(48),
+        },
+        NOW,
+      ),
+    ).toBe(false);
   });
 });
 

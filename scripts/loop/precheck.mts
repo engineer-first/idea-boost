@@ -67,7 +67,30 @@ export function decidePatrol(s: PatrolState): Decision {
 
 type Labels = { labels: string[] };
 
-export type ReadyIssue = Labels & {
+/** 学校のスクラム用の記録に付けるラベル */
+export const SCRUM_RECORD_LABEL = "scrum-record";
+
+export type TypedIssue = Labels & {
+  /** Issue type の名前（PBI・Task など） */
+  issueType?: string;
+  /** 親 Issue の type の名前 */
+  parentType?: string;
+};
+
+/**
+ * 学校のスクラム用の記録：PBI 型の Issue、親が PBI の Issue（Task）、`scrum-record` の付いた Issue。
+ * 実績や予定を後から大まかに書いた記録で、題・完了の条件・見積もりは仕様ではないので、ループは拾わない。
+ * 現在の Sprint のマイルストーンは bot がほぼ全部の open Issue に付けるので、見分けには使わない。
+ */
+export function isScrumRecord(i: TypedIssue): boolean {
+  return (
+    i.labels.includes(SCRUM_RECORD_LABEL) ||
+    i.issueType === "PBI" ||
+    i.parentType === "PBI"
+  );
+}
+
+export type ReadyIssue = TypedIssue & {
   assignees: string[];
   /** GitHub の blocked-by で結ばれた前提のうち open の数 */
   openBlockers?: number;
@@ -81,6 +104,7 @@ export type ReadyIssue = Labels & {
  */
 export function isReady(i: ReadyIssue, actor: string): boolean {
   if (!i.labels.includes("loop:ready")) return false;
+  if (isScrumRecord(i)) return false;
   if (
     ["claimed", "blocked", "needs-human", "loop:skip", "loop:hold"].some((l) =>
       i.labels.includes(l),
@@ -402,10 +426,11 @@ const PROPOSAL_GRACE_MS = 6 * 3_600_000;
  * proposedAt は `loop:proposal` を最後に付けた時刻。取れないときは Issue の作成時刻で数える。
  */
 export function isSelectableProposal(
-  issue: { labels: string[]; createdAt: string; proposedAt?: string },
+  issue: TypedIssue & { createdAt: string; proposedAt?: string },
   now: number,
 ): boolean {
   if (!issue.labels.includes("loop:proposal")) return false;
+  if (isScrumRecord(issue)) return false;
   if (
     ["loop:ready", "loop:skip", "loop:hold", "needs-human", "blocked"].some(
       (l) => issue.labels.includes(l),
@@ -606,6 +631,8 @@ type GqlIssue = {
   url: string;
   createdAt: string;
   labels: Nodes<{ name: string }>;
+  issueType: { name: string } | null;
+  parent: { issueType: { name: string } | null } | null;
   assignees: Nodes<{ login: string }>;
   blockedBy: Nodes<{ state: string }>;
   closedByPullRequestsReferences: Nodes<{
@@ -621,6 +648,8 @@ const ISSUES_QUERY = `query($owner: String!, $name: String!) {
       nodes {
         number title url createdAt
         labels(first: 30) { nodes { name } }
+        issueType { name }
+        parent { issueType { name } }
         assignees(first: 10) { nodes { login } }
         blockedBy(first: 20) { nodes { state } }
         closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { author { login } labels(first: 30) { nodes { name } } } }
@@ -650,6 +679,8 @@ function readyIssues(): NextIssue[] {
     url: x.url,
     createdAt: x.createdAt,
     labels: x.labels.nodes.map((l) => l.name),
+    issueType: x.issueType?.name,
+    parentType: x.parent?.issueType?.name,
     assignees: x.assignees.nodes.map((a) => a.login),
     openBlockers: x.blockedBy.nodes.filter((b) => b.state === "OPEN").length,
     linkedPrs: x.closedByPullRequestsReferences.nodes.map((p) => ({
@@ -683,26 +714,32 @@ function loopIssues() {
 
 function selectableProposals(now: number): number[] {
   const xs =
-    ghJson<{ number: number; labels: { name: string }[]; createdAt: string }[]>(
-      [
-        "issue",
-        "list",
-        "-R",
-        REPO,
-        "--state",
-        "open",
-        "--label",
-        "loop:proposal",
-        "-L",
-        "100",
-        "--json",
-        "number,labels,createdAt",
-      ],
-    ) ?? [];
+    ghJson<
+      {
+        number: number;
+        labels: { name: string }[];
+        issueType: { name: string } | null;
+        createdAt: string;
+      }[]
+    >([
+      "issue",
+      "list",
+      "-R",
+      REPO,
+      "--state",
+      "open",
+      "--label",
+      "loop:proposal",
+      "-L",
+      "100",
+      "--json",
+      "number,labels,issueType,createdAt",
+    ]) ?? [];
   return xs
     .filter((x) => {
       const issue = {
         labels: x.labels.map((l) => l.name),
+        issueType: x.issueType?.name,
         createdAt: x.createdAt,
       };
       // 作成時刻で6時間たっていなければ、ラベルを付けた時刻も6時間たっていない

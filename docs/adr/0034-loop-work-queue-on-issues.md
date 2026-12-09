@@ -67,4 +67,5 @@ beads を入れない理由は3つある。
 - [beads](https://github.com/gastownhall/beads)：README、`docs/reference/worktrees.md`、`docs/architecture/dolt.md`、`docs/multi-agent/coordination.md`、リリース一覧（2026-11-27 確認、MIT）。
 - [oh-my-beads](https://github.com/AI-Driven-R-D-Dept/oh-my-beads)：README（2026-11-27 確認、MIT、最終 push 2026-10-20）。
 - 運用の実測：`gh pr list --label loop --state all` と `gh issue list --label loop:ready|claimed|blocked|needs-human`（2026-11-27 の 12 時台 JST に確認）。同じ Issue への2本目の PR は `loop/build-1333` と `loop/build-1333-2`。
+- 2026-12-09：オーナーが、学校のスクラム用に後から大まかに書いた PBI・Task（Sprint 14 で16件の PBI と数十件の Task）を、AI が仕様として読んだり待ったりしないことを求めた。replan が PBI に `loop:hold` を付けた例（#1843・#1847・#1046）があったため、precheck は PBI 型・親が PBI・`scrum-record` の Issue を拾わない。現在の Sprint のマイルストーンは bot がほぼ全部の open Issue に付けるので、見分けには使わない。
 - [GitHub の Issue の依存関係](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies)（2026-11-27 確認）。

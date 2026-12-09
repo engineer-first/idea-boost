@@ -5,8 +5,8 @@
 
 2026-11-30 から [今の注力](../reference.md#今の注力)が先にかかります。メインのフローの新機能・体験変更は `loop:ready` にせず選ばず、管理画面と成果画面の改善を欠陥の次に並べます。不具合・崩れ・a11y・信頼性の欠陥は、メインのフローでも対象のままです。
 
-1. `git fetch origin`。`gh issue list --state open -L 200 --json number,title,labels,assignees,author,createdAt`、`loop:ux` の所見、`git log --oneline -30 origin/develop`、直近の GitHub Release、[ux-rubric.md](../ux-rubric.md) を読む
-2. 未着手の `loop:ready` が5件になるまで足す。候補は OWNER / MEMBER / COLLABORATOR が書いた open の Issue のうち、担当者がオーナーか未設定、人の open PR が無い、`loop:skip`・`loop:hold`・`needs-human`・`loop:proposal` が無いもの。`loop:ready` にしてよいのは、[欠陥](../reference.md#ループが決めてよいこと)と、人が望む状態を具体的に書いた Issue（フィードバックをそのまま直すもの）だけ。足りなければ5件に満たないまま終える
+1. `git fetch origin`。`gh issue list --state open -L 200 --search "-label:scrum-record" --json number,title,labels,assignees,author,createdAt,issueType`（`issueType` が PBI のものと、親が PBI の Task は読まない）、`loop:ux` の所見、`git log --oneline -30 origin/develop`、直近の GitHub Release、[ux-rubric.md](../ux-rubric.md) を読む
+2. 未着手の `loop:ready` が5件になるまで足す。候補は OWNER / MEMBER / COLLABORATOR が書いた open の Issue のうち、学校のスクラム用の記録（PBI 型、親が PBI の Task、`scrum-record`。[安全の決まり](../README.md#安全の決まり)）でなく、担当者がオーナーか未設定、人の open PR が無い、`loop:skip`・`loop:hold`・`needs-human`・`loop:proposal` が無いもの。`loop:ready` にしてよいのは、[欠陥](../reference.md#ループが決めてよいこと)と、人が望む状態を具体的に書いた Issue（フィードバックをそのまま直すもの）だけ。足りなければ5件に満たないまま終える
    - 体験の方向が未定の Issue（「壁打ち対象」「要デザイン比較」など）は `loop:ready` にしない。案を2〜3個に絞れるなら、[提案の出し方](../reference.md#提案の出し方)の形（[Issue の本文](../writing.md#issue-の本文)。画面は撮らず、元の Issue の画像を引くか「未撮影」と書く）でコメントし、`loop:proposal` を付ける（1回2件まで）
    - 1周で終わる大きさなら、その Issue に `loop:ready` を付け、「ループが着手候補にしました。拾わせたくなければ `loop:skip` を」とコメントする（受け入れ条件が無ければ、そのコメントに条件とリスク段階を書く。条件は欠陥を直すところまでか、人が Issue に書いた望む状態の言い直しまでにし、新しい文言・配置などの方向を足さない）
    - 大きいものは、最初の1歩を新しい Issue に切り出して `loop:ready` を付ける（`create-work-issue` skill の形、元の Issue を Refs する）
