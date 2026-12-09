@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BoardFeaturesSchema, DEFAULT_BOARD_FEATURES } from "./board-features";
 import { BoardModeSchema, DEFAULT_BOARD_MODE } from "./board-mode";
+import { FlowStepsSchema } from "./flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   IdeaMapSettingsSchema,
@@ -20,6 +21,8 @@ export const RoomSetupSchema = z.strictObject({
   ideaMapSettings: IdeaMapSettingsSchema,
   boardFeatures: BoardFeaturesSchema,
   noteStyle: NoteStyleSchema,
+  // 組み立てた並び（ADR 0044）。持たない設定は、外したステップと始めるフェーズから今と同じ並びとして読む。
+  steps: FlowStepsSchema.optional(),
 });
 export type RoomSetup = z.infer<typeof RoomSetupSchema>;
 
