@@ -12,12 +12,7 @@ import {
   PHASE_STEP_COUNTS,
   type RoomPhase,
 } from "../../contracts/phase";
-import {
-  PHASE_NUMBERS,
-  type PhaseNumber,
-  ROOM_FLOW,
-  type StepKind,
-} from "../../contracts/room-flow";
+import type { PhaseNumber } from "../../contracts/room-flow";
 import type { HandlerCtx } from "./handler-context";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -80,33 +75,14 @@ export function clearArrangedFlowSteps(
   });
 }
 
-// 段階的な導入（ADR 0045）：時間配分・決定の持ち越し・完了・票をステップ単位で扱う受け口が
-// そろうまで、今の受け口で最後まで進められる並びだけを受け付ける。
-// - 通るフェーズは、始めるフェーズから最後（アイデア）までのすべて（課題から／アイデアから）
-// - 各フェーズは既定のステップ数まで、そのフェーズにある種類だけを重ねずに置き、書く→共有→…→決定の順に外せない3つを持つ
-//   （決定の候補は共有した付箋なので、書く・共有が決定より前に無いと進めなくなる）
-// 受け口をそろえる PR で、この制限を外す。
+// 受け付ける並び（ADR 0045）。壊れた並びは契約（FlowStepsSchema）が断り、ここでは始めるフェーズより
+// 前のフェーズのステップだけを断る（通らないフェーズのステップは置けない）。同じ種類の重ね・書くの無い
+// フェーズ・決定の無いフェーズ・フェーズをまたいだ種類などの成り立ちにくい並びは拒まず、画面で知らせる。
 function isSupportedArrangement(
   steps: readonly FlowStepItem[],
   startPhase: PhaseNumber,
 ): boolean {
-  return PHASE_NUMBERS.every((phase) => {
-    const kinds = steps
-      .filter((step) => step.phase === phase)
-      .map((step) => step.kind);
-    if (phase < startPhase) return kinds.length === 0;
-    return (
-      kinds.length > 0 &&
-      kinds.length <= PHASE_STEP_COUNTS[phase] &&
-      new Set(kinds).size === kinds.length &&
-      kinds.every((kind) =>
-        (ROOM_FLOW[phase] as readonly StepKind[]).includes(kind),
-      ) &&
-      kinds[0] === "write" &&
-      kinds[1] === "share" &&
-      kinds.at(-1) === "decide"
-    );
-  });
+  return steps.every((step) => step.phase >= startPhase);
 }
 
 // 並びは、開始待ちの間に在籍する参加者全員が同じ権限で変える（ホストなし、ADR 0025）。
