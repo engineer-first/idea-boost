@@ -5056,6 +5056,26 @@ describe("RoomDO timer:* の認可", () => {
     ws.close();
   });
 
+  it("流れに沿う工程では、時間切れの後に新しく始められない", async () => {
+    const roomName = "room-timer-restart-step";
+    const stub = roomStub(roomName);
+    await initializeTestRoom(stub, USER_A, "Host");
+    await stub.setPhase(buildPhaseStep(1), USER_A);
+    const ws = await connectDirectly(roomName, USER_A, USER_A);
+    ws.send(JSON.stringify({ type: "timer:start", durationMs: 60_000 }));
+    expect(await nextJson(ws)).toMatchObject({
+      type: "timer:updated",
+      timer: { status: "running" },
+    });
+    await endTimerForTest(roomName);
+    ws.send(JSON.stringify({ type: "timer:start", durationMs: 60_000 }));
+    expect(await nextJson(ws)).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    ws.close();
+  });
+
   it("実行中は延長・停止できず、時間切れ後は1回だけ延長できる", async () => {
     const roomName = "room-timer-extend-limit";
     const stub = roomStub(roomName);

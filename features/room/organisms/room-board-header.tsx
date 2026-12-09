@@ -106,6 +106,11 @@ import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 import { RoomTimerGauge } from "./room-timer-gauge";
 
+// フリーボードのタイマーで選べる長さ。押すたびに 3 → 5 → 10 → 1 分と変わる。
+const FREE_BOARD_TIMER_OPTIONS_MS = [3, 5, 10, 1].map(
+  (minutes) => minutes * 60_000,
+);
+
 const NO_STEP_MINUTES: StepMinutesMap = {};
 
 export type RoomBoardHeaderProps = {
@@ -743,8 +748,11 @@ export function RoomBoardHeader({
       <span>{t("handOff")}</span>
     </Button>
   );
+  // フリーボードでも出す。流れが無いので自動では始めず、押した人が長さを選んで始め、時間切れの後も始め直せる。
   const showsTimer =
-    !outcomePublished && phase.kind === "step" && !canCompleteSharing;
+    !outcomePublished &&
+    (phase.kind === "step" || phase.kind === "free") &&
+    !canCompleteSharing;
   const timerProps = {
     timer,
     serverOffsetMs: timerServerOffsetMs,
@@ -1418,10 +1426,22 @@ export function RoomBoardHeader({
           </fieldset>
           {showsTimer ? (
             isPhoneBoard ? (
-              <RoomTimerGauge {...timerProps} />
+              <RoomTimerGauge
+                {...timerProps}
+                durationOptionsMs={
+                  phase.kind === "free"
+                    ? FREE_BOARD_TIMER_OPTIONS_MS
+                    : undefined
+                }
+              />
             ) : (
               <RoomTimer
                 {...timerProps}
+                durationOptionsMs={
+                  phase.kind === "free"
+                    ? FREE_BOARD_TIMER_OPTIONS_MS
+                    : undefined
+                }
                 // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
                 fitEdge={usesIdeaMapViewport ? "right" : undefined}
               />

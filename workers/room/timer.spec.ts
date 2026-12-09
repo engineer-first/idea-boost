@@ -142,6 +142,37 @@ describe("transitionTimer: start", () => {
   );
 });
 
+describe("フリーボードのタイマー", () => {
+  it("時間切れの後（延長済みでも）、もう一度始められる", () => {
+    for (const current of [
+      { status: "ended", durationMs: 300_000 },
+      { status: "ended", durationMs: 60_000, extensionUsed: true },
+    ] as const)
+      expect(
+        transitionTimer(current, { kind: "start", durationMs: 600_000 }, NOW, {
+          restartable: true,
+        }),
+      ).toEqual({
+        type: "updated",
+        timer: {
+          status: "running",
+          endsAt: NOW + 600_000,
+          durationMs: 600_000,
+        },
+      });
+  });
+
+  it("流れに沿って進めるときは、時間切れの後に始め直せない（延長は 1 回だけ）", () => {
+    expect(
+      transitionTimer(
+        { status: "ended", durationMs: 300_000 },
+        { kind: "start", durationMs: 60_000 },
+        NOW,
+      ),
+    ).toEqual({ type: "invalid" });
+  });
+});
+
 describe("時間切れ後の1分延長", () => {
   it("終了後に1分だけ再開し、延長済みを保持する", () => {
     expect(

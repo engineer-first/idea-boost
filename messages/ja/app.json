@@ -1341,7 +1341,10 @@
     "timeUpExtend": "時間になりました。1分延長できます。",
     "circleLabel": "{label}。{action}",
     "circleTitle": "{label}（{instructions}）",
-    "gaugeLabel": "残り時間"
+    "gaugeLabel": "残り時間",
+    "durationChoice": "タイマーの長さ（{duration}）。押すと変える",
+    "startChosen": "{duration}で開始",
+    "durationChange": "長さ"
   },
   "boardIdeaGuide": {
     "heading": "解決する方法を書こう",

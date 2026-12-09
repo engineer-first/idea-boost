@@ -1356,6 +1356,39 @@ describe("RoomBoardHeader", () => {
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
   });
 
+  it("フリーボードでもタイマーを出し、自動では始めない（押した人が時間を決めて始める）", () => {
+    const members = buildMembers(2, ME);
+    const props = setup({
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      members,
+      // 自動で始める人（接続中の先頭）が自分でも、フリーボードでは始めない。
+      progress: { ...connectedProgress(members), connectedUserIds: [ME] },
+    });
+
+    expect(screen.getByTestId("timer-floating")).toBeVisible();
+    expect(props.onTimerStart).not.toHaveBeenCalled();
+  });
+
+  it("フリーボードのタイマーは長さを選んで始められ、時間切れの後も消えずに始め直せる", () => {
+    const props = setup({
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /タイマーの長さ/ }));
+    fireEvent.click(screen.getByTestId("room-timer"));
+    expect(props.onTimerStart).toHaveBeenLastCalledWith(5 * 60_000);
+
+    cleanup();
+    const ended = setup({
+      phase: { kind: "free" },
+      timer: { status: "ended", durationMs: 60_000, extensionUsed: true },
+    });
+    expect(screen.getByTestId("timer-floating")).toBeVisible();
+    fireEvent.click(screen.getByTestId("room-timer"));
+    expect(ended.onTimerStart).toHaveBeenCalledWith(3 * 60_000);
+  });
+
   it("投票ステップでも投票パレットを上部HUDには表示しない", () => {
     setup({ phase: buildPhaseStep(4) });
 

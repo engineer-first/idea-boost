@@ -1575,7 +1575,10 @@
     "timeUpExtend": "Time is up. You can add one minute.",
     "circleLabel": "{label}. {action}",
     "circleTitle": "{label} ({instructions})",
-    "gaugeLabel": "Time left"
+    "gaugeLabel": "Time left",
+    "durationChoice": "Timer length ({duration}). Press to change",
+    "startChosen": "Start for {duration}",
+    "durationChange": "Length"
   },
   "boardIdeaGuide": {
     "heading": "Write ways to solve it",

@@ -4,6 +4,7 @@
 import type { TimerState } from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
+import { getPhase } from "./phase";
 import { getSharingState } from "./sharing-state";
 
 export type TimerAction =
@@ -27,11 +28,16 @@ export function transitionTimer(
   current: TimerState,
   action: TimerAction,
   now: number,
+  // フリーボードは進む先のステップが無いので、時間切れの後も何度でも始め直せる。
+  { restartable = false }: { restartable?: boolean } = {},
 ): TimerTransition {
   switch (action.kind) {
     case "start": {
       // 新しいタイマーは未開始時だけ開始し、終了後は1回の延長に限定する。
-      if (current.status !== "idle") {
+      if (
+        current.status !== "idle" &&
+        !(restartable && current.status === "ended")
+      ) {
         return { type: "invalid" };
       }
       return {
@@ -237,7 +243,9 @@ async function applyTimerAction(
     return;
   }
   const serverNow = Date.now();
-  const result = transitionTimer(getTimerState(ctx.sql), action, serverNow);
+  const result = transitionTimer(getTimerState(ctx.sql), action, serverNow, {
+    restartable: getPhase(ctx.sql).kind === "free",
+  });
   if (result.type === "invalid") {
     replyTimerInvalidState(ctx);
     return;
