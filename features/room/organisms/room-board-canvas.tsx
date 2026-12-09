@@ -390,6 +390,8 @@ export type RoomBoardCanvasProps = {
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   /** フリーボードの画面のカード（ADR 0046）。板の座標の上の層と、道具の列の「画像」。 */
   boardImages?: BoardImagesSlot;
+  /** 続きのキャンバスの道具の列の「依頼文の雛形」（ADR 0047）。 */
+  promptTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
   noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
@@ -527,6 +529,7 @@ export function RoomBoardCanvas({
   onFreeVoteToggle,
   aiTool,
   boardImages,
+  promptTool,
   freeModeControl,
   noteStyle = "sticky",
   onDuplicateNotes,
@@ -1620,6 +1623,7 @@ export function RoomBoardCanvas({
           onVoteToolToggle={onFreeVoteToggle}
           aiTool={phase.kind === "free" ? aiTool : undefined}
           imageTool={phase.kind === "free" ? boardImages?.tool : undefined}
+          promptTool={phase.kind === "free" ? promptTool : undefined}
           moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={

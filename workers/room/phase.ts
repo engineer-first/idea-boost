@@ -335,6 +335,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:skipped-steps":
     case "room:flow-steps":
     case "room:recipe-consult":
+    case "stitch-prompt:draft":
+    case "stitch-prompt:examples":
     case "room:board-mode":
     case "room:start-phase":
     case "room:board-features":

@@ -2193,5 +2193,36 @@
       "failed": "画面を置けませんでした。もう一度お試しください。"
     },
     "dismiss": "知らせを閉じる"
+  },
+  "stitchPrompt": {
+    "tool": "依頼文の雛形",
+    "title": "Stitch への依頼文",
+    "private": "自分だけの下書き",
+    "close": "依頼文の欄を閉じる",
+    "editor": "Stitch への依頼文",
+    "blanks": "埋める所",
+    "blanksHint": "黄色の所を自分の言葉で書き換えます。押すとその所を選びます。",
+    "blank": {
+      "users": "使う人",
+      "scene": "いちばん大事な場面",
+      "look": "見た目"
+    },
+    "allFilled": "埋める所はもうありません。",
+    "example": "例：{text}",
+    "insert": "入れる",
+    "insertExample": "{blank}に例を入れる",
+    "requestExamples": "AI に例を出してもらう",
+    "examplesPending": "例を作っています…",
+    "examplesFailed": "例を作れませんでした。雛形はそのまま使えます。",
+    "copyAndOpen": "コピーして Stitch を開く",
+    "copyFailed": "コピーできませんでした。欄の文を選んでコピーしてください。",
+    "openBlocked": "新しいタブを開けませんでした。<link>Stitch を開く</link>",
+    "returnHint": "Stitch で作った画面は ⌃⇧⌘4（Windows は Win+Shift+S）で切り取り、この盤面で ⌘V・Ctrl+V で貼ります。",
+    "pasteHere": "Stitch で作った画面を、ここで ⌘V・Ctrl+V で貼る",
+    "captureKeys": "切り取り：Mac は ⌃⇧⌘4、Windows は Win+Shift+S",
+    "closePasteGuide": "貼る場所の案内を閉じる",
+    "copy": "依頼文をコピー",
+    "copied": "コピーしました。",
+    "returnHintPhone": "Stitch で作った画面はスクリーンショットを撮り、道具の列の「画像」から置きます。"
   }
 }

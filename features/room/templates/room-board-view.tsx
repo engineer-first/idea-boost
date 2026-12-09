@@ -383,6 +383,13 @@ export type RoomBoardViewProps = {
   strokes?: readonly BoardStroke[];
   /** フリーボードの画面のカード（ADR 0046）。 */
   boardImages?: BoardImagesSlot;
+  /** 続きのキャンバスの道具の列の「依頼文の雛形」（ADR 0047）。 */
+  promptTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /**
+   * 盤面の横に開く欄（依頼文の雛形）。PC は右、スマホ縦は下の占有に数え、
+   * 付箋や画面を置く所・全体を表示する範囲から外す。
+   */
+  sidePanel?: ReactNode;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
@@ -567,6 +574,8 @@ export function RoomBoardView({
   continuation,
   strokes,
   boardImages,
+  promptTool,
+  sidePanel,
   onAddStroke,
   onDeleteStroke,
   branches,
@@ -3323,6 +3332,7 @@ export function RoomBoardView({
                 freeVoting={isFreeVoting}
                 aiTool={freeAiTool}
                 boardImages={boardImages}
+                promptTool={promptTool}
                 freeModeControl={
                   phase.kind === "free" && isAdoptMode ? (
                     <AdoptNoteControl
@@ -3812,6 +3822,15 @@ export function RoomBoardView({
                     ?.focus();
                 }}
               />
+              {sidePanel ? (
+                // 外の箱は高さを持たないので押せなくし、中の欄（fixed）を占有に数えさせる。
+                <div
+                  style={{ pointerEvents: "none" }}
+                  data-board-fit-edge={isPhoneBoard ? "bottom" : "right"}
+                >
+                  {sidePanel}
+                </div>
+              ) : null}
             </div>
             {feedback ? <FeedbackPanel feedback={feedback} /> : null}
           </IdeaMapSettingsProvider>

@@ -2427,5 +2427,36 @@
       "failed": "Could not place the screen. Please try again."
     },
     "dismiss": "Close the notice"
+  },
+  "stitchPrompt": {
+    "tool": "Prompt template",
+    "title": "Prompt for Stitch",
+    "private": "Your own draft",
+    "close": "Close the prompt panel",
+    "editor": "Prompt for Stitch",
+    "blanks": "Blanks to fill",
+    "blanksHint": "Rewrite the yellow parts in your own words. Press one to select it.",
+    "blank": {
+      "users": "Users",
+      "scene": "Most important moment",
+      "look": "Look"
+    },
+    "allFilled": "No blanks left.",
+    "example": "e.g. {text}",
+    "insert": "Insert",
+    "insertExample": "Insert the example for {blank}",
+    "requestExamples": "Ask AI for examples",
+    "examplesPending": "Making examples…",
+    "examplesFailed": "Couldn't make examples. You can still use the template.",
+    "copyAndOpen": "Copy and open Stitch",
+    "copyFailed": "Couldn't copy. Select the text in the box and copy it.",
+    "openBlocked": "Couldn't open a new tab. <link>Open Stitch</link>",
+    "returnHint": "Capture the screen you made in Stitch with ⌃⇧⌘4 (Win+Shift+S on Windows), then paste it on this board with ⌘V or Ctrl+V.",
+    "pasteHere": "Paste the screen from Stitch here with ⌘V or Ctrl+V",
+    "captureKeys": "Capture: ⌃⇧⌘4 on Mac, Win+Shift+S on Windows",
+    "closePasteGuide": "Close the paste guide",
+    "copy": "Copy the prompt",
+    "copied": "Copied.",
+    "returnHintPhone": "Take a screenshot of the screen you made in Stitch, then place it with Image in the toolbar."
   }
 }

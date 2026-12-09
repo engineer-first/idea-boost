@@ -377,6 +377,7 @@ export function applyMemberServerMessage(
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
+    case "stitch-prompt:examples-updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -478,6 +479,7 @@ export function applyVotingCompletionServerMessage(
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
+    case "stitch-prompt:examples-updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -583,6 +585,7 @@ export function applyDecisionServerMessage(
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
+    case "stitch-prompt:examples-updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -702,6 +705,7 @@ export function applyPhaseServerMessage(
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
+    case "stitch-prompt:examples-updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":

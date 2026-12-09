@@ -21,6 +21,7 @@ import {
 } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
+import type { ContinuationCard } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
@@ -71,6 +72,8 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
   BOARD_IMAGE_LABEL_SPACE,
@@ -79,6 +82,9 @@ import {
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
+import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
+import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
+import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
@@ -137,6 +143,8 @@ function getPersonalNoteExamples(
     ? examples
     : [];
 }
+
+const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];
 
 export function RoomBoard({
   roomId,
@@ -245,6 +253,16 @@ export function RoomBoard({
     },
     [sendRaw],
   );
+  // 続きのキャンバスの「依頼文の雛形」（ADR 0047）。下書きは本人にだけ残る。
+  const isPhoneBoard = usePhoneBoard();
+  const continuationCards = roomState.continuation?.cards;
+  const stitchPrompt = useStitchPrompt({
+    cards: continuationCards ?? NO_CONTINUATION_CARDS,
+    locale: locale === "en" ? "en" : "ja",
+    connected: connectionStatus === "open",
+    send,
+    imageCount: roomState.images.length,
+  });
   const roomName = useRoomName({
     connected: connectionStatus === "open",
     blocked: isLeaving || roomState.outcomePublished,
@@ -606,6 +624,7 @@ export function RoomBoard({
     }
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
+    if (stitchPrompt.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
@@ -1453,6 +1472,39 @@ export function RoomBoard({
         reactionControls={renderSharingReactionControls}
         loginReturnHref={`/rooms/${roomId}`}
         boardImages={imageBoard}
+        sidePanel={
+          freeBoardPhase && stitchPrompt.open ? (
+            <StitchPromptPanel
+              text={stitchPrompt.text}
+              openBlanks={stitchPrompt.openBlanks}
+              examples={stitchPrompt.examples}
+              requesting={stitchPrompt.requesting}
+              disabled={connectionStatus !== "open"}
+              copied={stitchPrompt.copied}
+              copyFailed={stitchPrompt.copyFailed}
+              openBlocked={stitchPrompt.openBlocked}
+              onTextChange={stitchPrompt.setText}
+              onSaveNow={stitchPrompt.saveNow}
+              onRequestExamples={stitchPrompt.requestExamples}
+              onFillBlank={stitchPrompt.fillBlank}
+              onCopyAndOpen={stitchPrompt.copyAndOpen}
+              onClose={() => stitchPrompt.setOpen(false)}
+            />
+          ) : undefined
+        }
+        promptTool={
+          freeBoardPhase && stitchPrompt.available
+            ? (buttonClassName, side) => (
+                <StitchPromptTool
+                  buttonClassName={buttonClassName}
+                  side={side}
+                  open={stitchPrompt.open}
+                  disabled={connectionStatus !== "open"}
+                  onToggle={() => stitchPrompt.setOpen(!stitchPrompt.open)}
+                />
+              )
+            : undefined
+        }
         moveHistory={
           // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
           imageUndoFirst
@@ -1705,6 +1757,13 @@ export function RoomBoard({
         isLeaving={isLeaving}
       />
       <NoteDraftRecovery items={drafts.recoveries} />
+      {/* スマホ縦には ⌘V で貼る操作が無いので、貼る場所の案内は出さない（欄の一文で「画像」へ案内する）。 */}
+      {freeBoardPhase && stitchPrompt.pasteGuide && !isPhoneBoard ? (
+        <StitchPasteGuide
+          panelOpen={stitchPrompt.open}
+          onDismiss={stitchPrompt.dismissPasteGuide}
+        />
+      ) : null}
       <BoardImageViewer
         image={openImage}
         src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}

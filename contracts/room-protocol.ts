@@ -54,6 +54,11 @@ import {
   StepMinutesMapSchema,
   StepMinutesSchema,
 } from "./step-minutes";
+import {
+  StitchPromptDraftSchema,
+  StitchPromptExamplesSchema,
+  StitchPromptStateSchema,
+} from "./stitch-prompt";
 
 // 既存 ID の受理範囲を Zod のバージョンに依存させない。
 const ProtocolUserIdSchema = z.string().regex(UUID_PATTERN);
@@ -596,6 +601,16 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     scene: RecipeConsultSceneSchema,
     operationId: z.guid(),
   }),
+  // 続きのキャンバスの依頼文の雛形。自分だけの下書きを残す（空なら消して雛形に戻す）。
+  z.strictObject({
+    type: z.literal("stitch-prompt:draft"),
+    body: StitchPromptDraftSchema,
+  }),
+  // 埋める所の例を Workers AI に頼む。部屋で 1 回だけ（決めた内容はサーバーが読む）。
+  z.strictObject({
+    type: z.literal("stitch-prompt:examples"),
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -1131,6 +1146,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
+  // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
+  z.strictObject({
+    type: z.literal("stitch-prompt:examples-updated"),
+    examples: StitchPromptExamplesSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -1165,6 +1186,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     flowSteps: FlowStepsSchema.optional(),
     // AI への流れの相談。欠落は旧サーバーか AI を使えない環境で、相談の欄を出さない。
     recipeConsult: RecipeConsultStateSchema.optional(),
+    // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
+    stitchPrompt: StitchPromptStateSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
     // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。

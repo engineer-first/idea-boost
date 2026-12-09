@@ -5080,6 +5080,25 @@ describe("fit HUDの右の欄", () => {
   });
 });
 
+describe("盤面の横に開く欄", () => {
+  it("依頼文の雛形の欄は、付箋や画面を置く所と全体を表示する範囲から外す（右の占有に数える）", () => {
+    setup({
+      phase: { kind: "free" },
+      // 本物の欄は pointer-events-auto で、押せない外の箱の中でも押せる。
+      sidePanel: (
+        <aside data-testid="side-panel" style={{ pointerEvents: "auto" }}>
+          欄
+        </aside>
+      ),
+    });
+    const panel = screen.getByTestId("side-panel");
+    panel.getBoundingClientRect = () => new DOMRect(868, 72, 400, 720);
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    expect(getBoardFitInsets(viewport as HTMLDivElement).right).toBe(412);
+  });
+});
+
 describe("fit HUDの左の縦の道具の列", () => {
   function render(area: DOMRect) {
     const root = document.createElement("div");
