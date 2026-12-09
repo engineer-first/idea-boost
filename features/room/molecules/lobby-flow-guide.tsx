@@ -640,7 +640,10 @@ export function LobbyFlowGuide({
     };
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", release);
+    // ブラウザの外で離したときは pointerup が届かないので、窓を離れたら下ろす。
+    window.addEventListener("blur", release);
     return () => {
+      window.removeEventListener("blur", release);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
     };
