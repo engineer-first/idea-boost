@@ -1,7 +1,6 @@
 import { stepNameKeyOf } from "@/contracts/flow-steps";
 import {
   isResultStep,
-  isVotingStep,
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
@@ -83,19 +82,25 @@ export function getNextLabelKey(
 }
 
 // 開始待ちで外したステップを飛ばして、同じフェーズの投票・決定へ入るか。飛ばさなければ
-// 手前のステップで候補の有無を確かめていたので、RoomDO と同じく候補を求める。
+// 手前のステップで候補の有無を確かめていたので、RoomDO と同じく候補を求める。投票・決定かは
+// 次のステップの種類で決める。並べ替えたルーム（種類を添える、ADR 0045）は、RoomDO と同じく
+// 材料のないステップを空のまま進めるので、この確かめをしない。
 export function skipsIntoCandidateStep(
   phase: RoomPhase,
   skippedSteps: readonly string[],
 ): boolean {
-  if (phase.kind !== "step") return false;
-  const next = getNextStepPhase(phase, skippedSteps);
-  const following = getNextStepPhase(phase);
+  if (phase.kind !== "step" || phase.stepKind !== undefined) return false;
+  const steps = listFlowSteps(skippedSteps);
+  const next = nextFlowStepOf(phase, steps);
+  const following = nextFlowStepOf(phase, listFlowSteps([]));
+  const nextKind = steps.find(
+    (item) => item.phase === next?.phase && item.step === next?.step,
+  )?.kind;
   return (
     next !== null &&
     next.phase === phase.phase &&
     next.step !== following?.step &&
-    (isVotingStep(next) || isResultStep(next))
+    (nextKind === "vote" || nextKind === "decide")
   );
 }
 
