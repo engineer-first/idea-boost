@@ -7,6 +7,7 @@ import {
   prdResponseFixture,
 } from "@/contracts/outcome-prd.fixture";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
+import { AiConnectProvider } from "@/features/ai-connect";
 import type { PrdDocConnection } from "../logic/use-prd-doc";
 import { OutcomePrd } from "./outcome-prd";
 
@@ -177,9 +178,7 @@ it("読み込めないときは知らせて、もう一度読み込める", asyn
   expect(await screen.findByRole("group", { name: "課題" })).toBeVisible();
 });
 
-it("つなげる人には、自分の Claude で書く案内と、この成果から始めるリンクを出す", async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+it("つなげる人には、自分の AI で書く案内と、この成果から Claude で始めるリンクを出し、つなぐダイアログを開ける", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -190,13 +189,21 @@ it("つなげる人には、自分の Claude で書く案内と、この成果�
     ),
   );
   render(
-    <OutcomePrd
-      roomId="9c7a1e2b-1111-4111-8111-111111111111"
-      connect={connected().connect}
-    />,
+    <AiConnectProvider
+      fetchConnections={async () => ({
+        url: "https://ideaboost.test/api/mcp",
+        signInRequired: false,
+        connections: [],
+      })}
+    >
+      <OutcomePrd
+        roomId="9c7a1e2b-1111-4111-8111-111111111111"
+        connect={connected().connect}
+      />
+    </AiConnectProvider>,
   );
   const guide = await screen.findByRole("region", {
-    name: "自分の Claude で書く",
+    name: "自分の AI で書く",
   });
   const start = within(guide).getByRole("link", { name: /Claude で始める/ });
   const href = new URL(start.getAttribute("href") ?? "");
@@ -205,15 +212,15 @@ it("つなげる人には、自分の Claude で書く案内と、この成果�
     "9c7a1e2b-1111-4111-8111-111111111111",
   );
   expect(start).toHaveAttribute("target", "_blank");
-  fireEvent.click(within(guide).getByText("はじめてのとき：Claude につなぐ"));
   fireEvent.click(
-    within(guide).getByRole("button", { name: "つなぐ URL をコピー" }),
+    within(guide).getByRole("button", { name: "自分の AI をつなぐ" }),
   );
-  expect(writeText).toHaveBeenCalledWith("https://ideaboost.test/api/mcp");
-  expect(await within(guide).findByText("コピーしました")).toBeVisible();
+  expect(
+    await screen.findByRole("dialog", { name: "自分の AI をつなぐ" }),
+  ).toBeVisible();
 });
 
-it("つなげない人・環境には、自分の Claude の案内を出さない", async () => {
+it("つなげない人・環境には、自分の AI の案内を出さない", async () => {
   vi.stubGlobal(
     "fetch",
     vi
@@ -224,13 +231,10 @@ it("つなげない人・環境には、自分の Claude の案内を出さな�
   );
   render(<OutcomePrd roomId="room" connect={connected().connect} />);
   await screen.findByRole("group", { name: "課題" });
-  expect(
-    screen.queryByRole("region", { name: "自分の Claude で書く" }),
-  ).toBeNull();
+  expect(screen.queryByRole("region", { name: "自分の AI で書く" })).toBeNull();
 });
 
-it("ゲストには、ログインすれば自分の Claude で書けると伝え、押すとこの段へ戻るログインを始める", async () => {
-  const onSignIn = vi.fn().mockResolvedValue(undefined);
+it("ゲストには、この成果から始めるリンクを出さず、つなぐダイアログ（ログインしてつなぐ）への入口だけを出す", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -244,22 +248,34 @@ it("ゲストには、ログインすれば自分の Claude で書けると伝�
     ),
   );
   render(
-    <OutcomePrd
-      roomId="room"
-      onSignIn={onSignIn}
-      connect={connected().connect}
-    />,
+    <AiConnectProvider
+      signIn={vi.fn()}
+      fetchConnections={async () => ({
+        url: "https://ideaboost.test/api/mcp",
+        signInRequired: true,
+        connections: [],
+      })}
+    >
+      <OutcomePrd roomId="room" connect={connected().connect} />
+    </AiConnectProvider>,
   );
   const guide = await screen.findByRole("region", {
-    name: "自分の Claude で書く",
+    name: "自分の AI で書く",
   });
   expect(
     within(guide).queryByRole("link", { name: /Claude で始める/ }),
   ).toBeNull();
   fireEvent.click(
-    within(guide).getByRole("button", { name: "Google でログインしてつなぐ" }),
+    within(guide).getByRole("button", { name: "自分の AI をつなぐ" }),
   );
-  expect(onSignIn).toHaveBeenCalled();
+  const dialog = await screen.findByRole("dialog", {
+    name: "自分の AI をつなぐ",
+  });
+  expect(
+    await within(dialog).findByRole("button", {
+      name: "Google でログインしてつなぐ",
+    }),
+  ).toBeVisible();
 });
 
 it("本文を全部消しても、開いた入力欄は閉じない（打ち直せる）", async () => {

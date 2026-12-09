@@ -9,8 +9,6 @@ import { OutcomePrdView } from "../organisms/outcome-prd-view";
 
 export type OutcomePrdProps = {
   roomId: string;
-  /** ゲストが自分の Claude をつなぐために Google でログインする。ログイン後はこの段へ戻る。 */
-  onSignIn?: () => Promise<void>;
   /** 同時に書く文書の接続。テストと stories で差し替える。 */
   connect?: ConnectPrdDoc;
 };
@@ -19,7 +17,7 @@ export type OutcomePrdProps = {
  * 成果の PRD の下書き。この成果を見られる人どうしで、同じ文を同時に書く（ADR 0042）。
  * 決めた内容・節の書き手・自分の AI の案内は REST で読み、本文は同時に書く文書から出す。
  */
-export function OutcomePrd({ roomId, onSignIn, connect }: OutcomePrdProps) {
+export function OutcomePrd({ roomId, connect }: OutcomePrdProps) {
   const t = useTranslations("app.outcomePrd");
   const [data, setData] = useState<PrdResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,10 +66,8 @@ export function OutcomePrd({ roomId, onSignIn, connect }: OutcomePrdProps) {
       guide={
         data?.connector ? (
           <PrdConnectorGuide
-            url={data.connector.url}
             roomId={roomId}
             signInRequired={data.connector.signInRequired}
-            onSignIn={onSignIn}
           />
         ) : undefined
       }

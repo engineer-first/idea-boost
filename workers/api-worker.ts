@@ -100,7 +100,11 @@ import {
 import { cleanupRoomCreations } from "./lib/room-creation-cleanup";
 import { getSessionFromRequest } from "./lib/session";
 import { requireSessionSecret } from "./lib/session-secret";
-import { handleMcpGateway, isMcpGatewayPath } from "./mcp/oauth-gateway";
+import {
+  handleMcpGateway,
+  isMcpGatewayPath,
+  listAiConnections,
+} from "./mcp/oauth-gateway";
 import {
   deleteExpiredOperatorAudit,
   listOperatorAudit,
@@ -695,6 +699,10 @@ export function createApiWorker(
 
       if (isSavedRoomFlowsPath(pathname))
         return handleSavedRoomFlows(request, env, session.sub, pathname);
+
+      // 「自分の AI をつなぐ」ダイアログ。つなぐ先と、本人がつないだ AI を返す。
+      if (method === "GET" && pathname === "/api/me/ai-connections")
+        return json(await listAiConnections(env, session.sub, session.kind));
 
       if (pathname === "/api/me/display-name") {
         if (method === "GET")

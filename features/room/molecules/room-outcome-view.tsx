@@ -50,6 +50,8 @@ export type RoomOutcomeViewProps = {
   onExportSuccess?: () => void;
   onExportFailure?: () => void;
   feedbackPrompt?: ReactNode;
+  /** 見出しの右に置く道具（盤面から来た成果画面の「自分の AI をつなぐ」）。 */
+  headerAction?: ReactNode;
 };
 
 /** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
@@ -78,6 +80,7 @@ export function RoomOutcomeView({
   onExportSuccess,
   onExportFailure,
   feedbackPrompt,
+  headerAction,
 }: RoomOutcomeViewProps) {
   const t = useTranslations("app.roomOutcome");
   // 決めていない課題・問い（フリーボードから決めた部屋）は、空の欄を出さない。
@@ -431,7 +434,14 @@ export function RoomOutcomeView({
   return (
     <main className={styles.page} data-testid="room-outcome-view">
       <div className={styles.content}>
-        <h1 className={styles.title}>{t("title")}</h1>
+        {headerAction ? (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className={styles.title}>{t("title")}</h1>
+            {headerAction}
+          </div>
+        ) : (
+          <h1 className={styles.title}>{t("title")}</h1>
+        )}
         {steps.length > 1 ? (
           <nav aria-label={t("steps.nav")} className={styles.steps}>
             <ol>

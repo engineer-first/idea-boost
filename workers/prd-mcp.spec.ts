@@ -3,6 +3,7 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { AiConnectionsResponseSchema } from "../contracts/ai-connections";
 import { GRAPH_ROOT_ID, type GraphResponse } from "../contracts/outcome-graph";
 import type { PrdResponse } from "../contracts/outcome-prd";
 import worker, { type ApiWorkerEnv } from "./api-worker";
@@ -94,8 +95,8 @@ async function authorizeUrl(clientId: string) {
   return { path: `/api/oauth/authorize?${query}`, verifier };
 }
 /** 本人がログインした状態で許可し、アクセストークンを受け取る。 */
-async function connect(user: TestUser): Promise<string> {
-  const clientId = await register();
+async function connect(user: TestUser, clientName = "Claude"): Promise<string> {
+  const clientId = await register(clientName);
   const { path, verifier } = await authorizeUrl(clientId);
   const session = await sessionCookieFor(user);
   const consent = await call(path, { headers: { Cookie: session } });
@@ -673,5 +674,64 @@ describe("自分の AI からつなぐ MCP", () => {
     } finally {
       room.socket.close();
     }
+  });
+
+  describe("つないだ AI の一覧", () => {
+    async function connections(
+      user: TestUser,
+      bindings: Partial<ApiWorkerEnv> & Record<string, unknown> = {},
+    ) {
+      const response = await call(
+        "/api/me/ai-connections",
+        { headers: { Cookie: await sessionCookieFor(user) } },
+        bindings,
+      );
+      expect(response.status).toBe(200);
+      return AiConnectionsResponseSchema.parse(await response.json());
+    }
+
+    it("Google の人には、つなぐ先と、許可した AI の名前・つないだ日・最後に使った日を返す", async () => {
+      const person = {
+        sub: crypto.randomUUID(),
+        name: "Person",
+        email: "person@test.invalid",
+      };
+      await createRoomAs(person);
+      expect(await connections(person)).toEqual({
+        url: `${origin}/api/mcp`,
+        signInRequired: false,
+        connections: [],
+      });
+      // 許可の時刻は秒単位で残る。
+      const before = Math.floor(Date.now() / 1000) * 1000;
+      await connect(person, "Claude");
+      await connect(person, "Cursor");
+      const result = await connections(person);
+      expect(result.connections.map((c) => c.name).sort()).toEqual([
+        "Claude",
+        "Cursor",
+      ]);
+      for (const connection of result.connections) {
+        expect(connection.connectedAt).toBeGreaterThanOrEqual(before);
+        // トークンを受け取った時を、最後に使った時として残す。
+        expect(connection.lastUsedAt).toBeGreaterThanOrEqual(before);
+      }
+      // 鍵やトークンの値は返さない。
+      expect(JSON.stringify(result)).not.toMatch(/token|secret|grant/i);
+    });
+
+    it("ゲストにはログインすればつなげることを返し、つなぐ設定の無い環境ではつなぐ先を返さない", async () => {
+      expect(await connections(guestOnly)).toEqual({
+        url: `${origin}/api/mcp`,
+        signInRequired: true,
+        connections: [],
+      });
+      expect(
+        await connections(host, {
+          OAUTH_KV: undefined,
+          MCP_RESOURCE: undefined,
+        }),
+      ).toEqual({ url: null, signInRequired: false, connections: [] });
+    });
   });
 });

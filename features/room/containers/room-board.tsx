@@ -85,8 +85,6 @@ export type RoomBoardProps = {
   initialMembers: Member[];
   initialPhase: RoomPhase;
   sessionKind?: "guest" | "account";
-  /** ゲストが PRD の段から自分の Claude をつなぐために Google でログインする。戻り先はこのルームの PRD の段。 */
-  prdSignIn?: () => Promise<void>;
   signOutAction?: () => Promise<void>;
   // AI_FEATURES=disabled の環境では、成果画面に AI を出さず「次に試すこと」の案内にする。
   aiFeatures?: boolean;
@@ -130,7 +128,6 @@ export function RoomBoard({
   initialPhase,
   signOutAction,
   sessionKind,
-  prdSignIn,
   aiFeatures = true,
   webSocketFactory,
   saveDisplayNameAction,
@@ -1082,11 +1079,7 @@ export function RoomBoard({
         outcomeNextSteps={outcomeNextSteps}
         outcomePrd={
           roomState.outcomePublished ? (
-            <OutcomePrd
-              key={`prd-${roomId}`}
-              roomId={roomId}
-              onSignIn={prdSignIn}
-            />
+            <OutcomePrd key={`prd-${roomId}`} roomId={roomId} />
           ) : undefined
         }
         outcomeMockup={

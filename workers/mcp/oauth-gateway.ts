@@ -7,6 +7,11 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { z } from "zod";
 import {
+  AI_CONNECTION_NAME_MAX,
+  type AiConnection,
+  type AiConnectionsResponse,
+} from "../../contracts/ai-connections";
+import {
   isEmailDomainAllowed,
   readDeploymentSettings,
 } from "../../contracts/deployment-settings";
@@ -41,6 +46,11 @@ export function mcpConnectorUrl(env: ApiWorkerEnv): string | null {
 
 const PropsSchema = z.object({ userId: z.string().min(1) });
 
+/** 30 日使わなければつなぎ直す。最後に使った時の記録も同じ長さで消す。 */
+const REFRESH_TOKEN_IDLE_SECONDS = 30 * 24 * 60 * 60;
+/** 許可ごとの、最後にトークンを受け取った時刻。OAuth の記録（grant: など）と別の接頭辞に置く。 */
+const lastUsedKey = (grantId: string) => `ib-last-used:${grantId}`;
+
 function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
   return {
     apiRoute: MCP_PATH,
@@ -69,8 +79,18 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
     tokenEndpoint: "/api/oauth/token",
     clientRegistrationEndpoint: "/api/oauth/register",
     resourceMetadata: { resource: env.MCP_RESOURCE ?? "" },
-    // 30 日使わなければつなぎ直す。
-    refreshTokenIdleTTL: 30 * 24 * 60 * 60,
+    refreshTokenIdleTTL: REFRESH_TOKEN_IDLE_SECONDS,
+    // トークンを渡すたび（最初の許可と、1 時間ごとの取り直し）に、最後に使った時を残す。
+    // 「つながっています」の表示に使うだけで、失敗してもトークンは渡す。
+    async tokenExchangeCallback({ grantId }) {
+      try {
+        await env.OAUTH_KV?.put(lastUsedKey(grantId), String(Date.now()), {
+          expirationTtl: REFRESH_TOKEN_IDLE_SECONDS,
+        });
+      } catch (error) {
+        console.warn("[mcp] failed to record last use", error);
+      }
+    },
   };
 }
 
@@ -87,9 +107,54 @@ export async function revokeMcpGrants(
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { cursor });
-    for (const grant of page.items) await oauth.revokeGrant(grant.id, userId);
+    for (const grant of page.items) {
+      await oauth.revokeGrant(grant.id, userId);
+      await env.OAUTH_KV?.delete(lastUsedKey(grant.id));
+    }
     cursor = page.cursor;
   } while (cursor);
+}
+
+/**
+ * 「自分の AI をつなぐ」ダイアログに出す、つなぐ先と、本人がつないだ AI。
+ * AI の名前は登録のときに AI が名乗ったもの。許可・トークンの ID や値は返さない。
+ */
+export async function listAiConnections(
+  env: ApiWorkerEnv,
+  userId: string,
+  sessionKind: "account" | "guest",
+): Promise<AiConnectionsResponse> {
+  const url = mcpConnectorUrl(env);
+  if (!url) return { url: null, signInRequired: false, connections: [] };
+  if (sessionKind !== "account")
+    return { url, signInRequired: true, connections: [] };
+  const oauth = getOAuthApi(options(env), env);
+  const connections: AiConnection[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await oauth.listUserGrants(userId, { cursor });
+    for (const grant of page.items) {
+      const [client, lastUsed] = await Promise.all([
+        oauth.lookupClient(grant.clientId).catch(() => null),
+        env.OAUTH_KV?.get(lastUsedKey(grant.id)),
+      ]);
+      const lastUsedAt = Number(lastUsed);
+      connections.push({
+        name:
+          client?.clientName?.trim().slice(0, AI_CONNECTION_NAME_MAX) || "AI",
+        connectedAt: Math.max(0, Math.trunc(grant.createdAt * 1000)),
+        lastUsedAt:
+          lastUsed && Number.isFinite(lastUsedAt)
+            ? Math.max(0, Math.trunc(lastUsedAt))
+            : null,
+      });
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  connections.sort(
+    (a, b) => (b.lastUsedAt ?? b.connectedAt) - (a.lastUsedAt ?? a.connectedAt),
+  );
+  return { url, signInRequired: false, connections };
 }
 
 export async function handleMcpGateway(

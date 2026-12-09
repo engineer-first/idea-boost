@@ -2,14 +2,14 @@
 #
 # 許可されている feature 間エッジ（これが全て）:
 #   room → notes / dot-vote / vote-totaling / room-members / invite / hmw
-#          / idea-support / auth
+#          / idea-support / auth / ai-connect（盤面・成果画面の「自分の AI をつなぐ」）
 #   room-lifecycle → auth（再認証と入室継続）
 #   landing → auth（戻り先の安全化とログインURL）
 #   notes → dot-vote / room-members
 #   shared-outcomes → room-members（保存済みの付箋色の表示）
 #
 # それ以外の feature（dot-vote / vote-totaling / room-members / invite /
-# auth / hmw / idea-support）は他の feature を import
+# auth / hmw / idea-support / ai-connect）は他の feature を import
 # しない「葉」。
 # 新しいエッジが必要になったら、循環にならないことを確認した上で
 # このルールを更新する（= 依存の追加をレビュー可能な明示的変更にする）。
@@ -32,6 +32,7 @@ files:
   - features/auth/**
   - features/hmw/**
   - features/idea-support/**
+  - features/ai-connect/**
 message: この feature は他の feature に依存しない設計（葉 feature）
 note: |
   共有したい部品・型は contracts / lib / 依存されている側の feature の
@@ -56,6 +57,7 @@ files:
   - features/auth/**
   - features/hmw/**
   - features/idea-support/**
+  - features/ai-connect/**
 message: この feature は他の feature に依存しない設計（葉 feature）
 note: |
   共有したい部品・型は contracts / lib / 依存されている側の feature の
@@ -70,20 +72,20 @@ rule:
     regex: "[.@]/features/"
 ---
 # room が依存してよいのは notes / dot-vote / vote-totaling / room-members /
-# invite / hmw / idea-support / feedback / auth のみ。
+# invite / hmw / idea-support / feedback / auth / ai-connect のみ。
 # room-lifecycle への依存（および自 feature への alias import）は禁止。
 id: room-feature-allowed-edges
 language: typescript
 severity: error
 files:
   - features/room/**
-message: room から import できる feature は notes・dot-vote・vote-totaling・room-members・invite・hmw・idea-support・feedback・auth のみ
+message: room から import できる feature は notes・dot-vote・vote-totaling・room-members・invite・hmw・idea-support・feedback・auth・ai-connect のみ
 note: |
   room → room-lifecycle を許すと、room-lifecycle が room の状態（reducer 等）を
   使った時点で循環する。ルーム内で必要なロジックは features/room に置く。
   自 feature 内は相対 import（"./xxx"）を使う。
   denylist（room・room-lifecycle・auth のみ拒否）だと将来の未登録 feature
-  への依存が素通りするため、許可済み 9 feature 以外を拒否する allowlist で書く。
+  への依存が素通りするため、許可済み 10 feature 以外を拒否する allowlist で書く。
 rule:
   any:
     - kind: import_statement
@@ -93,20 +95,20 @@ rule:
     all:
       - regex: "[.@]/features/"
       - not:
-          regex: '[.@]/features/(notes|dot-vote|vote-totaling|room-members|invite|hmw|idea-support|feedback|auth)["''/]'
+          regex: '[.@]/features/(notes|dot-vote|vote-totaling|room-members|invite|hmw|idea-support|feedback|auth|ai-connect)["''/]'
 ---
 id: room-feature-allowed-edges-tsx
 language: tsx
 severity: error
 files:
   - features/room/**
-message: room から import できる feature は notes・dot-vote・vote-totaling・room-members・invite・hmw・idea-support・feedback・auth のみ
+message: room から import できる feature は notes・dot-vote・vote-totaling・room-members・invite・hmw・idea-support・feedback・auth・ai-connect のみ
 note: |
   room → room-lifecycle を許すと、room-lifecycle が room の状態（reducer 等）を
   使った時点で循環する。ルーム内で必要なロジックは features/room に置く。
   自 feature 内は相対 import（"./xxx"）を使う。
   denylist（room・room-lifecycle・auth のみ拒否）だと将来の未登録 feature
-  への依存が素通りするため、許可済み 9 feature 以外を拒否する allowlist で書く。
+  への依存が素通りするため、許可済み 10 feature 以外を拒否する allowlist で書く。
 rule:
   any:
     - kind: import_statement
@@ -116,7 +118,7 @@ rule:
     all:
       - regex: "[.@]/features/"
       - not:
-          regex: '[.@]/features/(notes|dot-vote|vote-totaling|room-members|invite|hmw|idea-support|feedback|auth)["''/]'
+          regex: '[.@]/features/(notes|dot-vote|vote-totaling|room-members|invite|hmw|idea-support|feedback|auth|ai-connect)["''/]'
 ---
 # notes が依存してよいのは dot-vote / room-members のみ。
 # room への依存は禁止（room → notes のエッジと循環する）。
