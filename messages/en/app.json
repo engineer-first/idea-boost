@@ -1201,6 +1201,8 @@
     "editor": {
       "placeholder": "Type \"/\" for headings, to-dos, or what you decided",
       "done": "Done",
+      "addRow": "Add row",
+      "addColumn": "Add column",
       "menu": "Insert",
       "groupFormat": "Format",
       "groupRoom": "Decided in this room",
@@ -1214,6 +1216,7 @@
         "quote": "Quote",
         "code": "Code block",
         "divider": "Divider",
+        "table": "Table",
         "issue": "Insert the chosen problem",
         "question": "Insert the chosen question",
         "idea": "Insert the chosen idea",

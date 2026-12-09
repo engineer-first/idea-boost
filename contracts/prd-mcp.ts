@@ -31,7 +31,7 @@ export const SavePrdDraftInputSchema = z.strictObject({
     .string()
     .max(PRD_SECTION_BODY_MAX)
     .describe(
-      "節の本文（Markdown）。見出し #〜###・箇条書き -・番号 1.・ToDo - [ ]・引用 >・コード ```・区切り線 ---・太字 ** は、画面でもその形で見える。前の版は Idea Boost に残る",
+      "節の本文（Markdown）。見出し #〜###・箇条書き -・番号 1.・ToDo - [ ]・引用 >・コード ```・区切り線 ---・太字 **・表（| 見出し | … | の次に | --- | … |）は、画面でもその形で見える。前の版は Idea Boost に残る",
     ),
 });
 

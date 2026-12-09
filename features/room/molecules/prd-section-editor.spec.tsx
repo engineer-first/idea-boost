@@ -440,3 +440,151 @@ describe("「/」の呼び出し", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
+
+describe("テーブル", () => {
+  const TABLE = "| a | b |\n| --- | --- |\n| c | d |";
+
+  it("「/てーぶる」で 3 列の表が入り、見出しの 1 つ目のセルから書ける", () => {
+    const { text, view } = setup("", {});
+    type(view, "/てーぶる");
+    press(view, "Enter");
+    type(view, "機能");
+    expect(text.toString()).toBe(
+      "| 機能 |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |",
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("prd_slash_selected", {
+      item: "table",
+    });
+    expect(view.contentDOM.querySelector(".cm-prd-table-head")).not.toBeNull();
+  });
+
+  it("Tab で次のセルへ、行の終わりでは次の行の初めのセルへ移り、Shift+Tab で戻る", () => {
+    const { text, view } = setup(TABLE);
+    moveTo(view, 3);
+    press(view, "Tab");
+    type(view, "1");
+    expect(text.toString()).toBe("| a | b1 |\n| --- | --- |\n| c | d |");
+    press(view, "Tab");
+    type(view, "2");
+    expect(text.toString()).toBe("| a | b1 |\n| --- | --- |\n| c2 | d |");
+    press(view, "Tab", { shiftKey: true });
+    type(view, "3");
+    expect(text.toString()).toBe("| a | b13 |\n| --- | --- |\n| c2 | d |");
+  });
+
+  it("Enter で下の行の同じ列へ移り、最後の行では空の行を足す", () => {
+    const { text, view } = setup(TABLE);
+    moveTo(view, 7);
+    press(view, "Enter");
+    type(view, "1");
+    expect(text.toString()).toBe("| a | b |\n| --- | --- |\n| c | d1 |");
+    press(view, "Enter");
+    type(view, "2");
+    expect(text.toString()).toBe(
+      "| a | b |\n| --- | --- |\n| c | d1 |\n|  | 2 |",
+    );
+  });
+
+  it("セルに打った・貼った | と改行は、列と行を崩さない文になる", () => {
+    const { text, view } = setup(TABLE);
+    moveTo(view, 3);
+    type(view, "|");
+    expect(text.toString()).toBe("| a\\| | b |\n| --- | --- |\n| c | d |");
+    // \ は文書にだけ残し、画面では | だけを見せる。
+    expect(view.contentDOM.textContent).not.toContain("\\");
+    const head = view.state.selection.main.head;
+    act(() =>
+      view.dispatch({
+        changes: { from: head, insert: "x|y\nz" },
+        userEvent: "input.paste",
+      }),
+    );
+    expect(text.toString()).toBe(
+      "| a\\|x\\|y z | b |\n| --- | --- |\n| c | d |",
+    );
+  });
+
+  it("セルの初めの Backspace と終わりの Delete では、区切りの | を消さない", () => {
+    const { text, view } = setup(TABLE);
+    // 消す操作はブラウザが行うので、キーを入力欄が止めたかで見る。
+    moveTo(view, 5);
+    expect(fireEvent.keyDown(view.contentDOM, { key: "Backspace" })).toBe(
+      false,
+    );
+    moveTo(view, 4);
+    expect(fireEvent.keyDown(view.contentDOM, { key: "Delete" })).toBe(false);
+    moveTo(view, 3);
+    expect(fireEvent.keyDown(view.contentDOM, { key: "Backspace" })).toBe(true);
+    expect(text.toString()).toBe(TABLE);
+  });
+
+  it("行の頭や --- の行には、カーソルを置かずにセルへ寄せる", () => {
+    const { view } = setup(TABLE);
+    moveTo(view, 0);
+    expect(view.state.selection.main.head).toBe(2);
+    moveTo(view, 14);
+    expect(view.state.selection.main.head).toBe(26);
+  });
+
+  it("辺の「+」で列と行を足す", () => {
+    const { text, view } = setup(TABLE);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "列を足す" }));
+    });
+    expect(text.toString()).toBe(
+      "| a | b |  |\n| --- | --- | --- |\n| c | d |  |",
+    );
+    // 足した列の見出しから書ける。
+    type(view, "x");
+    expect(text.toString()).toBe(
+      "| a | b | x |\n| --- | --- | --- |\n| c | d |  |",
+    );
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "行を足す" }));
+    });
+    type(view, "y");
+    expect(text.toString()).toBe(
+      "| a | b | x |\n| --- | --- | --- |\n| c | d |  |\n| y |  |  |",
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("prd_table_extended", {
+      direction: "column",
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("prd_table_extended", {
+      direction: "row",
+    });
+    expect(view.state.doc.toString()).toBe(text.toString());
+  });
+
+  // 同じ位置へ同時に入れた文の順は clientID で決まるので、相手が前に来る場合と後ろに来る場合の両方を見る。
+  it.each([1, 0xfffffffe])(
+    "ほかの人がセルを書き、表の下へ行を足している間に列を足しても、列がずれない（相手の clientID %i）",
+    (clientID) => {
+      const { text, view } = setup(TABLE);
+      const remote = new Y.Doc();
+      remote.clientID = clientID;
+      Y.applyUpdate(remote, Y.encodeStateAsUpdate(text.doc as Y.Doc));
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "列を足す" }));
+      });
+      const remoteText = remote.getText("prd:problem");
+      remoteText.insert(remoteText.length, "\n| e | f |");
+      remoteText.insert(TABLE.indexOf("d") + 1, "ん");
+      act(() => {
+        Y.applyUpdate(text.doc as Y.Doc, Y.encodeStateAsUpdate(remote));
+        Y.applyUpdate(remote, Y.encodeStateAsUpdate(text.doc as Y.Doc));
+      });
+      expect(text.toString()).toBe(
+        "| a | b |  |\n| --- | --- | --- |\n| c | dん |  |\n| e | f |",
+      );
+      expect(remoteText.toString()).toBe(text.toString());
+      expect(view.state.doc.toString()).toBe(text.toString());
+    },
+  );
+
+  it("セルの中で「/」を打っても一覧を開かない（表の行を崩さない）", () => {
+    const { view } = setup(TABLE, { issue: "課題" });
+    moveTo(view, 2);
+    type(view, "/");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+});

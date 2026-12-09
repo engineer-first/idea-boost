@@ -4,6 +4,14 @@
  * 位置はすべて行の先頭からの文字数。
  */
 
+import {
+  isPrdTableRule,
+  PRD_TABLE_TEMPLATE,
+  type PrdTableCell,
+  type PrdTableRole,
+  parsePrdTableRow,
+} from "./prd-table";
+
 /** 1 行の見分け。markerFrom は字下げの後ろ（記号の始まり）、markerTo は本文の始まり。 */
 export type PrdLine =
   | { kind: "paragraph" }
@@ -23,6 +31,13 @@ export type PrdLine =
   /** 閉じたコードブロックの開き・閉じの行。 */
   | { kind: "fence" }
   | { kind: "code" }
+  /** 表（GFM）の見出し・--- の行・本文の行。pipes は区切りの | の位置。 */
+  | {
+      kind: "table";
+      role: PrdTableRole;
+      pipes: number[];
+      cells: PrdTableCell[];
+    }
   /** 行頭の記号を \ で打ち消した行。slash は \ の位置。 */
   | { kind: "escaped"; slash: number };
 
@@ -110,6 +125,26 @@ export function parsePrdLines(lines: readonly string[]): PrdLine[] {
         index = close + 1;
         continue;
       }
+    }
+    const head = parsePrdTableRow(lines[index]);
+    if (
+      head &&
+      index + 1 < lines.length &&
+      isPrdTableRule(lines[index + 1], head.cells.length)
+    ) {
+      result.push({ kind: "table", role: "head", ...head });
+      const rule = parsePrdTableRow(lines[index + 1]) ?? head;
+      result.push({ kind: "table", role: "rule", ...rule });
+      index += 2;
+      for (
+        let row = parsePrdTableRow(lines[index] ?? "");
+        row && index < lines.length;
+        row = parsePrdTableRow(lines[index] ?? "")
+      ) {
+        result.push({ kind: "table", role: "row", ...row });
+        index += 1;
+      }
+      continue;
     }
     result.push(parsePrdLine(lines[index]));
     index += 1;
@@ -302,6 +337,7 @@ export const PRD_SLASH_FORMAT_IDS = [
   "quote",
   "code",
   "divider",
+  "table",
 ] as const;
 /** 「/」で呼べる、このルームで決めたことと自分の AI。 */
 export const PRD_SLASH_ROOM_IDS = [
@@ -350,7 +386,10 @@ export function filterPrdSlashItems<T extends PrdSlashItem>(
   );
 }
 
-const MARKERS: Record<Exclude<PrdSlashFormatId, "code" | "divider">, string> = {
+const MARKERS: Record<
+  Exclude<PrdSlashFormatId, "code" | "divider" | "table">,
+  string
+> = {
   "heading-1": "# ",
   "heading-2": "## ",
   "heading-3": "### ",
@@ -388,6 +427,14 @@ export function applyPrdSlashFormat(
       ],
       cursor: 4 + slash.from,
     };
+  if (id === "table") {
+    // 文のある行では、その次の行から置く（GFM の表は文の段落を区切れる）。
+    const insert = base.trim() ? `\n${PRD_TABLE_TEMPLATE}` : PRD_TABLE_TEMPLATE;
+    return {
+      changes: [removeSlash, { from: line.length, to: line.length, insert }],
+      cursor: base.length + insert.length - PRD_TABLE_TEMPLATE.length + 2,
+    };
+  }
   if (id === "divider") {
     const prefix = base.trim() ? "\n\n" : previousLine.trim() ? "\n" : "";
     const insert = `${prefix}---\n`;
@@ -425,6 +472,7 @@ export const PRD_SLASH_KEYWORDS: Record<PrdSlashItemId, readonly string[]> = {
   quote: ["quote", "inyou", "いんよう"],
   code: ["code", "ko-do", "こーど"],
   divider: ["divider", "hr", "rule", "kugiri", "くぎりせん", "せん"],
+  table: ["table", "teburu", "te-buru", "てーぶる", "hyou", "ひょう"],
   issue: ["issue", "problem", "kadai", "かだい"],
   question: ["question", "hmw", "toi", "とい"],
   idea: ["idea", "aidea", "あいであ", "あん"],

@@ -23,6 +23,7 @@ export function prdSlashMenuItemsFixture(): PrdSlashMenuItem[] {
     item("quote", "引用"),
     item("code", "コードブロック"),
     item("divider", "区切り線"),
+    item("table", "テーブル"),
     item(
       "issue",
       "決めた課題を入れる",
