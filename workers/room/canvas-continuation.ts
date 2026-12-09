@@ -8,6 +8,7 @@ import {
   NOTE_WIDTH,
 } from "../../contracts/board";
 import {
+  CONTINUATION_BACK_LINK_HEIGHT,
   type ContinuationCard,
   type ContinuationCardPhase,
   ContinuationCardSchema,
@@ -204,12 +205,22 @@ export function mayEnterContinuation(sql: SqlStorage, userId: string): boolean {
   );
 }
 
-/** 引き継いだ札・入れる人・期限を書く。2 回目以降は何もしない（false）。 */
+/**
+ * 引き継いだ札・入れる人・期限を書く。2 回目以降は何もしない（false）。
+ * 入れる人の写しにいない人がすでに在籍・予約していたら、続きのルームにしない（false）。
+ */
 export function writeContinuation(
   sql: SqlStorage,
   seed: ContinuationSeed,
 ): boolean {
   if (isContinuationRoom(sql)) return false;
+  const viewers = new Set(seed.viewers);
+  const present = sql
+    .exec<{ user_id: string }>(
+      "SELECT user_id FROM members UNION SELECT user_id FROM room_participation_reservations",
+    )
+    .toArray();
+  if (present.some((row) => !viewers.has(row.user_id))) return false;
   sql.exec(
     "INSERT INTO room_continuation(id,origin_room_id,origin_expires_at,cards_json) VALUES(1,?,?,?)",
     seed.originRoomId,
@@ -228,9 +239,23 @@ export function writeContinuation(
 export function continuationFootprints(
   sql: SqlStorage,
 ): { x: number; y: number; height: number }[] {
-  return (readContinuation(sql)?.cards ?? []).map((card) => ({
-    x: card.x,
-    y: card.y,
-    height: getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
-  }));
+  const cards = readContinuation(sql)?.cards ?? [];
+  const first = cards[0];
+  // 最初の札の上にある「成果の画面へ」の帯。
+  const backLink = first
+    ? [
+        {
+          x: first.x,
+          y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
+          height: CONTINUATION_BACK_LINK_HEIGHT,
+        },
+      ]
+    : [];
+  return backLink.concat(
+    cards.map((card) => ({
+      x: card.x,
+      y: card.y,
+      height: getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
+    })),
+  );
 }

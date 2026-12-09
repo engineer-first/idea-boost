@@ -152,7 +152,9 @@ export async function handleContinueOnCanvas(
       );
       return attached ? join(attached.inviteCode) : respond(PREPARING);
     }
-    if (claim.kind === "stale") {
+    // 受付の作成要求が閉じた・期限切れなら、同じ要求では作れないので取り直す。
+    const renew = status.kind === "closed" || status.acceptance === "expired";
+    if (claim.kind === "stale" || renew) {
       const requestId = await origin.takeOverContinuation(
         session.sub,
         claim.requestId,

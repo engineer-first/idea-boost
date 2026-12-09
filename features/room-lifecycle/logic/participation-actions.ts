@@ -107,7 +107,8 @@ export async function continueOnCanvas(
   const failed: ParticipationActionResult = {
     kind: "rejected",
     reason: "unavailable",
-    error: "キャンバスを開けませんでした。もう一度お試しください。",
+    // 画面では reason を見て言語に合う案内に置き換える。
+    error: "continue_on_canvas_unavailable",
   };
   if (!isUuid(originRoomId)) return failed;
   try {

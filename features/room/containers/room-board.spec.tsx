@@ -1,4 +1,6 @@
 // RoomBoard（コンテナ）の統合テスト。
+import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
@@ -323,6 +325,7 @@ function connectWithSnapshot(
     boardFeatures?: BoardFeatures;
     skippedSteps?: SkippedSteps;
     roomName?: string | null;
+    continuation?: RoomContinuation;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -346,6 +349,7 @@ function connectWithSnapshot(
       phase: options?.phase ?? buildPhaseStep(1),
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
+      ...(options?.continuation ? { continuation: options.continuation } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
         : {}),
@@ -1380,6 +1384,26 @@ describe("サーバーメッセージ → 画面反映", () => {
   it("snapshot の付箋がボードに描画される", () => {
     connectWithSnapshot([protocolNote()]);
     expect(screen.getByDisplayValue("最初の付箋")).toBeInTheDocument();
+  });
+
+  it("成果から続けたルームの snapshot で、決定の札と戻る道を出し、招待を出さない", () => {
+    const continuation = buildRoomContinuation();
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    const cards = screen.getByRole("group", { name: "成果から引き継いだ決定" });
+    expect(within(cards).getAllByText(/決定/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
+      "href",
+      `/completed-rooms/${continuation.originRoomId}`,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "ルームメニューを開く" }),
+    );
+    expect(screen.getByText("タイマー通知音")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "招待" })).toBeNull();
   });
 
   it("snapshotの2軸マップを描画し、広さ変更をRoomDOへ送る", () => {

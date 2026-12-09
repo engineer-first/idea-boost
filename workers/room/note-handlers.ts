@@ -125,28 +125,32 @@ function isFrozenSharedNoteAtPersonalStep(
 }
 
 // フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
+/** 置き場所を探すときは、成果から続けたルームの札と戻る道も避ける（枚数には数えない）。 */
+function withContinuation(
+  sql: SqlStorage,
+  footprints: { x: number; y: number; height: number }[],
+): { x: number; y: number; height: number }[] {
+  return footprints.concat(continuationFootprints(sql));
+}
+
 export function listFreeBoardFootprints(
   sql: SqlStorage,
   phase: number,
 ): { x: number; y: number; height: number }[] {
-  return (
-    sql
-      .exec<{ x: number; y: number; content: string; font_size: number }>(
-        `SELECT n.x, n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
+  return sql
+    .exec<{ x: number; y: number; content: string; font_size: number }>(
+      `SELECT n.x, n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
          FROM notes n LEFT JOIN note_appearances a ON a.note_id = n.id
         WHERE n.phase = ?1 AND n.visibility = 'shared'`,
-        phase,
-        NOTE_DEFAULT_FONT_SIZE,
-      )
-      .toArray()
-      .map((row) => ({
-        x: Number(row.x),
-        y: Number(row.y),
-        height: getNoteHeight(String(row.content), Number(row.font_size)),
-      }))
-      // 成果から続けたルームでは、引き継いだ札の上にも重ねない。
-      .concat(continuationFootprints(sql))
-  );
+      phase,
+      NOTE_DEFAULT_FONT_SIZE,
+    )
+    .toArray()
+    .map((row) => ({
+      x: Number(row.x),
+      y: Number(row.y),
+      height: getNoteHeight(String(row.content), Number(row.font_size)),
+    }));
 }
 
 async function contentDigest(content: string): Promise<string> {
@@ -208,15 +212,19 @@ export const noteHandlers: MessageHandlers<
     // 書いた人の見えている所が届けば、その中の空いた所へ散らして置く。
     const position = free
       ? message.placementArea
-        ? placeFreeBoardNoteInArea(footprints, message.placementArea, {
-            random: Math.random,
-            strokes: listBoardStrokeBounds(ctx.sql),
-            height: getNoteHeight(
-              message.content ?? "",
-              NOTE_DEFAULT_FONT_SIZE,
-            ),
-          })
-        : placeFreeBoardNote(footprints)
+        ? placeFreeBoardNoteInArea(
+            withContinuation(ctx.sql, footprints),
+            message.placementArea,
+            {
+              random: Math.random,
+              strokes: listBoardStrokeBounds(ctx.sql),
+              height: getNoteHeight(
+                message.content ?? "",
+                NOTE_DEFAULT_FONT_SIZE,
+              ),
+            },
+          )
+        : placeFreeBoardNote(withContinuation(ctx.sql, footprints))
       : {
           x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
           y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
@@ -272,7 +280,10 @@ export const noteHandlers: MessageHandlers<
       return;
     }
     const now = new Date().toISOString();
-    const position = placeFreeBoardNoteNear(source, footprints);
+    const position = placeFreeBoardNoteNear(
+      source,
+      withContinuation(ctx.sql, footprints),
+    );
     const note: NoteRow = {
       id: crypto.randomUUID(),
       author_id: ctx.userId,

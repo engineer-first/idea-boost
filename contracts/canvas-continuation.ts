@@ -38,3 +38,5 @@ export type ContinueOnCanvasRequest = z.infer<
 export const CONTINUATION_PREPARING_REASON = "continuation_preparing";
 // 続きのルームの名前。元のルーム名に付け、ルーム名の上限に収める。
 export const CONTINUATION_NAME_SUFFIX = "の続き";
+/** 「成果の画面へ」の戻る道の帯の高さ。最初の札の真上に置き、付箋の置き場所からも外す。 */
+export const CONTINUATION_BACK_LINK_HEIGHT = 44;

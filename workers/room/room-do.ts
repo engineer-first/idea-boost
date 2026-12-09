@@ -934,7 +934,9 @@ export class RoomDO extends DurableObject {
       Number(reservation.expires_at) <= Date.now() ||
       !this.isJoinable() ||
       // 予約の後に締め切られたら、まだ在籍していない人は確定させない。
-      (isEntryLocked(this.sql) && !isMember(this.sql, userId))
+      (isEntryLocked(this.sql) && !isMember(this.sql, userId)) ||
+      // 予約の後に元の成果を見返せなくなった人も確定させない（ADR 0044）。
+      (!mayEnterContinuation(this.sql, userId) && !isMember(this.sql, userId))
     )
       return "unavailable";
     const result = this.ctx.storage.transactionSync(() => {
@@ -1199,9 +1201,15 @@ export class RoomDO extends DurableObject {
   // 完了ルームは期限切れと同じ経路で消す（削除の記録は cause=requested）。冪等。
   async purgeRoomData(requestedBy: string): Promise<void> {
     const now = Date.now();
-    // 消す前に、閉じる続きのルームと元の ID を控える（ADR 0044）。
+    // 成果から続けたルームを先に閉じる（ADR 0044）。閉じられなければ何も消さずに失敗を返し、
+    // 運営がやり直せるようにする（消した後だと、続きのルームの ID が残らない）。
     const continuation = continuationRoomOf(this.sql);
     const originRoomId = readCompletion(this.sql)?.room_id;
+    if (continuation && originRoomId)
+      await namedDurableObject(
+        this.env.ROOM_DO,
+        continuation,
+      ).closeContinuation(originRoomId);
     this.ctx.storage.transactionSync(() => {
       markDeletionRequested(this.sql, now, requestedBy);
       this.sql.exec(
@@ -1217,19 +1225,6 @@ export class RoomDO extends DurableObject {
     await this.ctx.storage.sync();
     await this.flushSharedOutcome();
     await syncRoomAlarm(this.ctx.storage, this.sql);
-    // 成果から続けたルームも、元の成果と一緒に閉じる（ADR 0044）。
-    // 届かなかったときは、続きのルームに入るときの確認（fetch）で閉じる。
-    if (continuation && originRoomId)
-      for (let attempt = 0; attempt < 3; attempt++)
-        try {
-          await namedDurableObject(
-            this.env.ROOM_DO,
-            continuation,
-          ).closeContinuation(originRoomId);
-          break;
-        } catch {
-          // 次の試行へ。
-        }
   }
 
   /**
@@ -1799,6 +1794,11 @@ export class RoomDO extends DurableObject {
         return new Response("not found", { status: 404 });
       }
       if (access === "forbidden")
+        return new Response("forbidden", { status: 403 });
+      // 問い合わせの間に抜けた・閉じた場合は受け入れない。
+      if (isRoomClosed(this.sql))
+        return new Response("not found", { status: 404 });
+      if (!isMember(this.sql, userId))
         return new Response("forbidden", { status: 403 });
     }
 

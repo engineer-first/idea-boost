@@ -87,7 +87,10 @@ export function ContinueOnCanvas({
         if (result.kind === "confirmation") setSwitching(result.confirmation);
         else if (result.kind === "pending") setSwitching(result);
         else if (result.failure) setSwitching(result);
-        else setMessage(result.error);
+        else
+          setMessage(
+            result.reason === "unavailable" ? t("entryFailed") : result.error,
+          );
       } catch {
         setMessage(t("entryFailed"));
       } finally {
@@ -113,7 +116,7 @@ export function ContinueOnCanvas({
             // 仕上げられなかったら移らず、移動の画面の「もう一度」で同じ操作をやり直す。
             const finished = await request();
             if (finished.kind !== "ready")
-              throw new Error("続きのルームを用意できませんでした。");
+              throw new Error("continuation room is not ready");
           }}
         />
       ) : null}

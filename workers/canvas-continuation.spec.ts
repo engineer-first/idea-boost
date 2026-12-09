@@ -363,4 +363,97 @@ describe("成果からキャンバスで続ける", () => {
         ).toEqual([]);
     });
   });
+  it("見返す権利を外された人は、続きのルームへ接続できない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE completed_room SET viewers_json=? WHERE id=1",
+        JSON.stringify([guest.sub]),
+      );
+    });
+    const response = await worker.fetch(
+      new Request(`https://api.test/api/rooms/${roomId}/ws`, {
+        headers: { Cookie: await sessionCookieFor(host), Upgrade: "websocket" },
+      }),
+      env,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("退会した人は、続きのルームの入れる人の写しから消え、入れなくなる", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, async (instance, state) => {
+      await instance.forgetAccount(guest.sub);
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT 1 FROM room_continuation_viewers WHERE user_id=?",
+            guest.sub,
+          )
+          .toArray(),
+      ).toEqual([]);
+      expect(instance.canAcceptParticipation(guest.sub)).toBe("room-locked");
+    });
+  });
+
+  it("入れる人の写しにいない人がすでに在籍・予約していたら、続きのルームにしない", async () => {
+    const origin = await complete();
+    const seed = {
+      originRoomId: origin.roomId,
+      originExpiresAt: Date.now() + 60_000,
+      name: "の続き",
+      cards: [],
+      viewers: [host.sub],
+    };
+    const member = await createRoomAs(host);
+    await joinRoomAs(outsider, member.inviteCode);
+    await runInRoomDO(member.roomId, async (instance) => {
+      expect(await instance.setupContinuation(seed)).toBe(false);
+      expect(instance.isContinuation()).toBe(false);
+    });
+    const reserved = await createRoomAs(host);
+    await runInRoomDO(reserved.roomId, async (instance) => {
+      expect(
+        instance.reserveParticipation(outsider.sub, crypto.randomUUID(), 1),
+      ).toBe("ok");
+      expect(await instance.setupContinuation(seed)).toBe(false);
+    });
+  });
+
+  it("予約の後に入れる人から外れたら、参加を確定させない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const operationId = crypto.randomUUID();
+    await runInRoomDO(roomId, async (instance, state) => {
+      expect(instance.reserveParticipation(guest.sub, operationId, 1)).toBe(
+        "ok",
+      );
+      state.storage.sql.exec(
+        "DELETE FROM room_continuation_viewers WHERE user_id=?",
+        guest.sub,
+      );
+      expect(
+        await instance.commitParticipation(guest.sub, "Guest", operationId, 1),
+      ).toBe("unavailable");
+    });
+  });
+  it("自分の作成要求が閉じていたら、受付を取り直して作り直す", async () => {
+    const origin = await complete();
+    const first = await readyRoomId(await continueAs(host, origin.roomId));
+    // 結ぶ前に失敗し、作ったルームも閉じた場合を再現する。
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE outcome_continuation SET room_id=NULL, invite_code=NULL",
+      );
+    });
+    await env.DB.prepare(
+      "UPDATE room_creation_control SET status='closed' WHERE room_id=?",
+    )
+      .bind(first)
+      .run();
+    const second = await readyRoomId(await continueAs(host, origin.roomId));
+    expect(second).not.toBe(first);
+  });
 });

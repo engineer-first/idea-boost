@@ -69,7 +69,7 @@ it("入れないときは、その場に理由を出す（トーストを出さ�
   mocks.continueOnCanvas.mockResolvedValueOnce({
     kind: "rejected",
     reason: "unavailable",
-    error: "キャンバスを開けませんでした。もう一度お試しください。",
+    error: "unavailable",
   });
   render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
   await userEvent.click(
