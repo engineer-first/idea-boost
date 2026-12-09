@@ -168,3 +168,20 @@ test("並べ替えられる流れでも、動かせない行（決定）を持�
     expect(await active.getAttribute("data-flow-gap")).toBe("1:4");
   });
 });
+
+test("並べ替えた後の流れでも、決定の行を持つと線はその行の前（元の所）にしか出ない", async () => {
+  // フェーズ1は [1-1, 1-2, 1-4, 1-3, 1-5]。決定（1-5）の元の所は、1-3 と 1-5 の間。
+  await open("room-lobbyflowguide--arranged-steps");
+  await drag('[data-flow-step="1-5"]', '[data-flow-step="1-5"]', async () => {
+    const active = page.locator("[data-flow-gap][data-active]");
+    await expect.poll(() => active.count()).toBe(1);
+    // 線は 1-3 の行の下、1-5 の行の上に出る。
+    const line = await active.boundingBox();
+    const above = await page.locator('li[data-flow-step="1-3"]').boundingBox();
+    const below = await page.locator('li[data-flow-step="1-5"]').boundingBox();
+    expect(line && above && below).toBeTruthy();
+    if (!line || !above || !below) return;
+    expect(line.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+    expect(line.y + line.height).toBeLessThanOrEqual(below.y + 1);
+  });
+});

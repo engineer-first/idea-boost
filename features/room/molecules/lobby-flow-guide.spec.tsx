@@ -785,11 +785,15 @@ it("狭い幅で行をマウスで押してフォーカスが入っても、押�
 function Arrangeable({
   onArrange,
   onSkipToggle,
+  remote,
 }: {
   onArrange?: (steps: FlowSteps) => void;
   onSkipToggle?: (key: SkippableStepKey) => void;
+  // ほかの人がルームの並びを変えたことを、テストから起こす。
+  remote?: { set?: (update: (current: FlowSteps) => FlowSteps) => void };
 }) {
   const [steps, setSteps] = useState<FlowSteps>(defaultFlowSteps([], 1));
+  if (remote) remote.set = setSteps;
   const skipped = defaultFlowSteps([], 1)
     .map((step) => step.id)
     .filter(
@@ -893,6 +897,45 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     await user.click(screen.getByRole("button", { name: "元に戻す" }));
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
     expect(onArrange).toHaveBeenCalledTimes(3);
+  });
+
+  it("並べ替えた後に外した後、ほかの人が並びを変えていたら、「元に戻す」は外した行だけを戻す", async () => {
+    const user = userEvent.setup();
+    const remote: {
+      set?: (update: (current: FlowSteps) => FlowSteps) => void;
+    } = {};
+    render(<Arrangeable remote={remote} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await user.click(screen.getByRole("button", { name: "1-4 投票を外す" }));
+    act(() =>
+      remote.set?.((current) => current.filter((step) => step.id !== "3-4")),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    // 外した行はプリセットの所へ戻り、ほかの人が外した 3-4 は外れたまま。
+    expect(phaseRows(1)).toContain("1-4");
+    expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-5"]);
+  });
+
+  it("動かした行がほかの人に外されていたら、後でその行が戻ってもフォーカスを奪わない", async () => {
+    const user = userEvent.setup();
+    const remote: {
+      set?: (update: (current: FlowSteps) => FlowSteps) => void;
+    } = {};
+    render(<Arrangeable remote={remote} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    let arranged: FlowSteps = [];
+    act(() =>
+      remote.set?.((current) => {
+        arranged = current;
+        return current.filter((step) => step.id !== "1-3");
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    row("2-3").focus();
+    act(() => remote.set?.(() => arranged));
+    expect(row("2-3")).toHaveFocus();
   });
 
   it("並べ替えていない間の外す・元に戻すは、今までどおりそのステップだけを切り替える", async () => {

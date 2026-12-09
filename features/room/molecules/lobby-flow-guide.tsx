@@ -584,7 +584,13 @@ export function LobbyFlowGuide({
   // 直前に外した・足した・動かしたステップ。「元に戻す」で変える前へ戻す。
   // 並べ替えられるときは、変える前の並び（before）へ戻し、動かした順も戻す。
   const [lastChange, setLastChange] = useState<
-    | { key: SkippableStepKey; action: "removed" | "added"; before?: FlowSteps }
+    | {
+        key: SkippableStepKey;
+        action: "removed" | "added";
+        // 並べ替えた並びで外した・足したときの、前と後の並び。
+        before?: FlowSteps;
+        after?: FlowSteps;
+      }
     | {
         key: string;
         action: "moved";
@@ -633,18 +639,20 @@ export function LobbyFlowGuide({
   }, [pendingFocus, listedNow]);
   // 足し外し。並べ替えた並びでは並びとして送り、順を崩さない（外したステップとして送ると、
   // RoomDO は並べ替えをやめてプリセットの順に戻す）。プリセットの順のうちは今までどおり。
-  const toggleStep = (key: SkippableStepKey) => {
+  // 並びとして送ったときは、送った並びを返す。
+  const toggleStep = (key: SkippableStepKey): FlowSteps | undefined => {
     if (!arranged || !onArrange) {
       onSkipToggle?.(key);
-      return;
+      return undefined;
     }
-    if (!skipped.includes(key)) {
-      onArrange(removeStepFrom(arranged, key));
-      return;
-    }
-    const gap = insertionGapOf(key, skipped);
-    if (gap)
-      onArrange(insertStepAfter(arranged, key, `${gap.phase}-${gap.after}`));
+    const gap = skipped.includes(key) ? insertionGapOf(key, skipped) : null;
+    const next = !skipped.includes(key)
+      ? removeStepFrom(arranged, key)
+      : gap
+        ? insertStepAfter(arranged, key, `${gap.phase}-${gap.after}`)
+        : undefined;
+    if (next) onArrange(next);
+    return next;
   };
   // 動かした行は、並びが変わって描き直された後もフォーカスを持ったままにする
   // （ブラウザは、動かした要素のフォーカスを外す）。
@@ -655,9 +663,8 @@ export function LobbyFlowGuide({
     const row = listRef.current?.querySelector<HTMLElement>(
       `[data-flow-step="${movedFocus}"]`,
     );
-    if (!row) return;
-    // 一度移したら手放す。後でほかの人が並べ替えても、別の所にいるフォーカスを奪わない。
-    if (document.activeElement !== row) row.focus();
+    // 一度移したら手放す。行がもうなければ（ほかの人が外した）そのまま手放す。後でほかの人が並べ替えても、別の所にいるフォーカスを奪わない。
+    if (row && document.activeElement !== row) row.focus();
     setMovedFocus(null);
   }, [movedFocus, order]);
   const moveStep = (
@@ -684,22 +691,24 @@ export function LobbyFlowGuide({
     if (!onSkipToggle || skipDisabled || !isRemovableStep(key, skipped)) return;
     const step = key as SkippableStepKey;
     setMovedFocus(null);
-    toggleStep(step);
+    const after = toggleStep(step);
     setLastChange({
       key: step,
       action: "removed",
-      before: arranged ? currentSteps : undefined,
+      before: after && currentSteps,
+      after,
     });
     setPendingFocus({ key: step, shown: false, to: "undo" });
   };
   const addStep = (key: SkippableStepKey) => {
     if (!onSkipToggle || skipDisabled || !skipped.includes(key)) return;
     setMovedFocus(null);
-    toggleStep(key);
+    const after = toggleStep(key);
     setLastChange({
       key,
       action: "added",
-      before: arranged ? currentSteps : undefined,
+      before: after && currentSteps,
+      after,
     });
     setPendingFocus({ key, shown: true, to: "row" });
   };
@@ -716,7 +725,9 @@ export function LobbyFlowGuide({
     const isSkipped = skipped.includes(lastChange.key);
     // ほかの人がもう戻していたら、渡し直さない（渡すと逆の変更になる）。
     if (lastChange.action === "removed" ? isSkipped : !isSkipped) {
-      if (lastChange.before && onArrange) onArrange(lastChange.before);
+      // 外した・足した後にほかの人が並びを変えていたら、並び全体は戻さず、その行だけを戻す。
+      const same = lastChange.after?.map((item) => item.id).join(",") === order;
+      if (same && lastChange.before && onArrange) onArrange(lastChange.before);
       else toggleStep(lastChange.key);
     }
     // 「元に戻す」は消えるので、戻した行か、外した行が入る行の間の＋へ移す。
@@ -1205,23 +1216,30 @@ export function LobbyFlowGuide({
                                           type: "step",
                                           key: step.number,
                                         },
-                                        targets:
-                                          reorderable &&
-                                          canMoveStep(currentSteps, step.number)
+                                        // 並べ替えられるときの行の間は、今の並びの手前の行で名付ける。
+                                        // 動かせない行は、その行の前（元の所）だけにする。
+                                        targets: reorderable
+                                          ? canMoveStep(
+                                              currentSteps,
+                                              step.number,
+                                            )
                                             ? stepMoveTargets(
                                                 currentSteps,
                                                 step.number,
                                               ).flatMap(
                                                 (id) => rowGapIds.get(id) ?? [],
                                               )
-                                            : flowDropTargets(
-                                                {
-                                                  type: "step",
-                                                  key: step.number,
-                                                },
-                                                skipped,
-                                                startPhase,
-                                              ).map(gapIdOf),
+                                            : [
+                                                rowGapIds.get(step.number),
+                                              ].flatMap((id) => id ?? [])
+                                          : flowDropTargets(
+                                              {
+                                                type: "step",
+                                                key: step.number,
+                                              },
+                                              skipped,
+                                              startPhase,
+                                            ).map(gapIdOf),
                                         removable,
                                       });
                                     }
