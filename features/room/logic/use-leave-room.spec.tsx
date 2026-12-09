@@ -8,9 +8,6 @@ vi.mock("./actions", () => ({
 }));
 
 const notifyMocks = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/notify", () => ({
-  notify: { error: notifyMocks.error },
-}));
 // 退出できたことはホームへ移ることで分かるので、成功の通知は出さない。
 const toast = vi.hoisted(() =>
   Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -42,7 +39,9 @@ describe("useLeaveRoom", () => {
 
   it("leave() は isLeaving を立て、ref は setState を待たず同期で立つ", async () => {
     LEAVE_ROOM.mockImplementation(() => new Promise(() => {}));
-    const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+    const { result } = renderHook(() =>
+      useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+    );
 
     act(() => {
       result.current.leave();
@@ -58,7 +57,9 @@ describe("useLeaveRoom", () => {
   it("成功（NEXT_REDIRECT）では前回のルームを忘れ、通知は出さない", async () => {
     rememberLastRoom("me", ROOM_ID);
     LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
-    const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+    const { result } = renderHook(() =>
+      useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+    );
 
     act(() => result.current.leave());
 
@@ -73,7 +74,9 @@ describe("useLeaveRoom", () => {
     LEAVE_ROOM.mockRejectedValueOnce(
       new Error("ルーム退出 API が失敗しました: 503"),
     );
-    const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+    const { result } = renderHook(() =>
+      useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+    );
 
     act(() => result.current.leave());
 
@@ -88,7 +91,9 @@ describe("useLeaveRoom", () => {
 
   it("処理中の再呼び出しは無視する（多重送信ガード）", async () => {
     LEAVE_ROOM.mockImplementation(() => new Promise(() => {}));
-    const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+    const { result } = renderHook(() =>
+      useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+    );
 
     act(() => result.current.leave());
     act(() => result.current.leave());
@@ -101,7 +106,9 @@ it("完了後のホストは本人退出を送り、解散通知を出さない"
   LEAVE_ROOM.mockReset();
   toast.mockReset();
   LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
-  const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+  const { result } = renderHook(() =>
+    useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+  );
   act(() => result.current.leave());
   await waitFor(() => expect(LEAVE_ROOM).toHaveBeenCalledTimes(1));
   const formData = LEAVE_ROOM.mock.calls[0]?.[0];
@@ -115,12 +122,16 @@ it("完了後のホストは本人退出を送り、解散通知を出さない"
 it("ホストの解散と参加者の退出は明示的な意図と現在改訂を送る", () => {
   LEAVE_ROOM.mockReset();
   LEAVE_ROOM.mockImplementation(() => new Promise(() => {}));
-  const host = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+  const host = renderHook(() =>
+    useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+  );
   act(() => host.result.current.leave());
   const hostForm = LEAVE_ROOM.mock.calls[0]?.[0] as FormData;
   expect(hostForm.get("intent")).toBe("self");
   expect(hostForm.get("expectedHostRevision")).toBeNull();
-  const member = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+  const member = renderHook(() =>
+    useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+  );
   act(() => member.result.current.leave());
   const memberForm = LEAVE_ROOM.mock.calls[1]?.[0] as FormData;
   expect(memberForm.get("intent")).toBe("self");
@@ -130,7 +141,9 @@ it("ホストの解散と参加者の退出は明示的な意図と現在改訂�
 it("本人退出では成果閲覧権を残す要求を送る", () => {
   LEAVE_ROOM.mockReset();
   LEAVE_ROOM.mockImplementation(() => new Promise(() => {}));
-  const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+  const { result } = renderHook(() =>
+    useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+  );
   act(() => result.current.leave());
   const form = LEAVE_ROOM.mock.calls[0]?.[0];
   expect(form).toBeInstanceOf(FormData);
@@ -143,7 +156,9 @@ it("退出成功時には候補を消す", async () => {
   const userId = "11111111-1111-4111-8111-111111111111";
   rememberLastRoom(userId, ROOM_ID);
   LEAVE_ROOM.mockRejectedValueOnce(nextRedirectError());
-  const { result } = renderHook(() => useLeaveRoom({ roomId: ROOM_ID }));
+  const { result } = renderHook(() =>
+    useLeaveRoom({ roomId: ROOM_ID, onFailure: notifyMocks.error }),
+  );
   act(() => result.current.leave());
   await waitFor(() => expect(readLastRoom(userId)).toBeNull());
 });

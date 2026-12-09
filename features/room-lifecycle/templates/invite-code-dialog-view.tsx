@@ -61,7 +61,10 @@ export function InviteCodeDialogView({
           </AlertDialogDescription>
         )}
         {message && (
-          <p role="alert" className="text-base leading-relaxed">
+          <p
+            role="alert"
+            className="text-base text-danger-text leading-relaxed"
+          >
             {message}
           </p>
         )}

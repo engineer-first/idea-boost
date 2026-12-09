@@ -18,6 +18,8 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   send: (message: ClientMessage) => boolean;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 // 盤面の付箋の形（付箋型・ふきだし型）。開始待ちの間、中の参加者なら誰でも変えられ、結果は全員へ届く（ADR 0025）。
@@ -26,6 +28,7 @@ export function useNoteStyle({
   connected,
   blocked,
   send,
+  onFailure,
 }: Options): NoteStyleControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -35,6 +38,7 @@ export function useNoteStyle({
     connected,
     blocked,
     send,
+    onFailure,
     toMessage: (next, operationId) => ({
       type: "room:note-style",
       noteStyle: next,

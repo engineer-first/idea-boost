@@ -20,7 +20,6 @@ import {
   bindRoomEntryContinuation,
   RoomAdmissionContext,
 } from "@/features/auth";
-import { notify } from "@/lib/notify";
 import {
   getRoomEntryTabId,
   rememberPendingRoomEntry,
@@ -79,7 +78,6 @@ export function RoomLobby({
   const router = useRouter();
   const notifications = useTranslations("app.notifications");
   const locale = useLocale();
-  const recheckingRoomEntryMessage = notifications("recheckingRoomEntry");
   const inheritedAdmission = useContext(RoomAdmissionContext);
   const admission = entryAdmission ?? inheritedAdmission;
   const boardEntryRequest = useRef<{
@@ -106,6 +104,7 @@ export function RoomLobby({
 
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
     roomId,
+    onFailure: setLobbyFailure,
   });
   // onMessage にはホイスティングされる関数宣言（下記）を渡す。
   const { connectionStatus, send } = useRoomConnection({
@@ -130,42 +129,49 @@ export function RoomLobby({
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const ideaMapSettings = useIdeaMapSettings({
     ideaMapSettings: roomState.ideaMapSettings,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const skippedSteps = useSkippedSteps({
     skippedSteps: roomState.skippedSteps,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const boardMode = useBoardMode({
     boardMode: roomState.boardMode,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const startPhase = useStartPhase({
     startPhase: roomState.startPhase,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const noteStyle = useNoteStyle({
     noteStyle: roomState.noteStyle,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const changeBoardMode = boardMode.change;
   const chooseFreeBoard = useCallback(
@@ -282,13 +288,11 @@ export function RoomLobby({
               `${href}${href.includes("?") ? "&" : "?"}entry=${encodeURIComponent(token)}`,
             );
           } else {
-            notify.error(recheckingRoomEntryMessage);
             router.replace(href);
           }
         })
         .catch(() => {
           if (active) {
-            notify.error(recheckingRoomEntryMessage);
             router.replace(href);
           }
         });
@@ -296,14 +300,7 @@ export function RoomLobby({
     return () => {
       active = false;
     };
-  }, [
-    roomState.phase,
-    roomId,
-    boardHref,
-    admission,
-    router,
-    recheckingRoomEntryMessage,
-  ]);
+  }, [roomState.phase, roomId, boardHref, admission, router]);
 
   function handleServerMessage(message: ServerMessage) {
     if (avatarChange.applyMessage(message)) return;

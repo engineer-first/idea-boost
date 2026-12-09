@@ -36,7 +36,6 @@ import {
   useRoomNotes,
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
-import { notify } from "@/lib/notify";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -177,8 +176,12 @@ export function RoomBoard({
 
     router.replace(`/completed-rooms/${encodeURIComponent(roomId)}`);
   }, [roomId, roomState.outcomePublished, router]);
+  // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
+  const [boardFailure, setBoardFailure] = useState<string | null>(null);
+  const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
     roomId,
+    onFailure: setBoardFailure,
   });
   // onMessage にはホイスティングされる関数宣言（下記）を渡す。
   // useRoomConnection は常に最新のハンドラへ配送するため、
@@ -217,6 +220,7 @@ export function RoomBoard({
     connected: connectionStatus === "open",
     blocked: isLeaving || roomState.phase.kind !== "free",
     send,
+    onFailure: setBoardFailure,
   });
   const entryLock = useRoomEntryLock({
     connected: connectionStatus === "open",
@@ -241,10 +245,10 @@ export function RoomBoard({
   });
   const drafts = useNoteAutosave({ roomId, userId: currentUserId, send });
   const sharingGenerationRef = useRef(0);
+  // 追加できたか分からないときは同期し直し、届いた盤面で結果を見せる。
   const handleUnknownNoteCreation = useCallback((): void => {
-    notify.error(notifications("noteCreationUncertain"));
     resynchronize();
-  }, [notifications, resynchronize]);
+  }, [resynchronize]);
   const notes = useRoomNotes({
     send,
     connected: connectionStatus === "open",
@@ -258,7 +262,7 @@ export function RoomBoard({
   });
   useEffect(() => {
     if (notes.noteCreationFailure)
-      notify.error(
+      setBoardFailure(
         locale === "en"
           ? notifications("noteCreationFailed")
           : notes.noteCreationFailure.message,
@@ -325,19 +329,20 @@ export function RoomBoard({
   });
   useEffect(() => {
     if (autoGrouping.failure)
-      notify.error(
+      setBoardFailure(
         locale === "en"
           ? notifications("autoGroupingFailed")
           : autoGrouping.failure.message,
       );
   }, [autoGrouping.failure, locale, notifications]);
   useEffect(() => {
-    if (notes.moveFeedback) notify.error(notes.moveFeedback.message);
+    if (notes.moveFeedback) setBoardFailure(notes.moveFeedback.message);
   }, [notes.moveFeedback]);
   const candidates = useCandidateOperations({
     notes: notes.notes,
     connected: connectionStatus === "open",
     send,
+    onFailure: setBoardFailure,
   });
   const help = useBoardHelp(roomState.phase);
   const cursorPresence = useCursorPresence({
@@ -491,8 +496,6 @@ export function RoomBoard({
     setIsFollowingPresenterView(shouldFollowPresenterView);
   }, [phaseKey, shouldFollowPresenterView]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
-  const [boardFailure, setBoardFailure] = useState<string | null>(null);
-  const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
   const failureNotice = useMemo(
     () =>
       boardFailure
@@ -592,7 +595,7 @@ export function RoomBoard({
       const content = grow?.content ?? "";
       pendingGrowsRef.current.delete(message.operationId);
       grow?.onSettled?.(null);
-      notify.error(
+      setBoardFailure(
         branchMessages("growFailed", {
           content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
         }),

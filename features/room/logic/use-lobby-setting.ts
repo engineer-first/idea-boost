@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
-import { notify } from "@/lib/notify";
 
 const REPLY_TIMEOUT_MS = 5000;
 
@@ -21,6 +20,8 @@ type Options<T> = {
   // 自分の変更の通知なら、その operationId。
   changedOperationId: (message: ServerMessage) => string | null;
   failedMessage: string;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 export type LobbySettingControls<T> = {
@@ -42,7 +43,10 @@ export function useLobbySetting<T>({
   isSupported,
   changedOperationId,
   failedMessage,
+  onFailure,
 }: Options<T>): LobbySettingControls<T> {
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
   const [supported, setSupported] = useState(false);
   const [pending, setPending] = useState<{
     operationId: string;
@@ -60,7 +64,7 @@ export function useLobbySetting<T>({
       setPending((current) =>
         current?.operationId === operationId ? null : current,
       );
-      if (failed) notify.error(failedMessage);
+      if (failed) onFailureRef.current(failedMessage);
     },
     [failedMessage],
   );
@@ -76,7 +80,7 @@ export function useLobbySetting<T>({
     for (const timeout of timeouts.current.values()) clearTimeout(timeout);
     timeouts.current.clear();
     setPending(null);
-    notify.error(failedMessage);
+    onFailureRef.current(failedMessage);
   }, [connected, failedMessage]);
   return {
     value: pending ? pending.value : value,
@@ -85,7 +89,7 @@ export function useLobbySetting<T>({
       if (disabled) return;
       const operationId = crypto.randomUUID();
       if (!send(toMessage(next, operationId))) {
-        notify.error(failedMessage);
+        onFailureRef.current(failedMessage);
         return;
       }
       timeouts.current.set(

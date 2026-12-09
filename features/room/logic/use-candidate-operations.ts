@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import type { Note } from "@/features/notes";
-import { notify } from "@/lib/notify";
 
 export type CandidateOperations = {
   notes: Note[];
@@ -23,15 +22,19 @@ export function useCandidateOperations({
   notes,
   connected,
   send,
+  onFailure,
 }: {
   notes: Note[];
   connected: boolean;
   send: (message: ClientMessage) => void;
+  onFailure: (message: string) => void;
 }): CandidateOperations {
   const t = useTranslations("app.notifications") as (
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
   const [pending, setPending] = useState<PendingCandidate[]>([]);
   const pendingRef = useRef<PendingCandidate[]>([]);
   const notesRef = useRef(notes);
@@ -47,7 +50,7 @@ export function useCandidateOperations({
 
   useEffect(() => {
     if (connected) return;
-    if (pendingRef.current.length) notify.error(t("connectionLost"));
+    if (pendingRef.current.length) onFailureRef.current(t("connectionLost"));
     clear();
   }, [connected, clear, t]);
 
@@ -96,7 +99,7 @@ export function useCandidateOperations({
       );
       setPending(pendingRef.current);
       if (message.type === "error") {
-        notify.error(message.message);
+        onFailureRef.current(message.message);
         return true;
       }
       const latest = notesRef.current.find(

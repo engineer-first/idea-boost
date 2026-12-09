@@ -18,6 +18,8 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   send: (message: ClientMessage) => boolean;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 // 開始待ちで2軸マップの軸の名前と背景の型を変える。中の参加者なら誰でも変えられ、
@@ -28,6 +30,7 @@ export function useIdeaMapSettings({
   connected,
   blocked,
   send,
+  onFailure,
 }: Options): IdeaMapSettingsControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -37,6 +40,7 @@ export function useIdeaMapSettings({
     connected,
     blocked,
     send,
+    onFailure,
     toMessage: (settings, operationId) => ({
       type: "room:idea-map-settings",
       settings,

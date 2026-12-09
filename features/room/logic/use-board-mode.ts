@@ -18,6 +18,8 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   send: (message: ClientMessage) => boolean;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 // 開始待ちで進め方（流れに沿って／フリーボード）を選ぶ。中の参加者なら誰でも変えられ、
@@ -27,6 +29,7 @@ export function useBoardMode({
   connected,
   blocked,
   send,
+  onFailure,
 }: Options): BoardModeControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -36,6 +39,7 @@ export function useBoardMode({
     connected,
     blocked,
     send,
+    onFailure,
     toMessage: (next, operationId) => ({
       type: "room:board-mode",
       boardMode: next,

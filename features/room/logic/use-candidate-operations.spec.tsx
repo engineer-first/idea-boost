@@ -9,7 +9,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({
   toast: Object.assign(toast, { error: vi.fn(), dismiss: vi.fn() }),
 }));
-vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn() } }));
+const onFailure = vi.fn();
 
 function setup() {
   toast.mockClear();
@@ -18,9 +18,12 @@ function setup() {
   return {
     send,
     notes,
-    ...renderHook((props) => useCandidateOperations({ ...props, send }), {
-      initialProps: { notes, connected: true },
-    }),
+    ...renderHook(
+      (props) => useCandidateOperations({ ...props, send, onFailure }),
+      {
+        initialProps: { notes, connected: true },
+      },
+    ),
   };
 }
 
