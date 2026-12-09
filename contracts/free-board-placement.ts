@@ -77,7 +77,7 @@ const AREA_MARGIN = 16;
 // 付箋どうし・線との間に空けたい幅。重なりを数えるときに付箋を広げて見る。
 const PLACEMENT_GAP = 12;
 // 散らす置き場所を試す回数。
-const PLACEMENT_TRIES = 80;
+const PLACEMENT_TRIES = 120;
 // 線との重なりは、付箋との重なりより軽く数える（線の上に置くほうがまし）。
 const STROKE_WEIGHT = 0.3;
 
@@ -119,8 +119,15 @@ export function placeFreeBoardNoteInArea(
   }));
   let best: { x: number; y: number; score: number } | null = null;
   for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
-    const x = Math.round(minX + Math.max(0, spanX) * random());
-    const y = Math.round(minY + Math.max(0, spanY) * random());
+    // 前半は 2 つの乱数の平均で真ん中寄りに散らす（端や角に貼り付きにくい）。
+    // 真ん中が埋まっていれば、後半は見えている所の全体から空きを探す。
+    const centerBiased = attempt < PLACEMENT_TRIES / 2;
+    const x = Math.round(
+      minX + Math.max(0, spanX) * (centerBiased ? centered(random) : random()),
+    );
+    const y = Math.round(
+      minY + Math.max(0, spanY) * (centerBiased ? centered(random) : random()),
+    );
     const box = { x, y, width: NOTE_WIDTH, height: noteHeight };
     let score = 0;
     for (const note of notes) score += overlapArea(box, note);
@@ -135,6 +142,10 @@ export function placeFreeBoardNoteInArea(
     x: clampToCanvas(chosen.x, NOTE_WIDTH),
     y: clampToCanvas(chosen.y, noteHeight),
   };
+}
+
+function centered(random: () => number): number {
+  return (random() + random()) / 2;
 }
 
 function clampToCanvas(value: number, size: number): number {
