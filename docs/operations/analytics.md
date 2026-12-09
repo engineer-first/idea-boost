@@ -30,7 +30,37 @@
 | 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など                                                                                   | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする）                                                    |
 | ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目）                                                                                 | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文                                               |
 
+画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
+
 カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
+
+ルームの作り方と音声入力が使われているかを見るイベント：
+
+| イベント                 | いつ                                                       | 値                                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `room_create_submitted`  | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`                                                                                                                                                                 |
+| `voice_input_pressed`    | マイクのボタンを押した                                     | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す）                                                                                                                           |
+| `voice_input_started`    | マイクの許可が済み、聞き始めた                             | なし                                                                                                                                                                                                                  |
+| `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した         | なし                                                                                                                                                                                                                  |
+| `voice_input_failed`     | 聞けなかった（話さずに終わった・自分で止めたは数えない）   | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
+
+```sql
+-- 直近 7 日の音声入力：押した → 聞けた → 付箋になった、失敗の種類（運営チームの端末を除く）
+SELECT
+  countIf(event = 'voice_input_pressed' AND properties.action = 'start') AS pressed,
+  countIf(event = 'voice_input_started') AS started,
+  countIf(event = 'voice_input_note_added') AS notes,
+  countIf(event = 'voice_input_failed' AND properties.reason = 'denied') AS denied,
+  countIf(event = 'voice_input_failed' AND properties.reason != 'denied') AS failed
+FROM events
+WHERE event LIKE 'voice_input_%'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+```
 
 成果画面の「次の一歩」で、出して終わりにならずに続いたかを見るイベント：
 

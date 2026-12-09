@@ -113,7 +113,7 @@ function DataFlow() {
           <div className="rounded-lg border border-dashed border-line-strong p-3">
             <p className="font-bold">PostHog（米国）</p>
             <p className="text-muted-foreground">
-              匿名の画面の閲覧だけ。本文・名前・録画は送らない
+              匿名の画面の閲覧と操作の種類だけ。本文・声・名前・録画は送らない
             </p>
           </div>
           <div className="rounded-lg border border-dashed border-line-strong p-3">
@@ -521,12 +521,12 @@ export function SecurityView({
               閲覧した画面のパス、流入元（utm
               など）、参照元サイトのドメイン、ブラウザ・OS・画面サイズ・おおよその地域、成果画面で選んだ操作の種類（AI
               の行き先、保存した「次の一歩」の欄、ミニ実験で選んだ試し方、ストーリーボードを画像にしたこと、チェックインに戻ったこと、まとめマップを見たこと・枝を開いた段の種類・Markdown
-              でコピーしたこと）、フリーボードで使った枝の道具の種類（伸ばす・つなぐ・たたむなど）
+              でコピーしたこと）、フリーボードで使った枝の道具の種類（伸ばす・つなぐ・たたむなど）、ルームを作るときに選んだ流れの種類、音声入力のボタンを押したこと・聞き始めたこと・声で書いた文を付箋にしたこと・聞けなかった理由の種類
             </li>
             <li>
               <strong>送らないもの：</strong>
               名前・メールアドレス・アカウント
-              ID、付箋や意見の本文、招待コード・ルーム
+              ID、付箋や意見の本文、声、招待コード・ルーム
               ID、クリックした場所、画面の録画
             </li>
             <li>

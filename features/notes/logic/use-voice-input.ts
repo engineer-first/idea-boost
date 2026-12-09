@@ -26,6 +26,17 @@ export type VoiceInputStatus =
   | "listening";
 export type VoiceInputError = "denied" | "failed";
 
+/** 失敗を数える。理由は種類だけ（ブラウザが返す error の値は決まった英字の種類名）で、声も文字も送らない。 */
+function captureVoiceInputFailed(
+  reason: "denied" | "recognition" | "install" | "start",
+  code?: string,
+) {
+  void captureAnalyticsEvent(
+    "voice_input_failed",
+    code === undefined ? { reason } : { reason, code },
+  );
+}
+
 export function useVoiceInput({
   enabled,
   lang = DEFAULT_LANG,
@@ -131,11 +142,10 @@ export function useVoiceInput({
       recognition.onerror = (event) => {
         if (recognitionRef.current !== recognition) return;
         if (event.error === "aborted" || event.error === "no-speech") return;
-        setError(
-          event.error === "not-allowed" || event.error === "audio-capture"
-            ? "denied"
-            : "failed",
-        );
+        const denied =
+          event.error === "not-allowed" || event.error === "audio-capture";
+        setError(denied ? "denied" : "failed");
+        captureVoiceInputFailed(denied ? "denied" : "recognition", event.error);
       };
       recognition.onend = () => {
         if (recognitionRef.current !== recognition) return;
@@ -158,6 +168,7 @@ export function useVoiceInput({
         recognitionRef.current = null;
         setStatus("idle");
         setError("failed");
+        captureVoiceInputFailed("start");
       }
     },
     [clearTimer, lang],
@@ -167,6 +178,7 @@ export function useVoiceInput({
     const current = recognitionRef.current;
     if (current) {
       current.stop();
+      void captureAnalyticsEvent("voice_input_pressed", { action: "stop" });
       return;
     }
     const installing = installingRef.current;
@@ -175,11 +187,14 @@ export function useVoiceInput({
       installing.cancelled = true;
       installingRef.current = null;
       setStatus("idle");
+      void captureAnalyticsEvent("voice_input_pressed", { action: "cancel" });
       return;
     }
     const Recognition = getRecognitionConstructor();
     if (!Recognition?.install || status !== "idle") return;
     setError(null);
+    // マイクのボタンを押して聞き始めようとした回数。許可や認識データの取得を待つ前に数える。
+    void captureAnalyticsEvent("voice_input_pressed", { action: "start" });
     if (!installedRef.current) {
       const current = { cancelled: false, lang };
       installingRef.current = current;
@@ -196,6 +211,7 @@ export function useVoiceInput({
       if (!installed) {
         setStatus("idle");
         setError("failed");
+        captureVoiceInputFailed("install");
         return;
       }
       installedRef.current = true;

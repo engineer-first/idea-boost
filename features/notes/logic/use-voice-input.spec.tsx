@@ -62,6 +62,10 @@ describe("useVoiceInput", () => {
     ]);
 
     await act(() => result.current.toggle());
+    // マイクのボタンを押した回数を数える（聞き始めの許可を待つ前に送る）。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_pressed", {
+      action: "start",
+    });
     const recognition = fake.last() as FakeSpeechRecognition;
     expect(recognition.lang).toBe("ja-JP");
     expect(recognition.processLocally).toBe(true);
@@ -80,6 +84,9 @@ describe("useVoiceInput", () => {
 
     await act(() => result.current.toggle());
     expect(recognition.stopped).toBe(true);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_pressed", {
+      action: "stop",
+    });
     act(() => recognition.emitEnd());
     expect(result.current.status).toBe("idle");
   });
@@ -128,6 +135,9 @@ describe("useVoiceInput", () => {
     expect(fake.last()).toBeUndefined();
     expect(result.current.status).toBe("idle");
     expect(result.current.error).toBe("failed");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_failed", {
+      reason: "install",
+    });
   });
 
   it("マイクを拒否されたら止めて、拒否されたことを知らせる", async () => {
@@ -145,6 +155,51 @@ describe("useVoiceInput", () => {
     });
     expect(result.current.status).toBe("idle");
     expect(result.current.error).toBe("denied");
+    // 理由は種類だけを送る。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_failed", {
+      reason: "denied",
+      code: "not-allowed",
+    });
+  });
+
+  it("話さずに終わった（no-speech）・自分で止めた（aborted）は失敗として数えない", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => {
+      recognition.emitError("no-speech");
+      recognition.emitError("aborted");
+      recognition.emitEnd();
+    });
+    expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+      "voice_input_failed",
+      expect.anything(),
+    );
+  });
+
+  it("認識の途中で失敗したら、失敗の種類を数える", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => {
+      recognition.emitError("language-not-supported");
+      recognition.emitEnd();
+    });
+    expect(result.current.error).toBe("failed");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_failed", {
+      reason: "recognition",
+      code: "language-not-supported",
+    });
   });
 
   it("聞き始めてから上限の時間が過ぎたら、押さなくても止める", async () => {
@@ -206,6 +261,9 @@ describe("useVoiceInput", () => {
     await act(() => result.current.toggle());
     expect(result.current.status).toBe("idle");
     expect(result.current.error).toBe("failed");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_failed", {
+      reason: "start",
+    });
   });
 
   it("渡した言語で聞く（英語の画面では en-US）", async () => {
