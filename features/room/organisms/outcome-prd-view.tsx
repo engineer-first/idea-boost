@@ -6,6 +6,8 @@ import {
   type ReactNode,
   useCallback,
   useId,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -17,7 +19,10 @@ import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { MemberColorChip } from "@/features/room-members";
 import type { PrdDocStatus, PrdPeer } from "../logic/use-prd-doc";
 import { cardClass } from "../molecules/follow-through-card";
-import { PrdSectionEditor } from "../molecules/prd-section-editor";
+import {
+  PrdSectionEditor,
+  type PrdSlashSource,
+} from "../molecules/prd-section-editor";
 
 export type OutcomePrdViewProps = {
   /** 決めた内容・節の書き手・自分の AI の案内（REST）。 */
@@ -56,6 +61,24 @@ export function OutcomePrdView({
   const t = useTranslations("app.outcomePrd");
   const headingId = useId();
   const peersId = useId();
+  const guideRef = useRef<HTMLDivElement>(null);
+  const hasGuide = guide !== undefined && guide !== null;
+  // 「/」から入れる、このルームで決めた内容と、自分の AI をつなぐ案内への入口。
+  const source = data?.source;
+  const slash = useMemo((): PrdSlashSource => {
+    const askAi = () => {
+      const target = guideRef.current;
+      if (!target) return;
+      target.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    };
+    return {
+      issue: source?.issue,
+      question: source?.question,
+      idea: source?.idea,
+      onAskAi: hasGuide ? askAi : undefined,
+    };
+  }, [source, hasGuide]);
   // 一度もそろっていない間（connecting・unreachable）は入力欄を出さない。
   // サーバーが閉じた後は、届いていた本文を読めるまま残す。
   const ready =
@@ -72,7 +95,11 @@ export function OutcomePrdView({
         <p className="mt-1 text-base leading-7">{t("lead")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{t("sharedNote")}</p>
       </div>
-      {guide}
+      {hasGuide ? (
+        <div ref={guideRef} tabIndex={-1} className="outline-none">
+          {guide}
+        </div>
+      ) : null}
       {loadError ? (
         <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
           <p role="alert">{loadError}</p>
@@ -143,6 +170,7 @@ export function OutcomePrdView({
               text={doc.getText(prdDocTextKey(section.key))}
               awareness={awareness}
               readOnly={status === "closed"}
+              slash={slash}
             />
           ))}
         </div>
@@ -176,12 +204,14 @@ function PrdSectionField({
   text,
   awareness,
   readOnly,
+  slash,
 }: {
   /** REST で読んだ節。AI が書いた節かを見分けるのに使う。 */
   section: PrdSection;
   text: Y.Text;
   awareness: Awareness | null;
   readOnly: boolean;
+  slash: PrdSlashSource;
 }) {
   const t = useTranslations("app.outcomePrd");
   const id = useId();
@@ -223,6 +253,7 @@ function PrdSectionField({
           describedBy={`${id}-hint ${id}-ai`}
           autoFocus={focusOnOpen}
           readOnly={readOnly}
+          slash={slash}
         />
       ) : readOnly ? null : (
         <Button

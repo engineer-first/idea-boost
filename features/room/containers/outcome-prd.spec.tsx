@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
@@ -328,4 +329,57 @@ it("しばらくつながらなければ、つながらないことを知らせ�
   } finally {
     vi.useRealTimers();
   }
+});
+
+// jsdom は文字の位置を測れないので、一覧を置く測りを空の矩形で代える。
+function stubTextMeasure() {
+  Range.prototype.getClientRects ??= () =>
+    Object.assign([] as DOMRect[], {
+      item: () => null,
+    }) as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
+it("節の入力欄で「/」から決めた課題を入れ、「自分の AI に頼む」でつなぐ案内へ移る", async () => {
+  const data = {
+    ...prdResponseFixture(),
+    connector: { url: "https://ideaboost.test/api/mcp" },
+  };
+  stubTextMeasure();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
+  const fake = connected({ synced: false });
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  await screen.findByText("PRD の下書きを読み込み中…");
+  act(() => {
+    fake.text("problem").insert(0, data.sections[0].body);
+    for (const listener of fake.state.sync) listener(true);
+  });
+  const problem = await screen.findByRole("group", { name: "課題" });
+  const editor = problem.querySelector(".cm-editor");
+  if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const view = EditorView.findFromDOM(editor);
+  if (!view) throw new Error("入力欄がありません");
+  const typeSlash = () =>
+    act(() => {
+      for (const char of "\n/") {
+        const end = view.state.doc.length;
+        view.dispatch({
+          changes: { from: end, insert: char },
+          selection: { anchor: end + 1 },
+          userEvent: "input.type",
+        });
+      }
+    });
+  typeSlash();
+  fireEvent.mouseDown(
+    screen.getByRole("option", { name: "決めた課題を入れる" }),
+  );
+  expect(fake.text("problem").toString()).toBe(
+    `${data.sections[0].body}\n${data.source.issue}`,
+  );
+  typeSlash();
+  fireEvent.mouseDown(screen.getByRole("option", { name: "自分の AI に頼む" }));
+  expect(
+    screen.getByRole("region", { name: "自分の Claude で書く" }).parentElement,
+  ).toHaveFocus();
 });

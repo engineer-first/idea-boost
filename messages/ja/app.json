@@ -961,6 +961,28 @@
     "reload": "読み込み直す",
     "byAi": "AI が書きました",
     "sharedNote": "前の版も残り、成果の期限が来たらまとめて消えます。",
+    "editor": {
+      "placeholder": "「/」で見出し・ToDo・決めた課題を入れる",
+      "done": "済み",
+      "menu": "入れるもの",
+      "groupFormat": "書式",
+      "groupRoom": "このルームで決めたこと",
+      "items": {
+        "heading-1": "見出し1",
+        "heading-2": "見出し2",
+        "heading-3": "見出し3",
+        "bullet": "箇条書き",
+        "numbered": "番号付きリスト",
+        "todo": "ToDo リスト",
+        "quote": "引用",
+        "code": "コードブロック",
+        "divider": "区切り線",
+        "issue": "決めた課題を入れる",
+        "question": "決めた問いを入れる",
+        "idea": "選んだアイデアを入れる",
+        "ask-ai": "自分の AI に頼む"
+      }
+    },
     "sections": {
       "problem": {
         "label": "課題",

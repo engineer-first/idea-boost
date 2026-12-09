@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { PrdSectionEditor } from "./prd-section-editor";
+import { PrdSectionEditor, type PrdSlashSource } from "./prd-section-editor";
 
 /** 手元の文書に、ほかの人のカーソルを置いた入力欄。 */
 function Preview({
   body,
   peer,
   readOnly,
+  slash,
 }: {
   body: string;
+  slash?: PrdSlashSource;
   peer?: { name: string; index: number; color: keyof typeof NOTE_COLOR_STYLES };
   readOnly?: boolean;
 }) {
@@ -52,6 +54,7 @@ function Preview({
         awareness={state.awareness}
         labelledBy="label"
         readOnly={readOnly}
+        slash={slash}
       />
     </div>
   );
@@ -84,3 +87,36 @@ export const LongNameAtLineEnd: Story = {
 };
 /** サーバーが閉じた後。本文は読めるが書けない。 */
 export const ReadOnly: Story = { args: { readOnly: true } };
+/** 各自の AI が Markdown で書いた節も、人が打ったときと同じ見出し・点・四角・線で見せる。 */
+export const MarkdownByAi: Story = {
+  args: {
+    body: [
+      "# 最初に試すこと",
+      "空きコマに**一人で過ごす** 1 年生に、相席の募集を出してもらう。",
+      "## 使う人",
+      "- 1 年生",
+      "- 空きコマが多い人",
+      "1. 募集を出す",
+      "2. 参加する",
+      "- [x] 聞き取りの相手を決める",
+      "- [ ] 5 人に話を聞く",
+      "> 一人だと課題が進まない（聞き取り）",
+      "---",
+      "```",
+      "GET /api/rooms",
+      "```",
+    ].join("\n"),
+  },
+};
+/** 空の欄。「/」で呼べることを、空の行の薄い文字で知らせる。 */
+export const Empty: Story = {
+  args: {
+    body: "",
+    slash: {
+      issue: "空きコマに一緒に勉強する仲間が見つからない",
+      question: "どうすれば、空きコマに気軽に学び合う仲間と出会えるだろう？",
+      idea: "空きコマ勉強マッチ",
+      onAskAi: () => {},
+    },
+  },
+};
