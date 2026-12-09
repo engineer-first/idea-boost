@@ -166,4 +166,24 @@ describe("選んだ付箋の枝の操作", () => {
       screen.getByRole("textbox", { name: "枝の先に書く" }),
     ).toHaveAccessibleDescription(/「新しい機能」の下に書きます/);
   });
+
+  it("細かく指せる道具（マウス・トラックパッド）が無い端末では、Tab の案内を出さない", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      setup();
+      fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+      expect(
+        screen.getByRole("textbox", { name: "枝の先に書く" }),
+      ).toHaveAttribute("placeholder", "書いて Enter");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

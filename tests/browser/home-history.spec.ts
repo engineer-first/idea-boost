@@ -371,7 +371,7 @@ it.each(filterWidths(390, 640, 1280))(
       });
       await customize.click();
       const presets = page.getByRole("radio");
-      expect(await presets.count()).toBe(4);
+      expect(await presets.count()).toBe(5);
       for (const preset of await presets.all()) {
         await expectReachable(page, preset.locator("xpath=ancestor::label[1]"));
       }

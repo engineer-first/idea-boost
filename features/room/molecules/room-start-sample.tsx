@@ -7,6 +7,7 @@ import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
+  ROOM_START_MIND_MAP,
 } from "@/contracts/room-recipes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
@@ -25,6 +26,8 @@ const OUTCOMES = [
   color: keyof typeof NOTE_COLOR_STYLES;
 }[];
 
+const MIND_MAP_BRANCHES = ["1", "2", "3"] as const;
+
 const FREE_NOTES = [
   { key: "1", color: "yellow" },
   { key: "2", color: "pink" },
@@ -37,6 +40,35 @@ const FREE_NOTES = [
 export function RoomStartSample() {
   const t = useTranslations("app.createRoom.recipes.sample");
   const { choice } = useRoomStartChoice();
+
+  // マインドマップは、テーマを真ん中に置き、右へ枝を伸ばした形を見せる。
+  if (choice === ROOM_START_MIND_MAP)
+    return (
+      <div
+        className={styles.board}
+        data-shape="mindmap"
+        role="img"
+        aria-label={t("aria")}
+      >
+        <div className={styles.mindmap}>
+          <span className={styles.note} style={noteStyle("yellow")}>
+            {t("mindMap.center")}
+          </span>
+          <div className={styles.mindmapBranches}>
+            {MIND_MAP_BRANCHES.map((key) => (
+              <span
+                key={key}
+                className={styles.note}
+                style={noteStyle("yellow")}
+              >
+                {t(`mindMap.${key}`)}
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className={styles.how}>{t("mindMap.how")}</p>
+      </div>
+    );
 
   if (choice === ROOM_START_FREE_BOARD)
     return (

@@ -8,6 +8,7 @@ import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
+  ROOM_START_MIND_MAP,
   type RoomStartChoice,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
@@ -49,17 +50,21 @@ export function RoomRecipePicker({
   const nameOf = (id: RoomStartChoice) =>
     id === ROOM_START_FREE_BOARD
       ? t("freeBoard.name")
-      : id === ROOM_START_IDEAS_ONLY
-        ? t("ideasOnly.name")
-        : t(`names.${id}`);
+      : id === ROOM_START_MIND_MAP
+        ? t("mindMap.name")
+        : id === ROOM_START_IDEAS_ONLY
+          ? t("ideasOnly.name")
+          : t(`names.${id}`);
   const descriptionOf = (id: RoomStartChoice) =>
     id === ROOM_START_FREE_BOARD
       ? t("freeBoard.description")
-      : id === ROOM_START_IDEAS_ONLY
-        ? t("ideasOnly.description")
-        : t(`descriptions.${id}`);
+      : id === ROOM_START_MIND_MAP
+        ? t("mindMap.description")
+        : id === ROOM_START_IDEAS_ONLY
+          ? t("ideasOnly.description")
+          : t(`descriptions.${id}`);
   const minutesOf = (id: RoomStartChoice) => {
-    if (id === ROOM_START_FREE_BOARD) return null;
+    if (isFreeBoardStart(id)) return null;
     const flow = startFlowOf(id);
     return t("minutes", {
       minutes: roomRecipeTotalMinutes(flow.recipe, flow.startPhase),
@@ -144,7 +149,7 @@ export function RoomRecipePicker({
                     <span className={styles.description}>
                       {descriptionOf(id)}
                     </span>
-                    {id !== ROOM_START_FREE_BOARD && (
+                    {!isFreeBoardStart(id) && (
                       <FlowStepTrack
                         skippedSteps={startFlowOf(id).recipe.skippedSteps}
                         startPhase={startFlowOf(id).startPhase}
@@ -205,9 +210,19 @@ export function RoomRecipePicker({
   );
 }
 
+// フリーボードとマインドマップは流れを決めないので、時間とステップの列を出さない。
+function isFreeBoardStart(
+  id: RoomStartChoice,
+): id is typeof ROOM_START_FREE_BOARD | typeof ROOM_START_MIND_MAP {
+  return id === ROOM_START_FREE_BOARD || id === ROOM_START_MIND_MAP;
+}
+
 // アイデアだけ出すは、課題からアイデアまでの見本のうち、アイデアのフェーズだけを行う。
 function startFlowOf(
-  id: Exclude<RoomStartChoice, typeof ROOM_START_FREE_BOARD>,
+  id: Exclude<
+    RoomStartChoice,
+    typeof ROOM_START_FREE_BOARD | typeof ROOM_START_MIND_MAP
+  >,
 ) {
   return id === ROOM_START_IDEAS_ONLY
     ? { recipe: getRoomRecipe(ROOM_START_DEFAULT), startPhase: 3 as const }

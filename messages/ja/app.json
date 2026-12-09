@@ -146,6 +146,13 @@
           "decide": "決める",
           "separator": "、"
         },
+        "mindMap": {
+          "center": "新しい機能",
+          "1": "だれの課題",
+          "2": "いつ困る",
+          "3": "うれしい事",
+          "how": "テーマを真ん中の付箋にして、枝を伸ばして広げる"
+        },
         "free": {
           "1": "朝の準備が慌ただしい",
           "2": "係を前倒しで決める？",
@@ -157,6 +164,10 @@
       "ideasOnly": {
         "name": "アイデアだけ出す",
         "description": "テーマに対してアイデアを出し、2軸と投票で選ぶ"
+      },
+      "mindMap": {
+        "name": "マインドマップ",
+        "description": "テーマを真ん中に置き、枝を伸ばして広げる"
       },
       "freeBoard": {
         "name": "フリーボード",
@@ -1926,6 +1937,9 @@
     "hint": "↑ 上へ引くか、押して確かめて進む"
   },
   "freeBoard": {
+    "mindMap": {
+      "center": "テーマ"
+    },
     "composer": {
       "sticky": {
         "label": "付箋を書く",
@@ -1998,6 +2012,7 @@
       "grow": "枝を伸ばす",
       "growLabel": "枝の先に書く",
       "growPlaceholder": "書いて Enter・Tab で下へ",
+      "growPlaceholderTouch": "書いて Enter",
       "growUnder": "「{content}」の下に書きます。",
       "growKeys": "Enter で足し、Tab で足した付箋の下へ進み、空の欄の Shift+Tab で親へ戻ります。",
       "growSubmit": "足す",

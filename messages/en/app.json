@@ -146,6 +146,13 @@
           "decide": "decides",
           "separator": ", "
         },
+        "mindMap": {
+          "center": "New feature",
+          "1": "Whose problem",
+          "2": "When it hurts",
+          "3": "What gets better",
+          "how": "The theme becomes the middle note. Grow branches from it"
+        },
         "free": {
           "1": "Mornings are rushed",
           "2": "Assign roles earlier?",
@@ -157,6 +164,10 @@
       "ideasOnly": {
         "name": "Ideas only",
         "description": "Generate ideas for the theme, then choose with the map and votes"
+      },
+      "mindMap": {
+        "name": "Mind map",
+        "description": "Put the theme in the middle and grow branches from it"
       },
       "freeBoard": {
         "name": "Free board",
@@ -2160,6 +2171,9 @@
     "hint": "↑ Pull up, or tap to confirm"
   },
   "freeBoard": {
+    "mindMap": {
+      "center": "Theme"
+    },
     "composer": {
       "sticky": {
         "label": "Write a note",
@@ -2232,6 +2246,7 @@
       "grow": "Add a branch",
       "growLabel": "Write on the new branch",
       "growPlaceholder": "Enter to add · Tab to go down",
+      "growPlaceholderTouch": "Type, then Enter",
       "growUnder": "Writing under “{content}”. ",
       "growKeys": "Enter adds a note, Tab adds it and goes under it, Shift+Tab on an empty field goes back to the parent.",
       "growSubmit": "Add",

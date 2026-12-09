@@ -27,6 +27,10 @@ import {
   followThroughResponseFixture,
   withFollowThroughFetch,
 } from "@/contracts/outcome-follow-through.fixture";
+import {
+  peekPendingMindMapCenter,
+  savePendingMindMapCenter,
+} from "@/lib/room-client/pending-room-recipe";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 
@@ -323,6 +327,7 @@ function connectWithSnapshot(
     boardMode?: "flow" | "free";
     boardFeatures?: BoardFeatures;
     skippedSteps?: SkippedSteps;
+    roomName?: string | null;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -346,6 +351,9 @@ function connectWithSnapshot(
       phase: options?.phase ?? buildPhaseStep(1),
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
+      ...(options?.roomName !== undefined
+        ? { roomName: options.roomName }
+        : {}),
       sharing:
         options?.sharing !== undefined
           ? options.sharing
@@ -5798,6 +5806,98 @@ describe("フリーボード", () => {
       type: "branch:grow",
       parentId: TARGET_NOTE_ID,
       content: "学生",
+    });
+  });
+
+  describe("マインドマップで作った部屋", () => {
+    afterEach(() => sessionStorage.clear());
+    const creates = (socket: FakeWebSocket) =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:create");
+
+    it("フリーボードが始まると、テーマを真ん中の付箋に置き、選んで枝の欄を開く", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+      });
+      const [create] = creates(socket);
+      expect(create).toMatchObject({ content: "新しい機能" });
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
+          operationId: create.operationId,
+        }),
+      );
+      expect(screen.getByTestId("note-card")).toHaveAttribute(
+        "data-selected",
+        "true",
+      );
+      expect(
+        screen.getByRole("textbox", { name: "枝の先に書く" }),
+      ).toHaveFocus();
+      act(() => socket.simulateUnexpectedClose());
+      expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
+    });
+
+    it("板に付箋がもうあるときは、真ん中の付箋を足さない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      const { socket } = connectWithSnapshot([protocolNote()], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+      });
+      expect(creates(socket)).toEqual([]);
+      expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
+    });
+
+    it("枝の道具を切った部屋では、置いた付箋を選ばず、後で枝を戻しても選択を奪わない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+        boardFeatures: { pen: true, branch: false },
+      });
+      const [create] = creates(socket);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
+          operationId: create.operationId,
+        }),
+      );
+      act(() =>
+        socket.simulateServerMessage({
+          type: "room:board-features-changed",
+          features: { pen: true },
+        }),
+      );
+      expect(screen.getByTestId("note-card")).not.toHaveAttribute(
+        "data-selected",
+        "true",
+      );
+      expect(
+        screen.queryByRole("textbox", { name: "枝の先に書く" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("流れに沿う進め方で始めた部屋では控えを捨て、後でフリーボードになっても置かない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      connectWithSnapshot([], { roomName: "新しい機能" });
+      expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
+    });
+
+    it("マインドマップで作っていない部屋では、真ん中の付箋を置かない", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+      });
+      expect(creates(socket)).toEqual([]);
     });
   });
 
