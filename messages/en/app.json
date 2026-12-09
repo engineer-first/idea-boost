@@ -1780,7 +1780,7 @@
     "noSharedNoteBody": "No text",
     "sharingFinished": "Sharing is finished",
     "penTool": "Pen",
-    "penToolHint": "Draw with a pen (P)",
+    "penToolHint": "Draw with a pen (P) or highlighter (Shift+P)",
     "voteTool": "Vote",
     "voteToolHint": "Place stickers to vote. Press again to leave"
   },
@@ -2125,11 +2125,24 @@
     },
     "pen": {
       "toolbar": "Pen tools",
+      "kinds": {
+        "pen": "Pen",
+        "highlighter": "Highlighter"
+      },
+      "kindHints": {
+        "pen": "Pen (P)",
+        "highlighter": "Highlighter, see-through (Shift+P)"
+      },
+      "eraserHint": "Eraser, erase lines you touch (E)",
       "colors": {
         "black": "Black",
+        "gray": "Gray",
         "red": "Red",
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "green": "Green",
         "blue": "Blue",
-        "green": "Green"
+        "purple": "Purple"
       },
       "widths": {
         "2": "Thin",

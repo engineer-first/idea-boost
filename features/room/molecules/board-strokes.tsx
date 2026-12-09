@@ -1,18 +1,41 @@
-import type { BoardStroke } from "@/contracts/board-stroke";
+import {
+  type BoardStroke,
+  boardStrokeDrawnWidth,
+} from "@/contracts/board-stroke";
+import { strokePath } from "../logic/stroke-path";
 
 // 付箋より上に描く。囲む・つなぐ線が付箋に隠れないようにする（押す操作は下の付箋に通す）。
 const STROKE_Z_INDEX = 2_147_483_000;
+// 蛍光ペンの濃さ。付箋の字やふきだしの上に引いても、下の字が読める。
+const HIGHLIGHTER_OPACITY = 0.4;
 
 export type BoardStrokeLine = Pick<
   BoardStroke,
-  "id" | "color" | "width" | "points"
+  "id" | "kind" | "color" | "width" | "points"
 >;
 
-export function strokePath(points: readonly number[]): string {
-  let path = `M${points[0]} ${points[1]}`;
-  for (let i = 2; i + 1 < points.length; i += 2)
-    path += `L${points[i]} ${points[i + 1]}`;
-  return path;
+// 1 本の線。板の線・描いている途中の線・送って届く前の線を、同じ形・同じ見た目で描く。
+export function BoardStrokePath({
+  stroke,
+  testId,
+}: {
+  stroke: Omit<BoardStrokeLine, "id">;
+  testId?: string;
+}) {
+  const highlighter = stroke.kind === "highlighter";
+  return (
+    <path
+      data-testid={testId}
+      data-stroke-kind={stroke.kind}
+      d={strokePath(stroke.points)}
+      fill="none"
+      stroke={`var(--ib-color-pen-${stroke.color})`}
+      strokeOpacity={highlighter ? HIGHLIGHTER_OPACITY : undefined}
+      strokeWidth={boardStrokeDrawnWidth(stroke)}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
 }
 
 // フリーボードのペンの線。盤面（ワールド座標）の層に置き、拡大縮小は盤面と一緒にかかる。
@@ -31,15 +54,10 @@ export function BoardStrokes({
       style={{ zIndex: STROKE_Z_INDEX }}
     >
       {strokes.map((stroke) => (
-        <path
+        <BoardStrokePath
           key={stroke.id}
-          data-testid="board-stroke"
-          d={strokePath(stroke.points)}
-          fill="none"
-          stroke={`var(--ib-color-pen-${stroke.color})`}
-          strokeWidth={stroke.width}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          stroke={stroke}
+          testId="board-stroke"
         />
       ))}
     </svg>

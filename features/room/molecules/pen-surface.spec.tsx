@@ -1,5 +1,12 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { BOARD_STROKE_MAX_POINTS } from "@/contracts/board-stroke";
 import { buildStroke } from "@/contracts/board-stroke.fixture";
 import { PenSurface, type PenSurfaceProps } from "./pen-surface";
 
@@ -12,6 +19,7 @@ function setup(props: Partial<PenSurfaceProps> = {}) {
     <PenSurface
       camera={{ x: 50, y: 20, zoom: 2 }}
       erasing={false}
+      kind="pen"
       color="black"
       width={4}
       strokes={[line]}
@@ -50,6 +58,66 @@ describe("ペンで描く面", () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith([0, 0, 50, 0]);
   });
 
+  it("速く動かしてブラウザが 1 回にまとめて届けた途中の点も、線に入れる（丸が角張らない）", () => {
+    const { surface, onCommit } = setup();
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 60,
+      clientY: 30,
+    });
+    const move = createEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 160,
+      clientY: 130,
+    });
+    Object.assign(move, {
+      getCoalescedEvents: () => [
+        { clientX: 110, clientY: 30 },
+        { clientX: 160, clientY: 80 },
+        { clientX: 160, clientY: 130 },
+      ],
+    });
+    fireEvent(surface, move);
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 130 });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith([
+      0, 0, 25, 0, 50, 25, 50, 50,
+    ]);
+  });
+
+  it("長く描いた線も、板が受ける点の数に収めて送る（断られて消えない）", () => {
+    const { surface, onCommit } = setup({ camera: { x: 0, y: 0, zoom: 1 } });
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    for (let i = 1; i <= 1200; i++)
+      fireEvent.pointerMove(surface, {
+        pointerId: 1,
+        clientX: 10 + (i % 300) * 1.5,
+        clientY: 10 + Math.floor(i / 300) * 20,
+      });
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    const points = onCommit.mock.calls[0][0] as number[];
+    expect(points.length / 2).toBeLessThanOrEqual(BOARD_STROKE_MAX_POINTS);
+  });
+
+  it("蛍光ペンは下が透ける太い線で描く", () => {
+    const { surface } = setup({ kind: "highlighter", color: "yellow" });
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 60,
+      clientY: 30,
+    });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 160, clientY: 30 });
+    const path = screen.getByTestId("pen-draft").querySelector("path");
+    expect(Number(path?.getAttribute("stroke-opacity"))).toBeLessThan(1);
+    expect(Number(path?.getAttribute("stroke-width"))).toBeGreaterThan(4);
+  });
+
   it("押しただけ（動かさない）では線を送らない", () => {
     const { surface, onCommit } = setup();
     fireEvent.pointerDown(surface, {
@@ -86,6 +154,7 @@ describe("ペンで描く面", () => {
       <PenSurface
         camera={{ x: 50, y: 20, zoom: 2 }}
         erasing={false}
+        kind="pen"
         color="black"
         width={4}
         strokes={[

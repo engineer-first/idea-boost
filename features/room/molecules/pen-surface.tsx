@@ -2,14 +2,16 @@
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import {
+  BOARD_STROKE_MAX_POINTS,
   type BoardStroke,
   type BoardStrokeColor,
+  type BoardStrokeKind,
   type BoardStrokeWidth,
   simplifyStrokePoints,
 } from "@/contracts/board-stroke";
 import { findStrokeAt } from "../logic/board-strokes";
 import type { CanvasCamera } from "../logic/canvas-camera";
-import { strokePath } from "./board-strokes";
+import { BoardStrokePath } from "./board-strokes";
 
 // 消しゴムの当たりの幅（画面の px）。拡大率で割って盤面の座標にする。
 const ERASER_REACH_PX = 10;
@@ -19,6 +21,7 @@ const COMMIT_WAIT_MS = 4000;
 type CommittedLine = {
   id: string;
   points: number[];
+  kind: BoardStrokeKind;
   color: BoardStrokeColor;
   width: BoardStrokeWidth;
   // 送った時刻。届かないまま COMMIT_WAIT_MS 過ぎたら外す。
@@ -30,6 +33,7 @@ export type PenSurfaceProps = {
   disabled?: boolean;
   camera: CanvasCamera;
   erasing: boolean;
+  kind: BoardStrokeKind;
   color: BoardStrokeColor;
   width: BoardStrokeWidth;
   strokes: readonly BoardStroke[];
@@ -45,6 +49,7 @@ export function PenSurface({
   disabled = false,
   camera,
   erasing,
+  kind,
   color,
   width,
   strokes,
@@ -80,14 +85,17 @@ export function PenSurface({
     return () => clearTimeout(timer);
   }, [committed]);
 
-  function toWorld(event: PointerEvent<HTMLDivElement>): {
+  function toWorld(
+    event: PointerEvent<HTMLDivElement>,
+    at: { clientX: number; clientY: number } = event,
+  ): {
     x: number;
     y: number;
   } {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
-      x: (event.clientX - rect.left - camera.x) / camera.zoom,
-      y: (event.clientY - rect.top - camera.y) / camera.zoom,
+      x: (at.clientX - rect.left - camera.x) / camera.zoom,
+      y: (at.clientY - rect.top - camera.y) / camera.zoom,
     };
   }
 
@@ -108,12 +116,12 @@ export function PenSurface({
     setDraft(null);
     erased.current.clear();
     if (!current || current.points.length < 4) return;
-    const points = simplifyStrokePoints(current.points, 1 / camera.zoom);
+    const points = fitStrokePoints(current.points, 1 / camera.zoom);
     const id = onCommit(points);
     if (id !== null)
       setCommitted((lines) => [
         ...lines,
-        { id, points, color, width, sentAt: Date.now() },
+        { id, points, kind, color, width, sentAt: Date.now() },
       ]);
   }
 
@@ -154,8 +162,13 @@ export function PenSurface({
           erase(event);
           return;
         }
-        const point = toWorld(event);
-        current.points.push(point.x, point.y);
+        // 速く動かすと、ブラウザは画面の書き換えまでの途中の位置を 1 回にまとめて届ける。
+        // 途中の位置も線に入れ、点の間が開いて丸が角張るのを防ぐ。
+        const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+        for (const sample of samples.length > 0 ? samples : [event]) {
+          const point = toWorld(event, sample);
+          current.points.push(point.x, point.y);
+        }
         setDraft([...current.points]);
       }}
       onPointerUp={finish}
@@ -175,15 +188,10 @@ export function PenSurface({
             transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
           >
             {committed.map((line) => (
-              <DraftPath
-                key={line.id}
-                points={line.points}
-                color={line.color}
-                width={line.width}
-              />
+              <BoardStrokePath key={line.id} stroke={line} />
             ))}
             {draft && draft.length >= 4 ? (
-              <DraftPath points={draft} color={color} width={width} />
+              <BoardStrokePath stroke={{ points: draft, kind, color, width }} />
             ) : null}
           </g>
         </svg>
@@ -192,23 +200,14 @@ export function PenSurface({
   );
 }
 
-function DraftPath({
-  points,
-  color,
-  width,
-}: {
-  points: readonly number[];
-  color: BoardStrokeColor;
-  width: BoardStrokeWidth;
-}) {
-  return (
-    <path
-      d={strokePath(points)}
-      fill="none"
-      stroke={`var(--ib-color-pen-${color})`}
-      strokeWidth={width}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  );
+// 画面で 1px より近い点を捨て、それでも板が受ける点の数を超える長い線は、間を広げて収める。
+function fitStrokePoints(points: readonly number[], reach: number): number[] {
+  let fitted = simplifyStrokePoints(points, reach);
+  for (
+    let wider = reach * 1.5;
+    fitted.length / 2 > BOARD_STROKE_MAX_POINTS;
+    wider *= 1.5
+  )
+    fitted = simplifyStrokePoints(points, wider);
+  return fitted;
 }

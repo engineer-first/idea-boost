@@ -60,6 +60,23 @@
   margin-inline: 4px;
   background: var(--ib-color-line);
 }
+/* 色のまとまり。広い画面では並びにそのまま混ぜる。 */
+.colors {
+  display: contents;
+}
+/* スマホ縦は、1 段目にペン・蛍光ペン・消しゴム・太さ・取り消し、2 段目に 8 色を並べる。 */
+@media (max-width: 639px) {
+  .colors {
+    order: 1;
+    display: flex;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 2px;
+  }
+  .colorsSeparator {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .option {
     width: 44px;

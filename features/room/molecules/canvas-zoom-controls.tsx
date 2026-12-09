@@ -2,6 +2,7 @@
 
 import {
   Hand,
+  Highlighter,
   Maximize2,
   Minus,
   MousePointer2,
@@ -19,6 +20,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type {
+  BoardStrokeColor,
+  BoardStrokeKind,
+} from "@/contracts/board-stroke";
 import type { CanvasTool } from "../logic/use-canvas-selection";
 import {
   MoveHistoryControls,
@@ -34,6 +39,9 @@ export type CanvasZoomControlsProps = {
   onToolChange?: (tool: CanvasTool) => void;
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
   showPenTool?: boolean;
+  // ペンの絵に映す、今選んでいるペンの種類と色。
+  penKind?: BoardStrokeKind;
+  penColor?: BoardStrokeColor;
   // フリーボードの投票。押すと投票モードに入り、もう一度押すと抜ける（FigJam の投票のように、いつでも）。
   showVoteTool?: boolean;
   voteToolActive?: boolean;
@@ -58,6 +66,8 @@ export function CanvasZoomControls({
   interactionTool = "select",
   onToolChange,
   showPenTool = false,
+  penKind = "pen",
+  penColor,
   showVoteTool = false,
   voteToolActive = false,
   onVoteToolToggle,
@@ -110,17 +120,15 @@ export function CanvasZoomControls({
                 variant={interactionTool === "pen" ? "secondary" : "ghost"}
                 size="icon-sm"
                 aria-label={t("penTool")}
-                className={toolButton}
+                className={`${toolButton} relative`}
                 aria-pressed={interactionTool === "pen"}
+                data-pen-kind={penKind}
                 disabled={toolDisabled}
                 onClick={() =>
                   onToolChange?.(interactionTool === "pen" ? "select" : "pen")
                 }
               >
-                <Pencil
-                  aria-hidden="true"
-                  style={{ scale: TOOL_ICON_SCALE.pen }}
-                />
+                <PenToolIcon kind={penKind} color={penColor} />
               </Button>
             ) : null}
             {showVoteTool ? (
@@ -211,15 +219,13 @@ export function CanvasZoomControls({
                         }
                         size="icon-sm"
                         aria-label={t("penTool")}
-                        className={toolButton}
+                        className={`${toolButton} relative`}
                         aria-pressed={interactionTool === "pen"}
+                        data-pen-kind={penKind}
                         disabled={toolDisabled}
                         onClick={() => onToolChange("pen")}
                       >
-                        <Pencil
-                          aria-hidden="true"
-                          style={{ scale: TOOL_ICON_SCALE.pen }}
-                        />
+                        <PenToolIcon kind={penKind} color={penColor} />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right">
@@ -358,5 +364,32 @@ export function CanvasZoomControls({
         ) : null}
       </div>
     </TooltipProvider>
+  );
+}
+
+// 道具の列のペンの絵。ペンか蛍光ペンかを絵で、色をペン先の下の短い帯で映す。
+function PenToolIcon({
+  kind,
+  color,
+}: {
+  kind: BoardStrokeKind;
+  color?: BoardStrokeColor;
+}) {
+  return (
+    <>
+      {kind === "highlighter" ? (
+        <Highlighter aria-hidden="true" />
+      ) : (
+        <Pencil aria-hidden="true" style={{ scale: TOOL_ICON_SCALE.pen }} />
+      )}
+      {color ? (
+        <span
+          aria-hidden="true"
+          data-pen-color={color}
+          className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full max-[639px]:bottom-0.5 max-[639px]:w-3"
+          style={{ background: `var(--ib-color-pen-${color})` }}
+        />
+      ) : null}
+    </>
   );
 }

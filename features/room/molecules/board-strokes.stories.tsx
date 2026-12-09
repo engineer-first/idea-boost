@@ -23,7 +23,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 4 色と 3 つの太さ。囲む・つなぐ・書き足す線の見え方。
+// 色と 3 つの太さ。囲む・つなぐ・書き足す線の見え方。
 export const ColorsAndWidths: Story = {
   name: "色と太さ",
   args: {
@@ -51,6 +51,57 @@ export const ColorsAndWidths: Story = {
         color: "green",
         width: 4,
         points: ellipsePoints(340, 140, 110, 80),
+      }),
+    ],
+  },
+};
+
+// 8 色のペン、その上に引いた蛍光ペン（下の線が透ける）、速く描いた 16 点の丸（角が出ない）。
+export const PaletteAndHighlighter: Story = {
+  name: "8 色と蛍光ペン",
+  args: {
+    strokes: [
+      ...(
+        [
+          "black",
+          "gray",
+          "red",
+          "orange",
+          "yellow",
+          "green",
+          "blue",
+          "purple",
+        ] as const
+      ).map((color, i) =>
+        buildStroke({
+          id: `pen-${color}`,
+          color,
+          width: 4,
+          points: [20, 24 + i * 22, 220, 24 + i * 22],
+        }),
+      ),
+      buildStroke({
+        id: "marker-yellow",
+        kind: "highlighter",
+        color: "yellow",
+        width: 4,
+        points: [10, 46, 230, 46],
+      }),
+      buildStroke({
+        id: "marker-green",
+        kind: "highlighter",
+        color: "green",
+        width: 8,
+        points: [120, 10, 120, 190],
+      }),
+      buildStroke({
+        id: "fast-circle",
+        color: "blue",
+        width: 4,
+        points: Array.from({ length: 17 }, (_, i) => {
+          const angle = (i / 16) * Math.PI * 2;
+          return [340 + Math.cos(angle) * 70, 100 + Math.sin(angle) * 70];
+        }).flat(),
       }),
     ],
   },

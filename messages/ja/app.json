@@ -1546,7 +1546,7 @@
     "noSharedNoteBody": "本文はありません",
     "sharingFinished": "発表は終わりました",
     "penTool": "ペン",
-    "penToolHint": "ペンで描く（P）",
+    "penToolHint": "ペンで描く（P）・蛍光ペン（Shift＋P）",
     "voteTool": "投票",
     "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
   },
@@ -1891,11 +1891,24 @@
     },
     "pen": {
       "toolbar": "ペンの道具",
+      "kinds": {
+        "pen": "ペン",
+        "highlighter": "蛍光ペン"
+      },
+      "kindHints": {
+        "pen": "ペン（P）",
+        "highlighter": "蛍光ペン・下の字が透ける（Shift＋P）"
+      },
+      "eraserHint": "消しゴム・なぞった線を消す（E）",
       "colors": {
         "black": "黒",
+        "gray": "灰",
         "red": "赤",
+        "orange": "橙",
+        "yellow": "黄",
+        "green": "緑",
         "blue": "青",
-        "green": "緑"
+        "purple": "紫"
       },
       "widths": {
         "2": "細い",

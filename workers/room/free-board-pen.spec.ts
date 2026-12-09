@@ -77,18 +77,35 @@ function stroke(overrides: Record<string, unknown> = {}) {
 describe("フリーボードのペン", () => {
   it("描き終えた線は描いた人つきで全員に届き、入り直しても残る", async () => {
     const { roomId, owner, peer, a, b } = await setup("free");
+    // 種類を送らない前の版の画面の線は、ペンの線として残る。
     const line = stroke();
     send(b, { type: "stroke:add", stroke: line });
     for (const socket of [a, b])
       expect(await replyOf(socket, "stroke:added")).toEqual({
         type: "stroke:added",
-        stroke: { ...line, authorId: peer.sub },
+        stroke: { ...line, kind: "pen", authorId: peer.sub },
       });
     const again = await connectRoomAs(owner, roomId);
     sockets.push(again);
     expect(await again.next()).toMatchObject({
       type: "snapshot",
-      strokes: [{ ...line, authorId: peer.sub }],
+      strokes: [{ ...line, kind: "pen", authorId: peer.sub }],
+    });
+  });
+
+  it("蛍光ペンの線は、種類と色を保ったまま全員に届き、入り直しても残る", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const line = stroke({ kind: "highlighter", color: "yellow", width: 8 });
+    send(a, { type: "stroke:add", stroke: line });
+    expect(await replyOf(b, "stroke:added")).toEqual({
+      type: "stroke:added",
+      stroke: { ...line, authorId: owner.sub },
+    });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      strokes: [{ ...line, authorId: owner.sub }],
     });
   });
 

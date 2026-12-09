@@ -8,10 +8,13 @@ import { PenSurface, type PenSurfaceProps } from "./pen-surface";
 const ME = "11111111-1111-4111-8111-111111111111";
 
 // 描くと手元の線が出て、離すと板の線になる。消しゴムでは当たった線が消える。
-function Playground(props: Pick<PenSurfaceProps, "erasing" | "disabled">) {
+function Playground(
+  props: Pick<PenSurfaceProps, "erasing" | "disabled" | "kind" | "color">,
+) {
   const [strokes, setStrokes] = useState<BoardStroke[]>([
     buildStroke({ id: "seed", points: [40, 60, 300, 60] }),
   ]);
+  const { kind, color } = props;
   return (
     <div
       style={{
@@ -25,14 +28,13 @@ function Playground(props: Pick<PenSurfaceProps, "erasing" | "disabled">) {
       <PenSurface
         {...props}
         camera={{ x: 0, y: 0, zoom: 1 }}
-        color="red"
         width={4}
         strokes={strokes}
         onCommit={(points) => {
           const id = crypto.randomUUID();
           setStrokes((current) => [
             ...current,
-            buildStroke({ id, authorId: ME, color: "red", points }),
+            buildStroke({ id, authorId: ME, kind, color, points }),
           ]);
           return id;
         }}
@@ -47,12 +49,17 @@ function Playground(props: Pick<PenSurfaceProps, "erasing" | "disabled">) {
 const meta = {
   title: "Room/PenSurface",
   component: Playground,
-  args: { erasing: false, disabled: false },
+  args: { erasing: false, disabled: false, kind: "pen", color: "red" },
 } satisfies Meta<typeof Playground>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Draw: Story = { name: "描く" };
+// 蛍光ペンは太く、下の線が透ける。
+export const Highlight: Story = {
+  name: "蛍光ペン",
+  args: { kind: "highlighter", color: "yellow" },
+};
 export const Erase: Story = { name: "消しゴム", args: { erasing: true } };
 // つながっていない間は描けない（カーソルで分かる）。
 export const Disabled: Story = { name: "描けない", args: { disabled: true } };

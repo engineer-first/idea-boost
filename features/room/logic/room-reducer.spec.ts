@@ -895,6 +895,7 @@ describe("applyBoardStrokeServerMessage", () => {
   const line = {
     id: "33333333-3333-4333-8333-333333333333",
     authorId: A.userId,
+    kind: "pen" as const,
     color: "black" as const,
     width: 4 as const,
     points: [0, 0, 10, 10],

@@ -375,3 +375,33 @@ describe("道具の列とズームの列", () => {
     ).toBeNull();
   });
 });
+
+describe("道具の列のペン", () => {
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    onToolChange: vi.fn(),
+    showPenTool: true,
+  };
+
+  it("ペンの絵が、今選んでいる種類と色を映す（今どのペンかが一目で分かる）", () => {
+    const { rerender } = render(
+      <CanvasZoomControls {...base} penKind="pen" penColor="red" />,
+    );
+    const pen = screen.getByRole("button", { name: "ペン" });
+    expect(pen).toHaveAttribute("data-pen-kind", "pen");
+    expect(
+      pen.querySelector<HTMLElement>("[data-pen-color]")?.style.background,
+    ).toBe("var(--ib-color-pen-red)");
+    rerender(
+      <CanvasZoomControls {...base} penKind="highlighter" penColor="yellow" />,
+    );
+    expect(pen).toHaveAttribute("data-pen-kind", "highlighter");
+    expect(
+      pen.querySelector<HTMLElement>("[data-pen-color]")?.style.background,
+    ).toBe("var(--ib-color-pen-yellow)");
+  });
+});
