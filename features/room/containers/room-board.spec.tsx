@@ -5416,6 +5416,32 @@ describe("フリーボード", () => {
     expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
   });
 
+  it("フリーボードで書くと、自分の画面に見えている所を添えて送り、アプリがその中に置く", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const viewport = document.querySelector<HTMLElement>(
+      ".personal-canvas-scroller",
+    );
+    if (!viewport) throw new Error("盤面が見つかりません。");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900);
+    submitPrivateNote("駅前で朝市");
+    const created = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "note:create");
+    expect(created).toMatchObject({
+      content: "駅前で朝市",
+      placementArea: {
+        x: expect.any(Number),
+        y: expect.any(Number),
+        width: expect.any(Number),
+        height: expect.any(Number),
+      },
+    });
+    expect(created.placementArea.width).toBeGreaterThan(0);
+  });
+
   it("盤面の下の欄に書いて Enter で、本文つきの付箋の作成を送り、つながっていない間は送れない", () => {
     const { socket } = connectWithSnapshot([], {
       phase: { kind: "free" },

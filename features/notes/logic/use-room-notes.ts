@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 // 付箋の状態とプロトコル化・楽観更新ポリシーの hook（ボード画面専用）。
 //
 // 楽観更新のポリシー:
@@ -10,7 +11,7 @@
 // - 削除: 楽観更新しない。author 以外の削除はサーバーが forbidden で拒否するため、
 //   確定（note:deleted）を待ってから消すことで「消えたのに戻る」揺れを避ける
 // - 投票: 上限判定つきでローカル反映し、受理された操作だけ送信する
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { FreeBoardPlacementArea } from "@/contracts/free-board-placement";
 import {
   type ClientMessage,
   type DotVoteKind,
@@ -94,7 +95,11 @@ export type UseRoomNotesResult = {
   applyMessage: (message: ServerMessage) => void;
   // 新規付箋は個人ツールバーへだけ挿入される。ID生成と永続化はRoomDOに一本化する。
   // content はテンプレート・具体例を起点にしたプリフィル付き作成用。
-  requestAddNote: (content?: string) => string | null;
+  // placementArea はフリーボードで書いた人の見えている所。サーバーがこの中に置く。
+  requestAddNote: (
+    content?: string,
+    placementArea?: FreeBoardPlacementArea,
+  ) => string | null;
   noteCreationPending: boolean;
   noteCreationSupported: boolean;
   noteCreationReceipt: { operationId: string; noteId: string } | null;
@@ -543,7 +548,10 @@ export function useRoomNotes({
   );
 
   const requestAddNote = useCallback(
-    (content?: string): string | null => {
+    (
+      content?: string,
+      placementArea?: FreeBoardPlacementArea,
+    ): string | null => {
       const context = noteCreationContextRef.current;
       if (
         !context.connected ||
@@ -562,6 +570,7 @@ export function useRoomNotes({
           type: "note:create",
           operationId,
           ...(content === undefined ? {} : { content }),
+          ...(placementArea === undefined ? {} : { placementArea }),
         }) === false
       ) {
         finishNoteCreation();
