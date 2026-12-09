@@ -1050,6 +1050,41 @@ describe("並べ替えと、ほかの入口から当てた流れ（ADR 0045）",
     ).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("アイデアから始めて並べ替えた流れで作ったら、始めるフェーズの返事を待つ間も、組み立てた並びを見せる", () => {
+    const steps = defaultFlowSteps([], 3);
+    const index = steps.findIndex((step) => step.id === "3-3");
+    [steps[index], steps[index + 1]] = [steps[index + 1], steps[index]];
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, startPhase: 3, steps },
+    });
+    open();
+    expect(
+      Array.from(
+        screen
+          .getByTestId("lobby-flow-guide")
+          .querySelectorAll<HTMLElement>('li[data-flow-step^="3-"]'),
+      ).map((item) => item.dataset.flowStep),
+    ).toEqual(["3-1", "3-2", "3-4", "3-3", "3-5"]);
+  });
+
+  it("並べ替えの返事を待つ間にアイデアから始めると、返事を待つ間もアイデアの既定の並びを見せる", async () => {
+    open();
+    screen
+      .getByTestId("lobby-flow-guide")
+      .querySelector<HTMLElement>('li[data-flow-step="3-4"]')
+      ?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    expect(
+      Array.from(
+        screen
+          .getByTestId("lobby-flow-guide")
+          .querySelectorAll<HTMLElement>("li[data-flow-step]"),
+      ).map((item) => item.dataset.flowStep),
+    ).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
+  });
+
   it("並べ替えの返事を待つ間に AI の流れを当てたら、当てた流れを見せる", async () => {
     open({
       recipeConsult: {

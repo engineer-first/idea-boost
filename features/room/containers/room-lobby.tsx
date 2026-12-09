@@ -18,6 +18,7 @@ import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
+import type { StartPhase } from "@/contracts/start-phase";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -224,8 +225,8 @@ export function RoomLobby({
   const arrangePending = flowSteps.flowSteps !== roomState.flowSteps;
   const shownFlowSteps =
     flowSteps.flowSteps !== null &&
-    (startPhasePending ||
-      (skipPending && (!arrangePending || lastFlowChange === "skipped")))
+    (startPhasePending || skipPending) &&
+    (!arrangePending || lastFlowChange === "skipped")
       ? defaultFlowSteps(skippedSteps.skippedSteps, startPhase.startPhase)
       : flowSteps.flowSteps;
   // 並べ替えたルーム（ADR 0045）。見本を当てるときは外すステップを送り直し、見本の順にする。
@@ -270,7 +271,15 @@ export function RoomLobby({
     () => changeBoardMode("free"),
     [changeBoardMode],
   );
-  const changeStartPhase = startPhase.change;
+  // 始めるフェーズを送ると RoomDO は並べ替えをやめるので、外したステップと同じ側として覚える。
+  const sendStartPhase = startPhase.change;
+  const changeStartPhase = useCallback(
+    (next: StartPhase) => {
+      setLastFlowChange("skipped");
+      sendStartPhase(next);
+    },
+    [sendStartPhase],
+  );
   const chooseIdeasOnly = useCallback(
     () => changeStartPhase(3),
     [changeStartPhase],
@@ -288,7 +297,7 @@ export function RoomLobby({
     applyCustomSetup: (setup) =>
       applyRoomSetup(setup, {
         boardMode: { value: boardMode.boardMode, change: boardMode.change },
-        startPhase: { value: startPhase.startPhase, change: startPhase.change },
+        startPhase: { value: startPhase.startPhase, change: changeStartPhase },
         ideaMapSettings: {
           value: ideaMapSettings.ideaMapSettings,
           change: ideaMapSettings.change,
@@ -512,7 +521,7 @@ export function RoomLobby({
         },
       }}
       boardMode={boardMode}
-      startPhase={startPhase}
+      startPhase={{ ...startPhase, change: changeStartPhase }}
       boardFeatures={boardFeatures}
       noteStyle={noteStyle}
       recipeConsult={{
