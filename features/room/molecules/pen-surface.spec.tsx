@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildStroke } from "@/contracts/board-stroke.fixture";
 import { PenSurface, type PenSurfaceProps } from "./pen-surface";
@@ -8,7 +8,7 @@ const line = buildStroke();
 function setup(props: Partial<PenSurfaceProps> = {}) {
   const onCommit = vi.fn();
   const onErase = vi.fn();
-  render(
+  const view = render(
     <PenSurface
       camera={{ x: 50, y: 20, zoom: 2 }}
       erasing={false}
@@ -22,7 +22,18 @@ function setup(props: Partial<PenSurfaceProps> = {}) {
   );
   const surface = screen.getByTestId("pen-surface");
   surface.getBoundingClientRect = () => new DOMRect(10, 10, 800, 600);
-  return { surface, onCommit, onErase };
+  return { surface, onCommit, onErase, view };
+}
+
+function draw(surface: HTMLElement): void {
+  fireEvent.pointerDown(surface, {
+    pointerId: 1,
+    button: 0,
+    clientX: 60,
+    clientY: 30,
+  });
+  fireEvent.pointerMove(surface, { pointerId: 1, clientX: 160, clientY: 30 });
+  fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 30 });
 }
 
 describe("ペンで描く面", () => {
@@ -64,5 +75,46 @@ describe("ペンで描く面", () => {
     fireEvent.pointerUp(surface, { pointerId: 1, clientX: 140, clientY: 28 });
     expect(onErase).toHaveBeenCalledExactlyOnceWith(line.id);
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("描き終えた線は、板に届くまで手元の線を残し、届いたら手元の線を外す（離した瞬間に消えない）", () => {
+    const onCommit = vi.fn(() => "44444444-4444-4444-8444-444444444444");
+    const { surface, view } = setup({ onCommit });
+    draw(surface);
+    expect(screen.getByTestId("pen-draft")).toBeInTheDocument();
+    view.rerender(
+      <PenSurface
+        camera={{ x: 50, y: 20, zoom: 2 }}
+        erasing={false}
+        color="black"
+        width={4}
+        strokes={[
+          line,
+          buildStroke({ id: "44444444-4444-4444-8444-444444444444" }),
+        ]}
+        onCommit={onCommit}
+        onErase={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("pen-draft")).not.toBeInTheDocument();
+  });
+
+  it("送れなかった線は手元に残さず、届かない線も少し待って手元から外す", () => {
+    vi.useFakeTimers();
+    try {
+      const onCommit = vi
+        .fn<PenSurfaceProps["onCommit"]>()
+        .mockReturnValueOnce(null)
+        .mockReturnValueOnce("55555555-5555-4555-8555-555555555555");
+      const { surface } = setup({ onCommit });
+      draw(surface);
+      expect(screen.queryByTestId("pen-draft")).not.toBeInTheDocument();
+      draw(surface);
+      expect(screen.getByTestId("pen-draft")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByTestId("pen-draft")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
