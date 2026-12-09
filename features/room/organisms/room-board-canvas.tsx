@@ -1210,6 +1210,22 @@ export function RoomBoardCanvas({
     onPresencePointerMove(event);
   }
 
+  // フリーボードで選んだ付箋が全部自分のものなら、選択バーやキーでまとめて消せる。
+  const canDeleteSelection =
+    phase.kind === "free" &&
+    !isDisconnected &&
+    !boardInteractionBlocked &&
+    permissions.canDeleteNote &&
+    selectedSharedNotes.length > 0 &&
+    selectedSharedNotes.every((note) =>
+      canDeleteBoardNote(phase, note, currentUserId),
+    );
+  function deleteSelection() {
+    const ids = selectedSharedNotes.map((note) => note.id);
+    onSelect(null);
+    for (const id of ids) onNoteDelete(id);
+  }
+
   function handleNoteDelete(noteId: string) {
     if (selectedNoteId === noteId) {
       onSelect(null);
@@ -1247,6 +1263,12 @@ export function RoomBoardCanvas({
           !boardInteractionBlocked &&
           permissions.canDeleteNote &&
           canDeleteBoardNote(phase, note, currentUserId)
+        }
+        deletesSharedNote={phase.kind === "free"}
+        onDeleteSelection={
+          canDeleteSelection && selectionIds.includes(note.id)
+            ? handler("onDeleteSelection", deleteSelection)
+            : undefined
         }
         canEditNote={
           sharedNoteInlineEditing &&
@@ -1711,6 +1733,24 @@ export function RoomBoardCanvas({
                   ? "blur(4px)"
                   : "none",
             }}
+            onKeyDown={(event) => {
+              // 範囲ドラッグで選んだ後はフォーカスが盤面に残る。付箋の上と同じく Delete・Backspace で消す。
+              if (
+                !canDeleteSelection ||
+                (event.key !== "Delete" && event.key !== "Backspace") ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.repeat ||
+                event.nativeEvent.isComposing ||
+                (event.target !== event.currentTarget &&
+                  (event.target as HTMLElement).dataset.canvasBackground !==
+                    "true")
+              )
+                return;
+              event.preventDefault();
+              deleteSelection();
+            }}
             onPointerDownCapture={handleViewportPointerDown}
             onPointerUp={(event) => {
               finishAdoptionPointer(event);
@@ -1797,6 +1837,9 @@ export function RoomBoardCanvas({
                           isPhoneBoard
                             ? () => setPhoneAddMode((on) => !on)
                             : undefined
+                        }
+                        onDelete={
+                          canDeleteSelection ? deleteSelection : undefined
                         }
                         onDuplicate={() =>
                           onDuplicateNotes(

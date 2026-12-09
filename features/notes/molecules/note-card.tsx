@@ -77,6 +77,10 @@ export type NoteCardProps = {
   disabled?: boolean;
   canEditNote: boolean;
   canDeleteNote: boolean;
+  // 共有の付箋も Delete・Backspace で消せる板（フリーボード）か。ほかの板は非公開の付箋だけを消す。
+  deletesSharedNote?: boolean;
+  // 2 枚以上選んでいるときの Delete・Backspace で、選んだ付箋をまとめて消す。消せないときは渡さない。
+  onDeleteSelection?: () => void;
   canMoveNote: boolean;
   canExcludeNote?: boolean;
   canRestoreNote?: boolean;
@@ -355,6 +359,8 @@ export function NoteCard({
   disabled = false,
   canEditNote,
   canDeleteNote,
+  deletesSharedNote = false,
+  onDeleteSelection,
   canMoveNote,
   canExcludeNote = false,
   canRestoreNote = false,
@@ -971,10 +977,20 @@ export function NoteCard({
     // 付箋のSpaceは一時パン。native controls/editorとは分ける。
     if (event.code === "Space" || event.key === " ") return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (isMultiSelected) return;
+    if (isMultiSelected) {
+      if (
+        onDeleteSelection &&
+        (event.key === "Delete" || event.key === "Backspace")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        onDeleteSelection();
+      }
+      return;
+    }
+    const deletable = note.visibility === "private" || deletesSharedNote;
     const isDeleteKey =
-      event.key === "Delete" ||
-      (event.key === "Backspace" && note.visibility === "private");
+      event.key === "Delete" || (event.key === "Backspace" && deletable);
     const targetsNote =
       event.key === "Enter" || isDeleteKey || isPrintableCharacterKey(event);
     if (!targetsNote) return;
@@ -985,7 +1001,7 @@ export function NoteCard({
       return;
     }
     if (isDeleteKey) {
-      if (canDeleteNote && note.visibility === "private") onDelete(note.id);
+      if (canDeleteNote && deletable) onDelete(note.id);
       return;
     }
     if (!canEditNote || editingDisabled) return;

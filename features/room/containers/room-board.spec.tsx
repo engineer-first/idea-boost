@@ -5943,6 +5943,106 @@ describe("フリーボード", () => {
     ]);
   });
 
+  it("フリーボードで自分の付箋は、選んで Delete・Backspace・消すボタンで消せる（2 枚以上もまとめて）。ほかの人の付箋を含むと消すボタンは出ない", () => {
+    const second = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const others = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: second, content: "ふたつめ", x: 300, y: 620 }),
+      protocolNote({
+        id: others,
+        authorId: OTHER_USER_ID,
+        content: "ほかの人",
+        x: 900,
+        y: 300,
+      }),
+    ];
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const deleted = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:delete")
+        .map((message) => message.noteId);
+    const surfaceOf = (id: string) =>
+      within(
+        screen
+          .getAllByTestId("note-card")
+          .find((card) => card.dataset.noteId === id) as HTMLElement,
+      ).getByRole("button", { name: "付箋" });
+    const press = (id: string, shiftKey = false) => {
+      const surface = surfaceOf(id);
+      const point = { pointerId: 1, clientX: 10, clientY: 10, shiftKey };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    };
+
+    press(NOTE_ID);
+    fireEvent.keyDown(surfaceOf(NOTE_ID), { key: "Delete" });
+    expect(deleted()).toEqual([NOTE_ID]);
+
+    press(second);
+    fireEvent.keyDown(surfaceOf(second), { key: "Backspace" });
+    expect(deleted()).toEqual([NOTE_ID, second]);
+
+    press(others);
+    fireEvent.keyDown(surfaceOf(others), { key: "Delete" });
+    expect(deleted()).toEqual([NOTE_ID, second]);
+    expect(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).queryByRole(
+        "button",
+        { name: "付箋を消す" },
+      ),
+    ).toBeNull();
+
+    press(NOTE_ID);
+    press(second, true);
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "付箋を消す" },
+      ),
+    );
+    expect(deleted()).toEqual([NOTE_ID, second, NOTE_ID, second]);
+
+    // 2 枚選んだときも、キーで選んだ付箋をまとめて消せる。
+    press(NOTE_ID);
+    press(second, true);
+    fireEvent.keyDown(surfaceOf(second), { key: "Delete" });
+    expect(deleted()).toEqual([
+      NOTE_ID,
+      second,
+      NOTE_ID,
+      second,
+      NOTE_ID,
+      second,
+    ]);
+
+    // 範囲ドラッグで選ぶと盤面にフォーカスが残るので、盤面で押しても消せる。
+    press(NOTE_ID);
+    press(second, true);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+    press(others);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+
+    // ほかの人の付箋が混ざった 2 枚は、付箋の上で押しても消さない。
+    press(NOTE_ID);
+    press(others, true);
+    fireEvent.keyDown(surfaceOf(NOTE_ID), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+
+    // つながっていない間は、盤面で押しても消さない（切れた時点で選択も解ける）。
+    press(NOTE_ID);
+    press(second, true);
+    act(() => socket.simulateUnexpectedClose());
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+  });
+
   it("フリーボードで 2 枚選ぶとグループにでき、枠と名前が出る。グループの付箋を選ぶと解ける", () => {
     const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const notes = [
