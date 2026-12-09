@@ -295,7 +295,7 @@ it("本文を全部消しても、開いた入力欄は閉じない（打ち直�
     const text = fake.text("problem");
     text.delete(0, text.length);
   });
-  expect(within(problem).getByRole("textbox")).toBeVisible();
+  expect(await within(problem).findByRole("textbox")).toBeVisible();
   expect(
     within(problem).queryByRole("button", { name: "課題を書く" }),
   ).toBeNull();
