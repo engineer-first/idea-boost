@@ -691,7 +691,7 @@ export function RoomBoard({
   const freeBoardGrouping = roomState.phase.kind === "free";
   const handleGroupCreate = useCallback(
     (name: string, noteIds: string[]) => {
-      createGroup(name, noteIds);
+      createGroup(name, noteIds, { exclusive: freeBoardGrouping });
       if (freeBoardGrouping)
         void captureAnalyticsEvent("free_board_group", { action: "group" });
     },

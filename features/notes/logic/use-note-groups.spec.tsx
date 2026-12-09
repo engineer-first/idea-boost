@@ -128,4 +128,46 @@ describe("useNoteGroups", () => {
       name: "新名",
     });
   });
+
+  it("フリーボード（exclusive）では付箋を前のグループから抜き、流れに沿う整理では抜かない", () => {
+    const a = "11111111-1111-4111-8111-111111111111";
+    const b = "22222222-2222-4222-8222-222222222222";
+    const c = "33333333-3333-4333-8333-333333333333";
+    const d = "44444444-4444-4444-8444-444444444444";
+    const snapshot = (groups: ReturnType<typeof buildGroup>[]) => ({
+      type: "snapshot" as const,
+      phaseRevision: 0,
+      notes: [],
+      members: [],
+      phase: buildPhaseStep(1),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" as const },
+      serverNow: Date.now(),
+      groups,
+    });
+    const flow = setup();
+    act(() =>
+      flow.result.current.applyMessage(
+        snapshot([buildGroup({ noteIds: [a, b, c] })]),
+      ),
+    );
+    act(() => flow.result.current.createGroup("新しい", [a, d]));
+    expect(flow.result.current.groups[0]?.noteIds).toEqual([a, b, c]);
+
+    const free = setup();
+    act(() =>
+      free.result.current.applyMessage(
+        snapshot([buildGroup({ noteIds: [a, b, c] })]),
+      ),
+    );
+    act(() =>
+      free.result.current.createGroup("新しい", [a, d], { exclusive: true }),
+    );
+    expect(free.result.current.groups.map((group) => group.noteIds)).toEqual([
+      [b, c],
+      [a, d],
+    ]);
+  });
 });

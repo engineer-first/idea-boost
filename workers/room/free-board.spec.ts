@@ -922,7 +922,25 @@ describe("フリーボードのグループ", () => {
       });
       expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
     }
-    send(a, { type: "group:delete", groupId: crypto.randomUUID() });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("先に解かれたグループを解いても、断らず何もしない", async () => {
+    const { a, b } = await startFree();
+    const ids = await writeNotes(a, b, ["一", "二"]);
+    const groupId = crypto.randomUUID();
+    send(a, { type: "group:create", group: group(groupId, "まとめ", ids) });
+    await replyOf(b, "group:updated");
+    send(a, { type: "group:delete", groupId });
+    await replyOf(b, "group:deleted");
+    send(b, { type: "group:delete", groupId });
+    // 断りの代わりに、次の操作がふつうに通る。
+    send(b, {
+      type: "note:create",
+      content: "三",
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(b, "note:inserted")).toMatchObject({
+      note: { content: "三" },
+    });
   });
 });

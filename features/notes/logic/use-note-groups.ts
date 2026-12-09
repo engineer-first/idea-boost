@@ -10,7 +10,12 @@ import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 export type UseNoteGroupsResult = {
   groups: PersistentGroup[];
   applyMessage: (message: ServerMessage) => void;
-  createGroup: (name: string, noteIds: string[]) => void;
+  // exclusive: 付箋を前のグループから抜く（フリーボード。付箋は 1 つのグループにだけ入る）。
+  createGroup: (
+    name: string,
+    noteIds: string[],
+    options?: { exclusive?: boolean },
+  ) => void;
   renameGroup: (groupId: string, name: string) => void;
   deleteGroup: (groupId: string) => void;
 };
@@ -49,7 +54,7 @@ export function useNoteGroups({
   }, []);
 
   const createGroup = useCallback(
-    (name: string, noteIds: string[]) => {
+    (name: string, noteIds: string[], options?: { exclusive?: boolean }) => {
       const newGroup = {
         id: crypto.randomUUID(),
         name,
@@ -59,6 +64,7 @@ export function useNoteGroups({
       // （確定はサーバーの group:updated / group:deleted で届く）。
       setGroups((current) => [
         ...current.flatMap((group) => {
+          if (!options?.exclusive) return [group];
           const remaining = group.noteIds.filter((id) => !noteIds.includes(id));
           if (remaining.length === group.noteIds.length) return [group];
           return remaining.length >= 2

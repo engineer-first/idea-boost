@@ -766,7 +766,10 @@ export function RoomBoardCanvas({
     if (phoneAddMode && selectionIds.length === 0) setPhoneAddMode(false);
   }, [phoneAddMode, selectionIds.length]);
   const renderGroups = getBoardRenderGroups(
-    notes,
+    // たたんだ枝で隠した付箋は枠に含めない。
+    hiddenNoteIds.size > 0
+      ? notes.filter((note) => !hiddenNoteIds.has(note.id))
+      : notes,
     groups,
     phase,
     isAdditionalWritingStep,

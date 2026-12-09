@@ -10,6 +10,9 @@
 }
 .bar {
   display: flex;
+  /* 狭い画面で操作が増えても画面からはみ出さず、次の行へ折り返す。 */
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 2px;
   padding: 3px;

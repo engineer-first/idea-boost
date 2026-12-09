@@ -414,10 +414,12 @@ export const groupHandlers: MessageHandlers<
     const group = listGroups(ctx.sql).find(
       (candidate) => candidate.id === message.groupId,
     );
-    if (phase.kind !== "free" || !group) {
+    if (phase.kind !== "free") {
       replyForbidden(ctx);
       return;
     }
+    // 先に誰かが解いた・付箋が抜けて解けたグループは、何もしない（解きたい形になっている）。
+    if (!group) return;
     deleteBoardGroup(ctx, group, phase);
   },
 };

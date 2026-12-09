@@ -92,6 +92,7 @@ export function useMoveHistory({
         "note:bulk-restore",
         "group:create",
         "group:update-name",
+        "group:delete",
         "idea-map:resize",
         "note:vote",
         "note:vote-reset",
@@ -171,6 +172,11 @@ export function useMoveHistory({
               ? message.group.id === request.group.id
               : message.group.id === request.groupId &&
                 message.group.name === request.name)
+          );
+        if (request.type === "group:delete")
+          return (
+            message.type === "group:deleted" &&
+            message.groupId === request.groupId
           );
         if (request.type === "idea-map:resize")
           return message.type === "idea-map:state";

@@ -82,7 +82,12 @@ function freeBoardRenderGroups(
   groups: PersistentGroup[],
   noteSize: NoteSize,
 ): RenderGroup[] {
-  const sortedGroups = [...groups].sort((a, b) => a.id.localeCompare(b.id));
+  // 色はグループの付箋で決める（ほかのグループを足し引きしても変わりにくい）。
+  const sortedGroups = [...groups].sort(
+    (a, b) =>
+      groupColorKey(a.noteIds).localeCompare(groupColorKey(b.noteIds)) ||
+      a.id.localeCompare(b.id),
+  );
   return sortedGroups.flatMap((group, index) => {
     const members = notes.filter(
       (note) => !note.excluded && group.noteIds.includes(note.id),
