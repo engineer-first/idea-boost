@@ -49,3 +49,16 @@ describe("canRestartWriting", () => {
     },
   );
 });
+
+describe("並べ替えたルームの書き足し", () => {
+  it("3番目に動かした共有は、共有が一巡するまで書き足しへ戻れない", () => {
+    const phase = {
+      kind: "step",
+      phase: 1,
+      step: 3,
+      stepKind: "share",
+      stepId: "1-2",
+    } as const;
+    expect(canRestartWriting(phase, null)).toBe(false);
+  });
+});

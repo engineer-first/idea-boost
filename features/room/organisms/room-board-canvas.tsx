@@ -33,8 +33,10 @@ import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import {
+  isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
+  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -578,7 +580,7 @@ export function RoomBoardCanvas({
   const selectionMessages = useTranslations("app.freeBoard.selection");
   const publishBlockedHint = canvasMessages("publishBlocked");
   const isAdditionalWritingStep =
-    isAdditionalWriting && phase.kind === "step" && phase.step === 1;
+    isAdditionalWriting && isPersonalWritingStep(phase);
   const [writingExpanded, setWritingExpanded] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
@@ -1043,7 +1045,7 @@ export function RoomBoardCanvas({
     !freeBoardRoom &&
     phase.kind === "step" &&
     phase.phase === 3 &&
-    (phase.step >= 2 || notes.length > 0);
+    (!isPersonalWritingStep(phase) || notes.length > 0);
   // 採用した付箋は拡大とはんこで周りへはみ出すので、隣の付箋とグループ名を避ける向きを選ぶ。
   // 2軸マップは付箋の座標が別の平面なので、既定の置き方のままにする。
   const decisionPlacement =
@@ -1083,8 +1085,7 @@ export function RoomBoardCanvas({
       : ideaMapIsDragging
         ? mapSizeMessages("disabledDragging")
         : null;
-  const isPersonalNoteEntryPhase =
-    phase.kind === "step" && phase.step === 1 && phase.phase <= 3;
+  const isPersonalNoteEntryPhase = isPersonalWritingStep(phase);
   // 最初のステップ（1-1、アイデアから始めた部屋は 3-1）は、タイマーの前でも自分の付箋を書ける（RoomDO と同じ）。
   const isInitialPersonalEntryPhase = isPhaseStep(
     phase,
@@ -1111,10 +1112,10 @@ export function RoomBoardCanvas({
     ? `${styles.personalWorkspacePanel} ${styles.additionalWritingPanel} ${writingExpanded ? styles.writingExpanded : ""} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 lg:inset-x-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
     : isPersonalNoteEntryPhase
       ? `${styles.personalWorkspacePanel} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 sm:bottom-4 lg:inset-x-5 lg:bottom-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
-      : `pointer-events-none absolute right-3 ${phase.kind === "step" && phase.step === 2 ? "bottom-[5.25rem] lg:bottom-3" : "bottom-[5.25rem]"} top-[var(--board-timer-row-bottom,4.5rem)] min-[640px]:group-data-[connection-status=closed]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=connecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=reconnecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=auth-required]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=unavailable]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[board-failure-notice=true]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] z-30 flex w-[min(15rem,calc(100vw-1.5rem))] items-start max-[639px]:top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] max-[639px]:h-[var(--board-private-dock-height,20rem)] ${moveHistory ? "max-[639px]:bottom-[var(--board-private-dock-bottom)] max-[639px]:max-h-[max(0px,calc(100%-var(--board-private-dock-bottom)-16.5rem))]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[var(--board-private-dock-bottom,11.5rem)] max-[639px]:max-h-[calc(100%-16rem)]" : "max-[639px]:bottom-[var(--board-private-dock-bottom,7.5rem)] max-[639px]:max-h-[calc(100%-12rem)]"}`;
+      : `pointer-events-none absolute right-3 ${isSharingStep(phase) ? "bottom-[5.25rem] lg:bottom-3" : "bottom-[5.25rem]"} top-[var(--board-timer-row-bottom,4.5rem)] min-[640px]:group-data-[connection-status=closed]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=connecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=reconnecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=auth-required]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=unavailable]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[board-failure-notice=true]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] z-30 flex w-[min(15rem,calc(100vw-1.5rem))] items-start max-[639px]:top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] max-[639px]:h-[var(--board-private-dock-height,20rem)] ${moveHistory ? "max-[639px]:bottom-[var(--board-private-dock-bottom)] max-[639px]:max-h-[max(0px,calc(100%-var(--board-private-dock-bottom)-16.5rem))]" : isSharingStep(phase) ? "max-[639px]:bottom-[var(--board-private-dock-bottom,11.5rem)] max-[639px]:max-h-[calc(100%-16rem)]" : "max-[639px]:bottom-[var(--board-private-dock-bottom,7.5rem)] max-[639px]:max-h-[calc(100%-12rem)]"}`;
   // 下のシートは左右いっぱいに広げ、下端は右の欄と同じく下の操作の段の上にそろえる。
   // 全部見せるときも、右の欄と同じくタイマーの段と発表の案内の下で止める。
-  const privateNotesSheetContainerClassName = `pointer-events-none absolute inset-x-3 top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] z-30 flex items-end ${moveHistory ? "bottom-[var(--board-private-dock-bottom)]" : phase.kind === "step" && phase.step === 2 ? "bottom-[var(--board-private-dock-bottom,11.5rem)]" : "bottom-[var(--board-private-dock-bottom,7.5rem)]"}`;
+  const privateNotesSheetContainerClassName = `pointer-events-none absolute inset-x-3 top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] z-30 flex items-end ${moveHistory ? "bottom-[var(--board-private-dock-bottom)]" : isSharingStep(phase) ? "bottom-[var(--board-private-dock-bottom,11.5rem)]" : "bottom-[var(--board-private-dock-bottom,7.5rem)]"}`;
   const adoptionPointerNoteIdRef = useRef<string | null>(null);
   // 採用の当たり判定は付箋の上に重なるので、付箋側の除外ボタンへホバーを伝える。
   const [adoptionHoverNoteId, setAdoptionHoverNoteId] = useState<string | null>(
@@ -1225,7 +1226,7 @@ export function RoomBoardCanvas({
             ),
           )
         : waitingTurnHint
-      : phase.kind === "step" && phase.step === 2
+      : isSharingStep(phase)
         ? canPublishPrivateNote
           ? ownTurnHint(
               canvasMessages(
@@ -1496,7 +1497,7 @@ export function RoomBoardCanvas({
           !boardInteractionBlocked &&
           permissions.canEditNote &&
           phase.kind === "step" &&
-          phase.step !== 1 &&
+          !isPersonalWritingStep(phase) &&
           !note.excluded
         }
         canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
@@ -2716,18 +2717,11 @@ export function RoomBoardCanvas({
                 workspaceCollapsible={isAdditionalWritingStep}
                 workspaceExpanded={writingExpanded}
                 onWorkspaceExpandedChange={setWritingExpanded}
-                expandOnWorkspaceExit={
-                  phase.kind === "step" && phase.step === 2
-                }
+                expandOnWorkspaceExit={isSharingStep(phase)}
                 workspaceExitTransitionPending={isPrivateNotesHandoffPending}
                 editingDisabled={isResultStep(phase)}
                 defaultExpanded={
-                  (phase.kind === "step" &&
-                    phase.step === 1 &&
-                    phase.phase <= 3) ||
-                  isPhaseStep(phase, 1, 2) ||
-                  isPhaseStep(phase, 2, 2) ||
-                  isPhaseStep(phase, 3, 2)
+                  isPersonalWritingStep(phase) || isSharingStep(phase)
                 }
                 expandRequest={expandPrivateNotesRequest}
                 addRequest={addPrivateNoteRequest}

@@ -42,8 +42,10 @@ import {
 } from "@/components/ui/popover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
+  isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
+  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -344,8 +346,7 @@ export function RoomBoardHeader({
       board?.style.removeProperty("--board-connection-notice-bottom");
     };
   }, [connectionStatus, failureNotice]);
-  const activeSharing =
-    phase.kind === "step" && phase.step === 2 ? sharing : null;
+  const activeSharing = isSharingStep(phase) ? sharing : null;
   const transitioning = activeSharing?.startsAt != null;
   const presenter =
     activeSharing?.currentIndex != null
@@ -515,7 +516,7 @@ export function RoomBoardHeader({
       return;
     const startKey = `${inviteCode}:${currentUserId}:${phaseRevision}:${guidePhaseKey}:${activeSharing?.revision ?? ""}`;
     if (requestedTimerStart.current === startKey) return;
-    if (phase.step === 2) {
+    if (isSharingStep(phase)) {
       if (
         activeSharing?.status === "ready" &&
         !transitioning &&
@@ -557,8 +558,7 @@ export function RoomBoardHeader({
     [handleGuidePhaseReady, startPhase],
   );
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
-  const isPhaseThreePrivateNoteEntry =
-    phase.kind === "step" && phase.phase === 3 && phase.step === 1;
+  const isPhaseThreePrivateNoteEntry = isPhaseStep(phase, 3, 1);
   const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);
   // 自由に並べたルーム（RoomDO が種類を添える）は、最後のステップがどの種類でも完了で終える。
   const completesHere =
@@ -834,7 +834,7 @@ export function RoomBoardHeader({
       <div
         data-testid="board-header-row"
         data-map-workspace={isIdeaMapWorkspaceStep || undefined}
-        className={`pointer-events-none absolute inset-x-3 top-3 ${phoneGaugeOffset} bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : phase.kind === "step" && phase.step === 2 ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
+        className={`pointer-events-none absolute inset-x-3 top-3 ${phoneGaugeOffset} bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : isSharingStep(phase) ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
       >
         <div
           className="pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain max-[639px]:pointer-events-auto"
@@ -1497,14 +1497,12 @@ export function RoomBoardHeader({
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
           {connectionStatus !== "open" ||
           failureNotice ||
-          (phase.kind === "step" && phase.step === 1) ? (
+          isPersonalWritingStep(phase) ? (
             <div
               data-testid="board-connection-slot"
               // 幅が狭いと中央上部のステップの並びが右へはみ出すため、接続の案内を前面に出す。
               className={`relative z-[1] ${
-                phase.kind === "step" && phase.step === 1
-                  ? "min-h-[38px] sm:min-h-0"
-                  : ""
+                isPersonalWritingStep(phase) ? "min-h-[38px] sm:min-h-0" : ""
               }`}
             >
               <RoomConnectionNotice

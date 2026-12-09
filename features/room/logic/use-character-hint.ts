@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppLocale } from "@/contracts/app-locale";
+import { defaultStepPositionOf } from "@/contracts/flow-steps";
 import {
   isPersonalWritingStep,
+  isPhaseStep,
   isResultStep,
+  isSharingStep,
   type RoomPhase,
 } from "@/contracts/phase";
 import type { TimerState } from "@/contracts/room-protocol";
@@ -65,6 +68,14 @@ type StepHints = Record<
   number,
   Record<number, readonly [string, string, string, string]>
 >;
+
+// 並べ替えたルームは、種類から求める既定のステップの一言を使う（位置の別の種類の一言を出さない）。
+function stepHintsAt(
+  hints: StepHints,
+  position: { phase: number; step: number },
+): readonly [string, string, string, string] | undefined {
+  return hints[position.phase]?.[position.step];
+}
 
 const STEP_HINTS_JA: StepHints = {
   1: {
@@ -317,12 +328,12 @@ export function useCharacterHint({
         ? (locale === "en"
             ? DECISION_WITHOUT_VOTES_HINTS_EN
             : DECISION_WITHOUT_VOTES_HINTS_JA)[phase.phase]
-        : (locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA)[phase.phase]?.[
-            phase.step
-          ]
+        : stepHintsAt(
+            locale === "en" ? STEP_HINTS_EN : STEP_HINTS_JA,
+            defaultStepPositionOf(phase),
+          )
       : undefined;
-  const isMapStep =
-    phase.kind === "step" && phase.phase === 3 && phase.step === 3;
+  const isMapStep = isPhaseStep(phase, 3, 3);
   const customY = isMapStep ? customIdeaMapAxes?.y : undefined;
   const customX = isMapStep ? customIdeaMapAxes?.x : undefined;
   // 開始の一言を送り直す条件（stepHints の変化）を、軸の名前が変わったときだけに保つ。
@@ -422,10 +433,10 @@ export function useCharacterHint({
                 Date.now() - startedAt.current >= 30_000
               ? "empty"
               : null;
-      const isSharingStep = phase.kind === "step" && phase.step === 2;
+      const sharingStep = isSharingStep(phase);
       // 時間切れの一言を出した後に最後の人が終えても、共有の完了は別に知らせる。
       const seenKey =
-        kind === "ended" && isSharingStep && sharingRole === "finished"
+        kind === "ended" && sharingStep && sharingRole === "finished"
           ? "sharingFinished"
           : kind;
       if (kind && seenKey && !seen.current.has(seenKey)) {
@@ -437,7 +448,7 @@ export function useCharacterHint({
         show(
           seenKey === "sharingFinished"
             ? hints.sharingFinished
-            : kind === "ended" && isSharingStep
+            : kind === "ended" && sharingStep
               ? sharingRole === "presenter"
                 ? hints.sharingEndedPresenter
                 : hints.sharingEndedListener

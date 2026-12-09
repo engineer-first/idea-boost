@@ -24,7 +24,13 @@ import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { ContinuationCard } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
-import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isPersonalWritingStep,
+  isPhaseStep,
+  isPresenterViewFollowStep,
+  isSharingStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
@@ -129,8 +135,8 @@ function isPrivateNotesWorkspaceHandoff(
     from.kind === "step" &&
     to.kind === "step" &&
     from.phase === to.phase &&
-    from.step === 1 &&
-    to.step === 2
+    isPersonalWritingStep(from) &&
+    isSharingStep(to)
   );
 }
 
@@ -139,9 +145,7 @@ function getPersonalNoteExamples(
   examples: readonly string[] = HMW_EXAMPLES,
 ): readonly string[] {
   // 例付箋は問い作成（2-1）だけで使う。
-  return phase.kind === "step" && phase.phase === 2 && phase.step === 1
-    ? examples
-    : [];
+  return isPhaseStep(phase, 2, 1) ? examples : [];
 }
 
 const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];

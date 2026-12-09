@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   boardFlowStepsOf,
   defaultFlowSteps,
+  defaultStepKeyOf,
+  defaultStepPositionOf,
   FLOW_STEPS_MAX,
   type FlowStepItem,
   FlowStepsSchema,
@@ -11,6 +13,7 @@ import {
   nextFlowPhase,
   previousFlowPhaseOfKind,
   readFlowSteps,
+  stepNameKeyOf,
   withStepKind,
 } from "./flow-steps";
 import { listFlowSteps } from "./room-flow";
@@ -285,5 +288,62 @@ describe("ボードに並べるステップ", () => {
       { phase: 3, step: 4, kind: "map", key: "3-3" },
       { phase: 3, step: 5, kind: "decide", key: "3-5" },
     ]);
+  });
+});
+
+describe("足したステップの名前・案内・既定の時間を引く位置", () => {
+  it("既定の識別子はその鍵、足したステップは同じフェーズの同じ種類の既定のステップ", () => {
+    expect(
+      defaultStepPositionOf({
+        phase: 2,
+        step: 1,
+        stepId: "2-4",
+        stepKind: "decide",
+      }),
+    ).toEqual({ phase: 2, step: 4 });
+    expect(
+      defaultStepPositionOf({
+        phase: 1,
+        step: 6,
+        stepId: "xa",
+        stepKind: "vote",
+      }),
+    ).toEqual({ phase: 1, step: 4 });
+  });
+
+  it("そのフェーズに無い種類（アイデアのグループ化・課題の2軸評価）は、ほかのフェーズの同じ種類のステップを使い、位置の別の種類を拾わない", () => {
+    expect(
+      defaultStepPositionOf({
+        phase: 3,
+        step: 5,
+        stepId: "xg",
+        stepKind: "group",
+      }),
+    ).toEqual({ phase: 1, step: 3 });
+    expect(stepNameKeyOf({ phase: 1, step: 2, kind: "map", key: "xm" })).toBe(
+      "3-3",
+    );
+  });
+});
+
+describe("ステップの内容（名前・紹介・案内）を引く鍵", () => {
+  it("並べ替えていない進行状態は今の位置、並べ替えたルームは種類から求める既定のステップの鍵", () => {
+    expect(defaultStepKeyOf({ phase: 1, step: 2 })).toBe("1-2");
+    expect(
+      defaultStepKeyOf({
+        phase: 1,
+        step: 2,
+        stepKind: "vote",
+        stepId: "1-4",
+      }),
+    ).toBe("1-4");
+    expect(
+      defaultStepKeyOf({
+        phase: 1,
+        step: 3,
+        stepKind: "vote",
+        stepId: "xa1",
+      }),
+    ).toBe("1-4");
   });
 });

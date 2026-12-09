@@ -1,4 +1,9 @@
-import { isResultStep, type RoomPhase } from "@/contracts/phase";
+import { defaultStepPositionOf } from "@/contracts/flow-steps";
+import {
+  isPersonalWritingStep,
+  isResultStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 
 export type BoardPermissions = {
   // 付箋作成入口
@@ -44,14 +49,14 @@ const ALL_DISABLED: BaseBoardPermissions = {
   canDecide: false,
 };
 
-function getBaseBoardPermissions(phase: RoomPhase): BaseBoardPermissions {
-  if (phase.kind === "lobby") {
+function getBaseBoardPermissions(current: RoomPhase): BaseBoardPermissions {
+  if (current.kind === "lobby") {
     return ALL_DISABLED;
   }
 
   // フリーボードは白板として、付箋を書く・直す・動かす・消すだけができる。
   // 書いたらすぐ全員の板に出るので、マイ付箋の欄は使わない。
-  if (phase.kind === "free") {
+  if (current.kind === "free") {
     return {
       ...ALL_DISABLED,
       canCreateNote: true,
@@ -62,6 +67,10 @@ function getBaseBoardPermissions(phase: RoomPhase): BaseBoardPermissions {
       canGroupNote: true,
     };
   }
+
+  // 並べ替えたルームは位置でなく種類で操作を決める（ADR 0045）。足したステップや動かしたステップは、
+  // 既定の並びで同じ種類のステップの位置に置き換えて引く。並べ替えていないルームは今の位置のまま。
+  const phase = defaultStepPositionOf(current);
 
   // フェーズ1
   if (phase.phase === 1) {
@@ -345,5 +354,7 @@ export function canDeleteBoardNote(
   currentUserId: string | undefined,
 ): boolean {
   if (phase.kind === "free") return note.authorId === currentUserId;
-  return phase.kind === "step" && phase.step !== 1 && !note.excluded;
+  return (
+    phase.kind === "step" && !isPersonalWritingStep(phase) && !note.excluded
+  );
 }

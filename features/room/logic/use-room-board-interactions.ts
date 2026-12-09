@@ -7,7 +7,11 @@ import type {
 } from "react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
-import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isPersonalWritingStep,
+  isPhaseStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { SharingState } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import type { Note } from "@/features/notes";
@@ -232,7 +236,7 @@ export function useRoomBoardInteractions({
     !freeBoardRoom &&
     phase.kind === "step" &&
     phase.phase === 3 &&
-    (phase.step >= 2 || notes.length > 0);
+    (!isPersonalWritingStep(phase) || notes.length > 0);
 
   const {
     camera,
@@ -260,9 +264,7 @@ export function useRoomBoardInteractions({
     handlePointerEnd: onCanvasPointerEnd,
   } = useCanvasCamera({
     viewportRef: boardScrollerRef,
-    isViewportEnabled:
-      isAdditionalWriting ||
-      !(phase.kind === "step" && phase.step === 1 && phase.phase <= 3),
+    isViewportEnabled: isAdditionalWriting || !isPersonalWritingStep(phase),
     getFitInsets,
     notes,
     extraFitAreas,
@@ -272,7 +274,7 @@ export function useRoomBoardInteractions({
       !freeBoardRoom &&
       phase.kind === "step" &&
       phase.phase === 3 &&
-      (phase.step >= 2 || notes.length > 0),
+      (!isPersonalWritingStep(phase) || notes.length > 0),
     ideaMapFitKey:
       usesIdeaMapViewport && phase.kind === "step"
         ? `${phase.phase}-${phase.step}`
@@ -507,7 +509,7 @@ export function useRoomBoardInteractions({
       ? notePositionFromClient
       : undefined,
     canMoveSharedNotes,
-    keepPrivateDragInList: phase.kind === "step" && phase.step === 1,
+    keepPrivateDragInList: isPersonalWritingStep(phase),
     canPublish,
     onNoteDragStart,
     onNoteDragMove,
@@ -601,8 +603,7 @@ export function useRoomBoardInteractions({
           }
           if (
             !toolbarBounds ||
-            (!isPointerOverToolbar &&
-              !(phase.kind === "step" && phase.step === 1))
+            (!isPointerOverToolbar && !isPersonalWritingStep(phase))
           )
             return preview;
 
@@ -630,8 +631,7 @@ export function useRoomBoardInteractions({
           );
           return {
             ...preview,
-            ...(phase.kind === "step" &&
-            phase.step === 1 &&
+            ...(isPersonalWritingStep(phase) &&
             (clipRight > 0 || clipBottom > 0)
               ? { clipPath: `inset(0px ${clipRight}px ${clipBottom}px 0px)` }
               : {}),

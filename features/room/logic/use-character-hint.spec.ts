@@ -130,6 +130,24 @@ describe("キャラクターの一言", () => {
     expect(result.current.message).not.toContain("集め");
   });
 
+  it("並べ替えて2番目に置いた投票は、共有でなく投票の一言を出す", () => {
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 2,
+          stepKind: "vote",
+          stepId: "1-4",
+        },
+        timer: { status: "idle" },
+        serverOffsetMs: 0,
+        noteCount: 1,
+      }),
+    );
+    expect(result.current.message).toBe("取り組みたい課題に、票を入れよう。");
+  });
+
   it("未開始でも工程開始を案内し、工程変更で次の案内へ切り替える", () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
