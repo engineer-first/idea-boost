@@ -482,6 +482,34 @@ export function RoomOutcomeView({
           aria-label={t("steps.idea")}
           className={`${styles.decisions} ${styles.section}`}
         >
+          {/* 決めた課題と問いは、開かなくても採用したアイデアの上に順に見せる。 */}
+          {cards.length > 0 ? (
+            <div className={styles.contextNotes}>
+              {cards.map(({ label, key }) => (
+                <StickyNote
+                  key={key}
+                  noteId={`outcome-${key}`}
+                  color={null}
+                  decisionPresentation="reference"
+                  className={styles.contextNote}
+                  style={{ width: "100%", height: "auto" }}
+                >
+                  <div className={styles.noteContent}>
+                    <h2>{label}</h2>
+                    <p>
+                      {!available && (
+                        <>
+                          <span>{t("unconfirmed")}</span>
+                          {"\n"}
+                        </>
+                      )}
+                      {outcome?.[key] ?? t("unknown")}
+                    </p>
+                  </div>
+                </StickyNote>
+              ))}
+            </div>
+          ) : null}
           <StickyNote
             noteId="outcome-idea"
             color="yellow"
@@ -502,36 +530,6 @@ export function RoomOutcomeView({
               </p>
             </div>
           </StickyNote>
-          {cards.length > 0 ? (
-            <details open={!reflection} className={styles.decisionContext}>
-              <summary>{t("reviewContext")}</summary>
-              <div className={styles.contextNotes}>
-                {cards.map(({ label, key }) => (
-                  <StickyNote
-                    key={key}
-                    noteId={`outcome-${key}`}
-                    color={null}
-                    decisionPresentation="reference"
-                    className={styles.contextNote}
-                    style={{ width: "100%", height: "auto" }}
-                  >
-                    <div className={styles.noteContent}>
-                      <h2>{label}</h2>
-                      <p>
-                        {!available && (
-                          <>
-                            <span>{t("unconfirmed")}</span>
-                            {"\n"}
-                          </>
-                        )}
-                        {outcome?.[key] ?? t("unknown")}
-                      </p>
-                    </div>
-                  </StickyNote>
-                ))}
-              </div>
-            </details>
-          ) : null}
           {available && outcome ? (
             <OutcomeMap outcome={outcome} alternatives={mapAlternatives} />
           ) : null}

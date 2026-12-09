@@ -1,7 +1,7 @@
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { NOTE_COLOR_STYLES } from "../../features/room-members/logic/note-color";
-import { includeMobile } from "./viewports";
+import { includeMobile, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -73,6 +73,68 @@ test.skipIf(!includeMobile)(
     expect(tail?.bottom).toBeLessThanOrEqual(640);
   },
 );
+
+for (const width of widths(1280, 390)) {
+  test(`${width}px 幅で、AI の道具があっても課題 → 問い → アイデアを開かずに順に見せる`, async () => {
+    await page.setViewportSize({ width, height: 800 });
+    onTestFinished(() => page.setViewportSize(DESKTOP_VIEWPORT));
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomoutcomeview--four-sections&viewMode=story`,
+    );
+    const outcome = page.getByTestId("room-outcome-view");
+    await outcome.waitFor();
+    const boxes = [];
+    for (const noteId of ["outcome-issue", "outcome-hmw", "outcome-idea"]) {
+      const note = outcome.locator(`[data-note-id="${noteId}"]`);
+      expect(await note.isVisible()).toBe(true);
+      expect(
+        await note.evaluate((element) => element.closest("details") === null),
+      ).toBe(true);
+      const box = await note.boundingBox();
+      expect(box).not.toBeNull();
+      if (box) boxes.push(box);
+    }
+    const [issue, hmw, idea] = boxes;
+    // 課題と問いは採用したアイデアより上。PC 幅は横に並べ、スマホ幅は縦に積む。
+    expect(issue.y + issue.height).toBeLessThanOrEqual(idea.y);
+    expect(hmw.y + hmw.height).toBeLessThanOrEqual(idea.y);
+    if (width >= 768) expect(issue.x).toBeLessThan(hmw.x);
+    else expect(issue.y + issue.height).toBeLessThanOrEqual(hmw.y);
+    expect(
+      await outcome.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  });
+}
+
+test("課題を飛ばした流れでは問いを横いっぱいに、フリーボードではアイデアだけを出す", async () => {
+  await page.goto(
+    `${origin}/iframe.html?id=room-roomoutcomeview--without-issue&viewMode=story`,
+  );
+  const outcome = page.getByTestId("room-outcome-view");
+  await outcome.waitFor();
+  expect(await outcome.locator('[data-note-id="outcome-issue"]').count()).toBe(
+    0,
+  );
+  const hmw = await outcome
+    .locator('[data-note-id="outcome-hmw"]')
+    .boundingBox();
+  const idea = await outcome
+    .locator('[data-note-id="outcome-idea"]')
+    .boundingBox();
+  expect(hmw?.width).toBe(idea?.width);
+  await page.goto(
+    `${origin}/iframe.html?id=room-roomoutcomeview--idea-only&viewMode=story`,
+  );
+  await outcome.waitFor();
+  expect(
+    await outcome
+      .locator('[data-note-id="outcome-issue"], [data-note-id="outcome-hmw"]')
+      .count(),
+  ).toBe(0);
+  expect(
+    await outcome.locator('[data-note-id="outcome-idea"]').isVisible(),
+  ).toBe(true);
+});
 
 test("成果画面の背景とカードはアプリと付箋の配色に揃う", async () => {
   await page.goto(
