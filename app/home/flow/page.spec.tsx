@@ -54,9 +54,9 @@ it("選んでいたプリセットをもとに組み立てを始める", async (
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
     "流れを組み立てる",
   );
-  // 投票だけで決めるは、1-3 と 3-3 を外した流れ。
+  // 投票だけで決めるは、1-3 と 3-3 を外した流れ。外したグループ化は 1-2 の後ろから足し戻せる。
   expect(
-    screen.getByRole("button", { name: /1-3.*を戻す/ }),
+    screen.getByRole("button", { name: /1-2.*の後ろに足す/ }),
   ).toBeInTheDocument();
   expect(
     await screen.findByRole("button", { name: "この流れでルームを作る" }),
@@ -70,7 +70,7 @@ it("知らないプリセットや複数の値は、課題からアイデアま�
       searchParams: Promise.resolve({ base: ["quick", "x"] }),
     }),
   );
-  expect(screen.queryByRole("button", { name: /を戻す/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /の後ろに足す/ })).toBeNull();
   expect(
     screen.getByRole("radio", { name: "課題からアイデアまで" }),
   ).toBeChecked();
@@ -99,7 +99,7 @@ it("残した流れから来たら、その流れから組み立てを始め、�
     screen.getByText("「定例の30分」をもとに組み立てています"),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: /1-4.*を戻す/ }),
+    screen.getByRole("button", { name: /1-3.*の後ろに足す/ }),
   ).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "この流れを消す" }),
@@ -117,7 +117,7 @@ it("本人の一覧に無い流れ・形の違う ID は読まずに、プリセ
     }),
   );
   expect(screen.queryByText(/をもとに組み立てています/)).toBeNull();
-  expect(screen.queryByRole("button", { name: /を戻す/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /の後ろに足す/ })).toBeNull();
   // 消した後や読めなかったときに、自分の流れのつもりで作らないよう知らせる。
   expect(
     screen.getByText(

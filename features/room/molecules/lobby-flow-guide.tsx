@@ -1,6 +1,20 @@
-import { Undo2, X } from "lucide-react";
+import { Plus, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import {
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import {
   BOARD_FEATURE_NAMES,
@@ -16,8 +30,13 @@ import {
   type NoteStyle,
 } from "@/contracts/note-style";
 import {
+  type PhaseNumber,
+  ROOM_FLOW,
+  type StepKind,
+} from "@/contracts/room-flow";
+import {
+  isSkippableStepKey,
   type SkippableStepKey,
-  SkippableStepKeySchema,
   type SkippedSteps,
 } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
@@ -28,9 +47,20 @@ import {
   StepKeySchema,
   type StepMinutesMap,
 } from "@/contracts/step-minutes";
+import {
+  addableStepsOf,
+  FLOW_PART_KINDS,
+  type FlowDragSource,
+  type FlowPartKind,
+  flowDropTargets,
+  insertionGapOf,
+  isRemovableStep,
+  stepsInGap,
+} from "../logic/flow-step-slots";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
-import { FlowStepTrack } from "./flow-step-track";
+import { useFlowStepDrag } from "../logic/use-flow-step-drag";
+import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
@@ -38,6 +68,8 @@ import { STEP_KIND_ICONS } from "./step-kind-icons";
 // 開始待ちの画面で、始める前に「進み方」と「全体の流れ」を見せる説明パネル。
 // ステップ名・目安時間は進行の定義から出す。変える操作を渡されたときだけ、
 // 「◯分」の数字をその場で打ち替えられる（新しい部品は足さない、#1683）。
+// 外す操作を渡されたときは、行をブロックとして持てる（つまみ・行の間の＋・部品の一覧）。
+// 並びは固定の順のまま、外せるステップ（グループ化・2軸評価・投票）を外す・足すだけを扱う。
 // やることの説明は並べない。文字が詰まって圧迫感が出るため（2026-12-03 オーナーの指摘）。
 
 const PHASE_MARKERS = { 1: "①", 2: "②", 3: "③" } as const;
@@ -82,6 +114,13 @@ export type LobbyFlowGuideProps = {
   onNoteStyleChange?: (noteStyle: NoteStyle) => void;
   noteStyleDisabled?: boolean;
 };
+
+function kindOfKey(key: string): StepKind | undefined {
+  const [phase, step] = key.split("-").map(Number);
+  const kinds: readonly StepKind[] | undefined =
+    ROOM_FLOW[phase as PhaseNumber];
+  return kinds?.[step - 1];
+}
 
 function clampMinutes(value: number): number {
   return Math.min(STEP_MINUTES_MAX, Math.max(STEP_MINUTES_MIN, value));
@@ -153,6 +192,240 @@ function MinutesInput({
   );
 }
 
+// 行の間。持ったものを入れられる所に青い線を出し、外したステップが入る所なら＋を置く。
+function FlowGap({
+  gapId,
+  active,
+  previousLabel,
+  steps,
+  stepLabel,
+  disabled,
+  onAdd,
+}: {
+  gapId: string;
+  active: boolean;
+  previousLabel: string | null;
+  steps: readonly SkippableStepKey[];
+  stepLabel: (key: string) => string;
+  disabled: boolean;
+  onAdd: (key: SkippableStepKey) => void;
+}) {
+  const t = useTranslations("app.lobbyFlow");
+  const [open, setOpen] = useState(false);
+  const added = useRef(false);
+  return (
+    <div
+      className={styles.gap}
+      data-flow-gap={gapId}
+      data-active={active || undefined}
+    >
+      <span aria-hidden="true" className={styles.gapLine} />
+      {steps.length > 0 && previousLabel ? (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={styles.gapAdd}
+              aria-label={t("addAfter", { step: previousLabel })}
+              disabled={disabled}
+            >
+              <Plus aria-hidden="true" className="size-3.5" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className={styles.addMenu}
+            // 足すと＋が消えることがあるので、足して閉じたときのフォーカスは足した行へ任せる。
+            onCloseAutoFocus={(event) => {
+              if (added.current) event.preventDefault();
+              added.current = false;
+            }}
+          >
+            {steps.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={styles.addMenuItem}
+                onClick={() => {
+                  added.current = true;
+                  setOpen(false);
+                  onAdd(key);
+                }}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                {t("addStep", { step: stepLabel(key) })}
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+  );
+}
+
+// 左の部品の一覧。外した種類だけ押せ、持って行の間へ運んでも足せる。行を持ってきて離すと外れる。
+function FlowParts({
+  ref,
+  addable,
+  stepLabel,
+  disabled,
+  dropActive,
+  dragging,
+  onAdd,
+  onDragStart,
+  consumeDragClick,
+}: {
+  ref: Ref<HTMLFieldSetElement>;
+  addable: Record<FlowPartKind, SkippableStepKey[]>;
+  stepLabel: (key: string) => string;
+  disabled: boolean;
+  dropActive: boolean;
+  dragging: FlowDragSource | null;
+  onAdd: (key: SkippableStepKey) => void;
+  onDragStart: (
+    event: ReactPointerEvent<HTMLElement>,
+    kind: FlowPartKind,
+  ) => void;
+  consumeDragClick: () => boolean;
+}) {
+  const t = useTranslations("app.lobbyFlow");
+  const [openKind, setOpenKind] = useState<FlowPartKind | null>(null);
+  const added = useRef(false);
+  const holdingStep =
+    dragging?.type === "step" && isSkippableStepKey(dragging.key);
+  return (
+    <fieldset
+      ref={ref}
+      className={styles.parts}
+      data-drop-active={dropActive || undefined}
+      data-holding-step={holdingStep || undefined}
+    >
+      <legend className={styles.partsTitle}>{t("parts.title")}</legend>
+      <div className={styles.partsList}>
+        {FLOW_PART_KINDS.map((kind) => {
+          const Icon = STEP_KIND_ICONS[kind];
+          const keys = addable[kind];
+          const label = t(`parts.${kind}`);
+          const common = {
+            type: "button" as const,
+            className: styles.part,
+            "data-kind": kind,
+            "data-dragging":
+              (dragging?.type === "part" && dragging.kind === kind) ||
+              undefined,
+            "aria-label": t("parts.add", { kind: label }),
+            disabled: disabled || keys.length === 0,
+            onPointerDown: (event: ReactPointerEvent<HTMLElement>) =>
+              onDragStart(event, kind),
+          };
+          const body = (
+            <>
+              <span aria-hidden="true" className={styles.kindIcon}>
+                <Icon className="size-4" />
+              </span>
+              <span className={styles.partLabel}>{label}</span>
+              <Plus aria-hidden="true" className={styles.partPlus} />
+            </>
+          );
+          if (keys.length <= 1)
+            return (
+              <button
+                key={kind}
+                {...common}
+                onClick={() => {
+                  if (consumeDragClick()) return;
+                  if (keys[0]) onAdd(keys[0]);
+                }}
+              >
+                {body}
+              </button>
+            );
+          return (
+            <Popover
+              key={kind}
+              open={openKind === kind}
+              onOpenChange={(open) => {
+                if (open && consumeDragClick()) return;
+                setOpenKind(open ? kind : null);
+              }}
+            >
+              <PopoverTrigger asChild>
+                <button {...common}>{body}</button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className={styles.addMenu}
+                // 足すと＋が消えることがあるので、閉じたときのフォーカスは足した行へ任せる。
+                onCloseAutoFocus={(event) => {
+                  if (added.current) event.preventDefault();
+                  added.current = false;
+                }}
+              >
+                {keys.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={styles.addMenuItem}
+                    onClick={() => {
+                      added.current = true;
+                      setOpenKind(null);
+                      onAdd(key);
+                    }}
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                    {t("addStep", { step: stepLabel(key) })}
+                  </button>
+                ))}
+              </PopoverContent>
+            </Popover>
+          );
+        })}
+      </div>
+      <span aria-hidden="true" className={styles.partsDropHint}>
+        {t("parts.dropToRemove")}
+      </span>
+    </fieldset>
+  );
+}
+
+// 持ち上げている間、指についてくる行の写し。
+function GhostContent({
+  source,
+  stepLabel,
+  partLabel,
+  minutesOf,
+  minuteSuffix,
+}: {
+  source: FlowDragSource;
+  stepLabel: (key: string) => string;
+  partLabel: (kind: FlowPartKind) => string;
+  minutesOf: (key: string) => number | null;
+  minuteSuffix: string;
+}) {
+  const kind: StepKind =
+    source.type === "part" ? source.kind : (kindOfKey(source.key) ?? "write");
+  const Icon = STEP_KIND_ICONS[kind];
+  const minutes = source.type === "step" ? minutesOf(source.key) : null;
+  return (
+    <>
+      <span className={styles.kindIcon}>
+        <Icon className="size-4" />
+      </span>
+      <span className={styles.name}>
+        {source.type === "step"
+          ? stepLabel(source.key)
+          : partLabel(source.kind as FlowPartKind)}
+      </span>
+      {minutes !== null ? (
+        <span className={styles.minutes}>
+          {minutes}
+          {minuteSuffix}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function LobbyFlowGuide({
   className,
   showHowTo = true,
@@ -186,8 +459,6 @@ export function LobbyFlowGuide({
   const noteStyles = useTranslations("app.freeBoard.noteStyle");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
-  // フェーズの短い名前は、ルームを作成の見本の絵と同じ文言を使う。
-  const recipeText = useTranslations("app.createRoom.recipes");
   const translate = t as (
     key: string,
     values?: Record<string, string | number>,
@@ -216,6 +487,122 @@ export function LobbyFlowGuide({
   const mapAxes = ideaMapSettings
     ? resolveIdeaMapAxisLabels(ideaMapSettings, locale === "en" ? "en" : "ja")
     : null;
+  const editable = !!onSkipToggle;
+  const skipped: readonly string[] = skippedSteps ?? [];
+  const steps = new Map(
+    overview.phases.flatMap((phase) =>
+      phase.steps.map((step) => [step.number, step] as const),
+    ),
+  );
+  const stepName = (key: string): string | undefined => {
+    const step = steps.get(key);
+    if (!step) return undefined;
+    return step.kind === "map" && mapAxes?.custom
+      ? translate("mapStepName", { y: mapAxes.y, x: mapAxes.x })
+      : step.name;
+  };
+  const stepLabel = (key: string) => `${key} ${stepName(key) ?? ""}`.trim();
+  const minutesOf = (key: string) => steps.get(key)?.minutes ?? null;
+  const addable = addableStepsOf(skipped, startPhase);
+  const gapIdOf = (key: string) => {
+    const gap = insertionGapOf(key, skipped);
+    return gap ? `${gap.phase}:${gap.after}` : "";
+  };
+  // 2軸評価を外しても 3-2 から2軸マップは出るので、軸の名前の入口は 3-2 の行へ移す。
+  const ideaMapSettingsStep = skipped.includes("3-3") ? "3-2" : "3-3";
+
+  // 直前に外した・足したステップ。「元に戻す」で同じステップを渡し直す。
+  const [lastChange, setLastChange] = useState<{
+    key: SkippableStepKey;
+    action: "removed" | "added";
+  } | null>(null);
+  // 始めるフェーズを変えたら、見えなくなったステップを戻す知らせは消す。
+  const [lastChangePhase, setLastChangePhase] = useState(startPhase);
+  if (lastChangePhase !== startPhase) {
+    setLastChangePhase(startPhase);
+    setLastChange(null);
+  }
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const partsRef = useRef<HTMLFieldSetElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  // 足した・外した行が出入りして行き場を失ったフォーカスを、足した行のつまみか「元に戻す」へ渡す。
+  // ルームでは変更がサーバーを回って届くので、並びが変わってから移す。
+  // shown: 並びに出たら（true）か消えたら（false）移す。to: 移す先（行・元に戻す・行の間の＋）。
+  const [pendingFocus, setPendingFocus] = useState<{
+    key: SkippableStepKey;
+    shown: boolean;
+    to: "row" | "undo" | { gap: string };
+  } | null>(null);
+  const listedNow = pendingFocus ? !skipped.includes(pendingFocus.key) : false;
+  useEffect(() => {
+    if (!pendingFocus || listedNow !== pendingFocus.shown) return;
+    setPendingFocus(null);
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    if (pendingFocus.to === "row")
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-flow-step="${pendingFocus.key}"]`)
+        ?.focus();
+    else if (pendingFocus.to === "undo") undoRef.current?.focus();
+    else
+      listRef.current
+        ?.querySelector<HTMLElement>(
+          `[data-flow-gap="${pendingFocus.to.gap}"] button`,
+        )
+        ?.focus();
+  }, [pendingFocus, listedNow]);
+  const removeStep = (key: string) => {
+    if (!onSkipToggle || skipDisabled || !isRemovableStep(key, skipped)) return;
+    const step = key as SkippableStepKey;
+    onSkipToggle(step);
+    setLastChange({ key: step, action: "removed" });
+    setPendingFocus({ key: step, shown: false, to: "undo" });
+  };
+  const addStep = (key: SkippableStepKey) => {
+    if (!onSkipToggle || skipDisabled || !skipped.includes(key)) return;
+    onSkipToggle(key);
+    setLastChange({ key, action: "added" });
+    setPendingFocus({ key, shown: true, to: "row" });
+  };
+  const undoChange = () => {
+    if (!lastChange || !onSkipToggle) return;
+    const isSkipped = skipped.includes(lastChange.key);
+    // ほかの人がもう戻していたら、渡し直さない（渡すと逆の変更になる）。
+    if (lastChange.action === "removed" ? isSkipped : !isSkipped)
+      onSkipToggle(lastChange.key);
+    // 「元に戻す」は消えるので、戻した行か、外した行が入る行の間の＋へ移す。
+    setPendingFocus(
+      lastChange.action === "removed"
+        ? { key: lastChange.key, shown: true, to: "row" }
+        : {
+            key: lastChange.key,
+            shown: false,
+            to: { gap: gapIdOf(lastChange.key) },
+          },
+    );
+    setLastChange(null);
+  };
+  const {
+    drag,
+    start: startDrag,
+    consumeDragClick,
+  } = useFlowStepDrag<FlowDragSource>({
+    containerRef: listRef,
+    partsRef,
+    disabled: !editable || skipDisabled,
+    onDropAt: (source, gap) => {
+      // 並んでいる行は元の所にしか入らないので、離しても何も変わらない。
+      if (source.type !== "part") return;
+      const key = flowDropTargets(source, skipped, startPhase).find(
+        (target) => gapIdOf(target) === gap,
+      );
+      if (key && isSkippableStepKey(key)) addStep(key);
+    },
+    onDropRemove: (source) => {
+      if (source.type === "step") removeStep(source.key);
+    },
+  });
+  const moveHintId = useId();
   const howToTitleId = useId();
   const flowTitleId = useId();
   const boardModeName = useId();
@@ -358,136 +745,317 @@ export function LobbyFlowGuide({
               </span>
             </div>
             {totalAction}
-            {/* いまの流れを 1 行の絵で。外したステップは絵からも消え、ルームを作成の見本と同じ色で読める。 */}
-            <FlowStepTrack
-              skippedSteps={skippedSteps ?? []}
-              startPhase={startPhase}
-              phaseNames={{
-                1: recipeText("phases.1"),
-                2: recipeText("phases.2"),
-                3: recipeText("phases.3"),
-              }}
-              className={styles.track}
-              data-testid="lobby-flow-track"
+            {/* どこに時間を使うかを長さで。足す・外す・時間を変えるたびにその場で変わる。 */}
+            <FlowTimeBand
+              phases={overview.phases.map((phase) => ({
+                phase: phase.phase,
+                steps: phase.steps
+                  .filter((step) => !step.skipped)
+                  .map((step) => ({
+                    key: step.number,
+                    kind: step.kind,
+                    minutes: step.minutes,
+                  })),
+              }))}
+              className={styles.band}
+              data-testid="lobby-flow-band"
             />
-            <ol aria-labelledby={flowTitleId} className={styles.phases}>
-              {overview.phases.map((phase) => (
-                <li
-                  key={phase.phase}
-                  aria-labelledby={`${flowTitleId}-phase${phase.phase}`}
-                  className={styles.phase}
-                >
-                  <h3
-                    id={`${flowTitleId}-phase${phase.phase}`}
-                    className={styles.phaseHeading}
-                  >
-                    <span>
-                      {PHASE_MARKERS[phase.phase]} {phase.title}
-                    </span>
-                    <span className={styles.minutes}>
-                      {phase.minutes}
-                      {t("minuteSuffix")}
-                    </span>
-                  </h3>
-                  <ol className={styles.steps}>
-                    {phase.steps.map((step) => {
-                      const Icon = STEP_KIND_ICONS[step.kind];
-                      const stepName =
-                        step.kind === "map" && mapAxes?.custom
-                          ? translate("mapStepName", {
-                              y: mapAxes.y,
-                              x: mapAxes.x,
-                            })
-                          : step.name;
-                      return (
-                        <li
-                          key={step.number}
-                          className={styles.step}
-                          data-kind={step.kind}
-                          data-skipped={step.skipped || undefined}
-                          data-skippable={onSkipToggle ? true : undefined}
-                        >
-                          <span aria-hidden="true" className={styles.icon}>
-                            <Icon className="size-4" />
-                          </span>
-                          <span className={styles.name}>
-                            <span className={styles.number}>{step.number}</span>{" "}
-                            {stepName}
-                          </span>
-                          {step.skipped ? null : onStepMinutesChange ? (
-                            // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
-                            <label
-                              htmlFor={`${minutesIdPrefix}-${step.number}`}
-                              className={`${styles.minutes} ${styles.minutesTarget}`}
-                            >
-                              <MinutesInput
-                                id={`${minutesIdPrefix}-${step.number}`}
-                                label={translate("minutesLabel", {
-                                  step: `${step.number} ${stepName}`,
-                                })}
-                                value={step.minutes}
-                                disabled={stepMinutesDisabled}
-                                onChange={(minutes) =>
-                                  onStepMinutesChange(
-                                    StepKeySchema.parse(step.number),
-                                    minutes,
-                                  )
-                                }
-                              />
-                              {t("minuteSuffix")}
-                            </label>
-                          ) : (
-                            <span className={styles.minutes}>
-                              {step.minutes}
-                              {t("minuteSuffix")}
-                            </span>
-                          )}
-                          {onSkipToggle && step.skippable ? (
-                            <button
-                              type="button"
-                              className={styles.skipToggle}
-                              aria-label={translate(
-                                step.skipped ? "restoreStep" : "skipStep",
-                                { step: `${step.number} ${stepName}` },
-                              )}
-                              title={translate(
-                                step.skipped
-                                  ? "restoreStepShort"
-                                  : "skipStepShort",
-                              )}
-                              disabled={skipDisabled}
-                              onClick={() =>
-                                onSkipToggle(
-                                  SkippableStepKeySchema.parse(step.number),
-                                )
+            <div
+              className={styles.builder}
+              data-editable={editable || undefined}
+              data-holding={drag ? true : undefined}
+            >
+              {editable ? (
+                <FlowParts
+                  ref={partsRef}
+                  addable={addable}
+                  stepLabel={stepLabel}
+                  disabled={skipDisabled}
+                  dropActive={drag?.over === "remove"}
+                  dragging={drag?.source ?? null}
+                  onAdd={addStep}
+                  onDragStart={(event, kind) =>
+                    startDrag(event, {
+                      source: { type: "part", kind },
+                      targets: flowDropTargets(
+                        { type: "part", kind },
+                        skipped,
+                        startPhase,
+                      ).map(gapIdOf),
+                      removable: false,
+                    })
+                  }
+                  consumeDragClick={consumeDragClick}
+                />
+              ) : null}
+              <ol
+                ref={listRef}
+                aria-labelledby={flowTitleId}
+                className={styles.phases}
+              >
+                {overview.phases.map((phase) => {
+                  let previous = 0;
+                  return (
+                    <li
+                      key={phase.phase}
+                      aria-labelledby={`${flowTitleId}-phase${phase.phase}`}
+                      className={styles.phase}
+                    >
+                      <h3
+                        id={`${flowTitleId}-phase${phase.phase}`}
+                        className={styles.phaseHeading}
+                      >
+                        <span>
+                          {PHASE_MARKERS[phase.phase]} {phase.title}
+                        </span>
+                        <span className={styles.minutes}>
+                          {phase.minutes}
+                          {t("minuteSuffix")}
+                        </span>
+                      </h3>
+                      <ol className={styles.steps}>
+                        {phase.steps.map((step) => {
+                          // 外したステップは並びから消し、行の間の＋と部品の一覧から足し戻す。
+                          if (step.skipped) return null;
+                          const after = previous;
+                          previous = Number(step.number.split("-")[1]);
+                          const gapId = `${phase.phase}:${after}`;
+                          const gapSteps = editable
+                            ? stepsInGap(
+                                phase.phase,
+                                after,
+                                skipped,
+                                startPhase,
+                              )
+                            : [];
+                          const Icon = STEP_KIND_ICONS[step.kind];
+                          const label = stepLabel(step.number);
+                          const removable =
+                            editable && isRemovableStep(step.number, skipped);
+                          const movable = editable && !skipDisabled;
+                          const dragging =
+                            drag?.source.type === "step" &&
+                            drag.source.key === step.number;
+                          return (
+                            <li
+                              key={step.number}
+                              className={styles.step}
+                              data-kind={step.kind}
+                              data-skippable={onSkipToggle ? true : undefined}
+                              data-dragging={dragging || undefined}
+                              data-flow-draggable={movable || undefined}
+                              data-flow-step={step.number}
+                              // 行そのものを持つ。見えるつまみは置かず、キーボードでは外せる行にだけ Tab で止まり、
+                              // Delete で外す。外せない行は止まらず、足した後のフォーカスの行き先にだけ使う。
+                              tabIndex={
+                                movable ? (removable ? 0 : -1) : undefined
+                              }
+                              aria-describedby={
+                                movable && removable ? moveHintId : undefined
+                              }
+                              onPointerDown={
+                                movable
+                                  ? (event) => {
+                                      // 時間の欄・×・＋などの押せる所からは持たない。
+                                      // 指では一覧のスクロールとぶつかるので、＋と×で足し外しする。
+                                      // 行の中から開いた小窓は body に出るが、React のイベントは行へ届くので弾く。
+                                      if (
+                                        !event.currentTarget.contains(
+                                          event.target as Node,
+                                        ) ||
+                                        event.pointerType === "touch" ||
+                                        (event.target as Element).closest(
+                                          "button, input, label, a, [data-no-drag]",
+                                        )
+                                      )
+                                        return;
+                                      startDrag(event, {
+                                        source: {
+                                          type: "step",
+                                          key: step.number,
+                                        },
+                                        targets: flowDropTargets(
+                                          { type: "step", key: step.number },
+                                          skipped,
+                                          startPhase,
+                                        ).map(gapIdOf),
+                                        removable,
+                                      });
+                                    }
+                                  : undefined
+                              }
+                              onKeyDown={
+                                movable
+                                  ? (event) => {
+                                      if (event.target !== event.currentTarget)
+                                        return;
+                                      if (
+                                        (event.key === "Delete" ||
+                                          event.key === "Backspace") &&
+                                        removable
+                                      ) {
+                                        event.preventDefault();
+                                        removeStep(step.number);
+                                      }
+                                    }
+                                  : undefined
                               }
                             >
-                              {step.skipped ? (
-                                <Undo2 aria-hidden="true" className="size-4" />
+                              {editable ? (
+                                <FlowGap
+                                  gapId={gapId}
+                                  active={drag?.over === gapId}
+                                  previousLabel={
+                                    after > 0
+                                      ? stepLabel(`${phase.phase}-${after}`)
+                                      : null
+                                  }
+                                  steps={gapSteps}
+                                  stepLabel={stepLabel}
+                                  disabled={skipDisabled}
+                                  onAdd={addStep}
+                                />
+                              ) : null}
+                              <span aria-hidden="true" className={styles.icon}>
+                                <Icon className="size-4" />
+                              </span>
+                              <span className={styles.name}>
+                                <span className={styles.number}>
+                                  {step.number}
+                                </span>{" "}
+                                {stepName(step.number) ?? step.name}
+                              </span>
+                              {onStepMinutesChange ? (
+                                // 「分」まで含めた枠を押す先にし、1桁の数字だけより狙いやすくする。
+                                <label
+                                  htmlFor={`${minutesIdPrefix}-${step.number}`}
+                                  className={`${styles.minutes} ${styles.minutesTarget}`}
+                                >
+                                  <MinutesInput
+                                    id={`${minutesIdPrefix}-${step.number}`}
+                                    label={translate("minutesLabel", {
+                                      step: label,
+                                    })}
+                                    value={step.minutes}
+                                    disabled={stepMinutesDisabled}
+                                    onChange={(minutes) =>
+                                      onStepMinutesChange(
+                                        StepKeySchema.parse(step.number),
+                                        minutes,
+                                      )
+                                    }
+                                  />
+                                  {t("minuteSuffix")}
+                                </label>
                               ) : (
-                                <X aria-hidden="true" className="size-4" />
+                                <span className={styles.minutes}>
+                                  {step.minutes}
+                                  {t("minuteSuffix")}
+                                </span>
                               )}
-                            </button>
-                          ) : null}
-                          {/* 2軸評価を外しても、3-2 から2軸マップは出るので入口は残す。 */}
-                          {step.kind === "map" &&
-                          ideaMapSettings &&
-                          onIdeaMapSettingsChange ? (
-                            <span className={styles.stepExtra}>
-                              <IdeaMapSettingsPicker
-                                settings={ideaMapSettings}
-                                onChange={onIdeaMapSettingsChange}
-                                disabled={ideaMapSettingsDisabled}
-                              />
-                            </span>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </li>
-              ))}
-            </ol>
+                              {removable ? (
+                                <button
+                                  type="button"
+                                  className={styles.skipToggle}
+                                  aria-label={translate("skipStep", {
+                                    step: label,
+                                  })}
+                                  title={translate("skipStepShort")}
+                                  disabled={skipDisabled}
+                                  onClick={() => removeStep(step.number)}
+                                >
+                                  <X aria-hidden="true" className="size-4" />
+                                </button>
+                              ) : null}
+                              {/* 2軸評価を外しても、3-2 から2軸マップは出るので入口は残す（3-2 の行に置く）。 */}
+                              {ideaMapSettings &&
+                              onIdeaMapSettingsChange &&
+                              step.number === ideaMapSettingsStep ? (
+                                <span className={styles.stepExtra}>
+                                  <IdeaMapSettingsPicker
+                                    settings={ideaMapSettings}
+                                    onChange={onIdeaMapSettingsChange}
+                                    disabled={ideaMapSettingsDisabled}
+                                  />
+                                </span>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            {editable ? (
+              <>
+                <p id={moveHintId} className="sr-only">
+                  {t("moveHint")}
+                </p>
+                {/* 知らせの文だけを読み上げ、「元に戻す」はその隣に置く。 */}
+                <div
+                  className={styles.changeNotice}
+                  data-shown={lastChange ? true : undefined}
+                >
+                  <span role="status">
+                    {lastChange
+                      ? translate(
+                          lastChange.action === "removed"
+                            ? "removedStep"
+                            : "addedStep",
+                          { step: stepLabel(lastChange.key) },
+                        )
+                      : null}
+                  </span>
+                  {lastChange ? (
+                    <button
+                      ref={undoRef}
+                      type="button"
+                      className={styles.undo}
+                      onClick={undoChange}
+                    >
+                      <Undo2 aria-hidden="true" className="size-4" />
+                      {t("undo")}
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+            {drag
+              ? createPortal(
+                  <div
+                    aria-hidden="true"
+                    className={styles.ghost}
+                    style={{
+                      left: drag.x - drag.offsetX,
+                      top: drag.y - drag.offsetY,
+                      minWidth: drag.width,
+                    }}
+                    data-kind={
+                      drag.source.type === "step"
+                        ? kindOfKey(drag.source.key)
+                        : drag.source.kind
+                    }
+                    data-over={
+                      drag.over
+                        ? drag.over === "remove"
+                          ? "remove"
+                          : "slot"
+                        : undefined
+                    }
+                  >
+                    <GhostContent
+                      source={drag.source}
+                      stepLabel={stepLabel}
+                      partLabel={(kind) => t(`parts.${kind}`)}
+                      minutesOf={minutesOf}
+                      minuteSuffix={t("minuteSuffix")}
+                    />
+                  </div>,
+                  document.body,
+                )
+              : null}
           </>
         )}
       </div>

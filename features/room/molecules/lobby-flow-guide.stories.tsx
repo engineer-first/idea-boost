@@ -138,6 +138,19 @@ export const SkippableStepsNarrow: Story = {
   render: (args) => <SkippableSteps {...args} />,
 };
 
+// 同じ種類が 2 つ以上外れていると、部品を押したときに入る所を選ぶ。
+export const SkippableStepsSameKind: Story = {
+  name: "ステップを外せる（投票を 3 つ外した）",
+  args: { skippedSteps: ["1-4", "2-3", "3-4"] },
+  render: (args) => <SkippableSteps {...args} />,
+};
+// 変えられない間（変更の返事待ちなど）は、部品・＋・×を止め、行も持てない。
+export const SkippableStepsDisabled: Story = {
+  name: "ステップを外せる（変えられない間）",
+  args: { skippedSteps: ["1-3", "3-3"], skipDisabled: true },
+  render: (args) => <SkippableSteps {...args} />,
+};
+
 // 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
 export const BoardModeFlow: Story = {
   name: "進め方：課題からアイデアまで",

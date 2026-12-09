@@ -294,9 +294,7 @@
       "freeHint": "書いた付箋がすぐ全員の板に出ます。置き場所はアプリが決めます。"
     },
     "skipStep": "{step}を外す",
-    "restoreStep": "{step}を戻す",
     "skipStepShort": "このステップを外す",
-    "restoreStepShort": "このステップを戻す",
     "consult": {
       "title": "AI に相談",
       "remaining": "残り {count} 回",
@@ -309,7 +307,21 @@
       "axes": "↑ {y} → {x}",
       "axesLabel": "縦の軸 {y}、横の軸 {x}",
       "recipes": "見本"
-    }
+    },
+    "parts": {
+      "title": "持って足す",
+      "group": "グループ化",
+      "map": "2軸評価",
+      "vote": "投票",
+      "add": "{kind}を足す",
+      "dropToRemove": "ここで離すと外す"
+    },
+    "addAfter": "{step}の後ろに足す",
+    "addStep": "{step}を足す",
+    "moveHint": "順番は変えられません。外せるステップは、Delete か部品の一覧へ戻すと外れます。",
+    "removedStep": "{step}を外しました",
+    "addedStep": "{step}を足しました",
+    "undo": "元に戻す"
   },
   "boardHeader": {
     "votingComplete": "投票完了",
