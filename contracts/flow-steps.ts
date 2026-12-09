@@ -19,6 +19,7 @@ export const FLOW_STEPS_MAX = 30;
 // 既定のステップは今の鍵（"1-3"）をそのまま、足したステップは "x" で始まる英小文字と数字
 // （例：crypto.randomUUID() のハイフンを除いた先頭 12 文字に "x" を付ける）を識別子にする。
 // 形を分けて、足したステップが既定のステップの時間配分・既読・決定を拾わないようにする。
+// 既定の鍵は 1 フェーズ 9 ステップまでの1桁を前提にする（今の ROOM_FLOW は最大 5）。
 const DEFAULT_STEP_ID = /^[1-3]-[1-9]$/;
 export const FlowStepIdSchema = z
   .string()
