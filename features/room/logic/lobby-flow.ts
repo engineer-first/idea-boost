@@ -1,13 +1,19 @@
 import type { AppLocale } from "@/contracts/app-locale";
 import {
+  type FlowStepItem,
+  listOrderedFlowSteps,
+} from "@/contracts/flow-steps";
+import {
   PHASE_STEP_COUNTS,
   ROOM_PHASE_STEP_LABELS,
   type RoomStepPhase,
 } from "@/contracts/phase";
 import {
+  listFlowPhases,
   SKIPPABLE_STEP_KINDS,
   type StepKind,
   stepKindAt,
+  stepNumberOf,
 } from "@/contracts/room-flow";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { getFacilitationGuide } from "./facilitation-guide";
@@ -22,6 +28,8 @@ import { getPlannedStepMinutes } from "./step-minutes";
 export type LobbyFlowStepKind = StepKind;
 
 export type LobbyFlowStep = {
+  // 並びの中で変わらない識別子（既定のステップは "1-3" の形、足したステップは "x" で始まる）。
+  id: string;
   phase: PhaseNumber;
   step: number;
   number: string;
@@ -61,6 +69,7 @@ function buildStep(phaseNumber: PhaseNumber, step: number): LobbyFlowStep {
   if (!guide) throw new Error(`進行ガイドがありません: ${phaseNumber}-${step}`);
   const labels: Record<number, string> = ROOM_PHASE_STEP_LABELS[phaseNumber];
   return {
+    id: `${phaseNumber}-${step}`,
     phase: phaseNumber,
     step,
     number: `${phaseNumber}-${step}`,
@@ -162,5 +171,86 @@ export function getLobbyFlowOverview(
         steps,
       };
     });
+  return { totalMinutes: sumMinutes(phases), phases };
+}
+
+// 既定に無い組み合わせ（問いのフェーズのグループ化など）のステップの名前。種類だけを示す。
+const KIND_NAMES: Record<"ja" | "en", Record<StepKind, string>> = {
+  ja: {
+    write: "書く（個人）",
+    share: "共有",
+    group: "グループ化",
+    vote: "投票",
+    map: "2軸評価",
+    decide: "決定",
+  },
+  en: {
+    write: "Write",
+    share: "Share",
+    group: "Group",
+    vote: "Vote",
+    map: "Map",
+    decide: "Decide",
+  },
+};
+
+// ルームのステップの並び（ADR 0045）から組み立てる一覧。並びの順に行を置き、番号はルームの
+// 進行状態と同じ数え方（listOrderedFlowSteps）。既定のステップは既定の名前と変えた時間、
+// 足したステップは同じフェーズの同じ種類の名前と既定の時間を使う。通るフェーズは行が無くても並べる。
+export function getArrangedFlowOverview(
+  locale: AppLocale,
+  stepMinutes: StepMinutesMap,
+  steps: readonly FlowStepItem[],
+  startPhase: PhaseNumber,
+): LobbyFlowOverview {
+  const preset = getLobbyFlowOverview(locale, {}, [], 1);
+  const presetSteps = new Map(
+    preset.phases.flatMap((phase) =>
+      phase.steps.map((step) => [step.number, step] as const),
+    ),
+  );
+  const ordered = listOrderedFlowSteps(steps);
+  const phases = listFlowPhases(startPhase).map((phaseNumber) => {
+    const rows = ordered
+      .filter((item) => item.phase === phaseNumber)
+      .map((item): LobbyFlowStep => {
+        const own = /^\d-(\d)$/.exec(item.id)?.[1];
+        const defaultNumber = own
+          ? Number(own)
+          : stepNumberOf(item.phase, item.kind);
+        const named =
+          defaultNumber === null
+            ? undefined
+            : presetSteps.get(`${item.phase}-${defaultNumber}`);
+        return {
+          id: item.id,
+          phase: item.phase,
+          step: item.step,
+          number: item.positionKey,
+          name: named?.name ?? KIND_NAMES[locale][item.kind],
+          action: named?.action ?? KIND_NAMES[locale][item.kind],
+          minutes: getPlannedStepMinutes(
+            {
+              kind: "step",
+              phase: item.phase,
+              step: item.step,
+              stepKind: item.kind,
+              stepId: item.id,
+            } as RoomStepPhase,
+            stepMinutes,
+          ),
+          kind: item.kind,
+          skippable: true,
+          skipped: false,
+        };
+      });
+    const phase = preset.phases.find((entry) => entry.phase === phaseNumber);
+    return {
+      phase: phaseNumber,
+      title: phase?.title ?? PHASE_LABELS[phaseNumber],
+      minutes: sumMinutes(rows),
+      steps: rows,
+    };
+  });
   return { totalMinutes: sumMinutes(phases), phases };
 }

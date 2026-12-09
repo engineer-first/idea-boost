@@ -231,7 +231,8 @@ export function RoomLobby({
       : flowSteps.flowSteps;
   // 並べ替えたルーム（ADR 0045）。見本を当てるときは外すステップを送り直し、見本の順にする。
   const roomArranged =
-    !!flowSteps.flowSteps && !isPresetOrder(flowSteps.flowSteps);
+    !!flowSteps.flowSteps &&
+    !isPresetOrder(flowSteps.flowSteps, startPhase.startPhase);
   // 外したステップと並びは、どの入口（一覧・流れの見本・AI 相談・組み立てた流れ）から送っても
   // 最後に送った側を覚え、返事を待つ間の一覧をその側で見せる。
   const replaceSkips = (next: SkippedSteps) => {
@@ -507,7 +508,7 @@ export function RoomLobby({
         // プリセットの順に戻った並びは、外したステップとして送る。RoomDO は並べ替えをやめ、
         // 今と同じ並びとして読む（ADR 0045）。
         arrange: (steps) => {
-          if (isPresetOrder(steps)) {
+          if (isPresetOrder(steps, startPhase.startPhase)) {
             replaceSkips(
               skippedStepsOf(
                 steps,

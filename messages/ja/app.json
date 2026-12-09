@@ -279,21 +279,37 @@
     },
     "parts": {
       "title": "持って足す",
+      "write": "書く",
+      "share": "共有",
       "group": "グループ化",
-      "map": "2軸評価",
       "vote": "投票",
+      "map": "2軸評価",
+      "decide": "決定",
       "add": "{kind}を足す",
-      "dropToRemove": "ここで離すと外す"
+      "dropToRemove": "ここで離すと外す",
+      "addTo": "{phase}に{kind}を足す"
     },
     "addAfter": "{step}の後ろに足す",
     "addStep": "{step}を足す",
     "moveHint": "順番は変えられません。外せるステップは、Delete か部品の一覧へ戻すと外れます。",
-    "moveHintReorder": "Alt＋↑↓で、共有と決定の間のステップの順番を変えられます。外せるステップは、Delete か部品の一覧へ戻すと外れます。",
+    "moveHintReorder": "Alt＋↑↓で順番を変えられます。フェーズの端からは隣のフェーズへ移ります。Delete か部品の一覧へ戻すと外れます。",
     "removedStep": "{step}を外しました",
     "addedStep": "{step}を足しました",
     "movedStep": "{step}を{position}番目へ動かしました",
     "undo": "元に戻す",
-    "resetOrder": "プリセットの順に戻す"
+    "resetOrder": "おすすめの並びに戻す",
+    "addToPhase": "{phase}に足す",
+    "warnings": {
+      "empty": "ステップがないので、このフェーズは通りません",
+      "noWrite": "書くステップがありません",
+      "noDecide": "決定のステップがありません。何も決めずに次へ進みます",
+      "decideBeforeWrite": "書く前に決定があります",
+      "shareBeforeWrite": "書く前に共有があります",
+      "offPhase": {
+        "group": "このフェーズのグループ化では、まとめる道具は出ません",
+        "map": "このフェーズの2軸評価では、2軸の盤面は出ません"
+      }
+    }
   },
   "boardHeader": {
     "votingComplete": "投票完了",

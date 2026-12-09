@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { boardFlowStepsOf } from "@/contracts/flow-steps";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { boardSampleSceneAt } from "./board-sample-scene";
 
@@ -58,5 +59,53 @@ describe("盤面の見本の場面", () => {
   it("並びに無いステップは null", () => {
     expect(scene("1-3", ["1-3"])).toBeNull();
     expect(scene("1-1", [], 3)).toBeNull();
+  });
+
+  it("自由な並びでも、その前に通ったステップで決める（投票の前なら票なし、グループ化の前なら枠なし）", () => {
+    const steps = boardFlowStepsOf(
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-4", phase: 1, kind: "vote" },
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-3", phase: 1, kind: "group" },
+        { id: "x1", phase: 1, kind: "vote" },
+        { id: "1-5", phase: 1, kind: "decide" },
+      ],
+      [],
+      1,
+    );
+    expect(boardSampleSceneAt(steps, "1-4")).toMatchObject({
+      voted: true,
+      grouped: false,
+      shared: true,
+    });
+    expect(boardSampleSceneAt(steps, "1-2")).toMatchObject({
+      voted: true,
+      grouped: false,
+    });
+    // 同じ種類の2回目も、その場面として出る。
+    expect(boardSampleSceneAt(steps, "x1")).toMatchObject({
+      key: "x1",
+      kind: "vote",
+      grouped: true,
+    });
+  });
+
+  it("決定の無いフェーズから次のフェーズへは、前のフェーズの枠や票を持ち越さない", () => {
+    const steps = boardFlowStepsOf(
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-3", phase: 1, kind: "group" },
+        { id: "1-4", phase: 1, kind: "vote" },
+        { id: "2-1", phase: 2, kind: "write" },
+        { id: "2-2", phase: 2, kind: "share" },
+      ],
+      [],
+      1,
+    );
+    expect(boardSampleSceneAt(steps, "2-2")).toMatchObject({
+      grouped: false,
+      voted: false,
+    });
   });
 });

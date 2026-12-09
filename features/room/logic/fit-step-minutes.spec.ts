@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import { stepKeyOf } from "@/contracts/step-minutes";
 import { fitStepMinutes, roomSetupTotalMinutes } from "./fit-step-minutes";
 import { getPlannedStepMinutes } from "./step-minutes";
+
+const DEFAULT_ROOM_SETUP_STEPS = defaultFlowSteps([], 1);
 
 function minutesOf(setup: RoomSetup) {
   return listFlowSteps(setup.skippedSteps, setup.startPhase).map(
@@ -61,5 +64,27 @@ describe("全体の時間を合わせる", () => {
     expect(Object.values(short).every((minutes) => minutes === 1)).toBe(true);
     const long = fitStepMinutes(DEFAULT_ROOM_SETUP, 1000);
     expect(Object.values(long).every((minutes) => minutes === 30)).toBe(true);
+  });
+
+  it("並べ替えた流れは並びのステップで数え、足したステップは既定の時間のまま数えて伸び縮みさせない", () => {
+    const steps = [
+      ...DEFAULT_ROOM_SETUP_STEPS.filter((step) => step.id !== "3-3"),
+      { id: "xvote2", phase: 1, kind: "vote" },
+    ] as RoomSetup["steps"];
+    const setup: RoomSetup = { ...DEFAULT_ROOM_SETUP, steps };
+    const added = getPlannedStepMinutes(
+      { kind: "step", phase: 1, step: 6, stepKind: "vote", stepId: "xvote2" },
+      {},
+    );
+    const removed = getPlannedStepMinutes(
+      { kind: "step", phase: 3, step: 3 },
+      {},
+    );
+    expect(roomSetupTotalMinutes(setup)).toBe(
+      roomSetupTotalMinutes(DEFAULT_ROOM_SETUP) - removed + added,
+    );
+    const fitted = { ...setup, stepMinutes: fitStepMinutes(setup, 45) };
+    expect(roomSetupTotalMinutes(fitted)).toBe(45);
+    expect(fitted.stepMinutes).not.toHaveProperty("xvote2");
   });
 });

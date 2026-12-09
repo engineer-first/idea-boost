@@ -1,20 +1,35 @@
-import { listFlowSteps } from "@/contracts/room-flow";
+import { listOrderedFlowSteps, readFlowSteps } from "@/contracts/flow-steps";
 import type { RoomSetup } from "@/contracts/room-setup";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
+  StepKeySchema,
   type StepMinutesMap,
-  stepKeyOf,
 } from "@/contracts/step-minutes";
 import { getPlannedStepMinutes } from "./step-minutes";
 
-type Setup = Pick<RoomSetup, "skippedSteps" | "startPhase" | "stepMinutes">;
+type Setup = Pick<RoomSetup, "skippedSteps" | "startPhase" | "stepMinutes"> &
+  Partial<Pick<RoomSetup, "steps">>;
 
-function plannedSteps({ skippedSteps, startPhase, stepMinutes }: Setup) {
-  return listFlowSteps(skippedSteps, startPhase).map(({ phase, step }) => ({
-    key: stepKeyOf({ phase, step }),
-    minutes: getPlannedStepMinutes({ kind: "step", phase, step }, stepMinutes),
-  }));
+// 通るステップと目安の時間。並べ替えた流れ（ADR 0045）は並びのステップで数える。
+// 足したステップ（"x" の識別子）は時間を変えられないので、key を持たない。
+function plannedSteps(setup: Setup) {
+  return listOrderedFlowSteps(readFlowSteps(setup)).map((item) => {
+    const key = StepKeySchema.safeParse(item.id);
+    return {
+      key: key.success ? key.data : null,
+      minutes: getPlannedStepMinutes(
+        {
+          kind: "step",
+          phase: item.phase,
+          step: item.step,
+          stepKind: item.kind,
+          stepId: item.id,
+        },
+        setup.stepMinutes,
+      ),
+    };
+  });
 }
 
 // 通るステップの目安の合計（分）。
@@ -28,15 +43,23 @@ const clamp = (minutes: number) =>
 // 「全体を ◯ 分に合わせる」。通るステップの時間を今の比率で伸び縮みさせ、合計を目標にそろえる。
 // 1 ステップは 1〜30 分なので、届かない目標はそこで止める。外したステップの時間はそのまま残す。
 export function fitStepMinutes(setup: Setup, target: number): StepMinutesMap {
-  const steps = plannedSteps(setup);
+  const all = plannedSteps(setup);
+  // 足したステップの時間は変えられないので、目標から引いて残りを既定のステップで分ける。
+  const fixed = all
+    .filter((step) => step.key === null)
+    .reduce((sum, step) => sum + step.minutes, 0);
+  const steps = all.flatMap((step) =>
+    step.key === null ? [] : [{ key: step.key, minutes: step.minutes }],
+  );
   const total = steps.reduce((sum, step) => sum + step.minutes, 0);
+  const goal = Math.max(0, target - fixed);
   const fitted = steps.map((step) => ({
     ...step,
-    exact: (step.minutes * target) / total,
+    exact: total > 0 ? (step.minutes * goal) / total : 0,
   }));
   for (const step of fitted) step.minutes = clamp(Math.round(step.exact));
   // 丸めでずれた分を、四捨五入で一番損・得をしたステップから 1 分ずつ戻す。
-  let diff = target - fitted.reduce((sum, step) => sum + step.minutes, 0);
+  let diff = goal - fitted.reduce((sum, step) => sum + step.minutes, 0);
   while (diff !== 0) {
     const sign = Math.sign(diff);
     const candidates = fitted

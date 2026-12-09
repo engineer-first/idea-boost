@@ -89,7 +89,7 @@ test("外せない行は部品の一覧で離しても元の所へ戻り、線�
     const active = page.locator("[data-flow-gap][data-active]");
     await expect.poll(() => active.count()).toBe(1);
     const gap = await active.getAttribute("data-flow-gap");
-    expect(gap).toBe("1:4");
+    expect(gap).toBe("1:1-5");
   });
   expect(await page.locator('[data-flow-step="1-5"]').count()).toBe(1);
 });
@@ -101,10 +101,12 @@ test("部品を入る所まで運ぶと青い線が出て、離すとそこへ�
   expect(await page.locator('[data-flow-step="1-3"]').count()).toBe(0);
   await drag(
     'button[aria-label="グループ化を足す"]',
-    '[data-flow-gap="1:2"]',
+    '[data-flow-gap="1:1-4"]',
     async () => {
       await expect
-        .poll(() => page.locator('[data-flow-gap="1:2"][data-active]').count())
+        .poll(() =>
+          page.locator('[data-flow-gap="1:1-4"][data-active]').count(),
+        )
         .toBe(1);
     },
   );
@@ -129,59 +131,72 @@ test("盤面の見本は、マウスを乗せた行の画面に変わり、そ�
   expect(sampleBox.y + sampleBox.height).toBeGreaterThan(rowBox.y);
 });
 
-test("並べ替えられる流れでは、共有と決定の間の行を持って動かすと、離した所へ入り、共有より前には入らない", async () => {
-  await open("room-lobbyflowguide--arrangeable-steps-wide");
-  const rows = () =>
-    page
-      .locator('li[data-flow-step^="1-"]')
-      .evaluateAll((items) =>
-        items.map((item) => (item as HTMLElement).dataset.flowStep),
+// そのフェーズの行の識別子（足したステップは "x" で始まる）。
+const phaseRows = (phase: number) =>
+  page.getByTestId("lobby-flow-guide").evaluate(
+    (guide, marker) => {
+      const heading = Array.from(guide.querySelectorAll("h3")).find((item) =>
+        item.textContent?.startsWith(marker),
       );
-  await drag('li[data-flow-step="1-3"]', '[data-flow-gap="1:4"]', async () => {
-    // 共有の前（1:1）には線を出さない。
-    expect(
-      await page.locator('[data-flow-gap="1:1"][data-active]').count(),
-    ).toBe(0);
-  });
-  await expect.poll(rows).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+      return Array.from(
+        heading?.closest("li")?.querySelectorAll("li[data-flow-step]") ?? [],
+      ).map((item) => (item as HTMLElement).dataset.flowStep ?? "");
+    },
+    "①②③"[phase - 1],
+  );
+
+test("並べ替えられる流れでは、書く・共有・決定も含めどの行も持って動かせ、離した所へ入る", async () => {
+  await open("room-lobbyflowguide--arrangeable-steps-wide");
+  await drag('li[data-flow-step="1-3"]', '[data-flow-gap="1:1-5"]');
+  await expect
+    .poll(() => phaseRows(1))
+    .toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
   await expect
     .poll(() => page.getByRole("status").first().textContent())
     .toContain("1-3 グループ化を4番目へ動かしました");
-  // 共有より前へ運んでも線は出ず、いちばん近い置ける所（共有のすぐ後）へ入る。
-  await drag('li[data-flow-step="1-3"]', '[data-flow-gap="1:1"]', async () => {
-    expect(
-      await page.locator('[data-flow-gap="1:1"][data-active]').count(),
-    ).toBe(0);
-  });
-  await expect.poll(rows).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
-  await drag('li[data-flow-step="1-3"]', '[data-flow-gap="1:4"]');
-  await expect.poll(rows).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
-  await page.getByRole("button", { name: "プリセットの順に戻す" }).click();
-  await expect.poll(rows).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
+  // 共有より前へも入る。
+  await drag('li[data-flow-step="1-3"]', '[data-flow-gap="1:1-1"]');
+  await expect
+    .poll(() => phaseRows(1))
+    .toEqual(["1-3", "1-1", "1-2", "1-4", "1-5"]);
+  await page.getByRole("button", { name: "おすすめの並びに戻す" }).click();
+  await expect
+    .poll(() => phaseRows(1))
+    .toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
 });
 
-test("並べ替えられる流れでも、動かせない行（決定）を持つと線は元の所にしか出ない", async () => {
+test("決定の行を別のフェーズへ運ぶとそのフェーズへ入り、決定の無いフェーズを控えめに知らせる", async () => {
   await open("room-lobbyflowguide--arrangeable-steps-wide");
-  await drag('[data-flow-step="1-5"]', '[data-flow-step="1-5"]', async () => {
-    const active = page.locator("[data-flow-gap][data-active]");
-    await expect.poll(() => active.count()).toBe(1);
-    expect(await active.getAttribute("data-flow-gap")).toBe("1:4");
-  });
+  await drag(
+    'li[data-flow-step="1-5"]',
+    '[data-flow-gap="2:end"]',
+    async () => {
+      await expect
+        .poll(() =>
+          page.locator('[data-flow-gap="2:end"][data-active]').count(),
+        )
+        .toBe(1);
+    },
+  );
+  await expect.poll(() => phaseRows(1)).toEqual(["1-1", "1-2", "1-3", "1-4"]);
+  const question = await phaseRows(2);
+  expect(question.at(-1)).toMatch(/^x/);
+  await expect
+    .poll(() =>
+      page
+        .getByText("決定のステップがありません。何も決めずに次へ進みます")
+        .count(),
+    )
+    .toBe(1);
 });
 
-test("並べ替えた後の流れでも、決定の行を持つと線はその行の前（元の所）にしか出ない", async () => {
-  // フェーズ1は [1-1, 1-2, 1-4, 1-3, 1-5]。決定（1-5）の元の所は、1-3 と 1-5 の間。
+test("並べ替えた後の流れでも、書くの行を部品の一覧へ運ぶと外れ、決定の部品を運ぶとそこへ足せる", async () => {
   await open("room-lobbyflowguide--arranged-steps");
-  await drag('[data-flow-step="1-5"]', '[data-flow-step="1-5"]', async () => {
-    const active = page.locator("[data-flow-gap][data-active]");
-    await expect.poll(() => active.count()).toBe(1);
-    // 線は 1-3 の行の下、1-5 の行の上に出る。
-    const line = await active.boundingBox();
-    const above = await page.locator('li[data-flow-step="1-3"]').boundingBox();
-    const below = await page.locator('li[data-flow-step="1-5"]').boundingBox();
-    expect(line && above && below).toBeTruthy();
-    if (!line || !above || !below) return;
-    expect(line.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
-    expect(line.y + line.height).toBeLessThanOrEqual(below.y + 1);
-  });
+  await drag('li[data-flow-step="1-1"]', 'role=group[name="持って足す"]');
+  await expect.poll(() => phaseRows(1)).toEqual(["1-2", "1-4", "1-3", "1-5"]);
+  expect(await page.getByText("書くステップがありません").count()).toBe(1);
+  await drag('button[aria-label="決定を足す"]', '[data-flow-gap="3:3-1"]');
+  const ideas = await phaseRows(3);
+  expect(ideas[0]).toMatch(/^x/);
+  expect(await page.getByText("書く前に決定があります").count()).toBe(1);
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PHASE_STEP_COUNTS, ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { getFacilitationGuide } from "./facilitation-guide";
-import { getLobbyFlowOverview } from "./lobby-flow";
+import { getArrangedFlowOverview, getLobbyFlowOverview } from "./lobby-flow";
 
 describe("getLobbyFlowOverview", () => {
   const overview = getLobbyFlowOverview();
@@ -123,5 +123,61 @@ describe("getLobbyFlowOverview の外したステップ", () => {
     expect(changed.totalMinutes).toBe(
       base.totalMinutes - minutesOf("1-3") - minutesOf("3-4"),
     );
+  });
+});
+
+describe("getArrangedFlowOverview（並びから組み立てる一覧）", () => {
+  it("並びの順に行を並べ、番号はルームと同じ数え方、既定のステップは既定の名前と時間にする", () => {
+    const overview = getArrangedFlowOverview(
+      "ja",
+      { "1-4": 7 },
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-4", phase: 1, kind: "vote" },
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "3-1", phase: 3, kind: "write" },
+      ],
+      1,
+    );
+    expect(overview.phases.map((phase) => phase.phase)).toEqual([1, 2, 3]);
+    const [first, second, third] = overview.phases;
+    expect(first.steps.map((step) => [step.id, step.number])).toEqual([
+      ["1-1", "1-1"],
+      ["1-4", "1-2"],
+      ["1-2", "1-3"],
+    ]);
+    expect(first.steps[1].name).toBe(
+      getLobbyFlowOverview().phases[0].steps[3].name,
+    );
+    expect(first.steps[1].minutes).toBe(7);
+    expect(first.minutes).toBe(
+      first.steps.reduce((total, step) => total + step.minutes, 0),
+    );
+    expect(second.steps).toEqual([]);
+    expect(third.steps.map((step) => step.id)).toEqual(["3-1"]);
+    expect(overview.totalMinutes).toBe(first.minutes + third.minutes);
+  });
+
+  it("足したステップは同じフェーズの同じ種類の名前と時間、既定に無い組み合わせは種類の名前にする", () => {
+    const overview = getArrangedFlowOverview(
+      "ja",
+      { "2-3": 9 },
+      [
+        { id: "2-1", phase: 2, kind: "write" },
+        { id: "x1", phase: 2, kind: "vote" },
+        { id: "x2", phase: 2, kind: "group" },
+      ],
+      1,
+    );
+    const [, question] = overview.phases;
+    expect(question.steps[1].name).toBe(
+      getLobbyFlowOverview().phases[1].steps[2].name,
+    );
+    // 足したステップは待機室で時間を変えない。既定の時間を使う。
+    expect(question.steps[1].minutes).toBe(
+      getLobbyFlowOverview().phases[1].steps[2].minutes,
+    );
+    expect(question.steps[2].name).toBe("グループ化");
+    expect(question.steps[2].kind).toBe("group");
   });
 });

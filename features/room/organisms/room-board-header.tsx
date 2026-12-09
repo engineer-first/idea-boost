@@ -41,6 +41,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import {
   isPersonalWritingStep,
   isPhaseStep,
@@ -480,8 +481,9 @@ export function RoomBoardHeader({
       isDisconnected,
     },
   });
+  // 紹介・案内は種類から引く（並べ替えたルームで、位置の別の種類の紹介を出さない）。
   const guidePhaseKey =
-    phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby";
+    phase.kind === "step" ? defaultStepKeyOf(phase) : "lobby";
   const automaticStarterId = progress.connectedUserIds
     .filter((id) => members.some((member) => member.userId === id))
     .sort()[0];
@@ -587,9 +589,7 @@ export function RoomBoardHeader({
       alternateTriggerRef={
         usesPhoneHint ? phoneHintButtonRef : trailGuideTriggerRef
       }
-      phaseKey={
-        phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"
-      }
+      phaseKey={guidePhaseKey}
       userId={currentUserId}
       isReady={!isDisconnected && !isPhaseTransitioning}
       onReady={handleInitialOnboardingReady}

@@ -31,10 +31,11 @@ test.each(sizes([1280, 720], [390, 844]))(
       expect(box).not.toBeNull();
       expect((box?.y ?? -1) >= 0).toBe(true);
       expect((box?.y ?? 0) + (box?.height ?? 0) <= height).toBe(true);
-      // テーマ欄から Tab で進み、作るボタンにたどり着く。
+      // テーマ欄から Tab で進み、作るボタンにたどり着く。どの行も外せるので、行ごとに
+      // 並び・時間・外す・画面を見るの止まり先がある（スマホ幅は今 88 か所）。
       await page.getByRole("textbox", { name: "テーマ（任意）" }).focus();
       let reached = false;
-      for (let i = 0; i < 80 && !reached; i++) {
+      for (let i = 0; i < 120 && !reached; i++) {
         await page.keyboard.press("Tab");
         reached = await create.evaluate(
           (element) => element === document.activeElement,

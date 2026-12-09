@@ -46,13 +46,19 @@ export function applyRoomSetup(
   sendIfChanged(targets.noteStyle, setup.noteStyle);
   sendIfChanged(targets.ideaMapSettings, setup.ideaMapSettings);
   const room = targets.flowSteps?.value ? targets.flowSteps : null;
-  const steps = setup.steps && !isPresetOrder(setup.steps) ? setup.steps : null;
+  const steps =
+    setup.steps && !isPresetOrder(setup.steps, setup.startPhase)
+      ? setup.steps
+      : null;
   applyRoomRecipe(
     { skippedSteps: setup.skippedSteps, stepMinutes: setup.stepMinutes },
     {
       ...targets,
       // 並べ替えたルームへプリセットの順を当てるときは、外したステップが同じでも送り直す。
-      arranged: !steps && !!room?.value && !isPresetOrder(room.value),
+      arranged:
+        !steps &&
+        !!room?.value &&
+        !isPresetOrder(room.value, targets.startPhase.value),
       replaceSkippedSteps: (skipped) => {
         resetArrangement = true;
         targets.replaceSkippedSteps(skipped);

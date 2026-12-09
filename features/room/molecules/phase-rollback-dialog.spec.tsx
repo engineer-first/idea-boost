@@ -57,4 +57,33 @@ describe("PhaseRollbackDialog", () => {
       screen.getByRole("button", { name: "直前のステップに戻る" }),
     ).toBeDisabled();
   });
+
+  it("並べ替えたルームでは、戻り先を位置でなく種類の名前で言う", () => {
+    render(
+      <PhaseRollbackDialog
+        phase={{
+          kind: "step",
+          phase: 1,
+          step: 3,
+          stepKind: "share",
+          stepId: "1-2",
+        }}
+        target={{
+          kind: "step",
+          phase: 1,
+          step: 2,
+          stepKind: "vote",
+          stepId: "1-4",
+        }}
+        disabled={false}
+        onConfirm={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "直前のステップに戻る" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "投票へ戻る" }),
+    ).toBeInTheDocument();
+  });
 });
