@@ -1,6 +1,7 @@
 // 開始待ちで外したステップは、ボードのステップの並び・予告の行き先・やり直しの操作から消える。
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 import { BoardFlowSteps } from "./board-flow-steps";
@@ -128,5 +129,65 @@ describe("外したステップのボード上の扱い", () => {
       ),
     );
     expect(document.body).not.toHaveTextContent(/票/);
+  });
+});
+
+describe("並べ替えたルームのボード上の扱い（ADR 0045）", () => {
+  // 課題のフェーズで、投票を整理の前へ動かした並び。
+  const moved = defaultFlowSteps([], 1);
+  [moved[2], moved[3]] = [moved[3], moved[2]];
+  const withMoved = (node: React.ReactNode) => (
+    <SkippedStepsProvider skippedSteps={[]} flowSteps={moved}>
+      {node}
+    </SkippedStepsProvider>
+  );
+
+  it("予告は、並びの次の位置のステップの名前とやることを示す", () => {
+    render(
+      withMoved(
+        <AdvanceNoticeBand
+          cause="member"
+          initiatorName="あおい"
+          phase={{ kind: "step", phase: 1, step: 2 }}
+          endsAt={Date.now() + 5000}
+          durationMs={5000}
+          serverOffsetMs={0}
+          stop={{ kind: "hold", onStop: vi.fn() }}
+        />,
+      ),
+    );
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("1-3");
+    expect(band).toHaveTextContent("投票");
+    expect(band).not.toHaveTextContent("似た付箋を寄せて");
+  });
+
+  it("現在地は、今の位置にある種類の名前と、並びの次の名前を示す", () => {
+    render(
+      withMoved(
+        <BoardLocation
+          phase={{
+            kind: "step",
+            phase: 1,
+            step: 3,
+            stepKind: "vote",
+            stepId: "1-4",
+          }}
+        />,
+      ),
+    );
+    expect(screen.getByTestId("board-location-step")).toHaveTextContent("投票");
+    expect(screen.getByTestId("board-location-trigger")).toHaveTextContent(
+      "次：整理",
+    );
+  });
+
+  it("全体の流れは、並びの順に並べる", () => {
+    render(withMoved(<BoardFlowSteps phase={buildPhaseStep(2)} />));
+    const items = within(screen.getAllByRole("list")[0]).getAllByRole(
+      "listitem",
+    );
+    expect(items[2]).toHaveTextContent("投票");
+    expect(items[3]).toHaveTextContent("グループ化");
   });
 });

@@ -15,6 +15,7 @@ import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -46,6 +47,7 @@ import {
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
   applyDecisionServerMessage,
+  applyFlowStepsServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
@@ -93,6 +95,8 @@ export type UseRoomStateResult = {
   stepMinutes: StepMinutesMap;
   ideaMapSettings: IdeaMapSettings;
   skippedSteps: SkippedSteps;
+  // ルームのステップの並び（ADR 0045）。並びを配らない旧サーバーでは null。
+  flowSteps: FlowSteps | null;
   boardMode: BoardMode;
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
@@ -143,6 +147,7 @@ export function useRoomState(options: {
   );
   const [stepMinutes, setStepMinutes] = useState<StepMinutesMap>({});
   const [skippedSteps, setSkippedSteps] = useState<SkippedSteps>([]);
+  const [flowSteps, setFlowSteps] = useState<FlowSteps | null>(null);
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
@@ -244,6 +249,7 @@ export function useRoomState(options: {
       setSkippedSteps((current) =>
         applySkippedStepsServerMessage(current, message),
       );
+      setFlowSteps((current) => applyFlowStepsServerMessage(current, message));
       setBoardMode((current) => applyBoardModeServerMessage(current, message));
       setStartPhase((current) =>
         applyStartPhaseServerMessage(current, message),
@@ -298,6 +304,7 @@ export function useRoomState(options: {
     stepMinutes,
     ideaMapSettings,
     skippedSteps,
+    flowSteps,
     boardMode,
     startPhase,
     strokes,

@@ -4,8 +4,9 @@ import { ArrowRight, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { stepNameKeyOf } from "@/contracts/flow-steps";
 import type { RoomPhase } from "@/contracts/phase";
-import { listFlowPhases, listFlowSteps } from "@/contracts/room-flow";
+import { listFlowPhases } from "@/contracts/room-flow";
 import {
   getPhaseProgressState,
   PHASE_MARKERS,
@@ -13,10 +14,7 @@ import {
 } from "../logic/phase-labels";
 import styles from "./board-flow-steps.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import {
-  useBoardSkippedSteps,
-  useBoardStartPhase,
-} from "./skipped-steps-context";
+import { useBoardFlowSteps, useBoardStartPhase } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type BoardFlowStepsProps = {
@@ -30,7 +28,8 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   const customMapStepName = useCustomMapStepName();
-  const skippedSteps = useBoardSkippedSteps();
+  // 外したステップは並べず、並べ替えたルームはその順に並べる（ADR 0045）。
+  const flowSteps = useBoardFlowSteps();
   // アイデアから始めた部屋は、通らない課題・問いのフェーズのタブを出さない。
   const startPhase = useBoardStartPhase();
   const phases = listFlowPhases(startPhase);
@@ -91,9 +90,10 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
         >
           <ol aria-label={t("allPhaseSteps")} className={styles.steps}>
             {/* 開始待ちで外したステップは並べない。 */}
-            {listFlowSteps(skippedSteps, startPhase)
+            {flowSteps
               .filter((item) => item.phase === number)
-              .map(({ step, kind }) => {
+              .map((item) => {
+                const { step, kind } = item;
                 const current =
                   phase.kind === "step" &&
                   phase.phase === number &&
@@ -127,7 +127,7 @@ export function BoardFlowSteps({ phase }: BoardFlowStepsProps) {
                     <span className="min-w-0 flex-1 break-words">
                       {kind === "map" && customMapStepName
                         ? customMapStepName
-                        : translate(`fullSteps.${number}-${step}`)}
+                        : translate(`fullSteps.${stepNameKeyOf(item)}`)}
                     </span>
                     {current ? (
                       <span className={styles.currentLabel}>

@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { PhaseStepTrail } from "./phase-step-trail";
+import { SkippedStepsProvider } from "./skipped-steps-context";
 
 describe("PhaseStepTrail", () => {
   it("時間切れの間は、今のステップから次のステップへの矢印を出す", () => {
@@ -121,5 +123,36 @@ describe("PhaseStepTrail", () => {
     expect(
       screen.queryByRole("region", { name: "全体の流れと手順" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("並べ替えたルームでは、ルームの並びの順に並べ、今の位置のステップを今として示す", () => {
+    const moved = defaultFlowSteps([], 1);
+    const map = moved.findIndex((step) => step.id === "3-3");
+    [moved[map], moved[map + 1]] = [moved[map + 1], moved[map]];
+    render(
+      <SkippedStepsProvider skippedSteps={[]} flowSteps={moved}>
+        <PhaseStepTrail
+          phase={{
+            kind: "step",
+            phase: 3,
+            step: 3,
+            stepKind: "vote",
+            stepId: "3-4",
+          }}
+        />
+      </SkippedStepsProvider>,
+    );
+
+    const steps = within(
+      screen.getByRole("list", { name: "③アイデアのステップ" }),
+    ).getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual([
+      "個人",
+      "共有",
+      "投票",
+      "2軸評価",
+      "決定",
+    ]);
+    expect(steps[2]).toHaveAttribute("aria-current", "step");
   });
 });

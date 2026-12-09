@@ -1,29 +1,41 @@
 "use client";
 
 import { createContext, type ReactNode, useContext } from "react";
-import { VOTING_STEP_BY_PHASE } from "@/contracts/phase";
+import {
+  boardFlowStepsOf,
+  type FlowSteps,
+  stepNameKeyOf,
+} from "@/contracts/flow-steps";
+import type { FlowStep } from "@/contracts/room-flow";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 
-// 開始待ちで外したステップと始めるフェーズを、ボードの中のステップの並び・予告・決定の操作へ配る。
+// 開始待ちで外したステップ・ルームのステップの並び（ADR 0045）と始めるフェーズを、
+// ボードの中のステップの並び・予告・決定の操作へ配る。並びを配らない旧サーバーでは並びは null。
 // 真実は RoomDO にあり、ここは useRoomState が畳み込んだ値をそのまま渡すだけ。
 const SkippedStepsContext = createContext<SkippedSteps>([]);
+const FlowStepsContext = createContext<FlowSteps | null>(null);
 
 export function SkippedStepsProvider({
   skippedSteps,
+  flowSteps = null,
   children,
 }: {
   skippedSteps: SkippedSteps;
+  // ルームのステップの並び（ADR 0045）。渡さなければ外したステップから今と同じ並びを作る。
+  flowSteps?: FlowSteps | null;
   children: ReactNode;
 }) {
   return (
     <SkippedStepsContext.Provider value={skippedSteps}>
-      {children}
+      <FlowStepsContext.Provider value={flowSteps}>
+        {children}
+      </FlowStepsContext.Provider>
     </SkippedStepsContext.Provider>
   );
 }
 
-export function useBoardSkippedSteps(): SkippedSteps {
+function useBoardSkippedSteps(): SkippedSteps {
   return useContext(SkippedStepsContext);
 }
 
@@ -49,22 +61,38 @@ export function useBoardStartPhase(): StartPhase {
   return useContext(StartPhaseContext);
 }
 
-// そのステップを開始待ちで外したか。
-export function isSkippedStep(
-  skippedSteps: SkippedSteps,
-  phase: number,
-  step: number,
-): boolean {
-  const key = `${phase}-${step}`;
-  return skippedSteps.some((skipped) => skipped === key);
+// ボードに並べるステップ。step は進行状態と比べる位置、key は名前を引く識別子。
+export function useBoardFlowSteps(): readonly FlowStep[] {
+  return boardFlowStepsOf(
+    useContext(FlowStepsContext),
+    useBoardSkippedSteps(),
+    useBoardStartPhase(),
+  );
 }
 
-// "1-5" のようなステップの鍵から、そのフェーズの投票を開始待ちで外したか。
-export function isVotingSkippedIn(
-  phaseKey: string,
-  skippedSteps: SkippedSteps,
+// そのフェーズの投票を外したか。通るフェーズに投票のステップが無ければ外した（ADR 0045）。
+export function isVotingSkippedInSteps(
+  steps: readonly FlowStep[],
+  phase: number,
 ): boolean {
-  const phase = Number(phaseKey.split("-")[0]);
-  if (phase !== 1 && phase !== 2 && phase !== 3) return false;
-  return isSkippedStep(skippedSteps, phase, VOTING_STEP_BY_PHASE[phase]);
+  return (
+    steps.some((item) => item.phase === phase) &&
+    !steps.some((item) => item.phase === phase && item.kind === "vote")
+  );
+}
+
+export function useBoardVotingSkipped(phase: number): boolean {
+  return isVotingSkippedInSteps(useBoardFlowSteps(), phase);
+}
+
+// その位置のステップの名前を引く鍵（"3-4" の形）。並べ替えたルームでは、その位置にある種類の名前。
+export function stepNameKeyAt(
+  steps: readonly FlowStep[],
+  phase: { phase: number; step: number },
+): string {
+  const item = steps.find(
+    (candidate) =>
+      candidate.phase === phase.phase && candidate.step === phase.step,
+  );
+  return item ? stepNameKeyOf(item) : `${phase.phase}-${phase.step}`;
 }

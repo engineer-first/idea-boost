@@ -16,6 +16,7 @@ import {
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
+import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -127,6 +128,17 @@ export function applySkippedStepsServerMessage(
   if (message.type === "snapshot") return message.skippedSteps ?? [];
   if (message.type === "room:skipped-steps-changed")
     return message.skippedSteps;
+  return state;
+}
+
+// ルームのステップの並び（ADR 0045）。真実は RoomDO にあり、配られた形をそのまま持つ。
+// 並びを配らない旧サーバーは null とし、画面は外したステップと始めるフェーズから描く。
+export function applyFlowStepsServerMessage(
+  state: FlowSteps | null,
+  message: ServerMessage,
+): FlowSteps | null {
+  if (message.type === "snapshot") return message.flowSteps ?? null;
+  if (message.type === "room:flow-steps-changed") return message.steps;
   return state;
 }
 

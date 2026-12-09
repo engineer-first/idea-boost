@@ -25,6 +25,7 @@ import type { BoardBranch } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import { boardFlowStepsOf, type FlowSteps } from "@/contracts/flow-steps";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -133,7 +134,7 @@ import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
 import { SelectedNoteSheet } from "../molecules/selected-note-sheet";
 import {
-  isVotingSkippedIn,
+  isVotingSkippedInSteps,
   SkippedStepsProvider,
   StartPhaseProvider,
 } from "../molecules/skipped-steps-context";
@@ -313,6 +314,8 @@ export type RoomBoardViewProps = {
   ideaMapSettings?: IdeaMapSettings;
   // 開始待ちで外したステップ。ステップの並び・予告・決定の操作から除く。
   skippedSteps?: SkippedSteps;
+  // ルームのステップの並び（ADR 0045）。並べ替えたルームはその順に並べる。旧サーバーでは null。
+  flowSteps?: FlowSteps | null;
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
   roomName?: RoomNameControls;
@@ -514,6 +517,7 @@ export function RoomBoardView({
   stepMinutes,
   ideaMapSettings: serverIdeaMapSettings,
   skippedSteps = NO_SKIPPED_STEPS,
+  flowSteps = null,
   memberRemoval,
   displayName,
   roomName,
@@ -1377,7 +1381,10 @@ export function RoomBoardView({
     customIdeaMapAxes: ideaMapSettings?.axisLabels ?? null,
     votingSkipped:
       phase.kind === "step" &&
-      isVotingSkippedIn(`${phase.phase}-${phase.step}`, skippedSteps),
+      isVotingSkippedInSteps(
+        boardFlowStepsOf(flowSteps, skippedSteps, startPhase),
+        phase.phase,
+      ),
   });
   const timerAlert = useTimerAlert({
     timer,
@@ -2785,7 +2792,7 @@ export function RoomBoardView({
 
   return (
     <FreeBoardRoomContext.Provider value={freeBoardRoom}>
-      <SkippedStepsProvider skippedSteps={skippedSteps}>
+      <SkippedStepsProvider skippedSteps={skippedSteps} flowSteps={flowSteps}>
         <StartPhaseProvider startPhase={startPhase}>
           <IdeaMapSettingsProvider
             settings={ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS}

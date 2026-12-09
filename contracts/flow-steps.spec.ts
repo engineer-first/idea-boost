@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardFlowStepsOf,
   defaultFlowSteps,
   FLOW_STEPS_MAX,
   type FlowStepItem,
@@ -261,5 +262,28 @@ describe("進行状態にステップの識別子も添える", () => {
       stepKind: "share",
       stepId: "1-2",
     });
+  });
+});
+
+describe("ボードに並べるステップ", () => {
+  it("並びを配らない旧サーバーや並べ替えていないルームは、今と同じ並び", () => {
+    expect(boardFlowStepsOf(null, ["1-3"], 1)).toEqual(
+      listFlowSteps(["1-3"], 1),
+    );
+    expect(boardFlowStepsOf(defaultFlowSteps(["3-3"], 3), ["3-3"], 3)).toEqual(
+      listFlowSteps(["3-3"], 3),
+    );
+  });
+
+  it("並べ替えた並びは、位置をその順で数え、名前を引く鍵は識別子のまま", () => {
+    const moved = defaultFlowSteps([], 3);
+    [moved[2], moved[3]] = [moved[3], moved[2]];
+    expect(boardFlowStepsOf(moved, [], 1)).toEqual([
+      { phase: 3, step: 1, kind: "write", key: "3-1" },
+      { phase: 3, step: 2, kind: "share", key: "3-2" },
+      { phase: 3, step: 3, kind: "vote", key: "3-4" },
+      { phase: 3, step: 4, kind: "map", key: "3-3" },
+      { phase: 3, step: 5, kind: "decide", key: "3-5" },
+    ]);
   });
 });

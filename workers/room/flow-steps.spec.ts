@@ -177,6 +177,30 @@ describe("ステップの並びを並べ替える", () => {
     });
     expect((await stored(roomId)).map((step) => step.id)).not.toContain("1-3");
   });
+
+  it("並べ替えていないルームでも、外すステップや始めるフェーズを変えると、全員に新しい並びが届く", async () => {
+    const { a, b } = await setup();
+    send(a, {
+      type: "room:skipped-steps",
+      skippedSteps: ["1-3"],
+      operationId: crypto.randomUUID(),
+    });
+    const skipped = await replyOf(b, "room:flow-steps-changed");
+    expect(
+      skipped.type === "room:flow-steps-changed" &&
+        skipped.steps.map((step) => step.id),
+    ).not.toContain("1-3");
+    send(a, {
+      type: "room:start-phase",
+      startPhase: 3,
+      operationId: crypto.randomUUID(),
+    });
+    const started = await replyOf(b, "room:flow-steps-changed");
+    expect(
+      started.type === "room:flow-steps-changed" &&
+        started.steps.map((step) => step.phase),
+    ).toEqual([3, 3, 3, 3, 3]);
+  });
 });
 
 describe("並べ替えた並びで進む", () => {
@@ -347,6 +371,21 @@ describe("並べ替えた並びで進む", () => {
       [
         { id: "3-5", phase: 3, kind: "decide" },
         { id: "3-1", phase: 3, kind: "write" },
+      ],
+    ],
+    [
+      "そのフェーズに無い種類を置く（問いのフェーズの2軸評価）",
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-5", phase: 1, kind: "decide" },
+        { id: "2-1", phase: 2, kind: "write" },
+        { id: "2-2", phase: 2, kind: "share" },
+        { id: "x1", phase: 2, kind: "map" },
+        { id: "2-4", phase: 2, kind: "decide" },
+        { id: "3-1", phase: 3, kind: "write" },
+        { id: "3-2", phase: 3, kind: "share" },
+        { id: "3-5", phase: 3, kind: "decide" },
       ],
     ],
     [

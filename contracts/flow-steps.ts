@@ -232,3 +232,31 @@ export function defaultStepPositionOf(phase: {
     return { phase: phase.phase, step: Number(sameKind.id.split("-")[1]) };
   return { phase: phase.phase, step: phase.step };
 }
+
+// ボードの上に並べるステップ（現在地・全体の流れ・予告）。step は進行状態と比べる位置、
+// key は名前や案内を引く識別子。並びを配らない旧サーバーは、外したステップと始めるフェーズから
+// 今と同じ並びを作る。並べ替えていないルームは listFlowSteps と同じ形になる。
+export function boardFlowStepsOf(
+  flowSteps: readonly FlowStepItem[] | null,
+  skippedSteps: readonly string[],
+  startPhase: PhaseNumber,
+): readonly FlowStep[] {
+  if (!flowSteps) return listFlowSteps(skippedSteps, startPhase);
+  return listOrderedFlowSteps(flowSteps).map((item) => ({
+    phase: item.phase,
+    step: item.step,
+    kind: item.kind,
+    key: item.id,
+  }));
+}
+
+// ステップの名前・説明を引く既定の鍵（"3-4" の形）。足したステップは同じフェーズの同じ種類の名前を使う。
+export function stepNameKeyOf(step: FlowStep): string {
+  const position = defaultStepPositionOf({
+    phase: step.phase,
+    step: step.step,
+    stepId: step.key,
+    stepKind: step.kind,
+  });
+  return `${position.phase}-${position.step}`;
+}

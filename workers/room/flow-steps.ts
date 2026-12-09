@@ -12,7 +12,12 @@ import {
   PHASE_STEP_COUNTS,
   type RoomPhase,
 } from "../../contracts/phase";
-import { PHASE_NUMBERS, type PhaseNumber } from "../../contracts/room-flow";
+import {
+  PHASE_NUMBERS,
+  type PhaseNumber,
+  ROOM_FLOW,
+  type StepKind,
+} from "../../contracts/room-flow";
 import type { HandlerCtx } from "./handler-context";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -61,13 +66,13 @@ export function resolveFlowPhase(sql: SqlStorage, phase: RoomPhase): RoomPhase {
     : { kind: "lobby" };
 }
 
-// 外すステップ・始めるフェーズを選び直したら、並べ替えをやめて今と同じ並びに戻す。
+// 外すステップ・始めるフェーズを選び直したら、並べ替えをやめて今と同じ並びに戻し、
+// 並べ替えていないルームでも変わった並びを全員へ配る（画面は届いた並びをそのまま描く）。
 export function clearArrangedFlowSteps(
   ctx: Pick<HandlerCtx, "sql" | "broadcaster">,
   operationId: string,
 ): void {
-  if (!hasArrangedFlowSteps(ctx.sql)) return;
-  ctx.sql.exec("DELETE FROM flow_steps");
+  if (hasArrangedFlowSteps(ctx.sql)) ctx.sql.exec("DELETE FROM flow_steps");
   ctx.broadcaster.broadcastToAll({
     type: "room:flow-steps-changed",
     steps: getFlowSteps(ctx.sql),
@@ -78,7 +83,7 @@ export function clearArrangedFlowSteps(
 // 段階的な導入（ADR 0045）：時間配分・決定の持ち越し・完了・票をステップ単位で扱う受け口が
 // そろうまで、今の受け口で最後まで進められる並びだけを受け付ける。
 // - 通るフェーズは、始めるフェーズから最後（アイデア）までのすべて（課題から／アイデアから）
-// - 各フェーズは既定のステップ数まで、同じ種類を重ねず、書く→共有→…→決定の順に外せない3つを持つ
+// - 各フェーズは既定のステップ数まで、そのフェーズにある種類だけを重ねずに置き、書く→共有→…→決定の順に外せない3つを持つ
 //   （決定の候補は共有した付箋なので、書く・共有が決定より前に無いと進めなくなる）
 // 受け口をそろえる PR で、この制限を外す。
 function isSupportedArrangement(
@@ -94,6 +99,9 @@ function isSupportedArrangement(
       kinds.length > 0 &&
       kinds.length <= PHASE_STEP_COUNTS[phase] &&
       new Set(kinds).size === kinds.length &&
+      kinds.every((kind) =>
+        (ROOM_FLOW[phase] as readonly StepKind[]).includes(kind),
+      ) &&
       kinds[0] === "write" &&
       kinds[1] === "share" &&
       kinds.at(-1) === "decide"

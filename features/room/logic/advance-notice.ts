@@ -1,40 +1,85 @@
+import { stepNameKeyOf } from "@/contracts/flow-steps";
 import {
-  getNextRoomPhase,
   isResultStep,
   isVotingStep,
   type RoomPhase,
   type RoomStepPhase,
 } from "@/contracts/phase";
+import { type FlowStep, listFlowSteps, ROOM_FLOW } from "@/contracts/room-flow";
 
 // 予告を出せる工程。流れのステップと、投票・決定へ進むフリーボード。
 export type AdvanceFromPhase =
   | RoomStepPhase
   | Extract<RoomPhase, { kind: "free" }>;
 
-// 「次のステップへ」で進む先。RoomDO と同じく、開始待ちで外したステップは飛ばす。
-// 最終ステップ（3-5）の次は無い（成果の公開は別の操作）。フリーボードの次はドット投票。
+// 「次のステップへ」で進む先。RoomDO と同じく、ボードに並べるステップ（外したステップは
+// 並ばず、並べ替えたルームはその順、ADR 0045）の次の位置。最終ステップの次は無い
+// （成果の公開は別の操作）。フリーボードの次は、アイデアのフェーズの決定。
+export function nextFlowStepOf(
+  phase: RoomPhase,
+  steps: readonly FlowStep[],
+): RoomStepPhase | null {
+  const next =
+    phase.kind === "free"
+      ? steps.find((item) => item.phase === 3 && item.kind === "decide")
+      : phase.kind === "step"
+        ? stepAfter(phase, steps)
+        : undefined;
+  return next ? { kind: "step", phase: next.phase, step: next.step } : null;
+}
+
+// 並びの次の位置。並びに無い位置からは、RoomDO と同じく後ろで最初のステップ。
+function stepAfter(
+  phase: { phase: number; step: number },
+  steps: readonly FlowStep[],
+): FlowStep | undefined {
+  const index = steps.findIndex(
+    (item) => item.phase === phase.phase && item.step === phase.step,
+  );
+  if (index >= 0) return steps[index + 1];
+  return steps.find(
+    (item) =>
+      item.phase > phase.phase ||
+      (item.phase === phase.phase && item.step > phase.step),
+  );
+}
+
+// 外したステップを飛ばした「次のステップへ」の行き先（並べ替えていないルーム）。
 export function getNextStepPhase(
   phase: RoomPhase,
   skippedSteps: readonly string[] = [],
 ): RoomStepPhase | null {
-  if (phase.kind !== "step" && phase.kind !== "free") return null;
-  const next = getNextRoomPhase(phase, skippedSteps);
-  return next === phase || next.kind !== "step" ? null : next;
+  return nextFlowStepOf(phase, listFlowSteps(skippedSteps));
 }
 
-// 「次:」の短い呼び方（nextLabels）を引く鍵。nextLabels は手前のステップの鍵で次を示すので、
-// 外したステップを飛ばした行き先の、ひとつ手前のステップの鍵を返す。フェーズをまたぐときと
-// 最後のステップでは、いまのステップの鍵のまま（次のフェーズ・成果を示す）。
+// 「次:」の短い呼び方（nextLabels）を引く鍵。nextLabels は既定の並びの手前のステップの鍵で
+// 次を示すので、次のステップの名前の鍵（並べ替えても種類の名前）のひとつ手前を返す。
+// フェーズをまたぐときと最後のステップでは、そのフェーズの最後の鍵（次のフェーズ・成果を示す）。
+export function nextLabelKeyOf(
+  phase: AdvanceFromPhase,
+  steps: readonly FlowStep[],
+): string {
+  const next = nextFlowStepOf(phase, steps);
+  const nextItem = next
+    ? steps.find((item) => item.phase === next.phase && item.step === next.step)
+    : undefined;
+  if (phase.kind === "free") {
+    if (!nextItem) return "free";
+    const [p, s] = stepNameKeyOf(nextItem).split("-");
+    return `${p}-${Number(s) - 1}`;
+  }
+  if (!nextItem || nextItem.phase !== phase.phase)
+    return `${phase.phase}-${ROOM_FLOW[phase.phase].length}`;
+  const [p, s] = stepNameKeyOf(nextItem).split("-");
+  return `${p}-${Number(s) - 1}`;
+}
+
+// 外したステップを飛ばした「次:」の鍵（並べ替えていないルーム）。
 export function getNextLabelKey(
   phase: AdvanceFromPhase,
   skippedSteps: readonly string[] = [],
 ): string {
-  const next = getNextStepPhase(phase, skippedSteps);
-  if (phase.kind === "free")
-    return next ? `${next.phase}-${next.step - 1}` : "free";
-  if (!next || next.phase !== phase.phase)
-    return `${phase.phase}-${phase.step}`;
-  return `${next.phase}-${next.step - 1}`;
+  return nextLabelKeyOf(phase, listFlowSteps(skippedSteps));
 }
 
 // 開始待ちで外したステップを飛ばして、同じフェーズの投票・決定へ入るか。飛ばさなければ

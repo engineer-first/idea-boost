@@ -37,7 +37,6 @@ import {
   isResultStep,
   isVotingStep,
   type RoomPhase,
-  VOTING_STEP_BY_PHASE,
 } from "@/contracts/phase";
 import type {
   DotVoteKind,
@@ -148,8 +147,8 @@ import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectionActions } from "../molecules/selection-actions";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
-  isSkippedStep,
-  useBoardSkippedSteps,
+  isVotingSkippedInSteps,
+  useBoardFlowSteps,
   useBoardStartPhase,
 } from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
@@ -569,7 +568,7 @@ export function RoomBoardCanvas({
     [freeBoardFeatures],
   );
   const canvasMessages = useTranslations("app.boardCanvas");
-  const skippedSteps = useBoardSkippedSteps();
+  const flowSteps = useBoardFlowSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
   const privateNotesMessages = useTranslations("app.boardPrivateNotes");
@@ -1008,8 +1007,7 @@ export function RoomBoardCanvas({
   );
   // 開始待ちで投票を外したフェーズの決定では、票の結果（0票）を出さない。
   const votingSkipped =
-    phase.kind === "step" &&
-    isSkippedStep(skippedSteps, phase.phase, VOTING_STEP_BY_PHASE[phase.phase]);
+    phase.kind === "step" && isVotingSkippedInSteps(flowSteps, phase.phase);
   const voteDisplayMode =
     isVotingStep(phase) || freeVoting
       ? "voting"

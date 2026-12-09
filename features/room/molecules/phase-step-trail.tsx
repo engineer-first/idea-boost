@@ -8,14 +8,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { stepNameKeyOf } from "@/contracts/flow-steps";
 import { type RoomStepPhase, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
-import { listFlowSteps } from "@/contracts/room-flow";
-import { getNextLabelKey } from "../logic/advance-notice";
+import { nextLabelKeyOf } from "../logic/advance-notice";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
-import { useBoardSkippedSteps } from "./skipped-steps-context";
+import { useBoardFlowSteps } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type PhaseStepTrailProps = {
@@ -50,7 +50,8 @@ export function PhaseStepTrail({
   const flowOpen = flow.stepKey === stepKey && flow.open;
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
-  const skippedSteps = useBoardSkippedSteps();
+  // 開始待ちで外したステップは並べず、並べ替えたルームはその順に並べる（ADR 0045）。
+  const flowSteps = useBoardFlowSteps();
   // フリーボードから進んだ部屋は、書き出し・共有・2軸評価を通っていないので、投票と決定だけを並べる。
   const freeBoardRoom = useFreeBoardRoom();
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
@@ -90,14 +91,16 @@ export function PhaseStepTrail({
         className={styles.steps}
       >
         {/* 開始待ちで外したステップは並べない。 */}
-        {listFlowSteps(skippedSteps)
+        {flowSteps
           .filter(
             (item) =>
               item.phase === phase.phase &&
               (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
           )
           .map(({ step, kind, key }) => {
-            const name = translate(`stepNames.${phase.phase}-${step}`);
+            const name = translate(
+              `stepNames.${stepNameKeyOf({ phase: phase.phase, step, kind, key })}`,
+            );
             const state: StepState =
               step < phase.step
                 ? "done"
@@ -151,7 +154,7 @@ export function PhaseStepTrail({
                     role="img"
                     aria-label={t("nextAvailable", {
                       step: translate(
-                        `nextLabels.${getNextLabelKey(phase, skippedSteps)}`,
+                        `nextLabels.${nextLabelKeyOf(phase, flowSteps)}`,
                       ),
                     })}
                     className={styles.nextArrow}
