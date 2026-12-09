@@ -41,8 +41,9 @@ import { parseWorkersAiJson } from "./outcome-reflection";
 import { getPhase, getPhaseRevision } from "./phase";
 import { getTimerState } from "./timer";
 
-// 1ルームで AI を呼ぶ回数の上限。付箋を書き足して戻るたびに補い、分け方を変えて見比べても届かない回数にする。
-export const AUTO_GROUPING_ATTEMPT_LIMIT = 15;
+// 1ルーム・1つの分け方で AI を呼ぶ回数の上限。付箋を書き足して戻るたびに補っても届かない回数にする。
+// 分け方ごとに数え、ほかの分け方を使い切っても既定の分け方は使えるようにする。
+export const AUTO_GROUPING_ATTEMPT_LIMIT = 10;
 // 1回に送る付箋の数と1枚の文の長さ。超えた分は送らず、1枚ずつ離して置く。
 export const AUTO_GROUPING_NOTE_LIMIT = 150;
 const NOTE_TEXT_MAX = 200;
@@ -316,8 +317,8 @@ export class AutoGroupingService {
     );
   }
 
-  private attempts(): number {
-    const value = this.read("attempts");
+  private attempts(prefix: string): number {
+    const value = this.read(`${prefix}attempts`);
     return typeof value === "number" ? value : 0;
   }
 
@@ -354,7 +355,7 @@ export class AutoGroupingService {
     if (ids.length < AUTO_GROUPING_MIN_NOTES) return { status: "idle" };
     const { result, missing } = this.cached(prefix, ids);
     if (result && missing.length === 0) return { status: "ready" };
-    if (this.attempts() >= AUTO_GROUPING_ATTEMPT_LIMIT)
+    if (this.attempts(prefix) >= AUTO_GROUPING_ATTEMPT_LIMIT)
       return result
         ? { status: "ready" }
         : { status: "unavailable", reason: "limit" };
@@ -381,9 +382,10 @@ export class AutoGroupingService {
     if (!this.deps.generate) return { kind: "disabled" };
     const ids = targetNotes(this.sql, board).map((note) => note.id);
     if (ids.length < AUTO_GROUPING_MIN_NOTES) return { kind: "too-few" };
-    const { result, missing } = this.cached(keyPrefix(board, style), ids);
+    const prefix = keyPrefix(board, style);
+    const { result, missing } = this.cached(prefix, ids);
     if (result && missing.length === 0) return { kind: "ready", result };
-    if (this.attempts() >= AUTO_GROUPING_ATTEMPT_LIMIT)
+    if (this.attempts(prefix) >= AUTO_GROUPING_ATTEMPT_LIMIT)
       return result ? { kind: "ready", result } : { kind: "limit" };
     return null;
   }
@@ -400,7 +402,7 @@ export class AutoGroupingService {
     const notes = targetNotes(this.sql, board);
     const ids = notes.map((note) => note.id);
     const { result, missing } = this.cached(prefix, ids);
-    this.write("attempts", this.attempts() + 1);
+    this.write(`${prefix}attempts`, this.attempts(prefix) + 1);
     const missingSet = new Set(missing);
     const sending = notes
       .filter((note) => missingSet.has(note.id))

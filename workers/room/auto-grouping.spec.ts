@@ -1059,4 +1059,66 @@ describe("フリーボードの AI でグループ分け", () => {
         ["バスが来ない", "昼食が高い", "朝の電車が遅れる", "電車が混む"].sort(),
       );
     }));
+
+  it("上限は分け方ごとに数え、ほかの分け方を使い切っても既定の分け方は使える", () =>
+    setup("auto-group-free-limit-per-style", async (h) => {
+      toFreeBoard(h);
+      for (let i = 0; i < AUTO_GROUPING_ATTEMPT_LIMIT + 2; i++) {
+        addNote(h.ctx.sql, 10 + i, `電車 ${i}`);
+        h.ctx.sql.exec("UPDATE notes SET phase=3 WHERE id=?1", note(10 + i));
+        preview(h, PREVIEW, h.ctx, "fine");
+        await h.settle();
+      }
+      expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT);
+      preview(h, OP2);
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT + 1);
+      expect(proposals(h.responses).at(-1)?.reason).toBeUndefined();
+    }));
+
+  it.each([
+    [
+      "メンバーでない人",
+      (h: Harness) => {
+        h.ctx.sql.exec("DELETE FROM members WHERE user_id=?1", A);
+      },
+    ],
+    [
+      "古い版からの要求",
+      (h: Harness) => {
+        savePhase(h.ctx.sql, { kind: "free" });
+      },
+    ],
+  ])(
+    "%sには、フリーボードでも案を返さず AI を呼ばず、当てはめない",
+    (_label, change) =>
+      setup(`auto-group-free-deny-${_label}`, async (h) => {
+        toFreeBoard(h);
+        const revision = getPhaseRevision(h.ctx.sql);
+        change(h);
+        h.service.preview(h.ctx, {
+          type: "group:auto:preview",
+          operationId: PREVIEW,
+          expectedPhaseRevision: revision,
+        });
+        await h.settle();
+        expect(h.generate).not.toHaveBeenCalled();
+        expect(proposals(h.responses).at(-1)?.reason).toBe("not-now");
+        h.service.apply(h.ctx, {
+          type: "group:auto:apply",
+          operationId: OP,
+          expectedPhaseRevision: revision,
+        });
+        expect(h.responses.at(-1)).toMatchObject({ status: "rejected" });
+      }),
+  );
+
+  it("フリーボードで計算を待つ間に外されたら、案を返さない", () =>
+    setup("auto-group-free-removed", async (h) => {
+      toFreeBoard(h);
+      preview(h);
+      h.ctx.sql.exec("DELETE FROM members WHERE user_id=?1", A);
+      await h.settle();
+      expect(proposals(h.responses).at(-1)?.reason).toBe("not-now");
+    }));
 });

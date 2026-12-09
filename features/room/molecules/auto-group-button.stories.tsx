@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AutoGroupButton } from "./auto-group-button";
 
 const proposal = {
@@ -106,6 +107,14 @@ export const ProposalStyleLoading: Story = {
 
 // フリーボードの左の道具欄に置く形。押すと右にカードを開く。
 export const ToolInFreeBoard: Story = {
+  // 道具欄（CanvasZoomControls）が TooltipProvider を持つので、ここでも同じく包む。
+  decorators: [
+    (Story) => (
+      <TooltipProvider>
+        <Story />
+      </TooltipProvider>
+    ),
+  ],
   args: {
     variant: "tool",
     triggerClassName: "size-11",

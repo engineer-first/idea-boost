@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
+import { AutoGroupButton } from "./auto-group-button";
 import { CanvasZoomControls } from "./canvas-zoom-controls";
 import type { MoveHistoryControlsProps } from "./move-history-controls";
 import { SharingReactionControls } from "./sharing-reaction-controls";
@@ -43,6 +44,37 @@ export const FreeBoardTools: Story = {
 // 投票モードに入っているとき。投票の道具が押された見た目になる。
 export const FreeBoardVoteToolActive: Story = {
   args: { ...FreeBoardTools.args, voteToolActive: true },
+};
+
+// フリーボードの道具欄の AI でグループ分け。投票の下に、ほかの道具と同じ形で並ぶ。
+export const FreeBoardToolsWithAi: Story = {
+  args: {
+    ...FreeBoardTools.args,
+    aiTool: (className, side) => (
+      <AutoGroupButton
+        variant="tool"
+        triggerClassName={className}
+        side={side}
+        status="ready"
+        reason={null}
+        pending={false}
+        connected
+        open={false}
+        previewing={false}
+        proposal={null}
+        proposalError={null}
+        onPreview={fn()}
+        onClose={fn()}
+        onApply={fn()}
+      />
+    ),
+  },
+};
+
+// スマホ縦の幅。道具欄が下に寄り、案のカードは上に開く。
+export const FreeBoardToolsWithAiCompact: Story = {
+  args: { ...FreeBoardToolsWithAi.args, compactTools: true },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 
 export const DisabledTools: Story = {

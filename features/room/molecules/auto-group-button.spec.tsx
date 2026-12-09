@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   AutoGroupButton,
   type AutoGroupButtonProps,
@@ -191,12 +192,15 @@ describe("AutoGroupButton の分け方", () => {
   it("道具欄に置く形では、アイコンのボタンを渡されたクラスで出す", () => {
     const onPreview = vi.fn();
     render(
-      <AutoGroupButton
-        {...base}
-        variant="tool"
-        triggerClassName="tool-size"
-        onPreview={onPreview}
-      />,
+      // 道具欄（CanvasZoomControls）と同じく TooltipProvider の中に置く。
+      <TooltipProvider>
+        <AutoGroupButton
+          {...base}
+          variant="tool"
+          triggerClassName="tool-size"
+          onPreview={onPreview}
+        />
+      </TooltipProvider>,
     );
     const button = trigger();
     expect(button).toHaveClass("tool-size");

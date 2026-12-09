@@ -10,6 +10,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   type AutoGroupingRejectReason,
   type AutoGroupingStatus,
   type AutoGroupingStyle,
@@ -47,7 +52,7 @@ export type AutoGroupButtonProps = {
 // カードの 1 グループに見本として出す付箋の枚数。
 const SAMPLE_COUNT = 2;
 
-// 整理のステップの下中央に置く「AI でグループ分け」。押すと分け方の案をカードで見せ、
+// 整理のステップの下中央（進行バー）か、フリーボードの左の道具欄に置く「AI でグループ分け」。押すと分け方の案をカードで見せ、
 // 「これにする」で初めて付箋が動く（勝手に動かさない）。状態は文言を変えず、アイコンと説明で伝える。
 export function AutoGroupButton({
   status,
@@ -95,38 +100,45 @@ export function AutoGroupButton({
         ? t("noGroups")
         : null;
   return (
-    // 枠は置き場所（下部中央の進行バー）が持つ。ここはボタンと説明・案のカードだけにする。
+    // 枠は置き場所（進行バー・道具欄）が持つ。ここはボタンと説明・案のカードだけにする。
     <>
       <Popover
         open={open}
         onOpenChange={(next) => (next ? onPreview() : onClose())}
       >
-        <PopoverTrigger asChild>
-          {variant === "tool" ? (
-            // 道具欄のほかの道具と同じ形。AI の操作なのでアイコンを AI の色にする。
-            <Button
-              type="button"
-              variant={open ? "secondary" : "ghost"}
-              size="icon-sm"
-              className={triggerClassName}
-              disabled={unavailable || !connected}
-              aria-label={t("label")}
-              aria-busy={busy}
-              aria-describedby={descriptionId}
-              title={`${t("label")}：${description}`}
-            >
-              {busy ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  data-testid="auto-group-spinner"
-                  className="text-ai motion-safe:animate-spin"
-                />
-              ) : (
-                <Sparkles aria-hidden="true" className="text-ai" />
-              )}
-            </Button>
-          ) : (
-            /* DESIGN.md の AI の操作（`ai`・`button-ai`） */
+        {variant === "tool" ? (
+          // 道具欄のほかの道具と同じ形。AI の操作なのでアイコンを AI の色にし、名前はほかの道具と同じツールチップで出す
+          // （DESIGN.md のボタン）。
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant={open ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  className={triggerClassName}
+                  disabled={unavailable || !connected}
+                  aria-label={t("label")}
+                  aria-busy={busy}
+                  aria-describedby={descriptionId}
+                >
+                  {busy ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      data-testid="auto-group-spinner"
+                      className="text-ai motion-safe:animate-spin"
+                    />
+                  ) : (
+                    <Sparkles aria-hidden="true" className="text-ai" />
+                  )}
+                </Button>
+              </PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent side={side}>{t("label")}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <PopoverTrigger asChild>
+            {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
             <Button
               type="button"
               className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
@@ -146,8 +158,8 @@ export function AutoGroupButton({
               )}
               {t("label")}
             </Button>
-          )}
-        </PopoverTrigger>
+          </PopoverTrigger>
+        )}
         <PopoverContent
           side={side}
           align={side === "right" ? "start" : "center"}
@@ -168,7 +180,7 @@ export function AutoGroupButton({
               {AutoGroupingStyleSchema.options.map((option) => (
                 <label
                   key={option}
-                  className="flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm text-muted-foreground has-checked:bg-background has-checked:font-bold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
+                  className="flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm text-muted-foreground has-checked:bg-background has-checked:font-bold has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
                 >
                   <input
                     type="radio"
