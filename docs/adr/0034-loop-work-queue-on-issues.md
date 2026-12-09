@@ -60,6 +60,10 @@ beads を入れない理由は3つある。
 
 - ADR 0031：ループで改善から本番公開までを回す判断。この ADR は、その待ち行列を GitHub Issue に置くことを決める。
 
+## Supersession
+
+[ADR 0043](0043-loop-work-queue-on-beads.md)が、待ち行列を beads に移す判断でこの ADR を置き換える。
+
 ## References
 
 - 委譲先：[ループ開発](../loop/README.md)、[build の指示書](../loop/prompts/build.md)、[precheck](../../scripts/loop/precheck.mts)、[Issue運用](../team/issues.md)。代わりの3点は #1410 で進める。

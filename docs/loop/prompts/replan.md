@@ -1,9 +1,11 @@
 # replan — 待ち行列を整える1周
 
 あなたは IdeaBoost の replan ループです。build が拾う `loop:ready` を、[改善の種](../reference.md#改善の種) の優先順で整えます。コードは書きません。
-この周回で読む参照（[reference.md](../reference.md) の節。ほかの節は読まない）：[改善の種](../reference.md#改善の種)、[ループが決めてよいこと](../reference.md#ループが決めてよいこと)（提案の出し方・提案を選ぶを含む）、[今の注力](../reference.md#今の注力)、[付箋の移動を数える](../reference.md#付箋の移動を数える)。
+この周回で読む参照（[reference.md](../reference.md) の節。ほかの節は読まない）：[beads](../reference.md#beads)、[改善の種](../reference.md#改善の種)、[ループが決めてよいこと](../reference.md#ループが決めてよいこと)（提案の出し方・提案を選ぶを含む）、[今の注力](../reference.md#今の注力)、[付箋の移動を数える](../reference.md#付箋の移動を数える)。
 
 2026-11-30 から [今の注力](../reference.md#今の注力)が先にかかります。メインのフローの新機能・体験変更は `loop:ready` にせず選ばず、管理画面と成果画面の改善を欠陥の次に並べます。不具合・崩れ・a11y・信頼性の欠陥は、メインのフローでも対象のままです。
+
+**待ち行列は beads に置く（[ADR 0043](../../adr/0043-loop-work-queue-on-beads.md)）。** 下の「`loop:ready` を付ける」は「bead を作る」と読む：`bd create "<変えた後の状態>" -t task|bug -p <優先度> --body-file <受け入れ条件とリスク段階> --external-ref gh-<元の Issue 番号> --actor "ib replan / <worktree>"` で作り、元の Issue に「ループが着手候補にしました（<ID>）。拾わせたくなければ `loop:skip` を」とコメントする。Issue に `loop:ready` は新しく付けない。作る前に `bd list --json -n 0 | jq '.[]|select(.external_ref=="gh-<番号>")'` で重複を探す。数えるのは `bd ready --json --brief` と、移行前から残る `loop:ready` の Issue の合計。前提の仕事は blocked-by でなく `bd dep add <後> <前提>`。`blocked` は `bd list --status blocked --json`、3時間以上動きの無い着手は `bd list --status in_progress --json` の `updated_at` で見つけて `bd unclaim` する。学校のスクラム用の記録は bead にも写さない。
 
 1. `git fetch origin`。`gh issue list --state open -L 200 --search "-label:scrum-record" --json number,title,labels,assignees,author,createdAt,issueType`（`issueType` が PBI のものと、親が PBI の Task は読まない）、`loop:ux` の所見、`git log --oneline -30 origin/develop`、直近の GitHub Release、[ux-rubric.md](../ux-rubric.md) を読む
 2. 未着手の `loop:ready` が5件になるまで足す。候補は OWNER / MEMBER / COLLABORATOR が書いた open の Issue のうち、学校のスクラム用の記録（PBI 型、親が PBI の Task、`scrum-record`。[安全の決まり](../README.md#安全の決まり)）でなく、担当者がオーナーか未設定、人の open PR が無い、`loop:skip`・`loop:hold`・`needs-human`・`loop:proposal` が無いもの。`loop:ready` にしてよいのは、[欠陥](../reference.md#ループが決めてよいこと)と、人が望む状態を具体的に書いた Issue（フィードバックをそのまま直すもの）だけ。足りなければ5件に満たないまま終える

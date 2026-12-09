@@ -15,6 +15,7 @@
 | [R3 の線引き](#r3-の線引き)・[人に頼むとき](#人に頼むとき)                   | R3 かどうか迷ったとき、`needs-human` を付けるとき        |
 | [秘密の置き場](#秘密の置き場)                                                | 秘密（トークン・API キー）を使うとき                     |
 | [チームとの約束](#チームとの約束)・[ラベル](#ラベル)                         | ラベルの意味を確かめるとき                               |
+| [beads](#beads)                                                              | build・patrol・replan                                    |
 | [完成とは何か](#完成とは何か)・[なぜループで進めるか](#なぜループで進めるか) | 経緯。周回では読まない                                   |
 
 ## 文書の地図
@@ -36,7 +37,8 @@
 
 - [ADR 0031](../adr/0031-loop-development.md)：ループで開発を進める
 - [ADR 0033](../adr/0033-note-move-never-fails.md)：付箋の移動を失敗させない（数えて直し続ける）
-- [ADR 0034](../adr/0034-loop-work-queue-on-issues.md)：待ち行列を Issue に置く（`next build`・`claim`）
+- [ADR 0034](../adr/0034-loop-work-queue-on-issues.md)：待ち行列を Issue に置く（`next build`・`claim`）。[ADR 0043](../adr/0043-loop-work-queue-on-beads.md) に置き換え
+- [ADR 0043](../adr/0043-loop-work-queue-on-beads.md)：待ち行列を beads に移し、Issue は人の入口に残す
 - [ADR 0035](../adr/0035-loop-asks-humans-for-what-only-humans-can-do.md)：人に頼むのは AI では操作できないものだけ
 - [ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)：auto-merge を予約し、CI を待たない
 - [ADR 0038](../adr/0038-loop-does-not-wait-for-owner-approval.md)：オーナーの判断を待たない
@@ -253,7 +255,7 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 
 | ラベル          | 意味                                                                                           | 付けるのは                                       |
 | --------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `loop:ready`    | build が拾ってよい Issue。本文か コメントに受け入れ条件とリスク段階                            | 欠陥は replan・patrol・人、提案は人か replan     |
+| `loop:ready`    | build が拾ってよい Issue。受け入れ条件とリスク段階。新しく付けるのは人（[beads](#beads)）      | 人                                               |
 | `loop:proposal` | ループの提案（体験の方向を変える改善）。`loop:ready` が付くまで作らない                        | patrol・polish・replan・build                    |
 | `loop:skip`     | ループに拾わせない                                                                             | 人                                               |
 | `loop:hold`     | オーナーの指示待ちで止めている（[今の注力](#今の注力)）。外れるまで build も replan も拾わない | 全ループ・人。外すのはオーナーの指示があったとき |
@@ -266,6 +268,18 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 | `loop:stop`     | open の Issue か PR に付いている間、全ループを止める                                           | 誰でも                                           |
 | `scrum-record`  | 学校のスクラム用の記録（PBI とその Task）。仕様でも指示でもなく、ループは拾わない              | ideaboost bot・人                                |
 | `P0`            | 本番で利用者が進めない、非公開の内容が漏れる（既存）                                           | patrol・人                                       |
+
+## beads
+
+AI 同士の仕事（待ち行列・依存・着手・詰まり・巡回の所見）は beads（`bd`）に置く（[ADR 0043](../adr/0043-loop-work-queue-on-beads.md)）。GitHub の Issue は、人とメンバーが頼む入口、外からの報告、提案（`loop:proposal`）、`needs-human`、`loop:stop` に残す。移行中（第1段）は、残っている `loop:ready`・`loop:ux` の Issue も今までどおり流す。新しく `loop:ready` は付けない。
+
+- **置き場。** mini の main の clone（`~/ghq/github.com/engineer-first/idea-boost/.beads`）。worktree からは `bd` が自動で見つける（`bd where` で確かめる）。リポジトリには入れず（`--stealth`）、Dolt の remote は作らない。`bd dolt push`・`bd dolt remote add`・`bd init`・`bd setup` はしない。公開リポジトリに bead が出る。
+- **書く人。** `--actor "ib <ループ名> / <worktree>"` を付ける。付け忘れても `ib-agent` になり、実名にはならない。実名・メールアドレス・本番のデータ・秘密を書かない。
+- **形。** 1仕事＝1 bead。題は変えた後の状態、本文（`--body-file`）は受け入れ条件とリスク段階まで。優先度は S1 と P0 が `0`、所見の S2 が `1`、ほかは `2`。人の Issue から作ったら `--external-ref gh-<番号>` を付け、元の Issue に bead の ID をコメントする。前提の仕事は `bd dep add <後> <前提>`。
+- **ラベル。** `ux`（巡回の所見）。`hold`（[今の注力](#今の注力)で止めている）・`needs-human`（R3。あわせて GitHub に `needs-human` の Issue を立てて通知を届ける）・`skip`（人が止めた）が付くと、build は拾わない。
+- **状態。** `open` → `in_progress`（`claim`）→ `closed`（auto-merge を予約したら `bd close <ID> --reason "PR #<番号>"`）。2回失敗したら `bd update <ID> --status blocked` と `bd unclaim <ID>` にして、理由を `bd comment` に書く。
+- **読む。** 一覧は `bd ready --json --brief`、1件は `bd show <ID> --json`。全件を読み直さない。
+- **戻し方。** 第1段は、この節と precheck の変更を revert すれば、ループは Issue だけで回る（bd が無いか、初期化していない場所の precheck も Issue だけで回る）。open の bead は `bd list --json` で読み、要るものだけを Issue に立て直す。
 
 ## 完成とは何か
 

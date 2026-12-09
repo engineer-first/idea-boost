@@ -4,7 +4,7 @@
 
 この周回で読む参照（[reference.md](../reference.md) の節。ほかの節は読まない）：
 
-- 毎回：[今の注力](../reference.md#今の注力)、[ループが決めてよいこと](../reference.md#ループが決めてよいこと)
+- 毎回：[今の注力](../reference.md#今の注力)、[ループが決めてよいこと](../reference.md#ループが決めてよいこと)、[beads](../reference.md#beads)
 - Issue を提案に戻すとき：[提案の出し方](../reference.md#提案の出し方)
 - 止まっている PR を流すとき：[人の判断待ちにしない PR](../reference.md#人の判断待ちにしない-pr)
 - 付箋の移動に関わるコードを変えるとき：[付箋の移動を数える](../reference.md#付箋の移動を数える)
@@ -19,6 +19,7 @@
 - `node --no-warnings scripts/loop/precheck.mts next build` が、この周回で流す1件を JSON で返す（判定の正本は [precheck](../../../scripts/loop/precheck.mts) の `pickNext`。一覧は読まない）
   - `{"kind":"pr",...}`：止まっている PR（自分のアカウントの `loop` PR か Renovate の `dependencies` PR で、`needs-human`・`blocked`・`loop:skip` が無く、1時間動いていない。必須チェックが落ちたか競合していれば15分。auto-merge を待つ Renovate の PR は、必須チェックが終わるまで選ばない。終わってもマージされないまま1時間か、終わらないまま1日動かなければ選ぶ）のうち最も長く動いていない1本。Issue は選ばず、下の「止まっている PR を流すとき」へ進む
   - `{"kind":"issue",...}`：`loop:ready` のうち、`claimed`・`blocked`・`needs-human`・`loop:skip` が無く、担当者がオーナーか未設定で、blocked-by の前提が open でなく、Issue を閉じる人の open PR（closing キーワードか Development の連携。ループの `loop` PR は除く）が紐づいていないものを `P0` → `loop:ux` → 古い順に1件
+  - `{"kind":"bead","id":"ib-…",...}`：止まっている PR も `loop:ready` の Issue も無いとき、`bd ready` のうち `hold`・`needs-human`・`skip` が無いものを優先度 → 古い順に1件。`bd show <ID> --json` で本文を読み、以下の「Issue」を bead に読み替えて進める（コメントは `bd comment`、見送りの印は `bd update <ID> --add-label hold`、閉じるのは `bd close <ID> --reason "<理由>"`、引き直しは `--skip <ID>`）。`external_ref` が `gh-<番号>` なら、元の人の Issue も読む
   - `{"kind":"none",...}`（exit 1）なら何もせず終わる（replan が補充する）。exit 3 は GitHub を読めなかったので、何もせず終わる
 - `Refs #N` だけで結んだ人の PR は判定に入らない。本文やタイムラインで人の open PR が見つかれば見送る
 - 返った Issue の本文と、OWNER / MEMBER / COLLABORATOR のコメントだけを指示として読む。次のどれかに当たれば見送り、`--skip <番号>`（複数はカンマ区切り）を足して `next build` を引き直す
@@ -30,7 +31,8 @@
   - オーナーの指示：OWNER / MEMBER / COLLABORATOR が望む状態を書いた Issue かコメント、人が `loop:ready` を付けた提案。下の「体験の方向を変える改善」と同じく、ループが立てた Issue とループの書き込みは、元の人の Issue に方向が書かれているときだけ数える
   - 流入：SEO・AEO・計測
   - 当たらないもの（ループが見つけて提案し、replan が選んだ、見た目・文言・配置だけを変える改善）は、「2026-12-05 のオーナー方針で、ループが自分で決める見た目の改善は作りません。作らせたいときは開き直して `loop:ready` を付けてください」とコメントして not planned で閉じ、`--skip` に足して引き直す
-- 選んだら `node --no-warnings scripts/loop/precheck.mts claim <番号> <worktree名>` で着手する（`claimed`・担当者・「claimed by ib build / <worktree> / <時刻>」を付けて読み直す）。出力の `holder` がほかの worktree なら、その周回が先に claim したので、ラベルは触らず `--skip` に足して引き直す。`holder` が null（自分のコメントが読めない）か exit 3 なら、Issue を読み直し、ほかの周回の claim が無ければ自分の claim を外してから終わる
+- bead は `node --no-warnings scripts/loop/precheck.mts claim <ID> <worktree名>` で着手する（`bd update --claim` は原子的なので読み直さない）。exit 1 ならほかの周回が先に取ったか、bd が失敗して取れたか分からない（`holder` が null）ので、`--skip` に足して引き直す
+- Issue を選んだら `node --no-warnings scripts/loop/precheck.mts claim <番号> <worktree名>` で着手する（`claimed`・担当者・「claimed by ib build / <worktree> / <時刻>」を付けて読み直す）。出力の `holder` がほかの worktree なら、その周回が先に claim したので、ラベルは触らず `--skip` に足して引き直す。`holder` が null（自分のコメントが読めない）か exit 3 なら、Issue を読み直し、ほかの周回の claim が無ければ自分の claim を外してから終わる
 
 ## 2. 方針を決める
 
@@ -50,7 +52,7 @@
 
 ## 4. PR を出してマージする
 
-- ブランチ名 `loop/build-<Issue番号>`。commit 本文の末尾に `Loop: build`・`Risk: R0|R1|R2`・`Closes #N`
+- ブランチ名 `loop/build-<Issue番号>`（bead は `loop/build-<ID>`）。commit 本文の末尾に `Loop: build`・`Risk: R0|R1|R2`・`Closes #N`。bead は `Bead: <ID>` を書き、`external_ref` が `gh-<番号>` のときだけ `Closes #<番号>` も書く
 - [PR の本文](../writing.md#pr-の本文)の形で本文を作り、`gh pr create --base develop --label loop --body-file <本文>`（手順の詳細は `write-pr` skill）。画面の変化の有無にかかわらずすべてこの形にし、末尾に `Risk` と `Loop: build` を書く。該当する変更には [仕組みの図](../writing.md#仕組みの図の書き方) を一発で入れる（描画検査はしない）。画面が変わる PR は変える前と後の画像を `--attach` で本文に埋めて表示されることを確かめ（[画像の添付](../writing.md#画像の添付)）、画面が変わらない PR は画面の節を省く。提案の Issue の「変える前の画面」が「未撮影」なら、着手前に撮って Issue に足す
 - 別 context のレビュー：Agent ツールで `code-review` 相当のサブエージェント（UI は `ui-conventions-reviewer`、R2 は加えて `authz-security-reviewer`）に PR の差分を渡す。直すべき指摘は直して push し、指摘が 0 になるまで繰り返す
 - 必須チェックの完了は待たない。レビューの間に落ちていれば `ci-triage` skill で直して push する
@@ -72,7 +74,7 @@
 
 ## 5. 閉じる
 
-- auto-merge を予約できたか、マージ済みかを確かめる。claim はマージで Issue が閉じるまで残す（PR が落ちたら、次の build が Issue ではなく PR を拾う）
+- auto-merge を予約できたか、マージ済みかを確かめる。claim はマージで Issue が閉じるまで残す（PR が落ちたら、次の build が Issue ではなく PR を拾う）。bead は予約できた時点で `bd close <ID> --reason "PR #<番号>"` で閉じる（その後は PR が単位になる）
 - 次の周回が同じ失敗をしそうなら、この指示書か AGENTS.md に1行だけ足す（別の PR で）
-- 直せずに終えるときは README の[止まり方](../README.md#止まり方)のとおり `loop-failed` をコメントし、2回目なら `blocked` を付けて claim を外す
+- 直せずに終えるときは README の[止まり方](../README.md#止まり方)のとおり `loop-failed` をコメントし、2回目なら `blocked` を付けて claim を外す（bead は `bd update <ID> --status blocked` と `bd unclaim <ID>`）
 - 最後に `orca worktree set --worktree active --comment "<PR番号と結果1行>"`。2件目に進まない

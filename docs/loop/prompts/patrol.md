@@ -29,7 +29,7 @@ polish を止めている（2026-12-05 から）ので、polish が拾ってい�
 
 - 先に重複を探す（`gh issue list --label loop:ux --state all --search "<語>"`）。同じなら既存 Issue に「<SHA> で再現」とコメントする
 - 所見も提案も、本文は [Issue の本文](../writing.md#issue-の本文)の形で書き、画像を `--attach` で本文に埋める。open の Issue に「画像の添付に失敗」があれば、歩いた旅で撮って足す
-- S1/S2（欠陥）は ux-rubric.md の書き方で 1所見＝1 Issue。ラベル `loop:ux` と `loop:ready`、S1 は `P0` も。Type を付け、本文の末尾に受け入れ条件とリスク段階を書く（build がそのまま拾える形）。受け入れ条件は欠陥を直すところまでにし、新しい文言・配置を決めない
+- S1/S2（欠陥）は ux-rubric.md の書き方で 1所見＝1 bead（[beads](../reference.md#beads)）。`bd create "<題>" -t bug -l ux -p <S1 は 0、S2 は 1> --body-file <本文> --actor "ib patrol / <worktree>"`。本文には再現手順、末尾に受け入れ条件とリスク段階を書く（build がそのまま拾える形）。受け入れ条件は欠陥を直すところまでにし、新しい文言・配置を決めない。画像は bead に貼れないので、直す PR が前後の画像を撮る。重複は `bd search "<語>" --json` でも探す。S1 は先に `P0` の Issue を立て（列車が止まり、人に届く）、bead に `--external-ref gh-<その番号>` を付ける
 - 欠陥ではない「迷う・分かりにくい・こうしたほうが良い」は、[提案の出し方](../reference.md#提案の出し方)で `loop:proposal` の Issue にする（1回2件まで）。`loop:ready` は付けない。提案にするのは管理画面と成果画面のものだけで、メインのフローの「こうしたほうが良い」は patrol log に1行だけ書く（[今の注力](../reference.md#今の注力)）。メインのフローの欠陥（S1/S2）はこれまでどおり所見にする
 - 前回の所見が直っていたら、その Issue に「<SHA> で解消を確認」とコメントし、まだ open なら閉じる
 - 直近にループがマージした PR（`gh pr list --label loop --state merged -L 10`）の変更を、旅の中で必ず通る。悪くしていれば所見にする。選ばれていない（`loop:ready` の付いた提案にも人の Issue にも無い）のに体験の方向を変えた PR を見つけたら、patrol log に PR 番号と変わった点を書く。提案を選んで作った PR が体験を悪くしていれば、S2 の所見にして revert を受け入れ条件にする

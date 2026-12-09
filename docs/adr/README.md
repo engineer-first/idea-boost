@@ -76,7 +76,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0031](0031-loop-development.md)                             | エージェントのループで改善から本番公開までを回し続ける                                             |
 | [0032](0032-vote-sticker-label-by-phase.md)                  | 3票のシールは課題・問いでは「いいね」、アイデアでは「需要ありそう」と呼ぶ                          |
 | [0033](0033-note-move-never-fails.md)                        | 共有付箋の移動は本人の操作を優先し、失敗を数えて減らし続ける                                       |
-| [0034](0034-loop-work-queue-on-issues.md)                    | ループの作業の待ち行列は GitHub Issue に置き、beads へは移さない                                   |
+| [0034](0034-loop-work-queue-on-issues.md)                    | 待ち行列を Issue に置き、beads へ移さない（[0043](0043-loop-work-queue-on-beads.md)に置き換え）    |
 | [0035](0035-loop-asks-humans-for-what-only-humans-can-do.md) | ループは人にしかできない作業だけを人に頼み、頼んだことを確実に届ける                               |
 | [0036](0036-loop-auto-merge-parallel-ci.md)                  | ループは必須チェックを待たずに auto-merge を予約し、PR の必須チェックは分割して並列に回す          |
 | [0037](0037-advance-notice-instead-of-ready.md)              | 完了の表明をやめ、誰でも進められる予告つきの進行にする                                             |
@@ -85,6 +85,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0040](0040-pr-preview-on-label.md)                          | PR Previewは preview ラベルを付けたPRだけに作る                                                    |
 | [0041](0041-pr-smoke-before-merge.md)                        | Workerに入る変更のPRでは、マージ前に本番構成のsmokeを回す                                          |
 | [0042](0042-prd-character-level-coediting.md)                | 成果の PRD は Yjs で文字単位に同時に書き、文書の真実を RoomDO に置く                               |
+| [0043](0043-loop-work-queue-on-beads.md)                     | ループの作業の待ち行列を beads に移し、GitHub Issue は人の入口に残す                               |
 
 ## 検証
 

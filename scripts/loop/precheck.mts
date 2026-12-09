@@ -12,15 +12,17 @@ import { fileURLToPath } from "node:url";
 export type Decision = { run: boolean; reason: string };
 
 /** 起こす理由に添える対象の番号。1行に収めるため5件まで */
-const numbersOf = (xs: number[] | undefined): string => {
+/** Issue・PR は番号（#N）、bead は ID（ib-xxx）で並べる */
+type Ref = number | string;
+const numbersOf = (xs: Ref[] | undefined): string => {
   if (!xs?.length) return "";
   const head = xs
     .slice(0, 5)
-    .map((n) => `#${n}`)
+    .map((n) => (typeof n === "number" ? `#${n}` : n))
     .join(", ");
   return xs.length > 5 ? `${head} ほか${xs.length - 5}件` : head;
 };
-const withNumbers = (reason: string, xs: number[] | undefined) =>
+const withNumbers = (reason: string, xs: Ref[] | undefined) =>
   xs?.length ? `${reason}（${numbersOf(xs)}）` : reason;
 
 export type PatrolState = {
@@ -242,7 +244,51 @@ export type NextIssue = Item & ReadyIssue & { createdAt: string };
 export type Next =
   | ({ kind: "pr" } & Item)
   | ({ kind: "issue"; labels: string[] } & Item)
+  | {
+      kind: "bead";
+      id: string;
+      title: string;
+      labels: string[];
+      priority: number;
+    }
   | { kind: "none"; reason: string };
+
+/** `bd ready --json --brief` の1行。beads は AI 同士の仕事の列（ADR 0043） */
+export type ReadyBead = {
+  id: string;
+  title: string;
+  status: string;
+  /** 0 が最優先（P0） */
+  priority: number;
+  labels?: string[];
+  created_at: string;
+};
+
+/** bead に付けると build が拾わない印。GitHub の `loop:hold`・`needs-human`・`loop:skip` に当たる */
+export const BEAD_STOP_LABELS = ["hold", "needs-human", "skip"];
+
+export function isReadyBead(b: ReadyBead): boolean {
+  return (
+    b.status === "open" &&
+    !BEAD_STOP_LABELS.some((l) => (b.labels ?? []).includes(l))
+  );
+}
+
+export const isBeadId = (s: string) =>
+  /^[a-z][a-z0-9]*-[a-z0-9][a-z0-9.]*$/.test(s);
+
+/** `bd update --claim` が断ったときの標準エラーから、先に持った周回を読む */
+export function beadClaimHolder(stderr: string): string | undefined {
+  return /already claimed by (.+)/.exec(stderr)?.[1]?.trim();
+}
+
+/** bead を流す順：優先度 → 古い順 */
+const sortBeads = (xs: ReadyBead[]) =>
+  [...xs].sort(
+    (a, b) =>
+      a.priority - b.priority ||
+      Date.parse(a.created_at) - Date.parse(b.created_at),
+  );
 
 const issueRank = (i: Labels) =>
   i.labels.includes("P0") ? 0 : i.labels.includes("loop:ux") ? 1 : 2;
@@ -254,9 +300,11 @@ const issueRank = (i: Labels) =>
 export function pickNext(s: {
   prs: NextPr[];
   issues: NextIssue[];
+  /** beads の列。移行中は loop:ready の Issue を先に流し、無くなったら bead を拾う（ADR 0043） */
+  beads?: ReadyBead[];
   actor: string;
   now: number;
-  skip?: number[];
+  skip?: Ref[];
 }): Next {
   const skip = new Set(s.skip ?? []);
   const pr = s.prs
@@ -279,7 +327,21 @@ export function pickNext(s: {
       url: issue.url,
       labels: issue.labels,
     };
-  return { kind: "none", reason: "止まっている PR も拾える loop:ready も無い" };
+  const bead = sortBeads(
+    (s.beads ?? []).filter((b) => !skip.has(b.id) && isReadyBead(b)),
+  )[0];
+  if (bead)
+    return {
+      kind: "bead",
+      id: bead.id,
+      title: bead.title,
+      labels: bead.labels ?? [],
+      priority: bead.priority,
+    };
+  return {
+    kind: "none",
+    reason: "止まっている PR も拾える loop:ready も bead も無い",
+  };
 }
 
 const CLAIM = /^claimed by ib build \/ (\S+)/;
@@ -318,8 +380,8 @@ export type BuildState = {
   stalledPrs: number;
   /** 止まっている PR の番号（流す順） */
   stalledPrNumbers?: number[];
-  /** 拾える loop:ready の番号（流す順） */
-  readyNumbers?: number[];
+  /** 拾える loop:ready の番号と bead の ID（流す順） */
+  readyNumbers?: Ref[];
 };
 
 export function decideBuild(s: BuildState): Decision {
@@ -448,8 +510,8 @@ export function decideReplan(s: {
   blocked: number;
   /** 選べる提案の数（isSelectableProposal） */
   proposals?: number;
-  readyNumbers?: number[];
-  blockedNumbers?: number[];
+  readyNumbers?: Ref[];
+  blockedNumbers?: Ref[];
   proposalNumbers?: number[];
 }): Decision {
   if (s.stopped) return STOPPED;
@@ -499,6 +561,73 @@ function gh(args: string[]): string {
   }).trim();
 }
 const ghJson = <T,>(args: string[]): T => JSON.parse(gh(args) || "null") as T;
+
+/**
+ * bd（beads）を呼ぶ。bd が無い PC と、beads を初期化していないリポジトリでは undefined を返し、
+ * GitHub の Issue だけで今までどおり回す（beads を外せばループは元の形に戻る）。それ以外の失敗は投げ、readBdJson・claimBeadWith が受ける。
+ */
+function bd(args: string[]): string | undefined {
+  try {
+    return execFileSync("bd", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 30_000,
+    }).trim();
+  } catch (e) {
+    const err = e as { code?: string; stderr?: string };
+    if (err.code === "ENOENT") return undefined;
+    if (
+      /No active beads workspace|no beads database found/i.test(
+        err.stderr ?? "",
+      )
+    )
+      return undefined;
+    throw e;
+  }
+}
+/** bd の失敗を標準エラーの1行にする（stdout は precheck の判定の1行に使う） */
+const warnStderr = (m: string) => console.error(m);
+const firstLine = (e: unknown) =>
+  String((e as { stderr?: string }).stderr || (e as Error).message || e)
+    .trim()
+    .split("\n")[0];
+
+/**
+ * bd の JSON を読む。bd が無い・未初期化は空、それ以外の失敗（ロック・タイムアウト・壊れた JSON）も
+ * 空として扱い、標準エラーに1行出す。beads を読めなくても、ループは GitHub の Issue だけで続ける。
+ */
+export function readBdJson<T>(
+  run: () => string | undefined,
+  warn: (m: string) => void = warnStderr,
+): T[] {
+  try {
+    const out = run();
+    if (!out) return [];
+    const v = JSON.parse(out) as unknown;
+    return Array.isArray(v) ? (v as T[]) : [];
+  } catch (e) {
+    warn(`beads を読めなかったので Issue だけで続ける: ${firstLine(e)}`);
+    return [];
+  }
+}
+const bdJson = <T,>(args: string[]): T[] =>
+  readBdJson<T>(() => bd([...args, "--json"]));
+
+/** build が拾える bead（止める印の付いたものを除く）。流す順 */
+function readyBeads(): ReadyBead[] {
+  return sortBeads(
+    bdJson<ReadyBead>([
+      "ready",
+      "--brief",
+      "-n",
+      "0",
+      "--exclude-type",
+      "epic",
+      "--exclude-label",
+      BEAD_STOP_LABELS.join(","),
+    ]).filter(isReadyBead),
+  );
+}
 
 type Labeled = { labels: { name: string }[] };
 const labelsOf = (xs: Labeled[]) =>
@@ -692,18 +821,25 @@ function readyIssues(): NextIssue[] {
 
 function loopIssues() {
   const issues = readyIssues();
-  // pickNext と同じ順（P0 → loop:ux → 古い順）
-  const readyNumbers = issues
+  const beads = readyBeads();
+  // pickNext と同じ順（P0 → loop:ux → 古い順、その後に bead）
+  const readyNumbers: Ref[] = issues
     .filter((i) => isReady(i, ACTOR))
     .sort(
       (a, b) =>
         issueRank(a) - issueRank(b) ||
         Date.parse(a.createdAt) - Date.parse(b.createdAt),
     )
-    .map((i) => i.number);
-  const blockedNumbers = issues
+    .map((i) => i.number as Ref)
+    .concat(beads.map((b) => b.id));
+  const blockedNumbers: Ref[] = issues
     .filter((i) => i.labels.includes("blocked"))
-    .map((i) => i.number);
+    .map((i) => i.number as Ref)
+    .concat(
+      bdJson<{ id: string }>(["list", "--status", "blocked", "-n", "0"]).map(
+        (b) => b.id,
+      ),
+    );
   return {
     ready: readyNumbers.length,
     readyNumbers,
@@ -811,10 +947,13 @@ function logComments(title: string): Comment[] {
 }
 
 function collectPatrol(): PatrolState {
-  const findings = openLabeled("issue", "loop:ux");
+  // 所見は移行中、GitHub の loop:ux と、閉じていない ux の bead の両方を数える（ADR 0043）
+  const findings =
+    openLabeled("issue", "loop:ux").length +
+    bdJson<{ id: string }>(["list", "--label", "ux", "-n", "0"]).length;
   return {
     stopped: stopped(),
-    openFindings: findings.length,
+    openFindings: findings,
     maxOpenFindings: Number(process.env.IB_LOOP_MAX_OPEN_FINDINGS || 8),
     lastSha: lastLog(logComments("loop: patrol log"), ACTOR).sha,
     changedPathsSince: (sha) => {
@@ -938,11 +1077,17 @@ const jstNow = () =>
 /** `next build [--skip N,N]`：流す1件を JSON で出す。exit 0＝ある、1＝無い */
 function runNext(args: string[]): number {
   const i = args.indexOf("--skip");
-  const skip =
-    i >= 0 ? (args[i + 1] ?? "").split(",").filter(Boolean).map(Number) : [];
+  const skip: Ref[] =
+    i >= 0
+      ? (args[i + 1] ?? "")
+          .split(",")
+          .filter(Boolean)
+          .map((x) => (isBeadId(x) ? x : Number(x)))
+      : [];
   const next = pickNext({
     prs: openPrs(),
     issues: readyIssues(),
+    beads: readyBeads(),
     actor: ACTOR,
     now: Date.now(),
     skip,
@@ -954,8 +1099,9 @@ function runNext(args: string[]): number {
 /** `claim <Issue番号> <worktree>`：claimed と担当者とコメントを付け、読み直して持ち主か確かめる。exit 0＝持った、1＝ほかの周回が先 */
 function runClaim(args: string[]): number {
   const [n, worktree] = args;
+  if (n && worktree && isBeadId(n)) return claimBead(n, worktree);
   if (!/^\d+$/.test(n ?? "") || !worktree) {
-    console.error("usage: precheck.mts claim <Issue番号> <worktree>");
+    console.error("usage: precheck.mts claim <Issue番号|bead ID> <worktree>");
     return 2;
   }
   const num = String(n);
@@ -1001,6 +1147,37 @@ function runClaim(args: string[]): number {
     JSON.stringify({ claimed: holder === worktree, holder: holder ?? null }),
   );
   return holder === worktree ? 0 : 1;
+}
+
+/**
+ * bead の着手。`bd update --claim` は原子的なので、読み直しは要らない。
+ * 持ち主は「ib build / <worktree>」。同じ名前で2回 claim しても通るので、worktree ごとに名前を変える。
+ */
+export function claimBeadWith(
+  run: () => string | undefined,
+  mine: string,
+  warn: (m: string) => void = warnStderr,
+): { claimed: boolean; holder: string | null } {
+  try {
+    if (run() !== undefined) return { claimed: true, holder: mine };
+    warn("bd が無いか、beads を初期化していないので取れなかった");
+  } catch (e) {
+    const holder = beadClaimHolder(String((e as { stderr?: string }).stderr));
+    if (holder) return { claimed: false, holder };
+    // ロック・タイムアウトなど。取れたか分からないときは取れなかった側に倒す
+    warn(`bead を取れなかった: ${firstLine(e)}`);
+  }
+  return { claimed: false, holder: null };
+}
+
+function claimBead(id: string, worktree: string): number {
+  const mine = `ib build / ${worktree}`;
+  const r = claimBeadWith(
+    () => bd(["update", id, "--claim", "--actor", mine]),
+    mine,
+  );
+  console.log(JSON.stringify(r));
+  return r.claimed ? 0 : 1;
 }
 
 if (isMain && (process.argv[2] === "next" || process.argv[2] === "claim")) {
