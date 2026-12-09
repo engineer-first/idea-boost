@@ -156,31 +156,20 @@ describe("ルームを作るときの流れ", () => {
     expect(onSubmit).toHaveBeenLastCalledWith("free-board");
   });
 
-  it("できあがりの例は、選んだプリセットでやることに合わせて変わる", () => {
+  it("できあがりの例は、選んだプリセットで通るステップの盤面を見せる", () => {
     renderHome();
-    expect(within(sample()).getByText("決まった課題")).toBeInTheDocument();
-    expect(sample()).toHaveTextContent(
-      "みんなで書いて、整理して、投票して決める",
-    );
-    expect(sample()).toHaveTextContent(
-      "みんなで書いて、2軸で比べて、投票して決める",
-    );
+    const steps = () => sample().getAttribute("data-steps")?.split(" ");
+    expect(sample()).toHaveAttribute("data-shape", "flow");
+    expect(steps()).toContain("1-3");
+    expect(steps()).toContain("3-3");
     fireEvent.click(customize());
     fireEvent.click(screen.getByRole("radio", { name: /投票だけで決める/ }));
-    expect(sample()).not.toHaveTextContent("整理して");
-    expect(sample()).not.toHaveTextContent("2軸で比べて");
+    expect(steps()).not.toContain("1-3");
+    expect(steps()).not.toContain("3-3");
     fireEvent.click(screen.getByRole("radio", { name: /アイデアだけ出す/ }));
-    expect(within(sample()).queryByText("決まった課題")).toBeNull();
-    expect(within(sample()).queryByText("決まった問い")).toBeNull();
-    expect(within(sample()).getByText("選ばれたアイデア")).toBeInTheDocument();
-    // テーマは問いの形ではなく、入力欄の例と同じ「〜には」の形で見せる。
-    expect(
-      within(sample()).getByText("準備を前倒しするには"),
-    ).toBeInTheDocument();
-    expect(sample()).not.toHaveTextContent("どうすれば");
+    expect(steps()?.[0]).toBe("3-1");
     fireEvent.click(screen.getByRole("radio", { name: /フリーボード/ }));
-    expect(within(sample()).queryByText("決まった課題")).toBeNull();
-    expect(sample()).toHaveTextContent("流れを決めず");
+    expect(sample()).toHaveAttribute("data-shape", "free");
   });
 
   it("「自分でカスタム」は、選んでいるプリセットをもとにする組み立ての画面へのリンクで、テーマは URL に載せない", () => {

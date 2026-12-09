@@ -1,154 +1,127 @@
 "use client";
 
-import { Stamp } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { listFlowSteps, type PhaseNumber } from "@/contracts/room-flow";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import {
+  type FlowStep,
+  listFlowSteps,
+  type PhaseNumber,
+} from "@/contracts/room-flow";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
 } from "@/contracts/room-recipes";
-import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { boardSampleSceneAt } from "../logic/board-sample-scene";
+import { getLobbyFlowOverview } from "../logic/lobby-flow";
 import {
   ROOM_START_DEFAULT,
   useRoomStartChoice,
 } from "../logic/room-start-choice";
+import { usePrefersReducedMotion } from "../logic/use-prefers-reduced-motion";
+import { BoardSampleStage } from "./board-sample-stage";
 import styles from "./room-start-sample.module.css";
 
-const OUTCOMES = [
-  { phase: 1, key: "problem", color: "yellow" },
-  { phase: 2, key: "question", color: "pink" },
-  { phase: 3, key: "idea", color: "cyan" },
-] as const satisfies readonly {
-  phase: PhaseNumber;
-  key: string;
-  color: keyof typeof NOTE_COLOR_STYLES;
-}[];
+// ホームの作成の欄の右で、選んだプリセットのルームの盤面を見せる。流れのあるプリセットは
+// ステップの順に静かに送り（予告の帯や操作は出さない）、動きを減らす設定では送らずに
+// 最初のフェーズの決定の盤面で止める。フリーボードとマインドマップはそれぞれの形を見せる。
+// 付箋に人の名前は入れない。
+export const ROOM_START_SAMPLE_SCENE_MS = 2400;
 
-const MIND_MAP_BRANCHES = ["1", "2", "3"] as const;
-
-const FREE_NOTES = [
-  { key: "1", color: "yellow" },
-  { key: "2", color: "pink" },
-  { key: "3", color: "cyan" },
-] as const;
-
-// これから何をして、何が手に入るかを付箋の絵で見せる。初めての人の「何をするんだろう」を消すため、
-// 決まった課題 → 決まった問い → 選ばれたアイデアに、やることの 1 行を添える。
-// 選んだプリセットに合わせて、やること（外したステップ）や絵の形が変わる。付箋に人の名前は入れない。
 export function RoomStartSample() {
   const t = useTranslations("app.createRoom.recipes.sample");
+  const locale = useLocale();
   const { choice } = useRoomStartChoice();
-
-  // マインドマップは、テーマを真ん中に置き、右へ枝を伸ばした形を見せる。
-  if (choice === ROOM_START_MIND_MAP)
-    return (
-      <div
-        className={styles.board}
-        data-shape="mindmap"
-        role="img"
-        aria-label={t("aria")}
-      >
-        <div className={styles.mindmap}>
-          <span className={styles.note} style={noteStyle("yellow")}>
-            {t("mindMap.center")}
-          </span>
-          <div className={styles.mindmapBranches}>
-            {MIND_MAP_BRANCHES.map((key) => (
-              <span
-                key={key}
-                className={styles.note}
-                style={noteStyle("yellow")}
-              >
-                {t(`mindMap.${key}`)}
-              </span>
-            ))}
-          </div>
-        </div>
-        <p className={styles.how}>{t("mindMap.how")}</p>
-      </div>
-    );
-
-  if (choice === ROOM_START_FREE_BOARD)
-    return (
-      <div
-        className={styles.board}
-        data-shape="free"
-        role="img"
-        aria-label={t("aria")}
-      >
-        <div className={styles.free}>
-          {FREE_NOTES.map(({ key, color }) => (
-            <span key={key} className={styles.note} style={noteStyle(color)}>
-              {t(`free.${key}`)}
-            </span>
-          ))}
-        </div>
-        <p className={styles.how}>{t("free.how")}</p>
-      </div>
-    );
-
-  // アイデアだけ出すは、課題・問いを決めず、テーマに対するアイデアだけを出して選ぶ。
+  const reducedMotion = usePrefersReducedMotion();
   const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
-  const recipe = getRoomRecipe(ideasOnly ? ROOM_START_DEFAULT : choice);
-  // 決まった課題・問いの代わりに、ルームのテーマを上に置く。
-  const outcomes = ideasOnly
-    ? OUTCOMES.filter(({ phase }) => phase !== 1)
-    : OUTCOMES;
-  const kinds = (phase: PhaseNumber) =>
-    new Set(
-      listFlowSteps(recipe.skippedSteps)
-        .filter((step) => step.phase === phase)
-        .map((step) => step.kind),
-    );
-  const howOf = (phase: PhaseNumber) => {
-    const kept = kinds(phase);
-    return [
-      t("how.write"),
-      kept.has("group") && t("how.group"),
-      kept.has("map") && t("how.map"),
-      kept.has("vote") ? t("how.vote") : t("how.decide"),
-    ]
-      .filter(Boolean)
-      .join(t("how.separator"));
-  };
+  const flow =
+    choice !== ROOM_START_FREE_BOARD && choice !== ROOM_START_MIND_MAP;
+  const recipe = flow
+    ? getRoomRecipe(ideasOnly ? ROOM_START_DEFAULT : choice)
+    : null;
+  const startPhase = ideasOnly ? 3 : 1;
+  const steps = recipe ? listFlowSteps(recipe.skippedSteps, startPhase) : [];
+  const stepKeys = steps.map((step) => step.key).join(" ");
 
+  if (!recipe)
+    return (
+      <BoardSampleStage
+        picture={{
+          shape: choice === ROOM_START_MIND_MAP ? "mindmap" : "free",
+        }}
+        label={t("aria")}
+      />
+    );
+
+  const overview = getLobbyFlowOverview(
+    locale === "en" ? "en" : "ja",
+    undefined,
+    recipe.skippedSteps,
+    startPhase,
+  );
+  // プリセットを変えたら、送る位置ごと作り直して最初から見せる。
   return (
-    <div className={styles.board} role="img" aria-label={t("aria")}>
-      <ol className={styles.steps}>
-        {outcomes.map(({ phase, key, color }) => (
-          <li key={key} className={styles.step}>
-            <span className={styles.note} style={noteStyle(color)}>
-              <span className={styles.tag}>
-                {ideasOnly && key === "question"
-                  ? t("tags.theme")
-                  : t(`tags.${key}`)}
-              </span>
-              <span>
-                {ideasOnly && key === "question" ? t("theme") : t(key)}
-                {key === "idea" && (
-                  <span className={styles.stamp}>
-                    <Stamp aria-hidden />
-                    {t("decided")}
-                  </span>
-                )}
-              </span>
-              {!(ideasOnly && key === "question") && (
-                <span className={styles.noteHow}>{howOf(phase)}</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <FlowStartSample
+      key={stepKeys}
+      steps={steps}
+      reducedMotion={reducedMotion}
+      label={t("aria")}
+      phaseTitle={(phase) =>
+        overview.phases.find((item) => item.phase === phase)?.title
+      }
+      stepName={(key) =>
+        overview.phases
+          .flatMap((phase) => phase.steps)
+          .find((step) => step.number === key)?.name
+      }
+    />
   );
 }
 
-function noteStyle(color: keyof typeof NOTE_COLOR_STYLES) {
-  const style = NOTE_COLOR_STYLES[color];
-  return {
-    backgroundColor: style.backgroundColor,
-    color: style.foregroundColor,
-  };
+function FlowStartSample({
+  steps,
+  reducedMotion,
+  label,
+  phaseTitle,
+  stepName,
+}: {
+  steps: readonly FlowStep[];
+  reducedMotion: boolean;
+  label: string;
+  phaseTitle: (phase: PhaseNumber) => string | undefined;
+  stepName: (key: string) => string | undefined;
+}) {
+  // 1 周だけ送り、最後のステップ（最後の決定）で止める。動き続けないようにする。
+  const [index, setIndex] = useState(0);
+  const last = steps.length - 1;
+  const done = index >= last;
+  useEffect(() => {
+    if (reducedMotion || done) return;
+    const timer = setInterval(
+      () => setIndex((current) => Math.min(current + 1, last)),
+      ROOM_START_SAMPLE_SCENE_MS,
+    );
+    return () => clearInterval(timer);
+  }, [reducedMotion, done, last]);
+  // 動きを減らす設定では、決定のはんこまで見える最初の決定の盤面で止める。
+  const shown = reducedMotion
+    ? (steps.find((step) => step.kind === "decide") ?? steps[0])
+    : steps[index];
+  const scene = shown ? boardSampleSceneAt(steps, shown.key) : null;
+  if (!scene) return null;
+  const name = stepName(scene.key);
+  return (
+    <div className={styles.sample}>
+      <BoardSampleStage
+        picture={{ shape: "flow", scene }}
+        label={label}
+        data={{ "data-steps": steps.map((step) => step.key).join(" ") }}
+      />
+      <p aria-hidden="true" className={styles.caption}>
+        {phaseTitle(scene.phase)}
+        {name ? ` · ${name}` : null}
+      </p>
+    </div>
+  );
 }

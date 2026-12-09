@@ -93,6 +93,29 @@ async function measureHomeLayout(page: Page): Promise<HomeLayout> {
   });
 }
 
+// 開発用ユーザーでログインしてホームからルームを作り、開始前の画面が開けた時点の URL を返す。
+async function signInAndCreateRoom(
+  page: Page,
+  app: string | undefined,
+  email: string,
+  theme: string,
+): Promise<URL> {
+  if (!app) throw new Error("検証用のアプリの URL が決まっていません");
+  await page.goto(`${app}/login?next=%2Fhome`);
+  await page.getByLabel("メールアドレス").fill(email);
+  await page.getByLabel("パスワード").fill("password");
+  await page.getByRole("button", { name: "開発用ユーザーでログイン" }).click();
+  await page.waitForURL(`${app}/home`);
+  await page.getByRole("textbox", { name: "テーマ（任意）" }).fill(theme);
+  await page
+    .getByRole("button", { name: "新しいルームを作成", exact: true })
+    .click();
+  await page.waitForURL(/\/rooms\/[^/]+\/start/);
+  // URLの切替だけでは入室は未完了。実際に開けた後のルームを返す。
+  await page.getByRole("main").getByTestId("room-lobby-view").waitFor();
+  return new URL(page.url());
+}
+
 // ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
 async function openHomeUntilRecent(page: Page, name: RegExp): Promise<void> {
   const button = page
@@ -724,24 +747,13 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
       const page = await browser.newPage({
         viewport: { width: 1280, height: 844 },
       });
-      await page.goto(`${app}/login?next=%2Fhome`);
-      await page.getByLabel("メールアドレス").fill("owner@example.test");
-      await page.getByLabel("パスワード").fill("password");
-      await page
-        .getByRole("button", { name: "開発用ユーザーでログイン" })
-        .click();
-      await page.waitForURL(`${app}/home`);
-      await page
-        .getByRole("textbox", { name: "テーマ（任意）" })
-        .fill("前の会");
-      await page
-        .getByRole("button", { name: "新しいルームを作成", exact: true })
-        .click();
-      await page.waitForURL(/\/rooms\/[^/]+\/start/);
-      // URLの切替だけでは入室は未完了。実際に開けた後の新規作成を確認する。
-      await page.getByRole("main").getByTestId("room-lobby-view").waitFor();
       // 入室ごとの一回tokenは異なるので、戻り先のルームをURL pathで照合する。
-      const first = new URL(page.url());
+      const first = await signInAndCreateRoom(
+        page,
+        app,
+        "owner@example.test",
+        "前の会",
+      );
       await page.goto(`${app}/home`);
       // 最近のルームは開いた時点の一覧を1回だけ読む。入室の記録が一覧に届く前に読むと載らないので、
       // 載るまで開き直す（CI の遅い runner で、待つだけでは載らずに時間切れになっていた）。
@@ -795,24 +807,23 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
       expect(
         await page.getByRole("main").getByTestId("room-lobby-view").count(),
       ).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
 
+  // 新規作成の検査と分け、遅い CI でも1件ずつ制限時間内に終わる長さに保つ。
+  it("招待リンクからの参加は、自動確認の応答で取り消されない", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 900 },
+      });
+      await signInAndCreateRoom(page, app, "owner@example.test", "ルームC");
       const inviter = await browser.newPage({
         viewport: { width: 1280, height: 900 },
       });
-      await inviter.goto(`${app}/login?next=%2Fhome`);
-      await inviter.getByLabel("メールアドレス").fill("member@example.test");
-      await inviter.getByLabel("パスワード").fill("password");
-      await inviter
-        .getByRole("button", { name: "開発用ユーザーでログイン" })
-        .click();
-      await inviter.waitForURL(`${app}/home`);
-      await inviter
-        .getByRole("textbox", { name: "テーマ（任意）" })
-        .fill("ルームB");
-      await inviter
-        .getByRole("button", { name: "新しいルームを作成", exact: true })
-        .click();
-      await inviter.waitForURL(/\/rooms\/[^/]+\/start/);
+      await signInAndCreateRoom(inviter, app, "member@example.test", "ルームB");
       const inviteButton = inviter.getByRole("button", {
         name: "招待リンクをコピー",
         exact: true,
@@ -836,7 +847,6 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
       );
       const inviteUrl = copiedInvite?.match(/^参加リンク: (\S+)$/m)?.[1];
       if (!inviteUrl) throw new Error("招待URLなし");
-      await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(inviteUrl);
       await page
         .getByRole("button", { name: "参加する", exact: true })
@@ -849,7 +859,7 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
       await page.getByRole("button", { name: "参加する", exact: true }).click();
       await page.waitForURL(/\/rooms\/[^/]+\/start/);
       await page
-        .getByText("ルームAから退出しました", { exact: true })
+        .getByText("ルームCから退出しました", { exact: true })
         .waitFor();
       await expect
         .poll(() =>
@@ -878,7 +888,7 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         .toBe(true);
       expect(
         await page
-          .getByText("ルームAから退出しました", { exact: true })
+          .getByText("ルームCから退出しました", { exact: true })
           .count(),
       ).toBe(0);
       await inviter.close();

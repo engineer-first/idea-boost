@@ -126,39 +126,7 @@
         "express": "Just write, share and decide"
       },
       "sample": {
-        "aria": "What you will do and an example outcome",
-        "problem": "Prep piles up at the last minute",
-        "question": "How might we start preparing earlier?",
-        "theme": "Getting ready earlier",
-        "idea": "A 15-minute weekly check-in per team",
-        "decided": "Decided",
-        "tags": {
-          "problem": "Chosen problem",
-          "question": "Chosen question",
-          "idea": "Chosen idea",
-          "theme": "Theme"
-        },
-        "how": {
-          "write": "Everyone writes",
-          "group": "groups",
-          "map": "compares on 2 axes",
-          "vote": "votes to decide",
-          "decide": "decides",
-          "separator": ", "
-        },
-        "mindMap": {
-          "center": "New feature",
-          "1": "Whose problem",
-          "2": "When it hurts",
-          "3": "What gets better",
-          "how": "The theme becomes the middle note. Grow branches from it"
-        },
-        "free": {
-          "1": "Mornings are rushed",
-          "2": "Assign roles earlier?",
-          "3": "Post a checklist",
-          "how": "No set flow. Spread out with notes and a pen"
-        }
+        "aria": "What you will do and an example outcome"
       },
       "later": "You can change each step and its time while waiting to start.",
       "ideasOnly": {
@@ -2410,6 +2378,17 @@
     "groups": {
       "a": "Meetings",
       "b": "People"
+    },
+    "free": {
+      "1": "Mornings are rushed",
+      "2": "Assign roles earlier?",
+      "3": "Post a checklist"
+    },
+    "mindMap": {
+      "center": "New feature",
+      "1": "Whose problem",
+      "2": "When it hurts",
+      "3": "What gets better"
     }
   }
 }
