@@ -177,6 +177,8 @@ export const Phase1Step3: Story = {
       onClose: () => {},
       onApply: () => {},
     },
+    // 発表用（URL に ?demo）の「デモの付箋」も並べ、いちばん幅の広い形で重なりを確かめる。
+    demoNotes: { added: [], disabled: false, onAdd: () => {} },
   },
 };
 export const Phase1Step4: Story = step(1, 4);

@@ -2062,7 +2062,7 @@
   "demoNotes": {
     "label": "Demo notes",
     "title": "Add demo notes",
-    "description": "Adds a set of made-up notes for presentations to this board, then press “Group with AI”. The notes are in Japanese.",
+    "description": "Adds a set of made-up notes for presentations to this board (only in a room where you are the only member), then press “Group with AI”. The notes are in Japanese.",
     "count": "{count} notes",
     "added": "Added",
     "sets": {

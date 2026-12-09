@@ -7,7 +7,7 @@ const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/board-layout";
 
 // 案A（#1681）：道具は左の縦の列、ズームは左下の横の列。
-// 左上のカード・下部中央の操作（AI でグループ分け・戻る操作・投票）・ヒントくんと重ならない。
+// 左上のカード・下部中央の操作（AI でグループ分け・デモの付箋・戻る操作・投票）・ヒントくんと重ならない。
 const stories = [
   "room-roomboardlayout--phase-1-step-3",
   "room-roomboardview--guide-phase-1-step-4",

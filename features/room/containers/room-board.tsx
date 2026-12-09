@@ -287,6 +287,7 @@ export function RoomBoard({
     send,
     requested: demoNotesRequested && !roomState.outcomePublished,
     phase: roomState.phase,
+    notes: notes.notes,
   });
   useEffect(() => {
     if (autoGrouping.failure)

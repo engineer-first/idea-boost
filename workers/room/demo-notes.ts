@@ -1,12 +1,11 @@
 // 発表・レビューで「付箋がたくさん出た状態から AI がまとめる」所を見せるための、作り物の付箋。
-// 実際の会の発言・人の名前は入れない。言い回しの揺れ・重複・走り書き・どこにも入りにくい物を混ぜ、
-// きれいに分かれすぎないようにしている。整理のステップ（1-3）でだけ入れられる（phase.ts の前段で判定）。
+// 本文は contracts/demo-notes.ts。整理のステップ（1-3）でだけ入れられる（phase.ts の前段で判定）。
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_WIDTH,
 } from "../../contracts/board";
-import type { DemoNoteSetId } from "../../contracts/demo-notes";
+import { DEMO_NOTE_SETS } from "../../contracts/demo-notes";
 import { AUTO_GROUPING_NOTE_LIMIT } from "./auto-grouping";
 import { isRoomClosed } from "./completed-rooms";
 import type { MessageHandlers } from "./handler-context";
@@ -18,99 +17,6 @@ import {
   type NoteRow,
   nextStackOrder,
 } from "./notes";
-
-// 学生ハッカソンのテーマ探し：学生生活の困りごと。
-const HACKATHON = [
-  "昼休みの食堂が混みすぎて座れない",
-  "学食 12:10 にはもう行列",
-  "食堂混雑",
-  "昼ごはんを買うだけで休み時間が終わる",
-  "購買のパンがすぐ売り切れる",
-  "食堂の空いてる時間がわからない",
-  "レポートの締切をよく忘れる",
-  "課題の提出先が授業ごとにバラバラ",
-  "LMSの通知が多すぎて大事なのが埋もれる",
-  "締切に前日に気づく",
-  "課題かぶりすぎ問題",
-  "残ってる課題を一覧で見たい",
-  "空き教室がどこかわからない",
-  "自習できる場所が少ない",
-  "テスト前は図書館の席が全部埋まる",
-  "図書館 席とり（荷物だけ置いてある）",
-  "みんなで集まって話せる場所がない",
-  "電源のある席が少ない",
-  "駅からのバスが満員で乗れない",
-  "バスの時刻表が紙しかない",
-  "自転車置き場が遠い",
-  "雨の日の通学がつらい",
-  "1限に間に合わない（バス）",
-  "サークルの連絡がLINE・Discord・メールに散らばってる",
-  "グループワークの日程調整が大変",
-  "日程調整 → 結局決まらない",
-  "誰が何をやるか決まらない",
-  "既読のまま返事が来ない",
-  "バイトのシフトと授業が重なる",
-  "教科書が高い",
-  "先輩から教科書をゆずってもらいたい",
-  "奨学金の手続きがわかりにくい",
-  "大学のお知らせがどこに出てるかわからない",
-  "学内イベントをいつも後から知る",
-  "履修登録のルールが複雑",
-  "シラバス読みにくい",
-  "Wi-Fiが遅い",
-  "wifi 教室によってつながらない",
-  "傘の忘れ物が多い",
-  "眠い",
-  "留学生と話すきっかけがない",
-  "ゴミの分別がわかりにくい",
-  "プリンター いつも紙切れ",
-] as const;
-
-// 授業のふりかえり：チーム開発の演習（よかった・困った・次にやることが混ざっている）。
-const CLASS_RETRO = [
-  "毎回のスタンドアップで状況がわかった",
-  "朝会よかった",
-  "役割を早めに決めたのがよかった",
-  "先生のフィードバックが具体的で助かった",
-  "中間発表でコメントをもらえたのがよかった",
-  "ペアプロで詰まる時間が減った",
-  "ペアプロ楽しい",
-  "タスクの見積もりが甘かった",
-  "見積もり 全部ズレた",
-  "最後の週に作業が集中した",
-  "締切前に徹夜になった",
-  "発表スライドが前日まで決まらなかった",
-  "発表練習の時間がなかった",
-  "Gitのコンフリクトで半日つぶれた",
-  "mainに直接pushしてしまった",
-  "ブランチの使い方が人によって違った",
-  "議事録を誰も書いていなかった",
-  "決めたことを後で忘れる",
-  "Slackのスレッドが追えない",
-  "連絡が夜中に来る",
-  "休むときの連絡がなかった",
-  "作業量に差があった",
-  "一部の人に負担が偏った",
-  "要件が途中で変わった",
-  "何を作るか決めるのに3週かかった",
-  "次はタスクを小さく切る",
-  "1日1回は進み具合を共有する",
-  "発表練習を1回は入れる",
-  "PRは必ず誰かがレビューする",
-  "議事録当番を回す",
-  "決まったことはNotionに書く",
-  "途中で一度ユーザーに見せる",
-  "教室が寒い",
-  "演習の時間が短い",
-  "他のチームの作品をもっと見たかった",
-  "楽しかった！",
-  "AIに頼りすぎたかも",
-] as const;
-
-export const DEMO_NOTE_SETS: Record<DemoNoteSetId, readonly string[]> = {
-  hackathon: HACKATHON,
-  "class-retro": CLASS_RETRO,
-};
 
 const PHASE = 1;
 const COLUMNS = 8;
@@ -163,7 +69,23 @@ export const demoNoteHandlers: MessageHandlers<"demo:notes:add"> = {
       refuse("デモの付箋を入れられません。");
       return;
     }
+    // 本番の実際の会を作り物の付箋で汚さないよう、発表者が 1 人で作ったルームだけに入れる。
+    const memberCount = ctx.sql
+      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM members")
+      .one().count;
+    if (memberCount !== 1) {
+      refuse("デモの付箋は、自分 1 人のルームにだけ入れられます。");
+      return;
+    }
     const texts = DEMO_NOTE_SETS[message.set];
+    // 同じセットを二度入れて同じ付箋が並ばないようにする（盤面に残る本文で判定する）。
+    const present = new Set(
+      listSharedNotes(ctx.sql, PHASE).map((note) => note.content),
+    );
+    if (texts.some((text) => present.has(text))) {
+      refuse("このデモの付箋は、もう入っています。");
+      return;
+    }
     const existing = ctx.sql
       .exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM notes WHERE phase = ?1",

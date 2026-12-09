@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEMO_NOTE_SET_IDS,
-  DEMO_NOTE_SET_SIZES,
-} from "../../contracts/demo-notes";
+import { DEMO_NOTE_SET_IDS, DEMO_NOTE_SETS } from "../../contracts/demo-notes";
 import { calculateClusters } from "../../contracts/grouping";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
-import { DEMO_NOTE_SETS, demoNoteHandlers } from "./demo-notes";
+import { demoNoteHandlers } from "./demo-notes";
 import type { HandlerCtx } from "./handler-context";
 import { insertNote, listNotes, listSharedNotes } from "./notes";
 import { getBoardMutationForbiddenMessage, savePhase } from "./phase";
@@ -57,7 +54,6 @@ describe("デモ用の付箋のセット", () => {
       const notes = DEMO_NOTE_SETS[id];
       expect(notes.length).toBeGreaterThanOrEqual(30);
       expect(notes.length).toBeLessThanOrEqual(50);
-      expect(notes.length).toBe(DEMO_NOTE_SET_SIZES[id]);
       for (const text of notes) {
         expect(text.trim()).not.toBe("");
         // 人の名前の呼び方（さん・くん・ちゃん）を入れない。
@@ -86,6 +82,59 @@ describe("demo:notes:add", () => {
       expect(
         calculateClusters(shared).every((cluster) => cluster.length === 1),
       ).toBe(true);
+    });
+  });
+
+  it("ほかのメンバーがいるルーム（実際の会）には入れない", async () => {
+    await setup("demo-notes-shared-room", ({ ctx, responses, sql }) => {
+      sql.exec("INSERT INTO members(user_id) VALUES (?1)", OUTSIDER);
+      demoNoteHandlers["demo:notes:add"](ctx, {
+        type: "demo:notes:add",
+        set: "hackathon",
+      });
+      expect(listSharedNotes(sql, 1)).toEqual([]);
+      expect(responses).toContainEqual(
+        expect.objectContaining({ type: "error", code: "forbidden" }),
+      );
+    });
+  });
+
+  it("同じセットは二度入れない（別のセットは入れられる）", async () => {
+    await setup("demo-notes-twice", ({ ctx, responses, sql }) => {
+      const add = (set: "hackathon" | "class-retro") =>
+        demoNoteHandlers["demo:notes:add"](ctx, {
+          type: "demo:notes:add",
+          set,
+        });
+      add("hackathon");
+      add("hackathon");
+      expect(listSharedNotes(sql, 1)).toHaveLength(
+        DEMO_NOTE_SETS.hackathon.length,
+      );
+      expect(responses).toContainEqual(
+        expect.objectContaining({ type: "error", code: "forbidden" }),
+      );
+      add("class-retro");
+      expect(listSharedNotes(sql, 1)).toHaveLength(
+        DEMO_NOTE_SETS.hackathon.length + DEMO_NOTE_SETS["class-retro"].length,
+      );
+    });
+  });
+
+  it("終わったルームには入れない", async () => {
+    await setup("demo-notes-closed", ({ ctx, responses, sql }) => {
+      sql.exec(
+        "INSERT INTO room_creation_marker(id, host_id, closed) VALUES (1, ?1, 1)",
+        A,
+      );
+      demoNoteHandlers["demo:notes:add"](ctx, {
+        type: "demo:notes:add",
+        set: "hackathon",
+      });
+      expect(listSharedNotes(sql, 1)).toEqual([]);
+      expect(responses).toContainEqual(
+        expect.objectContaining({ type: "error", code: "forbidden" }),
+      );
     });
   });
 

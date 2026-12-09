@@ -47,3 +47,6 @@ export const Phone: Story = {
   ...Open,
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
+
+// 切断中・タイマーが止まっている間は押せない（破線枠）。
+export const Disabled: Story = { args: { disabled: true } };

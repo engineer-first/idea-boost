@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/popover";
 import {
   DEMO_NOTE_SET_IDS,
-  DEMO_NOTE_SET_SIZES,
+  DEMO_NOTE_SETS,
   type DemoNoteSetId,
 } from "@/contracts/demo-notes";
 
@@ -76,7 +76,7 @@ export function DemoNotesButton({
                     {done ? <Check aria-hidden="true" /> : null}
                     {done
                       ? t("added")
-                      : t("count", { count: DEMO_NOTE_SET_SIZES[set] })}
+                      : t("count", { count: DEMO_NOTE_SETS[set].length })}
                   </span>
                 </Button>
               </li>
