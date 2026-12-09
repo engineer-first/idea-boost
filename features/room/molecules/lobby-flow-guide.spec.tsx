@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,7 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
@@ -249,10 +250,17 @@ it("軸の名前を変えたら、2軸評価の時間の入力欄も同じステ
 });
 
 // 外す・足すをその場で反映する、開始待ちと同じ持ち方。
-function StatefulGuide({ initial = [] }: { initial?: SkippableStepKey[] }) {
+function StatefulGuide({
+  initial = [],
+  boardSample = false,
+}: {
+  initial?: SkippableStepKey[];
+  boardSample?: boolean;
+}) {
   const [skipped, setSkipped] = useState<SkippableStepKey[]>(initial);
   return (
     <LobbyFlowGuide
+      boardSample={boardSample}
       skippedSteps={skipped}
       onSkipToggle={(step) =>
         setSkipped((current) =>
@@ -521,4 +529,96 @@ it("全体の流れの見出しの下に、通るステップを時間に比例�
   expect(segments()).toHaveLength(12);
   expect(band().querySelector('[data-kind="map"]')).toBeNull();
   expect(segments()[0]).toHaveAttribute("data-minutes", "9");
+});
+
+describe("盤面の見本", () => {
+  const listed = (key: string) => {
+    const found = document.querySelector<HTMLElement>(
+      `li[data-flow-step="${key}"]`,
+    );
+    if (!found) throw new Error(`${key} の行が無い`);
+    return found;
+  };
+
+  it("見本を渡さないときは出さない", () => {
+    render(<StatefulGuide />);
+    expect(screen.queryByTestId("flow-board-sample")).toBeNull();
+  });
+
+  it("狭い幅では選んだ行の下に見本を出し、行を押すとその行の画面に変わり、行に印が付く", () => {
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    const sample = () => screen.getByTestId("flow-board-sample");
+    expect(sample()).toHaveAttribute("data-scene", "1-1");
+    expect(listed("1-1").contains(sample())).toBe(true);
+    expect(listed("1-1")).toHaveAttribute("data-previewed", "true");
+    fireEvent.click(listed("1-4"));
+    expect(sample()).toHaveAttribute("data-scene", "1-4");
+    expect(listed("1-4").contains(sample())).toBe(true);
+    expect(listed("1-4")).toHaveAttribute("data-previewed", "true");
+    expect(listed("1-1")).not.toHaveAttribute("data-previewed");
+  });
+
+  it("広い幅では見本を右の列に置き、マウスを行に乗せるとその行の画面に変わる", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1000);
+    onTestFinished(() => width.mockRestore());
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    expect(
+      listed("1-1").contains(screen.getByTestId("flow-board-sample")),
+    ).toBe(false);
+    fireEvent.pointerEnter(listed("2-2"), { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+      "data-scene",
+      "2-2",
+    );
+  });
+
+  it("行にフォーカスが入ると、その行の画面に変わる", () => {
+    render(
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+    );
+    act(() => listed("1-3").focus());
+    expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+      "data-scene",
+      "1-3",
+    );
+  });
+
+  it("見ている行を外すと、先頭の画面に戻る", () => {
+    render(<StatefulGuide boardSample />);
+    fireEvent.click(listed("1-4"));
+    fireEvent.click(screen.getByRole("button", { name: "1-4 投票を外す" }));
+    expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+      "data-scene",
+      "1-1",
+    );
+  });
+});
+
+it("狭い幅で見本の印を押すと、見本が移った先の同じ印にフォーカスが残る", () => {
+  render(
+    <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "2-1 課題に対する問い（個人）の画面を見る",
+    }),
+  );
+  const dot = screen.getByRole("button", {
+    name: "2-1 課題に対する問い（個人）の画面を見る",
+  });
+  expect(dot).toHaveFocus();
+  expect(
+    document.querySelector('li[data-flow-step="2-1"]')?.contains(dot),
+  ).toBe(true);
 });

@@ -737,3 +737,34 @@
     transition: background-color 0.12s ease-out;
   }
 }
+
+/* 盤面の見本。選んだ行に印を付け、広い幅では右の列、狭い幅では選んだ行の下に見本を出す。 */
+.step[data-previewed] {
+  background: var(--ib-color-primary-soft);
+}
+.stepSample {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: 8px;
+  cursor: auto;
+}
+.sampleColumn {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+.samplePanel {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .samplePanel {
+    transition: top 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@container lobby-guide (min-width: 940px) {
+  .builder[data-side-sample] {
+    grid-template-columns: 164px minmax(0, 1fr) minmax(360px, 1fr);
+  }
+}

@@ -4,8 +4,10 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type Ref,
+  type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -30,6 +32,7 @@ import {
   type NoteStyle,
 } from "@/contracts/note-style";
 import {
+  listFlowSteps,
   type PhaseNumber,
   ROOM_FLOW,
   type StepKind,
@@ -60,6 +63,7 @@ import {
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { getLobbyFlowOverview } from "../logic/lobby-flow";
 import { useFlowStepDrag } from "../logic/use-flow-step-drag";
+import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
@@ -113,7 +117,33 @@ export type LobbyFlowGuideProps = {
   noteStyle?: NoteStyle;
   onNoteStyleChange?: (noteStyle: NoteStyle) => void;
   noteStyleDisabled?: boolean;
+  // 行を選ぶと、そのステップのルームの画面を見本で見せる（流れを組み立てる画面）。
+  boardSample?: boolean;
 };
+
+// 見本を一覧の右の列に置ける組み立ての欄の幅。狭いときは選んだ行の下に出す。
+const SIDE_SAMPLE_MIN_WIDTH = 940;
+// マウスが行の上を通り過ぎただけで見本が切り替わらないよう、少し止まってから選ぶ。
+const HOVER_SELECT_MS = 120;
+
+function useWideEnough(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  minWidth: number,
+): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!enabled || !element) return;
+    const update = () => setWide(element.clientWidth >= minWidth);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, enabled, minWidth]);
+  return enabled && wide;
+}
 
 function kindOfKey(key: string): StepKind | undefined {
   const [phase, step] = key.split("-").map(Number);
@@ -452,6 +482,7 @@ export function LobbyFlowGuide({
   noteStyle = DEFAULT_NOTE_STYLE,
   onNoteStyleChange,
   noteStyleDisabled = false,
+  boardSample = false,
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
@@ -602,6 +633,78 @@ export function LobbyFlowGuide({
       if (source.type === "step") removeStep(source.key);
     },
   });
+  // 盤面の見本で見せるステップ。外したら先頭へ戻す。
+  const flowSteps = boardSample ? listFlowSteps(skipped, startPhase) : [];
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const previewed = flowSteps.some((step) => step.key === previewKey)
+    ? previewKey
+    : (flowSteps[0]?.key ?? null);
+  // 通しで見ている間に映しているステップ。行の印はこちらを追う。
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const highlighted = playingKey ?? previewed;
+  const builderRef = useRef<HTMLDivElement>(null);
+  const wideSample = useWideEnough(
+    builderRef,
+    boardSample,
+    SIDE_SAMPLE_MIN_WIDTH,
+  );
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+  // 狭い幅で見本の印を押すと見本が別の行へ移るので、移った先の同じ印へフォーカスを渡す。
+  const [sampleDotFocus, setSampleDotFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sampleDotFocus) return;
+    setSampleDotFocus(null);
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-sample-dot="${sampleDotFocus}"]`)
+      ?.focus();
+  }, [sampleDotFocus]);
+  // 広い幅では、見本を選んだ行の高さに合わせて右の列に置く。ページには貼り付けない。
+  const sampleColumnRef = useRef<HTMLDivElement>(null);
+  const samplePanelRef = useRef<HTMLDivElement>(null);
+  const [sampleTop, setSampleTop] = useState(0);
+  // 通しで見ている間は、映しているステップの行の高さへ見本を寄せる。
+  const sampleAnchor = wideSample ? highlighted : previewed;
+  useLayoutEffect(() => {
+    if (!wideSample || !sampleAnchor) return;
+    const column = sampleColumnRef.current;
+    const panel = samplePanelRef.current;
+    const rowElement = listRef.current?.querySelector<HTMLElement>(
+      `[data-flow-step="${sampleAnchor}"]`,
+    );
+    if (!column || !panel || !rowElement) return;
+    const place = () => {
+      const columnTop = column.getBoundingClientRect().top;
+      const rowTop = rowElement.getBoundingClientRect().top;
+      const room = column.clientHeight - panel.offsetHeight;
+      setSampleTop(Math.max(0, Math.min(rowTop - columnTop - 24, room)));
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [wideSample, sampleAnchor]);
+  const sample =
+    boardSample && previewed ? (
+      <FlowBoardSample
+        steps={flowSteps}
+        skippedSteps={skippedSteps ?? []}
+        selected={previewed}
+        onSelect={setPreviewKey}
+        onDotSelect={(key) => {
+          setPreviewKey(key);
+          if (!wideSample) setSampleDotFocus(key);
+        }}
+        onPlayingChange={setPlayingKey}
+        stepName={stepLabel}
+      />
+    ) : null;
   const moveHintId = useId();
   const howToTitleId = useId();
   const flowTitleId = useId();
@@ -761,8 +864,10 @@ export function LobbyFlowGuide({
               data-testid="lobby-flow-band"
             />
             <div
+              ref={builderRef}
               className={styles.builder}
               data-editable={editable || undefined}
+              data-side-sample={wideSample || undefined}
               data-holding={drag ? true : undefined}
             >
               {editable ? (
@@ -845,6 +950,68 @@ export function LobbyFlowGuide({
                               data-dragging={dragging || undefined}
                               data-flow-draggable={movable || undefined}
                               data-flow-step={step.number}
+                              data-previewed={
+                                boardSample && highlighted === step.number
+                                  ? true
+                                  : undefined
+                              }
+                              onClick={
+                                boardSample
+                                  ? (event) => {
+                                      // 持って離した直後と、行の中の押せる所・見本の中は選ばない。
+                                      if (
+                                        consumeDragClick() ||
+                                        !event.currentTarget.contains(
+                                          event.target as Node,
+                                        ) ||
+                                        (event.target as Element).closest(
+                                          "button, input, label, a, [data-no-drag]",
+                                        )
+                                      )
+                                        return;
+                                      setPreviewKey(step.number);
+                                    }
+                                  : undefined
+                              }
+                              onFocus={
+                                boardSample
+                                  ? (event) => {
+                                      if (
+                                        (event.target as Element).closest(
+                                          "[data-no-drag]",
+                                        )
+                                      )
+                                        return;
+                                      setPreviewKey(step.number);
+                                    }
+                                  : undefined
+                              }
+                              onPointerEnter={
+                                wideSample
+                                  ? (event) => {
+                                      if (
+                                        event.pointerType !== "mouse" ||
+                                        drag ||
+                                        playingKey
+                                      )
+                                        return;
+                                      if (hoverTimer.current)
+                                        clearTimeout(hoverTimer.current);
+                                      hoverTimer.current = setTimeout(
+                                        () => setPreviewKey(step.number),
+                                        HOVER_SELECT_MS,
+                                      );
+                                    }
+                                  : undefined
+                              }
+                              onPointerLeave={
+                                wideSample
+                                  ? () => {
+                                      if (hoverTimer.current)
+                                        clearTimeout(hoverTimer.current);
+                                    }
+                                  : undefined
+                              }
                               // 行そのものを持つ。見えるつまみは置かず、キーボードでは外せる行にだけ Tab で止まり、
                               // Delete で外す。外せない行は止まらず、足した後のフォーカスの行き先にだけ使う。
                               tabIndex={
@@ -979,6 +1146,11 @@ export function LobbyFlowGuide({
                                   />
                                 </span>
                               ) : null}
+                              {!wideSample && previewed === step.number ? (
+                                <div className={styles.stepSample} data-no-drag>
+                                  {sample}
+                                </div>
+                              ) : null}
                             </li>
                           );
                         })}
@@ -987,6 +1159,17 @@ export function LobbyFlowGuide({
                   );
                 })}
               </ol>
+              {wideSample ? (
+                <div ref={sampleColumnRef} className={styles.sampleColumn}>
+                  <div
+                    ref={samplePanelRef}
+                    className={styles.samplePanel}
+                    style={{ top: sampleTop }}
+                  >
+                    {sample}
+                  </div>
+                </div>
+              ) : null}
             </div>
             {editable ? (
               <>

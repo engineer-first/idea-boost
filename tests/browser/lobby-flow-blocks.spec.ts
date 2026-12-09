@@ -17,15 +17,15 @@ afterAll(async () => {
   await browser?.close();
 });
 
-async function open(): Promise<void> {
+async function open(
+  story = "room-lobbyflowguide--skippable-steps-wide",
+): Promise<void> {
   page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
     reducedMotion: "reduce",
   });
   page.setDefaultTimeout(5000);
-  await page.goto(
-    `${origin}/iframe.html?id=room-lobbyflowguide--skippable-steps-wide&viewMode=story`,
-  );
+  await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
   await page.getByTestId("lobby-flow-guide").waitFor();
 }
 
@@ -111,4 +111,19 @@ test("部品を入る所まで運ぶと青い線が出て、離すとそこへ�
   await expect
     .poll(() => page.locator('[data-flow-step="1-3"]').count())
     .toBe(1);
+});
+
+test("盤面の見本は、マウスを乗せた行の画面に変わり、その行の高さへ寄る", async () => {
+  await open("room-lobbyflowguide--board-sample-wide");
+  const sample = page.getByTestId("flow-board-sample");
+  await expect.poll(() => sample.getAttribute("data-scene")).toBe("1-1");
+  const row = page.locator('[data-flow-step="1-4"]');
+  await row.hover();
+  await expect.poll(() => sample.getAttribute("data-scene")).toBe("1-4");
+  await expect.poll(() => row.getAttribute("data-previewed")).toBe("true");
+  const rowBox = await row.boundingBox();
+  const sampleBox = await sample.boundingBox();
+  if (!rowBox || !sampleBox) throw new Error("見本か行が見えない");
+  // 見本の上端は、選んだ行のすぐ上（行の上 24px）に寄せる。
+  expect(Math.abs(sampleBox.y - (rowBox.y - 24))).toBeLessThan(4);
 });

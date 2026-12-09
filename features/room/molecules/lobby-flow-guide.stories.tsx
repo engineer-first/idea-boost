@@ -151,6 +151,21 @@ export const SkippableStepsDisabled: Story = {
   render: (args) => <SkippableSteps {...args} />,
 };
 
+// 流れを組み立てる画面。行を選ぶと、そのステップのルームの画面を見本で見せる。
+// 広い幅では一覧の右、狭い幅では選んだ行の下に出す。
+export const BoardSampleWide: Story = {
+  name: "盤面の見本",
+  parameters: { guideWidth: 1080 },
+  args: { skippedSteps: [], boardSample: true },
+  render: (args) => <SkippableSteps {...args} />,
+};
+export const BoardSampleNarrow: Story = {
+  name: "盤面の見本（スマホ幅）",
+  parameters: { guideWidth: 358 },
+  args: { skippedSteps: [], boardSample: true },
+  render: (args) => <SkippableSteps {...args} />,
+};
+
 // 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
 export const BoardModeFlow: Story = {
   name: "進め方：課題からアイデアまで",
