@@ -316,6 +316,8 @@ export function RoomLobby({
     if (noteStyle.applyMessage(message)) return;
     if (recipeConsult.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
+      // 状態が届き直したら、前の失敗はもう当てはまらないので帯を消す。
+      setLobbyFailure(null);
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
         !isLobby(message.phase)

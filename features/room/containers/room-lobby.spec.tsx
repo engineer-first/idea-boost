@@ -621,7 +621,7 @@ describe("ステップの時間の打ち替え", () => {
     ).toHaveValue("12");
   });
 
-  it("断られたら元の時間に戻し、閉じるまで帯で知らせる", () => {
+  it("断られたら元の時間に戻し、状態が届き直すまで帯で知らせる", () => {
     const socket = openWithStepMinutes();
     const field = screen.getByRole("spinbutton", {
       name: "2-1 課題に対する問い（個人）の時間（分）",
@@ -646,6 +646,24 @@ describe("ステップの時間の打ち替え", () => {
     });
     expect(field).toHaveValue("4");
     expect(screen.getByTestId("board-failure-notice")).toBeInTheDocument();
+
+    // 状態が届き直したら、もう失敗していないので帯を消す。
+    act(() => {
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: { "2-1": 4 },
+      });
+    });
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
   });
 
   it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {
