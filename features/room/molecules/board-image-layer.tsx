@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AlignHorizontalSpaceAround,
-  Code2,
-  Maximize2,
-  Trash2,
-} from "lucide-react";
+import { Code2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type KeyboardEvent,
@@ -14,7 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button";
 import type { BoardImage } from "@/contracts/board-image";
 
 export type BoardImageLayerProps = {
@@ -24,17 +18,17 @@ export type BoardImageLayerProps = {
   /** コードの画面の要約。読み込み中は undefined、読めなければ null。 */
   codeTexts: Readonly<Record<string, string | null | undefined>>;
   selectedIds: ReadonlySet<string>;
-  canArrange: boolean;
   disabled?: boolean;
   /** 板の拡大率。引きずった画面の量を板の座標に直す。 */
   getZoom: () => number;
   onSelect: (imageId: string, additive: boolean) => void;
   onMove: (imageId: string, x: number, y: number) => void;
-  /** 選んでいる画面を消す。 */
-  onDelete: () => void;
-  onArrange: () => void;
+  /** 画面を消す（Delete キー）。選んでいない画面で押したら、その画面の id を渡す。 */
+  onDelete: (imageIds?: readonly string[]) => void;
   onOpen: (imageId: string) => void;
   onClearSelection: () => void;
+  /** 引きずり始め・終わり。盤面は引きずっている間、操作の列を隠す。 */
+  onDraggingChange?: (dragging: boolean) => void;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -54,22 +48,22 @@ type Drag = {
 
 /**
  * フリーボードに置いた画面（画像・コードの画面）。板の座標の上に描く。
- * 名前は出さず、置いた順の「画面 n」だけを出す。選ぶ・引きずって動かす・消す・横に並べる・大きく見る。
+ * 名前は出さず、置いた順の「画面 n」だけを出す。選ぶ・引きずって動かす・消す・大きく見る。
+ * 選んだ画面の操作の列（BoardImageActions）は、盤面が画面の座標に出す。
  */
 export function BoardImageLayer({
   images,
   srcOf,
   codeTexts,
   selectedIds,
-  canArrange,
   disabled = false,
   getZoom,
   onSelect,
   onMove,
   onDelete,
-  onArrange,
   onOpen,
   onClearSelection,
+  onDraggingChange,
 }: BoardImageLayerProps) {
   const t = useTranslations("app.boardImages");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -125,6 +119,7 @@ export function BoardImageLayer({
     const screenDy = event.clientY - current.startY;
     const moved =
       current.moved || Math.hypot(screenDx, screenDy) >= DRAG_THRESHOLD;
+    if (moved && !current.moved) onDraggingChange?.(true);
     const zoom = getZoom() || 1;
     const next = {
       ...current,
@@ -143,20 +138,22 @@ export function BoardImageLayer({
     const done = dragRef.current;
     dragRef.current = null;
     setDrag(null);
-    if (done?.moved)
+    if (done?.moved) {
+      onDraggingChange?.(false);
       onMove(
         image.id,
         Math.round(image.x + done.dx),
         Math.round(image.y + done.dy),
       );
+    }
     // 何枚か選んだまま 1 枚を押して離したら、その 1 枚だけを選ぶ（引きずったときは選びを保つ）。
     else if (!event.shiftKey && selectedIds.size > 1) onSelect(image.id, false);
   }
 
   // 消した画面にあったフォーカスを板へ戻し、続けて Ctrl/⌘+Z で戻せるようにする。
-  function deleteAndKeepFocus(from: HTMLElement) {
+  function deleteAndKeepFocus(from: HTMLElement, imageIds?: string[]) {
     const board = from.parentElement?.closest<HTMLElement>("[tabindex]");
-    onDelete();
+    onDelete(imageIds);
     board?.focus({ preventScroll: true });
   }
 
@@ -164,8 +161,11 @@ export function BoardImageLayer({
     if (event.key === "Delete" || event.key === "Backspace") {
       if (disabled) return;
       event.preventDefault();
-      if (!selectedIds.has(image.id)) onSelect(image.id, false);
-      deleteAndKeepFocus(event.currentTarget);
+      // 選んでいない画面で押したら、前に選んだ画面ではなく押した画面を消す。
+      deleteAndKeepFocus(
+        event.currentTarget,
+        selectedIds.has(image.id) ? undefined : [image.id],
+      );
       return;
     }
     if (event.key === "Enter") {
@@ -178,15 +178,6 @@ export function BoardImageLayer({
       onSelect(image.id, event.shiftKey);
     }
   }
-
-  const selected = images.filter((image) => selectedIds.has(image.id));
-  const anchor = selected.reduce<BoardImage | null>(
-    (top, image) =>
-      !top || image.y < top.y || (image.y === top.y && image.x < top.x)
-        ? image
-        : top,
-    null,
-  );
 
   return (
     <fieldset aria-label={t("layer")} className="contents">
@@ -211,7 +202,7 @@ export function BoardImageLayer({
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-7 left-0 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+              className="pointer-events-none absolute -top-7 left-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
             >
               {label}
             </span>
@@ -223,12 +214,13 @@ export function BoardImageLayer({
               aria-pressed={isSelected}
               data-board-image=""
               data-image-kind={image.kind}
-              className="size-full cursor-grab touch-none overflow-hidden rounded-lg border border-border bg-background shadow-tool outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+              className="size-full cursor-grab touch-none overflow-hidden rounded-lg border border-border bg-background outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
               style={isSelected ? { boxShadow: SELECTED_SHADOW } : undefined}
               onPointerDown={(event) => startDrag(event, image)}
               onPointerMove={continueDrag}
               onPointerUp={(event) => endDrag(event, image)}
               onPointerCancel={() => {
+                if (dragRef.current?.moved) onDraggingChange?.(false);
                 dragRef.current = null;
                 setDrag(null);
               }}
@@ -262,49 +254,6 @@ export function BoardImageLayer({
           </div>
         );
       })}
-      {anchor ? (
-        <div
-          data-board-image-actions=""
-          className="absolute flex -translate-x-full items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
-          // 上の見出しや道具に隠れないよう、いちばん上の選んだ画面の右上の内側に出す。
-          style={{ left: anchor.x + anchor.width - 8, top: anchor.y + 8 }}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {canArrange ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={disabled}
-              onClick={onArrange}
-            >
-              <AlignHorizontalSpaceAround aria-hidden="true" />
-              {t("arrange")}
-            </Button>
-          ) : null}
-          {selected.length === 1 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("open")}
-              onClick={() => onOpen(anchor.id)}
-            >
-              <Maximize2 aria-hidden="true" />
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("delete")}
-            disabled={disabled}
-            onClick={(event) => deleteAndKeepFocus(event.currentTarget)}
-          >
-            <Trash2 aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
     </fieldset>
   );
 }

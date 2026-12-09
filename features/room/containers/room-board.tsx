@@ -42,6 +42,7 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
+import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
@@ -70,6 +71,7 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { BoardImageActions } from "../molecules/board-image-actions";
 import { BoardImageLayer } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
@@ -1108,6 +1110,8 @@ export function RoomBoard({
   const [openImageId, setOpenImageId] = useState<string | null>(null);
   const openImage =
     roomState.images.find((image) => image.id === openImageId) ?? null;
+  // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
+  if (openImageId !== null && openImage === null) setOpenImageId(null);
   const { add: addBoardImages } = boardImages;
   const placeBoardImageSources = useCallback(
     (sources: BoardImageSource[]) => {
@@ -1151,6 +1155,11 @@ export function RoomBoard({
     onSources: placeBoardImageSources,
     onRejected: () => showBoardImageNotice("format"),
   });
+  // 引きずっている間は、選んだ画面の操作の列を隠す（付箋と同じ）。
+  const [boardImageDragging, setBoardImageDragging] = useState(false);
+  const selectedBoardImages = roomState.images.filter((image) =>
+    boardImages.selectedIds.has(image.id),
+  );
   const imageBoard = freeBoardPhase
     ? {
         layer: (
@@ -1159,7 +1168,6 @@ export function RoomBoard({
             srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
             codeTexts={boardImageTexts}
             selectedIds={boardImages.selectedIds}
-            canArrange={boardImages.canArrange}
             disabled={!imageBoardEnabled}
             getZoom={() =>
               (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
@@ -1167,11 +1175,30 @@ export function RoomBoard({
             onSelect={boardImages.select}
             onMove={boardImages.move}
             onDelete={boardImages.removeSelected}
-            onArrange={boardImages.arrange}
             onOpen={setOpenImageId}
             onClearSelection={boardImages.clearSelection}
+            onDraggingChange={setBoardImageDragging}
           />
         ),
+        actions:
+          selectedBoardImages.length > 0 && !boardImageDragging
+            ? {
+                boxes: selectedBoardImages,
+                node: (
+                  <BoardImageActions
+                    count={selectedBoardImages.length}
+                    canArrange={boardImages.canArrange}
+                    disabled={!imageBoardEnabled}
+                    onArrange={boardImages.arrange}
+                    onOpen={() => {
+                      const only = selectedBoardImages[0];
+                      if (only) setOpenImageId(only.id);
+                    }}
+                    onDelete={() => boardImages.removeSelected()}
+                  />
+                ),
+              }
+            : null,
         tool: (buttonClassName: string, side: "top" | "right") => (
           <BoardImageTool
             buttonClassName={buttonClassName}
@@ -1192,9 +1219,12 @@ export function RoomBoard({
         ),
       }
     : undefined;
-  const imageUndoFirst =
-    boardImages.canUndo &&
-    (boardImages.lastActionAt ?? 0) > noteHistoryAtRef.current;
+  const imageUndoFirst = boardImageUndoFirst({
+    imageCanUndo: boardImages.canUndo,
+    imageAt: boardImages.lastActionAt ?? 0,
+    noteAt: noteHistoryAtRef.current,
+    noteCanUndo: moveHistory.hasUndoEntry || deleteUndo.canUndo,
+  });
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。

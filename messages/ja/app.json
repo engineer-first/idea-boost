@@ -2178,8 +2178,7 @@
     "arrange": "横に並べる",
     "delete": "消す",
     "open": "大きく見る",
-    "close": "閉じる",
-    "viewerDescription": "自分の画面だけで大きく見ています。",
+    "viewerDescription": "大きく見ているのは自分だけです。ほかの人の板は変わりません。",
     "uploading": "画面を置いています…",
     "undo": "画面の操作を元に戻す",
     "notice": {

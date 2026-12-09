@@ -19,9 +19,9 @@ function setup(
     onSelect: vi.fn(),
     onMove: vi.fn(),
     onDelete: vi.fn(),
-    onArrange: vi.fn(),
     onOpen: vi.fn(),
     onClearSelection: vi.fn(),
+    onDraggingChange: vi.fn(),
   };
   render(
     // 板（フォーカスを受ける面）の中に置く。
@@ -32,7 +32,6 @@ function setup(
         srcOf={(id) => `/img/${id}`}
         codeTexts={{ [code.id]: "見出し: ログイン\nボタン: 送る" }}
         selectedIds={new Set(options.selected ?? [])}
-        canArrange={(options.selected?.length ?? 0) >= 2}
         getZoom={() => options.zoom ?? 1}
         {...handlers}
       />
@@ -73,6 +72,8 @@ describe("板の画面", () => {
     fireEvent.pointerMove(card, { pointerId: 1, clientX: 110, clientY: 50 });
     fireEvent.pointerUp(card, { pointerId: 1, clientX: 110, clientY: 50 });
     expect(handlers.onMove).toHaveBeenCalledWith(photo.id, 150, 70);
+    // 引きずっている間だけ、盤面に操作の列を隠してもらう。
+    expect(handlers.onDraggingChange.mock.calls).toEqual([[true], [false]]);
   });
 
   it("押しただけでは動かさない。ダブルクリックで大きく見る", () => {
@@ -85,25 +86,13 @@ describe("板の画面", () => {
     expect(handlers.onOpen).toHaveBeenCalledWith(photo.id);
   });
 
-  it("選んでいるときだけ、消す・大きく見る・横に並べるを出す。Delete でも消す", () => {
+  it("Delete で選んでいる画面を消す。操作の列は層に出さない", () => {
     const handlers = setup({ selected: [photo.id, code.id] });
-    fireEvent.click(screen.getByRole("button", { name: "横に並べる" }));
-    expect(handlers.onArrange).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "消す" }));
-    expect(handlers.onDelete).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole("button", { name: "画面 1" }), {
       key: "Delete",
     });
-    expect(handlers.onDelete).toHaveBeenCalledTimes(2);
-    // 2 枚選んでいるときは、どれを大きく見るか決まらないので出さない。
-    expect(screen.queryByRole("button", { name: "大きく見る" })).toBeNull();
-  });
-
-  it("1 枚だけ選んだら大きく見るを出し、並べるは出さない。選んでいなければ操作を出さない", () => {
-    const handlers = setup({ selected: [photo.id] });
-    fireEvent.click(screen.getByRole("button", { name: "大きく見る" }));
-    expect(handlers.onOpen).toHaveBeenCalledWith(photo.id);
-    expect(screen.queryByRole("button", { name: "横に並べる" })).toBeNull();
+    expect(handlers.onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "消す" })).toBeNull();
   });
 
   it("2 枚以上を選んでいるときに 1 枚を押して離すと、その 1 枚だけを選ぶ", () => {
@@ -121,8 +110,13 @@ describe("板の画面", () => {
     card.focus();
     fireEvent.keyDown(card, { key: "Delete" });
     expect(document.activeElement).toBe(screen.getByTestId("board"));
-    card.focus();
-    fireEvent.click(screen.getByRole("button", { name: "消す" }));
-    expect(document.activeElement).toBe(screen.getByTestId("board"));
+  });
+
+  it("選んでいない画面で Delete を押すと、前に選んだ画面ではなく押した画面を消す", () => {
+    const handlers = setup({ selected: [photo.id] });
+    fireEvent.keyDown(screen.getByRole("button", { name: "画面 2" }), {
+      key: "Delete",
+    });
+    expect(handlers.onDelete).toHaveBeenCalledWith([code.id]);
   });
 });

@@ -15,3 +15,8 @@ CREATE TABLE board_images (
   created_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+-- 最後に振った番号。控えを片づけても、番号を使い回さないために覚えておく。
+CREATE TABLE board_image_counter (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_seq INTEGER NOT NULL
+);

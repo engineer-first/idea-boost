@@ -70,12 +70,50 @@ function isFreeBoard(sql: SqlStorage): boolean {
   return getPhase(sql).kind === "free";
 }
 
+// 消した控えも合わせて持つ画面の上限。置いて消すのを繰り返しても、保存の量が際限なく増えない。
+const BOARD_IMAGE_STORED_LIMIT = BOARD_IMAGE_LIMIT * 2;
+
 // 控えの期限を過ぎた消した画面を片づける。
 function forgetExpired(sql: SqlStorage, now: number): void {
   sql.exec(
     "DELETE FROM board_images WHERE deleted_at IS NOT NULL AND deleted_at < ?",
     now - NOTE_UNDELETE_WINDOW_MS,
   );
+}
+
+// 1 枚を足せるよう、古い控えから片づける（生きている画面は上限の内なので、控えだけで足りる）。
+function makeRoomForOne(sql: SqlStorage): void {
+  const stored = Number(
+    sql.exec("SELECT COUNT(*) AS n FROM board_images").one().n,
+  );
+  const over = stored - BOARD_IMAGE_STORED_LIMIT + 1;
+  if (over <= 0) return;
+  sql.exec(
+    "DELETE FROM board_images WHERE id IN (SELECT id FROM board_images WHERE deleted_at IS NOT NULL ORDER BY deleted_at LIMIT ?)",
+    over,
+  );
+}
+
+// 次の番号。消しても控えを片づけても詰めない。
+function nextSeq(sql: SqlStorage): number {
+  const seq =
+    Math.max(
+      Number(
+        sql
+          .exec(
+            "SELECT COALESCE(MAX(last_seq), 0) AS n FROM board_image_counter",
+          )
+          .one().n,
+      ),
+      Number(
+        sql.exec("SELECT COALESCE(MAX(seq), 0) AS n FROM board_images").one().n,
+      ),
+    ) + 1;
+  sql.exec(
+    "INSERT INTO board_image_counter(id, last_seq) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET last_seq = excluded.last_seq",
+    seq,
+  );
+  return seq;
 }
 
 function broadcastToMembers(
@@ -170,10 +208,8 @@ export function addBoardImage(
       .one().n,
   );
   if (live >= BOARD_IMAGE_LIMIT) return { ok: false, reason: "limit" };
-  const seq =
-    Number(
-      sql.exec("SELECT COALESCE(MAX(seq), 0) AS n FROM board_images").one().n,
-    ) + 1;
+  makeRoomForOne(sql);
+  const seq = nextSeq(sql);
   sql.exec(
     "INSERT INTO board_images(id, seq, kind, x, y, width, height, content_type, body, created_by, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     draft.id,

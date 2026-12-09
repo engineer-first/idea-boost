@@ -84,7 +84,12 @@ export function BoardImageTool({
       {notice ? (
         <div
           role="alert"
-          className={`absolute z-40 flex w-72 items-start gap-2 rounded-lg border border-warning bg-warning-soft p-3 text-sm leading-6 text-foreground shadow-tool ${
+          className={`absolute z-40 flex w-72 items-start gap-2 rounded-lg border p-3 text-sm leading-6 shadow-tool ${
+            // 置けなかった失敗は危険の色、上限・形式の案内は注意の色。
+            notice === "failed"
+              ? "border-destructive bg-danger-soft text-danger-text"
+              : "border-warning bg-warning-soft text-foreground"
+          } ${
             side === "right"
               ? "top-0 left-full ml-2"
               : "bottom-full left-0 mb-2"

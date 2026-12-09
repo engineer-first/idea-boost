@@ -205,14 +205,18 @@ export function useBoardImages({
     place(arrangeBoardImagesInRow(chosen));
   }, [place, selectedIds]);
 
-  const removeSelected = useCallback(() => {
-    const { send: post, connected: open } = latest.current;
-    const ids = [...selectedIds];
-    if (!open || ids.length === 0) return;
-    for (const imageId of ids) post({ type: "image:delete", imageId });
-    record({ kind: "delete", imageIds: ids, at: latest.current.now() });
-    setChosenIds(new Set());
-  }, [record, selectedIds]);
+  // 渡した画面を消す。渡さなければ、選んでいる画面を消す。
+  const removeSelected = useCallback(
+    (imageIds?: readonly string[]) => {
+      const { send: post, connected: open } = latest.current;
+      const ids = imageIds ? [...imageIds] : [...selectedIds];
+      if (!open || ids.length === 0) return;
+      for (const imageId of ids) post({ type: "image:delete", imageId });
+      record({ kind: "delete", imageIds: ids, at: latest.current.now() });
+      setChosenIds(new Set());
+    },
+    [record, selectedIds],
+  );
 
   const undo = useCallback(() => {
     const { send: post, connected: open, images: current } = latest.current;

@@ -17,7 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 画像の画面を、自分の画面だけで大きく見る。
+// 画像の画面を、押した人だけが大きく見る。
 export const Image: Story = {
   name: "画像",
   args: { image: photo, src: SAMPLE_BOARD_IMAGE_SRC[photo.id] ?? null },
@@ -31,4 +31,16 @@ export const Code: Story = {
     src: null,
     codeText: SAMPLE_BOARD_CODE_TEXTS[code.id],
   },
+};
+
+// コードの画面を読み込んでいる間。
+export const CodeLoading: Story = {
+  name: "コードの画面を読み込み中",
+  args: { image: code, src: null, codeText: undefined },
+};
+
+// コードの画面を読めなかったとき。
+export const CodeError: Story = {
+  name: "コードの画面を読めない",
+  args: { image: code, src: null, codeText: null },
 };

@@ -414,6 +414,7 @@ export class CompletedRoomStorage {
           "notes",
           "board_strokes",
           "board_images",
+          "board_image_counter",
           "board_branches",
           "members",
           "retained_outcome_participants",

@@ -315,4 +315,118 @@ describe("フリーボードの画面のカード", () => {
       ).toBe(0);
     });
   });
+
+  it("外された人・閉じたルーム・元の成果に入れなくなった続きのルームでは、置けず読めない", async () => {
+    const { roomId, owner, peer } = await setup("free");
+    const placed = (
+      (await (await upload(owner, roomId, png())).json()) as {
+        image: { id: string };
+      }
+    ).image;
+    // 外された人。
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec("DELETE FROM members WHERE user_id = ?", peer.sub);
+    });
+    expect((await read(peer, roomId, placed.id)).status).toBe(404);
+    expect((await upload(peer, roomId, png())).status).toBe(404);
+    // 元の成果が消えた続きのルーム（WS の接続と同じく、元の成果に確かめる）。
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO room_continuation(id, origin_room_id, origin_expires_at, cards_json) VALUES(1, ?, ?, '[]')",
+        crypto.randomUUID(),
+        Date.now() + 60_000,
+      );
+    });
+    expect((await read(owner, roomId, placed.id)).status).toBe(404);
+    expect((await upload(owner, roomId, png())).status).toBe(404);
+  });
+
+  it("閉じたルームには置けず、読めない", async () => {
+    const { roomId, owner } = await setup("free");
+    const placed = (
+      (await (await upload(owner, roomId, png())).json()) as {
+        image: { id: string };
+      }
+    ).image;
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec("UPDATE room_creation_marker SET closed = 1");
+    });
+    expect((await read(owner, roomId, placed.id)).status).toBe(404);
+    expect((await upload(owner, roomId, png())).status).toBe(404);
+  });
+
+  it("消した控えも合わせて保存する数に上限があり、古い控えから片づける", async () => {
+    const { roomId, owner } = await setup("free");
+    const now = Date.now();
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 1; i <= BOARD_IMAGE_LIMIT * 2; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_images(id,seq,kind,x,y,width,height,content_type,body,created_by,created_at,deleted_at) VALUES(?,?,'image',0,0,100,100,'image/png',?,?,0,?)",
+          `old-${i}`,
+          i,
+          png(),
+          owner.sub,
+          now - 60_000 + i,
+        );
+    });
+    expect(await (await upload(owner, roomId, png())).json()).toMatchObject({
+      ok: true,
+    });
+    await runInRoomDO(roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      expect(
+        Number(sql.exec("SELECT COUNT(*) AS n FROM board_images").one().n),
+      ).toBeLessThanOrEqual(BOARD_IMAGE_LIMIT * 2);
+      expect(
+        sql.exec("SELECT id FROM board_images WHERE id = 'old-1'").toArray(),
+      ).toHaveLength(0);
+    });
+  });
+
+  it("最後の画面を消して控えが片づいても、番号を使い回さない", async () => {
+    const { roomId, owner, a } = await setup("free");
+    await upload(owner, roomId, png());
+    const second = (
+      (await (await upload(owner, roomId, png())).json()) as {
+        image: { id: string; seq: number };
+      }
+    ).image;
+    expect(second.seq).toBe(2);
+    send(a, { type: "image:delete", imageId: second.id });
+    await replyOf(a, "image:deleted");
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE board_images SET deleted_at = 0 WHERE id = ?",
+        second.id,
+      );
+    });
+    expect(await (await upload(owner, roomId, png())).json()).toMatchObject({
+      ok: true,
+      image: { seq: 3 },
+    });
+  });
+
+  it("戻すと上限を超えるときは戻さず、理由を返す", async () => {
+    const { roomId, owner, a } = await setup("free");
+    const removed = (
+      (await (await upload(owner, roomId, png())).json()) as {
+        image: { id: string };
+      }
+    ).image;
+    send(a, { type: "image:delete", imageId: removed.id });
+    await replyOf(a, "image:deleted");
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 1; i <= BOARD_IMAGE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_images(id,seq,kind,x,y,width,height,content_type,body,created_by,created_at) VALUES(?,?,'image',0,0,100,100,'image/png',?,?,0)",
+          crypto.randomUUID(),
+          i + 10,
+          png(),
+          owner.sub,
+        );
+    });
+    send(a, { type: "image:undelete", imageId: removed.id });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect((await read(owner, roomId, removed.id)).status).toBe(404);
+  });
 });

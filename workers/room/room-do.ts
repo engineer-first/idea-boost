@@ -1336,6 +1336,7 @@ export class RoomDO extends DurableObject {
         "room_continuation",
         "room_continuation_viewers",
         "board_images",
+        "board_image_counter",
       ]) {
         const exists = this.sql
           .exec(
@@ -1631,7 +1632,27 @@ export class RoomDO extends DurableObject {
     return this.graph.act(userId, action);
   }
 
-  /** モックアップの画面の縮小画像。閲覧者でなければ null、画像が無ければ undefined。 */
+  /**
+   * フリーボードの画面を置く・読む人を確かめる。WS の接続と同じく、在籍していて、ルームが閉じておらず、
+   * 続きのルームなら元の成果を今も見返せる人だけ（ADR 0044・0046）。
+   */
+  private async mayUseBoardImages(userId: string): Promise<boolean> {
+    if (isRoomClosed(this.sql) || !isMember(this.sql, userId)) return false;
+    const originRoomId = readContinuation(this.sql)?.originRoomId;
+    if (!originRoomId) return true;
+    try {
+      const access = await namedDurableObject(
+        this.env.ROOM_DO,
+        originRoomId,
+      ).continuationAccess(userId);
+      if (access !== "ok") return false;
+    } catch {
+      // 通信の失敗では止めない（WS の接続と同じ）。
+    }
+    // 問い合わせの間に抜けた・閉じた場合は受け入れない。
+    return !isRoomClosed(this.sql) && isMember(this.sql, userId);
+  }
+
   /**
    * フリーボードに画面を置く（ADR 0046）。在籍者だけが置ける。中身の形式と大きさもここで確かめる。
    * 在籍していなければ null（呼ぶ側は存在しないルームと同じ 404 にする）。
@@ -1642,7 +1663,7 @@ export class RoomDO extends DurableObject {
     contentType: string,
     body: ArrayBuffer,
   ): Promise<BoardImageUploadResponse | null> {
-    if (!isMember(this.sql, userId)) return null;
+    if (!(await this.mayUseBoardImages(userId))) return null;
     const read = readBoardImageBody(
       draft.kind,
       contentType,
@@ -1659,10 +1680,11 @@ export class RoomDO extends DurableObject {
     userId: string,
     imageId: string,
   ): Promise<{ type: string; bytes: ArrayBuffer } | null> {
-    if (!isMember(this.sql, userId)) return null;
+    if (!(await this.mayUseBoardImages(userId))) return null;
     return readBoardImage(this.sql, imageId);
   }
 
+  /** モックアップの画面の縮小画像。閲覧者でなければ null、画像が無ければ undefined。 */
   async getOutcomeGraphMockupImage(
     userId: string,
     cardId: string,

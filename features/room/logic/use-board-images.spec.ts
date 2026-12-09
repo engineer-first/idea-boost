@@ -175,4 +175,15 @@ describe("useBoardImages", () => {
       imageId: one.id,
     });
   });
+
+  it("消す画面を渡せば、選んでいる画面ではなくその画面だけを消す", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.select(one.id, false));
+    act(() => hook.result.current.removeSelected([two.id]));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenLastCalledWith({
+      type: "image:delete",
+      imageId: two.id,
+    });
+  });
 });

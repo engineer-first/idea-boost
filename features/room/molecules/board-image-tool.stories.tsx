@@ -45,3 +45,9 @@ export const FormatNotice: Story = {
   name: "形式で置けない",
   args: { notice: "format", side: "top" },
 };
+
+// 置けなかった失敗は、危険の色で知らせる。
+export const FailedNotice: Story = {
+  name: "置けなかった",
+  args: { notice: "failed" },
+};

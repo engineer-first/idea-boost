@@ -69,3 +69,38 @@ it("ほかのサイトからの送信はWorkerへ送らず403", async () => {
   expect((await POST(request, context)).status).toBe(403);
   expect(mocks.api).not.toHaveBeenCalled();
 });
+
+it("大きな本文は全部を読まずに、上限を超えた所で読むのをやめる", async () => {
+  mocks.user.mockResolvedValue({ sub: "user" });
+  let pulled = 0;
+  const huge = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += 1;
+      if (pulled > 100) controller.close();
+      else controller.enqueue(new Uint8Array(256 * 1024));
+    },
+  });
+  const request = new Request(
+    `https://app.test/api/rooms/room/images?${query}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "image/png", Origin: "https://app.test" },
+      body: huge,
+      duplex: "half",
+    } as RequestInit,
+  );
+  const response = await POST(request, context);
+  expect(await response.json()).toEqual({ ok: false, reason: "too-large" });
+  expect(pulled).toBeLessThan(20);
+  expect(mocks.api).not.toHaveBeenCalled();
+});
+
+it("申告の大きさが上限を超えていれば、本文を読まずに断る", async () => {
+  mocks.user.mockResolvedValue({ sub: "user" });
+  const request = upload(new Uint8Array([1, 2, 3]));
+  request.headers.set("Content-Length", "99999999");
+  const read = vi.spyOn(request, "arrayBuffer");
+  const response = await POST(request, context);
+  expect(await response.json()).toEqual({ ok: false, reason: "too-large" });
+  expect(read).not.toHaveBeenCalled();
+});

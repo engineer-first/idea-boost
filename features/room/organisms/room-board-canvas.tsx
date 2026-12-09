@@ -222,6 +222,14 @@ const GROW_PANEL_HEIGHT = 44 + 3 * 2 + 2 + 6;
 export type BoardImagesSlot = {
   layer: ReactNode;
   tool: (buttonClassName: string, side: "top" | "right") => ReactNode;
+  /**
+   * 選んだ画面の枠（板の座標）と操作の列。付箋の操作の列と同じく画面の座標に出し、拡大しても大きさを変えない。
+   * 選んでいない・引きずっている間は null。
+   */
+  actions: {
+    boxes: readonly { x: number; y: number; width: number; height: number }[];
+    node: ReactNode;
+  } | null;
 };
 
 export type RoomBoardCanvasProps = {
@@ -2234,6 +2242,45 @@ export function RoomBoardCanvas({
                           )
                         }
                       />
+                    </div>
+                  );
+                }}
+              </LiveCameraView>
+            ) : null}
+            {phase.kind === "free" &&
+            !isIdeaValueFeasibilityMapVisible &&
+            !penActive &&
+            boardImages?.actions &&
+            boardImages.actions.boxes.length > 0 ? (
+              // 選んだ画面のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
+                  const actions = boardImages.actions;
+                  if (!actions) return null;
+                  const anchor = selectionActionsAnchor(
+                    actions.boxes,
+                    liveCameraValue,
+                  );
+                  return (
+                    <div
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
+                      data-placement={anchor.placement}
+                      data-testid="board-image-actions-anchor"
+                      style={{
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
+                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                        }}
+                      />
+                      {actions.node}
                     </div>
                   );
                 }}
