@@ -2147,7 +2147,7 @@
       "addMore": "Add notes to the selection",
       "group": "Group",
       "ungroup": "Ungroup",
-      "delete": "Delete",
+      "delete": "Delete notes",
       "groupName": "Group {letter}"
     },
     "noteStyle": {

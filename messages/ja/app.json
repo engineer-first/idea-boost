@@ -1913,7 +1913,7 @@
       "addMore": "付箋を足して選ぶ",
       "group": "グループにする",
       "ungroup": "グループを解く",
-      "delete": "消す",
+      "delete": "付箋を消す",
       "groupName": "グループ {letter}"
     },
     "noteStyle": {

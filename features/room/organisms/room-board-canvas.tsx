@@ -1213,6 +1213,7 @@ export function RoomBoardCanvas({
   // フリーボードで選んだ付箋が全部自分のものなら、選択バーやキーでまとめて消せる。
   const canDeleteSelection =
     phase.kind === "free" &&
+    !isDisconnected &&
     !boardInteractionBlocked &&
     permissions.canDeleteNote &&
     selectedSharedNotes.length > 0 &&
@@ -1740,6 +1741,7 @@ export function RoomBoardCanvas({
                 event.ctrlKey ||
                 event.metaKey ||
                 event.altKey ||
+                event.repeat ||
                 event.nativeEvent.isComposing ||
                 (event.target !== event.currentTarget &&
                   (event.target as HTMLElement).dataset.canvasBackground !==

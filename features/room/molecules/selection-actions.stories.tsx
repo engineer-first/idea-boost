@@ -58,12 +58,14 @@ export const WithUngroup: Story = {
   args: { count: 2, group: { onGroup: null, onUngroup: fn() } },
 };
 
-// 自分の付箋だけを選んでいるとき。消すボタンが端に出る。
+// 自分の付箋だけを選んでいるとき。付箋を消すボタンが端に出る。
 export const WithDelete: Story = {
-  name: "消す",
+  name: "付箋を消す",
   args: { count: 2, onDelete: fn() },
   play: async ({ canvasElement, args }) => {
-    const button = within(canvasElement).getByRole("button", { name: "消す" });
+    const button = within(canvasElement).getByRole("button", {
+      name: "付箋を消す",
+    });
     button.click();
     await expect(args.onDelete).toHaveBeenCalled();
   },
@@ -72,7 +74,7 @@ export const WithDelete: Story = {
 // つながっていない間は押せない。
 export const Disabled: Story = {
   name: "押せない",
-  args: { count: 3, disabled: true },
+  args: { count: 3, disabled: true, onDelete: fn() },
 };
 
 // フリーボードで枝を使えるとき、1 枚選ぶと伸ばす・並べ直す・外すが増える。

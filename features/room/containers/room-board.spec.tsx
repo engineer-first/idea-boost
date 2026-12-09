@@ -5993,7 +5993,7 @@ describe("フリーボード", () => {
     expect(
       within(screen.getByRole("toolbar", { name: "選んだ付箋" })).queryByRole(
         "button",
-        { name: "消す" },
+        { name: "付箋を消す" },
       ),
     ).toBeNull();
 
@@ -6002,7 +6002,7 @@ describe("フリーボード", () => {
     fireEvent.click(
       within(screen.getByRole("toolbar", { name: "選んだ付箋" })).getByRole(
         "button",
-        { name: "消す" },
+        { name: "付箋を消す" },
       ),
     );
     expect(deleted()).toEqual([NOTE_ID, second, NOTE_ID, second]);
@@ -6026,6 +6026,19 @@ describe("フリーボード", () => {
     fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
     expect(deleted()).toHaveLength(8);
     press(others);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+
+    // ほかの人の付箋が混ざった 2 枚は、付箋の上で押しても消さない。
+    press(NOTE_ID);
+    press(others, true);
+    fireEvent.keyDown(surfaceOf(NOTE_ID), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+
+    // つながっていない間は、盤面で押しても消さない（切れた時点で選択も解ける）。
+    press(NOTE_ID);
+    press(second, true);
+    act(() => socket.simulateUnexpectedClose());
     fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
     expect(deleted()).toHaveLength(8);
   });
