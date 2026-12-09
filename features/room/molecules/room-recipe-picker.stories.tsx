@@ -6,7 +6,7 @@ import { RoomRecipePicker } from "./room-recipe-picker";
 const meta = {
   title: "Room/RoomRecipePicker",
   component: RoomRecipePicker,
-  args: { name: "recipe" },
+  args: { name: "recipe", customHref: "/home/flow" },
   decorators: [
     (Story, context) => (
       <form style={{ width: context.parameters.pickerWidth ?? 480 }}>

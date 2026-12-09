@@ -22,11 +22,6 @@
 .createHeader h2 span {
   display: inline-block;
 }
-.lead {
-  color: var(--ib-color-muted);
-  font-size: 15px;
-  line-height: 1.8;
-}
 .description {
   color: var(--ib-color-muted);
   font-size: 14px;
@@ -181,11 +176,8 @@
   .createHeader h2 {
     font-size: 26px;
   }
-  /* プリセットを開いて左の列が伸びても、付箋の絵は見出しの横に留める。 */
+  /* 付箋の絵の上端を見出しの文字にそろえる。左の列が伸びても絵は固定せず、ページと一緒に流す。 */
   .sample {
-    position: sticky;
-    top: 16px;
-    align-self: start;
     padding-top: 8px;
   }
   .createMain {

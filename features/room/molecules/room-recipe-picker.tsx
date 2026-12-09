@@ -160,23 +160,23 @@ export function RoomRecipePicker({
                   </label>
                 );
               })}
-            </div>
-            {customHref && (
-              // 選んでいるプリセットをもとに、同じタブで組み立ての画面へ移る。テーマは控えで引き継ぐ。
-              <Link
-                href={`${customHref}?base=${choice}`}
-                className={styles.custom}
-                tabIndex={disabled ? -1 : undefined}
-              >
-                <span className={styles.customText}>
-                  <b className={styles.name}>{t("custom.name")}</b>
-                  <span className={styles.description}>
-                    {t("custom.description")}
+              {customHref && (
+                // プリセットと同じ並びの最後のカードにする。選んでいるプリセットをもとに、同じタブで組み立ての画面へ移る。テーマは控えで引き継ぐ。
+                <Link
+                  href={`${customHref}?base=${choice}`}
+                  className={styles.custom}
+                  tabIndex={disabled ? -1 : undefined}
+                >
+                  <span className={styles.customText}>
+                    <b className={styles.name}>{t("custom.name")}</b>
+                    <span className={styles.description}>
+                      {t("custom.description")}
+                    </span>
                   </span>
-                </span>
-                <ArrowRight aria-hidden className={styles.customArrow} />
-              </Link>
-            )}
+                  <ArrowRight aria-hidden className={styles.customArrow} />
+                </Link>
+              )}
+            </div>
             {savedFlows}
             <p className={styles.later}>{t("later")}</p>
           </>
