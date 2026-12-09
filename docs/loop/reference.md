@@ -50,9 +50,9 @@
 | 修理 mend     | `ib mend` 毎時 :05・Sonnet                                | develop への push の CI か Browser の最新が失敗                                                                     | 直す PR をマージ（直せなければ原因 PR を revert）            | [mend.md](prompts/mend.md)                                    |
 | 改善 build    | `ib build` 30分ごと・Opus                                 | 止まっている PR がある。または、未着手の bead があり、ループの open PR が2本未満。どちらも develop が緑             | 止まっている PR 1本を流すか、bead 1件を直す PR をマージ      | [build.md](prompts/build.md)                                  |
 | 磨き polish   | **止めている**（2026-12-05 から `ib polish` は disabled） | 再開はオーナーの指示で。再開したら、前回の polish から2時間以上、ループの open PR が2本未満、develop が緑           | 画面を歩き、R0/R1 の欠陥1〜3件を1本の PR でマージ。提案      | [polish.md](prompts/polish.md)                                |
-| 巡回 patrol   | `ib patrol` 毎日 13:20・18:20（列車の後）・Sonnet         | 前回の巡回から画面・境界のコードが変わり、閉じていない `ux` の bead が8件未満                                       | 所見の `ux` bead と提案の `loop:proposal` Issue              | [patrol.md](prompts/patrol.md)                                |
+| 巡回 patrol   | `ib patrol` 毎日 8:20・13:20・18:20（列車の後）・Sonnet   | 前回の巡回から画面・境界のコードが変わり、閉じていない `ux` の bead が8件未満                                       | 所見の `ux` bead と提案の `loop:proposal` Issue              | [patrol.md](prompts/patrol.md)                                |
 | 再計画 replan | `ib replan` 6時間ごと・Sonnet                             | 未着手の bead が3件未満、`blocked` の bead が3件以上、取り込む人の Issue か出して6時間たった `loop:proposal` がある | 人の Issue と選んだ提案の bead・分割・claim の解除           | [replan.md](prompts/replan.md)                                |
-| 列車 release  | `ib release` 毎日 12:40・17:40・Sonnet                    | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない                   | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md)                              |
+| 列車 release  | `ib release` 毎日 7:40・12:40・17:40・Sonnet              | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない                   | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md)                              |
 | 後片付け tidy | `ib tidy` 毎時 :45・Sonnet                                | precheck 自体が仕事（agent は起こさない）                                                                           | 終わった run の worktree を安全確認つきで消す                | [prune-worktrees.mjs](../../scripts/loop/prune-worktrees.mjs) |
 
 2026-12-05 に、ループの消費を減らすため polish を止め、patrol を3時間ごとから1日2回にし、build 以外のモデルを Sonnet にした（Orca の automation の設定は ideaboost bot が持つ）。ここ7日で idea-boost のループが Claude の消費の約34%を使い、12-04 に週の上限に当たってループが21時間止まった。1周あたりの消費は patrol・polish が build の約2倍で、polish が7日で出した33本の細かな直しは流入にも利用にも結びついていなかった。オーナーの方針「ループが自分で決める UX 改善は減らす」にも合わせる。
@@ -72,7 +72,7 @@ precheck は、起こすか起こさないかを `run: <理由>` か `skip: <理
             │ 別contextレビュー → auto-merge 予約（必須チェックの成功で squash マージ）
             ▼
          develop ──(赤なら mend が最優先)
-            │ 12:40 / 17:40 の列車（release:operator）
+            │ 7:40 / 12:40 / 17:40 の列車（release:operator）
             ▼
      本番 ideaboost.dev ── GitHub Release に記録
             │
@@ -193,7 +193,7 @@ replan が bead に取り込む材料。上ほど優先する。[今の注力](#
 
 ## 列車の決まり
 
-- 毎日 12:40 と 17:40（JST）。これまで人の公開が昼に集まっていたのに合わせ、夕方にその日の分を出す。授業中の公開でルームの接続が切れる影響を避ける。2026-12-09 に、夜の便が 20:40 では遅いというオーナーの判断で 17:40 へ早め、patrol も 21:20 から 18:20 へ移した。
+- 毎日 7:40・12:40・17:40（JST）。これまで人の公開が昼に集まっていたのに合わせ、夕方にその日の分を出す。授業中の公開でルームの接続が切れる影響を避ける。2026-12-09 に、夜の便が 20:40 では遅いというオーナーの判断で 17:40 へ早め、patrol も 21:20 から 18:20 へ移した。同じ日の夜、オーナーの判断で今だけ朝 7:40 の便を足し、patrol にも 8:20 を足した。定期便以外の臨時の公開はこれまでどおり。
 - 入口は [リリース運用](../operations/release.md) の `release:operator`。説明（plan）は release skill の「内容の確認と編集」の基準で書き、`release --confirm` で公開する。オーナーが 2026-11-25 にループからの公開を常時の公開意思として認めた（[ADR 0031](../adr/0031-loop-development.md)）。
 - 公開の成功は、新しい GitHub Release と本番 health の成功で確かめる。dispatch の受付だけで成功としない。
 - 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。
