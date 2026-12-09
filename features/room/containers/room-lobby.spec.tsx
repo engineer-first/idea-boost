@@ -1068,6 +1068,23 @@ describe("並べ替えと、ほかの入口から当てた流れ（ADR 0045）",
     ).toEqual(["3-1", "3-2", "3-4", "3-3", "3-5"]);
   });
 
+  it("並べ替えの返事を待つ間にアイデアから始めると、返事を待つ間もアイデアの既定の並びを見せる", async () => {
+    open();
+    screen
+      .getByTestId("lobby-flow-guide")
+      .querySelector<HTMLElement>('li[data-flow-step="3-4"]')
+      ?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    expect(
+      Array.from(
+        screen
+          .getByTestId("lobby-flow-guide")
+          .querySelectorAll<HTMLElement>("li[data-flow-step]"),
+      ).map((item) => item.dataset.flowStep),
+    ).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
+  });
+
   it("並べ替えの返事を待つ間に AI の流れを当てたら、当てた流れを見せる", async () => {
     open({
       recipeConsult: {
