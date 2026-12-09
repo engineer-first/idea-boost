@@ -15,6 +15,7 @@ import {
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
+  applyContinuationServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
@@ -1049,5 +1050,39 @@ describe("applyBoardBranchServerMessage", () => {
         noteId: childId,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("applyContinuationServerMessage", () => {
+  const continuation = {
+    originRoomId: "44444444-4444-4444-8444-444444444444",
+    cards: [{ phase: 3 as const, content: "決めたアイデア", x: 152, y: 300 }],
+  };
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の引き継いだ札に置き換え、欠落は続きのルームではないとする", () => {
+    expect(
+      applyContinuationServerMessage(null, { ...snapshot, continuation }),
+    ).toEqual(continuation);
+    expect(applyContinuationServerMessage(continuation, snapshot)).toBeNull();
+  });
+  it("ほかのメッセージでは変えない", () => {
+    expect(
+      applyContinuationServerMessage(continuation, {
+        type: "member_left",
+        userId: "55555555-5555-4555-8555-555555555555",
+      }),
+    ).toBe(continuation);
   });
 });

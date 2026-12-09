@@ -66,6 +66,7 @@ import {
   handleAdminOverview,
   handleDataDeletions,
 } from "./admin-api";
+import { handleContinueOnCanvas } from "./canvas-continuation-api";
 import {
   deleteExpiredCompletedRoomDeletionNotices,
   handleCompletedRooms,
@@ -523,7 +524,8 @@ async function handleLookupRoom(
       410,
     );
   }
-  if ((await stub.isEntryLocked()) && !(await stub.isMember(session.sub)))
+  // 締め切ったルームと、元の成果を見返せない人から見た続きのルーム（ADR 0044）は同じ扱い。
+  if ((await stub.canAcceptParticipation(session.sub)) === "room-locked")
     return json(
       RoomLookupFailureSchema.parse({
         reason: "entry_locked",
@@ -835,6 +837,17 @@ export function createApiWorker(
             "意見を処理できませんでした。接続を確認して再試行してください。",
           );
         }
+      }
+
+      const continueMatch = pathname.match(
+        /^\/api\/completed-rooms\/([^/]+)\/continue$/,
+      );
+      if (continueMatch) {
+        if (request.method !== "POST") return error(405, "Method Not Allowed");
+        const originRoomId = continueMatch[1] ?? "";
+        if (!isUuid(originRoomId))
+          return error(404, "成果が見つかりませんでした。");
+        return handleContinueOnCanvas(request, env, session, originRoomId);
       }
 
       if (

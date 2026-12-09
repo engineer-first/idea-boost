@@ -41,6 +41,7 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
+import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
@@ -948,6 +949,10 @@ export function RoomBoard({
     enabled: false,
     releasedNoteId: null,
   });
+  const continuationAreas = useMemo(
+    () => continuationFitAreas(roomState.continuation),
+    [roomState.continuation],
+  );
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
@@ -956,6 +961,8 @@ export function RoomBoard({
     onPendingMoveInterrupt: notes.cancelNoteDrag,
     getFitInsets: getBoardFitInsets,
     notes: boardNotes,
+    // 成果から続けたルームは、入った直後に引き継いだ札と戻る道が見えるように合わせる。
+    extraFitAreas: continuationAreas,
     isDecided: roomState.decision !== null,
     privateNotes: boardPrivateNotes,
     currentUserId,
@@ -1427,6 +1434,7 @@ export function RoomBoard({
         noteCreationPending={notes.noteCreationPending}
         noteCreationSupported={notes.noteCreationSupported}
         noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
+        continuation={roomState.continuation}
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}

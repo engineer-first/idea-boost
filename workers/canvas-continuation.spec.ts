@@ -1,0 +1,510 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { CONTINUATION_BACK_LINK_HEIGHT } from "../contracts/canvas-continuation";
+import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
+import { issueCreationId } from "../contracts/room-creation";
+import worker from "./api-worker";
+import { continuationFootprints } from "./room/canvas-continuation";
+import {
+  connectRoomAs,
+  createRoomAs,
+  endTimerForTest,
+  joinRoomAs,
+  runInRoomDO,
+  sessionCookieFor,
+  type TestUser,
+} from "./test-helpers";
+
+// 成果の画面の「キャンバスで続ける」（ADR 0044）。
+const host = {
+  sub: "51111111-1111-4111-8111-111111111111",
+  name: "Host",
+  email: "c-host@test.invalid",
+};
+const guest = {
+  sub: "52222222-2222-4222-8222-222222222222",
+  name: "Guest",
+  email: "c-guest@test.invalid",
+};
+const outsider = {
+  sub: "53333333-3333-4333-8333-333333333333",
+  name: "Other",
+  email: "c-other@test.invalid",
+};
+
+async function request(
+  path: string,
+  user: TestUser,
+  method = "GET",
+  body?: unknown,
+) {
+  return worker.fetch(
+    new Request(`https://api.test/api/${path}`, {
+      method,
+      headers: {
+        Cookie: await sessionCookieFor(user),
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    env,
+  );
+}
+function continueAs(user: TestUser, roomId: string) {
+  return request(`completed-rooms/${roomId}/continue`, user, "POST", {
+    expectedPrincipal: user.sub,
+  });
+}
+async function complete() {
+  const room = await createRoomAs(host);
+  await joinRoomAs(guest, room.inviteCode);
+  await runInRoomDO(room.roomId, async (instance, state) => {
+    await instance.setPhase({ kind: "step", phase: 3, step: 5 }, host.sub);
+    for (const phase of [1, 2, 3])
+      state.storage.sql.exec(
+        "INSERT INTO decisions(phase,note_id,note_content,decided_by,decided_at) VALUES(?,?,?,?,?)",
+        phase,
+        crypto.randomUUID(),
+        `決定${phase}`,
+        host.sub,
+        new Date().toISOString(),
+      );
+    state.storage.sql.exec(
+      "INSERT INTO notes(id,author_id,content,phase,x,y,visibility,created_at,updated_at) VALUES(?,?,?,3,0,0,'shared',?,?)",
+      crypto.randomUUID(),
+      host.sub,
+      "持ち込まない付箋",
+      new Date().toISOString(),
+      new Date().toISOString(),
+    );
+  });
+  await endTimerForTest(room.roomId);
+  const socket = await connectRoomAs(host, room.roomId);
+  await socket.next();
+  socket.ws.send(JSON.stringify({ type: "outcome:publish" }));
+  expect(await socket.next()).toMatchObject({ type: "outcome:published" });
+  socket.close();
+  return room;
+}
+async function readyRoomId(response: Response): Promise<string> {
+  expect(response.status).toBe(200);
+  const result = (await response.json()) as { kind: string; roomId?: string };
+  expect(result).toMatchObject({ kind: "ready", roomId: expect.any(String) });
+  return result.roomId as string;
+}
+
+describe("成果からキャンバスで続ける", () => {
+  it("最初に押した人が続きのルームを作り、後から押した人は同じルームへ入る。板は決めた 3 件の札だけで始まる", async () => {
+    const origin = await complete();
+    const first = await readyRoomId(await continueAs(host, origin.roomId));
+    const second = await readyRoomId(await continueAs(guest, origin.roomId));
+    expect(second).toBe(first);
+    // 同じ人がもう一度押しても同じルーム。
+    expect(await readyRoomId(await continueAs(host, origin.roomId))).toBe(
+      first,
+    );
+
+    const socket = await connectRoomAs(guest, first);
+    const snapshot = (await socket.next()) as Record<string, unknown>;
+    socket.close();
+    expect(snapshot).toMatchObject({
+      type: "snapshot",
+      boardMode: "free",
+      noteStyle: "bubble",
+      phase: { kind: "free" },
+      notes: [],
+      continuation: {
+        originRoomId: origin.roomId,
+        cards: [
+          expect.objectContaining({ phase: 1, content: "決定1" }),
+          expect.objectContaining({ phase: 2, content: "決定2" }),
+          expect.objectContaining({ phase: 3, content: "決定3" }),
+        ],
+      },
+    });
+    // 元の成果は続きのルームを 1 つだけ覚える。
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT room_id FROM outcome_continuation")
+          .toArray(),
+      ).toEqual([{ room_id: first }]);
+    });
+  });
+
+  it("同時に押しても続きのルームは 1 つだけ作る", async () => {
+    const origin = await complete();
+    const responses = await Promise.all([
+      continueAs(host, origin.roomId),
+      continueAs(guest, origin.roomId),
+    ]);
+    const results = (await Promise.all(
+      responses.map((response) => response.json()),
+    )) as { kind: string; roomId?: string; reason?: string }[];
+    const ready = results.filter((result) => result.kind === "ready");
+    expect(ready.length).toBeGreaterThan(0);
+    for (const result of results)
+      if (result.kind !== "ready")
+        expect(result).toMatchObject({
+          kind: "rejected",
+          reason: "continuation_preparing",
+        });
+    const roomId = ready[0]?.roomId;
+    expect(await readyRoomId(await continueAs(host, origin.roomId))).toBe(
+      roomId,
+    );
+    expect(await readyRoomId(await continueAs(guest, origin.roomId))).toBe(
+      roomId,
+    );
+    // 作った続きのルームのうち、この成果から続けたものは 1 つだけ。
+    const { results: created } = await env.DB.prepare(
+      "SELECT room_id FROM room_creation_requests WHERE name LIKE '%の続き'",
+    ).all<{ room_id: string }>();
+    const origins = await Promise.all(
+      created.map((row) =>
+        runInRoomDO(row.room_id, (_instance, state) =>
+          state.storage.sql
+            .exec<{ origin_room_id: string }>(
+              "SELECT origin_room_id FROM room_continuation",
+            )
+            .toArray()
+            .map((r) => r.origin_room_id),
+        ),
+      ),
+    );
+    expect(
+      created.filter((_row, i) => origins[i]?.includes(origin.roomId)),
+    ).toEqual([{ room_id: roomId }]);
+  });
+
+  it("元の成果を見返せない人は、押しても招待コードでも続きのルームに入れない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    expect((await continueAs(outsider, origin.roomId)).status).toBe(404);
+    const code = await runInRoomDO(roomId, (instance) =>
+      instance.canAcceptParticipation(outsider.sub),
+    );
+    expect(code).toBe("room-locked");
+    // 本人以外の要求は受け付けない。
+    expect(
+      (
+        await request(
+          `completed-rooms/${origin.roomId}/continue`,
+          guest,
+          "POST",
+          {
+            expectedPrincipal: host.sub,
+          },
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it("クライアントは作成の要求で続きのルームを作れない", async () => {
+    const origin = await complete();
+    const response = await request("rooms", host, "POST", {
+      requestId: issueCreationId().requestId,
+      expectedPrincipal: host.sub,
+      continueFrom: origin.roomId,
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("続きのルームは、全員が抜けても・24時間たっても閉じず、元の成果の見返し期限で閉じる", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const originExpiresAt = await runInRoomDO(
+      origin.roomId,
+      (_instance, state) =>
+        Number(
+          state.storage.sql.exec("SELECT expires_at FROM completed_room").one()
+            .expires_at,
+        ),
+    );
+    await runInRoomDO(roomId, async (instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT expires_at FROM room_idle_deadline")
+          .one().expires_at,
+      ).toBe(originExpiresAt);
+      await instance.leave(host.sub);
+      expect(instance.isJoinable()).toBe(true);
+      expect(
+        state.storage.sql
+          .exec("SELECT origin_room_id FROM room_continuation")
+          .toArray(),
+      ).toHaveLength(1);
+    });
+    // 抜けた後も、見返せる人は押せば同じルームへ戻れる。
+    expect(await readyRoomId(await continueAs(host, origin.roomId))).toBe(
+      roomId,
+    );
+    await runInRoomDO(roomId, async (instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_idle_deadline SET expires_at=?",
+        Date.now() - 1,
+      );
+      state.storage.sql.exec(
+        "UPDATE room_continuation SET origin_expires_at=?",
+        Date.now() - 1,
+      );
+      await instance.alarm();
+      expect(instance.isJoinable()).toBe(false);
+    });
+  });
+
+  it("別のルームにいる人は、そのルームを抜けて札の置かれた続きのルームに入る", async () => {
+    const origin = await complete();
+    const other = await createRoomAs(host);
+    await joinRoomAs(outsider, other.inviteCode);
+    const response = await continueAs(host, origin.roomId);
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as {
+      kind: string;
+      roomId: string;
+      exitedRoomNames?: string[];
+    };
+    expect(result).toMatchObject({
+      kind: "ready",
+      exitedRoomNames: [expect.any(String)],
+    });
+    expect(
+      await runInRoomDO(other.roomId, (instance) =>
+        instance.isMember(host.sub),
+      ),
+    ).toBe(false);
+    await runInRoomDO(result.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT origin_room_id FROM room_continuation")
+          .toArray(),
+      ).toEqual([{ origin_room_id: origin.roomId }]);
+    });
+    expect(await readyRoomId(await continueAs(guest, origin.roomId))).toBe(
+      result.roomId,
+    );
+  });
+
+  it("運営が元の成果を消したら、続きのルームも閉じる", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(origin.roomId, (instance) =>
+      instance.purgeRoomData("operator"),
+    );
+    await runInRoomDO(roomId, (instance) => {
+      expect(instance.isJoinable()).toBe(false);
+    });
+    expect((await continueAs(host, origin.roomId)).status).toBe(404);
+  });
+
+  it("応答に招待コードを入れず、見返せない人には招待コードの照会でもルーム名を返さない", async () => {
+    const origin = await complete();
+    const response = await continueAs(host, origin.roomId);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ kind: "ready" });
+    expect(body).not.toHaveProperty("inviteCode");
+    const inviteCode = await runInRoomDO(origin.roomId, (_instance, state) =>
+      String(
+        state.storage.sql
+          .exec("SELECT invite_code FROM outcome_continuation")
+          .one().invite_code,
+      ),
+    );
+    const lookup = await request(`rooms/lookup?code=${inviteCode}`, outsider);
+    expect(lookup.status).toBe(410);
+    expect(await lookup.json()).toMatchObject({ reason: "entry_locked" });
+  });
+
+  it("見返せない成果と存在しない成果は、同じ 404 と同じ本文を返す", async () => {
+    const origin = await complete();
+    const forbidden = await continueAs(outsider, origin.roomId);
+    const missing = await continueAs(outsider, crypto.randomUUID());
+    expect(forbidden.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(await forbidden.json()).toEqual(await missing.json());
+  });
+
+  it("結んだ続きのルームが閉じていたら外し、次に押した人が作り直す", async () => {
+    const origin = await complete();
+    const first = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(first, (instance) =>
+      instance.closeContinuation(origin.roomId),
+    );
+    const second = await readyRoomId(await continueAs(guest, origin.roomId));
+    expect(second).not.toBe(first);
+    await runInRoomDO(second, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT origin_room_id FROM room_continuation")
+          .toArray(),
+      ).toEqual([{ origin_room_id: origin.roomId }]);
+    });
+  });
+
+  it("元の成果が消えた後は、続きのルームのメンバーも入れず、決定の写しを残さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    // 閉じる知らせが届かなかった場合を、元の成果の期限切れで再現する。
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE completed_room SET expires_at=?",
+        Date.now() - 1,
+      );
+    });
+    const response = await worker.fetch(
+      new Request(`https://api.test/api/rooms/${roomId}/ws`, {
+        headers: { Cookie: await sessionCookieFor(host), Upgrade: "websocket" },
+      }),
+      env,
+    );
+    expect(response.status).toBe(404);
+    await runInRoomDO(roomId, (instance, state) => {
+      expect(instance.isJoinable()).toBe(false);
+      for (const table of ["room_continuation", "room_continuation_viewers"])
+        expect(
+          state.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+        ).toEqual([]);
+    });
+  });
+  it("見返す権利を外された人は、続きのルームへ接続できない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE completed_room SET viewers_json=? WHERE id=1",
+        JSON.stringify([guest.sub]),
+      );
+    });
+    const response = await worker.fetch(
+      new Request(`https://api.test/api/rooms/${roomId}/ws`, {
+        headers: { Cookie: await sessionCookieFor(host), Upgrade: "websocket" },
+      }),
+      env,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("退会した人は、続きのルームの入れる人の写しから消え、入れなくなる", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, async (instance, state) => {
+      await instance.forgetAccount(guest.sub);
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT 1 FROM room_continuation_viewers WHERE user_id=?",
+            guest.sub,
+          )
+          .toArray(),
+      ).toEqual([]);
+      expect(instance.canAcceptParticipation(guest.sub)).toBe("room-locked");
+    });
+  });
+
+  it("入れる人の写しにいない人がすでに在籍・予約していたら、続きのルームにしない", async () => {
+    const origin = await complete();
+    const seed = {
+      originRoomId: origin.roomId,
+      originExpiresAt: Date.now() + 60_000,
+      name: "の続き",
+      cards: [],
+      viewers: [host.sub],
+    };
+    const member = await createRoomAs(host);
+    await joinRoomAs(outsider, member.inviteCode);
+    await runInRoomDO(member.roomId, async (instance) => {
+      expect(await instance.setupContinuation(seed)).toBe(false);
+      expect(instance.isContinuation()).toBe(false);
+    });
+    const reserved = await createRoomAs(host);
+    await runInRoomDO(reserved.roomId, async (instance) => {
+      expect(
+        instance.reserveParticipation(outsider.sub, crypto.randomUUID(), 1),
+      ).toBe("ok");
+      expect(await instance.setupContinuation(seed)).toBe(false);
+    });
+  });
+
+  it("予約の後に入れる人から外れたら、参加を確定させない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const operationId = crypto.randomUUID();
+    await runInRoomDO(roomId, async (instance, state) => {
+      expect(instance.reserveParticipation(guest.sub, operationId, 1)).toBe(
+        "ok",
+      );
+      state.storage.sql.exec(
+        "DELETE FROM room_continuation_viewers WHERE user_id=?",
+        guest.sub,
+      );
+      expect(
+        await instance.commitParticipation(guest.sub, "Guest", operationId, 1),
+      ).toBe("unavailable");
+    });
+  });
+  it("自分の作成要求が閉じていたら、受付を取り直して作り直す", async () => {
+    const origin = await complete();
+    const first = await readyRoomId(await continueAs(host, origin.roomId));
+    // 結ぶ前に失敗し、作ったルームも閉じた場合を再現する。
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE outcome_continuation SET room_id=NULL, invite_code=NULL",
+      );
+    });
+    await env.DB.prepare(
+      "UPDATE room_creation_control SET status='closed' WHERE room_id=?",
+    )
+      .bind(first)
+      .run();
+    const second = await readyRoomId(await continueAs(host, origin.roomId));
+    expect(second).not.toBe(first);
+  });
+  it(`引き継いだ札は付箋の枚数に数えず、${FREE_BOARD_NOTE_LIMIT} 枚目まで書ける`, async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, (_instance, state) => {
+      for (let i = 0; i < FREE_BOARD_NOTE_LIMIT - 1; i++)
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'埋める','shared','yellow',?,0,3,'now','now')",
+          crypto.randomUUID(),
+          host.sub,
+          4000 + i,
+        );
+    });
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    socket.ws.send(
+      JSON.stringify({
+        type: "note:create",
+        content: "最後の 1 枚",
+        operationId: crypto.randomUUID(),
+      }),
+    );
+    let reply = (await socket.next()) as { type: string };
+    while (reply.type !== "note:inserted" && reply.type !== "error")
+      reply = (await socket.next()) as { type: string };
+    socket.close();
+    expect(reply.type).toBe("note:inserted");
+  });
+
+  it("付箋の置き場所を探すときは、札の上の「成果の画面へ」の帯も避ける", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, (_instance, state) => {
+      const footprints = continuationFootprints(state.storage.sql);
+      const cards = state.storage.sql
+        .exec<{ cards_json: string }>(
+          "SELECT cards_json FROM room_continuation",
+        )
+        .one();
+      const first = (
+        JSON.parse(cards.cards_json) as { x: number; y: number }[]
+      )[0];
+      expect(footprints).toContainEqual({
+        x: first.x,
+        y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
+        height: CONTINUATION_BACK_LINK_HEIGHT,
+      });
+    });
+  });
+});

@@ -24,6 +24,40 @@ describe("useCanvasCamera", () => {
     expect(result.current.worldPointFromClient(640, 360)).toEqual(center);
   });
 
+  it("付箋の無い続きのルームでも、引き継いだ札が入るように合わせる（スマホ縦の幅でも）", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 390, 700);
+    const cards = [
+      { x: 152, y: 300, height: 150 },
+      { x: 152, y: 474, height: 150 },
+      { x: 152, y: 648, height: 150 },
+    ];
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        extraFitAreas: cards,
+      }),
+    );
+    const topLeft = result.current.worldPointFromClient(0, 0) ?? {
+      x: Number.NaN,
+      y: Number.NaN,
+    };
+    const bottomRight = result.current.worldPointFromClient(390, 700) ?? {
+      x: Number.NaN,
+      y: Number.NaN,
+    };
+    expect(topLeft.x).toBeLessThanOrEqual(152);
+    expect(topLeft.y).toBeLessThanOrEqual(300);
+    expect(bottomRight.x).toBeGreaterThanOrEqual(352);
+    expect(bottomRight.y).toBeGreaterThanOrEqual(798);
+    // 全体表示でも札を含める。
+    act(() => result.current.fitToNotes());
+    expect(result.current.worldPointFromClient(0, 0)?.x).toBeLessThanOrEqual(
+      152,
+    );
+  });
+
   it("初期フィットより選択フィットで拡大でき、表示倍率を1%〜400%に制限する", () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);

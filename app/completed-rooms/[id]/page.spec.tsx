@@ -20,6 +20,7 @@ vi.mock("@/lib/session/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("next/navigation", () => ({
   redirect: mocks.redirect,
   notFound: mocks.notFound,
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/features/completed-rooms", async (original) => ({
   ...(await original<typeof import("@/features/completed-rooms")>()),
@@ -29,13 +30,16 @@ vi.mock("@/features/completed-rooms", async (original) => ({
   CompletedRoomDetail: ({
     roomId,
     accountLink,
+    continueEntry,
   }: {
     roomId: string;
     accountLink?: ReactNode;
+    continueEntry?: ReactNode;
   }) => (
     <div>
       詳細コンテナ {roomId}
       {accountLink}
+      {continueEntry}
     </div>
   ),
 }));
@@ -57,6 +61,10 @@ it("ゲスト本人は成果コンテナを描画する", async () => {
     screen.getByRole("button", {
       name: "Googleと連携",
     }),
+  ).toBeVisible();
+  // 見返せる本人は、決めた 3 件を置いたフリーボードで続けられる。
+  expect(
+    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
   ).toBeVisible();
   expect(mocks.redirect).not.toHaveBeenCalled();
 });

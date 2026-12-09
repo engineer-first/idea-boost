@@ -1280,6 +1280,18 @@
     "title": "Build the PRD with AI",
     "lead": "Connect cards to work out the PRD with AI."
   },
+  "canvasContinuation": {
+    "entryTitle": "Continue on the canvas",
+    "entryLead": "Keep working on this outcome together on a canvas that starts with the problem, question, and idea you decided.",
+    "entryAction": "Open the follow-up canvas",
+    "entryPending": "Preparing the canvas…",
+    "entryFailed": "Could not open the canvas. Please try again.",
+    "backToOutcome": "Back to the outcome",
+    "cards": "Decisions carried over from the outcome",
+    "phase1": "Problem",
+    "phase2": "Question",
+    "phase3": "Idea"
+  },
   "outcomeGraph": {
     "title": "AI & PRD",
     "back": "Back to outcome",

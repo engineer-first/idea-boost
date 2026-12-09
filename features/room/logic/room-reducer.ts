@@ -1,3 +1,4 @@
+import type { RoomContinuation } from "@/contracts/canvas-continuation";
 // ルームの「ノート以外」の状態（メンバー一覧・進行状態・タイマー）に対する純粋関数群。
 // ノート (notes) は notes-reducer.ts が担当し、責務を分離する。
 //
@@ -169,6 +170,15 @@ export function applyBoardFeaturesServerMessage(
   if (message.type === "snapshot")
     return message.boardFeatures ?? DEFAULT_BOARD_FEATURES;
   if (message.type === "room:board-features-changed") return message.features;
+  return state;
+}
+
+// 成果から続けたルームの、引き継いだ札と元の成果。snapshot だけが運ぶ（ADR 0044）。
+export function applyContinuationServerMessage(
+  state: RoomContinuation | null,
+  message: ServerMessage,
+): RoomContinuation | null {
+  if (message.type === "snapshot") return message.continuation ?? null;
   return state;
 }
 

@@ -28,6 +28,7 @@ import { BoardBranchSchema } from "./board-branch";
 import { BoardFeaturesSchema } from "./board-features";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
+import { RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
@@ -1123,6 +1124,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     strokes: z.array(BoardStrokeSchema).optional(),
     // フリーボードの枝。欠落は旧サーバーかフリーボード以外。
     branches: z.array(BoardBranchSchema).optional(),
+    // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。欠落は続きのルームではない。
+    continuation: RoomContinuationSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
     shareProtocolVersion: z.literal(1).optional(),
     noteCreateProtocolVersion: z.literal(1).optional(),

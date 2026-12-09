@@ -62,7 +62,15 @@ export async function handleRoomDataDeletion(
         ),
       );
     }
-    await stub.purgeRoomData(session.sub);
+    try {
+      await stub.purgeRoomData(session.sub);
+    } catch {
+      // 成果から続けたルームを閉じられないときは何も消していない。やり直せる（ADR 0044）。
+      return respond(
+        { error: "ルームのデータを消せませんでした。もう一度お試しください。" },
+        503,
+      );
+    }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM completed_room_viewers WHERE room_id=?").bind(
         roomId,

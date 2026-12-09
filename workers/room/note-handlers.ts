@@ -1,5 +1,6 @@
 // note:* メッセージのハンドラ。各ハンドラは
 // 「認可（author / 可視性）→ 保存 → 配信 → 必要なら自動再編成」の順で閉じる。
+
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
@@ -25,6 +26,7 @@ import {
 } from "../../contracts/sharing";
 import { listBoardStrokeBounds } from "./board-strokes";
 import type { SocketAttachment } from "./broadcast";
+import { continuationFootprints } from "./canvas-continuation";
 import { getDecision } from "./decisions";
 import {
   hasReachedNoteDragStartRateLimit,
@@ -123,6 +125,14 @@ function isFrozenSharedNoteAtPersonalStep(
 }
 
 // フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
+/** 置き場所を探すときは、成果から続けたルームの札と戻る道も避ける（枚数には数えない）。 */
+function withContinuation(
+  sql: SqlStorage,
+  footprints: { x: number; y: number; height: number }[],
+): { x: number; y: number; height: number }[] {
+  return footprints.concat(continuationFootprints(sql));
+}
+
 export function listFreeBoardFootprints(
   sql: SqlStorage,
   phase: number,
@@ -202,15 +212,19 @@ export const noteHandlers: MessageHandlers<
     // 書いた人の見えている所が届けば、その中の空いた所へ散らして置く。
     const position = free
       ? message.placementArea
-        ? placeFreeBoardNoteInArea(footprints, message.placementArea, {
-            random: Math.random,
-            strokes: listBoardStrokeBounds(ctx.sql),
-            height: getNoteHeight(
-              message.content ?? "",
-              NOTE_DEFAULT_FONT_SIZE,
-            ),
-          })
-        : placeFreeBoardNote(footprints)
+        ? placeFreeBoardNoteInArea(
+            withContinuation(ctx.sql, footprints),
+            message.placementArea,
+            {
+              random: Math.random,
+              strokes: listBoardStrokeBounds(ctx.sql),
+              height: getNoteHeight(
+                message.content ?? "",
+                NOTE_DEFAULT_FONT_SIZE,
+              ),
+            },
+          )
+        : placeFreeBoardNote(withContinuation(ctx.sql, footprints))
       : {
           x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
           y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
@@ -266,7 +280,10 @@ export const noteHandlers: MessageHandlers<
       return;
     }
     const now = new Date().toISOString();
-    const position = placeFreeBoardNoteNear(source, footprints);
+    const position = placeFreeBoardNoteNear(
+      source,
+      withContinuation(ctx.sql, footprints),
+    );
     const note: NoteRow = {
       id: crypto.randomUUID(),
       author_id: ctx.userId,

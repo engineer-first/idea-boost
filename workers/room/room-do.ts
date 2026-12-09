@@ -1,4 +1,5 @@
 import type { AppLocale } from "../../contracts/app-locale";
+import { CONTINUATION_NAME_SUFFIX } from "../../contracts/canvas-continuation";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
 import type {
   FollowThroughResponse,
@@ -26,6 +27,7 @@ import {
   type CreationInspection,
   creationIssuedAt,
   ROOM_CREATION_FUTURE_MS,
+  ROOM_CREATION_NAME_MAX,
   ROOM_CREATION_WINDOW_MS,
 } from "../../contracts/room-creation";
 import {
@@ -86,6 +88,7 @@ import type {
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
 import {
+  isLobby,
   isVotingStep,
   notePhaseOf,
   type RoomPhase,
@@ -130,6 +133,19 @@ import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
+import {
+  attachContinuation,
+  type ContinuationClaim,
+  type ContinuationSeed,
+  claimContinuation,
+  continuationExpiresAt,
+  continuationRoomOf,
+  isContinuationRoom,
+  mayEnterContinuation,
+  readContinuation,
+  takeOverContinuation,
+  writeContinuation,
+} from "./canvas-continuation";
 import {
   CompletedRoomStorage,
   fixCompletion,
@@ -198,6 +214,7 @@ import {
 import {
   isAdditionalWriting,
   ProgressHistoryStorage,
+  recordProgressTransition,
 } from "./progress-history";
 import {
   generateRecipeConsult,
@@ -737,6 +754,8 @@ export class RoomDO extends DurableObject {
   ): "ok" | "room-full" | "room-closed" | "room-locked" {
     if (!this.isJoinable()) return "room-closed";
     if (isMember(this.sql, userId)) return "ok";
+    // 続きのルームは、元の成果を見返せる人だけが入れる（招待コードでも同じ、ADR 0044）。
+    if (!mayEnterContinuation(this.sql, userId)) return "room-locked";
     // 締め切り後は、在籍していない人（退出した人を含む）を新しく入れない。
     if (isEntryLocked(this.sql)) return "room-locked";
     const assigned = this.sql
@@ -915,7 +934,9 @@ export class RoomDO extends DurableObject {
       Number(reservation.expires_at) <= Date.now() ||
       !this.isJoinable() ||
       // 予約の後に締め切られたら、まだ在籍していない人は確定させない。
-      (isEntryLocked(this.sql) && !isMember(this.sql, userId))
+      (isEntryLocked(this.sql) && !isMember(this.sql, userId)) ||
+      // 予約の後に元の成果を見返せなくなった人も確定させない（ADR 0044）。
+      (!mayEnterContinuation(this.sql, userId) && !isMember(this.sql, userId))
     )
       return "unavailable";
     const result = this.ctx.storage.transactionSync(() => {
@@ -1042,6 +1063,15 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
+      // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
+      this.sql.exec(
+        "DELETE FROM room_continuation_viewers WHERE user_id=?",
+        userId,
+      );
+      this.sql.exec(
+        "UPDATE outcome_continuation SET creator_id='' WHERE creator_id=?",
+        userId,
+      );
     });
     await this.flushLeave();
   }
@@ -1158,7 +1188,12 @@ export class RoomDO extends DurableObject {
     }
     // 本人の接続は先に退出として閉じる。このメソッドはawaitを挟まないため、
     // 最後の在籍削除から閉鎖まで別の参加要求は入り込まない。
-    if (!isRoomClosed(this.sql) && listMembers(this.sql).length === 0)
+    // 続きのルームは全員が抜けても閉じず、元の成果の見返し期限まで板を残す（ADR 0044）。
+    if (
+      !isRoomClosed(this.sql) &&
+      listMembers(this.sql).length === 0 &&
+      !isContinuationRoom(this.sql)
+    )
       this.closeRoom();
   }
 
@@ -1166,6 +1201,15 @@ export class RoomDO extends DurableObject {
   // 完了ルームは期限切れと同じ経路で消す（削除の記録は cause=requested）。冪等。
   async purgeRoomData(requestedBy: string): Promise<void> {
     const now = Date.now();
+    // 成果から続けたルームを先に閉じる（ADR 0044）。閉じられなければ何も消さずに失敗を返し、
+    // 運営がやり直せるようにする（消した後だと、続きのルームの ID が残らない）。
+    const continuation = continuationRoomOf(this.sql);
+    const originRoomId = readCompletion(this.sql)?.room_id;
+    if (continuation && originRoomId)
+      await namedDurableObject(
+        this.env.ROOM_DO,
+        continuation,
+      ).closeContinuation(originRoomId);
     this.ctx.storage.transactionSync(() => {
       markDeletionRequested(this.sql, now, requestedBy);
       this.sql.exec(
@@ -1181,6 +1225,12 @@ export class RoomDO extends DurableObject {
     await this.ctx.storage.sync();
     await this.flushSharedOutcome();
     await syncRoomAlarm(this.ctx.storage, this.sql);
+    // 閉じている間に別の人が作り直して結んだルームも閉じる（入るときの確認でも閉じる）。
+    const recreated = continuationRoomOf(this.sql);
+    if (recreated && recreated !== continuation && originRoomId)
+      await namedDurableObject(this.env.ROOM_DO, recreated)
+        .closeContinuation(originRoomId)
+        .catch(() => undefined);
   }
 
   /**
@@ -1266,6 +1316,9 @@ export class RoomDO extends DurableObject {
         "board_strokes",
         "board_branches",
         "deleted_notes",
+        // 成果から続けたルームの、引き継いだ決定の写しと入れる人（ADR 0044）。
+        "room_continuation",
+        "room_continuation_viewers",
       ]) {
         const exists = this.sql
           .exec(
@@ -1310,6 +1363,15 @@ export class RoomDO extends DurableObject {
   private syncIdleDeadline(exclude?: WebSocket): void {
     if (isRoomClosed(this.sql)) {
       this.sql.exec("DELETE FROM room_idle_deadline");
+      return;
+    }
+    // 続きのルームは使っていない間も閉じず、元の成果の見返し期限で閉じる（ADR 0044）。
+    const continuationDeadline = continuationExpiresAt(this.sql);
+    if (continuationDeadline !== null) {
+      this.sql.exec(
+        "INSERT INTO room_idle_deadline(id,expires_at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET expires_at=excluded.expires_at",
+        continuationDeadline,
+      );
       return;
     }
     const connected = this.roomSockets().some((socket) => {
@@ -1370,6 +1432,128 @@ export class RoomDO extends DurableObject {
 
   async getCompletedRoom(userId: string): Promise<CompletedRoom | null> {
     return this.completed.get(userId);
+  }
+
+  // ------------------------------------------------------------
+  // キャンバスで続ける（ADR 0044）
+  // ------------------------------------------------------------
+
+  /** 元の成果の側。見返せる人の押下を受け付け、続きのルームを 1 つだけ作る順番を決める。 */
+  async claimContinuation(userId: string): Promise<ContinuationClaim> {
+    const result = this.ctx.storage.transactionSync(() =>
+      claimContinuation(this.sql, userId, this.continuationSeed(userId)),
+    );
+    await this.ctx.storage.sync();
+    return result;
+  }
+
+  async takeOverContinuation(
+    userId: string,
+    staleRequestId: string,
+  ): Promise<string | null> {
+    if (!this.continuationSeed(userId)) return null;
+    const result = this.ctx.storage.transactionSync(() =>
+      takeOverContinuation(this.sql, userId, staleRequestId),
+    );
+    await this.ctx.storage.sync();
+    return result;
+  }
+
+  async attachContinuation(
+    requestId: string,
+    roomId: string,
+    inviteCode: string,
+  ): Promise<{ roomId: string; inviteCode: string } | null> {
+    if (!readCompletion(this.sql)) return null;
+    const result = this.ctx.storage.transactionSync(() =>
+      attachContinuation(this.sql, requestId, roomId, inviteCode),
+    );
+    await this.ctx.storage.sync();
+    return result;
+  }
+
+  // 決めた課題・問い・アイデアと、見返せる人・期限。見返せない人には null。
+  private continuationSeed(userId: string): ContinuationSeed | null {
+    const viewer = this.completed.viewer(userId);
+    const viewers = this.completed.liveViewers();
+    if (!viewer || !viewers) return null;
+    const name = getRoomName(this.sql)?.trim() || "キャンバス";
+    return {
+      originRoomId: viewer.roomId,
+      originExpiresAt: viewer.expiresAt,
+      name: `${name.slice(0, ROOM_CREATION_NAME_MAX - CONTINUATION_NAME_SUFFIX.length)}${CONTINUATION_NAME_SUFFIX}`,
+      cards: viewer.decisions
+        .filter(
+          (decision): decision is typeof decision & { phase: 1 | 2 | 3 } =>
+            decision.phase === 1 ||
+            decision.phase === 2 ||
+            decision.phase === 3,
+        )
+        .map((decision) => ({
+          phase: decision.phase,
+          content: decision.content,
+        })),
+      viewers: viewers.userIds,
+    };
+  }
+
+  /**
+   * 続きのルームの側。作ったばかりのルームを、決めた 3 件の札だけを置いたフリーボードにする。
+   * 開始待ちを飛ばしてフリーボードから始める。何度呼んでも同じ結果になる。
+   */
+  async setupContinuation(seed: ContinuationSeed): Promise<boolean> {
+    if (!this.isJoinable()) return false;
+    const written = this.ctx.storage.transactionSync(() => {
+      if (!writeContinuation(this.sql, seed)) return false;
+      this.sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+      // フリーボードで書くのは吹き出し。
+      this.sql.exec(
+        "INSERT INTO note_style(id, style) VALUES(1, 'bubble') ON CONFLICT(id) DO UPDATE SET style = excluded.style",
+      );
+      const phase = getPhase(this.sql);
+      if (isLobby(phase)) {
+        const free: RoomPhase = { kind: "free" };
+        recordProgressTransition(this.sql, phase, free, "next");
+        savePhase(this.sql, free);
+      }
+      return true;
+    });
+    if (written) {
+      this.syncIdleDeadline();
+      await this.ctx.storage.sync();
+      await syncRoomAlarm(this.ctx.storage, this.sql);
+      this.refreshSnapshots();
+    }
+    return isContinuationRoom(this.sql);
+  }
+
+  /** 元の成果を消したときに、続きのルームも閉じる。 */
+  async closeContinuation(originRoomId: string): Promise<void> {
+    if (readContinuation(this.sql)?.originRoomId !== originRoomId) return;
+    if (!isRoomClosed(this.sql)) this.closeRoom();
+    await this.ctx.storage.sync();
+    await syncRoomAlarm(this.ctx.storage, this.sql);
+  }
+
+  /** 元の成果の側。続きのルームへ入るときに、成果が残っていて本人が見返せるかを答える。 */
+  async continuationAccess(
+    userId: string,
+  ): Promise<"ok" | "gone" | "forbidden"> {
+    if (!this.completed.liveViewers()) return "gone";
+    return this.completed.viewer(userId) ? "ok" : "forbidden";
+  }
+
+  /** 元の成果の側。閉じてしまった続きのルームを外し、次に押した人が作り直せるようにする。 */
+  async detachContinuation(roomId: string): Promise<void> {
+    this.sql.exec("DELETE FROM outcome_continuation WHERE room_id=?", roomId);
+    await this.ctx.storage.sync();
+  }
+
+  /** 続きのルームか（招待コードの期限を当てない判断に使う）。 */
+  isContinuation(): boolean {
+    return isContinuationRoom(this.sql);
   }
 
   async getOutcomeReflection(
@@ -1595,6 +1779,33 @@ export class RoomDO extends DurableObject {
     const userId = request.headers.get(USER_ID_HEADER);
     if (!userId || !isMember(this.sql, userId)) {
       return new Response("forbidden", { status: 403 });
+    }
+    // 成果から続けたルームは、入るたびに元の成果が残っていて本人が見返せるかを確かめる。
+    // 元の成果が消えていたら、閉じる知らせが届いていなくても、ここで閉じる（ADR 0044）。
+    const originRoomId = readContinuation(this.sql)?.originRoomId;
+    if (originRoomId) {
+      let access: "ok" | "gone" | "forbidden" = "ok";
+      try {
+        access = await namedDurableObject(
+          this.env.ROOM_DO,
+          originRoomId,
+        ).continuationAccess(userId);
+      } catch {
+        // 通信の失敗では閉じない。押したときの確認と期限で守る。
+      }
+      if (access === "gone") {
+        if (!isRoomClosed(this.sql)) this.closeRoom();
+        await this.ctx.storage.sync();
+        await syncRoomAlarm(this.ctx.storage, this.sql);
+        return new Response("not found", { status: 404 });
+      }
+      if (access === "forbidden")
+        return new Response("forbidden", { status: 403 });
+      // 問い合わせの間に抜けた・閉じた場合は受け入れない。
+      if (isRoomClosed(this.sql))
+        return new Response("not found", { status: 404 });
+      if (!isMember(this.sql, userId))
+        return new Response("forbidden", { status: 403 });
     }
 
     // awaitを含む引継ぎの間に期限をまたいだ接続も受理しない。
@@ -2401,6 +2612,7 @@ export class RoomDO extends DurableObject {
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
+      continuation: readContinuation(this.sql) ?? undefined,
       recipeConsult: this.recipeConsult.state(),
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,

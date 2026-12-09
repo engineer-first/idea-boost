@@ -24,6 +24,7 @@ import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { BoardBranch } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
+import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -365,6 +366,8 @@ export type RoomBoardViewProps = {
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
+  // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
+  continuation?: RoomContinuation | null;
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
@@ -546,6 +549,7 @@ export function RoomBoardView({
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
+  continuation,
   strokes,
   onAddStroke,
   onDeleteStroke,
@@ -3165,6 +3169,7 @@ export function RoomBoardView({
                 hmwReference={hmwReference}
                 inviteCode={inviteCode}
                 inviteUrl={inviteUrl}
+                inviteAvailable={!continuation}
                 phase={phase}
                 phaseRevision={phaseRevision}
                 rollbackTarget={rollbackTarget}
@@ -3280,6 +3285,7 @@ export function RoomBoardView({
                 noteCreationPending={noteCreationPending}
                 noteCreationReceipt={noteCreationReceipt}
                 currentUserId={currentUserId}
+                continuation={continuation}
                 strokes={strokes}
                 onAddStroke={onAddStroke}
                 onDeleteStroke={onDeleteStroke}

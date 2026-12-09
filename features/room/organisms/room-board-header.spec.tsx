@@ -833,6 +833,16 @@ describe("RoomBoardHeader", () => {
       ).toHaveTextContent("AB12CD");
     });
 
+    it("成果から続けたルームでは招待を出さない（入れるのは元の成果を見返せる人だけ）", () => {
+      setup({ inviteAvailable: false });
+      openRoomMenu();
+      expect(
+        screen.queryByRole("button", { name: "招待" }),
+      ).not.toBeInTheDocument();
+      // 同じメニューを開けていることの対照として、ほかの項目は出ている。
+      expect(screen.getByText("タイマー通知音")).toBeInTheDocument();
+    });
+
     it("招待の中で、誰でも入室を締め切り・解除でき、今の状態を説明する", () => {
       const setLocked = vi.fn();
       const entryLock = {
