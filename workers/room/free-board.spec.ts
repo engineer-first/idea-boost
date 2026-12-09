@@ -908,4 +908,21 @@ describe("フリーボードのグループ", () => {
       group: { id: groupId, noteIds: [n1, n2] },
     });
   });
+
+  it("見えない付箋・ない付箋ではグループにできず、ないグループは解けない", async () => {
+    const { a, b } = await startFree();
+    const [mine] = await writeNotes(a, b, ["一"]);
+    for (const noteIds of [
+      [mine as string, crypto.randomUUID()],
+      [crypto.randomUUID(), crypto.randomUUID()],
+    ]) {
+      send(a, {
+        type: "group:create",
+        group: group(crypto.randomUUID(), "だめ", noteIds),
+      });
+      expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    }
+    send(a, { type: "group:delete", groupId: crypto.randomUUID() });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
 });
