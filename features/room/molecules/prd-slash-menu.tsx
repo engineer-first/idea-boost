@@ -14,6 +14,7 @@ import {
   MessageCircleQuestion,
   Minus,
   Quote,
+  Table,
   Target,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -34,6 +35,7 @@ const ICONS: Record<PrdSlashItemId, LucideIcon> = {
   quote: Quote,
   code: Code,
   divider: Minus,
+  table: Table,
   issue: Target,
   question: MessageCircleQuestion,
   idea: Lightbulb,

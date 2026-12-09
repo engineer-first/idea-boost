@@ -165,6 +165,49 @@ const theme = EditorView.theme({
     pointerEvents: "none",
   },
   ".cm-prd-placeholder::before": { content: "attr(data-placeholder)" },
+  // 表：区切りの | は隠し、セルを罫線で囲む。列の幅は入力欄が行ごとに付ける。
+  ".cm-line.cm-prd-table": { display: "flex", alignItems: "stretch" },
+  ".cm-line.cm-prd-table-head": { fontWeight: "600" },
+  ".cm-line.cm-prd-table-head .cm-prd-cell": {
+    backgroundColor: "var(--muted)",
+    borderTopWidth: "1px",
+  },
+  ".cm-line.cm-prd-table-rule": { height: "0", overflow: "hidden" },
+  ".cm-prd-cell": {
+    flex: "0 0 auto",
+    boxSizing: "border-box",
+    minWidth: "0",
+    // セルの文の前後には Markdown の空白が 1 つずつあるので、左右の余白はその分だけ狭くする。
+    padding: "0.125rem 0.375rem 0.125rem 0.25rem",
+    borderColor: "var(--border)",
+    borderStyle: "solid",
+    borderWidth: "0 1px 1px 0",
+    overflowWrap: "anywhere",
+  },
+  ".cm-prd-cell:first-of-type": { borderLeftWidth: "1px" },
+  ".cm-prd-table-add": {
+    color: "var(--muted-foreground)",
+    borderRadius: "0.25rem",
+    lineHeight: "1",
+    cursor: "pointer",
+  },
+  ".cm-prd-table-add:hover, .cm-prd-table-add:focus-visible": {
+    color: "var(--foreground)",
+    backgroundColor: "var(--muted)",
+  },
+  ".cm-prd-table-add-column": {
+    flex: "0 0 auto",
+    alignSelf: "center",
+    width: "1.5rem",
+    height: "1.5rem",
+    marginLeft: "0.25rem",
+  },
+  ".cm-prd-table-add-row": {
+    display: "block",
+    width: "1.5rem",
+    height: "1.5rem",
+    marginBottom: "0.25rem",
+  },
 });
 
 // 自分が打った・貼った分だけを上限で止める。届いた文字（サーバーが上限で切る）は止めない。
@@ -260,13 +303,17 @@ export function PrdSectionEditor({
       const close = closePrdSlash.of(null);
       if (isPrdSlashFormatId(item.id)) {
         const line = view.state.doc.lineAt(range.from);
+        const doc = view.state.doc;
         const previousLine =
-          line.number > 1 ? view.state.doc.line(line.number - 1).text : "";
+          line.number > 1 ? doc.line(line.number - 1).text : "";
+        const nextLine =
+          line.number < doc.lines ? doc.line(line.number + 1).text : null;
         const result = applyPrdSlashFormat(
           line.text,
           { from: range.from - line.from, to: range.to - line.from },
           item.id,
           previousLine,
+          nextLine,
         );
         view.dispatch({
           changes: result.changes.map((change) => ({
@@ -316,7 +363,12 @@ export function PrdSectionEditor({
   };
 
   const texts = useMemo(
-    () => ({ placeholder: t("placeholder"), done: t("done") }),
+    () => ({
+      placeholder: t("placeholder"),
+      done: t("done"),
+      addRow: t("addRow"),
+      addColumn: t("addColumn"),
+    }),
     [t],
   );
 
@@ -333,6 +385,8 @@ export function PrdSectionEditor({
             undoManager,
             ...texts,
             onSlashKey: (key) => keyHandler.current(key),
+            onTableExtend: (direction) =>
+              void captureAnalyticsEvent("prd_table_extended", { direction }),
           }),
           yCollab(text, awareness, { undoManager }),
           keymap.of(yUndoManagerKeymap),

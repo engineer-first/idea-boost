@@ -120,3 +120,20 @@ export const Empty: Story = {
     },
   },
 };
+/** 表。文書には Markdown の表（| 区切り）のまま入る。Tab でセルを移り、辺の「+」で行と列を足す。 */
+export const Table: Story = {
+  args: {
+    body: [
+      "## 最初の機能",
+      "| 機能 | 誰が使う | 優先度 |",
+      "| --- | --- | --- |",
+      "| 相席の募集を出す | 空きコマの 1 年生 | 高 |",
+      "| 募集に参加する | 同じ授業の人 | 高 |",
+      "| 学び合った記録を残す | 参加した人 | 中 |",
+    ].join("\n"),
+  },
+};
+/** 読むだけのとき（サーバーが閉じた後）は、表の「+」を出さない。 */
+export const TableReadOnly: Story = {
+  args: { ...Table.args, readOnly: true },
+};

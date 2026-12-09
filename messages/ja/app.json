@@ -967,6 +967,8 @@
     "editor": {
       "placeholder": "「/」か「・」で見出し・ToDo・決めた課題を入れる",
       "done": "済み",
+      "addRow": "行を足す",
+      "addColumn": "列を足す",
       "menu": "入れるもの",
       "groupFormat": "書式",
       "groupRoom": "このルームで決めたこと",
@@ -980,6 +982,7 @@
         "quote": "引用",
         "code": "コードブロック",
         "divider": "区切り線",
+        "table": "テーブル",
         "issue": "決めた課題を入れる",
         "question": "決めた問いを入れる",
         "idea": "選んだアイデアを入れる",

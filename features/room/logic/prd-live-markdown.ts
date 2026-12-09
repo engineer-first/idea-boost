@@ -6,7 +6,7 @@ import {
   type Range,
   StateEffect,
   StateField,
-  type Transaction,
+  Transaction,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -24,6 +24,12 @@ import {
   type PrdLine,
   parsePrdLines,
 } from "./prd-markdown";
+import {
+  escapePrdTableInput,
+  prdTableColumnInsert,
+  prdTableRow,
+  prdTextWidth,
+} from "./prd-table";
 
 /**
  * PRD の入力欄（CodeMirror）で、Markdown を打ちながら見た目を変える。
@@ -106,7 +112,8 @@ export const prdSlashField = StateField.define<PrdSlashState | null>({
         if (!opensAt(trigger, before)) return;
         const line = tr.newDoc.lineAt(fromB);
         const lines = parsePrdLines(tr.newDoc.toString().split("\n"));
-        if (isCode(lines[line.number - 1])) return;
+        const parsed = lines[line.number - 1];
+        if (isCode(parsed) || parsed?.kind === "table") return;
         next = {
           from: fromB,
           query: "",
@@ -189,7 +196,9 @@ const conversionField = StateField.define<Conversion | null>({
     if (!selection.empty) return null;
     const line = tr.newDoc.lineAt(selection.head);
     const lines = parsePrdLines(tr.newDoc.toString().split("\n"));
-    if (isCode(lines[line.number - 1])) return null;
+    const parsed = lines[line.number - 1];
+    // 表のセルでは太字にも記号の見た目にもしないので、取り消しの \ も入れない。
+    if (isCode(parsed) || parsed?.kind === "table") return null;
     const before = line.text.slice(0, selection.head - line.from);
     const typed = matchPrdTypedMarkup(before, { lineEnd: line.length });
     if (typed?.type === "mark")
@@ -204,6 +213,38 @@ const conversionField = StateField.define<Conversion | null>({
 
 function isCode(line: PrdLine | undefined): boolean {
   return line?.kind === "code" || line?.kind === "fence";
+}
+
+type TableLine = Extract<PrdLine, { kind: "table" }>;
+
+/** セルを書ける表の行（見出しと本文の行）。--- の行は除く。 */
+function tableRow(line: PrdLine | undefined): TableLine | null {
+  return line?.kind === "table" && line.role !== "rule" ? line : null;
+}
+
+/** その行を含む表の、見出しと最後の行の行番号（1 から）。 */
+function tableBlock(
+  lines: readonly PrdLine[],
+  number: number,
+): { head: number; last: number } | null {
+  if (lines[number - 1]?.kind !== "table") return null;
+  let head = number;
+  while ((lines[head - 1] as TableLine).role !== "head") head -= 1;
+  let last = head + 1;
+  while (
+    lines[last]?.kind === "table" &&
+    (lines[last] as TableLine).role === "row"
+  )
+    last += 1;
+  return { head, last };
+}
+
+/** カーソルのいるセルの番号。区切りの | の後ろから次の | の前までを、そのセルとする。 */
+function cellIndex(row: TableLine, column: number): number {
+  const index = row.pipes.findIndex((pipe) => column <= pipe) - 1;
+  return index < 0
+    ? row.cells.length - 1
+    : Math.min(index, row.cells.length - 1);
 }
 
 /** 記号を隠して、本文の始まりにカーソルを置く行。 */
@@ -314,9 +355,69 @@ const strong = Decoration.mark({ class: "cm-prd-strong" });
 const syntax = Decoration.mark({ class: "cm-prd-syntax" });
 const lineClass = (name: string) => Decoration.line({ class: name });
 const ESCAPED_ASTERISK = /\\(?=\*)/g;
+const ESCAPED_PIPE = /\\(?=\|)/g;
 const BOLD_PAIR = /(?<!\\)\*\*(?=[^\s*])(.+?)(?<=[^\s\\])\*\*/g;
 
-type Texts = { placeholder: string; done: string };
+type Texts = {
+  placeholder: string;
+  done: string;
+  addRow: string;
+  addColumn: string;
+  /** 辺の「+」で行か列を足す。pos は押した「+」の位置。 */
+  onAdd: (view: EditorView, pos: number, direction: "row" | "column") => void;
+};
+
+class TableAddWidget extends WidgetType {
+  constructor(
+    readonly direction: "row" | "column",
+    readonly label: string,
+    readonly onAdd: Texts["onAdd"],
+  ) {
+    super();
+  }
+  eq(other: TableAddWidget) {
+    return other.direction === this.direction && other.label === this.label;
+  }
+  toDOM(view: EditorView) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `cm-prd-table-add cm-prd-table-add-${this.direction}`;
+    button.setAttribute("aria-label", this.label);
+    button.title = this.label;
+    button.textContent = "+";
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () =>
+      this.onAdd(view, view.posAtDOM(button), this.direction),
+    );
+    return button;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+/** 「||」のように文字の無いセル。列の場所だけを取る。 */
+class EmptyCellWidget extends WidgetType {
+  constructor(readonly style: string) {
+    super();
+  }
+  eq(other: EmptyCellWidget) {
+    return other.style === this.style;
+  }
+  toDOM() {
+    const dom = document.createElement("span");
+    dom.className = "cm-prd-cell";
+    dom.setAttribute("style", this.style);
+    dom.setAttribute("aria-hidden", "true");
+    return dom;
+  }
+}
+
+/** 表の 1 列の幅。全角の文字数に合わせ、表が入力欄の幅を超えないよう列の数で割った幅で止める。 */
+function cellStyle(width: number, columns: number): string {
+  const em = Math.min(Math.max(width, 3), 20);
+  return `width: min(calc(${em}em + 1.5rem), calc((100% - 2rem) / ${columns}))`;
+}
 
 function buildDecorations(
   state: EditorState,
@@ -333,9 +434,26 @@ function buildDecorations(
     if (decoration === hide || decoration.spec.widget)
       atomic.push(decoration.range(from, to));
   };
+  let table: { widths: number[]; columns: number; last: number } | null = null;
   for (let number = 1; number <= state.doc.lines; number += 1) {
     const line = state.doc.line(number);
     const parsed = lines[number - 1] ?? { kind: "paragraph" };
+    if (parsed.kind === "table" && parsed.role === "head") {
+      const block = tableBlock(lines, number) ?? { head: number, last: number };
+      const widths: number[] = [];
+      for (let at = block.head; at <= block.last; at += 1) {
+        const row = lines[at - 1] as TableLine;
+        if (row.role === "rule") continue;
+        const text = state.doc.line(at).text;
+        row.cells.forEach((cell, index) => {
+          widths[index] = Math.max(
+            widths[index] ?? 0,
+            prdTextWidth(text.slice(cell.from, cell.to)),
+          );
+        });
+      }
+      table = { widths, columns: widths.length, last: block.last };
+    }
     const cursorHere =
       focused && selection.head >= line.from && selection.head <= line.to;
     switch (parsed.kind) {
@@ -382,6 +500,68 @@ function buildDecorations(
       case "escaped":
         add(line.from + parsed.slash, line.from + parsed.slash + 1, hide);
         break;
+      case "table": {
+        add(
+          line.from,
+          line.from,
+          lineClass(`cm-prd-table cm-prd-table-${parsed.role}`),
+        );
+        if (parsed.role === "rule") {
+          if (line.length > 0) add(line.from, line.to, hide);
+          break;
+        }
+        for (const pipe of parsed.pipes)
+          add(line.from + pipe, line.from + pipe + 1, hide);
+        // セルの中の \| は、文書にだけ \ を残し、画面では | だけを見せる。
+        for (const match of line.text.matchAll(ESCAPED_PIPE))
+          add(line.from + match.index, line.from + match.index + 1, hide);
+        parsed.cells.forEach((_cell, index) => {
+          const from = line.from + parsed.pipes[index] + 1;
+          const to =
+            line.from + (parsed.pipes[index + 1] ?? line.text.trimEnd().length);
+          if (to === from && table)
+            decorations.push(
+              Decoration.widget({
+                widget: new EmptyCellWidget(
+                  cellStyle(table.widths[index] ?? 0, table.columns),
+                ),
+                side: -1,
+              }).range(from),
+            );
+          if (to > from && table)
+            add(
+              from,
+              to,
+              Decoration.mark({
+                class: "cm-prd-cell",
+                attributes: {
+                  style: cellStyle(table.widths[index] ?? 0, table.columns),
+                },
+              }),
+            );
+        });
+        if (readOnly) break;
+        if (parsed.role === "head")
+          decorations.push(
+            Decoration.widget({
+              widget: new TableAddWidget(
+                "column",
+                texts.addColumn,
+                texts.onAdd,
+              ),
+              side: 1,
+            }).range(line.to),
+          );
+        if (number === table?.last)
+          decorations.push(
+            Decoration.widget({
+              widget: new TableAddWidget("row", texts.addRow, texts.onAdd),
+              side: 1,
+              block: true,
+            }).range(line.to),
+          );
+        break;
+      }
       case "paragraph":
         break;
     }
@@ -397,7 +577,8 @@ function buildDecorations(
           side: 1,
         }).range(line.from),
       );
-    if (isCode(parsed) || parsed.kind === "rule") continue;
+    if (isCode(parsed) || parsed.kind === "rule" || parsed.kind === "table")
+      continue;
     // **太字**：カーソルが中にあるときだけ記号を薄く見せ、外では隠す。
     for (const match of line.text.matchAll(BOLD_PAIR)) {
       const open = line.from + match.index;
@@ -460,6 +641,132 @@ const keepCursorOutOfMarkers = EditorState.transactionFilter.of((tr) => {
   ];
 });
 
+/**
+ * 表の行では、隠した区切りの | の外（行の頭・行の終わり）にカーソルを置かず、セルへ寄せる。
+ * 最後のセルの終わりから → で来たときは、表の次の行へ送る（表から出られるように）。
+ * --- の行は見せないので、下りてきたら次の行へ、上ってきたら見出しの初めのセルへ移す。
+ * 自分が打った・消した変更ではカーソルを動かさない（表のすぐ下に | x | y | と打てるように）。
+ */
+const keepCursorInCells = EditorState.transactionFilter.of((tr) => {
+  if (tr.docChanged ? !isRemote(tr) : !tr.selection) return tr;
+  const selection = tr.newSelection.main;
+  if (!selection.empty) return tr;
+  const doc = tr.newDoc;
+  const line = doc.lineAt(selection.head);
+  const lines = tr.docChanged
+    ? parsePrdLines(doc.toString().split("\n"))
+    : tr.startState.field(linesField);
+  const parsed = lines[line.number - 1];
+  if (parsed?.kind !== "table") return tr;
+  const previous = tr.docChanged ? null : tr.startState.selection.main.head;
+  let target = selection.head;
+  if (parsed.role === "rule") {
+    const head = doc.line(line.number - 1);
+    const headCell =
+      head.from + (tableRow(lines[line.number - 2])?.cells[0].from ?? 0);
+    const fromAbove = previous !== null && previous < line.from;
+    const below = tableRow(lines[line.number]);
+    if (!fromAbove) target = headCell;
+    else if (below)
+      target = doc.line(line.number + 1).from + below.cells[0].from;
+    else target = line.number < doc.lines ? line.to + 1 : headCell;
+  } else {
+    const column = selection.head - line.from;
+    const first = parsed.cells[0];
+    const last = parsed.cells[parsed.cells.length - 1];
+    const closed = parsed.pipes.length > parsed.cells.length;
+    if (column <= parsed.pipes[0]) target = line.from + first.from;
+    else if (closed && column > parsed.pipes[parsed.pipes.length - 1]) {
+      const movingRight =
+        previous !== null && previous >= line.from && previous < selection.head;
+      target =
+        movingRight && line.number < doc.lines
+          ? line.to + 1
+          : line.from + last.to;
+    }
+  }
+  if (target === selection.head) return tr;
+  return [tr, { selection: EditorSelection.cursor(target), sequential: true }];
+});
+
+/**
+ * 自分がセルに打った・貼った・落とした・消した変更を、表を崩さない形に直す。
+ * - | は \| に、改行は空白にする。
+ * - セルをまたいだ選択を置き換える・消すときは、区切りの | を残してセルの中だけを変える（行をまるごと消すのは除く）。
+ * - 区切りの | の直前の \ は入れない（区切りを打ち消すため）。
+ * 変換中（日本語入力）の文は触らない。
+ */
+const guardTableEdits = EditorState.transactionFilter.of((tr) => {
+  if (
+    isRemote(tr) ||
+    !tr.docChanged ||
+    tr.isUserEvent("input.type.compose") ||
+    !(
+      tr.isUserEvent("input.type") ||
+      tr.isUserEvent("input.paste") ||
+      tr.isUserEvent("input.drop") ||
+      tr.isUserEvent("delete")
+    )
+  )
+    return tr;
+  const edits: { from: number; to: number; text: string }[] = [];
+  tr.changes.iterChanges((from, to, _fromB, _toB, inserted) =>
+    edits.push({ from, to, text: inserted.toString() }),
+  );
+  if (edits.length !== 1) return tr;
+  const [{ from, to, text }] = edits;
+  const line = tr.startState.doc.lineAt(from);
+  if (to > line.to) return tr;
+  const row = tableRow(tr.startState.field(linesField)[line.number - 1]);
+  if (!row) return tr;
+  const a = from - line.from;
+  const b = to - line.from;
+  const { pipes } = row;
+  const firstPipe = pipes[0];
+  const lastPipe = pipes[pipes.length - 1];
+  const closed = pipes.length > row.cells.length;
+  // 行の頭や、行の終わりの | の後ろ（閉じていない行では文の終わり）は、セルの外なので触らない。
+  if (
+    b <= firstPipe ||
+    (a > lastPipe && (closed || a >= line.text.trimEnd().length))
+  )
+    return tr;
+  if (a <= firstPipe && (closed ? b > lastPipe : b >= line.length)) return tr;
+  let insert = escapePrdTableInput(text);
+  if (insert.endsWith("\\") && pipes.includes(b)) insert = insert.slice(0, -1);
+  const covered = pipes.filter((pipe) => pipe >= a && pipe < b);
+  if (covered.length === 0 && insert === text) return tr;
+  // 区切りの | から置き換えるときは、その | の後ろ（次のセル）に入れる。
+  const insertAt =
+    a <= firstPipe ? firstPipe + 1 : insert && covered[0] === a ? a + 1 : a;
+  const changes: { from: number; to: number; insert?: string }[] = [];
+  let start = a;
+  for (const pipe of [...covered, b]) {
+    let end = pipe;
+    // 残す | の両側の空白 1 つずつも残す（「| x | b |」の形のまま）。
+    if (pipe !== b && end - 1 > start && line.text[end - 1] === " ") end -= 1;
+    if (start !== a && start < end && line.text[start] === " ") start += 1;
+    if (end > start)
+      changes.push({ from: line.from + start, to: line.from + end });
+    start = pipe + 1;
+  }
+  const at = changes.find((change) => change.from === line.from + insertAt);
+  if (at) at.insert = insert;
+  else if (insert)
+    changes.push({
+      from: line.from + insertAt,
+      to: line.from + insertAt,
+      insert,
+    });
+  const set = tr.startState.changes(changes);
+  return {
+    changes: set,
+    selection: { anchor: set.mapPos(line.from + insertAt, -1) + insert.length },
+    userEvent: tr.annotation(Transaction.userEvent),
+    scrollIntoView: true,
+  };
+});
+
 export type PrdSlashKey = "ArrowUp" | "ArrowDown" | "Enter" | "Tab" | "Escape";
 
 export type PrdLiveMarkdownOptions = {
@@ -468,8 +775,13 @@ export type PrdLiveMarkdownOptions = {
   placeholder: string;
   /** ToDo の四角の読み上げ名。 */
   done: string;
+  /** 表の辺の「+」の読み上げ名。 */
+  addRow: string;
+  addColumn: string;
   /** 「/」の一覧が開いている間のキー。扱ったら true。 */
   onSlashKey: (key: PrdSlashKey) => boolean;
+  /** 表に行か列を足した（辺の「+」・最後の行の Enter）。 */
+  onTableExtend?: (direction: "row" | "column") => void;
 };
 
 export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
@@ -565,6 +877,147 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     return true;
   };
 
+  // 表：列は表のすべての行の終わりへ 1 つの変更で足す。行は最後の行の下へ足す。
+  const addColumn = (view: EditorView, number: number) => {
+    if (view.state.readOnly) return false;
+    const lines = view.state.field(linesField);
+    const block = tableBlock(lines, number);
+    if (!block) return false;
+    const changes: { from: number; insert: string }[] = [];
+    for (let at = block.head; at <= block.last; at += 1) {
+      const line = view.state.doc.line(at);
+      const insert = prdTableColumnInsert(
+        line.text,
+        (lines[at - 1] as TableLine).role,
+      );
+      changes.push({ from: line.from + insert.at, insert: insert.insert });
+    }
+    // 足した列の見出し（「|  」の 2 つの空白の間）から書けるようにする。見出しの行が最初の変更。
+    view.dispatch({
+      changes,
+      selection: {
+        anchor: changes[0].from + changes[0].insert.indexOf("|") + 2,
+      },
+      userEvent: "input.table",
+      scrollIntoView: true,
+    });
+    options.onTableExtend?.("column");
+    return true;
+  };
+
+  const addRow = (view: EditorView, number: number, column: number) => {
+    if (view.state.readOnly) return false;
+    const lines = view.state.field(linesField);
+    const block = tableBlock(lines, number);
+    if (!block) return false;
+    const head = lines[block.head - 1] as TableLine;
+    const last = view.state.doc.line(block.last);
+    const row = prdTableRow(head.cells.length);
+    const cell = Math.min(column, head.cells.length - 1);
+    view.dispatch({
+      changes: { from: last.to, insert: `\n${row}` },
+      selection: { anchor: last.to + 1 + 3 * cell + 2 },
+      userEvent: "input.table",
+      scrollIntoView: true,
+    });
+    options.onTableExtend?.("row");
+    return true;
+  };
+
+  const onAdd: Texts["onAdd"] = (view, pos, direction) => {
+    const doc = view.state.doc;
+    const lines = view.state.field(linesField);
+    let number = doc.lineAt(Math.min(pos, doc.length)).number;
+    if (lines[number - 1]?.kind !== "table" && number > 1) number -= 1;
+    if (direction === "column") addColumn(view, number);
+    else addRow(view, number, 0);
+    view.focus();
+  };
+
+  /** カーソルのいる表の行とセル。 */
+  const currentCell = (view: EditorView) => {
+    const selection = view.state.selection.main;
+    if (!selection.empty) return null;
+    const line = view.state.doc.lineAt(selection.head);
+    const row = tableRow(view.state.field(linesField)[line.number - 1]);
+    if (!row) return null;
+    return {
+      line,
+      row,
+      index: cellIndex(row, selection.head - line.from),
+      column: selection.head - line.from,
+    };
+  };
+
+  /** 上か下の、セルを書ける表の行（--- の行は飛ばす）。 */
+  const neighborRow = (view: EditorView, number: number, step: 1 | -1) => {
+    const lines = view.state.field(linesField);
+    for (let at = number + step; at >= 1 && at <= lines.length; at += step) {
+      const parsed = lines[at - 1];
+      if (parsed?.kind !== "table" || (parsed.role === "head" && step === 1))
+        return null;
+      if (parsed.role !== "rule")
+        return { line: view.state.doc.line(at), row: parsed };
+    }
+    return null;
+  };
+
+  const moveTo = (view: EditorView, at: number) => {
+    view.dispatch({
+      selection: { anchor: at },
+      userEvent: "select",
+      scrollIntoView: true,
+    });
+    return true;
+  };
+
+  const nextCell = (step: 1 | -1) => (view: EditorView) => {
+    const current = currentCell(view);
+    if (!current) return false;
+    const { line, row, index } = current;
+    const sameRow = row.cells[index + step];
+    if (sameRow) return moveTo(view, line.from + sameRow.to);
+    const other = neighborRow(view, line.number, step);
+    if (!other) return false;
+    const cell =
+      step === 1
+        ? other.row.cells[0]
+        : other.row.cells[other.row.cells.length - 1];
+    return moveTo(view, other.line.from + cell.to);
+  };
+
+  const enterInTable = (view: EditorView) => {
+    const current = currentCell(view);
+    if (!current || view.state.readOnly) return false;
+    const below = neighborRow(view, current.line.number, 1);
+    const { line, row } = current;
+    const empty = row.cells.every(
+      (cell) => line.text.slice(cell.from, cell.to).trim() === "",
+    );
+    // 空の最後の行で Enter：その行を消して表の下へ出る（リストの空の行と同じ）。
+    if (!below && row.role === "row" && empty) {
+      view.dispatch({
+        changes: { from: line.from, to: line.to, insert: "\n" },
+        selection: { anchor: line.from + 1 },
+        userEvent: "input",
+        scrollIntoView: true,
+      });
+      return true;
+    }
+    if (!below) return addRow(view, current.line.number, current.index);
+    const cell =
+      below.row.cells[Math.min(current.index, below.row.cells.length - 1)];
+    return moveTo(view, below.line.from + cell.to);
+  };
+
+  // 区切りの | は隠しているので、セルの初めの Backspace・終わりの Delete では消さない。
+  const keepPipe = (side: "before" | "after") => (view: EditorView) => {
+    const current = currentCell(view);
+    if (!current) return false;
+    const pipe = side === "before" ? current.column - 1 : current.column;
+    return current.row.pipes.includes(pipe);
+  };
+
   // 文を Markdown として読める形に直す変換は、打った文字とは別の取り消しの 1 手にする。
   const rewriteTyped = EditorView.updateListener.of((update) => {
     if (!update.docChanged || update.view.composing) return;
@@ -636,8 +1089,16 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     focusedField,
     prdSlashField,
     conversionField,
-    decorationsField({ placeholder: options.placeholder, done: options.done }),
+    decorationsField({
+      placeholder: options.placeholder,
+      done: options.done,
+      addRow: options.addRow,
+      addColumn: options.addColumn,
+      onAdd,
+    }),
     keepCursorOutOfMarkers,
+    keepCursorInCells,
+    guardTableEdits,
     rewriteTyped,
     onCompositionEnd,
     EditorView.focusChangeEffect.of((_state, focusing) =>
@@ -651,6 +1112,10 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
         { key: "Tab", run: slashKey("Tab") },
         { key: "Escape", run: slashKey("Escape") },
         { key: "Mod-z", run: undoConversion },
+        { key: "Tab", run: nextCell(1), shift: nextCell(-1) },
+        { key: "Enter", run: enterInTable },
+        { key: "Backspace", run: keepPipe("before") },
+        { key: "Delete", run: keepPipe("after") },
         { key: "Enter", run: continueList },
         { key: "Backspace", run: removeMarker },
         { key: "ArrowLeft", run: moveLeftOverMarker },
