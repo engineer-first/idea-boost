@@ -23,6 +23,27 @@ describe("LeaveConfirmDialog（leave）", () => {
     expect(screen.getByText("退出しますか？")).toBeInTheDocument();
   });
 
+  it("退出できなかった理由は、押したダイアログの中に出し、閉じたら消す", async () => {
+    const onDismiss = vi.fn();
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <LeaveConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn()}
+        isLeaving={false}
+        failure={{ message: "ルームからの退出に失敗しました。", onDismiss }}
+      />,
+    );
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "ルームからの退出に失敗しました。",
+    );
+    await user.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onDismiss).toHaveBeenCalled();
+  });
+
   it("「退出する」ボタンで onConfirm が呼ばれる", async () => {
     const onConfirm = vi.fn();
     const user = userEvent.setup();

@@ -2,7 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
@@ -102,10 +109,23 @@ export function RoomLobby({
     };
   }, [clearStartTimeout]);
 
+  // 退出できなかった理由は、退出の確認ダイアログの中に出す。
+  const [leaveFailure, setLeaveFailure] = useState<string | null>(null);
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
     roomId,
-    onFailure: setLobbyFailure,
+    onFailure: setLeaveFailure,
   });
+  const leaveFailureNotice = useMemo(
+    () =>
+      leaveFailure
+        ? { message: leaveFailure, onDismiss: () => setLeaveFailure(null) }
+        : null,
+    [leaveFailure],
+  );
+  const leaveAgain = useCallback(() => {
+    setLeaveFailure(null);
+    leave();
+  }, [leave]);
   // onMessage にはホイスティングされる関数宣言（下記）を渡す。
   const { connectionStatus, send } = useRoomConnection({
     roomId,
@@ -417,7 +437,8 @@ export function RoomLobby({
       connectionStatus={connectionStatus}
       isStarting={isStarting}
       onStart={handleStart}
-      onLeave={leave}
+      onLeave={leaveAgain}
+      leaveFailure={leaveFailureNotice}
       isLeaving={isLeaving}
     />
   );

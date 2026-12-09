@@ -1322,7 +1322,6 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
 
     expect(screen.queryByTestId("board-failure-notice")).toBeNull();
-    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith(
       "room_operation_rejected",
       { code: "forbidden", board: "step" },

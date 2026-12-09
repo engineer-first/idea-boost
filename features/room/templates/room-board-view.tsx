@@ -430,6 +430,7 @@ export type RoomBoardViewProps = {
   onRevote?: () => void;
   // 退出。
   onLeave: () => void;
+  leaveFailure?: { message: string; onDismiss: () => void } | null;
   // 退出処理中（多重押下防止）。true の間「退出する」ボタンは disabled。
   isLeaving: boolean;
   // 次のステップへ。工程固有の条件を満たしていれば、参加者の誰でも操作する。
@@ -592,6 +593,7 @@ export function RoomBoardView({
   onRestartWriting = () => undefined,
   onRevote = () => undefined,
   onLeave,
+  leaveFailure,
   isLeaving,
   onNextPhase,
   onTimerStart,
@@ -3776,6 +3778,7 @@ export function RoomBoardView({
                 onOpenChange={setLeaveDialogOpen}
                 onConfirm={onLeave}
                 isLeaving={isLeaving}
+                failure={leaveFailure}
                 onClosed={() => {
                   boardRootRef.current
                     ?.querySelector<HTMLButtonElement>(

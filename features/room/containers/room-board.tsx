@@ -179,10 +179,23 @@ export function RoomBoard({
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
   const [boardFailure, setBoardFailure] = useState<string | null>(null);
   const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
+  // 退出できなかった理由は、退出の確認ダイアログの中に出す。
+  const [leaveFailure, setLeaveFailure] = useState<string | null>(null);
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
     roomId,
-    onFailure: setBoardFailure,
+    onFailure: setLeaveFailure,
   });
+  const leaveFailureNotice = useMemo(
+    () =>
+      leaveFailure
+        ? { message: leaveFailure, onDismiss: () => setLeaveFailure(null) }
+        : null,
+    [leaveFailure],
+  );
+  const leaveAgain = useCallback(() => {
+    setLeaveFailure(null);
+    leave();
+  }, [leave]);
   // onMessage にはホイスティングされる関数宣言（下記）を渡す。
   // useRoomConnection は常に最新のハンドラへ配送するため、
   // ハンドラの再生成で再接続されることはない。
@@ -548,6 +561,7 @@ export function RoomBoard({
 
   function handleServerMessage(message: ServerMessage) {
     // 状態が届き直したら、前の失敗の帯は外す（押し直せる状態に戻ったため）。
+    // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
     if (message.type === "snapshot" || message.type === "phase:updated")
       setBoardFailure(null);
     if (message.type === "reaction:received") {
@@ -1482,7 +1496,8 @@ export function RoomBoard({
         onAdoptionFocusChange={handleAdoptionFocusChange}
         onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
         onRevote={() => handleLoopPhase("phase:revote")}
-        onLeave={leave}
+        onLeave={leaveAgain}
+        leaveFailure={leaveFailureNotice}
         isLeaving={isLeaving}
       />
       <NoteDraftRecovery items={drafts.recoveries} />
