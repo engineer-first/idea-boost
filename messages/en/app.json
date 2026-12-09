@@ -291,9 +291,9 @@
     "moveHintReorder": "Press Alt+Up or Alt+Down to change the order of steps between sharing and deciding. Press Delete or drag a removable step back to the parts list to remove it.",
     "removedStep": "Removed {step}",
     "addedStep": "Added {step}",
-    "movedStep": "Moved {step}",
+    "movedStep": "Moved {step} to position {position}",
     "undo": "Undo",
-    "resetOrder": "Restore the step order"
+    "resetOrder": "Restore the preset order"
   },
   "boardHeader": {
     "votingComplete": "Voting complete",

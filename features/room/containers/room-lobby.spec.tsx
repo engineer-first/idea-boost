@@ -882,13 +882,13 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     ).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
   });
 
-  it("並べ替えた順を元に戻すと、並びでなく外したステップとして送り、プリセットの順に戻す", async () => {
+  it("プリセットの順に戻すと、並びでなく外したステップとして送り、プリセットの順に戻す", async () => {
     const moved = defaultFlowSteps(["3-3"], 1);
     const index = moved.findIndex((step) => step.id === "1-3");
     [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
     const { sent } = openWithSteps(moved);
     await userEvent.click(
-      screen.getByRole("button", { name: "ステップの順を元に戻す" }),
+      screen.getByRole("button", { name: "プリセットの順に戻す" }),
     );
     expect(
       sent().filter((message) => message.type === "room:flow-steps"),
@@ -896,6 +896,51 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(
       sent().filter((message) => message.type === "room:skipped-steps"),
     ).toEqual([expect.objectContaining({ skippedSteps: ["3-3"] })]);
+  });
+
+  it("外したステップとして送った後は、返事を待つ間もプリセットの順で見せ、次の操作も古い並びを送らない", async () => {
+    const moved = defaultFlowSteps([], 1);
+    for (const id of ["1-3", "3-3"]) {
+      const index = moved.findIndex((step) => step.id === id);
+      [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
+    }
+    const { sent } = openWithSteps(moved);
+    await userEvent.click(
+      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+    );
+    const order = () =>
+      Array.from(
+        screen
+          .getByTestId("lobby-flow-guide")
+          .querySelectorAll<HTMLElement>("li[data-flow-step]"),
+      ).map((item) => item.dataset.flowStep);
+    expect(order()).toEqual([
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-4",
+      "1-5",
+      "2-1",
+      "2-2",
+      "2-3",
+      "2-4",
+      "3-1",
+      "3-2",
+      "3-3",
+      "3-4",
+      "3-5",
+    ]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "1-4 投票を外す" }),
+    );
+    expect(
+      sent().filter((message) => message.type === "room:flow-steps"),
+    ).toEqual([]);
+    expect(
+      sent()
+        .filter((message) => message.type === "room:skipped-steps")
+        .at(-1),
+    ).toEqual(expect.objectContaining({ skippedSteps: ["1-4"] }));
   });
 });
 

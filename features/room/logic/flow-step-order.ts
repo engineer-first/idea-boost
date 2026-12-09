@@ -110,8 +110,9 @@ export function insertStepAfter(
     phase,
     kind: ROOM_FLOW[phase][step - 1],
   };
-  const at = steps.findIndex((candidate) => candidate.id === afterId) + 1;
-  return [...steps.slice(0, at), item, ...steps.slice(at)];
+  const after = steps.findIndex((candidate) => candidate.id === afterId);
+  if (after < 0) return [...steps];
+  return [...steps.slice(0, after + 1), item, ...steps.slice(after + 1)];
 }
 
 // 並びから外れているステップ。通らないフェーズで外したステップは、始めるフェーズを

@@ -585,7 +585,15 @@ export function LobbyFlowGuide({
   // 並べ替えられるときは、変える前の並び（before）へ戻し、動かした順も戻す。
   const [lastChange, setLastChange] = useState<
     | { key: SkippableStepKey; action: "removed" | "added"; before?: FlowSteps }
-    | { key: string; action: "moved"; before: FlowSteps }
+    | {
+        key: string;
+        action: "moved";
+        before: FlowSteps;
+        // 動かした後の並び。ほかの人がその後に変えていたら、元に戻さない。
+        after: FlowSteps;
+        // 動かした先の、フェーズの中の何番目か。続けて動かしても知らせの文が変わるようにする。
+        position: number;
+      }
     | null
   >(null);
   // 始めるフェーズを変えたら、見えなくなったステップを戻す知らせは消す。
@@ -647,7 +655,10 @@ export function LobbyFlowGuide({
     const row = listRef.current?.querySelector<HTMLElement>(
       `[data-flow-step="${movedFocus}"]`,
     );
-    if (row && document.activeElement !== row) row.focus();
+    if (!row) return;
+    // 一度移したら手放す。後でほかの人が並べ替えても、別の所にいるフォーカスを奪わない。
+    if (document.activeElement !== row) row.focus();
+    setMovedFocus(null);
   }, [movedFocus, order]);
   const moveStep = (
     key: string,
@@ -655,7 +666,17 @@ export function LobbyFlowGuide({
     keepFocus: boolean,
   ) => {
     if (!next || !onArrange || skipDisabled) return;
-    setLastChange({ key, action: "moved", before: currentSteps });
+    const moved = next.find((item) => item.id === key);
+    setLastChange({
+      key,
+      action: "moved",
+      before: currentSteps,
+      after: next,
+      position:
+        next
+          .filter((item) => item.phase === moved?.phase)
+          .findIndex((item) => item.id === key) + 1,
+    });
     setMovedFocus(keepFocus ? key : null);
     onArrange(next);
   };
@@ -667,7 +688,7 @@ export function LobbyFlowGuide({
     setLastChange({
       key: step,
       action: "removed",
-      before: reorderable ? currentSteps : undefined,
+      before: arranged ? currentSteps : undefined,
     });
     setPendingFocus({ key: step, shown: false, to: "undo" });
   };
@@ -678,15 +699,17 @@ export function LobbyFlowGuide({
     setLastChange({
       key,
       action: "added",
-      before: reorderable ? currentSteps : undefined,
+      before: arranged ? currentSteps : undefined,
     });
     setPendingFocus({ key, shown: true, to: "row" });
   };
   const undoChange = () => {
     if (!lastChange || !onSkipToggle) return;
     if (lastChange.action === "moved") {
-      // 動かす前の並びへ戻す。行はそのまま、フォーカスも動かさない。
-      onArrange?.(lastChange.before);
+      // 動かす前の並びへ戻す。「元に戻す」は消えるので、フォーカスは動かした行へ移す。
+      const same = lastChange.after.map((item) => item.id).join(",") === order;
+      if (same) onArrange?.(lastChange.before);
+      setMovedFocus(lastChange.key);
       setLastChange(null);
       return;
     }
@@ -1182,21 +1205,23 @@ export function LobbyFlowGuide({
                                           type: "step",
                                           key: step.number,
                                         },
-                                        targets: reorderable
-                                          ? stepMoveTargets(
-                                              currentSteps,
-                                              step.number,
-                                            ).flatMap(
-                                              (id) => rowGapIds.get(id) ?? [],
-                                            )
-                                          : flowDropTargets(
-                                              {
-                                                type: "step",
-                                                key: step.number,
-                                              },
-                                              skipped,
-                                              startPhase,
-                                            ).map(gapIdOf),
+                                        targets:
+                                          reorderable &&
+                                          canMoveStep(currentSteps, step.number)
+                                            ? stepMoveTargets(
+                                                currentSteps,
+                                                step.number,
+                                              ).flatMap(
+                                                (id) => rowGapIds.get(id) ?? [],
+                                              )
+                                            : flowDropTargets(
+                                                {
+                                                  type: "step",
+                                                  key: step.number,
+                                                },
+                                                skipped,
+                                                startPhase,
+                                              ).map(gapIdOf),
                                         removable,
                                       });
                                     }
@@ -1213,16 +1238,14 @@ export function LobbyFlowGuide({
                                         (event.key === "ArrowUp" ||
                                           event.key === "ArrowDown")
                                       ) {
-                                        event.preventDefault();
-                                        moveStep(
+                                        const next = moveStepBy(
+                                          currentSteps,
                                           step.number,
-                                          moveStepBy(
-                                            currentSteps,
-                                            step.number,
-                                            event.key === "ArrowUp" ? -1 : 1,
-                                          ),
-                                          true,
+                                          event.key === "ArrowUp" ? -1 : 1,
                                         );
+                                        if (!next) return;
+                                        event.preventDefault();
+                                        moveStep(step.number, next, true);
                                         return;
                                       }
                                       if (
@@ -1358,7 +1381,13 @@ export function LobbyFlowGuide({
                             : lastChange.action === "added"
                               ? "addedStep"
                               : "movedStep",
-                          { step: stepLabel(lastChange.key) },
+                          {
+                            step: stepLabel(lastChange.key),
+                            position:
+                              lastChange.action === "moved"
+                                ? lastChange.position
+                                : 0,
+                          },
                         )
                       : null}
                   </span>
@@ -1381,9 +1410,14 @@ export function LobbyFlowGuide({
                     className={styles.undo}
                     disabled={skipDisabled}
                     onClick={() => {
+                      // ボタンは消えるので、フォーカスは動かせる最初の行へ移す。
+                      const preset = presetOrderOf(arranged, startPhase);
                       setLastChange(null);
-                      setMovedFocus(null);
-                      onArrange(presetOrderOf(arranged, startPhase));
+                      setMovedFocus(
+                        preset.find((item) => canMoveStep(preset, item.id))
+                          ?.id ?? null,
+                      );
+                      onArrange(preset);
                     }}
                   >
                     <RotateCcw aria-hidden="true" className="size-4" />

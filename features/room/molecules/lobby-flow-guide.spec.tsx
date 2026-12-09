@@ -784,8 +784,10 @@ it("狭い幅で行をマウスで押してフォーカスが入っても、押�
 // 開始待ちの容れ物と同じく、プリセットの順に戻った並びは外したステップとして持つ。
 function Arrangeable({
   onArrange,
+  onSkipToggle,
 }: {
   onArrange?: (steps: FlowSteps) => void;
+  onSkipToggle?: (key: SkippableStepKey) => void;
 }) {
   const [steps, setSteps] = useState<FlowSteps>(defaultFlowSteps([], 1));
   const skipped = defaultFlowSteps([], 1)
@@ -797,7 +799,8 @@ function Arrangeable({
     <LobbyFlowGuide
       skippedSteps={skipped}
       flowSteps={steps}
-      onSkipToggle={(key) =>
+      onSkipToggle={(key) => {
+        onSkipToggle?.(key);
         setSteps((current) =>
           current.some((step) => step.id === key)
             ? current.filter((step) => step.id !== key)
@@ -805,8 +808,8 @@ function Arrangeable({
                 skipped.filter((id) => id !== key),
                 1,
               ),
-        )
-      }
+        );
+      }}
       onArrange={(next) => {
         onArrange?.(next);
         setSteps(next);
@@ -834,7 +837,7 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
     expect(onArrange).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "1-3 グループ化を動かしました",
+      "1-3 グループ化を4番目へ動かしました",
     );
     expect(row("1-3")).toHaveFocus();
     // 決定より後へは動かさない。
@@ -854,12 +857,14 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     );
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-5"]);
     await user.click(
-      screen.getByRole("button", { name: "ステップの順を元に戻す" }),
+      screen.getByRole("button", { name: "プリセットの順に戻す" }),
     );
     expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-5"]);
+    // ボタンは消えるので、フォーカスは動かせる最初の行へ移る。
+    expect(row("1-4")).toHaveFocus();
     expect(
-      screen.queryByRole("button", { name: "ステップの順を元に戻す" }),
+      screen.queryByRole("button", { name: "プリセットの順に戻す" }),
     ).not.toBeInTheDocument();
   });
 
@@ -874,6 +879,7 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-4", "3-3", "3-5"]);
     await user.click(screen.getByRole("button", { name: "元に戻す" }));
     expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
+    expect(row("3-4")).toHaveFocus();
   });
 
   it("並べ替えた後に外した・足したステップは、並びとして送り、順を崩さない", async () => {
@@ -887,6 +893,19 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     await user.click(screen.getByRole("button", { name: "元に戻す" }));
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
     expect(onArrange).toHaveBeenCalledTimes(3);
+  });
+
+  it("並べ替えていない間の外す・元に戻すは、今までどおりそのステップだけを切り替える", async () => {
+    const user = userEvent.setup();
+    const onArrange = vi.fn();
+    const onSkipToggle = vi.fn();
+    render(<Arrangeable onArrange={onArrange} onSkipToggle={onSkipToggle} />);
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を外す" }),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    expect(onSkipToggle.mock.calls).toEqual([["1-3"], ["1-3"]]);
+    expect(onArrange).not.toHaveBeenCalled();
   });
 
   it("並べ替えを送れない（並びを配らない旧サーバー）ときは、キーで動かさない", async () => {

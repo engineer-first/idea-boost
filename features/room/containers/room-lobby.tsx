@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { ServerMessage } from "@/contracts/room-protocol";
@@ -209,6 +210,20 @@ export function RoomLobby({
     onFailure: setLobbyFailure,
     onRecovered: withdrawLobbyFailure,
   });
+  // 並びは、外したステップ・始めるフェーズ・並べ替えの 3 つの送り先で変わる。返事を待つ間は、
+  // 最後に送った変更から並びを作り、古い並びで表示したり次の操作を送ったりしない。
+  const [lastFlowChange, setLastFlowChange] = useState<
+    "skipped" | "arranged" | null
+  >(null);
+  const skipPending = skippedSteps.skippedSteps !== roomState.skippedSteps;
+  const startPhasePending = startPhase.startPhase !== roomState.startPhase;
+  const arrangePending = flowSteps.flowSteps !== roomState.flowSteps;
+  const shownFlowSteps =
+    flowSteps.flowSteps !== null &&
+    (startPhasePending ||
+      (skipPending && (!arrangePending || lastFlowChange === "skipped")))
+      ? defaultFlowSteps(skippedSteps.skippedSteps, startPhase.startPhase)
+      : flowSteps.flowSteps;
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
@@ -451,20 +466,25 @@ export function RoomLobby({
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skippedSteps}
       flowSteps={{
-        flowSteps: flowSteps.flowSteps,
+        flowSteps: shownFlowSteps,
         disabled: flowSteps.disabled,
         // プリセットの順に戻った並びは、外したステップとして送る。RoomDO は並べ替えをやめ、
         // 今と同じ並びとして読む（ADR 0045）。
-        arrange: (steps) =>
-          isPresetOrder(steps)
-            ? skippedSteps.replace(
-                skippedStepsOf(
-                  steps,
-                  startPhase.startPhase,
-                  skippedSteps.skippedSteps,
-                ),
-              )
-            : flowSteps.arrange(steps),
+        arrange: (steps) => {
+          if (isPresetOrder(steps)) {
+            setLastFlowChange("skipped");
+            skippedSteps.replace(
+              skippedStepsOf(
+                steps,
+                startPhase.startPhase,
+                skippedSteps.skippedSteps,
+              ),
+            );
+            return;
+          }
+          setLastFlowChange("arranged");
+          flowSteps.arrange(steps);
+        },
       }}
       boardMode={boardMode}
       startPhase={startPhase}

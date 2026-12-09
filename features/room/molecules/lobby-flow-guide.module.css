@@ -724,6 +724,13 @@
 .undo:hover {
   background: var(--ib-color-primary-soft);
 }
+/* 押せない間は面を外し、破線の枠で示す（DESIGN.md）。後に置いて hover の面も消す。 */
+.undo:disabled {
+  background: transparent;
+  border: 1px dashed var(--ib-color-line-strong);
+  color: var(--ib-color-muted);
+  cursor: not-allowed;
+}
 .undo:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
+import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -10,6 +11,7 @@ import {
   type SkippedSteps,
 } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { skippedStepsOf } from "../logic/flow-step-order";
 import { LobbyFlowGuide, type LobbyFlowGuideProps } from "./lobby-flow-guide";
 import styles from "./lobby-flow-guide.stories.module.css";
 
@@ -150,6 +152,73 @@ export const SkippableStepsDisabled: Story = {
   name: "ステップを外せる（変えられない間）",
   args: { skippedSteps: ["1-3", "3-3"], skipDisabled: true },
   render: (args) => <SkippableSteps {...args} />,
+};
+
+// 並べ替えられる流れ（ADR 0045）。共有と決定の間の行を、持って動かすか Alt＋↑↓で動かす。
+// プリセットの順に戻った並びは、外したステップとして持つ（開始待ちの容れ物と同じ）。
+function ArrangeableSteps(
+  props: LobbyFlowGuideProps & { initialSteps?: FlowSteps },
+) {
+  const { initialSteps, ...rest } = props;
+  const [steps, setSteps] = useState<FlowSteps>(
+    initialSteps ?? defaultFlowSteps([], 1),
+  );
+  const skipped = skippedStepsOf(steps, 1, []);
+  return (
+    <LobbyFlowGuide
+      {...rest}
+      skippedSteps={skipped}
+      flowSteps={steps}
+      onSkipToggle={(key) =>
+        setSteps(
+          defaultFlowSteps(
+            skipped.includes(key)
+              ? skipped.filter((candidate) => candidate !== key)
+              : [...skipped, key],
+            1,
+          ),
+        )
+      }
+      onArrange={setSteps}
+      onStepMinutesChange={() => {}}
+    />
+  );
+}
+// 課題で投票を整理の前へ、アイデアで投票を2軸評価の前へ動かした並び。
+const ARRANGED = (() => {
+  const steps = defaultFlowSteps([], 1);
+  for (const id of ["1-3", "3-3"]) {
+    const index = steps.findIndex((step) => step.id === id);
+    [steps[index], steps[index + 1]] = [steps[index + 1], steps[index]];
+  }
+  return steps;
+})();
+
+export const ArrangeableStepsWide: Story = {
+  name: "ステップを並べ替えられる",
+  render: (args) => <ArrangeableSteps {...args} />,
+};
+export const ArrangedSteps: Story = {
+  name: "ステップを並べ替えられる（並べ替えた後）",
+  render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
+};
+export const ArrangedStepsNarrow: Story = {
+  name: "ステップを並べ替えられる（並べ替えた後・スマホ幅）",
+  parameters: { guideWidth: 328 },
+  render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
+};
+// 変えられない間は、「プリセットの順に戻す」も破線の枠で止める。
+export const ArrangedStepsDisabled: Story = {
+  name: "ステップを並べ替えられる（並べ替えた後・変えられない間）",
+  args: { skipDisabled: true },
+  render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
+};
+// 見本の盤面も、並べ替えた順の場面を映す（2軸評価の前に投票した盤面など）。
+export const ArrangedBoardSampleWide: Story = {
+  name: "盤面の見本（並べ替えた後）",
+  parameters: { guideWidth: 1080 },
+  args: { boardSample: true },
+  render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
 };
 
 // 流れを組み立てる画面。行を選ぶと、そのステップのルームの画面を見本で見せる。
