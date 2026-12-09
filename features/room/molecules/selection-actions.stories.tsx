@@ -40,6 +40,24 @@ export const Multiple: Story = {
   args: { count: 3 },
 };
 
+// フリーボードで 2 枚以上選んだとき。グループにする操作が増える。
+export const WithGroup: Story = {
+  name: "グループにする",
+  args: { count: 2, group: { onGroup: fn(), onUngroup: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("button", { name: "グループにする" }),
+    ).toBeVisible();
+  },
+};
+
+// グループの付箋を選んだとき。グループを解く操作が出る。
+export const WithUngroup: Story = {
+  name: "グループを解く",
+  args: { count: 2, group: { onGroup: null, onUngroup: fn() } },
+};
+
 // つながっていない間は押せない。
 export const Disabled: Story = {
   name: "押せない",

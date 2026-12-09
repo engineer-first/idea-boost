@@ -686,6 +686,24 @@ export function RoomBoard({
   const handleBranchToolUsed = useCallback((action: BranchToolAction) => {
     void captureAnalyticsEvent("branch_tool_used", { action });
   }, []);
+  // フリーボードで選んだ付箋をグループにする・解く。使われているかを数える（本文は送らない）。
+  const { createGroup, deleteGroup } = noteGroups;
+  const freeBoardGrouping = roomState.phase.kind === "free";
+  const handleGroupCreate = useCallback(
+    (name: string, noteIds: string[]) => {
+      createGroup(name, noteIds, { exclusive: freeBoardGrouping });
+      if (freeBoardGrouping)
+        void captureAnalyticsEvent("free_board_group", { action: "group" });
+    },
+    [createGroup, freeBoardGrouping],
+  );
+  const handleGroupDelete = useCallback(
+    (groupId: string) => {
+      deleteGroup(groupId);
+      void captureAnalyticsEvent("free_board_group", { action: "ungroup" });
+    },
+    [deleteGroup],
+  );
 
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
   const handleDuplicateNotes = useCallback(
@@ -1266,8 +1284,9 @@ export function RoomBoard({
         onNoteBringToFront={notes.bringNoteToFront}
         onNoteExclude={candidates.exclude}
         onNoteRestore={candidates.restore}
-        onGroupCreate={noteGroups.createGroup}
+        onGroupCreate={handleGroupCreate}
         onGroupUpdateName={noteGroups.renameGroup}
+        onGroupDelete={handleGroupDelete}
         onNoteVote={notes.voteNote}
         onNoteVoteRemove={notes.removeNoteVote}
         onNoteVoteStickerRemove={notes.removeVoteSticker}

@@ -2144,7 +2144,10 @@
       "duplicate": "Duplicate",
       "row": "Line up in a row",
       "column": "Line up in a column",
-      "addMore": "Add notes to the selection"
+      "addMore": "Add notes to the selection",
+      "group": "Group",
+      "ungroup": "Ungroup",
+      "groupName": "Group {letter}"
     },
     "noteStyle": {
       "legend": "Note shape",

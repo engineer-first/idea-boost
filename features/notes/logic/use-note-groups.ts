@@ -10,8 +10,14 @@ import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 export type UseNoteGroupsResult = {
   groups: PersistentGroup[];
   applyMessage: (message: ServerMessage) => void;
-  createGroup: (name: string, noteIds: string[]) => void;
+  // exclusive: 付箋を前のグループから抜く（フリーボード。付箋は 1 つのグループにだけ入る）。
+  createGroup: (
+    name: string,
+    noteIds: string[],
+    options?: { exclusive?: boolean },
+  ) => void;
   renameGroup: (groupId: string, name: string) => void;
+  deleteGroup: (groupId: string) => void;
 };
 
 export function useNoteGroups({
@@ -48,13 +54,25 @@ export function useNoteGroups({
   }, []);
 
   const createGroup = useCallback(
-    (name: string, noteIds: string[]) => {
+    (name: string, noteIds: string[], options?: { exclusive?: boolean }) => {
       const newGroup = {
         id: crypto.randomUUID(),
         name,
         noteIds,
       };
-      setGroups((current) => [...current, newGroup]);
+      // 付箋は 1 つのグループにだけ入る。前のグループから抜き、2 枚未満なら解く
+      // （確定はサーバーの group:updated / group:deleted で届く）。
+      setGroups((current) => [
+        ...current.flatMap((group) => {
+          if (!options?.exclusive) return [group];
+          const remaining = group.noteIds.filter((id) => !noteIds.includes(id));
+          if (remaining.length === group.noteIds.length) return [group];
+          return remaining.length >= 2
+            ? [{ ...group, noteIds: remaining }]
+            : [];
+        }),
+        newGroup,
+      ]);
       send({
         type: "group:create",
         group: {
@@ -77,5 +95,13 @@ export function useNoteGroups({
     [send],
   );
 
-  return { groups, applyMessage, createGroup, renameGroup };
+  const deleteGroup = useCallback(
+    (groupId: string) => {
+      setGroups((current) => current.filter((g) => g.id !== groupId));
+      send({ type: "group:delete", groupId });
+    },
+    [send],
+  );
+
+  return { groups, applyMessage, createGroup, renameGroup, deleteGroup };
 }
