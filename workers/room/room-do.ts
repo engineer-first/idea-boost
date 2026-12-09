@@ -1225,6 +1225,12 @@ export class RoomDO extends DurableObject {
     await this.ctx.storage.sync();
     await this.flushSharedOutcome();
     await syncRoomAlarm(this.ctx.storage, this.sql);
+    // 閉じている間に別の人が作り直して結んだルームも閉じる（入るときの確認でも閉じる）。
+    const recreated = continuationRoomOf(this.sql);
+    if (recreated && recreated !== continuation && originRoomId)
+      await namedDurableObject(this.env.ROOM_DO, recreated)
+        .closeContinuation(originRoomId)
+        .catch(() => undefined);
   }
 
   /**

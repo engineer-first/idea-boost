@@ -1,7 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { CONTINUATION_BACK_LINK_HEIGHT } from "../contracts/canvas-continuation";
+import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
 import { issueCreationId } from "../contracts/room-creation";
 import worker from "./api-worker";
+import { continuationFootprints } from "./room/canvas-continuation";
 import {
   connectRoomAs,
   createRoomAs,
@@ -455,5 +458,53 @@ describe("成果からキャンバスで続ける", () => {
       .run();
     const second = await readyRoomId(await continueAs(host, origin.roomId));
     expect(second).not.toBe(first);
+  });
+  it(`引き継いだ札は付箋の枚数に数えず、${FREE_BOARD_NOTE_LIMIT} 枚目まで書ける`, async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, (_instance, state) => {
+      for (let i = 0; i < FREE_BOARD_NOTE_LIMIT - 1; i++)
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'埋める','shared','yellow',?,0,3,'now','now')",
+          crypto.randomUUID(),
+          host.sub,
+          4000 + i,
+        );
+    });
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    socket.ws.send(
+      JSON.stringify({
+        type: "note:create",
+        content: "最後の 1 枚",
+        operationId: crypto.randomUUID(),
+      }),
+    );
+    let reply = (await socket.next()) as { type: string };
+    while (reply.type !== "note:inserted" && reply.type !== "error")
+      reply = (await socket.next()) as { type: string };
+    socket.close();
+    expect(reply.type).toBe("note:inserted");
+  });
+
+  it("付箋の置き場所を探すときは、札の上の「成果の画面へ」の帯も避ける", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await runInRoomDO(roomId, (_instance, state) => {
+      const footprints = continuationFootprints(state.storage.sql);
+      const cards = state.storage.sql
+        .exec<{ cards_json: string }>(
+          "SELECT cards_json FROM room_continuation",
+        )
+        .one();
+      const first = (
+        JSON.parse(cards.cards_json) as { x: number; y: number }[]
+      )[0];
+      expect(footprints).toContainEqual({
+        x: first.x,
+        y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
+        height: CONTINUATION_BACK_LINK_HEIGHT,
+      });
+    });
   });
 });
