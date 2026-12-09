@@ -12,11 +12,12 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
-import { defaultFlowSteps } from "@/contracts/flow-steps";
+import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
+import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -52,7 +53,10 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomRecipe } from "../logic/use-room-recipe";
 import { useRoomState } from "../logic/use-room-state";
-import { useSkippedSteps } from "../logic/use-skipped-steps";
+import {
+  type SkippedStepsControls,
+  useSkippedSteps,
+} from "../logic/use-skipped-steps";
 import { useStartPhase } from "../logic/use-start-phase";
 import { useStepMinutes } from "../logic/use-step-minutes";
 import { RoomLobbyView } from "../templates/room-lobby-view";
@@ -224,6 +228,27 @@ export function RoomLobby({
       (skipPending && (!arrangePending || lastFlowChange === "skipped")))
       ? defaultFlowSteps(skippedSteps.skippedSteps, startPhase.startPhase)
       : flowSteps.flowSteps;
+  // 並べ替えたルーム（ADR 0045）。見本を当てるときは外すステップを送り直し、見本の順にする。
+  const roomArranged =
+    !!flowSteps.flowSteps && !isPresetOrder(flowSteps.flowSteps);
+  // 外したステップと並びは、どの入口（一覧・流れの見本・AI 相談・組み立てた流れ）から送っても
+  // 最後に送った側を覚え、返事を待つ間の一覧をその側で見せる。
+  const replaceSkips = (next: SkippedSteps) => {
+    setLastFlowChange("skipped");
+    skippedSteps.replace(next);
+  };
+  const arrangeSteps = (next: FlowSteps) => {
+    setLastFlowChange("arranged");
+    flowSteps.arrange(next);
+  };
+  const skipControls: SkippedStepsControls = {
+    ...skippedSteps,
+    replace: replaceSkips,
+    toggle: (key) => {
+      setLastFlowChange("skipped");
+      skippedSteps.toggle(key);
+    },
+  };
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
@@ -275,14 +300,15 @@ export function RoomLobby({
         noteStyle: { value: noteStyle.noteStyle, change: noteStyle.change },
         skippedSteps: skippedSteps.skippedSteps,
         stepMinutes: stepMinutes.stepMinutes,
-        replaceSkippedSteps: skippedSteps.replace,
+        replaceSkippedSteps: replaceSkips,
         changeStepMinutes: stepMinutes.change,
+        flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
       }),
     chooseFreeBoard,
     chooseIdeasOnly,
     skippedSteps: skippedSteps.skippedSteps,
     stepMinutes: stepMinutes.stepMinutes,
-    replaceSkippedSteps: skippedSteps.replace,
+    replaceSkippedSteps: replaceSkips,
     changeStepMinutes: stepMinutes.change,
   });
   const recipeConsult = useRecipeConsult({
@@ -299,8 +325,9 @@ export function RoomLobby({
     if (skippedSteps.disabled || stepMinutes.disabled) return;
     applyRoomRecipe(getRoomRecipe(recipeId), {
       skippedSteps: skippedSteps.skippedSteps,
+      arranged: roomArranged,
       stepMinutes: stepMinutes.stepMinutes,
-      replaceSkippedSteps: skippedSteps.replace,
+      replaceSkippedSteps: replaceSkips,
       changeStepMinutes: stepMinutes.change,
     });
     if (axisLabels && !ideaMapSettings.disabled)
@@ -464,7 +491,7 @@ export function RoomLobby({
       roomName={roomName}
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
-      skippedSteps={skippedSteps}
+      skippedSteps={skipControls}
       flowSteps={{
         flowSteps: shownFlowSteps,
         disabled: flowSteps.disabled,
@@ -472,8 +499,7 @@ export function RoomLobby({
         // 今と同じ並びとして読む（ADR 0045）。
         arrange: (steps) => {
           if (isPresetOrder(steps)) {
-            setLastFlowChange("skipped");
-            skippedSteps.replace(
+            replaceSkips(
               skippedStepsOf(
                 steps,
                 startPhase.startPhase,
@@ -482,8 +508,7 @@ export function RoomLobby({
             );
             return;
           }
-          setLastFlowChange("arranged");
-          flowSteps.arrange(steps);
+          arrangeSteps(steps);
         },
       }}
       boardMode={boardMode}
@@ -494,10 +519,13 @@ export function RoomLobby({
         ...recipeConsult,
         apply: applyConsultedRecipe,
         applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
-        currentRecipeId: findCurrentRoomRecipe(
-          skippedSteps.skippedSteps,
-          stepMinutes.stepMinutes,
-        ),
+        // 並べ替えたルームは、どの見本とも同じ流れでない。
+        currentRecipeId: roomArranged
+          ? null
+          : findCurrentRoomRecipe(
+              skippedSteps.skippedSteps,
+              stepMinutes.stepMinutes,
+            ),
       }}
       memberRemoval={memberRemoval}
       members={roomState.members}

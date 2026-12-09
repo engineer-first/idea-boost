@@ -86,3 +86,58 @@ describe("自分で流れを組み立てる", () => {
     ).toBeNull();
   });
 });
+
+// 組み立てる画面でも、共有と決定の間のステップを並べ替えられる（ADR 0045）。
+describe("組み立てる流れのステップを並べ替える", () => {
+  const row = (container: HTMLElement, key: string) => {
+    const found = container.querySelector<HTMLElement>(
+      `li[data-flow-step="${key}"]`,
+    );
+    if (!found) throw new Error(`${key} の行が無い`);
+    return found;
+  };
+  const ids = (setup: RoomSetup) =>
+    setup.steps?.filter((step) => step.phase === 1).map((step) => step.id);
+
+  it("Alt＋↑で動かした並びを載せ、外した後も並びを保ち、プリセットの順に戻すと並びを持たない", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <RoomSetupBuilder name="setup" initial={DEFAULT_ROOM_SETUP} />,
+    );
+    row(container, "1-4").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(ids(current(container))).toEqual([
+      "1-1",
+      "1-2",
+      "1-4",
+      "1-3",
+      "1-5",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /3-3.*を外す/ }));
+    expect(current(container)).toMatchObject({ skippedSteps: ["3-3"] });
+    expect(ids(current(container))).toEqual([
+      "1-1",
+      "1-2",
+      "1-4",
+      "1-3",
+      "1-5",
+    ]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+    );
+    expect(current(container).steps).toBeUndefined();
+    expect(current(container).skippedSteps).toEqual(["3-3"]);
+  });
+
+  it("始めるフェーズを変えると、並べ替えをやめる", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <RoomSetupBuilder name="setup" initial={DEFAULT_ROOM_SETUP} />,
+    );
+    row(container, "1-4").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    expect(current(container).steps).toBeUndefined();
+    expect(current(container).startPhase).toBe(3);
+  });
+});

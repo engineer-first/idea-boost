@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
+import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
   savePendingRoomRecipe,
@@ -941,6 +942,137 @@ describe("ステップを並べ替える（ADR 0045）", () => {
         .filter((message) => message.type === "room:skipped-steps")
         .at(-1),
     ).toEqual(expect.objectContaining({ skippedSteps: ["1-4"] }));
+  });
+});
+
+describe("並べ替えと、ほかの入口から当てた流れ（ADR 0045）", () => {
+  afterEach(() => sessionStorage.clear());
+  const moved = () => {
+    const steps = defaultFlowSteps([], 1);
+    const index = steps.findIndex((step) => step.id === "1-3");
+    [steps[index], steps[index + 1]] = [steps[index + 1], steps[index]];
+    return steps;
+  };
+  function open(extra: Record<string, unknown> = {}) {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        boardFeatures: { pen: true },
+        startPhase: 1,
+        ideaMapSettings: { axisLabels: null, background: "grid" },
+        noteStyle: "sticky",
+        flowSteps: defaultFlowSteps([], 1),
+        ...extra,
+      });
+    });
+    return () =>
+      socket.sent
+        .map((data) => JSON.parse(data))
+        .filter((message) => message.type.startsWith("room:"));
+  }
+  const order = () =>
+    Array.from(
+      screen
+        .getByTestId("lobby-flow-guide")
+        .querySelectorAll<HTMLElement>('li[data-flow-step^="1-"]'),
+    ).map((item) => item.dataset.flowStep);
+
+  it("自分で組み立てた流れで並べ替えていたら、作った本人の開始待ちで、並びを送る", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, steps: moved() },
+    });
+    const sent = open();
+    expect(
+      sent()
+        .filter((message) => message.type === "room:flow-steps")
+        .map((message) =>
+          message.steps.slice(0, 5).map((step: { id: string }) => step.id),
+        ),
+    ).toEqual([["1-1", "1-2", "1-4", "1-3", "1-5"]]);
+  });
+
+  it("並べ替えたルームで AI の流れを当てると、外すステップが同じでも送り直して並べ替えをやめる", () => {
+    // RoomDO の外したステップは、並べ替えでは書き換わらない（古いまま）。
+    const sent = open({
+      skippedSteps: ["1-3", "3-3"],
+      flowSteps: moved(),
+      recipeConsult: {
+        remaining: 1,
+        consultations: [recipeConsultationFixture],
+      },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    );
+    expect(
+      sent().filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([expect.objectContaining({ skippedSteps: ["1-3", "3-3"] })]);
+  });
+
+  it("並べ替えたルームでは、外したステップと時間がそろう見本も、今の流れとして示さない", () => {
+    const quick = getRoomRecipe("quick");
+    open({
+      skippedSteps: quick.skippedSteps,
+      stepMinutes: quick.stepMinutes,
+      flowSteps: moved(),
+      recipeConsult: {
+        remaining: 1,
+        consultations: [recipeConsultationFixture],
+      },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
+    expect(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("並べ替えの返事を待つ間に AI の流れを当てたら、当てた流れを見せる", async () => {
+    open({
+      recipeConsult: {
+        remaining: 1,
+        consultations: [recipeConsultationFixture],
+      },
+    });
+    const row = screen
+      .getByTestId("lobby-flow-guide")
+      .querySelector<HTMLElement>('li[data-flow-step="1-4"]');
+    row?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(order()).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    );
+    // 見本は 1-3 と 3-3 を外す。返事を待つ間も、並べ替えた古い並び（1-3 が残る）は見せない。
+    expect(order()).toEqual(["1-1", "1-2", "1-4", "1-5"]);
   });
 });
 

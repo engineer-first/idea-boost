@@ -2,10 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { fitStepMinutes } from "../logic/fit-step-minutes";
+import { isPresetOrder, skippedStepsOf } from "../logic/flow-step-order";
 import { LobbyFlowGuide } from "./lobby-flow-guide";
 import styles from "./room-setup-builder.module.css";
 
@@ -50,6 +52,18 @@ export function RoomSetupBuilder({
         ? current.skippedSteps.filter((key) => key !== step)
         : [...current.skippedSteps, step],
     }));
+  // 並べ替えた並び（ADR 0045）。プリセットの順に戻ったら並びは持たず、外したステップだけにする。
+  // 外したステップも並びから取り直し、時間の合計や見本と食い違わないようにする。
+  const arrange = (steps: FlowSteps) =>
+    setSetup((current) => ({
+      ...current,
+      skippedSteps: skippedStepsOf(
+        steps,
+        current.startPhase,
+        current.skippedSteps,
+      ),
+      steps: isPresetOrder(steps) ? undefined : steps,
+    }));
   return (
     <>
       <input type="hidden" name={name} value={JSON.stringify(setup)} />
@@ -60,9 +74,16 @@ export function RoomSetupBuilder({
         boardMode={setup.boardMode}
         onBoardModeChange={(boardMode) => update({ boardMode })}
         startPhase={setup.startPhase}
-        onStartPhaseChange={(startPhase) => update({ startPhase })}
+        // 始めるフェーズを変えると、並べ替えをやめる（ルームの開始待ちと同じ）。
+        onStartPhaseChange={(startPhase) =>
+          update({ startPhase, steps: undefined })
+        }
         skippedSteps={setup.skippedSteps}
         onSkipToggle={toggleSkip}
+        flowSteps={
+          setup.steps ?? defaultFlowSteps(setup.skippedSteps, setup.startPhase)
+        }
+        onArrange={arrange}
         stepMinutes={setup.stepMinutes}
         onStepMinutesChange={(step, minutes) => {
           setFitBase(null);
