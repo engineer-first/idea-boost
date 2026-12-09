@@ -212,6 +212,17 @@ export const AllInteractionStates: Story = {
 
 export const Connected: Story = { args: { connectionStatus: "open" } };
 
+// 設定を変えられなかったときは、閉じるか状態が届き直すまで上の帯で知らせる。
+export const SettingFailed: Story = {
+  args: {
+    connectionStatus: "open",
+    failureNotice: {
+      message: "時間を変えられませんでした。もう一度お試しください。",
+      onDismiss: fn(),
+    },
+  },
+};
+
 export const AuthRequired: Story = {
   args: { connectionStatus: "auth-required" },
 };

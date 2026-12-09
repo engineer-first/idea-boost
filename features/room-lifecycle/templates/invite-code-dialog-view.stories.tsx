@@ -55,3 +55,11 @@ export const IdentityUnavailable: Story = {
     message: GUEST_IDENTITY_UNAVAILABLE_ACTION_MESSAGE,
   },
 };
+
+// 参加できなかった理由は、押したボタンのあるダイアログの中に出す。
+export const JoinFailed: Story = {
+  args: {
+    message:
+      "参加できるルームが見つかりません。ルームが終了したか、招待コードが無効な可能性があります。招待元に確認してください。",
+  },
+};
