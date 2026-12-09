@@ -63,6 +63,36 @@ export function peekPendingRoomRecipe(roomId: string): PendingRoomStart | null {
   }
 }
 
+// マインドマップで作った部屋の、「始まったらテーマを真ん中の付箋に置く」控え。作った本人のタブが
+// 開始待ちで残し、フリーボードが始まった板で 1 回だけ使う。使えないストレージでは置かない（手で書ける）。
+const centerKeyOf = (roomId: string) => `idea-boost:mind-map-center:${roomId}`;
+
+export function savePendingMindMapCenter(roomId: string): void {
+  try {
+    sessionStorage.setItem(centerKeyOf(roomId), "1");
+  } catch {
+    // 控えられなくても、真ん中の付箋は手で書ける。
+  }
+}
+
+export function peekPendingMindMapCenter(roomId: string): boolean {
+  try {
+    return sessionStorage.getItem(centerKeyOf(roomId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function takePendingMindMapCenter(roomId: string): boolean {
+  const pending = peekPendingMindMapCenter(roomId);
+  try {
+    sessionStorage.removeItem(centerKeyOf(roomId));
+  } catch {
+    // 消せなくても、使う側が 1 回だけにする。
+  }
+  return pending;
+}
+
 export function takePendingRoomRecipe(roomId: string): PendingRoomStart | null {
   const recipeId = peekPendingRoomRecipe(roomId);
   try {

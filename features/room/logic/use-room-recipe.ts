@@ -5,12 +5,14 @@ import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
+  ROOM_START_MIND_MAP,
 } from "@/contracts/room-recipes";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
 import {
   peekPendingRoomRecipe,
+  savePendingMindMapCenter,
   takePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
 import { applyRoomRecipe } from "./room-recipe";
@@ -65,6 +67,12 @@ export function useRoomRecipe({
     }
     if (recipeId === ROOM_START_FREE_BOARD) {
       chooseFreeBoard();
+      return;
+    }
+    // マインドマップはフリーボードにし、始まったらテーマを真ん中の付箋に置く（枝の道具は既定で使う）。
+    if (recipeId === ROOM_START_MIND_MAP) {
+      chooseFreeBoard();
+      savePendingMindMapCenter(roomId);
       return;
     }
     // ステップと時間は既定（課題からアイデアまでと同じ）のまま、アイデアのフェーズから始める。

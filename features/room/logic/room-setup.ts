@@ -6,6 +6,7 @@ import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
+  ROOM_START_MIND_MAP,
   type RoomStartChoice,
 } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
@@ -53,6 +54,13 @@ function sendIfChanged<T>({ value, change }: Setting<T>, next: T): void {
 export function roomSetupOf(choice: RoomStartChoice): RoomSetup {
   if (choice === ROOM_START_FREE_BOARD)
     return { ...DEFAULT_ROOM_SETUP, boardMode: "free" };
+  // マインドマップはフリーボードで、枝の道具を必ず使う。
+  if (choice === ROOM_START_MIND_MAP)
+    return {
+      ...DEFAULT_ROOM_SETUP,
+      boardMode: "free",
+      boardFeatures: { ...DEFAULT_ROOM_SETUP.boardFeatures, branch: true },
+    };
   const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
   const recipe = getRoomRecipe(ideasOnly ? "thorough" : choice);
   return {

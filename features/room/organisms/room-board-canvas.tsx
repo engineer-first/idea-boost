@@ -347,6 +347,8 @@ export type RoomBoardCanvasProps = {
     content: string,
     onSettled?: (childId: string | null) => void,
   ) => boolean;
+  // マインドマップで真ん中に置いたテーマの付箋。板に載ったら 1 回だけ選んで枝の欄を開く。
+  branchStartNoteId?: string | null;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
   // 枝の道具を使った回数を数える（たたむ・広げる・並べ直すは送り先が無いので、ここで知らせる）。
@@ -485,6 +487,7 @@ export function RoomBoardCanvas({
   onDeleteStroke,
   branches = NO_BRANCHES,
   onGrowBranch,
+  branchStartNoteId,
   onConnectBranch,
   onDisconnectBranch,
   onBranchToolUsed,
@@ -809,6 +812,24 @@ export function RoomBoardCanvas({
   useEffect(() => {
     if (continueTarget !== null) onSelectRef.current(continueTarget);
   }, [continueTarget]);
+  const branchStartReady =
+    branchAvailable &&
+    branchStartNoteId != null &&
+    notes.some((note) => note.id === branchStartNoteId)
+      ? branchStartNoteId
+      : null;
+  const branchStarted = useRef<string | null>(null);
+  useEffect(() => {
+    if (branchStartReady === null || branchStarted.current === branchStartReady)
+      return;
+    branchStarted.current = branchStartReady;
+    setBranchContinue({
+      from: branchStartReady,
+      to: branchStartReady,
+      arrived: true,
+    });
+    onSelectRef.current(branchStartReady);
+  }, [branchStartReady]);
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
   const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;

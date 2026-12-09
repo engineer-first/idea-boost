@@ -4,7 +4,10 @@ import { listFlowSteps } from "@/contracts/room-flow";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { stepKeyOf } from "@/contracts/step-minutes";
-import { savePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
+import {
+  peekPendingMindMapCenter,
+  savePendingRoomRecipe,
+} from "@/lib/room-client/pending-room-recipe";
 import { getPlannedStepMinutes } from "./step-minutes";
 import { useRoomRecipe } from "./use-room-recipe";
 
@@ -95,6 +98,14 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(changeStepMinutes).not.toHaveBeenCalled();
     rerender({ ready: true, ideasOnlyReady: true, customReady: true });
     expect(chooseFreeBoard).toHaveBeenCalledOnce();
+  });
+
+  it("作るときにマインドマップを選んだ部屋は、開始待ちでフリーボードにし、始まったらテーマを真ん中に置く控えを残す", () => {
+    savePendingRoomRecipe(roomId, "mind-map");
+    const { chooseFreeBoard, replaceSkippedSteps } = setup(true);
+    expect(chooseFreeBoard).toHaveBeenCalledOnce();
+    expect(replaceSkippedSteps).not.toHaveBeenCalled();
+    expect(peekPendingMindMapCenter(roomId)).toBe(true);
   });
 
   it("作るときにアイデアだけ出すを選んだ部屋は、アイデアから始めるにし、流れの設定は送らない", () => {

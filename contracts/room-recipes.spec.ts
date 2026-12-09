@@ -4,6 +4,7 @@ import {
   getRoomRecipe,
   ROOM_RECIPES,
   RoomRecipeIdSchema,
+  RoomStartChoiceSchema,
   roomRecipeTotalMinutes,
 } from "./room-recipes";
 import { SkippedStepsSchema } from "./skipped-steps";
@@ -56,6 +57,11 @@ describe("部屋を作るときに選ぶ流れの見本", () => {
       "3-3",
       "3-4",
     ]);
+  });
+
+  it("作るときの選び方にマインドマップがある（流れの見本ではない）", () => {
+    expect(RoomStartChoiceSchema.safeParse("mind-map").success).toBe(true);
+    expect(RoomRecipeIdSchema.safeParse("mind-map").success).toBe(false);
   });
 
   it("見本の ID は決まったものだけを受理する", () => {

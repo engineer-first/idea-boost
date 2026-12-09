@@ -93,6 +93,42 @@
 .free .note:nth-child(3) {
   rotate: -1deg;
 }
+/* マインドマップは、真ん中のテーマから右へ枝を伸ばす。 */
+.mindmap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mindmapBranches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 24px;
+  padding-left: 20px;
+  border-left: 1.5px solid var(--ib-color-line-strong);
+}
+.mindmapBranches .note {
+  position: relative;
+}
+.mindmapBranches .note::before {
+  position: absolute;
+  top: 50%;
+  left: -20px;
+  width: 20px;
+  border-top: 1.5px solid var(--ib-color-line-strong);
+  content: "";
+}
+.mindmap > .note {
+  position: relative;
+}
+.mindmap > .note::after {
+  position: absolute;
+  top: 50%;
+  right: -24px;
+  width: 24px;
+  border-top: 1.5px solid var(--ib-color-line-strong);
+  content: "";
+}
 .how {
   margin-top: 16px;
   color: var(--ib-color-muted);

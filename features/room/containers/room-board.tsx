@@ -36,6 +36,7 @@ import {
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { notify } from "@/lib/notify";
+import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
@@ -143,6 +144,9 @@ export function RoomBoard({
     values?: Record<string, string | number>,
   ) => string;
   const branchMessages = useTranslations("app.freeBoard.branch");
+  const mindMapMessages = useTranslations("app.freeBoard.mindMap");
+  const mindMapCenterOperationRef = useRef<string | null>(null);
+  const [mindMapCenterId, setMindMapCenterId] = useState<string | null>(null);
   const completionNavigationStarted = useRef(false);
   // 自分が「まって！」で止めた工程。準備ができたら自分で押すよう、次へを光らせる。
   const [heldPhaseRevision, setHeldPhaseRevision] = useState<number | null>(
@@ -546,6 +550,14 @@ export function RoomBoard({
     const receivedAt = Date.now();
     drafts.applyMessage(message);
     if (candidates.applyMessage(message)) return;
+    if (
+      message.type === "note:inserted" &&
+      message.operationId !== undefined &&
+      message.operationId === mindMapCenterOperationRef.current
+    ) {
+      mindMapCenterOperationRef.current = null;
+      setMindMapCenterId(message.note.id);
+    }
     if (message.type === "note:inserted" && message.operationId !== undefined) {
       const grow = pendingGrowsRef.current.get(message.operationId);
       pendingGrowsRef.current.delete(message.operationId);
@@ -988,6 +1000,31 @@ export function RoomBoard({
     ],
   );
 
+  // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマを真ん中の付箋に置く。
+  // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
+  const freeBoardStarted =
+    roomState.phase.kind === "free" &&
+    connectionStatus === "open" &&
+    roomName.loaded;
+  const sharedNoteCount = notes.notes.filter(
+    (note) => note.visibility === "shared",
+  ).length;
+  const mindMapFallbackName = mindMapMessages("center");
+  useEffect(() => {
+    if (!freeBoardStarted || !takePendingMindMapCenter(roomId)) return;
+    if (sharedNoteCount > 0) return;
+    // ふつうの付箋と同じく、見えている所を添えて送る（スマホでも画面の中に置く）。
+    mindMapCenterOperationRef.current = handleAddPrivateNote(
+      roomName.name ?? mindMapFallbackName,
+    );
+  }, [
+    freeBoardStarted,
+    handleAddPrivateNote,
+    roomId,
+    roomName.name,
+    mindMapFallbackName,
+    sharedNoteCount,
+  ]);
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
   const presenterCamera =
     boardInteractions.liveCamera ?? boardInteractions.camera;
@@ -1345,6 +1382,7 @@ export function RoomBoard({
         onDeleteStroke={handleDeleteStroke}
         branches={roomState.branches}
         onGrowBranch={handleGrowBranch}
+        branchStartNoteId={mindMapCenterId}
         onConnectBranch={handleConnectBranch}
         onDisconnectBranch={handleDisconnectBranch}
         onBranchToolUsed={handleBranchToolUsed}

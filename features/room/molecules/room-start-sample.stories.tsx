@@ -54,3 +54,10 @@ export const Narrow: Story = { parameters: { sampleWidth: 358 } };
 export const FreeBoardNarrow: Story = {
   parameters: { choice: "free-board", sampleWidth: 358 },
 };
+
+// マインドマップは、テーマを真ん中に置いて右へ枝を伸ばした形を見せる。
+export const MindMap: Story = { parameters: { choice: "mind-map" } };
+
+export const MindMapNarrow: Story = {
+  parameters: { choice: "mind-map", sampleWidth: 358 },
+};

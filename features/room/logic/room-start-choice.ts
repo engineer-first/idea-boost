@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from "react";
 import {
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
+  ROOM_START_MIND_MAP,
   type RoomStartChoice,
 } from "@/contracts/room-recipes";
 
@@ -17,6 +18,7 @@ export const ROOM_START_PRESETS = [
   ROOM_START_IDEAS_ONLY,
   "quick",
   ROOM_START_FREE_BOARD,
+  ROOM_START_MIND_MAP,
 ] as const satisfies readonly RoomStartChoice[];
 
 export type RoomStartChoiceState = {

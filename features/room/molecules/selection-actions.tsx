@@ -14,7 +14,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useState, useSyncExternalStore } from "react";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import type { NoteArrangement } from "../logic/free-board-arrange";
 import type { BranchActions } from "../logic/free-board-branches";
@@ -64,6 +64,15 @@ export type SelectionBranchProps = {
   onArrange: () => void;
 };
 
+// Tab を押せる端末か。細かく指せる道具（マウス・トラックパッド）があれば、キーボードもあるとみなす。
+const FINE_POINTER = "(any-pointer: fine)";
+function subscribeFinePointer(onChange: () => void): () => void {
+  const query = window.matchMedia?.(FINE_POINTER);
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+const hasFinePointer = () => window.matchMedia?.(FINE_POINTER).matches ?? true;
+
 // フリーボードで選んだ付箋のすぐ上に出す、小さな操作の列。
 // 前に出すのは選んだときに済むので置かず、鍵（ロック）も置かない。
 export function SelectionActions({
@@ -80,9 +89,20 @@ export function SelectionActions({
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   const tb = useTranslations("app.freeBoard.branch");
-  const [growing, setGrowing] = useState(false);
+  // 選び直しで現れた（マインドマップの真ん中の付箋など）ときは、開いた欄から始める。
+  const [growing, setGrowing] = useState(
+    () =>
+      branch?.actions.grow != null &&
+      branch.continueFrom === branch.actions.grow,
+  );
   const [draft, setDraft] = useState("");
   const describedBy = useId();
+  // Tab の無いスマホ・タブレットでは、Tab の案内を出さない。
+  const canTab = useSyncExternalStore(
+    subscribeFinePointer,
+    hasFinePointer,
+    () => true,
+  );
   const actions = branch?.actions;
   // 選ぶ付箋が変わったら、開いた欄と書きかけを前の付箋の子にしない。
   const growTarget = actions?.grow ?? null;
@@ -278,7 +298,9 @@ export function SelectionActions({
             aria-label={tb("growLabel")}
             aria-describedby={describedBy}
             aria-keyshortcuts="Enter Tab Shift+Tab"
-            placeholder={tb("growPlaceholder")}
+            placeholder={tb(
+              canTab ? "growPlaceholder" : "growPlaceholderTouch",
+            )}
             maxLength={NOTE_CONTENT_MAX_LENGTH}
             value={draft}
             disabled={disabled}

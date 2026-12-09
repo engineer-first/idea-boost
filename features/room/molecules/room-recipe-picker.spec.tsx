@@ -88,7 +88,11 @@ describe("ルームを作るときの流れ", () => {
       "ideas-only",
       "quick",
       "free-board",
+      "mind-map",
     ]);
+    expect(
+      screen.getByRole("radio", { name: /マインドマップ/ }),
+    ).toHaveAccessibleName(expect.stringContaining("テーマを真ん中に"));
     const main = screen.getByRole("radio", { name: /課題からアイデアまで/ });
     expect(main).toBeChecked();
     expect(main).toHaveAccessibleName(expect.stringContaining("80分"));
