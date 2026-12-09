@@ -56,6 +56,9 @@ IssueはWhyと提供したい体験を短く伝え、PBI本文冒頭のユーザ
   同じテストが green になったことを確認し、その後にリファクタリングする。
 - Worker / Durable Object は `@cloudflare/vitest-plugin`
   （`npm run test:workers`）でテストする。
+- このリポジトリのビルド・デプロイ・ローカル開発は Wrangler のまま（`cf dev` / `build` / `deploy` / `migrate` は使わない）。
+  Cloudflare の文書は `cf docs search`、コマンド探しは `cf cli search`、API の形は `cf schema` で調べ、
+  資源を変える `cf` コマンドは先に `--dry-run` で送る中身を確かめる（[cf と coding agents](https://developers.cloudflare.com/cf/agents/)）。
 - 完了前に変更範囲に必要なテスト・型・lint を実行する。
   コマンドの正本は [package.json](package.json)、CI の検査は
   [.github/workflows/ci.yml](.github/workflows/ci.yml) と [browser.yml](.github/workflows/browser.yml)。
