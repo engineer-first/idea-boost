@@ -7,6 +7,7 @@ import {
 } from "../../contracts/grouping";
 import {
   isGroupingStep,
+  isIdeaDecisionStep,
   isIdeaMappingStep,
   isIdeaSharingStep,
   isResultStep,
@@ -514,7 +515,7 @@ function usesIdeaMapCoordinates(phase: ReturnType<typeof getPhase>): boolean {
   return (
     isIdeaSharingStep(phase) ||
     isIdeaMappingStep(phase) ||
-    (phase.kind === "step" && phase.phase === 3 && isResultStep(phase))
+    isIdeaDecisionStep(phase)
   );
 }
 

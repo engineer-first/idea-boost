@@ -31,7 +31,7 @@ export function isAdditionalWriting(
   sql: SqlStorage,
   phase: RoomPhase,
 ): boolean {
-  if (!isPersonalWritingStep(phase)) return false;
+  if (phase.kind !== "step" || !isPersonalWritingStep(phase)) return false;
   return (
     sql
       .exec(

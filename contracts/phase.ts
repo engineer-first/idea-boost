@@ -171,9 +171,7 @@ function isStepKind(phase: RoomPhase, kind: StepKind): boolean {
 
 // 書くステップ。個人執筆中は共有付箋を記録として凍結し、本人の
 // private 付箋だけを変更できるよう、Worker の認可と進行処理で共有する。
-export function isPersonalWritingStep(
-  phase: RoomPhase,
-): phase is RoomStepPhase {
+export function isPersonalWritingStep(phase: RoomPhase): boolean {
   return isStepKind(phase, "write");
 }
 
@@ -194,6 +192,11 @@ export function isIdeaSharingStep(phase: RoomPhase): boolean {
   return (
     phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "share")
   );
+}
+
+// アイデアのフェーズの決定。成果を公開できる。
+export function isIdeaDecisionStep(phase: RoomPhase): boolean {
+  return phase.kind === "step" && phase.phase === 3 && isResultStep(phase);
 }
 
 // アイデアのフェーズの2軸（価値×実現のしやすさで評価する）。

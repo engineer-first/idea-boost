@@ -97,7 +97,13 @@ export function isTimerExemptPersonalNoteMutation(
     return FREE_BOARD_MUTATIONS.includes(
       isNoteMoveTransactionMessage(message) ? "note:move" : message.type,
     );
-  if (!(isPersonalWritingStep(phase) && phase.phase === startPhase))
+  if (
+    !(
+      phase.kind === "step" &&
+      isPersonalWritingStep(phase) &&
+      phase.phase === startPhase
+    )
+  )
     return false;
   switch (message.type) {
     case "note:create":
