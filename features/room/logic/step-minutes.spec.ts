@@ -44,4 +44,17 @@ describe("並べ替えた並び（ADR 0045）の時間は、位置でなくス�
       getStepTimerDurationMs(buildPhaseStep(4, 1), {}),
     );
   });
+
+  it("足したステップ（x の識別子）は、変えた時間を持たず、その位置の種類の進行ガイドの目安を使う", () => {
+    const added = {
+      kind: "step",
+      phase: 3,
+      step: 1,
+      stepKind: "write",
+      stepId: "x1",
+    } as const;
+    expect(getStepTimerDurationMs(added, { "3-1": 9 })).toBe(
+      getStepTimerDurationMs(buildPhaseStep(1, 3), {}),
+    );
+  });
 });

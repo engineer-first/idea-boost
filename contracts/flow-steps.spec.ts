@@ -177,57 +177,69 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     ({ kind: "step", phase, step }) as const;
 
   it("進行状態に、並びのその位置のステップの種類を添える", () => {
-    expect(withStepKind(at(1, 1), custom)).toMatchObject({
+    expect(withStepKind(at(1, 1), custom)).toEqual({
       ...at(1, 1),
       stepKind: "share",
+      stepId: "1-2",
     });
-    expect(withStepKind({ kind: "lobby" }, custom)).toMatchObject({ kind: "lobby" });
+    expect(withStepKind({ kind: "lobby" }, custom)).toEqual({ kind: "lobby" });
   });
 
   it("開始は並びの先頭、次は並びの次のステップへ進み、最後ではそのまま", () => {
-    expect(firstFlowPhase(custom)).toMatchObject({ ...at(1, 1), stepKind: "share" });
-    expect(nextFlowPhase(at(1, 3), custom)).toMatchObject({
+    expect(firstFlowPhase(custom)).toEqual({
+      ...at(1, 1),
+      stepKind: "share",
+      stepId: "1-2",
+    });
+    expect(nextFlowPhase(at(1, 3), custom)).toEqual({
       ...at(1, 4),
       stepKind: "decide",
+      stepId: "1-5",
     });
-    expect(nextFlowPhase(at(1, 5), custom)).toMatchObject({
+    expect(nextFlowPhase(at(1, 5), custom)).toEqual({
       ...at(3, 1),
       stepKind: "write",
+      stepId: "3-1",
     });
     const last = { ...at(3, 1), stepKind: "write" } as const;
     expect(nextFlowPhase(last, custom)).toBe(last);
-    expect(nextFlowPhase({ kind: "lobby" }, custom)).toMatchObject(
+    expect(nextFlowPhase({ kind: "lobby" }, custom)).toEqual(
       firstFlowPhase(custom),
     );
   });
 
   it("既定の並びでは、今の進み方と同じ", () => {
     const steps = defaultFlowSteps(["1-3"], 1);
-    expect(nextFlowPhase(at(1, 2), steps)).toMatchObject({
+    expect(nextFlowPhase(at(1, 2), steps)).toEqual({
       ...at(1, 4),
       stepKind: "vote",
+      stepId: "1-4",
     });
-    expect(firstFlowPhase(defaultFlowSteps([], 3))).toMatchObject({
+    expect(firstFlowPhase(defaultFlowSteps([], 3))).toEqual({
       ...at(3, 1),
       stepKind: "write",
+      stepId: "3-1",
     });
   });
 
   it("フリーボードの次は、アイデアのフェーズの最初の決定", () => {
-    expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toMatchObject({
+    expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toEqual({
       ...at(3, 5),
       stepKind: "decide",
+      stepId: "3-5",
     });
   });
 
   it("投票のやり直し・書き直しは、同じフェーズで今より前のいちばん近いその種類へ戻る", () => {
-    expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toMatchObject({
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toEqual({
       ...at(1, 3),
       stepKind: "vote",
+      stepId: "x1",
     });
-    expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toMatchObject({
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toEqual({
       ...at(1, 2),
       stepKind: "write",
+      stepId: "1-1",
     });
     expect(previousFlowPhaseOfKind(at(1, 1), custom, "write")).toBeNull();
     expect(hasFlowStepOfKind(custom, 3, "vote")).toBe(false);

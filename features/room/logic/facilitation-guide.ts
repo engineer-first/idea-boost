@@ -1,8 +1,8 @@
+import { defaultStepPositionOf } from "@/contracts/flow-steps";
 import {
   isIdeaDecisionStep,
   isSharingStep,
   type RoomPhase,
-  stepIdOf,
 } from "@/contracts/phase";
 import {
   DOT_VOTE_CRITERIA,
@@ -391,11 +391,9 @@ export function getFacilitationGuide(
 ): FacilitationGuideContent | null {
   // フリーボードは進め方を案内しない（白板として自由に使う）。
   if (phase.kind !== "step") return null;
-  // 並べ替えた並び（ADR 0045）でも、そのステップの識別子の案内を使う。
-  const [guidePhase, guideStep] = stepIdOf(phase).split("-").map(Number);
-  const guide =
-    FACILITATION_GUIDES[guidePhase as 1 | 2 | 3]?.[guideStep] ??
-    FACILITATION_GUIDES[phase.phase][phase.step];
+  // 並べ替えた並び（ADR 0045）でも、そのステップの識別子（足したステップは同じ種類）の案内を使う。
+  const position = defaultStepPositionOf(phase);
+  const guide = FACILITATION_GUIDES[position.phase][position.step];
   return {
     ...guide,
     hostTimerGuide: isSharingStep(phase)

@@ -4,7 +4,7 @@ import {
   type SharingState,
   SharingStateSchema,
 } from "../../contracts/room-protocol";
-import { stepKeyOf } from "../../contracts/step-minutes";
+import { changedStepMinutesOf } from "../../contracts/step-minutes";
 import { isMember, listMembers } from "./members";
 import {
   getStepMinutes,
@@ -33,7 +33,7 @@ const DEFAULT_SHARING_TURN_MS = 180_000;
 // 変えていなければ既定の 3 分。前の共有ステップや書き直し前に変えた発表時間は持ち越さない。
 function sharingTurnDurationMs(sql: SqlStorage, phase: RoomPhase): number {
   if (phase.kind !== "step") return DEFAULT_SHARING_TURN_MS;
-  const minutes = getStepMinutes(sql)[stepKeyOf(phase)];
+  const minutes = changedStepMinutesOf(getStepMinutes(sql), phase);
   return minutes
     ? minutes * SHARING_TURN_MS_PER_STEP_MINUTE
     : DEFAULT_SHARING_TURN_MS;

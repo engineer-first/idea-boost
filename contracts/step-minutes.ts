@@ -25,14 +25,21 @@ export const STEP_KEYS = [
 export const StepKeySchema = z.enum(STEP_KEYS);
 export type StepKey = z.infer<typeof StepKeySchema>;
 
-// ステップの変更の鍵。並べ替えた並び（ADR 0045）では添えた識別子、添えていなければ位置で作る。
-// PHASE_STEP_COUNTS の範囲のステップと、既定の識別子は必ず STEP_KEYS にある。
-export function stepKeyOf(phase: {
-  phase: 1 | 2 | 3;
-  step: number;
-  stepId?: string;
-}): StepKey {
-  return StepKeySchema.parse(phase.stepId ?? `${phase.phase}-${phase.step}`);
+// ステップ番号から変更の鍵を作る。PHASE_STEP_COUNTS の範囲のステップは必ず STEP_KEYS にある。
+export function stepKeyOf(phase: { phase: 1 | 2 | 3; step: number }): StepKey {
+  return StepKeySchema.parse(`${phase.phase}-${phase.step}`);
+}
+
+// 待機室で変えたそのステップの時間。並べ替えた並び（ADR 0045）では添えた識別子で引き、
+// 添えていなければ位置で引く。足したステップ（"x" の識別子）は変えた時間を持たない。
+export function changedStepMinutesOf(
+  stepMinutes: StepMinutesMap,
+  phase: { phase: 1 | 2 | 3; step: number; stepId?: string },
+): number | undefined {
+  const key = StepKeySchema.safeParse(
+    phase.stepId ?? `${phase.phase}-${phase.step}`,
+  );
+  return key.success ? stepMinutes[key.data] : undefined;
 }
 
 export const StepMinutesSchema = z
