@@ -42,7 +42,9 @@ export function RoomTimerGauge({
   const ended = display.ended;
   const paused = timer.status === "paused";
   const extensionUsed = timer.status !== "idle" && !!timer.extensionUsed;
-  const idle = timer.status === "idle" || (restartable && ended);
+  // 時間切れはサーバーが終了にしてから受け付けるので、画面の残り0秒では待つ。
+  const idle =
+    timer.status === "idle" || (restartable && timer.status === "ended");
 
   useEffect(() => {
     if (timer.status !== "running") return;

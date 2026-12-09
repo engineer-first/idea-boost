@@ -226,6 +226,22 @@ describe("キャラクターの一言", () => {
     act(() => vi.advanceTimersByTime(15_000));
     expect(result.current.message).toBeNull();
   });
+  it("フリーボードの時間切れでは、次の工程へ進むとは言わない", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(179_000);
+    const { result } = renderHook(() =>
+      useCharacterHint({
+        phase: { kind: "free" },
+        timer: running,
+        serverOffsetMs: 0,
+        noteCount: 1,
+      }),
+    );
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(result.current.message).toContain("時間になったよ");
+    expect(result.current.message).not.toContain("工程");
+  });
+
   it("残り30秒と時間切れを優先し、同じ案内を繰り返さない", () => {
     vi.useFakeTimers();
     vi.setSystemTime(149_000);

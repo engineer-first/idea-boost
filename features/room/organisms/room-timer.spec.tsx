@@ -126,6 +126,23 @@ describe("RoomTimer", () => {
     fireEvent.click(extend);
     expect(p.onExtend).toHaveBeenCalledOnce();
   });
+  it("始め直せるタイマーでも、サーバーが時間切れにするまでは始め直さない", () => {
+    const onStart = vi.fn();
+    render(
+      <RoomTimer
+        {...props()}
+        onStart={onStart}
+        durationOptionsMs={[180_000, 300_000]}
+        timer={buildRunningTimer({ remainingMs: -500, durationMs: 180_000 })}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /押すと変える/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("room-timer"));
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it("サーバーとの時刻差を残り時間へ反映する", () => {
     render(
       <RoomTimer

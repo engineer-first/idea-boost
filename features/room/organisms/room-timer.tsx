@@ -62,7 +62,9 @@ export function RoomTimer({
   const extensionUsed = timer.status !== "idle" && !!timer.extensionUsed;
   const hasActions = paused || (ended && !extensionUsed && !restartable);
   // 始める前と時間切れの後は、押して長さを選べる（フリーボード）。
-  const choosesDuration = restartable && (timer.status === "idle" || ended);
+  // 時間切れはサーバーが終了にしてから受け付けるので、画面の残り0秒では待つ。
+  const choosesDuration =
+    restartable && (timer.status === "idle" || timer.status === "ended");
   const expanded = hasActions && !collapsed;
   /** 計時中と停止中は円の下の札に残り時間を出し、未開始と時間切れでは設定時間を出す */
   const showsRemaining =
