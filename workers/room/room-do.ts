@@ -156,6 +156,7 @@ import {
 import { decisionHandlers, isOutcomePhase } from "./decision-handlers";
 import { getCarryovers, getDecision } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
+import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -262,6 +263,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...stepMinutesHandlers,
   ...ideaMapSettingsHandlers,
   ...skippedStepsHandlers,
+  ...flowStepsHandlers,
   ...boardModeHandlers,
   ...startPhaseHandlers,
   ...boardFeatureHandlers,
@@ -303,6 +305,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:step-minutes":
     case "room:idea-map-settings":
     case "room:skipped-steps":
+    case "room:flow-steps":
     case "room:recipe-consult":
     case "room:board-mode":
     case "room:start-phase":
@@ -2601,6 +2604,7 @@ export class RoomDO extends DurableObject {
       stepMinutes: getStepMinutes(this.sql),
       ideaMapSettings: getIdeaMapSettings(this.sql),
       skippedSteps: getSkippedSteps(this.sql),
+      flowSteps: getFlowSteps(this.sql),
       boardMode: getBoardMode(this.sql),
       startPhase: getStartPhase(this.sql),
       boardFeatures: getBoardFeatures(this.sql),

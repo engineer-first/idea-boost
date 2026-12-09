@@ -30,6 +30,7 @@ import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
+import { FlowStepsSchema } from "./flow-steps";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
@@ -503,6 +504,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("room:skipped-steps"),
     skippedSteps: SkippedStepsSchema,
+    operationId: z.guid(),
+  }),
+  // ステップの並びを丸ごと送る（ADR 0045）。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
+  z.strictObject({
+    type: z.literal("room:flow-steps"),
+    steps: FlowStepsSchema,
     operationId: z.guid(),
   }),
   // 始めるフェーズ（課題から／アイデアから）を選ぶ。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
@@ -1038,6 +1045,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     skippedSteps: SkippedStepsSchema,
     operationId: z.guid(),
   }),
+  // ステップの並びが変わった（並べ替え、または外すステップ・始めるフェーズの選び直し）。
+  z.strictObject({
+    type: z.literal("room:flow-steps-changed"),
+    steps: FlowStepsSchema,
+    operationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("room:start-phase-changed"),
     startPhase: StartPhaseSchema,
@@ -1110,6 +1123,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     ideaMapSettings: IdeaMapSettingsSchema.optional(),
     // 開始待ちで外したステップ。欠落は旧サーバーで、外せない（すべて行う）とする。
     skippedSteps: SkippedStepsSchema.optional(),
+    // ステップの並び（ADR 0045）。欠落は旧サーバーで、外したステップと始めるフェーズから読む。
+    flowSteps: FlowStepsSchema.optional(),
     // AI への流れの相談。欠落は旧サーバーか AI を使えない環境で、相談の欄を出さない。
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。

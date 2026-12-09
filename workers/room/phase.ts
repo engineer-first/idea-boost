@@ -4,6 +4,11 @@ import {
   isIdeaValueFeasibilityMapCoordinate,
 } from "../../contracts/board";
 import {
+  firstFlowPhase,
+  nextFlowPhase,
+  previousFlowPhaseOfKind,
+} from "../../contracts/flow-steps";
+import {
   getNextRoomPhase,
   getRoomPhaseLabel,
   isGroupingStep,
@@ -46,6 +51,11 @@ import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
 import { clearUsedNoteDragIds } from "./drag-operations";
+import {
+  getFlowSteps,
+  hasArrangedFlowSteps,
+  resolveFlowPhase,
+} from "./flow-steps";
 import { finalizeGrouping } from "./groups";
 import {
   type HandlerCtx,
@@ -80,7 +90,7 @@ import { deleteNoteVotes, hasCompletedVoting } from "./votes";
 export function getPhase(sql: SqlStorage): RoomPhase {
   const rows = sql.exec("SELECT phase FROM room_state WHERE id = 1").toArray();
   const row = rows[0] as { phase: string } | undefined;
-  return decodePhase(row?.phase ?? "lobby");
+  return resolveFlowPhase(sql, decodePhase(row?.phase ?? "lobby"));
 }
 
 // 最初のステップの下書き（本人専用付箋）だけは、タイマーの開始・終了に関わらず
@@ -164,6 +174,11 @@ function matchesExpectedPhase(
   );
 }
 
+// 同じ位置（開始待ち・フリーボード・フェーズ×ステップ番号）か。添えたステップの種類は比べない。
+export function isSamePhasePosition(a: RoomPhase, b: RoomPhase): boolean {
+  return encodePhase(a) === encodePhase(b);
+}
+
 function encodePhase(phase: RoomPhase): string {
   if (isLobby(phase)) return "lobby";
   if (phase.kind === "free") return "free";
@@ -186,9 +201,11 @@ function decodePhase(value: string): RoomPhase {
   return parsed.success ? parsed.data : { kind: "lobby" };
 }
 
-// 開始待ちで外したステップは飛ばす。
+// 並べ替えたルームは並びの次へ、並べ替えていないルームは今と同じく外したステップを飛ばして進む。
 function nextRoomPhase(sql: SqlStorage, current: RoomPhase): RoomPhase {
-  return getNextRoomPhase(current, getSkippedSteps(sql));
+  return hasArrangedFlowSteps(sql)
+    ? nextFlowPhase(current, getFlowSteps(sql))
+    : getNextRoomPhase(current, getSkippedSteps(sql));
 }
 
 // 同フェーズの下書きは保持し、次フェーズまたは最終完了時に破棄する。
@@ -313,6 +330,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:step-minutes":
     case "room:idea-map-settings":
     case "room:skipped-steps":
+    case "room:flow-steps":
     case "room:recipe-consult":
     case "room:board-mode":
     case "room:start-phase":
@@ -1015,7 +1033,9 @@ export const phaseHandlers: MessageHandlers<
     const firstStep: RoomPhase =
       getBoardMode(ctx.sql) === "free"
         ? { kind: "free" }
-        : { kind: "step", phase: getStartPhase(ctx.sql), step: 1 };
+        : hasArrangedFlowSteps(ctx.sql)
+          ? firstFlowPhase(getFlowSteps(ctx.sql))
+          : { kind: "step", phase: getStartPhase(ctx.sql), step: 1 };
     ctx.storage.transactionSync(() => {
       recordProgressTransition(ctx.sql, getPhase(ctx.sql), firstStep, "next");
       savePhase(ctx.sql, firstStep);
@@ -1130,7 +1150,19 @@ async function restartPhase(
     replyForbidden(ctx);
     return;
   }
-  const next: RoomPhase = {
+  // 並べ替えたルームは、同じフェーズで今より前のいちばん近い投票・書くへ戻る。
+  const arranged = hasArrangedFlowSteps(ctx.sql)
+    ? previousFlowPhaseOfKind(
+        current,
+        getFlowSteps(ctx.sql),
+        revote ? "vote" : "write",
+      )
+    : null;
+  if (hasArrangedFlowSteps(ctx.sql) && !arranged) {
+    replyForbidden(ctx);
+    return;
+  }
+  const next: RoomPhase = arranged ?? {
     ...current,
     step: revote ? VOTING_STEP_BY_PHASE[current.phase] : 1,
   };

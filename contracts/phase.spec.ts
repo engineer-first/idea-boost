@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FLOW_STEPS_MAX } from "./flow-steps";
 import {
   getNextRoomPhase,
   getRoomPhaseLabel,
@@ -43,9 +44,8 @@ describe("RoomPhaseSchema", () => {
 
   it.each([
     { kind: "step", phase: 1, step: 0 },
-    { kind: "step", phase: 1, step: 6 },
-    { kind: "step", phase: 2, step: 5 },
-    { kind: "step", phase: 3, step: 6 },
+    // 並べ替えた並び（ADR 0045）では1フェーズに並びの上限まで置けるので、その先だけ拒む。
+    { kind: "step", phase: 1, step: FLOW_STEPS_MAX + 1 },
     { kind: "step", phase: 4, step: 1 },
     { kind: "step", phase: 1, step: 1.5 },
     { kind: "unknown" },

@@ -4,8 +4,13 @@ import {
   FLOW_STEPS_MAX,
   type FlowStepItem,
   FlowStepsSchema,
+  firstFlowPhase,
+  hasFlowStepOfKind,
   listOrderedFlowSteps,
+  nextFlowPhase,
+  previousFlowPhaseOfKind,
   readFlowSteps,
+  withStepKind,
 } from "./flow-steps";
 import { listFlowSteps } from "./room-flow";
 import { DEFAULT_ROOM_SETUP, RoomSetupSchema } from "./room-setup";
@@ -54,6 +59,14 @@ describe("ルームごとのステップの並び（ADR 0045）", () => {
       item("2-1", 2, "write"),
     ];
     expect(FlowStepsSchema.safeParse(steps).success).toBe(true);
+  });
+
+  it("既定の並びから外しただけの並びは、今と同じく既定の鍵の番号で数える", () => {
+    expect(
+      listOrderedFlowSteps(defaultFlowSteps(["1-3"], 1))
+        .slice(0, 4)
+        .map((step) => step.positionKey),
+    ).toEqual(["1-1", "1-2", "1-4", "1-5"]);
   });
 
   it("フェーズの中の何番目かを、並びの順で数える", () => {
@@ -148,5 +161,76 @@ describe("ルームごとのステップの並び（ADR 0045）", () => {
     expect(
       RoomSetupSchema.safeParse({ ...DEFAULT_ROOM_SETUP, steps: [] }).success,
     ).toBe(false);
+  });
+});
+
+describe("ルームの並びで進む（ADR 0045）", () => {
+  const custom = [
+    item("1-2", 1, "share"),
+    item("1-1", 1, "write"),
+    item("x1", 1, "vote"),
+    item("1-5", 1, "decide"),
+    item("x2", 1, "vote"),
+    item("3-1", 3, "write"),
+  ];
+  const at = (phase: 1 | 2 | 3, step: number) =>
+    ({ kind: "step", phase, step }) as const;
+
+  it("進行状態に、並びのその位置のステップの種類を添える", () => {
+    expect(withStepKind(at(1, 1), custom)).toEqual({
+      ...at(1, 1),
+      stepKind: "share",
+    });
+    expect(withStepKind({ kind: "lobby" }, custom)).toEqual({ kind: "lobby" });
+  });
+
+  it("開始は並びの先頭、次は並びの次のステップへ進み、最後ではそのまま", () => {
+    expect(firstFlowPhase(custom)).toEqual({ ...at(1, 1), stepKind: "share" });
+    expect(nextFlowPhase(at(1, 3), custom)).toEqual({
+      ...at(1, 4),
+      stepKind: "decide",
+    });
+    expect(nextFlowPhase(at(1, 5), custom)).toEqual({
+      ...at(3, 1),
+      stepKind: "write",
+    });
+    const last = { ...at(3, 1), stepKind: "write" } as const;
+    expect(nextFlowPhase(last, custom)).toBe(last);
+    expect(nextFlowPhase({ kind: "lobby" }, custom)).toEqual(
+      firstFlowPhase(custom),
+    );
+  });
+
+  it("既定の並びでは、今の進み方と同じ", () => {
+    const steps = defaultFlowSteps(["1-3"], 1);
+    expect(nextFlowPhase(at(1, 2), steps)).toEqual({
+      ...at(1, 4),
+      stepKind: "vote",
+    });
+    expect(firstFlowPhase(defaultFlowSteps([], 3))).toEqual({
+      ...at(3, 1),
+      stepKind: "write",
+    });
+  });
+
+  it("フリーボードの次は、アイデアのフェーズの最初の決定", () => {
+    expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toEqual({
+      ...at(3, 5),
+      stepKind: "decide",
+    });
+  });
+
+  it("投票のやり直し・書き直しは、同じフェーズで今より前のいちばん近いその種類へ戻る", () => {
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toEqual({
+      ...at(1, 3),
+      stepKind: "vote",
+    });
+    expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toEqual({
+      ...at(1, 2),
+      stepKind: "write",
+    });
+    expect(previousFlowPhaseOfKind(at(1, 1), custom, "write")).toBeNull();
+    expect(hasFlowStepOfKind(custom, 3, "vote")).toBe(false);
+    expect(hasFlowStepOfKind(custom, 1, "vote")).toBe(true);
   });
 });

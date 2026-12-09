@@ -4,6 +4,7 @@
 // skipped-steps.ts の SKIPPABLE_STEP_KEYS・画面のステップ名（messages）をそろえる。
 // フェーズを足すときは RoomPhaseSchema も拡張する。
 import { z } from "zod";
+import { FLOW_STEPS_MAX } from "./flow-steps";
 import {
   listFlowSteps,
   ROOM_FLOW,
@@ -76,19 +77,19 @@ export const RoomPhaseSchema = z.union([
   z.object({
     kind: z.literal("step"),
     phase: z.literal(1),
-    step: z.int().min(1).max(PHASE_STEP_COUNTS[1]),
+    step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(2),
-    step: z.int().min(1).max(PHASE_STEP_COUNTS[2]),
+    step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(3),
-    step: z.int().min(1).max(PHASE_STEP_COUNTS[3]),
+    step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
   }),
 ]);

@@ -1,4 +1,5 @@
 import { isLobby } from "../../contracts/phase";
+import { clearArrangedFlowSteps } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { getPhase } from "./phase";
@@ -20,6 +21,7 @@ export const startPhaseHandlers: MessageHandlers<"room:start-phase"> = {
       "INSERT INTO start_phase(id, phase) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET phase = excluded.phase",
       message.startPhase,
     );
+    clearArrangedFlowSteps(ctx, message.operationId);
     ctx.broadcaster.broadcastToAll({
       type: "room:start-phase-changed",
       startPhase: getStartPhase(ctx.sql),
