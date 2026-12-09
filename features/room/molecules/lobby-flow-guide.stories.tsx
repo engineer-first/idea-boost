@@ -138,7 +138,6 @@ export const SkippableStepsNarrow: Story = {
   render: (args) => <SkippableSteps {...args} />,
 };
 
-// 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
 // 同じ種類が 2 つ以上外れていると、部品を押したときに入る所を選ぶ。
 export const SkippableStepsSameKind: Story = {
   name: "ステップを外せる（投票を 3 つ外した）",
@@ -152,6 +151,7 @@ export const SkippableStepsDisabled: Story = {
   render: (args) => <SkippableSteps {...args} />,
 };
 
+// 進め方を選ぶ。開始待ちの中の参加者なら誰でも選べ、全員の画面に同じ選択が出る。
 export const BoardModeFlow: Story = {
   name: "進め方：課題からアイデアまで",
   args: {
