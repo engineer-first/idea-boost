@@ -84,6 +84,8 @@ export const WithBranch: Story = {
     branch: {
       actions: { grow: "a", disconnect: "a", arrange: "a", connect: null },
       onGrow: () => true,
+      onAscend: () => true,
+      parentLabel: "新しい機能",
       onConnect: fn(),
       onDisconnect: fn(),
       onArrange: fn(),

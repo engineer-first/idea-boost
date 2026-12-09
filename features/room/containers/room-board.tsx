@@ -549,16 +549,23 @@ export function RoomBoard({
     if (message.type === "note:inserted" && message.operationId !== undefined) {
       const grow = pendingGrowsRef.current.get(message.operationId);
       pendingGrowsRef.current.delete(message.operationId);
-      grow?.onAdded?.(message.note.id);
+      grow?.onSettled?.(message.note.id);
+    }
+    // つなぎ直したら、返事の来ない枝は待たない（Tab で下りる途中も解く）。
+    if (message.type === "snapshot") {
+      for (const grow of pendingGrowsRef.current.values())
+        grow.onSettled?.(null);
+      pendingGrowsRef.current.clear();
     }
     if (
       message.type === "error" &&
       message.operationId !== undefined &&
       pendingGrowsRef.current.has(message.operationId)
     ) {
-      const content =
-        pendingGrowsRef.current.get(message.operationId)?.content ?? "";
+      const grow = pendingGrowsRef.current.get(message.operationId);
+      const content = grow?.content ?? "";
       pendingGrowsRef.current.delete(message.operationId);
+      grow?.onSettled?.(null);
       notify.error(
         branchMessages("growFailed", {
           content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
@@ -705,18 +712,22 @@ export function RoomBoard({
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
   // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
   const pendingGrowsRef = useRef(
-    new Map<string, { content: string; onAdded?: (childId: string) => void }>(),
+    new Map<
+      string,
+      { content: string; onSettled?: (childId: string | null) => void }
+    >(),
   );
   const handleGrowBranch = useCallback(
     (
       parentId: string,
       content: string,
-      onAdded?: (childId: string) => void,
+      onSettled?: (childId: string | null) => void,
     ) => {
       const operationId = crypto.randomUUID();
       const sent =
         send({ type: "branch:grow", parentId, content, operationId }) !== false;
-      if (sent) pendingGrowsRef.current.set(operationId, { content, onAdded });
+      if (sent)
+        pendingGrowsRef.current.set(operationId, { content, onSettled });
       return sent;
     },
     [send],

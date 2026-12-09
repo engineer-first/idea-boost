@@ -158,4 +158,12 @@ describe("選んだ付箋の枝の操作", () => {
     });
     expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveFocus();
   });
+
+  it("どの付箋の下に書くかを、欄の説明として読み上げる", () => {
+    setup({ parentLabel: "新しい機能" });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    expect(
+      screen.getByRole("textbox", { name: "枝の先に書く" }),
+    ).toHaveAccessibleDescription(/「新しい機能」の下に書きます/);
+  });
 });

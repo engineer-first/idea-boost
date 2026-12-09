@@ -372,7 +372,7 @@ export type RoomBoardViewProps = {
   onGrowBranch?: (
     parentId: string,
     content: string,
-    onAdded?: (childId: string) => void,
+    onSettled?: (childId: string | null) => void,
   ) => boolean;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
