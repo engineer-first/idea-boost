@@ -5943,7 +5943,7 @@ describe("フリーボード", () => {
     ]);
   });
 
-  it("フリーボードで自分の付箋は、選んで Delete・Backspace・消すボタンで消せる。ほかの人の付箋を含むと消すボタンは出ない", () => {
+  it("フリーボードで自分の付箋は、選んで Delete・Backspace・消すボタンで消せる（2 枚以上もまとめて）。ほかの人の付箋を含むと消すボタンは出ない", () => {
     const second = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const others = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     const notes = [
@@ -6006,6 +6006,19 @@ describe("フリーボード", () => {
       ),
     );
     expect(deleted()).toEqual([NOTE_ID, second, NOTE_ID, second]);
+
+    // 2 枚選んだときも、キーで選んだ付箋をまとめて消せる。
+    press(NOTE_ID);
+    press(second, true);
+    fireEvent.keyDown(surfaceOf(second), { key: "Delete" });
+    expect(deleted()).toEqual([
+      NOTE_ID,
+      second,
+      NOTE_ID,
+      second,
+      NOTE_ID,
+      second,
+    ]);
   });
 
   it("フリーボードで 2 枚選ぶとグループにでき、枠と名前が出る。グループの付箋を選ぶと解ける", () => {

@@ -1210,6 +1210,21 @@ export function RoomBoardCanvas({
     onPresencePointerMove(event);
   }
 
+  // フリーボードで選んだ付箋が全部自分のものなら、選択バーやキーでまとめて消せる。
+  const canDeleteSelection =
+    phase.kind === "free" &&
+    !boardInteractionBlocked &&
+    permissions.canDeleteNote &&
+    selectedSharedNotes.length > 0 &&
+    selectedSharedNotes.every((note) =>
+      canDeleteBoardNote(phase, note, currentUserId),
+    );
+  function deleteSelection() {
+    const ids = selectedSharedNotes.map((note) => note.id);
+    onSelect(null);
+    for (const id of ids) onNoteDelete(id);
+  }
+
   function handleNoteDelete(noteId: string) {
     if (selectedNoteId === noteId) {
       onSelect(null);
@@ -1249,6 +1264,11 @@ export function RoomBoardCanvas({
           canDeleteBoardNote(phase, note, currentUserId)
         }
         deletesSharedNote={phase.kind === "free"}
+        onDeleteSelection={
+          canDeleteSelection && selectionIds.includes(note.id)
+            ? handler("onDeleteSelection", deleteSelection)
+            : undefined
+        }
         canEditNote={
           sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
@@ -1800,19 +1820,7 @@ export function RoomBoardCanvas({
                             : undefined
                         }
                         onDelete={
-                          !boardInteractionBlocked &&
-                          permissions.canDeleteNote &&
-                          selectedSharedNotes.every((note) =>
-                            canDeleteBoardNote(phase, note, currentUserId),
-                          )
-                            ? () => {
-                                const ids = selectedSharedNotes.map(
-                                  (note) => note.id,
-                                );
-                                onSelect(null);
-                                for (const id of ids) onNoteDelete(id);
-                              }
-                            : undefined
+                          canDeleteSelection ? deleteSelection : undefined
                         }
                         onDuplicate={() =>
                           onDuplicateNotes(
