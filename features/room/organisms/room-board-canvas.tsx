@@ -1732,6 +1732,23 @@ export function RoomBoardCanvas({
                   ? "blur(4px)"
                   : "none",
             }}
+            onKeyDown={(event) => {
+              // 範囲ドラッグで選んだ後はフォーカスが盤面に残る。付箋の上と同じく Delete・Backspace で消す。
+              if (
+                !canDeleteSelection ||
+                (event.key !== "Delete" && event.key !== "Backspace") ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.nativeEvent.isComposing ||
+                (event.target !== event.currentTarget &&
+                  (event.target as HTMLElement).dataset.canvasBackground !==
+                    "true")
+              )
+                return;
+              event.preventDefault();
+              deleteSelection();
+            }}
             onPointerDownCapture={handleViewportPointerDown}
             onPointerUp={(event) => {
               finishAdoptionPointer(event);

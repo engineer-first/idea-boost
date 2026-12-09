@@ -6019,6 +6019,15 @@ describe("フリーボード", () => {
       NOTE_ID,
       second,
     ]);
+
+    // 範囲ドラッグで選ぶと盤面にフォーカスが残るので、盤面で押しても消せる。
+    press(NOTE_ID);
+    press(second, true);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
+    press(others);
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Delete" });
+    expect(deleted()).toHaveLength(8);
   });
 
   it("フリーボードで 2 枚選ぶとグループにでき、枠と名前が出る。グループの付箋を選ぶと解ける", () => {
