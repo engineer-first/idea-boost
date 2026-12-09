@@ -1,4 +1,4 @@
-import { NOTE_HEIGHT, NOTE_WIDTH } from "./board";
+import { CANVAS_COORDINATE_LIMIT, NOTE_HEIGHT, NOTE_WIDTH } from "./board";
 
 // フリーボードで書いた付箋は、アプリが置き場所を決める。左上から書いた順に
 // 左から右へ並べ、列が埋まったら次の行へ進む。人が動かした付箋と重なる場所は飛ばす。
@@ -99,13 +99,16 @@ export function placeFreeBoardNoteInArea(
   {
     random,
     strokes = [],
+    height: noteHeight = NOTE_HEIGHT,
   }: {
     random: () => number;
     strokes?: readonly FreeBoardPlacementArea[];
+    // 置く付箋の高さ。長い本文は高くなる。
+    height?: number;
   },
 ): { x: number; y: number } {
   const spanX = area.width - NOTE_WIDTH - AREA_MARGIN * 2;
-  const spanY = area.height - NOTE_HEIGHT - AREA_MARGIN * 2;
+  const spanY = area.height - noteHeight - AREA_MARGIN * 2;
   const minX = area.x + (spanX >= 0 ? AREA_MARGIN : 0);
   const minY = area.y + (spanY >= 0 ? AREA_MARGIN : 0);
   const notes = existing.map((note) => ({
@@ -118,7 +121,7 @@ export function placeFreeBoardNoteInArea(
   for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
     const x = Math.round(minX + Math.max(0, spanX) * random());
     const y = Math.round(minY + Math.max(0, spanY) * random());
-    const box = { x, y, width: NOTE_WIDTH, height: NOTE_HEIGHT };
+    const box = { x, y, width: NOTE_WIDTH, height: noteHeight };
     let score = 0;
     for (const note of notes) score += overlapArea(box, note);
     for (const stroke of strokes)
@@ -126,5 +129,17 @@ export function placeFreeBoardNoteInArea(
     if (best === null || score < best.score) best = { x, y, score };
     if (score === 0) break;
   }
-  return best ? { x: best.x, y: best.y } : { x: minX, y: minY };
+  const chosen = best ?? { x: minX, y: minY };
+  // 板の座標の範囲からはみ出さない（付箋の右下の端まで範囲に収める）。
+  return {
+    x: clampToCanvas(chosen.x, NOTE_WIDTH),
+    y: clampToCanvas(chosen.y, noteHeight),
+  };
+}
+
+function clampToCanvas(value: number, size: number): number {
+  return Math.min(
+    CANVAS_COORDINATE_LIMIT - size,
+    Math.max(-CANVAS_COORDINATE_LIMIT, value),
+  );
 }

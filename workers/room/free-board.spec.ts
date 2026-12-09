@@ -214,6 +214,22 @@ describe("フリーボードで進める", () => {
     }
   });
 
+  it("板の端に接した見えている所でも、板の座標の範囲に置く", async () => {
+    const { a } = await startFree();
+    const area = { x: 999_000, y: 999_400, width: 1000, height: 600 };
+    send(a, {
+      type: "note:create",
+      content: "端の案",
+      operationId: crypto.randomUUID(),
+      placementArea: area,
+    });
+    const inserted = (await replyOf(a, "note:inserted")) as {
+      note: { x: number; y: number };
+    };
+    expect(inserted.note.x + NOTE_WIDTH).toBeLessThanOrEqual(1_000_000);
+    expect(inserted.note.y + NOTE_HEIGHT).toBeLessThanOrEqual(1_000_000);
+  });
+
   it("ほかの人の付箋も書き直せ、動かせる", async () => {
     const { roomId, a, b } = await startFree();
     send(a, {
@@ -650,6 +666,23 @@ describe("フリーボードで進める", () => {
         ),
       ),
     ).toBe(FREE_BOARD_NOTE_LIMIT);
+  });
+
+  it("流れに沿って進めるときは、見えている所が届いても今までどおり置く", async () => {
+    const { a } = await setup();
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    send(a, {
+      type: "note:create",
+      content: "個人の付箋",
+      operationId: crypto.randomUUID(),
+      placementArea: { x: 50_000, y: 50_000, width: 800, height: 600 },
+    });
+    const created = (await replyOf(a, "note:inserted")) as {
+      note: { x: number; y: number; visibility: string };
+    };
+    expect(created.note.visibility).toBe("private");
+    expect(created.note.x).toBeLessThan(50_000);
   });
 
   it("流れに沿って進めるときは複製を受けない", async () => {

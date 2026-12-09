@@ -204,6 +204,10 @@ export const noteHandlers: MessageHandlers<
         ? placeFreeBoardNoteInArea(footprints, message.placementArea, {
             random: Math.random,
             strokes: listBoardStrokeBounds(ctx.sql),
+            height: getNoteHeight(
+              message.content ?? "",
+              NOTE_DEFAULT_FONT_SIZE,
+            ),
           })
         : placeFreeBoardNote(footprints)
       : {

@@ -28,15 +28,18 @@ export function freeBoardPlacementArea({
   // とても引いた画面では中央を上限の大きさに切る（境界の上限に合わせる）。
   const width = Math.min(fullWidth, FREE_BOARD_PLACEMENT_AREA_MAX_SIZE);
   const height = Math.min(fullHeight, FREE_BOARD_PLACEMENT_AREA_MAX_SIZE);
-  const clamp = (value: number) =>
-    Math.min(
-      CANVAS_COORDINATE_LIMIT,
-      Math.max(-CANVAS_COORDINATE_LIMIT, value),
-    );
-  return {
-    x: clamp(topLeft.x + (fullWidth - width) / 2),
-    y: clamp(topLeft.y + (fullHeight - height) / 2),
-    width,
-    height,
-  };
+  const x = clampSpan(topLeft.x + (fullWidth - width) / 2, width);
+  const y = clampSpan(topLeft.y + (fullHeight - height) / 2, height);
+  if (!x || !y) return null;
+  return { x: x.start, y: y.start, width: x.size, height: y.size };
+}
+
+// 始点と大きさを、板の座標の範囲（±上限）に収まるよう切る。残らなければ null。
+function clampSpan(
+  start: number,
+  size: number,
+): { start: number; size: number } | null {
+  const from = Math.max(-CANVAS_COORDINATE_LIMIT, start);
+  const to = Math.min(CANVAS_COORDINATE_LIMIT, start + size);
+  return to > from ? { start: from, size: to - from } : null;
 }

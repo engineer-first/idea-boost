@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FREE_BOARD_PLACEMENT_AREA_MAX_SIZE } from "@/contracts/room-protocol";
+import { CANVAS_COORDINATE_LIMIT } from "@/contracts/board";
+import {
+  FREE_BOARD_PLACEMENT_AREA_MAX_SIZE,
+  FreeBoardPlacementAreaSchema,
+} from "@/contracts/room-protocol";
 import { freeBoardPlacementArea } from "./free-board-placement-area";
 
 describe("フリーボードで書いた人の見えている所", () => {
@@ -42,5 +46,19 @@ describe("フリーボードで書いた人の見えている所", () => {
       width: FREE_BOARD_PLACEMENT_AREA_MAX_SIZE,
       height: FREE_BOARD_PLACEMENT_AREA_MAX_SIZE,
     });
+  });
+
+  it("板の端の近くでは、板の座標の範囲に収まるよう切る", () => {
+    const area = freeBoardPlacementArea({
+      size: { width: 1000, height: 800 },
+      insets: { top: 0, right: 0, bottom: 0, left: 0 },
+      camera: { x: -999_600, y: 999_700, zoom: 1 },
+    });
+    expect(area).not.toBeNull();
+    if (!area) return;
+    expect(area.x + area.width).toBeLessThanOrEqual(CANVAS_COORDINATE_LIMIT);
+    expect(area.y).toBeGreaterThanOrEqual(-CANVAS_COORDINATE_LIMIT);
+    expect(area.y + area.height).toBeLessThanOrEqual(CANVAS_COORDINATE_LIMIT);
+    expect(FreeBoardPlacementAreaSchema.safeParse(area).success).toBe(true);
   });
 });

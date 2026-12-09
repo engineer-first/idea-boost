@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOTE_HEIGHT, NOTE_WIDTH } from "./board";
+import { CANVAS_COORDINATE_LIMIT, NOTE_HEIGHT, NOTE_WIDTH } from "./board";
 import {
   FREE_BOARD_COLUMNS,
   FREE_BOARD_GAP,
@@ -154,5 +154,29 @@ describe("見えている所の、空いた所へ散らして置く", () => {
       x: 10,
       y: 20,
     });
+  });
+});
+
+describe("板の端の近くでも、板の座標の範囲に置く", () => {
+  it("見えている所が板の端を越えていても、付箋が端からはみ出さない", () => {
+    const area = { x: 999_500, y: -1_000_200, width: 1000, height: 600 };
+    for (let seed = 1; seed < 6; seed++) {
+      const next = placeFreeBoardNoteInArea([], area, { random: seeded(seed) });
+      expect(next.x + NOTE_WIDTH).toBeLessThanOrEqual(CANVAS_COORDINATE_LIMIT);
+      expect(next.y).toBeGreaterThanOrEqual(-CANVAS_COORDINATE_LIMIT);
+    }
+  });
+});
+
+describe("長い本文の付箋", () => {
+  it("本文の高さで見えている所に収める", () => {
+    const area = { x: 0, y: 0, width: 800, height: 500 };
+    for (let seed = 1; seed < 8; seed++) {
+      const next = placeFreeBoardNoteInArea([], area, {
+        random: seeded(seed),
+        height: 420,
+      });
+      expect(next.y + 420).toBeLessThanOrEqual(area.height);
+    }
   });
 });

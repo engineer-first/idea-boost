@@ -410,12 +410,19 @@ const PlacementAreaSizeSchema = z
   .finite()
   .positive()
   .max(FREE_BOARD_PLACEMENT_AREA_MAX_SIZE);
-export const FreeBoardPlacementAreaSchema = z.strictObject({
-  x: CanvasCoordinateSchema,
-  y: CanvasCoordinateSchema,
-  width: PlacementAreaSizeSchema,
-  height: PlacementAreaSizeSchema,
-});
+export const FreeBoardPlacementAreaSchema = z
+  .strictObject({
+    x: CanvasCoordinateSchema,
+    y: CanvasCoordinateSchema,
+    width: PlacementAreaSizeSchema,
+    height: PlacementAreaSizeSchema,
+  })
+  // 右下の端も板の座標の範囲に収める（範囲外の付箋を作らせない）。
+  .refine(
+    (area) =>
+      area.x + area.width <= CANVAS_COORDINATE_LIMIT &&
+      area.y + area.height <= CANVAS_COORDINATE_LIMIT,
+  );
 
 const NotePositionSchema = {
   x: CanvasCoordinateSchema,

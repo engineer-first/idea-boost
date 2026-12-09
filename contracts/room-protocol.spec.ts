@@ -857,6 +857,9 @@ describe("ClientMessageSchema", () => {
       { ...placementArea, width: 100_000 },
       { ...placementArea, x: Number.POSITIVE_INFINITY },
       { ...placementArea, y: 2_000_000 },
+      // 右下の端が板の座標の上限を越える所は受けない。
+      { ...placementArea, x: 1_000_000, width: 50_000 },
+      { ...placementArea, y: 990_000, height: 20_000 },
       { ...placementArea, extra: 1 },
       { x: 0, y: 0, width: 100 },
     ]) {
