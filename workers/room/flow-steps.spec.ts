@@ -334,8 +334,7 @@ describe("並べ替えた並びで進む", () => {
     });
   });
 
-  // 同じ種類の重ね・既定より長いフェーズ・決定の無いフェーズは、画面と RoomDO の受け口
-  // （時間配分・決定の持ち越し・完了）がそろうまで受け付けない（ADR 0045 の段階的な導入）。
+  // 成り立ちにくい並びも拒まない（ADR 0045）。画面でやさしく知らせ、RoomDO は空のまま進める。
   it.each([
     [
       "同じフェーズに同じ種類を重ねる",
@@ -401,13 +400,32 @@ describe("並べ替えた並びで進む", () => {
         { id: "1-2", phase: 1, kind: "share" },
       ],
     ],
-  ])("まだ受け口の無い並び（%s）は断り、今の並びのまま", async (_, steps) => {
+  ])("成り立ちにくい並び（%s）も受け付けて残す", async (_, steps) => {
     const { roomId, a } = await setup();
     const operationId = arrange(a, steps);
+    expect(await replyOf(a, "room:flow-steps-changed")).toMatchObject({
+      operationId,
+      steps,
+    });
+    expect(await stored(roomId)).toEqual(steps);
+  });
+
+  it("始めるフェーズより前のフェーズのステップは断る（アイデアから始めるルームの課題のステップ）", async () => {
+    const { roomId, a } = await setup();
+    send(a, {
+      type: "room:start-phase",
+      startPhase: 3,
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(a, "room:start-phase-changed");
+    const operationId = arrange(a, [
+      { id: "1-1", phase: 1, kind: "write" },
+      { id: "3-5", phase: 3, kind: "decide" },
+    ]);
     expect(await replyOf(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
     });
-    expect((await stored(roomId)).length).toBe(14);
+    expect((await stored(roomId)).every((step) => step.phase === 3)).toBe(true);
   });
 });
