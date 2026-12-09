@@ -2274,7 +2274,7 @@
         "name": "VS Code",
         "sub": "GitHub Copilot",
         "next": "When VS Code opens, review and add it, sign in, and choose Allow",
-        "step1": "In the Command Palette, choose MCP: Add Server → HTTP and enter the URL, or add the JSON below to your MCP settings.",
+        "step1": "Add the JSON below to .mcp.json in your workspace (or ~/.copilot/mcp-config.json for just you), or choose MCP: Add Server → HTTP in the Command Palette and enter the URL.",
         "step2": "Start ideaboost and choose Allow on the Idea Boost page."
       },
       "codex": {

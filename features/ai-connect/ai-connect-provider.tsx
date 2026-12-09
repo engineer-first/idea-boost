@@ -82,6 +82,7 @@ export function AiConnectProvider({
   const controller = useRef<AbortController | null>(null);
   /** 開いたときにつながっていた数。増えたら、つながったと数える。 */
   const knownCount = useRef<number | null>(null);
+  const hasData = useRef(false);
   const fetcher = useRef(fetchConnections);
   fetcher.current = fetchConnections;
 
@@ -102,9 +103,16 @@ export function AiConnectProvider({
         });
       }
       knownCount.current = data.connections.length;
+      hasData.current = true;
       setState({ status: "ready", data });
     } catch {
-      if (!request.signal.aborted && !quiet) setState({ status: "error" });
+      if (request.signal.aborted) return;
+      // 読み直しの失敗は、出ている一覧を残す。まだ一度も読めていなければ、もう一度読めるようにする。
+      if (!quiet) setState({ status: "error" });
+      else
+        setState((current) =>
+          current.status === "loading" ? { status: "error" } : current,
+        );
     }
   }, []);
 
@@ -114,7 +122,8 @@ export function AiConnectProvider({
       setJustConnected(null);
       setIsOpen(true);
       void captureAnalyticsEvent("ai_connect_opened", { from });
-      void load();
+      // 前に読めていれば、その一覧を出したまま静かに読み直す（開くたびに読み込み中へ切り替えない）。
+      void load(hasData.current);
     },
     [load],
   );

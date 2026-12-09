@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   AiConnection,
   AiConnectionsResponse,
@@ -90,7 +91,6 @@ export function AiConnectDialog({
   const [manualTool, setManualTool] = useState<AiConnectToolId>("claude");
   const [copied, setCopied] = useState<CopyResult>(null);
   const toolsHeadingId = useId();
-  const manualPanelId = useId();
 
   const data = state.status === "ready" ? state.data : null;
   const url = data?.url ?? null;
@@ -236,7 +236,7 @@ export function AiConnectDialog({
                       key={id}
                       data-testid={`ai-connect-tool-${id}`}
                       data-picked={isPicked || undefined}
-                      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 data-[picked=true]:border-primary"
+                      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 data-[picked=true]:border-state-select"
                     >
                       <div className="min-w-0">
                         <p className="text-base font-bold">{name}</p>
@@ -353,44 +353,47 @@ export function AiConnectDialog({
               <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold">
                 {t("manualTitle")}
               </summary>
-              <div className="mt-2 grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                <div
-                  role="tablist"
+              <Tabs
+                value={manualTool}
+                onValueChange={(value) =>
+                  setManualTool(value as AiConnectToolId)
+                }
+                className="mt-2"
+              >
+                <TabsList
+                  variant="line"
                   aria-label={t("manualTools")}
-                  aria-orientation="vertical"
-                  className="flex gap-1 overflow-x-auto sm:flex-col sm:overflow-visible"
+                  className="h-auto w-full flex-wrap justify-start"
                 >
                   {AI_CONNECT_TOOL_IDS.map((id) => (
-                    <Button
+                    <TabsTrigger
                       key={id}
-                      type="button"
-                      role="tab"
-                      variant="ghost"
-                      aria-selected={manualTool === id}
-                      aria-controls={manualPanelId}
-                      className="min-h-11 shrink-0 justify-start px-3 aria-selected:bg-primary-soft aria-selected:font-semibold"
-                      onClick={() => setManualTool(id)}
+                      value={id}
+                      className="min-h-11 flex-none px-3"
                     >
                       {tools(`${id}.name`)}
-                    </Button>
+                    </TabsTrigger>
                   ))}
-                </div>
-                <ManualPanel
-                  id={manualPanelId}
-                  toolId={manualTool}
-                  url={url}
-                  copyStatus={copyStatus}
-                  onCopy={(snippet) =>
-                    void copy(
-                      `manual-${manualTool}-${snippet.kind}`,
-                      snippet.text,
-                      manualTool,
-                      snippet.kind,
-                      "manual",
-                    )
-                  }
-                />
-              </div>
+                </TabsList>
+                {AI_CONNECT_TOOL_IDS.map((id) => (
+                  <TabsContent key={id} value={id} className="mt-3">
+                    <ManualPanel
+                      toolId={id}
+                      url={url}
+                      copyStatus={copyStatus}
+                      onCopy={(snippet) =>
+                        void copy(
+                          `manual-${id}-${snippet.kind}`,
+                          snippet.text,
+                          id,
+                          snippet.kind,
+                          "manual",
+                        )
+                      }
+                    />
+                  </TabsContent>
+                ))}
+              </Tabs>
             </details>
           </>
         ) : null}
@@ -400,13 +403,11 @@ export function AiConnectDialog({
 }
 
 function ManualPanel({
-  id,
   toolId,
   url,
   copyStatus,
   onCopy,
 }: {
-  id: string;
   toolId: AiConnectToolId;
   url: string;
   copyStatus: (key: string) => React.ReactNode;
@@ -423,7 +424,7 @@ function ManualPanel({
     ...(tool.manualSnippet ? [tool.manualSnippet] : []),
   ];
   return (
-    <div id={id} role="tabpanel" className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-3">
       <ol className="list-decimal space-y-2 pl-6 text-base leading-7">
         {tool.manualSteps.map((step) => (
           <li key={step}>{tools(`${toolId}.${step}`)}</li>

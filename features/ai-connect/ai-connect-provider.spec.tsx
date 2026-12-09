@@ -122,6 +122,74 @@ describe("自分の AI をつなぐ", () => {
     ).toBeVisible();
   });
 
+  it("最初の読み込みの途中で戻ってきて読み直しが失敗しても、読み込み中のまま止めず、もう一度読めるようにする", async () => {
+    const fetchConnections = vi
+      .fn<() => Promise<AiConnectionsResponse>>()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockRejectedValueOnce(new Error("503"));
+    renderWith(fetchConnections);
+    const dialog = await openDialog();
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(
+      await within(dialog).findByRole("button", { name: "もう一度読む" }),
+    ).toBeVisible();
+  });
+
+  it("読めなかったら知らせ、「もう一度読む」で読み直せる", async () => {
+    const fetchConnections = vi
+      .fn<() => Promise<AiConnectionsResponse>>()
+      .mockRejectedValueOnce(new Error("503"))
+      .mockResolvedValue(empty);
+    renderWith(fetchConnections);
+    const dialog = await openDialog();
+    expect(
+      await within(dialog).findByText("つながりを読めませんでした。"),
+    ).toBeVisible();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "もう一度読む" }),
+    );
+    expect(
+      await within(dialog).findByText(
+        "まだつないでいません。使っている AI を選んでください。",
+      ),
+    ).toBeVisible();
+  });
+
+  it("開き直しても、前に読んだ一覧を出したまま読み直す（読み込み中へ切り替えない）", async () => {
+    let resolveSecond: (value: AiConnectionsResponse) => void = () => {};
+    const fetchConnections = vi
+      .fn<() => Promise<AiConnectionsResponse>>()
+      .mockResolvedValueOnce(empty)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveSecond = resolve)),
+      );
+    renderWith(fetchConnections);
+    let dialog = await openDialog();
+    await within(dialog).findByText(
+      "まだつないでいません。使っている AI を選んでください。",
+    );
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    dialog = await openDialog();
+    expect(within(dialog).queryByText("つながりを確かめています…")).toBeNull();
+    expect(within(dialog).getByTestId("ai-connect-tool-claude")).toBeVisible();
+    await act(async () => resolveSecond(empty));
+  });
+
+  it("手動で入れるでは、AI を選ぶとその手順とコピーできる設定を出す", async () => {
+    renderWith(async () => empty);
+    const dialog = await openDialog();
+    fireEvent.click(await within(dialog).findByText("手動で入れる"));
+    const cursorTab = within(dialog).getByRole("tab", { name: "Cursor" });
+    fireEvent.mouseDown(cursorTab);
+    fireEvent.click(cursorTab);
+    const panel = await within(dialog).findByRole("tabpanel");
+    expect(within(panel).getByText(/mcp\.json/)).toBeVisible();
+    expect(panel.textContent).toContain('"mcpServers"');
+  });
+
   it("ゲストは Google でログインしてつなぎ、戻り先は今の画面でダイアログを開き直す印を付ける", async () => {
     window.history.replaceState(null, "", "/rooms/abc?step=prd");
     const signIn = vi.fn().mockResolvedValue(undefined);

@@ -2040,7 +2040,7 @@
         "name": "VS Code",
         "sub": "GitHub Copilot",
         "next": "VS Code が開いたら設定を確かめて追加し、ログインして「許可する」を押す",
-        "step1": "コマンドパレットで「MCP: Add Server」→「HTTP」を選んで URL を入れるか、MCP の設定に下の JSON を足します。",
+        "step1": "ワークスペースの .mcp.json（自分だけなら ~/.copilot/mcp-config.json）に下の JSON を足すか、コマンドパレットで「MCP: Add Server」→「HTTP」を選んで URL を入れます。",
         "step2": "ideaboost を起動し、Idea Boost のログイン画面で「許可する」を押します。"
       },
       "codex": {

@@ -2,7 +2,8 @@
  * 道具ごとの、Idea Boost につなぐいちばん短い道。
  * 書式は 2026-12-09 に各道具の公式の説明で確かめたものだけを使う。
  * - Cursor：cursor.com/docs/mcp/install-links（cursor://anysphere.cursor-deeplink/mcp/install?name=&config=base64）
- * - VS Code：code.visualstudio.com/api/extension-guides/ai/mcp（vscode:mcp/install?{URL エンコードした JSON}）
+ * - VS Code：code.visualstudio.com/api/extension-guides/ai/mcp（vscode:mcp/install?{URL エンコードした JSON}）。
+ *   手で書く JSON は Copilot の .mcp.json・~/.copilot/mcp-config.json の mcpServers（古い .vscode/mcp.json の servers は使わない）
  * - Claude Code：code.claude.com/docs/en/mcp（claude mcp add --transport http <name> <url>）
  * - Codex：openai/codex の mcp_cmd（codex mcp add <name> --url <url>、ログインは codex mcp login <name>）
  * - Claude：support.claude.com の custom connectors（claude.ai/customize/connectors →「+」→ カスタムコネクタを追加）

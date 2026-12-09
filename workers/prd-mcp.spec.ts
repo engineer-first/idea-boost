@@ -718,6 +718,14 @@ describe("自分の AI からつなぐ MCP", () => {
       }
       // 鍵やトークンの値は返さない。
       expect(JSON.stringify(result)).not.toMatch(/token|secret|grant/i);
+      // ほかの人がつないだ AI は、自分の一覧に出ない。
+      const other = {
+        sub: crypto.randomUUID(),
+        name: "Other",
+        email: "other-person@test.invalid",
+      };
+      await createRoomAs(other);
+      expect((await connections(other)).connections).toEqual([]);
     });
 
     it("ゲストにはログインすればつなげることを返し、つなぐ設定の無い環境ではつなぐ先を返さない", async () => {
