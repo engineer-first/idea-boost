@@ -85,7 +85,7 @@ export function isTimerExemptPersonalNoteMutation(
   message: ClientMessage,
   startPhase: StartPhase = DEFAULT_START_PHASE,
 ): boolean {
-  // フリーボードには時間がないので、付箋の操作はいつでもできる。掴んで動かす
+  // フリーボードのタイマーは目安なので、付箋の操作はいつでもできる。掴んで動かす
   // note:move:start / preview / commit / inverse は、工程の判定と同じく note:move として扱う。
   if (phase.kind === "free")
     return FREE_BOARD_MUTATIONS.includes(

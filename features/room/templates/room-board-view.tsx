@@ -784,8 +784,8 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
-  // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードには
-  // 時間が無く、タイマーはいつも止まったままなので、止まっていても板を触れる（サーバーと同じ）。
+  // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
+  // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
   const boardInteractionBlocked =
     phase.kind !== "free" &&
     (timer.status === "idle" || timer.status === "paused");
@@ -1295,7 +1295,10 @@ export function RoomBoardView({
   const timerAlert = useTimerAlert({
     timer,
     serverOffsetMs: timerServerOffsetMs,
-    active: !isDisconnected && phase.kind === "step" && !outcomePublished,
+    active:
+      !isDisconnected &&
+      (phase.kind === "step" || phase.kind === "free") &&
+      !outcomePublished,
   });
   const voteRemaining = {
     subjective: Math.max(

@@ -24,21 +24,25 @@ export function RoomTimerGauge({
   onExtend,
   now: getNow = systemNow,
   initialDurationMs = TIMER_DEFAULT_DURATION_MS,
+  durationOptionsMs,
 }: RoomTimerGaugeProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardTimer");
   const [now, setNow] = useState(getNow);
   const gaugeRef = useRef<HTMLDivElement>(null);
   usePhoneTopRow(gaugeRef);
+  // フリーボード：長さを選んで始め、時間切れの後も始め直せる。
+  const restartable = durationOptionsMs !== undefined;
+  const [chosenDurationMs, setChosenDurationMs] = useState(initialDurationMs);
   const display = getRoomTimerDisplay(
     timer,
-    initialDurationMs,
+    restartable ? chosenDurationMs : initialDurationMs,
     now + serverOffsetMs,
   );
   const ended = display.ended;
   const paused = timer.status === "paused";
-  const idle = timer.status === "idle";
   const extensionUsed = timer.status !== "idle" && !!timer.extensionUsed;
+  const idle = timer.status === "idle" || (restartable && ended);
 
   useEffect(() => {
     if (timer.status !== "running") return;
@@ -67,6 +71,7 @@ export function RoomTimerGauge({
     time: display.label,
   });
   const percent = Math.round(display.remainingRatio * 100);
+  const chosenLabel = `${Math.round(chosenDurationMs / 60_000)}${t("minuteSuffix")}`;
   // 押せない間は面を外し、破線の枠で示す（DESIGN.md のボタン）。
   const actionClass =
     "pointer-events-auto inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary px-3 text-xs font-bold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-dashed disabled:border-line-strong disabled:bg-background disabled:text-muted-foreground";
@@ -103,11 +108,18 @@ export function RoomTimerGauge({
           data-status="idle"
           className={actionClass}
           disabled={disabled}
-          aria-label={t("circleLabel", { label, action: t("startAction") })}
-          onClick={() => onStart(initialDurationMs)}
+          aria-label={t("circleLabel", {
+            label,
+            action: restartable
+              ? t("startChosen", { duration: chosenLabel })
+              : t("startAction"),
+          })}
+          onClick={() =>
+            onStart(restartable ? chosenDurationMs : initialDurationMs)
+          }
         >
           <Play aria-hidden="true" className="size-3.5" />
-          {durationLabel}
+          {restartable ? chosenLabel : durationLabel}
         </button>
       ) : (
         <span
@@ -122,7 +134,23 @@ export function RoomTimerGauge({
           {display.label}
         </span>
       )}
-      {paused ? (
+      {restartable && idle && durationOptionsMs ? (
+        <button
+          type="button"
+          className={actionClass}
+          disabled={disabled}
+          aria-label={t("durationChoice", { duration: chosenLabel })}
+          onClick={() => {
+            const index = durationOptionsMs.indexOf(chosenDurationMs);
+            setChosenDurationMs(
+              durationOptionsMs[(index + 1) % durationOptionsMs.length] ??
+                initialDurationMs,
+            );
+          }}
+        >
+          {t("durationChange")}
+        </button>
+      ) : paused ? (
         <button
           type="button"
           className={actionClass}
@@ -133,7 +161,7 @@ export function RoomTimerGauge({
           <Play aria-hidden="true" className="size-3.5" />
           {t("resume")}
         </button>
-      ) : ended && !extensionUsed ? (
+      ) : ended && !extensionUsed && !restartable ? (
         <button
           type="button"
           className={actionClass}
@@ -148,9 +176,11 @@ export function RoomTimerGauge({
         {paused
           ? t("resumeAnnouncement", { time: display.label })
           : ended
-            ? extensionUsed
-              ? t("timeUpCheckConditions")
-              : t("timeUpExtend")
+            ? restartable
+              ? t("timeUp")
+              : extensionUsed
+                ? t("timeUpCheckConditions")
+                : t("timeUpExtend")
             : null}
       </span>
     </div>
