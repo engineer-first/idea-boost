@@ -1356,6 +1356,16 @@ describe("RoomBoardHeader", () => {
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
   });
 
+  it("フリーボードでもタイマーを出し、自動では始めない（押した人が時間を決めて始める）", () => {
+    const props = setup({
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+
+    expect(screen.getByTestId("timer-floating")).toBeVisible();
+    expect(props.onTimerStart).not.toHaveBeenCalled();
+  });
+
   it("投票ステップでも投票パレットを上部HUDには表示しない", () => {
     setup({ phase: buildPhaseStep(4) });
 

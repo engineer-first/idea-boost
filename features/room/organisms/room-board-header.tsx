@@ -743,8 +743,11 @@ export function RoomBoardHeader({
       <span>{t("handOff")}</span>
     </Button>
   );
+  // フリーボードでも出す。流れが無いので自動では始めず、押した人が時間を決めて始める。
   const showsTimer =
-    !outcomePublished && phase.kind === "step" && !canCompleteSharing;
+    !outcomePublished &&
+    (phase.kind === "step" || phase.kind === "free") &&
+    !canCompleteSharing;
   const timerProps = {
     timer,
     serverOffsetMs: timerServerOffsetMs,
