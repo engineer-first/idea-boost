@@ -5,6 +5,9 @@ import type { ClientMessage, ProtocolNote } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { useAutoGrouping } from "./use-auto-grouping";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 const STEP_1_3: RoomPhase = { kind: "step", phase: 1, step: 3 };
 const STEP_1_4: RoomPhase = { kind: "step", phase: 1, step: 4 };
 const notes = ["a", "b", "c"].map((id) =>
@@ -371,5 +374,63 @@ describe("AI でグループ分けのボタン", () => {
     send.mockReturnValue(false);
     act(() => result.current.apply());
     expect(result.current.pending).toBe(false);
+  });
+});
+
+describe("useAutoGrouping の計測", () => {
+  it("案を開く・「これにする」を押した回数と、成功・失敗を種類だけで数える", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result } = setup();
+    act(() => result.current.preview());
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_requested", {
+      feature: "grouping-preview",
+    });
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "grouping-preview",
+      result: "success",
+    });
+    act(() => result.current.apply());
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_requested", {
+      feature: "grouping-apply",
+    });
+    act(() => {
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "op-2",
+        status: "rejected",
+        reason: "付箋が変わったため、案と合いません。",
+      });
+    });
+    // 断られた理由の文は送らない。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "grouping-apply",
+      result: "failed",
+    });
+  });
+
+  it("案を出せなかったときは、理由の種類を添えて失敗を数える", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [],
+        reason: "failed",
+      });
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "grouping-preview",
+      result: "failed",
+      reason: "failed",
+    });
   });
 });

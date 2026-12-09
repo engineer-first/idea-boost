@@ -8,6 +8,9 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InviteUrlActions } from "./invite-url-actions";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 const url = "https://idea-flow.example/invite/ABC234";
 const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
 function stubShare(share: unknown) {
@@ -40,6 +43,11 @@ describe("InviteUrlActions", () => {
         "共有できませんでした。リンクをコピーして送ってください。",
       ),
     ).not.toBeInTheDocument();
+    // 共有シートを使ったことだけを数え、URL は送らない。
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "invite_shared",
+      { via: "share" },
+    );
   });
 
   it("非対応でもURL全体をコピーでき、手動コピー欄は表示しない", async () => {

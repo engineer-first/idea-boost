@@ -7,6 +7,9 @@ import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
 import { CreateRoomSectionView } from "./create-room-section-view";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 it("30文字を受け付け31文字でエラーと作成不可を示す", () => {
   render(<CreateRoomSectionView onSubmit={vi.fn()} />);
   const input = screen.getByRole("textbox", { name: "テーマ（任意）" });
@@ -53,6 +56,10 @@ describe("押せるテーマの例", () => {
     );
     const input = screen.getByRole("textbox", { name: "テーマ（任意）" });
     expect(input).toHaveValue("文化祭の出し物を決める");
+    // どの例を押したかを、例の種類だけで数える（テーマの文は送らない）。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("theme_example_used", {
+      example: "festival",
+    });
     fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
     expect(onSubmit).toHaveBeenCalledWith("文化祭の出し物を決める", "thorough");
   });

@@ -3,6 +3,7 @@
 import { Check, CircleAlert, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 
 export type CopyInviteButtonProps = {
@@ -54,6 +55,10 @@ function CopyInviteButtonContent({
     try {
       // Clipboard APIだけを使用する。追加の権限問い合わせや自動コピーは行わない。
       await navigator.clipboard.writeText(value);
+      // 招待リンクか招待コードかだけを数える。値（ルームに入る鍵）は送らない。
+      void captureAnalyticsEvent("invite_shared", {
+        via: /^https?:\/\//.test(value) ? "link" : "code",
+      });
     } catch {
       result = "error";
     }

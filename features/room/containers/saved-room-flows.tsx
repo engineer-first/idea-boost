@@ -17,6 +17,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SavedRoomFlow } from "@/contracts/saved-room-flows";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   deleteSavedRoomFlow,
   loadSavedRoomFlows,
@@ -85,9 +86,16 @@ export function RoomFlowBuilder({
       footer={(setup) => (
         <SaveRoomFlowField
           setupKey={JSON.stringify(setup)}
-          onSave={(name) =>
-            saveRoomFlow({ expectedPrincipal: currentUserId, name, setup })
-          }
+          onSave={async (name) => {
+            const result = await saveRoomFlow({
+              expectedPrincipal: currentUserId,
+              name,
+              setup,
+            });
+            // 残せたことだけを数える。名前や設定は送らない。
+            if (result.ok) void captureAnalyticsEvent("room_flow_saved", {});
+            return result;
+          }}
         />
       )}
     />

@@ -78,6 +78,9 @@ vi.mock("@/lib/notify", () => ({
   },
 }));
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 vi.mock("../logic/room-notify", () => ({
   roomNotify: {
     memberJoined: notifyMocks.memberJoined,
@@ -3594,6 +3597,10 @@ describe("保存待ちを伴わない工程進行", () => {
       .filter((message) => message.type === "phase:hold");
     // 止めた人の userId は送らない（サーバーが接続から決める）。
     expect(holds).toEqual([{ type: "phase:hold", noticeId: NOTICE.noticeId }]);
+    // 「まって！」を押した回数を、ステップの種類だけで数える。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("advance_notice_held", {
+      kind: "write",
+    });
     act(() =>
       socket.simulateServerMessage({
         type: "phase:notice",

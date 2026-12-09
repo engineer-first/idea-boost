@@ -96,6 +96,7 @@ export function LandingHeroSection({
           <Link
             href={entry.href}
             className={`${landingCtaClass} ${styles.heroCta}`}
+            data-analytics-cta="hero"
           >
             {entry.label}
           </Link>

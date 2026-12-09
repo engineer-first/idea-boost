@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import type { RoomOutcome } from "../logic/outcome-text";
 import {
   createShareCardPng,
@@ -157,6 +158,7 @@ export function ShareCardDialog({
     setFeedback(null);
     try {
       await navigator.clipboard.writeText(postText);
+      void captureAnalyticsEvent("outcome_shared", { via: "copy" });
       if (mounted.current) setFeedback("copied");
     } catch {
       if (mounted.current) setFeedback("copyFailed");
@@ -181,6 +183,7 @@ export function ShareCardDialog({
       document.body.append(anchor);
       anchor.click();
       setFeedback("saveStarted");
+      void captureAnalyticsEvent("outcome_shared", { via: "image" });
     } catch (error) {
       console.error("[共有カード保存失敗]", error);
       setFeedback("imageFailed");
@@ -203,6 +206,8 @@ export function ShareCardDialog({
     );
     try {
       await navigator.share({ files: [file], text: postText });
+      // 共有シートで送り先を選んで閉じたときだけ数える（取り消しは数えない）。
+      void captureAnalyticsEvent("outcome_shared", { via: "share" });
       // 共有の完了は相手への配達を保証しないため成功通知は出さない。
     } catch (error) {
       if (

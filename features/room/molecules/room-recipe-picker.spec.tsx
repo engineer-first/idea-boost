@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { RoomRecipePicker } from "./room-recipe-picker";
+
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 import { RoomStartChoiceProvider } from "./room-start-choice-provider";
 import { RoomStartSample } from "./room-start-sample";
 
@@ -71,8 +75,13 @@ describe("ルームを作るときの流れ", () => {
   it("「自分でカスタマイズ」を開くと、プリセットを時間つきで並べ、選んだもので作る", () => {
     const onSubmit = vi.fn();
     renderHome(onSubmit);
+    captureAnalyticsEvent.mockClear();
     fireEvent.click(customize());
     expect(customize()).toHaveAttribute("aria-expanded", "true");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "room_customize_opened",
+      {},
+    );
     const radios = screen.getAllByRole("radio");
     expect(radios.map((radio) => radio.getAttribute("value"))).toEqual([
       "thorough",
@@ -92,6 +101,18 @@ describe("ルームを作るときの流れ", () => {
     );
     submit();
     expect(onSubmit).toHaveBeenLastCalledWith("quick");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_preset_selected", {
+      preset: "quick",
+    });
+    // 組み立ての画面と残した流れへ進んだことも数える（残した流れの名前や ID は送らない）。
+    fireEvent.click(screen.getByRole("link", { name: /自分でカスタム/ }));
+    fireEvent.click(screen.getByRole("link", { name: "定例の30分" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_flow_opened", {
+      source: "custom",
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_flow_opened", {
+      source: "saved",
+    });
   });
 
   it("「戻す」で課題からアイデアまでの流れに戻す", () => {

@@ -11,6 +11,7 @@ import {
   type RoomStartChoice,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   ROOM_START_DEFAULT,
   ROOM_START_PRESETS,
@@ -76,7 +77,10 @@ export function RoomRecipePicker({
         className={styles.toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open) void captureAnalyticsEvent("room_customize_opened", {});
+          setOpen((value) => !value);
+        }}
       >
         <ChevronRight aria-hidden className={styles.chevron} />
         {t("customize")}
@@ -88,12 +92,21 @@ export function RoomRecipePicker({
         className={styles.panel}
         hidden={!open}
         onClickCapture={(event) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest("a") &&
-            event.currentTarget.closest("fieldset:disabled")
-          )
+          const link =
+            event.target instanceof Element ? event.target.closest("a") : null;
+          if (!link) return;
+          if (event.currentTarget.closest("fieldset:disabled")) {
             event.preventDefault();
+            return;
+          }
+          // 組み立ての画面へ進んだか、残した流れを使ったかを数える。流れの名前や ID は送らない。
+          void captureAnalyticsEvent("room_flow_opened", {
+            source: new URL(link.href, window.location.href).searchParams.has(
+              "flow",
+            )
+              ? "saved"
+              : "custom",
+          });
         }}
       >
         {open && (
@@ -108,7 +121,12 @@ export function RoomRecipePicker({
                       name={`${name}-option`}
                       value={id}
                       checked={choice === id}
-                      onChange={() => setChoice(id)}
+                      onChange={() => {
+                        setChoice(id);
+                        void captureAnalyticsEvent("room_preset_selected", {
+                          preset: id,
+                        });
+                      }}
                       aria-label={[nameOf(id), minutes, descriptionOf(id)]
                         .filter(Boolean)
                         .join(" ")}

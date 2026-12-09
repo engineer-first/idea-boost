@@ -4,6 +4,7 @@ import { CircleAlert, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { CopyInviteButton } from "./copy-invite-button";
 
 export type InviteUrlActionsProps = {
@@ -60,6 +61,8 @@ function InviteUrlActionsContent({
     try {
       // ユーザー操作内で直接呼ぶ。ルーム内容や個人情報は受け取らずURLのみ。
       await navigator.share({ url: value });
+      // 共有シートで送り先を選んだときだけ数える（取り消しは数えない）。URL は送らない。
+      void captureAnalyticsEvent("invite_shared", { via: "share" });
       // APIの完了は相手への配達を保証しないため成功通知は出さない。
     } catch (error) {
       if (

@@ -407,6 +407,16 @@ it("依頼文を作っている間は何をしているかを出し、できた�
   fireEvent.click(screen.getByRole("button", { name: "作り直す" }));
   await screen.findByRole("alert");
   expect(screen.queryByText("制作依頼文ができました")).toBeNull();
+  // 押した回数と成功・失敗を、機能の種類だけで数える。保存済みの読み込みは数えない。
+  const aiEvents = vi
+    .mocked(captureAnalyticsEvent)
+    .mock.calls.filter(([event]) => event.startsWith("ai_"));
+  expect(aiEvents).toEqual([
+    ["ai_requested", { feature: "outcome-artifact" }],
+    ["ai_finished", { feature: "outcome-artifact", result: "success" }],
+    ["ai_requested", { feature: "outcome-artifact" }],
+    ["ai_finished", { feature: "outcome-artifact", result: "failed" }],
+  ]);
 });
 it("保存済みの手順があるときの生成の失敗では、手順が残っていると伝える", async () => {
   const fetch = vi
