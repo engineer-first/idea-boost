@@ -21,6 +21,11 @@ export type RoomTimerProps = {
   initialDurationMs?: number;
   /** 全体表示でボードの右の欄として避けさせる（2軸マップのステップ）。 */
   fitEdge?: "right";
+  /**
+   * フリーボード。円の下の札を押すと長さをこの中から順に変えられ、時間切れの後も消さずに
+   * 押せばもう一度始める（流れに沿って進めるときの「＋1分」は出さない）。
+   */
+  durationOptionsMs?: readonly number[];
 };
 
 const systemNow = (): number => Date.now();
@@ -35,6 +40,7 @@ export function RoomTimer({
   now: getNow = systemNow,
   initialDurationMs = TIMER_DEFAULT_DURATION_MS,
   fitEdge,
+  durationOptionsMs,
 }: RoomTimerProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardTimer");
@@ -44,15 +50,21 @@ export function RoomTimer({
   const circleRef = useRef<HTMLButtonElement>(null);
   const primaryActionRef = useRef<HTMLButtonElement>(null);
   const focusTarget = useRef<"circle" | "actions" | null>(null);
+  const restartable = durationOptionsMs !== undefined;
+  const [chosenDurationMs, setChosenDurationMs] = useState(initialDurationMs);
   const display = getRoomTimerDisplay(
     timer,
-    initialDurationMs,
+    restartable ? chosenDurationMs : initialDurationMs,
     now + serverOffsetMs,
   );
   const ended = display.ended;
   const paused = timer.status === "paused";
   const extensionUsed = timer.status !== "idle" && !!timer.extensionUsed;
-  const hasActions = paused || (ended && !extensionUsed);
+  const hasActions = paused || (ended && !extensionUsed && !restartable);
+  // 始める前と時間切れの後は、押して長さを選べる（フリーボード）。
+  // 時間切れはサーバーが終了にしてから受け付けるので、画面の残り0秒では待つ。
+  const choosesDuration =
+    restartable && (timer.status === "idle" || timer.status === "ended");
   const expanded = hasActions && !collapsed;
   /** 計時中と停止中は円の下の札に残り時間を出し、未開始と時間切れでは設定時間を出す */
   const showsRemaining =
@@ -108,7 +120,7 @@ export function RoomTimer({
     <fieldset
       ref={ref}
       className={styles.floating}
-      hidden={ended && extensionUsed}
+      hidden={ended && extensionUsed && !restartable}
       data-testid="timer-floating"
       data-timer-expanded={expanded}
       data-urgency={display.urgency}
@@ -145,7 +157,29 @@ export function RoomTimer({
           aria-hidden="true"
         />
       ) : null}
-      {!expanded ? (
+      {!expanded && choosesDuration && durationOptionsMs ? (
+        <button
+          type="button"
+          data-testid="room-timer-duration"
+          className={`${styles.duration} ${styles.durationChoice}`}
+          disabled={disabled}
+          aria-label={t("durationChoice", {
+            duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
+          })}
+          title={t("durationChoice", {
+            duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
+          })}
+          onClick={() => {
+            const index = durationOptionsMs.indexOf(chosenDurationMs);
+            setChosenDurationMs(
+              durationOptionsMs[(index + 1) % durationOptionsMs.length] ??
+                initialDurationMs,
+            );
+          }}
+        >
+          {formatMinutes(chosenDurationMs, t("minuteSuffix"))}
+        </button>
+      ) : !expanded ? (
         <span
           data-testid="room-timer-duration"
           className={styles.duration}
@@ -168,9 +202,16 @@ export function RoomTimer({
               label,
               action: hasActions
                 ? t("openActions")
-                : timer.status === "idle"
-                  ? t("startAction")
-                  : t("dragAction"),
+                : choosesDuration
+                  ? t("startChosen", {
+                      duration: formatMinutes(
+                        chosenDurationMs,
+                        t("minuteSuffix"),
+                      ),
+                    })
+                  : timer.status === "idle"
+                    ? t("startAction")
+                    : t("dragAction"),
             })}
             title={t("circleTitle", {
               label,
@@ -180,6 +221,7 @@ export function RoomTimer({
               if (event.currentTarget === document.activeElement && hasActions)
                 focusTarget.current = "actions";
               if (hasActions) setCollapsed(false);
+              else if (choosesDuration) onStart(chosenDurationMs);
               else if (timer.status === "idle") onStart(initialDurationMs);
             }}
           >
@@ -199,11 +241,12 @@ export function RoomTimer({
                 aria-hidden="true"
               />
             ) : null}
-            {!ended &&
-            (timer.status === "idle" || timer.status === "paused") ? (
+            {(!ended &&
+              (timer.status === "idle" || timer.status === "paused")) ||
+            (ended && restartable) ? (
               <Play className={styles.startIcon} aria-hidden="true" />
             ) : null}
-            {ended ? (
+            {ended && !restartable ? (
               <RotateCcw className={styles.startIcon} aria-hidden="true" />
             ) : null}
           </button>
@@ -236,11 +279,17 @@ export function RoomTimer({
         {paused
           ? t("resumeAnnouncement", { time: display.label })
           : ended
-            ? extensionUsed
-              ? t("timeUpCheckConditions")
-              : t("timeUpExtend")
+            ? restartable
+              ? t("timeUp")
+              : extensionUsed
+                ? t("timeUpCheckConditions")
+                : t("timeUpExtend")
             : null}
       </span>
     </fieldset>
   );
+}
+
+function formatMinutes(durationMs: number, suffix: string): string {
+  return `${Math.round(durationMs / 60_000)}${suffix}`;
 }

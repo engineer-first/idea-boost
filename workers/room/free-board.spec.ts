@@ -562,3 +562,26 @@ describe("フリーボードで進める", () => {
     });
   });
 });
+
+describe("フリーボードのタイマー", () => {
+  it("時間切れの後も、選んだ長さで始め直せる", async () => {
+    const { roomId, a } = await startFree();
+    send(a, { type: "timer:start", durationMs: 180_000 });
+    expect(await replyOf(a, "timer:updated")).toMatchObject({
+      timer: { status: "running", durationMs: 180_000 },
+    });
+    await endTimerForTest(roomId);
+    send(a, { type: "timer:start", durationMs: 300_000 });
+    expect(await replyOf(a, "timer:updated")).toMatchObject({
+      timer: { status: "running", durationMs: 300_000 },
+    });
+  });
+
+  it("計っている間は、もう一度始められない", async () => {
+    const { a } = await startFree();
+    send(a, { type: "timer:start", durationMs: 180_000 });
+    await replyOf(a, "timer:updated");
+    send(a, { type: "timer:start", durationMs: 60_000 });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+});

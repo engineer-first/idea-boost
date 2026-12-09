@@ -277,6 +277,15 @@
   pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
+/* フリーボードで長さを選ぶ札。押せることが分かるよう、指のカーソルにする。 */
+.durationChoice {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.durationChoice:focus-visible {
+  outline: 2px solid var(--ib-color-state-select);
+  outline-offset: 2px;
+}
 /* 残り1分・30秒・10秒。外枠の色と太さ（3px・4px・5px）を段階ごとに強め、入った瞬間だけ短く動かす。
    動きは段階に入ったときに数回で止め、作業の邪魔をしない（10秒前だけ終了まで脈打つ） */
 .floating:not([data-timer-expanded="true"])[data-urgency="minute"] {

@@ -40,6 +40,8 @@ const HINTS_JA = {
   empty: "思いついたことを、まず1枚書いてみよう。",
   warning: "残り30秒、今の考えをまとめよう。",
   ended: "時間になったよ、次の工程をみんなで確認しよう。",
+  // フリーボードには次の工程が無いので、出た案を見る一言にする。
+  freeEnded: "時間になったよ、出た案をみんなで見てみよう。",
   sharingEndedPresenter: "時間になったよ、次の人にバトンを渡そう。",
   sharingEndedListener: "時間になったよ、発表を最後まで聞こう。",
   // 最後の人の交代で共有が終わると、タイマーも終了になる。時間切れとは言わない。
@@ -50,6 +52,7 @@ const HINTS_EN: Record<keyof typeof HINTS_JA, string> = {
   empty: "Start by writing one note about anything that comes to mind.",
   warning: "30 seconds left. Wrap up what you are thinking.",
   ended: "Time is up. Check the next step together.",
+  freeEnded: "Time is up. Look over the ideas together.",
   sharingEndedPresenter: "Time is up. Pass the turn to the next person.",
   sharingEndedListener: "Time is up. Listen to the end of the presentation.",
   sharingFinished: "Everyone has presented. Move on to the next step.",
@@ -438,7 +441,9 @@ export function useCharacterHint({
               ? sharingRole === "presenter"
                 ? hints.sharingEndedPresenter
                 : hints.sharingEndedListener
-              : hints[kind],
+              : kind === "ended" && phase.kind === "free"
+                ? hints.freeEnded
+                : hints[kind],
           kind !== "empty",
         );
         return;
