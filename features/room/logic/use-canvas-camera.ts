@@ -245,20 +245,25 @@ export function useCanvasCamera({
     notesRef.current = notes;
   }, [notes]);
 
-  // 滑らかな動きを途中でやめる。押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す
+  // 滑らかな動きを途中でやめる。倍率は伝え直さない（追従やアンマウントのように、呼ぶ側が倍率を決めるとき）。
+  const abortSmoothCamera = useCallback((): SmoothCamera | null => {
+    const smooth = smoothCameraRef.current;
+    if (!smooth) return null;
+    smoothCameraRef.current = null;
+    if (typeof window !== "undefined")
+      window.cancelAnimationFrame(smooth.frame);
+    return smooth;
+  }, []);
+
+  // 手の操作などで途中でやめる。押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す
   // （発表者の追従は伝えた倍率との比率で寄せるため）。
-  const stopSmoothCamera = useCallback((smooth: SmoothCamera) => {
-    if (smoothCameraRef.current === smooth) smoothCameraRef.current = null;
+  const stopSmoothCamera = useCallback(() => {
     onZoomChangeRef.current?.(cameraRef.current.zoom);
   }, []);
 
   const cancelSmoothCamera = useCallback(() => {
-    const smooth = smoothCameraRef.current;
-    if (!smooth) return;
-    if (typeof window !== "undefined")
-      window.cancelAnimationFrame(smooth.frame);
-    stopSmoothCamera(smooth);
-  }, [stopSmoothCamera]);
+    if (abortSmoothCamera()) stopSmoothCamera();
+  }, [abortSmoothCamera, stopSmoothCamera]);
 
   const setCameraImmediately = useCallback(
     (next: CanvasCamera) => {
@@ -436,7 +441,8 @@ export function useCanvasCamera({
         const smooth = smoothCameraRef.current;
         if (!smooth) return;
         if (panRef.current || gestureBlockedRef.current) {
-          stopSmoothCamera(smooth);
+          smoothCameraRef.current = null;
+          stopSmoothCamera();
           return;
         }
         const elapsed =
@@ -487,19 +493,17 @@ export function useCanvasCamera({
   // 外すときは動きを止めるだけにし、親へ倍率を伝え直さない。
   useEffect(
     () => () => {
-      const smooth = smoothCameraRef.current;
-      smoothCameraRef.current = null;
-      if (smooth && typeof window !== "undefined")
-        window.cancelAnimationFrame(smooth.frame);
+      abortSmoothCamera();
     },
-    [],
+    [abortSmoothCamera],
   );
 
   const followWorldCenter = useCallback(
     (center: CanvasPoint, requestedZoom: number) => {
       const element = viewportRef.current;
       if (!element || panRef.current) return;
-      cancelSmoothCamera();
+      // 追従は伝えられた倍率へ寄せるので、途中の倍率を追従へ伝え直さない。
+      abortSmoothCamera();
 
       const size = viewportSize(element);
       if (!size) return;
@@ -571,7 +575,12 @@ export function useCanvasCamera({
 
       followFrameRef.current = window.requestAnimationFrame(animate);
     },
-    [baseZoom, cancelScheduledCamera, cancelSmoothCamera, viewportRef],
+    [
+      baseZoom,
+      cancelScheduledCamera,
+      viewportRef, // 追従は伝えられた倍率へ寄せるので、途中の倍率を追従へ伝え直さない。
+      abortSmoothCamera,
+    ],
   );
 
   const getViewportPoint = useCallback(

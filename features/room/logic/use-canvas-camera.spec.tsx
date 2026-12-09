@@ -1546,4 +1546,16 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     // 押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す（発表者の追従の比率がずれない）。
     expect(onZoomChange).toHaveBeenLastCalledWith(afterKey.zoom);
   });
+  it("動きの途中で発表者の追従が来たら、途中の倍率を追従へ伝え直さない", () => {
+    const onZoomChange = vi.fn();
+    const { result } = setup(false, { onZoomChange });
+    const goalZoom = result.current.cameraRef.current.zoom * 1.25;
+    act(() => result.current.zoomIn());
+    expect(onZoomChange).toHaveBeenLastCalledWith(goalZoom);
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    act(() => result.current.followWorldCenter({ x: 0, y: 0 }, goalZoom));
+    for (const [zoom] of onZoomChange.mock.calls) expect(zoom).toBe(goalZoom);
+  });
 });
