@@ -80,6 +80,7 @@ import {
 } from "../logic/cursor-presence";
 import {
   arrangeNotes,
+  SELECTION_ACTIONS_OFFSET,
   selectionActionsAnchor,
 } from "../logic/free-board-arrange";
 import {
@@ -209,6 +210,11 @@ function getMapDragPreviewTextStyle(
 // 幅の狭いパネルでも1行に収め、一覧の位置を動かさない。
 const ADOPTION_TARGET_CLASS_NAME =
   "absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none";
+
+// 枝の先に書く欄を開いたときに操作の列へ足される大きさ（selection-actions.module.css の .grow と
+// 列との間。指で押す画面の 44px の欄を基準にする）。
+const GROW_PANEL_WIDTH = 300;
+const GROW_PANEL_HEIGHT = 44 + 3 * 2 + 2 + 6;
 
 export type RoomBoardCanvasProps = {
   rollbackRevision?: number;
@@ -784,6 +790,76 @@ export function RoomBoardCanvas({
       note.visibility === "shared" &&
       !hiddenNoteIds.has(note.id),
   );
+  // 選んだ付箋の操作の画面上の大きさと、置ける広さ。すぐ上の付箋を隠すなら下に出すのに使う。
+  // 枝の先に書く欄を開ける付箋では、欄を開いた後の大きさで決め、欄を開いても押した列を反対側へ動かさない。
+  const [selectionActionsSize, setSelectionActionsSize] = useState<{
+    width: number;
+    height: number;
+    availableWidth: number;
+    availableHeight: number | undefined;
+  } | null>(null);
+  const [selectionActionsWrapper, setSelectionActionsWrapper] =
+    useState<HTMLDivElement | null>(null);
+  const bottomHudRef = useRef<HTMLDivElement>(null);
+  const selectionCanGrow =
+    branchAvailable &&
+    !isDisconnected &&
+    selectedSharedNotes.length > 0 &&
+    branchActionsFor(selectedSharedNotes, branches).grow !== null;
+  useLayoutEffect(() => {
+    const wrapper = selectionActionsWrapper;
+    const stack = wrapper?.lastElementChild;
+    if (!wrapper || !stack) {
+      setSelectionActionsSize(null);
+      return;
+    }
+    const board =
+      wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
+    const bottomHud = bottomHudRef.current;
+    const update = () => {
+      const bar = stack.querySelector('[role="toolbar"]') ?? stack;
+      const barBox = bar.getBoundingClientRect();
+      const stackBox = stack.getBoundingClientRect();
+      const availableWidth = wrapper.getBoundingClientRect().width;
+      // 開いた後も同じ見込みの大きさを下限にし、開く前後で上下の決め方を変えない。
+      const width = selectionCanGrow
+        ? Math.max(
+            stackBox.width,
+            barBox.width,
+            Math.min(GROW_PANEL_WIDTH, availableWidth),
+          )
+        : stackBox.width;
+      const height = selectionCanGrow
+        ? Math.max(stackBox.height, barBox.height + GROW_PANEL_HEIGHT)
+        : stackBox.height;
+      // 下の付箋を書く欄やペンの道具の上までを、操作を置ける高さにする。
+      let availableHeight = board?.clientHeight || undefined;
+      if (board && bottomHud && availableHeight !== undefined) {
+        const hudBox = bottomHud.getBoundingClientRect();
+        if (hudBox.height > 0)
+          availableHeight = Math.min(
+            availableHeight,
+            hudBox.top - board.getBoundingClientRect().top,
+          );
+      }
+      setSelectionActionsSize((previous) =>
+        previous?.width === width &&
+        previous.height === height &&
+        previous.availableWidth === availableWidth &&
+        previous.availableHeight === availableHeight
+          ? previous
+          : { width, height, availableWidth, availableHeight },
+      );
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(stack);
+    observer.observe(wrapper);
+    if (board) observer.observe(board);
+    if (bottomHud) observer.observe(bottomHud);
+    return () => observer.disconnect();
+  }, [selectionActionsWrapper, selectionCanGrow]);
   // Tab・Shift+Tab で選び直す途中と、選び直した後。from はそのとき選んでいた付箋、to は選び直す先
   // （Tab の子は届くまで null）。to に着いたら arrived にし、そこから別の付箋を選んだら忘れる
   // （元の付箋を押し直せば、その付箋を選べる。後で選び直しても欄を勝手に開かない）。
@@ -873,22 +949,33 @@ export function RoomBoardCanvas({
   const orderedNotes = notes
     .filter((note) => !hiddenNoteIds.has(note.id))
     .sort((left, right) => Number(right.excluded) - Number(left.excluded));
-  // 枝の線とたたむボタンを付ける、盤面に描いている付箋の大きさ（ふきだし型は本文で幅が変わる）。
-  const branchNotes = branchAvailable
-    ? orderedNotes
-        .filter((note) => note.visibility === "shared")
-        .map((note) => ({
-          id: note.id,
-          x: note.x,
-          y: note.y,
-          ...(noteStyle === "bubble"
-            ? bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
-            : {
-                width: NOTE_WIDTH,
-                height: getNoteHeight(note.content, note.fontSize),
-              }),
-        }))
-    : [];
+  // 板に出た付箋の位置と、盤面に描いている大きさ（文で高さが、ふきだし型は幅も変わる）。
+  // 枝の線とたたむボタン、選んだ付箋の操作の置き場所に使う。
+  const sharedNoteBoxes = (
+    branchAvailable || (phase.kind === "free" && selectedSharedNotes.length > 0)
+      ? orderedNotes
+      : []
+  )
+    .filter((note) => note.visibility === "shared")
+    .map((note) => ({
+      id: note.id,
+      x: note.x,
+      y: note.y,
+      ...(noteStyle === "bubble"
+        ? bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
+        : {
+            width: NOTE_WIDTH,
+            height: getNoteHeight(note.content, note.fontSize),
+          }),
+    }));
+  const branchNotes = branchAvailable ? sharedNoteBoxes : [];
+  const selectedSharedIds = new Set(selectedSharedNotes.map((note) => note.id));
+  const selectedNoteBoxes = sharedNoteBoxes.filter((note) =>
+    selectedSharedIds.has(note.id),
+  );
+  const otherNoteBoxes = sharedNoteBoxes.filter(
+    (note) => !selectionIds.includes(note.id),
+  );
   const maxNoteStackOrder = notes.reduce(
     (max, note) => Math.max(max, note.stackOrder),
     0,
@@ -1920,20 +2007,31 @@ export function RoomBoardCanvas({
               <LiveCameraView live={liveCamera} fallback={camera}>
                 {(liveCameraValue) => {
                   const anchor = selectionActionsAnchor(
-                    selectedSharedNotes,
+                    selectedNoteBoxes,
                     liveCameraValue,
+                    selectionActionsSize &&
+                      selectionActionsSize.width > 0 &&
+                      selectionActionsSize.height > 0
+                      ? {
+                          others: otherNoteBoxes,
+                          size: selectionActionsSize,
+                          availableWidth: selectionActionsSize.availableWidth,
+                          availableHeight: selectionActionsSize.availableHeight,
+                        }
+                      : undefined,
                   );
                   return (
                     // 左右の端から 8px 内側に置き、狭い画面では左の空きが縮んで操作の列が画面からはみ出さない。
                     <div
+                      ref={setSelectionActionsWrapper}
                       className="pointer-events-none absolute inset-x-2 z-30 flex"
                       data-placement={anchor.placement}
                       style={{
                         top: anchor.top,
                         transform:
                           anchor.placement === "above"
-                            ? "translateY(calc(-100% - 8px))"
-                            : "translateY(8px)",
+                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
+                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
                       }}
                     >
                       <span
@@ -2407,6 +2505,7 @@ export function RoomBoardCanvas({
           // 左下の拡大縮小の段の上に上げ、中くらいの幅では左下の道具の右に寄せる。
           // 書く欄は盤面の下を占めるので、付箋を見せる・合わせるときの下の余白に数える。
           <div
+            ref={bottomHudRef}
             data-board-fit-edge="bottom"
             className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
           >

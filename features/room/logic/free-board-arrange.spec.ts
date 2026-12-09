@@ -63,4 +63,97 @@ describe("選んだ付箋の操作を出す場所", () => {
       ),
     ).toEqual({ left: 8, top: 60 + NOTE_HEIGHT, placement: "below" });
   });
+
+  describe("ほかの付箋の本文を隠さない", () => {
+    // 操作の列と、開いた枝の先に書く欄を合わせた大きさ（画面の px）。
+    const size = { width: 300, height: 100 };
+    const selected = { x: 300, y: 400 };
+    const above = { x: 300, y: 400 - NOTE_HEIGHT - FREE_BOARD_GAP };
+    const below = { x: 300, y: 400 + NOTE_HEIGHT + FREE_BOARD_GAP };
+
+    it("すぐ上に付箋があれば、選んだ付箋の下に出す", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, { others: [above], size }),
+      ).toEqual({ left: 300, top: 400 + NOTE_HEIGHT, placement: "below" });
+    });
+
+    it("拡大していても、画面の上で重なるかで決める", () => {
+      expect(
+        selectionActionsAnchor(
+          [selected],
+          { x: 10, y: 20, zoom: 0.5 },
+          { others: [{ x: 300, y: 400 - NOTE_HEIGHT - 80 }], size },
+        ),
+      ).toEqual({
+        left: 10 + 300 * 0.5,
+        top: 20 + (400 + NOTE_HEIGHT) * 0.5,
+        placement: "below",
+      });
+    });
+
+    it("上の付箋が横に外れていれば、いつもどおり上に出す", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, {
+          others: [{ x: 300 + size.width + 10, y: above.y }],
+          size,
+        }),
+      ).toEqual({ left: 300, top: 400, placement: "above" });
+    });
+
+    it("狭い画面で左へ寄せた位置で、上の付箋に重なるかを決める", () => {
+      expect(
+        selectionActionsAnchor([{ x: 312, y: 414 }], camera, {
+          others: [{ x: 40, y: 240 }],
+          size,
+          availableWidth: 374,
+        }),
+      ).toEqual({ left: 312, top: 414 + NOTE_HEIGHT, placement: "below" });
+    });
+
+    it("下に出すと画面の下からはみ出すなら、いつもどおり上に出す", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, {
+          others: [above],
+          size,
+          availableHeight: 400 + NOTE_HEIGHT + 8 + size.height - 1,
+        }),
+      ).toEqual({ left: 300, top: 400, placement: "above" });
+    });
+
+    it("長い文で背の高い上の付箋も、その高さで重なりを見る", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, {
+          others: [{ x: 300, y: 400 - 260 - 24, height: 260 }],
+          size,
+        }),
+      ).toEqual({ left: 300, top: 400 + NOTE_HEIGHT, placement: "below" });
+    });
+
+    it("背の高い選んだ付箋は、その下端の下に出す", () => {
+      expect(
+        selectionActionsAnchor([{ ...selected, height: 240 }], camera, {
+          others: [above],
+          size,
+        }),
+      ).toEqual({ left: 300, top: 400 + 240, placement: "below" });
+    });
+
+    it("左上の細い付箋が横に外れていれば、いつもどおり上に出す", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, {
+          others: [{ x: 300 - 190, y: above.y, width: 180 }],
+          size,
+        }),
+      ).toEqual({ left: 300, top: 400, placement: "above" });
+    });
+
+    it("上も下も付箋があれば、いつもどおり上に出す", () => {
+      expect(
+        selectionActionsAnchor([selected], camera, {
+          others: [above, below],
+          size,
+        }),
+      ).toEqual({ left: 300, top: 400, placement: "above" });
+    });
+  });
 });
