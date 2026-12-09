@@ -93,7 +93,6 @@ async function measureHomeLayout(page: Page): Promise<HomeLayout> {
   });
 }
 
-// ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
 // 開発用ユーザーでログインしてホームからルームを作り、開始前の画面が開けた時点の URL を返す。
 async function signInAndCreateRoom(
   page: Page,
@@ -101,6 +100,7 @@ async function signInAndCreateRoom(
   email: string,
   theme: string,
 ): Promise<URL> {
+  if (!app) throw new Error("検証用のアプリの URL が決まっていません");
   await page.goto(`${app}/login?next=%2Fhome`);
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード").fill("password");
@@ -116,6 +116,7 @@ async function signInAndCreateRoom(
   return new URL(page.url());
 }
 
+// ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
 async function openHomeUntilRecent(page: Page, name: RegExp): Promise<void> {
   const button = page
     .getByRole("region", { name: "最近のルーム" })
