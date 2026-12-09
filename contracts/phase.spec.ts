@@ -223,7 +223,7 @@ describe("フリーボードの進行状態", () => {
   });
 });
 
-describe("ステップの判定は、位置でなくステップの種類で決める（ADR 0044）", () => {
+describe("ステップの判定は、位置でなくステップの種類で決める（ADR 0045）", () => {
   // 並べ替えた流れでは、RoomDO が今のステップの種類を進行状態に添える。
   const at = (phase: 1 | 2 | 3, step: number, stepKind: StepKind): RoomPhase =>
     ({ kind: "step", phase, step, stepKind }) as RoomPhase;
