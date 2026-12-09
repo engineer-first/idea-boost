@@ -181,6 +181,12 @@ export function RoomBoard({
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
   const [boardFailure, setBoardFailure] = useState<string | null>(null);
   const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
+  // 待ちを過ぎて失敗と伝えた変更が後から通ったら、その失敗の帯だけ下ろす。
+  const withdrawBoardFailure = useCallback(
+    (message: string) =>
+      setBoardFailure((current) => (current === message ? null : current)),
+    [],
+  );
   // 退出できなかった理由は、退出の確認ダイアログの中に出す。
   const [leaveFailure, setLeaveFailure] = useState<string | null>(null);
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
@@ -236,6 +242,7 @@ export function RoomBoard({
     blocked: isLeaving || roomState.phase.kind !== "free",
     send,
     onFailure: setBoardFailure,
+    onRecovered: withdrawBoardFailure,
   });
   const entryLock = useRoomEntryLock({
     connected: connectionStatus === "open",

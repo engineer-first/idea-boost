@@ -98,6 +98,12 @@ export function RoomLobby({
   } | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [lobbyFailure, setLobbyFailure] = useState<string | null>(null);
+  // 待ちを過ぎて失敗と伝えた変更が後から通ったら、その失敗の帯だけ下ろす。
+  const withdrawLobbyFailure = useCallback(
+    (message: string) =>
+      setLobbyFailure((current) => (current === message ? null : current)),
+    [],
+  );
   // 失敗が出たら前のルームの案内は片付ける（失敗を閉じた後に古い案内を出し直さない）。
   useEffect(() => {
     if (lobbyFailure) arrivalRef.current?.onDismiss();
@@ -159,6 +165,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const ideaMapSettings = useIdeaMapSettings({
     ideaMapSettings: roomState.ideaMapSettings,
@@ -166,6 +173,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const skippedSteps = useSkippedSteps({
     skippedSteps: roomState.skippedSteps,
@@ -173,6 +181,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const boardMode = useBoardMode({
     boardMode: roomState.boardMode,
@@ -180,6 +189,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const startPhase = useStartPhase({
     startPhase: roomState.startPhase,
@@ -187,6 +197,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
@@ -194,6 +205,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const noteStyle = useNoteStyle({
     noteStyle: roomState.noteStyle,
@@ -201,6 +213,7 @@ export function RoomLobby({
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
     onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
   });
   const changeBoardMode = boardMode.change;
   const chooseFreeBoard = useCallback(

@@ -20,6 +20,8 @@ type Options = {
   send: (message: ClientMessage) => boolean;
   // 失敗を、欄やボタンのそばの表示へ渡す。
   onFailure: (message: string) => void;
+  // 待ちを過ぎて失敗と伝えた変更が、後から通ったと届いたとき。伝えた失敗を取り下げる。
+  onRecovered?: (message: string) => void;
 };
 
 // 開始待ちで2軸マップの軸の名前と背景の型を変える。中の参加者なら誰でも変えられ、
@@ -31,6 +33,7 @@ export function useIdeaMapSettings({
   blocked,
   send,
   onFailure,
+  onRecovered,
 }: Options): IdeaMapSettingsControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -41,6 +44,7 @@ export function useIdeaMapSettings({
     blocked,
     send,
     onFailure,
+    onRecovered,
     toMessage: (settings, operationId) => ({
       type: "room:idea-map-settings",
       settings,

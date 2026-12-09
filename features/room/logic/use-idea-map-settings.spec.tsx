@@ -7,7 +7,7 @@ import {
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { useIdeaMapSettings } from "./use-idea-map-settings";
 
-const notify = vi.hoisted(() => ({ error: vi.fn() }));
+const notify = vi.hoisted(() => ({ error: vi.fn(), recovered: vi.fn() }));
 
 function snapshot(ideaMapSettings?: IdeaMapSettings): ServerMessage {
   return {
@@ -39,6 +39,7 @@ function setup() {
         blocked: false,
         send,
         onFailure: notify.error,
+        onRecovered: notify.recovered,
       }),
     {
       initialProps: {
@@ -50,7 +51,10 @@ function setup() {
   return { send, ...hook };
 }
 
-beforeEach(() => notify.error.mockClear());
+beforeEach(() => {
+  notify.error.mockClear();
+  notify.recovered.mockClear();
+});
 afterEach(() => vi.useRealTimers());
 
 describe("2軸マップの設定の変更", () => {
@@ -120,6 +124,35 @@ describe("2軸マップの設定の変更", () => {
     expect(handled).toBe(true);
     expect(result.current.ideaMapSettings).toEqual(DEFAULT_IDEA_MAP_SETTINGS);
     expect(notify.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("5 秒を過ぎてから通ったと届いたら、出した失敗を取り下げる", () => {
+    vi.useFakeTimers();
+    const { result, send } = setup();
+    act(() => {
+      result.current.applyMessage(snapshot(DEFAULT_IDEA_MAP_SETTINGS));
+    });
+    act(() => {
+      result.current.change(CUSTOM);
+    });
+    const sent = send.mock.calls[0]?.[0] as Extract<
+      ClientMessage,
+      { type: "room:idea-map-settings" }
+    >;
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(notify.error).toHaveBeenCalledOnce();
+    act(() => {
+      result.current.applyMessage({
+        type: "room:idea-map-settings-changed",
+        ideaMapSettings: CUSTOM,
+        operationId: sent.operationId,
+      });
+    });
+    expect(notify.recovered).toHaveBeenCalledExactlyOnceWith(
+      notify.error.mock.calls[0]?.[0],
+    );
   });
 
   it("返事が来なければ 5 秒で元に戻して知らせる", () => {

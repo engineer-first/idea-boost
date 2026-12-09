@@ -22,6 +22,8 @@ type Options<T> = {
   failedMessage: string;
   // 失敗を、欄やボタンのそばの表示へ渡す。
   onFailure: (message: string) => void;
+  // 待ちを過ぎて失敗と伝えた変更が、後から通ったと届いたとき。伝えた失敗を取り下げる。
+  onRecovered?: (message: string) => void;
 };
 
 export type LobbySettingControls<T> = {
@@ -44,9 +46,14 @@ export function useLobbySetting<T>({
   changedOperationId,
   failedMessage,
   onFailure,
+  onRecovered,
 }: Options<T>): LobbySettingControls<T> {
   const onFailureRef = useRef(onFailure);
   onFailureRef.current = onFailure;
+  const onRecoveredRef = useRef(onRecovered);
+  onRecoveredRef.current = onRecovered;
+  // 返事を待ち切れずに失敗と伝えた変更。後から通ったと届いたら取り下げる。
+  const lateOperations = useRef(new Set<string>());
   const [supported, setSupported] = useState(false);
   const [pending, setPending] = useState<{
     operationId: string;
@@ -75,7 +82,10 @@ export function useLobbySetting<T>({
     };
   }, []);
   useEffect(() => {
-    if (connected || timeouts.current.size === 0) return;
+    if (connected) return;
+    // 切れた後の通知は届かないので、取り下げの控えも捨てる（つなぎ直した状態で値を見せる）。
+    lateOperations.current.clear();
+    if (timeouts.current.size === 0) return;
     // 切れたら待っている変更をまとめて戻し、知らせは1回にする。
     for (const timeout of timeouts.current.values()) clearTimeout(timeout);
     timeouts.current.clear();
@@ -94,7 +104,10 @@ export function useLobbySetting<T>({
       }
       timeouts.current.set(
         operationId,
-        setTimeout(() => settle(operationId, true), REPLY_TIMEOUT_MS),
+        setTimeout(() => {
+          lateOperations.current.add(operationId);
+          settle(operationId, true);
+        }, REPLY_TIMEOUT_MS),
       );
       setPending({ operationId, value: next });
     },
@@ -103,6 +116,11 @@ export function useLobbySetting<T>({
       // 変更の通知は全員の状態として useRoomState にも渡す。
       const changed = changedOperationId(message);
       if (changed) settle(changed, false);
+      if (changed && lateOperations.current.delete(changed))
+        onRecoveredRef.current?.(failedMessage);
+      // 待ちを過ぎた後に断られたなら、伝えた失敗のとおりなので取り下げの控えを外す。
+      if (message.type === "error" && message.operationId)
+        lateOperations.current.delete(message.operationId);
       if (
         message.type === "error" &&
         message.operationId &&

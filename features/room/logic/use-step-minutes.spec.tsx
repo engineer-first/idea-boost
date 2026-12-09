@@ -4,7 +4,7 @@ import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { useStepMinutes } from "./use-step-minutes";
 
-const notify = vi.hoisted(() => ({ error: vi.fn() }));
+const notify = vi.hoisted(() => ({ error: vi.fn(), recovered: vi.fn() }));
 
 function snapshot(stepMinutes?: StepMinutesMap): ServerMessage {
   return {
@@ -33,6 +33,7 @@ function setup(initial: { connected?: boolean } = {}) {
         blocked: false,
         send,
         onFailure: notify.error,
+        onRecovered: notify.recovered,
       }),
     {
       initialProps: {
@@ -44,7 +45,10 @@ function setup(initial: { connected?: boolean } = {}) {
   return { send, ...hook };
 }
 
-beforeEach(() => notify.error.mockClear());
+beforeEach(() => {
+  notify.error.mockClear();
+  notify.recovered.mockClear();
+});
 afterEach(() => vi.useRealTimers());
 
 describe("ステップの時間の変更", () => {
@@ -112,6 +116,32 @@ describe("ステップの時間の変更", () => {
     });
     expect(result.current.stepMinutes).toEqual({});
     expect(notify.error).toHaveBeenCalledOnce();
+  });
+
+  it("5 秒を過ぎてから通ったと届いたら、出した失敗を取り下げる", () => {
+    vi.useFakeTimers();
+    const { result, send } = setup();
+    act(() => {
+      result.current.applyMessage(snapshot({}));
+    });
+    act(() => {
+      result.current.change("2-2", 9);
+    });
+    const sent = send.mock.calls[0]?.[0] as Sent;
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(notify.error).toHaveBeenCalledOnce();
+    act(() => {
+      result.current.applyMessage({
+        type: "room:step-minutes-changed",
+        stepMinutes: { "2-2": 9 },
+        operationId: sent.operationId,
+      });
+    });
+    expect(notify.recovered).toHaveBeenCalledExactlyOnceWith(
+      notify.error.mock.calls[0]?.[0],
+    );
   });
 
   it("返事が来ないときや送れないときも元に戻して知らせる", () => {
