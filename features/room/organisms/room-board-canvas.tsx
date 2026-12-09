@@ -2001,14 +2001,17 @@ export function RoomBoardCanvas({
                     color={penColor}
                     width={penWidth}
                     strokes={strokes}
-                    onCommit={(points) =>
-                      onAddStroke?.({
-                        id: crypto.randomUUID(),
+                    onCommit={(points) => {
+                      if (!onAddStroke) return null;
+                      const id = crypto.randomUUID();
+                      onAddStroke({
+                        id,
                         color: penColor,
                         width: penWidth,
                         points,
-                      })
-                    }
+                      });
+                      return id;
+                    }}
                     onErase={(strokeId) => onDeleteStroke?.(strokeId)}
                   />
                 )}

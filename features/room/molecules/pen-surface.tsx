@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import {
   type BoardStroke,
   type BoardStrokeColor,
@@ -13,6 +13,17 @@ import { strokePath } from "./board-strokes";
 
 // 消しゴムの当たりの幅（画面の px）。拡大率で割って盤面の座標にする。
 const ERASER_REACH_PX = 10;
+// 描き終えた線が板に届くのを待つ長さ。届かなければ手元の線を外す。
+const COMMIT_WAIT_MS = 4000;
+
+type CommittedLine = {
+  id: string;
+  points: number[];
+  color: BoardStrokeColor;
+  width: BoardStrokeWidth;
+  // 送った時刻。届かないまま COMMIT_WAIT_MS 過ぎたら外す。
+  sentAt: number;
+};
 
 export type PenSurfaceProps = {
   // つながっていない間は描けない（送れずに線が消えるため）。
@@ -22,13 +33,14 @@ export type PenSurfaceProps = {
   color: BoardStrokeColor;
   width: BoardStrokeWidth;
   strokes: readonly BoardStroke[];
-  // 描き終えた線（盤面の座標）。
-  onCommit: (points: number[]) => void;
+  // 描き終えた線（盤面の座標）。送った線の id を返し、送れなかったら null。
+  onCommit: (points: number[]) => string | null;
   onErase: (strokeId: string) => void;
 };
 
 // ペンを選んでいる間だけ盤面に重ね、描く・消す操作を受ける。付箋の選択や盤面の移動には渡さない。
 // 描いている途中の線は画面の座標で手元に描き、描き終えたら盤面の座標にして送る。
+// 送った線は板に届くまで手元に描き続け、離した瞬間に線が消えて出直す（ちらつく）のを防ぐ。
 export function PenSurface({
   disabled = false,
   camera,
@@ -42,6 +54,31 @@ export function PenSurface({
   const [draft, setDraft] = useState<number[] | null>(null);
   const drawing = useRef<{ pointerId: number; points: number[] } | null>(null);
   const erased = useRef(new Set<string>());
+  const [committed, setCommitted] = useState<readonly CommittedLine[]>([]);
+  const arrived = committed.filter((line) =>
+    strokes.some((stroke) => stroke.id === line.id),
+  );
+  if (arrived.length > 0)
+    setCommitted((current) =>
+      current.filter((line) => !arrived.includes(line)),
+    );
+
+  // 届かない線（断られた・消された）は、送ってから待ちすぎずに外す。線ごとに送った時刻で数え、
+  // あとから描いた線で数え直さない。
+  useEffect(() => {
+    if (committed.length === 0) return;
+    const oldest = Math.min(...committed.map((line) => line.sentAt));
+    const timer = setTimeout(
+      () => {
+        const now = Date.now();
+        setCommitted((current) =>
+          current.filter((line) => now - line.sentAt < COMMIT_WAIT_MS),
+        );
+      },
+      Math.max(0, oldest + COMMIT_WAIT_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [committed]);
 
   function toWorld(event: PointerEvent<HTMLDivElement>): {
     x: number;
@@ -70,8 +107,14 @@ export function PenSurface({
     drawing.current = null;
     setDraft(null);
     erased.current.clear();
-    if (current && current.points.length >= 4)
-      onCommit(simplifyStrokePoints(current.points, 1 / camera.zoom));
+    if (!current || current.points.length < 4) return;
+    const points = simplifyStrokePoints(current.points, 1 / camera.zoom);
+    const id = onCommit(points);
+    if (id !== null)
+      setCommitted((lines) => [
+        ...lines,
+        { id, points, color, width, sentAt: Date.now() },
+      ]);
   }
 
   return (
@@ -122,22 +165,50 @@ export function PenSurface({
         erased.current.clear();
       }}
     >
-      {draft && draft.length >= 4 ? (
+      {committed.length > 0 || (draft && draft.length >= 4) ? (
         <svg
           aria-hidden="true"
+          data-testid="pen-draft"
           className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
         >
-          <path
-            d={strokePath(draft)}
+          <g
             transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
-            fill="none"
-            stroke={`var(--ib-color-pen-${color})`}
-            strokeWidth={width}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          >
+            {committed.map((line) => (
+              <DraftPath
+                key={line.id}
+                points={line.points}
+                color={line.color}
+                width={line.width}
+              />
+            ))}
+            {draft && draft.length >= 4 ? (
+              <DraftPath points={draft} color={color} width={width} />
+            ) : null}
+          </g>
         </svg>
       ) : null}
     </div>
+  );
+}
+
+function DraftPath({
+  points,
+  color,
+  width,
+}: {
+  points: readonly number[];
+  color: BoardStrokeColor;
+  width: BoardStrokeWidth;
+}) {
+  return (
+    <path
+      d={strokePath(points)}
+      fill="none"
+      stroke={`var(--ib-color-pen-${color})`}
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   );
 }

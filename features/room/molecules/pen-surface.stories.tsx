@@ -28,17 +28,14 @@ function Playground(props: Pick<PenSurfaceProps, "erasing" | "disabled">) {
         color="red"
         width={4}
         strokes={strokes}
-        onCommit={(points) =>
+        onCommit={(points) => {
+          const id = crypto.randomUUID();
           setStrokes((current) => [
             ...current,
-            buildStroke({
-              id: crypto.randomUUID(),
-              authorId: ME,
-              color: "red",
-              points,
-            }),
-          ])
-        }
+            buildStroke({ id, authorId: ME, color: "red", points }),
+          ]);
+          return id;
+        }}
         onErase={(id) =>
           setStrokes((current) => current.filter((stroke) => stroke.id !== id))
         }
