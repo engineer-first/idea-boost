@@ -449,6 +449,19 @@ describe("useRoomBoardInteractions cursor input", () => {
   });
 
   it("パン・ズーム後も client 座標を同じ board 座標系へ変換する", () => {
+    // ＋の拡大は滑らかに寄せるので、寄せ終わってから変換を確かめる。
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { result, onCursorMove, viewport } = setup();
     act(() => {
       result.current.onCanvasPointerDown({
@@ -471,6 +484,7 @@ describe("useRoomBoardInteractions cursor input", () => {
         pointerId: 1,
       } as unknown as PointerEvent<HTMLDivElement>);
       result.current.onZoomIn();
+      vi.advanceTimersByTime(600);
       result.current.onPresencePointerMove({
         clientX: 60,
         clientY: 60,

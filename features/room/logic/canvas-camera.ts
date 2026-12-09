@@ -90,6 +90,64 @@ export function zoomAtScreenPoint(
   };
 }
 
+/**
+ * 滑らかに寄せる先。倍率だけを変えるとき（ボタン・キー）は画面上の点 anchor を動かさず、
+ * 全体表示のように位置も変えるときはカメラそのものを目指す。
+ */
+export type CanvasCameraGoal =
+  | { zoom: number; anchor: CanvasPoint }
+  | { camera: CanvasCamera };
+
+// 倍率の差（対数）と位置の差がこれより小さくなったら、目標に着いたとみなす。
+const GOAL_ZOOM_EPSILON = 0.004;
+const GOAL_POSITION_EPSILON = 0.5;
+
+/**
+ * 目標までの残りのうち progress（0〜1）の割合だけ近づける。毎フレーム呼ぶと、
+ * 動き出しがいちばん速く、目標の手前でゆっくり止まる。倍率は対数で寄せ、見た目の速さをそろえる。
+ */
+export function stepCameraToward(
+  current: CanvasCamera,
+  goal: CanvasCameraGoal,
+  progress: number,
+  baseZoom = 1,
+): { camera: CanvasCamera; done: boolean } {
+  if ("anchor" in goal) {
+    const target = clampCanvasZoom(goal.zoom, baseZoom);
+    const remaining = Math.log(target / current.zoom);
+    if (Math.abs(remaining) < GOAL_ZOOM_EPSILON)
+      return {
+        camera: zoomAtScreenPoint(current, target, goal.anchor, baseZoom),
+        done: true,
+      };
+    return {
+      camera: zoomAtScreenPoint(
+        current,
+        current.zoom * Math.exp(remaining * progress),
+        goal.anchor,
+        baseZoom,
+      ),
+      done: false,
+    };
+  }
+  const target = goal.camera;
+  const remainingZoom = Math.log(target.zoom / current.zoom);
+  if (
+    Math.abs(remainingZoom) < GOAL_ZOOM_EPSILON &&
+    Math.abs(target.x - current.x) < GOAL_POSITION_EPSILON &&
+    Math.abs(target.y - current.y) < GOAL_POSITION_EPSILON
+  )
+    return { camera: target, done: true };
+  return {
+    camera: {
+      x: current.x + (target.x - current.x) * progress,
+      y: current.y + (target.y - current.y) * progress,
+      zoom: current.zoom * Math.exp(remainingZoom * progress),
+    },
+    done: false,
+  };
+}
+
 export function fitCanvasCamera(
   bounds: CanvasBounds,
   viewport: CanvasViewport,

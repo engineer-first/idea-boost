@@ -121,7 +121,10 @@ export type RoomBoardInteractions = {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
-  onFitToNotes: (insets?: CanvasFitInsets) => boolean | undefined;
+  onFitToNotes: (
+    insets?: CanvasFitInsets,
+    options?: { smooth?: boolean },
+  ) => boolean | undefined;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerEnd: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -283,6 +286,8 @@ export function useRoomBoardInteractions({
     // 2軸マップは倍率で付箋の文字の大きさを変えるので、操作の途中も描き直す。
     deferCameraRender:
       !isIdeaValueFeasibilityMapVisible && !usesIdeaMapViewport,
+    // ボタン・キーの拡大縮小は、倍率と数字を滑らかに変える（本流の盤面・フリーボード共通）。
+    smoothZoom: true,
   });
   useEffect(() => {
     if (usesIdeaMapViewport) preserveCamera();
