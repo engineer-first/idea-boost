@@ -99,7 +99,7 @@ describe("組み立てる流れのステップを並べ替える", () => {
   const ids = (setup: RoomSetup) =>
     setup.steps?.filter((step) => step.phase === 1).map((step) => step.id);
 
-  it("Alt＋↑で動かした並びを載せ、外した後も並びを保ち、プリセットの順に戻すと並びを持たない", async () => {
+  it("Alt＋↑で動かした並びを載せ、外した後も並びを保ち、おすすめの並びに戻すと並びも外したステップも持たない", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <RoomSetupBuilder name="setup" initial={DEFAULT_ROOM_SETUP} />,
@@ -123,10 +123,10 @@ describe("組み立てる流れのステップを並べ替える", () => {
       "1-5",
     ]);
     fireEvent.click(
-      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+      screen.getByRole("button", { name: "おすすめの並びに戻す" }),
     );
     expect(current(container).steps).toBeUndefined();
-    expect(current(container).skippedSteps).toEqual(["3-3"]);
+    expect(current(container).skippedSteps).toEqual([]);
   });
 
   it("始めるフェーズを変えると、並べ替えをやめる", async () => {

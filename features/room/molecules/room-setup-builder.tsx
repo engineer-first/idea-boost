@@ -62,7 +62,7 @@ export function RoomSetupBuilder({
         current.startPhase,
         current.skippedSteps,
       ),
-      steps: isPresetOrder(steps) ? undefined : steps,
+      steps: isPresetOrder(steps, current.startPhase) ? undefined : steps,
     }));
   return (
     <>

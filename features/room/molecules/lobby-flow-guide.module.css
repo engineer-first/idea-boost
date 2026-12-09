@@ -397,6 +397,30 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 0;
 }
+/* フェーズの最後の行の後ろ。高さを持たず、持ったものを入れられるときの線と＋だけを出す。 */
+.endGap {
+  position: relative;
+  height: 6px;
+}
+/* 成り立ちにくい並びの知らせ。拒まないので、補足の文字の色で控えめに添える。 */
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: -2px 0 8px;
+  color: var(--ib-color-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
 /* 持ち上げている行の元の場所は、薄く残す。 */
 /* 持っている間は、ほかの行に乗っても地の色を付けない（入る所は青い線で示す）。 */
 .builder[data-holding] .step[data-flow-draggable] {
@@ -593,12 +617,15 @@
 .ghost[data-kind="vote"] {
   --step-kind-color: var(--ib-color-step-vote);
 }
+.part[data-kind="write"],
 .ghost[data-kind="write"] {
   --step-kind-color: var(--ib-color-step-write);
 }
+.part[data-kind="share"],
 .ghost[data-kind="share"] {
   --step-kind-color: var(--ib-color-step-share);
 }
+.part[data-kind="decide"],
 .ghost[data-kind="decide"] {
   --step-kind-color: var(--ib-color-state-decided);
 }

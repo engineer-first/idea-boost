@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { defaultFlowSteps } from "@/contracts/flow-steps";
+import { defaultFlowSteps, FlowStepsSchema } from "@/contracts/flow-steps";
 import {
-  canMoveStep,
+  addStepOfKind,
+  canRemoveStep,
+  flowGapsOf,
+  flowWarningsOf,
   insertStepAfter,
   isPresetOrder,
-  moveStepBefore,
   moveStepBy,
+  moveStepToGap,
+  presetOrderOf,
   removeStepFrom,
   skippedStepsOf,
   stepMoveTargets,
@@ -13,46 +17,136 @@ import {
 
 const ids = (steps: readonly { id: string }[]) => steps.map((step) => step.id);
 const PRESET = defaultFlowSteps([], 1);
+// 足したステップの識別子を決まった形にする。
+const counter = () => {
+  let count = 0;
+  return () => `x${++count}`;
+};
 
 describe("流れの一覧でステップを並べ替える", () => {
-  it("今の並び替えでは、整理・投票・2軸評価を、同じフェーズの共有と決定の間で動かせる", () => {
-    expect(canMoveStep(PRESET, "1-3")).toBe(true);
-    expect(canMoveStep(PRESET, "3-3")).toBe(true);
-    for (const fixed of ["1-1", "1-2", "1-5", "2-1", "3-5"])
-      expect(canMoveStep(PRESET, fixed)).toBe(false);
-  });
-
-  it("前後へ1つずつ動かし、共有より前・決定より後へは動かさない", () => {
-    const down = moveStepBy(PRESET, "1-3", 1);
-    expect(ids(down ?? []).slice(0, 5)).toEqual([
+  it("書く・共有・決定も含め、どの行も前後へ1つずつ動かせる", () => {
+    expect(ids(moveStepBy(PRESET, "1-1", 1, 1) ?? []).slice(0, 3)).toEqual([
+      "1-2",
+      "1-1",
+      "1-3",
+    ]);
+    expect(ids(moveStepBy(PRESET, "1-5", -1, 1) ?? []).slice(0, 5)).toEqual([
       "1-1",
       "1-2",
-      "1-4",
       "1-3",
       "1-5",
+      "1-4",
     ]);
-    expect(moveStepBy(PRESET, "1-3", -1)).toBeNull();
-    expect(moveStepBy(PRESET, "1-4", 1)).toBeNull();
-    expect(moveStepBy(PRESET, "2-3", -1)).toBeNull();
+    expect(moveStepBy(PRESET, "1-1", -1, 1)).toBeNull();
+    expect(moveStepBy(PRESET, "3-5", 1, 1)).toBeNull();
   });
 
-  it("持って離した行の前へ入れ、入れられる行は同じフェーズの動かせる行と決定だけ", () => {
-    expect(stepMoveTargets(PRESET, "3-3")).toEqual(["3-5"]);
-    expect(stepMoveTargets(PRESET, "3-4")).toEqual(["3-3"]);
-    expect(stepMoveTargets(PRESET, "1-2")).toEqual([]);
-    const moved = moveStepBefore(PRESET, "3-3", "3-5");
-    expect(ids(moved ?? []).slice(-3)).toEqual(["3-4", "3-3", "3-5"]);
-    expect(moveStepBefore(PRESET, "3-3", "2-4")).toBeNull();
+  it("フェーズの端から先へ動かすと、隣のフェーズへ入り、合わない既定の識別子は足したステップの識別子に替える", () => {
+    const next = counter();
+    // 1-5（決定）を問いのフェーズの先頭へ。問いの決定（2-4）があるので、足したステップの識別子になる。
+    const down = moveStepBy(PRESET, "1-5", 1, 1, next) ?? [];
+    expect(down.slice(3, 6)).toEqual([
+      { id: "1-4", phase: 1, kind: "vote" },
+      { id: "x1", phase: 2, kind: "decide" },
+      { id: "2-1", phase: 2, kind: "write" },
+    ]);
+    expect(FlowStepsSchema.safeParse(down).success).toBe(true);
+    // 問いの書く（2-1）を課題のフェーズの最後へ。課題の書く（1-1）があるので足したステップの識別子になる。
+    const skipped = removeStepFrom(PRESET, "1-4");
+    const up = moveStepBy(skipped, "2-1", -1, 1, next) ?? [];
+    expect(up[4]).toEqual({ id: "x2", phase: 1, kind: "write" });
+    // 投票（2-3）を課題のフェーズの最後へ。課題の投票（1-4）を外していれば、その既定の識別子を使う。
+    const voteUp = moveStepToGap(skipped, "2-3", "1:end", next) ?? [];
+    expect(voteUp.slice(0, 5).map((step) => step.id)).toEqual([
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-5",
+      "1-4",
+    ]);
+    expect(FlowStepsSchema.safeParse(voteUp).success).toBe(true);
   });
 
-  it("並べ替えていない並び（外しただけ）はプリセットの順と見なす", () => {
-    expect(isPresetOrder(PRESET)).toBe(true);
-    expect(isPresetOrder(defaultFlowSteps(["1-3"], 3))).toBe(true);
-    expect(isPresetOrder(moveStepBy(PRESET, "1-3", 1) ?? [])).toBe(false);
+  it("始めるフェーズより前のフェーズへは動かさない", () => {
+    const ideas = defaultFlowSteps([], 3);
+    expect(moveStepBy(ideas, "3-1", -1, 3)).toBeNull();
   });
 
-  it("並べ替えた並びでも外す・足すができ、足すと元の位置の手前のステップの後ろへ入る", () => {
-    const moved = moveStepBy(PRESET, "1-3", 1) ?? [];
+  it("持って離せる所は、通るフェーズのどの行の間でもよく、動かしても並びが変わらない所は除く", () => {
+    const targets = stepMoveTargets(PRESET, "1-3", 1);
+    expect(targets).not.toContain("1:1-3");
+    expect(targets).not.toContain("1:1-4");
+    expect(targets).toContain("1:1-1");
+    expect(targets).toContain("1:end");
+    expect(targets).toContain("3:end");
+    expect(targets).toHaveLength(flowGapsOf(PRESET, 1).length - 2);
+    const moved = moveStepToGap(PRESET, "1-3", "1:1-1", counter()) ?? [];
+    expect(ids(moved).slice(0, 3)).toEqual(["1-3", "1-1", "1-2"]);
+    expect(moveStepToGap(PRESET, "1-3", "1:1-3", counter())).toBeNull();
+  });
+
+  it("どの種類も外せるが、最後の1つは外さない", () => {
+    expect(canRemoveStep(PRESET, "1-1")).toBe(true);
+    expect(canRemoveStep(PRESET, "3-5")).toBe(true);
+    expect(canRemoveStep([{ id: "3-1", phase: 3, kind: "write" }], "3-1")).toBe(
+      false,
+    );
+  });
+
+  it("同じ種類を2回置ける。既定のステップが並んでいれば、2回目は足したステップの識別子で入る", () => {
+    const next = counter();
+    const twice = addStepOfKind(PRESET, "vote", 1, "1:1-5", next);
+    expect(ids(twice).slice(0, 6)).toEqual([
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-4",
+      "x1",
+      "1-5",
+    ]);
+    expect(FlowStepsSchema.safeParse(twice).success).toBe(true);
+    // 既定に無い組み合わせ（アイデアのフェーズのグループ化）も足せる。
+    const group = addStepOfKind(PRESET, "group", 3, "3:end", next);
+    expect(group.at(-1)).toEqual({ id: "x2", phase: 3, kind: "group" });
+  });
+
+  it("入れる所を指定しないで足すと、外した既定のステップは元の位置へ、2回目は同じ種類の後ろへ入る", () => {
+    const next = counter();
+    const skipped = removeStepFrom(PRESET, "1-4");
+    expect(
+      ids(addStepOfKind(skipped, "vote", 1, null, next)).slice(0, 5),
+    ).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
+    expect(
+      ids(addStepOfKind(PRESET, "write", 1, null, next)).slice(0, 3),
+    ).toEqual(["1-1", "x1", "1-2"]);
+    // 同じ種類も決定も無いフェーズでは、フェーズの最後へ入る。
+    const writeOnly = [{ id: "3-1", phase: 3, kind: "write" }] as const;
+    expect(addStepOfKind(writeOnly, "vote", 3, null, next).at(-1)?.kind).toBe(
+      "vote",
+    );
+  });
+
+  it("並べ替えていない並び（外せるステップを外しただけ）だけをプリセットの順と見なす", () => {
+    expect(isPresetOrder(PRESET, 1)).toBe(true);
+    expect(isPresetOrder(defaultFlowSteps(["1-3"], 3), 3)).toBe(true);
+    expect(isPresetOrder(moveStepBy(PRESET, "1-3", 1, 1) ?? [], 1)).toBe(false);
+    // 書く・共有・決定を外した並びは、外したステップとしては送れない。
+    expect(isPresetOrder(removeStepFrom(PRESET, "1-1"), 1)).toBe(false);
+    expect(isPresetOrder(removeStepFrom(PRESET, "3-5"), 1)).toBe(false);
+  });
+
+  it("おすすめの並びは、外したステップも戻した既定の並び", () => {
+    const changed = removeStepFrom(
+      moveStepBy(PRESET, "1-3", 1, 1) ?? [],
+      "2-3",
+    );
+    expect(isPresetOrder(changed, 1)).toBe(false);
+    expect(presetOrderOf(1)).toEqual(PRESET);
+    expect(presetOrderOf(3)).toEqual(defaultFlowSteps([], 3));
+  });
+
+  it("外したステップを元の位置へ足し戻せる（行の間の＋）", () => {
+    const moved = moveStepBy(PRESET, "1-3", 1, 1) ?? [];
     const removed = removeStepFrom(moved, "1-4");
     expect(ids(removed).slice(0, 4)).toEqual(["1-1", "1-2", "1-3", "1-5"]);
     expect(ids(insertStepAfter(removed, "1-4", "1-3")).slice(0, 5)).toEqual([
@@ -67,5 +161,46 @@ describe("流れの一覧でステップを並べ替える", () => {
   it("並びから外したステップを、通らないフェーズの外したステップを残して求める", () => {
     const steps = removeStepFrom(defaultFlowSteps([], 3), "3-3");
     expect(skippedStepsOf(steps, 3, ["1-3", "3-4"])).toEqual(["1-3", "3-3"]);
+  });
+});
+
+describe("成り立ちにくい並びの知らせ", () => {
+  it("おすすめの並びには何も知らせない", () => {
+    expect(flowWarningsOf(PRESET, 1)).toEqual([]);
+    expect(flowWarningsOf(defaultFlowSteps(["1-3", "3-4"], 1), 1)).toEqual([]);
+  });
+
+  it("書くが無い・決定が無い・書く前の共有や決定を、フェーズごとに知らせる", () => {
+    const noWrite = removeStepFrom(PRESET, "2-1");
+    expect(flowWarningsOf(noWrite, 1)).toEqual([{ phase: 2, type: "noWrite" }]);
+    const noDecide = removeStepFrom(PRESET, "3-5");
+    expect(flowWarningsOf(noDecide, 1)).toEqual([
+      { phase: 3, type: "noDecide" },
+    ]);
+    const decideFirst = moveStepToGap(PRESET, "1-5", "1:1-1", counter()) ?? [];
+    expect(flowWarningsOf(decideFirst, 1)).toEqual([
+      { phase: 1, type: "decideBeforeWrite" },
+    ]);
+    const shareFirst = moveStepBy(PRESET, "1-2", -1, 1) ?? [];
+    expect(flowWarningsOf(shareFirst, 1)).toEqual([
+      { phase: 1, type: "shareBeforeWrite" },
+    ]);
+  });
+
+  it("まとめる道具や2軸の出ないフェーズのグループ化・2軸評価を知らせる", () => {
+    const next = counter();
+    const group = addStepOfKind(PRESET, "group", 2, "2:2-3", next);
+    const map = addStepOfKind(group, "map", 1, "1:1-4", next);
+    expect(flowWarningsOf(map, 1)).toEqual([
+      { phase: 1, type: "offPhase", kind: "map" },
+      { phase: 2, type: "offPhase", kind: "group" },
+    ]);
+  });
+
+  it("ステップが無いフェーズは、書くも決定も無いとは言わず、空のフェーズとして知らせる", () => {
+    const withoutQuestions = PRESET.filter((step) => step.phase !== 2);
+    expect(flowWarningsOf(withoutQuestions, 1)).toEqual([
+      { phase: 2, type: "empty" },
+    ]);
   });
 });

@@ -883,23 +883,23 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     ).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
   });
 
-  it("プリセットの順に戻すと、並びでなく外したステップとして送り、プリセットの順に戻す", async () => {
+  it("おすすめの並びに戻すと、並びでなく外したステップとして送り、外したステップも戻す", async () => {
     const moved = defaultFlowSteps(["3-3"], 1);
     const index = moved.findIndex((step) => step.id === "1-3");
     [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
     const { sent } = openWithSteps(moved);
     await userEvent.click(
-      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+      screen.getByRole("button", { name: "おすすめの並びに戻す" }),
     );
     expect(
       sent().filter((message) => message.type === "room:flow-steps"),
     ).toEqual([]);
     expect(
       sent().filter((message) => message.type === "room:skipped-steps"),
-    ).toEqual([expect.objectContaining({ skippedSteps: ["3-3"] })]);
+    ).toEqual([expect.objectContaining({ skippedSteps: [] })]);
   });
 
-  it("外したステップとして送った後は、返事を待つ間もプリセットの順で見せ、次の操作も古い並びを送らない", async () => {
+  it("外したステップとして送った後は、返事を待つ間もおすすめの並びで見せ、次の操作も古い並びを送らない", async () => {
     const moved = defaultFlowSteps([], 1);
     for (const id of ["1-3", "3-3"]) {
       const index = moved.findIndex((step) => step.id === id);
@@ -907,7 +907,7 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     }
     const { sent } = openWithSteps(moved);
     await userEvent.click(
-      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+      screen.getByRole("button", { name: "おすすめの並びに戻す" }),
     );
     const order = () =>
       Array.from(

@@ -154,8 +154,8 @@ export const SkippableStepsDisabled: Story = {
   render: (args) => <SkippableSteps {...args} />,
 };
 
-// 並べ替えられる流れ（ADR 0045）。共有と決定の間の行を、持って動かすか Alt＋↑↓で動かす。
-// プリセットの順に戻った並びは、外したステップとして持つ（開始待ちの容れ物と同じ）。
+// 並べ替えられる流れ（ADR 0045）。どの行も、持って動かすか Alt＋↑↓で動かし、フェーズをまたげる。
+// 部品の一覧からはどの種類も足せ、同じ種類を2回置ける。
 function ArrangeableSteps(
   props: LobbyFlowGuideProps & { initialSteps?: FlowSteps },
 ) {
@@ -207,11 +207,44 @@ export const ArrangedStepsNarrow: Story = {
   parameters: { guideWidth: 328 },
   render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
 };
-// 変えられない間は、「プリセットの順に戻す」も破線の枠で止める。
+// 変えられない間は、「おすすめの並びに戻す」も破線の枠で止める。
 export const ArrangedStepsDisabled: Story = {
   name: "ステップを並べ替えられる（並べ替えた後・変えられない間）",
   args: { skipDisabled: true },
   render: (args) => <ArrangeableSteps {...args} initialSteps={ARRANGED} />,
+};
+// 自由に並べた流れ。投票を共有の前へ、課題で投票を2回、問いは書くを外し、アイデアは決定を外した。
+// 成り立ちにくい所は、フェーズの見出しの下に控えめに知らせる（拒まない）。
+const FREE: FlowSteps = [
+  { id: "1-1", phase: 1, kind: "write" },
+  { id: "1-4", phase: 1, kind: "vote" },
+  { id: "1-2", phase: 1, kind: "share" },
+  { id: "1-3", phase: 1, kind: "group" },
+  { id: "xvote2", phase: 1, kind: "vote" },
+  { id: "1-5", phase: 1, kind: "decide" },
+  { id: "2-2", phase: 2, kind: "share" },
+  { id: "2-3", phase: 2, kind: "vote" },
+  { id: "2-4", phase: 2, kind: "decide" },
+  { id: "3-1", phase: 3, kind: "write" },
+  { id: "3-2", phase: 3, kind: "share" },
+  { id: "3-3", phase: 3, kind: "map" },
+  { id: "3-4", phase: 3, kind: "vote" },
+];
+export const FreeArrangedSteps: Story = {
+  name: "ステップを並べ替えられる（自由に並べた後）",
+  render: (args) => <ArrangeableSteps {...args} initialSteps={FREE} />,
+};
+export const FreeArrangedStepsNarrow: Story = {
+  name: "ステップを並べ替えられる（自由に並べた後・スマホ幅）",
+  parameters: { guideWidth: 328 },
+  render: (args) => <ArrangeableSteps {...args} initialSteps={FREE} />,
+};
+// 見本の盤面も、並べ替えた順の場面を映す（投票の前なら票なし、グループ化の前なら枠なし、2回目の投票も出る）。
+export const FreeArrangedBoardSampleWide: Story = {
+  name: "盤面の見本（自由に並べた後）",
+  parameters: { guideWidth: 1080 },
+  args: { boardSample: true },
+  render: (args) => <ArrangeableSteps {...args} initialSteps={FREE} />,
 };
 // 見本の盤面も、並べ替えた順の場面を映す（2軸評価の前に投票した盤面など）。
 export const ArrangedBoardSampleWide: Story = {
