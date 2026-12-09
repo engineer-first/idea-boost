@@ -1,4 +1,7 @@
-import type { BoardStroke } from "@/contracts/board-stroke";
+import {
+  type BoardStroke,
+  boardStrokeDrawnWidth,
+} from "@/contracts/board-stroke";
 
 type Point = { x: number; y: number };
 
@@ -31,7 +34,7 @@ export function findStrokeAt(
 ): BoardStroke | null {
   for (let s = strokes.length - 1; s >= 0; s--) {
     const stroke = strokes[s];
-    const reach = tolerance + stroke.width / 2;
+    const reach = tolerance + boardStrokeDrawnWidth(stroke) / 2;
     const { points } = stroke;
     for (let i = 0; i + 3 < points.length; i += 2) {
       if (

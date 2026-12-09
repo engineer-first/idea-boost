@@ -2,7 +2,17 @@
 import { z } from "zod";
 import { CANVAS_COORDINATE_LIMIT } from "./board";
 
-export const BOARD_STROKE_COLORS = ["black", "red", "blue", "green"] as const;
+// 並びは道具の並びの順。暗い色・暖色・寒色の順にし、隣どうしで明るさか色みが大きく違うようにする。
+export const BOARD_STROKE_COLORS = [
+  "black",
+  "gray",
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+] as const;
 export const BoardStrokeColorSchema = z.enum(BOARD_STROKE_COLORS);
 export type BoardStrokeColor = z.infer<typeof BoardStrokeColorSchema>;
 
@@ -11,6 +21,32 @@ export const BoardStrokeWidthSchema = z.union(
   BOARD_STROKE_WIDTHS.map((width) => z.literal(width)),
 );
 export type BoardStrokeWidth = z.infer<typeof BoardStrokeWidthSchema>;
+
+// ペンは不透明な線、蛍光ペンは下の字やふきだしが透ける太い線。
+export const BOARD_STROKE_KINDS = ["pen", "highlighter"] as const;
+export const BoardStrokeKindSchema = z.enum(BOARD_STROKE_KINDS);
+export type BoardStrokeKind = z.infer<typeof BoardStrokeKindSchema>;
+
+// 蛍光ペンは選んだ太さの 3 倍で引き、ふつう（4）で付箋の字 1 行を覆える幅にする。
+const HIGHLIGHTER_WIDTH_SCALE = 3;
+
+// 板に描く線の幅（盤面の座標）。消しゴムの当たりや線の外接矩形にも使う。
+export function boardStrokeDrawnWidth(stroke: {
+  kind?: BoardStrokeKind;
+  width: BoardStrokeWidth;
+}): number {
+  return stroke.kind === "highlighter"
+    ? stroke.width * HIGHLIGHTER_WIDTH_SCALE
+    : stroke.width;
+}
+
+// 板に残す・届ける線の形。ペンの線は種類を付けない（上の kind の説明）。
+export function withStrokeKind<T extends { kind?: BoardStrokeKind }>(
+  stroke: T,
+): Omit<T, "kind"> & { kind?: "highlighter" } {
+  const { kind, ...rest } = stroke;
+  return kind === "highlighter" ? { ...rest, kind } : rest;
+}
 
 // 1 本の線の点の数と、板に残せる線の本数の上限。
 export const BOARD_STROKE_MAX_POINTS = 1000;
@@ -27,6 +63,9 @@ const coordinate = z
 // 描いた人が送る線。id は描いた人の画面で作り、取り消しに使う。
 export const BoardStrokeDraftSchema = z.strictObject({
   id: z.guid(),
+  // 種類の無い線はペンの線。前の版の画面は線の欄を厳しく検査するので、ペンの線には種類を付けずに
+  // 届け、種類の付いた線（蛍光ペン）だけが前の版の画面で読めないようにする。
+  kind: BoardStrokeKindSchema.optional(),
   color: BoardStrokeColorSchema,
   width: BoardStrokeWidthSchema,
   points: z

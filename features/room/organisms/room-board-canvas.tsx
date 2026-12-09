@@ -27,12 +27,7 @@ import {
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
-import type {
-  BoardStroke,
-  BoardStrokeColor,
-  BoardStrokeDraft,
-  BoardStrokeWidth,
-} from "@/contracts/board-stroke";
+import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
@@ -127,6 +122,8 @@ import {
   type FreeBoardHoldState,
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
+import { usePenShortcuts } from "../logic/use-pen-shortcuts";
+import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import {
@@ -240,7 +237,8 @@ export type RoomBoardCanvasProps = {
   interactionTool?: CanvasTool;
   toolDisabled?: boolean;
   marquee?: CanvasMarquee | null;
-  onToolChange?: (tool: CanvasTool) => void;
+  // 持ち替えられたかを返してよい（false なら操作の途中などで持ち替えなかった）。
+  onToolChange?: (tool: CanvasTool) => unknown;
   pendingCandidateNoteIds?: string[];
   draggingNoteId: string | null;
   localDraggingNoteId?: string | null;
@@ -534,9 +532,6 @@ export function RoomBoardCanvas({
   const isAdditionalWritingStep =
     isAdditionalWriting && phase.kind === "step" && phase.step === 1;
   const [writingExpanded, setWritingExpanded] = useState(false);
-  const [penColor, setPenColor] = useState<BoardStrokeColor>("black");
-  const [penWidth, setPenWidth] = useState<BoardStrokeWidth>(4);
-  const [penErasing, setPenErasing] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
   const penAvailable =
@@ -544,6 +539,18 @@ export function RoomBoardCanvas({
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
   const penActive = penAvailable && interactionTool === "pen";
+  const pen = usePenTool({
+    penActive,
+    requestPen: () => onToolChange("pen") !== false,
+  });
+  const penKind = pen.kind;
+  const penColor = pen.color;
+  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。
+  usePenShortcuts({
+    enabled: penAvailable,
+    active: penActive,
+    onPick: pen.pickFromKey,
+  });
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
   const branchAvailable =
     phase.kind === "free" &&
@@ -1395,6 +1402,8 @@ export function RoomBoardCanvas({
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
+          penKind={penKind}
+          penColor={penColor}
           showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
@@ -2111,17 +2120,19 @@ export function RoomBoardCanvas({
                   <PenSurface
                     disabled={isDisconnected}
                     camera={liveCameraValue}
-                    erasing={penErasing}
+                    erasing={pen.erasing}
+                    kind={penKind}
                     color={penColor}
-                    width={penWidth}
+                    width={pen.width}
                     strokes={strokes}
                     onCommit={(points) => {
                       if (!onAddStroke) return null;
                       const id = crypto.randomUUID();
                       onAddStroke({
                         id,
+                        kind: penKind,
                         color: penColor,
-                        width: penWidth,
+                        width: pen.width,
                         points,
                       });
                       return id;
@@ -2251,16 +2262,19 @@ export function RoomBoardCanvas({
           >
             {penActive ? (
               <PenToolOptions
+                kind={penKind}
                 color={penColor}
-                width={penWidth}
-                erasing={penErasing}
+                width={pen.width}
+                erasing={pen.erasing}
                 canUndo={latestOwnStroke !== null}
                 disabled={isDisconnected}
-                onColorChange={setPenColor}
-                onWidthChange={setPenWidth}
-                onErasingChange={setPenErasing}
+                onKindChange={(kind) => pen.pickKind(kind, "click")}
+                onColorChange={pen.pickColor}
+                onWidthChange={pen.pickWidth}
+                onErasingChange={(erasing) => pen.setErasing(erasing, "click")}
                 onUndo={() => {
                   if (!latestOwnStroke) return;
+                  pen.noteUndo();
                   undoingStrokeIds.current.add(latestOwnStroke.id);
                   setUndoCount((count) => count + 1);
                   onDeleteStroke?.(latestOwnStroke.id);

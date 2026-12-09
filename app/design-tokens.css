@@ -34,9 +34,13 @@
   --ib-color-step-vote: #a21caf;
   --ib-color-ai: #7522b3;
   --ib-color-pen-black: #121d2f;
+  --ib-color-pen-gray: #8391a6;
   --ib-color-pen-red: #d92d4a;
-  --ib-color-pen-blue: #035ede;
+  --ib-color-pen-orange: #e8710a;
+  --ib-color-pen-yellow: #f2c200;
   --ib-color-pen-green: #1e8e3e;
+  --ib-color-pen-blue: #035ede;
+  --ib-color-pen-purple: #7c3aed;
   --ib-spacing-xs: 4px;
   --ib-spacing-sm: 8px;
   --ib-spacing-md: 12px;

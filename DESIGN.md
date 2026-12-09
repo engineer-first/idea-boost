@@ -38,9 +38,13 @@ colors:
   step-vote: "#A21CAF"
   ai: "#7522B3"
   pen-black: "#121D2F"
+  pen-gray: "#8391A6"
   pen-red: "#D92D4A"
-  pen-blue: "#035EDE"
+  pen-orange: "#E8710A"
+  pen-yellow: "#F2C200"
   pen-green: "#1E8E3E"
+  pen-blue: "#035EDE"
+  pen-purple: "#7C3AED"
 typography:
   headline-display:
     fontFamily: Noto Sans JP
@@ -192,7 +196,7 @@ LP・成果画面は表現を豊かにしてよく、作業ボードは付箋と
 
 - **AI の操作（`ai`）：** 押すと AI が手伝う操作（整理の「AI でグループ分け」など）だけに使い、ボタンの面を `ai` の紫から主色の青へ、左から右へのグラデーションにして、白い文字を乗せます（`button-ai`）。白い文字は両端で 4.5:1 を超えます。1 画面に 1 つまでにし、説明文・枠・アイコンだけの飾りには広げません。色相は OKLCH で 305° とし、`step-write`（293°）・`step-vote`（324°）の紫から離します。ステップの色は淡い丸とアイコンの線にだけ使い、濃い色で面を塗らないので、塗った面とアイコンの Sparkles でも見分けられます。
 
-- **ペンの線（`pen-black` / `pen-red` / `pen-blue` / `pen-green`）：** フリーボードのペンで描く線の色です。囲む・つなぐ・書き足すのに足りる 4 色だけにし、値は `ink`・`danger`・`primary`・`state-decided` と同じにそろえて、盤面の色の数を増やしません。役割が違うので名前は分け、ほかの画面やボタンには使いません。
+- **ペンの線（`pen-black` / `pen-gray` / `pen-red` / `pen-orange` / `pen-yellow` / `pen-green` / `pen-blue` / `pen-purple`）：** フリーボードのペンと蛍光ペンで描く線の色です。8 色は暗い色・暖色・寒色の順に並べ、隣どうしで明るさか色みが大きく違うようにして、赤と緑のように色みが近く見える組も明るさや並びの位置で見分けられるようにします。黒・灰・赤・緑・青・紫は `ink`・`line-strong`・`danger`・`state-decided`・`primary`・`step-write` と同じ値で、盤面の色の数を増やしません。橙と黄は蛍光ペンで字の上に引いても下が読める明るい色です。黄はペンでも選べますが白地では薄い（コントラスト約 1.7:1）ので、色を選ぶ丸には `line-strong` の細い枠を付けて見分けられるようにします。役割が違うので名前は分け、ほかの画面やボタンには使いません。
 
 - **ページ背景：** `surface` の白を使います。ボード用の `canvas` と役割を分けます。
 

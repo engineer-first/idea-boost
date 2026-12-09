@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BOARD_STROKE_MAX_POINTS,
   BoardStrokeDraftSchema,
+  boardStrokeDrawnWidth,
   simplifyStrokePoints,
 } from "./board-stroke";
 
@@ -13,12 +14,37 @@ const draft = {
 };
 
 describe("フリーボードのペンの線", () => {
-  it("色・太さ・2 点以上の座標を持つ線を受ける", () => {
+  it("色・太さ・2 点以上の座標を持つ線を受ける（種類の無い線はペンの線）", () => {
     expect(BoardStrokeDraftSchema.parse(draft)).toEqual(draft);
+    expect(boardStrokeDrawnWidth(BoardStrokeDraftSchema.parse(draft))).toBe(4);
+  });
+
+  it("蛍光ペンの線と、8 つの色を受ける", () => {
+    for (const color of [
+      "black",
+      "gray",
+      "red",
+      "orange",
+      "yellow",
+      "green",
+      "blue",
+      "purple",
+    ])
+      expect(
+        BoardStrokeDraftSchema.parse({ ...draft, color, kind: "highlighter" }),
+      ).toMatchObject({ color, kind: "highlighter" });
+  });
+
+  it("蛍光ペンは選んだ太さより太く引く（下の字を覆える幅）", () => {
+    expect(boardStrokeDrawnWidth({ kind: "pen", width: 4 })).toBe(4);
+    expect(
+      boardStrokeDrawnWidth({ kind: "highlighter", width: 4 }),
+    ).toBeGreaterThanOrEqual(12);
   });
 
   it.each([
     ["知らない色", { color: "pink" }],
+    ["知らない種類", { kind: "tape" }],
     ["決まっていない太さ", { width: 5 }],
     ["1 点だけ", { points: [0, 0] }],
     ["x と y が揃っていない", { points: [0, 0, 1] }],

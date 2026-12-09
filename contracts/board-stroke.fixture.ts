@@ -5,6 +5,7 @@ export function buildStroke(overrides: Partial<BoardStroke> = {}): BoardStroke {
   return {
     id: "33333333-3333-4333-8333-333333333333",
     authorId: "11111111-1111-4111-8111-111111111111",
+    kind: "pen",
     color: "black",
     width: 4,
     points: [0, 0, 100, 0],

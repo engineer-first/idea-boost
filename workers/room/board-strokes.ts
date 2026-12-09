@@ -9,6 +9,8 @@ import {
   BOARD_STROKE_TOTAL_POINTS,
   type BoardStroke,
   BoardStrokeSchema,
+  boardStrokeDrawnWidth,
+  withStrokeKind,
 } from "../../contracts/board-stroke";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { getBoardFeatures } from "./board-features-store";
@@ -20,6 +22,7 @@ import { getPhase } from "./phase";
 type StrokeRow = {
   id: string;
   author_id: string;
+  kind: string;
   color: string;
   width: number;
   points_json: string;
@@ -28,13 +31,14 @@ type StrokeRow = {
 export function listBoardStrokes(sql: SqlStorage): BoardStroke[] {
   return sql
     .exec<StrokeRow>(
-      "SELECT id, author_id, color, width, points_json FROM board_strokes ORDER BY created_at, rowid",
+      "SELECT id, author_id, kind, color, width, points_json FROM board_strokes ORDER BY created_at, rowid",
     )
     .toArray()
     .flatMap((row) => {
       const parsed = BoardStrokeSchema.safeParse({
         id: row.id,
         authorId: row.author_id,
+        ...(row.kind === "highlighter" ? { kind: row.kind } : {}),
         color: row.color,
         width: row.width,
         points: JSON.parse(row.points_json),
@@ -91,11 +95,12 @@ export const boardStrokeHandlers: MessageHandlers<
       });
       return;
     }
-    const { id, color, width, points } = message.stroke;
+    const { id, kind, color, width, points } = message.stroke;
     ctx.sql.exec(
-      "INSERT INTO board_strokes(id, author_id, color, width, points_json, point_count, created_at) VALUES(?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO board_strokes(id, author_id, kind, color, width, points_json, point_count, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
       id,
       ctx.userId,
+      kind ?? "pen",
       color,
       width,
       JSON.stringify(points),
@@ -104,7 +109,7 @@ export const boardStrokeHandlers: MessageHandlers<
     );
     broadcastToMembers(ctx, {
       type: "stroke:added",
-      stroke: { ...message.stroke, authorId: ctx.userId },
+      stroke: { ...withStrokeKind(message.stroke), authorId: ctx.userId },
     });
   },
   "stroke:delete": (ctx, message) => {
@@ -138,7 +143,7 @@ export function listBoardStrokeBounds(
     if (xs.length === 0 || ys.length === 0) return [];
     const minX = Math.min(...xs);
     const minY = Math.min(...ys);
-    const pad = stroke.width;
+    const pad = boardStrokeDrawnWidth(stroke);
     return [
       {
         x: minX - pad,
