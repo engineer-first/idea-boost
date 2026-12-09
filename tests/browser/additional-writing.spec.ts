@@ -376,7 +376,15 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
     .getByRole("button", { name: "キャンバスを拡大", exact: true })
     .click();
   await expect.poll(viewTransform).not.toBe(initial);
-  const before = await viewTransform();
+  // ボタンの拡大は約 0.3 秒かけて寄るので、止まってからの位置を覚える。
+  let before = await viewTransform();
+  await expect
+    .poll(async () => {
+      const previous = before;
+      before = await viewTransform();
+      return before === previous;
+    })
+    .toBe(true);
   await page.getByRole("button", { name: "個人に戻って書き足す" }).click();
   await page
     .getByRole("alertdialog", {
