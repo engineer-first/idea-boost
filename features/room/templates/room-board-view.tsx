@@ -84,7 +84,6 @@ import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
-import { roomNotify } from "../logic/room-notify";
 import type { Decision, Member } from "../logic/room-reducer";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import type { BoardFeatureControls } from "../logic/use-board-features";
@@ -608,10 +607,6 @@ export function RoomBoardView({
       localizeIdeaMapSettings(serverIdeaMapSettings, locale),
     [serverIdeaMapSettings, locale],
   );
-  const notifications = useTranslations("app.notifications") as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
   const isRemovingMember = memberRemoval?.pending ?? false;
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby";
@@ -1887,9 +1882,8 @@ export function RoomBoardView({
           onNoteVoteStickerRemove(stickerId);
         } else {
           const note = noteElementAt(event.clientX, event.clientY);
-          if (note && isExcludedVoteTarget(note)) {
-            roomNotify.cannotVoteExcludedNote(notifications);
-          } else if (note) {
+          // 除外した付箋には貼らず、シールは元へ戻す（通知は出さない）。
+          if (note && !isExcludedVoteTarget(note)) {
             const rect = note.getBoundingClientRect();
             const noteId = note.dataset.noteId;
             if (noteId && rect.width > 0 && rect.height > 0) {
@@ -2084,10 +2078,10 @@ export function RoomBoardView({
     if (!note || !noteId || !confirmedNotes.some(({ id }) => id === noteId)) {
       return;
     }
+    // 除外した付箋には貼らない。選んだシールと残りの票はそのまま（通知は出さない）。
     if (isExcludedVoteTarget(note)) {
       event.preventDefault();
       event.stopPropagation();
-      roomNotify.cannotVoteExcludedNote(notifications);
       return;
     }
     const rect = note.getBoundingClientRect();
@@ -3406,13 +3400,18 @@ export function RoomBoardView({
                 onResetZoom={resetZoom}
                 onFitToNotes={() => {
                   const viewport = boardScrollerRef.current;
+                  if (!viewport) return;
+                  // ヒント・マイ付箋などが広くて残りに収まらないときも、押せば効くように
+                  // パネルを無視して板全体に収め直す（断りの通知は出さない）。
                   if (
-                    viewport &&
                     fitToNotes(getBoardFitInsets(viewport), {
                       smooth: true,
                     }) === false
                   )
-                    roomNotify.canvasFitUnavailable(notifications);
+                    fitToNotes(
+                      { top: 0, right: 0, bottom: 0, left: 0 },
+                      { smooth: true },
+                    );
                 }}
                 onSelect={handleNoteSelect}
                 onNoteDragStart={(noteId, event, origin) => {
@@ -3423,14 +3422,12 @@ export function RoomBoardView({
                     return;
                   const ids = selection.selectionRef.current;
                   if (ids.length > 1 && ids.includes(noteId)) {
-                    if (interactions.onSharedNotesDragIntent)
-                      interactions.onSharedNotesDragIntent(
-                        [...ids],
-                        event,
-                        origin,
-                        noteId,
-                      );
-                    else roomNotify.multipleNoteMoveUnavailable(notifications);
+                    interactions.onSharedNotesDragIntent(
+                      [...ids],
+                      event,
+                      origin,
+                      noteId,
+                    );
                     return;
                   }
                   handleSharedNoteDragStart(noteId, event, origin);

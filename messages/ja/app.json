@@ -604,9 +604,6 @@
     "criterionObjective": "自分以外の人にも価値がありそう"
   },
   "notifications": {
-    "multipleNoteMoveUnavailable": "複数の付箋の移動は準備中です。1枚ずつ選択して動かしてください。",
-    "cannotVoteExcludedNote": "除外済みの付箋には投票できません。残りの票は減っていません。候補の付箋にシールを貼ってください。",
-    "canvasFitUnavailable": "ヒント・マイ付箋を閉じてから、もう一度「付箋全体を表示」を押してください。",
     "removedFromRoom": "ほかの参加者にルームから外されました",
     "leftRoom": "{name}から退出しました",
     "leftRoomsWithOthers": "{name}ほか{count}件から退出しました",

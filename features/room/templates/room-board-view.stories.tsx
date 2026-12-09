@@ -1,14 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect, useRef, useState } from "react";
-import {
-  expect,
-  fireEvent,
-  fn,
-  userEvent,
-  waitFor,
-  within,
-} from "storybook/test";
-import { Toaster } from "@/components/ui/sonner";
+import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { BOARD_BRANCH_GAP_X } from "@/contracts/board-branch";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
@@ -104,6 +96,7 @@ const INTERACTIONS: RoomBoardInteractions = {
   onZoomOut: fn(),
   onResetZoom: fn(),
   onFitToNotes: fn(),
+  onSharedNotesDragIntent: fn(),
   onPointerMove: fn(),
   onPointerEnd: fn(),
   onPointerCancel: fn(),
@@ -1159,30 +1152,7 @@ export const EditNoteOnPhone: Story = {
   },
 };
 
-export const FitUnavailable: Story = {
-  decorators: [
-    (Story) => (
-      <>
-        <Story />
-        <Toaster position="bottom-center" />
-      </>
-    ),
-  ],
-  args: {
-    phase: STEP_1_4,
-    interactions: { ...INTERACTIONS, onFitToNotes: fn(() => false) },
-  },
-};
-
 export const ExcludedVoteAttempt: Story = {
-  decorators: [
-    (Story) => (
-      <>
-        <Story />
-        <Toaster position="bottom-center" />
-      </>
-    ),
-  ],
   name: "再投票で候補外に投票したとき",
   args: {
     phase: STEP_1_4,
@@ -1199,12 +1169,7 @@ export const ExcludedVoteAttempt: Story = {
     await userEvent.click(
       canvas.getByRole("button", { name: /^除外済みの付箋$/ }),
     );
-    const body = within(canvasElement.ownerDocument.body);
-    const notice = await body.findByText(
-      "除外済みの付箋には投票できません。残りの票は減っていません。候補の付箋にシールを貼ってください。",
-      { exact: true },
-    );
-    await waitFor(() => expect(notice).toBeVisible());
+    // 除外した付箋には貼らず、通知も出さない。選んだシールと残りの票はそのまま。
     await expect(
       canvas.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
     ).toBeVisible();

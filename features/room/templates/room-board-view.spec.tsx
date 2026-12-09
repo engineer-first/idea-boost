@@ -253,6 +253,7 @@ function buildInteractions(
     onPointerEnd: vi.fn(),
     onPointerCancel: vi.fn(),
     cancelCurrentNoteDrag: vi.fn(),
+    onSharedNotesDragIntent: vi.fn(),
     onNoteDragStart: vi.fn(),
     onPrivateNoteDragStart: vi.fn(),
   };
@@ -2686,6 +2687,26 @@ describe("RoomBoardView", () => {
     expect(interactions.onFitToNotes).toHaveBeenCalledOnce();
   });
 
+  it("ヒントやマイ付箋で付箋を収める場所が無くても「付箋全体を表示」は効き、パネルを無視して収め直す（通知は出さない）", () => {
+    const interactions = buildInteractions(buildNotes(3), []);
+    interactions.onFitToNotes = vi
+      .fn()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const notify = vi.spyOn(toast, "error");
+    setup({ interactions });
+
+    fireEvent.click(screen.getByRole("button", { name: "付箋全体を表示" }));
+
+    expect(interactions.onFitToNotes).toHaveBeenCalledTimes(2);
+    expect(interactions.onFitToNotes).toHaveBeenLastCalledWith(
+      { top: 0, right: 0, bottom: 0, left: 0 },
+      { smooth: true },
+    );
+    expect(notify).not.toHaveBeenCalled();
+    notify.mockRestore();
+  });
+
   it("マイ付箋の入力欄から本文付きでonAddPrivateNoteを呼ぶ", () => {
     const onAddPrivateNote = vi.fn();
     setup({ phase: buildPhaseStep(1), onAddPrivateNote });
@@ -2968,7 +2989,7 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).toHaveBeenCalledWith("note-1", "objective", 0.25, 0.5);
   });
 
-  it("候補外へのドロップは理由を通知し、票を消費しない", () => {
+  it("候補外へのドロップは貼らずにシールを戻し、票を消費しない（通知は出さない）", () => {
     const notify = vi.spyOn(toast, "error");
     const onNoteVote = vi.fn();
     setup({
@@ -3010,10 +3031,7 @@ describe("RoomBoardView", () => {
     });
 
     expect(onNoteVote).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledWith(
-      expect.stringContaining("除外済みの付箋には投票できません"),
-      expect.objectContaining({ id: "excluded-note-vote" }),
-    );
+    expect(notify).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
     ).toBeEnabled();
@@ -3145,7 +3163,7 @@ describe("RoomBoardView", () => {
   });
 
   it.each([buildPhaseStep(4), buildPhaseStep(3, 2), buildPhaseStep(4, 3)])(
-    "投票ステップ %j で候補外へのクリックは理由を通知し、残票とシール選択を保つ",
+    "投票ステップ %j で候補外へのクリックは貼らず、残票とシール選択を保つ（通知は出さない）",
     (phase) => {
       const objectiveName =
         phase.kind === "step" && phase.phase === 3
@@ -3183,10 +3201,7 @@ describe("RoomBoardView", () => {
       });
 
       expect(onNoteVote).not.toHaveBeenCalled();
-      expect(notify).toHaveBeenCalledWith(
-        expect.stringContaining("除外済みの付箋には投票できません"),
-        expect.objectContaining({ id: "excluded-note-vote" }),
-      );
+      expect(notify).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: objectiveName })).toBeEnabled();
       expect(
         screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
@@ -3318,7 +3333,7 @@ describe("RoomBoardView", () => {
     );
   });
 
-  it("貼ったシールを候補外へ移動しても元の票を維持して理由を通知する", () => {
+  it("貼ったシールを候補外へ移動しても元の票を維持する（通知は出さない）", () => {
     const notify = vi.spyOn(toast, "error");
     const onNoteVoteStickerMove = vi.fn();
     const stickerId = "33333333-3333-4333-8333-333333333333";
@@ -3399,10 +3414,7 @@ describe("RoomBoardView", () => {
         name: "「いいね」シールを取り消す",
       }),
     ).toBeInTheDocument();
-    expect(notify).toHaveBeenCalledWith(
-      expect.stringContaining("除外済みの付箋には投票できません"),
-      expect.objectContaining({ id: "excluded-note-vote" }),
-    );
+    expect(notify).not.toHaveBeenCalled();
     notify.mockRestore();
   });
 

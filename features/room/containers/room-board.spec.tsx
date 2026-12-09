@@ -1317,8 +1317,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByRole("timer")).toHaveTextContent("06:00");
   });
 
-  it("forbidden エラーを受信するとポップアップ通知を表示する", () => {
+  it("どの操作にも結び付かない断りは理由を通知し、断られた種類を数える", () => {
     const { socket } = connectWithSnapshot([], { phase: buildPhaseStep(4) });
+    captureAnalyticsEvent.mockClear();
 
     act(() =>
       socket.simulateServerMessage({
@@ -1329,6 +1330,10 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
 
     expect(notifyMocks.error).toHaveBeenCalledWith("ホストのみ操作できます。");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "room_operation_rejected",
+      { code: "forbidden", board: "step" },
+    );
   });
 
   it("snapshot の付箋がボードに描画される", () => {

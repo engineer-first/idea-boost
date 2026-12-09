@@ -18,40 +18,6 @@ function message(
 }
 
 export const roomNotify = {
-  multipleNoteMoveUnavailable(t?: Translate): void {
-    toast(
-      message(
-        t,
-        "multipleNoteMoveUnavailable",
-        "複数の付箋の移動は準備中です。1枚ずつ選択して動かしてください。",
-      ),
-      {
-        id: "multiple-note-move-unavailable",
-        duration: 4000,
-        closeButton: true,
-      },
-    );
-  },
-  cannotVoteExcludedNote(t?: Translate): void {
-    toast.error(
-      message(
-        t,
-        "cannotVoteExcludedNote",
-        "除外済みの付箋には投票できません。残りの票は減っていません。候補の付箋にシールを貼ってください。",
-      ),
-      { id: "excluded-note-vote", duration: 4000, closeButton: true },
-    );
-  },
-  canvasFitUnavailable(t?: Translate): void {
-    toast.error(
-      message(
-        t,
-        "canvasFitUnavailable",
-        "ヒント・マイ付箋を閉じてから、もう一度「付箋全体を表示」を押してください。",
-      ),
-      { id: "canvas-fit-unavailable", duration: 4000, closeButton: true },
-    );
-  },
   // 予告が止まったことだけを短く伝える。誰が止めたかは出さない（ADR 0037）。
   // 止めるボタンの文言は予告の帯と同じ翻訳キーから受け取る（ADR 0037）。
   advanceNoticeHeld(t?: Translate, hold = "まって！"): void {
