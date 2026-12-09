@@ -621,7 +621,8 @@ function projectNote(
     }
     return { count, votedByMe: ownCount > 0, ownCount };
   };
-  const voting = isVotingStep(extras.phase);
+  // フリーボードの投票も、シールの位置は貼った本人にだけ返す（票の数は全員に届く）。
+  const voting = isVotingStep(extras.phase) || extras.phase.kind === "free";
   return {
     id: row.id,
     authorId: row.author_id,
@@ -643,7 +644,7 @@ function projectNote(
       subjective: tally("subjective"),
       objective: tally("objective"),
     },
-    // 投票中は受信者本人のシールだけ、結果では全シールを返す。
+    // 投票中（フリーボードを含む）は受信者本人のシールだけ、結果では全シールを返す。
     // user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
     dotVoteStickers: stickers
       .filter((sticker) => !voting || sticker.user_id === viewerId)

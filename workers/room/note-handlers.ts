@@ -1120,12 +1120,13 @@ export const noteHandlers: MessageHandlers<
       replyForbidden(ctx);
       return;
     }
-    const phase = getPhase(ctx.sql);
-    if (phase.kind !== "step") {
+    // フリーボードでは板の上でいつでも貼れる。付箋はアイデアのフェーズ（3）の上限で数える。
+    const votePhase = notePhaseOf(getPhase(ctx.sql));
+    if (votePhase === null) {
       replyForbidden(ctx);
       return;
     }
-    const wasComplete = hasCompletedVoting(ctx.sql, ctx.userId, phase.phase);
+    const wasComplete = hasCompletedVoting(ctx.sql, ctx.userId, votePhase);
     const existing = findVoteSticker(ctx.sql, message.stickerId);
     if (existing) {
       const isSameSticker =
@@ -1151,7 +1152,7 @@ export const noteHandlers: MessageHandlers<
       });
       return;
     }
-    if (hasReachedVoteLimit(ctx.sql, ctx.userId, message.kind, phase.phase)) {
+    if (hasReachedVoteLimit(ctx.sql, ctx.userId, message.kind, votePhase)) {
       ctx.reply({
         type: "error",
         code: "forbidden",

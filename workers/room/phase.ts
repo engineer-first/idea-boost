@@ -323,8 +323,9 @@ export function isBoardMutation(message: ClientMessage): boolean {
   }
 }
 
-// フリーボードは白板として、付箋を書く・直す・動かす・消すこと、ペンで描く・消すこと、枝を伸ばす・つなぐ・外すことだけを許す。
-// 投票・決定・グループ・除外は流れに沿って進めるときの操作なので受けない。
+// フリーボードは白板として、付箋を書く・直す・動かす・消すこと、ペンで描く・消すこと、枝を伸ばす・つなぐ・外すこと、
+// シールを貼る・動かす・外すこと（投票はいつでも入って抜けられる板の上の道具）を許す。
+// 決定・グループ・除外は流れに沿って進めるときの操作なので受けない。
 const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:create",
   "note:update-content",
@@ -341,6 +342,10 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "branch:grow",
   "branch:connect",
   "branch:disconnect",
+  "note:vote-sticker:add",
+  "note:vote-sticker:move",
+  "note:vote-sticker:remove",
+  "note:vote-remove",
 ];
 
 const allowedBoardMutationsByPhase: {

@@ -169,7 +169,7 @@ describe("フリーボードで進める", () => {
     expect(Math.abs(p.x - q.x) >= 200 || Math.abs(p.y - q.y) >= 150).toBe(true);
   });
 
-  it("ほかの人の付箋も書き直せ、動かせる。投票はできない", async () => {
+  it("ほかの人の付箋も書き直せ、動かせる", async () => {
     const { roomId, a, b } = await startFree();
     send(a, {
       type: "note:create",
@@ -194,12 +194,55 @@ describe("フリーボードで進める", () => {
     expect(await replyOf(a, "note:updated")).toMatchObject({
       note: { id: created.note.id, x: 900, y: 700 },
     });
+  });
+
+  it("板の上でいつでもシールを貼って外せる。票の数は全員に届き、シールの位置は貼った本人にだけ返る", async () => {
+    const { a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "古着の交換会",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(b, "note:inserted")) as {
+      note: { id: string };
+    };
+    const stickerId = crypto.randomUUID();
     send(b, {
-      type: "note:vote",
+      type: "note:vote-sticker:add",
       noteId: created.note.id,
+      stickerId,
       kind: "subjective",
+      x: 0.5,
+      y: 0.5,
+    });
+    expect(await replyOf(b, "note:updated")).toMatchObject({
+      note: {
+        id: created.note.id,
+        dotVotes: { subjective: { count: 1, ownCount: 1 } },
+        dotVoteStickers: [{ id: stickerId, kind: "subjective" }],
+      },
+    });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: {
+        id: created.note.id,
+        dotVotes: { subjective: { count: 1, ownCount: 0 } },
+        dotVoteStickers: [],
+      },
+    });
+    // 上限（イチオシ！は 1 票）は板の上でも同じ。
+    send(b, {
+      type: "note:vote-sticker:add",
+      noteId: created.note.id,
+      stickerId: crypto.randomUUID(),
+      kind: "subjective",
+      x: 0.2,
+      y: 0.2,
     });
     expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(b, { type: "note:vote-sticker:remove", stickerId });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: { dotVotes: { subjective: { count: 0 } } },
+    });
   });
 
   it("付箋が無いフリーボードからは、投票へ進まない", async () => {
@@ -215,7 +258,7 @@ describe("フリーボードで進める", () => {
     ).toEqual({ kind: "free" });
   });
 
-  it("付箋があれば、誰でも次にすることで予告を出し、止められなければ全員がドット投票へ進む", async () => {
+  it("付箋があれば、誰でも次にすることで予告を出し、止められなければ全員が決定へ進む", async () => {
     const { roomId, a, b } = await startFree();
     send(a, {
       type: "note:create",
@@ -230,7 +273,7 @@ describe("フリーボードで進める", () => {
     });
     for (const socket of [a, b])
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
-        phase: { kind: "step", phase: 3, step: 4 },
+        phase: { kind: "step", phase: 3, step: 5 },
       });
   });
 
