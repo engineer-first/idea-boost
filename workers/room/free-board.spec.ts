@@ -1183,13 +1183,15 @@ describe("フリーボードで決める", () => {
       const target = room as unknown as { env: Record<string, unknown> };
       target.env = {
         ...target.env,
-        // ディレクトリにはルームがあり、アカウント側が操作を認めない状態を作る。
-        DB: {
-          prepare: () => ({ bind: () => ({ first: async () => ({ 1: 1 }) }) }),
-        },
+        // アカウント側へ参加状況を問い合わせられない（通信の失敗）状態を作る。
+        // ルームの所在は付箋を足したときに確かめ済みなので、ここでは問い合わせだけが走る。
         ACCOUNT_DO: {
           idFromName: (name: string) => name,
-          get: () => ({ mayOperate: async () => false }),
+          get: () => ({
+            mayOperate: async () => {
+              throw new Error("参加状況の問い合わせの失敗を再現する");
+            },
+          }),
         },
       };
     });
