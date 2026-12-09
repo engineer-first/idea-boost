@@ -752,6 +752,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("note:delete"),
     noteId: z.guid(),
   }),
+  // フリーボードで、消した本人が消した付箋を元に戻す。位置・色・グループ・枝・票も戻す。
+  z.object({
+    type: z.literal("note:undelete"),
+    noteId: z.guid(),
+  }),
   z.object({
     type: z.literal("group:create"),
     group: GroupSchema,

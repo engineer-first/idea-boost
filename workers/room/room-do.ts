@@ -173,6 +173,7 @@ import {
 import { noteHandlers } from "./note-handlers";
 import { noteStyleHandlers } from "./note-style";
 import { getNoteStyle } from "./note-style-store";
+import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import {
   completeDueAdvanceNotice,
@@ -250,6 +251,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
   ...boardBranchHandlers,
+  ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -1039,6 +1041,8 @@ export class RoomDO extends DurableObject {
         userId,
       );
       this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
+      // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
+      this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
     });
     await this.flushLeave();
   }
@@ -1262,6 +1266,7 @@ export class RoomDO extends DurableObject {
         "recipe_consultations",
         "board_strokes",
         "board_branches",
+        "deleted_notes",
       ]) {
         const exists = this.sql
           .exec(

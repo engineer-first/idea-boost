@@ -260,6 +260,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "note:bulk-exclude":
     case "note:bulk-restore":
     case "note:delete":
+    case "note:undelete":
     case "note:vote":
     case "note:vote-reset":
     case "note:vote-remove":
@@ -342,6 +343,8 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:drag:move",
   "note:drag:end",
   "note:delete",
+  // 消した本人が、消した付箋を元に戻す（控えは note-undelete.ts）。
+  "note:undelete",
   "stroke:add",
   "stroke:delete",
   "branch:grow",

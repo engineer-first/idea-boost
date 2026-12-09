@@ -64,3 +64,14 @@ export const Disconnected: Story = {
     },
   },
 };
+
+// フリーボードで、戻せる移動が無く、消した付箋を戻す番のとき。名前は「元に戻す」になる。
+export const UndeleteNotes: Story = {
+  args: {
+    undo: { label: "消した付箋を戻す（2枚）", reason: null, disabled: false },
+    redo: { label: "移動をやり直す", reason: "", disabled: true },
+    pending: false,
+    undoName: "元に戻す",
+    undoDescription: "Restore the notes you just deleted",
+  },
+};

@@ -65,6 +65,16 @@ function setup() {
   return { ...hook, send, accept };
 }
 describe("移動履歴", () => {
+  it("自分が付箋を消したら移動の履歴を空にし、次の元に戻すを消した付箋へ譲る", () => {
+    const { result, accept } = setup();
+    accept(receipt("move", 0, 1));
+    expect(result.current.hasUndoEntry).toBe(true);
+    act(() => {
+      result.current.observeOutgoing({ type: "note:delete", noteId: "other" });
+      result.current.applyMessage({ type: "note:deleted", noteId: "other" });
+    });
+    expect(result.current.hasUndoEntry).toBe(false);
+  });
   it.each(["undo", "redo"] as const)(
     "%sの未送信が確定したらpendingを解除し同じ履歴を再試行できる",
     (direction) => {

@@ -96,6 +96,7 @@ ORDER BY event, n DESC
 | `room_step_entered`   | ルームのステップ（またはフリーボード）が切り替わった。前のステップへ戻したときも数える。入り直し・同じステップの知らせでは数えない | `phase`：`1`・`2`・`3`・`free`、`step`：ステップの番号（フリーボードは `0`）、`kind`：`write`・`share`・`group`・`vote`・`map`・`decide`・`free`、`members`：`0`（名簿が届く前）・`1`・`2`・`3-4`・`5-8`・`9-plus` |
 | `room_completed`      | 成果が公開された（完了）                                                                                                           | `members`                                                                                                                                                                                                          |
 | `advance_notice_held` | 進む予告の帯で「まって！」を押した                                                                                                 | `kind`：今のステップの種類                                                                                                                                                                                         |
+| `notes_undeleted`     | フリーボードで自分が消した付箋を戻した                                                                                             | `via`：`notice`（消した直後の通知の「元に戻す」）・`history`（Ctrl/⌘+Z・道具欄の元に戻す）、`count`：`1`・`2-plus`（まとめて戻した枚数）                                                                           |
 
 途中で離れた場所は、同じ人（`distinct_id`）の最後の `room_step_entered` で見る。その後に `room_completed` が無ければ、そのステップで離れた。フリーボードは成果を公開しない（`room_completed` が出ない）ので、下の例では除く。
 

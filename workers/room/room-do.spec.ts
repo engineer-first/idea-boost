@@ -541,6 +541,16 @@ describe("RoomDO 解散", () => {
         Date.now(),
       ),
     );
+    // フリーボードで消した付箋の控えも、利用者が書いた文なので消す。
+    await runInRoomDO(roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO deleted_notes(note_id,deleted_by,deleted_at,payload) VALUES(?,?,?,?)",
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        Date.now(),
+        JSON.stringify({ note: { content: "消した付箋" } }),
+      ),
+    );
 
     await stub.disband();
     expect(
@@ -548,6 +558,11 @@ describe("RoomDO 解散", () => {
         state.storage.sql
           .exec("SELECT * FROM phase_rollback_checkpoints")
           .toArray(),
+      ),
+    ).toEqual([]);
+    expect(
+      await runInRoomDO(roomId, (_instance, state) =>
+        state.storage.sql.exec("SELECT * FROM deleted_notes").toArray(),
       ),
     ).toEqual([]);
     expect(

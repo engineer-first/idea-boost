@@ -6,6 +6,7 @@
 export { bubbleNoteSize } from "./logic/bubble-note-size";
 export { decidedNotePlacementOnBoard } from "./logic/decided-note-placement";
 export type { Note } from "./logic/notes-reducer";
+export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";
 export { useNoteAutosave } from "./logic/use-note-autosave";
 export { useNoteGroups } from "./logic/use-note-groups";

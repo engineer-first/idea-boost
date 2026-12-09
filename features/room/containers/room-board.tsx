@@ -28,6 +28,7 @@ import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
 import {
   NoteDraftRecovery,
+  useDeleteUndo,
   useMoveHistory,
   useNoteAutosave,
   useNoteGroups,
@@ -42,6 +43,7 @@ import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { roomStepKindOf } from "../logic/room-analytics";
+import { roomNotify } from "../logic/room-notify";
 import type { Member } from "../logic/room-reducer";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
@@ -269,7 +271,34 @@ export function RoomBoard({
       isLeaving ||
       roomState.outcomePublished,
   });
-  historyObserverRef.current = moveHistory.observeOutgoing;
+  // フリーボードで自分が消した付箋を戻す。移動の履歴が空になった後の Ctrl/⌘+Z と、消した直後の通知から戻す。
+  const deleteUndo = useDeleteUndo({
+    send,
+    enabled: roomState.phase?.kind === "free",
+    connected: connectionStatus === "open",
+    onDeleted: (count, entryId) =>
+      roomNotify.notesDeleted(
+        count,
+        () => undeleteRef.current?.("notice", entryId),
+        notifications,
+      ),
+  });
+  const undelete = (via: "notice" | "history", entryId?: number) => {
+    const count = deleteUndo.undo(entryId);
+    if (count === 0) return;
+    // 通知を出したままにすると、押したときに別の消しを戻したように見えるので閉じる。
+    roomNotify.dismissNotesDeleted();
+    void captureAnalyticsEvent("notes_undeleted", {
+      via,
+      count: count === 1 ? "1" : "2-plus",
+    });
+  };
+  const undeleteRef = useRef(undelete);
+  undeleteRef.current = undelete;
+  historyObserverRef.current = (message) => {
+    moveHistory.observeOutgoing(message);
+    deleteUndo.observeOutgoing(message);
+  };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
     send,
@@ -509,6 +538,7 @@ export function RoomBoard({
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
+    deleteUndo.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
     if (message.type === "group:auto:state") return;
@@ -1108,13 +1138,35 @@ export function RoomBoard({
         sharingReactionDisplay={<RoomSharingReactionDisplay />}
         reactionControls={renderSharingReactionControls}
         loginReturnHref={`/rooms/${roomId}`}
-        moveHistory={{
-          undo: moveHistory.undoState,
-          redo: moveHistory.redoState,
-          pending: moveHistory.pending,
-          onUndo: moveHistory.undo,
-          onRedo: moveHistory.redo,
-        }}
+        moveHistory={
+          // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
+          !moveHistory.hasUndoEntry &&
+          !moveHistory.pending &&
+          notes.draggingNoteId === null &&
+          deleteUndo.canUndo
+            ? {
+                undo: {
+                  label: notifications("undeleteNotes", {
+                    count: deleteUndo.count,
+                  }),
+                  reason: null,
+                  disabled: false,
+                },
+                redo: moveHistory.redoState,
+                pending: false,
+                onUndo: () => undelete("history"),
+                onRedo: moveHistory.redo,
+                undoName: notifications("undo"),
+                undoDescription: notifications("undeleteDescription"),
+              }
+            : {
+                undo: moveHistory.undoState,
+                redo: moveHistory.redoState,
+                pending: moveHistory.pending,
+                onUndo: moveHistory.undo,
+                onRedo: moveHistory.redo,
+              }
+        }
         autoGrouping={
           autoGrouping.visible
             ? {

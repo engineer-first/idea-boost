@@ -40,6 +40,7 @@ import {
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { getMemberColor } from "./members";
 import { hasMoveLock } from "./move-operations";
+import { saveDeletedNote } from "./note-undelete";
 import {
   bringNoteToFront,
   broadcastNoteInserted,
@@ -986,6 +987,8 @@ export const noteHandlers: MessageHandlers<
       replyForbidden(ctx);
       return;
     }
+    // フリーボードでは、消した本人が元に戻せるよう、グループから抜く前の状態を控える。
+    saveDeletedNote(ctx, message.noteId);
     if (!isPhaseStep(getPhase(ctx.sql), 1, 3))
       removeNoteGroups(ctx, message.noteId, getPhase(ctx.sql));
     deleteNote(ctx.sql, message.noteId);

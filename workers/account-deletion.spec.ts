@@ -154,6 +154,16 @@ describe("本人による退会", () => {
     await joinRoomAs(user, active.inviteCode);
     await insertNote(active.roomId, user.sub, "private", "本人の未共有メモ");
     await insertNote(active.roomId, user.sub, "shared", "本人が共有した付箋");
+    // フリーボードで本人が消した付箋の控えは、戻せるのが本人だけなので消す。ほかの人の控えは残す。
+    await runInRoomDO(active.roomId, (_room, state) => {
+      for (const deletedBy of [user.sub, other.sub])
+        state.storage.sql.exec(
+          "INSERT INTO deleted_notes(note_id,deleted_by,deleted_at,payload) VALUES(?,?,?,'{}')",
+          crypto.randomUUID(),
+          deletedBy,
+          Date.now(),
+        );
+    });
 
     const response = await deleteAccount(user);
     expect(response.status).toBe(200);
@@ -178,6 +188,14 @@ describe("本人による退会", () => {
       ).toBeNull();
     expect(await listMemberIds(active.roomId)).toEqual([other.sub]);
     expect(await noteContents(active.roomId)).toEqual(["本人が共有した付箋"]);
+    expect(
+      await runInRoomDO(active.roomId, (_room, state) =>
+        state.storage.sql
+          .exec("SELECT deleted_by FROM deleted_notes")
+          .toArray()
+          .map((row) => row.deleted_by),
+      ),
+    ).toEqual([other.sub]);
     const viewer = await runInRoomDO(completed.roomId, (room) =>
       room.getCompletedRoom(user.sub),
     );

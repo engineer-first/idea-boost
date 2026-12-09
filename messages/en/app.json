@@ -602,6 +602,9 @@
     "leaveFailed": "Could not leave the room. Please try again.",
     "noteCreationFailed": "Could not add the note. Please try again.",
     "recheckingRoomEntry": "Rechecking room entry…",
+    "notesDeleted": "{count, plural, =1 {Note deleted} other {# notes deleted}}",
+    "undeleteNotes": "Restore deleted notes ({count})",
+    "undeleteDescription": "Restore the notes you just deleted",
     "advanceNoticeHeld": "Someone clicked “{hold}”",
     "advanceNoticeWithdrawn": "Moving on was cancelled",
     "advanceNoticeUnmet": "Moving on was cancelled because the step is no longer ready",
@@ -1706,7 +1709,7 @@
   },
   "boardMoveHistory": {
     "label": "Note movement history",
-    "description": "Undo only moves you made on notes. While editing note text, the shortcut undoes text input instead.",
+    "description": "Undo your own note moves and, on the free board, notes you deleted. While editing note text, the shortcut undoes text input instead.",
     "undo": "Undo note move",
     "redo": "Redo note move",
     "unavailable": "This action is currently unavailable.",

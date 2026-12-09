@@ -10,6 +10,7 @@ export const ACCOUNT_DELETION_IDENTITY = {
 export const ACCOUNT_DELETION_REMOVED: readonly string[] = [
   ACCOUNT_DELETION_IDENTITY.account,
   "参加中のルームでの在籍と、あなたにしか見えない未共有メモ",
+  "フリーボードで消した付箋を元に戻すための控え",
   "完了したルームを見返す権利と、その一覧",
   "どのルームに参加しているかの記録",
   "運営の閲覧権限（持っている場合）",
