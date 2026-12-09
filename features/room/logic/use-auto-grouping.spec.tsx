@@ -1,7 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RoomPhase } from "@/contracts/phase";
-import type { ClientMessage, ProtocolNote } from "@/contracts/room-protocol";
+import type {
+  ClientMessage,
+  ProtocolGroup,
+  ProtocolNote,
+} from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { useAutoGrouping } from "./use-auto-grouping";
 
@@ -19,6 +23,7 @@ function setup(
     phase?: RoomPhase;
     notes?: ProtocolNote[];
     connected?: boolean;
+    groups?: ProtocolGroup[];
   } = {},
 ) {
   const send = vi.fn<(message: ClientMessage) => boolean | undefined>();
@@ -29,6 +34,7 @@ function setup(
         send,
         createId: () => `op-${++counter}`,
         phaseRevision: 7,
+        groups: initial.groups ?? [],
         ...props,
       }),
     {
@@ -462,6 +468,87 @@ describe("useAutoGrouping の計測", () => {
       feature: "grouping-preview",
       result: "failed",
       reason: "disconnected",
+    });
+  });
+});
+
+describe("フリーボードの AI でグループ分け", () => {
+  const FREE: RoomPhase = { kind: "free" };
+  const four = ["a", "b", "c", "d"].map((id) =>
+    buildNote({ id, content: `付箋 ${id}`, visibility: "shared" }),
+  );
+  const group = (noteIds: string[]): ProtocolGroup => ({
+    id: "g",
+    name: "手のグループ",
+    noteIds,
+    createdAt: "2026-12-09T00:00:00.000Z",
+    updatedAt: "2026-12-09T00:00:00.000Z",
+  });
+
+  it("入っただけでは準備の要求を送らない（押したときに初めて計算する）", () => {
+    const { result, send } = setup({ phase: FREE, notes: four });
+    expect(result.current.visible).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("手で作ったグループの付箋は数えず、残りが3枚未満なら出さない", () => {
+    const { result } = setup({
+      phase: FREE,
+      notes: four,
+      groups: [group(["a", "b"])],
+    });
+    expect(result.current.visible).toBe(false);
+  });
+
+  it("分け方を変えるとその分け方の案を頼み、「これにする」も同じ分け方で送る", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result, send } = setup({ phase: FREE, notes: four });
+    expect(result.current.style).toBe("similar");
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    act(() => result.current.changeStyle("broad"));
+    expect(result.current.style).toBe("broad");
+    expect(send.mock.calls.at(-1)?.[0]).toEqual({
+      type: "group:auto:preview",
+      operationId: "op-2",
+      expectedPhaseRevision: 7,
+      style: "broad",
+    });
+    // 頼み直している間は、前の分け方の案を出さない。
+    expect(result.current.proposal).toBeNull();
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-2",
+        style: "broad",
+        groups: [{ name: "全部", noteIds: ["a", "b", "c", "d"] }],
+      });
+    });
+    expect(result.current.proposal?.groups.map((g) => g.name)).toEqual([
+      "全部",
+    ]);
+    act(() => result.current.apply());
+    expect(send.mock.calls.at(-1)?.[0]).toEqual({
+      type: "group:auto:apply",
+      operationId: "op-3",
+      expectedPhaseRevision: 7,
+      style: "broad",
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_requested", {
+      feature: "grouping-preview",
+      board: "free",
+      style: "broad",
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_requested", {
+      feature: "grouping-apply",
+      board: "free",
+      style: "broad",
     });
   });
 });

@@ -353,6 +353,8 @@ export type RoomBoardCanvasProps = {
   freeVoting?: boolean;
   // 渡すと道具の列に「投票」を出す（フリーボードだけ）。
   onFreeVoteToggle?: () => void;
+  // フリーボードの道具欄に置く「AI でグループ分け」。
+  aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
   noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
@@ -485,6 +487,7 @@ export function RoomBoardCanvas({
   boardFeatures,
   freeVoting = false,
   onFreeVoteToggle,
+  aiTool,
   noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
@@ -1398,6 +1401,7 @@ export function RoomBoardCanvas({
           showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
+          aiTool={phase.kind === "free" ? aiTool : undefined}
           moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={

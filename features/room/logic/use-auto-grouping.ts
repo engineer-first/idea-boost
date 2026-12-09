@@ -5,11 +5,14 @@ import {
   type AutoGroup,
   type AutoGroupingRejectReason,
   type AutoGroupingStatus,
+  type AutoGroupingStyle,
   canOfferAutoGrouping,
+  DEFAULT_AUTO_GROUPING_STYLE,
 } from "@/contracts/auto-grouping";
 import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type {
   ClientMessage,
+  ProtocolGroup,
   ProtocolNote,
   ServerMessage,
 } from "@/contracts/room-protocol";
@@ -23,15 +26,17 @@ export type AutoGroupProposal = {
   groups: { name: string; notes: { id: string; content: string }[] }[];
 };
 
-// 整理のステップ（1-3）の「AI でグループ分け」。計算と当てはめは RoomDO が行い、
+// 整理のステップ（1-3）とフリーボードの「AI でグループ分け」。計算と当てはめは RoomDO が行い、
 // 画面は準備の要求・案を見る要求・「これにする」の送信・状態の表示だけを持つ。
 // 押すとまず案をカードで見せ、「これにする」で初めて付箋が動く。
+// 整理のステップは入ったときに準備を頼み（先に計算しておく）、フリーボードは押したときに初めて頼む。
 export function useAutoGrouping({
   send,
   connected,
   phase,
   phaseRevision,
   notes,
+  groups = [],
   enabled = true,
   createId = () => crypto.randomUUID(),
 }: {
@@ -40,12 +45,33 @@ export function useAutoGrouping({
   phase: RoomPhase;
   phaseRevision: number | undefined;
   notes: ProtocolNote[];
+  // フリーボードでは、手で作ったグループの付箋を AI に送らないので数えない。
+  groups?: readonly Pick<ProtocolGroup, "noteIds">[];
   // AI_FEATURES=disabled の環境では出さず、準備（本文を AI に送るきっかけ）も頼まない。
   enabled?: boolean;
   createId?: () => string;
 }) {
-  const isGroupingStep = isPhaseStep(phase, 1, 3);
-  const visible = enabled && isGroupingStep && canOfferAutoGrouping(notes);
+  const isFree = phase.kind === "free";
+  const isGroupingStep = isPhaseStep(phase, 1, 3) || isFree;
+  const targets = useMemo(() => {
+    if (!isFree) return notes;
+    const grouped = new Set(groups.flatMap((group) => group.noteIds));
+    return notes.filter((note) => !grouped.has(note.id));
+  }, [groups, isFree, notes]);
+  const visible = enabled && isGroupingStep && canOfferAutoGrouping(targets);
+  const [style, setStyle] = useState<AutoGroupingStyle>(
+    DEFAULT_AUTO_GROUPING_STYLE,
+  );
+  const styleRef = useRef(style);
+  styleRef.current = style;
+  // 計測には盤面と、既定でない分け方だけを添える。
+  const analyticsExtra = useCallback(
+    (chosen: AutoGroupingStyle) => ({
+      ...(isFree ? { board: "free" as const } : {}),
+      ...(chosen === DEFAULT_AUTO_GROUPING_STYLE ? {} : { style: chosen }),
+    }),
+    [isFree],
+  );
   const [status, setStatus] = useState<AutoGroupingStatus>("idle");
   const [reason, setReason] = useState<"disabled" | "limit" | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -66,7 +92,9 @@ export function useAutoGrouping({
   const preparedKey = useRef<string | null>(null);
 
   // 1-3 に来たとき・つなぎ直したときに1回だけ準備を頼む。計算の重複はサーバーが防ぐ。
-  const prepareKey = visible && connected ? `${phaseRevision ?? ""}` : null;
+  // フリーボードは押すまで頼まない。
+  const prepareKey =
+    visible && connected && !isFree ? `${phaseRevision ?? ""}` : null;
   useEffect(() => {
     if (prepareKey === null) {
       if (!connected) preparedKey.current = null;
@@ -89,6 +117,7 @@ export function useAutoGrouping({
       setPreviewPending(null);
       setProposalGroups(null);
       setProposalError(null);
+      setStyle(DEFAULT_AUTO_GROUPING_STYLE);
     }
   }, [isGroupingStep]);
 
@@ -109,25 +138,47 @@ export function useAutoGrouping({
   }, [notes, proposalGroups]);
 
   // 開くたびに案を頼む。計算済みなら RoomDO は AI を呼ばずに同じ案を返す。
+  // 分け方は既定なら送らない（前からの要求と同じ形にする）。
+  const request = useCallback(
+    (chosen: AutoGroupingStyle) => {
+      if (!connected || phaseRevision === undefined) return;
+      const operationId = createId();
+      previewRef.current = operationId;
+      setPreviewPending(operationId);
+      setProposalError(null);
+      captureAiRequested("grouping-preview", analyticsExtra(chosen));
+      const sent = send({
+        type: "group:auto:preview",
+        operationId,
+        expectedPhaseRevision: phaseRevision,
+        ...(chosen === DEFAULT_AUTO_GROUPING_STYLE ? {} : { style: chosen }),
+      });
+      if (sent === false) {
+        previewRef.current = null;
+        setPreviewPending(null);
+        captureAiFinished("grouping-preview", "failed", "not-sent");
+      }
+    },
+    [analyticsExtra, connected, createId, phaseRevision, send],
+  );
+
   const preview = useCallback(() => {
     setOpen(true);
-    if (previewRef.current || !connected || phaseRevision === undefined) return;
-    const operationId = createId();
-    previewRef.current = operationId;
-    setPreviewPending(operationId);
-    setProposalError(null);
-    captureAiRequested("grouping-preview");
-    const sent = send({
-      type: "group:auto:preview",
-      operationId,
-      expectedPhaseRevision: phaseRevision,
-    });
-    if (sent === false) {
-      previewRef.current = null;
-      setPreviewPending(null);
-      captureAiFinished("grouping-preview", "failed", "not-sent");
-    }
-  }, [connected, createId, phaseRevision, send]);
+    if (previewRef.current) return;
+    request(styleRef.current);
+  }, [request]);
+
+  // 分け方を変えたら、その分け方の案を頼み直す。頼んでいる間は前の分け方の案を出さない。
+  const changeStyle = useCallback(
+    (next: AutoGroupingStyle) => {
+      if (next === styleRef.current) return;
+      styleRef.current = next;
+      setStyle(next);
+      setProposalGroups(null);
+      request(next);
+    },
+    [request],
+  );
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -137,18 +188,20 @@ export function useAutoGrouping({
     pendingRef.current = operationId;
     setPending(operationId);
     setFailure(null);
-    captureAiRequested("grouping-apply");
+    const chosen = styleRef.current;
+    captureAiRequested("grouping-apply", analyticsExtra(chosen));
     const sent = send({
       type: "group:auto:apply",
       operationId,
       expectedPhaseRevision: phaseRevision,
+      ...(chosen === DEFAULT_AUTO_GROUPING_STYLE ? {} : { style: chosen }),
     });
     if (sent === false) {
       pendingRef.current = null;
       setPending(null);
       captureAiFinished("grouping-apply", "failed", "not-sent");
     }
-  }, [connected, createId, phaseRevision, send]);
+  }, [analyticsExtra, connected, createId, phaseRevision, send]);
 
   const applyMessage = useCallback((message: ServerMessage): void => {
     if (message.type === "group:auto:state") {
@@ -248,6 +301,8 @@ export function useAutoGrouping({
     appliedCount,
     disabled: !connected || status === "unavailable",
     open,
+    style,
+    changeStyle,
     previewing: previewPending !== null,
     proposal,
     proposalError,

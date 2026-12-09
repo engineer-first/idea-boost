@@ -9,9 +9,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type {
-  AutoGroupingRejectReason,
-  AutoGroupingStatus,
+import {
+  type AutoGroupingRejectReason,
+  type AutoGroupingStatus,
+  type AutoGroupingStyle,
+  AutoGroupingStyleSchema,
 } from "@/contracts/auto-grouping";
 import type { AutoGroupProposal } from "../logic/use-auto-grouping";
 import { AiNoTrainingNote } from "./ai-no-training-note";
@@ -31,6 +33,15 @@ export type AutoGroupButtonProps = {
   onPreview: () => void;
   onClose: () => void;
   onApply: () => void;
+  // 分け方。渡したときだけカードに選択を出す（既定は「似た内容」で、変えたい人だけが選ぶ）。
+  style?: AutoGroupingStyle;
+  onStyleChange?: (style: AutoGroupingStyle) => void;
+  // bar は進行バーに置く文字つきのボタン、tool は道具欄に置くアイコンのボタン（フリーボード）。
+  variant?: "bar" | "tool";
+  // tool のとき、ほかの道具と同じ大きさにするクラス。
+  triggerClassName?: string;
+  // カードを開く向き。道具欄（左の縦の列）からは右に開く。
+  side?: "top" | "right";
 };
 
 // カードの 1 グループに見本として出す付箋の枚数。
@@ -50,10 +61,16 @@ export function AutoGroupButton({
   onPreview,
   onClose,
   onApply,
+  style,
+  onStyleChange,
+  variant = "bar",
+  triggerClassName,
+  side = "top",
 }: AutoGroupButtonProps) {
   const t = useTranslations("app.autoGrouping");
   const descriptionId = useId();
   const titleId = useId();
+  const styleName = useId();
   const unavailable = status === "unavailable";
   const busy = pending || previewing || status === "computing";
   const description = !connected
@@ -85,30 +102,55 @@ export function AutoGroupButton({
         onOpenChange={(next) => (next ? onPreview() : onClose())}
       >
         <PopoverTrigger asChild>
-          {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
-          <Button
-            type="button"
-            className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
-            disabled={unavailable || !connected}
-            aria-busy={busy}
-            aria-describedby={descriptionId}
-            title={description}
-          >
-            {busy ? (
-              <LoaderCircle
-                aria-hidden="true"
-                data-testid="auto-group-spinner"
-                className="motion-safe:animate-spin"
-              />
-            ) : (
-              <Sparkles aria-hidden="true" />
-            )}
-            {t("label")}
-          </Button>
+          {variant === "tool" ? (
+            // 道具欄のほかの道具と同じ形。AI の操作なのでアイコンを AI の色にする。
+            <Button
+              type="button"
+              variant={open ? "secondary" : "ghost"}
+              size="icon-sm"
+              className={triggerClassName}
+              disabled={unavailable || !connected}
+              aria-label={t("label")}
+              aria-busy={busy}
+              aria-describedby={descriptionId}
+              title={`${t("label")}：${description}`}
+            >
+              {busy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  data-testid="auto-group-spinner"
+                  className="text-ai motion-safe:animate-spin"
+                />
+              ) : (
+                <Sparkles aria-hidden="true" className="text-ai" />
+              )}
+            </Button>
+          ) : (
+            /* DESIGN.md の AI の操作（`ai`・`button-ai`） */
+            <Button
+              type="button"
+              className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
+              disabled={unavailable || !connected}
+              aria-busy={busy}
+              aria-describedby={descriptionId}
+              title={description}
+            >
+              {busy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  data-testid="auto-group-spinner"
+                  className="motion-safe:animate-spin"
+                />
+              ) : (
+                <Sparkles aria-hidden="true" />
+              )}
+              {t("label")}
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent
-          side="top"
-          align="center"
+          side={side}
+          align={side === "right" ? "start" : "center"}
           // スマホ縦でも画面の端に貼りつかないよう、左右の余白（16px）を残す。
           collisionPadding={16}
           aria-labelledby={titleId}
@@ -117,6 +159,31 @@ export function AutoGroupButton({
           <h2 id={titleId} className="text-base font-bold">
             {t("proposalTitle")}
           </h2>
+          {style !== undefined && onStyleChange ? (
+            <div
+              role="radiogroup"
+              aria-label={t("styleLegend")}
+              className="flex gap-1 rounded-lg bg-muted p-1"
+            >
+              {AutoGroupingStyleSchema.options.map((option) => (
+                <label
+                  key={option}
+                  className="flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm text-muted-foreground has-checked:bg-background has-checked:font-bold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
+                >
+                  <input
+                    type="radio"
+                    name={styleName}
+                    value={option}
+                    className="sr-only"
+                    checked={style === option}
+                    disabled={!connected || pending}
+                    onChange={() => onStyleChange(option)}
+                  />
+                  {t(`style.${option}`)}
+                </label>
+              ))}
+            </div>
+          ) : null}
           <div role="status" className="text-sm empty:hidden">
             {notice === null ? null : (
               <p className="flex items-center gap-2">
@@ -154,6 +221,7 @@ export function AutoGroupButton({
               ))}
             </ul>
           ) : null}
+          {variant === "tool" ? <AiNoTrainingNote compact /> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               {t("close")}
@@ -186,8 +254,8 @@ export function AutoGroupButton({
       <span id={descriptionId} className="sr-only">
         {description}
       </span>
-      {/* AI を使わない環境では、AI に送らないので添えない。 */}
-      {unavailable && reason === "disabled" ? null : (
+      {/* AI を使わない環境では、AI に送らないので添えない。道具欄に置く形では添えない（カードの中に出す）。 */}
+      {(unavailable && reason === "disabled") || variant === "tool" ? null : (
         <AiNoTrainingNote compact className="px-1 max-[639px]:justify-center" />
       )}
     </>

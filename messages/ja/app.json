@@ -1811,6 +1811,12 @@
     "limit": "このルームで AI を使える回数の上限に達しました。手で動かしてください。",
     "offline": "接続を待っています。",
     "proposalTitle": "グループの案",
+    "styleLegend": "分け方",
+    "style": {
+      "similar": "似た内容",
+      "broad": "大まかに",
+      "fine": "細かく"
+    },
     "previewing": "AI が似た付箋を探しています",
     "count": "{count} 枚",
     "retry": "もう一度試す",

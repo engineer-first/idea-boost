@@ -1448,7 +1448,7 @@ export function RoomBoardView({
       />
     ) : null;
   const autoGroupControl =
-    autoGrouping && !isIdeaMapWorkspaceStep ? (
+    autoGrouping && !isIdeaMapWorkspaceStep && phase.kind !== "free" ? (
       <AutoGroupButton
         {...autoGrouping}
         connected={
@@ -1462,6 +1462,23 @@ export function RoomBoardView({
       disabled={demoNotes.disabled || isDisconnected || boardInteractionBlocked}
     />
   ) : null;
+  // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
+  const freeAiTool =
+    autoGrouping && phase.kind === "free"
+      ? (buttonClassName: string, side: "top" | "right") => (
+          <AutoGroupButton
+            {...autoGrouping}
+            connected={
+              autoGrouping.connected &&
+              !isDisconnected &&
+              !boardInteractionBlocked
+            }
+            variant="tool"
+            triggerClassName={buttonClassName}
+            side={side}
+          />
+        )
+      : undefined;
   // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに、下のカードで 1 枚ずつ大きく読み、
   // 指で動かして置く（案 B）。マップの付箋を選んで置き先のシートや直すカードを開いている間は出さない。
   const mapCardDeckNotes =
@@ -3220,6 +3237,7 @@ export function RoomBoardView({
                 onFreeVoteToggle={
                   phase.kind === "free" ? toggleFreeVote : undefined
                 }
+                aiTool={freeAiTool}
                 noteStyle={noteStyle}
                 noteCreationSupported={noteCreationSupported}
                 noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}

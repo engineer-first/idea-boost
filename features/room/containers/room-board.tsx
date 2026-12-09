@@ -273,12 +273,14 @@ export function RoomBoard({
       roomState.outcomePublished,
   });
   historyObserverRef.current = moveHistory.observeOutgoing;
+  const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
     send,
     connected: connectionStatus === "open",
     phase: roomState.phase,
     phaseRevision: roomState.phaseRevision,
     notes: notes.notes,
+    groups: noteGroups.groups,
     enabled: aiFeatures && !roomState.outcomePublished,
   });
   // 発表・レビュー用。URL に ?demo を付けたときだけ、1-3 にデモの付箋を入れる入口を出す。
@@ -305,7 +307,6 @@ export function RoomBoard({
     connected: connectionStatus === "open",
     send,
   });
-  const noteGroups = useNoteGroups({ send });
   const help = useBoardHelp(roomState.phase);
   const cursorPresence = useCursorPresence({
     currentUserId,
@@ -1135,6 +1136,8 @@ export function RoomBoard({
                 onPreview: autoGrouping.preview,
                 onClose: autoGrouping.close,
                 onApply: autoGrouping.apply,
+                style: autoGrouping.style,
+                onStyleChange: autoGrouping.changeStyle,
               }
             : undefined
         }

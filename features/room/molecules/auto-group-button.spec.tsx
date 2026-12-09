@@ -160,3 +160,48 @@ describe("AutoGroupButton", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("AutoGroupButton の分け方", () => {
+  it("カードで分け方を選べる。既定は「似た内容」で、選ぶと onStyleChange に渡す", () => {
+    const onStyleChange = vi.fn();
+    render(
+      <AutoGroupButton
+        {...base}
+        open
+        proposal={proposal}
+        style="similar"
+        onStyleChange={onStyleChange}
+      />,
+    );
+    const styles = screen.getByRole("radiogroup", { name: "分け方" });
+    expect(
+      within(styles).getByRole("radio", { name: "似た内容" }),
+    ).toBeChecked();
+    fireEvent.click(within(styles).getByRole("radio", { name: "大まかに" }));
+    expect(onStyleChange).toHaveBeenCalledWith("broad");
+    fireEvent.click(within(styles).getByRole("radio", { name: "細かく" }));
+    expect(onStyleChange).toHaveBeenCalledWith("fine");
+  });
+
+  it("分け方を受け取らないときは選択を出さない", () => {
+    render(<AutoGroupButton {...base} open proposal={proposal} />);
+    expect(screen.queryByRole("radiogroup", { name: "分け方" })).toBeNull();
+  });
+
+  it("道具欄に置く形では、アイコンのボタンを渡されたクラスで出す", () => {
+    const onPreview = vi.fn();
+    render(
+      <AutoGroupButton
+        {...base}
+        variant="tool"
+        triggerClassName="tool-size"
+        onPreview={onPreview}
+      />,
+    );
+    const button = trigger();
+    expect(button).toHaveClass("tool-size");
+    expect(button).not.toHaveTextContent("AI でグループ分け");
+    fireEvent.click(button);
+    expect(onPreview).toHaveBeenCalledTimes(1);
+  });
+});
