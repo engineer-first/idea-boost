@@ -75,14 +75,21 @@
   gap: 8px;
   min-width: 0;
   padding-top: 4px;
+  container-type: inline-size;
 }
 .panel[hidden] {
   display: none;
 }
+/* プリセットと「自分でカスタム」は、横に 2 つずつカードで並べる。2 つ並べると読めない狭い幅（スマホ）では 1 列にする。 */
 .options {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+@container (min-width: 440px) {
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .option {
   display: grid;

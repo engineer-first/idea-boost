@@ -94,7 +94,6 @@ export function CreateRoomSectionView({
                 {t("titleGap")}
                 <span>{t("titleRest")}</span>
               </h2>
-              <p className={styles.lead}>{t("lead")}</p>
             </CardHeader>
           )}
           <CardContent className={styles.createContent}>
