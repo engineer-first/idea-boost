@@ -10,6 +10,7 @@ const output = "test-results/board-layout";
 // 左上のカード・下部中央の操作（AI でグループ分け・デモの付箋・戻る操作・投票）・ヒントくんと重ならない。
 const stories = [
   "room-roomboardlayout--phase-1-step-3",
+  "room-roomboardlayout--phase-1-step-3-demo",
   "room-roomboardview--guide-phase-1-step-4",
   "room-roomboardview--guide-phase-2-step-3",
   // 結果ステップの「もう一度投票する」「キャンセル」は、下中央の操作でいちばん幅が広い。

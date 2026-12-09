@@ -177,7 +177,13 @@ export const Phase1Step3: Story = {
       onClose: () => {},
       onApply: () => {},
     },
-    // 発表用（URL に ?demo）の「デモの付箋」も並べ、いちばん幅の広い形で重なりを確かめる。
+  },
+};
+// 発表用（URL に ?demo）の「デモの付箋」を並べた、下中央の操作がいちばん多い 1-3。
+export const Phase1Step3Demo: Story = {
+  ...Phase1Step3,
+  args: {
+    ...Phase1Step3.args,
     demoNotes: { added: [], disabled: false, onAdd: () => {} },
   },
 };
