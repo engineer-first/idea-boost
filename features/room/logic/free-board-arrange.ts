@@ -32,19 +32,76 @@ export function arrangeNotes(
 const ACTIONS_TOP_CLEARANCE = 120;
 const ACTIONS_EDGE = 8;
 
+// 操作を付箋から離す間（画面の px）。盤面はこの間だけ操作をずらして置く。
+export const SELECTION_ACTIONS_OFFSET = 8;
+
+// 盤面上の付箋の位置と大きさ。大きさが無ければふつうの付箋の大きさとして扱う。
+type NoteBox = { x: number; y: number; width?: number; height?: number };
+
+export type SelectionActionsAvoid = {
+  /** 選んでいない付箋。操作がこの本文を隠さないようにする。 */
+  others: readonly NoteBox[];
+  /** 操作の列（開いていれば枝の先に書く欄も）の画面上の大きさ。 */
+  size: { width: number; height: number };
+  /**
+   * 操作を置ける横幅（画面の左右 8px を除いた幅）。狭い画面では操作の列を左へ寄せて収めるので、
+   * 寄せた後の位置で重なりを見る。無ければ寄せない。
+   */
+  availableWidth?: number;
+  /** 盤面の見えている高さ。下に出すと画面の下からはみ出すなら、下には出さない。 */
+  availableHeight?: number;
+};
+
 // 選んだ付箋の操作を出す画面上の位置。ふだんは付箋のいちばん上・左端のすぐ上。
+// すぐ上にほかの付箋があって隠してしまうときは、下が空いていて画面に収まるなら下に出す。
 export function selectionActionsAnchor(
-  notes: readonly { x: number; y: number }[],
+  notes: readonly NoteBox[],
   camera: { x: number; y: number; zoom: number },
+  avoid?: SelectionActionsAvoid,
 ): { left: number; top: number; placement: "above" | "below" } {
   const left = Math.max(
     ACTIONS_EDGE,
     camera.x + Math.min(...notes.map((note) => note.x)) * camera.zoom,
   );
   const top = camera.y + Math.min(...notes.map((note) => note.y)) * camera.zoom;
-  if (top >= ACTIONS_TOP_CLEARANCE) return { left, top, placement: "above" };
   const bottom =
     camera.y +
-    Math.max(...notes.map((note) => note.y + NOTE_HEIGHT)) * camera.zoom;
-  return { left, top: bottom, placement: "below" };
+    Math.max(...notes.map((note) => note.y + (note.height ?? NOTE_HEIGHT))) *
+      camera.zoom;
+  if (top < ACTIONS_TOP_CLEARANCE)
+    return { left, top: bottom, placement: "below" };
+  if (avoid) {
+    const { width, height } = avoid.size;
+    // 盤面は左の空きを縮めて操作を画面に収める（room-board-canvas の inset-x-2 と左の空き）。
+    const actionsLeft =
+      avoid.availableWidth === undefined
+        ? left
+        : ACTIONS_EDGE +
+          Math.max(
+            0,
+            Math.min(left - ACTIONS_EDGE, avoid.availableWidth - width),
+          );
+    const covers = (fromY: number) =>
+      avoid.others.some((note) => {
+        const x = camera.x + note.x * camera.zoom;
+        const y = camera.y + note.y * camera.zoom;
+        return (
+          x < actionsLeft + width &&
+          actionsLeft < x + (note.width ?? NOTE_WIDTH) * camera.zoom &&
+          y < fromY + height &&
+          fromY < y + (note.height ?? NOTE_HEIGHT) * camera.zoom
+        );
+      });
+    const belowFrom = bottom + SELECTION_ACTIONS_OFFSET;
+    const fitsBelow =
+      avoid.availableHeight === undefined ||
+      belowFrom + height <= avoid.availableHeight;
+    if (
+      fitsBelow &&
+      covers(top - SELECTION_ACTIONS_OFFSET - height) &&
+      !covers(belowFrom)
+    )
+      return { left, top: bottom, placement: "below" };
+  }
+  return { left, top, placement: "above" };
 }
