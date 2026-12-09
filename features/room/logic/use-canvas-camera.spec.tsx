@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PointerEvent } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildNotes } from "@/contracts/room-protocol.fixture";
 import { fitCanvasCamera } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
@@ -1327,4 +1327,235 @@ it("盤面の描画を分けないときも、表示中のカメラは camera �
   expect(listener).toHaveBeenCalled();
   expect(result.current.liveCamera.get()).toEqual(result.current.camera);
   unsubscribe();
+});
+
+describe("ボタン・キーの拡大縮小を滑らかにする", () => {
+  function setup(
+    reducedMotion = false,
+    options: {
+      deferCameraRender?: boolean;
+      notes?: ReturnType<typeof buildNotes>;
+      onZoomChange?: (zoom: number) => void;
+    } = {},
+  ) {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query.includes("prefers-reduced-motion") && reducedMotion,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    viewport.tabIndex = 0;
+    document.body.append(viewport);
+    onTestFinished(() => viewport.remove());
+    const hook = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: options.notes ?? [],
+        deferCameraRender: options.deferCameraRender ?? true,
+        smoothZoom: true,
+        onZoomChange: options.onZoomChange,
+      }),
+    );
+    const seen: number[] = [];
+    hook.result.current.liveCamera.subscribe(() =>
+      seen.push(hook.result.current.liveCamera.get().zoom),
+    );
+    return { ...hook, seen, viewport };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("＋を押すと、途中の倍率を通り減速して目標に着き、画面の中央を保つ", () => {
+    const { result, seen } = setup();
+    const start = result.current.cameraRef.current.zoom;
+    const center = result.current.worldPointFromClient(640, 360);
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    const early = result.current.cameraRef.current.zoom;
+    expect(early).toBeGreaterThan(start);
+    expect(early).toBeLessThan(start * 1.25);
+    const mid = result.current.worldPointFromClient(640, 360);
+    expect(mid?.x).toBeCloseTo(center?.x ?? 0, 6);
+    expect(mid?.y).toBeCloseTo(center?.y ?? 0, 6);
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.cameraRef.current.zoom).toBe(start * 1.25);
+    // 表示中のカメラ（倍率の数字が読む値）も、途中の値を何度か通る。
+    const between = seen.filter((zoom) => zoom > start && zoom < start * 1.25);
+    expect(between.length).toBeGreaterThan(3);
+  });
+
+  it("動きの途中で＋をもう一度押すと、止まらずに次の目標へ向かう", () => {
+    const { result } = setup();
+    const start = result.current.cameraRef.current.zoom;
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(48);
+    });
+    const before = result.current.cameraRef.current.zoom;
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(result.current.cameraRef.current.zoom).toBeGreaterThan(before);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
+      start * 1.25 * 1.25,
+      10,
+    );
+  });
+
+  it("動きの途中でホイールを回したら、動きをやめてホイールに従う", () => {
+    const { result } = setup();
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    act(() => {
+      result.current.handleWheel(
+        new WheelEvent("wheel", {
+          deltaY: 100,
+          ctrlKey: true,
+          cancelable: true,
+        }),
+      );
+    });
+    const afterWheel = result.current.cameraRef.current.zoom;
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.cameraRef.current.zoom).toBe(afterWheel);
+  });
+
+  it("100%に戻すも滑らかに寄せ、視差効果を減らす設定ではすぐに変える", () => {
+    const smooth = setup();
+    act(() => smooth.result.current.resetZoom());
+    act(() => smooth.result.current.setDisplayZoom(3));
+    const startZoom = smooth.result.current.cameraRef.current.zoom;
+    act(() => smooth.result.current.resetZoom());
+    expect(smooth.result.current.cameraRef.current.zoom).toBe(startZoom);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(smooth.result.current.cameraRef.current.zoom).toBe(0.75);
+    smooth.unmount();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+
+    const reduced = setup(true);
+    act(() => reduced.result.current.zoomIn());
+    expect(reduced.result.current.cameraRef.current.zoom).toBe(0.75 * 1.25);
+  });
+  it("全体表示は、すぐに合わせた時と同じカメラへ滑らかに寄せる", () => {
+    const notes = buildNotes(3).map((note, i) => ({
+      ...note,
+      x: i * 900,
+      y: i * 300,
+    }));
+    const { result } = setup(false, { notes });
+    act(() => {
+      result.current.fitToNotes();
+    });
+    const fitted = result.current.cameraRef.current;
+    act(() => result.current.setDisplayZoom(3));
+    const startZoom = result.current.cameraRef.current.zoom;
+    act(() => {
+      result.current.fitToNotes(undefined, { smooth: true });
+    });
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    const mid = result.current.cameraRef.current.zoom;
+    expect(mid).toBeLessThan(startZoom);
+    expect(mid).toBeGreaterThan(fitted.zoom);
+    // 大きく引くときは、目に見えない最後の 1px 未満を詰めるまで少し長くかかる。
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.cameraRef.current).toEqual(fitted);
+  });
+
+  it("描画を分けない画面でも、＋で途中の倍率を通って目標に着く", () => {
+    const { result } = setup(false, { deferCameraRender: false });
+    const start = result.current.camera.zoom;
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    expect(result.current.camera.zoom).toBeGreaterThan(start);
+    expect(result.current.camera.zoom).toBeLessThan(start * 1.25);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.camera.zoom).toBe(start * 1.25);
+  });
+
+  it("動きの途中で矢印キーで動かしたら、動きをやめてその位置と倍率を保つ", () => {
+    const onZoomChange = vi.fn();
+    const { result, viewport } = setup(false, { onZoomChange });
+    const startX = result.current.cameraRef.current.x;
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    // 矢印キーのパンは、拡大縮小の欄にフォーカスがあるときに効く。
+    const controls = document.createElement("button");
+    controls.dataset.testid = "canvas-zoom-controls";
+    viewport.after(controls);
+    onTestFinished(() => controls.remove());
+    act(() => {
+      controls.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowLeft",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    const afterKey = { ...result.current.cameraRef.current };
+    expect(afterKey.x).not.toBe(startX);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.cameraRef.current).toEqual(afterKey);
+    // 押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す（発表者の追従の比率がずれない）。
+    expect(onZoomChange).toHaveBeenLastCalledWith(afterKey.zoom);
+  });
+  it("動きの途中で発表者の追従が来たら、途中の倍率を追従へ伝え直さない", () => {
+    const onZoomChange = vi.fn();
+    const { result } = setup(false, { onZoomChange });
+    const goalZoom = result.current.cameraRef.current.zoom * 1.25;
+    act(() => result.current.zoomIn());
+    expect(onZoomChange).toHaveBeenLastCalledWith(goalZoom);
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    act(() => result.current.followWorldCenter({ x: 0, y: 0 }, goalZoom));
+    for (const [zoom] of onZoomChange.mock.calls) expect(zoom).toBe(goalZoom);
+  });
 });

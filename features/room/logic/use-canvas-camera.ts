@@ -15,6 +15,7 @@ import type { Note } from "@/features/notes";
 import {
   CANVAS_FIT_PADDING,
   type CanvasCamera,
+  type CanvasCameraGoal,
   type CanvasFitInsets,
   type CanvasPoint,
   clampCanvasZoom,
@@ -23,6 +24,7 @@ import {
   getCanvasGridStyle,
   getDefaultCanvasCamera,
   screenToWorld,
+  stepCameraToward,
   zoomAtScreenPoint,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
@@ -81,7 +83,32 @@ type UseCanvasCameraArgs = {
   ideaMapFitKey?: string;
   // 周りの案内が入れ替わる合図（発表の順番など）。まだ動かしていなければ合わせ直す。
   ideaMapRefitKey?: string;
+  // 拡大縮小のボタン・キー（＋/−・100%・全体表示）で、倍率を段で変えず滑らかに寄せる。
+  // ホイール・ピンチは手の動きに遅れないよう、これまでどおりすぐに変える。
+  smoothZoom?: boolean;
 };
+
+type SmoothCamera = {
+  goal: CanvasCameraGoal;
+  frame: number;
+  lastTime: number | null;
+};
+
+// ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
+// 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
+const SMOOTH_ZOOM_TIME_CONSTANT_MS = 65;
+// 最初のフレームは経過時間が分からないので、1 フレーム分として動き出す。
+const SMOOTH_ZOOM_FIRST_FRAME_MS = 16;
+// タブが裏から戻ったときなどに、1 フレームで飛びすぎない上限。
+const SMOOTH_ZOOM_MAX_FRAME_MS = 64;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 function viewportSize(element: HTMLDivElement): {
   width: number;
@@ -158,6 +185,7 @@ export function useCanvasCamera({
   ideaMapFitKey,
   ideaMapRefitKey,
   deferCameraRender = false,
+  smoothZoom = false,
 }: UseCanvasCameraArgs) {
   const baseZoom = fitViewport ? 1 : DEFAULT_CANVAS_ZOOM;
   const [camera, setCamera] = useState<CanvasCamera>({
@@ -188,6 +216,9 @@ export function useCanvasCamera({
   const frameRef = useRef<ScheduledFrame | null>(null);
   const followTargetRef = useRef<CanvasCamera | null>(null);
   const followFrameRef = useRef<number | null>(null);
+  const smoothZoomRef = useRef(smoothZoom);
+  smoothZoomRef.current = smoothZoom;
+  const smoothCameraRef = useRef<SmoothCamera | null>(null);
 
   const onManualPanStartRef = useRef(onManualPanStart);
   const onZoomChangeRef = useRef(onZoomChange);
@@ -214,11 +245,35 @@ export function useCanvasCamera({
     notesRef.current = notes;
   }, [notes]);
 
-  const setCameraImmediately = useCallback((next: CanvasCamera) => {
-    cameraRef.current = next;
-    pendingCameraRef.current = null;
-    setCamera(next);
+  // 滑らかな動きを途中でやめる。倍率は伝え直さない（追従やアンマウントのように、呼ぶ側が倍率を決めるとき）。
+  const abortSmoothCamera = useCallback((): SmoothCamera | null => {
+    const smooth = smoothCameraRef.current;
+    if (!smooth) return null;
+    smoothCameraRef.current = null;
+    if (typeof window !== "undefined")
+      window.cancelAnimationFrame(smooth.frame);
+    return smooth;
   }, []);
+
+  // 手の操作などで途中でやめる。押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す
+  // （発表者の追従は伝えた倍率との比率で寄せるため）。
+  const stopSmoothCamera = useCallback(() => {
+    onZoomChangeRef.current?.(cameraRef.current.zoom);
+  }, []);
+
+  const cancelSmoothCamera = useCallback(() => {
+    if (abortSmoothCamera()) stopSmoothCamera();
+  }, [abortSmoothCamera, stopSmoothCamera]);
+
+  const setCameraImmediately = useCallback(
+    (next: CanvasCamera) => {
+      cancelSmoothCamera();
+      cameraRef.current = next;
+      pendingCameraRef.current = null;
+      setCamera(next);
+    },
+    [cancelSmoothCamera],
+  );
 
   const showLiveCamera = useCallback((next: CanvasCamera) => {
     if (liveRef.current === next) return;
@@ -335,10 +390,120 @@ export function useCanvasCamera({
     pendingCameraRef.current = null;
   }, []);
 
+  // 滑らかに寄せる途中のカメラを画面へ出す。描画を分けるときは React を通さず表示中のカメラだけを進め、
+  // 止まってから camera をそろえる（パン・ホイールと同じ道）。
+  const showSmoothCamera = useCallback(
+    (next: CanvasCamera) => {
+      hasFitRef.current = true;
+      cameraRef.current = next;
+      pendingCameraRef.current = null;
+      if (deferCameraRenderRef.current) {
+        showLiveCamera(next);
+        scheduleSettleCamera();
+        return;
+      }
+      setCamera(next);
+    },
+    [scheduleSettleCamera, showLiveCamera],
+  );
+
+  // ボタン・キーの拡大縮小。動きの途中でもう一度押されたら、止めずに目標だけを差し替える。
+  // 「視差効果を減らす」設定や、滑らかにしない画面では、これまでどおりすぐに変える。
+  const moveCameraSmoothly = useCallback(
+    (goal: CanvasCameraGoal) => {
+      cancelFollowAnimation();
+      const canAnimate =
+        smoothZoomRef.current &&
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function" &&
+        !prefersReducedMotion();
+      if (!canAnimate) {
+        cancelSmoothCamera();
+        scheduleCamera(
+          "camera" in goal
+            ? goal.camera
+            : zoomAtScreenPoint(
+                cameraRef.current,
+                goal.zoom,
+                goal.anchor,
+                baseZoom,
+              ),
+        );
+        return;
+      }
+      const running = smoothCameraRef.current;
+      if (running) {
+        running.goal = goal;
+        return;
+      }
+      cancelScheduledCamera();
+      const tick = (now: number) => {
+        const smooth = smoothCameraRef.current;
+        if (!smooth) return;
+        if (panRef.current || gestureBlockedRef.current) {
+          smoothCameraRef.current = null;
+          stopSmoothCamera();
+          return;
+        }
+        const elapsed =
+          smooth.lastTime === null
+            ? SMOOTH_ZOOM_FIRST_FRAME_MS
+            : Math.min(
+                SMOOTH_ZOOM_MAX_FRAME_MS,
+                Math.max(0, now - smooth.lastTime),
+              );
+        smooth.lastTime = now;
+        const { camera: next, done } = stepCameraToward(
+          cameraRef.current,
+          smooth.goal,
+          1 - Math.exp(-elapsed / SMOOTH_ZOOM_TIME_CONSTANT_MS),
+          baseZoom,
+        );
+        showSmoothCamera(next);
+        if (done) {
+          smoothCameraRef.current = null;
+          return;
+        }
+        smooth.frame = window.requestAnimationFrame(tick);
+      };
+      smoothCameraRef.current = {
+        goal,
+        lastTime: null,
+        frame: window.requestAnimationFrame(tick),
+      };
+    },
+    [
+      baseZoom,
+      cancelFollowAnimation,
+      cancelScheduledCamera,
+      cancelSmoothCamera,
+      scheduleCamera,
+      showSmoothCamera,
+      stopSmoothCamera,
+    ],
+  );
+
+  // 滑らかに寄せている途中なら、その行き先の倍率。続けて＋を押したときはここから掛ける。
+  const targetZoom = useCallback((): number => {
+    const goal = smoothCameraRef.current?.goal;
+    if (!goal) return cameraRef.current.zoom;
+    return "camera" in goal ? goal.camera.zoom : goal.zoom;
+  }, []);
+
+  // 外すときは動きを止めるだけにし、親へ倍率を伝え直さない。
+  useEffect(
+    () => () => {
+      abortSmoothCamera();
+    },
+    [abortSmoothCamera],
+  );
+
   const followWorldCenter = useCallback(
     (center: CanvasPoint, requestedZoom: number) => {
       const element = viewportRef.current;
       if (!element || panRef.current) return;
+      // 追従は伝えられた倍率へ寄せるので、途中の倍率を追従へ伝え直さない。
+      abortSmoothCamera();
 
       const size = viewportSize(element);
       if (!size) return;
@@ -410,7 +575,7 @@ export function useCanvasCamera({
 
       followFrameRef.current = window.requestAnimationFrame(animate);
     },
-    [baseZoom, cancelScheduledCamera, viewportRef],
+    [baseZoom, cancelScheduledCamera, viewportRef, abortSmoothCamera],
   );
 
   const getViewportPoint = useCallback(
@@ -432,7 +597,7 @@ export function useCanvasCamera({
   );
 
   const fitToNotes = useCallback(
-    (insets?: CanvasFitInsets): boolean => {
+    (insets?: CanvasFitInsets, options: { smooth?: boolean } = {}): boolean => {
       const element = viewportRef.current;
       if (!element || gestureBlockedRef.current || panRef.current) return false;
       const size = viewportSize(element);
@@ -457,11 +622,18 @@ export function useCanvasCamera({
         ideaMapFitCameraRef.current = next;
         ideaMapFitSizeRef.current = size;
       }
-      setCameraImmediately(next);
+      if (options.smooth) moveCameraSmoothly({ camera: next });
+      else setCameraImmediately(next);
       onZoomChangeRef.current?.(next.zoom);
       return true;
     },
-    [baseZoom, fitViewport, setCameraImmediately, viewportRef],
+    [
+      baseZoom,
+      fitViewport,
+      moveCameraSmoothly,
+      setCameraImmediately,
+      viewportRef,
+    ],
   );
 
   const fitToSelection = useCallback((): boolean => {
@@ -491,7 +663,11 @@ export function useCanvasCamera({
   }, [baseZoom, fitViewport, setCameraImmediately, viewportRef]);
 
   const zoomTo = useCallback(
-    (requestedZoom: number, point?: CanvasPoint) => {
+    (
+      requestedZoom: number,
+      point?: CanvasPoint,
+      options: { smooth?: boolean } = {},
+    ) => {
       const element = viewportRef.current;
       if (
         !element ||
@@ -509,6 +685,12 @@ export function useCanvasCamera({
           ((insets?.top ?? 0) + (size?.height ?? 0) - (insets?.bottom ?? 0)) /
           2,
       };
+      if (options.smooth) {
+        const zoom = clampCanvasZoom(requestedZoom, baseZoom);
+        moveCameraSmoothly({ zoom, anchor });
+        onZoomChangeRef.current?.(zoom);
+        return;
+      }
       const next = zoomAtScreenPoint(
         cameraRef.current,
         requestedZoom,
@@ -516,10 +698,18 @@ export function useCanvasCamera({
         baseZoom,
       );
       cancelFollowAnimation();
+      cancelSmoothCamera();
       scheduleCamera(next);
       onZoomChangeRef.current?.(next.zoom);
     },
-    [baseZoom, cancelFollowAnimation, scheduleCamera, viewportRef],
+    [
+      baseZoom,
+      cancelFollowAnimation,
+      cancelSmoothCamera,
+      moveCameraSmoothly,
+      scheduleCamera,
+      viewportRef,
+    ],
   );
 
   const endPan = useCallback(() => {
@@ -649,6 +839,7 @@ export function useCanvasCamera({
                 event.pointerType === "pen"))));
       if (!shouldPan) return;
       cancelFollowAnimation();
+      cancelSmoothCamera();
       onManualPanStartRef.current?.();
       event.preventDefault();
       // captureフェーズで付箋への伝播を止め、パンと付箋ドラッグの同時開始を防ぐ。
@@ -666,7 +857,12 @@ export function useCanvasCamera({
       suppressClickRef.current = true;
       setIsPanning(true);
     },
-    [cancelFollowAnimation, getViewportPoint, panOnBackground],
+    [
+      cancelFollowAnimation,
+      getViewportPoint,
+      panOnBackground,
+      cancelSmoothCamera,
+    ],
   );
 
   const handlePointerMove = useCallback(
@@ -765,6 +961,8 @@ export function useCanvasCamera({
       event.preventDefault();
       const point = getViewportPoint(event.clientX, event.clientY);
       if (!point) return;
+      // ホイール・ピンチは手の動きにそのまま合わせる。ボタンで寄せている途中なら、そこで止める。
+      cancelSmoothCamera();
       if (event.ctrlKey || event.metaKey) {
         zoomTo(cameraRef.current.zoom * Math.exp(-event.deltaY * 0.002), point);
         return;
@@ -782,6 +980,7 @@ export function useCanvasCamera({
     },
     [
       cancelFollowAnimation,
+      cancelSmoothCamera,
       getViewportPoint,
       scheduleCamera,
       zoomTo,
@@ -1011,12 +1210,14 @@ export function useCanvasCamera({
           )
             return;
           event.preventDefault();
-          if (fit) fitToNotes();
+          if (fit) fitToNotes(undefined, { smooth: true });
           else if (selection) fitToSelection();
-          else if (reset) zoomTo(baseZoom);
+          else if (reset) zoomTo(baseZoom, undefined, { smooth: true });
           else
             zoomTo(
-              cameraRef.current.zoom * (event.key === "-" ? 1 / 1.25 : 1.25),
+              targetZoom() * (event.key === "-" ? 1 / 1.25 : 1.25),
+              undefined,
+              { smooth: true },
             );
           return;
         }
@@ -1057,8 +1258,9 @@ export function useCanvasCamera({
 
       event.preventDefault();
 
-      // キーボード操作による手動パンでも発表者の追従を解除する。
+      // キーボード操作による手動パンでも発表者の追従を解除し、滑らかな拡大縮小もやめる。
       cancelFollowAnimation();
+      cancelSmoothCamera();
       onManualPanStartRef.current?.();
 
       scheduleCamera({
@@ -1105,6 +1307,8 @@ export function useCanvasCamera({
     scheduleCamera,
     viewportRef,
     zoomTo,
+    targetZoom,
+    cancelSmoothCamera,
   ]);
 
   useEffect(() => {
@@ -1173,10 +1377,14 @@ export function useCanvasCamera({
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,
     zoomIn: () =>
-      zoomTo(clampCanvasZoom(cameraRef.current.zoom * 1.25, baseZoom)),
+      zoomTo(clampCanvasZoom(targetZoom() * 1.25, baseZoom), undefined, {
+        smooth: true,
+      }),
     zoomOut: () =>
-      zoomTo(clampCanvasZoom(cameraRef.current.zoom / 1.25, baseZoom)),
-    resetZoom: () => zoomTo(baseZoom),
+      zoomTo(clampCanvasZoom(targetZoom() / 1.25, baseZoom), undefined, {
+        smooth: true,
+      }),
+    resetZoom: () => zoomTo(baseZoom, undefined, { smooth: true }),
     handlePointerDown,
     handlePointerMove,
     handlePointerEnd,

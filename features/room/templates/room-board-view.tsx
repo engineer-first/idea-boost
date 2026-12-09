@@ -3303,7 +3303,9 @@ export function RoomBoardView({
                   const viewport = boardScrollerRef.current;
                   if (
                     viewport &&
-                    fitToNotes(getBoardFitInsets(viewport)) === false
+                    fitToNotes(getBoardFitInsets(viewport), {
+                      smooth: true,
+                    }) === false
                   )
                     roomNotify.canvasFitUnavailable(notifications);
                 }}
