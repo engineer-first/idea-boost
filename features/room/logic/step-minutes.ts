@@ -1,5 +1,8 @@
 import type { RoomPhase, RoomStepPhase } from "@/contracts/phase";
-import { type StepMinutesMap, stepKeyOf } from "@/contracts/step-minutes";
+import {
+  changedStepMinutesOf,
+  type StepMinutesMap,
+} from "@/contracts/step-minutes";
 import { getFacilitationGuide } from "./facilitation-guide";
 
 // ステップの目安の時間（分）。待機室で変えていればその時間、変えていなければ進行ガイドの時間。
@@ -8,7 +11,7 @@ export function getPlannedStepMinutes(
   stepMinutes: StepMinutesMap,
 ): number {
   return (
-    stepMinutes[stepKeyOf(phase)] ??
+    changedStepMinutesOf(stepMinutes, phase) ??
     getFacilitationGuide(phase)?.durationMinutes ??
     DEFAULT_STEP_MINUTES
   );

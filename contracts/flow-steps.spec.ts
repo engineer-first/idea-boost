@@ -180,19 +180,26 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     expect(withStepKind(at(1, 1), custom)).toEqual({
       ...at(1, 1),
       stepKind: "share",
+      stepId: "1-2",
     });
     expect(withStepKind({ kind: "lobby" }, custom)).toEqual({ kind: "lobby" });
   });
 
   it("開始は並びの先頭、次は並びの次のステップへ進み、最後ではそのまま", () => {
-    expect(firstFlowPhase(custom)).toEqual({ ...at(1, 1), stepKind: "share" });
+    expect(firstFlowPhase(custom)).toEqual({
+      ...at(1, 1),
+      stepKind: "share",
+      stepId: "1-2",
+    });
     expect(nextFlowPhase(at(1, 3), custom)).toEqual({
       ...at(1, 4),
       stepKind: "decide",
+      stepId: "1-5",
     });
     expect(nextFlowPhase(at(1, 5), custom)).toEqual({
       ...at(3, 1),
       stepKind: "write",
+      stepId: "3-1",
     });
     const last = { ...at(3, 1), stepKind: "write" } as const;
     expect(nextFlowPhase(last, custom)).toBe(last);
@@ -206,10 +213,12 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     expect(nextFlowPhase(at(1, 2), steps)).toEqual({
       ...at(1, 4),
       stepKind: "vote",
+      stepId: "1-4",
     });
     expect(firstFlowPhase(defaultFlowSteps([], 3))).toEqual({
       ...at(3, 1),
       stepKind: "write",
+      stepId: "3-1",
     });
   });
 
@@ -217,6 +226,7 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     expect(nextFlowPhase({ kind: "free" }, defaultFlowSteps([], 1))).toEqual({
       ...at(3, 5),
       stepKind: "decide",
+      stepId: "3-5",
     });
   });
 
@@ -224,13 +234,32 @@ describe("ルームの並びで進む（ADR 0045）", () => {
     expect(previousFlowPhaseOfKind(at(1, 4), custom, "vote")).toEqual({
       ...at(1, 3),
       stepKind: "vote",
+      stepId: "x1",
     });
     expect(previousFlowPhaseOfKind(at(1, 4), custom, "write")).toEqual({
       ...at(1, 2),
       stepKind: "write",
+      stepId: "1-1",
     });
     expect(previousFlowPhaseOfKind(at(1, 1), custom, "write")).toBeNull();
     expect(hasFlowStepOfKind(custom, 3, "vote")).toBe(false);
     expect(hasFlowStepOfKind(custom, 1, "vote")).toBe(true);
+  });
+});
+
+describe("進行状態にステップの識別子も添える", () => {
+  it("並びのその位置のステップの識別子を添える", () => {
+    expect(
+      withStepKind({ kind: "step", phase: 1, step: 1 }, [
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-1", phase: 1, kind: "write" },
+      ]),
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 1,
+      stepKind: "share",
+      stepId: "1-2",
+    });
   });
 });

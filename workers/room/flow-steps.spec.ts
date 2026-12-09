@@ -187,11 +187,23 @@ describe("並べ替えた並びで進む", () => {
     send(a, { type: "start_phase" });
     for (const socket of [a, b])
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
-        phase: { kind: "step", phase: 1, step: 1, stepKind: "write" },
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 1,
+          stepKind: "write",
+          stepId: "1-1",
+        },
       });
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 1, stepKind: "write" });
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 1,
+      stepKind: "write",
+      stepId: "1-1",
+    });
   });
 
   it("保存した並びでは、進行状態にその位置のステップの種類を添える", async () => {
@@ -208,7 +220,48 @@ describe("並べ替えた並びで進む", () => {
     // 既定の並びでは 1-3 は整理だが、この並びでは投票。
     expect(
       await runInRoomDO(roomId, (_room, state) => getPhase(state.storage.sql)),
-    ).toEqual({ kind: "step", phase: 1, step: 3, stepKind: "vote" });
+    ).toEqual({
+      kind: "step",
+      phase: 1,
+      step: 3,
+      stepKind: "vote",
+      stepId: "1-4",
+    });
+  });
+
+  it("足したステップ（x の識別子）の共有へ進んでも、時間は既定の目安で数え、進行は止まらない", async () => {
+    const { roomId, a } = await setup();
+    const added = CUSTOM.map((step) =>
+      step.id === "3-2" ? { ...step, id: "x2" } : step,
+    );
+    arrange(a, added);
+    await replyOf(a, "room:flow-steps-changed");
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    const revision = await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_state SET phase = 'phase3-step1' WHERE id = 1",
+      );
+      return Number(
+        state.storage.sql
+          .exec("SELECT phase_revision FROM room_state WHERE id = 1")
+          .one().phase_revision,
+      );
+    });
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "step", phase: 3, step: 1 },
+      expectedRevision: revision,
+    });
+    expect(await replyOf(a, "phase:updated")).toMatchObject({
+      phase: {
+        kind: "step",
+        phase: 3,
+        step: 2,
+        stepKind: "share",
+        stepId: "x2",
+      },
+    });
   });
 
   it("並びに無い位置の保存は、進行を勝手に進めないよう開始待ちとして読む", async () => {

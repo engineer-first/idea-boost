@@ -4,7 +4,7 @@
 // skipped-steps.ts の SKIPPABLE_STEP_KEYS・画面のステップ名（messages）をそろえる。
 // フェーズを足すときは RoomPhaseSchema も拡張する。
 import { z } from "zod";
-import { FLOW_STEPS_MAX } from "./flow-steps";
+import { FLOW_STEPS_MAX, FlowStepIdSchema } from "./flow-steps";
 import {
   listFlowSteps,
   ROOM_FLOW,
@@ -79,18 +79,21 @@ export const RoomPhaseSchema = z.union([
     phase: z.literal(1),
     step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
+    stepId: FlowStepIdSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(2),
     step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
+    stepId: FlowStepIdSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(3),
     step: z.int().min(1).max(FLOW_STEPS_MAX),
     stepKind: StepKindSchema.optional(),
+    stepId: FlowStepIdSchema.optional(),
   }),
 ]);
 
@@ -158,6 +161,16 @@ export function isLobby(
   phase: RoomPhase,
 ): phase is Extract<RoomPhase, { kind: "lobby" }> {
   return phase.kind === "lobby";
+}
+
+// 今のステップの識別子（ADR 0045）。時間配分・進行ガイド・既読などを引く鍵。
+// 添えない進行状態（並べ替えていないルーム）は、今と同じ位置の鍵（"1-3"）を使う。
+export function stepIdOf(phase: {
+  phase: number;
+  step: number;
+  stepId?: string;
+}): string {
+  return phase.stepId ?? `${phase.phase}-${phase.step}`;
 }
 
 // 今のステップの種類。開始待ち・フリーボードは null。判定は位置でなくこの種類で行う（ADR 0045）。

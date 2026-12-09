@@ -149,6 +149,7 @@ function toRoomPhase(item: OrderedFlowStep): RoomPhase {
     phase: item.phase,
     step: item.step,
     stepKind: item.kind,
+    stepId: item.id,
   } as RoomPhase;
 }
 
@@ -210,4 +211,24 @@ export function hasFlowStepOfKind(
   kind: StepKind,
 ): boolean {
   return steps.some((item) => item.phase === phase && item.kind === kind);
+}
+
+// そのステップの進行ガイド・既定の時間に使う、既定の並びのステップの位置。既定の識別子は
+// その鍵の位置、足したステップは同じフェーズの同じ種類の既定のステップ、無ければ今の位置。
+export function defaultStepPositionOf(phase: {
+  phase: PhaseNumber;
+  step: number;
+  stepId?: string;
+  stepKind?: StepKind;
+}): { phase: PhaseNumber; step: number } {
+  if (phase.stepId !== undefined && DEFAULT_STEP_ID.test(phase.stepId)) {
+    const [, step] = phase.stepId.split("-").map(Number);
+    return { phase: phase.phase, step };
+  }
+  const sameKind = defaultFlowSteps([], 1).find(
+    (item) => item.phase === phase.phase && item.kind === phase.stepKind,
+  );
+  if (phase.stepId !== undefined && sameKind)
+    return { phase: phase.phase, step: Number(sameKind.id.split("-")[1]) };
+  return { phase: phase.phase, step: phase.step };
 }
