@@ -248,7 +248,7 @@ export function PrdSectionEditor({
     () => (menu ? filterPrdSlashItems(allItems, menu.query) : []),
     [allItems, menu],
   );
-  const open = menu !== null && items.length > 0;
+  const open = menu?.armed === true && items.length > 0;
 
   // 一覧は入力欄の外（React）に出すので、キーと選んだ時の処理は最新の値を参照で渡す。
   const pick = useCallback(
@@ -371,7 +371,7 @@ export function PrdSectionEditor({
   }, [text, awareness, labelledBy, describedBy, readOnly, texts]);
 
   // 開いたときと絞り込むたびに、先頭の項目を選ぶ。
-  const opened = menu !== null;
+  const opened = menu?.armed === true;
   useEffect(() => {
     if (opened) void captureAnalyticsEvent("prd_slash_opened", {});
   }, [opened]);

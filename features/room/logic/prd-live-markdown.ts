@@ -31,20 +31,50 @@ import {
  * ほかの人や各自の AI が書いた Markdown も同じ見た目になる。
  */
 
-/** 「/」を打ってから絞り込みに打っている間。from は「/」の位置。 */
-export type PrdSlashState = { from: number; query: string };
+/**
+ * 「/」を打ってから絞り込みに打っている間。from は「/」の位置、trigger は打った鍵。
+ * armed が false の間（日本語入力で「・」「／」を変換している途中）は一覧を見せない。
+ */
+export type PrdSlashState = {
+  from: number;
+  query: string;
+  trigger: string;
+  armed: boolean;
+};
 
 /** 「/」の一覧を閉じる（Esc・選んだ後・入力欄を離れたとき）。 */
 export const closePrdSlash = StateEffect.define<null>();
 const setFocused = StateEffect.define<boolean>();
+/** 日本語入力の変換を確定した。 */
+const compositionCommitted = StateEffect.define<null>();
 
 /** ほかの人や AI の書いた分が届いた変更か。 */
 function isRemote(tr: Transaction): boolean {
   return tr.annotation(ySyncAnnotation) !== undefined;
 }
 
+/**
+ * 一覧を開く鍵。日本語入力のままだと「/」キーは「・」か「／」になるので、どちらでも開く。
+ * 「；」は Notion がかな入力の代わりに使う鍵。
+ */
+const SLASH_TRIGGERS = ["/", "／", "；", "・"];
 /** 英数字・「:」「/」「.」の直後の「/」は URL や分数なので、一覧を開かない。 */
 const SLASH_BLOCKED_BEFORE = /[A-Za-z0-9:/.]/;
+
+/** その位置の前の文字で、鍵が一覧を開けるか。「・」は文で使うので、行頭か空白の直後だけ。 */
+function opensAt(trigger: string, before: string): boolean {
+  if (trigger === "・") return before === "" || /\s/.test(before);
+  return !SLASH_BLOCKED_BEFORE.test(before);
+}
+
+/** 変換中は鍵の文字ごと置き換わるので、前後どちらへ写しても鍵が残っている方を使う。 */
+function mapTrigger(tr: Transaction, value: PrdSlashState): number | null {
+  for (const assoc of [-1, 1]) {
+    const at = tr.changes.mapPos(value.from, assoc);
+    if (tr.newDoc.sliceString(at, at + 1) === value.trigger) return at;
+  }
+  return null;
+}
 
 export const prdSlashField = StateField.define<PrdSlashState | null>({
   create: () => null,
@@ -56,30 +86,61 @@ export const prdSlashField = StateField.define<PrdSlashState | null>({
       )
     )
       return null;
-    let from = value ? tr.changes.mapPos(value.from, 1) : null;
+    let next: PrdSlashState | null = value
+      ? (() => {
+          const from = mapTrigger(tr, value);
+          return from === null ? null : { ...value, from };
+        })()
+      : null;
     const selection = tr.newSelection.main;
     if (!isRemote(tr) && tr.isUserEvent("input.type") && selection.empty) {
+      const composing = tr.isUserEvent("input.type.compose");
       tr.changes.iterChanges((_fromA, _toA, fromB, toB, inserted) => {
-        const char = inserted.toString();
-        if ((char !== "/" && char !== "／") || toB !== selection.head) return;
+        if (next && next.from >= fromB && next.from < toB) return;
+        const trigger = inserted.toString().slice(0, 1);
+        if (!SLASH_TRIGGERS.includes(trigger)) return;
+        // 打った鍵だけ（変換中は鍵の後ろに続けて打った分も）が入った変更。
+        if (toB !== selection.head) return;
+        if (!composing && toB - fromB !== 1) return;
         const before = fromB > 0 ? tr.newDoc.sliceString(fromB - 1, fromB) : "";
-        if (SLASH_BLOCKED_BEFORE.test(before)) return;
+        if (!opensAt(trigger, before)) return;
         const line = tr.newDoc.lineAt(fromB);
         const lines = parsePrdLines(tr.newDoc.toString().split("\n"));
-        if (!isCode(lines[line.number - 1])) from = fromB;
+        if (isCode(lines[line.number - 1])) return;
+        next = {
+          from: fromB,
+          query: "",
+          trigger,
+          // 「/」「；」はすぐ開く。変換中の「・」「／」は、それだけを確定してから開く。
+          armed: !composing || trigger === "；" || trigger === "/",
+        };
       });
     }
-    if (from === null || !selection.empty) return null;
+    if (next === null || !selection.empty) return null;
     const doc = tr.newDoc;
-    const slash = doc.sliceString(from, from + 1);
-    if (slash !== "/" && slash !== "／") return null;
     const head = selection.head;
+    const from = next.from;
     if (head <= from || doc.lineAt(from).number !== doc.lineAt(head).number)
       return null;
     const query = doc.sliceString(from + 1, head);
     if (/\s/.test(query) || query.length > 20) return null;
-    if (value && value.from === from && value.query === query) return value;
-    return { from, query };
+    let armed = next.armed;
+    if (
+      tr.effects.some((effect) => effect.is(compositionCommitted)) &&
+      !armed
+    ) {
+      // 「・」だけを確定したら一覧を開く。「・学生」のように続けて確定したら文として残す。
+      if (query !== "") return null;
+      armed = true;
+    }
+    if (
+      value &&
+      value.from === from &&
+      value.query === query &&
+      value.armed === armed
+    )
+      return value;
+    return { ...next, from, query, armed };
   },
 });
 
@@ -411,7 +472,7 @@ export type PrdLiveMarkdownOptions = {
 export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
   const { undoManager } = options;
   const slashOpen = (view: EditorView) =>
-    view.state.field(prdSlashField) !== null;
+    view.state.field(prdSlashField)?.armed === true;
   const slashKey = (key: PrdSlashKey) => (view: EditorView) => {
     if (!slashOpen(view)) return false;
     if (key === "Escape") {
@@ -506,11 +567,31 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     if (!update.docChanged || update.view.composing) return;
     if (
       !update.transactions.some(
-        (tr) => tr.isUserEvent("input.type") && !isRemote(tr),
+        (tr) =>
+          tr.isUserEvent("input.type") &&
+          !tr.isUserEvent("input.type.compose") &&
+          !isRemote(tr),
       )
     )
       return;
-    const state = update.state;
+    rewriteAtCursor(update.view);
+  });
+
+  // 変換を確定したら、「・」の一覧を開くか閉じるかを決め、確定した記号（＃　など）を直す。
+  // CodeMirror が確定した文を読み込むのを待ってから見る。
+  const onCompositionEnd = EditorView.domEventHandlers({
+    compositionend(_event, view) {
+      setTimeout(() => {
+        if (view.composing || !view.dom.isConnected) return;
+        view.dispatch({ effects: compositionCommitted.of(null) });
+        rewriteAtCursor(view);
+      }, 60);
+      return false;
+    },
+  });
+
+  function rewriteAtCursor(view: EditorView) {
+    const state = view.state;
     const selection = state.selection.main;
     if (!selection.empty) return;
     const line = state.doc.lineAt(selection.head);
@@ -523,7 +604,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     );
     if (typed?.type !== "rewrite") return;
     undoManager.stopCapturing();
-    update.view.dispatch({
+    view.dispatch({
       changes: {
         from: line.from + typed.from,
         to: line.from + typed.to,
@@ -534,7 +615,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     });
     // 変換の後に打つ文字も、変換とは別の 1 手にする。
     undoManager.stopCapturing();
-  });
+  }
 
   return [
     linesField,
@@ -544,6 +625,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     decorationsField({ placeholder: options.placeholder, done: options.done }),
     keepCursorOutOfMarkers,
     rewriteTyped,
+    onCompositionEnd,
     EditorView.focusChangeEffect.of((_state, focusing) =>
       setFocused.of(focusing),
     ),
