@@ -27,7 +27,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type HomePageProps = {
-  searchParams: Promise<{ error?: string; account_link?: string | string[] }>;
+  searchParams: Promise<{
+    error?: string;
+    account_link?: string | string[];
+    notice?: string | string[];
+  }>;
 };
 
 export default async function HomePage({ searchParams }: HomePageProps) {
@@ -64,6 +68,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <HomeView
         error={params.error}
+        // ほかの参加者にルームから外されて戻ったとき（use-room-connection が付ける）。
+        notice={params.notice === "removed" ? "removed" : undefined}
         currentUserId={user.sub}
         accountLinkStatus={user.kind === "guest" ? "guest" : "linked"}
         accountLinkResult={parseAccountLinkResult(

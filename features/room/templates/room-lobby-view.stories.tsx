@@ -212,6 +212,18 @@ export const AllInteractionStates: Story = {
 
 export const Connected: Story = { args: { connectionStatus: "open" } };
 
+// 前のルームから抜けて入ったときは、同じ欄に赤くない案内を出す。
+export const ArrivedFromOtherRoom: Story = {
+  args: {
+    connectionStatus: "open",
+    failureNotice: {
+      message: "朝の相談から退出しました",
+      onDismiss: fn(),
+      tone: "info",
+    },
+  },
+};
+
 // 設定を変えられなかったときは、閉じるか状態が届き直すまで上の帯で知らせる。
 export const SettingFailed: Story = {
   args: {

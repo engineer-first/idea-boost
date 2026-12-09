@@ -13,12 +13,10 @@ vi.mock("next/navigation", () => ({
 
 const notifyMocks = vi.hoisted(() => ({
   roomDisbanded: vi.fn(),
-  removedFromRoom: vi.fn(),
 }));
 vi.mock("./room-notify", () => ({
   roomNotify: {
     roomDisbanded: notifyMocks.roomDisbanded,
-    removedFromRoom: notifyMocks.removedFromRoom,
     roomDisbandedBySelf: vi.fn(),
   },
 }));
@@ -281,12 +279,10 @@ describe("useRoomConnection", () => {
     act(() => lastSocket().simulateLeftRoomClose());
 
     expect(notifyMocks.roomDisbanded).not.toHaveBeenCalled();
-    expect(notifyMocks.removedFromRoom).not.toHaveBeenCalled();
     expect(navigationMocks.replace).toHaveBeenCalledWith("/home");
   });
 
-  it("ほかの参加者に外されたら、外されたことを伝えてホームへ戻す", () => {
-    notifyMocks.removedFromRoom.mockClear();
+  it("ほかの参加者に外されたら、外されたことをホームの画面の中で伝える", () => {
     renderHook(() =>
       useRoomConnection({
         roomId: ROOM_ID,
@@ -298,12 +294,12 @@ describe("useRoomConnection", () => {
     act(() => lastSocket().simulateOpen());
     act(() => lastSocket().simulateRemovedClose());
 
-    expect(notifyMocks.removedFromRoom).toHaveBeenCalledTimes(1);
-    expect(navigationMocks.replace).toHaveBeenCalledWith("/home");
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      "/home?notice=removed",
+    );
   });
 
   it("自分の退出処理中に外された close が届いても、外された通知は出さない", () => {
-    notifyMocks.removedFromRoom.mockClear();
     renderHook(() =>
       useRoomConnection({
         roomId: ROOM_ID,
@@ -316,7 +312,6 @@ describe("useRoomConnection", () => {
     act(() => lastSocket().simulateOpen());
     act(() => lastSocket().simulateRemovedClose());
 
-    expect(notifyMocks.removedFromRoom).not.toHaveBeenCalled();
     expect(navigationMocks.replace).toHaveBeenCalledWith("/home");
   });
 

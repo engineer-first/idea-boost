@@ -147,7 +147,12 @@ export type RoomBoardHeaderProps = {
   isPhaseTransitioning?: boolean;
   connectionStatus: RoomScreenConnectionStatus;
   // 本人が直す必要のある失敗。接続の案内と同じ所に、閉じるか状態が届き直すまで出す。
-  failureNotice?: { message: string; onDismiss: () => void } | null;
+  failureNotice?: {
+    message: string;
+    onDismiss: () => void;
+    // info は失敗ではない案内（前のルームから抜けた）。
+    tone?: "failure" | "info";
+  } | null;
   members: Member[];
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
@@ -1505,6 +1510,7 @@ export function RoomBoardHeader({
                 <BoardFailureNotice
                   message={failureNotice.message}
                   onDismiss={failureNotice.onDismiss}
+                  tone={failureNotice.tone}
                   // 長い文言でも左上の現在地の欄へ届かないよう、PC 幅では幅を抑えて折り返す。
                   className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 min-[640px]:max-w-[min(24rem,calc(100vw-22rem))] max-[639px]:w-full"
                 />

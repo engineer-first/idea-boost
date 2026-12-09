@@ -65,10 +65,4 @@ export const roomNotify = {
       { id: "advance-notice-ended", duration: 4000 },
     );
   },
-  // 自分がほかの参加者にルームから外されたとき。
-  removedFromRoom(t?: Translate): void {
-    toast(
-      message(t, "removedFromRoom", "ほかの参加者にルームから外されました"),
-    );
-  },
 };

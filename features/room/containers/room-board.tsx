@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   startTransition,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -24,7 +25,7 @@ import type { NextStep } from "@/contracts/outcome-follow-through";
 import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
-import type { DisplayNameResult } from "@/features/auth";
+import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
 import {
@@ -510,12 +511,16 @@ export function RoomBoard({
     setIsFollowingPresenterView(shouldFollowPresenterView);
   }, [phaseKey, shouldFollowPresenterView]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
+  // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
+  const arrival = useContext(RoomArrivalContext);
   const failureNotice = useMemo(
     () =>
       boardFailure
         ? { message: boardFailure, onDismiss: dismissBoardFailure }
-        : null,
-    [boardFailure, dismissBoardFailure],
+        : arrival
+          ? { ...arrival, tone: "info" as const }
+          : null,
+    [arrival, boardFailure, dismissBoardFailure],
   );
 
   function beginPrivateNotesHandoff(): void {

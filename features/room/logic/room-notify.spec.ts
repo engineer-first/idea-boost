@@ -24,11 +24,4 @@ describe("roomNotify", () => {
     mocks.success.mockReset();
     mocks.error.mockReset();
   });
-
-  it("removedFromRoom は外された本人に外されたことを伝える", () => {
-    roomNotify.removedFromRoom();
-    expect(mocks.toast).toHaveBeenCalledWith(
-      "ほかの参加者にルームから外されました",
-    );
-  });
 });

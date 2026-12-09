@@ -326,7 +326,12 @@ export type RoomBoardViewProps = {
   // ここでは受け取った状態を表示するだけ（このコンポーネントはデータ層に依存しない）。
   connectionStatus: RoomScreenConnectionStatus;
   // 本人が直す必要のある失敗。ヘッダーの接続の案内と同じ所に出す。
-  failureNotice?: { message: string; onDismiss: () => void } | null;
+  failureNotice?: {
+    message: string;
+    onDismiss: () => void;
+    // info は失敗ではない案内（前のルームから抜けた）。
+    tone?: "failure" | "info";
+  } | null;
   draggingNoteId: string | null;
   members: Member[];
   loginReturnHref?: string;

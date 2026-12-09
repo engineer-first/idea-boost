@@ -4,7 +4,6 @@
 // - 接続の生成・破棄と表示用の接続状態
 // - onMessage は最新のハンドラへ届ける（ハンドラ差し替えで再接続しない）
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompletedRoomSchema } from "@/contracts/completed-rooms";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
@@ -19,7 +18,6 @@ import {
 } from "@/lib/room-client/room-client";
 import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import type { RoomScreenConnectionStatus } from "./connection-status";
-import { roomNotify } from "./room-notify";
 
 const COMPLETION_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -47,10 +45,6 @@ export function useRoomConnection({
   isLeavingRef,
 }: UseRoomConnectionOptions): UseRoomConnectionResult {
   const router = useRouter();
-  const t = useTranslations("app.notifications") as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
   // createRoomClient が生成直後に "connecting" を通知するので初期値と一致する。
   const [connectionStatus, setConnectionStatus] =
     useState<RoomScreenConnectionStatus>("connecting");
@@ -200,11 +194,13 @@ export function useRoomConnection({
         if (status === "ended" || status === "removed") {
           synchronizedRef.current = false;
           clearLastRoom(roomId);
-          // 自分の操作による通知は useLeaveRoom 成功時に出す（二重 toast 防止）。
-          // ほかの参加者に外されたときは本人の操作が無いので、ここで伝える。
-          if (status === "removed" && !isLeavingRef?.current)
-            roomNotify.removedFromRoom(t);
-          router.replace("/home");
+          // ほかの参加者に外されたときは本人の操作が無いので、戻ったホームの画面の中で伝える。
+          // 自分で退出したときは、ホームへ移ることで分かるので伝えない。
+          router.replace(
+            status === "removed" && !isLeavingRef?.current
+              ? "/home?notice=removed"
+              : "/home",
+          );
           return;
         }
         synchronizedRef.current = false;
@@ -240,7 +236,6 @@ export function useRoomConnection({
     router,
     isLeavingRef,
     synchronizationRequest,
-    t,
   ]);
 
   const resynchronize = useCallback((): void => {
