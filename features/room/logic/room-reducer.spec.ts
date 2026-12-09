@@ -17,6 +17,7 @@ import {
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
   applyDecisionServerMessage,
+  applyFlowStepsServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
@@ -811,6 +812,51 @@ describe("applySkippedStepsServerMessage", () => {
         operationId,
       }),
     ).toEqual(["1-3"]);
+  });
+});
+
+describe("applyFlowStepsServerMessage", () => {
+  const operationId = "55555555-5555-4555-8555-555555555555";
+  const steps = [
+    { id: "1-1", phase: 1, kind: "write" },
+    { id: "1-2", phase: 1, kind: "share" },
+    { id: "1-5", phase: 1, kind: "decide" },
+  ] as const;
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の並びに置き換え、欠落（並びを持たないサーバー）は null にする", () => {
+    expect(
+      applyFlowStepsServerMessage(null, { ...snapshot, flowSteps: [...steps] }),
+    ).toEqual(steps);
+    expect(applyFlowStepsServerMessage([...steps], snapshot)).toBeNull();
+  });
+
+  it("変更の通知でサーバーの並びに置き換え、ほかのメッセージでは変えない", () => {
+    expect(
+      applyFlowStepsServerMessage(null, {
+        type: "room:flow-steps-changed",
+        steps: [...steps],
+        operationId,
+      }),
+    ).toEqual(steps);
+    expect(
+      applyFlowStepsServerMessage([...steps], {
+        type: "room:entry-lock-changed",
+        locked: true,
+        operationId,
+      }),
+    ).toEqual(steps);
   });
 });
 

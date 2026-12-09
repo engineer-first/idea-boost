@@ -61,13 +61,13 @@ export function resolveFlowPhase(sql: SqlStorage, phase: RoomPhase): RoomPhase {
     : { kind: "lobby" };
 }
 
-// 外すステップ・始めるフェーズを選び直したら、並べ替えをやめて今と同じ並びに戻す。
+// 外すステップ・始めるフェーズを選び直したら、並べ替えをやめて今と同じ並びに戻し、
+// 並べ替えていないルームでも変わった並びを全員へ配る（画面は届いた並びをそのまま描く）。
 export function clearArrangedFlowSteps(
   ctx: Pick<HandlerCtx, "sql" | "broadcaster">,
   operationId: string,
 ): void {
-  if (!hasArrangedFlowSteps(ctx.sql)) return;
-  ctx.sql.exec("DELETE FROM flow_steps");
+  if (hasArrangedFlowSteps(ctx.sql)) ctx.sql.exec("DELETE FROM flow_steps");
   ctx.broadcaster.broadcastToAll({
     type: "room:flow-steps-changed",
     steps: getFlowSteps(ctx.sql),

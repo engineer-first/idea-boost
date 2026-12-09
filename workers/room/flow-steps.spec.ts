@@ -177,6 +177,30 @@ describe("ステップの並びを並べ替える", () => {
     });
     expect((await stored(roomId)).map((step) => step.id)).not.toContain("1-3");
   });
+
+  it("並べ替えていないルームでも、外すステップや始めるフェーズを変えると、全員に新しい並びが届く", async () => {
+    const { a, b } = await setup();
+    send(a, {
+      type: "room:skipped-steps",
+      skippedSteps: ["1-3"],
+      operationId: crypto.randomUUID(),
+    });
+    const skipped = await replyOf(b, "room:flow-steps-changed");
+    expect(
+      skipped.type === "room:flow-steps-changed" &&
+        skipped.steps.map((step) => step.id),
+    ).not.toContain("1-3");
+    send(a, {
+      type: "room:start-phase",
+      startPhase: 3,
+      operationId: crypto.randomUUID(),
+    });
+    const started = await replyOf(b, "room:flow-steps-changed");
+    expect(
+      started.type === "room:flow-steps-changed" &&
+        started.steps.map((step) => step.phase),
+    ).toEqual([3, 3, 3, 3, 3]);
+  });
 });
 
 describe("並べ替えた並びで進む", () => {
