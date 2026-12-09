@@ -14,6 +14,8 @@ import { getPlannedStepMinutes } from "./step-minutes";
 
 type Current = {
   skippedSteps: SkippedSteps;
+  // 並べ替えたルーム（ADR 0045）。外すステップが同じでも送り直し、RoomDO に並べ替えをやめさせる。
+  arranged?: boolean;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
   changeStepMinutes: (step: StepKey, minutes: number) => void;
@@ -26,6 +28,7 @@ export function applyRoomRecipe(
   {
     skippedSteps,
     stepMinutes,
+    arranged = false,
     replaceSkippedSteps,
     changeStepMinutes,
   }: Current,
@@ -33,7 +36,7 @@ export function applyRoomRecipe(
   const sameSkips =
     skippedSteps.length === recipe.skippedSteps.length &&
     recipe.skippedSteps.every((key) => skippedSteps.includes(key));
-  if (!sameSkips) replaceSkippedSteps(recipe.skippedSteps);
+  if (!sameSkips || arranged) replaceSkippedSteps(recipe.skippedSteps);
   for (const { phase, step } of listFlowSteps(recipe.skippedSteps)) {
     const key = stepKeyOf({ phase, step });
     const minutes = recipe.stepMinutes[key];

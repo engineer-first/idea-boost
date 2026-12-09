@@ -39,32 +39,41 @@ export function applyRoomSetup(
   setup: RoomSetup,
   targets: RoomSetupTargets,
 ): void {
-  sendIfChanged(targets.startPhase, setup.startPhase);
+  // 始めるフェーズか外したステップを送ると、RoomDO は並べ替えをやめる。送ったら並びを送り直す。
+  let resetArrangement = sendIfChanged(targets.startPhase, setup.startPhase);
   sendIfChanged(targets.boardMode, setup.boardMode);
   sendIfChanged(targets.boardFeatures, setup.boardFeatures);
   sendIfChanged(targets.noteStyle, setup.noteStyle);
   sendIfChanged(targets.ideaMapSettings, setup.ideaMapSettings);
   const room = targets.flowSteps?.value ? targets.flowSteps : null;
   const steps = setup.steps && !isPresetOrder(setup.steps) ? setup.steps : null;
-  // 並べ替えたルームへプリセットの順を当てるときは、外したステップが同じでも送り直す
-  // （RoomDO は外したステップを受けると並べ替えをやめる）。
-  const roomArranged = !!room?.value && !isPresetOrder(room.value);
-  if (roomArranged && !steps) targets.replaceSkippedSteps(setup.skippedSteps);
   applyRoomRecipe(
     { skippedSteps: setup.skippedSteps, stepMinutes: setup.stepMinutes },
-    roomArranged && !steps
-      ? { ...targets, skippedSteps: setup.skippedSteps }
-      : targets,
+    {
+      ...targets,
+      // 並べ替えたルームへプリセットの順を当てるときは、外したステップが同じでも送り直す。
+      arranged: !steps && !!room?.value && !isPresetOrder(room.value),
+      replaceSkippedSteps: (skipped) => {
+        resetArrangement = true;
+        targets.replaceSkippedSteps(skipped);
+      },
+    },
   );
-  // 並べ替えた並びは、外したステップを送った後に送る（外したステップを受けると並べ替えをやめるため）。
-  if (room && steps && JSON.stringify(room.value) !== JSON.stringify(steps))
+  // 並べ替えた並びは、外したステップを送った後に送る。
+  if (
+    room &&
+    steps &&
+    (resetArrangement || JSON.stringify(room.value) !== JSON.stringify(steps))
+  )
     room.arrange(steps);
 }
 
-function sendIfChanged<T>({ value, change }: Setting<T>, next: T): void {
-  if (JSON.stringify(value) !== JSON.stringify(next)) change(next);
+// 今と違えば送り、送ったかを返す。
+function sendIfChanged<T>({ value, change }: Setting<T>, next: T): boolean {
+  if (JSON.stringify(value) === JSON.stringify(next)) return false;
+  change(next);
+  return true;
 }
-
 // ホームで選んでいたプリセットを、組み立てのもとにする設定一式にする。
 export function roomSetupOf(choice: RoomStartChoice): RoomSetup {
   if (choice === ROOM_START_FREE_BOARD)

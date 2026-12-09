@@ -228,6 +228,9 @@ export function RoomLobby({
       (skipPending && (!arrangePending || lastFlowChange === "skipped")))
       ? defaultFlowSteps(skippedSteps.skippedSteps, startPhase.startPhase)
       : flowSteps.flowSteps;
+  // 並べ替えたルーム（ADR 0045）。見本を当てるときは外すステップを送り直し、見本の順にする。
+  const roomArranged =
+    !!flowSteps.flowSteps && !isPresetOrder(flowSteps.flowSteps);
   // 外したステップと並びは、どの入口（一覧・流れの見本・AI 相談・組み立てた流れ）から送っても
   // 最後に送った側を覚え、返事を待つ間の一覧をその側で見せる。
   const replaceSkips = (next: SkippedSteps) => {
@@ -322,6 +325,7 @@ export function RoomLobby({
     if (skippedSteps.disabled || stepMinutes.disabled) return;
     applyRoomRecipe(getRoomRecipe(recipeId), {
       skippedSteps: skippedSteps.skippedSteps,
+      arranged: roomArranged,
       stepMinutes: stepMinutes.stepMinutes,
       replaceSkippedSteps: replaceSkips,
       changeStepMinutes: stepMinutes.change,
@@ -515,10 +519,13 @@ export function RoomLobby({
         ...recipeConsult,
         apply: applyConsultedRecipe,
         applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
-        currentRecipeId: findCurrentRoomRecipe(
-          skippedSteps.skippedSteps,
-          stepMinutes.stepMinutes,
-        ),
+        // 並べ替えたルームは、どの見本とも同じ流れでない。
+        currentRecipeId: roomArranged
+          ? null
+          : findCurrentRoomRecipe(
+              skippedSteps.skippedSteps,
+              stepMinutes.stepMinutes,
+            ),
       }}
       memberRemoval={memberRemoval}
       members={roomState.members}

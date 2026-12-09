@@ -29,6 +29,19 @@ describe("流れの見本を開始待ちの設定に当てる", () => {
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
   });
+
+  it("並べ替えたルームには、外すステップが同じでも送り直し、見本の順にする（ADR 0045）", () => {
+    const replaceSkippedSteps = vi.fn();
+    const recipe = getRoomRecipe("quick");
+    applyRoomRecipe(recipe, {
+      skippedSteps: ["1-3", "3-3"],
+      stepMinutes: recipe.stepMinutes,
+      arranged: true,
+      replaceSkippedSteps,
+      changeStepMinutes: vi.fn(),
+    });
+    expect(replaceSkippedSteps).toHaveBeenCalledExactlyOnceWith(["1-3", "3-3"]);
+  });
 });
 
 describe("いまの開始待ちの設定がどの見本と同じか", () => {

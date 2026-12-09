@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
+import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
   savePendingRoomRecipe,
@@ -1003,6 +1004,50 @@ describe("並べ替えと、ほかの入口から当てた流れ（ADR 0045）",
           message.steps.slice(0, 5).map((step: { id: string }) => step.id),
         ),
     ).toEqual([["1-1", "1-2", "1-4", "1-3", "1-5"]]);
+  });
+
+  it("並べ替えたルームで AI の流れを当てると、外すステップが同じでも送り直して並べ替えをやめる", () => {
+    // RoomDO の外したステップは、並べ替えでは書き換わらない（古いまま）。
+    const sent = open({
+      skippedSteps: ["1-3", "3-3"],
+      flowSteps: moved(),
+      recipeConsult: {
+        remaining: 1,
+        consultations: [recipeConsultationFixture],
+      },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    );
+    expect(
+      sent().filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([expect.objectContaining({ skippedSteps: ["1-3", "3-3"] })]);
+  });
+
+  it("並べ替えたルームでは、外したステップと時間がそろう見本も、今の流れとして示さない", () => {
+    const quick = getRoomRecipe("quick");
+    open({
+      skippedSteps: quick.skippedSteps,
+      stepMinutes: quick.stepMinutes,
+      flowSteps: moved(),
+      recipeConsult: {
+        remaining: 1,
+        consultations: [recipeConsultationFixture],
+      },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
+      target: { value: "文化祭" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に相談" }));
+    const card = screen.getByRole("group", { name: /投票だけで決める/ });
+    expect(
+      within(card).getByRole("button", { name: "この流れにする" }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 
   it("並べ替えの返事を待つ間に AI の流れを当てたら、当てた流れを見せる", async () => {

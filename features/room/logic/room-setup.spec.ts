@@ -80,6 +80,31 @@ describe("組み立てた設定一式を開始待ちへ当てる", () => {
     expect(calls).toEqual(["skips:"]);
   });
 
+  it("並べ替えたルームへ同じ並びを当てても、外したステップを送った後は並びを送り直す", () => {
+    const { calls, targets: t } = targets(arranged);
+    applyRoomSetup(
+      {
+        ...DEFAULT_ROOM_SETUP,
+        skippedSteps: ["3-3"],
+        steps: arranged.filter((step) => step.id !== "3-3"),
+      },
+      {
+        ...t,
+        flowSteps: {
+          ...t.flowSteps,
+          value: arranged.filter((step) => step.id !== "3-3"),
+        },
+      },
+    );
+    expect(calls).toEqual([
+      "skips:3-3",
+      `arrange:${arranged
+        .filter((step) => step.id !== "3-3")
+        .map((step) => step.id)
+        .join(",")}`,
+    ]);
+  });
+
   it("並びを配らない旧サーバーには、並びを送らない", () => {
     const { calls, targets: t } = targets(null);
     applyRoomSetup({ ...DEFAULT_ROOM_SETUP, steps: arranged }, t);
