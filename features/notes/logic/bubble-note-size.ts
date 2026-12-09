@@ -1,18 +1,41 @@
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 
-// ふきだしの最小の幅。空でも書き込める大きさを残す。
-const BUBBLE_MIN_WIDTH = 96;
-// 本文の左右の余白（px-2）。
-const HORIZONTAL_SPACE = 16;
+// ふきだしの最小の幅。1 文字でも丸く収まり、空でも書き込める大きさを残す。
+const BUBBLE_MIN_WIDTH = 48;
+// 本文の左右の余白（px-3）。枠の内側に余白を取る。
+export const BUBBLE_HORIZONTAL_SPACE = 24;
+const HORIZONTAL_SPACE = BUBBLE_HORIZONTAL_SPACE;
 // 本文の上の余白（pt-2）。
 const TOP_SPACE = 8;
 
 // 全角は文字の大きさ、半角は細めに見積もる。折り返しを起こさないよう少し広めにとる。
+function charWidth(char: string, fontSize: number): number {
+  return char.charCodeAt(0) < 0x2000 ? fontSize * 0.62 : fontSize;
+}
+
 function textWidth(line: string, fontSize: number): number {
   let width = 0;
-  for (const char of line)
-    width += char.charCodeAt(0) < 0x2000 ? fontSize * 0.62 : fontSize;
+  for (const char of line) width += charWidth(char, fontSize);
   return width;
+}
+
+// 実際の折り返しと同じく、1 文字ずつ詰めて入りきらない文字から次の行にする。
+function wrappedLineCount(
+  line: string,
+  fontSize: number,
+  inner: number,
+): number {
+  let count = 1;
+  let width = 0;
+  for (const char of line) {
+    const next = charWidth(char, fontSize);
+    if (width > 0 && width + next > inner) {
+      count += 1;
+      width = 0;
+    }
+    width += next;
+  }
+  return count;
 }
 
 // ふきだし型の付箋の見た目の大きさ。いちばん長い行に合わせて幅を決め、付箋の幅を超えない。
@@ -37,8 +60,7 @@ export function bubbleNoteSize(
   );
   const inner = Math.max(fontSize, width - HORIZONTAL_SPACE - extraRightSpace);
   const lineCount = lines.reduce(
-    (count, line) =>
-      count + Math.max(1, Math.ceil(textWidth(line, fontSize) / inner)),
+    (count, line) => count + wrappedLineCount(line, fontSize, inner),
     0,
   );
   const lineHeight = Math.ceil(fontSize * 1.5);

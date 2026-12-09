@@ -3,6 +3,7 @@
 import { ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
+import type { NoteStyle } from "@/contracts/note-style";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import styles from "./free-board-composer.module.css";
 
@@ -13,15 +14,18 @@ export type FreeBoardComposerProps = {
   // サーバーの返事待ちの間 true。返事が来て作れた付箋の受領が届かなければ、書いた文を戻す。
   pending?: boolean;
   receipt?: { operationId: string; noteId: string };
+  // 板に出る形。ふきだし型の部屋では欄の言葉も「ふきだし」にそろえる。
+  noteStyle?: NoteStyle;
 };
 
-// フリーボードで付箋を書く欄。書いて Enter で、すぐ全員の板に出る。置き場所はアプリが決める。
+// フリーボードで付箋（ふきだし型の部屋ではふきだし）を書く欄。書いて Enter で、すぐ全員の板に出る。置き場所はアプリが決める。
 // 付箋に名前は出さない（ADR 0037 の「全員が同じ」に合わせ、誰が書いたかで見え方を変えない）。
 export function FreeBoardComposer({
   onAdd,
   disabled,
   pending = false,
   receipt,
+  noteStyle = "sticky",
 }: FreeBoardComposerProps) {
   const t = useTranslations("app.freeBoard.composer");
   const [value, setValue] = useState("");
@@ -61,7 +65,7 @@ export function FreeBoardComposer({
       }}
     >
       <label htmlFor={inputId} className="sr-only">
-        {t("label")}
+        {t(`${noteStyle}.label`)}
       </label>
       <textarea
         ref={input}
@@ -70,7 +74,7 @@ export function FreeBoardComposer({
         className={styles.input}
         value={value}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
-        placeholder={t("placeholder")}
+        placeholder={t(`${noteStyle}.placeholder`)}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
           if (

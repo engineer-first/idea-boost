@@ -42,7 +42,7 @@ export type StickyNoteProps = {
   height?: number;
   /** ふきだし型で、本文の長さに合わせて狭めた幅。付箋型は付箋の幅のまま。 */
   width?: number;
-  /** bubble: 角を丸め、左下にしっぽを付けたふきだしの形で描く。 */
+  /** bubble: 角を丸め、作者色の濃い枠で囲んだふきだしの形で描く（しっぽは付けない）。 */
   shape?: NoteStyle;
   className?: string;
   style?: React.CSSProperties;
@@ -135,18 +135,26 @@ export function StickyNote({
                         "0 0 0 3px var(--ib-color-state-select)",
                       ]
                     : []),
-                  dataExcluded
+                  dataExcluded ||
+                  (shape === "bubble" && !isDecided && !isLifted)
                     ? "0 0 0 0 transparent"
                     : isDecided
                       ? "0 6px 4px -4px rgba(15,23,42,.35),0 26px 32px -10px rgba(15,23,42,.38)"
                       : getNoteShadow(noteId, { isLifted }),
                 ].join(", "),
           // 色に rgb(from …) を使うため、一括指定ではなく幅・線種・色に分けて書く。
-          borderWidth: dataExcluded ? 1 : undefined,
-          borderStyle: dataExcluded ? "dashed" : undefined,
+          // ふきだしは紙の影を付けず、hidane のように同じ系統の濃い枠で白い盤面から形を浮かせる。
+          borderWidth: dataExcluded ? 1 : shape === "bubble" ? 2 : undefined,
+          borderStyle: dataExcluded
+            ? "dashed"
+            : shape === "bubble"
+              ? "solid"
+              : undefined,
           borderColor: dataExcluded
             ? "rgb(from var(--ib-color-state-excluded) r g b / 75%)"
-            : undefined,
+            : shape === "bubble"
+              ? bubbleBorderColor(color)
+              : undefined,
           outline: isDecided
             ? "4px solid var(--ib-color-state-decided)"
             : isAdoptionFocused
@@ -155,21 +163,6 @@ export function StickyNote({
           outlineOffset: 4,
         }}
       />
-      {shape === "bubble" ? (
-        // ふきだしのしっぽ。紙と同じ色で左下から下へ出す。
-        <div
-          aria-hidden="true"
-          data-slot="sticky-note-tail"
-          className="pointer-events-none absolute left-4 top-full -z-10 h-3 w-4"
-          style={{
-            backgroundColor:
-              color === null
-                ? "var(--background)"
-                : NOTE_COLOR_STYLES[color].backgroundColor,
-            clipPath: "polygon(0 0, 100% 0, 0 100%)",
-          }}
-        />
-      ) : null}
       {/* はんこは中身のクリップ領域から分け、本文・投票シールより前面に描く。 */}
       <div
         data-slot="sticky-note-stamp-layer"
@@ -235,4 +228,11 @@ export function StickyNote({
       </div>
     </div>
   );
+}
+
+// ふきだしの枠の色。作者色の濃い色（accentColor）を地に少し寄せ、枠が文字より目立たないようにする。
+export function bubbleBorderColor(color: NoteColor | null): string {
+  if (color === null) return "var(--border)";
+  const { accentColor, backgroundColor } = NOTE_COLOR_STYLES[color];
+  return `color-mix(in oklab, ${accentColor} 65%, ${backgroundColor})`;
 }

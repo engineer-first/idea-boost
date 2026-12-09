@@ -81,4 +81,16 @@ describe("フリーボードで付箋を書く欄", () => {
     );
     expect(input).toHaveValue("");
   });
+
+  it("ふきだし型の部屋では、欄の言葉を「ふきだしを書く」にする", () => {
+    render(
+      <FreeBoardComposer
+        onAdd={vi.fn(() => "op")}
+        disabled={false}
+        noteStyle="bubble"
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "ふきだしを書く" });
+    expect(input).toHaveAttribute("placeholder", "ふきだしを書く");
+  });
 });

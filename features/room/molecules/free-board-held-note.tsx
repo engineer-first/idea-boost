@@ -1,8 +1,10 @@
 "use client";
 
 import { forwardRef, useRef, useState } from "react";
-import { DRAG_THRESHOLD_PX } from "@/contracts/board";
+import { DRAG_THRESHOLD_PX, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
+import type { NoteStyle } from "@/contracts/note-style";
 import type { NoteColor } from "@/contracts/room-protocol";
+import { bubbleBorderColor, bubbleNoteSize } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { getPaperShadow } from "@/lib/paper-shadow";
 import styles from "./free-board-held-note.module.css";
@@ -12,9 +14,9 @@ export type FreeBoardHeldNoteProps = {
   noteId: string;
   content: string;
   color: NoteColor;
-  // 手元に置いておく時間。下の縁がこの時間で減っていく。
-  durationMs: number;
-  // 掴んでいる間は縁を止める。
+  // 板と同じ形で待つ。ふきだし型の部屋ではふきだしの見た目にする。
+  shape?: NoteStyle;
+  // 掴んでいる間（時間を止めている間）。
   paused: boolean;
   // つながっていない間などは掴めない。時間が来ればアプリが置く。
   disabled: boolean;
@@ -38,9 +40,9 @@ type Press = {
   grab: { x: number; y: number };
 };
 
-// フリーボードで書いた付箋を、書く欄のすぐ上にいったん置いておく小さな付箋。掴んで板へ持っていけば
-// その場所に置け、触らなければ下の縁が無くなったところでアプリが板へ入れる。文言は足さず、
-// 残りの時間は下の縁の長さで示す。付箋に名前は出さない（作者色だけ）。
+// フリーボードで書いた付箋を、書く欄のすぐ上にいったん置いておく小さな付箋（ふきだし型の部屋では
+// ふきだし）。掴んで板へ持っていけばその場所に置け、触らなければ約 3 秒でアプリが板へ入れる。
+// 残りの時間は利用者が知らなくてよいので出さない。付箋に名前は出さない（作者色だけ）。
 export const FreeBoardHeldNote = forwardRef<
   HTMLDivElement,
   FreeBoardHeldNoteProps
@@ -49,7 +51,7 @@ export const FreeBoardHeldNote = forwardRef<
     noteId,
     content,
     color,
-    durationMs,
+    shape = "sticky",
     paused,
     disabled,
     onGrab,
@@ -61,6 +63,11 @@ export const FreeBoardHeldNote = forwardRef<
   const press = useRef<Press | null>(null);
   const [dragging, setDragging] = useState(false);
   const { backgroundColor } = NOTE_COLOR_STYLES[color];
+  const isBubble = shape === "bubble";
+  // ふきだしは板のふきだしと同じ大きさ（拡大 100% のとき）にし、置いたときに形が変わらないようにする。
+  const bubbleSize = isBubble
+    ? bubbleNoteSize(content, NOTE_DEFAULT_FONT_SIZE, { bottomSpace: 8 })
+    : null;
 
   function reset(element: HTMLDivElement): void {
     press.current = null;
@@ -75,12 +82,25 @@ export const FreeBoardHeldNote = forwardRef<
       data-paused={paused || undefined}
       data-dragging={dragging || undefined}
       data-disabled={disabled || undefined}
-      className={styles.note}
-      // 影は板の付箋と同じ紙の影。掴んでいる間は持ち上げた影にする。
-      style={{
-        backgroundColor,
-        boxShadow: getPaperShadow(noteId, { isLifted: dragging }),
-      }}
+      data-note-style={isBubble ? "bubble" : undefined}
+      className={isBubble ? styles.bubble : styles.note}
+      // 付箋の影は板の付箋と同じ紙の影。ふきだしは板と同じ枠で、掴んでいる間だけ持ち上げた影にする。
+      style={
+        bubbleSize
+          ? {
+              backgroundColor,
+              width: bubbleSize.width,
+              minHeight: bubbleSize.height,
+              borderColor: bubbleBorderColor(color),
+              boxShadow: dragging
+                ? getPaperShadow(noteId, { isLifted: true })
+                : undefined,
+            }
+          : {
+              backgroundColor,
+              boxShadow: getPaperShadow(noteId, { isLifted: dragging }),
+            }
+      }
       onPointerDown={(event) => {
         if (disabled || event.button !== 0 || press.current) return;
         const rect = event.currentTarget.getBoundingClientRect();
@@ -127,11 +147,6 @@ export const FreeBoardHeldNote = forwardRef<
       }}
     >
       <span className={styles.text}>{content}</span>
-      <span
-        aria-hidden="true"
-        className={styles.remaining}
-        style={{ animationDuration: `${durationMs}ms` }}
-      />
     </div>
   );
 });
