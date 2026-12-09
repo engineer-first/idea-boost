@@ -116,6 +116,26 @@ async function signInAndCreateRoom(
   return new URL(page.url());
 }
 
+// 実 Next の検査で開く画面と API を、検査の前に 1 回ずつ開いて next dev に組み立てさせる。
+// 中身は見ない（未ログインの転送や「見つかりません」でも、組み立ては済む）。
+async function warmUpRoutes(app: string): Promise<void> {
+  const room = "00000000-0000-4000-8000-000000000000";
+  for (const path of [
+    "/login?next=%2Fhome",
+    "/home",
+    `/rooms/${room}/start`,
+    `/rooms/${room}`,
+    "/invite/AAAAAA",
+    "/completed-rooms",
+    `/completed-rooms/${completedRoomFixture().roomId}`,
+    "/api/recent-rooms",
+    `/api/completed-rooms/${room}`,
+    `/api/completed-rooms/${room}/graph`,
+    "/no-such-page",
+  ])
+    await fetch(`${app}${path}`, { redirect: "manual" }).catch(() => undefined);
+}
+
 // ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
 async function openHomeUntilRecent(page: Page, name: RegExp): Promise<void> {
   const button = page
@@ -724,6 +744,9 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
     const next = start(runtime.nextArgs);
     await waitForReady(runtime.readyUrl, [worker, next]);
     app = `http://localhost:${runtime.appPort}`;
+    // next dev は画面を初めて開いたときに組み立てる。遅い CI では 1 画面に数秒かかり、
+    // 最初の検査が 30 秒の制限を超えていた。検査で開く画面を先に 1 回ずつ開いて組み立てておく。
+    await warmUpRoutes(app);
   });
 
   afterAll(async () => {
