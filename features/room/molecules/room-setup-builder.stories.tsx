@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { fitStepMinutes } from "../logic/fit-step-minutes";
 import { roomSetupOf } from "../logic/room-setup";
@@ -48,4 +49,22 @@ export const FittedTo30: Story = {
       stepMinutes: fitStepMinutes(DEFAULT_ROOM_SETUP, 30),
     },
   },
+};
+
+// 並べ替えた流れを開き直したところ（保存した流れから来たとき）。課題で投票を整理の前へ、
+// アイデアで投票を2軸評価の前へ動かしてある。「プリセットの順に戻す」が出る。
+const ARRANGED = (() => {
+  const steps = defaultFlowSteps([], 1);
+  for (const id of ["1-3", "3-3"]) {
+    const index = steps.findIndex((step) => step.id === id);
+    [steps[index], steps[index + 1]] = [steps[index + 1], steps[index]];
+  }
+  return steps;
+})();
+export const Arranged: Story = {
+  args: { initial: { ...DEFAULT_ROOM_SETUP, steps: ARRANGED } },
+};
+export const ArrangedNarrow: Story = {
+  args: { initial: { ...DEFAULT_ROOM_SETUP, steps: ARRANGED } },
+  decorators: Narrow.decorators,
 };
