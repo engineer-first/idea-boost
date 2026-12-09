@@ -66,10 +66,12 @@ export function canViewBoardGroup(
   phase: RoomPhase,
 ): boolean {
   // フリーボードのグループは、板の付箋（アイデアのフェーズ）だけで作る。
+  // 問いのフェーズは、並べ替えてグループ化を置いたルーム（種類を添える、ADR 0045）だけ見せる。
   const notePhase =
     phase.kind === "free"
       ? notePhaseOf(phase)
-      : phase.kind === "step" && phase.phase !== 2
+      : phase.kind === "step" &&
+          (phase.phase !== 2 || phase.stepKind !== undefined)
         ? phase.phase
         : null;
   return (
@@ -176,11 +178,25 @@ function deleteBoardGroup(
   );
 }
 
+// そのフェーズの付箋だけでできたグループ（消えた付箋は問わない）。並べ替えたルーム（ADR 0045）では
+// 課題の外のフェーズでもまとめるので、まとめ直しはこの範囲だけを書き換え、ほかのフェーズは残す。
+export function listPhaseGroups(
+  sql: SqlStorage,
+  notePhase: number,
+): ProtocolGroup[] {
+  return listGroups(sql).filter((group) =>
+    group.noteIds.every((id) => {
+      const row = findNote(sql, id);
+      return row === null || row.phase === notePhase;
+    }),
+  );
+}
+
 export function saveGroups(
   storage: DurableObjectStorage,
   groups: PersistentGroup[],
+  current: ProtocolGroup[] = listGroups(storage.sql),
 ): void {
-  const current = listGroups(storage.sql);
   if (
     JSON.stringify(
       current.map((g) => ({ id: g.id, name: g.name, noteIds: g.noteIds })),
@@ -221,11 +237,14 @@ export function saveGroups(
 // 1-3 の表示上のまとまりを確定する。名前を編集していない仮グループも
 // 次ステップ以降は同じ所属で表示できるよう、RoomDO に保存する。
 // 既存グループ同士が接している場合も、画面で見えていた単一の枠と名前に揃える。
-export function finalizeGrouping(storage: DurableObjectStorage): void {
-  const notes = listSharedNotes(storage.sql).filter(
+export function finalizeGrouping(
+  storage: DurableObjectStorage,
+  notePhase = 1,
+): void {
+  const notes = listSharedNotes(storage.sql, notePhase).filter(
     (note) => note.content.trim() !== "",
   );
-  const currentGroups = listGroups(storage.sql);
+  const currentGroups = listPhaseGroups(storage.sql, notePhase);
   const usedIds = new Set<string>();
   const groups: PersistentGroup[] = [];
   // 仮グループの連番名（グループ A, B…）は盤面全体の位置関係で決まるため、全付箋で一度だけ計算する。
@@ -248,22 +267,23 @@ export function finalizeGrouping(storage: DurableObjectStorage): void {
       rendered.name;
     groups.push({ id, name, noteIds });
   }
-  saveGroups(storage, groups);
+  saveGroups(storage, groups, currentGroups);
 }
 
 // shared 付箋の現在位置からグループを再計算し、差分だけを配信する。
 export function autoReorganize(
   storage: DurableObjectStorage,
   broadcaster: RoomBroadcaster,
+  notePhase = 1,
 ): void {
   const sql = storage.sql;
-  const notes = listSharedNotes(sql);
-  const currentGroups = listGroups(sql);
+  const notes = listSharedNotes(sql, notePhase);
+  const currentGroups = listPhaseGroups(sql, notePhase);
   const nextGroups = reorganizeGroups(notes, currentGroups);
 
   const nextIds = new Set(nextGroups.map((g) => g.id));
 
-  saveGroups(storage, nextGroups);
+  saveGroups(storage, nextGroups, currentGroups);
 
   // 1. 削除されたグループをブロードキャスト
   for (const prevGroup of currentGroups) {

@@ -907,7 +907,7 @@ async function commitAdvance(
     }
     captureRollbackCheckpoint(ctx.sql, current);
     if (isGroupingStep(current)) {
-      finalizeGrouping(ctx.storage);
+      finalizeGrouping(ctx.storage, current.phase);
     }
     recordProgressTransition(ctx.sql, current, next, "next");
     discardedEmptySharedNotes = discardEmptySharedNotes(ctx.sql, current.phase);
@@ -1235,7 +1235,8 @@ async function restartPhase(
   const committed = ctx.storage.transactionSync(() => {
     if (ctx.authorizeMutation?.() === false) return false;
     clearRollbackHistory(ctx.sql);
-    if (!revote && isGroupingStep(current)) finalizeGrouping(ctx.storage);
+    if (!revote && isGroupingStep(current) && current.kind === "step")
+      finalizeGrouping(ctx.storage, current.phase);
     recordProgressTransition(
       ctx.sql,
       current,

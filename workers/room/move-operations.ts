@@ -25,6 +25,7 @@ import {
   canViewBoardGroup,
   listBoardGroups,
   listGroups,
+  listPhaseGroups,
   saveGroups,
 } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
@@ -1175,11 +1176,16 @@ export const moveHandlers: MessageHandlers<
               nextStackOrder(ctx.sql),
               now,
             );
-          if (isGroupingStep(getPhase(ctx.sql)))
+          const current = getPhase(ctx.sql);
+          // 整理のステップのフェーズの付箋とグループだけをまとめ直す（ほかのフェーズは残す）。
+          if (isGroupingStep(current) && current.kind === "step") {
+            const scope = listPhaseGroups(ctx.sql, current.phase);
             saveGroups(
               ctx.storage,
-              reorganizeGroups(listSharedNotes(ctx.sql), groupsBefore),
+              reorganizeGroups(listSharedNotes(ctx.sql, current.phase), scope),
+              scope,
             );
+          }
         }
         const after = rows.map((row) =>
           position(findNote(ctx.sql, row.id) ?? row),
@@ -1380,7 +1386,14 @@ export function placeNotesAsMove(
             now,
           );
       }
-      saveGroups(ctx.storage, nextGroups());
+      // 整理のステップでは、そのフェーズのグループだけを置き換える（フリーボードは全体）。
+      saveGroups(
+        ctx.storage,
+        nextGroups(),
+        phase.kind === "step"
+          ? listPhaseGroups(ctx.sql, phase.phase)
+          : listGroups(ctx.sql),
+      );
       const after = rows.map((row) => position(requiredNote(ctx.sql, row.id)));
       const changes = changedGroups(groupsBefore, listGroups(ctx.sql));
       // 押した人に見えない分類を巻き込むなら、位置も含めて取り消す（移動の確定と同じ）。

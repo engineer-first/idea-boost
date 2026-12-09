@@ -108,8 +108,9 @@ function broadcastVotingStatusIfChanged(
 }
 
 function autoReorganizeAtGroupingStep(ctx: HandlerCtx): void {
-  if (isGroupingStep(getPhase(ctx.sql))) {
-    autoReorganize(ctx.storage, ctx.broadcaster);
+  const phase = getPhase(ctx.sql);
+  if (isGroupingStep(phase) && phase.kind === "step") {
+    autoReorganize(ctx.storage, ctx.broadcaster, phase.phase);
   }
 }
 

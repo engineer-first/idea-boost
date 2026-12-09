@@ -225,11 +225,10 @@ export function isSharingStep(phase: RoomPhase): boolean {
   return isStepKind(phase, "share");
 }
 
-// 課題のフェーズの整理（グループ化）のステップ。AI の整理と、近さでのまとめ直しを使う。
+// 整理（グループ化）のステップ。AI の整理と、近さでのまとめ直しを使う。並べ替えたルーム
+// （ADR 0045）では課題のフェーズの外にも置け、そのフェーズの付箋をまとめる。
 export function isGroupingStep(phase: RoomPhase): boolean {
-  return (
-    phase.kind === "step" && phase.phase === 1 && isStepKind(phase, "group")
-  );
+  return isStepKind(phase, "group");
 }
 
 // アイデアのフェーズの共有。付箋を2軸の上で分類しながら共有する。
@@ -283,12 +282,14 @@ export function isCursorSharingAllowed(phase: RoomPhase): boolean {
   );
 }
 
-// 課題のフェーズで、書く・共有を終えて整理から先のステップ（整理・投票・決定）。
+// 書く・共有を終えて整理から先のステップ（整理・投票・決定）。グループの枠を出す。
+// 並べていないルームは課題のフェーズだけ。並べ替えたルーム（種類を添える、ADR 0045）は、
+// グループ化を置いたほかのフェーズでも出す（グループの無いフェーズでは枠が無いだけ）。
 export function isAtOrAfterGroupingStep(phase: RoomPhase): boolean {
   const kind = stepKindOf(phase);
   return (
     phase.kind === "step" &&
-    phase.phase === 1 &&
+    (phase.phase === 1 || phase.stepKind !== undefined) &&
     (kind === "group" || kind === "vote" || kind === "decide")
   );
 }

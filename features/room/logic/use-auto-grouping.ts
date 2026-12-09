@@ -9,7 +9,10 @@ import {
   canOfferAutoGrouping,
   DEFAULT_AUTO_GROUPING_STYLE,
 } from "@/contracts/auto-grouping";
-import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isGroupingStep as isGroupingKind,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type {
   ClientMessage,
   ProtocolGroup,
@@ -52,7 +55,7 @@ export function useAutoGrouping({
   createId?: () => string;
 }) {
   const isFree = phase.kind === "free";
-  const isGroupingStep = isPhaseStep(phase, 1, 3) || isFree;
+  const isGroupingStep = isGroupingKind(phase) || isFree;
   const targets = useMemo(() => {
     if (!isFree) return notes;
     const grouped = new Set(groups.flatMap((group) => group.noteIds));

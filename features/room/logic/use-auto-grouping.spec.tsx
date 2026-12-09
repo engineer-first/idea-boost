@@ -57,6 +57,20 @@ describe("AI でグループ分けのボタン", () => {
     expect(send.mock.calls).toEqual([[{ type: "group:auto:prepare" }]]);
   });
 
+  it("並べ替えてアイデアのフェーズに置いたグループ化でも、準備を頼み、ボタンを出す", () => {
+    const { send, result } = setup({
+      phase: {
+        kind: "step",
+        phase: 3,
+        step: 3,
+        stepKind: "group",
+        stepId: "xg3",
+      },
+    });
+    expect(result.current.visible).toBe(true);
+    expect(send.mock.calls).toEqual([[{ type: "group:auto:prepare" }]]);
+  });
+
   it("つなぎ直したら準備の要求を送り直す（計算はサーバーが重ねない）", () => {
     const { send, rerender } = setup();
     rerender({ phase: STEP_1_3, notes, connected: false });

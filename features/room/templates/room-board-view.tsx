@@ -34,6 +34,7 @@ import {
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
+  isGroupingStep,
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
@@ -973,11 +974,11 @@ export function RoomBoardView({
     noteId: string | null;
   } | null>(null);
   const closeMapPlacement = () => setSelectedNoteId(null);
-  // スマホ縦の 1-3 では、選んだ付箋をグループの一覧から選んで、そのグループの隣へ動かす（D1）。
+  // スマホ縦の整理のステップでは、選んだ付箋をグループの一覧から選んで、そのグループの隣へ動かす（D1）。
   // 動かす処理はドラッグと同じ移動の経路を使う。
   const groupMoveNote =
     isPhoneBoard &&
-    isPhaseStep(phase, 1, 3) &&
+    isGroupingStep(phase) &&
     permissions.canMoveNote &&
     !boardInteractionBlocked &&
     !outcomePublished &&
