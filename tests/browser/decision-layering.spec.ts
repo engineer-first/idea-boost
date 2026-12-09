@@ -99,7 +99,7 @@ for (const { phase, story } of cases) {
   });
 }
 
-test("候補外への拒否Storyは説明通知を表示し、2種類のシールの残票を保つ", async () => {
+test("候補外への拒否Storyは貼らずに、2種類のシールの残票を保ち、通知は出さない", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
@@ -111,11 +111,6 @@ test("候補外への拒否Storyは説明通知を表示し、2種類のシー�
     await page
       .getByRole("button", { name: "「イチオシ！」シール 残り1票" })
       .waitFor();
-    const notice = page.getByText(
-      "除外済みの付箋には投票できません。残りの票は減っていません。候補の付箋にシールを貼ってください。",
-      { exact: true },
-    );
-    await expect.poll(() => notice.isVisible()).toBe(true);
     expect(
       await page
         .getByRole("button", { name: "「イチオシ！」シール 残り1票" })
@@ -126,6 +121,7 @@ test("候補外への拒否Storyは説明通知を表示し、2種類のシー�
         .getByRole("button", { name: "「いいね」シール 残り3票" })
         .isVisible(),
     ).toBe(true);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
   } finally {
     await browser.close();
   }

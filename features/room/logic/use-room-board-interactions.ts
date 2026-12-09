@@ -112,7 +112,7 @@ export type RoomBoardInteractions = {
   hasPan?: () => boolean;
   cancelPan?: () => void;
   consumePanClick?: () => boolean;
-  onSharedNotesDragIntent?: (
+  onSharedNotesDragIntent: (
     noteIds: readonly string[],
     event: ReactPointerEvent<HTMLElement>,
     origin?: { clientX: number; clientY: number },

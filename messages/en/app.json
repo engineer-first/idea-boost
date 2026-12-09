@@ -604,16 +604,12 @@
     "criterionObjective": "It could bring value to people beyond me"
   },
   "notifications": {
-    "multipleNoteMoveUnavailable": "Moving multiple notes is not available yet. Select and move one note at a time.",
-    "cannotVoteExcludedNote": "You cannot vote on an excluded note. Your remaining votes have not changed. Place a sticker on an eligible note.",
-    "canvasFitUnavailable": "Close Hints and My notes, then select “Fit all sticky notes” again.",
     "removedFromRoom": "You were removed from the room by another participant",
     "leftRoom": "Left {name}",
     "leftRoomsWithOthers": "Left {name} and {count} more",
     "undo": "Undo",
     "connectionLost": "Connection lost. Check candidate status after reconnecting.",
     "noteCreationUncertain": "We could not confirm whether the note was added. Checking the connection.",
-    "roomOperationFailed": "The room action could not be completed. Please try again.",
     "leaveFailed": "Could not leave the room. Please try again.",
     "noteCreationFailed": "Could not add the note. Please try again.",
     "recheckingRoomEntry": "Rechecking room entry…",

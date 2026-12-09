@@ -591,12 +591,13 @@ export function RoomBoard({
       if (message.operationId !== undefined) {
         return;
       }
+      // どの操作にも結び付かない断りは、画面に出さない。できない操作は押す前に分かるようにし、
+      // ここに届くのは状態の行き違いか不具合なので、断られた種類だけを数えて気づけるようにする。
       console.warn(`ルーム操作エラー (${message.code}): ${message.message}`);
-      notify.error(
-        locale === "en"
-          ? notifications("roomOperationFailed")
-          : message.message,
-      );
+      void captureAnalyticsEvent("room_operation_rejected", {
+        code: message.code,
+        board: roomState.phase?.kind === "free" ? "free" : "step",
+      });
       setIsNextPhasePending(false);
       return;
     }
