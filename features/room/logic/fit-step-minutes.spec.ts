@@ -66,7 +66,7 @@ describe("全体の時間を合わせる", () => {
     expect(Object.values(long).every((minutes) => minutes === 30)).toBe(true);
   });
 
-  it("並べ替えた流れは並びのステップで数え、足したステップは既定の時間のまま数えて伸び縮みさせない", () => {
+  it("並べ替えた流れは並びのステップで数え、足したステップもほかのステップと同じく変えた時間で数え、伸び縮みさせる", () => {
     const steps = [
       ...DEFAULT_ROOM_SETUP_STEPS.filter((step) => step.id !== "3-3"),
       { id: "xvote2", phase: 1, kind: "vote" },
@@ -83,8 +83,12 @@ describe("全体の時間を合わせる", () => {
     expect(roomSetupTotalMinutes(setup)).toBe(
       roomSetupTotalMinutes(DEFAULT_ROOM_SETUP) - removed + added,
     );
+    const changed = { ...setup, stepMinutes: { xvote2: added + 4 } };
+    expect(roomSetupTotalMinutes(changed)).toBe(
+      roomSetupTotalMinutes(setup) + 4,
+    );
     const fitted = { ...setup, stepMinutes: fitStepMinutes(setup, 45) };
     expect(roomSetupTotalMinutes(fitted)).toBe(45);
-    expect(fitted.stepMinutes).not.toHaveProperty("xvote2");
+    expect(fitted.stepMinutes).toHaveProperty("xvote2");
   });
 });

@@ -50,7 +50,7 @@ import { SharingReactionKindSchema } from "./sharing-reactions";
 import { SkippedStepsSchema } from "./skipped-steps";
 import { StartPhaseSchema } from "./start-phase";
 import {
-  StepKeySchema,
+  StepMinutesKeySchema,
   StepMinutesMapSchema,
   StepMinutesSchema,
 } from "./step-minutes";
@@ -500,7 +500,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // ステップの目安の時間を変える。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
   z.strictObject({
     type: z.literal("room:step-minutes"),
-    step: StepKeySchema,
+    step: StepMinutesKeySchema,
     minutes: StepMinutesSchema,
     operationId: z.guid(),
   }),

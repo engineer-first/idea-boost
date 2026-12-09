@@ -13,7 +13,7 @@ import {
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
-import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
+import type { StepMinutesKey, StepMinutesMap } from "@/contracts/step-minutes";
 import { isPresetOrder } from "./flow-step-order";
 import { applyRoomRecipe } from "./room-recipe";
 
@@ -28,7 +28,7 @@ export type RoomSetupTargets = {
   skippedSteps: SkippedSteps;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
-  changeStepMinutes: (step: StepKey, minutes: number) => void;
+  changeStepMinutes: (step: StepMinutesKey, minutes: number) => void;
   // ルームの並び（ADR 0045）。value が null なら並びを配らない旧サーバーなので、並びは送らない。
   flowSteps?: { value: FlowSteps | null; arrange: (steps: FlowSteps) => void };
 };
@@ -72,6 +72,15 @@ export function applyRoomSetup(
     (resetArrangement || JSON.stringify(room.value) !== JSON.stringify(steps))
   )
     room.arrange(steps);
+  // 足したステップ（"x" の識別子）の時間は、RoomDO が並びにあるものだけを受け付けるので、
+  // 並びを送った後に送る。既定のステップの時間は applyRoomRecipe が送る。
+  if (room && steps)
+    for (const item of steps) {
+      if (!item.id.startsWith("x")) continue;
+      const minutes = setup.stepMinutes[item.id];
+      if (minutes !== undefined && minutes !== targets.stepMinutes[item.id])
+        targets.changeStepMinutes(item.id, minutes);
+    }
 }
 
 // 今と違えば送り、送ったかを返す。

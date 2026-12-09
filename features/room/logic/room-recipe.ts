@@ -6,7 +6,7 @@ import {
 } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import {
-  type StepKey,
+  type StepMinutesKey,
   type StepMinutesMap,
   stepKeyOf,
 } from "@/contracts/step-minutes";
@@ -18,7 +18,7 @@ type Current = {
   arranged?: boolean;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
-  changeStepMinutes: (step: StepKey, minutes: number) => void;
+  changeStepMinutes: (step: StepMinutesKey, minutes: number) => void;
 };
 
 // 流れの見本を開始待ちの設定（外したステップ・ステップの時間）として当てる。

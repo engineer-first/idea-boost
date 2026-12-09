@@ -3,6 +3,7 @@ import {
   type StepMinutesMap,
   StepMinutesMapSchema,
 } from "../../contracts/step-minutes";
+import { getFlowSteps } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { getPhase } from "./phase";
@@ -29,6 +30,22 @@ export const stepMinutesHandlers: MessageHandlers<"room:step-minutes"> = {
       replyForbidden(ctx);
       return;
     }
+    // 足したステップ（"x" の識別子、ADR 0045）は、いまの並びにあるものだけ時間を持てる。
+    // 並びから外した足したステップの時間はここで消し、行が増え続けないようにする。
+    const added = new Set(
+      getFlowSteps(ctx.sql)
+        .map((item) => item.id)
+        .filter((id) => id.startsWith("x")),
+    );
+    if (message.step.startsWith("x") && !added.has(message.step)) {
+      replyForbidden(ctx);
+      return;
+    }
+    for (const row of ctx.sql
+      .exec("SELECT step FROM step_minutes WHERE step LIKE 'x%'")
+      .toArray())
+      if (!added.has(String(row.step)))
+        ctx.sql.exec("DELETE FROM step_minutes WHERE step=?", row.step);
     ctx.sql.exec(
       "INSERT INTO step_minutes(step,minutes) VALUES(?,?) ON CONFLICT(step) DO UPDATE SET minutes=excluded.minutes",
       message.step,
