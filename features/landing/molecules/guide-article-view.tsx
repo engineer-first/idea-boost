@@ -221,7 +221,11 @@ export function GuideArticleView({
             {ui.start.heading}
           </h2>
           <p className="text-base leading-8">{ui.start.description}</p>
-          <Link href={entry.href} className={landingCtaClass}>
+          <Link
+            href={entry.href}
+            className={landingCtaClass}
+            data-analytics-cta="guide-start"
+          >
             {entry.label}
           </Link>
           <p>

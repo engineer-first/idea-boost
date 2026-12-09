@@ -18,6 +18,9 @@ vi.mock("../logic/outcome-png", () => ({
 
 const createOutcomePngMock = vi.mocked(createOutcomePng);
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 it("再コピーを待つ間は前の成功を消し、コピーと保存の二重操作を防ぐ", async () => {
   let complete!: () => void;
   const writeText = vi
@@ -49,6 +52,10 @@ it("再コピーを待つ間は前の成功を消し、コピーと保存の二�
   expect(writeText).toHaveBeenCalledTimes(2);
   await act(async () => complete());
   expect(screen.getByRole("status")).toHaveTextContent(/コピーしました/);
+  // 持ち出せた回数を形式ごとに数える。成果の文は送らない。
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_exported", {
+    format: "copy",
+  });
 });
 
 it.each(["connected", "authorized"] as const)(
@@ -266,6 +273,9 @@ it("PNGを生成してダウンロードできる", async () => {
 
     expect(createOutcomePngMock).toHaveBeenCalledWith(outcome, "ja");
     expect(click).toHaveBeenCalledOnce();
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_exported", {
+      format: "png",
+    });
     expect(screen.getByRole("status")).toHaveTextContent(
       "ダウンロードを開始しました",
     );

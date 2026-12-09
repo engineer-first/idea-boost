@@ -93,6 +93,27 @@ async function measureHomeLayout(page: Page): Promise<HomeLayout> {
   });
 }
 
+// ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
+async function openHomeUntilRecent(page: Page, name: RegExp): Promise<void> {
+  const button = page
+    .getByRole("region", { name: "最近のルーム" })
+    .getByRole("button", { name });
+  await expect
+    .poll(
+      async () => {
+        if (await button.isVisible()) return true;
+        const shown = await button
+          .waitFor({ timeout: 2_000 })
+          .then(() => true)
+          .catch(() => false);
+        if (!shown) await page.reload();
+        return shown;
+      },
+      { timeout: 12_000, interval: 0 },
+    )
+    .toBe(true);
+}
+
 function expectClose(actual: number, expected: number, label: string): void {
   // サブピクセルの丸めだけを許容し、失敗時も後続状態の測定・画像を残す。
   expect.soft(Math.abs(actual - expected), label).toBeLessThanOrEqual(1);
@@ -722,10 +743,9 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
       // 入室ごとの一回tokenは異なるので、戻り先のルームをURL pathで照合する。
       const first = new URL(page.url());
       await page.goto(`${app}/home`);
-      await page
-        .getByRole("region", { name: "最近のルーム" })
-        .getByRole("button", { name: /^前の会/ })
-        .waitFor();
+      // 最近のルームは開いた時点の一覧を1回だけ読む。入室の記録が一覧に届く前に読むと載らないので、
+      // 載るまで開き直す（CI の遅い runner で、待つだけでは載らずに時間切れになっていた）。
+      await openHomeUntilRecent(page, /^前の会/);
       await page
         .getByRole("textbox", { name: "テーマ（任意）" })
         .fill("ルームA");

@@ -10,6 +10,10 @@ import {
   type ReflectionResponse,
   ReflectionResponseSchema,
 } from "@/contracts/outcome-reflection";
+import {
+  captureAiFinished,
+  captureAiRequested,
+} from "@/lib/analytics/ai-events";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   type AiHandoffPurpose,
@@ -82,6 +86,9 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
     const controller = new AbortController();
     request.current = controller;
     setBusy(input?.action ?? "load");
+    // AI に作らせたときだけ数える（保存済みの読み込みは数えない）。
+    const feature = input ? (`outcome-${input.action}` as const) : null;
+    if (feature) captureAiRequested(feature);
     if (input) setFinished(null);
     setError(null);
     setCopy("idle");
@@ -122,6 +129,7 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       }
       const result = ReflectionResponseSchema.parse(await response.json());
       if (controller.signal.aborted) return;
+      if (feature) captureAiFinished(feature, "success");
       // 準備物ごとに作った依頼文は、選び直しても残す。版が変われば古い依頼文は混ぜない。
       setData((previous) => {
         const prompts = new Map<string, ReflectionPrompt>();
@@ -161,6 +169,8 @@ export function OutcomeReflection({ roomId }: { roomId: string }) {
       );
       return result;
     } catch (cause) {
+      if (!controller.signal.aborted && feature)
+        captureAiFinished(feature, "failed");
       if (!controller.signal.aborted)
         setError(
           cause instanceof Error ? cause.message : messages("errorUnknown"),

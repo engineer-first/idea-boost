@@ -13,6 +13,10 @@ import type {
   ProtocolNote,
   ServerMessage,
 } from "@/contracts/room-protocol";
+import {
+  captureAiFinished,
+  captureAiRequested,
+} from "@/lib/analytics/ai-events";
 
 export type AutoGroupingFailure = { operationId: string; message: string };
 export type AutoGroupProposal = {
@@ -112,6 +116,7 @@ export function useAutoGrouping({
     previewRef.current = operationId;
     setPreviewPending(operationId);
     setProposalError(null);
+    captureAiRequested("grouping-preview");
     const sent = send({
       type: "group:auto:preview",
       operationId,
@@ -120,6 +125,7 @@ export function useAutoGrouping({
     if (sent === false) {
       previewRef.current = null;
       setPreviewPending(null);
+      captureAiFinished("grouping-preview", "failed", "not-sent");
     }
   }, [connected, createId, phaseRevision, send]);
 
@@ -131,6 +137,7 @@ export function useAutoGrouping({
     pendingRef.current = operationId;
     setPending(operationId);
     setFailure(null);
+    captureAiRequested("grouping-apply");
     const sent = send({
       type: "group:auto:apply",
       operationId,
@@ -139,6 +146,7 @@ export function useAutoGrouping({
     if (sent === false) {
       pendingRef.current = null;
       setPending(null);
+      captureAiFinished("grouping-apply", "failed", "not-sent");
     }
   }, [connected, createId, phaseRevision, send]);
 
@@ -155,13 +163,20 @@ export function useAutoGrouping({
       if (message.reason !== undefined) {
         setProposalGroups(null);
         setProposalError(message.reason);
+        captureAiFinished("grouping-preview", "failed", message.reason);
       } else {
         setProposalGroups(message.groups);
         setProposalError(null);
+        captureAiFinished("grouping-preview", "success");
       }
       return;
     }
     if (message.type === "snapshot") {
+      // 返事を待つ間につなぎ直したら、結果は届かないので失敗として数える。
+      if (previewRef.current)
+        captureAiFinished("grouping-preview", "failed", "disconnected");
+      if (pendingRef.current)
+        captureAiFinished("grouping-apply", "failed", "disconnected");
       pendingRef.current = null;
       setPending(null);
       previewRef.current = null;
@@ -179,6 +194,7 @@ export function useAutoGrouping({
       setPreviewPending(null);
       setProposalGroups(null);
       setProposalError("not-now");
+      captureAiFinished("grouping-preview", "failed", "not-now");
       return;
     }
     if (
@@ -192,6 +208,7 @@ export function useAutoGrouping({
         operationId: message.operationId,
         message: message.message,
       });
+      captureAiFinished("grouping-apply", "failed");
       return;
     }
     if (
@@ -201,6 +218,10 @@ export function useAutoGrouping({
     ) {
       pendingRef.current = null;
       setPending(null);
+      captureAiFinished(
+        "grouping-apply",
+        message.status === "accepted" ? "success" : "failed",
+      );
       if (message.status === "accepted") {
         setAppliedCount((count) => count + 1);
         setOpen(false);

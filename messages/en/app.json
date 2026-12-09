@@ -2097,8 +2097,14 @@
   },
   "freeBoard": {
     "composer": {
-      "label": "Write a note",
-      "placeholder": "Write a note",
+      "sticky": {
+        "label": "Write a note",
+        "placeholder": "Write a note"
+      },
+      "bubble": {
+        "label": "Write a bubble",
+        "placeholder": "Write a bubble"
+      },
       "submit": "Post"
     },
     "pen": {

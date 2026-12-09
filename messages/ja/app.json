@@ -1863,8 +1863,14 @@
   },
   "freeBoard": {
     "composer": {
-      "label": "付箋を書く",
-      "placeholder": "付箋を書く",
+      "sticky": {
+        "label": "付箋を書く",
+        "placeholder": "付箋を書く"
+      },
+      "bubble": {
+        "label": "ふきだしを書く",
+        "placeholder": "ふきだしを書く"
+      },
       "submit": "板に出す"
     },
     "pen": {

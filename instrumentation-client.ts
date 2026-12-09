@@ -1,3 +1,4 @@
+import { listenCtaClicks } from "./lib/analytics/cta-clicks";
 import { startAnalytics } from "./lib/analytics/start-analytics";
 
 async function enableMocking() {
@@ -17,3 +18,5 @@ async function enableMocking() {
 void enableMocking();
 
 void startAnalytics();
+// LP・解説ページの「アプリへ進む」リンクが押されたかを数える（計測しないビルドでは送らない）。
+listenCtaClicks(document);

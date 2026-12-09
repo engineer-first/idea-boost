@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   readHomeThemeDraft,
   saveHomeThemeDraft,
@@ -73,7 +74,10 @@ export function CreateRoomSectionView({
     </fieldset>
   );
   // 押せるテーマの例。押すと欄に入り、そのまま主ボタンで作れる。AI は呼ばない。
-  const examples = EXAMPLE_KEYS.map((key) => t(`examples.items.${key}`));
+  const examples = EXAMPLE_KEYS.map((key) => ({
+    key,
+    text: t(`examples.items.${key}`),
+  }));
   return (
     <Card
       className={styles.create}
@@ -141,16 +145,20 @@ export function CreateRoomSectionView({
                       </span>
                       {examples.map((example) => (
                         <button
-                          key={example}
+                          key={example.key}
                           type="button"
                           className={styles.example}
                           disabled={pending}
                           onClick={() => {
-                            changeName(example);
+                            changeName(example.text);
                             inputRef.current?.focus();
+                            // どの例かを種類だけで数える。テーマの文は送らない。
+                            void captureAnalyticsEvent("theme_example_used", {
+                              example: example.key,
+                            });
                           }}
                         >
-                          {example}
+                          {example.text}
                         </button>
                       ))}
                     </fieldset>

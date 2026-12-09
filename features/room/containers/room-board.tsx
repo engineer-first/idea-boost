@@ -40,6 +40,7 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import { roomStepKindOf } from "../logic/room-analytics";
 import type { Member } from "../logic/room-reducer";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
@@ -601,12 +602,24 @@ export function RoomBoard({
       type: "phase:hold",
       noticeId: currentAdvanceNotice.noticeId,
     });
+    if (sent !== false) {
+      // 「まって！」が押された回数を、今のステップの種類だけで数える。
+      void captureAnalyticsEvent("advance_notice_held", {
+        kind: roomStepKindOf(roomState.phase),
+      });
+    }
     if (
       sent !== false &&
       currentAdvanceNotice.initiatorUserId !== currentUserId
     )
       setHeldPhaseRevision(currentAdvanceNotice.phaseRevision);
-  }, [connectionStatus, currentAdvanceNotice, currentUserId, send]);
+  }, [
+    connectionStatus,
+    currentAdvanceNotice,
+    currentUserId,
+    roomState.phase,
+    send,
+  ]);
 
   const handleRollbackPhase = useCallback(() => {
     if (

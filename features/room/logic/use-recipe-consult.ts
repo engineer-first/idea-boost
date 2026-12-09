@@ -6,6 +6,10 @@ import {
   type RecipeConsultState,
 } from "@/contracts/recipe-consult";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
+import {
+  captureAiFinished,
+  captureAiRequested,
+} from "@/lib/analytics/ai-events";
 
 export type RecipeConsultControls = {
   // null は相談を扱えないサーバーか AI を使えない環境。欄を出さない。
@@ -41,13 +45,24 @@ export function useRecipeConsult({
   // 失敗の知らせと残り回数の知らせは続けて届くので、描き直しを待たずに返事待ちを判定する。
   const pendingRef = useRef<string | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settle = useCallback((didFail: boolean) => {
-    if (timeout.current) clearTimeout(timeout.current);
-    timeout.current = null;
-    pendingRef.current = null;
-    setPendingId(null);
-    setFailed(didFail);
-  }, []);
+  // 自分の相談の返事待ちを終える。失敗は理由の種類（断られた・時間切れ・切れた）だけを数える。
+  const settle = useCallback(
+    (failure: false | "rejected" | "timeout" | "disconnected") => {
+      const didFail = failure !== false;
+      if (pendingRef.current !== null)
+        captureAiFinished(
+          "recipe-consult",
+          didFail ? "failed" : "success",
+          didFail ? failure : undefined,
+        );
+      if (timeout.current) clearTimeout(timeout.current);
+      timeout.current = null;
+      pendingRef.current = null;
+      setPendingId(null);
+      setFailed(didFail);
+    },
+    [],
+  );
   useEffect(
     () => () => {
       if (timeout.current) clearTimeout(timeout.current);
@@ -55,7 +70,7 @@ export function useRecipeConsult({
     [],
   );
   useEffect(() => {
-    if (!connected && pendingId) settle(true);
+    if (!connected && pendingId) settle("disconnected");
   }, [connected, pendingId, settle]);
   const disabled =
     !connected ||
@@ -72,16 +87,18 @@ export function useRecipeConsult({
       const scene = RecipeConsultSceneSchema.safeParse(raw);
       if (disabled || !scene.success) return;
       const operationId = crypto.randomUUID();
+      captureAiRequested("recipe-consult");
       if (
         !send({ type: "room:recipe-consult", scene: scene.data, operationId })
       ) {
         setFailed(true);
+        captureAiFinished("recipe-consult", "failed", "not-sent");
         return;
       }
       setFailed(false);
       pendingRef.current = operationId;
       setPendingId(operationId);
-      timeout.current = setTimeout(() => settle(true), CONSULT_TIMEOUT_MS);
+      timeout.current = setTimeout(() => settle("timeout"), CONSULT_TIMEOUT_MS);
     },
     applyMessage(message) {
       if (message.type === "snapshot") {
@@ -98,7 +115,7 @@ export function useRecipeConsult({
         pendingRef.current !== null &&
         message.operationId === pendingRef.current
       ) {
-        settle(true);
+        settle("rejected");
         return true;
       }
       return false;
