@@ -99,7 +99,11 @@ it("AI が書いた節には、人が書き足すまで AI が書いたことを
   expect(within(problem).queryByText("AI が書きました")).toBeNull();
   act(() => fake.text(ai.key).insert(0, "人が足した "));
   await waitFor(() =>
-    expect(within(solution).queryByText("AI が書きました")).toBeNull(),
+    expect(
+      within(screen.getByRole("group", { name: "解決策" })).queryByText(
+        "AI が書きました",
+      ),
+    ).toBeNull(),
   );
 });
 
