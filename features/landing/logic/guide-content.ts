@@ -132,6 +132,17 @@ export const GUIDE_UI = {
       about: "Idea Boostについて",
     },
     language: "Read in English",
+    videos: {
+      heading: "関連する動画",
+      indexHeading: "動画で見る",
+      indexDescription:
+        "運営チームのYouTubeチャンネルで、ブレスト・HMW・デザインスプリントなどの進め方を動画で説明しています。",
+      play: (title: string) => `「${title}」を再生`,
+      open: (title: string) => `「${title}」を YouTube で開く`,
+      openLabel: "YouTube で開く",
+      channel: "YouTube チャンネルでほかの動画を見る",
+      language: undefined,
+    },
   },
   en: {
     breadcrumb: "Breadcrumb",
@@ -150,11 +161,29 @@ export const GUIDE_UI = {
       about: "About Idea Boost",
     },
     language: "日本語で読む",
+    videos: {
+      heading: "Related videos",
+      indexHeading: "Watch videos",
+      indexDescription:
+        "Our team explains brainstorming, HMW, and design sprints in short videos on YouTube.",
+      play: (title: string) => `Play "${title}"`,
+      open: (title: string) => `Open "${title}" on YouTube`,
+      openLabel: "Open on YouTube",
+      channel: "See more videos on our YouTube channel",
+      /** 動画の言語。英語のページでだけ添える。 */
+      language: "Japanese audio",
+    },
   },
 } as const;
 
 /** 記事の外側の節が使う id。記事の節の id に使わない。 */
-export const GUIDE_RESERVED_IDS = ["faq", "start", "related", "sources"];
+export const GUIDE_RESERVED_IDS = [
+  "faq",
+  "start",
+  "related",
+  "sources",
+  "videos",
+];
 
 /** 解説の一覧ページの見出しと説明。 */
 export const GUIDE_INDEX = {

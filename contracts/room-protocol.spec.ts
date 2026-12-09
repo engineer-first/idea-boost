@@ -846,6 +846,32 @@ describe("ClientMessageSchema", () => {
     ).toEqual({ type: "note:create", content: "", operationId: USER_A });
   });
 
+  it("note:create は、フリーボードで書いた人の見えている所を板の座標で受け入れる", () => {
+    const placementArea = { x: -120.5, y: 300, width: 1280, height: 640 };
+    expect(
+      ClientMessageSchema.parse({ type: "note:create", placementArea }),
+    ).toEqual({ type: "note:create", placementArea });
+    for (const bad of [
+      { ...placementArea, width: 0 },
+      { ...placementArea, height: -1 },
+      { ...placementArea, width: 100_000 },
+      { ...placementArea, x: Number.POSITIVE_INFINITY },
+      { ...placementArea, y: 2_000_000 },
+      // 右下の端が板の座標の上限を越える所は受けない。
+      { ...placementArea, x: 1_000_000, width: 50_000 },
+      { ...placementArea, y: 990_000, height: 20_000 },
+      { ...placementArea, extra: 1 },
+      { x: 0, y: 0, width: 100 },
+    ]) {
+      expect(
+        ClientMessageSchema.safeParse({
+          type: "note:create",
+          placementArea: bad,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
   it("note:create は不正な操作IDと作者・ルームIDを拒否する", () => {
     for (const extra of [
       { operationId: "not-uuid" },

@@ -27,6 +27,16 @@ describe("pickEventProperties", () => {
   });
 });
 
+describe("pickEventProperties の動画 ID", () => {
+  it("video だけは YouTube の動画 ID の形（大文字・下線を含む 11 文字）を通す", () => {
+    expect(
+      pickEventProperties({ video: "Yc__CdOQe3g", other: "Yc__CdOQe3g" }),
+    ).toEqual({ video: "Yc__CdOQe3g" });
+    expect(pickEventProperties({ video: "動画のタイトル" })).toEqual({});
+    expect(pickEventProperties({ video: "Yc__CdOQe3gX" })).toEqual({});
+  });
+});
+
 describe("captureAnalyticsEvent", () => {
   it("本番でキーがあり計測が始まっていれば、整えた項目だけを送る", async () => {
     vi.stubEnv("NODE_ENV", "production");

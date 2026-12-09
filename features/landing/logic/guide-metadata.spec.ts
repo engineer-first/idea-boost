@@ -9,6 +9,7 @@ import {
   guideUrl,
 } from "./guide-metadata";
 import { getLandingStructuredData } from "./landing-structured-data";
+import { getGuideVideos, getIndexVideos } from "./team-videos";
 
 const guide = getGuide("hackathon-idea", "ja");
 if (!guide) throw new Error("hackathon-idea がない");
@@ -174,3 +175,74 @@ it.each([
     });
   },
 );
+
+it("動画を載せた解説は、その動画を VideoObject で示す（値は YouTube の動画から写したもの）", () => {
+  const hmw = getGuide("how-might-we", "ja");
+  if (!hmw) throw new Error("how-might-we がない");
+  const graph = getGuideStructuredData(hmw, "ja")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const videos = graph.filter((node) => node["@type"] === "VideoObject");
+  expect(videos.map((node) => node["@id"])).toEqual(
+    getGuideVideos("how-might-we").map(
+      (video) => `https://www.youtube.com/watch?v=${video.id}`,
+    ),
+  );
+  const first = getGuideVideos("how-might-we")[0];
+  expect(videos[0]).toMatchObject({
+    name: first?.title,
+    description: first?.description,
+    uploadDate: first?.uploadDate,
+    duration: first?.duration,
+    thumbnailUrl: `https://i.ytimg.com/vi/${first?.id}/hqdefault.jpg`,
+    embedUrl: `https://www.youtube.com/embed/${first?.id}`,
+    url: `https://www.youtube.com/watch?v=${first?.id}`,
+    inLanguage: "ja",
+  });
+  const article = graph.find((node) => node["@type"] === "Article");
+  expect(article?.video).toEqual(
+    getGuideVideos("how-might-we").map((video) => ({
+      "@id": `https://www.youtube.com/watch?v=${video.id}`,
+    })),
+  );
+});
+
+it("英語版の解説も同じ動画を示し、題は訳さず動画の言語（日本語）を示す", () => {
+  const en = getGuide("how-might-we", "en");
+  if (!en) throw new Error("英語版の how-might-we がない");
+  const graph = getGuideStructuredData(en, "en")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const videos = graph.filter((node) => node["@type"] === "VideoObject");
+  const expected = getGuideVideos("how-might-we");
+  expect(videos.map((node) => node.name)).toEqual(
+    expected.map((video) => video.title),
+  );
+  expect(videos.every((node) => node.inLanguage === "ja")).toBe(true);
+});
+
+it("解説の一覧は、並べた動画を VideoObject で示す（英語の一覧も同じ）", () => {
+  const graph = getGuideIndexStructuredData("ja")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const { videos, shorts } = getIndexVideos();
+  expect(
+    graph
+      .filter((node) => node["@type"] === "VideoObject")
+      .map((node) => node["@id"]),
+  ).toEqual(
+    [...videos, ...shorts].map(
+      (video) => `https://www.youtube.com/watch?v=${video.id}`,
+    ),
+  );
+  const en = getGuideIndexStructuredData("en")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  expect(en.filter((node) => node["@type"] === "VideoObject")).toHaveLength(
+    videos.length + shorts.length,
+  );
+});

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getLandingContent } from "./landing-content";
 import { getLandingLlmsText } from "./landing-llms-text";
 import { TEAM_CHANNELS } from "./team-channels";
+import { getIndexVideos, TEAM_YOUTUBE_CHANNEL_URL } from "./team-videos";
 
 const ja = getLandingContent("ja").landingCopy;
 const en = getLandingContent("en").landingCopy;
@@ -63,6 +64,7 @@ describe("llms.txt", () => {
     expect(headings).toEqual([
       "# Idea Boost",
       "## リンク",
+      "## 動画",
       "## 運営チームの発信",
     ]);
   });
@@ -78,4 +80,15 @@ it("llms.txt に運営チームの発信先の節を置く", () => {
   expect(section).toBeDefined();
   for (const channel of TEAM_CHANNELS)
     expect(section).toContain(`[${channel.name}](${channel.url})`);
+});
+
+it("llms.txt に、運営チームの解説動画と載せている解説の節を置く", () => {
+  const text = getLandingLlmsText();
+  const section = text.split("## 動画")[1]?.split("## ")[0];
+  expect(section).toBeDefined();
+  for (const video of getIndexVideos().videos)
+    expect(section).toContain(
+      `[${video.title}](https://www.youtube.com/watch?v=${video.id})`,
+    );
+  expect(section).toContain(TEAM_YOUTUBE_CHANNEL_URL);
 });

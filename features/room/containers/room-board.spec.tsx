@@ -13,13 +13,22 @@ import {
   within,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import type { BoardFeatures } from "@/contracts/board-features";
 import {
   followThroughResponseFixture,
   withFollowThroughFetch,
 } from "@/contracts/outcome-follow-through.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -3759,6 +3768,55 @@ describe("Step 2-1（問いの個人執筆）", () => {
     });
   }
 
+  it("課題を決めて問いのフェーズへ進むと、盤面を移る動きを重ね、終わってからステップガイドを開く", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: buildPhaseStep(5, 1),
+      carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+    });
+    // 問いの個人作業のガイドはまだ見ていない。
+    localStorage.removeItem(stepGuideSeenStorageKey(USER_ID, "2-1"));
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    expect(
+      screen.queryByTestId("phase-transition-overlay"),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 2),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+
+    expect(screen.getByTestId("phase-transition-overlay")).toHaveTextContent(
+      "問いのフェーズの盤面に移りました",
+    );
+    expect(screen.getByTestId("phase-transition-carryover")).toHaveTextContent(
+      "宿題を後回しにしてしまう",
+    );
+    // 動きの間は、ガイドを開かず、運ばれてくる決定と重なる欄を隠す。
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-phase-transitioning]"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHASE_TRANSITION_MS);
+    });
+
+    expect(
+      screen.queryByTestId("phase-transition-overlay"),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-phase-transitioning]"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("持ち越された決定課題を表示する", () => {
     connectAtHmwStep();
 
@@ -5356,6 +5414,32 @@ describe("フリーボード", () => {
       { phase: { kind: "free" }, timer: { status: "idle" } },
     );
     expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
+  });
+
+  it("フリーボードで書くと、自分の画面に見えている所を添えて送り、アプリがその中に置く", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const viewport = document.querySelector<HTMLElement>(
+      ".personal-canvas-scroller",
+    );
+    if (!viewport) throw new Error("盤面が見つかりません。");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900);
+    submitPrivateNote("駅前で朝市");
+    const created = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "note:create");
+    expect(created).toMatchObject({
+      content: "駅前で朝市",
+      placementArea: {
+        x: expect.any(Number),
+        y: expect.any(Number),
+        width: expect.any(Number),
+        height: expect.any(Number),
+      },
+    });
+    expect(created.placementArea.width).toBeGreaterThan(0);
   });
 
   it("盤面の下の欄に書いて Enter で、本文つきの付箋の作成を送り、つながっていない間は送れない", () => {

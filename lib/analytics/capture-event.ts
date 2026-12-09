@@ -2,6 +2,8 @@ import { getAnalyticsSettings } from "./analytics-config";
 
 /** イベントの値に許す形。選んだ項目の種類（英小文字・数字・ハイフン）だけで、本文や名前は通さない。 */
 const TOKEN = /^[a-z0-9-]{1,40}$/;
+/** 公開している YouTube の動画 ID（11 文字）。`video` の値にだけ許す。 */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export type AnalyticsEventProperties = Record<string, string>;
 
@@ -10,7 +12,9 @@ export function pickEventProperties(
   properties: AnalyticsEventProperties,
 ): AnalyticsEventProperties {
   return Object.fromEntries(
-    Object.entries(properties).filter(([, value]) => TOKEN.test(value)),
+    Object.entries(properties).filter(([key, value]) =>
+      key === "video" ? VIDEO_ID.test(value) : TOKEN.test(value),
+    ),
   );
 }
 
