@@ -952,6 +952,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("timer:stop"),
     expectedHostRevision: z.int().nonnegative().optional(),
   }),
+  // フリーボードだけ：タイマーを始める前に戻す。流れに沿って進めるときは受けない。
+  z.object({
+    type: z.literal("timer:reset"),
+  }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

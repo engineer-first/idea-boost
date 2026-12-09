@@ -808,6 +808,58 @@ describe("フリーボードのタイマー", () => {
   });
 });
 
+describe("フリーボードのタイマーの操作", () => {
+  it("計っている間に 1 分足し、一時停止・再開し、リセットで始める前に戻せる。全員に届く", async () => {
+    const { a, b } = await startFree();
+    // どちらが押しても、2 人の画面に同じ状態が届く。
+    const act = async (
+      from: RoomSocket,
+      message: Record<string, unknown>,
+      expected: Record<string, unknown>,
+    ) => {
+      send(from, message);
+      for (const socket of [a, b])
+        expect(await replyOf(socket, "timer:updated")).toMatchObject({
+          timer: expected,
+        });
+    };
+    await act(
+      a,
+      { type: "timer:start", durationMs: 300_000 },
+      {
+        status: "running",
+        durationMs: 300_000,
+      },
+    );
+    await act(
+      b,
+      { type: "timer:extend" },
+      {
+        status: "running",
+        durationMs: 360_000,
+      },
+    );
+    await act(
+      b,
+      { type: "timer:pause" },
+      {
+        status: "paused",
+        durationMs: 360_000,
+      },
+    );
+    await act(a, { type: "timer:resume" }, { status: "running" });
+    await act(a, { type: "timer:reset" }, { status: "idle" });
+  });
+
+  it("流れに沿って進めるときは、リセットを受けない", async () => {
+    const { a } = await setup();
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    send(a, { type: "timer:reset" });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+});
+
 describe("フリーボードのグループ", () => {
   async function writeNotes(a: RoomSocket, b: RoomSocket, contents: string[]) {
     const ids: string[] = [];

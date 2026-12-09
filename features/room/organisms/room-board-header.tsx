@@ -86,6 +86,7 @@ import {
 import { BoardContext } from "../molecules/board-context";
 import { BoardHintButton } from "../molecules/board-hint-button";
 import { FreeBoardNextMenu } from "../molecules/free-board-next-menu";
+import { FreeBoardSessionControl } from "../molecules/free-board-session-control";
 import {
   NextStepButton,
   type NextStepWaiting,
@@ -106,11 +107,6 @@ import { TimerSoundControl } from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 import { RoomTimerGauge } from "./room-timer-gauge";
-
-// フリーボードのタイマーで選べる長さ。押すたびに 3 → 5 → 10 → 1 分と変わる。
-const FREE_BOARD_TIMER_OPTIONS_MS = [3, 5, 10, 1].map(
-  (minutes) => minutes * 60_000,
-);
 
 const NO_STEP_MINUTES: StepMinutesMap = {};
 
@@ -182,6 +178,11 @@ export type RoomBoardHeaderProps = {
   onTimerResume: () => void;
   onTimerExtend: () => void;
   onTimerStop: () => void;
+  /** フリーボードだけ：タイマーを始める前に戻す。 */
+  onTimerReset?: () => void;
+  /** フリーボードの投票モード。右上の「タイマーと投票」から出入りする。 */
+  freeVoting?: boolean;
+  onFreeVoteToggle?: () => void;
 };
 
 export function RoomBoardHeader({
@@ -237,8 +238,12 @@ export function RoomBoardHeader({
   onLeaveClick,
   onNextPhase,
   onTimerStart,
+  onTimerPause,
   onTimerResume,
   onTimerExtend,
+  onTimerReset,
+  freeVoting = false,
+  onFreeVoteToggle,
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
@@ -774,7 +779,9 @@ export function RoomBoardHeader({
   };
   // スマホ縦はタイマーを上端のゲージにするので、その高さだけ上の欄を下げる。
   const phoneGaugeOffset =
-    isPhoneBoard && showsTimer ? "max-[639px]:top-11" : "";
+    isPhoneBoard && showsTimer && phase.kind !== "free"
+      ? "max-[639px]:top-11"
+      : "";
   const sharingAnnouncement =
     activeSharing?.status === "active" && presenter ? (
       <SharingAnnouncement
@@ -1187,6 +1194,22 @@ export function RoomBoardHeader({
                 ? nextStepButton("label")
                 : null}
 
+            {/* フリーボードのタイマーと投票は、この 1 つのボタンから開く。閉じても残り時間と投票中が出る。
+                showsTimer が偽になる共有の完了・成果の公開はフリーボードの間には起きないので、投票の入口が消えて抜けられなくなることはない。 */}
+            {phase.kind === "free" && showsTimer ? (
+              <FreeBoardSessionControl
+                timer={timer}
+                serverOffsetMs={timerServerOffsetMs}
+                disabled={timerProps.disabled}
+                voting={freeVoting}
+                onStart={onTimerStart}
+                onPause={onTimerPause}
+                onResume={onTimerResume}
+                onExtend={onTimerExtend}
+                onReset={onTimerReset ?? (() => {})}
+                onVoteToggle={onFreeVoteToggle ?? (() => {})}
+              />
+            ) : null}
             {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}
             <AiConnectButton
               from={phase.kind === "free" ? "free-board" : "board"}
@@ -1437,24 +1460,12 @@ export function RoomBoardHeader({
               </PopoverContent>
             </Popover>
           </fieldset>
-          {showsTimer ? (
+          {showsTimer && phase.kind !== "free" ? (
             isPhoneBoard ? (
-              <RoomTimerGauge
-                {...timerProps}
-                durationOptionsMs={
-                  phase.kind === "free"
-                    ? FREE_BOARD_TIMER_OPTIONS_MS
-                    : undefined
-                }
-              />
+              <RoomTimerGauge {...timerProps} />
             ) : (
               <RoomTimer
                 {...timerProps}
-                durationOptionsMs={
-                  phase.kind === "free"
-                    ? FREE_BOARD_TIMER_OPTIONS_MS
-                    : undefined
-                }
                 // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
                 fitEdge={usesIdeaMapViewport ? "right" : undefined}
               />

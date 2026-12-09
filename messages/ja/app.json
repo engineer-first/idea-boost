@@ -1342,6 +1342,23 @@
     "cancel": "キャンセル",
     "lead": "全員で「{step}」に戻って、"
   },
+  "freeBoardSession": {
+    "label": "タイマーと投票",
+    "short": "タイマー・投票",
+    "timer": "タイマー",
+    "vote": "投票",
+    "voting": "投票中",
+    "timeUp": "時間切れ",
+    "minutes": "{count}分",
+    "minusMinute": "-1 分",
+    "plusMinute": "+1 分",
+    "start": "{count}分で始める",
+    "pause": "一時停止",
+    "resume": "再開",
+    "reset": "リセット",
+    "voteStart": "投票を始める",
+    "voteEnd": "投票を終える"
+  },
   "boardTimer": {
     "oneMinute": "あと1分！",
     "timeUp": "時間になりました！",

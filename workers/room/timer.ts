@@ -1,7 +1,10 @@
 // ルーム共有タイマーの状態と終了時刻の真実。
 // 遷移計算は純粋関数 transitionTimer に分離し、ハンドラは
 // 「状態遷移 → 保存 → 全員配信」の定型だけを持つ。
-import type { TimerState } from "../../contracts/room-protocol";
+import {
+  TIMER_MAX_DURATION_MS,
+  type TimerState,
+} from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { getPhase } from "./phase";
@@ -12,7 +15,8 @@ export type TimerAction =
   | { kind: "pause" }
   | { kind: "resume" }
   | { kind: "extend" }
-  | { kind: "stop" };
+  | { kind: "stop" }
+  | { kind: "reset" };
 
 // 遷移結果。invalid は「その状態ではできない操作」で、呼び出し元が
 // エラー返信に変換する。noop は正常だが変化なし（idle への stop）。
@@ -29,6 +33,7 @@ export function transitionTimer(
   action: TimerAction,
   now: number,
   // フリーボードは進む先のステップが無いので、時間切れの後も何度でも始め直せる。
+  // 目安のタイマーなので、計っている間の一時停止・何度でもの +1 分・リセットもできる。
   { restartable = false }: { restartable?: boolean } = {},
 ): TimerTransition {
   switch (action.kind) {
@@ -50,7 +55,22 @@ export function transitionTimer(
       };
     }
     case "pause": {
-      return { type: "invalid" };
+      if (!restartable || current.status !== "running")
+        return { type: "invalid" };
+      return {
+        type: "updated",
+        timer: {
+          status: "paused",
+          remainingMs: Math.max(0, current.endsAt - now),
+          durationMs: current.durationMs,
+          ...(current.extensionUsed ? { extensionUsed: true } : {}),
+        },
+      };
+    }
+    case "reset": {
+      if (!restartable) return { type: "invalid" };
+      if (current.status === "idle") return { type: "noop" };
+      return { type: "updated", timer: { status: "idle" } };
     }
     case "resume": {
       if (current.status !== "paused") return { type: "invalid" };
@@ -75,6 +95,40 @@ export function transitionTimer(
       };
     }
     case "extend": {
+      // 足した長さが契約の上限を超えると、全員がタイマーも snapshot も読めなくなる。
+      if (
+        restartable &&
+        (current.status === "running" || current.status === "paused") &&
+        current.durationMs + EXTENSION_UNIT_MS > TIMER_MAX_DURATION_MS
+      )
+        return { type: "invalid" };
+      if (restartable && current.status === "running")
+        return {
+          type: "updated",
+          timer: {
+            status: "running",
+            endsAt: current.endsAt + EXTENSION_UNIT_MS,
+            durationMs: current.durationMs + EXTENSION_UNIT_MS,
+          },
+        };
+      if (restartable && current.status === "paused")
+        return {
+          type: "updated",
+          timer: {
+            status: "paused",
+            remainingMs: current.remainingMs + EXTENSION_UNIT_MS,
+            durationMs: current.durationMs + EXTENSION_UNIT_MS,
+          },
+        };
+      if (restartable && current.status === "ended")
+        return {
+          type: "updated",
+          timer: {
+            status: "running",
+            endsAt: now + EXTENSION_UNIT_MS,
+            durationMs: EXTENSION_UNIT_MS,
+          },
+        };
       if (current.status !== "ended" || current.extensionUsed)
         return { type: "invalid" };
       return {
@@ -261,7 +315,12 @@ async function applyTimerAction(
 }
 
 export const timerHandlers: MessageHandlers<
-  "timer:start" | "timer:pause" | "timer:resume" | "timer:extend" | "timer:stop"
+  | "timer:start"
+  | "timer:pause"
+  | "timer:resume"
+  | "timer:extend"
+  | "timer:stop"
+  | "timer:reset"
 > = {
   "timer:start": (ctx, message) =>
     applyTimerAction(ctx, { kind: "start", durationMs: message.durationMs }),
@@ -269,6 +328,7 @@ export const timerHandlers: MessageHandlers<
   "timer:resume": (ctx) => applyTimerAction(ctx, { kind: "resume" }),
   "timer:extend": (ctx) => applyTimerAction(ctx, { kind: "extend" }),
   "timer:stop": (ctx) => applyTimerAction(ctx, { kind: "stop" }),
+  "timer:reset": (ctx) => applyTimerAction(ctx, { kind: "reset" }),
 };
 
 export async function handleTimerAlarm(

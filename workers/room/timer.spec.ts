@@ -173,6 +173,96 @@ describe("フリーボードのタイマー", () => {
   });
 });
 
+describe("フリーボードのタイマーの一時停止・+1 分・リセット", () => {
+  const free = { restartable: true };
+  it("計っている間に一時停止でき、再開すると残りから続く", () => {
+    expect(
+      transitionTimer(
+        running(NOW + 90_000, 300_000),
+        { kind: "pause" },
+        NOW,
+        free,
+      ),
+    ).toEqual({
+      type: "updated",
+      timer: { status: "paused", remainingMs: 90_000, durationMs: 300_000 },
+    });
+  });
+
+  it("1 分足すと長さの上限（99:59）を超えるときは受け付けない", () => {
+    const nearMax = TIMER_MAX_DURATION_MS - 30_000;
+    expect(
+      transitionTimer(
+        running(NOW + 90_000, nearMax),
+        { kind: "extend" },
+        NOW,
+        free,
+      ),
+    ).toEqual({ type: "invalid" });
+    expect(
+      transitionTimer(paused(90_000, nearMax), { kind: "extend" }, NOW, free),
+    ).toEqual({ type: "invalid" });
+  });
+
+  it("計っている間・止めている間に、何度でも 1 分足せる", () => {
+    expect(
+      transitionTimer(
+        running(NOW + 90_000, 300_000),
+        { kind: "extend" },
+        NOW,
+        free,
+      ),
+    ).toEqual({
+      type: "updated",
+      timer: { status: "running", endsAt: NOW + 150_000, durationMs: 360_000 },
+    });
+    expect(
+      transitionTimer(paused(90_000, 300_000), { kind: "extend" }, NOW, free),
+    ).toEqual({
+      type: "updated",
+      timer: { status: "paused", remainingMs: 150_000, durationMs: 360_000 },
+    });
+    expect(
+      transitionTimer(
+        { status: "ended", durationMs: 60_000, extensionUsed: true },
+        { kind: "extend" },
+        NOW,
+        free,
+      ),
+    ).toEqual({
+      type: "updated",
+      timer: { status: "running", endsAt: NOW + 60_000, durationMs: 60_000 },
+    });
+  });
+
+  it("リセットすると、始める前に戻る", () => {
+    for (const current of [
+      running(NOW + 90_000, 300_000),
+      paused(90_000, 300_000),
+      { status: "ended", durationMs: 300_000 } as const,
+    ])
+      expect(transitionTimer(current, { kind: "reset" }, NOW, free)).toEqual({
+        type: "updated",
+        timer: { status: "idle" },
+      });
+    expect(
+      transitionTimer({ status: "idle" }, { kind: "reset" }, NOW, free),
+    ).toEqual({ type: "noop" });
+  });
+
+  it("流れに沿って進めるときは、一時停止・計っている間の延長・リセットを受けない", () => {
+    expect(
+      transitionTimer(running(NOW + 90_000, 300_000), { kind: "pause" }, NOW),
+    ).toEqual({ type: "invalid" });
+    expect(
+      transitionTimer(running(NOW + 90_000, 300_000), { kind: "extend" }, NOW),
+    ).toEqual({ type: "invalid" });
+    expect(
+      transitionTimer(running(NOW + 90_000, 300_000), { kind: "reset" }, NOW),
+    ).toEqual({ type: "invalid" });
+  });
+});
+
 describe("時間切れ後の1分延長", () => {
   it("終了後に1分だけ再開し、延長済みを保持する", () => {
     expect(

@@ -430,6 +430,7 @@ export type RoomBoardViewProps = {
   onTimerResume: () => void;
   onTimerExtend: () => void;
   onTimerStop: () => void;
+  onTimerReset?: () => void;
 };
 
 type VoteStickerDrag = {
@@ -586,6 +587,7 @@ export function RoomBoardView({
   onTimerResume,
   onTimerExtend,
   onTimerStop,
+  onTimerReset,
 }: RoomBoardViewProps) {
   const t = useTranslations("app.boardFlow");
   const locale = useLocale() === "en" ? "en" : "ja";
@@ -1145,7 +1147,10 @@ export function RoomBoardView({
       interactions.boardScrollerRef.current?.querySelector(
         "[data-editing='true']",
       ) ||
-      document.querySelector("[role='dialog'], [role='menu']")
+      // 右上の「タイマーと投票」の欄は、そこから投票に入るので持ち替えを止めない。
+      document.querySelector(
+        "[role='dialog']:not([data-free-board-session]), [role='menu']",
+      )
     )
       return false;
     setInteractionTool(tool);
@@ -3169,6 +3174,11 @@ export function RoomBoardView({
                 onTimerResume={onTimerResume}
                 onTimerExtend={onTimerExtend}
                 onTimerStop={onTimerStop}
+                onTimerReset={onTimerReset}
+                freeVoting={isFreeVoting}
+                onFreeVoteToggle={
+                  phase.kind === "free" ? toggleFreeVote : undefined
+                }
               >
                 {!isIdeaMapWorkspaceStep ? (
                   <BoardHelpPanel
@@ -3236,9 +3246,6 @@ export function RoomBoardView({
                 onFreeBoardHoldChange={onFreeBoardHoldChange}
                 boardFeatures={boardFeatures}
                 freeVoting={isFreeVoting}
-                onFreeVoteToggle={
-                  phase.kind === "free" ? toggleFreeVote : undefined
-                }
                 aiTool={freeAiTool}
                 noteStyle={noteStyle}
                 noteCreationSupported={noteCreationSupported}
