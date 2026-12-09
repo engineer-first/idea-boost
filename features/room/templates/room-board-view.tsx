@@ -96,6 +96,7 @@ import {
 import { useCharacterHint } from "../logic/use-character-hint";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
+import { usePhaseTransition } from "../logic/use-phase-transition";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { useReleaseWait } from "../logic/use-release-wait";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
@@ -119,6 +120,7 @@ import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
+import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
@@ -1295,6 +1297,12 @@ export function RoomBoardView({
 
   // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
   const isDisconnected = isMounted ? connectionStatus !== "open" : true;
+  // フェーズの変わり目（課題 → 問い、問い → アイデア）に、盤面を引いて隣の盤面へ移る動きを重ねる。
+  // 全員に同時に届く工程の更新を見て始めるので、参加者ごとにずれない。
+  const phaseTransition = usePhaseTransition(
+    phase,
+    connectionStatus === "open",
+  );
   const characterHint = useCharacterHint({
     phase,
     timer,
@@ -3098,6 +3106,7 @@ export function RoomBoardView({
                 onSelectMember={memberRemoval?.request}
                 isRemovingMember={isRemovingMember}
                 isDisconnected={isDisconnected}
+                isPhaseTransitioning={phaseTransition !== null}
                 connectionStatus={connectionStatus}
                 members={members}
                 currentUserId={currentUserId}
@@ -3632,6 +3641,21 @@ export function RoomBoardView({
                       )
                       ?.focus();
                   }}
+                />
+              ) : null}
+              {phaseTransition ? (
+                <PhaseTransitionOverlay
+                  key={phaseTransition.key}
+                  from={phaseTransition.from}
+                  to={phaseTransition.to}
+                  reduced={phaseTransition.reduced}
+                  carryover={
+                    phaseTransition.to === 3
+                      ? hmwReference
+                      : phaseTransition.to === 2
+                        ? issueReference
+                        : null
+                  }
                 />
               ) : null}
               <LeaveConfirmDialog
