@@ -154,57 +154,60 @@ export function AiConnectDialog({
           </p>
         </DialogHeader>
 
-        {/* つながっているか。状態は文言の言い換えでなく、アイコンと一覧で伝える。 */}
-        <div
-          role="status"
-          className="rounded-lg bg-muted px-4 py-3 text-base"
-          data-testid="ai-connect-status"
-        >
-          {state.status === "loading" ? (
-            <span className="inline-flex items-center gap-2 text-muted-foreground">
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-4 animate-spin motion-reduce:animate-none"
-              />
-              {t("loading")}
-            </span>
-          ) : state.status === "error" ? (
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="text-danger-text">{t("loadError")}</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={onRetry}
-              >
-                {t("retry")}
-              </Button>
-            </span>
-          ) : data?.url === null ? (
-            <span>{t("unavailable")}</span>
-          ) : data && data.connections.length > 0 ? (
-            <div>
-              <p className="inline-flex items-center gap-2 font-semibold text-state-decided-text">
-                <CircleCheck aria-hidden="true" className="size-5" />
-                {justConnected
-                  ? t("justConnected", { name: justConnected })
-                  : t("connected")}
-              </p>
-              <ul className="mt-1 space-y-0.5 pl-7 text-sm text-muted-foreground">
-                {data.connections.map((connection) => (
-                  <li
-                    key={`${connection.name}-${connection.connectedAt}`}
-                    className="break-words"
-                  >
-                    {connectionLine(connection)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : data?.signInRequired ? null : (
-            <span>{t("none")}</span>
-          )}
-        </div>
+        {/* つながっているか。状態は文言の言い換えでなく、アイコンと一覧で伝える。
+            ゲストはつなげないので、空の欄は出さずログインの案内だけにする。 */}
+        {data?.signInRequired ? null : (
+          <div
+            role="status"
+            className="rounded-lg bg-muted px-4 py-3 text-base"
+            data-testid="ai-connect-status"
+          >
+            {state.status === "loading" ? (
+              <span className="inline-flex items-center gap-2 text-muted-foreground">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                />
+                {t("loading")}
+              </span>
+            ) : state.status === "error" ? (
+              <span className="flex flex-wrap items-center gap-3">
+                <span className="text-danger-text">{t("loadError")}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={onRetry}
+                >
+                  {t("retry")}
+                </Button>
+              </span>
+            ) : data?.url === null ? (
+              <span>{t("unavailable")}</span>
+            ) : data && data.connections.length > 0 ? (
+              <div>
+                <p className="inline-flex items-center gap-2 font-semibold text-state-decided-text">
+                  <CircleCheck aria-hidden="true" className="size-5" />
+                  {justConnected
+                    ? t("justConnected", { name: justConnected })
+                    : t("connected")}
+                </p>
+                <ul className="mt-1 space-y-0.5 pl-7 text-sm text-muted-foreground">
+                  {data.connections.map((connection) => (
+                    <li
+                      key={`${connection.name}-${connection.connectedAt}`}
+                      className="break-words"
+                    >
+                      {connectionLine(connection)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <span>{t("none")}</span>
+            )}
+          </div>
+        )}
 
         {data?.signInRequired ? (
           <div className="space-y-3">

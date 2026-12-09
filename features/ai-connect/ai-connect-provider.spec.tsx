@@ -206,6 +206,15 @@ describe("自分の AI をつなぐ", () => {
     );
   });
 
+  it("ゲストには、中身のないつながり状態の欄を出さない", async () => {
+    renderWith(async () => ({ ...empty, signInRequired: true }), vi.fn());
+    const dialog = await openDialog();
+    await within(dialog).findByRole("button", {
+      name: "Google でログインしてつなぐ",
+    });
+    expect(within(dialog).queryByTestId("ai-connect-status")).toBeNull();
+  });
+
   it("ログインから戻ったら、印を URL から消してダイアログを開き直す", async () => {
     window.history.replaceState(null, "", "/home?ai_connect=1");
     renderWith(async () => empty);
