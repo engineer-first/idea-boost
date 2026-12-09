@@ -88,3 +88,31 @@ export const LimitReachedInCard: Story = {
 export const NoGroups: Story = {
   args: { open: true, proposal: { groups: [] } },
 };
+
+// 分け方を選べるカード。既定は「似た内容」で、変えたい人だけが選ぶ。
+export const ProposalWithStyles: Story = {
+  args: { open: true, proposal, style: "similar", onStyleChange: fn() },
+};
+
+// 分け方を変えて、その分け方の案を待っている。
+export const ProposalStyleLoading: Story = {
+  args: {
+    open: true,
+    previewing: true,
+    style: "broad",
+    onStyleChange: fn(),
+  },
+};
+
+// フリーボードの左の道具欄に置く形。押すと右にカードを開く。
+export const ToolInFreeBoard: Story = {
+  args: {
+    variant: "tool",
+    triggerClassName: "size-11",
+    side: "right",
+    open: true,
+    proposal,
+    style: "similar",
+    onStyleChange: fn(),
+  },
+};
