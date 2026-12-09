@@ -260,3 +260,40 @@ for (const width of widths(390, 640, 768, 900, 1024, 1280, 1440)) {
     });
   }
 }
+
+for (const width of widths(390, 768, 1440)) {
+  test(`フリーボードの未反映の文章の案内は、左の道具の列とズームの列に重ならない (${width}px)`, async () => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--free-board-with-draft&viewMode=story`,
+    );
+    const recovery = page.getByRole("complementary", { name: "未反映の文章" });
+    await recovery.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const box = await recovery.boundingBox();
+    const tools = await page
+      .locator("[data-testid=canvas-zoom-controls] > *")
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          };
+        }),
+      );
+    expect(box).not.toBeNull();
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      const overlaps =
+        box !== null &&
+        box.x < tool.x + tool.width &&
+        tool.x < box.x + box.width &&
+        box.y < tool.y + tool.height &&
+        tool.y < box.y + box.height;
+      expect(overlaps, JSON.stringify({ box, tool })).toBe(false);
+    }
+  });
+}

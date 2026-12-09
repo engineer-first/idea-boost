@@ -22,6 +22,7 @@ import {
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
+import { NoteDraftRecovery } from "@/features/notes";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
@@ -2374,6 +2375,28 @@ export const FreeBoard: Story = {
     notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
     timer: { status: "idle" },
   },
+};
+
+// フリーボードで、送れなかった文章の案内（未反映の文章）が出ているところ。左の道具の列に重ねない。
+export const FreeBoardWithDraft: Story = {
+  name: "フリーボード：未反映の文章",
+  args: FreeBoard.args,
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <NoteDraftRecovery
+          items={[
+            {
+              noteId: "recovered-note",
+              text: "送れなかった書きかけの文章",
+              reason: "send-failed",
+            },
+          ]}
+        />
+      </>
+    ),
+  ],
 };
 
 // フリーボードで付箋を 2 枚選んだところ。すぐ上に複製と並べ直しの操作が出る。
