@@ -28,10 +28,13 @@ export const adoptionFocusHandlers: MessageHandlers<"adoption-focus:update"> = {
         : phase.kind === "step" && isResultStep(phase)
           ? phase.phase
           : null;
-    if (decisionPhase === null || getDecision(ctx.sql, decisionPhase)) {
+    if (decisionPhase === null) {
       replyForbidden(ctx);
       return;
     }
+    // ほかの人が決めた直後に遅れて届いた注目は、送った人が何もしていなくても起きる行き違い。
+    // 決めた時点で全員の注目は外してあるので、断りを返さず捨てる。
+    if (getDecision(ctx.sql, decisionPhase)) return;
     const note = requireNoteInCurrentPhase(ctx, message.noteId);
     if (!note) return;
     if (note.visibility !== "shared" || note.excluded) {

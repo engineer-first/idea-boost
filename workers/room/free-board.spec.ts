@@ -1102,16 +1102,26 @@ describe("フリーボードで決める", () => {
     ]);
   });
 
-  it("決めるモードで付箋に指を置くと、断られず、どの付箋を見ているかが全員に届く。決めた後は届けない", async () => {
+  it("決めるモードで付箋に指を置くと、断られず、どの付箋を見ているかが全員に届く", async () => {
     const { a, b, ideaId } = await freeWithNotes();
     send(a, { type: "adoption-focus:update", noteId: ideaId });
     expect(await replyOf(b, "adoption-focus:updated")).toMatchObject({
       noteId: ideaId,
     });
-    send(a, { type: "note:decide", noteId: ideaId });
+  });
+
+  it("ほかの人が決めた直後に遅れて届いた指の位置は、断りを返さず誰にも届けない", async () => {
+    const { a, b, ideaId } = await freeWithNotes();
+    send(b, { type: "note:decide", noteId: ideaId });
     await replyOf(a, "decision:updated");
+    await replyOf(b, "decision:updated");
     send(a, { type: "adoption-focus:update", noteId: ideaId });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    // 次に a へ届くのは、後から送った取り消しの知らせ（間に断りも注目も挟まらない）。
+    send(b, { type: "decision:clear", noteId: ideaId });
+    expect(await a.next()).toMatchObject({
+      type: "decision:updated",
+      decision: null,
+    });
   });
 
   it("在籍していない人は決められない", async () => {
