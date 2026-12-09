@@ -14,7 +14,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import type { NoteArrangement } from "../logic/free-board-arrange";
 import type { BranchActions } from "../logic/free-board-branches";
@@ -44,8 +44,21 @@ export type SelectionActionsProps = {
 
 export type SelectionBranchProps = {
   actions: BranchActions;
-  /** 子の付箋を書いて足す。送れなかったら false を返し、書いた文を残す。 */
-  onGrow: (content: string) => boolean;
+  /**
+   * 子の付箋を書いて足す。送れなかったら false を返し、書いた文を残す。
+   * descend は Tab で足したとき。足した子を選び直し、その下へ続けて書く。
+   */
+  onGrow: (content: string, options: { descend: boolean }) => boolean;
+  /** 空の欄で Shift+Tab を押したとき、親の付箋を選び直す。親が無ければ false。 */
+  onAscend?: () => boolean;
+  /** Tab・Shift+Tab で選び直した付箋。選ぶ付箋が変わっても、この付箋なら欄と書きかけを残す。 */
+  continueFrom?: string | null;
+  /** Tab で足した子が届くのを待っている間。次の Tab・Enter を待たせる。 */
+  continuing?: boolean;
+  /** Esc で欄を閉じたとき。選び直しの途中をやめる。 */
+  onClose?: () => void;
+  /** 今の付箋の本文。どの付箋の下に書くかを読み上げで伝える。 */
+  parentLabel?: string;
   onConnect: () => void;
   onDisconnect: () => void;
   onArrange: () => void;
@@ -69,23 +82,26 @@ export function SelectionActions({
   const tb = useTranslations("app.freeBoard.branch");
   const [growing, setGrowing] = useState(false);
   const [draft, setDraft] = useState("");
+  const describedBy = useId();
   const actions = branch?.actions;
   // 選ぶ付箋が変わったら、開いた欄と書きかけを前の付箋の子にしない。
   const growTarget = actions?.grow ?? null;
   const [openedFor, setOpenedFor] = useState(growTarget);
   if (openedFor !== growTarget) {
     setOpenedFor(growTarget);
-    setGrowing(false);
-    setDraft("");
+    const continuing =
+      growTarget !== null && branch?.continueFrom === growTarget;
+    setGrowing(continuing);
+    if (!continuing) setDraft("");
   }
   const focusOnOpen = useCallback((input: HTMLInputElement | null) => {
     input?.focus();
   }, []);
   const growOpen = growing && actions?.grow != null;
-  const submitGrow = () => {
+  const submitGrow = (descend = false) => {
     const content = draft.trim();
-    if (!branch || content === "") return;
-    if (branch.onGrow(content)) setDraft("");
+    if (!branch || content === "" || branch.continuing) return;
+    if (branch.onGrow(content, { descend })) setDraft("");
   };
   const hasBranchAction =
     actions !== undefined &&
@@ -260,6 +276,8 @@ export function SelectionActions({
             ref={focusOnOpen}
             className={styles.growInput}
             aria-label={tb("growLabel")}
+            aria-describedby={describedBy}
+            aria-keyshortcuts="Enter Tab Shift+Tab"
             placeholder={tb("growPlaceholder")}
             maxLength={NOTE_CONTENT_MAX_LENGTH}
             value={draft}
@@ -269,6 +287,26 @@ export function SelectionActions({
               if (event.key === "Escape") {
                 event.preventDefault();
                 setGrowing(false);
+                branch?.onClose?.();
+                return;
+              }
+              // Tab で子へ下り、空の欄の Shift+Tab で親へ戻る。空の欄の Tab は止めず、
+              // キーボードでほかの所へ移れるようにしておく。
+              if (
+                event.key === "Tab" &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                // 文が入っているときの Shift+Tab は、書いた文を残して前の所へ移る。
+                if (!event.shiftKey && draft.trim() !== "") {
+                  event.preventDefault();
+                  submitGrow(true);
+                } else if (
+                  event.shiftKey &&
+                  draft.trim() === "" &&
+                  branch?.onAscend?.()
+                )
+                  event.preventDefault();
                 return;
               }
               if (
@@ -281,6 +319,13 @@ export function SelectionActions({
               submitGrow();
             }}
           />
+          {/* 選び直すたびにどの付箋の下に書くかが変わるので、変わったら読み上げる。 */}
+          <span id={describedBy} role="status" className="sr-only">
+            {branch?.parentLabel
+              ? tb("growUnder", { content: branch.parentLabel })
+              : ""}
+            {tb("growKeys")}
+          </span>
           <button
             type="submit"
             className={styles.growSubmit}

@@ -45,7 +45,9 @@ describe("選んだ付箋の枝の操作", () => {
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: "  食べ物 " } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(props.onGrow).toHaveBeenCalledExactlyOnceWith("食べ物");
+    expect(props.onGrow).toHaveBeenCalledExactlyOnceWith("食べ物", {
+      descend: false,
+    });
     expect(input).toHaveValue("");
     // 変換中の Enter と空の Enter は出さない。
     fireEvent.change(input, { target: { value: "かな" } });
@@ -105,5 +107,63 @@ describe("選んだ付箋の枝の操作", () => {
     expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveValue(
       "",
     );
+  });
+
+  it("Tab で書いた文を子にして、その付箋の下へ続けて書く", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    fireEvent.change(input, { target: { value: "学生" } });
+    const tab = fireEvent.keyDown(input, { key: "Tab" });
+    expect(tab).toBe(false);
+    expect(props.onGrow).toHaveBeenCalledWith("学生", { descend: true });
+    expect(input).toHaveValue("");
+  });
+
+  it("空の欄での Tab は止めず、ほかの所へ移れる", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
+    expect(props.onGrow).not.toHaveBeenCalled();
+  });
+
+  it("Enter は今の付箋の子（きょうだい）を足し、下へは移らない", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    fireEvent.change(input, { target: { value: "先生" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(props.onGrow).toHaveBeenCalledWith("先生", { descend: false });
+  });
+
+  it("空の欄で Shift+Tab を押すと、親の付箋へ戻る", () => {
+    const onAscend = vi.fn(() => true);
+    setup({ onAscend });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    expect(fireEvent.keyDown(input, { key: "Tab", shiftKey: true })).toBe(
+      false,
+    );
+    expect(onAscend).toHaveBeenCalledOnce();
+  });
+
+  it("続けて書く先に選び直した付箋では、欄を開いたままにする", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    rerenderWith({
+      ...props,
+      actions: { ...props.actions, grow: "q" },
+      continueFrom: "q",
+    });
+    expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveFocus();
+  });
+
+  it("どの付箋の下に書くかを、欄の説明として読み上げる", () => {
+    setup({ parentLabel: "新しい機能" });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    expect(
+      screen.getByRole("textbox", { name: "枝の先に書く" }),
+    ).toHaveAccessibleDescription(/「新しい機能」の下に書きます/);
   });
 });

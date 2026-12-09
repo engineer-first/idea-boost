@@ -369,7 +369,11 @@ export type RoomBoardViewProps = {
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
   branches?: readonly BoardBranch[];
-  onGrowBranch?: (parentId: string, content: string) => boolean;
+  onGrowBranch?: (
+    parentId: string,
+    content: string,
+    onSettled?: (childId: string | null) => void,
+  ) => boolean;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
   onBranchToolUsed?: (action: BranchToolAction) => void;

@@ -5681,6 +5681,180 @@ describe("フリーボード", () => {
     );
   });
 
+  it("枝の先に書いて Tab を押すと、足した子の付箋を選び直して、その下へ続けて書ける", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    const surface = within(screen.getAllByTestId("note-card")[0]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    fireEvent.change(input, { target: { value: "だれの課題" } });
+    fireEvent.keyDown(input, { key: "Tab" });
+    const grow = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .findLast((message) => message.type === "branch:grow");
+    expect(grow).toMatchObject({ parentId: NOTE_ID, content: "だれの課題" });
+    act(() => {
+      socket.simulateServerMessage({
+        type: "note:inserted",
+        note: protocolNote({
+          id: TARGET_NOTE_ID,
+          content: "だれの課題",
+          x: 600,
+          y: 300,
+        }),
+        operationId: grow.operationId,
+      });
+      socket.simulateServerMessage({
+        type: "branch:added",
+        branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+      });
+    });
+    const next = screen.getByRole("textbox", { name: "枝の先に書く" });
+    expect(next).toHaveFocus();
+    fireEvent.change(next, { target: { value: "学生" } });
+    fireEvent.keyDown(next, { key: "Enter" });
+    expectSent(socket, {
+      type: "branch:grow",
+      parentId: TARGET_NOTE_ID,
+      content: "学生",
+    });
+  });
+
+  describe("枝の先で Tab を押して、子が届く前後", () => {
+    const pressNote = (index: number) => {
+      const surface = within(
+        screen.getAllByTestId("note-card")[index],
+      ).getByRole("button", { name: "付箋" });
+      fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+      fireEvent.pointerUp(surface, { pointerId: 1 });
+    };
+    const growWithTab = (socket: FakeWebSocket, content: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+      const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+      fireEvent.change(input, { target: { value: content } });
+      fireEvent.keyDown(input, { key: "Tab" });
+      return socket.sent
+        .map((raw) => JSON.parse(raw))
+        .findLast((message) => message.type === "branch:grow");
+    };
+    const arrive = (socket: FakeWebSocket, operationId: string) =>
+      act(() => {
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({
+            id: TARGET_NOTE_ID,
+            content: "子",
+            x: 700,
+            y: 300,
+          }),
+          operationId,
+        });
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        });
+      });
+    const growsSent = (socket: FakeWebSocket) =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "branch:grow");
+    const free = () =>
+      connectWithSnapshot(
+        [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+        { phase: { kind: "free" }, timer: { status: "idle" } },
+      );
+
+    it("子へ下りた後に元の付箋を押すと、その付箋を選べる（子へ戻されない）", () => {
+      const { socket } = free();
+      pressNote(0);
+      arrive(socket, growWithTab(socket, "子").operationId);
+      pressNote(0);
+      const cards = screen.getAllByTestId("note-card");
+      expect(cards[0]).toHaveAttribute("data-selected", "true");
+      expect(cards[1]).not.toHaveAttribute("data-selected", "true");
+    });
+
+    it("子が届くまでは続けて書いた文を送らずに残し、届いたら子の下へ足す", () => {
+      const { socket } = free();
+      pressNote(0);
+      const grow = growWithTab(socket, "子");
+      const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+      fireEvent.change(input, { target: { value: "孫" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(growsSent(socket)).toHaveLength(1);
+      arrive(socket, grow.operationId);
+      const next = screen.getByRole("textbox", { name: "枝の先に書く" });
+      expect(next).toHaveValue("孫");
+      fireEvent.keyDown(next, { key: "Enter" });
+      expect(growsSent(socket).at(-1)).toMatchObject({
+        parentId: TARGET_NOTE_ID,
+        content: "孫",
+      });
+    });
+
+    it("子が届く前に Esc で閉じたら、届いても欄を開き直さない", () => {
+      const { socket } = free();
+      pressNote(0);
+      const grow = growWithTab(socket, "子");
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "枝の先に書く" }), {
+        key: "Escape",
+      });
+      arrive(socket, grow.operationId);
+      expect(
+        screen.queryByRole("textbox", { name: "枝の先に書く" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("枝の先の空の欄で Shift+Tab を押すと、親の付箋を選び直して欄を開いたままにする", () => {
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 }),
+        protocolNote({
+          id: TARGET_NOTE_ID,
+          authorId: OTHER_USER_ID,
+          content: "だれの課題",
+          x: 700,
+          y: 300,
+        }),
+      ],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    act(() =>
+      socket.simulateServerMessage({
+        type: "branch:added",
+        branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+      }),
+    );
+    const surface = within(screen.getAllByTestId("note-card")[1]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "枝の先に書く" }), {
+      key: "Tab",
+      shiftKey: true,
+    });
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "いつ困る" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expectSent(socket, {
+      type: "branch:grow",
+      parentId: NOTE_ID,
+      content: "いつ困る",
+    });
+  });
+
   it("タイマーが止まったままでも、ほかの人の付箋を掴んで動かせる", () => {
     const { socket } = connectWithSnapshot(
       [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
