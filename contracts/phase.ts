@@ -4,7 +4,14 @@
 // skipped-steps.ts の SKIPPABLE_STEP_KEYS・画面のステップ名（messages）をそろえる。
 // フェーズを足すときは RoomPhaseSchema も拡張する。
 import { z } from "zod";
-import { listFlowSteps, ROOM_FLOW, stepNumberOf } from "./room-flow";
+import {
+  listFlowSteps,
+  ROOM_FLOW,
+  STEP_KINDS,
+  type StepKind,
+  stepKindAt,
+  stepNumberOf,
+} from "./room-flow";
 
 // ステップ数・投票と決定の位置は、ステップの並び（room-flow.ts）から決める。
 export const PHASE_STEP_COUNTS = {
@@ -58,6 +65,10 @@ export const RESULT_STEP_BY_PHASE = {
   3: requiredStepNumberOf(3, "decide"),
 } as const;
 
+// 今のステップの種類。並べ替えた流れ（ADR 0044）では、RoomDO が進行状態に添える。
+// 添えない進行状態は、今の固定の並び（ROOM_FLOW）の位置から種類を引く。
+const StepKindSchema = z.enum(STEP_KINDS);
+
 export const RoomPhaseSchema = z.union([
   z.object({ kind: z.literal("lobby") }),
   // フリーボード（contracts/board-mode.ts）。ステップを持たず、付箋はアイデアのフェーズ（3）に属する。
@@ -66,16 +77,19 @@ export const RoomPhaseSchema = z.union([
     kind: z.literal("step"),
     phase: z.literal(1),
     step: z.int().min(1).max(PHASE_STEP_COUNTS[1]),
+    stepKind: StepKindSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(2),
     step: z.int().min(1).max(PHASE_STEP_COUNTS[2]),
+    stepKind: StepKindSchema.optional(),
   }),
   z.object({
     kind: z.literal("step"),
     phase: z.literal(3),
     step: z.int().min(1).max(PHASE_STEP_COUNTS[3]),
+    stepKind: StepKindSchema.optional(),
   }),
 ]);
 
@@ -145,10 +159,20 @@ export function isLobby(
   return phase.kind === "lobby";
 }
 
-// 各フェーズのStep 1。個人執筆中は共有付箋を記録として凍結し、本人の
+// 今のステップの種類。開始待ち・フリーボードは null。判定は位置でなくこの種類で行う（ADR 0044）。
+export function stepKindOf(phase: RoomPhase): StepKind | null {
+  if (phase.kind !== "step") return null;
+  return phase.stepKind ?? stepKindAt(phase.phase, phase.step);
+}
+
+function isStepKind(phase: RoomPhase, kind: StepKind): boolean {
+  return stepKindOf(phase) === kind;
+}
+
+// 書くステップ。個人執筆中は共有付箋を記録として凍結し、本人の
 // private 付箋だけを変更できるよう、Worker の認可と進行処理で共有する。
 export function isPersonalWritingStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.step === 1;
+  return isStepKind(phase, "write");
 }
 
 export function isPhaseStep(
@@ -164,44 +188,56 @@ export function isPhaseStep(
 }
 
 export function isVotingStep(phase: RoomPhase): boolean {
+  return isStepKind(phase, "vote");
+}
+
+// 課題・問いの共有（アイデアの共有は2軸の上で分類するので、発表者の画面に合わせない）。
+export function isPresenterViewFollowStep(phase: RoomPhase): boolean {
   return (
-    phase.kind === "step" && phase.step === VOTING_STEP_BY_PHASE[phase.phase]
+    phase.kind === "step" && phase.phase !== 3 && isStepKind(phase, "share")
   );
 }
 
-export function isPresenterViewFollowStep(phase: RoomPhase): boolean {
-  return isPhaseStep(phase, 1, 2) || isPhaseStep(phase, 2, 2);
-}
-
-// リアルタイムカーソルは共有作業中だけ扱う。各フェーズの Step 1 は個人執筆、
+// リアルタイムカーソルは共有作業中だけ扱う。書くステップは個人執筆、
 // 投票 Step は他者の動きによる同調を避けるステルス投票なので共有しない。
 export function isCursorSharingAllowed(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.step !== 1 && !isVotingStep(phase);
+  return (
+    phase.kind === "step" &&
+    !isPersonalWritingStep(phase) &&
+    !isVotingStep(phase)
+  );
 }
 
+// 課題のフェーズで、書く・共有を終えて整理から先のステップ（整理・投票・決定）。
 export function isAtOrAfterGroupingStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.phase === 1 && phase.step >= 3;
+  const kind = stepKindOf(phase);
+  return (
+    phase.kind === "step" &&
+    phase.phase === 1 &&
+    (kind === "group" || kind === "vote" || kind === "decide")
+  );
 }
 
 export function isPublishAllowedStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.step >= 2;
+  return phase.kind === "step" && !isPersonalWritingStep(phase);
 }
 
 export function isResultStep(phase: RoomPhase): boolean {
-  return (
-    phase.kind === "step" && phase.step === RESULT_STEP_BY_PHASE[phase.phase]
-  );
+  return isStepKind(phase, "decide");
 }
 
+// アイデアのフェーズの、書く・共有のステップ。
 export function isIdeaSupportAvailableStep(phase: RoomPhase): boolean {
-  return isPhaseStep(phase, 3, 1) || isPhaseStep(phase, 3, 2);
-}
-
-// 初回投票前の共有・整理評価からだけ、同じフェーズの個人作業へ戻れる。
-export function isRestartWritingAllowedStep(phase: RoomPhase): boolean {
+  const kind = stepKindOf(phase);
   return (
     phase.kind === "step" &&
-    phase.step >= 2 &&
-    phase.step < VOTING_STEP_BY_PHASE[phase.phase]
+    phase.phase === 3 &&
+    (kind === "write" || kind === "share")
   );
+}
+
+// 共有・整理・2軸からだけ、同じフェーズの個人作業へ戻れる（投票・決定からは戻らない）。
+export function isRestartWritingAllowedStep(phase: RoomPhase): boolean {
+  const kind = stepKindOf(phase);
+  return kind === "share" || kind === "group" || kind === "map";
 }

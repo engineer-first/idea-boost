@@ -3,17 +3,25 @@ import {
   getNextRoomPhase,
   getRoomPhaseLabel,
   isAtOrAfterGroupingStep,
+  isCursorSharingAllowed,
   isFreeBoard,
+  isIdeaSupportAvailableStep,
   isLobby,
   isPersonalWritingStep,
   isPhaseStep,
+  isPresenterViewFollowStep,
+  isPublishAllowedStep,
+  isRestartWritingAllowedStep,
   isResultStep,
   isVotingStep,
   notePhaseOf,
   PHASE_STEP_COUNTS,
+  type RoomPhase,
   RoomPhaseSchema,
+  stepKindOf,
 } from "./phase";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
+import type { StepKind } from "./room-flow";
 
 describe("RoomPhaseSchema", () => {
   it("lobby と全フェーズの有効なステップを受け入れる", () => {
@@ -212,5 +220,68 @@ describe("フリーボードの進行状態", () => {
     expect(notePhaseOf({ kind: "lobby" })).toBeNull();
     expect(isFreeBoard({ kind: "free" })).toBe(true);
     expect(isFreeBoard({ kind: "lobby" })).toBe(false);
+  });
+});
+
+describe("ステップの判定は、位置でなくステップの種類で決める（ADR 0044）", () => {
+  // 並べ替えた流れでは、RoomDO が今のステップの種類を進行状態に添える。
+  const at = (phase: 1 | 2 | 3, step: number, stepKind: StepKind): RoomPhase =>
+    ({ kind: "step", phase, step, stepKind }) as RoomPhase;
+
+  it("種類を添えた進行状態は、その種類で判定する", () => {
+    expect(stepKindOf(at(1, 1, "share"))).toBe("share");
+    expect(isPersonalWritingStep(at(1, 2, "write"))).toBe(true);
+    expect(isPersonalWritingStep(at(1, 1, "share"))).toBe(false);
+    expect(isVotingStep(at(1, 2, "vote"))).toBe(true);
+    expect(isVotingStep(at(1, 4, "group"))).toBe(false);
+    expect(isResultStep(at(2, 1, "decide"))).toBe(true);
+    expect(isResultStep(at(2, 4, "vote"))).toBe(false);
+    expect(isPublishAllowedStep(at(1, 1, "share"))).toBe(true);
+    expect(isPublishAllowedStep(at(1, 3, "write"))).toBe(false);
+    expect(isCursorSharingAllowed(at(1, 1, "group"))).toBe(true);
+    expect(isCursorSharingAllowed(at(1, 3, "write"))).toBe(false);
+    expect(isCursorSharingAllowed(at(1, 3, "vote"))).toBe(false);
+    expect(isPresenterViewFollowStep(at(2, 3, "share"))).toBe(true);
+    expect(isPresenterViewFollowStep(at(3, 2, "share"))).toBe(false);
+    expect(isIdeaSupportAvailableStep(at(3, 4, "write"))).toBe(true);
+    expect(isIdeaSupportAvailableStep(at(3, 2, "map"))).toBe(false);
+    expect(isRestartWritingAllowedStep(at(1, 4, "group"))).toBe(true);
+    expect(isRestartWritingAllowedStep(at(1, 2, "vote"))).toBe(false);
+  });
+
+  it("種類を添えない進行状態は、今の固定の並びの種類で判定する（今と同じ）", () => {
+    const plain = (phase: 1 | 2 | 3, step: number): RoomPhase =>
+      ({ kind: "step", phase, step }) as RoomPhase;
+    expect(stepKindOf(plain(1, 3))).toBe("group");
+    expect(stepKindOf({ kind: "lobby" })).toBeNull();
+    expect(isVotingStep(plain(2, 3))).toBe(true);
+    expect(isResultStep(plain(3, 5))).toBe(true);
+    expect(isRestartWritingAllowedStep(plain(3, 3))).toBe(true);
+    expect(isRestartWritingAllowedStep(plain(3, 4))).toBe(false);
+    expect(isAtOrAfterGroupingStep(plain(1, 3))).toBe(true);
+    expect(isAtOrAfterGroupingStep(plain(1, 2))).toBe(false);
+    expect(isAtOrAfterGroupingStep(plain(2, 4))).toBe(false);
+  });
+
+  it("進行状態の形は、種類を添えても添えなくても通る", () => {
+    expect(
+      RoomPhaseSchema.safeParse({ kind: "step", phase: 1, step: 1 }).success,
+    ).toBe(true);
+    expect(
+      RoomPhaseSchema.safeParse({
+        kind: "step",
+        phase: 1,
+        step: 1,
+        stepKind: "share",
+      }).success,
+    ).toBe(true);
+    expect(
+      RoomPhaseSchema.safeParse({
+        kind: "step",
+        phase: 1,
+        step: 1,
+        stepKind: "dance",
+      }).success,
+    ).toBe(false);
   });
 });
