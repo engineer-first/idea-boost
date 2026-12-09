@@ -20,6 +20,8 @@ type Options = {
   send: (message: ClientMessage) => boolean;
   // 失敗を、欄やボタンのそばの表示へ渡す。
   onFailure: (message: string) => void;
+  // 待ちを過ぎて失敗と伝えた変更が、後から通ったと届いたとき。伝えた失敗を取り下げる。
+  onRecovered?: (message: string) => void;
 };
 
 // 開始待ちで進め方（流れに沿って／フリーボード）を選ぶ。中の参加者なら誰でも変えられ、
@@ -30,6 +32,7 @@ export function useBoardMode({
   blocked,
   send,
   onFailure,
+  onRecovered,
 }: Options): BoardModeControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -40,6 +43,7 @@ export function useBoardMode({
     blocked,
     send,
     onFailure,
+    onRecovered,
     toMessage: (next, operationId) => ({
       type: "room:board-mode",
       boardMode: next,

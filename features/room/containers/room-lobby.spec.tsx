@@ -746,6 +746,41 @@ describe("ステップの時間の打ち替え", () => {
     expect(screen.queryByTestId("board-failure-notice")).toBeNull();
   });
 
+  it("5 秒を過ぎてから通ったと届いたら、失敗の帯を消す", () => {
+    vi.useFakeTimers();
+    try {
+      const socket = openWithStepMinutes();
+      const field = screen.getByRole("spinbutton", {
+        name: "2-1 課題に対する問い（個人）の時間（分）",
+      });
+      act(() => {
+        field.focus();
+      });
+      fireEvent.change(field, { target: { value: "9" } });
+      act(() => {
+        field.blur();
+      });
+      const sent = socket.sent
+        .map((data) => JSON.parse(data))
+        .find((message) => message.type === "room:step-minutes");
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("board-failure-notice")).toBeInTheDocument();
+      act(() => {
+        socket.simulateServerMessage({
+          type: "room:step-minutes-changed",
+          stepMinutes: { "2-1": 9 },
+          operationId: sent.operationId,
+        });
+      });
+      expect(screen.queryByTestId("board-failure-notice")).toBeNull();
+      expect(field).toHaveValue("9");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {
     renderStart();
     for (const field of screen.getAllByRole("spinbutton", {

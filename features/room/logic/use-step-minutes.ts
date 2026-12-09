@@ -20,6 +20,8 @@ type Options = {
   send: (message: ClientMessage) => boolean;
   // 失敗を、欄やボタンのそばの表示へ渡す。
   onFailure: (message: string) => void;
+  // 待ちを過ぎて失敗と伝えた変更が、後から通ったと届いたとき。伝えた失敗を取り下げる。
+  onRecovered?: (message: string) => void;
 };
 
 type Pending = { operationId: string; step: StepKey; minutes: number };
@@ -32,12 +34,17 @@ export function useStepMinutes({
   blocked,
   send,
   onFailure,
+  onRecovered,
 }: Options): StepMinutesControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
   const t = useTranslations("app.lobbyFlow");
   const onFailureRef = useRef(onFailure);
   onFailureRef.current = onFailure;
+  const onRecoveredRef = useRef(onRecovered);
+  onRecoveredRef.current = onRecovered;
+  // 返事を待ち切れずに失敗と伝えた変更。後から通ったと届いたら取り下げる。
+  const lateOperations = useRef(new Set<string>());
   const [supported, setSupported] = useState(false);
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const timeouts = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -85,7 +92,10 @@ export function useStepMinutes({
       }
       timeouts.current.set(
         operationId,
-        setTimeout(() => settle(operationId, true), 5000),
+        setTimeout(() => {
+          lateOperations.current.add(operationId);
+          settle(operationId, true);
+        }, 5000),
       );
       setPending((current) => [...current, { operationId, step, minutes }]);
     },
@@ -93,8 +103,11 @@ export function useStepMinutes({
       if (message.type === "snapshot")
         setSupported(message.stepMinutes !== undefined);
       // 変更の通知は全員の状態として useRoomState にも渡す。
-      if (message.type === "room:step-minutes-changed")
+      if (message.type === "room:step-minutes-changed") {
         settle(message.operationId, false);
+        if (lateOperations.current.delete(message.operationId))
+          onRecoveredRef.current?.(t("minutesFailed"));
+      }
       if (
         message.type === "error" &&
         message.operationId &&

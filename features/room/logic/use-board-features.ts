@@ -20,6 +20,8 @@ type Options = {
   send: (message: ClientMessage) => boolean;
   // 失敗を、欄やボタンのそばの表示へ渡す。
   onFailure: (message: string) => void;
+  // 待ちを過ぎて失敗と伝えた変更が、後から通ったと届いたとき。伝えた失敗を取り下げる。
+  onRecovered?: (message: string) => void;
 };
 
 // フリーボードで使う機能のオン・オフ。開始待ち（作るときの設定）でもフリーボードの最中（その場のスイッチ）でも、
@@ -30,6 +32,7 @@ export function useBoardFeatures({
   blocked,
   send,
   onFailure,
+  onRecovered,
 }: Options): BoardFeatureControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -40,6 +43,7 @@ export function useBoardFeatures({
     blocked,
     send,
     onFailure,
+    onRecovered,
     toMessage: (next, operationId) => ({
       type: "room:board-features",
       features: next,
