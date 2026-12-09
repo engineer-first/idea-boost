@@ -575,12 +575,7 @@ export function useCanvasCamera({
 
       followFrameRef.current = window.requestAnimationFrame(animate);
     },
-    [
-      baseZoom,
-      cancelScheduledCamera,
-      viewportRef, // 追従は伝えられた倍率へ寄せるので、途中の倍率を追従へ伝え直さない。
-      abortSmoothCamera,
-    ],
+    [baseZoom, cancelScheduledCamera, viewportRef, abortSmoothCamera],
   );
 
   const getViewportPoint = useCallback(
