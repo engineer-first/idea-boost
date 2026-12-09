@@ -1,4 +1,8 @@
-import { type RoomPhase, RoomPhaseSchema } from "../../contracts/phase";
+import {
+  isPersonalWritingStep,
+  type RoomPhase,
+  RoomPhaseSchema,
+} from "../../contracts/phase";
 import {
   type ProgressHistoryEntry,
   type ProgressHistoryRecord,
@@ -27,7 +31,7 @@ export function isAdditionalWriting(
   sql: SqlStorage,
   phase: RoomPhase,
 ): boolean {
-  if (phase.kind !== "step" || phase.step !== 1) return false;
+  if (phase.kind !== "step" || !isPersonalWritingStep(phase)) return false;
   return (
     sql
       .exec(

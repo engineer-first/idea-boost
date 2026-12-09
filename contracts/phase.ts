@@ -175,6 +175,35 @@ export function isPersonalWritingStep(phase: RoomPhase): boolean {
   return isStepKind(phase, "write");
 }
 
+// 共有のステップ（発表順に共有する）。
+export function isSharingStep(phase: RoomPhase): boolean {
+  return isStepKind(phase, "share");
+}
+
+// 課題のフェーズの整理（グループ化）のステップ。AI の整理と、近さでのまとめ直しを使う。
+export function isGroupingStep(phase: RoomPhase): boolean {
+  return (
+    phase.kind === "step" && phase.phase === 1 && isStepKind(phase, "group")
+  );
+}
+
+// アイデアのフェーズの共有。付箋を2軸の上で分類しながら共有する。
+export function isIdeaSharingStep(phase: RoomPhase): boolean {
+  return (
+    phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "share")
+  );
+}
+
+// アイデアのフェーズの決定。成果を公開できる。
+export function isIdeaDecisionStep(phase: RoomPhase): boolean {
+  return phase.kind === "step" && phase.phase === 3 && isResultStep(phase);
+}
+
+// アイデアのフェーズの2軸（価値×実現のしやすさで評価する）。
+export function isIdeaMappingStep(phase: RoomPhase): boolean {
+  return phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "map");
+}
+
 export function isPhaseStep(
   phase: RoomPhase,
   expectedPhase: number,

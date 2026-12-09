@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RoomPhase } from "./phase";
+import { isSharingStep, type RoomPhase } from "./phase";
 
 export const SHARING_REACTION_KINDS = [
   "like",
@@ -17,5 +17,5 @@ export const SHARING_REACTION_MAX_PER_ACCOUNT = 3;
 
 /** 課題・問い・アイデアの共有画面で、その場の反応だけをルーム全員へ届ける。 */
 export function canSendSharingReaction(phase: RoomPhase): boolean {
-  return phase.kind === "step" && phase.step === 2;
+  return isSharingStep(phase);
 }

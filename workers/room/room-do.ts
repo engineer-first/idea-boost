@@ -89,6 +89,7 @@ import type {
 } from "../../contracts/completed-rooms";
 import {
   isLobby,
+  isSharingStep,
   isVotingStep,
   notePhaseOf,
   type RoomPhase,
@@ -2139,8 +2140,7 @@ export class RoomDO extends DurableObject {
     const phase = getPhase(this.sql);
     if (
       isRoomClosed(this.sql) ||
-      phase.kind !== "step" ||
-      phase.step !== 2 ||
+      !isSharingStep(phase) ||
       timer.status !== "ended" ||
       !timer.extensionUsed
     )
@@ -2581,11 +2581,7 @@ export class RoomDO extends DurableObject {
   private sendSnapshot(ws: WebSocket, userId: string): void {
     const phase = getPhase(this.sql);
     // 更新前から共有中のルームも、最初の接続で一度だけ順番を作る。
-    if (
-      phase.kind === "step" &&
-      phase.step === 2 &&
-      !getSharingState(this.sql)
-    ) {
+    if (isSharingStep(phase) && !getSharingState(this.sql)) {
       resetSharingForPhase(this.sql, phase);
     }
     const ideaMapState = buildIdeaMapServerState(

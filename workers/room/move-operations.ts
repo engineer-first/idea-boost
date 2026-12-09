@@ -5,7 +5,14 @@ import {
   type PersistentGroup,
   reorganizeGroups,
 } from "../../contracts/grouping";
-import { isPhaseStep, notePhaseOf } from "../../contracts/phase";
+import {
+  isGroupingStep,
+  isIdeaDecisionStep,
+  isIdeaMappingStep,
+  isIdeaSharingStep,
+  isResultStep,
+  notePhaseOf,
+} from "../../contracts/phase";
 import type {
   ClientMessage,
   MoveReceipt,
@@ -506,9 +513,9 @@ function position(row: NoteRow): MoveReceipt["before"][number] {
 
 function usesIdeaMapCoordinates(phase: ReturnType<typeof getPhase>): boolean {
   return (
-    isPhaseStep(phase, 3, 2) ||
-    isPhaseStep(phase, 3, 3) ||
-    isPhaseStep(phase, 3, 5)
+    isIdeaSharingStep(phase) ||
+    isIdeaMappingStep(phase) ||
+    isIdeaDecisionStep(phase)
   );
 }
 
@@ -1168,7 +1175,7 @@ export const moveHandlers: MessageHandlers<
               nextStackOrder(ctx.sql),
               now,
             );
-          if (isPhaseStep(getPhase(ctx.sql), 1, 3))
+          if (isGroupingStep(getPhase(ctx.sql)))
             saveGroups(
               ctx.storage,
               reorganizeGroups(listSharedNotes(ctx.sql), groupsBefore),

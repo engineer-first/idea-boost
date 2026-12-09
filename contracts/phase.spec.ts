@@ -5,6 +5,9 @@ import {
   isAtOrAfterGroupingStep,
   isCursorSharingAllowed,
   isFreeBoard,
+  isGroupingStep,
+  isIdeaMappingStep,
+  isIdeaSharingStep,
   isIdeaSupportAvailableStep,
   isLobby,
   isPersonalWritingStep,
@@ -13,6 +16,7 @@ import {
   isPublishAllowedStep,
   isRestartWritingAllowedStep,
   isResultStep,
+  isSharingStep,
   isVotingStep,
   notePhaseOf,
   PHASE_STEP_COUNTS,
@@ -283,5 +287,31 @@ describe("ステップの判定は、位置でなくステップの種類で決�
         stepKind: "dance",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("共有・整理・2軸のステップも種類で判定する（ADR 0045）", () => {
+  const at = (phase: 1 | 2 | 3, step: number, stepKind?: StepKind): RoomPhase =>
+    ({ kind: "step", phase, step, stepKind }) as RoomPhase;
+
+  it("並べ替えた位置でも、その種類のステップとして判定する", () => {
+    expect(isSharingStep(at(2, 1, "share"))).toBe(true);
+    expect(isSharingStep(at(2, 2, "write"))).toBe(false);
+    expect(isGroupingStep(at(1, 2, "group"))).toBe(true);
+    expect(isGroupingStep(at(1, 3, "vote"))).toBe(false);
+    expect(isGroupingStep(at(2, 2, "group"))).toBe(false);
+    expect(isIdeaSharingStep(at(3, 1, "share"))).toBe(true);
+    expect(isIdeaSharingStep(at(1, 2, "share"))).toBe(false);
+    expect(isIdeaMappingStep(at(3, 4, "map"))).toBe(true);
+    expect(isIdeaMappingStep(at(3, 3, "vote"))).toBe(false);
+  });
+
+  it("種類を添えないときは、今の固定の並びで判定する（今と同じ）", () => {
+    expect(isSharingStep(at(1, 2))).toBe(true);
+    expect(isSharingStep(at(3, 3))).toBe(false);
+    expect(isGroupingStep(at(1, 3))).toBe(true);
+    expect(isIdeaSharingStep(at(3, 2))).toBe(true);
+    expect(isIdeaMappingStep(at(3, 3))).toBe(true);
+    expect(isSharingStep({ kind: "free" })).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ export const RoomSetupSchema = z.strictObject({
   ideaMapSettings: IdeaMapSettingsSchema,
   boardFeatures: BoardFeaturesSchema,
   noteStyle: NoteStyleSchema,
-  // 組み立てた並び（ADR 0044）。持たない設定は、外したステップと始めるフェーズから今と同じ並びとして読む。
+  // 組み立てた並び（ADR 0045）。持たない設定は、外したステップと始めるフェーズから今と同じ並びとして読む。
   steps: FlowStepsSchema.optional(),
 });
 export type RoomSetup = z.infer<typeof RoomSetupSchema>;

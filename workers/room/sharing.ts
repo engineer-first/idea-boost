@@ -1,3 +1,4 @@
+import { isSharingStep } from "../../contracts/phase";
 import type { SharingState } from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import {
@@ -33,11 +34,7 @@ function controllableState(
 ): SharingState | null {
   const phase = getPhase(ctx.sql);
   const state = getSharingState(ctx.sql);
-  if (
-    !isMember(ctx.sql, ctx.userId) ||
-    phase.kind !== "step" ||
-    phase.step !== 2
-  ) {
+  if (!isMember(ctx.sql, ctx.userId) || !isSharingStep(phase)) {
     ctx.reply({
       type: "error",
       code: "forbidden",
@@ -93,8 +90,7 @@ export function passDepartedPresenter(
   const state = getSharingState(sql);
   const phase = getPhase(sql);
   if (
-    phase.kind !== "step" ||
-    phase.step !== 2 ||
+    !isSharingStep(phase) ||
     state?.status !== "active" ||
     state.currentIndex === null ||
     state.order[state.currentIndex]?.userId !== userId

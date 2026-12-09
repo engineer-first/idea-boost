@@ -1,4 +1,4 @@
-import type { RoomPhase } from "../../contracts/phase";
+import { isSharingStep, type RoomPhase } from "../../contracts/phase";
 import {
   type ProtocolMember,
   type SharingState,
@@ -45,7 +45,7 @@ export function resetSharingForPhase(
   startFirstTurn: boolean = false,
 ): void {
   const previous = getSharingState(sql);
-  const sharing = phase.kind === "step" && phase.step === 2;
+  const sharing = isSharingStep(phase);
   if (!sharing && !previous) return;
   let order = previous?.order ?? [];
   if (sharing && order.length === 0) {

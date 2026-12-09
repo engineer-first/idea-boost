@@ -1,4 +1,4 @@
-import type { RoomPhase } from "./phase";
+import { isSharingStep, type RoomPhase } from "./phase";
 import type { SharingState } from "./room-protocol";
 
 // RoomDOの共有状態を基準に、UIとサーバーで同じ公開許可を使う。
@@ -8,8 +8,7 @@ export function canPublishNoteInTurn(
   userId: string,
 ): boolean {
   return (
-    phase.kind === "step" &&
-    phase.step === 2 &&
+    isSharingStep(phase) &&
     sharing?.status === "active" &&
     sharing.startsAt === null &&
     sharing.currentIndex !== null &&
@@ -24,9 +23,5 @@ export function canReturnNoteToPrivateInTurn(
   sharing: SharingState | null | undefined,
   userId: string,
 ): boolean {
-  return (
-    phase.kind !== "step" ||
-    phase.step !== 2 ||
-    canPublishNoteInTurn(phase, sharing, userId)
-  );
+  return !isSharingStep(phase) || canPublishNoteInTurn(phase, sharing, userId);
 }

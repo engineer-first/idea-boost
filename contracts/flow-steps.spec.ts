@@ -16,7 +16,7 @@ const item = (
   kind: FlowStepItem["kind"],
 ): FlowStepItem => ({ id, phase, kind });
 
-describe("ルームごとのステップの並び（ADR 0044）", () => {
+describe("ルームごとのステップの並び（ADR 0045）", () => {
   it("既定の並びは、今の固定の並びと同じ順・同じ鍵を識別子に持つ", () => {
     const steps = defaultFlowSteps([], 1);
     expect(steps.map((step) => step.id)).toEqual(
