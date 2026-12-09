@@ -35,7 +35,7 @@ const HEADING = /^( *)(#{1,6})[ \t]/;
 const TODO = /^( *)[-*+] \[([ xX])\][ \t]/;
 const BULLET = /^( *)[-*+][ \t]/;
 const ORDERED = /^( *)\d{1,9}[.)][ \t]/;
-const QUOTE = /^( *)>(?:[ \t]|$)/;
+const QUOTE = /^( *)>[ \t]/;
 const ESCAPED_MARK = /^( *)\\[-*+#>]/;
 const ESCAPED_ORDERED = /^( *\d{1,9})\\[.)]/;
 

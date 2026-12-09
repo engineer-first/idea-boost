@@ -63,7 +63,10 @@ export const prdSlashField = StateField.define<PrdSlashState | null>({
         const char = inserted.toString();
         if ((char !== "/" && char !== "／") || toB !== selection.head) return;
         const before = fromB > 0 ? tr.newDoc.sliceString(fromB - 1, fromB) : "";
-        if (!SLASH_BLOCKED_BEFORE.test(before)) from = fromB;
+        if (SLASH_BLOCKED_BEFORE.test(before)) return;
+        const line = tr.newDoc.lineAt(fromB);
+        const lines = parsePrdLines(tr.newDoc.toString().split("\n"));
+        if (!isCode(lines[line.number - 1])) from = fromB;
       });
     }
     if (from === null || !selection.empty) return null;
@@ -100,11 +103,22 @@ const linesField = StateField.define<PrdLine[]>({
  * 記号を打って見た目が変わった直後。Ctrl/Cmd+Z で、記号の前に \ を入れて文のまま残す。
  * 文を直した変換（[] → - [ ] など）は、Yjs の取り消しの 1 手として戻す。
  */
-const conversionField = StateField.define<{ escape: number } | null>({
+type Conversion = {
+  /** \ を入れる位置。 */
+  escape: number;
+  /** その位置から続くはずの記号。ほかの人に消されていたら \ を入れない。 */
+  marker: string;
+};
+
+const conversionField = StateField.define<Conversion | null>({
   create: () => null,
   update(value, tr) {
+    if (tr.effects.some((effect) => effect.is(setFocused) && !effect.value))
+      return null;
     if (isRemote(tr))
-      return value ? { escape: tr.changes.mapPos(value.escape, 1) } : null;
+      return value
+        ? { ...value, escape: tr.changes.mapPos(value.escape, 1) }
+        : null;
     if (!tr.docChanged && !tr.selection) return value;
     if (!tr.docChanged || !tr.isUserEvent("input.type")) return null;
     const selection = tr.newSelection.main;
@@ -114,9 +128,13 @@ const conversionField = StateField.define<{ escape: number } | null>({
     if (isCode(lines[line.number - 1])) return null;
     const before = line.text.slice(0, selection.head - line.from);
     const typed = matchPrdTypedMarkup(before, { lineEnd: line.length });
-    if (typed?.type === "mark") return { escape: line.from + typed.escape };
+    if (typed?.type === "mark")
+      return {
+        escape: line.from + typed.escape,
+        marker: before.slice(typed.escape),
+      };
     const bold = matchPrdBoldClose(before);
-    return bold === null ? null : { escape: line.from + bold };
+    return bold === null ? null : { escape: line.from + bold, marker: "**" };
   },
 });
 
@@ -356,11 +374,11 @@ function decorationsField(texts: Texts) {
 }
 
 /**
- * 隠した記号の中にカーソルが入らないよう、本文の始まりへ寄せる。
- * 本文の始まりから左へ動いたときは、前の行の終わりへ抜ける。
+ * 隠した記号の中にカーソルが入らないよう、本文の始まりへ寄せる（Home・クリック・ほかの人が記号を入れたときも）。
+ * 本文の始まりから ← で前の行へ抜けるのは、キーの割り当て（moveLeftOverMarker）で扱う。
  */
 const keepCursorOutOfMarkers = EditorState.transactionFilter.of((tr) => {
-  if (!tr.selection || isRemote(tr)) return tr;
+  if (!tr.selection && !(isRemote(tr) && tr.docChanged)) return tr;
   const selection = tr.newSelection.main;
   if (!selection.empty) return tr;
   const doc = tr.newDoc;
@@ -372,10 +390,10 @@ const keepCursorOutOfMarkers = EditorState.transactionFilter.of((tr) => {
   if (markerTo === null) return tr;
   const contentStart = line.from + markerTo;
   if (selection.head >= contentStart) return tr;
-  const movingLeft =
-    !tr.docChanged && tr.startState.selection.main.head === contentStart;
-  const target = movingLeft && line.from > 0 ? line.from - 1 : contentStart;
-  return [tr, { selection: EditorSelection.cursor(target), sequential: true }];
+  return [
+    tr,
+    { selection: EditorSelection.cursor(contentStart), sequential: true },
+  ];
 });
 
 export type PrdSlashKey = "ArrowUp" | "ArrowDown" | "Enter" | "Tab" | "Escape";
@@ -406,11 +424,16 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
   const undoConversion = (view: EditorView) => {
     const conversion = view.state.field(conversionField);
     if (!conversion) return false;
-    undoManager.stopCapturing();
+    const { escape: at, marker } = conversion;
+    if (view.state.doc.sliceString(at, at + marker.length) !== marker)
+      return false;
+    // \ は記号を打った手と同じ取り消しの 1 手にまとめる。次の Ctrl+Z で記号ごと消える。
+    undoManager.lastChange = Date.now();
     view.dispatch({
-      changes: { from: conversion.escape, insert: "\\" },
+      changes: { from: at, insert: "\\" },
       userEvent: "input.escape",
     });
+    undoManager.stopCapturing();
     return true;
   };
 
@@ -435,6 +458,25 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
       changes: { from: selection.head, insert: next.insert },
       selection: { anchor: selection.head + next.insert.length },
       userEvent: "input",
+      scrollIntoView: true,
+    });
+    return true;
+  };
+
+  // 隠した記号の行で、本文の始まりから ← を押すと前の行の終わりへ抜ける。
+  const moveLeftOverMarker = (view: EditorView) => {
+    const selection = view.state.selection.main;
+    if (!selection.empty) return false;
+    const line = view.state.doc.lineAt(selection.head);
+    const markerTo = hiddenMarker(
+      view.state.field(linesField)[line.number - 1],
+    );
+    if (markerTo === null || selection.head !== line.from + markerTo)
+      return false;
+    if (line.from === 0) return true;
+    view.dispatch({
+      selection: { anchor: line.from - 1 },
+      userEvent: "select",
       scrollIntoView: true,
     });
     return true;
@@ -490,6 +532,8 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
       selection: { anchor: line.from + typed.cursor },
       userEvent: "input.markdown",
     });
+    // 変換の後に打つ文字も、変換とは別の 1 手にする。
+    undoManager.stopCapturing();
   });
 
   return [
@@ -513,6 +557,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
         { key: "Mod-z", run: undoConversion },
         { key: "Enter", run: continueList },
         { key: "Backspace", run: removeMarker },
+        { key: "ArrowLeft", run: moveLeftOverMarker },
       ]),
     ),
   ];

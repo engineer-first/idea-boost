@@ -120,6 +120,11 @@ export function PrdSlashMenu({
                   tabIndex={-1}
                   aria-selected={selected}
                   aria-label={item.label}
+                  aria-describedby={
+                    item.preview
+                      ? `${prdSlashOptionId(id, item.id)}-preview`
+                      : undefined
+                  }
                   // 押してもフォーカスを入力欄に残す。
                   onMouseDown={(event) => {
                     event.preventDefault();
@@ -137,7 +142,7 @@ export function PrdSlashMenu({
                     <span className="block text-sm">{item.label}</span>
                     {item.preview ? (
                       <span
-                        aria-hidden="true"
+                        id={`${prdSlashOptionId(id, item.id)}-preview`}
                         className="block truncate text-xs text-muted-foreground"
                       >
                         {item.preview}

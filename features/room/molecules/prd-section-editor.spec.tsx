@@ -65,6 +65,15 @@ function press(view: EditorView, key: string, init: KeyboardEventInit = {}) {
   });
 }
 
+function remoteEdit(text: Y.Text, edit: (remote: Y.Text) => void) {
+  act(() => {
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(text.doc as Y.Doc));
+    edit(remote.getText("prd:problem"));
+    Y.applyUpdate(text.doc as Y.Doc, Y.encodeStateAsUpdate(remote));
+  });
+}
+
 describe("打ちながら変わる Markdown", () => {
   it("「- 」と打つと点の付いた箇条書きになり、すぐ Ctrl+Z で打った記号に戻る（\\- として残す）", () => {
     const { text, view } = setup();
@@ -137,6 +146,74 @@ describe("打ちながら変わる Markdown", () => {
       "目的",
     );
     expect(view.contentDOM.textContent).toBe("目的声");
+  });
+});
+
+describe("取り消しとほかの人の打鍵が重なるとき", () => {
+  it("記号のまま残した直後に続けて打った文字は、次の Ctrl+Z で文字だけ消える", () => {
+    const { text, view } = setup();
+    type(view, "- ");
+    press(view, "z", { ctrlKey: true });
+    type(view, "ab");
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).toBe("\\- ");
+  });
+
+  it("「[] 」の直後に続けて打った文字は、Ctrl+Z で文字だけ消え ToDo は残る", () => {
+    const { text, view } = setup();
+    type(view, "[] a");
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).toBe("- [ ] ");
+  });
+
+  it("記号のまま残した後にもう一度 Ctrl+Z を押すと、打った記号ごと消える", () => {
+    const { text, view } = setup();
+    type(view, "- ");
+    press(view, "z", { ctrlKey: true });
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).toBe("");
+  });
+
+  it("自分の記号をほかの人が消した後の Ctrl+Z は、相手の文に \\ を入れない", () => {
+    const { text, view } = setup("abc\n");
+    moveTo(view, 4);
+    type(view, "- ");
+    remoteEdit(text, (remote) => {
+      remote.delete(0, 6);
+      remote.insert(0, "AIの文");
+    });
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).not.toContain("\\");
+  });
+
+  it("ほかの人が自分のカーソルの前に記号を入れても、打った文字は記号の後ろに入る", () => {
+    const { text, view } = setup("foo");
+    moveTo(view, 0);
+    remoteEdit(text, (remote) => remote.insert(0, "- "));
+    type(view, "x");
+    expect(text.toString()).toBe("- xfoo");
+  });
+});
+
+describe("隠した記号とカーソル", () => {
+  it("本文の始まりから行頭へ動かしても（Home）、前の行へ飛ばず本文の始まりに留まる", () => {
+    const { view } = setup("a\n- b");
+    moveTo(view, 4);
+    moveTo(view, 2);
+    expect(view.state.selection.main.head).toBe(4);
+  });
+
+  it("本文の始まりで ← を押すと、前の行の終わりへ抜ける", () => {
+    const { view } = setup("a\n- b");
+    moveTo(view, 4);
+    press(view, "ArrowLeft");
+    expect(view.state.selection.main.head).toBe(1);
+  });
+
+  it("「>」1 文字だけでは引用にせず、打った記号を見せる", () => {
+    const { view } = setup();
+    type(view, ">");
+    expect(view.contentDOM.textContent).toBe(">");
   });
 });
 
@@ -214,6 +291,28 @@ describe("「/」の呼び出し", () => {
     expect(
       within(list).getByRole("option", { name: "選んだアイデアを入れる" }),
     ).toBeVisible();
+  });
+
+  it("コードブロックの中の「/」では開かない", () => {
+    const { view } = setup("```\nls \n```", source);
+    moveTo(view, 7);
+    type(view, "/");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("開いている間、入力欄から一覧と選んでいる項目をたどれる（textbox に aria-expanded は付けない）", () => {
+    const { view } = setup("", source);
+    type(view, "/");
+    const list = screen.getByRole("listbox", { name: "入れるもの" });
+    expect(view.contentDOM).toHaveAttribute("aria-controls", list.id);
+    expect(view.contentDOM.getAttribute("aria-activedescendant")).toBe(
+      within(list).getByRole("option", { name: "見出し1" }).id,
+    );
+    expect(view.contentDOM).not.toHaveAttribute("aria-expanded");
+    const issue = within(list).getByRole("option", {
+      name: "決めた課題を入れる",
+    });
+    expect(issue).toHaveAccessibleDescription("空きコマに一人で過ごす");
   });
 
   it("URL の途中の「/」では開かない", () => {

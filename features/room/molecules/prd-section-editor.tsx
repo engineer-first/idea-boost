@@ -206,6 +206,8 @@ export function PrdSectionEditor({
   const t = useTranslations("app.outcomePrd.editor");
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  // 作り直した入力欄にも読み上げの結びつけを付け直すため、今の入力欄を状態でも持つ。
+  const [view, setView] = useState<EditorView | null>(null);
   const focusOnMount = useRef(autoFocus);
   const menuId = useId();
   const [menu, setMenu] = useState<PrdSlashState | null>(null);
@@ -354,12 +356,14 @@ export function PrdSectionEditor({
       }),
     });
     viewRef.current = view;
+    setView(view);
     if (focusOnMount.current) {
       focusOnMount.current = false;
       view.focus();
     }
     return () => {
       viewRef.current = null;
+      setView(null);
       setMenu(null);
       view.destroy();
       undoManager.destroy();
@@ -394,11 +398,11 @@ export function PrdSectionEditor({
 
   // 入力欄に、開いている一覧と選んでいる項目を読み上げ用に結びつける。
   const activeItem = open ? items[Math.min(active, items.length - 1)] : null;
+  // textbox には aria-expanded を付けられないので、aria-controls と aria-activedescendant でたどる。
   useEffect(() => {
-    const content = viewRef.current?.contentDOM;
+    const content = view?.contentDOM;
     if (!content) return;
     content.setAttribute("aria-autocomplete", "list");
-    content.setAttribute("aria-expanded", String(open));
     if (open) content.setAttribute("aria-controls", menuId);
     else content.removeAttribute("aria-controls");
     if (activeItem)
@@ -407,7 +411,7 @@ export function PrdSectionEditor({
         prdSlashOptionId(menuId, activeItem.id),
       );
     else content.removeAttribute("aria-activedescendant");
-  }, [open, activeItem, menuId]);
+  }, [view, open, activeItem, menuId]);
 
   return (
     <div className="relative">
