@@ -28,6 +28,7 @@ import {
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
+import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
@@ -134,6 +135,7 @@ import {
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
+import { ContinuationCards } from "../molecules/continuation-cards";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
 import { FreeBoardHeldNote } from "../molecules/free-board-held-note";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
@@ -340,6 +342,8 @@ export type RoomBoardCanvasProps = {
   noteCreationReceipt?: { operationId: string; noteId: string };
   // フリーボードで、自分の付箋にだけ削除ボタンを出すのに使う。
   currentUserId?: string;
+  // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
+  continuation?: RoomContinuation | null;
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
@@ -492,6 +496,7 @@ export function RoomBoardCanvas({
   noteCreationPending = false,
   noteCreationReceipt,
   currentUserId,
+  continuation = null,
   strokes = NO_STROKES,
   onAddStroke,
   onDeleteStroke,
@@ -2305,6 +2310,12 @@ export function RoomBoardCanvas({
                 );
               })}
 
+              {phase.kind === "free" && continuation ? (
+                <ContinuationCards
+                  continuation={continuation}
+                  noteStyle={noteStyle}
+                />
+              ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines notes={branchNotes} branches={branches} />
               ) : null}

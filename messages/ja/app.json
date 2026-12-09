@@ -1078,6 +1078,18 @@
     "title": "AI と PRD を作る",
     "lead": "カードをつないで、AI と PRD の中身を詰めます。"
   },
+  "canvasContinuation": {
+    "entryTitle": "キャンバスで続ける",
+    "entryLead": "決めた課題・問い・アイデアを置いたキャンバスで、この成果の続きをみんなで考えます。",
+    "entryAction": "続きのキャンバスを開く",
+    "entryPending": "キャンバスを用意しています…",
+    "entryFailed": "キャンバスを開けませんでした。もう一度お試しください。",
+    "backToOutcome": "成果の画面へ",
+    "cards": "成果から引き継いだ決定",
+    "phase1": "課題",
+    "phase2": "問い",
+    "phase3": "アイデア"
+  },
   "outcomeGraph": {
     "title": "AI と PRD",
     "back": "成果へ",

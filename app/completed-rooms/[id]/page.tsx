@@ -13,6 +13,7 @@ import {
   CompletedRoomsUnavailableView,
   getCompletedRoomsTitle,
 } from "@/features/completed-rooms";
+import { ContinueOnCanvas } from "@/features/room-lifecycle";
 import { getDeploymentSettings } from "@/lib/deployment-settings";
 import { getCurrentUser } from "@/lib/session/current-user";
 
@@ -42,6 +43,9 @@ export default async function CompletedRoomPage({
       key={`${user.sub}:${id}`}
       roomId={id}
       aiFeatures={getDeploymentSettings().aiFeatures}
+      continueEntry={
+        <ContinueOnCanvas originRoomId={id} currentUserId={user.sub} />
+      }
       accountLink={
         <AccountLinkSection
           layout="inline"

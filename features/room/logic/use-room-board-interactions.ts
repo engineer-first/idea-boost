@@ -29,7 +29,7 @@ import {
 } from "./idea-value-feasibility-map";
 import type { LiveCamera } from "./live-camera";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
-import { useCanvasCamera } from "./use-canvas-camera";
+import { type CanvasFitArea, useCanvasCamera } from "./use-canvas-camera";
 import type { CanvasTool } from "./use-canvas-selection";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
@@ -38,6 +38,8 @@ import { useReleaseWait } from "./use-release-wait";
 export type UseRoomBoardInteractionsArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;
   notes: Note[];
+  // 付箋のほかに、最初の表示と全体表示で入れる物（成果から続けたルームの札など）。
+  extraFitAreas?: readonly CanvasFitArea[];
   selectedNoteIds?: readonly string[];
   movePending?: boolean;
   moveBlocked?: boolean;
@@ -171,6 +173,7 @@ function readPixels(element: HTMLElement, name: string): number {
 export function useRoomBoardInteractions({
   getFitInsets,
   notes,
+  extraFitAreas,
   selectedNoteIds,
   movePending = false,
   moveBlocked = movePending,
@@ -262,6 +265,7 @@ export function useRoomBoardInteractions({
       !(phase.kind === "step" && phase.step === 1 && phase.phase <= 3),
     getFitInsets,
     notes,
+    extraFitAreas,
     selectedNoteIds,
     // 2軸マップの枠に合わせる。フリーボードで始めた部屋は付箋に合わせる。
     fitViewport:

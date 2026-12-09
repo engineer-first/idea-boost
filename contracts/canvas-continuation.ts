@@ -1,0 +1,40 @@
+import { z } from "zod";
+
+// 成果の画面の「キャンバスで続ける」で作る、続きのルーム（ADR 0044）。
+// 元の成果で決めた課題・問い・アイデアを、決定の印の付いた札として板に置く。
+// 札は直せず消せない（今の決定の付箋と同じ）。名前は入れない。
+
+export const ContinuationCardPhaseSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+export type ContinuationCardPhase = z.infer<typeof ContinuationCardPhaseSchema>;
+
+export const ContinuationCardSchema = z.object({
+  phase: ContinuationCardPhaseSchema,
+  content: z.string(),
+  x: z.number(),
+  y: z.number(),
+});
+export type ContinuationCard = z.infer<typeof ContinuationCardSchema>;
+
+// 続きのルームの snapshot に付く。欠落は続きのルームではない（旧サーバーを含む）。
+export const RoomContinuationSchema = z.object({
+  originRoomId: z.guid(),
+  cards: z.array(ContinuationCardSchema).max(3),
+});
+export type RoomContinuation = z.infer<typeof RoomContinuationSchema>;
+
+// POST /api/completed-rooms/:id/continue の本文。参加の流れと同じ結果（ParticipationResult）を返す。
+export const ContinueOnCanvasRequestSchema = z.strictObject({
+  expectedPrincipal: z.guid(),
+});
+export type ContinueOnCanvasRequest = z.infer<
+  typeof ContinueOnCanvasRequestSchema
+>;
+
+// ほかの人が続きのルームを作っている最中。少し待ってからもう一度押せば同じルームへ入る。
+export const CONTINUATION_PREPARING_REASON = "continuation_preparing";
+// 続きのルームの名前。元のルーム名に付け、ルーム名の上限に収める。
+export const CONTINUATION_NAME_SUFFIX = "の続き";

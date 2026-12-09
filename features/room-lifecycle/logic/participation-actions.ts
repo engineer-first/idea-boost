@@ -1,5 +1,7 @@
 "use server";
 
+import { ContinueOnCanvasRequestSchema } from "@/contracts/canvas-continuation";
+import { isUuid } from "@/contracts/ids";
 import {
   ParticipationCommitSchema,
   type ParticipationResult,
@@ -92,4 +94,30 @@ export async function queryParticipation(
     `/api/room-participation/${operationId}?expectedPrincipal=${encodeURIComponent(expectedPrincipal)}`,
     expectedPrincipal,
   );
+}
+
+/**
+ * 成果の画面の「キャンバスで続ける」（ADR 0044）。元の成果を見返せる人だけが、
+ * 続きのルームを作る・入る。結果は参加の流れと同じ形で返す。
+ */
+export async function continueOnCanvas(
+  originRoomId: string,
+  expectedPrincipal: string,
+): Promise<ParticipationActionResult> {
+  const failed: ParticipationActionResult = {
+    kind: "rejected",
+    reason: "unavailable",
+    error: "キャンバスを開けませんでした。もう一度お試しください。",
+  };
+  if (!isUuid(originRoomId)) return failed;
+  try {
+    return await requestParticipation(
+      `/api/completed-rooms/${originRoomId}/continue`,
+      expectedPrincipal,
+      ContinueOnCanvasRequestSchema.parse({ expectedPrincipal }),
+    );
+  } catch {
+    // 見返せない成果（404）・通信の失敗は、参加の結果の形にならないので同じ案内にする。
+    return failed;
+  }
 }

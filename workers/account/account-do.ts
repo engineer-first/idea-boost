@@ -250,7 +250,9 @@ export class AccountDO extends DurableObject<Env> {
       isInviteCodeExpired(
         room.createdAt,
         readAccessControls(this.env).inviteCodeMaxAgeMs,
-      )
+      ) &&
+      // 成果から続けたルームは招待を出さず、元の成果の見返し期限で閉じる（ADR 0044）。
+      !(await this.stub(room.roomId).isContinuation())
     )
       throw new ParticipationDestinationUnavailable(
         "invite_expired",

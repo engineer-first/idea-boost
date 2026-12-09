@@ -13,6 +13,7 @@ import {
 } from "@/contracts/board-features";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
+import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -41,6 +42,7 @@ import {
   applyBoardModeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
+  applyContinuationServerMessage,
   applyDecisionServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
@@ -94,6 +96,8 @@ export type UseRoomStateResult = {
   startPhase: StartPhase;
   strokes: BoardStroke[];
   branches: BoardBranch[];
+  // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
+  continuation: RoomContinuation | null;
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
@@ -140,6 +144,9 @@ export function useRoomState(options: {
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
   const [branches, setBranches] = useState<BoardBranch[]>([]);
+  const [continuation, setContinuation] = useState<RoomContinuation | null>(
+    null,
+  );
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
@@ -239,6 +246,9 @@ export function useRoomState(options: {
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
       setBranches((current) => applyBoardBranchServerMessage(current, message));
+      setContinuation((current) =>
+        applyContinuationServerMessage(current, message),
+      );
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
@@ -287,6 +297,7 @@ export function useRoomState(options: {
     startPhase,
     strokes,
     branches,
+    continuation,
     boardFeatures,
     noteStyle,
     advanceNotice,

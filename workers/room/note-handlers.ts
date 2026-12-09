@@ -1,5 +1,6 @@
 // note:* メッセージのハンドラ。各ハンドラは
 // 「認可（author / 可視性）→ 保存 → 配信 → 必要なら自動再編成」の順で閉じる。
+
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
@@ -25,6 +26,7 @@ import {
 } from "../../contracts/sharing";
 import { listBoardStrokeBounds } from "./board-strokes";
 import type { SocketAttachment } from "./broadcast";
+import { continuationFootprints } from "./canvas-continuation";
 import { getDecision } from "./decisions";
 import {
   hasReachedNoteDragStartRateLimit,
@@ -127,20 +129,24 @@ export function listFreeBoardFootprints(
   sql: SqlStorage,
   phase: number,
 ): { x: number; y: number; height: number }[] {
-  return sql
-    .exec<{ x: number; y: number; content: string; font_size: number }>(
-      `SELECT n.x, n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
+  return (
+    sql
+      .exec<{ x: number; y: number; content: string; font_size: number }>(
+        `SELECT n.x, n.y, n.content, COALESCE(a.font_size, ?2) AS font_size
          FROM notes n LEFT JOIN note_appearances a ON a.note_id = n.id
         WHERE n.phase = ?1 AND n.visibility = 'shared'`,
-      phase,
-      NOTE_DEFAULT_FONT_SIZE,
-    )
-    .toArray()
-    .map((row) => ({
-      x: Number(row.x),
-      y: Number(row.y),
-      height: getNoteHeight(String(row.content), Number(row.font_size)),
-    }));
+        phase,
+        NOTE_DEFAULT_FONT_SIZE,
+      )
+      .toArray()
+      .map((row) => ({
+        x: Number(row.x),
+        y: Number(row.y),
+        height: getNoteHeight(String(row.content), Number(row.font_size)),
+      }))
+      // 成果から続けたルームでは、引き継いだ札の上にも重ねない。
+      .concat(continuationFootprints(sql))
+  );
 }
 
 async function contentDigest(content: string): Promise<string> {

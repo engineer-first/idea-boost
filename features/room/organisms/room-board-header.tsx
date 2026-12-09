@@ -126,6 +126,8 @@ export type RoomBoardHeaderProps = {
   loginReturnHref?: string;
   inviteCode: string;
   inviteUrl: string;
+  // 成果から続けたルームは元の成果を見返せる人だけが入れるので、招待を出さない（ADR 0044）。
+  inviteAvailable?: boolean;
   phase: RoomPhase;
   phaseRevision?: number;
   rollbackTarget?: RoomPhase | null;
@@ -204,6 +206,7 @@ export function RoomBoardHeader({
   loginReturnHref,
   inviteCode,
   inviteUrl,
+  inviteAvailable = true,
   phase,
   phaseRevision = 0,
   rollbackTarget = null,
@@ -1344,7 +1347,7 @@ export function RoomBoardHeader({
                     <TimerSoundControl {...timerSoundControls} />
                   </div>
                   {/* 成果公開後のルームには参加できないため招待を出さない。 */}
-                  {!outcomePublished ? (
+                  {!outcomePublished && inviteAvailable ? (
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button

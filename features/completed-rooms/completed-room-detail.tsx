@@ -42,10 +42,13 @@ const RETRYABLE_ERRORS: ReadonlySet<LoadError | null> = new Set([
 export function CompletedRoomDetail({
   roomId,
   accountLink,
+  continueEntry,
   aiFeatures = true,
 }: {
   roomId: string;
   accountLink?: ReactNode;
+  // 「キャンバスで続ける」の入口（app/ が room-lifecycle の部品を差し込む、ADR 0044）。
+  continueEntry?: ReactNode;
   // AI_FEATURES=disabled の環境では AI を出さず、「次に試すこと」の案内にする。
   aiFeatures?: boolean;
 }) {
@@ -193,9 +196,12 @@ export function CompletedRoomDetail({
       }
       canvas={
         room ? (
-          <OutcomeCanvasEntry
-            href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
-          />
+          <>
+            {continueEntry}
+            <OutcomeCanvasEntry
+              href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
+            />
+          </>
         ) : undefined
       }
       reflection={

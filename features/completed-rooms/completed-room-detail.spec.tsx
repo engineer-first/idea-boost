@@ -419,3 +419,31 @@ it("まとめマップの枝を開くと、決める場面の記録を 1 度だ�
     `/api/completed-rooms/${room.roomId}/scenes/question-decision`,
   ]);
 });
+
+it("「キャンバスで続ける」の入口は、成果を読めた後に、カードを組み立てる段の前へ出す", async () => {
+  const room = completedRoomFixture();
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(
+      vi
+        .fn()
+        .mockImplementation(async (input: RequestInfo | URL) =>
+          String(input).includes("/reflection")
+            ? Response.json({}, { status: 404 })
+            : Response.json(room),
+        ),
+    ),
+  );
+  render(
+    <CompletedRoomDetail
+      roomId={room.roomId}
+      continueEntry={<section aria-label="続ける入口" />}
+    />,
+  );
+  expect(screen.queryByRole("region", { name: "続ける入口" })).toBeNull();
+  const entry = await screen.findByRole("region", { name: "続ける入口" });
+  const canvas = screen.getByRole("heading", { name: "AI と PRD を作る" });
+  expect(
+    entry.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

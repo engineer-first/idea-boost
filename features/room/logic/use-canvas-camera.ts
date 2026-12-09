@@ -61,6 +61,8 @@ type ScheduledFrame =
 type UseCanvasCameraArgs = {
   viewportRef: RefObject<HTMLDivElement | null>;
   notes: Note[];
+  // 付箋のほかに、最初の表示と全体表示で入れる物（成果から続けたルームの札など）。
+  extraFitAreas?: readonly CanvasFitArea[];
   // ユーザーがキャンバスを手動で移動し始めたときに通知する。
   onManualPanStart?: () => void;
   // ユーザー自身によるズーム変更後の倍率を通知する。
@@ -130,14 +132,24 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
-function notesBounds(notes: Note[]) {
-  if (notes.length === 0) return null;
-  const minX = Math.min(...notes.map((note) => note.x));
-  const minY = Math.min(...notes.map((note) => note.y));
-  const maxX = Math.max(...notes.map((note) => note.x + NOTE_WIDTH));
-  const maxY = Math.max(
-    ...notes.map((note) => note.y + getNoteHeight(note.content, note.fontSize)),
-  );
+// 付箋のほかに、全体表示で見せたい板の上の物（成果から続けたルームの札など）。
+export type CanvasFitArea = { x: number; y: number; height: number };
+const NO_FIT_AREAS: readonly CanvasFitArea[] = [];
+
+function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
+  const areas = [
+    ...notes.map((note) => ({
+      x: note.x,
+      y: note.y,
+      height: getNoteHeight(note.content, note.fontSize),
+    })),
+    ...extra,
+  ];
+  if (areas.length === 0) return null;
+  const minX = Math.min(...areas.map((area) => area.x));
+  const minY = Math.min(...areas.map((area) => area.y));
+  const maxX = Math.max(...areas.map((area) => area.x + NOTE_WIDTH));
+  const maxY = Math.max(...areas.map((area) => area.y + area.height));
   return {
     x: minX - CANVAS_FIT_PADDING,
     y: minY - CANVAS_FIT_PADDING,
@@ -174,6 +186,7 @@ export function useCanvasCamera({
   onZoomChange,
   viewportRef,
   notes,
+  extraFitAreas = NO_FIT_AREAS,
   temporaryView = false,
   panOnBackground = false,
   selectedNoteIds,
@@ -244,6 +257,8 @@ export function useCanvasCamera({
   useEffect(() => {
     notesRef.current = notes;
   }, [notes]);
+  const extraFitAreasRef = useRef(extraFitAreas);
+  extraFitAreasRef.current = extraFitAreas;
 
   // 滑らかな動きを途中でやめる。倍率は伝え直さない（追従やアンマウントのように、呼ぶ側が倍率を決めるとき）。
   const abortSmoothCamera = useCallback((): SmoothCamera | null => {
@@ -603,7 +618,9 @@ export function useCanvasCamera({
       const size = viewportSize(element);
       if (!size) return false;
       const safeInsets = insets ?? getFitInsetsRef.current?.(element);
-      const bounds = fitViewport ? null : notesBounds(notesRef.current);
+      const bounds = fitViewport
+        ? null
+        : notesBounds(notesRef.current, extraFitAreasRef.current);
       const next = fitViewport
         ? fitIdeaMapCamera(size, ideaMapSizeLevelRef.current, safeInsets)
         : bounds
@@ -1317,8 +1334,8 @@ export function useCanvasCamera({
     if (!element) return;
     const size = viewportSize(element);
     if (!size) return;
-    if (notes.length > 0 && !hasFitRef.current) {
-      const bounds = notesBounds(notes);
+    if ((notes.length > 0 || extraFitAreas.length > 0) && !hasFitRef.current) {
+      const bounds = notesBounds(notes, extraFitAreas);
       if (bounds) {
         const next = fitCanvasCamera(
           bounds,
@@ -1333,7 +1350,11 @@ export function useCanvasCamera({
           hasFitRef.current = true;
         }
       }
-    } else if (notes.length === 0 && !hasDefaultedRef.current) {
+    } else if (
+      notes.length === 0 &&
+      extraFitAreas.length === 0 &&
+      !hasDefaultedRef.current
+    ) {
       setCameraImmediately(getDefaultCanvasCamera(size));
       hasDefaultedRef.current = true;
     }
@@ -1343,6 +1364,7 @@ export function useCanvasCamera({
     fitViewport,
     isViewportEnabled,
     notes,
+    extraFitAreas,
     setCameraImmediately,
     viewportRef,
   ]);
