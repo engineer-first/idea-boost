@@ -464,7 +464,7 @@
   width: 28px;
   height: 24px;
   padding: 0;
-  border: 1px dashed var(--ib-color-line-strong);
+  border: 1px solid var(--ib-color-line);
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
   color: var(--ib-color-muted);
@@ -480,7 +480,6 @@
 }
 .gapAdd[data-state="open"],
 .gapAdd:hover:not(:disabled) {
-  border-style: solid;
   border-color: var(--ib-color-primary);
   color: var(--ib-color-primary-strong);
 }
@@ -532,7 +531,7 @@
 .partsTitle {
   padding: 0 4px;
   color: var(--ib-color-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 .partsList {
@@ -558,9 +557,13 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
+/* 押せない部品は、面を外して破線の枠にする（DESIGN.md「ボタン」）。 */
 .part:disabled {
+  border-style: dashed;
+  border-color: var(--ib-color-line-strong);
+  background: transparent;
+  color: var(--ib-color-muted);
   cursor: default;
-  opacity: 0.45;
 }
 .part[data-dragging] {
   opacity: 0.35;
@@ -609,6 +612,9 @@
   border-radius: var(--ib-rounded-full);
   background: color-mix(in oklab, var(--step-kind-color) 14%, transparent);
   color: var(--step-kind-color);
+}
+.part:disabled .kindIcon {
+  opacity: 0.55;
 }
 /* 外せる行を持っている間だけ、「ここで離すと外す」を枠の下辺に重ねて出す。
    枠の大きさは変えず、持っている間に一覧がずれないようにする。 */
@@ -690,14 +696,14 @@
   gap: 12px;
   font-size: 14px;
 }
-.changeNotice:not(:empty) {
+.changeNotice[data-shown] {
   padding: 8px 8px 8px 14px;
   border: 1px solid var(--ib-color-line);
-  border-radius: var(--ib-rounded-md);
+  border-radius: var(--ib-rounded-lg);
   background: var(--ib-color-surface);
   box-shadow: var(--elevation-tool);
 }
-.changeNotice:empty {
+.changeNotice:not([data-shown]) {
   margin-top: -12px;
 }
 .undo {
@@ -708,7 +714,7 @@
   min-height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--ib-rounded-md);
+  border-radius: var(--ib-rounded-lg);
   background: transparent;
   color: var(--ib-color-primary-strong);
   font-weight: 700;

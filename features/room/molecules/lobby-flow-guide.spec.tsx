@@ -260,11 +260,12 @@ function StatefulGuide() {
 }
 
 // 持って動かせる行（フォーカスでき、キーで外せる）。
+// 持って動かせる行（tabindex を持つ。Tab で止まるのは外せる行だけ）。
 const movableRows = () =>
   Array.from(
     screen
       .getByTestId("lobby-flow-guide")
-      .querySelectorAll<HTMLElement>("li[data-flow-step][tabindex='0']"),
+      .querySelectorAll<HTMLElement>("li[data-flow-step][tabindex]"),
   );
 const row = (key: string) => {
   const found = movableRows().find((item) => item.dataset.flowStep === key);
@@ -372,13 +373,22 @@ describe("ステップを外す", () => {
     expect(onSkipToggle).toHaveBeenLastCalledWith("3-4");
   });
 
-  it("見えるつまみは置かず、どの行もフォーカスでき、行で Delete を押すと外せる行だけ外す", async () => {
+  it("見えるつまみは置かず、Tab で止まるのは外せる行だけで、行で Delete を押すと外せる行だけ外す", async () => {
     const user = userEvent.setup();
     const onSkipToggle = vi.fn();
     render(<LobbyFlowGuide skippedSteps={[]} onSkipToggle={onSkipToggle} />);
-    const rows = movableRows();
-    expect(rows).toHaveLength(14);
-    for (const row of rows) expect(row).toHaveAccessibleDescription(/Delete/);
+    expect(movableRows()).toHaveLength(14);
+    const stops = movableRows().filter((item) => item.tabIndex === 0);
+    expect(stops.map((item) => item.dataset.flowStep)).toEqual([
+      "1-3",
+      "1-4",
+      "2-3",
+      "3-3",
+      "3-4",
+    ]);
+    for (const item of stops)
+      expect(item).toHaveAccessibleDescription(/Delete/);
+    expect(row("1-1")).not.toHaveAccessibleDescription();
     expect(
       screen.queryByRole("button", { name: /を持って動かす$/ }),
     ).toBeNull();

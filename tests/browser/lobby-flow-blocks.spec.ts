@@ -61,10 +61,16 @@ const total = () =>
 test("外せる行は部品の一覧へ運ぶと外れ、離す前は元の所が薄く残る", async () => {
   await open();
   const before = await total();
-  await drag('[data-flow-step="1-4"]', "fieldset[class*=parts]", async () => {
-    await expect.poll(() => page.locator("li[data-dragging]").count()).toBe(1);
-    expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
-  });
+  await drag(
+    '[data-flow-step="1-4"]',
+    'role=group[name="持って足す"]',
+    async () => {
+      await expect
+        .poll(() => page.locator("li[data-dragging]").count())
+        .toBe(1);
+      expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
+    },
+  );
   await expect
     .poll(() => page.locator('[data-flow-step="1-4"]').count())
     .toBe(0);
@@ -76,7 +82,7 @@ test("外せる行は部品の一覧へ運ぶと外れ、離す前は元の所�
 
 test("外せない行は部品の一覧で離しても元の所へ戻り、線は元の所にしか出ない", async () => {
   await open();
-  await drag('[data-flow-step="1-5"]', "fieldset[class*=parts]");
+  await drag('[data-flow-step="1-5"]', 'role=group[name="持って足す"]');
   expect(await page.locator('[data-flow-step="1-5"]').count()).toBe(1);
   // 元の所の近くで持つと、その行の上の行の間にだけ線が出る。
   await drag('[data-flow-step="1-5"]', '[data-flow-step="1-5"]', async () => {

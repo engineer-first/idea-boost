@@ -824,10 +824,13 @@ export function LobbyFlowGuide({
                               data-dragging={dragging || undefined}
                               data-flow-draggable={movable || undefined}
                               data-flow-step={step.number}
-                              // 行そのものを持つ。見えるつまみは置かず、キーボードでは行にフォーカスして Delete で外す。
-                              tabIndex={movable ? 0 : undefined}
+                              // 行そのものを持つ。見えるつまみは置かず、キーボードでは外せる行にだけ Tab で止まり、
+                              // Delete で外す。外せない行は止まらず、足した後のフォーカスの行き先にだけ使う。
+                              tabIndex={
+                                movable ? (removable ? 0 : -1) : undefined
+                              }
                               aria-describedby={
-                                movable ? moveHintId : undefined
+                                movable && removable ? moveHintId : undefined
                               }
                               onPointerDown={
                                 movable
@@ -965,27 +968,31 @@ export function LobbyFlowGuide({
                 <p id={moveHintId} className="sr-only">
                   {t("moveHint")}
                 </p>
-                <div role="status" className={styles.changeNotice}>
-                  {lastChange ? (
-                    <>
-                      <span>
-                        {translate(
+                {/* 知らせの文だけを読み上げ、「元に戻す」はその隣に置く。 */}
+                <div
+                  className={styles.changeNotice}
+                  data-shown={lastChange ? true : undefined}
+                >
+                  <span role="status">
+                    {lastChange
+                      ? translate(
                           lastChange.action === "removed"
                             ? "removedStep"
                             : "addedStep",
                           { step: stepLabel(lastChange.key) },
-                        )}
-                      </span>
-                      <button
-                        ref={undoRef}
-                        type="button"
-                        className={styles.undo}
-                        onClick={undoChange}
-                      >
-                        <Undo2 aria-hidden="true" className="size-4" />
-                        {t("undo")}
-                      </button>
-                    </>
+                        )
+                      : null}
+                  </span>
+                  {lastChange ? (
+                    <button
+                      ref={undoRef}
+                      type="button"
+                      className={styles.undo}
+                      onClick={undoChange}
+                    >
+                      <Undo2 aria-hidden="true" className="size-4" />
+                      {t("undo")}
+                    </button>
                   ) : null}
                 </div>
               </>
