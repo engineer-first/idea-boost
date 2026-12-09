@@ -5272,39 +5272,81 @@ describe("整理のステップの AI でグループ分け", () => {
 });
 
 describe("フリーボード", () => {
-  it("付箋があれば「次にすること」から決定へ進む予告を出せ、届いた予告は全員が「まって！」で止められる", () => {
+  it("工程を進めずに、右上の「タイマー・投票・決定」から決定するモードに入り、付箋を押して決め、完了して成果を表示できる", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
-    fireEvent.click(screen.getByRole("button", { name: "決定へ進む" }));
-    expectSent(socket, {
-      type: "phase:next",
-      expectedPhase: { kind: "free" },
-      expectedRevision: 0,
-    });
+    // 工程を前提にした「次にすること」は置かない。
+    expect(screen.queryByRole("button", { name: "次にすること" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決定する" }));
+    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    // 決定するモードの間は、書く欄の代わりに決める案内が出る。
+    expect(screen.queryByPlaceholderText("付箋を書く")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /採用する.*最初の付箋/ }),
+    );
+    expectSent(socket, { type: "note:decide", noteId: NOTE_ID });
+    expect(socket.sent.some((raw) => raw.includes("phase:next"))).toBe(false);
     act(() =>
       socket.simulateServerMessage({
-        type: "phase:notice",
-        notice: {
-          noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-          phaseRevision: 0,
-          trigger: "member",
-          initiatorUserId: OTHER_USER_ID,
-          endsAt: Date.now() + 5000,
-          durationMs: 5000,
-        },
-        serverNow: Date.now(),
+        type: "decision:updated",
+        decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
       }),
     );
-    const band = screen.getByRole("status", { name: "次のステップへ進む予告" });
-    expect(band).toHaveTextContent("3-5 決定");
-    fireEvent.click(within(band).getByRole("button", { name: "まって！" }));
-    expectSent(socket, {
-      type: "phase:hold",
-      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    // 決まったら普通の板に戻り、書く欄が戻る。
+    expect(screen.queryByText("決定するモード")).toBeNull();
+    expect(screen.getByPlaceholderText("付箋を書く")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
+    fireEvent.click(
+      within(
+        screen.getByRole("alertdialog", {
+          name: "完了して成果を表示しますか？",
+        }),
+      ).getByRole("button", { name: "完了する" }),
+    );
+    expectSent(socket, { type: "outcome:publish" });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "チームで決めた成果" }),
+    ).toBeVisible();
+    expect(screen.queryByText("決定した課題")).toBeNull();
+  });
+
+  it("決めたアイデアは右上の欄で取り消せ、決定するモードと投票モードは同時に入らない", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
     });
+    const open = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "決定を取り消す" }));
+    expectSent(socket, { type: "decision:clear", noteId: NOTE_ID });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: null,
+      }),
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+    expect(screen.getByRole("region", { name: "投票パレット" })).toBeVisible();
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "決定する" }));
+    expect(screen.queryByRole("region", { name: "投票パレット" })).toBeNull();
+    expect(screen.getByText("決定するモード")).toBeInTheDocument();
   });
 
   it("フリーボードから進んだ投票・決定は、2軸マップに置かず、書いた場所の付箋のまま見せる", () => {
@@ -5359,16 +5401,18 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
-  it("付箋が無いうちは、決定へ進めない", () => {
+  it("付箋が無いうちは、決定するモードに入れない", () => {
     connectWithSnapshot([], {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
-    expect(screen.getByRole("button", { name: "決定へ進む" })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+    expect(screen.getByRole("button", { name: "決定する" })).toBeDisabled();
   });
 
-  it("右上の「タイマーと投票」からいつでも投票モードに入り、シールを貼れる。「投票を終える」で抜け、書く欄に戻る", () => {
+  it("右上の「タイマー・投票・決定」からいつでも投票モードに入り、シールを貼れる。「投票を終える」で抜け、書く欄に戻る", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: { kind: "free" },
       timer: { status: "idle" },
@@ -5381,12 +5425,14 @@ describe("フリーボード", () => {
     ).toBeNull();
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     const session = () =>
-      fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      );
 
     session();
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(
-      screen.getByRole("button", { name: /タイマーと投票/ }),
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
     ).toHaveAccessibleName(/投票中/);
     const palette = within(screen.getByTestId("vote-palette-hud")).getByRole(
       "region",
@@ -5415,7 +5461,31 @@ describe("フリーボード", () => {
     ]);
 
     session();
-    fireEvent.click(screen.getByRole("button", { name: "投票を終える" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "投票を終える",
+      }),
+    );
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+    expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
+  });
+
+  it("投票モードは、右上の欄を開かずにシールの横の「投票を終える」1 回で抜けられる", () => {
+    connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+
+    fireEvent.click(
+      within(screen.getByTestId("vote-palette-hud")).getByRole("button", {
+        name: "投票を終える",
+      }),
+    );
+
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
   });
@@ -5427,7 +5497,9 @@ describe("フリーボード", () => {
     });
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
-    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
@@ -5444,7 +5516,9 @@ describe("フリーボード", () => {
     });
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
-    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     document.body.append(dialog);

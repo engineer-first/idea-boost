@@ -414,7 +414,8 @@ export const noteHandlers: MessageHandlers<
     if (
       !canEdit(row, ctx.userId) ||
       row.excluded ||
-      isFrozenSharedNoteAtPersonalStep(ctx, row)
+      isFrozenSharedNoteAtPersonalStep(ctx, row) ||
+      isDecidedFreeBoardNote(ctx, row.id)
     ) {
       replyForbidden(ctx);
       return;
@@ -978,7 +979,8 @@ export const noteHandlers: MessageHandlers<
     if (
       row.author_id !== ctx.userId ||
       row.excluded ||
-      isFrozenSharedNoteAtPersonalStep(ctx, row)
+      isFrozenSharedNoteAtPersonalStep(ctx, row) ||
+      isDecidedFreeBoardNote(ctx, row.id)
     ) {
       replyForbidden(ctx);
       return;
@@ -1292,3 +1294,12 @@ export const noteHandlers: MessageHandlers<
     broadcastVotingStatusIfChanged(ctx, wasComplete);
   },
 };
+
+// フリーボードは決めた後も板を自由に使えるが、決めた付箋の本文だけは変えない・消さない。
+// 成果は決めたときの本文で組み立てるので、変えたいときは決定を取り消してから直す。
+function isDecidedFreeBoardNote(ctx: HandlerCtx, noteId: string): boolean {
+  return (
+    getPhase(ctx.sql).kind === "free" &&
+    getDecision(ctx.sql, 3)?.noteId === noteId
+  );
+}

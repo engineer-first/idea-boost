@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 // ルームボードの表示用コンポーネント。データ層には一切依存せず、
 // 付箋の配列と各種コールバックをpropsで受け取る。
@@ -19,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "@/components/ui/button";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { BoardBranch } from "@/contracts/board-branch";
@@ -106,6 +108,7 @@ import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
+import { AdoptNoteControl } from "../molecules/adopt-note-control";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
 import {
   AutoGroupButton,
@@ -735,6 +738,8 @@ export function RoomBoardView({
   const suppressAdoptionFocusClearRef = useRef(false);
   // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
   const [freeVoteMode, setFreeVoteMode] = useState(false);
+  // フリーボードの決定するモード。投票と同じく、右上の「タイマー・投票・決定」からいつでも入って抜ける。
+  const [freeDecideMode, setFreeDecideMode] = useState(false);
   const isFreeVoting = phase.kind === "free" && freeVoteMode;
   const isVoting = isVotingStep(phase) || isFreeVoting;
   const [selectedVoteKind, setSelectedVoteKind] = useState<DotVoteKind | null>(
@@ -827,9 +832,11 @@ export function RoomBoardView({
   if (previousAdoptResetKey !== adoptResetKey) {
     setPreviousAdoptResetKey(adoptResetKey);
     setIsAdoptDismissed(decidedNoteId !== null);
+    // 決まったら決定するモードを抜け、普通の板に戻す。
+    if (decidedNoteId !== null) setFreeDecideMode(false);
   }
   const isAdoptMode =
-    !isAdoptDismissed &&
+    (phase.kind === "free" ? freeDecideMode : !isAdoptDismissed) &&
     phasePermissions.canDecide &&
     !boardInteractionBlocked &&
     connectionStatus === "open" &&
@@ -1151,7 +1158,7 @@ export function RoomBoardView({
       interactions.boardScrollerRef.current?.querySelector(
         "[data-editing='true']",
       ) ||
-      // 右上の「タイマーと投票」の欄は、そこから投票に入るので持ち替えを止めない。
+      // 右上の「タイマー・投票・決定」の欄は、そこから投票に入るので持ち替えを止めない。
       document.querySelector(
         "[role='dialog']:not([data-free-board-session]), [role='menu']",
       )
@@ -1159,8 +1166,11 @@ export function RoomBoardView({
       return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
-    // ペンに持ち替えたら投票モードから抜ける（シールとペンを同時に持たない）。
-    if (tool === "pen") setFreeVoteMode(false);
+    // ペンに持ち替えたら投票・決定するモードから抜ける（シールや決定とペンを同時に持たない）。
+    if (tool === "pen") {
+      setFreeVoteMode(false);
+      setFreeDecideMode(false);
+    }
     return true;
   }
 
@@ -1169,7 +1179,21 @@ export function RoomBoardView({
     // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
     if (entering && chosenTool === "pen" && !changeTool("select")) return;
     setFreeVoteMode(entering);
+    if (entering) setFreeDecideMode(false);
     void captureAnalyticsEvent("free_board_vote_mode", {
+      action: entering ? "enter" : "leave",
+    });
+  }
+
+  function toggleFreeDecide(): void {
+    const entering = !freeDecideMode;
+    if (entering && chosenTool === "pen" && !changeTool("select")) return;
+    setFreeDecideMode(entering);
+    if (entering) {
+      setFreeVoteMode(false);
+      setSelectedNoteId(null);
+    }
+    void captureAnalyticsEvent("free_board_decide_mode", {
       action: entering ? "enter" : "leave",
     });
   }
@@ -1396,7 +1420,9 @@ export function RoomBoardView({
     // フリーボードから投票へ進むのは、書いた付箋があるときだけ（RoomDO と同じ）。
     (phase.kind === "free" &&
       !candidateNotes.some((note) => note.content.trim() !== ""));
-  const hasFinalDecision = isPhaseStep(phase, 3, 5) && decision?.phase === 3;
+  const hasFinalDecision =
+    (isPhaseStep(phase, 3, 5) || phase.kind === "free") &&
+    decision?.phase === 3;
   const outcomeIdea =
     decision?.phase === 3
       ? (notes.find((note) => note.id === decision.noteId)?.content ?? null)
@@ -1406,7 +1432,7 @@ export function RoomBoardView({
   const outcome =
     outcomeIdea === null
       ? null
-      : freeBoardRoom || startPhase === 3
+      : freeBoardRoom || phase.kind === "free" || startPhase === 3
         ? { issue: null, hmw: null, idea: outcomeIdea }
         : hmwDecidedIssue !== null && decidedHmw !== null
           ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
@@ -3183,6 +3209,21 @@ export function RoomBoardView({
                 onFreeVoteToggle={
                   phase.kind === "free" ? toggleFreeVote : undefined
                 }
+                freeDecide={
+                  phase.kind === "free"
+                    ? {
+                        deciding: isAdoptMode,
+                        decisionContent,
+                        canStart:
+                          phasePermissions.canDecide &&
+                          candidateNotes.some(
+                            (note) => note.content.trim() !== "",
+                          ),
+                        onToggle: toggleFreeDecide,
+                        onClear: outcomePublished ? undefined : onDecisionClear,
+                      }
+                    : undefined
+                }
               >
                 {!isIdeaMapWorkspaceStep ? (
                   <BoardHelpPanel
@@ -3251,6 +3292,18 @@ export function RoomBoardView({
                 boardFeatures={boardFeatures}
                 freeVoting={isFreeVoting}
                 aiTool={freeAiTool}
+                freeModeControl={
+                  phase.kind === "free" && isAdoptMode ? (
+                    <AdoptNoteControl
+                      phaseNumber={3}
+                      isSelecting
+                      decisionContent={null}
+                      disabled={isDisconnected || boardInteractionBlocked}
+                      onStartSelection={() => setFreeDecideMode(true)}
+                      onCancelSelection={toggleFreeDecide}
+                    />
+                  ) : null
+                }
                 noteStyle={noteStyle}
                 noteCreationSupported={noteCreationSupported}
                 noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
@@ -3529,6 +3582,18 @@ export function RoomBoardView({
                     onStickerDragStart={handlePaletteStickerDragStart}
                     onWithdrawOne={onVoteWithdrawOne}
                   />
+                  {/* フリーボードの投票モードは、右上の欄を開かずにここから 1 回で抜けられる。 */}
+                  {isFreeVoting ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="pointer-events-auto ml-2 h-11 self-center bg-background px-3 text-sm shadow-tool"
+                      onClick={toggleFreeVote}
+                    >
+                      <X aria-hidden="true" />
+                      {t("endFreeVote")}
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 

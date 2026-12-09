@@ -2450,14 +2450,14 @@ export const FreeBoardVoteResults: Story = {
   },
 };
 
-// 右上の「タイマーと投票」から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
+// 右上の「タイマー・投票・決定」から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
 export const FreeBoardVoteMode: Story = {
   name: "フリーボード：投票モード",
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: /タイマーと投票/ }),
+      await canvas.findByRole("button", { name: /タイマー・投票・決定/ }),
     );
     await userEvent.click(
       await within(document.body).findByRole("button", {
@@ -2467,6 +2467,38 @@ export const FreeBoardVoteMode: Story = {
     await expect(
       await canvas.findByRole("region", { name: "投票パレット" }),
     ).toBeVisible();
+    // パレットの横から 1 回で抜けられる。
+    await expect(
+      within(await canvas.findByTestId("vote-palette-hud")).getByRole(
+        "button",
+        { name: "投票を終える" },
+      ),
+    ).toBeVisible();
+  },
+};
+
+// 右上の「タイマー・投票・決定」から決定するモードに入ったところ。書く欄の代わりに決める案内が出る。
+export const FreeBoardDecideMode: Story = {
+  name: "フリーボード：決定するモード",
+  args: FreeBoardVoteResults.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+    await userEvent.click(
+      await within(document.body).findByRole("button", { name: "決定する" }),
+    );
+    await expect(await canvas.findByText("決定するモード")).toBeVisible();
+  },
+};
+
+// フリーボードで決めた後。普通の板に戻り、右上から完了して成果を表示できる。
+export const FreeBoardDecided: Story = {
+  name: "フリーボード：決めた後",
+  args: {
+    ...FreeBoardVoteResults.args,
+    decision: buildDecision({ phase: 3, noteId: "note-1", decidedBy: ME }),
   },
 };
 

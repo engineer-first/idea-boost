@@ -85,8 +85,10 @@ import {
 } from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
 import { BoardHintButton } from "../molecules/board-hint-button";
-import { FreeBoardNextMenu } from "../molecules/free-board-next-menu";
-import { FreeBoardSessionControl } from "../molecules/free-board-session-control";
+import {
+  type FreeBoardDecideProps,
+  FreeBoardSessionControl,
+} from "../molecules/free-board-session-control";
 import {
   NextStepButton,
   type NextStepWaiting,
@@ -180,9 +182,11 @@ export type RoomBoardHeaderProps = {
   onTimerStop: () => void;
   /** フリーボードだけ：タイマーを始める前に戻す。 */
   onTimerReset?: () => void;
-  /** フリーボードの投票モード。右上の「タイマーと投票」から出入りする。 */
+  /** フリーボードの投票モード。右上の「タイマー・投票・決定」から出入りする。 */
   freeVoting?: boolean;
   onFreeVoteToggle?: () => void;
+  /** フリーボードの決定するモード。投票と同じく右上から出入りし、決めた付箋はそこで取り消せる。 */
+  freeDecide?: FreeBoardDecideProps;
 };
 
 export function RoomBoardHeader({
@@ -244,6 +248,7 @@ export function RoomBoardHeader({
   onTimerReset,
   freeVoting = false,
   onFreeVoteToggle,
+  freeDecide,
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
@@ -592,7 +597,10 @@ export function RoomBoardHeader({
   // 次のステップではなく完了だと分かるようにする（2026-12-04 のオーナーの指摘）。
   // 狭い画面はほかのステップの「次のステップへ」と同じ右上の操作欄に置く。
   // フリーボードから進んだ部屋も、決めたアイデアだけで完了し、成果はそのアイデアだけで組み立てる。
-  const showsFinalCompletion = isResultStep(phase) && isFinalStep;
+  // フリーボードは工程が無いので、アイデアを決めたらいつでも右上から完了できる。
+  const showsFinalCompletion =
+    (isResultStep(phase) && isFinalStep) ||
+    (phase.kind === "free" && hasFinalDecision);
   const finalCompletionControl = (appearance: "band" | "label") =>
     outcomePublished && hasFinalDecision ? (
       <Button
@@ -833,12 +841,7 @@ export function RoomBoardHeader({
               roomNameLoading={!roomNameLoaded}
               locationOnNarrowOnly={phase.kind === "step"}
               guideControl={
-                phase.kind === "free" ? (
-                  <FreeBoardNextMenu
-                    disabled={nextStepDisabled}
-                    onVote={onNextPhase}
-                  />
-                ) : usesPhoneHint ? (
+                phase.kind === "free" ? null : usesPhoneHint ? (
                   <>
                     {/* スマホ縦では「進め方」をヒントのシートから開く。案内そのもの（自動で開く
                         判定と画面）は置いたまま、ボタンだけ隠す。 */}
@@ -1188,13 +1191,13 @@ export function RoomBoardHeader({
                 {t("startFirstPresenter")}
               </Button>
             ) : null}
-            {showsFinalCompletion && !isWideBoard
+            {showsFinalCompletion && (!isWideBoard || phase.kind === "free")
               ? finalCompletionControl("label")
               : showsNextStep && !isWideBoard && !isPhoneBoard
                 ? nextStepButton("label")
                 : null}
 
-            {/* フリーボードのタイマーと投票は、この 1 つのボタンから開く。閉じても残り時間と投票中が出る。
+            {/* フリーボードのタイマー・投票・決定は、この 1 つのボタンから開く。どれも工程ではなく、いつでも入って抜ける。閉じても残り時間と投票中・決定中が出る。
                 showsTimer が偽になる共有の完了・成果の公開はフリーボードの間には起きないので、投票の入口が消えて抜けられなくなることはない。 */}
             {phase.kind === "free" && showsTimer ? (
               <FreeBoardSessionControl
@@ -1208,6 +1211,7 @@ export function RoomBoardHeader({
                 onExtend={onTimerExtend}
                 onReset={onTimerReset ?? (() => {})}
                 onVoteToggle={onFreeVoteToggle ?? (() => {})}
+                decide={freeDecide}
               />
             ) : null}
             {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}

@@ -38,8 +38,11 @@ function setup(overrides: Partial<FreeBoardSessionControlProps> = {}) {
   };
   render(<FreeBoardSessionControl {...props} />);
   const open = () =>
-    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
-  const panel = () => screen.getByRole("dialog", { name: "タイマーと投票" });
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+  const panel = () =>
+    screen.getByRole("dialog", { name: "タイマー・投票・決定" });
   return { props, open, panel };
 }
 
@@ -61,7 +64,9 @@ describe("FreeBoardSessionControl", () => {
       within(panel()).getByRole("button", { name: "6分で始める" }),
     );
     expect(props.onStart).toHaveBeenLastCalledWith(360_000);
-    expect(screen.queryByRole("dialog", { name: "タイマーと投票" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "タイマー・投票・決定" }),
+    ).toBeNull();
     open();
     fireEvent.click(within(panel()).getByRole("button", { name: "3分" }));
     fireEvent.click(within(panel()).getByRole("button", { name: "-1 分" }));
@@ -89,7 +94,7 @@ describe("FreeBoardSessionControl", () => {
     };
     const { props, open, panel } = setup({ timer });
     expect(
-      screen.getByRole("button", { name: /タイマーと投票/ }),
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
     ).toHaveTextContent("04:30");
     open();
     fireEvent.click(within(panel()).getByRole("button", { name: "+1 分" }));
@@ -135,7 +140,7 @@ describe("FreeBoardSessionControl", () => {
       timer: { status: "ended", durationMs: 300_000 },
     });
     expect(
-      screen.getByRole("button", { name: /タイマーと投票/ }),
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
     ).toHaveTextContent("時間切れ");
     open();
     fireEvent.click(
@@ -156,7 +161,7 @@ describe("FreeBoardSessionControl", () => {
   it("投票中は、閉じていても投票中と分かり、「投票を終える」で抜ける", () => {
     const { props, open, panel } = setup({ voting: true });
     expect(
-      screen.getByRole("button", { name: /タイマーと投票/ }),
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
     ).toHaveTextContent("投票中");
     open();
     fireEvent.click(
@@ -202,5 +207,66 @@ describe("FreeBoardSessionControl", () => {
     expect(
       within(panel()).getByRole("button", { name: "投票を始める" }),
     ).toBeDisabled();
+  });
+
+  describe("決定", () => {
+    const decide = (
+      overrides: Partial<
+        NonNullable<FreeBoardSessionControlProps["decide"]>
+      > = {},
+    ) => ({
+      deciding: false,
+      decisionContent: null,
+      canStart: true,
+      onToggle: vi.fn(),
+      onClear: vi.fn(),
+      ...overrides,
+    });
+
+    it("開いて「決定する」の 2 回で決定するモードに入り、欄を閉じる", () => {
+      const props = decide();
+      const { open, panel } = setup({ decide: props });
+      open();
+      fireEvent.click(
+        within(panel()).getByRole("button", { name: "決定する" }),
+      );
+      expect(props.onToggle).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("決定するモードの間は、閉じたボタンに「決定中」が出て、欄から抜けられる", () => {
+      const props = decide({ deciding: true });
+      const { open, panel } = setup({ decide: props });
+      expect(
+        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      ).toHaveAccessibleName(/決定中/);
+      open();
+      fireEvent.click(
+        within(panel()).getByRole("button", { name: "決定をやめる" }),
+      );
+      expect(props.onToggle).toHaveBeenCalledTimes(1);
+    });
+
+    it("決めた後は、決めたアイデアと「決定を取り消す」が出る", () => {
+      const props = decide({ decisionContent: "古着の交換会" });
+      const { open, panel } = setup({ decide: props });
+      open();
+      expect(panel()).toHaveTextContent("古着の交換会");
+      expect(
+        within(panel()).queryByRole("button", { name: "決定する" }),
+      ).toBeNull();
+      fireEvent.click(
+        within(panel()).getByRole("button", { name: "決定を取り消す" }),
+      );
+      expect(props.onClear).toHaveBeenCalledTimes(1);
+    });
+
+    it("決められる付箋が無いときは「決定する」を押せない", () => {
+      const { open, panel } = setup({ decide: decide({ canStart: false }) });
+      open();
+      expect(
+        within(panel()).getByRole("button", { name: "決定する" }),
+      ).toBeDisabled();
+    });
   });
 });

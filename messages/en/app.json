@@ -1525,7 +1525,8 @@
       "(Example) How might we remember small tasks and make sure we get them done?",
       "(Example) How might we remember what to buy and keep shopping affordable?"
     ],
-    "moveBlockedWhileVoting": "Notes cannot be moved while voting."
+    "moveBlockedWhileVoting": "Notes cannot be moved while voting.",
+    "endFreeVote": "End voting"
   },
   "boardSharing": {
     "yourTurn": "It’s your turn",
@@ -1577,8 +1578,8 @@
     "lead": "Move everyone back to “{step}”"
   },
   "freeBoardSession": {
-    "label": "Timer and voting",
-    "short": "Timer & vote",
+    "label": "Timer, voting and decision",
+    "short": "Timer · Vote · Decide",
     "timer": "Timer",
     "vote": "Voting",
     "voting": "Voting",
@@ -1591,7 +1592,13 @@
     "resume": "Resume",
     "reset": "Reset",
     "voteStart": "Start voting",
-    "voteEnd": "End voting"
+    "voteEnd": "End voting",
+    "decide": "Decision",
+    "deciding": "Deciding",
+    "decideStart": "Decide",
+    "decideEnd": "Stop deciding",
+    "decided": "Decided idea",
+    "clearDecision": "Undo decision"
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
@@ -2217,11 +2224,6 @@
       "sticky": "Sticky note",
       "bubble": "Speech bubble",
       "failed": "Could not change the note shape."
-    },
-    "next": {
-      "menu": "What's next",
-      "vote": "Go to decision",
-      "voteHint": "Pick one idea, looking at the votes"
     },
     "branch": {
       "grow": "Add a branch",

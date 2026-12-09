@@ -1,9 +1,18 @@
 "use client";
 
-// フリーボードの右上の「タイマーと投票」。押すと小さな欄が開き、上でタイマー、下で投票モードを扱う。
+// フリーボードの右上の「タイマー・投票・決定」。押すと小さな欄が開き、上でタイマー、下で投票モードと決定するモードを扱う。
 // 5 分のタイマーも投票も、開いて 1 回押せば始まる（2 クリック）。閉じても、残り時間と投票中はボタンに出る。
 // タイマーは目安なので、計っている間も +1 分・一時停止・リセットができる（RoomDO はフリーボードでだけ受ける）。
-import { Pause, Play, RotateCcw, Timer, Vote } from "lucide-react";
+import {
+  CheckCircle2,
+  Pause,
+  Play,
+  RotateCcw,
+  Stamp,
+  Timer,
+  Undo2,
+  Vote,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +35,18 @@ const DURATION_CHOICES_MIN = [1, 3, 5, 10] as const;
 const DEFAULT_DURATION_MS = 5 * MINUTE_MS;
 const MAX_DURATION_MS = 60 * MINUTE_MS;
 
+/** フリーボードの決定するモード。工程ではなく、投票と同じくいつでも入って抜ける。 */
+export type FreeBoardDecideProps = {
+  deciding: boolean;
+  /** 決めたアイデアの本文。まだ決めていなければ null。 */
+  decisionContent: string | null;
+  /** 決められる付箋があり、まだ決めていないとき。 */
+  canStart: boolean;
+  onToggle: () => void;
+  /** 決定を取り消す。成果を出した後は渡さない。 */
+  onClear?: () => void;
+};
+
 export type FreeBoardSessionControlProps = {
   timer: TimerState;
   serverOffsetMs: number;
@@ -38,6 +59,7 @@ export type FreeBoardSessionControlProps = {
   onExtend: () => void;
   onReset: () => void;
   onVoteToggle: () => void;
+  decide?: FreeBoardDecideProps;
   now?: () => number;
 };
 
@@ -54,6 +76,7 @@ export function FreeBoardSessionControl({
   onExtend,
   onReset,
   onVoteToggle,
+  decide,
   now: getNow = systemNow,
 }: FreeBoardSessionControlProps) {
   const t = useTranslations("app.freeBoardSession");
@@ -113,7 +136,12 @@ export function FreeBoardSessionControl({
           variant={open ? "secondary" : "ghost"}
           // 文字が「タイマー・投票」→ 残り時間 →「投票中」付きと変わっても、隣のボタンを動かさない。
           className="h-10 shrink-0 gap-1.5 px-2 text-sm tabular-nums min-[640px]:min-w-36"
-          aria-label={[t("label"), triggerTime, voting ? t("voting") : null]
+          aria-label={[
+            t("label"),
+            triggerTime,
+            voting ? t("voting") : null,
+            decide?.deciding ? t("deciding") : null,
+          ]
             .filter(Boolean)
             .join("、")}
           aria-haspopup="dialog"
@@ -132,12 +160,12 @@ export function FreeBoardSessionControl({
               {triggerTime}
             </span>
           ) : null}
-          {voting ? (
+          {voting || decide?.deciding ? (
             <span
               aria-hidden="true"
               className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground"
             >
-              {t("voting")}
+              {voting ? t("voting") : t("deciding")}
             </span>
           ) : null}
         </Button>
@@ -305,6 +333,60 @@ export function FreeBoardSessionControl({
             {voting ? t("voteEnd") : t("voteStart")}
           </Button>
         </section>
+        {decide ? (
+          <section
+            aria-label={t("decide")}
+            className="flex flex-col gap-2 border-t border-border pt-3"
+          >
+            <span className="text-sm font-bold">{t("decide")}</span>
+            {decide.decisionContent !== null ? (
+              <>
+                <p className="flex items-start gap-1.5 text-sm">
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-state-decided-text"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-state-decided-text">
+                      {t("decided")}
+                    </span>
+                    <span className="line-clamp-2 break-words">
+                      {decide.decisionContent}
+                    </span>
+                  </span>
+                </p>
+                {decide.onClear ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => {
+                      setOpen(false);
+                      decide.onClear?.();
+                    }}
+                  >
+                    <Undo2 aria-hidden="true" />
+                    {t("clearDecision")}
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || (!decide.deciding && !decide.canStart)}
+                onClick={() => {
+                  decide.onToggle();
+                  // 板の付箋を押して決めるため閉じる。
+                  setOpen(false);
+                }}
+              >
+                <Stamp aria-hidden="true" />
+                {decide.deciding ? t("decideEnd") : t("decideStart")}
+              </Button>
+            )}
+          </section>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
