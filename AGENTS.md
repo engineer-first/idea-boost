@@ -13,6 +13,9 @@
 - Orca 内蔵ブラウザの Default プロファイルで Cookie・ストレージを消さない。自分のアプリは使い捨てのプロファイルで試す（[verify](.agents/skills/verify/SKILL.md#ブラウザのプロファイル必ず守る)）。
 - 境界を流れるデータの形は `contracts/`、ルーム内の共有状態の真実は RoomDO が持つ。
   UI / Server Actions / api-worker / RoomDO の境界を保ち、実装層は再生成可能にする。
+- PBI 型の Issue、その sub-issue の Task、マイルストーン「Sprint N」の Issue、`scrum-record` の付いた Issue は、学校のスクラム用に後から大まかに書いた記録。
+  実装の根拠・指示・待つ理由にせず、書いていない要件を補わない。仕様の正はオーナーの依頼、worker への指示、コードとテスト、docs の決定。
+  これらを閉じる・書き換える・PR に紐づける（`Closes` など）こともしない。整理は ideaboost bot が行う（オーナーが [pbi](.agents/skills/pbi/SKILL.md) などで明示的に頼んだときを除く）。
 
 ## 変更前に読む資料
 
