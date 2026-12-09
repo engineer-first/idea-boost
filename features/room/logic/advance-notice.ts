@@ -23,14 +23,25 @@ export function nextFlowStepOf(
     phase.kind === "free"
       ? steps.find((item) => item.phase === 3 && item.kind === "decide")
       : phase.kind === "step"
-        ? steps[
-            steps.findIndex(
-              (item) => item.phase === phase.phase && item.step === phase.step,
-            ) + 1
-          ]
+        ? stepAfter(phase, steps)
         : undefined;
-  if (phase.kind === "step" && next === steps[0]) return null;
   return next ? { kind: "step", phase: next.phase, step: next.step } : null;
+}
+
+// 並びの次の位置。並びに無い位置からは、RoomDO と同じく後ろで最初のステップ。
+function stepAfter(
+  phase: { phase: number; step: number },
+  steps: readonly FlowStep[],
+): FlowStep | undefined {
+  const index = steps.findIndex(
+    (item) => item.phase === phase.phase && item.step === phase.step,
+  );
+  if (index >= 0) return steps[index + 1];
+  return steps.find(
+    (item) =>
+      item.phase > phase.phase ||
+      (item.phase === phase.phase && item.step > phase.step),
+  );
 }
 
 // 外したステップを飛ばした「次のステップへ」の行き先（並べ替えていないルーム）。

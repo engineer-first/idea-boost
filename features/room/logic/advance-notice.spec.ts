@@ -103,6 +103,11 @@ describe("並べ替えたルームの次のステップと「次:」の呼び方
     expect(nextFlowStepOf({ kind: "lobby" }, steps)).toBeNull();
   });
 
+  it("並びに無い位置からは、RoomDO と同じく後ろで最初のステップへ進む", () => {
+    expect(nextFlowStepOf(at(1, 7), steps)).toEqual(at(2, 1));
+    expect(nextFlowStepOf(at(3, 7), steps)).toBeNull();
+  });
+
   it("「次:」は、次のステップの名前（並べ替えた先の種類）で示す", () => {
     // 共有の次は投票（既定の鍵 3-4 の手前の 3-3 で引く）、投票の次は2軸評価。
     expect(nextLabelKeyOf(at(3, 2), steps)).toBe("3-3");

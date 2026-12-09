@@ -253,6 +253,7 @@
     "ideaMapFailed": "Couldn't change the map settings. Please try again.",
     "mapStepName": "Compare by {y} and {x}",
     "skipFailed": "Couldn't update the steps. Please try again.",
+    "arrangeFailed": "Couldn't change the order of the steps. Please try again.",
     "boardModeFailed": "Couldn't change how to run the room. Please try again.",
     "boardMode": {
       "legend": "How to run",

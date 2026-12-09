@@ -374,6 +374,21 @@ describe("並べ替えた並びで進む", () => {
       ],
     ],
     [
+      "そのフェーズに無い種類を置く（問いのフェーズの2軸評価）",
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-2", phase: 1, kind: "share" },
+        { id: "1-5", phase: 1, kind: "decide" },
+        { id: "2-1", phase: 2, kind: "write" },
+        { id: "2-2", phase: 2, kind: "share" },
+        { id: "x1", phase: 2, kind: "map" },
+        { id: "2-4", phase: 2, kind: "decide" },
+        { id: "3-1", phase: 3, kind: "write" },
+        { id: "3-2", phase: 3, kind: "share" },
+        { id: "3-5", phase: 3, kind: "decide" },
+      ],
+    ],
+    [
       "決定の無いフェーズがある",
       [
         { id: "1-1", phase: 1, kind: "write" },

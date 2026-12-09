@@ -52,7 +52,7 @@ export function useFlowSteps({
     isSupported: (snapshot) => snapshot.flowSteps !== undefined,
     changedOperationId: (message) =>
       message.type === "room:flow-steps-changed" ? message.operationId : null,
-    failedMessage: t("skipFailed"),
+    failedMessage: t("arrangeFailed"),
   });
   return {
     flowSteps: value,
