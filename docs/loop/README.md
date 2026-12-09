@@ -46,7 +46,7 @@
 ## 止まり方
 
 - **1周1件、終わる条件を先に書く。** 作る前に、終わりの状態と確かめ方を、Issue（PR を流すときは PR）に1〜3行コメントする。
-- **同じ Issue・PR で2回失敗したら、それ以上続けない。** 失敗した周回は `loop-failed: <回数> / <ループ名> / <理由1行>` とコメントして終える。2回目で `blocked` を付けて（PR なら元の Issue にも）claim を外し、replan が分け直す。
+- **同じ Issue・PR で2回失敗したら、それ以上続けない。** 失敗した周回は `loop-failed: <回数> / <ループ名> / <理由1行>` とコメントして終える。2回目で bead を `blocked` にして（PR なら元の bead も）claim を外し、replan が分け直す（[beads](reference.md#beads)）。
 - **R3 で進めないとき**だけ `needs-human` を付け、止まった場所、足りない権限、人にしてほしいこと（手順と目安の時間）、用意すれば次から AI ができるかをコメントに書き、ほかの仕事は続ける。迷う・好みが分からない、は頼む理由にせず、ループが決めて設計判断に書く。
 - 1回の起動で扱うのは build が PR 1本か Issue 1件、patrol が新規所見3件まで（polish は止めている。再開時は polish.md）。提案は patrol・replan（polish）がそれぞれ2件まで。
 - 最後に `orca worktree set --worktree active --comment "<結果1行>"`。
