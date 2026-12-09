@@ -63,3 +63,68 @@ export function placeFreeBoardNoteNear(
     ) ?? placeFreeBoardNote(existing)
   );
 }
+
+// 書いた人の画面で見えている所（書く欄・道具・見出しを除く）。板の座標で表す。
+export type FreeBoardPlacementArea = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+// 見えている所の縁から空ける幅。
+const AREA_MARGIN = 16;
+// 付箋どうし・線との間に空けたい幅。重なりを数えるときに付箋を広げて見る。
+const PLACEMENT_GAP = 12;
+// 散らす置き場所を試す回数。
+const PLACEMENT_TRIES = 80;
+// 線との重なりは、付箋との重なりより軽く数える（線の上に置くほうがまし）。
+const STROKE_WEIGHT = 0.3;
+
+function overlapArea(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return width > 0 && height > 0 ? width * height : 0;
+}
+
+// 書いた人の見えている所の中で、付箋・線と重ならない所へ散らして置く。
+// 置き場所はサーバーが 1 度だけ決めて全員に配るので、全員に同じ所へ出る。
+// 空いた所が無ければ、重なりがいちばん小さい所に置く（見えている所からは出さない）。
+export function placeFreeBoardNoteInArea(
+  existing: readonly Placed[],
+  area: FreeBoardPlacementArea,
+  {
+    random,
+    strokes = [],
+  }: {
+    random: () => number;
+    strokes?: readonly FreeBoardPlacementArea[];
+  },
+): { x: number; y: number } {
+  const spanX = area.width - NOTE_WIDTH - AREA_MARGIN * 2;
+  const spanY = area.height - NOTE_HEIGHT - AREA_MARGIN * 2;
+  const minX = area.x + (spanX >= 0 ? AREA_MARGIN : 0);
+  const minY = area.y + (spanY >= 0 ? AREA_MARGIN : 0);
+  const notes = existing.map((note) => ({
+    x: note.x - PLACEMENT_GAP,
+    y: note.y - PLACEMENT_GAP,
+    width: NOTE_WIDTH + PLACEMENT_GAP * 2,
+    height: (note.height ?? NOTE_HEIGHT) + PLACEMENT_GAP * 2,
+  }));
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
+    const x = Math.round(minX + Math.max(0, spanX) * random());
+    const y = Math.round(minY + Math.max(0, spanY) * random());
+    const box = { x, y, width: NOTE_WIDTH, height: NOTE_HEIGHT };
+    let score = 0;
+    for (const note of notes) score += overlapArea(box, note);
+    for (const stroke of strokes)
+      score += overlapArea(box, stroke) * STROKE_WEIGHT;
+    if (best === null || score < best.score) best = { x, y, score };
+    if (score === 0) break;
+  }
+  return best ? { x: best.x, y: best.y } : { x: minX, y: minY };
+}

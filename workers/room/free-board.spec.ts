@@ -1,6 +1,7 @@
 // フリーボード。開始待ちで中の参加者なら誰でも「流れに沿って」と「フリーボード」を選べ、
 // フリーボードで始めると、書いた付箋はすぐ全員の板に出て、置き場所はアプリが決める。
 import { afterEach, describe, expect, it } from "vitest";
+import { NOTE_HEIGHT, NOTE_WIDTH } from "../../contracts/board";
 import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import {
   connectRoomAs,
@@ -178,6 +179,39 @@ describe("フリーボードで進める", () => {
     const q = (second as { note: { x: number; y: number } }).note;
     expect(p.x !== q.x || p.y !== q.y).toBe(true);
     expect(Math.abs(p.x - q.x) >= 200 || Math.abs(p.y - q.y) >= 150).toBe(true);
+  });
+
+  it("書いた人の見えている所を送ると、その中の空いた所に散らして置き、全員に同じ所で届く", async () => {
+    const { a, b } = await startFree();
+    const area = { x: 5000, y: -3000, width: 1200, height: 640 };
+    const placed: { x: number; y: number }[] = [];
+    for (const content of ["古着の交換会", "駅前で朝市", "夜の図書室"]) {
+      send(a, {
+        type: "note:create",
+        content,
+        operationId: crypto.randomUUID(),
+        placementArea: area,
+      });
+      const mine = (await replyOf(a, "note:inserted")) as {
+        note: { x: number; y: number };
+      };
+      const theirs = (await replyOf(b, "note:inserted")) as {
+        note: { x: number; y: number };
+      };
+      expect(theirs.note).toMatchObject({ x: mine.note.x, y: mine.note.y });
+      expect(mine.note.x).toBeGreaterThanOrEqual(area.x);
+      expect(mine.note.y).toBeGreaterThanOrEqual(area.y);
+      expect(mine.note.x + NOTE_WIDTH).toBeLessThanOrEqual(area.x + area.width);
+      expect(mine.note.y + NOTE_HEIGHT).toBeLessThanOrEqual(
+        area.y + area.height,
+      );
+      for (const other of placed)
+        expect(
+          Math.abs(other.x - mine.note.x) >= NOTE_WIDTH ||
+            Math.abs(other.y - mine.note.y) >= NOTE_HEIGHT,
+        ).toBe(true);
+      placed.push(mine.note);
+    }
   });
 
   it("ほかの人の付箋も書き直せ、動かせる", async () => {

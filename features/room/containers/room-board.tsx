@@ -39,6 +39,7 @@ import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import type { BranchToolAction } from "../logic/free-board-branches";
+import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { roomStepKindOf } from "../logic/room-analytics";
 import type { Member } from "../logic/room-reducer";
@@ -768,8 +769,6 @@ export function RoomBoard({
     [send],
   );
 
-  const handleAddPrivateNote = notes.requestAddNote;
-
   // フェーズ2では決定課題を、フェーズ3では決定課題と決定した問いを掲示する。
   // 持ち越しはフェーズ昇順の配列なので、由来フェーズで取り出す。
   const currentPhase =
@@ -881,6 +880,33 @@ export function RoomBoard({
     fittedAutoGroupingRef.current = autoGrouping.appliedCount;
     onFitToNotes();
   }, [autoGrouping.appliedCount, onFitToNotes]);
+
+  // フリーボードでは、書いた人の見えている所を添えて送る。サーバーがその中の空いた所に置き、
+  // 全員に同じ所で配る（画面の外や書く欄の下に出さない）。
+  const { requestAddNote } = notes;
+  const freeBoardPhase = roomState.phase.kind === "free";
+  const { boardScrollerRef, camera: boardCamera } = boardInteractions;
+  const boardLiveCamera = boardInteractions.liveCamera;
+  const handleAddPrivateNote = useCallback(
+    (content?: string): string | null => {
+      const viewport = boardScrollerRef.current;
+      if (!freeBoardPhase || !viewport) return requestAddNote(content);
+      const rect = viewport.getBoundingClientRect();
+      const area = freeBoardPlacementArea({
+        size: { width: rect.width, height: rect.height },
+        insets: getBoardFitInsets(viewport),
+        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+      });
+      return requestAddNote(content, area ?? undefined);
+    },
+    [
+      boardCamera,
+      boardLiveCamera,
+      boardScrollerRef,
+      freeBoardPhase,
+      requestAddNote,
+    ],
+  );
 
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
   const presenterCamera =

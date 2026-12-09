@@ -10,6 +10,7 @@ import {
 import {
   FREE_BOARD_NOTE_LIMIT,
   placeFreeBoardNote,
+  placeFreeBoardNoteInArea,
   placeFreeBoardNoteNear,
 } from "../../contracts/free-board-placement";
 import {
@@ -22,6 +23,7 @@ import {
   canPublishNoteInTurn,
   canReturnNoteToPrivateInTurn,
 } from "../../contracts/sharing";
+import { listBoardStrokeBounds } from "./board-strokes";
 import type { SocketAttachment } from "./broadcast";
 import { getDecision } from "./decisions";
 import {
@@ -196,8 +198,14 @@ export const noteHandlers: MessageHandlers<
       });
       return;
     }
+    // 書いた人の見えている所が届けば、その中の空いた所へ散らして置く。
     const position = free
-      ? placeFreeBoardNote(footprints)
+      ? message.placementArea
+        ? placeFreeBoardNoteInArea(footprints, message.placementArea, {
+            random: Math.random,
+            strokes: listBoardStrokeBounds(ctx.sql),
+          })
+        : placeFreeBoardNote(footprints)
       : {
           x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
           y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,

@@ -403,6 +403,20 @@ export const CarryoverSchema = z.strictObject({
 });
 export type Carryover = z.infer<typeof CarryoverSchema>;
 
+// 見えている所の幅・高さの上限。とても引いた画面では、書く側が中央をこの大きさに切る。
+export const FREE_BOARD_PLACEMENT_AREA_MAX_SIZE = 50_000;
+const PlacementAreaSizeSchema = z
+  .number()
+  .finite()
+  .positive()
+  .max(FREE_BOARD_PLACEMENT_AREA_MAX_SIZE);
+export const FreeBoardPlacementAreaSchema = z.strictObject({
+  x: CanvasCoordinateSchema,
+  y: CanvasCoordinateSchema,
+  width: PlacementAreaSizeSchema,
+  height: PlacementAreaSizeSchema,
+});
+
 const NotePositionSchema = {
   x: CanvasCoordinateSchema,
   y: CanvasCoordinateSchema,
@@ -578,6 +592,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cursor:leave") }),
   // content はテンプレート・具体例を起点にしたプリフィル付き作成用。
   // 手動作成は operationId で成功・拒否を照合し、他タブの作成と区別する。
+  // placementArea はフリーボードで書いた人の画面に見えている所（板の座標）。
+  // サーバーがこの中の空いた所に置き場所を決め、全員に同じ所で配る。
   z.strictObject({
     type: z.literal("note:create"),
     content: z
@@ -585,6 +601,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
       .max(NOTE_CONTENT_MAX_LENGTH, "本文は2000文字以内で入力してください。")
       .optional(),
     operationId: OptimisticOperationIdSchema.optional(),
+    placementArea: FreeBoardPlacementAreaSchema.optional(),
   }),
   z.strictObject({
     type: z.literal("note:publish"),

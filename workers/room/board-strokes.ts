@@ -127,3 +127,25 @@ export const boardStrokeHandlers: MessageHandlers<
     });
   },
 };
+
+// 線ごとの外接矩形（板の座標）。フリーボードで書いた付箋を線と重ならない所へ置くのに使う。
+export function listBoardStrokeBounds(
+  sql: SqlStorage,
+): { x: number; y: number; width: number; height: number }[] {
+  return listBoardStrokes(sql).flatMap((stroke) => {
+    const xs = stroke.points.filter((_, index) => index % 2 === 0);
+    const ys = stroke.points.filter((_, index) => index % 2 === 1);
+    if (xs.length === 0 || ys.length === 0) return [];
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const pad = stroke.width;
+    return [
+      {
+        x: minX - pad,
+        y: minY - pad,
+        width: Math.max(...xs) - minX + pad * 2,
+        height: Math.max(...ys) - minY + pad * 2,
+      },
+    ];
+  });
+}
