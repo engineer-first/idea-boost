@@ -3,6 +3,7 @@
 import { Pause, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import type { FlowSteps } from "@/contracts/flow-steps";
 import type { FlowStep } from "@/contracts/room-flow";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { boardSampleSceneAt } from "../logic/board-sample-scene";
@@ -26,6 +27,8 @@ export type FlowBoardSampleProps = {
   // 並んでいるステップ（外したステップは含めない）。
   steps: readonly FlowStep[];
   skippedSteps: SkippedSteps;
+  // ルームのステップの並び（ADR 0045）。並べ替えた順の予告の行き先を、その並びで示す。
+  flowSteps?: FlowSteps | null;
   selected: string;
   onSelect: (key: string) => void;
   // 押したボタンが見本ごと別の所へ移りうる選び方（印・止める）。移った先の同じボタンへ
@@ -40,6 +43,7 @@ export type FlowBoardSampleProps = {
 export function FlowBoardSample({
   steps,
   skippedSteps,
+  flowSteps = null,
   selected,
   onSelect,
   onSelectKeepingFocus,
@@ -137,13 +141,18 @@ export function FlowBoardSample({
                 transform: `scale(${scale})`,
               }}
             >
-              <SkippedStepsProvider skippedSteps={skippedSteps}>
+              <SkippedStepsProvider
+                skippedSteps={skippedSteps}
+                flowSteps={flowSteps}
+              >
                 <AdvanceNoticeBand
                   cause="timer"
                   phase={{
                     kind: "step",
                     phase: scene.phase,
-                    step: Number(scene.key.split("-")[1]),
+                    step:
+                      steps.find((step) => step.key === scene.key)?.step ??
+                      Number(scene.key.split("-")[1]),
                   }}
                   endsAt={playing.endsAt}
                   durationMs={BOARD_SAMPLE_NOTICE_MS}

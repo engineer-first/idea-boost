@@ -1,4 +1,4 @@
-import { Plus, Undo2, X } from "lucide-react";
+import { Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   type ReactNode,
@@ -24,6 +24,11 @@ import {
   isBoardFeatureOn,
 } from "@/contracts/board-features";
 import type { BoardMode } from "@/contracts/board-mode";
+import {
+  boardFlowStepsOf,
+  defaultFlowSteps,
+  type FlowSteps,
+} from "@/contracts/flow-steps";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import {
   DEFAULT_NOTE_STYLE,
@@ -31,7 +36,6 @@ import {
   type NoteStyle,
 } from "@/contracts/note-style";
 import {
-  listFlowSteps,
   type PhaseNumber,
   ROOM_FLOW,
   type StepKind,
@@ -49,6 +53,17 @@ import {
   StepKeySchema,
   type StepMinutesMap,
 } from "@/contracts/step-minutes";
+import {
+  canMoveStep,
+  insertStepAfter,
+  isPresetOrder,
+  moveStepBefore,
+  moveStepBy,
+  presetOrderOf,
+  removeStepFrom,
+  skippedStepsOf,
+  stepMoveTargets,
+} from "../logic/flow-step-order";
 import {
   addableStepsOf,
   FLOW_PART_KINDS,
@@ -99,6 +114,11 @@ export type LobbyFlowGuideProps = {
   skippedSteps?: SkippedSteps;
   onSkipToggle?: (step: SkippableStepKey) => void;
   skipDisabled?: boolean;
+  // ルームのステップの並び（ADR 0045）と、並び全体を送る操作。両方を渡されたときだけ、
+  // 行を並べ替えられる（共有と決定の間の行を、持って動かすか Alt＋↑↓）。プリセットの順に
+  // 戻った並びは外したステップとして送るかを、渡した側が決める。
+  flowSteps?: FlowSteps | null;
+  onArrange?: (steps: FlowSteps) => void;
   // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
   consult?: ReactNode;
   // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
@@ -450,6 +470,8 @@ export function LobbyFlowGuide({
   skippedSteps,
   onSkipToggle,
   skipDisabled = false,
+  flowSteps: roomFlowSteps = null,
+  onArrange,
   consult,
   boardMode = "flow",
   onBoardModeChange,
@@ -475,12 +497,49 @@ export function LobbyFlowGuide({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const overview = getLobbyFlowOverview(
+  // 並べ替えを送れるときは、ルームの並びが正（ADR 0045）。並べ替えた（プリセットの順でない）
+  // 並びでは、外したステップも並びから求める（並べ替えた後の足し外しは並びとして送るため）。
+  const reorderable = !!onSkipToggle && !!onArrange && !!roomFlowSteps;
+  const arranged =
+    roomFlowSteps && !isPresetOrder(roomFlowSteps) ? roomFlowSteps : null;
+  const skipped: SkippedSteps = arranged
+    ? skippedStepsOf(arranged, startPhase, skippedSteps ?? [])
+    : (skippedSteps ?? []);
+  // 並べ替えに使う今の並び。プリセットの順のうちは、まだ届いていない自分の足し外しも映すよう
+  // 外したステップから作る。
+  const currentSteps: FlowSteps =
+    arranged ?? defaultFlowSteps(skipped, startPhase);
+  const presetOverview = getLobbyFlowOverview(
     locale === "en" ? "en" : "ja",
     stepMinutes,
-    skippedSteps,
+    skipped,
     startPhase,
   );
+  const rankOf = (key: string) => {
+    const index = currentSteps.findIndex((step) => step.id === key);
+    return index < 0 ? Number.POSITIVE_INFINITY : index;
+  };
+  const overview = arranged
+    ? {
+        ...presetOverview,
+        phases: presetOverview.phases.map((phase) => ({
+          ...phase,
+          steps: [...phase.steps].sort(
+            (a, b) => rankOf(a.number) - rankOf(b.number),
+          ),
+        })),
+      }
+    : presetOverview;
+  // 行の前の「行の間」の名前（data-flow-gap）。手前の行の既定の番号で付ける（先頭は 0）。
+  const rowGapIds = new Map<string, string>();
+  for (const phase of overview.phases) {
+    let previous = 0;
+    for (const step of phase.steps) {
+      if (step.skipped) continue;
+      rowGapIds.set(step.number, `${phase.phase}:${previous}`);
+      previous = Number(step.number.split("-")[1]);
+    }
+  }
   const startChoice: StartChoice =
     boardMode === "free" ? "free" : startPhase === 3 ? "ideas" : "flow";
   // 進め方と始めるフェーズは別の設定なので、選んだ形になるよう違うほうだけを送る。
@@ -500,7 +559,6 @@ export function LobbyFlowGuide({
     ? resolveIdeaMapAxisLabels(ideaMapSettings, locale === "en" ? "en" : "ja")
     : null;
   const editable = !!onSkipToggle;
-  const skipped: readonly string[] = skippedSteps ?? [];
   const steps = new Map(
     overview.phases.flatMap((phase) =>
       phase.steps.map((step) => [step.number, step] as const),
@@ -523,11 +581,13 @@ export function LobbyFlowGuide({
   // 2軸評価を外しても 3-2 から2軸マップは出るので、軸の名前の入口は 3-2 の行へ移す。
   const ideaMapSettingsStep = skipped.includes("3-3") ? "3-2" : "3-3";
 
-  // 直前に外した・足したステップ。「元に戻す」で同じステップを渡し直す。
-  const [lastChange, setLastChange] = useState<{
-    key: SkippableStepKey;
-    action: "removed" | "added";
-  } | null>(null);
+  // 直前に外した・足した・動かしたステップ。「元に戻す」で変える前へ戻す。
+  // 並べ替えられるときは、変える前の並び（before）へ戻し、動かした順も戻す。
+  const [lastChange, setLastChange] = useState<
+    | { key: SkippableStepKey; action: "removed" | "added"; before?: FlowSteps }
+    | { key: string; action: "moved"; before: FlowSteps }
+    | null
+  >(null);
   // 始めるフェーズを変えたら、見えなくなったステップを戻す知らせは消す。
   const [lastChangePhase, setLastChangePhase] = useState(startPhase);
   if (lastChangePhase !== startPhase) {
@@ -563,25 +623,79 @@ export function LobbyFlowGuide({
         )
         ?.focus();
   }, [pendingFocus, listedNow]);
+  // 足し外し。並べ替えた並びでは並びとして送り、順を崩さない（外したステップとして送ると、
+  // RoomDO は並べ替えをやめてプリセットの順に戻す）。プリセットの順のうちは今までどおり。
+  const toggleStep = (key: SkippableStepKey) => {
+    if (!arranged || !onArrange) {
+      onSkipToggle?.(key);
+      return;
+    }
+    if (!skipped.includes(key)) {
+      onArrange(removeStepFrom(arranged, key));
+      return;
+    }
+    const gap = insertionGapOf(key, skipped);
+    if (gap)
+      onArrange(insertStepAfter(arranged, key, `${gap.phase}-${gap.after}`));
+  };
+  // 動かした行は、並びが変わって描き直された後もフォーカスを持ったままにする
+  // （ブラウザは、動かした要素のフォーカスを外す）。
+  const [movedFocus, setMovedFocus] = useState<string | null>(null);
+  const order = currentSteps.map((step) => step.id).join(",");
+  useLayoutEffect(() => {
+    if (!movedFocus || !order) return;
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-flow-step="${movedFocus}"]`,
+    );
+    if (row && document.activeElement !== row) row.focus();
+  }, [movedFocus, order]);
+  const moveStep = (
+    key: string,
+    next: FlowSteps | null,
+    keepFocus: boolean,
+  ) => {
+    if (!next || !onArrange || skipDisabled) return;
+    setLastChange({ key, action: "moved", before: currentSteps });
+    setMovedFocus(keepFocus ? key : null);
+    onArrange(next);
+  };
   const removeStep = (key: string) => {
     if (!onSkipToggle || skipDisabled || !isRemovableStep(key, skipped)) return;
     const step = key as SkippableStepKey;
-    onSkipToggle(step);
-    setLastChange({ key: step, action: "removed" });
+    setMovedFocus(null);
+    toggleStep(step);
+    setLastChange({
+      key: step,
+      action: "removed",
+      before: reorderable ? currentSteps : undefined,
+    });
     setPendingFocus({ key: step, shown: false, to: "undo" });
   };
   const addStep = (key: SkippableStepKey) => {
     if (!onSkipToggle || skipDisabled || !skipped.includes(key)) return;
-    onSkipToggle(key);
-    setLastChange({ key, action: "added" });
+    setMovedFocus(null);
+    toggleStep(key);
+    setLastChange({
+      key,
+      action: "added",
+      before: reorderable ? currentSteps : undefined,
+    });
     setPendingFocus({ key, shown: true, to: "row" });
   };
   const undoChange = () => {
     if (!lastChange || !onSkipToggle) return;
+    if (lastChange.action === "moved") {
+      // 動かす前の並びへ戻す。行はそのまま、フォーカスも動かさない。
+      onArrange?.(lastChange.before);
+      setLastChange(null);
+      return;
+    }
     const isSkipped = skipped.includes(lastChange.key);
     // ほかの人がもう戻していたら、渡し直さない（渡すと逆の変更になる）。
-    if (lastChange.action === "removed" ? isSkipped : !isSkipped)
-      onSkipToggle(lastChange.key);
+    if (lastChange.action === "removed" ? isSkipped : !isSkipped) {
+      if (lastChange.before && onArrange) onArrange(lastChange.before);
+      else toggleStep(lastChange.key);
+    }
     // 「元に戻す」は消えるので、戻した行か、外した行が入る行の間の＋へ移す。
     setPendingFocus(
       lastChange.action === "removed"
@@ -603,8 +717,17 @@ export function LobbyFlowGuide({
     partsRef,
     disabled: !editable || skipDisabled,
     onDropAt: (source, gap) => {
-      // 並んでいる行は元の所にしか入らないので、離しても何も変わらない。
-      if (source.type !== "part") return;
+      // 並べ替えられるときは、離した所の後ろの行の前へ入れる。
+      if (source.type === "step") {
+        const before = [...rowGapIds].find(([, id]) => id === gap)?.[0];
+        if (before)
+          moveStep(
+            source.key,
+            moveStepBefore(currentSteps, source.key, before),
+            false,
+          );
+        return;
+      }
       const key = flowDropTargets(source, skipped, startPhase).find(
         (target) => gapIdOf(target) === gap,
       );
@@ -614,8 +737,10 @@ export function LobbyFlowGuide({
       if (source.type === "step") removeStep(source.key);
     },
   });
-  // 盤面の見本で見せるステップ。外したら先頭へ戻す。
-  const flowSteps = boardSample ? listFlowSteps(skipped, startPhase) : [];
+  // 盤面の見本で見せるステップ。外したら先頭へ戻す。並べ替えた順で、見本の盤面も変わる。
+  const flowSteps = boardSample
+    ? boardFlowStepsOf(arranged, skipped, startPhase)
+    : [];
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const previewed = flowSteps.some((step) => step.key === previewKey)
     ? previewKey
@@ -693,7 +818,8 @@ export function LobbyFlowGuide({
     boardSample && previewed ? (
       <FlowBoardSample
         steps={flowSteps}
-        skippedSteps={skippedSteps ?? []}
+        skippedSteps={skipped}
+        flowSteps={arranged}
         selected={previewed}
         onSelect={setPreviewKey}
         onSelectKeepingFocus={(key, target) => {
@@ -1056,11 +1182,21 @@ export function LobbyFlowGuide({
                                           type: "step",
                                           key: step.number,
                                         },
-                                        targets: flowDropTargets(
-                                          { type: "step", key: step.number },
-                                          skipped,
-                                          startPhase,
-                                        ).map(gapIdOf),
+                                        targets: reorderable
+                                          ? stepMoveTargets(
+                                              currentSteps,
+                                              step.number,
+                                            ).flatMap(
+                                              (id) => rowGapIds.get(id) ?? [],
+                                            )
+                                          : flowDropTargets(
+                                              {
+                                                type: "step",
+                                                key: step.number,
+                                              },
+                                              skipped,
+                                              startPhase,
+                                            ).map(gapIdOf),
                                         removable,
                                       });
                                     }
@@ -1071,6 +1207,24 @@ export function LobbyFlowGuide({
                                   ? (event) => {
                                       if (event.target !== event.currentTarget)
                                         return;
+                                      if (
+                                        reorderable &&
+                                        event.altKey &&
+                                        (event.key === "ArrowUp" ||
+                                          event.key === "ArrowDown")
+                                      ) {
+                                        event.preventDefault();
+                                        moveStep(
+                                          step.number,
+                                          moveStepBy(
+                                            currentSteps,
+                                            step.number,
+                                            event.key === "ArrowUp" ? -1 : 1,
+                                          ),
+                                          true,
+                                        );
+                                        return;
+                                      }
                                       if (
                                         (event.key === "Delete" ||
                                           event.key === "Backspace") &&
@@ -1189,7 +1343,7 @@ export function LobbyFlowGuide({
             {editable ? (
               <>
                 <p id={moveHintId} className="sr-only">
-                  {t("moveHint")}
+                  {t(reorderable ? "moveHintReorder" : "moveHint")}
                 </p>
                 {/* 知らせの文だけを読み上げ、「元に戻す」はその隣に置く。 */}
                 <div
@@ -1201,7 +1355,9 @@ export function LobbyFlowGuide({
                       ? translate(
                           lastChange.action === "removed"
                             ? "removedStep"
-                            : "addedStep",
+                            : lastChange.action === "added"
+                              ? "addedStep"
+                              : "movedStep",
                           { step: stepLabel(lastChange.key) },
                         )
                       : null}
@@ -1218,6 +1374,22 @@ export function LobbyFlowGuide({
                     </button>
                   ) : null}
                 </div>
+                {/* 並べ替えた順は、外したステップを保ったままプリセットの順へ戻せる（ADR 0045）。 */}
+                {arranged && onArrange ? (
+                  <button
+                    type="button"
+                    className={styles.undo}
+                    disabled={skipDisabled}
+                    onClick={() => {
+                      setLastChange(null);
+                      setMovedFocus(null);
+                      onArrange(presetOrderOf(arranged, startPhase));
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" className="size-4" />
+                    {t("resetOrder")}
+                  </button>
+                ) : null}
               </>
             ) : null}
             {drag

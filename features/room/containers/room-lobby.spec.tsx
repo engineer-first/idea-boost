@@ -9,8 +9,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
@@ -830,6 +832,70 @@ describe("ステップの時間の打ち替え", () => {
       name: /の時間（分）$/,
     }))
       expect(field).toBeDisabled();
+  });
+});
+
+describe("ステップを並べ替える（ADR 0045）", () => {
+  function openWithSteps(flowSteps: ReturnType<typeof defaultFlowSteps>) {
+    const { socket } = renderStart({ open: false });
+    act(() => {
+      socket.simulateOpen();
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: {},
+        skippedSteps: [],
+        boardMode: "flow",
+        startPhase: 1,
+        flowSteps,
+      });
+    });
+    const sent = () => socket.sent.map((data) => JSON.parse(data));
+    return { sent };
+  }
+  const rowOf = (key: string) => {
+    const row = screen
+      .getByTestId("lobby-flow-guide")
+      .querySelector<HTMLElement>(`li[data-flow-step="${key}"]`);
+    if (!row) throw new Error(`${key} の行が無い`);
+    return row;
+  };
+
+  it("Alt＋↓で動かした並びを RoomDO へ送る", async () => {
+    const { sent } = openWithSteps(defaultFlowSteps([], 1));
+    rowOf("1-3").focus();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const arranged = sent().filter(
+      (message) => message.type === "room:flow-steps",
+    );
+    expect(arranged).toHaveLength(1);
+    expect(
+      arranged[0].steps.slice(0, 5).map((step: { id: string }) => step.id),
+    ).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+  });
+
+  it("並べ替えた順を元に戻すと、並びでなく外したステップとして送り、プリセットの順に戻す", async () => {
+    const moved = defaultFlowSteps(["3-3"], 1);
+    const index = moved.findIndex((step) => step.id === "1-3");
+    [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
+    const { sent } = openWithSteps(moved);
+    await userEvent.click(
+      screen.getByRole("button", { name: "ステップの順を元に戻す" }),
+    );
+    expect(
+      sent().filter((message) => message.type === "room:flow-steps"),
+    ).toEqual([]);
+    expect(
+      sent().filter((message) => message.type === "room:skipped-steps"),
+    ).toEqual([expect.objectContaining({ skippedSteps: ["3-3"] })]);
   });
 });
 

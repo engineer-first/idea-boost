@@ -288,9 +288,12 @@
     "addAfter": "{step}の後ろに足す",
     "addStep": "{step}を足す",
     "moveHint": "順番は変えられません。外せるステップは、Delete か部品の一覧へ戻すと外れます。",
+    "moveHintReorder": "Alt＋↑↓で、共有と決定の間のステップの順番を変えられます。外せるステップは、Delete か部品の一覧へ戻すと外れます。",
     "removedStep": "{step}を外しました",
     "addedStep": "{step}を足しました",
-    "undo": "元に戻す"
+    "movedStep": "{step}を動かしました",
+    "undo": "元に戻す",
+    "resetOrder": "ステップの順を元に戻す"
   },
   "boardHeader": {
     "votingComplete": "投票完了",

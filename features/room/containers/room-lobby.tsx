@@ -33,11 +33,13 @@ import {
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
+import { isPresetOrder, skippedStepsOf } from "../logic/flow-step-order";
 import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
 import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
+import { useFlowSteps } from "../logic/use-flow-steps";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
@@ -177,6 +179,14 @@ export function RoomLobby({
   });
   const skippedSteps = useSkippedSteps({
     skippedSteps: roomState.skippedSteps,
+    connected: connectionStatus === "open",
+    blocked: isStarting || isLeaving || !isLobby(roomState.phase),
+    send,
+    onFailure: setLobbyFailure,
+    onRecovered: withdrawLobbyFailure,
+  });
+  const flowSteps = useFlowSteps({
+    flowSteps: roomState.flowSteps,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
@@ -352,6 +362,7 @@ export function RoomLobby({
     if (stepMinutes.applyMessage(message)) return;
     if (ideaMapSettings.applyMessage(message)) return;
     if (skippedSteps.applyMessage(message)) return;
+    if (flowSteps.applyMessage(message)) return;
     if (boardMode.applyMessage(message)) return;
     if (startPhase.applyMessage(message)) return;
     if (boardFeatures.applyMessage(message)) return;
@@ -439,6 +450,22 @@ export function RoomLobby({
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skippedSteps}
+      flowSteps={{
+        flowSteps: flowSteps.flowSteps,
+        disabled: flowSteps.disabled,
+        // プリセットの順に戻った並びは、外したステップとして送る。RoomDO は並べ替えをやめ、
+        // 今と同じ並びとして読む（ADR 0045）。
+        arrange: (steps) =>
+          isPresetOrder(steps)
+            ? skippedSteps.replace(
+                skippedStepsOf(
+                  steps,
+                  startPhase.startPhase,
+                  skippedSteps.skippedSteps,
+                ),
+              )
+            : flowSteps.arrange(steps),
+      }}
       boardMode={boardMode}
       startPhase={startPhase}
       boardFeatures={boardFeatures}
