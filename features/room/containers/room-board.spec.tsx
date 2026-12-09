@@ -5147,7 +5147,7 @@ describe("フリーボード", () => {
       timer: { status: "idle" },
     });
     fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
-    fireEvent.click(screen.getByRole("button", { name: "決める" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定へ進む" }));
     expectSent(socket, {
       type: "phase:next",
       expectedPhase: { kind: "free" },
@@ -5234,7 +5234,7 @@ describe("フリーボード", () => {
       timer: { status: "idle" },
     });
     fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
-    expect(screen.getByRole("button", { name: "決める" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "決定へ進む" })).toBeDisabled();
   });
 
   it("「投票」でいつでも投票モードに入り、シールを貼れる。もう一度押すと抜け、書く欄に戻る", () => {
@@ -5280,6 +5280,25 @@ describe("フリーボード", () => {
     expect(voteTool).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
+  });
+
+  it("投票モードの途中でペンに持ち替えると、投票モードから抜ける", () => {
+    connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const controls = within(screen.getByTestId("canvas-zoom-controls"));
+    fireEvent.click(controls.getByRole("button", { name: "投票" }));
+    expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
+    fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
+    expect(controls.getByRole("button", { name: "投票" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+    expect(
+      screen.getByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeInTheDocument();
   });
 
   it("ペンを持ち替えられない間は、投票モードに入らない", () => {

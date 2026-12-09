@@ -2145,7 +2145,7 @@
     },
     "next": {
       "menu": "What's next",
-      "vote": "Decide",
+      "vote": "Go to decision",
       "voteHint": "Pick one idea, looking at the votes"
     },
     "branch": {
