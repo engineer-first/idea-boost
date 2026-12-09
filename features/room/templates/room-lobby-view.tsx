@@ -19,6 +19,7 @@ import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardModeControls } from "../logic/use-board-mode";
+import type { FlowStepsControls } from "../logic/use-flow-steps";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { NoteStyleControls } from "../logic/use-note-style";
@@ -73,6 +74,8 @@ export type RoomLobbyViewProps = {
   // 2軸の軸の名前と背景の型。渡さない画面では入口を出さない。
   ideaMapSettings?: IdeaMapSettingsControls;
   skippedSteps?: SkippedStepsControls;
+  // ルームのステップの並びと、並べ替えを送る操作（ADR 0045）。並びを配らない旧サーバーでは並べ替えない。
+  flowSteps?: FlowStepsControls;
   // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。渡さない画面では選ぶ欄を出さない。
   boardMode?: BoardModeControls;
   // 始めるフェーズ。渡さない画面や旧サーバーでは、アイデアだけ出すを選べない。
@@ -112,6 +115,7 @@ export function RoomLobbyView({
   stepMinutes,
   ideaMapSettings,
   skippedSteps,
+  flowSteps,
   connectedUserIds,
   recipeConsult,
   boardMode,
@@ -335,8 +339,15 @@ export function RoomLobbyView({
           }
           skippedSteps={skippedSteps?.skippedSteps}
           onSkipToggle={skippedSteps?.toggle}
+          flowSteps={flowSteps?.flowSteps}
+          onArrange={flowSteps?.arrange}
           skipDisabled={
-            !skippedSteps || skippedSteps.disabled || isStarting || isLeaving
+            !skippedSteps ||
+            skippedSteps.disabled ||
+            // 並べ替えを受け付けない旧サーバーでは、外す操作だけを見る。
+            (!!flowSteps?.flowSteps && flowSteps.disabled) ||
+            isStarting ||
+            isLeaving
           }
           boardMode={boardMode?.boardMode}
           onBoardModeChange={boardMode?.change}

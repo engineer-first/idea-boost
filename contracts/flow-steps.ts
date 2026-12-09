@@ -95,7 +95,7 @@ export type OrderedFlowStep = Omit<FlowStep, "key"> & {
 };
 
 // 既定の並びから外しただけの並び（識別子がすべて既定の鍵で、既定の順のまま）か。
-function isDefaultShaped(steps: readonly FlowStepItem[]): boolean {
+export function isDefaultShaped(steps: readonly FlowStepItem[]): boolean {
   let previous = 0;
   for (const item of steps) {
     if (!DEFAULT_STEP_ID.test(item.id)) return false;

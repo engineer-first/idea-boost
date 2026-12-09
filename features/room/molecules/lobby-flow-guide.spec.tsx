@@ -9,6 +9,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  defaultFlowSteps,
+  type FlowSteps,
+  isDefaultShaped,
+} from "@/contracts/flow-steps";
 import { ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
@@ -774,4 +779,184 @@ it("狭い幅で行をマウスで押してフォーカスが入っても、押�
     "data-scene",
     "1-4",
   );
+});
+
+// 開始待ちの容れ物と同じく、プリセットの順に戻った並びは外したステップとして持つ。
+function Arrangeable({
+  onArrange,
+  onSkipToggle,
+  remote,
+}: {
+  onArrange?: (steps: FlowSteps) => void;
+  onSkipToggle?: (key: SkippableStepKey) => void;
+  // ほかの人がルームの並びを変えたことを、テストから起こす。
+  remote?: { set?: (update: (current: FlowSteps) => FlowSteps) => void };
+}) {
+  const [steps, setSteps] = useState<FlowSteps>(defaultFlowSteps([], 1));
+  if (remote) remote.set = setSteps;
+  const skipped = defaultFlowSteps([], 1)
+    .map((step) => step.id)
+    .filter(
+      (id) => !steps.some((step) => step.id === id),
+    ) as SkippableStepKey[];
+  return (
+    <LobbyFlowGuide
+      skippedSteps={skipped}
+      flowSteps={steps}
+      onSkipToggle={(key) => {
+        onSkipToggle?.(key);
+        setSteps((current) =>
+          current.some((step) => step.id === key)
+            ? current.filter((step) => step.id !== key)
+            : defaultFlowSteps(
+                skipped.filter((id) => id !== key),
+                1,
+              ),
+        );
+      }}
+      onArrange={(next) => {
+        onArrange?.(next);
+        setSteps(next);
+      }}
+    />
+  );
+}
+
+const phaseRows = (phase: number) =>
+  Array.from(
+    screen
+      .getByTestId("lobby-flow-guide")
+      .querySelectorAll<HTMLElement>("li[data-flow-step]"),
+  )
+    .map((item) => item.dataset.flowStep ?? "")
+    .filter((key) => key.startsWith(`${phase}-`));
+
+describe("ステップを並べ替える（ADR 0045）", () => {
+  it("Alt＋↓・↑で、共有と決定の間の行を1つずつ動かし、動かしたことを知らせ、行にフォーカスを残す", async () => {
+    const user = userEvent.setup();
+    const onArrange = vi.fn();
+    render(<Arrangeable onArrange={onArrange} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+    expect(onArrange).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1-3 グループ化を4番目へ動かしました",
+    );
+    expect(row("1-3")).toHaveFocus();
+    // 決定より後へは動かさない。
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
+  });
+
+  it("並べ替えた順は「ステップの順を元に戻す」でプリセットの順へ戻り、外したステップはそのまま", async () => {
+    const user = userEvent.setup();
+    render(<Arrangeable />);
+    row("3-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を外す" }),
+    );
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-5"]);
+    await user.click(
+      screen.getByRole("button", { name: "プリセットの順に戻す" }),
+    );
+    expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-5"]);
+    // ボタンは消えるので、フォーカスは動かせる最初の行へ移る。
+    expect(row("1-4")).toHaveFocus();
+    expect(
+      screen.queryByRole("button", { name: "プリセットの順に戻す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("動かした後の「元に戻す」で、動かす前の順に戻る", async () => {
+    const user = userEvent.setup();
+    render(<Arrangeable />);
+    row("2-3").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(phaseRows(2)).toEqual(["2-1", "2-2", "2-3", "2-4"]);
+    row("3-4").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-4", "3-3", "3-5"]);
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
+    expect(row("3-4")).toHaveFocus();
+  });
+
+  it("並べ替えた後に外した・足したステップは、並びとして送り、順を崩さない", async () => {
+    const user = userEvent.setup();
+    const onArrange = vi.fn();
+    render(<Arrangeable onArrange={onArrange} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await user.click(screen.getByRole("button", { name: "1-4 投票を外す" }));
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-3", "1-5"]);
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
+    expect(onArrange).toHaveBeenCalledTimes(3);
+  });
+
+  it("並べ替えた後に外した後、ほかの人が並びを変えていたら、「元に戻す」は外した行だけを戻す", async () => {
+    const user = userEvent.setup();
+    const remote: {
+      set?: (update: (current: FlowSteps) => FlowSteps) => void;
+    } = {};
+    render(<Arrangeable remote={remote} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await user.click(screen.getByRole("button", { name: "1-4 投票を外す" }));
+    act(() =>
+      remote.set?.((current) => current.filter((step) => step.id !== "3-4")),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    // 外した行はプリセットの所へ戻り、ほかの人が外した 3-4 は外れたまま。
+    expect(phaseRows(1)).toContain("1-4");
+    expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-5"]);
+  });
+
+  it("動かした行がほかの人に外されていたら、後でその行が戻ってもフォーカスを奪わない", async () => {
+    const user = userEvent.setup();
+    const remote: {
+      set?: (update: (current: FlowSteps) => FlowSteps) => void;
+    } = {};
+    render(<Arrangeable remote={remote} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    let arranged: FlowSteps = [];
+    act(() =>
+      remote.set?.((current) => {
+        arranged = current;
+        return current.filter((step) => step.id !== "1-3");
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    row("2-3").focus();
+    act(() => remote.set?.(() => arranged));
+    expect(row("2-3")).toHaveFocus();
+  });
+
+  it("並べ替えていない間の外す・元に戻すは、今までどおりそのステップだけを切り替える", async () => {
+    const user = userEvent.setup();
+    const onArrange = vi.fn();
+    const onSkipToggle = vi.fn();
+    render(<Arrangeable onArrange={onArrange} onSkipToggle={onSkipToggle} />);
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を外す" }),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    expect(onSkipToggle.mock.calls).toEqual([["1-3"], ["1-3"]]);
+    expect(onArrange).not.toHaveBeenCalled();
+  });
+
+  it("並べ替えを送れない（並びを配らない旧サーバー）ときは、キーで動かさない", async () => {
+    const user = userEvent.setup();
+    render(<LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} />);
+    row("1-3").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
+    expect(isDefaultShaped(defaultFlowSteps([], 1))).toBe(true);
+  });
 });
