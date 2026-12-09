@@ -90,6 +90,7 @@ export const boardStrokeHandlers: MessageHandlers<
       ctx.reply({
         type: "error",
         code: "forbidden",
+        kind: "failure",
         message:
           "板に描ける線がいっぱいです。いらない線を消してから描いてください。",
       });

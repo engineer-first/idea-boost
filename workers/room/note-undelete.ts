@@ -274,6 +274,7 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
       ctx.reply({
         type: "error",
         code: "forbidden",
+        kind: "failure",
         message: `フリーボードに出せる付箋は ${FREE_BOARD_NOTE_LIMIT} 枚までです。`,
       });
       return;

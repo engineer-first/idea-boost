@@ -279,6 +279,18 @@ export const Reconnecting: Story = {
   name: "再接続中",
   args: { ...step(3, 1).args, connectionStatus: "closed" },
 };
+// 本人が直す必要のある失敗の帯。接続の案内と同じ所に出し、マイ付箋やタイマーと重ねない。
+export const FailureNotice: Story = {
+  ...step(3, 2),
+  name: "失敗の帯",
+  args: {
+    ...step(3, 2).args,
+    failureNotice: {
+      message: "進行の記録を保存できませんでした。もう一度お試しください。",
+      onDismiss: () => {},
+    },
+  },
+};
 export const Participant: Story = {
   ...step(3, 1),
   name: "参加者",

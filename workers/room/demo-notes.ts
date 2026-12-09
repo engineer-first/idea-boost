@@ -63,8 +63,14 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
 
 export const demoNoteHandlers: MessageHandlers<"demo:notes:add"> = {
   "demo:notes:add": (ctx, message) => {
-    const refuse = (text: string) =>
-      ctx.reply({ type: "error", code: "forbidden", message: text });
+    // 押した本人が知らないと直せない断り（1 人のルームでない・上限）は、失敗の印を付けて画面に出す。
+    const refuse = (text: string, failure = false) =>
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: text,
+        ...(failure ? { kind: "failure" as const } : {}),
+      });
     if (!isMember(ctx.sql, ctx.userId) || isRoomClosed(ctx.sql)) {
       refuse("デモの付箋を入れられません。");
       return;
@@ -74,7 +80,7 @@ export const demoNoteHandlers: MessageHandlers<"demo:notes:add"> = {
       .exec<{ count: number }>("SELECT COUNT(*) AS count FROM members")
       .one().count;
     if (memberCount !== 1) {
-      refuse("デモの付箋は、自分 1 人のルームにだけ入れられます。");
+      refuse("デモの付箋は、自分 1 人のルームにだけ入れられます。", true);
       return;
     }
     const texts = DEMO_NOTE_SETS[message.set];
@@ -95,6 +101,7 @@ export const demoNoteHandlers: MessageHandlers<"demo:notes:add"> = {
     if (existing.count + texts.length > AUTO_GROUPING_NOTE_LIMIT) {
       refuse(
         `付箋が多すぎるため、デモの付箋を入れられません（${AUTO_GROUPING_NOTE_LIMIT} 枚まで）。`,
+        true,
       );
       return;
     }

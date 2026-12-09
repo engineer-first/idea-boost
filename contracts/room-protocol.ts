@@ -1383,6 +1383,9 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     message: z.string(),
     // 楽観操作に起因する拒否だけが持つ。汎用エラーは省略する。
     operationId: OptimisticOperationIdSchema.optional(),
+    // 本人が知って直す必要のある失敗（保存できない・上限）だけが持つ。クライアントは直るまで画面に出す。
+    // 持たない断りは、遅れて届いた操作などの行き違いで、人は何もしなくてよい（画面に出さない）。
+    kind: z.literal("failure").optional(),
   }),
 ]);
 

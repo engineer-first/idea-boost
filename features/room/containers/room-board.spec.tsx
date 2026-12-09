@@ -1317,7 +1317,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByRole("timer")).toHaveTextContent("06:00");
   });
 
-  it("どの操作にも結び付かない断りは理由を通知し、断られた種類を数える", () => {
+  it("行き違いの断り（失敗の印なし）は画面に出さず、断られた種類だけを数える", () => {
     const { socket } = connectWithSnapshot([], { phase: buildPhaseStep(4) });
     captureAnalyticsEvent.mockClear();
 
@@ -1325,15 +1325,56 @@ describe("サーバーメッセージ → 画面反映", () => {
       socket.simulateServerMessage({
         type: "error",
         code: "forbidden",
-        message: "ホストのみ操作できます。",
+        message: "この操作を行う権限がありません。",
       }),
     );
 
-    expect(notifyMocks.error).toHaveBeenCalledWith("ホストのみ操作できます。");
+    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith(
       "room_operation_rejected",
       { code: "forbidden", board: "step" },
     );
+  });
+
+  it("本人が直す必要のある失敗は、閉じるか状態が届き直すまで帯で出し続ける", () => {
+    const { socket } = connectWithSnapshot([], { phase: buildPhaseStep(4) });
+
+    act(() =>
+      socket.simulateServerMessage({
+        type: "error",
+        code: "invalid-message",
+        kind: "failure",
+        message: "進行の記録を保存できませんでした。もう一度お試しください。",
+      }),
+    );
+
+    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+      "進行の記録を保存できませんでした。もう一度お試しください。",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
+
+    act(() =>
+      socket.simulateServerMessage({
+        type: "error",
+        code: "forbidden",
+        kind: "failure",
+        message:
+          "板に描ける線がいっぱいです。いらない線を消してから描いてください。",
+      }),
+    );
+    expect(screen.getByTestId("board-failure-notice")).toBeInTheDocument();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phaseRevision: 1,
+        phase: buildPhaseStep(5),
+        decision: null,
+      }),
+    );
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
   });
 
   it("snapshot の付箋がボードに描画される", () => {
@@ -3701,7 +3742,8 @@ describe("保存待ちを伴わない工程進行", () => {
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeEnabled();
-    expect(notifyMocks.error).toHaveBeenCalledWith("工程を進められません");
+    // 進めない理由は「次のステップへ」の待ちの表示が持つ。行き違いの断りは画面に出さない。
+    expect(notifyMocks.error).not.toHaveBeenCalled();
     advancePhase();
     expect(
       socket.sent

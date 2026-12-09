@@ -324,6 +324,8 @@ export type RoomBoardViewProps = {
   // WebSocket 接続の表示用状態。値の生成は room-board（コンテナ）の責務で、
   // ここでは受け取った状態を表示するだけ（このコンポーネントはデータ層に依存しない）。
   connectionStatus: RoomScreenConnectionStatus;
+  // 本人が直す必要のある失敗。ヘッダーの接続の案内と同じ所に出す。
+  failureNotice?: { message: string; onDismiss: () => void } | null;
   draggingNoteId: string | null;
   members: Member[];
   loginReturnHref?: string;
@@ -506,6 +508,7 @@ export function RoomBoardView({
   outcomePublished,
   adoptionFocusNoteId = null,
   connectionStatus,
+  failureNotice,
   draggingNoteId,
   members,
   loginReturnHref,
@@ -2774,6 +2777,7 @@ export function RoomBoardView({
               ref={boardRootRef}
               data-testid="room-board-view-root"
               data-connection-status={connectionStatus}
+              data-board-failure-notice={failureNotice ? "true" : undefined}
               style={
                 {
                   // トレイの操作欄を含む総高を、上部パネルの予約にも使う。
@@ -3134,6 +3138,7 @@ export function RoomBoardView({
               onPointerLeave={() => setVoteStampPointer(null)}
             >
               <RoomBoardHeader
+                failureNotice={failureNotice}
                 characterMessage={characterHint.message}
                 roomName={roomName?.name}
                 roomNameLoaded={roomName?.loaded}
