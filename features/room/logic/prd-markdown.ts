@@ -411,6 +411,8 @@ export function applyPrdSlashFormat(
   slash: { from: number; to: number },
   id: PrdSlashFormatId,
   previousLine = "",
+  /** 次の行。文書の終わりなら null。 */
+  nextLine: string | null = null,
 ): { changes: PrdLineChange[]; cursor: number } {
   const removeSlash: PrdLineChange = {
     from: slash.from,
@@ -429,10 +431,19 @@ export function applyPrdSlashFormat(
     };
   if (id === "table") {
     // 文のある行では、その次の行から置く（GFM の表は文の段落を区切れる）。
-    const insert = base.trim() ? `\n${PRD_TABLE_TEMPLATE}` : PRD_TABLE_TEMPLATE;
+    // 下には空の行を置く：文書の終わりでも表から出られ、GFM で直下の文が表の行に入らない。
+    const before = base.trim() ? "\n" : "";
+    const after = nextLine === "" ? "" : "\n";
     return {
-      changes: [removeSlash, { from: line.length, to: line.length, insert }],
-      cursor: base.length + insert.length - PRD_TABLE_TEMPLATE.length + 2,
+      changes: [
+        removeSlash,
+        {
+          from: line.length,
+          to: line.length,
+          insert: `${before}${PRD_TABLE_TEMPLATE}${after}`,
+        },
+      ],
+      cursor: base.length + before.length + 2,
     };
   }
   if (id === "divider") {

@@ -303,13 +303,17 @@ export function PrdSectionEditor({
       const close = closePrdSlash.of(null);
       if (isPrdSlashFormatId(item.id)) {
         const line = view.state.doc.lineAt(range.from);
+        const doc = view.state.doc;
         const previousLine =
-          line.number > 1 ? view.state.doc.line(line.number - 1).text : "";
+          line.number > 1 ? doc.line(line.number - 1).text : "";
+        const nextLine =
+          line.number < doc.lines ? doc.line(line.number + 1).text : null;
         const result = applyPrdSlashFormat(
           line.text,
           { from: range.from - line.from, to: range.to - line.from },
           item.id,
           previousLine,
+          nextLine,
         );
         view.dispatch({
           changes: result.changes.map((change) => ({

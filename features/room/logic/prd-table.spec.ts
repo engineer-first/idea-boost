@@ -137,11 +137,23 @@ describe("prdTextWidth", () => {
 });
 
 describe("applyPrdSlashFormat の表", () => {
-  it("空の行では、打った「/…」を消して 3 列の表を置き、見出しの 1 つ目のセルにカーソルを置く", () => {
+  it("文書の終わりの空の行では、打った「/…」を消して 3 列の表と、表から出られる空の行を置き、見出しの 1 つ目のセルにカーソルを置く", () => {
     expect(PRD_TABLE_TEMPLATE).toBe(
       "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |",
     );
     expect(applyPrdSlashFormat("/表", { from: 0, to: 2 }, "table")).toEqual({
+      changes: [
+        { from: 0, to: 2, insert: "" },
+        { from: 2, to: 2, insert: `${PRD_TABLE_TEMPLATE}\n` },
+      ],
+      cursor: 2,
+    });
+  });
+
+  it("下が空の行なら、空の行は足さない", () => {
+    expect(
+      applyPrdSlashFormat("/表", { from: 0, to: 2 }, "table", "", ""),
+    ).toEqual({
       changes: [
         { from: 0, to: 2, insert: "" },
         { from: 2, to: 2, insert: PRD_TABLE_TEMPLATE },
@@ -150,15 +162,15 @@ describe("applyPrdSlashFormat の表", () => {
     });
   });
 
-  it("文のある行では、その次の行から表を置く", () => {
-    expect(applyPrdSlashFormat("機能/表", { from: 2, to: 4 }, "table")).toEqual(
-      {
-        changes: [
-          { from: 2, to: 4, insert: "" },
-          { from: 4, to: 4, insert: `\n${PRD_TABLE_TEMPLATE}` },
-        ],
-        cursor: 5,
-      },
-    );
+  it("文のある行では次の行から置き、下に文があれば空の行を挟む（GFM では表の直下の文が表の行になるため）", () => {
+    expect(
+      applyPrdSlashFormat("機能/表", { from: 2, to: 4 }, "table", "", "次の文"),
+    ).toEqual({
+      changes: [
+        { from: 2, to: 4, insert: "" },
+        { from: 4, to: 4, insert: `\n${PRD_TABLE_TEMPLATE}\n` },
+      ],
+      cursor: 5,
+    });
   });
 });

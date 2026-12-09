@@ -450,7 +450,7 @@ describe("テーブル", () => {
     press(view, "Enter");
     type(view, "機能");
     expect(text.toString()).toBe(
-      "| 機能 |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |",
+      "| 機能 |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n",
     );
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("prd_slash_selected", {
       item: "table",
@@ -580,6 +580,92 @@ describe("テーブル", () => {
       expect(view.state.doc.toString()).toBe(text.toString());
     },
   );
+
+  it("セルをまたいで選んで打っても、区切りの | は残してセルの中だけを置き換える", () => {
+    const { text, view } = setup(TABLE);
+    act(() =>
+      view.dispatch({
+        changes: { from: 2, to: 6, insert: "x" },
+        selection: { anchor: 3 },
+        userEvent: "input.type",
+      }),
+    );
+    expect(text.toString()).toBe("| x | b |\n| --- | --- |\n| c | d |");
+    type(view, "y");
+    expect(text.toString()).toBe("| xy | b |\n| --- | --- |\n| c | d |");
+  });
+
+  it("行をまるごと選んで消すのは、そのまま消す", () => {
+    const { text, view } = setup(TABLE);
+    act(() =>
+      view.dispatch({
+        changes: { from: 23, to: 33 },
+        userEvent: "delete.backward",
+      }),
+    );
+    expect(text.toString()).toBe("| a | b |\n| --- | --- |");
+  });
+
+  it("区切りの | の直前に打った \\ は入れない（区切りを打ち消して表を崩すため）", () => {
+    const { text, view } = setup(TABLE);
+    moveTo(view, 4);
+    type(view, "\\");
+    expect(text.toString()).toBe(TABLE);
+  });
+
+  it("ドラッグで落とした文の | と改行も、列と行を崩さない文になる", () => {
+    const { text, view } = setup(TABLE);
+    act(() =>
+      view.dispatch({
+        changes: { from: 3, insert: "p|q\nr" },
+        userEvent: "input.drop",
+      }),
+    );
+    expect(text.toString()).toBe("| ap\\|q r | b |\n| --- | --- |\n| c | d |");
+  });
+
+  it("表のすぐ下の行に、手で | x | y | と打てる", () => {
+    const { text, view } = setup(`${TABLE}\n`);
+    moveTo(view, view.state.doc.length);
+    type(view, "| x | y |");
+    expect(text.toString()).toBe(`${TABLE}\n| x | y |`);
+  });
+
+  it("本文の行が無い表で --- の行へ下りたら、表の次の行へ移す", () => {
+    const { view } = setup("| a | b |\n| --- | --- |\nnext");
+    moveTo(view, 2);
+    moveTo(view, 12);
+    expect(view.state.selection.main.head).toBe(24);
+  });
+
+  it("最後のセルの終わりから → で、表の次の行へ出られる", () => {
+    const { view } = setup(`${TABLE}\nafter`);
+    moveTo(view, 31);
+    moveTo(view, 33);
+    expect(view.state.selection.main.head).toBe(34);
+  });
+
+  it("空の最後の行で Enter を押すと、その行を消して表の下へ出る", () => {
+    const { text, view } = setup(`${TABLE}\n|  |  |`);
+    moveTo(view, 36);
+    press(view, "Enter");
+    type(view, "z");
+    expect(text.toString()).toBe(`${TABLE}\n\nz`);
+  });
+
+  it("|a||c| の空のセルも、列の場所を取る", () => {
+    const { view } = setup("|a|b|c|\n|-|-|-|\n|a||c|");
+    const rows = view.contentDOM.querySelectorAll(".cm-line");
+    expect(rows[2].querySelectorAll(".cm-prd-cell")).toHaveLength(3);
+  });
+
+  it("セルで **x** と打った直後の Ctrl+Z で、見える \\ を入れない（表では太字にしない）", () => {
+    const { text, view } = setup(TABLE);
+    moveTo(view, 3);
+    type(view, "**x**");
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).not.toContain("\\");
+  });
 
   it("セルの中で「/」を打っても一覧を開かない（表の行を崩さない）", () => {
     const { view } = setup(TABLE, { issue: "課題" });

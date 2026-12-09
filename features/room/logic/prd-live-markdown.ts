@@ -196,7 +196,9 @@ const conversionField = StateField.define<Conversion | null>({
     if (!selection.empty) return null;
     const line = tr.newDoc.lineAt(selection.head);
     const lines = parsePrdLines(tr.newDoc.toString().split("\n"));
-    if (isCode(lines[line.number - 1])) return null;
+    const parsed = lines[line.number - 1];
+    // 表のセルでは太字にも記号の見た目にもしないので、取り消しの \ も入れない。
+    if (isCode(parsed) || parsed?.kind === "table") return null;
     const before = line.text.slice(0, selection.head - line.from);
     const typed = matchPrdTypedMarkup(before, { lineEnd: line.length });
     if (typed?.type === "mark")
@@ -394,6 +396,23 @@ class TableAddWidget extends WidgetType {
   }
 }
 
+/** 「||」のように文字の無いセル。列の場所だけを取る。 */
+class EmptyCellWidget extends WidgetType {
+  constructor(readonly style: string) {
+    super();
+  }
+  eq(other: EmptyCellWidget) {
+    return other.style === this.style;
+  }
+  toDOM() {
+    const dom = document.createElement("span");
+    dom.className = "cm-prd-cell";
+    dom.setAttribute("style", this.style);
+    dom.setAttribute("aria-hidden", "true");
+    return dom;
+  }
+}
+
 /** 表の 1 列の幅。全角の文字数に合わせ、表が入力欄の幅を超えないよう列の数で割った幅で止める。 */
 function cellStyle(width: number, columns: number): string {
   const em = Math.min(Math.max(width, 3), 20);
@@ -500,6 +519,15 @@ function buildDecorations(
           const from = line.from + parsed.pipes[index] + 1;
           const to =
             line.from + (parsed.pipes[index + 1] ?? line.text.trimEnd().length);
+          if (to === from && table)
+            decorations.push(
+              Decoration.widget({
+                widget: new EmptyCellWidget(
+                  cellStyle(table.widths[index] ?? 0, table.columns),
+                ),
+                side: -1,
+              }).range(from),
+            );
           if (to > from && table)
             add(
               from,
@@ -615,10 +643,12 @@ const keepCursorOutOfMarkers = EditorState.transactionFilter.of((tr) => {
 
 /**
  * 表の行では、隠した区切りの | の外（行の頭・行の終わり）にカーソルを置かず、セルへ寄せる。
- * --- の行は見せないので、下りてきたら次の行の初めのセルへ、上ってきたら見出しの初めのセルへ移す。
+ * 最後のセルの終わりから → で来たときは、表の次の行へ送る（表から出られるように）。
+ * --- の行は見せないので、下りてきたら次の行へ、上ってきたら見出しの初めのセルへ移す。
+ * 自分が打った・消した変更ではカーソルを動かさない（表のすぐ下に | x | y | と打てるように）。
  */
 const keepCursorInCells = EditorState.transactionFilter.of((tr) => {
-  if (!tr.selection && !(isRemote(tr) && tr.docChanged)) return tr;
+  if (tr.docChanged ? !isRemote(tr) : !tr.selection) return tr;
   const selection = tr.newSelection.main;
   if (!selection.empty) return tr;
   const doc = tr.newDoc;
@@ -628,36 +658,55 @@ const keepCursorInCells = EditorState.transactionFilter.of((tr) => {
     : tr.startState.field(linesField);
   const parsed = lines[line.number - 1];
   if (parsed?.kind !== "table") return tr;
+  const previous = tr.docChanged ? null : tr.startState.selection.main.head;
   let target = selection.head;
   if (parsed.role === "rule") {
-    const fromAbove = tr.startState.selection.main.head < line.from;
-    const number = line.number + (fromAbove ? 1 : -1);
-    const row = tableRow(lines[number - 1]);
-    if (!row) return tr;
-    target = doc.line(number).from + row.cells[0].from;
+    const head = doc.line(line.number - 1);
+    const headCell =
+      head.from + (tableRow(lines[line.number - 2])?.cells[0].from ?? 0);
+    const fromAbove = previous !== null && previous < line.from;
+    const below = tableRow(lines[line.number]);
+    if (!fromAbove) target = headCell;
+    else if (below)
+      target = doc.line(line.number + 1).from + below.cells[0].from;
+    else target = line.number < doc.lines ? line.to + 1 : headCell;
   } else {
     const column = selection.head - line.from;
     const first = parsed.cells[0];
     const last = parsed.cells[parsed.cells.length - 1];
     const closed = parsed.pipes.length > parsed.cells.length;
     if (column <= parsed.pipes[0]) target = line.from + first.from;
-    else if (closed && column > parsed.pipes[parsed.pipes.length - 1])
-      target = line.from + last.to;
+    else if (closed && column > parsed.pipes[parsed.pipes.length - 1]) {
+      const movingRight =
+        previous !== null && previous >= line.from && previous < selection.head;
+      target =
+        movingRight && line.number < doc.lines
+          ? line.to + 1
+          : line.from + last.to;
+    }
   }
   if (target === selection.head) return tr;
   return [tr, { selection: EditorSelection.cursor(target), sequential: true }];
 });
 
 /**
- * セルに打った・貼った | と改行を、列と行を崩さない文（\| と空白）に変える。
+ * 自分がセルに打った・貼った・落とした・消した変更を、表を崩さない形に直す。
+ * - | は \| に、改行は空白にする。
+ * - セルをまたいだ選択を置き換える・消すときは、区切りの | を残してセルの中だけを変える（行をまるごと消すのは除く）。
+ * - 区切りの | の直前の \ は入れない（区切りを打ち消すため）。
  * 変換中（日本語入力）の文は触らない。
  */
-const escapeTableInput = EditorState.transactionFilter.of((tr) => {
+const guardTableEdits = EditorState.transactionFilter.of((tr) => {
   if (
     isRemote(tr) ||
     !tr.docChanged ||
     tr.isUserEvent("input.type.compose") ||
-    !(tr.isUserEvent("input.type") || tr.isUserEvent("input.paste"))
+    !(
+      tr.isUserEvent("input.type") ||
+      tr.isUserEvent("input.paste") ||
+      tr.isUserEvent("input.drop") ||
+      tr.isUserEvent("delete")
+    )
   )
     return tr;
   const edits: { from: number; to: number; text: string }[] = [];
@@ -666,14 +715,53 @@ const escapeTableInput = EditorState.transactionFilter.of((tr) => {
   );
   if (edits.length !== 1) return tr;
   const [{ from, to, text }] = edits;
-  const start = tr.startState.doc.lineAt(from);
-  if (to > start.to) return tr;
-  if (!tableRow(tr.startState.field(linesField)[start.number - 1])) return tr;
-  const escaped = escapePrdTableInput(text);
-  if (escaped === text) return tr;
+  const line = tr.startState.doc.lineAt(from);
+  if (to > line.to) return tr;
+  const row = tableRow(tr.startState.field(linesField)[line.number - 1]);
+  if (!row) return tr;
+  const a = from - line.from;
+  const b = to - line.from;
+  const { pipes } = row;
+  const firstPipe = pipes[0];
+  const lastPipe = pipes[pipes.length - 1];
+  const closed = pipes.length > row.cells.length;
+  // 行の頭や、行の終わりの | の後ろ（閉じていない行では文の終わり）は、セルの外なので触らない。
+  if (
+    b <= firstPipe ||
+    (a > lastPipe && (closed || a >= line.text.trimEnd().length))
+  )
+    return tr;
+  if (a <= firstPipe && (closed ? b > lastPipe : b >= line.length)) return tr;
+  let insert = escapePrdTableInput(text);
+  if (insert.endsWith("\\") && pipes.includes(b)) insert = insert.slice(0, -1);
+  const covered = pipes.filter((pipe) => pipe >= a && pipe < b);
+  if (covered.length === 0 && insert === text) return tr;
+  // 区切りの | から置き換えるときは、その | の後ろ（次のセル）に入れる。
+  const insertAt =
+    a <= firstPipe ? firstPipe + 1 : insert && covered[0] === a ? a + 1 : a;
+  const changes: { from: number; to: number; insert?: string }[] = [];
+  let start = a;
+  for (const pipe of [...covered, b]) {
+    let end = pipe;
+    // 残す | の両側の空白 1 つずつも残す（「| x | b |」の形のまま）。
+    if (pipe !== b && end - 1 > start && line.text[end - 1] === " ") end -= 1;
+    if (start !== a && start < end && line.text[start] === " ") start += 1;
+    if (end > start)
+      changes.push({ from: line.from + start, to: line.from + end });
+    start = pipe + 1;
+  }
+  const at = changes.find((change) => change.from === line.from + insertAt);
+  if (at) at.insert = insert;
+  else if (insert)
+    changes.push({
+      from: line.from + insertAt,
+      to: line.from + insertAt,
+      insert,
+    });
+  const set = tr.startState.changes(changes);
   return {
-    changes: { from, to, insert: escaped },
-    selection: { anchor: from + escaped.length },
+    changes: set,
+    selection: { anchor: set.mapPos(line.from + insertAt, -1) + insert.length },
     userEvent: tr.annotation(Transaction.userEvent),
     scrollIntoView: true,
   };
@@ -791,6 +879,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
 
   // 表：列は表のすべての行の終わりへ 1 つの変更で足す。行は最後の行の下へ足す。
   const addColumn = (view: EditorView, number: number) => {
+    if (view.state.readOnly) return false;
     const lines = view.state.field(linesField);
     const block = tableBlock(lines, number);
     if (!block) return false;
@@ -817,6 +906,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
   };
 
   const addRow = (view: EditorView, number: number, column: number) => {
+    if (view.state.readOnly) return false;
     const lines = view.state.field(linesField);
     const block = tableBlock(lines, number);
     if (!block) return false;
@@ -898,8 +988,22 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
 
   const enterInTable = (view: EditorView) => {
     const current = currentCell(view);
-    if (!current) return false;
+    if (!current || view.state.readOnly) return false;
     const below = neighborRow(view, current.line.number, 1);
+    const { line, row } = current;
+    const empty = row.cells.every(
+      (cell) => line.text.slice(cell.from, cell.to).trim() === "",
+    );
+    // 空の最後の行で Enter：その行を消して表の下へ出る（リストの空の行と同じ）。
+    if (!below && row.role === "row" && empty) {
+      view.dispatch({
+        changes: { from: line.from, to: line.to, insert: "\n" },
+        selection: { anchor: line.from + 1 },
+        userEvent: "input",
+        scrollIntoView: true,
+      });
+      return true;
+    }
     if (!below) return addRow(view, current.line.number, current.index);
     const cell =
       below.row.cells[Math.min(current.index, below.row.cells.length - 1)];
@@ -994,7 +1098,7 @@ export function prdLiveMarkdown(options: PrdLiveMarkdownOptions): Extension {
     }),
     keepCursorOutOfMarkers,
     keepCursorInCells,
-    escapeTableInput,
+    guardTableEdits,
     rewriteTyped,
     onCompositionEnd,
     EditorView.focusChangeEffect.of((_state, focusing) =>
