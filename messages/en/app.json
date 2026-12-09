@@ -1195,6 +1195,28 @@
     "reload": "Reload",
     "byAi": "Written by AI",
     "sharedNote": "Earlier versions are kept until the outcome expires.",
+    "editor": {
+      "placeholder": "Type \"/\" for headings, to-dos, or what you decided",
+      "done": "Done",
+      "menu": "Insert",
+      "groupFormat": "Format",
+      "groupRoom": "Decided in this room",
+      "items": {
+        "heading-1": "Heading 1",
+        "heading-2": "Heading 2",
+        "heading-3": "Heading 3",
+        "bullet": "Bulleted list",
+        "numbered": "Numbered list",
+        "todo": "To-do list",
+        "quote": "Quote",
+        "code": "Code block",
+        "divider": "Divider",
+        "issue": "Insert the chosen problem",
+        "question": "Insert the chosen question",
+        "idea": "Insert the chosen idea",
+        "ask-ai": "Ask your own AI"
+      }
+    },
     "sections": {
       "problem": {
         "label": "Problem",
