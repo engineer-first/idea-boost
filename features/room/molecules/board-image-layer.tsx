@@ -91,6 +91,25 @@ export function BoardImageLayer({
     return () => document.removeEventListener("pointerdown", listener, true);
   }, [hasSelection]);
 
+  // 引きずっている画面がほかの人に消されたら、離したときの知らせが届かないので、ここで終える。
+  const draggingChangeRef = useRef(onDraggingChange);
+  draggingChangeRef.current = onDraggingChange;
+  const draggedGone =
+    drag !== null && !images.some((image) => image.id === drag.imageId);
+  useEffect(() => {
+    if (!draggedGone) return;
+    if (dragRef.current?.moved) draggingChangeRef.current?.(false);
+    dragRef.current = null;
+    setDrag(null);
+  }, [draggedGone]);
+  // 層ごと外れたとき（フェーズが変わった等）も、引きずりを終える。
+  useEffect(
+    () => () => {
+      if (dragRef.current?.moved) draggingChangeRef.current?.(false);
+    },
+    [],
+  );
+
   function startDrag(event: PointerEvent<HTMLElement>, image: BoardImage) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     event.stopPropagation();

@@ -42,7 +42,11 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
-import { boardImageUndoFirst } from "../logic/board-image-undo-order";
+import {
+  boardImageUndoFirst,
+  forgetLastUndoSide,
+  type UndoSide,
+} from "../logic/board-image-undo-order";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
@@ -91,13 +95,12 @@ import {
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
 
-// 付箋の元に戻すに入る、自分が送る操作。画面のカードの元に戻すと、どちらが新しいかを比べる。
-const NOTE_HISTORY_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
+// 付箋の元に戻すに 1 つ積む、自分が送る操作（移動の始まり・AI のグループ分けの当てはめ・消す）。
+// 画面のカードの操作と、どちらを先に戻すかの並びに積む。
+const NOTE_UNDO_ENTRY_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
+  "note:move:start",
+  "group:auto:apply",
   "note:delete",
-  "note:undelete",
-  "note:move",
-  "note:move:commit",
-  "note:drag:end",
 ]);
 
 const renderSharingReactionControls = (disabled: boolean) => (
@@ -339,9 +342,29 @@ export function RoomBoard({
         notifications,
       ),
   });
+  // 自分の操作を、付箋と画面のどちらの側かだけ新しい順に積む。元に戻すで、新しい側から戻す。
+  const undoOrderRef = useRef<UndoSide[]>([]);
+  const pushUndoSide = (side: UndoSide) => {
+    undoOrderRef.current = [...undoOrderRef.current.slice(-99), side];
+  };
+  const forgetUndoSide = (side: UndoSide) => {
+    undoOrderRef.current = forgetLastUndoSide(undoOrderRef.current, side);
+  };
+  // 元に戻すで送る付箋の操作は、新しい操作として積まない。
+  const noteUndoingRef = useRef(false);
+  const undoNoteMove = () => {
+    noteUndoingRef.current = true;
+    try {
+      moveHistory.undo();
+    } finally {
+      noteUndoingRef.current = false;
+    }
+    forgetUndoSide("note");
+  };
   const undelete = (via: "notice" | "history", entryId?: number) => {
     const count = deleteUndo.undo(entryId);
     if (count === 0) return;
+    forgetUndoSide("note");
     // 通知を出したままにすると、押したときに別の消しを戻したように見えるので閉じる。
     roomNotify.dismissNotesDeleted();
     void captureAnalyticsEvent("notes_undeleted", {
@@ -351,13 +374,11 @@ export function RoomBoard({
   };
   const undeleteRef = useRef(undelete);
   undeleteRef.current = undelete;
-  // 付箋と画面のどちらを先に元に戻すかを、最後に自分が送った操作の時刻で決める。
-  const noteHistoryAtRef = useRef(0);
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
-    if (NOTE_HISTORY_MESSAGES.has(message.type))
-      noteHistoryAtRef.current = Date.now();
+    if (!noteUndoingRef.current && NOTE_UNDO_ENTRY_MESSAGES.has(message.type))
+      pushUndoSide("note");
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -1105,6 +1126,7 @@ export function RoomBoard({
     send,
     connected: connectionStatus === "open",
     enabled: freeBoardPhase && !roomState.outcomePublished,
+    onRecord: () => pushUndoSide("image"),
   });
   const boardImageTexts = useBoardImageTexts({
     roomId,
@@ -1229,9 +1251,8 @@ export function RoomBoard({
       }
     : undefined;
   const imageUndoFirst = boardImageUndoFirst({
+    order: undoOrderRef.current,
     imageCanUndo: boardImages.canUndo,
-    imageAt: boardImages.lastActionAt ?? 0,
-    noteAt: noteHistoryAtRef.current,
     noteCanUndo: moveHistory.hasUndoEntry || deleteUndo.canUndo,
   });
 
@@ -1474,7 +1495,10 @@ export function RoomBoard({
                 },
                 redo: moveHistory.redoState,
                 pending: false,
-                onUndo: boardImages.undo,
+                onUndo: () => {
+                  boardImages.undo();
+                  forgetUndoSide("image");
+                },
                 onRedo: moveHistory.redo,
                 undoName: notifications("undo"),
                 undoDescription: boardImageMessages("undo"),
@@ -1503,7 +1527,7 @@ export function RoomBoard({
                   undo: moveHistory.undoState,
                   redo: moveHistory.redoState,
                   pending: moveHistory.pending,
-                  onUndo: moveHistory.undo,
+                  onUndo: undoNoteMove,
                   onRedo: moveHistory.redo,
                 }
         }

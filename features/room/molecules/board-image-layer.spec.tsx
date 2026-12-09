@@ -119,4 +119,36 @@ describe("板の画面", () => {
     });
     expect(handlers.onDelete).toHaveBeenCalledWith([code.id]);
   });
+
+  it("引きずっている画面が消えたり層が外れたりしたら、引きずりを終えたと知らせる", () => {
+    const onDraggingChange = vi.fn();
+    const props = {
+      srcOf: (id: string) => `/img/${id}`,
+      codeTexts: {},
+      selectedIds: new Set<string>(),
+      getZoom: () => 1,
+      onSelect: vi.fn(),
+      onMove: vi.fn(),
+      onDelete: vi.fn(),
+      onOpen: vi.fn(),
+      onClearSelection: vi.fn(),
+      onDraggingChange,
+    };
+    const { rerender, unmount } = render(
+      <BoardImageLayer images={[photo, code]} {...props} />,
+    );
+    const card = screen.getByRole("button", { name: "画面 1" });
+    fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 50, clientY: 0 });
+    expect(onDraggingChange).toHaveBeenLastCalledWith(true);
+    rerender(<BoardImageLayer images={[code]} {...props} />);
+    expect(onDraggingChange).toHaveBeenLastCalledWith(false);
+
+    onDraggingChange.mockClear();
+    const other = screen.getByRole("button", { name: "画面 2" });
+    fireEvent.pointerDown(other, { pointerId: 2, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(other, { pointerId: 2, clientX: 50, clientY: 0 });
+    unmount();
+    expect(onDraggingChange.mock.calls).toEqual([[true], [false]]);
+  });
 });

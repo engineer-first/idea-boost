@@ -1,16 +1,28 @@
+export type UndoSide = "note" | "image";
+
 /**
  * 元に戻すで、画面のカードの操作を付箋の操作より先に戻すか。
- * ふだんは自分が最後に送った時刻で比べる。付箋の側に戻すものが無くなったら、古い画面の操作も戻せるようにする。
+ * 自分の操作を、どちらの側かだけ新しい順に積んだ並び（order）で決める。
+ * 戻せなくなった側（30 分を過ぎた・ほかの人が変えた）は飛ばし、付箋の側に戻すものが無ければ画面を戻す。
  */
 export function boardImageUndoFirst(input: {
+  order: readonly UndoSide[];
   imageCanUndo: boolean;
-  /** 画面の側でいちばん新しい戻せる操作の時刻。 */
-  imageAt: number;
-  /** 自分が最後に送った付箋の操作の時刻。 */
-  noteAt: number;
-  /** 付箋の側に戻せるもの（動かした・消した付箋）があるか。 */
   noteCanUndo: boolean;
 }): boolean {
   if (!input.imageCanUndo) return false;
-  return !input.noteCanUndo || input.imageAt > input.noteAt;
+  for (let i = input.order.length - 1; i >= 0; i--) {
+    if (input.order[i] === "image") return true;
+    if (input.noteCanUndo) return false;
+  }
+  return !input.noteCanUndo;
+}
+
+/** 戻した側のいちばん新しい操作を、並びから外す。 */
+export function forgetLastUndoSide(
+  order: readonly UndoSide[],
+  side: UndoSide,
+): UndoSide[] {
+  const index = order.lastIndexOf(side);
+  return index < 0 ? [...order] : order.filter((_, i) => i !== index);
 }

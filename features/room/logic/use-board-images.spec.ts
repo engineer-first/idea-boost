@@ -22,6 +22,7 @@ const two = buildBoardImage({
 
 function setup(images: BoardImage[] = [one, two]) {
   const send = vi.fn();
+  const onRecord = vi.fn();
   const upload = vi.fn(async () =>
     Response.json({ ok: true, image: buildBoardImage() }),
   );
@@ -34,10 +35,11 @@ function setup(images: BoardImage[] = [one, two]) {
         connected: true,
         enabled: true,
         upload,
+        onRecord,
       }),
     { initialProps: { images } },
   );
-  return { send, upload, hook };
+  return { send, upload, hook, onRecord };
 }
 beforeEach(() => vi.resetAllMocks());
 
@@ -185,5 +187,12 @@ describe("useBoardImages", () => {
       type: "image:delete",
       imageId: two.id,
     });
+  });
+
+  it("元に戻せる操作を積むたびに知らせる", () => {
+    const { hook, onRecord } = setup();
+    act(() => hook.result.current.move(one.id, 10, 10));
+    act(() => hook.result.current.removeSelected([two.id]));
+    expect(onRecord).toHaveBeenCalledTimes(2);
   });
 });

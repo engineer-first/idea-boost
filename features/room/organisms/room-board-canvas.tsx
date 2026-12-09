@@ -2373,9 +2373,25 @@ export function RoomBoardCanvas({
                   noteStyle={noteStyle}
                 />
               ) : null}
-              {phase.kind === "free" && !isIdeaValueFeasibilityMapVisible
-                ? boardImages?.layer
-                : null}
+              {phase.kind === "free" &&
+              !isIdeaValueFeasibilityMapVisible &&
+              boardImages ? (
+                // 画面のカードを押したら付箋の選びを外し、付箋と画面の操作の列を重ねない。
+                <div
+                  className="contents"
+                  onPointerDownCapture={(event) => {
+                    if (
+                      (selectedNoteId !== null ||
+                        selectedSharedNotes.length > 0) &&
+                      event.target instanceof Element &&
+                      event.target.closest("[data-board-image]")
+                    )
+                      onSelect(null);
+                  }}
+                >
+                  {boardImages.layer}
+                </div>
+              ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines notes={branchNotes} branches={branches} />
               ) : null}
