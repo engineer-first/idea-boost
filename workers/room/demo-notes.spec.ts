@@ -94,7 +94,11 @@ describe("demo:notes:add", () => {
       });
       expect(listSharedNotes(sql, 1)).toEqual([]);
       expect(responses).toContainEqual(
-        expect.objectContaining({ type: "error", code: "forbidden" }),
+        expect.objectContaining({
+          type: "error",
+          code: "forbidden",
+          kind: "failure",
+        }),
       );
     });
   });
@@ -179,7 +183,11 @@ describe("demo:notes:add", () => {
       });
       expect(listSharedNotes(sql, 1)).toHaveLength(120);
       expect(responses).toContainEqual(
-        expect.objectContaining({ type: "error", code: "forbidden" }),
+        expect.objectContaining({
+          type: "error",
+          code: "forbidden",
+          kind: "failure",
+        }),
       );
     });
   });

@@ -17,7 +17,7 @@ import {
 } from "./timer-position";
 
 const OBSTACLES =
-  '[data-testid="step-one-onboarding-trigger"], [data-testid="board-control-hud"], [data-testid="board-context-hud"], [data-testid="board-location-card"], [data-testid="private-notes-toolbar"], [data-testid="canvas-zoom-hud"], [data-testid="board-tools-hud"], [data-testid="idea-map-size-controls-hud"], [data-testid="board-connection-status"], [data-private-writing-hint] [data-testid="board-character-bubble"]';
+  '[data-testid="step-one-onboarding-trigger"], [data-testid="board-control-hud"], [data-testid="board-context-hud"], [data-testid="board-location-card"], [data-testid="private-notes-toolbar"], [data-testid="canvas-zoom-hud"], [data-testid="board-tools-hud"], [data-testid="idea-map-size-controls-hud"], [data-testid="board-connection-status"], [data-testid="board-failure-notice"], [data-private-writing-hint] [data-testid="board-character-bubble"]';
 /**
  * 端へ寄せるときだけ避ける、画面の上下中央の案内。
  * 初期配置（右上）とマイ付箋の段組みには関わらないので、通常の配置計算には含めない。

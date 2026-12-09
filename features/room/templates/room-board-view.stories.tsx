@@ -242,6 +242,18 @@ function guideStory(phase: 1 | 2 | 3, step: number): Story {
 // success相当: 付箋が配置されている状態。
 export const WithNotes: Story = {};
 
+// 本人が直す必要のある失敗（保存できない・上限）は、接続の案内の所に閉じるまで出す。
+export const FailureNotice: Story = {
+  name: "失敗の帯が出ている",
+  args: {
+    failureNotice: {
+      message:
+        "板に描ける線がいっぱいです。いらない線を消してから描いてください。",
+      onDismiss: fn(),
+    },
+  },
+};
+
 // empty相当: ルーム作成直後、まだ誰も付箋を置いていない状態。
 export const Empty: Story = {
   args: {

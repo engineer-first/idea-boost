@@ -1502,7 +1502,8 @@ export function RoomBoardHeader({
                 <BoardFailureNotice
                   message={failureNotice.message}
                   onDismiss={failureNotice.onDismiss}
-                  className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 max-[639px]:w-full"
+                  // 長い文言でも左上の現在地の欄へ届かないよう、PC 幅では幅を抑えて折り返す。
+                  className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 min-[640px]:max-w-[min(24rem,calc(100vw-22rem))] max-[639px]:w-full"
                 />
               ) : null}
             </div>

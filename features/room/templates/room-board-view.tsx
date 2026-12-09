@@ -2777,6 +2777,7 @@ export function RoomBoardView({
               ref={boardRootRef}
               data-testid="room-board-view-root"
               data-connection-status={connectionStatus}
+              data-board-failure-notice={failureNotice ? "true" : undefined}
               style={
                 {
                   // トレイの操作欄を含む総高を、上部パネルの予約にも使う。

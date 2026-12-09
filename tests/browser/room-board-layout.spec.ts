@@ -59,6 +59,7 @@ async function expectLayout(): Promise<void> {
         '[data-testid="board-context-hud"]',
         '[data-testid="board-control-hud"]',
         '[data-testid="board-connection-status"]',
+        '[data-testid="board-failure-notice"]',
         '[data-testid="board-help-panel"] > div',
         '[data-testid="private-notes-toolbar"]',
         '[data-testid="board-tools-hud"]',
@@ -1169,6 +1170,16 @@ test.each(["reconnecting", "connecting"])(
         .getByTestId("private-notes-toolbar")
         .getAttribute("data-expanded"),
     ).toBe("true");
+    await expectLayout();
+  },
+);
+
+test.each([1280, 768, 390])(
+  "%ipxで失敗の帯を、開いたマイ付箋やタイマーと重ねない",
+  async (width) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openStory("room-roomboardlayout--failure-notice");
+    await page.getByTestId("board-failure-notice").waitFor();
     await expectLayout();
   },
 );

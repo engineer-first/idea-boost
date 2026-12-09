@@ -1124,6 +1124,44 @@ describe("フリーボードで決める", () => {
     });
   });
 
+  it("完了時点の内容を残せなかったら、本人が押し直せる失敗として知らせる", async () => {
+    const { roomId, a, ideaId } = await freeWithNotes();
+    send(a, { type: "note:decide", noteId: ideaId });
+    await replyOf(a, "decision:updated");
+    await runInRoomDO(roomId, (room) => {
+      (
+        room as unknown as { preserveSharedOutcome: () => Promise<void> }
+      ).preserveSharedOutcome = async () => {
+        throw new Error("保存の失敗を再現する");
+      };
+    });
+    send(a, { type: "outcome:publish" });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "invalid-message",
+      kind: "failure",
+    });
+  });
+
+  it("進行の記録を保存できなかったら、本人が押し直せる失敗として知らせる", async () => {
+    const { roomId, a } = await freeWithNotes();
+    await runInRoomDO(roomId, (room) => {
+      (
+        room as unknown as { handleClientMessage: () => Promise<void> }
+      ).handleClientMessage = async () => {
+        throw new Error("保存の失敗を再現する");
+      };
+    });
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "invalid-message",
+      kind: "failure",
+    });
+  });
+
   it("在籍していない人は決められない", async () => {
     const { roomId, ideaId } = await freeWithNotes();
     const stranger = guest("よそ");
