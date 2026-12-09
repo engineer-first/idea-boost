@@ -147,7 +147,7 @@ function DataFlow() {
             <div className="rounded-md border p-2">
               <p className="font-bold">Workers AI</p>
               <p className="text-muted-foreground">
-                整理のステップに入ったとき（グループ分け）と、成果画面のボタンを押したときだけ。共有付箋の本文と決定内容
+                整理のステップのグループ分け（ステップに入ったときと押したとき）と、成果画面のボタンを押したとき。共有付箋の本文と決定内容
               </p>
             </div>
             <div className="rounded-md border p-2">

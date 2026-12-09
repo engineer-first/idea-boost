@@ -222,6 +222,21 @@ describe("AI でグループ分け", () => {
       expect(listSharedNotes(h.ctx.sql).map((n) => [n.x, n.y])).toEqual(before);
     }));
 
+  it("1-3 以外のステップでは、準備要求で AI を呼ばない", () =>
+    setup("auto-group-prepare-other-step", async (h) => {
+      for (const phase of [
+        { kind: "step", phase: 1, step: 2 },
+        { kind: "step", phase: 1, step: 4 },
+        { kind: "step", phase: 2, step: 3 },
+        { kind: "free" },
+      ] as const) {
+        savePhase(h.ctx.sql, phase);
+        h.service.prepare(h.ctx);
+        await h.settle();
+      }
+      expect(h.generate).not.toHaveBeenCalled();
+    }));
+
   it("先回りの計算が失敗した直後は、ほかの人の準備要求で呼び直さない。押したときは呼び直す", () =>
     setup(
       "auto-group-prepare-failed",
@@ -532,6 +547,9 @@ describe("AI でグループ分け", () => {
       expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT);
       // 上限の後も、計算済みの分け方は使える。新しい付箋は1枚ずつ離して置く。
       h.service.prepare(h.ctx);
+      await h.settle();
+      // 先回りの準備要求でも、上限を越えて AI を呼ばない。
+      expect(h.generate).toHaveBeenCalledTimes(AUTO_GROUPING_ATTEMPT_LIMIT);
       expect(states(h.responses).at(-1)).toBe("ready");
       expect(proposals(h.responses).at(-1)?.groups.length).toBeGreaterThan(0);
       apply(h);
