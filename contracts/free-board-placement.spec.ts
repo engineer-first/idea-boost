@@ -180,3 +180,26 @@ describe("長い本文の付箋", () => {
     }
   });
 });
+
+describe("散らし方", () => {
+  it("見えている所の真ん中寄りに多く置き、端に貼り付きにくい", () => {
+    const area = { x: 0, y: 0, width: 1600, height: 900 };
+    const random = seeded(7);
+    let nearEdge = 0;
+    const tries = 200;
+    for (let i = 0; i < tries; i++) {
+      const point = placeFreeBoardNoteInArea([], area, { random });
+      const centerX = point.x + NOTE_WIDTH / 2;
+      const centerY = point.y + NOTE_HEIGHT / 2;
+      if (
+        centerX < area.width * 0.2 ||
+        centerX > area.width * 0.8 ||
+        centerY < area.height * 0.2 ||
+        centerY > area.height * 0.8
+      )
+        nearEdge += 1;
+    }
+    // 一様に散らすと半分近くが端の帯に入る。真ん中寄りなら 3 割を切る。
+    expect(nearEdge / tries).toBeLessThan(0.3);
+  });
+});
