@@ -7,6 +7,7 @@ import {
   MousePointer2,
   Pencil,
   Plus,
+  Vote,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -33,6 +34,10 @@ export type CanvasZoomControlsProps = {
   onToolChange?: (tool: CanvasTool) => void;
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
   showPenTool?: boolean;
+  // フリーボードの投票。押すと投票モードに入り、もう一度押すと抜ける（FigJam の投票のように、いつでも）。
+  showVoteTool?: boolean;
+  voteToolActive?: boolean;
+  onVoteToolToggle?: () => void;
   // スマホ縦のフリーボード。1 本指は盤面の移動に使うので選択・手のひらは出さず、
   // 押すたびに入る・やめるペンと「…」だけを出す。
   compactTools?: boolean;
@@ -53,6 +58,9 @@ export function CanvasZoomControls({
   interactionTool = "select",
   onToolChange,
   showPenTool = false,
+  showVoteTool = false,
+  voteToolActive = false,
+  onVoteToolToggle,
   compactTools = false,
   moreTools,
   toolDisabled = false,
@@ -112,6 +120,23 @@ export function CanvasZoomControls({
                 <Pencil
                   aria-hidden="true"
                   style={{ scale: TOOL_ICON_SCALE.pen }}
+                />
+              </Button>
+            ) : null}
+            {showVoteTool ? (
+              <Button
+                type="button"
+                variant={voteToolActive ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label={t("voteTool")}
+                className={toolButton}
+                aria-pressed={voteToolActive}
+                disabled={toolDisabled}
+                onClick={onVoteToolToggle}
+              >
+                <Vote
+                  aria-hidden="true"
+                  style={{ scale: TOOL_ICON_SCALE.vote }}
                 />
               </Button>
             ) : null}
@@ -199,6 +224,30 @@ export function CanvasZoomControls({
                     </TooltipTrigger>
                     <TooltipContent side="right">
                       {t("penToolHint")}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {showVoteTool ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={voteToolActive ? "secondary" : "ghost"}
+                        size="icon-sm"
+                        aria-label={t("voteTool")}
+                        className={toolButton}
+                        aria-pressed={voteToolActive}
+                        disabled={toolDisabled}
+                        onClick={onVoteToolToggle}
+                      >
+                        <Vote
+                          aria-hidden="true"
+                          style={{ scale: TOOL_ICON_SCALE.vote }}
+                        />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {t("voteToolHint")}
                     </TooltipContent>
                   </Tooltip>
                 ) : null}

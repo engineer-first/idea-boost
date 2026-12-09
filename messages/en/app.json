@@ -1771,7 +1771,9 @@
     "noSharedNoteBody": "No text",
     "sharingFinished": "Sharing is finished",
     "penTool": "Pen",
-    "penToolHint": "Draw with a pen (P)"
+    "penToolHint": "Draw with a pen (P)",
+    "voteTool": "Vote",
+    "voteToolHint": "Place stickers to vote. Press again to leave"
   },
   "boardMapSize": {
     "ariaLabel": "Idea map size controls",
@@ -2143,8 +2145,8 @@
     },
     "next": {
       "menu": "What's next",
-      "vote": "Vote and decide",
-      "voteHint": "Put stickers on notes and pick one idea"
+      "vote": "Go to decision",
+      "voteHint": "Pick one idea, looking at the votes"
     },
     "branch": {
       "grow": "Add a branch",

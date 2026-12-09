@@ -1145,7 +1145,11 @@ export function RoomBoard({
         timerServerOffsetMs={roomState.timerServerOffsetMs}
         stepMinutes={roomState.stepMinutes}
         ideaMapSettings={roomState.ideaMapSettings}
-        skippedSteps={roomState.skippedSteps}
+        // フリーボードの部屋は流れの工程を通らないので、外した工程は見ない
+        // （フリーボードで貼った票を決定でも出す）。
+        skippedSteps={
+          roomState.boardMode === "free" ? undefined : roomState.skippedSteps
+        }
         timerUpdateVersion={roomState.timerUpdateVersion}
         displayName={displayName}
         roomName={roomName}

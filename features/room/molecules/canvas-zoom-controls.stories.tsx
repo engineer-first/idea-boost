@@ -29,6 +29,22 @@ export const Tools: Story = {
   args: { interactionTool: "select", onToolChange: fn() },
 };
 
+// フリーボードの道具の列。ペンと投票を足す。
+export const FreeBoardTools: Story = {
+  args: {
+    ...Tools.args,
+    showPenTool: true,
+    showVoteTool: true,
+    voteToolActive: false,
+    onVoteToolToggle: fn(),
+  },
+};
+
+// 投票モードに入っているとき。投票の道具が押された見た目になる。
+export const FreeBoardVoteToolActive: Story = {
+  args: { ...FreeBoardTools.args, voteToolActive: true },
+};
+
 export const DisabledTools: Story = {
   args: { ...Tools.args, toolDisabled: true },
 };

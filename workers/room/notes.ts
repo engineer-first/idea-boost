@@ -12,7 +12,11 @@ import type {
   NoteColor,
   ProtocolNote,
 } from "../../contracts/room-protocol";
-import { projectNoteForViewer, visibleTo } from "../visibility";
+import {
+  projectNoteForViewer,
+  showsOnlyOwnVoteStickers,
+  visibleTo,
+} from "../visibility";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
 import { getPhase } from "./phase";
@@ -621,7 +625,7 @@ function projectNote(
     }
     return { count, votedByMe: ownCount > 0, ownCount };
   };
-  const voting = isVotingStep(extras.phase);
+  const voting = showsOnlyOwnVoteStickers(extras.phase);
   return {
     id: row.id,
     authorId: row.author_id,
@@ -643,7 +647,7 @@ function projectNote(
       subjective: tally("subjective"),
       objective: tally("objective"),
     },
-    // 投票中は受信者本人のシールだけ、結果では全シールを返す。
+    // 投票中（フリーボードを含む）は受信者本人のシールだけ、結果では全シールを返す。
     // user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
     dotVoteStickers: stickers
       .filter((sticker) => !voting || sticker.user_id === viewerId)
@@ -688,6 +692,8 @@ export function broadcastNoteUpdated(
 // 投票ステップでは、投票者本人（同一アカウントの全接続）に限定する。
 // 他メンバーへイベント自体を配信しないことで、票数だけでなく投票タイミングも
 // WebSocket から推測できないようにする。投票工程外は既存どおり全員へ同期する。
+// フリーボードは FigJam のように票の数を見ながら投票する板なので、全員へ同期する
+// （シールの位置は showsOnlyOwnVoteStickers で本人にだけ返す）。
 export function broadcastVoteUpdated(
   sql: SqlStorage,
   broadcaster: RoomBroadcaster,

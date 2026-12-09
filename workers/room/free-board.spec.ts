@@ -59,6 +59,17 @@ async function replyOf(socket: RoomSocket, type: string) {
   throw new Error(`${type} が届きませんでした。`);
 }
 
+// 指定の付箋の note:updated が届くまで読み進める（貼り替えは元と先の両方が届く）。
+async function updateOf(socket: RoomSocket, noteId: string) {
+  for (let i = 0; i < 10; i++) {
+    const message = (await replyOf(socket, "note:updated")) as {
+      note: { id: string };
+    };
+    if (message.note.id === noteId) return message.note;
+  }
+  throw new Error(`${noteId} の note:updated が届きませんでした。`);
+}
+
 function phaseRevision(roomId: string) {
   return runInRoomDO(roomId, (_room, state) =>
     Number(
@@ -169,7 +180,7 @@ describe("フリーボードで進める", () => {
     expect(Math.abs(p.x - q.x) >= 200 || Math.abs(p.y - q.y) >= 150).toBe(true);
   });
 
-  it("ほかの人の付箋も書き直せ、動かせる。投票はできない", async () => {
+  it("ほかの人の付箋も書き直せ、動かせる", async () => {
     const { roomId, a, b } = await startFree();
     send(a, {
       type: "note:create",
@@ -194,12 +205,156 @@ describe("フリーボードで進める", () => {
     expect(await replyOf(a, "note:updated")).toMatchObject({
       note: { id: created.note.id, x: 900, y: 700 },
     });
+  });
+
+  it("板の上でいつでもシールを貼って外せる。票の数は全員に届き、シールの位置は貼った本人にだけ返る", async () => {
+    const { a, b } = await startFree();
+    send(a, {
+      type: "note:create",
+      content: "古着の交換会",
+      operationId: crypto.randomUUID(),
+    });
+    const created = (await replyOf(b, "note:inserted")) as {
+      note: { id: string };
+    };
+    const stickerId = crypto.randomUUID();
     send(b, {
-      type: "note:vote",
+      type: "note:vote-sticker:add",
       noteId: created.note.id,
+      stickerId,
       kind: "subjective",
+      x: 0.5,
+      y: 0.5,
+    });
+    expect(await replyOf(b, "note:updated")).toMatchObject({
+      note: {
+        id: created.note.id,
+        dotVotes: { subjective: { count: 1, ownCount: 1 } },
+        dotVoteStickers: [{ id: stickerId, kind: "subjective" }],
+      },
+    });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: {
+        id: created.note.id,
+        dotVotes: { subjective: { count: 1, ownCount: 0 } },
+        dotVoteStickers: [],
+      },
+    });
+    // 上限（イチオシ！は 1 票）は板の上でも同じ。
+    send(b, {
+      type: "note:vote-sticker:add",
+      noteId: created.note.id,
+      stickerId: crypto.randomUUID(),
+      kind: "subjective",
+      x: 0.2,
+      y: 0.2,
     });
     expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    send(b, { type: "note:vote-sticker:remove", stickerId });
+    expect(await replyOf(a, "note:updated")).toMatchObject({
+      note: { dotVotes: { subjective: { count: 0 } } },
+    });
+  });
+
+  it("貼ったシールは別の付箋へ貼り替え・種類ごとに外せ、ほかの人のシールは動かせない", async () => {
+    const { a, b } = await startFree();
+    const ids: string[] = [];
+    for (const content of ["古着の交換会", "駅前で朝市"]) {
+      send(a, {
+        type: "note:create",
+        content,
+        operationId: crypto.randomUUID(),
+      });
+      const inserted = (await replyOf(b, "note:inserted")) as {
+        note: { id: string };
+      };
+      ids.push(inserted.note.id);
+    }
+    const [first, second] = ids as [string, string];
+    const stickerId = crypto.randomUUID();
+    send(b, {
+      type: "note:vote-sticker:add",
+      noteId: first,
+      stickerId,
+      kind: "objective",
+      x: 0.5,
+      y: 0.5,
+    });
+    await replyOf(b, "note:updated");
+    send(a, {
+      type: "note:vote-sticker:move",
+      noteId: second,
+      stickerId,
+      x: 0.4,
+      y: 0.4,
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(b, {
+      type: "note:vote-sticker:move",
+      noteId: second,
+      stickerId,
+      x: 0.4,
+      y: 0.4,
+    });
+    expect(await updateOf(b, second)).toMatchObject({
+      dotVotes: { objective: { count: 1, ownCount: 1 } },
+    });
+    // 貼り替えの票の数は、貼っていない人にも届く。
+    expect(await updateOf(a, second)).toMatchObject({
+      dotVotes: { objective: { count: 1, ownCount: 0 } },
+      dotVoteStickers: [],
+    });
+    send(b, { type: "note:vote-remove", noteId: second, kind: "objective" });
+    expect(await updateOf(a, second)).toMatchObject({
+      dotVotes: { objective: { count: 0 } },
+    });
+  });
+
+  it("決定へ進むと、ほかの人のシールの位置も見え、票の無い付箋も候補に残る", async () => {
+    const { roomId, a, b } = await startFree();
+    const ids: string[] = [];
+    for (const content of ["古着の交換会", "駅前で朝市"]) {
+      send(a, {
+        type: "note:create",
+        content,
+        operationId: crypto.randomUUID(),
+      });
+      const inserted = (await replyOf(b, "note:inserted")) as {
+        note: { id: string };
+      };
+      ids.push(inserted.note.id);
+    }
+    const [voted, unvoted] = ids as [string, string];
+    const stickerId = crypto.randomUUID();
+    send(b, {
+      type: "note:vote-sticker:add",
+      noteId: voted,
+      stickerId,
+      kind: "subjective",
+      x: 0.5,
+      y: 0.5,
+    });
+    await replyOf(a, "note:updated");
+    send(a, {
+      type: "phase:next",
+      expectedPhase: { kind: "free" },
+      expectedRevision: await phaseRevision(roomId),
+    });
+    const snapshot = (await replyOf(a, "snapshot")) as {
+      notes: Array<{
+        id: string;
+        excluded: boolean;
+        dotVoteStickers: Array<{ id: string }>;
+      }>;
+    };
+    expect(snapshot.notes.find((note) => note.id === voted)).toMatchObject({
+      excluded: false,
+      dotVoteStickers: [{ id: stickerId }],
+    });
+    // フリーボードは書いたものを全部残す板なので、票の無い付箋も外さない。
+    expect(snapshot.notes.find((note) => note.id === unvoted)).toMatchObject({
+      excluded: false,
+    });
   });
 
   it("付箋が無いフリーボードからは、投票へ進まない", async () => {
@@ -215,7 +370,7 @@ describe("フリーボードで進める", () => {
     ).toEqual({ kind: "free" });
   });
 
-  it("付箋があれば、誰でも次にすることで予告を出し、止められなければ全員がドット投票へ進む", async () => {
+  it("付箋があれば、誰でも次にすることで予告を出し、止められなければ全員が決定へ進む", async () => {
     const { roomId, a, b } = await startFree();
     send(a, {
       type: "note:create",
@@ -230,7 +385,7 @@ describe("フリーボードで進める", () => {
     });
     for (const socket of [a, b])
       expect(await replyOf(socket, "phase:updated")).toMatchObject({
-        phase: { kind: "step", phase: 3, step: 4 },
+        phase: { kind: "step", phase: 3, step: 5 },
       });
   });
 

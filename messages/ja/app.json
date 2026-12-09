@@ -1537,7 +1537,9 @@
     "noSharedNoteBody": "本文はありません",
     "sharingFinished": "発表は終わりました",
     "penTool": "ペン",
-    "penToolHint": "ペンで描く（P）"
+    "penToolHint": "ペンで描く（P）",
+    "voteTool": "投票",
+    "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
   },
   "boardMapSize": {
     "ariaLabel": "2軸マップの広さ操作",
@@ -1909,8 +1911,8 @@
     },
     "next": {
       "menu": "次にすること",
-      "vote": "投票して決める",
-      "voteHint": "シールを貼って、1つに決める"
+      "vote": "決定へ進む",
+      "voteHint": "票を見て、アイデアを1つ決める"
     },
     "branch": {
       "grow": "枝を伸ばす",

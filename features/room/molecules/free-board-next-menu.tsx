@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Vote } from "lucide-react";
+import { ChevronDown, Stamp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,14 @@ import {
 import styles from "./free-board-next-menu.module.css";
 
 export type FreeBoardNextMenuProps = {
-  // 投票へ進めないとき（付箋が無い・予告中・つながっていない）は押せない。
+  // 決定へ進めないとき（付箋が無い・予告中・つながっていない）は押せない。
   disabled: boolean;
-  // 投票へ進む予告を出す。進むかどうかは全員が「まって！」で止められる予告で決まる。
+  // 決定へ進む予告を出す。進むかどうかは全員が「まって！」で止められる予告で決まる。
+  // 投票は板の上の「投票」でいつでもできるので、ここからはステップとして通らない。
   onVote: () => void;
 };
 
-// フリーボードの左上の札の「次にすること」。出しきった付箋から、投票して 1 つに決める流れへつなぐ。
+// フリーボードの左上の札の「次にすること」。出しきった付箋から、1 つに決める決定へつなぐ。
 // 次にできることを足すときは、この中に並べる。
 export function FreeBoardNextMenu({
   disabled,
@@ -54,7 +55,7 @@ export function FreeBoardNextMenu({
           }}
         >
           <span aria-hidden="true" className={styles.icon}>
-            <Vote />
+            <Stamp />
           </span>
           <span className={styles.text}>
             <span className={styles.label}>{t("vote")}</span>

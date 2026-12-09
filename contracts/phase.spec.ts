@@ -195,14 +195,13 @@ describe("RoomPhase の表示ラベル", () => {
 });
 
 describe("フリーボードの進行状態", () => {
-  it("フリーボードを受け、次はアイデアのドット投票へ進み、付箋はアイデアのフェーズに属する", () => {
+  it("フリーボードを受け、次はアイデアの決定へ進み（投票は板の上でいつでもできる）、付箋はアイデアのフェーズに属する", () => {
     expect(RoomPhaseSchema.safeParse({ kind: "free" }).success).toBe(true);
     expect(getNextRoomPhase({ kind: "free" }, [])).toEqual({
       kind: "step",
       phase: 3,
-      step: 4,
+      step: 5,
     });
-    // 投票を外した部屋は、そのまま決定へ進む。
     expect(getNextRoomPhase({ kind: "free" }, ["3-4"])).toEqual({
       kind: "step",
       phase: 3,

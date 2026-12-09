@@ -2403,6 +2403,43 @@ export const FreeBoardSelection: Story = {
   },
 };
 
+// フリーボードで票の入った付箋。投票モードの外でも票の数を出す。
+export const FreeBoardVoteResults: Story = {
+  name: "フリーボード：票の数",
+  args: {
+    ...FreeBoard.args,
+    notes: buildNotes(5).map((note, index) => ({
+      ...note,
+      visibility: "shared",
+      dotVotes: {
+        subjective: {
+          count: index === 0 ? 2 : 0,
+          votedByMe: index === 0,
+          ownCount: index === 0 ? 1 : 0,
+        },
+        objective: {
+          count: index < 3 ? 3 - index : 0,
+          votedByMe: false,
+          ownCount: 0,
+        },
+      },
+    })),
+  },
+};
+
+// 左の道具の列の「投票」で投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
+export const FreeBoardVoteMode: Story = {
+  name: "フリーボード：投票モード",
+  args: FreeBoardVoteResults.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "投票" }));
+    await expect(
+      await canvas.findByRole("region", { name: "投票パレット" }),
+    ).toBeVisible();
+  },
+};
+
 // 付箋 1 を囲む赤い線と、付箋 5 へ向かう青い線。
 const FREE_BOARD_STROKES = [
   buildStroke({
