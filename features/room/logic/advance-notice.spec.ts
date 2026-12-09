@@ -4,6 +4,7 @@ import {
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
+  isBoardAdvanceBlocked,
   nextFlowStepOf,
   nextLabelKeyOf,
   skipsIntoCandidateStep,
@@ -116,5 +117,59 @@ describe("並べ替えたルームの次のステップと「次:」の呼び方
     // フェーズの最後と最終ステップは、次のフェーズ・成果を示す。
     expect(nextLabelKeyOf(at(2, 4), steps)).toBe("2-4");
     expect(nextLabelKeyOf(at(3, 5), steps)).toBe("3-5");
+  });
+});
+
+// 「次へ」を止めるかは RoomDO の判定にそろえる。並べ替えていないルームは今と同じ。
+describe("isBoardAdvanceBlocked", () => {
+  const base = { candidateCount: 1, decided: false, skippedSteps: [] };
+  it("並べ替えていないルームは、決めていない決定・候補のない投票で止める（今と同じ）", () => {
+    expect(
+      isBoardAdvanceBlocked({
+        ...base,
+        phase: { kind: "step", phase: 1, step: 5 },
+      }),
+    ).toBe(true);
+    expect(
+      isBoardAdvanceBlocked({
+        ...base,
+        candidateCount: 0,
+        phase: { kind: "step", phase: 1, step: 4 },
+      }),
+    ).toBe(true);
+    expect(
+      isBoardAdvanceBlocked({
+        ...base,
+        decided: true,
+        phase: { kind: "step", phase: 1, step: 5 },
+      }),
+    ).toBe(false);
+  });
+
+  it("自由に並べたルームは、候補が無ければ決定も投票も空のまま進める（ADR 0045）", () => {
+    const decide = {
+      kind: "step",
+      phase: 1,
+      step: 1,
+      stepKind: "decide",
+      stepId: "1-5",
+    } as const;
+    expect(
+      isBoardAdvanceBlocked({ ...base, candidateCount: 0, phase: decide }),
+    ).toBe(false);
+    expect(isBoardAdvanceBlocked({ ...base, phase: decide })).toBe(true);
+    expect(
+      isBoardAdvanceBlocked({
+        ...base,
+        candidateCount: 0,
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 4,
+          stepKind: "vote",
+          stepId: "1-4",
+        },
+      }),
+    ).toBe(false);
   });
 });

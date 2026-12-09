@@ -165,7 +165,7 @@ import {
   readCompletion,
 } from "./completed-rooms";
 import { decisionHandlers, isOutcomePhase } from "./decision-handlers";
-import { getCarryovers, getDecision } from "./decisions";
+import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import { groupHandlers, listBoardGroups } from "./groups";
@@ -2428,7 +2428,7 @@ export class RoomDO extends DurableObject {
     }
     const forbiddenMessage =
       phase.kind === "step" &&
-      getDecision(this.sql, phase.phase) &&
+      isDecisionLocked(this.sql, phase) &&
       isBoardMutation(message) &&
       message.type !== "decision:clear" &&
       // 採用結果は固定し、共有付箋の配置・重なり順だけは引き続き変更できる。

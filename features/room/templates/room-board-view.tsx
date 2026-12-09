@@ -70,7 +70,7 @@ import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
-import { skipsIntoCandidateStep } from "../logic/advance-notice";
+import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
@@ -1434,14 +1434,12 @@ export function RoomBoardView({
   );
   const isNextPhaseBlocked =
     isCandidatePending ||
-    (isResultStep(phase) &&
-      (decision === null || candidateNotes.length === 0)) ||
-    (phase.kind === "step" &&
-      phase.step > 2 &&
-      !isResultStep(phase) &&
-      candidateNotes.length === 0) ||
-    (candidateNotes.length === 0 &&
-      skipsIntoCandidateStep(phase, skippedSteps)) ||
+    isBoardAdvanceBlocked({
+      phase,
+      candidateCount: candidateNotes.length,
+      decided: decision !== null,
+      skippedSteps,
+    }) ||
     // フリーボードから投票へ進むのは、書いた付箋があるときだけ（RoomDO と同じ）。
     (phase.kind === "free" &&
       !candidateNotes.some((note) => note.content.trim() !== ""));

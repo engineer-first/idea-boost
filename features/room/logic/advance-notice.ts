@@ -99,6 +99,30 @@ export function skipsIntoCandidateStep(
   );
 }
 
+// 板の「次へ」を止めるか（候補・決定の条件。予告・投票の完了は別に見る）。RoomDO の
+// getAdvanceBlock にそろえる。自由に並べたルーム（RoomDO が種類を添える、ADR 0045）は、
+// 材料のないステップを空のまま進め、決定のステップは候補があれば決めるまで止める。
+export function isBoardAdvanceBlocked({
+  phase,
+  candidateCount,
+  decided,
+  skippedSteps,
+}: {
+  phase: RoomPhase;
+  candidateCount: number;
+  decided: boolean;
+  skippedSteps: readonly string[];
+}): boolean {
+  if (phase.kind !== "step") return false;
+  if (phase.stepKind !== undefined)
+    return isResultStep(phase) && candidateCount > 0 && !decided;
+  return (
+    (isResultStep(phase) && (!decided || candidateCount === 0)) ||
+    (phase.step > 2 && !isResultStep(phase) && candidateCount === 0) ||
+    (candidateCount === 0 && skipsIntoCandidateStep(phase, skippedSteps))
+  );
+}
+
 // 予告の残り秒。配られた終了時刻を、サーバー時刻との差で手元の時計に合わせる。
 export function getAdvanceNoticeSecondsLeft(
   endsAt: number,

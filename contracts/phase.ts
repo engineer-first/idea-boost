@@ -107,12 +107,43 @@ type RoomPhaseLabelTarget =
 export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   if (phase.kind === "lobby") return "開始待ち";
   if (phase.kind === "free") return "フリーボード";
+  const stepKind = "stepKind" in phase ? phase.stepKind : undefined;
+  const step =
+    stepKind !== undefined
+      ? defaultStepNumberOf({ ...phase, stepKind })
+      : phase.step;
   const labels = ROOM_PHASE_STEP_LABELS[
     phase.phase as keyof typeof ROOM_PHASE_STEP_LABELS
   ] as Record<number, string> | undefined;
-  return (
-    labels?.[phase.step] ?? `フェーズ${phase.phase}・ステップ${phase.step}`
-  );
+  if (step !== null)
+    return labels?.[step] ?? `フェーズ${phase.phase}・ステップ${phase.step}`;
+  // 既定に無い組み合わせ（問いのフェーズのグループ化など）は、種類の名前だけを出す。
+  return stepKind !== undefined
+    ? STEP_KIND_LABELS[stepKind]
+    : `フェーズ${phase.phase}・ステップ${phase.step}`;
+}
+
+// 種類だけの名前（既定に無い組み合わせのステップに使う）。既定の名前の「1-3 」を除いたもの。
+const STEP_KIND_LABELS: Record<StepKind, string> = {
+  write: "書く（個人）",
+  share: "共有",
+  group: "グループ化",
+  vote: "投票",
+  map: "価値×実現のしやすさで評価",
+  decide: "決定",
+};
+
+// 種類を添えた進行状態（並べ替えた流れ、ADR 0045）が、既定の並びのどのステップにあたるか。
+// 既定の識別子はその鍵の番号、足したステップは同じフェーズの同じ種類の番号。無ければ null。
+function defaultStepNumberOf(phase: {
+  phase: number;
+  stepKind: StepKind;
+  stepId?: string;
+}): number | null {
+  const match = /^([1-3])-([1-9])$/.exec(phase.stepId ?? "");
+  if (match && Number(match[1]) === phase.phase) return Number(match[2]);
+  if (phase.phase !== 1 && phase.phase !== 2 && phase.phase !== 3) return null;
+  return stepNumberOf(phase.phase, phase.stepKind);
 }
 
 // 「次のステップへ」で進む先。ステップの並びで次のものへ進み、開始待ちで外したステップ
@@ -223,11 +254,12 @@ export function isPhaseStep(
   expectedPhase: number,
   expectedStep: number,
 ): boolean {
-  return (
-    phase.kind === "step" &&
-    phase.phase === expectedPhase &&
-    phase.step === expectedStep
-  );
+  if (phase.kind !== "step" || phase.phase !== expectedPhase) return false;
+  // 並べ替えた流れでは、位置でなく添えた種類から既定のステップを引いて比べる（ADR 0045）。
+  return phase.stepKind !== undefined
+    ? defaultStepNumberOf({ ...phase, stepKind: phase.stepKind }) ===
+        expectedStep
+    : phase.step === expectedStep;
 }
 
 export function isVotingStep(phase: RoomPhase): boolean {

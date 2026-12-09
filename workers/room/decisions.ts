@@ -2,10 +2,13 @@
 // 課題・問い・アイデアなど個別ドメインの名称を持ち込まない。
 // note_content は決定時点のコピー。持ち越し表示を元付箋の後からの
 // 編集・削除に影響されない確定情報にするため、参照ではなくコピーで持つ。
+
+import { isResultStep, type RoomPhase } from "../../contracts/phase";
 import type {
   Carryover,
   Decision as ProtocolDecision,
 } from "../../contracts/room-protocol";
+import { hasArrangedFlowSteps } from "./flow-steps";
 import { findNote } from "./notes";
 import { isVotingSkipped } from "./skipped-steps";
 import { countNoteVotes } from "./votes";
@@ -103,4 +106,15 @@ export function setDecision(
 
 export function clearDecision(sql: SqlStorage, phase: number): void {
   sql.exec("DELETE FROM decisions WHERE phase = ?1", phase);
+}
+
+// 決めた候補で板を固定するか。並べ替えていないルームは今と同じく、決定のあるフェーズでは
+// ずっと固定する（決定はフェーズの最後なので、決定のステップの間だけと同じ）。自由に並べた
+// ルーム（ADR 0045）は、決定の後に投票・整理などが続くので、決定のステップの間だけ固定する。
+export function isDecisionLocked(
+  sql: SqlStorage,
+  phase: Extract<RoomPhase, { kind: "step" }>,
+): boolean {
+  if (!getDecision(sql, phase.phase)) return false;
+  return !hasArrangedFlowSteps(sql) || isResultStep(phase);
 }
