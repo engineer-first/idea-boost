@@ -591,9 +591,15 @@ export function RoomBoard({
       if (message.operationId !== undefined) {
         return;
       }
-      // どの操作にも結び付かない断りは、画面に出さない。できない操作は押す前に分かるようにし、
-      // ここに届くのは状態の行き違いか不具合なので、断られた種類だけを数えて気づけるようにする。
+      // どの操作にも結び付かない断り。線の上限や保存の失敗のように本人が知って直す必要のあるものも
+      // ここに届く（operationId を持たない）ので、種類で分けられるまでは通知を残す。
+      // 状態の行き違いや不具合（フリーボードの決定の「権限がありません」など）に気づけるよう、断られた種類も数える。
       console.warn(`ルーム操作エラー (${message.code}): ${message.message}`);
+      notify.error(
+        locale === "en"
+          ? notifications("roomOperationFailed")
+          : message.message,
+      );
       void captureAnalyticsEvent("room_operation_rejected", {
         code: message.code,
         board: roomState.phase?.kind === "free" ? "free" : "step",

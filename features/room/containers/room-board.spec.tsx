@@ -1317,7 +1317,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByRole("timer")).toHaveTextContent("06:00");
   });
 
-  it("どの操作にも結び付かない断りは通知を出さず、断られた種類だけを数える", () => {
+  it("どの操作にも結び付かない断りは理由を通知し、断られた種類を数える", () => {
     const { socket } = connectWithSnapshot([], { phase: buildPhaseStep(4) });
     captureAnalyticsEvent.mockClear();
 
@@ -1329,7 +1329,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       }),
     );
 
-    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(notifyMocks.error).toHaveBeenCalledWith("ホストのみ操作できます。");
     expect(captureAnalyticsEvent).toHaveBeenCalledWith(
       "room_operation_rejected",
       { code: "forbidden", board: "step" },
@@ -3701,8 +3701,7 @@ describe("保存待ちを伴わない工程進行", () => {
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeEnabled();
-    // 進めない理由は「次のステップへ」の待ちの表示が持つので、断りは通知しない。
-    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(notifyMocks.error).toHaveBeenCalledWith("工程を進められません");
     advancePhase();
     expect(
       socket.sent
