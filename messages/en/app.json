@@ -464,6 +464,15 @@
     "reconnecting": "Reconnecting…",
     "next": "Next step"
   },
+  "boardPhaseTransition": {
+    "announcement": "Moved to the {phase} board",
+    "lead": "Now on the {phase} board",
+    "carried": {
+      "1": "Chosen challenge",
+      "2": "Chosen question",
+      "3": "Chosen idea"
+    }
+  },
   "boardAdvanceNotice": {
     "aria": "Notice before moving to the next step",
     "whoMember": "{name} is moving everyone on",

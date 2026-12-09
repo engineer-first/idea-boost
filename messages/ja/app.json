@@ -464,6 +464,15 @@
     "reconnecting": "再接続中…",
     "next": "次のステップへ"
   },
+  "boardPhaseTransition": {
+    "announcement": "{phase}のフェーズの盤面に移りました",
+    "lead": "ここから{phase}の盤面",
+    "carried": {
+      "1": "決めた課題",
+      "2": "決めた問い",
+      "3": "決めたアイデア"
+    }
+  },
   "boardAdvanceNotice": {
     "aria": "次のステップへ進む予告",
     "whoMember": "{name}さんが進めます",

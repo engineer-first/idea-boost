@@ -136,6 +136,8 @@ export type RoomBoardHeaderProps = {
   stepMinutes?: StepMinutesMap;
   // ハイドレーション対策込みの「操作を止めるべきか」。判定は view の責務。
   isDisconnected: boolean;
+  /** フェーズの変わり目の動きの間。ステップガイドは動きが終わってから開く。 */
+  isPhaseTransitioning?: boolean;
   connectionStatus: RoomScreenConnectionStatus;
   members: Member[];
   currentUserId: string;
@@ -201,6 +203,7 @@ export function RoomBoardHeader({
   timerUpdateVersion = 0,
   stepMinutes = NO_STEP_MINUTES,
   isDisconnected,
+  isPhaseTransitioning = false,
   connectionStatus,
   members,
   currentUserId,
@@ -552,7 +555,7 @@ export function RoomBoardHeader({
         phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"
       }
       userId={currentUserId}
-      isReady={!isDisconnected}
+      isReady={!isDisconnected && !isPhaseTransitioning}
       onReady={handleInitialOnboardingReady}
     />
   );
@@ -795,7 +798,11 @@ export function RoomBoardHeader({
           data-testid="board-context-column"
           data-board-fit-edge="top"
         >
-          <div className="w-full min-w-0 shrink-0 max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))]">
+          {/* フェーズの変わり目の動きの間は、運ばれてくる決定と重ならないよう隠し、着いたら現す。 */}
+          <div
+            data-phase-transitioning={isPhaseTransitioning || undefined}
+            className={`w-full min-w-0 shrink-0 transition-opacity duration-300 motion-reduce:transition-none max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0" : ""}`}
+          >
             <BoardContext
               initialDisclosureId={usesIdeaMapViewport ? null : undefined}
               phase={phase}

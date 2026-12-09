@@ -3749,6 +3749,32 @@ describe("Step 2-1（問いの個人執筆）", () => {
     });
   }
 
+  it("課題を決めて問いのフェーズへ進むと、全員の画面で盤面を移る動きを重ねる", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: buildPhaseStep(5, 1),
+      carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+    });
+    expect(
+      screen.queryByTestId("phase-transition-overlay"),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 2),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+
+    expect(screen.getByTestId("phase-transition-overlay")).toHaveTextContent(
+      "問いのフェーズの盤面に移りました",
+    );
+    expect(screen.getByTestId("phase-transition-carryover")).toHaveTextContent(
+      "宿題を後回しにしてしまう",
+    );
+  });
+
   it("持ち越された決定課題を表示する", () => {
     connectAtHmwStep();
 
