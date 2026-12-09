@@ -739,3 +739,25 @@ describe("盤面の見本の行き来", () => {
     );
   });
 });
+
+it("狭い幅で行をマウスで押してフォーカスが入っても、押している間は見本を動かさない", () => {
+  render(
+    <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+  );
+  const target = document.querySelector<HTMLElement>(
+    'li[data-flow-step="1-4"]',
+  );
+  if (!target) throw new Error("1-4 の行が無い");
+  fireEvent.pointerDown(target, { pointerType: "mouse", button: 0 });
+  act(() => target.focus());
+  expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+    "data-scene",
+    "1-1",
+  );
+  fireEvent.pointerUp(target, { pointerType: "mouse" });
+  fireEvent.click(target);
+  expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
+    "data-scene",
+    "1-4",
+  );
+});

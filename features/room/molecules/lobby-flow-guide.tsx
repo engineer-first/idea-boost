@@ -630,6 +630,21 @@ export function LobbyFlowGuide({
   const builderWidth = useElementWidth(boardSample ? builderElement : null);
   const wideSample = boardSample && builderWidth >= SIDE_SAMPLE_MIN_WIDTH;
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 行をポインターで押している間。押したときに入るフォーカスでは選ばず、離した後のクリックで選ぶ。
+  // 押した時点で見本が移ると、押した行がカーソルの下から逃げ、持ち上げた影もずれる。
+  const rowPressed = useRef(false);
+  useEffect(() => {
+    if (!boardSample) return;
+    const release = () => {
+      rowPressed.current = false;
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [boardSample]);
   useEffect(
     () => () => {
       if (hoverTimer.current) clearTimeout(hoverTimer.current);
@@ -936,6 +951,13 @@ export function LobbyFlowGuide({
                               data-dragging={dragging || undefined}
                               data-flow-draggable={movable || undefined}
                               data-flow-step={step.number}
+                              onPointerDownCapture={
+                                boardSample
+                                  ? () => {
+                                      rowPressed.current = true;
+                                    }
+                                  : undefined
+                              }
                               data-previewed={
                                 // 狭い幅では見本を入れた行に印を残し、印と見本を離さない。
                                 boardSample &&
@@ -967,7 +989,10 @@ export function LobbyFlowGuide({
                                   ? (event) => {
                                       // 行そのものに入ったときだけ選ぶ。× や ＋ に入ったときに見本が動くと、
                                       // 押したボタンが押す前にずれてしまう。
-                                      if (event.target !== event.currentTarget)
+                                      if (
+                                        event.target !== event.currentTarget ||
+                                        rowPressed.current
+                                      )
                                         return;
                                       setPreviewKey(step.number);
                                     }
