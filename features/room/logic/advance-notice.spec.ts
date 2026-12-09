@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { boardFlowStepsOf, defaultFlowSteps } from "@/contracts/flow-steps";
+import { isResultStep, isVotingStep } from "@/contracts/phase";
+import { listFlowSteps } from "@/contracts/room-flow";
+import { SKIPPABLE_STEP_KEYS } from "@/contracts/skipped-steps";
 import {
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
@@ -84,6 +87,49 @@ describe("skipsIntoCandidateStep", () => {
     expect(skipsIntoCandidateStep(at(1, 2), [])).toBe(false);
     expect(skipsIntoCandidateStep(at(2, 2), [])).toBe(false);
     expect(skipsIntoCandidateStep(at(1, 5), ["1-3"])).toBe(false);
+  });
+});
+
+describe("skipsIntoCandidateStep を種類で決める（ADR 0045）", () => {
+  // 直す前の、位置で決めていた判定。並べ替えていないルームはこれと同じ答えを返す。
+  function positional(
+    phase: { kind: "step"; phase: 1 | 2 | 3; step: number },
+    skippedSteps: readonly string[],
+  ): boolean {
+    const next = getNextStepPhase(phase, skippedSteps);
+    const following = getNextStepPhase(phase);
+    return (
+      next !== null &&
+      next.phase === phase.phase &&
+      next.step !== following?.step &&
+      (isVotingStep(next) || isResultStep(next))
+    );
+  }
+  const subsets: string[][] = [[]];
+  for (const key of SKIPPABLE_STEP_KEYS)
+    for (const subset of subsets.slice()) subsets.push([...subset, key]);
+
+  it("並べ替えていないルームは、どの位置・どの外し方でも位置で決めていたときと同じ", () => {
+    for (const skipped of subsets)
+      for (const item of listFlowSteps([])) {
+        const phase = {
+          kind: "step",
+          phase: item.phase,
+          step: item.step,
+        } as const;
+        expect(skipsIntoCandidateStep(phase, skipped)).toBe(
+          positional(phase, skipped),
+        );
+      }
+  });
+
+  it("並べ替えたルームは、RoomDO と同じく外したステップを飛ばした候補の確かめをしない", () => {
+    expect(
+      skipsIntoCandidateStep(
+        { kind: "step", phase: 1, step: 2, stepKind: "share", stepId: "1-2" },
+        ["1-3"],
+      ),
+    ).toBe(false);
   });
 });
 
