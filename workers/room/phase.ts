@@ -26,7 +26,7 @@ import {
   stepKindOf,
   VOTING_STEP_BY_PHASE,
 } from "../../contracts/phase";
-import type { StepKind } from "../../contracts/room-flow";
+import { PHASE_NUMBERS, type StepKind } from "../../contracts/room-flow";
 import {
   ADVANCE_NOTICE_MS,
   ADVANCE_NOTICE_TIMEOUT_MS,
@@ -49,7 +49,7 @@ import {
 import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
-import { getDecision } from "./decisions";
+import { clearDecision, getDecision } from "./decisions";
 import { clearUsedNoteDragIds } from "./drag-operations";
 import {
   getFlowSteps,
@@ -592,7 +592,15 @@ export function listAllowedBoardMutations(
 ): readonly ClientMessage["type"][] {
   const kind = stepKindOf(phase);
   if (phase.kind !== "step" || !kind) return [];
-  return allowedBoardMutationsByPhase[phase.phase]?.[kind] ?? [];
+  // 既定に無い組み合わせ（問いのグループ化・課題の2軸など、ADR 0045 の自由な並び）は、
+  // その種類が既定にあるフェーズと同じ操作を許す。
+  return (
+    allowedBoardMutationsByPhase[phase.phase]?.[kind] ??
+    PHASE_NUMBERS.map(
+      (other) => allowedBoardMutationsByPhase[other][kind],
+    ).find((allowed) => allowed !== undefined) ??
+    []
+  );
 }
 
 // 変更系メッセージをハンドラより前に判定する。null は許可、文字列は拒否理由。
@@ -656,7 +664,14 @@ export function getAdvanceBlock(
     if (sharing && sharing.status !== "complete")
       return { message: "発表順が一巡するまで次へ進めません。" };
   }
-  if (isVotingStep(current)) {
+  // 自由に並べたルームで、投票する候補がまだ無い投票は待たずに進める（ADR 0045）。
+  if (
+    isVotingStep(current) &&
+    !(
+      hasArrangedFlowSteps(ctx.sql) &&
+      !hasCandidateNotes(ctx.sql, current.phase)
+    )
+  ) {
     const connectedUserIds = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
     if (
       connectedUserIds.length === 0 ||
@@ -666,6 +681,10 @@ export function getAdvanceBlock(
     )
       return { message: "全員の投票が完了するまで次へ進めません。" };
   }
+  // 自由に並べたルーム（ADR 0045）は、材料のないステップを空のまま進める。決定のステップでは、
+  // 候補があれば決めるまで進めない。並べ替えていないルームは今と同じ判定のまま。
+  if (hasArrangedFlowSteps(ctx.sql))
+    return getArrangedAdvanceBlock(ctx, current);
   if (isResultStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
     return { message: "候補がないため次のフェーズへ進めません。" };
   const next = nextRoomPhase(ctx.sql, current);
@@ -701,6 +720,34 @@ export function getAdvanceBlock(
   )
     return { message: "決定が確定するまで次のフェーズへ進めません。" };
   return null;
+}
+
+function getArrangedAdvanceBlock(
+  ctx: AdvanceScope,
+  current: Extract<RoomPhase, { kind: "step" }>,
+): { message: string | null } | null {
+  const candidates = hasCandidateNotes(ctx.sql, current.phase);
+  if (
+    isResultStep(current) &&
+    candidates &&
+    !getDecision(ctx.sql, current.phase)
+  )
+    return { message: "決定が確定するまで次へ進めません。" };
+  const next = nextRoomPhase(ctx.sql, current);
+  if (next === current) return { message: null };
+  return null;
+}
+
+// そのフェーズの付箋の票とシールを消す（投票のやり直しと、同じフェーズの2つ目の投票）。
+function clearPhaseVotes(sql: SqlStorage, phase: number): void {
+  sql.exec(
+    "DELETE FROM note_vote_stickers WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
+    phase,
+  );
+  sql.exec(
+    "DELETE FROM note_votes WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
+    phase,
+  );
 }
 
 async function startAdvanceNotice(
@@ -908,6 +955,12 @@ async function commitAdvance(
         );
         automaticExclusion = { operationId, targets };
       }
+    }
+    // 自由に並べたルームで、同じフェーズの2つ目の決定へ入るときは前の決定を外して決め直す
+    // （フェーズの最後の決定を持ち越す、ADR 0045）。2つ目の投票へ入るときも票を空にする。
+    if (hasArrangedFlowSteps(ctx.sql) && next.phase === current.phase) {
+      if (isResultStep(next)) clearDecision(ctx.sql, next.phase);
+      if (entersVotingStep) clearPhaseVotes(ctx.sql, next.phase);
     }
     savePhase(ctx.sql, next);
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
@@ -1189,16 +1242,7 @@ async function restartPhase(
       next,
       revote ? "revote" : "restart-writing",
     );
-    if (revote) {
-      ctx.sql.exec(
-        "DELETE FROM note_vote_stickers WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
-        current.phase,
-      );
-      ctx.sql.exec(
-        "DELETE FROM note_votes WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
-        current.phase,
-      );
-    }
+    if (revote) clearPhaseVotes(ctx.sql, current.phase);
     savePhase(ctx.sql, next);
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
     resetSharingForPhase(ctx.sql, next);

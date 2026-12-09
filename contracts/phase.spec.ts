@@ -315,3 +315,34 @@ describe("共有・整理・2軸のステップも種類で判定する（ADR 00
     expect(isSharingStep({ kind: "free" })).toBe(false);
   });
 });
+
+// 並べ替えた流れ（ADR 0045）では、RoomDO が進行状態に種類と識別子を添える。
+// 位置の番号ではなく、添えた種類で既定のステップとして判定する。
+describe("並べ替えた流れの進行状態", () => {
+  const voteAtThird = {
+    kind: "step",
+    phase: 1,
+    step: 3,
+    stepKind: "vote",
+    stepId: "1-4",
+  } as const;
+  const groupInQuestions = {
+    kind: "step",
+    phase: 2,
+    step: 1,
+    stepKind: "group",
+    stepId: "xa1",
+  } as const;
+
+  it("3番目に来た投票は、1-3（グループ化）でなく 1-4（投票）として判定し、その名前で出す", () => {
+    expect(isPhaseStep(voteAtThird, 1, 3)).toBe(false);
+    expect(isPhaseStep(voteAtThird, 1, 4)).toBe(true);
+    expect(getRoomPhaseLabel(voteAtThird)).toBe("1-4 投票");
+  });
+
+  it("既定に無い組み合わせ（問いのフェーズのグループ化）は、どの既定のステップとも判定せず、種類の名前で出す", () => {
+    expect(isPhaseStep(groupInQuestions, 2, 1)).toBe(false);
+    expect(isPhaseStep(groupInQuestions, 1, 3)).toBe(false);
+    expect(getRoomPhaseLabel(groupInQuestions)).toBe("グループ化");
+  });
+});

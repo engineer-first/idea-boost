@@ -31,3 +31,14 @@ describe("roomStepProperties", () => {
     expect(roomStepProperties({ kind: "lobby" }, 2)).toBeNull();
   });
 });
+
+describe("並べ替えたルームのステップの種類（ADR 0045）", () => {
+  it("位置でなく、RoomDO が添えた種類を送る", () => {
+    expect(
+      roomStepProperties(
+        { kind: "step", phase: 1, step: 3, stepKind: "vote", stepId: "1-4" },
+        4,
+      ),
+    ).toMatchObject({ kind: "vote" });
+  });
+});

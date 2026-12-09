@@ -1,5 +1,4 @@
-import type { RoomPhase } from "@/contracts/phase";
-import { stepKindAt } from "@/contracts/room-flow";
+import { type RoomPhase, stepKindOf } from "@/contracts/phase";
 import { countBand } from "@/lib/analytics/count-band";
 
 // ルームがどこまで進んだかを数える値。ステップの種類と番号、人数の帯だけで、
@@ -23,7 +22,7 @@ export function roomStepProperties(
 /** 今いるステップの種類（write・vote など）。開始待ちは lobby、フリーボードは free。 */
 export function roomStepKindOf(phase: RoomPhase): string {
   if (phase.kind !== "step") return phase.kind;
-  return stepKindAt(phase.phase, phase.step) ?? "unknown";
+  return stepKindOf(phase) ?? "unknown";
 }
 
 /** 同じステップの知らせ（追加の書き込みや再接続）を2度数えないための鍵。 */
