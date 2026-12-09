@@ -116,6 +116,21 @@ describe("打ちながら変わる Markdown", () => {
     expect(view.contentDOM.querySelector(".cm-prd-strong")).toBeNull();
   });
 
+  it("記号を打った直後にほかの人が前の行へ書き足しても、Ctrl+Z は自分の記号の前に \\ を入れる", () => {
+    const { text, view } = setup();
+    type(view, "- ");
+    // ほかの人の打鍵（Yjs から届く変更）。
+    act(() => {
+      const remote = new Y.Doc();
+      Y.applyUpdate(remote, Y.encodeStateAsUpdate(text.doc as Y.Doc));
+      remote.getText("prd:problem").insert(0, "# 見出し\n");
+      Y.applyUpdate(text.doc as Y.Doc, Y.encodeStateAsUpdate(remote));
+    });
+    expect(text.toString()).toBe("# 見出し\n- ");
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).toBe("# 見出し\n\\- ");
+  });
+
   it("AI が書いた見出し・引用の記号は隠し、文だけを見せる", () => {
     const { view } = setup("# 目的\n> 声");
     expect(view.contentDOM.querySelector(".cm-prd-h1")).toHaveTextContent(

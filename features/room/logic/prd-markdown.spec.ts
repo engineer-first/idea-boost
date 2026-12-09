@@ -6,6 +6,8 @@ import {
   findPrdBoldSpans,
   matchPrdBoldClose,
   matchPrdTypedMarkup,
+  PRD_SLASH_KEYWORDS,
+  PRD_SLASH_ROOM_IDS,
   type PrdSlashItem,
   parsePrdLines,
 } from "./prd-markdown";
@@ -264,5 +266,16 @@ describe("filterPrdSlashItems", () => {
       "issue",
     ]);
     expect(filterPrdSlashItems(items, "zzz")).toEqual([]);
+  });
+
+  it("英字のままローマ字で打っても、決めた課題を絞れる", () => {
+    const all = PRD_SLASH_ROOM_IDS.map((id) => ({
+      id,
+      label: id,
+      keywords: PRD_SLASH_KEYWORDS[id],
+    }));
+    expect(filterPrdSlashItems(all, "kadai").map((item) => item.id)).toEqual([
+      "issue",
+    ]);
   });
 });

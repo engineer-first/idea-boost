@@ -367,19 +367,27 @@ export function applyPrdSlashFormat(
   };
 }
 
-/** 項目ごとの絞り込みの読み・英語の名前。画面の名前（翻訳）に加えて使う。 */
+/** 項目ごとの絞り込みの読み（かな・ローマ字）・英語の名前。画面の名前（翻訳）に加えて使う。英字のまま「/kadai」と打てる。 */
 export const PRD_SLASH_KEYWORDS: Record<PrdSlashItemId, readonly string[]> = {
-  "heading-1": ["h1", "heading", "みだし", "たいとる"],
-  "heading-2": ["h2", "heading", "みだし"],
-  "heading-3": ["h3", "heading", "みだし"],
-  bullet: ["list", "bullet", "ul", "かじょうがき", "りすと"],
-  numbered: ["number", "ordered", "ol", "ばんごう", "りすと"],
-  todo: ["todo", "task", "check", "とぅーどぅー", "やること", "たすく"],
-  quote: ["quote", "いんよう"],
-  code: ["code", "こーど"],
-  divider: ["divider", "hr", "rule", "くぎりせん", "せん"],
-  issue: ["issue", "problem", "かだい"],
-  question: ["question", "hmw", "とい"],
-  idea: ["idea", "あいであ", "あん"],
+  "heading-1": ["h1", "heading", "midashi", "みだし", "たいとる"],
+  "heading-2": ["h2", "heading", "midashi", "みだし"],
+  "heading-3": ["h3", "heading", "midashi", "みだし"],
+  bullet: ["list", "bullet", "ul", "kajougaki", "かじょうがき", "りすと"],
+  numbered: ["number", "ordered", "ol", "bangou", "ばんごう", "りすと"],
+  todo: [
+    "todo",
+    "task",
+    "check",
+    "yarukoto",
+    "とぅーどぅー",
+    "やること",
+    "たすく",
+  ],
+  quote: ["quote", "inyou", "いんよう"],
+  code: ["code", "ko-do", "こーど"],
+  divider: ["divider", "hr", "rule", "kugiri", "くぎりせん", "せん"],
+  issue: ["issue", "problem", "kadai", "かだい"],
+  question: ["question", "hmw", "toi", "とい"],
+  idea: ["idea", "aidea", "あいであ", "あん"],
   "ask-ai": ["ai", "claude", "mcp", "えーあい", "たのむ"],
 };

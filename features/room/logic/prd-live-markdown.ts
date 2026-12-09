@@ -56,7 +56,7 @@ export const prdSlashField = StateField.define<PrdSlashState | null>({
       )
     )
       return null;
-    let from = value ? tr.changes.mapPos(value.from) : null;
+    let from = value ? tr.changes.mapPos(value.from, 1) : null;
     const selection = tr.newSelection.main;
     if (!isRemote(tr) && tr.isUserEvent("input.type") && selection.empty) {
       tr.changes.iterChanges((_fromA, _toA, fromB, toB, inserted) => {
@@ -104,7 +104,7 @@ const conversionField = StateField.define<{ escape: number } | null>({
   create: () => null,
   update(value, tr) {
     if (isRemote(tr))
-      return value ? { escape: tr.changes.mapPos(value.escape) } : null;
+      return value ? { escape: tr.changes.mapPos(value.escape, 1) } : null;
     if (!tr.docChanged && !tr.selection) return value;
     if (!tr.docChanged || !tr.isUserEvent("input.type")) return null;
     const selection = tr.newSelection.main;
