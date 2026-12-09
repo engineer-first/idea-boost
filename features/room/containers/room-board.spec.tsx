@@ -5681,6 +5681,52 @@ describe("フリーボード", () => {
     );
   });
 
+  it("枝の先に書いて Tab を押すと、足した子の付箋を選び直して、その下へ続けて書ける", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    const surface = within(screen.getAllByTestId("note-card")[0]).getByRole(
+      "button",
+      { name: "付箋" },
+    );
+    fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
+    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
+    fireEvent.change(input, { target: { value: "だれの課題" } });
+    fireEvent.keyDown(input, { key: "Tab" });
+    const grow = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .findLast((message) => message.type === "branch:grow");
+    expect(grow).toMatchObject({ parentId: NOTE_ID, content: "だれの課題" });
+    act(() => {
+      socket.simulateServerMessage({
+        type: "note:inserted",
+        note: protocolNote({
+          id: TARGET_NOTE_ID,
+          content: "だれの課題",
+          x: 600,
+          y: 300,
+        }),
+        operationId: grow.operationId,
+      });
+      socket.simulateServerMessage({
+        type: "branch:added",
+        branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+      });
+    });
+    const next = screen.getByRole("textbox", { name: "枝の先に書く" });
+    expect(next).toHaveFocus();
+    fireEvent.change(next, { target: { value: "学生" } });
+    fireEvent.keyDown(next, { key: "Enter" });
+    expectSent(socket, {
+      type: "branch:grow",
+      parentId: TARGET_NOTE_ID,
+      content: "学生",
+    });
+  });
+
   it("タイマーが止まったままでも、ほかの人の付箋を掴んで動かせる", () => {
     const { socket } = connectWithSnapshot(
       [protocolNote({ authorId: OTHER_USER_ID, x: 400, y: 300 })],

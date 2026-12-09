@@ -44,8 +44,15 @@ export type SelectionActionsProps = {
 
 export type SelectionBranchProps = {
   actions: BranchActions;
-  /** 子の付箋を書いて足す。送れなかったら false を返し、書いた文を残す。 */
-  onGrow: (content: string) => boolean;
+  /**
+   * 子の付箋を書いて足す。送れなかったら false を返し、書いた文を残す。
+   * descend は Tab で足したとき。足した子を選び直し、その下へ続けて書く。
+   */
+  onGrow: (content: string, options: { descend: boolean }) => boolean;
+  /** 空の欄で Shift+Tab を押したとき、親の付箋を選び直す。親が無ければ false。 */
+  onAscend?: () => boolean;
+  /** Tab・Shift+Tab で選び直した付箋。選ぶ付箋が変わっても、この付箋なら欄を開いたままにする。 */
+  continueFrom?: string | null;
   onConnect: () => void;
   onDisconnect: () => void;
   onArrange: () => void;
@@ -75,17 +82,17 @@ export function SelectionActions({
   const [openedFor, setOpenedFor] = useState(growTarget);
   if (openedFor !== growTarget) {
     setOpenedFor(growTarget);
-    setGrowing(false);
+    setGrowing(growTarget !== null && branch?.continueFrom === growTarget);
     setDraft("");
   }
   const focusOnOpen = useCallback((input: HTMLInputElement | null) => {
     input?.focus();
   }, []);
   const growOpen = growing && actions?.grow != null;
-  const submitGrow = () => {
+  const submitGrow = (descend = false) => {
     const content = draft.trim();
     if (!branch || content === "") return;
-    if (branch.onGrow(content)) setDraft("");
+    if (branch.onGrow(content, { descend })) setDraft("");
   };
   const hasBranchAction =
     actions !== undefined &&
@@ -269,6 +276,24 @@ export function SelectionActions({
               if (event.key === "Escape") {
                 event.preventDefault();
                 setGrowing(false);
+                return;
+              }
+              // Tab で子へ下り、空の欄の Shift+Tab で親へ戻る。空の欄の Tab は止めず、
+              // キーボードでほかの所へ移れるようにしておく。
+              if (
+                event.key === "Tab" &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                if (!event.shiftKey && draft.trim() !== "") {
+                  event.preventDefault();
+                  submitGrow(true);
+                } else if (
+                  event.shiftKey &&
+                  draft.trim() === "" &&
+                  branch?.onAscend?.()
+                )
+                  event.preventDefault();
                 return;
               }
               if (

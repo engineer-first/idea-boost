@@ -340,7 +340,12 @@ export type RoomBoardCanvasProps = {
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
-  onGrowBranch?: (parentId: string, content: string) => boolean;
+  // onAdded は、足した子の付箋が届いたときに呼ぶ（Tab で子へ下りて続けて書くため）。
+  onGrowBranch?: (
+    parentId: string,
+    content: string,
+    onAdded?: (childId: string) => void,
+  ) => boolean;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
   // 枝の道具を使った回数を数える（たたむ・広げる・並べ直すは送り先が無いので、ここで知らせる）。
@@ -769,6 +774,30 @@ export function RoomBoardCanvas({
       note.visibility === "shared" &&
       !hiddenNoteIds.has(note.id),
   );
+  // Tab・Shift+Tab で選び直した付箋（to）と、そのとき選んでいた付箋（from）。選び直しが届く前は
+  // from のままなので残し、ほかの付箋を選んだら忘れる（後で選び直しても欄を勝手に開かない）。
+  const [branchContinue, setBranchContinue] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+  const singleSelectedId =
+    selectedSharedNotes.length === 1 ? selectedSharedNotes[0].id : null;
+  if (
+    branchContinue !== null &&
+    singleSelectedId !== branchContinue.to &&
+    singleSelectedId !== branchContinue.from
+  )
+    setBranchContinue(null);
+  // 足した子は、届いた付箋が板に載ってから選び直す（載る前は選べない）。
+  const continueTarget =
+    branchContinue !== null &&
+    singleSelectedId === branchContinue.from &&
+    notes.some((note) => note.id === branchContinue.to)
+      ? branchContinue.to
+      : null;
+  useEffect(() => {
+    if (continueTarget !== null) onSelect(continueTarget);
+  }, [continueTarget, onSelect]);
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
   const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;
@@ -1902,16 +1931,41 @@ export function RoomBoardCanvas({
                                   selectedSharedNotes,
                                   branches,
                                 ),
-                                onGrow: (content) => {
+                                onGrow: (content, { descend }) => {
                                   const parentId = selectedSharedNotes[0]?.id;
                                   if (!parentId || !onGrowBranch) return false;
                                   // 畳んだ枝に足したら、足した付箋が見えるように広げる。
                                   if (collapsedBranches.has(parentId))
                                     toggleBranchCollapse(parentId, false);
-                                  const sent = onGrowBranch(parentId, content);
+                                  // Tab で足したら、届いた子を選び直して、その下へ続けて書く。
+                                  const sent = onGrowBranch(
+                                    parentId,
+                                    content,
+                                    descend
+                                      ? (childId) =>
+                                          setBranchContinue({
+                                            from: parentId,
+                                            to: childId,
+                                          })
+                                      : undefined,
+                                  );
                                   if (sent) onBranchToolUsed?.("grow");
                                   return sent;
                                 },
+                                onAscend: () => {
+                                  const childId = selectedSharedNotes[0]?.id;
+                                  const parentId = branches.find(
+                                    (branch) => branch.childId === childId,
+                                  )?.parentId;
+                                  if (!childId || !parentId) return false;
+                                  setBranchContinue({
+                                    from: childId,
+                                    to: parentId,
+                                  });
+                                  onSelect(parentId);
+                                  return true;
+                                },
+                                continueFrom: branchContinue?.to ?? null,
                                 onConnect: () => {
                                   const connect = branchActionsFor(
                                     selectedSharedNotes,

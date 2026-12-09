@@ -2226,7 +2226,7 @@
     "branch": {
       "grow": "Add a branch",
       "growLabel": "Write on the new branch",
-      "growPlaceholder": "Type, then Enter",
+      "growPlaceholder": "Enter: sibling · Tab: child",
       "growSubmit": "Add",
       "connect": "Connect with a branch (left note is the parent)",
       "disconnect": "Remove the branch",

@@ -1992,7 +1992,7 @@
     "branch": {
       "grow": "枝を伸ばす",
       "growLabel": "枝の先に書く",
-      "growPlaceholder": "書いて Enter",
+      "growPlaceholder": "書いて Enter・Tab で子へ",
       "growSubmit": "足す",
       "connect": "枝でつなぐ（左の付箋が親）",
       "disconnect": "枝を外す",

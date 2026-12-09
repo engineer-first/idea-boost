@@ -546,14 +546,18 @@ export function RoomBoard({
     const receivedAt = Date.now();
     drafts.applyMessage(message);
     if (candidates.applyMessage(message)) return;
-    if (message.type === "note:inserted" && message.operationId !== undefined)
+    if (message.type === "note:inserted" && message.operationId !== undefined) {
+      const grow = pendingGrowsRef.current.get(message.operationId);
       pendingGrowsRef.current.delete(message.operationId);
+      grow?.onAdded?.(message.note.id);
+    }
     if (
       message.type === "error" &&
       message.operationId !== undefined &&
       pendingGrowsRef.current.has(message.operationId)
     ) {
-      const content = pendingGrowsRef.current.get(message.operationId) ?? "";
+      const content =
+        pendingGrowsRef.current.get(message.operationId)?.content ?? "";
       pendingGrowsRef.current.delete(message.operationId);
       notify.error(
         branchMessages("growFailed", {
@@ -700,13 +704,19 @@ export function RoomBoard({
 
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
   // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
-  const pendingGrowsRef = useRef(new Map<string, string>());
+  const pendingGrowsRef = useRef(
+    new Map<string, { content: string; onAdded?: (childId: string) => void }>(),
+  );
   const handleGrowBranch = useCallback(
-    (parentId: string, content: string) => {
+    (
+      parentId: string,
+      content: string,
+      onAdded?: (childId: string) => void,
+    ) => {
       const operationId = crypto.randomUUID();
       const sent =
         send({ type: "branch:grow", parentId, content, operationId }) !== false;
-      if (sent) pendingGrowsRef.current.set(operationId, content);
+      if (sent) pendingGrowsRef.current.set(operationId, { content, onAdded });
       return sent;
     },
     [send],
