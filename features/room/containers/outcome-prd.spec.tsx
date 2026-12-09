@@ -380,6 +380,6 @@ it("節の入力欄で「/」から決めた課題を入れ、「自分の AI �
   typeSlash();
   fireEvent.mouseDown(screen.getByRole("option", { name: "自分の AI に頼む" }));
   expect(
-    screen.getByRole("region", { name: "自分の Claude で書く" }).parentElement,
+    screen.getByRole("region", { name: "自分の AI で書く" }).parentElement,
   ).toHaveFocus();
 });
