@@ -27,10 +27,52 @@ it("成果の持ち帰り操作と同じ画面でAI振り返りを表示する",
   expect(
     screen.getByRole("button", { name: "AIと振り返る" }).closest("details"),
   ).toContainElement(screen.getByText("次の一歩と検証の道具"));
-  const context = screen.getByText("課題・問いを見返す").closest("details");
-  expect(context).not.toHaveAttribute("open");
-  fireEvent.click(screen.getByText("課題・問いを見返す"));
-  expect(within(context as HTMLElement).getByText("問い")).toBeVisible();
+});
+
+it("AI の区画があっても、決めた課題 → 問い → アイデアを開かずに上から順に見せる", () => {
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題の本文", hmw: "問いの本文", idea: "案の本文" }}
+      authorized
+      reflection={<button type="button">AIと振り返る</button>}
+    />,
+  );
+  const decisions = screen.getByRole("region", { name: "アイデア" });
+  const issue = within(decisions).getAllByText("課題の本文")[0];
+  const hmw = within(decisions).getAllByText("問いの本文")[0];
+  const idea = within(decisions).getAllByText("案の本文")[0];
+  for (const node of [issue, hmw, idea]) {
+    expect(node).toBeVisible();
+    expect(node.closest("details")).toBeNull();
+  }
+  expect(
+    issue.compareDocumentPosition(hmw) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    hmw.compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText("課題・問いを見返す")).not.toBeInTheDocument();
+});
+
+it("課題や問いを決めずに進んだ部屋では、無いものの欄を出さない", () => {
+  const { rerender } = render(
+    <RoomOutcomeView
+      outcome={{ issue: null, hmw: "問いの本文", idea: "案の本文" }}
+      authorized
+    />,
+  );
+  const decisions = () => screen.getByRole("region", { name: "アイデア" });
+  expect(within(decisions()).queryByText("決定した課題")).toBeNull();
+  expect(within(decisions()).getAllByText("決定した問い")[0]).toBeVisible();
+  rerender(
+    <RoomOutcomeView
+      outcome={{ issue: null, hmw: null, idea: "案の本文" }}
+      authorized
+    />,
+  );
+  expect(within(decisions()).queryByText("決定した課題")).toBeNull();
+  expect(within(decisions()).queryByText("決定した問い")).toBeNull();
+  expect(within(decisions()).getAllByText("案の本文")[0]).toBeVisible();
 });
 
 it("認可済み再訪では作業用接続なしで全文コピーでき、ボードへ戻る操作を出さない", async () => {

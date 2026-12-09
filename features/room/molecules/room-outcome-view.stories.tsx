@@ -91,6 +91,26 @@ export const LongContent: Story = {
     },
   },
 };
+/** 課題のステップを飛ばした流れ（カスタムの流れ）。決めた問いとアイデアだけを並べる。 */
+export const WithoutIssue: Story = {
+  args: {
+    outcome: {
+      issue: null,
+      hmw: "どうすれば、空きコマに気軽に学び合う仲間と出会えるだろう？",
+      idea: "空きコマ勉強マッチ：科目・空き時間の募集にワンタップで参加",
+    },
+  },
+};
+/** フリーボードから決めた部屋。課題・問いは無いので、決めたアイデアだけを出す。 */
+export const IdeaOnly: Story = {
+  args: {
+    outcome: {
+      issue: null,
+      hmw: null,
+      idea: "空きコマ勉強マッチ：科目・空き時間の募集にワンタップで参加",
+    },
+  },
+};
 export const Disconnected: Story = { args: { connected: false } };
 export const MissingDecision: Story = { args: { outcome: null } };
 export const Revisit: Story = {
