@@ -623,6 +623,20 @@ it("狭い幅で見本の印を押すと、見本が移った先の同じ印に�
   ).toBe(true);
 });
 
+it("狭い幅で見本の印の上で矢印キーを押すと、見本が移った先の次の印にフォーカスがある", () => {
+  render(
+    <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} boardSample />,
+  );
+  const first = screen.getByRole("button", { name: /^1-1 .*の画面を見る$/ });
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowRight" });
+  const next = screen.getByRole("button", { name: /^1-2 .*の画面を見る$/ });
+  expect(next).toHaveFocus();
+  expect(
+    document.querySelector('li[data-flow-step="1-2"]')?.contains(next),
+  ).toBe(true);
+});
+
 function ModeGuide() {
   const [boardMode, setBoardMode] = useState<"flow" | "free">("flow");
   return (

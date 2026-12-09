@@ -98,6 +98,53 @@ describe("選んだステップの画面を見せる", () => {
     );
   });
 
+  it("ステップの印は Tab で1回だけ止まり、矢印キーで隣の印へ移って選ぶ", () => {
+    render(<Sample initial="1-2" />);
+    const dots = screen.getAllByRole("button", { name: /の画面を見る$/ });
+    expect(dots.filter((dot) => dot.tabIndex === 0)).toEqual([
+      screen.getByRole("button", { name: "1-2 の名前の画面を見る" }),
+    ]);
+    const current = screen.getByRole("button", {
+      name: "1-2 の名前の画面を見る",
+    });
+    current.focus();
+    fireEvent.keyDown(current, { key: "ArrowRight" });
+    const next = screen.getByRole("button", { name: "1-3 の名前の画面を見る" });
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-pressed", "true");
+    expect(next.tabIndex).toBe(0);
+    fireEvent.keyDown(next, { key: "Home" });
+    expect(dots[0]).toHaveFocus();
+    expect(dots[0]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(dots[0] as HTMLElement, { key: "ArrowLeft" });
+    expect(dots[0]).toHaveFocus();
+    fireEvent.keyDown(dots[0] as HTMLElement, { key: "End" });
+    expect(dots.at(-1)).toHaveFocus();
+  });
+
+  it("修飾キー付きの矢印や端で動かない矢印では、印を選び直さない", () => {
+    render(<Sample initial="1-1" />);
+    const first = screen.getByRole("button", {
+      name: "1-1 の名前の画面を見る",
+    });
+    const back = new KeyboardEvent("keydown", {
+      key: "ArrowRight",
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    first.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(false);
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    const edge = new KeyboardEvent("keydown", {
+      key: "ArrowLeft",
+      bubbles: true,
+      cancelable: true,
+    });
+    first.dispatchEvent(edge);
+    expect(edge.defaultPrevented).toBe(false);
+  });
+
   it("外したステップの印は出さない", () => {
     render(<Sample skipped={["1-4"]} />);
     expect(

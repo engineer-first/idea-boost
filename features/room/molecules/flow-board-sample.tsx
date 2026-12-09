@@ -122,6 +122,7 @@ export function FlowBoardSample({
     endsAt: number;
   } | null>(null);
   const shownKey = playing?.key ?? selected;
+  const shownInSteps = steps.some((step) => step.key === shownKey);
   const scene =
     boardSampleSceneAt(steps, shownKey) ??
     (steps[0] ? boardSampleSceneAt(steps, steps[0].key) : null);
@@ -341,9 +342,16 @@ export function FlowBoardSample({
         ) : null}
       </div>
       <div className={styles.controls}>
+        {/* 印は Tab で1回だけ止まり、矢印キーで隣へ移る。狭い幅では行ごとに見本が入るので、
+            印ごとに止まると作るボタンまでの Tab が行の数×印の数に増える。 */}
         <div className={styles.dots}>
-          {steps.map((step) => {
+          {steps.map((step, index) => {
             const current = step.key === shownKey;
+            const choose = (key: string) => {
+              setPlaying(null);
+              if (onSelectKeepingFocus) onSelectKeepingFocus(key, "dot");
+              else onSelect(key);
+            };
             return (
               <button
                 key={step.key}
@@ -354,11 +362,31 @@ export function FlowBoardSample({
                 aria-pressed={current}
                 aria-label={t("show", { step: stepName(step.key) })}
                 title={stepName(step.key)}
-                onClick={() => {
-                  setPlaying(null);
-                  if (onSelectKeepingFocus)
-                    onSelectKeepingFocus(step.key, "dot");
-                  else onSelect(step.key);
+                tabIndex={current || (index === 0 && !shownInSteps) ? 0 : -1}
+                onClick={() => choose(step.key)}
+                onKeyDown={(event) => {
+                  // Alt+← の「戻る」などブラウザの操作は奪わない。
+                  if (
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey
+                  )
+                    return;
+                  const target = dotKeyTarget(event.key, index, steps.length);
+                  // 端で動かないキーでは、通しで見るを止めない。
+                  if (target === index) return;
+                  const next = target === null ? undefined : steps[target];
+                  if (!next) return;
+                  event.preventDefault();
+                  choose(next.key);
+                  // 広い幅では同じ印の並びが残るので、その場で隣の印へ移す。
+                  // 狭い幅で見本が別の行へ移るときは onSelectKeepingFocus が移った先へ渡す。
+                  const sibling =
+                    event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                      `[data-sample-dot="${next.key}"]`,
+                    );
+                  sibling?.focus();
                 }}
               />
             );
@@ -392,4 +420,18 @@ export function FlowBoardSample({
       </div>
     </section>
   );
+}
+
+/** 印の並びで、押したキーが移す先の位置。移さないキーは null。 */
+function dotKeyTarget(
+  key: string,
+  index: number,
+  count: number,
+): number | null {
+  if (key === "ArrowRight" || key === "ArrowDown")
+    return Math.min(index + 1, count - 1);
+  if (key === "ArrowLeft" || key === "ArrowUp") return Math.max(index - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
 }
