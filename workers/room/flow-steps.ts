@@ -12,7 +12,7 @@ import {
   PHASE_STEP_COUNTS,
   type RoomPhase,
 } from "../../contracts/phase";
-import { PHASE_NUMBERS } from "../../contracts/room-flow";
+import { PHASE_NUMBERS, type PhaseNumber } from "../../contracts/room-flow";
 import type { HandlerCtx } from "./handler-context";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -76,18 +76,24 @@ export function clearArrangedFlowSteps(
 }
 
 // 段階的な導入（ADR 0045）：時間配分・決定の持ち越し・完了・票をステップ単位で扱う受け口が
-// そろうまで、同じフェーズに同じ種類を重ねる並び、既定より長いフェーズ、決定の無いフェーズは
-// 受け付けない。受け口をそろえる PR で、この制限を外す。
-function isSupportedArrangement(steps: readonly FlowStepItem[]): boolean {
+// そろうまで、今の受け口で最後まで進められる並びだけを受け付ける。
+// - 通るフェーズは、始めるフェーズから最後（アイデア）までのすべて（課題から／アイデアから）
+// - 各フェーズは既定のステップ数まで、同じ種類を重ねず、決定で終わる
+// 受け口をそろえる PR で、この制限を外す。
+function isSupportedArrangement(
+  steps: readonly FlowStepItem[],
+  startPhase: PhaseNumber,
+): boolean {
   return PHASE_NUMBERS.every((phase) => {
     const kinds = steps
       .filter((step) => step.phase === phase)
       .map((step) => step.kind);
+    if (phase < startPhase) return kinds.length === 0;
     return (
-      kinds.length === 0 ||
-      (kinds.length <= PHASE_STEP_COUNTS[phase] &&
-        new Set(kinds).size === kinds.length &&
-        kinds.includes("decide"))
+      kinds.length > 0 &&
+      kinds.length <= PHASE_STEP_COUNTS[phase] &&
+      new Set(kinds).size === kinds.length &&
+      kinds.at(-1) === "decide"
     );
   });
 }
@@ -100,7 +106,7 @@ export const flowStepsHandlers: MessageHandlers<"room:flow-steps"> = {
       ctx.authorizeMutation?.() === false ||
       !isMember(ctx.sql, ctx.userId) ||
       !isLobby(getPhase(ctx.sql)) ||
-      !isSupportedArrangement(message.steps)
+      !isSupportedArrangement(message.steps, getStartPhase(ctx.sql))
     ) {
       replyForbidden(ctx);
       return;

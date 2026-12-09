@@ -62,11 +62,12 @@ function stored(roomId: string) {
   return runInRoomDO(roomId, (_room, state) => getFlowSteps(state.storage.sql));
 }
 
-// 共有から始め、書くを2番目に置き、課題の決定のあとアイデアを書いて決める並び。
+// 共有から始め、書くを2番目に置き、問いはすぐ決め、アイデアを書いて決める並び。
 const CUSTOM = [
   { id: "1-2", phase: 1, kind: "share" },
   { id: "1-1", phase: 1, kind: "write" },
   { id: "1-5", phase: 1, kind: "decide" },
+  { id: "2-4", phase: 2, kind: "decide" },
   { id: "x1", phase: 3, kind: "write" },
   { id: "3-5", phase: 3, kind: "decide" },
 ];
@@ -194,6 +195,8 @@ describe("並べ替えた並びで進む", () => {
       { id: "1-1", phase: 1, kind: "write" },
       { id: "1-2", phase: 1, kind: "share" },
       { id: "1-5", phase: 1, kind: "decide" },
+      { id: "2-4", phase: 2, kind: "decide" },
+      { id: "3-5", phase: 3, kind: "decide" },
     ]);
     await replyOf(a, "room:flow-steps-changed");
     send(a, { type: "start_phase" });
@@ -245,6 +248,27 @@ describe("並べ替えた並びで進む", () => {
         { id: "1-1", phase: 1, kind: "write" },
         { id: "x1", phase: 1, kind: "write" },
         { id: "1-5", phase: 1, kind: "decide" },
+      ],
+    ],
+    [
+      "アイデアのフェーズが無い",
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-5", phase: 1, kind: "decide" },
+      ],
+    ],
+    [
+      "問いのフェーズを飛ばす",
+      [
+        { id: "1-5", phase: 1, kind: "decide" },
+        { id: "3-5", phase: 3, kind: "decide" },
+      ],
+    ],
+    [
+      "決定のあとに別のステップがある",
+      [
+        { id: "3-5", phase: 3, kind: "decide" },
+        { id: "3-1", phase: 3, kind: "write" },
       ],
     ],
     [
