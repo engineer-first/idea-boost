@@ -245,13 +245,20 @@ export function useCanvasCamera({
     notesRef.current = notes;
   }, [notes]);
 
+  // 滑らかな動きを途中でやめる。押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す
+  // （発表者の追従は伝えた倍率との比率で寄せるため）。
+  const stopSmoothCamera = useCallback((smooth: SmoothCamera) => {
+    if (smoothCameraRef.current === smooth) smoothCameraRef.current = null;
+    onZoomChangeRef.current?.(cameraRef.current.zoom);
+  }, []);
+
   const cancelSmoothCamera = useCallback(() => {
     const smooth = smoothCameraRef.current;
     if (!smooth) return;
-    smoothCameraRef.current = null;
     if (typeof window !== "undefined")
       window.cancelAnimationFrame(smooth.frame);
-  }, []);
+    stopSmoothCamera(smooth);
+  }, [stopSmoothCamera]);
 
   const setCameraImmediately = useCallback(
     (next: CanvasCamera) => {
@@ -429,7 +436,7 @@ export function useCanvasCamera({
         const smooth = smoothCameraRef.current;
         if (!smooth) return;
         if (panRef.current || gestureBlockedRef.current) {
-          smoothCameraRef.current = null;
+          stopSmoothCamera(smooth);
           return;
         }
         const elapsed =
@@ -466,6 +473,7 @@ export function useCanvasCamera({
       cancelSmoothCamera,
       scheduleCamera,
       showSmoothCamera,
+      stopSmoothCamera,
     ],
   );
 
@@ -476,7 +484,16 @@ export function useCanvasCamera({
     return "camera" in goal ? goal.camera.zoom : goal.zoom;
   }, []);
 
-  useEffect(() => cancelSmoothCamera, [cancelSmoothCamera]);
+  // 外すときは動きを止めるだけにし、親へ倍率を伝え直さない。
+  useEffect(
+    () => () => {
+      const smooth = smoothCameraRef.current;
+      smoothCameraRef.current = null;
+      if (smooth && typeof window !== "undefined")
+        window.cancelAnimationFrame(smooth.frame);
+    },
+    [],
+  );
 
   const followWorldCenter = useCallback(
     (center: CanvasPoint, requestedZoom: number) => {
@@ -1237,8 +1254,9 @@ export function useCanvasCamera({
 
       event.preventDefault();
 
-      // キーボード操作による手動パンでも発表者の追従を解除する。
+      // キーボード操作による手動パンでも発表者の追従を解除し、滑らかな拡大縮小もやめる。
       cancelFollowAnimation();
+      cancelSmoothCamera();
       onManualPanStartRef.current?.();
 
       scheduleCamera({
@@ -1286,6 +1304,7 @@ export function useCanvasCamera({
     viewportRef,
     zoomTo,
     targetZoom,
+    cancelSmoothCamera,
   ]);
 
   useEffect(() => {
