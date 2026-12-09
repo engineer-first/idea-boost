@@ -401,6 +401,52 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
+  it("依頼文の雛形の下書きは本人のスナップショットにだけ入り、入り直しても残り、退会で消える", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    await first.next();
+    first.ws.send(
+      JSON.stringify({ type: "stitch-prompt:draft", body: "ホストの下書き" }),
+    );
+    // 下書きは誰にも送り返さないので、続けて送る付箋の返事で届いたことを確かめる。
+    first.ws.send(
+      JSON.stringify({
+        type: "note:create",
+        content: "目印",
+        operationId: crypto.randomUUID(),
+      }),
+    );
+    let reply = (await first.next()) as { type: string };
+    while (reply.type !== "note:inserted" && reply.type !== "error")
+      reply = (await first.next()) as { type: string };
+    first.close();
+
+    const again = await connectRoomAs(host, roomId);
+    const own = (await again.next()) as Record<string, unknown>;
+    again.close();
+    expect(own.stitchPrompt).toEqual(
+      expect.objectContaining({ draft: "ホストの下書き" }),
+    );
+    const other = await connectRoomAs(guest, roomId);
+    const others = (await other.next()) as Record<string, unknown>;
+    other.close();
+    expect(others.stitchPrompt).toEqual(
+      expect.objectContaining({ draft: null }),
+    );
+    expect(JSON.stringify(others)).not.toContain("ホストの下書き");
+
+    await runInRoomDO(roomId, async (instance, state) => {
+      await instance.forgetAccount(host.sub);
+      expect(
+        state.storage.sql
+          .exec("SELECT user_id FROM stitch_prompt_drafts")
+          .toArray(),
+      ).toEqual([]);
+    });
+  });
+
   it("入れる人の写しにいない人がすでに在籍・予約していたら、続きのルームにしない", async () => {
     const origin = await complete();
     const seed = {

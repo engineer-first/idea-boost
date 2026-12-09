@@ -147,6 +147,7 @@ export function applyServerMessage(
     case "branch:added":
     case "branch:deleted":
     case "room:recipe-consulted":
+    case "stitch-prompt:examples-updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error": {

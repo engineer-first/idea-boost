@@ -253,6 +253,11 @@ import { getSkippedSteps, skippedStepsHandlers } from "./skipped-steps";
 import { startPhaseHandlers } from "./start-phase";
 import { getStartPhase } from "./start-phase-store";
 import { getStepMinutes, stepMinutesHandlers } from "./step-minutes";
+import {
+  generateStitchPromptExamples,
+  StitchPromptService,
+  stitchPromptHandlers,
+} from "./stitch-prompt";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
 
@@ -284,6 +289,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
+  ...stitchPromptHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -319,6 +325,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "room:skipped-steps":
     case "room:flow-steps":
     case "room:recipe-consult":
+    case "stitch-prompt:examples":
     case "room:board-mode":
     case "room:start-phase":
     case "room:board-features":
@@ -360,6 +367,7 @@ export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
   private readonly recipeConsult: RecipeConsultService;
+  private readonly stitchPrompt: StitchPromptService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
   private readonly prdDoc: OutcomePrdDoc;
@@ -438,6 +446,15 @@ export class RoomDO extends DurableObject {
       // AI_FEATURES=disabled の環境では場面の文を AI に渡さない。
       generate: settings.aiFeatures
         ? (request) => generateRecipeConsult(env.AI, request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+    });
+    this.stitchPrompt = new StitchPromptService({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      // AI_FEATURES=disabled の環境では決めた内容を AI に渡さず、例の欄を出さない。
+      generate: settings.aiFeatures
+        ? (request) => generateStitchPromptExamples(env.AI, request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -1079,6 +1096,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
+      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
+      this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
       this.sql.exec(
         "DELETE FROM room_continuation_viewers WHERE user_id=?",
@@ -1337,6 +1356,8 @@ export class RoomDO extends DurableObject {
         "room_continuation_viewers",
         "board_images",
         "board_image_counter",
+        "stitch_prompt_drafts",
+        "stitch_prompt_examples",
       ]) {
         const exists = this.sql
           .exec(
@@ -2624,6 +2645,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       autoGrouping: this.autoGrouping,
       recipeConsult: this.recipeConsult,
+      stitchPrompt: this.stitchPrompt,
       authorizeMutation: () =>
         this.broadcaster.isAuthorized(ws) && isMember(this.sql, userId),
       refreshSnapshots: () => this.refreshSnapshots(),
@@ -2681,6 +2703,9 @@ export class RoomDO extends DurableObject {
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
       recipeConsult: this.recipeConsult.state(),
+      // 下書きは本人の分だけ入れる。
+      stitchPrompt:
+        phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

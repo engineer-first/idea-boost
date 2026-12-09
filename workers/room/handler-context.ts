@@ -8,6 +8,7 @@ import type {
 import type { AutoGroupingService } from "./auto-grouping";
 import type { RoomBroadcaster } from "./broadcast";
 import type { RecipeConsultService } from "./recipe-consult";
+import type { StitchPromptService } from "./stitch-prompt";
 
 export type HandlerCtx = {
   sql: SqlStorage;
@@ -34,6 +35,8 @@ export type HandlerCtx = {
   autoGrouping?: AutoGroupingService;
   // 開始待ちの「AI に流れを相談」。返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
   recipeConsult?: RecipeConsultService;
+  // 続きのルームの「依頼文の雛形」の下書きと例。例の返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
+  stitchPrompt?: StitchPromptService;
   // メンバー除外と通常退出が同じ同期処理を共有する。
   // 外した人（removedByUserId）は残った参加者と外された本人への案内に使う。
   leaveMember?: (userId: string, removedByUserId: string) => void;

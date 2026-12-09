@@ -89,6 +89,8 @@ const ALL_TABLES = [
   "skipped_steps",
   "start_phase",
   "step_minutes",
+  "stitch_prompt_drafts",
+  "stitch_prompt_examples",
   "timer_state",
   "used_note_drag_ids",
 ];

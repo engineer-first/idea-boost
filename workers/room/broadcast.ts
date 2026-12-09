@@ -151,6 +151,7 @@ export class RoomBroadcaster {
           | "group:revision"
           | "group:auto:state"
           | "room:recipe-consulted"
+          | "stitch-prompt:examples-updated"
           | "stroke:added"
           | "stroke:deleted"
           | "image:added"
