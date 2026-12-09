@@ -40,6 +40,26 @@ export const FreeBoardTools: Story = {
   },
 };
 
+// ペンの絵が、選んでいる種類と色を映す（赤のペン・黄の蛍光ペン）。
+export const FreeBoardRedPen: Story = {
+  name: "ペン：赤",
+  args: {
+    ...FreeBoardTools.args,
+    interactionTool: "pen",
+    penKind: "pen",
+    penColor: "red",
+  },
+};
+export const FreeBoardYellowHighlighter: Story = {
+  name: "蛍光ペン：黄",
+  args: {
+    ...FreeBoardTools.args,
+    interactionTool: "pen",
+    penKind: "highlighter",
+    penColor: "yellow",
+  },
+};
+
 // 投票モードに入っているとき。投票の道具が押された見た目になる。
 export const FreeBoardVoteToolActive: Story = {
   args: { ...FreeBoardTools.args, voteToolActive: true },

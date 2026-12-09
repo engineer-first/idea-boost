@@ -27,13 +27,7 @@ import {
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
-import type {
-  BoardStroke,
-  BoardStrokeColor,
-  BoardStrokeDraft,
-  BoardStrokeKind,
-  BoardStrokeWidth,
-} from "@/contracts/board-stroke";
+import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
@@ -67,7 +61,6 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   type BoardPermissions,
   canDeleteBoardNote,
@@ -130,6 +123,7 @@ import {
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
+import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import {
@@ -243,7 +237,8 @@ export type RoomBoardCanvasProps = {
   interactionTool?: CanvasTool;
   toolDisabled?: boolean;
   marquee?: CanvasMarquee | null;
-  onToolChange?: (tool: CanvasTool) => void;
+  // 持ち替えられたかを返してよい（false なら操作の途中などで持ち替えなかった）。
+  onToolChange?: (tool: CanvasTool) => unknown;
   pendingCandidateNoteIds?: string[];
   draggingNoteId: string | null;
   localDraggingNoteId?: string | null;
@@ -537,14 +532,6 @@ export function RoomBoardCanvas({
   const isAdditionalWritingStep =
     isAdditionalWriting && phase.kind === "step" && phase.step === 1;
   const [writingExpanded, setWritingExpanded] = useState(false);
-  // 色はペンと蛍光ペンで別々に覚える（蛍光ペンは黄から始める）。
-  const [penKind, setPenKind] = useState<BoardStrokeKind>("pen");
-  const [penColors, setPenColors] = useState<
-    Record<BoardStrokeKind, BoardStrokeColor>
-  >({ pen: "black", highlighter: "yellow" });
-  const penColor = penColors[penKind];
-  const [penWidth, setPenWidth] = useState<BoardStrokeWidth>(4);
-  const [penErasing, setPenErasing] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
   const penAvailable =
@@ -552,30 +539,17 @@ export function RoomBoardCanvas({
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
   const penActive = penAvailable && interactionTool === "pen";
-  // P・Shift+P・E で持ち替える。押した道具の種類だけを数える（色や線の中身は送らない）。
+  const pen = usePenTool({
+    penActive,
+    requestPen: () => onToolChange("pen") !== false,
+  });
+  const penKind = pen.kind;
+  const penColor = pen.color;
+  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。
   usePenShortcuts({
-    enabled: penAvailable && onToolChange !== undefined,
+    enabled: penAvailable,
     active: penActive,
-    onPick: (pick) => {
-      if (pick === "eraser") {
-        if (!penErasing)
-          void captureAnalyticsEvent("free_board_pen", {
-            action: "eraser",
-            via: "key",
-          });
-        setPenErasing(true);
-        return;
-      }
-      if (pick !== penKind || !penActive)
-        void captureAnalyticsEvent("free_board_pen", {
-          action: "kind",
-          kind: pick,
-          via: "key",
-        });
-      setPenKind(pick);
-      setPenErasing(false);
-      onToolChange("pen");
-    },
+    onPick: pen.pickFromKey,
   });
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
   const branchAvailable =
@@ -2146,10 +2120,10 @@ export function RoomBoardCanvas({
                   <PenSurface
                     disabled={isDisconnected}
                     camera={liveCameraValue}
-                    erasing={penErasing}
+                    erasing={pen.erasing}
                     kind={penKind}
                     color={penColor}
-                    width={penWidth}
+                    width={pen.width}
                     strokes={strokes}
                     onCommit={(points) => {
                       if (!onAddStroke) return null;
@@ -2158,7 +2132,7 @@ export function RoomBoardCanvas({
                         id,
                         kind: penKind,
                         color: penColor,
-                        width: penWidth,
+                        width: pen.width,
                         points,
                       });
                       return id;
@@ -2290,49 +2264,17 @@ export function RoomBoardCanvas({
               <PenToolOptions
                 kind={penKind}
                 color={penColor}
-                width={penWidth}
-                erasing={penErasing}
+                width={pen.width}
+                erasing={pen.erasing}
                 canUndo={latestOwnStroke !== null}
                 disabled={isDisconnected}
-                onKindChange={(kind) => {
-                  if (kind !== penKind)
-                    void captureAnalyticsEvent("free_board_pen", {
-                      action: "kind",
-                      kind,
-                      via: "click",
-                    });
-                  setPenKind(kind);
-                }}
-                onColorChange={(color) => {
-                  if (color !== penColor)
-                    void captureAnalyticsEvent("free_board_pen", {
-                      action: "color",
-                      via: "click",
-                    });
-                  setPenColors((colors) => ({ ...colors, [penKind]: color }));
-                }}
-                onWidthChange={(width) => {
-                  if (width !== penWidth)
-                    void captureAnalyticsEvent("free_board_pen", {
-                      action: "width",
-                      via: "click",
-                    });
-                  setPenWidth(width);
-                }}
-                onErasingChange={(erasing) => {
-                  if (erasing && !penErasing)
-                    void captureAnalyticsEvent("free_board_pen", {
-                      action: "eraser",
-                      via: "click",
-                    });
-                  setPenErasing(erasing);
-                }}
+                onKindChange={(kind) => pen.pickKind(kind, "click")}
+                onColorChange={pen.pickColor}
+                onWidthChange={pen.pickWidth}
+                onErasingChange={(erasing) => pen.setErasing(erasing, "click")}
                 onUndo={() => {
                   if (!latestOwnStroke) return;
-                  void captureAnalyticsEvent("free_board_pen", {
-                    action: "undo",
-                    via: "click",
-                  });
+                  pen.noteUndo();
                   undoingStrokeIds.current.add(latestOwnStroke.id);
                   setUndoCount((count) => count + 1);
                   onDeleteStroke?.(latestOwnStroke.id);

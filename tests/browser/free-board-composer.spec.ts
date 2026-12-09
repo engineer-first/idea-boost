@@ -5,7 +5,7 @@ import { sizes } from "./viewports";
 
 // フリーボードの付箋を書く欄と、ペンを選んだときに同じ場所に出るペンの道具は、盤面の下の中央に浮かぶ。
 // どの画面幅でも、左下の道具（拡大縮小・選択ツール）と重ならず、画面の中に収まる。
-// スマホ縦は道具が選択に固定されペンを出さないので、ペンの道具は確かめない。
+// スマホ縦のペンの道具は 2 段（道具・太さ・取り消しと、8 色）で、画面からはみ出さない。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
 let page: Page;
@@ -29,7 +29,6 @@ describe.each(
     "%sが左下の道具と重ならず、画面に収まる",
     async (_label, story, testId) => {
       const mobile = width < 640;
-      if (mobile && testId === "pen-tool-options") return;
       const context = await browser.newContext({
         viewport: { width, height },
         hasTouch: mobile,

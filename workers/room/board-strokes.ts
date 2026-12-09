@@ -10,6 +10,7 @@ import {
   type BoardStroke,
   BoardStrokeSchema,
   boardStrokeDrawnWidth,
+  withStrokeKind,
 } from "../../contracts/board-stroke";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { getBoardFeatures } from "./board-features-store";
@@ -37,7 +38,7 @@ export function listBoardStrokes(sql: SqlStorage): BoardStroke[] {
       const parsed = BoardStrokeSchema.safeParse({
         id: row.id,
         authorId: row.author_id,
-        kind: row.kind,
+        ...(row.kind === "highlighter" ? { kind: row.kind } : {}),
         color: row.color,
         width: row.width,
         points: JSON.parse(row.points_json),
@@ -99,7 +100,7 @@ export const boardStrokeHandlers: MessageHandlers<
       "INSERT INTO board_strokes(id, author_id, kind, color, width, points_json, point_count, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
       id,
       ctx.userId,
-      kind,
+      kind ?? "pen",
       color,
       width,
       JSON.stringify(points),
@@ -108,7 +109,7 @@ export const boardStrokeHandlers: MessageHandlers<
     );
     broadcastToMembers(ctx, {
       type: "stroke:added",
-      stroke: { ...message.stroke, authorId: ctx.userId },
+      stroke: { ...withStrokeKind(message.stroke), authorId: ctx.userId },
     });
   },
   "stroke:delete": (ctx, message) => {

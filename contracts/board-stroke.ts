@@ -32,12 +32,20 @@ const HIGHLIGHTER_WIDTH_SCALE = 3;
 
 // 板に描く線の幅（盤面の座標）。消しゴムの当たりや線の外接矩形にも使う。
 export function boardStrokeDrawnWidth(stroke: {
-  kind: BoardStrokeKind;
+  kind?: BoardStrokeKind;
   width: BoardStrokeWidth;
 }): number {
   return stroke.kind === "highlighter"
     ? stroke.width * HIGHLIGHTER_WIDTH_SCALE
     : stroke.width;
+}
+
+// 板に残す・届ける線の形。ペンの線は種類を付けない（上の kind の説明）。
+export function withStrokeKind<T extends { kind?: BoardStrokeKind }>(
+  stroke: T,
+): Omit<T, "kind"> & { kind?: "highlighter" } {
+  const { kind, ...rest } = stroke;
+  return kind === "highlighter" ? { ...rest, kind } : rest;
 }
 
 // 1 本の線の点の数と、板に残せる線の本数の上限。
@@ -55,8 +63,9 @@ const coordinate = z
 // 描いた人が送る線。id は描いた人の画面で作り、取り消しに使う。
 export const BoardStrokeDraftSchema = z.strictObject({
   id: z.guid(),
-  // 種類を送らない前の版の画面の線はペンの線として受ける。
-  kind: BoardStrokeKindSchema.default("pen"),
+  // 種類の無い線はペンの線。前の版の画面は線の欄を厳しく検査するので、ペンの線には種類を付けずに
+  // 届け、種類の付いた線（蛍光ペン）だけが前の版の画面で読めないようにする。
+  kind: BoardStrokeKindSchema.optional(),
   color: BoardStrokeColorSchema,
   width: BoardStrokeWidthSchema,
   points: z

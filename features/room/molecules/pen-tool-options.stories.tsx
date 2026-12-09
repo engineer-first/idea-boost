@@ -36,3 +36,8 @@ export const NothingToUndo: Story = {
   args: { canUndo: false },
 };
 export const Disabled: Story = { name: "使えない", args: { disabled: true } };
+// スマホ縦。1 段目にペン・蛍光ペン・消しゴム・太さ・取り消し、2 段目に 8 色を並べる。
+export const Phone: Story = {
+  name: "スマホ縦",
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};

@@ -14,11 +14,9 @@ const draft = {
 };
 
 describe("フリーボードのペンの線", () => {
-  it("色・太さ・2 点以上の座標を持つ線を受け、種類が無ければペンの線にする", () => {
-    expect(BoardStrokeDraftSchema.parse(draft)).toEqual({
-      ...draft,
-      kind: "pen",
-    });
+  it("色・太さ・2 点以上の座標を持つ線を受ける（種類の無い線はペンの線）", () => {
+    expect(BoardStrokeDraftSchema.parse(draft)).toEqual(draft);
+    expect(boardStrokeDrawnWidth(BoardStrokeDraftSchema.parse(draft))).toBe(4);
   });
 
   it("蛍光ペンの線と、8 つの色を受ける", () => {

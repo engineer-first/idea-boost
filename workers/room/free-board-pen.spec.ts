@@ -77,20 +77,26 @@ function stroke(overrides: Record<string, unknown> = {}) {
 describe("フリーボードのペン", () => {
   it("描き終えた線は描いた人つきで全員に届き、入り直しても残る", async () => {
     const { roomId, owner, peer, a, b } = await setup("free");
-    // 種類を送らない前の版の画面の線は、ペンの線として残る。
-    const line = stroke();
+    // ペンの線は種類を付けずに届ける。前の版の画面は線の欄を厳しく検査するので、
+    // 種類が付くと線も snapshot も読めなくなる。
+    const sent = stroke();
+    const line = { ...sent, kind: "pen" };
     send(b, { type: "stroke:add", stroke: line });
     for (const socket of [a, b])
       expect(await replyOf(socket, "stroke:added")).toEqual({
         type: "stroke:added",
-        stroke: { ...line, kind: "pen", authorId: peer.sub },
+        stroke: { ...sent, authorId: peer.sub },
       });
     const again = await connectRoomAs(owner, roomId);
     sockets.push(again);
-    expect(await again.next()).toMatchObject({
+    const snapshot = await again.next();
+    expect(snapshot).toMatchObject({
       type: "snapshot",
-      strokes: [{ ...line, kind: "pen", authorId: peer.sub }],
+      strokes: [{ ...sent, authorId: peer.sub }],
     });
+    expect(
+      (snapshot as { strokes: Record<string, unknown>[] }).strokes[0],
+    ).not.toHaveProperty("kind");
   });
 
   it("蛍光ペンの線は、種類と色を保ったまま全員に届き、入り直しても残る", async () => {
