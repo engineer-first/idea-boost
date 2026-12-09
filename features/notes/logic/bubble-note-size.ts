@@ -8,9 +8,10 @@ const HORIZONTAL_SPACE = BUBBLE_HORIZONTAL_SPACE;
 // 本文の上の余白（pt-2）。
 const TOP_SPACE = 8;
 
-// 全角は文字の大きさ、半角は細めに見積もる。折り返しを起こさないよう少し広めにとる。
+// 全角は文字の大きさ、半角は細めに見積もる。ふきだしの文字は太字なので、折り返しを起こさないよう
+// 半角は広めにとる。本文は単語の途中でも折り返す（word-break: break-all）ので、1 文字ずつ数えてよい。
 function charWidth(char: string, fontSize: number): number {
-  return char.charCodeAt(0) < 0x2000 ? fontSize * 0.62 : fontSize;
+  return char.charCodeAt(0) < 0x2000 ? fontSize * 0.68 : fontSize;
 }
 
 function textWidth(line: string, fontSize: number): number {
@@ -19,22 +20,35 @@ function textWidth(line: string, fontSize: number): number {
   return width;
 }
 
+// 行頭に置けない文字（閉じ括弧・句読点）と、行末に置けない文字（開き括弧）。contracts/board.ts と同じ。
+const NO_LINE_START = /[\p{Pe}\p{Pf}、。，．！？：；]/u;
+const NO_LINE_END = /[\p{Ps}\p{Pi}]/u;
+
 // 実際の折り返しと同じく、1 文字ずつ詰めて入りきらない文字から次の行にする。
+// 入りきらない文字が行頭に置けない文字なら、ブラウザと同じく前の 1 文字ごと次の行へ送る。
 function wrappedLineCount(
   line: string,
   fontSize: number,
   inner: number,
 ): number {
+  const chars = [...line];
   let count = 1;
   let width = 0;
-  for (const char of line) {
+  let lineLength = 0;
+  chars.forEach((char, index) => {
     const next = charWidth(char, fontSize);
-    if (width > 0 && width + next > inner) {
+    if (lineLength > 0 && width + next > inner) {
       count += 1;
-      width = 0;
+      const previous = chars[index - 1] ?? "";
+      const carry =
+        lineLength > 1 &&
+        (NO_LINE_START.test(char) || NO_LINE_END.test(previous));
+      width = carry ? charWidth(previous, fontSize) : 0;
+      lineLength = carry ? 1 : 0;
     }
     width += next;
-  }
+    lineLength += 1;
+  });
   return count;
 }
 

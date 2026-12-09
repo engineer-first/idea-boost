@@ -68,7 +68,7 @@ export const Bubble: Story = {
   args: { shape: "bubble" },
   render: (args) => (
     <div className="flex flex-col items-end gap-3">
-      {["あ", "短い案", "駅前で朝市を開く", args.content].map((content, i) => (
+      {["あ", "短い案", "駅前で朝市", args.content].map((content, i) => (
         <FreeBoardHeldNote
           key={content}
           {...args}

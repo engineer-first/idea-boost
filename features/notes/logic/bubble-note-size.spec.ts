@@ -49,4 +49,13 @@ describe("ふきだしの大きさ", () => {
       one.height + 3 * 24,
     );
   });
+
+  it("句読点を行頭に置かない折り返し（前の文字ごと次の行へ送る）も行数に数える", () => {
+    // 11 文字目の「さ」の次が「。」。ブラウザは「さ。」を次の行へ送り、3 行になる。
+    const content = "あいうえおかきくけこさ。しすせそたちつてとな";
+    const one = bubbleNoteSize("はい", 16, { bottomSpace: 8 });
+    expect(bubbleNoteSize(content, 16, { bottomSpace: 8 }).height).toBe(
+      one.height + 2 * 24,
+    );
+  });
 });

@@ -91,10 +91,13 @@ export const FreeBoardHeldNote = forwardRef<
               backgroundColor,
               width: bubbleSize.width,
               minHeight: bubbleSize.height,
-              borderColor: bubbleBorderColor(color),
-              boxShadow: dragging
-                ? getPaperShadow(noteId, { isLifted: true })
-                : undefined,
+              // 枠は内側の影で描き、本文の幅を板のふきだし（枠は後ろの紙の層）と同じにする。
+              boxShadow: [
+                `inset 0 0 0 2px ${bubbleBorderColor(color)}`,
+                ...(dragging
+                  ? [getPaperShadow(noteId, { isLifted: true })]
+                  : []),
+              ].join(", "),
             }
           : {
               backgroundColor,

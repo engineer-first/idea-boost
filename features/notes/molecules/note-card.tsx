@@ -1336,7 +1336,7 @@ export function NoteCard({
               : "overflow-y-hidden"
           } bg-transparent ${
             // ふきだしは枠の内側に余白を取り、hidane のように太字で読ませる（幅は bubbleNoteSize と同じ余白）。
-            bubbleSize ? "px-3 font-bold" : "px-2"
+            bubbleSize ? "px-3 font-bold [word-break:break-all]" : "px-2"
           } pt-2 outline-none ${
             vote.displayMode === "result" ||
             (bubbleSize && vote.displayMode === "hidden")

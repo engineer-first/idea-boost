@@ -2,11 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FreeBoardHeldNote } from "./free-board-held-note";
 
-function setup(shape: "sticky" | "bubble") {
+function setup(shape: "sticky" | "bubble", content = "駅前で朝市") {
   render(
     <FreeBoardHeldNote
       noteId="held"
-      content="駅前で朝市"
+      content={content}
       color="pink"
       shape={shape}
       paused={false}
@@ -28,9 +28,11 @@ describe("手元に置いた付箋・ふきだし", () => {
   });
 
   it("ふきだし型の部屋では、板と同じふきだしの見た目（文字に合わせた幅・作者色の枠）で待つ", () => {
-    const held = setup("bubble");
+    const held = setup("bubble", "あいうえおかきくけこさ");
     expect(held).toHaveAttribute("data-note-style", "bubble");
-    expect(held.style.width).not.toBe("");
-    expect(held.style.borderColor).not.toBe("");
+    // 板のふきだしと本文の幅をそろえるため、枠は本文の幅を削らない内側の影で描く。
+    expect(held.style.width).toBe("200px");
+    expect(held.style.borderWidth).toBe("");
+    expect(held.style.boxShadow).toMatch(/0px 0px 0px 2px inset/);
   });
 });
