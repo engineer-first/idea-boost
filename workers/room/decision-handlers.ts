@@ -1,13 +1,16 @@
 // 採用と取消の認可・永続化・全員配信。現在の決定ステップでだけ選び直せる。
+
+import { listOrderedFlowSteps } from "../../contracts/flow-steps";
 import {
   isIdeaDecisionStep,
   isResultStep,
   type RoomPhase,
 } from "../../contracts/phase";
 import { clearDecision, getDecision, setDecision } from "./decisions";
+import { getFlowSteps, hasArrangedFlowSteps } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { requireNoteInCurrentPhase } from "./notes";
+import { hasCandidateNotes, requireNoteInCurrentPhase } from "./notes";
 import { discardPrivateNotes, getPhase } from "./phase";
 
 export const decisionHandlers: MessageHandlers<
@@ -85,7 +88,7 @@ export const decisionHandlers: MessageHandlers<
   },
   "outcome:publish": (ctx) => {
     const phase = getPhase(ctx.sql);
-    if (!isOutcomePhase(phase) || !getDecision(ctx.sql, 3)) {
+    if (!canPublishOutcome(ctx.sql, phase)) {
       replyForbidden(ctx);
       return;
     }
@@ -102,7 +105,20 @@ export const decisionHandlers: MessageHandlers<
   },
 };
 
-// 成果を残せるのは、アイデアを決める 3-5 と、決めたアイデアのあるフリーボード。
-export function isOutcomePhase(phase: RoomPhase): boolean {
-  return phase.kind === "free" || isIdeaDecisionStep(phase);
+// 成果を残せるのは、アイデアを決める 3-5 と、決めたアイデアのあるフリーボード。どちらもアイデアを
+// 決めてから。自由に並べたルーム（ADR 0045）は、流れの最後のステップで残せる。アイデアの決定が
+// 無い並びでも完了でき、最後が候補のある決定なら決めるまで待つ。
+export function canPublishOutcome(sql: SqlStorage, phase: RoomPhase): boolean {
+  if (phase.kind === "free") return getDecision(sql, 3) !== null;
+  if (phase.kind !== "step") return false;
+  if (!hasArrangedFlowSteps(sql))
+    return isIdeaDecisionStep(phase) && getDecision(sql, 3) !== null;
+  const last = listOrderedFlowSteps(getFlowSteps(sql)).at(-1);
+  if (!last || last.phase !== phase.phase || last.step !== phase.step)
+    return false;
+  return !(
+    isResultStep(phase) &&
+    hasCandidateNotes(sql, phase.phase) &&
+    getDecision(sql, phase.phase) === null
+  );
 }

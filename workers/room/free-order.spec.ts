@@ -225,3 +225,61 @@ describe("既定に無いフェーズと種類の組み合わせ", () => {
     ).toBeNull();
   });
 });
+
+describe("並べ替えたルームの完了", () => {
+  const noIdeaDecision: Step[] = [
+    { id: "1-1", phase: 1, kind: "write" },
+    { id: "1-2", phase: 1, kind: "share" },
+    { id: "1-5", phase: 1, kind: "decide" },
+    { id: "3-1", phase: 3, kind: "write" },
+    { id: "3-2", phase: 3, kind: "share" },
+    { id: "3-4", phase: 3, kind: "vote" },
+  ];
+
+  it("アイデアの決定が無い流れでも、最後のステップで完了でき、完了の記録が残る", async () => {
+    // 既定の順のまま外しただけの並びなので、既定の番号で数える（3-4 は 4 番目）。
+    const { roomId, socket } = await roomAt(noIdeaDecision, "phase3-step4");
+    send(socket, { type: "outcome:publish" });
+    expect(await replyOf(socket, ["outcome:published", "error"])).toMatchObject(
+      { type: "outcome:published" },
+    );
+    expect(
+      await runInRoomDO(roomId, (_room, state) =>
+        state.storage.sql
+          .exec("SELECT COUNT(*) AS count FROM completed_room")
+          .one(),
+      ),
+    ).toEqual({ count: 1 });
+  });
+
+  it("最後でないステップでは完了できない", async () => {
+    const { socket } = await roomAt(noIdeaDecision, "phase3-step2");
+    send(socket, { type: "outcome:publish" });
+    expect(await replyOf(socket, ["outcome:published", "error"])).toMatchObject(
+      { type: "error" },
+    );
+  });
+
+  it("最後が候補のある決定なら、決めるまで完了できない", async () => {
+    const { roomId, owner, socket } = await roomAt(
+      [
+        { id: "3-1", phase: 3, kind: "write" },
+        { id: "3-5", phase: 3, kind: "decide" },
+        { id: "3-2", phase: 3, kind: "share" },
+        { id: "xd3", phase: 3, kind: "decide" },
+      ],
+      "phase3-step4",
+    );
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'案','shared','yellow',0,0,3,'now','now')",
+        crypto.randomUUID(),
+        owner.sub,
+      );
+    });
+    send(socket, { type: "outcome:publish" });
+    expect(await replyOf(socket, ["outcome:published", "error"])).toMatchObject(
+      { type: "error" },
+    );
+  });
+});
