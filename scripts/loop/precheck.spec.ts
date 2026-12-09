@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   type BuildState,
   beadClaimHolder,
+  claimBeadWith,
   claimHolder,
   decideBuild,
   decideMend,
@@ -27,6 +28,7 @@ import {
   type PatrolState,
   pickNext,
   type ReleaseState,
+  readBdJson,
   requiredChecksSettled,
 } from "./precheck.mts";
 
@@ -792,5 +794,49 @@ describe("beads：AI 同士の仕事の列（ADR 0043）を build が Issue と�
         stalledPrs: 0,
       }).reason,
     ).toBe("拾える loop:ready が 2 件（#12, ib-p0）");
+  });
+});
+
+describe("bd の失敗でループを止めない：beads を読めなければ GitHub の Issue だけで続ける", () => {
+  const warns: string[] = [];
+  const warn = (m: string) => warns.push(m);
+  it("ロック・タイムアウト・壊れた JSON は空の列として読み、標準エラーに1行出す", () => {
+    warns.length = 0;
+    const locked = () => {
+      throw Object.assign(new Error("Command failed"), {
+        stderr: "Error: database is locked\n",
+      });
+    };
+    expect(readBdJson(locked, warn)).toEqual([]);
+    expect(readBdJson(() => "{壊れた", warn)).toEqual([]);
+    expect(warns).toHaveLength(2);
+    expect(warns.every((m) => !m.includes("\n"))).toBe(true);
+  });
+  it("読めたら中身を返し、何も出さない", () => {
+    warns.length = 0;
+    expect(readBdJson(() => '[{"id":"ib-a"}]', warn)).toEqual([{ id: "ib-a" }]);
+    expect(readBdJson(() => undefined, warn)).toEqual([]);
+    expect(warns).toEqual([]);
+  });
+  it("claim が失敗したら、取れなかったとして返す（安全側）", () => {
+    warns.length = 0;
+    const fail = (stderr: string) => () => {
+      throw Object.assign(new Error("Command failed"), { stderr });
+    };
+    expect(
+      claimBeadWith(fail("issue already claimed by ib build / a"), "me", warn),
+    ).toEqual({ claimed: false, holder: "ib build / a" });
+    expect(claimBeadWith(fail("database is locked"), "me", warn)).toEqual({
+      claimed: false,
+      holder: null,
+    });
+    expect(claimBeadWith(() => undefined, "me", warn)).toEqual({
+      claimed: false,
+      holder: null,
+    });
+    expect(claimBeadWith(() => "ok", "me", warn)).toEqual({
+      claimed: true,
+      holder: "me",
+    });
   });
 });

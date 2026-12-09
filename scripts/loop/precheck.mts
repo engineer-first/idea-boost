@@ -564,7 +564,7 @@ const ghJson = <T,>(args: string[]): T => JSON.parse(gh(args) || "null") as T;
 
 /**
  * bd（beads）を呼ぶ。bd が無い PC と、beads を初期化していないリポジトリでは undefined を返し、
- * GitHub の Issue だけで今までどおり回す（beads を外せばループは元の形に戻る）。それ以外の失敗は投げる。
+ * GitHub の Issue だけで今までどおり回す（beads を外せばループは元の形に戻る）。それ以外の失敗は投げ、readBdJson・claimBeadWith が受ける。
  */
 function bd(args: string[]): string | undefined {
   try {
@@ -585,8 +585,33 @@ function bd(args: string[]): string | undefined {
     throw e;
   }
 }
+/** bd の失敗を標準エラーの1行にする（stdout は precheck の判定の1行に使う） */
+const warnStderr = (m: string) => console.error(m);
+const firstLine = (e: unknown) =>
+  String((e as { stderr?: string }).stderr || (e as Error).message || e)
+    .trim()
+    .split("\n")[0];
+
+/**
+ * bd の JSON を読む。bd が無い・未初期化は空、それ以外の失敗（ロック・タイムアウト・壊れた JSON）も
+ * 空として扱い、標準エラーに1行出す。beads を読めなくても、ループは GitHub の Issue だけで続ける。
+ */
+export function readBdJson<T>(
+  run: () => string | undefined,
+  warn: (m: string) => void = warnStderr,
+): T[] {
+  try {
+    const out = run();
+    if (!out) return [];
+    const v = JSON.parse(out) as unknown;
+    return Array.isArray(v) ? (v as T[]) : [];
+  } catch (e) {
+    warn(`beads を読めなかったので Issue だけで続ける: ${firstLine(e)}`);
+    return [];
+  }
+}
 const bdJson = <T,>(args: string[]): T[] =>
-  JSON.parse(bd([...args, "--json"]) || "[]") as T[];
+  readBdJson<T>(() => bd([...args, "--json"]));
 
 /** build が拾える bead（止める印の付いたものを除く）。流す順 */
 function readyBeads(): ReadyBead[] {
@@ -1128,19 +1153,31 @@ function runClaim(args: string[]): number {
  * bead の着手。`bd update --claim` は原子的なので、読み直しは要らない。
  * 持ち主は「ib build / <worktree>」。同じ名前で2回 claim しても通るので、worktree ごとに名前を変える。
  */
-function claimBead(id: string, worktree: string): number {
-  const mine = `ib build / ${worktree}`;
+export function claimBeadWith(
+  run: () => string | undefined,
+  mine: string,
+  warn: (m: string) => void = warnStderr,
+): { claimed: boolean; holder: string | null } {
   try {
-    if (bd(["update", id, "--claim", "--actor", mine]) === undefined)
-      throw new Error("bd が無いか、beads を初期化していない");
+    if (run() !== undefined) return { claimed: true, holder: mine };
+    warn("bd が無いか、beads を初期化していないので取れなかった");
   } catch (e) {
     const holder = beadClaimHolder(String((e as { stderr?: string }).stderr));
-    if (!holder) throw e;
-    console.log(JSON.stringify({ claimed: false, holder }));
-    return 1;
+    if (holder) return { claimed: false, holder };
+    // ロック・タイムアウトなど。取れたか分からないときは取れなかった側に倒す
+    warn(`bead を取れなかった: ${firstLine(e)}`);
   }
-  console.log(JSON.stringify({ claimed: true, holder: mine }));
-  return 0;
+  return { claimed: false, holder: null };
+}
+
+function claimBead(id: string, worktree: string): number {
+  const mine = `ib build / ${worktree}`;
+  const r = claimBeadWith(
+    () => bd(["update", id, "--claim", "--actor", mine]),
+    mine,
+  );
+  console.log(JSON.stringify(r));
+  return r.claimed ? 0 : 1;
 }
 
 if (isMain && (process.argv[2] === "next" || process.argv[2] === "claim")) {

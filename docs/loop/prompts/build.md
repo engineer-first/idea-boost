@@ -31,7 +31,7 @@
   - オーナーの指示：OWNER / MEMBER / COLLABORATOR が望む状態を書いた Issue かコメント、人が `loop:ready` を付けた提案。下の「体験の方向を変える改善」と同じく、ループが立てた Issue とループの書き込みは、元の人の Issue に方向が書かれているときだけ数える
   - 流入：SEO・AEO・計測
   - 当たらないもの（ループが見つけて提案し、replan が選んだ、見た目・文言・配置だけを変える改善）は、「2026-12-05 のオーナー方針で、ループが自分で決める見た目の改善は作りません。作らせたいときは開き直して `loop:ready` を付けてください」とコメントして not planned で閉じ、`--skip` に足して引き直す
-- bead は `node --no-warnings scripts/loop/precheck.mts claim <ID> <worktree名>` で着手する（`bd update --claim` は原子的なので読み直さない）。exit 1 ならほかの周回が先に取ったので、`--skip` に足して引き直す
+- bead は `node --no-warnings scripts/loop/precheck.mts claim <ID> <worktree名>` で着手する（`bd update --claim` は原子的なので読み直さない）。exit 1 ならほかの周回が先に取ったか、bd が失敗して取れたか分からない（`holder` が null）ので、`--skip` に足して引き直す
 - Issue を選んだら `node --no-warnings scripts/loop/precheck.mts claim <番号> <worktree名>` で着手する（`claimed`・担当者・「claimed by ib build / <worktree> / <時刻>」を付けて読み直す）。出力の `holder` がほかの worktree なら、その周回が先に claim したので、ラベルは触らず `--skip` に足して引き直す。`holder` が null（自分のコメントが読めない）か exit 3 なら、Issue を読み直し、ほかの周回の claim が無ければ自分の claim を外してから終わる
 
 ## 2. 方針を決める
