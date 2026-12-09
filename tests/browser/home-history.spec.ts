@@ -117,9 +117,14 @@ async function signInAndCreateRoom(
 }
 
 // 実 Next の検査で開く画面と API を、検査の前に 1 回ずつ開いて next dev に組み立てさせる。
-// 中身は見ない（未ログインの転送や「見つかりません」でも、組み立ては済む）。
-async function warmUpRoutes(app: string): Promise<void> {
+// 中身は見ない（未ログインの転送や「見つかりません」でも、組み立ては済む）。状態とかかった時間を返す。
+async function warmUpRoutes(app: string): Promise<string> {
   const room = "00000000-0000-4000-8000-000000000000";
+  const started = Date.now();
+  // beforeAll の 120 秒の制限に収めるため、全体で 60 秒、1 件で 20 秒までしか待たない。
+  // 組み立てが間に合わなくても、検査そのものは今までどおり進める。
+  const deadline = started + 60_000;
+  const lines: string[] = [];
   for (const path of [
     "/login?next=%2Fhome",
     "/home",
@@ -131,9 +136,28 @@ async function warmUpRoutes(app: string): Promise<void> {
     "/api/recent-rooms",
     `/api/completed-rooms/${room}`,
     `/api/completed-rooms/${room}/graph`,
+    // 検査では POST で呼ぶ。GET は 405 で返るが、組み立ては済む。
+    "/api/verification/outcomes",
     "/no-such-page",
-  ])
-    await fetch(`${app}${path}`, { redirect: "manual" }).catch(() => undefined);
+  ]) {
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      lines.push(`warm-up: 時間切れのため ${path} 以降を飛ばした`);
+      break;
+    }
+    const at = Date.now();
+    try {
+      const response = await fetch(`${app}${path}`, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(Math.min(20_000, left)),
+      });
+      lines.push(`warm-up: ${path} ${response.status} ${Date.now() - at}ms`);
+    } catch (error) {
+      lines.push(`warm-up: ${path} 失敗 ${String(error)}`);
+    }
+  }
+  lines.push(`warm-up: 合計 ${Date.now() - started}ms`);
+  return `${lines.join("\n")}\n`;
 }
 
 // ホームの「最近のルーム」にそのルームが載るまで、ホームを開き直して待つ。
@@ -746,7 +770,8 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
     app = `http://localhost:${runtime.appPort}`;
     // next dev は画面を初めて開いたときに組み立てる。遅い CI では 1 画面に数秒かかり、
     // 最初の検査が 30 秒の制限を超えていた。検査で開く画面を先に 1 回ずつ開いて組み立てておく。
-    await warmUpRoutes(app);
+    // かかった時間はサーバーのログに残し、CI で余裕を測れるようにする。
+    serverLog += await warmUpRoutes(app);
   });
 
   afterAll(async () => {
