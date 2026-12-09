@@ -6,7 +6,6 @@ import type {
   ParticipationConfirmation,
   ParticipationResult,
 } from "@/contracts/room-participation";
-import { notify } from "@/lib/notify";
 import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
 import { joinRoom } from "../logic/actions";
 import { entryDestination } from "../logic/entry-destination";
@@ -19,7 +18,7 @@ import { InviteCodeDialogView } from "../templates/invite-code-dialog-view";
 import { ParticipationSwitch } from "./participation-switch";
 // 招待URL (/invite/[code]) で開かれる確認画面のコンテナ。
 // 招待コードを Dialog で表示し、確定で joinRoom Server Action を呼ぶ。
-// 成功時は toast → スタート画面へ遷移（ホーム参加・作成と同じ経路）。
+// 成功時はスタート画面へ遷移（ホーム参加・作成と同じ経路）。
 // hostName は page 側の lookup 成功後に必ず渡る。表示は
 // templates/invite-code-dialog-view が担い、ここは配線に徹する。
 import { RoomReauthentication } from "./room-reauthentication";
@@ -44,7 +43,8 @@ export function InviteCodeDialog({
     | Extract<ParticipationResult, { kind: "pending" | "rejected" }>
   >();
   const [reauth, setReauth] = useState(false);
-  const [identityMessage, setIdentityMessage] = useState<string>();
+  // 参加できなかった理由は、押したボタンのあるダイアログの中に出す。
+  const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState(true);
   const [pending, startTransition] = useTransition();
 
@@ -57,7 +57,7 @@ export function InviteCodeDialog({
   }, [open]);
 
   function joinConfirmed() {
-    setIdentityMessage(undefined);
+    setFailure(undefined);
     startTransition(async () => {
       const formData = new FormData();
       formData.append("code", inviteCode);
@@ -81,9 +81,7 @@ export function InviteCodeDialog({
           setReauth(true);
           return;
         }
-        if (result.reason === "identity_unavailable")
-          setIdentityMessage(result.error);
-        notify.error(result.error);
+        setFailure(result.error);
         return;
       }
       let href: string;
@@ -94,7 +92,7 @@ export function InviteCodeDialog({
           result.entryToken,
         );
       } catch {
-        notify.error(
+        setFailure(
           "ルームへの移動を確認できませんでした。もう一度お試しください。",
         );
         return;
@@ -126,7 +124,7 @@ export function InviteCodeDialog({
     );
   return (
     <InviteCodeDialogView
-      message={identityMessage}
+      message={failure}
       inviteCode={inviteCode}
       hostName={hostName}
       roomName={roomName}

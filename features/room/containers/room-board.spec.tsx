@@ -80,18 +80,11 @@ vi.mock("next/navigation", () => ({
 
 const notifyMocks = vi.hoisted(() => ({
   roomDisbanded: vi.fn(),
-  error: vi.fn(),
   advanceNoticeHeld: vi.fn(),
   advanceNoticeWithdrawn: vi.fn(),
   advanceNoticeUnmet: vi.fn(),
   notesDeleted: vi.fn(),
   dismissNotesDeleted: vi.fn(),
-}));
-
-vi.mock("@/lib/notify", () => ({
-  notify: {
-    error: notifyMocks.error,
-  },
 }));
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -1169,7 +1162,6 @@ afterEach(() => {
   });
   navigationMocks.replace.mockReset();
   notifyMocks.roomDisbanded.mockReset();
-  notifyMocks.error.mockReset();
 });
 
 describe("サーバーメッセージ → 画面反映", () => {
@@ -1333,7 +1325,6 @@ describe("サーバーメッセージ → 画面反映", () => {
       }),
     );
 
-    expect(notifyMocks.error).not.toHaveBeenCalled();
     expect(screen.queryByTestId("board-failure-notice")).toBeNull();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith(
       "room_operation_rejected",
@@ -1353,7 +1344,6 @@ describe("サーバーメッセージ → 画面反映", () => {
       }),
     );
 
-    expect(notifyMocks.error).not.toHaveBeenCalled();
     expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
       "進行の記録を保存できませんでした。もう一度お試しください。",
     );
@@ -2979,7 +2969,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
         message: "この工程では付箋を追加できません。",
       }),
     );
-    expect(notifyMocks.error).toHaveBeenCalledWith(
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
       "この工程では付箋を追加できません。",
     );
     expect(screen.getByDisplayValue("残したい文章")).toBeInTheDocument();
@@ -3351,7 +3341,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
           status.textContent?.includes("この投票は受け付けられません。"),
         ),
     ).toBe(true);
-    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
   });
 
   it("アンマウントで WebSocket を閉じる", () => {
@@ -3767,7 +3757,7 @@ describe("保存待ちを伴わない工程進行", () => {
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeEnabled();
     // 進めない理由は「次のステップへ」の待ちの表示が持つ。行き違いの断りは画面に出さない。
-    expect(notifyMocks.error).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
     advancePhase();
     expect(
       socket.sent
@@ -5273,7 +5263,6 @@ describe("整理のステップの AI でグループ分け", () => {
   });
 
   it("押して断られたら、理由を通知する", async () => {
-    notifyMocks.error.mockClear();
     const { socket } = connectWithSnapshot(shared, {
       phase: buildPhaseStep(3, 1),
     });
@@ -5287,7 +5276,7 @@ describe("整理のステップの AI でグループ分け", () => {
         reason: "AI でグループに分けられませんでした。手で動かしてください。",
       }),
     );
-    expect(notifyMocks.error).toHaveBeenCalledWith(
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
       "AI でグループに分けられませんでした。手で動かしてください。",
     );
   });
@@ -5772,8 +5761,8 @@ describe("フリーボード", () => {
         operationId: grow.operationId,
       }),
     );
-    expect(notifyMocks.error).toHaveBeenLastCalledWith(
-      expect.stringContaining("食べ物"),
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+      "食べ物",
     );
   });
 

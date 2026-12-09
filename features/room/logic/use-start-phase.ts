@@ -18,6 +18,8 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   send: (message: ClientMessage) => boolean;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 // 開始待ちで始めるフェーズ（課題から／アイデアから）を選ぶ。中の参加者なら誰でも変えられ、
@@ -27,6 +29,7 @@ export function useStartPhase({
   connected,
   blocked,
   send,
+  onFailure,
 }: Options): StartPhaseControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
@@ -36,6 +39,7 @@ export function useStartPhase({
     connected,
     blocked,
     send,
+    onFailure,
     toMessage: (next, operationId) => ({
       type: "room:start-phase",
       startPhase: next,

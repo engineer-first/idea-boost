@@ -34,13 +34,6 @@ vi.mock("next/navigation", () => ({
 
 const notifyMocks = vi.hoisted(() => ({
   roomDisbanded: vi.fn(),
-  error: vi.fn(),
-}));
-
-vi.mock("@/lib/notify", () => ({
-  notify: {
-    error: notifyMocks.error,
-  },
 }));
 
 vi.mock("../logic/room-notify", () => ({
@@ -197,7 +190,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   navigationMocks.replace.mockReset();
   notifyMocks.roomDisbanded.mockReset();
-  notifyMocks.error.mockReset();
 });
 
 function findSocket() {
@@ -627,6 +619,51 @@ describe("ステップの時間の打ち替え", () => {
         name: "3-3 価値×実現のしやすさで評価の時間（分）",
       }),
     ).toHaveValue("12");
+  });
+
+  it("断られたら元の時間に戻し、状態が届き直すまで帯で知らせる", () => {
+    const socket = openWithStepMinutes();
+    const field = screen.getByRole("spinbutton", {
+      name: "2-1 課題に対する問い（個人）の時間（分）",
+    });
+    act(() => {
+      field.focus();
+    });
+    fireEvent.change(field, { target: { value: "9" } });
+    act(() => {
+      field.blur();
+    });
+    const sent = socket.sent
+      .map((data) => JSON.parse(data))
+      .find((message) => message.type === "room:step-minutes");
+    act(() => {
+      socket.simulateServerMessage({
+        type: "error",
+        operationId: sent.operationId,
+        code: "forbidden",
+        message: "時間を変えられません。",
+      });
+    });
+    expect(field).toHaveValue("4");
+    expect(screen.getByTestId("board-failure-notice")).toBeInTheDocument();
+
+    // 状態が届き直したら、もう失敗していないので帯を消す。
+    act(() => {
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+        stepMinutes: { "2-1": 4 },
+      });
+    });
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
   });
 
   it("時間を扱えないサーバーにつながっている間は、打ち替えられない", () => {

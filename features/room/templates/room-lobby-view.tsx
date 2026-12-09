@@ -57,6 +57,7 @@ export type RoomLobbyViewProps = {
   onStart: () => void;
   // 退出。
   onLeave: () => void;
+  leaveFailure?: { message: string; onDismiss: () => void } | null;
   isLeaving: boolean;
   memberRemoval?: MemberRemovalControls;
   displayName?: RoomDisplayNameControls;
@@ -97,6 +98,7 @@ export function RoomLobbyView({
   isStarting,
   onStart,
   onLeave,
+  leaveFailure,
   isLeaving,
   memberRemoval,
   displayName,
@@ -415,6 +417,7 @@ export function RoomLobbyView({
         onOpenChange={setLeaveDialogOpen}
         onConfirm={onLeave}
         isLeaving={isLeaving}
+        failure={leaveFailure}
         onClosed={() => leaveButtonRef.current?.focus()}
       />
     </div>

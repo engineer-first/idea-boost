@@ -72,7 +72,6 @@ vi.mock("../logic/room-creation-storage", () => ({
   },
   notifyRoomCreations: vi.fn(),
 }));
-vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn() } }));
 const toast = vi.hoisted(() =>
   Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 );

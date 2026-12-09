@@ -8,7 +8,6 @@ import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { useIdeaMapSettings } from "./use-idea-map-settings";
 
 const notify = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/notify", () => ({ notify }));
 
 function snapshot(ideaMapSettings?: IdeaMapSettings): ServerMessage {
   return {
@@ -35,7 +34,12 @@ function setup() {
   const send = vi.fn((_message: ClientMessage) => true);
   const hook = renderHook(
     (props: { ideaMapSettings: IdeaMapSettings; connected: boolean }) =>
-      useIdeaMapSettings({ ...props, blocked: false, send }),
+      useIdeaMapSettings({
+        ...props,
+        blocked: false,
+        send,
+        onFailure: notify.error,
+      }),
     {
       initialProps: {
         ideaMapSettings: DEFAULT_IDEA_MAP_SETTINGS,

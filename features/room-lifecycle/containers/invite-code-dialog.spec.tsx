@@ -25,10 +25,6 @@ vi.mock("../logic/actions", () => ({
 
 const notifyMocks = vi.hoisted(() => ({
   rememberDeparture: vi.fn(),
-  error: vi.fn(),
-}));
-vi.mock("@/lib/notify", () => ({
-  notify: { error: notifyMocks.error },
 }));
 const toast = vi.hoisted(() =>
   Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -61,7 +57,6 @@ describe("InviteCodeDialog", () => {
     JOIN_ROOM.mockReset();
     toast.mockReset();
     toast.success.mockReset();
-    notifyMocks.error.mockReset();
   });
 
   it("招待コードとホスト名付きタイトルで Dialog が開く", () => {
@@ -96,7 +91,7 @@ describe("InviteCodeDialog", () => {
     expect(formData?.get("code")).toBe("ABC234");
   });
 
-  it("参加失敗時は error toast を出し遷移しない", async () => {
+  it("参加失敗時はダイアログの中に理由を出し遷移しない", async () => {
     const user = userEvent.setup();
     JOIN_ROOM.mockResolvedValueOnce({
       ok: false,
@@ -106,7 +101,7 @@ describe("InviteCodeDialog", () => {
     renderDialog();
     await user.click(screen.getByTestId("invite-join-action"));
     await waitFor(() => {
-      expect(notifyMocks.error).toHaveBeenCalledWith(
+      expect(screen.getByTestId("invite-dialog")).toHaveTextContent(
         "参加できるルームが見つかりません。ルームが終了したか、招待コードが無効な可能性があります。招待元に確認してください。",
       );
     });
@@ -189,7 +184,6 @@ it("共通表示名が未設定でも表示名の設定を要求せず招待に�
 
 it("本人確認不可ではActionの説明を通知しGoogle再認証へ進まない", async () => {
   PUSH.mockClear();
-  notifyMocks.error.mockClear();
   const user = userEvent.setup();
   renderDialog();
   const error = GUEST_IDENTITY_UNAVAILABLE_ACTION_MESSAGE;
@@ -199,7 +193,9 @@ it("本人確認不可ではActionの説明を通知しGoogle再認証へ進ま�
     error,
   });
   await user.click(screen.getByTestId("invite-join-action"));
-  await waitFor(() => expect(notifyMocks.error).toHaveBeenCalledWith(error));
+  await waitFor(() =>
+    expect(screen.getByTestId("invite-dialog")).toHaveTextContent(error),
+  );
   expect(
     screen.queryByRole("button", { name: "Googleでログインして続ける" }),
   ).not.toBeInTheDocument();

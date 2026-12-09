@@ -5,7 +5,6 @@
 // close は RoomDO に任せる）。
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useRef, useState, useTransition } from "react";
-import { notify } from "@/lib/notify";
 import { clearLastRoom } from "@/lib/room-client/last-room-storage";
 import { leaveRoom } from "./actions";
 
@@ -30,8 +29,13 @@ export type UseLeaveRoomResult = {
   leave: () => void;
 };
 
-export function useLeaveRoom(options: { roomId: string }): UseLeaveRoomResult {
-  const { roomId } = options;
+export function useLeaveRoom(options: {
+  roomId: string;
+  onFailure: (message: string) => void;
+}): UseLeaveRoomResult {
+  const { roomId, onFailure } = options;
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
   const locale = useLocale();
   const t = useTranslations("app.notifications") as (
     key: string,
@@ -67,7 +71,7 @@ export function useLeaveRoom(options: { roomId: string }): UseLeaveRoomResult {
             : error instanceof Error
               ? error.message
               : t("leaveFailed");
-        notify.error(message);
+        onFailureRef.current(message);
       }
     });
   }, [isLeavePending, locale, roomId, t]);

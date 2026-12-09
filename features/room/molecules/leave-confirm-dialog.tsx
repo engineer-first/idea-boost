@@ -20,6 +20,8 @@ export type LeaveConfirmDialogProps = {
   isLeaving: boolean;
   mode?: LeaveConfirmMode;
   onClosed?: () => void;
+  // 退出できなかった理由。押したダイアログの中に出し、閉じたら消す。
+  failure?: { message: string; onDismiss: () => void } | null;
 };
 
 export function LeaveConfirmDialog({
@@ -28,6 +30,7 @@ export function LeaveConfirmDialog({
   onConfirm,
   isLeaving,
   onClosed,
+  failure,
 }: LeaveConfirmDialogProps) {
   const t = useTranslations("app.boardLeave");
 
@@ -36,6 +39,7 @@ export function LeaveConfirmDialog({
       open={open}
       onOpenChange={(nextOpen) => {
         if (isLeaving) return;
+        if (!nextOpen) failure?.onDismiss();
         onOpenChange(nextOpen);
       }}
     >
@@ -46,6 +50,7 @@ export function LeaveConfirmDialog({
         // 確認は2回目の Esc まで残る。確認の中で押された Esc はここでも閉じる。
         onKeyDown={(event) => {
           if (event.key !== "Escape" || isLeaving) return;
+          failure?.onDismiss();
           onOpenChange(false);
         }}
         onCloseAutoFocus={(event) => {
@@ -58,6 +63,11 @@ export function LeaveConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
         </AlertDialogHeader>
+        {failure ? (
+          <p role="alert" className="text-base text-danger-text">
+            {failure.message}
+          </p>
+        ) : null}
 
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11" disabled={isLeaving}>

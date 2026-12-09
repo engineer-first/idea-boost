@@ -5,7 +5,6 @@ import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { useStepMinutes } from "./use-step-minutes";
 
 const notify = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/notify", () => ({ notify }));
 
 function snapshot(stepMinutes?: StepMinutesMap): ServerMessage {
   return {
@@ -29,7 +28,12 @@ function setup(initial: { connected?: boolean } = {}) {
   const send = vi.fn((_message: ClientMessage) => true);
   const hook = renderHook(
     (props: { stepMinutes: StepMinutesMap; connected: boolean }) =>
-      useStepMinutes({ ...props, blocked: false, send }),
+      useStepMinutes({
+        ...props,
+        blocked: false,
+        send,
+        onFailure: notify.error,
+      }),
     {
       initialProps: {
         stepMinutes: {},

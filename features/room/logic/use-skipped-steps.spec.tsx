@@ -5,7 +5,6 @@ import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { useSkippedSteps } from "./use-skipped-steps";
 
 const notify = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/notify", () => ({ notify }));
 
 function snapshot(skippedSteps?: SkippedSteps): ServerMessage {
   return {
@@ -31,6 +30,7 @@ function setup() {
       connected: true,
       blocked: false,
       send,
+      onFailure: notify.error,
     }),
   );
   return { send, ...hook };

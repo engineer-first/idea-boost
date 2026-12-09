@@ -30,3 +30,11 @@ export const Leaving: Story = {
     isLeaving: true,
   },
 };
+
+// 退出できなかったとき。理由は押したダイアログの中に出す。
+export const LeaveFailed: Story = {
+  args: {
+    mode: "leave",
+    failure: { message: "ルームからの退出に失敗しました。", onDismiss: fn() },
+  },
+};

@@ -2,7 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
@@ -20,7 +27,6 @@ import {
   bindRoomEntryContinuation,
   RoomAdmissionContext,
 } from "@/features/auth";
-import { notify } from "@/lib/notify";
 import {
   getRoomEntryTabId,
   rememberPendingRoomEntry,
@@ -79,7 +85,6 @@ export function RoomLobby({
   const router = useRouter();
   const notifications = useTranslations("app.notifications");
   const locale = useLocale();
-  const recheckingRoomEntryMessage = notifications("recheckingRoomEntry");
   const inheritedAdmission = useContext(RoomAdmissionContext);
   const admission = entryAdmission ?? inheritedAdmission;
   const boardEntryRequest = useRef<{
@@ -104,9 +109,23 @@ export function RoomLobby({
     };
   }, [clearStartTimeout]);
 
+  // 退出できなかった理由は、退出の確認ダイアログの中に出す。
+  const [leaveFailure, setLeaveFailure] = useState<string | null>(null);
   const { isLeaving, isLeavingRef, leave } = useLeaveRoom({
     roomId,
+    onFailure: setLeaveFailure,
   });
+  const leaveFailureNotice = useMemo(
+    () =>
+      leaveFailure
+        ? { message: leaveFailure, onDismiss: () => setLeaveFailure(null) }
+        : null,
+    [leaveFailure],
+  );
+  const leaveAgain = useCallback(() => {
+    setLeaveFailure(null);
+    leave();
+  }, [leave]);
   // onMessage にはホイスティングされる関数宣言（下記）を渡す。
   const { connectionStatus, send } = useRoomConnection({
     roomId,
@@ -130,42 +149,49 @@ export function RoomLobby({
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const ideaMapSettings = useIdeaMapSettings({
     ideaMapSettings: roomState.ideaMapSettings,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const skippedSteps = useSkippedSteps({
     skippedSteps: roomState.skippedSteps,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const boardMode = useBoardMode({
     boardMode: roomState.boardMode,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const startPhase = useStartPhase({
     startPhase: roomState.startPhase,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const noteStyle = useNoteStyle({
     noteStyle: roomState.noteStyle,
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving || !isLobby(roomState.phase),
     send,
+    onFailure: setLobbyFailure,
   });
   const changeBoardMode = boardMode.change;
   const chooseFreeBoard = useCallback(
@@ -282,13 +308,11 @@ export function RoomLobby({
               `${href}${href.includes("?") ? "&" : "?"}entry=${encodeURIComponent(token)}`,
             );
           } else {
-            notify.error(recheckingRoomEntryMessage);
             router.replace(href);
           }
         })
         .catch(() => {
           if (active) {
-            notify.error(recheckingRoomEntryMessage);
             router.replace(href);
           }
         });
@@ -296,14 +320,7 @@ export function RoomLobby({
     return () => {
       active = false;
     };
-  }, [
-    roomState.phase,
-    roomId,
-    boardHref,
-    admission,
-    router,
-    recheckingRoomEntryMessage,
-  ]);
+  }, [roomState.phase, roomId, boardHref, admission, router]);
 
   function handleServerMessage(message: ServerMessage) {
     if (avatarChange.applyMessage(message)) return;
@@ -319,6 +336,8 @@ export function RoomLobby({
     if (noteStyle.applyMessage(message)) return;
     if (recipeConsult.applyMessage(message)) return;
     if (message.type === "snapshot" || message.type === "phase:updated") {
+      // 状態が届き直したら、前の失敗はもう当てはまらないので帯を消す。
+      setLobbyFailure(null);
       if (
         (message.type === "phase:updated" || message.type === "snapshot") &&
         !isLobby(message.phase)
@@ -418,7 +437,8 @@ export function RoomLobby({
       connectionStatus={connectionStatus}
       isStarting={isStarting}
       onStart={handleStart}
-      onLeave={leave}
+      onLeave={leaveAgain}
+      leaveFailure={leaveFailureNotice}
       isLeaving={isLeaving}
     />
   );

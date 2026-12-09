@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
-import { notify } from "@/lib/notify";
 
 export type StepMinutesControls = {
   // サーバーの時間に、まだ返事の来ていない自分の変更を重ねたもの。
@@ -19,6 +18,8 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   send: (message: ClientMessage) => boolean;
+  // 失敗を、欄やボタンのそばの表示へ渡す。
+  onFailure: (message: string) => void;
 };
 
 type Pending = { operationId: string; step: StepKey; minutes: number };
@@ -30,10 +31,13 @@ export function useStepMinutes({
   connected,
   blocked,
   send,
+  onFailure,
 }: Options): StepMinutesControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
   const t = useTranslations("app.lobbyFlow");
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
   const [supported, setSupported] = useState(false);
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const timeouts = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -47,7 +51,7 @@ export function useStepMinutes({
       setPending((current) =>
         current.filter((item) => item.operationId !== operationId),
       );
-      if (failed) notify.error(t("minutesFailed"));
+      if (failed) onFailureRef.current(t("minutesFailed"));
     },
     [t],
   );
@@ -76,7 +80,7 @@ export function useStepMinutes({
       if (disabled || shown[step] === minutes) return;
       const operationId = crypto.randomUUID();
       if (!send({ type: "room:step-minutes", step, minutes, operationId })) {
-        notify.error(t("minutesFailed"));
+        onFailureRef.current(t("minutesFailed"));
         return;
       }
       timeouts.current.set(
