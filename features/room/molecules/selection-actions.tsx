@@ -9,6 +9,7 @@ import {
   ListTree,
   Rows3,
   Spline,
+  Trash2,
   Ungroup,
   Unlink,
 } from "lucide-react";
@@ -37,6 +38,8 @@ export type SelectionActionsProps = {
     onGroup: (() => void) | null;
     onUngroup: (() => void) | null;
   };
+  // 選んだ付箋を消す。自分の付箋だけを選んでいるときに渡す。
+  onDelete?: () => void;
 };
 
 export type SelectionBranchProps = {
@@ -60,6 +63,7 @@ export function SelectionActions({
   branch,
   placement = "below",
   group,
+  onDelete,
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   const tb = useTranslations("app.freeBoard.branch");
@@ -225,6 +229,21 @@ export function SelectionActions({
                 <Unlink aria-hidden="true" />
               </button>
             ) : null}
+          </>
+        ) : null}
+        {onDelete ? (
+          <>
+            <span aria-hidden="true" className={styles.separator} />
+            <button
+              type="button"
+              className={styles.option}
+              aria-label={t("delete")}
+              title={t("delete")}
+              disabled={disabled}
+              onClick={onDelete}
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
           </>
         ) : null}
       </div>

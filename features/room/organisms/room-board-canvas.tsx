@@ -1248,6 +1248,7 @@ export function RoomBoardCanvas({
           permissions.canDeleteNote &&
           canDeleteBoardNote(phase, note, currentUserId)
         }
+        deletesSharedNote={phase.kind === "free"}
         canEditNote={
           sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
@@ -1796,6 +1797,21 @@ export function RoomBoardCanvas({
                         onToggleAddMode={
                           isPhoneBoard
                             ? () => setPhoneAddMode((on) => !on)
+                            : undefined
+                        }
+                        onDelete={
+                          !boardInteractionBlocked &&
+                          permissions.canDeleteNote &&
+                          selectedSharedNotes.every((note) =>
+                            canDeleteBoardNote(phase, note, currentUserId),
+                          )
+                            ? () => {
+                                const ids = selectedSharedNotes.map(
+                                  (note) => note.id,
+                                );
+                                onSelect(null);
+                                for (const id of ids) onNoteDelete(id);
+                              }
                             : undefined
                         }
                         onDuplicate={() =>

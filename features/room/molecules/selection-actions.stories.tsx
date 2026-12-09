@@ -58,6 +58,17 @@ export const WithUngroup: Story = {
   args: { count: 2, group: { onGroup: null, onUngroup: fn() } },
 };
 
+// 自分の付箋だけを選んでいるとき。消すボタンが端に出る。
+export const WithDelete: Story = {
+  name: "消す",
+  args: { count: 2, onDelete: fn() },
+  play: async ({ canvasElement, args }) => {
+    const button = within(canvasElement).getByRole("button", { name: "消す" });
+    button.click();
+    await expect(args.onDelete).toHaveBeenCalled();
+  },
+};
+
 // つながっていない間は押せない。
 export const Disabled: Story = {
   name: "押せない",
