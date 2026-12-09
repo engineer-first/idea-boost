@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -243,8 +249,8 @@ it("軸の名前を変えたら、2軸評価の時間の入力欄も同じステ
 });
 
 // 外す・足すをその場で反映する、開始待ちと同じ持ち方。
-function StatefulGuide() {
-  const [skipped, setSkipped] = useState<SkippableStepKey[]>([]);
+function StatefulGuide({ initial = [] }: { initial?: SkippableStepKey[] }) {
+  const [skipped, setSkipped] = useState<SkippableStepKey[]>(initial);
   return (
     <LobbyFlowGuide
       skippedSteps={skipped}
@@ -398,6 +404,60 @@ describe("ステップを外す", () => {
     row("1-3").focus();
     await user.keyboard("{Delete}");
     expect(onSkipToggle).toHaveBeenCalledWith("1-3");
+  });
+
+  it("足したのを元に戻すと、そのステップを足せる行の間の＋へフォーカスを移す", async () => {
+    const user = userEvent.setup();
+    render(<StatefulGuide initial={["1-3"]} />);
+    await user.click(
+      screen.getByRole("button", { name: "1-2 課題共有の後ろに足す" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を足す" }),
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "1-2 課題共有の後ろに足す" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("行の中から開いた小窓（＋のメニュー）の上で押して動かしても、行を持たない", async () => {
+    const user = userEvent.setup();
+    render(<StatefulGuide initial={["1-3"]} />);
+    const press = (target: Element) => {
+      fireEvent.pointerDown(target, {
+        button: 0,
+        isPrimary: true,
+        pointerType: "mouse",
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+      });
+      fireEvent.pointerMove(document, {
+        pointerId: 1,
+        clientX: 20,
+        clientY: 20,
+      });
+    };
+    const dragging = () =>
+      screen.getByTestId("lobby-flow-guide").querySelector("li[data-dragging]");
+    // 行の名前の上なら持てる（対照）。
+    press(within(row("1-4")).getByText("投票"));
+    await waitFor(() => expect(dragging()).not.toBeNull());
+    fireEvent.pointerUp(document, { pointerId: 1 });
+    await waitFor(() => expect(dragging()).toBeNull());
+
+    await user.click(
+      screen.getByRole("button", { name: "1-2 課題共有の後ろに足す" }),
+    );
+    const menu = screen
+      .getByRole("button", { name: "1-3 グループ化を足す" })
+      .closest('[data-slot="popover-content"]');
+    if (!menu) throw new Error("＋のメニューが無い");
+    press(menu);
+    expect(dragging()).toBeNull();
   });
 
   it("外して行が消えたら元に戻すへ、足したら足した行へフォーカスを移す", async () => {

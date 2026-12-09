@@ -388,6 +388,7 @@
   padding: 0 6px;
   border-radius: var(--ib-rounded-md);
   cursor: grab;
+  user-select: none;
 }
 .step[data-flow-draggable]:hover {
   background: var(--ib-color-surface-muted);

@@ -516,14 +516,22 @@ export function LobbyFlowGuide({
     key: SkippableStepKey;
     action: "removed" | "added";
   } | null>(null);
+  // 始めるフェーズを変えたら、見えなくなったステップを戻す知らせは消す。
+  const [lastChangePhase, setLastChangePhase] = useState(startPhase);
+  if (lastChangePhase !== startPhase) {
+    setLastChangePhase(startPhase);
+    setLastChange(null);
+  }
   const undoRef = useRef<HTMLButtonElement>(null);
   const partsRef = useRef<HTMLFieldSetElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   // 足した・外した行が出入りして行き場を失ったフォーカスを、足した行のつまみか「元に戻す」へ渡す。
   // ルームでは変更がサーバーを回って届くので、並びが変わってから移す。
+  // shown: 並びに出たら（true）か消えたら（false）移す。to: 移す先（行・元に戻す・行の間の＋）。
   const [pendingFocus, setPendingFocus] = useState<{
     key: SkippableStepKey;
     shown: boolean;
+    to: "row" | "undo" | { gap: string };
   } | null>(null);
   const listedNow = pendingFocus ? !skipped.includes(pendingFocus.key) : false;
   useEffect(() => {
@@ -531,34 +539,47 @@ export function LobbyFlowGuide({
     setPendingFocus(null);
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    if (pendingFocus.shown)
+    if (pendingFocus.to === "row")
       listRef.current
         ?.querySelector<HTMLElement>(`[data-flow-step="${pendingFocus.key}"]`)
         ?.focus();
-    else undoRef.current?.focus();
+    else if (pendingFocus.to === "undo") undoRef.current?.focus();
+    else
+      listRef.current
+        ?.querySelector<HTMLElement>(
+          `[data-flow-gap="${pendingFocus.to.gap}"] button`,
+        )
+        ?.focus();
   }, [pendingFocus, listedNow]);
   const removeStep = (key: string) => {
     if (!onSkipToggle || skipDisabled || !isRemovableStep(key, skipped)) return;
     const step = key as SkippableStepKey;
     onSkipToggle(step);
     setLastChange({ key: step, action: "removed" });
-    setPendingFocus({ key: step, shown: false });
+    setPendingFocus({ key: step, shown: false, to: "undo" });
   };
   const addStep = (key: SkippableStepKey) => {
     if (!onSkipToggle || skipDisabled || !skipped.includes(key)) return;
     onSkipToggle(key);
     setLastChange({ key, action: "added" });
-    setPendingFocus({ key, shown: true });
+    setPendingFocus({ key, shown: true, to: "row" });
   };
   const undoChange = () => {
     if (!lastChange || !onSkipToggle) return;
     const isSkipped = skipped.includes(lastChange.key);
     // ほかの人がもう戻していたら、渡し直さない（渡すと逆の変更になる）。
-    if (lastChange.action === "removed" ? isSkipped : !isSkipped) {
+    if (lastChange.action === "removed" ? isSkipped : !isSkipped)
       onSkipToggle(lastChange.key);
-      if (lastChange.action === "removed")
-        setPendingFocus({ key: lastChange.key, shown: true });
-    }
+    // 「元に戻す」は消えるので、戻した行か、外した行が入る行の間の＋へ移す。
+    setPendingFocus(
+      lastChange.action === "removed"
+        ? { key: lastChange.key, shown: true, to: "row" }
+        : {
+            key: lastChange.key,
+            shown: false,
+            to: { gap: gapIdOf(lastChange.key) },
+          },
+    );
     setLastChange(null);
   };
   const {
@@ -837,7 +858,11 @@ export function LobbyFlowGuide({
                                   ? (event) => {
                                       // 時間の欄・×・＋などの押せる所からは持たない。
                                       // 指では一覧のスクロールとぶつかるので、＋と×で足し外しする。
+                                      // 行の中から開いた小窓は body に出るが、React のイベントは行へ届くので弾く。
                                       if (
+                                        !event.currentTarget.contains(
+                                          event.target as Node,
+                                        ) ||
                                         event.pointerType === "touch" ||
                                         (event.target as Element).closest(
                                           "button, input, label, a, [data-no-drag]",

@@ -45,13 +45,25 @@ export type UseFlowStepDragOptions<Source> = {
   onDropRemove: (source: Source) => void;
 };
 
+export type UseFlowStepDragResult<Source> = {
+  // 持っている間の様子。持っていなければ null。
+  drag: FlowDragState<Source> | null;
+  // 行や部品の pointerdown から呼ぶ。4px 動いたら持ち始める。
+  start: (
+    event: ReactPointerEvent<HTMLElement>,
+    item: FlowDragItem<Source>,
+  ) => void;
+  // 持って離した直後のクリックなら true。
+  consumeDragClick: () => boolean;
+};
+
 export function useFlowStepDrag<Source>({
   containerRef,
   partsRef,
   disabled,
   onDropAt,
   onDropRemove,
-}: UseFlowStepDragOptions<Source>) {
+}: UseFlowStepDragOptions<Source>): UseFlowStepDragResult<Source> {
   const [drag, setDrag] = useState<FlowDragState<Source> | null>(null);
   // 持って離した直後のクリックを、ボタンを押したことにしない。
   const suppressClick = useRef(false);
@@ -167,7 +179,10 @@ export function useFlowStepDrag<Source>({
         keyEvent.stopPropagation();
         finish(false);
       };
+      // ウィンドウを離れて指を離したのを取り逃したら、持ったままにせず取り消す。
+      const leave = () => finish(false);
       const stop = () => {
+        window.removeEventListener("blur", leave);
         document.removeEventListener("pointermove", move);
         document.removeEventListener("pointerup", up);
         document.removeEventListener("pointercancel", cancel);
@@ -183,6 +198,7 @@ export function useFlowStepDrag<Source>({
       document.addEventListener("pointerup", up);
       document.addEventListener("pointercancel", cancel);
       document.addEventListener("keydown", key, true);
+      window.addEventListener("blur", leave);
       cleanup.current = stop;
     },
     [disabled, findOver],
