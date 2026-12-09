@@ -965,7 +965,7 @@
     "byAi": "AI が書きました",
     "sharedNote": "前の版も残り、成果の期限が来たらまとめて消えます。",
     "editor": {
-      "placeholder": "「/」で見出し・ToDo・決めた課題を入れる",
+      "placeholder": "「/」か「・」で見出し・ToDo・決めた課題を入れる",
       "done": "済み",
       "menu": "入れるもの",
       "groupFormat": "書式",

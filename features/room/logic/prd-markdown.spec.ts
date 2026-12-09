@@ -117,6 +117,49 @@ describe("matchPrdTypedMarkup", () => {
     });
   });
 
+  it.each([
+    ["＃　", "# "],
+    ["＃＃ ", "## "],
+    ["＃＃＃　", "### "],
+    ["ー　", "- "],
+    ["− ", "- "],
+    ["－　", "- "],
+    ["・　", "- "],
+    ["＞　", "> "],
+    ["１．　", "1. "],
+    ["1．　", "1. "],
+    ["［］　", "- [ ] "],
+    ["［ ］ ", "- [ ] "],
+    ["「」　", "- [ ] "],
+  ])(
+    "日本語入力のまま打った「%s」は、Markdown の「%s」に直す",
+    (before, insert) => {
+      expect(matchPrdTypedMarkup(before)).toEqual({
+        type: "rewrite",
+        from: 0,
+        to: before.length,
+        insert,
+        cursor: insert.length,
+      });
+    },
+  );
+
+  it("箇条書きの中で日本語入力のまま打った「［］　」も ToDo に直す", () => {
+    expect(matchPrdTypedMarkup("- ［］　")).toEqual({
+      type: "rewrite",
+      from: 2,
+      to: 5,
+      insert: "[ ] ",
+      cursor: 6,
+    });
+  });
+
+  it("文の途中の全角の記号と、行頭の「ー」だけ（空白なし）は変えない", () => {
+    expect(matchPrdTypedMarkup("ーー")).toBeNull();
+    expect(matchPrdTypedMarkup("学生ー　")).toBeNull();
+    expect(matchPrdTypedMarkup("＃")).toBeNull();
+  });
+
   it("「[] 」は ToDo の「- [ ] 」に、箇条書きの中の「[] 」も ToDo に直す", () => {
     expect(matchPrdTypedMarkup("[] ")).toEqual({
       type: "rewrite",

@@ -163,8 +163,8 @@ export function matchPrdTypedMarkup(
   context: { lineEnd?: number; previousLine?: string } = {},
 ): PrdTypedMarkup | null {
   const lineEnd = context.lineEnd ?? before.length;
-  // 「[] 」と、箇条書きの中の「[] 」は ToDo にする。
-  const box = /^( *)\[ ?\][ 　]$/.exec(before);
+  // 「[] 」と、箇条書きの中の「[] 」は ToDo にする。Mac の日本語入力の「[]」キーは「「」」になる。
+  const box = /^( *)(?:\[ ?\]|［[ 　]?］|「[ 　]?」)[ 　]$/.exec(before);
   if (box)
     return {
       type: "rewrite",
@@ -173,7 +173,10 @@ export function matchPrdTypedMarkup(
       insert: "- [ ] ",
       cursor: box[1].length + 6,
     };
-  const listBox = /^( *[-*+] )(?:\[\][ 　]|\[ \]　)$/.exec(before);
+  const listBox =
+    /^( *[-*+] )(?:\[\][ 　]|\[ \]　|［[ 　]?］[ 　]|「[ 　]?」[ 　])$/.exec(
+      before,
+    );
   if (listBox)
     return {
       type: "rewrite",
@@ -182,15 +185,9 @@ export function matchPrdTypedMarkup(
       insert: "[ ] ",
       cursor: listBox[1].length + 4,
     };
-  // 全角の空白で打った記号は、Markdown の空白（半角）に直す。
-  if (/^( *)(#{1,6}|[-*+]|\d{1,9}[.)]|>|[-*+] \[[ xX]\])　$/.test(before))
-    return {
-      type: "rewrite",
-      from: before.length - 1,
-      to: before.length,
-      insert: " ",
-      cursor: before.length,
-    };
+  // 日本語入力のまま打った記号（全角の ＃・ー・＞・１． や全角の空白）は、Markdown の形に直す。
+  const wide = matchWideMarker(before);
+  if (wide) return wide;
   if (lineEnd === before.length) {
     if (before === "```")
       return { type: "rewrite", from: 3, to: 3, insert: "\n\n```", cursor: 4 };
@@ -214,6 +211,48 @@ export function matchPrdTypedMarkup(
   const quote = /^( *)> $/.exec(before);
   if (quote) return { type: "mark", kind: "quote", escape: quote[1].length };
   return null;
+}
+
+const WIDE_MARKER =
+  /^( *)([#＃]{1,6}|[-*+ー−－‐・＊＋]|[0-9０-９]{1,9}[.．)）]|[>＞]|[-*+] \[[ xX]\])[ 　]$/;
+const WIDE_DIGITS = /[０-９]/g;
+
+/** 全角の記号・空白で打った行頭の記号を、Markdown の半角の記号に直す。半角だけなら直さない。 */
+function matchWideMarker(before: string): PrdTypedMarkup | null {
+  const match = WIDE_MARKER.exec(before);
+  if (!match) return null;
+  const [, indent, marker] = match;
+  let ascii: string;
+  if (/^[#＃]+$/.test(marker)) ascii = "#".repeat(marker.length);
+  else if (/^[-*+ー−－‐・＊＋]$/.test(marker))
+    ascii = /^[*+]$/.test(marker) ? marker : "-";
+  else if (/^[>＞]$/.test(marker)) ascii = ">";
+  else if (/^[-*+] \[/.test(marker)) ascii = marker;
+  else
+    ascii = marker
+      .replace(WIDE_DIGITS, (digit) =>
+        String.fromCharCode(digit.charCodeAt(0) - 0xfee0),
+      )
+      .replace("．", ".")
+      .replace("）", ")");
+  const insert = `${ascii} `;
+  if (`${marker} ` === insert && !before.endsWith("　")) return null;
+  // 記号が半角のままなら、空白だけを直す（ほかの人の打った文字に触れる所を小さくする）。
+  if (marker === ascii)
+    return {
+      type: "rewrite",
+      from: before.length - 1,
+      to: before.length,
+      insert: " ",
+      cursor: before.length,
+    };
+  return {
+    type: "rewrite",
+    from: indent.length,
+    to: before.length,
+    insert,
+    cursor: indent.length + insert.length,
+  };
 }
 
 /**

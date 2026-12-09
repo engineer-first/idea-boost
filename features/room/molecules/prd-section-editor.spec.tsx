@@ -217,6 +217,124 @@ describe("隠した記号とカーソル", () => {
   });
 });
 
+/** 日本語入力の変換中の打鍵。変換中の文字は、確定するまで同じ範囲を置き換え続ける。 */
+function compose(view: EditorView, from: number, steps: string[]) {
+  act(() => {
+    fireEvent.compositionStart(view.contentDOM);
+  });
+  let length = 0;
+  for (const step of steps) {
+    act(() =>
+      view.dispatch({
+        changes: { from, to: from + length, insert: step },
+        selection: { anchor: from + step.length },
+        userEvent: "input.type.compose",
+      }),
+    );
+    length = step.length;
+  }
+}
+
+async function commit(view: EditorView) {
+  act(() => {
+    fireEvent.compositionEnd(view.contentDOM);
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+}
+
+describe("日本語入力のままの「/」", () => {
+  const source: PrdSlashSource = { issue: "空きコマに一人で過ごす" };
+
+  it.each(["／", "；"])("全角の「%s」でも一覧が開く", (key) => {
+    setup("", source);
+    const view = EditorView.findFromDOM(
+      document.querySelector(".cm-editor") as HTMLElement,
+    );
+    if (!view) throw new Error("入力欄がありません");
+    type(view, key);
+    expect(screen.getByRole("listbox", { name: "入れるもの" })).toBeVisible();
+  });
+
+  it("「；かだい」をひと続きに変換している間も、かなで絞り込める", () => {
+    const { view } = setup("", source);
+    compose(view, 0, ["；", "；か", "；かだ", "；かだい"]);
+    const list = screen.getByRole("listbox", { name: "入れるもの" });
+    expect(within(list).getAllByRole("option")).toHaveLength(1);
+    expect(
+      within(list).getByRole("option", { name: "決めた課題を入れる" }),
+    ).toBeVisible();
+  });
+
+  it("「・」だけを確定すると一覧が開き、続けて「みだし」と打って確定し Enter で見出しになる", async () => {
+    const { text, view } = setup("", source);
+    compose(view, 0, ["・"]);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await commit(view);
+    expect(screen.getByRole("listbox", { name: "入れるもの" })).toBeVisible();
+    compose(view, 1, ["み", "みだ", "みだし"]);
+    await commit(view);
+    const list = screen.getByRole("listbox", { name: "入れるもの" });
+    expect(within(list).getAllByRole("option")).toHaveLength(3);
+    press(view, "Enter");
+    expect(text.toString()).toBe("# ");
+  });
+
+  it("「・学生」のように文字を続けて確定した「・」は、一覧を出さず文として残す", async () => {
+    const { text, view } = setup("", source);
+    compose(view, 0, ["・", "・が", "・学生"]);
+    await commit(view);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    press(view, "Enter");
+    expect(text.toString()).toBe("・学生");
+  });
+
+  it("変換中に、ほかの人が「・」の前へ文を入れたら、確定しても一覧は開かない", async () => {
+    const { text, view } = setup("", source);
+    compose(view, 0, ["・"]);
+    remoteEdit(text, (remote) => remote.insert(0, "学生"));
+    await commit(view);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(text.toString()).toBe("学生・");
+  });
+
+  it.each([
+    ["打って消した", ["あ", ""]],
+    ["何も打たなかった", []],
+  ])(
+    "変換で文が変わらなければ（%s）、確定しても区切り線の行を組み替えない",
+    async (_label, steps) => {
+      const { text, view } = setup("文\n---");
+      moveTo(view, 5);
+      compose(view, 5, steps);
+      await commit(view);
+      expect(text.toString()).toBe("文\n---");
+    },
+  );
+
+  it("文の途中の「・」では開かない", () => {
+    const { view } = setup("学生", source);
+    moveTo(view, 2);
+    type(view, "・");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("「＃」と全角の空白で見出しになり、すぐ Ctrl+Z で打った「＃　」に戻る", () => {
+    const { text, view } = setup();
+    type(view, "＃　");
+    expect(text.toString()).toBe("# ");
+    press(view, "z", { ctrlKey: true });
+    expect(text.toString()).toBe("＃　");
+  });
+
+  it("確定した後に「ー　」と打つと箇条書きになる（変換中は直さず、確定してから直す）", async () => {
+    const { text, view } = setup();
+    compose(view, 0, ["ー", "ー　"]);
+    expect(text.toString()).toBe("ー　");
+    await commit(view);
+    expect(text.toString()).toBe("- ");
+  });
+});
+
 describe("「/」の呼び出し", () => {
   const source: PrdSlashSource = {
     issue: "空きコマに一人で過ごす",
