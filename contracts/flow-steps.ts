@@ -9,16 +9,20 @@ import {
   PHASE_NUMBERS,
   type PhaseNumber,
   STEP_KINDS,
+  stepKindAt,
 } from "./room-flow";
 import type { SkippedSteps } from "./skipped-steps";
 
-// 1フェーズの既定は最大5ステップ。同じ種類を重ねても進められる長さに抑える。
+// 既定の 14 ステップの 2 倍強。同じ種類を重ねても、1 回の会で進めきれる長さに抑える。
 export const FLOW_STEPS_MAX = 30;
 
-// 既定のステップは "1-3"、足したステップはクライアントが作る英数字とハイフンの識別子。
+// 既定のステップは今の鍵（"1-3"）をそのまま、足したステップは "x" で始まる英小文字と数字
+// （例：crypto.randomUUID() のハイフンを除いた先頭 12 文字に "x" を付ける）を識別子にする。
+// 形を分けて、足したステップが既定のステップの時間配分・既読・決定を拾わないようにする。
+const DEFAULT_STEP_ID = /^[1-3]-[1-9]$/;
 export const FlowStepIdSchema = z
   .string()
-  .regex(/^[0-9a-z][0-9a-z-]{0,23}$/, "ステップの識別子の形が違います");
+  .regex(/^(?:[1-3]-[1-9]|x[0-9a-z]{1,23})$/, "ステップの識別子の形が違います");
 
 export const FlowStepItemSchema = z.strictObject({
   id: FlowStepIdSchema,
@@ -27,11 +31,22 @@ export const FlowStepItemSchema = z.strictObject({
 });
 export type FlowStepItem = z.infer<typeof FlowStepItemSchema>;
 
-// 拒むのは壊れた並びだけ。成り立ちにくい並び（共有の前の決定など）は通し、画面で知らせる。
+// 既定の鍵の形の識別子は、その鍵の既定のフェーズ・種類のステップにだけ使える。
+function matchesDefaultStep(item: FlowStepItem): boolean {
+  if (!DEFAULT_STEP_ID.test(item.id)) return true;
+  const [phase, step] = item.id.split("-").map(Number);
+  return phase === item.phase && stepKindAt(item.phase, step) === item.kind;
+}
+
+// 拒むのは壊れた並びだけ（空・知らない種類・識別子の形や重複・既定の鍵の取り違え・
+// フェーズの逆戻り・長すぎる）。成り立ちにくい並び（共有の前の決定など）は通し、画面で知らせる。
 export const FlowStepsSchema = z
   .array(FlowStepItemSchema)
   .min(1)
   .max(FLOW_STEPS_MAX)
+  .refine((steps) => steps.every(matchesDefaultStep), {
+    message: "既定のステップの識別子を、別のステップに使えません",
+  })
   .refine(
     (steps) => new Set(steps.map((step) => step.id)).size === steps.length,
     {
@@ -59,6 +74,7 @@ export function defaultFlowSteps(
 }
 
 // 並びを持たない今の設定（ルーム・保存済みの流れ）は、今と同じ並びとして読む。
+// 並びを持つ設定は並びが正で、外したステップと始めるフェーズは読まない。
 export function readFlowSteps(setup: {
   steps?: readonly FlowStepItem[];
   skippedSteps: SkippedSteps | readonly string[];
@@ -69,10 +85,13 @@ export function readFlowSteps(setup: {
     : defaultFlowSteps(setup.skippedSteps, setup.startPhase);
 }
 
-export type OrderedFlowStep = FlowStep & { id: string };
+export type OrderedFlowStep = Omit<FlowStep, "key"> & {
+  id: string;
+  // "フェーズ-番目" の位置の鍵。並べ替えると識別子と食い違うので、時間配分などの鍵には id を使う。
+  positionKey: string;
+};
 
 // フェーズの中の何番目か（RoomDO の進行状態のステップ番号）を、並びの順で数える。
-// key は "フェーズ-番目" の位置の鍵で、既定の並びでは識別子と同じになる。
 export function listOrderedFlowSteps(
   steps: readonly FlowStepItem[],
 ): OrderedFlowStep[] {
@@ -85,7 +104,7 @@ export function listOrderedFlowSteps(
       phase: item.phase,
       step,
       kind: item.kind,
-      key: `${item.phase}-${step}`,
+      positionKey: `${item.phase}-${step}`,
     };
   });
 }
