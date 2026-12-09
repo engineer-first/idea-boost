@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { canDeleteBoardNote, getBoardPermissions } from "./board-permissions";
 
@@ -127,5 +128,53 @@ describe("canDeleteBoardNote", () => {
       false,
     );
     expect(canDeleteBoardNote({ kind: "lobby" }, note(me), me)).toBe(false);
+  });
+});
+
+describe("並べ替えたルームの操作（位置でなく種類で引く）", () => {
+  const arranged = (
+    phase: 1 | 2 | 3,
+    step: number,
+    stepKind: "write" | "share" | "group" | "vote" | "map" | "decide",
+    stepId: string,
+  ) => ({ kind: "step" as const, phase, step, stepKind, stepId });
+
+  it.each(defaultFlowSteps([], 1).map((item) => [item.id, item] as const))(
+    "おすすめの並びの %s は、識別子と種類を持っても今の位置と同じ操作になる",
+    (_, item) => {
+      const step = Number(item.id.split("-")[1]);
+      expect(
+        getBoardPermissions(arranged(item.phase, step, item.kind, item.id)),
+      ).toEqual(getBoardPermissions(buildPhaseStep(step, item.phase)));
+    },
+  );
+
+  it("課題の2番目に置いた投票は、投票の操作になる（共有の操作にならない）", () => {
+    expect(getBoardPermissions(arranged(1, 2, "vote", "1-4"))).toEqual(
+      getBoardPermissions(buildPhaseStep(4, 1)),
+    );
+  });
+
+  it("足したステップは、同じフェーズの同じ種類の操作になる", () => {
+    expect(getBoardPermissions(arranged(2, 5, "vote", "xv"))).toEqual(
+      getBoardPermissions(buildPhaseStep(3, 2)),
+    );
+  });
+
+  it("並べ替えて2番目にした書くステップでは、板の付箋を消さない", () => {
+    expect(
+      canDeleteBoardNote(
+        arranged(1, 2, "write", "1-1"),
+        { authorId: "a", excluded: false },
+        "a",
+      ),
+    ).toBe(false);
+    expect(
+      canDeleteBoardNote(
+        arranged(1, 1, "share", "1-2"),
+        { authorId: "a", excluded: false },
+        "a",
+      ),
+    ).toBe(true);
   });
 });

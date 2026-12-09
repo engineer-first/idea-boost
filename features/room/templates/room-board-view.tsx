@@ -34,8 +34,10 @@ import {
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
+  isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
+  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -707,8 +709,7 @@ export function RoomBoardView({
         {t("followPresenter")}
       </button>
     ) : null;
-  const shouldExpandPrivateNotes =
-    phase.kind === "step" && phase.step === 1 && phase.phase <= 3;
+  const shouldExpandPrivateNotes = isPersonalWritingStep(phase);
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
@@ -916,7 +917,7 @@ export function RoomBoardView({
     !boardInteractionBlocked &&
     permissions.canEditNote &&
     phase.kind === "step" &&
-    phase.step !== 1 &&
+    !isPersonalWritingStep(phase) &&
     !isResultStep(phase) &&
     !outcomePublished;
   const [editCardNoteId, setEditCardNoteId] = useState<string | null>(null);
@@ -1090,9 +1091,9 @@ export function RoomBoardView({
     const continuePrivateEditing =
       composingRef.current &&
       previous.phase.kind === "step" &&
-      previous.phase.step === 1 &&
+      isPersonalWritingStep(previous.phase) &&
       phase.kind === "step" &&
-      phase.step === 2 &&
+      isSharingStep(phase) &&
       previous.phase.phase === phase.phase &&
       previous.rollbackRevision === rollbackRevision &&
       connectionStatus === "open" &&
@@ -2240,8 +2241,7 @@ export function RoomBoardView({
   useEffect(() => {
     const root = boardRootRef.current;
     if (!root) return;
-    const isPersonalNoteEntryPhase =
-      phase.kind === "step" && phase.step === 1 && phase.phase <= 3;
+    const isPersonalNoteEntryPhase = isPersonalWritingStep(phase);
     const expandedWorkspaceHeaderSurfaces = [
       "board-context-hud",
       "board-control-hud",
@@ -2844,7 +2844,7 @@ export function RoomBoardView({
               // スマホ縦で下端に「引き上げて次へ」のつまみ（固定表示）を出す間は、盤面をつまみの高さだけ縮め、
               // 下に寄せた操作の箱や付箋のシートがつまみに隠れないようにする。
               // 高さの低い画面（キーボードを開いたときなど）は、つまみもカードも詰めて出す。
-              className={`group/board relative flex h-full min-h-0 flex-col overflow-hidden max-[639px]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(3.5rem+env(safe-area-inset-bottom))] max-[639px]:[@media(max-height:560px)]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(2.5rem+env(safe-area-inset-bottom))] max-[639px]:has-[[data-pull-advance]]:h-[calc(100%-var(--board-pull-advance-space))] ${isAdditionalWriting && phase.kind === "step" && phase.step === 1 ? canvasStyles.additionalWritingCanvas : ""} ${
+              className={`group/board relative flex h-full min-h-0 flex-col overflow-hidden max-[639px]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(3.5rem+env(safe-area-inset-bottom))] max-[639px]:[@media(max-height:560px)]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(2.5rem+env(safe-area-inset-bottom))] max-[639px]:has-[[data-pull-advance]]:h-[calc(100%-var(--board-pull-advance-space))] ${isAdditionalWriting && isPersonalWritingStep(phase) ? canvasStyles.additionalWritingCanvas : ""} ${
                 isNoteDragging
                   ? // 編集中の本文から始めたドラッグでも、運ぶ間に盤面の文字を選択しない。
                     "cursor-grabbing select-none"

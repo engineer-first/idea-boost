@@ -214,7 +214,8 @@ export function hasFlowStepOfKind(
 }
 
 // そのステップの進行ガイド・既定の時間に使う、既定の並びのステップの位置。既定の識別子は
-// その鍵の位置、足したステップは同じフェーズの同じ種類の既定のステップ、無ければ今の位置。
+// その鍵の位置、足したステップは同じフェーズの同じ種類の既定のステップ（無ければほかのフェーズの
+// 同じ種類）、識別子を持たない（並べ替えていない）ときは今の位置。
 export function defaultStepPositionOf(phase: {
   phase: PhaseNumber;
   step: number;
@@ -225,12 +226,30 @@ export function defaultStepPositionOf(phase: {
     const [, step] = phase.stepId.split("-").map(Number);
     return { phase: phase.phase, step };
   }
-  const sameKind = defaultFlowSteps([], 1).find(
-    (item) => item.phase === phase.phase && item.kind === phase.stepKind,
-  );
-  if (phase.stepId !== undefined && sameKind)
-    return { phase: phase.phase, step: Number(sameKind.id.split("-")[1]) };
+  const preset = defaultFlowSteps([], 1);
+  // 同じフェーズに同じ種類が無い（アイデアのフェーズのグループ化など）ときは、ほかのフェーズの
+  // 同じ種類を使う。今の位置の別の種類（決定など）の名前・案内を拾わないため。
+  const sameKind =
+    preset.find(
+      (item) => item.phase === phase.phase && item.kind === phase.stepKind,
+    ) ?? preset.find((item) => item.kind === phase.stepKind);
+  if (phase.stepId !== undefined && sameKind) {
+    const [samePhase, step] = sameKind.id.split("-").map(Number);
+    return { phase: samePhase as PhaseNumber, step };
+  }
   return { phase: phase.phase, step: phase.step };
+}
+
+// そのステップの名前・紹介・案内を引く既定の鍵（"1-4" の形）。並べ替えていないルームは今の位置、
+// 並べ替えたルームは識別子と種類から求める（位置の別の種類の紹介を出さないため）。
+export function defaultStepKeyOf(phase: {
+  phase: PhaseNumber;
+  step: number;
+  stepId?: string;
+  stepKind?: StepKind;
+}): string {
+  const position = defaultStepPositionOf(phase);
+  return `${position.phase}-${position.step}`;
 }
 
 // ボードの上に並べるステップ（現在地・全体の流れ・予告）。step は進行状態と比べる位置、

@@ -8,7 +8,7 @@ import {
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import type { RoomPhase } from "@/contracts/phase";
+import { isPersonalWritingStep, type RoomPhase } from "@/contracts/phase";
 
 export { IDEA_VALUE_FEASIBILITY_MAP_RANGE } from "@/contracts/board";
 
@@ -37,7 +37,7 @@ export function isIdeaMapViewportStep(
     !freeBoardRoom &&
     phase.kind === "step" &&
     phase.phase === 3 &&
-    phase.step >= 2
+    !isPersonalWritingStep(phase)
   );
 }
 

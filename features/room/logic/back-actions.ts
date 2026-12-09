@@ -1,4 +1,9 @@
-import { isRestartWritingAllowedStep, type RoomPhase } from "@/contracts/phase";
+import {
+  isPersonalWritingStep,
+  isRestartWritingAllowedStep,
+  isSharingStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { SharingState } from "@/contracts/room-protocol";
 
 /**
@@ -10,6 +15,6 @@ export function canRestartWriting(
   sharing: SharingState | null,
 ): boolean {
   if (phase.kind !== "step") return false;
-  if (phase.step === 2) return sharing?.status === "complete";
-  return isRestartWritingAllowedStep(phase) && phase.step > 2;
+  if (isSharingStep(phase)) return sharing?.status === "complete";
+  return isRestartWritingAllowedStep(phase) && !isPersonalWritingStep(phase);
 }
