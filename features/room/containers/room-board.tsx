@@ -14,6 +14,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -490,6 +491,15 @@ export function RoomBoard({
     setIsFollowingPresenterView(shouldFollowPresenterView);
   }, [phaseKey, shouldFollowPresenterView]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
+  const [boardFailure, setBoardFailure] = useState<string | null>(null);
+  const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
+  const failureNotice = useMemo(
+    () =>
+      boardFailure
+        ? { message: boardFailure, onDismiss: dismissBoardFailure }
+        : null,
+    [boardFailure, dismissBoardFailure],
+  );
 
   function beginPrivateNotesHandoff(): void {
     privateNotesHandoffCleanupRef.current?.();
@@ -534,6 +544,9 @@ export function RoomBoard({
   );
 
   function handleServerMessage(message: ServerMessage) {
+    // 状態が届き直したら、前の失敗の帯は外す（押し直せる状態に戻ったため）。
+    if (message.type === "snapshot" || message.type === "phase:updated")
+      setBoardFailure(null);
     if (message.type === "reaction:received") {
       sharingReactionMessageRef.current?.applyMessage(message, Date.now());
       return;
@@ -591,15 +604,16 @@ export function RoomBoard({
       if (message.operationId !== undefined) {
         return;
       }
-      // どの操作にも結び付かない断り。線の上限や保存の失敗のように本人が知って直す必要のあるものも
-      // ここに届く（operationId を持たない）ので、種類で分けられるまでは通知を残す。
-      // 状態の行き違いや不具合（フリーボードの決定の「権限がありません」など）に気づけるよう、断られた種類も数える。
+      // どの操作にも結び付かない断り。保存できない・上限のように本人が知って直す必要のある失敗は
+      // RoomDO が kind: "failure" を付けるので、直るか閉じるまで帯で出す。印の無い断りは
+      // 遅れて届いた操作などの行き違いで人は何もしなくてよいので、画面に出さず種類だけ数える。
       console.warn(`ルーム操作エラー (${message.code}): ${message.message}`);
-      notify.error(
-        locale === "en"
-          ? notifications("roomOperationFailed")
-          : message.message,
-      );
+      if (message.kind === "failure")
+        setBoardFailure(
+          locale === "en"
+            ? notifications("roomOperationFailed")
+            : message.message,
+        );
       void captureAnalyticsEvent("room_operation_rejected", {
         code: message.code,
         board: roomState.phase?.kind === "free" ? "free" : "step",
@@ -1366,6 +1380,7 @@ export function RoomBoard({
         outcomePublished={roomState.outcomePublished}
         adoptionFocusNoteId={roomState.adoptionFocusNoteId}
         connectionStatus={connectionStatus}
+        failureNotice={failureNotice}
         draggingNoteId={notes.frontNoteId}
         members={roomState.members}
         currentUserId={currentUserId}

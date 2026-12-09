@@ -84,6 +84,7 @@ import {
   useWideBoard,
 } from "../logic/use-wide-board";
 import { BoardContext } from "../molecules/board-context";
+import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   type FreeBoardDecideProps,
@@ -143,6 +144,8 @@ export type RoomBoardHeaderProps = {
   /** フェーズの変わり目の動きの間。ステップガイドは動きが終わってから開く。 */
   isPhaseTransitioning?: boolean;
   connectionStatus: RoomScreenConnectionStatus;
+  // 本人が直す必要のある失敗。接続の案内と同じ所に、閉じるか状態が届き直すまで出す。
+  failureNotice?: { message: string; onDismiss: () => void } | null;
   members: Member[];
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
@@ -216,6 +219,7 @@ export function RoomBoardHeader({
   isDisconnected,
   isPhaseTransitioning = false,
   connectionStatus,
+  failureNotice,
   members,
   currentUserId,
   completedVoterIds = [],
@@ -271,10 +275,10 @@ export function RoomBoardHeader({
     if (!area || !header) return;
     function updateBoardLayoutOffsets(): void {
       const notice =
-        connectionStatus === "open"
+        connectionStatus === "open" && !failureNotice
           ? null
           : area?.querySelector<HTMLElement>(
-              '[data-testid="board-connection-status"]',
+              '[data-testid="board-connection-status"],[data-testid="board-failure-notice"]',
             );
       if (!header) return;
       const bottom = notice
@@ -328,7 +332,7 @@ export function RoomBoardHeader({
       header.style.removeProperty("--board-location-height");
       board?.style.removeProperty("--board-connection-notice-bottom");
     };
-  }, [connectionStatus]);
+  }, [connectionStatus, failureNotice]);
   const activeSharing =
     phase.kind === "step" && phase.step === 2 ? sharing : null;
   const transitioning = activeSharing?.startsAt != null;
@@ -1477,6 +1481,7 @@ export function RoomBoardHeader({
           ) : null}
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
           {connectionStatus !== "open" ||
+          failureNotice ||
           (phase.kind === "step" && phase.step === 1) ? (
             <div
               data-testid="board-connection-slot"
@@ -1493,6 +1498,13 @@ export function RoomBoardHeader({
                 testId="board-connection-status"
                 className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 text-sm text-muted-foreground max-[639px]:w-full"
               />
+              {connectionStatus === "open" && failureNotice ? (
+                <BoardFailureNotice
+                  message={failureNotice.message}
+                  onDismiss={failureNotice.onDismiss}
+                  className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 max-[639px]:w-full"
+                />
+              ) : null}
             </div>
           ) : null}
         </div>

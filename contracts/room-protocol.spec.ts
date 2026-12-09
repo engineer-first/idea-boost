@@ -772,6 +772,25 @@ describe("ServerMessageSchema", () => {
     ).toBe(false);
   });
 
+  it("error は本人が知って直す必要のある失敗にだけ kind: failure を付けられ、ほかの種類は拒否する", () => {
+    expect(
+      ServerMessageSchema.parse({
+        type: "error",
+        code: "forbidden",
+        message: "x",
+        kind: "failure",
+      }),
+    ).toMatchObject({ kind: "failure" });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "error",
+        code: "forbidden",
+        message: "x",
+        kind: "stale",
+      }).success,
+    ).toBe(false);
+  });
+
   it("phase:updated に未知のフェーズは拒否する", () => {
     expect(
       ServerMessageSchema.safeParse({ type: "phase:updated", phase: "done" })

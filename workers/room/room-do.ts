@@ -1671,6 +1671,7 @@ export class RoomDO extends DurableObject {
       this.broadcaster.sendTo(ws, {
         type: "error",
         code: "invalid-message",
+        kind: "failure",
         message:
           "保存期限後の削除を再試行しています。時間をおいてもう一度お試しください。",
       });
@@ -1701,6 +1702,7 @@ export class RoomDO extends DurableObject {
       this.broadcaster.sendTo(ws, {
         type: "error",
         code: "invalid-message",
+        kind: "failure",
         message: "進行の記録を保存できませんでした。もう一度お試しください。",
       });
     }
@@ -1984,6 +1986,7 @@ export class RoomDO extends DurableObject {
       this.broadcaster.broadcastToAll({
         type: "error",
         code: "invalid-message",
+        kind: "failure",
         message: "進行の記録を保存できませんでした。もう一度お試しください。",
       });
       await syncRoomAlarm(this.ctx.storage, this.sql);
@@ -2038,6 +2041,7 @@ export class RoomDO extends DurableObject {
           this.broadcaster.sendTo(ws, {
             type: "error",
             code: "forbidden",
+            kind: "failure",
             message:
               "参加状況を確認できません。ホームからルームを開き直して確認できます。",
             ...(optimisticOperationIdOf(message) === undefined
@@ -2196,6 +2200,7 @@ export class RoomDO extends DurableObject {
         ctx.reply({
           type: "error",
           code: "invalid-message",
+          kind: "failure",
           message:
             "完了時点の内容を保全できませんでした。接続を確認してもう一度お試しください。",
         });

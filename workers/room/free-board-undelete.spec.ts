@@ -2,6 +2,7 @@
 // 戻すと、位置・色・グループ・枝・票がそろって全員の板に戻る。
 // 消した本人以外・流れに沿って進めるとき・同じ付箋を二度は戻せない。
 import { afterEach, describe, expect, it } from "vitest";
+import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import {
   connectRoomAs,
   createRoomAs,
@@ -59,7 +60,7 @@ async function setup(mode: "flow" | "free") {
   send(a, { type: "start_phase" });
   await replyOf(a, "phase:updated");
   await replyOf(b, "phase:updated");
-  return { roomId, a, b };
+  return { roomId, owner, a, b };
 }
 
 type Note = {
@@ -268,6 +269,25 @@ describe("フリーボードで消した付箋を元に戻す", () => {
       ),
     );
     expect(left).toBe(0);
+  });
+
+  it(`板が ${FREE_BOARD_NOTE_LIMIT} 枚でいっぱいなら戻さず、本人が直せる失敗として知らせる`, async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const note = await writeNote(a, b, "一");
+    await deleteNote(a, note.id);
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < FREE_BOARD_NOTE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'埋める','shared','yellow',0,0,3,'now','now')",
+          crypto.randomUUID(),
+          owner.sub,
+        );
+    });
+    send(a, { type: "note:undelete", noteId: note.id });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      kind: "failure",
+    });
   });
 
   it("消していない付箋の id では戻せない", async () => {

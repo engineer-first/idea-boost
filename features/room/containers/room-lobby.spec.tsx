@@ -377,6 +377,25 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
     expect(screen.getByTestId("start-phase-button")).not.toBeDisabled();
   });
 
+  it("開始の記録を保存できない失敗は、スタートを押し直せるようにして閉じるまで帯で出す", () => {
+    const { socket } = renderStart();
+    fireEvent.click(screen.getByTestId("start-phase-button"));
+    act(() =>
+      socket.simulateServerMessage({
+        type: "error",
+        code: "invalid-message",
+        kind: "failure",
+        message: "進行の記録を保存できませんでした。もう一度お試しください。",
+      }),
+    );
+    expect(screen.getByTestId("start-phase-button")).not.toBeDisabled();
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+      "進行の記録を保存できませんでした。もう一度お試しください。",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByTestId("board-failure-notice")).toBeNull();
+  });
+
   it("非ホストも handleStart で start_phase を送る", () => {
     const { socket } = renderStart({});
     fireEvent.click(screen.getByTestId("start-phase-button"));

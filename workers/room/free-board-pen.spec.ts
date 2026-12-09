@@ -155,13 +155,19 @@ describe("フリーボードのペン", () => {
         );
     });
     send(a, { type: "stroke:add", stroke: stroke() });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    // 上限は本人が線を消せば直る失敗なので、画面に出し続けられるよう失敗の印を付ける。
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      kind: "failure",
+    });
   });
 
-  it("流れに沿って進めるときは描けない", async () => {
+  it("流れに沿って進めるときは描けない（行き違いなので失敗の印は付けない）", async () => {
     const { a } = await setup("flow");
     send(a, { type: "stroke:add", stroke: stroke() });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    const error = await replyOf(a, "error");
+    expect(error).toMatchObject({ code: "forbidden" });
+    expect(error).not.toHaveProperty("kind");
   });
 
   it(`板の線の点は合わせて ${BOARD_STROKE_TOTAL_POINTS} 点まで`, async () => {
@@ -175,7 +181,10 @@ describe("フリーボードのペン", () => {
       ),
     );
     send(a, { type: "stroke:add", stroke: stroke() });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      kind: "failure",
+    });
   });
 
   it("外された人の接続からは描けず、ほかの人の線も届かない", async () => {

@@ -29,6 +29,7 @@ import type { RoomNameControls } from "../logic/use-room-name";
 import type { SkippedStepsControls } from "../logic/use-skipped-steps";
 import type { StartPhaseControls } from "../logic/use-start-phase";
 import type { StepMinutesControls } from "../logic/use-step-minutes";
+import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
@@ -48,6 +49,8 @@ export type RoomLobbyViewProps = {
   inviteUrl: string;
   // 接続状態は Container 側で生成し、ここでは表示するだけ。
   connectionStatus: RoomScreenConnectionStatus;
+  // 本人が直す必要のある失敗（開始の記録を保存できない など）。閉じるまで接続の案内の所に出す。
+  failureNotice?: { message: string; onDismiss: () => void } | null;
   // 開始ボタンが処理中のとき true（多重押下防止）。Container が setTimeout などで
   // 制御する想定。
   isStarting: boolean;
@@ -90,6 +93,7 @@ export function RoomLobbyView({
   inviteCode,
   inviteUrl,
   connectionStatus,
+  failureNotice,
   isStarting,
   onStart,
   onLeave,
@@ -186,6 +190,13 @@ export function RoomLobbyView({
             }
             testId="lobby-connection-status"
           />
+          {connectionStatus === "open" && failureNotice ? (
+            <BoardFailureNotice
+              message={failureNotice.message}
+              onDismiss={failureNotice.onDismiss}
+              className={styles.connection}
+            />
+          ) : null}
         </div>
 
         <section

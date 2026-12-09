@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
@@ -78,6 +78,7 @@ export function RoomLobby({
 }: RoomLobbyProps) {
   const router = useRouter();
   const notifications = useTranslations("app.notifications");
+  const locale = useLocale();
   const recheckingRoomEntryMessage = notifications("recheckingRoomEntry");
   const inheritedAdmission = useContext(RoomAdmissionContext);
   const admission = entryAdmission ?? inheritedAdmission;
@@ -86,6 +87,7 @@ export function RoomLobby({
     request: Promise<string | null>;
   } | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [lobbyFailure, setLobbyFailure] = useState<string | null>(null);
   const roomState = useRoomState({ initialMembers, initialPhase });
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -327,12 +329,18 @@ export function RoomLobby({
     }
     if (message.type === "error") {
       console.error(`ルーム操作エラー (${message.code}): ${message.message}`);
-      if (message.code === "forbidden") {
-        // 権限なしで start_phase を送った場合は「開始中」を解除してあげる
-        // （押せたのに実は押せなかった、を伝える）。
+      if (message.code === "forbidden" || message.kind === "failure") {
+        // 断られた・保存できなかった start_phase は「開始中」を解除し、押し直せるようにする。
         clearStartTimeout();
         setIsStarting(false);
       }
+      // 本人が直す必要のある失敗だけ、閉じるまで出す。行き違いの断りは出さない。
+      if (message.kind === "failure")
+        setLobbyFailure(
+          locale === "en"
+            ? notifications("roomOperationFailed")
+            : message.message,
+        );
       return;
     }
     roomState.applyMessage(message);
@@ -371,6 +379,11 @@ export function RoomLobby({
 
   return (
     <RoomLobbyView
+      failureNotice={
+        lobbyFailure
+          ? { message: lobbyFailure, onDismiss: () => setLobbyFailure(null) }
+          : null
+      }
       loginReturnHref={`/rooms/${roomId}`}
       avatarChange={avatarChange}
       connectedUserIds={
