@@ -162,6 +162,8 @@ export function useRoomState(options: {
   const membersRef = useRef<Member[]>(options.initialMembers);
   // 計測で同じステップを2度数えないよう、最後に見たステップを持つ（入り直しの snapshot でも合わせる）。
   const stepKeyRef = useRef(roomStepKey(options.initialPhase));
+  // 完了は1つの画面で1度だけ数える（同時に押すと公開の知らせが2通届くことがある）。
+  const completedCountedRef = useRef(false);
   const { currentUserId } = options;
 
   const applyMessage = useCallback(
@@ -204,10 +206,15 @@ export function useRoomState(options: {
             void captureAnalyticsEvent("room_step_entered", properties);
         }
       }
-      if (message.type === "outcome:published")
+      if (
+        message.type === "outcome:published" &&
+        !completedCountedRef.current
+      ) {
+        completedCountedRef.current = true;
         void captureAnalyticsEvent("room_completed", {
           members: countBand(nextMembers.length),
         });
+      }
       setAuthorNames((current) =>
         applyAuthorNamesServerMessage(current, message),
       );

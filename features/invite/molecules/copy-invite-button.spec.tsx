@@ -172,7 +172,7 @@ describe("CopyInviteButton", () => {
   it("コピーできたら、招待リンクか招待コードかだけを数える。値は送らない", async () => {
     captureAnalyticsEvent.mockClear();
     stubClipboard(() => Promise.resolve());
-    render(<CopyInviteButton value={url} />);
+    render(<CopyInviteButton value={url} analyticsVia="link" />);
     await clickCopy();
     render(<CopyInviteButton value="ABC234" itemLabel="招待コード" />);
     await act(async () =>

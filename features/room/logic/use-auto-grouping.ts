@@ -125,6 +125,7 @@ export function useAutoGrouping({
     if (sent === false) {
       previewRef.current = null;
       setPreviewPending(null);
+      captureAiFinished("grouping-preview", "failed", "not-sent");
     }
   }, [connected, createId, phaseRevision, send]);
 
@@ -145,6 +146,7 @@ export function useAutoGrouping({
     if (sent === false) {
       pendingRef.current = null;
       setPending(null);
+      captureAiFinished("grouping-apply", "failed", "not-sent");
     }
   }, [connected, createId, phaseRevision, send]);
 
@@ -170,6 +172,11 @@ export function useAutoGrouping({
       return;
     }
     if (message.type === "snapshot") {
+      // 返事を待つ間につなぎ直したら、結果は届かないので失敗として数える。
+      if (previewRef.current)
+        captureAiFinished("grouping-preview", "failed", "disconnected");
+      if (pendingRef.current)
+        captureAiFinished("grouping-apply", "failed", "disconnected");
       pendingRef.current = null;
       setPending(null);
       previewRef.current = null;

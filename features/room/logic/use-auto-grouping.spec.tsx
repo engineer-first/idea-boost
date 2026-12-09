@@ -433,4 +433,35 @@ describe("useAutoGrouping の計測", () => {
       reason: "failed",
     });
   });
+  it("送れなかった・返事を待つ間につなぎ直したときも、失敗として数える", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result, send } = setup();
+    send.mockReturnValueOnce(false);
+    act(() => result.current.preview());
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "grouping-preview",
+      result: "failed",
+      reason: "not-sent",
+    });
+    act(() => result.current.preview());
+    act(() => {
+      result.current.applyMessage({
+        type: "snapshot",
+        phaseRevision: 7,
+        notes,
+        members: [],
+        phase: STEP_1_3,
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: 0,
+      });
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("ai_finished", {
+      feature: "grouping-preview",
+      result: "failed",
+      reason: "disconnected",
+    });
+  });
 });

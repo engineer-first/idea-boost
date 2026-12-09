@@ -97,6 +97,7 @@ function InviteUrlActionsContent({
         value={message ?? value}
         itemLabel={t("link")}
         label={t("copyLink")}
+        analyticsVia="link"
       />
       {supported ? (
         <>

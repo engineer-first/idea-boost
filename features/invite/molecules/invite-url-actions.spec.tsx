@@ -199,6 +199,10 @@ describe("InviteUrlActions", () => {
     expect(button).toHaveTextContent("リンクをコピー");
     await act(async () => fireEvent.click(button));
     expect(writeText).toHaveBeenCalledExactlyOnceWith(message);
+    // 招待文ごとのコピーも、招待リンクのコピーとして数える。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("invite_shared", {
+      via: "link",
+    });
     // 端末の共有メニューへはURLだけを渡す。
     fireEvent.click(screen.getByRole("button", { name: "招待リンクを共有" }));
     expect(share).toHaveBeenCalledExactlyOnceWith({ url });

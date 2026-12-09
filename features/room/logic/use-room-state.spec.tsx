@@ -507,8 +507,16 @@ describe("useRoomState の計測", () => {
         published: true,
       }),
     );
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith("room_completed", {
-      members: "5-8",
-    });
+    // 同時に押して公開の知らせが2通届いても、1度だけ数える。
+    act(() =>
+      result.current.applyMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "room_completed",
+      { members: "5-8" },
+    );
   });
 });
