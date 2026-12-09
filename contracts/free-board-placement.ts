@@ -121,10 +121,13 @@ export function placeFreeBoardNoteInArea(
   for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
     // 前半は 2 つの乱数の平均で真ん中寄りに散らす（端や角に貼り付きにくい）。
     // 真ん中が埋まっていれば、後半は見えている所の全体から空きを探す。
-    const pick =
-      attempt < PLACEMENT_TRIES / 2 ? () => centered(random) : random;
-    const x = Math.round(minX + Math.max(0, spanX) * pick());
-    const y = Math.round(minY + Math.max(0, spanY) * pick());
+    const centerBiased = attempt < PLACEMENT_TRIES / 2;
+    const x = Math.round(
+      minX + Math.max(0, spanX) * (centerBiased ? centered(random) : random()),
+    );
+    const y = Math.round(
+      minY + Math.max(0, spanY) * (centerBiased ? centered(random) : random()),
+    );
     const box = { x, y, width: NOTE_WIDTH, height: noteHeight };
     let score = 0;
     for (const note of notes) score += overlapArea(box, note);

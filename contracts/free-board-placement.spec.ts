@@ -202,4 +202,15 @@ describe("散らし方", () => {
     // 一様に散らすと半分近くが端の帯に入る。真ん中寄りなら 3 割を切る。
     expect(nearEdge / tries).toBeLessThan(0.3);
   });
+
+  it("真ん中が埋まっていても、端の空きを見つけて重ならずに置く", () => {
+    const area = { x: 0, y: 0, width: 1600, height: 900 };
+    // 左上の角（600×450）だけを空け、ほかを付箋でふさぐ。
+    const center: { x: number; y: number }[] = [];
+    for (let x = 0; x < 1600; x += NOTE_WIDTH)
+      for (let y = 0; y < 900; y += NOTE_HEIGHT)
+        if (x >= 600 || y >= 450) center.push({ x, y });
+    const next = placeFreeBoardNoteInArea(center, area, { random: seeded(9) });
+    for (const note of center) expect(overlaps(next, note)).toBe(false);
+  });
 });
