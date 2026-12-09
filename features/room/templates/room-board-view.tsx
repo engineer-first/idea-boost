@@ -3823,7 +3823,11 @@ export function RoomBoardView({
                 }}
               />
               {sidePanel ? (
-                <div data-board-fit-edge={isPhoneBoard ? "bottom" : "right"}>
+                // 外の箱は高さを持たないので押せなくし、中の欄（fixed）を占有に数えさせる。
+                <div
+                  style={{ pointerEvents: "none" }}
+                  data-board-fit-edge={isPhoneBoard ? "bottom" : "right"}
+                >
                   {sidePanel}
                 </div>
               ) : null}

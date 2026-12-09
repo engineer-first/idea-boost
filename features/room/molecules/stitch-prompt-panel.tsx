@@ -2,6 +2,7 @@
 
 import {
   CircleCheck,
+  Copy,
   ExternalLink,
   LoaderCircle,
   Lock,
@@ -22,6 +23,7 @@ import {
   splitStitchPromptBlanks,
   stitchPromptBlankRange,
 } from "../logic/stitch-prompt";
+import { usePhoneBoard } from "../logic/use-wide-board";
 
 export type StitchPromptPanelProps = {
   text: string;
@@ -30,11 +32,15 @@ export type StitchPromptPanelProps = {
   examples: StitchPromptExamples | null;
   requesting: boolean;
   disabled?: boolean;
+  /** AI を使えない環境でコピーできた。 */
+  copied?: boolean;
   copyFailed: boolean;
   openBlocked: boolean;
   /** ②b の壁打ちを足す所。今は何も置かない。 */
   assist?: ReactNode;
   onTextChange: (text: string) => void;
+  /** 欄から離れたら、待たずに下書きを送る。 */
+  onSaveNow?: () => void;
   onRequestExamples: () => void;
   onFillBlank: (blank: StitchPromptBlank) => void;
   onCopyAndOpen: () => void;
@@ -43,7 +49,7 @@ export type StitchPromptPanelProps = {
 
 // 欄と、その下に敷く印の層で文字の並びをそろえる。
 const EDITOR_TEXT =
-  "px-3 py-2 text-sm leading-6 break-words whitespace-pre-wrap [overflow-wrap:anywhere]";
+  "px-3 py-2 text-base leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere] [scrollbar-gutter:stable]";
 
 /**
  * 続きのキャンバスの右の欄（スマホ縦は下から出す）。決めた内容から組み立てた依頼文の雛形を、
@@ -55,10 +61,12 @@ export function StitchPromptPanel({
   examples,
   requesting,
   disabled = false,
+  copied = false,
   copyFailed,
   openBlocked,
   assist,
   onTextChange,
+  onSaveNow,
   onRequestExamples,
   onFillBlank,
   onCopyAndOpen,
@@ -70,6 +78,10 @@ export function StitchPromptPanel({
   const editor = useRef<HTMLTextAreaElement>(null);
   const marks = useRef<HTMLDivElement>(null);
   const ready = examples?.status === "ready" ? examples : null;
+  // スマホ縦では画面を切り取るキーが無いので、撮った画面を「画像」から置く案内にする。
+  const phone = usePhoneBoard();
+  // AI を使えない環境では外の AI（Stitch）へ移らず、コピーだけにする。
+  const stitchAvailable = examples !== null;
 
   const selectBlank = (blank: StitchPromptBlank) => {
     const range = stitchPromptBlankRange(text, blank, locale);
@@ -82,7 +94,7 @@ export function StitchPromptPanel({
   return (
     <aside
       aria-labelledby={titleId}
-      className="fixed top-18 right-3 bottom-3 z-40 flex w-[min(400px,calc(100vw-1.5rem))] flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-tool max-[639px]:inset-x-0 max-[639px]:top-auto max-[639px]:bottom-0 max-[639px]:h-[min(80dvh,600px)] max-[639px]:w-auto max-[639px]:rounded-b-none"
+      className="pointer-events-auto fixed top-18 right-3 bottom-3 z-40 flex w-[min(400px,calc(100vw-1.5rem))] flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-tool max-[639px]:inset-x-0 max-[639px]:top-auto max-[639px]:bottom-0 max-[639px]:h-[min(80dvh,600px)] max-[639px]:w-auto max-[639px]:rounded-b-none"
     >
       <header className="flex items-center gap-2">
         <h2 id={titleId} className="text-base font-bold text-foreground">
@@ -136,6 +148,7 @@ export function StitchPromptPanel({
           disabled={disabled}
           spellCheck={false}
           onChange={(event) => onTextChange(event.target.value)}
+          onBlur={onSaveNow}
           onScroll={(event) => {
             if (marks.current)
               marks.current.scrollTop = event.currentTarget.scrollTop;
@@ -172,7 +185,7 @@ export function StitchPromptPanel({
                   </Button>
                   {ready ? (
                     <>
-                      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                      <span className="line-clamp-2 min-w-0 flex-1 text-sm text-muted-foreground">
                         {t("example", { text: ready[blank] })}
                       </span>
                       <Button
@@ -201,14 +214,8 @@ export function StitchPromptPanel({
                 disabled={disabled || requesting}
                 onClick={onRequestExamples}
               >
-                {requesting ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="text-ai motion-safe:animate-spin"
-                  />
-                ) : (
-                  <Sparkles aria-hidden="true" className="text-ai" />
-                )}
+                {/* 返事を待つ間はすぐ「例を作っています」に替わるので、ここは押せなくするだけにする。 */}
+                <Sparkles aria-hidden="true" className="text-ai" />
                 {t("requestExamples")}
               </Button>
             ) : null}
@@ -243,9 +250,18 @@ export function StitchPromptPanel({
           disabled={disabled}
           onClick={onCopyAndOpen}
         >
-          <ExternalLink aria-hidden="true" />
-          {t("copyAndOpen")}
+          {stitchAvailable ? (
+            <ExternalLink aria-hidden="true" />
+          ) : (
+            <Copy aria-hidden="true" />
+          )}
+          {stitchAvailable ? t("copyAndOpen") : t("copy")}
         </Button>
+        {copied ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("copied")}
+          </p>
+        ) : null}
         {copyFailed ? (
           <p role="alert" className="text-sm text-danger-text">
             {t("copyFailed")}
@@ -267,9 +283,11 @@ export function StitchPromptPanel({
             })}
           </p>
         ) : null}
-        <p className="text-xs leading-5 text-muted-foreground">
-          {t("returnHint")}
-        </p>
+        {stitchAvailable ? (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {phone ? t("returnHintPhone") : t("returnHint")}
+          </p>
+        ) : null}
       </footer>
     </aside>
   );

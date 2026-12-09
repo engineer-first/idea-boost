@@ -2220,6 +2220,9 @@
     "returnHint": "Stitch で作った画面は ⌃⇧⌘4（Windows は Win+Shift+S）で切り取り、この盤面で ⌘V・Ctrl+V で貼ります。",
     "pasteHere": "Stitch で作った画面を、ここで ⌘V・Ctrl+V で貼る",
     "captureKeys": "切り取り：Mac は ⌃⇧⌘4、Windows は Win+Shift+S",
-    "closePasteGuide": "貼る場所の案内を閉じる"
+    "closePasteGuide": "貼る場所の案内を閉じる",
+    "copy": "依頼文をコピー",
+    "copied": "コピーしました。",
+    "returnHintPhone": "Stitch で作った画面はスクリーンショットを撮り、道具の列の「画像」から置きます。"
   }
 }

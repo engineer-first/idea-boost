@@ -90,8 +90,12 @@ function toRequest(cards: readonly ContinuationCard[]): StitchPromptRequest {
   return { problems: of(1), questions: of(2), ideas: of(3) };
 }
 
+// 返事を待つ間に DO が入れ替わると返事は届かない。これを過ぎた作りかけは失敗として見せる。
+const EXAMPLES_PENDING_LIMIT_MS = 2 * 60_000;
+
 type ExamplesRow = {
   status: "pending" | "failed" | "ready";
+  created_at: number;
   users: string | null;
   scene: string | null;
   look: string | null;
@@ -130,10 +134,16 @@ export class StitchPromptService {
     if (!this.deps.generate) return null;
     const row = this.sql
       .exec<ExamplesRow>(
-        "SELECT status, users, scene, look FROM stitch_prompt_examples WHERE id=1",
+        "SELECT status, users, scene, look, created_at FROM stitch_prompt_examples WHERE id=1",
       )
       .toArray()[0];
     if (!row) return { status: "idle" };
+    if (
+      row.status === "pending" &&
+      !this.running &&
+      Date.now() - Number(row.created_at) > EXAMPLES_PENDING_LIMIT_MS
+    )
+      return { status: "failed" };
     if (row.status !== "ready") return { status: row.status };
     const parsed = StitchPromptExamplesSchema.safeParse({
       status: "ready",

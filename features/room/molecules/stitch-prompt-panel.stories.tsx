@@ -86,10 +86,27 @@ export const ExamplesFailed: Story = {
   args: { examples: { status: "failed" } },
 };
 
-// AI を使えない環境では、例の欄を出さない。
+// AI を使えない環境では、例の欄も Stitch への道も出さず、コピーだけにする。
 export const WithoutAi: Story = {
   name: "AI を使えない環境",
   args: { examples: null },
+};
+
+export const Copied: Story = {
+  name: "コピーした（AI を使えない環境）",
+  args: { examples: null, copied: true },
+};
+
+// 頼んだ直後は押せなくするだけで、見た目は替えない（すぐ「例を作っています」に替わる）。
+export const Requesting: Story = {
+  name: "例を頼んだ直後",
+  args: { requesting: true },
+};
+
+// 接続が切れている間は、書き換えも操作もできない。
+export const Disconnected: Story = {
+  name: "接続が切れている",
+  args: { disabled: true },
 };
 
 export const AllFilled: Story = {

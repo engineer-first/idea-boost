@@ -2454,6 +2454,9 @@
     "returnHint": "Capture the screen you made in Stitch with ⌃⇧⌘4 (Win+Shift+S on Windows), then paste it on this board with ⌘V or Ctrl+V.",
     "pasteHere": "Paste the screen from Stitch here with ⌘V or Ctrl+V",
     "captureKeys": "Capture: ⌃⇧⌘4 on Mac, Win+Shift+S on Windows",
-    "closePasteGuide": "Close the paste guide"
+    "closePasteGuide": "Close the paste guide",
+    "copy": "Copy the prompt",
+    "copied": "Copied.",
+    "returnHintPhone": "Take a screenshot of the screen you made in Stitch, then place it with Image in the toolbar."
   }
 }

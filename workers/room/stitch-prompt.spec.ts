@@ -200,6 +200,15 @@ describe("依頼文の雛形の、自分だけの下書き", () => {
       },
       { phase: "lobby" },
     );
+    await setup("stitch-draft-expired", async (h) => {
+      // セッションが切れた接続からは書かせない。
+      await saveDraft({ ...h.ctx, authorizeMutation: () => false }, "下書き");
+      await requestExamples({ ...h.ctx, authorizeMutation: () => false });
+      expect(h.generate).not.toHaveBeenCalled();
+      expect(
+        h.sql.exec("SELECT COUNT(*) AS n FROM stitch_prompt_drafts").one().n,
+      ).toBe(0);
+    });
     await setup("stitch-draft-outsider", async (h) => {
       await saveDraft({ ...h.ctx, userId: OUTSIDER }, "下書き");
       expect(
@@ -293,6 +302,15 @@ describe("埋める所の例を AI に作らせる", () => {
       { generate: async () => ({ ...GOOD, users: "あ".repeat(80) }) },
     );
   });
+
+  it("作っている途中で DO が入れ替わって返事が来なくても、時間がたてば失敗として見せる", () =>
+    setup("stitch-examples-stale", async (h) => {
+      h.sql.exec(
+        "INSERT INTO stitch_prompt_examples(id, status, created_at) VALUES(1, 'pending', ?)",
+        Date.now() - 10 * 60_000,
+      );
+      expect(h.service.state(A)?.examples).toEqual({ status: "failed" });
+    }));
 
   it("AI を使えない環境では例の欄を出さず、頼まれても断る", () =>
     setup(

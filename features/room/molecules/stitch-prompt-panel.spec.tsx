@@ -80,15 +80,45 @@ describe("依頼文の欄", () => {
     expect(handlers.onFillBlank).toHaveBeenCalledWith("scene");
   });
 
-  it("AI を使えない環境では例の操作を出さず、コピーして Stitch を開ける", () => {
-    const handlers = setup(null);
-    expect(
-      screen.queryByRole("button", { name: "AI に例を出してもらう" }),
-    ).toBeNull();
+  it("AI を使える環境では、コピーして Stitch を開く", () => {
+    const handlers = setup();
     fireEvent.click(
       screen.getByRole("button", { name: "コピーして Stitch を開く" }),
     );
     expect(handlers.onCopyAndOpen).toHaveBeenCalledOnce();
-    expect(screen.getByText(/⌃⇧⌘4/)).toBeInTheDocument();
+  });
+
+  it("AI を使えない環境では例の操作も Stitch への道も出さず、コピーだけにする", () => {
+    const handlers = setup(null);
+    expect(
+      screen.queryByRole("button", { name: "AI に例を出してもらう" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "コピーして Stitch を開く" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "依頼文をコピー" }));
+    expect(handlers.onCopyAndOpen).toHaveBeenCalledOnce();
+  });
+
+  it("欄から離れたら、待たずに下書きを送る", () => {
+    const onSaveNow = vi.fn();
+    render(
+      <StitchPromptPanel
+        text={template}
+        openBlanks={[]}
+        examples={null}
+        requesting={false}
+        copyFailed={false}
+        openBlocked={false}
+        onTextChange={vi.fn()}
+        onSaveNow={onSaveNow}
+        onRequestExamples={vi.fn()}
+        onFillBlank={vi.fn()}
+        onCopyAndOpen={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.blur(screen.getByRole("textbox", { name: "Stitch への依頼文" }));
+    expect(onSaveNow).toHaveBeenCalledOnce();
   });
 });

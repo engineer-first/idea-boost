@@ -108,6 +108,61 @@ describe("依頼文の雛形の状態", () => {
     expect(hook.result.current.text).toBe("書きかけ");
   });
 
+  it("切れて送れなかった書き換えは、入り直しのスナップショットの後に送り直す", () => {
+    const { hook, send } = setup();
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: null, examples: null }),
+      );
+    });
+    send.mockReturnValue(false);
+    act(() => {
+      hook.result.current.setText("切れる前の文");
+      vi.advanceTimersByTime(1000);
+    });
+    // 入り直しのスナップショットを受けている間は、まだ送れない。
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: null, examples: null }),
+      );
+    });
+    send.mockReturnValue(true);
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "stitch-prompt:draft",
+      body: "切れる前の文",
+    });
+    expect(hook.result.current.text).toBe("切れる前の文");
+  });
+
+  it("欄から離れたら、待たずに下書きを送る", () => {
+    const { hook, send } = setup();
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: null, examples: null }),
+      );
+      hook.result.current.setText("離れる前の文");
+      hook.result.current.saveNow();
+    });
+    expect(send).toHaveBeenCalledWith({
+      type: "stitch-prompt:draft",
+      body: "離れる前の文",
+    });
+  });
+
+  it("全部消したら雛形に戻す", () => {
+    const { hook } = setup();
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: "前の文", examples: null }),
+      );
+      hook.result.current.setText("  ");
+    });
+    expect(hook.result.current.text).toBe(template);
+  });
+
   it("例を頼むと 1 回だけ送り、届いた例で埋める所を埋められる", () => {
     const { hook, send } = setup();
     act(() => {
@@ -153,7 +208,7 @@ describe("依頼文の雛形の状態", () => {
     const { hook } = setup(2);
     act(() => {
       hook.result.current.applyMessage(
-        snapshot({ draft: null, examples: null }),
+        snapshot({ draft: null, examples: { status: "idle" } }),
       );
     });
     await act(async () => {
@@ -167,6 +222,29 @@ describe("依頼文の雛形の状態", () => {
     expect(hook.result.current.pasteGuide).toBe(true);
     hook.rerender({ imageCount: 3 });
     expect(hook.result.current.pasteGuide).toBe(false);
+    // 貼った画面が消えて枚数が戻っても、閉じた案内は出し直さない。
+    hook.rerender({ imageCount: 2 });
+    expect(hook.result.current.pasteGuide).toBe(false);
+  });
+
+  it("開いた後にほかの人が画面を消しても、自分が貼れば案内を閉じる", async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(async () => {}) },
+    });
+    vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const { hook } = setup(3);
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: null, examples: { status: "idle" } }),
+      );
+    });
+    await act(async () => {
+      hook.result.current.copyAndOpen();
+    });
+    hook.rerender({ imageCount: 2 });
+    expect(hook.result.current.pasteGuide).toBe(true);
+    hook.rerender({ imageCount: 3 });
+    expect(hook.result.current.pasteGuide).toBe(false);
   });
 
   it("新しいタブを開けなかったら、欄から Stitch を開けるようにする", async () => {
@@ -177,7 +255,7 @@ describe("依頼文の雛形の状態", () => {
     const { hook } = setup();
     act(() => {
       hook.result.current.applyMessage(
-        snapshot({ draft: null, examples: null }),
+        snapshot({ draft: null, examples: { status: "idle" } }),
       );
     });
     await act(async () => {
@@ -195,7 +273,7 @@ describe("依頼文の雛形の状態", () => {
     const { hook } = setup();
     act(() => {
       hook.result.current.applyMessage(
-        snapshot({ draft: null, examples: null }),
+        snapshot({ draft: null, examples: { status: "idle" } }),
       );
     });
     await act(async () => {
@@ -204,5 +282,24 @@ describe("依頼文の雛形の状態", () => {
     expect(hook.result.current.copyFailed).toBe(true);
     expect(hook.result.current.pasteGuide).toBe(false);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("AI を使えない環境ではコピーだけして、Stitch は開かない", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { hook } = setup();
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: null, examples: null }),
+      );
+    });
+    await act(async () => {
+      hook.result.current.copyAndOpen();
+    });
+    expect(writeText).toHaveBeenCalledWith(template);
+    expect(open).not.toHaveBeenCalled();
+    expect(hook.result.current.copied).toBe(true);
+    expect(hook.result.current.pasteGuide).toBe(false);
   });
 });

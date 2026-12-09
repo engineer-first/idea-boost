@@ -1147,6 +1147,8 @@ export class RoomDO extends DurableObject {
         );
       beforeRemove?.();
       removeMember(this.sql, userId);
+      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
     });

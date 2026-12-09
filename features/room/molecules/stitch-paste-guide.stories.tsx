@@ -19,17 +19,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // Stitch から戻ってきた盤面。貼るのは盤面のどこでも ⌘V で済むので、枠は案内だけ。
+// スマホ縦には ⌘V で貼る操作が無いので出さない（欄の一文で「画像」へ案内する）。
 export const Default: Story = { name: "戻ってきた盤面" };
 
 export const WithPanel: Story = {
   name: "依頼文の欄を開いたまま",
   args: { panelOpen: true },
-};
-
-export const Phone: Story = {
-  name: "スマホ縦",
-  parameters: {
-    layout: "fullscreen",
-    viewport: { defaultViewport: "mobile1" },
-  },
 };

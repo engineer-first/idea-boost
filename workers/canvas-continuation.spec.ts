@@ -447,6 +447,25 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
+  it("抜けた人の依頼文の雛形の下書きは、抜けたときに消す（後で退会しても届かないため）", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    await runInRoomDO(roomId, async (instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO stitch_prompt_drafts(user_id, body, updated_at) VALUES (?, '下書き', 0), (?, '残す', 0)",
+        guest.sub,
+        host.sub,
+      );
+      await instance.leave(guest.sub);
+      expect(
+        state.storage.sql
+          .exec("SELECT user_id FROM stitch_prompt_drafts")
+          .toArray(),
+      ).toEqual([{ user_id: host.sub }]);
+    });
+  });
+
   it("入れる人の写しにいない人がすでに在籍・予約していたら、続きのルームにしない", async () => {
     const origin = await complete();
     const seed = {

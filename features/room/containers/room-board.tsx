@@ -73,6 +73,7 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
   BOARD_IMAGE_LABEL_SPACE,
@@ -253,6 +254,7 @@ export function RoomBoard({
     [sendRaw],
   );
   // 続きのキャンバスの「依頼文の雛形」（ADR 0047）。下書きは本人にだけ残る。
+  const isPhoneBoard = usePhoneBoard();
   const continuationCards = roomState.continuation?.cards;
   const stitchPrompt = useStitchPrompt({
     cards: continuationCards ?? NO_CONTINUATION_CARDS,
@@ -1478,9 +1480,11 @@ export function RoomBoard({
               examples={stitchPrompt.examples}
               requesting={stitchPrompt.requesting}
               disabled={connectionStatus !== "open"}
+              copied={stitchPrompt.copied}
               copyFailed={stitchPrompt.copyFailed}
               openBlocked={stitchPrompt.openBlocked}
               onTextChange={stitchPrompt.setText}
+              onSaveNow={stitchPrompt.saveNow}
               onRequestExamples={stitchPrompt.requestExamples}
               onFillBlank={stitchPrompt.fillBlank}
               onCopyAndOpen={stitchPrompt.copyAndOpen}
@@ -1495,6 +1499,7 @@ export function RoomBoard({
                   buttonClassName={buttonClassName}
                   side={side}
                   open={stitchPrompt.open}
+                  disabled={connectionStatus !== "open"}
                   onToggle={() => stitchPrompt.setOpen(!stitchPrompt.open)}
                 />
               )
@@ -1752,7 +1757,8 @@ export function RoomBoard({
         isLeaving={isLeaving}
       />
       <NoteDraftRecovery items={drafts.recoveries} />
-      {freeBoardPhase && stitchPrompt.pasteGuide ? (
+      {/* スマホ縦には ⌘V で貼る操作が無いので、貼る場所の案内は出さない（欄の一文で「画像」へ案内する）。 */}
+      {freeBoardPhase && stitchPrompt.pasteGuide && !isPhoneBoard ? (
         <StitchPasteGuide
           panelOpen={stitchPrompt.open}
           onDismiss={stitchPrompt.dismissPasteGuide}

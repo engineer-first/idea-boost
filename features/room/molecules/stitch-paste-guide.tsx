@@ -28,7 +28,7 @@ export function StitchPasteGuide({
     >
       <div
         role="status"
-        className="relative flex w-full max-w-lg flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-primary bg-background/95 px-10 py-5 text-center shadow-tool"
+        className="relative flex w-full max-w-lg flex-col items-center gap-1.5 rounded-2xl border-2 border-primary bg-background/95 px-10 py-5 text-center shadow-tool"
       >
         <ClipboardPaste aria-hidden="true" className="size-6 text-primary" />
         <p className="text-base font-bold text-foreground">{t("pasteHere")}</p>

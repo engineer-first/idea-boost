@@ -36,12 +36,17 @@ export type StitchPromptControls = {
   text: string;
   openBlanks: StitchPromptBlank[];
   setText: (text: string) => void;
+  /** 欄から離れたときなど、待たずに下書きを送る。 */
+  saveNow: () => void;
   /** null は AI を使えない環境。例の欄を出さない。 */
   examples: StitchPromptExamples | null;
   requesting: boolean;
   requestExamples: () => void;
   fillBlank: (blank: StitchPromptBlank) => void;
+  /** 文をコピーする。AI を使える環境では Stitch も開く（AI_FEATURES=disabled では外の AI へ移らない）。 */
   copyAndOpen: () => void;
+  /** AI を使えない環境でコピーできた。 */
+  copied: boolean;
   copyFailed: boolean;
   /** 新しいタブを開けなかった。欄の中の Stitch への道を使ってもらう。 */
   openBlocked: boolean;
@@ -70,10 +75,15 @@ export function useStitchPrompt({
   const [examples, setExamples] = useState<StitchPromptExamples | null>(null);
   const [requestingId, setRequestingId] = useState<string | null>(null);
   const requestingRef = useRef<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [openBlocked, setOpenBlocked] = useState(false);
-  // Stitch を開いた時の画面の枚数。それより増えたら貼れたとみなす。
+  // Stitch を開いた時からの画面の枚数の少ない方。それより増えたら貼れたとみなして閉じる。
   const [guideFrom, setGuideFrom] = useState<number | null>(null);
+  if (guideFrom !== null && imageCount > guideFrom) setGuideFrom(null);
+  // ほかの人が画面を消したら基準を下げ、その後に自分が貼った分で閉じられるようにする。
+  else if (guideFrom !== null && imageCount < guideFrom)
+    setGuideFrom(imageCount);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // まだ届けていない書き換え。入り直しのスナップショットで消さず、つながったら送り直す。
   const unsaved = useRef<string | null>(null);
@@ -112,13 +122,19 @@ export function useStitchPrompt({
 
   const setText = useCallback(
     (value: string) => {
-      const next = value.slice(0, STITCH_PROMPT_DRAFT_MAX);
-      save(next === template ? null : next, false);
+      // 上限は契約と同じ UTF-16 の長さで数え、文字の途中では切らない。
+      let next = "";
+      for (const char of value) {
+        if (next.length + char.length > STITCH_PROMPT_DRAFT_MAX) break;
+        next += char;
+      }
+      // 全部消したら雛形に戻す（空の下書きは残さない）。
+      save(next === template || next.trim() === "" ? null : next, false);
     },
     [save, template],
   );
 
-  const pasteGuide = guideFrom !== null && imageCount <= guideFrom;
+  const pasteGuide = guideFrom !== null;
 
   return {
     available,
@@ -130,6 +146,7 @@ export function useStitchPrompt({
     text,
     openBlanks: openStitchPromptBlanks(text, locale),
     setText,
+    saveNow: flush,
     examples,
     requesting: requestingId !== null,
     requestExamples() {
@@ -150,11 +167,17 @@ export function useStitchPrompt({
     },
     copyAndOpen() {
       flush();
+      setCopied(false);
       setCopyFailed(false);
       setOpenBlocked(false);
+      const openStitch = examples !== null;
       // コピーが済んでから開く。先に開くとこのタブから焦点が外れ、コピーが断られる。
       void navigator.clipboard.writeText(text).then(
         () => {
+          if (!openStitch) {
+            setCopied(true);
+            return;
+          }
           const tab = window.open(STITCH_URL, "_blank");
           if (tab) tab.opener = null;
           else setOpenBlocked(true);
@@ -163,6 +186,7 @@ export function useStitchPrompt({
         () => setCopyFailed(true),
       );
     },
+    copied,
     copyFailed,
     openBlocked,
     pasteGuide,
@@ -173,7 +197,8 @@ export function useStitchPrompt({
         setAvailable(state !== undefined);
         setExamples(state?.examples ?? null);
         if (unsaved.current === null) setEdited(state?.draft ?? null);
-        else flush();
+        // 接続は、このスナップショットを渡し終えてから送れる状態になる。その後で送り直す。
+        else setTimeout(flush, 0);
         return false;
       }
       if (message.type === "stitch-prompt:examples-updated") {
