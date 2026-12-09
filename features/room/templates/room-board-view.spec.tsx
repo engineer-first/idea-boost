@@ -6188,6 +6188,45 @@ describe("移動履歴の入口", () => {
     expect(moveHistory.onUndo).toHaveBeenCalledTimes(2);
     expect(moveHistory.onRedo).toHaveBeenCalledTimes(2);
   });
+  it("フリーボードで付箋を Delete で消した後も、Ctrl/Cmd+Z で元に戻せる。書く欄での Ctrl/Cmd+Z は盤面の元に戻すにしない", () => {
+    const moveHistory = history();
+    const notes = buildNotes(1).map((note) => ({
+      ...note,
+      visibility: "shared" as const,
+      authorId: ME,
+    }));
+    const onNoteDelete = vi.fn();
+    const { rerender, props } = setup({
+      moveHistory,
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+      onNoteDelete,
+    });
+    const surface = getNoteSurface(screen.getByTestId("note-card"));
+    surface.focus();
+    fireEvent.keyDown(surface, { key: "Delete" });
+    fireEvent.keyDown(surface, { key: "Delete" });
+    expect(onNoteDelete).toHaveBeenCalledWith(notes[0]?.id);
+    // 消した付箋が盤面から外れると、その上にあったフォーカスも行き場を失う。
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={[]}
+        interactions={buildInteractions([], [])}
+      />,
+    );
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "z",
+      metaKey: true,
+    });
+    expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
+
+    const composer = screen.getByPlaceholderText("付箋を書く");
+    composer.focus();
+    fireEvent.keyDown(composer, { key: "z", ctrlKey: true });
+    expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
+  });
   it("送信中はボタンとショートカットの多重操作を止める", () => {
     const moveHistory = history(true);
     setup({ moveHistory });

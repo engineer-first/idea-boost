@@ -1230,13 +1230,31 @@ export function RoomBoardCanvas({
     selectedSharedNotes.every((note) =>
       canDeleteBoardNote(phase, note, currentUserId),
     );
+  // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
+  // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
+  function keepFocusOnBoard() {
+    const scroller = boardScrollerRef.current;
+    const active = document.activeElement;
+    if (
+      !scroller ||
+      !(active instanceof HTMLElement) ||
+      active === scroller ||
+      !scroller.contains(active) ||
+      active.closest("input, textarea, [contenteditable='true']")
+    )
+      return;
+    scroller.focus({ preventScroll: true });
+  }
+
   function deleteSelection() {
     const ids = selectedSharedNotes.map((note) => note.id);
+    keepFocusOnBoard();
     onSelect(null);
     for (const id of ids) onNoteDelete(id);
   }
 
   function handleNoteDelete(noteId: string) {
+    keepFocusOnBoard();
     if (selectedNoteId === noteId) {
       onSelect(null);
     }
@@ -1707,7 +1725,7 @@ export function RoomBoardCanvas({
             ref={boardScrollerRef}
             // マップより長い付箋も読む。マップ平面の外へ出た本文はカメラ側で視野を切る。
             // 指の操作は盤面が受け持つ（1本でパン、2本で拡大縮小）。ブラウザにページ全体を拡大させない。
-            className={`personal-canvas-scroller relative h-full touch-none ${isInitialPersonalEntryPhase ? "overflow-clip bg-transparent" : "overflow-clip bg-muted/20"} [container-type:size] [&_[data-coordinate-range='0-100']]:overflow-visible ${
+            className={`personal-canvas-scroller relative h-full touch-none outline-none ${isInitialPersonalEntryPhase ? "overflow-clip bg-transparent" : "overflow-clip bg-muted/20"} [container-type:size] [&_[data-coordinate-range='0-100']]:overflow-visible ${
               isAdoptMode
                 ? "cursor-crosshair"
                 : selectedVoteKind !== null
