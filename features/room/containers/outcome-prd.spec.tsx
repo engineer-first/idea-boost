@@ -1,5 +1,12 @@
 import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
@@ -91,7 +98,13 @@ it("AI が書いた節には、人が書き足すまで AI が書いたことを
   const problem = screen.getByRole("group", { name: "課題" });
   expect(within(problem).queryByText("AI が書きました")).toBeNull();
   act(() => fake.text(ai.key).insert(0, "人が足した "));
-  expect(within(solution).queryByText("AI が書きました")).toBeNull();
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("group", { name: "解決策" })).queryByText(
+        "AI が書きました",
+      ),
+    ).toBeNull(),
+  );
 });
 
 it("いま一緒に開いている人を、名前と付箋の色で出す", async () => {
