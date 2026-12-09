@@ -61,12 +61,12 @@ const total = () =>
 test("外せる行は部品の一覧へ運ぶと外れ、離す前は元の所が薄く残る", async () => {
   await open();
   const before = await total();
-  await drag('[data-handle-step="1-4"]', "fieldset[class*=parts]", async () => {
+  await drag('[data-flow-step="1-4"]', "fieldset[class*=parts]", async () => {
     await expect.poll(() => page.locator("li[data-dragging]").count()).toBe(1);
     expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
   });
   await expect
-    .poll(() => page.locator('[data-handle-step="1-4"]').count())
+    .poll(() => page.locator('[data-flow-step="1-4"]').count())
     .toBe(0);
   expect(await page.getByRole("status").textContent()).toContain(
     "1-4 投票を外しました",
@@ -76,30 +76,23 @@ test("外せる行は部品の一覧へ運ぶと外れ、離す前は元の所�
 
 test("外せない行は部品の一覧で離しても元の所へ戻り、線は元の所にしか出ない", async () => {
   await open();
-  await drag('[data-handle-step="1-5"]', "fieldset[class*=parts]");
-  expect(await page.locator('[data-handle-step="1-5"]').count()).toBe(1);
+  await drag('[data-flow-step="1-5"]', "fieldset[class*=parts]");
+  expect(await page.locator('[data-flow-step="1-5"]').count()).toBe(1);
   // 元の所の近くで持つと、その行の上の行の間にだけ線が出る。
-  await drag(
-    '[data-handle-step="1-5"]',
-    '[data-handle-step="1-5"]',
-    async () => {
-      const active = page.locator("[data-flow-gap][data-active]");
-      await expect.poll(() => active.count()).toBe(1);
-      const gap = await active.getAttribute("data-flow-gap");
-      expect(gap).toBe("1:4");
-    },
-  );
-  expect(await page.locator('[data-handle-step="1-5"]').count()).toBe(1);
+  await drag('[data-flow-step="1-5"]', '[data-flow-step="1-5"]', async () => {
+    const active = page.locator("[data-flow-gap][data-active]");
+    await expect.poll(() => active.count()).toBe(1);
+    const gap = await active.getAttribute("data-flow-gap");
+    expect(gap).toBe("1:4");
+  });
+  expect(await page.locator('[data-flow-step="1-5"]').count()).toBe(1);
 });
 
 test("部品を入る所まで運ぶと青い線が出て、離すとそこへ入る。入らない所で離すと何も足さない", async () => {
   await open();
   // 入らない所（2 つ目のフェーズ）で離す。
-  await drag(
-    'button[aria-label="グループ化を足す"]',
-    '[data-handle-step="2-2"]',
-  );
-  expect(await page.locator('[data-handle-step="1-3"]').count()).toBe(0);
+  await drag('button[aria-label="グループ化を足す"]', '[data-flow-step="2-2"]');
+  expect(await page.locator('[data-flow-step="1-3"]').count()).toBe(0);
   await drag(
     'button[aria-label="グループ化を足す"]',
     '[data-flow-gap="1:2"]',
@@ -110,6 +103,6 @@ test("部品を入る所まで運ぶと青い線が出て、離すとそこへ�
     },
   );
   await expect
-    .poll(() => page.locator('[data-handle-step="1-3"]').count())
+    .poll(() => page.locator('[data-flow-step="1-3"]').count())
     .toBe(1);
 });

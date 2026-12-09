@@ -1,4 +1,4 @@
-import { GripVertical, Plus, Undo2, X } from "lucide-react";
+import { Plus, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   type ReactNode,
@@ -408,7 +408,6 @@ function GhostContent({
   const minutes = source.type === "step" ? minutesOf(source.key) : null;
   return (
     <>
-      <GripVertical aria-hidden="true" className={styles.ghostGrip} />
       <span className={styles.kindIcon}>
         <Icon className="size-4" />
       </span>
@@ -534,7 +533,7 @@ export function LobbyFlowGuide({
     if (active && active !== document.body) return;
     if (pendingFocus.shown)
       listRef.current
-        ?.querySelector<HTMLElement>(`[data-handle-step="${pendingFocus.key}"]`)
+        ?.querySelector<HTMLElement>(`[data-flow-step="${pendingFocus.key}"]`)
         ?.focus();
     else undoRef.current?.focus();
   }, [pendingFocus, listedNow]);
@@ -743,6 +742,7 @@ export function LobbyFlowGuide({
             <div
               className={styles.builder}
               data-editable={editable || undefined}
+              data-holding={drag ? true : undefined}
             >
               {editable ? (
                 <FlowParts
@@ -811,6 +811,7 @@ export function LobbyFlowGuide({
                           const label = stepLabel(step.number);
                           const removable =
                             editable && isRemovableStep(step.number, skipped);
+                          const movable = editable && !skipDisabled;
                           const dragging =
                             drag?.source.type === "step" &&
                             drag.source.key === step.number;
@@ -821,7 +822,56 @@ export function LobbyFlowGuide({
                               data-kind={step.kind}
                               data-skippable={onSkipToggle ? true : undefined}
                               data-dragging={dragging || undefined}
-                              data-flow-draggable={editable || undefined}
+                              data-flow-draggable={movable || undefined}
+                              data-flow-step={step.number}
+                              // 行そのものを持つ。見えるつまみは置かず、キーボードでは行にフォーカスして Delete で外す。
+                              tabIndex={movable ? 0 : undefined}
+                              aria-describedby={
+                                movable ? moveHintId : undefined
+                              }
+                              onPointerDown={
+                                movable
+                                  ? (event) => {
+                                      // 時間の欄・×・＋などの押せる所からは持たない。
+                                      // 指では一覧のスクロールとぶつかるので、＋と×で足し外しする。
+                                      if (
+                                        event.pointerType === "touch" ||
+                                        (event.target as Element).closest(
+                                          "button, input, label, a, [data-no-drag]",
+                                        )
+                                      )
+                                        return;
+                                      startDrag(event, {
+                                        source: {
+                                          type: "step",
+                                          key: step.number,
+                                        },
+                                        targets: flowDropTargets(
+                                          { type: "step", key: step.number },
+                                          skipped,
+                                          startPhase,
+                                        ).map(gapIdOf),
+                                        removable,
+                                      });
+                                    }
+                                  : undefined
+                              }
+                              onKeyDown={
+                                movable
+                                  ? (event) => {
+                                      if (event.target !== event.currentTarget)
+                                        return;
+                                      if (
+                                        (event.key === "Delete" ||
+                                          event.key === "Backspace") &&
+                                        removable
+                                      ) {
+                                        event.preventDefault();
+                                        removeStep(step.number);
+                                      }
+                                    }
+                                  : undefined
+                              }
                             >
                               {editable ? (
                                 <FlowGap
@@ -837,47 +887,6 @@ export function LobbyFlowGuide({
                                   disabled={skipDisabled}
                                   onAdd={addStep}
                                 />
-                              ) : null}
-                              {editable ? (
-                                <button
-                                  type="button"
-                                  className={styles.handle}
-                                  aria-label={translate("moveStep", {
-                                    step: label,
-                                  })}
-                                  aria-describedby={moveHintId}
-                                  data-handle-step={step.number}
-                                  disabled={skipDisabled}
-                                  onPointerDown={(event) =>
-                                    startDrag(event, {
-                                      source: {
-                                        type: "step",
-                                        key: step.number,
-                                      },
-                                      targets: flowDropTargets(
-                                        { type: "step", key: step.number },
-                                        skipped,
-                                        startPhase,
-                                      ).map(gapIdOf),
-                                      removable,
-                                    })
-                                  }
-                                  onKeyDown={(event) => {
-                                    if (
-                                      (event.key === "Delete" ||
-                                        event.key === "Backspace") &&
-                                      removable
-                                    ) {
-                                      event.preventDefault();
-                                      removeStep(step.number);
-                                    }
-                                  }}
-                                >
-                                  <GripVertical
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
-                                </button>
                               ) : null}
                               <span aria-hidden="true" className={styles.icon}>
                                 <Icon className="size-4" />

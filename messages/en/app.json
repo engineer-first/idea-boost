@@ -318,7 +318,6 @@
     },
     "addAfter": "Add after {step}",
     "addStep": "Add {step}",
-    "moveStep": "Move {step}",
     "moveHint": "The order is fixed. Press Delete, or drop a removable step on the parts list, to remove it.",
     "removedStep": "Removed {step}",
     "addedStep": "Added {step}",

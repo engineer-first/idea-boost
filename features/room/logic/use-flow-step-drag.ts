@@ -103,7 +103,14 @@ export function useFlowStepDrag<Source>({
 
   const start = useCallback(
     (event: ReactPointerEvent<HTMLElement>, item: FlowDragItem<Source>) => {
-      if (disabled || event.button !== 0 || !event.isPrimary) return;
+      // 指では一覧のスクロールとぶつかるので持たない（＋と×・部品を押して足し外しする）。
+      if (
+        disabled ||
+        event.button !== 0 ||
+        !event.isPrimary ||
+        event.pointerType === "touch"
+      )
+        return;
       cleanup.current?.();
       const origin = event.currentTarget;
       // 持ち上げる見た目は、つまみなら行全体、部品ならそのボタン。
