@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import type { Carryover, NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { getPaperShadow } from "@/lib/paper-shadow";
 import { PHASE_MARKERS, PHASE_NUMBERS } from "../logic/phase-labels";
 import type { PhaseTransition } from "../logic/use-phase-transition";
 import styles from "./phase-transition-overlay.module.css";
@@ -116,6 +117,9 @@ export function PhaseTransitionOverlay({
                 {
                   backgroundColor: colorStyle.backgroundColor,
                   color: colorStyle.foregroundColor,
+                  boxShadow: getPaperShadow(carryover.noteId, {
+                    isLifted: true,
+                  }),
                 } as CSSProperties
               }
             >

@@ -12,13 +12,22 @@ import {
   within,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import type { BoardFeatures } from "@/contracts/board-features";
 import {
   followThroughResponseFixture,
   withFollowThroughFetch,
 } from "@/contracts/outcome-follow-through.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -3756,10 +3765,16 @@ describe("Step 2-1（問いの個人執筆）", () => {
     });
   }
 
-  it("課題を決めて問いのフェーズへ進むと、全員の画面で盤面を移る動きを重ねる", () => {
+  it("課題を決めて問いのフェーズへ進むと、盤面を移る動きを重ね、終わってからステップガイドを開く", () => {
     const { socket } = connectWithSnapshot([], {
       phase: buildPhaseStep(5, 1),
       carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+    });
+    // 問いの個人作業のガイドはまだ見ていない。
+    localStorage.removeItem(stepGuideSeenStorageKey(USER_ID, "2-1"));
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
     });
     expect(
       screen.queryByTestId("phase-transition-overlay"),
@@ -3780,6 +3795,23 @@ describe("Step 2-1（問いの個人執筆）", () => {
     expect(screen.getByTestId("phase-transition-carryover")).toHaveTextContent(
       "宿題を後回しにしてしまう",
     );
+    // 動きの間は、ガイドを開かず、運ばれてくる決定と重なる欄を隠す。
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-phase-transitioning]"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHASE_TRANSITION_MS);
+    });
+
+    expect(
+      screen.queryByTestId("phase-transition-overlay"),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-phase-transitioning]"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("持ち越された決定課題を表示する", () => {

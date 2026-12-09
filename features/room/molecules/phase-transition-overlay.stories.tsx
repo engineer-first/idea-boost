@@ -65,3 +65,8 @@ export const QuestionToIdea: Story = {
 export const ReducedMotion: Story = {
   args: { from: 2, to: 3, reduced: true },
 };
+
+// スマホ縦。盤面の枠は画面の縦横比のまま並び、文字は幅に合わせて小さくする。
+export const Phone: Story = {
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};

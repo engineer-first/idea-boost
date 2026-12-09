@@ -23,7 +23,7 @@
   background-color: var(--color-canvas);
   background-image: radial-gradient(
     circle,
-    color-mix(in srgb, var(--color-line-strong) 35%, transparent) 1px,
+    color-mix(in oklab, var(--color-line-strong) 35%, transparent) 1px,
     transparent 1.5px
   );
   background-size: 24px 24px;
@@ -54,11 +54,10 @@
   border: 1px solid var(--color-border);
   border-radius: 1.2cqh;
   background-color: var(--color-background);
-  box-shadow: 0 0.6cqh 2.4cqh rgb(18 29 47 / 0.08);
 }
 
 .frame[data-role="to"] {
-  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
 }
 
 .frameLabel {
@@ -67,7 +66,7 @@
   left: 0;
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 5cqh;
+  font-size: min(5cqh, 5cqw);
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -121,8 +120,8 @@
   gap: 1.6cqh;
   margin: 0;
   color: var(--color-foreground);
-  font-size: 9cqh;
-  font-weight: 800;
+  font-size: min(9cqh, 10cqw);
+  font-weight: 700;
   line-height: 1.15;
   text-align: center;
   animation: title-rise 2200ms both;
@@ -135,7 +134,7 @@
 
 .lead {
   color: var(--color-muted-foreground);
-  font-size: 3.2cqh;
+  font-size: min(3.2cqh, 3.6cqw);
   font-weight: 700;
 }
 
@@ -147,25 +146,24 @@
   --landing-x: 7px;
   --landing-y: 12px;
   --card-width: 120px;
-  --card-height: 66px;
+  --card-height: 72px;
   position: absolute;
   top: calc(20cqh + var(--landing-y));
   left: calc(20cqw + var(--to) * var(--stride) + var(--landing-x));
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   width: var(--card-width);
   height: var(--card-height);
-  padding: 6px 8px;
+  padding: 5px 7px;
   overflow: hidden;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgb(18 29 47 / 0.16);
+  border-radius: calc(var(--radius-note) / var(--zoom-in));
   animation: carry 2200ms both;
 }
 
 .carryoverLabel {
-  font-size: 7px;
+  font-size: calc(12px / var(--zoom-in));
   font-weight: 700;
   opacity: 0.75;
 }
@@ -173,7 +171,7 @@
 .carryoverText {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 9px;
+  font-size: calc(14px / var(--zoom-in));
   font-weight: 700;
   line-height: 1.35;
   -webkit-box-orient: vertical;
@@ -283,15 +281,15 @@
   display: grid;
   place-items: center;
   background-image: none;
-  background-color: color-mix(in srgb, var(--color-canvas) 92%, transparent);
+  background-color: color-mix(in oklab, var(--color-canvas) 92%, transparent);
   animation: reduced-fade 1000ms linear both;
 }
 
 .reducedTitle {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 2.25rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
 @keyframes reduced-fade {

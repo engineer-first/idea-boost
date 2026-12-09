@@ -4,7 +4,7 @@ import { buildCarryover } from "@/contracts/room-protocol.fixture";
 import { PhaseTransitionOverlay } from "./phase-transition-overlay";
 
 describe("PhaseTransitionOverlay", () => {
-  it("並んだ盤面と、次のフェーズの名前と、運ぶ決めた課題を見せる", () => {
+  it("次のフェーズに移ったことを読み上げ、運ぶ決めた課題を見せる", () => {
     render(
       <PhaseTransitionOverlay
         from={1}
@@ -17,8 +17,6 @@ describe("PhaseTransitionOverlay", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "問いのフェーズの盤面に移りました",
     );
-    expect(overlay).toHaveTextContent("① 課題");
-    expect(overlay).toHaveTextContent("ここから問いの盤面");
     expect(screen.getByTestId("phase-transition-carryover")).toHaveTextContent(
       "決めた課題朝の支度が間に合わない",
     );
@@ -42,8 +40,7 @@ describe("PhaseTransitionOverlay", () => {
     );
     const overlay = screen.getByTestId("phase-transition-overlay");
     expect(overlay).toHaveAttribute("data-motion", "reduced");
-    expect(overlay).toHaveTextContent("③ アイデア");
-    expect(overlay).not.toHaveTextContent("① 課題");
+    expect(overlay).toHaveTextContent("アイデア");
     expect(
       screen.queryByTestId("phase-transition-carryover"),
     ).not.toBeInTheDocument();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { RoomPhase } from "@/contracts/phase";
 import type { PhaseNumber } from "@/contracts/room-flow";
 
@@ -40,35 +40,36 @@ function prefersReducedMotion(): boolean {
 // 全員に同時に届く工程の更新（phase:updated）を見て、手元で同じ動きを始める。
 // つながっている間に見ていた工程から進んだときだけ動かし、切断の後に届いた工程（つなぎ直し）では動かさない。
 // 裏にあるタブでは動かさず、動きの途中で裏に回ったら消して、戻ったときに途中で固まらないようにする。
+// 動くかどうかは工程が変わった描画の中で決める。effect で決めると、新しい工程の最初の描画では
+// まだ動いていない扱いになり、ステップガイドが先に開いて既読になってしまう。
 export function usePhaseTransition(
   phase: RoomPhase,
   live: boolean,
 ): ActivePhaseTransition | null {
-  const previousRef = useRef<RoomPhase | null>(null);
-  const keyRef = useRef(0);
-  const [active, setActive] = useState<ActivePhaseTransition | null>(null);
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : phase.kind;
+  const [seen, setSeen] = useState<{
+    phaseKey: string;
+    live: boolean;
+    // つながっている間に見ていた工程。切断中は null にして、つなぎ直しで動かさない。
+    livePhase: RoomPhase | null;
+  }>({ phaseKey, live, livePhase: live ? phase : null });
+  const [active, setActive] = useState<ActivePhaseTransition | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 工程とつながりが変わったときだけ見る。
-  useEffect(() => {
-    const previous = previousRef.current;
-    previousRef.current = live ? phase : null;
-    if (!live) {
-      setActive(null);
-      return;
-    }
-    const transition = getPhaseTransition(previous, phase);
-    if (!transition) return;
+  if (seen.phaseKey !== phaseKey || seen.live !== live) {
+    setSeen({ phaseKey, live, livePhase: live ? phase : null });
+    const transition = live ? getPhaseTransition(seen.livePhase, phase) : null;
     // フェーズに入ったことは room_step_entered（use-room-state）で数えるので、ここでは送らない。
-    if (document.visibilityState === "hidden") {
-      setActive(null);
-      return;
+    if (!transition || document.visibilityState === "hidden") {
+      if (active !== null && (!live || transition)) setActive(null);
+    } else {
+      setActive({
+        ...transition,
+        key: (active?.key ?? 0) + 1,
+        reduced: prefersReducedMotion(),
+      });
     }
-    const reduced = prefersReducedMotion();
-    keyRef.current += 1;
-    setActive({ ...transition, key: keyRef.current, reduced });
-  }, [phaseKey, live]);
+  }
 
   useEffect(() => {
     if (!active) return;
