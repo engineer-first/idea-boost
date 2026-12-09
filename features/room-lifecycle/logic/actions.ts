@@ -57,9 +57,8 @@ const JoinRoomInputSchema = z.object({
     }),
 });
 
-// 作成/参加成功時はクライアントで toast と遷移を行う。作成再送の復帰先は現在の状態から確認する。
-// （Server Action の redirect 後に toast する方式は、遷移でクライアント状態が
-// 消えるため使わない）
+// 作成/参加成功時の遷移はクライアントで行う（作れた・入れたことは画面が移ることで伝え、通知は出さない）。作成再送の復帰先は現在の状態から確認する。
+// 前のルームから抜けた知らせは、遷移でクライアント状態が消えないよう移動先で出す。
 export type CreateRoomResult =
   | {
       ok: true;
@@ -366,7 +365,7 @@ export async function joinRoom(
   }
 
   // 参加したらボードではなくスタート画面へ遷移する。
-  // 遷移と「ルームに参加しました」toast は呼び出し側クライアントが行う。
+  // 遷移は呼び出し側クライアントが行う。
   return {
     ok: true,
     roomId: parsed.data.roomId,

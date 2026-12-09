@@ -1,6 +1,5 @@
 "use client";
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { z } from "zod";
 import {
   type AccessUserSchema,
@@ -117,7 +116,6 @@ export function AccessConsole({
       }
       if (method === "POST") setEmail("");
       const action = method === "POST" ? "追加" : "取消";
-      toast.success(`${target} の${label}閲覧権限を${action}しました。`);
       if ((await refresh()) === "failed") {
         setError(
           `${target} の${label}閲覧権限の${action}は完了しました。一覧を取得できなかったため、再試行して最新の権限を確認してください。`,

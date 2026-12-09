@@ -76,10 +76,4 @@ export const lifecycleNotify = {
         : t("leftRoom", { name: first }),
     );
   },
-  roomCreated(t: Translate): void {
-    toast.success(t("roomCreated"));
-  },
-  joinedAsGuest(t: Translate): void {
-    toast.success(t("roomJoined"));
-  },
 };

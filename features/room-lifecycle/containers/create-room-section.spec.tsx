@@ -73,11 +73,15 @@ vi.mock("../logic/room-creation-storage", () => ({
   notifyRoomCreations: vi.fn(),
 }));
 vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn() } }));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+);
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/analytics/capture-event", () => ({
   captureAnalyticsEvent: m.capture,
 }));
 vi.mock("../logic/lifecycle-notify", () => ({
-  lifecycleNotify: { roomCreated: vi.fn(), rememberDeparture: vi.fn() },
+  lifecycleNotify: { rememberDeparture: vi.fn() },
 }));
 
 import { useRoomCreation } from "../logic/use-room-creation";
@@ -128,7 +132,7 @@ beforeEach(() => {
   m.returnTo.mockResolvedValue({ kind: "ready", href: `/rooms/${ROOM}/start` });
 });
 describe("ホームからのルーム作成", () => {
-  it("確認なしで入力した名前のルームを作成する", async () => {
+  it("確認なしで入力した名前のルームを作成し、作れたことはロビーへ移ることで伝える（通知は出さない）", async () => {
     render(<CreateRoomSection currentUserId={USER} />);
     await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
     await userEvent.type(screen.getByRole("textbox"), "相談");
@@ -140,6 +144,8 @@ describe("ホームからのルーム作成", () => {
       expect.objectContaining({ name: "相談" }),
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
   it("選んだ流れの見本を、作った部屋の開始待ちへ控える", async () => {
     sessionStorage.clear();

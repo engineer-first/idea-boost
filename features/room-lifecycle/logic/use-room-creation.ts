@@ -1,6 +1,5 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { RoomEntryOperation } from "@/contracts/room-entry";
 import type {
@@ -51,10 +50,6 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
   // 選んだ流れの見本。前のルームからの移動を待って作った場合も、作った部屋へ控える。
   const chosenRecipe = useRef<PendingRoomStart | undefined>(undefined);
-  const t = useTranslations("app.notifications") as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
   const [switching, setSwitching] =
     useState<RoomCreationControls["switching"]>();
   const [reauthentication, setReauthentication] =
@@ -373,7 +368,6 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           departure?.operationId,
           departure?.exitedRoomNames,
         );
-        if (!departure?.exitedRoomNames?.length) lifecycleNotify.roomCreated(t);
         router.push(href);
         navigationTimer.current = setTimeout(() => {
           if (!sameActor()) return;

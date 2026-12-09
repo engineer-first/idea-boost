@@ -86,11 +86,7 @@ export function RoomLobby({
     request: Promise<string | null>;
   } | null>(null);
   const [isStarting, setIsStarting] = useState(false);
-  const roomState = useRoomState({
-    initialMembers,
-    initialPhase,
-    currentUserId,
-  });
+  const roomState = useRoomState({ initialMembers, initialPhase });
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearStartTimeout = useCallback(() => {
