@@ -1,9 +1,15 @@
+import { hasFlowStepOfKind } from "../../contracts/flow-steps";
 import { isLobby, VOTING_STEP_BY_PHASE } from "../../contracts/phase";
 import {
   SKIPPABLE_STEP_KEYS,
   type SkippedSteps,
   SkippedStepsSchema,
 } from "../../contracts/skipped-steps";
+import {
+  clearArrangedFlowSteps,
+  getFlowSteps,
+  hasArrangedFlowSteps,
+} from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { getPhase } from "./phase";
@@ -24,6 +30,9 @@ export function getSkippedSteps(sql: SqlStorage): SkippedSteps {
 // 開始待ちで、そのフェーズの投票を外したか。投票のやり直しと、決定の票の記録に使う。
 export function isVotingSkipped(sql: SqlStorage, phase: number): boolean {
   if (phase !== 1 && phase !== 2 && phase !== 3) return false;
+  // 並べ替えたルームは、そのフェーズに投票のステップが無ければ外したとみなす。
+  if (hasArrangedFlowSteps(sql))
+    return !hasFlowStepOfKind(getFlowSteps(sql), phase, "vote");
   const votingStep = `${phase}-${VOTING_STEP_BY_PHASE[phase]}`;
   return getSkippedSteps(sql).some((key) => key === votingStep);
 }
@@ -45,6 +54,7 @@ export const skippedStepsHandlers: MessageHandlers<"room:skipped-steps"> = {
       for (const key of message.skippedSteps)
         ctx.sql.exec("INSERT INTO skipped_steps(step_key) VALUES(?)", key);
     });
+    clearArrangedFlowSteps(ctx, message.operationId);
     ctx.broadcaster.broadcastToAll({
       type: "room:skipped-steps-changed",
       skippedSteps: getSkippedSteps(ctx.sql),

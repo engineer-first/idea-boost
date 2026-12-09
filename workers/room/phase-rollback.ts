@@ -8,7 +8,12 @@ import {
   runAuthorizedMutationTransaction,
 } from "./handler-context";
 import { listMembers } from "./members";
-import { getPhase, getPhaseRevision, savePhase } from "./phase";
+import {
+  getPhase,
+  getPhaseRevision,
+  isSamePhasePosition,
+  savePhase,
+} from "./phase";
 import { recordProgressTransition } from "./progress-history";
 import { getSharingState, saveSharingState } from "./sharing-state";
 import { getTimerState, saveTimerState } from "./timer";
@@ -104,8 +109,8 @@ export const rollbackHandlers: MessageHandlers<"phase:rollback"> = {
       if (
         isRoomClosed(ctx.sql) ||
         getPhaseRevision(ctx.sql) !== message.expectedRevision ||
-        JSON.stringify(getPhase(ctx.sql)) !==
-          JSON.stringify(message.expectedPhase)
+        // 添えたステップの種類やキーの順に左右されないよう、保存の形で比べる。
+        !isSamePhasePosition(getPhase(ctx.sql), message.expectedPhase)
       ) {
         replyForbidden(ctx);
         return false;

@@ -3,12 +3,14 @@
 // 既定の並びは room-flow.ts の固定の並びと同じで、識別子には今の "1-3" の形の鍵を使う。
 // 並びを持たない設定は、外したステップと始めるフェーズから今と同じ並びとして読む。
 import { z } from "zod";
+import type { RoomPhase } from "./phase";
 import {
   type FlowStep,
   listFlowSteps,
   PHASE_NUMBERS,
   type PhaseNumber,
   STEP_KINDS,
+  type StepKind,
   stepKindAt,
 } from "./room-flow";
 import type { SkippedSteps } from "./skipped-steps";
@@ -92,13 +94,31 @@ export type OrderedFlowStep = Omit<FlowStep, "key"> & {
   positionKey: string;
 };
 
-// フェーズの中の何番目か（RoomDO の進行状態のステップ番号）を、並びの順で数える。
+// 既定の並びから外しただけの並び（識別子がすべて既定の鍵で、既定の順のまま）か。
+function isDefaultShaped(steps: readonly FlowStepItem[]): boolean {
+  let previous = 0;
+  for (const item of steps) {
+    if (!DEFAULT_STEP_ID.test(item.id)) return false;
+    const [phase, step] = item.id.split("-").map(Number);
+    const order = phase * 10 + step;
+    if (order <= previous) return false;
+    previous = order;
+  }
+  return true;
+}
+
+// フェーズの中の何番目か（RoomDO の進行状態のステップ番号）。並べ替えた並びは並びの順で数える。
+// 既定の並びから外しただけの並びは、今と同じく既定の鍵の番号を使う（外したステップの番号は欠ける）。
+// 進行中の今のルームの保存（"phase1-step4" など）を、そのままの意味で読むため。
 export function listOrderedFlowSteps(
   steps: readonly FlowStepItem[],
 ): OrderedFlowStep[] {
+  const byKey = isDefaultShaped(steps);
   const counts = new Map<PhaseNumber, number>();
   return steps.map((item) => {
-    const step = (counts.get(item.phase) ?? 0) + 1;
+    const step = byKey
+      ? Number(item.id.split("-")[1])
+      : (counts.get(item.phase) ?? 0) + 1;
     counts.set(item.phase, step);
     return {
       id: item.id,
@@ -108,4 +128,86 @@ export function listOrderedFlowSteps(
       positionKey: `${item.phase}-${step}`,
     };
   });
+}
+
+// 進行状態（フェーズ番号・フェーズの中の何番目か）に、並びのその位置のステップの種類を添える。
+// 判定は種類で行うので（contracts/phase.ts の stepKindOf）、RoomDO は保存した並びから毎回引く。
+export function withStepKind(
+  phase: RoomPhase,
+  steps: readonly FlowStepItem[],
+): RoomPhase {
+  if (phase.kind !== "step") return phase;
+  const found = listOrderedFlowSteps(steps).find(
+    (item) => item.phase === phase.phase && item.step === phase.step,
+  );
+  return found ? toRoomPhase(found) : phase;
+}
+
+function toRoomPhase(item: OrderedFlowStep): RoomPhase {
+  return {
+    kind: "step",
+    phase: item.phase,
+    step: item.step,
+    stepKind: item.kind,
+  } as RoomPhase;
+}
+
+// 開始で入る、並びの先頭のステップ。
+export function firstFlowPhase(steps: readonly FlowStepItem[]): RoomPhase {
+  const [first] = listOrderedFlowSteps(steps);
+  return first ? toRoomPhase(first) : { kind: "lobby" };
+}
+
+// 「次のステップへ」で進む先。並びの次のステップへ進み、最後のステップでは current をそのまま返す。
+// フリーボードの次は、アイデアのフェーズの最初の決定（投票は板の上の道具なので通らない）。
+export function nextFlowPhase(
+  current: RoomPhase,
+  steps: readonly FlowStepItem[],
+): RoomPhase {
+  const ordered = listOrderedFlowSteps(steps);
+  if (current.kind === "free") {
+    const decide = ordered.find(
+      (item) => item.phase === 3 && item.kind === "decide",
+    );
+    return decide ? toRoomPhase(decide) : current;
+  }
+  if (current.kind === "lobby") return firstFlowPhase(steps);
+  const index = ordered.findIndex(
+    (item) => item.phase === current.phase && item.step === current.step,
+  );
+  const next =
+    index >= 0
+      ? ordered[index + 1]
+      : ordered.find(
+          (item) =>
+            item.phase > current.phase ||
+            (item.phase === current.phase && item.step > current.step),
+        );
+  return next ? toRoomPhase(next) : current;
+}
+
+// 同じフェーズで今より前の、いちばん近いその種類のステップ（投票のやり直し・書き直しの戻り先）。
+export function previousFlowPhaseOfKind(
+  current: RoomPhase,
+  steps: readonly FlowStepItem[],
+  kind: StepKind,
+): RoomPhase | null {
+  if (current.kind !== "step") return null;
+  const found = listOrderedFlowSteps(steps)
+    .filter(
+      (item) =>
+        item.phase === current.phase &&
+        item.step < current.step &&
+        item.kind === kind,
+    )
+    .at(-1);
+  return found ? toRoomPhase(found) : null;
+}
+
+export function hasFlowStepOfKind(
+  steps: readonly FlowStepItem[],
+  phase: PhaseNumber,
+  kind: StepKind,
+): boolean {
+  return steps.some((item) => item.phase === phase && item.kind === kind);
 }

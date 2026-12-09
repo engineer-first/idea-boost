@@ -325,6 +325,7 @@ export function applyMemberServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:flow-steps-changed":
     case "room:board-mode-changed":
     case "room:start-phase-changed":
     case "room:board-features-changed":
@@ -422,6 +423,7 @@ export function applyVotingCompletionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:flow-steps-changed":
     case "room:board-mode-changed":
     case "room:start-phase-changed":
     case "room:board-features-changed":
@@ -523,6 +525,7 @@ export function applyDecisionServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:flow-steps-changed":
     case "room:board-mode-changed":
     case "room:start-phase-changed":
     case "room:board-features-changed":
@@ -638,6 +641,7 @@ export function applyPhaseServerMessage(
     case "room:step-minutes-changed":
     case "room:idea-map-settings-changed":
     case "room:skipped-steps-changed":
+    case "room:flow-steps-changed":
     case "room:board-mode-changed":
     case "room:start-phase-changed":
     case "room:board-features-changed":
