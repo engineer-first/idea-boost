@@ -3,6 +3,12 @@ import { guideUrl } from "./guide-metadata";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
 import { TEAM_CHANNELS, TEAM_NAME } from "./team-channels";
+import {
+  GUIDE_VIDEOS,
+  getIndexVideos,
+  TEAM_YOUTUBE_CHANNEL_URL,
+  videoCanonicalUrl,
+} from "./team-videos";
 
 type Item = { title: string; description: string };
 
@@ -49,6 +55,20 @@ export function getLandingLlmsText(): string {
       `- [${ja.security}](${SITE_ORIGIN}/security): データの保存先（Cloudflare）・暗号化・保存期間・AI・委託先・企業向けの選択肢と、IPA クラウドサービス安全利用チェックシートへの回答`,
       `- [${ja.terms}](${SITE_ORIGIN}/terms): 利用の条件と禁止事項`,
       `- [${ja.background.source}](${ja.background.sourceUrl}): デザインスプリントの出典`,
+    ].join("\n"),
+    [
+      "## 動画",
+      "",
+      ...getIndexVideos().videos.map((video) => {
+        const guides = GUIDES.filter((guide) =>
+          GUIDE_VIDEOS[guide.slug]?.includes(video.id),
+        )
+          .map((guide) => guideUrl(guide.slug, "ja"))
+          .join("、");
+        const related = guides ? `。関連する解説：${guides}` : "";
+        return `- [${video.title}](${videoCanonicalUrl(video)}): ${video.description}（日本語${related}）`;
+      }),
+      `- [YouTube チャンネル（${TEAM_NAME}）](${TEAM_YOUTUBE_CHANNEL_URL}): 上の解説動画と、各手法を短く説明する Shorts`,
     ].join("\n"),
     [
       `## ${ja.teamChannels}`,

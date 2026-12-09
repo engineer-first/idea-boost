@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { GUIDES } from "../logic/guide-content";
+import { getIndexVideos, TEAM_YOUTUBE_CHANNEL_URL } from "../logic/team-videos";
 import { GuideIndexView } from "./guide-index-view";
 
 afterEach(cleanup);
@@ -23,4 +24,26 @@ it("検索エンジン向けに一覧とパンくずの構造化データを埋�
       expect.objectContaining({ "@type": "BreadcrumbList" }),
     ]),
   );
+});
+
+it("日本語の一覧に「動画で見る」を置き、並べきれない動画はチャンネルで見られる", () => {
+  render(<GuideIndexView locale="ja" />);
+  const section = screen.getByRole("region", { name: "動画で見る" });
+  const { videos, shorts } = getIndexVideos();
+  for (const video of [...videos, ...shorts])
+    expect(
+      within(section).getByRole("button", { name: `「${video.title}」を再生` }),
+    ).toBeInTheDocument();
+  expect(
+    within(section).getByRole("link", { name: /YouTube チャンネル/ }),
+  ).toHaveAttribute("href", TEAM_YOUTUBE_CHANNEL_URL);
+});
+
+it("英語の一覧にも動画を並べ、英語の見出しをつける", () => {
+  render(<GuideIndexView locale="en" />);
+  const section = screen.getByRole("region", { name: "Watch videos" });
+  const { videos, shorts } = getIndexVideos();
+  expect(
+    within(section).getAllByRole("button", { name: /^Play / }),
+  ).toHaveLength(videos.length + shorts.length);
 });

@@ -6,6 +6,12 @@ import type { Guide } from "./guide-types";
 import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
 import { AUTHOR_ID, getAuthorNode } from "./site-author";
 import { getOrganizationNode, ORGANIZATION_ID } from "./site-organization";
+import {
+  getGuideVideos,
+  getIndexVideos,
+  videoCanonicalUrl,
+  videoObjectNode,
+} from "./team-videos";
 
 /** 言語ごとの解説の一覧の URL。英語版は LP と同じく /en の下に置く。 */
 export const GUIDES_PATHS: Record<AppLocale, string> = {
@@ -138,6 +144,7 @@ export function getGuideStructuredData(
   const url = guideUrl(guide.slug, locale);
   const indexUrl = guideIndexUrl(locale);
   const howTo = howToNode(guide, locale, url);
+  const videos = getGuideVideos(guide.slug);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -156,6 +163,13 @@ export function getGuideStructuredData(
         author: { "@id": AUTHOR_ID },
         publisher: { "@id": ORGANIZATION_ID },
         keywords: guide.keywords.join(", "),
+        ...(videos.length > 0
+          ? {
+              video: videos.map((video) => ({
+                "@id": videoCanonicalUrl(video),
+              })),
+            }
+          : {}),
       },
       {
         "@type": "BreadcrumbList",
@@ -187,6 +201,7 @@ export function getGuideStructuredData(
         })),
       },
       ...(howTo ? [howTo] : []),
+      ...videos.map((video) => videoObjectNode(video, ORGANIZATION_ID)),
     ],
   };
 }
@@ -201,6 +216,8 @@ export function getGuideIndexStructuredData(
   const indexUrl = guideIndexUrl(locale);
   const index = GUIDE_INDEX[locale];
   const breadcrumbId = `${indexUrl}#breadcrumb`;
+  const { videos, shorts } = getIndexVideos();
+  const listed = [...videos, ...shorts];
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -243,6 +260,7 @@ export function getGuideIndexStructuredData(
           },
         ],
       },
+      ...listed.map((video) => videoObjectNode(video, ORGANIZATION_ID)),
     ],
   };
 }

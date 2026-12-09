@@ -13,7 +13,9 @@ import { getLandingEntry } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
+import { getGuideVideos } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";
+import { GuideVideoRows } from "./guide-video-section";
 import { StructuredDataScript } from "./structured-data-script";
 
 function GuideBlockView({
@@ -117,6 +119,7 @@ export function GuideArticleView({
   const related = guide.related
     .map((slug) => getGuide(slug, locale))
     .filter((item): item is Guide => item !== undefined);
+  const videos = getGuideVideos(guide.slug);
   return (
     <GuidePage
       locale={locale}
@@ -176,6 +179,13 @@ export function GuideArticleView({
                   </a>
                 </li>
               ))}
+              {videos.length > 0 ? (
+                <li>
+                  <a href="#videos" className={landingLinkClass}>
+                    {ui.videos.heading}
+                  </a>
+                </li>
+              ) : null}
             </ol>
           </nav>
         </header>
@@ -202,6 +212,17 @@ export function GuideArticleView({
             ))}
           </section>
         ))}
+        {videos.length > 0 ? (
+          <section aria-labelledby="videos" className="space-y-4">
+            <h2
+              id="videos"
+              className="scroll-mt-6 text-xl font-bold leading-snug sm:text-2xl"
+            >
+              {ui.videos.heading}
+            </h2>
+            <GuideVideoRows videos={videos} locale={locale} />
+          </section>
+        ) : null}
         <section aria-labelledby="faq" className="space-y-4">
           <h2 id="faq" className="text-xl font-bold leading-snug sm:text-2xl">
             {ui.faq}
