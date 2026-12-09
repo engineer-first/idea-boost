@@ -57,14 +57,14 @@ describe("AI でグループ分けのボタン", () => {
     expect(send.mock.calls).toEqual([[{ type: "group:auto:prepare" }]]);
   });
 
-  it("並べ替えてアイデアのフェーズに置いたグループ化でも、準備を頼み、ボタンを出す", () => {
+  it("並べ替えて問いのフェーズに置いたグループ化でも、準備を頼み、ボタンを出す", () => {
     const { send, result } = setup({
       phase: {
         kind: "step",
-        phase: 3,
+        phase: 2,
         step: 3,
         stepKind: "group",
-        stepId: "xg3",
+        stepId: "xg2",
       },
     });
     expect(result.current.visible).toBe(true);

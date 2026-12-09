@@ -116,9 +116,81 @@ describe("アイデアのフェーズの外に置いた2軸評価（ADR 0045）"
       sizeLevel: getInitialIdeaMapSizeLevel(3),
       initialized: true,
     });
+    // 盤面の並び（左から右へ）のまま、2軸の座標（0〜100）へ移す。
+    const onMap = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec("SELECT x, y FROM notes WHERE phase = 1 ORDER BY stack_order")
+        .toArray()
+        .map((row) => [Number(row.x), Number(row.y)]),
+    );
+    for (const [x, y] of onMap) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(100);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(100);
+    }
+    expect(onMap[0][0]).toBeLessThan(onMap[1][0]);
+    expect(onMap[1][0]).toBeLessThan(onMap[2][0]);
     socket.ws.send(JSON.stringify({ type: "idea-map:resize", sizeLevel: 2 }));
     expect(await nextOfType(socket, "idea-map:state")).toMatchObject({
       sizeLevel: 2,
     });
+  });
+
+  it("2軸評価から同じフェーズの決定へ進むと、2軸の並びのまま盤面の座標へ戻す", async () => {
+    const { owner, roomId, socket } = await arrangedRoomAtProblemMap();
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const expectedRevision = await runInRoomDO(roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      sql.exec(
+        "UPDATE room_state SET idea_map_size_initialized = 1 WHERE id = 1",
+      );
+      // 左下（しにくい・価値が低い）と右上（しやすい・価値が高い）。
+      for (const [index, [x, y]] of [
+        [10, 10],
+        [90, 90],
+      ].entries())
+        insertNote(sql, {
+          id: ids[index],
+          author_id: owner.sub,
+          content: `課題 ${index}`,
+          visibility: "shared",
+          color: "yellow",
+          font_size: 14,
+          x,
+          y,
+          stack_order: index,
+          phase: 1,
+          excluded: false,
+          created_at: "now",
+          updated_at: "now",
+        });
+      return getPhaseRevision(sql);
+    });
+    socket.ws.send(
+      JSON.stringify({
+        type: "phase:next",
+        expectedPhase: {
+          kind: "step",
+          phase: 1,
+          step: 3,
+          stepKind: "map",
+          stepId: "xm1",
+        },
+        expectedRevision,
+      }),
+    );
+    expect(await nextOfType(socket, "phase:updated")).toMatchObject({
+      phase: { kind: "step", phase: 1, step: 4, stepKind: "decide" },
+    });
+    const onBoard = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql
+        .exec("SELECT x, y FROM notes WHERE phase = 1 ORDER BY stack_order")
+        .toArray()
+        .map((row) => [Number(row.x), Number(row.y)]),
+    );
+    // 価値の高い付箋が上（y が小さい）、しやすい付箋が右に来る。付箋 1 枚より離れる。
+    expect(onBoard[1][0] - onBoard[0][0]).toBeGreaterThan(400);
+    expect(onBoard[0][1] - onBoard[1][1]).toBeGreaterThan(400);
   });
 });

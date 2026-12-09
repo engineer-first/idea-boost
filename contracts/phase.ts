@@ -226,9 +226,13 @@ export function isSharingStep(phase: RoomPhase): boolean {
 }
 
 // 整理（グループ化）のステップ。AI の整理と、近さでのまとめ直しを使う。並べ替えたルーム
-// （ADR 0045）では課題のフェーズの外にも置け、そのフェーズの付箋をまとめる。
+// （ADR 0045）では問いのフェーズにも置け、そのフェーズの付箋をまとめる。アイデアのフェーズは
+// 共有から先の付箋が2軸の上（0〜100 の座標）にあり、近さでまとめられないので使わない
+// （一覧で注意を出す）。
 export function isGroupingStep(phase: RoomPhase): boolean {
-  return isStepKind(phase, "group");
+  return (
+    phase.kind === "step" && phase.phase !== 3 && isStepKind(phase, "group")
+  );
 }
 
 // アイデアのフェーズの共有。付箋を2軸の上で分類しながら共有する。

@@ -286,10 +286,7 @@ export type FlowWarning =
         | "decideBeforeWrite"
         | "shareBeforeWrite";
     }
-  | { phase: PhaseNumber; type: "offPhase"; kind: "group" | "map" };
-
-// グループ化のまとめる道具は課題のフェーズ、2軸の盤面はアイデアのフェーズでだけ出る。
-const TOOL_PHASES = { group: 1, map: 3 } as const;
+  | { phase: PhaseNumber; type: "offPhase"; kind: "group" };
 
 export function flowWarningsOf(
   steps: readonly FlowStepItem[],
@@ -309,9 +306,10 @@ export function flowWarningsOf(
       warnings.push({ phase, type: "decideBeforeWrite" });
     else if (before.includes("share"))
       warnings.push({ phase, type: "shareBeforeWrite" });
-    for (const kind of ["group", "map"] as const)
-      if (kinds.includes(kind) && TOOL_PHASES[kind] !== phase)
-        warnings.push({ phase, type: "offPhase", kind });
+    // アイデアのフェーズは共有から先の付箋が2軸の上にあるので、グループ化では付箋を動かせるが、
+    // 近さでのまとまりと AI のグループ分けは出ない。2軸評価はどのフェーズでも成り立つ。
+    if (phase === 3 && kinds.includes("group"))
+      warnings.push({ phase, type: "offPhase", kind: "group" });
     return warnings;
   });
 }

@@ -306,8 +306,7 @@
       "decideBeforeWrite": "Deciding comes before writing",
       "shareBeforeWrite": "Sharing comes before writing",
       "offPhase": {
-        "group": "Grouping tools do not appear in this phase",
-        "map": "The map board does not appear in this phase"
+        "group": "Ideas sit on the map in this phase, so the grouping step lets you move notes but does not show nearby groups or AI grouping"
       }
     }
   },

@@ -161,13 +161,13 @@ describe("並べ替えたルームのグループ化（ADR 0045）", () => {
     buildNote({ id: "a", x: 100, y: 100 }),
     buildNote({ id: "b", x: 140, y: 110 }),
   ];
-  it("アイデアのフェーズに置いたグループ化でも、近い付箋をまとまりとして描く", () => {
+  it("問いのフェーズに置いたグループ化でも、近い付箋をまとまりとして描く", () => {
     const phase = {
       kind: "step",
-      phase: 3,
+      phase: 2,
       step: 3,
       stepKind: "group",
-      stepId: "xg3",
+      stepId: "xg2",
     } as const;
     expect(getBoardRenderGroups(notes, [], phase)).toEqual(
       getBoardRenderGroups(notes, [], buildPhaseStep(3, 1)),
