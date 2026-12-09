@@ -1538,8 +1538,7 @@
       "(Example) How might we remember small tasks and make sure we get them done?",
       "(Example) How might we remember what to buy and keep shopping affordable?"
     ],
-    "moveBlockedWhileVoting": "Notes cannot be moved while voting.",
-    "endFreeVote": "End voting"
+    "moveBlockedWhileVoting": "Notes cannot be moved while voting."
   },
   "boardSharing": {
     "yourTurn": "It’s your turn",

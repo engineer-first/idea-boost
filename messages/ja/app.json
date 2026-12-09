@@ -1304,8 +1304,7 @@
       "（例）どうすれば、小さいタスクを忘れずに取り組めるだろう？",
       "（例）どうすれば、買い物を忘れずに安くできるだろう？"
     ],
-    "moveBlockedWhileVoting": "投票中は付箋を動かせません。",
-    "endFreeVote": "投票を終える"
+    "moveBlockedWhileVoting": "投票中は付箋を動かせません。"
   },
   "boardSharing": {
     "yourTurn": "あなたの順番です",

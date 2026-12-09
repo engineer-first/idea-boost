@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 // ルームボードの表示用コンポーネント。データ層には一切依存せず、
 // 付箋の配列と各種コールバックをpropsで受け取る。
@@ -20,7 +19,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { BoardBranch } from "@/contracts/board-branch";
@@ -3589,18 +3587,6 @@ export function RoomBoardView({
                     onStickerDragStart={handlePaletteStickerDragStart}
                     onWithdrawOne={onVoteWithdrawOne}
                   />
-                  {/* フリーボードの投票モードは、右上の欄を開かずにここから 1 回で抜けられる。 */}
-                  {isFreeVoting ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="pointer-events-auto ml-2 h-11 self-center bg-background px-3 text-sm shadow-tool"
-                      onClick={toggleFreeVote}
-                    >
-                      <X aria-hidden="true" />
-                      {t("endFreeVote")}
-                    </Button>
-                  ) : null}
                 </div>
               ) : null}
 

@@ -5478,7 +5478,7 @@ describe("フリーボード", () => {
     expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
   });
 
-  it("投票モードは、右上の欄を開かずにシールの横の「投票を終える」1 回で抜けられる", () => {
+  it("投票モードの抜け口は右上の欄だけで、パレットの横には出さない。閉じた右上のボタンに投票中と出る", () => {
     connectWithSnapshot([protocolNote()], {
       phase: { kind: "free" },
       timer: { status: "idle" },
@@ -5488,14 +5488,14 @@ describe("フリーボード", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
 
-    fireEvent.click(
-      within(screen.getByTestId("vote-palette-hud")).getByRole("button", {
+    expect(
+      within(screen.getByTestId("vote-palette-hud")).queryByRole("button", {
         name: "投票を終える",
       }),
-    );
-
-    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
-    expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    ).toHaveAccessibleName(/投票中/);
   });
 
   it("ペンを持っていても「投票を始める」でペンを置いて投票に入り、ペンに持ち替えると投票から抜ける", () => {
