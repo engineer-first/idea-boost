@@ -92,28 +92,45 @@ export function isScrumRecord(i: TypedIssue): boolean {
   );
 }
 
-export type ReadyIssue = TypedIssue & {
+/** メンバーとして書いた Issue だけを人の頼みとして取り込む（README の原則7） */
+const MEMBER_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
+/** 取り込まない印。提案・人の手待ち・記録は GitHub のまま扱う */
+const INTAKE_STOP_LABELS = [
+  "loop:skip",
+  "loop:hold",
+  "loop:proposal",
+  "loop:stop",
+  "loop:log",
+  "needs-human",
+];
+
+export type IntakeIssue = TypedIssue & {
+  number: number;
+  title: string;
+  url: string;
   assignees: string[];
-  /** GitHub の blocked-by で結ばれた前提のうち open の数 */
-  openBlockers?: number;
+  authorAssociation: string;
   /** この Issue を閉じる open PR（closing キーワードか Development の連携で結ばれたもの） */
   linkedPrs?: (Labels & { author: string })[];
 };
 
 /**
- * build が拾ってよい Issue：`loop:ready` があり、着手中・詰まり・除外・オーナーの指示待ち（`loop:hold`）が無く、担当者がオーナーか未設定。
- * blocked-by の前提が open のものと、人の open PR が紐づくものは拾わない。
+ * replan が bead に取り込む人の Issue（ADR 0043 の第2段）：メンバーが書き、学校の記録でなく、
+ * 止める印が無く、担当者がオーナーか未設定で、人の open PR が無く、まだ bead にしていない（imported は取り込んだ Issue 番号）。
  */
-export function isReady(i: ReadyIssue, actor: string): boolean {
-  if (!i.labels.includes("loop:ready")) return false;
+export function isIntakeCandidate(
+  i: IntakeIssue,
+  actor: string,
+  imported: Set<number>,
+): boolean {
+  if (imported.has(i.number)) return false;
   if (isScrumRecord(i)) return false;
-  if (
-    ["claimed", "blocked", "needs-human", "loop:skip", "loop:hold"].some((l) =>
-      i.labels.includes(l),
-    )
-  )
-    return false;
-  if ((i.openBlockers ?? 0) > 0) return false;
+  if (!MEMBER_ASSOCIATIONS.includes(i.authorAssociation)) return false;
+  // 人が loop:ready を付けた提案は、選ばれたものとして取り込む
+  const stops = i.labels.includes("loop:ready")
+    ? INTAKE_STOP_LABELS.filter((l) => l !== "loop:proposal")
+    : INTAKE_STOP_LABELS;
+  if (stops.some((l) => i.labels.includes(l))) return false;
   // ループはオーナーのアカウントで動くので、作者だけでなく loop ラベルでループの PR を見分ける
   if (
     (i.linkedPrs ?? []).some(
@@ -240,10 +257,8 @@ export type NextPr = Item &
     autoMerge?: boolean;
     settled?: boolean;
   };
-export type NextIssue = Item & ReadyIssue & { createdAt: string };
 export type Next =
   | ({ kind: "pr" } & Item)
-  | ({ kind: "issue"; labels: string[] } & Item)
   | {
       kind: "bead";
       id: string;
@@ -290,17 +305,13 @@ const sortBeads = (xs: ReadyBead[]) =>
       Date.parse(a.created_at) - Date.parse(b.created_at),
   );
 
-const issueRank = (i: Labels) =>
-  i.labels.includes("P0") ? 0 : i.labels.includes("loop:ux") ? 1 : 2;
-
 /**
  * build がこの周回で流す1件。止まっている PR（いちばん長く動いていないもの）を先に、
- * 無ければ拾える Issue を P0 → loop:ux → 古い順で1件。skip は本文を読んで見送った番号。
+ * 無ければ拾える bead を優先度 → 古い順で1件。skip は本文を読んで見送った番号と ID。
  */
 export function pickNext(s: {
   prs: NextPr[];
-  issues: NextIssue[];
-  /** beads の列。移行中は loop:ready の Issue を先に流し、無くなったら bead を拾う（ADR 0043） */
+  /** beads の列（ADR 0043） */
   beads?: ReadyBead[];
   actor: string;
   now: number;
@@ -312,21 +323,6 @@ export function pickNext(s: {
     .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))[0];
   if (pr)
     return { kind: "pr", number: pr.number, title: pr.title, url: pr.url };
-  const issue = s.issues
-    .filter((i) => !skip.has(i.number) && isReady(i, s.actor))
-    .sort(
-      (a, b) =>
-        issueRank(a) - issueRank(b) ||
-        Date.parse(a.createdAt) - Date.parse(b.createdAt),
-    )[0];
-  if (issue)
-    return {
-      kind: "issue",
-      number: issue.number,
-      title: issue.title,
-      url: issue.url,
-      labels: issue.labels,
-    };
   const bead = sortBeads(
     (s.beads ?? []).filter((b) => !skip.has(b.id) && isReadyBead(b)),
   )[0];
@@ -340,34 +336,8 @@ export function pickNext(s: {
     };
   return {
     kind: "none",
-    reason: "止まっている PR も拾える loop:ready も bead も無い",
+    reason: "止まっている PR も拾える bead も無い",
   };
-}
-
-const CLAIM = /^claimed by ib build \/ (\S+)/;
-const CLAIM_RACE_MS = 15 * 60_000;
-
-/**
- * ラベルでの着手は原子的でないので、claim を書いた後に読み直して持ち主を決める。
- * 自分の claim の前後15分にある、ループのアカウントの claim のうち最も早い周回が持つ。
- * それより前の claim は、その周回が claimed を付けていたので今回の選択に残らない（外された後の古い claim）。
- */
-export function claimHolder(
-  comments: Comment[],
-  actor: string,
-  mine: string,
-): string | undefined {
-  const claims = comments
-    .filter((c) => c.author === actor)
-    .flatMap((c) => {
-      const wt = CLAIM.exec(c.body)?.[1];
-      return wt ? [{ wt, at: Date.parse(c.createdAt) }] : [];
-    });
-  const own = claims.filter((c) => c.wt === mine).at(-1);
-  if (!own) return undefined;
-  return claims
-    .filter((c) => Math.abs(c.at - own.at) <= CLAIM_RACE_MS)
-    .sort((a, b) => a.at - b.at)[0]?.wt;
 }
 
 export type BuildState = {
@@ -376,11 +346,11 @@ export type BuildState = {
   openLoopPrs: number;
   maxOpenLoopPrs: number;
   ready: number;
-  /** 止まっている PR（isStalledPr）の数。新しい Issue より先に流す */
+  /** 止まっている PR（isStalledPr）の数。新しい bead より先に流す */
   stalledPrs: number;
   /** 止まっている PR の番号（流す順） */
   stalledPrNumbers?: number[];
-  /** 拾える loop:ready の番号と bead の ID（流す順） */
+  /** 拾える bead の ID（流す順） */
   readyNumbers?: Ref[];
 };
 
@@ -403,12 +373,9 @@ export function decideBuild(s: BuildState): Decision {
   return s.ready > 0
     ? {
         run: true,
-        reason: withNumbers(
-          `拾える loop:ready が ${s.ready} 件`,
-          s.readyNumbers,
-        ),
+        reason: withNumbers(`拾える bead が ${s.ready} 件`, s.readyNumbers),
       }
-    : { run: false, reason: "拾える loop:ready が無い" };
+    : { run: false, reason: "拾える bead が無い" };
 }
 
 export type PolishState = Omit<
@@ -510,6 +477,9 @@ export function decideReplan(s: {
   blocked: number;
   /** 選べる提案の数（isSelectableProposal） */
   proposals?: number;
+  /** bead に取り込む人の Issue の数（isIntakeCandidate） */
+  intake?: number;
+  intakeNumbers?: number[];
   readyNumbers?: Ref[];
   blockedNumbers?: Ref[];
   proposalNumbers?: number[];
@@ -518,12 +488,20 @@ export function decideReplan(s: {
   if (s.ready < 3)
     return {
       run: true,
-      reason: withNumbers(`拾える loop:ready が ${s.ready} 件`, s.readyNumbers),
+      reason: withNumbers(`拾える bead が ${s.ready} 件`, s.readyNumbers),
     };
   if (s.blocked >= 3)
     return {
       run: true,
       reason: withNumbers(`blocked が ${s.blocked} 件`, s.blockedNumbers),
+    };
+  if ((s.intake ?? 0) > 0)
+    return {
+      run: true,
+      reason: withNumbers(
+        `取り込む人の Issue が ${s.intake} 件`,
+        s.intakeNumbers,
+      ),
     };
   if ((s.proposals ?? 0) > 0)
     return {
@@ -593,25 +571,32 @@ const firstLine = (e: unknown) =>
     .split("\n")[0];
 
 /**
- * bd の JSON を読む。bd が無い・未初期化は空、それ以外の失敗（ロック・タイムアウト・壊れた JSON）も
- * 空として扱い、標準エラーに1行出す。beads を読めなくても、ループは GitHub の Issue だけで続ける。
+ * bd の JSON を読む。bd が無い・未初期化は空。それ以外の失敗（ロック・タイムアウト・壊れた JSON）は
+ * undefined を返して標準エラーに1行出す（周回は落とさない）。
  */
-export function readBdJson<T>(
+export function tryReadBdJson<T>(
   run: () => string | undefined,
   warn: (m: string) => void = warnStderr,
-): T[] {
+): T[] | undefined {
   try {
     const out = run();
     if (!out) return [];
     const v = JSON.parse(out) as unknown;
-    return Array.isArray(v) ? (v as T[]) : [];
+    if (!Array.isArray(v)) throw new Error("bd の出力が配列でない");
+    return v as T[];
   } catch (e) {
-    warn(`beads を読めなかったので Issue だけで続ける: ${firstLine(e)}`);
-    return [];
+    warn(`beads を読めなかった: ${firstLine(e)}`);
+    return undefined;
   }
 }
-const bdJson = <T,>(args: string[]): T[] =>
-  readBdJson<T>(() => bd([...args, "--json"]));
+/** 読めなければ空の列として続ける（止まっている PR を流す周回は止めない） */
+export const readBdJson = <T,>(
+  run: () => string | undefined,
+  warn: (m: string) => void = warnStderr,
+): T[] => tryReadBdJson<T>(run, warn) ?? [];
+const tryBdJson = <T,>(args: string[]) =>
+  tryReadBdJson<T>(() => bd([...args, "--json"]));
+const bdJson = <T,>(args: string[]): T[] => tryBdJson<T>(args) ?? [];
 
 /** build が拾える bead（止める印の付いたものを除く）。流す順 */
 function readyBeads(): ReadyBead[] {
@@ -758,88 +743,100 @@ type GqlIssue = {
   number: number;
   title: string;
   url: string;
-  createdAt: string;
+  authorAssociation: string;
   labels: Nodes<{ name: string }>;
   issueType: { name: string } | null;
   parent: { issueType: { name: string } | null } | null;
   assignees: Nodes<{ login: string }>;
-  blockedBy: Nodes<{ state: string }>;
   closedByPullRequestsReferences: Nodes<{
     author: { login: string } | null;
     labels: Nodes<{ name: string }>;
   }>;
 };
 
-// gh issue list の --json は blocked-by と紐づく PR を返さないので GraphQL で読む。
-const ISSUES_QUERY = `query($owner: String!, $name: String!) {
+// gh issue list の --json は作者の立場と紐づく PR を返さないので GraphQL で読む。1ページ100件を全部たどる。
+const ISSUES_QUERY = `query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
-    issues(first: 100, states: OPEN, labels: ["loop:ready"], orderBy: {field: CREATED_AT, direction: ASC}) {
+    issues(first: 100, after: $endCursor, states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
       nodes {
-        number title url createdAt
+        number title url authorAssociation
         labels(first: 30) { nodes { name } }
         issueType { name }
         parent { issueType { name } }
         assignees(first: 10) { nodes { login } }
-        blockedBy(first: 20) { nodes { state } }
         closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { author { login } labels(first: 30) { nodes { name } } } }
       }
     }
   }
 }`;
 
-function readyIssues(): NextIssue[] {
+function openIssues(): IntakeIssue[] {
   const [owner, name] = REPO.split("/");
-  const xs =
-    ghJson<GqlIssue[]>([
-      "api",
-      "graphql",
-      "-f",
-      `query=${ISSUES_QUERY}`,
-      "-F",
-      `owner=${owner}`,
-      "-F",
-      `name=${name}`,
-      "-q",
-      ".data.repository.issues.nodes",
-    ]) ?? [];
-  return xs.map((x) => ({
-    number: x.number,
-    title: x.title,
-    url: x.url,
-    createdAt: x.createdAt,
-    labels: x.labels.nodes.map((l) => l.name),
-    issueType: x.issueType?.name,
-    parentType: x.parent?.issueType?.name,
-    assignees: x.assignees.nodes.map((a) => a.login),
-    openBlockers: x.blockedBy.nodes.filter((b) => b.state === "OPEN").length,
-    linkedPrs: x.closedByPullRequestsReferences.nodes.map((p) => ({
-      author: p.author?.login ?? "",
-      labels: p.labels.nodes.map((l) => l.name),
-    })),
-  }));
+  const out = gh([
+    "api",
+    "graphql",
+    "--paginate",
+    "-f",
+    `query=${ISSUES_QUERY}`,
+    "-F",
+    `owner=${owner}`,
+    "-F",
+    `name=${name}`,
+    "-q",
+    ".data.repository.issues.nodes[]",
+  ]);
+  return out
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as GqlIssue)
+    .map((x) => ({
+      number: x.number,
+      title: x.title,
+      url: x.url,
+      authorAssociation: x.authorAssociation,
+      labels: x.labels.nodes.map((l) => l.name),
+      issueType: x.issueType?.name,
+      parentType: x.parent?.issueType?.name,
+      assignees: x.assignees.nodes.map((a) => a.login),
+      linkedPrs: x.closedByPullRequestsReferences.nodes.map((p) => ({
+        author: p.author?.login ?? "",
+        labels: p.labels.nodes.map((l) => l.name),
+      })),
+    }));
 }
 
-function loopIssues() {
-  const issues = readyIssues();
-  const beads = readyBeads();
-  // pickNext と同じ順（P0 → loop:ux → 古い順、その後に bead）
-  const readyNumbers: Ref[] = issues
-    .filter((i) => isReady(i, ACTOR))
-    .sort(
-      (a, b) =>
-        issueRank(a) - issueRank(b) ||
-        Date.parse(a.createdAt) - Date.parse(b.createdAt),
-    )
-    .map((i) => i.number as Ref)
-    .concat(beads.map((b) => b.id));
-  const blockedNumbers: Ref[] = issues
-    .filter((i) => i.labels.includes("blocked"))
-    .map((i) => i.number as Ref)
-    .concat(
-      bdJson<{ id: string }>(["list", "--status", "blocked", "-n", "0"]).map(
-        (b) => b.id,
-      ),
-    );
+/**
+ * bead にした人の Issue の番号（閉じた bead も含む。`external_ref` が `gh-<番号>`）。
+ * beads を読めなければ undefined にし、取り込みを止める（読めないまま取り込むと二重になる）。
+ */
+function importedIssueNumbers(): Set<number> | undefined {
+  const xs = tryBdJson<{ external_ref?: string }>(["list", "--all", "-n", "0"]);
+  if (!xs) return undefined;
+  return new Set(
+    xs.flatMap((b) => {
+      const n = /^gh-(\d+)$/.exec(b.external_ref ?? "")?.[1];
+      return n ? [Number(n)] : [];
+    }),
+  );
+}
+
+/** replan が bead に取り込む人の Issue（古い順） */
+function intakeIssues(): IntakeIssue[] {
+  const imported = importedIssueNumbers();
+  if (!imported) return [];
+  return openIssues().filter((i) => isIntakeCandidate(i, ACTOR, imported));
+}
+
+function loopBeads() {
+  const readyNumbers: Ref[] = readyBeads().map((b) => b.id);
+  const blockedNumbers: Ref[] = bdJson<{ id: string }>([
+    "list",
+    "--status",
+    "blocked",
+    "-n",
+    "0",
+  ]).map((b) => b.id);
   return {
     ready: readyNumbers.length,
     readyNumbers,
@@ -871,7 +868,11 @@ function selectableProposals(now: number): number[] {
       "--json",
       "number,labels,issueType,createdAt",
     ]) ?? [];
+  // 選んだ提案は bead になっている（external_ref）。beads を読めなければ選ばない（二重を避ける）
+  const imported = importedIssueNumbers();
+  if (!imported) return [];
   return xs
+    .filter((x) => !imported.has(x.number))
     .filter((x) => {
       const issue = {
         labels: x.labels.map((l) => l.name),
@@ -947,10 +948,14 @@ function logComments(title: string): Comment[] {
 }
 
 function collectPatrol(): PatrolState {
-  // 所見は移行中、GitHub の loop:ux と、閉じていない ux の bead の両方を数える（ADR 0043）
-  const findings =
-    openLabeled("issue", "loop:ux").length +
-    bdJson<{ id: string }>(["list", "--label", "ux", "-n", "0"]).length;
+  // 所見は閉じていない ux の bead（ADR 0043）
+  const findings = bdJson<{ id: string }>([
+    "list",
+    "--label",
+    "ux",
+    "-n",
+    "0",
+  ]).length;
   return {
     stopped: stopped(),
     openFindings: findings,
@@ -1014,7 +1019,7 @@ function collectRelease(): ReleaseState {
 const LOOPS = {
   patrol: () => decidePatrol(collectPatrol()),
   build: () => {
-    const { ready, readyNumbers } = loopIssues();
+    const { ready, readyNumbers } = loopBeads();
     const stalled = stalledPrNumbers();
     return decideBuild({
       stopped: stopped(),
@@ -1046,13 +1051,16 @@ const LOOPS = {
   },
   release: () => decideRelease(collectRelease()),
   replan: () => {
-    const base = { stopped: stopped(), ...loopIssues() };
+    const base = { stopped: stopped(), ...loopBeads() };
     const decision = decideReplan(base);
     // 提案を数える API 呼び出しは、ほかの理由で起こすか止めるか決まらないときだけ行う
     if (decision.run || base.stopped) return decision;
+    const intake = intakeIssues().map((i) => i.number);
     const proposals = selectableProposals(Date.now());
     return decideReplan({
       ...base,
+      intake: intake.length,
+      intakeNumbers: intake,
       proposals: proposals.length,
       proposalNumbers: proposals,
     });
@@ -1071,9 +1079,6 @@ const isMain = (() => {
   }
 })();
 
-const jstNow = () =>
-  `${new Date().toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 16)} JST`;
-
 /** `next build [--skip N,N]`：流す1件を JSON で出す。exit 0＝ある、1＝無い */
 function runNext(args: string[]): number {
   const i = args.indexOf("--skip");
@@ -1086,7 +1091,6 @@ function runNext(args: string[]): number {
       : [];
   const next = pickNext({
     prs: openPrs(),
-    issues: readyIssues(),
     beads: readyBeads(),
     actor: ACTOR,
     now: Date.now(),
@@ -1096,57 +1100,25 @@ function runNext(args: string[]): number {
   return next.kind === "none" ? 1 : 0;
 }
 
-/** `claim <Issue番号> <worktree>`：claimed と担当者とコメントを付け、読み直して持ち主か確かめる。exit 0＝持った、1＝ほかの周回が先 */
+/** `claim <bead ID> <worktree>`：bead を取る。exit 0＝持った、1＝ほかの周回が先か、取れたか分からない */
 function runClaim(args: string[]): number {
-  const [n, worktree] = args;
-  if (n && worktree && isBeadId(n)) return claimBead(n, worktree);
-  if (!/^\d+$/.test(n ?? "") || !worktree) {
-    console.error("usage: precheck.mts claim <Issue番号|bead ID> <worktree>");
+  const [id, worktree] = args;
+  if (!id || !worktree || !isBeadId(id)) {
+    console.error("usage: precheck.mts claim <bead ID> <worktree>");
     return 2;
   }
-  const num = String(n);
-  gh([
-    "issue",
-    "edit",
-    num,
-    "-R",
-    REPO,
-    "--add-label",
-    "claimed",
-    "--add-assignee",
-    ACTOR,
-  ]);
-  gh([
-    "issue",
-    "comment",
-    num,
-    "-R",
-    REPO,
-    "--body",
-    `claimed by ib build / ${worktree} / ${jstNow()}`,
-  ]);
-  const comments = (
-    ghJson<{ author: { login: string }; body: string; createdAt: string }[]>([
-      "issue",
-      "view",
-      num,
-      "-R",
-      REPO,
-      "--json",
-      "comments",
-      "-q",
-      ".comments",
-    ]) ?? []
-  ).map((c) => ({
-    author: c.author?.login ?? "",
-    body: c.body,
-    createdAt: c.createdAt,
+  return claimBead(id, worktree);
+}
+
+/** `intake`：replan が bead に取り込む人の Issue を JSON で出す。exit 0＝ある、1＝無い */
+function runIntake(): number {
+  const xs = intakeIssues().map(({ number, title, url }) => ({
+    number,
+    title,
+    url,
   }));
-  const holder = claimHolder(comments, ACTOR, worktree);
-  console.log(
-    JSON.stringify({ claimed: holder === worktree, holder: holder ?? null }),
-  );
-  return holder === worktree ? 0 : 1;
+  console.log(JSON.stringify(xs));
+  return xs.length ? 0 : 1;
 }
 
 /**
@@ -1180,7 +1152,17 @@ function claimBead(id: string, worktree: string): number {
   return r.claimed ? 0 : 1;
 }
 
-if (isMain && (process.argv[2] === "next" || process.argv[2] === "claim")) {
+if (isMain && process.argv[2] === "intake") {
+  try {
+    process.exit(runIntake());
+  } catch (e) {
+    console.log(JSON.stringify({ error: (e as Error).message.split("\n")[0] }));
+    process.exit(3);
+  }
+} else if (
+  isMain &&
+  (process.argv[2] === "next" || process.argv[2] === "claim")
+) {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "next" && rest[0] !== "build") {
     console.error("usage: precheck.mts next build [--skip N,N]");
