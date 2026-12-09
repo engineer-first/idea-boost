@@ -51,8 +51,8 @@ import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
-  type StepKey,
-  StepKeySchema,
+  type StepMinutesKey,
+  StepMinutesKeySchema,
   type StepMinutesMap,
 } from "@/contracts/step-minutes";
 import {
@@ -106,7 +106,7 @@ export type LobbyFlowGuideProps = {
   totalAction?: ReactNode;
   // 待機室で変えたステップの時間。変えていないステップは既定の時間を出す。
   stepMinutes?: StepMinutesMap;
-  onStepMinutesChange?: (step: StepKey, minutes: number) => void;
+  onStepMinutesChange?: (step: StepMinutesKey, minutes: number) => void;
   stepMinutesDisabled?: boolean;
   // 2軸評価の軸の名前と背景の型。変える操作を渡されたときだけ、そのステップの中に入口を出す。
   ideaMapSettings?: IdeaMapSettings;
@@ -1190,7 +1190,9 @@ export function LobbyFlowGuide({
                           const label = stepLabel(step.id);
                           const removable = canRemove(step.id);
                           const movable = editable && !skipDisabled;
-                          const minutesKey = StepKeySchema.safeParse(step.id);
+                          const minutesKey = StepMinutesKeySchema.safeParse(
+                            step.id,
+                          );
                           const dragging =
                             drag?.source.type === "step" &&
                             drag.source.key === step.id;
@@ -1407,7 +1409,7 @@ export function LobbyFlowGuide({
                                   {t("minuteSuffix")}
                                 </label>
                               ) : (
-                                // 足したステップ（"x" の識別子）は、同じ種類の既定の時間で進む。
+                                // 時間を変えられないとき（変える手段を持たない表示）は数字だけを出す。
                                 <span className={styles.minutes}>
                                   {step.minutes}
                                   {t("minuteSuffix")}

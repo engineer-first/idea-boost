@@ -3,13 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
-import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
+import type { StepMinutesKey, StepMinutesMap } from "@/contracts/step-minutes";
 
 export type StepMinutesControls = {
   // サーバーの時間に、まだ返事の来ていない自分の変更を重ねたもの。
   stepMinutes: StepMinutesMap;
   disabled: boolean;
-  change: (step: StepKey, minutes: number) => void;
+  change: (step: StepMinutesKey, minutes: number) => void;
 };
 
 type Options = {
@@ -24,7 +24,7 @@ type Options = {
   onRecovered?: (message: string) => void;
 };
 
-type Pending = { operationId: string; step: StepKey; minutes: number };
+type Pending = { operationId: string; step: StepMinutesKey; minutes: number };
 
 // 待機室でステップの時間を変える。中の参加者なら誰でも変えられ、結果は全員へ届く（ADR 0025）。
 // 打った時間はすぐ表示し、断られたり返事が来なかったりしたら元に戻して知らせる。

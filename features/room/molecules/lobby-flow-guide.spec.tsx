@@ -122,6 +122,41 @@ describe("時間の打ち替え", () => {
     expect(guide).toHaveTextContent("3フェーズ・約82分");
   });
 
+  it("足したステップ（同じ種類の2回目・フェーズをまたいだもの）も打ち替えられ、合計に入る", async () => {
+    const user = userEvent.setup();
+    const steps = [
+      { id: "1-1", phase: 1, kind: "write" },
+      { id: "1-4", phase: 1, kind: "vote" },
+      { id: "xv2", phase: 1, kind: "vote" },
+      { id: "xg3", phase: 3, kind: "group" },
+      { id: "1-5", phase: 1, kind: "decide" },
+    ] satisfies FlowSteps;
+    const onStepMinutesChange = vi.fn();
+    const props = {
+      flowSteps: steps,
+      onArrange: vi.fn(),
+      onSkipToggle: vi.fn(),
+      onStepMinutesChange,
+    };
+    const { rerender } = render(<LobbyFlowGuide {...props} stepMinutes={{}} />);
+    const second = screen.getByRole("spinbutton", {
+      name: "1-3 投票の時間（分）",
+    });
+    await user.clear(second);
+    await user.type(second, "7{Enter}");
+    expect(onStepMinutesChange).toHaveBeenLastCalledWith("xv2", 7);
+    const group = screen.getByRole("spinbutton", {
+      name: /3-1 .*の時間（分）/,
+    });
+    await user.clear(group);
+    await user.type(group, "9{Enter}");
+    expect(onStepMinutesChange).toHaveBeenLastCalledWith("xg3", 9);
+    const before = screen.getByTestId("lobby-flow-guide").textContent;
+    rerender(<LobbyFlowGuide {...props} stepMinutes={{ xv2: 7, xg3: 9 }} />);
+    expect(second).toHaveValue("7");
+    expect(screen.getByTestId("lobby-flow-guide").textContent).not.toBe(before);
+  });
+
   it("範囲外は 1〜30 分に収め、空のまま離れたら元の時間に戻す", async () => {
     const user = userEvent.setup();
     const { onStepMinutesChange, input } = setup();

@@ -110,4 +110,24 @@ describe("組み立てた設定一式を開始待ちへ当てる", () => {
     applyRoomSetup({ ...DEFAULT_ROOM_SETUP, steps: arranged }, t);
     expect(calls).toEqual([]);
   });
+
+  it("足したステップの時間は、並びを送った後に送る。変えていない足したステップは送らない", () => {
+    const withAdded = [
+      ...arranged,
+      { id: "xv2", phase: 3, kind: "vote" } as const,
+      { id: "xg2", phase: 3, kind: "group" } as const,
+    ];
+    const { calls, targets: t } = targets(defaultFlowSteps([], 1));
+    t.changeStepMinutes = vi.fn((step: string, minutes: number) =>
+      calls.push(`minutes:${step}=${minutes}`),
+    );
+    applyRoomSetup(
+      { ...DEFAULT_ROOM_SETUP, steps: withAdded, stepMinutes: { xv2: 7 } },
+      t,
+    );
+    expect(calls).toEqual([
+      `arrange:${withAdded.map((step) => step.id).join(",")}`,
+      "minutes:xv2=7",
+    ]);
+  });
 });

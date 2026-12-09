@@ -3,7 +3,7 @@ import type { RoomSetup } from "@/contracts/room-setup";
 import {
   STEP_MINUTES_MAX,
   STEP_MINUTES_MIN,
-  StepKeySchema,
+  StepMinutesKeySchema,
   type StepMinutesMap,
 } from "@/contracts/step-minutes";
 import { getPlannedStepMinutes } from "./step-minutes";
@@ -12,10 +12,10 @@ type Setup = Pick<RoomSetup, "skippedSteps" | "startPhase" | "stepMinutes"> &
   Partial<Pick<RoomSetup, "steps">>;
 
 // 通るステップと目安の時間。並べ替えた流れ（ADR 0045）は並びのステップで数える。
-// 足したステップ（"x" の識別子）は時間を変えられないので、key を持たない。
+// key は時間を変える鍵（既定のステップは "1-2"、足したステップはその識別子）。
 function plannedSteps(setup: Setup) {
   return listOrderedFlowSteps(readFlowSteps(setup)).map((item) => {
-    const key = StepKeySchema.safeParse(item.id);
+    const key = StepMinutesKeySchema.safeParse(item.id);
     return {
       key: key.success ? key.data : null,
       minutes: getPlannedStepMinutes(
@@ -44,7 +44,7 @@ const clamp = (minutes: number) =>
 // 1 ステップは 1〜30 分なので、届かない目標はそこで止める。外したステップの時間はそのまま残す。
 export function fitStepMinutes(setup: Setup, target: number): StepMinutesMap {
   const all = plannedSteps(setup);
-  // 足したステップの時間は変えられないので、目標から引いて残りを既定のステップで分ける。
+  // 鍵を持たないステップ（読めない識別子）の時間は変えられないので、目標から引いて残りで分ける。
   const fixed = all
     .filter((step) => step.key === null)
     .reduce((sum, step) => sum + step.minutes, 0);

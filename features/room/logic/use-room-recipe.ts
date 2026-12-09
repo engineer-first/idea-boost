@@ -9,7 +9,7 @@ import {
 } from "@/contracts/room-recipes";
 import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
-import type { StepKey, StepMinutesMap } from "@/contracts/step-minutes";
+import type { StepMinutesKey, StepMinutesMap } from "@/contracts/step-minutes";
 import {
   peekPendingRoomRecipe,
   savePendingMindMapCenter,
@@ -30,7 +30,7 @@ type Options = {
   skippedSteps: SkippedSteps;
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
-  changeStepMinutes: (step: StepKey, minutes: number) => void;
+  changeStepMinutes: (step: StepMinutesKey, minutes: number) => void;
   // 作るときにフリーボードを選んだ部屋で、進め方をフリーボードにする。
   chooseFreeBoard: () => void;
   // 作るときにアイデアだけ出すを選んだ部屋で、アイデアのフェーズから始めるにする。
