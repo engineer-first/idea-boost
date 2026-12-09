@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   startTransition,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -24,7 +25,7 @@ import type { NextStep } from "@/contracts/outcome-follow-through";
 import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
-import type { DisplayNameResult } from "@/features/auth";
+import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
 import {
@@ -510,12 +511,22 @@ export function RoomBoard({
     setIsFollowingPresenterView(shouldFollowPresenterView);
   }, [phaseKey, shouldFollowPresenterView]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
+  // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
+  const arrival = useContext(RoomArrivalContext);
+  const arrivalRef = useRef(arrival);
+  arrivalRef.current = arrival;
+  // 失敗が出たら前のルームの案内は片付ける（失敗を閉じた後に古い案内を出し直さない）。
+  useEffect(() => {
+    if (boardFailure) arrivalRef.current?.onDismiss();
+  }, [boardFailure]);
   const failureNotice = useMemo(
     () =>
       boardFailure
         ? { message: boardFailure, onDismiss: dismissBoardFailure }
-        : null,
-    [boardFailure, dismissBoardFailure],
+        : arrival
+          ? { ...arrival, tone: "info" as const }
+          : null,
+    [arrival, boardFailure, dismissBoardFailure],
   );
 
   function beginPrivateNotesHandoff(): void {
@@ -565,6 +576,8 @@ export function RoomBoard({
     // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
     if (message.type === "snapshot" || message.type === "phase:updated")
       setBoardFailure(null);
+    // 前のルームから抜けた案内は、入った工程の間だけ出す。
+    if (message.type === "phase:updated") arrivalRef.current?.onDismiss();
     if (message.type === "reaction:received") {
       sharingReactionMessageRef.current?.applyMessage(message, Date.now());
       return;

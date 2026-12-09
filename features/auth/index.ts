@@ -48,7 +48,11 @@ export {
 } from "./logic/guest-room-entry-actions";
 
 export { getLoginPath, sanitizeNextPath } from "./logic/redirects";
-export { RoomAdmissionContext } from "./logic/room-admission-context";
+export {
+  RoomAdmissionContext,
+  type RoomArrival,
+  RoomArrivalContext,
+} from "./logic/room-admission-context";
 export {
   bindRoomEntryContinuation,
   consumeRoomEntry,

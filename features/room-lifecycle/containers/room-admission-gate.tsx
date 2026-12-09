@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   consumeRoomEntry,
   type GuestRoomEntryResult,
   RoomAdmissionContext,
+  RoomArrivalContext,
   refreshAccountRoomEntry,
 } from "@/features/auth";
 import { takePendingRoomEntry } from "@/lib/room-client/entry-tab-storage";
@@ -93,6 +94,13 @@ export function RoomAdmissionGate({
     };
   }, [entryToken, entryTabId, roomId, stage, allowFreshEntry, freshAdmission]);
 
+  // 前のルームから抜けて入ったときの案内。入った先の画面が上の欄に出す。
+  const [arrival, setArrival] = useState<string | null>(null);
+  const arrivalNotice = useMemo(
+    () =>
+      arrival ? { message: arrival, onDismiss: () => setArrival(null) } : null,
+    [arrival],
+  );
   const admission =
     result ??
     (!entryToken ? { ok: allowFreshEntry, admission: freshAdmission } : null);
@@ -104,7 +112,8 @@ export function RoomAdmissionGate({
         departure?.operationId,
         departure?.exitedRoomNames,
       );
-      lifecycleNotify.arrived(roomId, t);
+      const message = lifecycleNotify.arrived(roomId, t);
+      if (message) setArrival(message);
     }
   }, [admission?.ok, roomId, departure, t]);
 
@@ -146,7 +155,9 @@ export function RoomAdmissionGate({
   }
   return (
     <RoomAdmissionContext.Provider value={admission.admission}>
-      {children}
+      <RoomArrivalContext.Provider value={arrivalNotice}>
+        {children}
+      </RoomArrivalContext.Provider>
     </RoomAdmissionContext.Provider>
   );
 }

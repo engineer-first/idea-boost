@@ -1,5 +1,5 @@
 // ホーム template の単体テスト。
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -66,6 +66,17 @@ describe("HomeView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "参加できるルームが見つかりません。ルームが終了したか、招待コードが無効な可能性があります。招待元に確認してください。",
     );
+  });
+
+  it("外されて戻ったときの案内は閉じられ、再読み込みで出し直さないよう URL から外す", () => {
+    window.history.replaceState(null, "", "/home?notice=removed");
+    renderView({ notice: "removed" });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "ほかの参加者にルームから外されました",
+    );
+    expect(window.location.search).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("error が無いとき alert は出ない", () => {

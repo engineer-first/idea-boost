@@ -13,12 +13,26 @@ vi.mock("@/features/auth", async () => {
     refreshAccountRoomEntry: refreshAccount,
     startRoomReauthentication: vi.fn(),
     RoomAdmissionContext: createContext<string | undefined>(undefined),
+    RoomArrivalContext: createContext(null),
   };
 });
 
+import { useContext } from "react";
+import { RoomArrivalContext } from "@/features/auth";
 import { rememberPendingRoomEntry } from "@/lib/room-client/entry-tab-storage";
 import { GUEST_IDENTITY_UNAVAILABLE_MESSAGE } from "../logic/guest-identity-message";
 import { RoomAdmissionGate } from "./room-admission-gate";
+
+function Arrival() {
+  const arrival = useContext(RoomArrivalContext);
+  return arrival ? (
+    <button type="button" onClick={arrival.onDismiss}>
+      {arrival.message}
+    </button>
+  ) : (
+    <p>案内なし</p>
+  );
+}
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 const tabId = "22222222-2222-4222-8222-222222222222";
@@ -26,6 +40,21 @@ describe("RoomAdmissionGate", () => {
   beforeEach(() => {
     sessionStorage.clear();
     consume.mockReset();
+  });
+  it("前のルームから抜けて入ったときは、案内を入った先の画面へ渡し、閉じたら消す", async () => {
+    render(
+      <RoomAdmissionGate
+        roomId={roomId}
+        allowFreshEntry
+        departure={{ operationId: "move", exitedRoomNames: ["朝の相談"] }}
+      >
+        <Arrival />
+      </RoomAdmissionGate>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "朝の相談から退出しました" }),
+    );
+    expect(screen.getByText("案内なし")).toBeInTheDocument();
   });
   it("不足した新しい入室ではルームを表示せず本人に操作を選ばせる", () => {
     render(

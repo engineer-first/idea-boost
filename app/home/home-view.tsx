@@ -21,6 +21,7 @@ import {
   ReturnRoomSection,
 } from "@/features/room-lifecycle";
 import { HomeErrorAlert } from "./home-error-alert";
+import { HomeNotice } from "./home-notice";
 import styles from "./home-view.module.css";
 
 export type HomeViewProps = {
@@ -28,6 +29,7 @@ export type HomeViewProps = {
   currentUserId: string;
   accountLinkStatus: "guest" | "linked";
   accountLinkResult?: AccountLinkResult;
+  notice?: "removed";
 };
 
 export function HomeView({
@@ -35,8 +37,10 @@ export function HomeView({
   currentUserId,
   accountLinkStatus,
   accountLinkResult,
+  notice,
 }: HomeViewProps) {
   const t = useTranslations("app.home");
+  const notifications = useTranslations("app.notifications");
   return (
     <div className={styles.home} data-testid="home-view">
       <div aria-hidden className={styles.art} />
@@ -44,6 +48,9 @@ export function HomeView({
         {/* 見出しの一言と説明はLPで伝わるので画面には出さず、読み上げ用の見出しだけ残す。 */}
         <h1 className="sr-only">{t("title")}</h1>
         {error ? <HomeErrorAlert message={error} /> : null}
+        {notice === "removed" ? (
+          <HomeNotice message={notifications("removedFromRoom")} />
+        ) : null}
         {accountLinkStatus === "linked" ? (
           // アカウントの参加の記録から出す。端末の「直前のルーム」はこの一覧の先頭と重なるので出さない。
           <RecentRoomsSection currentUserId={currentUserId} />

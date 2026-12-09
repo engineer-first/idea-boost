@@ -1,8 +1,6 @@
-// ルーム作成・参加フローの通知文言。sonner の toast を薄くラップし、
-// この feature の通知文言をここで一元管理する（typo 防止と i18n 移行の足場）。
+// 前のルームから抜けて別のルームへ入ったときの案内。抜けた所で控え、入った先で 1 回だけ文言を返す。
+// 案内は入った先の画面の中（上の欄）に出す。
 "use client";
-
-import { toast } from "sonner";
 
 type Translate = (
   key: string,
@@ -31,7 +29,8 @@ export const lifecycleNotify = {
     }
   },
   // t は app.notifications の翻訳。文言は messages/ に置き、ここには持たない。
-  arrived(roomId: string, t: Translate): void {
+  // 出す案内が無いとき（抜けたルームが無い・もう出した）は null。
+  arrived(roomId: string, t: Translate): string | null {
     let departure = pending.get(roomId);
     try {
       const raw = sessionStorage.getItem(`room-departure:${roomId}`);
@@ -54,12 +53,12 @@ export const lifecycleNotify = {
     }
     pending.delete(roomId);
     if (!departure?.names.length || delivered.has(departure.operationId))
-      return;
+      return null;
     try {
       if (
         sessionStorage.getItem(`room-departure-shown:${departure.operationId}`)
       )
-        return;
+        return null;
       sessionStorage.setItem(
         `room-departure-shown:${departure.operationId}`,
         "1",
@@ -69,10 +68,8 @@ export const lifecycleNotify = {
     }
     delivered.add(departure.operationId);
     const [first, ...rest] = departure.names;
-    toast.success(
-      rest.length
-        ? t("leftRoomsWithOthers", { name: first, count: rest.length })
-        : t("leftRoom", { name: first }),
-    );
+    return rest.length
+      ? t("leftRoomsWithOthers", { name: first, count: rest.length })
+      : t("leftRoom", { name: first });
   },
 };

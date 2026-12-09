@@ -562,6 +562,86 @@ describe("開始待ちの画面の通知", () => {
   });
 });
 
+describe("前のルームから抜けて入ったとき", () => {
+  it("案内を上の欄に出し、閉じると消える", async () => {
+    const { RoomArrivalContext } = await import("@/features/auth");
+    const onDismiss = vi.fn();
+    FakeWebSocket.instances = [];
+    render(
+      <RoomArrivalContext.Provider
+        value={{ message: "朝の相談から退出しました", onDismiss }}
+      >
+        <RoomLobby
+          roomId={ROOM_ID}
+          inviteCode="AB12CD"
+          inviteUrl="https://idea-flow.example/invite/AB12CD"
+          currentUserId={HOST_ID}
+          initialPhase={buildLobbyPhase()}
+          initialMembers={[]}
+          webSocketFactory={(url) =>
+            new FakeWebSocket(url) as unknown as WebSocket
+          }
+        />
+      </RoomArrivalContext.Provider>,
+    );
+    act(() => {
+      const socket = FakeWebSocket.instances.at(-1);
+      socket?.simulateOpen();
+      socket?.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildLobbyPhase(),
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+      });
+    });
+    expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+      "朝の相談から退出しました",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(onDismiss).toHaveBeenCalled();
+  });
+
+  it("失敗が出たら案内は片付け、失敗を閉じても古い案内を出し直さない", async () => {
+    const { RoomArrivalContext } = await import("@/features/auth");
+    const onDismiss = vi.fn();
+    FakeWebSocket.instances = [];
+    render(
+      <RoomArrivalContext.Provider
+        value={{ message: "朝の相談から退出しました", onDismiss }}
+      >
+        <RoomLobby
+          roomId={ROOM_ID}
+          inviteCode="AB12CD"
+          inviteUrl="https://idea-flow.example/invite/AB12CD"
+          currentUserId={HOST_ID}
+          initialPhase={buildLobbyPhase()}
+          initialMembers={[]}
+          webSocketFactory={(url) =>
+            new FakeWebSocket(url) as unknown as WebSocket
+          }
+        />
+      </RoomArrivalContext.Provider>,
+    );
+    act(() => {
+      const socket = FakeWebSocket.instances.at(-1);
+      socket?.simulateOpen();
+      socket?.simulateServerMessage({
+        type: "error",
+        code: "invalid-message",
+        kind: "failure",
+        message: "進行の記録を保存できませんでした。",
+      });
+    });
+    expect(onDismiss).toHaveBeenCalled();
+  });
+});
+
 describe("ステップの時間の打ち替え", () => {
   function openWithStepMinutes() {
     const { socket } = renderStart({ open: false });

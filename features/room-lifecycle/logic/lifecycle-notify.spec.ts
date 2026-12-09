@@ -1,21 +1,9 @@
-// lifecycleNotify ヘルパの単体テスト。sonner の toast 関数をモックして、
-// 前のルームから抜けた知らせの文言と、重複させないことを検証する。
+// lifecycleNotify ヘルパの単体テスト。前のルームから抜けた案内の文言と、
+// 同じ移動で 2 回出さないことを検証する。案内は入った先の画面の中に出す。
 import { createTranslator } from "next-intl";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
-
-const mocks = vi.hoisted(() => ({
-  toast: vi.fn(),
-  success: vi.fn(),
-}));
-
-vi.mock("sonner", () => ({
-  // toast は関数 + success プロパティを持つオブジェクト
-  toast: Object.assign(mocks.toast, {
-    success: mocks.success,
-  }),
-}));
 
 import { lifecycleNotify } from "./lifecycle-notify";
 
@@ -33,45 +21,34 @@ function translator(locale: "ja" | "en"): Translate {
 const ja = translator("ja");
 
 it("退出通知は到着後に元ルーム名で1回にまとめ、再送・StrictModeでも重複しない", () => {
-  mocks.success.mockReset();
   lifecycleNotify.rememberDeparture("destination", "operation", [
     "朝の相談",
     "昼の相談",
   ]);
-  expect(mocks.success).not.toHaveBeenCalled();
-  lifecycleNotify.arrived("other", ja);
-  expect(mocks.success).not.toHaveBeenCalled();
-  lifecycleNotify.arrived("destination", ja);
-  lifecycleNotify.arrived("destination", ja);
-  lifecycleNotify.rememberDeparture("destination", "operation", [
-    "朝の相談",
-    "昼の相談",
-  ]);
-  lifecycleNotify.arrived("destination", ja);
-  expect(mocks.success).toHaveBeenCalledExactlyOnceWith(
+  expect(lifecycleNotify.arrived("other", ja)).toBeNull();
+  expect(lifecycleNotify.arrived("destination", ja)).toBe(
     "朝の相談ほか1件から退出しました",
   );
+  expect(lifecycleNotify.arrived("destination", ja)).toBeNull();
+  lifecycleNotify.rememberDeparture("destination", "operation", [
+    "朝の相談",
+    "昼の相談",
+  ]);
+  expect(lifecycleNotify.arrived("destination", ja)).toBeNull();
 });
 it("元ルームがなければ退出通知を出さない", () => {
-  mocks.success.mockReset();
   lifecycleNotify.rememberDeparture("destination", "normal", []);
-  lifecycleNotify.arrived("destination", ja);
-  expect(mocks.success).not.toHaveBeenCalled();
+  expect(lifecycleNotify.arrived("destination", ja)).toBeNull();
 });
 
-it("翻訳を渡すと、退出の通知をその言語で出す", () => {
+it("翻訳を渡すと、退出の案内をその言語で返す", () => {
   const t = translator("en");
-  mocks.success.mockReset();
   lifecycleNotify.rememberDeparture("translated", "translated-one", ["Lab"]);
-  lifecycleNotify.arrived("translated", t);
+  expect(lifecycleNotify.arrived("translated", t)).toBe("Left Lab");
   lifecycleNotify.rememberDeparture("translated", "translated-many", [
     "Lab",
     "Club",
     "Class",
   ]);
-  lifecycleNotify.arrived("translated", t);
-  expect(mocks.success.mock.calls).toEqual([
-    ["Left Lab"],
-    ["Left Lab and 2 more"],
-  ]);
+  expect(lifecycleNotify.arrived("translated", t)).toBe("Left Lab and 2 more");
 });

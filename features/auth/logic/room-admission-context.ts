@@ -6,3 +6,7 @@ import { createContext } from "react";
 export const RoomAdmissionContext = createContext<string | undefined>(
   undefined,
 );
+
+// 前のルームから抜けて入ったときの案内。入った先の画面（開始待ち・ボード）が上の欄に出す。
+export type RoomArrival = { message: string; onDismiss: () => void };
+export const RoomArrivalContext = createContext<RoomArrival | null>(null);

@@ -26,6 +26,7 @@ import type { DisplayNameResult } from "@/features/auth";
 import {
   bindRoomEntryContinuation,
   RoomAdmissionContext,
+  RoomArrivalContext,
 } from "@/features/auth";
 import {
   getRoomEntryTabId,
@@ -86,6 +87,10 @@ export function RoomLobby({
   const notifications = useTranslations("app.notifications");
   const locale = useLocale();
   const inheritedAdmission = useContext(RoomAdmissionContext);
+  // 前のルームから抜けて入ったときの案内。失敗が無いときに上の欄へ出す。
+  const arrival = useContext(RoomArrivalContext);
+  const arrivalRef = useRef(arrival);
+  arrivalRef.current = arrival;
   const admission = entryAdmission ?? inheritedAdmission;
   const boardEntryRequest = useRef<{
     admission: string;
@@ -93,6 +98,10 @@ export function RoomLobby({
   } | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [lobbyFailure, setLobbyFailure] = useState<string | null>(null);
+  // 失敗が出たら前のルームの案内は片付ける（失敗を閉じた後に古い案内を出し直さない）。
+  useEffect(() => {
+    if (lobbyFailure) arrivalRef.current?.onDismiss();
+  }, [lobbyFailure]);
   const roomState = useRoomState({ initialMembers, initialPhase });
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -401,7 +410,9 @@ export function RoomLobby({
       failureNotice={
         lobbyFailure
           ? { message: lobbyFailure, onDismiss: () => setLobbyFailure(null) }
-          : null
+          : arrival
+            ? { ...arrival, tone: "info" }
+            : null
       }
       loginReturnHref={`/rooms/${roomId}`}
       avatarChange={avatarChange}

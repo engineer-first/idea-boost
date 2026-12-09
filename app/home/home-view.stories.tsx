@@ -71,6 +71,11 @@ export const WithInvalidCodeError: Story = {
 };
 
 // 全状態の一覧（エラー有無のカタログ）。
+// ほかの参加者にルームから外されて戻ったとき。
+export const RemovedFromRoom: Story = {
+  args: { notice: "removed" },
+};
+
 export const AllStates: Story = {
   render: () => (
     <div className="flex flex-col gap-10 p-4">

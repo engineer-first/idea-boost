@@ -50,7 +50,12 @@ export type RoomLobbyViewProps = {
   // 接続状態は Container 側で生成し、ここでは表示するだけ。
   connectionStatus: RoomScreenConnectionStatus;
   // 本人が直す必要のある失敗（開始の記録を保存できない など）。閉じるまで接続の案内の所に出す。
-  failureNotice?: { message: string; onDismiss: () => void } | null;
+  failureNotice?: {
+    message: string;
+    onDismiss: () => void;
+    // info は失敗ではない案内（前のルームから抜けた）。
+    tone?: "failure" | "info";
+  } | null;
   // 開始ボタンが処理中のとき true（多重押下防止）。Container が setTimeout などで
   // 制御する想定。
   isStarting: boolean;
@@ -196,6 +201,7 @@ export function RoomLobbyView({
             <BoardFailureNotice
               message={failureNotice.message}
               onDismiss={failureNotice.onDismiss}
+              tone={failureNotice.tone}
               className={styles.connection}
             />
           ) : null}

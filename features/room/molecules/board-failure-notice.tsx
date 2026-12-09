@@ -7,6 +7,8 @@ export type BoardFailureNoticeProps = {
   message: string;
   onDismiss: () => void;
   className?: string;
+  // info は失敗ではない案内。赤くせず、読み上げも割り込まない。
+  tone?: "failure" | "info";
 };
 
 // 本人が知って直す必要のある失敗（保存できない・上限）を、直るか閉じるまで出し続ける帯。
@@ -15,15 +17,20 @@ export function BoardFailureNotice({
   message,
   onDismiss,
   className,
+  tone = "failure",
 }: BoardFailureNoticeProps) {
   const t = useTranslations("app.common");
   return (
     <div
-      role="alert"
+      role={tone === "info" ? "status" : "alert"}
       data-testid="board-failure-notice"
       className={`flex items-start gap-2 ${className ?? ""}`}
     >
-      <p className="min-w-0 flex-1 text-sm text-danger-text">{message}</p>
+      <p
+        className={`min-w-0 flex-1 text-sm ${tone === "info" ? "text-foreground" : "text-danger-text"}`}
+      >
+        {message}
+      </p>
       <button
         type="button"
         aria-label={t("close")}

@@ -88,6 +88,22 @@ it("アカウント本人には連携済みの案内も連携ボタンも表示�
     }),
   ).not.toBeInTheDocument();
 });
+it("ほかの参加者にルームから外されて戻ったときは、画面の中で伝える", async () => {
+  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
+  render(
+    await HomePage({ searchParams: Promise.resolve({ notice: "removed" }) }),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "ほかの参加者にルームから外されました",
+  );
+});
+it("知らない案内の種類は表示しない", async () => {
+  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
+  render(
+    await HomePage({ searchParams: Promise.resolve({ notice: "anything" }) }),
+  );
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
 it("有効な連携結果を表示する", async () => {
   mocks.user.mockResolvedValue({ kind: "guest", sub: "guest" });
   const account_link = "google_account_in_use";
