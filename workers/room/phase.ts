@@ -6,10 +6,14 @@ import {
 import {
   getNextRoomPhase,
   getRoomPhaseLabel,
+  isGroupingStep,
+  isIdeaMappingStep,
+  isIdeaSharingStep,
   isLobby,
-  isPhaseStep,
+  isPersonalWritingStep,
   isRestartWritingAllowedStep,
   isResultStep,
+  isSharingStep,
   isVotingStep,
   type PHASE_STEP_COUNTS,
   type RoomPhase,
@@ -93,7 +97,8 @@ export function isTimerExemptPersonalNoteMutation(
     return FREE_BOARD_MUTATIONS.includes(
       isNoteMoveTransactionMessage(message) ? "note:move" : message.type,
     );
-  if (!isPhaseStep(phase, startPhase, 1)) return false;
+  if (!(isPersonalWritingStep(phase) && phase.phase === startPhase))
+    return false;
   switch (message.type) {
     case "note:create":
     case "note:update-content":
@@ -613,7 +618,7 @@ export function getAdvanceBlock(
     return hasCandidateNotes(ctx.sql, 3)
       ? null
       : { message: "付箋がないため投票へ進めません。" };
-  if (current.step === 2) {
+  if (isSharingStep(current)) {
     const sharing = getSharingState(ctx.sql);
     if (sharing && sharing.status !== "complete")
       return { message: "発表順が一巡するまで次へ進めません。" };
@@ -633,7 +638,7 @@ export function getAdvanceBlock(
   const next = nextRoomPhase(ctx.sql, current);
   if (
     isVotingStep(next) &&
-    current.step !== 2 &&
+    !isSharingStep(current) &&
     !hasCandidateNotes(ctx.sql, current.phase)
   )
     return { message: "この操作を行う権限がありません。" };
@@ -740,7 +745,7 @@ export async function reconcileAdvanceNotice(
     return false;
   }
   // 共有の時間切れは発表者の交代に使う（sharing.ts）。工程は進めない。
-  if (timer.status === "ended" && phase.step !== 2)
+  if (timer.status === "ended" && !isSharingStep(phase))
     await startAdvanceNotice(ctx, "timer", null);
   return false;
 }
@@ -786,27 +791,23 @@ async function commitAdvance(
   if (next.kind !== "step" || next === current) return false;
   const crossesPhaseBoundary = !isLobby(next) && current.phase !== next.phase;
   const entersVotingStep = !isVotingStep(current) && isVotingStep(next);
+  // アイデアの書く→共有、共有→2軸へ進むときに、2軸の大きさを最初に決める。
   const initializesIdeaMapSize =
-    current.kind === "step" &&
     current.phase === 3 &&
-    next.kind === "step" &&
     next.phase === 3 &&
-    ((current.step === 1 && next.step === 2) ||
-      (current.step === 2 && next.step === 3));
+    ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
+      (isIdeaSharingStep(current) && isIdeaMappingStep(next)));
   const entersIdeaMapStep =
-    next.kind === "step" &&
-    next.phase === 3 &&
-    next.step === 2 &&
-    !(current.kind === "step" && current.phase === 3 && current.step === 2);
+    isIdeaSharingStep(next) && !isIdeaSharingStep(current);
   // 投票終了時点の結果で候補整理を行う。
   const completesVoting = isVotingStep(current) && isResultStep(next);
   const refreshesSnapshot =
     (!isResultStep(current) && isResultStep(next)) ||
     crossesPhaseBoundary ||
-    current.step === 2 ||
+    isSharingStep(current) ||
     entersVotingStep ||
     entersIdeaMapStep ||
-    (next.kind === "step" && next.step === 2);
+    isSharingStep(next);
   let timerWasReset = false;
   let automaticExclusion:
     | { operationId: string; targets: NoteRow[] }
@@ -825,14 +826,14 @@ async function commitAdvance(
       return false;
     }
     captureRollbackCheckpoint(ctx.sql, current);
-    if (current.phase === 1 && current.step === 3) {
+    if (isGroupingStep(current)) {
       finalizeGrouping(ctx.storage);
     }
     recordProgressTransition(ctx.sql, current, next, "next");
     discardedEmptySharedNotes = discardEmptySharedNotes(ctx.sql, current.phase);
     if (
       current.kind === "step" &&
-      (current.step === 1 || current.step === 2) &&
+      (isPersonalWritingStep(current) || isSharingStep(current)) &&
       next.kind === "step" &&
       next.phase === current.phase &&
       next.step > current.step
@@ -851,7 +852,7 @@ async function commitAdvance(
         const count = ctx.sql
           .exec(
             "SELECT content FROM notes WHERE phase = 3 AND visibility = ?1",
-            current.step === 1 ? "private" : "shared",
+            isPersonalWritingStep(current) ? "private" : "shared",
           )
           .toArray()
           .filter(({ content }) => String(content).trim() !== "").length;
@@ -1134,7 +1135,7 @@ async function restartPhase(
   const committed = ctx.storage.transactionSync(() => {
     if (ctx.authorizeMutation?.() === false) return false;
     clearRollbackHistory(ctx.sql);
-    if (!revote && isPhaseStep(current, 1, 3)) finalizeGrouping(ctx.storage);
+    if (!revote && isGroupingStep(current)) finalizeGrouping(ctx.storage);
     recordProgressTransition(
       ctx.sql,
       current,

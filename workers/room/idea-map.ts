@@ -1,6 +1,10 @@
 // 2軸マップのサイズと操作可否。永続サイズは room_state、進行中ドラッグは
 // WebSocket attachment を真実とし、共有する一時状態は匿名 boolean だけにする。
-import type { RoomPhase } from "../../contracts/phase";
+import {
+  isIdeaMappingStep,
+  isIdeaSharingStep,
+  type RoomPhase,
+} from "../../contracts/phase";
 import type {
   IdeaMapSizeLevel,
   ServerMessage,
@@ -16,11 +20,7 @@ export type IdeaMapSizeState = {
 };
 
 export function isIdeaMapVisiblePhase(phase: RoomPhase): boolean {
-  return (
-    phase.kind === "step" &&
-    phase.phase === 3 &&
-    (phase.step === 2 || phase.step === 3)
-  );
+  return isIdeaSharingStep(phase) || isIdeaMappingStep(phase);
 }
 
 export function getIdeaMapSizeState(sql: SqlStorage): IdeaMapSizeState {

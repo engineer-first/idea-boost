@@ -171,8 +171,34 @@ function isStepKind(phase: RoomPhase, kind: StepKind): boolean {
 
 // 書くステップ。個人執筆中は共有付箋を記録として凍結し、本人の
 // private 付箋だけを変更できるよう、Worker の認可と進行処理で共有する。
-export function isPersonalWritingStep(phase: RoomPhase): boolean {
+export function isPersonalWritingStep(
+  phase: RoomPhase,
+): phase is RoomStepPhase {
   return isStepKind(phase, "write");
+}
+
+// 共有のステップ（発表順に共有する）。
+export function isSharingStep(phase: RoomPhase): boolean {
+  return isStepKind(phase, "share");
+}
+
+// 課題のフェーズの整理（グループ化）のステップ。AI の整理と、近さでのまとめ直しを使う。
+export function isGroupingStep(phase: RoomPhase): boolean {
+  return (
+    phase.kind === "step" && phase.phase === 1 && isStepKind(phase, "group")
+  );
+}
+
+// アイデアのフェーズの共有。付箋を2軸の上で分類しながら共有する。
+export function isIdeaSharingStep(phase: RoomPhase): boolean {
+  return (
+    phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "share")
+  );
+}
+
+// アイデアのフェーズの2軸（価値×実現のしやすさで評価する）。
+export function isIdeaMappingStep(phase: RoomPhase): boolean {
+  return phase.kind === "step" && phase.phase === 3 && isStepKind(phase, "map");
 }
 
 export function isPhaseStep(

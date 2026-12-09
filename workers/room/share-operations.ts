@@ -1,3 +1,4 @@
+import { isSharingStep } from "../../contracts/phase";
 import type {
   ClientMessage,
   ServerMessage,
@@ -107,7 +108,7 @@ export function commitShare(
     isMember(ctx.sql, ctx.userId) &&
     !isRoomClosed(ctx.sql) &&
     phase.kind === "step" &&
-    phase.step === 2 &&
+    isSharingStep(phase) &&
     (message.type !== "note:publish" ||
       canPublishNoteInTurn(phase, getSharingState(ctx.sql), ctx.userId)) &&
     !getDecision(ctx.sql, phase.phase) &&

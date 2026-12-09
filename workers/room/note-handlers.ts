@@ -15,8 +15,9 @@ import {
   placeFreeBoardNoteNear,
 } from "../../contracts/free-board-placement";
 import {
+  isGroupingStep,
+  isIdeaSharingStep,
   isPersonalWritingStep,
-  isPhaseStep,
   isVotingStep,
   notePhaseOf,
 } from "../../contracts/phase";
@@ -107,7 +108,7 @@ function broadcastVotingStatusIfChanged(
 }
 
 function autoReorganizeAtGroupingStep(ctx: HandlerCtx): void {
-  if (isPhaseStep(getPhase(ctx.sql), 1, 3)) {
+  if (isGroupingStep(getPhase(ctx.sql))) {
     autoReorganize(ctx.storage, ctx.broadcaster);
   }
 }
@@ -395,7 +396,7 @@ export const noteHandlers: MessageHandlers<
       toProtocolNote(ctx.sql, row, ctx.userId),
     );
     const updatedAt = new Date().toISOString();
-    if (!isPhaseStep(phase, 1, 3)) removeNoteGroups(ctx, message.noteId, phase);
+    if (!isGroupingStep(phase)) removeNoteGroups(ctx, message.noteId, phase);
     const reorderedPrivateNotes = unpublishNoteAtIndex(
       ctx.sql,
       message.noteId,
@@ -683,9 +684,7 @@ export const noteHandlers: MessageHandlers<
     );
     const isPrivateIdeaMapDrag = Boolean(
       row?.visibility === "private" &&
-        phase.kind === "step" &&
-        phase.phase === 3 &&
-        phase.step === 2 &&
+        isIdeaSharingStep(phase) &&
         row.phase === 3 &&
         row.author_id === ctx.userId,
     );
@@ -760,7 +759,7 @@ export const noteHandlers: MessageHandlers<
     const phase = getPhase(ctx.sql);
     if (
       row?.visibility === "private" &&
-      isPhaseStep(phase, 3, 2) &&
+      isIdeaSharingStep(phase) &&
       row.phase === 3 &&
       row.author_id === ctx.userId
     ) {
@@ -814,7 +813,7 @@ export const noteHandlers: MessageHandlers<
     ctx.broadcaster.retireActiveDrag(ctx.ws);
     if (
       row?.visibility === "private" &&
-      isPhaseStep(phase, 3, 2) &&
+      isIdeaSharingStep(phase) &&
       row.phase === 3 &&
       row.author_id === ctx.userId
     ) {
@@ -1008,7 +1007,7 @@ export const noteHandlers: MessageHandlers<
     }
     // フリーボードでは、消した本人が元に戻せるよう、グループから抜く前の状態を控える。
     saveDeletedNote(ctx, message.noteId);
-    if (!isPhaseStep(getPhase(ctx.sql), 1, 3))
+    if (!isGroupingStep(getPhase(ctx.sql)))
       removeNoteGroups(ctx, message.noteId, getPhase(ctx.sql));
     deleteNote(ctx.sql, message.noteId);
     deleteNoteVotes(ctx.sql, message.noteId);

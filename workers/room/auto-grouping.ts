@@ -23,7 +23,7 @@ import {
   type PersistentGroup,
   reorganizeGroups,
 } from "../../contracts/grouping";
-import { isPhaseStep, type RoomPhase } from "../../contracts/phase";
+import { isGroupingStep, type RoomPhase } from "../../contracts/phase";
 import type {
   ClientMessage,
   ProtocolNote,
@@ -53,7 +53,7 @@ const RETRY_AFTER_FAILURE_MS = 60_000;
 // AI でまとめる盤面。整理のステップは 1 の付箋、フリーボードは 3 の付箋を扱う。
 type Board = { notePhase: number; free: boolean };
 function boardOf(phase: RoomPhase): Board | null {
-  if (isPhaseStep(phase, 1, 3)) return { notePhase: 1, free: false };
+  if (isGroupingStep(phase)) return { notePhase: 1, free: false };
   if (phase.kind === "free") return { notePhase: 3, free: true };
   return null;
 }
@@ -450,7 +450,7 @@ export class AutoGroupingService {
   // 1-3 に来た画面が送る。状態を返し、まだ無ければ裏で先に計算を始める（押したらすぐ案を出すため）。
   // フリーボードでは計算を始めない（押したときに初めて計算する）。
   prepare(ctx: HandlerCtx): void {
-    if (!isPhaseStep(getPhase(ctx.sql), 1, 3)) return;
+    if (!isGroupingStep(getPhase(ctx.sql))) return;
     const board: Board = { notePhase: 1, free: false };
     const style = DEFAULT_AUTO_GROUPING_STYLE;
     const failedAt = this.read(`${keyPrefix(board, style)}failedAt`);

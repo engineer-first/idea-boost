@@ -1,9 +1,5 @@
 // 採用と取消の認可・永続化・全員配信。現在の決定ステップでだけ選び直せる。
-import {
-  isPhaseStep,
-  isResultStep,
-  type RoomPhase,
-} from "../../contracts/phase";
+import { isResultStep, type RoomPhase } from "../../contracts/phase";
 import { clearDecision, getDecision, setDecision } from "./decisions";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -104,5 +100,8 @@ export const decisionHandlers: MessageHandlers<
 
 // 成果を残せるのは、アイデアを決める 3-5 と、決めたアイデアのあるフリーボード。
 export function isOutcomePhase(phase: RoomPhase): boolean {
-  return phase.kind === "free" || isPhaseStep(phase, 3, 5);
+  return (
+    phase.kind === "free" ||
+    (phase.kind === "step" && phase.phase === 3 && isResultStep(phase))
+  );
 }
