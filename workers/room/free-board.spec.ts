@@ -807,3 +807,105 @@ describe("フリーボードのタイマー", () => {
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
   });
 });
+
+describe("フリーボードのグループ", () => {
+  async function writeNotes(a: RoomSocket, b: RoomSocket, contents: string[]) {
+    const ids: string[] = [];
+    for (const content of contents) {
+      send(a, {
+        type: "note:create",
+        content,
+        operationId: crypto.randomUUID(),
+      });
+      const inserted = (await replyOf(b, "note:inserted")) as {
+        note: { id: string };
+      };
+      ids.push(inserted.note.id);
+    }
+    return ids;
+  }
+  function group(id: string, name: string, noteIds: string[]) {
+    const now = new Date().toISOString();
+    return { id, name, noteIds, createdAt: now, updatedAt: now };
+  }
+
+  it("選んだ付箋をグループにでき、名前を変えられ、全員に届き、入り直しても残る", async () => {
+    const { roomId, peer, a, b } = await startFree();
+    const [first, second] = await writeNotes(a, b, [
+      "古着の交換会",
+      "駅前で朝市",
+    ]);
+    const groupId = crypto.randomUUID();
+    send(a, {
+      type: "group:create",
+      group: group(groupId, "グループ A", [first, second] as string[]),
+    });
+    expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: groupId, name: "グループ A", noteIds: [first, second] },
+    });
+    await replyOf(a, "group:updated");
+    send(b, { type: "group:update-name", groupId, name: "地域のお店" });
+    expect(await replyOf(a, "group:updated")).toMatchObject({
+      group: { id: groupId, name: "地域のお店" },
+    });
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      groups: [{ id: groupId, name: "地域のお店" }],
+    });
+  });
+
+  it("別のグループの付箋を入れると前のグループから抜け、1 枚になったグループは消える", async () => {
+    const { a, b } = await startFree();
+    const [n1, n2, n3] = (await writeNotes(a, b, ["一", "二", "三"])) as [
+      string,
+      string,
+      string,
+    ];
+    const oldId = crypto.randomUUID();
+    send(a, { type: "group:create", group: group(oldId, "前", [n1, n2]) });
+    await replyOf(b, "group:updated");
+    const newId = crypto.randomUUID();
+    send(a, { type: "group:create", group: group(newId, "後", [n2, n3]) });
+    expect(await replyOf(b, "group:deleted")).toMatchObject({ groupId: oldId });
+    expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: newId, noteIds: [n2, n3] },
+    });
+  });
+
+  it("グループを解ける。流れに沿う工程では解けない", async () => {
+    const { a, b } = await startFree();
+    const ids = await writeNotes(a, b, ["一", "二"]);
+    const groupId = crypto.randomUUID();
+    send(a, { type: "group:create", group: group(groupId, "まとめ", ids) });
+    await replyOf(b, "group:updated");
+    send(b, { type: "group:delete", groupId });
+    expect(await replyOf(a, "group:deleted")).toMatchObject({ groupId });
+
+    const flow = await setup();
+    send(flow.a, { type: "start_phase" });
+    await replyOf(flow.a, "phase:updated");
+    send(flow.a, { type: "group:delete", groupId: crypto.randomUUID() });
+    expect(await replyOf(flow.a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
+  it("グループの付箋を消すと、その付箋だけが抜ける", async () => {
+    const { a, b } = await startFree();
+    const [n1, n2, n3] = (await writeNotes(a, b, ["一", "二", "三"])) as [
+      string,
+      string,
+      string,
+    ];
+    const groupId = crypto.randomUUID();
+    send(a, {
+      type: "group:create",
+      group: group(groupId, "三つ", [n1, n2, n3]),
+    });
+    await replyOf(b, "group:updated");
+    send(a, { type: "note:delete", noteId: n3 });
+    expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: groupId, noteIds: [n1, n2] },
+    });
+  });
+});

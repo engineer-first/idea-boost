@@ -5,9 +5,11 @@ import {
   Copy,
   CopyPlus,
   GitBranchPlus,
+  Group,
   ListTree,
   Rows3,
   Spline,
+  Ungroup,
   Unlink,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -30,6 +32,11 @@ export type SelectionActionsProps = {
   branch?: SelectionBranchProps;
   // 付箋の上に出しているか下に出しているか。上なら書く欄を列の上に開く。
   placement?: "above" | "below";
+  // フリーボードのグループ。出せない操作は null。
+  group?: {
+    onGroup: (() => void) | null;
+    onUngroup: (() => void) | null;
+  };
 };
 
 export type SelectionBranchProps = {
@@ -52,6 +59,7 @@ export function SelectionActions({
   onToggleAddMode,
   branch,
   placement = "below",
+  group,
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   const tb = useTranslations("app.freeBoard.branch");
@@ -134,6 +142,35 @@ export function SelectionActions({
             >
               <Rows3 aria-hidden="true" />
             </button>
+          </>
+        ) : null}
+        {group && (group.onGroup || group.onUngroup) ? (
+          <>
+            <span aria-hidden="true" className={styles.separator} />
+            {group.onGroup ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={t("group")}
+                title={t("group")}
+                disabled={disabled}
+                onClick={group.onGroup}
+              >
+                <Group aria-hidden="true" />
+              </button>
+            ) : null}
+            {group.onUngroup ? (
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={t("ungroup")}
+                title={t("ungroup")}
+                disabled={disabled}
+                onClick={group.onUngroup}
+              >
+                <Ungroup aria-hidden="true" />
+              </button>
+            ) : null}
           </>
         ) : null}
         {branch && actions && hasBranchAction ? (

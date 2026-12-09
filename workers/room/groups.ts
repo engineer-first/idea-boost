@@ -6,7 +6,7 @@ import {
   type PersistentGroup,
   reorganizeGroups,
 } from "../../contracts/grouping";
-import type { RoomPhase } from "../../contracts/phase";
+import { notePhaseOf, type RoomPhase } from "../../contracts/phase";
 import type { ProtocolGroup } from "../../contracts/room-protocol";
 import type { RoomBroadcaster } from "./broadcast";
 import {
@@ -23,6 +23,7 @@ import {
   NULL_VIEWER_ID,
   toProtocolNote,
 } from "./notes";
+import { getPhase } from "./phase";
 
 export function listGroups(sql: SqlStorage): ProtocolGroup[] {
   const rows = sql
@@ -64,13 +65,19 @@ export function canViewBoardGroup(
   group: ProtocolGroup,
   phase: RoomPhase,
 ): boolean {
+  // フリーボードのグループは、板の付箋（アイデアのフェーズ）だけで作る。
+  const notePhase =
+    phase.kind === "free"
+      ? notePhaseOf(phase)
+      : phase.kind === "step" && phase.phase !== 2
+        ? phase.phase
+        : null;
   return (
-    phase.kind === "step" &&
-    phase.phase !== 2 &&
+    notePhase !== null &&
     group.noteIds.every((id) => {
       const row = findNote(sql, id);
       return (
-        row !== null && row.phase === phase.phase && isVisibleTo(row, viewerId)
+        row !== null && row.phase === notePhase && isVisibleTo(row, viewerId)
       );
     })
   );
@@ -94,6 +101,11 @@ export function removeNoteGroups(
   const groups = listGroups(ctx.sql).filter((group) =>
     group.noteIds.includes(noteId),
   );
+  // フリーボードは、消した付箋だけをグループから抜く（2 枚未満になったら解く）。
+  if (phase.kind === "free") {
+    for (const group of groups) removeFromFreeBoardGroup(ctx, group, [noteId]);
+    return;
+  }
   for (const group of groups) {
     ctx.sql.exec("DELETE FROM groups WHERE id=?1", group.id);
     ctx.broadcaster.broadcastGroup(
@@ -110,6 +122,58 @@ export function removeNoteGroups(
       { type: "group:revision", groupRevision: getGroupRevision(ctx.sql) },
       (viewerId) => isMember(ctx.sql, viewerId),
     );
+}
+
+// フリーボードで、グループから付箋を抜く。2 枚未満になったらグループを解く。
+function removeFromFreeBoardGroup(
+  ctx: HandlerCtx,
+  group: ProtocolGroup,
+  noteIds: readonly string[],
+): void {
+  const phase = getPhase(ctx.sql);
+  const remaining = group.noteIds.filter((id) => !noteIds.includes(id));
+  if (remaining.length >= 2) {
+    const updated: ProtocolGroup = {
+      ...group,
+      noteIds: remaining,
+      updatedAt: new Date().toISOString(),
+    };
+    ctx.sql.exec(
+      "UPDATE groups SET note_ids = ?2, updated_at = ?3 WHERE id = ?1",
+      group.id,
+      JSON.stringify(remaining),
+      updated.updatedAt,
+    );
+    ctx.broadcaster.broadcastGroup(
+      {
+        type: "group:updated",
+        group: updated,
+        groupRevision: getGroupRevision(ctx.sql),
+      },
+      (viewerId) => canViewBoardGroup(ctx.sql, viewerId, updated, phase),
+    );
+    return;
+  }
+  deleteBoardGroup(ctx, group, phase);
+}
+
+function deleteBoardGroup(
+  ctx: HandlerCtx,
+  group: ProtocolGroup,
+  phase: RoomPhase,
+): void {
+  // 消す前に、見られる人を決めておく（消した後は付箋の所属を確かめられない）。
+  const viewers = (viewerId: string) =>
+    canViewBoardGroup(ctx.sql, viewerId, group, phase);
+  ctx.sql.exec("DELETE FROM groups WHERE id=?1", group.id);
+  ctx.broadcaster.broadcastGroup(
+    {
+      type: "group:deleted",
+      groupId: group.id,
+      groupRevision: getGroupRevision(ctx.sql),
+    },
+    viewers,
+  );
 }
 
 export function saveGroups(
@@ -239,13 +303,34 @@ export function autoReorganize(
 }
 
 export const groupHandlers: MessageHandlers<
-  "group:create" | "group:update-name"
+  "group:create" | "group:update-name" | "group:delete"
 > = {
   "group:create": (ctx, message) => {
     const g = message.group;
     if (!hasOnlySharedNotes(ctx.sql, g.noteIds)) {
       replyForbidden(ctx);
       return;
+    }
+    const phase = getPhase(ctx.sql);
+    if (phase.kind === "free") {
+      // フリーボードでは、板の付箋だけをまとめる。付箋は 1 つのグループにだけ入り、
+      // 別のグループから移した付箋は前のグループから抜く。
+      const notePhase = notePhaseOf(phase);
+      if (
+        g.noteIds.some((id) => {
+          const row = findNote(ctx.sql, id);
+          return row === null || row.phase !== notePhase || row.excluded;
+        })
+      ) {
+        replyForbidden(ctx);
+        return;
+      }
+      for (const other of listGroups(ctx.sql))
+        if (
+          other.id !== g.id &&
+          other.noteIds.some((id) => g.noteIds.includes(id))
+        )
+          removeFromFreeBoardGroup(ctx, other, g.noteIds);
     }
     const now = new Date().toISOString();
     ctx.sql.exec(
@@ -321,5 +406,18 @@ export const groupHandlers: MessageHandlers<
         toProtocolNote(ctx.sql, noteRow, ctx.userId),
       );
     }
+  },
+
+  // フリーボードでグループを解く。付箋はそのまま残す（許可はフリーボードだけ）。
+  "group:delete": (ctx, message) => {
+    const phase = getPhase(ctx.sql);
+    const group = listGroups(ctx.sql).find(
+      (candidate) => candidate.id === message.groupId,
+    );
+    if (phase.kind !== "free" || !group) {
+      replyForbidden(ctx);
+      return;
+    }
+    deleteBoardGroup(ctx, group, phase);
   },
 };

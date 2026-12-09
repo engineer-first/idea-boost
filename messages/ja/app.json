@@ -1910,7 +1910,10 @@
       "duplicate": "複製",
       "row": "横に並べる",
       "column": "縦に並べる",
-      "addMore": "付箋を足して選ぶ"
+      "addMore": "付箋を足して選ぶ",
+      "group": "グループにする",
+      "ungroup": "グループを解く",
+      "groupName": "グループ {letter}"
     },
     "noteStyle": {
       "legend": "付箋の形",

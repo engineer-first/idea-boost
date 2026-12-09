@@ -5943,6 +5943,66 @@ describe("フリーボード", () => {
     ]);
   });
 
+  it("フリーボードで 2 枚選ぶとグループにでき、枠と名前が出る。グループの付箋を選ぶと解ける", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    const press = (index: number, shiftKey = false) => {
+      const surface = within(
+        screen.getAllByTestId("note-card")[index] as HTMLElement,
+      ).getByRole("button", { name: "付箋" });
+      const point = { pointerId: 1, clientX: 10, clientY: 10, shiftKey };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    };
+    press(0);
+    // 1 枚ではグループにしない。
+    expect(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).queryByRole(
+        "button",
+        { name: "グループにする" },
+      ),
+    ).toBeNull();
+    press(1, true);
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "グループにする" },
+      ),
+    );
+    const created = sent().filter((message) => message.type === "group:create");
+    expect(created).toEqual([
+      expect.objectContaining({
+        group: expect.objectContaining({
+          name: "グループ A",
+          noteIds: expect.arrayContaining([NOTE_ID, other]),
+        }),
+      }),
+    ]);
+    // 枠と名前がすぐ出る。
+    expect(screen.getByTestId("group-name-display")).toHaveTextContent(
+      "グループ A",
+    );
+
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "グループを解く" },
+      ),
+    );
+    expect(sent().filter((message) => message.type === "group:delete")).toEqual(
+      [{ type: "group:delete", groupId: created[0].group.id }],
+    );
+    expect(screen.queryByTestId("group-name-display")).toBeNull();
+  });
+
   describe("スマホ縦", () => {
     const original = window.matchMedia;
     beforeEach(() => {

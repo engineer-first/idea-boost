@@ -389,6 +389,7 @@ export type RoomBoardViewProps = {
   onNoteRestore?: (noteId: string) => void;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
+  onGroupDelete?: (groupId: string) => void;
   onNoteVote: (noteId: string, kind: DotVoteKind, x: number, y: number) => void;
   onNoteVoteRemove: (noteId: string, kind: DotVoteKind) => void;
   onNoteVoteStickerRemove: (stickerId: string) => void;
@@ -554,6 +555,7 @@ export function RoomBoardView({
   onNoteRestore = () => undefined,
   onGroupCreate,
   onGroupUpdateName,
+  onGroupDelete,
   onNoteVote,
   onNoteVoteRemove,
   onNoteVoteStickerRemove,
@@ -3343,6 +3345,7 @@ export function RoomBoardView({
                 onAdoptNote={handleAdoptNote}
                 onGroupCreate={onGroupCreate}
                 onGroupUpdateName={onGroupUpdateName}
+                onGroupDelete={onGroupDelete}
                 onAddPrivateNote={(content) => {
                   hmwHintNudge.markActivity();
                   return content === undefined

@@ -872,6 +872,22 @@ describe("ClientMessageSchema", () => {
     }
   });
 
+  it("group:delete はグループIDだけを受け入れる", () => {
+    const groupId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    expect(
+      ClientMessageSchema.parse({ type: "group:delete", groupId }),
+    ).toEqual({ type: "group:delete", groupId });
+    for (const bad of [
+      { groupId: "not-uuid" },
+      {},
+      { groupId, noteIds: [groupId] },
+    ]) {
+      expect(
+        ClientMessageSchema.safeParse({ type: "group:delete", ...bad }).success,
+      ).toBe(false);
+    }
+  });
+
   it("note:create は不正な操作IDと作者・ルームIDを拒否する", () => {
     for (const extra of [
       { operationId: "not-uuid" },

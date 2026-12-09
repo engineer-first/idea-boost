@@ -93,6 +93,10 @@ import {
   branchActionsFor,
   hiddenByCollapse,
 } from "../logic/free-board-branches";
+import {
+  freeBoardGroupActions,
+  nextFreeBoardGroupLetter,
+} from "../logic/free-board-groups";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { formatFreeBoardText } from "../logic/free-board-text";
 import {
@@ -325,6 +329,8 @@ export type RoomBoardCanvasProps = {
   onAdoptNote: (noteId: string) => void;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
+  // フリーボードでグループを解く。
+  onGroupDelete?: (groupId: string) => void;
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
@@ -463,6 +469,7 @@ export function RoomBoardCanvas({
   onAdoptNote,
   onGroupCreate,
   onGroupUpdateName,
+  onGroupDelete,
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
@@ -522,6 +529,7 @@ export function RoomBoardCanvas({
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
   const privateNotesMessages = useTranslations("app.boardPrivateNotes");
+  const selectionMessages = useTranslations("app.freeBoard.selection");
   const publishBlockedHint = canvasMessages("publishBlocked");
   const isAdditionalWritingStep =
     isAdditionalWriting && phase.kind === "step" && phase.step === 1;
@@ -762,6 +770,10 @@ export function RoomBoardCanvas({
     groups,
     phase,
     isAdditionalWritingStep,
+    noteStyle === "bubble"
+      ? (note) =>
+          bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
+      : undefined,
   );
   // 候補外を先に描き、付箋単位の wrapper で重なり順を管理する。
   // カードと採用領域を同じ単位に収め、見えている候補とクリック先を一致させる。
@@ -1787,6 +1799,42 @@ export function RoomBoardCanvas({
                           onDuplicateNotes(
                             selectedSharedNotes.map((note) => note.id),
                           )
+                        }
+                        group={
+                          phase.kind === "free" &&
+                          onGroupCreate &&
+                          onGroupDelete
+                            ? (() => {
+                                const ids = selectedSharedNotes.map(
+                                  (note) => note.id,
+                                );
+                                const { canGroup, containing } =
+                                  freeBoardGroupActions(ids, groups);
+                                const nameOf = (letter: string) =>
+                                  selectionMessages("groupName", { letter });
+                                return {
+                                  onGroup: canGroup
+                                    ? () =>
+                                        onGroupCreate(
+                                          nameOf(
+                                            nextFreeBoardGroupLetter(
+                                              groups,
+                                              nameOf,
+                                            ),
+                                          ),
+                                          ids,
+                                        )
+                                    : null,
+                                  onUngroup:
+                                    containing.length > 0
+                                      ? () => {
+                                          for (const group of containing)
+                                            onGroupDelete(group.id);
+                                        }
+                                      : null,
+                                };
+                              })()
+                            : undefined
                         }
                         branch={
                           branchAvailable

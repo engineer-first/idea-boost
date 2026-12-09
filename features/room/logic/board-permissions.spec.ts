@@ -87,7 +87,7 @@ it.each([
 );
 
 describe("フリーボード", () => {
-  it("付箋を書く・直す・動かす・消すだけができ、マイ付箋の欄・投票・グループ・決定は出さない", () => {
+  it("付箋を書く・直す・動かす・消すことと、まとめたグループの名前を直すことができ、マイ付箋の欄・投票・決定は出さない", () => {
     expect(getBoardPermissions({ kind: "free" })).toEqual({
       showPrivateToolbar: false,
       canCreateNote: true,
@@ -96,7 +96,7 @@ describe("フリーボード", () => {
       canMoveNote: true,
       canExcludeNote: false,
       canRestoreNote: false,
-      canGroupNote: false,
+      canGroupNote: true,
       canShowVote: false,
       canVote: false,
       canDecide: false,

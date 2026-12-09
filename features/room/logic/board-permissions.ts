@@ -58,6 +58,8 @@ function getBaseBoardPermissions(phase: RoomPhase): BaseBoardPermissions {
       canEditNote: true,
       canDeleteNote: true,
       canMoveNote: true,
+      // 選んでまとめたグループの名前を直せる。
+      canGroupNote: true,
     };
   }
 

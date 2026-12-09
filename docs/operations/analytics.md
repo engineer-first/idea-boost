@@ -226,12 +226,13 @@ ORDER BY clicks DESC
 | `outcome_map_branch_opened` | 「ほかに出た…」の枝を開いた                   | `level`：`issue`・`hmw`・`idea` |
 | `outcome_map_copied`        | 「Markdown でコピー」でコピーできた           | `format`：`markdown`            |
 
-フリーボードの枝の道具と投票モードが使われているかを見るイベント：
+フリーボードの枝の道具・投票モード・グループが使われているかを見るイベント：
 
 | イベント               | いつ                                                         | 値                                                                         |
 | ---------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | `branch_tool_used`     | 枝を伸ばした・つないだ・外した・並べ直した・たたんだ・広げた | `action`：`grow`・`connect`・`disconnect`・`arrange`・`collapse`・`expand` |
 | `free_board_vote_mode` | 投票の道具で投票モードに入った・抜けた                       | `action`：`enter`・`leave`                                                 |
+| `free_board_group`     | フリーボードで選んだ付箋をグループにした・グループを解いた   | `action`：`group`・`ungroup`                                               |
 
 戻ってきた印の `checkin=1` は、読んだらすぐアドレスから外す（画面閲覧のパスにはもともとクエリを送らない）。
 

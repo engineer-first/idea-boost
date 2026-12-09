@@ -770,6 +770,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     operationId: OptimisticOperationIdSchema,
     expectedPhaseRevision: z.int().nonnegative(),
   }),
+  // フリーボードでグループを解く。付箋は動かさず、枠と名前だけを消す。
+  z.strictObject({
+    type: z.literal("group:delete"),
+    groupId: z.guid(),
+  }),
   z.object({
     type: z.literal("group:update-name"),
     groupId: z.guid(),

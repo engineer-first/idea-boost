@@ -121,3 +121,37 @@ describe("1-3 から 1-4 へ進んだときのグループの色", () => {
     expect(hueOf(after)).toEqual(hueOf(before));
   });
 });
+
+describe("フリーボードのグループの枠", () => {
+  const now = "2026-12-09T00:00:00.000Z";
+  const notes = [
+    buildNote({ id: "11111111-1111-4111-8111-111111111111", x: 0, y: 0 }),
+    buildNote({ id: "22222222-2222-4222-8222-222222222222", x: 900, y: 600 }),
+    buildNote({ id: "33333333-3333-4333-8333-333333333333", x: 300, y: 0 }),
+  ];
+  const group = {
+    id: "44444444-4444-4444-8444-444444444444",
+    name: "グループ A",
+    noteIds: [notes[0]?.id ?? "", notes[1]?.id ?? ""],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  it("まとめた付箋が離れていても 1 つの枠で囲み、まとめていない付箋は近くても枠にしない", () => {
+    const frames = getBoardRenderGroups(notes, [group], { kind: "free" });
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ id: group.id, name: "グループ A" });
+  });
+
+  it("盤面に描いている大きさ（ふきだし）で囲む", () => {
+    const [frame] = getBoardRenderGroups(
+      notes,
+      [group],
+      { kind: "free" },
+      false,
+      () => ({ width: 80, height: 40 }),
+    );
+    expect(frame).toMatchObject({ x: -16, y: -16, width: 900 + 80 + 32 });
+    expect(frame?.height).toBe(600 + 40 + 32);
+  });
+});

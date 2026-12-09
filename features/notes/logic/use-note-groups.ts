@@ -12,6 +12,7 @@ export type UseNoteGroupsResult = {
   applyMessage: (message: ServerMessage) => void;
   createGroup: (name: string, noteIds: string[]) => void;
   renameGroup: (groupId: string, name: string) => void;
+  deleteGroup: (groupId: string) => void;
 };
 
 export function useNoteGroups({
@@ -54,7 +55,18 @@ export function useNoteGroups({
         name,
         noteIds,
       };
-      setGroups((current) => [...current, newGroup]);
+      // 付箋は 1 つのグループにだけ入る。前のグループから抜き、2 枚未満なら解く
+      // （確定はサーバーの group:updated / group:deleted で届く）。
+      setGroups((current) => [
+        ...current.flatMap((group) => {
+          const remaining = group.noteIds.filter((id) => !noteIds.includes(id));
+          if (remaining.length === group.noteIds.length) return [group];
+          return remaining.length >= 2
+            ? [{ ...group, noteIds: remaining }]
+            : [];
+        }),
+        newGroup,
+      ]);
       send({
         type: "group:create",
         group: {
@@ -77,5 +89,13 @@ export function useNoteGroups({
     [send],
   );
 
-  return { groups, applyMessage, createGroup, renameGroup };
+  const deleteGroup = useCallback(
+    (groupId: string) => {
+      setGroups((current) => current.filter((g) => g.id !== groupId));
+      send({ type: "group:delete", groupId });
+    },
+    [send],
+  );
+
+  return { groups, applyMessage, createGroup, renameGroup, deleteGroup };
 }

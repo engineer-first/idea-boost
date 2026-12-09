@@ -20,7 +20,13 @@ export function getBoardRenderGroups(
   groups: PersistentGroup[],
   phase: RoomPhase,
   preserveSharedGroups = false,
+  // 盤面に描いている付箋の大きさ（ふきだし型は本文で変わる）。フリーボードの枠に使う。
+  noteSize: NoteSize = stickyNoteSize,
 ): RenderGroup[] {
+  // フリーボードは、選んでまとめたグループだけを枠にする（近さで自動にまとめない）。
+  // 付箋が離れていても、1 つのグループは 1 つの枠で囲む。
+  if (phase.kind === "free")
+    return freeBoardRenderGroups(notes, groups, noteSize);
   if (
     !isAtOrAfterGroupingStep(phase) &&
     !(preserveSharedGroups && isPhaseStep(phase, 1, 1))
@@ -62,14 +68,49 @@ export function getBoardRenderGroups(
   });
 }
 
-function frameAround(members: ProtocolNote[]) {
+type NoteSize = (note: ProtocolNote) => { width: number; height: number };
+
+function stickyNoteSize(note: ProtocolNote) {
+  return {
+    width: NOTE_WIDTH,
+    height: getNoteHeight(note.content, note.fontSize),
+  };
+}
+
+function freeBoardRenderGroups(
+  notes: ProtocolNote[],
+  groups: PersistentGroup[],
+  noteSize: NoteSize,
+): RenderGroup[] {
+  const sortedGroups = [...groups].sort((a, b) => a.id.localeCompare(b.id));
+  return sortedGroups.flatMap((group, index) => {
+    const members = notes.filter(
+      (note) => !note.excluded && group.noteIds.includes(note.id),
+    );
+    if (members.length < 2) return [];
+    return [
+      {
+        ...frameAround(members, noteSize),
+        id: group.id,
+        persistentGroupId: group.id,
+        name: group.name,
+        hue: Math.floor((index * 360) / sortedGroups.length),
+      },
+    ];
+  });
+}
+
+function frameAround(
+  members: ProtocolNote[],
+  noteSize: NoteSize = stickyNoteSize,
+) {
   const left = Math.min(...members.map((note) => note.x));
   const top = Math.min(...members.map((note) => note.y));
-  const right = Math.max(...members.map((note) => note.x + NOTE_WIDTH));
+  const right = Math.max(
+    ...members.map((note) => note.x + noteSize(note).width),
+  );
   const bottom = Math.max(
-    ...members.map(
-      (note) => note.y + getNoteHeight(note.content, note.fontSize),
-    ),
+    ...members.map((note) => note.y + noteSize(note).height),
   );
   return {
     x: left - GROUP_PADDING,
