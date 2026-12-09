@@ -193,11 +193,10 @@ Node.js のバージョンは `mise.toml` で LTS に固定しています。CI 
 確認できます。CIの失敗調査は `$ci-triage` を使えます。
 既存スキルの用途とhookの有効化は[チーム向けの使い方](docs/development/agent-maintenance.md#チームで使い始める)を参照してください。
 
-### MCP サーバー (Claude Code などのエージェント向け)
+### Cloudflare の文書とコマンド (AIエージェント向け)
 
-`.mcp.json` でプロジェクト共通の MCP サーバーを定義しています。
-
-- **cloudflare-docs** — Cloudflare（Workers / D1 / Durable Objects など）の最新ドキュメント参照に使用します
+Cloudflare の文書参照には MCP ではなく [cf](https://developers.cloudflare.com/cf/) CLI（`npm install -g cf`）を使います。
+`cf docs search` と `cf cli search` はログインなしで動きます。ビルド・デプロイ・ローカル開発は Wrangler のままです。
 
 ### ブラウザ操作 (AIエージェント向け)
 
