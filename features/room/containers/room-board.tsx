@@ -513,6 +513,12 @@ export function RoomBoard({
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
   // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
   const arrival = useContext(RoomArrivalContext);
+  const arrivalRef = useRef(arrival);
+  arrivalRef.current = arrival;
+  // 失敗が出たら前のルームの案内は片付ける（失敗を閉じた後に古い案内を出し直さない）。
+  useEffect(() => {
+    if (boardFailure) arrivalRef.current?.onDismiss();
+  }, [boardFailure]);
   const failureNotice = useMemo(
     () =>
       boardFailure
@@ -570,6 +576,8 @@ export function RoomBoard({
     // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
     if (message.type === "snapshot" || message.type === "phase:updated")
       setBoardFailure(null);
+    // 前のルームから抜けた案内は、入った工程の間だけ出す。
+    if (message.type === "phase:updated") arrivalRef.current?.onDismiss();
     if (message.type === "reaction:received") {
       sharingReactionMessageRef.current?.applyMessage(message, Date.now());
       return;

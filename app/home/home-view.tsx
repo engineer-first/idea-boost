@@ -21,6 +21,7 @@ import {
   ReturnRoomSection,
 } from "@/features/room-lifecycle";
 import { HomeErrorAlert } from "./home-error-alert";
+import { HomeNotice } from "./home-notice";
 import styles from "./home-view.module.css";
 
 export type HomeViewProps = {
@@ -48,9 +49,7 @@ export function HomeView({
         <h1 className="sr-only">{t("title")}</h1>
         {error ? <HomeErrorAlert message={error} /> : null}
         {notice === "removed" ? (
-          <p role="status" className="text-base text-muted-foreground">
-            {notifications("removedFromRoom")}
-          </p>
+          <HomeNotice message={notifications("removedFromRoom")} />
         ) : null}
         {accountLinkStatus === "linked" ? (
           // アカウントの参加の記録から出す。端末の「直前のルーム」はこの一覧の先頭と重なるので出さない。
