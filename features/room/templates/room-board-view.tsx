@@ -66,6 +66,7 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { skipsIntoCandidateStep } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -714,6 +715,10 @@ export function RoomBoardView({
   const sharedAdoptionFocusRef = useRef<string | null>(null);
   const adoptionFocusCallbackRef = useRef(notifyAdoptionFocusChange);
   const suppressAdoptionFocusClearRef = useRef(false);
+  // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
+  const [freeVoteMode, setFreeVoteMode] = useState(false);
+  const isFreeVoting = phase.kind === "free" && freeVoteMode;
+  const isVoting = isVotingStep(phase) || isFreeVoting;
   const [selectedVoteKind, setSelectedVoteKind] = useState<DotVoteKind | null>(
     null,
   );
@@ -757,9 +762,11 @@ export function RoomBoardView({
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
-  const isPhoneVoting = isPhoneBoard && isVotingStep(phase);
+  const isPhoneVoting = isPhoneBoard && isVoting;
   const permissions = {
     ...phasePermissions,
+    canShowVote: phasePermissions.canShowVote || isFreeVoting,
+    canVote: phasePermissions.canVote || isFreeVoting,
     canMoveNote:
       phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
   };
@@ -839,10 +846,7 @@ export function RoomBoardView({
   // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
   // 操作が 1 つも無いステップ（投票・決定・結果）では、選んでもシートを出さない。
   const selectedSharedNote =
-    isPhoneBoard &&
-    !isAdoptMode &&
-    !isVotingStep(phase) &&
-    selectedNoteId !== null
+    isPhoneBoard && !isAdoptMode && !isVoting && selectedNoteId !== null
       ? (confirmedNotes.find(
           (note) =>
             note.id === selectedNoteId &&
@@ -873,7 +877,7 @@ export function RoomBoardView({
   const usesPhoneMapPlacement =
     isPhoneBoard &&
     isIdeaMapViewportStep(phase) &&
-    !isVotingStep(phase) &&
+    !isVoting &&
     !isResultStep(phase) &&
     !isAdoptMode &&
     !boardInteractionBlocked &&
@@ -1133,6 +1137,17 @@ export function RoomBoardView({
       return;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
+    // ペンに持ち替えたら投票モードから抜ける（シールとペンを同時に持たない）。
+    if (tool === "pen") setFreeVoteMode(false);
+  }
+
+  function toggleFreeVote(): void {
+    const entering = !freeVoteMode;
+    if (entering && chosenTool === "pen") changeTool("select");
+    setFreeVoteMode(entering);
+    void captureAnalyticsEvent("free_board_vote_mode", {
+      action: entering ? "enter" : "leave",
+    });
   }
 
   useEffect(() => {
@@ -1267,13 +1282,13 @@ export function RoomBoardView({
   });
 
   useEffect(() => {
-    if (isVotingStep(phase)) return;
+    if (isVoting) return;
     voteStickerDragRef.current = null;
     setVoteStickerDrag(null);
     setIsVoteStickerReturnDropTarget(false);
     setSelectedVoteKind(null);
     setVoteStampPointer(null);
-  }, [phase]);
+  }, [isVoting]);
 
   // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
   const isDisconnected = isMounted ? connectionStatus !== "open" : true;
@@ -1593,7 +1608,7 @@ export function RoomBoardView({
     }
     if (
       isDisconnected ||
-      !isVotingStep(phase) ||
+      !isVoting ||
       voteRemaining[kind] <= 0 ||
       voteStickerDragRef.current ||
       interactions.isNoteDragging ||
@@ -1634,7 +1649,7 @@ export function RoomBoardView({
     }
     if (
       isDisconnected ||
-      !isVotingStep(phase) ||
+      !isVoting ||
       interactionTool === "hand" ||
       voteStickerDragRef.current ||
       interactions.isNoteDragging ||
@@ -1740,7 +1755,7 @@ export function RoomBoardView({
         current.stickerId !== null &&
           didDrag &&
           !isDisconnected &&
-          isVotingStep(phase) &&
+          isVoting &&
           votePaletteElementAt(event.clientX, event.clientY) !== null,
       );
       if (!current.didDrag && didDrag && current.stickerId === null) {
@@ -1776,7 +1791,7 @@ export function RoomBoardView({
         current.didDrag &&
         !isDisconnected &&
         !boardInteractionBlocked &&
-        isVotingStep(phase)
+        isVoting
       ) {
         event.preventDefault();
         const stickerId = current.stickerId;
@@ -1835,7 +1850,7 @@ export function RoomBoardView({
     if (
       isDisconnected ||
       boardInteractionBlocked ||
-      !isVotingStep(phase) ||
+      !isVoting ||
       voteRemaining[kind] <= 0 ||
       voteStickerDragRef.current ||
       interactions.isNoteDragging ||
@@ -1963,7 +1978,7 @@ export function RoomBoardView({
       selectedVoteKind === null ||
       isDisconnected ||
       boardInteractionBlocked ||
-      !isVotingStep(phase) ||
+      !isVoting ||
       voteRemaining[selectedVoteKind] <= 0
     ) {
       return;
@@ -3171,6 +3186,10 @@ export function RoomBoardView({
                 onPlaceNotes={onPlaceNotes}
                 onFreeBoardHoldChange={onFreeBoardHoldChange}
                 boardFeatures={boardFeatures}
+                freeVoting={isFreeVoting}
+                onFreeVoteToggle={
+                  phase.kind === "free" ? toggleFreeVote : undefined
+                }
                 noteStyle={noteStyle}
                 noteCreationSupported={noteCreationSupported}
                 noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
@@ -3426,7 +3445,7 @@ export function RoomBoardView({
                   </div>
                 </div>
               ) : null}
-              {isVotingStep(phase) ? (
+              {isVoting ? (
                 <div
                   // スマホ縦は道具の列（移動の履歴など）を出さないので、その分の予約を空けずに下へ寄せる。
                   className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-operation-bottom)]"

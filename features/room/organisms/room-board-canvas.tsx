@@ -343,6 +343,10 @@ export type RoomBoardCanvasProps = {
   onBranchToolUsed?: (action: BranchToolAction) => void;
   // フリーボードで使う機能と、その場で切り替える操作（道具の「…」）。
   boardFeatures?: BoardFeatureControls;
+  // フリーボードの投票モード（人ごと）。入っている間はシールを貼れ、書く欄の代わりにパレットを出す。
+  freeVoting?: boolean;
+  // 渡すと道具の列に「投票」を出す（フリーボードだけ）。
+  onFreeVoteToggle?: () => void;
   // 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。
   noteStyle?: NoteStyle;
   // フリーボードで選んだ付箋の複製と並べ直し。並べ直しは付箋ごとの新しい位置を渡す。
@@ -472,6 +476,8 @@ export function RoomBoardCanvas({
   onDisconnectBranch,
   onBranchToolUsed,
   boardFeatures,
+  freeVoting = false,
+  onFreeVoteToggle,
   noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
@@ -570,6 +576,7 @@ export function RoomBoardCanvas({
     phase.kind === "free" &&
     onPlaceNotes !== undefined &&
     !penActive &&
+    !freeVoting &&
     isBoardFeatureOn(boardFeatures?.features, "hold");
   const hold = useFreeBoardHold({
     createdNoteId: noteCreationReceipt?.noteId ?? null,
@@ -793,11 +800,21 @@ export function RoomBoardCanvas({
   const votingSkipped =
     phase.kind === "step" &&
     isSkippedStep(skippedSteps, phase.phase, VOTING_STEP_BY_PHASE[phase.phase]);
-  const voteDisplayMode = isVotingStep(phase)
-    ? "voting"
-    : isResultStep(phase) && !votingSkipped
+  const voteDisplayMode =
+    isVotingStep(phase) || freeVoting
+      ? "voting"
+      : isResultStep(phase) && !votingSkipped
+        ? "result"
+        : "hidden";
+  // フリーボードの投票モードの外では、票の入った付箋にだけ票の数を出す。
+  function noteVoteDisplayMode(note: Note): typeof voteDisplayMode {
+    if (phase.kind !== "free" || freeVoting) return voteDisplayMode;
+    return (note.dotVotes.subjective.count ?? 0) +
+      (note.dotVotes.objective.count ?? 0) >
+      0
       ? "result"
       : "hidden";
+  }
   const adoptionTargetKey =
     phase.kind === "step"
       ? phase.phase === 1
@@ -1285,7 +1302,7 @@ export function RoomBoardCanvas({
         onRestore={handler("onRestore", onNoteRestore)}
         vote={{
           phase: dotVotePhaseOf(phase),
-          displayMode: voteDisplayMode,
+          displayMode: noteVoteDisplayMode(note),
           selectedKind: selectedVoteKind,
           voteRemaining,
           canVote:
@@ -1341,6 +1358,9 @@ export function RoomBoardCanvas({
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
+          showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
+          voteToolActive={freeVoting}
+          onVoteToolToggle={onFreeVoteToggle}
           moreTools={freeBoardFeatures ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
@@ -2152,7 +2172,7 @@ export function RoomBoardCanvas({
                   onDeleteStroke?.(latestOwnStroke.id);
                 }}
               />
-            ) : (
+            ) : freeVoting ? null : (
               <>
                 {heldNote ? (
                   <FreeBoardHeldNote

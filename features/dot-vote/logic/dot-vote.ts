@@ -25,7 +25,9 @@ const DOT_VOTE_LABELS_BY_PHASE = {
 } as const satisfies Record<DotVotePhase, Record<DotVoteKind, string>>;
 
 // ロビーでは投票しないので、名前を引くときは課題フェーズとして扱う。
+// フリーボードの付箋はアイデアのフェーズ（3）に属する。
 export function dotVotePhaseOf(phase: RoomPhase): DotVotePhase {
+  if (phase.kind === "free") return 3;
   return phase.kind === "step" ? phase.phase : 1;
 }
 

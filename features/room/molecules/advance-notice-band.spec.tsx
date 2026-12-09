@@ -176,11 +176,11 @@ describe("AdvanceNoticeBand", () => {
 });
 
 describe("フリーボードからの予告", () => {
-  it("次は投票で、そこでやることと、全員が押せる「まって！」を出す", () => {
+  it("次は決定で（投票は板の上でいつでもできる）、そこでやることと、全員が押せる「まって！」を出す", () => {
     const props = setup({ phase: { kind: "free" } });
     const band = screen.getByTestId("advance-notice-band");
-    expect(band).toHaveTextContent("3-4 投票");
-    expect(band).toHaveTextContent("推したいアイデアにシールを貼る");
+    expect(band).toHaveTextContent("3-5 決定");
+    expect(band).toHaveTextContent("結果を見て、アイデアを1つ決める");
     expect(band).toHaveTextContent("いまは、話せる付箋が出ていれば大丈夫");
     fireEvent.click(screen.getByRole("button", { name: "まって！" }));
     expect(props.stop?.onStop).toHaveBeenCalledOnce();

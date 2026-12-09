@@ -5138,13 +5138,13 @@ describe("整理のステップの AI でグループ分け", () => {
 });
 
 describe("フリーボード", () => {
-  it("付箋があれば「次にすること」から投票へ進む予告を出せ、届いた予告は全員が「まって！」で止められる", () => {
+  it("付箋があれば「次にすること」から決定へ進む予告を出せ、届いた予告は全員が「まって！」で止められる", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
     fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
-    fireEvent.click(screen.getByRole("button", { name: "投票して決める" }));
+    fireEvent.click(screen.getByRole("button", { name: "決める" }));
     expectSent(socket, {
       type: "phase:next",
       expectedPhase: { kind: "free" },
@@ -5165,7 +5165,7 @@ describe("フリーボード", () => {
       }),
     );
     const band = screen.getByRole("status", { name: "次のステップへ進む予告" });
-    expect(band).toHaveTextContent("3-4 投票");
+    expect(band).toHaveTextContent("3-5 決定");
     fireEvent.click(within(band).getByRole("button", { name: "まって！" }));
     expectSent(socket, {
       type: "phase:hold",
@@ -5225,15 +5225,73 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
-  it("付箋が無いうちは、投票へ進めない", () => {
+  it("付箋が無いうちは、決定へ進めない", () => {
     connectWithSnapshot([], {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
     fireEvent.click(screen.getByRole("button", { name: "次にすること" }));
+    expect(screen.getByRole("button", { name: "決める" })).toBeDisabled();
+  });
+
+  it("「投票」でいつでも投票モードに入り、シールを貼れる。もう一度押すと抜け、書く欄に戻る", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+    const voteTool = within(
+      screen.getByTestId("canvas-zoom-controls"),
+    ).getByRole("button", { name: "投票" });
+    expect(voteTool).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(voteTool);
+    expect(voteTool).toHaveAttribute("aria-pressed", "true");
+    const palette = within(screen.getByTestId("vote-palette-hud")).getByRole(
+      "region",
+      { name: "投票パレット" },
+    );
+    // 書く欄は隠れ、アイデアの名前（需要ありそう）のシールが出る。
+    expect(screen.queryByTestId("free-board-composer")).toBeNull();
+    fireEvent.click(
+      within(palette).getByRole("button", {
+        name: "「需要ありそう」シール 残り3票",
+      }),
+    );
+    const card = screen.getByTestId("note-card");
+    card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: () => card,
+    });
+    fireEvent.click(card, { clientX: 150, clientY: 175 });
     expect(
-      screen.getByRole("button", { name: "投票して決める" }),
-    ).toBeDisabled();
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:vote-sticker:add"),
+    ).toEqual([
+      expect.objectContaining({ noteId: NOTE_ID, kind: "objective" }),
+    ]);
+
+    fireEvent.click(voteTool);
+    expect(voteTool).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+    expect(screen.getByTestId("free-board-composer")).toBeInTheDocument();
+  });
+
+  it("投票モードの外では、票の入った付箋に票の数を出す", () => {
+    connectWithSnapshot(
+      [
+        protocolNote({
+          dotVotes: {
+            subjective: { count: 1, votedByMe: false, ownCount: 0 },
+            objective: { count: 2, votedByMe: false, ownCount: 0 },
+          },
+        }),
+      ],
+      { phase: { kind: "free" }, timer: { status: "idle" } },
+    );
+    expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
   });
 
   it("盤面の下の欄に書いて Enter で、本文つきの付箋の作成を送り、つながっていない間は送れない", () => {
