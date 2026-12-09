@@ -330,6 +330,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
 // 選んだ付箋をグループにする・名前を変える・解くことも許す（近さで自動にまとめはしない）。
 // 決定・除外は流れに沿って進めるときの操作なので受けない。
 const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
+  // AI でグループ分けの「これにする」。押した人が案を見た後に送る。
+  "group:auto:apply",
   "note:create",
   "note:update-content",
   "note:update-font-size",

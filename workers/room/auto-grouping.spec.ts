@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AutoGroupingStyle } from "../../contracts/auto-grouping";
 import { calculateClusters } from "../../contracts/grouping";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { runInRoomDO } from "../test-helpers";
@@ -166,19 +167,26 @@ async function setup(
   });
 }
 
-function apply(h: Harness, operationId = OP) {
+function apply(h: Harness, operationId = OP, style?: AutoGroupingStyle) {
   h.service.apply(h.ctx, {
     type: "group:auto:apply",
     operationId,
     expectedPhaseRevision: getPhaseRevision(h.ctx.sql),
+    ...(style ? { style } : {}),
   });
 }
 
-function preview(h: Harness, operationId = PREVIEW, ctx = h.ctx) {
+function preview(
+  h: Harness,
+  operationId = PREVIEW,
+  ctx = h.ctx,
+  style?: AutoGroupingStyle,
+) {
   h.service.preview(ctx, {
     type: "group:auto:preview",
     operationId,
     expectedPhaseRevision: getPhaseRevision(h.ctx.sql),
+    ...(style ? { style } : {}),
   });
 }
 
@@ -887,12 +895,15 @@ describe("AI でグループ分けを受け付けるステップ", () => {
     operationId: OP,
     expectedPhaseRevision: 0,
   };
-  it("1-3 だけで受け付け、ほかのステップでは断る", () => {
+  it("1-3 とフリーボードだけで受け付け、ほかのステップでは断る", () => {
     expect(
       getBoardMutationForbiddenMessage(
         { kind: "step", phase: 1, step: 3 },
         message,
       ),
+    ).toBeNull();
+    expect(
+      getBoardMutationForbiddenMessage({ kind: "free" }, message),
     ).toBeNull();
     for (const phase of [
       { kind: "step", phase: 1, step: 4 },
@@ -900,4 +911,152 @@ describe("AI でグループ分けを受け付けるステップ", () => {
     ] as const)
       expect(getBoardMutationForbiddenMessage(phase, message)).not.toBeNull();
   });
+});
+
+// フリーボードに移す。付箋はフリーボードの付箋（3）にし、タイマーは止めておく。
+function toFreeBoard(h: Harness) {
+  savePhase(h.ctx.sql, { kind: "free" });
+  h.ctx.sql.exec("UPDATE notes SET phase=3");
+  saveTimerState(h.ctx.sql, { status: "idle" });
+}
+
+const positions = (sql: SqlStorage) =>
+  listSharedNotes(sql, 3).map(({ id, x, y }) => ({ id, x, y }));
+
+describe("フリーボードの AI でグループ分け", () => {
+  it("入っただけでは AI を呼ばず、押すとグループに入っていない付箋だけを送って案を返す", () =>
+    setup(
+      "auto-group-free-preview",
+      async (h) => {
+        toFreeBoard(h);
+        // 5・6 は手で作ったグループ。案にも AI にも入れない。
+        saveGroups(h.ctx.storage, [
+          { id: OP2, name: "手のグループ", noteIds: [note(5), note(6)] },
+        ]);
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(h.generate).not.toHaveBeenCalled();
+        const before = positions(h.ctx.sql);
+        preview(h);
+        await h.settle();
+        expect(h.generate).toHaveBeenCalledTimes(1);
+        expect(
+          h.generate.mock.calls[0][0].notes.map((n) => n.text).sort(),
+        ).toEqual([...CONTENTS].sort());
+        const proposal = proposals(h.responses).at(-1);
+        expect(proposal?.reason).toBeUndefined();
+        expect(
+          proposal?.groups.map((g) => [g.name, [...g.noteIds].sort()]).sort(),
+        ).toEqual([
+          ["お金", [note(2), note(4)]],
+          ["通学の移動", [note(1), note(3)]],
+        ]);
+        expect(positions(h.ctx.sql)).toEqual(before);
+      },
+      {
+        contents: [...CONTENTS, "自転車が壊れる", "財布を忘れる"],
+      },
+    ));
+
+  it("「これにする」で案のグループを作って並べ、手で作ったグループは崩さない。元に戻すで押す前に戻る", () =>
+    setup(
+      "auto-group-free-apply",
+      async (h) => {
+        toFreeBoard(h);
+        saveGroups(h.ctx.storage, [
+          { id: OP2, name: "手のグループ", noteIds: [note(5), note(6)] },
+        ]);
+        const before = positions(h.ctx.sql);
+        const manual = (sql: SqlStorage) =>
+          positions(sql).filter((n) => [note(5), note(6)].includes(n.id));
+        preview(h);
+        await h.settle();
+        apply(h);
+        const result = h.responses.at(-1);
+        if (result?.type !== "note:move:result" || !result.receipt)
+          throw new Error("receipt がありません");
+        const groups = listGroups(h.ctx.sql);
+        expect(groups.find((g) => g.id === OP2)).toMatchObject({
+          name: "手のグループ",
+          noteIds: [note(5), note(6)],
+        });
+        expect(
+          groups
+            .filter((g) => g.id !== OP2)
+            .map((g) => [g.name, [...g.noteIds].sort()])
+            .sort(),
+        ).toEqual([
+          ["お金", [note(2), note(4)]],
+          ["通学の移動", [note(1), note(3)]],
+        ]);
+        expect(manual(h.ctx.sql)).toEqual(
+          before.filter((n) => [note(5), note(6)].includes(n.id)),
+        );
+        // 案のグループの付箋は、手で作ったグループの付箋と重ならない所に並ぶ。
+        const moved = positions(h.ctx.sql).filter(
+          (n) => ![note(5), note(6)].includes(n.id),
+        );
+        for (const a of moved)
+          for (const b of manual(h.ctx.sql))
+            expect(
+              Math.abs(a.x - b.x) >= 200 || Math.abs(a.y - b.y) >= 120,
+            ).toBe(true);
+        moveHandlers["note:move:inverse"](h.ctx, {
+          type: "note:move:inverse",
+          operationId: UNDO,
+          sourceOperationId: OP,
+          expectedTargets: result.receipt.affected,
+          expectedGroupRevision: result.receipt.groupRevisionAfter,
+        });
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: UNDO,
+          status: "accepted",
+        });
+        expect(positions(h.ctx.sql)).toEqual(before);
+        expect(listGroups(h.ctx.sql).map((g) => g.id)).toEqual([OP2]);
+      },
+      {
+        contents: [...CONTENTS, "自転車が壊れる", "財布を忘れる"],
+      },
+    ));
+
+  it("分け方ごとに案を保存し、同じ付箋の集合・同じ分け方では AI を呼び直さない", () =>
+    setup("auto-group-free-styles", async (h) => {
+      toFreeBoard(h);
+      preview(h);
+      await h.settle();
+      preview(h, OP2, h.ctx, "broad");
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(2);
+      expect(h.generate.mock.calls[1][0].style).toBe("broad");
+      expect(proposals(h.responses).at(-1)?.style).toBe("broad");
+      // 似た内容に戻しても、大まかにを開き直しても、AI は呼ばない。
+      preview(h, UNDO, h.ctx, "similar");
+      preview(h, PREVIEW, h.ctx, "broad");
+      await h.settle();
+      expect(h.generate).toHaveBeenCalledTimes(2);
+      apply(h, OP, "broad");
+      expect(h.responses.at(-1)).toMatchObject({ status: "accepted" });
+      expect(h.generate).toHaveBeenCalledTimes(2);
+    }));
+
+  it("フリーボードの付箋だけを対象にし、ほかのフェーズの付箋や自分だけの付箋は送らない", () =>
+    setup("auto-group-free-targets", async (h) => {
+      toFreeBoard(h);
+      h.ctx.sql.exec("UPDATE notes SET phase=1 WHERE id=?1", note(4));
+      addNote(h.ctx.sql, 7, "定期が高い");
+      h.ctx.sql.exec(
+        "UPDATE notes SET phase=3, visibility='private' WHERE id=?1",
+        note(7),
+      );
+      addNote(h.ctx.sql, 8, "朝の電車が遅れる");
+      h.ctx.sql.exec("UPDATE notes SET phase=3 WHERE id=?1", note(8));
+      preview(h);
+      await h.settle();
+      expect(
+        h.generate.mock.calls[0][0].notes.map((n) => n.text).sort(),
+      ).toEqual(
+        ["バスが来ない", "昼食が高い", "朝の電車が遅れる", "電車が混む"].sort(),
+      );
+    }));
 });
