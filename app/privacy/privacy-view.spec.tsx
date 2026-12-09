@@ -23,13 +23,15 @@ it("運営が成果を読まない環境（OPERATOR_OUTCOME_ACCESS=disabled）�
   ).toBeInTheDocument();
 });
 
-it("AI を使う環境では、整理のステップで押したときだけ付箋の本文を AI で処理することも示す", () => {
+it("AI を使う環境では、整理のステップに入ったときに付箋の本文を AI で先に処理することも示す", () => {
   render(<PrivacyView />);
   expect(
     screen.getByRole("heading", { name: "AIを使う場面" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(/「AI\s*でグループ分け」を押したときだけ処理します/),
+    screen.getByText(
+      /ステップに入ったとき（つなぎ直したときを含む）に先に処理します/,
+    ),
   ).toBeInTheDocument();
 });
 
