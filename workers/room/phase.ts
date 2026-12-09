@@ -14,8 +14,10 @@ import {
   type PHASE_STEP_COUNTS,
   type RoomPhase,
   RoomPhaseSchema,
+  stepKindOf,
   VOTING_STEP_BY_PHASE,
 } from "../../contracts/phase";
+import type { StepKind } from "../../contracts/room-flow";
 import {
   ADVANCE_NOTICE_MS,
   ADVANCE_NOTICE_TIMEOUT_MS,
@@ -363,20 +365,21 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "decision:clear",
 ];
 
+// フェーズ×ステップの種類ごとに許す操作（ADR 0045）。同じフェーズの同じ種類は、並びのどこに
+// 置いても同じ操作を許す。既定の並びにない組み合わせ（課題の2軸など）は何も許さない。
 const allowedBoardMutationsByPhase: {
-  [Phase in keyof typeof PHASE_STEP_COUNTS]: Record<
-    number,
-    readonly ClientMessage["type"][]
+  [Phase in keyof typeof PHASE_STEP_COUNTS]: Partial<
+    Record<StepKind, readonly ClientMessage["type"][]>
   >;
 } = {
   1: {
-    1: [
+    write: [
       "note:create",
       "note:update-content",
       "note:update-font-size",
       "note:delete",
     ],
-    2: [
+    share: [
       "note:publish",
       "note:unpublish",
       "note:update-content",
@@ -387,7 +390,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:move",
       "note:drag:end",
     ],
-    3: [
+    group: [
       "note:move",
       "note:bring-to-front",
       "note:drag:start",
@@ -398,7 +401,7 @@ const allowedBoardMutationsByPhase: {
       "group:auto:apply",
       "demo:notes:add",
     ],
-    4: [
+    vote: [
       "note:vote",
       "note:vote-reset",
       "note:vote-remove",
@@ -406,7 +409,7 @@ const allowedBoardMutationsByPhase: {
       "note:vote-sticker:move",
       "note:vote-sticker:remove",
     ],
-    5: [
+    decide: [
       "note:exclude",
       "note:restore",
       "note:bulk-exclude",
@@ -422,7 +425,7 @@ const allowedBoardMutationsByPhase: {
   },
   2: {
     // Step 2-1（問いの個人執筆）は自分専用付箋の作成・編集・削除だけ。
-    1: [
+    write: [
       "note:create",
       "note:update-content",
       "note:update-font-size",
@@ -430,7 +433,7 @@ const allowedBoardMutationsByPhase: {
     ],
     // Step 2-2（共有）は個人執筆済み付箋の publish と、共有後の共同編集。
     // 作成・削除・グループ操作は、フェーズ2の以降のステップでも許可しない。
-    2: [
+    share: [
       "note:publish",
       "note:unpublish",
       "note:update-content",
@@ -441,7 +444,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:move",
       "note:drag:end",
     ],
-    3: [
+    vote: [
       "note:vote",
       "note:vote-reset",
       "note:vote-remove",
@@ -454,7 +457,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:move",
       "note:drag:end",
     ],
-    4: [
+    decide: [
       "note:exclude",
       "note:restore",
       "note:bulk-exclude",
@@ -469,13 +472,13 @@ const allowedBoardMutationsByPhase: {
     ],
   },
   3: {
-    1: [
+    write: [
       "note:create",
       "note:update-content",
       "note:update-font-size",
       "note:delete",
     ],
-    2: [
+    share: [
       "note:publish",
       "note:unpublish",
       "note:update-content",
@@ -487,7 +490,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:end",
       "idea-map:resize",
     ],
-    3: [
+    map: [
       "note:move",
       "note:bring-to-front",
       "note:drag:start",
@@ -495,7 +498,7 @@ const allowedBoardMutationsByPhase: {
       "note:drag:end",
       "idea-map:resize",
     ],
-    4: [
+    vote: [
       "note:vote",
       "note:vote-reset",
       "note:vote-remove",
@@ -503,7 +506,7 @@ const allowedBoardMutationsByPhase: {
       "note:vote-sticker:move",
       "note:vote-sticker:remove",
     ],
-    5: [
+    decide: [
       "note:exclude",
       "note:restore",
       "note:bulk-exclude",
@@ -535,12 +538,23 @@ function isIdeaValueFeasibilityMapPositionMessage(
   );
 }
 
+// アイデアの共有・2軸・決定では、付箋の位置を2軸の座標として扱う。
 function isIdeaValueFeasibilityMappingStep(phase: RoomPhase): boolean {
+  const kind = stepKindOf(phase);
   return (
     phase.kind === "step" &&
     phase.phase === 3 &&
-    (phase.step === 2 || phase.step === 3 || phase.step === 5)
+    (kind === "share" || kind === "map" || kind === "decide")
   );
+}
+
+// 今のステップで許す操作。開始待ち・フリーボードは表を使わないので空。
+export function listAllowedBoardMutations(
+  phase: RoomPhase,
+): readonly ClientMessage["type"][] {
+  const kind = stepKindOf(phase);
+  if (phase.kind !== "step" || !kind) return [];
+  return allowedBoardMutationsByPhase[phase.phase]?.[kind] ?? [];
 }
 
 // 変更系メッセージをハンドラより前に判定する。null は許可、文字列は拒否理由。
@@ -576,7 +590,7 @@ export function getBoardMutationForbiddenMessage(
       return `${getRoomPhaseLabel(phase)}では2軸マップ内（0〜100）の位置を指定してください。`;
     }
   }
-  const allowed = allowedBoardMutationsByPhase[phase.phase]?.[phase.step] ?? [];
+  const allowed = listAllowedBoardMutations(phase);
   if (allowed.includes(message.type)) return null;
   return `${getRoomPhaseLabel(phase)}ではこの操作を行えません。`;
 }
