@@ -76,23 +76,6 @@
   height: 13px;
 }
 
-/* フリーボードは決まった形を持たないので、付箋を少し傾けて散らす。 */
-.free {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 20px;
-  justify-content: center;
-}
-.free .note:nth-child(1) {
-  rotate: -3deg;
-}
-.free .note:nth-child(2) {
-  rotate: 2deg;
-  margin-top: 24px;
-}
-.free .note:nth-child(3) {
-  rotate: -1deg;
-}
 /* マインドマップは、真ん中のテーマから右へ枝を伸ばす。 */
 .mindmap {
   display: flex;
@@ -128,6 +111,23 @@
   width: 24px;
   border-top: 1.5px solid var(--ib-color-line-strong);
   content: "";
+}
+/* フリーボードは決まった形を持たないので、付箋を少し傾けて散らす。 */
+.free {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+  justify-content: center;
+}
+.free .note:nth-child(1) {
+  rotate: -3deg;
+}
+.free .note:nth-child(2) {
+  rotate: 2deg;
+  margin-top: 24px;
+}
+.free .note:nth-child(3) {
+  rotate: -1deg;
 }
 .how {
   margin-top: 16px;

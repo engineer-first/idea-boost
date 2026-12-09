@@ -119,3 +119,25 @@ export const WithBranchConnect: Story = {
     },
   },
 };
+
+// マインドマップの真ん中の付箋で始めたときは、枝の欄を開いたまま始める。
+export const BranchContinuing: Story = {
+  name: "枝（欄を開いたまま始まる）",
+  args: {
+    branch: {
+      actions: { grow: "a", disconnect: null, arrange: null, connect: null },
+      onGrow: () => true,
+      startOpen: true,
+      parentLabel: "新しい機能",
+      onConnect: fn(),
+      onDisconnect: fn(),
+      onArrange: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("textbox", { name: "枝の先に書く" }),
+    ).toHaveFocus();
+  },
+};

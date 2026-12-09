@@ -376,6 +376,7 @@ export type RoomBoardViewProps = {
   ) => boolean;
   // マインドマップで真ん中に置いたテーマの付箋。届いたら選んで枝の欄を開く。
   branchStartNoteId?: string | null;
+  onBranchStartHandled?: () => void;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
   onBranchToolUsed?: (action: BranchToolAction) => void;
@@ -548,6 +549,7 @@ export function RoomBoardView({
   branches,
   onGrowBranch,
   branchStartNoteId,
+  onBranchStartHandled,
   onConnectBranch,
   onDisconnectBranch,
   onBranchToolUsed,
@@ -3246,6 +3248,7 @@ export function RoomBoardView({
                 branches={branches}
                 onGrowBranch={onGrowBranch}
                 branchStartNoteId={branchStartNoteId}
+                onBranchStartHandled={onBranchStartHandled}
                 onConnectBranch={onConnectBranch}
                 onDisconnectBranch={onDisconnectBranch}
                 onBranchToolUsed={onBranchToolUsed}

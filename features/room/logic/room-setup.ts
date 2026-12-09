@@ -54,7 +54,8 @@ function sendIfChanged<T>({ value, change }: Setting<T>, next: T): void {
 export function roomSetupOf(choice: RoomStartChoice): RoomSetup {
   if (choice === ROOM_START_FREE_BOARD)
     return { ...DEFAULT_ROOM_SETUP, boardMode: "free" };
-  // マインドマップはフリーボードで、枝の道具を必ず使う。
+  // マインドマップはフリーボードで、枝の道具を必ず使う。テーマの付箋を置くのは、ホームのプリセットで
+  // 作ったときだけ（流れを組み立てる画面から作ったときは置かない）。
   if (choice === ROOM_START_MIND_MAP)
     return {
       ...DEFAULT_ROOM_SETUP,

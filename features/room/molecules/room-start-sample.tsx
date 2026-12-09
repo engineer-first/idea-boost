@@ -56,7 +56,11 @@ export function RoomStartSample() {
           </span>
           <div className={styles.mindmapBranches}>
             {MIND_MAP_BRANCHES.map((key) => (
-              <span key={key} className={styles.note} style={noteStyle("cyan")}>
+              <span
+                key={key}
+                className={styles.note}
+                style={noteStyle("yellow")}
+              >
                 {t(`mindMap.${key}`)}
               </span>
             ))}

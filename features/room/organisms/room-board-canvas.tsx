@@ -349,6 +349,8 @@ export type RoomBoardCanvasProps = {
   ) => boolean;
   // マインドマップで真ん中に置いたテーマの付箋。板に載ったら 1 回だけ選んで枝の欄を開く。
   branchStartNoteId?: string | null;
+  // 真ん中の付箋を扱い終えたら（枝を使えず選ばなかったときも）呼ぶ。
+  onBranchStartHandled?: () => void;
   onConnectBranch?: (parentId: string, childId: string) => void;
   onDisconnectBranch?: (childId: string) => void;
   // 枝の道具を使った回数を数える（たたむ・広げる・並べ直すは送り先が無いので、ここで知らせる）。
@@ -488,6 +490,7 @@ export function RoomBoardCanvas({
   branches = NO_BRANCHES,
   onGrowBranch,
   branchStartNoteId,
+  onBranchStartHandled,
   onConnectBranch,
   onDisconnectBranch,
   onBranchToolUsed,
@@ -812,24 +815,33 @@ export function RoomBoardCanvas({
   useEffect(() => {
     if (continueTarget !== null) onSelectRef.current(continueTarget);
   }, [continueTarget]);
+  // 真ん中の付箋が板に載ったら 1 回だけ扱う。枝を使えるときだけ選んで欄を開き、どちらでも親に返す。
   const branchStartReady =
-    branchAvailable &&
     branchStartNoteId != null &&
     notes.some((note) => note.id === branchStartNoteId)
       ? branchStartNoteId
       : null;
-  const branchStarted = useRef<string | null>(null);
+  // 欄を開いて始める付箋。開いた後（掴んで離して部品が作り直されたときなど）は開き直さない。
+  const [branchStartOpen, setBranchStartOpen] = useState<string | null>(null);
+  const onBranchStartHandledRef = useRef(onBranchStartHandled);
+  onBranchStartHandledRef.current = onBranchStartHandled;
   useEffect(() => {
-    if (branchStartReady === null || branchStarted.current === branchStartReady)
-      return;
-    branchStarted.current = branchStartReady;
-    setBranchContinue({
-      from: branchStartReady,
-      to: branchStartReady,
-      arrived: true,
-    });
-    onSelectRef.current(branchStartReady);
-  }, [branchStartReady]);
+    if (branchStartReady === null) return;
+    if (branchAvailable) {
+      setBranchStartOpen(branchStartReady);
+      setBranchContinue({
+        from: branchStartReady,
+        to: branchStartReady,
+        arrived: true,
+      });
+      onSelectRef.current(branchStartReady);
+    }
+    onBranchStartHandledRef.current?.();
+  }, [branchStartReady, branchAvailable]);
+  useEffect(() => {
+    if (branchStartOpen !== null && singleSelectedId === branchStartOpen)
+      setBranchStartOpen(null);
+  }, [branchStartOpen, singleSelectedId]);
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
   const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;
@@ -2029,6 +2041,9 @@ export function RoomBoardCanvas({
                                 },
                                 onClose: () => setBranchContinue(null),
                                 continueFrom: branchContinue?.to ?? null,
+                                startOpen:
+                                  branchStartOpen !== null &&
+                                  branchStartOpen === singleSelectedId,
                                 continuing:
                                   branchContinue !== null &&
                                   branchContinue.to === null,

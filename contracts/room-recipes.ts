@@ -21,7 +21,7 @@ export type RoomRecipeId = z.infer<typeof RoomRecipeIdSchema>;
 // 「アイデアだけ出す」（contracts/start-phase.ts）、流れを決めずに始めるフリーボード。
 export const ROOM_START_FREE_BOARD = "free-board";
 export const ROOM_START_IDEAS_ONLY = "ideas-only";
-// マインドマップは、フリーボードをテーマを真ん中の付箋にして始める形（専用のボードは作らない）。
+// マインドマップは、フリーボードをテーマの付箋から枝を伸ばして始める形（専用のボードは作らない）。
 export const ROOM_START_MIND_MAP = "mind-map";
 export const RoomStartChoiceSchema = z.union([
   RoomRecipeIdSchema,

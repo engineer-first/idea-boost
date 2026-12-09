@@ -57,6 +57,8 @@ export type SelectionBranchProps = {
   continuing?: boolean;
   /** Esc で欄を閉じたとき。選び直しの途中をやめる。 */
   onClose?: () => void;
+  /** 現れたときに欄を開いて始める（マインドマップの真ん中の付箋）。 */
+  startOpen?: boolean;
   /** 今の付箋の本文。どの付箋の下に書くかを読み上げで伝える。 */
   parentLabel?: string;
   onConnect: () => void;
@@ -89,15 +91,14 @@ export function SelectionActions({
 }: SelectionActionsProps) {
   const t = useTranslations("app.freeBoard.selection");
   const tb = useTranslations("app.freeBoard.branch");
-  // 選び直しで現れた（マインドマップの真ん中の付箋など）ときは、開いた欄から始める。
+  // マインドマップの真ん中の付箋で始めるときだけ、開いた欄から始める。
   const [growing, setGrowing] = useState(
-    () =>
-      branch?.actions.grow != null &&
-      branch.continueFrom === branch.actions.grow,
+    () => branch?.startOpen === true && branch.actions.grow != null,
   );
   const [draft, setDraft] = useState("");
   const describedBy = useId();
-  // Tab の無いスマホ・タブレットでは、Tab の案内を出さない。
+  // Tab の無いスマホ・タブレットでは、見える案内に Tab を出さない。読み上げの説明とキーの案内は
+  // 残す（読み上げを使う人はキーボードをつないでいることが多い）。
   const canTab = useSyncExternalStore(
     subscribeFinePointer,
     hasFinePointer,

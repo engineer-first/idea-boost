@@ -5780,6 +5780,43 @@ describe("フリーボード", () => {
       expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
     });
 
+    it("枝の道具を切った部屋では、置いた付箋を選ばず、後で枝を戻しても選択を奪わない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+        boardFeatures: { pen: true, branch: false },
+      });
+      const [create] = creates(socket);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
+          operationId: create.operationId,
+        }),
+      );
+      act(() =>
+        socket.simulateServerMessage({
+          type: "room:board-features-changed",
+          features: { pen: true },
+        }),
+      );
+      expect(screen.getByTestId("note-card")).not.toHaveAttribute(
+        "data-selected",
+        "true",
+      );
+      expect(
+        screen.queryByRole("textbox", { name: "枝の先に書く" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("流れに沿う進め方で始めた部屋では控えを捨て、後でフリーボードになっても置かない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      connectWithSnapshot([], { roomName: "新しい機能" });
+      expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
+    });
+
     it("マインドマップで作っていない部屋では、真ん中の付箋を置かない", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
