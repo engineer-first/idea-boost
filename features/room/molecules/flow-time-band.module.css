@@ -1,0 +1,48 @@
+/* 時間に比例した色の帯。一覧のアイコンと同じ種類の色（DESIGN.md「ステップの種類」）。 */
+.band {
+  display: flex;
+  gap: 4px;
+  height: 12px;
+  min-width: 0;
+}
+.phase {
+  display: flex;
+  flex-basis: 0;
+  gap: 2px;
+  min-width: 0;
+}
+.segment {
+  flex-basis: 0;
+  min-width: 3px;
+  background: var(--step-kind-color, var(--ib-color-line-strong));
+}
+.segment:first-child {
+  border-radius: var(--ib-rounded-full) 0 0 var(--ib-rounded-full);
+}
+.segment:last-child {
+  border-radius: 0 var(--ib-rounded-full) var(--ib-rounded-full) 0;
+}
+.segment:only-child {
+  border-radius: var(--ib-rounded-full);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segment {
+    transition: flex-grow 0.2s ease-out;
+  }
+}
+.segment[data-kind="write"] {
+  --step-kind-color: var(--ib-color-step-write);
+}
+.segment[data-kind="share"] {
+  --step-kind-color: var(--ib-color-step-share);
+}
+.segment[data-kind="group"],
+.segment[data-kind="map"] {
+  --step-kind-color: var(--ib-color-step-organize);
+}
+.segment[data-kind="vote"] {
+  --step-kind-color: var(--ib-color-step-vote);
+}
+.segment[data-kind="decide"] {
+  --step-kind-color: var(--ib-color-state-decided);
+}

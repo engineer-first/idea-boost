@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
+import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
@@ -240,6 +242,23 @@ it("軸の名前を変えたら、2軸評価の時間の入力欄も同じステ
   ).toBeInTheDocument();
 });
 
+// 外す・足すをその場で反映する、開始待ちと同じ持ち方。
+function StatefulGuide() {
+  const [skipped, setSkipped] = useState<SkippableStepKey[]>([]);
+  return (
+    <LobbyFlowGuide
+      skippedSteps={skipped}
+      onSkipToggle={(step) =>
+        setSkipped((current) =>
+          current.includes(step)
+            ? current.filter((key) => key !== step)
+            : [...current, step],
+        )
+      }
+    />
+  );
+}
+
 describe("ステップを外す", () => {
   it("外せるグループ化・投票・2軸評価にだけ外すボタンを置き、押すとそのステップを渡す", async () => {
     const onSkipToggle = vi.fn();
@@ -259,9 +278,11 @@ describe("ステップを外す", () => {
     expect(onSkipToggle).toHaveBeenCalledWith("1-3");
   });
 
-  it("外したステップは時間を出さず、戻すボタンにし、合計から除く", () => {
+  it("外したステップは一覧から消えて合計から除かれ、元に戻すで同じステップを渡す", async () => {
+    const user = userEvent.setup();
+    const onSkipToggle = vi.fn();
     const { rerender } = render(
-      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={vi.fn()} />,
+      <LobbyFlowGuide skippedSteps={[]} onSkipToggle={onSkipToggle} />,
     );
     const total = () =>
       Number(
@@ -269,13 +290,124 @@ describe("ステップを外す", () => {
           Number.NaN,
       );
     const before = total();
-    rerender(<LobbyFlowGuide skippedSteps={["1-3"]} onSkipToggle={vi.fn()} />);
-    const row = screen
-      .getByRole("button", { name: "1-3 グループ化を戻す" })
-      .closest("li");
-    expect(row).toHaveAttribute("data-skipped", "true");
-    expect(row).not.toHaveTextContent(/\d+分/);
-    expect(total()).toBeLessThan(before);
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を外す" }),
+    );
+    expect(onSkipToggle).toHaveBeenLastCalledWith("1-3");
+    rerender(
+      <LobbyFlowGuide skippedSteps={["1-3"]} onSkipToggle={onSkipToggle} />,
+    );
+    const guide = screen.getByTestId("lobby-flow-guide");
+    expect(guide.querySelector('li[data-kind="group"]')).toBeNull();
+    expect(total()).toBe(before - 4);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1-3 グループ化を外しました",
+    );
+    await user.click(screen.getByRole("button", { name: "元に戻す" }));
+    expect(onSkipToggle).toHaveBeenLastCalledWith("1-3");
+  });
+
+  it("行の間の＋は外したステップが入る所にだけ置き、選んだステップを渡す", async () => {
+    const user = userEvent.setup();
+    const onSkipToggle = vi.fn();
+    render(
+      <LobbyFlowGuide
+        skippedSteps={["1-3", "1-4"]}
+        onSkipToggle={onSkipToggle}
+      />,
+    );
+    const plus = screen.getAllByRole("button", { name: /の後ろに足す$/ });
+    expect(plus.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "1-2 課題共有の後ろに足す",
+    ]);
+    await user.click(plus[0]);
+    expect(
+      screen.getByRole("button", { name: "1-3 グループ化を足す" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1-4 投票を足す" }));
+    expect(onSkipToggle).toHaveBeenCalledWith("1-4");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1-4 投票を足しました",
+    );
+  });
+
+  it("部品の一覧は、外した種類だけを押せ、入る所が 1 つならそこへ、2 つ以上なら選んで足す", async () => {
+    const user = userEvent.setup();
+    const onSkipToggle = vi.fn();
+    const { rerender } = render(
+      <LobbyFlowGuide skippedSteps={["2-3"]} onSkipToggle={onSkipToggle} />,
+    );
+    const parts = screen.getByRole("group", { name: "持って足す" });
+    expect(
+      within(parts).getByRole("button", { name: "グループ化を足す" }),
+    ).toBeDisabled();
+    await user.click(within(parts).getByRole("button", { name: "投票を足す" }));
+    expect(onSkipToggle).toHaveBeenLastCalledWith("2-3");
+
+    rerender(
+      <LobbyFlowGuide
+        skippedSteps={["1-4", "3-4"]}
+        onSkipToggle={onSkipToggle}
+      />,
+    );
+    onSkipToggle.mockClear();
+    await user.click(within(parts).getByRole("button", { name: "投票を足す" }));
+    expect(onSkipToggle).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "3-4 ドット投票を足す" }),
+    );
+    expect(onSkipToggle).toHaveBeenLastCalledWith("3-4");
+  });
+
+  it("どの行にもつまみを置き、つまみで Delete を押すと外せる行だけ外す", async () => {
+    const user = userEvent.setup();
+    const onSkipToggle = vi.fn();
+    render(<LobbyFlowGuide skippedSteps={[]} onSkipToggle={onSkipToggle} />);
+    expect(
+      screen.getAllByRole("button", { name: /を持って動かす$/ }),
+    ).toHaveLength(14);
+    screen
+      .getByRole("button", { name: "1-1 自分の課題（個人）を持って動かす" })
+      .focus();
+    await user.keyboard("{Delete}");
+    expect(onSkipToggle).not.toHaveBeenCalled();
+    screen
+      .getByRole("button", { name: "1-3 グループ化を持って動かす" })
+      .focus();
+    await user.keyboard("{Delete}");
+    expect(onSkipToggle).toHaveBeenCalledWith("1-3");
+  });
+
+  it("外して行が消えたら元に戻すへ、足したら足した行のつまみへフォーカスを移す", async () => {
+    const user = userEvent.setup();
+    render(<StatefulGuide />);
+    screen
+      .getByRole("button", { name: "1-3 グループ化を持って動かす" })
+      .focus();
+    await user.keyboard("{Delete}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "元に戻す" })).toHaveFocus(),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "1-2 課題共有の後ろに足す" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "1-3 グループ化を足す" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "1-3 グループ化を持って動かす" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("外す操作を渡されないときは、つまみ・＋・部品の一覧を置かない", () => {
+    render(<LobbyFlowGuide skippedSteps={["1-3"]} />);
+    expect(
+      screen.queryByRole("button", { name: /を持って動かす$/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /の後ろに足す$/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "持って足す" })).toBeNull();
   });
 
   it("2軸評価を外しても、3-2 から2軸マップは出るので、軸の名前の入口は残す", () => {
@@ -296,15 +428,24 @@ describe("ステップを外す", () => {
     );
     for (const button of screen.getAllByRole("button", { name: /を外す$/ }))
       expect(button).toBeDisabled();
+    for (const button of screen.getAllByRole("button", {
+      name: /を持って動かす$|を足す$/,
+    }))
+      expect(button).toBeDisabled();
   });
 });
 
-it("全体の流れの見出しの下に、いまの流れを種類ごとの色の絵で 1 行に示し、外したステップは絵からも消える", () => {
+it("全体の流れの見出しの下に、通るステップを時間に比例した種類ごとの色の帯で示し、外したステップは帯から消える", () => {
   const { rerender } = render(<LobbyFlowGuide skippedSteps={[]} />);
-  const track = () => screen.getByTestId("lobby-flow-track");
-  expect(track().querySelectorAll("[data-kind]")).toHaveLength(14);
-  expect(track()).toHaveTextContent("課題問いアイデア");
-  rerender(<LobbyFlowGuide skippedSteps={["1-3", "3-3"]} />);
-  expect(track().querySelectorAll("[data-kind]")).toHaveLength(12);
-  expect(track().querySelector('[data-kind="map"]')).toBeNull();
+  const band = () => screen.getByTestId("lobby-flow-band");
+  const segments = () =>
+    Array.from(band().querySelectorAll<HTMLElement>("[data-kind]"));
+  expect(segments()).toHaveLength(14);
+  expect(segments()[0]).toHaveAttribute("data-minutes", "3");
+  rerender(
+    <LobbyFlowGuide skippedSteps={["1-3", "3-3"]} stepMinutes={{ "1-1": 9 }} />,
+  );
+  expect(segments()).toHaveLength(12);
+  expect(band().querySelector('[data-kind="map"]')).toBeNull();
+  expect(segments()[0]).toHaveAttribute("data-minutes", "9");
 });

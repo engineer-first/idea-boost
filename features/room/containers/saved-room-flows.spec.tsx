@@ -72,9 +72,10 @@ describe("組み立ての画面で残す", () => {
       { target: { value: "定例の30分" } },
     );
     fireEvent.click(screen.getByRole("button", { name: "残す" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "「定例の30分」を残しました",
-    );
+    // 組み立ての一覧にも、外した・足したを知らせる欄（status）がある。
+    expect(
+      await screen.findByText(/「定例の30分」を残しました/),
+    ).toHaveAttribute("role", "status");
     expect(mocks.save).toHaveBeenCalledWith({
       expectedPrincipal: ME,
       name: "定例の30分",
