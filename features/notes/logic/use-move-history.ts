@@ -14,6 +14,8 @@ type Entry = {
   expected: Target[];
   groupRevision: number;
   reason?: string;
+  /** 受け付けた時刻。画面のカードの操作と、どちらを先に戻すかに使う。 */
+  at: number;
 };
 export type MoveHistoryActionState = {
   label: string;
@@ -28,6 +30,7 @@ export function useMoveHistory({
   createId = () => crypto.randomUUID(),
   notes = [],
   currentUserId,
+  now = Date.now,
 }: {
   send: (message: ClientMessage) => unknown;
   connected: boolean;
@@ -35,7 +38,10 @@ export function useMoveHistory({
   createId?: () => string;
   notes?: ProtocolNote[];
   currentUserId?: string;
+  now?: () => number;
 }) {
+  const nowRef = useRef(now);
+  nowRef.current = now;
   const entries = useRef<Entry[]>([]);
   const cursor = useRef(0);
   const ownMoves = useRef(new Set<string>());
@@ -347,6 +353,7 @@ export function useMoveHistory({
           source: saved,
           expected: saved.affected,
           groupRevision: saved.groupRevisionAfter,
+          at: nowRef.current(),
         });
         cursor.current = entries.current.length;
       }
@@ -426,6 +433,11 @@ export function useMoveHistory({
     // 消した付箋を戻す番になる。自分が消すと履歴は空になる（note:delete は境界）。
     hasUndoEntry:
       cursor.current > 0 && !entries.current[cursor.current - 1]?.reason,
+    /** 次の元に戻すで戻る移動を受け付けた時刻。戻せる移動が無ければ null。 */
+    undoEntryAt:
+      cursor.current > 0 && !entries.current[cursor.current - 1]?.reason
+        ? (entries.current[cursor.current - 1]?.at ?? null)
+        : null,
     pending: Boolean(pending.current),
     undo: () => execute("undo"),
     redo: () => execute("redo"),

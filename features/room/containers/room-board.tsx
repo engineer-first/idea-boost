@@ -42,11 +42,7 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
-import {
-  boardImageUndoFirst,
-  forgetLastUndoSide,
-  type UndoSide,
-} from "../logic/board-image-undo-order";
+import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
@@ -94,14 +90,6 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
-
-// 付箋の元に戻すに 1 つ積む、自分が送る操作（移動の始まり・AI のグループ分けの当てはめ・消す）。
-// 画面のカードの操作と、どちらを先に戻すかの並びに積む。
-const NOTE_UNDO_ENTRY_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
-  "note:move:start",
-  "group:auto:apply",
-  "note:delete",
-]);
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -342,29 +330,9 @@ export function RoomBoard({
         notifications,
       ),
   });
-  // 自分の操作を、付箋と画面のどちらの側かだけ新しい順に積む。元に戻すで、新しい側から戻す。
-  const undoOrderRef = useRef<UndoSide[]>([]);
-  const pushUndoSide = (side: UndoSide) => {
-    undoOrderRef.current = [...undoOrderRef.current.slice(-99), side];
-  };
-  const forgetUndoSide = (side: UndoSide) => {
-    undoOrderRef.current = forgetLastUndoSide(undoOrderRef.current, side);
-  };
-  // 元に戻すで送る付箋の操作は、新しい操作として積まない。
-  const noteUndoingRef = useRef(false);
-  const undoNoteMove = () => {
-    noteUndoingRef.current = true;
-    try {
-      moveHistory.undo();
-    } finally {
-      noteUndoingRef.current = false;
-    }
-    forgetUndoSide("note");
-  };
   const undelete = (via: "notice" | "history", entryId?: number) => {
     const count = deleteUndo.undo(entryId);
     if (count === 0) return;
-    forgetUndoSide("note");
     // 通知を出したままにすると、押したときに別の消しを戻したように見えるので閉じる。
     roomNotify.dismissNotesDeleted();
     void captureAnalyticsEvent("notes_undeleted", {
@@ -377,8 +345,6 @@ export function RoomBoard({
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
-    if (!noteUndoingRef.current && NOTE_UNDO_ENTRY_MESSAGES.has(message.type))
-      pushUndoSide("note");
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -1126,7 +1092,6 @@ export function RoomBoard({
     send,
     connected: connectionStatus === "open",
     enabled: freeBoardPhase && !roomState.outcomePublished,
-    onRecord: () => pushUndoSide("image"),
   });
   const boardImageTexts = useBoardImageTexts({
     roomId,
@@ -1250,10 +1215,14 @@ export function RoomBoard({
         ),
       }
     : undefined;
+  // 付箋の移動・消した付箋・画面の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
+  const noteUndoAt = Math.max(
+    moveHistory.undoEntryAt ?? Number.NEGATIVE_INFINITY,
+    deleteUndo.latestAt ?? Number.NEGATIVE_INFINITY,
+  );
   const imageUndoFirst = boardImageUndoFirst({
-    order: undoOrderRef.current,
-    imageCanUndo: boardImages.canUndo,
-    noteCanUndo: moveHistory.hasUndoEntry || deleteUndo.canUndo,
+    imageAt: boardImages.undoAt,
+    noteAt: Number.isFinite(noteUndoAt) ? noteUndoAt : null,
   });
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
@@ -1495,10 +1464,7 @@ export function RoomBoard({
                 },
                 redo: moveHistory.redoState,
                 pending: false,
-                onUndo: () => {
-                  boardImages.undo();
-                  forgetUndoSide("image");
-                },
+                onUndo: boardImages.undo,
                 onRedo: moveHistory.redo,
                 undoName: notifications("undo"),
                 undoDescription: boardImageMessages("undo"),
@@ -1527,7 +1493,7 @@ export function RoomBoard({
                   undo: moveHistory.undoState,
                   redo: moveHistory.redoState,
                   pending: moveHistory.pending,
-                  onUndo: undoNoteMove,
+                  onUndo: moveHistory.undo,
                   onRedo: moveHistory.redo,
                 }
         }

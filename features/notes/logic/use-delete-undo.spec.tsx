@@ -157,4 +157,16 @@ describe("useDeleteUndo", () => {
     );
     expect(hook.result.current.canUndo).toBe(false);
   });
+
+  it("いちばん新しい戻せる消しの時刻を出す（画面のカードの操作と、どちらを先に戻すかに使う）", () => {
+    let now = 1_000;
+    const { hook, remove } = setup({ now: () => now });
+    expect(hook.result.current.latestAt).toBeNull();
+    remove(ONE);
+    now = 5_000;
+    remove(TWO);
+    expect(hook.result.current.latestAt).toBe(5_000);
+    act(() => hook.result.current.undo());
+    expect(hook.result.current.latestAt).toBe(1_000);
+  });
 });

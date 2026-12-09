@@ -39,8 +39,6 @@ export type UseBoardImagesOptions = {
   /** テストで差し替える送信。 */
   upload?: (url: string, init: RequestInit) => Promise<Response>;
   now?: () => number;
-  /** 元に戻せる操作を 1 つ積んだとき（付箋の操作と、どちらを先に戻すかの並びに使う）。 */
-  onRecord?: () => void;
 };
 
 function placementOf(image: BoardImage): BoardImagePlacement {
@@ -61,22 +59,13 @@ export function useBoardImages({
   enabled,
   upload = (url, init) => fetch(url, init),
   now = Date.now,
-  onRecord,
 }: UseBoardImagesOptions) {
   const [pending, setPending] = useState(0);
   const [notice, setNotice] = useState<BoardImageNotice | null>(null);
   const [chosenIds, setChosenIds] = useState<ReadonlySet<string>>(new Set());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const latest = useRef({
-    images,
-    send,
-    connected,
-    enabled,
-    upload,
-    now,
-    onRecord,
-  });
-  latest.current = { images, send, connected, enabled, upload, now, onRecord };
+  const latest = useRef({ images, send, connected, enabled, upload, now });
+  latest.current = { images, send, connected, enabled, upload, now };
 
   // 板から消えた画面（ほかの人が消した等）は選びから外す。
   const selectedIds = useMemo<ReadonlySet<string>>(() => {
@@ -87,7 +76,6 @@ export function useBoardImages({
 
   const record = useCallback((entry: HistoryEntry) => {
     setHistory((current) => [...current.slice(-49), entry]);
-    latest.current.onRecord?.();
   }, []);
 
   const add = useCallback(
@@ -260,6 +248,8 @@ export function useBoardImages({
     arrange,
     removeSelected,
     canUndo: enabled && connected && history.length > 0,
+    /** 次の元に戻すで戻る自分の操作の時刻。戻せなければ null（付箋の操作と、どちらを先に戻すかに使う）。 */
+    undoAt: enabled && connected ? (history.at(-1)?.at ?? null) : null,
     undo,
   };
 }

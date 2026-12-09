@@ -22,7 +22,6 @@ const two = buildBoardImage({
 
 function setup(images: BoardImage[] = [one, two]) {
   const send = vi.fn();
-  const onRecord = vi.fn();
   const upload = vi.fn(async () =>
     Response.json({ ok: true, image: buildBoardImage() }),
   );
@@ -35,11 +34,10 @@ function setup(images: BoardImage[] = [one, two]) {
         connected: true,
         enabled: true,
         upload,
-        onRecord,
       }),
     { initialProps: { images } },
   );
-  return { send, upload, hook, onRecord };
+  return { send, upload, hook };
 }
 beforeEach(() => vi.resetAllMocks());
 
@@ -189,10 +187,12 @@ describe("useBoardImages", () => {
     });
   });
 
-  it("元に戻せる操作を積むたびに知らせる", () => {
-    const { hook, onRecord } = setup();
+  it("次の元に戻すで戻る操作の時刻を出し、戻すと前の操作の時刻になる", () => {
+    const { hook } = setup();
+    expect(hook.result.current.undoAt).toBeNull();
     act(() => hook.result.current.move(one.id, 10, 10));
-    act(() => hook.result.current.removeSelected([two.id]));
-    expect(onRecord).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.undoAt).toEqual(expect.any(Number));
+    act(() => hook.result.current.undo());
+    expect(hook.result.current.undoAt).toBeNull();
   });
 });
