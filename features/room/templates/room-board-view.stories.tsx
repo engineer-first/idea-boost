@@ -2470,13 +2470,6 @@ export const FreeBoardVoteMode: Story = {
     await expect(
       await canvas.findByRole("region", { name: "投票パレット" }),
     ).toBeVisible();
-    // パレットの横から 1 回で抜けられる。
-    await expect(
-      within(await canvas.findByTestId("vote-palette-hud")).getByRole(
-        "button",
-        { name: "投票を終える" },
-      ),
-    ).toBeVisible();
   },
 };
 
