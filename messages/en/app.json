@@ -1576,6 +1576,23 @@
     "cancel": "Cancel",
     "lead": "Move everyone back to “{step}”"
   },
+  "freeBoardSession": {
+    "label": "Timer and voting",
+    "short": "Timer & vote",
+    "timer": "Timer",
+    "vote": "Voting",
+    "voting": "Voting",
+    "timeUp": "Time's up",
+    "minutes": "{count} min",
+    "minusMinute": "-1 min",
+    "plusMinute": "+1 min",
+    "start": "Start {count} min",
+    "pause": "Pause",
+    "resume": "Resume",
+    "reset": "Reset",
+    "voteStart": "Start voting",
+    "voteEnd": "End voting"
+  },
   "boardTimer": {
     "oneMinute": "1 minute left!",
     "timeUp": "Time is up!",

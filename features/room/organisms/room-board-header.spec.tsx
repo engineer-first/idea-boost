@@ -1356,7 +1356,7 @@ describe("RoomBoardHeader", () => {
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
   });
 
-  it("フリーボードでもタイマーを出し、自動では始めない（押した人が時間を決めて始める）", () => {
+  it("フリーボードでは、右上の「タイマーと投票」の 1 つのボタンにまとめ、自動では始めない", () => {
     const members = buildMembers(2, ME);
     const props = setup({
       phase: { kind: "free" },
@@ -1366,26 +1366,35 @@ describe("RoomBoardHeader", () => {
       progress: { ...connectedProgress(members), connectedUserIds: [ME] },
     });
 
-    expect(screen.getByTestId("timer-floating")).toBeVisible();
+    expect(screen.queryByTestId("timer-floating")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /タイマーと投票/ }),
+    ).toBeVisible();
     expect(props.onTimerStart).not.toHaveBeenCalled();
   });
 
-  it("フリーボードのタイマーは長さを選んで始められ、時間切れの後も消えずに始め直せる", () => {
+  it("フリーボードのタイマーは開いて長さを選んで始められ、時間切れの後も始め直せる。投票モードもここから入る", () => {
     const props = setup({
       phase: { kind: "free" },
       timer: { status: "idle" },
+      onTimerReset: vi.fn(),
+      onFreeVoteToggle: vi.fn(),
     });
-    fireEvent.click(screen.getByRole("button", { name: /タイマーの長さ/ }));
-    fireEvent.click(screen.getByTestId("room-timer"));
+    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+    fireEvent.click(screen.getByRole("button", { name: "5分で始める" }));
     expect(props.onTimerStart).toHaveBeenLastCalledWith(5 * 60_000);
+    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+    fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+    expect(props.onFreeVoteToggle).toHaveBeenCalledTimes(1);
 
     cleanup();
     const ended = setup({
       phase: { kind: "free" },
       timer: { status: "ended", durationMs: 60_000, extensionUsed: true },
     });
-    expect(screen.getByTestId("timer-floating")).toBeVisible();
-    fireEvent.click(screen.getByTestId("room-timer"));
+    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+    fireEvent.click(screen.getByRole("button", { name: "3分" }));
+    fireEvent.click(screen.getByRole("button", { name: "3分で始める" }));
     expect(ended.onTimerStart).toHaveBeenCalledWith(3 * 60_000);
   });
 

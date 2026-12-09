@@ -2427,13 +2427,20 @@ export const FreeBoardVoteResults: Story = {
   },
 };
 
-// 左の道具の列の「投票」で投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
+// 右上の「タイマーと投票」から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
 export const FreeBoardVoteMode: Story = {
   name: "フリーボード：投票モード",
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "投票" }));
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /タイマーと投票/ }),
+    );
+    await userEvent.click(
+      await within(document.body).findByRole("button", {
+        name: "投票を始める",
+      }),
+    );
     await expect(
       await canvas.findByRole("region", { name: "投票パレット" }),
     ).toBeVisible();

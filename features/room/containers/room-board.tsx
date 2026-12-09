@@ -819,6 +819,10 @@ export function RoomBoard({
     () => send({ type: "timer:stop" }),
     [send],
   );
+  const handleTimerReset = useCallback(
+    () => send({ type: "timer:reset" }),
+    [send],
+  );
   const handleIdeaMapResize = useCallback(
     (sizeLevel: number) => send({ type: "idea-map:resize", sizeLevel }),
     [send],
@@ -1341,6 +1345,7 @@ export function RoomBoard({
         onTimerResume={handleTimerResume}
         onTimerExtend={handleTimerExtend}
         onTimerStop={handleTimerStop}
+        onTimerReset={handleTimerReset}
         onNoteContentChange={drafts.blur}
         draftValue={drafts.draftValue}
         onDraftChange={drafts.change}

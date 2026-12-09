@@ -322,6 +322,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "timer:resume":
     case "timer:extend":
     case "timer:stop":
+    case "timer:reset":
       return false;
   }
 }

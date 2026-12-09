@@ -1,0 +1,206 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  TIMER_MAX_DURATION_MS,
+  type TimerState,
+} from "@/contracts/room-protocol";
+import {
+  FreeBoardSessionControl,
+  type FreeBoardSessionControlProps,
+} from "./free-board-session-control";
+
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
+const NOW = 1_720_000_000_000;
+beforeEach(() => captureAnalyticsEvent.mockClear());
+
+function setup(overrides: Partial<FreeBoardSessionControlProps> = {}) {
+  const props: FreeBoardSessionControlProps = {
+    timer: { status: "idle" },
+    serverOffsetMs: 0,
+    disabled: false,
+    now: () => NOW,
+    voting: false,
+    onStart: vi.fn(),
+    onPause: vi.fn(),
+    onResume: vi.fn(),
+    onExtend: vi.fn(),
+    onReset: vi.fn(),
+    onVoteToggle: vi.fn(),
+    ...overrides,
+  };
+  render(<FreeBoardSessionControl {...props} />);
+  const open = () =>
+    fireEvent.click(screen.getByRole("button", { name: /タイマーと投票/ }));
+  const panel = () => screen.getByRole("dialog", { name: "タイマーと投票" });
+  return { props, open, panel };
+}
+
+describe("FreeBoardSessionControl", () => {
+  it("開いて「始める」の 2 回で、5 分のタイマーを始める", () => {
+    const { props, open, panel } = setup();
+    open();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "5分で始める" }),
+    );
+    expect(props.onStart).toHaveBeenCalledWith(300_000);
+  });
+
+  it("始める前に「+1 分」「-1 分」と長さの候補で長さを変えられる。始めると欄を閉じる", () => {
+    const { props, open, panel } = setup();
+    open();
+    fireEvent.click(within(panel()).getByRole("button", { name: "+1 分" }));
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "6分で始める" }),
+    );
+    expect(props.onStart).toHaveBeenLastCalledWith(360_000);
+    expect(screen.queryByRole("dialog", { name: "タイマーと投票" })).toBeNull();
+    open();
+    fireEvent.click(within(panel()).getByRole("button", { name: "3分" }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "-1 分" }));
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "2分で始める" }),
+    );
+    expect(props.onStart).toHaveBeenLastCalledWith(120_000);
+    expect(props.onExtend).not.toHaveBeenCalled();
+  });
+
+  it("1 分より短くはできない", () => {
+    const { open, panel } = setup();
+    open();
+    fireEvent.click(within(panel()).getByRole("button", { name: "1分" }));
+    expect(
+      within(panel()).getByRole("button", { name: "-1 分" }),
+    ).toBeDisabled();
+  });
+
+  it("計っている間は、閉じていても残り時間がボタンに出て、開くと +1 分・一時停止・リセットができる", () => {
+    const timer: TimerState = {
+      status: "running",
+      endsAt: NOW + 270_000,
+      durationMs: 300_000,
+    };
+    const { props, open, panel } = setup({ timer });
+    expect(
+      screen.getByRole("button", { name: /タイマーと投票/ }),
+    ).toHaveTextContent("04:30");
+    open();
+    fireEvent.click(within(panel()).getByRole("button", { name: "+1 分" }));
+    expect(props.onExtend).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(panel()).getByRole("button", { name: "一時停止" }));
+    expect(props.onPause).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(panel()).getByRole("button", { name: "リセット" }));
+    expect(props.onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("止めている間は、閉じたボタンが一時停止の形になる", () => {
+    setup({
+      timer: { status: "paused", remainingMs: 90_000, durationMs: 300_000 },
+    });
+    expect(screen.getByTestId("free-board-session-paused")).toBeInTheDocument();
+  });
+
+  it("1 分足すと長さの上限（99:59）を超えるときは「+1 分」を押せない", () => {
+    const { open, panel } = setup({
+      timer: {
+        status: "running",
+        endsAt: NOW + 90_000,
+        durationMs: TIMER_MAX_DURATION_MS - 30_000,
+      },
+    });
+    open();
+    expect(
+      within(panel()).getByRole("button", { name: "+1 分" }),
+    ).toBeDisabled();
+  });
+
+  it("止めている間は「再開」で続ける", () => {
+    const { props, open, panel } = setup({
+      timer: { status: "paused", remainingMs: 90_000, durationMs: 300_000 },
+    });
+    open();
+    fireEvent.click(within(panel()).getByRole("button", { name: "再開" }));
+    expect(props.onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it("時間切れの後は、もう一度長さを選んで始められる", () => {
+    const { props, open, panel } = setup({
+      timer: { status: "ended", durationMs: 300_000 },
+    });
+    expect(
+      screen.getByRole("button", { name: /タイマーと投票/ }),
+    ).toHaveTextContent("時間切れ");
+    open();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "5分で始める" }),
+    );
+    expect(props.onStart).toHaveBeenCalledWith(300_000);
+  });
+
+  it("開いて「投票を始める」の 2 回で投票モードに入り、ボタンに投票中と出る", () => {
+    const { props, open, panel } = setup();
+    open();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "投票を始める" }),
+    );
+    expect(props.onVoteToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("投票中は、閉じていても投票中と分かり、「投票を終える」で抜ける", () => {
+    const { props, open, panel } = setup({ voting: true });
+    expect(
+      screen.getByRole("button", { name: /タイマーと投票/ }),
+    ).toHaveTextContent("投票中");
+    open();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "投票を終える" }),
+    );
+    expect(props.onVoteToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("タイマーの操作の種類と長さ（分）を数える。投票の出入りは投票モードの側で数える", () => {
+    const { open, panel } = setup();
+    open();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "5分で始める" }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("free_board_timer", {
+      action: "start",
+      minutes: "5",
+    });
+    cleanup();
+    const running = setup({
+      timer: { status: "running", endsAt: NOW + 60_000, durationMs: 300_000 },
+    });
+    running.open();
+    for (const [name, action] of [
+      ["+1 分", "extend"],
+      ["一時停止", "pause"],
+      ["リセット", "reset"],
+    ] as const) {
+      fireEvent.click(within(running.panel()).getByRole("button", { name }));
+      expect(captureAnalyticsEvent).toHaveBeenLastCalledWith(
+        "free_board_timer",
+        { action },
+      );
+    }
+  });
+
+  it("つながっていないときは、タイマーも投票も押せない", () => {
+    const { open, panel } = setup({ disabled: true });
+    open();
+    expect(
+      within(panel()).getByRole("button", { name: "5分で始める" }),
+    ).toBeDisabled();
+    expect(
+      within(panel()).getByRole("button", { name: "投票を始める" }),
+    ).toBeDisabled();
+  });
+});
