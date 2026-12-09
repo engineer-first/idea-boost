@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
+import { ROOM_FLOW, type StepKind } from "../../contracts/room-flow";
 import type { ClientMessage } from "../../contracts/room-protocol";
-import { getBoardMutationForbiddenMessage } from "./phase";
+import {
+  getBoardMutationForbiddenMessage,
+  listAllowedBoardMutations,
+} from "./phase";
 
-// 並べ替えた流れ（ADR 0044）では、許す操作を位置でなくステップの種類で決める。
-const at = (phase: 1 | 2 | 3, step: number, stepKind?: string): RoomPhase =>
+// 並べ替えた流れ（ADR 0045）では、許す操作を位置でなくステップの種類で決める。
+const at = (phase: 1 | 2 | 3, step: number, stepKind?: StepKind): RoomPhase =>
   ({ kind: "step", phase, step, stepKind }) as RoomPhase;
 
 const create: ClientMessage = {
@@ -26,6 +30,15 @@ const move = {
 } as unknown as ClientMessage;
 
 describe("許す操作は、今のステップの種類で決める", () => {
+  it("既定の並びのどのステップにも、許す操作の行がある", () => {
+    for (const phase of [1, 2, 3] as const)
+      for (const [index] of ROOM_FLOW[phase].entries())
+        expect(
+          listAllowedBoardMutations(at(phase, index + 1)).length,
+          `${phase}-${index + 1}`,
+        ).toBeGreaterThan(0);
+  });
+
   it("書くを2番目に置いても、書くステップとして付箋を作れる", () => {
     expect(getBoardMutationForbiddenMessage(at(1, 2, "write"), create)).toBe(
       null,

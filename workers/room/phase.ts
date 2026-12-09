@@ -365,7 +365,7 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "decision:clear",
 ];
 
-// フェーズ×ステップの種類ごとに許す操作（ADR 0044）。同じフェーズの同じ種類は、並びのどこに
+// フェーズ×ステップの種類ごとに許す操作（ADR 0045）。同じフェーズの同じ種類は、並びのどこに
 // 置いても同じ操作を許す。既定の並びにない組み合わせ（課題の2軸など）は何も許さない。
 const allowedBoardMutationsByPhase: {
   [Phase in keyof typeof PHASE_STEP_COUNTS]: Partial<
@@ -548,6 +548,15 @@ function isIdeaValueFeasibilityMappingStep(phase: RoomPhase): boolean {
   );
 }
 
+// 今のステップで許す操作。開始待ち・フリーボードは表を使わないので空。
+export function listAllowedBoardMutations(
+  phase: RoomPhase,
+): readonly ClientMessage["type"][] {
+  const kind = stepKindOf(phase);
+  if (phase.kind !== "step" || !kind) return [];
+  return allowedBoardMutationsByPhase[phase.phase]?.[kind] ?? [];
+}
+
 // 変更系メッセージをハンドラより前に判定する。null は許可、文字列は拒否理由。
 // author / 可視性の認可は、このゲート通過後に各ハンドラで検証する。
 export function getBoardMutationForbiddenMessage(
@@ -581,9 +590,7 @@ export function getBoardMutationForbiddenMessage(
       return `${getRoomPhaseLabel(phase)}では2軸マップ内（0〜100）の位置を指定してください。`;
     }
   }
-  const kind = stepKindOf(phase);
-  const allowed =
-    (kind && allowedBoardMutationsByPhase[phase.phase]?.[kind]) || [];
+  const allowed = listAllowedBoardMutations(phase);
   if (allowed.includes(message.type)) return null;
   return `${getRoomPhaseLabel(phase)}ではこの操作を行えません。`;
 }
