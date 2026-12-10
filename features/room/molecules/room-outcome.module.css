@@ -23,15 +23,19 @@
 .decisions {
   margin-top: 1.5rem;
 }
+/* 採用したアイデアはこの欄でいちばん重要なので、面も文字もいちばん大きくする。 */
 .adopted {
-  min-height: 9rem;
+  min-height: 11rem;
 }
 .noteContent {
   min-width: 0;
   padding: 1rem 1.25rem;
 }
 .adopted .noteContent {
-  padding: 1.5rem 1.75rem;
+  padding: 1.75rem 2rem 2rem;
+}
+.adopted h2 {
+  font-size: 1rem;
 }
 .noteContent h2 {
   font-size: 0.875rem;
@@ -51,16 +55,17 @@
   user-select: text;
 }
 .adopted p {
-  font-size: 1.125rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  line-height: 1.65;
+  line-height: 1.5;
   max-width: 40ch;
 }
 .contextNote .noteContent {
-  padding-block: 0.25rem;
+  padding-block: 0.75rem 1rem;
 }
+/* 淡い色の地では muted が 4.5:1 に届かないため、見出しは本文と同じ色にし、大きさで控えめにする。 */
 .contextNote h2 {
-  color: var(--ib-color-muted);
+  font-size: 0.75rem;
 }
 .contextNote p {
   margin-top: 0.3rem;
@@ -96,11 +101,17 @@
   .decisions {
     margin-top: 1.5rem;
   }
+  .adopted {
+    min-height: 9rem;
+  }
   .adopted .noteContent {
     padding: 1.25rem;
   }
+  .adopted p {
+    font-size: 1.25rem;
+  }
   .contextNote .noteContent {
-    padding: 0;
+    padding: 0.75rem 1rem;
   }
   .contextNotes {
     grid-template-columns: minmax(0, 1fr);

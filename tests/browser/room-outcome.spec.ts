@@ -106,6 +106,47 @@ for (const width of widths(1280, 390)) {
   });
 }
 
+for (const width of widths(1280, 390)) {
+  test(`${width}px 幅で、課題・問い・採用したアイデアを色で分け、アイデアをいちばん大きく見せる`, async () => {
+    await page.setViewportSize({ width, height: 800 });
+    onTestFinished(() => page.setViewportSize(DESKTOP_VIEWPORT));
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomoutcomeview--complete&viewMode=story`,
+    );
+    const outcome = page.getByTestId("room-outcome-view");
+    await outcome.waitFor();
+    const read = (noteId: string) =>
+      outcome.locator(`[data-note-id="${noteId}"]`).evaluate((card) => {
+        const paper = card.querySelector('[data-slot="sticky-note-paper"]');
+        const text = card.querySelector("p");
+        if (!paper || !text) throw new Error("成果カードがありません");
+        const box = card.getBoundingClientRect();
+        return {
+          background: getComputedStyle(paper).backgroundColor,
+          fontSize: Number.parseFloat(getComputedStyle(text).fontSize),
+          area: box.width * box.height,
+        };
+      });
+    const issue = await read("outcome-issue");
+    const hmw = await read("outcome-hmw");
+    const idea = await read("outcome-idea");
+    const white = "rgb(255, 255, 255)";
+    // 真っ白に見せず、3 つを色でも見分けられるようにする。
+    expect([issue.background, hmw.background]).not.toContain(white);
+    expect(
+      new Set([issue.background, hmw.background, idea.background]).size,
+    ).toBe(3);
+    // 採用したアイデアは文字も面もいちばん大きい。
+    expect(idea.fontSize).toBeGreaterThanOrEqual(issue.fontSize * 1.25);
+    expect(idea.fontSize).toBeGreaterThanOrEqual(hmw.fontSize * 1.25);
+    expect(idea.area).toBeGreaterThan(issue.area);
+    expect(idea.area).toBeGreaterThan(hmw.area);
+    expect(
+      await outcome.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  });
+}
+
 test("課題を飛ばした流れでは問いを横いっぱいに、フリーボードではアイデアだけを出す", async () => {
   await page.goto(
     `${origin}/iframe.html?id=room-roomoutcomeview--without-issue&viewMode=story`,
