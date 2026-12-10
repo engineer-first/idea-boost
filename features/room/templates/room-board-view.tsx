@@ -935,6 +935,41 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
+  // 選んでいた付箋が元に戻す・ほかの人の操作で板から消えると、フォーカスが body に落ちて
+  // 板の Ctrl/⌘+Z が届かなくなる。body に落ちたキーだけ、板と同じ条件で元に戻す・やり直すへ渡す。
+  const bodyHistoryKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  bodyHistoryKeyRef.current = (event) => {
+    if (
+      !moveHistoryControls ||
+      event.target !== document.body ||
+      isVoteStickerHeld ||
+      voteStickerDragRef.current !== null ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.key.toLowerCase() !== "z" ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.repeat ||
+      document.querySelector(
+        '[role="dialog"], [role="alertdialog"], dialog[open]',
+      ) ||
+      hasActiveCanvasGesture()
+    )
+      return;
+    const action = event.shiftKey
+      ? moveHistoryControls.redo
+      : moveHistoryControls.undo;
+    if (moveHistoryControls.pending || action.disabled) return;
+    event.preventDefault();
+    if (event.shiftKey) moveHistoryControls.onRedo();
+    else moveHistoryControls.onUndo();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) =>
+      bodyHistoryKeyRef.current(event);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
   // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
   // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
   const boardInteractionBlocked =

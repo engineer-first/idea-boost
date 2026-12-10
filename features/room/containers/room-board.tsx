@@ -1646,8 +1646,16 @@ export function RoomBoard({
           disabled: false,
         },
         run: mindMapHistory.redo,
+        names: {
+          redoName: mindMapMessages("redoName"),
+          redoDescription: mindMapMessages("redo"),
+        },
       }
-    : { state: moveHistory.redoState, run: moveHistory.redo };
+    : {
+        state: moveHistory.redoState,
+        run: moveHistory.redo,
+        names: {},
+      };
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
@@ -2022,6 +2030,7 @@ export function RoomBoard({
                 pending: false,
                 onUndo: mindMapHistory.undo,
                 onRedo: historyRedo.run,
+                ...historyRedo.names,
                 undoName: notifications("undo"),
                 undoDescription: mindMapMessages("undo"),
               }
@@ -2037,6 +2046,7 @@ export function RoomBoard({
                   pending: false,
                   onUndo: boardImages.undo,
                   onRedo: historyRedo.run,
+                  ...historyRedo.names,
                   undoName: notifications("undo"),
                   undoDescription: boardImageMessages("undo"),
                 }
@@ -2057,6 +2067,7 @@ export function RoomBoard({
                     pending: false,
                     onUndo: () => undelete("history"),
                     onRedo: historyRedo.run,
+                    ...historyRedo.names,
                     undoName: notifications("undo"),
                     undoDescription: notifications("undeleteDescription"),
                   }
@@ -2066,6 +2077,7 @@ export function RoomBoard({
                     pending: moveHistory.pending,
                     onUndo: moveHistory.undo,
                     onRedo: historyRedo.run,
+                    ...historyRedo.names,
                   }
         }
         autoGrouping={

@@ -30,6 +30,9 @@ export type MoveHistoryControlsProps = {
   /** 次の元に戻すが移動でないとき（フリーボードで消した付箋を戻すとき）の名前と、英語の説明。 */
   undoName?: string;
   undoDescription?: string;
+  /** 次のやり直しが移動でないとき（マインドマップの操作をやり直すとき）の名前と、英語の説明。 */
+  redoName?: string;
+  redoDescription?: string;
 };
 
 export function MoveHistoryControls({
@@ -41,6 +44,8 @@ export function MoveHistoryControls({
   vertical = false,
   undoName,
   undoDescription,
+  redoName,
+  redoDescription,
 }: MoveHistoryControlsProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardMoveHistory");
@@ -65,7 +70,7 @@ export function MoveHistoryControls({
             },
             {
               action: redo,
-              name: t("redo"),
+              name: redoName ?? t("redo"),
               shortcut: "Ctrl / Cmd + Shift + Z",
               onClick: onRedo,
               Icon: Redo2,
@@ -82,7 +87,7 @@ export function MoveHistoryControls({
             locale === "en"
               ? direction === "undo"
                 ? (undoDescription ?? t("undoDescription"))
-                : t("redoDescription")
+                : (redoDescription ?? t("redoDescription"))
               : action.label;
           const description =
             locale === "en"

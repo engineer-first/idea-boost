@@ -6681,6 +6681,8 @@ describe("フリーボード", () => {
           childId: TARGET_NOTE_ID,
           beforeChildId: SECOND_ID,
         });
+        // やり直すボタンは、移動ではなくマインドマップの操作をやり直すと名乗る。
+        expect(screen.getByRole("button", { name: "やり直す" })).toBeEnabled();
         fireEvent.keyDown(scroller, {
           key: "z",
           metaKey: true,
