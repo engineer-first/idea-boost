@@ -58,7 +58,9 @@
 .history {
   display: flex;
   justify-content: flex-end;
-  margin-top: 20px;
+  /* 作成と参加の列（真ん中の 720px）の右端にそろえる。 */
+  width: min(100%, 720px);
+  margin: 20px auto 0;
 }
 .history a:focus-visible {
   outline-color: var(--ib-color-primary);

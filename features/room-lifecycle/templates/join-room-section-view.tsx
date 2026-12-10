@@ -1,14 +1,11 @@
 // ホーム「ルームに参加」セクションの表示専用。
 // 招待ページへ進むコード入力と、遷移中・入力エラーを表示する。
 // 招待された人の入口。作成が主役なので、作成の欄の下で小さく控えめに置く（2026-12-10 オーナーの指摘）。
+// 見出しは頭の「招待」だけ読めば自分のことだと分かる言い方にし、説明文は出さない。欄の名前
+// （招待コード）は見出しと並べて同じ言葉を 2 度見せないよう、読み上げだけに残す。
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RoomEntryField } from "../molecules/room-entry-field";
 import styles from "./room-entry-section.module.css";
 
@@ -37,9 +34,6 @@ export function JoinRoomSectionView({
       <div className={styles.joinLayout}>
         <CardHeader className={styles.joinHeader}>
           <h2>{t("title")}</h2>
-          <CardDescription className={styles.description}>
-            {t("description")}
-          </CardDescription>
         </CardHeader>
         <CardContent className={styles.joinContent}>
           <form

@@ -25,11 +25,6 @@
   gap: 2px;
   padding: 0;
 }
-.description {
-  color: var(--ib-color-muted);
-  font-size: 14px;
-  line-height: 1.8;
-}
 .create {
   container-type: inline-size;
 }
@@ -206,17 +201,6 @@
     white-space: nowrap;
   }
 }
-/* 「自分でカスタマイズ」を開いて左の列が伸びても、右の付箋の絵を見える所に留める（2026-12-10 オーナーの指摘）。
-   ホームは中の枠でスクロールするので、枠の上端（ヘッダーの下）から測る。画面が低くて絵が収まらない
-   ときは留めず、ページと一緒に流して下が切れたままにしない。 */
-@container (min-width: 720px) {
-  @media (min-height: 560px) {
-    .sample {
-      position: sticky;
-      top: 16px;
-    }
-  }
-}
 /* 作成の欄が横に広がった分、参加の欄との間は詰めて、ノートPCの高さに収める。 */
 @media (min-width: 1024px) {
   .join {
@@ -338,4 +322,57 @@
 }
 .create[data-variant="custom"] .recipe {
   margin: 8px 0 16px;
+}
+
+/* ホームは真ん中の 1 本道にする（2026-12-10 オーナーの決定）。見出しを中央に置き、その下にテーマの欄と
+   「新しいルームを作成」を 1 行に並べ、付箋の絵は下に横長で見せる。参加の欄も同じ幅に収める。 */
+.create[data-variant="home"] .createHeader {
+  text-align: center;
+}
+@container (min-width: 720px) {
+  .create[data-variant="home"] .createLayout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 28px;
+  }
+  .create[data-variant="home"] .createMain {
+    width: min(100%, 720px);
+  }
+  .create[data-variant="home"] .createHeader h2 {
+    font-size: 34px;
+  }
+  .create[data-variant="home"] form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .create[data-variant="home"] [data-slot="field"] input {
+    height: 56px;
+  }
+  .create[data-variant="home"] button[type="submit"] {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    min-height: 56px;
+    font-size: 18px;
+  }
+  .create[data-variant="home"] .recipe {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  /* 絵は画面が低いほど縮め、ノートPCの高さでも参加の欄までを初めの画面に収める。 */
+  .create[data-variant="home"] .sample {
+    width: clamp(320px, calc((100dvh - 490px) * 720 / 440), 560px);
+    max-width: 100%;
+    padding-top: 0;
+  }
+  /* 参加の見出しを、隣の欄の高さの真ん中にそろえる。 */
+  .joinHeader {
+    padding-top: 10px;
+  }
+}
+/* 参加の欄は作成の列と同じ幅で真ん中に置く。 */
+.join {
+  width: min(100%, 720px);
+  margin-inline: auto;
 }

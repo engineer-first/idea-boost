@@ -131,3 +131,9 @@ it("プリセットを変えてすぐ戻しても、最初のステップから�
   );
   expect(scene()).toBe("1-1");
 });
+
+it("付箋の絵の下に、場面の名前の文字を出さない", () => {
+  reduceMotion(false);
+  const view = renderSample();
+  expect(view.container.textContent).toBe(picture().textContent);
+});

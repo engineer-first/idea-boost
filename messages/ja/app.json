@@ -156,8 +156,7 @@
     "titleRest": "使われるアイデアまで。"
   },
   "joinRoom": {
-    "title": "ルームに参加",
-    "description": "共有された英数字6桁の招待コードを入力します。",
+    "title": "招待された方",
     "label": "招待コード",
     "placeholder": "例：AB12CD",
     "codeError": "英数字6桁で入力してください。",
