@@ -46,7 +46,7 @@ export const ROOM_TOOLS = [
   {
     name: "read_room",
     title: "ルームの盤面を読む",
-    description: `今のステップ、残り時間、AI がすること（action: write 書く／vote 投票する／wait 待つ／done 終わり）と、その説明 guide、AI に見える付箋（盤面に共有された付箋と AI 自身の付箋。mine が AI 自身。書き手の名前は入りません）、決めた課題・問い、残りの票を返します。action が wait なら wait: true で呼ぶと、ステップが変わるか AI のすることが出るまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返します。done になるまで呼び続けてください。`,
+    description: `ルームのテーマ、今のステップ、残り時間、AI がすること（action: write 書く／vote 投票する／wait 待つ／done 終わり）と、その説明 guide、AI に見える付箋（盤面に共有された付箋と AI 自身の付箋。mine が AI 自身。書き手の名前は入りません）、決めた課題・問い、残りの票を返します。action が wait なら wait: true で呼ぶと、ステップが変わるか AI のすることが出るまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返します。done になるまで呼び続けてください。`,
     schema: ReadRoomInputSchema,
     annotations: { readOnlyHint: true },
   },

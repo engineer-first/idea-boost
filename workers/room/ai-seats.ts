@@ -1,6 +1,6 @@
 // 参加者がつないだ AI の席（ADR 0055）。席は members に入れない別の表に持ち、
 // 付箋の author_id・票の user_id に席の ID を入れる。発表順・接続中の人数・投票の完了には数えない。
-// AI が見るのは、盤面に共有された付箋と AI 自身の付箋だけ。書き手の名前・ほかの人の個人の付箋は渡さない。
+// AI が見るのは、ルームのテーマと、盤面に共有された付箋と AI 自身の付箋だけ。書き手の名前・ほかの人の個人の付箋は渡さない。
 // AI ができるのは、書くステップで書くことと、投票のステップで投票することだけ。
 
 import {
@@ -52,6 +52,7 @@ import {
   publishNote,
 } from "./notes";
 import { getPhase, getPhaseRevision } from "./phase";
+import { getRoomName } from "./room-name";
 import { getTimerState } from "./timer";
 import { addUserNoteVote, countUserNoteVotes, countUserVotes } from "./votes";
 
@@ -288,8 +289,10 @@ function buildView(sql: SqlStorage, roomId: string, seat: SeatRow): AiRoomView {
   const phase = getPhase(sql);
   const closed = isRoomClosed(sql);
   const notePhase = notePhaseOf(phase);
+  const theme = getRoomName(sql)?.trim();
   const base = {
     roomId,
+    ...(theme ? { theme } : {}),
     phaseRevision: getPhaseRevision(sql),
     phase: phase.kind === "step" ? phase.phase : null,
     stepKind: stepKindOf(phase),

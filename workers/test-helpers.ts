@@ -111,6 +111,7 @@ export async function sessionCookieFor(user: TestUser): Promise<string> {
 
 export async function createRoomAs(
   user: TestUser,
+  name?: string,
 ): Promise<{ roomId: string; inviteCode: string }> {
   const res = await exports.default.fetch("https://api.test/api/rooms", {
     method: "POST",
@@ -121,6 +122,7 @@ export async function createRoomAs(
     body: JSON.stringify({
       requestId: issueCreationId().requestId,
       expectedPrincipal: user.sub,
+      ...(name === undefined ? {} : { name }),
     }),
   });
   expect(res.status).toBe(200);
