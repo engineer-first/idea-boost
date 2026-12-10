@@ -1535,6 +1535,40 @@ describe("RoomBoardCanvas", () => {
     expect(body.style.webkitLineClamp).toBe(String(Math.floor(134 / 36)));
   });
 
+  it("ボードの上のマイ付箋ドラッグプレビューを、置いた後の付箋と同じ文字・余白でボードの倍率に拡大する", () => {
+    const note = buildNote({
+      id: "board-private-preview",
+      content: "ボードへ運ぶ\n2行目",
+      fontSize: 18,
+    });
+    setup({
+      dragPreview: {
+        note,
+        left: 320,
+        top: 240,
+        width: 300,
+        height: 225,
+        boardZoom: 1.5,
+        unscaledNoteHeight: 150,
+      },
+    });
+
+    const preview = screen.getByTestId("private-note-drag-preview");
+    expect(preview).toHaveStyle({
+      left: "320px",
+      top: "240px",
+      width: "200px",
+      height: "150px",
+      transform: "scale(1.5)",
+      transformOrigin: "top left",
+    });
+    // 盤面の付箋の本文（付箋の文字の大きさ・1.5 倍の行の高さ・改行を保つ）と同じにする。
+    const body = screen.getByText(/ボードへ運ぶ/);
+    expect(body).toHaveStyle({ fontSize: "18px", lineHeight: "27px" });
+    expect(body).toHaveClass("whitespace-pre-wrap", "px-2", "pt-2");
+    expect(body).not.toHaveClass("text-sm");
+  });
+
   it.each(NOTE_COLOR_PALETTE)(
     "%s のドラッグゴースト本文は両キャンバスで対応色の前景を使う",
     (color) => {
