@@ -662,6 +662,11 @@ export function getBoardMutationForbiddenMessage(
 
 type AdvanceScope = Pick<HandlerCtx, "sql" | "broadcaster">;
 
+// 接続中が 1 人（AI の席は数えない）の投票ステップか（ADR 0037 の 1 人の例外）。
+function isSoloVoting(phase: RoomPhase, connected: readonly string[]): boolean {
+  return isVotingStep(phase) && connected.length === 1;
+}
+
 // 参加者も接続中も 1 人だけのルームの、その人の userId（AI の席は人に数えない）。
 // 外れて接続の切れた人がいるルームは、複数人のルームとして今までどおり扱う。
 function getSoloUserId(ctx: AdvanceScope): string | null {
@@ -855,17 +860,14 @@ export async function reconcileAdvanceNotice(
     await startAdvanceNotice(ctx, "votes", null);
     return false;
   }
-  // 1 人の投票の時間切れは、「まって！」で止められる予告にする（ADR 0037 の 1 人の例外）。
+  // 1 人の投票の時間切れの予告は「まって！」でも止められる（ADR 0037 の 1 人の例外）。
   // 止めた後は自動で出し直さず、本人の「次のステップへ」で進む。
   if (
     timer.status === "ended" &&
-    isVotingStep(phase) &&
-    connected.length === 1
-  ) {
-    if (!isVotesNoticeHeld(ctx.sql, getPhaseRevision(ctx.sql)))
-      await startAdvanceNotice(ctx, "votes", null);
+    isSoloVoting(phase, connected) &&
+    isVotesNoticeHeld(ctx.sql, getPhaseRevision(ctx.sql))
+  )
     return false;
-  }
   // 共有の時間切れは発表者の交代に使う（sharing.ts）。工程は進めない。
   if (timer.status === "ended" && !isSharingStep(phase))
     await startAdvanceNotice(ctx, "timer", null);
@@ -1241,10 +1243,15 @@ export const phaseHandlers: MessageHandlers<
   "phase:hold": async (ctx, message) => {
     const notice = getAdvanceNotice(ctx.sql);
     // 時間切れの予告は「＋1分」（timer:extend）でだけ止められる。
+    // 1 人の投票だけは「まって！」でも止められる（ADR 0037 の 1 人の例外）。
     if (
       !notice ||
       notice.noticeId !== message.noticeId ||
-      notice.trigger === "timer"
+      (notice.trigger === "timer" &&
+        !isSoloVoting(
+          getPhase(ctx.sql),
+          listConnectedMemberIds(ctx.sql, ctx.broadcaster),
+        ))
     ) {
       replyForbidden(ctx);
       return;
@@ -1255,7 +1262,7 @@ export const phaseHandlers: MessageHandlers<
     }
     ctx.storage.transactionSync(() => {
       clearAdvanceNotice(ctx.sql);
-      if (notice.trigger === "votes")
+      if (notice.trigger === "votes" || notice.trigger === "timer")
         holdVotesNotice(ctx.sql, notice.phaseRevision);
     });
     await syncRoomAlarm(ctx.storage, ctx.sql);

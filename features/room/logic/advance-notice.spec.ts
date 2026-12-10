@@ -4,7 +4,7 @@ import { isResultStep, isVotingStep } from "@/contracts/phase";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { SKIPPABLE_STEP_KEYS } from "@/contracts/skipped-steps";
 import {
-  advanceNoticeCauseOf,
+  advanceNoticeStopOf,
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
@@ -221,44 +221,46 @@ describe("isBoardAdvanceBlocked", () => {
   });
 });
 
-describe("advanceNoticeCauseOf", () => {
-  const me = "11111111-1111-4111-8111-111111111111";
-  it("押した人が自分なら self、ほかの人なら member", () => {
-    expect(
-      advanceNoticeCauseOf({
-        notice: { trigger: "member", initiatorUserId: me },
-        currentUserId: me,
-        timerEnded: false,
-        votesUsedUp: false,
-      }),
-    ).toBe("self");
-    expect(
-      advanceNoticeCauseOf({
-        notice: { trigger: "member", initiatorUserId: "other" },
-        currentUserId: me,
-        timerEnded: false,
-        votesUsedUp: false,
-      }),
-    ).toBe("member");
+describe("advanceNoticeStopOf", () => {
+  it("人が押した・票がそろった予告は「まって！」で止める", () => {
+    for (const trigger of ["member", "votes"] as const)
+      expect(
+        advanceNoticeStopOf({
+          trigger,
+          timerEnded: true,
+          extensionUsed: false,
+          soloVoting: false,
+        }),
+      ).toBe("hold");
   });
 
-  it("票を使い切っていない投票の予告は、時間切れで出たものとして伝える（1 人の例外）", () => {
-    const notice = { trigger: "votes" as const, initiatorUserId: null };
+  it("時間切れの予告は「＋1分」、延長を使った後は止められない", () => {
     expect(
-      advanceNoticeCauseOf({
-        notice,
-        currentUserId: me,
+      advanceNoticeStopOf({
+        trigger: "timer",
         timerEnded: true,
-        votesUsedUp: false,
+        extensionUsed: false,
+        soloVoting: false,
       }),
-    ).toBe("timer");
+    ).toBe("extend");
     expect(
-      advanceNoticeCauseOf({
-        notice,
-        currentUserId: me,
+      advanceNoticeStopOf({
+        trigger: "timer",
         timerEnded: true,
-        votesUsedUp: true,
+        extensionUsed: true,
+        soloVoting: false,
       }),
-    ).toBe("votes");
+    ).toBeNull();
+  });
+
+  it("1 人の投票の時間切れは「まって！」で止める（ADR 0037 の 1 人の例外）", () => {
+    expect(
+      advanceNoticeStopOf({
+        trigger: "timer",
+        timerEnded: true,
+        extensionUsed: true,
+        soloVoting: true,
+      }),
+    ).toBe("hold");
   });
 });

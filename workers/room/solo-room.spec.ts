@@ -124,4 +124,17 @@ describe("接続中が 1 人のルームの共有", () => {
       b.close();
     }
   });
+
+  it("参加者が 2 人いれば、接続が 1 人でも今までどおり発表の順番で出す", async () => {
+    const roomId = await setup(true);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await advance(a, roomId);
+      const notes = await notesOf(roomId);
+      expect(notes.every((note) => note.visibility === "private")).toBe(true);
+    } finally {
+      a.close();
+    }
+  });
 });

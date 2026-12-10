@@ -494,7 +494,8 @@ export function RoomBoardHeader({
         isCurrentVotingStep && phase.kind === "step"
           ? `phase-${phase.phase}`
           : null,
-      isComplete: isCurrentVotingStep && votingAllComplete,
+      // 音は票を使い切ったときだけ（1 人が 1 票で進めるときは鳴らさない）。
+      isComplete: isCurrentVotingStep && votesAllUsed,
       isDisconnected,
     },
   });

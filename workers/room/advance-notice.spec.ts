@@ -1004,7 +1004,7 @@ describe("接続中が1人の投票（ADR 0037 の 1 人の例外）", () => {
       await a.next();
       await expireTimer(roomId);
       const started = await nextOfType(a, "phase:notice");
-      expect(started.notice).toMatchObject({ trigger: "votes" });
+      expect(started.notice).toMatchObject({ trigger: "timer" });
       a.ws.send(
         JSON.stringify({
           type: "phase:hold",
@@ -1013,6 +1013,30 @@ describe("接続中が1人の投票（ADR 0037 の 1 人の例外）", () => {
       );
       expect(await nextOfType(a, "phase:notice")).toMatchObject({
         notice: null,
+      });
+      // 止めた後は、時間切れの処理が走り直しても自動では出し直さない。
+      await runInRoomDO(roomId, async (room) => {
+        await room.alarm();
+      });
+      expect(await noticeRows(roomId)).toEqual([]);
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+    } finally {
+      a.close();
+    }
+  });
+
+  it("時間切れの予告の間に「＋1分」を押すと、予告を消して 1 分の計時を始める", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeOneVote(roomId);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await expireTimer(roomId);
+      await nextOfType(a, "phase:notice");
+      a.ws.send(JSON.stringify({ type: "timer:extend" }));
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
+        notice: null,
+        reason: "extended",
       });
       expect(await phaseOf(roomId)).toEqual(step(1, 4));
     } finally {

@@ -138,25 +138,21 @@ export function getAdvanceNoticeSecondsLeft(
   return Math.max(0, Math.ceil((endsAt - (now + serverOffsetMs)) / 1000));
 }
 
-export type AdvanceNoticeCause = "member" | "self" | "votes" | "timer";
-
 /**
- * 予告の帯の 1 行目に出す理由。投票の予告は、自分が票を使い切っていないまま時間切れで出たなら
- * （接続中が 1 人のときだけ起きる。ADR 0037 の 1 人の例外）「時間になりました」と伝える。
+ * 予告の帯の止めるボタン。時間切れの予告は「＋1分」（延長を使った後は止められない）、
+ * それ以外は「まって！」。1 人の投票の時間切れだけは「まって！」で止める（ADR 0037 の 1 人の例外）。
  */
-export function advanceNoticeCauseOf({
-  notice,
-  currentUserId,
+export function advanceNoticeStopOf({
+  trigger,
   timerEnded,
-  votesUsedUp,
+  extensionUsed,
+  soloVoting,
 }: {
-  notice: { trigger: AdvanceNotice["trigger"]; initiatorUserId: string | null };
-  currentUserId: string;
+  trigger: AdvanceNotice["trigger"];
   timerEnded: boolean;
-  votesUsedUp: boolean;
-}): AdvanceNoticeCause {
-  if (notice.trigger === "member")
-    return notice.initiatorUserId === currentUserId ? "self" : "member";
-  if (notice.trigger === "votes" && timerEnded && !votesUsedUp) return "timer";
-  return notice.trigger;
+  extensionUsed: boolean;
+  soloVoting: boolean;
+}): "hold" | "extend" | null {
+  if (trigger !== "timer" || soloVoting) return "hold";
+  return timerEnded && !extensionUsed ? "extend" : null;
 }

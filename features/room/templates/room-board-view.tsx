@@ -75,7 +75,7 @@ import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
-  advanceNoticeCauseOf,
+  advanceNoticeStopOf,
   isBoardAdvanceBlocked,
 } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
@@ -2262,13 +2262,21 @@ export function RoomBoardView({
       ? advanceNotice.notice
       : null;
   const advanceNoticeCause =
+    shownAdvanceNotice?.trigger === "member"
+      ? shownAdvanceNotice.initiatorUserId === currentUserId
+        ? "self"
+        : "member"
+      : (shownAdvanceNotice?.trigger ?? "member");
+  const advanceNoticeStop =
     shownAdvanceNotice === null
-      ? "member"
-      : advanceNoticeCauseOf({
-          notice: shownAdvanceNotice,
-          currentUserId,
+      ? null
+      : advanceNoticeStopOf({
+          trigger: shownAdvanceNotice.trigger,
           timerEnded: timer.status === "ended",
-          votesUsedUp: completedVoterIds.includes(currentUserId),
+          extensionUsed:
+            timer.status === "ended" && timer.extensionUsed === true,
+          soloVoting:
+            isVotingStep(phase) && progress?.connectedUserIds.length === 1,
         });
 
   const hasMoveHistory = moveHistory !== undefined;
@@ -3651,19 +3659,20 @@ export function RoomBoardView({
                       durationMs={shownAdvanceNotice.durationMs}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       stop={
-                        shownAdvanceNotice.trigger === "timer"
-                          ? timer.status === "ended" && !timer.extensionUsed
+                        advanceNoticeStop === "extend"
+                          ? {
+                              kind: "extend",
+                              onStop: onTimerExtend,
+                              disabled: isDisconnected,
+                            }
+                          : advanceNoticeStop === "hold"
                             ? {
-                                kind: "extend",
-                                onStop: onTimerExtend,
-                                disabled: isDisconnected,
+                                kind: "hold",
+                                onStop: () => onHoldAdvanceNotice?.(),
+                                disabled:
+                                  isDisconnected || !onHoldAdvanceNotice,
                               }
                             : null
-                          : {
-                              kind: "hold",
-                              onStop: () => onHoldAdvanceNotice?.(),
-                              disabled: isDisconnected || !onHoldAdvanceNotice,
-                            }
                       }
                     />
                   </div>
