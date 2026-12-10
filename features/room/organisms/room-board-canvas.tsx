@@ -297,6 +297,8 @@ export type RoomBoardCanvasProps = {
     width: number;
     height: number;
     noteDisplayScale?: number;
+    /** ボードの上にある間の倍率。置いた後の付箋と同じ形（幅・高さ・文字）をこの倍率で描く。 */
+    boardZoom?: number;
     unscaledNoteHeight?: number;
     clipPath?: string;
   } | null;
@@ -957,6 +959,8 @@ export function RoomBoardCanvas({
   useEffect(() => {
     if (phoneAddMode && selectionIds.length === 0) setPhoneAddMode(false);
   }, [phoneAddMode, selectionIds.length]);
+  // マイ付箋のドラッグプレビューを、置いた後の付箋の元の大きさから拡大・縮小する倍率。
+  const previewScale = dragPreview?.boardZoom ?? dragPreview?.noteDisplayScale;
   const renderGroups = getBoardRenderGroups(
     // たたんだ枝で隠した付箋は枠に含めない。
     hiddenNoteIds.size > 0
@@ -2526,27 +2530,36 @@ export function RoomBoardCanvas({
                   top: dragPreview.top,
                   clipPath: dragPreview.clipPath,
                   width:
-                    dragPreview.noteDisplayScale === undefined
-                      ? dragPreview.width
-                      : NOTE_WIDTH,
+                    previewScale === undefined ? dragPreview.width : NOTE_WIDTH,
                   height: dragPreview.unscaledNoteHeight ?? dragPreview.height,
-                  ...(dragPreview.noteDisplayScale === undefined
+                  ...(previewScale === undefined
                     ? {}
                     : {
-                        transform: `scale(${dragPreview.noteDisplayScale})`,
+                        transform: `scale(${previewScale})`,
                         transformOrigin: "top left",
                       }),
                 }}
               >
                 <p
-                  className={`min-h-0 flex-1 overflow-hidden p-2 text-foreground ${dragPreview.noteDisplayScale === undefined ? "text-sm" : ""}`}
+                  className={
+                    dragPreview.boardZoom === undefined
+                      ? `min-h-0 flex-1 overflow-hidden p-2 text-foreground ${dragPreview.noteDisplayScale === undefined ? "text-sm" : ""}`
+                      : // 盤面の付箋の本文（NoteCard の textarea）と同じ余白・折り返しにする。
+                        "min-h-0 flex-1 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
+                  }
                   style={
-                    dragPreview.noteDisplayScale === undefined
-                      ? undefined
-                      : getMapDragPreviewTextStyle(
-                          dragPreview.noteDisplayScale,
-                          dragPreview.unscaledNoteHeight ?? dragPreview.height,
-                        )
+                    dragPreview.boardZoom !== undefined
+                      ? {
+                          fontSize: `${dragPreview.note.fontSize}px`,
+                          lineHeight: `${Math.ceil(dragPreview.note.fontSize * 1.5)}px`,
+                        }
+                      : dragPreview.noteDisplayScale === undefined
+                        ? undefined
+                        : getMapDragPreviewTextStyle(
+                            dragPreview.noteDisplayScale,
+                            dragPreview.unscaledNoteHeight ??
+                              dragPreview.height,
+                          )
                   }
                 >
                   {/* 編集を確定した直後に運ぶと、保存の応答前は下書きだけが新しい。 */}

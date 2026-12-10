@@ -95,6 +95,8 @@ export type RoomBoardInteractions = {
     width: number;
     height: number;
     noteDisplayScale?: number;
+    /** ボードの上にある間の倍率。置いた後の付箋と同じ形（幅・高さ・文字）をこの倍率で描く。 */
+    boardZoom?: number;
     unscaledNoteHeight?: number;
     clipPath?: string;
   } | null;
@@ -601,6 +603,54 @@ export function useRoomBoardInteractions({
               width: displayWidth,
               height: displayHeight,
               noteDisplayScale: displayScale * responsiveScale,
+              unscaledNoteHeight: unscaledHeight,
+            };
+          }
+          const boardBounds = boardScrollerRef.current?.getBoundingClientRect();
+          const isPointerOverBoard =
+            boardBounds !== undefined &&
+            drag.clientX >= boardBounds.left &&
+            drag.clientX <= boardBounds.right &&
+            drag.clientY >= boardBounds.top &&
+            drag.clientY <= boardBounds.bottom;
+          if (
+            !usesIdeaMapViewport &&
+            !isIdeaValueFeasibilityMappingStep &&
+            !isPersonalWritingStep(phase) &&
+            canPublish &&
+            !isPointerOverToolbar &&
+            isPointerOverBoard
+          ) {
+            // ボードの上では、離した後に盤面へ描く大きさ（ボードの倍率）で運ぶ。
+            // 掴んだ割合は離したときの位置の計算と同じなので、置いた付箋は見た目の所に来る。
+            const boardZoom =
+              Number.isFinite(cameraRef.current.zoom) &&
+              cameraRef.current.zoom > 0
+                ? cameraRef.current.zoom
+                : 1;
+            const unscaledHeight = getNoteHeight(
+              drag.note.content,
+              drag.note.fontSize,
+            );
+            const width = NOTE_WIDTH * boardZoom;
+            const height = unscaledHeight * boardZoom;
+            return {
+              ...preview,
+              left:
+                drag.clientX -
+                (drag.previewWidth
+                  ? drag.previewOffsetX / drag.previewWidth
+                  : 0) *
+                  width,
+              top:
+                drag.clientY -
+                (drag.previewHeight
+                  ? drag.previewOffsetY / drag.previewHeight
+                  : 0) *
+                  height,
+              width,
+              height,
+              boardZoom,
               unscaledNoteHeight: unscaledHeight,
             };
           }
