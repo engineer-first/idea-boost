@@ -100,6 +100,7 @@ import {
 } from "../logic/group-move";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
@@ -434,6 +435,8 @@ export type RoomBoardViewProps = {
   branchStartNoteId?: string | null;
   onBranchStartHandled?: () => void;
   onConnectBranch?: (parentId: string, childId: string) => void;
+  /** マインドマップで掴んでいる付箋を今離したら何をするか（盤面が知らせる）。 */
+  onMindMapDropIntent?: (intent: MindMapDropIntent | null) => void;
   onDisconnectBranch?: (childId: string) => void;
   onBranchToolUsed?: (action: BranchToolAction) => void;
   onDuplicateNotes?: (noteIds: string[]) => void;
@@ -622,6 +625,7 @@ export function RoomBoardView({
   branchStartNoteId,
   onBranchStartHandled,
   onConnectBranch,
+  onMindMapDropIntent,
   onDisconnectBranch,
   onBranchToolUsed,
   onDuplicateNotes,
@@ -3466,6 +3470,7 @@ export function RoomBoardView({
                 branchStartNoteId={branchStartNoteId}
                 onBranchStartHandled={onBranchStartHandled}
                 onConnectBranch={onConnectBranch}
+                onMindMapDropIntent={onMindMapDropIntent}
                 onDisconnectBranch={onDisconnectBranch}
                 onBranchToolUsed={onBranchToolUsed}
                 onDuplicateNotes={onDuplicateNotes}

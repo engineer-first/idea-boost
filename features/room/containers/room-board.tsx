@@ -15,6 +15,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -65,11 +66,15 @@ import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
-import type { Member } from "../logic/room-reducer";
+import {
+  applyBoardBranchServerMessage,
+  type Member,
+} from "../logic/room-reducer";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
@@ -176,6 +181,9 @@ function getPersonalNoteExamples(
 }
 
 const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];
+
+// 掴んで離した並べ替えを、届くまで先に並べておく長さ。
+const PENDING_BRANCH_MOVE_MS = 3_000;
 
 export function RoomBoard({
   roomId,
@@ -916,6 +924,38 @@ export function RoomBoard({
       send({ type: "branch:connect", parentId, childId }),
     [send],
   );
+  // 掴んで離した並べ替え・つなぎ直しは、届くまでこの画面だけ先に並べる（元の場所へ戻りかけない）。
+  // 枝が届いて変わったら（または届かずに時間が過ぎたら）外す。
+  const [pendingBranchMove, setPendingBranchMove] = useState<{
+    base: typeof roomState.branches;
+    message: Extract<ServerMessage, { type: "branch:added" }>;
+  } | null>(null);
+  const shownBranches = useMemo(
+    () =>
+      pendingBranchMove?.base === roomState.branches
+        ? applyBoardBranchServerMessage(
+            roomState.branches,
+            pendingBranchMove.message,
+          )
+        : roomState.branches,
+    [pendingBranchMove, roomState.branches],
+  );
+  useEffect(() => {
+    if (!pendingBranchMove) return;
+    const timer = setTimeout(
+      () => setPendingBranchMove(null),
+      PENDING_BRANCH_MOVE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [pendingBranchMove]);
+  // マインドマップで掴んでいる付箋を今離したら何をするか（盤面が線や輪で見せている内容）。
+  const mindMapDropRef = useRef<MindMapDropIntent | null>(null);
+  const handleMindMapDropIntent = useCallback(
+    (intent: MindMapDropIntent | null) => {
+      mindMapDropRef.current = intent;
+    },
+    [],
+  );
   const handleDisconnectBranch = useCallback(
     (childId: string) => send({ type: "branch:disconnect", childId }),
     [send],
@@ -1062,13 +1102,14 @@ export function RoomBoard({
     [candidates.notes],
   );
   // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
-  const boardNotes = useMindMapNotes(sharedBoardNotes, roomState.branches, {
-    // 盤面が並べるとき（フリーボードの最中で、枝の道具を使う）と同じ条件にする。
-    on:
-      roomState.boardMode === "free" &&
-      roomState.phase.kind === "free" &&
-      isAutoLayoutOn(roomState.boardFeatures) &&
-      isBoardFeatureOn(roomState.boardFeatures, "branch"),
+  // 盤面が並べるとき（フリーボードの最中で、枝の道具を使う）と同じ条件にする。
+  const mindMapLayoutOn =
+    roomState.boardMode === "free" &&
+    roomState.phase.kind === "free" &&
+    isAutoLayoutOn(roomState.boardFeatures) &&
+    isBoardFeatureOn(roomState.boardFeatures, "branch");
+  const boardNotes = useMindMapNotes(sharedBoardNotes, shownBranches, {
+    on: mindMapLayoutOn,
     noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
   });
   const boardPrivateNotes = notes.notes.filter(
@@ -1122,6 +1163,61 @@ export function RoomBoard({
     () => continuationFitAreas(roomState.continuation),
     [roomState.continuation],
   );
+  // 並べる部屋で掴んだ付箋を離したとき。子の付箋は置いた位置を保存せず（並びの場所へ戻る）、
+  // 盤面が見せていた並べ替え・つなぎ直しを送る。別の付箋へつなぐ根も、つないだ先の並びに入るので保存しない。
+  const mindMapDropContextRef = useRef({
+    on: mindMapLayoutOn,
+    branches: roomState.branches,
+  });
+  useLayoutEffect(() => {
+    mindMapDropContextRef.current = {
+      on: mindMapLayoutOn,
+      branches: roomState.branches,
+    };
+  });
+  const handleNoteDragEnd = useCallback(
+    (noteId: string, x: number, y: number) => {
+      const drop =
+        mindMapDropRef.current?.childId === noteId
+          ? mindMapDropRef.current
+          : null;
+      mindMapDropRef.current = null;
+      const { on, branches } = mindMapDropContextRef.current;
+      if (
+        on &&
+        (drop !== null || branches.some((branch) => branch.childId === noteId))
+      )
+        notes.cancelNoteDrag(noteId);
+      else notes.endNoteDrag(noteId, x, y);
+      if (!drop) return;
+      const beforeChildId = drop.kind === "reorder" ? drop.beforeChildId : null;
+      const sent =
+        send({
+          type: "branch:connect",
+          parentId: drop.parentId,
+          childId: drop.childId,
+          beforeChildId,
+        }) !== false;
+      if (sent)
+        setPendingBranchMove({
+          base: branches,
+          message: {
+            type: "branch:added",
+            branch: { parentId: drop.parentId, childId: drop.childId },
+            beforeChildId,
+          },
+        });
+      handleBranchToolUsed(drop.kind === "reorder" ? "reorder" : "connect");
+    },
+    [notes.cancelNoteDrag, notes.endNoteDrag, send, handleBranchToolUsed],
+  );
+  const handleNoteDragCancel = useCallback(
+    (noteId: string) => {
+      mindMapDropRef.current = null;
+      notes.cancelNoteDrag(noteId);
+    },
+    [notes.cancelNoteDrag],
+  );
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
@@ -1149,8 +1245,8 @@ export function RoomBoard({
     isFollowingPresenter: isFollowingPresenterView,
     onNoteDragStart: notes.startNoteDrag,
     onNoteDragMove: notes.moveNote,
-    onNoteDragEnd: notes.endNoteDrag,
-    onNoteDragCancel: notes.cancelNoteDrag,
+    onNoteDragEnd: handleNoteDragEnd,
+    onNoteDragCancel: handleNoteDragCancel,
     onPrivateNotePublish: handlePrivateNotePublish,
     onCursorMove: cursorPresence.updateCursor,
     onCursorLeave: cursorPresence.leaveCanvas,
@@ -2032,7 +2128,7 @@ export function RoomBoard({
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
         onDeleteStroke={handleDeleteStroke}
-        branches={roomState.branches}
+        branches={shownBranches}
         onGrowBranch={handleGrowBranch}
         branchDraftColor={
           roomState.members.find((member) => member.userId === currentUserId)
@@ -2041,6 +2137,7 @@ export function RoomBoard({
         branchStartNoteId={mindMapCenterId}
         onBranchStartHandled={handleBranchStartHandled}
         onConnectBranch={handleConnectBranch}
+        onMindMapDropIntent={handleMindMapDropIntent}
         onDisconnectBranch={handleDisconnectBranch}
         onBranchToolUsed={handleBranchToolUsed}
         onDuplicateNotes={handleDuplicateNotes}

@@ -6547,6 +6547,153 @@ describe("フリーボード", () => {
       });
     });
 
+    describe("並べる部屋で付箋を掴んで動かす", () => {
+      const SECOND_ID = "12121212-1212-4212-8212-121212121212";
+      const GRANDCHILD_ID = "13131313-1313-4313-8313-131313131313";
+      const mapWithBranches = () => {
+        const result = connectWithSnapshot(
+          [
+            protocolNote({ x: 400, y: 300 }),
+            protocolNote({ id: TARGET_NOTE_ID, x: 2000, y: 2000 }),
+            protocolNote({ id: SECOND_ID, x: 2000, y: 2400 }),
+            protocolNote({ id: GRANDCHILD_ID, x: 2000, y: 2800 }),
+          ],
+          {
+            phase: { kind: "free" },
+            timer: { status: "idle" },
+            boardMode: "free",
+            boardFeatures: { pen: true, autoLayout: true },
+          },
+        );
+        for (const [parentId, childId] of [
+          [NOTE_ID, TARGET_NOTE_ID],
+          [NOTE_ID, SECOND_ID],
+          [TARGET_NOTE_ID, GRANDCHILD_ID],
+        ])
+          act(() =>
+            result.socket.simulateServerMessage({
+              type: "branch:added",
+              branch: { parentId, childId },
+            }),
+          );
+        screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+          new DOMRect(0, 0, 800, 600);
+        return result;
+      };
+      const at = (id: string) => {
+        const element = screen.getByTestId(`board-note-${id}`);
+        return {
+          x: Number.parseFloat(element.style.left),
+          y: Number.parseFloat(element.style.top),
+        };
+      };
+      const grab = (id: string) => {
+        const surface = within(
+          screen.getByTestId(`board-note-${id}`),
+        ).getByRole("button", { name: "付箋" });
+        fireEvent.pointerDown(surface, {
+          pointerId: 7,
+          button: 0,
+          buttons: 1,
+          clientX: 100,
+          clientY: 100,
+        });
+        return {
+          // 途中位置は次の描画の時に盤面へ届くので、1 こま待つ。
+          move: async (dx: number, dy: number) => {
+            for (const step of [0.5, 1])
+              fireEvent.pointerMove(surface, {
+                pointerId: 7,
+                buttons: 1,
+                clientX: 100 + dx * step,
+                clientY: 100 + dy * step,
+              });
+            await act(
+              () => new Promise((resolve) => requestAnimationFrame(resolve)),
+            );
+          },
+          drop: (dx: number, dy: number) =>
+            fireEvent.pointerUp(screen.getByTestId("board-scroller"), {
+              pointerId: 7,
+              clientX: 100 + dx,
+              clientY: 100 + dy,
+            }),
+        };
+      };
+      const connects = (socket: FakeWebSocket) =>
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "branch:connect");
+
+      it("子を掴むと、孫ごと掴んだ所へついてきて、兄弟の下へ離すと最後への並べ替えを送る", async () => {
+        const { socket } = mapWithBranches();
+        const before = at(TARGET_NOTE_ID);
+        const grandchild = at(GRANDCHILD_ID);
+        const second = at(SECOND_ID);
+        const hand = grab(TARGET_NOTE_ID);
+        const dy = second.y - before.y + 200;
+        await hand.move(10, dy);
+        expect(at(TARGET_NOTE_ID)).toEqual({
+          x: before.x + 10,
+          y: before.y + dy,
+        });
+        expect(at(GRANDCHILD_ID)).toEqual({
+          x: grandchild.x + 10,
+          y: grandchild.y + dy,
+        });
+        hand.drop(10, dy);
+        expect(connects(socket)).toEqual([
+          {
+            type: "branch:connect",
+            parentId: NOTE_ID,
+            childId: TARGET_NOTE_ID,
+            beforeChildId: null,
+          },
+        ]);
+        // 応答を待たずに新しい並びへ移る（元の場所へ戻りかけない）。
+        expect(at(SECOND_ID).y).toBe(before.y);
+        expect(at(TARGET_NOTE_ID).y).toBeGreaterThan(at(SECOND_ID).y);
+        // 届いた枝で置き換えても同じ並び。
+        act(() =>
+          socket.simulateServerMessage({
+            type: "branch:added",
+            branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+            beforeChildId: null,
+          }),
+        );
+        expect(at(TARGET_NOTE_ID).y).toBeGreaterThan(at(SECOND_ID).y);
+      });
+
+      it("何もない所へ離すと、何も送らず元の並びの場所へ戻る", async () => {
+        const { socket } = mapWithBranches();
+        const before = at(SECOND_ID);
+        const hand = grab(SECOND_ID);
+        await hand.move(400, 900);
+        hand.drop(400, 900);
+        expect(connects(socket)).toEqual([]);
+        expect(at(SECOND_ID)).toEqual(before);
+      });
+
+      it("列から出して別の付箋に寄せて離すと、その付箋へつなぎ直す", async () => {
+        const { socket } = mapWithBranches();
+        const second = at(SECOND_ID);
+        const grandchild = at(GRANDCHILD_ID);
+        const hand = grab(SECOND_ID);
+        const dx = grandchild.x - second.x;
+        const dy = grandchild.y - second.y;
+        await hand.move(dx, dy);
+        hand.drop(dx, dy);
+        expect(connects(socket)).toEqual([
+          {
+            type: "branch:connect",
+            parentId: GRANDCHILD_ID,
+            childId: SECOND_ID,
+            beforeChildId: null,
+          },
+        ]);
+      });
+    });
+
     it("自由に置く部屋では、枝でつないでも付箋は置いた所のまま", () => {
       const { socket } = connectWithSnapshot(
         [

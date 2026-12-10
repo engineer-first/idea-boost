@@ -4,7 +4,11 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { BOARD_BRANCH_GAP_X, type BoardBranch } from "@/contracts/board-branch";
+import {
+  BOARD_BRANCH_GAP_X,
+  type BoardBranch,
+  descendantsOf,
+} from "@/contracts/board-branch";
 import type { NoteStyle } from "@/contracts/note-style";
 import { bubbleNoteSize } from "@/features/notes";
 
@@ -100,6 +104,35 @@ export function layoutMindMap(
     if (!hasParent.has(box.id) && childrenOf.has(box.id))
       placeChildren(box, box.x, box.y + box.height / 2);
   return positions;
+}
+
+/**
+ * 掴んでいる付箋を掴んだ位置に置き、その子孫も同じだけずらす（枝ごと持ち運ぶ）。
+ * `positions` は掴む前の場所。そこに無い付箋は動かさない。ほかの付箋は並びのまま。
+ */
+export function followMovingNotes(
+  positions: ReadonlyMap<string, { x: number; y: number }>,
+  held: ReadonlyMap<string, { x: number; y: number }>,
+  branches: readonly BoardBranch[],
+): ReadonlyMap<string, { x: number; y: number }> {
+  let next: Map<string, { x: number; y: number }> | null = null;
+  for (const [id, at] of held) {
+    const slot = positions.get(id);
+    if (!slot) continue;
+    next ??= new Map(positions);
+    const dx = at.x - slot.x;
+    const dy = at.y - slot.y;
+    next.set(id, at);
+    for (const descendant of descendantsOf(branches, id)) {
+      const position = positions.get(descendant);
+      if (position)
+        next.set(descendant, {
+          x: clamp(position.x + dx),
+          y: clamp(position.y + dy),
+        });
+    }
+  }
+  return next ?? positions;
 }
 
 /** 並べた位置を付箋に当てる。動かない付箋（と、何も動かないときの配列）はそのまま返す。 */

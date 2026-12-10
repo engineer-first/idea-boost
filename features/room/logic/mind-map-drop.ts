@@ -1,0 +1,137 @@
+import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import { MIND_MAP_GAP_Y } from "./mind-map-layout";
+
+/** 盤面に描いている付箋の位置と大きさ（掴んでいる付箋は掴んだ位置）。 */
+type DropBox = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/** 掴んだ付箋を離したときにすること。何もしない（元の場所へ戻る）ときは null。 */
+export type MindMapDropIntent =
+  | {
+      kind: "reorder";
+      parentId: string;
+      childId: string;
+      /** この兄弟の前へ入れる。null は最後。 */
+      beforeChildId: string | null;
+      /** 入る所に引く線（盤面の座標）。 */
+      line: { x: number; y: number; width: number };
+    }
+  | {
+      kind: "connect";
+      parentId: string;
+      childId: string;
+      /** つなぐ先の付箋の右端から、掴んだ付箋の左端へ引く線。 */
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+    };
+
+// 並んだ列からこれより横へ出すと、並べ替えではなく別の付箋へのつなぎ直しを探す。
+export const MIND_MAP_COLUMN_SLACK = 50;
+// 付箋のまわりのこの幅までに掴んだ付箋の真ん中が入れば、その付箋に寄せたとみなす。
+export const MIND_MAP_DROP_REACH = 24;
+
+const centerOf = (box: DropBox) => ({
+  x: box.x + box.width / 2,
+  y: box.y + box.height / 2,
+});
+
+/**
+ * マインドマップで掴んでいる付箋を、今離したら何をするか。
+ * - 並んだ列の中で上下に動かしたら、兄弟のあいだへの並べ替え。
+ * - 列から横へ出して別の付箋に寄せたら、その付箋の子へつなぎ直す（根の付箋も同じ）。
+ * - それ以外（何もない所・自分の子孫・今の親・今と同じ順）は何もせず、元の場所へ戻る。
+ * `slots` は掴む前に並んでいた位置（子の付箋だけ）。枝の並びの順が兄弟の順。
+ */
+export function mindMapDropIntent({
+  boxes,
+  slots,
+  branches,
+  draggedId,
+}: {
+  boxes: readonly DropBox[];
+  slots: ReadonlyMap<string, { x: number; y: number }>;
+  branches: readonly BoardBranch[];
+  draggedId: string;
+}): MindMapDropIntent | null {
+  const byId = new Map(boxes.map((box) => [box.id, box]));
+  const dragged = byId.get(draggedId);
+  if (!dragged) return null;
+  const parentId = branches.find(
+    (branch) => branch.childId === draggedId,
+  )?.parentId;
+  const slot = slots.get(draggedId);
+  const held = centerOf(dragged);
+
+  if (
+    parentId !== undefined &&
+    slot &&
+    Math.abs(dragged.x - slot.x) <= MIND_MAP_COLUMN_SLACK
+  ) {
+    const siblingIds = branches
+      .filter((branch) => branch.parentId === parentId)
+      .map((branch) => branch.childId);
+    const siblings = siblingIds
+      .filter((id) => id !== draggedId)
+      .flatMap((id) => {
+        const sibling = byId.get(id);
+        return sibling ? [sibling] : [];
+      });
+    const before = siblings.find((sibling) => centerOf(sibling).y > held.y);
+    const beforeChildId = before?.id ?? null;
+    const currentNext = siblingIds[siblingIds.indexOf(draggedId) + 1] ?? null;
+    if (beforeChildId === currentNext) return null;
+    const last = siblings.at(-1);
+    return {
+      kind: "reorder",
+      parentId,
+      childId: draggedId,
+      beforeChildId,
+      line: {
+        x: slot.x,
+        y: before
+          ? before.y - MIND_MAP_GAP_Y / 2
+          : last
+            ? last.y + last.height + MIND_MAP_GAP_Y / 2
+            : slot.y,
+        width: Math.max(dragged.width, ...siblings.map((box) => box.width)),
+      },
+    };
+  }
+
+  const excluded = new Set([
+    draggedId,
+    ...descendantsOf(branches, draggedId),
+    ...(parentId === undefined ? [] : [parentId]),
+  ]);
+  let target: DropBox | null = null;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const box of boxes) {
+    if (excluded.has(box.id)) continue;
+    if (
+      held.x < box.x - MIND_MAP_DROP_REACH ||
+      held.x > box.x + box.width + MIND_MAP_DROP_REACH ||
+      held.y < box.y - MIND_MAP_DROP_REACH ||
+      held.y > box.y + box.height + MIND_MAP_DROP_REACH
+    )
+      continue;
+    const center = centerOf(box);
+    const distance = Math.hypot(center.x - held.x, center.y - held.y);
+    if (distance < nearest) {
+      nearest = distance;
+      target = box;
+    }
+  }
+  if (!target) return null;
+  return {
+    kind: "connect",
+    parentId: target.id,
+    childId: draggedId,
+    from: { x: target.x + target.width, y: target.y + target.height / 2 },
+    to: { x: dragged.x, y: held.y },
+  };
+}
