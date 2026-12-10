@@ -616,3 +616,48 @@ test.each(sizes([768, 1024]))(
     }
   },
 );
+
+// 「↶ 個人」は戻る補助の操作なので、次への主色の面（青地・白）と今のステップの水色と見分ける。
+// 白地・青の枠・青の文字と矢印にし、ホバーで淡い青の面にする（#2036、2026-12-10 のオーナーの指定）。
+test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
+  "%i×%iで「↶ 個人」は白地に青の枠と文字で、ホバーで淡い青になる",
+  async (width, height) => {
+    await page.setViewportSize({ width, height });
+    // 広い画面は現在地の札を出さず、ステップバーに「↶ 個人」を置く。
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-1-step-3&viewMode=story`,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const restart = page
+      .getByTestId(
+        width >= 900 ? "phase-step-trail-restart" : "board-location-restart",
+      )
+      .first();
+    await restart.waitFor();
+    const colors = () =>
+      restart.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const icon = el.querySelector("svg");
+        return {
+          background: style.backgroundColor,
+          border: style.borderTopColor,
+          borderWidth: style.borderTopWidth,
+          color: style.color,
+          icon: icon ? getComputedStyle(icon).color : null,
+        };
+      });
+    const primary = "rgb(3, 94, 222)";
+    expect(await colors()).toEqual({
+      background: "rgb(255, 255, 255)",
+      border: primary,
+      borderWidth: "1px",
+      color: primary,
+      icon: primary,
+    });
+    await page.mouse.move(0, 0);
+    await restart.hover();
+    await expect
+      .poll(async () => (await colors()).background)
+      .toBe("rgb(232, 241, 255)");
+  },
+);

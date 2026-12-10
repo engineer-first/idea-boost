@@ -151,8 +151,9 @@
     transparent
   );
 }
-/* 共有を終えて戻れる間の「個人」。次への矢印と同じ青の地に白の文字・矢印で、押せることを示す。
-   今のステップの水色（塗りの淡い色）と区別する。幅と高さは完了の「個人」と同じにして、帯をずらさない。 */
+/* 共有を終えて戻れる間の「個人」。戻るのは補助の操作なので、次への矢印の主色の面（青地・白）とも
+   今のステップの水色（塗りの淡い色）とも分け、白地に青の枠・文字・矢印で押せることを示す
+   （DESIGN.md の補助のボタン）。枠の 1px は余白から引き、幅と高さは完了の「個人」と同じにして帯をずらさない。 */
 .step:has(> .restartButton) {
   padding: 0;
 }
@@ -161,20 +162,25 @@
   align-items: center;
   gap: 5px;
   height: 100%;
-  padding-inline: 4px 10px;
+  padding-inline: 3px 9px;
+  border: 1px solid var(--ib-color-primary);
   border-radius: inherit;
-  background: var(--ib-color-primary);
-  color: var(--ib-color-on-primary);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-primary);
   font: inherit;
   cursor: pointer;
 }
-/* 完了の印の緑（.step[data-state="done"] .mark）より強く、矢印も白にする。 */
+/* 完了の印の緑（.step[data-state="done"] .mark）より強く、矢印も文字と同じ青にする。 */
 .step[data-state="done"] .restartButton .mark {
   background: transparent;
   color: inherit;
 }
+/* 押せない間は、ほかのボタンと同じく面を外して破線の枠にする。 */
 .restartButton:disabled {
-  opacity: 0.45;
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
   cursor: default;
 }
 .phase:focus-visible,
@@ -184,7 +190,7 @@
   outline-offset: 1px;
 }
 .restartButton:enabled:hover {
-  background: var(--ib-color-primary-strong);
+  background: var(--ib-color-primary-soft);
 }
 /* タイマーが終わった間は、今のステップと次の間の線を矢印に替え、次へ進めることを知らせる。 */
 .step[data-state="current"]:has(> .nextArrow) + .step::before {
