@@ -152,6 +152,7 @@ async function runTool(
   userId: string,
   name: string,
   input: unknown,
+  connectedAt: number | null,
 ): Promise<ToolResult | null> {
   switch (name) {
     case "list_my_rooms": {
@@ -261,7 +262,7 @@ async function runTool(
     case "answer_my_request":
       return answerMyRequest(env, userId, input);
     default:
-      return runRoomTool(env, userId, name, input);
+      return runRoomTool(env, userId, name, input, connectedAt);
   }
 }
 
@@ -283,12 +284,16 @@ function rpcError(
   );
 }
 
-/** トークンを確かめた後の MCP の呼び出し。userId は本人が許可したときのアカウント。 */
+/**
+ * トークンを確かめた後の MCP の呼び出し。userId は本人が許可したときのアカウント。
+ * connectedAt はその許可をした時刻（記録の無い古い許可は null）。
+ */
 export async function handlePrdMcp(
   request: Request,
   env: ApiWorkerEnv,
   userId: string,
   waitUntil: (promise: Promise<unknown>) => void = () => {},
+  connectedAt: number | null = null,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -354,6 +359,7 @@ export async function handlePrdMcp(
         userId,
         call.data.name,
         call.data.arguments,
+        connectedAt,
       );
       if (!result)
         return rpcError(id, -32602, `Unknown tool: ${call.data.name}`);

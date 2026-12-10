@@ -116,12 +116,33 @@ export class WritingInterviewService {
     },
   ) {}
 
+  // このルームの今の動きで、返事を待っているステップ（phase-step）。ルームが止まると消える。
+  private readonly inFlight = new Set<string>();
+
   private get sql(): SqlStorage {
     return this.deps.storage.sql;
   }
 
+  // 返事を待つ間にルームが止まると、行が待ちのまま残る。今の動きで待っていない物は失敗にする
+  // （何も出さず、作り直さない）。
+  private settleOrphans(): void {
+    const orphans = this.sql
+      .exec<{ phase: number; step: number }>(
+        "SELECT phase, step FROM writing_interviews WHERE status = 'pending'",
+      )
+      .toArray()
+      .filter(({ phase, step }) => !this.inFlight.has(`${phase}-${step}`));
+    for (const { phase, step } of orphans)
+      this.sql.exec(
+        "UPDATE writing_interviews SET status='failed' WHERE phase=?1 AND step=?2 AND status='pending'",
+        phase,
+        step,
+      );
+  }
+
   // 本人に出たインタビュー（ready の行）。入室時の snapshot に入れる。壊れた行は出さない。
   list(viewerId: string): WritingInterview[] {
+    this.settleOrphans();
     return this.sql
       .exec<Row>(
         "SELECT phase, step, status, prompts_json FROM writing_interviews WHERE status = 'ready' AND user_id = ?1 ORDER BY created_at",
@@ -219,6 +240,8 @@ export class WritingInterviewService {
       Date.now(),
     );
     const key = { phase: phase.phase, step: phase.step };
+    const flightKey = `${key.phase}-${key.step}`;
+    this.inFlight.add(flightKey);
     const request: WritingInterviewRequest = {
       stage: STAGES[notePhase],
       ...this.context(notePhase),
@@ -257,6 +280,8 @@ export class WritingInterviewService {
             key.phase,
             key.step,
           );
+        } finally {
+          this.inFlight.delete(flightKey);
         }
       })(),
     );

@@ -120,6 +120,8 @@ function participationUnavailable(): ParticipationResult {
  * 参加の索引（#652）が本番に入った後の日時（D1 の created_at と同じ UTC 表記）。
  * 本番への反映は 2026-10-15 08:58Z。それ以降の在籍はすべて AccountDO を通って索引に載る。
  */
+const AI_SEAT_ROOMS = "ai-seat-rooms";
+const AI_DISCONNECTED_AT = "ai-disconnected-at";
 const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
 
 // 各アカウントの要求を直列化する。途中の操作を永続化してから他DOを呼び、
@@ -449,6 +451,36 @@ export class AccountDO extends DurableObject<Env> {
   async indexedRoomIds(userId: string): Promise<string[] | null> {
     if (!(await this.ensureIndex(userId))) return null;
     return (await this.indexedRooms()).map((room) => room.roomId);
+  }
+  /**
+   * 本人の AI が席を作るルームを覚える。招待コードで入った、本人が参加者でないルームの席も
+   * 「外す」で外せるようにする（ADR 0055）。外す前に許可したトークン（connectedAt が外した時刻より前、
+   * または記録の無い古い許可）は、無効が行き渡る前でも入らせず false を返す。退会で消える。
+   */
+  async rememberAiSeatRoom(
+    roomId: string,
+    connectedAt: number | null,
+  ): Promise<boolean> {
+    const disconnectedAt =
+      await this.ctx.storage.get<number>(AI_DISCONNECTED_AT);
+    if (
+      disconnectedAt !== undefined &&
+      (connectedAt === null || connectedAt < disconnectedAt)
+    )
+      return false;
+    const rooms = (await this.ctx.storage.get<string[]>(AI_SEAT_ROOMS)) ?? [];
+    if (!rooms.includes(roomId))
+      await this.ctx.storage.put(AI_SEAT_ROOMS, [...rooms, roomId]);
+    return true;
+  }
+  /** 本人が AI を外した。外した時刻を残し、AI が席を作ったルームを返す。 */
+  async markAiDisconnected(): Promise<string[]> {
+    await this.ctx.storage.put(AI_DISCONNECTED_AT, Date.now());
+    return (await this.ctx.storage.get<string[]>(AI_SEAT_ROOMS)) ?? [];
+  }
+  /** 退会のため、本人の AI が席を作ったルームを返す。 */
+  async aiSeatRoomIds(): Promise<string[]> {
+    return (await this.ctx.storage.get<string[]>(AI_SEAT_ROOMS)) ?? [];
   }
   /** 退会したアカウントの参加状況を、索引・操作の記録・予約ごと消す。 */
   async forgetAccount(): Promise<void> {

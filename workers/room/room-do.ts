@@ -1940,6 +1940,7 @@ export class RoomDO extends DurableObject {
   async joinAiSeat(
     ownerUserId: string,
     via: "member" | "invite",
+    connectedAt: number | null,
   ): Promise<AiSeatResult<{ seatId: string }>> {
     this.closeExpiredIdleRoom();
     if (via === "member" && !this.isMember(ownerUserId))
@@ -1960,6 +1961,7 @@ export class RoomDO extends DurableObject {
         this.broadcaster,
         ownerUserId,
         isMember(this.sql, ownerUserId) ? "member" : via,
+        connectedAt,
       ),
     );
   }
