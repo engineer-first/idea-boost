@@ -4242,6 +4242,75 @@ describe("Step 2-1（問いの個人執筆）", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("課題から問いへ移る間、左の枠に直前の課題の盤面の写しを置き、本物の盤面は同じ要素のまま移る先の枠に入れる", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ content: "課題の盤面に貼った付箋" })],
+      {
+        phase: buildPhaseStep(5, 1),
+        carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+      },
+    );
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const board = screen.getByTestId("board-frame");
+
+    act(() => {
+      // フェーズの境界では、RoomDO は次のフェーズの snapshot を先に送り直す。
+      socket.simulateServerMessage({
+        type: "snapshot",
+        moveProtocolVersion: 1,
+        noteCreateProtocolVersion: 1,
+        phaseRevision: 1,
+        notes: [],
+        members: [],
+        phase: buildPhaseStep(1, 2),
+        sharing: null,
+        decision: null,
+        outcomePublished: false,
+        adoptionFocusNoteId: null,
+        carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+        completedVoterIds: [],
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 60_000,
+          durationMs: 60_000,
+        },
+        serverNow: Date.now(),
+      });
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 2),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+
+    // 本物の盤面はもう問いの盤面で、前の付箋は無い。写しだけが直前の課題の盤面を持つ。
+    expect(screen.getByTestId("board-frame")).toBe(board);
+    expect(board).not.toHaveTextContent("課題の盤面に貼った付箋");
+    const stage = board.closest<HTMLElement>(
+      '[data-phase-transition-stage="active"]',
+    );
+    if (!stage) throw new Error("盤面が移る動きの中に無い");
+    expect(stage).toHaveAttribute("data-to", "2");
+    const fromFrame = stage.querySelector<HTMLElement>('[data-role="from"]');
+    if (!fromFrame) throw new Error("移る元の枠が無い");
+    expect(
+      within(fromFrame).getByText("課題の盤面に貼った付箋"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHASE_TRANSITION_MS);
+    });
+
+    expect(screen.getByTestId("board-frame")).toBe(board);
+    expect(
+      board.closest('[data-phase-transition-stage="active"]'),
+    ).not.toBeInTheDocument();
+  });
+
   it("持ち越された決定課題を表示する", () => {
     connectAtHmwStep();
 

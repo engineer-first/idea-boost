@@ -5066,6 +5066,35 @@ describe("fit HUDの可視境界", () => {
   });
 });
 
+describe("フェーズの変わり目の動きの間の fit HUD", () => {
+  it("盤面を縮めて横へ動かしている間も、動き終えたときの盤面の位置で上の HUD の占有を数える", () => {
+    const root = document.createElement("div");
+    root.dataset.testid = "room-board-view-root";
+    const stage = document.createElement("div");
+    stage.dataset.phaseTransitionStage = "active";
+    stage.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    const layer = document.createElement("div");
+    layer.dataset.phaseTransitionLayer = "active";
+    Object.defineProperty(layer, "offsetWidth", { value: 1280 });
+    // 動き始め：盤面は等倍のまま、右へ 1536px ずれている。
+    layer.getBoundingClientRect = () => new DOMRect(1536, 0, 1280, 800);
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(1536, 0, 1280, 800);
+    layer.append(viewport);
+    stage.append(layer);
+    const hud = document.createElement("div");
+    hud.dataset.boardFitEdge = "top";
+    hud.getBoundingClientRect = () => new DOMRect(12, 12, 360, 140);
+    root.append(stage, hud);
+    document.body.append(root);
+    try {
+      expect(getBoardFitInsets(viewport).top).toBe(152);
+    } finally {
+      root.remove();
+    }
+  });
+});
+
 describe("fit HUDの押せない表示", () => {
   it("押せない表示でも占有を示した要素は、付箋が下に入らないよう上の占有に数える", () => {
     const root = document.createElement("div");
