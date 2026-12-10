@@ -85,14 +85,44 @@ function buildBlock(members: LayoutNote[]): Block {
   };
 }
 
+// フリーボードのまとまりは格子にきっちりそろえず、付箋ごとに少しずらして自然に並べる
+// （書いた付箋を散らして置くのと同じ決まり。free-board-placement.ts）。ずれは付箋の ID で決まり、
+// 押し直しても全員の画面でも同じ所に出る。INNER_GAP の半分より小さいので、隣の付箋とは重ならない。
+const SCATTER = 8;
+
+function offsetOf(id: string, salt: string): number {
+  let hash = 2166136261;
+  for (const char of `${salt}:${id}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ((hash >>> 0) % (SCATTER * 2 + 1)) - SCATTER;
+}
+
+function scatterBlock(block: Block): Block {
+  return {
+    width: block.width + SCATTER * 2,
+    height: block.height + SCATTER * 2,
+    cells: block.cells.map((cell) => ({
+      id: cell.id,
+      dx: cell.dx + SCATTER + offsetOf(cell.id, "x"),
+      dy: cell.dy + SCATTER + offsetOf(cell.id, "y"),
+    })),
+  };
+}
+
 // AI の分け方を、各グループが1つのまとまりになる位置へ移す。グループに入らない付箋は
 // 1枚ずつ離して置く。元の付箋が並んでいた範囲の左上から、横へ並べて折り返す。
 // avoid は動かさない付箋（フリーボードの手で作ったグループなど）。並べた範囲が重なるなら、その下へずらす。
+// scatter はフリーボードの並べ方（まとまりの中を少しずらす）。
 export function layoutAutoGroups(
   notes: LayoutNote[],
   groups: readonly { name?: string; noteIds: string[] }[],
   avoid: readonly LayoutNote[] = [],
+  { scatter = false }: { scatter?: boolean } = {},
 ): Map<string, { x: number; y: number }> {
+  const blockOf = (members: LayoutNote[]) =>
+    scatter ? scatterBlock(buildBlock(members)) : buildBlock(members);
   const byId = new Map(notes.map((note) => [note.id, note]));
   const used = new Set<string>();
   const blocks: Block[] = [];
@@ -103,10 +133,10 @@ export function layoutAutoGroups(
       used.add(id);
       return [note];
     });
-    if (members.length > 0) blocks.push(buildBlock(members));
+    if (members.length > 0) blocks.push(blockOf(members));
   }
   for (const note of notes)
-    if (!used.has(note.id)) blocks.push(buildBlock([note]));
+    if (!used.has(note.id)) blocks.push(blockOf([note]));
 
   const placements = new Map<string, { x: number; y: number }>();
   if (notes.length === 0) return placements;
@@ -158,6 +188,81 @@ export function layoutAutoGroups(
     );
   for (const item of relative)
     placements.set(item.id, { x: originX + item.x, y: originY + item.y });
+  return placements;
+}
+
+// 枠の余白（16px）と名札（上に約 32px）に、枠どうしの間を足した幅。寄せたまとまりの周りに空ける。
+const FRAME_CLEARANCE = 64;
+// 重心から外へ探す 1 周ごとの幅と、探す周の数・1 周の向きの数。
+const SEARCH_STEP = 120;
+const SEARCH_RINGS = 40;
+const SEARCH_DIRECTIONS = 16;
+
+// フリーボードで人が選んだ付箋をグループにするとき、元の付箋の重心のあたりへ寄せて、
+// 少しずらした小さいまとまりにする（AI の当てはめと同じ並べ方）。avoid は動かさない付箋
+// （ほかのグループやグループに入っていない付箋）。枠がそれと重なるなら、重心から近い順に空いた所を探す。
+export function gatherFreeBoardGroup(
+  members: readonly LayoutNote[],
+  avoid: readonly LayoutNote[],
+): Map<string, { x: number; y: number }> {
+  const placements = new Map<string, { x: number; y: number }>();
+  if (members.length === 0) return placements;
+  // 元の並びを保つよう、上から・左から順に詰める。
+  const ordered = [...members].sort((a, b) => a.y - b.y || a.x - b.x);
+  const block = scatterBlock(buildBlock(ordered));
+  const centerX =
+    members.reduce((sum, note) => sum + note.x + NOTE_WIDTH / 2, 0) /
+    members.length;
+  const centerY =
+    members.reduce(
+      (sum, note) =>
+        sum + note.y + getNoteHeight(note.content, note.fontSize) / 2,
+      0,
+    ) / members.length;
+  const limit = CANVAS_COORDINATE_LIMIT;
+  const clamp = (value: number, size: number) =>
+    Math.round(Math.max(-limit, Math.min(limit - size, value)));
+  const originAt = (dx: number, dy: number) => ({
+    x: clamp(centerX - block.width / 2 + dx, block.width),
+    y: clamp(centerY - block.height / 2 + dy, block.height),
+  });
+  const rects = avoid.map((note) => ({
+    left: note.x,
+    top: note.y,
+    right: note.x + NOTE_WIDTH,
+    bottom: note.y + getNoteHeight(note.content, note.fontSize),
+  }));
+  const isFree = (origin: { x: number; y: number }) =>
+    rects.every(
+      (rect) =>
+        rect.right <= origin.x - FRAME_CLEARANCE ||
+        rect.left >= origin.x + block.width + FRAME_CLEARANCE ||
+        rect.bottom <= origin.y - FRAME_CLEARANCE ||
+        rect.top >= origin.y + block.height + FRAME_CLEARANCE,
+    );
+  const origin = (() => {
+    const center = originAt(0, 0);
+    if (isFree(center)) return center;
+    for (let ring = 1; ring <= SEARCH_RINGS; ring++)
+      for (let index = 0; index < SEARCH_DIRECTIONS; index++) {
+        const angle = (index / SEARCH_DIRECTIONS) * Math.PI * 2;
+        const candidate = originAt(
+          Math.cos(angle) * ring * SEARCH_STEP,
+          Math.sin(angle) * ring * SEARCH_STEP,
+        );
+        if (isFree(candidate)) return candidate;
+      }
+    // 近くに空きが無ければ、動かさない付箋の下へ置く。
+    return {
+      x: center.x,
+      y: clamp(
+        Math.max(...rects.map((rect) => rect.bottom)) + FRAME_CLEARANCE * 2,
+        block.height,
+      ),
+    };
+  })();
+  for (const cell of block.cells)
+    placements.set(cell.id, { x: origin.x + cell.dx, y: origin.y + cell.dy });
   return placements;
 }
 

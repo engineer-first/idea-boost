@@ -464,7 +464,11 @@ export type RoomBoardViewProps = {
   onGroupUpdateName?: (groupId: string, name: string) => void;
   onGroupDelete?: (groupId: string) => void;
   /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
-  onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
+  onGroupArrange?: (
+    mode: "group" | "ungroup",
+    noteIds: string[],
+    name?: string,
+  ) => void;
   onNoteVote: (noteId: string, kind: DotVoteKind, x: number, y: number) => void;
   onNoteVoteRemove: (noteId: string, kind: DotVoteKind) => void;
   onNoteVoteStickerRemove: (stickerId: string) => void;

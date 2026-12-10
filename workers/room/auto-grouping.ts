@@ -593,11 +593,13 @@ export class AutoGroupingService {
       : listPhaseGroups(ctx.sql, board.notePhase);
     if (board.free) {
       // フリーボードは案のグループの付箋だけを動かし、手で作ったグループやほかの付箋は動かさない。
+      // 並べ方は、手でグループにして寄せるときと同じく少しずらす（contracts/auto-grouping.ts）。
       const moving = new Set(groups.flatMap((group) => group.noteIds));
       const placements = layoutAutoGroups(
         shared.filter((note) => moving.has(note.id)),
         groups,
         shared.filter((note) => !moving.has(note.id)),
+        { scatter: true },
       );
       return placeNotesAsMove(
         ctx,
