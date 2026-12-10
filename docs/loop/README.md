@@ -36,7 +36,7 @@
 
 下の必須チェック以外を満たしたら `gh pr merge --squash --auto --delete-branch` で auto-merge を予約し、CI を待たずに周回を終える。満たせなければ予約せず、理由を PR にコメントする。落ちたか競合した PR は、15分動きが無ければ次の build が拾い直す。
 
-- 必須チェック（lint / test / browser / build / smoke）がすべて成功（auto-merge が待つ）。skip・削除で通さない。予約の前に、変更に近い Vitest・`typecheck`・変更ファイルの `biome check` を手元で通す。
+- 必須チェック（lint / test / build / smoke）がすべて成功（auto-merge が待つ）。skip・削除で通さない。予約の前に、変更に近い Vitest・`typecheck`・変更ファイルの `biome check` を手元で通す。
 - 作った context とは別のサブエージェントによる `code-review`（R2 は加えて `authz-security-reviewer`、UI は `ui-review`）で、直すべき指摘が 0。直すべき指摘は、再現かテストで示せたものに限り、直してから再レビューする。レビューのレビューはしない。
 - 完了の根拠は実物（テスト・型・実際の画面や応答）で示し、自己申告にしない。
 - PR 本文はすべて [PR の本文](writing.md#pr-の本文)の形（元の Issue・設計判断・確認結果・該当すれば仕組みの図、画面が変われば前後の画像・`Risk`・`Loop`）にし、`loop` ラベルを付ける。手順は [write-pr](../../.agents/skills/write-pr/SKILL.md)。

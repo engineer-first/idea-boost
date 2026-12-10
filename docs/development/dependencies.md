@@ -27,7 +27,7 @@ Node.jsはビルドと検証のホスト。公開先はworkerdであり、Node�
 依存の更新は人が触らない（2026-12-05のオーナー方針）。CIで確かめられる範囲は自動マージに任せ、それ以外はループ（build）が拾ってマージまで進める。人が承認・チェックを付ける所は作らない。
 
 - **待つのは公開から3日だけ。** どの版も公開から3日たってからPRにする（`minimumReleaseAge`）。直後の取り下げや乗っ取られた版を避けるため。時間帯の `schedule` は置かず、3日たてばその回の実行でPRを作る。lockfileメンテナンスだけは週1回（月曜の日本時間9時前）にまとめる。1時間あたりのPR作成数の上限は外す（`prHourlyLimit: 0`）
-- **自動マージは必須チェックの成功後だけ。** GitHubのauto-mergeで、developの必須チェック（`ci.yml` の lint・test・build・smoke と `browser.yml` の browser）が最新headで成功した時だけ取り込む。rulesetと必須チェックは緩めない。CIで分からない挙動の変化は、本番公開時にreleaseスキルがリリースノートから確かめる
+- **自動マージは必須チェックの成功後だけ。** GitHubのauto-mergeで、developの必須チェック（`ci.yml` の lint・test・build・smoke）が最新headで成功した時だけ取り込む。画面の配置の検査（browser）は本番の便の前に回る（[ADR 0050](../adr/0050-browser-before-release-train.md)）。rulesetと必須チェックは緩めない。CIで分からない挙動の変化は、本番公開時にreleaseスキルがリリースノートから確かめる
 - **Dependency Dashboard は作らない。** `dependencyDashboard.enabled: false`。承認待ちの更新が無く、ループはPRとラベルから状態を読むので、人に向けたIssueは要らない。止める更新は下の「ループが拾うPR」のとおり `renovate.json` のルールに書く
 
 Renovateが管理する版の指定は次のとおり。ここに無い場所へ版を直書きしない。増やすときは `customManagers` に足す。

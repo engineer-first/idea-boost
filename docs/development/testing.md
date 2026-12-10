@@ -104,19 +104,21 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 [scripts/ci-scope.mts](../../scripts/ci-scope.mts)、判定できない場所の変更は回す側に倒す。
 エージェントは push 前に、変更範囲に必要な検査をローカルで実行する（[AGENTS.md](../../AGENTS.md#開発と検証)）。
 
-| 検査                                      | PR                                                      | develop へのマージ後 | リリース（deploy gate） |
-| ----------------------------------------- | ------------------------------------------------------- | -------------------- | ----------------------- |
-| lint・型・unit / DOM・build               | 毎回                                                    | 毎回                 | 毎回                    |
-| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更   | 毎回                 | `test:workers` だけ     |
-| browser（PC・iPad 幅）                    | 画面のコード・`contracts/`・`lib/`・依存の変更          | 毎回                 | なし                    |
-| browser（スマホ幅）                       | `mobile` ラベルを付けた PR・手動実行で指定したときだけ  | なし                 | なし                    |
-| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更 | 毎回                 | 毎回                    |
+| 検査                                      | PR                                                      | develop へのマージ後 | リリース（deploy gate）           |
+| ----------------------------------------- | ------------------------------------------------------- | -------------------- | --------------------------------- |
+| lint・型・unit / DOM・build               | 毎回                                                    | 毎回                 | 毎回                              |
+| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更   | 毎回                 | `test:workers` だけ               |
+| browser（PC・iPad・スマホ幅）             | なし（手動実行はできる）                                | なし                 | 毎回（落ちたテストだけ2回再試行） |
+| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更 | 毎回                 | 毎回                              |
 
-- [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke、
-  [Browser](../../.github/workflows/browser.yml) は browser を実行する。
-  browser を分けるのは、PR Preview が CI の成功を待つため。
+- [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke を実行する。
+  [Browser](../../.github/workflows/browser.yml) は PR でも develop へのマージ後でも回さず、
+  本番の便ごとに [Deploy](../../.github/workflows/deploy.yml) の gate と並べて、出す commit で回す（[ADR 0050](../adr/0050-browser-before-release-train.md)）。
+  落ちたら本番を変える前に止まり、Deploy の `browser-report` が落ちたテストと前の便から入った commit の一覧を Summary に出す。
+- 画面の配置・到達性を変える PR は、push 前に手元で `npm run test:browser` の関係するファイルを回す。
+  CI で確かめたいときは `gh workflow run browser.yml --ref <ブランチ>` で回せる（PR の必須チェックには数えない）。
 - unit は2つ（`unit (1/2)`・`unit (2/2)`）、Worker 系は `workers`、browser は3つに分けて並列に回す。
-  必須チェック `test` は unit と Worker 系、`browser` は3つの分割の成功をまとめて報告する（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)）。
+  必須チェック `test` は unit と Worker 系の成功をまとめて報告する（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)）。
   分けた先で落ちたときは、`unit (1/2)` や `browser (2/3)` のジョブのログを読む。
   手元で同じ分け方を再現するときは `npm run test -- --shard=1/2` のように渡す。
 - ループの PR は必須チェックを待たずに auto-merge を予約し、落ちた PR は次の build が拾う
@@ -129,12 +131,8 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
   develop の smoke を赤くしたら、mend ループ（毎時 :05 起動）が直すか原因の PR を戻す
   （[ループの一覧](../loop/reference.md)、[mend](../loop/prompts/mend.md)）。
 - スマホ縦の対応の下限は幅 390px（iPhone 17 世代の 402〜440 を含む）。それ未満は崩れても直さず、幅 360 の既存検査が落ちたら 390 へ上げてよい。
-- スマホ縦の見た目や操作を変える PR には `mobile` ラベルを付ける。
-  付けると [Browser Mobile Label](../../.github/workflows/browser-mobile-label.yml) が PR の Browser を再実行し、スマホ幅も検査する。
-  Browser はラベル付けでは起動しない
-  （PR を開くと同時にラベルが付くと同じ commit に2本起き、取り消された側が必須チェック browser に残るため）。
-- develop へのマージ後に browser・Worker テストが落ちたら、その PR の作業者が直す。
-  リリースのゲートは develop の browser の結果を見ないため、落ちたまま放置しない。
+- develop へのマージ後に Worker テストが落ちたら、その PR の作業者が直す。
+  便の前の browser が落ちたら、release ループが原因の PR を直すか revert する（[release の指示書](../loop/prompts/release.md)）。
 - 公開後は deploy の health-check が、API の疎通に加えてトップとログイン画面が 200 を返すことを確かめる。
 
 ## 公開 Storybook で表示を確認する

@@ -79,8 +79,64 @@ jobs:
       - name: Smoke test (service binding)
         run: npm run smoke
 
+  # 実ブラウザでの配置・到達性の検査（スマホ幅を含む）。PR では回さず、本番の便ごとにここで回す。
+  # gate と並べて走らせ、便の時間を延ばさない。落ちたら本番を変える前に止まる。
+  browser:
+    if: github.ref == 'refs/heads/release'
+    uses: ./.github/workflows/browser.yml
+    with:
+      mobile: true
+
+  # browser が落ちたら、直す・外す（revert）を決められるよう、落ちたテストと
+  # 前の便（最新の GitHub Release）からこの commit までに入った PR の一覧を Summary に出す。
+  # release ループはこれを読み、原因の PR を直すか revert する（docs/loop/prompts/release.md）。
+  browser-report:
+    needs: [browser]
+    if: ${{ always() && needs.browser.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: board-layout-*
+          path: browser-results
+
+      - name: List failed browser tests and PRs since the previous release
+        shell: bash
+        run: |
+          prev=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          base=$(git rev-list -n 1 "$prev")
+          {
+            echo "## 便の前の browser が落ちた"
+            echo
+            echo "### 3回とも落ちたテスト"
+            found=false
+            for f in browser-results/*/test-results/browser-results.json; do
+              [ -f "$f" ] || continue
+              found=true
+              jq -r '.testResults[] as $file | $file.assertionResults[]
+                | select(.status == "failed")
+                | "- \($file.name | sub(".*/tests/"; "tests/")) > \(.fullName)"' "$f"
+            done
+            if [ "$found" = false ]; then
+              echo "- 結果の JSON が無い（Storybook の build か Chromium の起動で落ちた）。browser (n/3) のログを読む"
+            fi
+            echo
+            echo "### 前の便（$prev）から入った commit"
+            git log --format='- %h %s' "$base..$TARGET_SHA"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+
   deploy-api:
-    needs: gate
+    needs: [gate, browser]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

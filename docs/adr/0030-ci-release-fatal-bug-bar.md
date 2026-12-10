@@ -56,6 +56,10 @@ CIで縛らない分は、エージェントへの指示で担保する。push�
 - AIが提案し、採用しなかった案：Storybookのbuildでスキーマ図・依存図の生成を省く（build全体で約11秒で、図の出力先がないとbuildが失敗する）、lintの各ステップを変更範囲で絞る（どれも1秒前後で律速ではない）、Chromaticの起動を絞る（マージを止めない）、browserの並列数を2に下げる（不安定さの原因と確認できていない）、browserの30ファイルをファイルごと消す（進行・到達性の検査が混在していたため、テスト単位で間引いた）、`/api/health` にSESSION_SECRETとD1の確認を足す（起動確認とPR Previewの起動待ちに使う設計のため、画面の描画確認を別に足した）、unitの見た目だけのテストやscriptsのテストを分ける・消す、Markdownの整形検査をCIから外す。
 - 画像比較（ChromaticのUI Tests）を戻して見た目を検査する案：意図した変更のたびに差分の承認が必要になり、承認作業が律速になるため採用しなかった。
 
+## Related ADRs
+
+- ADR 0050：部分変更。browser を PR と develop へのマージ後でなく、リリース前のゲートで回す。致命的な不具合を基準にすること、RoomDO の統合テスト、ほかの検査の配置は本 ADR のまま。
+
 ## References
 
 - 委譲先：[scripts/ci-scope.mts](../../scripts/ci-scope.mts)、[テスト方針](../development/testing.md)、[tests/browser/viewports.ts](../../tests/browser/viewports.ts)、[AGENTS.md](../../AGENTS.md)、[リリース運用](../operations/release.md)。
