@@ -1,0 +1,107 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { BoardBranch } from "@/contracts/board-branch";
+import { useBranchDrafts } from "./use-branch-drafts";
+
+type Note = { id: string; x: number; y: number; content: string; fontSize: 16 };
+const root: Note = { id: "root", x: 0, y: 0, content: "文化祭", fontSize: 16 };
+
+function setup(initial: Note[] = [root], branches: BoardBranch[] = []) {
+  const settles: ((childId: string | null) => void)[] = [];
+  const grow = vi.fn(
+    (
+      _parentId: string,
+      _content: string,
+      onSettled?: (id: string | null) => void,
+    ) => {
+      if (onSettled) settles.push(onSettled);
+      return true;
+    },
+  );
+  const select = vi.fn();
+  const reveal = vi.fn();
+  const hook = renderHook(
+    ({ notes }: { notes: Note[] }) =>
+      useBranchDrafts({ notes, branches, grow, select, reveal }),
+    { initialProps: { notes: initial } },
+  );
+  return { hook, grow, select, reveal, settles };
+}
+
+describe("useBranchDrafts", () => {
+  it("子の書きかけを親の右に出し、選択を外して見える所へ寄せる", () => {
+    const { hook, select, reveal } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    expect(hook.result.current.draft).toMatchObject({ x: expect.any(Number) });
+    expect(hook.result.current.draft?.x).toBeGreaterThan(root.x);
+    expect(select).toHaveBeenCalledWith(null);
+    expect(reveal).toHaveBeenCalled();
+  });
+
+  it("確定したら親へ送り、Enter の続き（兄弟）はすぐ次の書きかけを出す", () => {
+    const { hook, grow } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    const first = hook.result.current.draft;
+    act(() => hook.result.current.confirm("焼きそば", "sibling"));
+    expect(grow).toHaveBeenCalledWith("root", "焼きそば", expect.any(Function));
+    // 返事を待たずに次を書ける。前の書きかけとは重ならない。
+    const next = hook.result.current.draft;
+    expect(next).not.toBeNull();
+    expect(next?.y).toBeGreaterThan(first?.y ?? 0);
+  });
+
+  it("Tab の続き（子）は、親が届いてから送る", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    act(() => hook.result.current.confirm("焼きそば", null));
+    // 親「屋台」はまだ届いていないので、子はまだ送らない。
+    expect(grow).toHaveBeenCalledTimes(1);
+    act(() => settles[0]?.("yatai"));
+    expect(grow).toHaveBeenLastCalledWith(
+      "yatai",
+      "焼きそば",
+      expect.any(Function),
+    );
+  });
+
+  it("続けずに確定したら、届いた付箋を選ぶ", () => {
+    const { hook, select, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("焼きそば", null));
+    expect(hook.result.current.draft).toBeNull();
+    act(() => settles[0]?.("yakisoba"));
+    expect(select).toHaveBeenLastCalledWith("yakisoba");
+  });
+
+  it("書きかけを捨てたら、最後に足した付箋（無ければ始めた付箋）を選び直す", () => {
+    const cancelled = setup();
+    act(() => cancelled.hook.result.current.open("child", "root"));
+    act(() => cancelled.hook.result.current.cancel());
+    expect(cancelled.hook.result.current.draft).toBeNull();
+    expect(cancelled.select).toHaveBeenLastCalledWith("root");
+
+    const { hook, select, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("焼きそば", "sibling"));
+    act(() => hook.result.current.cancel());
+    act(() => settles[0]?.("yakisoba"));
+    expect(select).toHaveBeenLastCalledWith("yakisoba");
+  });
+
+  it("断られた付箋の子は送らず、始めた付箋を選び直す", () => {
+    const { hook, grow, select, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    act(() => hook.result.current.confirm("焼きそば", null));
+    act(() => settles[0]?.(null));
+    expect(grow).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenLastCalledWith("root");
+  });
+
+  it("板に無い付箋からは書きかけを出さない", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.open("child", "missing"));
+    expect(hook.result.current.draft).toBeNull();
+  });
+});

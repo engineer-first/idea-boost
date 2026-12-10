@@ -424,7 +424,9 @@ export type RoomBoardViewProps = {
     content: string,
     onSettled?: (childId: string | null) => void,
   ) => boolean;
-  // マインドマップで真ん中に置いたテーマの付箋。届いたら選んで枝の欄を開く。
+  // 枝の先の書きかけの色（自分の色。足した付箋もこの色で届く）。
+  branchDraftColor?: NoteColor;
+  // マインドマップで真ん中に置いたテーマの付箋。届いたら、その子の書きかけを出す。
   branchStartNoteId?: string | null;
   onBranchStartHandled?: () => void;
   onConnectBranch?: (parentId: string, childId: string) => void;
@@ -610,6 +612,7 @@ export function RoomBoardView({
   onDeleteStroke,
   branches,
   onGrowBranch,
+  branchDraftColor,
   branchStartNoteId,
   onBranchStartHandled,
   onConnectBranch,
@@ -3432,6 +3435,8 @@ export function RoomBoardView({
                 onDeleteStroke={onDeleteStroke}
                 branches={branches}
                 onGrowBranch={onGrowBranch}
+                branchDraftColor={branchDraftColor}
+                onRevealBounds={interactions.onRevealBounds}
                 branchStartNoteId={branchStartNoteId}
                 onBranchStartHandled={onBranchStartHandled}
                 onConnectBranch={onConnectBranch}

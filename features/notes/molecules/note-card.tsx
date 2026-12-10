@@ -45,6 +45,15 @@ import {
 import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
 
+/** 枝の板で、選んだ付箋のキーを板へ渡す。子・兄弟を足す、矢印で付箋を移る。 */
+export type NoteBranchKey =
+  | "child"
+  | "sibling"
+  | "ArrowUp"
+  | "ArrowDown"
+  | "ArrowLeft"
+  | "ArrowRight";
+
 export type NoteCardProps = {
   note: Note;
   // 自分自身が現在ドラッグ中かどうか。trueの間は影を深くして「持ち上げた」見た目にする。
@@ -56,6 +65,11 @@ export type NoteCardProps = {
    * Enter で確定・Escape で取り消しにする。マイ付箋は従来どおり Enter で改行・Escape で確定。
    */
   editsInPlace?: boolean;
+  /**
+   * 枝の板で、選んだ付箋の Tab（子を足す）・Enter（兄弟を足す）・矢印（付箋を移る）を板へ渡す。
+   * 書いている途中の Enter・Tab は、確定してから渡す。板が扱ったら true を返す。
+   */
+  onBranchKey?: (noteId: string, key: NoteBranchKey) => boolean;
   maxDisplayHeight?: number;
   /**
    * 本文の文字の大きさ（ボード上の px）。渡すと付箋の枠の高さは変えずに本文だけを
@@ -365,6 +379,7 @@ export function NoteCard({
   disabled = false,
   canEditNote,
   editsInPlace = false,
+  onBranchKey,
   canDeleteNote,
   deletesSharedNote = false,
   onDeleteSelection,
@@ -1015,6 +1030,41 @@ export function NoteCard({
     if (canExcludeNote) onExclude?.(note.id);
   }
 
+  function branchKeyOf(
+    event: React.KeyboardEvent<HTMLElement>,
+  ): NoteBranchKey | null {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return null;
+    if (event.key === "Tab") return "child";
+    if (event.key === "Enter") return "sibling";
+    if (
+      event.key === "ArrowUp" ||
+      event.key === "ArrowDown" ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight"
+    )
+      return event.key;
+    return null;
+  }
+
+  // 選んだ 1 枚の付箋のキーを、枝の板へ渡す。板が扱ったら true。
+  function passBranchKey(event: React.KeyboardEvent<HTMLElement>): boolean {
+    if (
+      !onBranchKey ||
+      disabled ||
+      !isSelected ||
+      isMultiSelected ||
+      interactionTool !== "select" ||
+      selectedStampKind !== null
+    )
+      return false;
+    const key = branchKeyOf(event);
+    if (key === null || !onBranchKey(note.id, key)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (
       disabled ||
@@ -1024,6 +1074,7 @@ export function NoteCard({
     )
       return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (passBranchKey(event)) return;
     if (event.key === "Tab" && !event.shiftKey && canCandidateAction) {
       event.preventDefault();
       candidateActionRef.current?.focus();
@@ -1112,6 +1163,7 @@ export function NoteCard({
   // 打ち始めを待っている欄のキー。文字はそのまま欄に入れて編集に入り、
   // それ以外は付箋の表面と同じ操作にする（欄の中身は変えない）。
   function handleArmedKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (passBranchKey(event)) return;
     if (event.key === "Tab") {
       // 付箋の候補操作（除外・戻す）があれば、表面と同じくそちらへ移る。
       if (!event.shiftKey && canCandidateAction) {
@@ -1510,10 +1562,29 @@ export function NoteCard({
               return;
             }
             // Enter で確定、Shift+Enter で改行。確定は編集を終えた後の blur で送る。
+            // 枝の板では、確定してから Enter は兄弟・Tab は子を足す。
+            const branchNext =
+              onBranchKey &&
+              !event.shiftKey &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey
+                ? event.key === "Enter"
+                  ? "sibling"
+                  : event.key === "Tab"
+                    ? "child"
+                    : null
+                : null;
             if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
               event.preventDefault();
               event.stopPropagation();
               setIsEditing(false);
+            }
+            if (branchNext !== null) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (branchNext === "child") setIsEditing(false);
+              onBranchKey?.(note.id, branchNext);
             }
           }}
           // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ

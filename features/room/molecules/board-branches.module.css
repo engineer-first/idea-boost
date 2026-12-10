@@ -50,3 +50,45 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
+/* 子の書きかけを出す＋。見た目は 24px、押せる範囲はその倍の 48px。 */
+.grow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--ib-color-primary);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-primary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.grow::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.grow svg {
+  width: 14px;
+  height: 14px;
+}
+.grow:hover {
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+}
+.grow[data-visible="true"],
+[data-branch-host]:hover > .grow {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow {
+    transition: none;
+  }
+}

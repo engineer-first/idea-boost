@@ -2001,6 +2001,10 @@ export function RoomBoard({
         onDeleteStroke={handleDeleteStroke}
         branches={roomState.branches}
         onGrowBranch={handleGrowBranch}
+        branchDraftColor={
+          roomState.members.find((member) => member.userId === currentUserId)
+            ?.color
+        }
         branchStartNoteId={mindMapCenterId}
         onBranchStartHandled={handleBranchStartHandled}
         onConnectBranch={handleConnectBranch}

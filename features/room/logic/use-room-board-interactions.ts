@@ -18,6 +18,7 @@ import { canPublishNoteInTurn } from "@/contracts/sharing";
 import type { Note } from "@/features/notes";
 import { getBoardPermissions } from "./board-permissions";
 import {
+  type CanvasBounds,
   type CanvasCamera,
   type CanvasFitInsets,
   type CanvasPoint,
@@ -130,6 +131,8 @@ export type RoomBoardInteractions = {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  /** 範囲が見えなければ、倍率を変えずに見える所まで寄せる（書いている付箋・キーで選んだ付箋）。 */
+  onRevealBounds?: (bounds: CanvasBounds) => void;
   onFitToNotes: (
     insets?: CanvasFitInsets,
     options?: { smooth?: boolean },
@@ -253,6 +256,7 @@ export function useRoomBoardInteractions({
     isPanning,
     worldPointFromClient,
     fitToNotes,
+    revealBounds,
     zoomIn,
     zoomOut,
     resetZoom,
@@ -959,6 +963,7 @@ export function useRoomBoardInteractions({
     onZoomOut: zoomOut,
     onResetZoom: resetZoom,
     onFitToNotes: fitToNotes,
+    onRevealBounds: revealBounds,
     onPointerMove: handleBoardPointerMove,
     onPointerEnd: handleBoardPointerEnd,
     onPointerCancel: (event) => {

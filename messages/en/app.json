@@ -2286,11 +2286,6 @@
     "branch": {
       "grow": "Add a branch",
       "growLabel": "Write on the new branch",
-      "growPlaceholder": "Enter to add · Tab to go down",
-      "growPlaceholderTouch": "Type, then Enter",
-      "growUnder": "Writing under “{content}”. ",
-      "growKeys": "Enter adds a note, Tab adds it and goes under it, Shift+Tab on an empty field goes back to the parent.",
-      "growSubmit": "Add",
       "connect": "Connect with a branch (left note is the parent)",
       "disconnect": "Remove the branch",
       "arrange": "Tidy the branches",

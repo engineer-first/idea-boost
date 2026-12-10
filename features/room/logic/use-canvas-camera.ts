@@ -14,10 +14,12 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { Note } from "@/features/notes";
 import {
   CANVAS_FIT_PADDING,
+  type CanvasBounds,
   type CanvasCamera,
   type CanvasCameraGoal,
   type CanvasFitInsets,
   type CanvasPoint,
+  cameraRevealingBounds,
   clampCanvasZoom,
   DEFAULT_CANVAS_ZOOM,
   fitCanvasCamera,
@@ -165,6 +167,8 @@ function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
 export const IDEA_MAP_FIT_PADDING = 24;
 // パン・ズームが止まったとみなすまでの時間。止まったら camera（React の状態）をそろえる。
 const CAMERA_SETTLE_DELAY_MS = 150;
+// 付箋を見える所へ寄せるときの、画面の端との余白（画面の px）。
+const CANVAS_REVEAL_MARGIN = 48;
 
 // 2軸マップはボード上の決まった位置にあるので、画面の大きさに関係なく
 // 軸まで含めたマップ全体を、周りの操作欄を除いた範囲へ収める。
@@ -681,6 +685,27 @@ export function useCanvasCamera({
     onZoomChangeRef.current?.(next.zoom);
     return true;
   }, [baseZoom, fitViewport, setCameraImmediately, viewportRef]);
+
+  // 範囲（書いている付箋・キーで選んだ付箋）が見えなければ、倍率を変えずに見える所まで寄せる。
+  const revealBounds = useCallback(
+    (bounds: CanvasBounds): void => {
+      const element = viewportRef.current;
+      if (!element || panRef.current || gestureBlockedRef.current) return;
+      const size = viewportSize(element);
+      if (!size) return;
+      const next = cameraRevealingBounds(
+        bounds,
+        cameraRef.current,
+        size,
+        getFitInsetsRef.current?.(element),
+        CANVAS_REVEAL_MARGIN,
+      );
+      if (!next) return;
+      hasFitRef.current = true;
+      moveCameraSmoothly({ camera: next });
+    },
+    [moveCameraSmoothly, viewportRef],
+  );
 
   const zoomTo = useCallback(
     (
@@ -1407,6 +1432,7 @@ export function useCanvasCamera({
     cancelFollowAnimation,
     fitToNotes,
     fitToSelection,
+    revealBounds,
     setSelectedNoteIds,
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,

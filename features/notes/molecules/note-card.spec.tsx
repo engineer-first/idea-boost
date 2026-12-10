@@ -1887,6 +1887,64 @@ describe("NoteCard", () => {
     });
   });
 
+  describe("枝の板のキー（onBranchKey）", () => {
+    it("選んだ付箋の Tab は子、Enter は兄弟、矢印は付箋の移動として板へ渡す", () => {
+      const onBranchKey = vi.fn(() => true);
+      setup({ isSelected: true, editsInPlace: true, onBranchKey });
+      const textarea = screen.getByRole("textbox");
+
+      expect(fireEvent.keyDown(textarea, { key: "Tab" })).toBe(false);
+      expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(false);
+      expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(false);
+
+      expect(onBranchKey.mock.calls).toEqual([
+        ["note-1", "child"],
+        ["note-1", "sibling"],
+        ["note-1", "ArrowDown"],
+      ]);
+      expect(isEditingNote(textarea)).toBe(false);
+    });
+
+    it("板が扱わなかったキーは、これまでどおり（Enter で書き始める）", () => {
+      const onBranchKey = vi.fn(() => false);
+      setup({ isSelected: true, editsInPlace: true, onBranchKey });
+      const textarea = screen.getByRole("textbox");
+
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(isEditingNote(textarea)).toBe(true);
+    });
+
+    it("書いている途中の Enter・Tab は、確定してから兄弟・子へ進む", () => {
+      const onBranchKey = vi.fn(() => true);
+      const onContentChange = vi.fn();
+      setup({
+        isSelected: true,
+        editsInPlace: true,
+        onBranchKey,
+        onContentChange,
+      });
+      clickNote();
+      const textarea = screen.getByRole("textbox");
+      fireEvent.change(textarea, { target: { value: "直した" } });
+      fireEvent.keyDown(textarea, { key: "Tab" });
+
+      expect(onContentChange).toHaveBeenCalledWith("note-1", "直した");
+      expect(onBranchKey).toHaveBeenCalledWith("note-1", "child");
+    });
+
+    it("書いている途中の Shift+Enter は改行のまま", () => {
+      const onBranchKey = vi.fn(() => true);
+      setup({ isSelected: true, editsInPlace: true, onBranchKey });
+      clickNote();
+      const textarea = screen.getByRole("textbox");
+      fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+
+      expect(onBranchKey).not.toHaveBeenCalled();
+      expect(isEditingNote(textarea)).toBe(true);
+    });
+  });
+
   describe("キーボード削除", () => {
     it("AT-011: 共有付箋はBackspaceでは削除しない", () => {
       const onDelete = vi.fn();
