@@ -134,23 +134,30 @@ export function forgetAiSeatOwner(sql: SqlStorage, ownerUserId: string): void {
   );
 }
 
+const AI_SEAT_DISCONNECTED =
+  "この AI は外されています。利用者につなぎ直してもらってください。";
 const refused = (reason: string) => ({ kind: "refused" as const, reason });
 
 /**
  * 席を作る（もうあれば同じ席を返す）。入れるかの判定（本人が参加者か、招待コードを知っているか）は
- * 呼び出し側が済ませてから呼ぶ。閉じたルームには入れない。
+ * 呼び出し側が済ませてから呼ぶ。閉じたルームには入れない。connectedAt は、呼んだトークンの元の
+ * 許可をした時刻（記録の無い古い許可は null）。
  */
 export function joinAiSeat(
   sql: SqlStorage,
   broadcaster: RoomBroadcaster,
   ownerUserId: string,
   via: SeatVia,
+  connectedAt: number | null,
 ): AiSeatResult<{ seatId: string }> {
   if (isRoomClosed(sql)) return refused("このルームは終わっています。");
   const existing = findSeat(sql, ownerUserId);
   if (existing) {
-    // 外した席に、つなぎ直した AI が入り直したら、同じ席に戻す。
+    // 外した席に、外した後につなぎ直した AI が入り直したら、同じ席に戻す。外す前の許可のトークンは、
+    // 無効が行き渡るまで（1 分ほど）使えることがあるので、ここで断る。
     if (existing.detached_at !== null) {
+      if (connectedAt === null || connectedAt < existing.detached_at)
+        return refused(AI_SEAT_DISCONNECTED);
       sql.exec(
         "UPDATE ai_seats SET detached_at = NULL WHERE seat_id = ?1",
         existing.seat_id,

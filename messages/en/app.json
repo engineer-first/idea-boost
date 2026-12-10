@@ -534,7 +534,8 @@
       "3-3": "For now, rough positions are enough",
       "3-4": "For now, it is enough that all votes are used",
       "free": "For now, it's enough to have notes to talk about"
-    }
+    },
+    "enoughSoloVote": "For now, one vote is enough"
   },
   "boardAdopt": {
     "targetNote": "note",

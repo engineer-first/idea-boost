@@ -95,6 +95,20 @@ describe("AdvanceNoticeBand", () => {
     },
   );
 
+  it("1 人で投票するステップでは、1 票で進めるので、いまの目安も 1 票にする", () => {
+    setup({ phase: { kind: "step", phase: 1, step: 4 }, soloVoting: true });
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("いまは、1票入っていれば大丈夫");
+    expect(band).not.toHaveTextContent("票を使い切って");
+  });
+
+  it("2 人以上で投票するステップでは、票を使い切る目安のまま", () => {
+    setup({ phase: { kind: "step", phase: 1, step: 4 } });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "いまは、票を使い切っていれば大丈夫",
+    );
+  });
+
   it("フェーズの最後のステップでは、次のフェーズの最初のステップを次として出す", () => {
     setup({ phase: { kind: "step", phase: 1, step: 5 } });
     expect(screen.getByRole("status")).toHaveTextContent("2-1 個人");

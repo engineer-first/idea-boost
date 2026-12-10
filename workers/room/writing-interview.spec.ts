@@ -237,6 +237,37 @@ describe("インタビュー", () => {
     );
   });
 
+  it("作る途中でルームが止まり待ちのまま残った物は、次に開いたときに失敗にして、出さず作り直さない", async () => {
+    await setup(
+      "wi-orphan",
+      async ({ sql, service, generate, write, settle }) => {
+        // 前に動いていたルームが作りかけのまま止まった（この service は作っていない）。
+        sql.exec(
+          "INSERT INTO writing_interviews(phase, step, user_id, status, created_at) VALUES(1, 1, ?, 'pending', 0)",
+          A,
+        );
+        expect(service.list(A)).toEqual([]);
+        expect(
+          sql.exec("SELECT status FROM writing_interviews").one().status,
+        ).toBe("failed");
+        write(A, 3);
+        service.maybeGenerate(A);
+        await settle();
+        expect(generate).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it("作っている最中の物は、開いても片付けずに出す", async () => {
+    await setup("wi-in-flight", async ({ service, write, settle }) => {
+      write(A, 3);
+      service.maybeGenerate(A);
+      expect(service.list(A)).toEqual([]);
+      await settle();
+      expect(service.list(A)).toHaveLength(1);
+    });
+  });
+
   it("保存したインタビューが壊れていても、入室を止めずに出さない", async () => {
     await setup("wi-broken", async ({ sql, service }) => {
       sql.exec(

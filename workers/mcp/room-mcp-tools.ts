@@ -96,6 +96,7 @@ async function join(
   env: ApiWorkerEnv,
   userId: string,
   inviteCode: string | undefined,
+  connectedAt: number | null,
 ): Promise<ToolResult> {
   let roomId: string;
   let via: "member" | "invite";
@@ -124,8 +125,10 @@ async function join(
     roomId = room.roomId;
     via = "member";
   }
+  // 席を作る前に覚える（覚えられなければ入らない）。外すときに、このルームの席も外す。
+  await accountStub(env, userId).rememberAiSeatRoom(roomId);
   const stub = namedDurableObject(env.ROOM_DO, roomId);
-  const joined = await stub.joinAiSeat(userId, via);
+  const joined = await stub.joinAiSeat(userId, via, connectedAt);
   if (joined.kind === "refused") return fail(joined.reason);
   const view = await stub.readAiRoom(userId, roomId, false);
   if (view.kind === "refused") return fail(view.reason);
@@ -174,18 +177,22 @@ async function read(
   return fromResult(latest);
 }
 
-/** 進行中のルームの道具。名前が違えば null を返し、呼び出し側が次の道具を探す。 */
+/**
+ * 進行中のルームの道具。名前が違えば null を返し、呼び出し側が次の道具を探す。
+ * connectedAt は、トークンの元の許可をした時刻（記録の無い古い許可は null）。
+ */
 export async function runRoomTool(
   env: ApiWorkerEnv,
   userId: string,
   name: string,
   input: unknown,
+  connectedAt: number | null = null,
 ): Promise<ToolResult | null> {
   switch (name) {
     case "join_room": {
       const parsed = JoinRoomInputSchema.safeParse(input ?? {});
       if (!parsed.success) return fail("入力が不正です。");
-      return join(env, userId, parsed.data.inviteCode);
+      return join(env, userId, parsed.data.inviteCode, connectedAt);
     }
     case "read_room": {
       const parsed = ReadRoomInputSchema.safeParse(input);

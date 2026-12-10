@@ -46,7 +46,12 @@ export function mcpConnectorUrl(env: ApiWorkerEnv): string | null {
   return env.OAUTH_KV && env.MCP_RESOURCE ? env.MCP_RESOURCE : null;
 }
 
-const PropsSchema = z.object({ userId: z.string().min(1) });
+// connectedAt: 許可した時刻。外した後に、無効が行き渡る前の古いトークンで席に戻らせないために使う。
+// 入れる前に許可したトークンには無い。
+const PropsSchema = z.object({
+  userId: z.string().min(1),
+  connectedAt: z.number().optional(),
+});
 
 /** 30 日使わなければつなぎ直す。最後に使った時の記録も同じ長さで消す。 */
 const REFRESH_TOKEN_IDLE_SECONDS = 30 * 24 * 60 * 60;
@@ -67,8 +72,12 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
           !(await isAllowedAccount(handlerEnv, props.data.userId))
         )
           return new Response(null, { status: 401 });
-        return handlePrdMcp(request, handlerEnv, props.data.userId, (promise) =>
-          ctx.waitUntil(promise),
+        return handlePrdMcp(
+          request,
+          handlerEnv,
+          props.data.userId,
+          (promise) => ctx.waitUntil(promise),
+          props.data.connectedAt ?? null,
         );
       },
     },
@@ -120,22 +129,27 @@ export async function revokeMcpGrants(
 }
 
 /**
- * 本人がつないだ AI をすべて外す。許可とトークンを無効にし、本人が今いるルームの AI の席も外す
- * （席は付箋と票の印のために残る）。招待コードで入れた、本人が参加者でないルームの席は、
- * トークンが使えなくなるので以後は動かないが、一覧からは外れない。席の行は消さず持ち主も残すので、
- * つなぎ直して入り直せば同じ席に戻る。
+ * 本人がつないだ AI をすべて外す。許可とトークンを無効にし、本人が今いるルームと、AI が席を作った
+ * ルーム（招待コードで入ったものを含む）の AI の席も外す（席は付箋と票の印のために残る）。
+ * 席の行は消さず持ち主も残すので、外した後につなぎ直して入り直せば同じ席に戻る。
  */
 export async function disconnectAi(
   env: ApiWorkerEnv,
   userId: string,
 ): Promise<"done" | "rooms-unknown"> {
   await revokeMcpGrants(env, userId);
-  const rooms = await accountStub(env, userId).currentRooms(userId);
+  const account = accountStub(env, userId);
+  const [rooms, seatRooms] = await Promise.all([
+    account.currentRooms(userId),
+    account.aiSeatRoomIds(),
+  ]);
   // 今いるルームを確かめられなければ、席はそのまま（トークンは無効）。やり直せば外れる。
   if (rooms === null) return "rooms-unknown";
+  // 今いるルームと、AI が席を作ったルーム（招待コードで入ったものを含む）。
+  const roomIds = new Set([...rooms.map(({ roomId }) => roomId), ...seatRooms]);
   // 1 つのルームで失敗しても残りは外し、やり直してもらう。
   const results = await Promise.allSettled(
-    rooms.map(({ roomId }) =>
+    [...roomIds].map((roomId) =>
       namedDurableObject(env.ROOM_DO, roomId).detachAiSeat(userId),
     ),
   );
@@ -324,7 +338,7 @@ async function authorize(
       userId: account.sub,
       metadata: {},
       scope: approved.request.scope,
-      props: { userId: account.sub },
+      props: { userId: account.sub, connectedAt: Date.now() },
     });
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });

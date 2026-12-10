@@ -2355,6 +2355,9 @@ export function RoomBoardView({
         ? "self"
         : "member"
       : (shownAdvanceNotice?.trigger ?? "member");
+  // 接続中が 1 人の投票のステップは、1 票で進める（ADR 0037 の 1 人の例外）。
+  const soloVoting =
+    isVotingStep(phase) && progress?.connectedUserIds.length === 1;
   const advanceNoticeStop =
     shownAdvanceNotice === null
       ? null
@@ -2363,8 +2366,7 @@ export function RoomBoardView({
           timerEnded: timer.status === "ended",
           extensionUsed:
             timer.status === "ended" && timer.extensionUsed === true,
-          soloVoting:
-            isVotingStep(phase) && progress?.connectedUserIds.length === 1,
+          soloVoting,
         });
 
   const hasMoveHistory = moveHistory !== undefined;
@@ -3783,6 +3785,7 @@ export function RoomBoardView({
                       endsAt={shownAdvanceNotice.endsAt}
                       durationMs={shownAdvanceNotice.durationMs}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
+                      soloVoting={soloVoting}
                       stop={
                         advanceNoticeStop === "extend"
                           ? {

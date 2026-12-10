@@ -696,6 +696,40 @@ describe("自分の AI が参加者になる（MCP）", () => {
     );
   });
 
+  it("招待コードで入れた AI の席も、本人が外すと外れる", async () => {
+    const room = await createRoomAs(owner);
+    const visitorAi = await connectAi(visitor);
+    await mcpTool(visitorAi, "join_room", { inviteCode: room.inviteCode });
+    const person = await Person.connect(owner, room.roomId);
+    const seatId = person.snapshot?.aiSeats?.[0]?.seatId;
+    expect(seatId).toBeDefined();
+    const left = person.until("ai-seat:left");
+    expect((await disconnect(visitor)).status).toBe(204);
+    expect((await left).seatId).toBe(seatId);
+    const again = await Person.connect(owner, room.roomId);
+    expect(again.snapshot?.aiSeats ?? []).toEqual([]);
+  });
+
+  it("外す前につないだトークンでは、無効が行き渡る前でも外れた席に戻れない。外した後につないだ AI は戻れる", async () => {
+    const room = await createRoomAs(owner);
+    const ai = await connectAi(owner);
+    await mcpTool(ai, "join_room", {});
+    const before = Date.now() - 1000;
+    expect((await disconnect(owner)).status).toBe(204);
+    const join = (connectedAt: number | null) =>
+      runInRoomDO(room.roomId, (instance) =>
+        instance.joinAiSeat(owner.sub, "member", connectedAt),
+      );
+    // トークンの無効が KV に行き渡る前の、古いトークン（つないだ時刻が外す前、または記録の無いもの）。
+    expect((await join(before)).kind).toBe("refused");
+    expect((await join(null)).kind).toBe("refused");
+    const person = await Person.connect(owner, room.roomId);
+    expect(person.snapshot?.aiSeats ?? []).toEqual([]);
+    person.socket.close();
+    // 外した後につなぎ直したトークン。
+    expect((await join(Date.now() + 1000)).kind).toBe("ok");
+  });
+
   it("外した AI の、まだ盤面に出していない付箋は、共有のステップでも出さない", async () => {
     const room = await createRoomAs(owner);
     const ai = await connectAi(owner);
