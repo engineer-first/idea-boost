@@ -113,7 +113,11 @@ vi.mock("../logic/room-notify", () => ({
 
 import { NOTE_WIDTH } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
-import type { RoomPhase } from "@/contracts/phase";
+import {
+  isGroupingStep,
+  PHASE_STEP_COUNTS,
+  type RoomPhase,
+} from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type {
   Carryover,
@@ -7583,7 +7587,7 @@ describe("本流の整理で、人の手でグループにする・解く", () =
     }
   }
 
-  it("離れた付箋を選んで「グループにする」・Ctrl + G を押すと、寄せてまとめるよう RoomDO に頼む", () => {
+  it("離れた付箋を選んで Ctrl + G を押すと、寄せてまとめるよう RoomDO に頼む", () => {
     const { socket } = connectWithSnapshot(
       [
         protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
@@ -7592,18 +7596,90 @@ describe("本流の整理で、人の手でグループにする・解く", () =
       { phase: buildPhaseStep(3, 1) },
     );
     selectNotes(2);
-    fireEvent.click(screen.getByRole("button", { name: "グループにする" }));
-    expect(sentArrange(socket)).toEqual([
-      expect.objectContaining({ mode: "group", noteIds: [ids[0], ids[1]] }),
-    ]);
-    fireEvent.keyDown(screen.getAllByTestId("note-card")[0], {
+    fireEvent.keyDown(screen.getAllByTestId("note-card")[0] as HTMLElement, {
       key: "g",
       ctrlKey: true,
     });
-    expect(sentArrange(socket)).toHaveLength(2);
+    expect(sentArrange(socket)).toEqual([
+      expect.objectContaining({ mode: "group", noteIds: [ids[0], ids[1]] }),
+    ]);
   });
 
-  it("グループの付箋を選んで「グループを解く」と、離して並べるよう RoomDO に頼む", () => {
+  // ステップで進める使い方では、付箋を選んでも操作の帯を出さない（ADR 0058）。
+  it.each(
+    ([1, 2, 3] as const).flatMap((phase) =>
+      Array.from({ length: PHASE_STEP_COUNTS[phase] }, (_, index) => ({
+        phase,
+        step: index + 1,
+      })),
+    ),
+  )(
+    "本流の $phase-$step では、付箋を選んでも操作の帯を出さない",
+    ({ phase, step }) => {
+      connectWithSnapshot(
+        [
+          protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+          protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
+        ],
+        { phase: buildPhaseStep(step, phase) },
+      );
+      // 付箋を選べないステップ（書く・共有など）もあるので、選べる付箋だけを選ぶ。
+      for (const [index, surface] of screen
+        .queryAllByRole("button", { name: "付箋" })
+        .entries()) {
+        const point = {
+          pointerId: 1,
+          clientX: 10,
+          clientY: 10,
+          shiftKey: index > 0,
+        };
+        fireEvent.pointerDown(surface, point);
+        fireEvent.pointerUp(surface, point);
+      }
+      // 整理のステップでは付箋を選べる（空振りして黙って通らないよう確かめる）。
+      if (isGroupingStep(buildPhaseStep(step, phase)))
+        expect(
+          screen
+            .getAllByTestId("note-card")
+            .filter((card) => card.dataset.selected === "true"),
+        ).toHaveLength(2);
+      expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
+    },
+  );
+
+  it("並べ替えたルームで問いのフェーズに置いた整理でも、付箋を選んで操作の帯を出さない", () => {
+    connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
+      ],
+      {
+        phase: {
+          kind: "step",
+          phase: 2,
+          step: 3,
+          stepKind: "group",
+          stepId: "xg2",
+        },
+        flowSteps: [
+          { id: "2-1", phase: 2, kind: "write" },
+          { id: "2-2", phase: 2, kind: "share" },
+          { id: "xg2", phase: 2, kind: "group" },
+          { id: "2-3", phase: 2, kind: "vote" },
+          { id: "2-4", phase: 2, kind: "decide" },
+        ],
+      },
+    );
+    selectNotes(2);
+    expect(
+      screen
+        .getAllByTestId("note-card")
+        .filter((card) => card.dataset.selected === "true"),
+    ).toHaveLength(2);
+    expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
+  });
+
+  it("グループの付箋を選んで Ctrl + Shift + G を押すと、離して並べるよう RoomDO に頼む", () => {
     const { socket } = connectWithSnapshot(
       [
         protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
@@ -7613,8 +7689,11 @@ describe("本流の整理で、人の手でグループにする・解く", () =
       { phase: buildPhaseStep(3, 1) },
     );
     selectNotes(1);
-    expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "グループを解く" }));
+    fireEvent.keyDown(screen.getAllByTestId("note-card")[0] as HTMLElement, {
+      key: "G",
+      ctrlKey: true,
+      shiftKey: true,
+    });
     expect(sentArrange(socket)).toEqual([
       expect.objectContaining({ mode: "ungroup", noteIds: [ids[0]] }),
     ]);
@@ -7663,7 +7742,7 @@ describe("本流の整理で、人の手でグループにする・解く", () =
   });
 
   it("同じフェーズで投票の後に置いた整理では、グループの操作と AI の入口を出さない", () => {
-    connectWithSnapshot(
+    const { socket } = connectWithSnapshot(
       [
         protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
         protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
@@ -7687,7 +7766,11 @@ describe("本流の整理で、人の手でグループにする・解く", () =
       },
     );
     selectNotes(2);
-    expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
+    fireEvent.keyDown(screen.getAllByTestId("note-card")[0] as HTMLElement, {
+      key: "g",
+      ctrlKey: true,
+    });
+    expect(sentArrange(socket)).toEqual([]);
     expect(
       screen.queryByRole("button", { name: "AI でグループ分け" }),
     ).toBeNull();
