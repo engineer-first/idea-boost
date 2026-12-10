@@ -16,8 +16,6 @@ import {
   type ToolCallResult,
 } from "./mcp/mcp-test-client";
 import {
-  arrangeSharingComplete,
-  arrangeSharingPresenter,
   connectRoomAs,
   createRoomAs,
   joinRoomAs,
@@ -258,11 +256,13 @@ describe("自分の AI が参加者になる（MCP）", () => {
       }
       // 盤面に出た AI の付箋は重ならない。
       expect(new Set(shared.map(({ x, y }) => `${x},${y}`)).size).toBe(5);
-      expect(
-        person.snapshot?.sharing?.order.map(({ userId }) => userId),
-      ).toEqual([owner.sub]);
-      // AI の付箋は人が書き直せる（画面と同じく、自分の番でタイマーが動いている間）。
-      await arrangeSharingPresenter(room.roomId, owner.sub);
+      // 1 人のルームは発表を待たず、人の付箋も入ったときに盤面へ出て一巡している（ADR 0037）。
+      const sharedMine = mine.map((note) => person.notes.get(note.id));
+      expect(sharedMine.map((note) => note?.visibility)).toEqual(
+        mine.map(() => "shared"),
+      );
+      expect(person.snapshot?.sharing?.status).toBe("complete");
+      // AI の付箋は人が書き直せる。
       await startTimerForTest(room.roomId);
       const edited = shared[0];
       if (!edited) throw new Error("AI の付箋がありません");
@@ -280,17 +280,6 @@ describe("自分の AI が参加者になる（MCP）", () => {
       );
       expect(rewritten.note).toMatchObject({ aiAuthored: true });
       expect(rewritten.note.content).toContain("人が直した");
-      // 人の付箋は自分の番で盤面に出す。
-      for (const [index, note] of mine.entries()) {
-        person.send({
-          type: "note:publish",
-          noteId: note.id,
-          x: phase === 3 ? 20 + index * 10 : 100 + index * 240,
-          y: phase === 3 ? 30 : 100,
-        });
-        await person.until("note:inserted", (m) => m.note.id === note.id);
-      }
-      await arrangeSharingComplete(room.roomId);
 
       // 整理・2 軸は AI のすることが無い。投票まで進める。
       while (

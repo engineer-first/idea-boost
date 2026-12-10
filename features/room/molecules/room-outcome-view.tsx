@@ -437,11 +437,15 @@ export function RoomOutcomeView({
       <div className={styles.content}>
         {headerAction ? (
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h1 className={styles.title}>{t("title")}</h1>
+            <h1 className={styles.title}>
+              {outcome?.solo ? t("titleSolo") : t("title")}
+            </h1>
             {headerAction}
           </div>
         ) : (
-          <h1 className={styles.title}>{t("title")}</h1>
+          <h1 className={styles.title}>
+            {outcome?.solo ? t("titleSolo") : t("title")}
+          </h1>
         )}
         {steps.length > 1 ? (
           <nav aria-label={t("steps.nav")} className={styles.steps}>

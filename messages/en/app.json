@@ -900,6 +900,7 @@
   },
   "roomOutcome": {
     "title": "Team results",
+    "titleSolo": "Results",
     "unavailableAuth": "You do not have permission to view these results. Reopen them from “View past outcomes” on the home page.",
     "unavailableConnection": "You are disconnected. The previously received results may be out of date. Reconnect before viewing or saving them.",
     "unavailableOutcome": "We could not retrieve all decisions. Reconnect before viewing or saving the results.",

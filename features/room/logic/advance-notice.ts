@@ -5,6 +5,7 @@ import {
   type RoomStepPhase,
 } from "@/contracts/phase";
 import { type FlowStep, listFlowSteps, ROOM_FLOW } from "@/contracts/room-flow";
+import type { AdvanceNotice } from "@/contracts/room-protocol";
 
 // 予告を出せる工程。流れのステップと、投票・決定へ進むフリーボード。
 export type AdvanceFromPhase =
@@ -135,4 +136,23 @@ export function getAdvanceNoticeSecondsLeft(
   now: number,
 ): number {
   return Math.max(0, Math.ceil((endsAt - (now + serverOffsetMs)) / 1000));
+}
+
+/**
+ * 予告の帯の止めるボタン。時間切れの予告は「＋1分」（延長を使った後は止められない）、
+ * それ以外は「まって！」。1 人の投票の時間切れだけは「まって！」で止める（ADR 0037 の 1 人の例外）。
+ */
+export function advanceNoticeStopOf({
+  trigger,
+  timerEnded,
+  extensionUsed,
+  soloVoting,
+}: {
+  trigger: AdvanceNotice["trigger"];
+  timerEnded: boolean;
+  extensionUsed: boolean;
+  soloVoting: boolean;
+}): "hold" | "extend" | null {
+  if (trigger !== "timer" || soloVoting) return "hold";
+  return timerEnded && !extensionUsed ? "extend" : null;
 }

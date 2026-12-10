@@ -74,7 +74,10 @@ import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
-import { isBoardAdvanceBlocked } from "../logic/advance-notice";
+import {
+  advanceNoticeStopOf,
+  isBoardAdvanceBlocked,
+} from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -1493,7 +1496,7 @@ export function RoomBoardView({
       : null;
   // フリーボードから進んだ部屋とアイデアから始めた部屋は課題・問いを決めていないので、
   // 決めたアイデアだけで成果を組み立てる。
-  const outcome =
+  const decidedOutcome =
     outcomeIdea === null
       ? null
       : freeBoardRoom || phase.kind === "free" || startPhase === 3
@@ -1504,6 +1507,11 @@ export function RoomBoardView({
           : hmwDecidedIssue !== null && decidedHmw !== null
             ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
             : null;
+  // 参加者が 1 人（AI の席は数えない）なら、成果の見出しで「チーム」と言わない（ADR 0037）。
+  const outcome =
+    decidedOutcome !== null && members.length === 1
+      ? { ...decidedOutcome, solo: true as const }
+      : decidedOutcome;
   const decisionContent =
     decision === null
       ? null
@@ -2259,6 +2267,17 @@ export function RoomBoardView({
         ? "self"
         : "member"
       : (shownAdvanceNotice?.trigger ?? "member");
+  const advanceNoticeStop =
+    shownAdvanceNotice === null
+      ? null
+      : advanceNoticeStopOf({
+          trigger: shownAdvanceNotice.trigger,
+          timerEnded: timer.status === "ended",
+          extensionUsed:
+            timer.status === "ended" && timer.extensionUsed === true,
+          soloVoting:
+            isVotingStep(phase) && progress?.connectedUserIds.length === 1,
+        });
 
   const hasMoveHistory = moveHistory !== undefined;
   // モバイルで画面下に積むHUDの実高を記録する。固定マップ上の操作UIは画面下を占有しない。
@@ -3252,6 +3271,10 @@ export function RoomBoardView({
                 aiSeatCount={aiSeatCount}
                 currentUserId={currentUserId}
                 completedVoterIds={completedVoterIds}
+                hasCastVote={
+                  voteRemaining.subjective + voteRemaining.objective <
+                  DOT_VOTE_LIMITS.subjective + DOT_VOTE_LIMITS.objective
+                }
                 progress={progress}
                 advanceNoticeActive={shownAdvanceNotice !== null}
                 nextEmphasized={nextEmphasized}
@@ -3636,19 +3659,20 @@ export function RoomBoardView({
                       durationMs={shownAdvanceNotice.durationMs}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       stop={
-                        shownAdvanceNotice.trigger === "timer"
-                          ? timer.status === "ended" && !timer.extensionUsed
+                        advanceNoticeStop === "extend"
+                          ? {
+                              kind: "extend",
+                              onStop: onTimerExtend,
+                              disabled: isDisconnected,
+                            }
+                          : advanceNoticeStop === "hold"
                             ? {
-                                kind: "extend",
-                                onStop: onTimerExtend,
-                                disabled: isDisconnected,
+                                kind: "hold",
+                                onStop: () => onHoldAdvanceNotice?.(),
+                                disabled:
+                                  isDisconnected || !onHoldAdvanceNotice,
                               }
                             : null
-                          : {
-                              kind: "hold",
-                              onStop: () => onHoldAdvanceNotice?.(),
-                              disabled: isDisconnected || !onHoldAdvanceNotice,
-                            }
                       }
                     />
                   </div>

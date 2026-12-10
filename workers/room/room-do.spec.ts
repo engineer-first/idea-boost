@@ -3398,6 +3398,8 @@ describe("RoomDO phase:next", () => {
     const roomName = "room-phase-next-resets-running-timer";
     const stub = roomStub(roomName);
     await initializeTestRoom(stub, USER_A, "Host");
+    // 参加者が 1 人のルームは共有を発表なしで終える（ADR 0037 の 1 人の例外）ので、発表の流れを見るため 2 人にする。
+    await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(1), USER_A);
 
     const ws = await connectDirectly(roomName, USER_A, USER_A);
@@ -3685,6 +3687,8 @@ describe("RoomDO phase:next", () => {
     const phase2NoteId = "22222222-2222-4222-8222-222222222222";
     const stub = roomStub(roomName);
     await initializeTestRoom(stub, USER_A, "Host");
+    // 参加者が 1 人のルームは共有を発表なしで終える（ADR 0037 の 1 人の例外）ので、発表の流れを見るため 2 人にする。
+    await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(4), USER_A);
     await runInRoomDO(roomName, (_instance, state) => {
       const now = new Date().toISOString();
@@ -3963,6 +3967,8 @@ describe("RoomDO phase:next", () => {
     const roomName = "room-phase3-provisional-flow";
     const stub = roomStub(roomName);
     await initializeTestRoom(stub, USER_A, "Host");
+    // 参加者が 1 人のルームは共有を発表なしで終える（ADR 0037 の 1 人の例外）ので、発表の流れを見るため 2 人にする。
+    await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(1, 3), USER_A);
 
     await startTimerForTest(roomName);
@@ -4780,6 +4786,10 @@ describe("RoomDO phase:next", () => {
     const stub = roomStub("room-phase-host");
 
     await initializeTestRoom(stub, USER_A, "Host");
+
+    // 参加者が 1 人のルームは共有を発表なしで終える（ADR 0037 の 1 人の例外）ので、発表の流れを見るため 2 人にする。
+
+    await stub.upsertMember(USER_B, "Member");
     // Step 1-1 のまま phase:next → Step 1-2
     await stub.setPhase(buildPhaseStep(1), USER_A);
 
@@ -6520,6 +6530,8 @@ describe("RoomDO 同フェーズ内のマイ付箋の保持", () => {
     const roomName = "room-keep-private-notes-entering-sharing-step";
     const stub = roomStub(roomName);
     await initializeTestRoom(stub, USER_A, "Host");
+    // 参加者が 1 人のルームは共有を発表なしで終える（ADR 0037 の 1 人の例外）ので、発表の流れを見るため 2 人にする。
+    await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(1), USER_A);
     await insertNote(
       roomName,

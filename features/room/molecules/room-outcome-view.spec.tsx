@@ -646,3 +646,20 @@ it("ログインから戻ったときなど、アドレスの step の段へ移�
   expect(window.location.search).toBe("?x=1");
   window.history.replaceState(null, "", "/");
 });
+
+it("1 人で決めた成果は、見出しで「チーム」と言わない（ADR 0037 の 1 人の例外）", () => {
+  const view = render(
+    <RoomOutcomeView outcome={{ issue: "課題", hmw: "問い", idea: "案" }} />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "チームで決めた成果" }),
+  ).toBeInTheDocument();
+  view.rerender(
+    <RoomOutcomeView
+      outcome={{ issue: "課題", hmw: "問い", idea: "案", solo: true }}
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "決めた成果" }),
+  ).toBeInTheDocument();
+});

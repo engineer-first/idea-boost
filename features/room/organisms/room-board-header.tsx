@@ -163,6 +163,8 @@ export type RoomBoardHeaderProps = {
   aiSeatCount?: number;
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
+  // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで次へ進める（ADR 0037）。
+  hasCastVote?: boolean;
   progress?: PhaseProgressState;
   // 進行中の予告があるか。予告の間は「次のステップへ」をもう一度押せない。
   advanceNoticeActive?: boolean;
@@ -215,6 +217,7 @@ export type RoomBoardHeaderProps = {
 export function RoomBoardHeader({
   children,
   aiSeatCount = 0,
+  hasCastVote = false,
   characterMessage,
   hasMoveHistory = false,
   onOpenFeedback,
@@ -408,12 +411,16 @@ export function RoomBoardHeader({
       );
   }, [roomMenuOpen]);
   const isCurrentVotingStep = isVotingStep(phase);
+  const votingAlone =
+    progress.connectedUserIds.length === 1 &&
+    progress.connectedUserIds[0] === currentUserId;
+  const votesAllUsed =
+    progress.connectedUserIds.length > 0 &&
+    progress.connectedUserIds.every((userId) =>
+      completedVoterIds.includes(userId),
+    );
   const votingAllComplete =
-    !isCurrentVotingStep ||
-    (progress.connectedUserIds.length > 0 &&
-      progress.connectedUserIds.every((userId) =>
-        completedVoterIds.includes(userId),
-      ));
+    !isCurrentVotingStep || (votingAlone && hasCastVote) || votesAllUsed;
   const isManualProgressStep = phase.kind === "step";
   const sharingCompletionDisabled =
     activeSharing !== null &&
@@ -457,8 +464,7 @@ export function RoomBoardHeader({
   const showVotingCompletion =
     isCurrentVotingStep &&
     members.length > 0 &&
-    progress.connectedUserIds.length > 0 &&
-    votingAllComplete &&
+    votesAllUsed &&
     !isDisconnected;
   // 参加者の並びに出す完了の印は、投票で票を使い切った人だけ。
   const completedMemberIds = isCurrentVotingStep ? completedVoterIds : [];
@@ -488,7 +494,8 @@ export function RoomBoardHeader({
         isCurrentVotingStep && phase.kind === "step"
           ? `phase-${phase.phase}`
           : null,
-      isComplete: isCurrentVotingStep && votingAllComplete,
+      // 音は票を使い切ったときだけ（1 人が 1 票で進めるときは鳴らさない）。
+      isComplete: isCurrentVotingStep && votesAllUsed,
       isDisconnected,
     },
   });

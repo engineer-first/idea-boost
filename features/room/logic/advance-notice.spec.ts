@@ -4,6 +4,7 @@ import { isResultStep, isVotingStep } from "@/contracts/phase";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { SKIPPABLE_STEP_KEYS } from "@/contracts/skipped-steps";
 import {
+  advanceNoticeStopOf,
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
@@ -217,5 +218,49 @@ describe("isBoardAdvanceBlocked", () => {
         },
       }),
     ).toBe(false);
+  });
+});
+
+describe("advanceNoticeStopOf", () => {
+  it("人が押した・票がそろった予告は「まって！」で止める", () => {
+    for (const trigger of ["member", "votes"] as const)
+      expect(
+        advanceNoticeStopOf({
+          trigger,
+          timerEnded: true,
+          extensionUsed: false,
+          soloVoting: false,
+        }),
+      ).toBe("hold");
+  });
+
+  it("時間切れの予告は「＋1分」、延長を使った後は止められない", () => {
+    expect(
+      advanceNoticeStopOf({
+        trigger: "timer",
+        timerEnded: true,
+        extensionUsed: false,
+        soloVoting: false,
+      }),
+    ).toBe("extend");
+    expect(
+      advanceNoticeStopOf({
+        trigger: "timer",
+        timerEnded: true,
+        extensionUsed: true,
+        soloVoting: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("1 人の投票の時間切れは「まって！」で止める（ADR 0037 の 1 人の例外）", () => {
+    expect(
+      advanceNoticeStopOf({
+        trigger: "timer",
+        timerEnded: true,
+        extensionUsed: true,
+        soloVoting: true,
+      }),
+    ).toBe("hold");
   });
 });

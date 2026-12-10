@@ -506,11 +506,13 @@ export function voteAiNote(
 export function shareAiNotesOnStepEntry(
   sql: SqlStorage,
   next: RoomPhase,
+  // 接続中が 1 人のルームでは、その人の手元の付箋も発表なしで一緒に出す（ADR 0037 の 1 人の例外）。
+  soloUserId: string | null = null,
 ): number {
   const notePhase = notePhaseOf(next);
   if (notePhase === null) return 0;
   // 抜けた・外された・退会した人の席の手元の付箋は、人の手元の付箋と同じく盤面に出さない。
-  const rows = sql
+  const aiRows = sql
     .exec<{ id: string; content: string; owner_user_id: string; via: SeatVia }>(
       `SELECT n.id, n.content, s.owner_user_id, s.via
        FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
@@ -520,6 +522,20 @@ export function shareAiNotesOnStepEntry(
     )
     .toArray()
     .filter((row) => isAiSeatUsable(sql, row.owner_user_id, row.via));
+  const soloRows =
+    soloUserId === null
+      ? []
+      : sql
+          .exec<{ id: string; content: string }>(
+            `SELECT id, content FROM notes
+             WHERE phase = ?1 AND author_id = ?2 AND visibility = 'private' AND TRIM(content) <> ''
+             ORDER BY created_at, id`,
+            notePhase,
+            soloUserId,
+          )
+          .toArray();
+  // 人の付箋を先に置き、AI の付箋をその後に続ける。
+  const rows: { id: string; content: string }[] = [...soloRows, ...aiRows];
   const updatedAt = new Date().toISOString();
   const map = isIdeaSharingStep(next);
   const footprints = map ? [] : listFreeBoardFootprints(sql, notePhase);
@@ -528,9 +544,11 @@ export function shareAiNotesOnStepEntry(
     ? Number(
         sql
           .exec(
-            `SELECT COUNT(*) AS count FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
-             WHERE n.phase = ?1 AND n.visibility = 'shared'`,
+            `SELECT COUNT(*) AS count FROM notes n
+             WHERE n.phase = ?1 AND n.visibility = 'shared'
+               AND (n.author_id = ?2 OR n.author_id IN (SELECT seat_id FROM ai_seats))`,
             notePhase,
+            soloUserId,
           )
           .one().count,
       )

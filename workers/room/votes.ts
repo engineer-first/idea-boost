@@ -319,6 +319,19 @@ export function hasCompletedVoting(
   );
 }
 
+// 1 票でも入れたか。接続中が 1 人のルームは、票を使い切らなくても進める（ADR 0037 の 1 人の例外）。
+export function hasCastAnyVote(
+  sql: SqlStorage,
+  userId: string,
+  phase: number,
+): boolean {
+  return (
+    countUserVotes(sql, userId, "subjective", phase) +
+      countUserVotes(sql, userId, "objective", phase) >
+    0
+  );
+}
+
 // 投票中の snapshot に載せるのは、完了したメンバーの userId だけ。
 // members を基準にすることで、票だけ残った離脱者を公開しない。
 export function listCompletedVoterIds(
