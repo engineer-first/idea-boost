@@ -27,6 +27,7 @@ const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
 // 掴んだ付箋の高さ（room-board-canvas.tsx の TEMPORARY_FRONT_Z_INDEX）と同じ値にする。片方だけ変えない。
 const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // たたむボタンは付箋の右端から少し離して置く（board-branches.module.css の .toggle と同じ大きさ）。
+// 子のある付箋の＋（.grow[data-beside-toggle]）は、この右に置くので、変えるときは CSS の left も合わせる。
 const TOGGLE_OFFSET = 6;
 const TOGGLE_SIZE = 32;
 

@@ -282,7 +282,7 @@ export const LinkWithoutTarget: Story = {
 };
 
 // 付箋の右端の＋。選んだ付箋（親）には見え、ほかの付箋は指したときだけ出る。
-// 子のある付箋では、たたむボタンと押せる範囲が重ならないよう、その下に置く。
+// 子のある付箋では、たたむボタンと押せる範囲が重ならないよう、その右（子との間）に置く。
 export const GrowHandles: Story = {
   name: "子を足す＋",
   render: (args) => {
