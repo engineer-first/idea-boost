@@ -94,6 +94,12 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0049](0049-free-presentation-investment.md)                 | 発表ごとの投資は、途中の額を本人にだけ返し、締め切ったら案ごとの合計に畳んで残す                   |
 | [0050](0050-browser-before-release-train.md)                 | 実ブラウザの配置の検査は PR で回さず、本番の便の前で回す                                           |
 | [0051](0051-claude-code-only-dev-agent.md)                   | 開発のエージェントを Claude Code に絞り、手元の検査を hooks で保証する                             |
+| [0052](0052-prd-card-on-continuation-canvas.md)              | 続きのキャンバスの PRD の札は成果の PRD を開く窓にし、盤面の材料は人が押したときに文字として写す   |
+| [0053](0053-layout-check-on-ui-prs.md)                       | 画面を変えた PR だけ、関係する配置の検査を必須チェック test の中で回す                             |
+| [0054](0054-train-browser-flaky-and-culprits.md)             | 便の前の browser は1回やり直して揺れと本物を分け、落ちたら原因の候補を出して臨時の便で出す         |
+| [0055](0055-own-ai-participant-seat.md)                      | つないだ AI を、進む条件に数えない AI の席としてルームに入れる                                     |
+| [0056](0056-perspective-questions-for-solo-writing.md)       | 1 人のルームの個人で書くステップで、別の立場からの問いをカードで出す                               |
+| [0057](0057-wait-for-my-ai-requests.md)                      | 自分の AI への依頼は続きのルームに残し、つないだ本人の AI が待ち受けの道具で受け取って答える       |
 
 ## 検証
 

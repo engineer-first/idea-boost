@@ -1,4 +1,6 @@
-import { EN_GUIDES, GUIDES } from "./guide-content";
+import { getSiteFacts } from "./about-content";
+import { aboutUrl } from "./about-metadata";
+import { EN_GUIDES, GUIDES, getGuide } from "./guide-content";
 import { guideUrl } from "./guide-metadata";
 import { getLandingContent } from "./landing-content";
 import { landingUrl, SITE_ORIGIN } from "./landing-metadata";
@@ -11,6 +13,28 @@ import {
 } from "./team-videos";
 
 type Item = { title: string; description: string };
+
+/**
+ * AI や検索に人がそのまま打つ一般の問いと、その答えを載せている解説（slug と FAQ の位置）。
+ * 答えは解説の FAQ と同じ文言にする。
+ */
+const GENERAL_QUESTIONS: readonly (readonly [string, number])[] = [
+  ["online-brainstorming-tools", 0],
+  ["hackathon-idea", 0],
+  ["how-might-we", 0],
+  ["idea-voting", 0],
+  ["brainstorming", 0],
+  ["brainstorming", 1],
+  ["crazy-8s", 0],
+  ["idea-boost-vs-miro-figjam", 0],
+];
+
+function generalQuestions(): string {
+  return GENERAL_QUESTIONS.flatMap(([slug, index]) => {
+    const item = getGuide(slug, "ja")?.faq[index];
+    return item ? [`- ${item.question} ${item.answer}`] : [];
+  }).join("\n");
+}
 
 function list(items: readonly Item[], separator = "："): string {
   return items
@@ -28,7 +52,9 @@ export function getLandingLlmsText(): string {
   const en = getLandingContent("en").landingCopy;
   const sections = [
     `# ${ja.brand}`,
-    `> ${ja.description}`,
+    // 1文目は一言（何のツールか）、2文目はキャッチコピー（説明文の先頭）。
+    `> ${ja.tagline}。${ja.description}`,
+    "Miro・FigJamとの違い：Miro・FigJamは何でも自由に描ける白紙のボードで、進め方はチームが決めます。Idea Boostは課題・問い・案・投票の手順とタイマーが最初から入っていて、進行役がいなくてもチームの一案を決められます。",
     `${ja.background.description}${ja.background.scope}`,
     ja.disclaimer,
     `**進め方**\n\n${list(ja.steps)}`,
@@ -38,11 +64,17 @@ export function getLandingLlmsText(): string {
       .map((item) => `- ${item.question} ${item.answer}`)
       .join("\n")}`,
     `**English**\n\n${en.description}\n\n${list(en.features.items, ": ")}`,
+    `**数字で見る Idea Boost**\n\n${getSiteFacts("ja")
+      .map((fact) => `- ${fact.label}：${fact.value}`)
+      .join("\n")}`,
+    `**アイデア出しのよくある質問**\n\n${generalQuestions()}`,
     [
       "## リンク",
       "",
       `- [Idea Boost（日本語）](${landingUrl("ja")}): 紹介ページ。ここから無料で始められる`,
       `- [Idea Boost (English)](${landingUrl("en")}): 英語の紹介ページ`,
+      `- [運営者情報](${aboutUrl("ja")}): 運営者（${TEAM_NAME}）、開発・執筆者、発信先、問い合わせ先、数字で見る Idea Boost`,
+      `- [About us](${aboutUrl("en")}): who runs and builds Idea Boost (English)`,
       ...GUIDES.map(
         (guide) =>
           `- [${guide.heading}](${guideUrl(guide.slug, "ja")}): ${guide.summary}`,

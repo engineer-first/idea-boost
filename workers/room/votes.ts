@@ -6,13 +6,14 @@ import {
   type DotVoteSticker,
 } from "../../contracts/room-protocol";
 
-type StoredVoteStickerRow = DotVoteSticker & {
+// ai は射影で付ける印なので、保存する行には持たない。
+type StoredVoteStickerRow = Omit<DotVoteSticker, "ai"> & {
   note_id: string;
   user_id: string;
   created_at: string;
 };
 
-export type VoteStickerRow = DotVoteSticker & {
+export type VoteStickerRow = Omit<DotVoteSticker, "ai"> & {
   note_id: string;
   user_id: string;
 };
@@ -315,6 +316,19 @@ export function hasCompletedVoting(
       DOT_VOTE_LIMITS.subjective &&
     countUserVotes(sql, userId, "objective", phase) ===
       DOT_VOTE_LIMITS.objective
+  );
+}
+
+// 1 票でも入れたか。接続中が 1 人のルームは、票を使い切らなくても進める（ADR 0037 の 1 人の例外）。
+export function hasCastAnyVote(
+  sql: SqlStorage,
+  userId: string,
+  phase: number,
+): boolean {
+  return (
+    countUserVotes(sql, userId, "subjective", phase) +
+      countUserVotes(sql, userId, "objective", phase) >
+    0
   );
 }
 

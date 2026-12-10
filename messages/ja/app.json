@@ -309,6 +309,9 @@
       }
     }
   },
+  "perspectiveQuestions": {
+    "label": "別の立場からの問い"
+  },
   "boardHeader": {
     "votingComplete": "投票完了",
     "leaving": "退出中…",
@@ -320,8 +323,10 @@
     "allReady": "全員OK",
     "allVotesComplete": "全員の投票が完了しました",
     "participantsCount": "参加者 {count}人",
+    "participantsCountWithAi": "参加者 {count}人・AI {ai}",
     "openParticipants": "参加者一覧を開く",
     "participantsList": "参加者一覧",
+    "aiSeat": "AI",
     "participantRename": "{name}：表示名を変更",
     "you": "あなた",
     "startFirstPresenter": "最初の人を開始",
@@ -664,6 +669,7 @@
   },
   "roomOutcome": {
     "title": "チームで決めた成果",
+    "titleSolo": "決めた成果",
     "unavailableAuth": "閲覧権限を確認できません。ホームの「過去の成果を見る」から開き直してください。",
     "unavailableConnection": "接続が切れています。前回受信した内容は最新か確認できません。再接続してから成果を確認・保存してください。",
     "unavailableOutcome": "決定内容をすべて確認できません。再接続してから成果を確認・保存してください。",
@@ -997,6 +1003,10 @@
         "label": "解決策",
         "hint": "決めたアイデアで、困りごとをどう解くか。"
       },
+      "screens": {
+        "label": "画面と流れ",
+        "hint": "使う人が進む画面の順番。キャンバスに貼った画面と投資の合計を材料にできます。"
+      },
       "features": {
         "label": "機能",
         "hint": "最初に作る機能。少ないほど早く試せます。"
@@ -1022,6 +1032,31 @@
       "start": "この成果から Claude で始める",
       "prompt": "Idea Boost の成果（ルーム ID: {roomId}）から PRD の下書きを作ってください。get_prd_context で決めた内容と今の下書きを読み、空いている節から 1 つずつ save_prd_draft で保存してください。人が書いた節を書き換える前に、私に確かめてください。",
       "connect": "自分の AI をつなぐ"
+    }
+  },
+  "prdCard": {
+    "tool": "PRD",
+    "toolHint": "PRD の札を置く・見る",
+    "title": "PRD",
+    "lead": "成果の PRD と同じ文書です。ここで書くと、成果の画面にも同時に入ります。",
+    "open": "全画面で開く",
+    "move": "PRD の札を動かす",
+    "empty": "まだ書いていません",
+    "byAi": "AI",
+    "loading": "読み込み中…",
+    "unavailable": "PRD を読み込めませんでした。全画面で開くと読み込み直せます。",
+    "insertMaterials": "盤面の画面と投資を入れる",
+    "noMaterials": "盤面に画面も投資の結果もまだありません。",
+    "continueAi": "続きを自分の AI に頼む",
+    "continuePrompt": "Idea Boost の成果（ルーム ID: {roomId}）の PRD の「{section}」の節の続きを書いてください。get_prd_context で今の本文・決めた内容・盤面の材料を読み、今の本文は消さずに続きを足して save_prd_draft で保存してください。",
+    "materials": {
+      "screensHeading": "盤面の画面（写した時点）",
+      "image": "画面 {number}（画像）",
+      "codeOnly": "画面 {number}（コード）",
+      "code": "画面 {number}（コード）：{summary}",
+      "investmentHeading": "投資の合計（持ち金 ${budget}。決め手ではなく材料の 1 つ）",
+      "total": "発表 {order}（画面 {screens}）：${amount}",
+      "totalNoScreens": "発表 {order}（画面なし）：${amount}"
     }
   },
   "outcomeMockup": {
@@ -2064,7 +2099,7 @@
     },
     "title": "自分の AI をつなぐ",
     "lead": "つなぐと、あなたの AI が Idea Boost の成果を読み、PRD の下書きを書いてここへ保存します。",
-    "scope": "AI が読めるのは、あなたが見られる成果と PRD の下書きだけです。付箋やほかの人の成果は読みません。AI の利用料は、あなたの AI の契約の中で払います。",
+    "scope": "AI が読めるのは、あなたが見られる成果と PRD の下書き、AI が入ったルームで盤面に共有された付箋だけです。名前や、ほかの人の手元の付箋は読みません。AI の利用料は、あなたの AI の契約の中で払います。",
     "loading": "つながりを確かめています…",
     "connected": "つながっています",
     "lastUsed": "{name}・最後に使った日 {date}",
@@ -2091,6 +2126,8 @@
     "afterLead": "AI に次のように頼むと、あなたの成果を選んで PRD の下書きを書きます。",
     "prompt": "Idea Boost の私の成果から PRD の下書きを作ってください。list_my_rooms で成果を見せて、どれにするか私に聞いてください。",
     "copyPrompt": "頼む文をコピー",
+    "roomPrompt": "Idea Boost のルームに参加して、一緒にアイデアを出して",
+    "copyRoomPrompt": "ルームに入れる文をコピー",
     "tools": {
       "claude": {
         "name": "Claude",

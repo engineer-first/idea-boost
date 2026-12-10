@@ -1235,6 +1235,7 @@ export function NoteCard({
         isAdoptionFocused={isAdoptionFocused}
         decideHint={decideHint}
         color={note.color}
+        aiAuthored={note.aiAuthored === true}
         height={
           bubbleSize ? Math.min(noteHeight, bubbleSize.height) : noteHeight
         }
@@ -1390,12 +1391,24 @@ export function NoteCard({
             <DotVoteSticker
               kind="subjective"
               count={note.dotVotes.subjective.count ?? 0}
+              aiCount={
+                note.dotVoteStickers.filter(
+                  (sticker) =>
+                    sticker.ai === true && sticker.kind === "subjective",
+                ).length
+              }
               state="result"
               phase={vote.phase}
             />
             <DotVoteSticker
               kind="objective"
               count={note.dotVotes.objective.count ?? 0}
+              aiCount={
+                note.dotVoteStickers.filter(
+                  (sticker) =>
+                    sticker.ai === true && sticker.kind === "objective",
+                ).length
+              }
               state="result"
               phase={vote.phase}
             />

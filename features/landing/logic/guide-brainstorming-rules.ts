@@ -15,7 +15,7 @@ export const brainstormingRulesGuide: Guide = {
     "ブレインストーミング ルール",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "online", totalTime: "PT30M" },
   sections: [
     {
@@ -217,6 +217,11 @@ export const brainstormingRulesGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "ブレストのルールは？",
+      answer:
+        "基本は、考案者のアレックス・オズボーンが示した4原則、①批判しない（判断は後で）、②自由奔放、③質より量、④結合と改善（人の案に乗っかる）です。ねらいは、案を出す時間と選ぶ時間を分けることです。オンラインでは、黙って書く時間をとる・書いている間は人の案を見せない・タイマーで区切る、で守りやすくなります。",
+    },
     {
       question: "ブレストの4原則は誰が決めたものですか？",
       answer:

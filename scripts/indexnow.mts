@@ -39,12 +39,19 @@ const SHARED_LANDING_PARTS = [
  * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
  */
 const LANDING_ONLY = [
-  /^messages\/[^/]+\/landing\.json$/,
   /^app\/page\.tsx$/,
   /^app\/en\/page\.tsx$/,
   /^public\/landing\//,
   /^features\/landing\/molecules\/landing-[^/]+\.tsx$/,
   /^features\/landing\/logic\/landing-(board-copy|outcomes)\.ts$/,
+];
+/** LP の文言。/about の冒頭（一言とキャッチコピー）もここから作る。 */
+const LANDING_COPY = /^messages\/[^/]+\/landing\.json$/;
+/** 運営者のページ（/about・/en/about）だけに効くファイル。 */
+const ABOUT_ONLY = [
+  /^app\/(en\/)?about\//,
+  /^features\/landing\/molecules\/about-[^/]+\.tsx$/,
+  /^features\/landing\/logic\/about-[^/]+\.ts$/,
 ];
 /** LP と解説の両方の見た目・中身に効くファイル。 */
 const ALL_PAGES = [
@@ -56,7 +63,8 @@ const ALL_PAGES = [
 
 /**
  * 変わったファイルから、内容が変わった公開ページの URL を選ぶ。送る候補はサイトマップの URL だけ。
- * 解説の本文（guide-<slug>.ts・英語は guide-<slug>.en.ts）は同じ言語のその解説と一覧に、LP の文言は LP に、共有の部品は全ページに効く。
+ * 解説の本文（guide-<slug>.ts・英語は guide-<slug>.en.ts）は同じ言語のその解説と一覧に、LP の文言は LP に、
+ * 運営者のページの部品はそのページに、共有の部品は全ページに効く。
  */
 export function changedUrls(
   files: readonly string[],
@@ -66,6 +74,7 @@ export function changedUrls(
     (file) => !IGNORED.some((pattern) => pattern.test(file)),
   );
   let landing = false;
+  let about = false;
   let all = false;
   const guides = new Set<string>();
   for (const file of sources) {
@@ -74,13 +83,20 @@ export function changedUrls(
       guides.add(`${en ? "/en" : ""}/guides/${guide}`);
     else if (SHARED_LANDING_PARTS.some((pattern) => pattern.test(file)))
       all = true;
-    else if (LANDING_ONLY.some((pattern) => pattern.test(file))) landing = true;
+    else if (LANDING_COPY.test(file)) {
+      // /about の冒頭の一言とキャッチコピーも LP の文言から作る。
+      landing = true;
+      about = true;
+    } else if (LANDING_ONLY.some((pattern) => pattern.test(file)))
+      landing = true;
+    else if (ABOUT_ONLY.some((pattern) => pattern.test(file))) about = true;
     else if (ALL_PAGES.some((pattern) => pattern.test(file))) all = true;
   }
   return sitemapUrls.filter((url) => {
     if (all) return true;
     const path = new URL(url).pathname.replace(/\/$/, "");
     if (path === "" || path === "/en") return landing;
+    if (path === "/about" || path === "/en/about") return about;
     if (path === "/guides" || path === "/en/guides")
       return [...guides].some((guide) => guide.startsWith(`${path}/`));
     return guides.has(path);

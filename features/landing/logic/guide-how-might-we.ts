@@ -10,7 +10,7 @@ export const howMightWeGuide: Guide = {
     "HMW（How Might We）とは、課題を「どうしたら〜できる？（How might we…?）」という問いに言い換えて、アイデアを出す方向をチームでそろえる方法です。①誰の、どんな困りごとかを1文で書く、②望む状態を「どうしたら［誰が］［どんな場面で］［どうなれる］？」の形にする、③広すぎず狭すぎないか、解決策が入っていないかを確かめる、の順に作ります。",
   keywords: ["HMW とは", "HMW 問い 作り方", "How Might We 例"],
   datePublished: "2026-11-27",
-  dateModified: "2026-12-08",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "what",
@@ -261,6 +261,11 @@ export const howMightWeGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How Might We の問いはどう作りますか？例文は？",
+      answer:
+        "誰の、どんな困りごとかを1文で書き、望む状態を「どうしたら［誰が］［どんな場面で］［どうなれる］？」の形に言い換えて作ります。例えば「1年生が初歩的な質問をしにくい」なら「どうしたら1年生が初歩的な質問を気兼ねなくできる？」です。最後に、広すぎず狭すぎないか、解決策が入っていないかを確かめます。Idea Boostでは、出した困りごとからこの問いを各自が書き、投票で1つ選べます。",
+    },
     {
       question: "HMWの「might」にはどんな意味がありますか？",
       answer:

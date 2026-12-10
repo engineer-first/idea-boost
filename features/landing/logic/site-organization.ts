@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/lib/i18n/locale";
+import { getLandingContent } from "./landing-content";
 import { SITE_ORIGIN } from "./landing-metadata";
 import { OPERATOR_NAME_EN, OPERATOR_NAME_JA } from "./site-operator";
 import { PRODUCT_SAME_AS, TEAM_NAME, TEAM_SAME_AS } from "./team-channels";
@@ -18,13 +20,22 @@ const LOGO = {
  * 運営するサービス Idea Boost を brand で示して、チームとブランドが同じ運営元だと結ぶ。
  * Idea Boost 公式の X はチームそのものではないので、Organization の sameAs でなく brand の sameAs に置く。
  * 名前は発信先と同じチーム名のまま、規約・LICENSE の運営者の名義を alternateName で同じ運営元に結ぶ。
+ * 説明とスローガンは、LP と同じ一言（何のツールか）とキャッチコピー（2026-12-10 オーナー決定）。
  */
-export function getOrganizationNode(): Record<string, unknown> {
+export function getOrganizationNode(
+  locale: AppLocale = "ja",
+): Record<string, unknown> {
+  const { tagline, slogan } = getLandingContent(locale).landingCopy;
   return {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
     name: TEAM_NAME,
     alternateName: [OPERATOR_NAME_JA, OPERATOR_NAME_EN],
+    description:
+      locale === "ja"
+        ? `${tagline}「Idea Boost」を開発・運営するチーム。`
+        : `The team that builds and runs Idea Boost. ${tagline}.`,
+    slogan,
     url: `${SITE_ORIGIN}/`,
     logo: LOGO,
     sameAs: TEAM_SAME_AS,

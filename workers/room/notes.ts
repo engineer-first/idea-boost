@@ -17,6 +17,7 @@ import {
   showsOnlyOwnVoteStickers,
   visibleTo,
 } from "../visibility";
+import { listAiSeatIds } from "./ai-seats";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
 import { getPhase } from "./phase";
@@ -571,6 +572,8 @@ type NoteExtras = {
   moveVersions: Map<string, { position: number; visibility: number }>;
   exclusions: Map<string, string>;
   stickers: Map<string, VoteStickerRow[]>;
+  // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
+  aiSeatIds: Set<string>;
 };
 
 // noteId を渡すとその 1 枚だけ、省くと部屋の全付箋の分を読む。
@@ -605,7 +608,13 @@ function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
     if (list) list.push(sticker);
     else stickers.set(sticker.note_id, [sticker]);
   }
-  return { phase: getPhase(sql), moveVersions, exclusions, stickers };
+  return {
+    phase: getPhase(sql),
+    moveVersions,
+    exclusions,
+    stickers,
+    aiSeatIds: listAiSeatIds(sql),
+  };
 }
 
 function projectNote(
@@ -651,7 +660,16 @@ function projectNote(
     // user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
     dotVoteStickers: stickers
       .filter((sticker) => !voting || sticker.user_id === viewerId)
-      .map(({ id, kind, x, y }) => ({ id, kind, x, y })),
+      .map(({ id, kind, x, y, user_id }) => ({
+        id,
+        kind,
+        x,
+        y,
+        ...(extras.aiSeatIds.has(user_id) ? { ai: true as const } : {}),
+      })),
+    ...(extras.aiSeatIds.has(row.author_id)
+      ? { aiAuthored: true as const }
+      : {}),
   };
 }
 

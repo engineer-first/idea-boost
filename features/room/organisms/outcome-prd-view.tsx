@@ -1,6 +1,13 @@
 "use client";
 
-import { Bot, CloudOff, Pencil } from "lucide-react";
+import {
+  Bot,
+  CloudOff,
+  ExternalLink,
+  ListPlus,
+  Pencil,
+  Sparkles,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type ReactNode,
@@ -14,7 +21,11 @@ import {
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { Button } from "@/components/ui/button";
-import type { PrdResponse, PrdSection } from "@/contracts/outcome-prd";
+import type {
+  PrdResponse,
+  PrdSection,
+  PrdSectionKey,
+} from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { MemberColorChip } from "@/features/room-members";
 import type { PrdDocStatus, PrdPeer } from "../logic/use-prd-doc";
@@ -40,7 +51,17 @@ export type OutcomePrdViewProps = {
   onReload: () => void;
   /** 自分の AI で書く案内など、見出しの下に置くもの。 */
   guide?: ReactNode;
+  /**
+   * 「画面と流れ」の節に、盤面の画面と投資の合計を入れるボタンを出す（続きのキャンバス、ADR 0052）。
+   * build は押した時点の文字を返す。材料が無ければ null。
+   */
+  materials?: { available: boolean; build: () => string | null };
+  /** 書きかけの節から、続きを自分の AI に頼むリンクの行き先。出さないなら null。 */
+  continueUrl?: (section: PrdSectionKey, label: string) => string | null;
 };
+
+/** 盤面の材料を入れる節。 */
+const MATERIALS_SECTION: PrdSectionKey = "screens";
 
 /**
  * 成果から書き起こす PRD の下書き。この成果を見られる人どうしで、同じ文を同時に書く。
@@ -57,6 +78,8 @@ export function OutcomePrdView({
   peers,
   onReload,
   guide,
+  materials,
+  continueUrl,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
   const headingId = useId();
@@ -171,6 +194,10 @@ export function OutcomePrdView({
               awareness={awareness}
               readOnly={status === "closed"}
               slash={slash}
+              materials={
+                section.key === MATERIALS_SECTION ? materials : undefined
+              }
+              continueUrl={continueUrl}
             />
           ))}
         </div>
@@ -205,6 +232,8 @@ function PrdSectionField({
   awareness,
   readOnly,
   slash,
+  materials,
+  continueUrl,
 }: {
   /** REST で読んだ節。AI が書いた節かを見分けるのに使う。 */
   section: PrdSection;
@@ -212,8 +241,11 @@ function PrdSectionField({
   awareness: Awareness | null;
   readOnly: boolean;
   slash: PrdSlashSource;
+  materials?: OutcomePrdViewProps["materials"];
+  continueUrl?: OutcomePrdViewProps["continueUrl"];
 }) {
   const t = useTranslations("app.outcomePrd");
+  const tCard = useTranslations("app.prdCard");
   const id = useId();
   const body = useText(text);
   // AI が書いた本文のままの間だけ、AI が書いたことを添える。人が書き足したら外す。
@@ -244,6 +276,32 @@ function PrdSectionField({
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
         {t(`sections.${section.key}.hint`)}
       </p>
+      {materials && !readOnly ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={!materials.available}
+            onClick={() => {
+              const added = materials.build();
+              if (!added) return;
+              // 押した時点の写しを節の末尾に足す。人が書いた文は消さない。
+              const prefix = text.length > 0 ? "\n\n" : "";
+              text.insert(text.length, `${prefix}${added}`);
+              setOpened(true);
+            }}
+          >
+            <ListPlus aria-hidden="true" />
+            {tCard("insertMaterials")}
+          </Button>
+          {materials.available ? null : (
+            <span className="text-sm text-muted-foreground">
+              {tCard("noMaterials")}
+            </span>
+          )}
+        </div>
+      ) : null}
       {expanded ? (
         <PrdSectionEditor
           text={text}
@@ -270,6 +328,20 @@ function PrdSectionField({
           {t("write")}
         </Button>
       )}
+      {continueUrl && body.trim() !== "" && !readOnly
+        ? (() => {
+            const href = continueUrl(section.key, label);
+            return href ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  <Sparkles aria-hidden="true" className="text-ai" />
+                  {tCard("continueAi")}
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              </Button>
+            ) : null;
+          })()
+        : null}
     </fieldset>
   );
 }

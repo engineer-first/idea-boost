@@ -24,7 +24,6 @@ const widths = filterWidths(390, 1280);
 type Bounds = { x: number; y: number; width: number; height: number };
 type CardLayout = {
   card: Bounds;
-  header: Bounds;
   form: Bounds;
   input: Bounds;
   button: Bounds;
@@ -74,7 +73,6 @@ async function measureHomeLayout(page: Page): Promise<HomeLayout> {
       if (!element) throw new Error(`カード ${testId} が見つかりません。`);
       return {
         card: bounds(element),
-        header: bounds(element.querySelector('[data-slot="card-header"]')),
         form: bounds(element.querySelector("form")),
         input: bounds(element.querySelector("input")),
         button: bounds(element.querySelector('button[type="submit"]')),
@@ -153,16 +151,13 @@ function expectEntryLayout(
     .soft(join.card.y, `${context}: 参加は作成の下段`)
     .toBeGreaterThanOrEqual(create.card.y + create.card.height);
   if (width >= 1024) {
-    // 作成は左の列に見出し・入力・主ボタンを縦に積み、右の列に付箋の絵を置く。
+    // 作成は左の列に入力・主ボタンを縦に積み、右の列に付箋の絵を置く。
     // 参加は左に見出し、右に入力を置き、付箋の絵の左端と入力の左端を揃える。
     expectClose(
       create.card.width,
       join.card.width,
       `${context}: 作成と参加の幅`,
     );
-    expect
-      .soft(create.input.y, `${context}: 作成の入力は見出しの下`)
-      .toBeGreaterThanOrEqual(create.header.y + create.header.height);
     expect
       .soft(layout.sample.x, `${context}: 付箋の絵は作成の入力の右`)
       .toBeGreaterThanOrEqual(create.form.x + create.form.width);

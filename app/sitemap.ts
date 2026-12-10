@@ -1,9 +1,13 @@
 import type { MetadataRoute } from "next";
 import {
+  ABOUT_UPDATED_AT,
+  aboutLanguageAlternates,
+  aboutUrl,
   getGuides,
   guideIndexUrl,
   guideLanguageAlternates,
   guideUrl,
+  LANDING_UPDATED_AT,
   landingLanguageAlternates,
   landingUrl,
   SITE_ORIGIN,
@@ -12,12 +16,13 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { SECURITY_UPDATED_AT } from "./security/security-content";
 import { TERMS_UPDATED_AT } from "./terms/terms-updated-at";
 
-// 検索に出すのは LP と解説ページ（#993）と利用規約とセキュリティ。各言語の LP と解説を、互いの言語版つきで載せる。
+// 検索に出すのは LP と解説ページ（#993）と運営者のページと利用規約とセキュリティ。各言語の LP と解説を、互いの言語版つきで載せる。
 // 利用規約は導入を検討する企業が探して読むため載せる。日本語だけなので言語版は付けない。
 export default function sitemap(): MetadataRoute.Sitemap {
   const languages = landingLanguageAlternates();
   const landing = (["ja", "en"] as const).map((locale) => ({
     url: landingUrl(locale),
+    lastModified: LANDING_UPDATED_AT,
     changeFrequency: "weekly" as const,
     priority: locale === "ja" ? 1 : 0.8,
     alternates: { languages },
@@ -62,5 +67,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.5,
     },
   ];
-  return [...landing, ...guides("ja"), ...guides("en"), ...terms];
+  // 運営者のページ。誰が運営し、誰が解説を書いているかを検索エンジンと AI に示す。
+  const about = (["ja", "en"] as const).map((locale) => ({
+    url: aboutUrl(locale),
+    lastModified: ABOUT_UPDATED_AT,
+    changeFrequency: "monthly" as const,
+    priority: 0.4,
+    alternates: { languages: aboutLanguageAlternates() },
+  }));
+  return [...landing, ...guides("ja"), ...guides("en"), ...about, ...terms];
 }

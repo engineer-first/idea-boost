@@ -46,6 +46,7 @@ import {
   isVotesNoticeHeld,
   saveAdvanceNotice,
 } from "./advance-notice";
+import { shareAiNotesOnStepEntry } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
@@ -68,7 +69,7 @@ import {
   replyForbidden,
   runAuthorizedMutationTransaction,
 } from "./handler-context";
-import { isMember } from "./members";
+import { isMember, listMembers } from "./members";
 import {
   deleteNote,
   excludeNotesForBulkOperation,
@@ -86,11 +87,15 @@ import {
   isAdditionalWriting,
   recordProgressTransition,
 } from "./progress-history";
-import { getSharingState, resetSharingForPhase } from "./sharing-state";
+import {
+  completeSharingWithoutTurns,
+  getSharingState,
+  resetSharingForPhase,
+} from "./sharing-state";
 import { getSkippedSteps, isVotingSkipped } from "./skipped-steps";
 import { getStartPhase } from "./start-phase-store";
 import { getTimerState, resetTimerState } from "./timer";
-import { deleteNoteVotes, hasCompletedVoting } from "./votes";
+import { deleteNoteVotes, hasCastAnyVote, hasCompletedVoting } from "./votes";
 
 export function getPhase(sql: SqlStorage): RoomPhase {
   const rows = sql.exec("SELECT phase FROM room_state WHERE id = 1").toArray();
@@ -342,6 +347,11 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:recipe-consult":
     case "stitch-prompt:draft":
     case "stitch-prompt:examples":
+    // PRD の札は自由な盤面で時計に関係なく置ける。書ける人は prd-card.ts の canEdit で確かめる。
+    case "prd-card:place":
+    case "prd-card:move":
+    case "ai-request:create":
+    case "ai-request:cancel":
     case "free-presentation:start":
     case "free-presentation:reorder":
     case "free-presentation:advance":
@@ -654,6 +664,19 @@ export function getBoardMutationForbiddenMessage(
 
 type AdvanceScope = Pick<HandlerCtx, "sql" | "broadcaster">;
 
+// 接続中が 1 人（AI の席は数えない）の投票ステップか（ADR 0037 の 1 人の例外）。
+function isSoloVoting(phase: RoomPhase, connected: readonly string[]): boolean {
+  return isVotingStep(phase) && connected.length === 1;
+}
+
+// 参加者も接続中も 1 人だけのルームの、その人の userId（AI の席は人に数えない）。
+// 外れて接続の切れた人がいるルームは、複数人のルームとして今までどおり扱う。
+function getSoloUserId(ctx: AdvanceScope): string | null {
+  const connected = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
+  if (connected.length !== 1) return null;
+  return listMembers(ctx.sql).length === 1 ? connected[0] : null;
+}
+
 // 工程固有の条件で進めない理由。null なら進める。message が null のときは
 // 進む先が無い（最終ステップ）ので、エラーを返さずに何もしない。
 // 完了の表明と時間切れは条件に含めない（ADR 0037）。
@@ -684,7 +707,11 @@ export function getAdvanceBlock(
     )
   ) {
     const connectedUserIds = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
-    if (
+    // 接続中が 1 人（AI の席は数えない）なら、1 票入れれば進める（ADR 0037 の 1 人の例外）。
+    if (connectedUserIds.length === 1) {
+      if (!hasCastAnyVote(ctx.sql, connectedUserIds[0], current.phase))
+        return { message: "投票で1票入れると次へ進めます。" };
+    } else if (
       connectedUserIds.length === 0 ||
       connectedUserIds.some(
         (userId) => !hasCompletedVoting(ctx.sql, userId, current.phase),
@@ -835,6 +862,14 @@ export async function reconcileAdvanceNotice(
     await startAdvanceNotice(ctx, "votes", null);
     return false;
   }
+  // 1 人の投票の時間切れの予告は「まって！」でも止められる（ADR 0037 の 1 人の例外）。
+  // 止めた後は自動で出し直さず、本人の「次のステップへ」で進む。
+  if (
+    timer.status === "ended" &&
+    isSoloVoting(phase, connected) &&
+    isVotesNoticeHeld(ctx.sql, getPhaseRevision(ctx.sql))
+  )
+    return false;
   // 共有の時間切れは発表者の交代に使う（sharing.ts）。工程は進めない。
   if (timer.status === "ended" && !isSharingStep(phase))
     await startAdvanceNotice(ctx, "timer", null);
@@ -1000,6 +1035,13 @@ async function commitAdvance(
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
     // 共有へ進んだら誰かの開始操作を待たず、1人目の発表を予約する。
     resetSharingForPhase(ctx.sql, next, true);
+    // つないだ AI の付箋は発表を待たずに盤面へ出す（ADR 0055）。発表順には AI の席を入れない。
+    // 参加者も接続中も 1 人のルームは、その人の付箋も発表なしで出し、一巡したことにする（ADR 0037）。
+    if (isSharingStep(next) && !isSharingStep(current)) {
+      const soloUserId = getSoloUserId(ctx);
+      shareAiNotesOnStepEntry(ctx.sql, next, soloUserId);
+      if (soloUserId !== null) completeSharingWithoutTurns(ctx.sql);
+    }
     if (crossesPhaseBoundary) {
       clearUsedNoteDragIds(ctx.sql);
     }
@@ -1203,10 +1245,15 @@ export const phaseHandlers: MessageHandlers<
   "phase:hold": async (ctx, message) => {
     const notice = getAdvanceNotice(ctx.sql);
     // 時間切れの予告は「＋1分」（timer:extend）でだけ止められる。
+    // 1 人の投票だけは「まって！」でも止められる（ADR 0037 の 1 人の例外）。
     if (
       !notice ||
       notice.noticeId !== message.noticeId ||
-      notice.trigger === "timer"
+      (notice.trigger === "timer" &&
+        !isSoloVoting(
+          getPhase(ctx.sql),
+          listConnectedMemberIds(ctx.sql, ctx.broadcaster),
+        ))
     ) {
       replyForbidden(ctx);
       return;
@@ -1217,7 +1264,7 @@ export const phaseHandlers: MessageHandlers<
     }
     ctx.storage.transactionSync(() => {
       clearAdvanceNotice(ctx.sql);
-      if (notice.trigger === "votes")
+      if (notice.trigger === "votes" || notice.trigger === "timer")
         holdVotesNotice(ctx.sql, notice.phaseRevision);
     });
     await syncRoomAlarm(ctx.storage, ctx.sql);

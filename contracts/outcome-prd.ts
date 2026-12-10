@@ -9,6 +9,8 @@ export const PRD_SECTION_KEYS = [
   "problem",
   "users",
   "solution",
+  // 続きのキャンバスで貼った画面と、使う人が進む順番（ADR 0052）。
+  "screens",
   "features",
   "metrics",
   "outOfScope",

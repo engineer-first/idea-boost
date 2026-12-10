@@ -52,7 +52,7 @@ describe("検索に出す画面", () => {
     });
   });
 
-  it("LP（/ と /about）を検索に出す", async () => {
+  it("LP（/）と運営者のページ（/about）を検索に出す", async () => {
     const top = await import("./page");
     const about = await import("./about/page");
     expect(isIndexed(resolve(top.metadata))).toBe(true);
@@ -67,13 +67,12 @@ describe("検索に出す画面", () => {
 });
 
 describe("LP のリンクプレビュー", () => {
-  it("/ と /about は同じ画像と説明を OGP・X に出す", async () => {
+  it("/ は title・説明と同じ文と共通の画像を OGP・X に出す", async () => {
     const top = await import("./page");
-    const about = await import("./about/page");
     expect(rootMetadata.metadataBase?.toString()).toBe(
       "https://ideaboost.dev/",
     );
-    for (const { metadata } of [top, about]) {
+    for (const { metadata } of [top]) {
       expect(metadata.openGraph).toMatchObject({
         title: metadata.title,
         description: metadata.description,
@@ -100,10 +99,9 @@ describe("LP の言語別 URL", () => {
     "x-default": "https://ideaboost.dev",
   };
 
-  it("日本語の / と /about は / を正とし、英語版 /en を hreflang で示す", async () => {
+  it("日本語の / は自身を正とし、英語版 /en を hreflang で示す", async () => {
     const top = await import("./page");
-    const about = await import("./about/page");
-    for (const { metadata } of [top, about]) {
+    for (const { metadata } of [top]) {
       expect(metadata.alternates).toEqual({
         canonical: "https://ideaboost.dev",
         languages,
@@ -115,10 +113,9 @@ describe("LP の言語別 URL", () => {
     }
   });
 
-  it("英語の /en と /en/about は英語の title・OG を持ち、/en を正として日本語版を示す", async () => {
+  it("英語の /en は英語の title・OG を持ち、自身を正として日本語版を示す", async () => {
     const top = await import("./en/page");
-    const about = await import("./en/about/page");
-    for (const { metadata } of [top, about]) {
+    for (const { metadata } of [top]) {
       expect(isIndexed(resolve(metadata))).toBe(true);
       expect(metadata.title).toContain("brainstorming");
       expect(metadata.alternates).toEqual({

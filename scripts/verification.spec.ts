@@ -68,6 +68,10 @@ describe("検証起動の隔離", () => {
     );
     expect(config.dev.ip).toBe("127.0.0.1");
     expect(config.vars).toBeUndefined();
+    // 自分の AI をつなぐ MCP の許可の記録は、手元だけの KV に置く。
+    expect(config.kv_namespaces).toEqual([
+      { binding: "OAUTH_KV", id: "00000000000000000000000000000001" },
+    ]);
   });
 
   it("共有鍵を起動ごとに生成し、CLI引数や公開環境変数へ含めない", async () => {

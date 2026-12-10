@@ -17,7 +17,7 @@ export const onlineWhiteboardComparisonGuide: Guide = {
     "Mural Lucidspark 比較",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "miro-vs-figjam",
@@ -242,6 +242,10 @@ export const onlineWhiteboardComparisonGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "MiroとFigJamの違いは？",
+      answer: `どちらも付箋で共同編集できるオンラインホワイトボードですが、Miroは計画や振り返りまで1つのボードで続ける幅の広さ、FigJamはFigmaでの画面づくりへのつなぎやすさが強みです。アイデア出しでは、投票・タイマー・人の案を見せずに書くモードがどのプランで使えるかに差があります（${CHECKED_ON}に各社の公式ページで確認）。`,
+    },
     {
       question: "MiroとFigJamは、どちらがアイデア出しに向いていますか？",
       answer:

@@ -1,4 +1,4 @@
-import { runInDurableObject } from "cloudflare:test";
+import { createExecutionContext, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS } from "../contracts/access";
@@ -113,11 +113,15 @@ describe("検証環境の拒否境界", () => {
     expect((await productionWorker.fetch(authorized, env)).status).toBe(404);
     expect(
       (
-        await verificationWorker.fetch(request(), {
-          ...env,
-          IDEA_BOOST_VERIFY: "false",
-          VERIFICATION_CONTROL_TOKEN: TOKEN,
-        })
+        await verificationWorker.fetch(
+          request(),
+          {
+            ...env,
+            IDEA_BOOST_VERIFY: "false",
+            VERIFICATION_CONTROL_TOKEN: TOKEN,
+          },
+          createExecutionContext(),
+        )
       ).status,
     ).toBe(404);
     expect(
@@ -594,6 +598,7 @@ it.each(["before-initialize", "initialize", "prepare", "activate"])(
         VERIFICATION_CONTROL_TOKEN: TOKEN,
         ...(stage === "activate" ? { VERIFICATION_WORKSPACE: workspace } : {}),
       },
+      createExecutionContext(),
     );
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({

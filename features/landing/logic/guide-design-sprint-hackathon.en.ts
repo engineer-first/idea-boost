@@ -15,7 +15,7 @@ export const designSprintHackathonGuideEn: Guide = {
     "design thinking hackathon",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "plan-24", totalTime: "PT24H" },
   sections: [
     {
@@ -224,6 +224,11 @@ export const designSprintHackathonGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How can a hackathon team choose an idea quickly?",
+      answer:
+        "Spend the first two to three hours mapping the problem, having everyone sketch ideas alone, and picking one solution after a vote—then start building. Do not try to settle it by open discussion; solo thinking time and a vote where nobody sees others' votes keep it short. Idea Boost has the steps from problems to a vote, with timers, built in.",
+    },
     {
       question: "Can you run a design sprint during a hackathon?",
       answer:
