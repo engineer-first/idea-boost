@@ -70,6 +70,7 @@ import {
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
+import { canRestartWriting } from "../logic/back-actions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
@@ -137,6 +138,8 @@ export type RoomBoardHeaderProps = {
   phaseRevision?: number;
   rollbackTarget?: RoomPhase | null;
   onRollbackPhase?: () => void;
+  /** 渡したとき、戻れる間は広い画面のステップバーの終えた「個人」から個人に戻って書き足せる。 */
+  onRestartWriting?: () => void;
   sharing?: SharingState | null;
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
@@ -227,6 +230,7 @@ export function RoomBoardHeader({
   phaseRevision = 0,
   rollbackTarget = null,
   onRollbackPhase,
+  onRestartWriting,
   sharing = null,
   hasNoUnsharedNotes = false,
   onSharingStart,
@@ -947,6 +951,18 @@ export function RoomBoardHeader({
                 <PhaseStepTrail
                   embedded
                   phase={phase}
+                  restartWriting={
+                    onRestartWriting && canRestartWriting(phase, sharing)
+                      ? {
+                          // ステップ・接続が変わったら、開いていた確認を閉じる（下部の操作と同じ）。
+                          resetKey: `${phase.phase}:${phaseRevision}:${connectionStatus}`,
+                          disabled:
+                            isDisconnected || isRemovingMember || isLeaving,
+                          pending: isNextPhasePending,
+                          onConfirm: onRestartWriting,
+                        }
+                      : undefined
+                  }
                   timeUp={
                     timer.status === "ended" &&
                     // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。

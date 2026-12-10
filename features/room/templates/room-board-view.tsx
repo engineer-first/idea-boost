@@ -1536,9 +1536,12 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
+  // 書き足しへ戻る操作は、広い画面では上部のステップバーの終えた「個人」から行い（#2036）、
+  // ステップバーを出さない狭い画面だけ下部中央の進行バーに置く（#1679）。
   const restartWritingControl =
-    phase.kind === "step" && canRestartWriting(phase, sharing) ? (
+    !isWideBoard &&
+    phase.kind === "step" &&
+    canRestartWriting(phase, sharing) ? (
       <RestartWritingConfirmDialog
         key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
         phaseNumber={phase.phase}
@@ -3232,6 +3235,7 @@ export function RoomBoardView({
                 phaseRevision={phaseRevision}
                 rollbackTarget={rollbackTarget}
                 onRollbackPhase={onRollbackPhase}
+                onRestartWriting={onRestartWriting}
                 sharing={sharing}
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}

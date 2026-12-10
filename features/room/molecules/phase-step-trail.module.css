@@ -151,10 +151,40 @@
     transparent
   );
 }
+/* 共有を終えて戻れる間の「個人」。次への矢印と同じ青の地に白の文字・矢印で、押せることを示す。
+   今のステップの水色（塗りの淡い色）と区別する。幅と高さは完了の「個人」と同じにして、帯をずらさない。 */
+.step:has(> .restartButton) {
+  padding: 0;
+}
+.restartButton {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding-inline: 4px 10px;
+  border-radius: inherit;
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  font: inherit;
+  cursor: pointer;
+}
+/* 完了の印の緑（.step[data-state="done"] .mark）より強く、矢印も白にする。 */
+.step[data-state="done"] .restartButton .mark {
+  background: transparent;
+  color: inherit;
+}
+.restartButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .phase:focus-visible,
-.stepButton:focus-visible {
+.stepButton:focus-visible,
+.restartButton:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
+}
+.restartButton:enabled:hover {
+  background: var(--ib-color-primary-strong);
 }
 /* タイマーが終わった間は、今のステップと次の間の線を矢印に替え、次へ進めることを知らせる。 */
 .step[data-state="current"]:has(> .nextArrow) + .step::before {
