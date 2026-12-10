@@ -69,6 +69,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
   canDeleteBoardNote,
@@ -586,10 +587,35 @@ export function RoomBoardCanvas({
   // ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
   const notes = useMovePreviewNotes(movePreviews, boardNotes);
   const notesRef = useRef(notes);
+  const onSelectRef = useRef(onSelect);
   useLayoutEffect(() => {
     notesRef.current = notes;
+    onSelectRef.current = onSelect;
   });
   const freeBoardFeatures = phase.kind === "free" ? boardFeatures : undefined;
+  // 盤面全体を見たままの PDF・画像にする。描くのは手元のブラウザで、重い処理は押したときだけ読み込む。
+  const exportBoardAs = useCallback(
+    async (format: BoardExportFormat) => {
+      // 選んだ枠や枝を伸ばす印は書き出さないので、選びを外して描き直してから写す。
+      onSelectRef.current(null);
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const board = boardCanvasRef.current;
+      if (!board) throw new Error("board is not ready");
+      const { exportBoard } = await import("../logic/board-export");
+      const scroller = boardScrollerRef.current;
+      const background = scroller
+        ? getComputedStyle(scroller).backgroundColor
+        : "";
+      await exportBoard(
+        board,
+        format,
+        background && background !== "rgba(0, 0, 0, 0)" ? background : "#fff",
+      );
+    },
+    [boardScrollerRef],
+  );
   // 操作欄を描き直さないよう、道具の項目は機能の設定が変わったときだけ作り直す。
   const moreTools = useCallback(
     (buttonClassName: string) =>
@@ -601,10 +627,11 @@ export function RoomBoardCanvas({
           onCopyText={() =>
             navigator.clipboard.writeText(formatFreeBoardText(notesRef.current))
           }
+          onExport={exportBoardAs}
           buttonClassName={buttonClassName}
         />
       ) : null,
-    [freeBoardFeatures],
+    [freeBoardFeatures, exportBoardAs],
   );
   const canvasMessages = useTranslations("app.boardCanvas");
   const flowSteps = useBoardFlowSteps();

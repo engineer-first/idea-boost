@@ -2030,6 +2030,10 @@
       "copyText": "付箋を文字でコピー",
       "copied": "コピーしました",
       "copyFailed": "コピーできませんでした",
+      "savePdf": "PDF で保存",
+      "savePng": "画像で保存",
+      "saved": "保存しました",
+      "saveFailed": "保存できませんでした",
       "branch": "枝"
     },
     "selection": {

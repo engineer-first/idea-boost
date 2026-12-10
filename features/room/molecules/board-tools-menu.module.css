@@ -26,13 +26,19 @@
 .item:hover {
   background: var(--ib-color-surface-muted);
 }
-.item:has(:focus-visible) {
+.item:has(:focus-visible),
+.item:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: -2px;
 }
 /* メニューの行に破線の枠は合わないので、押せない間は薄くするだけにする。 */
-.item[data-disabled] {
+.item[data-disabled],
+.item[aria-disabled]:not([aria-busy]) {
   opacity: 0.5;
+  cursor: default;
+  background: none;
+}
+.item[aria-busy] {
   cursor: default;
 }
 .check {

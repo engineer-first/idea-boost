@@ -114,6 +114,7 @@ export function BoardBranchToggles({
             key={note.id}
             type="button"
             data-board-native-control
+            data-board-export="skip"
             className={styles.toggle}
             data-collapsed={isCollapsed}
             aria-label={label}
@@ -156,6 +157,7 @@ export function BranchGrowHandle({
       type="button"
       tabIndex={-1}
       data-board-native-control
+      data-board-export="skip"
       data-visible={visible}
       data-below-toggle={hasChildren}
       // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
