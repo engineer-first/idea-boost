@@ -928,14 +928,17 @@ export function RoomBoard({
   // 枝が届いて変わったら（または届かずに時間が過ぎたら）外す。
   const [pendingBranchMove, setPendingBranchMove] = useState<{
     base: typeof roomState.branches;
-    message: Extract<ServerMessage, { type: "branch:added" }>;
+    messages: Extract<
+      ServerMessage,
+      { type: "branch:added" | "branch:reordered" }
+    >[];
   } | null>(null);
   const shownBranches = useMemo(
     () =>
       pendingBranchMove?.base === roomState.branches
-        ? applyBoardBranchServerMessage(
+        ? pendingBranchMove.messages.reduce(
+            applyBoardBranchServerMessage,
             roomState.branches,
-            pendingBranchMove.message,
           )
         : roomState.branches,
     [pendingBranchMove, roomState.branches],
@@ -1175,6 +1178,19 @@ export function RoomBoard({
       branches: roomState.branches,
     };
   });
+  // 並べる部屋で子の付箋を掴んだら、選んでいるほかの付箋は動かさない（離すと子は並びへ戻り、
+  // 一緒に動かした根まで取り消さないため）。
+  const multiDragRef = useRef(false);
+  const handleNoteDragStart = useCallback(
+    (noteId: string, selectedNoteIds?: readonly string[]) => {
+      const { on, branches } = mindMapDropContextRef.current;
+      const child = on && branches.some((branch) => branch.childId === noteId);
+      const targets = child ? [noteId] : selectedNoteIds;
+      multiDragRef.current = (targets?.length ?? 1) > 1;
+      notes.startNoteDrag(noteId, targets);
+    },
+    [notes.startNoteDrag],
+  );
   const handleNoteDragEnd = useCallback(
     (noteId: string, x: number, y: number) => {
       const drop =
@@ -1183,31 +1199,54 @@ export function RoomBoard({
           : null;
       mindMapDropRef.current = null;
       const { on, branches } = mindMapDropContextRef.current;
-      if (
-        on &&
-        (drop !== null || branches.some((branch) => branch.childId === noteId))
-      )
-        notes.cancelNoteDrag(noteId);
-      else notes.endNoteDrag(noteId, x, y);
-      if (!drop) return;
-      const beforeChildId = drop.kind === "reorder" ? drop.beforeChildId : null;
-      const sent =
-        send({
-          type: "branch:connect",
-          parentId: drop.parentId,
-          childId: drop.childId,
-          beforeChildId,
-        }) !== false;
-      if (sent)
-        setPendingBranchMove({
-          base: branches,
-          message: {
-            type: "branch:added",
-            branch: { parentId: drop.parentId, childId: drop.childId },
+      // つなぐ・並べ替えるを先に送り、ほかの人の画面で一度元の場所へ戻らないようにする。
+      if (drop) {
+        const beforeChildId =
+          drop.kind === "reorder" ? drop.beforeChildId : null;
+        const sent =
+          send({
+            type: "branch:connect",
+            parentId: drop.parentId,
+            childId: drop.childId,
             beforeChildId,
-          },
-        });
-      handleBranchToolUsed(drop.kind === "reorder" ? "reorder" : "connect");
+          }) !== false;
+        const parentChanged = !branches.some(
+          (branch) =>
+            branch.childId === drop.childId &&
+            branch.parentId === drop.parentId,
+        );
+        if (sent)
+          setPendingBranchMove({
+            base: branches,
+            messages: [
+              ...(parentChanged
+                ? [
+                    {
+                      type: "branch:added" as const,
+                      branch: {
+                        parentId: drop.parentId,
+                        childId: drop.childId,
+                      },
+                    },
+                  ]
+                : []),
+              {
+                type: "branch:reordered" as const,
+                childId: drop.childId,
+                beforeChildId,
+              },
+            ],
+          });
+        handleBranchToolUsed(drop.kind === "reorder" ? "reorder" : "connect");
+      }
+      // 子の付箋は置いた位置を保存しない（並びの場所へ戻る）。1 枚だけ掴んで別の付箋へつなぐ根も、
+      // つないだ先の並びに入るので保存しない。複数を一緒に動かしたときは、ほかの付箋の移動を残す。
+      const placedByLayout =
+        on &&
+        (branches.some((branch) => branch.childId === noteId) ||
+          (drop !== null && !multiDragRef.current));
+      if (placedByLayout) notes.cancelNoteDrag(noteId);
+      else notes.endNoteDrag(noteId, x, y);
     },
     [notes.cancelNoteDrag, notes.endNoteDrag, send, handleBranchToolUsed],
   );
@@ -1243,7 +1282,7 @@ export function RoomBoard({
     ideaMapSizeInitialized: roomState.ideaMap.initialized,
     presenterView: remotePresenterView,
     isFollowingPresenter: isFollowingPresenterView,
-    onNoteDragStart: notes.startNoteDrag,
+    onNoteDragStart: handleNoteDragStart,
     onNoteDragMove: notes.moveNote,
     onNoteDragEnd: handleNoteDragEnd,
     onNoteDragCancel: handleNoteDragCancel,

@@ -286,18 +286,23 @@ export function applyBoardBranchServerMessage(
   message: ServerMessage,
 ): BoardBranch[] {
   if (message.type === "snapshot") return message.branches ?? [];
-  if (message.type === "branch:added") {
-    // 枝の並びがそのまま兄弟の順（上から）。前に入れる兄弟が無ければ最後に足す。
-    const rest = state.filter(
-      (branch) => branch.childId !== message.branch.childId,
-    );
+  // 枝の並びがそのまま兄弟の順（上から）。足した枝は最後に足す。
+  if (message.type === "branch:added")
+    return [
+      ...state.filter((branch) => branch.childId !== message.branch.childId),
+      message.branch,
+    ];
+  if (message.type === "branch:reordered") {
+    const moving = state.find((branch) => branch.childId === message.childId);
+    if (!moving) return state;
+    const rest = state.filter((branch) => branch !== moving);
     const index =
-      message.beforeChildId == null
+      message.beforeChildId === null
         ? -1
         : rest.findIndex((branch) => branch.childId === message.beforeChildId);
     return index < 0
-      ? [...rest, message.branch]
-      : [...rest.slice(0, index), message.branch, ...rest.slice(index)];
+      ? [...rest, moving]
+      : [...rest.slice(0, index), moving, ...rest.slice(index)];
   }
   if (message.type === "branch:deleted")
     return state.filter((branch) => branch.childId !== message.childId);
@@ -427,6 +432,7 @@ export function applyMemberServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -536,6 +542,7 @@ export function applyVotingCompletionServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -649,6 +656,7 @@ export function applyDecisionServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -776,6 +784,7 @@ export function applyPhaseServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":

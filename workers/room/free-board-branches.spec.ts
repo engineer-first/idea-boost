@@ -191,9 +191,10 @@ describe("フリーボードの枝", () => {
       childId: stage,
       beforeChildId: food,
     });
-    expect(await replyOf(b, "branch:added")).toEqual({
-      type: "branch:added",
-      branch: { parentId: root.id, childId: stage },
+    // 同じ親のままなので枝は足さず、順だけを届ける。
+    expect(await replyOf(b, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: stage,
       beforeChildId: food,
     });
     expect(await order()).toEqual([stage, food, exhibit]);
@@ -204,7 +205,7 @@ describe("フリーボードの枝", () => {
       childId: exhibit,
       beforeChildId: food,
     });
-    await replyOf(b, "branch:added");
+    await replyOf(b, "branch:reordered");
     expect(await order()).toEqual([stage, exhibit, food]);
     // null は最後へ。兄弟でない付箋を指したときも最後へ置く。
     send(a, {
@@ -213,7 +214,7 @@ describe("フリーボードの枝", () => {
       childId: stage,
       beforeChildId: null,
     });
-    expect(await replyOf(b, "branch:added")).toMatchObject({
+    expect(await replyOf(b, "branch:reordered")).toMatchObject({
       beforeChildId: null,
     });
     expect(await order()).toEqual([exhibit, food, stage]);
@@ -223,7 +224,7 @@ describe("フリーボードの枝", () => {
       childId: exhibit,
       beforeChildId: root.id,
     });
-    await replyOf(b, "branch:added");
+    await replyOf(b, "branch:reordered");
     expect(await order()).toEqual([food, stage, exhibit]);
   });
 
@@ -254,9 +255,14 @@ describe("フリーボードの枝", () => {
       childId: yakisoba,
       beforeChildId: painting,
     });
+    // 枝は前からの形で足し（古いタブも読める）、続けて順を届ける。
     expect(await replyOf(b, "branch:added")).toEqual({
       type: "branch:added",
       branch: { parentId: right.id, childId: yakisoba },
+    });
+    expect(await replyOf(b, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: yakisoba,
       beforeChildId: painting,
     });
     const socket = await connectRoomAs(owner, roomId);
@@ -415,9 +421,9 @@ describe("フリーボードの枝", () => {
       childId: moving,
       beforeChildId: hidden,
     });
-    expect(await replyOf(a, "branch:added")).toEqual({
-      type: "branch:added",
-      branch: { parentId: parent.id, childId: moving },
+    expect(await replyOf(a, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: moving,
       beforeChildId: null,
     });
     // 隠れた付箋を書いた本人ではない人の入室。
@@ -453,7 +459,7 @@ describe("フリーボードの枝", () => {
       childId: ids[0],
       beforeChildId: ids[1],
     });
-    await expect(replyOf(b, "branch:added")).rejects.toThrow();
+    await expect(replyOf(b, "branch:reordered")).rejects.toThrow();
   });
 
   it("枝を切ったフリーボードでは外すこともできない", async () => {

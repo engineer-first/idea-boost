@@ -1238,11 +1238,16 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("image:deleted"),
     imageId: z.guid(),
   }),
-  // beforeChildId があれば、兄弟のうちその子の前へ入れる（null は最後）。無ければ最後に足す。
   z.strictObject({
     type: z.literal("branch:added"),
     branch: BoardBranchSchema,
-    beforeChildId: z.guid().nullable().optional(),
+  }),
+  // 兄弟の順を変えた。子を兄弟のうち beforeChildId の前へ動かす（null は最後）。
+  // branch:added と分けて送るので、これを知らない古いタブも枝の形は合う（順だけ読み込み直しまで前のまま）。
+  z.strictObject({
+    type: z.literal("branch:reordered"),
+    childId: z.guid(),
+    beforeChildId: z.guid().nullable(),
   }),
   z.strictObject({
     type: z.literal("branch:deleted"),

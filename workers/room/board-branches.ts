@@ -89,7 +89,10 @@ export function listBoardBranches(
 /** 枝の付箋を見られる在籍者にだけ届ける。 */
 function broadcastToViewers(
   ctx: HandlerCtx,
-  message: Extract<ServerMessage, { type: "branch:added" | "branch:deleted" }>,
+  message: Extract<
+    ServerMessage,
+    { type: "branch:added" | "branch:reordered" | "branch:deleted" }
+  >,
   notes: readonly NoteRow[],
 ): void {
   ctx.broadcaster.broadcastGroup(
@@ -199,15 +202,26 @@ function saveBranch(
       id,
     );
   });
-  broadcastToViewers(
-    ctx,
-    {
-      type: "branch:added",
-      branch: { parentId: parent.id, childId: child.id },
-      ...(placedBefore === undefined ? {} : { beforeChildId: placedBefore }),
-    },
-    [parent, child],
-  );
+  // 枝は前からの形で足し（古いタブも読める）、順は別の知らせで届ける。
+  if (!sameParent)
+    broadcastToViewers(
+      ctx,
+      {
+        type: "branch:added",
+        branch: { parentId: parent.id, childId: child.id },
+      },
+      [parent, child],
+    );
+  if (placedBefore !== undefined)
+    broadcastToViewers(
+      ctx,
+      {
+        type: "branch:reordered",
+        childId: child.id,
+        beforeChildId: placedBefore,
+      },
+      [parent, child],
+    );
 }
 
 export const boardBranchHandlers: MessageHandlers<

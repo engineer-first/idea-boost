@@ -6658,12 +6658,40 @@ describe("フリーボード", () => {
         // 届いた枝で置き換えても同じ並び。
         act(() =>
           socket.simulateServerMessage({
-            type: "branch:added",
-            branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+            type: "branch:reordered",
+            childId: TARGET_NOTE_ID,
             beforeChildId: null,
           }),
         );
         expect(at(TARGET_NOTE_ID).y).toBeGreaterThan(at(SECOND_ID).y);
+      });
+
+      it("根と子を一緒に選んで子を掴んでも、動かすのは子だけ（離しても根の移動を取り消さない）", async () => {
+        const { socket } = mapWithBranches();
+        const root = within(
+          screen.getByTestId(`board-note-${NOTE_ID}`),
+        ).getByRole("button", { name: "付箋" });
+        fireEvent.pointerDown(root, { pointerId: 1, button: 0, buttons: 1 });
+        fireEvent.pointerUp(root, { pointerId: 1 });
+        const child = within(
+          screen.getByTestId(`board-note-${SECOND_ID}`),
+        ).getByRole("button", { name: "付箋" });
+        fireEvent.pointerDown(child, {
+          pointerId: 2,
+          button: 0,
+          buttons: 1,
+          shiftKey: true,
+        });
+        fireEvent.pointerUp(child, { pointerId: 2, shiftKey: true });
+        const hand = grab(SECOND_ID);
+        await hand.move(400, 900);
+        hand.drop(400, 900);
+        const start = socket.sent
+          .map((raw) => JSON.parse(raw))
+          .find((message) => message.type === "note:move:start");
+        expect(
+          start?.targets.map((target: { noteId: string }) => target.noteId),
+        ).toEqual([SECOND_ID]);
       });
 
       it("何もない所へ離すと、何も送らず元の並びの場所へ戻る", async () => {

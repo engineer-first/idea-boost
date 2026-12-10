@@ -1114,7 +1114,8 @@ export function RoomBoardCanvas({
   const dropIntentKey = dropIntent ? JSON.stringify(dropIntent) : "";
   const dropIntentRef = useRef(dropIntent);
   dropIntentRef.current = dropIntent;
-  useEffect(() => {
+  // 描いた直後に知らせる（次のこまより前に離されても、見えている線と同じことをする）。
+  useLayoutEffect(() => {
     onMindMapDropIntent?.(dropIntentKey === "" ? null : dropIntentRef.current);
   }, [dropIntentKey, onMindMapDropIntent]);
   const branchDraftAt = branchDraft
@@ -1289,6 +1290,9 @@ export function RoomBoardCanvas({
     point: { x: number; y: number };
   } | null>(null);
   const linkDraggedRef = useRef(false);
+  // 引いている途中で盤面が外れたら（フェーズが変わるなど）、付けた後片付けを外す。
+  const stopLinkDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLinkDragRef.current?.(), []);
   const linkBoxes = () =>
     branchNotes.filter((note) => !hiddenNoteIds.has(note.id));
   const linkContextRef = useRef({ boxes: linkBoxes(), branches });
@@ -1314,6 +1318,7 @@ export function RoomBoardCanvas({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey);
+      stopLinkDragRef.current = null;
       setLinkDrag(null);
     };
     const onMove = (move: PointerEvent) => {
@@ -1355,6 +1360,8 @@ export function RoomBoardCanvas({
     const onKey = (key: KeyboardEvent) => {
       if (key.key === "Escape") stop();
     };
+    stopLinkDragRef.current?.();
+    stopLinkDragRef.current = stop;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);

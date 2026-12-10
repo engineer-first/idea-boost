@@ -2072,17 +2072,25 @@ describe("フリーボードの枝", () => {
       expect(
         ClientMessageSchema.safeParse({ ...connect, beforeChildId }).success,
       ).toBe(false);
+    // 足した枝は前からの形のまま（古いタブも読める）。順は別の知らせで配る。
     expect(
-      ServerMessageSchema.parse({
+      ServerMessageSchema.safeParse({
         type: "branch:added",
         branch: { parentId, childId },
+        beforeChildId: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.parse({
+        type: "branch:reordered",
+        childId,
         beforeChildId: null,
       }),
     ).toMatchObject({ beforeChildId: null });
     expect(
       ServerMessageSchema.safeParse({
-        type: "branch:added",
-        branch: { parentId, childId },
+        type: "branch:reordered",
+        childId,
         beforeChildId: "first",
       }).success,
     ).toBe(false);
