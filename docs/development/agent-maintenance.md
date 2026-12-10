@@ -6,8 +6,7 @@
 
 1. Gitのsymlinkを保持してcloneし、`mise install` と `npm ci` で開発環境を揃える。
 2. `npm run check:agent-harness` で共有スキルの正本・Claude用symlink・frontmatter・本文の相対リンクを確認する。CIでも同じ検査を行う。
-3. リポジトリを作業ディレクトリとしてCodex / Claude Codeを起動し、スキル一覧に対象が1件ずつ現れることを確認する。Codexは `$ci-triage`、Claude Codeは `/ci-triage` のように呼び出す。
-4. Codexの `/hooks` で [.codex/hooks.json](../../.codex/hooks.json) の内容を確認して信頼する。定義が変わった場合も再確認する。ユーザー設定に同じ整形hookがある場合は、重複実行を避けるためどちらを使うか選ぶ。
+3. リポジトリを作業ディレクトリとしてClaude Codeを起動し、スキル一覧に対象が1件ずつ現れることを確認する。`/ci-triage` のように呼び出す。
 
 | 作業                           | 共有する入口                                                                                                                                                                                                                                             |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,17 +17,8 @@
 | ローカル起動で確認する         | [verify](../../.agents/skills/verify/SKILL.md)、[サーバーの期限と停止](dev-server-lifecycle.md)                                                                                                                                                          |
 | PR・リリース・貢献記録を作る   | [write-pr](../../.agents/skills/write-pr/SKILL.md)、[release](../../.agents/skills/release/SKILL.md)、[sprint-contribution](../../.agents/skills/sprint-contribution/SKILL.md)                                                                           |
 
-Codexのhookは、stage済み・未stage・未追跡の対象ファイルの作業ツリーを整形する。
-indexの自動更新はしないため、stage後に整形された差分は確認してからstageし直す。
-`.mts` / `.cts` も対象で、ファイル自体がsymlinkならスキップする。
-対象はまとめて `scripts/format-file.sh` へ渡し、Biome・remark をファイル数によらず1回ずつ起動する。
-対象の選択と実際の整形は `scripts/format-changed-files.spec.ts` と
-`scripts/format-file.spec.ts`、下位ディレクトリからの呼出しは
-`scripts/codex-hooks.spec.ts` で検証する。
-
 構造検査はhookの発火やモデルの判断品質を保証しない。hookを利用しない環境でも
-手動のlint・テストとCIを実行する。Codexには毎ターン全テストを走らせるStop hookを追加しない。
-Claudeの既存hooksは [.claude/settings.json](../../.claude/settings.json) で別途管理する。
+手動のlint・テストとCIを実行する。Claudeのhooksは [.claude/settings.json](../../.claude/settings.json) で管理する。
 ClaudeのSessionStart hook（[mise-env.sh](../../.claude/hooks/mise-env.sh)）は、`mise env` の結果を `CLAUDE_ENV_FILE` へ書き、
 以後のBashが `mise.toml` で固定したNode・npmを使うようにする。Claude CodeのBashは起動時のPATHを使い続け、
 ディレクトリごとの `mise.toml` を読まないため（[依存関係の保守](dependencies.md#nodejsとnpm)）。
@@ -36,10 +26,8 @@ ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)�
 同じ [verify-changes.sh](../../scripts/verify-changes.sh) で、developから分かれた後の変更に関係するlint・型・テストを回す。
 `pre-commit` はstageしたファイルのlintと構成の検査だけを回す。回す中身と時間の目安は[テスト方針](testing.md#手元の-hooks-で止める)。
 失敗時は型エラーの行か失敗したテストだけを最大80行返し、長いログを読み込ませない。全件の保証はCIで行う。
-プロジェクト層とhook定義の信頼、実行時のcwdについては
-[Codex公式Hooks](https://learn.chatgpt.com/docs/hooks) を参照する。
 
-個人のCodex履歴、認証情報、ユーザースキル、実行中の引き継ぎ文書は配布物に含めない。
+個人のAIエージェントの履歴、認証情報、ユーザースキル、実行中の引き継ぎ文書は配布物に含めない。
 履歴から採用した判断と検証結果だけを保守記録へ残す。
 
 ADRを書く・レビューする際の規約は[ADR運用](../adr/README.md)を正本とする。指示・skillへ複製せず、`npm run check:adr`で構造・索引・相対リンクを検査する。
@@ -49,31 +37,25 @@ ADRを書く・レビューする際の規約は[ADR運用](../adr/README.md)を
 ## 保守する場所
 
 - 常時必要な判断はAGENTS、作業別知識は参照先へ置く。静的検査できる細則は[ast-grep](../../rules/ast-grep/)・[配置検査](../../scripts/check-feature-layout.mts)・[DB lint](../../.tbls/)へ委譲する。
-- [Claude設定](../../.claude/settings.json)と[Codex hooks](../../.codex/hooks.json)は別ランタイム。片方の実行結果をもう一方の保証にしない。
 - `CLAUDE.md`はAGENTSへのsymlinkを維持する。参照先の移動ではAGENTS・skill・hook・コードコメントの経路を確認する。
 - `.eval-loop/`はローカル作業状態。コミットせず、既存状態を削除しない。Markdown整形は変更対象を列挙する。
-- Claude互換frontmatterの`argument-hint` / `disable-model-invocation`はCodex用validatorの制約と区別する。形式検証のために削除しない。
 
 ## 共有スキルの正本
 
 共有スキルは `.agents/skills/<skill-name>/` に実体を置き、`SKILL.md` と付属する
-`scripts/`・`references/`・`assets/`・`agents/` を同じディレクトリで管理する。
+`scripts/`・`references/`・`assets/` を同じディレクトリで管理する。
 編集と文書からのリンクはこの正本へ揃える。Claude Code は各スキルを
 `.claude/skills/<skill-name> -> ../../.agents/skills/<skill-name>` の相対 symlink で参照する。
 新規追加時も実体と symlink をセットで用意する。
 
-`.codex/skills/` に実体や互換リンクは置かない。Codex は `.agents/skills/` から読む。
-OpenCodeも `.agents/skills/` を直接探索するため、`.opencode/skills/` にコピーを追加しない
-（[公式の探索場所](https://opencode.ai/docs/skills/#place-files)）。
-明示呼び出し専用の条件は Claude Code の `disable-model-invocation: true` と
-Codex の `agents/openai.yaml` の `policy.allow_implicit_invocation: false` で保つ。
-ツール固有の hooks・設定は従来の場所で管理し、`akapen` などのユーザースキルと
-作業成果物は共有しない。採用理由と公式仕様は [ADR 0005](../adr/0005-shared-skills.md)を参照する。
+開発で使うエージェントは Claude Code に絞る（[ADR 0051](../adr/0051-claude-code-only-dev-agent.md)）。Codex・OpenCode 向けの設定・写しは置かない。
+明示呼び出し専用の条件は Claude Code の `disable-model-invocation: true` で保つ。
+`akapen` などのユーザースキルと作業成果物は共有しない。採用理由と公式仕様は [ADR 0005](../adr/0005-shared-skills.md)を参照する。
 
 移動・追加後は `npm run check:agent-harness` を実行する。この検査はinline Markdownリンクの
 ファイル存在までを扱い、URLの到達性・アンカー・reference形式のリンクは読み合わせで確認する。
-両ランタイムのスキル一覧で対象が1件ずつ読み込まれること、
-symlink にリンク切れがないこと、付属ファイルと文書リンクが両経路から解決できることを確認する。
+Claude Code のスキル一覧で対象が1件ずつ読み込まれること、
+symlink にリンク切れがないこと、付属ファイルと文書リンクが解決できることを確認する。
 Issue 作成は `--dry-run`、リリース操作は fake operator を使い、検証のための公開操作は行わない。
 
 ## 参照ルーティングを確認する
@@ -96,6 +78,6 @@ Issue 作成は `--dry-run`、リリース操作は fake operator を使い、�
 
 ## releaseとPRの入口
 
-[release](../../.agents/skills/release/SKILL.md)は明示呼び出し専用。変更時は`$release`と`$release 今回の変更を確認したい`で本文が選択され、リリース相談・次版の要望・ノートレビュー・デプロイ説明では選択されない6入力を再確認する。外部操作はfake operatorへ差し替え、公開の副作用を起こさない検証を行う。
+[release](../../.agents/skills/release/SKILL.md)は明示呼び出し専用。変更時は`/release`と`/release 今回の変更を確認したい`で本文が選択され、リリース相談・次版の要望・ノートレビュー・デプロイ説明では選択されない6入力を再確認する。外部操作はfake operatorへ差し替え、公開の副作用を起こさない検証を行う。
 
 [write-pr](../../.agents/skills/write-pr/SKILL.md)からPRテンプレートとGitHub上の画面資料へ到達することを確認する。Issueの画面イメージと追加の再現資料の置き方は[Issue運用](../team/issues.md)を参照する。

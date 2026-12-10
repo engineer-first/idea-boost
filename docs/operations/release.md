@@ -2,7 +2,7 @@
 
 公開履歴の正本は [GitHub Releases](https://github.com/engineer-first/idea-boost/releases) です。
 本番で公開した機能・変更・修正を、公開日時・版・対象commitと結び付けます。
-通常は **`$release` → 変更を見る → 必要なら `edit` → `release` → 本番health確認成功 → 自動記録** です。
+通常は **`/release` → 変更を見る → 必要なら `edit` → `release` → 本番health確認成功 → 自動記録** です。
 [本番リリース手順書](https://engineer-first.github.io/idea-boost/release-flow/) でブランチ・事前準備・Skillなしの公開・復旧・Pages公開を確認できます。
 PR作成、developへのマージ、タグ作成だけでは公開済みと記録しません。
 
@@ -24,9 +24,9 @@ PR作成、developへのマージ、タグ作成だけでは公開済みと記�
 PRのMergeボタンではなく、下記のPromote Releaseから進めます。
 `docs/site/` のPages公開は本番アプリと独立しており、prodタグや本番デプロイは不要です。
 
-## 普段は `$release`
+## 普段は `/release`
 
-最新の `develop` を取得したリポジトリをCodexで開き、`$release` と入力します。GitHub CLIの認証が必要です。
+最新の `develop` を取得したリポジトリでClaude Codeを開き、`/release` と入力します。GitHub CLIの認証が必要です。
 Skillは前回の本番、developの現在の候補、関連PRとcommitの差分、現在のActions状態を読み取り、
 主要変更のタイトル・利用者向け説明・注意事項・タグ候補を提示します。
 ファイル一覧がGitHub Compare APIの上限（300件）に達した場合は、一時Gitリポジトリに
@@ -40,7 +40,7 @@ Gitの取得・差分確認に失敗した場合は公開を進めません。br
 
 機能を公開対象から外す依頼は文面の編集ではありません。公開を止め、通常の開発で公開範囲を整えます。
 Skillは個別PRの除外やcherry-pickを行いません。通常会話の「リリースについて相談したい」等からは起動しません。
-Codexの `allow_implicit_invocation: false` とSkill内の明示呼び出し条件の両方で入口を限定します。
+Claude Codeの `disable-model-invocation: true` とSkill内の明示呼び出し条件の両方で入口を限定します。
 
 承認済みの説明はPromoteが `release-plan-<対象SHA>` という不変のGit参照へ保存します。
 これは公開版のタグではなく、説明を置く内部参照です。対象のdevelop/releaseのコードは変更しません。
@@ -54,13 +54,13 @@ developが進んでいれば、古いrelease先端の保存計画は前回情報
 
 dispatch受付は公開成功ではありません。SkillはActionsとGitHub Releaseを再取得して結果を確認します。
 公開前にdevelop・本番比較元・release先端が変われば停止し、新しい内容を提示し直します。
-チャットを閉じても次回の `$release` はGitHubから状態を復元します。ローカルの `.release-history/` は下書きであり正本ではありません。
+チャットを閉じても次回の `/release` はGitHubから状態を復元します。ローカルの `.release-history/` は下書きであり正本ではありません。
 
 ## エージェントのループからの公開
 
 Orca automation の `ib release` が、毎日 7:40・12:40・17:40（JST）に `release:operator` で公開します。手順と止める条件は[ループ開発](../loop/reference.md#列車の決まり)と[指示書](../loop/prompts/release.md)が正本です。
 オーナーが2026-11-25にループからの公開を常時の公開意思として認めたため（[ADR 0031](../adr/0031-loop-development.md)）、ループは内容の提示と `release` の返答を待たずに `release --confirm` へ進みます。
-説明の書き方・依存更新の読み方・二重起動しないこと・品質ゲートとhealthは、`$release` と同じです。人の `$release` と重なったときは、statusが `running` を返すので後から来た側が待ちます。
+説明の書き方・依存更新の読み方・二重起動しないこと・品質ゲートとhealthは、`/release` と同じです。人の `/release` と重なったときは、statusが `running` を返すので後から来た側が待ちます。
 
 ## 失敗時の判断
 
@@ -70,7 +70,7 @@ Orca automation の `ib release` が、毎日 7:40・12:40・17:40（JST）に `
 | Actionsが実行・待機中                    | 同じ処理を起動せず、そのrunを待ちます。                                                                                                                                          |
 | migration / API / App / healthの途中失敗 | 一部反映済みの可能性があります。runの失敗ジョブと実状態を確認し、担当者が部分再試行か、下記[本番を前の版へ戻す](#本番を前の版へ戻す)かを判断します。自動ロールバックはしません。 |
 | Deploy・health成功、使うと壊れている     | [本番を前の版へ戻す](#本番を前の版へ戻す)の判断に従い、原因のPRをdevelopでrevertして公開し直します。                                                                             |
-| Deploy・health成功、記録だけ失敗         | `$release` が `retry-record / cancel` を提示。`retry-record` で記録のみ回復します。識別番号は自動取得されます。                                                                  |
+| Deploy・health成功、記録だけ失敗         | `/release` が `retry-record / cancel` を提示。`retry-record` で記録のみ回復します。識別番号は自動取得されます。                                                                  |
 | Promoteのrelease更新後、Deploy起動に失敗 | 先にstatusを再取得。待機中のDeployがなければ保存済み説明を保って再開できます。緊急時は下記Actions入口を利用します。                                                              |
 | API応答を受け取れなかった                | statusから確認し、待機中・成功済みの処理を二重起動しません。                                                                                                                     |
 
@@ -98,7 +98,7 @@ GitHub Releaseも通常の `mode: "release"` で記録されます。
 1. 壊れた版のGitHub Releaseで関連PRを確かめ、原因のPRを決めます。分からなければ、直前の公開の全PRを新しい順にrevertします。
 2. 作業ブランチで、原因のPRのsquashマージcommitを `git revert --no-commit <commit>` で打ち消します。
 3. **migrationのファイルは戻しません。** `git checkout HEAD -- 'workers/migrations/*.sql' 'workers/room-do-migrations/*.sql'` で `.sql` だけ元に戻してからcommitします。本番のD1 / RoomDOには適用済みのスキーマと値が残るので、古いコードがそれと両立するかを、原因のPRのmigrationで確かめます。NOT NULL の列の追加、列・テーブルの削除や改名、値の書き換え（例：`0012_truncate_room_names.sql`、`20260715042808-normalize-legacy-phase-values.sql`）があれば、古いコードが読めないか、知らない値を別の意味に取るおそれがあります。両立しないときはrevertせず、前へ進める修正のPRで直します。マージ前に `npm run test:workers` と `npm run db:schema:lint` を通します。RoomDOは、コードの知らないmigrationが適用済みだとそのルームを開かずに止まる（`workers/room-do-migrations/apply.ts`）ため、適用済みの `.sql` を消すとルームが開けなくなります（CIの `check:room-do-migrations:immutable` も落ちます）。D1のデータを直す必要があるときは、別のIssueで扱います。PR本文に戻す理由・壊れた版のタグ・対象のIssueを書き、developへマージします。
-4. 公開します。open な `P0` があるあいだはループの列車（`ib release`）が止まるため、戻すPRのマージ後はリリース担当（人）が列車を待たずに `$release`（Skillを使わないなら `npm run release:operator`）で出します。ループが戻すPRをマージしたときは、`P0` のIssueに「戻すPRをマージ済み、公開待ち」とPR番号をコメントします。説明の `notices` に、戻した機能と利用者への影響を書きます。
+4. 公開します。open な `P0` があるあいだはループの列車（`ib release`）が止まるため、戻すPRのマージ後はリリース担当（人）が列車を待たずに `/release`（Skillを使わないなら `npm run release:operator`）で出します。ループが戻すPRをマージしたときは、`P0` のIssueに「戻すPRをマージ済み、公開待ち」とPR番号をコメントします。説明の `notices` に、戻した機能と利用者への影響を書きます。
 5. 本番healthの成功とGitHub Releaseを確かめ、壊れていた操作が直ったことを本番で確かめてから `P0` を閉じます。原因の修正は、revertを打ち消すPRとして通常の開発で入れ直します。
 
 ### 緊急：CloudflareのWorkerの版を戻す
@@ -118,7 +118,7 @@ Cloudflareの **Workers Scripts:Edit** 権限が必要です。ループのト�
 
 ## 本番を変えずに試す
 
-`$release 今回の変更を確認したい` で内容提示まで進み、`edit` を試して `cancel` します。
+`/release 今回の変更を確認したい` で内容提示まで進み、`edit` を試して `cancel` します。
 読み取りだけを単独で試すなら `npm run release:operator -- status`。これらはGitHubへ書き込みません。
 公開・回復・競合まで副作用を差し替えて確認するには次を実行します。
 
@@ -132,13 +132,13 @@ npm run test -- scripts/release-operator.spec.ts scripts/release-history.spec.ts
 
 | 入口・状況                                                                      | 下書き・確認                                                                            | 履歴が出るタイミング                                                        |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `$release`                                                                      | Skillが差分を読み、説明を下書き。自然言語で編集して公開意思を確認                       | Promote → Deploy → health成功で自動記録                                     |
+| `/release`                                                                      | Skillが差分を読み、説明を下書き。自然言語で編集して公開意思を確認                       | Promote → Deploy → health成功で自動記録                                     |
 | 互換入口：release向けPRとPromote Release                                        | `.github/release-note.json` とCIをPRでレビュー。Release Note CheckのSummaryに下書き表示 | releaseのfast-forward後、Deployのhealth成功で自動公開                       |
 | releaseへの直接push、hotfix、cherry-pick                                        | pushするcommitに同じJSONを含める。PRを通さない場合も説明の確認が必要                    | Deployのhealth成功後、自動公開                                              |
 | ActionsのRun workflow / gh workflow run                                         | Deployでbranch `release` を選ぶ。対象commit内のJSONを検査                               | 同じDeploy経路で自動公開                                                    |
 | 同じcommitの再デプロイ、Re-run all jobs                                         | 前回と同じcommitなら「機能・操作の変更なし」と説明を自動切替                            | 新たなAPI/App公開とhealth成功後、別の版として記録                           |
 | Re-run failed jobs / 特定ジョブの再実行                                         | 再実行しない成功ジョブを引き継ぎ、再実行したジョブは最新結果で判定                      | 構成全体の成功を確認後、自動公開                                            |
-| 記録ジョブのみ失敗・通信断                                                      | `$release` → `retry-record`。手動ではrecord-releaseだけ再実行、またはRecord Release     | 再デプロイせず記録。同じ公開事象は同じ版を再利用                            |
+| 記録ジョブのみ失敗・通信断                                                      | `/release` → `retry-record`。手動ではrecord-releaseだけ再実行、またはRecord Release     | 再デプロイせず記録。同じ公開事象は同じ版を再利用                            |
 | ローカルの `npm run deploy`                                                     | クリーンな公開commitとJSONを事前検査                                                    | migration → API → App → health後にreceiptを保存し、Record Releaseを自動起動 |
 | Cloudflare画面・個別wranglerコマンド・導入前のスクリプトによる更新              | 対応PR/Issueで成功証跡を確認し、manual receiptを作成                                    | Record Releaseへreceiptを渡して記録                                         |
 | 過去版へのロールバック・分岐したcommitへの復旧（[戻し方](#本番を前の版へ戻す)） | `mode: "rollback"` と利用上の注意を必須にする                                           | 復旧後の全体の成功を確認し、同じ記録経路で公開                              |
@@ -288,7 +288,7 @@ Releaseの記録とDiscord通知は続けます。鍵を変えるときは varia
 
 ## 記録だけを再実行する
 
-通常は `$release` → `retry-record` です。以下は緊急・旧版の手動入口です。
+通常は `/release` → `retry-record` です。以下は緊急・旧版の手動入口です。
 
 Actions → **Record Release** → Run workflowで、branchは既定ブランチ（現在 `develop`）を選びます。
 `run_id` と `attempt` に記録対象のDeployを指定します。`note_json` は空にします。
@@ -307,7 +307,7 @@ APIエラー・応答喪失の後も同じ入力で再試行します。
 
 ## ローカル手動デプロイ
 
-通常は `$release` を使います。ローカルから行う場合は `gh auth login`、
+通常は `/release` を使います。ローカルから行う場合は `gh auth login`、
 Cloudflareへの認証、クリーンな作業ツリー、GitHub上に存在する対象commitと説明JSONが必要です。
 公開内容は `.github/release-note.json`（または保存済み計画）の関連PRと差分で確認してから実行します。
 この入口はローカルHEADを公開します。通常は確認済みの `origin/develop` を取得し、GitHubにある

@@ -57,15 +57,15 @@
 <h2 id="publish-heading">公開方法を選ぶ</h2>
 <div class="routes">
 <section class="route" id="skill" style="margin-top:0">
-<div class="route-head"><p class="eyebrow">CODEX のチャット</p><h3>Skill で公開</h3><p>最新の <code>develop</code> を開いて操作</p></div>
+<div class="route-head"><p class="eyebrow">CLAUDE CODE のチャット</p><h3>Skill で公開</h3><p>最新の <code>develop</code> を開いて操作</p></div>
 <div class="route-body"><ol class="steps">
-<li><strong>候補を表示</strong><code class="command">$release</code><p>前回との差分・説明・タグ候補を確認。起動だけでは公開されません。</p></li>
+<li><strong>候補を表示</strong><code class="command">/release</code><p>前回との差分・説明・タグ候補を確認。起動だけでは公開されません。</p></li>
 <li><strong>説明を整える</strong><p><code>edit タイトルを「結果をテキストで保存」にして</code></p><p>説明の編集では公開範囲は変わりません。</p></li>
 <li><strong>公開を指示</strong><code class="command">release</code><p>「これで公開して」でも実行。中止は <code>cancel</code>。</p></li>
 </ol><p class="caption">公開対象はGitHubのdevelop。ローカルの未コミット変更は含みません。SHA・PR番号の転記は不要。</p></div>
 </section>
 <section class="route" id="actions" style="margin-top:0">
-<div class="route-head"><p class="eyebrow">GITHUB の画面</p><h3>Actions で公開</h3><p>Codex Skill を使わない場合</p></div>
+<div class="route-head"><p class="eyebrow">GITHUB の画面</p><h3>Actions で公開</h3><p>Skill を使わない場合</p></div>
 <div class="route-body"><ol class="steps">
 <li><strong>説明を develop に用意</strong><p><code>.github/release-note.json</code> を作業ブランチで更新し、PRでdevelopへマージ。<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#説明の形式と互換入口">JSONの書式 →</a></p></li>
 <li><strong>公開用PRを作成・確認</strong><p>New pull request：<br><code>base: release</code> ← <code>compare: develop</code><br>差分・CI・Release Note Checkを確認。</p></li>
@@ -88,11 +88,11 @@
 <section id="recovery">
 <div class="section-heading"><h2>困ったとき：状態 → 次の操作</h2><a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#失敗時の判断">詳しい失敗判断 →</a></div>
 <dl class="recovery">
-<div><dt>中断・応答なし・待機中</dt><dd><code>$release</code> で状態を再取得。Actionsに実行・待機中のrunがあれば待つ。二重起動しない。</dd></div>
+<div><dt>中断・応答なし・待機中</dt><dd><code>/release</code> で状態を再取得。Actionsに実行・待機中のrunがあれば待つ。二重起動しない。</dd></div>
 <div><dt>release更新済み<br>Deployだけ未起動</dt><dd>対象commit・説明と、待機中のDeployがないことを確認。<a href="https://github.com/engineer-first/idea-boost/actions/workflows/deploy.yml">Deploy → Run workflow</a> で <strong>Branch: <code>release</code></strong> を実行。</dd></div>
-<div><dt>Deploy・health成功<br>記録だけ失敗</dt><dd><p><strong><code>$release</code> → <code>retry-record</code></strong></p><p>Skillなし：<a href="https://github.com/engineer-first/idea-boost/actions/workflows/release-history.yml">Record Release → Run workflow</a>。<strong>Branch: <code>develop</code></strong>、<code>run_id</code> / <code>attempt</code> は対象Deployの値、<code>note_json</code> は空欄。<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#記録だけを再実行する">記録回復の詳細 →</a></p><p><strong>Re-run all jobs・再デプロイは使いません。</strong></p></dd></div>
+<div><dt>Deploy・health成功<br>記録だけ失敗</dt><dd><p><strong><code>/release</code> → <code>retry-record</code></strong></p><p>Skillなし：<a href="https://github.com/engineer-first/idea-boost/actions/workflows/release-history.yml">Record Release → Run workflow</a>。<strong>Branch: <code>develop</code></strong>、<code>run_id</code> / <code>attempt</code> は対象Deployの値、<code>note_json</code> は空欄。<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#記録だけを再実行する">記録回復の詳細 →</a></p><p><strong>Re-run all jobs・再デプロイは使いません。</strong></p></dd></div>
 <div><dt>検査・本番更新で失敗</dt><dd>失敗ジョブを確認。検査のみなら原因を修正し候補を再取得。migration / API / App / healthは部分反映の可能性があるため、実状態を確認して復旧を判断。</dd></div>
-<div><dt>Deploy・health成功<br>使うと壊れている</dt><dd><p><strong>原因のPRを <code>develop</code> で revert → <code>$release</code> で公開</strong></p><p>migrationのファイルは戻さない。<code>P0</code> が open の間は列車が止まるので待たない。急ぐときだけ、Cloudflare の権限を持つ人が App と API の Worker の版を揃えて戻す。<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#本番を前の版へ戻す">戻す判断と手順 →</a></p></dd></div>
+<div><dt>Deploy・health成功<br>使うと壊れている</dt><dd><p><strong>原因のPRを <code>develop</code> で revert → <code>/release</code> で公開</strong></p><p>migrationのファイルは戻さない。<code>P0</code> が open の間は列車が止まるので待たない。急ぐときだけ、Cloudflare の権限を持つ人が App と API の Worker の版を揃えて戻す。<a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#本番を前の版へ戻す">戻す判断と手順 →</a></p></dd></div>
 </dl>
 <div class="links" id="rollback"><a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#本番を前の版へ戻す">本番を前の版へ戻す →</a><a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#外部操作ロールバックを記録する">外部操作・ロールバックの記録 →</a><a href="https://github.com/engineer-first/idea-boost/blob/develop/docs/operations/release.md#ローカル手動デプロイ">ローカル公開後の記録回復 →</a></div>
 </section>

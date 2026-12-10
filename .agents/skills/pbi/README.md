@@ -46,7 +46,7 @@ Issueの当初予定とPRの実際の変更を照合し、実現した成果と�
 ## チームで使う
 
 このリポジトリをチェックアウトし、対象ツールから開いて使います。
-共通のスキル実体はこのディレクトリの[SKILL.md](SKILL.md)。CodexとOpenCodeは `.agents/skills/pbi`、Claude Codeは既存の `.claude/skills/pbi` symlinkから読みます。
+スキルの実体はこのディレクトリの[SKILL.md](SKILL.md)。Claude Codeは `.claude/skills/pbi` のsymlinkから読みます。
 読込経路の保守は[共有スキルの正本](../../../docs/development/agent-maintenance.md#共有スキルの正本)、
 書き残す型・採番・GitHub状態は[Issue運用](../../../docs/team/issues.md)と[PBIフォーム](../../../.github/ISSUE_TEMPLATE/01-pbi.yml)を参照してください。
 

@@ -13,7 +13,7 @@ case "$FILE" in
 esac
 
 # 拡張子ごとの振り分け・除外パス判定は scripts/format-file.sh に一本化されている
-# (opencode・Codex CLI とも共有する)。ここでは Claude Code 固有の stdin JSON
-# 解析だけを行い、実際の整形はそちらに委譲する。
+# (git の pre-commit とも共有する)。ここでは stdin の JSON の解析だけを行い、
+# 実際の整形はそちらに委譲する。
 bash "$PROJECT_DIR/scripts/format-file.sh" "$FILE" >&2 || true
 exit 0
