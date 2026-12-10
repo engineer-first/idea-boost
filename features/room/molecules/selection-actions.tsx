@@ -24,8 +24,9 @@ export type SelectionActionsProps = {
   // 選んでいる付箋の枚数。2 枚以上で並べる操作を出す。
   count: number;
   disabled: boolean;
-  onDuplicate: () => void;
-  onArrange: (arrangement: NoteArrangement) => void;
+  // 本流の整理ではグループの操作だけを出すので、複製・並べるは渡さない。
+  onDuplicate?: () => void;
+  onArrange?: (arrangement: NoteArrangement) => void;
   // スマホ縦は Shift もドラッグの範囲選択も無いので、押している間はタップした付箋を選んだ付箋に足す。
   addMode?: boolean;
   onToggleAddMode?: () => void;
@@ -137,16 +138,18 @@ export function SelectionActions({
       data-board-native-control
     >
       <div role="toolbar" aria-label={t("label")} className={styles.bar}>
-        <button
-          type="button"
-          className={styles.option}
-          aria-label={t("duplicate")}
-          title={t("duplicate")}
-          disabled={disabled}
-          onClick={onDuplicate}
-        >
-          <Copy aria-hidden="true" />
-        </button>
+        {onDuplicate ? (
+          <button
+            type="button"
+            className={styles.option}
+            aria-label={t("duplicate")}
+            title={t("duplicate")}
+            disabled={disabled}
+            onClick={onDuplicate}
+          >
+            <Copy aria-hidden="true" />
+          </button>
+        ) : null}
         {onToggleAddMode ? (
           <button
             type="button"
@@ -160,7 +163,7 @@ export function SelectionActions({
             <CopyPlus aria-hidden="true" />
           </button>
         ) : null}
-        {count > 1 ? (
+        {count > 1 && onArrange ? (
           <>
             <span aria-hidden="true" className={styles.separator} />
             <button
@@ -187,7 +190,9 @@ export function SelectionActions({
         ) : null}
         {group && (group.onGroup || group.onUngroup) ? (
           <>
-            <span aria-hidden="true" className={styles.separator} />
+            {onDuplicate ? (
+              <span aria-hidden="true" className={styles.separator} />
+            ) : null}
             {group.onGroup ? (
               <button
                 type="button"

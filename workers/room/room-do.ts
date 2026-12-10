@@ -101,6 +101,7 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
+import { isGroupingLockedStep } from "../../contracts/flow-steps";
 import {
   isLobby,
   isSharingStep,
@@ -204,6 +205,7 @@ import {
   freePresentationHandlers,
   getFreePresentation,
 } from "./free-presentation";
+import { groupArrangeHandlers } from "./group-arrange";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -347,6 +349,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...decisionHandlers,
   ...groupHandlers,
   ...autoGroupingHandlers,
+  ...groupArrangeHandlers,
   ...demoNoteHandlers,
   ...ideaMapHandlers,
   ...phaseHandlers,
@@ -400,11 +403,28 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "note:update-content":
     case "group:auto:preview":
     case "group:auto:apply":
+    case "group:arrange":
       return message.operationId;
     default:
       return undefined;
   }
 }
+
+// 投票・2軸・決定を通った後の整理で受けない操作（handleClientMessage の前段）。
+const GROUPING_LOCKED_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
+  "group:create",
+  "group:update-name",
+  "group:delete",
+  "group:auto:apply",
+  "group:arrange",
+  "note:move",
+  "note:move:start",
+  "note:move:preview",
+  "note:move:commit",
+  "note:drag:start",
+  "note:drag:move",
+  "note:drag:end",
+]);
 
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
@@ -2726,6 +2746,19 @@ export class RoomDO extends DurableObject {
         type: "error",
         code: "forbidden",
         message: forbiddenMessage,
+      });
+      return;
+    }
+    // 同じフェーズで投票・2軸・決定を通った後の整理では、票と決定が指す物を変えないよう、
+    // グループの中身と名前を変えない。本流のグループは近さで決まるので、付箋の移動も受けない。
+    if (
+      GROUPING_LOCKED_MESSAGES.has(message.type) &&
+      isGroupingLockedStep(phase, getFlowSteps(this.sql))
+    ) {
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: "投票の後の整理では、グループを変えられません。",
       });
       return;
     }

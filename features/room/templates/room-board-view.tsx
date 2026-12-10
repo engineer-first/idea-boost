@@ -25,7 +25,12 @@ import type { BoardBranch } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
-import { boardFlowStepsOf, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  boardFlowStepsOf,
+  type FlowSteps,
+  isGroupingLockedStep,
+  readFlowSteps,
+} from "@/contracts/flow-steps";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -454,6 +459,8 @@ export type RoomBoardViewProps = {
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
   onGroupDelete?: (groupId: string) => void;
+  /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
+  onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
   onNoteVote: (noteId: string, kind: DotVoteKind, x: number, y: number) => void;
   onNoteVoteRemove: (noteId: string, kind: DotVoteKind) => void;
   onNoteVoteStickerRemove: (stickerId: string) => void;
@@ -636,6 +643,7 @@ export function RoomBoardView({
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
+  onGroupArrange,
   onNoteVote,
   onNoteVoteRemove,
   onNoteVoteStickerRemove,
@@ -866,6 +874,16 @@ export function RoomBoardView({
   const freeGroupingOff =
     phase.kind === "free" &&
     !isBoardFeatureOn(boardFeatures?.features, "grouping");
+  // 同じフェーズで投票・2軸・決定を通った後の整理では、グループの中身と名前を変えない（RoomDO も受けない）。
+  // 本流のグループは近さで決まるので、付箋も動かさない。
+  const groupingLocked = isGroupingLockedStep(
+    phase,
+    readFlowSteps({
+      steps: flowSteps ?? undefined,
+      skippedSteps,
+      startPhase,
+    }),
+  );
   const permissions = {
     ...phasePermissions,
     canShowVote: phasePermissions.canShowVote || isFreeVoting,
@@ -875,9 +893,13 @@ export function RoomBoardView({
       phasePermissions.canGroupNote &&
       !isFreeVoting &&
       !(phase.kind === "free" && freeDecideMode) &&
-      !freeGroupingOff,
+      !freeGroupingOff &&
+      !groupingLocked,
     canMoveNote:
-      phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
+      phasePermissions.canMoveNote &&
+      !isVoteStickerHeld &&
+      !isPhoneVoting &&
+      !groupingLocked,
   };
   const moveHistoryControls = moveHistory && {
     ...moveHistory,
@@ -1586,7 +1608,10 @@ export function RoomBoardView({
       />
     ) : null;
   const autoGroupControl =
-    autoGrouping && !isIdeaMapWorkspaceStep && phase.kind !== "free" ? (
+    autoGrouping &&
+    !isIdeaMapWorkspaceStep &&
+    phase.kind !== "free" &&
+    !groupingLocked ? (
       <AutoGroupButton
         {...autoGrouping}
         connected={
@@ -3614,6 +3639,8 @@ export function RoomBoardView({
                 onGroupCreate={onGroupCreate}
                 onGroupUpdateName={onGroupUpdateName}
                 onGroupDelete={onGroupDelete}
+                onGroupArrange={onGroupArrange}
+                groupingLocked={groupingLocked}
                 onAddPrivateNote={(content) => {
                   hmwHintNudge.markActivity();
                   return content === undefined

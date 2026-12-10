@@ -694,6 +694,32 @@ describe("AI でグループ分けの当てはめ", () => {
     );
   });
 
+  it("本流の整理で人の手でグループにする・解くのも、同じ履歴に入り元に戻せる", () => {
+    const { result, send } = setup();
+    act(() => {
+      result.current.observeOutgoing({
+        type: "group:arrange",
+        operationId: "arrange",
+        mode: "group",
+        noteIds: ["a"],
+      });
+      result.current.applyMessage({
+        type: "note:move:result",
+        operationId: "arrange",
+        status: "accepted",
+        receipt: receipt("arrange", 0, 5),
+      });
+    });
+    expect(result.current.undoState.disabled).toBe(false);
+    act(() => result.current.undo());
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "note:move:inverse",
+        sourceOperationId: "arrange",
+      }),
+    );
+  });
+
   it("いちばん新しい戻せる移動の、受け付けた時刻を出す。やり直した移動は、やり直した時刻になる", () => {
     let now = 100;
     const { result, accept } = setup(() => now);

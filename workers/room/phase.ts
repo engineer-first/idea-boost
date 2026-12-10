@@ -5,6 +5,7 @@ import {
 } from "../../contracts/board";
 import {
   firstFlowPhase,
+  isGroupingLockedStep,
   nextFlowPhase,
   previousFlowPhaseOfKind,
 } from "../../contracts/flow-steps";
@@ -313,6 +314,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "group:update-name":
     case "group:delete":
     case "group:auto:apply":
+    case "group:arrange":
     case "demo:notes:add":
     case "idea-map:resize":
     case "stroke:add":
@@ -458,6 +460,8 @@ const allowedBoardMutationsByPhase: {
       "group:create",
       "group:update-name",
       "group:auto:apply",
+      // 選んだ付箋を人の手でグループにする・解く（group-arrange.ts）。
+      "group:arrange",
       "demo:notes:add",
     ],
     vote: [
@@ -967,7 +971,11 @@ async function commitAdvance(
       return false;
     }
     captureRollbackCheckpoint(ctx.sql, current);
-    if (isGroupingStep(current)) {
+    // 投票などの後の整理では、保存したグループの中身と名前を近さで作り直さない。
+    if (
+      isGroupingStep(current) &&
+      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
+    ) {
       finalizeGrouping(ctx.storage, current.phase);
     }
     recordProgressTransition(ctx.sql, current, next, "next");
@@ -1325,7 +1333,12 @@ async function restartPhase(
   const committed = ctx.storage.transactionSync(() => {
     if (ctx.authorizeMutation?.() === false) return false;
     clearRollbackHistory(ctx.sql);
-    if (!revote && isGroupingStep(current) && current.kind === "step")
+    if (
+      !revote &&
+      isGroupingStep(current) &&
+      current.kind === "step" &&
+      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
+    )
       finalizeGrouping(ctx.storage, current.phase);
     recordProgressTransition(
       ctx.sql,

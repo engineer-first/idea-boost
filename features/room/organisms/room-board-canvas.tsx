@@ -29,10 +29,11 @@ import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
-import type { PersistentGroup } from "@/contracts/grouping";
+import { calculateClusters, type PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import {
+  isGroupingStep,
   isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
@@ -359,6 +360,10 @@ export type RoomBoardCanvasProps = {
   onGroupUpdateName?: (groupId: string, name: string) => void;
   // フリーボードでグループを解く。
   onGroupDelete?: (groupId: string) => void;
+  /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
+  onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
+  /** 投票・2軸・決定の後の整理。保存したグループのまま枠を描く。 */
+  groupingLocked?: boolean;
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
@@ -521,6 +526,8 @@ export function RoomBoardCanvas({
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
+  onGroupArrange,
+  groupingLocked = false,
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
@@ -978,6 +985,7 @@ export function RoomBoardCanvas({
       ? (note) =>
           bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
       : undefined,
+    groupingLocked,
   );
   // 候補外を先に描き、付箋単位の wrapper で重なり順を管理する。
   // カードと採用領域を同じ単位に収め、見えている候補とクリック先を一致させる。
@@ -991,7 +999,10 @@ export function RoomBoardCanvas({
   // 板に出た付箋の位置と、盤面に描いている大きさ（文で高さが、ふきだし型は幅も変わる）。
   // 枝の線とたたむボタン、選んだ付箋の操作の置き場所に使う。
   const sharedNoteBoxes = (
-    branchAvailable || (phase.kind === "free" && selectedSharedNotes.length > 0)
+    branchAvailable ||
+    // 選んだ付箋の操作の位置に使う。本流では整理のステップでだけ出す。
+    ((phase.kind === "free" || isGroupingStep(phase)) &&
+      selectedSharedNotes.length > 0)
       ? orderedNotes
       : []
   )
@@ -1462,10 +1473,39 @@ export function RoomBoardCanvas({
           : null,
     };
   })();
+  // 本流の整理。グループは近さで決まるので、選んだ付箋を寄せて並べる・離して並べるよう RoomDO に頼む。
+  const flowGroup = (() => {
+    // スマホ縦は、付箋を選ぶとグループへ移すシートが開くので出さない。
+    if (
+      !isGroupingStep(phase) ||
+      isPhoneBoard ||
+      !permissions.canGroupNote ||
+      !permissions.canMoveNote ||
+      isDisconnected ||
+      boardInteractionBlocked ||
+      !onGroupArrange
+    )
+      return null;
+    const ids = selectedSharedNotes.map((note) => note.id);
+    if (ids.length === 0) return null;
+    // 画面の枠と同じ近さのまとまり（1 枚だけのものはグループでない）。
+    const clusters = calculateClusters(
+      notes.filter((note) => note.visibility === "shared" && !note.excluded),
+    )
+      .filter((cluster) => cluster.length > 1)
+      .map((noteIds) => ({ id: noteIds[0] ?? "", name: "", noteIds }));
+    const { canGroup, containing } = freeBoardGroupActions(ids, clusters);
+    return {
+      onGroup: canGroup ? () => onGroupArrange("group", ids) : null,
+      onUngroup:
+        containing.length > 0 ? () => onGroupArrange("ungroup", ids) : null,
+    };
+  })();
+  const boardGroup = freeBoardGroup ?? flowGroup;
   useGroupShortcuts({
     scopeRef: boardScrollerRef,
-    onGroup: freeBoardGroup?.onGroup ?? null,
-    onUngroup: freeBoardGroup?.onUngroup ?? null,
+    onGroup: boardGroup?.onGroup ?? null,
+    onUngroup: boardGroup?.onUngroup ?? null,
   });
   // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
@@ -2074,9 +2114,9 @@ export function RoomBoardCanvas({
                 style={marquee}
               />
             ) : null}
-            {phase.kind === "free" &&
-            onDuplicateNotes &&
-            onPlaceNotes &&
+            {((phase.kind === "free" && onDuplicateNotes && onPlaceNotes) ||
+              // 本流の整理では、グループにする・解くだけを出す。
+              (flowGroup && (flowGroup.onGroup || flowGroup.onUngroup))) &&
             !penActive &&
             !marquee &&
             // 掴んで動かしている間だけ隠す。付箋を選ぶと最前面へ送るが、その返事は待たずに出す。
@@ -2125,19 +2165,22 @@ export function RoomBoardCanvas({
                         disabled={isDisconnected}
                         addMode={phoneAddModeOn}
                         onToggleAddMode={
-                          isPhoneBoard
+                          isPhoneBoard && phase.kind === "free"
                             ? () => setPhoneAddMode((on) => !on)
                             : undefined
                         }
                         onDelete={
                           canDeleteSelection ? deleteSelection : undefined
                         }
-                        onDuplicate={() =>
-                          onDuplicateNotes(
-                            selectedSharedNotes.map((note) => note.id),
-                          )
+                        onDuplicate={
+                          onDuplicateNotes && phase.kind === "free"
+                            ? () =>
+                                onDuplicateNotes(
+                                  selectedSharedNotes.map((note) => note.id),
+                                )
+                            : undefined
                         }
-                        group={freeBoardGroup ?? undefined}
+                        group={boardGroup ?? undefined}
                         branch={
                           branchAvailable
                             ? {
@@ -2225,7 +2268,7 @@ export function RoomBoardCanvas({
                                     (note) => note.visibility === "shared",
                                   );
                                   // すでにその位置にある付箋は送らない。
-                                  onPlaceNotes(
+                                  onPlaceNotes?.(
                                     arrangeBranch(
                                       rootId,
                                       shared,
@@ -2245,22 +2288,25 @@ export function RoomBoardCanvas({
                               }
                             : undefined
                         }
-                        onArrange={(arrangement) =>
-                          // すでにその位置にある付箋は送らない。
-                          onPlaceNotes(
-                            arrangeNotes(
-                              selectedSharedNotes,
-                              arrangement,
-                            ).filter(
-                              (next) =>
-                                !selectedSharedNotes.some(
-                                  (note) =>
-                                    note.id === next.id &&
-                                    note.x === next.x &&
-                                    note.y === next.y,
-                                ),
-                            ),
-                          )
+                        onArrange={
+                          phase.kind === "free" && onPlaceNotes
+                            ? (arrangement) =>
+                                // すでにその位置にある付箋は送らない。
+                                onPlaceNotes(
+                                  arrangeNotes(
+                                    selectedSharedNotes,
+                                    arrangement,
+                                  ).filter(
+                                    (next) =>
+                                      !selectedSharedNotes.some(
+                                        (note) =>
+                                          note.id === next.id &&
+                                          note.x === next.x &&
+                                          note.y === next.y,
+                                      ),
+                                  ),
+                                )
+                            : undefined
                         }
                       />
                     </div>

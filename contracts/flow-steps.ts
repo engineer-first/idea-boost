@@ -205,6 +205,19 @@ export function previousFlowPhaseOfKind(
   return found ? toRoomPhase(found) : null;
 }
 
+// 同じフェーズで今より前に投票・2軸・決定を通った整理のステップか。票と決定が指す物を変えないよう、
+// グループの中身と名前を変えない（RoomDO も画面も同じ判定を使う）。
+export function isGroupingLockedStep(
+  phase: RoomPhase,
+  steps: readonly FlowStepItem[],
+): boolean {
+  const resolved = withStepKind(phase, steps);
+  if (resolved.kind !== "step" || resolved.stepKind !== "group") return false;
+  return (["vote", "map", "decide"] as const).some(
+    (kind) => previousFlowPhaseOfKind(resolved, steps, kind) !== null,
+  );
+}
+
 export function hasFlowStepOfKind(
   steps: readonly FlowStepItem[],
   phase: PhaseNumber,

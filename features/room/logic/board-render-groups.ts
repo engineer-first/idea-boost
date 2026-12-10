@@ -23,6 +23,8 @@ export function getBoardRenderGroups(
   preserveSharedGroups = false,
   // 盤面に描いている付箋の大きさ（ふきだし型は本文で変わる）。フリーボードの枠に使う。
   noteSize: NoteSize = stickyNoteSize,
+  // 投票・2軸・決定の後の整理（contracts/flow-steps.ts の isGroupingLockedStep）。近さでまとめ直さない。
+  groupingLocked = false,
 ): RenderGroup[] {
   // フリーボードは、選んでまとめたグループだけを枠にする（近さで自動にまとめない）。
   // 付箋が離れていても、1 つのグループは 1 つの枠で囲む。
@@ -33,7 +35,8 @@ export function getBoardRenderGroups(
     !(preserveSharedGroups && isPhaseStep(phase, 1, 1))
   )
     return [];
-  if (isGroupingStep(phase)) return calculateRenderGroups(notes, groups);
+  if (isGroupingStep(phase) && !groupingLocked)
+    return calculateRenderGroups(notes, groups);
 
   // 分類終了後は RoomDO の所属をそのまま表示する。無所属付箋の取り込みや
   // 所属の変更は行わず、除外した付箋を外し、離れて置いた所属付箋は
