@@ -34,11 +34,13 @@ describe.each(
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--free-board-branch-grow-below-sibling&viewMode=story`,
     );
+    // 書きかけが出るのを待ってから、そのまま書けるか（フォーカスが入っているか）を見る。
+    const textbox = page.getByRole("textbox", { name: "枝の先に書く" });
+    await textbox.waitFor();
     await expect
-      .poll(() =>
-        page
-          .getByRole("textbox", { name: "枝の先に書く" })
-          .evaluate((element) => element === document.activeElement),
+      .poll(
+        () => textbox.evaluate((element) => element === document.activeElement),
+        { timeout: 5000 },
       )
       .toBe(true);
     const draft = await boxOf(page.getByTestId("branch-draft-note"));

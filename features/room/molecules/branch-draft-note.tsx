@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import type { NoteStyle } from "@/contracts/note-style";
 import {
@@ -42,6 +42,22 @@ export function BranchDraftNote({
   const [content, setContent] = useState("");
   // Enter・Tab・Esc で終えた後の blur で、もう一度送らない。
   const settledRef = useRef(false);
+  // 人が書きかけの外を押した・Shift+Tab で出たときだけ、外れたら閉じる。画面がフォーカスを
+  // ほかへ移したとき（部屋を開いた直後など）は閉じずに取り戻す。
+  const leavingRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const note = textareaRef.current?.closest(
+        '[data-testid="branch-draft-note"]',
+      );
+      if (!(event.target instanceof Node) || !note?.contains(event.target))
+        leavingRef.current = true;
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
   const settle = (
     value: string,
     next: BranchDraftNext | null,
@@ -80,6 +96,7 @@ export function BranchDraftNote({
         // 出たときから書けるようにする（キーボードだけで枝を足し続けるため）。
         // biome-ignore lint/a11y/noAutofocus: 枝を足す操作で出した欄なので、そのまま書き始める。
         autoFocus
+        ref={textareaRef}
         value={content}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         aria-label={t("growLabel")}
@@ -87,7 +104,12 @@ export function BranchDraftNote({
         aria-keyshortcuts="Enter Tab Escape"
         // 外を押したときは、押した先から選択とフォーカスを奪わない。
         // 変換の確定と同じ時に外を押しても字を落とさないよう、欄の今の値を読む。
-        onBlur={(event) => settle(event.currentTarget.value, null, true)}
+        onBlur={(event) => {
+          if (leavingRef.current) settle(event.currentTarget.value, null, true);
+          // 別の窓へ移ったときはそのまま残し、戻ってきたら続けて書ける。
+          else if (!settledRef.current && document.hasFocus())
+            event.currentTarget.focus({ preventScroll: true });
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           // 盤面のショートカット（削除・道具の持ち替えなど）に渡さない。
@@ -100,6 +122,10 @@ export function BranchDraftNote({
           if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
             event.preventDefault();
             settle(event.currentTarget.value, "sibling");
+            return;
+          }
+          if (event.key === "Tab" && event.shiftKey) {
+            leavingRef.current = true;
             return;
           }
           if (event.key === "Tab" && !event.shiftKey) {

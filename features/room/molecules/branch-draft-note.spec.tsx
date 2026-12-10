@@ -80,14 +80,27 @@ describe("BranchDraftNote", () => {
   it("書いてから外を押したら、確定だけして先へは進まず、押した先を奪わない", () => {
     const { textbox, onConfirm } = setup();
     fireEvent.change(textbox, { target: { value: "模擬店" } });
+    fireEvent.pointerDown(document.body);
     fireEvent.blur(textbox);
     expect(onConfirm).toHaveBeenCalledWith("模擬店", null, { stay: true });
   });
 
   it("空のまま外を押したら、押した先を奪わずに捨てる", () => {
     const { textbox, onCancel } = setup();
+    fireEvent.pointerDown(document.body);
     fireEvent.blur(textbox);
     expect(onCancel).toHaveBeenCalledWith({ stay: true });
+  });
+
+  it("外を押さずにフォーカスだけ外れたら（画面がほかへ移した）、閉じずにフォーカスを取り戻す", () => {
+    const { textbox, onConfirm, onCancel } = setup();
+    const other = document.createElement("button");
+    document.body.append(other);
+    other.focus();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(textbox).toHaveFocus();
+    other.remove();
   });
 
   it("送れなかったら書いた文を残し、もう一度 Enter で送り直せる", () => {
