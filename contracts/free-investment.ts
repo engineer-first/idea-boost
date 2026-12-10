@@ -5,7 +5,7 @@ import { z } from "zod";
 // 全部締め切った後に、案ごとの合計だけを全員に出す。誰が誰にいくら入れたかは、締め切った後も返さない。
 
 /** 案の数の上限。発表の順番の上限（CASE_MAX）と同じ。 */
-const CASE_MAX = 100;
+export const CASE_MAX = 100;
 
 /** 選べる持ち金（ドル）。 */
 export const FREE_INVESTMENT_BUDGETS = [10, 20, 50] as const;

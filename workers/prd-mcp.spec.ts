@@ -187,6 +187,81 @@ async function complete(others: TestUser[] = []) {
   return { ...room, socket };
 }
 
+/** 成果から続きのキャンバスを開き、画面 2 枚（消した 1 枚を除く）と締め切った投資の結果を置く。 */
+async function continueWithMaterials(roomId: string) {
+  const continued = await call(`/api/completed-rooms/${roomId}/continue`, {
+    method: "POST",
+    headers: {
+      Cookie: await sessionCookieFor(host),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ expectedPrincipal: host.sub }),
+  });
+  const ready = (await continued.json()) as { roomId: string };
+  const screen = crypto.randomUUID();
+  const code = crypto.randomUUID();
+  await runInRoomDO(ready.roomId, (_instance, state) => {
+    const sql = state.storage.sql;
+    const insert = (
+      id: string,
+      seq: number,
+      kind: string,
+      type: string,
+      body: string,
+      createdBy: string,
+      deletedAt: number | null,
+    ) =>
+      sql.exec(
+        "INSERT INTO board_images(id,seq,kind,x,y,width,height,content_type,body,created_by,created_at,deleted_at) VALUES(?,?,?,0,0,100,100,?,?,?,?,?)",
+        id,
+        seq,
+        kind,
+        type,
+        new TextEncoder().encode(body),
+        createdBy,
+        Date.now(),
+        deletedAt,
+      );
+    insert(screen, 1, "image", "image/png", "png", host.sub, null);
+    // 貼った人（guest）の ID も AI へ渡さないことを確かめる。
+    insert(code, 2, "code", "text/plain", "見出し: 返却する", guest.sub, null);
+    insert(
+      crypto.randomUUID(),
+      3,
+      "image",
+      "image/png",
+      "png",
+      host.sub,
+      Date.now(),
+    );
+    sql.exec(
+      "INSERT INTO free_investment_result(id,result_json) VALUES(1,?)",
+      JSON.stringify({
+        presentationId: crypto.randomUUID(),
+        budget: 20,
+        closedAt: Date.now(),
+        totals: [
+          {
+            turnIndex: 0,
+            presenterUserId: guest.sub,
+            name: "Guest",
+            amount: 12,
+            imageIds: [code],
+          },
+          {
+            turnIndex: 1,
+            presenterUserId: host.sub,
+            name: "",
+            amount: 3,
+            imageIds: [screen],
+          },
+        ],
+      }),
+    );
+  });
+  return { continuationId: ready.roomId };
+}
+
 describe("自分の AI からつなぐ MCP", () => {
   it("つなぐ設定の無い環境では、MCP も OAuth の入口も無いものとして扱う", async () => {
     for (const path of [
@@ -521,6 +596,99 @@ describe("自分の AI からつなぐ MCP", () => {
       });
     } finally {
       socket.close();
+    }
+  });
+
+  it("続きのキャンバスがあれば、盤面の画面の番号・コードの要約と投資の合計を名前なしで AI に渡し、画面と流れの節も読み書きできる", async () => {
+    const room = await complete();
+    try {
+      await continueWithMaterials(room.roomId);
+      const token = await connect(host);
+      const context = await tool(token, "get_prd_context", {
+        roomId: room.roomId,
+      });
+      expect(context.structuredContent).toMatchObject({
+        board: {
+          screens: [
+            { number: 1, kind: "image" },
+            { number: 2, kind: "code", summary: "見出し: 返却する" },
+          ],
+          investment: {
+            budget: 20,
+            totals: [
+              { order: 1, screens: [2], amount: 12 },
+              { order: 2, screens: [1], amount: 3 },
+            ],
+          },
+        },
+      });
+      // 画面の持ち主・発表した人の名前と ID は渡さない。
+      const text = context.content[0]?.text ?? "";
+      expect(text).not.toContain("Guest");
+      expect(text).not.toContain(guest.sub);
+      const keys = (
+        (context.structuredContent?.sections ?? []) as { key: string }[]
+      ).map((section) => section.key);
+      expect(keys.slice(2, 4)).toEqual(["solution", "screens"]);
+      const saved = await tool(token, "save_prd_draft", {
+        roomId: room.roomId,
+        section: "screens",
+        revision: 0,
+        body: "画面 2 から始める",
+      });
+      expect(saved.isError).toBeFalsy();
+    } finally {
+      room.socket.close();
+    }
+  });
+
+  it("続きのルームが閉じた・別の成果の続きになっている・閲覧者から外れたときは、盤面の材料を返さない", async () => {
+    for (const breakIt of ["closed", "other-origin", "removed"] as const) {
+      const room = await complete();
+      try {
+        const { continuationId } = await continueWithMaterials(room.roomId);
+        if (breakIt === "removed")
+          await runInRoomDO(room.roomId, (_instance, state) => {
+            state.storage.sql.exec(
+              "UPDATE completed_room SET viewers_json=? WHERE id=1",
+              JSON.stringify([guest.sub]),
+            );
+          });
+        else
+          await runInRoomDO(continuationId, (_instance, state) => {
+            if (breakIt === "closed")
+              state.storage.sql.exec(
+                "UPDATE room_state SET outcome_published=1 WHERE id=1",
+              );
+            else
+              state.storage.sql.exec(
+                "UPDATE room_continuation SET origin_room_id=?",
+                crypto.randomUUID(),
+              );
+          });
+        const token = await connect(host);
+        const context = await tool(token, "get_prd_context", {
+          roomId: room.roomId,
+        });
+        if (breakIt === "removed") expect(context.isError).toBe(true);
+        else expect(context.structuredContent).not.toHaveProperty("board");
+        expect(context.content[0]?.text ?? "").not.toContain("返却する");
+      } finally {
+        room.socket.close();
+      }
+    }
+  });
+
+  it("続きのキャンバスが無い成果では、盤面の材料を返さない", async () => {
+    const room = await complete();
+    try {
+      const token = await connect(host);
+      const context = await tool(token, "get_prd_context", {
+        roomId: room.roomId,
+      });
+      expect(context.structuredContent).not.toHaveProperty("board");
+    } finally {
+      room.socket.close();
     }
   });
 

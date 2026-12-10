@@ -94,6 +94,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0049](0049-free-presentation-investment.md)                 | 発表ごとの投資は、途中の額を本人にだけ返し、締め切ったら案ごとの合計に畳んで残す                   |
 | [0050](0050-browser-before-release-train.md)                 | 実ブラウザの配置の検査は PR で回さず、本番の便の前で回す                                           |
 | [0051](0051-claude-code-only-dev-agent.md)                   | 開発のエージェントを Claude Code に絞り、手元の検査を hooks で保証する                             |
+| [0052](0052-prd-card-on-continuation-canvas.md)              | 続きのキャンバスの PRD の札は成果の PRD を開く窓にし、盤面の材料は人が押したときに文字として写す   |
 
 ## 検証
 
