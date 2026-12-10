@@ -131,7 +131,7 @@
   width: 100%;
 }
 .join [data-slot="field"] + div {
-  min-height: 0;
+  min-height: 44px;
 }
 .joinAction {
   min-height: 44px;
