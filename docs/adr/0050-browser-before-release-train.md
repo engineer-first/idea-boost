@@ -50,6 +50,7 @@ browser を PR の必須チェックと develop への push から外し、本�
 ## Related ADRs
 
 - ADR 0030：部分変更。browser を PR と develop へのマージ後でなく、リリース前のゲートで回す。致命的な不具合を基準にすること、RoomDO の統合テスト、他の検査の配置は残る。
+- ADR 0053：本 ADR を部分変更する。画面を変えた PR では関係する spec を必須チェック test の中で回す。
 - ADR 0036：部分変更。PR の必須チェックから browser を外す。ループが必須チェックを待たずに auto-merge を予約すること、unit を分割することは残る。
 
 ## References
