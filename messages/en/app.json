@@ -2264,6 +2264,10 @@
       "copyText": "Copy notes as text",
       "copied": "Copied",
       "copyFailed": "Couldn't copy",
+      "savePdf": "Save as PDF",
+      "savePng": "Save as image",
+      "saved": "Saved",
+      "saveFailed": "Couldn't save",
       "branch": "Branches"
     },
     "selection": {

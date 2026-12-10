@@ -1,6 +1,13 @@
 "use client";
 
-import { Check, ClipboardCopy, MoreHorizontal } from "lucide-react";
+import {
+  Check,
+  ClipboardCopy,
+  FileDown,
+  ImageDown,
+  LoaderCircle,
+  MoreHorizontal,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +21,17 @@ import {
   type BoardFeatures,
   isBoardFeatureOn,
 } from "@/contracts/board-features";
+import type { BoardExportFormat } from "../logic/board-export-plan";
 import styles from "./board-tools-menu.module.css";
+
+type MenuStatus = "idle" | "copied" | "failed" | "saved" | "saveFailed";
+
+const STATUS_MESSAGE = {
+  copied: "copied",
+  failed: "copyFailed",
+  saved: "saved",
+  saveFailed: "saveFailed",
+} as const;
 
 export type BoardToolsMenuProps = {
   features: BoardFeatures;
@@ -22,6 +39,8 @@ export type BoardToolsMenuProps = {
   onChange: (features: BoardFeatures) => void;
   // 板の付箋を文字にしてコピーする。自分の AI や議事録へ貼るため。失敗したら reject する。
   onCopyText?: () => Promise<void>;
+  // 盤面全体を見たままの PDF・画像にして保存する。失敗したら reject する。
+  onExport?: (format: BoardExportFormat) => Promise<void>;
   // 道具の列のほかのボタンと同じ大きさにするクラス。
   buttonClassName?: string;
 };
@@ -33,17 +52,19 @@ export function BoardToolsMenu({
   disabled,
   onChange,
   onCopyText,
+  onExport,
   buttonClassName,
 }: BoardToolsMenuProps) {
   const t = useTranslations("app.freeBoard.features");
   const [open, setOpen] = useState(false);
-  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const [status, setStatus] = useState<MenuStatus>("idle");
+  const [exporting, setExporting] = useState<BoardExportFormat | null>(null);
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        setCopy("idle");
+        setStatus("idle");
       }}
     >
       <PopoverTrigger asChild>
@@ -87,28 +108,60 @@ export function BoardToolsMenu({
             </label>
           ))}
         </fieldset>
-        {onCopyText ? (
+        {onCopyText || onExport ? (
           <>
             <hr className={styles.separator} />
-            <button
-              type="button"
-              className={styles.item}
-              onClick={() => {
-                onCopyText().then(
-                  () => setCopy("copied"),
-                  () => setCopy("failed"),
-                );
-              }}
-            >
-              <span aria-hidden="true" className={styles.icon}>
-                <ClipboardCopy />
-              </span>
-              {t("copyText")}
-            </button>
+            {onCopyText ? (
+              <button
+                type="button"
+                className={styles.item}
+                onClick={() => {
+                  onCopyText().then(
+                    () => setStatus("copied"),
+                    () => setStatus("failed"),
+                  );
+                }}
+              >
+                <span aria-hidden="true" className={styles.icon}>
+                  <ClipboardCopy />
+                </span>
+                {t("copyText")}
+              </button>
+            ) : null}
+            {onExport
+              ? (["pdf", "png"] as const).map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    className={styles.item}
+                    disabled={exporting !== null}
+                    aria-busy={exporting === format || undefined}
+                    onClick={() => {
+                      setExporting(format);
+                      setStatus("idle");
+                      onExport(format)
+                        .then(
+                          () => setStatus("saved"),
+                          () => setStatus("saveFailed"),
+                        )
+                        .finally(() => setExporting(null));
+                    }}
+                  >
+                    <span aria-hidden="true" className={styles.icon}>
+                      {exporting === format ? (
+                        <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+                      ) : format === "pdf" ? (
+                        <FileDown />
+                      ) : (
+                        <ImageDown />
+                      )}
+                    </span>
+                    {t(format === "pdf" ? "savePdf" : "savePng")}
+                  </button>
+                ))
+              : null}
             <p role="status" className={styles.status}>
-              {copy === "idle"
-                ? null
-                : t(copy === "copied" ? "copied" : "copyFailed")}
+              {status === "idle" ? null : t(STATUS_MESSAGE[status])}
             </p>
           </>
         ) : null}

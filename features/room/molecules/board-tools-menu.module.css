@@ -75,3 +75,10 @@
   width: 16px;
   height: 16px;
 }
+.item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.item[aria-busy] {
+  opacity: 1;
+}

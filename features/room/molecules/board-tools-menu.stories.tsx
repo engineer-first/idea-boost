@@ -57,6 +57,37 @@ export const CopyText: Story = {
   },
 };
 
+// 盤面を見たままの PDF で保存したところ。終わるまでボタンは押せず、終わったらメニューの中に小さく出す。
+export const ExportPdf: Story = {
+  name: "PDF で保存",
+  args: { onExport: fn(async () => {}) },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    const body = within(document.body);
+    await userEvent.click(body.getByRole("button", { name: "PDF で保存" }));
+    await expect(args.onExport).toHaveBeenCalledWith("pdf");
+    await expect(await body.findByText("保存しました")).toBeVisible();
+    await expect(
+      body.getByRole("button", { name: "画像で保存" }),
+    ).toBeEnabled();
+  },
+};
+
+// 書き出せなかったところ。
+export const ExportFailed: Story = {
+  name: "保存できなかった",
+  args: { onExport: fn(async () => Promise.reject(new Error("failed"))) },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    const body = within(document.body);
+    await userEvent.click(body.getByRole("button", { name: "画像で保存" }));
+    await expect(args.onExport).toHaveBeenCalledWith("png");
+    await expect(await body.findByText("保存できませんでした")).toBeVisible();
+  },
+};
+
 // 「置き場所を選ぶ」を切ったところ。書いた付箋は手元に置かず、すぐ板に出る。
 export const HoldOff: Story = {
   name: "置き場所を選ぶを切った",
