@@ -15,6 +15,7 @@ import {
   type AiViewNote,
 } from "../../contracts/ai-participant";
 import {
+  getNoteHeight,
   IDEA_VALUE_FEASIBILITY_MAP_RANGE,
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_SPAWN_JITTER,
@@ -37,9 +38,11 @@ import {
   type DotVoteKind,
 } from "../../contracts/room-protocol";
 import type { RoomBroadcaster } from "./broadcast";
+import { mayEnterContinuation } from "./canvas-continuation";
 import { isRoomClosed } from "./completed-rooms";
 import { getCarryovers } from "./decisions";
-import { listMembers } from "./members";
+import { isEntryLocked } from "./entry-lock";
+import { isMember, listMembers } from "./members";
 import { listFreeBoardFootprints } from "./note-handlers";
 import {
   findNote,
@@ -506,26 +509,60 @@ export function shareAiNotesOnStepEntry(
 ): number {
   const notePhase = notePhaseOf(next);
   if (notePhase === null) return 0;
+  // 抜けた・外された・退会した人の席の手元の付箋は、人の手元の付箋と同じく盤面に出さない。
   const rows = sql
-    .exec<{ id: string }>(
-      `SELECT n.id FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
+    .exec<{ id: string; content: string; owner_user_id: string; via: SeatVia }>(
+      `SELECT n.id, n.content, s.owner_user_id, s.via
+       FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
        WHERE n.phase = ?1 AND n.visibility = 'private' AND TRIM(n.content) <> ''
        ORDER BY n.created_at, n.id`,
       notePhase,
     )
-    .toArray();
+    .toArray()
+    .filter((row) => isAiSeatUsable(sql, row.owner_user_id, row.via));
   const updatedAt = new Date().toISOString();
-  const footprints = isIdeaSharingStep(next)
-    ? []
-    : listFreeBoardFootprints(sql, notePhase);
-  rows.forEach(({ id }, index) => {
-    const position = isIdeaSharingStep(next)
-      ? mapPosition(index)
+  const map = isIdeaSharingStep(next);
+  const footprints = map ? [] : listFreeBoardFootprints(sql, notePhase);
+  // 書き直しで 2 回目の共有に入ったときは、前に出した AI の付箋の続きから置く。
+  const alreadyShared = map
+    ? Number(
+        sql
+          .exec(
+            `SELECT COUNT(*) AS count FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
+             WHERE n.phase = ?1 AND n.visibility = 'shared'`,
+            notePhase,
+          )
+          .one().count,
+      )
+    : 0;
+  rows.forEach(({ id, content }, index) => {
+    const position = map
+      ? mapPosition(alreadyShared + index)
       : placeFreeBoardNote(footprints);
-    footprints.push({ ...position, height: 0 });
+    footprints.push({
+      ...position,
+      height: getNoteHeight(content, NOTE_DEFAULT_FONT_SIZE),
+    });
     publishNote(sql, id, position.x, position.y, updatedAt);
   });
   return rows.length;
+}
+
+/**
+ * 席の持ち主が、今もその形でルームに入れるか。参加者なら使える。招待コードで作った席は、
+ * 人が招待コードで入るときと同じく、締め切り前で、続きのルームなら元の成果を見返せる人だけ（ADR 0044）。
+ */
+export function isAiSeatUsable(
+  sql: SqlStorage,
+  ownerUserId: string,
+  via: SeatVia,
+): boolean {
+  if (isMember(sql, ownerUserId)) return true;
+  return (
+    via === "invite" &&
+    !isEntryLocked(sql) &&
+    mayEnterContinuation(sql, ownerUserId)
+  );
 }
 
 // 2 軸の真ん中のまわりに、重ならないよう少しずつずらして置く。

@@ -131,6 +131,7 @@ import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
 import {
   forgetAiSeatOwner,
+  isAiSeatUsable,
   joinAiSeat,
   listAiSeats,
   readAiRoom,
@@ -1878,11 +1879,10 @@ export class RoomDO extends DurableObject {
    * 抜けた・外された人の、参加者として作った席は使えない。
    */
   private mayUseAiSeat(ownerUserId: string, via: "member" | "invite"): boolean {
-    if (this.isMember(ownerUserId)) return true;
     return (
-      via === "invite" &&
-      !isEntryLocked(this.sql) &&
-      mayEnterContinuation(this.sql, ownerUserId)
+      this.isMember(ownerUserId) ||
+      (!isMember(this.sql, ownerUserId) &&
+        isAiSeatUsable(this.sql, ownerUserId, via))
     );
   }
 

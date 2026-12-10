@@ -256,6 +256,8 @@ describe("自分の AI が参加者になる（MCP）", () => {
         expect(note.visibility).toBe("shared");
         aiNoteIds.add(note.id);
       }
+      // 盤面に出た AI の付箋は重ならない。
+      expect(new Set(shared.map(({ x, y }) => `${x},${y}`)).size).toBe(5);
       expect(
         person.snapshot?.sharing?.order.map(({ userId }) => userId),
       ).toEqual([owner.sub]);
@@ -417,6 +419,41 @@ describe("自分の AI が参加者になる（MCP）", () => {
         }),
       ),
     ).toContain("join_room");
+    person.socket.close();
+  });
+
+  it("外された人の AI が書いていた付箋は、共有のステップでも盤面に出ない", async () => {
+    const room = await createRoomAs(owner);
+    await joinRoomAs(visitor, room.inviteCode);
+    const visitorAi = await connectAi(visitor);
+    await mcpTool(visitorAi, "join_room", {});
+    const person = await Person.connect(owner, room.roomId);
+    person.send({ type: "start_phase" });
+    await person.until("phase:updated");
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      for (const n of [1, 2, 3])
+        state.storage.sql.exec(
+          "INSERT INTO notes (id, author_id, content, visibility, color, x, y, stack_order, created_at, updated_at, phase, excluded) VALUES (?1, ?2, ?3, 'private', 'blue', 0, 0, 0, ?4, ?4, 1, 0)",
+          crypto.randomUUID(),
+          visitor.sub,
+          `来訪者${n}`,
+          new Date().toISOString(),
+        );
+    });
+    await mcpTool(visitorAi, "write_note", {
+      roomId: room.roomId,
+      content: "外される前の AI",
+    }).then(view);
+    person.send({
+      type: "member:remove",
+      targetUserId: visitor.sub,
+      operationId: crypto.randomUUID(),
+    });
+    await person.until("member_left");
+    await person.next();
+    expect([...person.notes.values()].some((note) => note.aiAuthored)).toBe(
+      false,
+    );
     person.socket.close();
   });
 
