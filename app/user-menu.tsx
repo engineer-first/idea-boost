@@ -15,6 +15,7 @@ import {
   SignOutControl,
   useDisplayName,
 } from "@/features/auth";
+import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 
 export type UserMenuProps = {
   userName: string;
@@ -86,8 +87,9 @@ export function UserMenu({
                 variant="ghost"
                 className="min-h-11 w-full justify-start gap-3 px-2"
               >
+                {/* 運営者のページは LP のフッターから開く。 */}
                 <Link
-                  href={locale === "en" ? "/en/about" : "/about"}
+                  href={LOGGED_IN_LANDING_PATHS[locale === "en" ? "en" : "ja"]}
                   onClick={() => setMenuOpen(false)}
                 >
                   {t("about")}
@@ -96,7 +98,7 @@ export function UserMenu({
               <Button
                 asChild
                 variant="ghost"
-                className="min-h-11 w-full justify-start gap-3 px-2"
+                className="min-h-11 w-full justify-start gap-3 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <Link href="/account/delete" onClick={() => setMenuOpen(false)}>
                   {t("deleteAccount")}

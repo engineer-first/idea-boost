@@ -6,8 +6,10 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLocale } from "next-intl";
 import { AiConnectButton } from "@/features/ai-connect";
 import { signOut } from "@/features/auth";
+import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 
 // root layoutがAppHeaderを描画しない匿名LPでは、ユーザーメニューのchunkを取得しない。
 // 初回はSSRし、client遷移の取得待ちではメニューの操作領域を確保する。
@@ -37,11 +39,12 @@ export function AppHeader({
   sessionKind,
 }: AppHeaderProps) {
   const pathname = usePathname();
+  const locale = useLocale();
   // スプリント開始後のボードだけは、進行レールへ統合してキャンバスを広く保つ。
   // /start のロビーなど、前後の画面では共通ヘッダーを維持する。
   if (/^\/rooms\/[^/]+$/.test(pathname)) return null;
-  // LP は独自の配色を持つため、ログイン中も LP 自身のヘッダーを使う。
-  if (pathname === "/about" || pathname === "/en/about") return null;
+  // LP と運営者のページは独自の配色を持つため、ログイン中も自身のヘッダーを使う。
+  if (["/", "/en", "/about", "/en/about"].includes(pathname)) return null;
   // 解説ページも LP と同じく自身のヘッダーにロゴを持つため、ロゴを2段に並べない。
   if (/^(\/en)?\/guides(\/|$)/.test(pathname)) return null;
 
@@ -50,10 +53,11 @@ export function AppHeader({
       className="sticky top-0 z-50 flex shrink-0 print:hidden items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
       data-testid="app-header"
     >
-      {/* LP のヘッダーと同じアイコン＋主色の字でブランドをそろえる。 */}
-      {pathname === "/home" ? (
+      {/* LP のヘッダーと同じアイコン＋主色の字でブランドをそろえる。
+          ルームに入る途中（開始待ち・招待・チーム端末）では、押して誤って離れないようリンクにしない。 */}
+      {!/^\/(rooms|invite|team-device)(\/|$)/.test(pathname) ? (
         <Link
-          href="/about"
+          href={LOGGED_IN_LANDING_PATHS[locale === "en" ? "en" : "ja"]}
           className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-base font-bold tracking-tight text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           data-testid="app-header-brand"
         >

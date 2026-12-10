@@ -2,9 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
+import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 import { getLandingContent } from "../logic/landing-content";
 import type { LandingEntry } from "../logic/landing-entry";
-import { ABOUT_PATHS, LANDING_PATHS } from "../logic/landing-metadata";
+import { LANDING_PATHS } from "../logic/landing-metadata";
 import { getLandingStructuredData } from "../logic/landing-structured-data";
 import {
   landingCtaClass,
@@ -45,7 +46,9 @@ export function LandingView({
       ? null
       : {
           locale: browserLocale,
-          href: (isLoggedIn ? ABOUT_PATHS : LANDING_PATHS)[browserLocale],
+          href: (isLoggedIn ? LOGGED_IN_LANDING_PATHS : LANDING_PATHS)[
+            browserLocale
+          ],
           label: getLandingContent(browserLocale).landingCopy.languageVersion,
         };
   return (

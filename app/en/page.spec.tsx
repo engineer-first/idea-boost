@@ -12,6 +12,10 @@ vi.mock("next/navigation", () => ({
 
 import EnglishRootPage from "./page";
 
+const page = (query: Record<string, string> = {}) => ({
+  searchParams: Promise.resolve(query),
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.mockResolvedValue(null);
@@ -27,7 +31,7 @@ it("/en はブラウザの言語によらず英語のLPを英語として表示�
     new Headers(),
   ]) {
     mocks.headers.mockResolvedValue(headers);
-    const { unmount } = render(await EnglishRootPage());
+    const { unmount } = render(await EnglishRootPage(page()));
     expect(screen.getByRole("main")).toHaveAttribute("lang", "en");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "How to find ideas",
@@ -43,7 +47,7 @@ it("/en はブラウザの言語によらず英語のLPを英語として表示�
 
 it("日本語を優先するブラウザで /en を開くと日本語版への案内を出す", async () => {
   mocks.headers.mockResolvedValue(new Headers({ "accept-language": "ja-JP" }));
-  render(await EnglishRootPage());
+  render(await EnglishRootPage(page()));
   const japanese = within(screen.getByRole("banner")).getByRole("link", {
     name: "日本語",
   });
@@ -54,5 +58,20 @@ it("日本語を優先するブラウザで /en を開くと日本語版への�
 
 it("ログイン済みで /en を開くとホームへ直行する", async () => {
   mocks.user.mockResolvedValue({ sub: "user" });
-  await expect(EnglishRootPage()).rejects.toThrow("redirect:/home");
+  await expect(EnglishRootPage(page())).rejects.toThrow("redirect:/home");
+});
+
+it("ログイン済みでも /en?view=lp は英語の LP を表示し、ヘッダーからホームへ戻れる", async () => {
+  mocks.user.mockResolvedValue({ sub: "user" });
+  mocks.headers.mockResolvedValue(new Headers({ "accept-language": "ja-JP" }));
+  render(await EnglishRootPage(page({ view: "lp" })));
+  const banner = within(screen.getByRole("banner"));
+  expect(banner.getByRole("link", { name: "Home" })).toHaveAttribute(
+    "href",
+    "/home",
+  );
+  expect(banner.getByRole("link", { name: "日本語" })).toHaveAttribute(
+    "href",
+    "/?view=lp",
+  );
 });

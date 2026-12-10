@@ -66,25 +66,34 @@ describe("AppHeader", () => {
     );
   });
 
-  it("ホームでは左上の Idea Boost ロゴから LP（/about）へ移動できる", async () => {
-    navigationMocks.pathname = "/home";
-    await renderHeader(<AppHeader userName="田中太郎" />);
-    const link = screen.getByRole("link", { name: "Idea Boost" });
-    expect(link).toHaveAttribute("href", "/about");
-    expect(link).toBe(screen.getByTestId("app-header-brand"));
-  });
+  it.each(["/home", "/completed-rooms", "/shared-outcomes", "/feedback"])(
+    "ルームの外（%s）では左上の Idea Boost ロゴからログイン中でも見られる LP へ移動できる",
+    async (pathname) => {
+      navigationMocks.pathname = pathname;
+      await renderHeader(<AppHeader userName="田中太郎" />);
+      const link = screen.getByRole("link", { name: "Idea Boost" });
+      expect(link).toHaveAttribute("href", "/?view=lp");
+      expect(link).toBe(screen.getByTestId("app-header-brand"));
+    },
+  );
 
-  it("開始待ち画面では左上の Idea Boost ロゴをリンクにしない", async () => {
-    navigationMocks.pathname =
-      "/rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/start";
-    await renderHeader(<AppHeader userName="田中太郎" />);
-    expect(
-      screen.queryByRole("link", { name: "Idea Boost" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId("app-header-brand")).toHaveTextContent(
-      "Idea Boost",
-    );
-  });
+  it.each([
+    "/rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/start",
+    "/invite/ABC123",
+    "/team-device",
+  ])(
+    "ルームに入る途中（%s）では左上の Idea Boost ロゴをリンクにしない",
+    async (pathname) => {
+      navigationMocks.pathname = pathname;
+      await renderHeader(<AppHeader userName="田中太郎" />);
+      expect(
+        screen.queryByRole("link", { name: "Idea Boost" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("app-header-brand")).toHaveTextContent(
+        "Idea Boost",
+      );
+    },
+  );
 
   it("ブランド名の前に LP と同じアイコンを添える", async () => {
     await renderHeader(<AppHeader userName="田中太郎" />);
@@ -131,8 +140,8 @@ describe("AppHeader", () => {
     expect(screen.queryByTestId("app-header")).not.toBeInTheDocument();
   });
 
-  it.each(["/about", "/en/about"])(
-    "LP（%s）では LP 自身のヘッダーを使うため共通ヘッダーを表示しない",
+  it.each(["/", "/en", "/about", "/en/about"])(
+    "LP・運営者のページ（%s）では LP 自身のヘッダーを使うため共通ヘッダーを表示しない",
     async (pathname) => {
       navigationMocks.pathname = pathname;
 
@@ -268,7 +277,7 @@ it.each(
       ).toBeInTheDocument();
       expect(
         screen.getByRole("link", { name: "Idea Boostについて" }),
-      ).toHaveAttribute("href", "/about");
+      ).toHaveAttribute("href", "/?view=lp");
     } else {
       expect(
         screen.queryByRole("button", { name: "表示名を変更" }),
@@ -330,7 +339,7 @@ it("メニューを開いてから別画面へ移動し、ホームへ戻って�
   ).not.toBeInTheDocument();
 });
 
-it("ホームのユーザーメニューから説明ページを開ける", async () => {
+it("ホームのユーザーメニューの Idea Boost は運営者のページでなく LP を開く", async () => {
   navigationMocks.pathname = "/home";
   await renderHeader(<AppHeader userName="はな" />);
   fireEvent.click(
@@ -338,7 +347,26 @@ it("ホームのユーザーメニューから説明ページを開ける", asyn
   );
   expect(
     await screen.findByRole("link", { name: "Idea Boostについて" }),
-  ).toHaveAttribute("href", "/about");
+  ).toHaveAttribute("href", "/?view=lp");
+  expect(
+    screen.queryByRole("link", { name: /運営者/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen
+      .getAllByRole("link")
+      .some((link) => link.getAttribute("href") === "/about"),
+  ).toBe(false);
+});
+
+it("ホームのユーザーメニューのアカウントの削除は危険を表す赤で示す", async () => {
+  navigationMocks.pathname = "/home";
+  await renderHeader(<AppHeader userName="はな" />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+  );
+  expect(
+    await screen.findByRole("link", { name: "アカウントを削除" }),
+  ).toHaveClass("text-destructive");
 });
 
 describe("本人情報の削除確認", () => {
