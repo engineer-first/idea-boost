@@ -993,7 +993,7 @@
 }
 /* 場面の地。場面の色の色相のまま、明るく淡い色にそろえる（割合で混ぜると青緑や黄土が灰に寄るため、相対色を使う） */
 .flowScene {
-  --flow-band: color-mix(in srgb, var(--flow-step) 12%, #fff);
+  --flow-band: color-mix(in srgb, var(--flow-step) 12%, var(--lp-paper));
   display: grid;
   gap: 24px;
   align-items: center;
@@ -1017,7 +1017,7 @@
   background: var(--flow-step);
   color: var(--lp-paper);
   font-size: 1.75rem;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -1033,7 +1033,7 @@
 .flowSceneTitle {
   margin-left: 1.75rem;
   font-size: 2rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
   word-break: auto-phrase;
@@ -1474,7 +1474,7 @@
 
 /* 留まるボード。画面いっぱいを今の場面の色で塗り、左に番号と名前、右に大きな盤面を置く。目次は左上の 5 本の帯。 */
 .flowStory[data-stage="on"] {
-  --flow-band: color-mix(in srgb, var(--flow-current) 12%, #fff);
+  --flow-band: color-mix(in srgb, var(--flow-current) 12%, var(--lp-paper));
 }
 .flowStory[data-stage="on"] .flowTrack {
   height: calc(100svh - var(--lp-header-height, 60px) + 300svh);
@@ -1530,7 +1530,7 @@
   background: var(--flow-step);
 }
 .flowTocLink[data-state="current"] {
-  font-weight: 800;
+  font-weight: 700;
   opacity: 1;
 }
 .flowTocLink:focus-visible {

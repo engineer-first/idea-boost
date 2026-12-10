@@ -12,11 +12,10 @@ const meta = {
     (Story) => (
       <main
         data-testid="landing-scroll"
-        className="h-dvh overflow-y-auto bg-[var(--ib-color-canvas)] px-6 sm:px-10"
+        className="h-dvh overflow-y-auto bg-[var(--ib-color-canvas)]"
       >
-        <div className="mx-auto max-w-6xl">
-          <Story />
-        </div>
+        {/* 節は画面の端まで地の色を塗り、中身の幅は自分で LP の幅にそろえる */}
+        <Story />
       </main>
     ),
   ],
