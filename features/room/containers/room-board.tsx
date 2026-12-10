@@ -469,9 +469,20 @@ export function RoomBoard({
   const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
     [],
   );
+  // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
+  const replayingOtherRef = useRef(false);
+  const replayingOther = (run: () => unknown) => {
+    replayingOtherRef.current = true;
+    try {
+      return run();
+    } finally {
+      replayingOtherRef.current = false;
+    }
+  };
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
+    if (replayingOtherRef.current) return;
     mindMapHistory.observeOutgoing(message);
     if (changesBoard(message))
       setUndoSources((current) => (current.length === 0 ? current : []));
@@ -1658,7 +1669,7 @@ export function RoomBoard({
             disabled: mindMapHistory.pending,
           },
           run: () => {
-            if (mindMapHistory.redo()) popUndoSource();
+            if (mindMapHistory.redo() !== "none") popUndoSource();
           },
           names: {
             redoName: mindMapMessages("redoName"),
@@ -1670,7 +1681,7 @@ export function RoomBoard({
             state: moveHistory.redoState,
             run: () => {
               popUndoSource();
-              moveHistory.redo();
+              replayingOther(moveHistory.redo);
             },
             names: {},
           }
@@ -1681,7 +1692,8 @@ export function RoomBoard({
           };
   // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。
   const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
-    if (run() === false) return;
+    const result = source === "map" ? run() : replayingOther(run);
+    if (source === "map" && result !== "sent") return;
     if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
   };
 

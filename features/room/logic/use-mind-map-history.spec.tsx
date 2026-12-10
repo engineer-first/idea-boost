@@ -356,6 +356,79 @@ describe("マインドマップの元に戻す", () => {
       expect(send).not.toHaveBeenCalled();
     });
 
+    it("書き足した付箋に後から子がついていたら、消して戻さない", () => {
+      const { send, state, hook, out, undo } = setup({});
+      out({
+        type: "branch:grow",
+        parentId: ROOT,
+        content: "歌",
+        operationId: OP,
+      });
+      const note = buildNote({ id: NEW });
+      act(() =>
+        hook.result.current.applyMessage({
+          type: "note:inserted",
+          note,
+          operationId: OP,
+        }),
+      );
+      state.notes = [note];
+      state.branches = [
+        { parentId: ROOT, childId: NEW },
+        { parentId: NEW, childId: C },
+      ];
+      undo();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("送れずに捨てたときと、送ったときを分けて返す", () => {
+      const { state, hook, out } = setup({});
+      out({ type: "branch:connect", parentId: ROOT, childId: A });
+      out({ type: "branch:connect", parentId: ROOT, childId: B });
+      state.branches = [
+        { parentId: C, childId: B },
+        ...state.branches.filter((b) => b.childId !== B),
+      ];
+      let result: unknown;
+      act(() => {
+        result = hook.result.current.undo();
+      });
+      expect(result).toBe("dropped");
+      act(() => {
+        result = hook.result.current.undo();
+      });
+      expect(result).toBe("sent");
+      act(() =>
+        hook.result.current.applyMessage({
+          type: "branch:deleted",
+          childId: A,
+        }),
+      );
+      act(() => {
+        result = hook.result.current.undo();
+      });
+      expect(result).toBe("none");
+    });
+
+    it("戻した結果が届かなくても、しばらくすると次を送れる", () => {
+      vi.useFakeTimers();
+      try {
+        const { hook, out } = setup({});
+        out({ type: "branch:connect", parentId: ROOT, childId: A });
+        out({ type: "branch:connect", parentId: ROOT, childId: B });
+        act(() => {
+          hook.result.current.undo();
+        });
+        expect(hook.result.current.pending).toBe(true);
+        act(() => {
+          vi.advanceTimersByTime(3_100);
+        });
+        expect(hook.result.current.pending).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("決定が変わった・成果を出したら、履歴を捨てる", () => {
       const { hook, out } = setup({});
       out({ type: "branch:connect", parentId: ROOT, childId: A });

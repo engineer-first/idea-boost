@@ -246,7 +246,10 @@ export function useMindMapHistory({
           push(
             at,
             (state) =>
-              state.notes.some((n) => n.id === noteId) && !locked(state, noteId)
+              // 後から子がついていたら、消すとその枝も消えるので戻さない。
+              state.notes.some((n) => n.id === noteId) &&
+              !locked(state, noteId) &&
+              !state.branches.some((b) => b.parentId === noteId)
                 ? { type: "note:delete", noteId }
                 : null,
             (state) =>
@@ -280,14 +283,24 @@ export function useMindMapHistory({
   );
 
   const pending = pendingUntil !== null && options.current.now() < pendingUntil;
+  // 結果が届かないまま時間が過ぎたら、待つのをやめる（押せないまま残さない）。
+  useEffect(() => {
+    if (pendingUntil === null) return;
+    const timer = setTimeout(
+      () => setPendingUntil(null),
+      Math.max(0, pendingUntil - options.current.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [pendingUntil]);
 
   const replay = useCallback(
-    (direction: "undo" | "redo"): boolean => {
-      if (!options.current.enabled || pending) return false;
+    /** 送った（sent）・板が変わって捨てた（dropped）・戻せるものが無い（none）。 */
+    (direction: "undo" | "redo"): "sent" | "dropped" | "none" => {
+      if (!options.current.enabled || pending) return "none";
       const from = direction === "undo" ? done : undone;
       const to = direction === "undo" ? undone : done;
       const entry = from.current.pop();
-      if (!entry) return false;
+      if (!entry) return "none";
       const message = entry[direction](options.current.read());
       // 板が変わって送れない操作は、捨てる（何も起きない一押しを残さない）。
       if (message) {
@@ -296,7 +309,7 @@ export function useMindMapHistory({
           setPendingUntil(options.current.now() + PENDING_LIMIT_MS);
       }
       refresh();
-      return message !== null;
+      return message === null ? "dropped" : "sent";
     },
     [pending, refresh],
   );
