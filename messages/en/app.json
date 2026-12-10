@@ -322,6 +322,7 @@
     "participantsCount": "Participants ({count})",
     "openParticipants": "Open participant list",
     "participantsList": "Participants",
+    "aiSeat": "AI",
     "participantRename": "Change {name}'s display name",
     "you": "You",
     "startFirstPresenter": "Start the first presenter",
@@ -2354,6 +2355,8 @@
     "afterLead": "Ask your AI like this, and it picks one of your outcomes and drafts the PRD.",
     "prompt": "Draft a PRD from my Idea Boost outcomes. Show my outcomes with list_my_rooms and ask me which one to use.",
     "copyPrompt": "Copy the request",
+    "roomPrompt": "Join my Idea Boost room and come up with ideas with me",
+    "copyRoomPrompt": "Copy the room request",
     "tools": {
       "claude": {
         "name": "Claude",

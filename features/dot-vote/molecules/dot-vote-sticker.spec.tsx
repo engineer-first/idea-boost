@@ -121,6 +121,30 @@ describe("DotVoteSticker", () => {
     },
   );
 
+  it("投票結果のうち AI の票は、白抜きの AI の印で人の票と分け、読み上げにも数を添える", () => {
+    render(
+      <DotVoteSticker
+        phase={1}
+        kind="objective"
+        count={3}
+        aiCount={2}
+        state="result"
+      />,
+    );
+
+    const result = screen.getByRole("img", {
+      name: "「いいね」シール 3票（うち AI 2票）",
+    });
+    const stickers = within(result).getAllByTestId(
+      "dot-vote-sticker-image-objective",
+    );
+    expect(stickers.map((sticker) => sticker.dataset.ai === "true")).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
   it("投票結果が0票ならシールも票数も表示しない", () => {
     render(
       <DotVoteSticker phase={3} kind="subjective" count={0} state="result" />,

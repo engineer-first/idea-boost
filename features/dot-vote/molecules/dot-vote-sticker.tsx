@@ -27,6 +27,8 @@ type DotVoteStickerProps = {
   // シールの名前はフェーズで変わる（課題・問いは「いいね」、アイデアは「需要ありそう」）。
   phase: DotVotePhase;
   count: number;
+  /** 結果の票のうち、参加者がつないだ AI の席の票の数（ADR 0055）。白抜きの AI の印で描く。 */
+  aiCount?: number;
   state: DotVoteStickerState;
   onRemove?: () => void;
   onDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
@@ -74,11 +76,22 @@ function stickerLabel(
   phase: DotVotePhase,
   count: number,
   locale: "ja" | "en",
+  aiCount = 0,
 ): string {
+  const base =
+    locale === "en"
+      ? `${dotVoteStickerName(kind, phase, locale)} · ${count} ${count === 1 ? "vote" : "votes"}`
+      : `${dotVoteStickerName(kind, phase, locale)} ${count}票`;
+  if (aiCount <= 0) return base;
   return locale === "en"
-    ? `${dotVoteStickerName(kind, phase, locale)} · ${count} ${count === 1 ? "vote" : "votes"}`
-    : `${dotVoteStickerName(kind, phase, locale)} ${count}票`;
+    ? `${base} (AI ${aiCount})`
+    : `${base}（うち AI ${aiCount}票）`;
 }
+
+// AI の席の票は、種類によらず白抜きの丸に AI の席の水色の線で描く（DESIGN.md の ai-seat）。
+// 種類は並ぶ位置（イチオシ！が左）とアイコンで分かる。
+const DOT_VOTE_AI_TONE =
+  "rounded-full border-ai-seat bg-background text-ai-seat";
 
 // 取り消しは常に1票ずつ。2票以上貼ったときだけ、何票のうちの1票かを添える。
 function removeLabel(
@@ -104,18 +117,21 @@ function displayCount(count: number): string {
 export function DotVoteStickerImage({
   kind,
   size = "default",
+  ai = false,
 }: {
   kind: DotVoteKind;
   size?: DotVoteStickerImageSize;
+  ai?: boolean;
 }) {
   const Icon = DOT_VOTE_ICON[kind];
   return (
     <span
       aria-hidden="true"
       data-testid={`dot-vote-sticker-image-${kind}`}
+      data-ai={ai || undefined}
       className={`flex shrink-0 items-center justify-center border-2 ${
         DOT_VOTE_IMAGE_SIZE[size]
-      } ${DOT_VOTE_TONE[kind]}`}
+      } ${ai ? DOT_VOTE_AI_TONE : DOT_VOTE_TONE[kind]}`}
     >
       <Icon
         data-testid={`dot-vote-sticker-icon-${kind}`}
@@ -154,12 +170,19 @@ export function DotVoteSticker({
   kind,
   phase,
   count,
+  aiCount = 0,
   state,
   onRemove,
   onDragStart,
 }: DotVoteStickerProps) {
   const locale = useLocale() === "en" ? "en" : "ja";
-  const label = stickerLabel(kind, phase, count, locale);
+  const label = stickerLabel(
+    kind,
+    phase,
+    count,
+    locale,
+    state === "result" ? Math.min(aiCount, count) : 0,
+  );
   const isPreview = state === "preview";
   const pointerOriginRef = useRef<{
     pointerId: number;
@@ -204,7 +227,12 @@ export function DotVoteSticker({
                   zIndex: voteNumber,
                 }}
               >
-                <DotVoteStickerImage kind={kind} size="result" />
+                {/* 人の票を先に、AI の席の票を後ろ（右）に並べる。 */}
+                <DotVoteStickerImage
+                  kind={kind}
+                  size="result"
+                  ai={voteNumber > count - Math.min(aiCount, count)}
+                />
               </span>
             ),
           )}

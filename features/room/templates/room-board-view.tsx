@@ -346,6 +346,8 @@ export type RoomBoardViewProps = {
   } | null;
   draggingNoteId: string | null;
   members: Member[];
+  // 自分の AI として入った席の数（名前も持ち主も持たない）。
+  aiSeatCount?: number;
   loginReturnHref?: string;
   currentUserId: string;
   // 全票を使い切ったメンバーの userId。投票先は含まない。
@@ -548,6 +550,7 @@ export function RoomBoardView({
   failureNotice,
   draggingNoteId,
   members,
+  aiSeatCount = 0,
   loginReturnHref,
   currentUserId,
   completedVoterIds = [],
@@ -3246,6 +3249,7 @@ export function RoomBoardView({
                 isPhaseTransitioning={phaseTransition !== null}
                 connectionStatus={connectionStatus}
                 members={members}
+                aiSeatCount={aiSeatCount}
                 currentUserId={currentUserId}
                 completedVoterIds={completedVoterIds}
                 progress={progress}

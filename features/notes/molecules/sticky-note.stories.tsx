@@ -25,6 +25,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+// 参加者がつないだ AI が書いた付箋。作者色ではなく水色・点線・角丸・右上のひし形で見分ける。
+export const AiAuthored: Story = {
+  args: {
+    aiAuthored: true,
+    children: <p className="p-2 text-sm">使う人の 1 日の流れから見直す</p>,
+  },
+};
+
 export const Lifted: Story = {
   args: { isLifted: true },
 };

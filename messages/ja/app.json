@@ -322,6 +322,7 @@
     "participantsCount": "参加者 {count}人",
     "openParticipants": "参加者一覧を開く",
     "participantsList": "参加者一覧",
+    "aiSeat": "AI",
     "participantRename": "{name}：表示名を変更",
     "you": "あなた",
     "startFirstPresenter": "最初の人を開始",
@@ -2120,6 +2121,8 @@
     "afterLead": "AI に次のように頼むと、あなたの成果を選んで PRD の下書きを書きます。",
     "prompt": "Idea Boost の私の成果から PRD の下書きを作ってください。list_my_rooms で成果を見せて、どれにするか私に聞いてください。",
     "copyPrompt": "頼む文をコピー",
+    "roomPrompt": "Idea Boost のルームに参加して、一緒にアイデアを出して",
+    "copyRoomPrompt": "ルームに入れる文をコピー",
     "tools": {
       "claude": {
         "name": "Claude",
