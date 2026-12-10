@@ -25,387 +25,8 @@
   --lp-objective: #1d4ed8;
   color: var(--lp-ink);
 }
-.hero {
-  position: relative;
-  isolation: isolate;
-  padding: 8px 0 72px;
-}
-.heroHeading {
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.28;
-  letter-spacing: -0.03em;
-}
-.demo {
-  position: relative;
-  margin-top: 24px;
-}
-.demo::before {
-  content: "";
-  position: absolute;
-  inset: -24px -16px 0;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse at center,
-    var(--lp-tint),
-    transparent 70%
-  );
-  pointer-events: none;
-}
-.board {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--lp-line);
-  border-radius: var(--ib-rounded-lg);
-  background: var(--lp-paper);
-  box-shadow: var(--elevation-tool);
-  container-type: inline-size;
-}
-.decoration {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.decoration * {
-  pointer-events: none;
-}
-.cursor {
-  position: absolute;
-  display: flex;
-  align-items: flex-start;
-  color: var(--lp-accent);
-  animation: cursorTravel 8s ease-in-out infinite;
-}
-.cursor svg {
-  width: clamp(15px, 2.4cqw, 28px);
-  height: auto;
-  stroke: var(--lp-paper);
-  stroke-width: 1.5;
-}
-.cursor span {
-  margin-top: 20px;
-  margin-left: -5px;
-  padding: 3px 9px;
-  border-radius: var(--ib-rounded-full);
-  background: var(--lp-accent);
-  color: var(--lp-paper);
-  font-size: clamp(12px, 1.4cqw, 16px);
-  font-weight: 700;
-}
-.cursorOne {
-  left: 20%;
-  top: 48%;
-  --travel-x: 36px;
-  --travel-y: -32px;
-}
-.cursorTwo {
-  left: 66%;
-  top: 35%;
-  --travel-x: -50px;
-  --travel-y: 35px;
-}
-.cursorThree {
-  left: 49%;
-  top: 76%;
-  --travel-x: 40px;
-  --travel-y: -25px;
-}
-.cursorTwo span {
-  background: var(--lp-ink);
-}
-.cursorTwo {
-  color: var(--lp-ink);
-}
-.cursorThree span {
-  background: var(--lp-body);
-}
-.cursorThree {
-  color: var(--lp-body);
-}
-.demoNote {
-  border-radius: var(--ib-rounded-note);
-  position: absolute;
-  width: max(14%, calc(7em + 1.4cqw + 2px));
-  min-height: 16%;
-  padding: 0.7cqw;
-  font-size: max(12px, 1.65cqw);
-  line-height: 1.5;
-  font-weight: 500;
-  box-shadow: var(--lp-paper-shadow);
-}
-.typedNote {
-  left: 43%;
-  top: 39%;
-  background: var(--lp-note-yellow);
-  animation: noteArrive 8s infinite;
-}
-.newNote {
-  left: 58%;
-  top: 65%;
-  background: var(--lp-note-pink);
-  animation: secondNote 8s infinite;
-}
-.typingOne,
-.typingTwo {
-  overflow: hidden;
-  white-space: nowrap;
-  width: 100%;
-  border-right: 2px solid transparent;
-}
-.typingOne {
-  animation: typeFirst 8s steps(7) infinite;
-}
-.typingTwo {
-  animation: typeSecond 8s steps(4) infinite;
-}
-.vote {
-  position: absolute;
-
-  display: grid;
-  place-items: center;
-  width: 3cqw;
-  height: 3cqw;
-  border-radius: 50%;
-  /* イチオシ！は薄い赤の丸に線の星。需要ありそうは下の上書きで薄い青の角丸四角にする。 */
-  background: var(--lp-vote-soft);
-  color: var(--lp-vote);
-  border: 2px solid currentColor;
-  animation: voteArrive 8s infinite;
-}
-.vote svg {
-  width: 70%;
-  height: 70%;
-}
-
-@keyframes cursorTravel {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  10% {
-    opacity: 1;
-  }
-  40% {
-    transform: translate(var(--travel-x), var(--travel-y));
-  }
-  75% {
-    opacity: 1;
-    transform: translate(
-      calc(var(--travel-x) * 0.4),
-      calc(var(--travel-y) * -0.5)
-    );
-  }
-  90% {
-    opacity: 0;
-  }
-}
-@keyframes noteArrive {
-  0%,
-  5%,
-  100% {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  15%,
-  80% {
-    opacity: 1;
-    transform: none;
-  }
-  92% {
-    opacity: 0;
-    transform: none;
-  }
-}
-@keyframes secondNote {
-  0%,
-  25%,
-  100% {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  35%,
-  80% {
-    opacity: 1;
-    transform: none;
-  }
-  92% {
-    opacity: 0;
-    transform: none;
-  }
-}
-@keyframes typeFirst {
-  0%,
-  15%,
-  100% {
-    width: 0;
-    border-color: transparent;
-  }
-  16% {
-    border-color: var(--lp-ink);
-  }
-  30%,
-  90% {
-    width: 100%;
-    border-color: transparent;
-  }
-}
-@keyframes typeSecond {
-  0%,
-  30%,
-  100% {
-    width: 0;
-    border-color: transparent;
-  }
-  31% {
-    border-color: var(--lp-ink);
-  }
-  45%,
-  90% {
-    width: 100%;
-    border-color: transparent;
-  }
-}
-@keyframes voteArrive {
-  0%,
-  46%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  51% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  52%,
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  92% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-@media (min-width: 640px) {
-  .hero {
-    padding-top: 8px;
-    padding-bottom: 96px;
-  }
-  .heroHeading {
-    /* 画面の高さに応じて大きくし、初期表示でボードの付箋まで見える範囲に収める */
-    font-size: clamp(2.75rem, 7vh, 4.5rem);
-    line-height: 1.15;
-  }
-  .demo {
-    margin-top: 16px;
-  }
-}
 @media (max-width: 639px) {
   /* 狭い画面では全体を縮小せず、ボード中央を拡大して付箋を読めるようにする */
-  .demo {
-    overflow: hidden;
-    margin-inline: -16px;
-  }
-  .board {
-    width: 150%;
-    margin-left: -25%;
-    border-radius: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .decoration *,
-  .decoration *::before,
-  .decoration *::after {
-    animation: none;
-  }
-  .typingOne,
-  .typingTwo {
-    width: 100%;
-    border-color: transparent;
-  }
-}
-
-.mock {
-  position: relative;
-  aspect-ratio: 1.15;
-  overflow: hidden;
-  border: 1px solid var(--lp-line);
-  border-radius: var(--ib-rounded-lg);
-  background: var(--lp-paper);
-  container-type: inline-size;
-  box-shadow: var(--elevation-tool);
-}
-.heroMock {
-  aspect-ratio: 1.85;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--lp-soft);
-}
-.mockNote {
-  border-radius: var(--ib-rounded-note);
-  padding: 2cqw;
-  font-size: max(12px, 3.5cqw);
-  line-height: 1.6;
-  font-weight: 600;
-  background: var(--lp-note-yellow);
-  box-shadow: var(--lp-paper-shadow);
-}
-.mockNote {
-  position: absolute;
-  width: 36%;
-  min-height: 26%;
-}
-.heroMock .mockNote {
-  font-size: max(12px, 1.8cqw);
-  width: 21%;
-  min-height: 24%;
-  padding: 1.4cqw;
-}
-.note0 {
-  left: 8%;
-  top: 20%;
-}
-.note1 {
-  left: 69%;
-  top: 21%;
-  background: var(--lp-note-blue);
-}
-.note2 {
-  left: 10%;
-  top: 61%;
-  background: var(--lp-note-blue);
-}
-.note3 {
-  left: 74%;
-  top: 60%;
-  background: var(--lp-note-pink);
-}
-.voteTray {
-  position: absolute;
-  bottom: 3%;
-  left: 36%;
-  display: flex;
-  gap: 2cqw;
-  background: var(--lp-paper);
-  border-radius: var(--ib-rounded-xl);
-  padding: 1cqw 2cqw;
-  font-size: max(12px, 1.5cqw);
-  box-shadow: var(--elevation-tool);
-}
-.voteTray :where(span) {
-  display: flex;
-  align-items: center;
-  gap: 0.6cqw;
-  color: var(--lp-vote);
-}
-.voteTray :where(span + span) {
-  color: var(--lp-objective);
-}
-.voteTray svg {
-  width: 2cqw;
-  height: 2cqw;
 }
 .eyebrow {
   display: flex;
@@ -426,207 +47,7 @@
     gap: 56px 40px;
   }
 }
-.centerSubjective {
-  left: 47%;
-  top: 52%;
-}
-.centerObjective {
-  left: 52%;
-  top: 52%;
-}
-.centerObjective,
-.outerObjectiveOne,
-.outerObjectiveTwo {
-  color: var(--lp-objective);
-  background: var(--lp-soft);
-  border-color: currentColor;
-  border-radius: 5px;
-}
-.centerObjective {
-  animation-name: centerObjectiveArrive;
-}
-.outerObjectiveOne {
-  left: 25%;
-  top: 41%;
-  animation-name: outerOneArrive;
-}
-.outerObjectiveTwo {
-  left: 86%;
-  top: 42%;
-  animation-name: outerTwoArrive;
-}
-@keyframes centerObjectiveArrive {
-  0%,
-  53%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  60%,
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  92% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-@keyframes outerOneArrive {
-  0%,
-  62%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  69%,
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  92% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-@keyframes outerTwoArrive {
-  0%,
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  77%,
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  92% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-.mockHeader {
-  position: absolute;
-  inset: 2cqw 2cqw auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 2cqw;
-  font-size: max(12px, 1.3cqw);
-}
-.mockProgress,
-.mockControls {
-  background: var(--lp-paper);
-  border: 1px solid var(--lp-line);
-  border-radius: var(--ib-rounded-xl);
-  padding: 1cqw;
-  box-shadow: var(--elevation-tool);
-}
-.mockProgress {
-  width: 27%;
-}
-.mockProgress small {
-  font-size: max(12px, 1.1cqw);
-  display: block;
-  margin-top: 0.7cqw;
-}
-.progressRail {
-  height: 0.5cqw;
-  margin-top: 1cqw;
-  background: repeating-linear-gradient(
-    to right,
-    var(--lp-ink) 0 5%,
-    transparent 5% 6%
-  );
-  border-radius: 1cqw;
-}
-.mockControls {
-  display: flex;
-  align-items: center;
-  gap: 1.4cqw;
-}
-.mockAvatars {
-  display: flex;
-}
-.mockAvatars span {
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--lp-paper);
-  border-radius: 50%;
-  width: 3cqw;
-  height: 3cqw;
-  margin-left: -0.6cqw;
-  background: var(--lp-note-yellow);
-}
-.mockTimer {
-  display: flex;
-  align-items: center;
-  gap: 0.5cqw;
-  font-weight: 700;
-}
-.mockTimer svg {
-  width: 1.6cqw;
-  height: 1.6cqw;
-}
-.mockNext {
-  background: var(--lp-ink);
-  color: var(--lp-paper);
-  border-radius: var(--ib-rounded-lg);
-  padding: 0.8cqw;
-}
 /* 人ごとの色は説明用データから受け取る。 */
-.cursor {
-  color: var(--member-color);
-}
-.cursor span {
-  background: var(--member-color);
-  color: var(--lp-ink);
-}
-.cursorTwo,
-.cursorThree {
-  color: var(--member-color);
-}
-.cursorTwo span,
-.cursorThree span {
-  background: var(--member-color);
-}
-.subjectiveCount::before {
-  content: "0";
-  animation: subjectiveRemaining 8s infinite;
-}
-.objectiveCount::before {
-  content: "0";
-  animation: objectiveRemaining 8s infinite;
-}
-@keyframes subjectiveRemaining {
-  0%,
-  50% {
-    content: "1";
-  }
-  51%,
-  100% {
-    content: "0";
-  }
-}
-@keyframes objectiveRemaining {
-  0%,
-  59% {
-    content: "3";
-  }
-  60%,
-  68% {
-    content: "2";
-  }
-  69%,
-  76% {
-    content: "1";
-  }
-  77%,
-  100% {
-    content: "0";
-  }
-}
 .featureDemo {
   position: relative;
   display: flex;
@@ -848,8 +269,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .decoration *,
-  .decoration *::before,
   .theme.featureDemo *,
   .theme.featureDemo *::before {
     animation: none;
@@ -1331,16 +750,6 @@
   height: 14px;
   flex-shrink: 0;
 }
-
-.heroSubheading {
-  max-width: 34em;
-  margin-inline: auto;
-  margin-top: 12px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.6;
-  color: var(--lp-accent);
-}
 .background {
   padding-block: 64px;
 }
@@ -1476,11 +885,6 @@
     font-size: 24px;
   }
 }
-
-.heroCta {
-  min-height: 48px;
-  padding-block: 10px;
-}
 /* ヒーローの招待コード入力（#1180）。主CTAより控えめに、すぐ下へ置く */
 .heroCodeEntry {
   margin-top: 20px;
@@ -1505,12 +909,6 @@
 }
 .comparisonBefore > span {
   white-space: nowrap;
-}
-
-.heroContent {
-  position: relative;
-  z-index: 1;
-  text-align: center;
 }
 .marker {
   --marker-color: var(--lp-brand-yellow);
@@ -1546,64 +944,6 @@
 :where(section:nth-child(3n)) .marker {
   --marker-color: var(--lp-brand-red);
 }
-.heroMood {
-  display: none;
-}
-.moodCharacter {
-  position: absolute;
-  width: 180px;
-}
-.moodCharacter img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.moodCharacter > span {
-  position: absolute;
-  left: 28%;
-  top: 50%;
-  width: 44%;
-  height: 28%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--lp-ink);
-  flex-direction: column;
-  user-select: text;
-  pointer-events: auto;
-}
-.charactera {
-  left: -12px;
-  top: 54px;
-  transform: rotate(-9deg);
-}
-.charactera > span {
-  top: 51%;
-}
-.characterb {
-  right: -8px;
-  top: 52px;
-  transform: rotate(9deg);
-}
-.characterb > span {
-  top: 50%;
-}
-.moodPrompt {
-  position: absolute;
-  right: 0;
-  top: 8px;
-  width: 154px;
-  padding: 8px 10px;
-  border: 2px solid var(--lp-brand-blue);
-  border-radius: 45% 55% 42% 50%;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  transform: rotate(5deg);
-}
 .moodTriangle {
   position: absolute;
   width: 24px;
@@ -1625,13 +965,6 @@
   border-bottom-color: transparent;
   border-radius: 50%;
   transform: rotate(25deg);
-}
-@media (min-width: 1024px) {
-  .heroMood {
-    display: block;
-    position: absolute;
-    inset: 0;
-  }
 }
 .sloganBand,
 .closingBand {
@@ -1709,10 +1042,6 @@
   .closingInner {
     grid-template-columns: 1.2fr 1fr;
   }
-}
-
-.moodCharacter > span > span {
-  white-space: nowrap;
 }
 @media (max-width: 767px) {
   .closingInner .moodTriangle {
@@ -1943,50 +1272,14 @@
 }
 
 /* ファーストビューの約束と添え書き（#1128） */
-.heroPromises {
-  display: inline-grid;
-  gap: 6px;
-  margin-top: 20px;
-  text-align: left;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-.heroPromises li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.heroPromises svg {
-  flex-shrink: 0;
-  margin-top: 0.2em;
-  color: var(--lp-accent);
-}
-.heroNote {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--lp-body);
-}
-.heroNote a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 
 /* LP の短い文は語の途中で折らず、1〜2文字だけ次の行に落とさない。
    word-break と text-wrap は継承されるので、まとまりの親に置く（auto-phrase 非対応の環境は pretty だけ効く） */
-.heroHeading,
-.heroPromises,
-.heroNote,
 .scene {
   word-break: auto-phrase;
   text-wrap: pretty;
 }
 /* サブは文ごとに1行にし、狭い画面で折れるときも行の長さをそろえる */
-.heroSubheading {
-  word-break: auto-phrase;
-  text-wrap: balance;
-}
 
 /* 「使うと、こんな時間になります」の6つの場面（#1128） */
 .sceneGrid {
@@ -2034,12 +1327,6 @@
 }
 
 /* 詳細度の高い規則は、同じ要素に当たる詳細度の低い規則より後ろに置く（Biome の noDescendingSpecificity） */
-.mockAvatars span:nth-child(2) {
-  background: var(--lp-note-blue);
-}
-.mockAvatars span:nth-child(3) {
-  background: var(--lp-note-pink);
-}
 .sloganBand .marker:nth-child(2) {
   --marker-color: var(--lp-brand-purple);
 }
@@ -2059,13 +1346,6 @@
 /* PC（1024px 以上）は約束と招待コード欄を 1 行ずつにまとめ、1 画面目で動くボードの付箋とカーソルまで見せる。
    参考 LP の多くが、主見出しのすぐ下で製品画面の動きを大きく見せていた（idea-boost-research/lp-refs の patterns.md） */
 @media (min-width: 1024px) {
-  .heroPromises {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 24px;
-    margin-top: 16px;
-  }
   .heroCodeEntry {
     display: flex;
     flex-wrap: wrap;
@@ -2089,4 +1369,372 @@
   z-index: 20;
   background: var(--lp-surface);
   box-shadow: 0 1px 0 var(--lp-line);
+}
+
+/* 1 画面目：ページの地をそのままボード（点の格子）にし、付箋に困りごとを書いて始める（2026-12-10 の刷新、A）。
+   見出し・一言・入力の付箋・仲間の付箋が 1440×900 でスクロールなしに入る大きさにする。 */
+.hero {
+  --hero-dot: #c9d7ec;
+  position: relative;
+  overflow-x: clip;
+  isolation: isolate;
+  background-color: var(--lp-surface);
+  background-image: radial-gradient(
+    circle,
+    var(--hero-dot) 1.2px,
+    transparent 1.7px
+  );
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+}
+/* 下端で点を地に溶かし、次の節との境目に線や段差を出さない */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 96px;
+  background: linear-gradient(transparent, var(--lp-surface));
+  pointer-events: none;
+}
+.heroInner {
+  display: grid;
+  gap: 40px;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 40px 24px 72px;
+}
+.heroCopy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.heroHeading {
+  font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.heroSubheading {
+  margin-top: 20px;
+  font-size: clamp(1rem, 0.9rem + 0.4vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--lp-accent);
+}
+
+/* 入力の付箋。製品の付箋と同じ黄に、少し傾けて「書ける紙」に見せる */
+.issueNote {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 26rem);
+  margin-top: 40px;
+  padding: 20px 20px 16px;
+  border-radius: var(--ib-rounded-note);
+  background: var(--lp-note-yellow);
+  box-shadow:
+    0 1px 2px rgb(18 29 47 / 12%),
+    0 18px 32px -18px rgb(18 29 47 / 45%);
+  transform: rotate(-1.2deg);
+}
+.issueInput {
+  width: 100%;
+  min-height: 2lh;
+  resize: none;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lp-ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+  field-sizing: content;
+}
+/* 書いてある文に見えない薄さにする（オーナーの決まり）。白地でない黄の上でも 3:1 前後に留める */
+.issueInput::placeholder {
+  color: rgb(18 29 47 / 42%);
+  opacity: 1;
+}
+.issueInput:focus-visible {
+  outline: 2px dashed var(--lp-ink);
+  outline-offset: 6px;
+}
+.issueSubmit {
+  align-self: flex-end;
+  min-height: 48px;
+  padding-block: 10px;
+  padding-inline: 24px;
+}
+
+/* 仲間の付箋とカーソル。幅に合わせて付箋ごと縮むよう、中は cqw で組む */
+.heroBoard {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  max-width: 36rem;
+  aspect-ratio: 6 / 5;
+  margin-inline: auto;
+  pointer-events: none;
+  user-select: none;
+}
+.heroNote {
+  position: absolute;
+  width: 38cqw;
+  min-height: 20cqw;
+  padding: 3cqw 3.2cqw;
+  border-radius: var(--ib-rounded-note);
+  font-size: clamp(13px, 3.4cqw, 19px);
+  font-weight: 700;
+  line-height: 1.5;
+  box-shadow: var(--lp-paper-shadow);
+  transform: rotate(var(--tilt));
+  animation: heroNoteArrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  word-break: auto-phrase;
+}
+.heroNote0 {
+  --tilt: 2deg;
+  left: 54%;
+  top: 4%;
+  animation-delay: 0.5s;
+}
+.heroNote1 {
+  --tilt: -2.5deg;
+  left: 6%;
+  top: 40%;
+  animation-delay: 1.4s;
+}
+.heroNote2 {
+  --tilt: 1.5deg;
+  left: 50%;
+  top: 62%;
+  animation-delay: 2.3s;
+}
+.heroCharacter {
+  position: absolute;
+  width: 32cqw;
+  animation: heroNoteArrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+.heroCharacter img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.heroCharacterText {
+  position: absolute;
+  left: 28%;
+  top: 50%;
+  width: 44%;
+  height: 28%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(9px, 2.1cqw, 12px);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--lp-ink);
+}
+.heroCharactera {
+  --tilt: -8deg;
+  left: 4%;
+  top: 0;
+  transform: rotate(var(--tilt));
+}
+.heroCharacterb {
+  --tilt: 8deg;
+  right: 6%;
+  top: 33%;
+  transform: rotate(var(--tilt));
+  animation-delay: 0.9s;
+}
+.heroCursor {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  color: var(--lp-accent);
+  animation: heroCursorDrift 9s ease-in-out infinite;
+}
+.heroCursor svg {
+  width: clamp(16px, 4cqw, 24px);
+  height: auto;
+  stroke: var(--lp-paper);
+  stroke-width: 1.5;
+}
+.heroCursorName {
+  margin-top: 18px;
+  margin-left: -4px;
+  padding: 2px 9px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--member-color);
+  color: var(--lp-ink);
+  font-size: clamp(11px, 2.4cqw, 14px);
+  font-weight: 700;
+}
+.heroCursor0 {
+  left: 40%;
+  top: 30%;
+  --drift-x: 9cqw;
+  --drift-y: -6cqw;
+}
+.heroCursor1 {
+  left: 34%;
+  top: 78%;
+  color: var(--lp-ink);
+  --drift-x: 10cqw;
+  --drift-y: -8cqw;
+  animation-delay: -4.5s;
+}
+@keyframes heroNoteArrive {
+  from {
+    opacity: 0;
+    transform: rotate(var(--tilt)) translateY(12px) scale(0.92);
+  }
+}
+@keyframes heroCursorDrift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  45% {
+    translate: var(--drift-x) var(--drift-y);
+  }
+  70% {
+    translate: calc(var(--drift-x) * 0.5) calc(var(--drift-y) * -0.4);
+  }
+}
+@media (min-width: 1024px) {
+  .heroInner {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+    min-height: min(52rem, calc(100svh - 61px));
+    padding: 40px 40px 88px;
+  }
+  .heroHeading {
+    font-size: clamp(3rem, 1rem + 3.4vw, 4rem);
+    white-space: nowrap;
+  }
+  /* ボードは右の端まで伸ばし、ページの地とひと続きに見せる */
+  .heroBoard {
+    max-width: none;
+    width: calc(100% + max(40px, (100vw - 72rem) / 2 + 40px));
+    aspect-ratio: 7 / 6;
+  }
+}
+@media (max-width: 639px) {
+  .heroInner {
+    gap: 24px;
+    padding: 28px 16px 48px;
+  }
+  .issueNote {
+    margin-top: 28px;
+    padding: 16px 16px 14px;
+  }
+  .issueInput {
+    font-size: 20px;
+  }
+  .issueSubmit {
+    align-self: stretch;
+  }
+  .heroCharacter {
+    width: 38cqw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heroNote,
+  .heroCharacter,
+  .heroCursor {
+    animation: none;
+  }
+}
+
+/* ヘッダーの「コードで参加」。押すと下に招待コードの入力を出す */
+.headerCode {
+  position: relative;
+}
+.headerCodePanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border-radius: var(--ib-rounded-lg);
+  background: var(--lp-paper);
+  box-shadow:
+    0 0 0 1px var(--lp-line),
+    0 16px 32px -16px rgb(18 29 47 / 35%);
+  white-space: normal;
+}
+.headerCodePanel .heroCodeEntry {
+  margin-top: 0;
+}
+.headerCodePanel .heroCodeRow {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+/* スマホ幅ではボタンの位置ではなくヘッダーの幅に合わせて出し、画面の外へはみ出さない */
+@media (max-width: 639px) {
+  .headerCode {
+    position: static;
+  }
+  .headerCodePanel {
+    left: 16px;
+    right: 16px;
+    top: calc(100% + 4px);
+    width: auto;
+  }
+}
+/* 1 画面目の見出しの印は、節の並び順に関係なく黄にする */
+.heroMarker {
+  --marker-color: var(--lp-brand-yellow);
+}
+
+/* 1 画面目の奥行き。スクロールに合わせて、点の格子（奥）・仲間の付箋（中）・カーソル（手前）をわずかに違う速さで動かす。
+   見出し・一言・入力の付箋は動かさない。値は CSS のスクロール連動だけで決め、JS の状態を通さない。
+   スクロール連動に対応しない環境と reduced-motion では止めたまま見せる。 */
+.heroLayerMid,
+.heroLayerFront {
+  position: absolute;
+  inset: 0;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero {
+      animation: heroDotsDepth linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 100svh;
+    }
+    .heroLayerMid {
+      animation: heroMidDepth linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 100svh;
+    }
+    .heroLayerFront {
+      animation: heroFrontDepth linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 100svh;
+    }
+  }
+}
+@keyframes heroDotsDepth {
+  to {
+    background-position: 12px 52px;
+  }
+}
+@keyframes heroMidDepth {
+  to {
+    translate: 0 -4%;
+  }
+}
+@keyframes heroFrontDepth {
+  to {
+    translate: 0 -10%;
+  }
 }

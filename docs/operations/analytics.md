@@ -38,7 +38,7 @@
 
 | イベント                 | いつ                                                       | 値                                                                                                                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `room_create_submitted`  | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`                                                                                                                                                                 |
+| `room_create_submitted`  | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`。LP の 1 画面目の付箋に書いた困りごとを引き継いで作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ）                                                |
 | `voice_input_pressed`    | マイクのボタンを押した                                     | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す）                                                                                                                           |
 | `voice_input_started`    | マイクの許可が済み、聞き始めた                             | なし                                                                                                                                                                                                                  |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した         | なし                                                                                                                                                                                                                  |
@@ -167,11 +167,12 @@ ORDER BY requested DESC
 | `outcome_shared`   | 共有カードで画像を保存した・共有シートで送った・投稿文をコピーした                         | `via`：`image`・`share`・`copy`                                |
 | `invite_shared`    | 招待リンク・招待コードをコピーできた、共有シートで招待リンクを送った（取り消しは数えない） | `via`：`link`・`code`・`share`（リンクやコードの値は送らない） |
 
-解説ページ・トップからアプリへ進むボタンが押されたかを見るイベント（リンクに `data-analytics-cta` を付けたものだけ。`lib/analytics/cta-clicks.ts` がまとめて拾う）：
+解説ページ・トップからアプリへ進むボタンが押されたかを見るイベント（リンクに `data-analytics-cta` を付けたものだけ。`lib/analytics/cta-clicks.ts` がまとめて拾う）。
+トップの 1 画面目の付箋の「この困りごとで始める」はリンクではないので、押したときに同じ `cta_clicked` を自分で送る（書いて押したら `hero-issue`、空のまま押したら `hero`。困りごとの文は送らない）：
 
-| イベント      | いつ                     | 値                                                                                                                                                                                          |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
+| イベント      | いつ                     | 値                                                                                                                                                                                                        |
+| ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
@@ -186,6 +187,22 @@ WHERE event = 'cta_clicked'
   )
 GROUP BY page, guide, cta
 ORDER BY clicks DESC
+```
+
+```sql
+-- 直近 7 日：トップの付箋に書いて押した人のうち、ルームを作った人（運営チームの端末を除く）。
+-- 2026-12-10 の LP 刷新の前後で「訪問 → ルーム作成」の率を比べるときは、トップの $pageview の人数を分母にする。
+SELECT
+  uniqIf(distinct_id, event = 'cta_clicked' AND properties.cta = 'hero-issue') AS wrote,
+  uniqIf(distinct_id, event = 'room_create_submitted' AND properties.from = 'landing') AS created
+FROM events
+WHERE event IN ('cta_clicked', 'room_create_submitted')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
 ```
 
 解説ページの動画（`features/landing/logic/team-videos.ts`）が押されたかを見るイベント。動画は押すまで YouTube のプレーヤーを読み込まないので、見ようとした数はこの押した数で見る（端末によっては自動再生が止められ、もう一度押すことがある）：

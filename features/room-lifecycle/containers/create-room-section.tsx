@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { takeHomeThemeDraftOrigin } from "@/lib/room-client/home-theme-draft";
 import type { PendingRoomStart } from "@/lib/room-client/pending-room-recipe";
 import {
   participationSwitchKey,
@@ -29,9 +30,12 @@ export function CreateRoomSection({
 }: CreateRoomSectionProps) {
   const controls = useRoomCreation(currentUserId);
   // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
+  // LP の付箋に書いた困りごとを引き継いで作ったときは、そのことも数える（LP → ルーム作成の率を見る）。
   const submit = (name: string, start: PendingRoomStart = "thorough") => {
+    const from = takeHomeThemeDraftOrigin();
     void captureAnalyticsEvent("room_create_submitted", {
       start: typeof start === "string" ? start : "custom",
+      ...(from ? { from } : {}),
     });
     controls.onSubmit(name, start);
   };

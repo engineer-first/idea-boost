@@ -13,17 +13,9 @@
       "The design sprint, born at Google.",
       "No facilitator needed."
     ],
-    "promisesLabel": "What Idea Boost promises",
-    "promises": [
-      "Starting from real problems keeps you on track",
-      "The screen guides the way",
-      "Take home how to test it"
-    ],
-    "heroNote": {
-      "text": "Free · Just a browser · About 2 hours to one idea",
-      "median": "(median for teams that reached one idea)"
+    "issueStart": {
+      "submit": "Start with this problem"
     },
-    "introduction": "Start your hackathon, pitch competition, or team project here.",
     "login": "Log in",
     "home": "Home",
     "languageVersion": "English",
@@ -32,7 +24,8 @@
       "placeholder": "e.g. AB12CD",
       "submit": "Join",
       "moving": "Opening…",
-      "error": "Enter the six-character code (letters and numbers)."
+      "error": "Enter the six-character code (letters and numbers).",
+      "open": "Join with code"
     },
     "stepsHeading": ["Don't rush to ideas.", "Start with a question."],
     "flow": {
@@ -100,10 +93,6 @@
       "labels": ["Problem", "Question", "Idea"],
       "countPrefix": "From",
       "countSuffix": " notes"
-    },
-    "demo": {
-      "typing": ["Mark the end", "of work"],
-      "note": "Plan the time before bed together"
     },
     "features": {
       "demo": {
@@ -233,7 +222,7 @@
           "description": "Copy the problem, question, and idea, or save them as text or a PNG image."
         }
       ],
-      "codeHelp": "Have an invitation code? Enter it in the field at the top of this page to join."
+      "codeHelp": "Have an invitation code? Use “Join with code” at the top of the page."
     },
     "faq": {
       "heading": ["Before you start,", "here's what to know."],
@@ -300,30 +289,7 @@
     }
   },
   "landingBoardCopy": {
-    "header": "③ Ideas | Explore",
-    "next": "Next step",
-    "room": "Sleep ideas",
-    "timer": "03:00",
-    "subjective": "Favorite!",
-    "objective": "Likely needed",
-    "hero": [
-      {
-        "text": "Remind me when it's time to get ready for bed",
-        "member": 0
-      },
-      {
-        "text": "Remind me of the time while working",
-        "member": 1
-      },
-      {
-        "text": "Work back from the next morning's schedule",
-        "member": 1
-      },
-      {
-        "text": "Make evening plans visible",
-        "member": 2
-      }
-    ]
+    "header": "③ Ideas | Explore"
   },
   "landingMembers": [
     {
@@ -352,5 +318,10 @@
       "text": ["Our schedules", "don't match"]
     }
   ],
-  "landingMoodPrompt": "What's been bothering you lately?"
+  "landingMoodPrompt": "What's been bothering you lately?",
+  "landingHeroNotes": [
+    ["Not sure what", "to build for", "the hackathon"],
+    ["Can't pick", "our festival", "booth"],
+    ["Team meetings", "never reach", "a decision"]
+  ]
 }

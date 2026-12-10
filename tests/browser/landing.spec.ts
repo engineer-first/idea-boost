@@ -63,7 +63,7 @@ test("reduced-motionではヒーローとFeaturesの装飾アニメーション�
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
     await page.goto(guestUrl);
-    const decoration = page.getByTestId("landing-demo-decoration");
+    const decoration = page.getByTestId("landing-hero-board");
     await decoration.waitFor();
     expect(
       await page.getByTestId("landing-feature-decoration").count(),

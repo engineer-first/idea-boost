@@ -14,6 +14,7 @@ function lineGroups(locale: AppLocale): string[][] {
     copy.heading,
     copy.subheading,
     ...content.landingMoodCharacters.map((character) => character.text),
+    ...content.landingHeroNotes,
     copy.moodSlogan,
     copy.background.comparison.timeNote,
     copy.scenes.heading,
@@ -22,7 +23,6 @@ function lineGroups(locale: AppLocale): string[][] {
     copy.flow.question,
     ...copy.flow.ideas,
     copy.flow.chosenIdea,
-    copy.demo.typing,
     copy.faq.heading,
     copy.closing,
   ];
