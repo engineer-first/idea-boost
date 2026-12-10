@@ -65,12 +65,67 @@ describe("useBranchDrafts", () => {
     );
   });
 
-  it("続けずに確定したら、届いた付箋を選ぶ", () => {
+  it("書きかけの親が届いたら、書きかけの親を届いた付箋に直す", () => {
+    const { hook, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    expect(hook.result.current.draft?.parentRef).not.toBe("yatai");
+    act(() => settles[0]?.("yatai"));
+    expect(hook.result.current.draft?.parentRef).toBe("yatai");
+  });
+
+  it("Tab で下りた先の Enter は、親が先に届いていても、その付箋の兄弟を足す", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    // 「屋台」が届いた（板と枝はまだ描き直していない）。
+    act(() => settles[0]?.("yatai"));
+    act(() => hook.result.current.confirm("焼きそば", "sibling"));
+    act(() => hook.result.current.confirm("たこ焼き", null));
+    expect(grow).toHaveBeenNthCalledWith(
+      2,
+      "yatai",
+      "焼きそば",
+      expect.any(Function),
+    );
+    expect(grow).toHaveBeenNthCalledWith(
+      3,
+      "yatai",
+      "たこ焼き",
+      expect.any(Function),
+    );
+  });
+
+  it("届いた付箋から兄弟を足すとき、枝がまだ描き直されていなくても親を覚えている", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", null));
+    act(() => settles[0]?.("yatai"));
+    hook.rerender({
+      notes: [
+        root,
+        { id: "yatai", x: 300, y: 0, content: "屋台", fontSize: 16 },
+      ],
+    });
+    act(() => hook.result.current.open("sibling", "yatai"));
+    act(() => hook.result.current.confirm("展示", null));
+    expect(grow).toHaveBeenLastCalledWith("root", "展示", expect.any(Function));
+  });
+
+  it("続けずに確定したら、届いた付箋を板に描いてから選ぶ", () => {
     const { hook, select, settles } = setup();
     act(() => hook.result.current.open("child", "root"));
     act(() => hook.result.current.confirm("焼きそば", null));
     expect(hook.result.current.draft).toBeNull();
     act(() => settles[0]?.("yakisoba"));
+    // 届いた知らせは板に描く前に来る。描く前の付箋は選べない。
+    expect(select).not.toHaveBeenCalledWith("yakisoba");
+    hook.rerender({
+      notes: [
+        root,
+        { id: "yakisoba", x: 300, y: 0, content: "焼きそば", fontSize: 16 },
+      ],
+    });
     expect(select).toHaveBeenLastCalledWith("yakisoba");
   });
 
@@ -86,6 +141,12 @@ describe("useBranchDrafts", () => {
     act(() => hook.result.current.confirm("焼きそば", "sibling"));
     act(() => hook.result.current.cancel());
     act(() => settles[0]?.("yakisoba"));
+    hook.rerender({
+      notes: [
+        root,
+        { id: "yakisoba", x: 300, y: 0, content: "焼きそば", fontSize: 16 },
+      ],
+    });
     expect(select).toHaveBeenLastCalledWith("yakisoba");
   });
 

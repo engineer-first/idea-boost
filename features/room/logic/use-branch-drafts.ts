@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_HEIGHT,
@@ -58,9 +58,29 @@ export function useBranchDrafts({
   const originRef = useRef<string | null>(null);
   const lastRef = useRef<string | null>(null);
   const selectAfterRef = useRef<string | null>(null);
+  // 足して届いた付箋の親。枝が描き直される前でも、兄弟を足す先に使う。
+  const arrivedParentsRef = useRef(new Map<string, string>());
   const counterRef = useRef(0);
   const latest = useRef({ notes, branches, grow, select, reveal });
   latest.current = { notes, branches, grow, select, reveal };
+
+  // 届いた知らせは板に描く前に来るので、描かれてから選ぶ（描く前の付箋は選べない）。
+  const selectWhenShownRef = useRef<string | null>(null);
+  const selectNote = (noteId: string | null) => {
+    const { notes, select } = latest.current;
+    if (noteId !== null && !notes.some((note) => note.id === noteId)) {
+      selectWhenShownRef.current = noteId;
+      return;
+    }
+    selectWhenShownRef.current = null;
+    select(noteId);
+  };
+  useLayoutEffect(() => {
+    const noteId = selectWhenShownRef.current;
+    if (noteId === null || !notes.some((note) => note.id === noteId)) return;
+    selectWhenShownRef.current = null;
+    latest.current.select(noteId);
+  });
 
   const show = (next: BranchDraft | null) => {
     draftRef.current = next;
@@ -74,33 +94,49 @@ export function useBranchDrafts({
   };
 
   const selectResolved = (ref: string | null) => {
-    const { select } = latest.current;
-    if (ref === null) return select(originRef.current);
+    if (ref === null) return selectNote(originRef.current);
     const id = resolve(ref);
     if (id === undefined) {
       selectAfterRef.current = ref;
       return;
     }
-    select(id ?? originRef.current);
+    selectNote(id ?? originRef.current);
   };
 
   const settle = (token: string, childId: string | null) => {
     resolvedRef.current.set(token, childId);
+    const phantom = phantomsRef.current.get(token);
+    const parentId =
+      phantom === undefined ? undefined : resolve(phantom.parentRef);
     phantomsRef.current.delete(token);
+    if (childId !== null && typeof parentId === "string") {
+      arrivedParentsRef.current.set(childId, parentId);
+      // 板に描かれるまでは、届いた id で置き場所を取っておく。
+      if (phantom)
+        phantomsRef.current.set(childId, {
+          ...phantom,
+          id: childId,
+          parentRef: parentId,
+        });
+    }
     const waiting = waitingRef.current.get(token) ?? [];
     waitingRef.current.delete(token);
     for (const child of waiting) {
       if (childId === null) settle(child.token, null);
       else send(child.token, childId, child.content);
     }
+    // 書きかけの親が届いたら、親を付箋の id に直す（親からの線を引けるように）。
+    const current = draftRef.current;
+    if (childId !== null && current?.parentRef === token)
+      show({ ...current, parentRef: childId });
     if (childId === null && draftRef.current?.parentRef === token) {
       // 親が断られた書きかけは出しておけない。
       show(null);
-      latest.current.select(originRef.current);
+      selectNote(originRef.current);
     }
     if (selectAfterRef.current === token) {
       selectAfterRef.current = null;
-      latest.current.select(childId ?? originRef.current);
+      selectNote(childId ?? originRef.current);
     }
   };
 
@@ -113,14 +149,25 @@ export function useBranchDrafts({
 
   const open = (kind: "child" | "sibling", fromRef: string): boolean => {
     const { notes, branches, select, reveal } = latest.current;
+    // 板に描かれた付箋は、取っておいた置き場所を捨てる。
+    for (const note of notes) phantomsRef.current.delete(note.id);
     const phantoms = [...phantomsRef.current.values()];
+    // 仮の印の親は、届いていれば付箋の id に直す。
+    const parentOf = (ref: string) => resolve(ref) ?? ref;
+    const known = new Set(branches.map((branch) => branch.childId));
     const place = branchDraftFor(
       kind,
-      fromRef,
+      parentOf(fromRef),
       [...notes, ...phantoms],
       [
         ...branches,
-        ...phantoms.map((p) => ({ parentId: p.parentRef, childId: p.id })),
+        ...[...arrivedParentsRef.current]
+          .filter(([childId]) => !known.has(childId))
+          .map(([childId, parentId]) => ({ parentId, childId })),
+        ...phantoms.map((p) => ({
+          parentId: parentOf(p.parentRef),
+          childId: p.id,
+        })),
       ],
     );
     if (!place) return false;
@@ -130,6 +177,7 @@ export function useBranchDrafts({
       selectAfterRef.current = null;
     }
     show({ parentRef: place.parentId, x: place.x, y: place.y });
+    selectWhenShownRef.current = null;
     select(null);
     reveal?.({
       x: place.x,

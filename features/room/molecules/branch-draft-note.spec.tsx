@@ -54,12 +54,19 @@ describe("BranchDraftNote", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("Esc と、空のまま確定・外を押したときは、書きかけを捨てる", () => {
+  it("書いてから Esc を押したら、確定だけして先へは進まない（書いた文を捨てない）", () => {
     const esc = setup();
     fireEvent.change(esc.textbox, { target: { value: "書きかけ" } });
     fireEvent.keyDown(esc.textbox, { key: "Escape" });
-    expect(esc.onCancel).toHaveBeenCalledOnce();
-    expect(esc.onConfirm).not.toHaveBeenCalled();
+    expect(esc.onConfirm).toHaveBeenCalledExactlyOnceWith("書きかけ", null);
+    expect(esc.onCancel).not.toHaveBeenCalled();
+  });
+
+  it("空のまま Esc を押したら捨てる", () => {
+    const { textbox, onConfirm, onCancel } = setup();
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("空のまま Enter・外を押したら捨てる", () => {

@@ -24,6 +24,8 @@ import { createPortal } from "react-dom";
 import {
   DRAG_THRESHOLD_PX,
   getNoteHeight,
+  NOTE_DEFAULT_FONT_SIZE,
+  NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
@@ -170,6 +172,8 @@ const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 const NO_BRANCH_NOTES: readonly Note[] = [];
+// 枝の線で、書きかけの付箋を指す印（付箋の id とは重ならない）。
+const BRANCH_DRAFT_ID = "branch-draft";
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -2392,7 +2396,36 @@ export function RoomBoardCanvas({
                 </div>
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <BoardBranchLines notes={branchNotes} branches={branches} />
+                <BoardBranchLines
+                  notes={
+                    branchDraft
+                      ? [
+                          ...branchNotes,
+                          {
+                            id: BRANCH_DRAFT_ID,
+                            x: branchDraft.x,
+                            y: branchDraft.y,
+                            ...(noteStyle === "bubble"
+                              ? bubbleNoteSize("", NOTE_DEFAULT_FONT_SIZE, {
+                                  bottomSpace: 8,
+                                })
+                              : { width: NOTE_WIDTH, height: NOTE_HEIGHT }),
+                          },
+                        ]
+                      : branchNotes
+                  }
+                  branches={
+                    branchDraft
+                      ? [
+                          ...branches,
+                          {
+                            parentId: branchDraft.parentRef,
+                            childId: BRANCH_DRAFT_ID,
+                          },
+                        ]
+                      : branches
+                  }
+                />
               ) : null}
               {!isIdeaValueFeasibilityMapVisible
                 ? orderedNotes.map(renderPositionedNote)

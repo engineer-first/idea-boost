@@ -15,9 +15,9 @@ export type BranchDraftNext = "child" | "sibling";
 export type BranchDraftNoteProps = {
   color: NoteColor;
   shape: NoteStyle;
-  /** 書いて確定した。next は続けて足す先（Tab は子、Enter は兄弟、外を押したときは null）。 */
+  /** 書いて確定した。next は続けて足す先（Tab は子、Enter は兄弟、Esc・外を押したときは null）。 */
   onConfirm: (content: string, next: BranchDraftNext | null) => void;
-  /** Esc か、空のまま確定した。書きかけを捨てる。 */
+  /** 空のまま確定した（Esc・外を押したときも）。書きかけを捨てる。 */
   onCancel: () => void;
 };
 
@@ -25,7 +25,7 @@ const LINE_HEIGHT = Math.ceil(NOTE_DEFAULT_FONT_SIZE * 1.5);
 
 /**
  * 枝の先に足す、まだ板に出していない付箋。出たときから付箋の中で書け、Enter で確定して兄弟へ、
- * Tab で確定して子へ進む。Esc と空の確定は捨てる（板には何も残さない）。
+ * Tab で確定して子へ進む。Esc は確定だけして止まる。空のままなら捨てる（板には何も残さない）。
  */
 export function BranchDraftNote({
   color,
@@ -74,8 +74,7 @@ export function BranchDraftNote({
           event.stopPropagation();
           if (event.key === "Escape") {
             event.preventDefault();
-            settledRef.current = true;
-            onCancel();
+            settle(null);
             return;
           }
           if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
