@@ -14,6 +14,7 @@ const meta = {
     open: true,
     onOpenChange: fn(),
     onRetry: fn(),
+    onDisconnect: fn(),
     onToolAction: fn(),
     onCopied: fn(),
     state: { status: "ready", data: emptyAiConnectionsFixture() },
@@ -26,16 +27,19 @@ type Story = StoryObj<typeof meta>;
 export const NotConnected: Story = {};
 /** つないだ AI があれば、名前と最後に使った日と「外す」を出す。 */
 export const Connected: Story = {
+  args: { state: { status: "ready", data: connectedAiConnectionsFixture() } },
+};
+/** 外している途中。文言は残し、スピナーを添えて押せなくする。 */
+export const Disconnecting: Story = {
   args: {
     state: { status: "ready", data: connectedAiConnectionsFixture() },
-    onDisconnect: fn(),
+    disconnecting: true,
   },
 };
 /** 外せなかった。つながっている表示のまま、外せなかったことを出す。 */
 export const DisconnectFailed: Story = {
   args: {
     state: { status: "ready", data: connectedAiConnectionsFixture() },
-    onDisconnect: fn(),
     disconnectFailed: true,
   },
 };

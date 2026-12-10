@@ -125,6 +125,51 @@ describe("自分の AI をつなぐ", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
     expect(await within(dialog).findByText("外せませんでした")).toBeVisible();
     expect(within(dialog).getByText("つながっています")).toBeVisible();
+    // 閉じて開き直したら、前の失敗の一言は残さない。
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    const reopened = await openDialog();
+    await within(reopened).findByText("つながっています");
+    expect(within(reopened).queryByText("外せませんでした")).toBe(null);
+  });
+
+  it("外している間は押せず、外せたら読み直しに失敗しても、つないでいない表示にする", async () => {
+    let calls = 0;
+    const fetchConnections = vi.fn(async () => {
+      calls += 1;
+      if (calls > 1) throw new Error("offline");
+      return {
+        ...empty,
+        connections: [{ name: "Claude", connectedAt: 0, lastUsedAt: null }],
+      };
+    });
+    let finish: () => void = () => {};
+    const disconnect = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(
+      <AiConnectProvider
+        fetchConnections={fetchConnections}
+        disconnectConnections={disconnect}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    const button = within(dialog).getByRole("button", { name: "外す" });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(
+      await within(dialog).findByText(
+        "まだつないでいません。使っている AI を選んでください。",
+      ),
+    ).toBeVisible();
   });
 
   it("道具ごとに、追加リンク・コピーして開く・コピーする 1 行のどれか 1 つを出す", async () => {

@@ -209,30 +209,28 @@ export function AiConnectDialog({
                       : t("connected")}
                   </p>
                   {onDisconnect ? (
-                    <span className="inline-flex items-center gap-3">
-                      {disconnectFailed ? (
-                        <span className="text-sm text-danger-text">
-                          {t("disconnectError")}
-                        </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ml-auto min-h-11"
+                      disabled={disconnecting}
+                      onClick={onDisconnect}
+                    >
+                      {disconnecting ? (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="size-4 animate-spin motion-reduce:animate-none"
+                        />
                       ) : null}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11"
-                        disabled={disconnecting}
-                        onClick={onDisconnect}
-                      >
-                        {disconnecting ? (
-                          <LoaderCircle
-                            aria-hidden="true"
-                            className="size-4 animate-spin motion-reduce:animate-none"
-                          />
-                        ) : null}
-                        {t("disconnect")}
-                      </Button>
-                    </span>
+                      {t("disconnect")}
+                    </Button>
                   ) : null}
                 </div>
+                {onDisconnect && disconnectFailed ? (
+                  <p className="pl-7 text-sm text-danger-text">
+                    {t("disconnectError")}
+                  </p>
+                ) : null}
                 <ul className="mt-1 space-y-0.5 pl-7 text-sm text-muted-foreground">
                   {data.connections.map((connection) => (
                     <li

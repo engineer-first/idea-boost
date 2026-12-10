@@ -156,6 +156,7 @@ export function AiConnectProvider({
     (from: AiConnectEntry) => {
       knownCount.current = null;
       setJustConnected(null);
+      setDisconnectFailed(false);
       setIsOpen(true);
       void captureAnalyticsEvent("ai_connect_opened", { from });
       // 前に読めていれば、その一覧を出したまま静かに読み直す（開くたびに読み込み中へ切り替えない）。
@@ -201,6 +202,13 @@ export function AiConnectProvider({
       await disconnectConnections(principal);
       void captureAnalyticsEvent("ai_connect_disconnected", {});
       setJustConnected(null);
+      // 外せたので、読み直しに失敗しても「つないでいない」を出す。
+      setState((current) =>
+        current.status === "ready"
+          ? { status: "ready", data: { ...current.data, connections: [] } }
+          : current,
+      );
+      knownCount.current = 0;
       await load(true);
     } catch {
       setDisconnectFailed(true);
