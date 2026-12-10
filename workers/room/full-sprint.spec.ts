@@ -742,6 +742,7 @@ async function runSharingRound(params: {
 }
 
 describe("2人・全14工程のRoomDO完走統合テスト", () => {
+  // 14工程を1本で通すので、分割した workers の先頭で workerd が温まる前に走ると既定の5秒を超えることがある（手元は約0.7秒）。
   it("ロビー開始から全14工程・成果公開・完了ルーム参照まで2人のWS操作だけで完走し主要不変条件を満たす", async () => {
     const { roomId, inviteCode } = await createRoomAs(host);
     await joinRoomAs(member, inviteCode);
@@ -1398,5 +1399,5 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
       { headers: { Cookie: await sessionCookieFor(outsider) } },
     );
     expect(outsiderRes.status).toBe(404);
-  });
+  }, 30_000);
 });
