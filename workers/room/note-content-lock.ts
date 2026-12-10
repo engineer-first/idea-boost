@@ -77,7 +77,7 @@ export function isNoteContentLocked(
   return !Number.isFinite(createdAt) || createdAt < enteredAt;
 }
 
-/** 書き換えの受け付けで使う、1 枚分の判定。 */
+/** 書き換えの受け付けで使う、1 枚分の判定。票は画面へ配る印と同じく、フリーボードの投票シールで数える。 */
 export function isNoteContentLockedNow(
   sql: SqlStorage,
   note: { id: string; phase: number; created_at: string },
@@ -85,7 +85,7 @@ export function isNoteContentLockedNow(
   const votes = Number(
     sql
       .exec<{ n: number }>(
-        "SELECT (SELECT COUNT(*) FROM note_vote_stickers WHERE note_id = ?1) + (SELECT COUNT(*) FROM note_votes WHERE note_id = ?1) AS n",
+        "SELECT COUNT(*) AS n FROM note_vote_stickers WHERE note_id = ?1",
         note.id,
       )
       .one().n,

@@ -532,6 +532,7 @@ export function restoreNotesForBulkOperation(
 export function deleteNote(sql: SqlStorage, noteId: string): void {
   sql.exec("DELETE FROM note_bulk_exclusions WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM note_appearances WHERE note_id = ?1", noteId);
+  sql.exec("DELETE FROM note_content_history WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM notes WHERE id = ?1", noteId);
   // 付箋が無くなった枝は残さない（画面も、消えた付箋の枝は描かない）。
   sql.exec(

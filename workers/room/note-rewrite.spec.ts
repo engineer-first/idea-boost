@@ -12,6 +12,8 @@ import {
   startTimerForTest,
   type TestUser,
 } from "../test-helpers";
+import { setDecision } from "./decisions";
+import { deleteNote } from "./notes";
 import { savePhase } from "./phase";
 
 const sockets: RoomSocket[] = [];
@@ -115,6 +117,30 @@ async function rewrite(
   return operationId;
 }
 
+async function makeAiAuthored(roomId: string, noteId: string) {
+  await runInRoomDO(roomId, (_room, state) => {
+    const sql = state.storage.sql;
+    const seatId = crypto.randomUUID();
+    sql.exec(
+      "INSERT INTO ai_seats (seat_id, owner_user_id, via, created_at) VALUES (?1, ?2, 'member', ?3)",
+      seatId,
+      crypto.randomUUID(),
+      Date.now(),
+    );
+    sql.exec("UPDATE notes SET author_id = ?1 WHERE id = ?2", seatId, noteId);
+  });
+}
+
+async function historyCount(roomId: string): Promise<number> {
+  return runInRoomDO(roomId, (_room, state) =>
+    Number(
+      state.storage.sql
+        .exec("SELECT COUNT(*) AS n FROM note_content_history")
+        .one().n,
+    ),
+  );
+}
+
 describe("フリーボードの書き換え", () => {
   it("板にいる人なら、ほかの人が書いた付箋も直せて、全員の板に届く", async () => {
     const { roomId, a, b } = await setup("free");
@@ -207,6 +233,32 @@ describe("フリーボードの書き換え", () => {
     expect(Number(history[0]?.replaced_at)).toBeGreaterThan(0);
   });
 
+  it("決めた付箋は直せない", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const note = await writeNote(a, [b], "焼きそば");
+    await runInRoomDO(roomId, (_room, state) => {
+      setDecision(state.storage.sql, 3, note.id, owner.sub, note.content);
+    });
+    const operationId = await rewrite(b, roomId, note, "たこ焼き");
+    expect(await replyOf(b, "error")).toMatchObject({
+      code: "forbidden",
+      operationId,
+    });
+  });
+
+  it("付箋を消すと、AI の文の履歴も一緒に消える", async () => {
+    const { roomId, a, b } = await setup("free");
+    const note = await writeNote(a, [b], "AI の案");
+    await makeAiAuthored(roomId, note.id);
+    await rewrite(b, roomId, note, "人が直した案");
+    await replyOf(b, "note:content-saved");
+    expect(await historyCount(roomId)).toBe(1);
+    await runInRoomDO(roomId, (_room, state) => {
+      deleteNote(state.storage.sql, note.id);
+    });
+    expect(await historyCount(roomId)).toBe(0);
+  });
+
   it("人が書いた付箋の書き換えは履歴に残さない", async () => {
     const { roomId, a, b } = await setup("free");
     const note = await writeNote(a, [b], "人の案");
@@ -249,6 +301,33 @@ describe("本流の書き換え", () => {
     expect(await replyOf(b, "error")).toMatchObject({
       code: "forbidden",
       operationId: refused,
+    });
+    await rewrite(a, roomId, note, "通学に 1 時間かかる");
+    expect(await replyOf(a, "note:content-saved")).toMatchObject({
+      noteId: note.id,
+    });
+  });
+
+  it("AI が書いた共有付箋は、ほかの人も直せる", async () => {
+    const { roomId, b } = await setup("flow");
+    const note = await sharedNote(roomId, crypto.randomUUID(), "AI の案");
+    await makeAiAuthored(roomId, note.id);
+    await rewrite(b, roomId, note, "人が直した案");
+    expect(await replyOf(b, "note:content-saved")).toMatchObject({
+      noteId: note.id,
+    });
+  });
+
+  it("評価のステップを戻すで抜けた後は、また直せる", async () => {
+    const { roomId, owner, a } = await setup("flow");
+    const note = await sharedNote(roomId, owner.sub, "通学が遠い");
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO progress_history(id, phase_json, entered_at, exited_at, save_status, action) VALUES (?1, ?2, ?3, ?3, 'saved', 'rollback')",
+        crypto.randomUUID(),
+        JSON.stringify(buildPhaseStep(4, 1)),
+        Date.now() - 1_000,
+      );
     });
     await rewrite(a, roomId, note, "通学に 1 時間かかる");
     expect(await replyOf(a, "note:content-saved")).toMatchObject({
