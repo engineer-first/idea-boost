@@ -5,6 +5,7 @@ import {
   CloudOff,
   ExternalLink,
   ListPlus,
+  LoaderCircle,
   Pencil,
   Sparkles,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { Button } from "@/components/ui/button";
+import type { AiRequestStatus } from "@/contracts/ai-requests";
 import type {
   PrdResponse,
   PrdSection,
@@ -58,6 +60,22 @@ export type OutcomePrdViewProps = {
   materials?: { available: boolean; build: () => string | null };
   /** 書きかけの節から、続きを自分の AI に頼むリンクの行き先。出さないなら null。 */
   continueUrl?: (section: PrdSectionKey, label: string) => string | null;
+  /**
+   * 自分の AI が待ち受けていれば、外へ移らずにその場で節の続きを頼む（ADR 0057）。
+   * pending はその節の答えの無い依頼。待ち受けていなければ continueUrl のリンクに戻る。
+   */
+  aiAsk?: PrdAiAsk;
+};
+
+export type PrdAiAsk = {
+  listening: boolean;
+  pending: (
+    section: PrdSectionKey,
+  ) => { id: string; status: AiRequestStatus } | null;
+  ask: (section: PrdSectionKey) => void;
+  cancel: (id: string) => void;
+  /** 自分の AI が節に答えた数。増えたら、だれが書いたか（AI の印）を読み直す。 */
+  answered?: number;
 };
 
 /** 盤面の材料を入れる節。 */
@@ -80,6 +98,7 @@ export function OutcomePrdView({
   guide,
   materials,
   continueUrl,
+  aiAsk,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
   const headingId = useId();
@@ -198,6 +217,7 @@ export function OutcomePrdView({
                 section.key === MATERIALS_SECTION ? materials : undefined
               }
               continueUrl={continueUrl}
+              aiAsk={aiAsk}
             />
           ))}
         </div>
@@ -234,6 +254,7 @@ function PrdSectionField({
   slash,
   materials,
   continueUrl,
+  aiAsk,
 }: {
   /** REST で読んだ節。AI が書いた節かを見分けるのに使う。 */
   section: PrdSection;
@@ -243,10 +264,14 @@ function PrdSectionField({
   slash: PrdSlashSource;
   materials?: OutcomePrdViewProps["materials"];
   continueUrl?: OutcomePrdViewProps["continueUrl"];
+  aiAsk?: PrdAiAsk;
 }) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
+  const tAssist = useTranslations("app.aiAssist");
   const id = useId();
+  // この節の、自分の AI の答えを待っている依頼。
+  const pending = aiAsk?.pending(section.key) ?? null;
   const body = useText(text);
   // AI が書いた本文のままの間だけ、AI が書いたことを添える。人が書き足したら外す。
   const byAi = section.author === "ai" && body === section.body;
@@ -328,7 +353,42 @@ function PrdSectionField({
           {t("write")}
         </Button>
       )}
-      {continueUrl && body.trim() !== "" && !readOnly
+      {pending ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-4 text-ai motion-safe:animate-spin"
+          />
+          <span role="status">{tAssist("waiting")}</span>
+          {/* AI が受け取った後は、書いた版を取り消せないので、やめられない。 */}
+          {pending.status === "waiting" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => aiAsk?.cancel(pending.id)}
+            >
+              {tAssist("cancel")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {aiAsk?.listening && !pending && body.trim() !== "" && !readOnly ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => aiAsk.ask(section.key)}
+        >
+          <Sparkles aria-hidden="true" className="text-ai" />
+          {tCard("continueAi")}
+        </Button>
+      ) : null}
+      {continueUrl &&
+      !aiAsk?.listening &&
+      !pending &&
+      body.trim() !== "" &&
+      !readOnly
         ? (() => {
             const href = continueUrl(section.key, label);
             return href ? (

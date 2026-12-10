@@ -28,6 +28,13 @@ export const NotConnected: Story = {};
 export const Connected: Story = {
   args: { state: { status: "ready", data: connectedAiConnectionsFixture() } },
 };
+/** 続きのキャンバスから開いた。Claude Code・Codex で待ち受けを始める 1 行を出す（ADR 0057）。 */
+export const WithListen: Story = {
+  args: {
+    state: { status: "ready", data: connectedAiConnectionsFixture() },
+    listenRoomId: "44444444-4444-4444-8444-444444444444",
+  },
+};
 /** 開いている間に、ほかのアプリでつないで戻ってきた。 */
 export const JustConnected: Story = {
   args: {

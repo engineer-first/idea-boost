@@ -302,4 +302,21 @@ describe("依頼文の雛形の状態", () => {
     expect(hook.result.current.copied).toBe(true);
     expect(hook.result.current.pasteGuide).toBe(false);
   });
+
+  it("自分の AI が整えた文は、送り直さずに欄へ入れる（AI がもう下書きに残している）", () => {
+    const { hook, send } = setup();
+    act(() => {
+      hook.result.current.applyMessage(
+        snapshot({ draft: "前の文", examples: { status: "idle" } }),
+      );
+    });
+    act(() => {
+      hook.result.current.adopt("AI が整えた文");
+    });
+    expect(hook.result.current.text).toBe("AI が整えた文");
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
 });

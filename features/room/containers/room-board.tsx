@@ -37,6 +37,7 @@ import {
 } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
+import { useAiConnect, useAiConnectListenRoom } from "@/features/ai-connect";
 import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
@@ -67,6 +68,7 @@ import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import type { Member } from "../logic/room-reducer";
+import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
@@ -89,6 +91,7 @@ import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { usePhoneBoard } from "../logic/use-wide-board";
+import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
   BOARD_IMAGE_LABEL_SPACE,
@@ -189,6 +192,7 @@ export function RoomBoard({
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
   const boardImageMessages = useTranslations("app.boardImages");
   const tFreePresentation = useTranslations("app.freePresentation");
+  const tAiAssist = useTranslations("app.aiAssist");
   const mindMapCenterOperationRef = useRef<string | null>(null);
   const [mindMapCenterId, setMindMapCenterId] = useState<string | null>(null);
   // 一度選んだら（枝を使えず選ばなかったときも）忘れる。後から選択を奪わない。
@@ -282,6 +286,23 @@ export function RoomBoard({
     send,
     imageCount: roomState.images.length,
   });
+  const [prdAnswered, setPrdAnswered] = useState(0);
+  // 自分の AI への依頼（ADR 0057）。本人がつないだ AI が待ち受けて答え、雛形の答えは欄へ入る。
+  const aiRequests = useAiRequests({
+    connected: connectionStatus === "open",
+    send,
+    onAnswered: (request) => {
+      if (request.kind === "stitch-prompt" && request.after !== null)
+        stitchPrompt.adopt(request.after);
+      if (request.kind === "prd-section") setPrdAnswered((count) => count + 1);
+    },
+  });
+  const aiConnect = useAiConnect();
+  useAiConnectListenRoom(
+    aiRequests.available
+      ? (roomState.continuation?.originRoomId ?? null)
+      : null,
+  );
   // フリーボードの発表（ADR 0048）。順番・今の発表者・終わった番は RoomDO が持つ。
   const freePresentation = useFreePresentation({
     phase: roomState.phase,
@@ -647,6 +668,7 @@ export function RoomBoard({
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
     if (stitchPrompt.applyMessage(message)) return;
+    if (aiRequests.applyMessage(message)) return;
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
@@ -1220,6 +1242,7 @@ export function RoomBoard({
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
   const prdCard = roomState.prdCard;
+  const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
   const [prdOpen, setPrdOpen] = useState(false);
   const prdRevealPending = useRef(false);
   const revealWorldCenter = boardInteractions.revealWorldCenter;
@@ -1302,6 +1325,23 @@ export function RoomBoard({
                 }
                 onMove={(x, y) => send({ type: "prd-card:move", x, y })}
                 materials={prdMaterials}
+                ai={
+                  aiRequests.available
+                    ? {
+                        listening: aiRequests.listening,
+                        pending: (section) =>
+                          aiRequests.pending("prd-section", section),
+                        ask: (section) =>
+                          aiRequests.ask({
+                            kind: "prd-section",
+                            section,
+                            message: tAiAssist("prdMessage"),
+                          }),
+                        cancel: aiRequests.cancel,
+                        answered: prdAnswered,
+                      }
+                    : undefined
+                }
               />
             ) : null}
             <BoardImageLayer
@@ -1684,6 +1724,33 @@ export function RoomBoard({
               onFillBlank={stitchPrompt.fillBlank}
               onCopyAndOpen={stitchPrompt.copyAndOpen}
               onClose={() => stitchPrompt.setOpen(false)}
+              editorLocked={stitchAiPending}
+              assist={
+                aiRequests.available ? (
+                  <AiAssistThread
+                    listening={aiRequests.listening}
+                    requests={aiRequests.requests.filter(
+                      (request) => request.kind === "stitch-prompt",
+                    )}
+                    disabled={connectionStatus !== "open"}
+                    onSend={(message) => {
+                      stitchPrompt.saveNow();
+                      return aiRequests.ask({
+                        kind: "stitch-prompt",
+                        message,
+                        draft: stitchPrompt.text,
+                      });
+                    }}
+                    onCancel={aiRequests.cancel}
+                    onUndo={(request) => {
+                      if (request.kind !== "stitch-prompt") return;
+                      stitchPrompt.setText(request.before);
+                      stitchPrompt.saveNow();
+                    }}
+                    onConnect={() => aiConnect?.open("free-board")}
+                  />
+                ) : undefined
+              }
             />
           ) : undefined
         }

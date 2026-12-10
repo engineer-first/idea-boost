@@ -2414,6 +2414,14 @@
         "step1": "Add the JSON above to your AI's MCP settings, or add the connector URL below as a remote MCP server (HTTP).",
         "step2": "Sign in with Google on the Idea Boost page and choose Allow."
       }
+    },
+    "listen": {
+      "title": "Start listening",
+      "lead": "Run one line, and that AI answers what you ask on this canvas right away.",
+      "prompt": "In the Idea Boost outcome {roomId}, call wait_for_my_requests with maxWaitSeconds 840 and keep listening. When a request comes, answer it with answer_my_request, then listen again right away. Keep going until I stop you.",
+      "copy": "Copy the line to listen with {tool}",
+      "copyShort": "Copy the line to listen",
+      "next": "Connect with the cards above first, then paste it in a terminal and press Enter. While listening, the AI uses a little of your plan's allowance. Close the terminal to stop."
     }
   },
   "boardSample": {
@@ -2518,6 +2526,20 @@
     "copy": "Copy the prompt",
     "copied": "Copied.",
     "returnHintPhone": "Take a screenshot of the screen you made in Stitch, then place it with Image in the toolbar."
+  },
+  "aiAssist": {
+    "heading": "Talk it through with your AI",
+    "listening": "Your AI is listening",
+    "notListening": "Your AI isn't connected",
+    "howToListen": "How to start listening",
+    "input": "What to ask your AI",
+    "placeholder": "e.g. Make it shorter. Keep it to 3 screens",
+    "send": "Ask",
+    "waiting": "Waiting for the answer",
+    "cancel": "Cancel",
+    "canceled": "Canceled",
+    "undo": "Go back to the text before asking",
+    "prdMessage": "Continue this section. Keep the current text and add to it."
   },
   "freePresentation": {
     "triggerActive": "Open presentation order. {turn} of {total}: {name}",
