@@ -866,7 +866,8 @@ export function RoomBoardHeader({
           {/* フェーズの変わり目の動きの間は、運ばれてくる決定と重ならないよう隠し、着いたら現す。 */}
           <div
             data-phase-transitioning={isPhaseTransitioning || undefined}
-            className={`w-full min-w-0 shrink-0 transition-opacity duration-300 motion-reduce:transition-none max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0" : ""}`}
+            // 動きの始めは静かに隠し、終わりは運んだ物（PhaseTransitionOverlay）と同じ瞬間に入れ替わるよう待たずに出す。
+            className={`w-full min-w-0 shrink-0 max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0 transition-opacity duration-300 motion-reduce:transition-none" : ""}`}
           >
             <BoardContext
               initialDisclosureId={usesIdeaMapViewport ? null : undefined}
