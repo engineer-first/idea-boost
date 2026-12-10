@@ -20,6 +20,11 @@ import {
 import { listAiSeatIds } from "./ai-seats";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
+import {
+  type ContentLockContext,
+  isNoteContentLocked,
+  loadContentLockContext,
+} from "./note-content-lock";
 import { getPhase } from "./phase";
 import { listVoteStickerRows, type VoteStickerRow } from "./votes";
 
@@ -574,6 +579,8 @@ type NoteExtras = {
   stickers: Map<string, VoteStickerRow[]>;
   // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
   aiSeatIds: Set<string>;
+  // 中身をもう直せないかの判定に使う、評価の始まりと決めた付箋。
+  contentLock: ContentLockContext;
 };
 
 // noteId を渡すとその 1 枚だけ、省くと部屋の全付箋の分を読む。
@@ -614,6 +621,7 @@ function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
     exclusions,
     stickers,
     aiSeatIds: listAiSeatIds(sql),
+    contentLock: loadContentLockContext(sql),
   };
 }
 
@@ -669,6 +677,9 @@ function projectNote(
       })),
     ...(extras.aiSeatIds.has(row.author_id)
       ? { aiAuthored: true as const }
+      : {}),
+    ...(isNoteContentLocked(row, stickers.length, extras.contentLock)
+      ? { contentLocked: true as const }
       : {}),
   };
 }

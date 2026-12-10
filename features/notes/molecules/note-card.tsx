@@ -319,7 +319,7 @@ function isSameCandidateOverlayLayout(
 }
 
 function isPrintableCharacterKey(
-  event: React.KeyboardEvent<HTMLButtonElement>,
+  event: React.KeyboardEvent<HTMLElement>,
 ): boolean {
   return (
     event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
@@ -390,6 +390,10 @@ export function NoteCard({
   const [isPointerActionVisible, setIsPointerActionVisible] = useState(false);
   const [isFocusActionVisible, setIsFocusActionVisible] = useState(false);
   const wasEditingRef = useRef(false);
+  // 編集を始めたときの本文。Escape で取り消すと、ここへ戻す。
+  const editStartContentRef = useRef<string | null>(null);
+  // Escape で取り消した直後の blur では、本文を確定しない。
+  const cancelEditRef = useRef(false);
   const pointerOriginRef = useRef<PointerOrigin | null>(null);
   const editingPressRef = useRef<Pick<
     PointerOrigin,
@@ -571,6 +575,17 @@ export function NoteCard({
     }, 0);
   }, [cancelFocusActionHide]);
 
+  // 編集に入ったときの本文を控える（Escape の取り消しで戻す先）。打った字は親の下書きに
+  // 渡るので、控えるのは最初の 1 回だけにする。
+  useEffect(() => {
+    if (!isEditing) {
+      editStartContentRef.current = null;
+      return;
+    }
+    if (editStartContentRef.current === null)
+      editStartContentRef.current = draftValue ?? note.content;
+  }, [isEditing, draftValue, note.content]);
+
   // 他ユーザーの編集がWebSocket（RoomDO）経由で届いたら反映する。
   // ただし自分が編集モードの間は上書きしない
   // （タイピング中に他人の更新で巻き戻るのを防ぐ）。
@@ -682,12 +697,34 @@ export function NoteCard({
       ? vote.selectedKind
       : null;
 
+  // 1 枚だけ選んで直せる付箋は、本文の欄を見えない入力先として先に待たせる。
+  // 日本語入力は文字を受けられる欄の上でしか変換を始めないので、打ち始めの 1 文字目から
+  // 変換を取りこぼさないよう、選んだ時点で欄にフォーカスを置く（見た目は選んだ付箋のまま）。
+  const isKeyTargetArmed =
+    isSelected &&
+    !isMultiSelected &&
+    !isEditing &&
+    canEditNote &&
+    !editingDisabled &&
+    !disabled &&
+    !note.excluded &&
+    interactionTool === "select" &&
+    selectedStampKind === null;
+  useEffect(() => {
+    if (!isKeyTargetArmed) return;
+    const textarea = textareaRef.current;
+    if (!textarea || document.activeElement !== surfaceRef.current) return;
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }, [isKeyTargetArmed]);
+
   // 状態に応じてフォーカスを移す。サーフェスにフォーカスがないと
   // Backspace削除などのキー操作を受け取れない。
   useEffect(() => {
     if (isEditing && isSelected) {
       const textarea = textareaRef.current;
-      if (textarea) {
+      // 待っていた欄で打ち始めたときは、もう欄にいる。変換中の位置を動かさない。
+      if (textarea && document.activeElement !== textarea) {
         textarea.focus({ preventScroll: true });
         const caret = textarea.value.length;
         textarea.setSelectionRange(caret, caret);
@@ -936,7 +973,7 @@ export function NoteCard({
     if (canExcludeNote) onExclude?.(note.id);
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (
       disabled ||
       event.defaultPrevented ||
@@ -992,7 +1029,10 @@ export function NoteCard({
     const isDeleteKey =
       event.key === "Delete" || (event.key === "Backspace" && deletable);
     const targetsNote =
-      event.key === "Enter" || isDeleteKey || isPrintableCharacterKey(event);
+      event.key === "Enter" ||
+      event.key === "F2" ||
+      isDeleteKey ||
+      isPrintableCharacterKey(event);
     if (!targetsNote) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1014,6 +1054,41 @@ export function NoteCard({
       );
     }
     setIsEditing(true);
+  }
+
+  // Escape は編集の取り消し。編集を始めたときの本文へ戻し、何も送らない
+  // （下書きを親へ渡していたときは、戻した本文を渡し直す）。
+  function cancelEditing() {
+    const start = editStartContentRef.current ?? draftValue ?? note.content;
+    cancelEditRef.current = true;
+    setLocalContent(start);
+    if (textareaRef.current) textareaRef.current.value = start;
+    onDraftChange?.(note.id, start);
+    setIsEditing(false);
+  }
+
+  // 打ち始めを待っている欄のキー。文字はそのまま欄に入れて編集に入り、
+  // それ以外は付箋の表面と同じ操作にする（欄の中身は変えない）。
+  function handleArmedKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isPrintableCharacterKey(event) && event.key !== " ") {
+      setIsEditing(true);
+      return;
+    }
+    if (event.key === " ") {
+      // Space は盤面の一時パン。欄に空白を入れない。
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape") return;
+    handleKeyDown(event);
+    // 付箋の操作にならなかったキーでも、待っている欄の中身は変えない。
+    if (
+      event.key === "Backspace" ||
+      event.key === "Delete" ||
+      event.key === "Enter"
+    )
+      event.preventDefault();
   }
 
   function handleContextMenu(event: React.MouseEvent<HTMLButtonElement>) {
@@ -1267,11 +1342,14 @@ export function NoteCard({
         <textarea
           ref={textareaRef}
           value={localContent}
-          readOnly={!isEditing || note.excluded}
+          readOnly={!(isEditing || isKeyTargetArmed) || note.excluded}
           // サーバー（RoomDO）は上限超過を invalid-message で拒否するため、
           // UI 側でも同じコントラクト定数で「そもそも入力できない」形に塞ぐ。
           maxLength={NOTE_CONTENT_MAX_LENGTH}
           tabIndex={isEditing ? 0 : -1}
+          // 選んだ付箋の、打ち始めを待つ入力先。盤面のキー操作は文字の入力欄として扱わない。
+          // 待っている間に貼った文字は打ったのと同じく本文に入り、画像は盤面が受ける。
+          data-note-key-target={isKeyTargetArmed ? "" : undefined}
           onPointerDown={handleEditingPointerDown}
           onPointerMove={handleEditingPointerMove}
           onPointerUp={endEditingPress}
@@ -1281,11 +1359,13 @@ export function NoteCard({
           }}
           onChange={(event) => {
             if (disabled) return;
+            if (isKeyTargetArmed) setIsEditing(true);
             setLocalContent(event.target.value);
             onDraftChange?.(note.id, event.target.value);
           }}
           onCompositionStart={() => {
             if (disabled) return;
+            if (isKeyTargetArmed) setIsEditing(true);
             compositionActiveRef.current = true;
             onDraftCompositionStart?.(note.id);
           }}
@@ -1322,6 +1402,12 @@ export function NoteCard({
               return;
             }
             setIsEditing(false);
+            if (cancelEditRef.current) {
+              cancelEditRef.current = false;
+              return;
+            }
+            // 打ち始めを待っていただけ（編集に入っていない）の blur では確定しない。
+            if (!isEditing && !wasEditingRef.current) return;
             if (editingDisabled || !canEditNote || note.excluded) {
               return;
             }
@@ -1334,14 +1420,26 @@ export function NoteCard({
               event.nativeEvent.isComposing ||
               event.keyCode === 229
             ) {
+              // 待っている欄で変換が始まったら、そのまま編集に入る（1 文字目を取りこぼさない）。
+              if (isKeyTargetArmed && !disabled) setIsEditing(true);
               event.stopPropagation();
               return;
             }
+            if (isKeyTargetArmed) {
+              handleArmedKeyDown(event);
+              return;
+            }
+            if (!isEditing) return;
             if (event.key === "Escape") {
+              event.preventDefault();
               event.stopPropagation();
-              // Escape はキャンセルではなく「編集の完了」（tldraw 踏襲）。
-              // 編集終了でフォーカスがサーフェスへ移り、上の onBlur が発火して
-              // 内容が確定する。誤操作で入力を失わせないための意図的な挙動。
+              cancelEditing();
+              return;
+            }
+            // Enter で確定、Shift+Enter で改行。確定は編集を終えた後の blur で送る。
+            if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              event.stopPropagation();
               setIsEditing(false);
             }
           }}
@@ -1520,6 +1618,15 @@ export function NoteCard({
             onFocus={() => {
               cancelFocusActionHide();
               setIsFocusActionVisible(true);
+              // 打ち始めを待つ欄があれば、キーはそちらで受ける。
+              if (isKeyTargetArmed) {
+                const textarea = textareaRef.current;
+                textarea?.focus({ preventScroll: true });
+                textarea?.setSelectionRange(
+                  textarea.value.length,
+                  textarea.value.length,
+                );
+              }
             }}
             onBlur={scheduleFocusActionHide}
             onKeyDown={handleKeyDown}

@@ -81,7 +81,10 @@ import {
 } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
-import { getBoardPermissions } from "../logic/board-permissions";
+import {
+  canRewriteBoardNote,
+  getBoardPermissions,
+} from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
@@ -954,9 +957,10 @@ export function RoomBoardView({
     selectedSharedNote !== null &&
     !boardInteractionBlocked &&
     permissions.canEditNote &&
-    phase.kind === "step" &&
-    !isPersonalWritingStep(phase) &&
-    !isResultStep(phase) &&
+    canRewriteBoardNote(phase, selectedSharedNote, currentUserId, {
+      voting: isFreeVoting,
+      decidedNoteId: decision?.noteId,
+    }) &&
     !outcomePublished;
   const [editCardNoteId, setEditCardNoteId] = useState<string | null>(null);
   const editCardNote =
@@ -1279,7 +1283,7 @@ export function RoomBoardView({
       if (
         !(target instanceof HTMLElement) ||
         target.closest(
-          "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu']",
+          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
         )
       )
         return;
@@ -1311,7 +1315,7 @@ export function RoomBoardView({
       if (!(target instanceof HTMLElement)) return;
       if (
         target.closest(
-          "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu']",
+          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
         )
       )
         return;
@@ -3164,7 +3168,7 @@ export function RoomBoardView({
                   event.keyCode !== 229 &&
                   !event.repeat &&
                   !target.closest(
-                    'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="alertdialog"], dialog',
+                    'input, textarea:not([data-note-key-target]), select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]:not([data-note-key-target]), [role="dialog"], [role="alertdialog"], dialog',
                   ) &&
                   !document.querySelector(
                     '[role="dialog"], [role="alertdialog"], dialog[open]',

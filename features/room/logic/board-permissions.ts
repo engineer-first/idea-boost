@@ -358,3 +358,39 @@ export function canDeleteBoardNote(
     phase.kind === "step" && !isPersonalWritingStep(phase) && !note.excluded
   );
 }
+
+/**
+ * 板に出した付箋の中身を、この人が今直せるか（サーバーの note:update-content と同じ決まり）。
+ * フリーボードは共同で編む板なので、板にいる人なら誰の付箋でも直せる。本流は書いた本人だけ
+ * （AI が書いた付箋は人が直せる）。
+ * 票と決定が指す本文を変えないため、フリーボードは投票モードの間・決めた付箋・票が入った付箋、
+ * 本流はそのフェーズの評価が始まった付箋（contentLocked）を直さない。
+ */
+export function canRewriteBoardNote(
+  phase: RoomPhase,
+  note: {
+    id: string;
+    authorId: string;
+    excluded: boolean;
+    visibility: "private" | "shared";
+    contentLocked?: true;
+    aiAuthored?: true;
+  },
+  currentUserId: string | undefined,
+  options: { voting?: boolean; decidedNoteId?: string | null } = {},
+): boolean {
+  if (note.excluded || note.contentLocked === true) return false;
+  if (phase.kind === "free")
+    return (
+      note.visibility === "shared" &&
+      options.voting !== true &&
+      options.decidedNoteId !== note.id
+    );
+  return (
+    getBaseBoardPermissions(phase).canEditNote &&
+    !isPersonalWritingStep(phase) &&
+    !isResultStep(phase) &&
+    // AI が書いた付箋は人が直せる（ADR 0055）。
+    (note.authorId === currentUserId || note.aiAuthored === true)
+  );
+}

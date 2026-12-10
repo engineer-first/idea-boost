@@ -243,6 +243,9 @@ export const NoteSchema = z.object({
   dotVoteStickers: z.array(DotVoteStickerSchema).default([]),
   // 参加者がつないだ AI の席（ADR 0055）が書いた付箋。人が書き直しても残る。誰の AI かは含めない。
   aiAuthored: z.literal(true).optional(),
+  // 中身をもう直せない付箋。票と決定が指す本文を変えないため、RoomDO が射影で付ける。
+  // フリーボードは票が入った・決めた付箋、本流はそのフェーズの評価（投票・2 軸・決定）が始まった付箋。
+  contentLocked: z.literal(true).optional(),
 });
 
 export type ProtocolNote = z.infer<typeof NoteSchema>;

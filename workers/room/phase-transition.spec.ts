@@ -194,7 +194,8 @@ describe("本文保存を待たない進行", () => {
     });
     const expectation = await currentPhaseExpectation(roomId);
 
-    memberSocket.ws.send(
+    // 本流の付箋は書いた本人だけが直す。
+    ownerSocket.ws.send(
       JSON.stringify({
         type: "note:update-content",
         operationId: crypto.randomUUID(),
@@ -204,8 +205,8 @@ describe("本文保存を待たない進行", () => {
         expectedPhaseRevision: expectation.expectedRevision,
       }),
     );
-    await nextOfType(memberSocket, "note:content-saved");
-    await nextOfType(ownerSocket, "note:updated");
+    await nextOfType(ownerSocket, "note:content-saved");
+    await nextOfType(memberSocket, "note:updated");
 
     await endTimerForTest(roomId);
     ownerSocket.ws.send(JSON.stringify({ type: "phase:next", ...expectation }));

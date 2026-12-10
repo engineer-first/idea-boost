@@ -79,6 +79,7 @@ import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
+import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
 import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
@@ -362,6 +363,24 @@ export function RoomBoard({
       !roomState.outcomePublished,
     onNoteCreationUnknown: handleUnknownNoteCreation,
   });
+  // フリーボードで板の付箋・吹き出しを直したときは、確定したときに 1 回だけ送る（後から確定したほうが勝つ）。
+  const notesRef = useRef(notes.notes);
+  notesRef.current = notes.notes;
+  const noteOf = useCallback(
+    (noteId: string) => notesRef.current.find((note) => note.id === noteId),
+    [],
+  );
+  const freeRewrite = useFreeBoardRewrite({
+    send,
+    phaseRevision: roomState.phaseRevision,
+    noteOf,
+  });
+  const freeBoardEditing = roomState.phase.kind === "free";
+  const boardDraftValue = useCallback(
+    (noteId: string) =>
+      freeRewrite.draftValue(noteId) ?? drafts.draftValue(noteId),
+    [freeRewrite.draftValue, drafts.draftValue],
+  );
   useEffect(() => {
     if (notes.noteCreationFailure)
       setBoardFailure(
@@ -680,6 +699,7 @@ export function RoomBoard({
     if (memberRemoval.applyMessage(message)) return;
     const receivedAt = Date.now();
     drafts.applyMessage(message);
+    freeRewrite.applyMessage(message);
     if (candidates.applyMessage(message)) return;
     if (
       message.type === "note:inserted" &&
@@ -2005,11 +2025,18 @@ export function RoomBoard({
         onTimerExtend={handleTimerExtend}
         onTimerStop={handleTimerStop}
         onTimerReset={handleTimerReset}
-        onNoteContentChange={drafts.blur}
-        draftValue={drafts.draftValue}
-        onDraftChange={drafts.change}
-        onDraftCompositionStart={drafts.compositionStart}
-        onDraftCompositionEnd={drafts.compositionEnd}
+        onNoteContentChange={
+          freeBoardEditing ? freeRewrite.commit : drafts.blur
+        }
+        draftValue={boardDraftValue}
+        // フリーボードは打っている間の下書きを保存しない（確定したときに送る）。
+        onDraftChange={freeBoardEditing ? undefined : drafts.change}
+        onDraftCompositionStart={
+          freeBoardEditing ? undefined : drafts.compositionStart
+        }
+        onDraftCompositionEnd={
+          freeBoardEditing ? undefined : drafts.compositionEnd
+        }
         onNoteDelete={notes.deleteNote}
         onNoteBringToFront={notes.bringNoteToFront}
         onNoteExclude={candidates.exclude}
