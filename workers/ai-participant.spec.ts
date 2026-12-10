@@ -177,6 +177,28 @@ describe("自分の AI が参加者になる（MCP）", () => {
     ).toContain("join_room");
   });
 
+  it("AI にルームのテーマを渡す（個人で書く間、人の付箋が見えなくても何について書くか分かる）", async () => {
+    const themed = await createRoomAs(owner, "朝の通勤をもっと楽にする");
+    const ai = await connectAi(owner);
+    await mcpTool(ai, "join_room", {});
+    expect((await readRoom(ai, themed.roomId)).theme).toBe(
+      "朝の通勤をもっと楽にする",
+    );
+    // 途中で名前を変えたら、次に読んだときから新しいテーマになる。
+    const person = await Person.connect(owner, themed.roomId);
+    person.send({
+      type: "room:rename",
+      name: "雨の日の通学",
+      operationId: crypto.randomUUID(),
+    });
+    await person.until("room:renamed");
+    expect((await readRoom(ai, themed.roomId)).theme).toBe("雨の日の通学");
+
+    const untitled = await createRoomAs(owner);
+    await mcpTool(ai, "join_room", {});
+    expect(await readRoom(ai, untitled.roomId)).not.toHaveProperty("theme");
+  });
+
   it("1 人 + AI で、開始から成果の公開まで止まらずに通せる", async () => {
     const room = await createRoomAs(owner);
     const ai = await connectAi(owner);
