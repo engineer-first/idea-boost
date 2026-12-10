@@ -27,6 +27,7 @@ const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
 // 掴んだ付箋の高さ（room-board-canvas.tsx の TEMPORARY_FRONT_Z_INDEX）と同じ値にする。片方だけ変えない。
 const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // たたむボタンは付箋の右端から少し離して置く（board-branches.module.css の .toggle と同じ大きさ）。
+// 子のある付箋の＋（.grow[data-beside-toggle]）は、この右に置くので、変えるときは CSS の left も合わせる。
 const TOGGLE_OFFSET = 6;
 const TOGGLE_SIZE = 32;
 
@@ -285,7 +286,7 @@ export function BoardBranchToggles({
 }
 
 // 付箋の右端に出す、子の書きかけを出す＋。選んだ付箋と、指している付箋にだけ見せる。
-// 子のある付箋では右の真ん中にたたむボタンがあるので、その下（付箋の右下の外）に置き、
+// 子のある付箋では右の真ん中にたたむボタンがあるので、その右（子との間）に置き、
 // 押せる範囲どうしを重ねない。キーボードは付箋の Tab で足すので、Tab では止めない。
 export function BranchGrowHandle({
   hasChildren,
@@ -307,7 +308,7 @@ export function BranchGrowHandle({
       data-board-native-control
       data-board-export="skip"
       data-visible={visible}
-      data-below-toggle={hasChildren}
+      data-beside-toggle={hasChildren}
       // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
       aria-hidden={!visible}
       className={styles.grow}

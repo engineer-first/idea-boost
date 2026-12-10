@@ -23,15 +23,16 @@
   cursor: pointer;
   pointer-events: auto;
 }
-/* 盤面と一緒に縮んでも押せるよう、見た目より広く押せる範囲を取る。 */
+/* 盤面と一緒に縮んでも押せるよう、見た目より広く押せる範囲を取る。
+   右は広げない（右隣に＋が来るので、押せる範囲を＋に重ねない）。 */
 .toggle::before {
   content: "";
   position: absolute;
-  inset: -8px;
+  inset: -8px 0 -8px -8px;
 }
 @media (pointer: coarse) {
   .toggle::before {
-    inset: -16px;
+    inset: -16px 0 -16px -16px;
   }
 }
 .toggle svg {
@@ -51,7 +52,9 @@
   outline-offset: 2px;
 }
 /* 子の書きかけを出す＋。見た目は 24px、押せる範囲はその倍の 48px。
-   付箋の右端から 6px 離し（たたむボタンと同じ）、押せる範囲は付箋の端にかけて、指したまま届くようにする。 */
+   付箋の右端から 6px 離し（たたむボタンと同じ）、押せる範囲は付箋の端にかけて、指したまま届くようにする。
+   指すのをやめても少しの間（240ms 待って 120ms で消える。動きを減らす設定の 360ms と合わせる）は押せるまま残し、
+   付箋から＋へ向かう途中で（たたむボタンの上を通っても）消さない。 */
 .grow {
   position: absolute;
   top: 50%;
@@ -68,12 +71,19 @@
   color: var(--ib-color-muted);
   cursor: pointer;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease-out;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease-out 240ms,
+    visibility 0s linear 360ms;
 }
-/* 子のある付箋は、たたむボタン（真ん中の上下 16px、指なら押せる範囲 32px）の下に置く。 */
-.grow[data-below-toggle="true"] {
-  top: calc(50% + 56px);
+/* 子のある付箋は、たたむボタン（右端から 6px・幅 32px。board-branches.tsx の TOGGLE_OFFSET・TOGGLE_SIZE）の
+   右に 4px 空けて置く。下に置くと、詰めて並ぶ吹き出しではすぐ下の兄弟のたたむボタンと重なる。
+   押せる範囲は、たたむボタン（手前）の右端から子の並ぶ所（右端から 72px。自動で並べるとき）までにする。 */
+.grow[data-beside-toggle="true"] {
+  left: calc(100% + 42px);
+}
+.grow[data-beside-toggle="true"]::before {
+  inset: -12px -6px -12px -12px;
 }
 .grow::before {
   content: "";
@@ -88,7 +98,10 @@
   border-color: var(--ib-color-primary);
   color: var(--ib-color-primary);
   opacity: 1;
-  pointer-events: auto;
+  visibility: visible;
+  transition:
+    opacity 120ms ease-out,
+    visibility 0s;
 }
 .grow:hover {
   border-color: var(--ib-color-primary);
@@ -99,10 +112,24 @@
 @media (hover: hover) {
   [data-branch-host]:hover > .grow {
     opacity: 1;
-    pointer-events: auto;
+    visibility: visible;
+    transition:
+      opacity 120ms ease-out,
+      visibility 0s;
   }
 }
+/* 動きを減らす設定でも、消すのを待つ間（押せるまま残す間。.grow の 240ms＋120ms と同じ）は保つ。 */
 @media (prefers-reduced-motion: reduce) {
+  .grow {
+    transition: visibility 0s linear 360ms;
+  }
+  .grow[data-visible="true"],
+  [data-branch-host]:hover > .grow {
+    transition: none;
+  }
+}
+/* 指で触る端末は指したまま動かすことがないので待たない。選び直した直後に前の付箋の＋が残って触れないように。 */
+@media (hover: none) {
   .grow {
     transition: none;
   }
