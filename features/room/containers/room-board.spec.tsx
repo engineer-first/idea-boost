@@ -7284,6 +7284,81 @@ describe("フリーボード", () => {
     );
   });
 
+  it("フリーボードで「このグループで確定する」と、枠と名前は見えたまま、グループにする・解く・名前を変える・AI の入口を出さず、「変更を再開する」で戻る", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
+    const now = new Date().toISOString();
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      aiFeatures: true,
+      boardFeatures: { pen: true },
+      groups: [
+        {
+          id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          name: "まとめ",
+          noteIds: [NOTE_ID, other],
+          createdAt: now,
+          updatedAt: now,
+        } as PersistentGroup,
+      ],
+    });
+    const sent = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "room:board-features");
+    expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "このグループで確定する" }),
+    );
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        features: expect.objectContaining({ groupingEditable: false }),
+      }),
+    ]);
+    // 返事を待たずに確定し、名札は見えるが押して直せない。
+    expect(screen.queryByRole("button", { name: "まとめ" })).toBeNull();
+    expect(screen.getByTestId("group-name-display")).toHaveTextContent(
+      "まとめ",
+    );
+    expect(screen.getByTestId("note-group-card")).toHaveAttribute(
+      "data-locked",
+      "true",
+    );
+    expect(
+      screen.queryByRole("button", { name: "AI でグループ分け" }),
+    ).toBeNull();
+    const surface = within(
+      screen.getAllByTestId("note-card")[0] as HTMLElement,
+    ).getByRole("button", { name: "付箋" });
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(screen.queryByRole("button", { name: "グループを解く" })).toBeNull();
+    fireEvent.keyDown(surface, { key: "G", ctrlKey: true, shiftKey: true });
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "group:delete"),
+    ).toEqual([]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "変更を再開する" }));
+    expect(sent().at(-1)).toEqual(
+      expect.objectContaining({
+        features: expect.objectContaining({ groupingEditable: true }),
+      }),
+    );
+    expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
+  });
+
   describe("スマホ縦", () => {
     const original = window.matchMedia;
     beforeEach(() => {

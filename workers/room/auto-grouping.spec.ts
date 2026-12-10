@@ -1053,6 +1053,43 @@ describe("フリーボードの AI でグループ分け", () => {
       { contents: CONTENTS },
     ));
 
+  it("グループを確定した後は AI のグループ分けを受けず、当てはめを元に戻しても付箋の位置だけが戻る", () =>
+    setup(
+      "auto-group-free-undo-locked",
+      async (h) => {
+        toFreeBoard(h);
+        const before = positions(h.ctx.sql);
+        preview(h);
+        await h.settle();
+        apply(h);
+        const result = h.responses.at(-1);
+        if (result?.type !== "note:move:result" || !result.receipt)
+          throw new Error("receipt がありません");
+        const applied = listGroups(h.ctx.sql);
+        h.ctx.sql.exec(
+          "INSERT INTO board_features(id, pen, hold, branch, grouping, grouping_editable) VALUES(1, 1, 1, 1, 1, 0) ON CONFLICT(id) DO UPDATE SET grouping_editable = 0",
+        );
+        moveHandlers["note:move:inverse"](h.ctx, {
+          type: "note:move:inverse",
+          operationId: UNDO,
+          sourceOperationId: OP,
+          expectedTargets: result.receipt.affected,
+          expectedGroupRevision: result.receipt.groupRevisionAfter,
+        });
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: UNDO,
+          status: "accepted",
+        });
+        expect(positions(h.ctx.sql)).toEqual(before);
+        expect(listGroups(h.ctx.sql)).toEqual(applied);
+        const calls = h.generate.mock.calls.length;
+        preview(h, OP2, h.ctx, "broad");
+        await h.settle();
+        expect(h.generate).toHaveBeenCalledTimes(calls);
+      },
+      { contents: CONTENTS },
+    ));
+
   it("分け方ごとに案を保存し、同じ付箋の集合・同じ分け方では AI を呼び直さない", () =>
     setup("auto-group-free-styles", async (h) => {
       toFreeBoard(h);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Lock, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { RenderGroup } from "@/contracts/grouping";
 
@@ -8,6 +8,8 @@ export type NoteGroupCardProps = {
   group: RenderGroup;
   name: string;
   canGroupNote: boolean;
+  /** グループを変えない間。枠を実線にし、名札に錠を付ける。 */
+  locked?: boolean;
   onUpdateName: (name: string) => void;
 };
 
@@ -23,6 +25,7 @@ export function NoteGroupCard({
   group,
   name,
   canGroupNote,
+  locked = false,
   onUpdateName,
 }: NoteGroupCardProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -74,7 +77,8 @@ export function NoteGroupCard({
     <div
       data-testid="note-group-card"
       data-canvas-background="true"
-      className="pointer-events-none absolute rounded-lg border-2 border-dashed border-[hsl(var(--group-hue),65%,42%)] bg-[hsla(var(--group-hue),65%,55%,0.07)] transition-all duration-200 ease-out"
+      data-locked={locked ? "true" : undefined}
+      className="pointer-events-none absolute rounded-lg border-2 border-dashed data-[locked=true]:border-solid border-[hsl(var(--group-hue),65%,42%)] bg-[hsla(var(--group-hue),65%,55%,0.07)] transition-all duration-200 ease-out"
       style={{
         left: group.x,
         top: group.y,
@@ -145,6 +149,13 @@ export function NoteGroupCard({
               >
                 {name}
               </span>
+              {locked ? (
+                <Lock
+                  aria-hidden="true"
+                  data-testid="group-name-lock"
+                  className="mt-1.5 size-3.5 shrink-0 opacity-70"
+                />
+              ) : null}
             </div>
           )}
         </div>

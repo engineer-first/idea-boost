@@ -876,6 +876,12 @@ export function RoomBoardView({
   const freeGroupingOff =
     phase.kind === "free" &&
     !isBoardFeatureOn(boardFeatures?.features, "grouping");
+  // 「このグループで確定」した間は、枠と名前は見せたまま、グループを変える入口を出さない（RoomDO も受けない）。
+  // 付箋は動かせる。本流の投票後の整理の固定（groupingLocked）と同じ見た目にする。
+  const freeGroupingLocked =
+    phase.kind === "free" &&
+    !freeGroupingOff &&
+    !isBoardFeatureOn(boardFeatures?.features, "groupingEditable");
   // 同じフェーズで投票・2軸・決定を通った後の整理では、グループの中身と名前を変えない（RoomDO も受けない）。
   // 本流のグループは近さで決まるので、付箋も動かさない。
   const groupingLocked = isGroupingLockedStep(
@@ -896,6 +902,7 @@ export function RoomBoardView({
       !isFreeVoting &&
       !(phase.kind === "free" && freeDecideMode) &&
       !freeGroupingOff &&
+      !freeGroupingLocked &&
       !groupingLocked,
     canMoveNote:
       phasePermissions.canMoveNote &&
@@ -1618,7 +1625,10 @@ export function RoomBoardView({
   ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
-    autoGrouping && phase.kind === "free" && !freeGroupingOff
+    autoGrouping &&
+    phase.kind === "free" &&
+    !freeGroupingOff &&
+    !freeGroupingLocked
       ? (buttonClassName: string, side: "top" | "right") => (
           <AutoGroupButton
             {...autoGrouping}
@@ -3354,11 +3364,17 @@ export function RoomBoardView({
                   phase.kind === "free" && boardFeatures
                     ? {
                         on: !freeGroupingOff,
+                        locked: freeGroupingLocked,
                         disabled: boardFeatures.disabled,
                         onToggle: () =>
                           boardFeatures.change({
                             ...boardFeatures.features,
                             grouping: freeGroupingOff,
+                          }),
+                        onLockToggle: () =>
+                          boardFeatures.change({
+                            ...boardFeatures.features,
+                            groupingEditable: freeGroupingLocked,
                           }),
                       }
                     : undefined
@@ -3631,6 +3647,7 @@ export function RoomBoardView({
                 onGroupDelete={onGroupDelete}
                 onGroupArrange={onGroupArrange}
                 groupingLocked={groupingLocked}
+                groupsLocked={groupingLocked || freeGroupingLocked}
                 onAddPrivateNote={(content) => {
                   hmwHintNudge.markActivity();
                   return content === undefined

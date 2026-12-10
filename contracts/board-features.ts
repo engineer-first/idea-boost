@@ -19,6 +19,10 @@ export const BoardFeaturesSchema = z.strictObject({
   // 入れ（サーバーは作り方を区別しない）、前からあるルームは自由に置くまま。ほかと逆に既定で使わないので、サーバーは入れたときだけ true を送る
   // （無い＝使わない）。画面から送らないときは、今の設定を変えない。
   autoLayout: z.boolean().optional(),
+  // グループを変えられるか。false は「このグループで確定」した状態で、枠と名前は見えるが、作る・解く・名前を変える・
+  // 枠への出し入れ・AI のグループ分けを受けない（付箋は動かせる）。grouping を切っても確定は残る。
+  // 既定は変えられる。grouping と同じく、確定したときだけ false を送り、送らない画面は今の設定を変えない。
+  groupingEditable: z.boolean().optional(),
 });
 export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 

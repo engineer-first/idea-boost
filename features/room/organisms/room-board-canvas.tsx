@@ -381,6 +381,8 @@ export type RoomBoardCanvasProps = {
   onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
   /** 投票・2軸・決定の後の整理。保存したグループのまま枠を描く。 */
   groupingLocked?: boolean;
+  /** グループを変えない間（投票後の整理・フリーボードの確定）。枠と名札に固定の印を付ける。 */
+  groupsLocked?: boolean;
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
@@ -549,6 +551,7 @@ export function RoomBoardCanvas({
   onGroupDelete,
   onGroupArrange,
   groupingLocked = false,
+  groupsLocked = false,
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
@@ -2605,6 +2608,7 @@ export function RoomBoardCanvas({
                     canGroupNote={
                       !boardInteractionBlocked && permissions.canGroupNote
                     }
+                    locked={groupsLocked}
                     onUpdateName={handleUpdateName}
                   />
                 );
