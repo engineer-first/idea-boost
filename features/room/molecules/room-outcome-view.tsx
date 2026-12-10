@@ -84,10 +84,11 @@ export function RoomOutcomeView({
 }: RoomOutcomeViewProps) {
   const t = useTranslations("app.roomOutcome");
   // 決めていない課題・問い（フリーボードから決めた部屋）は、空の欄を出さない。
+  // 課題は淡い赤、問いは淡い水色、採用したアイデアは濃い黄色にして、3 つを色でも見分ける。
   const cards = (
     [
-      { label: t("issue"), key: "issue" },
-      { label: t("question"), key: "hmw" },
+      { label: t("issue"), key: "issue", color: "pink" },
+      { label: t("question"), key: "hmw", color: "orange" },
     ] as const
   ).filter(({ key }) => outcome === null || outcome[key] !== null);
   const [pngPending, setPngPending] = useState(false);
@@ -485,11 +486,11 @@ export function RoomOutcomeView({
           {/* 決めた課題と問いは、開かなくても採用したアイデアの上に順に見せる。 */}
           {cards.length > 0 ? (
             <div className={styles.contextNotes}>
-              {cards.map(({ label, key }) => (
+              {cards.map(({ label, key, color }) => (
                 <StickyNote
                   key={key}
                   noteId={`outcome-${key}`}
-                  color={null}
+                  color={color}
                   decisionPresentation="reference"
                   className={styles.contextNote}
                   style={{ width: "100%", height: "auto" }}
