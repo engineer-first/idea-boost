@@ -185,6 +185,7 @@ import {
 } from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
 
+// 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
@@ -1331,7 +1332,11 @@ export function RoomBoardCanvas({
       if (up.pointerId !== pointerId) return;
       stop();
       if (!moved) return;
+      // 離した後に＋へ届く click だけを飲み込む（届かなかったときは次のこまで戻し、後の Enter を止めない）。
       linkDraggedRef.current = true;
+      setTimeout(() => {
+        linkDraggedRef.current = false;
+      }, 0);
       const point = toWorld(up.clientX, up.clientY);
       const targetId = point
         ? mindMapLinkTarget({

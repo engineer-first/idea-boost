@@ -201,14 +201,6 @@ describe("フリーボードの枝", () => {
     send(a, {
       type: "branch:connect",
       parentId: root.id,
-      childId: food,
-      beforeChildId: exhibit,
-    });
-    await replyOf(b, "branch:added");
-    expect(await order()).toEqual([stage, food, exhibit]);
-    send(a, {
-      type: "branch:connect",
-      parentId: root.id,
       childId: exhibit,
       beforeChildId: food,
     });
@@ -393,6 +385,75 @@ describe("フリーボードの枝", () => {
     send(a, { type: "branch:disconnect", childId: child.id });
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
     await expect(replyOf(b, "branch:deleted")).rejects.toThrow();
+  });
+
+  it("前に入れる兄弟に見えない付箋を指しても、その id は配らず最後へ置く", async () => {
+    const { roomId, peer, a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const ids: string[] = [];
+    for (const content of ["動かす", "見える", "隠れる"]) {
+      const child = await writeNote(a, [b], content);
+      send(a, {
+        type: "branch:connect",
+        parentId: parent.id,
+        childId: child.id,
+      });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      ids.push(child.id);
+    }
+    const [moving, shown, hidden] = ids;
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "UPDATE notes SET visibility='private' WHERE id=?",
+        hidden,
+      ),
+    );
+    send(b, {
+      type: "branch:connect",
+      parentId: parent.id,
+      childId: moving,
+      beforeChildId: hidden,
+    });
+    expect(await replyOf(a, "branch:added")).toEqual({
+      type: "branch:added",
+      branch: { parentId: parent.id, childId: moving },
+      beforeChildId: null,
+    });
+    // 隠れた付箋を書いた本人ではない人の入室。
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    const snapshot = (await again.next()) as {
+      branches?: { childId: string }[];
+    };
+    expect(snapshot.branches?.map((branch) => branch.childId)).toEqual([
+      shown,
+      moving,
+    ]);
+  });
+
+  it("並びが変わらない並べ替えは、何も届けない", async () => {
+    const { a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const ids: string[] = [];
+    for (const content of ["上", "下"]) {
+      const child = await writeNote(a, [b], content);
+      send(a, {
+        type: "branch:connect",
+        parentId: parent.id,
+        childId: child.id,
+      });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      ids.push(child.id);
+    }
+    send(a, {
+      type: "branch:connect",
+      parentId: parent.id,
+      childId: ids[0],
+      beforeChildId: ids[1],
+    });
+    await expect(replyOf(b, "branch:added")).rejects.toThrow();
   });
 
   it("枝を切ったフリーボードでは外すこともできない", async () => {

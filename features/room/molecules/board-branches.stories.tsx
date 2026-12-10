@@ -19,9 +19,12 @@ import {
 function Frame({
   notes,
   children,
+  bubble = false,
 }: {
   notes: readonly BranchNote[];
   children: React.ReactNode;
+  /** 付箋を吹き出しの角丸で描く。 */
+  bubble?: boolean;
 }) {
   return (
     <div
@@ -43,7 +46,7 @@ function Frame({
             height: note.height,
             padding: 8,
             background: NOTE_COLOR_STYLES.yellow.backgroundColor,
-            borderRadius: 4,
+            borderRadius: bubble ? 16 : 2,
           }}
         >
           {branchNoteLabels[note.id]}
@@ -193,6 +196,88 @@ export const DropConnect: Story = {
     await expect(
       within(canvasElement).getByTestId("mind-map-drop-target"),
     ).toBeVisible();
+  },
+};
+
+// マインドマップ（吹き出し）でつなぎ直す先を囲む輪。吹き出しと同じ角丸にする。
+export const DropConnectBubble: Story = {
+  name: "掴んだ付箋を別の付箋へつなぎ直す（吹き出し）",
+  args: {
+    notes: branchNotesFixture.map((note) => ({
+      ...note,
+      width: 96,
+      height: 56,
+    })),
+  },
+  render: (args) => {
+    const target = args.notes.find((note) => note.id === "c") as BranchNote;
+    const notes = args.notes.map((note) =>
+      note.id === "b" ? { ...note, x: target.x + 24, y: target.y + 120 } : note,
+    );
+    const held = notes.find((note) => note.id === "b") as BranchNote;
+    return (
+      <Frame notes={notes} bubble>
+        <BoardBranchLines
+          notes={notes}
+          branches={args.branches}
+          colorful
+          dimmed="b"
+        />
+        <MindMapDropPreview
+          bubble
+          intent={{
+            kind: "connect",
+            parentId: "c",
+            childId: "b",
+            from: {
+              x: target.x + target.width,
+              y: target.y + target.height / 2,
+            },
+            to: { x: held.x, y: held.y + held.height / 2 },
+          }}
+          target={target}
+        />
+      </Frame>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId("mind-map-drop-target"),
+    ).toHaveAttribute("data-bubble", "true");
+  },
+};
+
+// 付箋の＋から線を引いている途中で、まだつなぐ先が無いところ。破線だけが指している所へ伸びる。
+export const LinkWithoutTarget: Story = {
+  name: "＋から線を引いている途中（つなぐ先なし）",
+  render: (args) => {
+    const source = args.notes.find((note) => note.id === "b") as BranchNote;
+    return (
+      <Frame notes={args.notes}>
+        <BoardBranchLines notes={args.notes} branches={args.branches} />
+        <MindMapDropPreview
+          intent={{
+            kind: "connect",
+            parentId: "b",
+            childId: "b",
+            from: {
+              x: source.x + source.width,
+              y: source.y + source.height / 2,
+            },
+            to: { x: source.x + source.width + 180, y: source.y + 120 },
+          }}
+          target={null}
+        />
+      </Frame>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).queryByTestId("mind-map-drop-target"),
+    ).toBeNull();
+    await expect(
+      canvasElement.querySelector('[data-testid="mind-map-drop-line"]'),
+    ).not.toBeNull();
   },
 };
 

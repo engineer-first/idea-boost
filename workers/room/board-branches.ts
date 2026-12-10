@@ -132,6 +132,25 @@ function branchableNote(
   return row;
 }
 
+/** 親の子のうち、今のフェーズの共有付箋だけを兄弟の順で返す（見えない付箋は並べ替えの目印にしない）。 */
+function sharedChildrenOf(
+  ctx: HandlerCtx,
+  parentId: string,
+  notePhase: number,
+): string[] {
+  return ctx.sql
+    .exec<{ child_note_id: string }>(
+      `SELECT b.child_note_id FROM board_branches b
+         JOIN notes n ON n.id = b.child_note_id
+        WHERE b.parent_note_id = ?1 AND n.visibility = 'shared' AND n.phase = ?2
+        ORDER BY COALESCE(b.sort_order, b.created_at), b.rowid`,
+      parentId,
+      notePhase,
+    )
+    .toArray()
+    .map((row) => String(row.child_note_id));
+}
+
 /**
  * 枝を保存して届ける。`before` を渡すと、親の子のうちその子の前へ入れる（null・兄弟でない id は最後）。
  * 渡さなければ、新しくつないだ枝を最後に足す（同じ親へのつなぎ直しは何もしない）。
@@ -140,6 +159,7 @@ function saveBranch(
   ctx: HandlerCtx,
   parent: NoteRow,
   child: NoteRow,
+  notePhase: number,
   before?: string | null,
 ): void {
   const current = ctx.sql
@@ -151,39 +171,34 @@ function saveBranch(
   const sameParent =
     current !== undefined && String(current.parent_note_id) === parent.id;
   if (sameParent && before === undefined) return;
+  let order: string[] | null = null;
+  let placedBefore: string | null | undefined;
+  if (before !== undefined) {
+    const children = sharedChildrenOf(ctx, parent.id, notePhase);
+    const siblings = children.filter((id) => id !== child.id);
+    const index = before === null ? -1 : siblings.indexOf(before);
+    placedBefore = index < 0 ? null : before;
+    order =
+      index < 0
+        ? [...siblings, child.id]
+        : [...siblings.slice(0, index), child.id, ...siblings.slice(index)];
+    // 同じ親のまま並びが変わらないなら、保存も送信もしない。
+    if (sameParent && order.join() === children.join()) return;
+  }
   ctx.sql.exec(
     "INSERT INTO board_branches(child_note_id, parent_note_id, created_at) VALUES(?1, ?2, ?3) ON CONFLICT(child_note_id) DO UPDATE SET parent_note_id = excluded.parent_note_id, created_at = excluded.created_at, sort_order = NULL",
     child.id,
     parent.id,
     Date.now(),
   );
-  let placedBefore: string | null | undefined;
-  if (before !== undefined) {
-    // 兄弟を新しい順に並べ、その順で振り直す（同じ時刻につないだ枝も順がはっきりする）。
-    const siblings = ctx.sql
-      .exec<{ child_note_id: string }>(
-        `SELECT child_note_id FROM board_branches
-          WHERE parent_note_id = ?1 AND child_note_id <> ?2
-          ORDER BY COALESCE(sort_order, created_at), rowid`,
-        parent.id,
-        child.id,
-      )
-      .toArray()
-      .map((row) => String(row.child_note_id));
-    const index = before === null ? -1 : siblings.indexOf(before);
-    placedBefore = index < 0 ? null : before;
-    const order =
-      index < 0
-        ? [...siblings, child.id]
-        : [...siblings.slice(0, index), child.id, ...siblings.slice(index)];
-    order.forEach((id, sortOrder) => {
-      ctx.sql.exec(
-        "UPDATE board_branches SET sort_order = ?1 WHERE child_note_id = ?2",
-        sortOrder,
-        id,
-      );
-    });
-  }
+  // 兄弟を新しい順で振り直す（同じ時刻につないだ枝も順がはっきりする）。
+  order?.forEach((id, sortOrder) => {
+    ctx.sql.exec(
+      "UPDATE board_branches SET sort_order = ?1 WHERE child_note_id = ?2",
+      sortOrder,
+      id,
+    );
+  });
   broadcastToViewers(
     ctx,
     {
@@ -252,7 +267,7 @@ export const boardBranchHandlers: MessageHandlers<
     };
     insertNote(ctx.sql, note);
     broadcastNoteInserted(ctx.sql, ctx.broadcaster, note, message.operationId);
-    saveBranch(ctx, parent, note);
+    saveBranch(ctx, parent, note, notePhase);
   },
   "branch:connect": (ctx, message) => {
     const notePhase = branchPhase(ctx);
@@ -278,7 +293,7 @@ export const boardBranchHandlers: MessageHandlers<
       });
       return;
     }
-    saveBranch(ctx, parent, child, message.beforeChildId);
+    saveBranch(ctx, parent, child, notePhase, message.beforeChildId);
   },
   "branch:disconnect": (ctx, message) => {
     const notePhase = branchPhase(ctx);

@@ -23,7 +23,8 @@ export type BranchNote = {
 // 枝の線は付箋より下（付箋に隠れてよい）、たたむボタンは付箋より上に置く。
 const BRANCH_LINE_Z_INDEX = 0;
 const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
-// 掴んだ付箋を離す先の線・輪は、掴んで手前に出した付箋よりも上に描く（付箋の後に置き、同じ高さにする）。
+// 掴んだ付箋を離す先の線・輪は、掴んで手前に出した付箋よりも上に描く。盤面は付箋の後にこれを置くので、
+// 掴んだ付箋の高さ（room-board-canvas.tsx の TEMPORARY_FRONT_Z_INDEX）と同じ値にする。片方だけ変えない。
 const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // たたむボタンは付箋の右端から少し離して置く（board-branches.module.css の .toggle と同じ大きさ）。
 const TOGGLE_OFFSET = 6;
