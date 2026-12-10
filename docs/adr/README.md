@@ -100,6 +100,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0055](0055-own-ai-participant-seat.md)                      | つないだ AI を、進む条件に数えない AI の席としてルームに入れる                                     |
 | [0056](0056-writing-interview-for-solo-writing.md)           | 1 人のルームの個人で書くステップで、AI がインタビューのように聞くカードを出す                      |
 | [0057](0057-wait-for-my-ai-requests.md)                      | 自分の AI への依頼は続きのルームに残し、つないだ本人の AI が待ち受けの道具で受け取って答える       |
+| [0058](0058-no-selection-bar-on-step-flow.md)                | ステップで進める本流では、付箋を選んでも操作の帯を出さない                                         |
 
 ## 検証
 

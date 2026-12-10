@@ -1192,9 +1192,8 @@ export function RoomBoardCanvas({
   // 枝の線とたたむボタン、選んだ付箋の操作の置き場所に使う。
   const sharedNoteBoxes = (
     branchAvailable ||
-    // 選んだ付箋の操作の位置に使う。本流では整理のステップでだけ出す。
-    ((phase.kind === "free" || isGroupingStep(phase)) &&
-      selectedSharedNotes.length > 0)
+    // 選んだ付箋の操作の位置に使う。操作の帯はフリーボードでだけ出す（ADR 0058）。
+    (phase.kind === "free" && selectedSharedNotes.length > 0)
       ? orderedNotes
       : []
   )
@@ -1666,8 +1665,9 @@ export function RoomBoardCanvas({
     };
   })();
   // 本流の整理。グループは近さで決まるので、選んだ付箋を寄せて並べる・離して並べるよう RoomDO に頼む。
+  // 操作の帯は出さず（ADR 0058）、Ctrl / Cmd + G・Shift + G だけで使う。付箋を引きずって重ねる・離すのは今のまま。
   const flowGroup = (() => {
-    // スマホ縦は、付箋を選ぶとグループへ移すシートが開くので出さない。
+    // スマホ縦は、付箋を選ぶとグループへ移すシートが開くので使わない。
     if (
       !isGroupingStep(phase) ||
       isPhoneBoard ||
@@ -2340,9 +2340,10 @@ export function RoomBoardCanvas({
                 style={marquee}
               />
             ) : null}
-            {((phase.kind === "free" && onDuplicateNotes && onPlaceNotes) ||
-              // 本流の整理では、グループにする・解くだけを出す。
-              (flowGroup && (flowGroup.onGroup || flowGroup.onUngroup))) &&
+            {/* ステップで進める本流では、付箋を選んでも操作の帯を出さない（ADR 0058）。 */}
+            {phase.kind === "free" &&
+            onDuplicateNotes &&
+            onPlaceNotes &&
             !penActive &&
             !marquee &&
             // 掴んで動かしている間だけ隠す。付箋を選ぶと最前面へ送るが、その返事は待たずに出す。
@@ -2398,15 +2399,12 @@ export function RoomBoardCanvas({
                         onDelete={
                           canDeleteSelection ? deleteSelection : undefined
                         }
-                        onDuplicate={
-                          onDuplicateNotes && phase.kind === "free"
-                            ? () =>
-                                onDuplicateNotes(
-                                  selectedSharedNotes.map((note) => note.id),
-                                )
-                            : undefined
+                        onDuplicate={() =>
+                          onDuplicateNotes(
+                            selectedSharedNotes.map((note) => note.id),
+                          )
                         }
-                        group={boardGroup ?? undefined}
+                        group={freeBoardGroup ?? undefined}
                         branch={
                           branchAvailable
                             ? {
