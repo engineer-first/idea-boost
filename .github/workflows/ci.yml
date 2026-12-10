@@ -99,6 +99,8 @@ jobs:
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
+          # PR の変更ファイルをベースとの差分で調べる。
+          fetch-depth: 0
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -106,11 +108,36 @@ jobs:
           install_args: npm:npm node
           cache_max_age_days: 1
 
+      # 判定は scripts/ci-scope.mts。docs/ の文書だけの PR は省く。判定や差分の取得が落ちたら
+      # unit=false で省かず、ステップを失敗させて必須チェックを落とす（pipefail のため shell: bash）。
+      - name: Decide unit scope
+        id: scope
+        shell: bash
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            unit=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^unit=//p')
+            case "$unit" in
+              true | false) ;;
+              *)
+                echo "::error::scripts/ci-scope.mts が unit=true/false を返さなかった（$unit）"
+                exit 1
+                ;;
+            esac
+          else
+            unit=true
+          fi
+          echo "unit=$unit" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
       - name: Install dependencies
+        if: steps.scope.outputs.unit == 'true'
         uses: ./.github/actions/install
 
       # 失敗したテストだけをログに出し、エージェントが長いログを読み込まないようにする。
       - name: Run unit tests
+        if: steps.scope.outputs.unit == 'true'
         run: npm run test -- --shard=${{ matrix.shard }}/4 --reporter=minimal --reporter=github-actions
 
   # DO / D1 のテスト（1本で約2分半）を2つに分ける。Preview と検証用の worker テスト（約10秒）は軽い 2/2 で回す。
@@ -189,6 +216,8 @@ jobs:
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
+          # PR の変更ファイルをベースとの差分で調べる。
+          fetch-depth: 0
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -196,10 +225,35 @@ jobs:
           install_args: npm:npm node
           cache_max_age_days: 1
 
+      # 判定は scripts/ci-scope.mts。docs/ の文書だけの PR は省く。判定や差分の取得が落ちたら
+      # build=false で省かず、ステップを失敗させて必須チェックを落とす（pipefail のため shell: bash）。
+      - name: Decide build scope
+        id: scope
+        shell: bash
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            build=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^build=//p')
+            case "$build" in
+              true | false) ;;
+              *)
+                echo "::error::scripts/ci-scope.mts が build=true/false を返さなかった（$build）"
+                exit 1
+                ;;
+            esac
+          else
+            build=true
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
       - name: Install dependencies
+        if: steps.scope.outputs.build == 'true'
         uses: ./.github/actions/install
 
       - name: Build (OpenNext / Cloudflare)
+        if: steps.scope.outputs.build == 'true'
         run: npm run build:cf
         env:
           CI: true

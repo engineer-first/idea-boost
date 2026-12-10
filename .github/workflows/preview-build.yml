@@ -6,8 +6,9 @@ name: PR Preview Build
 # ラベルのないPR・別のリポジトリからのPRでは preview-build ジョブが skipped になり、
 # preview.yml も起動しない。
 on:
+  # PR を開いたときに付いているラベルは labeled でも届くので、opened では起動しない。
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [synchronize, reopened, labeled]
 
 permissions:
   contents: read
