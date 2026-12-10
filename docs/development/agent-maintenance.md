@@ -44,6 +44,8 @@ ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)�
 
 ADRを書く・レビューする際の規約は[ADR運用](../adr/README.md)を正本とする。指示・skillへ複製せず、`npm run check:adr`で構造・索引・相対リンクを検査する。
 
+メンバーの AI エージェント（Hermes Agent など）は作業ディレクトリの指示ファイルを1種類だけ読み、`AGENTS.md` が確実に読まれるのはルートだけなので、メンバー向けの踏みやすい決まり（ループとの境界・公開・秘密）を `AGENTS.md` の「メンバーとその AI エージェントが作業するとき」に置く。
+
 ## 保守する場所
 
 - 常時必要な判断はAGENTS、作業別知識は参照先へ置く。静的検査できる細則は[ast-grep](../../rules/ast-grep/)・[配置検査](../../scripts/check-feature-layout.mts)・[DB lint](../../.tbls/)へ委譲する。
