@@ -121,6 +121,7 @@ import {
 import {
   type MindMapDropIntent,
   mindMapDropIntent,
+  mindMapLinkTarget,
 } from "../logic/mind-map-drop";
 import {
   applyMindMapLayout,
@@ -467,6 +468,9 @@ export type RoomBoardCanvasProps = {
   addPrivateNoteRequest?: number;
   privateNoteAddRef?: RefObject<((content?: string) => void) | null>;
 };
+
+// 付箋の＋をこれより動かしたら、押すのではなく線を引いてつなぐ操作にする。
+const LINK_DRAG_THRESHOLD_PX = 4;
 
 export function RoomBoardCanvas({
   movePreviews,
@@ -1278,6 +1282,108 @@ export function RoomBoardCanvas({
           }),
     }));
   const branchNotes = branchAvailable ? sharedNoteBoxes : [];
+  // 付箋の＋を押したまま引くと、離した先の付箋を子としてつなぐ（線と輪で先に見せる）。
+  const [linkDrag, setLinkDrag] = useState<{
+    sourceId: string;
+    point: { x: number; y: number };
+  } | null>(null);
+  const linkDraggedRef = useRef(false);
+  const linkBoxes = () =>
+    branchNotes.filter((note) => !hiddenNoteIds.has(note.id));
+  const linkContextRef = useRef({ boxes: linkBoxes(), branches });
+  linkContextRef.current = { boxes: linkBoxes(), branches };
+  const startLinkDrag = (
+    sourceId: string,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ) => {
+    linkDraggedRef.current = false;
+    if (event.button !== 0 || !onConnectBranch) return;
+    const { pointerId, clientX: startX, clientY: startY } = event;
+    let moved = false;
+    const toWorld = (clientX: number, clientY: number) => {
+      const rect = boardScrollerRef.current?.getBoundingClientRect();
+      if (!rect) return null;
+      return screenToWorld(
+        { x: clientX - rect.left, y: clientY - rect.top },
+        liveCamera ? liveCamera.get() : camera,
+      );
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey);
+      setLinkDrag(null);
+    };
+    const onMove = (move: PointerEvent) => {
+      if (move.pointerId !== pointerId) return;
+      if (
+        !moved &&
+        Math.hypot(move.clientX - startX, move.clientY - startY) <
+          LINK_DRAG_THRESHOLD_PX
+      )
+        return;
+      moved = true;
+      const point = toWorld(move.clientX, move.clientY);
+      if (point) setLinkDrag({ sourceId, point });
+    };
+    const onUp = (up: PointerEvent) => {
+      if (up.pointerId !== pointerId) return;
+      stop();
+      if (!moved) return;
+      linkDraggedRef.current = true;
+      const point = toWorld(up.clientX, up.clientY);
+      const targetId = point
+        ? mindMapLinkTarget({
+            ...linkContextRef.current,
+            sourceId,
+            point,
+          })
+        : null;
+      if (!targetId) return;
+      onConnectBranch(sourceId, targetId);
+      onBranchToolUsed?.("connect");
+    };
+    const onCancel = (cancel: PointerEvent) => {
+      if (cancel.pointerId === pointerId) stop();
+    };
+    const onKey = (key: KeyboardEvent) => {
+      if (key.key === "Escape") stop();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey);
+  };
+  const linkTargetId = linkDrag
+    ? mindMapLinkTarget({
+        boxes: linkBoxes(),
+        branches,
+        sourceId: linkDrag.sourceId,
+        point: linkDrag.point,
+      })
+    : null;
+  const linkSource = linkDrag
+    ? branchNotes.find((note) => note.id === linkDrag.sourceId)
+    : undefined;
+  const linkTarget = linkTargetId
+    ? (branchNotes.find((note) => note.id === linkTargetId) ?? null)
+    : null;
+  const linkIntent: MindMapDropIntent | null =
+    linkDrag && linkSource
+      ? {
+          kind: "connect",
+          parentId: linkDrag.sourceId,
+          childId: linkTargetId ?? linkDrag.sourceId,
+          from: {
+            x: linkSource.x + linkSource.width,
+            y: linkSource.y + linkSource.height / 2,
+          },
+          to: linkTarget
+            ? { x: linkTarget.x, y: linkTarget.y + linkTarget.height / 2 }
+            : linkDrag.point,
+        }
+      : null;
   const selectedSharedIds = new Set(selectedSharedNotes.map((note) => note.id));
   const selectedNoteBoxes = sharedNoteBoxes.filter((note) =>
     selectedSharedIds.has(note.id),
@@ -2081,7 +2187,15 @@ export function RoomBoardCanvas({
           <BranchGrowHandle
             hasChildren={branchParentIds.has(note.id)}
             visible={singleSelectedId === note.id}
-            onGrow={() => branchDrafts.open("child", note.id)}
+            onGrow={() => {
+              // ＋から線を引いてつないだ後の click では、書きかけを開かない。
+              if (linkDraggedRef.current) {
+                linkDraggedRef.current = false;
+                return;
+              }
+              branchDrafts.open("child", note.id);
+            }}
+            onLinkPointerDown={(event) => startLinkDrag(note.id, event)}
           />
         ) : null}
         {isAdoptTarget ? (
@@ -2739,15 +2853,17 @@ export function RoomBoardCanvas({
                   }
                 />
               ) : null}
-              {autoLayout && !isIdeaValueFeasibilityMapVisible ? (
+              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <MindMapDropPreview
-                  intent={dropIntent}
+                  intent={linkIntent ?? dropIntent}
                   target={
-                    dropIntent?.kind === "connect"
-                      ? (branchNotes.find(
-                          (note) => note.id === dropIntent.parentId,
-                        ) ?? null)
-                      : null
+                    linkIntent
+                      ? linkTarget
+                      : dropIntent?.kind === "connect"
+                        ? (branchNotes.find(
+                            (note) => note.id === dropIntent.parentId,
+                          ) ?? null)
+                        : null
                   }
                 />
               ) : null}

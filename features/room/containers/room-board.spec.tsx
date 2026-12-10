@@ -6676,6 +6676,51 @@ describe("フリーボード", () => {
         expect(at(SECOND_ID)).toEqual(before);
       });
 
+      it("付箋の＋を掴んで別の付箋まで引いて離すと、その付箋を子としてつなぐ", async () => {
+        const { socket } = mapWithBranches();
+        const surface = within(
+          screen.getByTestId(`board-note-${NOTE_ID}`),
+        ).getByRole("button", { name: "付箋" });
+        fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+        fireEvent.pointerUp(surface, { pointerId: 1 });
+        const handle = within(
+          screen.getByTestId(`board-note-${NOTE_ID}`),
+        ).getByRole("button", { name: "枝を伸ばす", hidden: true });
+        const target = at(GRANDCHILD_ID);
+        const { x: worldX, y: worldY } = { x: target.x + 20, y: target.y + 20 };
+        // 盤面のカメラ（画面の座標 = 盤面の座標 × 拡大率 + ずれ）を読み、指す画面の座標を出す。
+        const [, panX, panY, zoom] = (
+          screen
+            .getByTestId("board-canvas")
+            .style.transform.match(
+              /translate3d\((-?[\d.]+)px, (-?[\d.]+)px, [^)]*\) scale\((-?[\d.]+)\)/,
+            ) ?? []
+        ).map(Number);
+        const client = {
+          clientX: worldX * zoom + panX,
+          clientY: worldY * zoom + panY,
+        };
+        fireEvent.pointerDown(handle, {
+          pointerId: 9,
+          button: 0,
+          buttons: 1,
+          clientX: 0,
+          clientY: 0,
+        });
+        fireEvent.pointerMove(window, { pointerId: 9, buttons: 1, ...client });
+        expect(screen.getByTestId("mind-map-drop-target")).toHaveStyle({
+          left: `${target.x}px`,
+        });
+        fireEvent.pointerUp(window, { pointerId: 9, ...client });
+        fireEvent.click(handle);
+        expect(connects(socket)).toEqual([
+          { type: "branch:connect", parentId: NOTE_ID, childId: GRANDCHILD_ID },
+        ]);
+        expect(
+          screen.queryByRole("textbox", { name: "枝の先に書く" }),
+        ).toBeNull();
+      });
+
       it("列から出して別の付箋に寄せて離すと、その付箋へつなぎ直す", async () => {
         const { socket } = mapWithBranches();
         const second = at(SECOND_ID);

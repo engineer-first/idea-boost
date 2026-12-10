@@ -2,6 +2,7 @@
 
 import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
@@ -283,10 +284,13 @@ export function BranchGrowHandle({
   hasChildren,
   visible,
   onGrow,
+  onLinkPointerDown,
 }: {
   hasChildren: boolean;
   visible: boolean;
   onGrow: () => void;
+  /** ＋を押し始めた。そのまま引くと、離した先の付箋を子としてつなぐ（盤面が受け持つ）。 */
+  onLinkPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
   const t = useTranslations("app.freeBoard.branch");
   return (
@@ -302,7 +306,10 @@ export function BranchGrowHandle({
       className={styles.grow}
       aria-label={t("grow")}
       title={t("grow")}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        onLinkPointerDown?.(event);
+      }}
       onClick={onGrow}
     >
       <Plus aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mindMapDropIntent } from "./mind-map-drop";
+import { mindMapDropIntent, mindMapLinkTarget } from "./mind-map-drop";
 import { MIND_MAP_GAP_Y } from "./mind-map-layout";
 
 const box = (id: string, x: number, y: number, width = 200, height = 100) => ({
@@ -127,5 +127,32 @@ describe("マインドマップで掴んだ付箋を離す先", () => {
         draggedId: "root",
       }),
     ).toBeNull();
+  });
+});
+
+describe("＋から引いた線でつなぐ先", () => {
+  const boxes = shown({ id: "none", x: 0, y: 0 });
+  it("指した付箋をつなぐ先にする（近いほう）", () => {
+    expect(
+      mindMapLinkTarget({
+        boxes,
+        branches,
+        sourceId: "b",
+        point: { x: 1000, y: 650 },
+      }),
+    ).toBe("other");
+  });
+
+  it("自分・自分の先祖（輪になる）・もうつながっている子、何もない所は選ばない", () => {
+    for (const [sourceId, point] of [
+      ["a", { x: 372, y: -66 }],
+      ["a1", { x: 100, y: 50 }],
+      ["a1", { x: 372, y: -66 }],
+      ["a", { x: 644, y: -66 }],
+      ["b", { x: 700, y: 400 }],
+    ] as const)
+      expect(
+        mindMapLinkTarget({ boxes, branches, sourceId, point }),
+      ).toBeNull();
   });
 });

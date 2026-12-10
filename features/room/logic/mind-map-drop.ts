@@ -1,4 +1,8 @@
-import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import {
+  ancestorsOf,
+  type BoardBranch,
+  descendantsOf,
+} from "@/contracts/board-branch";
 import { MIND_MAP_GAP_Y } from "./mind-map-layout";
 
 /** 盤面に描いている付箋の位置と大きさ（掴んでいる付箋は掴んだ位置）。 */
@@ -108,24 +112,7 @@ export function mindMapDropIntent({
     ...descendantsOf(branches, draggedId),
     ...(parentId === undefined ? [] : [parentId]),
   ]);
-  let target: DropBox | null = null;
-  let nearest = Number.POSITIVE_INFINITY;
-  for (const box of boxes) {
-    if (excluded.has(box.id)) continue;
-    if (
-      held.x < box.x - MIND_MAP_DROP_REACH ||
-      held.x > box.x + box.width + MIND_MAP_DROP_REACH ||
-      held.y < box.y - MIND_MAP_DROP_REACH ||
-      held.y > box.y + box.height + MIND_MAP_DROP_REACH
-    )
-      continue;
-    const center = centerOf(box);
-    const distance = Math.hypot(center.x - held.x, center.y - held.y);
-    if (distance < nearest) {
-      nearest = distance;
-      target = box;
-    }
-  }
+  const target = nearestBox(boxes, held, excluded);
   if (!target) return null;
   return {
     kind: "connect",
@@ -134,4 +121,56 @@ export function mindMapDropIntent({
     from: { x: target.x + target.width, y: target.y + target.height / 2 },
     to: { x: dragged.x, y: held.y },
   };
+}
+
+/** 点のまわり（付箋の縁から MIND_MAP_DROP_REACH まで）に入る付箋のうち、真ん中がいちばん近いもの。 */
+function nearestBox(
+  boxes: readonly DropBox[],
+  point: { x: number; y: number },
+  excluded: ReadonlySet<string>,
+): DropBox | null {
+  let target: DropBox | null = null;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const box of boxes) {
+    if (excluded.has(box.id)) continue;
+    if (
+      point.x < box.x - MIND_MAP_DROP_REACH ||
+      point.x > box.x + box.width + MIND_MAP_DROP_REACH ||
+      point.y < box.y - MIND_MAP_DROP_REACH ||
+      point.y > box.y + box.height + MIND_MAP_DROP_REACH
+    )
+      continue;
+    const center = centerOf(box);
+    const distance = Math.hypot(center.x - point.x, center.y - point.y);
+    if (distance < nearest) {
+      nearest = distance;
+      target = box;
+    }
+  }
+  return target;
+}
+
+/**
+ * 付箋の＋から線を引いて離したとき、子としてつなぐ付箋。指した所のまわりの付箋のうち近いもの。
+ * 自分・自分の先祖（つなぐと輪になる）・もうつながっている子は選ばない。
+ */
+export function mindMapLinkTarget({
+  boxes,
+  branches,
+  sourceId,
+  point,
+}: {
+  boxes: readonly DropBox[];
+  branches: readonly BoardBranch[];
+  sourceId: string;
+  point: { x: number; y: number };
+}): string | null {
+  const excluded = new Set([
+    sourceId,
+    ...ancestorsOf(branches, sourceId),
+    ...branches
+      .filter((branch) => branch.parentId === sourceId)
+      .map((branch) => branch.childId),
+  ]);
+  return nearestBox(boxes, point, excluded)?.id ?? null;
 }
