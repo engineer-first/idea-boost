@@ -520,7 +520,7 @@ describe("自分の AI が参加者になる（MCP）", () => {
     expect(result.isError).toBe(true);
   });
 
-  it("書いた後に wait: true で読むと、ステップが変わるまで返らず、80 分の通しでも回数の上限に届かない", async () => {
+  it("書いた後・票を入れた後に wait: true で読むと、ステップが変わるまで返らず、80 分の通しでも回数の上限に届かない", async () => {
     const room = await createRoomAs(owner);
     const ai = await connectAi(owner);
     await mcpTool(ai, "join_room", {});
@@ -529,40 +529,87 @@ describe("自分の AI が参加者になる（MCP）", () => {
     await person.until("phase:updated");
     await startTimerForTest(room.roomId);
     for (const n of [1, 2, 3]) await person.write(`人-${n}`);
-    await mcpTool(ai, "write_note", { roomId: room.roomId, content: "AI-1" });
-    const before = await readRoom(ai, room.roomId);
-    // まだ書ける（上限前）が、AI が 1 枚書いた後の wait: true は「このステップはここまで」と読む。
-    expect(before.action).toBe("write");
-
-    const waiting = mcpTool(ai, "read_room", {
+    // まだ書いていなければ、wait: true でもすぐ返す（AI のすることがある）。
+    const fresh = await mcpTool(ai, "read_room", {
       roomId: room.roomId,
       wait: true,
     }).then(view);
-    const early = await Promise.race([
-      waiting.then(() => "returned"),
-      new Promise((resolve) => setTimeout(() => resolve("waiting"), 4000)),
-    ]);
-    expect(early).toBe("waiting");
-    await person.next();
-    const after = await waiting;
-    expect(after.phaseRevision).toBeGreaterThan(before.phaseRevision);
-    expect(after.stepKind).not.toBe("write");
+    expect(fresh.action).toBe("write");
+    await mcpTool(ai, "write_note", { roomId: room.roomId, content: "AI-1" });
 
-    // 数える呼び出しは、待つたびに 1 回。待ちはステップの変わり目か AI_WAIT_MAX_SECONDS 秒まで返らないので、
-    // 80 分ずっと待ち続けても、書く・投票する分を足して 1 席の上限に届かない。
-    const worstCase =
+    // 待ちの読み直しは 3 秒ごと。4 秒たっても返らなければ、すぐ返す作りではない。
+    const stillWaiting = async (pending: Promise<AiRoomView>) =>
+      Promise.race([
+        pending.then(() => "returned"),
+        new Promise((resolve) => setTimeout(() => resolve("waiting"), 4000)),
+      ]);
+    // まだ書ける（上限前）が、AI が書いた後の wait: true は「このステップはここまで」と読む。
+    const afterWriting = mcpTool(ai, "read_room", {
+      roomId: room.roomId,
+      wait: true,
+    }).then(view);
+    expect(await stillWaiting(afterWriting)).toBe("waiting");
+    await person.next();
+    expect((await afterWriting).stepKind).toBe("share");
+
+    // 投票のステップで 1 票入れた後も同じ。
+    let board = await readRoom(ai, room.roomId);
+    for (let i = 0; i < 5 && board.action !== "vote"; i++) {
+      await person.next();
+      board = await readRoom(ai, room.roomId);
+    }
+    expect(board.action).toBe("vote");
+    const target = board.notes.find((note) => !note.mine);
+    await mcpTool(ai, "vote", {
+      roomId: room.roomId,
+      noteId: target?.id ?? "",
+      kind: "objective",
+    });
+    const callsOf = async () =>
+      (
+        await runInRoomDO(room.roomId, (_instance, state) =>
+          state.storage.sql
+            .exec<{ calls: number }>("SELECT calls FROM ai_seats")
+            .one(),
+        )
+      ).calls;
+    const callsBeforeWait = await callsOf();
+    const afterVoting = mcpTool(ai, "read_room", {
+      roomId: room.roomId,
+      wait: true,
+    }).then(view);
+    expect(await stillWaiting(afterVoting)).toBe("waiting");
+    // 人が票を使い切るとステップが進み、待ちが返る。
+    await startTimerForTest(room.roomId);
+    const human = target?.id ?? "";
+    for (const kind of [
+      "subjective",
+      "objective",
+      "objective",
+      "objective",
+    ] as const)
+      person.send({
+        type: "note:vote-sticker:add",
+        noteId: human,
+        stickerId: crypto.randomUUID(),
+        kind,
+        x: 0.5,
+        y: 0.5,
+        operationId: crypto.randomUUID(),
+      });
+    await person.until("phase:updated");
+    expect((await afterVoting).action).not.toBe("vote");
+
+    // 待っている間の読み直しは数えず、待ち 1 回で 1 回だけ数える。
+    expect((await callsOf()) - callsBeforeWait).toBe(1);
+    // AI が読む → 書く／投票 → wait: true を続けると、数える呼び出しは「待ち 1 回が AI_WAIT_MAX_SECONDS 秒か
+    // ステップの変わり目まで」＋書いた枚数＋入れた票。80 分の本流（3 フェーズ）でずっと続けても上限に届かない。
+    const eightyMinutes =
       Math.ceil((80 * 60) / AI_WAIT_MAX_SECONDS) +
-      3 * (AI_NOTES_PER_STEP + 4) +
-      40;
-    expect(worstCase).toBeLessThan(AI_SEAT_CALL_LIMIT);
-    const calls = await runInRoomDO(room.roomId, (_instance, state) =>
-      state.storage.sql
-        .exec<{ calls: number }>("SELECT calls FROM ai_seats")
-        .one(),
-    );
-    // join_room は数えない。write_note・読む 2 回（待つ間の読み直しは数えない）。
-    expect(calls.calls).toBeLessThanOrEqual(4);
-  }, 40_000);
+      3 * AI_NOTES_PER_STEP +
+      3 * 4;
+    expect(eightyMinutes).toBeLessThan(AI_SEAT_CALL_LIMIT / 2);
+  }, 60_000);
 
   it("道具を呼べる回数に上限がある", async () => {
     const room = await createRoomAs(owner);
