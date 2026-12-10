@@ -403,6 +403,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "note:update-content":
     case "group:auto:preview":
     case "group:auto:apply":
+    case "group:arrange":
       return message.operationId;
     default:
       return undefined;

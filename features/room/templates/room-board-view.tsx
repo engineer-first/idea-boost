@@ -3640,6 +3640,7 @@ export function RoomBoardView({
                 onGroupUpdateName={onGroupUpdateName}
                 onGroupDelete={onGroupDelete}
                 onGroupArrange={onGroupArrange}
+                groupingLocked={groupingLocked}
                 onAddPrivateNote={(content) => {
                   hmwHintNudge.markActivity();
                   return content === undefined

@@ -7413,6 +7413,48 @@ describe("本流の整理で、人の手でグループにする・解く", () =
     ]);
   });
 
+  it("同じフェーズで投票の後に置いた整理では、近さでまとめ直さず、保存したグループのまま枠を描く", () => {
+    const now = new Date().toISOString();
+    connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 2000, y: 2000 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 100, y: 100 }),
+        protocolNote({ id: ids[2], content: "眠い", x: 320, y: 100 }),
+      ],
+      {
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 4,
+          stepKind: "group",
+          stepId: "xg1",
+        },
+        flowSteps: [
+          { id: "1-1", phase: 1, kind: "write" },
+          { id: "1-2", phase: 1, kind: "share" },
+          { id: "1-4", phase: 1, kind: "vote" },
+          { id: "xg1", phase: 1, kind: "group" },
+          { id: "1-5", phase: 1, kind: "decide" },
+        ],
+        groups: [
+          {
+            id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            name: "まとめ",
+            noteIds: [ids[0], ids[1]],
+            createdAt: now,
+            updatedAt: now,
+          } as PersistentGroup,
+        ],
+      },
+    );
+    // 離れて置いた所属の付箋は、それぞれの所に同じ名前の枠を描き、近くの無所属の付箋は入れない。
+    expect(
+      screen
+        .getAllByTestId("group-name-display")
+        .map((element) => element.textContent),
+    ).toEqual(["まとめ", "まとめ"]);
+  });
+
   it("同じフェーズで投票の後に置いた整理では、グループの操作と AI の入口を出さない", () => {
     connectWithSnapshot(
       [

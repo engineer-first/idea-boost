@@ -362,6 +362,8 @@ export type RoomBoardCanvasProps = {
   onGroupDelete?: (groupId: string) => void;
   /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
   onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
+  /** 投票・2軸・決定の後の整理。保存したグループのまま枠を描く。 */
+  groupingLocked?: boolean;
   onAddPrivateNote: (content?: string) => string | null;
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
@@ -525,6 +527,7 @@ export function RoomBoardCanvas({
   onGroupUpdateName,
   onGroupDelete,
   onGroupArrange,
+  groupingLocked = false,
   onAddPrivateNote,
   noteCreationPending = false,
   noteCreationReceipt,
@@ -982,6 +985,7 @@ export function RoomBoardCanvas({
       ? (note) =>
           bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
       : undefined,
+    groupingLocked,
   );
   // 候補外を先に描き、付箋単位の wrapper で重なり順を管理する。
   // カードと採用領域を同じ単位に収め、見えている候補とクリック先を一致させる。

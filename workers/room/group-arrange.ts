@@ -8,12 +8,18 @@ import { isGroupingStep, notePhaseOf } from "../../contracts/phase";
 import { listPhaseGroups } from "./groups";
 import type { MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
-import { placeNotesAsMove } from "./move-operations";
+import { placeNotesAsMove, storedMoveResult } from "./move-operations";
 import { listSharedNotes } from "./notes";
 import { getPhase } from "./phase";
 
 export const groupArrangeHandlers: MessageHandlers<"group:arrange"> = {
   "group:arrange": (ctx, message) => {
+    // 同じ操作を送り直したときは、前の結果を返す（AI でグループ分けの当てはめと同じ）。
+    const previous = storedMoveResult(ctx, message.operationId);
+    if (previous) {
+      ctx.reply(previous);
+      return;
+    }
     const phase = getPhase(ctx.sql);
     const notePhase = notePhaseOf(phase);
     if (!isGroupingStep(phase) || notePhase === null) {
@@ -22,7 +28,12 @@ export const groupArrangeHandlers: MessageHandlers<"group:arrange"> = {
     }
     const shared = listSharedNotes(ctx.sql, notePhase);
     const selected = new Set(message.noteIds);
-    if (![...selected].every((id) => shared.some((note) => note.id === id))) {
+    // 選べるのは、今のフェーズの除外していない共有付箋だけ（手でグループを作るときと同じ）。
+    if (
+      ![...selected].every((id) =>
+        shared.some((note) => note.id === id && !note.excluded),
+      )
+    ) {
       replyForbidden(ctx);
       return;
     }

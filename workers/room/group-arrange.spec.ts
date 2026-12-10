@@ -14,7 +14,7 @@ import {
 } from "../test-helpers";
 import { listPhaseGroups } from "./groups";
 import { insertNote, listSharedNotes } from "./notes";
-import { savePhase } from "./phase";
+import { getPhaseRevision, savePhase } from "./phase";
 import { saveTimerState } from "./timer";
 
 const sockets: RoomSocket[] = [];
@@ -27,7 +27,13 @@ const B = "a0000000-0000-4000-8000-000000000002";
 const C = "a0000000-0000-4000-8000-000000000003";
 const D = "a0000000-0000-4000-8000-000000000004";
 
-type Place = { id: string; x: number; y: number };
+type Place = {
+  id: string;
+  x: number;
+  y: number;
+  visibility?: "shared" | "private";
+  excluded?: boolean;
+};
 
 async function roomAtGrouping(options: {
   notes: Place[];
@@ -62,14 +68,14 @@ async function roomAtGrouping(options: {
         id: note.id,
         author_id: owner.sub,
         content: `付箋${index + 1}`,
-        visibility: "shared",
+        visibility: note.visibility ?? "shared",
         color: "yellow",
         font_size: 14,
         x: note.x,
         y: note.y,
         stack_order: index,
         phase: 1,
-        excluded: false,
+        excluded: note.excluded ?? false,
         created_at: "now",
         updated_at: "now",
       });
@@ -195,6 +201,75 @@ describe("本流の整理で、選んだ付箋をグループにする・解く"
       { name: "まとめ", noteIds: [A, B].sort() },
     ]);
     expect(await clustersOf(roomId)).toEqual([[A, B].sort()]);
+  });
+
+  it("除外した付箋・マイ付箋・無い付箋を混ぜると、何も動かさず断る", async () => {
+    for (const extra of [
+      { id: C, x: 2000, y: 100, excluded: true },
+      { id: C, x: 2000, y: 100, visibility: "private" as const },
+    ]) {
+      const { roomId, socket } = await roomAtGrouping({
+        notes: [{ id: A, x: 100, y: 100 }, { id: B, x: 1200, y: 900 }, extra],
+      });
+      arrange(socket, "group", [A, B, C]);
+      expect(await nextOfType(socket, "error")).toMatchObject({
+        code: "forbidden",
+      });
+      expect(await clustersOf(roomId)).toEqual([]);
+    }
+    const { socket } = await roomAtGrouping({
+      notes: [
+        { id: A, x: 100, y: 100 },
+        { id: B, x: 1200, y: 900 },
+      ],
+    });
+    arrange(socket, "group", [A, D]);
+    expect(await nextOfType(socket, "error")).toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("投票の後の整理を抜けても、近さで作り直さず、保存したグループの中身と名前を残す", async () => {
+    const steps: FlowStepItem[] = [
+      { id: "1-1", phase: 1, kind: "write" },
+      { id: "1-2", phase: 1, kind: "share" },
+      { id: "1-4", phase: 1, kind: "vote" },
+      { id: "xg1", phase: 1, kind: "group" },
+      { id: "1-5", phase: 1, kind: "decide" },
+    ];
+    // 投票の前の整理でまとめた後、決定などで A だけ遠くへ動いた。
+    const { roomId, socket } = await roomAtGrouping({
+      notes: [
+        { id: A, x: 2000, y: 2000 },
+        { id: B, x: 100, y: 100 },
+        { id: C, x: 320, y: 100 },
+      ],
+      groups: [{ id: crypto.randomUUID(), name: "まとめ", noteIds: [A, B, C] }],
+      steps,
+      step: 4,
+    });
+    const expectedRevision = await runInRoomDO(roomId, (_room, state) =>
+      getPhaseRevision(state.storage.sql),
+    );
+    socket.ws.send(
+      JSON.stringify({
+        type: "phase:next",
+        expectedPhase: {
+          kind: "step",
+          phase: 1,
+          step: 4,
+          stepKind: "group",
+          stepId: "xg1",
+        },
+        expectedRevision,
+      }),
+    );
+    expect(await nextOfType(socket, "phase:updated", 20)).toMatchObject({
+      phase: { kind: "step", phase: 1, step: 5 },
+    });
+    expect(await groupsOf(roomId)).toEqual([
+      { name: "まとめ", noteIds: [A, B, C].sort() },
+    ]);
   });
 
   it("整理のステップの外では受けない", async () => {
