@@ -22,6 +22,7 @@ import {
 } from "@/features/room-lifecycle";
 import { HomeErrorAlert } from "./home-error-alert";
 import { HomeNotice } from "./home-notice";
+import { HomeScrollArea } from "./home-scroll-area";
 import styles from "./home-view.module.css";
 
 export type HomeViewProps = {
@@ -42,7 +43,7 @@ export function HomeView({
   const t = useTranslations("app.home");
   const notifications = useTranslations("app.notifications");
   return (
-    <div className={styles.home} data-testid="home-view">
+    <HomeScrollArea className={styles.home}>
       <div aria-hidden className={styles.art} />
       <div className={styles.content}>
         {/* 見出しの一言と説明はLPで伝わるので画面には出さず、読み上げ用の見出しだけ残す。 */}
@@ -95,6 +96,6 @@ export function HomeView({
           />
         ) : null}
       </div>
-    </div>
+    </HomeScrollArea>
   );
 }

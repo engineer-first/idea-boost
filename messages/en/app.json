@@ -159,6 +159,7 @@
     "title": "Join a room",
     "description": "Enter the six-character invitation code shared with you.",
     "label": "Invitation code",
+    "placeholder": "e.g. AB12CD",
     "codeError": "Enter six letters or numbers.",
     "moving": "Opening…",
     "submit": "Join"

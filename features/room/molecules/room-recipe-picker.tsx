@@ -3,7 +3,7 @@
 import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -13,6 +13,10 @@ import {
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import {
+  readHomeReturnState,
+  saveHomeReturnState,
+} from "@/lib/room-client/home-return-state";
 import {
   ROOM_START_DEFAULT,
   ROOM_START_PRESETS,
@@ -43,6 +47,10 @@ export function RoomRecipePicker({
   const t = useTranslations("app.createRoom.recipes");
   const { choice, setChoice } = useRoomStartChoice();
   const [open, setOpen] = useState(false);
+  // 開いたまま「自分でカスタム」の画面などへ移って戻ったら、開いたまま見せる（描画の後に読む）。
+  useEffect(() => {
+    if (readHomeReturnState().customizeOpen) setOpen(true);
+  }, []);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const phaseNames = { 1: t("phases.1"), 2: t("phases.2"), 3: t("phases.3") };
@@ -84,7 +92,8 @@ export function RoomRecipePicker({
         aria-controls={panelId}
         onClick={() => {
           if (!open) void captureAnalyticsEvent("room_customize_opened", {});
-          setOpen((value) => !value);
+          setOpen(!open);
+          saveHomeReturnState({ customizeOpen: !open });
         }}
       >
         <ChevronRight aria-hidden className={styles.chevron} />

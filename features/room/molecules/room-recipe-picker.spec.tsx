@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RoomRecipePicker } from "./room-recipe-picker";
 
@@ -50,6 +50,9 @@ function HomeWhileCreating({ pending }: { pending: boolean }) {
     </RoomStartChoiceProvider>
   );
 }
+
+// 開いた・選んだ状態はタブの控えに残るので、テストごとに消す。
+afterEach(() => sessionStorage.clear());
 
 const customize = () =>
   screen.getByRole("button", { name: "自分でカスタマイズ" });
@@ -208,5 +211,35 @@ describe("ルームを作るときの流れ", () => {
   it("作成中は流れを変えられず、組み立ての画面へも移れない", () => {
     renderHome(vi.fn(), true);
     expect(customize()).toBeDisabled();
+  });
+
+  it("組み立ての画面から戻ってホームを開き直すと、開いていたカスタマイズと選んだプリセットを元のまま出す", () => {
+    const first = render(
+      <RoomStartChoiceProvider>
+        <RoomRecipePicker name="recipe" customHref="/home/flow" />
+        <RoomStartSample />
+      </RoomStartChoiceProvider>,
+    );
+    fireEvent.click(customize());
+    fireEvent.click(screen.getByRole("radio", { name: /マインドマップ/ }));
+    fireEvent.click(screen.getByRole("link", { name: /^自分でカスタム/ }));
+    first.unmount();
+
+    const onSubmit = vi.fn();
+    renderHome(onSubmit);
+    expect(customize()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("radio", { name: /マインドマップ/ })).toBeChecked();
+    expect(screen.getByText("「マインドマップ」で作ります")).toBeVisible();
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith("mind-map");
+  });
+
+  it("閉じてから離れたホームは、開き直しても閉じたまま出す", () => {
+    const first = render(<HomeWhileCreating pending={false} />);
+    fireEvent.click(customize());
+    fireEvent.click(customize());
+    first.unmount();
+    render(<HomeWhileCreating pending={false} />);
+    expect(customize()).toHaveAttribute("aria-expanded", "false");
   });
 });

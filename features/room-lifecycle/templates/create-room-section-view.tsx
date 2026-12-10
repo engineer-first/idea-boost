@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { clearHomeReturnState } from "@/lib/room-client/home-return-state";
 import {
   readHomeThemeDraft,
   saveHomeThemeDraft,
@@ -51,19 +52,19 @@ export function CreateRoomSectionView({
   const t = useTranslations("app.createRoom");
   const custom = variant === "custom";
   const [input, setInput] = useState({ intentName, value: intentName ?? "" });
-  // ホームでは書きかけのテーマを控え、「自分でカスタム」の画面で引き継ぐ（描画の後に読む）。
+  // ホームでは書きかけのテーマを控え、「自分でカスタム」の画面で引き継ぐ。ホームへ戻ったときも
+  // 欄に戻す（描画の後に読む）。
   const changeName = (value: string) => {
     setInput({ intentName, value });
     if (!custom) saveHomeThemeDraft(value);
   };
   useEffect(() => {
-    if (!custom) return;
     const draft = readHomeThemeDraft();
     if (draft)
       setInput((current) =>
         current.value ? current : { ...current, value: draft },
       );
-  }, [custom]);
+  }, []);
   const draft =
     input.intentName === intentName ? input.value : (intentName ?? "");
   const tooLong = draft.trim().length > ROOM_CREATION_NAME_MAX;
@@ -104,8 +105,9 @@ export function CreateRoomSectionView({
                 // 組み立てる欄の中の別のフォーム（Portal で出す 2軸の名前など）の送信は、React の
                 // 木を伝ってここへ届く。このフォーム自身の送信だけで作る。
                 if (event.target !== event.currentTarget) return;
-                // 作るテーマは控えから消し、次の組み立てへ持ち越さない。
-                if (!custom) saveHomeThemeDraft("");
+                // 作るテーマとホームの開き方は控えから消し、次の組み立てやホームへ持ち越さない。
+                saveHomeThemeDraft("");
+                clearHomeReturnState();
                 const form = new FormData(event.currentTarget);
                 const name = String(form.get("name") ?? "");
                 // 組み立てた流れの設定一式があればそれで、無ければ選んだ見本で作る。
