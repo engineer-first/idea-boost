@@ -130,8 +130,9 @@
   gap: 4px;
   width: 100%;
 }
+/* 参加は小さく保ちつつ、エラー 1 行ぶんは空けておき、検証結果で参加の欄と下の履歴リンクを動かさない。 */
 .join [data-slot="field"] + div {
-  min-height: 0;
+  min-height: 1.75rem;
 }
 .joinAction {
   min-height: 44px;
@@ -178,6 +179,10 @@
   .joinForm {
     grid-template-columns: minmax(0, 1fr) 112px;
     gap: 8px;
+  }
+  /* 欄が狭く 2 行に折れると高さが変わるので、ボタンの下の空きまで 1 行で伸ばす。 */
+  .join [data-slot="field-error"] {
+    white-space: nowrap;
   }
 }
 /* 「自分でカスタマイズ」を開いて左の列が伸びても、右の付箋の絵を見える所に留める（2026-12-10 オーナーの指摘）。
