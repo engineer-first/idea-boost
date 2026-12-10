@@ -1,4 +1,7 @@
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import type {
+  PrdCard,
+  RoomContinuation,
+} from "@/contracts/canvas-continuation";
 // ルームの「ノート以外」の状態（メンバー一覧・進行状態・タイマー）に対する純粋関数群。
 // ノート (notes) は notes-reducer.ts が担当し、責務を分離する。
 //
@@ -195,6 +198,16 @@ export function applyContinuationServerMessage(
   return state;
 }
 
+// 続きのキャンバスの PRD の札の位置（ADR 0052）。真実は RoomDO にある。
+export function applyPrdCardServerMessage(
+  state: PrdCard | null,
+  message: ServerMessage,
+): PrdCard | null {
+  if (message.type === "snapshot") return message.prdCard ?? null;
+  if (message.type === "prd-card:updated") return message.card;
+  return state;
+}
+
 // フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
 export function applyBoardStrokeServerMessage(
   state: BoardStroke[],
@@ -381,6 +394,7 @@ export function applyMemberServerMessage(
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -486,6 +500,7 @@ export function applyVotingCompletionServerMessage(
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -595,6 +610,7 @@ export function applyDecisionServerMessage(
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":
@@ -718,6 +734,7 @@ export function applyPhaseServerMessage(
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error":

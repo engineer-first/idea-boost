@@ -173,6 +173,7 @@ export class RoomBroadcaster {
           | "image:added"
           | "image:placed"
           | "image:deleted"
+          | "prd-card:updated"
           | "branch:added"
           | "branch:deleted";
       }

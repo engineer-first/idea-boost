@@ -1262,6 +1262,31 @@
       "connect": "Connect your AI"
     }
   },
+  "prdCard": {
+    "tool": "PRD",
+    "toolHint": "Place or show the PRD card",
+    "title": "PRD",
+    "lead": "This is the same document as the outcome's PRD. What you write here appears there at the same time.",
+    "open": "Open full screen",
+    "move": "Move the PRD card",
+    "empty": "Not written yet",
+    "byAi": "AI",
+    "loading": "Loading…",
+    "unavailable": "Couldn't load the PRD. Open it full screen to try again.",
+    "insertMaterials": "Add screens and investments from the board",
+    "noMaterials": "There are no screens or investment results on the board yet.",
+    "continueAi": "Ask your AI to continue",
+    "continuePrompt": "Continue the \"{section}\" section of the PRD for the Idea Boost outcome (room ID: {roomId}). Read the current text, the decisions, and the board materials with get_prd_context, then add to the section without removing what is there, and save it with save_prd_draft.",
+    "materials": {
+      "screensHeading": "Screens on the board (as copied)",
+      "image": "Screen {number} (image)",
+      "codeOnly": "Screen {number} (code)",
+      "code": "Screen {number} (code): {summary}",
+      "investmentHeading": "Investment totals (budget ${budget}; one input, not the deciding factor)",
+      "total": "Presentation {order} (screen {screens}): ${amount}",
+      "totalNoScreens": "Presentation {order} (no screens): ${amount}"
+    }
+  },
   "outcomeMockup": {
     "title": "Make a mockup",
     "lead": "Draft the screens, then bring them back here. Each screen becomes a context card you can pass to AI on the canvas.",

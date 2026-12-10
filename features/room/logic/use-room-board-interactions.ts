@@ -137,6 +137,7 @@ export type RoomBoardInteractions = {
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerCaptureLost?: (event: ReactPointerEvent<HTMLDivElement>) => void;
   cancelCurrentNoteDrag: (includePrivate?: boolean) => void;
+  revealWorldCenter?: (center: { x: number; y: number }) => void;
   onPresencePointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPresencePointerLeave: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onNoteDragStart: (
@@ -926,6 +927,9 @@ export function useRoomBoardInteractions({
       onCursorLeave();
     },
     cancelCurrentNoteDrag,
+    /** 板の 1 点を、今の拡大率のまま画面の中央へ動かす（続きのキャンバスの PRD の札へ移る、ADR 0052）。 */
+    revealWorldCenter: (center: { x: number; y: number }) =>
+      followWorldCenter(center, cameraRef.current.zoom),
     onPresencePointerMove: handlePresencePointerMove,
     onPresencePointerLeave: handlePresencePointerLeave,
     onSharedNotesDragIntent: (ids, event, origin, anchorId) => {

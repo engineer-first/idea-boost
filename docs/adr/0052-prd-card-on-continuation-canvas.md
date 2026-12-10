@@ -74,5 +74,5 @@ date: "2026-12-10"
 
 - 判断の出どころ：盤面に PRD の文書を 1 つ置き、みんなと AI で同時に書く・誰か 1 人の AI のサブスクを使う・雛形が要る・人と AI がお互いの続きをやれることは 2026-12-10 のオーナーの依頼。札を窓にする・節を 1 つ足す・雛形を版 0 の節にだけ入れる・材料を押したときに写す・札の位置だけを続きのルームに持つ・全画面で書くことは AI の判断。
 - 関係する ADR：[ADR 0042](0042-prd-character-level-coediting.md)、[ADR 0044](0044-canvas-continuation-room.md)、[ADR 0046](0046-board-images-in-room-do.md)、[ADR 0049](0049-free-presentation-investment.md)。
-- 実装：[境界](../../contracts/prd-board-materials.ts)、[盤面の材料](../../workers/room/prd-board-materials.ts)、[MCP](../../workers/mcp/prd-mcp-server.ts)。
+- 実装：[境界](../../contracts/prd-board-materials.ts)、[盤面の材料](../../workers/room/prd-board-materials.ts)、[MCP](../../workers/mcp/prd-mcp-server.ts)、[札の位置](../../workers/room/prd-card.ts)、[札をつなぐ画面](../../features/room/containers/continuation-prd.tsx)、[盤面の材料の文字](../../features/room/logic/prd-board-materials.ts)。
 - コードの確認日：2026-12-10。
