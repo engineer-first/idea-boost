@@ -291,3 +291,11 @@ describe("組み立ての画面からホームへ戻ったとき", () => {
     expect(readHomeReturnState()).toEqual({});
   });
 });
+
+it("ホームの作成の欄は一言の見出しを画面に出さず、読み上げでは「ルームを作成」の見出しで辿れる", () => {
+  render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+  expect(screen.queryByText(/使われるアイデアまで/)).toBeNull();
+  expect(
+    screen.getByRole("heading", { level: 2, name: "ルームを作成" }),
+  ).toHaveClass("sr-only");
+});

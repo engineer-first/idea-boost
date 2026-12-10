@@ -1,6 +1,6 @@
 // ホーム「ルームに参加」セクションの表示専用。
 // 招待ページへ進むコード入力と、遷移中・入力エラーを表示する。
-import { LogIn } from "lucide-react";
+// 招待された人の入口。作成が主役なので、作成の欄の下で小さく控えめに置く（2026-12-10 オーナーの指摘）。
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,15 +36,10 @@ export function JoinRoomSectionView({
     <Card className={styles.join} data-testid="home-join-room">
       <div className={styles.joinLayout}>
         <CardHeader className={styles.joinHeader}>
-          <div className={styles.joinIcon}>
-            <LogIn className="size-5" aria-hidden />
-          </div>
-          <div className="space-y-1.5">
-            <h2>{t("title")}</h2>
-            <CardDescription className={styles.description}>
-              {t("description")}
-            </CardDescription>
-          </div>
+          <h2>{t("title")}</h2>
+          <CardDescription className={styles.description}>
+            {t("description")}
+          </CardDescription>
         </CardHeader>
         <CardContent className={styles.joinContent}>
           <form
@@ -55,6 +50,7 @@ export function JoinRoomSectionView({
             <RoomEntryField
               id="code"
               label={t("label")}
+              hideLabel
               name="code"
               value={code}
               onChange={(event) => onCodeChange(event.target.value)}

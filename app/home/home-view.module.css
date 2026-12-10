@@ -60,9 +60,6 @@
   justify-content: flex-end;
   margin-top: 20px;
 }
-.history a {
-  color: var(--foreground);
-}
 .history a:focus-visible {
   outline-color: var(--ib-color-primary);
 }

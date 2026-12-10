@@ -151,9 +151,7 @@
         "loadFailed": "残した流れを読めませんでした。"
       }
     },
-    "titleLead": "困りごとから、",
-    "titleGap": "",
-    "titleRest": "使われるアイデアまで。"
+    "sectionTitle": "ルームを作成"
   },
   "joinRoom": {
     "title": "ルームに参加",

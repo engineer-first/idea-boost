@@ -2,7 +2,8 @@
 // Server Action や認証は app/home/page.tsx の責務。
 // アプリ名 Idea Boost は root layout の AppHeader のみが担う。
 //
-// UX: 作成を主役にし、招待コードによる参加をすぐ下の段で案内する。
+// UX: 作成を主役にし、招待コードによる参加をすぐ下の段で小さく案内する。成果の一覧へのリンクは
+// 右下でいちばん目立たないよう、補足の文字にする。
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -81,7 +82,7 @@ export function HomeView({
         <nav aria-label={t("historyAria")} className={styles.history}>
           <Link
             href="/completed-rooms"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-base font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <span className="underline underline-offset-4">{t("history")}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden />
