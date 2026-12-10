@@ -113,7 +113,11 @@ vi.mock("../logic/room-notify", () => ({
 
 import { NOTE_WIDTH } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
-import { PHASE_STEP_COUNTS, type RoomPhase } from "@/contracts/phase";
+import {
+  isGroupingStep,
+  PHASE_STEP_COUNTS,
+  type RoomPhase,
+} from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type {
   Carryover,
@@ -7557,9 +7561,48 @@ describe("本流の整理で、人の手でグループにする・解く", () =
         fireEvent.pointerDown(surface, point);
         fireEvent.pointerUp(surface, point);
       }
+      // 整理のステップでは付箋を選べる（空振りして黙って通らないよう確かめる）。
+      if (isGroupingStep(buildPhaseStep(step, phase)))
+        expect(
+          screen
+            .getAllByTestId("note-card")
+            .filter((card) => card.dataset.selected === "true"),
+        ).toHaveLength(2);
       expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
     },
   );
+
+  it("並べ替えたルームで問いのフェーズに置いた整理でも、付箋を選んで操作の帯を出さない", () => {
+    connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
+      ],
+      {
+        phase: {
+          kind: "step",
+          phase: 2,
+          step: 3,
+          stepKind: "group",
+          stepId: "xg2",
+        },
+        flowSteps: [
+          { id: "2-1", phase: 2, kind: "write" },
+          { id: "2-2", phase: 2, kind: "share" },
+          { id: "xg2", phase: 2, kind: "group" },
+          { id: "2-3", phase: 2, kind: "vote" },
+          { id: "2-4", phase: 2, kind: "decide" },
+        ],
+      },
+    );
+    selectNotes(2);
+    expect(
+      screen
+        .getAllByTestId("note-card")
+        .filter((card) => card.dataset.selected === "true"),
+    ).toHaveLength(2);
+    expect(screen.queryByRole("toolbar", { name: "選んだ付箋" })).toBeNull();
+  });
 
   it("グループの付箋を選んで Ctrl + Shift + G を押すと、離して並べるよう RoomDO に頼む", () => {
     const { socket } = connectWithSnapshot(

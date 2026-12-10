@@ -2462,25 +2462,22 @@ export function RoomBoardCanvas({
                               }
                             : undefined
                         }
-                        onArrange={
-                          phase.kind === "free" && onPlaceNotes
-                            ? (arrangement) =>
-                                // すでにその位置にある付箋は送らない。
-                                onPlaceNotes(
-                                  arrangeNotes(
-                                    selectedSharedNotes,
-                                    arrangement,
-                                  ).filter(
-                                    (next) =>
-                                      !selectedSharedNotes.some(
-                                        (note) =>
-                                          note.id === next.id &&
-                                          note.x === next.x &&
-                                          note.y === next.y,
-                                      ),
-                                  ),
-                                )
-                            : undefined
+                        onArrange={(arrangement) =>
+                          // すでにその位置にある付箋は送らない。
+                          onPlaceNotes(
+                            arrangeNotes(
+                              selectedSharedNotes,
+                              arrangement,
+                            ).filter(
+                              (next) =>
+                                !selectedSharedNotes.some(
+                                  (note) =>
+                                    note.id === next.id &&
+                                    note.x === next.x &&
+                                    note.y === next.y,
+                                ),
+                            ),
+                          )
                         }
                       />
                     </div>
