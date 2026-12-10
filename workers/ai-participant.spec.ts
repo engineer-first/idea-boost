@@ -20,6 +20,7 @@ import {
   arrangeSharingPresenter,
   connectRoomAs,
   createRoomAs,
+  joinRoomAs,
   type RoomSocket,
   runInRoomDO,
   startTimerForTest,
@@ -389,6 +390,82 @@ describe("自分の AI が参加者になる（MCP）", () => {
     expect(aiNoteIds.size).toBe(15);
     person.socket.close();
   }, 60_000);
+
+  it("外された人・抜けた人の AI は、それ以後は読めず書けない", async () => {
+    const room = await createRoomAs(owner);
+    await joinRoomAs(visitor, room.inviteCode);
+    const visitorAi = await connectAi(visitor);
+    await mcpTool(visitorAi, "join_room", {});
+    expect(
+      (await mcpTool(visitorAi, "read_room", { roomId: room.roomId })).isError,
+    ).toBeFalsy();
+    const person = await Person.connect(owner, room.roomId);
+    person.send({
+      type: "member:remove",
+      targetUserId: visitor.sub,
+      operationId: crypto.randomUUID(),
+    });
+    await person.until("member_left");
+    expect(
+      refusal(await mcpTool(visitorAi, "read_room", { roomId: room.roomId })),
+    ).toContain("join_room");
+    expect(
+      refusal(
+        await mcpTool(visitorAi, "write_note", {
+          roomId: room.roomId,
+          content: "外された後",
+        }),
+      ),
+    ).toContain("join_room");
+    person.socket.close();
+  });
+
+  it("招待コードの席も、締め切った後・続きのルームに入れない人は読めない", async () => {
+    const room = await createRoomAs(owner);
+    const visitorAi = await connectAi(visitor);
+    await mcpTool(visitorAi, "join_room", { inviteCode: room.inviteCode });
+    await runInRoomDO(room.roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO room_entry_lock(id,locked_at) VALUES(1,?)",
+        Date.now(),
+      ),
+    );
+    expect(
+      refusal(await mcpTool(visitorAi, "read_room", { roomId: room.roomId })),
+    ).toContain("join_room");
+    expect(
+      refusal(
+        await mcpTool(visitorAi, "join_room", { inviteCode: room.inviteCode }),
+      ),
+    ).toContain("締め切");
+
+    // 成果から続けたルームは、元の成果を見返せる人だけが招待コードで入れる（ADR 0044）。
+    const continued = await createRoomAs(owner);
+    await runInRoomDO(continued.roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO room_continuation(id,origin_room_id,origin_expires_at,cards_json) VALUES(1,?,?,'[]')",
+        crypto.randomUUID(),
+        Date.now() + 86_400_000,
+      ),
+    );
+    expect(
+      refusal(
+        await mcpTool(visitorAi, "join_room", {
+          inviteCode: continued.inviteCode,
+        }),
+      ),
+    ).toContain("入れません");
+  });
+
+  it("終わったルームには入れない", async () => {
+    const room = await createRoomAs(owner);
+    const ai = await connectAi(owner);
+    await runInRoomDO(room.roomId, (instance) => instance.disband(owner.sub));
+    const result = await mcpTool(ai, "join_room", {
+      inviteCode: room.inviteCode,
+    });
+    expect(result.isError).toBe(true);
+  });
 
   it("道具を呼べる回数に上限がある", async () => {
     const room = await createRoomAs(owner);

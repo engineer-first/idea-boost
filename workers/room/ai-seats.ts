@@ -57,7 +57,19 @@ const AI_NOTE_COLOR = "sky" as const;
 /** 待つときに、次に読むまでの目安。 */
 const WAIT_READ_SECONDS = 15;
 
-type SeatRow = { seat_id: string; owner_user_id: string; calls: number };
+type SeatVia = "member" | "invite";
+type SeatRow = {
+  seat_id: string;
+  owner_user_id: string;
+  via: SeatVia;
+  calls: number;
+};
+/** 持ち主が今もその形でルームに入れるか。抜けた・外された・締め切った後は使わせない。RoomDO が渡す。 */
+export type AiSeatGate = (ownerUserId: string, via: SeatVia) => boolean;
+
+/** 席の無い・使えないルームと、無いルームは同じ文で断る。 */
+export const AI_SEAT_MISSING =
+  "このルームに AI の席がありません。先に join_room で参加してください。";
 
 export function listAiSeats(sql: SqlStorage): AiSeat[] {
   return sql
@@ -77,7 +89,7 @@ function findSeat(sql: SqlStorage, ownerUserId: string): SeatRow | null {
   return (
     sql
       .exec<SeatRow>(
-        "SELECT seat_id, owner_user_id, calls FROM ai_seats WHERE owner_user_id = ?1",
+        "SELECT seat_id, owner_user_id, via, calls FROM ai_seats WHERE owner_user_id = ?1",
         ownerUserId,
       )
       .toArray()[0] ?? null
@@ -102,10 +114,19 @@ export function joinAiSeat(
   sql: SqlStorage,
   broadcaster: RoomBroadcaster,
   ownerUserId: string,
+  via: SeatVia,
 ): AiSeatResult<{ seatId: string }> {
   if (isRoomClosed(sql)) return refused("このルームは終わっています。");
   const existing = findSeat(sql, ownerUserId);
-  if (existing) return { kind: "ok", value: { seatId: existing.seat_id } };
+  if (existing) {
+    // 招待コードで作った席に、参加者になってから入り直したら、参加者の席として扱う。
+    if (existing.via !== via && via === "member")
+      sql.exec(
+        "UPDATE ai_seats SET via = 'member' WHERE seat_id = ?1",
+        existing.seat_id,
+      );
+    return { kind: "ok", value: { seatId: existing.seat_id } };
+  }
   const count = Number(
     sql.exec("SELECT COUNT(*) AS count FROM ai_seats").one().count,
   );
@@ -115,9 +136,10 @@ export function joinAiSeat(
     );
   const seatId = crypto.randomUUID();
   sql.exec(
-    "INSERT INTO ai_seats (seat_id, owner_user_id, created_at) VALUES (?1, ?2, ?3)",
+    "INSERT INTO ai_seats (seat_id, owner_user_id, via, created_at) VALUES (?1, ?2, ?3, ?4)",
     seatId,
     ownerUserId,
+    via,
     Date.now(),
   );
   broadcaster.broadcastToAll({ type: "ai-seat:joined", seat: { seatId } });
@@ -129,10 +151,10 @@ function takeSeat(
   sql: SqlStorage,
   ownerUserId: string,
   count: boolean,
+  gate: AiSeatGate,
 ): SeatRow | string {
   const seat = findSeat(sql, ownerUserId);
-  if (!seat)
-    return "このルームに AI の席がありません。先に join_room で参加してください。";
+  if (!seat || !gate(seat.owner_user_id, seat.via)) return AI_SEAT_MISSING;
   if (seat.calls >= AI_SEAT_CALL_LIMIT)
     return "このルームで AI が使える回数の上限に達しました。";
   if (count)
@@ -165,7 +187,10 @@ function humanNotesNeeded(
     );
     most = Math.max(most, written);
   }
-  return Math.max(0, AI_HUMAN_NOTES_FIRST - most);
+  const needed = Math.max(0, AI_HUMAN_NOTES_FIRST - most);
+  // 参加者でない持ち主には、ほかの人の手元の枚数を数で渡さない（書けるかどうかだけ）。
+  if (people.length === 1 && people[0] === ownerUserId) return needed;
+  return needed > 0 ? AI_HUMAN_NOTES_FIRST : 0;
 }
 
 /** このステップで AI が書いた付箋（まだ盤面に出していないもの）の数。 */
@@ -383,8 +408,9 @@ export function readAiRoom(
   roomId: string,
   ownerUserId: string,
   count: boolean,
+  gate: AiSeatGate,
 ): AiSeatResult<AiRoomView> {
-  const seat = takeSeat(sql, ownerUserId, count);
+  const seat = takeSeat(sql, ownerUserId, count, gate);
   if (typeof seat === "string") return refused(seat);
   return { kind: "ok", value: buildView(sql, roomId, seat) };
 }
@@ -395,8 +421,9 @@ export function writeAiNote(
   roomId: string,
   ownerUserId: string,
   content: string,
+  gate: AiSeatGate,
 ): AiSeatResult<AiRoomView> {
-  const seat = takeSeat(sql, ownerUserId, true);
+  const seat = takeSeat(sql, ownerUserId, true, gate);
   if (typeof seat === "string") return refused(seat);
   const phase = getPhase(sql);
   const notePhase = notePhaseOf(phase);
@@ -439,8 +466,9 @@ export function voteAiNote(
   ownerUserId: string,
   noteId: string,
   kind: DotVoteKind,
+  gate: AiSeatGate,
 ): AiSeatResult<AiRoomView> {
-  const seat = takeSeat(sql, ownerUserId, true);
+  const seat = takeSeat(sql, ownerUserId, true, gate);
   if (typeof seat === "string") return refused(seat);
   const phase = getPhase(sql);
   const notePhase = notePhaseOf(phase);

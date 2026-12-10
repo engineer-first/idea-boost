@@ -1850,20 +1850,39 @@ export class RoomDO extends DurableObject {
     via: "member" | "invite",
   ): Promise<AiSeatResult<{ seatId: string }>> {
     this.closeExpiredIdleRoom();
-    const allowed =
-      via === "member"
-        ? this.isMember(ownerUserId)
-        : !isEntryLocked(this.sql) || isMember(this.sql, ownerUserId);
-    if (!allowed)
+    if (via === "member" && !this.isMember(ownerUserId))
       return {
         kind: "refused",
-        reason:
-          via === "member"
-            ? "あなたが参加している進行中のルームが見つかりません。"
-            : "このルームは参加を締め切っています。",
+        reason: "あなたが参加している進行中のルームが見つかりません。",
+      };
+    if (via === "invite" && !this.mayUseAiSeat(ownerUserId, "invite"))
+      return {
+        kind: "refused",
+        reason: isEntryLocked(this.sql)
+          ? "このルームは参加を締め切っています。"
+          : "このルームには入れません。",
       };
     return this.ctx.storage.transactionSync(() =>
-      joinAiSeat(this.sql, this.broadcaster, ownerUserId),
+      joinAiSeat(
+        this.sql,
+        this.broadcaster,
+        ownerUserId,
+        isMember(this.sql, ownerUserId) ? "member" : via,
+      ),
+    );
+  }
+
+  /**
+   * AI の席の持ち主が、今もその形でルームに入れるか。参加者なら使える。招待コードで作った席は、
+   * 人が招待コードで入るときと同じく、締め切り前で、続きのルームなら元の成果を見返せる人だけ（ADR 0044）。
+   * 抜けた・外された人の、参加者として作った席は使えない。
+   */
+  private mayUseAiSeat(ownerUserId: string, via: "member" | "invite"): boolean {
+    if (this.isMember(ownerUserId)) return true;
+    return (
+      via === "invite" &&
+      !isEntryLocked(this.sql) &&
+      mayEnterContinuation(this.sql, ownerUserId)
     );
   }
 
@@ -1874,7 +1893,9 @@ export class RoomDO extends DurableObject {
     count: boolean,
   ): Promise<AiSeatResult<AiRoomView>> {
     return this.ctx.storage.transactionSync(() =>
-      readAiRoom(this.sql, roomId, ownerUserId, count),
+      readAiRoom(this.sql, roomId, ownerUserId, count, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
     );
   }
 
@@ -1884,7 +1905,9 @@ export class RoomDO extends DurableObject {
     content: string,
   ): Promise<AiSeatResult<AiRoomView>> {
     return this.ctx.storage.transactionSync(() =>
-      writeAiNote(this.sql, roomId, ownerUserId, content),
+      writeAiNote(this.sql, roomId, ownerUserId, content, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
     );
   }
 
@@ -1895,7 +1918,9 @@ export class RoomDO extends DurableObject {
     kind: DotVoteKind,
   ): Promise<AiSeatResult<AiRoomView>> {
     return this.ctx.storage.transactionSync(() =>
-      voteAiNote(this.sql, roomId, ownerUserId, noteId, kind),
+      voteAiNote(this.sql, roomId, ownerUserId, noteId, kind, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
     );
   }
 

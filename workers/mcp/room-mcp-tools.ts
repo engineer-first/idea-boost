@@ -16,6 +16,7 @@ import {
 import type { ApiWorkerEnv } from "../api-worker";
 import { findRoomByCode, findRoomById } from "../lib/db";
 import { namedDurableObject } from "../lib/durable-object-location";
+import { AI_SEAT_MISSING } from "../room/ai-seats";
 import { accountStub } from "../room-participation-api";
 
 /**
@@ -29,7 +30,8 @@ export const ROOM_INSTRUCTIONS =
   `書くのは人が先です（人が ${AI_HUMAN_NOTES_FIRST} 枚書いてから。1 ステップ ${AI_NOTES_PER_STEP} 枚まで）。人の付箋の言い換えではなく、別の立場・別の見方の付箋を短く書いてください。` +
   "AI はステップを進めない・決めない・付箋を動かさない・消さない。決めるのは人です。付箋に名前は書かないでください。";
 
-const NOT_FOUND = "ルームが見つかりません。";
+// 無いルームと、席の無い・使えないルームは同じ文で断る（ルームがあるかを文の違いで分けない）。
+const NOT_FOUND = AI_SEAT_MISSING;
 const WAIT_POLL_MS = 3000;
 
 export const ROOM_TOOLS = [
