@@ -67,6 +67,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
   type BoardPermissions,
   canDeleteBoardNote,
+  canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { findLatestStrokeBy } from "../logic/board-strokes";
@@ -126,6 +127,7 @@ import {
   type FreeBoardHoldState,
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
+import { useGroupShortcuts } from "../logic/use-group-shortcuts";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
@@ -299,6 +301,8 @@ export type RoomBoardCanvasProps = {
     width: number;
     height: number;
     noteDisplayScale?: number;
+    /** ボードの上にある間の倍率。置いた後の付箋と同じ形（幅・高さ・文字）をこの倍率で描く。 */
+    boardZoom?: number;
     unscaledNoteHeight?: number;
     clipPath?: string;
   } | null;
@@ -960,6 +964,8 @@ export function RoomBoardCanvas({
   useEffect(() => {
     if (phoneAddMode && selectionIds.length === 0) setPhoneAddMode(false);
   }, [phoneAddMode, selectionIds.length]);
+  // マイ付箋のドラッグプレビューを、置いた後の付箋の元の大きさから拡大・縮小する倍率。
+  const previewScale = dragPreview?.boardZoom ?? dragPreview?.noteDisplayScale;
   const renderGroups = getBoardRenderGroups(
     // たたんだ枝で隠した付箋は枠に含めない。
     hiddenNoteIds.size > 0
@@ -1427,6 +1433,40 @@ export function RoomBoardCanvas({
         canDeleteBoardNote(phase, note, currentUserId) &&
         decision?.noteId !== note.id,
     );
+  // フリーボードで選んだ付箋をグループにする・解く。選択バーと Ctrl / Cmd + G で使う。
+  // 投票中・決定中など、グループを変えられないとき（permissions.canGroupNote が偽）は出さない。
+  const freeBoardGroup = (() => {
+    if (
+      phase.kind !== "free" ||
+      !permissions.canGroupNote ||
+      isDisconnected ||
+      boardInteractionBlocked ||
+      !onGroupCreate ||
+      !onGroupDelete
+    )
+      return null;
+    const ids = selectedSharedNotes.map((note) => note.id);
+    const { canGroup, containing } = freeBoardGroupActions(ids, groups);
+    const nameOf = (letter: string) =>
+      selectionMessages("groupName", { letter });
+    return {
+      onGroup: canGroup
+        ? () =>
+            onGroupCreate(nameOf(nextFreeBoardGroupLetter(groups, nameOf)), ids)
+        : null,
+      onUngroup:
+        containing.length > 0
+          ? () => {
+              for (const group of containing) onGroupDelete(group.id);
+            }
+          : null,
+    };
+  })();
+  useGroupShortcuts({
+    scopeRef: boardScrollerRef,
+    onGroup: freeBoardGroup?.onGroup ?? null,
+    onUngroup: freeBoardGroup?.onUngroup ?? null,
+  });
   // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
   function keepFocusOnBoard() {
@@ -1437,7 +1477,9 @@ export function RoomBoardCanvas({
       !(active instanceof HTMLElement) ||
       active === scroller ||
       !scroller.contains(active) ||
-      active.closest("input, textarea, [contenteditable='true']")
+      active.closest(
+        "input, textarea:not([data-note-key-target]), [contenteditable='true']",
+      )
     )
       return;
     scroller.focus({ preventScroll: true });
@@ -1500,13 +1542,16 @@ export function RoomBoardCanvas({
             ? handler("onDeleteSelection", deleteSelection)
             : undefined
         }
+        // 板の付箋は、その場（付箋の中）で直す。フリーボードは誰の付箋でも、本流は書いた本人だけ。
+        editsInPlace
         canEditNote={
           sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
           permissions.canEditNote &&
-          phase.kind === "step" &&
-          !isPersonalWritingStep(phase) &&
-          !note.excluded
+          canRewriteBoardNote(phase, note, currentUserId, {
+            voting: freeVoting,
+            decidedNoteId: decision?.noteId,
+          })
         }
         canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
         canExcludeNote={
@@ -2092,42 +2137,7 @@ export function RoomBoardCanvas({
                             selectedSharedNotes.map((note) => note.id),
                           )
                         }
-                        group={
-                          phase.kind === "free" &&
-                          onGroupCreate &&
-                          onGroupDelete
-                            ? (() => {
-                                const ids = selectedSharedNotes.map(
-                                  (note) => note.id,
-                                );
-                                const { canGroup, containing } =
-                                  freeBoardGroupActions(ids, groups);
-                                const nameOf = (letter: string) =>
-                                  selectionMessages("groupName", { letter });
-                                return {
-                                  onGroup: canGroup
-                                    ? () =>
-                                        onGroupCreate(
-                                          nameOf(
-                                            nextFreeBoardGroupLetter(
-                                              groups,
-                                              nameOf,
-                                            ),
-                                          ),
-                                          ids,
-                                        )
-                                    : null,
-                                  onUngroup:
-                                    containing.length > 0
-                                      ? () => {
-                                          for (const group of containing)
-                                            onGroupDelete(group.id);
-                                        }
-                                      : null,
-                                };
-                              })()
-                            : undefined
-                        }
+                        group={freeBoardGroup ?? undefined}
                         branch={
                           branchAvailable
                             ? {
@@ -2529,27 +2539,36 @@ export function RoomBoardCanvas({
                   top: dragPreview.top,
                   clipPath: dragPreview.clipPath,
                   width:
-                    dragPreview.noteDisplayScale === undefined
-                      ? dragPreview.width
-                      : NOTE_WIDTH,
+                    previewScale === undefined ? dragPreview.width : NOTE_WIDTH,
                   height: dragPreview.unscaledNoteHeight ?? dragPreview.height,
-                  ...(dragPreview.noteDisplayScale === undefined
+                  ...(previewScale === undefined
                     ? {}
                     : {
-                        transform: `scale(${dragPreview.noteDisplayScale})`,
+                        transform: `scale(${previewScale})`,
                         transformOrigin: "top left",
                       }),
                 }}
               >
                 <p
-                  className={`min-h-0 flex-1 overflow-hidden p-2 text-foreground ${dragPreview.noteDisplayScale === undefined ? "text-sm" : ""}`}
+                  className={
+                    dragPreview.boardZoom === undefined
+                      ? `min-h-0 flex-1 overflow-hidden p-2 text-foreground ${dragPreview.noteDisplayScale === undefined ? "text-sm" : ""}`
+                      : // 盤面の付箋の本文（NoteCard の textarea）と同じ余白・折り返しにする。
+                        "min-h-0 flex-1 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
+                  }
                   style={
-                    dragPreview.noteDisplayScale === undefined
-                      ? undefined
-                      : getMapDragPreviewTextStyle(
-                          dragPreview.noteDisplayScale,
-                          dragPreview.unscaledNoteHeight ?? dragPreview.height,
-                        )
+                    dragPreview.boardZoom !== undefined
+                      ? {
+                          fontSize: `${dragPreview.note.fontSize}px`,
+                          lineHeight: `${Math.ceil(dragPreview.note.fontSize * 1.5)}px`,
+                        }
+                      : dragPreview.noteDisplayScale === undefined
+                        ? undefined
+                        : getMapDragPreviewTextStyle(
+                            dragPreview.noteDisplayScale,
+                            dragPreview.unscaledNoteHeight ??
+                              dragPreview.height,
+                          )
                   }
                 >
                   {/* 編集を確定した直後に運ぶと、保存の応答前は下書きだけが新しい。 */}

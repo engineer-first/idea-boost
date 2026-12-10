@@ -20,6 +20,11 @@ import {
 import { listAiSeatIds } from "./ai-seats";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
+import {
+  type ContentLockContext,
+  isNoteContentLocked,
+  loadContentLockContext,
+} from "./note-content-lock";
 import { getPhase } from "./phase";
 import { listVoteStickerRows, type VoteStickerRow } from "./votes";
 
@@ -527,6 +532,7 @@ export function restoreNotesForBulkOperation(
 export function deleteNote(sql: SqlStorage, noteId: string): void {
   sql.exec("DELETE FROM note_bulk_exclusions WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM note_appearances WHERE note_id = ?1", noteId);
+  sql.exec("DELETE FROM note_content_history WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM notes WHERE id = ?1", noteId);
   // 付箋が無くなった枝は残さない（画面も、消えた付箋の枝は描かない）。
   sql.exec(
@@ -574,6 +580,8 @@ type NoteExtras = {
   stickers: Map<string, VoteStickerRow[]>;
   // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
   aiSeatIds: Set<string>;
+  // 中身をもう直せないかの判定に使う、評価の始まりと決めた付箋。
+  contentLock: ContentLockContext;
 };
 
 // noteId を渡すとその 1 枚だけ、省くと部屋の全付箋の分を読む。
@@ -614,6 +622,7 @@ function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
     exclusions,
     stickers,
     aiSeatIds: listAiSeatIds(sql),
+    contentLock: loadContentLockContext(sql),
   };
 }
 
@@ -669,6 +678,9 @@ function projectNote(
       })),
     ...(extras.aiSeatIds.has(row.author_id)
       ? { aiAuthored: true as const }
+      : {}),
+    ...(isNoteContentLocked(row, stickers.length, extras.contentLock)
+      ? { contentLocked: true as const }
       : {}),
   };
 }

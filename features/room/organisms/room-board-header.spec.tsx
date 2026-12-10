@@ -1267,6 +1267,31 @@ describe("RoomBoardHeader", () => {
     );
   });
 
+  it("フェーズの変わり目の動きの間は決定事項を隠し、動きが終わると運んだ物と入れ替わるよう待たずに出す", () => {
+    const { rerender } = render(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(2) })}
+        isPhaseTransitioning
+      />,
+    );
+    const wrapper = screen
+      .getByTestId("board-context-hud")
+      .closest<HTMLElement>("[data-phase-transitioning]");
+    if (!wrapper) throw new Error("決定事項を包む要素が無い");
+    expect(wrapper).toHaveClass("opacity-0");
+
+    rerender(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(2) })}
+        isPhaseTransitioning={false}
+      />,
+    );
+
+    expect(wrapper).not.toHaveClass("opacity-0");
+    // 運んだ物はその場で消えるので、ゆっくり出すと一度消えて見える。
+    expect(wrapper.className).not.toMatch(/\btransition-opacity\b/);
+  });
+
   it("折り畳んでもフェーズ名・番号・進捗が読め、概要から正式名を確認できる", () => {
     const { rerender } = render(
       <RoomBoardHeader

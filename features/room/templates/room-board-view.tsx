@@ -81,7 +81,10 @@ import {
 } from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
-import { getBoardPermissions } from "../logic/board-permissions";
+import {
+  canRewriteBoardNote,
+  getBoardPermissions,
+} from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
@@ -277,6 +280,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
 
 // 何も外していないときの値。毎回新しい配列を作らず、配る先の再描画を増やさない。
 const NO_SKIPPED_STEPS: SkippedSteps = [];
+const NO_GROUPS: PersistentGroup[] = [];
 
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
@@ -860,10 +864,21 @@ export function RoomBoardView({
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
   const isPhoneVoting = isPhoneBoard && isVoting;
+  // フリーボードでグループ分けを切っている間は、枠・名前・グループにする操作・AI の入口を出さない。
+  // グループは消さずに残し、入れ直すと同じ形で出る。
+  const freeGroupingOff =
+    phase.kind === "free" &&
+    !isBoardFeatureOn(boardFeatures?.features, "grouping");
   const permissions = {
     ...phasePermissions,
     canShowVote: phasePermissions.canShowVote || isFreeVoting,
     canVote: phasePermissions.canVote || isFreeVoting,
+    // フリーボードの投票中・決定中は、票と決定が指す物を変えないよう、グループを変えない。
+    canGroupNote:
+      phasePermissions.canGroupNote &&
+      !isFreeVoting &&
+      !(phase.kind === "free" && freeDecideMode) &&
+      !freeGroupingOff,
     canMoveNote:
       phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
   };
@@ -957,9 +972,10 @@ export function RoomBoardView({
     selectedSharedNote !== null &&
     !boardInteractionBlocked &&
     permissions.canEditNote &&
-    phase.kind === "step" &&
-    !isPersonalWritingStep(phase) &&
-    !isResultStep(phase) &&
+    canRewriteBoardNote(phase, selectedSharedNote, currentUserId, {
+      voting: isFreeVoting,
+      decidedNoteId: decision?.noteId,
+    }) &&
     !outcomePublished;
   const [editCardNoteId, setEditCardNoteId] = useState<string | null>(null);
   const editCardNote =
@@ -1282,7 +1298,7 @@ export function RoomBoardView({
       if (
         !(target instanceof HTMLElement) ||
         target.closest(
-          "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu']",
+          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
         )
       )
         return;
@@ -1314,7 +1330,7 @@ export function RoomBoardView({
       if (!(target instanceof HTMLElement)) return;
       if (
         target.closest(
-          "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu']",
+          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
         )
       )
         return;
@@ -1589,7 +1605,7 @@ export function RoomBoardView({
   ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
-    autoGrouping && phase.kind === "free"
+    autoGrouping && phase.kind === "free" && !freeGroupingOff
       ? (buttonClassName: string, side: "top" | "right") => (
           <AutoGroupButton
             {...autoGrouping}
@@ -3167,7 +3183,7 @@ export function RoomBoardView({
                   event.keyCode !== 229 &&
                   !event.repeat &&
                   !target.closest(
-                    'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="alertdialog"], dialog',
+                    'input, textarea:not([data-note-key-target]), select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]:not([data-note-key-target]), [role="dialog"], [role="alertdialog"], dialog',
                   ) &&
                   !document.querySelector(
                     '[role="dialog"], [role="alertdialog"], dialog[open]',
@@ -3185,10 +3201,14 @@ export function RoomBoardView({
                   }
                   return;
                 }
+                // 選んだ付箋の打ち始めを待つ欄も、付箋の表面と同じに扱う。
+                const noteKeyTarget =
+                  target instanceof HTMLElement &&
+                  (target.dataset.canvasNoteSurface === "true" ||
+                    target.dataset.noteKeyTarget !== undefined);
                 if (
                   !(target instanceof HTMLElement) ||
-                  (target.dataset.canvasNoteSurface !== "true" &&
-                    target.dataset.adoptTarget !== "true") ||
+                  (!noteKeyTarget && target.dataset.adoptTarget !== "true") ||
                   event.nativeEvent.isComposing ||
                   event.keyCode === 229 ||
                   event.key === "Escape" ||
@@ -3206,7 +3226,7 @@ export function RoomBoardView({
                 const customSemanticKey =
                   event.key === "Enter" ||
                   event.key === " " ||
-                  (target.dataset.canvasNoteSurface === "true" &&
+                  (noteKeyTarget &&
                     (event.key === "Delete" ||
                       event.key === "Backspace" ||
                       (event.shiftKey && event.key === "F10") ||
@@ -3320,6 +3340,19 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
+                freeGrouping={
+                  phase.kind === "free" && boardFeatures
+                    ? {
+                        on: !freeGroupingOff,
+                        disabled: boardFeatures.disabled,
+                        onToggle: () =>
+                          boardFeatures.change({
+                            ...boardFeatures.features,
+                            grouping: freeGroupingOff,
+                          }),
+                      }
+                    : undefined
+                }
                 freeDecide={
                   phase.kind === "free"
                     ? {
@@ -3370,7 +3403,7 @@ export function RoomBoardView({
                   moveHistory={moveHistoryControls}
                   notes={renderedNotes}
                   movePreviews={movePreviews}
-                  groups={groups}
+                  groups={freeGroupingOff ? NO_GROUPS : groups}
                   phase={phase}
                   permissions={permissions}
                   decision={decision}

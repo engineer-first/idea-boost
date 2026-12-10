@@ -23,9 +23,11 @@ import type { RoomBroadcaster, SocketAttachment } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import {
   canViewBoardGroup,
+  isFreeBoardGroupingOff,
   listBoardGroups,
   listGroups,
   listPhaseGroups,
+  regroupFreeBoardAfterMove,
   saveGroups,
 } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
@@ -807,16 +809,19 @@ export const moveHandlers: MessageHandlers<
       denied("history-conflict");
       return;
     }
+    // フリーボードでグループ分けを切っている間は、付箋の位置だけを戻し、見えないグループは変えない。
+    const keepGroups = isFreeBoardGroupingOff(ctx.sql);
     const currentGroups = listGroups(ctx.sql);
     if (
-      !sourceReceipt.groupsAfter.every((group) =>
+      !keepGroups &&
+      (!sourceReceipt.groupsAfter.every((group) =>
         currentGroups.some((current) => groupMatches(group, current)),
       ) ||
-      sourceReceipt.groupsBefore.some(
-        (group) =>
-          !sourceReceipt.groupsAfter.some((g) => g.id === group.id) &&
-          currentGroups.some((g) => g.id === group.id),
-      )
+        sourceReceipt.groupsBefore.some(
+          (group) =>
+            !sourceReceipt.groupsAfter.some((g) => g.id === group.id) &&
+            currentGroups.some((g) => g.id === group.id),
+        ))
     ) {
       denied("history-conflict");
       return;
@@ -855,9 +860,9 @@ export const moveHandlers: MessageHandlers<
             target.y,
             new Date().toISOString(),
           );
-        for (const group of sourceReceipt.groupsAfter)
+        for (const group of keepGroups ? [] : sourceReceipt.groupsAfter)
           ctx.sql.exec("DELETE FROM groups WHERE id=?1", group.id);
-        for (const group of sourceReceipt.groupsBefore)
+        for (const group of keepGroups ? [] : sourceReceipt.groupsBefore)
           ctx.sql.exec(
             "INSERT INTO groups(id,name,note_ids,created_at,updated_at) VALUES (?1,?2,?3,?4,?5)",
             group.id,
@@ -874,10 +879,12 @@ export const moveHandlers: MessageHandlers<
           after: sourceReceipt.before.map((target) =>
             position(requiredNote(ctx.sql, target.noteId)),
           ),
-          groupsBefore: sourceReceipt.groupsAfter,
-          groupsAfter: listGroups(ctx.sql).filter((group) =>
-            sourceReceipt.groupsBefore.some((g) => g.id === group.id),
-          ),
+          groupsBefore: keepGroups ? [] : sourceReceipt.groupsAfter,
+          groupsAfter: keepGroups
+            ? []
+            : listGroups(ctx.sql).filter((group) =>
+                sourceReceipt.groupsBefore.some((g) => g.id === group.id),
+              ),
           groupRevisionBefore: revisions.groupRevision,
           groupRevisionAfter: moveRevisions(ctx.sql).groupRevision,
           mapRevision: sourceReceipt.mapRevision,
@@ -1186,6 +1193,8 @@ export const moveHandlers: MessageHandlers<
               scope,
             );
           }
+          // フリーボードは所属で持つ。グループの枠へ落とせば入り、枠の外へ出せば抜ける。
+          if (current.kind === "free") regroupFreeBoardAfterMove(ctx, rows);
         }
         const after = rows.map((row) =>
           position(findNote(ctx.sql, row.id) ?? row),

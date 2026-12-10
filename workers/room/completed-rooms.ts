@@ -468,6 +468,7 @@ export class CompletedRoomStorage {
           "note_vote_stickers",
           "note_content_receipts",
           "note_content_versions",
+          "note_content_history",
           "note_appearances",
           "note_bulk_exclusions",
           "used_note_drag_ids",

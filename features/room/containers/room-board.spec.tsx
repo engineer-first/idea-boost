@@ -7074,6 +7074,150 @@ describe("フリーボード", () => {
     expect(screen.queryByTestId("group-name-display")).toBeNull();
   });
 
+  it("フリーボードで選んだ付箋は Ctrl / Cmd + G でグループにでき、Shift も押すと解ける", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    const surfaces = screen
+      .getAllByTestId("note-card")
+      .map((card) => within(card).getByRole("button", { name: "付箋" }));
+    for (const [index, surface] of surfaces.entries()) {
+      const point = {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        shiftKey: index > 0,
+      };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    }
+    fireEvent.keyDown(surfaces[1] as HTMLElement, { key: "g", ctrlKey: true });
+    const created = sent().filter((message) => message.type === "group:create");
+    expect(created).toEqual([
+      expect.objectContaining({
+        group: expect.objectContaining({
+          noteIds: expect.arrayContaining([NOTE_ID, other]),
+        }),
+      }),
+    ]);
+    fireEvent.keyDown(surfaces[1] as HTMLElement, {
+      key: "G",
+      metaKey: true,
+      shiftKey: true,
+    });
+    expect(sent().filter((message) => message.type === "group:delete")).toEqual(
+      [{ type: "group:delete", groupId: created[0].group.id }],
+    );
+  });
+
+  it("フリーボードの投票中は、グループにする・解く・名前を変える操作に入らない", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+    ];
+    const now = new Date().toISOString();
+    connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      groups: [
+        {
+          id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          name: "まとめ",
+          noteIds: [NOTE_ID, other],
+          createdAt: now,
+          updatedAt: now,
+        } as PersistentGroup,
+      ],
+    });
+    expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+    expect(screen.queryByRole("button", { name: "まとめ" })).toBeNull();
+    expect(screen.getByTestId("group-name-display")).toHaveTextContent(
+      "まとめ",
+    );
+    const surface = within(
+      screen.getAllByTestId("note-card")[0] as HTMLElement,
+    ).getByRole("button", { name: "付箋" });
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(screen.queryByRole("button", { name: "グループを解く" })).toBeNull();
+  });
+
+  it("フリーボードのグループ分けは「タイマー・投票・決定」の欄で切り替え、切っている間は枠・名前・グループにする操作・AI の入口を出さない", () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const third = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const notes = [
+      protocolNote({ x: 700, y: 500 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 300, y: 620 }),
+      protocolNote({ id: third, content: "みっつめ", x: 900, y: 620 }),
+    ];
+    const now = new Date().toISOString();
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      aiFeatures: true,
+      boardFeatures: { pen: true, grouping: false },
+      groups: [
+        {
+          id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          name: "まとめ",
+          noteIds: [NOTE_ID, other],
+          createdAt: now,
+          updatedAt: now,
+        } as PersistentGroup,
+      ],
+    });
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    expect(screen.queryByTestId("note-group-card")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "AI でグループ分け" }),
+    ).toBeNull();
+    const surfaces = screen
+      .getAllByTestId("note-card")
+      .map((card) => within(card).getByRole("button", { name: "付箋" }));
+    for (const [index, surface] of surfaces.slice(0, 2).entries()) {
+      const point = {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        shiftKey: index > 0,
+      };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    }
+    expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "グループを解く" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "グループ分けを始める" }),
+    );
+    expect(
+      sent().filter((message) => message.type === "room:board-features"),
+    ).toEqual([
+      expect.objectContaining({
+        features: expect.objectContaining({ grouping: true }),
+      }),
+    ]);
+    // 返事を待たずに、残しておいたグループが同じ形で出る。
+    expect(screen.getByTestId("group-name-display")).toHaveTextContent(
+      "まとめ",
+    );
+  });
+
   describe("スマホ縦", () => {
     const original = window.matchMedia;
     beforeEach(() => {

@@ -54,7 +54,8 @@ test("長文の編集を終えて全体表示しても、フォーカスがカ�
   await page.keyboard.insertText(
     `${"長文を読む。\n".repeat(300).slice(0, 1998)}末尾`,
   );
-  await page.keyboard.press("Escape");
+  // 板の付箋は Enter で確定する（Escape は取り消し）。
+  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "付箋全体を表示" }).click();
   await page.screenshot({
     path: `${output}/${process.env.U07_CAPTURE_STAGE ?? "after"}-long-fit.png`,
@@ -96,9 +97,7 @@ test.each(widths(1280, 640))(
       .poll(() => page.getByTestId("board-canvas").getAttribute("style"))
       .not.toBe(before);
     expect(await card.locator("textarea").inputValue()).toBe("読む本文");
-    expect(
-      await card.locator("textarea").getAttribute("readonly"),
-    ).not.toBeNull();
+    // 選んだ付箋の本文の欄は打ち始めを待つが、編集には入らない。
     expect(await card.getAttribute("data-editing")).toBeNull();
   },
 );
@@ -113,7 +112,7 @@ test.each(widths(1280, 640))(
     await card.locator("textarea:not([readonly])").waitFor();
     const content = `${"全文を順に読む。".repeat(250).slice(0, 1998)}末尾`;
     await card.locator("textarea").fill(content);
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
     await expect
       .poll(() =>
         card

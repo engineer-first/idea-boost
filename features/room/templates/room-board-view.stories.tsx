@@ -1159,8 +1159,10 @@ export const EditNoteOnPhone: Story = {
   },
   args: {
     phase: STEP_1_2,
+    // 本流の板の付箋は書いた本人だけが直せる。自分が共有した付箋を直す。
     notes: buildNotes(3).map((note, index) => ({
       ...note,
+      authorId: ME,
       x: 40 + (index % 2) * 240,
       y: 160 + Math.floor(index / 2) * 220,
     })),
@@ -1611,6 +1613,11 @@ export const CanvasInputSharing: Story = {
   ...CanvasInputInteraction,
   args: {
     ...CanvasInputInteraction.args,
+    // 本流の板の付箋は書いた本人だけが直せる。自分が共有した付箋で、その場で直す操作を試す。
+    notes: CANVAS_HUD_NOTES.slice(0, 3).map((note) => ({
+      ...note,
+      authorId: ME,
+    })),
     phase: STEP_1_2,
     sharing: buildSharingState({ status: "active", currentIndex: 0 }),
   },

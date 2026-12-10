@@ -92,6 +92,7 @@ import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   type FreeBoardDecideProps,
+  type FreeBoardGroupingProps,
   type FreeBoardPresentationProps,
   FreeBoardSessionControl,
 } from "../molecules/free-board-session-control";
@@ -208,6 +209,8 @@ export type RoomBoardHeaderProps = {
   onFreeVoteToggle?: () => void;
   /** フリーボードの決定するモード。投票と同じく右上から出入りし、決めた付箋はそこで取り消せる。 */
   freeDecide?: FreeBoardDecideProps;
+  /** フリーボードのグループ分けを使うか。投票と同じく右上の欄で切り替える。 */
+  freeGrouping?: FreeBoardGroupingProps;
   /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
   freePresentation?: FreeBoardPresentationProps;
   /** 発表中・発表の後に出す、今の発表者と順番の欄。 */
@@ -279,6 +282,7 @@ export function RoomBoardHeader({
   freeVoting = false,
   onFreeVoteToggle,
   freeDecide,
+  freeGrouping,
   freePresentation,
   freePresentationStatus,
 }: RoomBoardHeaderProps) {
@@ -862,7 +866,8 @@ export function RoomBoardHeader({
           {/* フェーズの変わり目の動きの間は、運ばれてくる決定と重ならないよう隠し、着いたら現す。 */}
           <div
             data-phase-transitioning={isPhaseTransitioning || undefined}
-            className={`w-full min-w-0 shrink-0 transition-opacity duration-300 motion-reduce:transition-none max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0" : ""}`}
+            // 動きの始めは静かに隠し、終わりは運んだ物（PhaseTransitionOverlay）と同じ瞬間に入れ替わるよう待たずに出す。
+            className={`w-full min-w-0 shrink-0 max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0 transition-opacity duration-300 motion-reduce:transition-none" : ""}`}
           >
             <BoardContext
               initialDisclosureId={usesIdeaMapViewport ? null : undefined}
@@ -1285,6 +1290,7 @@ export function RoomBoardHeader({
                 onReset={onTimerReset ?? (() => {})}
                 onVoteToggle={onFreeVoteToggle ?? (() => {})}
                 decide={freeDecide}
+                grouping={freeGrouping}
                 presentation={freePresentation}
               />
             ) : null}

@@ -9,6 +9,7 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
+import { captureSharedOutcome } from "./shared-outcomes";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {
@@ -185,6 +186,77 @@ describe("フリーボードの機能のオン・オフ", () => {
     send(b, { type: "stroke:delete", strokeId });
     expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
     await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
+  });
+
+  it("グループ分けは既定で使い、切ってもグループは消えず、切っている間はグループを変えられない。入れ直すと同じ形で戻る", async () => {
+    const { roomId, owner, a, b } = await setup();
+    await startFree(a, b);
+    const ids: string[] = [];
+    for (const content of ["一", "二"]) {
+      send(a, {
+        type: "note:create",
+        content,
+        operationId: crypto.randomUUID(),
+      });
+      const inserted = (await replyOf(b, "note:inserted")) as {
+        note: { id: string };
+      };
+      ids.push(inserted.note.id);
+    }
+    const now = new Date().toISOString();
+    const groupId = crypto.randomUUID();
+    const group = {
+      id: groupId,
+      name: "まとめ",
+      noteIds: ids,
+      createdAt: now,
+      updatedAt: now,
+    };
+    send(a, { type: "group:create", group });
+    await replyOf(b, "group:updated");
+
+    setFeatures(b, { pen: true, grouping: false });
+    expect(await replyOf(a, "room:board-features-changed")).toMatchObject({
+      features: { pen: true, grouping: false },
+    });
+    await replyOf(b, "room:board-features-changed");
+    send(a, { type: "group:update-name", groupId, name: "変える" });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "group:delete", groupId });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, {
+      type: "group:create",
+      group: { ...group, id: crypto.randomUUID() },
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    // ペンだけを送る古い画面が変えても、切ったまま残る。
+    setFeatures(a, { pen: false });
+    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
+      features: { pen: false, grouping: false },
+    });
+    await replyOf(a, "room:board-features-changed");
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      boardFeatures: { grouping: false },
+      groups: [{ id: groupId, name: "まとめ", noteIds: ids }],
+    });
+    // 切っている間に残す成果にも、板で見えていない枠を載せない。
+    const outcome = await runInRoomDO(roomId, (_room, state) =>
+      captureSharedOutcome(state.storage.sql, 0),
+    );
+    expect(outcome.groups).toEqual([]);
+
+    setFeatures(b, { pen: true, grouping: true });
+    const back = (await replyOf(a, "room:board-features-changed")) as {
+      features: Record<string, unknown>;
+    };
+    expect(back.features).not.toHaveProperty("grouping");
+    send(a, { type: "group:update-name", groupId, name: "戻った" });
+    expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: groupId, name: "戻った", noteIds: ids },
+    });
   });
 
   it("流れに沿って進めている間や、在籍していない接続からは変えられない", async () => {

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
-import { canDeleteBoardNote, getBoardPermissions } from "./board-permissions";
+import {
+  canDeleteBoardNote,
+  canRewriteBoardNote,
+  getBoardPermissions,
+} from "./board-permissions";
 
 describe("getBoardPermissions", () => {
   it.each([
@@ -176,5 +180,66 @@ describe("並べ替えたルームの操作（位置でなく種類で引く）"
         "a",
       ),
     ).toBe(true);
+  });
+});
+
+describe("canRewriteBoardNote", () => {
+  const me = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+  const note = (
+    authorId: string,
+    extra: { excluded?: boolean; contentLocked?: true; id?: string } = {},
+  ) => ({
+    id: "n1",
+    authorId,
+    excluded: false,
+    visibility: "shared" as const,
+    ...extra,
+  });
+  const free = { kind: "free" } as const;
+
+  it("フリーボードでは、板にいる人なら誰の付箋でも直せる", () => {
+    expect(canRewriteBoardNote(free, note(other), me)).toBe(true);
+    expect(canRewriteBoardNote(free, note(me), me)).toBe(true);
+  });
+
+  it("フリーボードでも、投票モードの間と、決めた付箋・票が入った付箋は直せない", () => {
+    expect(canRewriteBoardNote(free, note(me), me, { voting: true })).toBe(
+      false,
+    );
+    expect(
+      canRewriteBoardNote(free, note(me), me, { decidedNoteId: "n1" }),
+    ).toBe(false);
+    expect(
+      canRewriteBoardNote(free, note(me, { contentLocked: true }), me),
+    ).toBe(false);
+  });
+
+  it("本流では、共有のステップで書いた本人だけが直せる", () => {
+    const share = buildPhaseStep(2, 1);
+    expect(canRewriteBoardNote(share, note(me), me)).toBe(true);
+    expect(canRewriteBoardNote(share, note(other), me)).toBe(false);
+    expect(
+      canRewriteBoardNote(share, note(me, { contentLocked: true }), me),
+    ).toBe(false);
+    expect(canRewriteBoardNote(share, note(me, { excluded: true }), me)).toBe(
+      false,
+    );
+  });
+
+  it("本流でも、AI が書いた付箋は人が直せる", () => {
+    expect(
+      canRewriteBoardNote(
+        buildPhaseStep(2, 1),
+        { ...note(other), aiAuthored: true },
+        me,
+      ),
+    ).toBe(true);
+  });
+
+  it("本流の書く・投票・決定のステップでは、板の付箋を直せない", () => {
+    expect(canRewriteBoardNote(buildPhaseStep(1, 1), note(me), me)).toBe(false);
+    expect(canRewriteBoardNote(buildPhaseStep(4, 1), note(me), me)).toBe(false);
+    expect(canRewriteBoardNote(buildPhaseStep(5, 1), note(me), me)).toBe(false);
   });
 });

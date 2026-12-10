@@ -3769,7 +3769,10 @@ describe("RoomBoardView", () => {
     });
 
     it("選択済みの付箋をもう一度クリックすると編集モードに入る", () => {
-      setup({ phase: buildPhaseStep(2) });
+      setup({
+        phase: buildPhaseStep(2),
+        notes: [buildNote({ authorId: ME })],
+      });
 
       const [first] = screen.getAllByTestId("note-card");
       clickNote(first);
@@ -3781,16 +3784,18 @@ describe("RoomBoardView", () => {
     it("付箋を1回クリックして選択後に文字を打つと、その文字から編集を開始する", () => {
       setup({
         phase: buildPhaseStep(2),
-        notes: [buildNote({ content: "既存の本文" })],
+        notes: [buildNote({ content: "既存の本文", authorId: ME })],
       });
 
       const [first] = screen.getAllByTestId("note-card");
       clickNote(first);
-      fireEvent.keyDown(getNoteSurface(first), { key: "a" });
-
       const textarea = within(first).getByRole("textbox");
       expect(textarea).toHaveFocus();
-      expect(textarea).not.toHaveAttribute("readonly");
+      // 選んだ付箋の欄に打った字は、そのまま本文に続いて入る。
+      fireEvent.keyDown(textarea, { key: "a" });
+      fireEvent.change(textarea, { target: { value: "既存の本文a" } });
+
+      expect(first).toHaveAttribute("data-editing");
       expect(textarea).toHaveValue("既存の本文a");
     });
 
@@ -4214,9 +4219,10 @@ describe("RoomBoardView", () => {
       expect(screen.getByTestId("board-scroller")).toHaveAttribute("inert");
     });
 
-    it("Step2では付箋編集できる", () => {
+    it("Step2では自分の付箋を編集できる", () => {
       setup({
         phase: buildPhaseStep(2),
+        notes: [buildNote({ authorId: ME })],
       });
 
       const [first] = screen.getAllByTestId("note-card");
@@ -4224,9 +4230,21 @@ describe("RoomBoardView", () => {
       clickNote(first);
       clickNote(first);
 
-      expect(within(first).getByRole("textbox")).not.toHaveAttribute(
-        "readonly",
-      );
+      expect(first).toHaveAttribute("data-editing");
+    });
+
+    it("Step2でもほかの人が書いた付箋は直せない", () => {
+      setup({
+        phase: buildPhaseStep(2),
+        notes: [buildNote({ authorId: "someone-else" })],
+      });
+
+      const [first] = screen.getAllByTestId("note-card");
+
+      clickNote(first);
+      clickNote(first);
+
+      expect(first).not.toHaveAttribute("data-editing");
     });
 
     it("Step3以降では付箋編集できない", () => {
@@ -6735,7 +6753,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     const onDraftChange = vi.fn();
     setup({
       phase: buildPhaseStep(2),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
       onNoteContentChange,
       onDraftChange,
     });
@@ -6762,7 +6780,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(2),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
     });
     const card = screen.getByTestId("note-card");
     clickNote(card);
@@ -6782,7 +6800,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(4),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
     });
     clickNote(screen.getByTestId("note-card"));
     expect(
@@ -6793,7 +6811,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
   it("広い幅では選んでも下のシートを出さない", () => {
     setup({
       phase: buildPhaseStep(2),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
     });
     clickNote(screen.getByTestId("note-card"));
     expect(
@@ -6805,7 +6823,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(2),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
     });
     const card = screen.getByTestId("note-card");
     clickNote(card);
@@ -6820,7 +6838,7 @@ describe("スマホ縦の付箋を直す（選ぶ → 下のシート → 大き
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(2),
-      notes: [buildNote({ id: "note-1", content: "元の本文" })],
+      notes: [buildNote({ id: "note-1", content: "元の本文", authorId: ME })],
       timer: { status: "paused", remainingMs: 30_000, durationMs: 60_000 },
     });
     clickNote(screen.getByTestId("note-card"));
@@ -7692,5 +7710,36 @@ describe("盤面の寸法の変数を書く場所", () => {
       "",
     );
     expect(header.style.getPropertyValue("--board-context-top")).not.toBe("");
+  });
+});
+
+describe("フリーボードで板の付箋をその場で直す", () => {
+  it("ほかの人が書いた付箋も、選んでもう一度押すと付箋の中で直せ、Enter で確定する", () => {
+    const onNoteContentChange = vi.fn();
+    setup({
+      phase: { kind: "free" },
+      notes: [buildNote({ authorId: "someone-else", content: "最初" })],
+      onNoteContentChange,
+    });
+    const [card] = screen.getAllByTestId("note-card");
+    clickNote(card);
+    clickNote(card);
+    expect(card).toHaveAttribute("data-editing");
+    const textarea = within(card).getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "直した" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    expect(onNoteContentChange).toHaveBeenCalledWith("note-1", "直した");
+  });
+
+  it("票が入った付箋（直せない印）は編集に入らない", () => {
+    setup({
+      phase: { kind: "free" },
+      notes: [buildNote({ contentLocked: true })],
+    });
+    const [card] = screen.getAllByTestId("note-card");
+    clickNote(card);
+    clickNote(card);
+    expect(card).not.toHaveAttribute("data-editing");
   });
 });

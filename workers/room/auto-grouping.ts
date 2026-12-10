@@ -32,7 +32,7 @@ import type {
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
-import { listGroups, listPhaseGroups } from "./groups";
+import { isFreeBoardGroupingOff, listGroups, listPhaseGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
 import { placeNotesAsMove, storedMoveResult } from "./move-operations";
@@ -523,8 +523,8 @@ export class AutoGroupingService {
       getPhaseRevision(ctx.sql) !== expectedPhaseRevision
     )
       return null;
-    // フリーボードはタイマーと決定に関わらず、いつでも使える。
-    if (board.free) return board;
+    // フリーボードはタイマーと決定に関わらず、グループ分けを入れている間はいつでも使える。
+    if (board.free) return isFreeBoardGroupingOff(ctx.sql) ? null : board;
     return (
       // 採用を決めた後は盤面を変えられない（apply は前段で止まる）。案のために AI も呼ばない。
       getDecision(ctx.sql, board.notePhase) === null &&
