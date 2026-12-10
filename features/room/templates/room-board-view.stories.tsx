@@ -2784,27 +2784,32 @@ export const SoloWriting: Story = {
     members: buildMembers(1, ME),
     interactions: {
       ...INTERACTIONS,
-      privateNotes: buildNotes(3).map((note) => ({
+      privateNotes: buildNotes(3).map((note, index) => ({
         ...note,
+        content: [
+          "朝の電車が混んでいて座れない",
+          "乗り換えの階段が長い",
+          "雨の日は駅まで歩くのがつらい",
+        ][index],
         visibility: "private" as const,
       })),
     },
   },
 };
 
-// 3 枚書いた後に、別の立場からの問いがマイ付箋の書く欄に届いた状態（ADR 0056）。
-export const SoloWritingWithPerspectiveQuestions: Story = {
-  name: "1 人で書く・別の立場からの問い",
+// 3 枚書いた後に、課題を掘るインタビューがマイ付箋の書く欄に届いた状態（ADR 0056）。
+export const SoloWritingWithInterview: Story = {
+  name: "1 人で書く・インタビュー",
   args: {
     ...SoloWriting.args,
-    perspectiveQuestions: [
+    writingInterviews: [
       {
         phase: 1,
         step: 1,
-        questions: [
-          "毎日使う現場の人は、どこで一番時間を取られている？",
-          "初めて使う人がつまずくのは、どの場面？",
-          "お金を払う人から見て、困りごとはどう見える？",
+        prompts: [
+          "混雑で座れない時、具体的に何が一番つらいですか？",
+          "雨の日の移動で、今どんな工夫をしていますか？",
+          "乗り換えの階段で、誰が一番苦労していますか？",
         ],
       },
     ],

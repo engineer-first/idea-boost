@@ -38,7 +38,6 @@ import {
 } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import {
   isGroupingStep,
   isIdeaMappingStep,
@@ -65,6 +64,7 @@ import { canSendSharingReaction } from "@/contracts/sharing-reactions";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { WritingInterview } from "@/contracts/writing-interview";
 import { AiConnectButton } from "@/features/ai-connect";
 import {
   DotVotePalette,
@@ -144,7 +144,6 @@ import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
-import { PerspectiveQuestionCards } from "../molecules/perspective-question-cards";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
@@ -157,6 +156,7 @@ import {
   StartPhaseProvider,
 } from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
+import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
   type BoardImagesSlot,
@@ -361,8 +361,8 @@ export type RoomBoardViewProps = {
   members: Member[];
   // 自分の AI として入った席の数（名前も持ち主も持たない）。
   aiSeatCount?: number;
-  // 出た別の立場からの問い（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
-  perspectiveQuestions?: readonly PerspectiveQuestions[];
+  // 出たインタビュー（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
+  writingInterviews?: readonly WritingInterview[];
   loginReturnHref?: string;
   currentUserId: string;
   // 全票を使い切ったメンバーの userId。投票先は含まない。
@@ -570,7 +570,7 @@ export function RoomBoardView({
   draggingNoteId,
   members,
   aiSeatCount = 0,
-  perspectiveQuestions = [],
+  writingInterviews = [],
   loginReturnHref,
   currentUserId,
   completedVoterIds = [],
@@ -750,9 +750,9 @@ export function RoomBoardView({
   const bottomPresenterViewStatusControl =
     phase.kind === "free" ? null : presenterViewStatusControl;
   const shouldExpandPrivateNotes = isPersonalWritingStep(phase);
-  const currentPerspectiveQuestions =
+  const currentWritingInterview =
     phase.kind === "step" && isPersonalWritingStep(phase)
-      ? perspectiveQuestions.find(
+      ? writingInterviews.find(
           (item) => item.phase === phase.phase && item.step === phase.step,
         )
       : undefined;
@@ -3421,9 +3421,9 @@ export function RoomBoardView({
                 isAdditionalWriting={isAdditionalWriting}
                 exampleNotes={exampleNotes}
                 privateNotesWorkspaceAside={
-                  currentPerspectiveQuestions ? (
-                    <PerspectiveQuestionCards
-                      questions={currentPerspectiveQuestions.questions}
+                  currentWritingInterview ? (
+                    <WritingInterviewCards
+                      prompts={currentWritingInterview.prompts}
                     />
                   ) : undefined
                 }

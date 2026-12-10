@@ -98,7 +98,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0053](0053-layout-check-on-ui-prs.md)                       | 画面を変えた PR だけ、関係する配置の検査を必須チェック test の中で回す                             |
 | [0054](0054-train-browser-flaky-and-culprits.md)             | 便の前の browser は1回やり直して揺れと本物を分け、落ちたら原因の候補を出して臨時の便で出す         |
 | [0055](0055-own-ai-participant-seat.md)                      | つないだ AI を、進む条件に数えない AI の席としてルームに入れる                                     |
-| [0056](0056-perspective-questions-for-solo-writing.md)       | 1 人のルームの個人で書くステップで、別の立場からの問いをカードで出す                               |
+| [0056](0056-writing-interview-for-solo-writing.md)           | 1 人のルームの個人で書くステップで、AI がインタビューのように聞くカードを出す                      |
 | [0057](0057-wait-for-my-ai-requests.md)                      | 自分の AI への依頼は続きのルームに残し、つないだ本人の AI が待ち受けの道具で受け取って答える       |
 
 ## 検証

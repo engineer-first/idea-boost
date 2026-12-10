@@ -311,8 +311,8 @@
       }
     }
   },
-  "perspectiveQuestions": {
-    "label": "別の立場からの問い"
+  "writingInterview": {
+    "label": "インタビュー"
   },
   "boardHeader": {
     "votingComplete": "投票完了",

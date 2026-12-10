@@ -62,10 +62,6 @@ import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { NoteStyleSchema } from "./note-style";
-import {
-  PERSPECTIVE_QUESTIONS_ROOM_LIMIT,
-  PerspectiveQuestionsSchema,
-} from "./perspective-questions";
 import { RoomPhaseSchema } from "./phase";
 import {
   RecipeConsultSceneSchema,
@@ -85,6 +81,10 @@ import {
   StitchPromptExamplesSchema,
   StitchPromptStateSchema,
 } from "./stitch-prompt";
+import {
+  WRITING_INTERVIEW_ROOM_LIMIT,
+  WritingInterviewSchema,
+} from "./writing-interview";
 
 // 既存 ID の受理範囲を Zod のバージョンに依存させない。
 const ProtocolUserIdSchema = z.string().regex(UUID_PATTERN);
@@ -1250,10 +1250,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
-  // 別の立場からの問いが出た（ADR 0057）。付箋を書いた本人だけへ。問いだけを運ぶ。
+  // インタビューが出た（ADR 0056）。付箋を書いた本人だけへ。聞くことだけを運ぶ。
   z.strictObject({
-    type: z.literal("perspective-questions:ready"),
-    questions: PerspectiveQuestionsSchema,
+    type: z.literal("writing-interview:ready"),
+    interview: WritingInterviewSchema,
   }),
   // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
   z.strictObject({
@@ -1323,10 +1323,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
-    // 本人に出た別の立場からの問い（ADR 0057）。欠落は旧サーバーか、まだ出ていない。
-    perspectiveQuestions: z
-      .array(PerspectiveQuestionsSchema)
-      .max(PERSPECTIVE_QUESTIONS_ROOM_LIMIT)
+    // 本人に出たインタビュー（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
+    writingInterviews: z
+      .array(WritingInterviewSchema)
+      .max(WRITING_INTERVIEW_ROOM_LIMIT)
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),

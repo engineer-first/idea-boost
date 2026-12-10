@@ -2,7 +2,7 @@ import type {
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
+import type { WritingInterview } from "@/contracts/writing-interview";
 // ルームの「ノート以外」の状態（メンバー一覧・進行状態・タイマー）に対する純粋関数群。
 // ノート (notes) は notes-reducer.ts が担当し、責務を分離する。
 //
@@ -182,19 +182,19 @@ export function applyAiSeatsServerMessage(
   return state;
 }
 
-// 出た別の立場からの問い（ADR 0056）。一度出たステップの問いは置き換えない。
-export function applyPerspectiveQuestionsServerMessage(
-  state: readonly PerspectiveQuestions[],
+// 出たインタビュー（ADR 0056）。一度出たステップの分は置き換えない。
+export function applyWritingInterviewServerMessage(
+  state: readonly WritingInterview[],
   message: ServerMessage,
-): readonly PerspectiveQuestions[] {
-  if (message.type === "snapshot") return message.perspectiveQuestions ?? [];
-  if (message.type === "perspective-questions:ready")
+): readonly WritingInterview[] {
+  if (message.type === "snapshot") return message.writingInterviews ?? [];
+  if (message.type === "writing-interview:ready")
     return state.some(
       ({ phase, step }) =>
-        phase === message.questions.phase && step === message.questions.step,
+        phase === message.interview.phase && step === message.interview.step,
     )
       ? state
-      : [...state, message.questions];
+      : [...state, message.interview];
   return state;
 }
 
@@ -422,7 +422,7 @@ export function applyMemberServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
@@ -531,7 +531,7 @@ export function applyVotingCompletionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
@@ -644,7 +644,7 @@ export function applyDecisionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
@@ -771,7 +771,7 @@ export function applyPhaseServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":

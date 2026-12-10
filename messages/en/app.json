@@ -311,8 +311,8 @@
       }
     }
   },
-  "perspectiveQuestions": {
-    "label": "Questions from other standpoints"
+  "writingInterview": {
+    "label": "Interview"
   },
   "boardHeader": {
     "votingComplete": "Voting complete",
