@@ -113,7 +113,7 @@ jobs:
       - name: Run unit tests
         run: npm run test -- --shard=${{ matrix.shard }}/4 --reporter=minimal --reporter=github-actions
 
-  # DO / D1 のテスト（1本で約2分半）を2つに分ける。Preview と検証用の worker テスト（約15秒）は 1/2 で回す。
+  # DO / D1 のテスト（1本で約2分半）を2つに分ける。Preview と検証用の worker テスト（約10秒）は軽い 2/2 で回す。
   workers:
     name: workers (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
@@ -160,11 +160,11 @@ jobs:
         run: npm run test:workers -- --shard=${{ matrix.shard }}/2 --reporter=minimal --reporter=github-actions
 
       - name: Run Preview authentication and sample worker tests
-        if: steps.scope.outputs.workers == 'true' && matrix.shard == 1
+        if: steps.scope.outputs.workers == 'true' && matrix.shard == 2
         run: npm run test:preview -- --reporter=minimal --reporter=github-actions
 
       - name: Run local verification worker tests
-        if: steps.scope.outputs.workers == 'true' && matrix.shard == 1
+        if: steps.scope.outputs.workers == 'true' && matrix.shard == 2
         run: npm run test:verification -- --reporter=minimal --reporter=github-actions
 
   # 必須チェック test。名前を変えずに、分割した unit と worker 系の結果をまとめて報告する。
