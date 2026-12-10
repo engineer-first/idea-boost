@@ -171,14 +171,29 @@ export async function handleMcpGateway(
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-function page(title: string, body: string, status = 200, headers?: Headers) {
+/**
+ * 許可のフォームを送った後に移ってよい先。ブラウザは form-action を送信後の転送先にも当てるので、
+ * 許可・拒否の結果を返す AI の送り先（登録済みで検証済みの redirect_uri）の origin を足す。
+ * 送り先は https かループバックの http だけ（独自スキームは allowPrivateUseRedirectUris を有効にしていないので来ない。有効にするならここを見直す）。
+ */
+function formActionSource(redirectUri: string): string {
+  return new URL(redirectUri).origin;
+}
+
+function page(
+  title: string,
+  body: string,
+  status = 200,
+  headers?: Headers,
+  formAction?: string,
+) {
   const merged = new Headers(headers);
   merged.set("Content-Type", "text/html; charset=utf-8");
   merged.set("Cache-Control", "no-store");
   merged.set("X-Frame-Options", "DENY");
   merged.set(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+    `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${formAction ? ` ${formAction}` : ""}; frame-ancestors 'none'`,
   );
   return new Response(
     `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Idea Boost</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#0f172a}h1{font-size:1.25rem}.note{background:#fef3c7;padding:.75rem 1rem;border-radius:.75rem}button{min-height:2.75rem;padding:0 1.25rem;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;font:inherit;cursor:pointer}button[value=approve]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.actions{display:flex;gap:.75rem;margin-top:1.5rem}</style></head><body>${body}</body></html>`,
@@ -265,6 +280,7 @@ async function authorize(
         consentPage(details, consent.handle),
         200,
         consent.headers,
+        formActionSource(parsed.redirectUri),
       );
     }
     if (request.method !== "POST") return new Response(null, { status: 405 });
