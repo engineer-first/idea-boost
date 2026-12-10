@@ -652,6 +652,12 @@ it("フリーボードの部屋は、決めたアイデア 1 件だけで完了�
 it("1 人（AI の席は数えない）で完了した部屋は、見返す成果で 1 人と分かる", async () => {
   const solo = await complete((_instance, state) => {
     state.storage.sql.exec("DELETE FROM members WHERE user_id = ?", guest.sub);
+    // 本人がつないだ AI の席は、人の数に入れない。
+    state.storage.sql.exec(
+      "INSERT INTO ai_seats(seat_id, owner_user_id, via, created_at) VALUES(?, ?, 'member', 0)",
+      crypto.randomUUID(),
+      host.sub,
+    );
   });
   const two = await complete();
   try {
@@ -663,6 +669,34 @@ it("1 人（AI の席は数えない）で完了した部屋は、見返す成�
       await request(`completed-rooms/${two.roomId}`)
     ).json()) as { solo?: boolean };
     expect(twoResult.solo).toBeUndefined();
+    // 2 人で完了した後に一方が閲覧権を外しても、残った人に 1 人とは出さない。
+    await runInRoomDO(two.roomId, (instance) => {
+      (
+        instance as unknown as {
+          completed: { revokeViewer(userId: string): void };
+        }
+      ).completed.revokeViewer(guest.sub);
+    });
+    expect(
+      (
+        (await (await request(`completed-rooms/${two.roomId}`)).json()) as {
+          solo?: boolean;
+        }
+      ).solo,
+    ).toBeUndefined();
+    // 人数を残す前に完了した部屋は、今までどおりの見出しのまま。
+    await runInRoomDO(solo.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE completed_room SET participant_count = NULL",
+      );
+    });
+    expect(
+      (
+        (await (await request(`completed-rooms/${solo.roomId}`)).json()) as {
+          solo?: boolean;
+        }
+      ).solo,
+    ).toBeUndefined();
   } finally {
     solo.socket.close();
     two.socket.close();
