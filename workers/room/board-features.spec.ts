@@ -9,6 +9,7 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
+import { captureSharedOutcome } from "./shared-outcomes";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {
@@ -241,6 +242,11 @@ describe("フリーボードの機能のオン・オフ", () => {
       boardFeatures: { grouping: false },
       groups: [{ id: groupId, name: "まとめ", noteIds: ids }],
     });
+    // 切っている間に残す成果にも、板で見えていない枠を載せない。
+    const outcome = await runInRoomDO(roomId, (_room, state) =>
+      captureSharedOutcome(state.storage.sql, 0),
+    );
+    expect(outcome.groups).toEqual([]);
 
     setFeatures(b, { pen: true, grouping: true });
     const back = (await replyOf(a, "room:board-features-changed")) as {
