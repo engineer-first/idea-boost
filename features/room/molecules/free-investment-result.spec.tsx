@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { FreeInvestmentResult } from "@/contracts/free-investment";
 import type { ProtocolMember } from "@/contracts/room-protocol";
@@ -31,15 +31,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe("FreeInvestmentResultPanel", () => {
   it("発表を閉じた後も、案ごとの合計だけを見返せる。抜けた人の案も出す", () => {
-    const onDismiss = vi.fn();
-    render(
-      <FreeInvestmentResultPanel
-        result={result}
-        members={members}
-        onDismiss={onDismiss}
-      />,
-      { wrapper },
-    );
+    render(<FreeInvestmentResultPanel result={result} members={members} />, {
+      wrapper,
+    });
     fireEvent.click(screen.getByRole("button", { name: "投資の結果" }));
     const dialog = screen.getByRole("dialog", { name: "投資の結果" });
     const rows = within(dialog).getAllByRole("listitem");
@@ -48,7 +42,10 @@ describe("FreeInvestmentResultPanel", () => {
     expect(rows[1]).toHaveTextContent("抜けた人");
     expect(rows[1]).toHaveTextContent("$5");
     fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "投資の結果" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "投資の結果" }),
+    ).toBeInTheDocument();
   });
 
   it("どの案にも開かなかったときは、そう伝える", () => {
@@ -56,7 +53,6 @@ describe("FreeInvestmentResultPanel", () => {
       <FreeInvestmentResultPanel
         result={{ ...result, totals: [] }}
         members={members}
-        onDismiss={vi.fn()}
       />,
       { wrapper },
     );

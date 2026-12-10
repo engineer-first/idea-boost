@@ -365,20 +365,23 @@ describe("締め切りと結果", () => {
     let presentation = await start(room, 20);
     presentation = await finishTurn(room, presentation);
     const leaving = presentation.order[2].userId;
+    // 発表の順はくじなので、残る人は抜ける人以外から選ぶ。
+    const stayer = room.users.find((user) => user.sub !== leaving) as TestUser;
+    const staying = room.byUser.get(stayer.sub) as RoomSocket;
     invest(at(room, presentation, 2), presentation, 0, 8);
     await replyOf(at(room, presentation, 2), "free-investment:mine");
     await runInRoomDO(room.roomId, async (instance) => {
       await instance.leave(leaving);
     });
-    send(room.all[0], {
+    send(staying, {
       type: "free-presentation:stop",
       presentationId: presentation.id,
     });
-    const result = (await replyOf(room.all[0], "free-investment:result"))
+    const result = (await replyOf(staying, "free-investment:result"))
       .result as FreeInvestmentResult;
     expect(result.totals[0].amount).toBe(8);
 
-    const again = track(await connectRoomAs(room.users[0], room.roomId));
+    const again = track(await connectRoomAs(stayer, room.roomId));
     const snapshot = await replyOf(again, "snapshot");
     expect(snapshot.freeInvestment).toEqual({
       mine: [],
@@ -386,9 +389,9 @@ describe("締め切りと結果", () => {
       result,
     });
 
-    send(room.all[0], { type: "free-presentation:start" });
+    send(staying, { type: "free-presentation:start" });
     expect(
-      (await replyOf(room.all[0], "free-investment:result")).result,
+      (await replyOf(staying, "free-investment:result")).result,
     ).toBeNull();
   });
 
@@ -504,6 +507,40 @@ describe("決定へ進む", () => {
     );
   });
 
+  it("投資の途中でフリーボードから直接完了しても、入れた額を捨てずに結果へ畳む", async () => {
+    const room = await setup(2);
+    let presentation = await start(room, 20);
+    presentation = await finishTurn(room, presentation);
+    invest(at(room, presentation, 1), presentation, 0, 6);
+    await replyOf(at(room, presentation, 1), "free-investment:mine");
+    // フリーボードのまま付箋を決めて完了する（決定へ進む道を通らない）。
+    send(room.all[0], {
+      type: "note:create",
+      content: "試験の案",
+      operationId: crypto.randomUUID(),
+    });
+    const inserted = await replyOf(room.all[1], "note:inserted");
+    const noteId = (inserted.note as { id: string }).id;
+    send(room.all[0], { type: "note:decide", noteId });
+    await replyOf(room.all[0], "decision:updated");
+    send(room.all[0], { type: "outcome:publish" });
+    await replyOf(room.all[0], "outcome:published");
+    const stored = await runInRoomDO(room.roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      return {
+        result: sql
+          .exec("SELECT result_json FROM free_investment_result")
+          .toArray()
+          .map((row) => JSON.parse(String(row.result_json))),
+        entries: Number(
+          sql.exec("SELECT COUNT(*) AS n FROM free_investment_entries").one().n,
+        ),
+      };
+    });
+    expect(stored.entries).toBe(0);
+    expect(stored.result[0].totals[0].amount).toBe(6);
+  });
+
   it("始め直した後に、前の発表の画面から入れる・締め切るは断る", async () => {
     const room = await setup();
     const first = await start(room, 20);
@@ -523,6 +560,55 @@ describe("決定へ進む", () => {
 });
 
 describe("退会と離脱", () => {
+  it("投資の途中で抜けた人の額は、本人とつながらない形で合計に残り、入り直しても同じ回では入れない", async () => {
+    const room = await setup();
+    let presentation = await start(room, 20);
+    presentation = await finishTurn(room, presentation);
+    const leaving = presentation.order[2].userId;
+    invest(at(room, presentation, 2), presentation, 0, 8);
+    await replyOf(at(room, presentation, 2), "free-investment:mine");
+    const stored = await runInRoomDO(room.roomId, async (instance, state) => {
+      await instance.leave(leaving);
+      const sql = state.storage.sql;
+      return {
+        own: Number(
+          sql
+            .exec(
+              "SELECT COUNT(*) AS n FROM free_investment_entries WHERE investor_id=?",
+              leaving,
+            )
+            .one().n,
+        ),
+        total: Number(
+          sql
+            .exec(
+              "SELECT COALESCE(SUM(amount), 0) AS n FROM free_investment_entries",
+            )
+            .one().n,
+        ),
+      };
+    });
+    expect(stored).toEqual({ own: 0, total: 8 });
+    // 入り直しても、持ち金を使い直せないよう、この回の残りの案には入れない。
+    const user = room.users.find((u) => u.sub === leaving) as TestUser;
+    await joinRoomAs(user, room.inviteCode);
+    const back = track(await connectRoomAs(user, room.roomId));
+    const snapshot = await replyOf(back, "snapshot");
+    presentation = snapshot.freePresentation as FreePresentationState;
+    const stillHere = room.all.filter(
+      (socket) => socket !== room.byUser.get(leaving),
+    );
+    for (const socket of stillHere)
+      await replyOf(socket, "free-presentation:updated");
+    room.all = [...stillHere, back];
+    room.byUser.set(leaving, back);
+    presentation = await finishTurn(room, presentation);
+    if (presentation.order[1].userId !== leaving) {
+      invest(back, presentation, 1, 5);
+      expect((await replyOf(back, "error")).code).toBe("forbidden");
+    }
+  });
+
   it("投資の途中で退会した人の行は、本人とつながらない形にし、額は合計に残す", async () => {
     const room = await setup();
     let presentation = await start(room, 20);

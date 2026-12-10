@@ -180,4 +180,33 @@ describe("useFreePresentation", () => {
     });
     expect(hook.result.current.investment.result?.budget).toBe(20);
   });
+
+  it("入れた額が届かないまま入り直したら、押した額の仮置きをやめてサーバーの額に揃える", () => {
+    const { hook } = setup();
+    const opened: FreePresentationState = {
+      ...presentation,
+      currentIndex: 2,
+      results: ["done", "done"],
+      invest: { budget: 20, openIndex: 1, closed: false },
+    };
+    act(() => {
+      hook.result.current.applyMessage({
+        type: "free-presentation:updated",
+        presentation: opened,
+      });
+    });
+    act(() => {
+      hook.result.current.invest(1);
+    });
+    expect(hook.result.current.investCase?.amount).toBe(1);
+    act(() => {
+      hook.result.current.applyMessage({
+        type: "snapshot",
+        freePresentation: opened,
+        freeInvestment: { mine: [], eligible: true, result: null },
+      } as never);
+    });
+    expect(hook.result.current.investCase?.amount).toBe(0);
+    expect(hook.result.current.investCase?.remaining).toBe(20);
+  });
 });

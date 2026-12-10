@@ -8,6 +8,8 @@ import type { AiOutcome } from "../../contracts/outcome-prd";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
 import { getBoardMode } from "./board-mode-store";
 import { hasArrangedFlowSteps } from "./flow-steps";
+import { finalizeInvestment } from "./free-investment";
+import { getFreePresentation } from "./free-presentation";
 import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
@@ -166,9 +168,13 @@ export function fixCompletion(
   sql.exec("DELETE FROM retained_outcome_participants");
   sql.exec("DELETE FROM pending_phase_transition");
   sql.exec("DELETE FROM sharing_state");
+  // フリーボードのまま完了しても、投資の途中の額は捨てずに合計へ畳む（ADR 0049）。
+  const presentation = getFreePresentation(sql);
+  if (presentation) finalizeInvestment(sql, presentation);
   sql.exec("DELETE FROM free_presentation");
   sql.exec("DELETE FROM free_investment_entries");
   sql.exec("DELETE FROM free_investment_eligible");
+  sql.exec("DELETE FROM free_investment_departed");
   sql.exec(
     "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
   );
@@ -475,6 +481,7 @@ export class CompletedRoomStorage {
           "free_investment_entries",
           "free_investment_eligible",
           "free_investment_result",
+          "free_investment_departed",
           "stitch_prompt_drafts",
           "stitch_prompt_examples",
           "phase_rollback_checkpoints",

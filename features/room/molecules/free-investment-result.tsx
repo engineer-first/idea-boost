@@ -20,14 +20,11 @@ export type FreeInvestmentResultPanelProps = {
   result: FreeInvestmentResult;
   /** 今いる参加者。顔と今の名前を引き、いない人は「抜けた人」と出す。 */
   members: readonly ProtocolMember[];
-  /** 自分の画面から片付ける（結果そのものは次の発表まで残る）。 */
-  onDismiss: () => void;
 };
 
 export function FreeInvestmentResultPanel({
   result,
   members,
-  onDismiss,
 }: FreeInvestmentResultPanelProps) {
   const t = useTranslations("app.freeInvestment");
   const tp = useTranslations("app.freePresentation");
@@ -100,10 +97,7 @@ export function FreeInvestmentResultPanel({
             variant="ghost"
             size="sm"
             className="ml-auto"
-            onClick={() => {
-              setOpen(false);
-              onDismiss();
-            }}
+            onClick={() => setOpen(false)}
           >
             {t("resultDismiss")}
           </Button>

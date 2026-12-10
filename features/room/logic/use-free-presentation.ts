@@ -87,6 +87,8 @@ export function useFreePresentation({
       setInvestment((current) =>
         applyFreeInvestmentServerMessage(current, message, currentUserId),
       );
+      // 入り直したときは、届いた自分の額が正なので、押した額の仮置きをやめる。
+      if (message.type === "snapshot") setPending(null);
       // 自分の額が押した額で返ってきたら、押した額の仮置きをやめる。
       if (message.type === "free-investment:mine")
         setPending((current) =>

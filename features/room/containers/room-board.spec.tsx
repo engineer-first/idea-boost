@@ -522,7 +522,7 @@ it("発表ごとの投資：投資つきの発表が始まると投票モード�
   }
 });
 
-it("発表ごとの投資の結果：締め切ると順番の行と発表者が貼った画面に合計が出て、発表を閉じた後も右上から見返せ、閉じると消える", () => {
+it("発表ごとの投資の結果：締め切ると順番の行と発表者が貼った画面に合計が出て、発表を閉じた後も右上から見返せる", () => {
   const { view, socket } = connectWithSnapshot([], {
     phase: { kind: "free" },
     boardMode: "free",
@@ -591,8 +591,14 @@ it("発表ごとの投資の結果：締め切ると順番の行と発表者が�
     const dialog = screen.getByRole("dialog", { name: "投資の結果" });
     expect(dialog).toHaveTextContent("$12");
     fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
-    expect(screen.queryByRole("button", { name: "投資の結果" })).toBeNull();
-    expect(screen.getByRole("button", { name: "画面 1" })).toBeInTheDocument();
+    // 閉じても、次の発表を始めるまで右上から見返せ、画面の合計も残る。
+    expect(screen.queryByRole("dialog", { name: "投資の結果" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "投資の結果" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "画面 1、投資の合計 $12" }),
+    ).toBeInTheDocument();
   } finally {
     view.unmount();
   }

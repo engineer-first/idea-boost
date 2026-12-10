@@ -1184,6 +1184,8 @@ export class RoomDO extends DurableObject {
       freePresentation = departFreePresenter(this.sql, userId);
       // 締め切った投資の結果からも、抜けた発表者の名前を消す（ADR 0049）。
       investmentResult = forgetInvestmentPresenterName(this.sql, userId);
+      // 投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
+      forgetInvestor(this.sql, userId);
     });
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
@@ -1408,6 +1410,7 @@ export class RoomDO extends DurableObject {
         "free_investment_entries",
         "free_investment_eligible",
         "free_investment_result",
+        "free_investment_departed",
       ]) {
         const exists = this.sql
           .exec(
@@ -2221,6 +2224,7 @@ export class RoomDO extends DurableObject {
         this.sql.exec("DELETE FROM free_presentation");
         this.sql.exec("DELETE FROM free_investment_entries");
         this.sql.exec("DELETE FROM free_investment_eligible");
+        this.sql.exec("DELETE FROM free_investment_departed");
         this.sql.exec(
           "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
         );

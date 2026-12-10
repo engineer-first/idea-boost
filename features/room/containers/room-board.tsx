@@ -1184,18 +1184,9 @@ export function RoomBoard({
   const selectedBoardImages = roomState.images.filter((image) =>
     boardImages.selectedIds.has(image.id),
   );
-  // 投資の結果（ADR 0049）。自分の画面で閉じても、結果そのものは次の発表を始めるまで残る。
+  // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
   const investmentResult = freePresentation.investment.result;
-  const [dismissedInvestmentResult, setDismissedInvestmentResult] = useState<
-    number | null
-  >(null);
-  const shownInvestmentResult =
-    freeBoardPhase &&
-    investmentResult &&
-    investmentResult.closedAt !== dismissedInvestmentResult
-      ? investmentResult
-      : null;
-  // 発表した人が貼った画面に、その案の合計を出す。札が無い人の案は欄の中だけに出る。
+  const shownInvestmentResult = freeBoardPhase ? investmentResult : null;
   const imageInvestmentTotals = useMemo(
     () => investmentTotalsByImage(shownInvestmentResult),
     [shownInvestmentResult],
@@ -1554,9 +1545,6 @@ export function RoomBoard({
             <FreeInvestmentResultPanel
               result={shownInvestmentResult}
               members={roomState.members}
-              onDismiss={() =>
-                setDismissedInvestmentResult(shownInvestmentResult.closedAt)
-              }
             />
           ) : undefined
         }

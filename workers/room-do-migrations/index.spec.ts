@@ -36,6 +36,7 @@ const ALL_TABLES = [
   "decisions",
   "deleted_notes",
   "flow_steps",
+  "free_investment_departed",
   "free_investment_eligible",
   "free_investment_entries",
   "free_investment_result",

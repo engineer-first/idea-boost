@@ -13,6 +13,12 @@ CREATE TABLE free_investment_eligible (
   user_id TEXT PRIMARY KEY
 );
 
+-- 投資の途中で抜けた人。入れた額は本人とつながらない形にして合計に残すので、
+-- 入り直しても持ち金を使い直せないよう、この回の残りの案には入れない。額は持たない。
+CREATE TABLE free_investment_departed (
+  user_id TEXT PRIMARY KEY
+);
+
 -- 締め切った結果（案ごとの合計だけ）。次の発表を始めるまで見返せるよう残す。
 CREATE TABLE free_investment_result (
   id INTEGER PRIMARY KEY CHECK (id = 1),

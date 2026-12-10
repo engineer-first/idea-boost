@@ -62,21 +62,31 @@ export function clearInvestment(sql: SqlStorage): boolean {
   const hadResult = getInvestmentResult(sql) !== null;
   sql.exec("DELETE FROM free_investment_entries");
   sql.exec("DELETE FROM free_investment_eligible");
+  sql.exec("DELETE FROM free_investment_departed");
   sql.exec("DELETE FROM free_investment_result");
   return hadResult;
 }
 
 /**
- * 退会した人の途中の額を、本人とつながらない形にする（額は合計に残す）。
- * 次の案に入れることもないので、投資できる人からも外す。
+ * 投資の途中で抜けた・退会した人の額を、本人とつながらない形にする（額は合計に残す）。
+ * 抜けた後の退会はこのルームに届かないことがあるので、抜けた時点で行う。
+ * 入り直して持ち金を使い直さないよう、この回の残りの案には入れない。
  */
 export function forgetInvestor(sql: SqlStorage, userId: string): void {
+  const investing =
+    sql.exec("SELECT 1 FROM free_investment_eligible").toArray().length > 0 ||
+    sql.exec("SELECT 1 FROM free_investment_entries").toArray().length > 0;
   sql.exec(
     "UPDATE free_investment_entries SET investor_id=? WHERE investor_id=?",
     crypto.randomUUID(),
     userId,
   );
   sql.exec("DELETE FROM free_investment_eligible WHERE user_id=?", userId);
+  if (investing)
+    sql.exec(
+      "INSERT INTO free_investment_departed(user_id) VALUES(?) ON CONFLICT(user_id) DO NOTHING",
+      userId,
+    );
 }
 
 /**
@@ -121,8 +131,14 @@ export function openInvestmentCase(
   state.invest = { ...state.invest, openIndex: index };
   const presenterId = state.order[index]?.userId;
   sql.exec("DELETE FROM free_investment_eligible");
+  const departed = new Set(
+    sql
+      .exec("SELECT user_id FROM free_investment_departed")
+      .toArray()
+      .map((row) => String(row.user_id)),
+  );
   for (const member of listMembers(sql)) {
-    if (member.userId === presenterId) continue;
+    if (member.userId === presenterId || departed.has(member.userId)) continue;
     sql.exec(
       "INSERT INTO free_investment_eligible(user_id) VALUES(?)",
       member.userId,
@@ -175,6 +191,7 @@ export function finalizeInvestment(
   };
   sql.exec("DELETE FROM free_investment_entries");
   sql.exec("DELETE FROM free_investment_eligible");
+  sql.exec("DELETE FROM free_investment_departed");
   sql.exec(
     "INSERT INTO free_investment_result(id, result_json) VALUES(1, ?1) ON CONFLICT(id) DO UPDATE SET result_json = excluded.result_json",
     JSON.stringify(result),
