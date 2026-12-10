@@ -130,6 +130,8 @@ export const DotVoteStickerSchema = z.object({
   kind: DotVoteKindSchema,
   x: VoteStickerCoordinateSchema,
   y: VoteStickerCoordinateSchema,
+  // 参加者がつないだ AI の席（ADR 0055）が貼ったシール。RoomDO が射影で付ける。誰の AI かは含めない。
+  ai: z.literal(true).optional(),
 });
 export type DotVoteSticker = z.infer<typeof DotVoteStickerSchema>;
 
@@ -229,6 +231,8 @@ export const NoteSchema = z.object({
   // 投票中は受信者本人のシールだけ、結果ステップでは全シールを返す。
   // 票数を使う従来の結果UIは dotVotes を引き続き読む。
   dotVoteStickers: z.array(DotVoteStickerSchema).default([]),
+  // 参加者がつないだ AI の席（ADR 0055）が書いた付箋。人が書き直しても残る。誰の AI かは含めない。
+  aiAuthored: z.literal(true).optional(),
 });
 
 export type ProtocolNote = z.infer<typeof NoteSchema>;
@@ -354,6 +358,10 @@ export const MemberSchema = z.object({
   avatarId: MemberAvatarIdSchema.optional(),
 });
 export type ProtocolMember = z.infer<typeof MemberSchema>;
+
+// 参加者がつないだ AI の席（ADR 0055）。全員に配る。名前も持ち主も持たない。
+export const AiSeatSchema = z.strictObject({ seatId: z.guid() });
+export type AiSeat = z.infer<typeof AiSeatSchema>;
 
 // 共有順・発表進捗は全員共有。付箋や非公開の作業情報は含めない。
 export const SharingStateSchema = z.object({
@@ -1299,6 +1307,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     notes: z.array(NoteSchema),
     groups: z.array(GroupSchema).optional(),
     members: z.array(MemberSchema),
+    // 欠落は旧サーバー。AI の席は members に入れない（発表順・接続中に数えない）。
+    aiSeats: z.array(AiSeatSchema).optional(),
     phase: RoomPhaseSchema,
     phaseRevision: z.int().nonnegative().default(0),
     // RoomDOの工程履歴に基づく現在フェーズの追加執筆。開閉状態は同期しない。
@@ -1454,6 +1464,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("member_joined"),
     member: MemberSchema,
+  }),
+  z.strictObject({
+    type: z.literal("ai-seat:joined"),
+    seat: AiSeatSchema,
   }),
   z.strictObject({
     type: z.literal("member:avatar-updated"),

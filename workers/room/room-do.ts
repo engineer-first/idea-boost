@@ -1,3 +1,4 @@
+import type { AiRoomView, AiSeatResult } from "../../contracts/ai-participant";
 import type { AppLocale } from "../../contracts/app-locale";
 import { CONTINUATION_NAME_SUFFIX } from "../../contracts/canvas-continuation";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
@@ -103,6 +104,7 @@ import {
 } from "../../contracts/phase";
 import {
   type ClientMessage,
+  type DotVoteKind,
   type ProtocolMember,
   parseClientMessage,
   type TimerState,
@@ -128,6 +130,15 @@ import {
 import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
+import {
+  forgetAiSeatOwner,
+  isAiSeatUsable,
+  joinAiSeat,
+  listAiSeats,
+  readAiRoom,
+  voteAiNote,
+  writeAiNote,
+} from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import {
   AutoGroupingService,
@@ -1119,6 +1130,8 @@ export class RoomDO extends DurableObject {
         userId,
       );
       this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
+      // つないだ AI の席は付箋の印のために残し、本人とのつながりだけを切る（ADR 0055）。
+      forgetAiSeatOwner(this.sql, userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
@@ -1828,6 +1841,89 @@ export class RoomDO extends DurableObject {
 
   async listWaitingGraphCards(userId: string): Promise<GraphCard[] | null> {
     return this.graph.waiting(userId);
+  }
+
+  /**
+   * 参加者がつないだ AI を、このルームの AI の席に入れる（ADR 0055）。もう席があれば同じ席を返す。
+   * member：本人がこのルームの参加者のとき。invite：本人が招待コードを知っているとき（ゲストで入っている人など）。
+   * 招待コードで入るときは、締め切ったルームには入れない（人の参加と同じ）。
+   */
+  async joinAiSeat(
+    ownerUserId: string,
+    via: "member" | "invite",
+  ): Promise<AiSeatResult<{ seatId: string }>> {
+    this.closeExpiredIdleRoom();
+    if (via === "member" && !this.isMember(ownerUserId))
+      return {
+        kind: "refused",
+        reason: "あなたが参加している進行中のルームが見つかりません。",
+      };
+    if (via === "invite" && !this.mayUseAiSeat(ownerUserId, "invite"))
+      return {
+        kind: "refused",
+        reason: isEntryLocked(this.sql)
+          ? "このルームは参加を締め切っています。"
+          : "このルームには入れません。",
+      };
+    return this.ctx.storage.transactionSync(() =>
+      joinAiSeat(
+        this.sql,
+        this.broadcaster,
+        ownerUserId,
+        isMember(this.sql, ownerUserId) ? "member" : via,
+      ),
+    );
+  }
+
+  /**
+   * AI の席の持ち主が、今もその形でルームに入れるか。参加者なら使える。招待コードで作った席は、
+   * 人が招待コードで入るときと同じく、締め切り前で、続きのルームなら元の成果を見返せる人だけ（ADR 0044）。
+   * 抜けた・外された人の、参加者として作った席は使えない。
+   */
+  private mayUseAiSeat(ownerUserId: string, via: "member" | "invite"): boolean {
+    return (
+      this.isMember(ownerUserId) ||
+      (!isMember(this.sql, ownerUserId) &&
+        isAiSeatUsable(this.sql, ownerUserId, via))
+    );
+  }
+
+  /** AI の席から見た今のルーム。count が false の読み直し（待つ間）は回数に数えない。 */
+  async readAiRoom(
+    ownerUserId: string,
+    roomId: string,
+    count: boolean,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      readAiRoom(this.sql, roomId, ownerUserId, count, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
+    );
+  }
+
+  async writeAiNote(
+    ownerUserId: string,
+    roomId: string,
+    content: string,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      writeAiNote(this.sql, roomId, ownerUserId, content, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
+    );
+  }
+
+  async voteAiNote(
+    ownerUserId: string,
+    roomId: string,
+    noteId: string,
+    kind: DotVoteKind,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      voteAiNote(this.sql, roomId, ownerUserId, noteId, kind, (owner, via) =>
+        this.mayUseAiSeat(owner, via),
+      ),
+    );
   }
 
   async getCompletedBoard(
@@ -2815,6 +2911,7 @@ export class RoomDO extends DurableObject {
       // フェーズ2では既存のフェーズ1グループも表示しない。
       groups: listBoardGroups(this.sql, userId, phase),
       members: listMembers(this.sql),
+      aiSeats: listAiSeats(this.sql),
       phase,
       phaseRevision: getPhaseRevision(this.sql),
       ...(isAdditionalWriting(this.sql, phase)
