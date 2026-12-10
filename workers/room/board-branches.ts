@@ -280,6 +280,7 @@ export const boardBranchHandlers: MessageHandlers<
         ? null
         : branchableNote(ctx, message.childId, notePhase);
     if (
+      notePhase === null ||
       !parent ||
       !child ||
       // 輪の判定は、見える・見えないに関わらずすべての枝で行う。
