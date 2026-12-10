@@ -53,7 +53,8 @@
 }
 /* 子の書きかけを出す＋。見た目は 24px、押せる範囲はその倍の 48px。
    付箋の右端から 6px 離し（たたむボタンと同じ）、押せる範囲は付箋の端にかけて、指したまま届くようにする。
-   指すのをやめても少しの間は押せるまま残し、付箋から＋へ向かう途中で（たたむボタンの上を通っても）消さない。 */
+   指すのをやめても少しの間（240ms 待って 120ms で消える。動きを減らす設定の 360ms と合わせる）は押せるまま残し、
+   付箋から＋へ向かう途中で（たたむボタンの上を通っても）消さない。 */
 .grow {
   position: absolute;
   top: 50%;
@@ -117,13 +118,19 @@
       visibility 0s;
   }
 }
-/* 動きを減らす設定でも、消すのを待つ間（押せるまま残す間）は保つ。 */
+/* 動きを減らす設定でも、消すのを待つ間（押せるまま残す間。.grow の 240ms＋120ms と同じ）は保つ。 */
 @media (prefers-reduced-motion: reduce) {
   .grow {
     transition: visibility 0s linear 360ms;
   }
   .grow[data-visible="true"],
   [data-branch-host]:hover > .grow {
+    transition: none;
+  }
+}
+/* 指で触る端末は指したまま動かすことがないので待たない。選び直した直後に前の付箋の＋が残って触れないように。 */
+@media (hover: none) {
+  .grow {
     transition: none;
   }
 }
