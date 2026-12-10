@@ -2625,8 +2625,8 @@ export const FreeBoardPenOff: Story = {
   },
 };
 
-// フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）を選んで枝の先に書く欄を開いた。
-// すぐ上の兄弟の付箋の本文を隠さないよう、操作と欄は選んだ付箋の下に出る。
+// フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）の右に、子の書きかけをその場に出した。
+// 書きかけはほかの付箋に重ならない所に置く。
 const BRANCH_ROOT = buildNote({
   id: "branch-root",
   content: "週末の過ごし方",
@@ -2651,7 +2651,7 @@ const BRANCH_SELECTED = buildNote({
   stackOrder: 2,
 });
 export const FreeBoardBranchGrowBelowSibling: Story = {
-  name: "フリーボード：上に兄弟がある付箋で枝を伸ばす",
+  name: "フリーボード：枝の先の書きかけ",
   args: {
     ...FreeBoard.args,
     notes: [BRANCH_ROOT, BRANCH_ABOVE, BRANCH_SELECTED],
@@ -2672,21 +2672,6 @@ export const FreeBoardBranchGrowBelowSibling: Story = {
     await expect(
       await canvas.findByRole("textbox", { name: "枝の先に書く" }),
     ).toBeVisible();
-  },
-};
-
-// フリーボードで、上の付箋と少し離れた付箋を選んだところ。操作の列だけなら上に収まるが、
-// 書く欄を開いた後の大きさで上下を決めるので、「枝を伸ばす」で欄を開いても押した列は反対側へ動かない。
-export const FreeBoardBranchGrowNearSibling: Story = {
-  name: "フリーボード：上の付箋と少し離れた付箋で枝を伸ばす",
-  args: {
-    ...FreeBoardBranchGrowBelowSibling.args,
-    notes: [
-      BRANCH_ROOT,
-      BRANCH_ABOVE,
-      { ...BRANCH_SELECTED, y: 240 + NOTE_HEIGHT + 80 },
-    ],
-    branchStartNoteId: null,
   },
 };
 

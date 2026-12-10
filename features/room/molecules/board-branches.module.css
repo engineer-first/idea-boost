@@ -50,3 +50,60 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
+/* 子の書きかけを出す＋。見た目は 24px、押せる範囲はその倍の 48px。
+   付箋の右端から 6px 離し（たたむボタンと同じ）、押せる範囲は付箋の端にかけて、指したまま届くようにする。 */
+.grow {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+/* 子のある付箋は、たたむボタン（真ん中の上下 16px、指なら押せる範囲 32px）の下に置く。 */
+.grow[data-below-toggle="true"] {
+  top: calc(50% + 56px);
+}
+.grow::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.grow svg {
+  width: 14px;
+  height: 14px;
+}
+.grow[data-visible="true"] {
+  border-color: var(--ib-color-primary);
+  color: var(--ib-color-primary);
+  opacity: 1;
+  pointer-events: auto;
+}
+.grow:hover {
+  border-color: var(--ib-color-primary);
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+}
+/* 指せる端末だけ、指した付箋にも出す（タッチでは前に触った付箋に残らないように）。 */
+@media (hover: hover) {
+  [data-branch-host]:hover > .grow {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow {
+    transition: none;
+  }
+}

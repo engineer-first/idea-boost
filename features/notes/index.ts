@@ -19,7 +19,7 @@ export {
   useRoomNotes,
   type VoteFeedback,
 } from "./logic/use-room-notes";
-export { NoteCard } from "./molecules/note-card";
+export { type NoteBranchKey, NoteCard } from "./molecules/note-card";
 export { NoteDraftRecovery } from "./molecules/note-draft-recovery";
 export { NoteGroupCard } from "./molecules/note-group-card";
 export {

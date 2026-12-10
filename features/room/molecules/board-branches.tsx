@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import styles from "./board-branches.module.css";
@@ -135,5 +135,38 @@ export function BoardBranchToggles({
         );
       })}
     </>
+  );
+}
+
+// 付箋の右端に出す、子の書きかけを出す＋。選んだ付箋と、指している付箋にだけ見せる。
+// 子のある付箋では右の真ん中にたたむボタンがあるので、その下（付箋の右下の外）に置き、
+// 押せる範囲どうしを重ねない。キーボードは付箋の Tab で足すので、Tab では止めない。
+export function BranchGrowHandle({
+  hasChildren,
+  visible,
+  onGrow,
+}: {
+  hasChildren: boolean;
+  visible: boolean;
+  onGrow: () => void;
+}) {
+  const t = useTranslations("app.freeBoard.branch");
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      data-board-native-control
+      data-visible={visible}
+      data-below-toggle={hasChildren}
+      // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
+      aria-hidden={!visible}
+      className={styles.grow}
+      aria-label={t("grow")}
+      title={t("grow")}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onGrow}
+    >
+      <Plus aria-hidden="true" />
+    </button>
   );
 }

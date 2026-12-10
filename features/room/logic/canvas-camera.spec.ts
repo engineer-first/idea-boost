@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  cameraRevealingBounds,
   clampCanvasZoom,
   fitCanvasCamera,
   getCanvasGridStep,
@@ -342,5 +343,44 @@ describe("書いた付箋が見えているか", () => {
         insets,
       ),
     ).toBe(true);
+  });
+});
+
+describe("cameraRevealingBounds", () => {
+  const viewport = { width: 1000, height: 800 };
+  const camera = { x: 0, y: 0, zoom: 1 };
+
+  it("もう見えている付箋では、カメラを動かさない", () => {
+    expect(
+      cameraRevealingBounds(
+        { x: 100, y: 100, width: 150, height: 120 },
+        camera,
+        viewport,
+      ),
+    ).toBeNull();
+  });
+
+  it("右にはみ出した付箋は、余白を残して見える所まで最小限だけ寄せる", () => {
+    const next = cameraRevealingBounds(
+      { x: 950, y: 100, width: 150, height: 120 },
+      camera,
+      viewport,
+      undefined,
+      40,
+    );
+    // 右端 1100 が 1000 - 40 に来る。縦は動かさない。
+    expect(next).toEqual({ x: -140, y: 0, zoom: 1 });
+  });
+
+  it("上にはみ出した付箋は下へ寄せ、パネルの分の余白（insets）を避ける", () => {
+    const next = cameraRevealingBounds(
+      { x: 100, y: -300, width: 150, height: 120 },
+      { x: 0, y: 0, zoom: 0.5 },
+      viewport,
+      { top: 60, right: 0, bottom: 0, left: 0 },
+      20,
+    );
+    // 上端 -150（画面）が 60 + 20 に来る。
+    expect(next).toEqual({ x: 0, y: 230, zoom: 0.5 });
   });
 });

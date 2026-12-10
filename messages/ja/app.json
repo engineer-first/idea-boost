@@ -2052,11 +2052,6 @@
     "branch": {
       "grow": "枝を伸ばす",
       "growLabel": "枝の先に書く",
-      "growPlaceholder": "書いて Enter・Tab で下へ",
-      "growPlaceholderTouch": "書いて Enter",
-      "growUnder": "「{content}」の下に書きます。",
-      "growKeys": "Enter で足し、Tab で足した付箋の下へ進み、空の欄の Shift+Tab で親へ戻ります。",
-      "growSubmit": "足す",
       "connect": "枝でつなぐ（左の付箋が親）",
       "disconnect": "枝を外す",
       "arrange": "枝を並べ直す",

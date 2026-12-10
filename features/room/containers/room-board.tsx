@@ -75,6 +75,7 @@ import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
 import { useBoardImages } from "../logic/use-board-images";
+import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
@@ -144,6 +145,12 @@ export type RoomBoardProps = {
   ) => Promise<DisplayNameResult>;
   // テストでボード操作を単体検証するときは案内モーダルを無効化する。
 };
+
+// 枝を伸ばせなかった文を帯に出す形にする（長い文は 80 字で切る）。
+function growFailedContent(contents: readonly string[]): string {
+  const joined = contents.filter((content) => content !== "").join("、");
+  return joined.length > 80 ? `${joined.slice(0, 80)}…` : joined;
+}
 
 function isPrivateNotesWorkspaceHandoff(
   from: RoomPhase,
@@ -716,9 +723,15 @@ export function RoomBoard({
     }
     // つなぎ直したら、返事の来ない枝は待たない（Tab で下りる途中も解く）。
     if (message.type === "snapshot") {
-      for (const grow of pendingGrowsRef.current.values())
-        grow.onSettled?.(null);
+      // 返事を待っていた付箋の下に書いた子・孫は送れずに捨てるので、その文を知らせる。
+      const dropped = [...pendingGrowsRef.current.values()].flatMap(
+        (grow) => grow.onSettled?.(null) ?? [],
+      );
       pendingGrowsRef.current.clear();
+      if (dropped.length > 0)
+        setBoardFailure(
+          branchMessages("growFailed", { content: growFailedContent(dropped) }),
+        );
     }
     if (
       message.type === "error" &&
@@ -726,12 +739,12 @@ export function RoomBoard({
       pendingGrowsRef.current.has(message.operationId)
     ) {
       const grow = pendingGrowsRef.current.get(message.operationId);
-      const content = grow?.content ?? "";
       pendingGrowsRef.current.delete(message.operationId);
-      grow?.onSettled?.(null);
+      // 断られた付箋と、その下に書いて送れずに捨てた子・孫の文を、まとめて知らせる。
+      const dropped = grow?.onSettled?.(null) ?? [];
       setBoardFailure(
         branchMessages("growFailed", {
-          content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
+          content: growFailedContent([grow?.content ?? "", ...dropped]),
         }),
       );
       return;
@@ -883,17 +896,10 @@ export function RoomBoard({
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
   // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
   const pendingGrowsRef = useRef(
-    new Map<
-      string,
-      { content: string; onSettled?: (childId: string | null) => void }
-    >(),
+    new Map<string, { content: string; onSettled?: BranchGrowSettled }>(),
   );
   const handleGrowBranch = useCallback(
-    (
-      parentId: string,
-      content: string,
-      onSettled?: (childId: string | null) => void,
-    ) => {
+    (parentId: string, content: string, onSettled?: BranchGrowSettled) => {
       const operationId = crypto.randomUUID();
       const sent =
         send({ type: "branch:grow", parentId, content, operationId }) !== false;
@@ -2015,6 +2021,10 @@ export function RoomBoard({
         onDeleteStroke={handleDeleteStroke}
         branches={roomState.branches}
         onGrowBranch={handleGrowBranch}
+        branchDraftColor={
+          roomState.members.find((member) => member.userId === currentUserId)
+            ?.color
+        }
         branchStartNoteId={mindMapCenterId}
         onBranchStartHandled={handleBranchStartHandled}
         onConnectBranch={handleConnectBranch}

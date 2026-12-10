@@ -41,7 +41,7 @@ type NoteBox = { x: number; y: number; width?: number; height?: number };
 export type SelectionActionsAvoid = {
   /** 選んでいない付箋。操作がこの本文を隠さないようにする。 */
   others: readonly NoteBox[];
-  /** 操作の列（開いていれば枝の先に書く欄も）の画面上の大きさ。 */
+  /** 操作の列の画面上の大きさ。 */
   size: { width: number; height: number };
   /**
    * 操作を置ける横幅（画面の左右 8px を除いた幅）。狭い画面では操作の列を左へ寄せて収めるので、
