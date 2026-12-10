@@ -14,7 +14,7 @@ export const designSprintGuide: Guide = {
     "デザインスプリント 短縮",
   ],
   datePublished: "2026-11-27",
-  dateModified: "2026-12-08",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "what",
@@ -254,6 +254,11 @@ export const designSprintGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "デザインスプリントとは？",
+      answer:
+        "デザインスプリントは、大きな課題について、作り込む前に5日間で答えを確かめる進め方です。Jake Knappが2010年にGoogleで始め、GVで体系化しました。月曜に課題の地図を作り、火曜に各自が案を描き、水曜に決め、木曜に試作品を作り、金曜に利用者5人に試してもらいます。",
+    },
     {
       question: "5日間取れないと、デザインスプリントの意味はありませんか？",
       answer:

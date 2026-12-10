@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import {
+  AboutView,
+  getAboutMetadata,
   getLandingEntry,
-  getLandingMetadata,
-  LandingView,
+  getSiteOperator,
 } from "@/features/landing";
-import { getBrowserLocale } from "@/lib/i18n/request-locale";
 import { getCurrentUser } from "@/lib/session/current-user";
 
+// ログイン状態で開始リンクが変わり、専用環境の運営者は実行時の vars から読むため、毎回描く。
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = getLandingMetadata("en");
+export const metadata: Metadata = getAboutMetadata("en");
 
 type EnglishAboutPageProps = {
   searchParams: Promise<{ next?: string | string[] }>;
@@ -19,11 +20,9 @@ export default async function EnglishAboutPage({
   const { next } = await searchParams;
   const isLoggedIn = Boolean(await getCurrentUser());
   return (
-    <LandingView
+    <AboutView
       locale="en"
-      browserLocale={await getBrowserLocale()}
-      isLoggedIn={isLoggedIn}
-      showAuthor
+      operator={getSiteOperator()}
       entry={getLandingEntry(
         isLoggedIn,
         typeof next === "string" ? next : undefined,

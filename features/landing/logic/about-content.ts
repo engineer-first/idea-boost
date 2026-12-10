@@ -1,0 +1,127 @@
+import { DEFAULT_OUTCOME_RETENTION_DAYS } from "@/contracts/access-controls";
+import { INVITE_CODE_LENGTH } from "@/contracts/invite-code";
+import { PHASE_NUMBERS } from "@/contracts/room-flow";
+import { STEP_KEYS } from "@/contracts/step-minutes";
+import type { AppLocale } from "@/lib/i18n/locale";
+import { EN_GUIDES, GUIDES } from "./guide-content";
+import { getLandingContent } from "./landing-content";
+
+/** 運営者のページの中身を最後に変えた日（YYYY-MM-DD）。サイトマップの lastmod にも使う。 */
+export const ABOUT_UPDATED_AT = "2026-12-10";
+
+/**
+ * 各ステップの既定のタイマーの合計（分）。features/room/logic/facilitation-guide.ts の
+ * durationMinutes の合計（課題 26・問い 23・アイデア 31）。ステップの時間を変えたらここも直す。
+ */
+const DEFAULT_TIMER_TOTAL_MINUTES = 80;
+
+export type SiteFact = { label: string; value: string };
+
+/**
+ * 数字で見る Idea Boost。コードと設定から確かめられる事実だけを置き、
+ * 利用者数・満足度など今は無い実績は書かない（2026-12-10 オーナー依頼）。
+ */
+export function getSiteFacts(locale: AppLocale): SiteFact[] {
+  const phases = PHASE_NUMBERS.length;
+  const steps = STEP_KEYS.length;
+  if (locale === "en")
+    return [
+      {
+        label: "Process",
+        value: `${phases} stages (problem, question, ideas), ${steps} steps`,
+      },
+      {
+        label: "Total timer",
+        value: `${DEFAULT_TIMER_TOTAL_MINUTES} min (default for all steps)`,
+      },
+      { label: "Price", value: "Free (0 yen)" },
+      { label: "Guests", value: "Start by entering just a name" },
+      { label: "Invite code", value: `${INVITE_CODE_LENGTH} characters` },
+      {
+        label: "Outcomes kept",
+        value: `${DEFAULT_OUTCOME_RETENTION_DAYS} days`,
+      },
+      {
+        label: "Guides",
+        value: `${EN_GUIDES.length} in English, ${GUIDES.length} in Japanese`,
+      },
+      { label: "Languages", value: "Japanese and English" },
+    ];
+  return [
+    {
+      label: "手順",
+      value: `${phases}つの段階（課題・問い・アイデア）、${steps}ステップ`,
+    },
+    {
+      label: "タイマーの合計",
+      value: `${DEFAULT_TIMER_TOTAL_MINUTES}分（全ステップの既定の時間）`,
+    },
+    { label: "料金", value: "0円（現在は無料）" },
+    { label: "ゲスト", value: "名前を入れるだけで始められる" },
+    { label: "招待コード", value: `${INVITE_CODE_LENGTH}文字` },
+    { label: "成果の保存", value: `${DEFAULT_OUTCOME_RETENTION_DAYS}日` },
+    {
+      label: "解説ページ",
+      value: `日本語${GUIDES.length}本・英語${EN_GUIDES.length}本`,
+    },
+    { label: "対応言語", value: "日本語・英語" },
+  ];
+}
+
+/**
+ * 冒頭の「Idea Boost は何か」。LP と同じ一言（何のツールか）とキャッチコピーで書く（2026-12-10 オーナー決定）。
+ */
+export function getAboutIntro(locale: AppLocale): {
+  lead: string;
+  axis: string;
+  axisDetail: string;
+} {
+  const { tagline, slogan, axis, axisDetail } =
+    getLandingContent(locale).landingCopy;
+  return {
+    lead:
+      locale === "ja"
+        ? `Idea Boostは、${tagline}です。${slogan}`
+        : `Idea Boost is ${tagline.replace(/^The/, "the")}. ${slogan}`,
+    axis,
+    axisDetail,
+  };
+}
+
+/** 運営者のページの固定文言。 */
+export const ABOUT_COPY = {
+  ja: {
+    title: "運営者情報 | Idea Boost",
+    heading: "運営者情報",
+    description:
+      "Idea Boostの運営者と開発者・書き手、発信先、問い合わせ先。手順・タイマー・料金・保存期間など、数字で見るIdea Boostも。",
+    facts: "数字で見る Idea Boost",
+    operator: "運営",
+    author: "開発・執筆",
+    channels: "発信先",
+    contact: "問い合わせ",
+  },
+  en: {
+    title: "About Us | Idea Boost",
+    heading: "About us",
+    description:
+      "Who runs and builds Idea Boost, where we publish, and how to contact us. Plus Idea Boost in numbers: steps, timers, price, and how long outcomes are kept.",
+    facts: "Idea Boost in numbers",
+    operator: "Operated by",
+    author: "Built and written by",
+    channels: "Where we publish",
+    contact: "Contact",
+  },
+} as const satisfies Record<
+  AppLocale,
+  {
+    title: string;
+    heading: string;
+    description: string;
+    facts: string;
+    operator: string;
+    author: string;
+    channels: string;
+    contact: string;
+  }
+>;

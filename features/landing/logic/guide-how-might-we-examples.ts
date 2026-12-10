@@ -13,7 +13,7 @@ export const howMightWeExamplesGuide: Guide = {
     "How Might We（HMW）の例文は、「どうしたら（誰が）（どんな場面で）（望む状態に）なれる？」の形にそろえると作りやすくなります。悪い例の多くは、解決策が入っている・広すぎる・「防ぐ」「減らす」の形になっている・誰の困りごとか分からない、のどれかです。このページでは授業・ハッカソン・社内の業務改善・地域課題・サービス開発の5つの場面で、悪い例を良い例に言い換えた例文を30個並べ、直したところを1行ずつ示します。",
   keywords: ["How Might We 例文", "HMW 例", "how might we examples"],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "template",
@@ -339,6 +339,11 @@ export const howMightWeExamplesGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How Might We の例文は？",
+      answer:
+        "「どうしたら（誰が）（どんな場面で）（望む状態に）なれる？」の形にそろえた文です。例えば「どうしたら授業をもっと良くできる？」は広すぎるので、「どうしたら授業中に分からなくなった生徒が、その場で気軽に聞ける？」のように、誰のどの場面かを入れて直します。このページでは、5つの場面で悪い例を良い例に言い換えた例文を30個紹介しています。",
+    },
     {
       question: "HMWの例文を英語で書くときは、どう書けばよいですか？",
       answer:

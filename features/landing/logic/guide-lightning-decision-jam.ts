@@ -15,7 +15,7 @@ export const lightningDecisionJamGuide: Guide = {
     "ライトニング・ディシジョン・ジャム",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "steps", totalTime: "PT1H10M" },
   sections: [
     {
@@ -163,6 +163,11 @@ export const lightningDecisionJamGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "Lightning Decision Jam（LDJ）のやり方は？",
+      answer:
+        "課題を黙って書く → 発表する → 投票で課題を選ぶ → 課題を問いに書き直す → 解決策を黙って書く → 解決策に投票する → 票の少ない案を外す → 効果と手間で選ぶ → タスクにする、の9ステップを約1時間で進めます。話し合いを減らし、書くことと投票で決めるのが特徴です。",
+    },
     {
       question: "Lightning Decision Jamは誰が作った方法ですか？",
       answer:

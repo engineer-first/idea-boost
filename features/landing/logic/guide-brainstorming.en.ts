@@ -19,7 +19,7 @@ export const brainstormingGuideEn: Guide = {
     "brainwriting",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "rules",
@@ -108,6 +108,16 @@ export const brainstormingGuideEn: Guide = {
   ],
   faq: [
     {
+      question: "How do you run a brainstorming session?",
+      answer:
+        "Turn the topic into a “How might we…?” question, have everyone write ideas silently on sticky notes (one idea per note), then share in turns and build on each other's ideas. Writing before talking removes waiting for a turn, so everyone's ideas get out. Idea Boost has this write-alone-then-share flow and timers built in.",
+    },
+    {
+      question: "What are the rules of brainstorming?",
+      answer:
+        "The basics are Alex Osborn's four rules: defer judgment, welcome wild ideas, go for quantity, and combine and improve on others' ideas. All four exist to separate generating ideas from judging them. Online, giving everyone silent writing time first makes them easier to keep.",
+    },
+    {
       question: "How many people should be in a brainstorming session?",
       answer:
         "There is no fixed number. With a silent writing step, larger groups still avoid waiting for turns and everyone's ideas get out.",
@@ -136,6 +146,7 @@ export const brainstormingGuideEn: Guide = {
       url: "https://archive.org/details/appliedimaginati00osbo",
     },
   ],
+  howTo: { sectionId: "steps" },
   related: [
     "idea-voting",
     "how-might-we",

@@ -15,7 +15,7 @@ export const lightningDecisionJamGuideEn: Guide = {
     "lightning decision jam template",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "steps", totalTime: "PT1H10M" },
   sections: [
     {
@@ -166,6 +166,11 @@ export const lightningDecisionJamGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How do you run a Lightning Decision Jam?",
+      answer:
+        "Go through nine steps in about an hour: write problems silently, present them, vote on problems, reframe them as challenges, write solutions silently, vote on solutions, drop low-vote ideas, choose on an effort/impact scale, and turn the winners into tasks. It replaces open discussion with writing and voting.",
+    },
     {
       question: "Who created the Lightning Decision Jam?",
       answer:

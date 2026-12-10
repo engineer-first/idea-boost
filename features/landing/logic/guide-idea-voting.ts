@@ -14,7 +14,7 @@ export const ideaVotingGuide: Guide = {
     "アイデア 絞り込み 方法",
   ],
   datePublished: "2026-11-27",
-  dateModified: "2026-11-27",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "dot-voting",
@@ -131,6 +131,11 @@ export const ideaVotingGuide: Guide = {
   ],
   faq: [
     {
+      question: "ドット投票でアイデアを絞るやり方は？",
+      answer:
+        "候補の案を並べ、1人3〜5票を持って、ほかの人の票を見ずに全員が一斉に良いと思う案へ入れ、票の集まり方を見ながら話して1つに決めます。先に選ぶ基準（やりたいか、需要がありそうか など）を決めておくと、票の意味がそろいます。Idea Boostでは、ほかの人の票を見ずに、「イチオシ！」と「需要ありそう」の2種類の票を入れられます。",
+    },
+    {
       question: "自分が出した案に投票してもよいですか？",
       answer:
         "かまいません。自分の案を推したい気持ちも判断の材料です。気になる場合は、自分の案には入れないと先に決めておきます。",
@@ -156,6 +161,7 @@ export const ideaVotingGuide: Guide = {
       url: "https://en.wikipedia.org/wiki/Dot-voting",
     },
   ],
+  howTo: { sectionId: "steps" },
   related: [
     "brainstorming",
     "how-might-we",

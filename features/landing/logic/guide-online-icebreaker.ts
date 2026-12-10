@@ -15,7 +15,7 @@ export const onlineIcebreakerGuide: Guide = {
     "ブレスト 前 アイスブレイク",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "purpose",
@@ -267,6 +267,11 @@ export const onlineIcebreakerGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "オンラインでできるアイスブレイクは？",
+      answer:
+        "一言チェックインや手元の物の紹介のように話す順番が決まったもの、チャットに一斉に書くもの、クリップの使い道を考えるような発想の準備になるものが進めやすいです。5分ほどで全員が一度声を出せるものを選び、最後に「最近の小さな困りごと」を話すと、そのままアイデア出しに入れます。",
+    },
     {
       question: "アイスブレイクには何分かければよいですか？",
       answer:

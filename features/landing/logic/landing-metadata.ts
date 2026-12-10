@@ -5,11 +5,14 @@ import { getLandingContent } from "./landing-content";
 
 /** LP の言語ごとの URL。日本語の / を言語が分からないときの版（x-default）にする。 */
 export const LANDING_PATHS: Record<AppLocale, string> = { ja: "/", en: "/en" };
-/** ログイン中も開ける説明ページ。ログイン中の LANDING_PATHS はホームへ転送される。 */
+/** 運営者のページ。ログイン中も開ける（ログイン中の LANDING_PATHS はホームへ転送される）。 */
 export const ABOUT_PATHS: Record<AppLocale, string> = {
   ja: "/about",
   en: "/en/about",
 };
+
+/** LP の中身（文言・よくある質問）を最後に変えた日（YYYY-MM-DD）。サイトマップの lastmod に使う。 */
+export const LANDING_UPDATED_AT = "2026-12-10";
 
 /** 本番の origin。検索エンジン・SNS・AI へ渡す絶対 URL の基準にする。 */
 export const SITE_ORIGIN = "https://ideaboost.dev";
@@ -59,7 +62,7 @@ export function getLandingMetadata(locale: AppLocale): Metadata {
       description,
       images: [SHARE_IMAGE.url],
     },
-    // 同じ内容の /about も各言語の LP を正とし、互いの言語版を hreflang で示す。
+    // 各言語の LP を正とし、互いの言語版を hreflang で示す。
     alternates: {
       canonical: landingUrl(locale),
       languages: landingLanguageAlternates(),

@@ -139,8 +139,53 @@ it("手順のある解説は、ページに出している番号付きの手順�
   });
 });
 
-it("手順を持たない解説には HowTo を出さない", () => {
+it.each(
+  [
+    "brainstorming",
+    "idea-voting",
+    "hackathon-idea",
+    "crazy-8s",
+    "kj-method-online",
+    "lightning-decision-jam",
+    "design-sprint-one-day",
+  ].flatMap((slug) => (["ja", "en"] as const).map((locale) => [slug, locale])),
+)("手順を説明する解説 %s（%s）は、手順を HowTo で示す", (slug, locale) => {
+  const article = getGuide(slug, locale as "ja" | "en");
+  if (!article) throw new Error(`${slug} がない`);
+  const graph = getGuideStructuredData(article, locale as "ja" | "en")[
+    "@graph"
+  ] as Record<string, unknown>[];
+  const howTo = graph.find((node) => node["@type"] === "HowTo");
+  expect((howTo?.step as unknown[] | undefined)?.length).toBeGreaterThan(2);
+});
+
+it("手順が表で書かれた解説は、表の各行を名前つきの手順として HowTo で示す", () => {
+  const section = guide.sections.find((item) => item.id === "steps");
+  const table = section?.blocks.find((block) => block.kind === "table");
+  if (table?.kind !== "table") throw new Error("手順の表がない");
   const graph = getGuideStructuredData(guide, "ja")["@graph"] as Record<
+    string,
+    unknown
+  >[];
+  const howTo = graph.find((node) => node["@type"] === "HowTo");
+  expect(howTo?.step).toEqual(
+    table.rows.map((row, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      name: row[0].replace(/^\d+\.\s*/, ""),
+      text: row.slice(1).join(" — "),
+      url: `${guideUrl(guide.slug, "ja")}#steps`,
+    })),
+  );
+  expect(howTo?.step).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "課題を出す" })]),
+  );
+});
+
+it("手順を持たない解説には HowTo を出さない", () => {
+  const withoutSteps = getGuide("hackathon-theme-examples", "ja");
+  if (!withoutSteps) throw new Error("hackathon-theme-examples がない");
+  const graph = getGuideStructuredData(withoutSteps, "ja")["@graph"] as Record<
     string,
     unknown
   >[];
@@ -148,8 +193,8 @@ it("手順を持たない解説には HowTo を出さない", () => {
 });
 
 it.each([
-  ["ja", "じゅん", "Idea Boost 開発・運営（エンジニアファースト）"],
-  ["en", "Jun", "Developer and operator of Idea Boost (Engineer First)"],
+  ["ja", "じゅん", "Idea Boost 開発・運営（ギリ学生）"],
+  ["en", "Jun", "Developer and operator of Idea Boost (Giri Gakusei)"],
 ] as const)(
   "%s の解説の書き手を、運営チームに属する人（Person）として示す",
   (locale, name, jobTitle) => {
@@ -165,7 +210,7 @@ it.each([
     expect(person).toMatchObject({
       name,
       jobTitle,
-      url: "https://x.com/junhat6",
+      url: "https://ideaboost.dev/about#author-jun",
       sameAs: ["https://x.com/junhat6", "https://github.com/junhat6"],
       worksFor: { "@id": "https://ideaboost.dev/#organization" },
     });

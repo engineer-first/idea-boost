@@ -14,7 +14,7 @@ export const hackathonIdeaGuide: Guide = {
     "ハッカソン テーマ 決め方",
   ],
   datePublished: "2026-11-27",
-  dateModified: "2026-11-27",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "why",
@@ -209,6 +209,11 @@ export const hackathonIdeaGuide: Guide = {
   ],
   faq: [
     {
+      question: "ハッカソンでチームのアイデアを短時間で決める方法は？",
+      answer:
+        "困りごとを出す → 「どうしたら〜できる？」の問いにする → 案を広げる → 票で絞る、の順に進め、各段階で一人で書いてから共有すると、2時間ほどでチームの一案に決まります。票はほかの人の票を見ずに一斉に入れると、声の大きい人の案に流されません。Idea Boostを使うと、この手順とタイマーが画面に入っているので、進行役なしで進められます。",
+    },
+    {
       question:
         "ハッカソンのアイデア決めに、どのくらい時間をかければよいですか？",
       answer:
@@ -245,6 +250,7 @@ export const hackathonIdeaGuide: Guide = {
       url: "https://doi.org/10.1037/0022-3514.53.3.497",
     },
   ],
+  howTo: { sectionId: "steps", totalTime: "PT2H" },
   related: [
     "how-might-we",
     "idea-voting",

@@ -16,7 +16,7 @@ export const ideaEvaluationGuideEn: Guide = {
     "how to prioritize ideas",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "matrix", totalTime: "PT30M" },
   sections: [
     {
@@ -221,6 +221,11 @@ export const ideaEvaluationGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What are the criteria for evaluating ideas?",
+      answer:
+        "The two core criteria are impact (how much the idea solves the problem) and feasibility or effort (whether you can build it with your people, time, and money). Add one or two more—demand, novelty, team excitement—depending on the goal. Agree on criteria before evaluating, and have everyone score alone before discussing.",
+    },
     {
       question: "How many idea evaluation criteria should we use?",
       answer:

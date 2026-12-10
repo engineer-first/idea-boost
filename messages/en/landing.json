@@ -2,12 +2,16 @@
   "LANDING_CONTACT_URL": "https://forms.gle/Adq3ZMyEVGEnxb169",
   "landingCopy": {
     "brand": "Idea Boost",
-    "title": "Find ideas people will use. Free brainstorming | Idea Boost",
-    "description": "Free ideation for hackathons and projects. Turn everyday problems into “How might we…?” questions, widen the ideas, vote privately, and look for ideas people will use with the design sprint method. No facilitator needed.",
+    "title": "Free brainstorming tool, no facilitator needed | Idea Boost",
+    "description": "The design sprint, born at Google. No facilitator needed. A free web app for hackathons and team projects: turn problems into “How might we…?” questions, vote privately, and pick ideas people will use.",
+    "tagline": "The idea tool that needs no facilitator",
+    "slogan": "The design sprint, born at Google. No facilitator needed.",
+    "axis": "In the age of AI, the quality of the idea matters most.",
+    "axisDetail": "AI has made building fast, so deciding what to build is where teams now win or lose.",
     "heading": ["How to find ideas", "people will use."],
     "subheading": [
-      "AI made building fast.",
-      "So what you build is what counts."
+      "The design sprint, born at Google.",
+      "No facilitator needed."
     ],
     "promisesLabel": "What Idea Boost promises",
     "promises": [
@@ -235,13 +239,21 @@
       "heading": ["Before you start,", "here's what to know."],
       "items": [
         {
+          "question": "Can I use it without signing up?",
+          "answer": "Yes. You can start as a guest by entering just a name—no Google account needed."
+        },
+        {
+          "question": "How is Idea Boost different from Miro or FigJam?",
+          "answer": "Miro and FigJam are blank boards where you can draw anything; Idea Boost is the idea tool that needs no facilitator. It comes with the steps—problems, a question, ideas, a vote—and timers built in, so a team can reach one idea without anyone running the session. For drawing diagrams or making materials freely, Miro or FigJam is the better fit."
+        },
+        {
           "question": "Does it cost anything?",
           "answer": "It's currently free to use."
         },
         {
           "id": "landing-duration",
           "question": "How long does it take?",
-          "answer": "Teams that reached one idea took about two hours (median). Time varies with the number of people and the discussion. Each step has a timer to guide you."
+          "answer": "Teams that reached one idea took about two hours (median of 17 sessions completed in production through October 2026). Time varies with the number of people and the discussion. Each step has a timer to guide you."
         },
         {
           "question": "Can I use it without knowing Design Sprints?",
@@ -272,6 +284,7 @@
     "terms": "Terms of service",
     "security": "Security and data handling",
     "contact": "Contact us (Google Form)",
+    "aboutPage": "About us",
     "footerNav": "Site information",
     "teamChannels": "From the team",
     "cta": {
