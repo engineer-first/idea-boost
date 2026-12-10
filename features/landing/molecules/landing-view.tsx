@@ -126,13 +126,14 @@ export function LandingView({
         </div>
       </header>
       <LandingHeroSection locale={locale} entry={entry} />
+      {/* 節ごとに地の色を変えて、画面の端まで塗る（場面の色 → 空色 → 薄紫 → 白 → 締めの黄） */}
+      <LandingFlowStory
+        locale={locale}
+        after={<LandingFlowDetails locale={locale} entry={entry} />}
+      />
+      <LandingOutcomesSection locale={locale} />
+      <LandingBackgroundSection locale={locale} />
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
-        <LandingFlowStory
-          locale={locale}
-          after={<LandingFlowDetails locale={locale} entry={entry} />}
-        />
-        <LandingOutcomesSection locale={locale} />
-        <LandingBackgroundSection locale={locale} />
         <LandingFaqSection locale={locale} />
       </div>
       <footer>

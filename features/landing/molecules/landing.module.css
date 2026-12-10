@@ -96,8 +96,10 @@
     --lp-elapsed: 150deg;
   }
 }
+/* 背景（手法と出典）は薄紫の帯。比べる 2 枚は白い紙にして浮かせる */
 .background {
-  padding-block: 64px;
+  padding: 64px max(24px, calc((100% - 1072px) / 2));
+  background: var(--lp-mood-lavender);
 }
 .afterWords > span {
   font-size: 16px;
@@ -111,7 +113,8 @@
 .comparison {
   padding: 20px 24px;
   border-radius: var(--ib-rounded-lg);
-  background: var(--lp-soft);
+  background: var(--lp-paper);
+  box-shadow: var(--elevation-tool);
 }
 .comparisonLabel {
   font-size: 16px;
@@ -138,7 +141,7 @@
 }
 .comparisonAfter {
   color: var(--lp-accent);
-  font-size: 32px;
+  font-size: 40px;
 }
 .comparisonAfter strong {
   font-weight: 800;
@@ -212,7 +215,7 @@
 }
 @media (min-width: 640px) {
   .background {
-    padding-block: 96px;
+    padding: 112px max(40px, calc((100% - 1072px) / 2));
   }
 }
 @media (max-width: 639px) {
@@ -375,9 +378,9 @@
     top: 8px;
   }
 }
+/* 実例は空色の帯。画面の端まで塗り、中身は LP のほかの節と同じ幅にそろえる */
 .outcomeBand {
-  margin: 72px -24px 0;
-  padding: 40px 24px 48px;
+  padding: 72px max(24px, calc((100% - 1072px) / 2)) 88px;
   background: var(--lp-mood-sky);
 }
 .outcomeHeading {
@@ -460,8 +463,7 @@
 }
 @media (min-width: 640px) {
   .outcomeBand {
-    margin-inline: -40px;
-    padding-inline: 40px;
+    padding: 112px max(40px, calc((100% - 1072px) / 2)) 128px;
   }
 }
 @media (min-width: 768px) {
@@ -970,13 +972,17 @@
   }
 }
 
-/* 80 分の流れ（2026-12-10 の刷新、B）。
+/* 80 分の流れ（2026-12-10 の刷新、B。2026-12-11 に場面の見分けを強くした）。
    スクロールで起きることは 1 つだけ：ばらばらの困りごとが、問い・案・票を経て 1 つの決定になる。
-   最初は 5 場面を縦に並べて全部見せ、JS が広い画面と動きを許す設定を確かめてから data-stage="on" で留まるボードにする。 */
+   最初は 5 場面を縦に並べて全部見せ、JS が広い画面と動きを許す設定を確かめてから data-stage="on" で留まるボードにする。
+   どちらの形でも、場面の中でいちばん大きいのは場面の番号と名前で、場面の色（--flow-step）を画面の幅いっぱいの地に出す。 */
 .flowStory {
-  padding-block: 64px 80px;
+  /* 中身の幅は LP のほかの節（max-w-6xl と左右の余白）とそろえ、地の色だけを画面の端まで出す */
+  --flow-gutter: max(24px, calc((100% - 1072px) / 2));
+  padding-block: 64px 0;
 }
 .flowHeading {
+  padding-inline: var(--flow-gutter);
   margin-bottom: 40px;
 }
 .flowToc {
@@ -984,154 +990,78 @@
 }
 .flowScenes {
   display: grid;
-  gap: 64px;
 }
+/* 場面の地。場面の色の色相のまま、明るく淡い色にそろえる（割合で混ぜると青緑や黄土が灰に寄るため、相対色を使う） */
 .flowScene {
+  --flow-band: color-mix(in srgb, var(--flow-step) 12%, #fff);
   display: grid;
   gap: 24px;
   align-items: center;
+  padding: 48px var(--flow-gutter);
+  background: var(--flow-band);
 }
 .flowSceneText h3 {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.4;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
 }
+/* 番号は場面の色で塗った丸に白い数字。横に全体の数を添えて、5 つのうちどこかを示す */
 .flowSceneNumber {
-  color: var(--lp-accent);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 999px;
+  background: var(--flow-step);
+  color: var(--lp-paper);
+  font-size: 1.75rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.flowSceneTotal {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: 0.2rem;
+  color: var(--lp-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.flowSceneTitle {
+  margin-left: 1.75rem;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  word-break: auto-phrase;
 }
 .flowSceneText p {
-  margin-top: 8px;
+  margin-top: 16px;
   text-wrap: pretty;
   max-width: 28rem;
-  color: var(--lp-body);
+  color: var(--lp-ink);
   font-size: 1.0625rem;
-  line-height: 2;
+  line-height: 1.9;
 }
 @media (min-width: 768px) {
   .flowScene {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 48px;
+    padding-block: 72px;
+  }
+  .flowSceneTitle {
+    font-size: 2.5rem;
   }
 }
 
-/* 留まるボード。左に見出しと目次、右に今の場面の文と絵。文は絵に重ねず、絵の上の余白に置く。 */
-.flowStory[data-stage="on"] .flowTrack {
-  height: calc(100svh - var(--lp-header-height, 60px) + 300svh);
-}
-.flowStory[data-stage="on"] .flowStage {
-  position: sticky;
-  top: var(--lp-header-height, 60px);
-  height: calc(100svh - var(--lp-header-height, 60px));
-  display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas:
-    "head scenes"
-    "toc scenes";
-  column-gap: 56px;
-  padding-block: 32px;
-}
-.flowStory[data-stage="on"] .flowHeading {
-  grid-area: head;
-  margin-bottom: 32px;
-  font-size: 2rem;
-}
-.flowStory[data-stage="on"] .flowToc {
-  grid-area: toc;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-}
-.flowTocLink {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  color: var(--lp-body);
-  font-size: 1rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: color 0.2s ease-out;
-}
-.flowTocLink[aria-current="step"] {
-  color: var(--lp-accent);
-}
-.flowTocLink:focus-visible {
-  outline: 2px solid var(--lp-accent);
-  outline-offset: 4px;
-}
-@media (hover: hover) {
-  .flowTocLink:hover {
-    color: var(--lp-accent-hover);
-  }
-}
-.flowStory[data-stage="on"] .flowScenes {
-  grid-area: scenes;
-  grid-template-areas: "stack";
-  gap: 0;
-  min-height: 0;
-}
-.flowStory[data-stage="on"] .flowScene {
-  grid-area: stack;
-  grid-template-columns: none;
-  grid-template-rows: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-  min-height: 0;
-}
-/* ボードは場面の下の余白を埋める高さにし、留まる区間の終わりに空の帯を残さない。
-   幅は高さの 4/3 までにして、付箋の置き場所（幅に対する割合）が下にはみ出さないようにする。 */
-.flowStory[data-stage="on"] .flowSceneArt {
-  width: min(
-    100%,
-    calc((100svh - var(--lp-header-height, 60px) - 200px) * 4 / 3)
-  );
-  height: 100%;
-  min-height: 0;
-}
-/* 切り替えは短く決める。消えるときは文 → 絵、出るときは絵 → 文の順。読んでいる間は動かさない。 */
-.flowStory[data-stage="on"] .flowSceneText {
-  opacity: 0;
-  transition: opacity 0.14s ease-out;
-}
-.flowStory[data-stage="on"] .flowSceneArt {
-  opacity: 0;
-  translate: 0 16px;
-  transition:
-    opacity 0.22s ease-out 0.12s,
-    translate 0.22s ease-out 0.12s;
-}
-/* 今の場面以外も文は読み上げに残す（見た目は opacity で消すだけ）。隠すのは読み上げない絵だけ。 */
-.flowStory[data-stage="on"] .flowScene[data-active="false"] {
-  pointer-events: none;
-}
-.flowStory[data-stage="on"] .flowScene[data-active="false"] .flowSceneArt {
-  visibility: hidden;
-  transition:
-    opacity 0.22s ease-out 0.12s,
-    translate 0.22s ease-out 0.12s,
-    visibility 0s linear 0.36s;
-}
-.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneArt {
-  opacity: 1;
-  translate: 0 0;
-  transition-delay: 0.14s;
-}
-.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneText {
-  opacity: 1;
-  transition-delay: 0.4s;
-}
+/* 5 場面の後：始めるボタンと畳んだ説明（白い地のまま、場面の帯と分ける） */
 .flowAfter {
   display: grid;
   gap: 24px;
-  margin-top: 64px;
-}
-.flowStory[data-stage="on"] .flowAfter {
-  margin-top: 0;
+  padding: 64px var(--flow-gutter) 80px;
 }
 .flowDetails > summary {
   display: inline-flex;
@@ -1179,10 +1109,10 @@
   container-type: inline-size;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: var(--ib-rounded-lg);
-  /* 場面ごとの色（--flow-step）の色相のまま、明るさ 0.97・鮮やかさ 0.03 にそろえた薄い地にする。
-     割合で混ぜると青緑や黄土が灰に寄るため。相対色に対応しない環境では地の青のまま。 */
-  background-color: var(--lp-surface);
+  border-radius: var(--ib-rounded-xl);
+  /* 盤面はアプリと同じ白いボード。場面の色の地の上に置き、実物の画面だと分かるようにする */
+  background-color: var(--lp-paper);
+  box-shadow: var(--elevation-tool);
   background-image: radial-gradient(
     circle,
     var(--flow-dot) 1.2px,
@@ -1228,7 +1158,7 @@
   border-radius: 999px;
   background: var(--lp-paper);
   box-shadow: var(--lp-paper-shadow);
-  font-size: clamp(11px, 2cqw, 15px);
+  font-size: clamp(12px, 2.3cqw, 17px);
   font-weight: 600;
 }
 .flowChip svg {
@@ -1293,11 +1223,14 @@
 }
 .flowViewpoints li,
 .flowStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
   padding: 0.3em 0.9em;
   border-radius: 999px;
   background: var(--lp-tint);
   color: var(--lp-accent-hover);
-  font-size: clamp(11px, 1.9cqw, 14px);
+  font-size: clamp(12px, 2.2cqw, 16px);
   font-weight: 600;
 }
 .flowIdeas {
@@ -1468,20 +1401,37 @@
   }
 }
 
-/* 目次の印は、場面ごとの色（--flow-step は部品が場面ごとに渡す）をそのまま使う。文字とボタンの青には使わない。 */
-.flowTocLink::after {
-  content: "";
-  order: -1;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--lp-line);
-  transition: background-color 0.2s ease-out;
+.flowStatus svg {
+  width: 1.1em;
+  height: 1.1em;
 }
-.flowTocLink[aria-current="step"]::after {
-  background: var(--flow-step);
+/* いま書いている付箋の、文字の入る位置 */
+.flowCaret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--lp-ink);
 }
-
+/* 一緒に書いている人のカーソル（名前は出さない） */
+.flowCursor {
+  position: absolute;
+  width: clamp(18px, 3.6cqw, 28px);
+  height: auto;
+  stroke: var(--lp-paper);
+  stroke-width: 1.5;
+}
+.flowCursor0 {
+  left: 86cqw;
+  top: 52cqw;
+  color: var(--lp-accent);
+}
+.flowCursor1 {
+  left: 30cqw;
+  top: 34cqw;
+  color: var(--ib-color-step-write);
+}
 /* 締め：始めるボタンの横に、決まった 1 枚をもう一度置く */
 .closingAction {
   display: flex;
@@ -1510,16 +1460,6 @@
   position: absolute;
   inset: 0;
 }
-@supports (color: oklch(from red l c h)) {
-  .flowArt {
-    background-color: oklch(
-      from var(--flow-step, var(--lp-accent)) 0.97 0.03 h
-    );
-  }
-  .flowTocLink::after {
-    background: oklch(from var(--flow-step) 0.86 0.07 h);
-  }
-}
 /* 留まるボードでは、地を残りの高さいっぱいに広げ、付箋の置き場（4:3）は上下の中ほどに置く
    （スマホ幅の正方形などの指定より後ろに置く） */
 .flowStory[data-stage="on"] .flowArt {
@@ -1530,4 +1470,221 @@
   inset: 50% 0 auto;
   aspect-ratio: 4 / 3;
   translate: 0 -50%;
+}
+
+/* 留まるボード。画面いっぱいを今の場面の色で塗り、左に番号と名前、右に大きな盤面を置く。目次は左上の 5 本の帯。 */
+.flowStory[data-stage="on"] {
+  --flow-band: color-mix(in srgb, var(--flow-current) 12%, #fff);
+}
+.flowStory[data-stage="on"] .flowTrack {
+  height: calc(100svh - var(--lp-header-height, 60px) + 300svh);
+  background: var(--flow-band);
+  transition: background-color 0.45s ease-out;
+}
+.flowStory[data-stage="on"] .flowStage {
+  --flow-columns: minmax(0, 5fr) minmax(0, 8fr);
+  position: sticky;
+  top: var(--lp-header-height, 60px);
+  height: calc(100svh - var(--lp-header-height, 60px));
+  width: min(1280px, 100% - 80px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: var(--flow-columns);
+  grid-template-areas: "stack stack";
+  column-gap: 64px;
+  padding-block: 40px;
+}
+.flowStory[data-stage="on"] .flowToc {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: start;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.flowTocLink {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 44px;
+  padding-top: 4px;
+  color: var(--lp-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  word-break: auto-phrase;
+  opacity: 0.55;
+  transition: opacity 0.2s ease-out;
+}
+/* 帯。済んだ場面と今の場面は、その場面の色で塗る */
+.flowTocLink::before {
+  content: "";
+  height: 8px;
+  border-radius: 999px;
+  background: var(--lp-paper);
+  transition: background-color 0.3s ease-out;
+}
+.flowTocLink[data-state="done"]::before,
+.flowTocLink[data-state="current"]::before {
+  background: var(--flow-step);
+}
+.flowTocLink[data-state="current"] {
+  font-weight: 800;
+  opacity: 1;
+}
+.flowTocLink:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .flowTocLink:hover {
+    opacity: 1;
+  }
+}
+.flowStory[data-stage="on"] .flowScenes {
+  grid-area: 1 / 1 / 2 / 3;
+  grid-template-areas: "stack";
+  min-height: 0;
+}
+.flowStory[data-stage="on"] .flowScene {
+  grid-area: stack;
+  grid-template-columns: var(--flow-columns);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  column-gap: 64px;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.flowStory[data-stage="on"] .flowSceneText {
+  padding-top: 64px;
+}
+.flowStory[data-stage="on"] .flowSceneNumber {
+  width: 6rem;
+  height: 6rem;
+  font-size: 3.25rem;
+}
+.flowStory[data-stage="on"] .flowSceneTotal {
+  left: calc(100% + 12px);
+  bottom: 0.5rem;
+  font-size: 2rem;
+}
+.flowStory[data-stage="on"] .flowSceneText h3 {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+.flowStory[data-stage="on"] .flowSceneTitle {
+  margin-left: 0;
+  font-size: clamp(2.75rem, 4.2vw, 4rem);
+  line-height: 1.15;
+}
+.flowStory[data-stage="on"] .flowSceneText p {
+  margin-top: 24px;
+  font-size: 1.125rem;
+}
+/* 盤面は残りの高さいっぱい。幅は高さの 4/3 までにして、付箋の置き場（幅に対する割合）が下にはみ出さないようにする。 */
+.flowStory[data-stage="on"] .flowSceneArt {
+  justify-self: end;
+  width: min(
+    100%,
+    calc((100svh - var(--lp-header-height, 60px) - 80px) * 4 / 3)
+  );
+  height: 100%;
+  min-height: 0;
+}
+/* 切り替えは短く大きく。消えるときはすぐ消し、出るときは番号と名前を下から、盤面を少し遅らせて出す。読む間は動かさない。 */
+.flowStory[data-stage="on"] .flowSceneText {
+  opacity: 0;
+  translate: 0 -24px;
+  transition:
+    opacity 0.12s ease-out,
+    translate 0.12s ease-out;
+}
+.flowStory[data-stage="on"] .flowSceneArt {
+  opacity: 0;
+  translate: 0 40px;
+  transition:
+    opacity 0.16s ease-out,
+    translate 0.16s ease-out;
+}
+/* 今の場面以外も文は読み上げに残す（見た目は opacity で消すだけ）。隠すのは読み上げない絵だけ。 */
+.flowStory[data-stage="on"] .flowScene[data-active="false"] {
+  pointer-events: none;
+}
+.flowStory[data-stage="on"] .flowScene[data-active="false"] .flowSceneArt {
+  visibility: hidden;
+  transition:
+    opacity 0.16s ease-out,
+    translate 0.16s ease-out,
+    visibility 0s linear 0.16s;
+}
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneText {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.3s ease-out 0.12s,
+    translate 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.12s;
+}
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneArt {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.3s ease-out 0.18s,
+    translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.18s;
+}
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneNumber {
+  animation: flowNumberIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.12s both;
+}
+@keyframes flowNumberIn {
+  from {
+    scale: 0.4;
+  }
+}
+/* 盤面の中の物は、場面に入ったときに順に出す（人が書く・案が増える・票が押される・決まる） */
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowPop {
+  animation: flowPop 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  animation-delay: calc(0.25s + var(--i, 0) * 0.07s);
+}
+@keyframes flowPop {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.9;
+  }
+}
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowStampIn,
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowStamp {
+  animation: flowStampIn 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(0.5s + var(--i, 0) * 0.2s);
+}
+@keyframes flowStampIn {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+.flowStory[data-stage="on"] .flowScene[data-active="true"] .flowCaret {
+  animation: flowCaretBlink 1s steps(1) 1s infinite;
+}
+@keyframes flowCaretBlink {
+  50% {
+    opacity: 0;
+  }
+}
+/* 場面の地は、場面の色の色相のまま明るさと鮮やかさをそろえる（相対色に対応しない環境では白と混ぜた色） */
+@supports (color: oklch(from red l c h)) {
+  .flowScene {
+    --flow-band: oklch(from var(--flow-step) 0.93 0.05 h);
+  }
+  .flowStory[data-stage="on"] {
+    --flow-band: oklch(from var(--flow-current) 0.93 0.05 h);
+  }
+}
+/* ボードが画面の上の方に来るまでは、盤面の中の物を最初の形（見えない）で止めておく */
+.flowStory[data-stage="on"] .flowTrack[data-ahead] .flowPop,
+.flowStory[data-stage="on"] .flowTrack[data-ahead] .flowStampIn,
+.flowStory[data-stage="on"] .flowTrack[data-ahead] .flowStamp {
+  animation-play-state: paused;
 }
