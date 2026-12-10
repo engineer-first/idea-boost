@@ -67,6 +67,7 @@ type SeatRow = {
   owner_user_id: string;
   via: SeatVia;
   calls: number;
+  detached_at: number | null;
 };
 /** 持ち主が今もその形でルームに入れるか。抜けた・外された・締め切った後は使わせない。RoomDO が渡す。 */
 export type AiSeatGate = (ownerUserId: string, via: SeatVia) => boolean;
@@ -75,25 +76,50 @@ export type AiSeatGate = (ownerUserId: string, via: SeatVia) => boolean;
 export const AI_SEAT_MISSING =
   "このルームに AI の席がありません。先に join_room で参加してください。";
 
+/** 参加者の一覧に出す、今いる AI の席。持ち主が外した席は出さない（行は付箋と票の印のために残る）。 */
 export function listAiSeats(sql: SqlStorage): AiSeat[] {
   return sql
     .exec<{ seat_id: string }>(
-      "SELECT seat_id FROM ai_seats ORDER BY created_at, seat_id",
+      "SELECT seat_id FROM ai_seats WHERE detached_at IS NULL ORDER BY created_at, seat_id",
     )
     .toArray()
     .map((row) => ({ seatId: row.seat_id }));
 }
 
-/** 付箋・票の射影で「AI が書いた」印を付けるための、席の ID の集合。 */
+/** 付箋・票の射影で「AI が書いた」印を付けるための、席の ID の集合。外した席も含める。 */
 export function listAiSeatIds(sql: SqlStorage): Set<string> {
-  return new Set(listAiSeats(sql).map(({ seatId }) => seatId));
+  return new Set(
+    sql
+      .exec<{ seat_id: string }>("SELECT seat_id FROM ai_seats")
+      .toArray()
+      .map((row) => row.seat_id),
+  );
+}
+
+/**
+ * 持ち主が AI を外した。席の行は付箋と票の印のために残し、参加者の一覧と道具から外す。
+ * 持ち主は残すので、つなぎ直して join_room すれば同じ席に戻る（票・枚数・回数は続きから）。
+ */
+export function detachAiSeat(
+  sql: SqlStorage,
+  broadcaster: RoomBroadcaster,
+  ownerUserId: string,
+): void {
+  const seat = findSeat(sql, ownerUserId);
+  if (!seat || seat.detached_at !== null) return;
+  sql.exec(
+    "UPDATE ai_seats SET detached_at = ?2 WHERE seat_id = ?1",
+    seat.seat_id,
+    Date.now(),
+  );
+  broadcaster.broadcastToAll({ type: "ai-seat:left", seatId: seat.seat_id });
 }
 
 function findSeat(sql: SqlStorage, ownerUserId: string): SeatRow | null {
   return (
     sql
       .exec<SeatRow>(
-        "SELECT seat_id, owner_user_id, via, calls FROM ai_seats WHERE owner_user_id = ?1",
+        "SELECT seat_id, owner_user_id, via, calls, detached_at FROM ai_seats WHERE owner_user_id = ?1",
         ownerUserId,
       )
       .toArray()[0] ?? null
@@ -123,6 +149,17 @@ export function joinAiSeat(
   if (isRoomClosed(sql)) return refused("このルームは終わっています。");
   const existing = findSeat(sql, ownerUserId);
   if (existing) {
+    // 外した席に、つなぎ直した AI が入り直したら、同じ席に戻す。
+    if (existing.detached_at !== null) {
+      sql.exec(
+        "UPDATE ai_seats SET detached_at = NULL WHERE seat_id = ?1",
+        existing.seat_id,
+      );
+      broadcaster.broadcastToAll({
+        type: "ai-seat:joined",
+        seat: { seatId: existing.seat_id },
+      });
+    }
     // 招待コードで作った席に、参加者になってから入り直したら、参加者の席として扱う。
     if (existing.via !== via && via === "member")
       sql.exec(
@@ -131,6 +168,7 @@ export function joinAiSeat(
       );
     return { kind: "ok", value: { seatId: existing.seat_id } };
   }
+  // 外した席も数える（外してはつなぎ直して席を増やせないように）。
   const count = Number(
     sql.exec("SELECT COUNT(*) AS count FROM ai_seats").one().count,
   );
@@ -158,7 +196,8 @@ function takeSeat(
   gate: AiSeatGate,
 ): SeatRow | string {
   const seat = findSeat(sql, ownerUserId);
-  if (!seat || !gate(seat.owner_user_id, seat.via)) return AI_SEAT_MISSING;
+  if (!seat || seat.detached_at !== null || !gate(seat.owner_user_id, seat.via))
+    return AI_SEAT_MISSING;
   if (seat.calls >= AI_SEAT_CALL_LIMIT)
     return "このルームで AI が使える回数の上限に達しました。";
   if (count)
@@ -520,6 +559,7 @@ export function shareAiNotesOnStepEntry(
       `SELECT n.id, n.content, s.owner_user_id, s.via
        FROM notes n INNER JOIN ai_seats s ON s.seat_id = n.author_id
        WHERE n.phase = ?1 AND n.visibility = 'private' AND TRIM(n.content) <> ''
+         AND s.detached_at IS NULL
        ORDER BY n.created_at, n.id`,
       notePhase,
     )

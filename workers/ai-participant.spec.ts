@@ -1,6 +1,7 @@
 // 参加者がつないだ AI が、MCP の道具だけで進行中のルームに参加者として入り、付箋を書き、投票することを確かめる（ADR 0055）。
 // 1 人 + AI で、開始から成果の公開まで既定の流れを通す。AI は進められず、AI の席は進む条件に数えない。
 
+import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   AI_NOTES_PER_STEP,
@@ -26,6 +27,7 @@ import {
   joinRoomAs,
   type RoomSocket,
   runInRoomDO,
+  sessionCookieFor,
   startTimerForTest,
   type TestUser,
 } from "./test-helpers";
@@ -610,6 +612,111 @@ describe("自分の AI が参加者になる（MCP）", () => {
       3 * 4;
     expect(eightyMinutes).toBeLessThan(AI_SEAT_CALL_LIMIT / 2);
   }, 60_000);
+  async function disconnect(user: TestUser, principal = user.sub) {
+    return exports.default.fetch("https://api.test/api/me/ai-connections", {
+      method: "DELETE",
+      headers: {
+        Cookie: await sessionCookieFor(user),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expectedPrincipal: principal }),
+    });
+  }
+  async function mcpStatus(token: string) {
+    const response = await exports.default.fetch("https://api.test/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    return response.status;
+  }
+
+  it("本人が AI を外すと、トークンが使えなくなり、ルームの AI の席も外れる。AI が書いた付箋は印つきで残り、つなぎ直すと同じ席に戻る", async () => {
+    const room = await createRoomAs(owner);
+    const ai = await connectAi(owner);
+    await mcpTool(ai, "join_room", {});
+    const person = await Person.connect(owner, room.roomId);
+    person.send({ type: "start_phase" });
+    await person.until("phase:updated");
+    await startTimerForTest(room.roomId);
+    for (const n of [1, 2, 3]) await person.write(`人-${n}`);
+    await mcpTool(ai, "write_note", { roomId: room.roomId, content: "AI-1" });
+    await person.next();
+    const aiNote = [...person.notes.values()].find(
+      (note) => note.content === "AI-1",
+    );
+    expect(aiNote?.aiAuthored).toBe(true);
+    const seatId = person.snapshot?.aiSeats?.[0]?.seatId;
+    expect(seatId).toBeDefined();
+
+    // 別の本人に切り替わったタブ・ゲストからは外さない。
+    expect((await disconnect(owner, visitor.sub)).status).toBe(409);
+    expect(
+      (
+        await disconnect({
+          sub: crypto.randomUUID(),
+          name: "ゲスト",
+          kind: "guest",
+          email: null,
+        })
+      ).status,
+    ).toBe(403);
+    expect(await mcpStatus(ai)).toBe(200);
+
+    const left = person.until("ai-seat:left");
+    expect((await disconnect(owner)).status).toBe(204);
+    expect((await left).seatId).toBe(seatId);
+    // トークンはもう使えない。
+    expect(await mcpStatus(ai)).toBe(401);
+    // 入り直した人にも席は無く、AI の付箋は印つきで残る。
+    const again = await Person.connect(owner, room.roomId);
+    expect(again.snapshot?.aiSeats ?? []).toEqual([]);
+    expect(again.notes.get(aiNote?.id ?? "")?.aiAuthored).toBe(true);
+    // 一覧からも消える。
+    const list = await exports.default.fetch(
+      "https://api.test/api/me/ai-connections",
+      { headers: { Cookie: await sessionCookieFor(owner) } },
+    );
+    expect(
+      ((await list.json()) as { connections: unknown[] }).connections,
+    ).toEqual([]);
+
+    // つなぎ直して入り直すと、同じ席に戻る（外しては席を増やせない）。
+    const back = again.until("ai-seat:joined");
+    const reconnected = await connectAi(owner);
+    await mcpTool(reconnected, "join_room", {});
+    expect((await back).seat.seatId).toBe(seatId);
+    const board = await readRoom(reconnected, room.roomId);
+    expect(board.notes.find((note) => note.content === "AI-1")?.mine).toBe(
+      true,
+    );
+  });
+
+  it("外した AI の、まだ盤面に出していない付箋は、共有のステップでも出さない", async () => {
+    const room = await createRoomAs(owner);
+    const ai = await connectAi(owner);
+    await mcpTool(ai, "join_room", {});
+    const person = await Person.connect(owner, room.roomId);
+    person.send({ type: "start_phase" });
+    await person.until("phase:updated");
+    await startTimerForTest(room.roomId);
+    for (const n of [1, 2, 3]) await person.write(`人-${n}`);
+    await mcpTool(ai, "write_note", { roomId: room.roomId, content: "AI-1" });
+    expect((await disconnect(owner)).status).toBe(204);
+    // 外した席は、トークンを持っていても道具が使えない。
+    const read = await runInRoomDO(room.roomId, (instance) =>
+      instance.readAiRoom(owner.sub, room.roomId, true),
+    );
+    expect(read.kind).toBe("refused");
+    await person.next();
+    expect(
+      [...person.notes.values()].some((note) => note.content === "AI-1"),
+    ).toBe(false);
+  });
 
   it("道具を呼べる回数に上限がある", async () => {
     const room = await createRoomAs(owner);

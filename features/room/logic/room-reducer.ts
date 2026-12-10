@@ -179,6 +179,8 @@ export function applyAiSeatsServerMessage(
     return state.some(({ seatId }) => seatId === message.seat.seatId)
       ? state
       : [...state, message.seat];
+  if (message.type === "ai-seat:left")
+    return state.filter(({ seatId }) => seatId !== message.seatId);
   return state;
 }
 
@@ -445,6 +447,7 @@ export function applyMemberServerMessage(
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return members;
     default: {
@@ -555,6 +558,7 @@ export function applyVotingCompletionServerMessage(
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return completedVoterIds;
     default: {
@@ -669,6 +673,7 @@ export function applyDecisionServerMessage(
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return decision;
     default: {
@@ -797,6 +802,7 @@ export function applyPhaseServerMessage(
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return phase;
     default: {

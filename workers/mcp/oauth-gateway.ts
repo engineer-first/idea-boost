@@ -19,7 +19,9 @@ import type { VerifiedSession } from "../../contracts/session";
 import { isDeletedAccount } from "../account-deletion";
 import type { ApiWorkerEnv } from "../api-worker";
 import { findUserIdentityById } from "../lib/db";
+import { namedDurableObject } from "../lib/durable-object-location";
 import { getSessionFromRequest } from "../lib/session";
+import { accountStub } from "../room-participation-api";
 import { handlePrdMcp } from "./prd-mcp-server";
 
 /**
@@ -115,6 +117,31 @@ export async function revokeMcpGrants(
     }
     cursor = page.cursor;
   } while (cursor);
+}
+
+/**
+ * 本人がつないだ AI をすべて外す。許可とトークンを無効にし、本人が今いるルームの AI の席も外す
+ * （席は付箋と票の印のために残る）。招待コードで入れた、本人が参加者でないルームの席は、
+ * トークンが使えなくなるので以後は動かないが、一覧からは外れない。席の行は消さず持ち主も残すので、
+ * つなぎ直して入り直せば同じ席に戻る。
+ */
+export async function disconnectAi(
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<"done" | "rooms-unknown"> {
+  await revokeMcpGrants(env, userId);
+  const rooms = await accountStub(env, userId).currentRooms(userId);
+  // 今いるルームを確かめられなければ、席はそのまま（トークンは無効）。やり直せば外れる。
+  if (rooms === null) return "rooms-unknown";
+  // 1 つのルームで失敗しても残りは外し、やり直してもらう。
+  const results = await Promise.allSettled(
+    rooms.map(({ roomId }) =>
+      namedDurableObject(env.ROOM_DO, roomId).detachAiSeat(userId),
+    ),
+  );
+  return results.every(({ status }) => status === "fulfilled")
+    ? "done"
+    : "rooms-unknown";
 }
 
 /**
