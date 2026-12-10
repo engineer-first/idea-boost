@@ -1,8 +1,15 @@
 // RoomBoard（コンテナ）の統合テスト。
+
+import type { AiRequestsState } from "@/contracts/ai-requests";
+import {
+  answeredStitchAiRequestFixture,
+  stitchAiRequestFixture,
+} from "@/contracts/ai-requests.fixture";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
+import type { StitchPromptState } from "@/contracts/stitch-prompt";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
 // RoomBoardView / NoteCard / notes-reducer 自体の仕様は各ファイルの spec が担う。
@@ -320,6 +327,8 @@ function connectWithSnapshot(
     skippedSteps?: SkippedSteps;
     roomName?: string | null;
     continuation?: RoomContinuation;
+    stitchPrompt?: StitchPromptState;
+    aiRequests?: AiRequestsState;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -344,6 +353,8 @@ function connectWithSnapshot(
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
       ...(options?.continuation ? { continuation: options.continuation } : {}),
+      ...(options?.stitchPrompt ? { stitchPrompt: options.stitchPrompt } : {}),
+      ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
         : {}),
@@ -1730,6 +1741,63 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.click(screen.getByRole("button", { name: "PRD" }));
     expect(places()).toHaveLength(1);
     vi.unstubAllGlobals();
+  });
+
+  it("自分の AI が待ち受けていれば、雛形の欄の下から今の下書きを添えて頼み、届いた答えが欄に入り、頼む前の文に戻せる", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      stitchPrompt: { draft: "前の下書き", examples: null },
+      aiRequests: { requests: [], listeningForMs: 60_000 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "依頼文の雛形" }));
+    const editor = screen.getByRole("textbox", { name: "Stitch への依頼文" });
+    expect(editor).toHaveValue("前の下書き");
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "自分の AI に頼むこと" }),
+      { target: { value: "もっと短く" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "頼む" }));
+    expectSent(socket, {
+      type: "ai-request:create",
+      request: {
+        kind: "stitch-prompt",
+        message: "もっと短く",
+        draft: "前の下書き",
+      },
+    });
+    const waiting = stitchAiRequestFixture({
+      message: "もっと短く",
+      before: "前の下書き",
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "ai-requests:updated",
+        state: { requests: [waiting], listeningForMs: 60_000 },
+      }),
+    );
+    expect(editor).toHaveAttribute("readonly");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "ai-requests:updated",
+        state: {
+          requests: [
+            answeredStitchAiRequestFixture({
+              ...waiting,
+              status: "answered",
+              after: "短くした下書き",
+            }),
+          ],
+          listeningForMs: 60_000,
+        },
+      }),
+    );
+    expect(editor).toHaveValue("短くした下書き");
+    expect(editor).not.toHaveAttribute("readonly");
+    fireEvent.click(screen.getByRole("button", { name: "頼む前の文に戻す" }));
+    expect(editor).toHaveValue("前の下書き");
+    expectSent(socket, { type: "stitch-prompt:draft", body: "前の下書き" });
   });
 
   it("続きのキャンバスでないフリーボードには「PRD」を出さない", () => {

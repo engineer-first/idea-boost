@@ -38,6 +38,8 @@ export type StitchPromptControls = {
   setText: (text: string) => void;
   /** 欄から離れたときなど、待たずに下書きを送る。 */
   saveNow: () => void;
+  /** 自分の AI が整えた文を欄へ入れる。AI が下書きに残したので送り直さない（ADR 0057）。 */
+  adopt: (text: string) => void;
   /** null は AI を使えない環境。例の欄を出さない。 */
   examples: StitchPromptExamples | null;
   requesting: boolean;
@@ -147,6 +149,12 @@ export function useStitchPrompt({
     openBlanks: openStitchPromptBlanks(text, locale),
     setText,
     saveNow: flush,
+    adopt(next) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      unsaved.current = null;
+      setEdited(next === template ? null : next);
+    },
     examples,
     requesting: requestingId !== null,
     requestExamples() {

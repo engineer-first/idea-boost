@@ -60,6 +60,14 @@ Stitch 以外は Idea Boost の中で終わらせたい。Idea Boost の欄に�
 
 - 「自分の AI をつなぐ」に、Claude Code と Codex の待ち受けを始める 1 行を出す。Codex の 1 行は 1 回の待ちの上限（`tool_timeout_sec`）を延ばす設定を含む。
 - 待ち受けが無い人（claude.ai だけの人・CLI を入れていない人）には、今の 1 往復（claude.ai を開いて頼む）と「自分で書く」を残す。
+- 1 行は、続きのキャンバスにいる間だけ出す（成果の ID を入れるため）。どの入口から開いても同じダイアログに出る。
+
+### 画面では、頼んだ所に答えが入る
+
+- 依頼文の雛形の欄の下に、自分の AI との壁打ちを置く。待ち受けているかを点と文言で出し、1 往復を 1 枚のカードにする。答えは欄にそのまま入り、人が続けて書き換えられる。答えのカードから頼む前の文に戻せる。
+- 答えを待つ間は「回答待ち」を出し、欄の文を書き換えない（答えが入る所なので）。待ち受けていなければ送れず、始め方へ案内する。今の道（コピーして Stitch を開く）はそのまま使える。
+- PRD の札は、待ち受けていれば「続きを自分の AI に頼む」を外へ移らずにその場で頼むボタンにし、待つ間は「回答待ち」を出す。待ち受けていなければ今の claude.ai へのリンクのまま。AI が書いた節には AI の印が付き、人がそのまま直せる。
+- 新しいトーストは出さない。スマホ縦では、欄全体を縦にスクロールさせ、カードの並びは低くする。
 
 ### 本ADRで決定しないこと
 
@@ -86,5 +94,5 @@ Stitch 以外は Idea Boost の中で終わらせたい。Idea Boost の欄に�
 - 判断の出どころ：Stitch 以外を Idea Boost の中で終わらせたい・重い生成は各自のサブスク・依頼した本人の AI だけが受け取る・AI の結果を消さないことは 2026-12-10 のオーナーの依頼。待ち受けを MCP の道具にする・SSE と進み具合で長く待つ・依頼を続きのルームに持つ・既定の待ちの長さは AI の判断（上の実物の確認による）。
 - 関係する ADR：[ADR 0042](0042-prd-character-level-coediting.md)、[ADR 0044](0044-canvas-continuation-room.md)、[ADR 0047](0047-stitch-prompt-template.md)、[ADR 0052](0052-prd-card-on-continuation-canvas.md)。
 - 公式の文書：[Claude Code の MCP の時間の上限](https://code.claude.com/docs/en/mcp)（2026-12-10 確認）、[claude.ai のコネクタの上限](https://claude.com/docs/connectors/building)（2026-12-10 確認）。
-- 実装：[境界](../../contracts/ai-requests.ts)、[依頼の保存](../../workers/room/ai-requests.ts)、[待ち受けの道具](../../workers/mcp/ai-request-tools.ts)。
+- 実装：[境界](../../contracts/ai-requests.ts)、[依頼の保存](../../workers/room/ai-requests.ts)、[待ち受けの道具](../../workers/mcp/ai-request-tools.ts)、[画面の状態](../../features/room/logic/use-ai-requests.ts)、[壁打ちの欄](../../features/room/molecules/ai-assist-thread.tsx)、[待ち受けを始める 1 行](../../features/ai-connect/ai-connect-tools.ts)。
 - コードの確認日：2026-12-10。

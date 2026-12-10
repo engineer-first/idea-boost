@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
+import { prdAiRequestFixture } from "@/contracts/ai-requests.fixture";
 import type { PrdResponse } from "@/contracts/outcome-prd";
 import {
   emptyPrdResponseFixture,
@@ -152,6 +153,88 @@ it("書きかけの節から、節の名前を入れた一文で自分の Claude
   const prompt = new URL(link.getAttribute("href") ?? "").searchParams.get("q");
   expect(prompt).toContain("「課題」の節の続き");
   expect(prompt).toContain("11111111-1111-4111-8111-111111111111");
+});
+
+it("自分の AI が待ち受けていれば、外へ移らずにその場で節の続きを頼み、答えを待つ間は「回答待ち」とやめるを出す", async () => {
+  stubPrdApi({
+    ...prdResponseFixture(),
+    connector: { url: "https://ideaboost.test/api/mcp" },
+  });
+  const ask = vi.fn();
+  const cancel = vi.fn();
+  const { fake, rerender } = renderCard({
+    open: true,
+    ai: { listening: true, pending: () => null, ask, cancel },
+  });
+  await screen.findByRole("group", { name: "課題" });
+  act(() => fake.text("problem").insert(0, "空きコマに"));
+  const problem = screen.getByRole("group", { name: "課題" });
+  expect(
+    within(problem).queryByRole("link", { name: "続きを自分の AI に頼む" }),
+  ).toBeNull();
+  fireEvent.click(
+    await within(problem).findByRole("button", {
+      name: "続きを自分の AI に頼む",
+    }),
+  );
+  expect(ask).toHaveBeenCalledWith("problem");
+  const waiting = prdAiRequestFixture();
+  rerender(
+    <ContinuationPrd
+      originRoomId="11111111-1111-4111-8111-111111111111"
+      card={{ x: 100, y: 200 }}
+      open
+      onOpenChange={vi.fn()}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+      materials={() => materials}
+      connect={fake.connect}
+      ai={{
+        listening: true,
+        pending: (section) => (section === "problem" ? waiting : null),
+        ask,
+        cancel,
+      }}
+    />,
+  );
+  const again = screen.getByRole("group", { name: "課題" });
+  expect(within(again).getByText("回答待ち")).toBeVisible();
+  expect(
+    within(again).queryByRole("button", { name: "続きを自分の AI に頼む" }),
+  ).toBeNull();
+  fireEvent.click(within(again).getByRole("button", { name: "やめる" }));
+  expect(cancel).toHaveBeenCalledWith(waiting.id);
+});
+
+it("自分の AI が節に答えたら、だれが書いたかを読み直して AI の印を出す", async () => {
+  stubPrdApi(prdResponseFixture());
+  const ai = {
+    listening: true,
+    pending: () => null,
+    ask: vi.fn(),
+    cancel: vi.fn(),
+    answered: 0,
+  };
+  const { rerender, fake } = renderCard({ ai });
+  await screen.findByRole("region", { name: "PRD" });
+  const gets = () =>
+    vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method !== "POST")
+      .length;
+  const before = gets();
+  rerender(
+    <ContinuationPrd
+      originRoomId="11111111-1111-4111-8111-111111111111"
+      card={{ x: 100, y: 200 }}
+      open={false}
+      onOpenChange={vi.fn()}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+      materials={() => materials}
+      connect={fake.connect}
+      ai={{ ...ai, answered: 1 }}
+    />,
+  );
+  await vi.waitFor(() => expect(gets()).toBe(before + 1));
 });
 
 it("札の「全画面で開く」で開く", async () => {

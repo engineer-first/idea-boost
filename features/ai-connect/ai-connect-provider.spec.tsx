@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiConnectionsResponse } from "@/contracts/ai-connections";
 import { AiConnectButton } from "./ai-connect-button";
-import { AiConnectProvider } from "./ai-connect-provider";
+import {
+  AiConnectProvider,
+  useAiConnectListenRoom,
+} from "./ai-connect-provider";
 
 const url = "https://ideaboost.test/api/mcp";
 const empty: AiConnectionsResponse = {
@@ -30,6 +33,12 @@ function renderWith(
 async function openDialog() {
   fireEvent.click(screen.getByRole("button", { name: "自分の AI をつなぐ" }));
   return screen.findByRole("dialog", { name: "自分の AI をつなぐ" });
+}
+
+const LISTEN_ROOM_ID = "44444444-4444-4444-8444-444444444444";
+function ListenHere() {
+  useAiConnectListenRoom(LISTEN_ROOM_ID);
+  return null;
 }
 
 describe("自分の AI をつなぐ", () => {
@@ -193,6 +202,55 @@ describe("自分の AI をつなぐ", () => {
       );
     });
     expect(writeText).toHaveBeenCalledWith(phrase);
+  });
+
+  it("続きのキャンバスでは、Claude Code と Codex で待ち受けを始める 1 行をコピーできる", async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const roomId = LISTEN_ROOM_ID;
+    render(
+      <AiConnectProvider fetchConnections={async () => empty}>
+        <ListenHere />
+        <AiConnectButton from="free-board" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    const listen = within(dialog).getByRole("region", {
+      name: "待ち受けを始める",
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(listen).getByRole("button", {
+          name: "Claude Code で待ち受ける 1 行をコピー",
+        }),
+      );
+    });
+    const claude = String(writeText.mock.calls.at(-1)?.[0]);
+    expect(claude).toMatch(/^claude "/);
+    expect(claude).toContain(roomId);
+    expect(claude).toContain(
+      '--allowedTools "mcp__ideaboost__wait_for_my_requests,mcp__ideaboost__answer_my_request"',
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(listen).getByRole("button", {
+          name: "Codex で待ち受ける 1 行をコピー",
+        }),
+      );
+    });
+    const codex = String(writeText.mock.calls.at(-1)?.[0]);
+    expect(codex).toMatch(
+      /^codex -c mcp_servers\.ideaboost\.tool_timeout_sec=900 "/,
+    );
+    expect(codex).toContain(roomId);
+  });
+
+  it("続きのキャンバスでなければ、待ち受けの 1 行を出さない", async () => {
+    renderWith(async () => empty);
+    const dialog = await openDialog();
+    expect(
+      within(dialog).queryByRole("region", { name: "待ち受けを始める" }),
+    ).toBeNull();
   });
 
   it("手動で入れるでは、AI を選ぶとその手順とコピーできる設定を出す", async () => {

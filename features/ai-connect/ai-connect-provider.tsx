@@ -29,11 +29,28 @@ export type AiConnectEntry =
   | "page"
   | "return";
 
+/**
+ * 続きのキャンバスにいる間、「自分の AI をつなぐ」に待ち受けを始める 1 行を出す（ADR 0057）。
+ * roomId は元の成果の ID。null や画面を離れたら出さない。
+ */
+export function useAiConnectListenRoom(roomId: string | null): void {
+  const setListenRoomId = useContext(AiConnectContext)?.setListenRoomId;
+  useEffect(() => {
+    if (!setListenRoomId) return;
+    setListenRoomId(roomId);
+    return () => setListenRoomId(null);
+  }, [roomId, setListenRoomId]);
+}
+
 /** ログインから戻ったときに、ダイアログを開き直す印。 */
 export const AI_CONNECT_RETURN_PARAM = "ai_connect";
 const ENDPOINT = "/api/me/ai-connections";
 
-type AiConnectContextValue = { open: (from: AiConnectEntry) => void };
+type AiConnectContextValue = {
+  open: (from: AiConnectEntry) => void;
+  /** 待ち受けを始める 1 行に入れる成果の ID。続きのキャンバスにいる間だけ置く。 */
+  setListenRoomId: (roomId: string | null) => void;
+};
 const AiConnectContext = createContext<AiConnectContextValue | null>(null);
 
 /** 入口のボタンが使う。提供元の無い画面（ログイン前・テスト）では null。 */
@@ -79,6 +96,7 @@ export function AiConnectProvider({
     status: "loading",
   });
   const [justConnected, setJustConnected] = useState<string | null>(null);
+  const [listenRoomId, setListenRoomId] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   /** 開いたときにつながっていた数。増えたら、つながったと数える。 */
   const knownCount = useRef<number | null>(null);
@@ -157,7 +175,7 @@ export function AiConnectProvider({
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const value = useMemo(() => ({ open }), [open]);
+  const value = useMemo(() => ({ open, setListenRoomId }), [open]);
   const onSignIn = useMemo(
     () =>
       signIn
@@ -177,6 +195,7 @@ export function AiConnectProvider({
         onOpenChange={setIsOpen}
         state={state}
         justConnected={justConnected}
+        listenRoomId={listenRoomId}
         onRetry={() => void load()}
         onSignIn={onSignIn}
         onToolAction={(tool, action) =>

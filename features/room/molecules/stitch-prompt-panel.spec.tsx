@@ -121,4 +121,26 @@ describe("依頼文の欄", () => {
     fireEvent.blur(screen.getByRole("textbox", { name: "Stitch への依頼文" }));
     expect(onSaveNow).toHaveBeenCalledOnce();
   });
+
+  it("自分の AI の答えを待つ間は、欄の文を書き換えられない", () => {
+    render(
+      <StitchPromptPanel
+        text={template}
+        openBlanks={[]}
+        examples={null}
+        requesting={false}
+        copyFailed={false}
+        openBlocked={false}
+        editorLocked
+        onTextChange={vi.fn()}
+        onRequestExamples={vi.fn()}
+        onFillBlank={vi.fn()}
+        onCopyAndOpen={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Stitch への依頼文" }),
+    ).toHaveAttribute("readonly");
+  });
 });

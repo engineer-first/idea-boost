@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
+import { prdAiRequestFixture } from "@/contracts/ai-requests.fixture";
 import type { PrdResponse } from "@/contracts/outcome-prd";
 import {
   emptyPrdResponseFixture,
@@ -84,6 +85,46 @@ export const OnContinuationCanvas: Story = {
       build: () => "盤面の画面（写した時点）\n- 画面 1（画像）",
     },
     continueUrl: () => "https://claude.ai/new",
+  },
+};
+/** 自分の AI が待ち受け中。「続きを自分の AI に頼む」は外へ移らず、その場で頼むボタンになる（ADR 0057）。 */
+export const WithAiListening: Story = {
+  args: {
+    ...OnContinuationCanvas.args,
+    aiAsk: {
+      listening: true,
+      pending: () => null,
+      ask: () => {},
+      cancel: () => {},
+    },
+  },
+};
+/** 課題の節を頼んで、AI が受け取る前。「回答待ち」とやめるを出す。 */
+export const WithAiWaiting: Story = {
+  args: {
+    ...OnContinuationCanvas.args,
+    aiAsk: {
+      listening: true,
+      pending: (section) =>
+        section === "problem" ? prdAiRequestFixture() : null,
+      ask: () => {},
+      cancel: () => {},
+    },
+  },
+};
+/** AI が受け取って書いている。やめられない。 */
+export const WithAiWorking: Story = {
+  args: {
+    ...OnContinuationCanvas.args,
+    aiAsk: {
+      listening: true,
+      pending: (section) =>
+        section === "problem"
+          ? prdAiRequestFixture({ status: "working" })
+          : null,
+      ask: () => {},
+      cancel: () => {},
+    },
   },
 };
 /** 続きのキャンバスに、まだ画面も投資も無い。材料のボタンは押せず、わけを添える。 */
