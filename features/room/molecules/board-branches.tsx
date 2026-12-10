@@ -285,7 +285,7 @@ export function BoardBranchToggles({
 }
 
 // 付箋の右端に出す、子の書きかけを出す＋。選んだ付箋と、指している付箋にだけ見せる。
-// 子のある付箋では右の真ん中にたたむボタンがあるので、その下（付箋の右下の外）に置き、
+// 子のある付箋では右の真ん中にたたむボタンがあるので、その右（子との間）に置き、
 // 押せる範囲どうしを重ねない。キーボードは付箋の Tab で足すので、Tab では止めない。
 export function BranchGrowHandle({
   hasChildren,
@@ -307,7 +307,7 @@ export function BranchGrowHandle({
       data-board-native-control
       data-board-export="skip"
       data-visible={visible}
-      data-below-toggle={hasChildren}
+      data-beside-toggle={hasChildren}
       // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
       aria-hidden={!visible}
       className={styles.grow}
