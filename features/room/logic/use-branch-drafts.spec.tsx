@@ -7,12 +7,12 @@ type Note = { id: string; x: number; y: number; content: string; fontSize: 16 };
 const root: Note = { id: "root", x: 0, y: 0, content: "文化祭", fontSize: 16 };
 
 function setup(initial: Note[] = [root], branches: BoardBranch[] = []) {
-  const settles: ((childId: string | null) => void)[] = [];
+  const settles: ((childId: string | null) => string[] | undefined)[] = [];
   const grow = vi.fn(
     (
       _parentId: string,
       _content: string,
-      onSettled?: (id: string | null) => void,
+      onSettled?: (id: string | null) => string[] | undefined,
     ) => {
       if (onSettled) settles.push(onSettled);
       return true;
@@ -21,12 +21,29 @@ function setup(initial: Note[] = [root], branches: BoardBranch[] = []) {
   const select = vi.fn();
   const reveal = vi.fn();
   const hook = renderHook(
-    ({ notes }: { notes: Note[] }) =>
-      useBranchDrafts({ notes, branches, grow, select, reveal }),
-    { initialProps: { notes: initial } },
+    ({
+      notes,
+      branches: current = branches,
+    }: {
+      notes: Note[];
+      branches?: BoardBranch[];
+    }) => useBranchDrafts({ notes, branches: current, grow, select, reveal }),
+    {
+      initialProps: { notes: initial } as {
+        notes: Note[];
+        branches?: BoardBranch[];
+      },
+    },
   );
   return { hook, grow, select, reveal, settles };
 }
+const yatai: Note = {
+  id: "yatai",
+  x: 300,
+  y: 0,
+  content: "屋台",
+  fontSize: 16,
+};
 
 describe("useBranchDrafts", () => {
   it("子の書きかけを親の右に出し、選択を外して見える所へ寄せる", () => {
@@ -164,5 +181,75 @@ describe("useBranchDrafts", () => {
     const { hook } = setup();
     act(() => hook.result.current.open("child", "missing"));
     expect(hook.result.current.draft).toBeNull();
+  });
+
+  it("書きかけの親が届いても、同じ書きかけのまま（書いている字を消さない）", () => {
+    const { hook, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    const opened = hook.result.current.draft?.id;
+    expect(opened).toEqual(expect.any(Number));
+    act(() => settles[0]?.("yatai"));
+    expect(hook.result.current.draft?.id).toBe(opened);
+  });
+
+  it("届いた付箋の枝が外れたら、前の親の兄弟にしない", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", null));
+    act(() => settles[0]?.("yatai"));
+    hook.rerender({
+      notes: [root, yatai],
+      branches: [{ parentId: "root", childId: "yatai" }],
+    });
+    // 枝が外れた（屋台は親の無い付箋）。
+    hook.rerender({ notes: [root, yatai], branches: [] });
+    act(() => hook.result.current.open("sibling", "yatai"));
+    act(() => hook.result.current.confirm("焼きそば", null));
+    expect(grow).toHaveBeenLastCalledWith(
+      "yatai",
+      "焼きそば",
+      expect.any(Function),
+    );
+  });
+
+  it("外を押して閉じたときは、届いた付箋も元の付箋も選び直さない", () => {
+    const { hook, select, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", null, { stay: true }));
+    act(() => settles[0]?.("yatai"));
+    hook.rerender({ notes: [root, yatai] });
+    expect(select).not.toHaveBeenCalledWith("yatai");
+    act(() => hook.result.current.open("child", "root"));
+    select.mockClear();
+    act(() => hook.result.current.cancel({ stay: true }));
+    expect(select).not.toHaveBeenCalled();
+    expect(hook.result.current.draft).toBeNull();
+  });
+
+  it("送れなかったら書きかけを残し、確定しなかったと返す", () => {
+    const { hook, grow } = setup();
+    grow.mockReturnValueOnce(false);
+    act(() => hook.result.current.open("child", "root"));
+    const opened = hook.result.current.draft;
+    let sent = true;
+    act(() => {
+      sent = hook.result.current.confirm("屋台", "sibling");
+    });
+    expect(sent).toBe(false);
+    expect(hook.result.current.draft).toEqual(opened);
+  });
+
+  it("親が断られたら、待っていた子・孫の文を返す（知らせに使う）", () => {
+    const { hook, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    act(() => hook.result.current.confirm("焼きそば", "child"));
+    act(() => hook.result.current.confirm("ソース", null));
+    let dropped: string[] | undefined;
+    act(() => {
+      dropped = settles[0]?.(null);
+    });
+    expect(dropped).toEqual(["焼きそば", "ソース"]);
   });
 });

@@ -1905,6 +1905,14 @@ describe("NoteCard", () => {
       expect(isEditingNote(textarea)).toBe(false);
     });
 
+    it("枝の板では、選んだ付箋で使えるキーを読み上げに伝える", () => {
+      setup({ isSelected: true, editsInPlace: true, onBranchKey: vi.fn() });
+      expect(screen.getByRole("textbox")).toHaveAttribute(
+        "aria-keyshortcuts",
+        "Tab Enter ArrowUp ArrowDown ArrowLeft ArrowRight",
+      );
+    });
+
     it("板が扱わなかったキーは、これまでどおり（Enter で書き始める）", () => {
       const onBranchKey = vi.fn(() => false);
       setup({ isSelected: true, editsInPlace: true, onBranchKey });

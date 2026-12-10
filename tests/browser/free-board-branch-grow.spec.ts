@@ -18,34 +18,36 @@ afterEach(async () => {
   await page?.context().close();
 });
 
-describe.each(sizes([390, 844], [1024, 768], [1440, 900]))(
-  "%i×%i",
-  (width, height) => {
-    test("枝の先の書きかけが、ほかの付箋と付箋を書く欄に重ならない", async () => {
-      const mobile = width < 640;
-      const context = await browser.newContext({
-        viewport: { width, height },
-        hasTouch: mobile,
-        isMobile: mobile,
-        reducedMotion: "reduce",
-      });
-      page = await context.newPage();
-      page.setDefaultTimeout(5000);
-      await page.goto(
-        `${origin}/iframe.html?id=room-roomboardview--free-board-branch-grow-below-sibling&viewMode=story`,
-      );
-      await expect
-        .poll(() =>
-          page
-            .getByRole("textbox", { name: "枝の先に書く" })
-            .evaluate((element) => element === document.activeElement),
-        )
-        .toBe(true);
-      const draft = await boxOf(page.getByTestId("branch-draft-note"));
-      for (const id of ["branch-above", "branch-root", "branch-selected"]) {
-        const note = await boxOf(page.getByTestId(`board-note-${id}`));
-        expect(overlaps(draft, note), id).toBe(false);
-      }
+describe.each(
+  sizes([390, 844], [1024, 768], [1024, 700], [1280, 720], [1440, 900]),
+)("%i×%i", (width, height) => {
+  test("枝の先の書きかけが、ほかの付箋と付箋を書く欄に重ならない", async () => {
+    const mobile = width < 640;
+    const context = await browser.newContext({
+      viewport: { width, height },
+      hasTouch: mobile,
+      isMobile: mobile,
+      reducedMotion: "reduce",
     });
-  },
-);
+    page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--free-board-branch-grow-below-sibling&viewMode=story`,
+    );
+    await expect
+      .poll(() =>
+        page
+          .getByRole("textbox", { name: "枝の先に書く" })
+          .evaluate((element) => element === document.activeElement),
+      )
+      .toBe(true);
+    const draft = await boxOf(page.getByTestId("branch-draft-note"));
+    for (const id of ["branch-above", "branch-root", "branch-selected"]) {
+      const note = await boxOf(page.getByTestId(`board-note-${id}`));
+      expect(overlaps(draft, note), id).toBe(false);
+    }
+    // 下に出しても、盤面の下の付箋を書く欄に隠れない。
+    const composer = await boxOf(page.getByTestId("free-board-composer"));
+    expect(overlaps(draft, composer)).toBe(false);
+  });
+});

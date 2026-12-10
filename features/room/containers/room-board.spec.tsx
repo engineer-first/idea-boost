@@ -6228,6 +6228,46 @@ describe("フリーボード", () => {
       });
     });
 
+    it("子が届く前に書いた孫は、子が断られたら、捨てた文も添えて知らせる", () => {
+      const { socket } = free();
+      pressNote(0);
+      keyOnSelected("Tab");
+      fireEvent.change(draft(), { target: { value: "屋台" } });
+      fireEvent.keyDown(draft(), { key: "Tab" });
+      fireEvent.change(draft(), { target: { value: "焼きそば" } });
+      fireEvent.keyDown(draft(), { key: "Escape" });
+      const [grow] = growsSent(socket);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "error",
+          code: "forbidden",
+          message: "この付箋から枝を伸ばせません。",
+          operationId: grow.operationId,
+        }),
+      );
+      const notice = screen.getByTestId("board-failure-notice");
+      expect(notice).toHaveTextContent("屋台");
+      expect(notice).toHaveTextContent("焼きそば");
+    });
+
+    it("投票モードの間は、選んだ付箋の Tab・Enter で書きかけを出さない", () => {
+      free();
+      fireEvent.click(
+        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+      pressNote(0);
+      expect(screen.getAllByTestId("note-card")[0]).toHaveAttribute(
+        "data-selected",
+        "true",
+      );
+      keyOnSelected("Tab");
+      keyOnSelected("Enter");
+      expect(
+        screen.queryByRole("textbox", { name: "枝の先に書く" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("空の書きかけの Esc は捨てて、元の付箋を選び直す", () => {
       const { socket } = free();
       pressNote(0);

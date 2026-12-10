@@ -16,9 +16,14 @@ export type BranchDraftNoteProps = {
   color: NoteColor;
   shape: NoteStyle;
   /** 書いて確定した。next は続けて足す先（Tab は子、Enter は兄弟、Esc・外を押したときは null）。 */
-  onConfirm: (content: string, next: BranchDraftNext | null) => void;
+  // 外を押して閉じたときは { stay: true }。送れなかったら false を返し、書いた文を残す。
+  onConfirm: (
+    content: string,
+    next: BranchDraftNext | null,
+    close?: { stay: boolean },
+  ) => boolean;
   /** 空のまま確定した（Esc・外を押したときも）。書きかけを捨てる。 */
-  onCancel: () => void;
+  onCancel: (close?: { stay: boolean }) => void;
 };
 
 const LINE_HEIGHT = Math.ceil(NOTE_DEFAULT_FONT_SIZE * 1.5);
@@ -37,12 +42,24 @@ export function BranchDraftNote({
   const [content, setContent] = useState("");
   // Enter・Tab・Esc で終えた後の blur で、もう一度送らない。
   const settledRef = useRef(false);
-  const settle = (next: BranchDraftNext | null) => {
+  const settle = (
+    value: string,
+    next: BranchDraftNext | null,
+    stay = false,
+  ) => {
     if (settledRef.current) return;
     settledRef.current = true;
-    const trimmed = content.trim();
-    if (trimmed === "") onCancel();
-    else onConfirm(trimmed, next);
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      if (stay) onCancel({ stay });
+      else onCancel();
+      return;
+    }
+    const sent = stay
+      ? onConfirm(trimmed, next, { stay })
+      : onConfirm(trimmed, next);
+    // 送れなかったら書いた文を残し、もう一度確定できるようにする。
+    if (!sent) settledRef.current = false;
   };
   const bubble =
     shape === "bubble"
@@ -67,24 +84,27 @@ export function BranchDraftNote({
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         aria-label={t("growLabel")}
         onChange={(event) => setContent(event.target.value)}
-        onBlur={() => settle(null)}
+        aria-keyshortcuts="Enter Tab Escape"
+        // 外を押したときは、押した先から選択とフォーカスを奪わない。
+        // 変換の確定と同じ時に外を押しても字を落とさないよう、欄の今の値を読む。
+        onBlur={(event) => settle(event.currentTarget.value, null, true)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           // 盤面のショートカット（削除・道具の持ち替えなど）に渡さない。
           event.stopPropagation();
           if (event.key === "Escape") {
             event.preventDefault();
-            settle(null);
+            settle(event.currentTarget.value, null);
             return;
           }
           if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
             event.preventDefault();
-            settle("sibling");
+            settle(event.currentTarget.value, "sibling");
             return;
           }
           if (event.key === "Tab" && !event.shiftKey) {
             event.preventDefault();
-            settle("child");
+            settle(event.currentTarget.value, "child");
           }
         }}
         className={`min-h-0 flex-1 resize-none bg-transparent pt-2 text-foreground outline-none ${

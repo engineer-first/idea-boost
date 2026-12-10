@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BranchDraftNote } from "./branch-draft-note";
 
-function setup() {
-  const onConfirm = vi.fn();
+function setup(sent = true) {
+  const onConfirm = vi.fn(() => sent);
   const onCancel = vi.fn();
   render(
     <BranchDraftNote
@@ -77,11 +77,31 @@ describe("BranchDraftNote", () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it("書いてから外を押したら、確定だけして先へは進まない", () => {
+  it("書いてから外を押したら、確定だけして先へは進まず、押した先を奪わない", () => {
     const { textbox, onConfirm } = setup();
     fireEvent.change(textbox, { target: { value: "模擬店" } });
     fireEvent.blur(textbox);
-    expect(onConfirm).toHaveBeenCalledWith("模擬店", null);
+    expect(onConfirm).toHaveBeenCalledWith("模擬店", null, { stay: true });
+  });
+
+  it("空のまま外を押したら、押した先を奪わずに捨てる", () => {
+    const { textbox, onCancel } = setup();
+    fireEvent.blur(textbox);
+    expect(onCancel).toHaveBeenCalledWith({ stay: true });
+  });
+
+  it("送れなかったら書いた文を残し、もう一度 Enter で送り直せる", () => {
+    const { textbox, onConfirm } = setup(false);
+    fireEvent.change(textbox, { target: { value: "模擬店" } });
+    fireEvent.keyDown(textbox, { key: "Enter" });
+    expect(textbox).toHaveValue("模擬店");
+    fireEvent.keyDown(textbox, { key: "Enter" });
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("書きかけで使えるキーを、読み上げに伝える", () => {
+    const { textbox } = setup();
+    expect(textbox).toHaveAttribute("aria-keyshortcuts", "Enter Tab Escape");
   });
 
   it("確定は 1 回だけ（Enter の後の blur で二重に送らない）", () => {

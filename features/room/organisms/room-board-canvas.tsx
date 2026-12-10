@@ -124,7 +124,10 @@ import {
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
-import { useBranchDrafts } from "../logic/use-branch-drafts";
+import {
+  type BranchGrowSettled,
+  useBranchDrafts,
+} from "../logic/use-branch-drafts";
 import type {
   CanvasMarquee,
   CanvasSelectionOptions,
@@ -384,7 +387,7 @@ export type RoomBoardCanvasProps = {
   onGrowBranch?: (
     parentId: string,
     content: string,
-    onSettled?: (childId: string | null) => void,
+    onSettled?: BranchGrowSettled,
   ) => boolean;
   // 枝の先の書きかけの色（自分の色）。
   branchDraftColor?: NoteColor;
@@ -936,8 +939,9 @@ export function RoomBoardCanvas({
   const branchDraft = branchAvailable ? branchDrafts.draft : null;
   const singleSelectedId =
     selectedSharedNotes.length === 1 ? selectedSharedNotes[0].id : null;
-  // 端の＋は、選ぶ道具で、つながっていて、決める・投票の間でないときだけ出す。
-  const growHandlesAvailable =
+  // 枝を足すのは（キー・端の＋・真ん中の付箋のどれでも）、選ぶ道具で、つながっていて、
+  // 決める・投票の間でないときだけ。
+  const branchGrowAvailable =
     branchAvailable &&
     !isDisconnected &&
     !boardInteractionBlocked &&
@@ -947,9 +951,9 @@ export function RoomBoardCanvas({
   const branchParentIds = new Set(branches.map((branch) => branch.parentId));
   // 選んだ付箋で押した Tab・Enter・矢印。足すか、枝をたどって選び直す。
   const onBranchKey = (noteId: string, key: NoteBranchKey): boolean => {
-    if (!branchAvailable || isDisconnected) return false;
     if (key === "child" || key === "sibling")
-      return branchDrafts.open(key, noteId);
+      return branchGrowAvailable && branchDrafts.open(key, noteId);
+    if (!branchAvailable) return false;
     const target = branchNavigationTarget(noteId, key, draftNotes, branches);
     if (target === null) return true;
     selectByKey(target);
@@ -970,13 +974,18 @@ export function RoomBoardCanvas({
     notes.some((note) => note.id === branchStartNoteId)
       ? branchStartNoteId
       : null;
+  // つながる前に載ったときは、つながってから出す（真ん中の付箋は書き始める所なので）。
+  const branchStartToOpen =
+    branchStartReady !== null && (!branchAvailable || branchGrowAvailable)
+      ? branchStartReady
+      : null;
   const openBranchStart = useEffectEvent((noteId: string) => {
-    if (branchAvailable && !isDisconnected) branchDrafts.open("child", noteId);
+    if (branchGrowAvailable) branchDrafts.open("child", noteId);
     onBranchStartHandled?.();
   });
   useEffect(() => {
-    if (branchStartReady !== null) openBranchStart(branchStartReady);
-  }, [branchStartReady]);
+    if (branchStartToOpen !== null) openBranchStart(branchStartToOpen);
+  }, [branchStartToOpen]);
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
   const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;
@@ -1615,6 +1624,8 @@ export function RoomBoardCanvas({
             id: string,
             options?: { shiftKey?: boolean; bringToFront?: boolean },
           ) => {
+            // 付箋を押して選んだら、届いた付箋を後から選び直さない（押した付箋を奪わない）。
+            branchDrafts.forgetSelection();
             if (writingCollapsed && id) setPreviewNoteId(id);
             else if (phoneAddModeOn && id)
               onSelect(id, { ...options, shiftKey: true });
@@ -1752,7 +1763,7 @@ export function RoomBoardCanvas({
       : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
-      growHandlesAvailable &&
+      branchGrowAvailable &&
       note.visibility === "shared" &&
       !isAdoptTarget &&
       branchDraft === null;
@@ -2448,7 +2459,7 @@ export function RoomBoardCanvas({
                   }}
                 >
                   <BranchDraftNote
-                    key={`${branchDraft.parentRef}:${branchDraft.x}:${branchDraft.y}`}
+                    key={branchDraft.id}
                     color={branchDraftColor}
                     shape={noteStyle}
                     onConfirm={branchDrafts.confirm}

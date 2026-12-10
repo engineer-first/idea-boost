@@ -5,6 +5,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
   BoardBranchLines,
   BoardBranchToggles,
+  BranchGrowHandle,
   type BranchNote,
 } from "./board-branches";
 import {
@@ -100,5 +101,57 @@ export const Bubble: Story = {
       width: 96,
       height: 56,
     })),
+  },
+};
+
+// 付箋の右端の＋。選んだ付箋（親）には見え、ほかの付箋は指したときだけ出る。
+// 子のある付箋では、たたむボタンと押せる範囲が重ならないよう、その下に置く。
+export const GrowHandles: Story = {
+  name: "子を足す＋",
+  render: (args) => {
+    const parents = new Set(args.branches.map((branch) => branch.parentId));
+    return (
+      <div
+        style={{
+          position: "relative",
+          width: 3 * NOTE_WIDTH + 200,
+          height: 420,
+          background: "var(--ib-color-canvas)",
+        }}
+      >
+        <BoardBranchLines notes={args.notes} branches={args.branches} />
+        {args.notes.map((note) => (
+          <div
+            key={note.id}
+            data-branch-host=""
+            style={{
+              position: "absolute",
+              left: note.x,
+              top: note.y,
+              width: note.width,
+              height: note.height,
+              padding: 8,
+              background: NOTE_COLOR_STYLES.yellow.backgroundColor,
+              borderRadius: 4,
+            }}
+          >
+            {branchNoteLabels[note.id]}
+            <BranchGrowHandle
+              hasChildren={parents.has(note.id)}
+              visible={note.id === "root"}
+              onGrow={args.onToggle.bind(null, note.id)}
+            />
+          </div>
+        ))}
+        <BoardBranchToggles {...args} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    // 見えている＋は選んだ付箋の 1 つだけ。指していない付箋の＋は読み上げにも出さない。
+    const [grow] = canvas.getAllByRole("button", { name: "枝を伸ばす" });
+    await userEvent.click(grow);
+    await expect(args.onToggle).toHaveBeenCalledWith("root");
   },
 };

@@ -46,6 +46,9 @@ import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
 
 /** 枝の板で、選んだ付箋のキーを板へ渡す。子・兄弟を足す、矢印で付箋を移る。 */
+// 枝の板で、選んだ付箋が受けるキー（Tab は子、Enter は兄弟を足し、矢印で枝をたどる）。
+const BRANCH_KEY_SHORTCUTS = "Tab Enter ArrowUp ArrowDown ArrowLeft ArrowRight";
+
 export type NoteBranchKey =
   | "child"
   | "sibling"
@@ -1463,6 +1466,9 @@ export function NoteCard({
           // 選んだ付箋の、打ち始めを待つ入力先。盤面のキー操作は文字の入力欄として扱わない。
           // 待っている間に貼った文字は打ったのと同じく本文に入り、画像は盤面が受ける。
           data-note-key-target={isKeyTargetArmed ? "" : undefined}
+          aria-keyshortcuts={
+            isKeyTargetArmed && onBranchKey ? BRANCH_KEY_SHORTCUTS : undefined
+          }
           onPointerDown={handleEditingPointerDown}
           onPointerMove={handleEditingPointerMove}
           onPointerUp={endEditingPress}
@@ -1759,6 +1765,7 @@ export function NoteCard({
                   })
             }
             aria-pressed={isSelected}
+            aria-keyshortcuts={onBranchKey ? BRANCH_KEY_SHORTCUTS : undefined}
             aria-disabled={disabled || undefined}
             aria-haspopup={canCandidateAction ? "menu" : undefined}
             aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}
