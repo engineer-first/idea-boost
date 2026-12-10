@@ -934,6 +934,20 @@ export function RoomBoard({
     [deleteGroup],
   );
 
+  // 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。位置は RoomDO が決め、
+  // 移動として記録するので「移動を元に戻す」で戻る（workers/room/group-arrange.ts）。
+  const handleGroupArrange = useCallback(
+    (mode: "group" | "ungroup", noteIds: string[]) => {
+      send({
+        type: "group:arrange",
+        operationId: crypto.randomUUID(),
+        mode,
+        noteIds,
+      });
+    },
+    [send],
+  );
+
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
   const handleDuplicateNotes = useCallback(
     (noteIds: string[]) => {
@@ -2044,6 +2058,7 @@ export function RoomBoard({
         onGroupCreate={handleGroupCreate}
         onGroupUpdateName={noteGroups.renameGroup}
         onGroupDelete={handleGroupDelete}
+        onGroupArrange={handleGroupArrange}
         onNoteVote={notes.voteNote}
         onNoteVoteRemove={notes.removeNoteVote}
         onNoteVoteStickerRemove={notes.removeVoteSticker}

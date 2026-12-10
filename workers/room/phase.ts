@@ -313,6 +313,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "group:update-name":
     case "group:delete":
     case "group:auto:apply":
+    case "group:arrange":
     case "demo:notes:add":
     case "idea-map:resize":
     case "stroke:add":
@@ -458,6 +459,8 @@ const allowedBoardMutationsByPhase: {
       "group:create",
       "group:update-name",
       "group:auto:apply",
+      // 選んだ付箋を人の手でグループにする・解く（group-arrange.ts）。
+      "group:arrange",
       "demo:notes:add",
     ],
     vote: [

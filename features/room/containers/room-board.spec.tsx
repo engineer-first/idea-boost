@@ -8,6 +8,7 @@ import {
 import { buildBoardImage } from "@/contracts/board-image.fixture";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
+import type { FlowStepItem } from "@/contracts/flow-steps";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StitchPromptState } from "@/contracts/stitch-prompt";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
@@ -329,6 +330,7 @@ function connectWithSnapshot(
     continuation?: RoomContinuation;
     stitchPrompt?: StitchPromptState;
     aiRequests?: AiRequestsState;
+    flowSteps?: FlowStepItem[];
   },
   beforeSnapshot?: () => void,
 ) {
@@ -352,6 +354,7 @@ function connectWithSnapshot(
       phase: options?.phase ?? buildPhaseStep(1),
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
+      ...(options?.flowSteps ? { flowSteps: options.flowSteps } : {}),
       ...(options?.continuation ? { continuation: options.continuation } : {}),
       ...(options?.stitchPrompt ? { stitchPrompt: options.stitchPrompt } : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
@@ -7344,5 +7347,100 @@ describe("フリーボード", () => {
       "data-interaction-tool",
       "select",
     );
+  });
+});
+
+describe("本流の整理で、人の手でグループにする・解く", () => {
+  const ids = [
+    "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+    "aaaaaaaa-aaaa-4aaa-8aaa-000000000002",
+    "aaaaaaaa-aaaa-4aaa-8aaa-000000000003",
+  ];
+  const sentArrange = (socket: FakeWebSocket) =>
+    socket.sent
+      .map((raw) => JSON.parse(raw))
+      .filter((message) => message.type === "group:arrange");
+  function selectNotes(count: number) {
+    const surfaces = screen
+      .getAllByTestId("note-card")
+      .map((card) => within(card).getByRole("button", { name: "付箋" }));
+    for (const [index, surface] of surfaces.slice(0, count).entries()) {
+      const point = {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        shiftKey: index > 0,
+      };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    }
+  }
+
+  it("離れた付箋を選んで「グループにする」・Ctrl + G を押すと、寄せてまとめるよう RoomDO に頼む", () => {
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
+      ],
+      { phase: buildPhaseStep(3, 1) },
+    );
+    selectNotes(2);
+    fireEvent.click(screen.getByRole("button", { name: "グループにする" }));
+    expect(sentArrange(socket)).toEqual([
+      expect.objectContaining({ mode: "group", noteIds: [ids[0], ids[1]] }),
+    ]);
+    fireEvent.keyDown(screen.getAllByTestId("note-card")[0], {
+      key: "g",
+      ctrlKey: true,
+    });
+    expect(sentArrange(socket)).toHaveLength(2);
+  });
+
+  it("グループの付箋を選んで「グループを解く」と、離して並べるよう RoomDO に頼む", () => {
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 320, y: 100 }),
+        protocolNote({ id: ids[2], content: "眠い", x: 1500, y: 100 }),
+      ],
+      { phase: buildPhaseStep(3, 1) },
+    );
+    selectNotes(1);
+    expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "グループを解く" }));
+    expect(sentArrange(socket)).toEqual([
+      expect.objectContaining({ mode: "ungroup", noteIds: [ids[0]] }),
+    ]);
+  });
+
+  it("同じフェーズで投票の後に置いた整理では、グループの操作と AI の入口を出さない", () => {
+    connectWithSnapshot(
+      [
+        protocolNote({ id: ids[0], content: "電車が混む", x: 100, y: 100 }),
+        protocolNote({ id: ids[1], content: "バスが遅い", x: 900, y: 600 }),
+      ],
+      {
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 4,
+          stepKind: "group",
+          stepId: "xg1",
+        },
+        flowSteps: [
+          { id: "1-1", phase: 1, kind: "write" },
+          { id: "1-2", phase: 1, kind: "share" },
+          { id: "1-4", phase: 1, kind: "vote" },
+          { id: "xg1", phase: 1, kind: "group" },
+          { id: "1-5", phase: 1, kind: "decide" },
+        ],
+        aiFeatures: true,
+      },
+    );
+    selectNotes(2);
+    expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "AI でグループ分け" }),
+    ).toBeNull();
   });
 });

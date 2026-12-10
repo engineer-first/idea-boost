@@ -106,6 +106,8 @@ export type DotVoteKind = z.infer<typeof DotVoteKindSchema>;
 // 旧クライアントとの段階的な入れ替えを許すため、ワイヤ上では省略も受け入れる。
 // guid は既存の UUID 形式を維持し、Zod 4 の uuid による RFC variant の制限を加えない。
 export const OptimisticOperationIdSchema = z.guid();
+/** 本流の整理で、人の手で 1 度にグループにする・解く付箋の上限。 */
+export const GROUP_ARRANGE_NOTES_MAX = 200;
 export const VoteOperationIdSchema = OptimisticOperationIdSchema;
 export const BulkExclusionOperationIdSchema = z.guid();
 export type BulkExclusionOperationId = z.infer<
@@ -922,6 +924,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     expectedPhaseRevision: z.int().nonnegative(),
     // 分け方ごとに案を作って保存する。同じ付箋の集合・同じ分け方では AI を呼び直さない。
     style: AutoGroupingStyleSchema.optional(),
+  }),
+  // 本流の整理のステップで、選んだ付箋を人の手でグループにする（ほかの付箋と混ざらない所へ寄せて並べる）、
+  // またはそのグループを解く（グループの付箋を離して並べる）。グループは近さで決まるので、
+  // 位置は RoomDO が決めて移動として記録し、「移動を元に戻す」で戻せる。
+  z.strictObject({
+    type: z.literal("group:arrange"),
+    operationId: OptimisticOperationIdSchema,
+    mode: z.enum(["group", "ungroup"]),
+    noteIds: z.array(z.guid()).min(1).max(GROUP_ARRANGE_NOTES_MAX),
   }),
   // フリーボードでグループを解く。付箋は動かさず、枠と名前だけを消す。
   z.strictObject({
