@@ -56,6 +56,7 @@ function runStep(s: Step, stubs: Record<string, string>) {
 const workerScope = step("ci.yml", "workers", "scope");
 const unitScope = step("ci.yml", "unit", "scope");
 const buildScope = step("ci.yml", "build", "scope");
+const layoutScope = step("ci.yml", "layout", "scope");
 const smokeScope = step("ci.yml", "smoke", "scope");
 
 describe("検査範囲の判定が落ちたら、検査を省かずチェックを失敗させる", () => {
@@ -126,4 +127,22 @@ describe("検査範囲の判定が落ちたら、検査を省かずチェック�
       expect(r.output).toContain(`${name}=true`);
     });
   }
+
+  it("layout：判定スクリプトが落ちたら、ステップが失敗する（browser=false で省かない）", () => {
+    const r = runStep(layoutScope, { node: "exit 1" });
+    expect(r.status).not.toBe(0);
+    expect(r.output).not.toContain("browser=false");
+  });
+
+  it("layout：判定が spec を返さなければ browser=false、返せば browser=true と spec を書く", () => {
+    expect(runStep(layoutScope, { node: "true" }).output).toContain(
+      "browser=false",
+    );
+    const r = runStep(layoutScope, {
+      node: "echo tests/browser/home.spec.ts",
+    });
+    expect(r.status).toBe(0);
+    expect(r.output).toContain("browser=true");
+    expect(r.output).toContain("specs=tests/browser/home.spec.ts");
+  });
 });

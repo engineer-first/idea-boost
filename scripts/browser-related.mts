@@ -1,9 +1,10 @@
 // 変更したファイルに関係する browser の spec（tests/browser）だけを、手元で Storybook を build して回す。
-// browser は PR の必須チェックに無く、本番の便の前の Deploy で回る（ADR 0050）。画面の配置を変える PR は
-// push の前にこれを回し、便の前で止めない。
+// PR の CI でも必須チェック test の中で同じ選び方で回す（ADR 0051）。手元では push の前に回し、
+// スマホ幅も含めて確かめる。
 // 使い方: npm run test:browser:related              （origin/develop からの差分と、未 commit の変更）
 //         npm run test:browser:related -- --list    （選んだ spec を出すだけ）
 //         npm run test:browser:related -- --base <ref>
+//         node scripts/browser-related.mts --paths --base <sha>   （CI 用。spec のパスだけを1行ずつ出す）
 // 選び方: 変更したファイルから import を逆にたどり、それを使う stories の id を開く spec と、
 // spec 自身・spec が import するファイルを選ぶ。Storybook の設定・全体の CSS・依存の変更は全部を回す。
 import { execFileSync, spawn } from "node:child_process";
@@ -118,6 +119,10 @@ async function main(): Promise<number> {
   const specs = relatedBrowserSpecs(changed, files, (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : "",
   );
+  if (args.includes("--paths")) {
+    if (specs.length > 0) console.log(specs.join("\n"));
+    return 0;
+  }
   if (specs.length === 0) {
     console.log(`${base} からの変更に関係する browser の spec はありません。`);
     return 0;

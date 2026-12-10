@@ -112,7 +112,7 @@ describe("PRごとのCIで待つ検査", () => {
     const run = unit.steps.find((s) => s.name === "Run unit tests");
     expect(run?.run).toContain("--shard=${{ matrix.shard }}/4");
     const gate = ci.jobs.test;
-    expect(gate.needs).toEqual(["unit", "workers"]);
+    expect(gate.needs).toEqual(expect.arrayContaining(["unit", "workers"]));
     expect(gate.if).toContain("!cancelled()");
     const script = JSON.stringify(gate.steps);
     expect(script).toContain("needs.unit.result");
@@ -135,6 +135,28 @@ describe("PRごとのCIで待つ検査", () => {
     }
     // lint は文書の整形・ADR・指示書の検査を含むので常に回す。
     expect(ci.jobs.lint.steps.every((s) => s.if === undefined)).toBe(true);
+  });
+
+  it("画面を変えた PR だけ、関係する browser の spec を必須チェック test の中で回す", () => {
+    // 便の前で初めて落ちると、その便の全部の変更が止まる（2026-12-10 の 12:40 の便）。
+    const layout = ci.jobs.layout;
+    expect(layout.if).toBeUndefined();
+    expect(layout.strategy?.["fail-fast"]).toBe(false);
+    const scope = layout.steps.find((s) => s.id === "scope");
+    expect(scope?.run).toContain("scripts/browser-related.mts");
+    expect(scope?.shell).toBe("bash");
+    const run = layout.steps.find(
+      (s) => s.name === "Check related layout in Chromium",
+    );
+    expect(run?.if).toBe("steps.scope.outputs.browser == 'true'");
+    expect(run?.run).toContain("--shard=${{ matrix.shard }}/");
+    // 揺れで PR を止めないよう、落ちたテストだけ1回やり直す。
+    expect(run?.run).toContain("--retry=1");
+    expect(run?.run).toContain("--passWithNoTests");
+    expect(run?.run).toContain("--reporter=minimal");
+    const gate = ci.jobs.test;
+    expect(gate.needs).toEqual(["unit", "workers", "layout"]);
+    expect(JSON.stringify(gate.steps)).toContain("needs.layout.result");
   });
 
   it("unit は worker_threads で回す（子プロセスより起動が軽い。分離は保つ）", async () => {
