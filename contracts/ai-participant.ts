@@ -38,7 +38,7 @@ export const ReadRoomInputSchema = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      `true なら、前に読んだときからステップが変わるか、AI のすることが出るまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返す`,
+      `true なら、AI のすることが無いとき、またはこのステップで書いた・票を入れた後は、ステップが変わるか AI のすることが変わるまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返す`,
     ),
 });
 export const WriteNoteInputSchema = z.strictObject({

@@ -361,7 +361,7 @@ function buildView(sql: SqlStorage, roomId: string, seat: SeatRow): AiRoomView {
     return view(
       "step",
       "write",
-      `write_note で付箋を書いてください（あと ${AI_NOTES_PER_STEP - written} 枚まで）。人の付箋の言い換えではなく、別の見方を短く。付箋は共有のステップで盤面に出ます。`,
+      `write_note で付箋を書いてください（あと ${AI_NOTES_PER_STEP - written} 枚まで）。人の付箋の言い換えではなく、別の見方を短く。付箋は共有のステップで盤面に出ます。続けて書くときは wait を付けずに呼び、書き終えたら wait: true で次のステップを待ってください。`,
       { write },
     );
   }
@@ -391,7 +391,7 @@ function buildView(sql: SqlStorage, roomId: string, seat: SeatRow): AiRoomView {
       return view(
         "step",
         "vote",
-        "vote で票を入れてください。イチオシ（subjective）は 1 票、いいね（objective）は 3 票。AI 自身の付箋には入れられません。決めるのは人です。",
+        "vote で票を入れてください。イチオシ（subjective）は 1 票、いいね（objective）は 3 票。AI 自身の付箋には入れられません。決めるのは人です。続けて入れるときは wait を付けずに呼び、入れ終えたら wait: true で待ってください。",
         { vote },
       );
     return view(
