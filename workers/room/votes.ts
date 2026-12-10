@@ -6,13 +6,14 @@ import {
   type DotVoteSticker,
 } from "../../contracts/room-protocol";
 
-type StoredVoteStickerRow = DotVoteSticker & {
+// ai は射影で付ける印なので、保存する行には持たない。
+type StoredVoteStickerRow = Omit<DotVoteSticker, "ai"> & {
   note_id: string;
   user_id: string;
   created_at: string;
 };
 
-export type VoteStickerRow = DotVoteSticker & {
+export type VoteStickerRow = Omit<DotVoteSticker, "ai"> & {
   note_id: string;
   user_id: string;
 };

@@ -24,6 +24,7 @@ const ALL_MIGRATION_IDS = ROOM_DO_MIGRATIONS.map((m) => m.id);
 const ALL_TABLES = [
   "advance_notice",
   "advance_notice_votes_hold",
+  "ai_seats",
   "auto_groupings",
   "board_branches",
   "board_features",

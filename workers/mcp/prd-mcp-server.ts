@@ -14,6 +14,7 @@ import type { ApiWorkerEnv } from "../api-worker";
 import { listCompletedRooms } from "../completed-rooms-api";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { isCreationPublished } from "../lib/room-creation";
+import { ROOM_INSTRUCTIONS, ROOM_TOOLS, runRoomTool } from "./room-mcp-tools";
 
 /**
  * 参加者が自分の AI からつなぐ MCP（Streamable HTTP の JSON 応答だけを使う、状態を持たない形）。
@@ -22,7 +23,8 @@ import { isCreationPublished } from "../lib/room-creation";
 const SERVER_INFO = { name: "idea-boost", version: "1.0.0" };
 const INSTRUCTIONS =
   "Idea Boost のルームで決めたアイデアから、PRD の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。" +
-  "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。";
+  "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。" +
+  ROOM_INSTRUCTIONS;
 const CARD_NOT_FOUND =
   "カードが見つかりません。成果の期限が過ぎたか、閲覧できない成果です。";
 const NOT_FOUND =
@@ -232,7 +234,7 @@ async function runTool(
       return ok({ answered: true, card: result.card });
     }
     default:
-      return null;
+      return runRoomTool(env, userId, name, input);
   }
 }
 
@@ -299,7 +301,7 @@ export async function handlePrdMcp(
     case "tools/list":
       return reply(id, {
         result: {
-          tools: TOOLS.map(({ schema, ...tool }) => ({
+          tools: [...TOOLS, ...ROOM_TOOLS].map(({ schema, ...tool }) => ({
             ...tool,
             inputSchema: z.toJSONSchema(schema),
           })),

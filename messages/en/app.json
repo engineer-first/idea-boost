@@ -2302,7 +2302,7 @@
     },
     "title": "Connect your own AI",
     "lead": "Once connected, your AI reads your Idea Boost outcomes, drafts the PRD, and saves it here.",
-    "scope": "Your AI can read only the outcomes you can see and their PRD drafts. It doesn't read sticky notes or other people's outcomes. Usage is paid under your own AI plan.",
+    "scope": "Your AI can read only the outcomes you can see, their PRD drafts, and the sticky notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
     "lastUsed": "{name} · last used {date}",

@@ -1,3 +1,4 @@
+import type { AiRoomView, AiSeatResult } from "../../contracts/ai-participant";
 import type { AppLocale } from "../../contracts/app-locale";
 import { CONTINUATION_NAME_SUFFIX } from "../../contracts/canvas-continuation";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
@@ -102,6 +103,7 @@ import {
 } from "../../contracts/phase";
 import {
   type ClientMessage,
+  type DotVoteKind,
   type ProtocolMember,
   parseClientMessage,
   type TimerState,
@@ -127,6 +129,14 @@ import {
 import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
+import {
+  forgetAiSeatOwner,
+  joinAiSeat,
+  listAiSeats,
+  readAiRoom,
+  voteAiNote,
+  writeAiNote,
+} from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import {
   AutoGroupingService,
@@ -1117,6 +1127,8 @@ export class RoomDO extends DurableObject {
         userId,
       );
       this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
+      // つないだ AI の席は付箋の印のために残し、本人とのつながりだけを切る（ADR 0055）。
+      forgetAiSeatOwner(this.sql, userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
@@ -1826,6 +1838,65 @@ export class RoomDO extends DurableObject {
 
   async listWaitingGraphCards(userId: string): Promise<GraphCard[] | null> {
     return this.graph.waiting(userId);
+  }
+
+  /**
+   * 参加者がつないだ AI を、このルームの AI の席に入れる（ADR 0055）。もう席があれば同じ席を返す。
+   * member：本人がこのルームの参加者のとき。invite：本人が招待コードを知っているとき（ゲストで入っている人など）。
+   * 招待コードで入るときは、締め切ったルームには入れない（人の参加と同じ）。
+   */
+  async joinAiSeat(
+    ownerUserId: string,
+    via: "member" | "invite",
+  ): Promise<AiSeatResult<{ seatId: string }>> {
+    this.closeExpiredIdleRoom();
+    const allowed =
+      via === "member"
+        ? this.isMember(ownerUserId)
+        : !isEntryLocked(this.sql) || isMember(this.sql, ownerUserId);
+    if (!allowed)
+      return {
+        kind: "refused",
+        reason:
+          via === "member"
+            ? "あなたが参加している進行中のルームが見つかりません。"
+            : "このルームは参加を締め切っています。",
+      };
+    return this.ctx.storage.transactionSync(() =>
+      joinAiSeat(this.sql, this.broadcaster, ownerUserId),
+    );
+  }
+
+  /** AI の席から見た今のルーム。count が false の読み直し（待つ間）は回数に数えない。 */
+  async readAiRoom(
+    ownerUserId: string,
+    roomId: string,
+    count: boolean,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      readAiRoom(this.sql, roomId, ownerUserId, count),
+    );
+  }
+
+  async writeAiNote(
+    ownerUserId: string,
+    roomId: string,
+    content: string,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      writeAiNote(this.sql, roomId, ownerUserId, content),
+    );
+  }
+
+  async voteAiNote(
+    ownerUserId: string,
+    roomId: string,
+    noteId: string,
+    kind: DotVoteKind,
+  ): Promise<AiSeatResult<AiRoomView>> {
+    return this.ctx.storage.transactionSync(() =>
+      voteAiNote(this.sql, roomId, ownerUserId, noteId, kind),
+    );
   }
 
   async getCompletedBoard(
@@ -2812,6 +2883,7 @@ export class RoomDO extends DurableObject {
       // フェーズ2では既存のフェーズ1グループも表示しない。
       groups: listBoardGroups(this.sql, userId, phase),
       members: listMembers(this.sql),
+      aiSeats: listAiSeats(this.sql),
       phase,
       phaseRevision: getPhaseRevision(this.sql),
       ...(isAdditionalWriting(this.sql, phase)

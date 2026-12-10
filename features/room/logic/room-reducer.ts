@@ -383,6 +383,7 @@ export function applyMemberServerMessage(
     case "free-investment:result":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return members;
     default: {
@@ -488,6 +489,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:result":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return completedVoterIds;
     default: {
@@ -597,6 +599,7 @@ export function applyDecisionServerMessage(
     case "free-investment:result":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return decision;
     default: {
@@ -720,6 +723,7 @@ export function applyPhaseServerMessage(
     case "free-investment:result":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return phase;
     default: {

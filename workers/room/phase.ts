@@ -46,6 +46,7 @@ import {
   isVotesNoticeHeld,
   saveAdvanceNotice,
 } from "./advance-notice";
+import { shareAiNotesOnStepEntry } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
@@ -1000,6 +1001,9 @@ async function commitAdvance(
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
     // 共有へ進んだら誰かの開始操作を待たず、1人目の発表を予約する。
     resetSharingForPhase(ctx.sql, next, true);
+    // つないだ AI の付箋は発表を待たずに盤面へ出す（ADR 0055）。発表順には AI の席を入れない。
+    if (isSharingStep(next) && !isSharingStep(current))
+      shareAiNotesOnStepEntry(ctx.sql, next);
     if (crossesPhaseBoundary) {
       clearUsedNoteDragIds(ctx.sql);
     }

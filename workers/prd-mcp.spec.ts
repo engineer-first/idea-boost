@@ -446,6 +446,11 @@ describe("自分の AI からつなぐ MCP", () => {
         "list_waiting_cards",
         "get_card_context",
         "submit_card_answer",
+        // 進行中のルームに参加者として入る道具（ai-participant.spec.ts）。
+        "join_room",
+        "read_room",
+        "write_note",
+        "vote",
       ]);
       const rooms = await tool(token, "list_my_rooms", {});
       expect(rooms.structuredContent?.rooms).toEqual(
