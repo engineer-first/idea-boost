@@ -202,7 +202,13 @@ export const InvestingOpen: Story = {
 // グループ分けを切っている部屋。開いた欄から入れ直すと、残しておいたグループが同じ形で出る。
 export const GroupingOffOpen: Story = {
   args: {
-    grouping: { on: false, disabled: false, onToggle: fn() },
+    grouping: {
+      on: false,
+      locked: false,
+      disabled: false,
+      onToggle: fn(),
+      onLockToggle: fn(),
+    },
   },
   play: async ({ args, canvasElement }) => {
     await userEvent.click(
@@ -216,5 +222,29 @@ export const GroupingOffOpen: Story = {
       }),
     );
     await expect(args.grouping?.onToggle).toHaveBeenCalledOnce();
+  },
+};
+
+// グループを確定した部屋。開いた欄から変更を再開できる。
+export const GroupingLockedOpen: Story = {
+  args: {
+    grouping: {
+      on: true,
+      locked: true,
+      disabled: false,
+      onToggle: fn(),
+      onLockToggle: fn(),
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
+    );
+    await userEvent.click(
+      within(document.body).getByRole("button", { name: "変更を再開する" }),
+    );
+    await expect(args.grouping?.onLockToggle).toHaveBeenCalledOnce();
   },
 };

@@ -6,6 +6,8 @@
 import {
   CheckCircle2,
   Group,
+  Lock,
+  LockOpen,
   Pause,
   Play,
   Presentation,
@@ -57,8 +59,11 @@ export type FreeBoardDecideProps = {
 /** フリーボードのグループ分けを使うか。切ってもグループは消えず、入れ直すと同じ形で出る。 */
 export type FreeBoardGroupingProps = {
   on: boolean;
+  /** このグループで確定し、グループを変えない。切っても確定は残る。 */
+  locked: boolean;
   disabled: boolean;
   onToggle: () => void;
+  onLockToggle: () => void;
 };
 
 /** フリーボードの発表（ADR 0048）。始めた後の順番と番の送りは、右上の発表の欄で扱う。 */
@@ -458,6 +463,24 @@ export function FreeBoardSessionControl({
               <Group aria-hidden="true" />
               {grouping.on ? t("groupingEnd") : t("groupingStart")}
             </Button>
+            {grouping.on ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || grouping.disabled}
+                onClick={() => {
+                  grouping.onLockToggle();
+                  setOpen(false);
+                }}
+              >
+                {grouping.locked ? (
+                  <LockOpen aria-hidden="true" />
+                ) : (
+                  <Lock aria-hidden="true" />
+                )}
+                {grouping.locked ? t("groupingUnlock") : t("groupingLock")}
+              </Button>
+            ) : null}
           </section>
         ) : null}
         {decide ? (

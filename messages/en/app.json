@@ -1629,6 +1629,8 @@
     "grouping": "Grouping",
     "groupingStart": "Start grouping",
     "groupingEnd": "Stop grouping",
+    "groupingLock": "Lock these groups",
+    "groupingUnlock": "Resume changes",
     "timer": "Timer",
     "vote": "Voting",
     "voting": "Voting",

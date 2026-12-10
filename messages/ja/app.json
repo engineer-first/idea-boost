@@ -1395,6 +1395,8 @@
     "grouping": "グループ分け",
     "groupingStart": "グループ分けを始める",
     "groupingEnd": "グループ分けをやめる",
+    "groupingLock": "このグループで確定する",
+    "groupingUnlock": "変更を再開する",
     "timer": "タイマー",
     "vote": "投票",
     "voting": "投票中",
