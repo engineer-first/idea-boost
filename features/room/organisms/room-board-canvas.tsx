@@ -2853,20 +2853,6 @@ export function RoomBoardCanvas({
                   }
                 />
               ) : null}
-              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <MindMapDropPreview
-                  intent={linkIntent ?? dropIntent}
-                  target={
-                    linkIntent
-                      ? linkTarget
-                      : dropIntent?.kind === "connect"
-                        ? (branchNotes.find(
-                            (note) => note.id === dropIntent.parentId,
-                          ) ?? null)
-                        : null
-                  }
-                />
-              ) : null}
               {!isIdeaValueFeasibilityMapVisible
                 ? orderedNotes.map(renderPositionedNote)
                 : null}
@@ -2877,6 +2863,21 @@ export function RoomBoardCanvas({
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}
                   animate={mapMoving}
+                />
+              ) : null}
+              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
+                <MindMapDropPreview
+                  bubble={noteStyle === "bubble"}
+                  intent={linkIntent ?? dropIntent}
+                  target={
+                    linkIntent
+                      ? linkTarget
+                      : dropIntent?.kind === "connect"
+                        ? (branchNotes.find(
+                            (note) => note.id === dropIntent.parentId,
+                          ) ?? null)
+                        : null
+                  }
                 />
               ) : null}
               {branchDraft && !isIdeaValueFeasibilityMapVisible ? (

@@ -6631,7 +6631,7 @@ describe("フリーボード", () => {
         const grandchild = at(GRANDCHILD_ID);
         const second = at(SECOND_ID);
         const hand = grab(TARGET_NOTE_ID);
-        const dy = second.y - before.y + 200;
+        const dy = second.y - before.y + 60;
         await hand.move(10, dy);
         expect(at(TARGET_NOTE_ID)).toEqual({
           x: before.x + 10,

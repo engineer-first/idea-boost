@@ -63,6 +63,25 @@ describe("マインドマップで掴んだ付箋を離す先", () => {
     });
   });
 
+  it("同じ深さでも、兄弟の並びから上下に離れた所は並べ替えにしない（別の枝の付箋に寄せればつなぎ直し）", () => {
+    expect(
+      mindMapDropIntent({
+        boxes: shown({ id: "c", x: 272, y: 500 }),
+        slots,
+        branches,
+        draggedId: "c",
+      }),
+    ).toBeNull();
+    expect(
+      mindMapDropIntent({
+        boxes: [...shown({ id: "c", x: 272, y: 590 }), box("far", 272, 600)],
+        slots,
+        branches,
+        draggedId: "c",
+      }),
+    ).toMatchObject({ kind: "connect", parentId: "far" });
+  });
+
   it("今と同じ所に戻るだけなら、何もしない", () => {
     expect(
       mindMapDropIntent({

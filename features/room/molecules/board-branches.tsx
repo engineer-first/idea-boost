@@ -23,6 +23,8 @@ export type BranchNote = {
 // 枝の線は付箋より下（付箋に隠れてよい）、たたむボタンは付箋より上に置く。
 const BRANCH_LINE_Z_INDEX = 0;
 const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
+// 掴んだ付箋を離す先の線・輪は、掴んで手前に出した付箋よりも上に描く（付箋の後に置き、同じ高さにする）。
+const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // たたむボタンは付箋の右端から少し離して置く（board-branches.module.css の .toggle と同じ大きさ）。
 const TOGGLE_OFFSET = 6;
 const TOGGLE_SIZE = 32;
@@ -125,10 +127,13 @@ export function BoardBranchLines({
 export function MindMapDropPreview({
   intent,
   target,
+  bubble = false,
 }: {
   intent: MindMapDropIntent | null;
   /** つなぎ直す先の付箋（盤面に描いている位置と大きさ）。 */
   target: BranchNote | null;
+  /** 付箋が吹き出しなら、輪も丸くする。 */
+  bubble?: boolean;
 }) {
   if (!intent) return null;
   if (intent.kind === "reorder")
@@ -141,7 +146,7 @@ export function MindMapDropPreview({
           left: intent.line.x,
           top: intent.line.y,
           width: intent.line.width,
-          zIndex: BRANCH_TOGGLE_Z_INDEX,
+          zIndex: DROP_PREVIEW_Z_INDEX,
         }}
       />
     );
@@ -151,13 +156,14 @@ export function MindMapDropPreview({
         <div
           aria-hidden="true"
           data-testid="mind-map-drop-target"
+          data-bubble={bubble || undefined}
           className={styles.dropTarget}
           style={{
             left: target.x,
             top: target.y,
             width: target.width,
             height: target.height,
-            zIndex: BRANCH_TOGGLE_Z_INDEX,
+            zIndex: DROP_PREVIEW_Z_INDEX,
           }}
         />
       ) : null}
@@ -166,7 +172,7 @@ export function MindMapDropPreview({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         width={1}
         height={1}
-        style={{ zIndex: BRANCH_TOGGLE_Z_INDEX }}
+        style={{ zIndex: DROP_PREVIEW_Z_INDEX }}
       >
         <path
           data-testid="mind-map-drop-line"

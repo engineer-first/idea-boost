@@ -146,11 +146,14 @@
 /* つなぎ直す先の付箋の輪。選択の枠と同じく、付箋との間に白い 1px の隙間を挟む。 */
 .dropTarget {
   position: absolute;
-  border-radius: 12px;
+  border-radius: 6px;
   box-shadow:
     0 0 0 1px var(--ib-color-surface),
     0 0 0 4px var(--ib-color-state-select);
   pointer-events: none;
+}
+.dropTarget[data-bubble] {
+  border-radius: var(--ib-rounded-full);
 }
 /* つなぎ直す先から掴んだ付箋への下書きの線。破線にして、色だけに頼らない。 */
 .dropLine {

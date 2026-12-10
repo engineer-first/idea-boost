@@ -46,7 +46,8 @@ const centerOf = (box: DropBox) => ({
 
 /**
  * マインドマップで掴んでいる付箋を、今離したら何をするか。
- * - 並んだ列の中で上下に動かしたら、兄弟のあいだへの並べ替え。
+ * - 兄弟の並びの中（横は列から MIND_MAP_COLUMN_SLACK まで、縦は並びの端から同じだけ）で動かしたら、
+ *   兄弟のあいだへの並べ替え。
  * - 列から横へ出して別の付箋に寄せたら、その付箋の子へつなぎ直す（根の付箋も同じ）。
  * - それ以外（何もない所・自分の子孫・今の親・今と同じ順）は何もせず、元の場所へ戻る。
  * `slots` は掴む前に並んでいた位置（子の付箋だけ）。枝の並びの順が兄弟の順。
@@ -71,20 +72,31 @@ export function mindMapDropIntent({
   const slot = slots.get(draggedId);
   const held = centerOf(dragged);
 
+  const siblingIds = branches
+    .filter((branch) => branch.parentId === parentId)
+    .map((branch) => branch.childId);
+  const siblings = siblingIds
+    .filter((id) => id !== draggedId)
+    .flatMap((id) => {
+      const sibling = byId.get(id);
+      return sibling ? [sibling] : [];
+    });
+  // 兄弟の並び（掴む前の自分の場所を含む）の上下の端。ここから上下に離れたら、並べ替えではない。
+  const columnTop = Math.min(
+    slot?.y ?? held.y,
+    ...siblings.map((sibling) => sibling.y),
+  );
+  const columnBottom = Math.max(
+    (slot?.y ?? held.y) + dragged.height,
+    ...siblings.map((sibling) => sibling.y + sibling.height),
+  );
   if (
     parentId !== undefined &&
     slot &&
-    Math.abs(dragged.x - slot.x) <= MIND_MAP_COLUMN_SLACK
+    Math.abs(dragged.x - slot.x) <= MIND_MAP_COLUMN_SLACK &&
+    held.y >= columnTop - MIND_MAP_COLUMN_SLACK &&
+    held.y <= columnBottom + MIND_MAP_COLUMN_SLACK
   ) {
-    const siblingIds = branches
-      .filter((branch) => branch.parentId === parentId)
-      .map((branch) => branch.childId);
-    const siblings = siblingIds
-      .filter((id) => id !== draggedId)
-      .flatMap((id) => {
-        const sibling = byId.get(id);
-        return sibling ? [sibling] : [];
-      });
     const before = siblings.find((sibling) => centerOf(sibling).y > held.y);
     const beforeChildId = before?.id ?? null;
     const currentNext = siblingIds[siblingIds.indexOf(draggedId) + 1] ?? null;
