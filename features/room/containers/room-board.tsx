@@ -753,6 +753,14 @@ export function RoomBoard({
     mindMapHistory.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
+    // フリーボードで自分が寄せてグループにした付箋が届いたら、見える所へ視点を動かす（下の effect）。
+    if (message.type === "note:move:result") {
+      const gathered = gatherRequestsRef.current.get(message.operationId);
+      if (gathered) {
+        gatherRequestsRef.current.delete(message.operationId);
+        if (message.status === "accepted") setRevealGatheredIds(gathered);
+      }
+    }
     if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
     const receivedAt = Date.now();
@@ -1031,14 +1039,22 @@ export function RoomBoard({
     [deleteGroup],
   );
 
+  // フリーボードで寄せてグループにするよう頼んだ操作と、その付箋。通ったら見える所へ視点を動かす。
+  const gatherRequestsRef = useRef(new Map<string, string[]>());
+  const [revealGatheredIds, setRevealGatheredIds] = useState<string[] | null>(
+    null,
+  );
   // 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。フリーボードでは名前を付けて
   // グループにし、重心のあたりへ寄せる。位置は RoomDO が決め、移動として記録するので
   // 「移動を元に戻す」で戻る（workers/room/group-arrange.ts）。
   const handleGroupArrange = useCallback(
     (mode: "group" | "ungroup", noteIds: string[], name?: string) => {
+      const operationId = crypto.randomUUID();
+      if (freeBoardGrouping)
+        gatherRequestsRef.current.set(operationId, noteIds);
       send({
         type: "group:arrange",
-        operationId: crypto.randomUUID(),
+        operationId,
         mode,
         noteIds,
         ...(name === undefined ? {} : { name }),
@@ -1346,6 +1362,30 @@ export function RoomBoard({
       }
     },
   });
+  // フリーボードで寄せたまとまりが画面の外に出たら、押した人の視点だけを倍率を変えずにそこへ動かす。
+  const onRevealBounds = boardInteractions.onRevealBounds;
+  useEffect(() => {
+    if (!revealGatheredIds) return;
+    setRevealGatheredIds(null);
+    const gathered = notes.notes.filter((note) =>
+      revealGatheredIds.includes(note.id),
+    );
+    if (gathered.length === 0 || !onRevealBounds) return;
+    const left = Math.min(...gathered.map((note) => note.x));
+    const top = Math.min(...gathered.map((note) => note.y));
+    const right = Math.max(...gathered.map((note) => note.x + NOTE_WIDTH));
+    const bottom = Math.max(
+      ...gathered.map(
+        (note) => note.y + getNoteHeight(note.content, note.fontSize),
+      ),
+    );
+    onRevealBounds({
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+    });
+  }, [revealGatheredIds, notes.notes, onRevealBounds]);
   // AI でグループ分けを押した人の画面だけ、並べた結果の全体が見えるよう合わせる。
   // ほかの人の視点は動かさない（各自が「付箋全体を表示」で合わせられる）。
   const onFitToNotes = boardInteractions.onFitToNotes;

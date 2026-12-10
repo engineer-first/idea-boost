@@ -7554,6 +7554,76 @@ describe("フリーボード", () => {
     );
   });
 
+  it("フリーボードで寄せたまとまりが画面の外に出たら、押した人の視点だけを倍率を変えずにそこへ動かす", async () => {
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const notes = [
+      protocolNote({ x: 200, y: 200 }),
+      protocolNote({ id: other, content: "ふたつめ", x: 500, y: 300 }),
+    ];
+    const { socket } = connectWithSnapshot(notes, {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    const canvas = screen.getByTestId("board-canvas");
+    const scroller = canvas.parentElement;
+    if (!scroller) throw new Error("ボードスクローラーがありません");
+    Object.defineProperty(scroller, "getBoundingClientRect", {
+      value: () => new DOMRect(0, 0, 1289, 900),
+    });
+    // 視点を滑らかに動かす途中を待たず、着いた所を見る（「視差効果を減らす」と同じ動き）。
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = original;
+    });
+    const surfaces = screen
+      .getAllByTestId("note-card")
+      .map((card) => within(card).getByRole("button", { name: "付箋" }));
+    for (const [index, surface] of surfaces.entries()) {
+      const point = {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        shiftKey: index > 0,
+      };
+      fireEvent.pointerDown(surface, point);
+      fireEvent.pointerUp(surface, point);
+    }
+    fireEvent.keyDown(surfaces[1] as HTMLElement, { key: "g", ctrlKey: true });
+    const request = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "group:arrange");
+    const scaleOf = () =>
+      Number(canvas.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1);
+    const cameraBefore = canvas.style.transform;
+    const scaleBefore = scaleOf();
+    act(() => {
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId: request.operationId,
+        groups: [],
+        groupRevision: 1,
+        notes: notes.map((note, index) => ({
+          ...note,
+          x: 6000 + index * 220,
+          y: 6000,
+        })),
+      });
+      socket.simulateServerMessage({
+        type: "note:move:result",
+        operationId: request.operationId,
+        status: "accepted",
+      });
+    });
+    await waitFor(() => expect(canvas.style.transform).not.toBe(cameraBefore));
+    expect(scaleOf()).toBe(scaleBefore);
+  });
+
   it("フリーボードの投票中は、グループにする・解く・名前を変える操作に入らない", () => {
     const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const notes = [
