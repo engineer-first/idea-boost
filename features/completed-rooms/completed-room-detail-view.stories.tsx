@@ -57,6 +57,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Success: Story = {};
+// 1 人（AI の席は数えない）で完了した部屋。見出しで「チーム」と言わない。
+export const Solo: Story = {
+  args: { room: completedRoomFixture({ solo: true }) },
+};
 export const WithFollowThrough: Story = {
   args: {
     followThrough: (

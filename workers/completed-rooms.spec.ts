@@ -649,6 +649,25 @@ it("フリーボードの部屋は、決めたアイデア 1 件だけで完了�
   expect(scene.board).toMatchObject({ layout: "board" });
   room.socket.close();
 });
+it("1 人（AI の席は数えない）で完了した部屋は、見返す成果で 1 人と分かる", async () => {
+  const solo = await complete((_instance, state) => {
+    state.storage.sql.exec("DELETE FROM members WHERE user_id = ?", guest.sub);
+  });
+  const two = await complete();
+  try {
+    const soloResult = (await (
+      await request(`completed-rooms/${solo.roomId}`)
+    ).json()) as { solo?: boolean };
+    expect(soloResult.solo).toBe(true);
+    const twoResult = (await (
+      await request(`completed-rooms/${two.roomId}`)
+    ).json()) as { solo?: boolean };
+    expect(twoResult.solo).toBeUndefined();
+  } finally {
+    solo.socket.close();
+    two.socket.close();
+  }
+});
 it("確定した3件が揃わない破損状態では完了成功を返さない", async () => {
   const room = await createRoomAs(host);
   await runInRoomDO(room.roomId, async (instance, state) => {

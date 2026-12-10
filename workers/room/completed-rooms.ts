@@ -30,6 +30,7 @@ type CompletionRow = {
   decisions_json: string | null;
   scenes_json: string | null;
   viewers_json: string | null;
+  participant_count: number | null;
   retry_at: number | null;
   deleted: number;
 };
@@ -156,13 +157,15 @@ export function fixCompletion(
     content,
   }));
   sql.exec(
-    "INSERT INTO completed_room(id,room_id,completed_at,expires_at,decisions_json,scenes_json,viewers_json,retry_at) VALUES(1,?,?,?,?,?,?,?)",
+    "INSERT INTO completed_room(id,room_id,completed_at,expires_at,decisions_json,scenes_json,viewers_json,participant_count,retry_at) VALUES(1,?,?,?,?,?,?,?,?)",
     outcome.room_id,
     now,
     now + retentionMs(sql),
     JSON.stringify(decisions),
     JSON.stringify(scenes),
     JSON.stringify(viewers),
+    // 閲覧権は後で本人が外せるので、人数は完了したときの数で残す。
+    viewers.length,
     now + 1000,
   );
   sql.exec("DELETE FROM retained_outcome_participants");
@@ -280,6 +283,7 @@ export class CompletedRoomStorage {
       idea: decisions.find((d) => d.phase === 3)?.content ?? "",
       decisions,
       scenes,
+      ...(row.participant_count === 1 ? { solo: true as const } : {}),
     };
   }
   /**

@@ -203,3 +203,15 @@ it("決めたアイデアだけの部屋（フリーボード）は、課題と�
   expect(text).not.toContain("決定した課題");
   expect(text).not.toContain("決定した問い");
 });
+
+it("1 人で完了した部屋は、見返す成果の見出しで「チーム」と言わない", () => {
+  render(
+    <CompletedRoomDetailView
+      {...props({ room: completedRoomFixture({ solo: true }) })}
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "決めた成果" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("チームで決めた成果")).not.toBeInTheDocument();
+});
