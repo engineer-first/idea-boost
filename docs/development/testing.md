@@ -130,7 +130,10 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
   [Browser](../../.github/workflows/browser.yml) は PR でも develop へのマージ後でも回さず、
   本番の便ごとに [Deploy](../../.github/workflows/deploy.yml) の gate と並べて、出す commit で回す（[ADR 0050](../adr/0050-browser-before-release-train.md)）。
   落ちたら本番を変える前に止まり、Deploy の `browser-report` が落ちたテストと前の便から入った commit の一覧を Summary に出す。
-- 画面の配置・到達性を変える PR は、push 前に手元で `npm run test:browser` の関係するファイルを回す。
+- 画面の配置・到達性を変える PR は、push 前に手元で `npm run test:browser:related` を回す。
+  `origin/develop` からの変更（未 commit を含む）から import を逆にたどり、それを使う stories を開く spec と
+  spec が読むファイルの spec だけを選び、Storybook を build してスマホ幅込みで回す（`-- --list` で選ぶだけ）。
+  Storybook の設定・全体の CSS・依存の変更では全部を回す（[scripts/browser-related.mts](../../scripts/browser-related.mts)）。
   CI で確かめたいときは `gh workflow run browser.yml --ref <ブランチ>` で回せる（PR の必須チェックには数えない）。
 - unit は4つ（`unit (1/4)`〜`unit (4/4)`）、Worker 系は2つ（`workers (1/2)`・`workers (2/2)`）、browser は3つに分けて並列に回す。
   必須チェック `test` は unit と Worker 系の成功をまとめて報告する（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)）。

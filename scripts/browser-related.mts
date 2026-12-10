@@ -1,0 +1,158 @@
+// 変更したファイルに関係する browser の spec（tests/browser）だけを、手元で Storybook を build して回す。
+// browser は PR の必須チェックに無く、本番の便の前の Deploy で回る（ADR 0050）。画面の配置を変える PR は
+// push の前にこれを回し、便の前で止めない。
+// 使い方: npm run test:browser:related              （origin/develop からの差分と、未 commit の変更）
+//         npm run test:browser:related -- --list    （選んだ spec を出すだけ）
+//         npm run test:browser:related -- --base <ref>
+// 選び方: 変更したファイルから import を逆にたどり、それを使う stories の id を開く spec と、
+// spec 自身・spec が import するファイルを選ぶ。Storybook の設定・全体の CSS・依存の変更は全部を回す。
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const SPEC = /^tests\/browser\/.+\.spec\.ts$/;
+const STORIES = /\.stories\.tsx?$/;
+// どの画面にも効く変更。import をたどれないので全部回す。
+const EVERYTHING =
+  /^(\.storybook\/|app\/globals\.css$|package(-lock)?\.json$|mise\.toml$|vitest\.browser\.config\.mts$|postcss\.config\.mjs$|next\.config\.ts$|DESIGN\.md$)/;
+const IMPORT =
+  /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+const EXTENSIONS = ["", ".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"];
+
+/** Storybook が title から作る id の頭（`Home/HomeView` → `home-homeview`）。 */
+export function storyIdPrefix(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function resolveImport(
+  from: string,
+  specifier: string,
+  known: Set<string>,
+): string | undefined {
+  let base: string;
+  if (specifier.startsWith("@/")) base = specifier.slice(2);
+  else if (specifier.startsWith(".")) base = join(dirname(from), specifier);
+  else return undefined;
+  base = normalize(base);
+  return EXTENSIONS.map((ext) => base + ext).find((path) => known.has(path));
+}
+
+/**
+ * 変更したファイル（changed）に関係する browser の spec を、名前順で返す。
+ * files はリポジトリのファイル一覧、read はその中身を返す。
+ */
+export function relatedBrowserSpecs(
+  changed: readonly string[],
+  files: readonly string[],
+  read: (path: string) => string,
+): string[] {
+  const specs = files.filter((f) => SPEC.test(f)).sort();
+  if (changed.some((f) => EVERYTHING.test(f))) return specs;
+
+  const known = new Set(files);
+  // import された側 → import する側
+  const importers = new Map<string, string[]>();
+  for (const file of files) {
+    if (!/\.(ts|tsx|mts)$/.test(file)) continue;
+    for (const match of read(file).matchAll(IMPORT)) {
+      const target = resolveImport(
+        file,
+        match[1] ?? match[2] ?? match[3] ?? "",
+        known,
+      );
+      if (!target) continue;
+      importers.set(target, [...(importers.get(target) ?? []), file]);
+    }
+  }
+
+  const reached = new Set<string>(changed);
+  const queue = [...changed];
+  for (let file = queue.shift(); file; file = queue.shift())
+    for (const importer of importers.get(file) ?? [])
+      if (!reached.has(importer)) {
+        reached.add(importer);
+        queue.push(importer);
+      }
+
+  const storyIds = [...reached]
+    .filter((f) => STORIES.test(f))
+    .flatMap((f) => {
+      const title = read(f).match(/title:\s*["']([^"']+)["']/)?.[1];
+      return title ? [`id=${storyIdPrefix(title)}--`] : [];
+    });
+  return specs.filter(
+    (spec) =>
+      reached.has(spec) || storyIds.some((id) => read(spec).includes(id)),
+  );
+}
+
+function git(args: string[]): string[] {
+  return execFileSync("git", args, { encoding: "utf8" })
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+async function main(): Promise<number> {
+  const args = process.argv.slice(2);
+  const baseIndex = args.indexOf("--base");
+  const base = baseIndex >= 0 ? args[baseIndex + 1] : "origin/develop";
+  if (!base) throw new Error("--base の後に比べる ref を書いてください");
+  const changed = [
+    ...new Set([
+      ...git(["diff", "--name-only", "--no-renames", `${base}...HEAD`]),
+      ...git(["diff", "--name-only", "--no-renames", "HEAD"]),
+      ...git(["ls-files", "--others", "--exclude-standard"]),
+    ]),
+  ];
+  const files = git([
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ]).filter((f) => existsSync(f));
+  const specs = relatedBrowserSpecs(changed, files, (path) =>
+    existsSync(path) ? readFileSync(path, "utf8") : "",
+  );
+  if (specs.length === 0) {
+    console.log(`${base} からの変更に関係する browser の spec はありません。`);
+    return 0;
+  }
+  console.log(`回す spec（${specs.length}）:\n${specs.join("\n")}`);
+  if (args.includes("--list")) return 0;
+
+  execFileSync("npm", ["run", "build-storybook"], { stdio: "inherit" });
+  const server = spawn(
+    "python3",
+    [
+      "-m",
+      "http.server",
+      "6006",
+      "--bind",
+      "127.0.0.1",
+      "--directory",
+      "storybook-static",
+    ],
+    { stdio: "ignore" },
+  );
+  try {
+    // 便の前と同じく、スマホ幅も含めて回す。
+    const test = spawn(
+      "npx",
+      ["vitest", "run", "--config", "vitest.browser.config.mts", ...specs],
+      { stdio: "inherit", env: { ...process.env, BROWSER_MOBILE: "1" } },
+    );
+    return await new Promise<number>((resolve) =>
+      test.on("exit", (code) => resolve(code ?? 1)),
+    );
+  } finally {
+    server.kill();
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)
+  process.exitCode = await main();

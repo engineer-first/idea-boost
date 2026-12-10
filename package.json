@@ -51,6 +51,7 @@
     "storybook": "npm run db:schema:diagrams && npm run deps:diagrams && storybook dev -p 6006",
     "build-storybook": "npm run db:schema:diagrams && npm run deps:diagrams && storybook build",
     "test:browser": "vitest run --config vitest.browser.config.mts",
+    "test:browser:related": "node scripts/browser-related.mts",
     "dev:verify": "node --no-warnings scripts/dev-server.mts -- scripts/verification.mts",
     "dev:verify:persistent": "node --no-warnings scripts/dev-server.mts --persistent -- scripts/verification.mts",
     "probe:note-move": "node --no-warnings scripts/loop/note-move-probe.mts",
