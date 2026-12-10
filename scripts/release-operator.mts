@@ -69,6 +69,9 @@ export type ReleaseSnapshot = {
   run?: Run;
   /** ジョブが始まらないまま残った実行（待たずに次のリリースへ進む。中身は状況の説明用）。 */
   abandonedRuns?: Run[];
+  // gate（品質ゲート・便の前の browser）で止まり、本番を変えなかった直近の Deploy。
+  // その後 develop が進んでいれば次の便を止めないので、何が止まったかをここに残す。
+  stoppedBeforeProduction?: Run;
   savedPlan?: SavedPromotion;
   previousPromotion?: SavedPromotion;
 };
@@ -86,6 +89,33 @@ async function workflowRuns(workflow: string, api: GitHubApi): Promise<Run[]> {
     runs.push(...batch.filter((run) => run.updated_at > BASELINE_TIME));
     if (batch.length < 100) return runs;
   }
+}
+/**
+ * どの試行でも deploy-api（D1 migration と API の公開）が動かなかった Deploy は、本番を変えていない。
+ * gate や便の前の browser で止まったものがこれに当たる。読めないときは本番を変えた側に倒す。
+ */
+async function neverReachedProduction(
+  run: Run,
+  api: GitHubApi,
+): Promise<boolean> {
+  const Jobs = z.object({
+    total_count: z.number(),
+    jobs: z.array(
+      z.object({ name: z.string(), conclusion: z.string().nullable() }),
+    ),
+  });
+  for (let attempt = 1; attempt <= run.run_attempt; attempt++) {
+    const { total_count, jobs } = Jobs.parse(
+      await api(
+        "GET",
+        `/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100&page=1`,
+      ),
+    );
+    if (total_count !== jobs.length) return false;
+    const deployApi = jobs.find((job) => job.name === "deploy-api");
+    if (deployApi && deployApi.conclusion !== "skipped") return false;
+  }
+  return true;
 }
 /** queued のままこの時間を過ぎ、ジョブが 1 件も無い実行は、GitHub 側で止まったものとして待たない。 */
 export const ABANDONED_RUN_AGE_MS = 2 * 60 * 60 * 1000;
@@ -205,8 +235,19 @@ export async function inspectRelease(
       if (
         !failed &&
         run.updated_at > (metadata[0]?.deployedAt ?? BASELINE_TIME)
-      )
+      ) {
+        // 本番を変える前に止まり、その後 develop に直しが入ったなら、次の便で出し直してよい。
+        // 同じ commit のままなら同じ失敗を繰り返すので止める。
+        if (
+          run.head_sha !== undefined &&
+          run.head_sha !== candidate &&
+          (await neverReachedProduction(run, api))
+        ) {
+          snapshot.stoppedBeforeProduction ??= run;
+          continue;
+        }
         failed = run;
+      }
     }
   }
   if (unrecorded.length)

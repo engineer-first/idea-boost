@@ -514,3 +514,60 @@ describe("ジョブが始まらないまま残った実行", () => {
     expect(result.status).toBe("running");
   });
 });
+
+// gate（品質ゲート・便の前の browser）で止まり、本番を一度も変えなかった Deploy。
+function gateFailureServer(
+  headSha: string,
+  deployApi: "skipped" | "failure" = "skipped",
+) {
+  const { api: base } = server();
+  const run = {
+    id: 88,
+    run_attempt: 1,
+    status: "completed",
+    updated_at: "2026-09-27T03:00:00Z",
+    head_sha: headSha,
+    path: ".github/workflows/deploy.yml",
+    event: "push",
+    head_branch: "release",
+  };
+  return vi.fn<GitHubApi>(async (method, path, data) => {
+    if (path.startsWith("/actions/workflows/deploy.yml/runs?"))
+      return { workflow_runs: [run] };
+    if (path === "/actions/runs/88/attempts/1") return run;
+    if (path.includes("/jobs?"))
+      return {
+        total_count: 5,
+        jobs: [
+          { name: "gate", conclusion: "success", completed_at: null },
+          {
+            name: "browser / browser",
+            conclusion: "failure",
+            completed_at: null,
+          },
+          { name: "deploy-api", conclusion: deployApi, completed_at: null },
+          { name: "deploy-app", conclusion: "skipped", completed_at: null },
+          { name: "health-check", conclusion: "skipped", completed_at: null },
+        ],
+      };
+    return base(method, path, data);
+  });
+}
+describe("gate で止まった Deploy と次の便", () => {
+  it("本番を変える前に止まり、その後 develop が進んだら、次の便を止めない", async () => {
+    const result = await inspectRelease(gateFailureServer("c".repeat(40)));
+    expect(result.status).toBe("ready");
+    expect(result.stoppedBeforeProduction?.id).toBe(88);
+  });
+  it("止まった commit のまま develop が進んでいなければ、同じ失敗を出し直さない", async () => {
+    expect((await inspectRelease(gateFailureServer(sha))).status).toBe(
+      "deployment-failed",
+    );
+  });
+  it("migration・API が動いた失敗は、develop が進んでも途中失敗として止める", async () => {
+    expect(
+      (await inspectRelease(gateFailureServer("c".repeat(40), "failure")))
+        .status,
+    ).toBe("deployment-failed");
+  });
+});

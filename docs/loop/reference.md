@@ -196,7 +196,7 @@ replan が bead に取り込む材料。上ほど優先する。[今の注力](#
 - 毎日 7:40・12:40・17:40（JST）。これまで人の公開が昼に集まっていたのに合わせ、夕方にその日の分を出す。授業中の公開でルームの接続が切れる影響を避ける。2026-12-09 に、夜の便が 20:40 では遅いというオーナーの判断で 17:40 へ早め、patrol も 21:20 から 18:20 へ移した。同じ日の夜、オーナーの判断で今だけ朝 7:40 の便を足し、patrol にも 8:20 を足した。定期便以外の臨時の公開はこれまでどおり。
 - 入口は [リリース運用](../operations/release.md) の `release:operator`。説明（plan）は release skill の「内容の確認と編集」の基準で書き、`release --confirm` で公開する。オーナーが 2026-11-25 にループからの公開を常時の公開意思として認めた（[ADR 0031](../adr/0031-loop-development.md)）。
 - 公開の成功は、新しい GitHub Release と本番 health の成功で確かめる。dispatch の受付だけで成功としない。
-- 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。
+- 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。gate で止まり本番を変えなかった失敗は、develop に直しが入れば `ready` に戻る（[リリース運用](../operations/release.md#失敗時の判断)）。
 
 ## R3 の線引き
 

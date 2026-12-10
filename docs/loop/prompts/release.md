@@ -9,6 +9,7 @@
    - `abandonedRuns` がある：queued のままジョブ 0 件で 2 時間以上たった run（GitHub 側の残骸）。待たずに進み、報告に run の URL を書く
    - `retry-record`：`npm run release:operator -- retry-record --confirm`
    - `deployment-failed`：失敗した job のログを読み、リリース運用の「失敗時の判断」に従う。コードの問題なら develop で直す PR を出してマージし（README のマージの決まり）、次の便に任せる。自動で全再実行しない
+     - gate（品質ゲート・`browser`）で止まった失敗は、直す PR が develop に入ると status が `ready` に戻る。そのまま次の便で出す
      - `browser` が落ちたとき：その run の `browser-report` の Summary に、3回とも落ちたテストと前の便から入った commit が出ている。落ちたテストのファイルが読む画面のコードを変えた commit を `git log <前の便のタグ>..<対象SHA> -- <パス>` で絞り、原因の PR を決める。直す PR が小さければ直してマージし、決められない・この周回で直せないときは原因の PR を revert する PR をマージする。どちらもできなければ、テスト名・候補の PR・run の URL を書いた bead（`bd create`）を積んで終わる
    - `ready`：次へ
 3. 止める条件：open な `P0` Issue がある、develop の最新の CI が赤。当たれば理由を記録して終わる
