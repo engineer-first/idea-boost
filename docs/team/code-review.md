@@ -12,6 +12,6 @@ PR の正否は、CI の必須チェックと、作った context とは別の A
 CodeRabbit は 2026-12-10 に止めた。PR の作者に seat が無く無料枠で動いていたため、
 最近の PR では「Review limit reached」の 1 コメントだけで指摘が 0 件になり、誰も読んでいなかった。
 App は Organization に入ったままなので、[.coderabbit.yaml](../../.coderabbit.yaml) で
-`reviews.auto_review.enabled: false` にして自動レビューを切っている。ファイルを消すと既定値で自動レビューが戻るので消さない。
+自動レビュー（`auto_review.enabled`）、「Review skipped」の通知コメント（`review_status`）、`CodeRabbit` のチェック（`review_progress`・`commit_status`）を切っている。ファイルを消すと既定値でどれも戻るので消さない。
 CodeRabbit のコメントやチェックを待たず、`@coderabbitai` で手動レビューも頼まない。
 経緯は [Issue #419](https://github.com/engineer-first/idea-boost/issues/419) にある。
