@@ -5,6 +5,10 @@
         "hooks": [
           {
             "type": "command",
+            "command": ".claude/hooks/install-git-hooks.sh"
+          },
+          {
+            "type": "command",
             "command": ".claude/hooks/mise-env.sh",
             "timeout": 120
           }
@@ -18,6 +22,15 @@
           {
             "type": "command",
             "command": ".claude/hooks/protect-agent-guardrails.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/guard-git-bypass.sh"
           }
         ]
       }
