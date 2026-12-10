@@ -1,7 +1,10 @@
+# CodeRabbit は 2026-12-10 に止めた（docs/team/code-review.md）。
+# App が入ったままでもコメントが付かないよう、自動レビューを切る。
+# ファイルを消すと既定値（auto_review.enabled: true）で自動レビューが戻るので消さない。
+# labels・description_keyword を足すと、止めたままでもレビューが動くので足さない。
 language: "ja-JP"
 
 reviews:
   auto_review:
-    enabled: true
+    enabled: false
     drafts: false
-    auto_incremental_review: false

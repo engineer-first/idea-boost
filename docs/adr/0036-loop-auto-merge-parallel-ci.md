@@ -36,6 +36,7 @@ develop は PR 必須のままにする。auto-merge で周回は CI を待た�
 - 悪い影響：auto-merge を予約した PR は、マージまでループの open PR に数えるので、上限（2本）に早く当たることがある。
 - 中立：PR で回す検査と、develop・リリース前で回す検査は ADR 0030 から変えていない。browser の PR での失敗の多くは、画面の変更と配置の検査の食い違いで、develop へ移すと develop の赤に変わるだけなので、PR に残した。
 - 保証しない範囲：develop の Rulesets は最新の develop に追いつくことを求めないので、auto-merge を予約した複数の PR が、互いの変更を合わせた状態を確かめずにマージされうる。合わせて壊れたときは develop への push の CI で検知し、mend が直す。auto-merge は必須チェックしか見ない。PR Preview・Chromatic・CodeRabbit の失敗ではマージは止まらない。レビューで直すべき指摘が0になる前に予約しないことは、指示書でだけ担保する。
+  - 追記：CodeRabbit は 2026-12-10 に止めた（[PRのレビュー](../team/code-review.md)）。
 - 見直す条件：
   - 分割しても必須チェックが5分を超える、または起動待ちが目立つとき。分割の数か、PR で回す範囲を見直す。
   - auto-merge でマージされた PR が develop を赤にすることが続くとき。

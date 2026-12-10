@@ -29,7 +29,7 @@
 | なぜこの設計を選んだか                     | [ADR](adr/README.md)                                                                                                                    |
 | Issue・チームの仕事を進めたい              | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md)                             |
 | エージェントのループで開発を進めたい       | [ループ開発](loop/README.md)、[完成台帳](loop/completion.json)                                                                          |
-| CodeRabbitのレビューを進めたい             | [レビュー運用](team/code-review.md)                                                                                                     |
+| PRのレビューの手段を知りたい               | [PRのレビュー](team/code-review.md)                                                                                                     |
 | 指示・skill・hookを保守したい              | [エージェント指示の保守](development/agent-maintenance.md)                                                                              |
 | 開発サーバーの期限と常駐を選びたい         | [開発サーバーの起動と停止](development/dev-server-lifecycle.md)                                                                         |
 | 図や操作デモで理解したい                   | [公開HTMLの目次](site/index.html) / [GitHub Pages](https://engineer-first.github.io/idea-boost/)                                        |
