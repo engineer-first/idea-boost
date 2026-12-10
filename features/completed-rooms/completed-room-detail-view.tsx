@@ -131,6 +131,7 @@ export function CompletedRoomDetailView({
     issue: room.decisions.find((d) => d.phase === 1)?.content ?? null,
     hmw: room.decisions.find((d) => d.phase === 2)?.content ?? null,
     idea: room.decisions.find((d) => d.phase === 3)?.content ?? "",
+    ...(room.solo ? { solo: true as const } : {}),
   };
   return (
     <>

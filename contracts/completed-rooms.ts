@@ -42,6 +42,9 @@ export const CompletedRoomSchema = CompletedRoomSummarySchema.extend({
     ),
   // 部屋が通った場面だけ（流れに沿った部屋は 5 つ、フリーボードから進んだ部屋はアイデアの決定だけ）。
   scenes: z.array(CompletedSceneSchema).min(1).max(5),
+  // 1 人（AI の席は数えない）で完了した部屋。見出しで「チーム」と言わない（ADR 0037）。
+  // 欠落は 2 人以上か、人数を残す前に完了した部屋。
+  solo: z.literal(true).optional(),
 });
 export const CompletedRoomsResponseSchema = z.object({
   rooms: z.array(CompletedRoomSummarySchema),
