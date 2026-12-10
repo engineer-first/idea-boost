@@ -58,16 +58,14 @@ test.skipIf(!includeMobile)(
   },
 );
 
-test("reduced-motionではヒーローとFeaturesの装飾アニメーションが0件になる", async () => {
+test("reduced-motionではヒーローと流れの場面の装飾アニメーションが0件になる", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
     await page.goto(guestUrl);
     const decoration = page.getByTestId("landing-hero-board");
     await decoration.waitFor();
-    expect(
-      await page.getByTestId("landing-feature-decoration").count(),
-    ).toBeGreaterThan(0);
+    expect(await page.getByTestId("landing-flow-art").count()).toBe(5);
     expect(
       await page
         .getByRole("main")

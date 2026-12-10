@@ -28,6 +28,48 @@
       "open": "Join with code"
     },
     "stepsHeading": ["Don't rush to ideas.", "Start with a question."],
+    "flowStory": {
+      "more": "More about the flow and features",
+      "scenes": [
+        {
+          "title": "Share problems",
+          "line": "On your own first, write down everyday problems."
+        },
+        {
+          "title": "Turn it into a question",
+          "line": "Turn the chosen problem into “How might we…?”"
+        },
+        {
+          "title": "Spread ideas",
+          "line": "Spread ideas from the question. Stuck? Try a hint for a new angle."
+        },
+        {
+          "title": "Vote without peeking",
+          "line": "Vote without seeing others’ votes, then talk it through."
+        },
+        {
+          "title": "Decide and take it home",
+          "line": "Copy or save the idea you chose for what you build next."
+        }
+      ],
+      "art": {
+        "issues": [
+          ["In the morning,", "I can't wake up"],
+          ["Our schedules", "don't match"],
+          ["I can't tell", "when to stop", "working"]
+        ],
+        "ideas": [
+          ["Remind me", "when to get ready for bed"],
+          ["Signal a", "good stopping point"],
+          ["Write tomorrow's", "first step, then close"],
+          ["Pick a", "wrap-up song"],
+          ["Log progress", "30 min before"],
+          ["Tell a friend", "when I'm done"]
+        ],
+        "decided": "Decided",
+        "copy": "Copy"
+      }
+    },
     "flow": {
       "intro": "Turn a problem into a question before exploring ideas, so everyone thinks in the same direction.",
       "example": "An illustrative example.",
@@ -79,11 +121,6 @@
         "title": "Choose an idea",
         "description": "Explore and compare ideas, then narrow them down to one."
       }
-    ],
-    "moodSlogan": [
-      "Think on your own.",
-      "Bring ideas together.",
-      "Talk and decide."
     ],
     "headingAccent": "How to find ideas",
     "closing": ["When you're stuck for ideas,", "start here."],
