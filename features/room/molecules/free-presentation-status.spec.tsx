@@ -278,4 +278,103 @@ describe("フリーボードの発表の欄", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
     expect(handlers.onStop).toHaveBeenCalledTimes(1);
   });
+
+  it("投資の途中は、自分が入れた額だけを順番の行に出す", () => {
+    setup({
+      presentation: {
+        ...presentation,
+        currentIndex: 2,
+        results: ["done", "done"],
+        invest: { budget: 20, openIndex: 1, closed: false },
+      },
+      investment: {
+        mine: [{ turnIndex: 1, amount: 7 }],
+        totals: null,
+        onClose: vi.fn(),
+      },
+    });
+    const dialog = openOrder();
+    expect(
+      within(dialog).getByLabelText("たろうの案に入れた額 $7"),
+    ).toHaveTextContent("$7");
+    expect(within(dialog).queryByText(/合計/)).toBeNull();
+    // 最後の人が終えるまで締め切れない。
+    expect(
+      within(dialog).queryByRole("button", { name: "投資を締め切る" }),
+    ).toBeNull();
+  });
+
+  it("全員が終えたら「投資を締め切る」が出て、締め切った後は案ごとの合計を出す", () => {
+    const finished = {
+      ...presentation,
+      status: "finished" as const,
+      currentIndex: null,
+      results: ["done", "done", "passed", "done"] as ("done" | "passed")[],
+      invest: { budget: 20 as const, openIndex: 3, closed: false },
+    };
+    const onClose = vi.fn();
+    setup({
+      presentation: finished,
+      investment: { mine: [], totals: null, onClose },
+    });
+    const dialog = openOrder();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "投資を締め切る" }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("締め切った後は、締め切った案ごとの合計を出す", () => {
+    setup({
+      presentation: {
+        ...presentation,
+        status: "finished",
+        currentIndex: null,
+        results: ["done", "done", "passed", "done"],
+        invest: { budget: 20, openIndex: null, closed: true },
+      },
+      investment: {
+        mine: [],
+        totals: [
+          {
+            turnIndex: 0,
+            presenterUserId: A,
+            name: "はな",
+            amount: 12,
+            imageIds: [],
+          },
+          {
+            turnIndex: 1,
+            presenterUserId: B,
+            name: "たろう",
+            amount: 0,
+            imageIds: [],
+          },
+          {
+            turnIndex: 3,
+            presenterUserId: D,
+            name: "さぶ",
+            amount: 30,
+            imageIds: [],
+          },
+        ],
+        onClose: vi.fn(),
+      },
+    });
+    const dialog = openOrder();
+    expect(
+      within(dialog).getByLabelText("はなの案の合計 $12"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByLabelText("さぶの案の合計 $30"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "締め切りました。結果を見て「決定する」で選べます",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: "投資を締め切る" }),
+    ).toBeNull();
+  });
 });

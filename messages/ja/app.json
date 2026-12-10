@@ -1377,7 +1377,12 @@
     "clearDecision": "決定を取り消す",
     "present": "発表",
     "presentStart": "発表を始める",
-    "presentStop": "発表をやめる"
+    "presentStop": "発表をやめる",
+    "investOption": "発表ごとに投資する",
+    "investBudget": "持ち金",
+    "investBudgetChoice": "${amount}",
+    "investBlockedByVote": "投票の間は、投資つきの発表は始められません",
+    "voteBlockedByInvest": "投資の間は、投票を始められません"
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
@@ -2210,7 +2215,8 @@
       "unavailable": "画面を置けるのはフリーボードのときだけです。",
       "failed": "画面を置けませんでした。もう一度お試しください。"
     },
-    "dismiss": "知らせを閉じる"
+    "dismiss": "知らせを閉じる",
+    "labelWithTotal": "画面 {n}、投資の合計 ${amount}"
   },
   "stitchPrompt": {
     "tool": "依頼文の雛形",
@@ -2267,6 +2273,23 @@
     "cancel": "キャンセル",
     "stop": "発表をやめる",
     "close": "閉じる",
-    "moved": "{name}さんを{position}番目にしました"
+    "moved": "{name}さんを{position}番目にしました",
+    "investAmount": "${amount}",
+    "investMine": "{name}の案に入れた額 ${amount}",
+    "investTotal": "{name}の案の合計 ${amount}",
+    "investClose": "投資を締め切る",
+    "investClosedNote": "締め切りました。結果を見て「決定する」で選べます"
+  },
+  "freeInvestment": {
+    "stepperLabel": "{name}の案に投資",
+    "caseOf": "{name}の案に",
+    "minus": "$1 減らす",
+    "plus": "$1 増やす",
+    "amount": "${amount}",
+    "remaining": "残り ${amount}",
+    "resultTrigger": "投資の結果",
+    "resultNote": "案ごとの合計です。結果を見て「決定する」で選べます",
+    "resultEmpty": "投資した案はありません",
+    "resultDismiss": "閉じる"
   }
 }

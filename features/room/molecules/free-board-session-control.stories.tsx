@@ -160,3 +160,41 @@ export const PresentOpen: Story = {
     ).toBeVisible();
   },
 };
+
+// 発表ごとに投資する（ADR 0049）を選んだ所。持ち金を $10 / $20 / $50 から選ぶ（既定 $20）。
+export const PresentWithInvestOpen: Story = {
+  args: PresentOpen.args,
+  play: async (context) => {
+    await PresentOpen.play?.(context);
+    await userEvent.click(
+      within(document.body).getByRole("checkbox", {
+        name: "発表ごとに投資する",
+      }),
+    );
+    await expect(
+      within(document.body).getByRole("button", { name: "$20" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  },
+};
+
+// 投資の間は、投票を始められない。
+export const InvestingOpen: Story = {
+  args: {
+    presentation: {
+      presenting: true,
+      investing: true,
+      onStart: fn(),
+      onStop: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
+    );
+    await expect(
+      within(document.body).getByRole("button", { name: "投票を始める" }),
+    ).toBeDisabled();
+  },
+};

@@ -29,6 +29,8 @@ export type BoardImageLayerProps = {
   onClearSelection: () => void;
   /** 引きずり始め・終わり。盤面は引きずっている間、操作の列を隠す。 */
   onDraggingChange?: (dragging: boolean) => void;
+  /** 投資を締め切った後の、画面ごとの案の合計（ADR 0049）。発表した人が貼った画面だけ。 */
+  investmentTotals?: Readonly<Record<string, number>>;
 };
 
 /** カードの上に出す「画面 n」の札の高さ（板の座標）。操作の列はこの上に出す。 */
@@ -67,7 +69,9 @@ export function BoardImageLayer({
   onOpen,
   onClearSelection,
   onDraggingChange,
+  investmentTotals,
 }: BoardImageLayerProps) {
+  const tInvest = useTranslations("app.freeInvestment");
   const t = useTranslations("app.boardImages");
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -208,7 +212,11 @@ export function BoardImageLayer({
           drag?.imageId === image.id && drag.moved
             ? { dx: drag.dx, dy: drag.dy }
             : { dx: 0, dy: 0 };
-        const label = t("label", { n: image.seq });
+        const total = investmentTotals?.[image.id];
+        const label =
+          total === undefined
+            ? t("label", { n: image.seq })
+            : t("labelWithTotal", { n: image.seq, amount: String(total) });
         const isSelected = selectedIds.has(image.id);
         const text = codeTexts[image.id];
         return (
@@ -225,9 +233,16 @@ export function BoardImageLayer({
             <span
               aria-hidden="true"
               style={{ top: -BOARD_IMAGE_LABEL_SPACE }}
-              className="pointer-events-none absolute left-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+              className="pointer-events-none absolute left-0 flex items-center gap-1"
             >
-              {label}
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                {t("label", { n: image.seq })}
+              </span>
+              {total === undefined ? null : (
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-strong tabular-nums">
+                  {tInvest("amount", { amount: String(total) })}
+                </span>
+              )}
             </span>
             {/* biome-ignore lint/a11y/useSemanticElements: 中に画像と文を持つカードを、選ぶ・動かす操作の面にする。 */}
             <div

@@ -56,6 +56,11 @@ import {
   hasArrangedFlowSteps,
   resolveFlowPhase,
 } from "./flow-steps";
+import {
+  broadcastInvestmentResult,
+  finalizeInvestment,
+} from "./free-investment";
+import { getFreePresentation } from "./free-presentation";
 import { finalizeGrouping } from "./groups";
 import {
   type HandlerCtx,
@@ -341,6 +346,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "free-presentation:reorder":
     case "free-presentation:advance":
     case "free-presentation:stop":
+    case "free-investment:set":
+    case "free-investment:close":
     case "room:board-mode":
     case "room:start-phase":
     case "room:board-features":
@@ -1061,6 +1068,7 @@ async function commitFreeBoardAdvance(
 ): Promise<boolean> {
   const next = nextRoomPhase(ctx.sql, current);
   if (next.kind !== "step") return false;
+  let investment: ReturnType<typeof finalizeInvestment> = null;
   const committed = await runAuthorizedMutationTransaction(ctx, async () => {
     if (
       getPhaseRevision(ctx.sql) !== expectedRevision ||
@@ -1074,12 +1082,18 @@ async function commitFreeBoardAdvance(
     savePhase(ctx.sql, next);
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
     // フリーボードの発表は、フリーボードの間だけのもの（ADR 0048）。
+    // 投資の途中なら締め切って合計を残す（入れた額を黙って捨てない。ADR 0049）。
+    const presentation = getFreePresentation(ctx.sql);
+    investment = presentation
+      ? finalizeInvestment(ctx.sql, presentation)
+      : null;
     ctx.sql.exec("DELETE FROM free_presentation");
     resetTimerState(ctx.sql);
     await syncRoomAlarm(ctx.storage, ctx.sql);
     return true;
   });
   if (!committed) return false;
+  if (investment) broadcastInvestmentResult(ctx.broadcaster, investment);
   ctx.broadcaster.retireAllActiveDrags();
   // 投票の数え方と候補を、投票の工程の形で全員に配り直す。
   ctx.refreshSnapshots();

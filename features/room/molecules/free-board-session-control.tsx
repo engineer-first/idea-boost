@@ -23,6 +23,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  FREE_INVESTMENT_BUDGETS,
+  FREE_INVESTMENT_DEFAULT_BUDGET,
+  type FreeInvestmentBudget,
+} from "@/contracts/free-investment";
+import {
   TIMER_MAX_DURATION_MS,
   type TimerState,
 } from "@/contracts/room-protocol";
@@ -51,7 +56,10 @@ export type FreeBoardDecideProps = {
 /** フリーボードの発表（ADR 0048）。始めた後の順番と番の送りは、右上の発表の欄で扱う。 */
 export type FreeBoardPresentationProps = {
   presenting: boolean;
-  onStart: () => void;
+  /** 発表ごとの投資（ADR 0049）の途中か。投票とは同時に使わない。 */
+  investing?: boolean;
+  /** 持ち金を渡すと、発表ごとに投資する発表を始める。 */
+  onStart: (investBudget?: FreeInvestmentBudget) => void;
   onStop: () => void;
 };
 
@@ -94,6 +102,11 @@ export function FreeBoardSessionControl({
   const [open, setOpen] = useState(false);
   const startRef = useRef<HTMLButtonElement>(null);
   const [durationMs, setDurationMs] = useState(DEFAULT_DURATION_MS);
+  const [investOn, setInvestOn] = useState(false);
+  const [investBudget, setInvestBudget] = useState<FreeInvestmentBudget>(
+    FREE_INVESTMENT_DEFAULT_BUDGET,
+  );
+  const investing = presentation?.investing ?? false;
   const [now, setNow] = useState(getNow);
   const counting = timer.status === "running";
   useEffect(() => {
@@ -329,13 +342,58 @@ export function FreeBoardSessionControl({
             className="flex flex-col gap-2 border-t border-border pt-3"
           >
             <span className="text-sm font-bold">{t("present")}</span>
+            {presentation.presenting ? null : (
+              <>
+                <label className="flex min-h-11 items-center gap-2 text-sm has-disabled:text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={investOn && !voting}
+                    disabled={disabled || voting}
+                    onChange={(event) => setInvestOn(event.target.checked)}
+                  />
+                  {t("investOption")}
+                </label>
+                {voting ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("investBlockedByVote")}
+                  </p>
+                ) : investOn ? (
+                  <fieldset className="flex items-center gap-1">
+                    <legend className="sr-only">{t("investBudget")}</legend>
+                    <span
+                      aria-hidden="true"
+                      className="mr-1 text-xs text-muted-foreground"
+                    >
+                      {t("investBudget")}
+                    </span>
+                    {FREE_INVESTMENT_BUDGETS.map((choice) => (
+                      <Button
+                        key={choice}
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={choice === investBudget}
+                        className="flex-1 border border-transparent tabular-nums aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-bold"
+                        onClick={() => setInvestBudget(choice)}
+                      >
+                        {t("investBudgetChoice", { amount: String(choice) })}
+                      </Button>
+                    ))}
+                  </fieldset>
+                ) : null}
+              </>
+            )}
             <Button
               type="button"
               variant="outline"
               disabled={disabled}
               onClick={() => {
                 if (presentation.presenting) presentation.onStop();
-                else presentation.onStart();
+                else
+                  presentation.onStart(
+                    investOn && !voting ? investBudget : undefined,
+                  );
                 // 順番と今の発表者は、右上の発表の欄に出る。
                 setOpen(false);
               }}
@@ -354,7 +412,8 @@ export function FreeBoardSessionControl({
             type="button"
             // 目立つ青は上のタイマーの「始める」に譲る。
             variant="outline"
-            disabled={disabled}
+            // 投資の間は投票を始めない（ADR 0049）。投票を終えるのはいつでもできる。
+            disabled={disabled || (investing && !voting)}
             onClick={() => {
               onVoteToggle();
               // 投票パレットとシールを見せるため閉じる。
@@ -364,6 +423,11 @@ export function FreeBoardSessionControl({
             <Vote aria-hidden="true" />
             {voting ? t("voteEnd") : t("voteStart")}
           </Button>
+          {investing && !voting ? (
+            <p className="text-xs text-muted-foreground">
+              {t("voteBlockedByInvest")}
+            </p>
+          ) : null}
         </section>
         {decide ? (
           <section

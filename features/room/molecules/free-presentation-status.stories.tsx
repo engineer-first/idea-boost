@@ -138,3 +138,84 @@ export const Disconnected: Story = {
   args: { currentUserId: B, disabled: true },
   play: ListeningOpen.play,
 };
+
+// 発表ごとに投資する（ADR 0049）の途中。行には自分が入れた額だけが出る。
+export const InvestingOpen: Story = {
+  args: {
+    presentation: {
+      ...presentation,
+      currentIndex: 2,
+      results: ["done", "done"],
+      invest: { budget: 20, openIndex: 1, closed: false },
+    },
+    investment: {
+      mine: [{ turnIndex: 1, amount: 7 }],
+      totals: null,
+      onClose: fn(),
+    },
+  },
+  play: ListeningOpen.play,
+};
+
+// 全員が終えた。最後の案は「投資を締め切る」まで開いている。
+export const InvestFinishedOpen: Story = {
+  args: {
+    presentation: {
+      ...presentation,
+      status: "finished",
+      currentIndex: null,
+      results: ["done", "passed", "done", "done"],
+      invest: { budget: 20, openIndex: 3, closed: false },
+    },
+    investment: {
+      mine: [
+        { turnIndex: 2, amount: 5 },
+        { turnIndex: 3, amount: 10 },
+      ],
+      totals: null,
+      onClose: fn(),
+    },
+  },
+  play: ListeningOpen.play,
+};
+
+// 締め切った後。案ごとの合計を全員に出す（誰がいくら入れたかは出さない）。
+export const InvestClosedOpen: Story = {
+  args: {
+    presentation: {
+      ...presentation,
+      status: "finished",
+      currentIndex: null,
+      results: ["done", "passed", "done", "done"],
+      invest: { budget: 20, openIndex: null, closed: true },
+    },
+    investment: {
+      mine: [],
+      totals: [
+        {
+          turnIndex: 0,
+          presenterUserId: A,
+          name: NAMES[0],
+          amount: 18,
+          imageIds: [],
+        },
+        {
+          turnIndex: 2,
+          presenterUserId: C,
+          name: NAMES[2],
+          amount: 7,
+          imageIds: [],
+        },
+        {
+          turnIndex: 3,
+          presenterUserId: D,
+          name: NAMES[3],
+          amount: 25,
+          imageIds: [],
+        },
+      ],
+      onClose: fn(),
+    },
+  },
+  play: ListeningOpen.play,
+};

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FreePresentationInvestSchema } from "./free-investment";
 
 // フリーボードの発表（ADR 0048）。順番はくじで決め、まだ発表していない人だけ並べ替えられる。
 // 真実は RoomDO が持ち、全員へ同じ形で配る。投資（④）は id と順番・結果から、どの発表が終わったかを引く。
@@ -33,6 +34,8 @@ export const FreePresentationStateSchema = z.strictObject({
   results: z
     .array(FreePresentationResultSchema)
     .max(FREE_PRESENTATION_ORDER_MAX),
+  /** 発表ごとに投資する発表（ADR 0049）。投資なしの発表には無い。 */
+  invest: FreePresentationInvestSchema.optional(),
 });
 export type FreePresentationState = z.infer<typeof FreePresentationStateSchema>;
 

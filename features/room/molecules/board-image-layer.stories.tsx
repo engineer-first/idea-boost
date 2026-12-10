@@ -86,3 +86,13 @@ export const Disabled: Story = {
     selectedIds: new Set([SAMPLE_BOARD_IMAGES[0].id]),
   },
 };
+
+// 投資を締め切った後（ADR 0049）。発表した人が貼った画面に、その案の合計を出す。
+export const InvestmentTotals: Story = {
+  args: {
+    investmentTotals: {
+      [SAMPLE_BOARD_IMAGES[0].id]: 18,
+      ...(SAMPLE_BOARD_IMAGES[1] ? { [SAMPLE_BOARD_IMAGES[1].id]: 18 } : {}),
+    },
+  },
+};
