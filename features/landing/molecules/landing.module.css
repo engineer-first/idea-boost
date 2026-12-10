@@ -1534,10 +1534,10 @@
   top: 62%;
   animation-delay: 2.3s;
 }
+/* キャラの絵は LCP の要素になりうるので、透明から入る動きを付けず最初から出す */
 .heroCharacter {
   position: absolute;
   width: 32cqw;
-  animation: heroNoteArrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
 .heroCharacter img {
   display: block;
@@ -1571,7 +1571,6 @@
   right: 6%;
   top: 33%;
   transform: rotate(var(--tilt));
-  animation-delay: 0.9s;
 }
 .heroCursor {
   position: absolute;
@@ -1668,7 +1667,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .heroNote,
-  .heroCharacter,
   .heroCursor {
     animation: none;
   }

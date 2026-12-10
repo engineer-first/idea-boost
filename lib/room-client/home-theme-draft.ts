@@ -2,7 +2,8 @@
 // LP の 1 画面目の付箋に書いた困りごとも、ログインを挟んで同じタブのホームのテーマ欄へここから引き継ぐ。
 // テーマはルームの中身なので URL（履歴・アクセスログ）には載せない。使えないストレージでは引き継がない。
 const KEY = "idea-boost:home-theme-draft";
-// どこで書いたテーマか。LP から始めた人がルームを作ったかを数えるためだけに、作るときに 1 回読んで消す。
+// LP の付箋に書いたテーマの写し。LP から始めた人がそのテーマのままルームを作ったかを数えるためだけに、
+// 作るときに 1 回読んで消す。ホームで書き換えたテーマで作ったときは数えない。
 const ORIGIN_KEY = "idea-boost:home-theme-draft-origin";
 
 export type HomeThemeDraftOrigin = "landing";
@@ -17,7 +18,7 @@ export function saveHomeThemeDraft(
   try {
     if (name.trim()) sessionStorage.setItem(KEY, name);
     else sessionStorage.removeItem(KEY);
-    if (origin) sessionStorage.setItem(ORIGIN_KEY, origin);
+    if (origin) sessionStorage.setItem(ORIGIN_KEY, name.trim());
     else if (origin === null) sessionStorage.removeItem(ORIGIN_KEY);
   } catch {
     // 引き継げなくても、組み立ての画面で書き直せる。
@@ -32,12 +33,16 @@ export function readHomeThemeDraft(): string {
   }
 }
 
-/** 控えを書いた場所を読んで消す。ルームを作るときに 1 回だけ数えるため。 */
-export function takeHomeThemeDraftOrigin(): HomeThemeDraftOrigin | null {
+/**
+ * 作るテーマが LP の付箋に書いたテーマのままなら "landing" を返す。読んだら消し、ルームを作るときに 1 回だけ数える。
+ */
+export function takeHomeThemeDraftOrigin(
+  name: string,
+): HomeThemeDraftOrigin | null {
   try {
-    const origin = sessionStorage.getItem(ORIGIN_KEY);
+    const written = sessionStorage.getItem(ORIGIN_KEY);
     sessionStorage.removeItem(ORIGIN_KEY);
-    return origin === "landing" ? origin : null;
+    return written && written === name.trim() ? "landing" : null;
   } catch {
     return null;
   }

@@ -33,7 +33,7 @@ it("困りごとを書いて押すと、ホームのテーマ欄へ引き継ぎ�
   );
   expect(navigate).toHaveBeenCalledWith(entry.href);
   expect(readHomeThemeDraft()).toBe("朝、起きられない");
-  expect(takeHomeThemeDraftOrigin()).toBe("landing");
+  expect(takeHomeThemeDraftOrigin("朝、起きられない")).toBe("landing");
   expect(capture).toHaveBeenCalledWith("cta_clicked", {
     cta: "hero-issue",
     page: "top",
@@ -48,7 +48,7 @@ it("空のまま押すと、テーマを引き継がずに普通に始める", a
   );
   expect(navigate).toHaveBeenCalledWith(entry.href);
   expect(readHomeThemeDraft()).toBe("");
-  expect(takeHomeThemeDraftOrigin()).toBeNull();
+  expect(takeHomeThemeDraftOrigin("")).toBeNull();
   expect(capture).toHaveBeenCalledWith("cta_clicked", {
     cta: "hero",
     page: "top",

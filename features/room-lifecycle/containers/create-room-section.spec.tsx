@@ -222,7 +222,21 @@ describe("ホームからのルーム作成", () => {
       start: "thorough",
       from: "landing",
     });
-    expect(takeHomeThemeDraftOrigin()).toBeNull();
+    expect(takeHomeThemeDraftOrigin("朝、起きられない")).toBeNull();
+  });
+  it("LP の付箋から引き継いだテーマをホームで書き換えて作ると、LP から始めたとは数えない", async () => {
+    sessionStorage.clear();
+    saveHomeThemeDraft("朝、起きられない", "landing");
+    render(<CreateRoomSection currentUserId={USER} />);
+    const input = screen.getByRole("textbox");
+    await waitFor(() => expect(input).toHaveValue("朝、起きられない"));
+    await userEvent.clear(input);
+    await userEvent.type(input, "別の相談");
+    await click();
+    await waitFor(() => expect(m.create).toHaveBeenCalledOnce());
+    expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {
+      start: "thorough",
+    });
   });
   it("未送信の前回分を再送せず新しいIDと名前で作成する", async () => {
     const previous = { ...intent(), state: "prepared" as const };

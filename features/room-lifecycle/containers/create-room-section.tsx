@@ -30,9 +30,9 @@ export function CreateRoomSection({
 }: CreateRoomSectionProps) {
   const controls = useRoomCreation(currentUserId);
   // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
-  // LP の付箋に書いた困りごとを引き継いで作ったときは、そのことも数える（LP → ルーム作成の率を見る）。
+  // LP の付箋に書いた困りごとをそのまま使って作ったときは、そのことも数える（LP → ルーム作成の率を見る）。
   const submit = (name: string, start: PendingRoomStart = "thorough") => {
-    const from = takeHomeThemeDraftOrigin();
+    const from = takeHomeThemeDraftOrigin(name);
     void captureAnalyticsEvent("room_create_submitted", {
       start: typeof start === "string" ? start : "custom",
       ...(from ? { from } : {}),

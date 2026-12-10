@@ -35,6 +35,9 @@ export function LandingHeroBoard({ locale = "ja" }: { locale?: AppLocale }) {
               height={400}
               alt=""
               unoptimized
+              // 狭い画面と /en では見出しより大きく描かれ LCP の要素になるので、遅らせずに読む
+              loading="eager"
+              fetchPriority="high"
             />
             <span className={styles.heroCharacterText}>
               {character.text.map((line, index) => (
