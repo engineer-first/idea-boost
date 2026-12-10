@@ -122,9 +122,12 @@ function viewportSize(element: HTMLDivElement): {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+// 選んだ付箋の、打ち始めを待つ本文の欄（data-note-key-target）は文字の入力欄として扱わない。
+// その欄にいる間も、Space の一時パンなど盤面のキーを受ける。
 function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
+    target.dataset.noteKeyTarget === undefined &&
     (target.isContentEditable ||
       target.tagName === "INPUT" ||
       target.tagName === "TEXTAREA" ||
@@ -1181,9 +1184,16 @@ export function useCanvasCamera({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // 選んだ付箋の待っている欄では、日本語入力がオンでも Space は一時パンにする
+      // （変換の印 229 で届く。空白は付箋の側で欄に入れない）。
+      const imeSpaceOnNoteKeyTarget =
+        !event.isComposing &&
+        event.code === "Space" &&
+        event.target instanceof HTMLElement &&
+        event.target.dataset.noteKeyTarget !== undefined;
       if (
-        event.isComposing ||
-        event.keyCode === 229 ||
+        ((event.isComposing || event.keyCode === 229) &&
+          !imeSpaceOnNoteKeyTarget) ||
         isEditableTarget(event.target) ||
         gestureBlockedRef.current
       )
@@ -1195,7 +1205,8 @@ export function useCanvasCamera({
         viewport?.contains(target) &&
         (target === viewport ||
           target.dataset.canvasBackground === "true" ||
-          target.dataset.canvasNoteSurface === "true");
+          target.dataset.canvasNoteSurface === "true" ||
+          target.dataset.noteKeyTarget !== undefined);
       if (event.defaultPrevented && !(event.code === "Space" && isCanvasTarget))
         return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1212,7 +1223,8 @@ export function useCanvasCamera({
         (isHudTarget ||
           (isCanvasTarget &&
             target instanceof HTMLElement &&
-            target.dataset.canvasNoteSurface !== "true"));
+            target.dataset.canvasNoteSurface !== "true" &&
+            target.dataset.noteKeyTarget === undefined));
       if (isZoomTarget && !panRef.current) {
         const fit =
           event.shiftKey && (event.code === "Digit1" || event.key === "1");

@@ -200,20 +200,20 @@ describe("snapshot（接続・再接続の復帰パス）", () => {
     const { roomId, owner, member } = await setupStartedRoom();
     const noteId = await createNote({ owner, member });
 
-    // owner が切断している間に member が本文と位置を確定する。
-    // 共有付箋の共同編集・移動は Step 1-2（共有する）の仕様。
-    owner.close();
-    await arrangeStep(member, 2);
-    send(member, {
+    // member が切断している間に owner（書いた本人）が本文と位置を確定する。
+    // 共有付箋の書き換え・移動は Step 1-2（共有する）の仕様。
+    member.close();
+    await arrangeStep(owner, 2);
+    send(owner, {
       type: "note:update-content",
       noteId,
       content: "切断中の更新",
     });
-    await expectType(member, "note:updated");
-    send(member, { type: "note:move", noteId, x: 640, y: 480 });
-    await expectType(member, "note:updated");
+    await expectType(owner, "note:updated");
+    send(owner, { type: "note:move", noteId, x: 640, y: 480 });
+    await expectType(owner, "note:updated");
 
-    const reconnected = await connectRoomAs(OWNER, roomId);
+    const reconnected = await connectRoomAs(MEMBER, roomId);
     const snapshot = await expectType(reconnected, "snapshot");
     expect(snapshot.notes).toHaveLength(1);
     expect(snapshot.notes[0]).toMatchObject({
@@ -223,7 +223,7 @@ describe("snapshot（接続・再接続の復帰パス）", () => {
       y: 480,
       authorId: OWNER.sub,
     });
-    // members にも両方が居る（host 切断中も RoomDO の members は不変）
+    // members にも両方が居る（切断中も RoomDO の members は不変）
     expect(snapshot.members).toEqual([
       {
         userId: OWNER.sub,
@@ -242,7 +242,7 @@ describe("snapshot（接続・再接続の復帰パス）", () => {
     expect(snapshot.phase).toEqual(buildPhaseStep(2));
 
     reconnected.close();
-    member.close();
+    owner.close();
   });
 
   it("切断中に start_phase が進んだあと再接続すると snapshot.phase が Step 1-1 になる", async () => {
@@ -1443,11 +1443,11 @@ describe("private note の永続化", () => {
 });
 
 describe("note:update-content / note:move（pgTAP: メンバーの共同編集）", () => {
-  it("author でないメンバーも content を更新でき、authorId は変わらない", async () => {
+  it("本流の共有した付箋は author だけが content を更新でき、ほかのメンバーは直せない", async () => {
     const { owner, member } = await setupStartedRoom();
     const noteId = await createNote({ owner, member });
 
-    // 共有付箋の共同編集は Step 1-2（共有する）の仕様。個人執筆ステップでは
+    // 共有付箋の書き換えは Step 1-2（共有する）の仕様。個人執筆ステップでは
     // 共有付箋は凍結されるため、ここでは 1-2 で検証する。
     await arrangeStep(owner, 2);
 
@@ -1456,11 +1456,16 @@ describe("note:update-content / note:move（pgTAP: メンバーの共同編集�
       noteId,
       content: "member が編集",
     });
-    const toOwner = await expectType(owner, "note:updated");
+    expect((await expectType(member, "error")).code).toBe("forbidden");
 
-    expect(toOwner.note.content).toBe("member が編集");
-    // 旧・列レベル GRANT の仕様: 共同編集しても所有権は移らない
-    expect(toOwner.note.authorId).toBe(OWNER.sub);
+    send(owner, {
+      type: "note:update-content",
+      noteId,
+      content: "owner が編集",
+    });
+    const toMember = await expectType(member, "note:updated");
+    expect(toMember.note.content).toBe("owner が編集");
+    expect(toMember.note.authorId).toBe(OWNER.sub);
 
     owner.close();
     member.close();

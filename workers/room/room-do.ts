@@ -1441,6 +1441,7 @@ export class RoomDO extends DurableObject {
         "recipe_consultations",
         "board_strokes",
         "board_branches",
+        "note_content_history",
         "deleted_notes",
         // 成果から続けたルームの、引き継いだ決定の写しと入れる人（ADR 0044）。
         "room_continuation",

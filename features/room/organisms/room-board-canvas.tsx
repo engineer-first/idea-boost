@@ -67,6 +67,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
   type BoardPermissions,
   canDeleteBoardNote,
+  canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { findLatestStrokeBy } from "../logic/board-strokes";
@@ -1476,7 +1477,9 @@ export function RoomBoardCanvas({
       !(active instanceof HTMLElement) ||
       active === scroller ||
       !scroller.contains(active) ||
-      active.closest("input, textarea, [contenteditable='true']")
+      active.closest(
+        "input, textarea:not([data-note-key-target]), [contenteditable='true']",
+      )
     )
       return;
     scroller.focus({ preventScroll: true });
@@ -1539,13 +1542,16 @@ export function RoomBoardCanvas({
             ? handler("onDeleteSelection", deleteSelection)
             : undefined
         }
+        // 板の付箋は、その場（付箋の中）で直す。フリーボードは誰の付箋でも、本流は書いた本人だけ。
+        editsInPlace
         canEditNote={
           sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
           permissions.canEditNote &&
-          phase.kind === "step" &&
-          !isPersonalWritingStep(phase) &&
-          !note.excluded
+          canRewriteBoardNote(phase, note, currentUserId, {
+            voting: freeVoting,
+            decidedNoteId: decision?.noteId,
+          })
         }
         canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
         canExcludeNote={

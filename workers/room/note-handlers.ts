@@ -25,6 +25,7 @@ import {
   canPublishNoteInTurn,
   canReturnNoteToPrivateInTurn,
 } from "../../contracts/sharing";
+import { listAiSeatIds } from "./ai-seats";
 import { listBoardStrokeBounds } from "./board-strokes";
 import type { SocketAttachment } from "./broadcast";
 import { continuationFootprints } from "./canvas-continuation";
@@ -43,6 +44,7 @@ import {
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { getMemberColor } from "./members";
 import { hasMoveLock } from "./move-operations";
+import { isNoteContentLockedNow } from "./note-content-lock";
 import { saveDeletedNote } from "./note-undelete";
 import {
   bringNoteToFront,
@@ -430,15 +432,26 @@ export const noteHandlers: MessageHandlers<
       return;
     const row = requireNoteInCurrentPhase(ctx, message.noteId);
     if (!row) return;
+    const freeBoard = getPhase(ctx.sql).kind === "free";
     if (
       !canEdit(row, ctx.userId) ||
       row.excluded ||
       isFrozenSharedNoteAtPersonalStep(ctx, row) ||
-      isDecidedFreeBoardNote(ctx, row.id)
+      isDecidedFreeBoardNote(ctx, row.id) ||
+      // 本流の付箋は、共有した後も書いた本人だけが直す（フリーボードは板にいる人なら誰でも）。
+      // AI が書いた付箋は人が直せる（ADR 0055）。
+      (!freeBoard &&
+        row.author_id !== ctx.userId &&
+        !listAiSeatIds(ctx.sql).has(row.author_id)) ||
+      isNoteContentLockedNow(ctx.sql, row)
     ) {
       replyForbidden(ctx);
       return;
     }
+    // フリーボードは共同で編む板なので、後から確定したほうが勝つ。見ていた版が古くても、今の版の続きとして保存する。
+    const expectedContentRevision = freeBoard
+      ? (row.content_revision ?? 0)
+      : message.expectedContentRevision;
     const prior = ctx.sql
       .exec(
         "SELECT user_id, note_id, content_digest, expected_content_revision, expected_phase_revision, content_revision FROM note_content_receipts WHERE operation_id = ?1",
@@ -472,7 +485,8 @@ export const noteHandlers: MessageHandlers<
         prior.user_id === ctx.userId &&
         prior.note_id === message.noteId &&
         prior.content_digest === digest &&
-        prior.expected_content_revision === message.expectedContentRevision &&
+        (freeBoard ||
+          prior.expected_content_revision === expectedContentRevision) &&
         prior.expected_phase_revision === message.expectedPhaseRevision
       ) {
         ctx.reply({
@@ -492,7 +506,7 @@ export const noteHandlers: MessageHandlers<
     }
     if (
       getPhaseRevision(ctx.sql) !== message.expectedPhaseRevision ||
-      (row.content_revision ?? 0) !== message.expectedContentRevision
+      (row.content_revision ?? 0) !== expectedContentRevision
     ) {
       ctx.reply({
         type: "error",
@@ -519,8 +533,19 @@ export const noteHandlers: MessageHandlers<
       return;
     }
     const updatedAt = new Date().toISOString();
-    const contentRevision = message.expectedContentRevision + 1;
+    const contentRevision = expectedContentRevision + 1;
+    const keepsHistory =
+      row.content !== message.content &&
+      listAiSeatIds(ctx.sql).has(row.author_id);
     ctx.storage.transactionSync(() => {
+      // AI が書いた文を人が直すときは、直す前の本文を残す（AI の結果は消さない）。
+      if (keepsHistory)
+        ctx.sql.exec(
+          "INSERT INTO note_content_history (note_id, content, replaced_at) VALUES (?1, ?2, ?3)",
+          row.id,
+          row.content,
+          Date.now(),
+        );
       ctx.sql.exec(
         "UPDATE notes SET content = ?2, updated_at = ?3 WHERE id = ?1",
         message.noteId,
@@ -531,7 +556,7 @@ export const noteHandlers: MessageHandlers<
         "INSERT INTO note_content_versions (note_id, content_revision) VALUES (?1, ?2) ON CONFLICT(note_id) DO UPDATE SET content_revision = excluded.content_revision WHERE note_content_versions.content_revision = ?3",
         message.noteId,
         contentRevision,
-        message.expectedContentRevision,
+        expectedContentRevision,
       );
       if (Number(ctx.sql.exec("SELECT changes() AS count").one().count) !== 1)
         throw new Error("本文のrevisionが競合しました。");
@@ -541,7 +566,7 @@ export const noteHandlers: MessageHandlers<
         ctx.userId,
         message.noteId,
         digest,
-        message.expectedContentRevision,
+        expectedContentRevision,
         message.expectedPhaseRevision,
         contentRevision,
         updatedAt,
