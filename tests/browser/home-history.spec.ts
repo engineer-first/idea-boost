@@ -151,22 +151,29 @@ function expectEntryLayout(
     .soft(join.card.y, `${context}: 参加は作成の下段`)
     .toBeGreaterThanOrEqual(create.card.y + create.card.height);
   if (width >= 1024) {
-    // 作成は左の列に入力・主ボタンを縦に積み、右の列に付箋の絵を置く。
-    // 参加は左に見出し、右に入力を置き、付箋の絵の左端と入力の左端を揃える。
+    // 作成は真ん中の 1 本道。テーマの入力と主ボタンを 1 行に並べ、付箋の絵はその下に置く。
+    // 参加は作成の列の真ん中に、左に見出し、右に入力を置く。
     expectClose(
-      create.card.width,
-      join.card.width,
-      `${context}: 作成と参加の幅`,
+      create.card.x + create.card.width / 2,
+      join.card.x + join.card.width / 2,
+      `${context}: 作成と参加の中心`,
     );
     expect
-      .soft(layout.sample.x, `${context}: 付箋の絵は作成の入力の右`)
-      .toBeGreaterThanOrEqual(create.form.x + create.form.width);
+      .soft(create.button.x, `${context}: 作成の主ボタンはテーマの入力の右`)
+      .toBeGreaterThanOrEqual(create.input.x + create.input.width);
+    expectClose(
+      create.input.y,
+      create.button.y,
+      `${context}: テーマの入力と作成の上端`,
+    );
     expect
-      .soft(
-        layout.sample.x + layout.sample.width,
-        `${context}: 付箋の絵は作成の欄の中`,
-      )
-      .toBeLessThanOrEqual(create.card.x + create.card.width + 1);
+      .soft(layout.sample.y, `${context}: 付箋の絵は作成の欄の下`)
+      .toBeGreaterThanOrEqual(create.form.y + create.form.height);
+    expectClose(
+      layout.sample.x + layout.sample.width / 2,
+      create.card.x + create.card.width / 2,
+      `${context}: 付箋の絵は真ん中`,
+    );
     expect
       .soft(join.button.x, `${context}: 参加操作はコードの右`)
       .toBeGreaterThanOrEqual(join.input.x + join.input.width);
