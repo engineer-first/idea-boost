@@ -8,6 +8,7 @@ import {
   peekPendingMindMapCenter,
   savePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
+import { roomSetupOf } from "./room-setup";
 import { getPlannedStepMinutes } from "./step-minutes";
 import { useRoomRecipe } from "./use-room-recipe";
 
@@ -102,9 +103,22 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
 
   it("作るときにマインドマップを選んだ部屋は、開始待ちでフリーボードにし、始まったらテーマを真ん中に置く控えを残す", () => {
     savePendingRoomRecipe(roomId, "mind-map");
-    const { chooseFreeBoard, replaceSkippedSteps } = setup(true);
-    expect(chooseFreeBoard).toHaveBeenCalledOnce();
+    const { applyCustomSetup, replaceSkippedSteps } = setup(true);
+    // フリーボードで、吹き出しで書き、枝の形で自動に並べる。
+    expect(applyCustomSetup).toHaveBeenCalledExactlyOnceWith(
+      roomSetupOf("mind-map"),
+    );
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
+    expect(peekPendingMindMapCenter(roomId)).toBe(true);
+  });
+
+  it("マインドマップは、付箋の形と機能を変えられるようになるまで待って当てる", () => {
+    savePendingRoomRecipe(roomId, "mind-map");
+    const { applyCustomSetup, rerender } = setup(true, true, false);
+    expect(applyCustomSetup).not.toHaveBeenCalled();
+    expect(peekPendingMindMapCenter(roomId)).toBe(false);
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
+    expect(applyCustomSetup).toHaveBeenCalledOnce();
     expect(peekPendingMindMapCenter(roomId)).toBe(true);
   });
 

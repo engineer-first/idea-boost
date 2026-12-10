@@ -136,6 +136,35 @@ describe("フリーボードの機能のオン・オフ", () => {
     });
   });
 
+  it("枝の形で自動に並べるのは既定で使わず、入れると入り直しても残る。知らない古い画面が変えても残る", async () => {
+    const { roomId, owner, a, b, snapshot } = await setup();
+    expect(
+      (snapshot as { boardFeatures: Record<string, boolean> }).boardFeatures,
+    ).not.toHaveProperty("autoLayout");
+    setFeatures(b, { pen: true, autoLayout: true });
+    for (const socket of [a, b])
+      expect(
+        await replyOf(socket, "room:board-features-changed"),
+      ).toMatchObject({ features: { pen: true, autoLayout: true } });
+    setFeatures(a, { pen: false });
+    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
+      features: { pen: false, autoLayout: true },
+    });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      boardFeatures: { pen: false, autoLayout: true },
+    });
+    setFeatures(a, { pen: false, autoLayout: false });
+    expect(
+      (
+        (await replyOf(b, "room:board-features-changed")) as {
+          features: Record<string, boolean>;
+        }
+      ).features,
+    ).not.toHaveProperty("autoLayout");
+  });
+
   it("始まった後のフリーボードでもその場で切り替えられ、切ったペンでは描けない", async () => {
     const { a, b } = await setup();
     await startFree(a, b);

@@ -12,7 +12,10 @@ export function getBoardFeatures(sql: SqlStorage): BoardFeatures {
       hold: number;
       branch: number;
       grouping: number;
-    }>("SELECT pen, hold, branch, grouping FROM board_features WHERE id = 1")
+      auto_layout: number;
+    }>(
+      "SELECT pen, hold, branch, grouping, auto_layout FROM board_features WHERE id = 1",
+    )
     .toArray()[0];
   if (!row) return DEFAULT_BOARD_FEATURES;
   // 既定で使う機能（hold・branch）は、切ったときだけ false を入れる。
@@ -21,5 +24,7 @@ export function getBoardFeatures(sql: SqlStorage): BoardFeatures {
     ...(row.hold === 1 ? {} : { hold: false }),
     ...(row.branch === 1 ? {} : { branch: false }),
     ...(row.grouping === 1 ? {} : { grouping: false }),
+    // 自動で並べるのは逆に、入れたときだけ true を入れる（前からあるルームの行は 0 のまま）。
+    ...(row.auto_layout === 1 ? { autoLayout: true } : {}),
   };
 }

@@ -15,6 +15,10 @@ export const BoardFeaturesSchema = z.strictObject({
   // 切ってもグループは消さず、入れ直すと同じ形で出す。hold と同じく、切ったときだけ false を送る。
   // 道具の「…」ではなく、右上の「タイマー・投票・決定」の欄で切り替える。
   grouping: z.boolean().optional(),
+  // 付箋を枝の形で自動に並べる（親は子の並びの真ん中、子は親の右）。マインドマップで作ったルームだけが使い、
+  // 前からあるルームは自由に置くまま。ほかと逆に既定で使わないので、サーバーは入れたときだけ true を送る
+  // （無い＝使わない）。画面から送らないときは、今の設定を変えない。
+  autoLayout: z.boolean().optional(),
 });
 export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 export type BoardFeature = keyof BoardFeatures;
@@ -30,7 +34,12 @@ export const DEFAULT_BOARD_FEATURES: BoardFeatures = { pen: true };
 // 欠落（旧サーバー・送らない既定の機能）は既定のとおりに使える。
 export function isBoardFeatureOn(
   features: BoardFeatures | undefined,
-  feature: BoardFeature,
+  feature: Exclude<BoardFeature, "autoLayout">,
 ): boolean {
   return (features ?? DEFAULT_BOARD_FEATURES)[feature] ?? true;
+}
+
+// 枝の形で自動に並べるのは、入れたときだけ（欠落は使わない）。
+export function isAutoLayoutOn(features: BoardFeatures | undefined): boolean {
+  return features?.autoLayout === true;
 }

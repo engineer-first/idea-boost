@@ -107,3 +107,26 @@
     transition: none;
   }
 }
+/* マインドマップで新しく出た付箋への線は、付箋と一緒にふわっと出す。 */
+.line[data-entering] {
+  animation: branch-enter 400ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes branch-enter {
+  from {
+    opacity: 0;
+  }
+}
+/* 並びが変わったら、たたむボタンも付箋と同じ時間をかけて移る。 */
+.toggle[data-animate="true"] {
+  transition:
+    left 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    top 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .line[data-entering] {
+    animation: none;
+  }
+  .toggle[data-animate="true"] {
+    transition: none;
+  }
+}

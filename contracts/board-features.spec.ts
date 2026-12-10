@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BoardFeaturesSchema,
   DEFAULT_BOARD_FEATURES,
+  isAutoLayoutOn,
   isBoardFeatureOn,
 } from "./board-features";
 
@@ -33,5 +34,15 @@ describe("フリーボードで使う機能", () => {
     expect(isBoardFeatureOn({ pen: true, branch: false }, "branch")).toBe(
       false,
     );
+  });
+
+  // マインドマップで作ったルームだけ、付箋を枝の形で自動に並べる。前からあるルームは自由に置くまま。
+  it("枝の形で自動に並べるのは、入れたときだけ使う", () => {
+    expect(isAutoLayoutOn(undefined)).toBe(false);
+    expect(isAutoLayoutOn({ pen: true })).toBe(false);
+    expect(isAutoLayoutOn({ pen: true, autoLayout: true })).toBe(true);
+    expect(
+      BoardFeaturesSchema.safeParse({ pen: true, autoLayout: true }).success,
+    ).toBe(true);
   });
 });

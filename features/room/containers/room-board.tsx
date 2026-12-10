@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
   type ContinuationCard,
@@ -64,6 +65,7 @@ import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import { useMindMapNotes } from "../logic/mind-map-layout";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
@@ -1055,8 +1057,59 @@ export function RoomBoard({
           ?.content ?? null)
       : null;
 
-  const boardNotes = candidates.notes.filter(
-    (note) => note.visibility === "shared",
+  const sharedBoardNotes = useMemo(
+    () => candidates.notes.filter((note) => note.visibility === "shared"),
+    [candidates.notes],
+  );
+  // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
+  const boardNotes = useMindMapNotes(sharedBoardNotes, roomState.branches, {
+    on:
+      roomState.boardMode === "free" && isAutoLayoutOn(roomState.boardFeatures),
+    noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
+  });
+  // 並べる部屋で枝が外れて根になる付箋は、今見えている所に置いてから外す・消す
+  // （根は保存した位置に描くので、置かずに外すと前に置かれた所へ飛ぶ）。
+  const mapLayoutRef = useRef({
+    shown: boardNotes,
+    stored: sharedBoardNotes,
+    branches: roomState.branches,
+  });
+  mapLayoutRef.current = {
+    shown: boardNotes,
+    stored: sharedBoardNotes,
+    branches: roomState.branches,
+  };
+  const pinAsRoots = useCallback(
+    (ids: readonly string[]) => {
+      const { shown, stored } = mapLayoutRef.current;
+      if (shown === stored) return;
+      for (const id of ids) {
+        const at = shown.find((note) => note.id === id);
+        const was = stored.find((note) => note.id === id);
+        if (at && was && (at.x !== was.x || at.y !== was.y))
+          send({ type: "note:move", noteId: id, x: at.x, y: at.y });
+      }
+    },
+    [send],
+  );
+  const handleMapDisconnectBranch = useCallback(
+    (childId: string) => {
+      pinAsRoots([childId]);
+      handleDisconnectBranch(childId);
+    },
+    [pinAsRoots, handleDisconnectBranch],
+  );
+  const deleteNote = notes.deleteNote;
+  const handleMapNoteDelete = useCallback(
+    (noteId: string) => {
+      pinAsRoots(
+        mapLayoutRef.current.branches
+          .filter((branch) => branch.parentId === noteId)
+          .map((branch) => branch.childId),
+      );
+      deleteNote(noteId);
+    },
+    [pinAsRoots, deleteNote],
   );
   const boardPrivateNotes = notes.notes.filter(
     (note) => note.visibility === "private",
@@ -2028,7 +2081,7 @@ export function RoomBoard({
         branchStartNoteId={mindMapCenterId}
         onBranchStartHandled={handleBranchStartHandled}
         onConnectBranch={handleConnectBranch}
-        onDisconnectBranch={handleDisconnectBranch}
+        onDisconnectBranch={handleMapDisconnectBranch}
         onBranchToolUsed={handleBranchToolUsed}
         onDuplicateNotes={handleDuplicateNotes}
         onPlaceNotes={handlePlaceNotes}
@@ -2061,7 +2114,7 @@ export function RoomBoard({
         onDraftCompositionEnd={
           freeBoardEditing ? undefined : drafts.compositionEnd
         }
-        onNoteDelete={notes.deleteNote}
+        onNoteDelete={handleMapNoteDelete}
         onNoteBringToFront={notes.bringNoteToFront}
         onNoteExclude={candidates.exclude}
         onNoteRestore={candidates.restore}

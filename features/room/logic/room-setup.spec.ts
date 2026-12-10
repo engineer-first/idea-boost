@@ -31,6 +31,16 @@ describe("プリセットをもとにした設定一式", () => {
       boardFeatures: { branch: true },
     });
   });
+
+  it("マインドマップは、吹き出しで書き、枝の形で自動に並べる", () => {
+    expect(roomSetupOf("mind-map")).toMatchObject({
+      noteStyle: "bubble",
+      boardFeatures: { autoLayout: true },
+    });
+    expect(roomSetupOf("free-board").boardFeatures).not.toHaveProperty(
+      "autoLayout",
+    );
+  });
 });
 
 // 組み立てた並び（ADR 0045）は、外したステップを送った後に、ルームの並びとして送る。

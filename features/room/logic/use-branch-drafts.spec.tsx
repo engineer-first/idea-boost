@@ -259,4 +259,29 @@ describe("useBranchDrafts", () => {
     expect(hook.result.current.draft).not.toBeNull();
     expect(reveal).not.toHaveBeenCalled();
   });
+
+  it("送ってまだ板に届いていない付箋を、文と親つきで返す。届いて描かれたら返さず、後で消えても戻さない", () => {
+    const { hook, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "sibling"));
+    expect(hook.result.current.pending()).toEqual([
+      expect.objectContaining({ content: "屋台", parentRef: "root" }),
+    ]);
+    act(() => settles[0]?.("yatai"));
+    expect(hook.result.current.pending()).toEqual([
+      expect.objectContaining({ id: "yatai", parentRef: "root" }),
+    ]);
+    hook.rerender({ notes: [root, yatai] });
+    expect(hook.result.current.pending()).toEqual([]);
+    hook.rerender({ notes: [root] });
+    expect(hook.result.current.pending()).toEqual([]);
+  });
+
+  it("断られた付箋は返さない", () => {
+    const { hook, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "sibling"));
+    act(() => settles[0]?.(null));
+    expect(hook.result.current.pending()).toEqual([]);
+  });
 });
