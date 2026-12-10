@@ -6641,7 +6641,9 @@ describe("フリーボード", () => {
           x: grandchild.x + 10,
           y: grandchild.y + dy,
         });
+        expect(screen.getByTestId("mind-map-insert-line")).toBeInTheDocument();
         hand.drop(10, dy);
+        expect(screen.queryByTestId("mind-map-insert-line")).toBeNull();
         expect(connects(socket)).toEqual([
           {
             type: "branch:connect",
@@ -6682,6 +6684,9 @@ describe("フリーボード", () => {
         const dx = grandchild.x - second.x;
         const dy = grandchild.y - second.y;
         await hand.move(dx, dy);
+        expect(screen.getByTestId("mind-map-drop-target")).toHaveStyle({
+          left: `${grandchild.x}px`,
+        });
         hand.drop(dx, dy);
         expect(connects(socket)).toEqual([
           {

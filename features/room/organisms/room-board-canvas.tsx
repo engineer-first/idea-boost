@@ -159,6 +159,7 @@ import {
   BoardBranchLines,
   BoardBranchToggles,
   BranchGrowHandle,
+  MindMapDropPreview,
 } from "../molecules/board-branches";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
@@ -2731,6 +2732,23 @@ export function RoomBoardCanvas({
                   colorful={autoLayout}
                   animate={mapMoving}
                   entering={enteringNoteIds}
+                  dimmed={
+                    dropIntent?.kind === "connect"
+                      ? dropIntent.childId
+                      : undefined
+                  }
+                />
+              ) : null}
+              {autoLayout && !isIdeaValueFeasibilityMapVisible ? (
+                <MindMapDropPreview
+                  intent={dropIntent}
+                  target={
+                    dropIntent?.kind === "connect"
+                      ? (branchNotes.find(
+                          (note) => note.id === dropIntent.parentId,
+                        ) ?? null)
+                      : null
+                  }
                 />
               ) : null}
               {!isIdeaValueFeasibilityMapVisible

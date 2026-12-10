@@ -130,3 +130,33 @@
     transition: none;
   }
 }
+/* マインドマップで掴んだ付箋を別の付箋へつなぎ直そうとしている間、今の親からの線を薄くする。 */
+.line[data-dimmed] {
+  opacity: 0.3;
+}
+/* 掴んだ付箋が兄弟のあいだに入る所。選択（操作）の色の太い線。 */
+.insertLine {
+  position: absolute;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-state-select);
+  pointer-events: none;
+}
+/* つなぎ直す先の付箋の輪。選択の枠と同じく、付箋との間に白い 1px の隙間を挟む。 */
+.dropTarget {
+  position: absolute;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--ib-color-surface),
+    0 0 0 4px var(--ib-color-state-select);
+  pointer-events: none;
+}
+/* つなぎ直す先から掴んだ付箋への下書きの線。破線にして、色だけに頼らない。 */
+.dropLine {
+  fill: none;
+  stroke: var(--ib-color-state-select);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+}

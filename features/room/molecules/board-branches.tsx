@@ -3,6 +3,7 @@
 import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
   MIND_MAP_MOTION_STYLE,
   useTweenedBoxes,
@@ -48,9 +49,12 @@ export function BoardBranchLines({
   colorful = false,
   animate = false,
   entering,
+  dimmed,
 }: {
   notes: readonly BranchNote[];
   branches: readonly BoardBranch[];
+  /** この子への線を薄くする（掴んだ付箋を別の付箋へつなぎ直そうとしている間）。 */
+  dimmed?: string;
   /** 根から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ（マインドマップ）。 */
   colorful?: boolean;
   /** 付箋が並び直したら、線も同じ時間をかけて移る（マインドマップ）。 */
@@ -97,6 +101,7 @@ export function BoardBranchLines({
           data-branch-child={line.id}
           data-branch-color={line.color}
           data-entering={entering?.has(line.id) || undefined}
+          data-dimmed={dimmed === line.id || undefined}
           d={line.d}
           className={styles.line}
           style={{
@@ -108,6 +113,73 @@ export function BoardBranchLines({
         />
       ))}
     </svg>
+  );
+}
+
+/**
+ * マインドマップで掴んだ付箋を今離したら何をするかを、盤面に先に見せる。
+ * 並べ替えは入る所に線を、つなぎ直しはつなぐ先の輪と、つなぐ先から掴んだ付箋への下書きの線を出す。
+ * 色は選択（操作）の色。下書きの線は破線にして、色だけに頼らない。
+ */
+export function MindMapDropPreview({
+  intent,
+  target,
+}: {
+  intent: MindMapDropIntent | null;
+  /** つなぎ直す先の付箋（盤面に描いている位置と大きさ）。 */
+  target: BranchNote | null;
+}) {
+  if (!intent) return null;
+  if (intent.kind === "reorder")
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="mind-map-insert-line"
+        className={styles.insertLine}
+        style={{
+          left: intent.line.x,
+          top: intent.line.y,
+          width: intent.line.width,
+          zIndex: BRANCH_TOGGLE_Z_INDEX,
+        }}
+      />
+    );
+  return (
+    <>
+      {target ? (
+        <div
+          aria-hidden="true"
+          data-testid="mind-map-drop-target"
+          className={styles.dropTarget}
+          style={{
+            left: target.x,
+            top: target.y,
+            width: target.width,
+            height: target.height,
+            zIndex: BRANCH_TOGGLE_Z_INDEX,
+          }}
+        />
+      ) : null}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        width={1}
+        height={1}
+        style={{ zIndex: BRANCH_TOGGLE_Z_INDEX }}
+      >
+        <path
+          data-testid="mind-map-drop-line"
+          className={styles.dropLine}
+          d={branchPath(
+            {
+              x: intent.from.x + TOGGLE_OFFSET + TOGGLE_SIZE,
+              y: intent.from.y,
+            },
+            intent.to,
+          )}
+        />
+      </svg>
+    </>
   );
 }
 
