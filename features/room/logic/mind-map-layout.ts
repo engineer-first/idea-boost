@@ -4,7 +4,11 @@ import {
   getNoteHeight,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { BOARD_BRANCH_GAP_X, type BoardBranch } from "@/contracts/board-branch";
+import {
+  BOARD_BRANCH_GAP_X,
+  type BoardBranch,
+  descendantsOf,
+} from "@/contracts/board-branch";
 import type { NoteStyle } from "@/contracts/note-style";
 import { bubbleNoteSize } from "@/features/notes";
 
@@ -26,7 +30,7 @@ const clamp = (value: number) =>
 
 /**
  * マインドマップの付箋の位置を、枝の形から決める。根（親のない付箋）は動かさず、子は親の右に
- * 上から元の順（上にあった順）で積み、親がちょうど子の並びの真ん中に来るように置く。
+ * 上から枝の並びの順で積み、親がちょうど子の並びの真ん中に来るように置く。
  * 置き場所は保存しない（板の上の位置は誰が見ても枝の形から同じに決まる）。返すのは動かす付箋だけ。
  * `last` の付箋（書きかけ）は、元の位置にかかわらず兄弟の最後に並べる。
  */
@@ -44,14 +48,9 @@ export function layoutMindMap(
     hasParent.add(childId);
     childrenOf.set(parentId, [...(childrenOf.get(parentId) ?? []), child]);
   }
+  // 兄弟の順は枝の並びの順（RoomDO が決めて全員に同じ順で配る）。書きかけだけは最後に置く。
   for (const children of childrenOf.values())
-    children.sort(
-      (a, b) =>
-        Number(a.id === last) - Number(b.id === last) ||
-        a.y - b.y ||
-        a.x - b.x ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    );
+    children.sort((a, b) => Number(a.id === last) - Number(b.id === last));
 
   // 枝全体が使う高さ。輪になった枝は一度しか数えない。
   const spans = new Map<string, number>();
@@ -105,6 +104,35 @@ export function layoutMindMap(
     if (!hasParent.has(box.id) && childrenOf.has(box.id))
       placeChildren(box, box.x, box.y + box.height / 2);
   return positions;
+}
+
+/**
+ * 掴んでいる付箋を掴んだ位置に置き、その子孫も同じだけずらす（枝ごと持ち運ぶ）。
+ * `positions` は掴む前の場所。そこに無い付箋は動かさない。ほかの付箋は並びのまま。
+ */
+export function followMovingNotes(
+  positions: ReadonlyMap<string, { x: number; y: number }>,
+  held: ReadonlyMap<string, { x: number; y: number }>,
+  branches: readonly BoardBranch[],
+): ReadonlyMap<string, { x: number; y: number }> {
+  let next: Map<string, { x: number; y: number }> | null = null;
+  for (const [id, at] of held) {
+    const slot = positions.get(id);
+    if (!slot) continue;
+    next ??= new Map(positions);
+    const dx = at.x - slot.x;
+    const dy = at.y - slot.y;
+    next.set(id, at);
+    for (const descendant of descendantsOf(branches, id)) {
+      const position = positions.get(descendant);
+      if (position)
+        next.set(descendant, {
+          x: clamp(position.x + dx),
+          y: clamp(position.y + dy),
+        });
+    }
+  }
+  return next ?? positions;
 }
 
 /** 並べた位置を付箋に当てる。動かない付箋（と、何も動かないときの配列）はそのまま返す。 */

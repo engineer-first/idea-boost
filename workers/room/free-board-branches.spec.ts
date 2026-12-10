@@ -163,6 +163,120 @@ describe("フリーボードの枝", () => {
     });
   });
 
+  it("兄弟の順を並べ替えると全員に届き、入り直しても同じ順で渡す", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const root = await writeNote(a, [b], "文化祭");
+    const children = [];
+    for (const content of ["食べ物", "展示", "ステージ"]) {
+      const child = await writeNote(a, [b], content);
+      send(a, { type: "branch:connect", parentId: root.id, childId: child.id });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      children.push(child.id);
+    }
+    const [food, exhibit, stage] = children;
+    const order = async () => {
+      const socket = await connectRoomAs(owner, roomId);
+      sockets.push(socket);
+      const snapshot = (await socket.next()) as {
+        branches?: { childId: string }[];
+      };
+      return snapshot.branches?.map((branch) => branch.childId);
+    };
+    expect(await order()).toEqual([food, exhibit, stage]);
+    // 同じ親のまま、指した兄弟の前へ動かす。
+    send(a, {
+      type: "branch:connect",
+      parentId: root.id,
+      childId: stage,
+      beforeChildId: food,
+    });
+    // 同じ親のままなので枝は足さず、順だけを届ける。
+    expect(await replyOf(b, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: stage,
+      beforeChildId: food,
+    });
+    expect(await order()).toEqual([stage, food, exhibit]);
+    // 兄弟のあいだへ。
+    send(a, {
+      type: "branch:connect",
+      parentId: root.id,
+      childId: exhibit,
+      beforeChildId: food,
+    });
+    await replyOf(b, "branch:reordered");
+    expect(await order()).toEqual([stage, exhibit, food]);
+    // null は最後へ。兄弟でない付箋を指したときも最後へ置く。
+    send(a, {
+      type: "branch:connect",
+      parentId: root.id,
+      childId: stage,
+      beforeChildId: null,
+    });
+    expect(await replyOf(b, "branch:reordered")).toMatchObject({
+      beforeChildId: null,
+    });
+    expect(await order()).toEqual([exhibit, food, stage]);
+    send(a, {
+      type: "branch:connect",
+      parentId: root.id,
+      childId: exhibit,
+      beforeChildId: root.id,
+    });
+    await replyOf(b, "branch:reordered");
+    expect(await order()).toEqual([food, stage, exhibit]);
+  });
+
+  it("ほかの親へつなぎ直すとき、指した兄弟の前に入れる", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const left = await writeNote(a, [b], "食べ物");
+    const right = await writeNote(a, [b], "展示");
+    const ids: string[] = [];
+    for (const [parent, content] of [
+      [left, "焼きそば"],
+      [right, "写真"],
+      [right, "絵"],
+    ] as const) {
+      const child = await writeNote(a, [b], content);
+      send(a, {
+        type: "branch:connect",
+        parentId: parent.id,
+        childId: child.id,
+      });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      ids.push(child.id);
+    }
+    const [yakisoba, photo, painting] = ids;
+    send(a, {
+      type: "branch:connect",
+      parentId: right.id,
+      childId: yakisoba,
+      beforeChildId: painting,
+    });
+    // 枝は前からの形で足し（古いタブも読める）、続けて順を届ける。
+    expect(await replyOf(b, "branch:added")).toEqual({
+      type: "branch:added",
+      branch: { parentId: right.id, childId: yakisoba },
+    });
+    expect(await replyOf(b, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: yakisoba,
+      beforeChildId: painting,
+    });
+    const socket = await connectRoomAs(owner, roomId);
+    sockets.push(socket);
+    const snapshot = (await socket.next()) as {
+      branches?: { parentId: string; childId: string }[];
+    };
+    expect(
+      snapshot.branches
+        ?.filter((branch) => branch.parentId === right.id)
+        .map((branch) => branch.childId),
+    ).toEqual([photo, yakisoba, painting]);
+  });
+
   it("輪になるつなぎ方と、自分自身へのつなぎ方は受けない", async () => {
     const { a, b } = await setup("free");
     const root = await writeNote(a, [b], "親");
@@ -277,6 +391,75 @@ describe("フリーボードの枝", () => {
     send(a, { type: "branch:disconnect", childId: child.id });
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
     await expect(replyOf(b, "branch:deleted")).rejects.toThrow();
+  });
+
+  it("前に入れる兄弟に見えない付箋を指しても、その id は配らず最後へ置く", async () => {
+    const { roomId, peer, a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const ids: string[] = [];
+    for (const content of ["動かす", "見える", "隠れる"]) {
+      const child = await writeNote(a, [b], content);
+      send(a, {
+        type: "branch:connect",
+        parentId: parent.id,
+        childId: child.id,
+      });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      ids.push(child.id);
+    }
+    const [moving, shown, hidden] = ids;
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "UPDATE notes SET visibility='private' WHERE id=?",
+        hidden,
+      ),
+    );
+    send(b, {
+      type: "branch:connect",
+      parentId: parent.id,
+      childId: moving,
+      beforeChildId: hidden,
+    });
+    expect(await replyOf(a, "branch:reordered")).toEqual({
+      type: "branch:reordered",
+      childId: moving,
+      beforeChildId: null,
+    });
+    // 隠れた付箋を書いた本人ではない人の入室。
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    const snapshot = (await again.next()) as {
+      branches?: { childId: string }[];
+    };
+    expect(snapshot.branches?.map((branch) => branch.childId)).toEqual([
+      shown,
+      moving,
+    ]);
+  });
+
+  it("並びが変わらない並べ替えは、何も届けない", async () => {
+    const { a, b } = await setup("free");
+    const parent = await writeNote(a, [b], "親");
+    const ids: string[] = [];
+    for (const content of ["上", "下"]) {
+      const child = await writeNote(a, [b], content);
+      send(a, {
+        type: "branch:connect",
+        parentId: parent.id,
+        childId: child.id,
+      });
+      await replyOf(a, "branch:added");
+      await replyOf(b, "branch:added");
+      ids.push(child.id);
+    }
+    send(a, {
+      type: "branch:connect",
+      parentId: parent.id,
+      childId: ids[0],
+      beforeChildId: ids[1],
+    });
+    await expect(replyOf(b, "branch:reordered")).rejects.toThrow();
   });
 
   it("枝を切ったフリーボードでは外すこともできない", async () => {

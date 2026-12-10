@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMindMapLayout,
+  followMovingNotes,
   layoutMindMap,
   MIND_MAP_GAP_X,
   MIND_MAP_GAP_Y,
@@ -18,13 +19,13 @@ const center = (position: { y: number }, height = 100) =>
   position.y + height / 2;
 
 describe("マインドマップの並べ方", () => {
-  it("子は親の右に、上から元の順に並び、親は子の真ん中に来る", () => {
+  it("子は親の右に、枝の並びの順で上から並び（保存した位置によらない）、親は子の真ん中に来る", () => {
     const positions = layoutMindMap(
       [
         box("root", 0, 0),
         box("b", 900, 500),
-        box("a", 400, -300),
-        box("c", -200, 900),
+        box("a", 400, 900),
+        box("c", -200, -300),
       ],
       [branch("root", "a"), branch("root", "b"), branch("root", "c")],
     );
@@ -130,5 +131,36 @@ describe("マインドマップの並べ方", () => {
     expect(next[0]).toBe(notes[0]);
     expect(next[1]).toEqual({ id: "a", x: 5, y: 6, content: "" });
     expect(applyMindMapLayout(notes, new Map())).toBe(notes);
+  });
+
+  it("掴んでいる子は掴んだ位置に置き、その子孫も同じだけずらす（ほかの枝は並びのまま）", () => {
+    const boxes = [
+      box("root", 0, 0),
+      box("a", 0, 0),
+      box("a1", 0, 0),
+      box("b", 0, 0),
+    ];
+    const branches = [
+      branch("root", "a"),
+      branch("a", "a1"),
+      branch("root", "b"),
+    ];
+    const laid = layoutMindMap(boxes, branches);
+    const get = (
+      map: ReadonlyMap<string, { x: number; y: number }>,
+      id: string,
+    ) => map.get(id) as { x: number; y: number };
+    const held = { x: get(laid, "a").x + 40, y: get(laid, "a").y + 300 };
+    const followed = followMovingNotes(laid, new Map([["a", held]]), branches);
+    expect(get(followed, "a")).toEqual(held);
+    expect(get(followed, "a1")).toEqual({
+      x: get(laid, "a1").x + 40,
+      y: get(laid, "a1").y + 300,
+    });
+    expect(get(followed, "b")).toEqual(get(laid, "b"));
+    // 掴む前の場所が分からない付箋は動かさない。
+    expect(
+      followMovingNotes(laid, new Map([["root", { x: 9, y: 9 }]]), branches),
+    ).toBe(laid);
   });
 });

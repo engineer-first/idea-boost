@@ -286,11 +286,24 @@ export function applyBoardBranchServerMessage(
   message: ServerMessage,
 ): BoardBranch[] {
   if (message.type === "snapshot") return message.branches ?? [];
+  // 枝の並びがそのまま兄弟の順（上から）。足した枝は最後に足す。
   if (message.type === "branch:added")
     return [
       ...state.filter((branch) => branch.childId !== message.branch.childId),
       message.branch,
     ];
+  if (message.type === "branch:reordered") {
+    const moving = state.find((branch) => branch.childId === message.childId);
+    if (!moving) return state;
+    const rest = state.filter((branch) => branch !== moving);
+    const index =
+      message.beforeChildId === null
+        ? -1
+        : rest.findIndex((branch) => branch.childId === message.beforeChildId);
+    return index < 0
+      ? [...rest, moving]
+      : [...rest.slice(0, index), moving, ...rest.slice(index)];
+  }
   if (message.type === "branch:deleted")
     return state.filter((branch) => branch.childId !== message.childId);
   // 付箋が消えたら、その付箋につながる枝も描かない（RoomDO も同時に消す）。
@@ -419,6 +432,7 @@ export function applyMemberServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -528,6 +542,7 @@ export function applyVotingCompletionServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -641,6 +656,7 @@ export function applyDecisionServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -768,6 +784,7 @@ export function applyPhaseServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":

@@ -2,7 +2,9 @@
 
 import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
   MIND_MAP_MOTION_STYLE,
   useTweenedBoxes,
@@ -21,6 +23,9 @@ export type BranchNote = {
 // 枝の線は付箋より下（付箋に隠れてよい）、たたむボタンは付箋より上に置く。
 const BRANCH_LINE_Z_INDEX = 0;
 const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
+// 掴んだ付箋を離す先の線・輪は、掴んで手前に出した付箋よりも上に描く。盤面は付箋の後にこれを置くので、
+// 掴んだ付箋の高さ（room-board-canvas.tsx の TEMPORARY_FRONT_Z_INDEX）と同じ値にする。片方だけ変えない。
+const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // たたむボタンは付箋の右端から少し離して置く（board-branches.module.css の .toggle と同じ大きさ）。
 const TOGGLE_OFFSET = 6;
 const TOGGLE_SIZE = 32;
@@ -48,9 +53,12 @@ export function BoardBranchLines({
   colorful = false,
   animate = false,
   entering,
+  dimmed,
 }: {
   notes: readonly BranchNote[];
   branches: readonly BoardBranch[];
+  /** この子への線を薄くする（掴んだ付箋を別の付箋へつなぎ直そうとしている間）。 */
+  dimmed?: string;
   /** 根から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ（マインドマップ）。 */
   colorful?: boolean;
   /** 付箋が並び直したら、線も同じ時間をかけて移る（マインドマップ）。 */
@@ -60,7 +68,7 @@ export function BoardBranchLines({
 }) {
   const shown = useTweenedBoxes(notes, animate);
   const byId = new Map(shown.map((note) => [note.id, note]));
-  const colors = colorful ? branchColors(notes, branches) : null;
+  const colors = colorful ? branchColors(branches) : null;
   const lines = branches.flatMap((branch) => {
     const parent = byId.get(branch.parentId);
     const child = byId.get(branch.childId);
@@ -97,6 +105,7 @@ export function BoardBranchLines({
           data-branch-child={line.id}
           data-branch-color={line.color}
           data-entering={entering?.has(line.id) || undefined}
+          data-dimmed={dimmed === line.id || undefined}
           d={line.d}
           className={styles.line}
           style={{
@@ -111,6 +120,77 @@ export function BoardBranchLines({
   );
 }
 
+/**
+ * マインドマップで掴んだ付箋を今離したら何をするかを、盤面に先に見せる。
+ * 並べ替えは入る所に線を、つなぎ直しはつなぐ先の輪と、つなぐ先から掴んだ付箋への下書きの線を出す。
+ * 色は選択（操作）の色。下書きの線は破線にして、色だけに頼らない。
+ */
+export function MindMapDropPreview({
+  intent,
+  target,
+  bubble = false,
+}: {
+  intent: MindMapDropIntent | null;
+  /** つなぎ直す先の付箋（盤面に描いている位置と大きさ）。 */
+  target: BranchNote | null;
+  /** 付箋が吹き出しなら、輪も丸くする。 */
+  bubble?: boolean;
+}) {
+  if (!intent) return null;
+  if (intent.kind === "reorder")
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="mind-map-insert-line"
+        className={styles.insertLine}
+        style={{
+          left: intent.line.x,
+          top: intent.line.y,
+          width: intent.line.width,
+          zIndex: DROP_PREVIEW_Z_INDEX,
+        }}
+      />
+    );
+  return (
+    <>
+      {target ? (
+        <div
+          aria-hidden="true"
+          data-testid="mind-map-drop-target"
+          data-bubble={bubble || undefined}
+          className={styles.dropTarget}
+          style={{
+            left: target.x,
+            top: target.y,
+            width: target.width,
+            height: target.height,
+            zIndex: DROP_PREVIEW_Z_INDEX,
+          }}
+        />
+      ) : null}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        width={1}
+        height={1}
+        style={{ zIndex: DROP_PREVIEW_Z_INDEX }}
+      >
+        <path
+          data-testid="mind-map-drop-line"
+          className={styles.dropLine}
+          d={branchPath(
+            {
+              x: intent.from.x + TOGGLE_OFFSET + TOGGLE_SIZE,
+              y: intent.from.y,
+            },
+            intent.to,
+          )}
+        />
+      </svg>
+    </>
+  );
+}
+
 // 枝の色の数（DESIGN.md の branch-1〜6）。
 const BRANCH_COLOR_COUNT = 6;
 
@@ -118,24 +198,17 @@ const BRANCH_COLOR_COUNT = 6;
  * 根（親のない付箋）から出る枝に、上から順に 1〜6 の色を振り、その先の枝は同じ色を受け継ぐ。
  * 誰の画面でも同じ並びから決まるので、同じ色になる。
  */
-function branchColors(
-  notes: readonly BranchNote[],
-  branches: readonly BoardBranch[],
-): Map<string, number> {
+function branchColors(branches: readonly BoardBranch[]): Map<string, number> {
   const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
-  const yOf = new Map(notes.map((note) => [note.id, note.y]));
+  // 枝の並びの順（兄弟の上からの順）で振る。掴んで動かしている間は並びが変わらないので、色も変わらない。
   const firstOf = new Map<string, string[]>();
   for (const { parentId, childId } of branches)
     if (!parentOf.has(parentId))
       firstOf.set(parentId, [...(firstOf.get(parentId) ?? []), childId]);
   const colorOfFirst = new Map<string, number>();
-  for (const children of firstOf.values()) {
-    const ordered = [...children].sort(
-      (a, b) => (yOf.get(a) ?? 0) - (yOf.get(b) ?? 0),
-    );
-    for (const [index, id] of ordered.entries())
+  for (const children of firstOf.values())
+    for (const [index, id] of children.entries())
       colorOfFirst.set(id, (index % BRANCH_COLOR_COUNT) + 1);
-  }
   const colors = new Map<string, number>();
   for (const { childId } of branches) {
     // 根のすぐ下の付箋までさかのぼる。輪になった枝では止める。
@@ -218,10 +291,13 @@ export function BranchGrowHandle({
   hasChildren,
   visible,
   onGrow,
+  onLinkPointerDown,
 }: {
   hasChildren: boolean;
   visible: boolean;
   onGrow: () => void;
+  /** ＋を押し始めた。そのまま引くと、離した先の付箋を子としてつなぐ（盤面が受け持つ）。 */
+  onLinkPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
   const t = useTranslations("app.freeBoard.branch");
   return (
@@ -237,7 +313,10 @@ export function BranchGrowHandle({
       className={styles.grow}
       aria-label={t("grow")}
       title={t("grow")}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        onLinkPointerDown?.(event);
+      }}
       onClick={onGrow}
     >
       <Plus aria-hidden="true" />

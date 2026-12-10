@@ -1084,6 +1084,25 @@ describe("applyBoardBranchServerMessage", () => {
     ).toEqual([{ parentId: otherId, childId }]);
   });
 
+  it("兄弟の順が届いたら、その子の前へ並べ替える（null と知らない子は最後）", () => {
+    const thirdId = "77777777-7777-4777-8777-777777777777";
+    const state = [
+      { parentId, childId },
+      { parentId, childId: otherId },
+      { parentId, childId: thirdId },
+    ];
+    const order = (beforeChildId: string | null) =>
+      applyBoardBranchServerMessage(state, {
+        type: "branch:reordered",
+        childId: thirdId,
+        beforeChildId,
+      }).map((branch) => branch.childId);
+    expect(order(childId)).toEqual([thirdId, childId, otherId]);
+    expect(order(otherId)).toEqual([childId, thirdId, otherId]);
+    expect(order(null)).toEqual([childId, otherId, thirdId]);
+    expect(order(parentId)).toEqual([childId, otherId, thirdId]);
+  });
+
   it("外した枝と、消えた付箋につながる枝を消す", () => {
     const state = [
       { parentId, childId },

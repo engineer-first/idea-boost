@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BoardBranchLines, BoardBranchToggles } from "./board-branches";
+import {
+  BoardBranchLines,
+  BoardBranchToggles,
+  MindMapDropPreview,
+} from "./board-branches";
 import {
   branchesFixture as branches,
   branchNotesFixture as notes,
@@ -85,11 +89,77 @@ describe("フリーボードの枝", () => {
     expect(color("c")).toBe("1");
   });
 
+  it("色は枝の並びの順で振り、掴んで上下に動かしている間は変えない", () => {
+    // b を a より上へ動かしても（並べ替えが決まるまでは）、a が 1 色目のまま。
+    const moved = notes.map((note) =>
+      note.id === "b" ? { ...note, y: -500 } : note,
+    );
+    const { container } = render(
+      <BoardBranchLines notes={moved} branches={branches} colorful />,
+    );
+    expect(lineTo(container, "a")?.getAttribute("data-branch-color")).toBe("1");
+    expect(lineTo(container, "b")?.getAttribute("data-branch-color")).toBe("2");
+  });
+
   it("色を付けないときは、どの枝も同じ色で描く", () => {
     const { container } = render(
       <BoardBranchLines notes={notes} branches={branches} />,
     );
     expect(lineTo(container, "a")).not.toHaveAttribute("data-branch-color");
+  });
+
+  describe("掴んだ付箋を離す先の見せ方", () => {
+    it("並べ替えは、入る所に線を引く", () => {
+      render(
+        <MindMapDropPreview
+          intent={{
+            kind: "reorder",
+            parentId: "root",
+            childId: "c",
+            beforeChildId: "a",
+            line: { x: 272, y: -124, width: 200 },
+          }}
+          target={null}
+        />,
+      );
+      expect(screen.getByTestId("mind-map-insert-line")).toHaveStyle({
+        left: "272px",
+        width: "200px",
+      });
+      expect(screen.queryByTestId("mind-map-drop-target")).toBeNull();
+    });
+
+    it("つなぎ直しは、つなぐ先を輪で囲み、つなぐ先から掴んだ付箋へ下書きの線を引く", () => {
+      const { container } = render(
+        <MindMapDropPreview
+          intent={{
+            kind: "connect",
+            parentId: "other",
+            childId: "c",
+            from: { x: 1100, y: 650 },
+            to: { x: 880, y: 670 },
+          }}
+          target={{ id: "other", x: 900, y: 600, width: 200, height: 100 }}
+        />,
+      );
+      expect(screen.getByTestId("mind-map-drop-target")).toHaveStyle({
+        left: "900px",
+        top: "600px",
+        width: "200px",
+        height: "100px",
+      });
+      expect(
+        container.querySelector('[data-testid="mind-map-drop-line"]'),
+      ).toHaveAttribute("d", expect.stringMatching(/^M1138 650C/));
+    });
+
+    it("つなぎ直す間は、今の親からの線を薄くする", () => {
+      const { container } = render(
+        <BoardBranchLines notes={notes} branches={branches} dimmed="a" />,
+      );
+      expect(lineTo(container, "a")).toHaveAttribute("data-dimmed", "true");
+      expect(lineTo(container, "b")).not.toHaveAttribute("data-dimmed");
+    });
   });
 
   describe("動かすとき", () => {
