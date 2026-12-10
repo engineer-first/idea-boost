@@ -104,6 +104,7 @@ const ALL_TABLES = [
   "stitch_prompt_examples",
   "timer_state",
   "used_note_drag_ids",
+  "writing_interviews",
 ];
 
 describe("ROOM_DO_MIGRATIONS", () => {

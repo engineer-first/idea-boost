@@ -430,25 +430,24 @@ describe("共有ステップのマイ付箋の欄の案内", () => {
   });
 });
 
-describe("別の立場からの問い（ADR 0056）", () => {
-  const questions = {
+describe("インタビュー（ADR 0056）", () => {
+  const interview = {
     phase: 1,
     step: 1,
-    questions: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
+    prompts: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
   };
-  const cards = () =>
-    screen.queryByRole("list", { name: "別の立場からの問い" });
+  const cards = () => screen.queryByRole("list", { name: "インタビュー" });
 
-  it("今の個人で書くステップの問いを、マイ付箋の書く欄の中に出す", () => {
+  it("今の個人で書くステップのインタビューを、マイ付箋の書く欄の中に出す", () => {
     setup({
       phase: buildPhaseStep(1),
-      perspectiveQuestions: [questions],
+      writingInterviews: [interview],
     });
     const list = cards();
     expect(list).not.toBeNull();
     expect(
       within(screen.getByTestId("private-notes-toolbar")).getByRole("list", {
-        name: "別の立場からの問い",
+        name: "インタビュー",
       }),
     ).toBe(list);
     expect(within(list as HTMLElement).getAllByRole("listitem")).toHaveLength(
@@ -456,17 +455,17 @@ describe("別の立場からの問い（ADR 0056）", () => {
     );
   });
 
-  it("別のステップの問いや、書くステップでないときは出さない", () => {
+  it("別のステップのインタビューや、書くステップでないときは出さない", () => {
     setup({
       phase: buildPhaseStep(1),
-      perspectiveQuestions: [{ ...questions, phase: 2 }],
+      writingInterviews: [{ ...interview, phase: 2 }],
     });
     expect(cards()).toBeNull();
     cleanup();
     setup({
       phase: buildPhaseStep(2),
       notes: [],
-      perspectiveQuestions: [{ ...questions, step: 2 }],
+      writingInterviews: [{ ...interview, step: 2 }],
     });
     expect(cards()).toBeNull();
   });

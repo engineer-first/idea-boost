@@ -25,7 +25,6 @@ import {
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
-  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -34,6 +33,7 @@ import {
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
+  applyWritingInterviewServerMessage,
   INITIAL_ADVANCE_NOTICE,
 } from "./room-reducer";
 
@@ -1238,11 +1238,11 @@ describe("applyAiSeatsServerMessage", () => {
   });
 });
 
-describe("applyPerspectiveQuestionsServerMessage", () => {
-  const questions = {
+describe("applyWritingInterviewServerMessage", () => {
+  const interview = {
     phase: 1,
     step: 1,
-    questions: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
+    prompts: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
   };
   const snapshot = {
     type: "snapshot",
@@ -1257,32 +1257,30 @@ describe("applyPerspectiveQuestionsServerMessage", () => {
     serverNow: 0,
   } satisfies ServerMessage;
 
-  it("snapshot の問いで置き換え、欠落（旧サーバー）は問いなしにする", () => {
+  it("snapshot のインタビューで置き換え、欠落（旧サーバー）は無しにする", () => {
+    expect(applyWritingInterviewServerMessage([interview], snapshot)).toEqual(
+      [],
+    );
     expect(
-      applyPerspectiveQuestionsServerMessage([questions], snapshot),
-    ).toEqual([]);
-    expect(
-      applyPerspectiveQuestionsServerMessage([], {
+      applyWritingInterviewServerMessage([], {
         ...snapshot,
-        perspectiveQuestions: [questions],
+        writingInterviews: [interview],
       }),
-    ).toEqual([questions]);
+    ).toEqual([interview]);
   });
 
-  it("出た問いを足し、同じステップの問いは置き換えない（一度出たものは変えない）", () => {
+  it("出たインタビューを足し、同じステップの分は置き換えない（一度出たものは変えない）", () => {
     const ready = {
-      type: "perspective-questions:ready",
-      questions,
+      type: "writing-interview:ready",
+      interview,
     } satisfies ServerMessage;
-    expect(applyPerspectiveQuestionsServerMessage([], ready)).toEqual([
-      questions,
-    ]);
-    const other = { ...questions, questions: ["a", "b", "c"] };
+    expect(applyWritingInterviewServerMessage([], ready)).toEqual([interview]);
+    const other = { ...interview, prompts: ["a", "b", "c"] };
     expect(
-      applyPerspectiveQuestionsServerMessage([questions], {
-        type: "perspective-questions:ready",
-        questions: other,
+      applyWritingInterviewServerMessage([interview], {
+        type: "writing-interview:ready",
+        interview: other,
       }),
-    ).toEqual([questions]);
+    ).toEqual([interview]);
   });
 });

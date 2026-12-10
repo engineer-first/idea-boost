@@ -56,7 +56,7 @@ export type PrivateNotesToolbarProps = {
   rollbackRevision?: number;
   notes: Note[];
   exampleNotes?: readonly string[];
-  /** 書く欄（workspace）の付箋の並びの上に置くもの。別の立場からの問い（ADR 0056）など。 */
+  /** 書く欄（workspace）の付箋の並びの上に置くもの。インタビュー（ADR 0056）など。 */
   workspaceAside?: ReactNode;
   disabled: boolean;
   editingDisabled?: boolean;

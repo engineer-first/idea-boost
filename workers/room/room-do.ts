@@ -242,10 +242,6 @@ import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import {
-  generatePerspectiveQuestions,
-  PerspectiveQuestionsService,
-} from "./perspective-questions";
-import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
   getBoardMutationForbiddenMessage,
@@ -302,6 +298,10 @@ import {
 } from "./stitch-prompt";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
+import {
+  generateWritingInterview,
+  WritingInterviewService,
+} from "./writing-interview";
 
 // api-worker がセッション検証済みのユーザーIDを DO へ引き継ぐヘッダー。
 // DO は外部から直接到達できないため、これは常に api-worker が設定する。
@@ -431,7 +431,7 @@ export class RoomDO extends DurableObject {
   private readonly autoGrouping: AutoGroupingService;
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
-  private readonly perspectiveQuestions: PerspectiveQuestionsService;
+  private readonly writingInterviews: WritingInterviewService;
   private readonly aiRequests: AiRequestService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
@@ -523,12 +523,12 @@ export class RoomDO extends DurableObject {
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
-    this.perspectiveQuestions = new PerspectiveQuestionsService({
+    this.writingInterviews = new WritingInterviewService({
       storage: ctx.storage,
       broadcaster: this.broadcaster,
       // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、問いを出さない。
       generate: settings.aiFeatures
-        ? (request) => generatePerspectiveQuestions(env.AI, request)
+        ? (request) => generateWritingInterview(env.AI, request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -1872,7 +1872,7 @@ export class RoomDO extends DurableObject {
     );
   }
 
-  /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0057 の待ち受けの道具から）。閲覧者でなければ null。 */
+  /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0056 の待ち受けの道具から）。閲覧者でなければ null。 */
   async getContinuationRoomForViewer(userId: string): Promise<string | null> {
     if (!this.completed.viewer(userId)) return null;
     return continuationRoomOf(this.sql);
@@ -2839,12 +2839,12 @@ export class RoomDO extends DurableObject {
       sharedDragEnded = true;
     };
     await handler(ctx, message);
-    // 1 人のルームで書いた枚数がそろったら、別の立場からの問いを 1 回作る（ADR 0057）。
+    // 1 人のルームで書いた枚数がそろったら、インタビューを 1 回作る（ADR 0056）。
     if (
       !rejected &&
       (message.type === "note:create" || message.type === "note:update-content")
     )
-      this.perspectiveQuestions.maybeGenerate(ctx.userId);
+      this.writingInterviews.maybeGenerate(ctx.userId);
     const votingProgressChanged = (() => {
       if (rejected || votingProgressBefore === null) return false;
       const phase = getPhase(this.sql);
@@ -3002,7 +3002,7 @@ export class RoomDO extends DurableObject {
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
       // 個人の付箋から作った問いなので、本人の分だけ入れる。
-      perspectiveQuestions: this.perspectiveQuestions.list(userId),
+      writingInterviews: this.writingInterviews.list(userId),
       aiRequests:
         phase.kind === "free" ? this.aiRequests.state(userId) : undefined,
       freePresentation:

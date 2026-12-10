@@ -24,7 +24,6 @@ import {
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
 import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AiSeat,
@@ -35,6 +34,7 @@ import type {
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { WritingInterview } from "@/contracts/writing-interview";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { countBand } from "@/lib/analytics/count-band";
 import { roomStepKey, roomStepProperties } from "./room-analytics";
@@ -59,7 +59,6 @@ import {
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
   applyOutcomePublishedServerMessage,
-  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -69,6 +68,7 @@ import {
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
+  applyWritingInterviewServerMessage,
   type Carryover,
   type Decision,
   type IdeaMapClientState,
@@ -119,7 +119,7 @@ export type UseRoomStateResult = {
   noteStyle: NoteStyle;
   // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
   aiSeats: readonly AiSeat[];
-  perspectiveQuestions: readonly PerspectiveQuestions[];
+  writingInterviews: readonly WritingInterview[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -175,8 +175,8 @@ export function useRoomState(options: {
   );
   const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
   const [aiSeats, setAiSeats] = useState<readonly AiSeat[]>([]);
-  const [perspectiveQuestions, setPerspectiveQuestions] = useState<
-    readonly PerspectiveQuestions[]
+  const [writingInterviews, setWritingInterviews] = useState<
+    readonly WritingInterview[]
   >([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
@@ -284,8 +284,8 @@ export function useRoomState(options: {
       );
       setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
       setAiSeats((current) => applyAiSeatsServerMessage(current, message));
-      setPerspectiveQuestions((current) =>
-        applyPerspectiveQuestionsServerMessage(current, message),
+      setWritingInterviews((current) =>
+        applyWritingInterviewServerMessage(current, message),
       );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
@@ -338,7 +338,7 @@ export function useRoomState(options: {
     boardFeatures,
     noteStyle,
     aiSeats,
-    perspectiveQuestions,
+    writingInterviews,
     advanceNotice,
     applyMessage,
   };
