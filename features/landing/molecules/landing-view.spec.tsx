@@ -169,3 +169,17 @@ it("英語の LP のフッターからは英語の解説の一覧へ進める", 
     "/en/guides",
   );
 });
+
+it("旧「進め方」の 3 ステップの本文は、流れの節の畳んだ説明に残す", () => {
+  render(
+    <LandingView
+      locale="ja"
+      isLoggedIn={false}
+      entry={getLandingEntry(false)}
+    />,
+  );
+  for (const step of copy.steps) {
+    const description = screen.getByText(step.description);
+    expect(description.closest("li")).toHaveTextContent(step.title);
+  }
+});

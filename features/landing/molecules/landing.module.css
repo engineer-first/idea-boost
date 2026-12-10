@@ -1005,6 +1005,7 @@
 }
 .flowSceneText p {
   margin-top: 8px;
+  text-wrap: pretty;
   max-width: 28rem;
   color: var(--lp-body);
   font-size: 1.0625rem;
@@ -1104,9 +1105,16 @@
     opacity 0.22s ease-out 0.12s,
     translate 0.22s ease-out 0.12s;
 }
+/* 今の場面以外も文は読み上げに残す（見た目は opacity で消すだけ）。隠すのは読み上げない絵だけ。 */
 .flowStory[data-stage="on"] .flowScene[data-active="false"] {
+  pointer-events: none;
+}
+.flowStory[data-stage="on"] .flowScene[data-active="false"] .flowSceneArt {
   visibility: hidden;
-  transition: visibility 0s linear 0.36s;
+  transition:
+    opacity 0.22s ease-out 0.12s,
+    translate 0.22s ease-out 0.12s,
+    visibility 0s linear 0.36s;
 }
 .flowStory[data-stage="on"] .flowScene[data-active="true"] .flowSceneArt {
   opacity: 1;
@@ -1172,12 +1180,9 @@
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: var(--ib-rounded-lg);
-  /* 場面ごとの色（--flow-step）を紙に薄く混ぜる。地の青に混ぜると灰に寄るため紙に混ぜる */
-  background-color: color-mix(
-    in oklab,
-    var(--flow-step, var(--lp-surface)) 8%,
-    var(--lp-paper)
-  );
+  /* 場面ごとの色（--flow-step）の色相のまま、明るさ 0.97・鮮やかさ 0.03 にそろえた薄い地にする。
+     割合で混ぜると青緑や黄土が灰に寄るため。相対色に対応しない環境では地の青のまま。 */
+  background-color: var(--lp-surface);
   background-image: radial-gradient(
     circle,
     var(--flow-dot) 1.2px,
@@ -1470,7 +1475,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--flow-step) 24%, var(--lp-surface));
+  background: var(--lp-line);
   transition: background-color 0.2s ease-out;
 }
 .flowTocLink[aria-current="step"]::after {
@@ -1504,6 +1509,16 @@
 .flowArtInner {
   position: absolute;
   inset: 0;
+}
+@supports (color: oklch(from red l c h)) {
+  .flowArt {
+    background-color: oklch(
+      from var(--flow-step, var(--lp-accent)) 0.97 0.03 h
+    );
+  }
+  .flowTocLink::after {
+    background: oklch(from var(--flow-step) 0.86 0.07 h);
+  }
 }
 /* 留まるボードでは、地を残りの高さいっぱいに広げ、付箋の置き場（4:3）は上下の中ほどに置く
    （スマホ幅の正方形などの指定より後ろに置く） */

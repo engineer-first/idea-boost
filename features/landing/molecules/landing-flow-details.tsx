@@ -37,7 +37,21 @@ export function LandingFlowDetails({
       <details className={styles.flowDetails}>
         <summary>{copy.flowStory.more}</summary>
         <div className={styles.flowDetailsBody}>
-          <p className="max-w-3xl">{copy.flow.intro}</p>
+          {/* 旧「進め方」の節の本文（説明と 3 ステップ） */}
+          <div>
+            <p className="max-w-3xl">{copy.flow.intro}</p>
+            <ol className={styles.flowDetailsList}>
+              {copy.steps.map((step, index) => (
+                <li key={step.title}>
+                  <h4>
+                    <span className="tabular-nums">{index + 1}</span>{" "}
+                    {step.title}
+                  </h4>
+                  <p>{step.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
           <section aria-labelledby="landing-scenes">
             <h3 id="landing-scenes">
               {copy.scenes.heading.map((phrase, index) => (

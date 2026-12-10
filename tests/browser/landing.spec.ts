@@ -75,3 +75,29 @@ test("reduced-motionではヒーローと流れの場面の装飾アニメーシ
     await browser.close();
   }
 });
+
+test("広い画面で留まるボードになっても、5 場面の文はどれも読み上げに残る", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "no-preference",
+    });
+    await page.goto(guestUrl);
+    const story = page.locator("section[aria-labelledby='landing-steps']");
+    await expect.poll(() => story.getAttribute("data-stage")).toBe("on");
+    // 場面の切り替え（消える側は 0.36 秒後に隠す）が落ち着いてから読む
+    await page.waitForTimeout(1000);
+    const snapshot = await story.ariaSnapshot();
+    for (const line of [
+      "まずは自分だけで、身近な困りごとを書き出す。",
+      "選んだ困りごとを「どうしたら〜できる？」に変える。",
+      "問いから案を広げる。詰まったらヒントで別の切り口へ。",
+      "ほかの人の票を見ずに選び、話して決める。",
+      "決めた案を、コピーや保存で次の制作へ持ち帰る。",
+    ])
+      expect(snapshot).toContain(line);
+  } finally {
+    await browser.close();
+  }
+});
