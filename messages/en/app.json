@@ -309,6 +309,9 @@
       }
     }
   },
+  "perspectiveQuestions": {
+    "label": "Questions from other standpoints"
+  },
   "boardHeader": {
     "votingComplete": "Voting complete",
     "leaving": "Leaving…",

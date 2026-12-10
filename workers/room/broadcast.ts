@@ -168,6 +168,7 @@ export class RoomBroadcaster {
           | "group:auto:state"
           | "room:recipe-consulted"
           | "stitch-prompt:examples-updated"
+          | "perspective-questions:ready"
           | "stroke:added"
           | "stroke:deleted"
           | "image:added"

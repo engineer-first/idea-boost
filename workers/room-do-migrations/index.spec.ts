@@ -73,6 +73,7 @@ const ALL_TABLES = [
   "outcome_prd_versions",
   "outcome_reflections",
   "pending_phase_transition",
+  "perspective_questions",
   "phase_progress_ready",
   "phase_rollback_checkpoints",
   "progress_history",

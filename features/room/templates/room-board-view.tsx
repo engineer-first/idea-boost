@@ -33,6 +33,7 @@ import {
 } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
+import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import {
   isGroupingStep,
   isIdeaMappingStep,
@@ -135,6 +136,7 @@ import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
+import { PerspectiveQuestionCards } from "../molecules/perspective-question-cards";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
@@ -351,6 +353,8 @@ export type RoomBoardViewProps = {
   members: Member[];
   // 自分の AI として入った席の数（名前も持ち主も持たない）。
   aiSeatCount?: number;
+  // 出た別の立場からの問い（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
+  perspectiveQuestions?: readonly PerspectiveQuestions[];
   loginReturnHref?: string;
   currentUserId: string;
   // 全票を使い切ったメンバーの userId。投票先は含まない。
@@ -554,6 +558,7 @@ export function RoomBoardView({
   draggingNoteId,
   members,
   aiSeatCount = 0,
+  perspectiveQuestions = [],
   loginReturnHref,
   currentUserId,
   completedVoterIds = [],
@@ -731,6 +736,12 @@ export function RoomBoardView({
   const bottomPresenterViewStatusControl =
     phase.kind === "free" ? null : presenterViewStatusControl;
   const shouldExpandPrivateNotes = isPersonalWritingStep(phase);
+  const currentPerspectiveQuestions =
+    phase.kind === "step" && isPersonalWritingStep(phase)
+      ? perspectiveQuestions.find(
+          (item) => item.phase === phase.phase && item.step === phase.step,
+        )
+      : undefined;
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
@@ -3676,6 +3687,17 @@ export function RoomBoardView({
                       }
                     />
                   </div>
+                </div>
+              ) : null}
+              {currentPerspectiveQuestions ? (
+                // 盤面の横（タイマーの下）に置く。スマホ幅では盤面を覆うので出さない。
+                <div
+                  className="pointer-events-auto absolute right-3 top-44 z-30 max-[767px]:hidden"
+                  data-testid="perspective-questions"
+                >
+                  <PerspectiveQuestionCards
+                    questions={currentPerspectiveQuestions.questions}
+                  />
                 </div>
               ) : null}
               {isVoting ? (
