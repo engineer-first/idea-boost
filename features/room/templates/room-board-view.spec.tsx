@@ -6403,7 +6403,39 @@ describe("ステップバーを出さない狭い画面の追加執筆", () => {
     window.matchMedia = original;
   });
 
-  it("共有の一巡後は、下部中央の進行バーから追加執筆へ戻る", () => {
+  it("共有中は戻る操作を出さず、現在地はふだんの表示のまま", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active" }),
+      onRestartWriting: vi.fn(),
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "個人に戻って書き足す" }),
+    ).toBeNull();
+    expect(screen.queryByTestId("board-location-restart")).toBeNull();
+  });
+
+  it.each([1, 3] as const)(
+    "フェーズ%dの整理・評価でも、上部の現在地の「個人」から追加執筆へ戻る",
+    (phaseNumber) => {
+      setup({
+        phase: buildPhaseStep(3, phaseNumber),
+        onRestartWriting: vi.fn(),
+      });
+
+      expect(
+        screen.queryByTestId("phase-loop-hud")?.textContent ?? "",
+      ).not.toContain("個人に戻って書き足す");
+      expect(
+        within(screen.getByTestId("board-location-card")).getByRole("button", {
+          name: "個人に戻って書き足す",
+        }),
+      ).toBeEnabled();
+    },
+  );
+
+  it("共有の一巡後は、上部の現在地の「個人」から追加執筆へ戻り、下部には出さない", () => {
     const { props } = setup({
       phase: buildPhaseStep(2),
       sharing: buildSharingState({ status: "complete" }),
@@ -6414,11 +6446,12 @@ describe("ステップバーを出さない狭い画面の追加執筆", () => {
     expect(
       screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
     ).toHaveLength(1);
-    fireEvent.click(
-      within(screen.getByTestId("phase-loop-hud")).getByRole("button", {
-        name: "個人に戻って書き足す",
-      }),
+    const back = within(screen.getByTestId("board-location-card")).getByRole(
+      "button",
+      { name: "個人に戻って書き足す" },
     );
+    expect(back).toHaveTextContent(/^個人$/);
+    fireEvent.click(back);
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
         name: "個人に戻って書き足す",

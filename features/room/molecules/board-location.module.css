@@ -90,6 +90,46 @@
   outline: 2px solid var(--primary);
   outline-offset: -4px;
 }
+/* 戻れる間だけ左端に出す「↶ 個人」。広い画面のステップバーの「↶ 個人」と同じく、次への矢印と
+   同じ青の地に白の文字・矢印にして、押せる戻る操作だと分かるようにする。カードの高さは増やさない。 */
+.restart {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 10px 12px;
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  background: var(--ib-color-primary);
+  color: var(--ib-color-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.restart > svg {
+  width: 16px;
+  height: 16px;
+}
+.restart:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.restart[data-hidden="true"] {
+  visibility: hidden;
+}
+.restart:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.restart:enabled:hover {
+  background: var(--ib-color-primary-strong);
+}
+/* 左に「↶ 個人」が並ぶときは、現在地ボタンの左角を丸めない。 */
+.row:has(> .restart) > .trigger {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
 /* 右に「進め方」が並ぶときは、現在地ボタンの右角を丸めない。 */
 .row:has(> .action > *) > .trigger {
   border-start-end-radius: 0;
@@ -202,4 +242,10 @@
     font-size: 15px;
     font-weight: 700;
   }
+}
+
+/* 「↶ 個人」が並ぶときもカードの幅は変えないので、「次：…」は出さずステップ名と重ならないようにする
+   （全体の流れを開けば読める）。 */
+.row:has(> .restart) .next {
+  display: none;
 }

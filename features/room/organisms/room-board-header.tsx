@@ -102,7 +102,10 @@ import {
   nextStepWaitingLabel,
 } from "../molecules/next-step-button";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
-import { PhaseStepTrail } from "../molecules/phase-step-trail";
+import {
+  PhaseStepTrail,
+  type PhaseStepTrailRestartWriting,
+} from "../molecules/phase-step-trail";
 import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
@@ -615,6 +618,18 @@ export function RoomBoardHeader({
   const nextStepWaiting: NextStepWaiting | undefined = isDisconnected
     ? { kind: "connection" }
     : undefined;
+  // 戻れる間は、上部のナビの「個人」から個人に戻って書き足せる（#2036）。
+  // 広い画面はステップバーの「✓ 個人」を、狭い画面は現在地カードの左端を使う。下部には出さない。
+  const restartWriting: PhaseStepTrailRestartWriting | undefined =
+    onRestartWriting && canRestartWriting(phase, sharing)
+      ? {
+          // ステップ・接続が変わったら、開いていた確認を閉じる。
+          resetKey: `${phase.kind === "step" ? phase.phase : 0}:${phaseRevision}:${connectionStatus}`,
+          disabled: isDisconnected || isRemovingMember || isLeaving,
+          pending: isNextPhasePending,
+          onConfirm: onRestartWriting,
+        }
+      : undefined;
   const nextStepButton = (appearance: "label" | "arrow") => (
     <NextStepButton
       key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
@@ -871,6 +886,7 @@ export function RoomBoardHeader({
               }
               roomNameLoading={!roomNameLoaded}
               locationOnNarrowOnly={phase.kind === "step"}
+              restartWriting={isWideBoard ? undefined : restartWriting}
               guideControl={
                 phase.kind === "free" ? null : usesPhoneHint ? (
                   <>
@@ -951,18 +967,7 @@ export function RoomBoardHeader({
                 <PhaseStepTrail
                   embedded
                   phase={phase}
-                  restartWriting={
-                    onRestartWriting && canRestartWriting(phase, sharing)
-                      ? {
-                          // ステップ・接続が変わったら、開いていた確認を閉じる（下部の操作と同じ）。
-                          resetKey: `${phase.phase}:${phaseRevision}:${connectionStatus}`,
-                          disabled:
-                            isDisconnected || isRemovingMember || isLeaving,
-                          pending: isNextPhasePending,
-                          onConfirm: onRestartWriting,
-                        }
-                      : undefined
-                  }
+                  restartWriting={restartWriting}
                   timeUp={
                     timer.status === "ended" &&
                     // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。

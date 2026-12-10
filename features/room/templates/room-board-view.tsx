@@ -75,7 +75,6 @@ import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { isBoardAdvanceBlocked } from "../logic/advance-notice";
-import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { CanvasFitInsets } from "../logic/canvas-camera";
@@ -134,7 +133,6 @@ import type { MoveHistoryControlsProps } from "../molecules/move-history-control
 import { NoteEditCard } from "../molecules/note-edit-card";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
-import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -1536,20 +1534,6 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  // 書き足しへ戻る操作は、広い画面では上部のステップバーの終えた「個人」から行い（#2036）、
-  // ステップバーを出さない狭い画面だけ下部中央の進行バーに置く（#1679）。
-  const restartWritingControl =
-    !isWideBoard &&
-    phase.kind === "step" &&
-    canRestartWriting(phase, sharing) ? (
-      <RestartWritingConfirmDialog
-        key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
-        phaseNumber={phase.phase}
-        disabled={isDisconnected || isRemovingMember || isLeaving}
-        pending={isNextPhasePending}
-        onConfirm={onRestartWriting}
-      />
-    ) : null;
   const autoGroupControl =
     autoGrouping && !isIdeaMapWorkspaceStep && phase.kind !== "free" ? (
       <AutoGroupButton
@@ -1611,19 +1595,15 @@ export function RoomBoardView({
           interactions.onNotePlaceOnMap?.(noteId, clientX, clientY) ?? false
         }
         disabled={isDisconnected || boardInteractionBlocked}
-        footer={restartWritingControl}
         settings={ideaMapSettings}
       />
     ) : null;
   const progressBarControls =
     mapCardDeck ??
-    (restartWritingControl !== null ||
-    autoGroupControl !== null ||
-    demoNotesControl !== null ? (
+    (autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
-        {restartWritingControl}
         {demoNotesControl}
         {autoGroupControl}
       </div>
