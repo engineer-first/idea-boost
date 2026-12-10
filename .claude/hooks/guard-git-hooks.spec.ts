@@ -29,6 +29,9 @@ describe("guard-git-bypass", () => {
     "cd /tmp && git -c core.hooksPath=/dev/null commit -m x",
     "git config core.hooksPath /dev/null",
     "git config --unset core.hooksPath",
+    "git config unset core.hooksPath",
+    'git config core.hooksPath ""',
+    "git commit \\\n  -n -m x",
   ])("%s を止める", (command) => {
     const result = guard(command);
     expect(result.status).toBe(2);
@@ -40,6 +43,11 @@ describe("guard-git-bypass", () => {
     "git push origin HEAD",
     "git config core.hooksPath .githooks",
     "git config --show-origin --get-all core.hooksPath",
+    "git config core.hooksPath 2>/dev/null || echo none",
+    "git log --grep commit -n 5",
+    "git commit -uno -m wip",
+    "git commit -m \"$(cat <<'EOF'\nhooks を足す\n\n- git push --no-verify と core.hooksPath= の上書きを止める\n- git commit -n を止める\nEOF\n)\"",
+    "gh pr create --body \"$(cat <<'EOF'\n- git の core.hooksPath を .githooks にする\nEOF\n)\"",
     "npm run lint -- -n",
     "grep -n verify file",
   ])("%s は通す", (command) => {

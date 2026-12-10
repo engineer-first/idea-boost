@@ -66,9 +66,12 @@ run() {
 [[ ${#LINT_FILES[@]} -gt 0 ]] && run "Lint (npm run fix で直る)" "$LINT_CMD" "${LINT_FILES[@]}"
 [[ ${#TS_FILES[@]} -gt 0 ]] && run "Boundaries" "$BOUNDARIES_CMD" "${TS_FILES[@]}"
 if [[ ${#MD_FILES[@]} -gt 0 ]]; then
+  # 整形の前後で中身が変わったかを比べる。stage していない書きかけがあっても止めない
+  before=$(git hash-object -- "${MD_FILES[@]}")
   run "Markdown" "$MD_CMD" "${MD_FILES[@]}"
-  if ! git diff --quiet -- "${MD_FILES[@]}"; then
-    git -c core.quotepath=off diff --name-only -- "${MD_FILES[@]}" >&2
+  after=$(git hash-object -- "${MD_FILES[@]}")
+  if [[ "$before" != "$after" ]]; then
+    printf '%s\n' "${MD_FILES[@]}" >&2
     echo "pre-commit: Markdown を整形した。git add し直して commit する。" >&2
     failed=true
   fi

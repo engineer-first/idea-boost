@@ -115,6 +115,11 @@ fi
 UNIT_SPECS=()
 WORKERS_SPECS=()
 if [[ ${#CHANGED[@]} -gt 0 ]]; then
+  if ! RELATED=$(bash -c "$RELATED_CMD \"\$@\"" verify-changes "${CHANGED[@]}" 2>&1); then
+    print_short "$RELATED"
+    echo "Choosing related tests failed. Fix the failures before finishing." >&2
+    exit 2
+  fi
   while IFS= read -r spec; do
     case "$spec" in
       "") ;;
@@ -123,7 +128,7 @@ if [[ ${#CHANGED[@]} -gt 0 ]]; then
       workers/*) WORKERS_SPECS+=("$spec") ;;
       *) UNIT_SPECS+=("$spec") ;;
     esac
-  done < <(bash -c "$RELATED_CMD \"\$@\"" verify-changes "${CHANGED[@]}" 2>/dev/null)
+  done <<<"$RELATED"
 fi
 
 if [[ ${#UNIT_SPECS[@]} -gt 0 ]]; then

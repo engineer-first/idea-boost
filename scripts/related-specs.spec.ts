@@ -65,6 +65,21 @@ describe("findRelatedSpecs", () => {
     ).toEqual(["lib/a.spec.ts", "scripts/format-file.spec.ts"]);
   });
 
+  it("リポジトリの根からのパスで変えたファイルを名指ししているテストを選ぶ", () => {
+    const files = sources({
+      ".claude/hooks/guard.spec.ts":
+        'const hook = join(process.cwd(), ".claude/hooks/guard-git-bypass.sh");\n',
+      "scripts/git-hooks.spec.ts": 'cpSync(join(root, ".githooks"), dir);\n',
+      "lib/other.spec.ts": "it('x', () => {});\n",
+    });
+    expect(
+      findRelatedSpecs(
+        [".claude/hooks/guard-git-bypass.sh", ".githooks/pre-push"],
+        files,
+      ),
+    ).toEqual([".claude/hooks/guard.spec.ts", "scripts/git-hooks.spec.ts"]);
+  });
+
   it("import が循環していても止まる", () => {
     const files = sources({
       "lib/a.ts": 'import { b } from "./b";\n',

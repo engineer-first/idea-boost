@@ -150,6 +150,15 @@ describe("pre-commit", () => {
     expect(result.stderr).toContain("git-dir=[]");
   });
 
+  it("Markdown を一部だけ stage しても、整形で変わらなければ止めない", () => {
+    const dir = createRepo();
+    write(dir, "docs/a.md", "# a\n");
+    execSync("git add -A", { cwd: dir });
+    write(dir, "docs/a.md", "# a\n\nまだ書きかけ\n");
+    const result = hook(dir, "pre-commit");
+    expect(result.status).toBe(0);
+  });
+
   it("node_modules が無ければ知らせて通す", () => {
     const dir = createRepo();
     rmSync(join(dir, "node_modules"), { recursive: true });
@@ -162,16 +171,66 @@ describe("pre-commit", () => {
 });
 
 describe("pre-push", () => {
-  const sha = "1".repeat(40);
   const zero = "0".repeat(40);
 
-  it("変更に関係する検査を回し、落ちたら push を止める", () => {
+  function head(dir: string) {
+    return execSync("git rev-parse HEAD", {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+  }
+
+  function pushInput(dir: string) {
+    return `refs/heads/x ${head(dir)} refs/heads/x ${zero}\n`;
+  }
+
+  it("送る commit が作業ツリーと同じなら、その場で検査し、落ちたら push を止める", () => {
     const dir = createRepo();
-    const input = `refs/heads/x ${sha} refs/heads/x ${zero}\n`;
-    expect(hook(dir, "pre-push", {}, input).stdout).toContain("verify-ran");
-    expect(hook(dir, "pre-push", { VERIFY_EXIT: "2" }, input).status).not.toBe(
-      0,
+    const ok = hook(dir, "pre-push", {}, pushInput(dir));
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain("verify-ran");
+    const failed = hook(dir, "pre-push", { VERIFY_EXIT: "2" }, pushInput(dir));
+    expect(failed.status).not.toBe(0);
+  });
+
+  it("作業ツリーに書きかけが残っていても、送る commit だけを検査する", () => {
+    const dir = createRepo();
+    write(
+      dir,
+      "scripts/verify-changes.sh",
+      'echo "verify-ran"; [ -e dirty.ts ] && echo has-dirty; exit $((VERIFY_EXIT))\n',
     );
+    execSync(
+      "git add -A && git -c user.name=t -c user.email=t@example.com commit --quiet --no-verify -m stub",
+      { cwd: dir },
+    );
+    write(dir, "dirty.ts", "export const broken: number = 'x';\n");
+    const result = hook(dir, "pre-push", {}, pushInput(dir));
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("verify-ran");
+    expect(result.stdout).not.toContain("has-dirty");
+    // 検査用に作った worktree は残さない
+    const worktrees = execSync("git worktree list", {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    expect(worktrees.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("送る commit の tree が Stop で通った記録と同じなら回さない", () => {
+    const dir = createRepo();
+    const tree = execSync("git rev-parse HEAD^{tree}", {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    const stamp = execSync("git rev-parse --git-path ib-verified-tree", {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+    writeFileSync(join(dir, stamp), tree);
+    const result = hook(dir, "pre-push", { VERIFY_EXIT: "2" }, pushInput(dir));
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("verify-ran");
   });
 
   it("ブランチを消すだけの push では回さない", () => {
@@ -180,7 +239,7 @@ describe("pre-push", () => {
       dir,
       "pre-push",
       { VERIFY_EXIT: "2" },
-      `(delete) ${zero} refs/heads/x ${sha}\n`,
+      `(delete) ${zero} refs/heads/x ${"1".repeat(40)}\n`,
     );
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain("verify-ran");

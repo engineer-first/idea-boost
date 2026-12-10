@@ -47,6 +47,17 @@ function siblingSpecs(path: string): string[] {
   );
 }
 
+function namesPath(source: string, path: string): boolean {
+  if (source.includes(path)) return true;
+  const dir = posix.dirname(path);
+  if (dir === ".") return false;
+  return ['"', "'", "`"].some(
+    (quote) =>
+      source.includes(`${quote}${dir}${quote}`) ||
+      source.includes(`${quote}${dir}/${quote}`),
+  );
+}
+
 export function findRelatedSpecs(
   changed: readonly string[],
   sources: ReadonlyMap<string, string>,
@@ -69,6 +80,12 @@ export function findRelatedSpecs(
     for (const sibling of siblingSpecs(path)) {
       if (sources.has(sibling)) specs.add(sibling);
     }
+  }
+  // シェルや設定のように import されないファイルは、テストがリポジトリの根からのパスで
+  // 名指しする（join(process.cwd(), ".githooks") など）。その文字列を含むテストも選ぶ
+  for (const [file, source] of sources) {
+    if (!SPEC_FILE.test(file)) continue;
+    if (changed.some((path) => namesPath(source, path))) specs.add(file);
   }
   while (queue.length > 0) {
     const path = queue.shift() ?? "";

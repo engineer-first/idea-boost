@@ -186,6 +186,14 @@ describe("verify-changes.sh", () => {
     expect(result.stderr).toContain(join(other, ".git"));
   });
 
+  it("関係するテストを選べなかったら通さない", () => {
+    const dir = createRepo();
+    write(dir, "lib/a.ts");
+    const result = run(dir, { related: "echo boom >&2; exit 1" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("boom");
+  });
+
   it("失敗の出力を短く切る", () => {
     const dir = createRepo();
     write(dir, "lib/a.ts");
