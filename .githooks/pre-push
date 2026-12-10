@@ -42,6 +42,8 @@ verify_elsewhere() {
     echo "pre-push: 送る commit を一時の worktree に出せなかった。" >&2
     return 1
   fi
+  # 途中で止められても一時の worktree を残さない
+  trap 'git worktree remove --force "$tmp/wt" >/dev/null 2>&1; rm -rf "$tmp"; exit 130' INT TERM
   ln -s "$PWD/node_modules" "$tmp/wt/node_modules"
   for file in .env.local workers/.dev.vars; do
     [[ -f "$file" ]] && cp "$file" "$tmp/wt/$file"
@@ -55,6 +57,7 @@ verify_elsewhere() {
   status=$?
   git worktree remove --force "$tmp/wt" >/dev/null 2>&1
   rm -rf "$tmp"
+  trap - INT TERM
   return "$status"
 }
 

@@ -16,7 +16,7 @@ REASON=$(
     for my $seg (split /\n|&&|\|\||;|\|/) {
       next unless $seg =~ /(^|\s)git(\s|$)/;
       if ($seg =~ /--no-verify/) { print "--no-verify"; exit }
-      if ($seg =~ /\bgit(\s+-c\s+\S+)*\s+commit\b.*\s-[apionqvsezm]*n[apionqvsezm]*(\s|$)/) {
+      if ($seg =~ /\bgit(\s+-[cC]\s+\S+)*\s+commit\b.*\s-[apionqvsezm]*n[apionqvsezm]*(\s|$)/) {
         print "git commit -n"; exit
       }
       next unless $seg =~ /core\.hooksPath/;

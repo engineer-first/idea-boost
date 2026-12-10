@@ -115,11 +115,14 @@ fi
 UNIT_SPECS=()
 WORKERS_SPECS=()
 if [[ ${#CHANGED[@]} -gt 0 ]]; then
-  if ! RELATED=$(bash -c "$RELATED_CMD \"\$@\"" verify-changes "${CHANGED[@]}" 2>&1); then
-    print_short "$RELATED"
+  RELATED_ERR=$(mktemp)
+  if ! RELATED=$(bash -c "$RELATED_CMD \"\$@\"" verify-changes "${CHANGED[@]}" 2>"$RELATED_ERR"); then
+    print_short "$(cat "$RELATED_ERR")"
+    rm -f "$RELATED_ERR"
     echo "Choosing related tests failed. Fix the failures before finishing." >&2
     exit 2
   fi
+  rm -f "$RELATED_ERR"
   while IFS= read -r spec; do
     case "$spec" in
       "") ;;

@@ -25,6 +25,7 @@ describe("guard-git-bypass", () => {
     "git commit --no-verify -m x",
     "git commit -nm x",
     "git commit -a -n -m x",
+    "git -C sub commit -n -m x",
     "git push --no-verify origin HEAD",
     "cd /tmp && git -c core.hooksPath=/dev/null commit -m x",
     "git config core.hooksPath /dev/null",
