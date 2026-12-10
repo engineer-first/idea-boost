@@ -4,7 +4,9 @@
 // 戻すのは、逆の操作を RoomDO へ送ること（つないだ枝は外す、つなぎ直しは元の親の元の位置へ、
 // 書き足した付箋は消し、やり直すで消した付箋を戻す、書き換えは元の本文へ）。
 // 付箋を消した操作は useDeleteUndo が戻すので、ここでは扱わない。
-import { useCallback, useRef, useState } from "react";
+// 戻す時点の板が自分の操作の直後と違う（ほかの人が後から変えた）とき、票が入った・決めた付箋に
+// 触れるときは、送らずにその履歴を捨てる。ほかの人の変更と、投票・決定の結果を黙って変えないため。
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardBranch } from "@/contracts/board-branch";
 import type {
   ClientMessage,
@@ -18,8 +20,23 @@ export type MindMapHistoryState = {
   phaseRevision: number;
 };
 
+/** 今の板で送れるなら送る操作、送れない（板が変わった・直せない付箋）なら null。 */
 type Step = (state: MindMapHistoryState) => ClientMessage | null;
 type Entry = { at: number; undo: Step; redo: Step };
+
+// 戻した結果が届かないときに、次の元に戻すを待たせ続けない上限。
+const PENDING_LIMIT_MS = 3_000;
+
+// 履歴に映さない送信（状態の問い合わせ・カーソルなど）。これ以外を送ったら、やり直しを捨てる。
+export function changesBoard(message: ClientMessage): boolean {
+  return (
+    /^(note|branch|group|image):/.test(message.type) &&
+    !/status$/.test(message.type) &&
+    message.type !== "note:move:inverse" &&
+    message.type !== "note:undelete" &&
+    message.type !== "image:undelete"
+  );
+}
 
 export type UseMindMapHistoryOptions = {
   /** 送った操作を履歴へ映さない送り方（戻す・やり直すの送信を積み直さないため）。 */
@@ -31,11 +48,10 @@ export type UseMindMapHistoryOptions = {
   now?: () => number;
 };
 
+type Place = { parentId: string; beforeChildId: string | null } | null;
+
 /** 子のいまの親と、兄弟の中で次にいる子（最後なら null）。親が無ければ null。 */
-function placeOf(
-  branches: readonly BoardBranch[],
-  childId: string,
-): { parentId: string; beforeChildId: string | null } | null {
+function placeOf(branches: readonly BoardBranch[], childId: string): Place {
   const branch = branches.find((b) => b.childId === childId);
   if (!branch) return null;
   const siblings = branches
@@ -47,23 +63,35 @@ function placeOf(
   };
 }
 
-function backTo(
-  childId: string,
-  place: { parentId: string; beforeChildId: string | null } | null,
-): ClientMessage {
-  return place
-    ? { type: "branch:connect", childId, ...place }
-    : { type: "branch:disconnect", childId };
+function locked(state: MindMapHistoryState, ...ids: (string | undefined)[]) {
+  return ids.some(
+    (id) =>
+      id !== undefined &&
+      state.notes.find((note) => note.id === id)?.contentLocked === true,
+  );
 }
 
-function rewrite(noteId: string, content: string): Step {
+/** 子が親 from の下にいるときだけ、to の所へ動かす。 */
+function moveBranch(childId: string, from: Place, to: Place): Step {
+  return (state) => {
+    if (placeOf(state.branches, childId)?.parentId !== from?.parentId)
+      return null;
+    if (locked(state, childId, from?.parentId, to?.parentId)) return null;
+    return to
+      ? { type: "branch:connect", childId, ...to }
+      : { type: "branch:disconnect", childId };
+  };
+}
+
+/** 本文が from のままのときだけ、to へ書き換える。 */
+function rewrite(noteId: string, from: string, to: string): Step {
   return (state) => {
     const note = state.notes.find((n) => n.id === noteId);
-    if (!note) return null;
+    if (!note || note.content !== from || note.contentLocked) return null;
     return {
       type: "note:update-content",
       noteId,
-      content,
+      content: to,
       operationId: crypto.randomUUID(),
       expectedContentRevision: note.contentRevision,
       expectedPhaseRevision: state.phaseRevision,
@@ -79,21 +107,28 @@ export function useMindMapHistory({
 }: UseMindMapHistoryOptions) {
   const done = useRef<Entry[]>([]);
   const undone = useRef<Entry[]>([]);
-  // 返事を待っている書き足し（operationId）と書き換え（operationId → 前後の本文）。
-  const growing = useRef(new Set<string>());
+  // 返事を待っている書き足し（operationId → 送った時刻）と書き換え（operationId → 前後の本文）。
+  const growing = useRef(new Map<string, number>());
   const rewriting = useRef(
-    new Map<string, { noteId: string; before: string; after: string }>(),
+    new Map<
+      string,
+      { at: number; noteId: string; before: string; after: string }
+    >(),
   );
-  // 戻す・やり直すで送った書き換えの operationId。返事が来ても履歴に積まない。
-  const replaying = useRef(new Set<string>());
+  // 戻す・やり直すで送った操作の結果を待っている間は、次を送らない。
+  const [pendingUntil, setPendingUntil] = useState<number | null>(null);
   const [, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const options = useRef({ send, enabled, read, now });
   options.current = { send, enabled, read, now };
 
   const push = useCallback(
-    (undo: Step, redo: Step) => {
-      done.current.push({ at: options.current.now(), undo, redo });
+    (at: number, undo: Step, redo: Step) => {
+      // 返事を待つ間にほかの操作をしても、送った順に並べる。
+      const index = done.current.findIndex((entry) => entry.at > at);
+      const entry = { at, undo, redo };
+      if (index === -1) done.current.push(entry);
+      else done.current.splice(index, 0, entry);
       undone.current = [];
       refresh();
     },
@@ -105,13 +140,20 @@ export function useMindMapHistory({
     undone.current = [];
     growing.current.clear();
     rewriting.current.clear();
+    setPendingUntil(null);
     refresh();
   }, [refresh]);
+
+  // 切ったら捨てる（入れ直したときに、前の操作を戻せるようにしない）。
+  useEffect(() => {
+    if (!enabled) clear();
+  }, [enabled, clear]);
 
   const observeOutgoing = useCallback(
     (message: ClientMessage) => {
       if (!options.current.enabled) return;
       const state = options.current.read();
+      const at = options.current.now();
       switch (message.type) {
         case "branch:connect": {
           const before = placeOf(state.branches, message.childId);
@@ -121,9 +163,14 @@ export function useMindMapHistory({
               message.beforeChildId === before.beforeChildId ||
               message.beforeChildId === message.childId);
           if (unchanged) return;
+          const after: Place = {
+            parentId: message.parentId,
+            beforeChildId: message.beforeChildId ?? null,
+          };
           push(
-            () => backTo(message.childId, before),
-            () => message,
+            at,
+            moveBranch(message.childId, after, before),
+            moveBranch(message.childId, before, after),
           );
           return;
         }
@@ -131,82 +178,127 @@ export function useMindMapHistory({
           const before = placeOf(state.branches, message.childId);
           if (!before) return;
           push(
-            () => backTo(message.childId, before),
-            () => message,
+            at,
+            moveBranch(message.childId, null, before),
+            moveBranch(message.childId, before, null),
           );
           return;
         }
         case "branch:grow":
-          growing.current.add(message.operationId);
+          growing.current.set(message.operationId, at);
           return;
         case "note:create":
-          if (message.operationId) growing.current.add(message.operationId);
+          if (message.operationId) growing.current.set(message.operationId, at);
           return;
         case "note:update-content": {
-          if (replaying.current.delete(message.operationId)) return;
-          const note = state.notes.find((n) => n.id === message.noteId);
-          if (!note || note.content === message.content) return;
+          // 保存を待っている書き換えがあれば、その本文が「前」。
+          const waiting = [...rewriting.current.values()]
+            .filter((change) => change.noteId === message.noteId)
+            .at(-1);
+          const before =
+            waiting?.after ??
+            state.notes.find((n) => n.id === message.noteId)?.content;
+          if (before === undefined || before === message.content) return;
           rewriting.current.set(message.operationId, {
+            at,
             noteId: message.noteId,
-            before: note.content,
+            before,
             after: message.content,
           });
           return;
         }
+        default:
+          if (changesBoard(message) && undone.current.length > 0) {
+            undone.current = [];
+            refresh();
+          }
       }
     },
-    [push],
+    [push, refresh],
   );
 
   const applyMessage = useCallback(
     (message: ServerMessage) => {
-      if (message.type === "snapshot" || message.type === "phase:updated") {
-        clear();
-        return;
-      }
-      if (message.type === "error" && message.operationId !== undefined) {
-        growing.current.delete(message.operationId);
-        rewriting.current.delete(message.operationId);
-        return;
-      }
-      if (message.type === "note:inserted" && message.operationId) {
-        if (!growing.current.delete(message.operationId)) return;
-        const noteId = message.note.id;
-        push(
-          () => ({ type: "note:delete", noteId }),
-          () => ({ type: "note:undelete", noteId }),
-        );
-        return;
-      }
-      if (message.type === "note:content-saved") {
-        const change = rewriting.current.get(message.operationId);
-        if (!change) return;
-        rewriting.current.delete(message.operationId);
-        push(
-          rewrite(change.noteId, change.before),
-          rewrite(change.noteId, change.after),
-        );
+      switch (message.type) {
+        case "snapshot":
+        case "phase:updated":
+        // 決めた・成果を出した後は、結果の形を戻さない。
+        case "decision:updated":
+        case "outcome:published":
+          clear();
+          return;
+        case "error":
+          if (message.operationId !== undefined) {
+            growing.current.delete(message.operationId);
+            rewriting.current.delete(message.operationId);
+          }
+          setPendingUntil(null);
+          return;
+        case "note:inserted": {
+          setPendingUntil(null);
+          const at =
+            message.operationId === undefined
+              ? undefined
+              : growing.current.get(message.operationId);
+          if (at === undefined || message.operationId === undefined) return;
+          growing.current.delete(message.operationId);
+          const noteId = message.note.id;
+          push(
+            at,
+            (state) =>
+              state.notes.some((n) => n.id === noteId) && !locked(state, noteId)
+                ? { type: "note:delete", noteId }
+                : null,
+            (state) =>
+              state.notes.some((n) => n.id === noteId)
+                ? null
+                : { type: "note:undelete", noteId },
+          );
+          return;
+        }
+        case "note:content-saved": {
+          setPendingUntil(null);
+          const change = rewriting.current.get(message.operationId);
+          if (!change) return;
+          rewriting.current.delete(message.operationId);
+          push(
+            change.at,
+            rewrite(change.noteId, change.after, change.before),
+            rewrite(change.noteId, change.before, change.after),
+          );
+          return;
+        }
+        case "branch:added":
+        case "branch:reordered":
+        case "branch:deleted":
+        case "note:deleted":
+          setPendingUntil(null);
+          return;
       }
     },
     [clear, push],
   );
 
+  const pending = pendingUntil !== null && options.current.now() < pendingUntil;
+
   const replay = useCallback(
-    (direction: "undo" | "redo") => {
-      if (!options.current.enabled) return;
+    (direction: "undo" | "redo"): boolean => {
+      if (!options.current.enabled || pending) return false;
       const from = direction === "undo" ? done : undone;
       const to = direction === "undo" ? undone : done;
       const entry = from.current.pop();
-      if (!entry) return;
-      to.current.push(entry);
-      refresh();
+      if (!entry) return false;
       const message = entry[direction](options.current.read());
-      if (!message) return;
-      if (message.type === "note:update-content")
-        replaying.current.add(message.operationId);
-      options.current.send(message);
+      // 板が変わって送れない操作は、捨てる（何も起きない一押しを残さない）。
+      if (message) {
+        to.current.push(entry);
+        if (options.current.send(message) !== false)
+          setPendingUntil(options.current.now() + PENDING_LIMIT_MS);
+      }
+      refresh();
+      return message !== null;
     },
-    [refresh],
+    [pending, refresh],
   );
   const undo = useCallback(() => replay("undo"), [replay]);
   const redo = useCallback(() => replay("redo"), [replay]);
@@ -215,6 +307,8 @@ export function useMindMapHistory({
   return {
     canUndo: latest !== undefined,
     canRedo: enabled && undone.current.length > 0,
+    /** 戻した・やり直した結果を待っている間。 */
+    pending,
     /** 次の元に戻すで戻る操作の時刻。戻せる操作が無ければ null。 */
     undoAt: latest?.at ?? null,
     undo,

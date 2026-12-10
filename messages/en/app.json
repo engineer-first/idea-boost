@@ -2218,8 +2218,8 @@
   "freeBoard": {
     "mindMap": {
       "center": "Theme",
-      "undo": "Undo the last map change",
-      "redo": "Redo the map change",
+      "undo": "Undo the last mind map change",
+      "redo": "Redo the mind map change",
       "redoName": "Redo"
     },
     "composer": {

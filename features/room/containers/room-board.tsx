@@ -92,6 +92,7 @@ import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import {
+  changesBoard,
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
@@ -463,10 +464,17 @@ export function RoomBoard({
       isBoardFeatureOn(roomState.boardFeatures, "branch"),
     read: () => mindMapHistoryStateRef.current,
   });
+  // マインドマップの部屋で、戻した順（マインドマップの操作か、それ以外か）。やり直すは新しい順にたどる。
+  // 新しく板を変えたら、やり直せるものは無くなる。
+  const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
+    [],
+  );
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
     mindMapHistory.observeOutgoing(message);
+    if (changesBoard(message))
+      setUndoSources((current) => (current.length === 0 ? current : []));
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -1637,25 +1645,45 @@ export function RoomBoard({
     mindMapHistory.undoAt !== null &&
     mindMapHistory.undoAt >
       Math.max(noteUndoAt, boardImages.undoAt ?? Number.NEGATIVE_INFINITY);
-  // やり直しは、戻したマインドマップの操作があればそれを先にやり直す。
-  const historyRedo = mindMapHistory.canRedo
-    ? {
-        state: {
-          label: mindMapMessages("redo"),
-          reason: null,
-          disabled: false,
-        },
-        run: mindMapHistory.redo,
-        names: {
-          redoName: mindMapMessages("redoName"),
-          redoDescription: mindMapMessages("redo"),
-        },
-      }
-    : {
-        state: moveHistory.redoState,
-        run: moveHistory.redo,
-        names: {},
-      };
+  // マインドマップの部屋では、戻した順を新しいほうからやり直す。戻した後に板を変えたら、やり直さない。
+  const redoSource = undoSources.at(-1);
+  const popUndoSource = () => setUndoSources((current) => current.slice(0, -1));
+  const historyRedo = !mindMapLayoutOn
+    ? { state: moveHistory.redoState, run: moveHistory.redo, names: {} }
+    : redoSource === "map" && mindMapHistory.canRedo
+      ? {
+          state: {
+            label: mindMapMessages("redo"),
+            reason: null,
+            disabled: mindMapHistory.pending,
+          },
+          run: () => {
+            if (mindMapHistory.redo()) popUndoSource();
+          },
+          names: {
+            redoName: mindMapMessages("redoName"),
+            redoDescription: mindMapMessages("redo"),
+          },
+        }
+      : redoSource === "other"
+        ? {
+            state: moveHistory.redoState,
+            run: () => {
+              popUndoSource();
+              moveHistory.redo();
+            },
+            names: {},
+          }
+        : {
+            state: { ...moveHistory.redoState, reason: null, disabled: true },
+            run: () => {},
+            names: {},
+          };
+  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。
+  const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
+    if (run() === false) return;
+    if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
+  };
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
@@ -1689,8 +1717,9 @@ export function RoomBoard({
           })
         : null;
     const operationId = crypto.randomUUID();
+    // 自分で書いた付箋ではないので、元に戻すの履歴に入れない（最初の Ctrl/⌘+Z でテーマが消えないように）。
     if (
-      send({
+      sendRaw({
         type: "note:create",
         content: roomName.name ?? mindMapFallbackName,
         operationId,
@@ -1706,7 +1735,7 @@ export function RoomBoard({
     roomId,
     roomName.name,
     mindMapFallbackName,
-    send,
+    sendRaw,
     sharedNoteCount,
   ]);
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
@@ -2027,8 +2056,8 @@ export function RoomBoard({
                   disabled: false,
                 },
                 redo: historyRedo.state,
-                pending: false,
-                onUndo: mindMapHistory.undo,
+                pending: mindMapHistory.pending,
+                onUndo: undoFrom("map", mindMapHistory.undo),
                 onRedo: historyRedo.run,
                 ...historyRedo.names,
                 undoName: notifications("undo"),
@@ -2044,7 +2073,7 @@ export function RoomBoard({
                   },
                   redo: historyRedo.state,
                   pending: false,
-                  onUndo: boardImages.undo,
+                  onUndo: undoFrom("other", boardImages.undo),
                   onRedo: historyRedo.run,
                   ...historyRedo.names,
                   undoName: notifications("undo"),
@@ -2065,7 +2094,7 @@ export function RoomBoard({
                     },
                     redo: historyRedo.state,
                     pending: false,
-                    onUndo: () => undelete("history"),
+                    onUndo: undoFrom("other", () => undelete("history")),
                     onRedo: historyRedo.run,
                     ...historyRedo.names,
                     undoName: notifications("undo"),
@@ -2075,7 +2104,7 @@ export function RoomBoard({
                     undo: moveHistory.undoState,
                     redo: historyRedo.state,
                     pending: moveHistory.pending,
-                    onUndo: moveHistory.undo,
+                    onUndo: undoFrom("other", moveHistory.undo),
                     onRedo: historyRedo.run,
                     ...historyRedo.names,
                   }

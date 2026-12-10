@@ -6364,6 +6364,34 @@ describe("フリーボード", () => {
       expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
     });
 
+    it("自動で置いたテーマの付箋は、元に戻すで消さない", () => {
+      savePendingMindMapCenter(ROOM_ID);
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+        roomName: "新しい機能",
+        boardMode: "free",
+        boardFeatures: { pen: true, autoLayout: true },
+      });
+      const [create] = creates(socket);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
+          operationId: create.operationId,
+        }),
+      );
+      fireEvent.keyDown(screen.getByTestId("board-scroller"), {
+        key: "z",
+        ctrlKey: true,
+      });
+      expect(
+        socket.sent
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === "note:delete"),
+      ).toEqual([]);
+    });
+
     it("板に付箋がもうあるときは、真ん中の付箋を足さない", () => {
       savePendingMindMapCenter(ROOM_ID);
       const { socket } = connectWithSnapshot([protocolNote()], {
@@ -6681,6 +6709,15 @@ describe("フリーボード", () => {
           childId: TARGET_NOTE_ID,
           beforeChildId: SECOND_ID,
         });
+        // 戻した結果が届くまでは、次を送らない。
+        expect(screen.getByRole("button", { name: "やり直す" })).toBeDisabled();
+        act(() =>
+          socket.simulateServerMessage({
+            type: "branch:reordered",
+            childId: TARGET_NOTE_ID,
+            beforeChildId: SECOND_ID,
+          }),
+        );
         // やり直すボタンは、移動ではなくマインドマップの操作をやり直すと名乗る。
         expect(screen.getByRole("button", { name: "やり直す" })).toBeEnabled();
         fireEvent.keyDown(scroller, {
@@ -6695,6 +6732,35 @@ describe("フリーボード", () => {
           beforeChildId: null,
         });
         expect(connects(socket)).toHaveLength(3);
+      });
+
+      it("戻した後に別の付箋をつなぎ直したら、やり直すは押せない", async () => {
+        const { socket } = mapWithBranches();
+        const before = at(TARGET_NOTE_ID);
+        const dy = at(SECOND_ID).y - before.y + 60;
+        const hand = grab(TARGET_NOTE_ID);
+        await hand.move(10, dy);
+        hand.drop(10, dy);
+        fireEvent.keyDown(screen.getByTestId("board-scroller"), {
+          key: "z",
+          ctrlKey: true,
+        });
+        act(() =>
+          socket.simulateServerMessage({
+            type: "branch:reordered",
+            childId: TARGET_NOTE_ID,
+            beforeChildId: SECOND_ID,
+          }),
+        );
+        expect(screen.getByRole("button", { name: "やり直す" })).toBeEnabled();
+        const other = grab(SECOND_ID);
+        const up = at(TARGET_NOTE_ID).y - at(SECOND_ID).y - 20;
+        await other.move(10, up);
+        other.drop(10, up);
+        expect(connects(socket).at(-1)).toMatchObject({ childId: SECOND_ID });
+        expect(
+          screen.getByRole("button", { name: "移動をやり直す" }),
+        ).toBeDisabled();
       });
 
       it("根と子を一緒に選んで子を掴んでも、動かすのは子だけ（離しても根の移動を取り消さない）", async () => {
