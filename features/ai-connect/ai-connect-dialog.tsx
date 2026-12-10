@@ -50,6 +50,12 @@ export type AiConnectDialogProps = {
   /** 続きのキャンバスの元の成果の ID。あれば、待ち受けを始める 1 行を出す（ADR 0057）。 */
   listenRoomId?: string | null;
   onRetry: () => void;
+  /** つないだ AI をすべて外す。つないであるときだけ「外す」を出す。 */
+  onDisconnect?: () => void;
+  /** 外している途中。 */
+  disconnecting?: boolean;
+  /** 外せなかった。 */
+  disconnectFailed?: boolean;
   /** ゲストが Google でログインする。ログイン後はこのダイアログを開いた画面へ戻る。 */
   onSignIn?: () => Promise<void>;
   onToolAction?: (tool: AiConnectToolId, action: AiConnectToolAction) => void;
@@ -83,6 +89,9 @@ export function AiConnectDialog({
   justConnected = null,
   listenRoomId = null,
   onRetry,
+  onDisconnect,
+  disconnecting = false,
+  disconnectFailed = false,
   onSignIn,
   onToolAction,
   onCopied,
@@ -192,12 +201,36 @@ export function AiConnectDialog({
               <span>{t("unavailable")}</span>
             ) : data && data.connections.length > 0 ? (
               <div>
-                <p className="inline-flex items-center gap-2 font-semibold text-state-decided-text">
-                  <CircleCheck aria-hidden="true" className="size-5" />
-                  {justConnected
-                    ? t("justConnected", { name: justConnected })
-                    : t("connected")}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-2 font-semibold text-state-decided-text">
+                    <CircleCheck aria-hidden="true" className="size-5" />
+                    {justConnected
+                      ? t("justConnected", { name: justConnected })
+                      : t("connected")}
+                  </p>
+                  {onDisconnect ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ml-auto min-h-11"
+                      disabled={disconnecting}
+                      onClick={onDisconnect}
+                    >
+                      {disconnecting ? (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="size-4 animate-spin motion-reduce:animate-none"
+                        />
+                      ) : null}
+                      {t("disconnect")}
+                    </Button>
+                  ) : null}
+                </div>
+                {onDisconnect && disconnectFailed ? (
+                  <p className="pl-7 text-sm text-danger-text">
+                    {t("disconnectError")}
+                  </p>
+                ) : null}
                 <ul className="mt-1 space-y-0.5 pl-7 text-sm text-muted-foreground">
                   {data.connections.map((connection) => (
                     <li
