@@ -12,6 +12,8 @@ export type RoomEntryFieldProps = Omit<
   error?: string;
   // エラーが無い間だけ、エラー用の余白に出す補助（テーマの例など）。
   hint?: ReactNode;
+  // 見出しと説明で何の欄か分かるときは、名前を読み上げだけに残す。
+  hideLabel?: boolean;
 };
 
 // 作成・参加で入力の寸法とエラー用の余白を揃える。検証・送信処理は持たない。
@@ -20,6 +22,7 @@ export function RoomEntryField({
   label,
   error,
   hint,
+  hideLabel = false,
   className,
   ...inputProps
 }: RoomEntryFieldProps) {
@@ -27,7 +30,10 @@ export function RoomEntryField({
   return (
     <div>
       <Field className="gap-2">
-        <FieldLabel htmlFor={id} className="leading-5">
+        <FieldLabel
+          htmlFor={id}
+          className={cn("leading-5", hideLabel && "sr-only")}
+        >
           {label}
         </FieldLabel>
         <Input

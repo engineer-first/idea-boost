@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
@@ -87,16 +87,8 @@ export function CreateRoomSectionView({
     >
       <div className={styles.createLayout}>
         <div className={styles.createMain}>
-          {!custom && (
-            <CardHeader className={styles.createHeader}>
-              <h2>
-                <span>{t("titleLead")}</span>
-                {/* 英語は語の間に空白が要る。区切りの span の中の行末の空白は消えるので外に置く。 */}
-                {t("titleGap")}
-                <span>{t("titleRest")}</span>
-              </h2>
-            </CardHeader>
-          )}
+          {/* 一言の見出しは出さず（2026-12-10 オーナーの指摘）、読み上げで辿れる見出しだけ残す。 */}
+          {!custom && <h2 className="sr-only">{t("sectionTitle")}</h2>}
           <CardContent className={styles.createContent}>
             <form
               className="flex w-full flex-col gap-1"
