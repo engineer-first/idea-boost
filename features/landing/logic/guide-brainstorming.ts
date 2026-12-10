@@ -14,7 +14,7 @@ export const brainstormingGuide: Guide = {
     "ブレスト うまくいかない",
   ],
   datePublished: "2026-11-27",
-  dateModified: "2026-11-27",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "rules",
@@ -103,6 +103,16 @@ export const brainstormingGuide: Guide = {
   ],
   faq: [
     {
+      question: "ブレインストーミングのやり方は？",
+      answer:
+        "お題を「どうしたら〜できる？」の問いにしてから、まず各自が黙って付箋に1枚1案で書き、そのあと順番に共有して、ほかの人の案に乗っかって広げます。最初から話し合うより、書く時間を先に取るほうが、順番待ちがなく全員の案が出ます。Idea Boostには、この「一人で書く → 共有する」の流れとタイマーが入っています。",
+    },
+    {
+      question: "ブレストのルールは？",
+      answer:
+        "アレックス・オズボーンが示した4つのルール、①批判しない（判断は後で）、②自由奔放な案を歓迎する、③質より量、④ほかの人の案に乗っかって組み合わせる、が基本です。どれも、案を出す時間と選ぶ時間を分けるためのルールです。オンラインでは、黙って書く時間を先に取ると守りやすくなります。",
+    },
+    {
       question: "ブレインストーミングは何人でやるのがよいですか？",
       answer:
         "人数に決まりはありません。黙って書く時間をとる進め方なら、人数が多くても順番待ちが起きにくく、全員の案が出ます。",
@@ -135,6 +145,7 @@ export const brainstormingGuide: Guide = {
       url: "https://archive.org/details/appliedimaginati00osbo",
     },
   ],
+  howTo: { sectionId: "steps" },
   related: [
     "idea-voting",
     "online-brainstorming-tools",

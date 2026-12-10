@@ -14,7 +14,7 @@ export const hackathonThemeExamplesGuide: Guide = {
     "社内ハッカソン テーマ",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "conditions",
@@ -284,6 +284,11 @@ export const hackathonThemeExamplesGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "ハッカソンのテーマにはどんな例がありますか？",
+      answer:
+        "「学校生活をもっと楽にする」「地域の防災」「生成AIで毎日の作業を減らす」のように、誰のどんな場面の困りごとかが想像でき、作品の答えが1つに決まらないテーマが使いやすいです。このページでは、学生・社内・地域・技術指定・初心者向けに分けて50個の例を紹介しています。",
+    },
     {
       question: "ハッカソンのテーマとお題は違いますか？",
       answer:

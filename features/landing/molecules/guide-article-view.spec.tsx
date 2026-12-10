@@ -120,3 +120,46 @@ it("英語版の解説にも同じ動画を出し、英語の見出しと日本�
     videos.length,
   );
 });
+
+it.each([
+  ["ja", "/about#author-jun", "Idea Boost 開発・運営（ギリ学生）"],
+  [
+    "en",
+    "/en/about#author-jun",
+    "Developer and operator of Idea Boost (Giri Gakusei)",
+  ],
+] as const)(
+  "%s の解説の冒頭に、書き手の名前と役割・運営者のページへのリンク・公開日と更新日を出す",
+  (locale, href, role) => {
+    const article = getGuide("hackathon-idea", locale);
+    if (!article) throw new Error("hackathon-idea がない");
+    render(<GuideArticleView guide={article} locale={locale} />);
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    if (!header) throw new Error("記事の冒頭がない");
+    expect(
+      within(header).getByRole("link", {
+        name: locale === "ja" ? "じゅん" : "Jun",
+      }),
+    ).toHaveAttribute("href", href);
+    expect(header).toHaveTextContent(role);
+    expect(
+      [...header.querySelectorAll("time")].map((time) =>
+        time.getAttribute("datetime"),
+      ),
+    ).toEqual([article.datePublished, article.dateModified]);
+  },
+);
+
+it("要約を見出しの直後に置き、問いへの答えから読めるようにする", () => {
+  render(<GuideArticleView guide={guide} locale="ja" />);
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(heading.nextElementSibling).toHaveTextContent(guide.summary);
+});
+
+it("フッターから運営者のページ（/about）へ進める", () => {
+  render(<GuideArticleView guide={guide} locale="ja" />);
+  expect(screen.getByRole("link", { name: "運営者情報" })).toHaveAttribute(
+    "href",
+    "/about",
+  );
+});

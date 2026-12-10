@@ -27,7 +27,7 @@ export const hackathonIdeaGuideEn: Guide = {
     "hackathon brainstorming",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "why",
@@ -222,6 +222,11 @@ export const hackathonIdeaGuideEn: Guide = {
   ],
   faq: [
     {
+      question: "How can a hackathon team choose an idea quickly?",
+      answer:
+        "Work in a fixed order—list problems, turn one into a “How might we…?” question, generate ideas, then vote—and at each stage write alone before sharing; that gets a team to one idea in about two hours. Vote all at once without seeing others' votes so the loudest voice does not decide. Idea Boost has these steps and timers built in, so you can run it without a facilitator.",
+    },
+    {
       question: "How long should a team spend choosing a hackathon idea?",
       answer:
         "About two hours is a good target. For short events you can halve each stage, but do not skip turning the problem into a question; it saves time later.",
@@ -243,6 +248,7 @@ export const hackathonIdeaGuideEn: Guide = {
     },
   ],
   sources: [GV_SPRINT, IDEO_HMW, DIEHL_STROEBE],
+  howTo: { sectionId: "steps", totalTime: "PT2H" },
   related: [
     "how-might-we",
     "idea-voting",

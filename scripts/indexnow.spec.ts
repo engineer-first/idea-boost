@@ -20,6 +20,8 @@ const SITEMAP_URLS = [
   `${ORIGIN}/guides/idea-voting`,
   `${ORIGIN}/en/guides`,
   `${ORIGIN}/en/guides/idea-voting`,
+  `${ORIGIN}/about`,
+  `${ORIGIN}/en/about`,
 ];
 const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -81,13 +83,6 @@ describe("変わった URL を選ぶ", () => {
     ).toEqual(SITEMAP_URLS);
   });
 
-  it("LP の文言を変えたら、日本語と英語の LP を送る", () => {
-    expect(changedUrls(["messages/en/landing.json"], SITEMAP_URLS)).toEqual([
-      `${ORIGIN}/`,
-      `${ORIGIN}/en`,
-    ]);
-  });
-
   it("LP だけの部品や英語の LP を変えたら、LP だけを送る", () => {
     for (const file of [
       "features/landing/molecules/landing-hero-section.tsx",
@@ -111,6 +106,28 @@ describe("変わった URL を選ぶ", () => {
       expect(changedUrls([file], SITEMAP_URLS)).toEqual(SITEMAP_URLS);
   });
 
+  it("運営者のページだけを変えたら、日本語と英語の /about だけを送る", () => {
+    for (const file of [
+      "app/en/about/page.tsx",
+      "app/about/page.tsx",
+      "features/landing/molecules/about-view.tsx",
+      "features/landing/logic/about-content.ts",
+    ])
+      expect(changedUrls([file], SITEMAP_URLS)).toEqual([
+        `${ORIGIN}/about`,
+        `${ORIGIN}/en/about`,
+      ]);
+  });
+
+  it("LP の文言（/about の冒頭の一言とコピーも作る）を変えたら、/about も送る", () => {
+    expect(changedUrls(["messages/ja/landing.json"], SITEMAP_URLS)).toEqual([
+      `${ORIGIN}/`,
+      `${ORIGIN}/en`,
+      `${ORIGIN}/about`,
+      `${ORIGIN}/en/about`,
+    ]);
+  });
+
   it("公開ページに関わらない変更・テスト・stories だけなら送らない", () => {
     expect(
       changedUrls(
@@ -120,7 +137,6 @@ describe("変わった URL を選ぶ", () => {
           "features/landing/logic/guide-content.spec.ts",
           "features/landing/molecules/landing-view.stories.tsx",
           "docs/prd.md",
-          "app/en/about/page.tsx",
           "features/landing/logic/landing-llms-text.ts",
         ],
         SITEMAP_URLS,

@@ -16,7 +16,7 @@ export const ideaThemeExamplesGuideEn: Guide = {
     "team brainstorming ideas",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "conditions",
@@ -331,6 +331,11 @@ export const ideaThemeExamplesGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What are good brainstorming topics for a class or team?",
+      answer:
+        "Topics that let everyone draw on their own experience and have more than one right answer work best—“make lunch break more fun” in a classroom, or “help new hires feel at home within their first month” in training. This page lists 60 topics for classrooms, training, and team meetings.",
+    },
     {
       question:
         "What is the difference between a brainstorming topic and a question?",

@@ -68,7 +68,7 @@ export function getLandingStructuredData(locale: AppLocale): StructuredData {
         publisher: { "@id": ORGANIZATION_ID },
       },
       // 運営チームの記事・動画の発信先を sameAs で示し、同じ運営元だと結び付けられるようにする。
-      getOrganizationNode(),
+      getOrganizationNode(locale),
       {
         "@type": "WebApplication",
         "@id": `${url}#app`,
@@ -78,7 +78,9 @@ export function getLandingStructuredData(locale: AppLocale): StructuredData {
         name: copy.brand,
         alternateName: ALTERNATE_NAMES,
         url,
-        description: copy.description,
+        // 1文目は一言（何のツールか）、続けて LP の説明文（キャッチコピーから始まる）。
+        description: `${copy.tagline}${locale === "ja" ? "。" : ". "}${copy.description}`,
+        slogan: copy.slogan,
         inLanguage: locale,
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",

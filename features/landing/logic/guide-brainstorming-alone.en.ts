@@ -14,7 +14,7 @@ export const brainstormingAloneGuideEn: Guide = {
     "solo brainstorming",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "steps", totalTime: "PT45M" },
   sections: [
     {
@@ -161,6 +161,11 @@ export const brainstormingAloneGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How do you brainstorm by yourself?",
+      answer:
+        "Write the problem as one “How might we…?” question, set a timer for about 10 minutes, and write ideas without judging them; then switch angles and write again. Take a break before reviewing, and pick one idea against criteria you set in advance. The key is to separate generating from choosing.",
+    },
     {
       question: "Can you brainstorm by yourself?",
       answer:

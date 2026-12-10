@@ -20,7 +20,7 @@ export const designSprintGuideEn: Guide = {
     "design sprint agenda",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-12-08",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "what",
@@ -266,6 +266,11 @@ export const designSprintGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What is a design sprint?",
+      answer:
+        "A design sprint is a five-day process for answering a big question with a prototype and real users before you commit to building. Jake Knapp started it at Google in 2010 and refined it at GV. You map the problem on Monday, sketch on Tuesday, decide on Wednesday, prototype on Thursday, and test with five customers on Friday.",
+    },
     {
       question: "Is a design sprint still useful if we cannot spend five days?",
       answer:

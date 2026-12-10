@@ -17,7 +17,7 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
     "FigJam 代わり ブレスト",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "difference",
@@ -122,6 +122,11 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "Idea BoostはMiroやFigJamと何が違いますか？",
+      answer:
+        "Miro・FigJamは何でも自由に描ける白紙のボード、Idea Boostは進行役のいらないアイデア出しツールです。Idea Boostには、課題 → 問い → 案 → 投票の手順とタイマーが最初から入っているので、進行役がいなくてもチームの一案を決められます。図や資料を自由に作るなら、Miro・FigJamが向いています。",
+    },
     {
       question: "Idea BoostはMiroやFigJamの代わりになりますか？",
       answer:

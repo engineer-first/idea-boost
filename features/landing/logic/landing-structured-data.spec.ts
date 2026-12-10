@@ -27,12 +27,19 @@ describe.each<[AppLocale, string]>([
     expect(nodeOf(locale, "WebApplication")).toMatchObject({
       name: "Idea Boost",
       url,
-      description: copy.description,
+      description: `${copy.tagline}${locale === "ja" ? "。" : ". "}${copy.description}`,
+      slogan: copy.slogan,
       inLanguage: locale,
       operatingSystem: "Web",
       offers: { "@type": "Offer", price: "0", priceCurrency: "JPY" },
       featureList: copy.features.items.map((item) => item.title),
     });
+  });
+
+  it("運営元の Organization にも、一言（何のツールか）とキャッチコピーを示す", () => {
+    const organization = nodeOf(locale, "Organization");
+    expect(organization.slogan).toBe(copy.slogan);
+    expect(String(organization.description)).toContain(copy.tagline);
   });
 
   it("サイト名を、言語によらずドメインのトップの WebSite 1つで示す", () => {

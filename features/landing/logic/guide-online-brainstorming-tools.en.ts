@@ -18,7 +18,7 @@ export const brainstormingToolsGuideEn: Guide = {
     "brainstorming tools for hackathons",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "summary",
@@ -257,8 +257,7 @@ export const brainstormingToolsGuideEn: Guide = {
   faq: [
     {
       question: "What are the best free online brainstorming tools for teams?",
-      answer:
-        "FigJam, Miro, Mural, Canva Whiteboards, Excalidraw, and Idea Boost can all be used for free. FigJam, Miro, and Mural limit how many files or boards you can edit on the free plan. Idea Boost is currently free.",
+      answer: `FigJam, Miro, Mural, Canva Whiteboards, Excalidraw, and Idea Boost can all be used for free. FigJam, Miro, and Mural limit how many files or boards you can edit on the free plan (checked on official pages on ${CHECKED_ON}). Pick FigJam or Miro to draw freely; pick Idea Boost if you want built-in steps and timers that take a team from problems to one idea without a facilitator.`,
     },
     {
       question:

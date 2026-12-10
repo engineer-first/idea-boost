@@ -53,6 +53,29 @@ it("解説の一覧と各解説を、更新日つきで載せる", () => {
   );
 });
 
+it("LP を、更新日つきで載せる", () => {
+  for (const url of ["https://ideaboost.dev", "https://ideaboost.dev/en"])
+    expect(sitemap()).toContainEqual(
+      expect.objectContaining({ url, lastModified: expect.any(String) }),
+    );
+});
+
+it("運営者のページ（/about）を、互いの言語版と更新日つきで載せる", () => {
+  const languages = {
+    ja: "https://ideaboost.dev/about",
+    en: "https://ideaboost.dev/en/about",
+    "x-default": "https://ideaboost.dev/about",
+  };
+  for (const url of [languages.ja, languages.en])
+    expect(sitemap()).toContainEqual(
+      expect.objectContaining({
+        url,
+        lastModified: expect.any(String),
+        alternates: { languages },
+      }),
+    );
+});
+
 it("ブレストツールの比較ページを載せる", () => {
   expect(sitemap().map((entry) => entry.url)).toContain(
     "https://ideaboost.dev/guides/online-brainstorming-tools",

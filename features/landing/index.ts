@@ -1,3 +1,9 @@
+export { ABOUT_UPDATED_AT } from "./logic/about-content";
+export {
+  aboutLanguageAlternates,
+  aboutUrl,
+  getAboutMetadata,
+} from "./logic/about-metadata";
 export { getGuide, getGuides } from "./logic/guide-content";
 export {
   GUIDES_PATHS,
@@ -12,6 +18,7 @@ export { getLandingEntry, type LandingEntry } from "./logic/landing-entry";
 export { getLandingLlmsText } from "./logic/landing-llms-text";
 export {
   getLandingMetadata,
+  LANDING_UPDATED_AT,
   landingLanguageAlternates,
   landingMetadata,
   landingUrl,
@@ -23,6 +30,7 @@ export {
   SITE_OPERATOR,
   type SiteOperator,
 } from "./logic/site-operator";
+export { AboutView } from "./molecules/about-view";
 export { GuideArticleView } from "./molecules/guide-article-view";
 export { GuideIndexView } from "./molecules/guide-index-view";
 export { LandingView, type LandingViewProps } from "./molecules/landing-view";
