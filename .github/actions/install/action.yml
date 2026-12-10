@@ -1,0 +1,33 @@
+name: Install dependencies
+description: node_modules を lockfile と mise.toml ごとに使い回し、無いときだけ npm ci する
+
+# CI の各ジョブが npm ci に約25秒かけていた（2026-12-10）。同じ lockfile なら中身は同じなので、
+# npm ci の直後の node_modules を保存し、次からは取り出すだけにする。
+# 保存は npm ci の直後に行い、テストやビルドが node_modules に書き足したもの（.vite など）を入れない。
+runs:
+  using: composite
+  steps:
+    - name: Restore node_modules
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'mise.toml') }}
+
+    - name: Install dependencies
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+
+    - name: Save node_modules
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    # npm ci の postinstall が作るファイルは node_modules の外にあるので、使い回したときは作り直す。
+    - name: Generate files made by postinstall
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: npm run gen:room-do-migrations

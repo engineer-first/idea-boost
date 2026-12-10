@@ -117,10 +117,13 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
   落ちたら本番を変える前に止まり、Deploy の `browser-report` が落ちたテストと前の便から入った commit の一覧を Summary に出す。
 - 画面の配置・到達性を変える PR は、push 前に手元で `npm run test:browser` の関係するファイルを回す。
   CI で確かめたいときは `gh workflow run browser.yml --ref <ブランチ>` で回せる（PR の必須チェックには数えない）。
-- unit は2つ（`unit (1/2)`・`unit (2/2)`）、Worker 系は `workers`、browser は3つに分けて並列に回す。
+- unit は4つ（`unit (1/4)`〜`unit (4/4)`）、Worker 系は2つ（`workers (1/2)`・`workers (2/2)`）、browser は3つに分けて並列に回す。
   必須チェック `test` は unit と Worker 系の成功をまとめて報告する（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)）。
-  分けた先で落ちたときは、`unit (1/2)` や `browser (2/3)` のジョブのログを読む。
-  手元で同じ分け方を再現するときは `npm run test -- --shard=1/2` のように渡す。
+  分けた先で落ちたときは、`unit (3/4)` や `workers (2/2)` のジョブのログを読む。
+  手元で同じ分け方を再現するときは `npm run test -- --shard=3/4` のように渡す。
+- unit は `pool: "threads"` で回す（子プロセスより起動が軽い。ファイルごとの分離は保つ）。
+- CI の各ジョブは [install](../../.github/actions/install/action.yml) で、`package-lock.json` と `mise.toml` が同じなら
+  前の `npm ci` の node_modules を取り出して使い、`npm ci` を飛ばす。
 - ループの PR は必須チェックを待たずに auto-merge を予約し、落ちた PR は次の build が拾う
   （[ループ開発のマージの決まり](../loop/README.md#マージの決まり)）。
 - 対象外の検査は、ステップを飛ばしてジョブを成功で終える。ジョブごと skipped にはしない

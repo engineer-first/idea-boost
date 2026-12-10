@@ -104,12 +104,13 @@ describe("PRごとのCIで待つ検査", () => {
     expect(run).toContain("git log");
   });
 
-  it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
+  it("unit は4つに分けて並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
+    // 2つでは1つ約3分かかり、PR の CI の律速だった（2026-12-10）。
     const unit = ci.jobs.unit;
     expect(unit.strategy?.["fail-fast"]).toBe(false);
-    expect(unit.strategy?.matrix.shard?.length).toBeGreaterThanOrEqual(2);
+    expect(unit.strategy?.matrix.shard).toEqual([1, 2, 3, 4]);
     const run = unit.steps.find((s) => s.name === "Run unit tests");
-    expect(run?.run).toContain("--shard=");
+    expect(run?.run).toContain("--shard=${{ matrix.shard }}/4");
     expect(run?.if).toBeUndefined();
     const gate = ci.jobs.test;
     expect(gate.needs).toEqual(["unit", "workers"]);
@@ -117,6 +118,65 @@ describe("PRごとのCIで待つ検査", () => {
     const script = JSON.stringify(gate.steps);
     expect(script).toContain("needs.unit.result");
     expect(script).toContain("needs.workers.result");
+  });
+
+  it("unit は worker_threads で回す（子プロセスより起動が軽い。分離は保つ）", async () => {
+    const { default: config } = await import("../../vitest.config.mts");
+    expect(config.test?.pool).toBe("threads");
+    expect(config.test?.isolate).not.toBe(false);
+  });
+
+  it("worker 系のテストは2つに分けて並列に回す", () => {
+    const workers = ci.jobs.workers;
+    expect(workers.strategy?.["fail-fast"]).toBe(false);
+    expect(workers.strategy?.matrix.shard).toEqual([1, 2]);
+    const run = workers.steps.find(
+      (s) => s.name === "Run worker tests (Durable Objects / D1)",
+    );
+    expect(run?.run).toContain("--shard=${{ matrix.shard }}/2");
+  });
+
+  it("CI の各ジョブは node_modules を lockfile ごとに使い回し、無いときだけ npm ci する", () => {
+    const install = parse(
+      readFileSync(
+        new URL("../actions/install/action.yml", import.meta.url),
+        "utf8",
+      ),
+    ) as {
+      runs: {
+        using: string;
+        steps: Step[] & { uses?: string; with?: Record<string, string> }[];
+      };
+    };
+    expect(install.runs.using).toBe("composite");
+    const steps = install.runs.steps as (Step & {
+      uses?: string;
+      with?: Record<string, string>;
+    })[];
+    const restore = steps.find((s) =>
+      s.uses?.startsWith("actions/cache/restore@"),
+    );
+    expect(restore?.with?.key).toContain("hashFiles('package-lock.json'");
+    const ci_ = steps.find((s) => s.run === "npm ci");
+    expect(ci_?.if).toContain("cache-hit != 'true'");
+    // 使い回したときも postinstall が作るファイルを作り直す。
+    expect(steps.some((s) => s.run?.includes("gen:room-do-migrations"))).toBe(
+      true,
+    );
+    // 保存は npm ci の直後に行い、テストやビルドが書き足したものを入れない。
+    const save = steps.findIndex((s) =>
+      s.uses?.startsWith("actions/cache/save@"),
+    );
+    expect(save).toBeGreaterThan(steps.indexOf(ci_ as Step));
+    for (const [name, job] of Object.entries(ci.jobs)) {
+      if (name === "test") continue;
+      const uses = job.steps.map((s) => (s as { uses?: string }).uses ?? "");
+      expect(uses, name).toContain("./.github/actions/install");
+      expect(
+        job.steps.some((s) => s.run === "npm ci"),
+        name,
+      ).toBe(false);
+    }
   });
 
   it("worker 系のテストは関係する変更がある PR と develop へのマージ後だけ回す", () => {
@@ -129,7 +189,7 @@ describe("PRごとのCIで待つ検査", () => {
       "Run Preview authentication and sample worker tests",
       "Run local verification worker tests",
     ]) {
-      expect(steps.find((s) => s.name === name)?.if).toBe(
+      expect(steps.find((s) => s.name === name)?.if).toContain(
         "steps.scope.outputs.workers == 'true'",
       );
     }
