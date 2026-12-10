@@ -118,3 +118,14 @@ it("専用環境では、設定した運営者名と窓口を出す", async () =
     screen.getByRole("link", { name: "お問い合わせ窓口" }),
   ).toHaveAttribute("href", "https://intra.acme.co.jp/help");
 });
+
+it("専用環境では、数字で見る Idea Boost にその環境の保存日数を出し、ゲストを使えない環境ではゲストの行を出さない", async () => {
+  vi.stubEnv("OUTCOME_RETENTION_DAYS", "30");
+  vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "acme.example");
+  mocks.user.mockResolvedValue(null);
+  await renderPage();
+  const facts = screen.getByRole("region", { name: "数字で見る Idea Boost" });
+  expect(facts).toHaveTextContent("30日");
+  expect(facts).not.toHaveTextContent("180日");
+  expect(facts).not.toHaveTextContent("ゲスト");
+});

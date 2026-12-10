@@ -83,13 +83,6 @@ describe("変わった URL を選ぶ", () => {
     ).toEqual(SITEMAP_URLS);
   });
 
-  it("LP の文言を変えたら、日本語と英語の LP を送る", () => {
-    expect(changedUrls(["messages/en/landing.json"], SITEMAP_URLS)).toEqual([
-      `${ORIGIN}/`,
-      `${ORIGIN}/en`,
-    ]);
-  });
-
   it("LP だけの部品や英語の LP を変えたら、LP だけを送る", () => {
     for (const file of [
       "features/landing/molecules/landing-hero-section.tsx",
@@ -124,6 +117,15 @@ describe("変わった URL を選ぶ", () => {
         `${ORIGIN}/about`,
         `${ORIGIN}/en/about`,
       ]);
+  });
+
+  it("LP の文言（/about の冒頭の一言とコピーも作る）を変えたら、/about も送る", () => {
+    expect(changedUrls(["messages/ja/landing.json"], SITEMAP_URLS)).toEqual([
+      `${ORIGIN}/`,
+      `${ORIGIN}/en`,
+      `${ORIGIN}/about`,
+      `${ORIGIN}/en/about`,
+    ]);
   });
 
   it("公開ページに関わらない変更・テスト・stories だけなら送らない", () => {

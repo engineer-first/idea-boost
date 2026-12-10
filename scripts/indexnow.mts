@@ -39,13 +39,14 @@ const SHARED_LANDING_PARTS = [
  * LP の文言を直すたびに全解説を送り直さないよう、LP だけを送る。
  */
 const LANDING_ONLY = [
-  /^messages\/[^/]+\/landing\.json$/,
   /^app\/page\.tsx$/,
   /^app\/en\/page\.tsx$/,
   /^public\/landing\//,
   /^features\/landing\/molecules\/landing-[^/]+\.tsx$/,
   /^features\/landing\/logic\/landing-(board-copy|outcomes)\.ts$/,
 ];
+/** LP の文言。/about の冒頭（一言とキャッチコピー）もここから作る。 */
+const LANDING_COPY = /^messages\/[^/]+\/landing\.json$/;
 /** 運営者のページ（/about・/en/about）だけに効くファイル。 */
 const ABOUT_ONLY = [
   /^app\/(en\/)?about\//,
@@ -82,7 +83,12 @@ export function changedUrls(
       guides.add(`${en ? "/en" : ""}/guides/${guide}`);
     else if (SHARED_LANDING_PARTS.some((pattern) => pattern.test(file)))
       all = true;
-    else if (LANDING_ONLY.some((pattern) => pattern.test(file))) landing = true;
+    else if (LANDING_COPY.test(file)) {
+      // /about の冒頭の一言とキャッチコピーも LP の文言から作る。
+      landing = true;
+      about = true;
+    } else if (LANDING_ONLY.some((pattern) => pattern.test(file)))
+      landing = true;
     else if (ABOUT_ONLY.some((pattern) => pattern.test(file))) about = true;
     else if (ALL_PAGES.some((pattern) => pattern.test(file))) all = true;
   }

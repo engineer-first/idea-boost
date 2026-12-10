@@ -17,13 +17,30 @@ const DEFAULT_TIMER_TOTAL_MINUTES = 80;
 
 export type SiteFact = { label: string; value: string };
 
+/** 環境ごとに変わる事実。専用環境では wrangler の vars で変わる。既定は ideaboost.dev の値。 */
+export type SiteFactsEnvironment = {
+  outcomeRetentionDays: number;
+  /** ゲスト（名前だけ）で始められるか。メールのドメインを絞った環境では使えない。 */
+  allowGuest: boolean;
+};
+
+const IDEABOOST_ENVIRONMENT: SiteFactsEnvironment = {
+  outcomeRetentionDays: DEFAULT_OUTCOME_RETENTION_DAYS,
+  allowGuest: true,
+};
+
 /**
  * 数字で見る Idea Boost。コードと設定から確かめられる事実だけを置き、
  * 利用者数・満足度など今は無い実績は書かない（2026-12-10 オーナー依頼）。
  */
-export function getSiteFacts(locale: AppLocale): SiteFact[] {
+export function getSiteFacts(
+  locale: AppLocale,
+  environment: SiteFactsEnvironment = IDEABOOST_ENVIRONMENT,
+): SiteFact[] {
   const phases = PHASE_NUMBERS.length;
   const steps = STEP_KEYS.length;
+  const days = environment.outcomeRetentionDays;
+  const keep = (fact: SiteFact | false): fact is SiteFact => fact !== false;
   if (locale === "en")
     return [
       {
@@ -35,18 +52,22 @@ export function getSiteFacts(locale: AppLocale): SiteFact[] {
         value: `${DEFAULT_TIMER_TOTAL_MINUTES} min (default for all steps)`,
       },
       { label: "Price", value: "Free (0 yen)" },
-      { label: "Guests", value: "Start by entering just a name" },
+      environment.allowGuest && {
+        label: "Guests",
+        value: "Start by entering just a name",
+      },
       { label: "Invite code", value: `${INVITE_CODE_LENGTH} characters` },
       {
         label: "Outcomes kept",
-        value: `${DEFAULT_OUTCOME_RETENTION_DAYS} days`,
+        // 0 は会が終わってから 24 時間（contracts/access-controls.ts）。
+        value: days === 0 ? "24 hours after the session" : `${days} days`,
       },
       {
         label: "Guides",
         value: `${EN_GUIDES.length} in English, ${GUIDES.length} in Japanese`,
       },
       { label: "Languages", value: "Japanese and English" },
-    ];
+    ].filter(keep);
   return [
     {
       label: "手順",
@@ -57,15 +78,21 @@ export function getSiteFacts(locale: AppLocale): SiteFact[] {
       value: `${DEFAULT_TIMER_TOTAL_MINUTES}分（全ステップの既定の時間）`,
     },
     { label: "料金", value: "0円（現在は無料）" },
-    { label: "ゲスト", value: "名前を入れるだけで始められる" },
+    environment.allowGuest && {
+      label: "ゲスト",
+      value: "名前を入れるだけで始められる",
+    },
     { label: "招待コード", value: `${INVITE_CODE_LENGTH}文字` },
-    { label: "成果の保存", value: `${DEFAULT_OUTCOME_RETENTION_DAYS}日` },
+    {
+      label: "成果の保存",
+      value: days === 0 ? "会が終わってから24時間" : `${days}日`,
+    },
     {
       label: "解説ページ",
       value: `日本語${GUIDES.length}本・英語${EN_GUIDES.length}本`,
     },
     { label: "対応言語", value: "日本語・英語" },
-  ];
+  ].filter(keep);
 }
 
 /**
@@ -100,6 +127,7 @@ export const ABOUT_COPY = {
     author: "開発・執筆",
     channels: "発信先",
     contact: "問い合わせ",
+    defaultContactLabel: "お問い合わせ（Googleフォーム）",
   },
   en: {
     title: "About Us | Idea Boost",
@@ -111,6 +139,8 @@ export const ABOUT_COPY = {
     author: "Built and written by",
     channels: "Where we publish",
     contact: "Contact",
+    /** 既定の窓口（Google フォーム）の英語の名前。LP のフッターと同じ。 */
+    defaultContactLabel: "Contact us (Google Form)",
   },
 } as const satisfies Record<
   AppLocale,
@@ -123,5 +153,6 @@ export const ABOUT_COPY = {
     author: string;
     channels: string;
     contact: string;
+    defaultContactLabel: string;
   }
 >;

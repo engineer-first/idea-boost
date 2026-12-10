@@ -4,6 +4,7 @@ import {
   ABOUT_COPY,
   getAboutIntro,
   getSiteFacts,
+  type SiteFactsEnvironment,
 } from "../logic/about-content";
 import { getAboutStructuredData } from "../logic/about-metadata";
 import type { LandingEntry } from "../logic/landing-entry";
@@ -28,12 +29,19 @@ type AboutViewProps = {
   entry: LandingEntry;
   /** この環境の運営者と窓口。専用環境では導入企業に差し替わる。 */
   operator: SiteOperator;
+  /** この環境の保存日数・ゲストの可否。省くと ideaboost.dev の値。 */
+  environment?: SiteFactsEnvironment;
 };
 
 const headingClass = "text-xl font-bold leading-snug sm:text-2xl";
 
 /** 運営者のページ（/about・/en/about）。何のサービスか・誰が運営し誰が作っているか・発信先と窓口を短く示す。 */
-export function AboutView({ locale, entry, operator }: AboutViewProps) {
+export function AboutView({
+  locale,
+  entry,
+  operator,
+  environment,
+}: AboutViewProps) {
   const copy = ABOUT_COPY[locale];
   const intro = getAboutIntro(locale);
   const author = GUIDE_AUTHOR[locale];
@@ -43,7 +51,7 @@ export function AboutView({ locale, entry, operator }: AboutViewProps) {
     locale === "en" && isDefaultOperator ? OPERATOR_NAME_EN : operator.name;
   const contactLabel =
     locale === "en" && operator.contactUrl === SITE_OPERATOR.contactUrl
-      ? "Contact us (Google Form)"
+      ? copy.defaultContactLabel
       : operator.contactLabel;
   return (
     <GuidePage locale={locale} alternateHref={ABOUT_PATHS[other]}>
@@ -72,7 +80,7 @@ export function AboutView({ locale, entry, operator }: AboutViewProps) {
             {copy.facts}
           </h2>
           <dl className="divide-y divide-[var(--lp-line)] rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)]">
-            {getSiteFacts(locale).map((fact) => (
+            {getSiteFacts(locale, environment).map((fact) => (
               <div
                 key={fact.label}
                 className="gap-4 px-5 py-3 sm:flex sm:items-baseline"
