@@ -151,7 +151,9 @@
         "loadFailed": "Couldn't load your saved flows."
       }
     },
-    "sectionTitle": "Create a room"
+    "titleLead": "From a real problem",
+    "titleGap": " ",
+    "titleRest": "to ideas people use."
   },
   "joinRoom": {
     "title": "Join a room",

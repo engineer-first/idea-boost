@@ -3,10 +3,10 @@
   gap: 6px;
   min-width: 0;
 }
-/* いま見せているステップの名前。絵の補足なので小さく、本文より薄い色で。 */
+/* いま見せているステップの名前。絵の補足なので小さくする。灰色の文字にはしない（2026-12-10 オーナーの指摘）。 */
 .caption {
   margin: 0;
-  color: var(--ib-color-muted);
+  color: var(--ib-color-ink);
   overflow: hidden;
   font-size: 12px;
   line-height: 1.5;

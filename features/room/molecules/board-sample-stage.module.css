@@ -1,12 +1,18 @@
-/* 盤面の見本の絵。本物の盤面と同じ淡い地に、縮めた付箋を並べる。 */
+/* 盤面の見本の絵。紙の暖かい地に、縮めた付箋を並べる。 */
 /* 高さは盤面と同じ縦横比で CSS が決める。幅を測る前に描いても高さが変わらない。 */
 .frame {
   position: relative;
   aspect-ratio: 720 / 440;
   overflow: hidden;
-  border: 1px solid var(--ib-color-line);
+  border: 1px solid
+    color-mix(in srgb, var(--ib-color-accent) 30%, var(--ib-color-surface));
   border-radius: var(--ib-rounded-lg);
-  background: var(--ib-color-surface-muted);
+  /* ホームに置く絵なので、灰色の面にせず、付箋を貼る紙の暖かい地にする（2026-12-10 オーナーの指摘）。 */
+  background: color-mix(
+    in srgb,
+    var(--ib-color-accent) 9%,
+    var(--ib-color-surface)
+  );
 }
 .stage {
   position: absolute;
