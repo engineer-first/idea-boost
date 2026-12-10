@@ -4,6 +4,7 @@ import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { AiConnectionsResponseSchema } from "../contracts/ai-connections";
+import { AI_REQUEST_WORKING_MS } from "../contracts/ai-requests";
 import { GRAPH_ROOT_ID, type GraphResponse } from "../contracts/outcome-graph";
 import type { PrdResponse } from "../contracts/outcome-prd";
 import worker, { type ApiWorkerEnv } from "./api-worker";
@@ -1172,6 +1173,125 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
       });
       expect(got.result.structuredContent).toMatchObject({
         request: { message: "2" },
+      });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("同じ続きのルームにいるほかの人と、その人の AI には、人の依頼が届かず答えられない", async () => {
+    const { room, continuationId, socket } = await openContinuation();
+    try {
+      const joined = await call(
+        `/api/completed-rooms/${room.roomId}/continue`,
+        {
+          method: "POST",
+          headers: {
+            Cookie: await sessionCookieFor(guest),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expectedPrincipal: guest.sub }),
+        },
+      );
+      expect(((await joined.json()) as { roomId: string }).roomId).toBe(
+        continuationId,
+      );
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: {
+            kind: "stitch-prompt",
+            message: "本人だけの頼み",
+            draft: "",
+          },
+        }),
+      );
+      const created = await nextOfType(socket, "ai-requests:updated");
+      const requestId = created.state.requests[0]?.id;
+      const guestSocket = await connectRoomAs(guest, continuationId);
+      const guestSnapshot = (await guestSocket.next()) as Record<
+        string,
+        unknown
+      >;
+      expect(guestSnapshot.aiRequests).toEqual({
+        requests: [],
+        listeningForMs: 0,
+      });
+      guestSocket.close();
+      const guestToken = await connect(guest);
+      const waited = await streamedTool(guestToken, "wait_for_my_requests", {
+        roomId: room.roomId,
+        maxWaitSeconds: 1,
+      });
+      expect(waited.result.isError).toBeFalsy();
+      expect(waited.result.structuredContent).toMatchObject({ request: null });
+      const answered = await tool(guestToken, "answer_my_request", {
+        roomId: room.roomId,
+        requestId,
+        reply: "横取り",
+        draft: "横取りした文",
+      });
+      expect(answered.isError).toBe(true);
+      // 本人の AI はそのまま受け取れる。
+      const got = await streamedTool(
+        await connect(host),
+        "wait_for_my_requests",
+        {
+          roomId: room.roomId,
+        },
+      );
+      expect(got.result.structuredContent).toMatchObject({
+        request: { id: requestId, message: "本人だけの頼み" },
+      });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("AI が受け取った依頼はやめられず、答えないまま時間がたつと次の待ち受けに渡し直す", async () => {
+    const { room, continuationId, socket } = await openContinuation();
+    try {
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: {
+            kind: "stitch-prompt",
+            message: "受け取った頼み",
+            draft: "",
+          },
+        }),
+      );
+      const created = await nextOfType(socket, "ai-requests:updated");
+      const requestId = created.state.requests[0]?.id;
+      const token = await connect(host);
+      const got = await streamedTool(token, "wait_for_my_requests", {
+        roomId: room.roomId,
+      });
+      expect(got.result.structuredContent).toMatchObject({
+        request: { id: requestId },
+      });
+      // AI が書いている間に「やめる」を押しても、答えの行き先は変えない（PRD に書いてから取り消せないため）。
+      socket.ws.send(
+        JSON.stringify({ type: "ai-request:cancel", id: requestId }),
+      );
+      let state = await nextOfType(socket, "ai-requests:updated");
+      while (state.state.requests[0]?.status === "waiting")
+        state = await nextOfType(socket, "ai-requests:updated");
+      expect(state.state.requests[0]).toMatchObject({ status: "working" });
+      await runInRoomDO(continuationId, (_instance, durable) => {
+        durable.storage.sql.exec(
+          "UPDATE ai_requests SET updated_at=updated_at-? WHERE id=?",
+          AI_REQUEST_WORKING_MS + 1,
+          requestId,
+        );
+      });
+      const again = await streamedTool(token, "wait_for_my_requests", {
+        roomId: room.roomId,
+      });
+      expect(again.result.structuredContent).toMatchObject({
+        request: { id: requestId, message: "受け取った頼み" },
       });
     } finally {
       socket.close();

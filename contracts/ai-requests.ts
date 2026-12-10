@@ -15,6 +15,8 @@ export const AI_REQUEST_OPEN_MAX = 3;
 export const AI_REQUEST_LIST_MAX = 30;
 /** 待ち受けの道具が、この長さのあいだ呼ばれていなければ「つながっていない」とみなす。 */
 export const AI_LISTENER_ACTIVE_MS = 60_000;
+/** AI が受け取ってから答えないまま、この長さがたつと、次の待ち受けに渡し直す（届かなかった・途中で止まった）。 */
+export const AI_REQUEST_WORKING_MS = 10 * 60_000;
 
 export const AiRequestIdSchema = z.guid();
 

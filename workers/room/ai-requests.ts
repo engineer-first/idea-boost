@@ -5,6 +5,7 @@ import {
   AI_LISTENER_ACTIVE_MS,
   AI_REQUEST_LIST_MAX,
   AI_REQUEST_OPEN_MAX,
+  AI_REQUEST_WORKING_MS,
   type AiRequest,
   AiRequestSchema,
   type AiRequestsState,
@@ -183,9 +184,11 @@ export class AiRequestService {
     ctx: HandlerCtx,
     message: Extract<ClientMessage, { type: "ai-request:cancel" }>,
   ): void {
-    if (!isMember(ctx.sql, ctx.userId)) return;
+    if (ctx.authorizeMutation?.() === false || !isMember(ctx.sql, ctx.userId))
+      return;
+    // やめられるのは AI が受け取る前だけ。受け取った後は、PRD に書いた版を取り消せないので答えを待つ。
     ctx.sql.exec(
-      "UPDATE ai_requests SET status='canceled', updated_at=? WHERE id=? AND user_id=? AND status IN ('waiting','working')",
+      "UPDATE ai_requests SET status='canceled', updated_at=? WHERE id=? AND user_id=? AND status='waiting'",
       Date.now(),
       message.id,
       ctx.userId,
@@ -194,6 +197,12 @@ export class AiRequestService {
   }
 
   private take(userId: string): TakenAiRequest | null {
+    // 受け取ったまま答えの無い依頼は、届かなかったか途中で止まったとみなし、待ちに戻して渡し直す。
+    this.sql.exec(
+      "UPDATE ai_requests SET status='waiting' WHERE user_id=? AND status='working' AND updated_at<?",
+      userId,
+      Date.now() - AI_REQUEST_WORKING_MS,
+    );
     const row = this.sql
       .exec<Row>(
         "SELECT id, kind, message, section, before, after, reply, status, created_at FROM ai_requests WHERE user_id=? AND status='waiting' ORDER BY created_at, rowid LIMIT 1",
