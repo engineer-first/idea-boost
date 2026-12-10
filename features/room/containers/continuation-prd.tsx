@@ -24,7 +24,7 @@ import {
   claudeStartUrl,
   PrdConnectorGuide,
 } from "../molecules/prd-connector-guide";
-import { OutcomePrdView } from "../organisms/outcome-prd-view";
+import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
 
 export type ContinuationPrdProps = {
@@ -40,6 +40,8 @@ export type ContinuationPrdProps = {
   materials: () => PrdBoardMaterials | null;
   /** 同時に書く文書の接続。テストと stories で差し替える。 */
   connect?: ConnectPrdDoc;
+  /** 自分の AI が待ち受けていれば、その場で節の続きを頼む（ADR 0057）。 */
+  ai?: PrdAiAsk;
 };
 
 /** 雛形で最初から入れる節と、入れる決めた内容。 */
@@ -91,6 +93,7 @@ export function ContinuationPrd({
   onMove,
   materials,
   connect,
+  ai,
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
@@ -100,6 +103,14 @@ export function ContinuationPrd({
     { connect },
   );
   const bodies = useSectionBodies(prdDoc.doc);
+  // 自分の AI が節に答えたら、節の書き手（AI の印）を読み直す。本文は文書で届いている。
+  const answered = ai?.answered ?? 0;
+  const seenAnswered = useRef(answered);
+  useEffect(() => {
+    if (answered === seenAnswered.current) return;
+    seenAnswered.current = answered;
+    void load();
+  }, [answered, load]);
 
   // 雛形：版 0（まだ誰も書いていない）で、文書にも打たれていない節にだけ入れる。
   // 先に誰かが書いていれば版が違うので、サーバーが書かずに最新を返す。
@@ -177,6 +188,7 @@ export function ContinuationPrd({
                 : null;
             },
           }}
+          aiAsk={ai}
           continueUrl={
             continueAllowed
               ? (section: PrdSectionKey, label: string) =>

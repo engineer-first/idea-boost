@@ -24,9 +24,11 @@ import type {
 } from "@/contracts/ai-connections";
 import {
   AI_CONNECT_TOOL_IDS,
+  AI_LISTEN_TOOL_IDS,
   type AiConnectCopy,
   type AiConnectToolId,
   aiConnectTool,
+  aiListenCommand,
 } from "./ai-connect-tools";
 
 export type AiConnectDialogState =
@@ -36,8 +38,8 @@ export type AiConnectDialogState =
 
 /** カードの操作。install：追加リンクを開いた、open：コピーして追加の画面を開いた、copy：1 行をコピーした。 */
 export type AiConnectToolAction = "install" | "open" | "copy";
-/** どこでコピーしたか。card：道具のカード、manual：手動で入れる、prompt：頼む文。 */
-export type AiConnectCopyPlace = "card" | "manual" | "prompt";
+/** どこでコピーしたか。card：道具のカード、manual：手動で入れる、prompt：頼む文、listen：待ち受けを始める 1 行。 */
+export type AiConnectCopyPlace = "card" | "manual" | "prompt" | "listen";
 
 export type AiConnectDialogProps = {
   open: boolean;
@@ -45,6 +47,8 @@ export type AiConnectDialogProps = {
   state: AiConnectDialogState;
   /** ダイアログを開いている間に、新しくつながった AI の名前。 */
   justConnected?: string | null;
+  /** 続きのキャンバスの元の成果の ID。あれば、待ち受けを始める 1 行を出す（ADR 0057）。 */
+  listenRoomId?: string | null;
   onRetry: () => void;
   /** ゲストが Google でログインする。ログイン後はこのダイアログを開いた画面へ戻る。 */
   onSignIn?: () => Promise<void>;
@@ -77,6 +81,7 @@ export function AiConnectDialog({
   onOpenChange,
   state,
   justConnected = null,
+  listenRoomId = null,
   onRetry,
   onSignIn,
   onToolAction,
@@ -91,6 +96,7 @@ export function AiConnectDialog({
   const [manualTool, setManualTool] = useState<AiConnectToolId>("claude");
   const [copied, setCopied] = useState<CopyResult>(null);
   const toolsHeadingId = useId();
+  const listenHeadingId = useId();
 
   const data = state.status === "ready" ? state.data : null;
   const url = data?.url ?? null;
@@ -329,6 +335,57 @@ export function AiConnectDialog({
                 })}
               </ul>
             </section>
+
+            {listenRoomId ? (
+              <section aria-labelledby={listenHeadingId} className="space-y-3">
+                <div className="space-y-1">
+                  <h3 id={listenHeadingId} className="text-base font-bold">
+                    {t("listen.title")}
+                  </h3>
+                  <p className="text-sm leading-6">{t("listen.lead")}</p>
+                </div>
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {AI_LISTEN_TOOL_IDS.map((id) => {
+                    const name = tools(`${id}.name`);
+                    const key = `listen-${id}`;
+                    const command = aiListenCommand(
+                      id,
+                      t("listen.prompt", { roomId: listenRoomId }),
+                    );
+                    return (
+                      <li
+                        key={id}
+                        data-testid={`ai-listen-tool-${id}`}
+                        className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3"
+                      >
+                        <p className="text-base font-bold">{name}</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11 w-full"
+                          aria-label={t("listen.copy", { tool: name })}
+                          onClick={() =>
+                            void copy(key, command, id, "command", "listen")
+                          }
+                        >
+                          <Copy aria-hidden="true" />
+                          {t("listen.copyShort")}
+                        </Button>
+                        <p
+                          aria-live="polite"
+                          className="min-h-0 text-sm leading-6"
+                        >
+                          {copyStatus(key)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {t("listen.next")}
+                </p>
+              </section>
+            ) : null}
 
             <section className="space-y-2 rounded-lg bg-muted px-4 py-3">
               <h3 className="text-base font-bold">{t("afterTitle")}</h3>

@@ -5,4 +5,5 @@ export {
   type AiConnectEntry,
   AiConnectProvider,
   useAiConnect,
+  useAiConnectListenRoom,
 } from "./ai-connect-provider";

@@ -778,6 +778,183 @@ describe("useRoomBoardInteractions cursor input", () => {
     );
   });
 
+  it.each(["zoom-in", "zoom-out", "none"] as const)(
+    "ボードの上ではマイ付箋をボードの倍率で運び、離した位置と大きさが運んでいた見た目に一致する（%s・パン後）",
+    (zoomAction) => {
+      // ＋−の拡大縮小は滑らかに寄せるので、寄せ終わってから運ぶ。
+      vi.useFakeTimers({
+        toFake: [
+          "setTimeout",
+          "clearTimeout",
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+        ],
+      });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const note = buildNote({
+        id: "private-board",
+        content: "ボードへ出す案",
+        visibility: "private",
+      });
+      const { result, onPrivateNotePublish, viewport } = setup({
+        withPrivateNote: true,
+        privateNotes: [note],
+        sharing: buildSharingState({
+          status: "active",
+          currentIndex: 0,
+          order: [
+            {
+              userId: "11111111-1111-4111-8111-111111111111",
+              name: "本人",
+              color: "yellow",
+            },
+          ],
+        }),
+      });
+      act(() => {
+        // 中ボタンで盤面を動かしてから拡大・縮小する。
+        result.current.onCanvasPointerDown({
+          button: 1,
+          clientX: 100,
+          clientY: 100,
+          currentTarget: viewport,
+          pointerId: 1,
+          preventDefault: vi.fn(),
+          stopPropagation: vi.fn(),
+          target: viewport,
+        } as unknown as PointerEvent<HTMLDivElement>);
+        result.current.onCanvasPointerMove({
+          clientX: 170,
+          clientY: 130,
+          currentTarget: viewport,
+          pointerId: 1,
+        } as unknown as PointerEvent<HTMLDivElement>);
+        result.current.onCanvasPointerEnd({
+          pointerId: 1,
+        } as unknown as PointerEvent<HTMLDivElement>);
+        if (zoomAction === "zoom-in") result.current.onZoomIn();
+        if (zoomAction === "zoom-out") result.current.onZoomOut();
+        vi.advanceTimersByTime(600);
+      });
+      const camera = result.current.camera;
+      if (zoomAction === "zoom-in") expect(camera.zoom).toBeGreaterThan(1);
+      if (zoomAction === "zoom-out") expect(camera.zoom).toBeLessThan(1);
+      if (zoomAction === "none") expect(camera.zoom).toBe(1);
+
+      // 欄の中の付箋（200×150）を、左から 50・上から 40 の所で掴む。
+      const noteCard = document.createElement("button");
+      noteCard.getBoundingClientRect = () => new DOMRect(600, 200, 200, 150);
+      act(() =>
+        result.current.onPrivateNoteDragStart(note.id, {
+          pointerId: 41,
+          clientX: 650,
+          clientY: 240,
+          currentTarget: noteCard,
+        } as unknown as PointerEvent<HTMLButtonElement>),
+      );
+      expect(result.current.dragPreview).toMatchObject({
+        left: 600,
+        top: 200,
+        width: 200,
+        height: 150,
+      });
+      expect(result.current.dragPreview?.boardZoom).toBeUndefined();
+
+      act(() =>
+        result.current.onPointerMove({
+          pointerId: 41,
+          clientX: 300,
+          clientY: 320,
+        } as unknown as PointerEvent<HTMLDivElement>),
+      );
+      const preview = result.current.dragPreview;
+      if (!preview) throw new Error("マイ付箋のドラッグプレビューがありません");
+      const noteHeight = getNoteHeight(note.content, note.fontSize);
+      expect(preview.boardZoom).toBeCloseTo(camera.zoom);
+      expect(preview.unscaledNoteHeight).toBe(noteHeight);
+      expect(preview.width).toBeCloseTo(NOTE_WIDTH * camera.zoom);
+      expect(preview.height).toBeCloseTo(noteHeight * camera.zoom);
+      // 掴んだ所（幅の 1/4・高さの 40/150）がカーソルの下に残る。
+      expect(preview.left).toBeCloseTo(300 - (50 / 200) * preview.width);
+      expect(preview.top).toBeCloseTo(320 - (40 / 150) * preview.height);
+
+      act(() =>
+        result.current.onPointerEnd({
+          pointerId: 41,
+          clientX: 300,
+          clientY: 320,
+          target: viewport,
+        } as unknown as PointerEvent<HTMLDivElement>),
+      );
+      expect(onPrivateNotePublish).toHaveBeenCalledTimes(1);
+      const [, x, y] = onPrivateNotePublish.mock.calls[0] as [
+        string,
+        number,
+        number,
+      ];
+      // 置いた付箋の左上は、運んでいた見た目の左上と同じ画面の位置に来る。
+      const viewportRect = viewport.getBoundingClientRect();
+      expect(viewportRect.left + camera.x + x * camera.zoom).toBeCloseTo(
+        preview.left,
+      );
+      expect(viewportRect.top + camera.y + y * camera.zoom).toBeCloseTo(
+        preview.top,
+      );
+    },
+  );
+
+  it("ボードの上で大きさを変えたマイ付箋を欄へ戻すと、欄の中の大きさに戻る", () => {
+    const note = buildNote({ id: "private-back", visibility: "private" });
+    const { result } = setup({
+      withPrivateNote: true,
+      privateNotes: [note],
+      sharing: buildSharingState({
+        status: "active",
+        currentIndex: 0,
+        order: [
+          {
+            userId: "11111111-1111-4111-8111-111111111111",
+            name: "本人",
+            color: "yellow",
+          },
+        ],
+      }),
+    });
+    const noteCard = document.createElement("button");
+    noteCard.getBoundingClientRect = () => new DOMRect(600, 200, 180, 120);
+    act(() =>
+      result.current.onPrivateNoteDragStart(note.id, {
+        pointerId: 42,
+        clientX: 650,
+        clientY: 240,
+        currentTarget: noteCard,
+      } as unknown as PointerEvent<HTMLButtonElement>),
+    );
+    act(() =>
+      result.current.onPointerMove({
+        pointerId: 42,
+        clientX: 300,
+        clientY: 320,
+      } as unknown as PointerEvent<HTMLDivElement>),
+    );
+    expect(result.current.dragPreview?.boardZoom).toBe(1);
+    expect(result.current.dragPreview?.width).toBe(NOTE_WIDTH);
+
+    act(() =>
+      result.current.onPointerMove({
+        pointerId: 42,
+        clientX: 700,
+        clientY: 300,
+      } as unknown as PointerEvent<HTMLDivElement>),
+    );
+    const preview = result.current.dragPreview;
+    expect(preview?.boardZoom).toBeUndefined();
+    expect(preview).toMatchObject({ width: 180, height: 120 });
+  });
+
   it("自分の発表順を待つ間もマイ付箋一覧内で並べ替えられる", () => {
     const first = buildNote({
       id: "private-a",

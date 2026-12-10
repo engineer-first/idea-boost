@@ -135,3 +135,22 @@ export function aiConnectTool(id: AiConnectToolId, url: string): AiConnectTool {
       };
   }
 }
+
+/** 待ち受けを始められる道具（ADR 0057）。1 回の道具の呼び出しを長く待てるものだけ。 */
+export const AI_LISTEN_TOOL_IDS = ["claude-code", "codex"] as const;
+export type AiListenToolId = (typeof AI_LISTEN_TOOL_IDS)[number];
+
+/**
+ * 待ち受けを始める 1 行。prompt は AI への頼み（成果の ID を含む）で、二重引用符と $・`・\ を含まないこと。
+ * - Claude Code：待ち受けと答える道具だけを確認なしで使えるようにする（--allowedTools）。
+ * - Codex：1 回の道具の呼び出しの上限（既定 300 秒）を、待ちの最長（840 秒）より長くする。
+ */
+export function aiListenCommand(id: AiListenToolId, prompt: string): string {
+  const safe = prompt.replace(/["$`\\]/g, "");
+  switch (id) {
+    case "claude-code":
+      return `claude "${safe}" --allowedTools "mcp__${AI_CONNECT_SERVER_NAME}__wait_for_my_requests,mcp__${AI_CONNECT_SERVER_NAME}__answer_my_request"`;
+    case "codex":
+      return `codex -c mcp_servers.${AI_CONNECT_SERVER_NAME}.tool_timeout_sec=900 "${safe}"`;
+  }
+}

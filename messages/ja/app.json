@@ -2180,6 +2180,14 @@
         "step1": "AI の MCP の設定に、上の JSON を足すか、下のつなぐ URL をリモートの MCP（HTTP）として入れます。",
         "step2": "Idea Boost のログイン画面で Google でログインし、「許可する」を押します。"
       }
+    },
+    "listen": {
+      "title": "待ち受けを始める",
+      "lead": "1 行を動かすと、このキャンバスで頼んだことに、その AI がその場で答えます。",
+      "prompt": "Idea Boost の成果 {roomId} で、wait_for_my_requests を maxWaitSeconds 840 で呼んで待ち受けてください。依頼が来たら答えて answer_my_request で入れ、すぐまた待ち受けてください。私が止めるまで続けてください。",
+      "copy": "{tool} で待ち受ける 1 行をコピー",
+      "copyShort": "待ち受けの 1 行をコピー",
+      "next": "上のカードでつないでから、端末に貼って Enter。待ち受けの間、AI のプランの枠を少しずつ使います。止めるときは端末を閉じます。"
     }
   },
   "boardSample": {
@@ -2284,6 +2292,20 @@
     "copy": "依頼文をコピー",
     "copied": "コピーしました。",
     "returnHintPhone": "Stitch で作った画面はスクリーンショットを撮り、道具の列の「画像」から置きます。"
+  },
+  "aiAssist": {
+    "heading": "自分の AI と壁打ち",
+    "listening": "自分の AI が待ち受け中",
+    "notListening": "自分の AI はつながっていない",
+    "howToListen": "待ち受けの始め方",
+    "input": "自分の AI に頼むこと",
+    "placeholder": "例：もっと短く。画面は 3 つに絞って",
+    "send": "頼む",
+    "waiting": "回答待ち",
+    "cancel": "やめる",
+    "canceled": "やめました",
+    "undo": "頼む前の文に戻す",
+    "prdMessage": "この節の続きを書いてください。今の本文は消さずに足してください。"
   },
   "freePresentation": {
     "triggerActive": "発表の順番を開く。{turn}人目、{total}人中：{name}",

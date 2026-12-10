@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
+import { stitchAiRequestFixture } from "@/contracts/ai-requests.fixture";
 import { buildContinuationCards } from "@/contracts/canvas-continuation.fixture";
 import {
   buildStitchPrompt,
   fillStitchPromptBlank,
   openStitchPromptBlanks,
 } from "../logic/stitch-prompt";
+import { AiAssistThread } from "./ai-assist-thread";
 import { StitchPromptPanel } from "./stitch-prompt-panel";
 
 const template = buildStitchPrompt(
@@ -130,5 +132,48 @@ export const Phone: Story = {
   parameters: {
     layout: "fullscreen",
     viewport: { defaultViewport: "mobile1" },
+  },
+};
+
+/** 自分の AI が待ち受け中。欄の下で頼み、答えを待つ間は欄を書き換えない（ADR 0057）。 */
+export const WithAiWaiting: Story = {
+  args: {
+    text: filled,
+    openBlanks: [],
+    editorLocked: true,
+    assist: (
+      <AiAssistThread
+        listening
+        disabled={false}
+        requests={[
+          stitchAiRequestFixture({
+            status: "working",
+            message: "画面は 3 つに絞って、ボタンを大きく",
+            before: filled,
+          }),
+        ]}
+        onSend={() => true}
+        onCancel={() => {}}
+        onUndo={() => {}}
+        onConnect={() => {}}
+      />
+    ),
+  },
+};
+
+/** 自分の AI がつながっていない。今の道（コピーして Stitch を開く）はそのまま使える。 */
+export const WithAiNotListening: Story = {
+  args: {
+    assist: (
+      <AiAssistThread
+        listening={false}
+        disabled={false}
+        requests={[]}
+        onSend={() => true}
+        onCancel={() => {}}
+        onUndo={() => {}}
+        onConnect={() => {}}
+      />
+    ),
   },
 };

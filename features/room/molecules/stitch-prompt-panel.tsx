@@ -36,8 +36,10 @@ export type StitchPromptPanelProps = {
   copied?: boolean;
   copyFailed: boolean;
   openBlocked: boolean;
-  /** ②b の壁打ちを足す所。今は何も置かない。 */
+  /** 自分の AI との壁打ち（ADR 0057）。欄の下に置く。 */
   assist?: ReactNode;
+  /** 自分の AI の答えを待つ間は、欄の文を書き換えない（答えが入る所なので）。 */
+  editorLocked?: boolean;
   onTextChange: (text: string) => void;
   /** 欄から離れたら、待たずに下書きを送る。 */
   onSaveNow?: () => void;
@@ -65,6 +67,7 @@ export function StitchPromptPanel({
   copyFailed,
   openBlocked,
   assist,
+  editorLocked = false,
   onTextChange,
   onSaveNow,
   onRequestExamples,
@@ -94,7 +97,7 @@ export function StitchPromptPanel({
   return (
     <aside
       aria-labelledby={titleId}
-      className="pointer-events-auto fixed top-18 right-3 bottom-3 z-40 flex w-[min(400px,calc(100vw-1.5rem))] flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-tool max-[639px]:inset-x-0 max-[639px]:top-auto max-[639px]:bottom-0 max-[639px]:h-[min(80dvh,600px)] max-[639px]:w-auto max-[639px]:rounded-b-none"
+      className="pointer-events-auto fixed top-18 right-3 bottom-3 z-40 flex w-[min(400px,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-background p-4 shadow-tool max-[639px]:inset-x-0 max-[639px]:top-auto max-[639px]:bottom-0 max-[639px]:h-[min(80dvh,600px)] max-[639px]:w-auto max-[639px]:rounded-b-none"
     >
       <header className="flex items-center gap-2">
         <h2 id={titleId} className="text-base font-bold text-foreground">
@@ -116,7 +119,7 @@ export function StitchPromptPanel({
         </Button>
       </header>
 
-      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border border-border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         <div
           ref={marks}
           aria-hidden="true"
@@ -146,6 +149,8 @@ export function StitchPromptPanel({
           value={text}
           maxLength={STITCH_PROMPT_DRAFT_MAX}
           disabled={disabled}
+          readOnly={editorLocked}
+          aria-busy={editorLocked || undefined}
           spellCheck={false}
           onChange={(event) => onTextChange(event.target.value)}
           onBlur={onSaveNow}
@@ -153,7 +158,7 @@ export function StitchPromptPanel({
             if (marks.current)
               marks.current.scrollTop = event.currentTarget.scrollTop;
           }}
-          className={`relative block size-full resize-none bg-transparent text-foreground outline-none disabled:opacity-60 ${EDITOR_TEXT}`}
+          className={`relative block size-full resize-none bg-transparent text-foreground outline-none read-only:text-muted-foreground disabled:opacity-60 ${EDITOR_TEXT}`}
         />
       </div>
 
@@ -192,7 +197,7 @@ export function StitchPromptPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={disabled}
+                        disabled={disabled || editorLocked}
                         aria-label={t("insertExample", {
                           blank: t(`blank.${blank}`),
                         })}
