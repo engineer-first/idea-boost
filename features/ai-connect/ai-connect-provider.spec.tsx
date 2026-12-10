@@ -67,6 +67,66 @@ describe("自分の AI をつなぐ", () => {
     ).toBeVisible();
   });
 
+  it("つないであるときだけ「外す」を出し、押すと外して、つないでいない表示に戻す", async () => {
+    let connected = true;
+    const fetchConnections = vi.fn(async () =>
+      connected
+        ? {
+            ...empty,
+            connections: [
+              {
+                name: "Claude",
+                connectedAt: Date.UTC(2026, 11, 1, 3),
+                lastUsedAt: null,
+              },
+            ],
+          }
+        : empty,
+    );
+    const disconnect = vi.fn(async () => {
+      connected = false;
+    });
+    render(
+      <AiConnectProvider
+        fetchConnections={fetchConnections}
+        disconnectConnections={disconnect}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
+    expect(
+      await within(dialog).findByText(
+        "まだつないでいません。使っている AI を選んでください。",
+      ),
+    ).toBeVisible();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(within(dialog).queryByRole("button", { name: "外す" })).toBe(null);
+  });
+
+  it("外せなかったら、つながっている表示のまま、外せなかったことを出す", async () => {
+    render(
+      <AiConnectProvider
+        fetchConnections={async () => ({
+          ...empty,
+          connections: [{ name: "Claude", connectedAt: 0, lastUsedAt: null }],
+        })}
+        disconnectConnections={async () => {
+          throw new Error("503");
+        }}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
+    expect(await within(dialog).findByText("外せませんでした")).toBeVisible();
+    expect(within(dialog).getByText("つながっています")).toBeVisible();
+  });
+
   it("道具ごとに、追加リンク・コピーして開く・コピーする 1 行のどれか 1 つを出す", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });

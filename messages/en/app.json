@@ -2344,6 +2344,8 @@
     "scope": "Your AI can read only the outcomes you can see, their PRD drafts, and the sticky notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
+    "disconnect": "Disconnect",
+    "disconnectError": "Couldn't disconnect",
     "lastUsed": "{name} · last used {date}",
     "connectedOn": "{name} · connected {date}",
     "justConnected": "{name} is connected",

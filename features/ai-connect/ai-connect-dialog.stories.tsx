@@ -24,9 +24,20 @@ type Story = StoryObj<typeof meta>;
 
 /** はじめての人。使っている AI のカードを選ぶ。 */
 export const NotConnected: Story = {};
-/** つないだ AI があれば、名前と最後に使った日を出す。 */
+/** つないだ AI があれば、名前と最後に使った日と「外す」を出す。 */
 export const Connected: Story = {
-  args: { state: { status: "ready", data: connectedAiConnectionsFixture() } },
+  args: {
+    state: { status: "ready", data: connectedAiConnectionsFixture() },
+    onDisconnect: fn(),
+  },
+};
+/** 外せなかった。つながっている表示のまま、外せなかったことを出す。 */
+export const DisconnectFailed: Story = {
+  args: {
+    state: { status: "ready", data: connectedAiConnectionsFixture() },
+    onDisconnect: fn(),
+    disconnectFailed: true,
+  },
 };
 /** 続きのキャンバスから開いた。Claude Code・Codex で待ち受けを始める 1 行を出す（ADR 0057）。 */
 export const WithListen: Story = {

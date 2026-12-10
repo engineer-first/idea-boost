@@ -64,6 +64,7 @@ export default async function RootLayout({
             // 「自分の AI をつなぐ」は、ログインした人のどの画面からも同じダイアログを開く。
             // ゲストは Google でログインしてからつなぎ、ログイン後は開いた画面へ戻る。
             <AiConnectProvider
+              principal={user.sub}
               signIn={
                 user.kind === "guest" ? startGoogleAccountLink : undefined
               }

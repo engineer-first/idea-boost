@@ -74,12 +74,26 @@ export type AiConnectProviderProps = {
   signIn?: (next: string) => Promise<void>;
   /** テストと stories で差し替える。 */
   fetchConnections?: (signal: AbortSignal) => Promise<AiConnectionsResponse>;
+  /** 画面を開いたときの本人。外すときに、別の本人に切り替わったタブからでないことを確かめる。 */
+  principal?: string;
+  /** つないだ AI をすべて外す。テストと stories で差し替える。 */
+  disconnectConnections?: (principal: string | undefined) => Promise<void>;
 };
 
 async function defaultFetch(signal: AbortSignal) {
   const response = await fetch(ENDPOINT, { cache: "no-store", signal });
   if (!response.ok) throw new Error(String(response.status));
   return AiConnectionsResponseSchema.parse(await response.json());
+}
+
+async function defaultDisconnect(principal: string | undefined) {
+  const response = await fetch(ENDPOINT, {
+    method: "DELETE",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expectedPrincipal: principal }),
+  });
+  if (!response.ok) throw new Error(String(response.status));
 }
 
 /**
@@ -90,7 +104,11 @@ export function AiConnectProvider({
   children,
   signIn,
   fetchConnections = defaultFetch,
+  principal,
+  disconnectConnections = defaultDisconnect,
 }: AiConnectProviderProps) {
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectFailed, setDisconnectFailed] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [state, setState] = useState<AiConnectDialogState>({
     status: "loading",
@@ -176,6 +194,20 @@ export function AiConnectProvider({
   useEffect(() => () => controller.current?.abort(), []);
 
   const value = useMemo(() => ({ open, setListenRoomId }), [open]);
+  const onDisconnect = useCallback(async () => {
+    setDisconnecting(true);
+    setDisconnectFailed(false);
+    try {
+      await disconnectConnections(principal);
+      void captureAnalyticsEvent("ai_connect_disconnected", {});
+      setJustConnected(null);
+      await load(true);
+    } catch {
+      setDisconnectFailed(true);
+    } finally {
+      setDisconnecting(false);
+    }
+  }, [disconnectConnections, principal, load]);
   const onSignIn = useMemo(
     () =>
       signIn
@@ -197,6 +229,13 @@ export function AiConnectProvider({
         justConnected={justConnected}
         listenRoomId={listenRoomId}
         onRetry={() => void load()}
+        onDisconnect={
+          state.status === "ready" && state.data.connections.length > 0
+            ? onDisconnect
+            : undefined
+        }
+        disconnecting={disconnecting}
+        disconnectFailed={disconnectFailed}
         onSignIn={onSignIn}
         onToolAction={(tool, action) =>
           void captureAnalyticsEvent("ai_connect_tool_selected", {
