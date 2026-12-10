@@ -68,6 +68,9 @@ install_packages() {
   fi
 }
 
+echo "==> git の hooks（.githooks/）を入れます"
+git config core.hooksPath .githooks
+
 echo "==> mise のツールを準備します"
 mise install
 

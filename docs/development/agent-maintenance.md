@@ -32,9 +32,9 @@ Claudeの既存hooksは [.claude/settings.json](../../.claude/settings.json) で
 ClaudeのSessionStart hook（[mise-env.sh](../../.claude/hooks/mise-env.sh)）は、`mise env` の結果を `CLAUDE_ENV_FILE` へ書き、
 以後のBashが `mise.toml` で固定したNode・npmを使うようにする。Claude CodeのBashは起動時のPATHを使い続け、
 ディレクトリごとの `mise.toml` を読まないため（[依存関係の保守](dependencies.md#nodejsとnpm)）。
-ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)）は、未コミットのTypeScriptの変更があるときに
-`typecheck` と、変えたファイルに関係するテストだけ（`vitest related`）を回す。`workers/`・`contracts/` を変えたら
-関係するworkerテストも回し、テスト設定・`package.json`・tsconfigを変えたときとTypeScriptのファイルを消したときは全テストを回す。
+ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)）とgitの `pre-push` は、
+同じ [verify-changes.sh](../../scripts/verify-changes.sh) で、developから分かれた後の変更に関係するlint・型・テストを回す。
+`pre-commit` はstageしたファイルのlintと構成の検査だけを回す。回す中身と時間の目安は[テスト方針](testing.md#手元の-hooks-で止める)。
 失敗時は型エラーの行か失敗したテストだけを最大80行返し、長いログを読み込ませない。全件の保証はCIで行う。
 プロジェクト層とhook定義の信頼、実行時のcwdについては
 [Codex公式Hooks](https://learn.chatgpt.com/docs/hooks) を参照する。

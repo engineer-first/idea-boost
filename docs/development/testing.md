@@ -97,6 +97,20 @@
   配信先は `STORYBOOK_TEST_URL`、既定は `http://127.0.0.1:6006`。
   スマホ幅（600px 未満）の検査は `BROWSER_MOBILE=1` のときだけ含める（`tests/browser/viewports.ts`）。
 
+## 手元の hooks で止める
+
+CI で落ちて往復する前に、手元で確実に止められて速い検査を hooks で回す。全件の保証は CI が持つ。
+
+| いつ                                     | 何を                                                                                                            | 目安      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
+| 編集のたび（Claude Code）                | 整形、import の境界、守るファイルの書き換えを止める                                                             | 0.1 秒    |
+| commit（`pre-commit`）                   | stage したファイルの Biome・ast-grep・remark、変えた場所の構成の検査（配置・ADR・migration など）               | 0.3 秒    |
+| 返答の終わり（Stop）・push（`pre-push`） | develop から分かれた後の変更に関係する lint・型・テスト（[verify-changes.sh](../../scripts/verify-changes.sh)） | 15 秒前後 |
+
+- 関係するテストは import を逆にたどって選ぶ（[related-specs.mts](../../scripts/related-specs.mts)）。`vitest related` と違い、テストの共通の準備（`vitest.setup.ts`）から辿れるだけの変更で全件を回さない。近似なので、取りこぼしは CI の全件が拾う。
+- 通った作業ツリーは記録し、Stop の後の push や同じ状態での Stop では回し直さない。
+- git の hooks は `core.hooksPath=.githooks` で入る。Claude Code の SessionStart と `scripts/setup-worktree.sh` が入れ、`--no-verify` と `core.hooksPath` の書き換えは Claude Code の hook が止める。
+
 ## CI で回すタイミング
 
 CI の基準はリリース時に致命的な不具合がないこと（[ADR 0030](../adr/0030-ci-release-fatal-bug-bar.md)）。
