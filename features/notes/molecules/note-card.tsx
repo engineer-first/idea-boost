@@ -1765,7 +1765,11 @@ export function NoteCard({
                   })
             }
             aria-pressed={isSelected}
-            aria-keyshortcuts={onBranchKey ? BRANCH_KEY_SHORTCUTS : undefined}
+            aria-keyshortcuts={
+              onBranchKey && isSelected && !isMultiSelected
+                ? BRANCH_KEY_SHORTCUTS
+                : undefined
+            }
             aria-disabled={disabled || undefined}
             aria-haspopup={canCandidateAction ? "menu" : undefined}
             aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}

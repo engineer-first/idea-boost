@@ -975,8 +975,9 @@ export function RoomBoardCanvas({
       ? branchStartNoteId
       : null;
   // つながる前に載ったときは、つながってから出す（真ん中の付箋は書き始める所なので）。
+  // ほかの理由（ペン・投票）で足せないときは待たずに済ませ、後から突然出さない。
   const branchStartToOpen =
-    branchStartReady !== null && (!branchAvailable || branchGrowAvailable)
+    branchStartReady !== null && (!branchAvailable || !isDisconnected)
       ? branchStartReady
       : null;
   const openBranchStart = useEffectEvent((noteId: string) => {
