@@ -12,6 +12,7 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
+import { findNote } from "./notes";
 import { getPhase } from "./phase";
 
 const sockets: RoomSocket[] = [];
@@ -956,6 +957,83 @@ describe("フリーボードのグループ", () => {
     await replyOf(b, "group:updated");
     send(a, { type: "note:delete", noteId: n3 });
     expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: groupId, noteIds: [n1, n2] },
+    });
+  });
+
+  // 付箋を掴んで動かし、離した位置で確定する（画面は note:move:start → commit で送る）。
+  async function moveBy(
+    roomId: string,
+    socket: RoomSocket,
+    noteId: string,
+    delta: { x: number; y: number },
+  ) {
+    const state = await runInRoomDO(roomId, (_room, room) => ({
+      revisions: room.storage.sql
+        .exec(
+          "SELECT phase_revision, group_revision, map_revision FROM room_state WHERE id = 1",
+        )
+        .one(),
+      note: findNote(room.storage.sql, noteId),
+    }));
+    const operationId = crypto.randomUUID();
+    send(socket, {
+      type: "note:move:start",
+      operationId,
+      expectedPhaseRevision: Number(state.revisions.phase_revision),
+      expectedGroupRevision: Number(state.revisions.group_revision),
+      expectedMapRevision: Number(state.revisions.map_revision),
+      coordinateSpace: "canvas",
+      targets: [
+        {
+          noteId,
+          positionRevision: state.note?.position_revision ?? 0,
+          visibilityRevision: state.note?.visibility_revision ?? 0,
+        },
+      ],
+    });
+    await replyOf(socket, "note:move:result");
+    send(socket, { type: "note:move:commit", operationId, delta });
+    expect(await replyOf(socket, "note:move:result")).toMatchObject({
+      operationId,
+      status: "accepted",
+    });
+  }
+
+  function positionOf(roomId: string, noteId: string) {
+    return runInRoomDO(roomId, (_room, state) => {
+      const row = state.storage.sql
+        .exec("SELECT x, y FROM notes WHERE id = ?1", noteId)
+        .one();
+      return { x: Number(row.x), y: Number(row.y) };
+    });
+  }
+
+  it("付箋をグループの枠へ引きずって落とすと入り、枠の外へ出すと抜ける", async () => {
+    const { roomId, a, b } = await startFree();
+    const [n1, n2, n3] = (await writeNotes(a, b, ["一", "二", "三"])) as [
+      string,
+      string,
+      string,
+    ];
+    const groupId = crypto.randomUUID();
+    send(a, {
+      type: "group:create",
+      group: group(groupId, "まとめ", [n1, n2]),
+    });
+    await replyOf(b, "group:updated");
+    await replyOf(a, "group:updated");
+    const target = await positionOf(roomId, n1);
+    const outside = await positionOf(roomId, n3);
+    await moveBy(roomId, b, n3, {
+      x: target.x - outside.x + 10,
+      y: target.y - outside.y + 10,
+    });
+    expect(await replyOf(a, "group:updated")).toMatchObject({
+      group: { id: groupId, noteIds: [n1, n2, n3] },
+    });
+    await moveBy(roomId, b, n3, { x: 0, y: 5000 });
+    expect(await replyOf(a, "group:updated")).toMatchObject({
       group: { id: groupId, noteIds: [n1, n2] },
     });
   });
