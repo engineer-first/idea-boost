@@ -91,6 +91,11 @@ import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
 import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
+import {
+  changesBoard,
+  type MindMapHistoryState,
+  useMindMapHistory,
+} from "../logic/use-mind-map-history";
 import { usePresenterView } from "../logic/use-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -443,9 +448,44 @@ export function RoomBoard({
   };
   const undeleteRef = useRef(undelete);
   undeleteRef.current = undelete;
+  // マインドマップの部屋で、枝の操作と書き換えを戻す。戻す送信は履歴に映さない送り方で送る。
+  const mindMapHistoryStateRef = useRef<MindMapHistoryState>({
+    branches: roomState.branches,
+    notes: notes.notes,
+    phaseRevision: roomState.phaseRevision,
+  });
+  const mindMapHistory = useMindMapHistory({
+    send: sendRaw,
+    enabled:
+      connectionStatus === "open" &&
+      roomState.boardMode === "free" &&
+      roomState.phase.kind === "free" &&
+      isAutoLayoutOn(roomState.boardFeatures) &&
+      isBoardFeatureOn(roomState.boardFeatures, "branch"),
+    read: () => mindMapHistoryStateRef.current,
+  });
+  // マインドマップの部屋で、戻した順（マインドマップの操作か、それ以外か）。やり直すは新しい順にたどる。
+  // 新しく板を変えたら、やり直せるものは無くなる。
+  const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
+    [],
+  );
+  // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
+  const replayingOtherRef = useRef(false);
+  const replayingOther = (run: () => unknown) => {
+    replayingOtherRef.current = true;
+    try {
+      return run();
+    } finally {
+      replayingOtherRef.current = false;
+    }
+  };
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
+    if (replayingOtherRef.current) return;
+    mindMapHistory.observeOutgoing(message);
+    if (changesBoard(message))
+      setUndoSources((current) => (current.length === 0 ? current : []));
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -710,6 +750,7 @@ export function RoomBoard({
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
     deleteUndo.applyMessage(message);
+    mindMapHistory.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
     if (message.type === "group:auto:state") return;
@@ -943,6 +984,11 @@ export function RoomBoard({
         : roomState.branches,
     [pendingBranchMove, roomState.branches],
   );
+  mindMapHistoryStateRef.current = {
+    branches: shownBranches,
+    notes: notes.notes,
+    phaseRevision: roomState.phaseRevision,
+  };
   useEffect(() => {
     if (!pendingBranchMove) return;
     const timer = setTimeout(
@@ -1605,6 +1651,51 @@ export function RoomBoard({
     imageAt: boardImages.undoAt,
     noteAt: Number.isFinite(noteUndoAt) ? noteUndoAt : null,
   });
+  // マインドマップの枝・本文の操作がいちばん新しければ、それを先に戻す。
+  const mindMapUndoFirst =
+    mindMapHistory.undoAt !== null &&
+    mindMapHistory.undoAt >
+      Math.max(noteUndoAt, boardImages.undoAt ?? Number.NEGATIVE_INFINITY);
+  // マインドマップの部屋では、戻した順を新しいほうからやり直す。戻した後に板を変えたら、やり直さない。
+  const redoSource = undoSources.at(-1);
+  const popUndoSource = () => setUndoSources((current) => current.slice(0, -1));
+  const historyRedo = !mindMapLayoutOn
+    ? { state: moveHistory.redoState, run: moveHistory.redo, names: {} }
+    : redoSource === "map" && mindMapHistory.canRedo
+      ? {
+          state: {
+            label: mindMapMessages("redo"),
+            reason: null,
+            disabled: mindMapHistory.pending,
+          },
+          run: () => {
+            if (mindMapHistory.redo() !== "none") popUndoSource();
+          },
+          names: {
+            redoName: mindMapMessages("redoName"),
+            redoDescription: mindMapMessages("redo"),
+          },
+        }
+      : redoSource === "other"
+        ? {
+            state: moveHistory.redoState,
+            run: () => {
+              popUndoSource();
+              replayingOther(moveHistory.redo);
+            },
+            names: {},
+          }
+        : {
+            state: { ...moveHistory.redoState, reason: null, disabled: true },
+            run: () => {},
+            names: {},
+          };
+  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。
+  const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
+    const result = source === "map" ? run() : replayingOther(run);
+    if (source === "map" && result !== "sent") return;
+    if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
+  };
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
@@ -1638,8 +1729,9 @@ export function RoomBoard({
           })
         : null;
     const operationId = crypto.randomUUID();
+    // 自分で書いた付箋ではないので、元に戻すの履歴に入れない（最初の Ctrl/⌘+Z でテーマが消えないように）。
     if (
-      send({
+      sendRaw({
         type: "note:create",
         content: roomName.name ?? mindMapFallbackName,
         operationId,
@@ -1655,7 +1747,7 @@ export function RoomBoard({
     roomId,
     roomName.name,
     mindMapFallbackName,
-    send,
+    sendRaw,
     sharedNoteCount,
   ]);
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
@@ -1968,48 +2060,66 @@ export function RoomBoard({
             : undefined
         }
         moveHistory={
-          // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
-          imageUndoFirst
+          mindMapUndoFirst
             ? {
                 undo: {
-                  label: boardImageMessages("undo"),
+                  label: mindMapMessages("undo"),
                   reason: null,
                   disabled: false,
                 },
-                redo: moveHistory.redoState,
-                pending: false,
-                onUndo: boardImages.undo,
-                onRedo: moveHistory.redo,
+                redo: historyRedo.state,
+                pending: mindMapHistory.pending,
+                onUndo: undoFrom("map", mindMapHistory.undo),
+                onRedo: historyRedo.run,
+                ...historyRedo.names,
                 undoName: notifications("undo"),
-                undoDescription: boardImageMessages("undo"),
+                undoDescription: mindMapMessages("undo"),
               }
-            : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
-              !moveHistory.hasUndoEntry &&
-                !moveHistory.pending &&
-                notes.draggingNoteId === null &&
-                deleteUndo.canUndo
+            : // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
+              imageUndoFirst
               ? {
                   undo: {
-                    label: notifications("undeleteNotes", {
-                      count: deleteUndo.count,
-                    }),
+                    label: boardImageMessages("undo"),
                     reason: null,
                     disabled: false,
                   },
-                  redo: moveHistory.redoState,
+                  redo: historyRedo.state,
                   pending: false,
-                  onUndo: () => undelete("history"),
-                  onRedo: moveHistory.redo,
+                  onUndo: undoFrom("other", boardImages.undo),
+                  onRedo: historyRedo.run,
+                  ...historyRedo.names,
                   undoName: notifications("undo"),
-                  undoDescription: notifications("undeleteDescription"),
+                  undoDescription: boardImageMessages("undo"),
                 }
-              : {
-                  undo: moveHistory.undoState,
-                  redo: moveHistory.redoState,
-                  pending: moveHistory.pending,
-                  onUndo: moveHistory.undo,
-                  onRedo: moveHistory.redo,
-                }
+              : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
+                !moveHistory.hasUndoEntry &&
+                  !moveHistory.pending &&
+                  notes.draggingNoteId === null &&
+                  deleteUndo.canUndo
+                ? {
+                    undo: {
+                      label: notifications("undeleteNotes", {
+                        count: deleteUndo.count,
+                      }),
+                      reason: null,
+                      disabled: false,
+                    },
+                    redo: historyRedo.state,
+                    pending: false,
+                    onUndo: undoFrom("other", () => undelete("history")),
+                    onRedo: historyRedo.run,
+                    ...historyRedo.names,
+                    undoName: notifications("undo"),
+                    undoDescription: notifications("undeleteDescription"),
+                  }
+                : {
+                    undo: moveHistory.undoState,
+                    redo: historyRedo.state,
+                    pending: moveHistory.pending,
+                    onUndo: undoFrom("other", moveHistory.undo),
+                    onRedo: historyRedo.run,
+                    ...historyRedo.names,
+                  }
         }
         autoGrouping={
           autoGrouping.visible

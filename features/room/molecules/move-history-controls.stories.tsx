@@ -75,3 +75,24 @@ export const UndeleteNotes: Story = {
     undoDescription: "Restore the notes you just deleted",
   },
 };
+
+// マインドマップの部屋で、枝の操作・書き換えを戻した後。やり直すは「やり直す」と名乗る。
+export const MindMapRedo: Story = {
+  args: {
+    undo: {
+      label: "マインドマップの操作を元に戻す",
+      reason: null,
+      disabled: false,
+    },
+    redo: {
+      label: "マインドマップの操作をやり直す",
+      reason: null,
+      disabled: false,
+    },
+    pending: false,
+    undoName: "元に戻す",
+    undoDescription: "Undo the last mind map change",
+    redoName: "やり直す",
+    redoDescription: "Redo the mind map change",
+  },
+};

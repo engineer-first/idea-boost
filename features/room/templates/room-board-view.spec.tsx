@@ -6351,6 +6351,37 @@ describe("移動履歴の入口", () => {
     fireEvent.keyDown(composer, { key: "z", ctrlKey: true });
     expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
   });
+  it("選んでいた付箋がほかの操作で板から消え、フォーカスが行き場を失っても、Ctrl/Cmd+Z と Shift を足したやり直しが届く", () => {
+    const moveHistory = history();
+    const notes = buildNotes(1).map((note) => ({
+      ...note,
+      visibility: "shared" as const,
+      authorId: ME,
+    }));
+    const { rerender, props } = setup({
+      moveHistory,
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+    });
+    getNoteSurface(screen.getByTestId("note-card")).focus();
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={[]}
+        interactions={buildInteractions([], [])}
+      />,
+    );
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    fireEvent.keyDown(document.body, {
+      key: "Z",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
+    expect(moveHistory.onRedo).toHaveBeenCalledTimes(1);
+  });
   it("送信中はボタンとショートカットの多重操作を止める", () => {
     const moveHistory = history(true);
     setup({ moveHistory });

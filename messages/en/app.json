@@ -2217,7 +2217,10 @@
   },
   "freeBoard": {
     "mindMap": {
-      "center": "Theme"
+      "center": "Theme",
+      "undo": "Undo the last mind map change",
+      "redo": "Redo the mind map change",
+      "redoName": "Redo"
     },
     "composer": {
       "sticky": {
