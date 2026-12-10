@@ -29,11 +29,13 @@ type Harness = {
   service: PerspectiveQuestionsService;
   generate: ReturnType<typeof vi.fn<PerspectiveQuestionsGenerator>>;
   messages: ServerMessage[];
+  // 受け取った人ごとのメッセージ。
+  received: Record<string, ServerMessage[]>;
   write: (userId: string, count: number) => void;
   settle: () => Promise<void>;
 };
 
-function socket(userId: string, sink: ServerMessage[]): WebSocket {
+function socket(userId: string, sinks: ServerMessage[][]): WebSocket {
   const attachment: SocketAttachment = {
     userId,
     sessionExpiresAt: Math.floor(Date.now() / 1000) + 600,
@@ -42,7 +44,9 @@ function socket(userId: string, sink: ServerMessage[]): WebSocket {
     deserializeAttachment: () => attachment,
     serializeAttachment: () => {},
     readyState: 1,
-    send: (payload: string) => sink.push(JSON.parse(payload)),
+    send: (payload: string) => {
+      for (const sink of sinks) sink.push(JSON.parse(payload));
+    },
   } as unknown as WebSocket;
 }
 
@@ -62,9 +66,11 @@ async function setup(
       sql.exec("INSERT INTO members(user_id) VALUES (?1)", userId);
     savePhase(sql, { kind: "step", phase: 1, step: options.step ?? 1 });
     const messages: ServerMessage[] = [];
-    const sockets = (options.connected ?? [A]).map((userId) =>
-      socket(userId, messages),
-    );
+    const received: Record<string, ServerMessage[]> = {};
+    const sockets = (options.connected ?? [A]).map((userId) => {
+      received[userId] ??= [];
+      return socket(userId, [messages, received[userId]]);
+    });
     const broadcaster = new RoomBroadcaster({ getWebSockets: () => sockets });
     const generate = vi.fn<PerspectiveQuestionsGenerator>(async () => GOOD);
     const pending: Promise<unknown>[] = [];
@@ -79,6 +85,7 @@ async function setup(
       service,
       generate,
       messages,
+      received,
       write: (userId, count) => {
         for (let i = 0; i < count; i++)
           sql.exec(
@@ -99,7 +106,7 @@ const readyOf = (messages: ServerMessage[]) =>
   messages.filter((m) => m.type === "perspective-questions:ready");
 
 describe("別の立場からの問い", () => {
-  it("1 人のルームで 3 枚書いたら 1 回だけ作り、問いだけを全員へ配って残す", async () => {
+  it("1 人のルームで 3 枚書いたら 1 回だけ作り、問いだけを本人へ配って残す", async () => {
     await setup(
       "pq-solo",
       async ({ service, generate, messages, write, settle }) => {
@@ -120,7 +127,7 @@ describe("別の立場からの問い", () => {
         expect(readyOf(messages)).toEqual([
           { type: "perspective-questions:ready", questions: expected },
         ]);
-        expect(service.list()).toEqual([expected]);
+        expect(service.list(A)).toEqual([expected]);
         // 書き足しても作り直さない。
         write(A, 2);
         service.maybeGenerate(A);
@@ -177,7 +184,7 @@ describe("別の立場からの問い", () => {
         service.maybeGenerate(A);
         await settle();
         expect(readyOf(messages)).toEqual([]);
-        expect(service.list()).toEqual([]);
+        expect(service.list(A)).toEqual([]);
       },
       { generate: vi.fn(async () => ({ questions: ["1 つだけ"] })) },
     );
@@ -190,10 +197,51 @@ describe("別の立場からの問い", () => {
         write(A, 3);
         service.maybeGenerate(A);
         await settle();
-        expect(service.list()).toEqual([]);
+        expect(service.list(A)).toEqual([]);
       },
       { generate: null },
     );
+  });
+
+  it("問いは個人の付箋から作るので、作った後に入った人には配らず snapshot にも入れない", async () => {
+    await setup(
+      "pq-private",
+      async ({ sql, service, received, write, settle }) => {
+        write(A, 3);
+        service.maybeGenerate(A);
+        // 返事を待つ間に B が入る。
+        sql.exec("INSERT INTO members(user_id) VALUES (?1)", B);
+        await settle();
+        expect(readyOf(received[A] ?? [])).toHaveLength(1);
+        expect(readyOf(received[B] ?? [])).toEqual([]);
+        expect(service.list(A)).toHaveLength(1);
+        expect(service.list(B)).toEqual([]);
+      },
+      { connected: [A, B] },
+    );
+  });
+
+  it("作った人が外されたら、残った接続にも配らない", async () => {
+    await setup(
+      "pq-removed",
+      async ({ sql, service, received, write, settle }) => {
+        write(A, 3);
+        service.maybeGenerate(A);
+        sql.exec("DELETE FROM members WHERE user_id = ?1", A);
+        await settle();
+        expect(readyOf(received[A] ?? [])).toEqual([]);
+      },
+    );
+  });
+
+  it("保存した問いが壊れていても、入室を止めずに出さない", async () => {
+    await setup("pq-broken", async ({ sql, service }) => {
+      sql.exec(
+        "INSERT INTO perspective_questions(phase, step, user_id, status, questions_json, created_at) VALUES(1, 1, ?, 'ready', '{', 0)",
+        A,
+      );
+      expect(service.list(A)).toEqual([]);
+    });
   });
 
   it("ルームで呼ぶ回数には上限がある", async () => {
@@ -202,8 +250,9 @@ describe("別の立場からの問い", () => {
       async ({ sql, service, generate, write, settle }) => {
         for (let i = 0; i < PERSPECTIVE_QUESTIONS_ROOM_LIMIT; i++)
           sql.exec(
-            "INSERT INTO perspective_questions(phase, step, status, created_at) VALUES(2, ?, 'failed', 0)",
+            "INSERT INTO perspective_questions(phase, step, user_id, status, created_at) VALUES(2, ?, ?, 'failed', 0)",
             i + 1,
+            A,
           );
         write(A, 3);
         service.maybeGenerate(A);
@@ -241,7 +290,8 @@ describe("入室したときの問い", () => {
     const room = await createRoomAs(owner);
     await runInRoomDO(room.roomId, (_instance, state) => {
       state.storage.sql.exec(
-        "INSERT INTO perspective_questions(phase, step, status, questions_json, created_at) VALUES(1, 1, 'ready', ?, 0)",
+        "INSERT INTO perspective_questions(phase, step, user_id, status, questions_json, created_at) VALUES(1, 1, ?, 'ready', ?, 0)",
+        A,
         JSON.stringify(GOOD.questions),
       );
     });

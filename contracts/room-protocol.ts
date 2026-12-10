@@ -1,5 +1,15 @@
 // ルーム内 WebSocket プロトコルのコントラクト。
 // クライアント（lib/room-client）と RoomDO の両方がこのスキーマを import し、
+// 境界を流れるメッセージはすべてここで検証される。
+//
+// 設計上の不変条件:
+// - authorId を書き換えるメッセージは存在しない（構造的に不可能にする）。
+// - roomId はプロトコルに現れない（1 RoomDO = 1 ルーム）。
+// - 共有付箋のドラッグは UUID の dragId で相関し、RoomDO が排他所有する。
+//
+// フェーズモデル:
+// - lobby: 開始前ロビー（メンバー確認・招待）。
+// - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
 
 import { z } from "zod";
 import {
@@ -44,16 +54,6 @@ import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { NoteStyleSchema } from "./note-style";
-// 境界を流れるメッセージはすべてここで検証される。
-//
-// 設計上の不変条件:
-// - authorId を書き換えるメッセージは存在しない（構造的に不可能にする）。
-// - roomId はプロトコルに現れない（1 RoomDO = 1 ルーム）。
-// - 共有付箋のドラッグは UUID の dragId で相関し、RoomDO が排他所有する。
-//
-// フェーズモデル:
-// - lobby: 開始前ロビー（メンバー確認・招待）。
-// - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
 import {
   PERSPECTIVE_QUESTIONS_ROOM_LIMIT,
   PerspectiveQuestionsSchema,
@@ -1219,12 +1219,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
-  // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
-  // 別の立場からの問いが出た（ADR 0056）。参加者全員へ。問いだけを運ぶ。
+  // 別の立場からの問いが出た（ADR 0056）。付箋を書いた本人だけへ。問いだけを運ぶ。
   z.strictObject({
     type: z.literal("perspective-questions:ready"),
     questions: PerspectiveQuestionsSchema,
   }),
+  // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
   z.strictObject({
     type: z.literal("stitch-prompt:examples-updated"),
     examples: StitchPromptExamplesSchema,
@@ -1287,7 +1287,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
-    // 出た別の立場からの問い（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
+    // 本人に出た別の立場からの問い（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
     perspectiveQuestions: z
       .array(PerspectiveQuestionsSchema)
       .max(PERSPECTIVE_QUESTIONS_ROOM_LIMIT)

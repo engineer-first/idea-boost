@@ -9,6 +9,7 @@ import {
   Send,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import {
   lazy,
   Suspense,
@@ -55,6 +56,8 @@ export type PrivateNotesToolbarProps = {
   rollbackRevision?: number;
   notes: Note[];
   exampleNotes?: readonly string[];
+  /** 書く欄（workspace）の付箋の並びの上に置くもの。別の立場からの問い（ADR 0056）など。 */
+  workspaceAside?: ReactNode;
   disabled: boolean;
   editingDisabled?: boolean;
   canEditNote: boolean;
@@ -305,6 +308,7 @@ export function PrivateNotesToolbar({
   rollbackRevision = 0,
   notes,
   exampleNotes = [],
+  workspaceAside,
   disabled,
   editingDisabled = false,
   className,
@@ -1313,6 +1317,11 @@ export function PrivateNotesToolbar({
                 ))}
               </section>
             )
+          ) : null}
+          {isWorkspace && workspaceAside ? (
+            <div className="mb-4 max-w-[var(--private-notes-grid-width)]">
+              {workspaceAside}
+            </div>
           ) : null}
           <div
             ref={listRef}

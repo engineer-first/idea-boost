@@ -242,6 +242,8 @@ export type RoomBoardCanvasProps = {
   /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
   movePreviews?: MovePreviewStore;
   exampleNotes?: readonly string[];
+  /** マイ付箋の書く欄の、付箋の並びの上に置くもの（ADR 0056 の別の立場からの問い）。 */
+  privateNotesWorkspaceAside?: ReactNode;
   groups: PersistentGroup[];
   phase: RoomPhase;
   isAdditionalWriting?: boolean;
@@ -440,6 +442,7 @@ export function RoomBoardCanvas({
   onDecisionClear,
   privateNotes,
   exampleNotes = [],
+  privateNotesWorkspaceAside,
   canPublishPrivateNote = false,
   privateNotePublishBlocked = false,
   sharingTurnOver = false,
@@ -2696,6 +2699,7 @@ export function RoomBoardCanvas({
                 rollbackRevision={rollbackRevision}
                 notes={privateNotes}
                 exampleNotes={exampleNotes}
+                workspaceAside={privateNotesWorkspaceAside}
                 disabled={isDisconnected}
                 canDeleteNote={
                   !privateNotesInteractionBlocked && permissions.canDeleteNote

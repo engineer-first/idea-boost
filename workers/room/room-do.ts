@@ -2913,7 +2913,8 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
-      perspectiveQuestions: this.perspectiveQuestions.list(),
+      // 個人の付箋から作った問いなので、本人の分だけ入れる。
+      perspectiveQuestions: this.perspectiveQuestions.list(userId),
       freePresentation:
         phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。

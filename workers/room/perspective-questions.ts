@@ -1,5 +1,6 @@
 // 別の立場からの問い（ADR 0056）。1 人のルームの個人で書くステップで、人が 3 枚書いたら
-// Workers AI に別の立場からの問いを 3 つ作らせ、参加者全員へ配る。問いだけで、答えや案は作らせない。
+// Workers AI に別の立場からの問いを 3 つ作らせ、書いた本人だけへ配る（個人の付箋から作るので、
+// 後から入った人には見せない）。問いだけで、答えや案は作らせない。
 // 1 ステップ 1 回。一度出た問いは消さず、作り直さない。作れなかったら何も出さない。
 import { z } from "zod";
 import {
@@ -85,8 +86,6 @@ type Row = {
 };
 
 export class PerspectiveQuestionsService {
-  private running = false;
-
   constructor(
     private readonly deps: {
       storage: DurableObjectStorage;
@@ -101,18 +100,25 @@ export class PerspectiveQuestionsService {
     return this.deps.storage.sql;
   }
 
-  // 出た問い（ready の行）。入室時の snapshot に入れる。
-  list(): PerspectiveQuestions[] {
+  // 本人に出た問い（ready の行）。入室時の snapshot に入れる。壊れた行は出さない。
+  list(viewerId: string): PerspectiveQuestions[] {
     return this.sql
       .exec<Row>(
-        "SELECT phase, step, status, questions_json FROM perspective_questions WHERE status = 'ready' ORDER BY created_at",
+        "SELECT phase, step, status, questions_json FROM perspective_questions WHERE status = 'ready' AND user_id = ?1 ORDER BY created_at",
+        viewerId,
       )
       .toArray()
       .flatMap((row) => {
+        let questions: unknown;
+        try {
+          questions = JSON.parse(String(row.questions_json ?? "[]"));
+        } catch {
+          return [];
+        }
         const parsed = PerspectiveQuestionsSchema.safeParse({
           phase: row.phase,
           step: row.step,
-          questions: JSON.parse(String(row.questions_json ?? "[]")),
+          questions,
         });
         return parsed.success ? [parsed.data] : [];
       });
@@ -131,7 +137,7 @@ export class PerspectiveQuestionsService {
   // 付箋を書いた・直した後に呼ぶ。条件がそろったときだけ、そのステップで 1 回作る。
   maybeGenerate(userId: string): void {
     const generate = this.deps.generate;
-    if (!generate || this.running) return;
+    if (!generate) return;
     const phase = getPhase(this.sql);
     if (phase.kind !== "step" || !isPersonalWritingStep(phase)) return;
     if (!isMember(this.sql, userId) || !this.isSolo(userId)) return;
@@ -160,14 +166,15 @@ export class PerspectiveQuestionsService {
       Number(made.count) >= PERSPECTIVE_QUESTIONS_ROOM_LIMIT
     )
       return;
-    // 先に 1 回として数え、返事を待つ間や失敗しても作り直さない。
+    // 先に 1 回として数え、返事を待つ間や失敗しても作り直さない。確かめてからここまでは同期なので、
+    // 同じステップで二重には呼ばない。
     this.sql.exec(
-      "INSERT INTO perspective_questions(phase, step, status, created_at) VALUES(?1, ?2, 'pending', ?3)",
+      "INSERT INTO perspective_questions(phase, step, user_id, status, created_at) VALUES(?1, ?2, ?3, 'pending', ?4)",
       phase.phase,
       phase.step,
+      userId,
       Date.now(),
     );
-    this.running = true;
     const key = { phase: phase.phase, step: phase.step };
     const request: PerspectiveQuestionsRequest = {
       stage: STAGES[notePhase],
@@ -190,10 +197,10 @@ export class PerspectiveQuestionsService {
             key.step,
             JSON.stringify(questions.questions),
           );
-          // 外された人の残った接続には送らない。
+          // 書いた本人だけへ送る。外された後の残った接続には送らない。
           this.deps.broadcaster.broadcastGroup(
             { type: "perspective-questions:ready", questions },
-            (viewerId) => isMember(this.sql, viewerId),
+            (viewerId) => viewerId === userId && isMember(this.sql, viewerId),
           );
         } catch (error) {
           // 付箋の文やルームの ID は残さず、失敗の種類だけを数える。
@@ -206,8 +213,6 @@ export class PerspectiveQuestionsService {
             key.phase,
             key.step,
           );
-        } finally {
-          this.running = false;
         }
       })(),
     );

@@ -3374,6 +3374,13 @@ export function RoomBoardView({
                 privateNotes={toolbarNotes}
                 isAdditionalWriting={isAdditionalWriting}
                 exampleNotes={exampleNotes}
+                privateNotesWorkspaceAside={
+                  currentPerspectiveQuestions ? (
+                    <PerspectiveQuestionCards
+                      questions={currentPerspectiveQuestions.questions}
+                    />
+                  ) : undefined
+                }
                 isSavingBeforeShare={isSavingBeforeShare}
                 canPublishPrivateNote={
                   !boardInteractionBlocked &&
@@ -3687,17 +3694,6 @@ export function RoomBoardView({
                       }
                     />
                   </div>
-                </div>
-              ) : null}
-              {currentPerspectiveQuestions ? (
-                // 盤面の横（タイマーの下）に置く。スマホ幅では盤面を覆うので出さない。
-                <div
-                  className="pointer-events-auto absolute right-3 top-44 z-30 max-[767px]:hidden"
-                  data-testid="perspective-questions"
-                >
-                  <PerspectiveQuestionCards
-                    questions={currentPerspectiveQuestions.questions}
-                  />
                 </div>
               ) : null}
               {isVoting ? (
