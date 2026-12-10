@@ -1685,6 +1685,22 @@ describe("追加執筆のマイ付箋", () => {
       onDragStart: vi.fn(),
     };
   }
+  it("縮めた欄では、付箋の 1 段を残すため並びの上に置くもの（問いのカード）を出さない", () => {
+    const aside = <p>問いのカード</p>;
+    const { rerender } = render(
+      <PrivateNotesToolbar {...props()} workspaceAside={aside} />,
+    );
+    expect(screen.queryByText("問いのカード")).toBeNull();
+    rerender(
+      <PrivateNotesToolbar
+        {...props()}
+        workspaceExpanded
+        workspaceAside={aside}
+      />,
+    );
+    expect(screen.getByText("問いのカード")).toBeInTheDocument();
+  });
+
   it.each(["workspace", "dock"] as const)(
     "%sでは付箋一覧の操作と別に本文入力欄を表示する",
     (presentation) => {

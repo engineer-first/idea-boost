@@ -21,7 +21,7 @@ export function PerspectiveQuestionCards({
           // 同じ問いが 2 つ返っても key が重ならないよう、並びが変わらない位置で区別する。
           // biome-ignore lint/suspicious/noArrayIndexKey: 問いは一度出たら並びも中身も変わらない。
           key={index}
-          className="flex items-start gap-2 rounded-lg border bg-background p-3 text-sm leading-6"
+          className="flex items-start gap-2 rounded-lg border bg-card p-3 text-sm leading-6"
         >
           <MessageCircleQuestion
             aria-hidden

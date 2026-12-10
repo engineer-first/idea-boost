@@ -1318,7 +1318,7 @@ export function PrivateNotesToolbar({
               </section>
             )
           ) : null}
-          {isWorkspace && workspaceAside ? (
+          {isWorkspace && workspaceAside && !isWritingCollapsed ? (
             <div className="mb-4 max-w-[var(--private-notes-grid-width)]">
               {workspaceAside}
             </div>
