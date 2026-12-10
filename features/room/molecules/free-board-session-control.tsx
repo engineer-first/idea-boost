@@ -5,6 +5,7 @@
 // タイマーは目安なので、計っている間も +1 分・一時停止・リセットができる（RoomDO はフリーボードでだけ受ける）。
 import {
   CheckCircle2,
+  Group,
   Pause,
   Play,
   Presentation,
@@ -53,6 +54,13 @@ export type FreeBoardDecideProps = {
   onClear?: () => void;
 };
 
+/** フリーボードのグループ分けを使うか。切ってもグループは消えず、入れ直すと同じ形で出る。 */
+export type FreeBoardGroupingProps = {
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+};
+
 /** フリーボードの発表（ADR 0048）。始めた後の順番と番の送りは、右上の発表の欄で扱う。 */
 export type FreeBoardPresentationProps = {
   presenting: boolean;
@@ -76,6 +84,7 @@ export type FreeBoardSessionControlProps = {
   onReset: () => void;
   onVoteToggle: () => void;
   decide?: FreeBoardDecideProps;
+  grouping?: FreeBoardGroupingProps;
   presentation?: FreeBoardPresentationProps;
   now?: () => number;
 };
@@ -94,6 +103,7 @@ export function FreeBoardSessionControl({
   onReset,
   onVoteToggle,
   decide,
+  grouping,
   presentation,
   now: getNow = systemNow,
 }: FreeBoardSessionControlProps) {
@@ -429,6 +439,27 @@ export function FreeBoardSessionControl({
             </p>
           ) : null}
         </section>
+        {grouping ? (
+          <section
+            aria-label={t("grouping")}
+            className="flex flex-col gap-2 border-t border-border pt-3"
+          >
+            <span className="text-sm font-bold">{t("grouping")}</span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled || grouping.disabled}
+              onClick={() => {
+                grouping.onToggle();
+                // 板の枠が出る・消えるのを見せるため閉じる。
+                setOpen(false);
+              }}
+            >
+              <Group aria-hidden="true" />
+              {grouping.on ? t("groupingEnd") : t("groupingStart")}
+            </Button>
+          </section>
+        ) : null}
         {decide ? (
           <section
             aria-label={t("decide")}

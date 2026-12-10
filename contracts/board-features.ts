@@ -11,6 +11,10 @@ export const BoardFeaturesSchema = z.strictObject({
   // 付箋から付箋へ枝を伸ばす・つなぐ・たたむ道具。既定で使う。hold と同じく、古い画面が止まらないよう
   // サーバーは切ったときだけ false を送る（無い＝使う）。
   branch: z.boolean().optional(),
+  // グループ分け（グループの枠・名前・グループにする操作・AI でグループ分け）。既定で使う。
+  // 切ってもグループは消さず、入れ直すと同じ形で出す。hold と同じく、切ったときだけ false を送る。
+  // 道具の「…」ではなく、右上の「タイマー・投票・決定」の欄で切り替える。
+  grouping: z.boolean().optional(),
 });
 export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 export type BoardFeature = keyof BoardFeatures;

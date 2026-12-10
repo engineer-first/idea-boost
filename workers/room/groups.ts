@@ -1,6 +1,7 @@
 // グルーピング（groups）の真実と、付箋の位置変化に追随する自動再編成。
 // グループは shared な付箋だけから構成される（hasOnlySharedNotes で強制）。
 
+import { isBoardFeatureOn } from "../../contracts/board-features";
 import { regroupFreeBoardDrop } from "../../contracts/free-board-grouping";
 import {
   calculateClusters,
@@ -10,6 +11,7 @@ import {
 } from "../../contracts/grouping";
 import { notePhaseOf, type RoomPhase } from "../../contracts/phase";
 import type { ProtocolGroup } from "../../contracts/room-protocol";
+import { getBoardFeatures } from "./board-features-store";
 import type { RoomBroadcaster } from "./broadcast";
 import {
   type HandlerCtx,
@@ -325,6 +327,14 @@ export function autoReorganize(
   }
 }
 
+// フリーボードでグループ分けを切っている間。グループは残したまま、作る・直す・解くを受けない。
+export function isFreeBoardGroupingOff(sql: SqlStorage): boolean {
+  return (
+    getPhase(sql).kind === "free" &&
+    !isBoardFeatureOn(getBoardFeatures(sql), "grouping")
+  );
+}
+
 // フリーボードで付箋を動かして確定した後に、グループの出入りを保存する（配信は移動の確定がまとめて行う）。
 // before は動かす前の付箋の行。枠は動かす前の位置で決める（contracts/free-board-grouping.ts）。
 export function regroupFreeBoardAfterMove(
@@ -333,7 +343,12 @@ export function regroupFreeBoardAfterMove(
 ): void {
   const phase = getPhase(ctx.sql);
   const notePhase = notePhaseOf(phase);
-  if (phase.kind !== "free" || notePhase === null) return;
+  if (
+    phase.kind !== "free" ||
+    notePhase === null ||
+    isFreeBoardGroupingOff(ctx.sql)
+  )
+    return;
   const scope = listPhaseGroups(ctx.sql, notePhase);
   if (scope.length === 0) return;
   const beforeById = new Map(before.map((row) => [row.id, row]));
@@ -353,6 +368,10 @@ export const groupHandlers: MessageHandlers<
 > = {
   "group:create": (ctx, message) => {
     const g = message.group;
+    if (isFreeBoardGroupingOff(ctx.sql)) {
+      replyForbidden(ctx);
+      return;
+    }
     if (!hasOnlySharedNotes(ctx.sql, g.noteIds)) {
       replyForbidden(ctx);
       return;
@@ -404,6 +423,10 @@ export const groupHandlers: MessageHandlers<
   },
 
   "group:update-name": (ctx, message) => {
+    if (isFreeBoardGroupingOff(ctx.sql)) {
+      replyForbidden(ctx);
+      return;
+    }
     const rows = ctx.sql
       .exec(
         "SELECT id, name, note_ids, created_at FROM groups WHERE id = ?1",
@@ -460,7 +483,7 @@ export const groupHandlers: MessageHandlers<
     const group = listGroups(ctx.sql).find(
       (candidate) => candidate.id === message.groupId,
     );
-    if (phase.kind !== "free") {
+    if (phase.kind !== "free" || isFreeBoardGroupingOff(ctx.sql)) {
       replyForbidden(ctx);
       return;
     }

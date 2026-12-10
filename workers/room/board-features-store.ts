@@ -11,7 +11,8 @@ export function getBoardFeatures(sql: SqlStorage): BoardFeatures {
       pen: number;
       hold: number;
       branch: number;
-    }>("SELECT pen, hold, branch FROM board_features WHERE id = 1")
+      grouping: number;
+    }>("SELECT pen, hold, branch, grouping FROM board_features WHERE id = 1")
     .toArray()[0];
   if (!row) return DEFAULT_BOARD_FEATURES;
   // 既定で使う機能（hold・branch）は、切ったときだけ false を入れる。
@@ -19,5 +20,6 @@ export function getBoardFeatures(sql: SqlStorage): BoardFeatures {
     pen: row.pen === 1,
     ...(row.hold === 1 ? {} : { hold: false }),
     ...(row.branch === 1 ? {} : { branch: false }),
+    ...(row.grouping === 1 ? {} : { grouping: false }),
   };
 }

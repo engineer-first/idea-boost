@@ -1624,6 +1624,9 @@
   "freeBoardSession": {
     "label": "Timer, voting and decision",
     "short": "Timer · Vote · Decide",
+    "grouping": "Grouping",
+    "groupingStart": "Start grouping",
+    "groupingEnd": "Stop grouping",
     "timer": "Timer",
     "vote": "Voting",
     "voting": "Voting",
