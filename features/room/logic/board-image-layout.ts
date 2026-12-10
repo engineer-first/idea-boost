@@ -76,22 +76,43 @@ export function placeBoardImages(
   });
 }
 
+// 並べた列を下へずらして空きを探す回数の上限。見つからなければ元の高さのまま並べる。
+const ARRANGE_SEARCH_LIMIT = 200;
+
 /**
  * 選んだ画面を、左にある順に横 1 列へ並べる。高さはいちばん左の画面にそろえ（縦横の比は保つ）、
  * 間を同じにする。位置の基準もいちばん左の画面。
+ * 並べた列が決めた札・付箋・ほかの画面（obstacles）に重なるなら、重ならない所まで列ごと下へずらす。
  */
 export function arrangeBoardImagesInRow(
   images: readonly BoardImage[],
+  obstacles: readonly (BoardRect & { id?: string })[] = [],
 ): BoardImagePlacement[] {
   const ordered = [...images].sort((a, b) => a.x - b.x || a.y - b.y);
   const first = ordered[0];
   if (!first) return [];
   const height = first.height;
   let x = first.x;
-  return ordered.map((image) => {
+  const row = ordered.map((image) => {
     const width = clampSize((image.width / image.height) * height);
     const placement = { imageId: image.id, x, y: first.y, width, height };
     x += width + ROW_GAP;
     return placement;
   });
+  const chosen = new Set(ordered.map((image) => image.id));
+  const others = obstacles.filter(
+    (other) => other.id === undefined || !chosen.has(other.id),
+  );
+  const hits = (dy: number) =>
+    row.some((placement) =>
+      others.some((other) =>
+        overlaps({ ...placement, y: placement.y + dy }, other),
+      ),
+    );
+  for (let i = 0; i < ARRANGE_SEARCH_LIMIT; i++) {
+    const dy = i * STEP;
+    if (!hits(dy))
+      return row.map((placement) => ({ ...placement, y: placement.y + dy }));
+  }
+  return row;
 }

@@ -197,13 +197,17 @@ export function useBoardImages({
 
   const selectedImages = images.filter((image) => selectedIds.has(image.id));
   const canArrange = enabled && connected && selectedImages.length >= 2;
-  const arrange = useCallback(() => {
-    const chosen = latest.current.images.filter((image) =>
-      selectedIds.has(image.id),
-    );
-    if (chosen.length < 2) return;
-    place(arrangeBoardImagesInRow(chosen));
-  }, [place, selectedIds]);
+  // 並べた列は、決めた札・付箋・ほかの画面（obstacles）を避けて置く。
+  const arrange = useCallback(
+    (obstacles: readonly (BoardRect & { id?: string })[] = []) => {
+      const chosen = latest.current.images.filter((image) =>
+        selectedIds.has(image.id),
+      );
+      if (chosen.length < 2) return;
+      place(arrangeBoardImagesInRow(chosen, obstacles));
+    },
+    [place, selectedIds],
+  );
 
   // 渡した画面を消す。渡さなければ、選んでいる画面を消す。
   const removeSelected = useCallback(

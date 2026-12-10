@@ -1132,6 +1132,22 @@ export function RoomBoard({
   // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
   if (openImageId !== null && openImage === null) setOpenImageId(null);
   const { add: addBoardImages } = boardImages;
+  // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札と戻る道）。
+  const boardImageObstacles = useCallback(
+    () => [
+      ...notes.notes
+        .filter((note) => note.visibility === "shared")
+        .map((note) => ({
+          x: note.x,
+          y: note.y,
+          width: NOTE_WIDTH,
+          height: getNoteHeight(note.content, note.fontSize),
+        })),
+      ...roomState.images,
+      ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
+    ],
+    [notes.notes, roomState.images, continuationAreas],
+  );
   const placeBoardImageSources = useCallback(
     (sources: BoardImageSource[]) => {
       const viewport = boardScrollerRef.current;
@@ -1143,29 +1159,14 @@ export function RoomBoard({
         camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
       });
       if (!area) return;
-      const obstacles = [
-        ...notes.notes
-          .filter((note) => note.visibility === "shared")
-          .map((note) => ({
-            x: note.x,
-            y: note.y,
-            width: NOTE_WIDTH,
-            height: getNoteHeight(note.content, note.fontSize),
-          })),
-        ...roomState.images,
-        // 成果から続けたルームの札と戻る道。
-        ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
-      ];
-      void addBoardImages(sources, area, obstacles);
+      void addBoardImages(sources, area, boardImageObstacles());
     },
     [
       addBoardImages,
       boardCamera,
       boardLiveCamera,
       boardScrollerRef,
-      continuationAreas,
-      notes.notes,
-      roomState.images,
+      boardImageObstacles,
     ],
   );
   const { showNotice: showBoardImageNotice } = boardImages;
@@ -1214,7 +1215,7 @@ export function RoomBoard({
                     count={selectedBoardImages.length}
                     canArrange={boardImages.canArrange}
                     disabled={!imageBoardEnabled}
-                    onArrange={boardImages.arrange}
+                    onArrange={() => boardImages.arrange(boardImageObstacles())}
                     onOpen={() => {
                       const only = selectedBoardImages[0];
                       if (only) setOpenImageId(only.id);

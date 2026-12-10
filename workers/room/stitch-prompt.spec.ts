@@ -8,6 +8,7 @@ import { writeContinuation } from "./canvas-continuation";
 import type { HandlerCtx } from "./handler-context";
 import { savePhase } from "./phase";
 import {
+  generateStitchPromptExamples,
   type StitchPromptGenerator,
   StitchPromptService,
   stitchPromptHandlers,
@@ -340,5 +341,24 @@ describe("埋める所の例を AI に作らせる", () => {
       expect(h.generate).not.toHaveBeenCalled();
       expect(errors(h.responses)).toHaveLength(1);
     });
+  });
+});
+
+describe("AI への頼み方", () => {
+  it("見た目の例は、作る画面の見た目（色・雰囲気・文字やボタンの大きさ）を答えさせ、物の描写にしない", async () => {
+    const run = vi.fn(async () => ({ response: GOOD }));
+    await generateStitchPromptExamples({ run } as unknown as Ai, {
+      problems: ["ゴミの日を忘れる"],
+      questions: [],
+      ideas: ["玄関で光る札"],
+    });
+    const calls = run.mock.calls as unknown as [
+      string,
+      { messages: { role: string; content: string }[] },
+    ][];
+    const system = calls[0][1].messages[0].content;
+    expect(system).toMatch(/look: .*app screen/);
+    expect(system).toMatch(/button/);
+    expect(system).toMatch(/not .*physical/);
   });
 });

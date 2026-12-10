@@ -37,7 +37,7 @@ The team decided a problem, a question ("How might we"), and an idea. Treat them
 Suggest short examples for three blanks of the request, in the same language as the data:
 users: who will use the app, as one short phrase.
 scene: the single most important moment the app supports, as one short phrase.
-look: the visual mood, as one short phrase (colors, feeling, type).
+look: how the app screen itself should look, as one short phrase: colors, mood, text and button size. Describe the screen, not the physical object or product in the idea.
 Each is at most 30 Japanese characters or 10 English words.`;
 
 export async function generateStitchPromptExamples(
