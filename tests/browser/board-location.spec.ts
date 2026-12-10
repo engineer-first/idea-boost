@@ -543,17 +543,21 @@ const nextLabels = [
   ["共有", "2軸評価", "投票", "決定", "成果"],
 ];
 // スマホ縦の札は「次：」を出さず、開いた全体の流れで読む。
+// 個人に戻れる間は札の左端に「↶ 個人」を並べ、札の幅を保つため「次：」を隠す（#2036）。
 test.each(sizes([768, 1024]))(
-  "%i×%iで14工程の現在地と次をHUD用の高さで同じ行に収める",
+  "%i×%iで14工程の現在地と次（戻れる間は「↶ 個人」）をHUD用の高さで同じ行に収める",
   async (width, height) => {
     await page.setViewportSize({ width, height });
     for (const [index, labels] of nextLabels.entries()) {
       for (const [step, label] of labels.entries()) {
         await open(`room-roomboardlayout--phase-${index + 1}-step-${step + 1}`);
         const trigger = page.getByTestId("board-location-trigger");
+        const restart = page.getByTestId("board-location-restart");
+        const canRestart = await restart.isVisible();
         await expect(
           trigger.getByText(`次：${label}`, { exact: true }).isVisible(),
-        ).resolves.toBe(true);
+          `${index + 1}-${step + 1}`,
+        ).resolves.toBe(!canRestart);
         const measurements = await trigger.evaluate((element) => {
           const action = element.firstElementChild;
           const children = [
@@ -568,16 +572,33 @@ test.each(sizes([768, 1024]))(
               ?.getBoundingClientRect().height,
             railCount: rail?.children.length,
             railTop: railRect?.top,
-            rects: children.map((r) => ({
-              left: r.left,
-              right: r.right,
-              top: r.top,
-              bottom: r.bottom,
-            })),
+            // 隠した「次：」（display: none）は並びの比較から外す。
+            rects: children
+              .filter((r) => r.width > 0 || r.height > 0)
+              .map((r) => ({
+                left: r.left,
+                right: r.right,
+                top: r.top,
+                bottom: r.bottom,
+              })),
             overflow: element.scrollWidth > element.clientWidth,
           };
         });
         expect(measurements.height).toBe(width >= 901 ? 56 : 44);
+        if (canRestart) {
+          // 「↶ 個人」は現在地の左に同じ行で並び、札の高さに収まる。
+          const restartBox = await restart.boundingBox();
+          const triggerBox = await trigger.boundingBox();
+          expect(restartBox && triggerBox).toBeTruthy();
+          if (restartBox && triggerBox) {
+            expect(restartBox.x + restartBox.width).toBeLessThanOrEqual(
+              triggerBox.x + 1,
+            );
+            expect(restartBox.height).toBeLessThanOrEqual(
+              measurements.height ?? 0,
+            );
+          }
+        }
         expect(measurements.railCount).toBe(14);
         expect(measurements.railTop).toBeGreaterThanOrEqual(
           Math.max(...measurements.rects.map((rect) => rect.bottom)),
