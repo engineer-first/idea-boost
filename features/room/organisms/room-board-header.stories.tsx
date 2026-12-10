@@ -116,6 +116,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Host: Story = {};
 
+// 接続中が自分 1 人の投票で、1 票入れたところ。票を使い切らなくても次へ進める（ADR 0037 の 1 人の例外）。
+export const SoloVoteCast: Story = {
+  args: {
+    phase: buildPhaseStep(4),
+    members: buildMembers(1, ME),
+    progress: completedProgress(buildMembers(1, ME)),
+    completedVoterIds: [],
+    hasCastVote: true,
+  },
+};
+
 // 自分の AI が席に入っている。人の数には入れず、水色のひし形の印だけを並べる。
 export const WithAiSeat: Story = {
   args: { aiSeatCount: 1 },

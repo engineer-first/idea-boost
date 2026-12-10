@@ -37,6 +37,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
+/** 1 人（+ 自分の AI）で決めた成果。見出しで「チーム」と言わない（ADR 0037 の 1 人の例外）。 */
+export const Solo: Story = {
+  args: {
+    outcome: {
+      issue: "空きコマに一緒に勉強する仲間が見つからない",
+      hmw: "どうすれば、空きコマに気軽に学び合う仲間と出会えるだろう？",
+      idea: "空きコマ勉強マッチ：科目・空き時間の募集にワンタップで参加",
+      solo: true,
+    },
+  },
+};
 /** 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。次の一歩と AI の道具は文書の下に折りたたむ。 */
 export const FourSections: Story = {
   args: {
