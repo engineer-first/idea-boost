@@ -57,7 +57,8 @@ function clickNote(clientX = 10, clientY = 10) {
 function ControlledNoteCard({
   initialNote,
   vote,
-}: Pick<ComponentProps<typeof NoteCard>, "vote"> & {
+  editsInPlace,
+}: Pick<ComponentProps<typeof NoteCard>, "vote" | "editsInPlace"> & {
   initialNote: ComponentProps<typeof NoteCard>["note"];
 }) {
   const [note, setNote] = useState(initialNote);
@@ -76,6 +77,7 @@ function ControlledNoteCard({
       }
       onDelete={vi.fn()}
       vote={vote}
+      editsInPlace={editsInPlace}
     />
   );
 }
@@ -1618,7 +1620,7 @@ describe("NoteCard", () => {
     });
 
     it("編集中にEscapeで編集モードを終え、付箋の打ち始めを待つ欄へフォーカスを戻す", () => {
-      setup({ isSelected: true });
+      setup({ isSelected: true, editsInPlace: true });
 
       clickNote();
       const textarea = screen.getByRole("textbox");
@@ -1632,7 +1634,12 @@ describe("NoteCard", () => {
     it("Escapeは編集の取り消しで、打った本文を送らずに元の本文へ戻す", () => {
       const onContentChange = vi.fn();
       const onDraftChange = vi.fn();
-      setup({ isSelected: true, onContentChange, onDraftChange });
+      setup({
+        isSelected: true,
+        editsInPlace: true,
+        onContentChange,
+        onDraftChange,
+      });
 
       clickNote();
       const textarea = screen.getByRole("textbox");
@@ -1646,7 +1653,7 @@ describe("NoteCard", () => {
 
     it("Enterで確定し、Shift+Enterは改行のまま編集を続ける", () => {
       const onContentChange = vi.fn();
-      setup({ isSelected: true, onContentChange });
+      setup({ isSelected: true, editsInPlace: true, onContentChange });
 
       clickNote();
       const textarea = screen.getByRole("textbox");
@@ -1662,7 +1669,7 @@ describe("NoteCard", () => {
 
     it("変換中のEnterでは確定しない", () => {
       const onContentChange = vi.fn();
-      setup({ isSelected: true, onContentChange });
+      setup({ isSelected: true, editsInPlace: true, onContentChange });
 
       clickNote();
       const textarea = screen.getByRole("textbox");
@@ -1685,7 +1692,13 @@ describe("NoteCard", () => {
         onVote: vi.fn(),
         onVoteRemove: vi.fn(),
       };
-      render(<ControlledNoteCard initialNote={initialNote} vote={vote} />);
+      render(
+        <ControlledNoteCard
+          initialNote={initialNote}
+          vote={vote}
+          editsInPlace
+        />,
+      );
 
       clickNote();
       const textarea = screen.getByRole("textbox");
@@ -1696,7 +1709,7 @@ describe("NoteCard", () => {
     });
 
     it("選んだ付箋でF2を押すと編集に入る", () => {
-      setup({ isSelected: true });
+      setup({ isSelected: true, editsInPlace: true });
 
       fireEvent.keyDown(getNoteSurface(), { key: "F2" });
 
@@ -1706,7 +1719,7 @@ describe("NoteCard", () => {
 
   describe("選んだ付箋の打ち始め", () => {
     it("選んだ付箋は、本文の欄が打ち始めを待つ入力先になる", () => {
-      setup({ isSelected: true });
+      setup({ isSelected: true, editsInPlace: true });
 
       const textarea = screen.getByRole("textbox");
       expect(textarea).toHaveAttribute("data-note-key-target");
@@ -1715,14 +1728,14 @@ describe("NoteCard", () => {
     });
 
     it("直せない付箋・選んでいない付箋は待たない", () => {
-      setup({ isSelected: true, canEditNote: false });
+      setup({ isSelected: true, editsInPlace: true, canEditNote: false });
       expect(screen.getByRole("textbox")).not.toHaveAttribute(
         "data-note-key-target",
       );
     });
 
     it("待っている欄で変換が始まったら、その場で編集に入る（1 文字目を取りこぼさない）", () => {
-      setup({ isSelected: true });
+      setup({ isSelected: true, editsInPlace: true });
 
       const textarea = screen.getByRole("textbox");
       fireEvent.compositionStart(textarea);
@@ -1732,7 +1745,7 @@ describe("NoteCard", () => {
 
     it("待っている欄に文字が入ったら編集に入り、その文字を下書きへ渡す", () => {
       const onDraftChange = vi.fn();
-      setup({ isSelected: true, onDraftChange });
+      setup({ isSelected: true, editsInPlace: true, onDraftChange });
 
       const textarea = screen.getByRole("textbox");
       fireEvent.keyDown(textarea, { key: "a" });
@@ -1743,7 +1756,7 @@ describe("NoteCard", () => {
     });
 
     it("待っている欄のBackspaceは本文を消さない", () => {
-      setup({ isSelected: true });
+      setup({ isSelected: true, editsInPlace: true });
 
       const textarea = screen.getByRole("textbox");
       const allowed = fireEvent.keyDown(textarea, { key: "Backspace" });
@@ -1752,13 +1765,107 @@ describe("NoteCard", () => {
       expect(textarea).toHaveValue("付箋の本文");
     });
 
+    it("待っている欄の文字は、盤面のショートカットへ渡さない", () => {
+      setup({ isSelected: true, editsInPlace: true });
+      const onBoardKeyDown = vi.fn();
+      window.addEventListener("keydown", onBoardKeyDown);
+      try {
+        fireEvent.keyDown(screen.getByRole("textbox"), { key: "h" });
+        expect(onBoardKeyDown).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener("keydown", onBoardKeyDown);
+      }
+    });
+
+    it.each([
+      { key: "Backspace", metaKey: true },
+      { key: "Backspace", altKey: true },
+      { key: "Delete", ctrlKey: true },
+    ])("待っている欄の修飾キー付きの削除(%o)は本文を消さない", (init) => {
+      setup({ isSelected: true, editsInPlace: true });
+
+      const textarea = screen.getByRole("textbox");
+      const allowed = fireEvent.keyDown(textarea, init);
+
+      expect(allowed).toBe(false);
+      expect(isEditingNote(textarea)).toBe(false);
+    });
+
+    it("待っている欄から Tab で出られる（付箋の表面へ移り、欄へ引き戻さない）", () => {
+      setup({ isSelected: true, editsInPlace: true });
+
+      const textarea = screen.getByRole("textbox");
+      textarea.focus();
+      const allowed = fireEvent.keyDown(textarea, { key: "Tab" });
+
+      expect(allowed).toBe(true);
+      expect(getNoteSurface()).toHaveFocus();
+    });
+
+    it("待っている欄は選んだ付箋の見た目のまま（文字カーソルを出さず、付箋の名前で読む）", () => {
+      setup({ isSelected: true, editsInPlace: true });
+
+      const textarea = screen.getByRole("textbox");
+      expect(textarea).toHaveClass("caret-transparent");
+      expect(textarea).toHaveAccessibleName(
+        getNoteSurface().getAttribute("aria-label") ?? "",
+      );
+    });
+
+    it("選択を外したら、欄に残ったフォーカスを付箋の表面へ戻す", () => {
+      const { props, view } = setup({ isSelected: true, editsInPlace: true });
+      const textarea = screen.getByRole("textbox");
+      textarea.focus();
+
+      view.rerender(<NoteCard {...props} isSelected={false} />);
+
+      expect(getNoteSurface()).toHaveFocus();
+    });
+
+    it("日本語入力がオンの Space（変換中の印付き）では編集に入らない", () => {
+      setup({ isSelected: true, editsInPlace: true });
+
+      const textarea = screen.getByRole("textbox");
+      fireEvent.keyDown(textarea, {
+        key: "Process",
+        code: "Space",
+        keyCode: 229,
+      });
+
+      expect(isEditingNote(textarea)).toBe(false);
+    });
+
     it("待っている欄からの blur では確定しない", () => {
       const onContentChange = vi.fn();
-      setup({ isSelected: true, onContentChange });
+      setup({ isSelected: true, editsInPlace: true, onContentChange });
 
       fireEvent.blur(screen.getByRole("textbox"));
 
       expect(onContentChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("その場で直す付箋でないとき（マイ付箋）", () => {
+    it("選んでも打ち始めを待つ欄にしない", () => {
+      setup({ isSelected: true });
+      expect(screen.getByRole("textbox")).not.toHaveAttribute(
+        "data-note-key-target",
+      );
+    });
+
+    it("Enterは改行のまま編集を続け、Escapeは編集を終えて確定する", () => {
+      const onContentChange = vi.fn();
+      setup({ isSelected: true, onContentChange });
+
+      clickNote();
+      const textarea = screen.getByRole("textbox");
+      fireEvent.change(textarea, { target: { value: "書いた本文" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+      expect(isEditingNote(textarea)).toBe(true);
+
+      fireEvent.keyDown(textarea, { key: "Escape" });
+      expect(isEditingNote(textarea)).toBe(false);
+      expect(onContentChange).toHaveBeenCalledWith("note-1", "書いた本文");
     });
   });
 

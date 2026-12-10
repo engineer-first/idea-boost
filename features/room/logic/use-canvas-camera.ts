@@ -1184,9 +1184,16 @@ export function useCanvasCamera({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // 選んだ付箋の待っている欄では、日本語入力がオンでも Space は一時パンにする
+      // （変換の印 229 で届く。空白は付箋の側で欄に入れない）。
+      const imeSpaceOnNoteKeyTarget =
+        !event.isComposing &&
+        event.code === "Space" &&
+        event.target instanceof HTMLElement &&
+        event.target.dataset.noteKeyTarget !== undefined;
       if (
-        event.isComposing ||
-        event.keyCode === 229 ||
+        ((event.isComposing || event.keyCode === 229) &&
+          !imeSpaceOnNoteKeyTarget) ||
         isEditableTarget(event.target) ||
         gestureBlockedRef.current
       )

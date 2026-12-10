@@ -27,11 +27,20 @@ export function useFreeBoardRewrite({
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(
     () => new Map(),
   );
+  // 進行が変わったら、返事を待っていた本文は板の本文に任せる（返事が来ないまま残さない）。
+  const [pendingPhaseRevision, setPendingPhaseRevision] =
+    useState(phaseRevision);
+  if (pendingPhaseRevision !== phaseRevision) {
+    setPendingPhaseRevision(phaseRevision);
+    if (pending.size > 0) setPending(new Map());
+  }
 
   const commit = useCallback(
     (noteId: string, content: string) => {
       const note = noteOf(noteId);
-      if (!note || note.content === content) return;
+      // 返事を待っている本文があれば、それと比べる（元の本文へ書き戻した確定も送る）。
+      const shown = pending.get(noteId)?.content ?? note?.content;
+      if (!note || shown === content) return;
       const operationId = crypto.randomUUID();
       const sent = send({
         type: "note:update-content",
@@ -46,7 +55,7 @@ export function useFreeBoardRewrite({
         new Map(current).set(noteId, { operationId, content }),
       );
     },
-    [noteOf, phaseRevision, send],
+    [noteOf, pending, phaseRevision, send],
   );
 
   const settle = useCallback((operationId: string) => {

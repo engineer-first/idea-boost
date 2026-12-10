@@ -2164,10 +2164,9 @@ describe("RoomBoardView", () => {
       const card = screen.getByTestId("note-card");
 
       clickNote(card);
-      // 選んだ付箋は、本文の欄が打ち始めを待つ入力先になる（日本語の変換を 1 文字目から受ける）。
-      const keyTarget = within(card).getByRole("textbox");
-      expect(keyTarget).toHaveFocus();
-      fireEvent.keyDown(keyTarget, { key: "Backspace" });
+      const surface = getNoteSurface(card);
+      expect(surface).toHaveFocus();
+      fireEvent.keyDown(surface, { key: "Backspace" });
 
       expect(props.onPrivateNoteDelete).toHaveBeenCalledWith(privateNote.id);
       expect(props.onNoteDelete).not.toHaveBeenCalled();

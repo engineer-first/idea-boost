@@ -3186,10 +3186,14 @@ export function RoomBoardView({
                   }
                   return;
                 }
+                // 選んだ付箋の打ち始めを待つ欄も、付箋の表面と同じに扱う。
+                const noteKeyTarget =
+                  target instanceof HTMLElement &&
+                  (target.dataset.canvasNoteSurface === "true" ||
+                    target.dataset.noteKeyTarget !== undefined);
                 if (
                   !(target instanceof HTMLElement) ||
-                  (target.dataset.canvasNoteSurface !== "true" &&
-                    target.dataset.adoptTarget !== "true") ||
+                  (!noteKeyTarget && target.dataset.adoptTarget !== "true") ||
                   event.nativeEvent.isComposing ||
                   event.keyCode === 229 ||
                   event.key === "Escape" ||
@@ -3207,7 +3211,7 @@ export function RoomBoardView({
                 const customSemanticKey =
                   event.key === "Enter" ||
                   event.key === " " ||
-                  (target.dataset.canvasNoteSurface === "true" &&
+                  (noteKeyTarget &&
                     (event.key === "Delete" ||
                       event.key === "Backspace" ||
                       (event.shiftKey && event.key === "F10") ||

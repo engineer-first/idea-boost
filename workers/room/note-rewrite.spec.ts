@@ -276,18 +276,43 @@ describe("フリーボードの書き換え", () => {
 });
 
 describe("本流の書き換え", () => {
-  async function sharedNote(roomId: string, authorId: string, content: string) {
+  async function historyRows(
+    roomId: string,
+    rows: { step: number; action: string | null }[],
+  ) {
+    await runInRoomDO(roomId, (_room, state) => {
+      let at = Date.now() - 10_000;
+      for (const row of rows) {
+        at += 1_000;
+        state.storage.sql.exec(
+          "INSERT INTO progress_history(id, phase_json, entered_at, exited_at, save_status, action) VALUES (?1, ?2, ?3, ?3, 'saved', ?4)",
+          crypto.randomUUID(),
+          JSON.stringify(buildPhaseStep(row.step, 1)),
+          at,
+          row.action,
+        );
+      }
+    });
+  }
+
+  async function sharedNote(
+    roomId: string,
+    authorId: string,
+    content: string,
+    visibility: "shared" | "private" = "shared",
+  ) {
     const id = crypto.randomUUID();
     await runInRoomDO(roomId, (_room, state) => {
       const sql = state.storage.sql;
       savePhase(sql, buildPhaseStep(2, 1));
       const now = new Date(Date.now() - 60_000).toISOString();
       sql.exec(
-        "INSERT INTO notes (id, author_id, content, visibility, color, x, y, phase, created_at, updated_at) VALUES (?1, ?2, ?3, 'shared', 'yellow', 0, 0, 1, ?4, ?4)",
+        "INSERT INTO notes (id, author_id, content, visibility, color, x, y, phase, created_at, updated_at) VALUES (?1, ?2, ?3, ?5, 'yellow', 0, 0, 1, ?4, ?4)",
         id,
         authorId,
         content,
         now,
+        visibility,
       );
     });
     await startTimerForTest(roomId);
@@ -351,6 +376,32 @@ describe("本流の書き換え", () => {
     expect(await replyOf(a, "error")).toMatchObject({
       code: "forbidden",
       operationId,
+    });
+  });
+
+  it("評価へ進んでから 2 回戻して評価より前へ帰ったら、また直せる", async () => {
+    const { roomId, owner, a } = await setup("flow");
+    const note = await sharedNote(roomId, owner.sub, "通学が遠い");
+    // 2（共有）→ 4（投票）→ 5 と進み、5 から 4 へ、4 から 2 へ戻した記録。
+    await historyRows(roomId, [
+      { step: 2, action: "next" },
+      { step: 4, action: "next" },
+      { step: 5, action: "rollback" },
+      { step: 4, action: "rollback" },
+    ]);
+    await rewrite(a, roomId, note, "通学に 1 時間かかる");
+    expect(await replyOf(a, "note:content-saved")).toMatchObject({
+      noteId: note.id,
+    });
+  });
+
+  it("共有していないマイ付箋は、評価の後でも本人が直せる", async () => {
+    const { roomId, owner, a } = await setup("flow");
+    const note = await sharedNote(roomId, owner.sub, "まだ出さない", "private");
+    await historyRows(roomId, [{ step: 4, action: "next" }]);
+    await rewrite(a, roomId, note, "あとで出す");
+    expect(await replyOf(a, "note:content-saved")).toMatchObject({
+      noteId: note.id,
     });
   });
 });

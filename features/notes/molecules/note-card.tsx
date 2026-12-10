@@ -50,6 +50,11 @@ export type NoteCardProps = {
   isOwnDrag: boolean;
   isSelected: boolean;
   editingDisabled?: boolean;
+  /**
+   * 板に出した付箋を、その付箋の中で直すか。true のとき、選んだ付箋は打ち始めを待ち、
+   * Enter で確定・Escape で取り消しにする。マイ付箋は従来どおり Enter で改行・Escape で確定。
+   */
+  editsInPlace?: boolean;
   maxDisplayHeight?: number;
   /**
    * 本文の文字の大きさ（ボード上の px）。渡すと付箋の枠の高さは変えずに本文だけを
@@ -358,6 +363,7 @@ export function NoteCard({
   decideHint = null,
   disabled = false,
   canEditNote,
+  editsInPlace = false,
   canDeleteNote,
   deletesSharedNote = false,
   onDeleteSelection,
@@ -697,10 +703,27 @@ export function NoteCard({
       ? vote.selectedKind
       : null;
 
+  // タッチで選んだ付箋は欄へフォーカスを移さない（iPad でソフトウェアキーボードが出るため）。
+  const lastPointerTypeRef = useRef<string | null>(null);
+  // Tab で欄から出るときは、表面の onFocus で欄へ引き戻さない。
+  const leavingKeyTargetRef = useRef(false);
+  function focusKeyTarget() {
+    const textarea = textareaRef.current;
+    if (
+      !textarea ||
+      lastPointerTypeRef.current === "touch" ||
+      document.activeElement !== surfaceRef.current
+    )
+      return;
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }
+
   // 1 枚だけ選んで直せる付箋は、本文の欄を見えない入力先として先に待たせる。
   // 日本語入力は文字を受けられる欄の上でしか変換を始めないので、打ち始めの 1 文字目から
   // 変換を取りこぼさないよう、選んだ時点で欄にフォーカスを置く（見た目は選んだ付箋のまま）。
   const isKeyTargetArmed =
+    editsInPlace &&
     isSelected &&
     !isMultiSelected &&
     !isEditing &&
@@ -710,12 +733,30 @@ export function NoteCard({
     !note.excluded &&
     interactionTool === "select" &&
     selectedStampKind === null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 待ち始めた・やめた時だけ動かす（focusKeyTarget・isEditing は毎回変わる）。
   useEffect(() => {
-    if (!isKeyTargetArmed) return;
     const textarea = textareaRef.current;
-    if (!textarea || document.activeElement !== surfaceRef.current) return;
-    textarea.focus({ preventScroll: true });
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    if (!textarea) return;
+    if (!isKeyTargetArmed) {
+      // 待たなくなった（選択を外した・直せなくなった）のに欄に残っていたら、表面へ戻す。
+      // 欄に残ると、盤面の Cmd+Z・Space のパン・Delete が文字の欄あてとして外される。
+      if (!isEditing && document.activeElement === textarea)
+        surfaceRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    focusKeyTarget();
+    // 待っている間は、ブラウザの取り消し・修飾キー付きの削除・空白だけの入力で
+    // 本文を変えない（日本語入力がオンの Space は全角の空白として届く）。
+    function blockEdits(event: InputEvent) {
+      if (
+        event.inputType.startsWith("history") ||
+        event.inputType.startsWith("delete") ||
+        (event.inputType === "insertText" && /^\s+$/u.test(event.data ?? ""))
+      )
+        event.preventDefault();
+    }
+    textarea.addEventListener("beforeinput", blockEdits);
+    return () => textarea.removeEventListener("beforeinput", blockEdits);
   }, [isKeyTargetArmed]);
 
   // 状態に応じてフォーカスを移す。サーフェスにフォーカスがないと
@@ -789,6 +830,7 @@ export function NoteCard({
   }, [discardPointerOrigin, note.visibility]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    lastPointerTypeRef.current = event.pointerType;
     if (
       disabled ||
       event.defaultPrevented ||
@@ -1056,8 +1098,8 @@ export function NoteCard({
     setIsEditing(true);
   }
 
-  // Escape は編集の取り消し。編集を始めたときの本文へ戻し、何も送らない
-  // （下書きを親へ渡していたときは、戻した本文を渡し直す）。
+  // Escape は編集の取り消し。編集を始めたときの本文へ戻す。確定は送らず、
+  // 下書きを親へ渡していたとき（本流の自動保存）は、戻した本文を渡し直す。
   function cancelEditing() {
     const start = editStartContentRef.current ?? draftValue ?? note.content;
     cancelEditRef.current = true;
@@ -1070,8 +1112,22 @@ export function NoteCard({
   // 打ち始めを待っている欄のキー。文字はそのまま欄に入れて編集に入り、
   // それ以外は付箋の表面と同じ操作にする（欄の中身は変えない）。
   function handleArmedKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Tab") {
+      // 欄は Tab の順に入らない。表面へ移してから既定の Tab で次へ進める。
+      leavingKeyTargetRef.current = true;
+      surfaceRef.current?.focus({ preventScroll: true });
+      leavingKeyTargetRef.current = false;
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      // 修飾キー付きの削除（行頭・単語まで消す）でも本文を変えない。
+      if (event.key === "Backspace" || event.key === "Delete")
+        event.preventDefault();
+      return;
+    }
     if (isPrintableCharacterKey(event) && event.key !== " ") {
+      // 打った字は欄に入れて編集に入る。盤面のショートカット（h・v など）には渡さない。
+      event.stopPropagation();
       setIsEditing(true);
       return;
     }
@@ -1407,7 +1463,7 @@ export function NoteCard({
               return;
             }
             // 打ち始めを待っていただけ（編集に入っていない）の blur では確定しない。
-            if (!isEditing && !wasEditingRef.current) return;
+            if (editsInPlace && !isEditing && !wasEditingRef.current) return;
             if (editingDisabled || !canEditNote || note.excluded) {
               return;
             }
@@ -1421,6 +1477,8 @@ export function NoteCard({
               event.keyCode === 229
             ) {
               // 待っている欄で変換が始まったら、そのまま編集に入る（1 文字目を取りこぼさない）。
+              // 日本語入力がオンの Space は盤面のパンに渡す（空白は beforeinput で止める）。
+              if (isKeyTargetArmed && event.code === "Space") return;
               if (isKeyTargetArmed && !disabled) setIsEditing(true);
               event.stopPropagation();
               return;
@@ -1430,6 +1488,16 @@ export function NoteCard({
               return;
             }
             if (!isEditing) return;
+            if (!editsInPlace) {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                // マイ付箋の Escape はキャンセルではなく「編集の完了」（tldraw 踏襲）。
+                // 編集終了でフォーカスがサーフェスへ移り、上の onBlur が発火して
+                // 内容が確定する。誤操作で入力を失わせないための意図的な挙動。
+                setIsEditing(false);
+              }
+              return;
+            }
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
@@ -1458,13 +1526,23 @@ export function NoteCard({
               ? "pb-2"
               : "pb-12"
           } ${isEditing ? "" : "pointer-events-none select-none"} ${
+            // 待っている欄は選んだ付箋の見た目のまま。文字カーソルを出さない。
+            isKeyTargetArmed ? "caret-transparent" : ""
+          } ${
             clampedBodyLines === null ? "text-foreground" : "text-transparent"
           }`}
           style={textStyle}
           placeholder={isPrivateReading ? undefined : t("placeholder")}
           // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
           // ならないよう付箋の本文と分かる名前を付ける。ボード上は従来どおり。
-          aria-label={isPrivateReading ? t("body") : undefined}
+          aria-label={
+            isPrivateReading
+              ? t("body")
+              : // 待っている欄は、選んだ付箋（表面）と同じ名前で読む。
+                isKeyTargetArmed
+                ? t("note")
+                : undefined
+          }
         />
         {clampedBodyLines === null ? null : (
           <p
@@ -1619,14 +1697,8 @@ export function NoteCard({
               cancelFocusActionHide();
               setIsFocusActionVisible(true);
               // 打ち始めを待つ欄があれば、キーはそちらで受ける。
-              if (isKeyTargetArmed) {
-                const textarea = textareaRef.current;
-                textarea?.focus({ preventScroll: true });
-                textarea?.setSelectionRange(
-                  textarea.value.length,
-                  textarea.value.length,
-                );
-              }
+              if (isKeyTargetArmed && !leavingKeyTargetRef.current)
+                focusKeyTarget();
             }}
             onBlur={scheduleFocusActionHide}
             onKeyDown={handleKeyDown}

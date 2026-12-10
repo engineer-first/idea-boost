@@ -1508,6 +1508,7 @@ export function RoomBoardCanvas({
             : undefined
         }
         // 板の付箋は、その場（付箋の中）で直す。フリーボードは誰の付箋でも、本流は書いた本人だけ。
+        editsInPlace
         canEditNote={
           sharedNoteInlineEditing &&
           !boardInteractionBlocked &&
