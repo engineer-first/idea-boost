@@ -859,6 +859,11 @@ export function RoomBoardView({
     ...phasePermissions,
     canShowVote: phasePermissions.canShowVote || isFreeVoting,
     canVote: phasePermissions.canVote || isFreeVoting,
+    // フリーボードの投票中・決定中は、票と決定が指す物を変えないよう、グループを変えない。
+    canGroupNote:
+      phasePermissions.canGroupNote &&
+      !isFreeVoting &&
+      !(phase.kind === "free" && freeDecideMode),
     canMoveNote:
       phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
   };

@@ -26,6 +26,7 @@ import {
   listBoardGroups,
   listGroups,
   listPhaseGroups,
+  regroupFreeBoardAfterMove,
   saveGroups,
 } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
@@ -1186,6 +1187,8 @@ export const moveHandlers: MessageHandlers<
               scope,
             );
           }
+          // フリーボードは所属で持つ。グループの枠へ落とせば入り、枠の外へ出せば抜ける。
+          if (current.kind === "free") regroupFreeBoardAfterMove(ctx, rows);
         }
         const after = rows.map((row) =>
           position(findNote(ctx.sql, row.id) ?? row),

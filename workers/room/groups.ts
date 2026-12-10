@@ -1,5 +1,7 @@
 // グルーピング（groups）の真実と、付箋の位置変化に追随する自動再編成。
 // グループは shared な付箋だけから構成される（hasOnlySharedNotes で強制）。
+
+import { regroupFreeBoardDrop } from "../../contracts/free-board-grouping";
 import {
   calculateClusters,
   calculateRenderGroups,
@@ -20,6 +22,7 @@ import {
   hasOnlySharedNotes,
   isVisibleTo,
   listSharedNotes,
+  type NoteRow,
   NULL_VIEWER_ID,
   toProtocolNote,
 } from "./notes";
@@ -320,6 +323,29 @@ export function autoReorganize(
       }
     }
   }
+}
+
+// フリーボードで付箋を動かして確定した後に、グループの出入りを保存する（配信は移動の確定がまとめて行う）。
+// before は動かす前の付箋の行。枠は動かす前の位置で決める（contracts/free-board-grouping.ts）。
+export function regroupFreeBoardAfterMove(
+  ctx: Pick<HandlerCtx, "sql" | "storage">,
+  before: readonly NoteRow[],
+): void {
+  const phase = getPhase(ctx.sql);
+  const notePhase = notePhaseOf(phase);
+  if (phase.kind !== "free" || notePhase === null) return;
+  const scope = listPhaseGroups(ctx.sql, notePhase);
+  if (scope.length === 0) return;
+  const beforeById = new Map(before.map((row) => [row.id, row]));
+  const notes = listSharedNotes(ctx.sql, notePhase).filter(
+    (note) => !note.excluded,
+  );
+  const moved = notes.filter((note) => beforeById.has(note.id));
+  const previous = notes.map((note) => {
+    const row = beforeById.get(note.id);
+    return row ? { ...note, x: row.x, y: row.y } : note;
+  });
+  saveGroups(ctx.storage, regroupFreeBoardDrop(previous, scope, moved), scope);
 }
 
 export const groupHandlers: MessageHandlers<

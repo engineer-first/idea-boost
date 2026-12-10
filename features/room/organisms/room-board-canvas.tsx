@@ -126,6 +126,7 @@ import {
   type FreeBoardHoldState,
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
+import { useGroupShortcuts } from "../logic/use-group-shortcuts";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
@@ -1431,6 +1432,40 @@ export function RoomBoardCanvas({
         canDeleteBoardNote(phase, note, currentUserId) &&
         decision?.noteId !== note.id,
     );
+  // フリーボードで選んだ付箋をグループにする・解く。選択バーと Ctrl / Cmd + G で使う。
+  // 投票中・決定中など、グループを変えられないとき（permissions.canGroupNote が偽）は出さない。
+  const freeBoardGroup = (() => {
+    if (
+      phase.kind !== "free" ||
+      !permissions.canGroupNote ||
+      isDisconnected ||
+      boardInteractionBlocked ||
+      !onGroupCreate ||
+      !onGroupDelete
+    )
+      return null;
+    const ids = selectedSharedNotes.map((note) => note.id);
+    const { canGroup, containing } = freeBoardGroupActions(ids, groups);
+    const nameOf = (letter: string) =>
+      selectionMessages("groupName", { letter });
+    return {
+      onGroup: canGroup
+        ? () =>
+            onGroupCreate(nameOf(nextFreeBoardGroupLetter(groups, nameOf)), ids)
+        : null,
+      onUngroup:
+        containing.length > 0
+          ? () => {
+              for (const group of containing) onGroupDelete(group.id);
+            }
+          : null,
+    };
+  })();
+  useGroupShortcuts({
+    scopeRef: boardScrollerRef,
+    onGroup: freeBoardGroup?.onGroup ?? null,
+    onUngroup: freeBoardGroup?.onUngroup ?? null,
+  });
   // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
   function keepFocusOnBoard() {
@@ -2096,42 +2131,7 @@ export function RoomBoardCanvas({
                             selectedSharedNotes.map((note) => note.id),
                           )
                         }
-                        group={
-                          phase.kind === "free" &&
-                          onGroupCreate &&
-                          onGroupDelete
-                            ? (() => {
-                                const ids = selectedSharedNotes.map(
-                                  (note) => note.id,
-                                );
-                                const { canGroup, containing } =
-                                  freeBoardGroupActions(ids, groups);
-                                const nameOf = (letter: string) =>
-                                  selectionMessages("groupName", { letter });
-                                return {
-                                  onGroup: canGroup
-                                    ? () =>
-                                        onGroupCreate(
-                                          nameOf(
-                                            nextFreeBoardGroupLetter(
-                                              groups,
-                                              nameOf,
-                                            ),
-                                          ),
-                                          ids,
-                                        )
-                                    : null,
-                                  onUngroup:
-                                    containing.length > 0
-                                      ? () => {
-                                          for (const group of containing)
-                                            onGroupDelete(group.id);
-                                        }
-                                      : null,
-                                };
-                              })()
-                            : undefined
-                        }
+                        group={freeBoardGroup ?? undefined}
                         branch={
                           branchAvailable
                             ? {
