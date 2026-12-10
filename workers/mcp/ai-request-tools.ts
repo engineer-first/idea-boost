@@ -7,6 +7,7 @@ import type { ApiWorkerEnv } from "../api-worker";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { isCreationPublished } from "../lib/room-creation";
 import type { TakenAiRequest } from "../room/ai-requests";
+import type { RoomDO } from "../room/room-do";
 
 /**
  * 自分の AI の待ち受け（ADR 0057）。利用者が続きのキャンバスで頼んだ依頼を、頼んだ本人がつないだ AI だけが受け取って答える。
@@ -46,7 +47,10 @@ const SLICE_MS = 25_000;
 // SSE を受け取れない呼び出しは、最初の 1 バイトまでの時間切れ（60 秒）に掛からないよう短く返す。
 const JSON_WAIT_MAX_MS = 45_000;
 
-type Origin = { originRoomId: string; continuation: DurableObjectStub };
+type Origin = {
+  originRoomId: string;
+  continuation: ReturnType<typeof namedDurableObject<RoomDO>>;
+};
 
 async function continuationFor(
   env: ApiWorkerEnv,
