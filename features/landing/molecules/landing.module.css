@@ -1364,11 +1364,29 @@
 
 /* LP の上端に残るヘッダー。スクロール中も本文と重ならないよう地の色で塗る */
 .siteHeader {
+  --lp-header-height: 60px;
   position: sticky;
   top: 0;
   z-index: 20;
   background: var(--lp-surface);
   box-shadow: 0 1px 0 var(--lp-line);
+}
+/* 一番上ではヘッダーをボードの上に透明に乗せ、地の点の格子を塞がない。読み進めたら地と区切りの線を出す。
+   スクロール連動に対応しない環境と reduced-motion では、最初から地と線のある形にする。 */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .siteHeader {
+      animation: headerSettle linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 64px;
+    }
+  }
+}
+@keyframes headerSettle {
+  from {
+    background: transparent;
+    box-shadow: 0 1px 0 transparent;
+  }
 }
 
 /* 1 画面目：ページの地をそのままボード（点の格子）にし、付箋に困りごとを書いて始める（2026-12-10 の刷新、A）。
@@ -1377,6 +1395,9 @@
   --hero-dot: #c9d7ec;
   position: relative;
   overflow-x: clip;
+  /* 上の透明なヘッダーの下まで地の点の格子を敷く */
+  margin-top: -60px;
+  padding-top: 60px;
   isolation: isolate;
   background-color: var(--lp-surface);
   background-image: radial-gradient(
