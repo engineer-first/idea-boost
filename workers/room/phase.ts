@@ -350,6 +350,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
     // PRD の札は自由な盤面で時計に関係なく置ける。書ける人は prd-card.ts の canEdit で確かめる。
     case "prd-card:place":
     case "prd-card:move":
+    case "ai-request:create":
+    case "ai-request:cancel":
     case "free-presentation:start":
     case "free-presentation:reorder":
     case "free-presentation:advance":

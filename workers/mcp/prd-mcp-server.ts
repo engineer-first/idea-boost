@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  AnswerMyRequestInputSchema,
+  WaitForMyRequestsInputSchema,
+} from "../../contracts/ai-requests";
 import type { PRD_SECTION_KEYS } from "../../contracts/outcome-prd";
 import {
   GetCardContextInputSchema,
@@ -14,6 +18,7 @@ import type { ApiWorkerEnv } from "../api-worker";
 import { listCompletedRooms } from "../completed-rooms-api";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { isCreationPublished } from "../lib/room-creation";
+import { answerMyRequest, waitForMyRequests } from "./ai-request-tools";
 import { ROOM_INSTRUCTIONS, ROOM_TOOLS, runRoomTool } from "./room-mcp-tools";
 
 /**
@@ -24,6 +29,7 @@ const SERVER_INFO = { name: "idea-boost", version: "1.0.0" };
 const INSTRUCTIONS =
   "Idea Boost のルームで決めたアイデアから、PRD の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。" +
   "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。" +
+  "利用者に「待ち受けて」と頼まれたら、wait_for_my_requests を呼び続け、依頼が来たら答えて answer_my_request で入れ、すぐにまた wait_for_my_requests を呼んでください。" +
   ROOM_INSTRUCTIONS;
 const CARD_NOT_FOUND =
   "カードが見つかりません。成果の期限が過ぎたか、閲覧できない成果です。";
@@ -50,6 +56,9 @@ const RpcRequestSchema = z.object({
 const ToolCallSchema = z.object({
   name: z.string(),
   arguments: z.unknown().optional(),
+  _meta: z
+    .object({ progressToken: z.union([z.string(), z.number()]).optional() })
+    .optional(),
 });
 
 type ToolResult = {
@@ -113,6 +122,22 @@ const TOOLS = [
     description:
       "あなたが置いた指示のカードに回答を入れ、カードを固定します。入れられるのは 1 度だけです。すでに回答があれば入れずに、その回答を返します。",
     schema: SubmitCardAnswerInputSchema,
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  {
+    name: "wait_for_my_requests",
+    title: "自分への依頼を待つ",
+    description:
+      "利用者が Idea Boost の続きのキャンバスで、あなた（その人がつないだ AI）に頼んだ依頼を 1 つ受け取ります。依頼が無ければ maxWaitSeconds まで待ち、来ればすぐ返ります。request が null で返ったら、何も書かずにすぐもう一度呼んで待ち続けてください。受け取れるのは、あなたをつないだ本人の依頼だけです。",
+    schema: WaitForMyRequestsInputSchema,
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  {
+    name: "answer_my_request",
+    title: "依頼に答える",
+    description:
+      "wait_for_my_requests で受け取った依頼に答えを入れます。stitch-prompt は draft（整えた依頼文の全文）を、prd-section は body（節の新しい全文）と revision を入れます。答えは 1 度だけです。答えたら、すぐ wait_for_my_requests に戻ってください。",
+    schema: AnswerMyRequestInputSchema,
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
 ] as const;
@@ -233,6 +258,8 @@ async function runTool(
         };
       return ok({ answered: true, card: result.card });
     }
+    case "answer_my_request":
+      return answerMyRequest(env, userId, input);
     default:
       return runRoomTool(env, userId, name, input);
   }
@@ -261,6 +288,7 @@ export async function handlePrdMcp(
   request: Request,
   env: ApiWorkerEnv,
   userId: string,
+  waitUntil: (promise: Promise<unknown>) => void = () => {},
 ): Promise<Response> {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -310,6 +338,17 @@ export async function handlePrdMcp(
     case "tools/call": {
       const call = ToolCallSchema.safeParse(params);
       if (!call.success) return rpcError(id, -32602, "Invalid params");
+      // 自分への依頼を待つ道具は、長く待つので流しながら返す（ADR 0057）。
+      if (call.data.name === "wait_for_my_requests")
+        return waitForMyRequests(
+          request,
+          env,
+          userId,
+          id,
+          call.data.arguments,
+          call.data._meta?.progressToken,
+          waitUntil,
+        );
       const result = await runTool(
         env,
         userId,

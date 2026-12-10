@@ -174,7 +174,11 @@ const api = createApiWorker(async (request, baseEnv, session) => {
   return Response.json({ error: "not found" }, { status: 404 });
 });
 export default {
-  async fetch(request: Request, env: VerificationWorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: VerificationWorkerEnv,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
     const url = new URL(request.url);
     if (
       url.pathname.startsWith("/api/verification/") &&
@@ -186,6 +190,6 @@ export default {
         !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     )
       return Response.json({ error: "not found" }, { status: 404 });
-    return api.fetch(request, env);
+    return api.fetch(request, env, ctx);
   },
 };

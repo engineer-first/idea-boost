@@ -5,6 +5,7 @@ import type {
   ClientMessage,
   ServerMessage,
 } from "../../contracts/room-protocol";
+import type { AiRequestService } from "./ai-requests";
 import type { AutoGroupingService } from "./auto-grouping";
 import type { RoomBroadcaster } from "./broadcast";
 import type { RecipeConsultService } from "./recipe-consult";
@@ -37,6 +38,8 @@ export type HandlerCtx = {
   recipeConsult?: RecipeConsultService;
   // 続きのルームの「依頼文の雛形」の下書きと例。例の返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
   stitchPrompt?: StitchPromptService;
+  // 続きのルームから自分の AI に頼む依頼（ADR 0057）。待ち受けを起こすため RoomDO に1つだけ持つ。
+  aiRequests?: AiRequestService;
   // メンバー除外と通常退出が同じ同期処理を共有する。
   // 外した人（removedByUserId）は残った参加者と外された本人への案内に使う。
   leaveMember?: (userId: string, removedByUserId: string) => void;

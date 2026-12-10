@@ -427,6 +427,7 @@ export function applyMemberServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -535,6 +536,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -647,6 +649,7 @@ export function applyDecisionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -773,6 +776,7 @@ export function applyPhaseServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":

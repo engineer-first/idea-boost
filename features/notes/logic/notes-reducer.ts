@@ -153,6 +153,7 @@ export function applyServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
