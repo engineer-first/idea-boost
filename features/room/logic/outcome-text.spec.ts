@@ -15,6 +15,21 @@ describe("formatOutcomeText", () => {
     expect(result).not.toContain("決定日時");
   });
 
+  it("1 人で決めた成果は、見出しで「チーム」と言わない", () => {
+    const result = formatOutcomeText(
+      { issue: "課題", hmw: "問い", idea: "採用案", solo: true },
+      new Date("2026-10-01T03:00:00+09:00"),
+    );
+    expect(result.split("\n")[0]).toBe("決めた成果");
+    expect(
+      formatOutcomeText(
+        { issue: "課題", hmw: "問い", idea: "採用案", solo: true },
+        new Date("2026-10-01T03:00:00+09:00"),
+        "en",
+      ).split("\n")[0],
+    ).toBe("Results");
+  });
+
   it("決めていない課題・問い（フリーボードから決めた部屋）は、見出しごと出さない", () => {
     const result = formatOutcomeText(
       { issue: null, hmw: null, idea: "採用案" },

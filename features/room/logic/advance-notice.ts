@@ -5,6 +5,7 @@ import {
   type RoomStepPhase,
 } from "@/contracts/phase";
 import { type FlowStep, listFlowSteps, ROOM_FLOW } from "@/contracts/room-flow";
+import type { AdvanceNotice } from "@/contracts/room-protocol";
 
 // 予告を出せる工程。流れのステップと、投票・決定へ進むフリーボード。
 export type AdvanceFromPhase =
@@ -135,4 +136,27 @@ export function getAdvanceNoticeSecondsLeft(
   now: number,
 ): number {
   return Math.max(0, Math.ceil((endsAt - (now + serverOffsetMs)) / 1000));
+}
+
+export type AdvanceNoticeCause = "member" | "self" | "votes" | "timer";
+
+/**
+ * 予告の帯の 1 行目に出す理由。投票の予告は、自分が票を使い切っていないまま時間切れで出たなら
+ * （接続中が 1 人のときだけ起きる。ADR 0037 の 1 人の例外）「時間になりました」と伝える。
+ */
+export function advanceNoticeCauseOf({
+  notice,
+  currentUserId,
+  timerEnded,
+  votesUsedUp,
+}: {
+  notice: { trigger: AdvanceNotice["trigger"]; initiatorUserId: string | null };
+  currentUserId: string;
+  timerEnded: boolean;
+  votesUsedUp: boolean;
+}): AdvanceNoticeCause {
+  if (notice.trigger === "member")
+    return notice.initiatorUserId === currentUserId ? "self" : "member";
+  if (notice.trigger === "votes" && timerEnded && !votesUsedUp) return "timer";
+  return notice.trigger;
 }

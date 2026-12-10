@@ -924,3 +924,126 @@ describe("最終ステップ（3-5）の成果の公開", () => {
     }
   });
 });
+
+describe("接続中が1人の投票（ADR 0037 の 1 人の例外）", () => {
+  async function arrangeOneVote(roomId: string): Promise<void> {
+    await runInRoomDO(roomId, (_room, state) => {
+      const sql = state.storage.sql;
+      const noteId = crypto.randomUUID();
+      sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'投票対象','shared','yellow',0,0,1,'now','now')",
+        noteId,
+        host.sub,
+      );
+      sql.exec(
+        "INSERT INTO note_vote_stickers(id,note_id,user_id,kind,x,y,created_at) VALUES(?,?,?,'objective',0.2,0.3,'now')",
+        crypto.randomUUID(),
+        noteId,
+        host.sub,
+      );
+    });
+  }
+
+  async function arrangeCandidate(roomId: string): Promise<void> {
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'投票対象','shared','yellow',0,0,1,'now','now')",
+        crypto.randomUUID(),
+        host.sub,
+      );
+    });
+  }
+
+  async function expireTimer(roomId: string) {
+    await runInRoomDO(roomId, async (room, state) => {
+      saveTimerState(state.storage.sql, {
+        status: "running",
+        endsAt: Date.now() - 1,
+        durationMs: 60_000,
+      });
+      await room.alarm();
+    });
+  }
+
+  it("1 票入れていれば phase:next で予告を出し、時間が過ぎると結果へ進む", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeOneVote(roomId);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await sendNext(a, roomId);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+      });
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 5));
+    } finally {
+      a.close();
+    }
+  });
+
+  it("まだ 1 票も入れていなければ phase:next を拒否する", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeCandidate(roomId);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await sendNext(a, roomId);
+      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
+      expect(await noticeRows(roomId)).toEqual([]);
+    } finally {
+      a.close();
+    }
+  });
+
+  it("時間切れで 1 票以上あれば、「まって！」で止められる予告を出す", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeOneVote(roomId);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await expireTimer(roomId);
+      const started = await nextOfType(a, "phase:notice");
+      expect(started.notice).toMatchObject({ trigger: "votes" });
+      a.ws.send(
+        JSON.stringify({
+          type: "phase:hold",
+          noticeId: started.notice?.noticeId,
+        }),
+      );
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
+        notice: null,
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+    } finally {
+      a.close();
+    }
+  });
+
+  it("時間切れでも 0 票なら予告を出さず、止まったままにする", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeCandidate(roomId);
+    const a = await connectRoomAs(host, roomId, DELIVER);
+    try {
+      await a.next();
+      await expireTimer(roomId);
+      expect(await noticeRows(roomId)).toEqual([]);
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+    } finally {
+      a.close();
+    }
+  });
+
+  it("接続中が 2 人なら、1 票ずつでは今までどおり進めない", async () => {
+    const roomId = await setup(step(1, 4));
+    await arrangeOneVote(roomId);
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await sendNext(a, roomId);
+      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+});

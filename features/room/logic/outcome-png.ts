@@ -164,7 +164,7 @@ export async function createOutcomePng(
     throw new Error("Canvasを利用できません。");
   }
 
-  const labels = outcomeLabels(locale);
+  const labels = outcomeLabels(locale, outcome.solo === true);
   // 決めていない課題・問い（フリーボードから決めた部屋）の付箋は描かない。
   const renderedNotes = NOTE_KEYS.flatMap((key) => {
     const content = outcome[key];

@@ -74,7 +74,10 @@ import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
-import { isBoardAdvanceBlocked } from "../logic/advance-notice";
+import {
+  advanceNoticeCauseOf,
+  isBoardAdvanceBlocked,
+} from "../logic/advance-notice";
 import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -1493,7 +1496,7 @@ export function RoomBoardView({
       : null;
   // フリーボードから進んだ部屋とアイデアから始めた部屋は課題・問いを決めていないので、
   // 決めたアイデアだけで成果を組み立てる。
-  const outcome =
+  const decidedOutcome =
     outcomeIdea === null
       ? null
       : freeBoardRoom || phase.kind === "free" || startPhase === 3
@@ -1504,6 +1507,11 @@ export function RoomBoardView({
           : hmwDecidedIssue !== null && decidedHmw !== null
             ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
             : null;
+  // 参加者が 1 人（AI の席は数えない）なら、成果の見出しで「チーム」と言わない（ADR 0037）。
+  const outcome =
+    decidedOutcome !== null && members.length === 1
+      ? { ...decidedOutcome, solo: true as const }
+      : decidedOutcome;
   const decisionContent =
     decision === null
       ? null
@@ -2254,11 +2262,14 @@ export function RoomBoardView({
       ? advanceNotice.notice
       : null;
   const advanceNoticeCause =
-    shownAdvanceNotice?.trigger === "member"
-      ? shownAdvanceNotice.initiatorUserId === currentUserId
-        ? "self"
-        : "member"
-      : (shownAdvanceNotice?.trigger ?? "member");
+    shownAdvanceNotice === null
+      ? "member"
+      : advanceNoticeCauseOf({
+          notice: shownAdvanceNotice,
+          currentUserId,
+          timerEnded: timer.status === "ended",
+          votesUsedUp: completedVoterIds.includes(currentUserId),
+        });
 
   const hasMoveHistory = moveHistory !== undefined;
   // モバイルで画面下に積むHUDの実高を記録する。固定マップ上の操作UIは画面下を占有しない。
@@ -3252,6 +3263,10 @@ export function RoomBoardView({
                 aiSeatCount={aiSeatCount}
                 currentUserId={currentUserId}
                 completedVoterIds={completedVoterIds}
+                hasCastVote={
+                  voteRemaining.subjective + voteRemaining.objective <
+                  DOT_VOTE_LIMITS.subjective + DOT_VOTE_LIMITS.objective
+                }
                 progress={progress}
                 advanceNoticeActive={shownAdvanceNotice !== null}
                 nextEmphasized={nextEmphasized}

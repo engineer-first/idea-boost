@@ -4,6 +4,7 @@ import { isResultStep, isVotingStep } from "@/contracts/phase";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { SKIPPABLE_STEP_KEYS } from "@/contracts/skipped-steps";
 import {
+  advanceNoticeCauseOf,
   getAdvanceNoticeSecondsLeft,
   getNextLabelKey,
   getNextStepPhase,
@@ -217,5 +218,47 @@ describe("isBoardAdvanceBlocked", () => {
         },
       }),
     ).toBe(false);
+  });
+});
+
+describe("advanceNoticeCauseOf", () => {
+  const me = "11111111-1111-4111-8111-111111111111";
+  it("押した人が自分なら self、ほかの人なら member", () => {
+    expect(
+      advanceNoticeCauseOf({
+        notice: { trigger: "member", initiatorUserId: me },
+        currentUserId: me,
+        timerEnded: false,
+        votesUsedUp: false,
+      }),
+    ).toBe("self");
+    expect(
+      advanceNoticeCauseOf({
+        notice: { trigger: "member", initiatorUserId: "other" },
+        currentUserId: me,
+        timerEnded: false,
+        votesUsedUp: false,
+      }),
+    ).toBe("member");
+  });
+
+  it("票を使い切っていない投票の予告は、時間切れで出たものとして伝える（1 人の例外）", () => {
+    const notice = { trigger: "votes" as const, initiatorUserId: null };
+    expect(
+      advanceNoticeCauseOf({
+        notice,
+        currentUserId: me,
+        timerEnded: true,
+        votesUsedUp: false,
+      }),
+    ).toBe("timer");
+    expect(
+      advanceNoticeCauseOf({
+        notice,
+        currentUserId: me,
+        timerEnded: true,
+        votesUsedUp: true,
+      }),
+    ).toBe("votes");
   });
 });

@@ -75,6 +75,21 @@ export function resetSharingForPhase(
   });
 }
 
+// 接続中が 1 人のルームは発表を待たずに一巡したことにする（ADR 0037 の 1 人の例外）。
+// 書いた付箋は共有に入った時点で盤面へ出している（shareAiNotesOnStepEntry）。
+export function completeSharingWithoutTurns(sql: SqlStorage): void {
+  const state = getSharingState(sql);
+  if (!state || state.status === "inactive") return;
+  saveSharingState(sql, {
+    ...state,
+    revision: crypto.randomUUID(),
+    status: "complete",
+    currentIndex: null,
+    results: state.order.map(() => "done" as const),
+    startsAt: null,
+  });
+}
+
 // 退出済みの人の番は待っても始まらないため、パスとして記録して飛ばす。
 export function passDepartedPresenters(
   sql: SqlStorage,
