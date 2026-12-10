@@ -24,8 +24,12 @@ describe("BoardToolsMenu の保存", () => {
         }),
     );
     openMenu(onExport);
-    fireEvent.click(screen.getByRole("button", { name: "PDF で保存" }));
+    const pdf = screen.getByRole("button", { name: "PDF で保存" });
+    pdf.focus();
+    fireEvent.click(pdf);
     expect(onExport).toHaveBeenCalledWith("pdf");
+    expect(pdf).toHaveFocus();
+    expect(pdf).not.toBeDisabled();
     // 押したボタンからフォーカスを落とさないよう、disabled ではなく aria-disabled にする。
     const png = screen.getByRole("button", { name: "画像で保存" });
     expect(png).toHaveAttribute("aria-disabled", "true");
