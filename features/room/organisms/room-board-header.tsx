@@ -92,6 +92,7 @@ import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   type FreeBoardDecideProps,
+  type FreeBoardPresentationProps,
   FreeBoardSessionControl,
 } from "../molecules/free-board-session-control";
 import {
@@ -203,6 +204,10 @@ export type RoomBoardHeaderProps = {
   onFreeVoteToggle?: () => void;
   /** フリーボードの決定するモード。投票と同じく右上から出入りし、決めた付箋はそこで取り消せる。 */
   freeDecide?: FreeBoardDecideProps;
+  /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
+  freePresentation?: FreeBoardPresentationProps;
+  /** 発表中・発表の後に出す、今の発表者と順番の欄。 */
+  freePresentationStatus?: ReactNode;
 };
 
 export function RoomBoardHeader({
@@ -268,6 +273,8 @@ export function RoomBoardHeader({
   freeVoting = false,
   onFreeVoteToggle,
   freeDecide,
+  freePresentation,
+  freePresentationStatus,
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
@@ -1217,6 +1224,8 @@ export function RoomBoardHeader({
                 ? nextStepButton("label")
                 : null}
 
+            {/* フリーボードの発表の今の人と順番（ADR 0048）。発表していないときは何も出ない。 */}
+            {phase.kind === "free" ? freePresentationStatus : null}
             {/* フリーボードのタイマー・投票・決定は、この 1 つのボタンから開く。どれも工程ではなく、いつでも入って抜ける。閉じても残り時間と投票中・決定中が出る。
                 showsTimer が偽になる共有の完了・成果の公開はフリーボードの間には起きないので、投票の入口が消えて抜けられなくなることはない。 */}
             {phase.kind === "free" && showsTimer ? (
@@ -1232,6 +1241,7 @@ export function RoomBoardHeader({
                 onReset={onTimerReset ?? (() => {})}
                 onVoteToggle={onFreeVoteToggle ?? (() => {})}
                 decide={freeDecide}
+                presentation={freePresentation}
               />
             ) : null}
             {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}

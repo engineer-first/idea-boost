@@ -168,6 +168,14 @@ import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
+import {
+  appendFreePresentationMember,
+  broadcastFreePresentation,
+  currentFreePresenterId,
+  departFreePresenter,
+  freePresentationHandlers,
+  getFreePresentation,
+} from "./free-presentation";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -290,6 +298,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
+  ...freePresentationHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -515,6 +524,8 @@ export class RoomDO extends DurableObject {
     const member = result.ok ? findMember(this.sql, userId) : null;
     if (member && appendSharingMember(this.sql, member))
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (member)
+      appendFreePresentationMember(this.sql, this.broadcaster, member);
     return result;
   }
 
@@ -985,6 +996,8 @@ export class RoomDO extends DurableObject {
     const member = result === "ok" ? findMember(this.sql, userId) : null;
     if (member && appendSharingMember(this.sql, member))
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (member)
+      appendFreePresentationMember(this.sql, this.broadcaster, member);
     await this.ctx.storage.sync();
     return result;
   }
@@ -1127,6 +1140,10 @@ export class RoomDO extends DurableObject {
   ): void {
     if (!isMember(this.sql, userId)) return;
     let presenterPassed = false;
+    let freePresentation: ReturnType<typeof departFreePresenter> = {
+      changed: false,
+      timer: null,
+    };
     this.ctx.storage.transactionSync(() => {
       const completion = readCompletion(this.sql);
       if (outcomeAccess === "discard") this.completed.revokeViewer(userId);
@@ -1151,6 +1168,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
+      // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。
+      freePresentation = departFreePresenter(this.sql, userId);
     });
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
@@ -1195,6 +1214,15 @@ export class RoomDO extends DurableObject {
     // 本人の接続を閉じた後に、残った参加者へ交代を知らせる。
     if (presenterPassed)
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (freePresentation.changed)
+      broadcastFreePresentation(this.sql, this.broadcaster);
+    // 計り直したタイマーの alarm は、続く flushLeave で合わせる。
+    if (freePresentation.timer)
+      this.broadcaster.broadcastToAll({
+        type: "timer:updated",
+        timer: freePresentation.timer,
+        serverNow: Date.now(),
+      });
     // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
     for (const presenterUserId of followedPresenterIds) {
       this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);
@@ -1360,6 +1388,7 @@ export class RoomDO extends DurableObject {
         "board_image_counter",
         "stitch_prompt_drafts",
         "stitch_prompt_examples",
+        "free_presentation",
       ]) {
         const exists = this.sql
           .exec(
@@ -2170,6 +2199,7 @@ export class RoomDO extends DurableObject {
         this.sql.exec("DELETE FROM pending_phase_transition");
         this.sql.exec("DELETE FROM advance_notice");
         this.sql.exec("DELETE FROM sharing_state");
+        this.sql.exec("DELETE FROM free_presentation");
         this.sql.exec(
           "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
         );
@@ -2707,6 +2737,8 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
+      freePresentation:
+        phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,
@@ -2758,23 +2790,33 @@ export class RoomDO extends DurableObject {
       timer: getTimerState(this.sql),
       serverNow: Date.now(),
     });
+    // 今の発表者。フリーボードは発表（ADR 0048）の今の番の人、それ以外は共有の発表者。
     const sharing = getSharingState(this.sql);
-
-    const activePresenter =
-      sharing?.status === "active" &&
-      sharing.startsAt === null &&
-      sharing.currentIndex !== null
-        ? (sharing.order[sharing.currentIndex] ?? null)
-        : null;
-
-    if (activePresenter) {
+    const activePresenterId =
+      phase.kind === "free"
+        ? currentFreePresenterId(this.sql)
+        : sharing?.status === "active" &&
+            sharing.startsAt === null &&
+            sharing.currentIndex !== null
+          ? (sharing.order[sharing.currentIndex]?.userId ?? null)
+          : null;
+    if (activePresenterId) {
       this.broadcaster.sendTo(ws, {
         type: "presenter-follow:status",
-        presenterUserId: activePresenter.userId,
-        isFollowed: this.broadcaster.isPresenterFollowed(
-          activePresenter.userId,
-        ),
+        presenterUserId: activePresenterId,
+        isFollowed: this.broadcaster.isPresenterFollowed(activePresenterId),
       });
     }
+    // フリーボードの発表では、入り直した聞く人へ今の視点を渡す（ADR 0048）。
+    const presenterView =
+      phase.kind === "free" && activePresenterId && activePresenterId !== userId
+        ? this.broadcaster.presenterViewOf(activePresenterId)
+        : null;
+    if (activePresenterId && presenterView)
+      this.broadcaster.sendTo(ws, {
+        type: "view:updated",
+        userId: activePresenterId,
+        view: presenterView,
+      });
   }
 }

@@ -166,6 +166,7 @@ export function fixCompletion(
   sql.exec("DELETE FROM retained_outcome_participants");
   sql.exec("DELETE FROM pending_phase_transition");
   sql.exec("DELETE FROM sharing_state");
+  sql.exec("DELETE FROM free_presentation");
   sql.exec(
     "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
   );
@@ -468,6 +469,9 @@ export class CompletedRoomStorage {
           "member_account_name_revisions",
           "pending_phase_transition",
           "sharing_state",
+          "free_presentation",
+          "stitch_prompt_drafts",
+          "stitch_prompt_examples",
           "phase_rollback_checkpoints",
           "progress_history_outbox",
           "progress_history",

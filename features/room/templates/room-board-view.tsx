@@ -124,6 +124,7 @@ import {
   DemoNotesButton,
   type DemoNotesButtonProps,
 } from "../molecules/demo-notes-button";
+import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -395,6 +396,10 @@ export type RoomBoardViewProps = {
    * 付箋や画面を置く所・全体を表示する範囲から外す。
    */
   sidePanel?: ReactNode;
+  /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
+  freePresentation?: FreeBoardPresentationProps;
+  /** 発表中・発表の後に、右上へ出す今の発表者と順番の欄。 */
+  freePresentationStatus?: ReactNode;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
@@ -581,6 +586,8 @@ export function RoomBoardView({
   boardImages,
   promptTool,
   sidePanel,
+  freePresentation,
+  freePresentationStatus,
   onAddStroke,
   onDeleteStroke,
   branches,
@@ -711,6 +718,9 @@ export function RoomBoardView({
         {t("followPresenter")}
       </button>
     ) : null;
+  // フリーボードは下に書く欄があるので、フォローの帯はその上（盤面の下の列）に積む。
+  const bottomPresenterViewStatusControl =
+    phase.kind === "free" ? null : presenterViewStatusControl;
   const shouldExpandPrivateNotes = isPersonalWritingStep(phase);
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
@@ -3256,6 +3266,10 @@ export function RoomBoardView({
                 onFreeVoteToggle={
                   phase.kind === "free" ? toggleFreeVote : undefined
                 }
+                freePresentation={
+                  phase.kind === "free" ? freePresentation : undefined
+                }
+                freePresentationStatus={freePresentationStatus}
                 freeDecide={
                   phase.kind === "free"
                     ? {
@@ -3344,6 +3358,12 @@ export function RoomBoardView({
                 aiTool={freeAiTool}
                 boardImages={boardImages}
                 promptTool={promptTool}
+                freeFollowControl={
+                  // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
+                  phase.kind === "free" && !isFreeVoting
+                    ? presenterViewStatusControl
+                    : undefined
+                }
                 freeModeControl={
                   phase.kind === "free" && isAdoptMode ? (
                     <AdoptNoteControl
@@ -3624,24 +3644,28 @@ export function RoomBoardView({
                   data-testid="vote-palette-hud"
                   data-board-fit-edge="bottom"
                 >
-                  <DotVotePalette
-                    phase={dotVotePhaseOf(phase)}
-                    voteRemaining={voteRemaining}
-                    pendingOperationCount={pendingVoteOperations.length}
-                    feedback={voteFeedback}
-                    disabled={isDisconnected}
-                    interactionBlocked={boardInteractionBlocked}
-                    selectedKind={selectedVoteKind}
-                    isReturnDropTarget={isVoteStickerReturnDropTarget}
-                    onStickerSelect={handlePaletteStickerSelect}
-                    onStickerDragStart={handlePaletteStickerDragStart}
-                    onWithdrawOne={onVoteWithdrawOne}
-                  />
+                  <div className="flex flex-col items-center gap-2">
+                    {isFreeVoting ? presenterViewStatusControl : null}
+                    <DotVotePalette
+                      phase={dotVotePhaseOf(phase)}
+                      voteRemaining={voteRemaining}
+                      pendingOperationCount={pendingVoteOperations.length}
+                      feedback={voteFeedback}
+                      disabled={isDisconnected}
+                      interactionBlocked={boardInteractionBlocked}
+                      selectedKind={selectedVoteKind}
+                      isReturnDropTarget={isVoteStickerReturnDropTarget}
+                      onStickerSelect={handlePaletteStickerSelect}
+                      onStickerDragStart={handlePaletteStickerDragStart}
+                      onWithdrawOne={onVoteWithdrawOne}
+                    />
+                  </div>
                 </div>
               ) : null}
 
               {/* スマホ縦で決めるシートを開いている間は、下の操作を重ねて出さない。 */}
-              {(showPhaseLoopHud || presenterViewStatusControl !== null) &&
+              {(showPhaseLoopHud ||
+                bottomPresenterViewStatusControl !== null) &&
               decideSheetNote === null ? (
                 <div
                   // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
@@ -3650,14 +3674,14 @@ export function RoomBoardView({
                   // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
                   // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
                   // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
-                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null || isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${presenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null || isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
                   data-testid={
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }
                   data-board-fit-edge="bottom"
                 >
                   <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
-                    {presenterViewStatusControl}
+                    {bottomPresenterViewStatusControl}
                     {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
                     {progressBarControls}
                   </div>

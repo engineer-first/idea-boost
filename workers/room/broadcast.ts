@@ -5,6 +5,7 @@
 // RoomDO はハイバネーションでメモリから消えるため、接続一覧を自前で保持せず、
 // 送信のたびに getWebSockets() から取得する。
 import type {
+  PresenterView,
   ProtocolNote,
   ServerMessage,
 } from "../../contracts/room-protocol";
@@ -51,6 +52,21 @@ export class RoomBroadcaster {
       activeReactions: { sentAt: number; phaseRevision: number }[];
     }
   >();
+
+  // 最後に中継した発表者の視点。入り直した接続へ、発表者が動かすのを待たずに渡す。
+  // ハイバネーションで消えてもよい（その時は発表者が次に動かしたときに届く）。
+  private lastPresenterView: { userId: string; view: PresenterView } | null =
+    null;
+
+  rememberPresenterView(userId: string, view: PresenterView): void {
+    this.lastPresenterView = { userId, view };
+  }
+
+  presenterViewOf(userId: string): PresenterView | null {
+    return this.lastPresenterView?.userId === userId
+      ? this.lastPresenterView.view
+      : null;
+  }
 
   constructor(
     private readonly connections: Pick<DurableObjectState, "getWebSockets">,

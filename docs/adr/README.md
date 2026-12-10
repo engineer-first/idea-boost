@@ -90,6 +90,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0045](0045-room-flow-as-ordered-steps.md)                   | ルームの流れを、ルームごとに持つステップの並びにする                                               |
 | [0046](0046-board-images-in-room-do.md)                      | フリーボードに貼る画面の案は、RoomDO に BLOB で持つ                                                |
 | [0047](0047-stitch-prompt-template.md)                       | 依頼文の雛形は画面で組み立て、下書きと例だけを RoomDO に持つ                                       |
+| [0048](0048-free-board-presentation.md)                      | フリーボードの発表は、くじの順番を RoomDO の 1 行に持ち、本流の共有とは別にする                    |
 
 ## 検証
 

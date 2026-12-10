@@ -1608,7 +1608,10 @@
     "decideStart": "Decide",
     "decideEnd": "Stop deciding",
     "decided": "Decided idea",
-    "clearDecision": "Undo decision"
+    "clearDecision": "Undo decision",
+    "present": "Presentations",
+    "presentStart": "Start presentations",
+    "presentStop": "Stop presentations"
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
@@ -2473,5 +2476,31 @@
     "copy": "Copy the prompt",
     "copied": "Copied.",
     "returnHintPhone": "Take a screenshot of the screen you made in Stitch, then place it with Image in the toolbar."
+  },
+  "freePresentation": {
+    "triggerActive": "Open presentation order. {turn} of {total}: {name}",
+    "triggerFinished": "Open presentation order. Everyone has presented",
+    "turn": "Talk {turn}/{total}",
+    "finished": "All done",
+    "you": "You",
+    "formerMember": "Someone who left",
+    "youSuffix": "(you)",
+    "order": "Presentation order",
+    "reorderHint": "Drag a row of someone still waiting, or press Alt+↑↓, to reorder.",
+    "presenting": "Presenting",
+    "done": "Presented",
+    "passed": "Skipped",
+    "waiting": "Up next",
+    "left": "Left",
+    "next": "Next person",
+    "end": "Finish presenting",
+    "pass": "Skip",
+    "passMember": "Skip {name}",
+    "passConfirm": "Skip {name}'s turn?",
+    "passConnected": "{name} is still connected.",
+    "cancel": "Cancel",
+    "stop": "Stop presentations",
+    "close": "Close",
+    "moved": "Moved {name} to position {position}"
   }
 }

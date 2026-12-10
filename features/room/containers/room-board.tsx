@@ -27,7 +27,6 @@ import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPersonalWritingStep,
   isPhaseStep,
-  isPresenterViewFollowStep,
   isSharingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -55,6 +54,7 @@ import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
+import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
@@ -69,6 +69,7 @@ import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
+import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import { usePresenterView } from "../logic/use-presenter-view";
@@ -87,6 +88,7 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
@@ -267,6 +269,13 @@ export function RoomBoard({
     send,
     imageCount: roomState.images.length,
   });
+  // フリーボードの発表（ADR 0048）。順番・今の発表者・終わった番は RoomDO が持つ。
+  const freePresentation = useFreePresentation({
+    phase: roomState.phase,
+    connected: connectionStatus === "open",
+    send,
+    currentUserId,
+  });
   const roomName = useRoomName({
     connected: connectionStatus === "open",
     blocked: isLeaving || roomState.outcomePublished,
@@ -410,9 +419,15 @@ export function RoomBoard({
     connectionStatus,
     send,
   });
+  // 発表者の視点に合わせる相手。本流は課題・問いの共有、フリーボードは発表の今の番の人（ADR 0048）。
+  const presenterFollow = presenterFollowOf({
+    phase: roomState.phase,
+    sharing: roomState.sharing,
+    freePresentation: freePresentation.presentation,
+  });
   const presenterViewPresence = usePresenterView({
     currentUserId,
-    phase: roomState.phase,
+    enabled: presenterFollow.follows,
     connectionStatus,
     send,
   });
@@ -425,35 +440,26 @@ export function RoomBoard({
       ? `${roomState.phase.phase}-${roomState.phase.step}`
       : roomState.phase.kind;
 
-  const shouldFollowPresenterView = isPresenterViewFollowStep(roomState.phase);
+  const shouldFollowPresenterView = presenterFollow.follows;
 
   const previousPhaseKeyRef = useRef<string | null>(null);
 
-  const activePresenterId =
-    isPresenterViewFollowStep(roomState.phase) &&
-    roomState.sharing?.status === "active" &&
-    roomState.sharing.startsAt === null &&
-    roomState.sharing.currentIndex !== null
-      ? (roomState.sharing.order[roomState.sharing.currentIndex]?.userId ??
-        null)
-      : null;
+  const activePresenterId = presenterFollow.activePresenterId;
   // 発表者の切り替え待ち時間中も、次の発表者の表示情報は保持する。
   // activePresenterId は実際に発表が始まるまで null になるため、
   // UI 表示用には startsAt を条件に含めず別途取得する。
-  const displayPresenterId =
-    isPresenterViewFollowStep(roomState.phase) &&
-    roomState.sharing?.status === "active" &&
-    roomState.sharing.currentIndex !== null
-      ? (roomState.sharing.order[roomState.sharing.currentIndex]?.userId ??
-        null)
-      : null;
+  const displayPresenterId = presenterFollow.displayPresenterId;
 
   const displayPresenter =
     displayPresenterId === null
       ? null
       : (roomState.sharing?.order.find(
           (member) => member.userId === displayPresenterId,
-        ) ?? null);
+        ) ??
+        roomState.members.find(
+          (member) => member.userId === displayPresenterId,
+        ) ??
+        null);
 
   const isCurrentUserPresenter =
     activePresenterId !== null && activePresenterId === currentUserId;
@@ -472,10 +478,7 @@ export function RoomBoard({
 
   // 次の発表者への切り替え待ち状態。
   // この間は activePresenterId が null でも、フォロー解除を送らない。
-  const isWaitingForNextPresenter =
-    isPresenterViewFollowStep(roomState.phase) &&
-    roomState.sharing?.status === "active" &&
-    roomState.sharing.startsAt !== null;
+  const isWaitingForNextPresenter = presenterFollow.waitingForNext;
 
   useEffect(() => {
     // 切断時はサーバー側の WebSocket クローズ処理でフォローが解除される。
@@ -498,10 +501,7 @@ export function RoomBoard({
     };
 
     // 対象フェーズ外、またはユーザーが手動でフォローを解除した場合。
-    if (
-      !isPresenterViewFollowStep(roomState.phase) ||
-      !isFollowingPresenterView
-    ) {
+    if (!shouldFollowPresenterView || !isFollowingPresenterView) {
       clearPublishedFollow();
       return;
     }
@@ -543,17 +543,22 @@ export function RoomBoard({
     isWaitingForNextPresenter,
     activePresenterId,
     currentUserId,
-    roomState.phase,
+    shouldFollowPresenterView,
     send,
   ]);
 
+  // ステップが変わったとき、フリーボードで発表を始め直したときだけ、フォロー状態を初期化する。
+  // 発表が始まると聞く人は最初から発表者の視点に合わせ、自分で動かすと外れる。
+  const followKey =
+    roomState.phase.kind === "free"
+      ? `free-${freePresentation.presentation?.id ?? "none"}`
+      : phaseKey;
   useEffect(() => {
-    // ステップが変わったときだけ、フォロー状態を初期化する。
-    if (previousPhaseKeyRef.current === phaseKey) return;
+    if (previousPhaseKeyRef.current === followKey) return;
 
-    previousPhaseKeyRef.current = phaseKey;
+    previousPhaseKeyRef.current = followKey;
     setIsFollowingPresenterView(shouldFollowPresenterView);
-  }, [phaseKey, shouldFollowPresenterView]);
+  }, [followKey, shouldFollowPresenterView]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
   // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
   const arrival = useContext(RoomArrivalContext);
@@ -629,6 +634,7 @@ export function RoomBoard({
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
     if (stitchPrompt.applyMessage(message)) return;
+    if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
@@ -1303,11 +1309,14 @@ export function RoomBoard({
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
   const presenterCamera =
     boardInteractions.liveCamera ?? boardInteractions.camera;
+  // だれかが入り直すと、その人は snapshot で視点を失う。動かすのを待たずに送り直す。
+  const connectedUserKey = roomState.progress.connectedUserIds.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: つながっている人が変わったら視点を送り直す
   useEffect(() => {
     if (
       !isCurrentUserPresenter ||
       connectionStatus !== "open" ||
-      !isPresenterViewFollowStep(roomState.phase) ||
+      !shouldFollowPresenterView ||
       isIdeaMapViewportStep(roomState.phase) ||
       !roomState.members.some((member) => member.userId === currentUserId)
     ) {
@@ -1391,6 +1400,8 @@ export function RoomBoard({
   }, [
     isCurrentUserPresenter,
     connectionStatus,
+    shouldFollowPresenterView,
+    connectedUserKey,
     roomState.phase,
     roomState.members,
     currentUserId,
@@ -1476,6 +1487,29 @@ export function RoomBoard({
         reactionControls={renderSharingReactionControls}
         loginReturnHref={`/rooms/${roomId}`}
         boardImages={imageBoard}
+        freePresentation={
+          freeBoardPhase
+            ? {
+                presenting: freePresentation.presentation !== null,
+                onStart: freePresentation.start,
+                onStop: freePresentation.stop,
+              }
+            : undefined
+        }
+        freePresentationStatus={
+          freeBoardPhase && freePresentation.presentation ? (
+            <FreePresentationStatus
+              presentation={freePresentation.presentation}
+              currentUserId={currentUserId}
+              members={roomState.members}
+              connectedUserIds={roomState.progress.connectedUserIds}
+              disabled={connectionStatus !== "open"}
+              onAdvance={freePresentation.advance}
+              onMove={freePresentation.move}
+              onStop={freePresentation.stop}
+            />
+          ) : undefined
+        }
         sidePanel={
           freeBoardPhase && stitchPrompt.open ? (
             <StitchPromptPanel

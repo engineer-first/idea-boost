@@ -6,6 +6,7 @@ import {
   isPresenterViewFollowStep,
 } from "../../contracts/phase";
 import type { SocketAttachment } from "./broadcast";
+import { currentFreePresenterId } from "./free-presentation";
 import type { MessageHandlers } from "./handler-context";
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { findMember } from "./members";
@@ -18,30 +19,29 @@ import { broadcastNoteUpdated, canEdit, findNote } from "./notes";
 import { getBoardMutationForbiddenMessage, getPhase } from "./phase";
 import { getSharingState } from "./sharing-state";
 
+// 視点を中継し、フォローできる発表者。本流は課題・問いの共有のステップで、発表が始まった人
+// （切り替え待ちを除く）。フリーボードは発表（ADR 0048）の今の番の人。
+function followablePresenterId(sql: SqlStorage): string | null {
+  const phase = getPhase(sql);
+  if (phase.kind === "free") return currentFreePresenterId(sql);
+  if (!isPresenterViewFollowStep(phase)) return null;
+  const sharing = getSharingState(sql);
+  if (
+    sharing?.status !== "active" ||
+    sharing.startsAt !== null ||
+    sharing.currentIndex === null
+  )
+    return null;
+  return sharing.order[sharing.currentIndex]?.userId ?? null;
+}
+
 export const presenceHandlers: MessageHandlers<
   "cursor:update" | "cursor:leave" | "view:update" | "presenter-follow:update"
 > = {
   "view:update": (ctx, message) => {
-    const phase = getPhase(ctx.sql);
-
-    // 視点共有は対象フェーズでのみ受け付ける。
-    if (!isPresenterViewFollowStep(phase)) return;
-
-    const sharing = getSharingState(ctx.sql);
-
-    // 発表が実際に進行中で、発表者が確定していることを確認する。
-    if (
-      sharing?.status !== "active" ||
-      sharing.startsAt !== null ||
-      sharing.currentIndex === null
-    ) {
-      return;
-    }
-
-    const presenter = sharing.order[sharing.currentIndex];
-
     // 発表者本人から送信された視点だけを中継する。
-    if (!presenter || presenter.userId !== ctx.userId) return;
+    if (followablePresenterId(ctx.sql) !== ctx.userId) return;
+    ctx.broadcaster.rememberPresenterView(ctx.userId, message.view);
 
     ctx.broadcaster.broadcastToAllExcept(
       {
@@ -83,22 +83,12 @@ export const presenceHandlers: MessageHandlers<
       return;
     }
 
-    const presenter =
-      sharing !== null &&
-      sharing.status === "active" &&
-      sharing.startsAt === null &&
-      sharing.currentIndex !== null
-        ? (sharing.order[sharing.currentIndex] ?? null)
-        : null;
-
-    const isSharingActive = presenter !== null;
+    const presenterId = followablePresenterId(ctx.sql);
 
     // 新しいフォロー先が有効かを、変更前に検証する。
     if (
-      !isPresenterViewFollowStep(phase) ||
-      !isSharingActive ||
-      !presenter ||
-      presenter.userId === ctx.userId ||
+      presenterId === null ||
+      presenterId === ctx.userId ||
       !findMember(ctx.sql, ctx.userId)
     ) {
       const previousPresenterId = ctx.broadcaster.setPresenterFollow(
@@ -117,14 +107,14 @@ export const presenceHandlers: MessageHandlers<
     // 既存のフォロー先は、ここで新しい発表者へ置き換わる。
     const previousPresenterId = ctx.broadcaster.setPresenterFollow(
       ctx.ws,
-      presenter.userId,
+      presenterId,
     );
 
-    if (previousPresenterId && previousPresenterId !== presenter.userId) {
+    if (previousPresenterId && previousPresenterId !== presenterId) {
       ctx.broadcaster.broadcastPresenterFollowStatus(previousPresenterId);
     }
 
-    ctx.broadcaster.broadcastPresenterFollowStatus(presenter.userId);
+    ctx.broadcaster.broadcastPresenterFollowStatus(presenterId);
   },
   "cursor:update": (ctx, message) => {
     const phase = getPhase(ctx.sql);

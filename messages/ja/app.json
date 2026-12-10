@@ -1374,7 +1374,10 @@
     "decideStart": "決定する",
     "decideEnd": "決定をやめる",
     "decided": "決めたアイデア",
-    "clearDecision": "決定を取り消す"
+    "clearDecision": "決定を取り消す",
+    "present": "発表",
+    "presentStart": "発表を始める",
+    "presentStop": "発表をやめる"
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
@@ -2239,5 +2242,31 @@
     "copy": "依頼文をコピー",
     "copied": "コピーしました。",
     "returnHintPhone": "Stitch で作った画面はスクリーンショットを撮り、道具の列の「画像」から置きます。"
+  },
+  "freePresentation": {
+    "triggerActive": "発表の順番を開く。{turn}人目、{total}人中：{name}",
+    "triggerFinished": "発表の順番を開く。全員の発表が終わりました",
+    "turn": "発表 {turn}/{total}",
+    "finished": "発表おわり",
+    "you": "あなた",
+    "formerMember": "抜けた人",
+    "youSuffix": "（あなた）",
+    "order": "発表の順番",
+    "reorderHint": "まだの人は、行を持って動かすか、Alt＋↑↓で並べ替えられます。",
+    "presenting": "発表中",
+    "done": "発表した",
+    "passed": "パス",
+    "waiting": "これから",
+    "left": "抜けた",
+    "next": "次の人へ",
+    "end": "発表を終える",
+    "pass": "パスする",
+    "passMember": "{name}をパスする",
+    "passConfirm": "{name}さんの番をパスしますか？",
+    "passConnected": "{name}さんはつながっています。",
+    "cancel": "キャンセル",
+    "stop": "発表をやめる",
+    "close": "閉じる",
+    "moved": "{name}さんを{position}番目にしました"
   }
 }

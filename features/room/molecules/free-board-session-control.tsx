@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Pause,
   Play,
+  Presentation,
   RotateCcw,
   Stamp,
   Timer,
@@ -47,6 +48,13 @@ export type FreeBoardDecideProps = {
   onClear?: () => void;
 };
 
+/** フリーボードの発表（ADR 0048）。始めた後の順番と番の送りは、右上の発表の欄で扱う。 */
+export type FreeBoardPresentationProps = {
+  presenting: boolean;
+  onStart: () => void;
+  onStop: () => void;
+};
+
 export type FreeBoardSessionControlProps = {
   timer: TimerState;
   serverOffsetMs: number;
@@ -60,6 +68,7 @@ export type FreeBoardSessionControlProps = {
   onReset: () => void;
   onVoteToggle: () => void;
   decide?: FreeBoardDecideProps;
+  presentation?: FreeBoardPresentationProps;
   now?: () => number;
 };
 
@@ -77,6 +86,7 @@ export function FreeBoardSessionControl({
   onReset,
   onVoteToggle,
   decide,
+  presentation,
   now: getNow = systemNow,
 }: FreeBoardSessionControlProps) {
   const t = useTranslations("app.freeBoardSession");
@@ -313,6 +323,28 @@ export function FreeBoardSessionControl({
             </div>
           )}
         </section>
+        {presentation ? (
+          <section
+            aria-label={t("present")}
+            className="flex flex-col gap-2 border-t border-border pt-3"
+          >
+            <span className="text-sm font-bold">{t("present")}</span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => {
+                if (presentation.presenting) presentation.onStop();
+                else presentation.onStart();
+                // 順番と今の発表者は、右上の発表の欄に出る。
+                setOpen(false);
+              }}
+            >
+              <Presentation aria-hidden="true" />
+              {presentation.presenting ? t("presentStop") : t("presentStart")}
+            </Button>
+          </section>
+        ) : null}
         <section
           aria-label={t("vote")}
           className="flex flex-col gap-2 border-t border-border pt-3"

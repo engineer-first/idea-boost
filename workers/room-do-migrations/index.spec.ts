@@ -36,6 +36,7 @@ const ALL_TABLES = [
   "decisions",
   "deleted_notes",
   "flow_steps",
+  "free_presentation",
   "group_history_versions",
   "groups",
   "idea_map_settings",
