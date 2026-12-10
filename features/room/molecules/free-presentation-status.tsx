@@ -5,6 +5,8 @@
 // - 発表者は隣の「次の人へ」（最後の人は「発表を終える」）で自分の番を終える。
 // - ほかの人は、発表者がいない・終え忘れたときに欄の中の「パス」で次へ送れる。つながっている人を送るときは確かめる。
 // - 誰でも「発表をやめる」でいつでもやめられる。全員の番が終わったら結果を見せ、「閉じる」で片付ける。
+// - 発表ごとに投資するとき（ADR 0049）は、途中は自分が入れた額だけ、締め切った後は案ごとの合計を行に出す。
+//   全員の番が終わったら「投資を締め切る」で最後の案を締め切る。
 import { ArrowRight, Check, Minus, Presentation } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -32,6 +34,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type {
+  FreeInvestmentEntry,
+  FreeInvestmentTotal,
+} from "@/contracts/free-investment";
+import type {
   FreePresentationResult,
   FreePresentationState,
 } from "@/contracts/free-presentation";
@@ -50,6 +56,17 @@ export type FreePresentationStatusProps = {
   /** まだの人を順番の toIndex の所へ動かす。 */
   onMove: (userId: string, toIndex: number) => void;
   onStop: () => void;
+  /** 発表ごとの投資。投資なしの発表では渡さない。 */
+  investment?: FreePresentationInvestmentProps;
+};
+
+export type FreePresentationInvestmentProps = {
+  /** 自分が入れた額。途中で見えるのはこれだけ。 */
+  mine: readonly FreeInvestmentEntry[];
+  /** この発表を締め切った後の、案ごとの合計。締め切る前は null。 */
+  totals: readonly FreeInvestmentTotal[] | null;
+  /** 最後の案を締め切る。 */
+  onClose: () => void;
 };
 
 /** 持ち上げたと見なす動きの幅。これより小さい動きは押しただけとして扱う。 */
@@ -80,6 +97,7 @@ export function FreePresentationStatus({
   onAdvance,
   onMove,
   onStop,
+  investment,
 }: FreePresentationStatusProps) {
   const t = useTranslations("app.freePresentation");
   const hintId = useId();
@@ -288,6 +306,33 @@ export function FreePresentationStatus({
       ? drag.gap
       : null;
   const currentMember = current ? memberOf(current.userId) : undefined;
+  const invest = investment ? presentation.invest : undefined;
+  const investClosed = Boolean(invest?.closed);
+  const canCloseInvest = Boolean(invest && !invest.closed && !active);
+  // 行に出す額。途中は自分が入れた額、締め切った後は案ごとの合計。
+  const investAmountOf = (index: number, name: string) => {
+    if (!invest || !investment || results[index] !== "done") return null;
+    if (investClosed) {
+      const total = investment.totals?.find(
+        (entry) => entry.turnIndex === index,
+      );
+      return total
+        ? {
+            amount: total.amount,
+            label: t("investTotal", { name, amount: String(total.amount) }),
+            total: true,
+          }
+        : null;
+    }
+    const mine = investment.mine.find((entry) => entry.turnIndex === index);
+    return mine
+      ? {
+          amount: mine.amount,
+          label: t("investMine", { name, amount: String(mine.amount) }),
+          total: false,
+        }
+      : null;
+  };
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1.5">
@@ -439,6 +484,7 @@ export function FreePresentationStatus({
                       </span>
                     ) : null}
                   </span>
+                  <InvestAmount value={investAmountOf(index, nameOf(entry))} />
                   <span
                     className={cn(
                       "shrink-0 text-sm",
@@ -459,7 +505,22 @@ export function FreePresentationStatus({
           <span className="sr-only" aria-live="polite">
             {announcement}
           </span>
+          {investClosed ? (
+            <p className="text-sm text-muted-foreground">
+              {t("investClosedNote")}
+            </p>
+          ) : null}
           <div className="flex items-center gap-2 border-t border-border pt-3">
+            {canCloseInvest ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={disabled}
+                onClick={() => investment?.onClose()}
+              >
+                {t("investClose")}
+              </Button>
+            ) : null}
             {active && !isPresenter && current ? (
               <Button
                 type="button"
@@ -539,6 +600,30 @@ export function FreePresentationStatus({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** 順番の行に出す、自分が入れた額か案の合計。 */
+function InvestAmount({
+  value,
+}: {
+  value: { amount: number; label: string; total: boolean } | null;
+}) {
+  const t = useTranslations("app.freePresentation");
+  if (!value) return null;
+  return (
+    <span
+      role="img"
+      aria-label={value.label}
+      className={cn(
+        "shrink-0 rounded-full px-2 py-0.5 text-sm tabular-nums",
+        value.total
+          ? "bg-primary-soft font-bold text-primary-strong"
+          : "text-muted-foreground",
+      )}
+    >
+      {t("investAmount", { amount: String(value.amount) })}
+    </span>
   );
 }
 

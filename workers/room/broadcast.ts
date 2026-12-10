@@ -395,6 +395,17 @@ export class RoomBroadcaster {
     }
   }
 
+  // 本人の接続（ほかのタブを含む）にだけ送る。本人にしか見せない値（投資の額など）に使う。
+  sendToUser(userId: string, message: ServerMessage): void {
+    const payload = JSON.stringify(message);
+    for (const socket of this.connections.getWebSockets()) {
+      const attachment =
+        socket.deserializeAttachment() as SocketAttachment | null;
+      if (attachment?.userId !== userId || !this.isAuthorized(socket)) continue;
+      this.trySend(socket, payload);
+    }
+  }
+
   broadcastToAllExcept(message: ServerMessage, exceptUserId: string): void {
     const payload = JSON.stringify(message);
     for (const socket of this.connections.getWebSockets()) {

@@ -400,6 +400,8 @@ export type RoomBoardViewProps = {
   freePresentation?: FreeBoardPresentationProps;
   /** 発表中・発表の後に、右上へ出す今の発表者と順番の欄。 */
   freePresentationStatus?: ReactNode;
+  /** フリーボードの発表ごとの投資（ADR 0049）で、今の案に額を入れる欄。盤面の下に積む。 */
+  freeInvestmentControl?: ReactNode;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onDeleteStroke?: (strokeId: string) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
@@ -588,6 +590,7 @@ export function RoomBoardView({
   sidePanel,
   freePresentation,
   freePresentationStatus,
+  freeInvestmentControl,
   onAddStroke,
   onDeleteStroke,
   branches,
@@ -785,6 +788,12 @@ export function RoomBoardView({
   const [freeVoteMode, setFreeVoteMode] = useState(false);
   // フリーボードの決定するモード。投票と同じく、右上の「タイマー・投票・決定」からいつでも入って抜ける。
   const [freeDecideMode, setFreeDecideMode] = useState(false);
+  // 発表ごとの投資（ADR 0049）の間は投票モードに入らない。ほかの人が投資つきの発表を始めたら、投票モードを抜ける。
+  const freeInvesting =
+    phase.kind === "free" && Boolean(freePresentation?.investing);
+  useEffect(() => {
+    if (freeInvesting) setFreeVoteMode(false);
+  }, [freeInvesting]);
   const isFreeVoting = phase.kind === "free" && freeVoteMode;
   const isVoting = isVotingStep(phase) || isFreeVoting;
   const [selectedVoteKind, setSelectedVoteKind] = useState<DotVoteKind | null>(
@@ -3360,9 +3369,13 @@ export function RoomBoardView({
                 promptTool={promptTool}
                 freeFollowControl={
                   // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
-                  phase.kind === "free" && !isFreeVoting
-                    ? presenterViewStatusControl
-                    : undefined
+                  // 投資の欄は投票と同時には出ない（投資の間は投票を始めない。ADR 0049）。
+                  phase.kind === "free" && !isFreeVoting ? (
+                    <>
+                      {freeInvestmentControl}
+                      {presenterViewStatusControl}
+                    </>
+                  ) : undefined
                 }
                 freeModeControl={
                   phase.kind === "free" && isAdoptMode ? (

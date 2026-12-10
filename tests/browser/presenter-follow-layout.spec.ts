@@ -149,3 +149,47 @@ test.each(sizes([1280, 800], [390, 844]))(
     }
   },
 );
+
+// 発表ごとの投資（ADR 0049）。額の欄はフォローの帯と同じ列に積み、書く欄・道具に重ねず、増やす・減らすを押せる。
+test.each(sizes([1280, 800], [768, 1024], [390, 844], [360, 740]))(
+  "%i × %i : 発表をフォロー中に投資の欄が出ても、書く欄・道具に重ならず、額を増やす・減らす・フォローを外すを押せる",
+  async (width, height) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--free-board-investing-while-following&viewMode=story`,
+      );
+      const stepper = page.getByTestId("free-investment-stepper");
+      await stepper.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const box = await stepper.boundingBox();
+      if (!box) throw new Error("投資の欄が表示されていません");
+      for (const target of [
+        page.getByTestId("canvas-tool-bar"),
+        page.getByTestId("canvas-zoom-bar"),
+        page.getByRole("textbox", { name: "付箋を書く" }),
+      ]) {
+        if ((await target.count()) === 0) continue;
+        const other = await target.first().boundingBox();
+        if (!other) continue;
+        const separated =
+          box.x >= other.x + other.width ||
+          box.x + box.width <= other.x ||
+          box.y >= other.y + other.height ||
+          box.y + box.height <= other.y;
+        expect(separated).toBe(true);
+      }
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      for (const name of ["$1 増やす", "$1 減らす", "フォローを外す"])
+        expect(
+          await isTopmostAtCenter(
+            page,
+            page.getByRole("button", { name, exact: true }),
+          ),
+        ).toBe(true);
+    } finally {
+      await page.close();
+    }
+  },
+);

@@ -1,4 +1,5 @@
 // RoomBoard（コンテナ）の統合テスト。
+import { buildBoardImage } from "@/contracts/board-image.fixture";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -448,6 +449,160 @@ const presenterFollowMembers = [
   { userId: USER_ID, name: "ホスト", color: "yellow" as const },
   { userId: OTHER_USER_ID, name: "参加者", color: "blue" as const },
 ];
+
+it("発表ごとの投資：投資つきの発表が始まると投票モードを抜け、開いた案に盤面の下から $1 ずつ入れる。その間は投票を始められない", () => {
+  const { view, socket } = connectWithSnapshot([protocolNote()], {
+    phase: { kind: "free" },
+    boardMode: "free",
+    timer: { status: "idle" },
+    members: presenterFollowMembers,
+  });
+  const session = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+    );
+  session();
+  fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
+  expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
+  const presentation = {
+    id: "55555555-5555-4555-8555-555555555555",
+    revision: "66666666-6666-4666-8666-666666666666",
+    status: "active" as const,
+    order: [
+      { userId: OTHER_USER_ID, name: "参加者" },
+      { userId: USER_ID, name: "ホスト" },
+    ],
+    currentIndex: 0,
+    results: [] as Array<"done" | "passed">,
+    invest: {
+      budget: 20 as const,
+      openIndex: null as number | null,
+      closed: false,
+    },
+  };
+  try {
+    // ほかの人が投資つきの発表を始めたら、投票モードを抜ける。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation,
+      }),
+    );
+    expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
+    expect(screen.queryByTestId("free-investment-stepper")).toBeNull();
+    // 1 人目が終えると、その案への投資が開き、盤面の下に額の欄が出る。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: {
+          ...presentation,
+          revision: "77777777-7777-4777-8777-777777777777",
+          currentIndex: 1,
+          results: ["done"],
+          invest: { budget: 20, openIndex: 0, closed: false },
+        },
+      }),
+    );
+    const stepper = screen.getByRole("group", { name: "参加者の案に投資" });
+    fireEvent.click(within(stepper).getByRole("button", { name: "$1 増やす" }));
+    fireEvent.click(within(stepper).getByRole("button", { name: "$1 増やす" }));
+    expect(stepper).toHaveTextContent("$2");
+    expect(stepper).toHaveTextContent("残り $18");
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "free-investment:set")
+        .map((message) => message.amount),
+    ).toEqual([1, 2]);
+    // 投資の間は、投票を始められない。
+    session();
+    expect(screen.getByRole("button", { name: "投票を始める" })).toBeDisabled();
+  } finally {
+    view.unmount();
+  }
+});
+
+it("発表ごとの投資の結果：締め切ると順番の行と発表者が貼った画面に合計が出て、発表を閉じた後も右上から見返せる", () => {
+  const { view, socket } = connectWithSnapshot([], {
+    phase: { kind: "free" },
+    boardMode: "free",
+    members: presenterFollowMembers,
+  });
+  // 画面の札は作った人を持たない。結びつけはサーバーが結果の imageIds で渡す。
+  const image = buildBoardImage();
+  const presentationId = "55555555-5555-4555-8555-555555555555";
+  const result = {
+    presentationId,
+    budget: 20 as const,
+    closedAt: 1,
+    totals: [
+      {
+        turnIndex: 0,
+        presenterUserId: OTHER_USER_ID,
+        name: "参加者",
+        amount: 12,
+        imageIds: [image.id],
+      },
+    ],
+  };
+  try {
+    act(() => socket.simulateServerMessage({ type: "image:added", image }));
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: {
+          id: presentationId,
+          revision: "66666666-6666-4666-8666-666666666666",
+          status: "finished",
+          order: [
+            { userId: OTHER_USER_ID, name: "参加者" },
+            { userId: USER_ID, name: "ホスト" },
+          ],
+          currentIndex: null,
+          results: ["done", "done"],
+          invest: { budget: 20, openIndex: null, closed: true },
+        },
+      }),
+    );
+    act(() =>
+      socket.simulateServerMessage({ type: "free-investment:result", result }),
+    );
+    expect(
+      screen.getByRole("button", { name: "画面 1、投資の合計 $12" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("free-presentation-trigger"));
+    expect(
+      within(screen.getByRole("dialog", { name: "発表の順番" })).getByLabelText(
+        "参加者の案の合計 $12",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+
+    // 発表を閉じても、結果は右上から見返せる。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: null,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "投資の結果" }));
+    const dialog = screen.getByRole("dialog", { name: "投資の結果" });
+    expect(dialog).toHaveTextContent("$12");
+    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    // 閉じても、次の発表を始めるまで右上から見返せ、画面の合計も残る。
+    expect(screen.queryByRole("dialog", { name: "投資の結果" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "投資の結果" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "画面 1、投資の合計 $12" }),
+    ).toBeInTheDocument();
+  } finally {
+    view.unmount();
+  }
+});
 
 it("フリーボードの発表は、聞く人が最初からフォローし、外すと番が替わっても外れたまま、始め直すとまたフォローする", () => {
   const THIRD = "33333333-3333-4333-8333-333333333333";

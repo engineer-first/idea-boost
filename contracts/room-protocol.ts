@@ -37,6 +37,14 @@ import { RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { FlowStepsSchema } from "./flow-steps";
 import {
+  FreeInvestmentAmountSchema,
+  FreeInvestmentBudgetSchema,
+  FreeInvestmentEntrySchema,
+  FreeInvestmentResultSchema,
+  FreeInvestmentSnapshotSchema,
+} from "./free-investment";
+import {
+  FREE_PRESENTATION_ORDER_MAX,
   FreePresentationOrderSchema,
   FreePresentationResultSchema,
   FreePresentationStateSchema,
@@ -617,7 +625,24 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     operationId: z.guid(),
   }),
   // フリーボードの発表（ADR 0048）。順番はサーバーがくじで決める。
-  z.strictObject({ type: z.literal("free-presentation:start") }),
+  z.strictObject({
+    type: z.literal("free-presentation:start"),
+    // 発表ごとに投資する（ADR 0049）。選ばなければ投資なしの発表。
+    investBudget: FreeInvestmentBudgetSchema.optional(),
+  }),
+  z.strictObject({
+    type: z.literal("free-investment:set"),
+    presentationId: z.guid(),
+    turnIndex: z
+      .int()
+      .nonnegative()
+      .max(FREE_PRESENTATION_ORDER_MAX - 1),
+    amount: FreeInvestmentAmountSchema,
+  }),
+  z.strictObject({
+    type: z.literal("free-investment:close"),
+    presentationId: z.guid(),
+  }),
   // まだ発表していない人の並びを送る。今の番と終わった番は動かせない。
   z.strictObject({
     type: z.literal("free-presentation:reorder"),
@@ -1181,6 +1206,17 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("free-presentation:updated"),
     presentation: FreePresentationStateSchema.nullable(),
   }),
+  // 自分が入れた額。本人の接続にだけ送る。
+  z.strictObject({
+    type: z.literal("free-investment:mine"),
+    presentationId: z.guid(),
+    entries: z.array(FreeInvestmentEntrySchema).max(100),
+  }),
+  // 全部締め切った後の案ごとの合計。次の発表を始めると null。
+  z.strictObject({
+    type: z.literal("free-investment:result"),
+    result: FreeInvestmentResultSchema.nullable(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -1219,6 +1255,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     stitchPrompt: StitchPromptStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),
+    freeInvestment: FreeInvestmentSnapshotSchema.optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
     // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。

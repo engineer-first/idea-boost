@@ -300,4 +300,90 @@ describe("FreeBoardSessionControl", () => {
     open();
     expect(within(panel()).queryByRole("region", { name: "発表" })).toBeNull();
   });
+
+  it("「発表ごとに投資する」を選ぶと、持ち金（既定 $20）を選んで投資つきで始める", () => {
+    const onStart = vi.fn();
+    const { open, panel } = setup({
+      presentation: {
+        presenting: false,
+        investing: false,
+        onStart,
+        onStop: vi.fn(),
+      },
+    });
+    open();
+    const section = within(panel()).getByRole("region", { name: "発表" });
+    // 選ばなければ ③ のままの発表。持ち金の候補も出ない。
+    expect(within(section).queryByRole("button", { name: "$50" })).toBeNull();
+    fireEvent.click(
+      within(section).getByRole("checkbox", { name: "発表ごとに投資する" }),
+    );
+    expect(
+      within(section).getByRole("button", { name: "$20" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(section).getByRole("button", { name: "$50" }));
+    fireEvent.click(
+      within(section).getByRole("button", { name: "発表を始める" }),
+    );
+    expect(onStart).toHaveBeenLastCalledWith(50);
+    cleanup();
+
+    const plain = setup({
+      presentation: {
+        presenting: false,
+        investing: false,
+        onStart,
+        onStop: vi.fn(),
+      },
+    });
+    plain.open();
+    fireEvent.click(
+      within(plain.panel()).getByRole("button", { name: "発表を始める" }),
+    );
+    expect(onStart).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("投票の間は投資つきを選べず、投資の間は投票を始められない", () => {
+    const voting = setup({
+      voting: true,
+      presentation: {
+        presenting: false,
+        investing: false,
+        onStart: vi.fn(),
+        onStop: vi.fn(),
+      },
+    });
+    voting.open();
+    expect(
+      within(voting.panel()).getByRole("checkbox", {
+        name: "発表ごとに投資する",
+      }),
+    ).toBeDisabled();
+    expect(
+      within(voting.panel()).getByText(
+        "投票の間は、投資つきの発表は始められません",
+      ),
+    ).toBeInTheDocument();
+    // 投票を終えるのは、いつでもできる。
+    expect(
+      within(voting.panel()).getByRole("button", { name: "投票を終える" }),
+    ).toBeEnabled();
+    cleanup();
+
+    const investing = setup({
+      presentation: {
+        presenting: true,
+        investing: true,
+        onStart: vi.fn(),
+        onStop: vi.fn(),
+      },
+    });
+    investing.open();
+    expect(
+      within(investing.panel()).getByRole("button", { name: "投票を始める" }),
+    ).toBeDisabled();
+    expect(
+      within(investing.panel()).getByText("投資の間は、投票を始められません"),
+    ).toBeInTheDocument();
+  });
 });

@@ -107,4 +107,106 @@ describe("useFreePresentation", () => {
     expect(hook.result.current.presentation).toBeNull();
     expect(hook.result.current.isPresenter).toBe(false);
   });
+
+  it("投資つきで始め、開いた案への額を本人の画面ですぐ変えて送り、締め切りを送る", () => {
+    const { hook, send } = setup();
+    act(() => {
+      hook.result.current.start(20);
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "free-presentation:start",
+      investBudget: 20,
+    });
+    // A は 2 人目（B の案）に入れる。
+    const opened: FreePresentationState = {
+      ...presentation,
+      currentIndex: 2,
+      results: ["done", "done"],
+      invest: { budget: 20, openIndex: 1, closed: false },
+    };
+    act(() => {
+      hook.result.current.applyMessage({
+        type: "free-presentation:updated",
+        presentation: opened,
+      });
+    });
+    expect(hook.result.current.investCase?.presenter.userId).toBe(B);
+    expect(hook.result.current.investCase?.amount).toBe(0);
+    act(() => {
+      hook.result.current.invest(3);
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "free-investment:set",
+      presentationId: opened.id,
+      turnIndex: 1,
+      amount: 3,
+    });
+    expect(hook.result.current.investCase?.amount).toBe(3);
+    expect(hook.result.current.investCase?.remaining).toBe(17);
+    // 持ち金を超える額は送らない。
+    act(() => {
+      hook.result.current.invest(21);
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    act(() => {
+      expect(
+        hook.result.current.applyMessage({
+          type: "free-investment:mine",
+          presentationId: opened.id,
+          entries: [{ turnIndex: 1, amount: 3 }],
+        }),
+      ).toBe(true);
+    });
+    expect(hook.result.current.investCase?.amount).toBe(3);
+    act(() => {
+      hook.result.current.closeInvestment();
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "free-investment:close",
+      presentationId: opened.id,
+    });
+    act(() => {
+      expect(
+        hook.result.current.applyMessage({
+          type: "free-investment:result",
+          result: {
+            presentationId: opened.id,
+            budget: 20,
+            closedAt: 1,
+            totals: [],
+          },
+        }),
+      ).toBe(true);
+    });
+    expect(hook.result.current.investment.result?.budget).toBe(20);
+  });
+
+  it("入れた額が届かないまま入り直したら、押した額の仮置きをやめてサーバーの額に揃える", () => {
+    const { hook } = setup();
+    const opened: FreePresentationState = {
+      ...presentation,
+      currentIndex: 2,
+      results: ["done", "done"],
+      invest: { budget: 20, openIndex: 1, closed: false },
+    };
+    act(() => {
+      hook.result.current.applyMessage({
+        type: "free-presentation:updated",
+        presentation: opened,
+      });
+    });
+    act(() => {
+      hook.result.current.invest(1);
+    });
+    expect(hook.result.current.investCase?.amount).toBe(1);
+    act(() => {
+      hook.result.current.applyMessage({
+        type: "snapshot",
+        freePresentation: opened,
+        freeInvestment: { mine: [], eligible: true, result: null },
+      } as never);
+    });
+    expect(hook.result.current.investCase?.amount).toBe(0);
+    expect(hook.result.current.investCase?.remaining).toBe(20);
+  });
 });

@@ -169,6 +169,14 @@ import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import {
+  broadcastInvestmentResult,
+  forgetInvestmentPresenterName,
+  forgetInvestor,
+  getInvestmentResult,
+  isInvestmentEligible,
+  myInvestments,
+} from "./free-investment";
+import {
   appendFreePresentationMember,
   broadcastFreePresentation,
   currentFreePresenterId,
@@ -1111,6 +1119,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
+      // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
+      forgetInvestor(this.sql, userId);
       // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
       this.sql.exec(
         "DELETE FROM room_continuation_viewers WHERE user_id=?",
@@ -1144,6 +1154,8 @@ export class RoomDO extends DurableObject {
       changed: false,
       timer: null,
     };
+    let investmentResult: ReturnType<typeof forgetInvestmentPresenterName> =
+      null;
     this.ctx.storage.transactionSync(() => {
       const completion = readCompletion(this.sql);
       if (outcomeAccess === "discard") this.completed.revokeViewer(userId);
@@ -1170,6 +1182,10 @@ export class RoomDO extends DurableObject {
       presenterPassed = passDepartedPresenter(this.sql, userId);
       // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。
       freePresentation = departFreePresenter(this.sql, userId);
+      // 締め切った投資の結果からも、抜けた発表者の名前を消す（ADR 0049）。
+      investmentResult = forgetInvestmentPresenterName(this.sql, userId);
+      // 投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
+      forgetInvestor(this.sql, userId);
     });
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
@@ -1216,6 +1232,8 @@ export class RoomDO extends DurableObject {
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
     if (freePresentation.changed)
       broadcastFreePresentation(this.sql, this.broadcaster);
+    if (investmentResult)
+      broadcastInvestmentResult(this.broadcaster, investmentResult);
     // 計り直したタイマーの alarm は、続く flushLeave で合わせる。
     if (freePresentation.timer)
       this.broadcaster.broadcastToAll({
@@ -1389,6 +1407,10 @@ export class RoomDO extends DurableObject {
         "stitch_prompt_drafts",
         "stitch_prompt_examples",
         "free_presentation",
+        "free_investment_entries",
+        "free_investment_eligible",
+        "free_investment_result",
+        "free_investment_departed",
       ]) {
         const exists = this.sql
           .exec(
@@ -2200,6 +2222,9 @@ export class RoomDO extends DurableObject {
         this.sql.exec("DELETE FROM advance_notice");
         this.sql.exec("DELETE FROM sharing_state");
         this.sql.exec("DELETE FROM free_presentation");
+        this.sql.exec("DELETE FROM free_investment_entries");
+        this.sql.exec("DELETE FROM free_investment_eligible");
+        this.sql.exec("DELETE FROM free_investment_departed");
         this.sql.exec(
           "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
         );
@@ -2739,6 +2764,13 @@ export class RoomDO extends DurableObject {
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
       freePresentation:
         phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
+      // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。
+      // 結果は、フリーボードから決定へ進んだ後も見返せるよう、フェーズを問わず入れる。
+      freeInvestment: {
+        mine: myInvestments(this.sql, userId),
+        eligible: isInvestmentEligible(this.sql, userId),
+        result: getInvestmentResult(this.sql),
+      },
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

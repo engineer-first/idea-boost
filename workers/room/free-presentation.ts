@@ -13,6 +13,14 @@ import type { TimerState } from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import type { RoomBroadcaster } from "./broadcast";
 import {
+  broadcastInvestmentResult,
+  clearInvestment,
+  finalizeInvestment,
+  freeInvestmentHandlers,
+  isInvesting,
+  openInvestmentCase,
+} from "./free-investment";
+import {
   type HandlerCtx,
   type MessageHandlers,
   replyForbidden,
@@ -135,17 +143,27 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 type Handled =
+  | "free-investment:set"
+  | "free-investment:close"
   | "free-presentation:start"
   | "free-presentation:reorder"
   | "free-presentation:advance"
   | "free-presentation:stop";
 
 export const freePresentationHandlers: MessageHandlers<Handled> = {
-  "free-presentation:start": (ctx) => {
+  "free-presentation:start": (ctx, message) => {
     if (!mayOperate(ctx)) return;
     const existing = getFreePresentation(ctx.sql);
     // 発表中に押されても今の発表を崩さない。全員の番が終わった後は、始め直せる。
     if (existing?.status === "active") return;
+    // 最後の案の投資を締め切る前に始め直すと、入れた額が黙って消える。先に締め切ってもらう。
+    if (isInvesting(existing)) {
+      replyForbidden(ctx);
+      return;
+    }
+    // 前の投資の結果は、次の発表を始めるまで見返せる。始めたら消す。
+    if (clearInvestment(ctx.sql))
+      broadcastInvestmentResult(ctx.broadcaster, null);
     const order: FreePresentationEntry[] = shuffled(
       listMembers(ctx.sql).map(({ userId, name }) => ({ userId, name })),
     );
@@ -156,6 +174,15 @@ export const freePresentationHandlers: MessageHandlers<Handled> = {
       order,
       currentIndex: 0,
       results: [],
+      ...(message.investBudget
+        ? {
+            invest: {
+              budget: message.investBudget,
+              openIndex: null,
+              closed: false,
+            },
+          }
+        : {}),
     };
     save(ctx.sql, state);
     broadcast(ctx.broadcaster, state);
@@ -194,7 +221,11 @@ export const freePresentationHandlers: MessageHandlers<Handled> = {
       replyForbidden(ctx);
       return;
     }
+    const finishedIndex = state.currentIndex;
     state.results.push(message.outcome);
+    // 発表を終えた案への投資を開く（前の案はこれで締め切り）。送られた番には開かない。
+    if (message.outcome === "done")
+      openInvestmentCase(ctx.sql, state, finishedIndex);
     moveToNextTurn(ctx.sql, state);
     save(ctx.sql, state);
     broadcast(ctx.broadcaster, state);
@@ -206,9 +237,17 @@ export const freePresentationHandlers: MessageHandlers<Handled> = {
     const state = getFreePresentation(ctx.sql);
     // 始め直した後に、前の発表を見ていた画面からやめても消さない。
     if (!state || state.id !== message.presentationId) return;
+    // 途中でやめても、入れた額は捨てず、締め切った案の合計を出す。
+    const result = finalizeInvestment(ctx.sql, state);
     ctx.sql.exec("DELETE FROM free_presentation");
     broadcast(ctx.broadcaster, null);
+    if (result) broadcastInvestmentResult(ctx.broadcaster, result);
   },
+  ...freeInvestmentHandlers({
+    getState: getFreePresentation,
+    saveState: save,
+    broadcastState: broadcast,
+  }),
 };
 
 /** 発表中に入った人を順番の最後に入れて配る。順番に入っていれば何もしない。 */

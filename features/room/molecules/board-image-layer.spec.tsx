@@ -13,7 +13,12 @@ const code = buildBoardImage({
 });
 
 function setup(
-  options: { selected?: string[]; images?: BoardImage[]; zoom?: number } = {},
+  options: {
+    selected?: string[];
+    images?: BoardImage[];
+    zoom?: number;
+    investmentTotals?: Readonly<Record<string, number>>;
+  } = {},
 ) {
   const handlers = {
     onSelect: vi.fn(),
@@ -33,6 +38,7 @@ function setup(
         codeTexts={{ [code.id]: "見出し: ログイン\nボタン: 送る" }}
         selectedIds={new Set(options.selected ?? [])}
         getZoom={() => options.zoom ?? 1}
+        investmentTotals={options.investmentTotals}
         {...handlers}
       />
     </div>,
@@ -150,5 +156,15 @@ describe("板の画面", () => {
     fireEvent.pointerMove(other, { pointerId: 2, clientX: 50, clientY: 0 });
     unmount();
     expect(onDraggingChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("投資を締め切った後は、発表した人が貼った画面に案の合計を出す", () => {
+    setup({ investmentTotals: { [photo.id]: 12 } });
+    expect(
+      screen.getByRole("button", { name: "画面 1、投資の合計 $12" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("$12")).toBeInTheDocument();
+    // 結びつかない画面には出さない。
+    expect(screen.getByRole("button", { name: "画面 2" })).toBeInTheDocument();
   });
 });

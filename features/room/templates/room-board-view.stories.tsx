@@ -27,6 +27,7 @@ import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
 import {
@@ -2421,6 +2422,37 @@ export const FreeBoardListeningPresentation: Story = {
     isFollowingPresenterView: false,
     canFollowPresenterView: true,
     onFollowPresenterView: fn(),
+  },
+};
+
+// 発表ごとの投資（ADR 0049）。前の人の案が開き、盤面の下（フォローの帯の上）に額の欄が出る。
+export const FreeBoardInvestingWhileFollowing: Story = {
+  name: "フリーボード：発表をフォロー中に投資",
+  args: {
+    ...FreeBoardFollowingPresenter.args,
+    freePresentation: {
+      presenting: true,
+      investing: true,
+      onStart: fn(),
+      onStop: fn(),
+    },
+    freeInvestmentControl: (
+      <FreeInvestmentStepper
+        investCase={{
+          turnIndex: 0,
+          presenter: {
+            userId: STORY_MEMBERS[0].userId,
+            name: STORY_MEMBERS[0].name,
+          },
+          amount: 3,
+          max: 20,
+          remaining: 17,
+          budget: 20,
+        }}
+        name={STORY_MEMBERS[0].name}
+        onChange={fn()}
+      />
+    ),
   },
 };
 

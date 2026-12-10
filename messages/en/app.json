@@ -1611,7 +1611,12 @@
     "clearDecision": "Undo decision",
     "present": "Presentations",
     "presentStart": "Start presentations",
-    "presentStop": "Stop presentations"
+    "presentStop": "Stop presentations",
+    "investOption": "Invest after each presentation",
+    "investBudget": "Budget",
+    "investBudgetChoice": "${amount}",
+    "investBlockedByVote": "You can't start presentations with investing while voting",
+    "voteBlockedByInvest": "You can't start voting while investing"
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
@@ -2444,7 +2449,8 @@
       "unavailable": "Screens can only be placed on a free board.",
       "failed": "Could not place the screen. Please try again."
     },
-    "dismiss": "Close the notice"
+    "dismiss": "Close the notice",
+    "labelWithTotal": "Screen {n}, investment total ${amount}"
   },
   "stitchPrompt": {
     "tool": "Prompt template",
@@ -2501,6 +2507,23 @@
     "cancel": "Cancel",
     "stop": "Stop presentations",
     "close": "Close",
-    "moved": "Moved {name} to position {position}"
+    "moved": "Moved {name} to position {position}",
+    "investAmount": "${amount}",
+    "investMine": "You put ${amount} into {name}'s idea",
+    "investTotal": "{name}'s idea total ${amount}",
+    "investClose": "Close investing",
+    "investClosedNote": "Investing is closed. Check the results and pick with Decide"
+  },
+  "freeInvestment": {
+    "stepperLabel": "Invest in {name}'s idea",
+    "caseOf": "{name}'s idea",
+    "minus": "$1 less",
+    "plus": "$1 more",
+    "amount": "${amount}",
+    "remaining": "${amount} left",
+    "resultTrigger": "Investment results",
+    "resultNote": "Totals per idea. Check them and pick with Decide",
+    "resultEmpty": "No ideas received investment",
+    "resultDismiss": "Close"
   }
 }

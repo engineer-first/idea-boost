@@ -54,6 +54,7 @@ import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
+import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { roomStepKindOf } from "../logic/room-analytics";
@@ -88,6 +89,8 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
+import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
@@ -176,6 +179,7 @@ export function RoomBoard({
   const branchMessages = useTranslations("app.freeBoard.branch");
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
   const boardImageMessages = useTranslations("app.boardImages");
+  const tFreePresentation = useTranslations("app.freePresentation");
   const mindMapCenterOperationRef = useRef<string | null>(null);
   const [mindMapCenterId, setMindMapCenterId] = useState<string | null>(null);
   // 一度選んだら（枝を使えず選ばなかったときも）忘れる。後から選択を奪わない。
@@ -1180,6 +1184,19 @@ export function RoomBoard({
   const selectedBoardImages = roomState.images.filter((image) =>
     boardImages.selectedIds.has(image.id),
   );
+  // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
+  const investmentResult = freePresentation.investment.result;
+  const shownInvestmentResult = freeBoardPhase ? investmentResult : null;
+  const imageInvestmentTotals = useMemo(
+    () => investmentTotalsByImage(shownInvestmentResult),
+    [shownInvestmentResult],
+  );
+  const investCase = freeBoardPhase ? freePresentation.investCase : null;
+  const investCaseMember = investCase
+    ? roomState.members.find(
+        (member) => member.userId === investCase.presenter.userId,
+      )
+    : undefined;
   const imageBoard = freeBoardPhase
     ? {
         layer: (
@@ -1198,6 +1215,7 @@ export function RoomBoard({
             onOpen={setOpenImageId}
             onClearSelection={boardImages.clearSelection}
             onDraggingChange={setBoardImageDragging}
+            investmentTotals={imageInvestmentTotals}
           />
         ),
         actions:
@@ -1492,6 +1510,7 @@ export function RoomBoard({
           freeBoardPhase
             ? {
                 presenting: freePresentation.presentation !== null,
+                investing: freePresentation.investing,
                 onStart: freePresentation.start,
                 onStop: freePresentation.stop,
               }
@@ -1508,6 +1527,38 @@ export function RoomBoard({
               onAdvance={freePresentation.advance}
               onMove={freePresentation.move}
               onStop={freePresentation.stop}
+              investment={
+                freePresentation.presentation.invest
+                  ? {
+                      mine: freePresentation.investment.mine,
+                      totals:
+                        investmentResult?.presentationId ===
+                        freePresentation.presentation.id
+                          ? investmentResult.totals
+                          : null,
+                      onClose: freePresentation.closeInvestment,
+                    }
+                  : undefined
+              }
+            />
+          ) : shownInvestmentResult ? (
+            <FreeInvestmentResultPanel
+              result={shownInvestmentResult}
+              members={roomState.members}
+            />
+          ) : undefined
+        }
+        freeInvestmentControl={
+          investCase ? (
+            <FreeInvestmentStepper
+              investCase={investCase}
+              name={
+                investCaseMember?.name ||
+                investCase.presenter.name ||
+                tFreePresentation("formerMember")
+              }
+              disabled={connectionStatus !== "open"}
+              onChange={freePresentation.invest}
             />
           ) : undefined
         }
