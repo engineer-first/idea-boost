@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -38,74 +38,70 @@ describe("PRごとのCIで待つ検査", () => {
     expect(browser.name).not.toBe("CI");
   });
 
-  it("必須チェック名 browser は別 workflow の同名ジョブが常に報告する", () => {
-    // 必須チェックは workflow ごと起動しないと pending のまま残る。
-    // workflow は常に起動し、対象外の PR ではステップだけを飛ばしてジョブを成功で終える。
-    expect(Object.keys(browser.jobs).sort()).toEqual(["browser", "shard"]);
-    expect(browser.on).toHaveProperty("pull_request");
-    expect(browser.on).not.toHaveProperty("pull_request.paths");
-    expect(browser.jobs.shard.if).toBeUndefined();
+  it("browser は PR でも develop へのマージ後でも回さず、本番の便の前（Deploy の gate）で回す", () => {
+    // PR の待ち時間の下限を決めていたのが browser（中央値 5 分）で、やり直しの多くは揺れだった。
+    // 画面の配置の検査は本番の便ごとに、出す commit そのもので回す。
+    expect(browser.on).not.toHaveProperty("pull_request");
+    expect(browser.on).not.toHaveProperty("push");
+    expect(browser.on).toHaveProperty("workflow_call");
+    expect(browser.on).toHaveProperty("workflow_dispatch");
+    expect(
+      existsSync(
+        new URL("../workflows/browser-mobile-label.yml", import.meta.url),
+      ),
+    ).toBe(false);
+    const deploy = workflow("deploy.yml");
+    const job = deploy.jobs.browser as unknown as {
+      uses?: string;
+      with?: Record<string, unknown>;
+      if?: string;
+    };
+    expect(job.uses).toBe("./.github/workflows/browser.yml");
+    // 便の前はスマホ幅も含めて全部回す（PR の mobile ラベルで回していた分を落とさない）。
+    expect(job.with?.mobile).toBe(true);
+    expect(job.if).toContain("refs/heads/release");
+    const needs = deploy.jobs["deploy-api"].needs;
+    expect(Array.isArray(needs) ? needs : [needs]).toEqual(
+      expect.arrayContaining(["gate", "browser"]),
+    );
   });
 
   it("browser は分割して並列に回し、同名の集約ジョブが全分割の成功を報告する", () => {
-    // 律速だった browser（約7分）を分けて待ち時間を縮める。必須チェックの名前は変えない。
     const shard = browser.jobs.shard;
     expect(shard.strategy?.["fail-fast"]).toBe(false);
     expect(shard.strategy?.matrix.shard?.length).toBeGreaterThanOrEqual(3);
+    // 便の前では範囲で省かず、毎回すべてを回す。
+    expect(shard.steps.some((s) => s.id === "scope")).toBe(false);
     const check = shard.steps.find(
       (s) => s.name === "Check board layout in Chromium",
     );
     expect(check?.run).toContain("--shard=");
-    // 集約ジョブは分割が落ちても・飛んでも必ず走り、成功以外を失敗として報告する。
+    expect(check?.if).toBeUndefined();
+    expect(check?.env?.BROWSER_MOBILE).toContain("inputs.mobile");
     const gate = browser.jobs.browser;
     expect(gate.needs).toEqual(["shard"]);
     expect(gate.if).toContain("!cancelled()");
     expect(JSON.stringify(gate.steps)).toContain("needs.shard.result");
   });
 
-  it("browser は develop へのマージ後と、画面に関わる PR・mobile ラベルの PR で回す", () => {
-    expect(browser.on).toHaveProperty("push.branches", ["develop"]);
-    const scope = browser.jobs.shard.steps.find((s) => s.id === "scope");
-    expect(scope?.run).toContain("scripts/ci-scope.mts");
-    expect(scope?.run).toContain("mobile");
+  it("便の前の browser は失敗したテストだけを再試行し、揺れで便を止めない", () => {
     const check = browser.jobs.shard.steps.find(
       (s) => s.name === "Check board layout in Chromium",
     );
-    expect(check?.if).toContain("steps.scope.outputs.browser == 'true'");
-    expect(check?.env?.BROWSER_MOBILE).toContain("steps.scope.outputs.mobile");
+    expect(check?.run).toMatch(/--retry[= ]\d/);
+    // 落ちたテストの名前を後の報告で読めるよう、結果を JSON でも残す。
+    expect(check?.run).toContain("--reporter=json");
   });
 
-  it("browser は PR のラベル付けでは起動しない（同じ commit に必須チェック browser を二重に作らない）", () => {
-    // Renovate やループは PR を開くのと同時にラベルを付ける。labeled でも起動すると同じ commit に
-    // Browser が2本起き、取り消された側が必須チェック browser の結果として残って auto-merge が止まった（#1738）。
-    const types = (browser.on.pull_request as { types?: string[] }).types;
-    expect(types).toEqual(["opened", "synchronize", "reopened"]);
-  });
-
-  it("mobile ラベルを付けたときだけ、別 workflow が PR の Browser を再実行する（同じ check suite に結果を残す）", () => {
-    // workflow_dispatch の実行は PR の必須チェックに数えられず、取り消した PR 側の結果が残って止まった（#1742 で確認）。
-    // 再実行なら同じ check suite の新しい試行になり、必須チェック browser を二重に作らない。
-    const label = workflow("browser-mobile-label.yml");
-    expect(label.on).toHaveProperty("pull_request.types", ["labeled"]);
-    // 必須チェックの名前を使わない（skipped の browser で結果を上書きしない）。
-    expect(Object.keys(label.jobs)).not.toContain("browser");
-    const job = Object.values(label.jobs)[0];
-    expect(job?.if).toContain("github.event.label.name == 'mobile'");
-    const run = job?.steps.map((s) => s.run ?? "").join("\n");
-    expect(run).toContain("gh run rerun");
-    expect(run).not.toContain("gh workflow run");
-    // ラベル付けの後に push されていたら、古い commit を再実行して新しい commit の Browser を取り消さない。
-    expect(run).toContain("headRefOid");
-    // gh が失敗したら空文字で「push された」と誤らず、ステップを落とす（代入で受ける）。
-    expect(run).not.toContain('"$(current_head)" !=');
-  });
-
-  it("PR の Browser は mobile ラベルを起動時の payload でなく実行時に読む（再実行・作成直後のラベルを拾う）", () => {
-    const scope = browser.jobs.shard.steps.find((s) => s.id === "scope");
-    expect(scope?.run).toContain("gh pr view");
-    // 読めないときに起動時の payload へ戻すと、mobile を付けたのにスマホ幅を飛ばして成功する。
-    expect(scope?.run).not.toContain("|| echo");
-    expect(scope?.env).toHaveProperty("GH_TOKEN");
+  it("便の前の browser が落ちたら、落ちたテストと前の便から入った PR の一覧を出す", () => {
+    const deploy = workflow("deploy.yml");
+    const report = deploy.jobs["browser-report"];
+    expect(report.needs).toEqual(["browser"]);
+    expect(report.if).toContain("needs.browser.result == 'failure'");
+    const run = report.steps.map((s) => s.run ?? "").join("\n");
+    expect(run).toContain("GITHUB_STEP_SUMMARY");
+    expect(run).toContain("gh release view");
+    expect(run).toContain("git log");
   });
 
   it("unit は分割して並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {

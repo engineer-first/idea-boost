@@ -53,44 +53,10 @@ function runStep(s: Step, stubs: Record<string, string>) {
   return { status: result.status, output: readFileSync(output, "utf8") };
 }
 
-const browserScope = step("browser.yml", "shard", "scope");
 const workerScope = step("ci.yml", "workers", "scope");
 const smokeScope = step("ci.yml", "smoke", "scope");
-const mobileLabel = "echo false"; // gh pr view の代わり（mobile ラベル無し）
 
 describe("検査範囲の判定が落ちたら、検査を省かずチェックを失敗させる", () => {
-  it("browser：判定スクリプトが落ちたら、ステップが失敗する（browser=false で省かない）", () => {
-    const r = runStep(browserScope, { node: "exit 1", gh: mobileLabel });
-    expect(r.status).not.toBe(0);
-    expect(r.output).not.toContain("browser=false");
-  });
-
-  it("browser：変更ファイルの一覧が取れなければ、ステップが失敗する", () => {
-    const r = runStep(browserScope, {
-      git: "echo app/page.tsx; exit 1",
-      gh: mobileLabel,
-    });
-    expect(r.status).not.toBe(0);
-  });
-
-  it("browser：判定が true/false 以外を返したら、ステップが失敗する", () => {
-    const r = runStep(browserScope, {
-      node: "echo unexpected",
-      gh: mobileLabel,
-    });
-    expect(r.status).not.toBe(0);
-    expect(r.output).not.toContain("browser=false");
-  });
-
-  it("browser：判定できれば今までどおり結果を書く", () => {
-    const r = runStep(browserScope, {
-      git: "echo docs/README.md",
-      gh: mobileLabel,
-    });
-    expect(r.status).toBe(0);
-    expect(r.output).toContain("browser=false");
-  });
-
   it("worker：変更ファイルの一覧が取れなければ、ステップが失敗する", () => {
     const r = runStep(workerScope, { git: "echo docs/README.md; exit 1" });
     expect(r.status).not.toBe(0);

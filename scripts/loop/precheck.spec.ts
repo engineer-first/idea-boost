@@ -405,7 +405,7 @@ describe("isFailingPr: auto-merge が進まない PR を見分ける", () => {
   it("必須チェックが落ちたか、develop と競合していれば進まない", () => {
     expect(
       isFailingPr({
-        statusCheckRollup: [{ name: "browser", conclusion: "FAILURE" }],
+        statusCheckRollup: [{ name: "test", conclusion: "FAILURE" }],
       }),
     ).toBe(true);
     expect(isFailingPr({ mergeable: "CONFLICTING" })).toBe(true);
@@ -415,12 +415,12 @@ describe("isFailingPr: auto-merge が進まない PR を見分ける", () => {
       isFailingPr({
         statusCheckRollup: [
           {
-            name: "browser",
+            name: "test",
             conclusion: "FAILURE",
             startedAt: "2026-11-27T03:00:00Z",
           },
           {
-            name: "browser",
+            name: "test",
             conclusion: "SUCCESS",
             startedAt: "2026-11-27T03:10:00Z",
           },
@@ -448,17 +448,22 @@ describe("requiredChecksSettled: 必須チェックが全部終わったか", ()
     conclusion,
     startedAt: "2026-12-05T14:13:00Z",
   });
-  const all = ["lint", "test", "browser", "build"].map((n) =>
-    check(n, "SUCCESS"),
-  );
+  const all = ["lint", "test", "build"].map((n) => check(n, "SUCCESS"));
   it("必須チェックが全部結論を持てば終わっている（取り消し・飛ばしも結論に数える）", () => {
     expect(
       requiredChecksSettled({
         statusCheckRollup: [
           ...all,
           check("smoke", "SKIPPED"),
-          check("browser", "CANCELLED"),
+          check("build", "CANCELLED"),
         ],
+      }),
+    ).toBe(true);
+  });
+  it("browser は PR で回らない（本番の便の前で回す）ので、無くても終わっている", () => {
+    expect(
+      requiredChecksSettled({
+        statusCheckRollup: [...all, check("smoke", "SUCCESS")],
       }),
     ).toBe(true);
   });

@@ -210,7 +210,8 @@ type CheckRun = {
 };
 
 // develop の ruleset が求める必須チェック。auto-merge はこれが全部成功するまで待つ。
-const REQUIRED_CHECKS = ["lint", "test", "browser", "build", "smoke"];
+// browser は PR で回さず、本番の便の前（Deploy の gate）で回す。
+const REQUIRED_CHECKS = ["lint", "test", "build", "smoke"];
 const FAILED = ["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"];
 
 /**
@@ -661,11 +662,12 @@ const stopped = () =>
   );
 
 /**
- * develop への push の CI と Browser のどちらかの、完了した最新の run が失敗なら、その run を1行で返す。
+ * develop への push の CI の、完了した最新の run が失敗なら、その run を1行で返す。
+ * Browser は develop への push では回さない（本番の便の前の Deploy の gate で回す）。
  * 緑なら undefined。
  */
 function failedDevelopRun(): string | undefined {
-  for (const wf of ["ci.yml", "browser.yml"]) {
+  for (const wf of ["ci.yml"]) {
     const runs =
       ghJson<(Run & { databaseId: number; headSha: string })[]>([
         "run",

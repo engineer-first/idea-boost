@@ -1,36 +1,27 @@
 name: Browser
 
-# 実ブラウザでの配置・到達性の検査。CI から分け、PR Preview が待たないようにする。
-# 検査は3つに分けて並列に回し（1本だと約7分）、同名の集約ジョブ browser が必須チェックを報告する（ADR 0036）。
-# - PR: 画面に関わる変更があるときだけ回す（判定は scripts/ci-scope.mts）。
-#   スマホ幅（600px 未満）は `mobile` ラベルがある PR だけ回す。
-#   ラベル付け（labeled）では起動しない。Renovate やループは PR を開くのと同時にラベルを付けるので、
-#   同じ commit に Browser が2本起き、取り消された側が必須チェック browser の結果として残って
-#   auto-merge が止まる（#1738）。`mobile` を付けたときは browser-mobile-label.yml が PR の実行を
-#   再実行する（同じ check suite の新しい試行になる）。ラベルは起動時の payload でなく実行時に読む。
-# - develop へのマージ後: 毎回 PC・iPad 幅を回し、PR で回さなかった変更の影響も拾う。
-# 必須チェック browser が pending で残らないよう、workflow とジョブは常に起動し、
-# 対象外のときはステップだけを飛ばして成功で終える。
+# 実ブラウザでの配置・到達性の検査。PR でも develop へのマージ後でも回さず、
+# 本番の便の前に Deploy の gate と並べて、出す commit そのもので回す（deploy.yml の browser ジョブ）。
+# PR の待ち時間の下限を決めていたのがこの検査で、PR でのやり直しの多くは揺れだったため（ADR 0036）。
+# 落ちたら Deploy の browser-report が、落ちたテストと前の便から入った PR の一覧を出す。
+# 手元で確かめたいブランチは workflow_dispatch で回せる（`gh workflow run browser.yml --ref <branch>`）。
+# 検査は3つに分けて並列に回し（1本だと約7分）、集約ジョブ browser が全分割の成功を報告する。
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-  push:
-    branches: [develop]
+  workflow_call:
+    inputs:
+      mobile:
+        description: スマホ幅（600px 未満）も検査する
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       mobile:
         description: スマホ幅（600px 未満）も検査する
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
-  # mobile ラベルを実行時に読む
-  pull-requests: read
-
-concurrency:
-  group: browser-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 jobs:
   shard:
@@ -45,57 +36,16 @@ jobs:
         with:
           # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
           persist-credentials: false
-          # PR の変更ファイルをベースとの差分で調べる。
-          fetch-depth: 0
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install: true
           cache_max_age_days: 1
 
-      - name: Decide browser scope
-        id: scope
-        # pipefail を付ける（shell を書かないと付かない）。判定や差分の取得が落ちたら、
-        # browser=false で検査を省かず、ステップを失敗させて必須チェック browser を落とす。
-        shell: bash
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            changed=$(git diff --name-only --no-renames "$BASE_SHA" HEAD | node scripts/ci-scope.mts | sed -n 's/^browser=//p')
-            case "$changed" in
-              true | false) ;;
-              *)
-                echo "::error::scripts/ci-scope.mts が browser=true/false を返さなかった（$changed）"
-                exit 1
-                ;;
-            esac
-            # 再実行や、作成直後に付いたラベルを拾うため、payload でなく今のラベルを読む。
-            # 読めなければ payload に戻さず失敗させる（mobile を付けたのにスマホ幅を飛ばして成功させない）。
-            mobile=$(gh pr view "$PR" --repo "$REPO" --json labels --jq 'any(.labels[]; .name == "mobile")')
-          else
-            changed=true
-            mobile="${MOBILE_INPUT:-false}"
-          fi
-          if [ "$changed" = true ] || [ "$mobile" = true ]; then browser=true; else browser=false; fi
-          echo "browser=$browser" >> "$GITHUB_OUTPUT"
-          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
-          echo "browser=$browser mobile=$mobile"
-          if [ "$browser" = false ]; then
-            echo "::notice::画面に関わる変更がないため browser 検査を省略しました。回す場合は mobile ラベルを付けるか、Browser workflow を手動実行してください。"
-          fi
-        env:
-          EVENT: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MOBILE_INPUT: ${{ inputs.mobile }}
-
       - name: Install dependencies
-        if: steps.scope.outputs.browser == 'true'
         run: npm ci
 
       - name: Install Chromium
-        if: steps.scope.outputs.browser == 'true'
         # OSの依存はrunnerイメージにそろっていることが多い。aptは遅さのぶれが大きく（3〜7分）、
         # ミラー障害もあるため、ブラウザ本体だけ入れて起動を確かめ、起動できないときだけ取得する。
         # aptから取得できなくても検査へ進み、依存不足なら検査ステップで失敗させる。
@@ -108,29 +58,34 @@ jobs:
           }
 
       - name: Build Storybook
-        if: steps.scope.outputs.browser == 'true'
         run: npm run build-storybook > storybook-test.log 2>&1
 
       - name: Serve built Storybook
-        if: steps.scope.outputs.browser == 'true'
         run: python3 -m http.server 6006 --bind 127.0.0.1 --directory storybook-static >> storybook-test.log 2>&1 &
 
+      # 揺れで便を止めないよう、落ちたテストだけをその場で2回まで再試行する。
+      # 3回とも落ちたものだけを失敗とし、名前を JSON に残して browser-report が読む。
       - name: Check board layout in Chromium
-        if: steps.scope.outputs.browser == 'true'
-        run: npm run test:browser -- --shard=${{ matrix.shard }}/3 --reporter=minimal --reporter=github-actions
+        run: >-
+          npm run test:browser --
+          --shard=${{ matrix.shard }}/3
+          --retry=2
+          --reporter=minimal --reporter=github-actions
+          --reporter=json --outputFile.json=test-results/browser-results.json
         env:
-          BROWSER_MOBILE: ${{ steps.scope.outputs.mobile == 'true' && '1' || '' }}
+          BROWSER_MOBILE: ${{ inputs.mobile && '1' || '' }}
 
       - name: Save screenshots and Storybook log
-        if: always() && steps.scope.outputs.browser == 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: board-layout-${{ matrix.shard }}
           path: |
             test-results/board-layout/
+            test-results/browser-results.json
             storybook-test.log
 
-  # 必須チェック browser。名前を変えずに、分割した検査の結果をまとめて報告する。
+  # 分割した検査の結果をまとめて報告する。
   # 分割が落ちても飛んでも必ず走り、成功以外を失敗にする（skipped で失敗を隠さない）。
   browser:
     needs: [shard]

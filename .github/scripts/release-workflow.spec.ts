@@ -21,7 +21,7 @@ describe("本番公開と履歴の接続", () => {
         step.name === "Validate release note before deployment",
     );
     expect(validation.run).toContain("release-automation.mts prepare");
-    expect(deploy.jobs["deploy-api"].needs).toBe("gate");
+    expect(deploy.jobs["deploy-api"].needs).toEqual(["gate", "browser"]);
   });
   it("health成功後だけ書込権限のある記録ジョブを実行する", () => {
     const deploy = workflow("deploy");
