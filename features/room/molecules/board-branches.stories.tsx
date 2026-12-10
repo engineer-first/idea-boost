@@ -7,6 +7,7 @@ import {
   BoardBranchToggles,
   BranchGrowHandle,
   type BranchNote,
+  MindMapDropPreview,
 } from "./board-branches";
 import {
   branchesFixture,
@@ -122,6 +123,76 @@ export const MindMapColors: Story = {
       "2",
       "1",
     ]);
+  },
+};
+
+// マインドマップで「展示」を掴んで「食べ物」の上へ動かしたところ。入る所に線を引く。
+export const DropReorder: Story = {
+  name: "掴んだ付箋を兄弟の前へ入れる",
+  render: (args) => {
+    const notes = args.notes.map((note) =>
+      note.id === "b" ? { ...note, x: note.x + 12, y: 4 } : note,
+    );
+    return (
+      <Frame notes={notes}>
+        <BoardBranchLines notes={notes} branches={args.branches} colorful />
+        <MindMapDropPreview
+          intent={{
+            kind: "reorder",
+            parentId: "root",
+            childId: "b",
+            beforeChildId: "a",
+            line: { x: 16 + NOTE_WIDTH + 72, y: 8, width: NOTE_WIDTH },
+          }}
+          target={null}
+        />
+      </Frame>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId("mind-map-insert-line"),
+    ).toBeVisible();
+  },
+};
+
+// 「展示」を列から出して「合唱」に寄せたところ。つなぐ先を輪で囲み、今の親からの線を薄くする。
+export const DropConnect: Story = {
+  name: "掴んだ付箋を別の付箋へつなぎ直す",
+  render: (args) => {
+    const target = args.notes.find((note) => note.id === "c") as BranchNote;
+    const notes = args.notes.map((note) =>
+      note.id === "b" ? { ...note, x: target.x + 24, y: target.y + 236 } : note,
+    );
+    const held = notes.find((note) => note.id === "b") as BranchNote;
+    return (
+      <Frame notes={notes}>
+        <BoardBranchLines
+          notes={notes}
+          branches={args.branches}
+          colorful
+          dimmed="b"
+        />
+        <MindMapDropPreview
+          intent={{
+            kind: "connect",
+            parentId: "c",
+            childId: "b",
+            from: {
+              x: target.x + target.width,
+              y: target.y + target.height / 2,
+            },
+            to: { x: held.x, y: held.y + held.height / 2 },
+          }}
+          target={target}
+        />
+      </Frame>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId("mind-map-drop-target"),
+    ).toBeVisible();
   },
 };
 
