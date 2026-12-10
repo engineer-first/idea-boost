@@ -1,0 +1,156 @@
+import { Copy, Download, LockKeyhole, Star } from "lucide-react";
+import { Fragment } from "react";
+import type { AppLocale } from "@/lib/i18n/locale";
+import { getLandingContent } from "../logic/landing-content";
+import { landingPaperStyle } from "../logic/landing-styles";
+import styles from "./landing.module.css";
+
+const noteColors = ["yellow", "blue", "pink"] as const;
+
+/** 行ごとの語句を、日本語は詰めて・英語は空白で区切って、語句の途中で折り返さずに並べる。 */
+function Phrases({
+  phrases,
+  locale,
+}: {
+  phrases: readonly string[];
+  locale: AppLocale;
+}) {
+  return phrases.map((phrase, index) => (
+    <Fragment key={phrase}>
+      {locale === "en" && index > 0 ? " " : null}
+      <span className="inline-block">{phrase}</span>
+    </Fragment>
+  ));
+}
+
+/** B で決まった 1 枚（決定のはんこつき）。場面 5 の絵と、締めのボタンの横で同じ物を出す。 */
+export function LandingDecidedNote({
+  className,
+  locale = "ja",
+}: {
+  className: string;
+  locale?: AppLocale;
+}) {
+  const art = getLandingContent(locale).landingCopy.flowStory.art;
+  return (
+    <p
+      className={className}
+      style={{ ...landingPaperStyle, background: "var(--lp-note-pink)" }}
+    >
+      <Phrases phrases={art.ideas[2]} locale={locale} />
+      <span className={styles.flowStamp}>{art.decided}</span>
+    </p>
+  );
+}
+
+/**
+ * 80 分の流れの 1 場面の絵。読むための文は横に置くので、ここは読み上げない。
+ * 困りごと → 問い → 案 → 票 → 決定と、同じ付箋が形を変えて 1 つにまとまっていく。
+ */
+export function LandingFlowArt({
+  scene,
+  locale = "ja",
+}: {
+  scene: number;
+  locale?: AppLocale;
+}) {
+  const copy = getLandingContent(locale).landingCopy;
+  const art = copy.flowStory.art;
+  const demo = copy.features.demo;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="landing-flow-art"
+      className={styles.flowArt}
+      style={landingPaperStyle}
+    >
+      <div className={styles.flowArtInner}>
+        {scene === 0 ? (
+          <>
+            <span className={styles.flowChip}>
+              <LockKeyhole />
+              {demo.private}
+            </span>
+            <span className={`${styles.flowChip} ${styles.flowTimerChip}`}>
+              <i className={styles.flowTimer} />
+              {demo.timer}
+            </span>
+            {art.issues.map((issue, index) => (
+              <p
+                key={issue.join("")}
+                className={`${styles.flowNote} ${styles[`flowIssue${index}`]}`}
+                style={{ background: `var(--lp-note-${noteColors[index]})` }}
+              >
+                <Phrases phrases={issue} locale={locale} />
+              </p>
+            ))}
+          </>
+        ) : scene === 1 ? (
+          <>
+            <p
+              className={`${styles.flowNote} ${styles.flowFrom}`}
+              style={{ background: "var(--lp-note-pink)" }}
+            >
+              <Phrases phrases={art.issues[2]} locale={locale} />
+            </p>
+            <span className={styles.flowArrow}>→</span>
+            <p className={`${styles.flowQuestion} ${styles.flowQuestionLarge}`}>
+              <Phrases phrases={copy.flow.question} locale={locale} />
+            </p>
+            <ul className={styles.flowViewpoints}>
+              {copy.flow.prompts.map((prompt) => (
+                <li key={prompt.viewpoint}>{prompt.viewpoint}</li>
+              ))}
+            </ul>
+          </>
+        ) : scene === 2 || scene === 3 ? (
+          <>
+            <p className={styles.flowQuestion}>
+              <Phrases phrases={copy.flow.question} locale={locale} />
+            </p>
+            <div className={styles.flowIdeas}>
+              {art.ideas.map((idea, index) => (
+                <p
+                  key={idea.join("")}
+                  className={styles.flowNote}
+                  style={{
+                    background: `var(--lp-note-${noteColors[index % 3]})`,
+                  }}
+                >
+                  <Phrases phrases={idea} locale={locale} />
+                  {scene === 3 && (index === 2 || index === 4) ? (
+                    <span className={styles.flowSeal}>
+                      <Star />
+                    </span>
+                  ) : null}
+                </p>
+              ))}
+            </div>
+            {scene === 2 ? (
+              <span className={styles.flowHint}>{demo.hint}</span>
+            ) : (
+              <span className={styles.flowStatus}>{demo.voting}</span>
+            )}
+          </>
+        ) : (
+          <>
+            <LandingDecidedNote
+              className={`${styles.flowNote} ${styles.flowChosen}`}
+              locale={locale}
+            />
+            <div className={styles.flowActions}>
+              <span className={styles.flowAction}>
+                <Copy />
+                {art.copy}
+              </span>
+              <span className={styles.flowAction}>
+                <Download />
+                {demo.save}
+              </span>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

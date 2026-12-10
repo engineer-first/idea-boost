@@ -15,15 +15,14 @@ import {
 import styles from "./landing.module.css";
 import { LandingBackgroundSection } from "./landing-background-section";
 import { LandingFaqSection } from "./landing-faq-section";
-import { LandingFeaturesSection } from "./landing-features-section";
-import { LandingFlowSection } from "./landing-flow-section";
+import { LandingDecidedNote } from "./landing-flow-art";
+import { LandingFlowDetails } from "./landing-flow-details";
+import { LandingFlowStory } from "./landing-flow-story";
 import { LandingHeaderCodeEntry } from "./landing-header-code-entry";
 import { LandingHeroSection } from "./landing-hero-section";
 import { LandingOutcomesSection } from "./landing-outcomes-section";
 import { LandingPopularGuides } from "./landing-popular-guides";
-import { LandingScenesSection } from "./landing-scenes-section";
 import { LandingSiteNav } from "./landing-site-nav";
-import { LandingStartSection } from "./landing-start-section";
 import { StructuredDataScript } from "./structured-data-script";
 
 export type LandingViewProps = {
@@ -127,22 +126,12 @@ export function LandingView({
         </div>
       </header>
       <LandingHeroSection locale={locale} entry={entry} />
-      <div className={styles.sloganBand}>
-        <p>
-          {copy.moodSlogan.map((phrase, index) => (
-            <Fragment key={phrase}>
-              {locale === "en" && index > 0 ? " " : null}
-              <span className={styles.marker}>{phrase}</span>
-            </Fragment>
-          ))}
-        </p>
-      </div>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <LandingFlowStory
+          locale={locale}
+          after={<LandingFlowDetails locale={locale} entry={entry} />}
+        />
         <LandingOutcomesSection locale={locale} />
-        <LandingScenesSection locale={locale} />
-        <LandingFeaturesSection locale={locale} />
-        <LandingFlowSection locale={locale} />
-        <LandingStartSection locale={locale} entry={entry} />
         <LandingBackgroundSection locale={locale} />
         <LandingFaqSection locale={locale} />
       </div>
@@ -158,13 +147,22 @@ export function LandingView({
                   </Fragment>
                 ))}
               </h2>
-              <Link
-                href={entry.href}
-                className={landingCtaClass}
-                data-analytics-cta="closing"
-              >
-                {entry.label}
-              </Link>
+              <div className={styles.closingAction}>
+                <Link
+                  href={entry.href}
+                  className={landingCtaClass}
+                  data-analytics-cta="closing"
+                >
+                  {entry.label}
+                </Link>
+                {/* B の終わりで決まった 1 枚を、もう一度ここで見せて締める（飾りなので読み上げない） */}
+                <span aria-hidden="true" className={styles.closingDecided}>
+                  <LandingDecidedNote
+                    className={styles.closingNote}
+                    locale={locale}
+                  />
+                </span>
+              </div>
             </div>
             <Image
               className={styles.celebration}
