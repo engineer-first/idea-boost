@@ -97,11 +97,15 @@ export async function prepareVerificationRuntime(
         migrations_dir: join(projectDir, "workers/migrations"),
       },
     ],
+    // 自分の AI をつなぐ MCP（OAuth）も、検証環境で手元の AI からつないで試せるようにする。
+    kv_namespaces: [
+      { binding: "OAUTH_KV", id: "00000000000000000000000000000001" },
+    ],
   };
   await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600 });
   await writeFile(
     join(directory, ".dev.vars"),
-    `SESSION_SECRET=${secret}\nVERIFICATION_CONTROL_TOKEN=${token}\nIDEA_BOOST_VERIFY=true\n`,
+    `SESSION_SECRET=${secret}\nVERIFICATION_CONTROL_TOKEN=${token}\nIDEA_BOOST_VERIFY=true\nMCP_RESOURCE=http://localhost:${apiPort}/api/mcp\n`,
     { mode: 0o600 },
   );
   const env: NodeJS.ProcessEnv = {

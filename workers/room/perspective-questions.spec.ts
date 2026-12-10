@@ -1,4 +1,4 @@
-// 別の立場からの問い（ADR 0056）。1 人のルームの個人で書くステップで、人が 3 枚書いたら 1 回だけ作る。
+// 別の立場からの問い（ADR 0057）。1 人のルームの個人で書くステップで、人が 3 枚書いたら 1 回だけ作る。
 import { describe, expect, it, vi } from "vitest";
 import {
   PERSPECTIVE_QUESTIONS_ROOM_LIMIT,

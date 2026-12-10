@@ -1,4 +1,5 @@
 import type { AiRoomView, AiSeatResult } from "../../contracts/ai-participant";
+import type { AiRequest } from "../../contracts/ai-requests";
 import type { AppLocale } from "../../contracts/app-locale";
 import { CONTINUATION_NAME_SUFFIX } from "../../contracts/canvas-continuation";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
@@ -38,6 +39,11 @@ import {
 } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import { namedDurableObject } from "../lib/durable-object-location";
+import {
+  AiRequestService,
+  aiRequestHandlers,
+  type TakenAiRequest,
+} from "./ai-requests";
 import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
@@ -325,6 +331,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
   ...prdCardHandlers,
+  ...aiRequestHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -405,6 +412,7 @@ export class RoomDO extends DurableObject {
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
   private readonly perspectiveQuestions: PerspectiveQuestionsService;
+  private readonly aiRequests: AiRequestService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
   private readonly prdDoc: OutcomePrdDoc;
@@ -503,6 +511,10 @@ export class RoomDO extends DurableObject {
         ? (request) => generatePerspectiveQuestions(env.AI, request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
+    });
+    this.aiRequests = new AiRequestService({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
     });
     // スキーマは room-do-migrations/ の版管理で管理する。
     // マイグレーション完了までイベント配信を止め、移行中のストレージに
@@ -1839,6 +1851,47 @@ export class RoomDO extends DurableObject {
     );
   }
 
+  /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0057 の待ち受けの道具から）。閲覧者でなければ null。 */
+  async getContinuationRoomForViewer(userId: string): Promise<string | null> {
+    if (!this.completed.viewer(userId)) return null;
+    return continuationRoomOf(this.sql);
+  }
+
+  /** 続きのルームの側。本人の AI の待ち受け。この成果の続きで、本人が中の人のときだけ依頼を渡す。 */
+  async waitForAiRequest(
+    userId: string,
+    originRoomId: string,
+    waitMs: number,
+  ): Promise<TakenAiRequest | null | "forbidden"> {
+    return this.aiRequests.waitFor(userId, originRoomId, waitMs);
+  }
+
+  /** 受け取った依頼を、答えを届けられなかったときに待ちへ戻す。 */
+  async releaseAiRequest(
+    userId: string,
+    originRoomId: string,
+    requestId: string,
+  ): Promise<void> {
+    this.aiRequests.release(userId, originRoomId, requestId);
+  }
+
+  async getWorkingAiRequest(
+    userId: string,
+    originRoomId: string,
+    requestId: string,
+  ): Promise<AiRequest | "missing" | "already"> {
+    return this.aiRequests.working(userId, originRoomId, requestId);
+  }
+
+  async finishAiRequest(
+    userId: string,
+    originRoomId: string,
+    requestId: string,
+    answer: { reply: string; draft?: string },
+  ): Promise<AiRequest | "missing" | "already"> {
+    return this.aiRequests.finish(userId, originRoomId, requestId, answer);
+  }
+
   /** 続きのルームの側。頼んだ成果の続きで、閉じていないときだけ材料を返す。 */
   async getPrdBoardMaterials(
     originRoomId: string,
@@ -2752,7 +2805,7 @@ export class RoomDO extends DurableObject {
       sharedDragEnded = true;
     };
     await handler(ctx, message);
-    // 1 人のルームで書いた枚数がそろったら、別の立場からの問いを 1 回作る（ADR 0056）。
+    // 1 人のルームで書いた枚数がそろったら、別の立場からの問いを 1 回作る（ADR 0057）。
     if (
       !rejected &&
       (message.type === "note:create" || message.type === "note:update-content")
@@ -2852,6 +2905,7 @@ export class RoomDO extends DurableObject {
       autoGrouping: this.autoGrouping,
       recipeConsult: this.recipeConsult,
       stitchPrompt: this.stitchPrompt,
+      aiRequests: this.aiRequests,
       authorizeMutation: () =>
         this.broadcaster.isAuthorized(ws) && isMember(this.sql, userId),
       refreshSnapshots: () => this.refreshSnapshots(),
@@ -2915,6 +2969,8 @@ export class RoomDO extends DurableObject {
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
       // 個人の付箋から作った問いなので、本人の分だけ入れる。
       perspectiveQuestions: this.perspectiveQuestions.list(userId),
+      aiRequests:
+        phase.kind === "free" ? this.aiRequests.state(userId) : undefined,
       freePresentation:
         phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。

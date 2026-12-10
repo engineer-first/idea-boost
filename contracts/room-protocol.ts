@@ -13,6 +13,11 @@
 
 import { z } from "zod";
 import {
+  AiRequestCreateSchema,
+  AiRequestIdSchema,
+  AiRequestsStateSchema,
+} from "./ai-requests";
+import {
   AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
   AutoGroupingRejectReasonSchema,
   AutoGroupingStatusSchema,
@@ -638,6 +643,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
   }),
+  // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0057）。
+  z.strictObject({
+    type: z.literal("ai-request:create"),
+    request: AiRequestCreateSchema,
+  }),
+  z.strictObject({
+    type: z.literal("ai-request:cancel"),
+    id: AiRequestIdSchema,
+  }),
   // 続きのキャンバスの依頼文の雛形。自分だけの下書きを残す（空なら消して雛形に戻す）。
   z.strictObject({
     type: z.literal("stitch-prompt:draft"),
@@ -1219,7 +1233,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
-  // 別の立場からの問いが出た（ADR 0056）。付箋を書いた本人だけへ。問いだけを運ぶ。
+  // 別の立場からの問いが出た（ADR 0057）。付箋を書いた本人だけへ。問いだけを運ぶ。
   z.strictObject({
     type: z.literal("perspective-questions:ready"),
     questions: PerspectiveQuestionsSchema,
@@ -1245,6 +1259,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
+  }),
+  // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0057）。本人にだけ送る。
+  z.strictObject({
+    type: z.literal("ai-requests:updated"),
+    state: AiRequestsStateSchema,
   }),
   // 全部締め切った後の案ごとの合計。次の発表を始めると null。
   z.strictObject({
@@ -1287,13 +1306,15 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
-    // 本人に出た別の立場からの問い（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
+    // 本人に出た別の立場からの問い（ADR 0057）。欠落は旧サーバーか、まだ出ていない。
     perspectiveQuestions: z
       .array(PerspectiveQuestionsSchema)
       .max(PERSPECTIVE_QUESTIONS_ROOM_LIMIT)
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
+    /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
+    aiRequests: AiRequestsStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),
     freeInvestment: FreeInvestmentSnapshotSchema.optional(),

@@ -65,7 +65,9 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
           !(await isAllowedAccount(handlerEnv, props.data.userId))
         )
           return new Response(null, { status: 401 });
-        return handlePrdMcp(request, handlerEnv, props.data.userId);
+        return handlePrdMcp(request, handlerEnv, props.data.userId, (promise) =>
+          ctx.waitUntil(promise),
+        );
       },
     },
     defaultHandler: {
