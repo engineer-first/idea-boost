@@ -1231,6 +1231,10 @@
         "label": "Solution",
         "hint": "How the chosen idea solves the problem."
       },
+      "screens": {
+        "label": "Screens and flow",
+        "hint": "The screens people move through, in order. You can use the screens and investment totals from the canvas."
+      },
       "features": {
         "label": "Features",
         "hint": "What to build first. Fewer means you can test sooner."

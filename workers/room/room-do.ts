@@ -22,6 +22,7 @@ import type {
   ReflectionRequest,
   ReflectionResponse,
 } from "../../contracts/outcome-reflection";
+import type { PrdBoardMaterials } from "../../contracts/prd-board-materials";
 import {
   type CreationIdentity,
   type CreationInspection,
@@ -54,6 +55,7 @@ import {
   generateReflection,
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
+import { readPrdBoardMaterials } from "./prd-board-materials";
 import {
   markDeletionRequested,
   sharedOutcomeDisplayId,
@@ -1790,6 +1792,36 @@ export class RoomDO extends DurableObject {
   /** 本人がつないだ AI に渡す、決めた内容（決めていない項目は入れない）。閲覧者でなければ null。 */
   async getOutcomeForAi(userId: string): Promise<AiOutcome | null> {
     return this.completed.aiOutcome(userId);
+  }
+
+  /**
+   * 元の成果の閲覧者が、つないだ AI に渡す続きのキャンバスの材料（ADR 0052）。
+   * 閲覧者でない・続きのルームが無いときは null。続きのルームの側でも、この成果の続きかを確かめる。
+   */
+  async getContinuationPrdMaterials(
+    userId: string,
+  ): Promise<PrdBoardMaterials | null> {
+    const viewer = this.completed.viewer(userId);
+    if (!viewer) return null;
+    const roomId = continuationRoomOf(this.sql);
+    if (!roomId) return null;
+    return namedDurableObject(this.env.ROOM_DO, roomId).getPrdBoardMaterials(
+      viewer.roomId,
+    );
+  }
+
+  /** 続きのルームの側。頼んだ成果の続きで、閉じていないときだけ材料を返す。 */
+  async getPrdBoardMaterials(
+    originRoomId: string,
+  ): Promise<PrdBoardMaterials | null> {
+    const continuation = readContinuation(this.sql);
+    if (
+      !continuation ||
+      continuation.originRoomId !== originRoomId ||
+      isRoomClosed(this.sql)
+    )
+      return null;
+    return readPrdBoardMaterials(this.sql);
   }
 
   async listWaitingGraphCards(userId: string): Promise<GraphCard[] | null> {

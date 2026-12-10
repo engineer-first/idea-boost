@@ -31,6 +31,8 @@ const SECTION_GUIDE: Record<(typeof PRD_SECTION_KEYS)[number], string> = {
   problem: "課題：誰の、どんな困りごとを解くか",
   users: "使う人：最初に使ってもらう人と、その人の今のやり方",
   solution: "解決策：決めたアイデアで、困りごとをどう解くか",
+  screens:
+    "画面と流れ：使う人が進む画面の順番。board があれば、盤面に貼った画面（番号・コードの要約）と投資の合計を材料にする。投資の合計は決め手ではなく材料の 1 つとして書き、画面は番号で書く",
   features: "機能：最初に作る機能（少ないほど早く試せる）",
   metrics: "成功の指標：うまくいったと分かる数字や行動",
   outOfScope: "やらないこと：今回は作らないもの",
@@ -75,7 +77,7 @@ const TOOLS = [
     name: "get_prd_context",
     title: "成果と PRD の下書きを読む",
     description:
-      "完了ルームで決めた内容（outcome）と、PRD の下書きの各節（本文・revision・書き手）を返します。outcome は決めた項目だけを持ち（課題 issue・問い question は決めた部屋だけ。アイデア idea は必ずある）、フリーボードから決めた部屋は、決めたときの板の付箋 boardNotes を添えます。",
+      "完了ルームで決めた内容（outcome）と、PRD の下書きの各節（本文・revision・書き手）を返します。outcome は決めた項目だけを持ち（課題 issue・問い question は決めた部屋だけ。アイデア idea は必ずある）、フリーボードから決めた部屋は、決めたときの板の付箋 boardNotes を添えます。成果から続きのキャンバスを開いていれば、盤面に貼った画面（番号 number・コードの要約 summary）と締め切った投資の合計（発表の順番 order・その画面の番号 screens・額 amount）を board に添えます。名前は入りません。",
     schema: GetPrdContextInputSchema,
     annotations: { readOnlyHint: true },
   },
@@ -142,10 +144,12 @@ async function runTool(
       const stub = await readableStub(env, parsed.data.roomId);
       const prd = stub ? await stub.getOutcomePrd(userId) : null;
       const outcome = stub ? await stub.getOutcomeForAi(userId) : null;
-      if (!prd || !outcome) return fail(NOT_FOUND);
+      if (!stub || !prd || !outcome) return fail(NOT_FOUND);
+      const board = await stub.getContinuationPrdMaterials(userId);
       return ok({
         roomId: parsed.data.roomId,
         outcome,
+        ...(board ? { board } : {}),
         expiresAt: prd.expiresAt,
         sections: prd.sections.map(({ key, body, revision, author }) => ({
           key,
