@@ -437,8 +437,17 @@ test.each(widths(1280, 900, 640, 390))(
         `${origin}/iframe.html?id=room-roomboardview--floating-timer-sharing-complete&viewMode=story`,
       );
       const controls = page.getByTestId("board-control-hud");
-      // 戻る操作は下部中央の進行バー、次へは上部の操作欄に置く（#1679）。
-      const progress = page.getByTestId("phase-loop-hud");
+      // 戻る操作は上部に置く。広い画面はステップバーの「個人」、ステップバーを出さない
+      // 狭い画面は左上の現在地の左端の「個人」（#2036）。下部には出さない。
+      const progress = page.getByTestId(
+        width >= 900 ? "board-step-bar" : "board-location-card",
+      );
+      expect(
+        await page
+          .getByTestId("phase-loop-hud")
+          .getByRole("button", { name: "個人に戻って書き足す" })
+          .count(),
+      ).toBe(0);
       await controls.waitFor();
       expect(await page.getByTestId("timer-floating").count()).toBe(0);
       // 次へは、広い画面では中央のステップの部品の矢印に置く（#1680）。
@@ -461,7 +470,10 @@ test.each(widths(1280, 900, 640, 390))(
       ]) {
         expect(await b.isVisible()).toBe(true);
         const r = await b.boundingBox();
-        expect(r?.height).toBeGreaterThanOrEqual(40);
+        // ステップバーの「個人」は、ほかのステップと同じ高さ（30px）のまま押せるようにする。
+        expect(r?.height).toBeGreaterThanOrEqual(
+          width >= 900 && b !== next ? 30 : 40,
+        );
         expect(r?.x).toBeGreaterThanOrEqual(0);
         expect(r ? r.x + r.width : Infinity).toBeLessThanOrEqual(width);
         expect(
@@ -527,7 +539,7 @@ test("最後の発表者が「次の人へ」を押した後に上部から次�
     await page.getByRole("button", { name: "次の人へ", exact: true }).click();
     const controls = page.getByTestId("board-control-hud");
     await page
-      .getByTestId("phase-loop-hud")
+      .getByTestId("board-step-bar")
       .getByRole("button", { name: "個人に戻って書き足す" })
       .waitFor();
     expect(

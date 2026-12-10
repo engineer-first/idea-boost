@@ -84,7 +84,6 @@ import {
   advanceNoticeStopOf,
   isBoardAdvanceBlocked,
 } from "../logic/advance-notice";
-import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
 import {
   canRewriteBoardNote,
@@ -148,7 +147,6 @@ import { NoteEditCard } from "../molecules/note-edit-card";
 import { PerspectiveQuestionCards } from "../molecules/perspective-question-cards";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
-import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -1600,17 +1598,6 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
-  const restartWritingControl =
-    phase.kind === "step" && canRestartWriting(phase, sharing) ? (
-      <RestartWritingConfirmDialog
-        key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
-        phaseNumber={phase.phase}
-        disabled={isDisconnected || isRemovingMember || isLeaving}
-        pending={isNextPhasePending}
-        onConfirm={onRestartWriting}
-      />
-    ) : null;
   const autoGroupControl =
     autoGrouping &&
     !isIdeaMapWorkspaceStep &&
@@ -1675,19 +1662,15 @@ export function RoomBoardView({
           interactions.onNotePlaceOnMap?.(noteId, clientX, clientY) ?? false
         }
         disabled={isDisconnected || boardInteractionBlocked}
-        footer={restartWritingControl}
         settings={ideaMapSettings}
       />
     ) : null;
   const progressBarControls =
     mapCardDeck ??
-    (restartWritingControl !== null ||
-    autoGroupControl !== null ||
-    demoNotesControl !== null ? (
+    (autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
-        {restartWritingControl}
         {demoNotesControl}
         {autoGroupControl}
       </div>
@@ -3314,6 +3297,7 @@ export function RoomBoardView({
                 phaseRevision={phaseRevision}
                 rollbackTarget={rollbackTarget}
                 onRollbackPhase={onRollbackPhase}
+                onRestartWriting={onRestartWriting}
                 sharing={sharing}
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}

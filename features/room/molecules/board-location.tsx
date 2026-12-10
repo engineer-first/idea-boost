@@ -1,5 +1,6 @@
 "use client";
 
+import { CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { RoomPhase } from "@/contracts/phase";
@@ -9,6 +10,8 @@ import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
+import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
+import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
 import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
@@ -23,6 +26,9 @@ export type BoardLocationProps = {
   // 中央のステップバーが出る広い画面（900px 以上）では、現在のステップ・全体の流れ・進め方を
   // ステップバーから開けるので、重ねて示さないよう現在地カードごと出さない。
   narrowOnly?: boolean;
+  // 渡したときは、現在地ボタンの左に「↶ 個人」を並べ、押して個人に戻って書き足せる（確認つき）。
+  // 広い画面のステップバーの「↶ 個人」と同じ操作を、ステップバーを出さない画面で上部に置く（#2036）。
+  restartWriting?: PhaseStepTrailRestartWriting;
 };
 
 export function BoardLocation({
@@ -30,6 +36,7 @@ export function BoardLocation({
   outcomePublished = false,
   action,
   narrowOnly = false,
+  restartWriting,
 }: BoardLocationProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
@@ -177,6 +184,33 @@ export function BoardLocation({
         }}
       >
         <div className={styles.row}>
+          {phase.kind === "step" && restartWriting ? (
+            <RestartWritingConfirmDialog
+              key={restartWriting.resetKey}
+              phaseNumber={phase.phase}
+              disabled={restartWriting.disabled}
+              pending={restartWriting.pending}
+              onConfirm={restartWriting.onConfirm}
+              renderTrigger={({ label, disabled, busy }) => (
+                <button
+                  type="button"
+                  aria-label={label}
+                  title={label}
+                  disabled={disabled}
+                  aria-busy={busy || undefined}
+                  // 全体の流れを開いている間は、現在地の操作に集中できるよう隠す（「進め方」と同じ）。
+                  aria-hidden={state !== "compact" || undefined}
+                  inert={state !== "compact"}
+                  data-hidden={state !== "compact"}
+                  className={styles.restart}
+                  data-testid="board-location-restart"
+                >
+                  <CornerUpLeft aria-hidden="true" strokeWidth={2.5} />
+                  {translate(`stepNames.${phase.phase}-1`)}
+                </button>
+              )}
+            />
+          ) : null}
           <button
             ref={trigger}
             type="button"

@@ -355,9 +355,10 @@ test("共有から縮小で戻り、右端のボタンで開閉しても入力�
     name: "個人に戻って書き足す",
   });
   await nextStep.waitFor({ state: "visible" });
+  // 広い画面の書き足しは、上部のステップバーの終えた「個人」から戻る（#2036）。
   expect(
     await page
-      .getByTestId("phase-loop-hud")
+      .getByTestId("board-step-bar")
       .getByRole("button", {
         name: "個人に戻って書き足す",
       })

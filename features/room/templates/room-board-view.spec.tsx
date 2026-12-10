@@ -9,7 +9,15 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
@@ -4625,7 +4633,11 @@ describe("反復ワークフロー", () => {
         onSharingStart: vi.fn(),
       });
       const controls = within(screen.getByTestId("board-control-hud"));
-      const addMore = within(screen.getByTestId("phase-loop-hud")).getByRole(
+      // 広い画面では、上部のステップバーの終えた「個人」から戻る。下部には出さない。
+      expect(
+        screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
+      ).toHaveLength(1);
+      const addMore = within(screen.getByTestId("board-step-bar")).getByRole(
         "button",
         { name: "個人に戻って書き足す" },
       );
@@ -4681,7 +4693,7 @@ describe("反復ワークフロー", () => {
       />,
     );
     expect(
-      within(screen.getByTestId("phase-loop-hud")).getByRole("button", {
+      within(screen.getByTestId("board-step-bar")).getByRole("button", {
         name: "個人に戻って書き足す",
       }),
     ).toBeEnabled();
@@ -6401,7 +6413,7 @@ it("作者の退出・表示名更新後も共有付箋に作者名のホバー�
 });
 
 it.each([1, 3] as const)(
-  "フェーズ%dの整理・評価では、下部中央の進行バーから追加執筆へ戻る",
+  "フェーズ%dの整理・評価では、上部のステップバーの「個人」から追加執筆へ戻る",
   (phaseNumber) => {
     const { props } = setup({
       phase: buildPhaseStep(3, phaseNumber),
@@ -6415,7 +6427,7 @@ it.each([1, 3] as const)(
         name: "個人に戻って書き足す",
       }),
     ).toBeNull();
-    const controls = within(screen.getByTestId("phase-loop-hud"));
+    const controls = within(screen.getByTestId("board-step-bar"));
     fireEvent.click(
       controls.getByRole("button", { name: "個人に戻って書き足す" }),
     );
@@ -6433,6 +6445,82 @@ it.each([1, 3] as const)(
     expect(props.onRestartWriting).toHaveBeenCalledOnce();
   },
 );
+
+describe("ステップバーを出さない狭い画面の追加執筆", () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("共有中は戻る操作を出さず、現在地はふだんの表示のまま", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active" }),
+      onRestartWriting: vi.fn(),
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "個人に戻って書き足す" }),
+    ).toBeNull();
+    expect(screen.queryByTestId("board-location-restart")).toBeNull();
+  });
+
+  it.each([1, 3] as const)(
+    "フェーズ%dの整理・評価でも、上部の現在地の「個人」から追加執筆へ戻る",
+    (phaseNumber) => {
+      setup({
+        phase: buildPhaseStep(3, phaseNumber),
+        onRestartWriting: vi.fn(),
+      });
+
+      expect(
+        screen.queryByTestId("phase-loop-hud")?.textContent ?? "",
+      ).not.toContain("個人に戻って書き足す");
+      expect(
+        within(screen.getByTestId("board-location-card")).getByRole("button", {
+          name: "個人に戻って書き足す",
+        }),
+      ).toBeEnabled();
+    },
+  );
+
+  it("共有の一巡後は、上部の現在地の「個人」から追加執筆へ戻り、下部には出さない", () => {
+    const { props } = setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "complete" }),
+      onRestartWriting: vi.fn(),
+    });
+
+    expect(screen.queryByTestId("board-step-bar")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
+    ).toHaveLength(1);
+    const back = within(screen.getByTestId("board-location-card")).getByRole(
+      "button",
+      { name: "個人に戻って書き足す" },
+    );
+    expect(back).toHaveTextContent(/^個人$/);
+    fireEvent.click(back);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "個人に戻って書き足す",
+      }),
+    );
+    expect(props.onRestartWriting).toHaveBeenCalledOnce();
+  });
+});
 
 it("手のひらを選んでから追加執筆へ戻っても、入力欄から追加できる", () => {
   const notes = buildNotes(2);

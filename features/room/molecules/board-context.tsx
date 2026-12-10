@@ -19,6 +19,7 @@ import { usePhoneBoard } from "../logic/use-wide-board";
 import styles from "./board-context.module.css";
 import { BoardLocation } from "./board-location";
 import { BoardSheet } from "./board-sheet";
+import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
 
 export type BoardContextProps = {
   initialDisclosureId?: "hmw" | "issue" | null;
@@ -32,6 +33,8 @@ export type BoardContextProps = {
   guideControl?: ReactNode;
   // 広い画面では現在のステップと「進め方」を中央のステップバーで示すため、現在地カードごと出さない。
   locationOnNarrowOnly?: boolean;
+  // 渡したときは、現在地カードの左端に「↶ 個人」を出して個人に戻って書き足せる。
+  restartWriting?: PhaseStepTrailRestartWriting;
   // 作業中に「テーマ何だっけ」とメニューを開かずに済むよう常に見せる。渡さない画面では出さない。
   roomName?: string | null;
   // ルームの状態が届く前は高さだけ保つ。テーマが無いと分かったら出さない。
@@ -48,6 +51,7 @@ export function BoardContext({
   hmwReference,
   guideControl,
   locationOnNarrowOnly,
+  restartWriting,
   roomName,
   roomNameLoading = false,
 }: BoardContextProps) {
@@ -125,6 +129,7 @@ export function BoardContext({
         outcomePublished={outcomePublished}
         action={guideControl}
         narrowOnly={locationOnNarrowOnly}
+        restartWriting={restartWriting}
       />
       {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。 */}
       {roomName !== undefined && (roomName !== null || roomNameLoading) ? (
