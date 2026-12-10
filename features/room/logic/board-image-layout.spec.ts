@@ -76,4 +76,37 @@ describe("arrangeBoardImagesInRow", () => {
       { imageId: right.id, x: 314, y: 50, width: 100, height: 100 },
     ]);
   });
+
+  it("並べた列が決めた札・付箋・ほかの画面に重なるなら、重ならない所まで下へずらす", () => {
+    const left = buildBoardImage({ x: 0, y: 0, width: 200, height: 100 });
+    const right = buildBoardImage({
+      id: "72222222-2222-4222-8222-222222222222",
+      x: 600,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    // 並べた列の 2 枚目が入る所に、決めた札がある。
+    const card = { x: 220, y: -40, width: 160, height: 200 };
+    const row = arrangeBoardImagesInRow([left, right], [card]);
+    const rowBottom = Math.max(...row.map((p) => p.y + p.height));
+    const rowTop = Math.min(...row.map((p) => p.y));
+    expect(rowTop).toBeGreaterThanOrEqual(card.y + card.height);
+    expect(rowBottom).toBeGreaterThan(rowTop);
+    expect(row.map((p) => p.x)).toEqual([0, 232]);
+  });
+
+  it("並べる画面そのものは、避ける物に数えない", () => {
+    const left = buildBoardImage({ x: 0, y: 50, width: 200, height: 100 });
+    const right = buildBoardImage({
+      id: "72222222-2222-4222-8222-222222222222",
+      x: 300,
+      y: 50,
+      width: 200,
+      height: 100,
+    });
+    expect(
+      arrangeBoardImagesInRow([left, right], [left, right]).map((p) => p.y),
+    ).toEqual([50, 50]);
+  });
 });
