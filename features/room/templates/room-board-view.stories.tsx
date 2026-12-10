@@ -5,6 +5,7 @@ import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { BOARD_BRANCH_GAP_X } from "@/contracts/board-branch";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
+import type { FreePresentationState } from "@/contracts/free-presentation";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { Decision, TimerState } from "@/contracts/room-protocol";
 import {
@@ -26,6 +27,7 @@ import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
 import {
   getBoardFitInsets,
@@ -2355,6 +2357,77 @@ export const FreeBoard: Story = {
     notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
     timer: { status: "idle" },
   },
+};
+
+// フリーボードの発表（ADR 0048）。右上に今の人と何人目か、下の帯は書く欄の上に積む。
+function freePresentationStory(currentIndex: number): FreePresentationState {
+  return {
+    id: "55555555-5555-4555-8555-555555555555",
+    revision: "66666666-6666-4666-8666-666666666666",
+    status: "active",
+    order: STORY_MEMBERS.map(({ userId, name }) => ({ userId, name })),
+    currentIndex,
+    results: Array.from({ length: currentIndex }, () => "done" as const),
+  };
+}
+function freePresentationStatusFor(currentIndex: number) {
+  return (
+    <FreePresentationStatus
+      presentation={freePresentationStory(currentIndex)}
+      currentUserId={ME}
+      members={STORY_MEMBERS}
+      connectedUserIds={STORY_MEMBERS.map(({ userId }) => userId)}
+      onAdvance={fn()}
+      onMove={fn()}
+      onStop={fn()}
+    />
+  );
+}
+
+// 自分が発表している。右上に「次の人へ」、下の帯で見られていると分かる。
+export const FreeBoardPresenting: Story = {
+  name: "フリーボード：発表している",
+  args: {
+    ...FreeBoard.args,
+    freePresentation: { presenting: true, onStart: fn(), onStop: fn() },
+    freePresentationStatus: freePresentationStatusFor(0),
+    isPresenterViewOwner: true,
+    isPresenterViewFollowedByOthers: true,
+    presenterViewName: STORY_MEMBERS[0].name,
+    presenterViewColor: "blue",
+  },
+};
+
+// 聞いている人。最初から発表者の画面に合わせ、下の帯で外せる。
+export const FreeBoardFollowingPresenter: Story = {
+  name: "フリーボード：発表をフォロー中",
+  args: {
+    ...FreeBoard.args,
+    freePresentation: { presenting: true, onStart: fn(), onStop: fn() },
+    freePresentationStatus: freePresentationStatusFor(1),
+    isFollowingPresenterView: true,
+    isPresenterViewOwner: false,
+    presenterViewName: STORY_MEMBERS[1].name,
+    presenterViewColor: "yellow",
+    onUnfollowPresenterView: fn(),
+  },
+};
+
+// 聞いている人が自分で動かしてフォローを外した。帯から戻れる。
+export const FreeBoardListeningPresentation: Story = {
+  name: "フリーボード：発表を聞いている（フォローを外した）",
+  args: {
+    ...FreeBoardFollowingPresenter.args,
+    isFollowingPresenterView: false,
+    onFollowPresenterView: fn(),
+  },
+};
+
+// スマホ縦。ヘッダーは 1 行に収め、帯は書く欄の上に出す。
+export const PhoneFreeBoardPresenting: Story = {
+  name: "フリーボード：発表している（スマホ縦）",
+  args: FreeBoardPresenting.args,
+  parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 
 // フリーボードで、送れなかった文章の案内（未反映の文章）が出ているところ。左の道具の列に重ねない。

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isPresenterViewFollowStep, type RoomPhase } from "@/contracts/phase";
 import type {
   ClientMessage,
   PresenterView,
@@ -26,12 +25,13 @@ const VIEW_SEND_INTERVAL_MS = 80;
 
 export function usePresenterView({
   currentUserId,
-  phase,
+  enabled,
   connectionStatus,
   send,
 }: {
   currentUserId: string;
-  phase: RoomPhase;
+  /** 発表者の視点を送り合う場面か（本流の課題・問いの共有、フリーボードの発表中）。 */
+  enabled: boolean;
   connectionStatus: RoomScreenConnectionStatus;
   send: (message: ClientMessage) => void;
 }): UsePresenterViewResult {
@@ -41,12 +41,12 @@ export function usePresenterView({
   const [isFollowedByOthers, setIsFollowedByOthers] = useState(false);
 
   const sendRef = useRef(send);
-  const phaseRef = useRef(phase);
+  const enabledRef = useRef(enabled);
   const connectionStatusRef = useRef(connectionStatus);
   const throttledRef = useRef<Throttled<[ClientMessage]> | null>(null);
 
   sendRef.current = send;
-  phaseRef.current = phase;
+  enabledRef.current = enabled;
   connectionStatusRef.current = connectionStatus;
 
   if (throttledRef.current === null) {
@@ -57,10 +57,7 @@ export function usePresenterView({
   }
 
   const updateView = useCallback((view: PresenterView) => {
-    if (
-      connectionStatusRef.current !== "open" ||
-      !isPresenterViewFollowStep(phaseRef.current)
-    ) {
+    if (connectionStatusRef.current !== "open" || !enabledRef.current) {
       return;
     }
 
@@ -110,11 +107,11 @@ export function usePresenterView({
   );
 
   useEffect(() => {
-    if (connectionStatus !== "open" || !isPresenterViewFollowStep(phase)) {
+    if (connectionStatus !== "open" || !enabled) {
       throttledRef.current?.cancel();
       setRemoteView(null);
     }
-  }, [connectionStatus, phase]);
+  }, [connectionStatus, enabled]);
 
   useEffect(
     () => () => {

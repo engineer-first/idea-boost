@@ -79,3 +79,46 @@ test.each(sizes([1180, 820], [1024, 768], [768, 1024], [1280, 800]))(
     }
   },
 );
+
+// フリーボードの発表（ADR 0048）。帯は付箋を書く欄の上に積み、欄・道具の列・ズームの列に重ねない。
+test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
+  "%i × %i : フリーボードの発表をフォロー中でも、帯が書く欄・道具に重ならず、フォローを外すを押せる",
+  async (width, height) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--free-board-following-presenter&viewMode=story`,
+      );
+      const unfollow = page.getByRole("button", {
+        name: "フォローを外す",
+        exact: true,
+      });
+      await unfollow.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const banner = await unfollow.locator("..").boundingBox();
+      if (!banner) throw new Error("帯が表示されていません");
+      const composer = page.getByRole("textbox", { name: "付箋を書く" });
+      for (const target of [
+        page.getByTestId("canvas-tool-bar"),
+        page.getByTestId("canvas-zoom-bar"),
+        composer,
+      ]) {
+        // スマホ縦では道具の列・ズームの列の形が変わるので、出ている物だけを確かめる。
+        if ((await target.count()) === 0) continue;
+        const box = await target.first().boundingBox();
+        if (!box) continue;
+        const separated =
+          banner.x >= box.x + box.width ||
+          banner.x + banner.width <= box.x ||
+          banner.y >= box.y + box.height ||
+          banner.y + banner.height <= box.y;
+        expect(separated).toBe(true);
+      }
+      expect(banner.x).toBeGreaterThanOrEqual(0);
+      expect(banner.x + banner.width).toBeLessThanOrEqual(width);
+      expect(await isTopmostAtCenter(page, unfollow)).toBe(true);
+    } finally {
+      await page.close();
+    }
+  },
+);

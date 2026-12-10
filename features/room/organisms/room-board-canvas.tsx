@@ -389,6 +389,8 @@ export type RoomBoardCanvasProps = {
   onFreeVoteToggle?: () => void;
   // フリーボードで決定するモードの間、書く欄の代わりに出す案内（押して決める・キャンセル）。
   freeModeControl?: ReactNode;
+  /** フリーボードの発表中の、発表者をフォローする帯（ADR 0048）。下の書く欄に重ならないよう、その上に積む。 */
+  freeFollowControl?: ReactNode;
   // フリーボードの道具欄に置く「AI でグループ分け」。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
   /** フリーボードの画面のカード（ADR 0046）。板の座標の上の層と、道具の列の「画像」。 */
@@ -534,6 +536,7 @@ export function RoomBoardCanvas({
   boardImages,
   promptTool,
   freeModeControl,
+  freeFollowControl,
   noteStyle = "sticky",
   onDuplicateNotes,
   onPlaceNotes,
@@ -2601,6 +2604,7 @@ export function RoomBoardCanvas({
             data-board-fit-edge="bottom"
             className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
           >
+            {freeFollowControl}
             {penActive ? (
               <PenToolOptions
                 kind={penKind}

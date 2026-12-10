@@ -168,6 +168,14 @@ import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
+import {
+  appendFreePresentationMember,
+  broadcastFreePresentation,
+  forgetFreePresenterName,
+  freePresentationHandlers,
+  getFreePresentation,
+  passDepartedFreePresenter,
+} from "./free-presentation";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -290,6 +298,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
+  ...freePresentationHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
   ...moveHandlers,
@@ -515,6 +524,8 @@ export class RoomDO extends DurableObject {
     const member = result.ok ? findMember(this.sql, userId) : null;
     if (member && appendSharingMember(this.sql, member))
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (member)
+      appendFreePresentationMember(this.sql, this.broadcaster, member);
     return result;
   }
 
@@ -985,6 +996,8 @@ export class RoomDO extends DurableObject {
     const member = result === "ok" ? findMember(this.sql, userId) : null;
     if (member && appendSharingMember(this.sql, member))
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (member)
+      appendFreePresentationMember(this.sql, this.broadcaster, member);
     await this.ctx.storage.sync();
     return result;
   }
@@ -1083,7 +1096,10 @@ export class RoomDO extends DurableObject {
    */
   async forgetAccount(userId: string): Promise<void> {
     this.leaveMember(userId, "discard");
+    let freePresentationForgotten = false;
     this.ctx.storage.transactionSync(() => {
+      // フリーボードの発表の順番に残る名前（ADR 0048）。行と番の結果は残す。
+      freePresentationForgotten = forgetFreePresenterName(this.sql, userId);
       this.completed.revokeViewer(userId);
       this.sql.exec(
         "DELETE FROM retained_outcome_participants WHERE user_id=?",
@@ -1108,6 +1124,8 @@ export class RoomDO extends DurableObject {
         userId,
       );
     });
+    if (freePresentationForgotten)
+      broadcastFreePresentation(this.sql, this.broadcaster);
     await this.flushLeave();
   }
 
@@ -1127,6 +1145,7 @@ export class RoomDO extends DurableObject {
   ): void {
     if (!isMember(this.sql, userId)) return;
     let presenterPassed = false;
+    let freePresenterPassed = false;
     this.ctx.storage.transactionSync(() => {
       const completion = readCompletion(this.sql);
       if (outcomeAccess === "discard") this.completed.revokeViewer(userId);
@@ -1151,6 +1170,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
+      // フリーボードの発表も、発表中の人が抜けたら次へ送る（ADR 0048）。
+      freePresenterPassed = passDepartedFreePresenter(this.sql, userId);
     });
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
@@ -1195,6 +1216,8 @@ export class RoomDO extends DurableObject {
     // 本人の接続を閉じた後に、残った参加者へ交代を知らせる。
     if (presenterPassed)
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    if (freePresenterPassed)
+      broadcastFreePresentation(this.sql, this.broadcaster);
     // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
     for (const presenterUserId of followedPresenterIds) {
       this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);
@@ -1360,6 +1383,7 @@ export class RoomDO extends DurableObject {
         "board_image_counter",
         "stitch_prompt_drafts",
         "stitch_prompt_examples",
+        "free_presentation",
       ]) {
         const exists = this.sql
           .exec(
@@ -2170,6 +2194,7 @@ export class RoomDO extends DurableObject {
         this.sql.exec("DELETE FROM pending_phase_transition");
         this.sql.exec("DELETE FROM advance_notice");
         this.sql.exec("DELETE FROM sharing_state");
+        this.sql.exec("DELETE FROM free_presentation");
         this.sql.exec(
           "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
         );
@@ -2707,6 +2732,8 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
+      freePresentation:
+        phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       moveProtocolVersion: 1,
       shareProtocolVersion: 1,
       noteCreateProtocolVersion: 1,

@@ -449,6 +449,95 @@ const presenterFollowMembers = [
   { userId: OTHER_USER_ID, name: "参加者", color: "blue" as const },
 ];
 
+it("フリーボードの発表は、聞く人が最初からフォローし、外すと番が替わっても外れたまま、始め直すとまたフォローする", () => {
+  const THIRD = "33333333-3333-4333-8333-333333333333";
+  const members = [
+    ...presenterFollowMembers,
+    { userId: THIRD, name: "三人目", color: "blue" as const },
+  ];
+  const { view, socket } = connectWithSnapshot([], {
+    phase: { kind: "free" },
+    boardMode: "free",
+    members,
+  });
+  const order = [
+    { userId: OTHER_USER_ID, name: "参加者" },
+    { userId: THIRD, name: "三人目" },
+    { userId: USER_ID, name: "ホスト" },
+  ];
+  const presentation = {
+    id: "55555555-5555-4555-8555-555555555555",
+    revision: "66666666-6666-4666-8666-666666666666",
+    status: "active" as const,
+    order,
+    currentIndex: 0,
+    results: [] as Array<"done" | "passed">,
+  };
+  const receive = (next: typeof presentation) =>
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: next,
+      }),
+    );
+  try {
+    expect(screen.queryByRole("button", { name: "フォローを外す" })).toBeNull();
+    receive(presentation);
+    // 発表者の視点が届くと、外した後に「発表者をフォロー」で戻れる。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "view:updated",
+        userId: OTHER_USER_ID,
+        view: {
+          coordinateSpace: "canvas",
+          centerX: 400,
+          centerY: 300,
+          zoom: 1,
+        },
+      }),
+    );
+    expect(screen.getByText("参加者さんをフォロー中")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "フォローを外す" }));
+    expect(
+      screen.getByRole("button", { name: "発表者をフォロー" }),
+    ).toBeInTheDocument();
+
+    // 同じ発表で番が替わっても、自分で外したフォローは外れたまま。
+    receive({
+      ...presentation,
+      revision: crypto.randomUUID(),
+      currentIndex: 1,
+      results: ["done"],
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "view:updated",
+        userId: THIRD,
+        view: {
+          coordinateSpace: "canvas",
+          centerX: 200,
+          centerY: 100,
+          zoom: 1,
+        },
+      }),
+    );
+    expect(screen.queryByText("三人目さんをフォロー中")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "発表者をフォロー" }),
+    ).toBeInTheDocument();
+
+    // 始め直した発表では、またはじめからフォローする。
+    receive({
+      ...presentation,
+      id: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    });
+    expect(screen.getByText("参加者さんをフォロー中")).toBeInTheDocument();
+  } finally {
+    view.unmount();
+  }
+});
+
 it("発表者の表示領域サイズが未確定ならResizeObserverで確定後に視点を送信する", async () => {
   const resize = stubResizeObserver();
 

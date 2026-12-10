@@ -36,6 +36,11 @@ import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
 import { RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { FlowStepsSchema } from "./flow-steps";
+import {
+  FreePresentationOrderSchema,
+  FreePresentationResultSchema,
+  FreePresentationStateSchema,
+} from "./free-presentation";
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
@@ -611,6 +616,25 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("stitch-prompt:examples"),
     operationId: z.guid(),
   }),
+  // フリーボードの発表（ADR 0048）。順番はサーバーがくじで決める。
+  z.strictObject({ type: z.literal("free-presentation:start") }),
+  // まだ発表していない人の並びを送る。今の番と終わった番は動かせない。
+  z.strictObject({
+    type: z.literal("free-presentation:reorder"),
+    revision: z.guid(),
+    order: FreePresentationOrderSchema,
+  }),
+  // 発表者本人は「終える」（done）、ほかの人は次へ送る（passed）。
+  z.strictObject({
+    type: z.literal("free-presentation:advance"),
+    revision: z.guid(),
+    outcome: FreePresentationResultSchema,
+  }),
+  // いつでもやめられる。始め直した後の古い画面からは消さないよう id を照らす。
+  z.strictObject({
+    type: z.literal("free-presentation:stop"),
+    presentationId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:rename"),
     name: RoomDisplayNameSchema,
@@ -1152,6 +1176,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     examples: StitchPromptExamplesSchema,
     operationId: z.guid(),
   }),
+  // フリーボードの発表。やめたら null。参加者全員へ同じ形で配る。
+  z.strictObject({
+    type: z.literal("free-presentation:updated"),
+    presentation: FreePresentationStateSchema.nullable(),
+  }),
   z.strictObject({
     type: z.literal("note:share:result"),
     operationId: OptimisticOperationIdSchema,
@@ -1188,6 +1217,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
+    // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
+    freePresentation: FreePresentationStateSchema.nullable().optional(),
     // 進め方。欠落は旧サーバーで、流れに沿って進める（選べない）とする。
     boardMode: BoardModeSchema.optional(),
     // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。

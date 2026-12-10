@@ -143,3 +143,20 @@ export const DecidedOpen: Story = {
     ).toBeVisible();
   },
 };
+
+// 発表の入口。タイマーと投票の間から、くじで順番を決めて発表を始める。
+export const PresentOpen: Story = {
+  args: {
+    presentation: { presenting: false, onStart: fn(), onStop: fn() },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: /タイマー・投票・決定/,
+      }),
+    );
+    await expect(
+      within(document.body).getByRole("button", { name: "発表を始める" }),
+    ).toBeVisible();
+  },
+};

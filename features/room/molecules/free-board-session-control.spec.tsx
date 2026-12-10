@@ -269,4 +269,35 @@ describe("FreeBoardSessionControl", () => {
       ).toBeDisabled();
     });
   });
+
+  it("「発表を始める」で発表を始めて欄を閉じ、発表中は「発表をやめる」になる", () => {
+    const onStart = vi.fn();
+    const onStop = vi.fn();
+    const { open, panel } = setup({
+      presentation: { presenting: false, onStart, onStop },
+    });
+    open();
+    const section = within(panel()).getByRole("region", { name: "発表" });
+    fireEvent.click(
+      within(section).getByRole("button", { name: "発表を始める" }),
+    );
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    const again = setup({
+      presentation: { presenting: true, onStart, onStop },
+    });
+    again.open();
+    fireEvent.click(
+      within(again.panel()).getByRole("button", { name: "発表をやめる" }),
+    );
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("発表を渡さなければ、発表の欄は出ない", () => {
+    const { open, panel } = setup();
+    open();
+    expect(within(panel()).queryByRole("region", { name: "発表" })).toBeNull();
+  });
 });

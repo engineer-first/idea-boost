@@ -337,6 +337,10 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:recipe-consult":
     case "stitch-prompt:draft":
     case "stitch-prompt:examples":
+    case "free-presentation:start":
+    case "free-presentation:reorder":
+    case "free-presentation:advance":
+    case "free-presentation:stop":
     case "room:board-mode":
     case "room:start-phase":
     case "room:board-features":
@@ -1069,6 +1073,8 @@ async function commitFreeBoardAdvance(
     recordProgressTransition(ctx.sql, current, next, "next");
     savePhase(ctx.sql, next);
     ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
+    // フリーボードの発表は、フリーボードの間だけのもの（ADR 0048）。
+    ctx.sql.exec("DELETE FROM free_presentation");
     resetTimerState(ctx.sql);
     await syncRoomAlarm(ctx.storage, ctx.sql);
     return true;
