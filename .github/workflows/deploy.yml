@@ -106,25 +106,42 @@ jobs:
           pattern: board-layout-*
           path: browser-results
 
-      - name: List failed browser tests and PRs since the previous release
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install: true
+          install_args: npm:npm node
+          cache: false
+
+      # 本物（やり直しでも落ちた）と揺れを分けて出し、本物の spec の画面に触れた commit を
+      # import の段数が近い順に並べる（scripts/browser-train-report.mts）。release ループがこれを読んで
+      # 原因の PR を直すか revert する bead を積む（docs/loop/prompts/release.md）。
+      - name: List failed browser tests and candidate PRs since the previous release
         shell: bash
         run: |
           prev=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
           base=$(git rev-list -n 1 "$prev")
+          shopt -s nullglob
+          classified=(browser-results/*/test-results/browser-classified.json)
           {
             echo "## 便の前の browser が落ちた"
             echo
-            echo "### 3回とも落ちたテスト"
-            found=false
-            for f in browser-results/*/test-results/browser-results.json; do
-              [ -f "$f" ] || continue
-              found=true
-              jq -r '.testResults[] as $file | $file.assertionResults[]
-                | select(.status == "failed")
-                | "- \($file.name | sub(".*/tests/"; "tests/")) > \(.fullName)"' "$f"
-            done
-            if [ "$found" = false ]; then
+            if [ ${#classified[@]} -eq 0 ]; then
               echo "- 結果の JSON が無い（Storybook の build か Chromium の起動で落ちた）。browser (n/3) のログを読む"
+              real=()
+            else
+              mapfile -t real < <(jq -r '.real[].file' "${classified[@]}" | sort -u)
+              echo "### 本物（やり直しでも落ちた）"
+              jq -r '.real[] | "- \(.file) > \(.test)"' "${classified[@]}"
+              echo
+              echo "### 揺れ（やり直しで通った。release ループが bead に積む）"
+              jq -r '.flaky[] | "- \(.file) > \(.test)"' "${classified[@]}"
+            fi
+            echo
+            echo "### 原因の PR の候補（前の便 $prev から。本物の画面に近い順）"
+            if [ ${#real[@]} -gt 0 ]; then
+              node scripts/browser-train-report.mts culprits "$base" "$TARGET_SHA" "${real[@]}"
+            else
+              echo "- 本物の spec が分からないので候補を出せない"
             fi
             echo
             echo "### 前の便（$prev）から入った commit"
