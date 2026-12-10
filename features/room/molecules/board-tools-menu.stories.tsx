@@ -57,7 +57,7 @@ export const CopyText: Story = {
   },
 };
 
-// 盤面を見たままの PDF で保存したところ。終わるまでボタンは押せず、終わったらメニューの中に小さく出す。
+// 盤面を見たままの PDF で保存したところ。終わるまでは押しても何もせず、終わったらメニューの中に小さく出す。
 export const ExportPdf: Story = {
   name: "PDF で保存",
   args: { onExport: fn(async () => {}) },
@@ -70,7 +70,7 @@ export const ExportPdf: Story = {
     await expect(await body.findByText("保存しました")).toBeVisible();
     await expect(
       body.getByRole("button", { name: "画像で保存" }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute("aria-disabled");
   },
 };
 
