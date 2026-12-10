@@ -2807,5 +2807,16 @@ export class RoomDO extends DurableObject {
         isFollowed: this.broadcaster.isPresenterFollowed(activePresenterId),
       });
     }
+    // フリーボードの発表では、入り直した聞く人へ今の視点を渡す（ADR 0048）。
+    const presenterView =
+      phase.kind === "free" && activePresenterId && activePresenterId !== userId
+        ? this.broadcaster.presenterViewOf(activePresenterId)
+        : null;
+    if (activePresenterId && presenterView)
+      this.broadcaster.sendTo(ws, {
+        type: "view:updated",
+        userId: activePresenterId,
+        view: presenterView,
+      });
   }
 }

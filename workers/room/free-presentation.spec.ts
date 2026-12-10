@@ -584,6 +584,29 @@ describe("発表者の視点", () => {
     });
   });
 
+  it("聞く人が別のタブで入り直しても、発表者が動かすのを待たずに今の視点が届く", async () => {
+    const room = await setup("free", 2);
+    const presentation = await start(room);
+    const view = {
+      coordinateSpace: "canvas",
+      centerX: 30,
+      centerY: 40,
+      zoom: 2,
+    };
+    send(socketOf(room, presentation, 0), { type: "view:update", view });
+    await replyOf(socketOf(room, presentation, 1), "view:updated");
+    const listener = room.users.find(
+      (user) => user.sub === presentation.order[1].userId,
+    );
+    if (!listener) throw new Error("聞く人がいません。");
+    const again = await connectRoomAs(listener, room.roomId);
+    sockets.push(again);
+    expect(await replyOf(again, "view:updated")).toMatchObject({
+      userId: presentation.order[0].userId,
+      view,
+    });
+  });
+
   it("発表者が入り直しても、フォローされていることが届き直す", async () => {
     const room = await setup("free", 2);
     const presentation = await start(room);

@@ -41,6 +41,7 @@ export const presenceHandlers: MessageHandlers<
   "view:update": (ctx, message) => {
     // 発表者本人から送信された視点だけを中継する。
     if (followablePresenterId(ctx.sql) !== ctx.userId) return;
+    ctx.broadcaster.rememberPresenterView(ctx.userId, message.view);
 
     ctx.broadcaster.broadcastToAllExcept(
       {

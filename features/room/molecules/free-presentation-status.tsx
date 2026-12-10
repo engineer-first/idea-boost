@@ -100,6 +100,11 @@ export function FreePresentationStatus({
     clearHold();
     setDrag(null);
   };
+  // 欄を閉じるときは、持ち上げていた行も元に戻す。
+  const closeOrder = () => {
+    cancelDrag();
+    setOpen(false);
+  };
   useEffect(
     () => () => {
       if (holdTimer.current !== null) clearTimeout(holdTimer.current);
@@ -170,7 +175,7 @@ export function FreePresentationStatus({
       connectedUserIds.includes(current.userId);
     // 離れている人はすぐ送る。つながっている人を送るときは、間違いでないか確かめる。
     if (connected && memberOf(current.userId)) {
-      setOpen(false);
+      closeOrder();
       setPassTarget(current.userId);
     } else onAdvance("passed");
   };
@@ -289,8 +294,8 @@ export function FreePresentationStatus({
       <Popover
         open={open}
         onOpenChange={(value) => {
-          if (!value) cancelDrag();
-          setOpen(value);
+          if (value) setOpen(true);
+          else closeOrder();
         }}
       >
         <PopoverTrigger asChild>
@@ -474,7 +479,7 @@ export function FreePresentationStatus({
               className="ml-auto"
               disabled={disabled}
               onClick={() => {
-                setOpen(false);
+                closeOrder();
                 onStop();
               }}
             >

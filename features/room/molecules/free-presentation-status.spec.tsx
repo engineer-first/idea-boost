@@ -173,6 +173,26 @@ describe("フリーボードの発表の欄", () => {
     ).toHaveLength(0);
   });
 
+  it("持ち上げたままパスの確かめを開いて戻っても、持ち上げは残らない", () => {
+    setup();
+    const dialog = openOrder();
+    const items = within(dialog).getAllByRole("listitem");
+    fireEvent.pointerDown(items[3], { pointerId: 1, button: 0, clientY: 150 });
+    fireEvent.pointerMove(items[3], { pointerId: 1, clientY: 100 });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "たろうをパスする" }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "キャンセル",
+      }),
+    );
+    const again = within(openOrder()).getAllByRole("listitem");
+    expect(
+      again.filter((item) => item.hasAttribute("data-dragging")),
+    ).toHaveLength(0);
+  });
+
   it("指では、すぐ動かすと欄のスクロールになり、長押ししてから動かすと並べ替えになる", () => {
     vi.useFakeTimers();
     try {
