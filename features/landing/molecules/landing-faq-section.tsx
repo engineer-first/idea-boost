@@ -2,11 +2,7 @@ import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 
-import {
-  landingHeadingClass,
-  landingLinkClass,
-  landingSectionClass,
-} from "../logic/landing-styles";
+import { landingHeadingClass, landingLinkClass } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 import { LandingFaqItem } from "./landing-faq-item";
 
@@ -14,7 +10,7 @@ export function LandingFaqSection({ locale = "ja" }: { locale?: AppLocale }) {
   const copy = getLandingContent(locale).landingCopy;
   return (
     <section
-      className={`${styles.theme} ${landingSectionClass}`}
+      className={`${styles.theme} py-20 sm:py-28`}
       aria-labelledby="landing-faq"
     >
       <h2 id="landing-faq" className={landingHeadingClass}>

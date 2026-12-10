@@ -89,6 +89,10 @@ export function LandingFlowStory({
       const stick = track.firstElementChild?.getBoundingClientRect().height;
       const distance = rect.height - (stick ?? 0);
       setScene(sceneAt(distance > 0 ? (top - rect.top) / distance : 0));
+      // ボードが画面の上の方に来るまでは、盤面の中の物を出す動きを止めておく（付箋は、見ている前で書かれる）。
+      // 毎フレームの値は React の state を通さず、属性を直に切り替える。
+      const height = scroller ? scroller.clientHeight : window.innerHeight;
+      track.toggleAttribute("data-ahead", rect.top - top > height * 0.3);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -122,20 +126,23 @@ export function LandingFlowStory({
       aria-labelledby="landing-steps"
       data-stage={stage ? "on" : "off"}
       data-scene={scene}
+      style={{ "--flow-current": sceneColors[scene] } as CSSProperties}
     >
+      {/* 変わらない節の見出しは、場面が始まる前に 1 回だけ見せて退かせる。場面の中でいちばん大きいのは、場面の名前と番号。 */}
+      <h2
+        id="landing-steps"
+        className={`${landingHeadingClass} ${styles.flowHeading}`}
+      >
+        {copy.stepsHeading.map((phrase, index) => (
+          <span key={phrase} className="inline-block">
+            {locale === "en" && index > 0 ? " " : null}
+            {phrase}
+          </span>
+        ))}
+      </h2>
       <div ref={trackRef} className={styles.flowTrack}>
-        <div className={styles.flowStage}>
-          <h2
-            id="landing-steps"
-            className={`${landingHeadingClass} ${styles.flowHeading}`}
-          >
-            {copy.stepsHeading.map((phrase, index) => (
-              <span key={phrase} className="inline-block">
-                {locale === "en" && index > 0 ? " " : null}
-                {phrase}
-              </span>
-            ))}
-          </h2>
+        <div className={styles.flowStage} data-flow-stage="">
+          {/* 目次は 5 本の帯。済んだ場面と今の場面を、その場面の色で塗って進み具合を見せる。 */}
           <ol className={styles.flowToc}>
             {story.scenes.map((item, index) => (
               <li key={item.title} style={sceneColorStyle(index)}>
@@ -143,6 +150,13 @@ export function LandingFlowStory({
                   className={styles.flowTocLink}
                   href={`#landing-scene-${index + 1}`}
                   aria-current={stage && index === scene ? "step" : undefined}
+                  data-state={
+                    index < scene
+                      ? "done"
+                      : index === scene
+                        ? "current"
+                        : "next"
+                  }
                   onClick={(event) => {
                     if (!stage) return;
                     event.preventDefault();
@@ -165,8 +179,16 @@ export function LandingFlowStory({
               >
                 <div className={styles.flowSceneText}>
                   <h3>
-                    <span className={styles.flowSceneNumber}>{index + 1}</span>
-                    {item.title}
+                    <span className={styles.flowSceneNumber}>
+                      {index + 1}
+                      <span
+                        aria-hidden="true"
+                        className={styles.flowSceneTotal}
+                      >
+                        /{SCENE_COUNT}
+                      </span>
+                    </span>{" "}
+                    <span className={styles.flowSceneTitle}>{item.title}</span>
                   </h3>
                   <p>{item.line}</p>
                 </div>

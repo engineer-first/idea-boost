@@ -1,11 +1,23 @@
-import { Copy, Download, LockKeyhole, Star } from "lucide-react";
-import { Fragment } from "react";
+import {
+  Copy,
+  Download,
+  EyeOff,
+  LockKeyhole,
+  MousePointer2,
+  Star,
+} from "lucide-react";
+import { type CSSProperties, Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import { landingPaperStyle } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 
 const noteColors = ["yellow", "blue", "pink"] as const;
+
+/** 場面に入ったとき、物を順に出すための番号（CSS の --i）。動きを止める設定では使われない。 */
+function order(index: number): CSSProperties {
+  return { "--i": index } as CSSProperties;
+}
 
 /** 行ごとの語句を、日本語は詰めて・英語は空白で区切って、語句の途中で折り返さずに並べる。 */
 function Phrases({
@@ -78,11 +90,27 @@ export function LandingFlowArt({
             {art.issues.map((issue, index) => (
               <p
                 key={issue.join("")}
-                className={`${styles.flowNote} ${styles[`flowIssue${index}`]}`}
-                style={{ background: `var(--lp-note-${noteColors[index]})` }}
+                className={`${styles.flowNote} ${styles.flowPop} ${styles[`flowIssue${index}`]}`}
+                style={{
+                  ...order(index),
+                  background: `var(--lp-note-${noteColors[index]})`,
+                }}
               >
                 <Phrases phrases={issue} locale={locale} />
+                {/* 最後の 1 枚は、いま書いているところ */}
+                {index === art.issues.length - 1 ? (
+                  <i className={styles.flowCaret} />
+                ) : null}
               </p>
+            ))}
+            {/* みんなが同じボードで書いている。カーソルは名前を出さず色だけ */}
+            {[0, 1].map((index) => (
+              <MousePointer2
+                key={index}
+                fill="currentColor"
+                className={`${styles.flowCursor} ${styles.flowPop} ${styles[`flowCursor${index}`]}`}
+                style={order(index + 1)}
+              />
             ))}
           </>
         ) : scene === 1 ? (
@@ -93,13 +121,27 @@ export function LandingFlowArt({
             >
               <Phrases phrases={art.issues[2]} locale={locale} />
             </p>
-            <span className={styles.flowArrow}>→</span>
-            <p className={`${styles.flowQuestion} ${styles.flowQuestionLarge}`}>
+            <span
+              className={`${styles.flowArrow} ${styles.flowPop}`}
+              style={order(1)}
+            >
+              →
+            </span>
+            <p
+              className={`${styles.flowQuestion} ${styles.flowQuestionLarge} ${styles.flowPop}`}
+              style={order(2)}
+            >
               <Phrases phrases={copy.flow.question} locale={locale} />
             </p>
             <ul className={styles.flowViewpoints}>
-              {copy.flow.prompts.map((prompt) => (
-                <li key={prompt.viewpoint}>{prompt.viewpoint}</li>
+              {copy.flow.prompts.map((prompt, index) => (
+                <li
+                  key={prompt.viewpoint}
+                  className={styles.flowPop}
+                  style={order(index + 3)}
+                >
+                  {prompt.viewpoint}
+                </li>
               ))}
             </ul>
           </>
@@ -112,14 +154,18 @@ export function LandingFlowArt({
               {art.ideas.map((idea, index) => (
                 <p
                   key={idea.join("")}
-                  className={styles.flowNote}
+                  className={`${styles.flowNote} ${scene === 2 ? styles.flowPop : ""}`}
                   style={{
+                    ...order(index),
                     background: `var(--lp-note-${noteColors[index % 3]})`,
                   }}
                 >
                   <Phrases phrases={idea} locale={locale} />
                   {scene === 3 && (index === 2 || index === 4) ? (
-                    <span className={styles.flowSeal}>
+                    <span
+                      className={`${styles.flowSeal} ${styles.flowStampIn}`}
+                      style={order(index === 2 ? 0 : 1)}
+                    >
                       <Star />
                     </span>
                   ) : null}
@@ -127,9 +173,20 @@ export function LandingFlowArt({
               ))}
             </div>
             {scene === 2 ? (
-              <span className={styles.flowHint}>{demo.hint}</span>
+              <span
+                className={`${styles.flowHint} ${styles.flowPop}`}
+                style={order(6)}
+              >
+                {demo.hint}
+              </span>
             ) : (
-              <span className={styles.flowStatus}>{demo.voting}</span>
+              <span
+                className={`${styles.flowStatus} ${styles.flowPop}`}
+                style={order(3)}
+              >
+                <EyeOff />
+                {demo.voting}
+              </span>
             )}
           </>
         ) : (
@@ -138,7 +195,10 @@ export function LandingFlowArt({
               className={`${styles.flowNote} ${styles.flowChosen}`}
               locale={locale}
             />
-            <div className={styles.flowActions}>
+            <div
+              className={`${styles.flowActions} ${styles.flowPop}`}
+              style={order(3)}
+            >
               <span className={styles.flowAction}>
                 <Copy />
                 {art.copy}
