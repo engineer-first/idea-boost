@@ -85,9 +85,21 @@ test("広い画面で留まるボードになっても、5 場面の文はどれ
     });
     await page.goto(guestUrl);
     const story = page.locator("section[aria-labelledby='landing-steps']");
-    await expect.poll(() => story.getAttribute("data-stage")).toBe("on");
-    // 場面の切り替え（消える側は 0.36 秒後に隠す）が落ち着いてから読む
-    await page.waitForTimeout(1000);
+    // Storybook の描画と画面の条件の判定は、遅い CI では 1 秒を超えることがある。
+    // expect.poll の既定（1 秒）ではなく、Playwright の待ち（既定 30 秒）で留まるボードになるのを待つ。
+    await page
+      .locator("section[aria-labelledby='landing-steps'][data-stage='on']")
+      .waitFor();
+    // 場面の切り替え（消える側は 0.36 秒後に隠す）が落ち着いてから読む。
+    // 決まった時間ではなく、動いている transition が終わるのを待つ（絵の繰り返しの animation は終わらないので除く）
+    await story.evaluate((el) =>
+      Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter((a) => a instanceof CSSTransition)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
     const snapshot = await story.ariaSnapshot();
     for (const line of [
       "まずは自分だけで、身近な困りごとを書き出す。",
