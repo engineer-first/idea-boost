@@ -111,6 +111,7 @@ vi.mock("../logic/room-notify", () => ({
   },
 }));
 
+import { NOTE_WIDTH } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
@@ -128,6 +129,7 @@ import {
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
 import { DECIDED_ISSUE_LABEL } from "@/features/hmw";
+import { MIND_MAP_GAP_X } from "../logic/mind-map-layout";
 import { RoomBoard } from "./room-board";
 
 const ROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -6404,6 +6406,164 @@ describe("フリーボード", () => {
       savePendingMindMapCenter(ROOM_ID);
       connectWithSnapshot([], { roomName: "新しい機能" });
       expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
+    });
+
+    it("枝の形で自動に並べる部屋では、子を親の右に置き、親を子の真ん中に合わせる。保存した位置は送り直さない", () => {
+      const { socket } = connectWithSnapshot(
+        [
+          protocolNote({ x: 400, y: 300 }),
+          protocolNote({ id: TARGET_NOTE_ID, x: 2000, y: 2000 }),
+        ],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      act(() =>
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        }),
+      );
+      const child = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect(child.style.left).toBe(`${400 + NOTE_WIDTH + MIND_MAP_GAP_X}px`);
+      expect(child.style.top).toBe("300px");
+      expect(socket.sent.map((raw) => JSON.parse(raw).type)).not.toContain(
+        "note:place",
+      );
+    });
+
+    it("並べる部屋で子の書きかけを開くと、兄弟の最後に場所を取り、親が真ん中に来るよう子を上へ寄せる", () => {
+      const { socket } = connectWithSnapshot(
+        [
+          protocolNote({ x: 400, y: 300 }),
+          protocolNote({ id: TARGET_NOTE_ID, x: 2000, y: 2000 }),
+        ],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      act(() =>
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        }),
+      );
+      const child = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect(child.style.top).toBe("300px");
+      const parentSurface = within(
+        screen.getByTestId(`board-note-${NOTE_ID}`),
+      ).getByRole("button", { name: "付箋" });
+      fireEvent.pointerDown(parentSurface, {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+      });
+      fireEvent.pointerUp(parentSurface, { pointerId: 1 });
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab" });
+      const draft = screen.getByRole("textbox", { name: "枝の先に書く" });
+      const draftBox = draft.closest<HTMLElement>("[style*='left']");
+      expect(Number.parseFloat(child.style.top)).toBeLessThan(300);
+      expect(Number.parseFloat(draftBox?.style.top ?? "0")).toBeGreaterThan(
+        Number.parseFloat(child.style.top),
+      );
+      expect(draftBox?.style.left).toBe(child.style.left);
+    });
+
+    describe("並べる部屋で枝が外れて根になる付箋", () => {
+      const mapRoom = () => {
+        const result = connectWithSnapshot(
+          [
+            protocolNote({ x: 400, y: 300 }),
+            protocolNote({ id: TARGET_NOTE_ID, x: 2000, y: 2000 }),
+          ],
+          {
+            phase: { kind: "free" },
+            timer: { status: "idle" },
+            boardMode: "free",
+            boardFeatures: { pen: true, autoLayout: true },
+          },
+        );
+        act(() =>
+          result.socket.simulateServerMessage({
+            type: "branch:added",
+            branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+          }),
+        );
+        return result;
+      };
+      const select = (id: string) => {
+        const surface = within(
+          screen.getByTestId(`board-note-${id}`),
+        ).getByRole("button", { name: "付箋" });
+        fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+        fireEvent.pointerUp(surface, { pointerId: 1 });
+      };
+      const sentTypes = (socket: FakeWebSocket) =>
+        socket.sent.map((raw) => JSON.parse(raw));
+      const shownAt = { x: 400 + NOTE_WIDTH + MIND_MAP_GAP_X, y: 300 };
+
+      it("枝を外すと、今見えている所に置いてから外す（保存した位置へ飛ばない）", () => {
+        const { socket } = mapRoom();
+        select(TARGET_NOTE_ID);
+        fireEvent.click(screen.getByRole("button", { name: "枝を外す" }));
+        const sent = sentTypes(socket);
+        const move = sent.findIndex(
+          (message) =>
+            message.type === "note:move" && message.noteId === TARGET_NOTE_ID,
+        );
+        const disconnect = sent.findIndex(
+          (message) => message.type === "branch:disconnect",
+        );
+        expect(sent[move]).toMatchObject(shownAt);
+        expect(move).toBeGreaterThanOrEqual(0);
+        expect(move).toBeLessThan(disconnect);
+      });
+
+      it("親を消すと、残る子を今見えている所に置いてから消す", () => {
+        const { socket } = mapRoom();
+        select(NOTE_ID);
+        fireEvent.click(screen.getByRole("button", { name: "付箋を消す" }));
+        const sent = sentTypes(socket);
+        const move = sent.findIndex(
+          (message) =>
+            message.type === "note:move" && message.noteId === TARGET_NOTE_ID,
+        );
+        const remove = sent.findIndex(
+          (message) =>
+            message.type === "note:delete" && message.noteId === NOTE_ID,
+        );
+        expect(sent[move]).toMatchObject(shownAt);
+        expect(remove).toBeGreaterThan(move);
+      });
+    });
+
+    it("自由に置く部屋では、枝でつないでも付箋は置いた所のまま", () => {
+      const { socket } = connectWithSnapshot(
+        [
+          protocolNote({ x: 400, y: 300 }),
+          protocolNote({ id: TARGET_NOTE_ID, x: 2000, y: 2000 }),
+        ],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+        },
+      );
+      act(() =>
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        }),
+      );
+      expect(
+        screen.getByTestId(`board-note-${TARGET_NOTE_ID}`).style.left,
+      ).toBe("2000px");
     });
 
     it("マインドマップで作っていない部屋では、真ん中の付箋を置かない", () => {

@@ -19,6 +19,11 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import {
+  applyMindMapLayout,
+  boardNoteSize,
+  layoutMindMap,
+} from "../logic/mind-map-layout";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
@@ -2672,6 +2677,82 @@ export const FreeBoardBranchGrowBelowSibling: Story = {
     await expect(
       await canvas.findByRole("textbox", { name: "枝の先に書く" }),
     ).toBeVisible();
+  },
+};
+
+// マインドマップで作った部屋。吹き出しで書き、枝の形で自動に並べる（親は子の並びの真ん中、
+// 子は親の右）。真ん中から出る枝ごとに線の色を変え、その先は同じ色を受け継ぐ。
+// 並べた位置はコンテナが決めるので、ここでは並べ終えた位置を渡す。
+const MIND_MAP_NOTES = (() => {
+  const make = (id: string, content: string, order: number) =>
+    buildNote({
+      id: `map-${id}`,
+      content,
+      visibility: "shared",
+      x: 80,
+      y: 320 + order,
+      stackOrder: order,
+    });
+  const notes = [
+    make("root", "文化祭の出し物", 0),
+    make("food", "食べ物", 1),
+    make("show", "展示", 2),
+    make("stage", "ステージ", 3),
+    make("yakisoba", "焼きそば", 4),
+    make("crepe", "クレープ", 5),
+    make("photo", "写真", 6),
+    make("drama", "劇", 7),
+    make("song", "歌", 8),
+  ];
+  const branches = [
+    ["root", "food"],
+    ["root", "show"],
+    ["root", "stage"],
+    ["food", "yakisoba"],
+    ["food", "crepe"],
+    ["show", "photo"],
+    ["stage", "drama"],
+    ["stage", "song"],
+  ].map(([parent, child]) => ({
+    parentId: `map-${parent}`,
+    childId: `map-${child}`,
+  }));
+  const positions = layoutMindMap(
+    notes.map((note) => ({
+      id: note.id,
+      x: note.x,
+      y: note.y,
+      ...boardNoteSize(note, "bubble"),
+    })),
+    branches,
+  );
+  return { notes: applyMindMapLayout(notes, positions), branches };
+})();
+export const MindMapAutoLayout: Story = {
+  name: "マインドマップ：枝の形で並べる",
+  args: {
+    ...FreeBoard.args,
+    notes: MIND_MAP_NOTES.notes,
+    branches: MIND_MAP_NOTES.branches,
+    noteStyle: "bubble",
+    boardFeatures: {
+      features: { pen: true, autoLayout: true },
+      disabled: false,
+      change: fn(),
+    },
+    onGrowBranch: fn(() => true),
+    onConnectBranch: fn(),
+    onDisconnectBranch: fn(),
+    onDuplicateNotes: fn(),
+    onPlaceNotes: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelectorAll('[data-testid="board-branch"]'),
+    ).toHaveLength(8);
+    await expect(
+      canvasElement.querySelector('[data-branch-child="map-song"]'),
+    ).toHaveAttribute("data-branch-color", "3");
   },
 };
 

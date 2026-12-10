@@ -29,7 +29,7 @@ import {
   NOTE_WIDTH,
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
-import { isBoardFeatureOn } from "@/contracts/board-features";
+import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { calculateClusters, type PersistentGroup } from "@/contracts/grouping";
@@ -118,6 +118,12 @@ import {
   type LiveCamera,
   useLiveCamera,
 } from "../logic/live-camera";
+import {
+  applyMindMapLayout,
+  boardNoteSize,
+  layoutMindMap,
+} from "../logic/mind-map-layout";
+import { MIND_MAP_MOTION_STYLE } from "../logic/mind-map-motion";
 import {
   type RemoteCursorStore,
   usePeerDraggingNoteIds,
@@ -949,12 +955,17 @@ export function RoomBoardCanvas({
     focusNoteRef.current = null;
     surface.focus({ preventScroll: true });
   });
+  const ownGrownNoteIdsRef = useRef(new Set<string>());
   // 枝の先の書きかけ。Tab・Enter・端の＋で、その場に書きかけの付箋を出して書き続ける。
   const draftNotes = branchAvailable
     ? notes.filter(
         (note) => note.visibility === "shared" && !hiddenNoteIds.has(note.id),
       )
     : NO_BRANCH_NOTES;
+  // 枝の形で自動に並べる部屋。
+  const autoLayout = branchAvailable && isAutoLayoutOn(boardFeatures?.features);
+  // 自動で並べる部屋の書きかけは、並べた後の場所が決まってから見える所へ寄せる。
+  const revealDraftRef = useRef(false);
   const branchDrafts = useBranchDrafts({
     notes: draftNotes,
     branches,
@@ -963,14 +974,131 @@ export function RoomBoardCanvas({
       // 畳んだ枝に足したら、足した付箋が見えるように広げる。
       if (collapsedBranches.has(parentId))
         toggleBranchCollapse(parentId, false);
-      const sent = onGrowBranch(parentId, content, onSettled);
+      const sent = onGrowBranch(parentId, content, (childId) => {
+        // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
+        if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
+        return onSettled?.(childId) ?? [];
+      });
       if (sent) onBranchToolUsed?.("grow");
       return sent;
     },
     select: selectByKey,
-    reveal: onRevealBounds,
+    reveal: (bounds) => {
+      if (autoLayout) revealDraftRef.current = true;
+      else onRevealBounds?.(bounds);
+    },
   });
   const branchDraft = branchAvailable ? branchDrafts.draft : null;
+  // 枝の形で自動に並べる部屋。板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・
+  // たたんだ枝はこの画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
+  const draftPending = autoLayout ? branchDrafts.pending() : [];
+  const mapPositions =
+    autoLayout &&
+    (branchDraft !== null || draftPending.length > 0 || hiddenNoteIds.size > 0)
+      ? layoutMindMap(
+          [
+            ...notes
+              .filter(
+                (note) =>
+                  note.visibility === "shared" && !hiddenNoteIds.has(note.id),
+              )
+              .map((note) => ({
+                id: note.id,
+                x: note.x,
+                y: note.y,
+                ...boardNoteSize(note, noteStyle),
+              })),
+            ...draftPending.map((note) => ({
+              id: note.id,
+              x: note.x,
+              y: note.y,
+              ...boardNoteSize(note, noteStyle),
+            })),
+            ...(branchDraft
+              ? [
+                  {
+                    id: BRANCH_DRAFT_ID,
+                    x: branchDraft.x,
+                    y: branchDraft.y,
+                    ...boardNoteSize(
+                      { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE },
+                      noteStyle,
+                    ),
+                  },
+                ]
+              : []),
+          ],
+          [
+            ...branches,
+            ...draftPending.map((note) => ({
+              parentId: note.parentRef,
+              childId: note.id,
+            })),
+            ...(branchDraft
+              ? [{ parentId: branchDraft.parentRef, childId: BRANCH_DRAFT_ID }]
+              : []),
+          ],
+          { last: BRANCH_DRAFT_ID },
+        )
+      : null;
+  const mapNotes = mapPositions
+    ? applyMindMapLayout(notes, mapPositions)
+    : notes;
+  const branchDraftAt = branchDraft
+    ? (mapPositions?.get(BRANCH_DRAFT_ID) ?? branchDraft)
+    : null;
+  useLayoutEffect(() => {
+    if (!revealDraftRef.current) return;
+    revealDraftRef.current = false;
+    if (branchDraftAt)
+      onRevealBounds?.({
+        x: branchDraftAt.x,
+        y: branchDraftAt.y,
+        ...boardNoteSize(
+          { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE },
+          noteStyle,
+        ),
+      });
+  });
+  // 開いた後に新しく出た付箋（ほかの人が足した・戻した付箋）。マインドマップでは、ふわっと出す。
+  // ふわっと出し終えた付箋もここに足し、たたんだ枝を開き直したときに出し直さない。
+  const mountedNoteIdsRef = useRef<Set<string> | null>(null);
+  if (autoLayout && mountedNoteIdsRef.current === null)
+    mountedNoteIdsRef.current = new Set(notes.map((note) => note.id));
+  const mountedNoteIds = mountedNoteIdsRef.current;
+  const enteringNoteIds: ReadonlySet<string> =
+    autoLayout && mountedNoteIds !== null
+      ? new Set(
+          notes
+            .filter(
+              (note) =>
+                !mountedNoteIds.has(note.id) &&
+                !ownGrownNoteIdsRef.current.has(note.id),
+            )
+            .map((note) => note.id),
+        )
+      : NO_HIDDEN_NOTES;
+  // 自動で並べる部屋で枝が外れて根になる付箋は、今見えている所に置いてから外す・消す
+  // （根は保存した位置に描くので、置かずに外すと前に置かれた所へ飛ぶ）。
+  const pinAsRoots = (ids: readonly string[]) => {
+    if (!autoLayout || !onPlaceNotes) return;
+    const shown = ids.flatMap((id) => {
+      const note = mapNotes.find((candidate) => candidate.id === id);
+      return note ? [{ id, x: note.x, y: note.y }] : [];
+    });
+    if (shown.length > 0) onPlaceNotes(shown);
+  };
+  const pinChildrenOf = (parentIds: readonly string[]) => {
+    const removing = new Set(parentIds);
+    pinAsRoots(
+      branches
+        .filter(
+          (branch) =>
+            removing.has(branch.parentId) && !removing.has(branch.childId),
+        )
+        .map((branch) => branch.childId),
+    );
+  };
   const singleSelectedId =
     selectedSharedNotes.length === 1 ? selectedSharedNotes[0].id : null;
   // 枝を足すのは（キー・端の＋・真ん中の付箋のどれでも）、選ぶ道具で、つながっていて、
@@ -1051,7 +1179,13 @@ export function RoomBoardCanvas({
     remoteCursorStore,
     remoteCursors,
   );
-  const orderedNotes = notes
+  // 誰かが付箋を掴んでいる間は、並び替えの動きを付けない（掴んだ根と一緒に子もすぐ動かす）。
+  const mapMoving =
+    autoLayout &&
+    draggingNoteId === null &&
+    localDraggingNoteId === null &&
+    peerDraggingNoteIds.size === 0;
+  const orderedNotes = mapNotes
     .filter((note) => !hiddenNoteIds.has(note.id))
     .sort((left, right) => Number(right.excluded) - Number(left.excluded));
   // 板に出た付箋の位置と、盤面に描いている大きさ（文で高さが、ふきだし型は幅も変わる）。
@@ -1587,6 +1721,7 @@ export function RoomBoardCanvas({
     const ids = selectedSharedNotes.map((note) => note.id);
     keepFocusOnBoard();
     onSelect(null);
+    pinChildrenOf(ids);
     for (const id of ids) onNoteDelete(id);
   }
 
@@ -1595,6 +1730,7 @@ export function RoomBoardCanvas({
     if (selectedNoteId === noteId) {
       onSelect(null);
     }
+    pinChildrenOf([noteId]);
     onNoteDelete(noteId);
   }
 
@@ -1830,7 +1966,10 @@ export function RoomBoardCanvas({
           selectionIds.includes(note.id)));
     const positionTransition = isOwnMovingNote
       ? ""
-      : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
+      : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
+        autoLayout
+        ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
+        : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
       branchGrowAvailable &&
@@ -1847,10 +1986,19 @@ export function RoomBoardCanvas({
             ? `idea-value-feasibility-map-note-${note.id}`
             : `board-note-${note.id}`
         }
+        onAnimationEnd={
+          enteringNoteIds.has(note.id)
+            ? (event) => {
+                if (event.target === event.currentTarget)
+                  mountedNoteIdsRef.current?.add(note.id);
+              }
+            : undefined
+        }
         data-map-x={isIdeaValueFeasibilityMapVisible ? note.x : undefined}
         data-map-y={isIdeaValueFeasibilityMapVisible ? note.y : undefined}
         style={{
           ...position,
+          ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
           zIndex: isTemporarilyFront
             ? TEMPORARY_FRONT_Z_INDEX
             : note.excluded
@@ -2262,10 +2410,14 @@ export function RoomBoardCanvas({
                         branch={
                           branchAvailable
                             ? {
-                                actions: branchActionsFor(
-                                  selectedSharedNotes,
-                                  branches,
-                                ),
+                                actions: {
+                                  ...branchActionsFor(
+                                    selectedSharedNotes,
+                                    branches,
+                                  ),
+                                  // 自動で並べる部屋では、並べ直す必要がない。
+                                  ...(autoLayout ? { arrange: null } : {}),
+                                },
                                 onConnect: () => {
                                   const connect = branchActionsFor(
                                     selectedSharedNotes,
@@ -2281,6 +2433,7 @@ export function RoomBoardCanvas({
                                 onDisconnect: () => {
                                   const childId = selectedSharedNotes[0]?.id;
                                   if (!childId) return;
+                                  pinAsRoots([childId]);
                                   onDisconnectBranch?.(childId);
                                   onBranchToolUsed?.("disconnect");
                                 },
@@ -2490,8 +2643,8 @@ export function RoomBoardCanvas({
                           ...branchNotes,
                           {
                             id: BRANCH_DRAFT_ID,
-                            x: branchDraft.x,
-                            y: branchDraft.y,
+                            x: branchDraftAt?.x ?? branchDraft.x,
+                            y: branchDraftAt?.y ?? branchDraft.y,
                             ...(noteStyle === "bubble"
                               ? bubbleNoteSize("", NOTE_DEFAULT_FONT_SIZE, {
                                   bottomSpace: 8,
@@ -2512,6 +2665,9 @@ export function RoomBoardCanvas({
                         ]
                       : branches
                   }
+                  colorful={autoLayout}
+                  animate={mapMoving}
+                  entering={enteringNoteIds}
                 />
               ) : null}
               {!isIdeaValueFeasibilityMapVisible
@@ -2523,14 +2679,16 @@ export function RoomBoardCanvas({
                   branches={branches}
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}
+                  animate={mapMoving}
                 />
               ) : null}
               {branchDraft && !isIdeaValueFeasibilityMapVisible ? (
                 <div
-                  className="pointer-events-auto absolute"
+                  className={`pointer-events-auto absolute ${mapMoving ? styles.mapNote : ""}`}
                   style={{
-                    left: branchDraft.x,
-                    top: branchDraft.y,
+                    left: branchDraftAt?.x ?? branchDraft.x,
+                    top: branchDraftAt?.y ?? branchDraft.y,
+                    ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
                     zIndex: TEMPORARY_FRONT_Z_INDEX,
                   }}
                 >

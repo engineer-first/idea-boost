@@ -167,3 +167,27 @@
     transition: none;
   }
 }
+/* マインドマップで並びが変わったら、付箋は 0.5 秒かけて新しい所へ移る（枝の線も同じ時間で移る）。 */
+.mapNote {
+  transition:
+    left var(--mind-map-move) var(--mind-map-ease),
+    top var(--mind-map-move) var(--mind-map-ease);
+}
+/* 新しく出た付箋は、その場でふわっと出す。 */
+.mapNoteEnter {
+  animation: map-note-enter var(--mind-map-fade) var(--mind-map-ease) both;
+}
+@keyframes map-note-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapNote {
+    transition: none;
+  }
+  .mapNoteEnter {
+    animation: none;
+  }
+}

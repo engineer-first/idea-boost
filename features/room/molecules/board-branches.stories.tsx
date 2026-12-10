@@ -104,6 +104,27 @@ export const Bubble: Story = {
   },
 };
 
+// マインドマップでは、真ん中から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ。
+export const MindMapColors: Story = {
+  name: "マインドマップの枝の色",
+  render: (args) => (
+    <Frame notes={args.notes}>
+      <BoardBranchLines notes={args.notes} branches={args.branches} colorful />
+      <BoardBranchToggles {...args} />
+    </Frame>
+  ),
+  play: async ({ canvasElement }) => {
+    const lines = canvasElement.querySelectorAll<SVGPathElement>(
+      '[data-testid="board-branch"]',
+    );
+    await expect([...lines].map((line) => line.dataset.branchColor)).toEqual([
+      "1",
+      "2",
+      "1",
+    ]);
+  },
+};
+
 // 付箋の右端の＋。選んだ付箋（親）には見え、ほかの付箋は指したときだけ出る。
 // 子のある付箋では、たたむボタンと押せる範囲が重ならないよう、その下に置く。
 export const GrowHandles: Story = {

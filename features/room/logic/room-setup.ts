@@ -93,13 +93,18 @@ function sendIfChanged<T>({ value, change }: Setting<T>, next: T): boolean {
 export function roomSetupOf(choice: RoomStartChoice): RoomSetup {
   if (choice === ROOM_START_FREE_BOARD)
     return { ...DEFAULT_ROOM_SETUP, boardMode: "free" };
-  // マインドマップはフリーボードで、枝の道具を必ず使う。テーマの付箋を置くのは、ホームのプリセットで
-  // 作ったときだけ（流れを組み立てる画面から作ったときは置かない）。
+  // マインドマップはフリーボードで、枝の道具を必ず使い、吹き出しで書いて枝の形で自動に並べる。
+  // テーマの付箋を置くのは、ホームのプリセットで作ったときだけ（流れを組み立てる画面から作ったときは置かない）。
   if (choice === ROOM_START_MIND_MAP)
     return {
       ...DEFAULT_ROOM_SETUP,
       boardMode: "free",
-      boardFeatures: { ...DEFAULT_ROOM_SETUP.boardFeatures, branch: true },
+      boardFeatures: {
+        ...DEFAULT_ROOM_SETUP.boardFeatures,
+        branch: true,
+        autoLayout: true,
+      },
+      noteStyle: "bubble",
     };
   const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
   const recipe = getRoomRecipe(ideasOnly ? "thorough" : choice);

@@ -36,7 +36,8 @@ export type BranchGrowSettled = (childId: string | null) => string[];
 export type BranchDraftClose = { stay?: boolean };
 
 // 確定して送ったが、まだ板に届いていない付箋。次の書きかけの置き場所と親に使う。
-type Phantom = BranchNote & { parentRef: string };
+export type BranchDraftPending = BranchNote & { parentRef: string };
+type Phantom = BranchDraftPending;
 
 const PENDING_PREFIX = "branch-draft:";
 
@@ -94,6 +95,8 @@ export function useBranchDrafts({
     // 枝が描かれた付箋は、覚えておいた親を捨てる（後で枝を外したら、もう親ではない）。
     for (const branch of branches)
       arrivedParentsRef.current.delete(branch.childId);
+    // 板に描かれた付箋は、取っておいた置き場所を捨てる（後で消えても場所を取り続けない）。
+    for (const note of notes) phantomsRef.current.delete(note.id);
     const noteId = selectWhenShownRef.current;
     if (noteId === null || !notes.some((note) => note.id === noteId)) return;
     selectWhenShownRef.current = null;
@@ -275,5 +278,17 @@ export function useBranchDrafts({
     if (!stay) selectResolved(lastRef.current);
   };
 
-  return { draft, open, confirm, cancel, forgetSelection };
+  /** 送って、まだ板に描かれていない付箋（文と親つき）。並べるときに場所を取っておくのに使う。 */
+  const pending = (): readonly Phantom[] => {
+    const shown = new Set(latest.current.notes.map((note) => note.id));
+    // 親が届いていれば、仮の印を届いた付箋の id に直して返す。
+    return [...phantomsRef.current.values()]
+      .filter((phantom) => !shown.has(phantom.id))
+      .map((phantom) => ({
+        ...phantom,
+        parentRef: resolve(phantom.parentRef) ?? phantom.parentRef,
+      }));
+  };
+
+  return { draft, open, confirm, cancel, forgetSelection, pending };
 }

@@ -32,12 +32,18 @@ export const boardFeatureHandlers: MessageHandlers<"room:board-features"> = {
       message.features.grouping === undefined
         ? getBoardFeatures(ctx.sql).grouping !== false
         : message.features.grouping;
+    // autoLayout も同じく、送らない画面は今の設定を変えない。
+    const autoLayout =
+      message.features.autoLayout === undefined
+        ? getBoardFeatures(ctx.sql).autoLayout === true
+        : message.features.autoLayout;
     ctx.sql.exec(
-      "INSERT INTO board_features(id, pen, hold, branch, grouping) VALUES(1, ?1, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen, hold = excluded.hold, branch = excluded.branch, grouping = excluded.grouping",
+      "INSERT INTO board_features(id, pen, hold, branch, grouping, auto_layout) VALUES(1, ?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO UPDATE SET pen = excluded.pen, hold = excluded.hold, branch = excluded.branch, grouping = excluded.grouping, auto_layout = excluded.auto_layout",
       message.features.pen ? 1 : 0,
       hold ? 1 : 0,
       branch ? 1 : 0,
       grouping ? 1 : 0,
+      autoLayout ? 1 : 0,
     );
     ctx.broadcaster.broadcastToAll({
       type: "room:board-features-changed",

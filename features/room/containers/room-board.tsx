@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
   type ContinuationCard,
@@ -64,6 +65,7 @@ import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import { useMindMapNotes } from "../logic/mind-map-layout";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
@@ -1055,9 +1057,20 @@ export function RoomBoard({
           ?.content ?? null)
       : null;
 
-  const boardNotes = candidates.notes.filter(
-    (note) => note.visibility === "shared",
+  const sharedBoardNotes = useMemo(
+    () => candidates.notes.filter((note) => note.visibility === "shared"),
+    [candidates.notes],
   );
+  // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
+  const boardNotes = useMindMapNotes(sharedBoardNotes, roomState.branches, {
+    // 盤面が並べるとき（フリーボードの最中で、枝の道具を使う）と同じ条件にする。
+    on:
+      roomState.boardMode === "free" &&
+      roomState.phase.kind === "free" &&
+      isAutoLayoutOn(roomState.boardFeatures) &&
+      isBoardFeatureOn(roomState.boardFeatures, "branch"),
+    noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
+  });
   const boardPrivateNotes = notes.notes.filter(
     (note) => note.visibility === "private",
   );

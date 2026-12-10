@@ -16,6 +16,7 @@ import {
   takePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
 import { applyRoomRecipe } from "./room-recipe";
+import { roomSetupOf } from "./room-setup";
 
 type Options = {
   roomId: string;
@@ -57,7 +58,12 @@ export function useRoomRecipe({
     if (!ready || applied.current) return;
     const pending = peekPendingRoomRecipe(roomId);
     if (!ideasOnlyReady && pending === ROOM_START_IDEAS_ONLY) return;
-    if (!customReady && typeof pending === "object" && pending !== null) return;
+    if (
+      !customReady &&
+      ((typeof pending === "object" && pending !== null) ||
+        pending === ROOM_START_MIND_MAP)
+    )
+      return;
     applied.current = true;
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
@@ -69,9 +75,9 @@ export function useRoomRecipe({
       chooseFreeBoard();
       return;
     }
-    // マインドマップはフリーボードにし、始まったらテーマを真ん中の付箋に置く（枝の道具は既定で使う）。
+    // マインドマップはフリーボードにし（吹き出しで書き、枝の形で自動に並べる）、始まったらテーマを真ん中の付箋に置く。
     if (recipeId === ROOM_START_MIND_MAP) {
-      chooseFreeBoard();
+      applyCustomSetup(roomSetupOf(ROOM_START_MIND_MAP));
       savePendingMindMapCenter(roomId);
       return;
     }

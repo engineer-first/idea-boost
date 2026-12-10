@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BoardFeaturesSchema,
+  BoardFeaturesStateSchema,
   DEFAULT_BOARD_FEATURES,
+  isAutoLayoutOn,
   isBoardFeatureOn,
 } from "./board-features";
 
@@ -31,6 +33,26 @@ describe("フリーボードで使う機能", () => {
     expect(isBoardFeatureOn(undefined, "branch")).toBe(true);
     expect(isBoardFeatureOn({ pen: true }, "branch")).toBe(true);
     expect(isBoardFeatureOn({ pen: true, branch: false }, "branch")).toBe(
+      false,
+    );
+  });
+
+  // マインドマップで作ったルームだけ、付箋を枝の形で自動に並べる。前からあるルームは自由に置くまま。
+  it("枝の形で自動に並べるのは、入れたときだけ使う", () => {
+    expect(isAutoLayoutOn(undefined)).toBe(false);
+    expect(isAutoLayoutOn({ pen: true })).toBe(false);
+    expect(isAutoLayoutOn({ pen: true, autoLayout: true })).toBe(true);
+    expect(
+      BoardFeaturesSchema.safeParse({ pen: true, autoLayout: true }).success,
+    ).toBe(true);
+  });
+
+  // 後から機能を足しても、それを知らない画面が部屋を読めるよう、サーバーから届く機能は知らない名前を捨てて読む。
+  it("サーバーから届く機能は、知らない名前を捨てて読む", () => {
+    expect(
+      BoardFeaturesStateSchema.parse({ pen: true, later: true, hold: false }),
+    ).toEqual({ pen: true, hold: false });
+    expect(BoardFeaturesStateSchema.safeParse({ hold: true }).success).toBe(
       false,
     );
   });

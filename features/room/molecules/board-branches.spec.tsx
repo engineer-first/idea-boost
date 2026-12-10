@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardBranchLines, BoardBranchToggles } from "./board-branches";
 import {
   branchesFixture as branches,
@@ -67,5 +67,87 @@ describe("フリーボードの枝", () => {
     });
     expect(expand).toHaveAttribute("aria-expanded", "false");
     expect(expand).toHaveTextContent("3");
+  });
+
+  const lineTo = (container: HTMLElement, child: string) =>
+    container.querySelector(
+      `[data-testid="board-branch"][data-branch-child="${child}"]`,
+    );
+
+  it("色を付けると、根から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} colorful />,
+    );
+    const color = (child: string) =>
+      lineTo(container, child)?.getAttribute("data-branch-color");
+    expect(color("a")).toBe("1");
+    expect(color("b")).toBe("2");
+    expect(color("c")).toBe("1");
+  });
+
+  it("色を付けないときは、どの枝も同じ色で描く", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} />,
+    );
+    expect(lineTo(container, "a")).not.toHaveAttribute("data-branch-color");
+  });
+
+  describe("動かすとき", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("線も付箋と同じ時間をかけて、前の位置から新しい位置へ移る", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+          "Date",
+          "setTimeout",
+        ],
+      });
+      const moved = notes.map((note) =>
+        note.id === "b" ? { ...note, y: note.y + 200 } : note,
+      );
+      const { container: still } = render(
+        <BoardBranchLines notes={moved} branches={branches} />,
+      );
+      const final = lineTo(still, "b")?.getAttribute("d");
+      const { container, rerender } = render(
+        <BoardBranchLines notes={notes} branches={branches} animate />,
+      );
+      const before = lineTo(container, "b")?.getAttribute("d");
+      rerender(<BoardBranchLines notes={moved} branches={branches} animate />);
+      expect(lineTo(container, "b")?.getAttribute("d")).toBe(before);
+      act(() => vi.advanceTimersByTime(250));
+      const middle = lineTo(container, "b")?.getAttribute("d");
+      expect(middle).not.toBe(before);
+      expect(middle).not.toBe(final);
+      act(() => vi.advanceTimersByTime(400));
+      expect(lineTo(container, "b")?.getAttribute("d")).toBe(final);
+    });
+
+    it("大きさだけが変わったときは、線もすぐ付箋の端に付け直す", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+          "Date",
+          "setTimeout",
+        ],
+      });
+      const wider = notes.map((note) =>
+        note.id === "root" ? { ...note, width: note.width - 60 } : note,
+      );
+      const { container: still } = render(
+        <BoardBranchLines notes={wider} branches={branches} />,
+      );
+      const final = lineTo(still, "b")?.getAttribute("d");
+      const { container, rerender } = render(
+        <BoardBranchLines notes={notes} branches={branches} animate />,
+      );
+      rerender(<BoardBranchLines notes={wider} branches={branches} animate />);
+      expect(lineTo(container, "b")?.getAttribute("d")).toBe(final);
+    });
   });
 });
