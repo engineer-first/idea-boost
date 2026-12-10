@@ -5,7 +5,7 @@ import { getLandingContent } from "./landing-content";
 
 /** LP の言語ごとの URL。日本語の / を言語が分からないときの版（x-default）にする。 */
 export const LANDING_PATHS: Record<AppLocale, string> = { ja: "/", en: "/en" };
-/** 運営者のページ。ログイン中も開ける（ログイン中の LANDING_PATHS はホームへ転送される）。 */
+/** 運営者のページ。LP のフッターから開く。 */
 export const ABOUT_PATHS: Record<AppLocale, string> = {
   ja: "/about",
   en: "/en/about",
