@@ -1020,6 +1020,39 @@ describe("フリーボードの AI でグループ分け", () => {
       },
     ));
 
+  it("グループ分けを切った後に当てはめを元に戻しても、付箋の位置だけが戻り、見えないグループは変えない", () =>
+    setup(
+      "auto-group-free-undo-off",
+      async (h) => {
+        toFreeBoard(h);
+        const before = positions(h.ctx.sql);
+        preview(h);
+        await h.settle();
+        apply(h);
+        const result = h.responses.at(-1);
+        if (result?.type !== "note:move:result" || !result.receipt)
+          throw new Error("receipt がありません");
+        const applied = listGroups(h.ctx.sql);
+        h.ctx.sql.exec(
+          "INSERT INTO board_features(id, pen, hold, branch, grouping) VALUES(1, 1, 1, 1, 0) ON CONFLICT(id) DO UPDATE SET grouping = 0",
+        );
+        moveHandlers["note:move:inverse"](h.ctx, {
+          type: "note:move:inverse",
+          operationId: UNDO,
+          sourceOperationId: OP,
+          expectedTargets: result.receipt.affected,
+          expectedGroupRevision: result.receipt.groupRevisionAfter,
+        });
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: UNDO,
+          status: "accepted",
+        });
+        expect(positions(h.ctx.sql)).toEqual(before);
+        expect(listGroups(h.ctx.sql)).toEqual(applied);
+      },
+      { contents: CONTENTS },
+    ));
+
   it("分け方ごとに案を保存し、同じ付箋の集合・同じ分け方では AI を呼び直さない", () =>
     setup("auto-group-free-styles", async (h) => {
       toFreeBoard(h);

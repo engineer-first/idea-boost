@@ -92,6 +92,7 @@ import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
 import {
   type FreeBoardDecideProps,
+  type FreeBoardGroupingProps,
   type FreeBoardPresentationProps,
   FreeBoardSessionControl,
 } from "../molecules/free-board-session-control";
@@ -208,6 +209,8 @@ export type RoomBoardHeaderProps = {
   onFreeVoteToggle?: () => void;
   /** フリーボードの決定するモード。投票と同じく右上から出入りし、決めた付箋はそこで取り消せる。 */
   freeDecide?: FreeBoardDecideProps;
+  /** フリーボードのグループ分けを使うか。投票と同じく右上の欄で切り替える。 */
+  freeGrouping?: FreeBoardGroupingProps;
   /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
   freePresentation?: FreeBoardPresentationProps;
   /** 発表中・発表の後に出す、今の発表者と順番の欄。 */
@@ -279,6 +282,7 @@ export function RoomBoardHeader({
   freeVoting = false,
   onFreeVoteToggle,
   freeDecide,
+  freeGrouping,
   freePresentation,
   freePresentationStatus,
 }: RoomBoardHeaderProps) {
@@ -1285,6 +1289,7 @@ export function RoomBoardHeader({
                 onReset={onTimerReset ?? (() => {})}
                 onVoteToggle={onFreeVoteToggle ?? (() => {})}
                 decide={freeDecide}
+                grouping={freeGrouping}
                 presentation={freePresentation}
               />
             ) : null}

@@ -277,6 +277,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
 
 // 何も外していないときの値。毎回新しい配列を作らず、配る先の再描画を増やさない。
 const NO_SKIPPED_STEPS: SkippedSteps = [];
+const NO_GROUPS: PersistentGroup[] = [];
 
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
@@ -860,6 +861,11 @@ export function RoomBoardView({
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
   const isPhoneVoting = isPhoneBoard && isVoting;
+  // フリーボードでグループ分けを切っている間は、枠・名前・グループにする操作・AI の入口を出さない。
+  // グループは消さずに残し、入れ直すと同じ形で出る。
+  const freeGroupingOff =
+    phase.kind === "free" &&
+    !isBoardFeatureOn(boardFeatures?.features, "grouping");
   const permissions = {
     ...phasePermissions,
     canShowVote: phasePermissions.canShowVote || isFreeVoting,
@@ -868,7 +874,8 @@ export function RoomBoardView({
     canGroupNote:
       phasePermissions.canGroupNote &&
       !isFreeVoting &&
-      !(phase.kind === "free" && freeDecideMode),
+      !(phase.kind === "free" && freeDecideMode) &&
+      !freeGroupingOff,
     canMoveNote:
       phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
   };
@@ -1595,7 +1602,7 @@ export function RoomBoardView({
   ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
-    autoGrouping && phase.kind === "free"
+    autoGrouping && phase.kind === "free" && !freeGroupingOff
       ? (buttonClassName: string, side: "top" | "right") => (
           <AutoGroupButton
             {...autoGrouping}
@@ -3330,6 +3337,19 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
+                freeGrouping={
+                  phase.kind === "free" && boardFeatures
+                    ? {
+                        on: !freeGroupingOff,
+                        disabled: boardFeatures.disabled,
+                        onToggle: () =>
+                          boardFeatures.change({
+                            ...boardFeatures.features,
+                            grouping: freeGroupingOff,
+                          }),
+                      }
+                    : undefined
+                }
                 freeDecide={
                   phase.kind === "free"
                     ? {
@@ -3378,7 +3398,7 @@ export function RoomBoardView({
                 moveHistory={moveHistoryControls}
                 notes={renderedNotes}
                 movePreviews={movePreviews}
-                groups={groups}
+                groups={freeGroupingOff ? NO_GROUPS : groups}
                 phase={phase}
                 permissions={permissions}
                 decision={decision}

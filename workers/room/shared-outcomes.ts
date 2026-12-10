@@ -9,7 +9,7 @@ import {
   SharedOutcomeSnapshotSchema,
 } from "../../contracts/shared-outcomes";
 import { filterVisible } from "../visibility";
-import { listVisibleGroups } from "./groups";
+import { isFreeBoardGroupingOff, listVisibleGroups } from "./groups";
 import { getIdeaMapSizeState } from "./idea-map";
 import { listNotes, NULL_VIEWER_ID } from "./notes";
 import { getPhase } from "./phase";
@@ -111,9 +111,14 @@ export function captureSharedOutcome(
             ? votes(note)
             : null,
     })),
-    groups: listVisibleGroups(sql, NULL_VIEWER_ID).map(
-      ({ id, name, noteIds }) => ({ id, name, noteIds }),
-    ),
+    // フリーボードでグループ分けを切っている間は、板と同じく枠を載せない。
+    groups: isFreeBoardGroupingOff(sql)
+      ? []
+      : listVisibleGroups(sql, NULL_VIEWER_ID).map(({ id, name, noteIds }) => ({
+          id,
+          name,
+          noteIds,
+        })),
     ideaMapSizeLevel: getIdeaMapSizeState(sql).sizeLevel,
   });
 }

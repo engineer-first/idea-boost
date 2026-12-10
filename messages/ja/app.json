@@ -1390,6 +1390,9 @@
   "freeBoardSession": {
     "label": "タイマー・投票・決定",
     "short": "タイマー・投票・決定",
+    "grouping": "グループ分け",
+    "groupingStart": "グループ分けを始める",
+    "groupingEnd": "グループ分けをやめる",
     "timer": "タイマー",
     "vote": "投票",
     "voting": "投票中",
