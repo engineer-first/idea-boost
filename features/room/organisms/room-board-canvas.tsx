@@ -981,7 +981,9 @@ export function RoomBoardCanvas({
       ? branchStartReady
       : null;
   const openBranchStart = useEffectEvent((noteId: string) => {
-    if (branchGrowAvailable) branchDrafts.open("child", noteId);
+    // 真ん中の付箋は部屋を開いたカメラが見せるので、ここでは寄せない（寄せる動きとぶつけない）。
+    if (branchGrowAvailable)
+      branchDrafts.open("child", noteId, { reveal: false });
     onBranchStartHandled?.();
   });
   useEffect(() => {

@@ -177,7 +177,11 @@ export function useBranchDrafts({
     return sent;
   };
 
-  const open = (kind: "child" | "sibling", fromRef: string): boolean => {
+  const open = (
+    kind: "child" | "sibling",
+    fromRef: string,
+    { reveal: shouldReveal = true }: { reveal?: boolean } = {},
+  ): boolean => {
     const { notes, branches, select, reveal } = latest.current;
     // 板に描かれた付箋は、取っておいた置き場所を捨てる。
     for (const note of notes) phantomsRef.current.delete(note.id);
@@ -217,12 +221,13 @@ export function useBranchDrafts({
     });
     selectWhenShownRef.current = null;
     select(null);
-    reveal?.({
-      x: place.x,
-      y: place.y,
-      width: NOTE_WIDTH,
-      height: NOTE_HEIGHT,
-    });
+    if (shouldReveal)
+      reveal?.({
+        x: place.x,
+        y: place.y,
+        width: NOTE_WIDTH,
+        height: NOTE_HEIGHT,
+      });
     return true;
   };
 

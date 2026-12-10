@@ -252,4 +252,11 @@ describe("useBranchDrafts", () => {
     });
     expect(dropped).toEqual(["焼きそば", "ソース"]);
   });
+
+  it("見せる所へ寄せないと頼まれたら、カメラを動かさない", () => {
+    const { hook, reveal } = setup();
+    act(() => hook.result.current.open("child", "root", { reveal: false }));
+    expect(hook.result.current.draft).not.toBeNull();
+    expect(reveal).not.toHaveBeenCalled();
+  });
 });
