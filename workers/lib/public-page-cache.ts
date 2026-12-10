@@ -18,6 +18,7 @@ const CACHE_STATUS_HEADER = "x-ideaboost-cache";
  * ここに載せるページ（と /guides の下のページ・レイアウト）は、セッションの Cookie と
  * Accept-Language のほかに、Cookie・searchParams・リクエストのヘッダーを読まないこと。
  * 読むと、キーに入らない違いが別の閲覧者に返る。
+ * 例外：/ と /en はログイン中だけ ?view=lp を読む。クエリ付きの要求はキャッシュしないので混ざらない（この条件を緩めるときは見直す）。
  */
 const PUBLIC_PAGES = new Set(["/", "/en", "/terms", "/privacy", "/security"]);
 const PUBLIC_SECTIONS = ["/guides", "/en/guides"];

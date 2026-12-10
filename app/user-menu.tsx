@@ -98,7 +98,7 @@ export function UserMenu({
               <Button
                 asChild
                 variant="ghost"
-                className="min-h-11 w-full justify-start gap-3 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="min-h-11 w-full justify-start gap-3 px-2 text-danger-text hover:bg-danger-soft hover:text-danger-text"
               >
                 <Link href="/account/delete" onClick={() => setMenuOpen(false)}>
                   {t("deleteAccount")}

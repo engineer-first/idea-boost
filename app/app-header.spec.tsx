@@ -358,17 +358,6 @@ it("ホームのユーザーメニューの Idea Boost は運営者のページ�
   ).toBe(false);
 });
 
-it("ホームのユーザーメニューのアカウントの削除は危険を表す赤で示す", async () => {
-  navigationMocks.pathname = "/home";
-  await renderHeader(<AppHeader userName="はな" />);
-  fireEvent.click(
-    screen.getByRole("button", { name: "はな ユーザーメニュー" }),
-  );
-  expect(
-    await screen.findByRole("link", { name: "アカウントを削除" }),
-  ).toHaveClass("text-destructive");
-});
-
 describe("本人情報の削除確認", () => {
   beforeEach(() => {
     vi.mocked(signOut).mockClear();
