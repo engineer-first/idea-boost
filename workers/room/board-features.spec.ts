@@ -165,6 +165,15 @@ describe("フリーボードの機能のオン・オフ", () => {
     ).not.toHaveProperty("autoLayout");
   });
 
+  it("流れに沿って進めている間は、自動に並べるのも変えられない", async () => {
+    const { a, b } = await setup();
+    send(a, { type: "start_phase" });
+    await replyOf(a, "phase:updated");
+    await replyOf(b, "phase:updated");
+    setFeatures(a, { pen: true, autoLayout: true });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+  });
+
   it("始まった後のフリーボードでもその場で切り替えられ、切ったペンでは描けない", async () => {
     const { a, b } = await setup();
     await startFree(a, b);

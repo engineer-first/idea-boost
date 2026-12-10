@@ -281,9 +281,13 @@ export function useBranchDrafts({
   /** 送って、まだ板に描かれていない付箋（文と親つき）。並べるときに場所を取っておくのに使う。 */
   const pending = (): readonly Phantom[] => {
     const shown = new Set(latest.current.notes.map((note) => note.id));
-    return [...phantomsRef.current.values()].filter(
-      (phantom) => !shown.has(phantom.id),
-    );
+    // 親が届いていれば、仮の印を届いた付箋の id に直して返す。
+    return [...phantomsRef.current.values()]
+      .filter((phantom) => !shown.has(phantom.id))
+      .map((phantom) => ({
+        ...phantom,
+        parentRef: resolve(phantom.parentRef) ?? phantom.parentRef,
+      }));
   };
 
   return { draft, open, confirm, cancel, forgetSelection, pending };

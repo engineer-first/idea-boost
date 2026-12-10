@@ -3,7 +3,10 @@
 import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
-import { useTweenedBoxes } from "../logic/mind-map-motion";
+import {
+  MIND_MAP_MOTION_STYLE,
+  useTweenedBoxes,
+} from "../logic/mind-map-motion";
 import styles from "./board-branches.module.css";
 
 /** 盤面に描いている付箋の位置と大きさ（ふきだし型は本文で幅が変わる）。 */
@@ -96,11 +99,12 @@ export function BoardBranchLines({
           data-entering={entering?.has(line.id) || undefined}
           d={line.d}
           className={styles.line}
-          style={
-            line.color === undefined
-              ? undefined
-              : { stroke: `var(--ib-color-branch-${line.color})` }
-          }
+          style={{
+            ...(line.color === undefined
+              ? {}
+              : { stroke: `var(--ib-color-branch-${line.color})` }),
+            ...(entering?.has(line.id) ? MIND_MAP_MOTION_STYLE : {}),
+          }}
         />
       ))}
     </svg>
@@ -191,6 +195,7 @@ export function BoardBranchToggles({
               left: right.x + TOGGLE_OFFSET,
               top: right.y,
               zIndex: BRANCH_TOGGLE_Z_INDEX,
+              ...(animate ? MIND_MAP_MOTION_STYLE : {}),
             }}
             onClick={() => onToggle(note.id)}
           >

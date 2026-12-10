@@ -170,12 +170,12 @@
 /* マインドマップで並びが変わったら、付箋は 0.5 秒かけて新しい所へ移る（枝の線も同じ時間で移る）。 */
 .mapNote {
   transition:
-    left 500ms cubic-bezier(0.4, 0, 0.2, 1),
-    top 500ms cubic-bezier(0.4, 0, 0.2, 1);
+    left var(--mind-map-move) var(--mind-map-ease),
+    top var(--mind-map-move) var(--mind-map-ease);
 }
 /* 新しく出た付箋は、その場でふわっと出す。 */
 .mapNoteEnter {
-  animation: map-note-enter 400ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: map-note-enter var(--mind-map-fade) var(--mind-map-ease) both;
 }
 @keyframes map-note-enter {
   from {

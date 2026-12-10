@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
+import { type CSSProperties, useEffect, useReducer, useRef } from "react";
 
 // マインドマップで並びが変わったときの動き。付箋（CSS の transition）と枝の線（この hook）で
 // 同じ時間と緩急を使い、線が付箋から離れないようにする。
@@ -12,6 +12,15 @@ type Box = { id: string; x: number; y: number; width: number; height: number };
 // cubic-bezier(0.4, 0, 0.2, 1)。動き出しは速く、着く前にゆっくりになる。
 const P1 = { x: 0.4, y: 0 };
 const P2 = { x: 0.2, y: 1 };
+export const MIND_MAP_EASING = `cubic-bezier(${P1.x}, ${P1.y}, ${P2.x}, ${P2.y})`;
+
+// 付箋・たたむボタン・線の CSS が読む時間と緩急。値はここで決め、CSS には書かない（線の hook とずらさない）。
+export const MIND_MAP_MOTION_STYLE = {
+  "--mind-map-move": `${MIND_MAP_MOVE_MS}ms`,
+  "--mind-map-fade": `${MIND_MAP_FADE_MS}ms`,
+  "--mind-map-ease": MIND_MAP_EASING,
+} as CSSProperties;
+
 const bezier = (t: number, a: number, b: number) =>
   3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
 const bezierSlope = (t: number, a: number, b: number) =>
@@ -65,9 +74,8 @@ export function useTweenedBoxes<T extends Box>(
     from: ReadonlyMap<string, Box>;
     start: number | null;
   } | null>(null);
-  const key = boxes
-    .map((box) => `${box.id}:${box.x}:${box.y}:${box.width}:${box.height}`)
-    .join("|");
+  // 動かすのは位置だけ。大きさ（吹き出しの幅や高さ）は付箋と同じくすぐ変える。
+  const key = boxes.map((box) => `${box.id}:${box.x}:${box.y}`).join("|");
   const moving = animate && !prefersReducedMotion();
   if (!moving) motionRef.current = null;
   else if (motionRef.current?.key !== key)
@@ -85,7 +93,13 @@ export function useTweenedBoxes<T extends Box>(
       ? boxes
       : boxes.map((box) => {
           const from = motion.from.get(box.id);
-          return from ? tweenBox(from, box, eased) : box;
+          return from
+            ? tweenBox(
+                { ...from, width: box.width, height: box.height },
+                box,
+                eased,
+              )
+            : box;
         });
   shownRef.current = new Map(shown.map((box) => [box.id, box]));
 

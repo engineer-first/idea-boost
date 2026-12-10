@@ -123,6 +123,7 @@ import {
   boardNoteSize,
   layoutMindMap,
 } from "../logic/mind-map-layout";
+import { MIND_MAP_MOTION_STYLE } from "../logic/mind-map-motion";
 import {
   type RemoteCursorStore,
   usePeerDraggingNoteIds,
@@ -961,6 +962,10 @@ export function RoomBoardCanvas({
         (note) => note.visibility === "shared" && !hiddenNoteIds.has(note.id),
       )
     : NO_BRANCH_NOTES;
+  // 枝の形で自動に並べる部屋。
+  const autoLayout = branchAvailable && isAutoLayoutOn(boardFeatures?.features);
+  // 自動で並べる部屋の書きかけは、並べた後の場所が決まってから見える所へ寄せる。
+  const revealDraftRef = useRef(false);
   const branchDrafts = useBranchDrafts({
     notes: draftNotes,
     branches,
@@ -978,12 +983,14 @@ export function RoomBoardCanvas({
       return sent;
     },
     select: selectByKey,
-    reveal: onRevealBounds,
+    reveal: (bounds) => {
+      if (autoLayout) revealDraftRef.current = true;
+      else onRevealBounds?.(bounds);
+    },
   });
   const branchDraft = branchAvailable ? branchDrafts.draft : null;
-  // 枝の形で自動に並べる部屋。書きかけと送ってまだ届かない付箋の場所も取り、たたんだ枝は詰めて
-  // 並べ直す（並べ直すのはこの画面だけ。保存した位置は変えない）。
-  const autoLayout = branchAvailable && isAutoLayoutOn(boardFeatures?.features);
+  // 枝の形で自動に並べる部屋。板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・
+  // たたんだ枝はこの画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
   const draftPending = autoLayout ? branchDrafts.pending() : [];
   const mapPositions =
     autoLayout &&
@@ -1040,8 +1047,22 @@ export function RoomBoardCanvas({
   const branchDraftAt = branchDraft
     ? (mapPositions?.get(BRANCH_DRAFT_ID) ?? branchDraft)
     : null;
+  useLayoutEffect(() => {
+    if (!revealDraftRef.current) return;
+    revealDraftRef.current = false;
+    if (branchDraftAt)
+      onRevealBounds?.({
+        x: branchDraftAt.x,
+        y: branchDraftAt.y,
+        ...boardNoteSize(
+          { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE },
+          noteStyle,
+        ),
+      });
+  });
   // 開いた後に新しく出た付箋（ほかの人が足した・戻した付箋）。マインドマップでは、ふわっと出す。
-  const mountedNoteIdsRef = useRef<ReadonlySet<string> | null>(null);
+  // ふわっと出し終えた付箋もここに足し、たたんだ枝を開き直したときに出し直さない。
+  const mountedNoteIdsRef = useRef<Set<string> | null>(null);
   if (autoLayout && mountedNoteIdsRef.current === null)
     mountedNoteIdsRef.current = new Set(notes.map((note) => note.id));
   const mountedNoteIds = mountedNoteIdsRef.current;
@@ -1057,6 +1078,27 @@ export function RoomBoardCanvas({
             .map((note) => note.id),
         )
       : NO_HIDDEN_NOTES;
+  // 自動で並べる部屋で枝が外れて根になる付箋は、今見えている所に置いてから外す・消す
+  // （根は保存した位置に描くので、置かずに外すと前に置かれた所へ飛ぶ）。
+  const pinAsRoots = (ids: readonly string[]) => {
+    if (!autoLayout || !onPlaceNotes) return;
+    const shown = ids.flatMap((id) => {
+      const note = mapNotes.find((candidate) => candidate.id === id);
+      return note ? [{ id, x: note.x, y: note.y }] : [];
+    });
+    if (shown.length > 0) onPlaceNotes(shown);
+  };
+  const pinChildrenOf = (parentIds: readonly string[]) => {
+    const removing = new Set(parentIds);
+    pinAsRoots(
+      branches
+        .filter(
+          (branch) =>
+            removing.has(branch.parentId) && !removing.has(branch.childId),
+        )
+        .map((branch) => branch.childId),
+    );
+  };
   const singleSelectedId =
     selectedSharedNotes.length === 1 ? selectedSharedNotes[0].id : null;
   // 枝を足すのは（キー・端の＋・真ん中の付箋のどれでも）、選ぶ道具で、つながっていて、
@@ -1137,6 +1179,12 @@ export function RoomBoardCanvas({
     remoteCursorStore,
     remoteCursors,
   );
+  // 誰かが付箋を掴んでいる間は、並び替えの動きを付けない（掴んだ根と一緒に子もすぐ動かす）。
+  const mapMoving =
+    autoLayout &&
+    draggingNoteId === null &&
+    localDraggingNoteId === null &&
+    peerDraggingNoteIds.size === 0;
   const orderedNotes = mapNotes
     .filter((note) => !hiddenNoteIds.has(note.id))
     .sort((left, right) => Number(right.excluded) - Number(left.excluded));
@@ -1673,6 +1721,7 @@ export function RoomBoardCanvas({
     const ids = selectedSharedNotes.map((note) => note.id);
     keepFocusOnBoard();
     onSelect(null);
+    pinChildrenOf(ids);
     for (const id of ids) onNoteDelete(id);
   }
 
@@ -1681,6 +1730,7 @@ export function RoomBoardCanvas({
     if (selectedNoteId === noteId) {
       onSelect(null);
     }
+    pinChildrenOf([noteId]);
     onNoteDelete(noteId);
   }
 
@@ -1916,8 +1966,8 @@ export function RoomBoardCanvas({
           selectionIds.includes(note.id)));
     const positionTransition = isOwnMovingNote
       ? ""
-      : autoLayout && !isRemoteDrag
-        ? `${styles.mapNote}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
+      : autoLayout && (mapMoving || !isRemoteDrag)
+        ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
         : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
@@ -1935,10 +1985,19 @@ export function RoomBoardCanvas({
             ? `idea-value-feasibility-map-note-${note.id}`
             : `board-note-${note.id}`
         }
+        onAnimationEnd={
+          enteringNoteIds.has(note.id)
+            ? (event) => {
+                if (event.target === event.currentTarget)
+                  mountedNoteIdsRef.current?.add(note.id);
+              }
+            : undefined
+        }
         data-map-x={isIdeaValueFeasibilityMapVisible ? note.x : undefined}
         data-map-y={isIdeaValueFeasibilityMapVisible ? note.y : undefined}
         style={{
           ...position,
+          ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
           zIndex: isTemporarilyFront
             ? TEMPORARY_FRONT_Z_INDEX
             : note.excluded
@@ -2350,10 +2409,14 @@ export function RoomBoardCanvas({
                         branch={
                           branchAvailable
                             ? {
-                                actions: branchActionsFor(
-                                  selectedSharedNotes,
-                                  branches,
-                                ),
+                                actions: {
+                                  ...branchActionsFor(
+                                    selectedSharedNotes,
+                                    branches,
+                                  ),
+                                  // 自動で並べる部屋では、並べ直す必要がない。
+                                  ...(autoLayout ? { arrange: null } : {}),
+                                },
                                 onConnect: () => {
                                   const connect = branchActionsFor(
                                     selectedSharedNotes,
@@ -2369,6 +2432,7 @@ export function RoomBoardCanvas({
                                 onDisconnect: () => {
                                   const childId = selectedSharedNotes[0]?.id;
                                   if (!childId) return;
+                                  pinAsRoots([childId]);
                                   onDisconnectBranch?.(childId);
                                   onBranchToolUsed?.("disconnect");
                                 },
@@ -2601,7 +2665,7 @@ export function RoomBoardCanvas({
                       : branches
                   }
                   colorful={autoLayout}
-                  animate={autoLayout}
+                  animate={mapMoving}
                   entering={enteringNoteIds}
                 />
               ) : null}
@@ -2614,15 +2678,16 @@ export function RoomBoardCanvas({
                   branches={branches}
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}
-                  animate={autoLayout}
+                  animate={mapMoving}
                 />
               ) : null}
               {branchDraft && !isIdeaValueFeasibilityMapVisible ? (
                 <div
-                  className={`pointer-events-auto absolute ${autoLayout ? styles.mapNote : ""}`}
+                  className={`pointer-events-auto absolute ${mapMoving ? styles.mapNote : ""}`}
                   style={{
                     left: branchDraftAt?.x ?? branchDraft.x,
                     top: branchDraftAt?.y ?? branchDraft.y,
+                    ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
                     zIndex: TEMPORARY_FRONT_Z_INDEX,
                   }}
                 >

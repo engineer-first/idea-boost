@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BoardFeaturesSchema,
+  BoardFeaturesStateSchema,
   DEFAULT_BOARD_FEATURES,
   isAutoLayoutOn,
   isBoardFeatureOn,
@@ -44,5 +45,15 @@ describe("フリーボードで使う機能", () => {
     expect(
       BoardFeaturesSchema.safeParse({ pen: true, autoLayout: true }).success,
     ).toBe(true);
+  });
+
+  // 後から機能を足しても、それを知らない画面が部屋を読めるよう、サーバーから届く機能は知らない名前を捨てて読む。
+  it("サーバーから届く機能は、知らない名前を捨てて読む", () => {
+    expect(
+      BoardFeaturesStateSchema.parse({ pen: true, later: true, hold: false }),
+    ).toEqual({ pen: true, hold: false });
+    expect(BoardFeaturesStateSchema.safeParse({ hold: true }).success).toBe(
+      false,
+    );
   });
 });

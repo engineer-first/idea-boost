@@ -125,5 +125,29 @@ describe("フリーボードの枝", () => {
       act(() => vi.advanceTimersByTime(400));
       expect(lineTo(container, "b")?.getAttribute("d")).toBe(final);
     });
+
+    it("大きさだけが変わったときは、線もすぐ付箋の端に付け直す", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+          "Date",
+          "setTimeout",
+        ],
+      });
+      const wider = notes.map((note) =>
+        note.id === "root" ? { ...note, width: note.width - 60 } : note,
+      );
+      const { container: still } = render(
+        <BoardBranchLines notes={wider} branches={branches} />,
+      );
+      const final = lineTo(still, "b")?.getAttribute("d");
+      const { container, rerender } = render(
+        <BoardBranchLines notes={notes} branches={branches} animate />,
+      );
+      rerender(<BoardBranchLines notes={wider} branches={branches} animate />);
+      expect(lineTo(container, "b")?.getAttribute("d")).toBe(final);
+    });
   });
 });

@@ -31,7 +31,10 @@ import {
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
 import { BoardBranchSchema } from "./board-branch";
-import { BoardFeaturesSchema } from "./board-features";
+import {
+  BoardFeaturesSchema,
+  BoardFeaturesStateSchema,
+} from "./board-features";
 import {
   BOARD_IMAGE_LIMIT,
   BoardImagePlacementSchema,
@@ -1202,7 +1205,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("room:board-features-changed"),
-    features: BoardFeaturesSchema,
+    features: BoardFeaturesStateSchema,
     operationId: z.guid(),
   }),
   z.strictObject({
@@ -1337,7 +1340,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。
     startPhase: StartPhaseSchema.optional(),
     // フリーボードで使う機能。欠落は旧サーバーで、既定のとおり使える（切り替えられない）。
-    boardFeatures: BoardFeaturesSchema.optional(),
+    boardFeatures: BoardFeaturesStateSchema.optional(),
     // 盤面の付箋の形。欠落は旧サーバーで、付箋型のまま（選べない）。
     noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
