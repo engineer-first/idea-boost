@@ -894,9 +894,21 @@ function NoteReadingPreview({ args }: { args: RoomBoardCanvasStoryProps }) {
   );
 }
 
+// 本流の板の付箋は書いた本人だけが直せる。読む人が自分で書いた付箋を、その場で直して読む。
+const NOTE_READER = "11111111-1111-4111-8111-111111111111";
+
 export const InteractiveNoteReading: Story = {
   args: {
-    notes: [buildNote({ content: "読む本文", fontSize: 16, x: 800, y: 500 })],
+    currentUserId: NOTE_READER,
+    notes: [
+      buildNote({
+        authorId: NOTE_READER,
+        content: "読む本文",
+        fontSize: 16,
+        x: 800,
+        y: 500,
+      }),
+    ],
     phase: STEP_1_2,
     permissions: getBoardPermissions(STEP_1_2),
   },
@@ -908,6 +920,7 @@ export const InteractiveIdeaMapReading: Story = {
   args: {
     notes: [
       buildNote({
+        authorId: NOTE_READER,
         content: `${"全文を順に読む。".repeat(250).slice(0, 1998)}末尾`,
         fontSize: 24,
         x: 50,
