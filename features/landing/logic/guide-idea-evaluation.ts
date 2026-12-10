@@ -15,7 +15,7 @@ export const ideaEvaluationGuide: Guide = {
     "アイデア 評価 方法",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "matrix", totalTime: "PT30M" },
   sections: [
     {
@@ -223,6 +223,11 @@ export const ideaEvaluationGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "アイデアの評価基準には何がありますか？",
+      answer:
+        "基本は「効果（インパクト）：どれだけ困りごとが解けるか」と「実現性：手間・お金・時間で実現できるか」の2つで、目的に応じて「需要」「新しさ」「チームのやりたさ」などを足します。基準は評価の前に決め、まず一人ずつ評価してから話し合います。",
+    },
     {
       question: "アイデアの評価基準は、何個くらいがよいですか？",
       answer:

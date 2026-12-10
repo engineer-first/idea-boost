@@ -65,7 +65,9 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
           !(await isAllowedAccount(handlerEnv, props.data.userId))
         )
           return new Response(null, { status: 401 });
-        return handlePrdMcp(request, handlerEnv, props.data.userId);
+        return handlePrdMcp(request, handlerEnv, props.data.userId, (promise) =>
+          ctx.waitUntil(promise),
+        );
       },
     },
     defaultHandler: {
@@ -222,7 +224,7 @@ function consentPage(details: ConsentDescription, handle: string): string {
     : "<p>この AI の名前は、AI が自分で名乗ったものです。</p>";
   return `<h1>${escapeHtml(details.clientName)} を Idea Boost につなぎますか？</h1>
 ${origin}
-<p>許可すると、この AI はあなたとして、あなたが見られる成果を読み、PRD の下書きを書けます。ほかの人の成果や、ルームの付箋は読みません。</p>
+<p>許可すると、この AI はあなたとして、あなたが見られる成果を読み、PRD の下書きを書けます。頼むと、あなたのルームに AI として入り、盤面に共有された付箋を読み、付箋を書き、投票します。名前や、ほかの人の手元の付箋は読みません。</p>
 <p>送り先：<strong>${escapeHtml(details.redirectHost)}</strong></p>
 ${details.redirectIsLoopback ? '<p class="note">送り先はこのパソコンの中のアプリです。いま自分でつなぎ始めたときだけ許可してください。</p>' : ""}
 <form method="post">

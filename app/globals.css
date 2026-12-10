@@ -41,6 +41,8 @@
   --color-vote-objective-soft: var(--ib-color-vote-objective-soft);
   --color-vote-objective-text: var(--ib-color-vote-objective-text);
   --color-ai: var(--ib-color-ai);
+  --color-ai-seat: var(--ib-color-ai-seat);
+  --color-ai-seat-soft: var(--ib-color-ai-seat-soft);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);

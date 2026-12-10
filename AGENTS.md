@@ -78,8 +78,8 @@ IssueはWhyと提供したい体験を短く伝え、PBI本文冒頭のユーザ
   CI は変更範囲で検査を省くため、push 前に必要な検査をローカルで通す
   （回すタイミングは[テスト方針](docs/development/testing.md#ci-で回すタイミング)）。
   文書のみの変更はリンク・記載内容・整形を検証する。
-- 画面の配置・到達性を変えたら、push 前に `npm run test:browser:related` で関係する browser の spec だけを回す
-  （browser は PR では回らず本番の便の前で回るので、ここで落とさないと便が止まる。[ADR 0050](docs/adr/0050-browser-before-release-train.md)）。
+- 画面の配置・到達性を変えた PR は、CI の `layout` が関係する browser の spec を PC・iPad 幅で回す（[ADR 0053](docs/adr/0053-layout-check-on-ui-prs.md)）。
+  スマホ幅は便の前でだけ回るので、push 前に `npm run test:browser:related` で手元でも回す。
 - 完了報告には変更内容、実行した検証と結果、未検証事項や残る問題を短く示す。
 
 ## 指示の保守

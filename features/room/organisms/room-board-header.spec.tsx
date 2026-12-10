@@ -398,6 +398,39 @@ describe("RoomBoardHeader", () => {
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeEnabled();
   });
+  it("接続中が自分 1 人なら、1 票入れたところで次へ進める（ADR 0037 の 1 人の例外）", () => {
+    const members = buildMembers(1, ME);
+    const props = setupProps({
+      phase: buildPhaseStep(4),
+      members,
+      progress: connectedProgress(members),
+      completedVoterIds: [],
+      hasCastVote: false,
+    });
+    const { rerender } = render(<RoomBoardHeader {...props} />);
+    expect(
+      screen.getByRole("button", { name: "次のステップへ" }),
+    ).toBeDisabled();
+    rerender(<RoomBoardHeader {...props} hasCastVote />);
+    expect(
+      screen.getByRole("button", { name: "次のステップへ" }),
+    ).toBeEnabled();
+    // 票を使い切ったわけではないので、投票完了の印は出さない。
+    expect(screen.queryByTestId("vote-completion-indicator")).toBeNull();
+  });
+  it("接続中が 2 人なら、自分が 1 票入れただけでは次へ進めない", () => {
+    const members = buildMembers(2, ME);
+    setup({
+      phase: buildPhaseStep(4),
+      members,
+      progress: connectedProgress(members),
+      completedVoterIds: [],
+      hasCastVote: true,
+    });
+    expect(
+      screen.getByRole("button", { name: "次のステップへ" }),
+    ).toBeDisabled();
+  });
   it("成果公開が切断中に無効なときは強調しない", () => {
     setup({
       phase: buildPhaseStep(5, 3),
@@ -1098,6 +1131,27 @@ describe("RoomBoardHeader", () => {
     expect(
       screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
     ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
+  });
+
+  it("AI の席は人の数に入れず、一覧に名前も持ち主も出さずに並べる", () => {
+    setup({ aiSeatCount: 2 });
+
+    expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人・AI 2" }));
+    const rows = screen.getAllByTestId("ai-seat-row");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveTextContent(/^AI$/);
+      expect(within(row).queryByRole("button")).toBeNull();
+    }
+  });
+
+  it("AI の席が無ければ一覧にも HUD にも出さない", () => {
+    setup();
+
+    expect(screen.queryByTestId("member-ai-seat-marks")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    expect(screen.queryByTestId("ai-seat-row")).toBeNull();
   });
 
   it("狭い画面では進行HUDの幅を守り、操作HUDを折り返せる", () => {

@@ -10,7 +10,13 @@
 // フェーズモデル:
 // - lobby: 開始前ロビー（メンバー確認・招待）。
 // - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
+
 import { z } from "zod";
+import {
+  AiRequestCreateSchema,
+  AiRequestIdSchema,
+  AiRequestsStateSchema,
+} from "./ai-requests";
 import {
   AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
   AutoGroupingRejectReasonSchema,
@@ -33,7 +39,7 @@ import {
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
-import { RoomContinuationSchema } from "./canvas-continuation";
+import { PrdCardSchema, RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { FlowStepsSchema } from "./flow-steps";
 import {
@@ -53,6 +59,10 @@ import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { NoteStyleSchema } from "./note-style";
+import {
+  PERSPECTIVE_QUESTIONS_ROOM_LIMIT,
+  PerspectiveQuestionsSchema,
+} from "./perspective-questions";
 import { RoomPhaseSchema } from "./phase";
 import {
   RecipeConsultSceneSchema,
@@ -130,6 +140,8 @@ export const DotVoteStickerSchema = z.object({
   kind: DotVoteKindSchema,
   x: VoteStickerCoordinateSchema,
   y: VoteStickerCoordinateSchema,
+  // 参加者がつないだ AI の席（ADR 0055）が貼ったシール。RoomDO が射影で付ける。誰の AI かは含めない。
+  ai: z.literal(true).optional(),
 });
 export type DotVoteSticker = z.infer<typeof DotVoteStickerSchema>;
 
@@ -229,6 +241,8 @@ export const NoteSchema = z.object({
   // 投票中は受信者本人のシールだけ、結果ステップでは全シールを返す。
   // 票数を使う従来の結果UIは dotVotes を引き続き読む。
   dotVoteStickers: z.array(DotVoteStickerSchema).default([]),
+  // 参加者がつないだ AI の席（ADR 0055）が書いた付箋。人が書き直しても残る。誰の AI かは含めない。
+  aiAuthored: z.literal(true).optional(),
 });
 
 export type ProtocolNote = z.infer<typeof NoteSchema>;
@@ -354,6 +368,10 @@ export const MemberSchema = z.object({
   avatarId: MemberAvatarIdSchema.optional(),
 });
 export type ProtocolMember = z.infer<typeof MemberSchema>;
+
+// 参加者がつないだ AI の席（ADR 0055）。全員に配る。名前も持ち主も持たない。
+export const AiSeatSchema = z.strictObject({ seatId: z.guid() });
+export type AiSeat = z.infer<typeof AiSeatSchema>;
 
 // 共有順・発表進捗は全員共有。付箋や非公開の作業情報は含めない。
 export const SharingStateSchema = z.object({
@@ -613,6 +631,26 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("room:recipe-consult"),
     scene: RecipeConsultSceneSchema,
     operationId: z.guid(),
+  }),
+  // 続きのキャンバスの PRD の札を置く（ADR 0052）。もう札があれば置かず、押した人へ今の札を返す。
+  z.strictObject({
+    type: z.literal("prd-card:place"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
+  }),
+  z.strictObject({
+    type: z.literal("prd-card:move"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
+  }),
+  // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0057）。
+  z.strictObject({
+    type: z.literal("ai-request:create"),
+    request: AiRequestCreateSchema,
+  }),
+  z.strictObject({
+    type: z.literal("ai-request:cancel"),
+    id: AiRequestIdSchema,
   }),
   // 続きのキャンバスの依頼文の雛形。自分だけの下書きを残す（空なら消して雛形に戻す）。
   z.strictObject({
@@ -1195,6 +1233,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
+  // 別の立場からの問いが出た（ADR 0057）。付箋を書いた本人だけへ。問いだけを運ぶ。
+  z.strictObject({
+    type: z.literal("perspective-questions:ready"),
+    questions: PerspectiveQuestionsSchema,
+  }),
   // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
   z.strictObject({
     type: z.literal("stitch-prompt:examples-updated"),
@@ -1211,6 +1254,16 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("free-investment:mine"),
     presentationId: z.guid(),
     entries: z.array(FreeInvestmentEntrySchema).max(100),
+  }),
+  // 続きのキャンバスの PRD の札の位置（ADR 0052）。
+  z.strictObject({
+    type: z.literal("prd-card:updated"),
+    card: PrdCardSchema,
+  }),
+  // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0057）。本人にだけ送る。
+  z.strictObject({
+    type: z.literal("ai-requests:updated"),
+    state: AiRequestsStateSchema,
   }),
   // 全部締め切った後の案ごとの合計。次の発表を始めると null。
   z.strictObject({
@@ -1253,6 +1306,15 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
+    // 本人に出た別の立場からの問い（ADR 0057）。欠落は旧サーバーか、まだ出ていない。
+    perspectiveQuestions: z
+      .array(PerspectiveQuestionsSchema)
+      .max(PERSPECTIVE_QUESTIONS_ROOM_LIMIT)
+      .optional(),
+    /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
+    prdCard: PrdCardSchema.nullable().optional(),
+    /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
+    aiRequests: AiRequestsStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),
     freeInvestment: FreeInvestmentSnapshotSchema.optional(),
@@ -1281,6 +1343,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     notes: z.array(NoteSchema),
     groups: z.array(GroupSchema).optional(),
     members: z.array(MemberSchema),
+    // 欠落は旧サーバー。AI の席は members に入れない（発表順・接続中に数えない）。
+    aiSeats: z.array(AiSeatSchema).optional(),
     phase: RoomPhaseSchema,
     phaseRevision: z.int().nonnegative().default(0),
     // RoomDOの工程履歴に基づく現在フェーズの追加執筆。開閉状態は同期しない。
@@ -1436,6 +1500,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("member_joined"),
     member: MemberSchema,
+  }),
+  z.strictObject({
+    type: z.literal("ai-seat:joined"),
+    seat: AiSeatSchema,
   }),
   z.strictObject({
     type: z.literal("member:avatar-updated"),

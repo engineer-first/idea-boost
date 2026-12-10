@@ -21,7 +21,12 @@ import {
 } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
-import type { ContinuationCard } from "@/contracts/canvas-continuation";
+import {
+  type ContinuationCard,
+  PRD_CARD_HEIGHT,
+  PRD_CARD_WIDTH,
+  type PrdCard,
+} from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
@@ -48,6 +53,7 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
+import { placeBoardImages } from "../logic/board-image-layout";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
@@ -57,6 +63,7 @@ import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import type { Member } from "../logic/room-reducer";
@@ -93,10 +100,12 @@ import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
+import { PrdCardTool } from "../molecules/prd-card-tool";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
+import { ContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomePrd } from "./outcome-prd";
@@ -1149,8 +1158,17 @@ export function RoomBoard({
         })),
       ...roomState.images,
       ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
+      ...(roomState.prdCard
+        ? [
+            {
+              ...roomState.prdCard,
+              width: PRD_CARD_WIDTH,
+              height: PRD_CARD_HEIGHT,
+            },
+          ]
+        : []),
     ],
-    [notes.notes, roomState.images, continuationAreas],
+    [notes.notes, roomState.images, continuationAreas, roomState.prdCard],
   );
   const placeBoardImageSources = useCallback(
     (sources: BoardImageSource[]) => {
@@ -1197,26 +1215,113 @@ export function RoomBoard({
         (member) => member.userId === investCase.presenter.userId,
       )
     : undefined;
+  // 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、ここは位置だけを持つ。
+  const prdOrigin = freeBoardPhase
+    ? (roomState.continuation?.originRoomId ?? null)
+    : null;
+  const prdCard = roomState.prdCard;
+  const [prdOpen, setPrdOpen] = useState(false);
+  const prdRevealPending = useRef(false);
+  const revealWorldCenter = boardInteractions.revealWorldCenter;
+  const revealPrdCard = useCallback(
+    (card: PrdCard) =>
+      revealWorldCenter?.({
+        x: card.x + PRD_CARD_WIDTH / 2,
+        y: card.y + PRD_CARD_HEIGHT / 2,
+      }),
+    [revealWorldCenter],
+  );
+  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
+  useEffect(() => {
+    if (!prdCard || !prdRevealPending.current) return;
+    prdRevealPending.current = false;
+    revealPrdCard(prdCard);
+  }, [prdCard, revealPrdCard]);
+  const pressPrdTool = useCallback(() => {
+    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
+    if (isPhoneBoard) setPrdOpen(true);
+    if (prdCard) {
+      revealPrdCard(prdCard);
+      return;
+    }
+    const viewport = boardScrollerRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    const area = freeBoardPlacementArea({
+      size: { width: rect.width, height: rect.height },
+      insets: getBoardFitInsets(viewport),
+      camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+    });
+    if (!area) return;
+    // 画面を貼るときと同じく、見えている所で札・付箋・画面と重ならない所に置く。
+    const [spot] = placeBoardImages(
+      [{ width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }],
+      area,
+      boardImageObstacles(),
+    );
+    if (!spot) return;
+    prdRevealPending.current = true;
+    send({
+      type: "prd-card:place",
+      x: Math.round(spot.x),
+      y: Math.round(spot.y),
+    });
+  }, [
+    isPhoneBoard,
+    prdCard,
+    revealPrdCard,
+    boardScrollerRef,
+    boardLiveCamera,
+    boardCamera,
+    boardImageObstacles,
+    send,
+  ]);
+  const prdMaterials = useCallback(
+    () =>
+      boardMaterialsFromRoom(
+        roomState.images,
+        boardImageTexts,
+        investmentResult,
+      ),
+    [roomState.images, boardImageTexts, investmentResult],
+  );
   const imageBoard = freeBoardPhase
     ? {
         layer: (
-          <BoardImageLayer
-            images={roomState.images}
-            srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
-            codeTexts={boardImageTexts}
-            selectedIds={boardImages.selectedIds}
-            disabled={!imageBoardEnabled}
-            getZoom={() =>
-              (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
-            }
-            onSelect={boardImages.select}
-            onMove={boardImages.move}
-            onDelete={boardImages.removeSelected}
-            onOpen={setOpenImageId}
-            onClearSelection={boardImages.clearSelection}
-            onDraggingChange={setBoardImageDragging}
-            investmentTotals={imageInvestmentTotals}
-          />
+          <>
+            {prdOrigin && prdCard ? (
+              <ContinuationPrd
+                key={prdOrigin}
+                originRoomId={prdOrigin}
+                card={prdCard}
+                open={prdOpen}
+                onOpenChange={setPrdOpen}
+                disabled={connectionStatus !== "open"}
+                getZoom={() =>
+                  (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
+                }
+                onMove={(x, y) => send({ type: "prd-card:move", x, y })}
+                materials={prdMaterials}
+              />
+            ) : null}
+            <BoardImageLayer
+              images={roomState.images}
+              srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
+              codeTexts={boardImageTexts}
+              selectedIds={boardImages.selectedIds}
+              disabled={!imageBoardEnabled}
+              getZoom={() =>
+                (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
+              }
+              onSelect={boardImages.select}
+              onMove={boardImages.move}
+              onDelete={boardImages.removeSelected}
+              onOpen={setOpenImageId}
+              onClearSelection={boardImages.clearSelection}
+              onDraggingChange={setBoardImageDragging}
+              investmentTotals={imageInvestmentTotals}
+            />
+          </>
         ),
         actions:
           selectedBoardImages.length > 0 && !boardImageDragging
@@ -1583,15 +1688,27 @@ export function RoomBoard({
           ) : undefined
         }
         promptTool={
-          freeBoardPhase && stitchPrompt.available
+          freeBoardPhase && (stitchPrompt.available || prdOrigin)
             ? (buttonClassName, side) => (
-                <StitchPromptTool
-                  buttonClassName={buttonClassName}
-                  side={side}
-                  open={stitchPrompt.open}
-                  disabled={connectionStatus !== "open"}
-                  onToggle={() => stitchPrompt.setOpen(!stitchPrompt.open)}
-                />
+                <>
+                  {stitchPrompt.available ? (
+                    <StitchPromptTool
+                      buttonClassName={buttonClassName}
+                      side={side}
+                      open={stitchPrompt.open}
+                      disabled={connectionStatus !== "open"}
+                      onToggle={() => stitchPrompt.setOpen(!stitchPrompt.open)}
+                    />
+                  ) : null}
+                  {prdOrigin ? (
+                    <PrdCardTool
+                      buttonClassName={buttonClassName}
+                      side={side}
+                      disabled={connectionStatus !== "open"}
+                      onPress={pressPrdTool}
+                    />
+                  ) : null}
+                </>
               )
             : undefined
         }
@@ -1745,6 +1862,8 @@ export function RoomBoard({
         failureNotice={failureNotice}
         draggingNoteId={notes.frontNoteId}
         members={roomState.members}
+        aiSeatCount={roomState.aiSeats.length}
+        perspectiveQuestions={roomState.perspectiveQuestions}
         currentUserId={currentUserId}
         completedVoterIds={roomState.completedVoterIds}
         progress={roomState.progress}

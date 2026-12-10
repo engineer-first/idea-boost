@@ -5,10 +5,15 @@ export type RoomOutcome = {
   issue: string | null;
   hmw: string | null;
   idea: string;
+  /** 1 人で決めた成果。見出しで「チーム」と言わない（ADR 0037 の 1 人の例外）。 */
+  solo?: true;
 };
 
 /** 成果の見出しと3項目の見出し。テキストの保存・コピーと PNG で同じ言葉を使う。 */
-export function outcomeLabels(locale: AppLocale): {
+export function outcomeLabels(
+  locale: AppLocale,
+  solo = false,
+): {
   title: string;
   issue: string;
   hmw: string;
@@ -16,13 +21,13 @@ export function outcomeLabels(locale: AppLocale): {
 } {
   return locale === "en"
     ? {
-        title: "Team results",
+        title: solo ? "Results" : "Team results",
         issue: "1. Selected challenge",
         hmw: "2. Selected question",
         idea: "3. Selected idea",
       }
     : {
-        title: "チームで決めた成果",
+        title: solo ? "決めた成果" : "チームで決めた成果",
         issue: "1. 決定した課題",
         hmw: "2. 決定した問い",
         idea: "3. 採用したアイデア",
@@ -43,7 +48,7 @@ export function formatOutcomeText(
     hour: "2-digit",
     minute: "2-digit",
   }).format(exportedAt);
-  const labels = outcomeLabels(locale);
+  const labels = outcomeLabels(locale, outcome.solo === true);
   return [
     labels.title,
     locale === "en" ? `Exported: ${date}` : `出力日: ${date}`,

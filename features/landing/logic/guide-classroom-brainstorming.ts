@@ -15,7 +15,7 @@ export const classroomBrainstormingGuide: Guide = {
     "研修 アイデア出し ワーク",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "ninety-minutes", totalTime: "PT90M" },
   sections: [
     {
@@ -237,6 +237,11 @@ export const classroomBrainstormingGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "授業でアイデア出しのワークはどう進めますか？",
+      answer:
+        "お題を「どうしたら〜できる？」の問いにしておき、4〜6人の班で、黙って書く時間と共有する時間を分けて進めます。選ぶ基準は投票の前に示します。50分なら問いを先生が渡して案出しと投票から、90分なら困りごとから一案までが目安です。",
+    },
     {
       question: "授業でアイデア出しをするとき、班は何人がよいですか？",
       answer:

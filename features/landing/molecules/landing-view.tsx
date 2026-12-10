@@ -13,7 +13,6 @@ import {
   landingLinkClass,
 } from "../logic/landing-styles";
 import styles from "./landing.module.css";
-import { LandingAuthorSection } from "./landing-author-section";
 import { LandingBackgroundSection } from "./landing-background-section";
 import { LandingFaqSection } from "./landing-faq-section";
 import { LandingFeaturesSection } from "./landing-features-section";
@@ -32,8 +31,6 @@ export type LandingViewProps = {
   locale: AppLocale;
   /** ブラウザが望む言語。表示中と違うときだけ、その言語の版への案内を出す。 */
   browserLocale?: AppLocale;
-  /** /about だけ、書き手（つくっている人）の紹介を出す。 */
-  showAuthor?: boolean;
 };
 
 export function LandingView({
@@ -41,7 +38,6 @@ export function LandingView({
   entry,
   locale,
   browserLocale = locale,
-  showAuthor = false,
 }: LandingViewProps) {
   const copy = getLandingContent(locale).landingCopy;
   const otherLanguage =
@@ -142,7 +138,6 @@ export function LandingView({
         <LandingFlowSection locale={locale} />
         <LandingStartSection locale={locale} entry={entry} />
         <LandingBackgroundSection locale={locale} />
-        {showAuthor && <LandingAuthorSection locale={locale} />}
         <LandingFaqSection locale={locale} />
       </div>
       <footer>

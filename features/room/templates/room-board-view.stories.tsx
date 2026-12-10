@@ -2701,3 +2701,39 @@ export const FreeBoardPen: Story = {
     ).toBeVisible();
   },
 };
+
+// 1 人で書くステップで 3 枚書いたところ。問いはまだ届いていない。
+export const SoloWriting: Story = {
+  name: "1 人で書く",
+  args: {
+    phase: STEP_1_1,
+    notes: [],
+    members: buildMembers(1, ME),
+    interactions: {
+      ...INTERACTIONS,
+      privateNotes: buildNotes(3).map((note) => ({
+        ...note,
+        visibility: "private" as const,
+      })),
+    },
+  },
+};
+
+// 3 枚書いた後に、別の立場からの問いがマイ付箋の書く欄に届いた状態（ADR 0056）。
+export const SoloWritingWithPerspectiveQuestions: Story = {
+  name: "1 人で書く・別の立場からの問い",
+  args: {
+    ...SoloWriting.args,
+    perspectiveQuestions: [
+      {
+        phase: 1,
+        step: 1,
+        questions: [
+          "毎日使う現場の人は、どこで一番時間を取られている？",
+          "初めて使う人がつまずくのは、どの場面？",
+          "お金を払う人から見て、困りごとはどう見える？",
+        ],
+      },
+    ],
+  },
+};

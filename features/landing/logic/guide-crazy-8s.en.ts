@@ -11,7 +11,7 @@ export const crazy8sGuideEn: Guide = {
     "Crazy 8s is a fast sketching exercise: fold a sheet of paper into eight frames and sketch one idea per frame, one minute each, for eight minutes. The steps are: (1) fold the paper three times to make eight panels, (2) set a timer for eight minutes, (3) move to the next frame every minute, and (4) share your sheet when time is up. In the GV design sprint it is the third step of Tuesday's sketching. Remote teams can sketch on paper and share photos, or use eight frames on an online whiteboard.",
   keywords: ["crazy 8s", "crazy eights exercise", "crazy 8s template"],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "steps", totalTime: "PT20M" },
   sections: [
     {
@@ -184,6 +184,11 @@ export const crazy8sGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What is Crazy 8s and how do you do it?",
+      answer:
+        "Crazy 8s is a fast sketching exercise: fold a sheet of paper into eight frames and sketch one idea per frame, one minute each, for eight minutes. Fold the paper three times, set an eight-minute timer, move to the next frame every minute, and share your sheet when time is up. In the GV design sprint, it is part of Tuesday's sketching.",
+    },
     {
       question: "Do I need to be good at drawing for Crazy 8s?",
       answer:

@@ -309,6 +309,9 @@
       }
     }
   },
+  "perspectiveQuestions": {
+    "label": "Questions from other standpoints"
+  },
   "boardHeader": {
     "votingComplete": "Voting complete",
     "leaving": "Leaving…",
@@ -320,8 +323,10 @@
     "allReady": "Everyone ready",
     "allVotesComplete": "Everyone has finished voting",
     "participantsCount": "Participants ({count})",
+    "participantsCountWithAi": "Participants ({count}) · AI ({ai})",
     "openParticipants": "Open participant list",
     "participantsList": "Participants",
+    "aiSeat": "AI",
     "participantRename": "Change {name}'s display name",
     "you": "You",
     "startFirstPresenter": "Start the first presenter",
@@ -898,6 +903,7 @@
   },
   "roomOutcome": {
     "title": "Team results",
+    "titleSolo": "Results",
     "unavailableAuth": "You do not have permission to view these results. Reopen them from “View past outcomes” on the home page.",
     "unavailableConnection": "You are disconnected. The previously received results may be out of date. Reconnect before viewing or saving them.",
     "unavailableOutcome": "We could not retrieve all decisions. Reconnect before viewing or saving the results.",
@@ -1231,6 +1237,10 @@
         "label": "Solution",
         "hint": "How the chosen idea solves the problem."
       },
+      "screens": {
+        "label": "Screens and flow",
+        "hint": "The screens people move through, in order. You can use the screens and investment totals from the canvas."
+      },
       "features": {
         "label": "Features",
         "hint": "What to build first. Fewer means you can test sooner."
@@ -1256,6 +1266,31 @@
       "start": "Start in Claude from this outcome",
       "prompt": "Draft a PRD from my Idea Boost outcome (room ID: {roomId}). Use get_prd_context to read what we decided and the current draft, then save one empty section at a time with save_prd_draft. Ask me before rewriting a section a person wrote.",
       "connect": "Connect your AI"
+    }
+  },
+  "prdCard": {
+    "tool": "PRD",
+    "toolHint": "Place or show the PRD card",
+    "title": "PRD",
+    "lead": "This is the same document as the outcome's PRD. What you write here appears there at the same time.",
+    "open": "Open full screen",
+    "move": "Move the PRD card",
+    "empty": "Not written yet",
+    "byAi": "AI",
+    "loading": "Loading…",
+    "unavailable": "Couldn't load the PRD. Open it full screen to try again.",
+    "insertMaterials": "Add screens and investments from the board",
+    "noMaterials": "There are no screens or investment results on the board yet.",
+    "continueAi": "Ask your AI to continue",
+    "continuePrompt": "Continue the \"{section}\" section of the PRD for the Idea Boost outcome (room ID: {roomId}). Read the current text, the decisions, and the board materials with get_prd_context, then add to the section without removing what is there, and save it with save_prd_draft.",
+    "materials": {
+      "screensHeading": "Screens on the board (as copied)",
+      "image": "Screen {number} (image)",
+      "codeOnly": "Screen {number} (code)",
+      "code": "Screen {number} (code): {summary}",
+      "investmentHeading": "Investment totals (budget ${budget}; one input, not the deciding factor)",
+      "total": "Presentation {order} (screen {screens}): ${amount}",
+      "totalNoScreens": "Presentation {order} (no screens): ${amount}"
     }
   },
   "outcomeMockup": {
@@ -2298,7 +2333,7 @@
     },
     "title": "Connect your own AI",
     "lead": "Once connected, your AI reads your Idea Boost outcomes, drafts the PRD, and saves it here.",
-    "scope": "Your AI can read only the outcomes you can see and their PRD drafts. It doesn't read sticky notes or other people's outcomes. Usage is paid under your own AI plan.",
+    "scope": "Your AI can read only the outcomes you can see, their PRD drafts, and the sticky notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
     "lastUsed": "{name} · last used {date}",
@@ -2325,6 +2360,8 @@
     "afterLead": "Ask your AI like this, and it picks one of your outcomes and drafts the PRD.",
     "prompt": "Draft a PRD from my Idea Boost outcomes. Show my outcomes with list_my_rooms and ask me which one to use.",
     "copyPrompt": "Copy the request",
+    "roomPrompt": "Join my Idea Boost room and come up with ideas with me",
+    "copyRoomPrompt": "Copy the room request",
     "tools": {
       "claude": {
         "name": "Claude",

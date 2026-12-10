@@ -16,7 +16,7 @@ export const onlineIcebreakerGuideEn: Guide = {
     "icebreakers before brainstorming",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "purpose",
@@ -268,6 +268,11 @@ export const onlineIcebreakerGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What are good online icebreakers for virtual meetings?",
+      answer:
+        "The easiest ones have a clear speaking order (a one-word check-in, show something on your desk), let everyone type in the chat at once, or warm up idea generation (uses for a paper clip). Pick one that gets everyone to speak once in about five minutes; ending with “a small annoyance from this week” leads straight into a brainstorm.",
+    },
     {
       question: "How long should an icebreaker take?",
       answer:

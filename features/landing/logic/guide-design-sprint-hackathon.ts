@@ -15,7 +15,7 @@ export const designSprintHackathonGuide: Guide = {
     "デザインスプリント 開発",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "plan-24", totalTime: "PT24H" },
   sections: [
     {
@@ -221,6 +221,11 @@ export const designSprintHackathonGuide: Guide = {
     },
   ],
   faq: [
+    {
+      question: "ハッカソンでチームのアイデアを短時間で決める方法は？",
+      answer:
+        "最初の2〜3時間で、課題を整理する → 各自が黙って案を描く → 票を参考に1つに決める、まで終えてから開発に入ると、短時間でも一案に決まります。話し合いだけで決めず、一人で考える時間と、ほかの人の票を見ずに入れる投票をはさむのがコツです。Idea Boostには、課題から投票までの手順とタイマーが最初から入っています。",
+    },
     {
       question: "ハッカソンの中でデザインスプリントはできますか？",
       answer:

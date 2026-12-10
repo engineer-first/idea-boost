@@ -100,13 +100,14 @@
 
 ## 自分の AI から PRD を書く（MCP）
 
-参加者が自分の Claude（カスタムコネクタ）などから Idea Boost につなぎ、PRD の下書きを書く入口。費用は各自の AI の契約で払い、Idea Boost の AI（Workers AI）は使わない。
+参加者が自分の Claude（カスタムコネクタ）などから Idea Boost につなぎ、PRD の下書きを書き、進行中のルームに参加者として入る入口。費用は各自の AI の契約で払い、Idea Boost の AI（Workers AI）は使わない。
 
 - 画面の入口は「自分の AI をつなぐ」ダイアログ 1 つ（`features/ai-connect/`）。ログインした人のどの画面からも開ける：共通ヘッダーの右上（ホーム・成果の一覧と詳細など）、盤面とフリーボードの右上の操作欄、成果画面の見出しの右と PRD の段。道具ごとのつなぎ方（Cursor・VS Code は公式の追加リンク、ほかはコピーする 1 行）は `features/ai-connect/ai-connect-tools.ts` に、確かめた公式の説明と日付と一緒に置く。
 - ダイアログは `/api/me/ai-connections` でつなぐ先と、本人がつないだ AI（AI が名乗った名前・つないだ日・最後に使った日）を読む。最後に使った日は、トークンを渡すたび（最初の許可と 1 時間ごとの取り直し）に `OAUTH_KV` の `ib-last-used:<grant ID>` に残し、30 日で消える。許可・トークンの ID や値は返さない。ゲストには `signInRequired` を返し、ダイアログは Google でログインしてから開いた画面へ戻す（`?ai_connect=1`）。
 - 入口は `/api/mcp`（MCP の Streamable HTTP。JSON 応答だけで、状態を持たない）。OAuth は `/api/oauth/authorize`・`/api/oauth/token`・`/api/oauth/register`（動的クライアント登録）と、`/.well-known/oauth-authorization-server`・`/.well-known/oauth-protected-resource/api/mcp`。実装は `workers/mcp/`、道具の入力は `contracts/prd-mcp.ts`。
 - つなげるのは、Google でログインした、許可された組織の、退会していない人だけ。許可の画面は Idea Boost のログインを使い、つなぐ AI の名前（自己申告）と送り先のホストを出す。ゲストには許可させない。
-- 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）と、グラフのカード用の `list_waiting_cards`（自分が置き、回答を待つ指示のカード）・`get_card_context`（カードの指示と経路）・`submit_card_answer`（回答を 1 度だけ入れる）。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。付箋・ほかの人の成果・運営の情報は返さない。
+- 道具は `list_my_rooms`（本人が閲覧できる完了ルーム）・`get_prd_context`（決めた 3 件と PRD の各節）・`save_prd_draft`（1 つの節を AI の版として保存）と、グラフのカード用の `list_waiting_cards`（自分が置き、回答を待つ指示のカード）・`get_card_context`（カードの指示と経路）・`submit_card_answer`（回答を 1 度だけ入れる）。呼ぶたびに RoomDO が閲覧者と期限を確かめ、閲覧できない成果は無い成果と同じに扱う。ほかの人の成果・運営の情報は返さない。
+- 進行中のルームに参加者として入る道具（[ADR 0055](../adr/0055-own-ai-participant-seat.md)、`workers/mcp/room-mcp-tools.ts`、入力は `contracts/ai-participant.ts`）：`join_room`（本人が参加中のルーム、または招待コードのルームに AI の席を作る。1 人 1 ルーム 1 席）・`read_room`（今のステップ・残り時間・AI のすること・AI に見える付箋・残りの票。`wait: true` で最大 25 秒、ステップが変わるまで待つ）・`write_note`（書くステップで AI の付箋を書く。人が 3 枚書いてから、1 ステップ 5 枚まで）・`vote`（投票のステップで、人と同じ数）。AI に渡す付箋は、盤面に共有された付箋と AI 自身の付箋の本文だけで、書き手の名前・アカウント・ほかの人の手元の付箋は返さない。席は RoomDO の `ai_seats` に置き、持ち主のアカウント ID は画面へ配らない。1 ルーム 5 席、1 席の呼び出し 1500 回まで。
 - アクセストークンは 1 時間、リフレッシュトークンは 30 日使わなければ切れる。呼び出しのたびに D1 の今のアカウントを確かめ、退会した・許可ドメインから外れたアカウントのトークンは 401 にする。退会したときは、その人がつないだ許可も `OAUTH_KV` から消す。
 - 使うには、api-worker に次の 2 つが要る。どちらかが無い環境では、入口はすべて 404 で、成果画面にも案内を出さない。
   - KV の binding `OAUTH_KV`（OAuth のクライアント・許可・トークンの保存先）。本番は `workers/wrangler.jsonc` の KV namespace `idea-flow-oauth`。

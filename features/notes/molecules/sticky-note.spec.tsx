@@ -5,6 +5,18 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { StickyNote } from "./sticky-note";
 
 describe("StickyNote", () => {
+  it("AI が書いた付箋は印を付け、名前や文言は足さない（見た目は AiAuthored の story で確かめる）", () => {
+    render(
+      <StickyNote noteId="ai" testId="sticky-note" color="yellow" aiAuthored>
+        本文
+      </StickyNote>,
+    );
+    const note = screen.getByTestId("sticky-note");
+    expect(note.dataset.aiAuthored).toBe("true");
+    const mark = note.querySelector('[data-slot="sticky-note-ai-mark"]');
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    expect(note.textContent).not.toMatch(/AI/);
+  });
   it("ふきだし型は下のしっぽを付けず、作者色の濃い枠で形を示す（紙の影は付けない）", () => {
     render(
       <StickyNote noteId="bubble" testId="sticky-note" shape="bubble">

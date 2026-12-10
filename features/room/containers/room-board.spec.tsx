@@ -1702,6 +1702,41 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.queryByRole("button", { name: "招待" })).toBeNull();
   });
 
+  it("続きのキャンバスでだけ道具の列に「PRD」を出し、札が無ければ 1 枚置く。あればもう置かない", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    const places = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place");
+    expect(places()).toHaveLength(1);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 0, y: 0 },
+      }),
+    );
+    expect(screen.getByRole("region", { name: "PRD" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    expect(places()).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("続きのキャンバスでないフリーボードには「PRD」を出さない", () => {
+    connectWithSnapshot([], { phase: { kind: "free" }, boardMode: "free" });
+    expect(screen.queryByRole("button", { name: "PRD" })).toBeNull();
+  });
+
   it("snapshotの2軸マップを描画し、広さ変更をRoomDOへ送る", () => {
     const { socket } = connectWithSnapshot([], {
       phase: buildPhaseStep(3, 3),

@@ -178,6 +178,23 @@ describe("自分の AI をつなぐ", () => {
     await act(async () => resolveSecond(empty));
   });
 
+  it("AI をルームに入れる一言をコピーできる", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    renderWith(async () => empty);
+    const dialog = await openDialog();
+    const phrase = "Idea Boost のルームに参加して、一緒にアイデアを出して";
+    expect(await within(dialog).findByText(phrase)).toBeVisible();
+    await act(async () => {
+      fireEvent.click(
+        within(dialog).getByRole("button", {
+          name: "ルームに入れる文をコピー",
+        }),
+      );
+    });
+    expect(writeText).toHaveBeenCalledWith(phrase);
+  });
+
   it("手動で入れるでは、AI を選ぶとその手順とコピーできる設定を出す", async () => {
     renderWith(async () => empty);
     const dialog = await openDialog();

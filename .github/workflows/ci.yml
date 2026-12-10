@@ -194,20 +194,104 @@ jobs:
         if: steps.scope.outputs.workers == 'true' && matrix.shard == 2
         run: npm run test:verification -- --reporter=minimal --reporter=github-actions
 
-  # 必須チェック test。名前を変えずに、分割した unit と worker 系の結果をまとめて報告する。
+  # 画面の見た目・配置を変えた PR だけ、関係する browser の spec を Chromium で回す（ADR 0051）。
+  # 便の前で初めて落ちると便の全部が止まるため、配置を壊す PR をここで止める。スマホ幅は便の前で回す。
+  # 選び方は scripts/browser-related.mts（import を逆にたどり、関係する stories を開く spec を選ぶ）。
+  layout:
+    name: layout (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 後続ステップに git push/fetch はないため、トークンを workspace に残さない
+          persist-credentials: false
+          # PR の変更ファイルをベースとの差分で調べる。
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          # Storybook の build が tbls（DB の図）を使うので、mise.toml の道具を全部入れる。
+          install: true
+          cache_max_age_days: 1
+
+      # develop へのマージ後は回さない（便の前の Deploy で全部を回す）。
+      # 判定が落ちたら browser=false で省かず、ステップを失敗させる。
+      - name: Decide layout scope
+        id: scope
+        shell: bash
+        run: |
+          specs=""
+          if [ "$EVENT" = pull_request ]; then
+            specs=$(node scripts/browser-related.mts --paths --base "$BASE_SHA")
+          fi
+          if [ -z "$specs" ]; then
+            echo "browser=false" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "browser=true" | tee -a "$GITHUB_OUTPUT"
+            echo "specs=$(echo $specs)" | tee -a "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+      - name: Install dependencies
+        if: steps.scope.outputs.browser == 'true'
+        uses: ./.github/actions/install
+
+      - name: Install Chromium
+        if: steps.scope.outputs.browser == 'true'
+        run: |
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then((b) => b.close())" || {
+            echo "::notice::Chromiumを起動できないため、OSの依存をaptから入れます。"
+            npx playwright install-deps chromium ||
+              echo "::warning::OSの依存を取得できませんでした。"
+          }
+
+      - name: Build and serve Storybook
+        if: steps.scope.outputs.browser == 'true'
+        run: |
+          npm run build-storybook > storybook-test.log 2>&1
+          python3 -m http.server 6006 --bind 127.0.0.1 --directory storybook-static >> storybook-test.log 2>&1 &
+
+      # 揺れで PR を止めないよう、落ちたテストだけ1回やり直す。
+      - name: Check related layout in Chromium
+        if: steps.scope.outputs.browser == 'true'
+        run: >-
+          npx vitest run --config vitest.browser.config.mts ${{ steps.scope.outputs.specs }}
+          --shard=${{ matrix.shard }}/2
+          --retry=1
+          --passWithNoTests
+          --reporter=minimal --reporter=github-actions
+
+      - name: Save screenshots and Storybook log
+        if: failure() && steps.scope.outputs.browser == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-${{ matrix.shard }}
+          path: |
+            test-results/board-layout/
+            storybook-test.log
+
+  # 必須チェック test。名前を変えずに、分割した unit・worker 系・配置の結果をまとめて報告する。
   # 分割が落ちても飛んでも必ず走り、成功以外を失敗にする（skipped で失敗を隠さない）。
   test:
-    needs: [unit, workers]
+    needs: [unit, workers, layout]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Require all test jobs to succeed
         run: |
-          echo "unit=$UNIT workers=$WORKERS"
-          [ "$UNIT" = success ] && [ "$WORKERS" = success ]
+          echo "unit=$UNIT workers=$WORKERS layout=$LAYOUT"
+          [ "$UNIT" = success ] && [ "$WORKERS" = success ] && [ "$LAYOUT" = success ]
         env:
           UNIT: ${{ needs.unit.result }}
           WORKERS: ${{ needs.workers.result }}
+          LAYOUT: ${{ needs.layout.result }}
 
   build:
     runs-on: ubuntu-latest

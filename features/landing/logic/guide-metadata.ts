@@ -104,7 +104,10 @@ export function getGuideIndexMetadata(locale: AppLocale): Metadata {
   );
 }
 
-/** 手順のある解説の HowTo。画面に出している節の見出しと番号付きの手順から作る。 */
+/**
+ * 手順のある解説の HowTo。画面に出している節の見出しと手順から作る。
+ * 手順は節の最初の番号付きリスト、なければ最初の表（1列目が手順の名前、残りの列が中身）から読む。
+ */
 function howToNode(
   guide: Guide,
   locale: AppLocale,
@@ -113,10 +116,22 @@ function howToNode(
   const howTo = guide.howTo;
   if (!howTo) return undefined;
   const section = guide.sections.find((item) => item.id === howTo.sectionId);
-  const list = section?.blocks.find(
+  if (!section) return undefined;
+  const stepUrl = `${url}#${section.id}`;
+  const list = section.blocks.find(
     (block) => block.kind === "list" && block.ordered,
   );
-  if (!section || list?.kind !== "list") return undefined;
+  const table = section.blocks.find((block) => block.kind === "table");
+  const steps =
+    list?.kind === "list"
+      ? list.items.map((text) => ({ text }))
+      : table?.kind === "table"
+        ? table.rows.map((row) => ({
+            name: row[0].replace(/^\d+\.\s*/, ""),
+            text: row.slice(1).join(" — "),
+          }))
+        : [];
+  if (steps.length === 0) return undefined;
   return {
     "@type": "HowTo",
     "@id": `${url}#howto`,
@@ -124,11 +139,11 @@ function howToNode(
     description: guide.summary,
     inLanguage: locale,
     ...(howTo.totalTime ? { totalTime: howTo.totalTime } : {}),
-    step: list.items.map((text, index) => ({
+    step: steps.map((step, index) => ({
       "@type": "HowToStep",
       position: index + 1,
-      text,
-      url: `${url}#${section.id}`,
+      ...step,
+      url: stepUrl,
     })),
   };
 }
@@ -148,7 +163,7 @@ export function getGuideStructuredData(
   return {
     "@context": "https://schema.org",
     "@graph": [
-      getOrganizationNode(),
+      getOrganizationNode(locale),
       getAuthorNode(locale),
       {
         "@type": "Article",

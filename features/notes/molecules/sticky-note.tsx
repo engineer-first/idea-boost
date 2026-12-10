@@ -44,6 +44,8 @@ export type StickyNoteProps = {
   width?: number;
   /** bubble: 角を丸め、作者色の濃い枠で囲んだふきだしの形で描く（しっぽは付けない）。 */
   shape?: NoteStyle;
+  /** 参加者がつないだ AI が書いた付箋（ADR 0055）。作者色の代わりに AI の席の水色・点線の枠・角丸・右上のひし形で描く。 */
+  aiAuthored?: boolean;
   className?: string;
   style?: React.CSSProperties;
   testId?: string;
@@ -70,6 +72,7 @@ export function StickyNote({
   height = NOTE_HEIGHT,
   width = NOTE_WIDTH,
   shape = "sticky",
+  aiAuthored = false,
   className,
   style,
   testId,
@@ -97,9 +100,10 @@ export function StickyNote({
       data-vote-drop-target={dataVoteDropTarget || undefined}
       data-excluded={dataExcluded || undefined}
       data-note-style={shape === "bubble" ? "bubble" : undefined}
+      data-ai-authored={aiAuthored || undefined}
       className={cn(
         "sticky-note relative isolate flex flex-col",
-        shape === "bubble" ? "rounded-xl" : "rounded-note",
+        shape === "bubble" || aiAuthored ? "rounded-xl" : "rounded-note",
         className,
       )}
       style={{
@@ -108,7 +112,7 @@ export function StickyNote({
         ["--decided-note-origin" as string]: `${decisionPlacement.originX * 100}% ${decisionPlacement.originY * 100}%`,
         ...style,
         color:
-          color === null
+          color === null || aiAuthored
             ? "var(--foreground)"
             : NOTE_COLOR_STYLES[color].foregroundColor,
       }}
@@ -118,11 +122,12 @@ export function StickyNote({
         data-slot="sticky-note-paper"
         className={cn(
           "sticky-note-paper pointer-events-none absolute inset-0 -z-10",
-          shape === "bubble" ? "rounded-xl" : "rounded-note",
+          shape === "bubble" || aiAuthored ? "rounded-xl" : "rounded-note",
         )}
         style={{
-          backgroundColor:
-            color === null
+          backgroundColor: aiAuthored
+            ? "var(--ib-color-ai-seat-soft)"
+            : color === null
               ? "var(--background)"
               : NOTE_COLOR_STYLES[color].backgroundColor,
           boxShadow:
@@ -144,17 +149,24 @@ export function StickyNote({
                 ].join(", "),
           // 色に rgb(from …) を使うため、一括指定ではなく幅・線種・色に分けて書く。
           // ふきだしは紙の影を付けず、hidane のように同じ系統の濃い枠で白い盤面から形を浮かせる。
-          borderWidth: dataExcluded ? 1 : shape === "bubble" ? 2 : undefined,
-          borderStyle: dataExcluded
-            ? "dashed"
-            : shape === "bubble"
-              ? "solid"
+          borderWidth: dataExcluded
+            ? 1
+            : shape === "bubble" || aiAuthored
+              ? 2
               : undefined,
+          borderStyle:
+            dataExcluded || aiAuthored
+              ? "dashed"
+              : shape === "bubble"
+                ? "solid"
+                : undefined,
           borderColor: dataExcluded
             ? "rgb(from var(--ib-color-state-excluded) r g b / 75%)"
-            : shape === "bubble"
-              ? bubbleBorderColor(color)
-              : undefined,
+            : aiAuthored
+              ? "var(--ib-color-ai-seat)"
+              : shape === "bubble"
+                ? bubbleBorderColor(color)
+                : undefined,
           outline: isDecided
             ? "4px solid var(--ib-color-state-decided)"
             : isAdoptionFocused
@@ -163,6 +175,14 @@ export function StickyNote({
           outlineOffset: 4,
         }}
       />
+      {aiAuthored ? (
+        // AI が書いた印。名前や文言は付けず、右上の枠の上に小さなひし形だけを置く（本文に重ねない）。
+        <span
+          aria-hidden="true"
+          data-slot="sticky-note-ai-mark"
+          className="pointer-events-none absolute -top-1 right-3 z-20 size-2 rotate-45 rounded-[1px] bg-ai-seat ring-2 ring-background"
+        />
+      ) : null}
       {/* はんこは中身のクリップ領域から分け、本文・投票シールより前面に描く。 */}
       <div
         data-slot="sticky-note-stamp-layer"

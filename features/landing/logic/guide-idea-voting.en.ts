@@ -15,7 +15,7 @@ export const ideaVotingGuideEn: Guide = {
     "Dot voting is a quick way for a team to see where everyone stands before discussing ideas. Each person gets a fixed number of votes, everyone votes at the same time without seeing others' votes, and the team uses the result as input for a discussion that picks one idea. Splitting votes into two kinds, “I want to build this” and “people need this,” lets you weigh both the team's enthusiasm and real demand.",
   keywords: ["dot voting", "how to prioritize ideas", "dot voting rules"],
   datePublished: "2026-11-28",
-  dateModified: "2026-11-28",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "dot-voting",
@@ -132,6 +132,11 @@ export const ideaVotingGuideEn: Guide = {
   ],
   faq: [
     {
+      question: "How do you narrow down ideas with dot voting?",
+      answer:
+        "Lay out the candidate ideas, give each person three to five votes, have everyone vote at the same time without seeing others' votes, then discuss the result and pick one. Agree on the criteria first (for example, “want to build” or “people need it”) so the votes mean the same thing. In Idea Boost, everyone votes without seeing others' votes, with two kinds of votes for those two criteria.",
+    },
+    {
       question: "Can I vote for my own idea?",
       answer:
         "Yes. Wanting to champion your own idea is useful information. If it worries the team, agree beforehand not to vote for your own ideas.",
@@ -154,6 +159,7 @@ export const ideaVotingGuideEn: Guide = {
       url: "https://en.wikipedia.org/wiki/Dot-voting",
     },
   ],
+  howTo: { sectionId: "steps" },
   related: [
     "brainstorming",
     "how-might-we",

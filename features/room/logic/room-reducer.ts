@@ -1,4 +1,8 @@
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import type {
+  PrdCard,
+  RoomContinuation,
+} from "@/contracts/canvas-continuation";
+import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 // ルームの「ノート以外」の状態（メンバー一覧・進行状態・タイマー）に対する純粋関数群。
 // ノート (notes) は notes-reducer.ts が担当し、責務を分離する。
 //
@@ -25,6 +29,7 @@ import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AdvanceNotice,
+  AiSeat,
   PhaseProgress,
   Carryover as ProtocolCarryover,
   Decision as ProtocolDecision,
@@ -164,6 +169,35 @@ export function applyStartPhaseServerMessage(
   return state;
 }
 
+// 参加者がつないだ AI の席（ADR 0055）。席の ID だけで、名前も持ち主も持たない。欠落（旧サーバー）は席なし。
+export function applyAiSeatsServerMessage(
+  state: readonly AiSeat[],
+  message: ServerMessage,
+): readonly AiSeat[] {
+  if (message.type === "snapshot") return message.aiSeats ?? [];
+  if (message.type === "ai-seat:joined")
+    return state.some(({ seatId }) => seatId === message.seat.seatId)
+      ? state
+      : [...state, message.seat];
+  return state;
+}
+
+// 出た別の立場からの問い（ADR 0056）。一度出たステップの問いは置き換えない。
+export function applyPerspectiveQuestionsServerMessage(
+  state: readonly PerspectiveQuestions[],
+  message: ServerMessage,
+): readonly PerspectiveQuestions[] {
+  if (message.type === "snapshot") return message.perspectiveQuestions ?? [];
+  if (message.type === "perspective-questions:ready")
+    return state.some(
+      ({ phase, step }) =>
+        phase === message.questions.phase && step === message.questions.step,
+    )
+      ? state
+      : [...state, message.questions];
+  return state;
+}
+
 // 盤面の付箋の形。欠落（旧サーバー）は付箋型。
 export function applyNoteStyleServerMessage(
   state: NoteStyle,
@@ -192,6 +226,16 @@ export function applyContinuationServerMessage(
   message: ServerMessage,
 ): RoomContinuation | null {
   if (message.type === "snapshot") return message.continuation ?? null;
+  return state;
+}
+
+// 続きのキャンバスの PRD の札の位置（ADR 0052）。真実は RoomDO にある。
+export function applyPrdCardServerMessage(
+  state: PrdCard | null,
+  message: ServerMessage,
+): PrdCard | null {
+  if (message.type === "snapshot") return message.prdCard ?? null;
+  if (message.type === "prd-card:updated") return message.card;
   return state;
 }
 
@@ -378,11 +422,15 @@ export function applyMemberServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "perspective-questions:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return members;
     default: {
@@ -483,11 +531,15 @@ export function applyVotingCompletionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "perspective-questions:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return completedVoterIds;
     default: {
@@ -592,11 +644,15 @@ export function applyDecisionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "perspective-questions:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return decision;
     default: {
@@ -715,11 +771,15 @@ export function applyPhaseServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "perspective-questions:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
+    case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "ai-seat:joined":
     case "error":
       return phase;
     default: {

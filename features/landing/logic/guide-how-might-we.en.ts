@@ -20,7 +20,7 @@ export const howMightWeGuideEn: Guide = {
     "HMW statement",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-12-08",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "what",
@@ -286,6 +286,11 @@ export const howMightWeGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How do you write a How Might We question? Any examples?",
+      answer:
+        "Describe whose problem it is and when it happens in one sentence, then rephrase what they want instead as “How might we help [who] [do what] when [situation]?” For example: “How might we help first-year students ask ‘basic’ questions without feeling judged?” Finally, check that it is neither too broad nor too narrow and does not contain a solution. In Idea Boost, everyone writes HMW questions from the shared problems and the team votes on one.",
+    },
     {
       question: "What does the “might” in How Might We mean?",
       answer:

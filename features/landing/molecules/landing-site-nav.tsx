@@ -3,6 +3,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { GUIDES_PATHS } from "../logic/guide-metadata";
 import { getLandingContent } from "../logic/landing-content";
 import { LANDING_CONTACT_URL } from "../logic/landing-copy";
+import { ABOUT_PATHS } from "../logic/landing-metadata";
 import { landingLinkClass } from "../logic/landing-styles";
 import { TEAM_CHANNELS } from "../logic/team-channels";
 
@@ -27,6 +28,11 @@ export function LandingSiteNav({ locale }: { locale: AppLocale }) {
               className={landingLinkClass}
             >
               {copy.guides}
+            </Link>
+          </li>
+          <li>
+            <Link href={ABOUT_PATHS[locale]} className={landingLinkClass}>
+              {copy.aboutPage}
             </Link>
           </li>
           <li>

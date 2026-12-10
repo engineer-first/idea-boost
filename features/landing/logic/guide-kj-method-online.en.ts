@@ -11,7 +11,7 @@ export const kjMethodOnlineGuideEn: Guide = {
     "Affinity mapping (affinity diagramming) groups scattered notes by similarity so patterns emerge from the bottom up. It traces back to the KJ method, created by Japanese anthropologist Jiro Kawakita. To run it online: (1) write one fact or idea per sticky note, (2) read all notes and silently move related ones together, (3) give each group a name that states what the notes say, and (4) connect the groups with arrows and write down what you learned—all on a shared online whiteboard.",
   keywords: ["affinity mapping online", "affinity diagram", "KJ method"],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "steps", totalTime: "PT1H" },
   sections: [
     {
@@ -159,6 +159,11 @@ export const kjMethodOnlineGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How do you do affinity mapping online?",
+      answer:
+        "On a shared online whiteboard: (1) write one fact or idea per sticky note, (2) read all the notes and silently move related ones together, (3) give each group a name that states what its notes say, and (4) connect the groups with arrows and write down what you learned.",
+    },
     {
       question: "Is the KJ method the same as an affinity diagram?",
       answer:

@@ -1,9 +1,10 @@
 // 変更したファイルに関係する browser の spec（tests/browser）だけを、手元で Storybook を build して回す。
-// browser は PR の必須チェックに無く、本番の便の前の Deploy で回る（ADR 0050）。画面の配置を変える PR は
-// push の前にこれを回し、便の前で止めない。
+// PR の CI でも必須チェック test の中で同じ選び方で回す（ADR 0051）。手元では push の前に回し、
+// スマホ幅も含めて確かめる。
 // 使い方: npm run test:browser:related              （origin/develop からの差分と、未 commit の変更）
 //         npm run test:browser:related -- --list    （選んだ spec を出すだけ）
 //         npm run test:browser:related -- --base <ref>
+//         node scripts/browser-related.mts --paths --base <sha>   （CI 用。spec のパスだけを1行ずつ出す）
 // 選び方: 変更したファイルから import を逆にたどり、それを使う stories の id を開く spec と、
 // spec 自身・spec が import するファイルを選ぶ。Storybook の設定・全体の CSS・依存の変更は全部を回す。
 import { execFileSync, spawn } from "node:child_process";
@@ -16,6 +17,9 @@ const STORIES = /\.stories\.tsx?$/;
 // どの画面にも効く変更。import をたどれないので全部回す。
 const EVERYTHING =
   /^(\.storybook\/|app\/globals\.css$|package(-lock)?\.json$|mise\.toml$|vitest\.browser\.config\.mts$|postcss\.config\.mjs$|next\.config\.ts$|DESIGN\.md$)/;
+
+/** どの画面にも効く変更か（Storybook の設定・全体の CSS・依存など）。 */
+export const affectsEverything = (file: string) => EVERYTHING.test(file);
 const IMPORT =
   /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
 const EXTENSIONS = ["", ".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"];
@@ -50,8 +54,21 @@ export function relatedBrowserSpecs(
   files: readonly string[],
   read: (path: string) => string,
 ): string[] {
+  return [...relatedBrowserSpecDistances(changed, files, read).keys()].sort();
+}
+
+/**
+ * 関係する spec と、変更したファイルからの import の段数（近いほど小さい）。
+ * spec が開く stories か spec 自身までの段数。全体に効く変更は全部の spec を段数 0 で返す。
+ */
+export function relatedBrowserSpecDistances(
+  changed: readonly string[],
+  files: readonly string[],
+  read: (path: string) => string,
+): Map<string, number> {
   const specs = files.filter((f) => SPEC.test(f)).sort();
-  if (changed.some((f) => EVERYTHING.test(f))) return specs;
+  if (changed.some((f) => EVERYTHING.test(f)))
+    return new Map(specs.map((spec) => [spec, 0]));
 
   const known = new Set(files);
   // import された側 → import する側
@@ -69,25 +86,31 @@ export function relatedBrowserSpecs(
     }
   }
 
-  const reached = new Set<string>(changed);
+  const depth = new Map<string, number>(changed.map((f) => [f, 0]));
   const queue = [...changed];
   for (let file = queue.shift(); file; file = queue.shift())
     for (const importer of importers.get(file) ?? [])
-      if (!reached.has(importer)) {
-        reached.add(importer);
+      if (!depth.has(importer)) {
+        depth.set(importer, (depth.get(file) ?? 0) + 1);
         queue.push(importer);
       }
 
-  const storyIds = [...reached]
-    .filter((f) => STORIES.test(f))
-    .flatMap((f) => {
+  const storyIds = [...depth]
+    .filter(([f]) => STORIES.test(f))
+    .flatMap(([f, d]) => {
       const title = read(f).match(/title:\s*["']([^"']+)["']/)?.[1];
-      return title ? [`id=${storyIdPrefix(title)}--`] : [];
+      return title ? [{ id: `id=${storyIdPrefix(title)}--`, d }] : [];
     });
-  return specs.filter(
-    (spec) =>
-      reached.has(spec) || storyIds.some((id) => read(spec).includes(id)),
-  );
+  const result = new Map<string, number>();
+  for (const spec of specs) {
+    const own = depth.get(spec);
+    const viaStories = storyIds
+      .filter(({ id }) => read(spec).includes(id))
+      .map(({ d }) => d);
+    const all = [...(own === undefined ? [] : [own]), ...viaStories];
+    if (all.length > 0) result.set(spec, Math.min(...all));
+  }
+  return result;
 }
 
 function git(args: string[]): string[] {
@@ -118,6 +141,10 @@ async function main(): Promise<number> {
   const specs = relatedBrowserSpecs(changed, files, (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : "",
   );
+  if (args.includes("--paths")) {
+    if (specs.length > 0) console.log(specs.join("\n"));
+    return 0;
+  }
   if (specs.length === 0) {
     console.log(`${base} からの変更に関係する browser の spec はありません。`);
     return 0;

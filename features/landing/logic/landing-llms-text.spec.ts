@@ -1,5 +1,6 @@
 // AI アシスタントが IdeaBoost を正しく紹介できるよう、LP の中身を llms.txt で渡す（#1042）。
 import { describe, expect, it } from "vitest";
+import { getGuide } from "./guide-content";
 import { getLandingContent } from "./landing-content";
 import { getLandingLlmsText } from "./landing-llms-text";
 import { TEAM_CHANNELS } from "./team-channels";
@@ -15,7 +16,9 @@ describe("llms.txt", () => {
     const lines = text.split("\n");
     expect(lines[0]).toBe("# Idea Boost");
     expect(lines[1]).toBe("");
-    expect(lines[2]).toBe(`> ${ja.description}`);
+    // 1文目は一言（何のツールか）、2文目はキャッチコピー。
+    expect(lines[2]).toBe(`> ${ja.tagline}。${ja.description}`);
+    expect(ja.description.startsWith(ja.slogan)).toBe(true);
   });
 
   it("進め方・機能・始め方・よくある質問を LP と同じ文言で載せる", () => {
@@ -52,6 +55,34 @@ describe("llms.txt", () => {
     expect(text).toContain(
       "](https://ideaboost.dev/guides/online-brainstorming-tools): ",
     );
+  });
+
+  it("要約の直後に、Miro・FigJam との違いを置く", () => {
+    const afterSummary = text.split("\n").slice(3, 6).join("\n");
+    expect(afterSummary).toContain("Miro");
+    expect(afterSummary).toContain("FigJam");
+  });
+
+  it("運営者のページへのリンクと、数字で見る Idea Boost を載せる", () => {
+    expect(text).toContain("](https://ideaboost.dev/about): ");
+    expect(text).toContain("**数字で見る Idea Boost**");
+    expect(text).toContain("80分");
+  });
+
+  it("一般の問い（無料のブレストツール・ドット投票など）への答えを、解説と同じ文言で載せる", () => {
+    for (const [slug, index] of [
+      ["online-brainstorming-tools", 0],
+      ["hackathon-idea", 0],
+      ["how-might-we", 0],
+      ["idea-voting", 0],
+      ["brainstorming", 0],
+      ["brainstorming", 1],
+      ["crazy-8s", 0],
+      ["idea-boost-vs-miro-figjam", 0],
+    ] as const) {
+      const item = getGuide(slug, "ja")?.faq[index];
+      expect(text).toContain(`- ${item?.question} ${item?.answer}`);
+    }
   });
 
   it("英語で読む AI のために英語の要約も載せる", () => {

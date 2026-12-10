@@ -1,0 +1,46 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { fn } from "storybook/test";
+import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import { prdResponseFixture } from "@/contracts/outcome-prd.fixture";
+import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
+import { prdBoardMaterialsFixture } from "@/contracts/prd-board-materials.fixture";
+import { previewPrdDoc } from "../logic/use-prd-doc.fixture";
+import { ContinuationPrd } from "./continuation-prd";
+
+const meta = {
+  title: "Room/ContinuationPrd",
+  component: ContinuationPrd,
+  parameters: { outcomePrd: true },
+  decorators: [
+    (Story) => (
+      <div className="relative h-[480px] w-[440px] bg-canvas">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    originRoomId: completedRoomFixture().roomId,
+    card: { x: 40, y: 24 },
+    open: false,
+    onOpenChange: fn(),
+    getZoom: () => 1,
+    onMove: fn(),
+    materials: (): PrdBoardMaterials | null => prdBoardMaterialsFixture(),
+    // 同時に書く文書はサーバーの代わりに手元で作る。
+    connect: previewPrdDoc(prdResponseFixture()),
+  },
+} satisfies Meta<typeof ContinuationPrd>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** 盤面の札。成果の PRD と同じ文字が出る。 */
+export const OnBoard: Story = { name: "盤面の札" };
+
+/** 全画面。「画面と流れ」に盤面の材料を入れるボタンが出る。 */
+export const FullScreen: Story = { name: "全画面", args: { open: true } };
+
+/** 盤面にまだ画面も投資も無い。材料を入れるボタンは押せず、わけを添える。 */
+export const NoMaterials: Story = {
+  name: "材料なし",
+  args: { open: true, materials: () => null },
+};

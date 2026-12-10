@@ -18,7 +18,7 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
     "figjam alternative for ideation",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "difference",
@@ -123,6 +123,11 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How is Idea Boost different from Miro or FigJam?",
+      answer:
+        "Miro and FigJam are blank boards where you can draw anything; Idea Boost is the idea tool that needs no facilitator. It comes with the steps—problems, a question, ideas, a vote—and timers built in, so a team can reach one idea without anyone running the session. For drawing diagrams or making materials freely, Miro or FigJam is the better fit.",
+    },
     {
       question: "Can Idea Boost replace Miro or FigJam?",
       answer:

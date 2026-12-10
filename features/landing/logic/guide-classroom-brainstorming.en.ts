@@ -15,7 +15,7 @@ export const classroomBrainstormingGuideEn: Guide = {
     "seminar brainstorming",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-05",
+  dateModified: "2026-12-10",
   howTo: { sectionId: "ninety-minutes", totalTime: "PT90M" },
   sections: [
     {
@@ -237,6 +237,11 @@ export const classroomBrainstormingGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "How do you run a brainstorming activity in class?",
+      answer:
+        "Prepare the topic as a “How might we…?” question, split students into groups of four to six, and separate silent writing time from sharing. Show the criteria for choosing before students vote. In 50 minutes, hand out the question and go straight to ideas and voting; in 90 minutes, go from problems to one group idea.",
+    },
     {
       question: "How many students should be in each brainstorming group?",
       answer:

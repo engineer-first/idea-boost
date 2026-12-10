@@ -63,15 +63,32 @@ jobs:
       - name: Serve built Storybook
         run: python3 -m http.server 6006 --bind 127.0.0.1 --directory storybook-static >> storybook-test.log 2>&1 &
 
-      # 揺れで便を止めないよう、落ちたテストだけをその場で2回まで再試行する。
-      # 3回とも落ちたものだけを失敗とし、名前を JSON に残して browser-report が読む。
+      # 落ちたテストのファイルだけをその場で1回やり直し、2回とも落ちたテストを本物、
+      # やり直しで通ったテストを揺れとして Summary に出す。本物があるときだけ失敗にする（揺れで便を止めない）。
+      # 分けた結果は browser-classified.json に残し、release ループが揺れを bead に積む。
       - name: Check board layout in Chromium
-        run: >-
-          npm run test:browser --
-          --shard=${{ matrix.shard }}/3
-          --retry=2
-          --reporter=minimal --reporter=github-actions
-          --reporter=json --outputFile.json=test-results/browser-results.json
+        shell: bash
+        run: |
+          set +e
+          npm run test:browser -- --shard=${{ matrix.shard }}/3 \
+            --reporter=minimal --reporter=json --outputFile.json=test-results/browser-first.json
+          first=$?
+          set -e
+          if [ "$first" -ne 0 ]; then
+            mapfile -t failed < <(node scripts/browser-train-report.mts failed-files test-results/browser-first.json)
+            if [ ${#failed[@]} -gt 0 ]; then
+              # 注釈（github-actions）は、やり直しでも落ちたものだけに付ける。
+              echo "::notice::落ちたテストのファイルを1回やり直す: ${failed[*]}"
+              npm run test:browser -- "${failed[@]}" \
+                --reporter=minimal --reporter=github-actions \
+                --reporter=json --outputFile.json=test-results/browser-rerun.json || true
+            fi
+          fi
+          {
+            echo "## browser (${{ matrix.shard }}/3)"
+            node scripts/browser-train-report.mts classify \
+              test-results/browser-first.json test-results/browser-rerun.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           BROWSER_MOBILE: ${{ inputs.mobile && '1' || '' }}
 
@@ -82,7 +99,9 @@ jobs:
           name: board-layout-${{ matrix.shard }}
           path: |
             test-results/board-layout/
-            test-results/browser-results.json
+            test-results/browser-first.json
+            test-results/browser-rerun.json
+            test-results/browser-classified.json
             storybook-test.log
 
   # 分割した検査の結果をまとめて報告する。

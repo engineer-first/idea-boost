@@ -424,6 +424,37 @@ export const ResultStep: Story = {
   },
 };
 
+// 自分の AI が書いた付箋に、人と AI の票が入った結果。AI の票は白抜きの丸に水色の線。
+export const ResultAiAuthored: Story = {
+  args: {
+    editingDisabled: true,
+    note: buildNote({
+      content: "使う人の 1 日の流れから見直す",
+      aiAuthored: true,
+      dotVotes: {
+        subjective: { count: 1, votedByMe: false, ownCount: 0 },
+        objective: { count: 3, votedByMe: false, ownCount: 0 },
+      },
+      dotVoteStickers: [
+        { id: "s1", kind: "subjective", x: 0.5, y: 0.5 },
+        { id: "o1", kind: "objective", x: 0.5, y: 0.5 },
+        { id: "o2", kind: "objective", x: 0.5, y: 0.5 },
+        { id: "o3", kind: "objective", x: 0.5, y: 0.5, ai: true },
+      ],
+    }),
+    vote: {
+      phase: 3,
+      displayMode: "result",
+      selectedKind: null,
+      voteRemaining: { subjective: 0, objective: 0 },
+      canVote: false,
+      pendingOperations: [],
+      onVote: fn(),
+      onVoteRemove: fn(),
+    },
+  },
+};
+
 export const ResultWithFewVotes: Story = {
   args: {
     editingDisabled: true,

@@ -12,7 +12,7 @@ import type { Guide, GuideBlock } from "../logic/guide-types";
 import { getLandingEntry } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
-import { GUIDE_AUTHOR, GUIDE_AUTHOR_URL } from "../logic/site-author";
+import { authorPath, GUIDE_AUTHOR } from "../logic/site-author";
 import { getGuideVideos } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";
 import { GuideVideoRows } from "./guide-video-rows";
@@ -152,22 +152,27 @@ export function GuideArticleView({
           <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
             {guide.heading}
           </h1>
+          <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
+            {guide.summary}
+          </p>
           <p className="text-sm leading-6 text-[var(--lp-body)]">
             {ui.author}
             {locale === "ja" ? "：" : " "}
-            <a
-              href={GUIDE_AUTHOR_URL}
-              target="_blank"
-              rel="noopener author"
+            <Link
+              href={authorPath(locale)}
+              rel="author"
               className="font-medium text-[var(--lp-ink)] underline underline-offset-4 hover:text-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)]"
             >
               {author.name}
-            </a>
+            </Link>
             {" — "}
-            {author.bio}
-          </p>
-          <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
-            {guide.summary}
+            {author.jobTitle}
+            <br />
+            {ui.published}{" "}
+            <time dateTime={guide.datePublished}>{guide.datePublished}</time>
+            {locale === "ja" ? "・" : " · "}
+            {ui.modified}{" "}
+            <time dateTime={guide.dateModified}>{guide.dateModified}</time>
           </p>
           <nav aria-label={ui.toc}>
             <p className="text-sm font-bold text-[var(--lp-body)]">{ui.toc}</p>
@@ -292,11 +297,6 @@ export function GuideArticleView({
               </li>
             ))}
           </ul>
-          <p className="text-sm text-[var(--lp-body)]">
-            {ui.published} {guide.datePublished}
-            {locale === "ja" ? "・" : " · "}
-            {ui.modified} {guide.dateModified}
-          </p>
         </section>
       </article>
     </GuidePage>

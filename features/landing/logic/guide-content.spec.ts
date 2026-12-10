@@ -137,14 +137,16 @@ describe.each([
           expect(source.url).toMatch(/^https:\/\//);
       });
 
-      it("手順の構造化データ（HowTo）は、番号付きの手順がある節を指す", () => {
+      it("手順の構造化データ（HowTo）は、番号付きの手順か手順の表がある節を指す", () => {
         if (!guide.howTo) return;
         const section = guide.sections.find(
           (item) => item.id === guide.howTo?.sectionId,
         );
         expect(
           section?.blocks.some(
-            (block) => block.kind === "list" && block.ordered,
+            (block) =>
+              (block.kind === "list" && block.ordered) ||
+              block.kind === "table",
           ),
         ).toBe(true);
       });

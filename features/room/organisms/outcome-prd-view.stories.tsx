@@ -76,6 +76,21 @@ export const WithConnector: Story = {
   },
 };
 
+/** 続きのキャンバスの札から開いたとき。「画面と流れ」に盤面の材料を入れるボタン、書いた節に「続きを自分の AI に頼む」が出る。 */
+export const OnContinuationCanvas: Story = {
+  args: {
+    materials: {
+      available: true,
+      build: () => "盤面の画面（写した時点）\n- 画面 1（画像）",
+    },
+    continueUrl: () => "https://claude.ai/new",
+  },
+};
+/** 続きのキャンバスに、まだ画面も投資も無い。材料のボタンは押せず、わけを添える。 */
+export const NoBoardMaterials: Story = {
+  args: { materials: { available: false, build: () => null } },
+};
+
 const [connectMe, connectOther] = linkedPrdDocs(data, [
   { name: "田中", colorId: "yellow" },
   { name: "佐藤", colorId: "blue" },

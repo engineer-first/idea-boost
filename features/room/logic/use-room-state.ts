@@ -14,15 +14,20 @@ import {
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import type {
+  PrdCard,
+  RoomContinuation,
+} from "@/contracts/canvas-continuation";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
 import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
+import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
+  AiSeat,
   ServerMessage,
   SharingState,
   TimerState,
@@ -38,6 +43,7 @@ import {
   type AdvanceNoticeClientState,
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
@@ -53,8 +59,10 @@ import {
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
   applyOutcomePublishedServerMessage,
+  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
+  applyPrdCardServerMessage,
   applySharingServerMessage,
   applySkippedStepsServerMessage,
   applyStartPhaseServerMessage,
@@ -105,8 +113,13 @@ export type UseRoomStateResult = {
   branches: BoardBranch[];
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
+  // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
+  prdCard: PrdCard | null;
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
+  // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
+  aiSeats: readonly AiSeat[];
+  perspectiveQuestions: readonly PerspectiveQuestions[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -156,10 +169,15 @@ export function useRoomState(options: {
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
+  const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
   const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
+  const [aiSeats, setAiSeats] = useState<readonly AiSeat[]>([]);
+  const [perspectiveQuestions, setPerspectiveQuestions] = useState<
+    readonly PerspectiveQuestions[]
+  >([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -260,10 +278,15 @@ export function useRoomState(options: {
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
       );
+      setPrdCard((current) => applyPrdCardServerMessage(current, message));
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
       setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
+      setAiSeats((current) => applyAiSeatsServerMessage(current, message));
+      setPerspectiveQuestions((current) =>
+        applyPerspectiveQuestionsServerMessage(current, message),
+      );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -311,8 +334,11 @@ export function useRoomState(options: {
     images,
     branches,
     continuation,
+    prdCard,
     boardFeatures,
     noteStyle,
+    aiSeats,
+    perspectiveQuestions,
     advanceNotice,
     applyMessage,
   };

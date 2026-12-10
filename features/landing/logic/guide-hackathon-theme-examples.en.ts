@@ -16,7 +16,7 @@ export const hackathonThemeExamplesGuideEn: Guide = {
     "hackathon challenge ideas",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-10",
   sections: [
     {
       id: "conditions",
@@ -328,6 +328,11 @@ export const hackathonThemeExamplesGuideEn: Guide = {
     },
   ],
   faq: [
+    {
+      question: "What are some good hackathon theme ideas?",
+      answer:
+        "Good themes say whose problem to solve without dictating what to build—for example, “make school life easier,” “disaster preparedness in our town,” or “use generative AI to remove one hour of busywork.” This page lists 50 theme ideas for student, internal, social-good, AI, and beginner hackathons.",
+    },
     {
       question:
         "What is the difference between a hackathon theme and a challenge?",
