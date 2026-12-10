@@ -294,24 +294,18 @@
   display: flow-root;
 }
 .examplesLead {
-  color: var(--ib-color-ink);
+  color: var(--ib-color-muted);
   font-size: 12px;
 }
-/* 枠線を付けず、付箋の黄を淡くした小さな札にする。枠が並ぶと窮屈で、灰色の面はアプリの世界観に
-   合わない（2026-12-10 オーナーの指摘）。欄に入れる言葉を選ぶ札なので、雛形の「埋める所」を選ぶ札と
-   同じく accent を小さな面に使い、文字は濃い色にする（DESIGN.md）。 */
+/* 枠線を付けず、淡い面だけの補助ボタンにする（枠が並ぶと窮屈に見える。2026-12-10 オーナーの指摘）。 */
 .example {
   position: relative;
   min-height: 24px;
   padding: 1px 10px;
   border: 0;
   border-radius: var(--ib-rounded-full);
-  background: color-mix(
-    in srgb,
-    var(--ib-color-accent) 28%,
-    var(--ib-color-surface)
-  );
-  color: var(--ib-color-on-accent);
+  background: var(--ib-color-surface-muted);
+  color: var(--ib-color-ink);
   font-size: 12px;
   line-height: 1.5;
   cursor: pointer;
@@ -323,11 +317,7 @@
   content: "";
 }
 .example:hover {
-  background: color-mix(
-    in srgb,
-    var(--ib-color-accent) 55%,
-    var(--ib-color-surface)
-  );
+  background: var(--ib-color-primary-soft);
 }
 /* 横に送る枠の内側の余白（4px）に輪が収まるよう、ほかのボタンより輪を近づける。 */
 .create .example:focus-visible {
