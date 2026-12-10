@@ -25,7 +25,7 @@
     "languageVersion": "English",
     "join": "Have an invitation code?",
     "codeEntry": {
-      "placeholder": "AB12CD",
+      "placeholder": "e.g. AB12CD",
       "submit": "Join",
       "moving": "Opening…",
       "error": "Enter the six-character code (letters and numbers)."

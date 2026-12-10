@@ -25,7 +25,7 @@
     "languageVersion": "日本語",
     "join": "招待コードをお持ちの方",
     "codeEntry": {
-      "placeholder": "AB12CD",
+      "placeholder": "例：AB12CD",
       "submit": "参加する",
       "moving": "移動中…",
       "error": "英数字6桁で入力してください。"

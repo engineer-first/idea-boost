@@ -81,7 +81,9 @@ export function LandingCodeEntry({
           onBlur={() => setShowError(code.trim().length > 0 && !isValid)}
           aria-invalid={showError ? true : undefined}
           aria-describedby={showError ? errorId : undefined}
-          className="h-11 w-36 bg-[var(--lp-paper)] text-center font-mono text-base tracking-[0.3em] uppercase"
+          // 入れた後だけ 1 文字ずつ読める等幅・字間・中央寄せにする。空のときは普通の字の左寄せで
+          // 「例：」を見せ、入力済みに見せない（ホームの参加欄と同じ。2026-12-10 オーナーの指摘）。
+          className="h-11 w-36 bg-[var(--lp-paper)] text-center font-mono text-base tracking-[0.3em] uppercase placeholder-shown:text-left placeholder-shown:font-sans placeholder-shown:tracking-normal placeholder-shown:normal-case"
         />
         <Button
           type="submit"
