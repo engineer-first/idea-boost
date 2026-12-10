@@ -6666,6 +6666,35 @@ describe("フリーボード", () => {
         expect(at(TARGET_NOTE_ID).y).toBeGreaterThan(at(SECOND_ID).y);
       });
 
+      it("並べ替えた後の Ctrl/⌘+Z で元の位置へ戻し、Shift を足すとやり直す", async () => {
+        const { socket } = mapWithBranches();
+        const before = at(TARGET_NOTE_ID);
+        const dy = at(SECOND_ID).y - before.y + 60;
+        const hand = grab(TARGET_NOTE_ID);
+        await hand.move(10, dy);
+        hand.drop(10, dy);
+        const scroller = screen.getByTestId("board-scroller");
+        fireEvent.keyDown(scroller, { key: "z", ctrlKey: true });
+        expect(connects(socket).at(-1)).toEqual({
+          type: "branch:connect",
+          parentId: NOTE_ID,
+          childId: TARGET_NOTE_ID,
+          beforeChildId: SECOND_ID,
+        });
+        fireEvent.keyDown(scroller, {
+          key: "z",
+          metaKey: true,
+          shiftKey: true,
+        });
+        expect(connects(socket).at(-1)).toEqual({
+          type: "branch:connect",
+          parentId: NOTE_ID,
+          childId: TARGET_NOTE_ID,
+          beforeChildId: null,
+        });
+        expect(connects(socket)).toHaveLength(3);
+      });
+
       it("根と子を一緒に選んで子を掴んでも、動かすのは子だけ（離しても根の移動を取り消さない）", async () => {
         const { socket } = mapWithBranches();
         const root = within(

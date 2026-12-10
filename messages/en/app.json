@@ -2217,7 +2217,9 @@
   },
   "freeBoard": {
     "mindMap": {
-      "center": "Theme"
+      "center": "Theme",
+      "undo": "Undo the last map change",
+      "redo": "Redo the map change"
     },
     "composer": {
       "sticky": {
