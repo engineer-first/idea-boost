@@ -1835,6 +1835,24 @@ describe("NoteCard", () => {
       expect(isEditingNote(textarea)).toBe(false);
     });
 
+    it("待っている欄から Tab で、付箋の候補操作（除外）へ移る", () => {
+      setup({
+        isSelected: true,
+        editsInPlace: true,
+        canExcludeNote: true,
+      } as never);
+      const action = document.querySelector<HTMLButtonElement>(
+        '[data-candidate-action-note-id="note-1"]',
+      );
+      if (!action) throw new Error("候補操作がありません");
+
+      const textarea = screen.getByRole("textbox");
+      textarea.focus();
+      fireEvent.keyDown(textarea, { key: "Tab" });
+
+      expect(action).toHaveFocus();
+    });
+
     it("待っている欄からの blur では確定しない", () => {
       const onContentChange = vi.fn();
       setup({ isSelected: true, editsInPlace: true, onContentChange });

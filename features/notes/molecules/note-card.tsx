@@ -14,6 +14,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -733,18 +734,17 @@ export function NoteCard({
     !note.excluded &&
     interactionTool === "select" &&
     selectedStampKind === null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 待ち始めた・やめた時だけ動かす（focusKeyTarget・isEditing は毎回変わる）。
+  // 待ち始めたら欄へ、待たなくなった（選択を外した・直せなくなった）のに欄に残っていたら表面へ。
+  // 欄に残ると、盤面の Cmd+Z・Space のパン・Delete が文字の欄あてとして外される。
+  const moveKeyTargetFocus = useEffectEvent((armed: boolean) => {
+    if (armed) focusKeyTarget();
+    else if (!isEditing && document.activeElement === textareaRef.current)
+      surfaceRef.current?.focus({ preventScroll: true });
+  });
   useEffect(() => {
+    moveKeyTargetFocus(isKeyTargetArmed);
     const textarea = textareaRef.current;
-    if (!textarea) return;
-    if (!isKeyTargetArmed) {
-      // 待たなくなった（選択を外した・直せなくなった）のに欄に残っていたら、表面へ戻す。
-      // 欄に残ると、盤面の Cmd+Z・Space のパン・Delete が文字の欄あてとして外される。
-      if (!isEditing && document.activeElement === textarea)
-        surfaceRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    focusKeyTarget();
+    if (!textarea || !isKeyTargetArmed) return;
     // 待っている間は、ブラウザの取り消し・修飾キー付きの削除・空白だけの入力で
     // 本文を変えない（日本語入力がオンの Space は全角の空白として届く）。
     function blockEdits(event: InputEvent) {
@@ -1113,6 +1113,11 @@ export function NoteCard({
   // それ以外は付箋の表面と同じ操作にする（欄の中身は変えない）。
   function handleArmedKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Tab") {
+      // 付箋の候補操作（除外・戻す）があれば、表面と同じくそちらへ移る。
+      if (!event.shiftKey && canCandidateAction) {
+        handleKeyDown(event);
+        return;
+      }
       // 欄は Tab の順に入らない。表面へ移してから既定の Tab で次へ進める。
       leavingKeyTargetRef.current = true;
       surfaceRef.current?.focus({ preventScroll: true });
