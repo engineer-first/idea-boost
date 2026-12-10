@@ -158,6 +158,7 @@ export function applyServerMessage(
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error": {
       // ノート以外の状態は別リデューサが担当する（room-reducer.ts）。
       // グループ・フェーズの同期は RoomBoard 側で管理するため、ここでは付箋状態を変えない。

@@ -1531,6 +1531,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("ai-seat:joined"),
     seat: AiSeatSchema,
   }),
+  // 持ち主が AI を外した（ADR 0055）。席は参加者の一覧から消えるが、付箋と票の AI の印は残る。
+  z.strictObject({
+    type: z.literal("ai-seat:left"),
+    seatId: z.guid(),
+  }),
   z.strictObject({
     type: z.literal("member:avatar-updated"),
     member: MemberSchema,

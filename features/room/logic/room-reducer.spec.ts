@@ -1243,6 +1243,16 @@ describe("applyAiSeatsServerMessage", () => {
     serverNow: 0,
   } satisfies ServerMessage;
 
+  it("持ち主が AI を外したら、その席を一覧から消す", () => {
+    const other = { seatId: "44444444-4444-4444-8444-444444444444" };
+    expect(
+      applyAiSeatsServerMessage([seat, other], {
+        type: "ai-seat:left",
+        seatId: seat.seatId,
+      }),
+    ).toEqual([other]);
+  });
+
   it("snapshot の AI の席で置き換え、欠落（旧サーバー）は席なしにする", () => {
     expect(applyAiSeatsServerMessage([seat], snapshot)).toEqual([]);
     expect(

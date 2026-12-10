@@ -138,6 +138,7 @@ import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
 import {
+  detachAiSeat,
   forgetAiSeatOwner,
   isAiSeatUsable,
   joinAiSeat,
@@ -1960,6 +1961,13 @@ export class RoomDO extends DurableObject {
         ownerUserId,
         isMember(this.sql, ownerUserId) ? "member" : via,
       ),
+    );
+  }
+
+  /** 持ち主が AI を外した。席は付箋と票の印のために残し、参加者の一覧から外す（ADR 0055）。 */
+  async detachAiSeat(ownerUserId: string): Promise<void> {
+    this.ctx.storage.transactionSync(() =>
+      detachAiSeat(this.sql, this.broadcaster, ownerUserId),
     );
   }
 
