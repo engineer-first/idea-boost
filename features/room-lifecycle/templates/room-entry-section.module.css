@@ -61,6 +61,14 @@
   color: var(--ib-color-muted);
   opacity: 1;
 }
+/* 招待コードは入れた後だけ、1 文字ずつ読める等幅・字間・中央寄せにする。空のときはテーマの欄と同じ
+   左寄せの普通の字で「例：」を見せ、入力済みに見せない（2026-12-10 オーナーの指摘）。 */
+.join input:placeholder-shown {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
 .create [data-slot="field"] input:focus-visible,
 .join input:focus-visible {
   outline: 2px solid var(--ib-color-primary);

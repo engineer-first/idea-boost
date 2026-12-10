@@ -60,7 +60,7 @@ export function JoinRoomSectionView({
               onChange={(event) => onCodeChange(event.target.value)}
               onBlur={onCodeBlur}
               error={codeError}
-              placeholder="AB12CD"
+              placeholder={t("placeholder")}
               autoComplete="off"
               required
               spellCheck={false}

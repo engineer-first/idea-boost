@@ -1,8 +1,18 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
+import {
+  readHomeReturnState,
+  saveHomeReturnState,
+} from "@/lib/room-client/home-return-state";
 import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
 import { CreateRoomSectionView } from "./create-room-section-view";
@@ -241,5 +251,43 @@ describe("自分で流れを組み立てる画面の作成の欄", () => {
     expect(screen.getByRole("textbox", { name: "テーマ（任意）" })).toHaveValue(
       "",
     );
+  });
+});
+
+describe("組み立ての画面からホームへ戻ったとき", () => {
+  it("ホームで書いたテーマを、ホームを開き直しても欄に残す", async () => {
+    const home = render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "テーマ（任意）" }), {
+      target: { value: "文化祭の出し物を決める" },
+    });
+    home.unmount();
+    render(<CreateRoomSectionView variant="custom" onSubmit={vi.fn()} />);
+    cleanup();
+    const onSubmit = vi.fn();
+    render(<CreateRoomSectionView onSubmit={onSubmit} />);
+    expect(
+      await screen.findByDisplayValue("文化祭の出し物を決める"),
+    ).toHaveAccessibleName("テーマ（任意）");
+    fireEvent.click(screen.getByRole("button", { name: "新しいルームを作成" }));
+    expect(onSubmit).toHaveBeenCalledWith("文化祭の出し物を決める", "thorough");
+  });
+
+  it("組み立ての画面で作った後は、ホームを開き直しても前のテーマとカスタマイズの状態を出さない", () => {
+    const home = render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "テーマ（任意）" }), {
+      target: { value: "前のテーマ" },
+    });
+    home.unmount();
+    saveHomeReturnState({ customizeOpen: true, choice: "mind-map" });
+    render(<CreateRoomSectionView variant="custom" onSubmit={vi.fn()} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "この流れでルームを作る" }),
+    );
+    cleanup();
+    render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: "テーマ（任意）" })).toHaveValue(
+      "",
+    );
+    expect(readHomeReturnState()).toEqual({});
   });
 });
