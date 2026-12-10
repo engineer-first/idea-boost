@@ -16,6 +16,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { issueCreationId } from "@/contracts/room-creation";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
+import {
+  saveHomeThemeDraft,
+  takeHomeThemeDraftOrigin,
+} from "@/lib/room-client/home-theme-draft";
 import { takePendingRoomRecipe } from "@/lib/room-client/pending-room-recipe";
 import type { RoomCreationIntent } from "../logic/room-creation-storage";
 
@@ -196,6 +200,38 @@ describe("ホームからのルーム作成", () => {
     render(<CreateRoomSection currentUserId={USER} />);
     await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
     await userEvent.type(screen.getByRole("textbox"), "相談");
+    await click();
+    await waitFor(() => expect(m.create).toHaveBeenCalledOnce());
+    expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {
+      start: "thorough",
+    });
+  });
+  it("LP の付箋から引き継いだテーマで作ると、LP から始めたと 1 回だけ数える", async () => {
+    sessionStorage.clear();
+    saveHomeThemeDraft("朝、起きられない", "landing");
+    render(<CreateRoomSection currentUserId={USER} />);
+    await waitFor(() =>
+      expect(screen.getByRole("textbox")).toHaveValue("朝、起きられない"),
+    );
+    await click();
+    await waitFor(() => expect(m.create).toHaveBeenCalledOnce());
+    expect(m.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "朝、起きられない" }),
+    );
+    expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {
+      start: "thorough",
+      from: "landing",
+    });
+    expect(takeHomeThemeDraftOrigin("朝、起きられない")).toBeNull();
+  });
+  it("LP の付箋から引き継いだテーマをホームで書き換えて作ると、LP から始めたとは数えない", async () => {
+    sessionStorage.clear();
+    saveHomeThemeDraft("朝、起きられない", "landing");
+    render(<CreateRoomSection currentUserId={USER} />);
+    const input = screen.getByRole("textbox");
+    await waitFor(() => expect(input).toHaveValue("朝、起きられない"));
+    await userEvent.clear(input);
+    await userEvent.type(input, "別の相談");
     await click();
     await waitFor(() => expect(m.create).toHaveBeenCalledOnce());
     expect(m.capture).toHaveBeenCalledWith("room_create_submitted", {

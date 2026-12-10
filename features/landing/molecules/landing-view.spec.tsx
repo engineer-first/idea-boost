@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { landingCopy as copy } from "../logic/landing-copy";
 import { getLandingEntry } from "../logic/landing-entry";
@@ -6,13 +7,13 @@ import { LandingView } from "./landing-view";
 
 afterEach(cleanup);
 
-it("ヘッダー・ヒーロー・使い始め方・締めのCTAに通常開始と招待のentryの遷移先・ラベルを渡す", () => {
+it("通常開始はヘッダー・使い始め方・締め、招待はヒーロー・使い始め方・締めの CTA に entry の遷移先・ラベルを渡す", () => {
   const entry = getLandingEntry(false);
   const { rerender } = render(
     <LandingView locale="ja" isLoggedIn={false} entry={entry} />,
   );
   const links = screen.getAllByRole("link", { name: entry.label });
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(3);
   for (const link of links) expect(link).toHaveAttribute("href", entry.href);
 
   const invited = getLandingEntry(false, "/invite/ABC123");
@@ -71,7 +72,7 @@ it("通常開始の未ログインでは使い始め方に招待コードの入�
   expect(screen.getByText(copy.gettingStarted.codeHelp)).toBeInTheDocument();
 });
 
-it("通常開始のヒーローでは、その場で招待コードを入力して参加できる", () => {
+it("通常開始では、ヘッダーの「コードで参加」を押すと招待コードの入力が出て、閉じられる", async () => {
   const { rerender } = render(
     <LandingView
       locale="ja"
@@ -79,9 +80,21 @@ it("通常開始のヒーローでは、その場で招待コードを入力し�
       entry={getLandingEntry(false)}
     />,
   );
+  const banner = screen.getByRole("banner");
+  expect(
+    screen.queryByRole("textbox", { name: "招待コードをお持ちの方" }),
+  ).toBeNull();
+  const toggle = within(banner).getByRole("button", { name: "コードで参加" });
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(
     screen.getByRole("textbox", { name: "招待コードをお持ちの方" }),
-  ).toBeInTheDocument();
+  ).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(
+    screen.queryByRole("textbox", { name: "招待コードをお持ちの方" }),
+  ).toBeNull();
+  expect(toggle).toHaveFocus();
 
   rerender(
     <LandingView
@@ -91,8 +104,26 @@ it("通常開始のヒーローでは、その場で招待コードを入力し�
     />,
   );
   expect(
-    screen.queryByRole("textbox", { name: "招待コードをお持ちの方" }),
+    within(screen.getByRole("banner")).queryByRole("button", {
+      name: "コードで参加",
+    }),
   ).toBeNull();
+});
+
+it("通常開始の 1 画面目では、付箋に困りごとを書いて始められる", () => {
+  render(
+    <LandingView
+      locale="ja"
+      isLoggedIn={false}
+      entry={getLandingEntry(false)}
+    />,
+  );
+  expect(
+    screen.getByRole("textbox", { name: "最近、何に困ってる？" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "この困りごとで始める" }),
+  ).toBeInTheDocument();
 });
 
 it("検索エンジンと AI 向けに LP の構造化データを埋め込む", () => {

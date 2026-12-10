@@ -17,6 +17,7 @@ import { LandingBackgroundSection } from "./landing-background-section";
 import { LandingFaqSection } from "./landing-faq-section";
 import { LandingFeaturesSection } from "./landing-features-section";
 import { LandingFlowSection } from "./landing-flow-section";
+import { LandingHeaderCodeEntry } from "./landing-header-code-entry";
 import { LandingHeroSection } from "./landing-hero-section";
 import { LandingOutcomesSection } from "./landing-outcomes-section";
 import { LandingPopularGuides } from "./landing-popular-guides";
@@ -57,7 +58,7 @@ export function LandingView({
       <StructuredDataScript data={getLandingStructuredData(locale)} />
       {/* スクロールしても上に残し、どこからでも始められるようにする（参考 LP の多くが上の固定ヘッダーに始めるボタンを置く）。 */}
       <header className={styles.siteHeader}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-2 sm:px-10">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-10">
           <p className="flex shrink-0 items-center gap-2 whitespace-nowrap text-lg font-bold tracking-tight text-[var(--lp-accent)]">
             <Image
               src="/brand/ideaboost-icon-96.png"
@@ -67,25 +68,31 @@ export function LandingView({
               unoptimized
             />
             {/* 狭い画面では右のリンクとボタンを 1 行に収めるため、名前を読み上げだけに残しアイコンで示す。
-                言語の切り替えも並ぶときはスマホ幅すべて、並ばないときは 380px 未満で隠す */}
+                言語の切り替えか「コードで参加」も並ぶときは 440px 以下、並ばないときは 380px 未満で隠す */}
             <span
               className={
-                otherLanguage ? "max-sm:sr-only" : "max-[380px]:sr-only"
+                otherLanguage || entry.showCodeEntry
+                  ? "max-[440px]:sr-only"
+                  : "max-[380px]:sr-only"
               }
             >
               {copy.brand}
             </span>
           </p>
-          <div className="flex shrink-0 items-center gap-4 whitespace-nowrap sm:gap-6">
+          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap sm:gap-6">
             {otherLanguage && (
               <Link
                 href={otherLanguage.href}
                 hrefLang={otherLanguage.locale}
                 lang={otherLanguage.locale}
-                className={landingLinkClass}
+                className={`${landingLinkClass} max-sm:text-sm`}
               >
                 {otherLanguage.label}
               </Link>
+            )}
+            {/* 招待コードの参加は 1 画面目からヘッダーへ移した。押すと入力が出る。 */}
+            {!isLoggedIn && entry.showCodeEntry && (
+              <LandingHeaderCodeEntry locale={locale} />
             )}
             {/* ログイン中は共通ヘッダーを出さないので、ここからホームへ戻れるようにする。 */}
             {isLoggedIn ? (
@@ -97,9 +104,10 @@ export function LandingView({
                 {copy.home}
               </Link>
             ) : (
+              // スマホ幅では 1 行に収めるため隠す。行き先は始めるボタンと同じログイン画面。
               <Link
                 href={entry.loginHref}
-                className={landingLinkClass}
+                className={`${landingLinkClass} ${entry.showCodeEntry ? "max-sm:hidden" : ""}`}
                 data-analytics-cta="header-login"
               >
                 {copy.login}
@@ -118,9 +126,7 @@ export function LandingView({
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-6 sm:px-10">
-        <LandingHeroSection locale={locale} entry={entry} />
-      </div>
+      <LandingHeroSection locale={locale} entry={entry} />
       <div className={styles.sloganBand}>
         <p>
           {copy.moodSlogan.map((phrase, index) => (
