@@ -182,6 +182,36 @@ describe("フリーボードで消した付箋を元に戻す", () => {
     });
   });
 
+  it("グループを確定した後に戻すと、付箋だけが戻り、グループは変えない", async () => {
+    const { roomId, a, b } = await setup("free");
+    const one = await writeNote(a, b, "一");
+    const two = await writeNote(a, b, "二");
+    const three = await writeNote(a, b, "三");
+    const groupId = crypto.randomUUID();
+    send(a, {
+      type: "group:create",
+      group: group(groupId, "まとめ", [one.id, two.id, three.id]),
+    });
+    await replyOf(b, "group:updated");
+    await deleteNote(a, one.id);
+    await replyOf(b, "group:updated");
+    send(b, {
+      type: "room:board-features",
+      features: { pen: true, groupingEditable: false },
+      operationId: crypto.randomUUID(),
+    });
+    await replyOf(a, "room:board-features-changed");
+
+    send(a, { type: "note:undelete", noteId: one.id });
+    await replyOf(b, "note:inserted");
+    const stored = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("SELECT note_ids FROM groups").toArray(),
+    );
+    expect(stored.map((row) => JSON.parse(String(row.note_ids)))).toEqual([
+      [two.id, three.id],
+    ]);
+  });
+
   it("消した後に残りの付箋が別のグループに入っていたら、グループは作り直さない", async () => {
     const { a, b } = await setup("free");
     const one = await writeNote(a, b, "一");

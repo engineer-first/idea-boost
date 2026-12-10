@@ -10,7 +10,12 @@ import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import { NOTE_UNDELETE_WINDOW_MS } from "../../contracts/note-undelete";
 import { notePhaseOf } from "../../contracts/phase";
 import type { DotVoteKind, ProtocolGroup } from "../../contracts/room-protocol";
-import { canViewBoardGroup, getGroupRevision, listGroups } from "./groups";
+import {
+  canViewBoardGroup,
+  getGroupRevision,
+  isFreeBoardGroupingFrozen,
+  listGroups,
+} from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -288,7 +293,10 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
         insertRow(ctx.sql, "note_appearances", payload.appearance);
       restoreStickers(ctx, payload, notePhase);
       branches = restoreBranches(ctx, payload, notePhase);
-      group = restoreGroup(ctx, payload, notePhase);
+      // グループを切っている間・確定している間は、付箋だけを戻し、グループは変えない。
+      group = isFreeBoardGroupingFrozen(ctx.sql)
+        ? null
+        : restoreGroup(ctx, payload, notePhase);
       ctx.sql.exec(
         "DELETE FROM deleted_notes WHERE note_id = ?1",
         message.noteId,
