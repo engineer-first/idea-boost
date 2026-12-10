@@ -118,18 +118,19 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 [scripts/ci-scope.mts](../../scripts/ci-scope.mts)、判定できない場所の変更は回す側に倒す。
 エージェントは push 前に、変更範囲に必要な検査をローカルで実行する（[AGENTS.md](../../AGENTS.md#開発と検証)）。
 
-| 検査                                      | PR                                                          | develop へのマージ後 | リリース（deploy gate）           |
-| ----------------------------------------- | ----------------------------------------------------------- | -------------------- | --------------------------------- |
-| lint・型                                  | 毎回                                                        | 毎回                 | 毎回                              |
-| unit / DOM・build                         | 毎回（`docs/` の文書だけの PR は省く。`docs/site` は回す）  | 毎回                 | 毎回                              |
-| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更       | 毎回                 | `test:workers` だけ               |
-| browser（PC・iPad・スマホ幅）             | 画面を変えた PR で関係する spec だけ（PC・iPad、1回再試行） | なし                 | 毎回（落ちたテストだけ2回再試行） |
-| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更     | 毎回                 | 毎回                              |
+| 検査                                      | PR                                                          | develop へのマージ後 | リリース（deploy gate）             |
+| ----------------------------------------- | ----------------------------------------------------------- | -------------------- | ----------------------------------- |
+| lint・型                                  | 毎回                                                        | 毎回                 | 毎回                                |
+| unit / DOM・build                         | 毎回（`docs/` の文書だけの PR は省く。`docs/site` は回す）  | 毎回                 | 毎回                                |
+| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更       | 毎回                 | `test:workers` だけ                 |
+| browser（PC・iPad・スマホ幅）             | 画面を変えた PR で関係する spec だけ（PC・iPad、1回再試行） | なし                 | 毎回（落ちたファイルを1回やり直す） |
+| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更     | 毎回                 | 毎回                                |
 
 - [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke を実行する。
   [Browser](../../.github/workflows/browser.yml) は PR でも develop へのマージ後でも回さず、
   本番の便ごとに [Deploy](../../.github/workflows/deploy.yml) の gate と並べて、出す commit で回す（[ADR 0050](../adr/0050-browser-before-release-train.md)）。
-  落ちたら本番を変える前に止まり、Deploy の `browser-report` が落ちたテストと前の便から入った commit の一覧を Summary に出す。
+  落ちたテストのファイルだけを1回やり直し、2回とも落ちたテストを本物、やり直しで通ったテストを揺れとして Summary に出す（[ADR 0054](../adr/0054-train-browser-flaky-and-culprits.md)）。
+  本物があると本番を変える前に止まり、Deploy の `browser-report` が本物の画面に近い順に原因の PR の候補を出す（[scripts/browser-train-report.mts](../../scripts/browser-train-report.mts)）。
 - 画面を変えた PR では、`layout (1/2)`・`layout (2/2)` が関係する browser の spec だけを PC・iPad 幅で回し、
   必須チェック `test` にまとめる（[ADR 0053](../adr/0053-layout-check-on-ui-prs.md)）。選び方は
   [scripts/browser-related.mts](../../scripts/browser-related.mts)：PR の差分から import を逆にたどり、それを使う stories を開く spec と

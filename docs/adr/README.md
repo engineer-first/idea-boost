@@ -96,6 +96,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0051](0051-claude-code-only-dev-agent.md)                   | 開発のエージェントを Claude Code に絞り、手元の検査を hooks で保証する                             |
 | [0052](0052-prd-card-on-continuation-canvas.md)              | 続きのキャンバスの PRD の札は成果の PRD を開く窓にし、盤面の材料は人が押したときに文字として写す   |
 | [0053](0053-layout-check-on-ui-prs.md)                       | 画面を変えた PR だけ、関係する配置の検査を必須チェック test の中で回す                             |
+| [0054](0054-train-browser-flaky-and-culprits.md)             | 便の前の browser は1回やり直して揺れと本物を分け、落ちたら原因の候補を出して臨時の便で出す         |
 
 ## 検証
 

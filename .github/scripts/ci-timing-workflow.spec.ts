@@ -84,16 +84,25 @@ describe("PRごとのCIで待つ検査", () => {
     expect(JSON.stringify(gate.steps)).toContain("needs.shard.result");
   });
 
-  it("便の前の browser は失敗したテストだけを再試行し、揺れで便を止めない", () => {
+  it("便の前の browser は落ちたテストのファイルだけを1回やり直し、揺れと本物を分けて Summary に出す", () => {
     const check = browser.jobs.shard.steps.find(
       (s) => s.name === "Check board layout in Chromium",
     );
-    expect(check?.run).toMatch(/--retry[= ]\d/);
-    // 落ちたテストの名前を後の報告で読めるよう、結果を JSON でも残す。
-    expect(check?.run).toContain("--reporter=json");
+    const run = check?.run ?? "";
+    // 1回目はやり直さず、落ちたものを別に回して、2回とも落ちたものだけを本物にする。
+    expect(run).not.toMatch(/--retry[= ]\d/);
+    expect(run).toContain("--reporter=json");
+    expect(run).toContain("browser-train-report.mts failed-files");
+    expect(run).toContain("browser-train-report.mts classify");
+    expect(run).toContain("GITHUB_STEP_SUMMARY");
+    // 揺れの一覧を release ループが読んで bead に積めるよう、分けた結果を残す。
+    const save = browser.jobs.shard.steps.find(
+      (s) => s.name === "Save screenshots and Storybook log",
+    );
+    expect(JSON.stringify(save)).toContain("browser-classified.json");
   });
 
-  it("便の前の browser が落ちたら、落ちたテストと前の便から入った PR の一覧を出す", () => {
+  it("便の前の browser が落ちたら、本物のテストと、その画面に触れた PR の候補を近い順に出す", () => {
     const deploy = workflow("deploy.yml");
     const report = deploy.jobs["browser-report"];
     expect(report.needs).toEqual(["browser"]);
@@ -101,7 +110,8 @@ describe("PRごとのCIで待つ検査", () => {
     const run = report.steps.map((s) => s.run ?? "").join("\n");
     expect(run).toContain("GITHUB_STEP_SUMMARY");
     expect(run).toContain("gh release view");
-    expect(run).toContain("git log");
+    expect(run).toContain("browser-train-report.mts culprits");
+    expect(run).toContain("browser-classified.json");
   });
 
   it("unit は4つに分けて並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {

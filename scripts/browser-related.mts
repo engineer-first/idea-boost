@@ -17,6 +17,9 @@ const STORIES = /\.stories\.tsx?$/;
 // どの画面にも効く変更。import をたどれないので全部回す。
 const EVERYTHING =
   /^(\.storybook\/|app\/globals\.css$|package(-lock)?\.json$|mise\.toml$|vitest\.browser\.config\.mts$|postcss\.config\.mjs$|next\.config\.ts$|DESIGN\.md$)/;
+
+/** どの画面にも効く変更か（Storybook の設定・全体の CSS・依存など）。 */
+export const affectsEverything = (file: string) => EVERYTHING.test(file);
 const IMPORT =
   /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
 const EXTENSIONS = ["", ".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"];
@@ -51,8 +54,21 @@ export function relatedBrowserSpecs(
   files: readonly string[],
   read: (path: string) => string,
 ): string[] {
+  return [...relatedBrowserSpecDistances(changed, files, read).keys()].sort();
+}
+
+/**
+ * 関係する spec と、変更したファイルからの import の段数（近いほど小さい）。
+ * spec が開く stories か spec 自身までの段数。全体に効く変更は全部の spec を段数 0 で返す。
+ */
+export function relatedBrowserSpecDistances(
+  changed: readonly string[],
+  files: readonly string[],
+  read: (path: string) => string,
+): Map<string, number> {
   const specs = files.filter((f) => SPEC.test(f)).sort();
-  if (changed.some((f) => EVERYTHING.test(f))) return specs;
+  if (changed.some((f) => EVERYTHING.test(f)))
+    return new Map(specs.map((spec) => [spec, 0]));
 
   const known = new Set(files);
   // import された側 → import する側
@@ -70,25 +86,31 @@ export function relatedBrowserSpecs(
     }
   }
 
-  const reached = new Set<string>(changed);
+  const depth = new Map<string, number>(changed.map((f) => [f, 0]));
   const queue = [...changed];
   for (let file = queue.shift(); file; file = queue.shift())
     for (const importer of importers.get(file) ?? [])
-      if (!reached.has(importer)) {
-        reached.add(importer);
+      if (!depth.has(importer)) {
+        depth.set(importer, (depth.get(file) ?? 0) + 1);
         queue.push(importer);
       }
 
-  const storyIds = [...reached]
-    .filter((f) => STORIES.test(f))
-    .flatMap((f) => {
+  const storyIds = [...depth]
+    .filter(([f]) => STORIES.test(f))
+    .flatMap(([f, d]) => {
       const title = read(f).match(/title:\s*["']([^"']+)["']/)?.[1];
-      return title ? [`id=${storyIdPrefix(title)}--`] : [];
+      return title ? [{ id: `id=${storyIdPrefix(title)}--`, d }] : [];
     });
-  return specs.filter(
-    (spec) =>
-      reached.has(spec) || storyIds.some((id) => read(spec).includes(id)),
-  );
+  const result = new Map<string, number>();
+  for (const spec of specs) {
+    const own = depth.get(spec);
+    const viaStories = storyIds
+      .filter(({ id }) => read(spec).includes(id))
+      .map(({ d }) => d);
+    const all = [...(own === undefined ? [] : [own]), ...viaStories];
+    if (all.length > 0) result.set(spec, Math.min(...all));
+  }
+  return result;
 }
 
 function git(args: string[]): string[] {
