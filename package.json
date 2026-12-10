@@ -86,7 +86,7 @@
     "lucide-react": "^1.59.0",
     "lz-string": "^1.5.0",
     "modern-screenshot": "4.7.0",
-    "next": "16.5.0",
+    "next": "16.5.1",
     "next-intl": "^4.15.1",
     "posthog-js": "1.457.12",
     "radix-ui": "^1.8.1",
