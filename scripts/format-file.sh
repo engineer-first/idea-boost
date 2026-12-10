@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # ファイルを拡張子に応じて Biome / remark で整形する共有実装。
 # 複数のファイルを受け取ったときは、Biome と remark をそれぞれ1回だけ起動する。
-# Claude Code (.claude/hooks/format-on-edit.sh)・opencode (opencode.json)・
-# Codex (.codex/hooks.json 経由の scripts/format-changed-files.sh) の
-# 3箇所から共通で呼び出す。整形ルールをここ1箇所に集約し、ツール間のドリフトを防ぐ。
+# Claude Code の編集後 (.claude/hooks/format-on-edit.sh) と git の pre-commit から呼び出す。
 set -uo pipefail
 
 : "${1:?usage: format-file.sh <path>...}"

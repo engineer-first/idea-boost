@@ -93,6 +93,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0048](0048-free-board-presentation.md)                      | フリーボードの発表は、くじの順番を RoomDO の 1 行に持ち、本流の共有とは別にする                    |
 | [0049](0049-free-presentation-investment.md)                 | 発表ごとの投資は、途中の額を本人にだけ返し、締め切ったら案ごとの合計に畳んで残す                   |
 | [0050](0050-browser-before-release-train.md)                 | 実ブラウザの配置の検査は PR で回さず、本番の便の前で回す                                           |
+| [0051](0051-claude-code-only-dev-agent.md)                   | 開発のエージェントを Claude Code に絞り、手元の検査を hooks で保証する                             |
 
 ## 検証
 

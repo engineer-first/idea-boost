@@ -97,13 +97,6 @@ export function checkAgentHarness(root: string): string[] {
     if (!names.includes(name))
       errors.push(`.claude/skills/${name}: 共有の正本がありません`);
   }
-  for (const path of [".codex/skills", ".opencode/skills"]) {
-    if (entries(join(root, path)).length > 0) {
-      errors.push(
-        `${path}: 重複登録せず .agents/skills を直接探索させてください`,
-      );
-    }
-  }
   return errors;
 }
 
