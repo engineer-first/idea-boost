@@ -137,22 +137,24 @@ export async function disconnectAi(
   env: ApiWorkerEnv,
   userId: string,
 ): Promise<"done" | "rooms-unknown"> {
-  await revokeMcpGrants(env, userId);
   const account = accountStub(env, userId);
-  const [rooms, seatRooms] = await Promise.all([
-    account.currentRooms(userId),
-    account.aiSeatRoomIds(),
-  ]);
-  // 今いるルームを確かめられなければ、席はそのまま（トークンは無効）。やり直せば外れる。
-  if (rooms === null) return "rooms-unknown";
+  // 先に外した時刻を残し、無効が行き渡る前の古いトークンでは席を作らせない。
+  const seatRooms = await account.markAiDisconnected();
+  await revokeMcpGrants(env, userId);
+  const rooms = await account.currentRooms(userId);
   // 今いるルームと、AI が席を作ったルーム（招待コードで入ったものを含む）。
-  const roomIds = new Set([...rooms.map(({ roomId }) => roomId), ...seatRooms]);
+  const roomIds = new Set([
+    ...(rooms ?? []).map(({ roomId }) => roomId),
+    ...seatRooms,
+  ]);
   // 1 つのルームで失敗しても残りは外し、やり直してもらう。
   const results = await Promise.allSettled(
     [...roomIds].map((roomId) =>
       namedDurableObject(env.ROOM_DO, roomId).detachAiSeat(userId),
     ),
   );
+  // 今いるルームを確かめられなければ、覚えた分だけ外して、やり直してもらう。
+  if (rooms === null) return "rooms-unknown";
   return results.every(({ status }) => status === "fulfilled")
     ? "done"
     : "rooms-unknown";

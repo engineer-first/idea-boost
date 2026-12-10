@@ -126,7 +126,19 @@ async function join(
     via = "member";
   }
   // 席を作る前に覚える（覚えられなければ入らない）。外すときに、このルームの席も外す。
-  await accountStub(env, userId).rememberAiSeatRoom(roomId);
+  let remembered: boolean;
+  try {
+    remembered = await accountStub(env, userId).rememberAiSeatRoom(
+      roomId,
+      connectedAt,
+    );
+  } catch {
+    return fail("ルームに入れませんでした。もう一度試してください。");
+  }
+  if (!remembered)
+    return fail(
+      "この AI は外されています。利用者につなぎ直してもらってください。",
+    );
   const stub = namedDurableObject(env.ROOM_DO, roomId);
   const joined = await stub.joinAiSeat(userId, via, connectedAt);
   if (joined.kind === "refused") return fail(joined.reason);

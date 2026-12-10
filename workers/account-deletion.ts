@@ -115,6 +115,8 @@ export async function handleDeleteAccount(
     const roomIds = new Set([
       ...active,
       ...completed.results.map((row) => row.room_id),
+      // 招待コードで入った、参加者でないルームの AI の席。
+      ...(await account.aiSeatRoomIds()),
     ]);
     for (const roomId of roomIds)
       await namedDurableObject(env.ROOM_DO, roomId).forgetAccount(userId);
