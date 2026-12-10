@@ -74,6 +74,21 @@ export const ExportPdf: Story = {
   },
 };
 
+// 書き出している途中。押した行は回る印に変わり、もう一方の行は薄くなる。
+export const Exporting: Story = {
+  name: "保存している途中",
+  args: { onExport: fn(() => new Promise<void>(() => {})) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    const body = within(document.body);
+    await userEvent.click(body.getByRole("button", { name: "PDF で保存" }));
+    await expect(
+      body.getByRole("button", { name: "PDF で保存" }),
+    ).toHaveAttribute("aria-busy", "true");
+  },
+};
+
 // 書き出せなかったところ。
 export const ExportFailed: Story = {
   name: "保存できなかった",

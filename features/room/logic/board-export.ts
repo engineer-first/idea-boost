@@ -7,8 +7,10 @@ import {
   type BoardExportFormat,
   type BoardExportRect,
   boardExportBounds,
+  PDF_TILE_OVERLAP,
   planPdfExport,
   planPngExport,
+  removeXmlInvalidCharacters,
 } from "./board-export-plan";
 
 /** 書き出しに入れない物（開閉の印・書きかけ・引きずり中の影など、操作のための物）に付ける。 */
@@ -75,7 +77,9 @@ async function captureBoardSvg(
   const foreignObject = svg.querySelector("foreignObject");
   foreignObject?.setAttribute("width", String(bounds.width));
   foreignObject?.setAttribute("height", String(bounds.height));
-  const xml = new XMLSerializer().serializeToString(svg);
+  const xml = removeXmlInvalidCharacters(
+    new XMLSerializer().serializeToString(svg),
+  );
   const openEnd = xml.indexOf(">");
   // 本体は区画ごとに同じなので、先に 1 回だけ符号化しておく。
   return {
@@ -199,8 +203,14 @@ export async function exportBoard(
     // 区画の継ぎ目に閲覧ソフトで細い線が出ないよう、右と下へ少し重ねて描く。
     const tile = {
       ...planned,
-      width: Math.min(planned.width + 2, bounds.width - planned.x),
-      height: Math.min(planned.height + 2, bounds.height - planned.y),
+      width: Math.min(
+        planned.width + PDF_TILE_OVERLAP,
+        bounds.width - planned.x,
+      ),
+      height: Math.min(
+        planned.height + PDF_TILE_OVERLAP,
+        bounds.height - planned.y,
+      ),
     };
     const canvas = await drawRegion(svg, tile, plan.scale, background);
     const jpeg = new Uint8Array(

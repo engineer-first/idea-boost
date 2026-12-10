@@ -7,6 +7,7 @@ import {
   PNG_MAX_SIDE,
   planPdfExport,
   planPngExport,
+  removeXmlInvalidCharacters,
 } from "./board-export-plan";
 
 describe("boardExportBounds", () => {
@@ -57,7 +58,11 @@ describe("planPdfExport", () => {
     for (const tile of plan.tiles) {
       expect(tile.x + tile.width).toBeLessThanOrEqual(5_000);
       expect(tile.y + tile.height).toBeLessThanOrEqual(3_000);
-      expect(Math.ceil(tile.width * plan.scale)).toBeLessThanOrEqual(4_096);
+      // 継ぎ目を隠すために右と下へ 2 足して描いても、iOS のキャンバスの上限（4,096 四方）に収まる。
+      expect(
+        Math.round((tile.width + 2) * plan.scale) *
+          Math.round((tile.height + 2) * plan.scale),
+      ).toBeLessThanOrEqual(4_096 * 4_096);
     }
   });
 
@@ -75,5 +80,13 @@ describe("planPdfExport", () => {
     const huge = planPdfExport({ width: 40_000, height: 10_000 });
     expect(huge.page.width).toBeLessThanOrEqual(14_400);
     expect(huge.page.width / huge.page.height).toBeCloseTo(4);
+  });
+});
+
+describe("removeXmlInvalidCharacters", () => {
+  it("付箋の本文に混ざった垂直タブなど XML で使えない文字を除き、改行とタブは残す", () => {
+    expect(removeXmlInvalidCharacters("<p>上\v下\u0001\n右\t左</p>")).toBe(
+      "<p>上下\n右\t左</p>",
+    );
   });
 });

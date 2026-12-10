@@ -25,6 +25,8 @@ export const PNG_MAX_SIDE = 16_384;
 export const PDF_MAX_PIXELS = 120_000_000;
 /** PDF の区画 1 枚の 1 辺（画素）。どの端末のキャンバスにも収まる大きさ。 */
 const PDF_TILE_PIXELS = 4_096;
+/** 区画の継ぎ目に閲覧ソフトで細い線が出ないよう、右と下へ重ねて描く幅（板の座標）。 */
+export const PDF_TILE_OVERLAP = 2;
 /** 板の 1px を、画面と同じ 96dpi の大きさで用紙に置く（1px = 0.75pt）。 */
 const PDF_POINTS_PER_PIXEL = 0.75;
 /** PDF の閲覧ソフトが扱えるページの 1 辺の上限（pt）。 */
@@ -81,7 +83,8 @@ export function planPdfExport(size: Size): PdfExportPlan {
     PREFERRED_SCALE,
     Math.sqrt(PDF_MAX_PIXELS / (size.width * size.height)),
   );
-  const tileSide = Math.floor(PDF_TILE_PIXELS / scale);
+  // 継ぎ目を隠すために右と下へ PDF_TILE_OVERLAP 足して描くので、その分を引いておく。
+  const tileSide = Math.floor(PDF_TILE_PIXELS / scale) - PDF_TILE_OVERLAP;
   const tiles: BoardExportRect[] = [];
   for (let y = 0; y < size.height; y += tileSide) {
     for (let x = 0; x < size.width; x += tileSide) {
@@ -109,4 +112,16 @@ export function planPdfExport(size: Size): PdfExportPlan {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * XML で使えない文字（付箋に貼られた垂直タブなどの制御文字・対になっていないサロゲート）を除く。
+ * 残すと、写した SVG をブラウザが画像として読めず、書き出し全体が失敗する。
+ */
+export function removeXmlInvalidCharacters(xml: string): string {
+  return xml.replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: XML で使えない制御文字を除くため。
+    /[\u0000-\u0008\v\f\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "",
+  );
 }

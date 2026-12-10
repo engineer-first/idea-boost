@@ -134,9 +134,11 @@ export function BoardToolsMenu({
                     key={format}
                     type="button"
                     className={styles.item}
-                    disabled={exporting !== null}
+                    // 押したボタンからフォーカスを落とさないよう、disabled にせず押しても何もしない。
+                    aria-disabled={exporting !== null || undefined}
                     aria-busy={exporting === format || undefined}
                     onClick={() => {
+                      if (exporting !== null) return;
                       setExporting(format);
                       setStatus("idle");
                       onExport(format)

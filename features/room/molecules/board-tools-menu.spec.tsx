@@ -15,7 +15,7 @@ function openMenu(onExport: (format: "pdf" | "png") => Promise<void>) {
 }
 
 describe("BoardToolsMenu の保存", () => {
-  it("PDF で保存を押すと pdf で書き出し、終わるまで保存のボタンを押せず、終わったら保存しましたと出す", async () => {
+  it("PDF で保存を押すと pdf で書き出し、終わるまでもう一度押しても書き出さず、終わったら保存しましたと出す", async () => {
     let finish: () => void = () => undefined;
     const onExport = vi.fn(
       () =>
@@ -26,11 +26,15 @@ describe("BoardToolsMenu の保存", () => {
     openMenu(onExport);
     fireEvent.click(screen.getByRole("button", { name: "PDF で保存" }));
     expect(onExport).toHaveBeenCalledWith("pdf");
-    expect(screen.getByRole("button", { name: "PDF で保存" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "画像で保存" })).toBeDisabled();
+    // 押したボタンからフォーカスを落とさないよう、disabled ではなく aria-disabled にする。
+    const png = screen.getByRole("button", { name: "画像で保存" });
+    expect(png).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(png);
+    fireEvent.click(screen.getByRole("button", { name: "PDF で保存" }));
+    expect(onExport).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(screen.getByRole("status")).toHaveTextContent("保存しました");
-    expect(screen.getByRole("button", { name: "画像で保存" })).toBeEnabled();
+    expect(png).not.toHaveAttribute("aria-disabled");
   });
 
   it("画像で保存に失敗したら、保存できませんでしたと出す", async () => {
