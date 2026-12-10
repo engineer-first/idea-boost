@@ -320,6 +320,7 @@
     "allReady": "Everyone ready",
     "allVotesComplete": "Everyone has finished voting",
     "participantsCount": "Participants ({count})",
+    "participantsCountWithAi": "Participants ({count}) · AI ({ai})",
     "openParticipants": "Open participant list",
     "participantsList": "Participants",
     "aiSeat": "AI",

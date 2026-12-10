@@ -320,6 +320,7 @@
     "allReady": "全員OK",
     "allVotesComplete": "全員の投票が完了しました",
     "participantsCount": "参加者 {count}人",
+    "participantsCountWithAi": "参加者 {count}人・AI {ai}",
     "openParticipants": "参加者一覧を開く",
     "participantsList": "参加者一覧",
     "aiSeat": "AI",

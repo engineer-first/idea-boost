@@ -1039,9 +1039,14 @@ export function RoomBoardHeader({
                     type="button"
                     variant="ghost"
                     className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                    aria-label={t("participantsCount", {
-                      count: members.length,
-                    })}
+                    aria-label={
+                      aiSeatCount > 0
+                        ? t("participantsCountWithAi", {
+                            count: members.length,
+                            ai: aiSeatCount,
+                          })
+                        : t("participantsCount", { count: members.length })
+                    }
                     data-member-menu-origin
                     title={t("openParticipants")}
                   >
@@ -1081,22 +1086,6 @@ export function RoomBoardHeader({
                           />
                         </span>
                       ))}
-                      {aiSeatCount > 0 ? (
-                        <span
-                          data-testid="member-ai-seat-marks"
-                          className="-ml-2 inline-flex items-center max-[900px]:hidden"
-                        >
-                          {Array.from({ length: aiSeatCount }, (_, index) => (
-                            <AiSeatMark
-                              // 席は名前を持たないので並びの位置で区別する。
-                              // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
-                              key={index}
-                              size={28}
-                              className={index > 0 ? "-ml-2" : ""}
-                            />
-                          ))}
-                        </span>
-                      ) : null}
                       <span
                         data-testid="member-overflow-indicator"
                         className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
@@ -1119,6 +1108,22 @@ export function RoomBoardHeader({
                           +{Math.max(0, members.length - 1)}
                         </span>
                       </span>
+                      {aiSeatCount > 0 ? (
+                        <span
+                          data-testid="member-ai-seat-marks"
+                          className="ml-1 inline-flex items-center max-[900px]:hidden"
+                        >
+                          {Array.from({ length: aiSeatCount }, (_, index) => (
+                            <AiSeatMark
+                              // 席は名前を持たないので並びの位置で区別する。
+                              // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
+                              key={index}
+                              size={28}
+                              className={index > 0 ? "-ml-2" : ""}
+                            />
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                   </Button>
                 </PopoverTrigger>
@@ -1633,7 +1638,7 @@ function AiSeatMark({
     <span
       aria-hidden="true"
       data-slot="ai-seat-mark"
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-ai-seat bg-ai-seat-soft ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-ai-seat bg-ai-seat-soft ring-2 ring-background ${className}`}
       style={{ width: size, height: size }}
     >
       <span className="size-2 rotate-45 bg-ai-seat" />

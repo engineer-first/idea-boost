@@ -5,7 +5,7 @@ import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { StickyNote } from "./sticky-note";
 
 describe("StickyNote", () => {
-  it("AI が書いた付箋は、作者色の代わりに AI の席の地と点線の枠・右上のひし形で示し、名前や文言は足さない", () => {
+  it("AI が書いた付箋は印を付け、名前や文言は足さない（見た目は AiAuthored の story で確かめる）", () => {
     render(
       <StickyNote noteId="ai" testId="sticky-note" color="yellow" aiAuthored>
         本文
@@ -13,11 +13,6 @@ describe("StickyNote", () => {
     );
     const note = screen.getByTestId("sticky-note");
     expect(note.dataset.aiAuthored).toBe("true");
-    const paper = note.querySelector<HTMLElement>(
-      '[data-slot="sticky-note-paper"]',
-    );
-    expect(paper?.style.borderStyle).toBe("dashed");
-    expect(paper?.style.backgroundColor).toBe("var(--ib-color-ai-seat-soft)");
     const mark = note.querySelector('[data-slot="sticky-note-ai-mark"]');
     expect(mark?.getAttribute("aria-hidden")).toBe("true");
     expect(note.textContent).not.toMatch(/AI/);

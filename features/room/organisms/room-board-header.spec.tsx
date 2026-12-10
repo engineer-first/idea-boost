@@ -1104,7 +1104,7 @@ describe("RoomBoardHeader", () => {
     setup({ aiSeatCount: 2 });
 
     expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人・AI 2" }));
     const rows = screen.getAllByTestId("ai-seat-row");
     expect(rows).toHaveLength(2);
     for (const row of rows) {
