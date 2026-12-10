@@ -350,6 +350,29 @@ export function AiConnectDialog({
                 </Button>
                 <span aria-live="polite">{copyStatus("prompt")}</span>
               </div>
+              <p className="rounded-md bg-background px-3 py-2 text-sm leading-6">
+                {t("roomPrompt")}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() =>
+                    void copy(
+                      "room-prompt",
+                      t("roomPrompt"),
+                      null,
+                      "prompt",
+                      "prompt",
+                    )
+                  }
+                >
+                  <Copy aria-hidden="true" />
+                  {t("copyRoomPrompt")}
+                </Button>
+                <span aria-live="polite">{copyStatus("room-prompt")}</span>
+              </div>
             </section>
 
             <details data-testid="ai-connect-manual">

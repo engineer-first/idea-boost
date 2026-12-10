@@ -1126,6 +1126,45 @@ describe("NoteCard", () => {
       ).toHaveLength(5);
     });
 
+    it("結果では AI の票を種類ごとに数えて見分けられる形で出す", () => {
+      setup({
+        note: buildNote({
+          dotVotes: {
+            subjective: { count: 2, votedByMe: false, ownCount: 0 },
+            objective: { count: 3, votedByMe: false, ownCount: 0 },
+          },
+          dotVoteStickers: [
+            { id: "s1", kind: "subjective", x: 0.5, y: 0.5, ai: true },
+            { id: "s2", kind: "subjective", x: 0.5, y: 0.5 },
+            { id: "o1", kind: "objective", x: 0.5, y: 0.5, ai: true },
+            { id: "o2", kind: "objective", x: 0.5, y: 0.5, ai: true },
+            { id: "o3", kind: "objective", x: 0.5, y: 0.5 },
+          ],
+        }),
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      expect(
+        screen.getByRole("img", {
+          name: "「イチオシ！」シール 2票（うち AI 1票）",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("img", {
+          name: "「需要ありそう」シール 3票（うち AI 2票）",
+        }),
+      ).toBeInTheDocument();
+    });
+
     it("高得票でも打ち切らず、付箋外の候補操作用には右下余白を広げない", () => {
       setup({
         note: buildNote({

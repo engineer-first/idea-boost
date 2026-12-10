@@ -11,6 +11,7 @@ import {
 import {
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyAiSeatsServerMessage,
   applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
@@ -1204,5 +1205,34 @@ describe("applyPrdCardServerMessage", () => {
         card: { x: 300, y: 400 },
       }),
     ).toEqual({ x: 300, y: 400 });
+  });
+});
+
+describe("applyAiSeatsServerMessage", () => {
+  const seat = { seatId: "33333333-3333-4333-8333-333333333333" };
+  const snapshot = {
+    type: "snapshot",
+    members: [A],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の AI の席で置き換え、欠落（旧サーバー）は席なしにする", () => {
+    expect(applyAiSeatsServerMessage([seat], snapshot)).toEqual([]);
+    expect(
+      applyAiSeatsServerMessage([], { ...snapshot, aiSeats: [seat] }),
+    ).toEqual([seat]);
+  });
+
+  it("AI の席が入ったら足し、同じ席は重ねない", () => {
+    const joined = { type: "ai-seat:joined", seat } satisfies ServerMessage;
+    expect(applyAiSeatsServerMessage([], joined)).toEqual([seat]);
+    expect(applyAiSeatsServerMessage([seat], joined)).toEqual([seat]);
   });
 });

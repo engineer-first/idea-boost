@@ -28,6 +28,7 @@ import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AdvanceNotice,
+  AiSeat,
   PhaseProgress,
   Carryover as ProtocolCarryover,
   Decision as ProtocolDecision,
@@ -164,6 +165,19 @@ export function applyStartPhaseServerMessage(
   if (message.type === "snapshot")
     return message.startPhase ?? DEFAULT_START_PHASE;
   if (message.type === "room:start-phase-changed") return message.startPhase;
+  return state;
+}
+
+// 参加者がつないだ AI の席（ADR 0055）。席の ID だけで、名前も持ち主も持たない。欠落（旧サーバー）は席なし。
+export function applyAiSeatsServerMessage(
+  state: readonly AiSeat[],
+  message: ServerMessage,
+): readonly AiSeat[] {
+  if (message.type === "snapshot") return message.aiSeats ?? [];
+  if (message.type === "ai-seat:joined")
+    return state.some(({ seatId }) => seatId === message.seat.seatId)
+      ? state
+      : [...state, message.seat];
   return state;
 }
 

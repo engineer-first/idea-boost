@@ -1100,6 +1100,27 @@ describe("RoomBoardHeader", () => {
     ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
   });
 
+  it("AI の席は人の数に入れず、一覧に名前も持ち主も出さずに並べる", () => {
+    setup({ aiSeatCount: 2 });
+
+    expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人・AI 2" }));
+    const rows = screen.getAllByTestId("ai-seat-row");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveTextContent(/^AI$/);
+      expect(within(row).queryByRole("button")).toBeNull();
+    }
+  });
+
+  it("AI の席が無ければ一覧にも HUD にも出さない", () => {
+    setup();
+
+    expect(screen.queryByTestId("member-ai-seat-marks")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    expect(screen.queryByTestId("ai-seat-row")).toBeNull();
+  });
+
   it("狭い画面では進行HUDの幅を守り、操作HUDを折り返せる", () => {
     setup({ phase: buildPhaseStep(5) });
 

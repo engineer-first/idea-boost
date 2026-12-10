@@ -159,6 +159,8 @@ export type RoomBoardHeaderProps = {
     tone?: "failure" | "info";
   } | null;
   members: Member[];
+  // 自分の AI として入った席の数。名前も持ち主も出さず、人の数には入れない。
+  aiSeatCount?: number;
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
   progress?: PhaseProgressState;
@@ -212,6 +214,7 @@ export type RoomBoardHeaderProps = {
 
 export function RoomBoardHeader({
   children,
+  aiSeatCount = 0,
   characterMessage,
   hasMoveHistory = false,
   onOpenFeedback,
@@ -1036,9 +1039,14 @@ export function RoomBoardHeader({
                     type="button"
                     variant="ghost"
                     className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                    aria-label={t("participantsCount", {
-                      count: members.length,
-                    })}
+                    aria-label={
+                      aiSeatCount > 0
+                        ? t("participantsCountWithAi", {
+                            count: members.length,
+                            ai: aiSeatCount,
+                          })
+                        : t("participantsCount", { count: members.length })
+                    }
                     data-member-menu-origin
                     title={t("openParticipants")}
                   >
@@ -1100,6 +1108,22 @@ export function RoomBoardHeader({
                           +{Math.max(0, members.length - 1)}
                         </span>
                       </span>
+                      {aiSeatCount > 0 ? (
+                        <span
+                          data-testid="member-ai-seat-marks"
+                          className="ml-1 inline-flex items-center max-[900px]:hidden"
+                        >
+                          {Array.from({ length: aiSeatCount }, (_, index) => (
+                            <AiSeatMark
+                              // 席は名前を持たないので並びの位置で区別する。
+                              // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
+                              key={index}
+                              size={28}
+                              className={index > 0 ? "-ml-2" : ""}
+                            />
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                   </Button>
                 </PopoverTrigger>
@@ -1202,6 +1226,19 @@ export function RoomBoardHeader({
                             id={`${memberColorChipIdPrefix}-${member.userId}`}
                           />
                         </MemberSelection>
+                      </li>
+                    ))}
+                    {Array.from({ length: aiSeatCount }, (_, index) => (
+                      <li
+                        // biome-ignore lint/suspicious/noArrayIndexKey: 席は名前を持たず数だけを表す
+                        key={index}
+                        data-testid="ai-seat-row"
+                        className="flex min-h-11 min-w-0 items-center gap-2 p-1"
+                      >
+                        <AiSeatMark size={32} />
+                        <span className="min-w-0 flex-1 text-base">
+                          {t("aiSeat")}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -1586,5 +1623,25 @@ function EntryLockSwitch({ controls }: { controls: RoomEntryLockControls }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+// 自分の AI の席の印。付箋の AI の印（水色・右上の小さなひし形）と同じ形にそろえる。
+function AiSeatMark({
+  size,
+  className = "",
+}: {
+  size: 28 | 32;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="ai-seat-mark"
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-ai-seat bg-ai-seat-soft ring-2 ring-background ${className}`}
+      style={{ width: size, height: size }}
+    >
+      <span className="size-2 rotate-45 bg-ai-seat" />
+    </span>
   );
 }

@@ -26,6 +26,7 @@ import {
 import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
+  AiSeat,
   ServerMessage,
   SharingState,
   TimerState,
@@ -41,6 +42,7 @@ import {
   type AdvanceNoticeClientState,
   applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
+  applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
   applyBoardFeaturesServerMessage,
@@ -113,6 +115,8 @@ export type UseRoomStateResult = {
   prdCard: PrdCard | null;
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
+  // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
+  aiSeats: readonly AiSeat[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -167,6 +171,7 @@ export function useRoomState(options: {
     DEFAULT_BOARD_FEATURES,
   );
   const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
+  const [aiSeats, setAiSeats] = useState<readonly AiSeat[]>([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -272,6 +277,7 @@ export function useRoomState(options: {
         applyBoardFeaturesServerMessage(current, message),
       );
       setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
+      setAiSeats((current) => applyAiSeatsServerMessage(current, message));
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -322,6 +328,7 @@ export function useRoomState(options: {
     prdCard,
     boardFeatures,
     noteStyle,
+    aiSeats,
     advanceNotice,
     applyMessage,
   };

@@ -116,6 +116,11 @@ type Story = StoryObj<typeof meta>;
 
 export const Host: Story = {};
 
+// 自分の AI が席に入っている。人の数には入れず、水色のひし形の印だけを並べる。
+export const WithAiSeat: Story = {
+  args: { aiSeatCount: 1 },
+};
+
 // いつでも押せるステップ（個人・整理・2軸評価）。「次のステップへ」は光らせず、
 // 横に次のステップを小さく出す。
 export const ProgressControls: Story = {
