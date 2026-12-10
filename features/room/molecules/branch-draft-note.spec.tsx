@@ -92,14 +92,24 @@ describe("BranchDraftNote", () => {
     expect(onCancel).toHaveBeenCalledWith({ stay: true });
   });
 
-  it("外を押さずにフォーカスだけ外れたら（画面がほかへ移した）、閉じずにフォーカスを取り戻す", () => {
+  it("外を押さずにフォーカスが行き先なく外れたら、1 回だけ閉じずに取り戻す", () => {
     const { textbox, onConfirm, onCancel } = setup();
+    textbox.blur();
+    expect(textbox).toHaveFocus();
+    // 2 回目は取り戻さない（画面と取り合わない）。空なので捨てる。
+    textbox.blur();
+    expect(onCancel).toHaveBeenCalledWith({ stay: true });
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("画面がほかの欄やダイアログへフォーカスを移したら、取り返さない", () => {
+    const { textbox, onCancel } = setup();
     const other = document.createElement("button");
     document.body.append(other);
     other.focus();
-    expect(onConfirm).not.toHaveBeenCalled();
-    expect(onCancel).not.toHaveBeenCalled();
-    expect(textbox).toHaveFocus();
+    expect(other).toHaveFocus();
+    expect(onCancel).toHaveBeenCalledWith({ stay: true });
+    expect(textbox).not.toHaveFocus();
     other.remove();
   });
 

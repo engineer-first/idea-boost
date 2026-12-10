@@ -45,6 +45,7 @@ export function BranchDraftNote({
   // 人が書きかけの外を押した・Shift+Tab で出たときだけ、外れたら閉じる。画面がフォーカスを
   // ほかへ移したとき（部屋を開いた直後など）は閉じずに取り戻す。
   const leavingRef = useRef(false);
+  const reclaimedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -105,10 +106,22 @@ export function BranchDraftNote({
         // 外を押したときは、押した先から選択とフォーカスを奪わない。
         // 変換の確定と同じ時に外を押しても字を落とさないよう、欄の今の値を読む。
         onBlur={(event) => {
-          if (leavingRef.current) settle(event.currentTarget.value, null, true);
+          if (settledRef.current) return;
           // 別の窓へ移ったときはそのまま残し、戻ってきたら続けて書ける。
-          else if (!settledRef.current && document.hasFocus())
+          if (!leavingRef.current && !document.hasFocus()) return;
+          // 行き先なくフォーカスが外れた（開いた直後に画面が外した）ときだけ、1 回取り戻す。
+          // ほかの欄・ダイアログへ移したときは取り合わない。
+          const target = event.relatedTarget;
+          if (
+            !leavingRef.current &&
+            !reclaimedRef.current &&
+            (target === null || target === document.body)
+          ) {
+            reclaimedRef.current = true;
             event.currentTarget.focus({ preventScroll: true });
+            return;
+          }
+          settle(event.currentTarget.value, null, true);
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
