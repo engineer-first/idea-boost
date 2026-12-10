@@ -42,6 +42,9 @@ describe("PR Preview は preview ラベルを付けたときだけ", () => {
     expect(build.on.pull_request.types).toEqual(
       expect.arrayContaining(["labeled", "synchronize", "reopened"]),
     );
+    // PR を開いたときに付いているラベルは labeled でも届く。opened でも起動すると、
+    // ラベルの無い PR ごとに skipped の run を1本ずつ増やすだけになる。
+    expect(build.on.pull_request.types).not.toContain("opened");
     const condition = build.jobs["preview-build"].if ?? "";
     expect(condition).toContain(
       "contains(github.event.pull_request.labels.*.name, 'preview')",

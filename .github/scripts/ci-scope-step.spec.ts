@@ -54,6 +54,8 @@ function runStep(s: Step, stubs: Record<string, string>) {
 }
 
 const workerScope = step("ci.yml", "workers", "scope");
+const unitScope = step("ci.yml", "unit", "scope");
+const buildScope = step("ci.yml", "build", "scope");
 const smokeScope = step("ci.yml", "smoke", "scope");
 
 describe("検査範囲の判定が落ちたら、検査を省かずチェックを失敗させる", () => {
@@ -90,4 +92,38 @@ describe("検査範囲の判定が落ちたら、検査を省かずチェック�
     expect(r.status).toBe(0);
     expect(r.output).toContain("smoke=false");
   });
+
+  for (const [name, scope] of [
+    ["unit", unitScope],
+    ["build", buildScope],
+  ] as const) {
+    it(`${name}：判定スクリプトが落ちたら、ステップが失敗する（${name}=false で省かない）`, () => {
+      const r = runStep(scope, { node: "exit 1" });
+      expect(r.status).not.toBe(0);
+      expect(r.output).not.toContain(`${name}=false`);
+    });
+
+    it(`${name}：変更ファイルの一覧が取れなければ、ステップが失敗する`, () => {
+      const r = runStep(scope, { git: "echo docs/README.md; exit 1" });
+      expect(r.status).not.toBe(0);
+    });
+
+    it(`${name}：判定が true/false 以外を返したら、ステップが失敗する`, () => {
+      const r = runStep(scope, { node: "echo unexpected" });
+      expect(r.status).not.toBe(0);
+      expect(r.output).not.toContain(`${name}=false`);
+    });
+
+    it(`${name}：docs/ の文書だけの PR では ${name}=false を書く`, () => {
+      const r = runStep(scope, { git: "echo docs/README.md" });
+      expect(r.status).toBe(0);
+      expect(r.output).toContain(`${name}=false`);
+    });
+
+    it(`${name}：コードを変えた PR では ${name}=true を書く`, () => {
+      const r = runStep(scope, { git: "echo features/room/x.ts" });
+      expect(r.status).toBe(0);
+      expect(r.output).toContain(`${name}=true`);
+    });
+  }
 });

@@ -69,6 +69,8 @@ describe("本番公開と履歴の接続", () => {
     expect(preview.env.TARGET_SHA).toBe(
       ["$", "{{ github.event.pull_request.head.sha }}"].join(""),
     );
+    // 同じ PR の新しい push で古い検査を取り消す。
+    expect(check.concurrency["cancel-in-progress"]).toBe(true);
     expect(JSON.stringify(check)).not.toContain("--publish");
     expect(JSON.stringify(check)).not.toContain("CLOUDFLARE");
   });

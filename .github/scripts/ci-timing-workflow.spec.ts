@@ -111,13 +111,30 @@ describe("PRごとのCIで待つ検査", () => {
     expect(unit.strategy?.matrix.shard).toEqual([1, 2, 3, 4]);
     const run = unit.steps.find((s) => s.name === "Run unit tests");
     expect(run?.run).toContain("--shard=${{ matrix.shard }}/4");
-    expect(run?.if).toBeUndefined();
     const gate = ci.jobs.test;
     expect(gate.needs).toEqual(["unit", "workers"]);
     expect(gate.if).toContain("!cancelled()");
     const script = JSON.stringify(gate.steps);
     expect(script).toContain("needs.unit.result");
     expect(script).toContain("needs.workers.result");
+  });
+
+  it("docs/ の文書だけの PR では unit と build のステップを飛ばし、ジョブは成功で終える（必須チェックを pending にしない）", () => {
+    for (const [job, step] of [
+      ["unit", "Run unit tests"],
+      ["build", "Build (OpenNext / Cloudflare)"],
+    ] as const) {
+      const j = ci.jobs[job];
+      expect(j.if, job).toBeUndefined();
+      expect(j.steps.find((s) => s.id === "scope")?.run, job).toContain(
+        "scripts/ci-scope.mts",
+      );
+      expect(j.steps.find((s) => s.name === step)?.if, job).toBe(
+        `steps.scope.outputs.${job} == 'true'`,
+      );
+    }
+    // lint は文書の整形・ADR・指示書の検査を含むので常に回す。
+    expect(ci.jobs.lint.steps.every((s) => s.if === undefined)).toBe(true);
   });
 
   it("unit は worker_threads で回す（子プロセスより起動が軽い。分離は保つ）", async () => {

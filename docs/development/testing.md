@@ -104,12 +104,13 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 [scripts/ci-scope.mts](../../scripts/ci-scope.mts)、判定できない場所の変更は回す側に倒す。
 エージェントは push 前に、変更範囲に必要な検査をローカルで実行する（[AGENTS.md](../../AGENTS.md#開発と検証)）。
 
-| 検査                                      | PR                                                      | develop へのマージ後 | リリース（deploy gate）           |
-| ----------------------------------------- | ------------------------------------------------------- | -------------------- | --------------------------------- |
-| lint・型・unit / DOM・build               | 毎回                                                    | 毎回                 | 毎回                              |
-| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更   | 毎回                 | `test:workers` だけ               |
-| browser（PC・iPad・スマホ幅）             | なし（手動実行はできる）                                | なし                 | 毎回（落ちたテストだけ2回再試行） |
-| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更 | 毎回                 | 毎回                              |
+| 検査                                      | PR                                                         | develop へのマージ後 | リリース（deploy gate）           |
+| ----------------------------------------- | ---------------------------------------------------------- | -------------------- | --------------------------------- |
+| lint・型                                  | 毎回                                                       | 毎回                 | 毎回                              |
+| unit / DOM・build                         | 毎回（`docs/` の文書だけの PR は省く。`docs/site` は回す） | 毎回                 | 毎回                              |
+| Worker / Preview / verification テスト    | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更      | 毎回                 | `test:workers` だけ               |
+| browser（PC・iPad・スマホ幅）             | なし（手動実行はできる）                                   | なし                 | 毎回（落ちたテストだけ2回再試行） |
+| smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更    | 毎回                 | 毎回                              |
 
 - [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke を実行する。
   [Browser](../../.github/workflows/browser.yml) は PR でも develop へのマージ後でも回さず、
