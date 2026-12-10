@@ -26,7 +26,7 @@ const clamp = (value: number) =>
 
 /**
  * マインドマップの付箋の位置を、枝の形から決める。根（親のない付箋）は動かさず、子は親の右に
- * 上から元の順（上にあった順）で積み、親がちょうど子の並びの真ん中に来るように置く。
+ * 上から枝の並びの順で積み、親がちょうど子の並びの真ん中に来るように置く。
  * 置き場所は保存しない（板の上の位置は誰が見ても枝の形から同じに決まる）。返すのは動かす付箋だけ。
  * `last` の付箋（書きかけ）は、元の位置にかかわらず兄弟の最後に並べる。
  */
@@ -44,14 +44,9 @@ export function layoutMindMap(
     hasParent.add(childId);
     childrenOf.set(parentId, [...(childrenOf.get(parentId) ?? []), child]);
   }
+  // 兄弟の順は枝の並びの順（RoomDO が決めて全員に同じ順で配る）。書きかけだけは最後に置く。
   for (const children of childrenOf.values())
-    children.sort(
-      (a, b) =>
-        Number(a.id === last) - Number(b.id === last) ||
-        a.y - b.y ||
-        a.x - b.x ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    );
+    children.sort((a, b) => Number(a.id === last) - Number(b.id === last));
 
   // 枝全体が使う高さ。輪になった枝は一度しか数えない。
   const spans = new Map<string, number>();

@@ -624,10 +624,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     operationId: OptimisticOperationIdSchema,
   }),
   // 板にある付箋どうしを枝でつなぐ。子がほかの親とつながっていれば、つなぎ直す。
+  // beforeChildId を付けると、親の子のうちその子の前へ入れる（null は最後）。同じ親のままなら並べ替え。
   z.strictObject({
     type: z.literal("branch:connect"),
     parentId: z.guid(),
     childId: z.guid(),
+    beforeChildId: z.guid().nullable().optional(),
   }),
   // 子から親への枝を外す。付箋はそのまま残る。
   z.strictObject({
@@ -1236,9 +1238,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("image:deleted"),
     imageId: z.guid(),
   }),
+  // beforeChildId があれば、兄弟のうちその子の前へ入れる（null は最後）。無ければ最後に足す。
   z.strictObject({
     type: z.literal("branch:added"),
     branch: BoardBranchSchema,
+    beforeChildId: z.guid().nullable().optional(),
   }),
   z.strictObject({
     type: z.literal("branch:deleted"),

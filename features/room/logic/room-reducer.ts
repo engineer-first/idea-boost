@@ -286,11 +286,19 @@ export function applyBoardBranchServerMessage(
   message: ServerMessage,
 ): BoardBranch[] {
   if (message.type === "snapshot") return message.branches ?? [];
-  if (message.type === "branch:added")
-    return [
-      ...state.filter((branch) => branch.childId !== message.branch.childId),
-      message.branch,
-    ];
+  if (message.type === "branch:added") {
+    // 枝の並びがそのまま兄弟の順（上から）。前に入れる兄弟が無ければ最後に足す。
+    const rest = state.filter(
+      (branch) => branch.childId !== message.branch.childId,
+    );
+    const index =
+      message.beforeChildId == null
+        ? -1
+        : rest.findIndex((branch) => branch.childId === message.beforeChildId);
+    return index < 0
+      ? [...rest, message.branch]
+      : [...rest.slice(0, index), message.branch, ...rest.slice(index)];
+  }
   if (message.type === "branch:deleted")
     return state.filter((branch) => branch.childId !== message.childId);
   // 付箋が消えたら、その付箋につながる枝も描かない（RoomDO も同時に消す）。

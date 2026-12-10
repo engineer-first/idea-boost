@@ -60,7 +60,7 @@ export function BoardBranchLines({
 }) {
   const shown = useTweenedBoxes(notes, animate);
   const byId = new Map(shown.map((note) => [note.id, note]));
-  const colors = colorful ? branchColors(notes, branches) : null;
+  const colors = colorful ? branchColors(branches) : null;
   const lines = branches.flatMap((branch) => {
     const parent = byId.get(branch.parentId);
     const child = byId.get(branch.childId);
@@ -118,24 +118,17 @@ const BRANCH_COLOR_COUNT = 6;
  * 根（親のない付箋）から出る枝に、上から順に 1〜6 の色を振り、その先の枝は同じ色を受け継ぐ。
  * 誰の画面でも同じ並びから決まるので、同じ色になる。
  */
-function branchColors(
-  notes: readonly BranchNote[],
-  branches: readonly BoardBranch[],
-): Map<string, number> {
+function branchColors(branches: readonly BoardBranch[]): Map<string, number> {
   const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
-  const yOf = new Map(notes.map((note) => [note.id, note.y]));
+  // 枝の並びの順（兄弟の上からの順）で振る。掴んで動かしている間は並びが変わらないので、色も変わらない。
   const firstOf = new Map<string, string[]>();
   for (const { parentId, childId } of branches)
     if (!parentOf.has(parentId))
       firstOf.set(parentId, [...(firstOf.get(parentId) ?? []), childId]);
   const colorOfFirst = new Map<string, number>();
-  for (const children of firstOf.values()) {
-    const ordered = [...children].sort(
-      (a, b) => (yOf.get(a) ?? 0) - (yOf.get(b) ?? 0),
-    );
-    for (const [index, id] of ordered.entries())
+  for (const children of firstOf.values())
+    for (const [index, id] of children.entries())
       colorOfFirst.set(id, (index % BRANCH_COLOR_COUNT) + 1);
-  }
   const colors = new Map<string, number>();
   for (const { childId } of branches) {
     // 根のすぐ下の付箋までさかのぼる。輪になった枝では止める。

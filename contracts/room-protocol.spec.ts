@@ -2062,6 +2062,32 @@ describe("フリーボードの枝", () => {
     ).toBe(false);
   });
 
+  it("つなぐときに兄弟のどれの前へ入れるかを指せる。null は最後で、id でない値は受けない", () => {
+    const connect = { type: "branch:connect", parentId, childId };
+    for (const beforeChildId of [operationId, null])
+      expect(
+        ClientMessageSchema.safeParse({ ...connect, beforeChildId }).success,
+      ).toBe(true);
+    for (const beforeChildId of ["first", 0, ""])
+      expect(
+        ClientMessageSchema.safeParse({ ...connect, beforeChildId }).success,
+      ).toBe(false);
+    expect(
+      ServerMessageSchema.parse({
+        type: "branch:added",
+        branch: { parentId, childId },
+        beforeChildId: null,
+      }),
+    ).toMatchObject({ beforeChildId: null });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "branch:added",
+        branch: { parentId, childId },
+        beforeChildId: "first",
+      }).success,
+    ).toBe(false);
+  });
+
   it("サーバーは足した枝と外した子の id を届ける", () => {
     expect(
       ServerMessageSchema.parse({

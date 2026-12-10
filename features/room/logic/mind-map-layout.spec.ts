@@ -18,13 +18,13 @@ const center = (position: { y: number }, height = 100) =>
   position.y + height / 2;
 
 describe("マインドマップの並べ方", () => {
-  it("子は親の右に、上から元の順に並び、親は子の真ん中に来る", () => {
+  it("子は親の右に、枝の並びの順で上から並び（保存した位置によらない）、親は子の真ん中に来る", () => {
     const positions = layoutMindMap(
       [
         box("root", 0, 0),
         box("b", 900, 500),
-        box("a", 400, -300),
-        box("c", -200, 900),
+        box("a", 400, 900),
+        box("c", -200, -300),
       ],
       [branch("root", "a"), branch("root", "b"), branch("root", "c")],
     );

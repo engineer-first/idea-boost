@@ -85,6 +85,18 @@ describe("フリーボードの枝", () => {
     expect(color("c")).toBe("1");
   });
 
+  it("色は枝の並びの順で振り、掴んで上下に動かしている間は変えない", () => {
+    // b を a より上へ動かしても（並べ替えが決まるまでは）、a が 1 色目のまま。
+    const moved = notes.map((note) =>
+      note.id === "b" ? { ...note, y: -500 } : note,
+    );
+    const { container } = render(
+      <BoardBranchLines notes={moved} branches={branches} colorful />,
+    );
+    expect(lineTo(container, "a")?.getAttribute("data-branch-color")).toBe("1");
+    expect(lineTo(container, "b")?.getAttribute("data-branch-color")).toBe("2");
+  });
+
   it("色を付けないときは、どの枝も同じ色で描く", () => {
     const { container } = render(
       <BoardBranchLines notes={notes} branches={branches} />,
