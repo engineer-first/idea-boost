@@ -41,5 +41,6 @@ hooks で回す検査の中身と時間の目安は [テスト方針](../develop
 
 ## References
 
-- 2026-12-10 のオーナーの依頼：「PR のマージまでを速くする。AI の hooks で保証し、hooks の速度自体を速くする。開発しているのはオーナーとメンバーの Claude だけなので、Claude 以外の対応は減らしてよい」。判断の中身（何を消し何を残すか）は依頼を受けたセッションが決めた。
+- 2026-12-10 のオーナーの依頼：「PR のマージまでを速くする。AI の hooks で保証し、hooks の速度自体を速くする。開発しているのはオーナーとメンバーの Claude だけなので、Claude 以外の対応は減らしてよい」。何を消し何を残すか、git の hooks で何を保証するかは AI の提案。
+- [PR #2031](https://github.com/engineer-first/idea-boost/pull/2031)：git の hooks と、Stop と push で共有する検査を入れた。lint の落ちの件数は同 PR の依頼時点の集計による。
 - 確認日：2026-12-10。[.claude/settings.json](../../.claude/settings.json)、[.githooks](../../.githooks/pre-push)、[verify-changes.sh](../../scripts/verify-changes.sh)
