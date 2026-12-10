@@ -648,7 +648,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
   }),
-  // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0056）。
+  // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0057）。
   z.strictObject({
     type: z.literal("ai-request:create"),
     request: AiRequestCreateSchema,
@@ -1274,7 +1274,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
   }),
-  // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0056）。本人にだけ送る。
+  // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0057）。本人にだけ送る。
   z.strictObject({
     type: z.literal("ai-requests:updated"),
     state: AiRequestsStateSchema,
@@ -1327,7 +1327,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
-    /** 自分の AI への依頼（ADR 0056）。続きのルームのフリーボードで、本人の分だけ。 */
+    /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
     aiRequests: AiRequestsStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),

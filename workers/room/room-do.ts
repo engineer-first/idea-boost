@@ -526,7 +526,7 @@ export class RoomDO extends DurableObject {
     this.writingInterviews = new WritingInterviewService({
       storage: ctx.storage,
       broadcaster: this.broadcaster,
-      // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、問いを出さない。
+      // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、インタビューを出さない。
       generate: settings.aiFeatures
         ? (request) => generateWritingInterview(env.AI, request)
         : null,
@@ -1872,7 +1872,7 @@ export class RoomDO extends DurableObject {
     );
   }
 
-  /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0056 の待ち受けの道具から）。閲覧者でなければ null。 */
+  /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0057 の待ち受けの道具から）。閲覧者でなければ null。 */
   async getContinuationRoomForViewer(userId: string): Promise<string | null> {
     if (!this.completed.viewer(userId)) return null;
     return continuationRoomOf(this.sql);
@@ -3001,7 +3001,7 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
-      // 個人の付箋から作った問いなので、本人の分だけ入れる。
+      // 個人の付箋から作るインタビューなので、本人の分だけ入れる。
       writingInterviews: this.writingInterviews.list(userId),
       aiRequests:
         phase.kind === "free" ? this.aiRequests.state(userId) : undefined,

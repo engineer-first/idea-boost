@@ -183,6 +183,39 @@ describe("ROOM_DO_MIGRATIONS", () => {
       ).toMatchObject({ phase: "phase1-step1", phase_revision: 4 });
     });
   });
+  it("最初の版で出たインタビューを、状態と本人を保ったまま新しい表へ写す（ADR 0056）", async () => {
+    await runInRoomDO("mig-writing-interviews", (_instance, state) => {
+      dropAllTables(state.storage);
+      migrateRoomStorage(
+        state.storage,
+        ROOM_DO_MIGRATIONS.filter(({ id }) => id < "20261210120000"),
+        LEGACY_ROOM_DO_MIGRATION_IDS,
+      );
+      const rows = [
+        [1, 1, USER_A, "ready", JSON.stringify(["a", "b", "c"]), 1],
+        [2, 1, USER_A, "failed", null, 2],
+        [3, 1, USER_A, "pending", null, 3],
+      ] as const;
+      for (const row of rows)
+        state.storage.sql.exec(
+          "INSERT INTO perspective_questions(phase, step, user_id, status, questions_json, created_at) VALUES(?, ?, ?, ?, ?, ?)",
+          ...row,
+        );
+      migrateRoomStorage(
+        state.storage,
+        ROOM_DO_MIGRATIONS,
+        LEGACY_ROOM_DO_MIGRATION_IDS,
+      );
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT phase, step, user_id, status, prompts_json, created_at FROM writing_interviews ORDER BY phase",
+          )
+          .toArray()
+          .map((row) => Object.values(row)),
+      ).toEqual(rows.map((row) => [...row]));
+    });
+  });
   it("既に自動保存を使ったルームも本文を保ったまま保存記録を更新する", async () => {
     await runInRoomDO("mig-existing-note-receipts", (_instance, state) => {
       dropAllTables(state.storage);

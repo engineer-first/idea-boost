@@ -111,7 +111,7 @@ const readyOf = (messages: ServerMessage[]) =>
 describe("インタビュー", () => {
   it("1 人のルームで 3 枚書いたら 1 回だけ作り、聞くことだけを本人へ配って残す", async () => {
     await setup(
-      "pq-solo",
+      "wi-solo",
       async ({ service, generate, messages, write, settle }) => {
         write(A, 2);
         service.maybeGenerate(A);
@@ -140,8 +140,8 @@ describe("インタビュー", () => {
     );
   });
 
-  it("AI に渡すのはその人の付箋の文だけで、名前や ID は渡さない", async () => {
-    await setup("pq-request", async ({ service, generate, write, settle }) => {
+  it("AI には書いた人の名前や ID を渡さない", async () => {
+    await setup("wi-request", async ({ service, generate, write, settle }) => {
       write(A, 3);
       service.maybeGenerate(A);
       await settle();
@@ -153,7 +153,7 @@ describe("インタビュー", () => {
 
   it("2 人のルームでは作らない", async () => {
     await setup(
-      "pq-two",
+      "wi-two",
       async ({ service, generate, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -166,7 +166,7 @@ describe("インタビュー", () => {
 
   it("個人で書くステップ以外では作らない", async () => {
     await setup(
-      "pq-share",
+      "wi-share",
       async ({ service, generate, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -179,7 +179,7 @@ describe("インタビュー", () => {
 
   it("作れなかったら何も配らず、作り直さない", async () => {
     await setup(
-      "pq-fail",
+      "wi-fail",
       async ({ service, messages, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -195,7 +195,7 @@ describe("インタビュー", () => {
 
   it("AI を使えない環境では作らない", async () => {
     await setup(
-      "pq-disabled",
+      "wi-disabled",
       async ({ service, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -208,7 +208,7 @@ describe("インタビュー", () => {
 
   it("インタビューは個人の付箋から作るので、作った後に入った人には配らず snapshot にも入れない", async () => {
     await setup(
-      "pq-private",
+      "wi-private",
       async ({ sql, service, received, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -226,7 +226,7 @@ describe("インタビュー", () => {
 
   it("作った人が外されたら、残った接続にも配らない", async () => {
     await setup(
-      "pq-removed",
+      "wi-removed",
       async ({ sql, service, received, write, settle }) => {
         write(A, 3);
         service.maybeGenerate(A);
@@ -238,7 +238,7 @@ describe("インタビュー", () => {
   });
 
   it("保存したインタビューが壊れていても、入室を止めずに出さない", async () => {
-    await setup("pq-broken", async ({ sql, service }) => {
+    await setup("wi-broken", async ({ sql, service }) => {
       sql.exec(
         "INSERT INTO writing_interviews(phase, step, user_id, status, prompts_json, created_at) VALUES(1, 1, ?, 'ready', '{', 0)",
         A,
@@ -249,7 +249,7 @@ describe("インタビュー", () => {
 
   it("ルームで呼ぶ回数には上限がある", async () => {
     await setup(
-      "pq-limit",
+      "wi-limit",
       async ({ sql, service, generate, write, settle }) => {
         for (let i = 0; i < WRITING_INTERVIEW_ROOM_LIMIT; i++)
           sql.exec(
@@ -336,6 +336,8 @@ describe("フェーズに合う聞き方", () => {
             decidedHmw: "どうすれば座って通えるか",
           }),
         );
+        // 決めた人の ID は渡さない。
+        expect(JSON.stringify(generate.mock.calls[0]?.[0])).not.toContain(A);
       },
       { phase: 3 },
     );
