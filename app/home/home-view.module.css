@@ -11,6 +11,11 @@
   background: var(--background);
   color: var(--foreground);
 }
+/* 作成の欄の下の付箋の絵は、画面の高さからこの段の高さを引いて大きさを決める。 */
+.home:has(> .content > section[aria-label="前のルーム"]),
+.home:has(> .content > section[aria-labelledby="recent-rooms-heading"]) {
+  --home-above: 136px;
+}
 .art {
   position: absolute;
   z-index: -1;
@@ -58,7 +63,9 @@
 .history {
   display: flex;
   justify-content: flex-end;
-  margin-top: 20px;
+  /* 作成と参加の列（真ん中の 720px）の右端にそろえる。 */
+  width: min(100%, 720px);
+  margin: 20px auto 0;
 }
 .history a:focus-visible {
   outline-color: var(--ib-color-primary);

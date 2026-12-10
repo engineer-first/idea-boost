@@ -29,7 +29,7 @@ export type CreateRoomSectionViewProps = {
   // 流れの見本を選ぶ欄。ルームの流れは room feature が持つので、画面（app/）が差し込む。
   // 欄の中の radio（name="recipe"）で選んだ見本を作成に渡す。
   recipePicker?: ReactNode;
-  // これからすることとできあがりの例（付箋の絵）。作成の欄の右に置く。狭い幅では作成の欄の下。
+  // これからすることとできあがりの例（付箋の絵）。作成の欄の下に横長で置く。
   sample?: ReactNode;
   // custom は「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
   variant?: "home" | "custom";
@@ -123,6 +123,9 @@ export function CreateRoomSectionView({
               <RoomEntryField
                 id="room-name"
                 label={t("label")}
+                // ホームは欄と作成のボタンを 1 行に並べるので、欄の名前は読み上げだけに残す。
+                // 空の欄は「例：」で始まる薄い字で、入力済みに見えない。
+                hideLabel={!custom}
                 name="name"
                 onChange={(event) => changeName(event.target.value)}
                 error={

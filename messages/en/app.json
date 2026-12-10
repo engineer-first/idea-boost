@@ -156,8 +156,7 @@
     "titleRest": "to ideas people use."
   },
   "joinRoom": {
-    "title": "Join a room",
-    "description": "Enter the six-character invitation code shared with you.",
+    "title": "Invited?",
     "label": "Invitation code",
     "placeholder": "e.g. AB12CD",
     "codeError": "Enter six letters or numbers.",

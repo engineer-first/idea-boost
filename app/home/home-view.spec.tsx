@@ -51,6 +51,14 @@ describe("HomeView", () => {
     expect(screen.getByRole("button", { name: "参加する" })).toBeDisabled();
   });
 
+  it("招待された人の入口は、見出しの頭の言葉だけで分かり、説明文を出さない", () => {
+    renderView();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "招待された方" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/共有された英数字6桁/)).toBeNull();
+  });
+
   it("見出しの一言を出さなくても、ページの見出しを読み上げで辿れる", () => {
     renderView();
     expect(
