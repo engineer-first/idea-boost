@@ -576,6 +576,68 @@ it("発表者の表示領域サイズが未確定ならResizeObserverで確定�
   }
 });
 
+it("フリーボードで発表しているとき、だれかが入り直したら、動かさなくても視点を送り直す", async () => {
+  stubResizeObserver();
+  const { view, socket } = connectWithSnapshot(
+    [],
+    {
+      phase: { kind: "free" },
+      boardMode: "free",
+      members: presenterFollowMembers,
+    },
+    () => {
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, 1180, 820);
+    },
+  );
+  const progress = (connectedUserIds: string[], progressRevision: number) =>
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:progress",
+        progress: {
+          phaseRevision: 0,
+          progressRevision,
+          connectedUserIds,
+          readyUserIds: connectedUserIds,
+          notReadyUserIds: [],
+          canAdvance: true,
+          allReady: true,
+        },
+      }),
+    );
+  try {
+    progress([USER_ID, OTHER_USER_ID], 1);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: {
+          id: "55555555-5555-4555-8555-555555555555",
+          revision: "66666666-6666-4666-8666-666666666666",
+          status: "active",
+          order: presenterFollowMembers.map(({ userId, name }) => ({
+            userId,
+            name,
+          })),
+          currentIndex: 0,
+          results: [],
+        },
+      }),
+    );
+    await waitFor(() => {
+      expect(sentViewUpdates(socket)).toHaveLength(1);
+    });
+    // 聞く人が入り直すと、つながっている人が一度減って戻る。
+    progress([USER_ID], 2);
+    progress([USER_ID, OTHER_USER_ID], 3);
+    await waitFor(() => {
+      expect(sentViewUpdates(socket).length).toBeGreaterThan(1);
+    });
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("発表者の表示領域の大きさが変わったら、スクロールしなくても視点を送り直す", async () => {
   const resize = stubResizeObserver();
 

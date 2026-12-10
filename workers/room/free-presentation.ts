@@ -9,6 +9,7 @@ import {
   type FreePresentationState,
   FreePresentationStateSchema,
 } from "../../contracts/free-presentation";
+import type { TimerState } from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import type { RoomBroadcaster } from "./broadcast";
 import {
@@ -71,23 +72,29 @@ function moveToNextTurn(sql: SqlStorage, state: FreePresentationState): void {
 }
 
 // タイマーを使っていたら、次の人の番で同じ長さで計り直す。使っていない（idle）なら触らない。
-async function restartTimerForTurn(
-  ctx: Pick<HandlerCtx, "sql" | "storage" | "broadcaster">,
-): Promise<void> {
-  const timer = getTimerState(ctx.sql);
-  if (timer.status === "idle") return;
-  const serverNow = Date.now();
+// 保存だけを行い、計り直した状態を返す。alarm の同期と配信は呼び出し側が行う。
+function restartTimerStateForTurn(sql: SqlStorage): TimerState | null {
+  const timer = getTimerState(sql);
+  if (timer.status === "idle") return null;
   const next = {
     status: "running" as const,
     durationMs: timer.durationMs,
-    endsAt: serverNow + timer.durationMs,
+    endsAt: Date.now() + timer.durationMs,
   };
-  saveTimerState(ctx.sql, next);
+  saveTimerState(sql, next);
+  return next;
+}
+
+async function restartTimerForTurn(
+  ctx: Pick<HandlerCtx, "sql" | "storage" | "broadcaster">,
+): Promise<void> {
+  const timer = restartTimerStateForTurn(ctx.sql);
+  if (!timer) return;
   await syncRoomAlarm(ctx.storage, ctx.sql);
   ctx.broadcaster.broadcastToAll({
     type: "timer:updated",
-    timer: next,
-    serverNow,
+    timer,
+    serverNow: Date.now(),
   });
 }
 
@@ -222,46 +229,38 @@ export function appendFreePresentationMember(
 }
 
 /**
- * 抜けた人が今の発表者なら、送られた番として次へ進める。在籍削除と同じ transaction の中で呼ぶ。
- * 進めたら true。配るのは呼び出し側が本人の接続を閉じた後に行う。
+ * 抜けた人を発表の順番に反映する。在籍削除と同じ transaction の中で呼ぶ。
+ * - 名前は順番から消す（行と番の結果は残す）。抜けた後の退会はこのルームに届かないことがあるので、抜けた時点で消す。
+ * - 今の発表者なら、送られた番として次へ進め、タイマーを使っていれば計り直す。
+ * 配るのは呼び出し側が本人の接続を閉じた後に行う（changed で発表、timer で計り直したタイマー）。
  */
-export function passDepartedFreePresenter(
+export function departFreePresenter(
   sql: SqlStorage,
   userId: string,
-): boolean {
+): { changed: boolean; timer: TimerState | null } {
   const state = getFreePresentation(sql);
-  if (
-    state?.status !== "active" ||
-    state.currentIndex === null ||
-    state.order[state.currentIndex]?.userId !== userId
-  )
-    return false;
-  state.results.push("passed");
-  moveToNextTurn(sql, state);
-  save(sql, state);
-  return true;
-}
-
-/**
- * 退会した人の名前を順番から消す（行と番の結果は残す）。ほかの表の名前と同じく、退会したら残さない。
- * 退会の transaction の中で呼び、消したら true。配るのは呼び出し側が行う。
- */
-export function forgetFreePresenterName(
-  sql: SqlStorage,
-  userId: string,
-): boolean {
-  const state = getFreePresentation(sql);
-  if (!state) return false;
+  if (!state) return { changed: false, timer: null };
   let changed = false;
   for (const entry of state.order) {
     if (entry.userId !== userId || entry.name === "") continue;
     entry.name = "";
     changed = true;
   }
-  if (!changed) return false;
+  let timer: TimerState | null = null;
+  if (
+    state.status === "active" &&
+    state.currentIndex !== null &&
+    state.order[state.currentIndex]?.userId === userId
+  ) {
+    state.results.push("passed");
+    moveToNextTurn(sql, state);
+    changed = true;
+    if (state.status === "active") timer = restartTimerStateForTurn(sql);
+  }
+  if (!changed) return { changed: false, timer: null };
   state.revision = crypto.randomUUID();
   save(sql, state);
-  return true;
+  return { changed, timer };
 }
 
 export function broadcastFreePresentation(

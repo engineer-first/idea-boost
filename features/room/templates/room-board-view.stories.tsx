@@ -2419,6 +2419,7 @@ export const FreeBoardListeningPresentation: Story = {
   args: {
     ...FreeBoardFollowingPresenter.args,
     isFollowingPresenterView: false,
+    canFollowPresenterView: true,
     onFollowPresenterView: fn(),
   },
 };
@@ -2520,6 +2521,15 @@ export const FreeBoardVoteMode: Story = {
     await expect(
       await canvas.findByRole("region", { name: "投票パレット" }),
     ).toBeVisible();
+  },
+};
+
+// 発表を聞きながら投票モードに入った。帯は投票パレットの上に積み、パレットに覆われない。
+export const FreeBoardVotingWhileFollowing: Story = {
+  name: "フリーボード：発表をフォロー中に投票",
+  args: { ...FreeBoardVoteResults.args, ...FreeBoardFollowingPresenter.args },
+  play: async (context) => {
+    await FreeBoardVoteMode.play?.(context);
   },
 };
 

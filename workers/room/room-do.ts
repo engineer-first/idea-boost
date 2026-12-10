@@ -171,10 +171,10 @@ import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import {
   appendFreePresentationMember,
   broadcastFreePresentation,
-  forgetFreePresenterName,
+  currentFreePresenterId,
+  departFreePresenter,
   freePresentationHandlers,
   getFreePresentation,
-  passDepartedFreePresenter,
 } from "./free-presentation";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
@@ -1096,10 +1096,7 @@ export class RoomDO extends DurableObject {
    */
   async forgetAccount(userId: string): Promise<void> {
     this.leaveMember(userId, "discard");
-    let freePresentationForgotten = false;
     this.ctx.storage.transactionSync(() => {
-      // フリーボードの発表の順番に残る名前（ADR 0048）。行と番の結果は残す。
-      freePresentationForgotten = forgetFreePresenterName(this.sql, userId);
       this.completed.revokeViewer(userId);
       this.sql.exec(
         "DELETE FROM retained_outcome_participants WHERE user_id=?",
@@ -1124,8 +1121,6 @@ export class RoomDO extends DurableObject {
         userId,
       );
     });
-    if (freePresentationForgotten)
-      broadcastFreePresentation(this.sql, this.broadcaster);
     await this.flushLeave();
   }
 
@@ -1145,7 +1140,10 @@ export class RoomDO extends DurableObject {
   ): void {
     if (!isMember(this.sql, userId)) return;
     let presenterPassed = false;
-    let freePresenterPassed = false;
+    let freePresentation: ReturnType<typeof departFreePresenter> = {
+      changed: false,
+      timer: null,
+    };
     this.ctx.storage.transactionSync(() => {
       const completion = readCompletion(this.sql);
       if (outcomeAccess === "discard") this.completed.revokeViewer(userId);
@@ -1170,8 +1168,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
-      // フリーボードの発表も、発表中の人が抜けたら次へ送る（ADR 0048）。
-      freePresenterPassed = passDepartedFreePresenter(this.sql, userId);
+      // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。
+      freePresentation = departFreePresenter(this.sql, userId);
     });
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
@@ -1216,8 +1214,15 @@ export class RoomDO extends DurableObject {
     // 本人の接続を閉じた後に、残った参加者へ交代を知らせる。
     if (presenterPassed)
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
-    if (freePresenterPassed)
+    if (freePresentation.changed)
       broadcastFreePresentation(this.sql, this.broadcaster);
+    // 計り直したタイマーの alarm は、続く flushLeave で合わせる。
+    if (freePresentation.timer)
+      this.broadcaster.broadcastToAll({
+        type: "timer:updated",
+        timer: freePresentation.timer,
+        serverNow: Date.now(),
+      });
     // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
     for (const presenterUserId of followedPresenterIds) {
       this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);
@@ -2785,22 +2790,21 @@ export class RoomDO extends DurableObject {
       timer: getTimerState(this.sql),
       serverNow: Date.now(),
     });
+    // 今の発表者。フリーボードは発表（ADR 0048）の今の番の人、それ以外は共有の発表者。
     const sharing = getSharingState(this.sql);
-
-    const activePresenter =
-      sharing?.status === "active" &&
-      sharing.startsAt === null &&
-      sharing.currentIndex !== null
-        ? (sharing.order[sharing.currentIndex] ?? null)
-        : null;
-
-    if (activePresenter) {
+    const activePresenterId =
+      phase.kind === "free"
+        ? currentFreePresenterId(this.sql)
+        : sharing?.status === "active" &&
+            sharing.startsAt === null &&
+            sharing.currentIndex !== null
+          ? (sharing.order[sharing.currentIndex]?.userId ?? null)
+          : null;
+    if (activePresenterId) {
       this.broadcaster.sendTo(ws, {
         type: "presenter-follow:status",
-        presenterUserId: activePresenter.userId,
-        isFollowed: this.broadcaster.isPresenterFollowed(
-          activePresenter.userId,
-        ),
+        presenterUserId: activePresenterId,
+        isFollowed: this.broadcaster.isPresenterFollowed(activePresenterId),
       });
     }
   }

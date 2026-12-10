@@ -124,6 +124,19 @@ export function FreePresentationStatus({
 
   // 指で持ち上げた後は、動かしても欄をスクロールさせない（行は pan-y のままなので、ここで止める）。
   const touchLifted = Boolean(drag?.touch && drag.lifted);
+  // 番が進んで持っていた人がまだの人でなくなった・つながらなくなったら、持ち上げをやめる。
+  const dragStillWaiting =
+    drag !== null &&
+    canReorder &&
+    order.findIndex((entry) => entry.userId === drag.userId) >= firstWaiting;
+  useEffect(() => {
+    if (drag === null || dragStillWaiting) return;
+    if (holdTimer.current !== null) {
+      clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+    setDrag(null);
+  }, [drag, dragStillWaiting]);
   useEffect(() => {
     const list = listRef.current;
     if (!touchLifted || !list) return;
@@ -173,10 +186,12 @@ export function FreePresentationStatus({
   };
 
   // 指の位置から、入る所（この位置の行の前）を決める。まだの人の行の間だけ。
+  // 持ち上げた行は動いた位置で測られるので、入る所の判定には使わない。
   const gapAt = (clientY: number): number => {
     const rows = [
-      ...(listRef.current?.querySelectorAll<HTMLElement>("[data-waiting]") ??
-        []),
+      ...(listRef.current?.querySelectorAll<HTMLElement>(
+        "[data-waiting]:not([data-dragging])",
+      ) ?? []),
     ];
     let gap = firstWaiting;
     for (const row of rows) {
@@ -194,7 +209,13 @@ export function FreePresentationStatus({
     if (!canReorder || event.button !== 0) return;
     const touch = event.pointerType === "touch";
     const { pointerId, clientY } = event;
-    if (!touch) event.currentTarget.setPointerCapture?.(pointerId);
+    if (!touch) {
+      try {
+        event.currentTarget.setPointerCapture?.(pointerId);
+      } catch {
+        // 押されていない指の番号（合成したイベントなど）では掴めないが、並べ替えは続けられる。
+      }
+    }
     clearHold();
     if (touch) {
       holdTimer.current = setTimeout(() => {
@@ -265,7 +286,13 @@ export function FreePresentationStatus({
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(value) => {
+          if (!value) cancelDrag();
+          setOpen(value);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             type="button"

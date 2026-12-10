@@ -3359,7 +3359,10 @@ export function RoomBoardView({
                 boardImages={boardImages}
                 promptTool={promptTool}
                 freeFollowControl={
-                  phase.kind === "free" ? presenterViewStatusControl : undefined
+                  // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
+                  phase.kind === "free" && !isFreeVoting
+                    ? presenterViewStatusControl
+                    : undefined
                 }
                 freeModeControl={
                   phase.kind === "free" && isAdoptMode ? (
@@ -3641,19 +3644,22 @@ export function RoomBoardView({
                   data-testid="vote-palette-hud"
                   data-board-fit-edge="bottom"
                 >
-                  <DotVotePalette
-                    phase={dotVotePhaseOf(phase)}
-                    voteRemaining={voteRemaining}
-                    pendingOperationCount={pendingVoteOperations.length}
-                    feedback={voteFeedback}
-                    disabled={isDisconnected}
-                    interactionBlocked={boardInteractionBlocked}
-                    selectedKind={selectedVoteKind}
-                    isReturnDropTarget={isVoteStickerReturnDropTarget}
-                    onStickerSelect={handlePaletteStickerSelect}
-                    onStickerDragStart={handlePaletteStickerDragStart}
-                    onWithdrawOne={onVoteWithdrawOne}
-                  />
+                  <div className="flex flex-col items-center gap-2">
+                    {isFreeVoting ? presenterViewStatusControl : null}
+                    <DotVotePalette
+                      phase={dotVotePhaseOf(phase)}
+                      voteRemaining={voteRemaining}
+                      pendingOperationCount={pendingVoteOperations.length}
+                      feedback={voteFeedback}
+                      disabled={isDisconnected}
+                      interactionBlocked={boardInteractionBlocked}
+                      selectedKind={selectedVoteKind}
+                      isReturnDropTarget={isVoteStickerReturnDropTarget}
+                      onStickerSelect={handlePaletteStickerSelect}
+                      onStickerDragStart={handlePaletteStickerDragStart}
+                      onWithdrawOne={onVoteWithdrawOne}
+                    />
+                  </div>
                 </div>
               ) : null}
 

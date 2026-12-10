@@ -141,6 +141,38 @@ describe("フリーボードの発表の欄", () => {
     expect(handlers.onMove).toHaveBeenCalledWith(D, 2);
   });
 
+  it("持ち上げた行の下半分をつかんで動かしても、動いた行自身で入る所を決めない", () => {
+    const handlers = setup();
+    const items = within(openOrder()).getAllByRole("listitem");
+    items.forEach((item, index) => {
+      item.getBoundingClientRect = () => {
+        const shift = Number(
+          /translateY\((-?[\d.]+)px\)/.exec(item.style.transform)?.[1] ?? 0,
+        );
+        const top = index * 44 + shift;
+        return { top, height: 44, bottom: top + 44 } as DOMRect;
+      };
+    });
+    fireEvent.pointerDown(items[3], { pointerId: 1, button: 0, clientY: 164 });
+    fireEvent.pointerMove(items[3], { pointerId: 1, clientY: 95 });
+    fireEvent.pointerMove(items[3], { pointerId: 1, clientY: 94 });
+    fireEvent.pointerUp(items[3], { pointerId: 1, clientY: 94 });
+    expect(handlers.onMove).toHaveBeenCalledWith(D, 2);
+  });
+
+  it("欄を閉じたら、持ち上げていた行を元に戻す", () => {
+    setup();
+    let items = within(openOrder()).getAllByRole("listitem");
+    fireEvent.pointerDown(items[3], { pointerId: 1, button: 0, clientY: 150 });
+    fireEvent.pointerMove(items[3], { pointerId: 1, clientY: 100 });
+    expect(items[3]).toHaveAttribute("data-dragging");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    items = within(openOrder()).getAllByRole("listitem");
+    expect(
+      items.filter((item) => item.hasAttribute("data-dragging")),
+    ).toHaveLength(0);
+  });
+
   it("指では、すぐ動かすと欄のスクロールになり、長押ししてから動かすと並べ替えになる", () => {
     vi.useFakeTimers();
     try {

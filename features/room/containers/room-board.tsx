@@ -1309,6 +1309,9 @@ export function RoomBoard({
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
   const presenterCamera =
     boardInteractions.liveCamera ?? boardInteractions.camera;
+  // だれかが入り直すと、その人は snapshot で視点を失う。動かすのを待たずに送り直す。
+  const connectedUserKey = roomState.progress.connectedUserIds.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: つながっている人が変わったら視点を送り直す
   useEffect(() => {
     if (
       !isCurrentUserPresenter ||
@@ -1398,6 +1401,7 @@ export function RoomBoard({
     isCurrentUserPresenter,
     connectionStatus,
     shouldFollowPresenterView,
+    connectedUserKey,
     roomState.phase,
     roomState.members,
     currentUserId,

@@ -412,6 +412,44 @@ describe("入った人・抜けた人", () => {
     });
   });
 
+  it("発表者が抜けて次の人へ渡ったときも、タイマーを同じ長さで計り直す", async () => {
+    const room = await setup("free", 3);
+    const presentation = await start(room);
+    const [first, second] = presentation.order.map((entry) => entry.userId);
+    const watcher = room.byUser.get(second) as RoomSocket;
+    send(watcher, { type: "timer:start", durationMs: 180_000 });
+    await replyOf(watcher, "timer:updated");
+    await runInRoomDO(room.roomId, async (instance) => {
+      await instance.leave(first);
+    });
+    const timer = await replyOf(watcher, "timer:updated");
+    expect(timer.timer).toMatchObject({
+      status: "running",
+      durationMs: 180_000,
+    });
+  });
+
+  it("抜けた人の名前は順番から消し、行と結果は残す", async () => {
+    const room = await setup("free", 3);
+    const presentation = await start(room);
+    const [first, second, third] = presentation.order.map(
+      (entry) => entry.userId,
+    );
+    await runInRoomDO(room.roomId, async (instance) => {
+      await instance.leave(third);
+    });
+    const watcher = room.byUser.get(first) as RoomSocket;
+    const updated = (await replyOf(watcher, "free-presentation:updated"))
+      .presentation as FreePresentationState;
+    expect(updated.order.map((entry) => entry.userId)).toEqual([
+      first,
+      second,
+      third,
+    ]);
+    expect(updated.order[2].name).toBe("");
+    expect(updated.currentIndex).toBe(0);
+  });
+
   it("発表中に入った人は順番の最後に入る", async () => {
     const room = await setup("free", 2);
     await start(room);
@@ -542,6 +580,25 @@ describe("発表者の視点", () => {
       await replyOf(socketOf(room, presentation, 0), "presenter-follow:status"),
     ).toMatchObject({
       presenterUserId: presentation.order[0].userId,
+      isFollowed: true,
+    });
+  });
+
+  it("発表者が入り直しても、フォローされていることが届き直す", async () => {
+    const room = await setup("free", 2);
+    const presentation = await start(room);
+    const presenterId = presentation.order[0].userId;
+    send(socketOf(room, presentation, 1), {
+      type: "presenter-follow:update",
+      isFollowing: true,
+    });
+    await replyOf(socketOf(room, presentation, 0), "presenter-follow:status");
+    const presenter = room.users.find((user) => user.sub === presenterId);
+    if (!presenter) throw new Error("発表者がいません。");
+    const again = await connectRoomAs(presenter, room.roomId);
+    sockets.push(again);
+    expect(await replyOf(again, "presenter-follow:status")).toMatchObject({
+      presenterUserId: presenterId,
       isFollowed: true,
     });
   });

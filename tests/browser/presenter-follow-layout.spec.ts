@@ -122,3 +122,30 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     }
   },
 );
+
+test.each(sizes([1280, 800], [390, 844]))(
+  "%i × %i : 発表をフォローしたまま投票モードに入っても、帯は投票パレットに覆われない",
+  async (width, height) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--free-board-voting-while-following&viewMode=story`,
+      );
+      const palette = page.getByRole("region", { name: "投票パレット" });
+      await palette.waitFor();
+      const unfollow = page.getByRole("button", {
+        name: "フォローを外す",
+        exact: true,
+      });
+      await unfollow.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const banner = await unfollow.locator("..").boundingBox();
+      const paletteBox = await palette.boundingBox();
+      if (!banner || !paletteBox) throw new Error("帯かパレットが出ていません");
+      expect(banner.y + banner.height).toBeLessThanOrEqual(paletteBox.y);
+      expect(await isTopmostAtCenter(page, unfollow)).toBe(true);
+    } finally {
+      await page.close();
+    }
+  },
+);
