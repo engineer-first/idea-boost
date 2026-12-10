@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { BOARD_IMAGE_LIMIT, BoardImageKindSchema } from "./board-image";
+import {
+  BOARD_CODE_SUMMARY_MAX,
+  BOARD_IMAGE_LIMIT,
+  BoardImageKindSchema,
+} from "./board-image";
 import { CASE_MAX, FreeInvestmentBudgetSchema } from "./free-investment";
 
 /**
@@ -11,7 +15,7 @@ export const PrdBoardScreenSchema = z.object({
   number: z.int().min(1),
   kind: BoardImageKindSchema,
   /** コードの画面の要約。画像の画面には無い。 */
-  summary: z.string().min(1).optional(),
+  summary: z.string().min(1).max(BOARD_CODE_SUMMARY_MAX).optional(),
 });
 export type PrdBoardScreen = z.infer<typeof PrdBoardScreenSchema>;
 
