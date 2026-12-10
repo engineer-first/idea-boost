@@ -401,6 +401,107 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
+  it("在籍者は PRD の札を 1 枚だけ置いて動かせ、全員と入り直した人に届く。もう札があれば置き直さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    const snapshot = (await first.next()) as Record<string, unknown>;
+    expect(snapshot.prdCard).toBeNull();
+    const second = await connectRoomAs(guest, roomId);
+    await second.next();
+    const nextOf = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+      type: string,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== type && message.type !== "error")
+        message = (await socket.next()) as { type: string };
+      return message as Record<string, unknown>;
+    };
+    first.ws.send(JSON.stringify({ type: "prd-card:place", x: 100, y: 200 }));
+    for (const socket of [first, second])
+      expect(await nextOf(socket, "prd-card:updated")).toEqual({
+        type: "prd-card:updated",
+        card: { x: 100, y: 200 },
+      });
+    // 2 枚目は置かず、今の札を押した人にだけ返す（そこへ移動して見せる）。
+    second.ws.send(JSON.stringify({ type: "prd-card:place", x: 900, y: 900 }));
+    expect(await nextOf(second, "prd-card:updated")).toEqual({
+      type: "prd-card:updated",
+      card: { x: 100, y: 200 },
+    });
+    second.ws.send(JSON.stringify({ type: "prd-card:move", x: 300, y: 400 }));
+    expect(await nextOf(first, "prd-card:updated")).toMatchObject({
+      card: { x: 300, y: 400 },
+    });
+    first.close();
+    second.close();
+    const again = await connectRoomAs(guest, roomId);
+    expect(((await again.next()) as Record<string, unknown>).prdCard).toEqual({
+      x: 300,
+      y: 400,
+    });
+    again.close();
+  });
+
+  it("札が無いと動かせず、閉じた続きのルームには PRD の札を置けない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    const nextError = async () => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== "error" && message.type !== "prd-card:updated")
+        message = (await socket.next()) as { type: string };
+      return message;
+    };
+    socket.ws.send(JSON.stringify({ type: "prd-card:move", x: 10, y: 10 }));
+    expect(await nextError()).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_creation_marker SET closed = 1 WHERE id = 1",
+      );
+    });
+    socket.ws.send(JSON.stringify({ type: "prd-card:place", x: 0, y: 0 }));
+    expect(await nextError()).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    socket.close();
+    await runInRoomDO(roomId, (_instance, state) => {
+      expect(
+        state.storage.sql.exec("SELECT * FROM continuation_prd_card").toArray(),
+      ).toEqual([]);
+    });
+  });
+
+  it("続きのルームでないフリーボードには、PRD の札を置けない", async () => {
+    const room = await createRoomAs(host);
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+    });
+    const socket = await connectRoomAs(host, room.roomId);
+    const snapshot = (await socket.next()) as Record<string, unknown>;
+    expect(snapshot.prdCard).toBeUndefined();
+    socket.ws.send(JSON.stringify({ type: "prd-card:place", x: 0, y: 0 }));
+    let message = (await socket.next()) as { type: string };
+    while (message.type !== "error")
+      message = (await socket.next()) as { type: string };
+    expect(message).toMatchObject({ type: "error", code: "forbidden" });
+    socket.close();
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql.exec("SELECT * FROM continuation_prd_card").toArray(),
+      ).toEqual([]);
+    });
+  });
+
   it("依頼文の雛形の下書きは本人のスナップショットにだけ入り、入り直しても残り、退会で消える", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));

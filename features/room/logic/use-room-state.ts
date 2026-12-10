@@ -14,7 +14,10 @@ import {
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import type {
+  PrdCard,
+  RoomContinuation,
+} from "@/contracts/canvas-continuation";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -55,6 +58,7 @@ import {
   applyOutcomePublishedServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
+  applyPrdCardServerMessage,
   applySharingServerMessage,
   applySkippedStepsServerMessage,
   applyStartPhaseServerMessage,
@@ -105,6 +109,8 @@ export type UseRoomStateResult = {
   branches: BoardBranch[];
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
+  // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
+  prdCard: PrdCard | null;
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
@@ -156,6 +162,7 @@ export function useRoomState(options: {
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
+  const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
@@ -260,6 +267,7 @@ export function useRoomState(options: {
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
       );
+      setPrdCard((current) => applyPrdCardServerMessage(current, message));
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
@@ -311,6 +319,7 @@ export function useRoomState(options: {
     images,
     branches,
     continuation,
+    prdCard,
     boardFeatures,
     noteStyle,
     advanceNotice,

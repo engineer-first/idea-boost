@@ -151,6 +151,7 @@ export function applyServerMessage(
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
+    case "prd-card:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "error": {

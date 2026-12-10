@@ -33,7 +33,7 @@ import {
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
-import { RoomContinuationSchema } from "./canvas-continuation";
+import { PrdCardSchema, RoomContinuationSchema } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { FlowStepsSchema } from "./flow-steps";
 import {
@@ -613,6 +613,17 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("room:recipe-consult"),
     scene: RecipeConsultSceneSchema,
     operationId: z.guid(),
+  }),
+  // 続きのキャンバスの PRD の札を置く（ADR 0052）。もう札があれば置かず、押した人へ今の札を返す。
+  z.strictObject({
+    type: z.literal("prd-card:place"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
+  }),
+  z.strictObject({
+    type: z.literal("prd-card:move"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
   }),
   // 続きのキャンバスの依頼文の雛形。自分だけの下書きを残す（空なら消して雛形に戻す）。
   z.strictObject({
@@ -1212,6 +1223,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     presentationId: z.guid(),
     entries: z.array(FreeInvestmentEntrySchema).max(100),
   }),
+  // 続きのキャンバスの PRD の札の位置（ADR 0052）。
+  z.strictObject({
+    type: z.literal("prd-card:updated"),
+    card: PrdCardSchema,
+  }),
   // 全部締め切った後の案ごとの合計。次の発表を始めると null。
   z.strictObject({
     type: z.literal("free-investment:result"),
@@ -1253,6 +1269,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
+    /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
+    prdCard: PrdCardSchema.nullable().optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),
     freeInvestment: FreeInvestmentSnapshotSchema.optional(),

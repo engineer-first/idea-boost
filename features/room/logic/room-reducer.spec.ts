@@ -26,6 +26,7 @@ import {
   applyNoteStyleServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
+  applyPrdCardServerMessage,
   applySkippedStepsServerMessage,
   applyStartPhaseServerMessage,
   applyStepMinutesServerMessage,
@@ -1170,5 +1171,38 @@ describe("applyBoardImageServerMessage", () => {
       imageId: one.id,
     });
     expect(state.map((image) => image.id)).toEqual([two.id]);
+  });
+});
+
+describe("applyPrdCardServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の札に置き換え、欠落は札が無いとする", () => {
+    expect(
+      applyPrdCardServerMessage(null, {
+        ...snapshot,
+        prdCard: { x: 10, y: 20 },
+      }),
+    ).toEqual({ x: 10, y: 20 });
+    expect(applyPrdCardServerMessage({ x: 10, y: 20 }, snapshot)).toBeNull();
+  });
+  it("置いた・動かした札の位置に変える", () => {
+    expect(
+      applyPrdCardServerMessage(null, {
+        type: "prd-card:updated",
+        card: { x: 300, y: 400 },
+      }),
+    ).toEqual({ x: 300, y: 400 });
   });
 });

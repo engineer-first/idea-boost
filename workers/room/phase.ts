@@ -342,6 +342,9 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:recipe-consult":
     case "stitch-prompt:draft":
     case "stitch-prompt:examples":
+    // PRD の札は自由な盤面で時計に関係なく置ける。書ける人は prd-card.ts の canEdit で確かめる。
+    case "prd-card:place":
+    case "prd-card:move":
     case "free-presentation:start":
     case "free-presentation:reorder":
     case "free-presentation:advance":

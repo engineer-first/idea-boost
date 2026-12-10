@@ -56,6 +56,7 @@ import {
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
 import { readPrdBoardMaterials } from "./prd-board-materials";
+import { prdCardForSnapshot, prdCardHandlers } from "./prd-card";
 import {
   markDeletionRequested,
   sharedOutcomeDisplayId,
@@ -308,6 +309,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
+  ...prdCardHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
   ...noteHandlers,
@@ -2790,6 +2792,7 @@ export class RoomDO extends DurableObject {
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
+      prdCard: prdCardForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
