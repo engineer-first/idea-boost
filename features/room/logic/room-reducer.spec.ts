@@ -25,6 +25,7 @@ import {
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
+  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -1234,5 +1235,54 @@ describe("applyAiSeatsServerMessage", () => {
     const joined = { type: "ai-seat:joined", seat } satisfies ServerMessage;
     expect(applyAiSeatsServerMessage([], joined)).toEqual([seat]);
     expect(applyAiSeatsServerMessage([seat], joined)).toEqual([seat]);
+  });
+});
+
+describe("applyPerspectiveQuestionsServerMessage", () => {
+  const questions = {
+    phase: 1,
+    step: 1,
+    questions: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
+  };
+  const snapshot = {
+    type: "snapshot",
+    members: [A],
+    notes: [],
+    phase: LOBBY,
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の問いで置き換え、欠落（旧サーバー）は問いなしにする", () => {
+    expect(
+      applyPerspectiveQuestionsServerMessage([questions], snapshot),
+    ).toEqual([]);
+    expect(
+      applyPerspectiveQuestionsServerMessage([], {
+        ...snapshot,
+        perspectiveQuestions: [questions],
+      }),
+    ).toEqual([questions]);
+  });
+
+  it("出た問いを足し、同じステップの問いは置き換えない（一度出たものは変えない）", () => {
+    const ready = {
+      type: "perspective-questions:ready",
+      questions,
+    } satisfies ServerMessage;
+    expect(applyPerspectiveQuestionsServerMessage([], ready)).toEqual([
+      questions,
+    ]);
+    const other = { ...questions, questions: ["a", "b", "c"] };
+    expect(
+      applyPerspectiveQuestionsServerMessage([questions], {
+        type: "perspective-questions:ready",
+        questions: other,
+      }),
+    ).toEqual([questions]);
   });
 });

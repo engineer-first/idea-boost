@@ -24,6 +24,7 @@ import {
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
 import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
+import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AiSeat,
@@ -58,6 +59,7 @@ import {
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
   applyOutcomePublishedServerMessage,
+  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -117,6 +119,7 @@ export type UseRoomStateResult = {
   noteStyle: NoteStyle;
   // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
   aiSeats: readonly AiSeat[];
+  perspectiveQuestions: readonly PerspectiveQuestions[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -172,6 +175,9 @@ export function useRoomState(options: {
   );
   const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
   const [aiSeats, setAiSeats] = useState<readonly AiSeat[]>([]);
+  const [perspectiveQuestions, setPerspectiveQuestions] = useState<
+    readonly PerspectiveQuestions[]
+  >([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
   );
@@ -278,6 +284,9 @@ export function useRoomState(options: {
       );
       setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
       setAiSeats((current) => applyAiSeatsServerMessage(current, message));
+      setPerspectiveQuestions((current) =>
+        applyPerspectiveQuestionsServerMessage(current, message),
+      );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
@@ -329,6 +338,7 @@ export function useRoomState(options: {
     boardFeatures,
     noteStyle,
     aiSeats,
+    perspectiveQuestions,
     advanceNotice,
     applyMessage,
   };

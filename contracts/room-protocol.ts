@@ -10,6 +10,7 @@
 // フェーズモデル:
 // - lobby: 開始前ロビー（メンバー確認・招待）。
 // - step: phase × step の進行状態。現在は課題整理の phase1 step1-5 のみ。
+
 import { z } from "zod";
 import {
   AUTO_GROUPING_PROPOSAL_MAX_GROUPS,
@@ -53,6 +54,10 @@ import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
 import { NoteStyleSchema } from "./note-style";
+import {
+  PERSPECTIVE_QUESTIONS_ROOM_LIMIT,
+  PerspectiveQuestionsSchema,
+} from "./perspective-questions";
 import { RoomPhaseSchema } from "./phase";
 import {
   RecipeConsultSceneSchema,
@@ -1214,6 +1219,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema,
     operationId: z.guid(),
   }),
+  // 別の立場からの問いが出た（ADR 0056）。付箋を書いた本人だけへ。問いだけを運ぶ。
+  z.strictObject({
+    type: z.literal("perspective-questions:ready"),
+    questions: PerspectiveQuestionsSchema,
+  }),
   // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
   z.strictObject({
     type: z.literal("stitch-prompt:examples-updated"),
@@ -1277,6 +1287,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
+    // 本人に出た別の立場からの問い（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
+    perspectiveQuestions: z
+      .array(PerspectiveQuestionsSchema)
+      .max(PERSPECTIVE_QUESTIONS_ROOM_LIMIT)
+      .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。

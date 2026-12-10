@@ -234,6 +234,10 @@ import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import {
+  generatePerspectiveQuestions,
+  PerspectiveQuestionsService,
+} from "./perspective-questions";
+import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
   getBoardMutationForbiddenMessage,
@@ -400,6 +404,7 @@ export class RoomDO extends DurableObject {
   private readonly autoGrouping: AutoGroupingService;
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
+  private readonly perspectiveQuestions: PerspectiveQuestionsService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
   private readonly prdDoc: OutcomePrdDoc;
@@ -487,6 +492,15 @@ export class RoomDO extends DurableObject {
       // AI_FEATURES=disabled の環境では決めた内容を AI に渡さず、例の欄を出さない。
       generate: settings.aiFeatures
         ? (request) => generateStitchPromptExamples(env.AI, request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+    });
+    this.perspectiveQuestions = new PerspectiveQuestionsService({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、問いを出さない。
+      generate: settings.aiFeatures
+        ? (request) => generatePerspectiveQuestions(env.AI, request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -2738,6 +2752,12 @@ export class RoomDO extends DurableObject {
       sharedDragEnded = true;
     };
     await handler(ctx, message);
+    // 1 人のルームで書いた枚数がそろったら、別の立場からの問いを 1 回作る（ADR 0056）。
+    if (
+      !rejected &&
+      (message.type === "note:create" || message.type === "note:update-content")
+    )
+      this.perspectiveQuestions.maybeGenerate(ctx.userId);
     const votingProgressChanged = (() => {
       if (rejected || votingProgressBefore === null) return false;
       const phase = getPhase(this.sql);
@@ -2893,6 +2913,8 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
+      // 個人の付箋から作った問いなので、本人の分だけ入れる。
+      perspectiveQuestions: this.perspectiveQuestions.list(userId),
       freePresentation:
         phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。

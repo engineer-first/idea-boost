@@ -309,6 +309,9 @@
       }
     }
   },
+  "perspectiveQuestions": {
+    "label": "別の立場からの問い"
+  },
   "boardHeader": {
     "votingComplete": "投票完了",
     "leaving": "退出中…",

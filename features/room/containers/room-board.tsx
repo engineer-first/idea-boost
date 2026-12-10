@@ -1863,6 +1863,7 @@ export function RoomBoard({
         draggingNoteId={notes.frontNoteId}
         members={roomState.members}
         aiSeatCount={roomState.aiSeats.length}
+        perspectiveQuestions={roomState.perspectiveQuestions}
         currentUserId={currentUserId}
         completedVoterIds={roomState.completedVoterIds}
         progress={roomState.progress}
