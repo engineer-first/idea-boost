@@ -758,7 +758,8 @@ it("同一完了時刻の索引もルームIDで安定して分割し、認可�
   expect((await request("completed-rooms?cursor=invalid")).status).toBe(400);
   first.socket.close();
   second.socket.close();
-});
+  // 2 つのルームを完了まで進めるので、冷えた workerd では 5 秒を超えることがある（2026-12-10 の develop の CI）。
+}, 30_000);
 
 it("完了と参加・退出・解散の競合をRoomDOの成立順で確定する", async () => {
   for (const first of ["complete", "disband"] as const) {
