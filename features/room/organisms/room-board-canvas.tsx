@@ -1966,7 +1966,8 @@ export function RoomBoardCanvas({
           selectionIds.includes(note.id)));
     const positionTransition = isOwnMovingNote
       ? ""
-      : autoLayout && (mapMoving || !isRemoteDrag)
+      : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
+        autoLayout
         ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
         : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
