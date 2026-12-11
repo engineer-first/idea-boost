@@ -77,7 +77,7 @@
     "gen:site-font": "node --no-warnings scripts/build-site-font.mts"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@cloudflare/workers-oauth-provider": "1.4.1",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
     "@xyflow/react": "13.0.3",
