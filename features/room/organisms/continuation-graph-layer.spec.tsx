@@ -73,10 +73,22 @@ describe("ContinuationGraphLayer", () => {
 
   it("押すと選び、Shift を押しながらだと選んだものに足す", () => {
     const { props, card } = setup();
-    fireEvent.click(card(/#1/));
-    fireEvent.click(card(/#3/), { shiftKey: true });
-    expect(props.onSelect).toHaveBeenNthCalledWith(1, ids.pain, false);
-    expect(props.onSelect).toHaveBeenNthCalledWith(2, ids.mvpThree, true);
+    fireEvent.click(card(/#1/), { detail: 1 });
+    fireEvent.click(card(/#3/), { detail: 1, shiftKey: true });
+    expect(props.onSelect).toHaveBeenNthCalledWith(1, ids.pain, false, false);
+    expect(props.onSelect).toHaveBeenNthCalledWith(
+      2,
+      ids.mvpThree,
+      true,
+      false,
+    );
+  });
+
+  it("キーボードで押したことを知らせ、範囲選択で拾えるようカードに選ぶ物の鍵を付ける", () => {
+    const { props, card } = setup();
+    fireEvent.click(card(/#1/), { detail: 0 });
+    expect(props.onSelect).toHaveBeenCalledWith(ids.pain, false, true);
+    expect(card(/#1/)).toHaveAttribute("data-board-pick", `graph:${ids.pain}`);
   });
 
   it("引きずると、拡大率で割った量だけ動かして送り、選びはしない", () => {
@@ -99,8 +111,8 @@ describe("ContinuationGraphLayer", () => {
     // 指で大きく動かすと、ブラウザによっては click が来ない。
     fireEvent.pointerDown(target, { pointerId: 2, clientX: 110, clientY: 50 });
     fireEvent.pointerUp(target, { pointerId: 2, clientX: 110, clientY: 50 });
-    fireEvent.click(target);
-    expect(props.onSelect).toHaveBeenCalledWith(ids.mvpOne, false);
+    fireEvent.click(target, { detail: 1 });
+    expect(props.onSelect).toHaveBeenCalledWith(ids.mvpOne, false, false);
   });
 
   it("引きずっている間だけ、引きずっていることを知らせる", () => {

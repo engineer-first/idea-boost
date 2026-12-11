@@ -1,12 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type {
   GraphCardPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
-import type { GraphPlaceKind } from "@/contracts/outcome-graph";
+import type {
+  GraphContextItem,
+  GraphPlaceKind,
+} from "@/contracts/outcome-graph";
+import { askContext, askParents, placeAskCard } from "../logic/board-ask";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import {
   graphBoardLayout,
@@ -16,11 +20,13 @@ import {
 } from "../logic/continuation-graph-layout";
 import { graphComposerMode } from "../logic/graph-composer-mode";
 import {
+  canContinueFrom,
   GRAPH_CARD_HEIGHT,
   GRAPH_CARD_WIDTH,
 } from "../logic/outcome-graph-layout";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
+import { type AskChip, AskChips } from "../molecules/ask-chips";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
 import { GraphComposer } from "../molecules/graph-composer";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
@@ -30,10 +36,6 @@ type Rect = { x: number; y: number; width: number; height: number };
 const NO_OBSTACLES: Rect[] = [];
 const NO_AREAS = { mockup: NO_OBSTACLES, ai: NO_OBSTACLES };
 const NO_CARDS: never[] = [];
-
-// 頼む欄をカードの上に出すのに要る、画面の上端からの余白（画面の px）。
-// 欄の高さ（見出し・種類・入力欄・置く、およそ 300）と上の帯の分。入らなければカードの下に出す。
-const COMPOSER_TOP_CLEARANCE = 400;
 
 export type ContinuationGraphOptions = {
   /** 元の成果のルーム。カードの中身はこのルームのグラフの API で読み書きする。出さないときは null。 */
@@ -47,17 +49,43 @@ export type ContinuationGraphOptions = {
   getZoom: () => number;
   /** 盤面での位置を続きのルームへ送る。元の成果の位置は変えない。 */
   onMove: (cardId: string, x: number, y: number) => void;
+  /** 一緒に選んでいる、カードのほかの物（付箋・貼った画面・PRD とまとめマップ・次に試すことの札）。 */
+  others?: BoardAskOthers;
+  /** カードを押して選んだ。add でなければ、ほかの物の選びを外す。 */
+  onGraphPick?: (add: boolean) => void;
+};
+
+/** 続きのキャンバスで、カードと一緒に選んで AI に渡す物。 */
+export type BoardAskOthers = {
+  chips: readonly AskChip[];
+  /** 選んだ物の枠（板の座標）。頼む欄と、頼んだカードの置き場所を決める。 */
+  boxes: readonly Rect[];
+  /** 頼むときに添える中身。 */
+  context: () => GraphContextItem[];
+  /** 頼んだカードを置くときに避ける物。 */
+  obstacles: readonly Rect[];
+  /** 札の × で外す。 */
+  remove: (key: string) => void;
+  /** まとめて選ぶのをやめる。 */
+  clear: () => void;
+  /** 変わると頼む欄の入力欄へ移る（キーボードで選んだとき）。 */
+  focusKey: number;
 };
 
 export type ContinuationGraph = {
   /** 板の座標に置く層。 */
   layer: ReactNode;
-  /** 選んだカードのそばに出す、先に頼む欄。選んでいなければ null。 */
-  actions: { boxes: Rect[]; node: ReactNode; topClearance: number } | null;
+  /**
+   * 選んだ物のそばに出す、先に頼む欄。選んでいなければ null。
+   * カードの枠には pick（data-board-pick）を付け、盤面が描いた高さで測り直す（回答で背が伸びるため）。
+   */
+  actions: { boxes: (Rect & { pick?: string })[]; node: ReactNode } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
   obstacles: Rect[];
   /** 右下の地図の区画。成果に足した画面のカードと、それ以外（AI と PRD）のカードの枠。 */
   areas: { mockup: Rect[]; ai: Rect[] };
+  /** 選んでいるカード。範囲選択・札の × から差し替える。 */
+  selection: { selected: readonly string[]; replace: (ids: string[]) => void };
 };
 
 /**
@@ -72,6 +100,8 @@ export function useContinuationGraph({
   disabled = false,
   getZoom,
   onMove,
+  others,
+  onGraphPick,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
   const state = useOutcomeGraph(originRoomId);
@@ -82,13 +112,24 @@ export function useContinuationGraph({
   const [merging, setMerging] = useState(false);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const mode = graphComposerMode({
-    selected,
-    byId,
-    signedIn,
-    runUrl: (cardId) =>
-      claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId })),
-  });
+  // キーボードでカードを選んだら、頼む欄の入力欄へ移る。
+  const [focusKey, setFocusKey] = useState(0);
+  // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
+  const [placedId, setPlacedId] = useState<string | null>(null);
+  const othersCount = others?.chips.length ?? 0;
+  const runUrl = (cardId: string) =>
+    claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId }));
+  const graphMode = graphComposerMode({ selected, byId, signedIn, runUrl });
+  // ほかの物も選んでいるときは、選んだカードがどれも続けられれば書く欄を出す。
+  const mode: typeof graphMode =
+    othersCount === 0 ||
+    graphMode.kind === "compose" ||
+    selected.length === 0 ||
+    selected.every((id) => canContinueFrom(id, byId))
+      ? othersCount === 0
+        ? graphMode
+        : { kind: "compose" }
+      : { kind: "blocked" };
   const layout = useMemo(() => graphBoardLayout(continuation), [continuation]);
   const positionMap = useMemo(() => graphPositionMap(positions), [positions]);
   const placed = useMemo(
@@ -107,22 +148,26 @@ export function useContinuationGraph({
   const shown = selected.filter((id) => byId.has(id));
   if (shown.length !== selected.length) setSelected(shown);
 
-  // 盤面のほかの所を押すか Escape で、選ぶのをやめる。
+  // 盤面のほかの所を押すか Escape で、選ぶのをやめる。Shift・⌘ を押したままなら、ほかの物と一緒に選ぶので外さない。
   const selecting = selected.length > 0;
+  const asking = selecting || othersCount > 0;
+  const clearOthers = others?.clear;
+  if (!asking && placedId !== null) setPlacedId(null);
   useEffect(() => {
-    if (!selecting) return;
-    function clear() {
-      setSelected([]);
-      setMerging(false);
-    }
+    if (!asking) return;
     function onPointerDown(event: PointerEvent) {
       const target = event.target;
       if (target instanceof Element && target.closest("[data-graph-keep]"))
         return;
-      clear();
+      if (event.shiftKey || event.metaKey || event.ctrlKey) return;
+      setSelected([]);
+      setMerging(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !reading) clear();
+      if (event.key !== "Escape" || reading) return;
+      setSelected([]);
+      setMerging(false);
+      clearOthers?.();
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -130,7 +175,19 @@ export function useContinuationGraph({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [selecting, reading, setSelected]);
+  }, [asking, reading, setSelected, clearOthers]);
+
+  function pick(id: string, add: boolean, keyboard: boolean) {
+    const additive = add || merging;
+    // キーボードで、選んでいるカードをもう一度押したときは、選びを変えずに頼む欄へ移る。
+    const again = keyboard && !additive && selected.includes(id);
+    if (!again) {
+      onSelect(id, additive);
+      onGraphPick?.(additive);
+    }
+    setPlacedId(null);
+    if (keyboard && !additive) setFocusKey((key) => key + 1);
+  }
 
   const obstacles = useMemo(
     () =>
@@ -158,33 +215,86 @@ export function useContinuationGraph({
     };
   }, [cards, placed]);
 
+  const graphBoxes = selected.flatMap((id) => {
+    const point = placed.get(id);
+    return point
+      ? [
+          {
+            ...point,
+            width: GRAPH_CARD_WIDTH,
+            height: GRAPH_CARD_HEIGHT,
+            pick: `graph:${id}`,
+          },
+        ]
+      : [];
+  });
+
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
-    const parents = [...selected];
-    const id = await state.place(kind, parents, instruction);
-    if (!id) return false;
-    if (layout) {
-      // 盤面では、頼んだカードの右に置く。元の成果の並びは /graph の置き方のまま変えない。
-      const spot = placeGraphChildOnBoard(
-        parents.flatMap((parent) => {
-          const point = placed.get(parent);
-          return point ? [point] : [];
-        }),
-        [...placed.values()],
-        layout,
-      );
-      onMove(id, spot.x, spot.y);
+    if (!others || othersCount === 0) {
+      const parents = [...selected];
+      const id = await state.place(kind, parents, instruction);
+      if (!id) return false;
+      if (layout) {
+        // 盤面では、頼んだカードの右に置く。元の成果の並びは /graph の置き方のまま変えない。
+        const spot = placeGraphChildOnBoard(
+          parents.flatMap((parent) => {
+            const point = placed.get(parent);
+            return point ? [point] : [];
+          }),
+          [...placed.values()],
+          layout,
+        );
+        onMove(id, spot.x, spot.y);
+      }
+      setSelected([id]);
+      setMerging(false);
+      return true;
     }
-    setSelected([id]);
-    setMerging(false);
+    // ほかの物も選んでいるときは、カードを親にし（入りきらない分と、ほかの物は添える）、選んだ物の右に置く。
+    const { parents, extra } = askParents(selected);
+    const context = askContext([
+      ...extra.flatMap((cardId) => {
+        const card = byId.get(cardId);
+        return card
+          ? [
+              {
+                kind: "card" as const,
+                text: [card.instruction, card.answer?.body ?? ""]
+                  .filter((line) => line !== "")
+                  .join("\n"),
+              },
+            ]
+          : [];
+      }),
+      ...others.context(),
+    ]);
+    const id = await state.place(kind, parents, instruction, context);
+    if (!id) return false;
+    const spot = placeAskCard(
+      [...graphBoxes, ...others.boxes],
+      [...obstacles, ...others.obstacles],
+    );
+    onMove(id, spot.x, spot.y);
+    setPlacedId(kind === "prompt" ? id : null);
     return true;
   }
 
-  if (!originRoomId || !graph || !layout || cards.length === 0)
+  // 入力欄へ移る合図は、増えたその描画でだけ渡す（欄が付け直されるたびに移らないように）。
+  const focusTotal = focusKey + (others?.focusKey ?? 0);
+  const focusedRef = useRef(0);
+  const focusRequest = focusTotal > focusedRef.current ? focusTotal : 0;
+  useEffect(() => {
+    focusedRef.current = focusTotal;
+  }, [focusTotal]);
+  const selection = { selected, replace: setSelected };
+  // 付箋や PRD を選べる盤面では、AI のカードがまだ無くても頼む欄を出す（根から頼む）。
+  if (!originRoomId || !graph || !layout || (cards.length === 0 && !others))
     return {
       layer: null,
       actions: null,
       obstacles: NO_OBSTACLES,
       areas: NO_AREAS,
+      selection,
     };
 
   const labelOf = (id: string) => t("number", { n: numberOf.get(id) ?? 0 });
@@ -192,59 +302,76 @@ export function useContinuationGraph({
     ? { card: only, number: numberOf.get(only.id) ?? 0 }
     : null;
   return {
-    layer: (
-      <>
-        <ContinuationGraphLayer
-          graph={graph}
-          layout={layout}
-          positions={positionMap}
-          selected={selected}
-          path={path}
-          disabled={disabled}
-          getZoom={getZoom}
-          onSelect={(id, add) => onSelect(id, add || merging)}
-          onMove={onMove}
-          onDraggingChange={setDragging}
-          imageSrcOf={(cardId) =>
-            `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
-          }
-        />
-        <GraphAnswerDialog
-          readable={readable}
-          open={reading}
-          onOpenChange={setReading}
-        />
-      </>
-    ),
+    layer:
+      cards.length === 0 ? null : (
+        <>
+          <ContinuationGraphLayer
+            graph={graph}
+            layout={layout}
+            positions={positionMap}
+            selected={selected}
+            path={path}
+            disabled={disabled}
+            getZoom={getZoom}
+            onSelect={pick}
+            onMove={onMove}
+            onDraggingChange={setDragging}
+            imageSrcOf={(cardId) =>
+              `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
+            }
+          />
+          <GraphAnswerDialog
+            readable={readable}
+            open={reading}
+            onOpenChange={setReading}
+          />
+        </>
+      ),
     // 引きずっている間は、頼む欄を隠す（画面の操作の列と同じ）。
     actions:
-      selecting && !dragging
+      asking && !dragging
         ? {
-            topClearance: COMPOSER_TOP_CLEARANCE,
-            boxes: selected.flatMap((id) => {
-              const point = placed.get(id);
-              return point
-                ? [
-                    {
-                      ...point,
-                      width: GRAPH_CARD_WIDTH,
-                      height: GRAPH_CARD_HEIGHT,
-                    },
-                  ]
-                : [];
-            }),
+            boxes: [...graphBoxes, ...(others?.boxes ?? [])],
             node: (
               // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
               <div
                 data-graph-keep=""
+                data-board-ask=""
                 className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
               >
                 <GraphComposer
-                  key={selected.join(",")}
+                  key={selected.length === 0 ? "others" : selected.join(",")}
                   from={
                     mode.kind === "compose"
-                      ? t("from", { cards: selected.map(labelOf).join("・") })
+                      ? t("from", {
+                          cards: [
+                            ...selected.map(labelOf),
+                            ...(others?.chips ?? []).map((chip) => chip.label),
+                          ].join("・"),
+                        })
                       : selected.map(labelOf).join("・")
+                  }
+                  chips={
+                    others ? (
+                      <AskChips
+                        chips={[
+                          ...selected.map((id) => ({
+                            key: `graph:${id}`,
+                            label: labelOf(id),
+                          })),
+                          ...others.chips,
+                        ]}
+                        disabled={state.placing}
+                        onRemove={(key) => {
+                          if (key.startsWith("graph:")) {
+                            const cardId = key.slice("graph:".length);
+                            setSelected((current) =>
+                              current.filter((item) => item !== cardId),
+                            );
+                          } else others.remove(key);
+                        }}
+                      />
+                    ) : undefined
                   }
                   mode={mode}
                   merging={merging}
@@ -253,6 +380,12 @@ export function useContinuationGraph({
                   placing={state.placing}
                   error={state.error === "place" ? t("placeError") : null}
                   onReadAll={readable ? () => setReading(true) : undefined}
+                  focusKey={focusRequest}
+                  placedRunUrl={
+                    placedId && signedIn && byId.get(placedId)?.answer === null
+                      ? runUrl(placedId)
+                      : undefined
+                  }
                 />
               </div>
             ),
@@ -260,5 +393,6 @@ export function useContinuationGraph({
         : null,
     obstacles,
     areas,
+    selection,
   };
 }

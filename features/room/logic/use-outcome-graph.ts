@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type GraphAction,
+  type GraphContextItem,
   type GraphPlaceKind,
   type GraphResponse,
   GraphResponseSchema,
@@ -18,11 +19,12 @@ export type OutcomeGraphState = {
   placing: boolean;
   error: "place" | "move" | null;
   reload: () => void;
-  /** 選んだ親の先にカードを置く。置けたら新しいカードの ID を返す。 */
+  /** 選んだ親の先にカードを置く。続きのキャンバスで選んだ物は context に添える。置けたら新しいカードの ID を返す。 */
   place: (
     kind: GraphPlaceKind,
     parents: string[],
     instruction: string,
+    context?: GraphContextItem[],
   ) => Promise<string | null>;
   move: (cardId: string, x: number, y: number) => void;
 };
@@ -99,7 +101,12 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
   );
 
   const place = useCallback(
-    async (kind: GraphPlaceKind, parents: string[], instruction: string) => {
+    async (
+      kind: GraphPlaceKind,
+      parents: string[],
+      instruction: string,
+      context?: GraphContextItem[],
+    ) => {
       const before = graphRef.current?.cards ?? [];
       setPlacing(true);
       setError(null);
@@ -109,6 +116,7 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
         parents,
         instruction,
         ...placeChild(before, parents),
+        ...(context && context.length > 0 ? { context } : {}),
       });
       setPlacing(false);
       if (!result) {

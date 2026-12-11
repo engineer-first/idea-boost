@@ -498,6 +498,7 @@ export class CompletedRoomStorage {
           "outcome_prd_doc_updates",
           "outcome_graph_answers",
           "outcome_graph_mockups",
+          "outcome_graph_contexts",
           "outcome_graph_cards",
           "auto_groupings",
           // 成果から続けたルームの受付と、続きのルームが持つ決定の写し（ADR 0044）。

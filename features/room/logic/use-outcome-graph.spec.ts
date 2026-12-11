@@ -106,3 +106,31 @@ it("置けなければ、置けなかったことを知らせて ID を返さな
   expect(id).toBeNull();
   expect(result.current.error).toBe("place");
 });
+
+it("選んだ物を添えて置くときは、添えた物を送り、添えないときは送らない", async () => {
+  const placed = graphResponseFixture();
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === "POST"
+      ? Response.json(placed)
+      : Response.json(emptyGraphResponseFixture()),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useOutcomeGraph("room"));
+  await waitFor(() => expect(result.current.graph).not.toBeNull());
+  await act(async () => {
+    await result.current.place("prompt", [GRAPH_ROOT_ID], "まとめて", [
+      { kind: "note", text: "夜も使う" },
+    ]);
+  });
+  await act(async () => {
+    await result.current.place("prompt", [GRAPH_ROOT_ID], "添えない", []);
+  });
+  const bodies = fetch.mock.calls
+    .filter(([, init]) => init?.method === "POST")
+    .map(([, init]) => JSON.parse(init?.body as string));
+  expect(bodies[0]).toMatchObject({
+    instruction: "まとめて",
+    context: [{ kind: "note", text: "夜も使う" }],
+  });
+  expect(bodies[1]).not.toHaveProperty("context");
+});

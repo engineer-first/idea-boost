@@ -29,7 +29,8 @@ export type ContinuationGraphLayerProps = {
   disabled?: boolean;
   /** 板の拡大率。引きずった量を板の座標に直す。 */
   getZoom: () => number;
-  onSelect: (id: string, add: boolean) => void;
+  /** keyboard はキーボードで押したか。頼む欄へ移るのに使う。 */
+  onSelect: (id: string, add: boolean, keyboard: boolean) => void;
   onMove: (id: string, x: number, y: number) => void;
   /** 引きずり始めたら true、離したら false。引きずっている間は頼む欄を隠す。 */
   onDraggingChange?: (dragging: boolean) => void;
@@ -244,6 +245,7 @@ export function ContinuationGraphLayer({
                 onPointerMove={continueDrag}
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
+                data-board-pick={`graph:${card.id}`}
                 onClick={(event) => {
                   if (suppressClick.current === card.id) {
                     suppressClick.current = null;
@@ -252,6 +254,8 @@ export function ContinuationGraphLayer({
                   onSelect(
                     card.id,
                     event.metaKey || event.ctrlKey || event.shiftKey,
+                    // キーボード（Enter・Space）で押すと detail が 0 になる。
+                    event.detail === 0,
                   );
                 }}
               >

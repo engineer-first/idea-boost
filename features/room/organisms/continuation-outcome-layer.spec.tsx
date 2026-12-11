@@ -94,6 +94,39 @@ describe("ContinuationOutcomeLayer", () => {
     expect(props.onMove).toHaveBeenCalledTimes(2);
   });
 
+  it("見出しを押すと札を選び（Shift で足す）、選んだ札に印と範囲選択で拾う鍵を付ける", () => {
+    const onSelect = vi.fn();
+    setup({ selected: new Set(["nextSteps"]), onSelect });
+    const map = screen.getByRole("region", { name: "まとめマップ" });
+    const steps = screen.getByRole("region", { name: "次に試すこと" });
+    expect(map).toHaveAttribute("data-board-pick", "outcome:map");
+    expect(steps).toHaveAttribute("data-board-pick", "outcome:nextSteps");
+    expect(steps).toHaveAttribute("data-selected", "true");
+    expect(map).not.toHaveAttribute("data-selected");
+    const handle = screen.getByRole("button", { name: "まとめマップを動かす" });
+    expect(handle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("button", { name: "次に試すことを動かす" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(handle, { detail: 1, shiftKey: true });
+    expect(onSelect).toHaveBeenLastCalledWith("map", true, false);
+    fireEvent.click(handle, { detail: 0 });
+    expect(onSelect).toHaveBeenLastCalledWith("map", false, true);
+  });
+
+  it("引きずって動かした後の click では選ばない", () => {
+    const onSelect = vi.fn();
+    setup({ onSelect });
+    const handle = screen.getByRole("button", { name: "まとめマップを動かす" });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 140, clientY: 160 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 140, clientY: 160 });
+    fireEvent.click(handle, { detail: 1 });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(handle, { detail: 1 });
+    expect(onSelect).toHaveBeenCalledWith("map", false, false);
+  });
+
   it("つながっていないときは動かせない", () => {
     const { props } = setup({ disabled: true });
     const handle = screen.getByRole("button", {

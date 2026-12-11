@@ -1008,12 +1008,19 @@
       }
     }
   },
+  "boardAsk": {
+    "note": "付箋",
+    "label": "AI に渡すもの",
+    "remove": "{item} を外す",
+    "rest": "ほか {count} 件"
+  },
   "prdCard": {
     "tool": "PRD",
     "toolHint": "PRD の札を置く・見る",
     "title": "PRD",
     "lead": "AI と PRD のキャンバスの PRD と同じ文書です。ここで書くと、そちらにも同時に入ります。",
     "move": "PRD の札を動かす",
+    "select": "PRD を選ぶ",
     "empty": "まだ書いていません",
     "byAi": "AI",
     "loading": "読み込み中…",

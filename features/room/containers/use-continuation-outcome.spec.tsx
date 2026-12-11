@@ -26,6 +26,11 @@ function ContinuationOutcome(props: ContinuationOutcomeOptions) {
   );
 }
 
+function Texts(props: ContinuationOutcomeOptions) {
+  const outcome = useContinuationOutcome(props);
+  return <pre data-testid="texts">{JSON.stringify(outcome.texts)}</pre>;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -113,4 +118,83 @@ it("元の成果を読めないときは、まとめマップを出さない", a
   setup({ roomStatus: 404 });
   await screen.findByRole("region", { name: "次に試すこと" });
   expect(screen.queryByRole("region", { name: "まとめマップ" })).toBeNull();
+});
+
+it("ほかの物が動いただけでは、まだ動かしていない札の位置を変えない（物の数が変わったときだけ置き直す）", async () => {
+  const fetch = vi.fn(async (url: string) =>
+    url.endsWith("/follow-through")
+      ? Response.json(followThroughResponseFixture())
+      : Response.json(completedRoomFixture({ roomId: origin })),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const blocking = [{ x: -700, y: 0, width: 200, height: 200 }];
+  const props = {
+    originRoomId: origin,
+    continuation,
+    positions: [],
+    getZoom: () => 1,
+    onMove: vi.fn(),
+  };
+  const { rerender } = render(
+    <ContinuationOutcome {...props} obstacles={blocking} />,
+  );
+  const map = await screen.findByRole("region", { name: "まとめマップ" });
+  const before = map.getAttribute("style");
+  expect(before).toContain("left: -1120px");
+  rerender(
+    <ContinuationOutcome
+      {...props}
+      obstacles={[{ x: 2000, y: 2000, width: 200, height: 200 }]}
+    />,
+  );
+  expect(screen.getByRole("region", { name: "まとめマップ" })).toHaveAttribute(
+    "style",
+    before,
+  );
+  // 物が増えたときは置き直す。
+  rerender(<ContinuationOutcome {...props} obstacles={[]} />);
+  rerender(
+    <ContinuationOutcome
+      {...props}
+      obstacles={[
+        { x: 2000, y: 2000, width: 200, height: 200 },
+        { x: 3000, y: 2000, width: 200, height: 200 },
+      ]}
+    />,
+  );
+  expect(
+    screen.getByRole("region", { name: "まとめマップ" }).getAttribute("style"),
+  ).toContain("left: -800px");
+});
+
+it("AI に渡す中身として、まとめマップと次に試すことを文にし、担当の名前は入れない", async () => {
+  const followThrough = followThroughResponseFixture();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.endsWith("/follow-through")
+        ? Response.json(followThrough)
+        : Response.json(completedRoomFixture({ roomId: origin })),
+    ),
+  );
+  render(
+    <Texts
+      originRoomId={origin}
+      continuation={continuation}
+      positions={[]}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+    />,
+  );
+  await vi.waitFor(() =>
+    expect(screen.getByTestId("texts")).toHaveTextContent(
+      "空きコマに一緒に勉強する仲間が見つからない",
+    ),
+  );
+  const texts = JSON.parse(screen.getByTestId("texts").textContent ?? "{}");
+  const step = followThrough.plan.steps[0];
+  if (!step) throw new Error("次に試すことがありません");
+  expect(texts.nextSteps).toContain(step.action);
+  for (const item of followThrough.plan.steps)
+    if (item.owner) expect(texts.nextSteps).not.toContain(item.owner);
 });

@@ -51,6 +51,9 @@ export type ContinuationPrdProps = {
   connect?: ConnectPrdDoc;
   /** 自分の AI が待ち受けていれば、その場で節の続きを頼む（ADR 0057）。 */
   ai?: PrdAiAsk;
+  /** 札を選んでいるか・見出しを押して選ぶ（選んだ物から AI に頼む）。 */
+  selected?: boolean;
+  onSelect?: (add: boolean, keyboard: boolean) => void;
 };
 
 /** 雛形で最初から入れる節と、入れる決めた内容。 */
@@ -107,6 +110,8 @@ export function ContinuationPrd({
   materials,
   connect,
   ai,
+  selected,
+  onSelect,
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
@@ -224,6 +229,8 @@ export function ContinuationPrd({
       onMove={onMove}
       onViewChange={onViewChange}
       sideAvailable={sideAvailable}
+      selected={selected}
+      onSelect={onSelect}
     >
       {view === "board" && inlineEditable ? sheet("board") : null}
     </PrdBoardCard>

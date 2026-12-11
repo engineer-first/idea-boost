@@ -77,3 +77,9 @@ export const Unavailable: Story = {
   name: "読み込めない",
   args: { sections: null, unavailable: true },
 };
+
+/** 続きのキャンバスで選んだ札（選んだ物から AI に頼む）。見出しの「PRD」を押して選ぶ。 */
+export const Selected: Story = {
+  name: "選んでいる",
+  args: { selected: true, onSelect: fn() },
+};

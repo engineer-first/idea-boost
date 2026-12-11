@@ -18,6 +18,7 @@ function setup(
     images?: BoardImage[];
     zoom?: number;
     investmentTotals?: Readonly<Record<string, number>>;
+    keepSelectionOnModifier?: boolean;
   } = {},
 ) {
   const handlers = {
@@ -39,6 +40,7 @@ function setup(
         selectedIds={new Set(options.selected ?? [])}
         getZoom={() => options.zoom ?? 1}
         investmentTotals={options.investmentTotals}
+        keepSelectionOnModifier={options.keepSelectionOnModifier}
         {...handlers}
       />
     </div>,
@@ -69,6 +71,23 @@ describe("板の画面", () => {
     expect(handlers.onSelect).toHaveBeenCalledWith(code.id, true);
     fireEvent.pointerDown(screen.getByRole("button", { name: "板の外" }));
     expect(handlers.onClearSelection).toHaveBeenCalled();
+  });
+
+  it("範囲選択で拾えるよう画面に選ぶ物の鍵を付け、続きのキャンバスでは Shift・⌘ で外を押しても選びを残す", () => {
+    const handlers = setup({
+      selected: [photo.id],
+      keepSelectionOnModifier: true,
+    });
+    expect(screen.getByRole("button", { name: "画面 1" })).toHaveAttribute(
+      "data-board-pick",
+      `image:${photo.id}`,
+    );
+    const outside = screen.getByRole("button", { name: "板の外" });
+    fireEvent.pointerDown(outside, { shiftKey: true });
+    fireEvent.pointerDown(outside, { metaKey: true });
+    expect(handlers.onClearSelection).not.toHaveBeenCalled();
+    fireEvent.pointerDown(outside);
+    expect(handlers.onClearSelection).toHaveBeenCalledTimes(1);
   });
 
   it("引きずると、拡大率で割った量だけ動かして送る", () => {

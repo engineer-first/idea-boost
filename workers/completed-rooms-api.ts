@@ -14,6 +14,7 @@ import {
 } from "../contracts/outcome-follow-through";
 import {
   GRAPH_BODY_MAX,
+  GRAPH_CONTEXT_BODY_MAX,
   GRAPH_MOCKUP_BODY_MAX,
   GraphActionSchema,
   GraphCardIdSchema,
@@ -446,11 +447,14 @@ async function handleGraph(
     return completedJson({ error: "入力が不正です。" }, 400);
   }
   const parsed = GraphActionSchema.safeParse(input);
-  if (
+  // 選んだ物を添えてカードを置くときは、添えた文の分まで受ける。
+  const bodyMax =
     parsed.success &&
-    parsed.data.action !== "mockup" &&
-    length > GRAPH_BODY_MAX
-  )
+    parsed.data.action === "create" &&
+    (parsed.data.context?.length ?? 0) > 0
+      ? GRAPH_CONTEXT_BODY_MAX
+      : GRAPH_BODY_MAX;
+  if (parsed.success && parsed.data.action !== "mockup" && length > bodyMax)
     return completedJson({ error: "入力が長すぎます。" }, 400);
   if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
   const result = await stub.actOnOutcomeGraph(userId, parsed.data);

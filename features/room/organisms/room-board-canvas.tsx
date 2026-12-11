@@ -69,6 +69,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { askPanelAnchor } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -257,10 +258,22 @@ export type BoardImagesSlot = {
    * 選んでいない・引きずっている間は null。
    */
   actions: {
-    boxes: readonly { x: number; y: number; width: number; height: number }[];
+    /** pick があれば、盤面に描いたその物（data-board-pick）の高さで測り直す（中身で背が伸びる物）。 */
+    boxes: readonly {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      pick?: string;
+    }[];
     node: ReactNode;
     /** 上に出すのに要る、画面の上端からの余白（画面の px）。背の高い欄だけ渡す。 */
     topClearance?: number;
+    /**
+     * ask は、選んだ物すべての下に出す頼む欄（続きのキャンバス）。下に入らなければ上に出し、
+     * 付箋の操作の列が同じ側にあればその分を空ける。
+     */
+    placement?: "ask";
   } | null;
 };
 
@@ -964,6 +977,73 @@ export function RoomBoardCanvas({
     if (bottomHud) observer.observe(bottomHud);
     return () => observer.disconnect();
   }, [selectionActionsWrapper]);
+  // 頼む欄（続きのキャンバス）の高さと、置ける高さ。下に入らなければ上に出すのに使う。
+  const [askPanelWrapper, setAskPanelWrapper] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [askPanelSize, setAskPanelSize] = useState<{
+    height: number;
+    availableHeight: number;
+    minLeft: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const wrapper = askPanelWrapper;
+    if (!wrapper?.lastElementChild) {
+      setAskPanelSize(null);
+      return;
+    }
+    const board =
+      wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
+    const bottomHud = bottomHudRef.current;
+    const update = () => {
+      // 欄の中身（画面の操作を上に重ねるかどうか）は差し替わるので、毎回いちばん外を取り直す。
+      const stack = wrapper.lastElementChild;
+      if (!stack) return;
+      const stackBox = stack.getBoundingClientRect();
+      const { height } = stackBox;
+      // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
+      // 右下の地図は、欄と横に重なるとき（狭い画面）だけ避ける。
+      let availableHeight = board?.clientHeight ?? window.innerHeight;
+      const boardTop = board?.getBoundingClientRect().top ?? 0;
+      const mapHud = board
+        ?.closest('[data-testid="board-frame"]')
+        ?.querySelector<HTMLElement>('[data-testid="board-map-hud"]');
+      for (const hud of [bottomHud, mapHud]) {
+        const hudBox = hud?.getBoundingClientRect();
+        if (!hudBox || hudBox.height === 0) continue;
+        if (
+          hud === mapHud &&
+          (hudBox.left >= stackBox.right || hudBox.right <= stackBox.left)
+        )
+          continue;
+        availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
+      }
+      // 左に縦に並ぶ道具の列があれば、その右から欄を置く（列の下に欄が潜らないように）。
+      const toolBar = board
+        ?.closest('[data-testid="board-frame"]')
+        ?.querySelector<HTMLElement>('[data-testid="canvas-tool-bar"]')
+        ?.getBoundingClientRect();
+      const minLeft =
+        toolBar && toolBar.height > toolBar.width
+          ? toolBar.right - (board?.getBoundingClientRect().left ?? 0) + 8
+          : 0;
+      setAskPanelSize((previous) =>
+        previous?.height === height &&
+        previous.availableHeight === availableHeight &&
+        previous.minLeft === minLeft
+          ? previous
+          : { height, availableHeight, minLeft },
+      );
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    // 外側の高さは中身のいちばん高い物に合わせて変わるので、外側を見れば差し替えにも付いていける。
+    observer.observe(wrapper);
+    if (board) observer.observe(board);
+    if (bottomHud) observer.observe(bottomHud);
+    return () => observer.disconnect();
+  }, [askPanelWrapper]);
   // キーで選び直した付箋へ、描いた後にフォーカスを移す（付箋のキーを続けて受けるため）。
   const focusNoteRef = useRef<string | null>(null);
   const selectByKey = (noteId: string | null) => {
@@ -2717,7 +2797,95 @@ export function RoomBoardCanvas({
             {phase.kind === "free" &&
             !isIdeaValueFeasibilityMapVisible &&
             !penActive &&
+            boardImages?.actions?.placement === "ask" &&
+            boardImages.actions.boxes.length > 0 &&
+            // 範囲選択の途中と付箋を引きずっている間は隠す。
+            !marquee &&
+            localDraggingNoteId === null ? (
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
+                  const actions = boardImages.actions;
+                  if (!actions) return null;
+                  // 回答で背が伸びるカードは、描いた高さで測る（板の座標）。
+                  const boxes = actions.boxes.map((box) => {
+                    if (!box.pick) return box;
+                    const element =
+                      boardCanvasRef.current?.querySelector<HTMLElement>(
+                        `[data-board-pick="${box.pick}"]`,
+                      );
+                    return element && element.offsetHeight > 0
+                      ? { ...box, height: element.offsetHeight }
+                      : box;
+                  });
+                  // 付箋の操作の列が出ていれば、同じ側に重ねない。
+                  const noteActions =
+                    onDuplicateNotes &&
+                    onPlaceNotes &&
+                    selectedSharedNotes.length > 0 &&
+                    selectionActionsSize
+                      ? {
+                          height: selectionActionsSize.height,
+                          placement: selectionActionsAnchor(
+                            selectedNoteBoxes,
+                            liveCameraValue,
+                            selectionActionsSize.width > 0 &&
+                              selectionActionsSize.height > 0
+                              ? {
+                                  others: otherNoteBoxes,
+                                  size: selectionActionsSize,
+                                  availableWidth:
+                                    selectionActionsSize.availableWidth,
+                                  availableHeight:
+                                    selectionActionsSize.availableHeight,
+                                }
+                              : undefined,
+                          ).placement,
+                        }
+                      : null;
+                  const anchor = askPanelAnchor(boxes, liveCameraValue, {
+                    panelHeight: askPanelSize?.height ?? 0,
+                    viewportHeight:
+                      askPanelSize?.availableHeight ?? Number.POSITIVE_INFINITY,
+                    reserveAbove:
+                      noteActions?.placement === "above"
+                        ? noteActions.height
+                        : 0,
+                    reserveBelow:
+                      noteActions?.placement === "below"
+                        ? noteActions.height
+                        : 0,
+                  });
+                  return (
+                    <div
+                      ref={setAskPanelWrapper}
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
+                      data-placement={anchor.placement}
+                      data-testid="board-ask-anchor"
+                      style={{
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? "translateY(-100%)"
+                            : undefined,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, Math.max(anchor.left, askPanelSize?.minLeft ?? 0) - 8)}px`,
+                        }}
+                      />
+                      {actions.node}
+                    </div>
+                  );
+                }}
+              </LiveCameraView>
+            ) : null}
+            {phase.kind === "free" &&
+            !isIdeaValueFeasibilityMapVisible &&
+            !penActive &&
             boardImages?.actions &&
+            boardImages.actions.placement !== "ask" &&
             boardImages.actions.boxes.length > 0 ? (
               // 選んだ画面のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
               <LiveCameraView live={liveCamera} fallback={camera}>
