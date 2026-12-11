@@ -10,7 +10,10 @@ import { layoutCompletedBoard } from "./completed-board-layout";
  * 読み上げは帯のボタンの名前が担うので、絵は読み上げに出さない。
  */
 export function CompletedBoardThumbnail({ board }: { board: CompletedBoard }) {
-  const layout = useMemo(() => layoutCompletedBoard(board), [board]);
+  const layout = useMemo(
+    () => layoutCompletedBoard(board, { compact: false }),
+    [board],
+  );
   const { left, top, width, height } = layout.bounds;
   // 縮めても採用の縁が見えるよう、縁の太さを盤面の大きさに合わせる。
   const stroke = Math.max(width, height) / 40;

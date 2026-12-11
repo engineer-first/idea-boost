@@ -45,7 +45,13 @@ const MARGIN = 40;
 const GROUP_PADDING = 15;
 const GROUP_LABEL_SPACE = 30;
 // 軸の交わる所から、少なくとも見せる広さ。
-const AXIS_REACH = 240;
+const AXIS_REACH = 160;
+// 2 軸マップの空きを詰めるとき、隣の付箋・軸との間に残す隙間。
+const COMPACT_GAP = 16;
+// 重ならない付箋どうしでも、横・縦の並び順が分かるようにずらす幅。
+const ORDER_STEP = 24;
+// これより近い距離は、同じ位置とみなす。
+const TIE = 0.5;
 // 軸の名前を置く余白。縦軸は上端、横軸は右端に取り、付箋と重ねない。
 const Y_LABEL_SPACE = 48;
 const X_LABEL_SPACE = 200;
@@ -56,12 +62,21 @@ const X_LABEL_SPACE = 200;
  */
 export function layoutCompletedBoard(
   board: CompletedBoard,
+  {
+    compact = true,
+  }: {
+    /**
+     * 2 軸マップの付箋どうしの空きを詰めて、付箋を大きく見せる。
+     * どの象限にあるかと、横・縦の並び順は変えない。帯の小さな絵は詰めずに描く。
+     */
+    compact?: boolean;
+  } = {},
 ): CompletedBoardLayout {
   // 旧サーバーは描き方を送らないので、アイデアのフェーズを 2 軸マップとして読む。
   const map = board.layout ? board.layout === "map" : board.phase === 3;
   const dimensions = getIdeaMapDimensions(board.ideaMapSizeLevel);
   const adopted = new Set(board.decisions.map((d) => d.noteId));
-  const notes = [...board.notes]
+  const placed = [...board.notes]
     .sort((a, b) => a.stackOrder - b.stackOrder)
     .map((note): PlacedCompletedNote => {
       const height = getNoteHeight(note.content, note.fontSize);
@@ -88,6 +103,9 @@ export function layoutCompletedBoard(
           .map((group) => group.name),
       };
     });
+  const centerX = dimensions.width / 2;
+  const centerY = dimensions.height / 2;
+  const notes = map && compact ? compactMap(placed, centerX, centerY) : placed;
   const groups = board.groups.flatMap((group): PlacedCompletedGroup[] => {
     const members = notes.filter((n) => group.noteIds.includes(n.note.id));
     if (!members.length) return [];
@@ -107,8 +125,6 @@ export function layoutCompletedBoard(
     ];
   });
   // 2 軸マップは、付箋と軸の交わる所を囲む範囲に絞り、付箋を大きく見せる。
-  const centerX = dimensions.width / 2;
-  const centerY = dimensions.height / 2;
   const lefts = [
     ...notes.map((n) => n.x),
     ...groups.map((g) => g.x),
@@ -157,6 +173,108 @@ export function layoutCompletedBoard(
         }
       : null,
   };
+}
+
+/**
+ * 2 軸マップの付箋を、軸からの向きと並び順を保ったまま軸の側へ寄せる。
+ * 横に寄せてから縦に寄せる。重なりうる付箋どうしは本文が隠れないだけ離し、
+ * 縦で重ならない付箋どうしは並び順が分かるだけずらす。もともと近い付箋は動かさない。
+ */
+function compactMap(
+  notes: readonly PlacedCompletedNote[],
+  centerX: number,
+  centerY: number,
+): PlacedCompletedNote[] {
+  // 経緯の盤面は横に長いので、横は付箋の幅ずつ並べ、縦で詰める。
+  const xs = compactAxis(
+    notes.map((n) => ({ center: n.x + NOTE_WIDTH / 2, size: NOTE_WIDTH })),
+    centerX,
+    () => true,
+  );
+  const xRange = (i: number) =>
+    [xs[i] - NOTE_WIDTH / 2, xs[i] + NOTE_WIDTH / 2] as const;
+  const ys = compactAxis(
+    notes.map((n) => ({ center: n.y + n.height / 2, size: n.height })),
+    centerY,
+    (a, b) => overlaps(xRange(a), xRange(b)),
+  );
+  return notes.map((n, i) => ({
+    ...n,
+    x: xs[i] - NOTE_WIDTH / 2,
+    y: ys[i] - n.height / 2,
+  }));
+}
+
+/** 1 つの軸で、付箋の中心を軸の側へ寄せた位置。 */
+function compactAxis(
+  items: readonly { center: number; size: number }[],
+  axis: number,
+  /** もう一方の軸で重なる（寄せると本文が隠れうる）付箋どうしか。 */
+  collide: (a: number, b: number) => boolean,
+): number[] {
+  const result = items.map((item) => item.center);
+  for (const sign of [1, -1]) {
+    const side = items
+      .map((item, index) => ({
+        index,
+        distance: (item.center - axis) * sign,
+        half: item.size / 2,
+        compacted: 0,
+      }))
+      .filter((item) => item.distance > 0)
+      .sort((a, b) => a.distance - b.distance);
+    // 軸から同じ距離の付箋は、同じだけ寄せて並びを崩さない。
+    const done: typeof side = [];
+    for (let start = 0; start < side.length; ) {
+      let end = start + 1;
+      while (
+        end < side.length &&
+        side[end].distance - side[start].distance < TIE
+      )
+        end += 1;
+      const tied = side.slice(start, end);
+      const previous = done.at(-1);
+      let compacted = 0;
+      for (const item of tied) {
+        // 軸の線と重ねない。
+        compacted = Math.max(
+          compacted,
+          Math.min(item.distance, item.half + COMPACT_GAP),
+        );
+        if (previous)
+          compacted = Math.max(
+            compacted,
+            previous.compacted +
+              Math.min(item.distance - previous.distance, ORDER_STEP),
+          );
+        for (const other of done) {
+          if (!collide(item.index, other.index)) continue;
+          compacted = Math.max(
+            compacted,
+            other.compacted +
+              Math.min(
+                item.distance - other.distance,
+                other.half + item.half + COMPACT_GAP,
+              ),
+          );
+        }
+      }
+      for (const item of tied) {
+        item.compacted = compacted;
+        result[item.index] = axis + compacted * sign;
+        done.push(item);
+      }
+      start = end;
+    }
+  }
+  return result;
+}
+
+function overlaps(
+  a: readonly [number, number],
+  b: readonly [number, number],
+): boolean {
+  return a[0] < b[1] + COMPACT_GAP && b[0] < a[1] + COMPACT_GAP;
 }
 
 function clamp(value: number, min: number, max: number): number {
