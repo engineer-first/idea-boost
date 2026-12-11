@@ -10,7 +10,7 @@ import {
   type OutcomeMapAlternatives,
   type OutcomeMapAlternativesState,
   type OutcomeMapLevel,
-} from "@/features/room";
+} from "./outcome-map";
 
 // まとめマップの段ごとに、ほかに出た案を読む決める場面。
 const DECISION_SCENES: readonly [OutcomeMapLevel, CompletedSceneKind][] = [
@@ -20,7 +20,7 @@ const DECISION_SCENES: readonly [OutcomeMapLevel, CompletedSceneKind][] = [
 ];
 
 /**
- * まとめマップの「ほかに出た案」。初めて枝を開いたときに、部屋が通った決める場面の記録を読む。
+ * まとめマップの「ほかに出た案」（成果の画面と続きのキャンバスで使う）。初めて枝を開いたときに、部屋が通った決める場面の記録を読む。
  * 読み終えたら同じ部屋では読み直さない。
  */
 export function useOutcomeMapAlternatives(

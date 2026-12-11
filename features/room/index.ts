@@ -26,6 +26,7 @@ export {
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
+export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
 export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export {

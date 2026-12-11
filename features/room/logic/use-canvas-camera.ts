@@ -138,7 +138,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 // 付箋のほかに、全体表示で見せたい板の上の物（成果から続けたルームの札など）。
-export type CanvasFitArea = { x: number; y: number; height: number };
+/** 全体表示に入れる範囲。幅を省くと付箋の幅とみなす。 */
+export type CanvasFitArea = {
+  x: number;
+  y: number;
+  height: number;
+  width?: number;
+};
 const NO_FIT_AREAS: readonly CanvasFitArea[] = [];
 
 function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
@@ -147,13 +153,16 @@ function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
       x: note.x,
       y: note.y,
       height: getNoteHeight(note.content, note.fontSize),
+      width: NOTE_WIDTH,
     })),
     ...extra,
   ];
   if (areas.length === 0) return null;
   const minX = Math.min(...areas.map((area) => area.x));
   const minY = Math.min(...areas.map((area) => area.y));
-  const maxX = Math.max(...areas.map((area) => area.x + NOTE_WIDTH));
+  const maxX = Math.max(
+    ...areas.map((area) => area.x + (area.width ?? NOTE_WIDTH)),
+  );
   const maxY = Math.max(...areas.map((area) => area.y + area.height));
   return {
     x: minX - CANVAS_FIT_PADDING,
@@ -705,6 +714,30 @@ export function useCanvasCamera({
       moveCameraSmoothly({ camera: next });
     },
     [moveCameraSmoothly, viewportRef],
+  );
+
+  // 範囲（地図で選んだ区画）が丸ごと見えるように合わせる。拡大は表示の 100% までにする。
+  const fitBounds = useCallback(
+    (bounds: CanvasBounds, options: { smooth?: boolean } = {}): void => {
+      const element = viewportRef.current;
+      if (!element || panRef.current || gestureBlockedRef.current) return;
+      const size = viewportSize(element);
+      if (!size) return;
+      const next = fitCanvasCamera(
+        bounds,
+        size,
+        0,
+        getFitInsetsRef.current?.(element),
+        baseZoom,
+        baseZoom,
+      );
+      if (!next) return;
+      hasFitRef.current = true;
+      if (options.smooth) moveCameraSmoothly({ camera: next });
+      else setCameraImmediately(next);
+      onZoomChangeRef.current?.(next.zoom);
+    },
+    [baseZoom, moveCameraSmoothly, setCameraImmediately, viewportRef],
   );
 
   const zoomTo = useCallback(
@@ -1439,6 +1472,7 @@ export function useCanvasCamera({
     fitToNotes,
     fitToSelection,
     revealBounds,
+    fitBounds,
     setSelectedNoteIds,
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,

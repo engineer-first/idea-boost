@@ -4,6 +4,8 @@ import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
   graphResponseFixture,
   GRAPH_FIXTURE_IDS as ids,
+  MOCKUP_FIXTURE_IDS,
+  mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
 import {
   graphBoardLayout,
@@ -125,5 +127,18 @@ describe("ContinuationGraphLayer", () => {
     const { card } = setup({ selected: [ids.mvpThree] });
     expect(card(/#3/)).toHaveAttribute("aria-pressed", "true");
     expect(card(/#1/)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("成果に足した画面は、取り込んだ絵を小さく出す（絵の無い画面は文字だけ）", () => {
+    const { list } = setup({
+      graph: mockupGraphResponseFixture(),
+      imageSrcOf: (cardId) => `/images/${cardId}`,
+    });
+    const images = list.querySelectorAll("img");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute(
+      "src",
+      `/images/${MOCKUP_FIXTURE_IDS.home}`,
+    );
   });
 });

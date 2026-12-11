@@ -13,6 +13,13 @@ export type OutcomeMapAlternatives = Readonly<
   Record<OutcomeMapLevel, readonly string[] | null>
 >;
 
+export type OutcomeMapAlternativesState = {
+  status: "idle" | "loading" | "loaded" | "failed";
+  data: OutcomeMapAlternatives | null;
+  /** ほかに出た案を読む。初めて枝を広げたとき・失敗後にもう一度読むときに呼ぶ。 */
+  onLoad: () => void;
+};
+
 function labels(locale: AppLocale) {
   return locale === "en"
     ? {

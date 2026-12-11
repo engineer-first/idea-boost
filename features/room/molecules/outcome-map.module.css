@@ -143,3 +143,17 @@
     border-left: 2px solid var(--ib-color-line-strong);
   }
 }
+/* 続きのキャンバスの札の中（variant="board"）。札の幅に収めるため、どの幅でも上から下へ段をつなぐ。 */
+.board .levels {
+  grid-auto-flow: row;
+  gap: 1.25rem;
+  margin-top: 0;
+}
+.board .level + .level::before {
+  top: -1.25rem;
+  left: 1.25rem;
+  width: 0;
+  height: 1.25rem;
+  border-top: 0;
+  border-left: 2px solid var(--ib-color-line-strong);
+}

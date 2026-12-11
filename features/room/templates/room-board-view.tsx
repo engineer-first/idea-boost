@@ -402,6 +402,8 @@ export type RoomBoardViewProps = {
   noteCreationReceipt?: { operationId: string; noteId: string };
   // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
   continuation?: RoomContinuation | null;
+  /** 右下の地図（続きのキャンバス）。盤面を動かす操作を地図のそばにまとめる。 */
+  boardMap?: ReactNode;
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   /** フリーボードの画面のカード（ADR 0046）。 */
@@ -612,6 +614,7 @@ export function RoomBoardView({
   noteCreationPending = false,
   noteCreationReceipt,
   continuation,
+  boardMap,
   strokes,
   boardImages,
   promptTool,
@@ -3498,6 +3501,7 @@ export function RoomBoardView({
                 noteCreationReceipt={noteCreationReceipt}
                 currentUserId={currentUserId}
                 continuation={continuation}
+                boardMap={boardMap}
                 strokes={strokes}
                 onAddStroke={onAddStroke}
                 onDeleteStroke={onDeleteStroke}

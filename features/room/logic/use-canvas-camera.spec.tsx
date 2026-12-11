@@ -58,6 +58,56 @@ describe("useCanvasCamera", () => {
     );
   });
 
+  it("全体表示には、幅を持つ物（AI のカード・成果の札）の右端まで入れる", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        extraFitAreas: [
+          { x: 0, y: 0, height: 150 },
+          { x: 2000, y: 0, width: 1000, height: 400 },
+        ],
+      }),
+    );
+    act(() => result.current.fitToNotes());
+    expect(
+      result.current.worldPointFromClient(1280, 720)?.x,
+    ).toBeGreaterThanOrEqual(3000);
+  });
+
+  it("地図で選んだ区画へ移るときは、その範囲が収まるように合わせ、100% より大きくはしない", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        extraFitAreas: [{ x: 0, y: 0, height: 150 }],
+      }),
+    );
+    // 大きな範囲は丸ごと見えるように縮める。
+    act(() =>
+      result.current.fitBounds({ x: 5000, y: 3000, width: 4000, height: 2000 }),
+    );
+    const topLeft = result.current.worldPointFromClient(0, 0);
+    const bottomRight = result.current.worldPointFromClient(1280, 720);
+    expect(topLeft?.x).toBeLessThanOrEqual(5000);
+    expect(topLeft?.y).toBeLessThanOrEqual(3000);
+    expect(bottomRight?.x).toBeGreaterThanOrEqual(9000);
+    expect(bottomRight?.y).toBeGreaterThanOrEqual(5000);
+    // 小さな範囲でも拡大しすぎない。
+    act(() =>
+      result.current.fitBounds({ x: 100, y: 100, width: 50, height: 50 }),
+    );
+    expect(result.current.cameraRef.current.zoom).toBe(0.75);
+    expect(result.current.worldPointFromClient(640, 360)).toEqual({
+      x: 125,
+      y: 125,
+    });
+  });
+
   it("初期フィットより選択フィットで拡大でき、表示倍率を1%〜400%に制限する", () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);

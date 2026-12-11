@@ -7,30 +7,35 @@ import { Button } from "@/components/ui/button";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   formatOutcomeMapMarkdown,
-  type OutcomeMapAlternatives,
+  type OutcomeMapAlternativesState,
   type OutcomeMapLevel,
 } from "../logic/outcome-map";
 import type { RoomOutcome } from "../logic/outcome-text";
 import styles from "./outcome-map.module.css";
 
-export type OutcomeMapAlternativesState = {
-  status: "idle" | "loading" | "loaded" | "failed";
-  data: OutcomeMapAlternatives | null;
-  /** ほかに出た案を読む。初めて枝を広げたとき・失敗後にもう一度読むときに呼ぶ。 */
-  onLoad: () => void;
-};
+export type { OutcomeMapAlternativesState } from "../logic/outcome-map";
 
 export type OutcomeMapProps = {
   outcome: RoomOutcome;
   /** 決める場面の記録から、ほかに出た案を枝として広げられるとき渡す。無ければ決めた物だけを描く。 */
   alternatives?: OutcomeMapAlternativesState;
+  /**
+   * board は続きのキャンバスの札の中に出す。見出しは札が持ち、説明とコピーは出さず、
+   * 見たことも数えない（成果の画面で見たことと混ぜない）。
+   */
+  variant?: "page" | "board";
 };
 
 /**
  * 成果画面のまとめマップ。決めた課題 → 問い → アイデアを 1 枚の木で描き、
  * 段ごとに「ほかに出た案」の枝を広げ・たためる。AI は使わず、すでにある結びつきから描く。
  */
-export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
+export function OutcomeMap({
+  outcome,
+  alternatives,
+  variant = "page",
+}: OutcomeMapProps) {
+  const onPage = variant === "page";
   const t = useTranslations("app.outcomeMap");
   const locale = useLocale() === "en" ? "en" : "ja";
   const headingId = useId();
@@ -49,7 +54,8 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section || typeof IntersectionObserver !== "function") return;
+    if (!onPage || !section || typeof IntersectionObserver !== "function")
+      return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
@@ -57,7 +63,7 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
     });
     observer.observe(section);
     return () => observer.disconnect();
-  }, []);
+  }, [onPage]);
 
   function toggle(level: OutcomeMapLevel) {
     const opening = !open.has(level);
@@ -68,7 +74,8 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
       return next;
     });
     if (!opening || !alternatives) return;
-    void captureAnalyticsEvent("outcome_map_branch_opened", { level });
+    if (onPage)
+      void captureAnalyticsEvent("outcome_map_branch_opened", { level });
     if (alternatives.status === "idle" || alternatives.status === "failed")
       alternatives.onLoad();
   }
@@ -87,25 +94,29 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
   return (
     <section
       ref={sectionRef}
-      aria-labelledby={headingId}
-      className={styles.map}
+      aria-labelledby={onPage ? headingId : undefined}
+      className={onPage ? styles.map : styles.board}
     >
-      <div className={styles.header}>
-        <h2 id={headingId} className={styles.title}>
-          {t("title")}
-        </h2>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={copy === "pending"}
-          onClick={() => void copyMarkdown()}
-        >
-          <Copy aria-hidden="true" />
-          {t("copyMarkdown")}
-        </Button>
-      </div>
-      <p className={styles.lead}>{t("lead")}</p>
+      {onPage ? (
+        <>
+          <div className={styles.header}>
+            <h2 id={headingId} className={styles.title}>
+              {t("title")}
+            </h2>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={copy === "pending"}
+              onClick={() => void copyMarkdown()}
+            >
+              <Copy aria-hidden="true" />
+              {t("copyMarkdown")}
+            </Button>
+          </div>
+          <p className={styles.lead}>{t("lead")}</p>
+        </>
+      ) : null}
       <ol className={styles.levels}>
         {levels.map((level) => {
           const expanded = open.has(level);

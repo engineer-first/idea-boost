@@ -7,6 +7,7 @@ import type { GraphResponse } from "@/contracts/outcome-graph";
 import {
   graphResponseFixture,
   GRAPH_FIXTURE_IDS as ids,
+  mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
 import {
   graphBoardLayout,
@@ -25,6 +26,9 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
     <>
       {graph.layer}
       {graph.actions?.node}
+      <output data-testid="graph-areas">
+        {`mockup:${graph.areas.mockup.length} ai:${graph.areas.ai.length}`}
+      </output>
     </>
   );
 }
@@ -48,8 +52,8 @@ function bodyOf(call: unknown[]): Record<string, unknown> {
   return JSON.parse((call[1] as RequestInit).body as string);
 }
 
-function setup(overrides: { signedIn?: boolean } = {}) {
-  const graph = graphResponseFixture();
+function setup(overrides: { signedIn?: boolean; graph?: GraphResponse } = {}) {
+  const graph = overrides.graph ?? graphResponseFixture();
   const placed: GraphResponse = {
     ...graph,
     cards: [
@@ -91,6 +95,13 @@ it("元の成果のカードを盤面に出し、元の成果の API だけで�
   const list = await screen.findByRole("list", { name: "AI と PRD のカード" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
   expect(fetch.mock.calls[0]?.[0]).toBe(`/api/completed-rooms/${origin}/graph`);
+  expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:0 ai:5");
+});
+
+it("右下の地図では、成果に足した画面のカードを AI のカードと別の区画にする", async () => {
+  setup({ graph: mockupGraphResponseFixture() });
+  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:2 ai:0");
 });
 
 it("選んだカードの先に頼むと、元の成果のグラフに置き、盤面では親の右に置いた位置を続きのルームへ送る", async () => {
