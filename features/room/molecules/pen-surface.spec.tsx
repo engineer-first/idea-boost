@@ -311,6 +311,15 @@ describe("ペンで描く面", () => {
     expect(onErase).not.toHaveBeenCalled();
   });
 
+  it("マウスでなぞっている間に、ほかの所を指で押しても、なぞりは続く", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface);
+    fireEvent.pointerDown(window, { pointerId: 2, pointerType: "touch" });
+    expect(markedIds()).toEqual([line.id]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id]);
+  });
+
   it("なぞりが途中で切れたら（pointercancel）、何も消さない", () => {
     const { surface, onErase } = setup({ erasing: true });
     eraseAcross(surface);

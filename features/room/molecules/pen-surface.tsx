@@ -161,6 +161,8 @@ export function PenSurface({
   // 窓で先に見て、描きかけの線・なぞりかけの消しゴムを捨てる（盤面への受け渡しは止めない）。
   // 触れている指。ほかの指が触れている間は、描く・消すを始めない。
   const pointersDown = useRef(new Set<number>());
+  // 今の線・なぞりを指で始めたか。
+  const activeByTouch = useRef(false);
   const dropOnSecondPointer = useEffectEvent(
     (event: globalThis.PointerEvent) => {
       if (event.pointerType === "touch") {
@@ -169,8 +171,15 @@ export function PenSurface({
         if (event.isPrimary) pointersDown.current.clear();
         pointersDown.current.add(event.pointerId);
       }
+      // 指で描いて・なぞっている間の、別の指だけを見る（ペン先と手のひら、ボタンを押す指は外す）。
       const active = drawing.current ?? eraser.current;
-      if (!active || active.pointerId === event.pointerId) return;
+      if (
+        !active ||
+        !activeByTouch.current ||
+        event.pointerType !== "touch" ||
+        active.pointerId === event.pointerId
+      )
+        return;
       drawing.current = null;
       setDraft(null);
       cancelErasing();
@@ -329,13 +338,15 @@ export function PenSurface({
         const active = drawing.current ?? eraser.current;
         if (
           (active && active.pointerId !== event.pointerId) ||
-          [...pointersDown.current].some((id) => id !== event.pointerId)
+          (event.pointerType === "touch" &&
+            [...pointersDown.current].some((id) => id !== event.pointerId))
         ) {
           drawing.current = null;
           setDraft(null);
           cancelErasing();
           return;
         }
+        activeByTouch.current = event.pointerType === "touch";
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {
