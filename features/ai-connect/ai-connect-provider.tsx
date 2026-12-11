@@ -116,6 +116,8 @@ export function AiConnectProvider({
   const [justConnected, setJustConnected] = useState<string | null>(null);
   const [listenRoomId, setListenRoomId] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
+  /** 開いたボタン。DialogTrigger を使わずに開くので、閉じたらここへフォーカスを戻す。 */
+  const returnFocus = useRef<HTMLElement | null>(null);
   /** 開いたときにつながっていた数。増えたら、つながったと数える。 */
   const knownCount = useRef<number | null>(null);
   const hasData = useRef(false);
@@ -154,6 +156,11 @@ export function AiConnectProvider({
 
   const open = useCallback(
     (from: AiConnectEntry) => {
+      const active = document.activeElement;
+      returnFocus.current =
+        active instanceof HTMLElement && active !== document.body
+          ? active
+          : null;
       knownCount.current = null;
       setJustConnected(null);
       setDisconnectFailed(false);
@@ -233,6 +240,14 @@ export function AiConnectProvider({
       <AiConnectDialog
         open={isOpen}
         onOpenChange={setIsOpen}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          // 戻し先が画面から消えていたら、Radix の既定に任せる。
+          if (!target?.isConnected) return;
+          event.preventDefault();
+          target.focus();
+        }}
         state={state}
         justConnected={justConnected}
         listenRoomId={listenRoomId}

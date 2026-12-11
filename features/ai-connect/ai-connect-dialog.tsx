@@ -44,6 +44,8 @@ export type AiConnectCopyPlace = "card" | "manual" | "prompt" | "listen";
 export type AiConnectDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 閉じたときのフォーカスの戻し先を決める。開いた入口へ戻すのに使う。 */
+  onCloseAutoFocus?: (event: Event) => void;
   state: AiConnectDialogState;
   /** ダイアログを開いている間に、新しくつながった AI の名前。 */
   justConnected?: string | null;
@@ -85,6 +87,7 @@ async function writeClipboard(text: string): Promise<boolean> {
 export function AiConnectDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   state,
   justConnected = null,
   listenRoomId = null,
@@ -156,6 +159,7 @@ export function AiConnectDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
         className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto max-[639px]:p-4"
         data-testid="ai-connect-dialog"
       >
