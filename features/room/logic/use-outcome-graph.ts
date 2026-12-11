@@ -31,24 +31,33 @@ export type OutcomeGraphState = {
  * 成果のグラフを読み、カードを置く・動かす。真実は RoomDO にあり、ここは読んだ結果を持つだけ。
  * 画面が見えている間は一定の間隔で読み直す（回答は各自の AI が別の経路で入れるため）。
  */
-export function useOutcomeGraph(roomId: string): OutcomeGraphState {
-  const endpoint = `/api/completed-rooms/${encodeURIComponent(roomId)}/graph`;
+export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
+  // 部屋が決まるまで（続きのルームでない・自由な盤面でない）は読まない。
+  const endpoint =
+    roomId === null
+      ? null
+      : `/api/completed-rooms/${encodeURIComponent(roomId)}/graph`;
   const [graph, setGraph] = useState<GraphResponse | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<"place" | "move" | null>(null);
   const graphRef = useRef(graph);
   graphRef.current = graph;
+  // 部屋が変わった後に、前の部屋の読み込みの結果を入れない。
+  const endpointRef = useRef(endpoint);
+  endpointRef.current = endpoint;
   // 書き込みの最中に読み直した古い結果で、書いた結果を上書きしない。
   const writes = useRef(0);
 
   const load = useCallback(async () => {
+    if (endpoint === null) return;
     const startedWrites = writes.current;
     try {
       const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const parsed = GraphResponseSchema.parse(await response.json());
-      if (writes.current !== startedWrites) return;
+      if (writes.current !== startedWrites || endpointRef.current !== endpoint)
+        return;
       setGraph(parsed);
       setLoadFailed(false);
     } catch {
@@ -57,15 +66,20 @@ export function useOutcomeGraph(roomId: string): OutcomeGraphState {
   }, [endpoint]);
 
   useEffect(() => {
+    if (endpoint === null) {
+      setGraph(null);
+      return;
+    }
     void load();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, GRAPH_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [endpoint, load]);
 
   const send = useCallback(
     async (action: GraphAction): Promise<GraphResponse | null> => {
+      if (endpoint === null) return null;
       writes.current += 1;
       try {
         const response = await fetch(endpoint, {

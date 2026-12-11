@@ -1169,6 +1169,9 @@
     "onPath": "AI に渡る",
     "liked": "良かったところ：{liked}"
   },
+  "continuationGraph": {
+    "title": "AI と PRD のカード"
+  },
   "shareCard": {
     "title": "共有カードを作る",
     "items": "カードに載せる内容",

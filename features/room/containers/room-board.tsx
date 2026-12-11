@@ -132,6 +132,7 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
+import { useContinuationGraph } from "./use-continuation-graph";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -1444,6 +1445,20 @@ export function RoomBoard({
   // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
   if (openImageId !== null && openImage === null) setOpenImageId(null);
   const { add: addBoardImages } = boardImages;
+  // 元の成果の AI と PRD のカード（ADR 0059）。中身は元の成果の API で読み、位置だけを続きのルームが持つ。
+  const continuationGraph = useContinuationGraph({
+    originRoomId:
+      freeBoardPhase && roomState.continuation
+        ? roomState.continuation.originRoomId
+        : null,
+    continuation: roomState.continuation,
+    positions: roomState.graphPositions,
+    signedIn: sessionKind === "account",
+    disabled: connectionStatus !== "open",
+    getZoom: () => (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom,
+    onMove: (cardId, x, y) => send({ type: "graph-card:move", cardId, x, y }),
+  });
+  const graphObstacles = continuationGraph.obstacles;
   // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札と戻る道）。
   const boardImageObstacles = useCallback(
     () => [
@@ -1466,8 +1481,15 @@ export function RoomBoard({
             },
           ]
         : []),
+      ...graphObstacles,
     ],
-    [notes.notes, roomState.images, continuationAreas, roomState.prdCard],
+    [
+      notes.notes,
+      roomState.images,
+      continuationAreas,
+      roomState.prdCard,
+      graphObstacles,
+    ],
   );
   const placeBoardImageSources = useCallback(
     (sources: BoardImageSource[]) => {
@@ -1621,6 +1643,7 @@ export function RoomBoard({
                 }
               />
             ) : null}
+            {continuationGraph.layer}
             <BoardImageLayer
               images={roomState.images}
               srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
@@ -1664,7 +1687,7 @@ export function RoomBoard({
                   />
                 ),
               }
-            : null,
+            : continuationGraph.actions,
         tool: (buttonClassName: string, side: "top" | "right") => (
           <BoardImageTool
             buttonClassName={buttonClassName}

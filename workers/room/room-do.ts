@@ -44,6 +44,10 @@ import {
   aiRequestHandlers,
   type TakenAiRequest,
 } from "./ai-requests";
+import {
+  graphPositionHandlers,
+  graphPositionsForSnapshot,
+} from "./continuation-board-positions";
 import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
@@ -334,6 +338,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
   ...prdCardHandlers,
+  ...graphPositionHandlers,
   ...aiRequestHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
@@ -1485,6 +1490,7 @@ export class RoomDO extends DurableObject {
         "free_investment_eligible",
         "free_investment_result",
         "free_investment_departed",
+        "continuation_board_positions",
       ]) {
         const exists = this.sql
           .exec(
@@ -3020,6 +3026,7 @@ export class RoomDO extends DurableObject {
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
       prdCard: prdCardForSnapshot(this.sql),
+      graphPositions: graphPositionsForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),
       // 下書きは本人の分だけ入れる。
       stitchPrompt:

@@ -54,10 +54,12 @@ export type SelectionActionsAvoid = {
 
 // 選んだ付箋の操作を出す画面上の位置。ふだんは付箋のいちばん上・左端のすぐ上。
 // すぐ上にほかの付箋があって隠してしまうときは、下が空いていて画面に収まるなら下に出す。
+// topClearance は上に出すのに要る、画面の上端からの余白。背の高い欄は広げて渡す。
 export function selectionActionsAnchor(
   notes: readonly NoteBox[],
   camera: { x: number; y: number; zoom: number },
   avoid?: SelectionActionsAvoid,
+  topClearance: number = ACTIONS_TOP_CLEARANCE,
 ): { left: number; top: number; placement: "above" | "below" } {
   const left = Math.max(
     ACTIONS_EDGE,
@@ -68,8 +70,7 @@ export function selectionActionsAnchor(
     camera.y +
     Math.max(...notes.map((note) => note.y + (note.height ?? NOTE_HEIGHT))) *
       camera.zoom;
-  if (top < ACTIONS_TOP_CLEARANCE)
-    return { left, top: bottom, placement: "below" };
+  if (top < topClearance) return { left, top: bottom, placement: "below" };
   if (avoid) {
     const { width, height } = avoid.size;
     // 盤面は左の空きを縮めて操作を画面に収める（room-board-canvas の inset-x-2 と左の空き）。
