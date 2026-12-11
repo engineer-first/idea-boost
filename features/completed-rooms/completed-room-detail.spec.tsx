@@ -364,7 +364,7 @@ it("別のルームへ切り替えたら、前のルームの次の一歩をコ�
   expect(writeText.mock.calls.at(-1)?.[0]).not.toContain("山田");
 });
 
-it("決めたアイデアだけの部屋（フリーボード）は、経緯を開くとアイデアの決定の場面を取りに行き、ほかの場面を選ばせない", async () => {
+it("決めたアイデアだけの部屋（フリーボード）は、経緯を開くとアイデアの決定の場面を取りに行き、場面の帯を出さない", async () => {
   const room = completedRoomFixture({
     decisions: [{ phase: 3, noteId: "idea", content: "駅前で朝市を開く" }],
     idea: "駅前で朝市を開く",
@@ -390,8 +390,11 @@ it("決めたアイデアだけの部屋（フリーボード）は、経緯を�
     ),
   );
   expect(
-    screen.getAllByRole("option").map((option) => option.textContent),
-  ).toEqual(["アイデアを決めたとき"]);
+    await screen.findByRole("region", { name: "アイデアを決めたとき" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("navigation", { name: "見返す場面" }),
+  ).not.toBeInTheDocument();
 });
 it("まとめマップの枝を開くと、決める場面の記録を 1 度だけ読み、ほかに出た問いを並べる", async () => {
   const room = completedRoomFixture();

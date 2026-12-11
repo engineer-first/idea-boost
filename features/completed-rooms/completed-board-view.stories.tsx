@@ -1,11 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { completedBoardFixture } from "@/contracts/completed-rooms.fixture";
+import {
+  completedBoardFixture,
+  completedSceneBoardFixture,
+} from "@/contracts/completed-rooms.fixture";
 import { CompletedBoardView } from "./completed-board-view";
 
 const meta = {
   title: "CompletedRooms/Board",
   component: CompletedBoardView,
   args: { board: completedBoardFixture() },
+  // 盤面は置き場の大きさに合わせて縮むので、置き場の大きさを決めて見る。
+  decorators: [
+    (Story) => (
+      <div className="relative h-[520px] w-full max-w-5xl border bg-canvas">
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof CompletedBoardView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -36,6 +47,9 @@ export const LongContent: Story = {
       })),
     }),
   },
+};
+export const Decided: Story = {
+  args: { board: completedSceneBoardFixture("question-decision") },
 };
 // 淡い作者色（薄い水色・薄い黄色）の付箋も、縁で配置図の地から形が分かる。
 export const PaleColors: Story = {

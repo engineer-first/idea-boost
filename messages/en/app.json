@@ -949,7 +949,7 @@
     "loadFailedRetry": "Couldn’t load these results. Please try “Retry”.",
     "identityError": "We can’t confirm who you are, so this outcome can’t be shown. Open this page in the same browser you used when the outcome was saved.",
     "unavailable": "The viewing period has ended, or you aren’t one of the people who can view this outcome.",
-    "sceneLoadFailed": "Couldn’t load this moment. Please try “Reload this moment”.",
+    "sceneLoadFailed": "Couldn’t load this moment.",
     "retry": "Retry",
     "recordTitle": "Record details",
     "timeZone": "Japan time",
@@ -958,11 +958,9 @@
     "readOnly": "Read-only",
     "reopenPath": "Reopen: Home > Past outcomes",
     "historyToggle": "See how you got here",
-    "historyNote": "Look back at the shared sticky notes and their layout. The layout doesn’t explain why an idea was chosen.",
     "sceneLabel": "Moment to look back on",
-    "sceneRetry": "Reload this moment",
     "sceneLoading": "Loading this moment…",
-    "recordedAt": "Recorded: {date} (Japan time)",
+    "scenePosition": "{index} / {total}",
     "scenes": {
       "problem-grouping": "When you grouped the challenges",
       "problem-decision": "When you chose the challenge",
@@ -980,17 +978,13 @@
     "recordLabel": "Record of the finished room",
     "board": {
       "label": "Shared board at the time",
-      "noteCount": "Shared sticky notes · {count}",
       "empty": "There were no shared sticky notes at this moment.",
-      "axes": "Vertical axis: value (higher is greater) / Horizontal axis: feasibility (further right is easier)",
-      "axesCustom": "Vertical: {y} (higher is up) / Horizontal: {x} (higher is right)",
-      "fullTextHint": "You can read the full text of every sticky note below the layout.",
-      "mapLabel": "Layout of shared sticky notes and groups",
-      "mapTitle": "Layout of the shared sticky notes at the time",
       "fullText": "Full text of sticky notes",
       "adopted": "Adopted",
       "excluded": "Excluded",
-      "group": "Group: {name}"
+      "group": "Group: {name}",
+      "axisY": "Vertical axis: {name} (higher is up)",
+      "axisX": "Horizontal axis: {name} (further right is higher)"
     }
   },
   "completedRoomDeleted": {

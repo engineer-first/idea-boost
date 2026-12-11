@@ -8,12 +8,9 @@ import {
   useState,
 } from "react";
 import {
-  type CompletedBoardResponse,
-  CompletedBoardResponseSchema,
   type CompletedRoom,
   CompletedRoomDeletedSchema,
   CompletedRoomSchema,
-  type CompletedSceneKind,
 } from "@/contracts/completed-rooms";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { submitFeedback, useFeedback } from "@/features/feedback";
@@ -23,6 +20,7 @@ import {
   OutcomeMockup,
   OutcomeReflection,
 } from "@/features/room";
+import { CompletedHistory } from "./completed-history";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
 import { useOutcomeMapAlternatives } from "./use-outcome-map-alternatives";
 
@@ -70,16 +68,6 @@ export function CompletedRoomDetail({
     [roomId],
   );
   const [expanded, setExpanded] = useState(false);
-  const [chosen, setChosen] = useState<CompletedSceneKind | null>(null);
-  // 選んでいなければ、その部屋が通った最初の場面（フリーボードから決めた部屋はアイデアの決定）。
-  const selected: CompletedSceneKind =
-    chosen !== null && room?.scenes.some((scene) => scene.kind === chosen)
-      ? chosen
-      : (room?.scenes[0]?.kind ?? "problem-grouping");
-  const [scene, setScene] = useState<CompletedBoardResponse | null>(null);
-  const [sceneLoading, setSceneLoading] = useState(false);
-  const [sceneError, setSceneError] = useState(false);
-  const [retry, setRetry] = useState({ roomId });
   const detailController = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
     detailController.current?.abort();
@@ -89,7 +77,6 @@ export function CompletedRoomDetail({
     setError(null);
     setDeletedAt(null);
     setRoom(null);
-    setScene(null);
     try {
       const response = await fetch(
         `/api/completed-rooms/${encodeURIComponent(roomId)}`,
@@ -121,52 +108,6 @@ export function CompletedRoomDetail({
     void load();
     return () => detailController.current?.abort();
   }, [load]);
-  useEffect(() => {
-    if (!expanded || !room) return;
-    if (retry.roomId !== roomId) return;
-    const request = new AbortController();
-    setScene(null);
-    setSceneLoading(true);
-    setSceneError(false);
-    void (async () => {
-      try {
-        const response = await fetch(
-          `/api/completed-rooms/${encodeURIComponent(roomId)}/scenes/${selected}`,
-          { cache: "no-store", signal: request.signal },
-        );
-        if (request.signal.aborted) return;
-        if (response.status === 410) {
-          const deleted = CompletedRoomDeletedSchema.safeParse(
-            await response.json().catch(() => null),
-          );
-          if (deleted.success && !request.signal.aborted) {
-            setRoom(null);
-            setDeletedAt(deleted.data.deletedAt);
-            return;
-          }
-        }
-        if (!response.ok) {
-          if (response.status === 401 || response.status === 404) {
-            setRoom(null);
-            setError(loadErrorOf(response.status));
-          }
-          throw new Error();
-        }
-        const data = CompletedBoardResponseSchema.parse(await response.json());
-        if (
-          data.scene.kind !== selected ||
-          (data.board && data.board.kind !== selected)
-        )
-          throw new Error();
-        if (!request.signal.aborted) setScene(data);
-      } catch {
-        if (!request.signal.aborted) setSceneError(true);
-      } finally {
-        if (!request.signal.aborted) setSceneLoading(false);
-      }
-    })();
-    return () => request.abort();
-  }, [roomId, selected, expanded, room, retry]);
   const mapAlternatives = useOutcomeMapAlternatives(roomId, room);
   return (
     <CompletedRoomDetailView
@@ -212,18 +153,22 @@ export function CompletedRoomDetail({
       error={error && t(error)}
       deletedAt={deletedAt}
       expanded={expanded}
-      selected={selected}
-      scene={scene}
-      sceneLoading={sceneLoading}
-      sceneError={sceneError ? t("sceneLoadFailed") : null}
+      history={
+        room ? (
+          <CompletedHistory
+            key={`history-${roomId}`}
+            roomId={roomId}
+            scenes={room.scenes}
+            onUnavailable={(gone) => {
+              setRoom(null);
+              if ("deletedAt" in gone) setDeletedAt(gone.deletedAt);
+              else setError(loadErrorOf(gone.status));
+            }}
+          />
+        ) : undefined
+      }
       onRetry={RETRYABLE_ERRORS.has(error) ? () => void load() : undefined}
       onToggle={() => setExpanded((value) => !value)}
-      onSelect={(kind) => {
-        setScene(null);
-        setSceneLoading(true);
-        setChosen(kind);
-      }}
-      onSceneRetry={() => setRetry({ roomId })}
     />
   );
 }

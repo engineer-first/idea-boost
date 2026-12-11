@@ -1,17 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
-import type { CompletedSceneKind } from "@/contracts/completed-rooms";
 import {
-  completedBoardFixture,
   completedRoomDeletedFixture,
   completedRoomFixture,
-  completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
 import { followThroughResponseFixture } from "@/contracts/outcome-follow-through.fixture";
 import { useFeedback } from "@/features/feedback";
 import { OutcomeFollowThroughView } from "@/features/room";
 import appJa from "@/messages/ja/app.json";
+import { completedSceneBoardsFixture } from "./completed-history.fixture";
+import { CompletedHistoryView } from "./completed-history-view";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
 
 const meta = {
@@ -23,21 +22,8 @@ const meta = {
     loading: false,
     error: null,
     expanded: false,
-    selected: "problem-grouping",
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: 1790683000000,
-        status: "saved",
-      },
-      board: completedBoardFixture(),
-    },
-    sceneLoading: false,
-    sceneError: null,
     onRetry: fn(),
     onToggle: fn(),
-    onSelect: fn(),
-    onSceneRetry: fn(),
   },
   render: function Render(args) {
     const feedback = useFeedback(
@@ -90,28 +76,32 @@ export const WithFollowThrough: Story = {
     ),
   },
 };
+// 検討の経緯を開いた所。場面の盤面と帯は CompletedRooms/History の stories で状態ごとに見る。
 export const History: Story = {
   args: { expanded: true },
-  render: (args) => {
+  render: function Render(args) {
     const feedback = useFeedback(
       args.room?.roomId ?? "completed-history-story",
       async (_room, input) => ({ ok: true, id: input.id }),
     );
     const [expanded, setExpanded] = useState(true);
-    const [selected, setSelected] =
-      useState<CompletedSceneKind>("problem-grouping");
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    const scenes = args.room?.scenes ?? [];
     return (
       <CompletedRoomDetailView
         {...args}
         feedback={feedback}
         expanded={expanded}
-        selected={selected}
         onToggle={() => setExpanded((value) => !value)}
-        onSelect={setSelected}
-        scene={{
-          scene: { kind: selected, recordedAt: 1790683000000, status: "saved" },
-          board: completedSceneBoardFixture(selected),
-        }}
+        history={
+          <CompletedHistoryView
+            scenes={scenes}
+            boards={completedSceneBoardsFixture(scenes)}
+            selectedIndex={selectedIndex}
+            onSelect={setSelectedIndex}
+            onRetry={fn()}
+          />
+        }
       />
     );
   },
@@ -130,82 +120,6 @@ export const DeletedByAdmin: Story = {
     deletedAt: completedRoomDeletedFixture().deletedAt,
   },
 };
-export const SceneError: Story = {
-  args: {
-    expanded: true,
-    scene: null,
-    sceneError: "場面を取得できませんでした。場面を再取得してください。",
-  },
-};
-export const Pending: Story = {
-  args: {
-    expanded: true,
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: 1790683000000,
-        status: "pending",
-      },
-      board: null,
-    },
-  },
-};
-export const Failed: Story = {
-  args: {
-    expanded: true,
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: 1790683000000,
-        status: "failed",
-      },
-      board: null,
-    },
-  },
-};
-export const Missing: Story = {
-  args: {
-    expanded: true,
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: 1790683000000,
-        status: "missing",
-      },
-      board: null,
-    },
-  },
-};
-export const BeforeRecording: Story = {
-  args: {
-    expanded: true,
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: null,
-        status: "before-recording",
-      },
-      board: null,
-    },
-  },
-};
-export const SceneLoading: Story = {
-  args: { expanded: true, scene: null, sceneLoading: true },
-};
-export const EmptyBoard: Story = {
-  args: {
-    expanded: true,
-    scene: {
-      scene: {
-        kind: "problem-grouping",
-        recordedAt: 1790683000000,
-        status: "saved",
-      },
-      board: completedBoardFixture({ notes: [], groups: [] }),
-    },
-  },
-};
-
 // 固定成果閲覧権は投稿権を意味しない。現在非在籍を返す送信fixture。
 export const FeedbackAfterLeave: Story = {
   render: function Render(args) {
@@ -259,6 +173,5 @@ export const IdeaOnly: Story = {
         { kind: "idea-decision", recordedAt: 1790683000000, status: "saved" },
       ],
     }),
-    selected: "idea-decision",
   },
 };

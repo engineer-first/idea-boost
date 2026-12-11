@@ -1,202 +1,305 @@
+"use client";
+import { Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  getIdeaMapDimensions,
-  getNoteHeight,
-  NOTE_WIDTH,
-} from "@/contracts/board";
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { NOTE_WIDTH } from "@/contracts/board";
 import type { CompletedBoard } from "@/contracts/completed-rooms";
-import { localizeIdeaMapSettings } from "@/features/room";
+import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
+import { resolveIdeaMapAxisLabels } from "@/features/room";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-export function CompletedBoardView({ board }: { board: CompletedBoard }) {
+import { getPaperShadow } from "@/lib/paper-shadow";
+import {
+  layoutCompletedBoard,
+  type PlacedCompletedNote,
+} from "./completed-board-layout";
+import { type BoardFit, useBoardFit } from "./use-board-fit";
+
+// 全文の欄の幅。狭い画面では盤面の下端いっぱいに出す。
+const DETAIL_WIDTH = 320;
+const NARROW = 560;
+
+/**
+ * 見返す場面の盤面。付箋は読み上げられる文字の並びとして描き、押すとその場に全文を出す。
+ * 置き場の大きさに合わせて縮めるので、親が高さと幅を決める。
+ */
+export function CompletedBoardView({
+  board,
+  insetTop = 0,
+}: {
+  board: CompletedBoard;
+  /** 盤面の上端に重ねて置く物の高さ。付箋をその下に描く。 */
+  insetTop?: number;
+}) {
   const t = useTranslations("app.completedRoomDetail.board");
   const locale = useLocale() === "en" ? "en" : "ja";
-  // 候補の軸は、見る人の言語の名前で示す。
-  const axisLabels = board.ideaMapSettings
-    ? localizeIdeaMapSettings(board.ideaMapSettings, locale).axisLabels
+  const layout = useMemo(() => layoutCompletedBoard(board), [board]);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const fit = useBoardFit(stageRef, layout.bounds, 16, insetTop);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const noteRefs = useRef(new Map<string, HTMLButtonElement>());
+  const detailId = useId();
+  // 場面が替わったら、前の場面の全文を閉じる。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 盤面が替わったときだけ閉じる
+  useEffect(() => setOpenId(null), [board]);
+  const open = layout.notes.find((n) => n.note.id === openId) ?? null;
+  const axes = layout.map
+    ? resolveIdeaMapAxisLabels(
+        board.ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS,
+        locale,
+      )
     : null;
-  // 旧サーバーは描き方を送らないので、アイデアのフェーズを 2 軸マップとして読む。
-  const map = board.layout ? board.layout === "map" : board.phase === 3;
-  const dimensions = getIdeaMapDimensions(board.ideaMapSizeLevel);
-  const notes = [...board.notes]
-    .sort((a, b) => a.stackOrder - b.stackOrder)
-    .map((note) => ({
-      note,
-      height: getNoteHeight(note.content, note.fontSize),
-      x: map
-        ? Math.max(
-            0,
-            Math.min(
-              dimensions.width - NOTE_WIDTH,
-              (note.x / 100) * dimensions.width - NOTE_WIDTH / 2,
-            ),
-          )
-        : note.x,
-      y: map
-        ? Math.max(
-            0,
-            Math.min(
-              dimensions.height - getNoteHeight(note.content, note.fontSize),
-              ((100 - note.y) / 100) * dimensions.height -
-                getNoteHeight(note.content, note.fontSize) / 2,
-            ),
-          )
-        : note.y,
-    }));
-  const left = Math.min(0, ...notes.map((n) => n.x)) - 40,
-    top = Math.min(0, ...notes.map((n) => n.y)) - 40;
-  const width =
-      Math.max(
-        map ? dimensions.width : 0,
-        ...notes.map((n) => n.x + NOTE_WIDTH),
-      ) -
-      left +
-      40,
-    height =
-      Math.max(
-        map ? dimensions.height : 0,
-        ...notes.map((n) => n.y + n.height),
-      ) -
-      top +
-      40;
+  const close = () => {
+    if (!openId) return;
+    noteRefs.current.get(openId)?.focus();
+    setOpenId(null);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && openId) {
+      event.stopPropagation();
+      close();
+    }
+  };
+  const metaOf = (placed: PlacedCompletedNote) => [
+    ...(placed.adopted ? [t("adopted")] : []),
+    ...(placed.note.excluded ? [t("excluded")] : []),
+    ...placed.groups.map((name) => t("group", { name })),
+  ];
   return (
-    <section className="space-y-4" aria-label={t("label")}>
-      <h3 className="font-semibold">
-        {t("noteCount", { count: notes.length })}
-      </h3>
-      {notes.length === 0 ? (
-        <p>{t("empty")}</p>
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape で全文を閉じる受け口。操作そのものは付箋のボタンが持つ
+    <div
+      ref={stageRef}
+      className="relative size-full overflow-hidden"
+      onKeyDown={onKeyDown}
+      onPointerDown={(event) => {
+        // 付箋と全文の外を押したら閉じる。
+        if (!(event.target as HTMLElement).closest("[data-keep-detail]"))
+          setOpenId(null);
+      }}
+    >
+      {layout.notes.length === 0 ? (
+        <p className="absolute inset-0 grid place-items-center p-6 text-center text-base text-muted-foreground">
+          {t("empty")}
+        </p>
       ) : (
-        <>
-          {map && (
-            <p className="text-base leading-6 text-muted-foreground">
-              {axisLabels ? t("axesCustom", axisLabels) : t("axes")}
-            </p>
-          )}
-          <p className="text-base text-muted-foreground">{t("fullTextHint")}</p>
-          <svg
-            role="img"
-            aria-label={t("mapLabel")}
-            viewBox={`${left} ${top} ${width} ${height}`}
-            className="max-h-[520px] w-full rounded-lg border bg-muted/20"
-          >
-            <title>{t("mapTitle")}</title>
-            {map && (
-              <g className="stroke-border" strokeWidth={3}>
-                <line
-                  x1={dimensions.width / 2}
-                  x2={dimensions.width / 2}
-                  y1={0}
-                  y2={dimensions.height}
-                />
-                <line
-                  x1={0}
-                  x2={dimensions.width}
-                  y1={dimensions.height / 2}
-                  y2={dimensions.height / 2}
-                />
-              </g>
-            )}
-            {board.groups.map((group) => {
-              const members = notes.filter((n) =>
-                group.noteIds.includes(n.note.id),
-              );
-              if (!members.length) return null;
-              const x = Math.min(...members.map((n) => n.x)) - 15,
-                y = Math.min(...members.map((n) => n.y)) - 30;
+        <div
+          className="absolute top-0 left-0 origin-top-left"
+          style={{
+            transform: `translate(${fit.offsetX}px, ${fit.offsetY}px) scale(${fit.scale})`,
+          }}
+        >
+          {layout.axes && axes ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="absolute bg-border"
+                style={{
+                  left: layout.axes.yLabel.x - 1.5,
+                  top: layout.axes.lineTop,
+                  width: 3,
+                  height: layout.axes.lineBottom - layout.axes.lineTop,
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="absolute bg-border"
+                style={{
+                  left: layout.axes.lineLeft,
+                  top: layout.axes.xLabel.y - 1.5,
+                  width: layout.axes.lineRight - layout.axes.lineLeft,
+                  height: 3,
+                }}
+              />
+              <p
+                className="absolute -translate-x-1/2 text-lg font-bold whitespace-nowrap text-muted-foreground"
+                style={{
+                  left: layout.axes.yLabel.x,
+                  top: layout.axes.yLabel.y + 8,
+                }}
+              >
+                <span aria-hidden="true">↑ {axes.y}</span>
+                <span className="sr-only">{t("axisY", { name: axes.y })}</span>
+              </p>
+              <p
+                className="absolute w-max max-w-48 -translate-y-1/2 text-lg font-bold text-muted-foreground"
+                style={{
+                  left: layout.axes.xLabel.x,
+                  top: layout.axes.xLabel.y,
+                }}
+              >
+                <span aria-hidden="true">{axes.x} →</span>
+                <span className="sr-only">{t("axisX", { name: axes.x })}</span>
+              </p>
+            </>
+          ) : null}
+          {layout.groups.map((group) => (
+            <div
+              key={group.id}
+              aria-hidden="true"
+              className="absolute rounded-xl border-2 border-primary/40 bg-primary/5"
+              style={{
+                left: group.x,
+                top: group.y,
+                width: group.width,
+                height: group.height,
+              }}
+            >
+              <span className="absolute top-1 left-2 max-w-[calc(100%-1rem)] truncate text-sm">
+                {group.name}
+              </span>
+            </div>
+          ))}
+          <ul>
+            {layout.notes.map((placed) => {
+              const { note } = placed;
+              const meta = metaOf(placed);
+              const expanded = openId === note.id;
               return (
-                <g key={group.id}>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={
-                      Math.max(...members.map((n) => n.x + NOTE_WIDTH)) - x + 15
-                    }
-                    height={
-                      Math.max(...members.map((n) => n.y + n.height)) - y + 15
-                    }
-                    rx={12}
-                    className="fill-primary/5 stroke-primary/40"
-                    strokeWidth={2}
-                  />
-                  <text
-                    x={x + 8}
-                    y={y + 20}
-                    className="fill-foreground"
-                    fontSize={14}
-                  >
-                    {group.name}
-                  </text>
-                </g>
-              );
-            })}
-            {notes.map(({ note, x, y, height: h }) => (
-              <g key={note.id} opacity={note.excluded ? 0.5 : 1}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={NOTE_WIDTH}
-                  height={h}
-                  rx={4}
-                  fill={NOTE_COLOR_STYLES[note.color].backgroundColor}
-                  className="stroke-border"
-                  strokeWidth={2}
-                />
-                <foreignObject
-                  x={x + 8}
-                  y={y + 8}
-                  width={NOTE_WIDTH - 16}
-                  height={h - 16}
+                <li
+                  key={note.id}
+                  className="absolute"
+                  style={{
+                    left: placed.x,
+                    top: placed.y,
+                    width: NOTE_WIDTH,
+                    height: placed.height,
+                    zIndex: placed.adopted ? 2 : undefined,
+                  }}
                 >
-                  <div
-                    className="whitespace-pre-wrap break-words"
+                  <button
+                    ref={(element) => {
+                      if (element) noteRefs.current.set(note.id, element);
+                      else noteRefs.current.delete(note.id);
+                    }}
+                    type="button"
+                    data-keep-detail
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? detailId : undefined}
+                    onClick={() => setOpenId(expanded ? null : note.id)}
+                    className="flex size-full flex-col items-start justify-start overflow-hidden rounded-[2px] p-2 text-left whitespace-pre-wrap break-words focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none"
                     style={{
                       fontSize: note.fontSize,
+                      lineHeight: "1.5",
+                      backgroundColor:
+                        NOTE_COLOR_STYLES[note.color].backgroundColor,
                       color: NOTE_COLOR_STYLES[note.color].foregroundColor,
+                      boxShadow: note.excluded
+                        ? undefined
+                        : getPaperShadow(note.id),
+                      opacity: note.excluded ? 0.55 : undefined,
+                      border: note.excluded
+                        ? "1px dashed rgb(from var(--ib-color-state-excluded) r g b / 75%)"
+                        : undefined,
+                      outline: placed.adopted
+                        ? "4px solid var(--ib-color-state-decided)"
+                        : undefined,
+                      outlineOffset: placed.adopted ? 4 : undefined,
                     }}
                   >
                     {note.content}
-                  </div>
-                </foreignObject>
-              </g>
-            ))}
-          </svg>
-          <h3 className="font-semibold">{t("fullText")}</h3>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {notes.map(({ note }) => (
-              <li
-                key={note.id}
-                className="min-w-0 rounded-lg border bg-card p-4"
-              >
-                <p className="whitespace-pre-wrap leading-7 [overflow-wrap:anywhere]">
-                  {note.content}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  {board.decisions.some((d) => d.noteId === note.id) && (
-                    <span className="rounded-full border px-2 py-1 font-semibold">
-                      {t("adopted")}
+                    {meta.length ? (
+                      <span className="sr-only">（{meta.join("、")}）</span>
+                    ) : null}
+                  </button>
+                  {placed.adopted ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-5 -right-5 grid size-10 place-items-center rounded-full border-[3px] border-state-decided bg-background text-state-decided-text shadow-md"
+                    >
+                      <Check className="size-6" strokeWidth={3} />
                     </span>
-                  )}
-                  {note.excluded && (
-                    <span className="rounded-full border px-2 py-1">
-                      {t("excluded")}
-                    </span>
-                  )}
-                  {board.groups
-                    .filter((g) => g.noteIds.includes(note.id))
-                    .map((g) => (
-                      <span
-                        key={g.id}
-                        className="rounded-full border px-2 py-1 [overflow-wrap:anywhere]"
-                      >
-                        {t("group", { name: g.name })}
-                      </span>
-                    ))}
-                </div>
-              </li>
-            ))}
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
-        </>
+        </div>
       )}
-    </section>
+      {open ? (
+        <NoteDetail
+          id={detailId}
+          label={t("fullText")}
+          placed={open}
+          meta={metaOf(open)}
+          fit={fit}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function NoteDetail({
+  id,
+  label,
+  placed,
+  meta,
+  fit,
+}: {
+  id: string;
+  label: string;
+  placed: PlacedCompletedNote;
+  meta: readonly string[];
+  fit: BoardFit;
+}) {
+  const narrow = fit.width > 0 && fit.width < NARROW;
+  const noteLeft = fit.offsetX + placed.x * fit.scale;
+  const noteRight = noteLeft + NOTE_WIDTH * fit.scale;
+  const noteTop = fit.offsetY + placed.y * fit.scale;
+  const noteBottom = noteTop + placed.height * fit.scale;
+  let position: React.CSSProperties;
+  if (narrow || fit.width === 0) {
+    position = { left: 8, right: 8, bottom: 8, maxHeight: "60%" };
+  } else {
+    const right = noteRight + 12;
+    const left =
+      right + DETAIL_WIDTH + 8 <= fit.width
+        ? right
+        : Math.max(8, noteLeft - 12 - DETAIL_WIDTH);
+    const lower = noteTop > fit.height / 2;
+    position = lower
+      ? {
+          left,
+          width: DETAIL_WIDTH,
+          bottom: Math.max(8, fit.height - noteBottom),
+          maxHeight: Math.min(noteBottom, fit.height) - 8,
+        }
+      : {
+          left,
+          width: DETAIL_WIDTH,
+          top: Math.max(8, noteTop),
+          maxHeight: fit.height - Math.max(8, noteTop) - 8,
+        };
+  }
+  return (
+    <div
+      id={id}
+      role="dialog"
+      aria-label={label}
+      data-keep-detail
+      className="absolute z-10 overflow-y-auto rounded-xl border bg-background p-4 shadow-tool"
+      style={position}
+    >
+      <p className="text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {placed.note.content}
+      </p>
+      {meta.length ? (
+        <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+          {meta.map((item) => (
+            <li
+              key={item}
+              className="rounded-full border px-2 py-1 text-muted-foreground [overflow-wrap:anywhere]"
+            >
+              {item}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
