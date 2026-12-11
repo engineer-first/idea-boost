@@ -41,7 +41,44 @@ function ListenHere() {
   return null;
 }
 
+function Removable({ hidden = false }: { hidden?: boolean }) {
+  return hidden ? null : <AiConnectButton from="home" />;
+}
+
 describe("自分の AI をつなぐ", () => {
+  it("閉じたら、開いたボタンにフォーカスを戻す（Esc でも × でも）", async () => {
+    renderWith(async () => empty);
+    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    entry.focus();
+    let dialog = await openDialog();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(entry));
+
+    entry.focus();
+    dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(entry));
+  });
+
+  it("戻し先が画面から消えていても、閉じてエラーにならない", async () => {
+    const view = render(
+      <AiConnectProvider fetchConnections={async () => empty}>
+        <Removable />
+      </AiConnectProvider>,
+    );
+    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    entry.focus();
+    const dialog = await openDialog();
+    view.rerender(
+      <AiConnectProvider fetchConnections={async () => empty}>
+        <Removable hidden />
+      </AiConnectProvider>,
+    );
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBe(null));
+    expect(entry.isConnected).toBe(false);
+  });
+
   it("提供元の無い画面（ログイン前）には入口を出さない", () => {
     render(<AiConnectButton from="home" />);
     expect(screen.queryByRole("button", { name: "自分の AI をつなぐ" })).toBe(
