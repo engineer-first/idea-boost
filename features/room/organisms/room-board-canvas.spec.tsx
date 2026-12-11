@@ -534,7 +534,9 @@ describe("RoomBoardCanvas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "キャンバスを拡大" }));
     expect(props.onZoomIn).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "ズームを100%に戻す" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^\d+% ズームを100%に戻す$/ }),
+    );
     expect(props.onResetZoom).toHaveBeenCalledOnce();
   });
 

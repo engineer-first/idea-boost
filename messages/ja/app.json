@@ -1611,7 +1611,7 @@
     "handToolHint": "手のひら（H / Space＋ドラッグ）",
     "zoomOut": "キャンバスを縮小",
     "zoomOutHint": "縮小",
-    "resetZoom": "ズームを100%に戻す",
+    "resetZoom": "{percent} ズームを100%に戻す",
     "resetZoomHint": "100%に戻す",
     "zoomIn": "キャンバスを拡大",
     "zoomInHint": "拡大",
