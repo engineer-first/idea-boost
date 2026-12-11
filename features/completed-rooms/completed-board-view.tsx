@@ -195,7 +195,7 @@ export function CompletedBoardView({
                       opacity: note.excluded ? 0.55 : undefined,
                       border: note.excluded
                         ? "1px dashed rgb(from var(--ib-color-state-excluded) r g b / 75%)"
-                        : undefined,
+                        : "1px solid var(--color-border)",
                       outline: placed.adopted
                         ? "4px solid var(--ib-color-state-decided)"
                         : undefined,
@@ -228,6 +228,7 @@ export function CompletedBoardView({
           placed={open}
           meta={metaOf(open)}
           fit={fit}
+          insetTop={insetTop}
         />
       ) : null}
     </div>
@@ -240,13 +241,17 @@ function NoteDetail({
   placed,
   meta,
   fit,
+  insetTop,
 }: {
   id: string;
   label: string;
   placed: PlacedCompletedNote;
   meta: readonly string[];
   fit: BoardFit;
+  /** 盤面の上に重なる札の高さ。全文をその下に収める。 */
+  insetTop: number;
 }) {
+  const top = Math.max(8, insetTop);
   const narrow = fit.width > 0 && fit.width < NARROW;
   const noteLeft = fit.offsetX + placed.x * fit.scale;
   const noteRight = noteLeft + NOTE_WIDTH * fit.scale;
@@ -267,13 +272,13 @@ function NoteDetail({
           left,
           width: DETAIL_WIDTH,
           bottom: Math.max(8, fit.height - noteBottom),
-          maxHeight: Math.min(noteBottom, fit.height) - 8,
+          maxHeight: Math.min(noteBottom, fit.height) - top,
         }
       : {
           left,
           width: DETAIL_WIDTH,
-          top: Math.max(8, noteTop),
-          maxHeight: fit.height - Math.max(8, noteTop) - 8,
+          top: Math.max(top, noteTop),
+          maxHeight: fit.height - Math.max(top, noteTop) - 8,
         };
   }
   return (

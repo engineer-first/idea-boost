@@ -53,6 +53,19 @@ describe("見返す場面の盤面", () => {
     expect(note).toHaveFocus();
   });
 
+  it("付箋に灰色の細い縁を付け、除外した付箋は破線の縁にする", () => {
+    const board = decidedBoard(1);
+    board.notes[1].excluded = true;
+    render(<CompletedBoardView board={board} />);
+    const [kept, excluded] = board.notes.map((note) =>
+      screen.getByRole("button", {
+        name: new RegExp(note.content.slice(0, 6)),
+      }),
+    );
+    expect(kept.style.border).toBe("1px solid var(--color-border)");
+    expect(excluded.style.border).toContain("dashed");
+  });
+
   it("別の付箋を押すと、出している全文をその付箋のものに替える", () => {
     render(<CompletedBoardView board={decidedBoard(1)} />);
     fireEvent.click(

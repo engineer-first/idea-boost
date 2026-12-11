@@ -256,7 +256,11 @@ it("通信に失敗した場面は盤面の中に失敗と再取得を出し、�
     /Failed to fetch/,
   );
   fail = false;
-  fireEvent.click(within(board).getByRole("button", { name: "再取得" }));
+  const retry = within(board).getByRole("button", { name: "再取得" });
+  retry.focus();
+  fireEvent.click(retry);
+  // 押したボタンが消えても、フォーカスは盤面に残り、← → で場面を移れる。
+  expect(board).toHaveFocus();
   expect(
     await within(board).findByRole("button", {
       name: /声をかけるきっかけがない/,

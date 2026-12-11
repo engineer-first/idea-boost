@@ -743,7 +743,6 @@
     },
     "recordLabel": "完了ルームの記録",
     "board": {
-      "label": "当時の共有ボード",
       "empty": "その場面の共有付箋は0枚です。",
       "fullText": "付箋の全文",
       "adopted": "採用済み",

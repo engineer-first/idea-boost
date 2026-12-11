@@ -58,9 +58,9 @@ export function CompletedBoardThumbnail({ board }: { board: CompletedBoard }) {
           width={NOTE_WIDTH}
           height={noteHeight}
           fill={NOTE_COLOR_STYLES[note.color].backgroundColor}
-          opacity={note.excluded ? 0.4 : 1}
-          className={adopted ? "stroke-state-decided" : undefined}
-          strokeWidth={adopted ? stroke : 0}
+          opacity={note.excluded ? 0.55 : 1}
+          className={adopted ? "stroke-state-decided" : "stroke-border"}
+          strokeWidth={adopted ? stroke : stroke / 3}
           paintOrder="stroke"
         />
       ))}

@@ -977,7 +977,6 @@
     },
     "recordLabel": "Record of the finished room",
     "board": {
-      "label": "Shared board at the time",
       "empty": "There were no shared sticky notes at this moment.",
       "fullText": "Full text of sticky notes",
       "adopted": "Adopted",

@@ -80,14 +80,13 @@ export function CompletedHistoryView({
         <SceneStage
           scene={scene}
           state={boards[scene.kind]}
-          onRetry={onRetry}
+          onRetry={() => {
+            // 押したボタンは読み込み中の表示に替わって消えるので、フォーカスを盤面に残す。
+            regionRef.current?.focus();
+            onRetry();
+          }}
         />
-        <p className="pointer-events-none absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-sm font-bold shadow-sm sm:text-base">
-          {scenes.length > 1 ? (
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs text-primary-foreground tabular-nums">
-              {selectedIndex + 1}
-            </span>
-          ) : null}
+        <p className="pointer-events-none absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border bg-background px-3 py-1 text-sm font-bold shadow-tool sm:text-base">
           <span className="truncate">{name}</span>
           {scenes.length > 1 ? (
             <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums sm:text-sm">
@@ -159,7 +158,9 @@ function SceneStage({
   const t = useTranslations("app.completedRoomDetail");
   if (state?.status === "loaded" && state.response.board)
     return (
+      // 場面ごとに作り直し、前の場面で開いた全文を次の盤面へ持ち越さない。
       <CompletedBoardView
+        key={state.response.board.kind}
         board={state.response.board}
         insetTop={NAME_TAG_SPACE}
       />
