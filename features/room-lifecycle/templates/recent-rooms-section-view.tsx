@@ -105,7 +105,8 @@ export function RecentRoomsSectionView({
     <section
       aria-labelledby="recent-rooms-heading"
       // PC幅では見出しとカードを横に並べ、作成・参加を初期画面から押し出さない。
-      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+      // 一番外側の枠は持たない。ルーム 1 件ずつのカードの枠だけで分ける（2026-12-11 オーナーの指摘）。
+      className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
     >
       <h2
         id="recent-rooms-heading"

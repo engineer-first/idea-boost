@@ -140,6 +140,11 @@ function expectClose(actual: number, expected: number, label: string): void {
   expect.soft(Math.abs(actual - expected), label).toBeLessThanOrEqual(1);
 }
 
+/** 参加の欄が、見出しと入力と参加のボタンを 1 行に並べる幅か（room-entry-section.module.css の @container）。 */
+function joinInline(layout: HomeLayout): boolean {
+  return layout.join.card.width >= 360;
+}
+
 function expectEntryLayout(
   layout: HomeLayout,
   width: number,
@@ -150,37 +155,40 @@ function expectEntryLayout(
   expect
     .soft(join.card.y, `${context}: 参加は作成の下段`)
     .toBeGreaterThanOrEqual(create.card.y + create.card.height);
+  // 作成と参加は同じ列に、左端と幅をそろえて置く。
+  expectClose(create.card.x, join.card.x, `${context}: 作成と参加の左端`);
+  expectClose(create.card.width, join.card.width, `${context}: 作成と参加の幅`);
   if (width >= 1024) {
-    // 作成は真ん中の 1 本道。テーマの入力と主ボタンを 1 行に並べ、付箋の絵はその下に置く。
-    // 参加は作成の列の真ん中に、左に見出し、右に入力を置く。
-    expectClose(
-      create.card.x + create.card.width / 2,
-      join.card.x + join.card.width / 2,
-      `${context}: 作成と参加の中心`,
-    );
+    // 盤面（付箋の絵）を左に大きく、右の列に見出し・テーマ・作成・参加を縦に置く（2026-12-11 オーナーの決定）。
     expect
-      .soft(create.button.x, `${context}: 作成の主ボタンはテーマの入力の右`)
-      .toBeGreaterThanOrEqual(create.input.x + create.input.width);
-    expectClose(
-      create.input.y,
-      create.button.y,
-      `${context}: テーマの入力と作成の上端`,
-    );
+      .soft(
+        layout.sample.x + layout.sample.width,
+        `${context}: 付箋の絵は作成の列の左`,
+      )
+      .toBeLessThanOrEqual(create.card.x);
     expect
-      .soft(layout.sample.y, `${context}: 付箋の絵は作成の欄の下`)
-      .toBeGreaterThanOrEqual(create.form.y + create.form.height);
+      .soft(layout.sample.width, `${context}: 付箋の絵は作成の列より広い`)
+      .toBeGreaterThan(create.card.width);
+    expect
+      .soft(create.button.y, `${context}: 作成の主ボタンはテーマの入力の下`)
+      .toBeGreaterThanOrEqual(create.input.y + create.input.height);
     expectClose(
-      layout.sample.x + layout.sample.width / 2,
-      create.card.x + create.card.width / 2,
-      `${context}: 付箋の絵は真ん中`,
+      create.button.width,
+      create.input.width,
+      `${context}: 作成の主ボタンは欄の幅いっぱい`,
     );
+  } else {
+    // 1 列のときは作成と参加を先に、付箋の絵はその下に置く。
+    expect
+      .soft(layout.sample.y, `${context}: 付箋の絵は参加の下`)
+      .toBeGreaterThanOrEqual(join.card.y + join.card.height);
+  }
+  if (joinInline(layout)) {
     expect
       .soft(join.button.x, `${context}: 参加操作はコードの右`)
       .toBeGreaterThanOrEqual(join.input.x + join.input.width);
     expectClose(join.input.y, join.button.y, `${context}: コードと参加の上端`);
   } else {
-    expectClose(create.card.x, join.card.x, `${context}: 縦並びの左端`);
-    expectClose(create.card.width, join.card.width, `${context}: 縦並びの幅`);
     expect
       .soft(join.button.y, `${context}: 参加操作はコードの下`)
       .toBeGreaterThanOrEqual(join.input.y + join.input.height);
@@ -446,7 +454,7 @@ it.each(filterWidths(390, 640, 1280))(
       expect(
         (errorBounds?.y ?? 844) + (errorBounds?.height ?? 0),
       ).toBeLessThanOrEqual(
-        width >= 1024
+        joinInline(errorLayout)
           ? errorLayout.join.card.y + errorLayout.join.card.height
           : (joinBounds?.y ?? 0),
       );

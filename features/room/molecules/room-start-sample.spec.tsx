@@ -132,8 +132,23 @@ it("プリセットを変えてすぐ戻しても、最初のステップから�
   expect(scene()).toBe("1-1");
 });
 
-it("付箋の絵の下に、場面の名前の文字を出さない", () => {
+it("盤面のそばに、いま見せているステップの名前を出し、絵と一緒に切り替える", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   reduceMotion(false);
-  const view = renderSample();
+  renderSample();
+  expect(screen.getByText("自分の課題（個人）")).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(screen.getByText("課題共有")).toBeInTheDocument();
+  expect(screen.queryByText("自分の課題（個人）")).toBeNull();
+  // フェーズの題（課題整理など）は添えない。何の名前か伝わらなかった（2026-12-10）。
+  expect(screen.queryByText("課題整理")).toBeNull();
+});
+
+it("流れを持たないフリーボードには、ステップの名前を出さない", () => {
+  reduceMotion(false);
+  const view = renderSample("free-board");
   expect(view.container.textContent).toBe(picture().textContent);
 });

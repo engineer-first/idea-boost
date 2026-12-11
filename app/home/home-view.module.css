@@ -11,11 +11,6 @@
   background: var(--background);
   color: var(--foreground);
 }
-/* 作成の欄の下の付箋の絵は、画面の高さからこの段の高さを引いて大きさを決める。 */
-.home:has(> .content > section[aria-label="前のルーム"]),
-.home:has(> .content > section[aria-labelledby="recent-rooms-heading"]) {
-  --home-above: 136px;
-}
 .art {
   position: absolute;
   z-index: -1;
@@ -45,27 +40,47 @@
 }
 .content {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   width: 100%;
-  max-width: 960px;
+  max-width: 1200px;
   /* 上下中央に寄せると、ヘッダーと最近のルームの間が空きすぎる（2026-12-03 オーナーの指摘）。
      上に寄せ、空いた高さはルームを作成の段に回す。 */
   margin: 0 auto;
 }
-.content > [data-testid="home-create-room"] {
-  padding-block: 16px;
+/* 狭い幅では見出しと作成を先に、盤面の見本をその下に置く。 */
+.split {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.side,
+.board {
+  min-width: 0;
+}
+.side [data-testid="home-create-room"] {
+  padding-block: 16px 0;
+}
+/* 開いたカスタマイズの一覧。閉じている間は場所を取らない。 */
+.customize {
+  min-width: 0;
+  margin-top: 32px;
+}
+.customize:empty,
+.customize:has(> fieldset > [hidden]) {
+  display: none;
 }
 .content > [role="alert"],
 .content > section[aria-label="前のルーム"],
 .content > section[aria-labelledby="recent-rooms-heading"] {
   margin-bottom: 32px;
 }
+/* 過去の成果は補足なので、画面のいちばん下の右端に置く。中身が短くても下端に寄せる。 */
 .history {
   display: flex;
   justify-content: flex-end;
-  /* 作成と参加の列（真ん中の 720px）の右端にそろえる。 */
-  width: min(100%, 720px);
-  margin: 20px auto 0;
+  margin-top: auto;
+  padding-top: 40px;
 }
 .history a:focus-visible {
   outline-color: var(--ib-color-primary);
@@ -80,30 +95,35 @@
     padding-top: 32px;
     padding-bottom: 16px;
   }
-  .content > [data-testid="home-create-room"] {
-    padding-block: 8px 16px;
-  }
   .content > section[aria-label="前のルーム"],
   .content > section[aria-labelledby="recent-rooms-heading"] {
     margin-bottom: 24px;
   }
-  .history {
-    margin-top: 0;
+  /* 左に盤面（見る物）を大きく、右に作成（操作）。1280px 幅でも盤面が読める大きさを保つ。 */
+  .split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 48px;
+    align-items: start;
   }
+  .board {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .side [data-testid="home-create-room"] {
+    padding-block: 0;
+  }
+  /* 盤面と作成を横に並べた分、両脇の飾りは細くし、盤面と欄に重ねない。 */
   .art::before,
   .art::after {
-    width: clamp(128px, 16vw, 224px);
-    background-size: auto 88%;
-    opacity: 0.7;
-    background-position-y: top;
+    width: clamp(64px, 8vw, 120px);
+    background-size: contain;
+    background-position-y: center;
+    opacity: 0.5;
   }
 }
 @media (min-width: 1024px) and (max-height: 680px) {
   .home {
     padding-top: 16px;
-  }
-  .content > [data-testid="home-create-room"] {
-    padding-block: 8px;
   }
   .content > section[aria-label="前のルーム"],
   .content > section[aria-labelledby="recent-rooms-heading"] {

@@ -16,12 +16,16 @@ import {
 } from "../logic/room-start-choice";
 import { usePrefersReducedMotion } from "../logic/use-prefers-reduced-motion";
 import { BoardSampleStage } from "./board-sample-stage";
+import styles from "./room-start-sample.module.css";
+import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 // ホームの作成の欄の下で、選んだプリセットのルームの盤面を見せる。流れのあるプリセットは
 // ステップの順に静かに送り（予告の帯や操作は出さない）、動きを減らす設定では送らずに
 // 最初のフェーズの決定の盤面で止める。フリーボードとマインドマップはそれぞれの形を見せる。
-// 付箋に人の名前は入れない。場面の名前の文字は出さない（見た人に何のことか伝わらなかった。
-// 2026-12-10 オーナーの指摘）。
+// 付箋に人の名前は入れない。
+// 絵の上に、いま見せているステップの名前を、ルームの中と同じ名前と種類のアイコンで出し、絵と
+// 一緒に切り替える（2026-12-11 オーナーの依頼）。フェーズの題（問いの整理など）は添えない。
+// 12/10 に「問いの整理・問い共有」と並べたら、何の名前か伝わらなかった。
 export const ROOM_START_SAMPLE_SCENE_MS = 2400;
 
 export function RoomStartSample() {
@@ -68,6 +72,7 @@ function FlowStartSample({
   reducedMotion: boolean;
   label: string;
 }) {
+  const names = useTranslations("app.boardLocation.fullSteps");
   // 1 周だけ送り、最後のステップ（最後の決定）で止める。動き続けないようにする。
   const [index, setIndex] = useState(0);
   const last = steps.length - 1;
@@ -85,12 +90,21 @@ function FlowStartSample({
     ? (steps.find((step) => step.kind === "decide") ?? steps[0])
     : steps[index];
   const scene = shown ? boardSampleSceneAt(steps, shown.key) : null;
-  if (!scene) return null;
+  if (!shown || !scene) return null;
+  const Icon = STEP_KIND_ICONS[shown.kind];
   return (
-    <BoardSampleStage
-      picture={{ shape: "flow", scene }}
-      label={label}
-      data={{ "data-steps": steps.map((step) => step.key).join(" ") }}
-    />
+    <div className={styles.sample}>
+      <p className={styles.stepName} data-kind={shown.kind}>
+        <span className={styles.stepIcon}>
+          <Icon aria-hidden />
+        </span>
+        {names(shown.key as "1-1")}
+      </p>
+      <BoardSampleStage
+        picture={{ shape: "flow", scene }}
+        label={label}
+        data={{ "data-steps": steps.map((step) => step.key).join(" ") }}
+      />
+    </div>
   );
 }
