@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const fonts = vi.hoisted(() => ({
   noto: vi.fn((_options: Record<string, unknown>) => ({ variable: "noto" })),
   zen: vi.fn(),
+  site: vi.fn((_options: Record<string, unknown>) => ({ variable: "site" })),
 }));
 const language = vi.hoisted(() => ({ value: "en" }));
 const documentLang = vi.hoisted(() => ({ value: null as string | null }));
@@ -13,6 +14,7 @@ vi.mock("next/font/google", () => ({
   Zen_Maru_Gothic: fonts.zen,
   Geist_Mono: () => ({ variable: "mono" }),
 }));
+vi.mock("next/font/local", () => ({ default: fonts.site }));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: async () => null,
 }));
@@ -90,4 +92,51 @@ it("LPを含む全画面の本文にswapの可変Notoを使い、Zenは読み込
   );
   expect(fonts.noto.mock.calls[0]?.[0]).not.toHaveProperty("weight");
   expect(fonts.zen).not.toHaveBeenCalled();
+});
+
+it("文言の文字だけの Noto を先に読み、ほかの文字は Google の Noto で描く", async () => {
+  const { default: RootLayout } = await import("./layout");
+  const markup = renderToStaticMarkup(
+    await RootLayout({ children: <main>本文</main> }),
+  );
+  const document = new DOMParser().parseFromString(markup, "text/html");
+  expect(document.documentElement.classList.contains("site")).toBe(true);
+  expect(fonts.site).toHaveBeenCalledWith(
+    expect.objectContaining({
+      src: "./fonts/noto-sans-jp-site.woff2",
+      variable: "--font-noto-sans-jp-site",
+      display: "swap",
+      // 先読みすると、最初の表示より前に約 300 KB を取りに行くため。
+      preload: false,
+      // 自動の代わりの書体（Arial）を挟むと、この Noto に無い記号が Google の Noto より先に Arial で描かれるため。
+      adjustFontFallback: false,
+    }),
+  );
+});
+
+it("公開ページを未ログインで開くと、Noto は読み込みが終わってから使い始める", async () => {
+  documentLang.value = "ja";
+  const { default: RootLayout } = await import("./layout");
+  const markup = renderToStaticMarkup(
+    await RootLayout({ children: <main>本文</main> }),
+  );
+  const document = new DOMParser().parseFromString(markup, "text/html");
+  expect(document.documentElement.classList.contains("fonts-deferred")).toBe(
+    true,
+  );
+  const script = document.querySelector("head script")?.textContent ?? "";
+  expect(script).toContain("fonts-deferred");
+  expect(script).toContain("load");
+});
+
+it("ログイン後の画面などは、最初から Noto を使う", async () => {
+  const { default: RootLayout } = await import("./layout");
+  const markup = renderToStaticMarkup(
+    await RootLayout({ children: <main>本文</main> }),
+  );
+  const document = new DOMParser().parseFromString(markup, "text/html");
+  expect(document.documentElement.classList.contains("fonts-deferred")).toBe(
+    false,
+  );
+  expect(document.querySelector("head script")).toBeNull();
 });

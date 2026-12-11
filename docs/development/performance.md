@@ -150,3 +150,16 @@ PERF_LH_BASE=https://<プレビューの URL> npm run perf:lighthouse # PR の�
 
 手元の `wrangler dev` はサーバーの応答が遅く、見積もりに足されて本番より大きく悪く出る。
 直す前後の比較は本番か PR のプレビューで取る。
+
+### 公開ページのフォント
+
+本文の書体は、画面の文言に使う文字だけを入れた Noto Sans JP（`app/fonts/noto-sans-jp-site.woff2`、約 300 KB の 1 本）を先に、
+そこに無い文字（付箋の本文など）は Google Fonts の Noto Sans JP（文字ごとに分かれたファイル）で描く。どちらも同じ版なので見た目は変わらない。
+公開ページを初めて開いた人には、読み込み（load）が終わってから Noto を使い始める（それまでは同じ大きさに合わせた代わりの書体）。
+最初の表示の前にフォントを取りに行くと、Lighthouse のスマホ条件ではその分だけ LCP が延びるため。
+
+文言を足して新しい漢字が増えても描き方は崩れないが、公開ページのフォントの本数（`perf:lighthouse` の表）が 2 本以上になったら作り直す。
+
+```sh
+npm run gen:site-font   # 要 uv（uvx で fonttools を動かす）。文言の文字を集めて作り直す
+```

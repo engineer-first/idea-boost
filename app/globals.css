@@ -6,7 +6,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-noto-sans-jp, ui-sans-serif, system-ui, sans-serif);
+  --font-sans: var(--font-body);
   --font-mono: var(--font-geist-mono, ui-monospace, monospace);
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
@@ -79,6 +79,16 @@
   --radius: var(--ib-rounded-lg);
   /* design.md CLI v0.4.0は影をexportできないため、道具の影はここを正本にする。 */
   --elevation-tool: 0 8px 24px rgb(from var(--ib-color-ink) r g b / 8%);
+  /* 本文の書体。文言の文字だけの Noto を先に、無い文字（付箋の本文など）は Google Fonts の Noto で描く。 */
+  --font-body:
+    var(--font-noto-sans-jp-site, "Noto Sans JP"),
+    var(--font-noto-sans-jp, ui-sans-serif, system-ui, sans-serif);
+}
+
+/* 公開ページを初めて開いた人は、読み込みが終わるまで Noto を使わない（取りに行かない）。
+   代わりの書体は Noto と同じ大きさに合わせたもの（next/font が作る）。app/layout.tsx を参照。 */
+:root.fonts-deferred {
+  --font-body: "Noto Sans JP Fallback", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {

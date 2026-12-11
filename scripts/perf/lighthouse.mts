@@ -28,6 +28,10 @@ const paths = (process.env.PERF_LH_PATHS ?? DEFAULT_PATHS.join(","))
   .split(",")
   .filter(Boolean);
 const runs = Number(process.env.PERF_LH_RUNS ?? "3");
+// 手元の自己署名の HTTPS を測るときは "--ignore-certificate-errors" などを足す。
+const chromeFlags = ["--headless=new", process.env.PERF_LH_CHROME_FLAGS ?? ""]
+  .join(" ")
+  .trim();
 
 type Run = {
   score: number;
@@ -76,7 +80,7 @@ function measure(url: string, dir: string): Run {
       "--form-factor=mobile",
       "--output=json",
       `--output-path=${out}`,
-      "--chrome-flags=--headless=new",
+      `--chrome-flags=${chromeFlags}`,
       "--quiet",
     ],
     { stdio: ["ignore", "ignore", "inherit"] },

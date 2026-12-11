@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
@@ -20,6 +21,18 @@ const notoSans = Noto_Sans_JP({
   preload: false,
 });
 
+// 画面の文言に使う文字だけの Noto Sans JP（npm run gen:site-font で作る）。公開ページはこれ 1 本で描ける。
+// 付箋の本文など、ここに無い文字は次に並べた Google Fonts の Noto Sans JP（文字ごとに分かれたファイル）で描く。
+// どちらも同じ版の Noto Sans JP なので、混ざっても見た目は変わらない（app/globals.css の --font-sans）。
+const notoSansSite = localFont({
+  src: "./fonts/noto-sans-jp-site.woff2",
+  variable: "--font-noto-sans-jp-site",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+});
+
 const geistMono = Geist_Mono({
   preload: false,
   variable: "--font-geist-mono",
@@ -35,6 +48,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+// 公開ページを初めて開いた人は、Noto を読み込み（load）の後に使い始める。最初の表示の前に
+// フォント（数百 KB）を取りに行くと、スマホでは最初の表示が遅れるため。それまでは同じ大きさに
+// 合わせた代わりの書体で描く（app/globals.css）。一度使った人は端末に残っているので最初から使う。
+const FONTS_DEFERRED_CLASS = "fonts-deferred";
+const FONTS_AFTER_LOAD_SCRIPT = `(()=>{const d=document.documentElement,k="ib-fonts-ready",r=()=>d.classList.remove("${FONTS_DEFERRED_CLASS}");try{if(localStorage.getItem(k)){r();return}}catch{}addEventListener("load",()=>{r();try{localStorage.setItem(k,"1")}catch{}},{once:true})})()`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -48,15 +67,24 @@ export default async function RootLayout({
     headers(),
   ]);
   // 公開ページは URL の言語を lang にする（アプリの Worker が渡す）。ほかはブラウザの言語。
-  const documentLang =
-    readDocumentLang(requestHeaders.get(DOCUMENT_LANG_HEADER)) ?? locale;
+  const pageLang = readDocumentLang(requestHeaders.get(DOCUMENT_LANG_HEADER));
+  const documentLang = pageLang ?? locale;
   const displayName = user ? await loadDisplayName(user.sub) : null;
+  const fontsAfterLoad = !user && pageLang !== null;
 
   return (
     <html
       lang={documentLang}
-      className={`${notoSans.variable} ${geistMono.variable} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
+      className={`${notoSansSite.variable} ${notoSans.variable} ${geistMono.variable} ${fontsAfterLoad ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
+      // 読み込みの後に head のスクリプトが fonts-deferred を外すため。
+      suppressHydrationWarning
     >
+      {fontsAfterLoad ? (
+        <head>
+          {/* 固定の文字列で、利用者の入力を含まない。React は script の中身を逃がさずに出す。 */}
+          <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
+        </head>
+      ) : null}
       <body className="flex h-full flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {user ? (

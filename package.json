@@ -73,7 +73,8 @@
     "gen:design-tokens": "design.md export DESIGN.md --format css-vars --prefix ib > app/design-tokens.css",
     "check:design-tokens": "node scripts/check-design-tokens.mts",
     "lint:design": "design.md lint DESIGN.md",
-    "perf:lighthouse": "node --no-warnings scripts/perf/lighthouse.mts"
+    "perf:lighthouse": "node --no-warnings scripts/perf/lighthouse.mts",
+    "gen:site-font": "node --no-warnings scripts/build-site-font.mts"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.0",

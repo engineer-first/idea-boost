@@ -4,7 +4,7 @@
 // いつもの始め方（ログイン → ホーム）へ進む。空のまま押したら、引き継がずに普通に始める。
 // LP は App Router の外（テスト・Storybook）でも描画されるため router に依存せず、通常の画面遷移で進む。
 import { useEffect, useState } from "react";
-import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
+import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-name-limit";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { analyticsPageOf } from "@/lib/analytics/cta-clicks";
 import type { AppLocale } from "@/lib/i18n/locale";
