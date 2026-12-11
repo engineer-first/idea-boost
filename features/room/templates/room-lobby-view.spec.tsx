@@ -225,7 +225,7 @@ describe("招待リンク/コード", () => {
       within(invite).getByRole("button", { name: "招待リンクをコピー" }),
     ).toHaveTextContent("リンクをコピー");
     expect(
-      within(invite).getByRole("button", { name: "招待コードをコピー" }),
+      within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
     ).toHaveTextContent("ZZ99XX");
     expect(invite).not.toHaveTextContent("https://example/invite/ZZ99XX");
     expect(invite.innerHTML).not.toContain("https://example/invite/ZZ99XX");

@@ -89,7 +89,10 @@ function CopyInviteButtonContent({
         onClick={handleCopy}
         disabled={pending}
         aria-busy={pending}
-        aria-label={t("copy", { item })}
+        // 見えている値を読み上げ名の先頭に含め、音声操作でも見えている文字で押せるようにする（WCAG 2.5.3）。
+        aria-label={
+          label ? t("copy", { item }) : t("copyWithValue", { item, value })
+        }
         title={
           resultMessage ||
           (label ? t("copy", { item }) : t("copyValue", { item, value }))

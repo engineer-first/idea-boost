@@ -1844,6 +1844,7 @@
     "defaultItem": "招待URL",
     "copy": "{item}をコピー",
     "copyValue": "{item}をコピー: {value}",
+    "copyWithValue": "{value} {item}をコピー",
     "copied": "{item}をコピーしました",
     "copyFailed": "{item}をコピーできませんでした。もう一度お試しください。",
     "link": "招待リンク",

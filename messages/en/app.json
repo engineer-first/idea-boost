@@ -2078,6 +2078,7 @@
     "defaultItem": "Invitation URL",
     "copy": "Copy {item}",
     "copyValue": "Copy {item}: {value}",
+    "copyWithValue": "{value}, copy {item}",
     "copied": "{item} copied",
     "copyFailed": "Couldn’t copy {item}. Please try again.",
     "link": "Invitation link",
