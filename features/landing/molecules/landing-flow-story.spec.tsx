@@ -81,3 +81,11 @@ it("目次の印は、済んだ場面・今の場面・まだの場面を見分�
     .map((link) => link.getAttribute("data-state"));
   expect(states).toEqual(["current", "next", "next", "next", "next"]);
 });
+
+it("場面は今の場面より前か後かを持ち、進むときと戻るときで入ってくる向きを逆にできる", () => {
+  const { container } = render(<LandingFlowStory locale="ja" />);
+  const places = [1, 2, 3, 4, 5].map((n) =>
+    container.querySelector(`#landing-scene-${n}`)?.getAttribute("data-place"),
+  );
+  expect(places).toEqual(["current", "after", "after", "after", "after"]);
+});
