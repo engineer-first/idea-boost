@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type {
   GraphCardPosition,
   RoomContinuation,
@@ -180,9 +180,11 @@ export function useContinuationGraph({
   function pick(id: string, add: boolean, keyboard: boolean) {
     const additive = add || merging;
     // キーボードで、選んでいるカードをもう一度押したときは、選びを変えずに頼む欄へ移る。
-    if (!(keyboard && !additive && selected.includes(id)))
+    const again = keyboard && !additive && selected.includes(id);
+    if (!again) {
       onSelect(id, additive);
-    onGraphPick?.(additive);
+      onGraphPick?.(additive);
+    }
     setPlacedId(null);
     if (keyboard && !additive) setFocusKey((key) => key + 1);
   }
@@ -277,8 +279,16 @@ export function useContinuationGraph({
     return true;
   }
 
+  // 入力欄へ移る合図は、増えたその描画でだけ渡す（欄が付け直されるたびに移らないように）。
+  const focusTotal = focusKey + (others?.focusKey ?? 0);
+  const focusedRef = useRef(0);
+  const focusRequest = focusTotal > focusedRef.current ? focusTotal : 0;
+  useEffect(() => {
+    focusedRef.current = focusTotal;
+  }, [focusTotal]);
   const selection = { selected, replace: setSelected };
-  if (!originRoomId || !graph || !layout || cards.length === 0)
+  // 付箋や PRD を選べる盤面では、AI のカードがまだ無くても頼む欄を出す（根から頼む）。
+  if (!originRoomId || !graph || !layout || (cards.length === 0 && !others))
     return {
       layer: null,
       actions: null,
@@ -292,30 +302,31 @@ export function useContinuationGraph({
     ? { card: only, number: numberOf.get(only.id) ?? 0 }
     : null;
   return {
-    layer: (
-      <>
-        <ContinuationGraphLayer
-          graph={graph}
-          layout={layout}
-          positions={positionMap}
-          selected={selected}
-          path={path}
-          disabled={disabled}
-          getZoom={getZoom}
-          onSelect={pick}
-          onMove={onMove}
-          onDraggingChange={setDragging}
-          imageSrcOf={(cardId) =>
-            `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
-          }
-        />
-        <GraphAnswerDialog
-          readable={readable}
-          open={reading}
-          onOpenChange={setReading}
-        />
-      </>
-    ),
+    layer:
+      cards.length === 0 ? null : (
+        <>
+          <ContinuationGraphLayer
+            graph={graph}
+            layout={layout}
+            positions={positionMap}
+            selected={selected}
+            path={path}
+            disabled={disabled}
+            getZoom={getZoom}
+            onSelect={pick}
+            onMove={onMove}
+            onDraggingChange={setDragging}
+            imageSrcOf={(cardId) =>
+              `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
+            }
+          />
+          <GraphAnswerDialog
+            readable={readable}
+            open={reading}
+            onOpenChange={setReading}
+          />
+        </>
+      ),
     // 引きずっている間は、頼む欄を隠す（画面の操作の列と同じ）。
     actions:
       asking && !dragging
@@ -369,7 +380,7 @@ export function useContinuationGraph({
                   placing={state.placing}
                   error={state.error === "place" ? t("placeError") : null}
                   onReadAll={readable ? () => setReading(true) : undefined}
-                  focusKey={focusKey + (others?.focusKey ?? 0)}
+                  focusKey={focusRequest}
                   placedRunUrl={
                     placedId && signedIn && byId.get(placedId)?.answer === null
                       ? runUrl(placedId)

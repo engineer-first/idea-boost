@@ -314,3 +314,40 @@ it("ほかの物を選んでいる間に Escape を押すと、まとめて選�
   fireEvent.keyDown(document, { key: "Escape" });
   expect(others.clear).toHaveBeenCalled();
 });
+
+it("元の成果に AI のカードがまだ無くても、付箋や PRD を選べば頼む欄を出す", async () => {
+  const empty = graphResponseFixture();
+  setup({ others: othersOf(), graph: { ...empty, cards: [] } });
+  expect(
+    await screen.findByRole("list", { name: "AI に渡すもの" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "置く" })).toBeVisible();
+});
+
+it("選んでいるカードをキーボードで押し直しても、ほかの物の選びは外さない", async () => {
+  const onGraphPick = vi.fn();
+  setup({ others: othersOf(), onGraphPick });
+  const card = await screen.findByRole("button", { name: /3 画面で作ると/ });
+  fireEvent.click(card, { detail: 1, shiftKey: true });
+  onGraphPick.mockClear();
+  fireEvent.click(card, { detail: 0 });
+  expect(onGraphPick).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveFocus();
+});
+
+it("一度キーボードで選んだ後も、マウスで選び直したときは入力欄へ移らない", async () => {
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /1 画面に絞ると/ }),
+    { detail: 0 },
+  );
+  const field = screen.getByRole("textbox", { name: "AI への指示" });
+  expect(field).toHaveFocus();
+  field.blur();
+  fireEvent.click(screen.getByRole("button", { name: /3 画面で作ると/ }), {
+    detail: 1,
+  });
+  expect(
+    screen.getByRole("textbox", { name: "AI への指示" }),
+  ).not.toHaveFocus();
+});

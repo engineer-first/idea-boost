@@ -1877,7 +1877,12 @@ export function RoomBoard({
               boxes: ask.boxes,
               placement: "ask" as const,
               node: imageActions ? (
-                <div className="flex flex-col items-start gap-2">
+                // 画面の操作を押しても、カードや札の選びを外さない。
+                <div
+                  data-graph-keep=""
+                  data-board-ask=""
+                  className="flex flex-col items-start gap-2"
+                >
                   {imageActions}
                   {ask.node}
                 </div>
