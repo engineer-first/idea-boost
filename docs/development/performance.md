@@ -155,6 +155,7 @@ PERF_LH_BASE=https://<プレビューの URL> npm run perf:lighthouse # PR の�
 
 本文の書体は、画面の文言に使う文字だけを入れた Noto Sans JP（`app/fonts/noto-sans-jp-site.woff2`、約 300 KB の 1 本）を先に、
 そこに無い文字（付箋の本文など）は Google Fonts の Noto Sans JP（文字ごとに分かれたファイル）で描く。どちらも同じ版なので見た目は変わらない。
+Google Fonts 側の `@font-face`（約 100 KB）は最初の表示を止める CSS に入れず、`app/full-noto-font.tsx` が別の chunk として読む（公開ページを初めて開いた人には load の後、ほかの画面は JS が動いたとき）。
 公開ページを初めて開いた人には、読み込み（load）が終わってから Noto を使い始める（それまでは同じ大きさに合わせた代わりの書体）。
 最初の表示の前にフォントを取りに行くと、Lighthouse のスマホ条件ではその分だけ LCP が延びるため。
 
