@@ -21,6 +21,7 @@ import {
   applyContinuationServerMessage,
   applyDecisionServerMessage,
   applyFlowStepsServerMessage,
+  applyGraphPositionsServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
@@ -1311,5 +1312,56 @@ describe("applyWritingInterviewServerMessage", () => {
         interview: other,
       }),
     ).toEqual([interview]);
+  });
+});
+
+describe("applyGraphPositionsServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+  const cardId = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+
+  it("snapshot の位置に置き換え、欠落はどれも動かしていないとする", () => {
+    expect(
+      applyGraphPositionsServerMessage([], {
+        ...snapshot,
+        graphPositions: [{ cardId, x: 1, y: 2 }],
+      }),
+    ).toEqual([{ cardId, x: 1, y: 2 }]);
+    expect(
+      applyGraphPositionsServerMessage([{ cardId, x: 1, y: 2 }], snapshot),
+    ).toEqual([]);
+  });
+  it("動かしたカードの位置だけを変え、初めて動かしたカードは足す", () => {
+    const state = [
+      { cardId, x: 1, y: 2 },
+      { cardId: other, x: 5, y: 5 },
+    ];
+    expect(
+      applyGraphPositionsServerMessage(state, {
+        type: "graph-card:moved",
+        position: { cardId, x: 30, y: 40 },
+      }),
+    ).toEqual([
+      { cardId, x: 30, y: 40 },
+      { cardId: other, x: 5, y: 5 },
+    ]);
+    const added = "33333333-3333-4333-8333-333333333333";
+    expect(
+      applyGraphPositionsServerMessage([], {
+        type: "graph-card:moved",
+        position: { cardId: added, x: 7, y: 8 },
+      }),
+    ).toEqual([{ cardId: added, x: 7, y: 8 }]);
   });
 });

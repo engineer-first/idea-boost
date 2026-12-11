@@ -31,8 +31,12 @@ export type OutcomeGraphState = {
  * 成果のグラフを読み、カードを置く・動かす。真実は RoomDO にあり、ここは読んだ結果を持つだけ。
  * 画面が見えている間は一定の間隔で読み直す（回答は各自の AI が別の経路で入れるため）。
  */
-export function useOutcomeGraph(roomId: string): OutcomeGraphState {
-  const endpoint = `/api/completed-rooms/${encodeURIComponent(roomId)}/graph`;
+export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
+  // 部屋が決まるまで（続きのルームでない・自由な盤面でない）は読まない。
+  const endpoint =
+    roomId === null
+      ? null
+      : `/api/completed-rooms/${encodeURIComponent(roomId)}/graph`;
   const [graph, setGraph] = useState<GraphResponse | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [placing, setPlacing] = useState(false);
@@ -43,6 +47,7 @@ export function useOutcomeGraph(roomId: string): OutcomeGraphState {
   const writes = useRef(0);
 
   const load = useCallback(async () => {
+    if (endpoint === null) return;
     const startedWrites = writes.current;
     try {
       const response = await fetch(endpoint, { cache: "no-store" });
@@ -57,15 +62,20 @@ export function useOutcomeGraph(roomId: string): OutcomeGraphState {
   }, [endpoint]);
 
   useEffect(() => {
+    if (endpoint === null) {
+      setGraph(null);
+      return;
+    }
     void load();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, GRAPH_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [endpoint, load]);
 
   const send = useCallback(
     async (action: GraphAction): Promise<GraphResponse | null> => {
+      if (endpoint === null) return null;
       writes.current += 1;
       try {
         const response = await fetch(endpoint, {

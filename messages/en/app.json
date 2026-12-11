@@ -1403,6 +1403,9 @@
     "onPath": "Sent to AI",
     "liked": "What was good: {liked}"
   },
+  "continuationGraph": {
+    "title": "AI and PRD cards"
+  },
   "shareCard": {
     "title": "Create a share card",
     "items": "Show on the card",

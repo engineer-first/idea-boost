@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CANVAS_COORDINATE_LIMIT } from "./board";
+import { GRAPH_CARDS_MAX, GraphCardIdSchema } from "./outcome-graph";
 
 // 成果の画面の「キャンバスで続ける」で作る、続きのルーム（ADR 0044）。
 // 元の成果で決めた課題・問い・アイデアを、決定の印の付いた札として板に置く。
@@ -57,3 +58,18 @@ export type PrdCard = z.infer<typeof PrdCardSchema>;
 /** 札の大きさ（板の座標）。置く場所を探す・避けるときに使う。 */
 export const PRD_CARD_WIDTH = 360;
 export const PRD_CARD_HEIGHT = 420;
+
+// 続きのキャンバスに出す、元の成果の AI と PRD のカード（outcome_graph_cards）の盤面の位置。
+// 中身は元の成果の RoomDO にあり、続きのルームは盤面の位置だけを持つ（元の x・y は書き換えない）。
+// 位置の無いカードは、画面が決まった式で置く（features/room/logic/continuation-graph-layout.ts）。
+export const GraphCardPositionSchema = z.strictObject({
+  cardId: GraphCardIdSchema,
+  x: prdCardCoordinate,
+  y: prdCardCoordinate,
+});
+export type GraphCardPosition = z.infer<typeof GraphCardPositionSchema>;
+/** 覚えるカードの位置の数。1 つの成果のカードの上限と同じ。 */
+export const GRAPH_CARD_POSITIONS_MAX = GRAPH_CARDS_MAX;
+export const GraphCardPositionsSchema = z
+  .array(GraphCardPositionSchema)
+  .max(GRAPH_CARD_POSITIONS_MAX);

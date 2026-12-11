@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { CONTINUATION_BACK_LINK_HEIGHT } from "../contracts/canvas-continuation";
 import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
+import { GRAPH_CARDS_MAX } from "../contracts/outcome-graph";
 import { issueCreationId } from "../contracts/room-creation";
 import worker from "./api-worker";
 import { continuationFootprints } from "./room/canvas-continuation";
@@ -500,6 +501,168 @@ describe("成果からキャンバスで続ける", () => {
         state.storage.sql.exec("SELECT * FROM continuation_prd_card").toArray(),
       ).toEqual([]);
     });
+  });
+
+  it("在籍者は AI と PRD のカードの盤面の位置を動かせ、全員と入り直した人に届く。元の成果のカードの位置は書き換えない", async () => {
+    const origin = await complete();
+    const placed = await request(
+      `completed-rooms/${origin.roomId}/graph`,
+      host,
+      "POST",
+      {
+        action: "create",
+        kind: "prompt",
+        parents: ["outcome"],
+        instruction: "誰の困りごとかを 3 行で",
+        x: 360,
+        y: 0,
+      },
+    );
+    expect(placed.status).toBe(200);
+    const cardId = ((await placed.json()) as { cards: { id: string }[] })
+      .cards[0]?.id as string;
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    expect(
+      ((await first.next()) as Record<string, unknown>).graphPositions,
+    ).toEqual([]);
+    const second = await connectRoomAs(guest, roomId);
+    await second.next();
+    const nextOf = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+      type: string,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== type && message.type !== "error")
+        message = (await socket.next()) as { type: string };
+      return message as Record<string, unknown>;
+    };
+    first.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId, x: 800, y: -40 }),
+    );
+    for (const socket of [first, second])
+      expect(await nextOf(socket, "graph-card:moved")).toEqual({
+        type: "graph-card:moved",
+        position: { cardId, x: 800, y: -40 },
+      });
+    second.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId, x: 820, y: 10 }),
+    );
+    expect(await nextOf(first, "graph-card:moved")).toMatchObject({
+      position: { cardId, x: 820, y: 10 },
+    });
+    first.close();
+    second.close();
+    const again = await connectRoomAs(guest, roomId);
+    expect(
+      ((await again.next()) as Record<string, unknown>).graphPositions,
+    ).toEqual([{ cardId, x: 820, y: 10 }]);
+    again.close();
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT x, y FROM outcome_graph_cards WHERE id = ?", cardId)
+          .toArray(),
+      ).toEqual([{ x: 360, y: 0 }]);
+    });
+  });
+
+  it("閉じた続きのルームと、続きのルームでないフリーボードでは、カードの位置を残さない", async () => {
+    const cardId = crypto.randomUUID();
+    const room = await createRoomAs(host);
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+    });
+    const plain = await connectRoomAs(host, room.roomId);
+    expect(
+      ((await plain.next()) as Record<string, unknown>).graphPositions,
+    ).toBeUndefined();
+    const nextError = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== "error" && message.type !== "graph-card:moved")
+        message = (await socket.next()) as { type: string };
+      return message;
+    };
+    plain.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId, x: 0, y: 0 }),
+    );
+    expect(await nextError(plain)).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    plain.close();
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_creation_marker SET closed = 1 WHERE id = 1",
+      );
+    });
+    socket.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId, x: 0, y: 0 }),
+    );
+    expect(await nextError(socket)).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    socket.close();
+    for (const id of [room.roomId, roomId])
+      await runInRoomDO(id, (_instance, state) => {
+        expect(
+          state.storage.sql
+            .exec("SELECT * FROM continuation_board_positions")
+            .toArray(),
+        ).toEqual([]);
+      });
+  });
+
+  it(`カードの位置は ${GRAPH_CARDS_MAX} 枚分まで覚え、それを超える新しいカードは断る。覚えたカードは動かせる`, async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const known = crypto.randomUUID();
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 0)",
+        `graph:${known}`,
+      );
+      for (let index = 1; index < GRAPH_CARDS_MAX; index += 1)
+        state.storage.sql.exec(
+          "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 0)",
+          `graph:${crypto.randomUUID()}`,
+        );
+    });
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    const next = async () => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== "error" && message.type !== "graph-card:moved")
+        message = (await socket.next()) as { type: string };
+      return message;
+    };
+    socket.ws.send(
+      JSON.stringify({
+        type: "graph-card:move",
+        cardId: crypto.randomUUID(),
+        x: 5,
+        y: 5,
+      }),
+    );
+    expect(await next()).toMatchObject({ type: "error", code: "forbidden" });
+    socket.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId: known, x: 7, y: 8 }),
+    );
+    expect(await next()).toMatchObject({
+      type: "graph-card:moved",
+      position: { cardId: known, x: 7, y: 8 },
+    });
+    socket.close();
   });
 
   it("依頼文の雛形の下書きは本人のスナップショットにだけ入り、入り直しても残り、退会で消える", async () => {

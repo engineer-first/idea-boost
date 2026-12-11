@@ -1,13 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
-  GRAPH_PARENTS_MAX,
   GRAPH_ROOT_ID,
+  type GraphCard,
   type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
-import { canContinueFrom, pathOf } from "../logic/outcome-graph-layout";
+import { canContinueFrom } from "../logic/outcome-graph-layout";
+import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
@@ -16,6 +17,40 @@ import { claudeStartUrl } from "../molecules/prd-connector-guide";
 import { OUTCOME_STEP_PARAM } from "../molecules/room-outcome-view";
 import { OutcomeGraphView } from "../organisms/outcome-graph-view";
 import { OutcomePrd } from "./outcome-prd";
+
+/**
+ * 選んだカードで次にできること。1 枚だけ選んだのが回答待ちの指示なら実行の入口や待つことを、
+ * そうでなく先に続けられるなら書く欄を出す。/graph と続きのキャンバスで同じにする。
+ */
+export function useGraphComposerMode({
+  roomId,
+  selected,
+  byId,
+  signedIn,
+  onSignIn,
+}: {
+  roomId: string;
+  selected: readonly string[];
+  byId: ReadonlyMap<string, GraphCard>;
+  signedIn: boolean;
+  onSignIn?: () => Promise<void>;
+}): GraphComposerMode {
+  const t = useTranslations("app.outcomeGraph");
+  const only = selected.length === 1 ? byId.get(selected[0] ?? "") : undefined;
+  if (only?.kind === "prompt" && only.answer === null) {
+    if (!only.mine) return { kind: "waitingOthers" };
+    if (signedIn)
+      return {
+        kind: "run",
+        url: claudeStartUrl(t("runPrompt", { roomId, cardId: only.id })),
+      };
+    return onSignIn ? { kind: "signIn", onSignIn } : { kind: "blocked" };
+  }
+  return selected.length > 0 &&
+    selected.every((id) => canContinueFrom(id, byId))
+    ? { kind: "compose" }
+    : { kind: "blocked" };
+}
 
 export type OutcomeGraphProps = {
   roomId: string;
@@ -41,17 +76,10 @@ export function OutcomeGraph({
   const state = useOutcomeGraph(roomId);
   const phone = usePhoneBoard();
   const wide = useWideBoard();
-  const [selected, setSelected] = useState<string[]>([GRAPH_ROOT_ID]);
   const [merging, setMerging] = useState(false);
   const cards = state.graph?.cards ?? [];
-  const byId = useMemo(
-    () => new Map(cards.map((card) => [card.id, card])),
-    [cards],
-  );
-  const numberOf = useMemo(
-    () => new Map(cards.map((card, index) => [card.id, index + 1])),
-    [cards],
-  );
+  const { selected, setSelected, onSelect, byId, numberOf, path, only } =
+    useGraphSelection(cards, [GRAPH_ROOT_ID]);
   const labelOf = useCallback(
     (id: string) =>
       id === GRAPH_ROOT_ID
@@ -59,33 +87,13 @@ export function OutcomeGraph({
         : t("number", { n: numberOf.get(id) ?? 0 }),
     [numberOf, t],
   );
-  const onSelect = useCallback((id: string, add: boolean) => {
-    setSelected((current) => {
-      if (!add) return [id];
-      if (current.includes(id))
-        return current.length > 1
-          ? current.filter((item) => item !== id)
-          : current;
-      return current.length >= GRAPH_PARENTS_MAX ? current : [...current, id];
-    });
-  }, []);
-  const path = useMemo(() => pathOf(cards, selected), [cards, selected]);
-  const only = selected.length === 1 ? byId.get(selected[0] ?? "") : undefined;
-  const mode: GraphComposerMode =
-    only?.kind === "prompt" && only.answer === null
-      ? !only.mine
-        ? { kind: "waitingOthers" }
-        : signedIn
-          ? {
-              kind: "run",
-              url: claudeStartUrl(t("runPrompt", { roomId, cardId: only.id })),
-            }
-          : onSignIn
-            ? { kind: "signIn", onSignIn }
-            : { kind: "blocked" }
-      : selected.every((id) => canContinueFrom(id, byId))
-        ? { kind: "compose" }
-        : { kind: "blocked" };
+  const mode = useGraphComposerMode({
+    roomId,
+    selected,
+    byId,
+    signedIn,
+    onSignIn,
+  });
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
     const id = await state.place(kind, selected, instruction);
     if (!id) return false;
