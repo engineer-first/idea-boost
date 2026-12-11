@@ -67,6 +67,17 @@ describe("見返す場面の盤面", () => {
     expect(excluded.style.border).toContain("dashed");
   });
 
+  it("除外した付箋は地の色だけを淡くし、本文は薄めずに読める濃さで出す", () => {
+    const board = decidedBoard(1);
+    board.notes[1].excluded = true;
+    render(<CompletedBoardView board={board} />);
+    const excluded = screen.getByRole("button", {
+      name: new RegExp(board.notes[1].content.slice(0, 6)),
+    });
+    expect(excluded.style.opacity).toBe("");
+    expect(excluded.style.backgroundColor).toContain("color-mix");
+  });
+
   it("別の付箋を押すと、出している全文をその付箋のものに替える", () => {
     render(<CompletedBoardView board={decidedBoard(1)} />);
     fireEvent.click(

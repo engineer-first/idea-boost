@@ -215,13 +215,15 @@ export function CompletedBoardView({
                       style={{
                         fontSize: note.fontSize,
                         lineHeight: "1.5",
-                        backgroundColor:
-                          NOTE_COLOR_STYLES[note.color].backgroundColor,
+                        // 除外した付箋は押すと全文が出る部品なので、文字ごと薄めない。
+                        // 地の色だけを白へ寄せて淡くし、本文は全色共通の暗色のまま 4.5:1 以上を保つ。
+                        backgroundColor: note.excluded
+                          ? `color-mix(in srgb, ${NOTE_COLOR_STYLES[note.color].backgroundColor} 55%, white)`
+                          : NOTE_COLOR_STYLES[note.color].backgroundColor,
                         color: NOTE_COLOR_STYLES[note.color].foregroundColor,
                         boxShadow: note.excluded
                           ? undefined
                           : getPaperShadow(note.id),
-                        opacity: note.excluded ? 0.55 : undefined,
                         border: note.excluded
                           ? "1px dashed rgb(from var(--ib-color-state-excluded) r g b / 75%)"
                           : "1px solid var(--color-border)",

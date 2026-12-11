@@ -86,3 +86,15 @@ export const MappingCrowded: Story = {
     ),
   },
 };
+// 除外した付箋は破線の縁と淡い地で見分け、本文はどの色でも読める濃さで出す。
+export const Excluded: Story = {
+  args: {
+    board: completedBoardFixture({
+      notes: completedBoardFixture().notes.map((note, index) => ({
+        ...note,
+        color: index % 2 === 0 ? "blue" : "purple",
+        excluded: index % 2 === 1,
+      })),
+    }),
+  },
+};
