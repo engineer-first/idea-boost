@@ -34,7 +34,8 @@ import {
 export type AiConnectDialogState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; data: AiConnectionsResponse };
+  // checking: 前に読んだ一覧で道具の欄は出したまま、つながりは読み直している（言い切らない）。
+  | { status: "ready"; data: AiConnectionsResponse; checking?: boolean };
 
 /** カードの操作。install：追加リンクを開いた、open：コピーして追加の画面を開いた、copy：1 行をコピーした。 */
 export type AiConnectToolAction = "install" | "open" | "copy";
@@ -181,7 +182,8 @@ export function AiConnectDialog({
             className="rounded-lg bg-muted px-4 py-3 text-base"
             data-testid="ai-connect-status"
           >
-            {state.status === "loading" ? (
+            {state.status === "loading" ||
+            (state.status === "ready" && state.checking) ? (
               <span className="inline-flex items-center gap-2 text-muted-foreground">
                 <LoaderCircle
                   aria-hidden="true"

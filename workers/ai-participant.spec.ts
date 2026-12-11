@@ -22,7 +22,7 @@ import {
   mcpTool,
   type ToolCallResult,
 } from "./mcp/mcp-test-client";
-import { disconnectAi } from "./mcp/oauth-gateway";
+import { disconnectAi, listAiConnections } from "./mcp/oauth-gateway";
 import { runRoomTool } from "./mcp/room-mcp-tools";
 import {
   connectRoomAs,
@@ -821,6 +821,66 @@ describe("自分の AI が参加者になる（MCP）", () => {
     );
     expect(owners).toHaveLength(1);
     expect(owners).not.toContain(visitor.sub);
+  });
+
+  it("KV の一覧が古いままでも、つないだ直後の AI を出し、外した AI は出さない", async () => {
+    const base = env as unknown as ApiWorkerEnv;
+    const kv = base.OAUTH_KV as KVNamespace;
+    const prefix = `grant:${owner.sub}:`;
+    // 一覧（list）だけが古い KV。ほかの場所で前に読んだ一覧が残っている状態（最大 60 秒ほど）。
+    const staleKv = (
+      keys: KVNamespaceListKey<unknown>[],
+      values: Map<string, string>,
+    ) =>
+      new Proxy(kv, {
+        get(target, property) {
+          if (property === "list")
+            return async (options?: KVNamespaceListOptions) =>
+              options?.prefix === prefix
+                ? { keys, list_complete: true, cacheStatus: null }
+                : target.list(options);
+          if (property === "get")
+            return (key: string, ...rest: unknown[]) =>
+              values.has(key)
+                ? Promise.resolve(
+                    rest.some(
+                      (option) =>
+                        option === "json" ||
+                        (typeof option === "object" &&
+                          option !== null &&
+                          (option as { type?: string }).type === "json"),
+                    )
+                      ? JSON.parse(values.get(key) ?? "null")
+                      : values.get(key),
+                  )
+                : (target.get as (...args: unknown[]) => unknown)(key, ...rest);
+          return Reflect.get(target, property);
+        },
+      });
+    const list = (stale: KVNamespace) =>
+      listAiConnections({ ...base, OAUTH_KV: stale }, owner.sub, "account");
+
+    // つなぐ前に読んだ、空の一覧が残っている。
+    await connectAi(owner);
+    expect((await list(staleKv([], new Map()))).connections).toHaveLength(1);
+
+    // 外す前の一覧と中身が残っている。
+    const before = await kv.list({ prefix });
+    const values = new Map<string, string>();
+    for (const key of before.keys)
+      values.set(key.name, (await kv.get(key.name)) ?? "");
+    expect((await disconnect(owner)).status).toBe(204);
+    expect((await list(staleKv(before.keys, values))).connections).toEqual([]);
+
+    // 外してすぐつなぎ直した。古い一覧に外す前の許可が残っていても、出すのは今の 1 つだけ。
+    await connectAi(owner);
+    const current = await kv.list({ prefix });
+    for (const key of current.keys)
+      values.set(key.name, (await kv.get(key.name)) ?? "");
+    expect(
+      (await list(staleKv([...before.keys, ...current.keys], values)))
+        .connections,
+    ).toHaveLength(1);
   });
 
   it("外した AI の、まだ盤面に出していない付箋は、共有のステップでも出さない", async () => {
