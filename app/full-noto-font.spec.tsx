@@ -18,9 +18,11 @@ vi.mock("next/dynamic", async () => {
   return { default: () => module.default };
 });
 
+import { FONTS_READY_STORAGE_KEY } from "./fonts-ready";
 import { FullNotoFont } from "./full-noto-font";
 
 afterEach(() => {
+  localStorage.clear();
   Object.defineProperty(document, "readyState", {
     configurable: true,
     get: () => "complete",
@@ -52,5 +54,15 @@ it("afterLoad のときは、load が来るまで読まない", () => {
   act(() => {
     window.dispatchEvent(new Event("load"));
   });
+  expect(fontVariable()).toContain("--font-noto-sans-jp");
+});
+
+it("文言用の Noto を一度読み終えた人には、load を待たずに読む", () => {
+  Object.defineProperty(document, "readyState", {
+    configurable: true,
+    get: () => "interactive",
+  });
+  localStorage.setItem(FONTS_READY_STORAGE_KEY, "1");
+  render(<FullNotoFont afterLoad />);
   expect(fontVariable()).toContain("--font-noto-sans-jp");
 });

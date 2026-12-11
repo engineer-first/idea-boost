@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const fonts = vi.hoisted(() => ({
-  noto: vi.fn((_options: Record<string, unknown>) => ({ variable: "noto" })),
   zen: vi.fn(),
   site: vi.fn((_options: Record<string, unknown>) => ({ variable: "site" })),
 }));
@@ -13,7 +12,6 @@ const currentUser = vi.hoisted(() => ({
 const documentLang = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock("next/font/google", () => ({
-  Noto_Sans_JP: fonts.noto,
   Zen_Maru_Gothic: fonts.zen,
   Geist_Mono: () => ({ variable: "mono" }),
 }));
@@ -97,6 +95,24 @@ it("文言に無い文字の Noto は FullNotoFont で読み、公開ページ�
   expect(markup).not.toContain("Zen");
   expect(fonts.zen).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["公開ページでない画面", null, null],
+  [
+    "ログインした人の公開ページ",
+    "ja",
+    { sub: "user-1", kind: "account" as const },
+  ],
+])(
+  "%sでは、文言に無い文字の Noto を最初から読む",
+  async (_name, lang, user) => {
+    documentLang.value = lang;
+    currentUser.value = user;
+    const { default: RootLayout } = await import("./layout");
+    renderToStaticMarkup(await RootLayout({ children: <main>本文</main> }));
+    expect(fullNoto.afterLoad).toEqual([false]);
+  },
+);
 
 it("文言の文字だけの Noto を先に読み、ほかの文字は Google の Noto で描く", async () => {
   const { default: RootLayout } = await import("./layout");

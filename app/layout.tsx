@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { FONTS_READY_STORAGE_KEY } from "@/app/fonts-ready";
 import { FullNotoFont } from "@/app/full-noto-font";
 import { LoggedInShell } from "@/app/logged-in-shell";
 import { Toaster } from "@/components/ui/sonner";
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
 // フォント（数百 KB）を取りに行くと、スマホでは最初の表示が遅れるため。それまでは同じ大きさに
 // 合わせた代わりの書体で描く（app/globals.css）。一度読み終えた人は端末に残っているので最初から使う。
 const FONTS_DEFERRED_CLASS = "fonts-deferred";
-const FONTS_AFTER_LOAD_SCRIPT = `(()=>{const d=document.documentElement,k="ib-fonts-ready",r=()=>d.classList.remove("${FONTS_DEFERRED_CLASS}");try{if(localStorage.getItem(k)){r();return}}catch{}addEventListener("load",()=>{r();requestAnimationFrame(()=>document.fonts.ready.then(()=>{try{localStorage.setItem(k,"1")}catch{}}))},{once:true})})()`;
+const FONTS_AFTER_LOAD_SCRIPT = `(()=>{const d=document.documentElement,k="${FONTS_READY_STORAGE_KEY}",r=()=>d.classList.remove("${FONTS_DEFERRED_CLASS}");try{if(localStorage.getItem(k)){r();return}}catch{}addEventListener("load",()=>{r();requestAnimationFrame(()=>document.fonts.ready.then(()=>{try{localStorage.setItem(k,"1")}catch{}}))},{once:true})})()`;
 
 export default async function RootLayout({
   children,
