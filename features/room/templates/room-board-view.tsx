@@ -286,7 +286,6 @@ const NO_GROUPS: PersistentGroup[] = [];
 
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
-  outcomePrd?: ReactNode;
   /** 成果画面の ② モックアップを作る段。 */
   outcomeMockup?: ReactNode;
   /** 成果画面の ③ AI と PRD を作る段。 */
@@ -525,7 +524,6 @@ type VoteStampPointer = {
 
 export function RoomBoardView({
   outcomeReflection,
-  outcomePrd,
   outcomeMockup,
   outcomeCanvas,
   outcomeFollowThrough,
@@ -2918,7 +2916,6 @@ export function RoomBoardView({
       <>
         <RoomOutcomeView
           reflection={outcomeReflection}
-          prd={outcomePrd}
           mockup={outcomeMockup}
           canvas={outcomeCanvas}
           followThrough={outcomeFollowThrough}

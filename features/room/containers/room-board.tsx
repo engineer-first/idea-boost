@@ -125,7 +125,6 @@ import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { ContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
-import { OutcomePrd } from "./outcome-prd";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
   RoomSharingReactionControls,
@@ -1944,11 +1943,6 @@ export function RoomBoard({
           ) : undefined
         }
         outcomeNextSteps={outcomeNextSteps}
-        outcomePrd={
-          roomState.outcomePublished ? (
-            <OutcomePrd key={`prd-${roomId}`} roomId={roomId} />
-          ) : undefined
-        }
         outcomeMockup={
           roomState.outcomePublished ? (
             <OutcomeMockup
