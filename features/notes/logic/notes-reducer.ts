@@ -149,6 +149,7 @@ export function applyServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "outcome-break:updated":
     case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":

@@ -337,6 +337,8 @@ function connectWithSnapshot(
     roomName?: string | null;
     continuation?: RoomContinuation;
     stitchPrompt?: StitchPromptState;
+    outcomeBreakSeen?: boolean;
+    prdCard?: { x: number; y: number };
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -365,6 +367,10 @@ function connectWithSnapshot(
       ...(options?.flowSteps ? { flowSteps: options.flowSteps } : {}),
       ...(options?.continuation ? { continuation: options.continuation } : {}),
       ...(options?.stitchPrompt ? { stitchPrompt: options.stitchPrompt } : {}),
+      ...(options?.outcomeBreakSeen === undefined
+        ? {}
+        : { outcomeBreakSeen: options.outcomeBreakSeen }),
+      ...(options?.prdCard ? { prdCard: options.prdCard } : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
@@ -1923,6 +1929,124 @@ describe("サーバーメッセージ → 画面反映", () => {
       expect(screen.queryByRole("button", { name: "PRD を作る" })).toBeNull(),
     );
     expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("完了して成果の盤面に着いた人の最初の 1 回だけ「一区切り！」を出し、出したら覚えてもらい、選んだ道へ進む", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+    expectSent(socket, { type: "outcome-break:seen" });
+    // 見たと覚えた返事が届いても、出している 1 枚は閉じない。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "outcome-break:updated",
+        seen: true,
+      }),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "PRD を作る" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull(),
+    );
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place"),
+    ).toHaveLength(1);
+    // 閉じた後も、同じ次の道が台紙のそばの札に残る。
+    expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("2 人目には始まった道に見本を添え、「持って帰る」で保存・共有の 1 枚へ移る", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+      prdCard: { x: 4000, y: 0 },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+    expect(
+      within(dialog)
+        .getByRole("button", { name: /PRD を作る/ })
+        .querySelector("[data-path-thumb]"),
+    ).not.toBeNull();
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "モックアップを考える" })
+        .querySelector("[data-path-thumb]"),
+    ).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "持って帰る" }));
+    const exportDialog = await screen.findByRole("dialog", {
+      name: "成果を保存・共有する",
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(exportDialog.contains(document.activeElement)).toBe(true),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("もう一区切りを見た人には出さない", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await screen.findByTestId("outcome-rim");
+    expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
+    expect(socket.sent.some((raw) => raw.includes("outcome-break:seen"))).toBe(
+      false,
+    );
     vi.unstubAllGlobals();
   });
 

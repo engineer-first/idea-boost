@@ -2372,5 +2372,11 @@
     "resultNote": "案ごとの合計です。結果を見て「決定する」で選べます",
     "resultEmpty": "投資した案はありません",
     "resultDismiss": "閉じる"
+  },
+  "outcomeBreak": {
+    "title": "一区切り！",
+    "decided": "決定",
+    "board": "盤面を見る",
+    "started": "進めています"
   }
 }

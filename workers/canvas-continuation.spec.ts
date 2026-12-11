@@ -531,6 +531,79 @@ describe("成果からキャンバスで続ける", () => {
     again.close();
   });
 
+  it("一区切りの案内を見たことは人ごとに覚え、入り直しても本人にだけ出さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    expect(
+      ((await first.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(false);
+    first.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    // 本人の接続にだけ、覚えたことを返す。
+    expect(await first.next()).toEqual({
+      type: "outcome-break:updated",
+      seen: true,
+    });
+    first.close();
+    const again = await connectRoomAs(host, roomId);
+    expect(
+      ((await again.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(true);
+    again.close();
+    const other = await connectRoomAs(guest, roomId);
+    expect(
+      ((await other.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(false);
+    other.close();
+  });
+
+  it("続きのルームでなければ、一区切りの案内のことは入室時の状態に入れず、見たと送っても覚えない", async () => {
+    const room = await createRoomAs(host);
+    const socket = await connectRoomAs(host, room.roomId);
+    expect(
+      ((await socket.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBeUndefined();
+    socket.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    socket.close();
+    const again = await connectRoomAs(host, room.roomId);
+    await again.next();
+    again.close();
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT COUNT(*) AS n FROM outcome_break_seen")
+          .one().n,
+      ).toBe(0);
+    });
+  });
+
+  it("一区切りの案内を見たことは、同じ部屋のほかの人の接続へは配らない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const mine = await connectRoomAs(host, roomId);
+    await mine.next();
+    const theirs = await connectRoomAs(guest, roomId);
+    await theirs.next();
+    mine.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    expect(await mine.next()).toEqual({
+      type: "outcome-break:updated",
+      seen: true,
+    });
+    // 全員に配る札を置き、ほかの人に届く次の知らせがそれであることを見る。
+    mine.ws.send(JSON.stringify({ type: "prd-card:place", x: 0, y: 0 }));
+    let message = (await theirs.next()) as { type: string };
+    while (
+      message.type === "presence:updated" ||
+      message.type === "member:joined"
+    )
+      message = (await theirs.next()) as { type: string };
+    expect(message.type).toBe("prd-card:updated");
+    mine.close();
+    theirs.close();
+  });
+
   it("札が無いと動かせず、閉じた続きのルームには PRD の札を置けない", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
@@ -962,6 +1035,25 @@ describe("成果からキャンバスで続ける", () => {
       expect(
         state.storage.sql
           .exec("SELECT user_id FROM stitch_prompt_drafts")
+          .toArray(),
+      ).toEqual([{ user_id: host.sub }]);
+    });
+  });
+
+  it("抜けた人の、一区切りの案内を見た印は、抜けたときに消す（後で退会しても届かないため）", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    await runInRoomDO(roomId, async (instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO outcome_break_seen(user_id, seen_at) VALUES (?, 0), (?, 0)",
+        guest.sub,
+        host.sub,
+      );
+      await instance.leave(guest.sub);
+      expect(
+        state.storage.sql
+          .exec("SELECT user_id FROM outcome_break_seen")
           .toArray(),
       ).toEqual([{ user_id: host.sub }]);
     });

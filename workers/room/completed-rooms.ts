@@ -489,6 +489,7 @@ export class CompletedRoomStorage {
           "free_investment_departed",
           "stitch_prompt_drafts",
           "stitch_prompt_examples",
+          "outcome_break_seen",
           "phase_rollback_checkpoints",
           "progress_history_outbox",
           "progress_history",

@@ -68,6 +68,7 @@ const ALL_TABLES = [
   "note_vote_stickers",
   "note_votes",
   "notes",
+  "outcome_break_seen",
   "outcome_continuation",
   "outcome_follow_through",
   "outcome_graph_answers",

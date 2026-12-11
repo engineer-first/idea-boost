@@ -466,6 +466,7 @@ export function applyMemberServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "outcome-break:updated":
     case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
@@ -579,6 +580,7 @@ export function applyVotingCompletionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "outcome-break:updated":
     case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
@@ -696,6 +698,7 @@ export function applyDecisionServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "outcome-break:updated":
     case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
@@ -827,6 +830,7 @@ export function applyPhaseServerMessage(
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
+    case "outcome-break:updated":
     case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
