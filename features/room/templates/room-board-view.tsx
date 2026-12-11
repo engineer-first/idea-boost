@@ -4029,9 +4029,11 @@ export function RoomBoardView({
               />
               {sidePanel ? (
                 // 外の箱は高さを持たないので押せなくし、中の欄（fixed）を占有に数えさせる。
+                // data-board-side-panel：右の欄の間は、ふきだしの入力欄を欄の左へ寄せる（room-board-canvas）。
                 <div
                   style={{ pointerEvents: "none" }}
                   data-board-fit-edge={isPhoneBoard ? "bottom" : "right"}
+                  data-board-side-panel={isPhoneBoard ? undefined : ""}
                 >
                   {sidePanel}
                 </div>

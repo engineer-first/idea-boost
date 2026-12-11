@@ -9,7 +9,7 @@ function setup(overrides: Partial<PrdBoardCardProps> = {}) {
     sections: [],
     getZoom: () => 2,
     onMove: vi.fn(),
-    onOpen: vi.fn(),
+    onViewChange: vi.fn(),
     ...overrides,
   } satisfies PrdBoardCardProps;
   render(<PrdBoardCard {...props} />);
@@ -43,9 +43,34 @@ describe("PrdBoardCard", () => {
     expect(props.onMove).not.toHaveBeenCalled();
   });
 
-  it("「全画面で開く」で開く", () => {
+  it("「全画面で開く」で全画面に切り替える", () => {
     const { props } = setup();
     fireEvent.click(screen.getByRole("button", { name: "全画面で開く" }));
-    expect(props.onOpen).toHaveBeenCalledTimes(1);
+    expect(props.onViewChange).toHaveBeenCalledWith("full");
+  });
+
+  it("横に並べられないときは「横に並べて開く」を出さない", () => {
+    setup({ sideAvailable: false });
+    expect(
+      screen.queryByRole("button", { name: "横に並べて開く" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("読むだけの札の中を押すと、横に並べて開く", () => {
+    const sections = [
+      { key: "problem" as const, label: "課題", body: "探す", byAi: false },
+    ];
+    const { props } = setup({ sections });
+    fireEvent.click(screen.getByText("探す"));
+    expect(props.onViewChange).toHaveBeenCalledWith("side");
+  });
+
+  it("横に並べられないときは、札の中を押すと全画面で開く", () => {
+    const sections = [
+      { key: "problem" as const, label: "課題", body: "探す", byAi: false },
+    ];
+    const { props } = setup({ sections, sideAvailable: false });
+    fireEvent.click(screen.getByText("探す"));
+    expect(props.onViewChange).toHaveBeenCalledWith("full");
   });
 });

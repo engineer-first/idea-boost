@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
@@ -69,13 +70,15 @@ function renderCard(
   props: Partial<Parameters<typeof ContinuationPrd>[0]> = {},
 ) {
   const fake = connected();
-  const onOpenChange = vi.fn();
+  const onViewChange = vi.fn();
   const view = render(
     <ContinuationPrd
       originRoomId="11111111-1111-4111-8111-111111111111"
       card={{ x: 100, y: 200 }}
-      open={false}
-      onOpenChange={onOpenChange}
+      view="board"
+      onViewChange={onViewChange}
+      inlineEditable
+      sideHost={null}
       getZoom={() => 1}
       onMove={vi.fn()}
       materials={() => materials}
@@ -83,7 +86,7 @@ function renderCard(
       {...props}
     />,
   );
-  return { ...view, fake, onOpenChange };
+  return { ...view, fake, onViewChange };
 }
 
 it("盤面の札に節の名前と書いた文字の初めを出し、ほかの人が書くとその場で変わる", async () => {
@@ -118,7 +121,7 @@ it("人や AI がすでに書いた節には、決めた内容を入れない", 
 
 it("全画面で「画面と流れ」に、盤面の画面と投資の合計を名前なしで写す", async () => {
   stubPrdApi(prdResponseFixture());
-  const { fake } = renderCard({ open: true });
+  const { fake } = renderCard({ view: "full" });
   const screens = await screen.findByRole("group", { name: "画面と流れ" });
   fireEvent.click(
     within(screens).getByRole("button", { name: "盤面の画面と投資を入れる" }),
@@ -131,7 +134,7 @@ it("全画面で「画面と流れ」に、盤面の画面と投資の合計を�
 
 it("盤面に材料が無ければ、入れるボタンを押せない", async () => {
   stubPrdApi(prdResponseFixture());
-  renderCard({ open: true, materials: () => null });
+  renderCard({ view: "full", materials: () => null });
   const screens = await screen.findByRole("group", { name: "画面と流れ" });
   expect(
     within(screens).getByRole("button", { name: "盤面の画面と投資を入れる" }),
@@ -143,7 +146,7 @@ it("書きかけの節から、節の名前を入れた一文で自分の Claude
     ...prdResponseFixture(),
     connector: { url: "https://ideaboost.test/api/mcp" },
   });
-  const { fake } = renderCard({ open: true });
+  const { fake } = renderCard({ view: "full" });
   await screen.findByRole("group", { name: "課題" });
   act(() => fake.text("problem").insert(0, "空きコマに"));
   const problem = screen.getByRole("group", { name: "課題" });
@@ -163,7 +166,7 @@ it("自分の AI が待ち受けていれば、外へ移らずにその場で節
   const ask = vi.fn();
   const cancel = vi.fn();
   const { fake, rerender } = renderCard({
-    open: true,
+    view: "full",
     ai: { listening: true, pending: () => null, ask, cancel },
   });
   await screen.findByRole("group", { name: "課題" });
@@ -183,8 +186,10 @@ it("自分の AI が待ち受けていれば、外へ移らずにその場で節
     <ContinuationPrd
       originRoomId="11111111-1111-4111-8111-111111111111"
       card={{ x: 100, y: 200 }}
-      open
-      onOpenChange={vi.fn()}
+      view="full"
+      onViewChange={vi.fn()}
+      inlineEditable
+      sideHost={null}
       getZoom={() => 1}
       onMove={vi.fn()}
       materials={() => materials}
@@ -225,8 +230,10 @@ it("自分の AI が節に答えたら、だれが書いたかを読み直して
     <ContinuationPrd
       originRoomId="11111111-1111-4111-8111-111111111111"
       card={{ x: 100, y: 200 }}
-      open={false}
-      onOpenChange={vi.fn()}
+      view="board"
+      onViewChange={vi.fn()}
+      inlineEditable
+      sideHost={null}
       getZoom={() => 1}
       onMove={vi.fn()}
       materials={() => materials}
@@ -237,11 +244,107 @@ it("自分の AI が節に答えたら、だれが書いたかを読み直して
   await vi.waitFor(() => expect(gets()).toBe(before + 1));
 });
 
-it("札の「全画面で開く」で開く", async () => {
+it("盤面の札の上で、その場で節を読んで書ける", async () => {
   stubPrdApi(prdResponseFixture());
-  const { onOpenChange } = renderCard();
-  fireEvent.click(await screen.findByRole("button", { name: "全画面で開く" }));
-  expect(onOpenChange).toHaveBeenCalledWith(true);
+  renderCard();
+  const card = await screen.findByRole("region", { name: "PRD" });
+  const problem = await within(card).findByRole("group", { name: "課題" });
+  expect(within(problem).getByRole("textbox")).toBeVisible();
+});
+
+it("札を書けない大きさのときは、札では読むだけにし、横・全画面へ移れる", async () => {
+  stubPrdApi(prdResponseFixture());
+  const { onViewChange } = renderCard({ inlineEditable: false });
+  const card = await screen.findByRole("region", { name: "PRD" });
+  await within(card).findByText("画面と流れ");
+  expect(within(card).queryByRole("textbox")).toBeNull();
+  fireEvent.click(within(card).getByRole("button", { name: "横に並べて開く" }));
+  expect(onViewChange).toHaveBeenLastCalledWith("side");
+  fireEvent.click(within(card).getByRole("button", { name: "全画面で開く" }));
+  expect(onViewChange).toHaveBeenLastCalledWith("full");
+});
+
+it("横に並べて開くと札は読むだけになり、横の欄で書ける。横から全画面・盤面へ 1 回で移れる", async () => {
+  stubPrdApi(prdResponseFixture());
+  const host = document.createElement("div");
+  document.body.append(host);
+  const { onViewChange } = renderCard({ view: "side", sideHost: host });
+  const side = await screen.findByRole("complementary", { name: "PRD" });
+  expect(
+    within(await within(side).findByRole("group", { name: "課題" })).getByRole(
+      "textbox",
+    ),
+  ).toBeVisible();
+  const card = screen.getByRole("region", { name: "PRD" });
+  expect(within(card).queryByRole("textbox")).toBeNull();
+  fireEvent.click(within(side).getByRole("button", { name: "全画面で開く" }));
+  expect(onViewChange).toHaveBeenLastCalledWith("full");
+  fireEvent.click(within(side).getByRole("button", { name: "盤面で開く" }));
+  expect(onViewChange).toHaveBeenLastCalledWith("board");
+  host.remove();
+});
+
+it("全画面から、横・盤面へ 1 回で移れる", async () => {
+  stubPrdApi(prdResponseFixture());
+  const { onViewChange } = renderCard({ view: "full" });
+  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  await within(dialog).findByRole("group", { name: "課題" });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "横に並べて開く" }),
+  );
+  expect(onViewChange).toHaveBeenLastCalledWith("side");
+  fireEvent.click(within(dialog).getByRole("button", { name: "盤面で開く" }));
+  expect(onViewChange).toHaveBeenLastCalledWith("board");
+});
+
+// jsdom は文字の位置を測れないので、カーソルを置いたときの測りを空の矩形で代える。
+function stubTextMeasure() {
+  Range.prototype.getClientRects ??= () =>
+    Object.assign([] as DOMRect[], {
+      item: () => null,
+    }) as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
+it("開き方を変えても、打っていた節とカーソルの位置を保つ", async () => {
+  stubTextMeasure();
+  stubPrdApi(prdResponseFixture());
+  const host = document.createElement("div");
+  document.body.append(host);
+  const { fake, rerender } = renderCard({ view: "side", sideHost: host });
+  const side = await screen.findByRole("complementary", { name: "PRD" });
+  const users = await within(side).findByRole("group", { name: "使う人" });
+  act(() => fake.text("users").insert(0, "通勤する人"));
+  const editor = users.querySelector(".cm-editor");
+  if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const before = EditorView.findFromDOM(editor);
+  if (!before) throw new Error("入力欄がありません");
+  act(() => {
+    before.focus();
+    before.dispatch({ selection: { anchor: 2 } });
+  });
+  rerender(
+    <ContinuationPrd
+      originRoomId="11111111-1111-4111-8111-111111111111"
+      card={{ x: 100, y: 200 }}
+      view="full"
+      onViewChange={vi.fn()}
+      inlineEditable
+      sideHost={host}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+      materials={() => materials}
+      connect={fake.connect}
+    />,
+  );
+  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  const again = within(dialog).getByRole("group", { name: "使う人" });
+  const next = again.querySelector(".cm-editor");
+  if (!(next instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const after = EditorView.findFromDOM(next);
+  await vi.waitFor(() => expect(after?.hasFocus).toBe(true));
+  expect(after?.state.selection.main.head).toBe(2);
+  host.remove();
 });
 
 it("成果の PRD を読み込めないと、札に読み込めないことを出す", async () => {
@@ -249,7 +352,7 @@ it("成果の PRD を読み込めないと、札に読み込めないことを�
     "fetch",
     vi.fn(async () => new Response(null, { status: 404 })),
   );
-  renderCard();
+  renderCard({ inlineEditable: false });
   expect(
     await screen.findByText(
       "PRD を読み込めませんでした。全画面で開くと読み込み直せます。",

@@ -21,8 +21,10 @@ const meta = {
   args: {
     originRoomId: completedRoomFixture().roomId,
     card: { x: 40, y: 24 },
-    open: false,
-    onOpenChange: fn(),
+    view: "board",
+    onViewChange: fn(),
+    inlineEditable: false,
+    sideHost: null,
     getZoom: () => 1,
     onMove: fn(),
     materials: (): PrdBoardMaterials | null => prdBoardMaterialsFixture(),
@@ -33,14 +35,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 盤面の札。成果の PRD と同じ文字が出る。 */
-export const OnBoard: Story = { name: "盤面の札" };
+/** 盤面を小さく見ているときの札。成果の PRD と同じ文字を読むだけにし、開き方を選んでもらう。 */
+export const OnBoard: Story = { name: "盤面の札（読むだけ）" };
+
+/** 盤面の札の上でその場で書く。 */
+export const OnBoardInline: Story = {
+  name: "盤面の札（その場で書く）",
+  args: { inlineEditable: true },
+};
 
 /** 全画面。「画面と流れ」に盤面の材料を入れるボタンが出る。 */
-export const FullScreen: Story = { name: "全画面", args: { open: true } };
+export const FullScreen: Story = { name: "全画面", args: { view: "full" } };
 
 /** 盤面にまだ画面も投資も無い。材料を入れるボタンは押せず、わけを添える。 */
 export const NoMaterials: Story = {
   name: "材料なし",
-  args: { open: true, materials: () => null },
+  args: { view: "full", materials: () => null },
 };

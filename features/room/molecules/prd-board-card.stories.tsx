@@ -47,7 +47,7 @@ const meta = {
     ],
     getZoom: () => 1,
     onMove: fn(),
-    onOpen: fn(),
+    onViewChange: fn(),
   },
 } satisfies Meta<typeof PrdBoardCard>;
 export default meta;
@@ -59,6 +59,18 @@ export const Default: Story = { name: "書きかけ" };
 export const Loading: Story = {
   name: "読み込み中",
   args: { sections: null },
+};
+
+/** 札の上でその場で書くとき。中身は ContinuationPrd の stories で確かめる。 */
+export const WithSheet: Story = {
+  name: "その場で書く枠",
+  args: {
+    children: (
+      <p className="text-sm text-muted-foreground">
+        ここに PRD の文書が入ります。
+      </p>
+    ),
+  },
 };
 
 export const Unavailable: Story = {

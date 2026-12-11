@@ -3127,7 +3127,7 @@ export function RoomBoardCanvas({
           <div
             ref={bottomHudRef}
             data-board-fit-edge="bottom"
-            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px]"
+            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"
           >
             {freeFollowControl}
             {penActive ? (

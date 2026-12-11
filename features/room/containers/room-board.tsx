@@ -118,11 +118,12 @@ import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { PrdCardTool } from "../molecules/prd-card-tool";
+import type { PrdView } from "../molecules/prd-view-switch";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
-import { ContinuationPrd } from "./continuation-prd";
+import { ContinuationPrd, PRD_INLINE_MIN_ZOOM } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomeReflection } from "./outcome-reflection";
@@ -1542,7 +1543,14 @@ export function RoomBoard({
     : null;
   const prdCard = roomState.prdCard;
   const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
-  const [prdOpen, setPrdOpen] = useState(false);
+  // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
+  const [prdView, setPrdView] = useState<PrdView>("board");
+  const [prdSideHost, setPrdSideHost] = useState<HTMLDivElement | null>(null);
+  // 画面の指示の欄を開いたら、横の PRD は盤面の札へ戻す。
+  useEffect(() => {
+    if (stitchPrompt.open)
+      setPrdView((view) => (view === "side" ? "board" : view));
+  }, [stitchPrompt.open]);
   const prdRevealPending = useRef(false);
   const revealWorldCenter = boardInteractions.revealWorldCenter;
   const revealPrdCard = useCallback(
@@ -1553,6 +1561,16 @@ export function RoomBoard({
       }),
     [revealWorldCenter],
   );
+  const changePrdView = useCallback(
+    (next: PrdView) => {
+      // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
+      if (next === "side") stitchPrompt.setOpen(false);
+      // 盤面で開くときは、札の所へ移る。
+      if (next === "board" && prdCard) revealPrdCard(prdCard);
+      setPrdView(next);
+    },
+    [stitchPrompt.setOpen, prdCard, revealPrdCard],
+  );
   // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
   useEffect(() => {
     if (!prdCard || !prdRevealPending.current) return;
@@ -1561,7 +1579,7 @@ export function RoomBoard({
   }, [prdCard, revealPrdCard]);
   const pressPrdTool = useCallback(() => {
     // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
-    if (isPhoneBoard) setPrdOpen(true);
+    if (isPhoneBoard) setPrdView("full");
     if (prdCard) {
       revealPrdCard(prdCard);
       return;
@@ -1616,8 +1634,14 @@ export function RoomBoard({
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
-                open={prdOpen}
-                onOpenChange={setPrdOpen}
+                view={prdView}
+                onViewChange={changePrdView}
+                // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
+                inlineEditable={
+                  !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
+                }
+                sideHost={prdSideHost}
+                sideAvailable={!isPhoneBoard}
                 disabled={connectionStatus !== "open"}
                 getZoom={() =>
                   (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
@@ -2049,7 +2073,14 @@ export function RoomBoard({
           ) : undefined
         }
         sidePanel={
-          freeBoardPhase && stitchPrompt.open ? (
+          freeBoardPhase &&
+          !stitchPrompt.open &&
+          prdView === "side" &&
+          prdOrigin &&
+          prdCard &&
+          !isPhoneBoard ? (
+            <div ref={setPrdSideHost} />
+          ) : freeBoardPhase && stitchPrompt.open ? (
             <StitchPromptPanel
               text={stitchPrompt.text}
               openBlanks={stitchPrompt.openBlanks}

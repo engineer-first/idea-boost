@@ -8,31 +8,42 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import type * as Y from "yjs";
 import type { PrdCard } from "@/contracts/canvas-continuation";
 import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
+import { claudeStartUrl } from "../logic/claude-start-url";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
+import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import {
   PrdBoardCard,
   type PrdBoardCardSection,
 } from "../molecules/prd-board-card";
-import {
-  claudeStartUrl,
-  PrdConnectorGuide,
-} from "../molecules/prd-connector-guide";
+import { PrdSidePanel } from "../molecules/prd-side-panel";
+import type { PrdView } from "../molecules/prd-view-switch";
 import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
+
+/** 札の上でその場で書ける拡大率（盤面の実際の倍率）の下限。表示の 100% がおよそ 0.75 で、これより小さいと文字が読めず、打つ位置も合わせにくい。 */
+export const PRD_INLINE_MIN_ZOOM = 0.7;
 
 export type ContinuationPrdProps = {
   /** 元の成果。札の中身はこの成果の PRD（ADR 0052）。 */
   originRoomId: string;
   card: PrdCard;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** いまの開き方。盤面の札・横・全画面のどれも同じ文書を開く。 */
+  view: PrdView;
+  onViewChange: (view: PrdView) => void;
+  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では読むだけにする。 */
+  inlineEditable: boolean;
+  /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
+  sideHost: HTMLElement | null;
+  /** スマホ縦は横に並べられない。 */
+  sideAvailable?: boolean;
   disabled?: boolean;
   getZoom: () => number;
   onMove: (x: number, y: number) => void;
@@ -81,13 +92,17 @@ function useSectionBodies(doc: Y.Doc | null): Record<string, string> | null {
 
 /**
  * 続きのキャンバスの PRD の札（ADR 0052）。元の成果の PRD をそのまま開く窓で、成果の画面と同じ文字が同時に動く。
- * 盤面には節の一覧を、全画面では成果の PRD の欄を出す。まだ誰も書いていない課題・解決策には決めた内容を入れる。
+ * 開き方は 3 つ：盤面の札の上でその場で・盤面の横に並べて・全画面。どれも同じ 1 つの文書と接続を使い、
+ * 開き方を変えても打っていた節とカーソルの位置を保つ。まだ誰も書いていない課題・解決策には決めた内容を入れる。
  */
 export function ContinuationPrd({
   originRoomId,
   card,
-  open,
-  onOpenChange,
+  view,
+  onViewChange,
+  inlineEditable,
+  sideHost,
+  sideAvailable = true,
   disabled = false,
   getZoom,
   onMove,
@@ -97,6 +112,11 @@ export function ContinuationPrd({
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
+  // 打っていた節とカーソル。開き方を変えたときに、新しく開いた文書へ戻す。
+  const caret = useRef<PrdCaret | null>(null);
+  const onCaretChange = useCallback((next: PrdCaret) => {
+    caret.current = next;
+  }, []);
   const tMaterials = useTranslations("app.prdCard.materials");
   const { data, loading, loadError, load, write, prdDoc } = useOutcomePrd(
     originRoomId,
@@ -146,6 +166,46 @@ export function ContinuationPrd({
     data?.connector !== undefined &&
     !data.connector.signInRequired;
 
+  const sheet = (compact: boolean) => (
+    <OutcomePrdView
+      data={data}
+      loading={loading}
+      loadError={loadError}
+      onRetry={() => void load()}
+      doc={prdDoc.doc}
+      awareness={prdDoc.awareness}
+      status={prdDoc.status}
+      peers={prdDoc.peers}
+      onReload={() => window.location.reload()}
+      materials={{
+        available: current !== null,
+        build: () => {
+          const latest = materials();
+          return latest
+            ? prdBoardMaterialsText(latest, (key, values) =>
+                tMaterials(key as Parameters<typeof tMaterials>[0], values),
+              )
+            : null;
+        },
+      }}
+      aiAsk={ai}
+      continueUrl={
+        continueAllowed
+          ? (_section: PrdSectionKey, label: string) =>
+              claudeStartUrl(
+                tCard("continuePrompt", {
+                  roomId: originRoomId,
+                  section: label,
+                }),
+              )
+          : undefined
+      }
+      caret={caret.current}
+      onCaretChange={onCaretChange}
+      compact={compact}
+    />
+  );
+  const side = view === "side" && sideAvailable && sideHost !== null;
   return (
     <>
       <PrdBoardCard
@@ -156,51 +216,25 @@ export function ContinuationPrd({
         disabled={disabled}
         getZoom={getZoom}
         onMove={onMove}
-        onOpen={() => onOpenChange(true)}
-      />
-      <PrdCardDialog open={open} onOpenChange={onOpenChange}>
-        <OutcomePrdView
-          data={data}
-          loading={loading}
-          loadError={loadError}
-          onRetry={() => void load()}
-          doc={prdDoc.doc}
-          awareness={prdDoc.awareness}
-          status={prdDoc.status}
-          peers={prdDoc.peers}
-          onReload={() => window.location.reload()}
-          guide={
-            data?.connector ? (
-              <PrdConnectorGuide
-                roomId={originRoomId}
-                signInRequired={data.connector.signInRequired}
-              />
-            ) : undefined
-          }
-          materials={{
-            available: current !== null,
-            build: () => {
-              const latest = materials();
-              return latest
-                ? prdBoardMaterialsText(latest, (key, values) =>
-                    tMaterials(key as Parameters<typeof tMaterials>[0], values),
-                  )
-                : null;
-            },
-          }}
-          aiAsk={ai}
-          continueUrl={
-            continueAllowed
-              ? (section: PrdSectionKey, label: string) =>
-                  claudeStartUrl(
-                    tCard("continuePrompt", {
-                      roomId: originRoomId,
-                      section: label,
-                    }),
-                  )
-              : undefined
-          }
-        />
+        onViewChange={onViewChange}
+        sideAvailable={sideAvailable}
+      >
+        {view === "board" && inlineEditable ? sheet(true) : null}
+      </PrdBoardCard>
+      {side
+        ? createPortal(
+            <PrdSidePanel onViewChange={onViewChange}>
+              {sheet(false)}
+            </PrdSidePanel>,
+            sideHost,
+          )
+        : null}
+      <PrdCardDialog
+        open={view === "full"}
+        onViewChange={onViewChange}
+        sideAvailable={sideAvailable}
+      >
+        {sheet(false)}
       </PrdCardDialog>
     </>
   );

@@ -71,11 +71,16 @@ it("文書がそろうまでは読み込み中にし、そろったら節を出�
   });
   const problem = await screen.findByRole("group", { name: "課題" });
   expect(within(problem).getByText("仲間が見つからない")).toBeVisible();
-  // 空の節は畳み、書くと決めたら開く。保存のボタンは無い（打った分はすぐ届く）。
+  // 1 枚の文書として描く。節の名前は見出しだけで、説明・「書く」ボタン・保存のボタンは無い。
+  // 空の節も入力欄を開いたままにし、そのまま打てる。
   const users = screen.getByRole("group", { name: "使う人" });
   expect(
-    within(users).getByRole("button", { name: "使う人を書く" }),
+    within(users).getByRole("heading", { level: 3, name: "使う人" }),
   ).toBeVisible();
+  expect(within(users).getByRole("textbox")).toBeVisible();
+  expect(within(users).queryByRole("button")).toBeNull();
+  expect(screen.queryByText("誰の、どんな困りごとを解くか。")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "PRD の下書き" })).toBeNull();
   expect(screen.queryByRole("button", { name: "保存する" })).toBeNull();
   act(() => fake.text("users").insert(0, "通勤する人"));
   expect(await within(users).findByText("通勤する人")).toBeVisible();
@@ -192,7 +197,7 @@ it("読み込めないときは知らせて、もう一度読み込める", asyn
   expect(await screen.findByRole("group", { name: "課題" })).toBeVisible();
 });
 
-it("つなげる人には、自分の AI で書く案内と、この成果から Claude で始めるリンクを出し、つなぐダイアログを開ける", async () => {
+it("自分の AI で書く案内の箱は、文書の中に出さない（つなぐのは画面の上の入口から）", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -210,86 +215,12 @@ it("つなげる人には、自分の AI で書く案内と、この成果から
         connections: [],
       })}
     >
-      <OutcomePrd
-        roomId="9c7a1e2b-1111-4111-8111-111111111111"
-        connect={connected().connect}
-      />
-    </AiConnectProvider>,
-  );
-  const guide = await screen.findByRole("region", {
-    name: "自分の AI で書く",
-  });
-  const start = within(guide).getByRole("link", { name: /Claude で始める/ });
-  const href = new URL(start.getAttribute("href") ?? "");
-  expect(href.origin).toBe("https://claude.ai");
-  expect(href.searchParams.get("q")).toContain(
-    "9c7a1e2b-1111-4111-8111-111111111111",
-  );
-  expect(start).toHaveAttribute("target", "_blank");
-  fireEvent.click(
-    within(guide).getByRole("button", { name: "自分の AI をつなぐ" }),
-  );
-  expect(
-    await screen.findByRole("dialog", { name: "自分の AI をつなぐ" }),
-  ).toBeVisible();
-});
-
-it("つなげない人・環境には、自分の AI の案内を出さない", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        Response.json({ ...emptyPrdResponseFixture(), connector: null }),
-      ),
-  );
-  render(<OutcomePrd roomId="room" connect={connected().connect} />);
-  await screen.findByRole("group", { name: "課題" });
-  expect(screen.queryByRole("region", { name: "自分の AI で書く" })).toBeNull();
-});
-
-it("ゲストには、この成果から始めるリンクを出さず、つなぐダイアログ（ログインしてつなぐ）への入口だけを出す", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue(
-      Response.json({
-        ...emptyPrdResponseFixture(),
-        connector: {
-          url: "https://ideaboost.test/api/mcp",
-          signInRequired: true,
-        },
-      }),
-    ),
-  );
-  render(
-    <AiConnectProvider
-      signIn={vi.fn()}
-      fetchConnections={async () => ({
-        url: "https://ideaboost.test/api/mcp",
-        signInRequired: true,
-        connections: [],
-      })}
-    >
       <OutcomePrd roomId="room" connect={connected().connect} />
     </AiConnectProvider>,
   );
-  const guide = await screen.findByRole("region", {
-    name: "自分の AI で書く",
-  });
-  expect(
-    within(guide).queryByRole("link", { name: /Claude で始める/ }),
-  ).toBeNull();
-  fireEvent.click(
-    within(guide).getByRole("button", { name: "自分の AI をつなぐ" }),
-  );
-  const dialog = await screen.findByRole("dialog", {
-    name: "自分の AI をつなぐ",
-  });
-  expect(
-    await within(dialog).findByRole("button", {
-      name: "Google でログインしてつなぐ",
-    }),
-  ).toBeVisible();
+  await screen.findByRole("group", { name: "課題" });
+  expect(screen.queryByRole("region", { name: "自分の AI で書く" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Claude で始める/ })).toBeNull();
 });
 
 it("本文を全部消しても、開いた入力欄は閉じない（打ち直せる）", async () => {
@@ -353,7 +284,7 @@ function stubTextMeasure() {
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 }
 
-it("節の入力欄で「/」から決めた課題を入れ、「自分の AI に頼む」でつなぐ案内へ移る", async () => {
+it("節の入力欄で「/」から決めた課題を入れる", async () => {
   const data = {
     ...prdResponseFixture(),
     connector: { url: "https://ideaboost.test/api/mcp" },
@@ -390,9 +321,7 @@ it("節の入力欄で「/」から決めた課題を入れ、「自分の AI �
   expect(fake.text("problem").toString()).toBe(
     `${data.sections[0].body}\n${data.source.issue}`,
   );
+  // つなぐ案内の箱は文書に無いので、「/」にも出さない。
   typeSlash();
-  fireEvent.mouseDown(screen.getByRole("option", { name: "自分の AI に頼む" }));
-  expect(
-    screen.getByRole("region", { name: "自分の AI で書く" }).parentElement,
-  ).toHaveFocus();
+  expect(screen.queryByRole("option", { name: "自分の AI に頼む" })).toBeNull();
 });

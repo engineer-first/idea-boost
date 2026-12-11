@@ -7,6 +7,7 @@ import type {
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
 import type { GraphPlaceKind } from "@/contracts/outcome-graph";
+import { claudeStartUrl } from "../logic/claude-start-url";
 import {
   graphBoardLayout,
   graphBoardPosition,
@@ -22,7 +23,6 @@ import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
 import { GraphComposer } from "../molecules/graph-composer";
-import { claudeStartUrl } from "../molecules/prd-connector-guide";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
 
 type Rect = { x: number; y: number; width: number; height: number };
