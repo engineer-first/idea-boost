@@ -113,6 +113,24 @@ export function dotVoteRemainingLabel(
     : `${kindTag} ${label}シール 残り${remaining}票`;
 }
 
+// 札の取り消しボタンの読み上げ名。取り消しは常に1票ずつ。札に見えている票数を必ず含める
+// （WCAG 2.5.3 Label in Name）。2票以上は何票のうちの1票かを添える。
+export function dotVoteRemoveLabel(
+  kind: DotVoteKind,
+  phase: DotVotePhase,
+  count: number,
+  locale: "ja" | "en" = "ja",
+): string {
+  const name = dotVoteStickerName(kind, phase, locale);
+  if (locale === "en")
+    return count > 1
+      ? `Withdraw one of ${count} ${name} votes`
+      : `Withdraw ${count} ${name} vote`;
+  return count > 1
+    ? `${name} ${count}票のうち1票を取り消す`
+    : `${name} ${count}票を取り消す`;
+}
+
 // 付箋の上のシールに合わせたときの1行の説明。基準の一文はステップガイドで示すため含めない。
 export function dotVoteStickerTooltip(
   kind: DotVoteKind,

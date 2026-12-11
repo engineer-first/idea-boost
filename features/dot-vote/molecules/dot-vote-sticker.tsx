@@ -12,6 +12,7 @@ import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import {
   type DotVotePhase,
+  dotVoteRemoveLabel,
   dotVoteStickerName,
   dotVoteStickerTooltip,
 } from "../logic/dot-vote";
@@ -107,23 +108,6 @@ function stickerLabel(
 // 種類は並ぶ位置（イチオシ！が左）とアイコンで分かる。
 const DOT_VOTE_AI_TONE =
   "rounded-full border-ai-seat bg-background text-ai-seat";
-
-// 取り消しは常に1票ずつ。2票以上貼ったときだけ、何票のうちの1票かを添える。
-function removeLabel(
-  kind: DotVoteKind,
-  phase: DotVotePhase,
-  count: number,
-  locale: "ja" | "en",
-): string {
-  const name = dotVoteStickerName(kind, phase, locale);
-  if (locale === "en")
-    return count > 1
-      ? `Withdraw one of ${count} ${name} votes`
-      : `Withdraw ${name}`;
-  return count > 1
-    ? `${name} ${count}票のうち1票を取り消す`
-    : `${name}を取り消す`;
-}
 
 // 札の中に、票の数だけシールを少しずつ重ねる（10 枚まで）。手で雑に貼った感じを出すため、
 // シールごとに決まった傾きとずれを付ける。人の票を先に、AI の席の票を後ろ（右）に並べる。
@@ -337,7 +321,7 @@ export function DotVoteSticker({
         <button
           type="button"
           data-state={state}
-          aria-label={removeLabel(kind, phase, count, locale)}
+          aria-label={dotVoteRemoveLabel(kind, phase, count, locale)}
           className={`inline-flex rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
             onDragStart ? "touch-none cursor-grab active:cursor-grabbing" : ""
           } ${state === "pending" ? "animate-pulse" : ""}`}

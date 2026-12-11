@@ -3,6 +3,7 @@ import {
   dotVoteGuidance,
   dotVoteLabels,
   dotVoteRemainingLabel,
+  dotVoteRemoveLabel,
   dotVoteStickerName,
   dotVoteStickerTooltip,
   keyboardVoteStickerPosition,
@@ -34,6 +35,18 @@ describe("投票シールの画面の名前", () => {
     expect(dotVoteStickerTooltip("objective", 1)).toBe("いいね（客観）");
     expect(dotVoteGuidance(1).allowance).toBe("イチオシ！1票・いいね3票");
   });
+
+  it.each([
+    [1, "ja", "「イチオシ！」シール 1票を取り消す"],
+    [3, "ja", "「イチオシ！」シール 3票のうち1票を取り消す"],
+    [1, "en", "Withdraw 1 Top pick! sticker vote"],
+    [3, "en", "Withdraw one of 3 Top pick! sticker votes"],
+  ] as const)(
+    "札の取り消しボタンの読み上げ名は、札に見えている票数 %i を含む（%s）",
+    (count, locale, name) => {
+      expect(dotVoteRemoveLabel("subjective", 3, count, locale)).toBe(name);
+    },
+  );
 
   it("アイデアフェーズは「需要ありそう」のまま", () => {
     expect(dotVoteStickerName("objective", 3)).toBe("「需要ありそう」シール");

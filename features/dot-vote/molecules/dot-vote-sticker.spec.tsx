@@ -56,7 +56,7 @@ describe("DotVoteSticker", () => {
       );
 
       const sticker = screen.getByRole("button", {
-        name: `「${label}」シールを取り消す`,
+        name: `「${label}」シール 1票を取り消す`,
       });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
       act(() => sticker.focus());
@@ -70,7 +70,7 @@ describe("DotVoteSticker", () => {
   );
 
   it.each([
-    [1, "「いいね」シールを取り消す"],
+    [1, "「いいね」シール 1票を取り消す"],
     [3, "「いいね」シール 3票のうち1票を取り消す"],
   ])(
     "%i票のシールの取り消しは「%s」と読み上げ、票数を重ねない",
@@ -217,7 +217,7 @@ describe("DotVoteSticker", () => {
 
     fireEvent.pointerDown(
       screen.getByRole("button", {
-        name: "「需要ありそう」シールを取り消す",
+        name: "「需要ありそう」シール 1票を取り消す",
       }),
       { pointerId: 7, clientX: 20, clientY: 30 },
     );
@@ -241,7 +241,7 @@ describe("DotVoteSticker", () => {
     );
 
     const sticker = screen.getByRole("button", {
-      name: "「需要ありそう」シールを取り消す",
+      name: "「需要ありそう」シール 1票を取り消す",
     });
     fireEvent.pointerDown(sticker, {
       pointerId: 8,
