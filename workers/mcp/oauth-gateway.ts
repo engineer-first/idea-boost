@@ -196,12 +196,16 @@ export async function listAiConnections(
   do {
     const page = await oauth.listUserGrants(userId, { cursor });
     for (const grant of page.items) {
-      // 外す前の許可（一覧に残っているだけのもの）は出さない。createdAt は秒なので、
-      // 外した後に同じつなぐ先を許可した記録があれば残す。
+      // 外す前の許可（一覧に残っているだけのもの）は出さない。createdAt は秒なので、外した後に
+      // 同じつなぐ先を許可した記録があり、この許可がその記録以後に作られたものなら残す。
+      const recorded = connectedAfterDisconnect.get(grant.clientId);
       if (
         disconnectedAt !== null &&
         grant.createdAt * 1000 < disconnectedAt &&
-        !connectedAfterDisconnect.has(grant.clientId)
+        !(
+          recorded !== undefined &&
+          grant.createdAt >= Math.floor(recorded / 1000)
+        )
       )
         continue;
       listedClients.add(grant.clientId);

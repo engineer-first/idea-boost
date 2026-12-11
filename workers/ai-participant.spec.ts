@@ -871,6 +871,16 @@ describe("自分の AI が参加者になる（MCP）", () => {
       values.set(key.name, (await kv.get(key.name)) ?? "");
     expect((await disconnect(owner)).status).toBe(204);
     expect((await list(staleKv(before.keys, values))).connections).toEqual([]);
+
+    // 外してすぐつなぎ直した。古い一覧に外す前の許可が残っていても、出すのは今の 1 つだけ。
+    await connectAi(owner);
+    const current = await kv.list({ prefix });
+    for (const key of current.keys)
+      values.set(key.name, (await kv.get(key.name)) ?? "");
+    expect(
+      (await list(staleKv([...before.keys, ...current.keys], values)))
+        .connections,
+    ).toHaveLength(1);
   });
 
   it("外した AI の、まだ盤面に出していない付箋は、共有のステップでも出さない", async () => {

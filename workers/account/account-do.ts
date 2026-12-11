@@ -125,6 +125,7 @@ const AI_SEAT_ROOMS = "ai-seat-rooms";
 const AI_DISCONNECTED_AT = "ai-disconnected-at";
 const AI_CONNECTIONS = "ai-connections";
 type AiConnectionRecord = { clientId: string; connectedAt: number };
+const AI_CONNECTION_RECORD_MS = 30 * 24 * 60 * 60 * 1000;
 const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
 
 // 各アカウントの要求を直列化する。途中の操作を永続化してから他DOを呼び、
@@ -490,9 +491,14 @@ export class AccountDO extends DurableObject<Env> {
     clientId: string,
     connectedAt: number,
   ): Promise<void> {
-    const connections = await this.aiConnections();
+    // 使われなくなった許可は 30 日で切れるので、それより古い記録は持たない。
+    const connections = (await this.aiConnections()).filter(
+      (entry) =>
+        entry.clientId !== clientId &&
+        connectedAt - entry.connectedAt < AI_CONNECTION_RECORD_MS,
+    );
     await this.ctx.storage.put(AI_CONNECTIONS, [
-      ...connections.filter((entry) => entry.clientId !== clientId),
+      ...connections,
       { clientId, connectedAt },
     ]);
   }
@@ -515,6 +521,8 @@ export class AccountDO extends DurableObject<Env> {
   /** 本人が AI を外した。外した時刻を残し、AI が席を作ったルームを返す。 */
   async markAiDisconnected(): Promise<string[]> {
     await this.ctx.storage.put(AI_DISCONNECTED_AT, Date.now());
+    // 外す前の許可の記録は、もう補いに使わない。
+    await this.ctx.storage.delete(AI_CONNECTIONS);
     return (await this.ctx.storage.get<string[]>(AI_SEAT_ROOMS)) ?? [];
   }
   /** 退会のため、本人の AI が席を作ったルームを返す。 */
