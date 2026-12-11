@@ -368,3 +368,49 @@ it.each(widths(375, 1280))(
     }
   },
 );
+
+it.each(widths(390, 1280))(
+  "付箋が多い 2 軸の場面は、読めない大きさまで縮めず盤面の中で動かせ、軸の名前は盤面に見えている（%ipx）",
+  async (width) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      await page.goto(
+        `${origin}/iframe.html?id=completedrooms-board--mapping-crowded&viewMode=story`,
+      );
+      const notes = page.getByRole("list").getByRole("button");
+      await notes.first().waitFor();
+      expect(await notes.count()).toBe(24);
+      // 付箋の幅は 200。0.7 倍（16px の文字が 11px ほど）より小さくしない。
+      const box = await notes.first().boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(139);
+      const scroller = page.getByRole("list").locator("xpath=../../..");
+      const scrollable = await scroller.evaluate(
+        (el) =>
+          el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
+      );
+      expect(scrollable).toBe(true);
+      const stageBox = await scroller.boundingBox();
+      if (!stageBox) throw new Error("盤面がない");
+      for (const name of ["↑ 価値", "実現のしやすさ →"]) {
+        const label = await page.getByText(name).boundingBox();
+        if (!label) throw new Error(`${name}がない`);
+        expect(label.x).toBeGreaterThanOrEqual(stageBox.x);
+        expect(label.x + label.width).toBeLessThanOrEqual(
+          stageBox.x + stageBox.width,
+        );
+        expect(label.y).toBeGreaterThanOrEqual(stageBox.y);
+        expect(label.y + label.height).toBeLessThanOrEqual(
+          stageBox.y + stageBox.height,
+        );
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  },
+);

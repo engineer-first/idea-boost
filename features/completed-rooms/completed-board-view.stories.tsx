@@ -4,6 +4,7 @@ import {
   completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
 import { CompletedBoardView } from "./completed-board-view";
+import { completedMapBoardFixture } from "./completed-history.fixture";
 
 const meta = {
   title: "CompletedRooms/Board",
@@ -60,5 +61,28 @@ export const PaleColors: Story = {
         color: index % 2 === 0 ? "orange" : "slate",
       })),
     }),
+  },
+};
+// 2 軸の四隅に散った付箋も、空きを詰めて押さずに読める大きさで出す。
+export const MappingSpread: Story = {
+  args: {
+    board: completedMapBoardFixture(
+      [
+        [5, 95],
+        [95, 95],
+        [30, 70],
+        [50, 3],
+      ],
+      (index) => `見本の案 ${index + 1}：昼休みに試せる小さな工夫`,
+    ),
+  },
+};
+// 付箋が多い 2 軸は、読めない大きさまで縮めず、盤面の中で動かして見る。
+export const MappingCrowded: Story = {
+  args: {
+    board: completedMapBoardFixture(
+      24,
+      (index) => `見本の案 ${index + 1}：昼休みに試せる小さな工夫`,
+    ),
   },
 };

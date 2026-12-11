@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { completedBoardFixture } from "@/contracts/completed-rooms.fixture";
 import { CompletedBoardView } from "./completed-board-view";
+import { completedMapBoardFixture as mapBoard } from "./completed-history.fixture";
 
 function decidedBoard(phase: 1 | 2 | 3) {
   const board = completedBoardFixture({ phase });
@@ -143,5 +144,74 @@ describe("見返す場面の盤面", () => {
     expect(
       screen.getByText("その場面の共有付箋は0枚です。"),
     ).toBeInTheDocument();
+  });
+
+  describe("PC 1280×800 の経緯の盤面の広さで", () => {
+    function pcStage() {
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(1022);
+      const height = vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(518);
+      onTestFinished(() => {
+        width.mockRestore();
+        height.mockRestore();
+      });
+    }
+    /** 付箋を描く面の倍率と、動かして見る広さ。 */
+    function drawn() {
+      const content = screen.getByRole("list").parentElement as HTMLElement;
+      const scale = Number(
+        /scale\(([\d.]+)\)/.exec(content.style.transform)?.[1],
+      );
+      const area = content.parentElement as HTMLElement;
+      return {
+        scale,
+        width: Number.parseFloat(area.style.width),
+        height: Number.parseFloat(area.style.height),
+      };
+    }
+
+    it("四隅に散った 2 軸の付箋も、押さずに読める大きさで、動かさずに全体を見せる", () => {
+      pcStage();
+      const board = mapBoard([
+        [5, 95],
+        [95, 95],
+        [30, 70],
+        [50, 3],
+      ]);
+      render(<CompletedBoardView board={board} insetTop={48} />);
+      const { scale, width, height } = drawn();
+      expect(scale).toBeGreaterThanOrEqual(0.85);
+      expect(width).toBeLessThanOrEqual(1022);
+      expect(height).toBeLessThanOrEqual(518);
+    });
+
+    it("付箋が多い 2 軸の盤面は、読めない大きさまで縮めず、盤面の中で動かして見られる", () => {
+      pcStage();
+      render(<CompletedBoardView board={mapBoard(30)} insetTop={48} />);
+      const { scale, width } = drawn();
+      expect(scale).toBeGreaterThanOrEqual(0.7);
+      expect(width).toBeGreaterThan(1022);
+      expect(screen.getAllByRole("button", { name: /^案/ })).toHaveLength(30);
+      // 動かしても、どちらの軸かが分かるよう、軸の名前は動かす面の外（盤面の端）に置く。
+      const area = screen.getByRole("list").parentElement?.parentElement;
+      for (const name of [
+        "縦軸：価値（上ほど高い）",
+        "横軸：実現のしやすさ（右ほど高い）",
+      ])
+        expect(area).not.toContainElement(screen.getByText(name));
+    });
+
+    it("板の描き方は、離れた付箋も今までどおり盤面に収める", () => {
+      pcStage();
+      const board = completedBoardFixture();
+      board.notes[1].x = 4000;
+      render(<CompletedBoardView board={board} insetTop={48} />);
+      const { scale, width } = drawn();
+      expect(scale).toBeLessThan(0.7);
+      expect(width).toBeLessThanOrEqual(1022);
+    });
   });
 });
