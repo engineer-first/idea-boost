@@ -2721,7 +2721,7 @@ describe("RoomBoardView", () => {
       "https://idea-flow.example/invite/ZZ99XX",
     );
     expect(
-      screen.getByRole("button", { name: "招待コードをコピー" }),
+      screen.getByRole("button", { name: / 招待コードをコピー$/ }),
     ).toHaveTextContent("ZZ99XX");
   });
 
@@ -4469,7 +4469,7 @@ describe("招待URL/コード（host 限定表示）", () => {
       screen.queryByRole("button", { name: "招待リンクをコピー" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "招待コードをコピー" }),
+      screen.queryByRole("button", { name: / 招待コードをコピー$/ }),
     ).not.toBeInTheDocument();
   });
 });

@@ -862,7 +862,7 @@ describe("RoomBoardHeader", () => {
         screen.getByRole("button", { name: "招待リンクをコピー" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "招待コードをコピー" }),
+        screen.getByRole("button", { name: / 招待コードをコピー$/ }),
       ).toHaveTextContent("AB12CD");
     });
 
@@ -997,7 +997,7 @@ describe("RoomBoardHeader", () => {
       ).toHaveTextContent("リンクをコピー");
       expect(within(invite).getByText("招待コード")).toHaveClass("block");
       expect(
-        within(invite).getByRole("button", { name: "招待コードをコピー" }),
+        within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
       ).toHaveClass("w-full", "text-left");
     });
 
@@ -1033,7 +1033,7 @@ describe("RoomBoardHeader", () => {
           within(invite).getByRole("button", { name: "招待リンクをコピー" }),
         ).toBeInTheDocument();
         expect(
-          within(invite).getByRole("button", { name: "招待コードをコピー" }),
+          within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
         ).toHaveTextContent("AB12CD");
       },
     );

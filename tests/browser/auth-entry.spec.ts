@@ -425,7 +425,7 @@ describe.skipIf(!app || !api)("専用dev:verifyの実認証経路", () => {
       await inviteCode.waitFor();
       expect(await inviteCode.textContent()).toMatch(/^[A-Z0-9]{6}$/);
       await lobby
-        .getByRole("button", { name: "招待コードをコピー", exact: true })
+        .getByRole("button", { name: /^[A-Z0-9]{6} 招待コードをコピー$/ })
         .waitFor();
       await capture(page, "guest-created-lobby-invite");
     } finally {
