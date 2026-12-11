@@ -24,8 +24,10 @@ import { BoardStrokePath } from "./board-strokes";
 const ERASER_REACH_PX = 10;
 const ERASER_TOUCH_REACH_PX = 16;
 // 消す予定の線の濃さ。まだ板にあることが分かり、消える線だと見分けられる薄さ。
-// 線の濃さを置き換える（蛍光ペンのもとの薄さに掛けず、ペンと同じ薄さにそろえる）。
+// 線の濃さを置き換える。蛍光ペンはもとが薄い（0.4）ので、ペンと同じ 0.2 では違いが見えにくい。
+// もとの 3 割ほどに下げる（0.4 に 0.2 を掛けた 0.08 では、黄が地に溶けて見えなくなる）。
 const ERASE_MARK_OPACITY = 0.2;
+const ERASE_MARK_HIGHLIGHTER_OPACITY = 0.12;
 // 消しゴムの尾が消えるまでの長さ。
 const ERASER_TRAIL_MS = 200;
 // 描き終えた線が板に届くのを待つ長さ。届かなければ手元の線を外す。
@@ -155,6 +157,49 @@ export function PenSurface({
     const onKey = (event: KeyboardEvent) => cancelOnEscape(event);
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // 2 本目の指は、盤面が拡大・移動に回すため捕捉の段で止め、この面まで届かないことがある。
+  // 窓で先に見て、描きかけの線・なぞりかけの消しゴムを捨てる（盤面への受け渡しは止めない）。
+  // 触れている指。ほかの指が触れている間は、描く・消すを始めない。
+  const pointersDown = useRef(new Set<number>());
+  // 今の線・なぞりを指で始めたか。
+  const activeByTouch = useRef(false);
+  const dropOnSecondPointer = useEffectEvent(
+    (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "touch") {
+        // 最初の指（isPrimary）が触れたときは、ほかに触れている指は無い。離す合図を
+        // 取りこぼした指が残り、ずっと描けなくなるのを防ぐ。
+        if (event.isPrimary) pointersDown.current.clear();
+        pointersDown.current.add(event.pointerId);
+      }
+      // 指で描いて・なぞっている間の、別の指だけを見る（ペン先と手のひら、ボタンを押す指は外す）。
+      const active = drawing.current ?? eraser.current;
+      if (
+        !active ||
+        !activeByTouch.current ||
+        event.pointerType !== "touch" ||
+        active.pointerId === event.pointerId
+      )
+        return;
+      drawing.current = null;
+      setDraft(null);
+      cancelErasing();
+    },
+  );
+  useEffect(() => {
+    const onDown = (event: globalThis.PointerEvent) =>
+      dropOnSecondPointer(event);
+    const onUp = (event: globalThis.PointerEvent) =>
+      pointersDown.current.delete(event.pointerId);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
   }, []);
 
   useEffect(
@@ -291,13 +336,19 @@ export function PenSurface({
         if (event.button !== 0 || disabled) return;
         event.stopPropagation();
         // 2 本目の指が触れたら、描きかけの線・なぞりかけの消しゴムを捨てて拡大・移動に任せる。
+        // 捨てた後も、ほかの指が触れている間は新しく始めない。
         const active = drawing.current ?? eraser.current;
-        if (active && active.pointerId !== event.pointerId) {
+        if (
+          (active && active.pointerId !== event.pointerId) ||
+          (event.pointerType === "touch" &&
+            [...pointersDown.current].some((id) => id !== event.pointerId))
+        ) {
           drawing.current = null;
           setDraft(null);
           cancelErasing();
           return;
         }
+        activeByTouch.current = event.pointerType === "touch";
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {
@@ -373,6 +424,11 @@ export function PenSurface({
         // 消す予定の線は、板の線をその場で薄くする（自分の画面だけ。板には送らない）。
         <style data-testid="eraser-marks">
           {strokeRule(markedIds, `stroke-opacity:${ERASE_MARK_OPACITY}`)}
+          {strokeRule(
+            markedIds,
+            `stroke-opacity:${ERASE_MARK_HIGHLIGHTER_OPACITY}`,
+            '[data-stroke-kind="highlighter"]',
+          )}
         </style>
       ) : null}
       {erasedIds.length > 0 ? (
@@ -432,8 +488,12 @@ export function PenSurface({
 }
 
 // 板の線（data-stroke-id）の見た目を変える規則。id は板が決めた形（guid）なので、そのまま書ける。
-function strokeRule(ids: readonly string[], declaration: string): string {
-  return `${ids.map((id) => `[data-stroke-id="${id}"]`).join(",")}{${declaration}}`;
+function strokeRule(
+  ids: readonly string[],
+  declaration: string,
+  narrow = "",
+): string {
+  return `${ids.map((id) => `[data-stroke-id="${id}"]${narrow}`).join(",")}{${declaration}}`;
 }
 
 // 画面で 1px より近い点を捨て、それでも板が受ける点の数を超える長い線は、間を広げて収める。

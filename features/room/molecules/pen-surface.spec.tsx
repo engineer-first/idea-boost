@@ -53,7 +53,11 @@ function hiddenIds(): string[] {
 }
 function idsIn(testId: string): string[] {
   const text = screen.queryByTestId(testId)?.textContent ?? "";
-  return [...text.matchAll(/data-stroke-id="([^"]+)"/g)].map((m) => m[1]);
+  return [
+    ...new Set(
+      [...text.matchAll(/data-stroke-id="([^"]+)"/g)].map((m) => m[1]),
+    ),
+  ];
 }
 
 // 盤面の (25, 2) から (40, -1) へなぞる。どちらも既定の線の上。
@@ -262,9 +266,62 @@ describe("ペンで描く面", () => {
       clientY: 300,
     });
     expect(markedIds()).toEqual([]);
+    // 2 本目の指で線の上をなぞっても、消しゴムは始めない（拡大・移動の途中）。
+    fireEvent.pointerMove(surface, {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 140,
+      clientY: 28,
+    });
+    expect(markedIds()).toEqual([]);
     fireEvent.pointerUp(surface, { pointerId: 1 });
     fireEvent.pointerUp(surface, { pointerId: 2 });
     expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("盤面が 2 本目の指を先に受けて止めても、そのなぞりは捨てて何も消さない", () => {
+    const onErase = vi.fn();
+    render(
+      // 盤面は、押している間の 2 本目の指を捕捉の段で止める（拡大・移動に回す）。
+      <div
+        onPointerDownCapture={(event) => {
+          if (event.pointerId === 2) event.stopPropagation();
+        }}
+      >
+        <PenSurface
+          camera={{ x: 50, y: 20, zoom: 2 }}
+          erasing
+          kind="pen"
+          color="black"
+          width={4}
+          strokes={[line]}
+          onCommit={vi.fn()}
+          onErase={onErase}
+        />
+      </div>,
+    );
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(10, 10, 800, 600);
+    eraseAcross(surface, "touch");
+    fireEvent.pointerDown(surface, {
+      pointerId: 2,
+      button: 0,
+      pointerType: "touch",
+      clientX: 300,
+      clientY: 300,
+    });
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("マウスでなぞっている間に、ほかの所を指で押しても、なぞりは続く", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface);
+    fireEvent.pointerDown(window, { pointerId: 2, pointerType: "touch" });
+    expect(markedIds()).toEqual([line.id]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id]);
   });
 
   it("なぞりが途中で切れたら（pointercancel）、何も消さない", () => {
@@ -321,11 +378,14 @@ describe("ペンで描く面", () => {
     expect(hiddenIds().sort()).toEqual([line.id, other.id].sort());
   });
 
-  it("消す予定の線は、蛍光ペンも同じ濃さに下げる（重ねて薄くしすぎない）", () => {
+  it("消す予定の線は、ペンは 2 割、蛍光ペンはもとの薄さの 3 割ほどに下げ、どちらも元の線と見分けられる", () => {
     const { surface } = setup({ erasing: true });
     eraseAcross(surface);
     const rule = screen.getByTestId("eraser-marks").textContent ?? "";
-    expect(rule).toContain("stroke-opacity:0.2");
+    expect(rule).toContain(`[data-stroke-id="${line.id}"]{stroke-opacity:0.2}`);
+    expect(rule).toContain(
+      `[data-stroke-id="${line.id}"][data-stroke-kind="highlighter"]{stroke-opacity:0.12}`,
+    );
     expect(rule).not.toMatch(/(^|[{;])opacity:/);
   });
 
