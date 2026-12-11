@@ -23,6 +23,34 @@ it("成果の範囲に台紙を敷き、左上の「成果」のつまみの …
   expect(onOpenExport).toHaveBeenCalledTimes(1);
 });
 
+it("「次の一歩と検証の道具」は台紙の中の札にせず、つまみの小さな入口から開く", () => {
+  const onOpenTools = vi.fn();
+  render(
+    <OutcomeRim
+      bounds={{ x: 100, y: 200, width: 800, height: 500 }}
+      onOpenExport={vi.fn()}
+      onOpenTools={onOpenTools}
+    />,
+  );
+  const entry = screen.getByRole("button", { name: "次の一歩と検証の道具" });
+  // 見出しの文字を出さず、アイコンだけの入口にする。
+  expect(entry).not.toHaveTextContent("次の一歩と検証の道具");
+  fireEvent.click(entry);
+  expect(onOpenTools).toHaveBeenCalledTimes(1);
+});
+
+it("道具を開けない人には、つまみに入口を出さない", () => {
+  render(
+    <OutcomeRim
+      bounds={{ x: 100, y: 200, width: 800, height: 500 }}
+      onOpenExport={vi.fn()}
+    />,
+  );
+  expect(
+    screen.queryByRole("button", { name: "次の一歩と検証の道具" }),
+  ).toBeNull();
+});
+
 it("次の道の札を渡された所に並べ、押すとその道を返す", () => {
   const onSelect = vi.fn();
   render(

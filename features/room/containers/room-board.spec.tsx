@@ -2057,7 +2057,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
-  it("台紙の中の「次の一歩と検証の道具」の札から、成果の画面と同じ次の一歩と調査の道具を開く。開いただけでは AI に頼まない", async () => {
+  it("「成果」のつまみの小さな入口から、成果の画面と同じ次の一歩と調査の道具を開く。開いただけでは AI に頼まない", async () => {
     const continuation = buildRoomContinuation();
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, _init?: RequestInit) => {
@@ -2090,15 +2090,12 @@ describe("サーバーメッセージ → 画面反映", () => {
       outcomeBreakSeen: true,
     });
     const rim = await screen.findByTestId("outcome-rim");
-    const card = await screen.findByRole("button", {
+    // 主役ではないので、台紙の中に札として置かず、つまみの入口に畳む。
+    const entry = await within(rim).findByRole("button", {
       name: "次の一歩と検証の道具",
     });
-    // 札は台紙の中に置く（台紙は札まで伸びる）。
-    const top = Number.parseFloat(card.style.top);
-    expect(top + Number.parseFloat(card.style.height)).toBeLessThanOrEqual(
-      Number.parseFloat(rim.style.top) + Number.parseFloat(rim.style.height),
-    );
-    fireEvent.click(card);
+    expect(rim.parentElement?.querySelector("[data-outcome-tools]")).toBeNull();
+    fireEvent.click(entry);
     const dialog = await screen.findByRole("dialog", {
       name: "次の一歩と検証の道具",
     });
@@ -2189,7 +2186,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
-  it("元の成果を見られない人には「次の一歩と検証の道具」の札を出さず、調査の道具も読まない", async () => {
+  it("元の成果を見られない人には「次の一歩と検証の道具」の入口を出さず、調査の道具も読まない", async () => {
     const continuation = buildRoomContinuation();
     const fetchMock = vi.fn(
       async (_input: RequestInfo | URL) => new Response(null, { status: 404 }),
