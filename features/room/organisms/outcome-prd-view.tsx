@@ -306,6 +306,7 @@ function PrdSectionField({
               type="button"
               variant="ghost"
               size="icon"
+              className="min-h-11 min-w-11"
               aria-label={tCard("insertMaterials")}
               title={
                 materials.available
@@ -329,6 +330,7 @@ function PrdSectionField({
               type="button"
               variant="ghost"
               size="icon"
+              className="min-h-11 min-w-11"
               aria-label={tCard("continueAi")}
               title={tCard("continueAi")}
               onClick={() => aiAsk?.ask(section.key)}
@@ -336,7 +338,12 @@ function PrdSectionField({
               <Sparkles aria-hidden="true" className="text-ai" />
             </Button>
           ) : continueHref ? (
-            <Button asChild variant="ghost" size="icon">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+            >
               <a
                 href={continueHref}
                 target="_blank"

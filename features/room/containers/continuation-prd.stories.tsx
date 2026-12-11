@@ -47,7 +47,7 @@ export const OnBoardInline: Story = {
 /** 全画面。「画面と流れ」に盤面の材料を入れるボタンが出る。 */
 export const FullScreen: Story = { name: "全画面", args: { view: "full" } };
 
-/** 盤面にまだ画面も投資も無い。材料を入れるボタンは押せず、わけを添える。 */
+/** 盤面にまだ画面も投資も無い。材料を入れるボタンは押せない。 */
 export const NoMaterials: Story = {
   name: "材料なし",
   args: { view: "full", materials: () => null },

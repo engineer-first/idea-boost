@@ -28,9 +28,6 @@ import type { PrdView } from "../molecules/prd-view-switch";
 import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
 
-/** 札の上でその場で書ける拡大率（盤面の実際の倍率）の下限。表示の 100% がおよそ 0.75 で、これより小さいと文字が読めず、打つ位置も合わせにくい。 */
-export const PRD_INLINE_MIN_ZOOM = 0.7;
-
 export type ContinuationPrdProps = {
   /** 元の成果。札の中身はこの成果の PRD（ADR 0052）。 */
   originRoomId: string;

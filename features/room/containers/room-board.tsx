@@ -69,6 +69,7 @@ import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
+import { PRD_INLINE_MIN_ZOOM } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import {
@@ -104,7 +105,7 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
-import { usePhoneBoard } from "../logic/use-wide-board";
+import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
@@ -123,7 +124,7 @@ import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
-import { ContinuationPrd, PRD_INLINE_MIN_ZOOM } from "./continuation-prd";
+import { ContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomeReflection } from "./outcome-reflection";
@@ -302,6 +303,8 @@ export function RoomBoard({
   );
   // 続きのキャンバスの「依頼文の雛形」（ADR 0047）。下書きは本人にだけ残る。
   const isPhoneBoard = usePhoneBoard();
+  // PRD を盤面の横に並べて開ける幅か。狭いと全画面で開く。
+  const prdSideAvailable = useSidePanelBoard() && !isPhoneBoard;
   const continuationCards = roomState.continuation?.cards;
   const stitchPrompt = useStitchPrompt({
     cards: continuationCards ?? NO_CONTINUATION_CARDS,
@@ -1634,14 +1637,17 @@ export function RoomBoard({
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
-                view={prdView}
+                // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
+                view={
+                  prdView === "side" && !prdSideAvailable ? "full" : prdView
+                }
                 onViewChange={changePrdView}
                 // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
                 inlineEditable={
                   !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
                 }
                 sideHost={prdSideHost}
-                sideAvailable={!isPhoneBoard}
+                sideAvailable={prdSideAvailable}
                 disabled={connectionStatus !== "open"}
                 getZoom={() =>
                   (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
@@ -2078,7 +2084,7 @@ export function RoomBoard({
           prdView === "side" &&
           prdOrigin &&
           prdCard &&
-          !isPhoneBoard ? (
+          prdSideAvailable ? (
             <div ref={setPrdSideHost} />
           ) : freeBoardPhase && stitchPrompt.open ? (
             <StitchPromptPanel
