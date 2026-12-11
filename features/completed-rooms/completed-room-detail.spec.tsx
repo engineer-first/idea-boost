@@ -456,14 +456,15 @@ it("「キャンバスで続ける」の入口は、成果を読めた後に、�
 
 it("成果の画面に PRD の下書きの欄と「文書」の段を出さず、PRD は AI と PRD のキャンバスへの入口から開く", async () => {
   const room = completedRoomFixture();
-  const fetch = vi
-    .fn()
-    .mockImplementation(async (input: RequestInfo | URL) =>
+  // 次の一歩・PRD・グラフの応答を返す包みの外で、画面が読みに行った先をすべて記録する。
+  const fetch = vi.fn(
+    withFollowThroughFetch(async (input: RequestInfo | URL) =>
       String(input).includes("/reflection")
         ? Response.json({}, { status: 404 })
         : Response.json(room),
-    );
-  vi.stubGlobal("fetch", withFollowThroughFetch(fetch));
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
   render(<CompletedRoomDetail roomId={room.roomId} />);
   const steps = await screen.findByRole("navigation", {
     name: "成果の進め方",

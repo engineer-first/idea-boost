@@ -71,12 +71,12 @@ export const Sections: Story = {
     ),
   },
 };
-/** 道しるべの「文書」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
-export const ArrivedAtDocument: Story = {
+/** 道しるべの「AI と PRD」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
+export const ArrivedAtCanvas: Story = {
   args: { ...Sections.args },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "文書" }),
+      within(canvasElement).getByRole("button", { name: "AI と PRD" }),
     );
   },
 };

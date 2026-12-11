@@ -52,7 +52,7 @@ export type RoomOutcomeViewProps = {
   headerAction?: ReactNode;
 };
 
-/** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
+/** 成果画面の段をアドレスで指す（例: ?step=canvas）。ログインから戻る先に使う。 */
 export const OUTCOME_STEP_PARAM = "step";
 /** 段の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
 const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
