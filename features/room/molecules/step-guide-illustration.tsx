@@ -12,7 +12,11 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { DotVoteKind } from "@/contracts/room-protocol";
-import { type DotVotePhase, DotVoteStickerImage } from "@/features/dot-vote";
+import {
+  type DotVotePhase,
+  DotVoteSticker,
+  DotVoteStickerImage,
+} from "@/features/dot-vote";
 import {
   SCAMPER_QUESTION_EXAMPLES,
   STEP_GUIDE_DIAGRAM_COPY,
@@ -56,15 +60,21 @@ type StepGuideIllustrationProps = {
 function Note({
   children,
   blue = false,
+  badge = null,
 }: {
   children: ReactNode;
   blue?: boolean;
+  /** 盤面と同じく、付箋の右下の角に枠をまたいで貼る票の札。 */
+  badge?: ReactNode;
 }) {
   return (
     <div
-      className={`min-w-0 rounded-lg border p-3 text-sm leading-6 shadow-sm [word-break:auto-phrase] ${blue ? "border-sky-200 bg-sky-100 text-slate-800" : "border-amber-200 bg-amber-100 text-slate-800"}`}
+      className={`relative min-w-0 rounded-lg border p-3 text-sm leading-6 shadow-sm [word-break:auto-phrase] ${blue ? "border-sky-200 bg-sky-100 text-slate-800" : "border-amber-200 bg-amber-100 text-slate-800"}`}
     >
       {children}
+      {badge === null ? null : (
+        <span className="absolute -right-2 -bottom-5 flex gap-1">{badge}</span>
+      )}
     </div>
   );
 }
@@ -249,12 +259,19 @@ export function StepGuideIllustration({
               <br />
               {copy.returnSticker}
             </div>
-            <Note>
-              <span className="block">{copy.forgotten}</span>
-              <span className="mt-3 flex gap-1.5">
-                <DotVoteStickerImage kind="subjective" />
-                <DotVoteStickerImage kind="objective" />
-              </span>
+            <Note
+              badge={(["subjective", "objective"] as const).map((kind) => (
+                <DotVoteSticker
+                  key={kind}
+                  kind={kind}
+                  phase={votePhase}
+                  count={1}
+                  state="result"
+                  jitterSeed="step-guide-vote"
+                />
+              ))}
+            >
+              {copy.forgotten}
             </Note>
           </Flow>
           <p className="text-center text-sm">{copy.cancelVote}</p>

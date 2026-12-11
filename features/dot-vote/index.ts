@@ -14,6 +14,16 @@ export {
   dotVoteStickerName,
   keyboardVoteStickerPosition,
 } from "./logic/dot-vote";
+export type {
+  VoteBadgeCorner,
+  VoteBadgeRect,
+  VoteBadgeStampCorner,
+} from "./logic/vote-badge";
+export {
+  chooseVoteBadgeCorner,
+  VOTE_BADGE_HEIGHT,
+  voteBadgeWidth,
+} from "./logic/vote-badge";
 export {
   DotVoteSticker,
   DotVoteStickerImage,

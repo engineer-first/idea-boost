@@ -263,6 +263,70 @@ export const ResultWithSeparatedGroupMembers: Story = {
   },
 };
 
+const overlappingVotes = (subjective: number, objective: number) => ({
+  subjective: { count: subjective, votedByMe: false, ownCount: 0 },
+  objective: { count: objective, votedByMe: false, ownCount: 0 },
+});
+// 密に並んで重なった付箋。票の札は隣に掛からない角へ移り、どこも空かないときだけ縁取って前に出る。
+const OVERLAPPING_VOTED_NOTES = [
+  buildNote({
+    id: "dense-1",
+    content: "駅前にベンチを増やす",
+    x: 300,
+    y: 100,
+    color: "blue",
+    stackOrder: 1,
+    dotVotes: overlappingVotes(3, 1),
+  }),
+  buildNote({
+    id: "dense-2",
+    content: "雨の日の傘の貸し出し",
+    x: 350,
+    y: 200,
+    color: "pink",
+    stackOrder: 2,
+    dotVotes: overlappingVotes(0, 4),
+  }),
+  buildNote({
+    id: "dense-3",
+    content: "朝の通学路のあいさつ運動",
+    x: 310,
+    y: 300,
+    color: "green",
+    stackOrder: 3,
+    dotVotes: overlappingVotes(2, 0),
+  }),
+  buildNote({
+    id: "dense-4",
+    content: "図書室を夜まで開ける",
+    x: 620,
+    y: 120,
+    color: "yellow",
+    stackOrder: 4,
+    dotVotes: overlappingVotes(8, 20),
+  }),
+];
+
+export const ResultVoteBadgesOnOverlappingNotes: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    notes: OVERLAPPING_VOTED_NOTES,
+  },
+};
+
+export const ResultVoteBadgesOnOverlappingBubbles: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    noteStyle: "bubble",
+    notes: OVERLAPPING_VOTED_NOTES.map((note, index) => ({
+      ...note,
+      y: 100 + index * 40,
+    })),
+  },
+};
+
 // Step 1-2 では永続グループが存在しても枠を表示しない。
 export const GroupsHiddenBeforeGrouping: Story = {
   args: {

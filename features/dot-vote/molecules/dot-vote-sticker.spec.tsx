@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DotVoteSticker } from "./dot-vote-sticker";
 
 describe("DotVoteSticker", () => {
-  it("自分の「需要ありそう」シールは票数を示し、1票取り消せる", () => {
+  it("自分の「需要ありそう」シールは票の数だけシールを重ねた札と票数で示し、1票取り消せる", () => {
     const onRemove = vi.fn();
     render(
       <DotVoteSticker
@@ -18,14 +18,17 @@ describe("DotVoteSticker", () => {
     const sticker = screen.getByRole("button", {
       name: "「需要ありそう」シール 2票のうち1票を取り消す",
     });
-    const image = within(sticker).getByTestId(
+    const images = within(sticker).getAllByTestId(
       "dot-vote-sticker-image-objective",
     );
 
-    expect(image).toHaveClass("size-7", "rounded-md", "border-2");
+    expect(images).toHaveLength(2);
     expect(
-      within(image).getByTestId("dot-vote-sticker-icon-objective"),
+      within(images[0]).getByTestId("dot-vote-sticker-icon-objective"),
     ).toBeInTheDocument();
+    expect(
+      within(sticker).getByTestId("dot-vote-badge-count-objective"),
+    ).toHaveTextContent("2");
 
     fireEvent.click(sticker);
 
@@ -96,9 +99,13 @@ describe("DotVoteSticker", () => {
     ).toHaveAttribute("data-state", "preview");
   });
 
-  it.each([1, 12])(
-    "投票結果では集計した%d票を同数のシールと独立した票数で表示する",
-    (count) => {
+  it.each([
+    [1, 1],
+    [10, 10],
+    [12, 10],
+  ])(
+    "投票結果では集計した%d票を、%d枚まで重ねたシールと票数で表示する",
+    (count, shown) => {
       render(
         <DotVoteSticker
           phase={3}
@@ -113,9 +120,9 @@ describe("DotVoteSticker", () => {
       });
       expect(
         within(result).queryAllByTestId("dot-vote-sticker-image-subjective"),
-      ).toHaveLength(count);
+      ).toHaveLength(shown);
       expect(
-        within(result).getByTestId("dot-vote-result-count-subjective"),
+        within(result).getByTestId("dot-vote-badge-count-subjective"),
       ).toHaveTextContent(String(count));
       expect(screen.queryByText(`×${count}`)).not.toBeInTheDocument();
     },
@@ -154,26 +161,32 @@ describe("DotVoteSticker", () => {
       screen.queryByRole("img", { name: "「イチオシ！」シール 0票" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByTestId("dot-vote-result-count-subjective"),
+      screen.queryByTestId("dot-vote-badge-count-subjective"),
     ).not.toBeInTheDocument();
   });
 
-  it("結果シールは22pxを維持し、票数との間を15px空ける", () => {
-    render(
-      <DotVoteSticker phase={3} kind="objective" count={2} state="result" />,
-    );
+  it("重ねたシールの傾きとずれは、同じ付箋の同じ票なら描き直しても変わらず、付箋が違えば変わる", () => {
+    const transforms = (seed: string) => {
+      const { unmount } = render(
+        <DotVoteSticker
+          phase={3}
+          kind="objective"
+          count={3}
+          state="result"
+          jitterSeed={seed}
+        />,
+      );
+      const values = screen
+        .getAllByTestId("dot-vote-sticker-image-objective")
+        .map((image) => (image.parentElement as HTMLElement).style.transform);
+      unmount();
+      return values;
+    };
 
-    const result = screen.getByRole("img", {
-      name: "「需要ありそう」シール 2票",
-    });
-    for (const sticker of within(result).getAllByTestId(
-      "dot-vote-sticker-image-objective",
-    )) {
-      expect(sticker).toHaveClass("size-[22px]");
-    }
-    expect(
-      within(result).getByTestId("dot-vote-result-count-objective"),
-    ).toHaveClass("ml-[15px]");
+    const first = transforms("note-a");
+    expect(transforms("note-a")).toEqual(first);
+    expect(transforms("note-b")).not.toEqual(first);
+    expect(first.every((value) => value.includes("rotate("))).toBe(true);
   });
 
   it("投票中の個別シールには×1を表示しない", () => {

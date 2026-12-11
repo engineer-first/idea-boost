@@ -230,7 +230,7 @@ test("3-5の固定マップで投票結果を表示し、採用する付箋を�
     );
     const before = await note.boundingBox();
     expect(
-      await note.getByTestId("dot-vote-result-count-objective").textContent(),
+      await note.getByTestId("dot-vote-badge-count-objective").textContent(),
     ).toBe("6");
     await note.getByRole("button", { name: /採用するアイデア:/ }).click();
     await expect

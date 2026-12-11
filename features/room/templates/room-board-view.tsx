@@ -2149,7 +2149,7 @@ export function RoomBoardView({
       element?.closest<HTMLElement>("button") ??
       (element instanceof HTMLElement ? element : null);
     const voteButton = targetElement?.closest(
-      "[data-vote-palette], [data-vote-sticker-id]",
+      "[data-vote-palette], [data-vote-own-badge]",
     );
     const pointerId =
       "pointerId" in event.nativeEvent &&
@@ -2259,7 +2259,7 @@ export function RoomBoardView({
     // 自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
     // マウス・キーボードでは、シールの「取り消す」ボタンの名前どおり取り消す。
     if (
-      target.closest("[data-vote-sticker-id]") &&
+      target.closest("[data-vote-own-badge]") &&
       (event.detail === 0 || lastPointerTypeRef.current !== "touch")
     )
       return;
@@ -3033,7 +3033,7 @@ export function RoomBoardView({
                   element?.closest<HTMLElement>("button") ??
                   (element instanceof HTMLElement ? element : null);
                 const voteButton = target?.closest(
-                  "[data-vote-palette], [data-vote-sticker-id]",
+                  "[data-vote-palette], [data-vote-own-badge]",
                 );
                 if (target && voteButton) {
                   if (votePointerConflicts(event.pointerId, target)) {

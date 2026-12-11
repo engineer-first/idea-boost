@@ -1284,7 +1284,7 @@ describe("問いの投票中の付箋移動", () => {
     expect(screen.getByDisplayValue(note.content)).toHaveAttribute("readonly");
     expect(
       document.querySelector(`[data-vote-sticker-id="${STICKER_ID}"]`),
-    ).toHaveStyle({ left: "20%", top: "30%" });
+    ).toBeInTheDocument();
     act(() => {
       socket.simulateServerMessage({
         type: "note:move:result",
@@ -6473,7 +6473,7 @@ describe("フリーボード", () => {
         skippedSteps: ["3-4"],
       },
     );
-    expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
+    expect(screen.getByTestId("note-vote-badge")).toBeInTheDocument();
   });
 
   it("投票モードの外では、票の入った付箋に票の数を出す", () => {
@@ -6488,7 +6488,7 @@ describe("フリーボード", () => {
       ],
       { phase: { kind: "free" }, timer: { status: "idle" } },
     );
-    expect(screen.getByTestId("note-vote-results")).toBeInTheDocument();
+    expect(screen.getByTestId("note-vote-badge")).toBeInTheDocument();
   });
 
   it("フリーボードで書くと、自分の画面に見えている所を添えて送り、アプリがその中に置く", () => {

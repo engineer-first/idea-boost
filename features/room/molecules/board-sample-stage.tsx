@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { PhaseNumber } from "@/contracts/room-flow";
 import type { NoteColor } from "@/contracts/room-protocol";
-import { DotVoteStickerImage } from "@/features/dot-vote";
+import { DotVoteSticker } from "@/features/dot-vote";
 import { NoteGroupCard, StickyNote } from "@/features/notes";
 import type { BoardSampleScene } from "../logic/board-sample-scene";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
@@ -322,21 +322,26 @@ function FlowScene({
               height={NOTE_HEIGHT}
               isDecided={index === 0 && isStamped}
               className={styles.noteBody}
+              // 盤面と同じく、票は付箋の角に枠をまたいで貼る札で見せる。
+              voteBadge={
+                votes.length > 0 ? (
+                  <span className={styles.votes}>
+                    {(["subjective", "objective"] as const).map((kind) => (
+                      <DotVoteSticker
+                        key={kind}
+                        kind={kind}
+                        phase={3}
+                        count={votes.filter((vote) => vote === kind).length}
+                        state="result"
+                        jitterSeed={`board-sample-${index}`}
+                      />
+                    ))}
+                  </span>
+                ) : null
+              }
             >
               {texts[index]}
             </StickyNote>
-            {votes.length > 0 ? (
-              <span className={styles.votes}>
-                {votes.map((kind, voteIndex) => (
-                  <DotVoteStickerImage
-                    // biome-ignore lint/suspicious/noArrayIndexKey: 同じ種類のシールを並べる。
-                    key={voteIndex}
-                    kind={kind}
-                    size="result"
-                  />
-                ))}
-              </span>
-            ) : null}
           </div>
         );
       })}
