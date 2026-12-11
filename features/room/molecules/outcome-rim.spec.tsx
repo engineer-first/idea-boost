@@ -44,13 +44,29 @@ it("次の道の札を渡された所に並べ、押すとその道を返す", (
   expect(onSelect).toHaveBeenLastCalledWith("prd");
 });
 
-it("つながっていないときは札を押せない", () => {
+it("つながっていないときは盤面に置く札だけ押せず、ブラウザの中で済む持って帰るは押せる", () => {
   render(
     <NextPathTags
-      tags={[{ key: "prd", bounds: { x: 0, y: 0, width: 280, height: 72 } }]}
+      tags={[
+        { key: "take", bounds: { x: 0, y: 0, width: 280, height: 72 } },
+        { key: "prd", bounds: { x: 0, y: 88, width: 280, height: 72 } },
+      ]}
       disabled
       onSelect={vi.fn()}
     />,
   );
   expect(screen.getByRole("button", { name: "PRD を作る" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "持って帰る" })).toBeEnabled();
+});
+
+it("押せる札は実線で描き、破線は押せないときだけにする", () => {
+  render(
+    <NextPathTags
+      tags={[{ key: "take", bounds: { x: 0, y: 0, width: 280, height: 72 } }]}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "持って帰る" })).not.toHaveClass(
+    "border-dashed",
+  );
 });

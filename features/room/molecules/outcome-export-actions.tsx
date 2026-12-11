@@ -351,7 +351,7 @@ export function OutcomeExportActions({
         </p>
       ) : null}
       {copyFailed ? (
-        <div className="mt-4 rounded-lg border border-destructive/40 bg-white p-4">
+        <div className="mt-4 rounded-lg border border-destructive/40 bg-background p-4">
           <p role="alert" className="text-base">
             {t("copyFailed")}
           </p>

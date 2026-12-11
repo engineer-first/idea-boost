@@ -93,6 +93,8 @@ export async function handleContinueOnCanvas(
         true,
         // 別のルームにいる人も、いつもの移動の手順で抜けて入れるよう操作の ID を付ける。
         crypto.randomUUID(),
+        // 成果を開いたときは、確かめてから入るまでの間に別のルームへ入っていても移さない。
+        { onlyWhenFree: parsed.data.whenFree === true },
       ),
     );
   // 作れたルームを先に元の成果へ結び、結べたルームにだけ札と入れる人を書く。
@@ -191,6 +193,8 @@ export async function handleContinueOnCanvas(
         },
       },
       true,
+      undefined,
+      { onlyWhenFree: parsed.data.whenFree === true },
     );
     if (result.kind !== "ready") return respond(result);
     const created = await getCreationStatus(

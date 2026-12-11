@@ -28,7 +28,7 @@ export type OutcomeRimProps = {
 };
 
 /**
- * 続きの盤面で、成果の物の下に敷く薄い台紙。線で囲まず、左上に地図と同じ名前「成果」のつまみを付ける。
+ * 続きの盤面で、成果の物の下に敷く薄い台紙。濃い線で囲まず（淡い縁だけ）、左上に地図と同じ名前「成果」のつまみを付ける。
  * 台紙は押せず（下の盤面の操作を邪魔しない）、つまみの … だけを押せる。
  */
 export function OutcomeRim({
@@ -41,7 +41,7 @@ export function OutcomeRim({
   return (
     <div
       data-testid="outcome-rim"
-      className="pointer-events-none absolute rounded-3xl border border-primary-soft bg-primary-soft/50"
+      className="pointer-events-none absolute rounded-xl border border-primary-soft bg-primary-soft/50"
       style={{
         left: bounds.x,
         top: bounds.y,
@@ -54,7 +54,7 @@ export function OutcomeRim({
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           disabled={disabled}
           aria-label={tOutcome("save")}
           title={tOutcome("save")}
@@ -97,9 +97,10 @@ export function NextPathTags({
           <button
             key={key}
             type="button"
-            disabled={disabled}
+            // 持って帰るはブラウザの中で済むので、つながっていなくても押せる。
+            disabled={disabled && key !== "take"}
             data-next-path={key}
-            className="absolute flex items-center gap-3 rounded-2xl border-2 border-dashed border-line-strong bg-background px-5 text-lg font-bold whitespace-nowrap text-primary-strong hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+            className="absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold whitespace-nowrap text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none"
             style={{
               left: bounds.x,
               top: bounds.y,

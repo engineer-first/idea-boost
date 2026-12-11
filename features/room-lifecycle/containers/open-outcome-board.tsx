@@ -25,6 +25,14 @@ export function OpenOutcomeBoard({
   const router = useRouter();
   const [showPage, setShowPage] = useState(false);
   const started = useRef(false);
+  // 返事を待つ間にこの画面を離れたら、後から返事が来ても盤面へ移さない。
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (started.current) return;
@@ -34,6 +42,7 @@ export function OpenOutcomeBoard({
         const result = await requestContinuation(originRoomId, currentUserId, {
           whenFree: true,
         });
+        if (!mounted.current) return;
         if (result.kind !== "ready") {
           setShowPage(true);
           return;
@@ -43,11 +52,12 @@ export function OpenOutcomeBoard({
           result.roomId,
           result.entryToken,
         );
+        if (!mounted.current) return;
         rememberLastRoom(currentUserId, result.roomId);
         // 戻るで成果の URL に戻ると、また盤面へ入り直すだけなので、履歴は置き換える。
         router.replace(href);
       } catch {
-        setShowPage(true);
+        if (mounted.current) setShowPage(true);
       }
     })();
   }, [originRoomId, currentUserId, router]);

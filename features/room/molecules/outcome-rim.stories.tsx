@@ -33,3 +33,18 @@ export const Fresh: Story = {};
 
 /** つながっていない間。 */
 export const Disabled: Story = { args: { disabled: true } };
+
+/** 後日：モックアップと PRD を使い始め、札は持って帰るだけが残る。 */
+export const Later: Story = {
+  render: (args) => (
+    <div className="relative h-[420px] w-[900px] bg-muted/40">
+      <OutcomeRim {...args} />
+      <NextPathTags
+        tags={[
+          { key: "take", bounds: { x: 576, y: 40, width: 280, height: 72 } },
+        ]}
+        onSelect={fn()}
+      />
+    </div>
+  ),
+};

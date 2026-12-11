@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 
 /** 空いた区画で、最初にすること。 */
@@ -54,7 +55,12 @@ export function BoardAreaStart({
         type="button"
         size="lg"
         disabled={disabled}
-        className="pointer-events-auto h-14 gap-2 px-6 text-lg"
+        className={cn(
+          "pointer-events-auto h-14 gap-2 px-6 text-lg",
+          // DESIGN.md の AI の操作（`ai`・`button-ai`）。
+          area === "ai" &&
+            "bg-linear-to-r from-ai to-primary text-primary-foreground hover:brightness-90 disabled:bg-none",
+        )}
         // 板のパン・範囲選択・頼む欄を閉じる操作へ押下を渡さない。
         data-graph-keep=""
         data-board-ask=""

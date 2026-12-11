@@ -1864,12 +1864,19 @@ export function RoomBoard({
       pressPrdTool();
       return;
     }
-    // 移る先の空いた PRD の区画に置く（見えている所が動き終わるのを待たない）。
+    // スマホ縦は盤面の札が小さいので、道具から置くときと同じく全画面で開く。
+    if (isPhoneBoard) setPrdView("full");
+    // 移る先の空いた PRD の区画に、付箋・画面と重ならないように置く（見えている所が動き終わるのを待たない）。
+    const [spot] = placeBoardImages(
+      [{ width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }],
+      area.bounds,
+      boardImageObstacles(),
+    );
     prdRevealPending.current = true;
     send({
       type: "prd-card:place",
-      x: Math.round(area.bounds.x + BOARD_AREA_PADDING),
-      y: Math.round(area.bounds.y + BOARD_AREA_PADDING),
+      x: Math.round(spot?.x ?? area.bounds.x + BOARD_AREA_PADDING),
+      y: Math.round(spot?.y ?? area.bounds.y + BOARD_AREA_PADDING),
     });
   };
   const boardMap =

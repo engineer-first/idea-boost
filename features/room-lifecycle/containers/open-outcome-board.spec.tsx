@@ -83,3 +83,23 @@ it("ほかの人が用意している間は待ってからもう一度頼む", a
     vi.useRealTimers();
   }
 });
+
+it("入る前にこの画面を離れたら、後から返事が来ても盤面へ移さない", async () => {
+  let resolve: (value: unknown) => void = () => {};
+  mocks.continueOnCanvas.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  const view = render(
+    <OpenOutcomeBoard
+      originRoomId={origin}
+      currentUserId={actor}
+      page={<p>成果のページ</p>}
+    />,
+  );
+  view.unmount();
+  resolve({ kind: "ready", roomId });
+  await new Promise((done) => setTimeout(done, 0));
+  expect(mocks.replace).not.toHaveBeenCalled();
+});

@@ -29,3 +29,16 @@ it("つながっていないときは押せない", () => {
   );
   expect(screen.getByRole("button", { name: "AI に頼む" })).toBeDisabled();
 });
+
+it("AI の区画のボタンは、AI の操作の色で出す", () => {
+  render(
+    <BoardAreaStart
+      area="ai"
+      bounds={{ x: 0, y: 0, width: 960, height: 640 }}
+      onStart={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "AI に頼む" })).toHaveClass(
+    "from-ai",
+  );
+});
