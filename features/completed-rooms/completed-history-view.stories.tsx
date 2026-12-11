@@ -193,3 +193,12 @@ export const MappingSpread: Story = {
 export const MappingCrowded: Story = {
   args: withMapping(completedMapBoardFixture(24, sample)),
 };
+// スマホ幅でも、2 軸の付箋は押さずに読める大きさで描き、はみ出す分は盤面を横に動かして見る。
+export const MappingSpreadPhone: Story = {
+  ...MappingSpread,
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+export const MappingCrowdedPhone: Story = {
+  ...MappingCrowded,
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};

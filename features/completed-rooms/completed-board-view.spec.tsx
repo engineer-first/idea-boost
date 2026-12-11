@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { completedBoardFixture } from "@/contracts/completed-rooms.fixture";
 import { CompletedBoardView } from "./completed-board-view";
 import { completedMapBoardFixture as mapBoard } from "./completed-history.fixture";
@@ -52,6 +53,66 @@ describe("見返す場面の盤面", () => {
     fireEvent.keyDown(detail, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(note).toHaveFocus();
+  });
+
+  it("全面に重ねて開いた面で、全文を出しているときの Escape は全文だけを閉じ、次の Escape で面を閉じる", () => {
+    const onOpenChange = vi.fn();
+    const board = decidedBoard(1);
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>経緯</DialogTitle>
+          <CompletedBoardView board={board} />
+        </DialogContent>
+      </Dialog>,
+    );
+    const note = screen.getByRole("button", {
+      name: new RegExp(board.notes[0].content),
+    });
+    fireEvent.click(note);
+    expect(
+      screen.getByRole("dialog", { name: "付箋の全文" }),
+    ).toBeInTheDocument();
+    // 押したボタンにフォーカスが移らないブラウザ（Safari）では、入力の位置は面に残る。
+    screen.getByRole("dialog", { name: "経緯" }).focus();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+    expect(
+      screen.queryByRole("dialog", { name: "付箋の全文" }),
+    ).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("盤面の外のメニューなどに入力の位置があるときの Escape は、全文で受けずにそのメニューへ渡す", () => {
+    const board = decidedBoard(1);
+    const onOuterEscape = vi.fn();
+    render(
+      <>
+        <CompletedBoardView board={board} />
+        <div role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onKeyDown={(event) => event.key === "Escape" && onOuterEscape()}
+          >
+            外のメニュー
+          </button>
+        </div>
+      </>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(board.notes[0].content) }),
+    );
+    const outer = screen.getByRole("menuitem", { name: "外のメニュー" });
+    outer.focus();
+    fireEvent.keyDown(outer, { key: "Escape" });
+    expect(onOuterEscape).toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "付箋の全文" }),
+    ).toBeInTheDocument();
   });
 
   it("付箋に灰色の細い縁を付け、除外した付箋は破線の縁にする", () => {
@@ -167,13 +228,16 @@ describe("見返す場面の盤面", () => {
       const [x, , scale] = [
         ...content.style.transform.matchAll(/(-?[\d.]+)(?:px)?/g),
       ].map((m) => Number(m[1]));
-      const stage = content.parentElement?.parentElement as HTMLElement;
+      const stage = content.closest("[data-board-stage]") as HTMLElement;
+      const scroller = content.closest("[data-board-pan]") as HTMLElement;
       const notes = within(screen.getByRole("list"))
         .getAllByRole("listitem")
         .map((item) => Number.parseFloat(item.style.left) * scale + x);
       return {
         scale,
         height: Number.parseFloat(stage.style.height) || STAGE.height,
+        /** 横に動かして見る面の幅。動かさないときは盤面の幅。 */
+        panWidth: Number.parseFloat(scroller.style.width) || STAGE.width,
         left: Math.min(...notes),
         right: Math.max(...notes) + 200 * scale,
       };
@@ -220,5 +284,52 @@ describe("見返す場面の盤面", () => {
       expect(height).toBe(STAGE.height);
       expect(right).toBeLessThanOrEqual(STAGE.width);
     });
+  });
+  // スマホ 390×844 で、経緯を全面に開いた面の盤面の広さ。
+  describe("スマホ 390×844 の経緯の盤面の広さで", () => {
+    const STAGE = { width: 366, height: 672 };
+    function phoneStage() {
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(STAGE.width);
+      const height = vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(STAGE.height);
+      onTestFinished(() => {
+        width.mockRestore();
+        height.mockRestore();
+      });
+    }
+    function drawnScale() {
+      const content = screen.getByRole("list").parentElement as HTMLElement;
+      const scale = Number(
+        /scale\(([\d.]+)\)/.exec(content.style.transform)?.[1],
+      );
+      const pan = content.closest("[data-board-pan]") as HTMLElement;
+      return { scale, panWidth: Number.parseFloat(pan.style.width) };
+    }
+
+    it.each([
+      [
+        "四隅に散った 4 枚",
+        () =>
+          mapBoard([
+            [5, 95],
+            [95, 95],
+            [30, 70],
+            [50, 3],
+          ]),
+      ],
+      ["24 枚", () => mapBoard(24)],
+    ])(
+      "%sの 2 軸は、押さずに読める大きさで描き、はみ出す分は盤面を横に動かして見る",
+      (_, make) => {
+        phoneStage();
+        render(<CompletedBoardView board={make()} insetTop={48} />);
+        const { scale, panWidth } = drawnScale();
+        expect(scale).toBeGreaterThanOrEqual(0.75);
+        expect(panWidth).toBeGreaterThan(STAGE.width);
+      },
+    );
   });
 });

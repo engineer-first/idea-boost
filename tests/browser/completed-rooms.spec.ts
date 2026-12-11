@@ -370,7 +370,7 @@ it.each(widths(375, 1280))(
 );
 
 it.each(widths(390, 1280))(
-  "付箋が多い 2 軸の場面は、盤面を縦に伸ばして全体を描き、盤面の中では動かさない（%ipx）",
+  "付箋が多い 2 軸の場面は、盤面を縦に伸ばして読める大きさで描き、帯は画面の下に見えたまま（%ipx）",
   async (width) => {
     const browser = await chromium.launch();
     try {
@@ -387,50 +387,98 @@ it.each(widths(390, 1280))(
       expect(await notes.count()).toBe(24);
       const stageBox = await stage.boundingBox();
       if (!stageBox) throw new Error("盤面がない");
-      // 盤面の中に、動かして見る面を作らない。
-      expect(
-        await stage.evaluate((el) =>
-          [el, ...el.querySelectorAll("*")].some((child) => {
-            const { overflowX, overflowY } = getComputedStyle(child);
-            return (
-              (/auto|scroll/.test(overflowX) &&
-                child.scrollWidth > child.clientWidth + 1) ||
-              (/auto|scroll/.test(overflowY) &&
-                child.scrollHeight > child.clientHeight + 1)
-            );
-          }),
-        ),
-      ).toBe(false);
-      // 付箋と軸の名前は、どれも盤面の幅の中に描く。
-      for (const box of [
-        ...(await Promise.all(
-          (await notes.all()).map((note) => note.boundingBox()),
-        )),
-        await page.getByText("↑ 価値").boundingBox(),
-        await page.getByText("実現のしやすさ →").boundingBox(),
-      ]) {
-        if (!box) throw new Error("付箋か軸の名前がない");
-        expect(box.x).toBeGreaterThanOrEqual(stageBox.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(
-          stageBox.x + stageBox.width,
-        );
-        expect(box.y + box.height).toBeLessThanOrEqual(
-          stageBox.y + stageBox.height,
-        );
+      // 盤面の中を縦に動かす面は作らない（縦は面ごと動かす）。
+      // 横は、幅に合わせると読めないほど小さくなるスマホでだけ動かす。
+      const pannable = await stage.evaluate((el) =>
+        [el, ...el.querySelectorAll("*")].map((child) => {
+          const { overflowX, overflowY } = getComputedStyle(child);
+          return {
+            x:
+              /auto|scroll/.test(overflowX) &&
+              child.scrollWidth > child.clientWidth + 1,
+            y:
+              /auto|scroll/.test(overflowY) &&
+              child.scrollHeight > child.clientHeight + 1,
+          };
+        }),
+      );
+      expect(pannable.some((p) => p.y)).toBe(false);
+      expect(pannable.some((p) => p.x)).toBe(width < 1280);
+      // 帯は、開いた直後も場面を替えた後も、画面の下に切れずに見える。
+      const strip = page.getByRole("navigation");
+      // 帯へ入力の位置を移すと帯が画面に入ってしまうので、盤面から ← → で替える。
+      await stage.evaluate((el) => el.focus({ preventScroll: true }));
+      for (const key of [null, "ArrowRight", "ArrowLeft"]) {
+        if (key) await page.keyboard.press(key);
+        const box = await strip.boundingBox();
+        if (!box) throw new Error("帯がない");
+        expect(box.y + box.height, `${key}`).toBeLessThanOrEqual(800);
       }
+      await notes.first().waitFor();
+      // PC では付箋と軸の名前を、どれも盤面の幅の中に描く。
+      if (width >= 1280)
+        for (const box of [
+          ...(await Promise.all(
+            (await notes.all()).map((note) => note.boundingBox()),
+          )),
+          await page.getByText("↑ 価値").boundingBox(),
+          await page.getByText("実現のしやすさ →").boundingBox(),
+        ]) {
+          if (!box) throw new Error("付箋か軸の名前がない");
+          expect(box.x).toBeGreaterThanOrEqual(stageBox.x);
+          expect(box.x + box.width).toBeLessThanOrEqual(
+            stageBox.x + stageBox.width,
+          );
+          expect(box.y + box.height).toBeLessThanOrEqual(
+            stageBox.y + stageBox.height,
+          );
+        }
       if (width >= 1280) {
         // PC では、付箋の幅（200）を 0.6 倍より小さくしない。収まらない分は盤面を縦に伸ばす。
         expect((await notes.first().boundingBox())?.width).toBeGreaterThan(120);
         expect(stageBox.height).toBeGreaterThan(800);
       } else {
-        // スマホでは幅に合わせて全体を描き、付箋を押すと全文が画面の中に出る。
-        await notes.last().tap();
+        // スマホでも、付箋は押さずに読める大きさ（0.75 倍）で描く。
+        expect((await notes.first().boundingBox())?.width).toBeGreaterThan(149);
+      }
+      // 付箋を押すと、全文が画面の中の、下に留めた帯より上に出る（上の方・下の方の付箋とも）。
+      const tops = await Promise.all(
+        (await notes.all()).map(
+          async (note) => (await note.boundingBox())?.y ?? 0,
+        ),
+      );
+      const order = tops
+        .map((top, index) => ({ top, index }))
+        .sort((a, b) => a.top - b.top);
+      // 盤面の上半分で一番下の付箋は、全文を付箋の下に出す。帯の裏に入りやすい。
+      const middle = stageBox.y + stageBox.height / 2;
+      const upperLast = [...order].reverse().find(({ top }) => top < middle);
+      for (const { index } of [
+        order[0],
+        ...(upperLast ? [upperLast] : []),
+        order[order.length - 1],
+      ]) {
+        const note = notes.nth(index);
+        // 付箋の下端が帯のすぐ上に来るまで面を動かしてから押す（全文が帯の裏に入りやすい所）。
+        await note.scrollIntoViewIfNeeded();
+        await note.evaluate((el) => {
+          const nav = document.querySelector("nav");
+          if (!nav) return;
+          const gap =
+            el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top;
+          window.scrollBy(0, gap);
+          document.scrollingElement?.scrollBy(0, 0);
+        });
+        await note.tap();
         const detail = await page.getByRole("dialog").boundingBox();
-        if (!detail) throw new Error("全文がない");
+        const band = await strip.boundingBox();
+        if (!detail || !band) throw new Error("全文か帯がない");
         expect(detail.x).toBeGreaterThanOrEqual(0);
         expect(detail.x + detail.width).toBeLessThanOrEqual(width);
         expect(detail.y).toBeGreaterThanOrEqual(0);
-        expect(detail.y + detail.height).toBeLessThanOrEqual(800);
+        expect(detail.y + detail.height, `${index}`).toBeLessThanOrEqual(
+          band.y + 1,
+        );
       }
       expect(
         await page.evaluate(

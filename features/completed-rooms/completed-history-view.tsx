@@ -31,7 +31,7 @@ const NO_RECORD_SURFACE =
  * 検討の経緯：いまの場面の盤面を大きく出し、その下に場面の小さな絵と名前の帯を並べる。
  * 帯を押すか ← → で場面を移る。置き場（ページの節・キャンバスに重ねる面）は親が決める。
  * 盤面は置き場の幅いっぱいに、帯と合わせて 1 画面に収まる高さで出す。
- * 付箋が読めない大きさになる 2 軸の場面だけ、盤面を縦に伸ばし、置き場ごと縦に動かして見る。
+ * 付箋が読めない大きさになる 2 軸の場面だけ、盤面を縦に伸ばし、置き場ごと縦に動かして見る。帯はそのとき画面の下に留める。
  */
 export function CompletedHistoryView({
   scenes,
@@ -71,8 +71,12 @@ export function CompletedHistoryView({
     if (event.key === "ArrowRight") move(event, 1);
   };
   return (
+    // --completed-board-cover：下に留めた帯の高さ。盤面の全文をその上に出す。
     // biome-ignore lint/a11y/noStaticElementInteractions: ← → で場面を移る受け口。場面を選ぶ操作そのものは帯のボタンが持つ
-    <div className="space-y-3" onKeyDown={onKeyDown}>
+    <div
+      className="space-y-3 [--completed-board-cover:8.5rem]"
+      onKeyDown={onKeyDown}
+    >
       <section
         ref={regionRef}
         tabIndex={-1}
@@ -101,7 +105,12 @@ export function CompletedHistoryView({
         </p>
       </section>
       {scenes.length > 1 ? (
-        <nav aria-label={t("sceneLabel")} data-history-strip>
+        // 盤面を縦に伸ばした場面でも、帯は画面の下に留めて切らさない。
+        <nav
+          aria-label={t("sceneLabel")}
+          data-history-strip
+          className="sticky bottom-0 z-30 -mb-3 bg-background pb-3"
+        >
           <ul className="flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))] sm:overflow-visible sm:pb-0">
             {scenes.map((item, index) => {
               const current = index === selectedIndex;
