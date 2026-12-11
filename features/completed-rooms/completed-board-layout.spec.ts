@@ -174,6 +174,14 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
       ],
       ["n2", "n3"],
     ],
+    [
+      [
+        [65, 55],
+        [90, 70],
+        [55, 90],
+      ],
+      ["n1", "n2"],
+    ],
   ] as const)(
     "グループ外の付箋を、記録で入っていなかったグループの枠に入れない（%j）",
     (points, members) => {
@@ -184,6 +192,39 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
       );
     },
   );
+
+  it("グループのある多数の盤面でも、付箋どうしを重ねず、グループ外の付箋を枠に入れない", () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      let state = seed;
+      const random = () => {
+        state = (state * 48271) % 2147483647;
+        return state / 2147483647;
+      };
+      const count = 2 + Math.floor(random() * 20);
+      const board = mapBoard(
+        Array.from(
+          { length: count },
+          () =>
+            [
+              Math.round(random() * 20) * 5,
+              Math.round(random() * 20) * 5,
+            ] as const,
+        ),
+      );
+      const ids = board.notes.map((n) => n.id);
+      board.groups = [0, 1].map((g) => ({
+        id: `g${g}`,
+        name: `まとまり${g}`,
+        noteIds: ids.filter(() => random() < 0.25),
+      }));
+      const recorded = layoutCompletedBoard(board, { compact: false });
+      const compacted = layoutCompletedBoard(board);
+      for (const pair of overlapping(compacted))
+        expect(overlapping(recorded)).toContain(pair);
+      for (const inside of insideGroups(compacted))
+        expect(insideGroups(recorded)).toContain(inside);
+    }
+  });
 
   it("空きを詰めても、付箋の本文・採用・グループは記録のまま", () => {
     const board = mapBoard(5);

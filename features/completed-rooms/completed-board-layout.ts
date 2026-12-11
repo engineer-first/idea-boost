@@ -187,9 +187,30 @@ function compactMap(
   centerX: number,
   centerY: number,
 ): PlacedCompletedNote[] {
-  // グループの付箋は、枠と名前の分だけ大きいものとして寄せ、ほかの付箋を枠に入れない。
+  // グループの付箋は、枠と名前の分だけ大きいものとして寄せる。
   const padX = (i: number) => (notes[i].groups.length ? GROUP_PADDING : 0);
   const padY = (i: number) => (notes[i].groups.length ? GROUP_LABEL_SPACE : 0);
+  // 相手が入っていないグループは、そのグループ全体（枠）の範囲で比べ、相手を枠の中へ入れない。
+  const span = (
+    i: number,
+    other: number,
+    range: (index: number) => readonly [number, number],
+  ): readonly [number, number] => {
+    const outside = notes[i].groups.filter(
+      (g) => !notes[other].groups.includes(g),
+    );
+    const ranges = notes.flatMap((n, j) =>
+      j === i || n.groups.some((g) => outside.includes(g)) ? [range(j)] : [],
+    );
+    return [
+      Math.min(...ranges.map((r) => r[0])),
+      Math.max(...ranges.map((r) => r[1])),
+    ];
+  };
+  const collideBy =
+    (range: (index: number) => readonly [number, number]) =>
+    (a: number, b: number) =>
+      overlaps(span(a, b, range), span(b, a, range));
   // 経緯の盤面は横に長いので、横は付箋の幅ずつ並べ、縦で詰める。
   // 縦軸をまたぐ付箋は、記録で縦に重なるときだけよける（縦に寄せるときに離すので重ならない）。
   const yRange = (i: number) =>
@@ -201,7 +222,7 @@ function compactMap(
     })),
     centerX,
     () => true,
-    (a, b) => overlaps(yRange(a), yRange(b)),
+    collideBy(yRange),
   );
   const xRange = (i: number) =>
     [
@@ -214,8 +235,8 @@ function compactMap(
       size: n.height + padY(i) * 2,
     })),
     centerY,
-    (a, b) => overlaps(xRange(a), xRange(b)),
-    (a, b) => overlaps(xRange(a), xRange(b)),
+    collideBy(xRange),
+    collideBy(xRange),
   );
   return notes.map((n, i) => ({
     ...n,
