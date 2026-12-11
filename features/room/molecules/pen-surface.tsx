@@ -24,8 +24,10 @@ import { BoardStrokePath } from "./board-strokes";
 const ERASER_REACH_PX = 10;
 const ERASER_TOUCH_REACH_PX = 16;
 // 消す予定の線の濃さ。まだ板にあることが分かり、消える線だと見分けられる薄さ。
-// 線の濃さを置き換える（蛍光ペンのもとの薄さに掛けず、ペンと同じ薄さにそろえる）。
+// 線の濃さを置き換える。蛍光ペンはもとが薄い（0.4）ので、ペンと同じ 0.2 では違いが見えにくい。
+// もとの 3 割ほどに下げる（0.4 に 0.2 を掛けた 0.08 では、黄が地に溶けて見えなくなる）。
 const ERASE_MARK_OPACITY = 0.2;
+const ERASE_MARK_HIGHLIGHTER_OPACITY = 0.12;
 // 消しゴムの尾が消えるまでの長さ。
 const ERASER_TRAIL_MS = 200;
 // 描き終えた線が板に届くのを待つ長さ。届かなければ手元の線を外す。
@@ -422,6 +424,11 @@ export function PenSurface({
         // 消す予定の線は、板の線をその場で薄くする（自分の画面だけ。板には送らない）。
         <style data-testid="eraser-marks">
           {strokeRule(markedIds, `stroke-opacity:${ERASE_MARK_OPACITY}`)}
+          {strokeRule(
+            markedIds,
+            `stroke-opacity:${ERASE_MARK_HIGHLIGHTER_OPACITY}`,
+            '[data-stroke-kind="highlighter"]',
+          )}
         </style>
       ) : null}
       {erasedIds.length > 0 ? (
@@ -481,8 +488,12 @@ export function PenSurface({
 }
 
 // 板の線（data-stroke-id）の見た目を変える規則。id は板が決めた形（guid）なので、そのまま書ける。
-function strokeRule(ids: readonly string[], declaration: string): string {
-  return `${ids.map((id) => `[data-stroke-id="${id}"]`).join(",")}{${declaration}}`;
+function strokeRule(
+  ids: readonly string[],
+  declaration: string,
+  narrow = "",
+): string {
+  return `${ids.map((id) => `[data-stroke-id="${id}"]${narrow}`).join(",")}{${declaration}}`;
 }
 
 // 画面で 1px より近い点を捨て、それでも板が受ける点の数を超える長い線は、間を広げて収める。

@@ -53,7 +53,11 @@ function hiddenIds(): string[] {
 }
 function idsIn(testId: string): string[] {
   const text = screen.queryByTestId(testId)?.textContent ?? "";
-  return [...text.matchAll(/data-stroke-id="([^"]+)"/g)].map((m) => m[1]);
+  return [
+    ...new Set(
+      [...text.matchAll(/data-stroke-id="([^"]+)"/g)].map((m) => m[1]),
+    ),
+  ];
 }
 
 // 盤面の (25, 2) から (40, -1) へなぞる。どちらも既定の線の上。
@@ -374,11 +378,14 @@ describe("ペンで描く面", () => {
     expect(hiddenIds().sort()).toEqual([line.id, other.id].sort());
   });
 
-  it("消す予定の線は、蛍光ペンも同じ濃さに下げる（重ねて薄くしすぎない）", () => {
+  it("消す予定の線は、ペンは 2 割、蛍光ペンはもとの薄さの 3 割ほどに下げ、どちらも元の線と見分けられる", () => {
     const { surface } = setup({ erasing: true });
     eraseAcross(surface);
     const rule = screen.getByTestId("eraser-marks").textContent ?? "";
-    expect(rule).toContain("stroke-opacity:0.2");
+    expect(rule).toContain(`[data-stroke-id="${line.id}"]{stroke-opacity:0.2}`);
+    expect(rule).toContain(
+      `[data-stroke-id="${line.id}"][data-stroke-kind="highlighter"]{stroke-opacity:0.12}`,
+    );
     expect(rule).not.toMatch(/(^|[{;])opacity:/);
   });
 
