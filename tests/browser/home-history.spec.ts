@@ -756,7 +756,7 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
   });
 
   it.each(widths)(
-    "%ipxでEnterから同じタブの一覧・詳細へ移動し、戻るリンクとbrowser Backが機能する",
+    "%ipxでEnterから同じタブの一覧・成果の盤面・詳細へ移動し、戻るリンクとbrowser Backが機能する",
     async (width) => {
       const browser = await chromium.launch();
       try {
@@ -786,49 +786,29 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
           .getByRole("button", { name: "開発用ユーザーでログイン" })
           .click();
         await page.waitForURL(`${app}/home`);
-        const prepared = await page.request.post(
-          `${app}/api/verification/outcomes`,
-          {
-            data: { scenario: "completed", roomName: `履歴導線${width}px` },
-            headers: { origin: app as string },
-          },
-        );
-        expect(prepared.ok()).toBe(true);
-        const { roomId } = VerificationActiveSchema.parse(
-          await prepared.json(),
-        );
-        const detailResponse = await page.request.get(
-          `${app}/api/completed-rooms/${roomId}`,
-        );
-        expect(detailResponse.ok()).toBe(true);
-        const room = CompletedRoomSchema.parse(await detailResponse.json());
-        // 参加中のルームが無い人は、成果を開くと続きの盤面へ移る。ここで確かめるのはページの形の行き来なので、
-        // 先に別の成果を開いて、ほかのルームに参加した状態にする。前の幅で参加していれば、ページの形が出る。
-        const other = await page.request.post(
-          `${app}/api/verification/outcomes`,
-          {
-            data: { scenario: "completed", roomName: `参加中${width}px` },
-            headers: { origin: app as string },
-          },
-        );
-        expect(other.ok()).toBe(true);
-        const { roomId: otherRoomId } = VerificationActiveSchema.parse(
-          await other.json(),
-        );
-        await page.goto(`${app}/completed-rooms/${otherRoomId}`);
-        const outcomeHeading = page.getByRole("heading", {
-          name: "チームで決めた成果",
-          exact: true,
-        });
-        await expect
-          .poll(
-            async () =>
-              /^\/rooms\/[^/]+$/.test(new URL(page.url()).pathname) ||
-              (await outcomeHeading.isVisible()),
-            { timeout: 30_000 },
-          )
-          .toBe(true);
-        await page.goto(`${app}/home`);
+        const prepareCompleted = async (roomName: string) => {
+          const prepared = await page.request.post(
+            `${app}/api/verification/outcomes`,
+            {
+              data: { scenario: "completed", roomName },
+              headers: { origin: app as string },
+            },
+          );
+          expect(prepared.ok()).toBe(true);
+          const { roomId } = VerificationActiveSchema.parse(
+            await prepared.json(),
+          );
+          const detailResponse = await page.request.get(
+            `${app}/api/completed-rooms/${roomId}`,
+          );
+          expect(detailResponse.ok()).toBe(true);
+          return CompletedRoomSchema.parse(await detailResponse.json());
+        };
+        // 成果を開くと、別のルームにいなければ続きの盤面へ入る（#2122）。
+        // 1 つ目で盤面に入り、2 つ目は「別のルームにいる」ので成果のページの形で開く。
+        const boardRoom = await prepareCompleted(`履歴導線${width}px`);
+        const room = await prepareCompleted(`履歴導線${width}px-ページ`);
+        const roomId = room.roomId;
         await page
           .getByRole("textbox", { name: "テーマ（任意）" })
           .fill("授業の相談");
@@ -847,9 +827,35 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
           .getByRole("heading", { name: "過去の成果", exact: true })
           .waitFor();
         expect(context.pages()).toHaveLength(1);
+        const boardOutcome = page.locator(
+          `a[href="/completed-rooms/${boardRoom.roomId}"]`,
+        );
         const outcome = page.locator(`a[href="/completed-rooms/${roomId}"]`);
+        await boardOutcome.waitFor();
         await outcome.waitFor();
         await capture(page, `home-history-${width}-actual-list`);
+        await boardOutcome.click();
+        await page.waitForURL(/\/rooms\/[^/]+\?entry=/);
+        const continuationRoomId = new URL(page.url()).pathname.split("/")[2];
+        await page
+          .getByRole("application", { name: "共有キャンバス" })
+          .waitFor();
+        // 初めて成果の盤面に着いた人には「一区切り！」が出る（#2123）。成果の中身を見て閉じる。
+        const breakDialog = page.getByRole("dialog", { name: "一区切り！" });
+        await breakDialog.waitFor();
+        expect(await breakDialog.textContent()).toContain(boardRoom.idea);
+        await breakDialog.getByRole("button", { name: "閉じる" }).click();
+        await breakDialog.waitFor({ state: "hidden" });
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .waitFor();
+        expect(context.pages()).toHaveLength(1);
+        await expectNoHorizontalOverflow(page);
+        await capture(page, `home-history-${width}-actual-board`);
+        // 盤面へは履歴を置き換えて入るので、戻ると一覧に戻る。
+        await page.goBack();
+        await page.waitForURL(`${app}/completed-rooms`);
+        await outcome.waitFor();
         await outcome.click();
         await page.waitForURL(`${app}/completed-rooms/${roomId}`);
         await page
@@ -883,6 +889,19 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         expect(context.pages()).toHaveLength(1);
         await expectNoHorizontalOverflow(page);
         await capture(page, `home-history-${width}-actual-back-home`);
+        // 次の幅の検査も成果から盤面に入れるよう、入った続きのルームから出ておく。
+        await page.goto(`${app}/rooms/${continuationRoomId}`);
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .click();
+        await page
+          .getByRole("button", { name: "退出する", exact: true })
+          .click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: "退出する", exact: true })
+          .click();
+        await page.waitForURL(`${app}/home`);
       } finally {
         await browser.close();
       }
