@@ -9,7 +9,7 @@ type TestNote = {
   fontSize: number;
   votes: number;
   z: number;
-  stamp?: "bottom-right";
+  stamp?: "bottom-right" | "top-right";
 };
 
 const make = (
@@ -79,5 +79,15 @@ describe("voteBadgePlacementsOnBoard", () => {
     const result = placements([back, front, blocker]);
     expect(result.get("front")?.placement.corner).toBe("bottom-right");
     expect(result.get("back")?.placement.corner).toBe("top-right");
+  });
+  it("ほかの付箋の札は、決定した付箋のはんこと広げた紙面に掛かる角を避ける", () => {
+    // n の左上は、右上にはんこを押した決定の付箋 d のはんこに掛かる。下と右上は別の付箋で塞ぐ。
+    const decided = make("d", 0, 0, { votes: 0, z: 9, stamp: "top-right" });
+    const n = make("n", 230, 0, { z: 1 });
+    const below = make("b", 210, 140, { votes: 0, z: 2 });
+    const aboveRight = make("c", 420, -140, { votes: 0, z: 3 });
+    expect(placements([decided, n, below, aboveRight]).get("n")).toEqual({
+      placement: { corner: "top-right", raised: true },
+    });
   });
 });

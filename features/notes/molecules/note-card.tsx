@@ -1525,6 +1525,10 @@ export function NoteCard({
       </div>
     ) : null;
 
+  const excludedTone = note.excluded
+    ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale`
+    : "";
+
   // 候補の操作は付箋の本体の後ろに置く（本体の ref が付いてから位置を測るため。描く先は body）。
   return (
     <>
@@ -1554,9 +1558,11 @@ export function NoteCard({
           vote.displayMode === "voting" && vote.canVote ? true : undefined
         }
         data-excluded={note.excluded || undefined}
+        // 前の層に描く札にも、除外した付箋と同じ弱め方を付ける。
+        voteBadgeLayerClassName={excludedTone}
         className={`${className ?? "absolute"} group ${note.excluded ? "z-0" : "z-10"} ${
           note.excluded
-            ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale transition-opacity hover:opacity-90 focus-within:opacity-90`
+            ? `${excludedTone} transition-opacity hover:opacity-90 focus-within:opacity-90`
             : ""
         }`}
         style={

@@ -191,8 +191,9 @@ import styles from "./room-board-canvas.module.css";
 // 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 票の札の層。付箋の重なり順（決定・除外で変わる）と別に、どの付箋より前に描く。
+// ペンの線（board-strokes）と枝をたたむボタン（board-branches）より後ろに置き、線を隠さずボタンの押下も奪わない。
 // 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
-const VOTE_BADGE_LAYER_Z_INDEX = TEMPORARY_FRONT_Z_INDEX - 1;
+const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();

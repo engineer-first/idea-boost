@@ -328,7 +328,7 @@ export const ResultVoteBadgesOnOverlappingBubbles: Story = {
 };
 
 // 四隅とも隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
-// 票の多い付箋、札どうしが向かい合う 2 枚を並べる。
+// 票の多い付箋、札どうしが向かい合う 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
 export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
   args: {
     phase: buildPhaseStep(5),
@@ -387,6 +387,16 @@ export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
         color: "yellow",
         stackOrder: 6,
         dotVotes: overlappingVotes(0, 1),
+      }),
+      buildNote({
+        id: "surround-excluded",
+        content: "毎回の会議を録画する",
+        x: 1000,
+        y: 100,
+        color: "pink",
+        stackOrder: 8,
+        excluded: true,
+        dotVotes: overlappingVotes(1, 0),
       }),
       buildNote({
         id: "surround-corner",

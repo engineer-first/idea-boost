@@ -60,8 +60,22 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     rect: { x: note.x, y: note.y, ...boardNoteSize(note, noteStyle) },
     stackOrder: zIndexOf(note),
   }));
+  // 決定した付箋は 1.1 倍に広げて描き、角にはんこが付く。ほかの札はその広がりとはんこを避ける
+  // （札は付箋より前の層に描くので、避けなければはんこの上に乗る）。
+  const obstacles = boxes.map((box) => {
+    const stampCorner = stampCornerOf(box.note);
+    return stampCorner === undefined
+      ? { box, rect: box.rect }
+      : {
+          box,
+          rect: decidedRect(box.rect),
+          stamp: stampRect(box.rect, stampCorner),
+        };
+  });
   const frontFirst = [...boxes].sort((a, b) => b.stackOrder - a.stackOrder);
-  const placed: VoteBadgeRect[] = [];
+  const placed: VoteBadgeRect[] = obstacles.flatMap(({ stamp }) =>
+    stamp === undefined ? [] : [stamp],
+  );
   const placements = new Map<string, BoardVoteBadgePlacement>();
   for (const box of frontFirst) {
     const counts = countsOf(box.note);
@@ -73,11 +87,59 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
       note: box.rect,
       badge,
       stampCorner: stampCornerOf(box.note),
-      others: boxes.filter((other) => other !== box).map(({ rect }) => rect),
+      others: obstacles
+        .filter((other) => other.box !== box)
+        .map(({ rect }) => rect),
       badges: placed,
     });
-    placed.push(voteBadgeRect(box.rect, badge, corner));
+    placed.push(
+      voteBadgeRect(
+        stampCornerOf(box.note) === undefined
+          ? box.rect
+          : decidedRect(box.rect),
+        badge,
+        corner,
+      ),
+    );
     placements.set(box.note.id, { placement: placementOf(corner, raised) });
   }
   return placements;
+}
+
+// 決定した付箋を広げる倍率と、はんこの大きさ・はみ出し（sticky-note.css の .sticky-note-stamp）。
+const DECIDED_SCALE = 1.1;
+const STAMP_SIZE = 64;
+const STAMP_OUTSET_X = 36;
+const STAMP_OUTSET_Y = 32;
+
+/** 決定した付箋を広げた後の紙面。広げる起点に寄らず収まるよう、四方へ広げた分を見込む。 */
+function decidedRect(rect: VoteBadgeRect): VoteBadgeRect {
+  const dx = rect.width * (DECIDED_SCALE - 1);
+  const dy = rect.height * (DECIDED_SCALE - 1);
+  return {
+    x: rect.x - dx,
+    y: rect.y - dy,
+    width: rect.width + dx * 2,
+    height: rect.height + dy * 2,
+  };
+}
+
+/** 決定のはんこが付く範囲。広げた紙面の角から外へはみ出す。 */
+function stampRect(
+  rect: VoteBadgeRect,
+  corner: VoteBadgeStampCorner,
+): VoteBadgeRect {
+  const paper = decidedRect(rect);
+  const right = corner.endsWith("right");
+  const bottom = corner.startsWith("bottom");
+  return {
+    x: right
+      ? paper.x + paper.width + STAMP_OUTSET_X - STAMP_SIZE
+      : paper.x - STAMP_OUTSET_X,
+    y: bottom
+      ? paper.y + paper.height + STAMP_OUTSET_Y - STAMP_SIZE
+      : paper.y - STAMP_OUTSET_Y,
+    width: STAMP_SIZE,
+    height: STAMP_SIZE,
+  };
 }

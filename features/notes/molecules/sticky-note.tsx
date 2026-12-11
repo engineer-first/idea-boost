@@ -47,6 +47,8 @@ export type StickyNoteProps = {
    * 付箋の重なり順で隠れないようにする。採用の拡大は同じ起点で付いていく。
    */
   voteBadgeLayer?: HTMLElement;
+  /** 前の層に描く札の枠に付けるクラス（除外した付箋の弱め方など、付箋本体と同じ見た目にする）。 */
+  voteBadgeLayerClassName?: string;
   height?: number;
   /** ふきだし型で、本文の長さに合わせて狭めた幅。付箋型は付箋の幅のまま。 */
   width?: number;
@@ -79,6 +81,7 @@ export function StickyNote({
   children,
   voteBadge = null,
   voteBadgeLayer,
+  voteBadgeLayerClassName,
   height = NOTE_HEIGHT,
   width = NOTE_WIDTH,
   shape = "sticky",
@@ -216,7 +219,10 @@ export function StickyNote({
                 data-decided={isDecided || undefined}
                 data-decision-presentation={decisionPresentation}
                 data-excluded={dataExcluded || undefined}
-                className="sticky-note pointer-events-none relative"
+                className={cn(
+                  "sticky-note pointer-events-none relative",
+                  voteBadgeLayerClassName,
+                )}
                 style={{
                   width,
                   height,
