@@ -8,6 +8,9 @@ vi.mock("next/font/google", () => ({
   Noto_Sans_JP: () => ({ variable: "noto" }),
   Geist_Mono: () => ({ variable: "mono" }),
 }));
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "site" }),
+}));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: async () => null,
 }));
