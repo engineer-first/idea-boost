@@ -204,7 +204,7 @@ test.each([
         .toBe(1);
       await note
         .getByRole("button", {
-          name: `${label}シールを取り消す`,
+          name: `${label}シール 1票を取り消す`,
           exact: true,
         })
         .click();

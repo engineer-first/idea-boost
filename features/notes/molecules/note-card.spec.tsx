@@ -957,7 +957,7 @@ describe("NoteCard", () => {
       });
 
       const sticker = screen.getByRole("button", {
-        name: "「需要ありそう」シールを取り消す",
+        name: "「需要ありそう」シール 1票を取り消す",
       });
       const badge = screen.getByTestId("note-vote-badge");
       expect(badge).toContainElement(sticker);
@@ -1348,7 +1348,7 @@ describe("NoteCard", () => {
       expect(
         buttons.map((button) => button.getAttribute("aria-label")),
       ).toEqual([
-        "「イチオシ！」シールを取り消す",
+        "「イチオシ！」シール 1票を取り消す",
         "「需要ありそう」シール 2票のうち1票を取り消す",
       ]);
     });
