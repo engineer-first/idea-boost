@@ -68,7 +68,8 @@ export function PrdCardDialog({
       >
         <DialogTitle className="sr-only">{t("title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("lead")}</DialogDescription>
-        <div className="sticky top-0 z-10 flex justify-end bg-background/90 px-3 pt-2 pr-12">
+        {/* 閉じるボタン（右上）に重ねない。 */}
+        <div className="sticky top-0 z-10 mr-12 ml-auto flex w-fit justify-end rounded-b-lg bg-background/90 px-1 pt-2">
           <PrdViewSwitch
             current="full"
             onChange={onViewChange}
