@@ -125,6 +125,8 @@ export function PrdBoardCard({
     <section
       aria-label={t("title")}
       data-prd-card=""
+      // 札の中でも、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
+      data-board-zoom-through=""
       className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground"
       style={{ left, top, width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }}
       // 札の中を押しても、盤面のパンや付箋の選びに渡さない。

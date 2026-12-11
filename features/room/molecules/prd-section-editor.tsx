@@ -427,12 +427,17 @@ export function PrdSectionEditor({
             if (restore && update.view.hasFocus && update.focusChanged) {
               // 入った直後はブラウザがカーソルを頭へ置くので、覚えていた位置へもう一度置く。
               restoreOnFocus.current = null;
-              queueMicrotask(() =>
+              queueMicrotask(() => {
+                // 待つ間にほかの人が消していても、本文の中に収める。
+                const length = update.view.state.doc.length;
                 update.view.dispatch({
-                  selection: restore,
+                  selection: {
+                    anchor: Math.min(restore.anchor, length),
+                    head: Math.min(restore.head, length),
+                  },
                   scrollIntoView: true,
-                }),
-              );
+                });
+              });
               return;
             }
             if (

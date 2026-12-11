@@ -359,3 +359,36 @@ it("成果の PRD を読み込めないと、札に読み込めないことを�
     ),
   ).toBeVisible();
 });
+
+it("開き方を変えていなければ、札の文書が作り直されても打っていた節へカーソルを戻さない", async () => {
+  stubTextMeasure();
+  stubPrdApi(prdResponseFixture());
+  const { rerender, fake } = renderCard();
+  const card = await screen.findByRole("region", { name: "PRD" });
+  const users = await within(card).findByRole("group", { name: "使う人" });
+  const editor = users.querySelector(".cm-editor");
+  if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const view = EditorView.findFromDOM(editor);
+  if (!view) throw new Error("入力欄がありません");
+  act(() => {
+    view.focus();
+    view.dispatch({ selection: { anchor: 0 } });
+  });
+  const props = {
+    originRoomId: "11111111-1111-4111-8111-111111111111",
+    card: { x: 100, y: 200 },
+    view: "board" as const,
+    onViewChange: vi.fn(),
+    sideHost: null,
+    getZoom: () => 1,
+    onMove: vi.fn(),
+    materials: () => materials,
+    connect: fake.connect,
+  };
+  // 盤面を縮めて読むだけにしてから、また書ける大きさへ戻す。
+  rerender(<ContinuationPrd {...props} inlineEditable={false} />);
+  act(() => (document.activeElement as HTMLElement | null)?.blur());
+  rerender(<ContinuationPrd {...props} inlineEditable />);
+  await within(card).findByRole("group", { name: "使う人" });
+  expect(card.querySelector(".cm-editor.cm-focused")).toBeNull();
+});

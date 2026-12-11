@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
@@ -39,6 +40,11 @@ export type ContinuationPrdProps = {
   inlineEditable: boolean;
   /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
   sideHost: HTMLElement | null;
+  /**
+   * 盤面の札を置く所（盤面の世界の層）。省くとその場に置く（stories・テスト）。
+   * 札だけを盤面へ portal し、横の欄の押下やカーソルの動きが React の上で盤面へ伝わらないようにする。
+   */
+  cardHost?: HTMLElement | null;
   /** スマホ縦は横に並べられない。 */
   sideAvailable?: boolean;
   disabled?: boolean;
@@ -99,6 +105,7 @@ export function ContinuationPrd({
   onViewChange,
   inlineEditable,
   sideHost,
+  cardHost,
   sideAvailable = true,
   disabled = false,
   getZoom,
@@ -109,10 +116,19 @@ export function ContinuationPrd({
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
-  // 打っていた節とカーソル。開き方を変えたときに、新しく開いた文書へ戻す。
+  // 打っていた節とカーソル。開き方を変えたときだけ、新しく開いた文書へ戻す。
+  // 盤面の拡大率で札の文書が作り直されたときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
   const caret = useRef<PrdCaret | null>(null);
+  const [shownView, setShownView] = useState(view);
+  const [restoreIn, setRestoreIn] = useState<PrdView | null>(null);
+  if (view !== shownView) {
+    setShownView(view);
+    setRestoreIn(view);
+  }
   const onCaretChange = useCallback((next: PrdCaret) => {
     caret.current = next;
+    // 戻した先で動いたら、戻すのは済んだ。
+    setRestoreIn(null);
   }, []);
   const tMaterials = useTranslations("app.prdCard.materials");
   const { data, loading, loadError, load, write, prdDoc } = useOutcomePrd(
@@ -163,7 +179,7 @@ export function ContinuationPrd({
     data?.connector !== undefined &&
     !data.connector.signInRequired;
 
-  const sheet = (compact: boolean) => (
+  const sheet = (at: PrdView) => (
     <OutcomePrdView
       data={data}
       loading={loading}
@@ -197,31 +213,38 @@ export function ContinuationPrd({
               )
           : undefined
       }
-      caret={caret.current}
+      caret={restoreIn === at ? caret.current : null}
       onCaretChange={onCaretChange}
-      compact={compact}
+      compact={at === "board"}
     />
+  );
+  const boardCard = (
+    <PrdBoardCard
+      x={card.x}
+      y={card.y}
+      sections={sections}
+      unavailable={loadError !== null || prdDoc.status === "unreachable"}
+      disabled={disabled}
+      getZoom={getZoom}
+      onMove={onMove}
+      onViewChange={onViewChange}
+      sideAvailable={sideAvailable}
+    >
+      {view === "board" && inlineEditable ? sheet("board") : null}
+    </PrdBoardCard>
   );
   const side = view === "side" && sideAvailable && sideHost !== null;
   return (
     <>
-      <PrdBoardCard
-        x={card.x}
-        y={card.y}
-        sections={sections}
-        unavailable={loadError !== null || prdDoc.status === "unreachable"}
-        disabled={disabled}
-        getZoom={getZoom}
-        onMove={onMove}
-        onViewChange={onViewChange}
-        sideAvailable={sideAvailable}
-      >
-        {view === "board" && inlineEditable ? sheet(true) : null}
-      </PrdBoardCard>
+      {cardHost === undefined
+        ? boardCard
+        : cardHost
+          ? createPortal(boardCard, cardHost)
+          : null}
       {side
         ? createPortal(
             <PrdSidePanel onViewChange={onViewChange}>
-              {sheet(false)}
+              {sheet("side")}
             </PrdSidePanel>,
             sideHost,
           )
@@ -231,7 +254,7 @@ export function ContinuationPrd({
         onViewChange={onViewChange}
         sideAvailable={sideAvailable}
       >
-        {sheet(false)}
+        {sheet("full")}
       </PrdCardDialog>
     </>
   );

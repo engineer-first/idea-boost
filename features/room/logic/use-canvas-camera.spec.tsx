@@ -1483,6 +1483,31 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     expect(result.current.cameraRef.current.zoom).toBe(afterWheel);
   });
 
+  it("盤面の上で書ける札（PRD）の入力欄の上でも、ピンチ・Ctrl+ホイールは盤面を拡大する", () => {
+    const { result } = setup();
+    const card = document.createElement("section");
+    card.dataset.boardZoomThrough = "";
+    const editor = document.createElement("textarea");
+    card.append(editor);
+    document.body.append(card);
+    editor.addEventListener("wheel", (event) =>
+      result.current.handleWheel(event),
+    );
+    const start = result.current.cameraRef.current.zoom;
+    const event = new WheelEvent("wheel", {
+      deltaY: -100,
+      ctrlKey: true,
+      cancelable: true,
+      bubbles: true,
+    });
+    act(() => {
+      editor.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(result.current.cameraRef.current.zoom).toBeGreaterThan(start);
+    card.remove();
+  });
+
   it("100%に戻すも滑らかに寄せ、視差効果を減らす設定ではすぐに変える", () => {
     const smooth = setup();
     act(() => smooth.result.current.resetZoom());

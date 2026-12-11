@@ -56,7 +56,6 @@ export function PrdCardDialog({
         }}
         onCloseAutoFocus={(event) => {
           // 横・盤面の札で打っていた節を開き直したなら、開いたボタンへ戻さずその節へ移す。
-          // その節は全画面を閉じる前に開くので、閉じるまでは全画面の中にカーソルが閉じ込められている。
           const editor = document.querySelector(
             "[data-prd-autofocus] .cm-content",
           );
