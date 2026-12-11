@@ -4,7 +4,7 @@ import {
   boardAreas,
   cameraViewRect,
   minimapFrame,
-  minimapLabelRows,
+  minimapLabelFit,
   minimapLabelWidth,
   minimapToWorld,
   worldToMinimap,
@@ -64,6 +64,71 @@ describe("boardAreas", () => {
   });
 });
 
+describe("boardAreas の空きの区画", () => {
+  const outcome = [{ x: 0, y: 0, width: 400, height: 600 }];
+  const empty = boardAreas({ outcome, mockup: [], ai: [], prd: [] });
+  const slot = (key: string) => {
+    const bounds = empty.find((area) => area.key === key)?.bounds;
+    if (!bounds) throw new Error(`${key} の区画がありません`);
+    return bounds;
+  };
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+
+  it("ほかの区画に物を置いても、空きの区画は待っていた所から動かない", () => {
+    const prdSlot = slot("prd");
+    const areas = boardAreas({
+      outcome,
+      mockup: [],
+      ai: [],
+      prd: [
+        {
+          x: prdSlot.x + BOARD_AREA_PADDING,
+          y: prdSlot.y + BOARD_AREA_PADDING,
+          width: 360,
+          height: 420,
+        },
+      ],
+    });
+    expect(areas.find((area) => area.key === "mockup")?.bounds).toEqual(
+      slot("mockup"),
+    );
+    expect(areas.find((area) => area.key === "ai")?.bounds).toEqual(slot("ai"));
+  });
+
+  it("人が置いた物が待っている所にかかっても、空きの区画はその物と重ならない所へずれる", () => {
+    const mockupSlot = slot("mockup");
+    const areas = boardAreas({
+      outcome,
+      // PRD の札を、モックアップの空きの区画の所に置いた。
+      prd: [
+        {
+          x: mockupSlot.x + 100,
+          y: mockupSlot.y + 100,
+          width: 360,
+          height: 420,
+        },
+      ],
+      mockup: [],
+      ai: [],
+    });
+    for (const a of areas)
+      for (const b of areas)
+        if (a !== b) expect(overlaps(a.bounds, b.bounds)).toBe(false);
+    // 物の無い区画どうしの順は保つ。
+    const mockup = areas.find((area) => area.key === "mockup")?.bounds;
+    const ai = areas.find((area) => area.key === "ai")?.bounds;
+    if (!mockup || !ai) throw new Error("区画がありません");
+    expect(mockup.x).toBeLessThan(ai.x);
+  });
+});
+
 describe("minimapFrame", () => {
   it("板の物すべてを、縦横の比を保って地図の中に収める", () => {
     const frame = minimapFrame(
@@ -110,34 +175,17 @@ describe("cameraViewRect", () => {
   });
 });
 
-describe("minimapLabelRows", () => {
-  it("名前が横に重ならなければ、どれも区画の上の段に置く", () => {
-    expect(
-      minimapLabelRows([
-        { x: 0, y: 0, width: 30 },
-        { x: 40, y: 0, width: 30 },
-      ]),
-    ).toEqual([0, 0]);
+describe("minimapLabelFit", () => {
+  it("名前が区画の中に収まるときだけ文字で出す", () => {
+    expect(minimapLabelFit("PRD", { width: 60, height: 40 })).toBe("text");
+    expect(minimapLabelFit("モックアップ", { width: 45, height: 30 })).toBe(
+      "icon",
+    );
   });
 
-  it("前の名前と重なる名前は、重ならない段まで下げる", () => {
-    expect(
-      minimapLabelRows([
-        { x: 0, y: 0, width: 70 },
-        { x: 40, y: 0, width: 20 },
-        { x: 50, y: 0, width: 30 },
-        { x: 200, y: 0, width: 30 },
-      ]),
-    ).toEqual([0, 1, 2, 0]);
-  });
-
-  it("縦に離れた名前は、横に重なっても下げない", () => {
-    expect(
-      minimapLabelRows([
-        { x: 0, y: 0, width: 70 },
-        { x: 10, y: 60, width: 70 },
-      ]),
-    ).toEqual([0, 0]);
+  it("印も入らない小さな区画には、名前を出さない（読み上げの名前は残る）", () => {
+    expect(minimapLabelFit("AI", { width: 14, height: 30 })).toBe("none");
+    expect(minimapLabelFit("AI", { width: 60, height: 12 })).toBe("none");
   });
 });
 

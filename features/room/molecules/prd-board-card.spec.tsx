@@ -95,4 +95,17 @@ describe("PrdBoardCard", () => {
     fireEvent.click(screen.getByText("探す"));
     expect(props.onViewChange).toHaveBeenCalledWith("full");
   });
+
+  it("Shift・⌘ を押しながら札の中を押すと、開かずに選びに足す", () => {
+    const sections = [
+      { key: "problem" as const, label: "課題", body: "探す", byAi: false },
+    ];
+    const onSelect = vi.fn();
+    const { props } = setup({ sections, onSelect });
+    fireEvent.click(screen.getByText("探す"), { shiftKey: true });
+    expect(onSelect).toHaveBeenLastCalledWith(true, false);
+    fireEvent.click(screen.getByText("探す"), { metaKey: true });
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(props.onViewChange).not.toHaveBeenCalled();
+  });
 });

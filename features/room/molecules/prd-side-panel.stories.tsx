@@ -7,6 +7,7 @@ const meta = {
   component: PrdSidePanel,
   args: {
     onViewChange: fn(),
+    onClose: fn(),
     children: (
       <p className="text-sm text-muted-foreground">
         ここに成果の PRD の文書が入ります（中身は ContinuationPrd の stories

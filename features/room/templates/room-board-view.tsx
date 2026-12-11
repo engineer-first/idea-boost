@@ -403,6 +403,11 @@ export type RoomBoardViewProps = {
   noteCreationReceipt?: { operationId: string; noteId: string };
   // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
   continuation?: RoomContinuation | null;
+  /** 成果の台紙の決定カードの選び（続きのキャンバスで、ほかの物と一緒に AI に頼む）。 */
+  continuationPick?: {
+    selected: ReadonlySet<number>;
+    onSelect: (phase: 1 | 2 | 3, add: boolean, keyboard: boolean) => void;
+  };
   /** 右下の地図（続きのキャンバス）。盤面を動かす操作を地図のそばにまとめる。 */
   boardMap?: ReactNode;
   /**
@@ -625,6 +630,7 @@ export function RoomBoardView({
   noteCreationPending = false,
   noteCreationReceipt,
   continuation,
+  continuationPick,
   boardMap,
   boardPicks,
   strokes,
@@ -3522,6 +3528,7 @@ export function RoomBoardView({
                 noteCreationReceipt={noteCreationReceipt}
                 currentUserId={currentUserId}
                 continuation={continuation}
+                continuationPick={continuationPick}
                 boardMap={boardMap}
                 strokes={strokes}
                 onAddStroke={onAddStroke}

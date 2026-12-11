@@ -280,12 +280,15 @@ it("記録のない場面は読みに行かず、再取得を出さずに記録�
         : scene,
     ),
   );
+  // 開いたときは記録のある場面を出すので、帯から記録のない場面へ移る。
+  await screen.findByRole("region", { name: "課題を決めたとき" });
+  fireEvent.click(
+    within(strip()).getByRole("button", { name: /課題をグループ化したとき/ }),
+  );
   const board = await screen.findByRole("region", {
     name: "課題をグループ化したとき",
   });
-  expect(board).toHaveTextContent(
-    "記録機能の導入前のため、この場面の記録はありません。",
-  );
+  expect(board).toHaveTextContent("記録機能の導入前のルームです。");
   expect(
     within(board).queryByRole("button", { name: "再取得" }),
   ).not.toBeInTheDocument();
@@ -344,3 +347,20 @@ it.each([401, 404] as const)(
     await waitFor(() => expect(onUnavailable).toHaveBeenCalledWith({ status }));
   },
 );
+
+it("開いたときは、記録のある最初の場面を出す（記録の無い場面から始めない）", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) =>
+      Response.json(saved(sceneKindOf(input))),
+    ),
+  );
+  renderHistory([
+    { kind: "problem-decision", recordedAt: null, status: "missing" },
+    { kind: "question-decision", recordedAt: 1790683000000, status: "saved" },
+    { kind: "idea-decision", recordedAt: 1790683000000, status: "saved" },
+  ]);
+  expect(
+    await screen.findByRole("region", { name: "問いを決めたとき" }),
+  ).toBeInTheDocument();
+});

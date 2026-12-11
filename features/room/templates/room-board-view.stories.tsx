@@ -2430,7 +2430,7 @@ export const FreeBoardContinuationMapWithSidePanel: Story = {
   args: {
     ...FreeBoardContinuationMap.args,
     sidePanel: (
-      <PrdSidePanel onViewChange={fn()}>
+      <PrdSidePanel onViewChange={fn()} onClose={fn()}>
         <p className="text-sm">PRD</p>
       </PrdSidePanel>
     ),

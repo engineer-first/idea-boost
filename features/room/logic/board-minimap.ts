@@ -44,9 +44,20 @@ function padded(bounds: CanvasBounds): CanvasBounds {
   };
 }
 
+function overlaps(a: CanvasBounds, b: CanvasBounds): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
 /**
  * 区画ごとの範囲。中の物が動けば範囲も付いていく。
- * 物の無い区画は、物のある区画の右に空きの区画として決まった順に並べる。板に何も無ければ出さない。
+ * 物の無い区画は、成果の区画の右に決まった順の待つ所を持ち、ほかの区画に物が置かれても動かない
+ * （次の道の札や地図から移った先に、そのまま物が置かれる）。人が置いた物が待つ所にかかるときだけ、
+ * 重ならない所まで右へずらす。板に何も無ければ出さない。
  */
 export function boardAreas(
   groups: Readonly<Record<BoardAreaKey, readonly CanvasBounds[]>>,
@@ -60,17 +71,32 @@ export function boardAreas(
   if (!all) return [];
   const anchor = filled.get("outcome") ?? all;
   const height = Math.max(BOARD_EMPTY_AREA_MIN_HEIGHT, anchor.height);
-  let nextX = all.x + all.width + BOARD_EMPTY_AREA_GAP;
-  return BOARD_AREA_KEYS.map((key) => {
+  const taken = [...filled.values()];
+  let previousRight = Number.NEGATIVE_INFINITY;
+  return BOARD_AREA_KEYS.map((key, index) => {
     const bounds = filled.get(key);
     if (bounds) return { key, bounds, empty: false };
+    // 成果の右の、その区画の順番の所。前の空きの区画より右に置き、順を保つ。
+    const slot = Math.max(0, index - 1);
     const empty = {
-      x: nextX,
+      x: Math.max(
+        anchor.x +
+          anchor.width +
+          BOARD_EMPTY_AREA_GAP +
+          slot * (BOARD_EMPTY_AREA_WIDTH + BOARD_EMPTY_AREA_GAP),
+        previousRight + BOARD_EMPTY_AREA_GAP,
+      ),
       y: anchor.y,
       width: BOARD_EMPTY_AREA_WIDTH,
       height,
     };
-    nextX += BOARD_EMPTY_AREA_WIDTH + BOARD_EMPTY_AREA_GAP;
+    for (;;) {
+      const hit = taken.find((other) => overlaps(empty, other));
+      if (!hit) break;
+      empty.x = hit.x + hit.width + BOARD_EMPTY_AREA_GAP;
+    }
+    taken.push(empty);
+    previousRight = empty.x + empty.width;
     return { key, bounds: empty, empty: true };
   });
 }
@@ -154,6 +180,10 @@ export function cameraViewRect(
 
 /** 地図の区画の名前 1 段の高さ（地図の px）。 */
 export const MINIMAP_LABEL_HEIGHT = 16;
+/** 名前の代わりに出す印の大きさ（地図の px）。 */
+export const MINIMAP_LABEL_ICON_SIZE = 12;
+/** 区画のボタンの枠と内側の余白の合計（片側、地図の px）。 */
+const MINIMAP_AREA_INSET = 3;
 
 /** 地図の区画の名前の幅を、文字から見積もる（地図の px、text-xs）。 */
 export function minimapLabelWidth(name: string): number {
@@ -163,30 +193,19 @@ export function minimapLabelWidth(name: string): number {
 }
 
 /**
- * 区画の名前を何段下げるか。名前は区画の左上に置き、前に置いた名前と重なるときだけ、
- * 重ならない段まで下げる（狭い区画が並んでも名前が読めるようにする）。
- * labels は地図の px で、名前を置き始める左上と幅。返す順は渡した順。
+ * 区画の名前を、区画の中に収まる形で出す。名前が入れば文字、入らなければ印、印も入らなければ出さない
+ * （読み上げの名前はボタンに残る）。名前を区画の外へはみ出させず、隣の区画と重ねない。
+ * box は地図の px での区画の大きさ。
  */
-export function minimapLabelRows(
-  labels: readonly { x: number; y: number; width: number }[],
-): number[] {
-  const placed: { x: number; y: number; width: number }[] = [];
-  return labels.map((label) => {
-    let row = 0;
-    for (;;) {
-      const y = label.y + row * MINIMAP_LABEL_HEIGHT;
-      const hit = placed.some(
-        (other) =>
-          label.x < other.x + other.width &&
-          other.x < label.x + label.width &&
-          y < other.y + MINIMAP_LABEL_HEIGHT &&
-          other.y < y + MINIMAP_LABEL_HEIGHT,
-      );
-      if (!hit) {
-        placed.push({ x: label.x, y, width: label.width });
-        return row;
-      }
-      row += 1;
-    }
-  });
+export function minimapLabelFit(
+  name: string,
+  box: { width: number; height: number },
+): "text" | "icon" | "none" {
+  const width = box.width - MINIMAP_AREA_INSET * 2;
+  const height = box.height - MINIMAP_AREA_INSET * 2;
+  if (height >= MINIMAP_LABEL_HEIGHT && width >= minimapLabelWidth(name))
+    return "text";
+  if (height >= MINIMAP_LABEL_ICON_SIZE && width >= MINIMAP_LABEL_ICON_SIZE)
+    return "icon";
+  return "none";
 }

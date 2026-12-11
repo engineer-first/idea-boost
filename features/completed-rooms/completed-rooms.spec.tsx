@@ -263,7 +263,7 @@ describe("本人の完了ルーム", () => {
       ),
     );
     const board = screen.getByRole("region", { name: "課題を決めたとき" });
-    await within(board).findByText(/記録を保存できず/);
+    await within(board).findByText(/この場面は記録されていません/);
     await act(async () =>
       resolveOld(
         Response.json({
@@ -272,7 +272,9 @@ describe("本人の完了ルーム", () => {
         }),
       ),
     );
-    expect(within(board).getByText(/記録を保存できず/)).toBeInTheDocument();
+    expect(
+      within(board).getByText(/この場面は記録されていません/),
+    ).toBeInTheDocument();
     expect(
       within(board).queryByText(/まだ表示できません/),
     ).not.toBeInTheDocument();

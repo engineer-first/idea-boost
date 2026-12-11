@@ -363,7 +363,96 @@ it("同時刻でも最後の通常前進だけを固定し、戻る直前・再�
   room.socket.close();
 });
 
-it("途中の保全失敗・導入前・正常な空盤面を区別し、反映失敗の再試行でも元時刻を保つ", async () => {
+it("整理と 2軸を外した流れは、通らなかった整理の場面を出さず、共有で 2軸に置いた盤面を 2軸の場面にする", async () => {
+  const { recordProgressTransition } = await import("./room/progress-history");
+  const { captureSharedOutcome } = await import("./room/shared-outcomes");
+  const room = await complete(async (_instance, state) => {
+    const sql = state.storage.sql;
+    const now = Date.now();
+    // 「投票だけで決める」と同じく、整理（1-3）と 2軸（3-3）を外した流れ。
+    sql.exec("INSERT INTO skipped_steps(step_key) VALUES('1-3'),('3-3')");
+    sql.exec(
+      "INSERT INTO notes(id,author_id,content,x,y,created_at,updated_at,visibility,phase) VALUES(?,?,?,300,120,'2026-12-11','2026-12-11','shared',3)",
+      crypto.randomUUID(),
+      host.sub,
+      "見本：2軸に置いた案",
+    );
+    const transition = (
+      phase: 1 | 2 | 3,
+      step: 1 | 2 | 3 | 4 | 5,
+      nextPhase: 1 | 2 | 3,
+      nextStep: 1 | 2 | 3 | 4 | 5,
+    ) => {
+      sql.exec("DELETE FROM progress_history WHERE exited_at IS NULL");
+      recordProgressTransition(
+        sql,
+        { kind: "step", phase, step },
+        { kind: "step", phase: nextPhase, step: nextStep },
+        "next",
+        now,
+        () => captureSharedOutcome(sql, now),
+      );
+    };
+    transition(1, 5, 2, 1);
+    transition(3, 2, 3, 4);
+    sql.exec("DELETE FROM progress_history WHERE exited_at IS NULL");
+  });
+  await runInRoomDO(room.roomId, (instance) => instance.alarm());
+  const detail = (await (
+    await request(`completed-rooms/${room.roomId}`)
+  ).json()) as {
+    scenes: Array<{ kind: string; recordedAt: number | null; status: string }>;
+  };
+  expect(detail.scenes.map((scene) => scene.kind)).toEqual([
+    "problem-decision",
+    "question-decision",
+    "idea-mapping",
+    "idea-decision",
+  ]);
+  expect(
+    detail.scenes.find((scene) => scene.kind === "problem-decision")?.status,
+  ).toBe("saved");
+  // 通ったのに記録の無い場面は、導入前とは分けて「保存できなかった」と伝える。
+  expect(
+    detail.scenes.find((scene) => scene.kind === "question-decision"),
+  ).toEqual({ kind: "question-decision", recordedAt: null, status: "missing" });
+  expect(
+    detail.scenes.find((scene) => scene.kind === "idea-mapping")?.status,
+  ).toBe("saved");
+  const mapping = (await (
+    await request(`completed-rooms/${room.roomId}/scenes/idea-mapping`)
+  ).json()) as {
+    board: { layout: string; notes: Array<{ content: string; x: number }> };
+  };
+  expect(mapping.board.layout).toBe("map");
+  expect(mapping.board.notes).toEqual([
+    expect.objectContaining({ content: "見本：2軸に置いた案", x: 300 }),
+  ]);
+  expect(
+    (await request(`completed-rooms/${room.roomId}/scenes/problem-grouping`))
+      .status,
+  ).toBe(404);
+  room.socket.close();
+});
+
+it("記録を始める前に進んだルームの場面は、導入前と伝える", async () => {
+  const room = await complete();
+  const detail = (await (
+    await request(`completed-rooms/${room.roomId}`)
+  ).json()) as {
+    scenes: Array<{ kind: string; recordedAt: number | null; status: string }>;
+  };
+  expect(
+    detail.scenes.find((scene) => scene.kind === "problem-decision"),
+  ).toEqual({
+    kind: "problem-decision",
+    recordedAt: null,
+    status: "before-recording",
+  });
+  room.socket.close();
+});
+
+it("途中の保全失敗・記録の無い場面・正常な空盤面を区別し、反映失敗の再試行でも元時刻を保つ", async () => {
   const { recordProgressTransition } = await import("./room/progress-history");
   const room = await complete(async (instance, state) => {
     const sql = state.storage.sql;
@@ -407,10 +496,11 @@ it("途中の保全失敗・導入前・正常な空盤面を区別し、反映�
     recordedAt: expect.any(Number),
     status: "missing",
   });
+  // 記録のある部屋で、通ったのに記録の無い場面は、導入前でなく「保存できなかった」。
   expect(detail.scenes).toContainEqual({
     kind: "problem-decision",
     recordedAt: null,
-    status: "before-recording",
+    status: "missing",
   });
   const failed = detail.scenes.find((s) => s.kind === "idea-mapping");
   expect(failed?.status).toBe("failed");

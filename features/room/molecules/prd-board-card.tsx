@@ -198,11 +198,21 @@ export function PrdBoardCard({
         </div>
       ) : (
         // 盤面が小さくて読むだけのときは、押すと書ける開き方へ移る。キーボードでは上の開き方のボタンを使う。
+        // Shift・⌘ を押しながらのときは、ほかの物と同じく選びに足す（開かない）。
         // biome-ignore lint/a11y/noStaticElementInteractions: 同じ操作をするボタンが見出しの横にある
         // biome-ignore lint/a11y/useKeyWithClickEvents: 同じ操作をするボタンが見出しの横にある
         <div
           className="min-h-0 flex-1 cursor-pointer space-y-3 overflow-hidden px-4 py-3"
-          onClick={() => onViewChange(sideAvailable ? "side" : "full")}
+          onClick={(event) => {
+            if (
+              onSelect &&
+              (event.shiftKey || event.metaKey || event.ctrlKey)
+            ) {
+              onSelect(true, false);
+              return;
+            }
+            onViewChange(sideAvailable ? "side" : "full");
+          }}
         >
           {sections ? (
             sections.map((section) => (

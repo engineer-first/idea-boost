@@ -19,6 +19,7 @@ import {
   type CanvasCameraGoal,
   type CanvasFitInsets,
   type CanvasPoint,
+  type CanvasViewport,
   cameraRevealingBounds,
   clampCanvasZoom,
   DEFAULT_CANVAS_ZOOM,
@@ -261,6 +262,12 @@ export function useCanvasCamera({
   onZoomChangeRef.current = onZoomChange;
   const hasDefaultedRef = useRef(false);
   const hasFitRef = useRef(false);
+  // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ・範囲。まだ動かしていない間だけ合わせ直す。
+  const initialFitRef = useRef<{
+    camera: CanvasCamera;
+    size: CanvasViewport;
+    bounds: CanvasBounds;
+  } | null>(null);
   const hasFitIdeaMapRef = useRef(false);
   // 最後に2軸マップへ合わせたカメラ。今のカメラと同じなら、まだ自分で動かしていない。
   const ideaMapFitCameraRef = useRef<CanvasCamera | null>(null);
@@ -1454,6 +1461,10 @@ export function useCanvasCamera({
         if (next) {
           setCameraImmediately(next);
           hasFitRef.current = true;
+          // 入った直後に決めた範囲（成果）へ合わせたときは、大きさが変わったら合わせ直せるよう覚える。
+          initialFitRef.current = initialFitAreas
+            ? { camera: next, size, bounds }
+            : null;
         }
       }
     } else if (
@@ -1472,6 +1483,72 @@ export function useCanvasCamera({
     notes,
     extraFitAreas,
     initialFitAreas,
+    setCameraImmediately,
+    viewportRef,
+  ]);
+
+  // 入った直後に成果へ合わせた後、窓を狭める・端末を回すなどで表示領域の大きさが変わったら、
+  // まだ自分で動かしていない場合に限り、同じ範囲へ合わせ直す（狭い幅でも台紙と札を収める）。
+  useEffect(() => {
+    if (
+      temporaryView ||
+      !isViewportEnabled ||
+      fitViewport ||
+      typeof window === "undefined" ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    const element = viewportRef.current;
+    if (!element) return;
+    let frame: number | null = null;
+    const refit = () => {
+      frame = null;
+      const fitted = initialFitRef.current;
+      if (
+        !fitted ||
+        fitted.camera !== cameraRef.current ||
+        panRef.current ||
+        gestureBlockedRef.current
+      )
+        return;
+      const size = viewportSize(element);
+      if (!size) return;
+      const next = fitCanvasCamera(
+        fitted.bounds,
+        size,
+        undefined,
+        getFitInsetsRef.current?.(element),
+        baseZoom,
+        baseZoom,
+      );
+      if (!next) return;
+      initialFitRef.current = { ...fitted, camera: next, size };
+      setCameraImmediately(next);
+    };
+    const scheduleRefit = () => {
+      const fitted = initialFitRef.current;
+      const size = viewportSize(element);
+      if (
+        !fitted ||
+        !size ||
+        (fitted.size.width === size.width && fitted.size.height === size.height)
+      )
+        return;
+      // 周りの操作欄の配置が新しい大きさへ落ち着いた次の描画で測る。
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(refit);
+    };
+    const observer = new ResizeObserver(scheduleRefit);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [
+    temporaryView,
+    isViewportEnabled,
+    fitViewport,
+    baseZoom,
     setCameraImmediately,
     viewportRef,
   ]);

@@ -104,7 +104,7 @@ describe("BoardMinimap", () => {
     expect(props.onAreaSelect).toHaveBeenCalledWith(empty);
   });
 
-  it("狭い区画が並んで名前が重なるときは、後の名前を 1 段下げて読めるようにする", () => {
+  it("狭い区画では、名前を区画の外にはみ出させず印にする", () => {
     const area = (key: "outcome" | "mockup" | "ai" | "prd", x: number) => ({
       key,
       bounds: { x, y: 0, width: 960, height: 640 },
@@ -120,37 +120,18 @@ describe("BoardMinimap", () => {
       items: [],
     });
     const label = (name: string) =>
-      screen.getByRole("button", { name }).querySelector("span");
-    expect(label("成果へ移る")).toHaveAttribute("data-label-row", "0");
-    expect(label("モックアップへ移る")).toHaveAttribute("data-label-row", "0");
-    expect(label("AIへ移る")).toHaveAttribute("data-label-row", "1");
-    expect(label("PRDへ移る")).toHaveAttribute("data-label-row", "0");
-  });
-
-  it("地図の右端からはみ出す名前は、左へ寄せて切らさない", () => {
-    setup({
-      areas: [
-        {
-          key: "outcome",
-          bounds: { x: 0, y: 0, width: 4000, height: 640 },
-          empty: false,
-        },
-        {
-          key: "mockup",
-          bounds: { x: 4160, y: 0, width: 400, height: 640 },
-          empty: true,
-        },
-      ],
-      items: [],
-    });
-    const label = screen
-      .getByRole("button", { name: "モックアップへ移る" })
-      .querySelector("span");
-    expect(Number.parseFloat(label?.style.marginLeft ?? "0")).toBeLessThan(0);
+      screen
+        .getByRole("button", { name })
+        .querySelector("[data-area-label]")
+        ?.getAttribute("data-area-label");
+    expect(label("成果へ移る")).toBe("text");
+    expect(label("AIへ移る")).toBe("text");
+    expect(label("PRDへ移る")).toBe("text");
+    // 「モックアップ」は区画の幅に入らないので印にし、指すと名前が出る。
+    expect(label("モックアップへ移る")).toBe("icon");
     expect(
-      screen.getByRole("button", { name: "成果へ移る" }).querySelector("span")
-        ?.style.marginLeft ?? "",
-    ).toBe("");
+      screen.getByRole("button", { name: "モックアップへ移る" }),
+    ).toHaveAttribute("title", "モックアップ");
   });
 
   it("今見えている範囲の枠を、盤面を動かすたびに付いていかせる", () => {

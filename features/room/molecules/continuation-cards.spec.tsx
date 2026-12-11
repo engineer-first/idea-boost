@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import {
   buildContinuationCards,
   buildRoomContinuation,
@@ -32,5 +32,30 @@ it("引き継いだ課題・問い・アイデアを決定の札として出し�
   expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
     "href",
     `/completed-rooms/${continuation.originRoomId}?view=page`,
+  );
+});
+
+it("選べるときは、決定の札を押して選び（Shift・⌘ で足す）、範囲選択で拾う鍵と選んだ印を付ける", () => {
+  const onSelect = vi.fn();
+  render(
+    <ContinuationCards
+      continuation={continuation}
+      noteStyle="bubble"
+      selected={new Set([2])}
+      onSelect={onSelect}
+    />,
+  );
+  const idea = screen.getByRole("button", { name: /前日に通知する/ });
+  fireEvent.click(idea, { shiftKey: true, detail: 1 });
+  expect(onSelect).toHaveBeenLastCalledWith(3, true, false);
+  fireEvent.click(idea, { detail: 1 });
+  expect(onSelect).toHaveBeenLastCalledWith(3, false, false);
+  const question = screen.getByRole("button", {
+    name: /どうすれば早く始められるか/,
+  });
+  expect(question).toHaveAttribute("aria-pressed", "true");
+  expect(question.closest("[data-board-pick]")).toHaveAttribute(
+    "data-board-pick",
+    "decision:2",
   );
 });

@@ -419,6 +419,11 @@ export type RoomBoardCanvasProps = {
   currentUserId?: string;
   // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
   continuation?: RoomContinuation | null;
+  /** 成果の台紙の決定カードの選び（続きのキャンバスで、ほかの物と一緒に AI に頼む）。 */
+  continuationPick?: {
+    selected: ReadonlySet<number>;
+    onSelect: (phase: 1 | 2 | 3, add: boolean, keyboard: boolean) => void;
+  };
   /**
    * 右下の地図（続きのキャンバス）。渡すと、盤面を動かす操作（ズーム・全体を表示）を地図のそばにまとめ、
    * 左下のズームの列は出さない。スマホ縦は指で動かすので出さない。
@@ -596,6 +601,7 @@ export function RoomBoardCanvas({
   noteCreationReceipt,
   currentUserId,
   continuation = null,
+  continuationPick,
   boardMap,
   strokes = NO_STROKES,
   onAddStroke,
@@ -986,6 +992,7 @@ export function RoomBoardCanvas({
     height: number;
     availableHeight: number;
     minLeft: number;
+    minTop: number;
   } | null>(null);
   useLayoutEffect(() => {
     const wrapper = askPanelWrapper;
@@ -1028,12 +1035,27 @@ export function RoomBoardCanvas({
         toolBar && toolBar.height > toolBar.width
           ? toolBar.right - (board?.getBoundingClientRect().left ?? 0) + 8
           : 0;
+      // 上の見出しの帯（左上の欄・右上の操作）の下から欄を置く（欄の右上のボタンが帯に隠れないように）。
+      // 帯の行は盤面の高さいっぱいに広がるので、中の欄（board-hud）のうち上のほうにある物の下端を見る。
+      const boardHeight = board?.clientHeight ?? window.innerHeight;
+      let headerBottom = 0;
+      for (const hud of board
+        ?.closest('[data-testid="room-board-view-root"]')
+        ?.querySelector('[data-testid="board-header-row"]')
+        ?.querySelectorAll<HTMLElement>(".board-hud") ?? []) {
+        const hudBox = hud.getBoundingClientRect();
+        if (hudBox.height === 0 || hudBox.top - boardTop > boardHeight * 0.4)
+          continue;
+        headerBottom = Math.max(headerBottom, hudBox.bottom - boardTop);
+      }
+      const minTop = headerBottom > 0 ? Math.ceil(headerBottom + 8) : 0;
       setAskPanelSize((previous) =>
         previous?.height === height &&
         previous.availableHeight === availableHeight &&
-        previous.minLeft === minLeft
+        previous.minLeft === minLeft &&
+        previous.minTop === minTop
           ? previous
-          : { height, availableHeight, minLeft },
+          : { height, availableHeight, minLeft, minTop },
       );
     };
     update();
@@ -2884,6 +2906,7 @@ export function RoomBoardCanvas({
                     panelHeight: askPanelSize?.height ?? 0,
                     viewportHeight:
                       askPanelSize?.availableHeight ?? Number.POSITIVE_INFINITY,
+                    minTop: askPanelSize?.minTop ?? 0,
                     reserveAbove:
                       noteActions?.placement === "above"
                         ? noteActions.height
@@ -3047,6 +3070,8 @@ export function RoomBoardCanvas({
                 <ContinuationCards
                   continuation={continuation}
                   noteStyle={noteStyle}
+                  selected={continuationPick?.selected}
+                  onSelect={continuationPick?.onSelect}
                 />
               ) : null}
               {phase.kind === "free" &&
