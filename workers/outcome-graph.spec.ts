@@ -563,6 +563,11 @@ describe("成果から PRD を組み立てるグラフ", () => {
         ],
         [{ kind: "secret", text: "知らない種類" }],
         [{ kind: "note", text: "余分", author: "誰か" }],
+        // PRD は読むときに全文へ差し替えるので、1 枚のカードに 1 つまで。
+        [
+          { kind: "prd", text: "" },
+          { kind: "prd", text: "" },
+        ],
       ])
         expect(
           (await request(room.roomId, host, { ...base, context })).status,

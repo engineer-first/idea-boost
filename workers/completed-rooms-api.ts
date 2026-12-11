@@ -451,7 +451,7 @@ async function handleGraph(
   const bodyMax =
     parsed.success &&
     parsed.data.action === "create" &&
-    parsed.data.context !== undefined
+    (parsed.data.context?.length ?? 0) > 0
       ? GRAPH_CONTEXT_BODY_MAX
       : GRAPH_BODY_MAX;
   if (parsed.success && parsed.data.action !== "mockup" && length > bodyMax)

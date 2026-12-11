@@ -148,6 +148,7 @@ export function BoardItemCard({
         <button
           type="button"
           aria-label={moveLabel}
+          aria-pressed={onSelect ? Boolean(selected) : undefined}
           disabled={disabled}
           className="flex min-h-11 w-full cursor-grab touch-none items-center px-4 text-left text-base font-bold focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-default"
           // キーボードでは方向キーで少しずつ動かす。

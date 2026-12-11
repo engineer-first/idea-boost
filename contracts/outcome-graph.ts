@@ -121,7 +121,11 @@ export const GraphContextSchema = z
       items.reduce((sum, item) => sum + item.text.length, 0) <=
       GRAPH_CONTEXT_TEXT_MAX,
     { message: "添える物の文が長すぎます。" },
-  );
+  )
+  // PRD は読むときに今の全文へ差し替えるので、1 枚のカードに 1 つまで。
+  .refine((items) => items.filter((item) => item.kind === "prd").length <= 1, {
+    message: "PRD は 1 つまで添えられます。",
+  });
 
 /** 画面から人が書く操作。回答は各自の AI（MCP）だけが書く。 */
 export const GraphCreateCardSchema = z.strictObject({

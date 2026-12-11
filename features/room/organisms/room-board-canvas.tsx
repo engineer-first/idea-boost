@@ -988,8 +988,7 @@ export function RoomBoardCanvas({
   } | null>(null);
   useLayoutEffect(() => {
     const wrapper = askPanelWrapper;
-    const stack = wrapper?.lastElementChild;
-    if (!wrapper || !stack) {
+    if (!wrapper?.lastElementChild) {
       setAskPanelSize(null);
       return;
     }
@@ -997,6 +996,9 @@ export function RoomBoardCanvas({
       wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
     const bottomHud = bottomHudRef.current;
     const update = () => {
+      // 欄の中身（画面の操作を上に重ねるかどうか）は差し替わるので、毎回いちばん外を取り直す。
+      const stack = wrapper.lastElementChild;
+      if (!stack) return;
       const stackBox = stack.getBoundingClientRect();
       const { height } = stackBox;
       // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
@@ -1036,7 +1038,8 @@ export function RoomBoardCanvas({
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
-    observer.observe(stack);
+    // 外側の高さは中身のいちばん高い物に合わせて変わるので、外側を見れば差し替えにも付いていける。
+    observer.observe(wrapper);
     if (board) observer.observe(board);
     if (bottomHud) observer.observe(bottomHud);
     return () => observer.disconnect();

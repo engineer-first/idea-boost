@@ -104,6 +104,10 @@ describe("ContinuationOutcomeLayer", () => {
     expect(steps).toHaveAttribute("data-selected", "true");
     expect(map).not.toHaveAttribute("data-selected");
     const handle = screen.getByRole("button", { name: "まとめマップを動かす" });
+    expect(handle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("button", { name: "次に試すことを動かす" }),
+    ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(handle, { detail: 1, shiftKey: true });
     expect(onSelect).toHaveBeenLastCalledWith("map", true, false);
     fireEvent.click(handle, { detail: 0 });
