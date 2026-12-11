@@ -234,6 +234,7 @@ it("成果の PRD にすでに書いた節と AI が書いた版を、PRD の欄
   const ai = prd.sections.find((section) => section.author === "ai");
   if (!ai) throw new Error("AI の節がありません");
   const solution = await screen.findByRole("group", { name: "解決策" });
-  expect(within(solution).getByText(ai.body)).toBeVisible();
+  // 節の本文は文書がつながってから届くので、出るのを待つ。
+  expect(await within(solution).findByText(ai.body)).toBeVisible();
   expect(within(solution).getByText("AI が書きました")).toBeVisible();
 });
