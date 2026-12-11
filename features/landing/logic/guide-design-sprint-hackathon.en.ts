@@ -238,7 +238,7 @@ export const designSprintHackathonGuideEn: Guide = {
       question:
         "What's the difference between a design sprint and a hackathon?",
       answer:
-        "A design sprint is a five-day process from GV for learning whether an idea works: map, sketch, decide, prototype, and test with five customers. A hackathon is a short event where teams build something to demo. A sprint ends with what you learned from the test; a hackathon ends with what you built. Combining them means using the sprint's order to choose and test, and the hackathon's hours to build.",
+        "A design sprint is a five-day process from GV for learning whether an idea works: map, sketch, decide, prototype, and test with five customers. A sprint ends with what you learned from the test; a hackathon ends with what you built. Combining them means using the sprint's order to choose and test, and the hackathon's hours to build.",
     },
     {
       question:

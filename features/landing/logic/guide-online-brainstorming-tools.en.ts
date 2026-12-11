@@ -51,7 +51,7 @@ export const brainstormingToolsGuideEn: Guide = {
             "Free plan limits: how many boards or files you can keep editing, and what happens to older ones",
             "Joining: whether teammates need their own account, or can join from a link",
             "Real-time editing: whether everyone can add sticky notes at the same time",
-            "Voting: whether people can vote without seeing others' votes, so the first votes don't sway the rest",
+            "Voting: whether people can vote without seeing others' votes",
             "Timer: whether a timer everyone can see is included, so writing and sharing stay separate",
             "After the session: whether you can export or copy the results",
           ],
