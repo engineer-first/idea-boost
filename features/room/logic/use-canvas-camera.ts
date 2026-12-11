@@ -987,6 +987,7 @@ export function useCanvasCamera({
       if (gestureBlockedRef.current || panRef.current) return;
       if (!zoomThrough && isEditableTarget(event.target)) return;
       if (
+        !zoomThrough &&
         event.target instanceof HTMLElement &&
         event.target.closest("[data-board-native-control]")
       )
