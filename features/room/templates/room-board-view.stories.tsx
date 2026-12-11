@@ -2690,7 +2690,8 @@ export const FreeBoardPenOff: Story = {
   args: {
     ...FreeBoard.args,
     onAddStroke: fn(),
-    onDeleteStroke: fn(),
+    onEraseStrokes: fn(),
+    onRestoreStrokes: fn(),
     boardFeatures: { features: { pen: false }, disabled: false, change: fn() },
   },
 };
@@ -2828,7 +2829,8 @@ export const FreeBoardPen: Story = {
     ...FreeBoard.args,
     strokes: FREE_BOARD_STROKES,
     onAddStroke: fn(),
-    onDeleteStroke: fn(),
+    onEraseStrokes: fn(),
+    onRestoreStrokes: fn(),
     boardFeatures: { features: { pen: true }, disabled: false, change: fn() },
   },
   play: async ({ canvasElement }) => {

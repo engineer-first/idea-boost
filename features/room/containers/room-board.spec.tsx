@@ -6579,7 +6579,7 @@ describe("フリーボード", () => {
     expect(added[0].stroke.points.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("選んだ色で描いて送り、取り消しは自分が最後に描いた線を 1 回だけ消す。つながっていない間は描けない", () => {
+  it("選んだ色で描いて送り、取り消しは描いた順の新しいほうから 1 本ずつ消す。つながっていない間は描けない", () => {
     const mine = {
       id: "88888888-8888-4888-8888-888888888888",
       authorId: USER_ID,
@@ -6615,12 +6615,19 @@ describe("フリーボード", () => {
       sent().filter((message) => message.type === "stroke:add")[0].stroke,
     ).toMatchObject({ color: "red" });
 
-    const undo = screen.getByRole("button", { name: "自分の線を取り消す" });
+    const drawnId = sent().filter((message) => message.type === "stroke:add")[0]
+      .stroke.id;
+    const undo = screen.getByRole("button", { name: "ペンの操作を取り消す" });
     fireEvent.click(undo);
     fireEvent.click(undo);
-    expect(
-      sent().filter((message) => message.type === "stroke:delete"),
-    ).toEqual([{ type: "stroke:delete", strokeId: mine.id }]);
+    fireEvent.click(undo);
+    // この画面で描いた線を先に消し、次に、入る前から板にある自分の最後の線を消す。それより前は戻さない。
+    expect(sent().filter((message) => message.type === "stroke:erase")).toEqual(
+      [
+        { type: "stroke:erase", strokeIds: [drawnId] },
+        { type: "stroke:erase", strokeIds: [mine.id] },
+      ],
+    );
 
     act(() => socket.simulateUnexpectedClose());
     fireEvent.pointerDown(screen.getByTestId("pen-surface"), {
@@ -6642,6 +6649,83 @@ describe("フリーボード", () => {
     expect(
       sent().filter((message) => message.type === "stroke:add"),
     ).toHaveLength(1);
+  });
+
+  it("消しゴムでなぞった線はその場で薄くなり、離すとまとめて 1 回で消え、1 回の取り消しで全部戻る", () => {
+    const lines = [
+      "77777777-7777-4777-8777-777777777771",
+      "77777777-7777-4777-8777-777777777772",
+    ].map((id, index) => ({
+      id,
+      authorId: OTHER_USER_ID,
+      color: "blue" as const,
+      width: 4 as const,
+      points: [0, 100 + index * 40, 400, 100 + index * 40],
+    }));
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    for (const line of lines)
+      act(() =>
+        socket.simulateServerMessage({ type: "stroke:added", stroke: line }),
+      );
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    fireEvent.click(screen.getByRole("button", { name: "消しゴム" }));
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    const strokePath = (id: string) =>
+      screen
+        .getAllByTestId("board-stroke")
+        .find((path) => path.getAttribute("data-stroke-id") === id);
+
+    // 2 本を縦に横切る。
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 0,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 800,
+    });
+    const marks = screen.getByTestId("eraser-marks").textContent ?? "";
+    for (const line of lines) {
+      expect(marks).toContain(line.id);
+      expect(strokePath(line.id)).toBeDefined();
+    }
+    expect(sent().some((message) => message.type === "stroke:erase")).toBe(
+      false,
+    );
+
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    const erases = sent().filter((message) => message.type === "stroke:erase");
+    expect(erases).toHaveLength(1);
+    expect([...erases[0].strokeIds].sort()).toEqual(
+      lines.map((line) => line.id).sort(),
+    );
+    for (const line of lines)
+      act(() =>
+        socket.simulateServerMessage({
+          type: "stroke:deleted",
+          strokeId: line.id,
+        }),
+      );
+    expect(screen.queryAllByTestId("board-stroke")).toHaveLength(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ペンの操作を取り消す" }),
+    );
+    const restores = sent().filter(
+      (message) => message.type === "stroke:restore",
+    );
+    expect(restores).toHaveLength(1);
+    expect([...restores[0].strokeIds].sort()).toEqual(
+      lines.map((line) => line.id).sort(),
+    );
   });
 
   // フリーボードにはタイマーが無く、いつも止まった（idle）ままになる。止まったタイマーで

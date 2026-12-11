@@ -41,7 +41,11 @@ import {
   BoardImageSchema,
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
-import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
+import {
+  BOARD_STROKE_LIMIT,
+  BoardStrokeDraftSchema,
+  BoardStrokeSchema,
+} from "./board-stroke";
 import {
   GraphCardPositionSchema,
   GraphCardPositionsSchema,
@@ -600,6 +604,16 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("stroke:delete"),
     strokeId: z.guid(),
+  }),
+  // 消しゴムの 1 なぞりで消す線をまとめて送る。取り消しは、消した線をまとめて戻す。
+  // 戻すのは id だけで、線の形と描いた人は RoomDO の控えから戻す（画面に書き換えさせない）。
+  z.strictObject({
+    type: z.literal("stroke:erase"),
+    strokeIds: z.array(z.guid()).min(1).max(BOARD_STROKE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("stroke:restore"),
+    strokeIds: z.array(z.guid()).min(1).max(BOARD_STROKE_LIMIT),
   }),
   // フリーボードの画面のカード。置くのは HTTP（中身が大きい）で、ここでは動かす・並べる・消す・戻すだけ。
   // 動かすのも「横に並べる」も、その取り消しも、位置と大きさをまとめて送る。誰の画面でも動かせる。

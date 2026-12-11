@@ -319,6 +319,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "idea-map:resize":
     case "stroke:add":
     case "stroke:delete":
+    case "stroke:erase":
+    case "stroke:restore":
     case "image:place":
     case "image:delete":
     case "image:undelete":
@@ -413,6 +415,8 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:undelete",
   "stroke:add",
   "stroke:delete",
+  "stroke:erase",
+  "stroke:restore",
   // 画面のカードを動かす・並べる・消す・戻す（置くのは HTTP。board-images.ts）。
   "image:place",
   "image:delete",
