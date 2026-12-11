@@ -270,3 +270,102 @@ it("参加確認が遅くても、ドラッグ中の途中位置とカーソル�
     }
   });
 }, 20_000);
+
+it("途中で参加確認が通らなくなったら、途中位置は配っても確定は断り、付箋の位置を変えない", async () => {
+  const { roomId, inviteCode } = await createRoomAs(A);
+  await joinRoomAs(B, inviteCode);
+  for (const user of [A, B]) {
+    const socket = await connectRoomAs(user, roomId);
+    sockets.push(socket);
+    await socket.next();
+  }
+  await runInRoomDO(roomId, async (room, state) => {
+    const sql = state.storage.sql;
+    savePhase(sql, { kind: "step", phase: 1, step: 2 });
+    saveTimerState(sql, {
+      status: "running",
+      endsAt: Date.now() + 60_000,
+      durationMs: 60_000,
+    });
+    insertNote(sql, {
+      id: noteId,
+      author_id: A.sub,
+      content: "共有中の付箋",
+      visibility: "shared",
+      color: "yellow",
+      font_size: 14,
+      x: 100,
+      y: 100,
+      stack_order: 0,
+      phase: 1,
+      excluded: false,
+      created_at: "2026-10-16T00:00:00.000Z",
+      updated_at: "2026-10-16T00:00:00.000Z",
+    });
+    const socketFor = (userId: string) => {
+      const socket = state
+        .getWebSockets()
+        .find((ws) => ws.deserializeAttachment().userId === userId);
+      if (!socket) throw new Error("テスト用ソケットがありません");
+      return socket;
+    };
+    const ws = socketFor(A.sub);
+    const peer = socketFor(B.sub);
+    // 開始の後に、別のルームへ移る確認を始めた（以後の参加確認は通らない）。
+    let checks = 0;
+    const runtime = room as unknown as { env: Env };
+    const lookup = vi.spyOn(runtime.env.ACCOUNT_DO, "get").mockReturnValue({
+      mayOperate: async () => ++checks === 1,
+    } as never);
+    const replies: ServerMessage[] = [];
+    const send = vi.spyOn(ws, "send").mockImplementation((data) => {
+      replies.push(JSON.parse(String(data)) as ServerMessage);
+    });
+    const received: ServerMessage[] = [];
+    const peerSend = vi.spyOn(peer, "send").mockImplementation((data) => {
+      received.push(JSON.parse(String(data)) as ServerMessage);
+    });
+    const operationId = crypto.randomUUID();
+    const dispatch = (message: ClientMessage) =>
+      room.webSocketMessage(ws, JSON.stringify(message));
+    try {
+      await dispatch({
+        type: "note:move:start",
+        operationId,
+        expectedPhaseRevision: getPhaseRevision(sql),
+        expectedGroupRevision: 0,
+        expectedMapRevision: 0,
+        coordinateSpace: "canvas",
+        targets: [{ noteId, positionRevision: 0, visibilityRevision: 0 }],
+      });
+      await dispatch({
+        type: "note:move:preview",
+        operationId,
+        delta: { x: 50, y: 0 },
+      });
+      await dispatch({ type: "cursor:update", x: 150, y: 100 });
+      await dispatch({
+        type: "note:move:commit",
+        operationId,
+        delta: { x: 50, y: 0 },
+      });
+      expect(received.map((message) => message.type)).toEqual(
+        expect.arrayContaining(["notes:move-preview", "cursor:updated"]),
+      );
+      expect(replies).toContainEqual(
+        expect.objectContaining({ type: "error", code: "forbidden" }),
+      );
+      expect(findNote(sql, noteId)).toMatchObject({
+        x: 100,
+        y: 100,
+        position_revision: 0,
+      });
+      // 参加確認を通したのは開始と確定だけ。
+      expect(checks).toBe(2);
+    } finally {
+      lookup.mockRestore();
+      send.mockRestore();
+      peerSend.mockRestore();
+    }
+  });
+});
