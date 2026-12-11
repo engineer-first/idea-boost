@@ -37,7 +37,8 @@ export type RecipeConsultPanelProps = {
 };
 
 // 開始待ちで「どんな場面？」を AI に相談し、返事を見本のカードで出す。
-// 相談できないときや失敗したときも、見本から直接選べる。
+// あまり使われないので、ステップの並びの下に置く（2026-12-11 オーナーの指摘）。見本から直接
+// 選ぶチップは、相談できないときの逃げ道でもあるので、全体の流れの上に別に残す（RecipeSampleChips）。
 export function RecipeConsultPanel({
   state,
   pending,
@@ -166,22 +167,43 @@ export function RecipeConsultPanel({
           </ul>
         </div>
       ))}
-      <div className={styles.recipes}>
-        <span className={styles.recipesLabel}>{t("recipes")}</span>
-        {ROOM_RECIPES.map((recipe) => (
-          <button
-            key={recipe.id}
-            type="button"
-            className={styles.recipe}
-            disabled={applyDisabled}
-            aria-pressed={currentRecipeId === recipe.id}
-            onClick={() => onApply(recipe.id, null)}
-          >
-            {recipeText(`names.${recipe.id}`)}
-            <span className={styles.minutes}>{minutesOf(recipe.id)}</span>
-          </button>
-        ))}
-      </div>
     </section>
+  );
+}
+
+export type RecipeSampleChipsProps = Pick<
+  RecipeConsultPanelProps,
+  "applyDisabled" | "currentRecipeId" | "onApply"
+>;
+
+// AI に相談せずに見本の流れを直接当てるチップ。いま当たっている見本を押された形で示す。
+export function RecipeSampleChips({
+  applyDisabled,
+  currentRecipeId = null,
+  onApply,
+}: RecipeSampleChipsProps) {
+  const t = useTranslations("app.lobbyFlow.consult");
+  const recipeText = useTranslations("app.createRoom.recipes");
+  const minutesOf = (recipeId: RoomRecipeId) =>
+    recipeText("minutes", {
+      minutes: roomRecipeTotalMinutes(getRoomRecipe(recipeId)),
+    });
+  return (
+    <div className={styles.recipes}>
+      <span className={styles.recipesLabel}>{t("recipes")}</span>
+      {ROOM_RECIPES.map((recipe) => (
+        <button
+          key={recipe.id}
+          type="button"
+          className={styles.recipe}
+          disabled={applyDisabled}
+          aria-pressed={currentRecipeId === recipe.id}
+          onClick={() => onApply(recipe.id, null)}
+        >
+          {recipeText(`names.${recipe.id}`)}
+          <span className={styles.minutes}>{minutesOf(recipe.id)}</span>
+        </button>
+      ))}
+    </div>
   );
 }
