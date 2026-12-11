@@ -24,6 +24,8 @@ import { type BoardFit, useBoardFit } from "./use-board-fit";
 // 全文の欄の幅。狭い画面では盤面の下端いっぱいに出す。
 const DETAIL_WIDTH = 320;
 const NARROW = 560;
+// 盤面を縦に伸ばしても、全文の欄は画面に収まる高さまでにする。
+const VIEWPORT_LIMIT = "70dvh";
 // 全文の欄を盤面の端に寄せても残す高さ。
 const DETAIL_MIN_HEIGHT = 96;
 // 2 軸の盤面で、押さずに付箋の文字が読める倍率（16px の付箋で文字が 12px）。
@@ -307,7 +309,12 @@ function NoteDetail({
   const noteBottom = noteTop + placed.height * fit.scale;
   let position: React.CSSProperties;
   if (narrow || fit.width === 0) {
-    position = { left: 8, right: 8, bottom: 8, maxHeight: "60%" };
+    position = {
+      left: 8,
+      right: 8,
+      bottom: 8,
+      maxHeight: `min(60%, ${VIEWPORT_LIMIT})`,
+    };
   } else {
     const right = noteRight + 12;
     // 全文の欄は盤面の中に収める。
@@ -329,7 +336,7 @@ function NoteDetail({
         left,
         width: DETAIL_WIDTH,
         bottom,
-        maxHeight: fit.height - bottom - top,
+        maxHeight: `min(${fit.height - bottom - top}px, ${VIEWPORT_LIMIT})`,
       };
     } else {
       const detailTop = clamp(noteTop, top, fit.height - 8 - DETAIL_MIN_HEIGHT);
@@ -337,7 +344,7 @@ function NoteDetail({
         left,
         width: DETAIL_WIDTH,
         top: detailTop,
-        maxHeight: fit.height - detailTop - 8,
+        maxHeight: `min(${fit.height - detailTop - 8}px, ${VIEWPORT_LIMIT})`,
       };
     }
   }

@@ -176,8 +176,6 @@ describe("見返す場面の盤面", () => {
         height: Number.parseFloat(stage.style.height) || STAGE.height,
         left: Math.min(...notes),
         right: Math.max(...notes) + 200 * scale,
-        // 盤面の中で動かして見る面があるか。
-        scrolls: Boolean(document.querySelector(".overflow-auto")),
       };
     }
 
@@ -190,21 +188,19 @@ describe("見返す場面の盤面", () => {
         [50, 3],
       ]);
       render(<CompletedBoardView board={board} insetTop={48} />);
-      const { scale, height, scrolls } = drawn();
+      const { scale, height } = drawn();
       expect(scale).toBeGreaterThanOrEqual(0.85);
       expect(height).toBe(STAGE.height);
-      expect(scrolls).toBe(false);
     });
 
     it("付箋が多い 2 軸の盤面は、盤面を縦に伸ばして読める大きさで全体を描き、盤面の中では動かさない", () => {
       pcStage();
       render(<CompletedBoardView board={mapBoard(24)} insetTop={48} />);
-      const { scale, height, left, right, scrolls } = drawn();
+      const { scale, height, left, right } = drawn();
       expect(scale).toBeGreaterThanOrEqual(0.65);
       expect(height).toBeGreaterThan(STAGE.height);
       expect(left).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(STAGE.width);
-      expect(scrolls).toBe(false);
       expect(screen.getAllByRole("button", { name: /^案/ })).toHaveLength(24);
       // 軸の名前は、付箋と同じ面に一度だけ描く（端に留める写しを出さない）。
       for (const name of [

@@ -374,7 +374,10 @@ it.each(widths(390, 1280))(
   async (width) => {
     const browser = await chromium.launch();
     try {
-      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      const page = await browser.newPage({
+        viewport: { width, height: 800 },
+        hasTouch: true,
+      });
       await page.goto(
         `${origin}/iframe.html?id=completedrooms-history--mapping-crowded&viewMode=story`,
       );
@@ -419,6 +422,15 @@ it.each(widths(390, 1280))(
         // PC では、付箋の幅（200）を 0.6 倍より小さくしない。収まらない分は盤面を縦に伸ばす。
         expect((await notes.first().boundingBox())?.width).toBeGreaterThan(120);
         expect(stageBox.height).toBeGreaterThan(800);
+      } else {
+        // スマホでは幅に合わせて全体を描き、付箋を押すと全文が画面の中に出る。
+        await notes.last().tap();
+        const detail = await page.getByRole("dialog").boundingBox();
+        if (!detail) throw new Error("全文がない");
+        expect(detail.x).toBeGreaterThanOrEqual(0);
+        expect(detail.x + detail.width).toBeLessThanOrEqual(width);
+        expect(detail.y).toBeGreaterThanOrEqual(0);
+        expect(detail.y + detail.height).toBeLessThanOrEqual(800);
       }
       expect(
         await page.evaluate(
