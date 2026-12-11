@@ -134,7 +134,11 @@ export function PrdBoardCard({
       // 盤面のダブルクリック（付箋を作る）に渡さない。その場で書いている間は語を選ぶのに使う。
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      <div className="flex min-h-11 items-center gap-1 border-b border-border px-2">
+      {/* 手のひらツールのままでも、見出しのつまみ・開き方のボタンは盤面のパンに取られない。 */}
+      <div
+        data-board-native-control=""
+        className="flex min-h-11 items-center gap-1 border-b border-border px-2"
+      >
         <button
           type="button"
           aria-label={t("move")}

@@ -1774,9 +1774,15 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: "横に並べて開く" }),
     );
+    const side = screen.getByRole("complementary", { name: "PRD" });
+    // 手のひらツールのままでも、横の欄で押した操作は盤面のパンに取られない。
+    fireEvent.click(screen.getByRole("button", { name: "手のひらツール" }));
     expect(
-      screen.getByRole("complementary", { name: "PRD" }),
-    ).toBeInTheDocument();
+      fireEvent.pointerDown(
+        within(side).getByRole("button", { name: "全画面で開く" }),
+        { pointerId: 1, button: 0, pointerType: "mouse" },
+      ),
+    ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "依頼文の雛形" }));
     expect(
       screen.queryByRole("complementary", { name: "PRD" }),

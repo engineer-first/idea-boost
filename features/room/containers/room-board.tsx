@@ -1549,7 +1549,6 @@ export function RoomBoard({
   // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
   const [prdView, setPrdView] = useState<PrdView>("board");
   const [prdSideHost, setPrdSideHost] = useState<HTMLDivElement | null>(null);
-  const [prdCardHost, setPrdCardHost] = useState<HTMLDivElement | null>(null);
   // 画面の指示の欄を開いたら、横の PRD は盤面の札へ戻す。
   useEffect(() => {
     if (stitchPrompt.open)
@@ -1634,8 +1633,45 @@ export function RoomBoard({
         layer: (
           <>
             {prdOrigin && prdCard ? (
-              // 札だけをここへ portal する（中身の文書・横の欄・全画面は盤面の外で描く）。
-              <div ref={setPrdCardHost} className="contents" />
+              <ContinuationPrd
+                key={prdOrigin}
+                originRoomId={prdOrigin}
+                card={prdCard}
+                // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
+                view={
+                  prdView === "side" && !prdSideAvailable ? "full" : prdView
+                }
+                onViewChange={changePrdView}
+                // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
+                inlineEditable={
+                  !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
+                }
+                sideHost={prdSideHost}
+                sideAvailable={prdSideAvailable}
+                disabled={connectionStatus !== "open"}
+                getZoom={() =>
+                  (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
+                }
+                onMove={(x, y) => send({ type: "prd-card:move", x, y })}
+                materials={prdMaterials}
+                ai={
+                  aiRequests.available
+                    ? {
+                        listening: aiRequests.listening,
+                        pending: (section) =>
+                          aiRequests.pending("prd-section", section),
+                        ask: (section) =>
+                          aiRequests.ask({
+                            kind: "prd-section",
+                            section,
+                            message: tAiAssist("prdMessage"),
+                          }),
+                        cancel: aiRequests.cancel,
+                        answered: prdAnswered,
+                      }
+                    : undefined
+                }
+              />
             ) : null}
             {continuationGraph.layer}
             <BoardImageLayer
@@ -2419,46 +2455,6 @@ export function RoomBoard({
         codeText={openImage ? boardImageTexts[openImage.id] : undefined}
         onClose={() => setOpenImageId(null)}
       />
-      {prdOrigin && prdCard ? (
-        <ContinuationPrd
-          key={prdOrigin}
-          originRoomId={prdOrigin}
-          card={prdCard}
-          // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
-          view={prdView === "side" && !prdSideAvailable ? "full" : prdView}
-          onViewChange={changePrdView}
-          // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
-          inlineEditable={
-            !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
-          }
-          sideHost={prdSideHost}
-          cardHost={prdCardHost}
-          sideAvailable={prdSideAvailable}
-          disabled={connectionStatus !== "open"}
-          getZoom={() =>
-            (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
-          }
-          onMove={(x, y) => send({ type: "prd-card:move", x, y })}
-          materials={prdMaterials}
-          ai={
-            aiRequests.available
-              ? {
-                  listening: aiRequests.listening,
-                  pending: (section) =>
-                    aiRequests.pending("prd-section", section),
-                  ask: (section) =>
-                    aiRequests.ask({
-                      kind: "prd-section",
-                      section,
-                      message: tAiAssist("prdMessage"),
-                    }),
-                  cancel: aiRequests.cancel,
-                  answered: prdAnswered,
-                }
-              : undefined
-          }
-        />
-      ) : null}
     </RoomSharingReactions>
   );
 }

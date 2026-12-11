@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { boardEventBoundary } from "../logic/board-event-boundary";
 import { type PrdView, PrdViewSwitch } from "../molecules/prd-view-switch";
 
 export type PrdCardDialogProps = {
@@ -40,6 +41,7 @@ export function PrdCardDialog({
       }}
     >
       <DialogContent
+        {...boardEventBoundary}
         className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
         data-testid="prd-card-dialog"
         onOpenAutoFocus={(event) => {

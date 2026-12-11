@@ -40,11 +40,6 @@ export type ContinuationPrdProps = {
   inlineEditable: boolean;
   /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
   sideHost: HTMLElement | null;
-  /**
-   * 盤面の札を置く所（盤面の世界の層）。省くとその場に置く（stories・テスト）。
-   * 札だけを盤面へ portal し、横の欄の押下やカーソルの動きが React の上で盤面へ伝わらないようにする。
-   */
-  cardHost?: HTMLElement | null;
   /** スマホ縦は横に並べられない。 */
   sideAvailable?: boolean;
   disabled?: boolean;
@@ -105,7 +100,6 @@ export function ContinuationPrd({
   onViewChange,
   inlineEditable,
   sideHost,
-  cardHost,
   sideAvailable = true,
   disabled = false,
   getZoom,
@@ -123,7 +117,8 @@ export function ContinuationPrd({
   const [restoreIn, setRestoreIn] = useState<PrdView | null>(null);
   if (view !== shownView) {
     setShownView(view);
-    setRestoreIn(view);
+    // 札が読むだけの大きさなら文書は出ないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
+    setRestoreIn(view === "board" && !inlineEditable ? null : view);
   }
   const onCaretChange = useCallback((next: PrdCaret) => {
     caret.current = next;
@@ -236,11 +231,7 @@ export function ContinuationPrd({
   const side = view === "side" && sideAvailable && sideHost !== null;
   return (
     <>
-      {cardHost === undefined
-        ? boardCard
-        : cardHost
-          ? createPortal(boardCard, cardHost)
-          : null}
+      {boardCard}
       {side
         ? createPortal(
             <PrdSidePanel onViewChange={onViewChange}>

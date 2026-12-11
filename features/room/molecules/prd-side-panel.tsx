@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
+import { boardEventBoundary } from "../logic/board-event-boundary";
 import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
 
 /**
@@ -20,6 +21,7 @@ export function PrdSidePanel({
   const titleId = useId();
   return (
     <aside
+      {...boardEventBoundary}
       aria-labelledby={titleId}
       className="pointer-events-auto fixed top-18 right-3 bottom-3 z-40 flex w-[min(440px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-tool"
     >

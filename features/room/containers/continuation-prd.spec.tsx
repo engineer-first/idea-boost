@@ -392,3 +392,39 @@ it("開き方を変えていなければ、札の文書が作り直されても�
   await within(card).findByRole("group", { name: "使う人" });
   expect(card.querySelector(".cm-editor.cm-focused")).toBeNull();
 });
+
+it("盤面が読むだけの大きさのときに札へ戻したなら、後で拡大してもカーソルを戻さない", async () => {
+  stubTextMeasure();
+  stubPrdApi(prdResponseFixture());
+  const host = document.createElement("div");
+  document.body.append(host);
+  const { fake, rerender } = renderCard({ view: "side", sideHost: host });
+  const side = await screen.findByRole("complementary", { name: "PRD" });
+  const users = await within(side).findByRole("group", { name: "使う人" });
+  const editor = users.querySelector(".cm-editor");
+  if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const view = EditorView.findFromDOM(editor);
+  if (!view) throw new Error("入力欄がありません");
+  act(() => {
+    view.focus();
+    view.dispatch({ selection: { anchor: 0 } });
+  });
+  const props = {
+    originRoomId: "11111111-1111-4111-8111-111111111111",
+    card: { x: 100, y: 200 },
+    view: "board" as const,
+    onViewChange: vi.fn(),
+    sideHost: host,
+    getZoom: () => 1,
+    onMove: vi.fn(),
+    materials: () => materials,
+    connect: fake.connect,
+  };
+  rerender(<ContinuationPrd {...props} inlineEditable={false} />);
+  act(() => (document.activeElement as HTMLElement | null)?.blur());
+  rerender(<ContinuationPrd {...props} inlineEditable />);
+  const card = screen.getByRole("region", { name: "PRD" });
+  await within(card).findByRole("group", { name: "使う人" });
+  expect(card.querySelector(".cm-editor.cm-focused")).toBeNull();
+  host.remove();
+});
