@@ -176,6 +176,13 @@ export function LandingFlowStory({
                 className={styles.flowScene}
                 style={sceneColorStyle(index)}
                 data-active={!stage || index === scene ? "true" : "false"}
+                data-place={
+                  index < scene
+                    ? "before"
+                    : index === scene
+                      ? "current"
+                      : "after"
+                }
               >
                 <div className={styles.flowSceneText}>
                   <h3>
