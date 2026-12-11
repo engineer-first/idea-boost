@@ -6,7 +6,10 @@ import {
   completedBoardFixture,
   completedRoomFixture,
 } from "@/contracts/completed-rooms.fixture";
-import { completedSceneBoardsFixture } from "./completed-history.fixture";
+import {
+  completedMapBoardFixture,
+  completedSceneBoardsFixture,
+} from "./completed-history.fixture";
 import {
   CompletedHistoryView,
   type CompletedHistoryViewProps,
@@ -52,7 +55,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-5xl p-4">
+      <div className="p-3">
         <Story />
       </div>
     ),
@@ -156,4 +159,37 @@ export const SingleScene: Story = {
     scenes: [scenes[4]],
     boards: { "idea-decision": loaded["idea-decision"] },
   },
+};
+// 2 軸に置いた場面。四隅に散った 4 枚は、1 画面の盤面に押さずに読める大きさで出す。
+const mappingIndex = scenes.findIndex((scene) => scene.kind === "idea-mapping");
+function withMapping(board: ReturnType<typeof completedMapBoardFixture>) {
+  return {
+    selectedIndex: mappingIndex,
+    boards: {
+      ...loaded,
+      "idea-mapping": {
+        status: "loaded",
+        response: { scene: scenes[mappingIndex], board },
+      },
+    },
+  } satisfies Partial<CompletedHistoryViewProps>;
+}
+const sample = (index: number) =>
+  `見本の案 ${index + 1}：昼休みに試せる小さな工夫`;
+export const MappingSpread: Story = {
+  args: withMapping(
+    completedMapBoardFixture(
+      [
+        [5, 95],
+        [95, 95],
+        [30, 70],
+        [50, 3],
+      ],
+      sample,
+    ),
+  ),
+};
+// 付箋が多い 2 軸は、盤面を縦に伸ばし、置き場ごと縦に動かして全体を見る。
+export const MappingCrowded: Story = {
+  args: withMapping(completedMapBoardFixture(24, sample)),
 };

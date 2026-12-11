@@ -146,34 +146,42 @@ describe("見返す場面の盤面", () => {
     ).toBeInTheDocument();
   });
 
+  // 経緯を全面に開いた面で、帯の下に残る盤面の広さ（1280×800）。
   describe("PC 1280×800 の経緯の盤面の広さで", () => {
+    const STAGE = { width: 1246, height: 620 };
     function pcStage() {
       const width = vi
         .spyOn(HTMLElement.prototype, "clientWidth", "get")
-        .mockReturnValue(1022);
+        .mockReturnValue(STAGE.width);
       const height = vi
         .spyOn(HTMLElement.prototype, "clientHeight", "get")
-        .mockReturnValue(518);
+        .mockReturnValue(STAGE.height);
       onTestFinished(() => {
         width.mockRestore();
         height.mockRestore();
       });
     }
-    /** 付箋を描く面の倍率と、動かして見る広さ。 */
+    /** 付箋を描く倍率、盤面の高さ、付箋の左右の端（盤面の座標から画面の位置へ写したもの）。 */
     function drawn() {
       const content = screen.getByRole("list").parentElement as HTMLElement;
-      const scale = Number(
-        /scale\(([\d.]+)\)/.exec(content.style.transform)?.[1],
-      );
-      const area = content.parentElement as HTMLElement;
+      const [x, , scale] = [
+        ...content.style.transform.matchAll(/(-?[\d.]+)(?:px)?/g),
+      ].map((m) => Number(m[1]));
+      const stage = content.parentElement?.parentElement as HTMLElement;
+      const notes = within(screen.getByRole("list"))
+        .getAllByRole("listitem")
+        .map((item) => Number.parseFloat(item.style.left) * scale + x);
       return {
         scale,
-        width: Number.parseFloat(area.style.width),
-        height: Number.parseFloat(area.style.height),
+        height: Number.parseFloat(stage.style.height) || STAGE.height,
+        left: Math.min(...notes),
+        right: Math.max(...notes) + 200 * scale,
+        // 盤面の中で動かして見る面があるか。
+        scrolls: Boolean(document.querySelector(".overflow-auto")),
       };
     }
 
-    it("四隅に散った 2 軸の付箋も、押さずに読める大きさで、動かさずに全体を見せる", () => {
+    it("四隅に散った 2 軸の付箋も、押さずに読める大きさで、1 画面の盤面に全体を見せる", () => {
       pcStage();
       const board = mapBoard([
         [5, 95],
@@ -182,36 +190,39 @@ describe("見返す場面の盤面", () => {
         [50, 3],
       ]);
       render(<CompletedBoardView board={board} insetTop={48} />);
-      const { scale, width, height } = drawn();
+      const { scale, height, scrolls } = drawn();
       expect(scale).toBeGreaterThanOrEqual(0.85);
-      expect(width).toBeLessThanOrEqual(1022);
-      expect(height).toBeLessThanOrEqual(518);
+      expect(height).toBe(STAGE.height);
+      expect(scrolls).toBe(false);
     });
 
-    it("付箋が多い 2 軸の盤面は、読めない大きさまで縮めず、盤面の中で動かして見られる", () => {
+    it("付箋が多い 2 軸の盤面は、盤面を縦に伸ばして読める大きさで全体を描き、盤面の中では動かさない", () => {
       pcStage();
-      render(<CompletedBoardView board={mapBoard(30)} insetTop={48} />);
-      const { scale, width } = drawn();
-      expect(scale).toBeGreaterThanOrEqual(0.7);
-      expect(width).toBeGreaterThan(1022);
-      expect(screen.getAllByRole("button", { name: /^案/ })).toHaveLength(30);
-      // 動かしても、どちらの軸かが分かるよう、軸の名前は動かす面の外（盤面の端）に置く。
-      const area = screen.getByRole("list").parentElement?.parentElement;
+      render(<CompletedBoardView board={mapBoard(24)} insetTop={48} />);
+      const { scale, height, left, right, scrolls } = drawn();
+      expect(scale).toBeGreaterThanOrEqual(0.65);
+      expect(height).toBeGreaterThan(STAGE.height);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(STAGE.width);
+      expect(scrolls).toBe(false);
+      expect(screen.getAllByRole("button", { name: /^案/ })).toHaveLength(24);
+      // 軸の名前は、付箋と同じ面に一度だけ描く（端に留める写しを出さない）。
       for (const name of [
         "縦軸：価値（上ほど高い）",
         "横軸：実現のしやすさ（右ほど高い）",
       ])
-        expect(area).not.toContainElement(screen.getByText(name));
+        expect(screen.getAllByText(name)).toHaveLength(1);
     });
 
-    it("板の描き方は、離れた付箋も今までどおり盤面に収める", () => {
+    it("板の描き方は、離れた付箋も今までどおり 1 画面の盤面に収める", () => {
       pcStage();
       const board = completedBoardFixture();
       board.notes[1].x = 4000;
       render(<CompletedBoardView board={board} insetTop={48} />);
-      const { scale, width } = drawn();
+      const { scale, height, right } = drawn();
       expect(scale).toBeLessThan(0.7);
-      expect(width).toBeLessThanOrEqual(1022);
+      expect(height).toBe(STAGE.height);
+      expect(right).toBeLessThanOrEqual(STAGE.width);
     });
   });
 });

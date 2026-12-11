@@ -30,6 +30,8 @@ const NO_RECORD_SURFACE =
 /**
  * 検討の経緯：いまの場面の盤面を大きく出し、その下に場面の小さな絵と名前の帯を並べる。
  * 帯を押すか ← → で場面を移る。置き場（ページの節・キャンバスに重ねる面）は親が決める。
+ * 盤面は置き場の幅いっぱいに、帯と合わせて 1 画面に収まる高さで出す。
+ * 付箋が読めない大きさになる 2 軸の場面だけ、盤面を縦に伸ばし、置き場ごと縦に動かして見る。
  */
 export function CompletedHistoryView({
   scenes,
@@ -75,7 +77,7 @@ export function CompletedHistoryView({
         ref={regionRef}
         tabIndex={-1}
         aria-label={name}
-        className="relative isolate h-[clamp(320px,52dvh,520px)] overflow-hidden rounded-xl border bg-canvas focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none sm:h-[clamp(360px,calc(100dvh-280px),600px)]"
+        className="relative isolate min-h-[var(--completed-board-screen)] overflow-hidden rounded-xl border bg-canvas [--completed-board-screen:max(320px,calc(100dvh-172px))] focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none"
       >
         <SceneStage
           scene={scene}

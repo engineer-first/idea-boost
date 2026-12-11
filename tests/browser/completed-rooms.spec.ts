@@ -370,39 +370,55 @@ it.each(widths(375, 1280))(
 );
 
 it.each(widths(390, 1280))(
-  "付箋が多い 2 軸の場面は、読めない大きさまで縮めず盤面の中で動かせ、軸の名前は盤面に見えている（%ipx）",
+  "付箋が多い 2 軸の場面は、盤面を縦に伸ばして全体を描き、盤面の中では動かさない（%ipx）",
   async (width) => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width, height: 800 } });
       await page.goto(
-        `${origin}/iframe.html?id=completedrooms-board--mapping-crowded&viewMode=story`,
+        `${origin}/iframe.html?id=completedrooms-history--mapping-crowded&viewMode=story`,
       );
-      const notes = page.getByRole("list").getByRole("button");
+      const stage = page.getByRole("region");
+      const notes = stage.getByRole("list").getByRole("button");
       await notes.first().waitFor();
       expect(await notes.count()).toBe(24);
-      // 付箋の幅は 200。0.7 倍（16px の文字が 11px ほど）より小さくしない。
-      const box = await notes.first().boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(139);
-      const scroller = page.getByRole("list").locator("xpath=../../..");
-      const scrollable = await scroller.evaluate(
-        (el) =>
-          el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
-      );
-      expect(scrollable).toBe(true);
-      const stageBox = await scroller.boundingBox();
+      const stageBox = await stage.boundingBox();
       if (!stageBox) throw new Error("盤面がない");
-      for (const name of ["↑ 価値", "実現のしやすさ →"]) {
-        const label = await page.getByText(name).boundingBox();
-        if (!label) throw new Error(`${name}がない`);
-        expect(label.x).toBeGreaterThanOrEqual(stageBox.x);
-        expect(label.x + label.width).toBeLessThanOrEqual(
+      // 盤面の中に、動かして見る面を作らない。
+      expect(
+        await stage.evaluate((el) =>
+          [el, ...el.querySelectorAll("*")].some((child) => {
+            const { overflowX, overflowY } = getComputedStyle(child);
+            return (
+              (/auto|scroll/.test(overflowX) &&
+                child.scrollWidth > child.clientWidth + 1) ||
+              (/auto|scroll/.test(overflowY) &&
+                child.scrollHeight > child.clientHeight + 1)
+            );
+          }),
+        ),
+      ).toBe(false);
+      // 付箋と軸の名前は、どれも盤面の幅の中に描く。
+      for (const box of [
+        ...(await Promise.all(
+          (await notes.all()).map((note) => note.boundingBox()),
+        )),
+        await page.getByText("↑ 価値").boundingBox(),
+        await page.getByText("実現のしやすさ →").boundingBox(),
+      ]) {
+        if (!box) throw new Error("付箋か軸の名前がない");
+        expect(box.x).toBeGreaterThanOrEqual(stageBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(
           stageBox.x + stageBox.width,
         );
-        expect(label.y).toBeGreaterThanOrEqual(stageBox.y);
-        expect(label.y + label.height).toBeLessThanOrEqual(
+        expect(box.y + box.height).toBeLessThanOrEqual(
           stageBox.y + stageBox.height,
         );
+      }
+      if (width >= 1280) {
+        // PC では、付箋の幅（200）を 0.6 倍より小さくしない。収まらない分は盤面を縦に伸ばす。
+        expect((await notes.first().boundingBox())?.width).toBeGreaterThan(120);
+        expect(stageBox.height).toBeGreaterThan(800);
       }
       expect(
         await page.evaluate(
@@ -414,3 +430,26 @@ it.each(widths(390, 1280))(
     }
   },
 );
+
+it("四隅に散った 2 軸の場面は、PC で付箋を縮めずに、盤面と帯を 1 画面に収める", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+    });
+    await page.goto(
+      `${origin}/iframe.html?id=completedrooms-history--mapping-spread&viewMode=story`,
+    );
+    const notes = page
+      .getByRole("region")
+      .getByRole("list")
+      .getByRole("button");
+    await notes.first().waitFor();
+    expect((await notes.first().boundingBox())?.width).toBeGreaterThan(190);
+    const strip = await page.getByRole("navigation").boundingBox();
+    if (!strip) throw new Error("帯がない");
+    expect(strip.y + strip.height).toBeLessThanOrEqual(800);
+  } finally {
+    await browser.close();
+  }
+});
