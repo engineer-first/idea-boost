@@ -43,6 +43,9 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
   const [error, setError] = useState<"place" | "move" | null>(null);
   const graphRef = useRef(graph);
   graphRef.current = graph;
+  // 部屋が変わった後に、前の部屋の読み込みの結果を入れない。
+  const endpointRef = useRef(endpoint);
+  endpointRef.current = endpoint;
   // 書き込みの最中に読み直した古い結果で、書いた結果を上書きしない。
   const writes = useRef(0);
 
@@ -53,7 +56,8 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
       const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const parsed = GraphResponseSchema.parse(await response.json());
-      if (writes.current !== startedWrites) return;
+      if (writes.current !== startedWrites || endpointRef.current !== endpoint)
+        return;
       setGraph(parsed);
       setLoadFailed(false);
     } catch {

@@ -88,6 +88,30 @@ describe("ContinuationGraphLayer", () => {
     expect(props.onSelect).not.toHaveBeenCalled();
   });
 
+  it("引きずった後に click が届かなくても、次に押せば選べる", () => {
+    const { props, card } = setup();
+    const target = card(/#2/);
+    fireEvent.pointerDown(target, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 110, clientY: 50 });
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 110, clientY: 50 });
+    // 指で大きく動かすと、ブラウザによっては click が来ない。
+    fireEvent.pointerDown(target, { pointerId: 2, clientX: 110, clientY: 50 });
+    fireEvent.pointerUp(target, { pointerId: 2, clientX: 110, clientY: 50 });
+    fireEvent.click(target);
+    expect(props.onSelect).toHaveBeenCalledWith(ids.mvpOne, false);
+  });
+
+  it("引きずっている間だけ、引きずっていることを知らせる", () => {
+    const onDraggingChange = vi.fn();
+    const { card } = setup({ onDraggingChange });
+    const target = card(/#2/);
+    fireEvent.pointerDown(target, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 110, clientY: 50 });
+    expect(onDraggingChange).toHaveBeenLastCalledWith(true);
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 110, clientY: 50 });
+    expect(onDraggingChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("触れないときは引きずっても動かさない", () => {
     const { props, card } = setup({ disabled: true });
     const target = card(/#2/);

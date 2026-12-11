@@ -31,7 +31,7 @@ date: "2026-12-11"
 
 - 続きのルームの RoomDO に、盤面で動かしたカードの位置の表を 1 つ足す。動かしたときだけ行を書き、元の成果のカードの位置は書き換えない。
 - 行の無いカードは、決めた 3 件の札の下に、`/graph` の並びのまま式で置く。既存の続きのルームに行を前もって入れる処理は作らない。
-- 位置を動かせるのは、閉じていない続きのルームの自由な盤面の在籍者だけ。盤面の位置は在籍者にだけ配る。行の数は 1 つのグラフのカードの上限までにする。
+- 位置を動かせるのは、閉じていない続きのルームの自由な盤面の在籍者だけ。盤面の位置は在籍者にだけ配る。行の数は 1 つのグラフのカードの上限までにし、超えるときは動かした時刻のいちばん古い行を消して入れる（カードが元の成果にあるかは続きのルームでは確かめられないので、でたらめな ID で埋められても動かせなくならないようにする）。
 - 盤面で続けて頼んだカードは、元の成果には `/graph` と同じ置き方で置き、盤面では親のカードの右に置いた位置を続きのルームに送る。
 
 ### カードは付箋と別の層に置く
@@ -62,5 +62,5 @@ date: "2026-12-11"
 
 - 判断の出どころ：成果の後を 1 つのキャンバスにまとめ、続きのキャンバスで元の成果の AI と PRD のカードを読み・置き・動かし・続けて頼めるようにすること、表は足すだけで既存の行を書き換えないこと、行の無いカードは決めた式で置き前もって写さないこと、元の x/y を書き換えないこと、見られる人を広げないことは、2026-12-11 のオーナーの依頼。札の下に `/graph` の並びで置く式、根の線をアイデアの札から引くこと、盤面で頼んだカードを親の右に置くことは AI の判断。
 - 関係する ADR：[ADR 0044](0044-canvas-continuation-room.md)、[ADR 0052](0052-prd-card-on-continuation-canvas.md)。
-- 実装：[境界](../../contracts/canvas-continuation.ts)、[位置の表](../../workers/room-do-migrations/20261211013030-continuation-board-positions.sql)、[位置の操作](../../workers/room/continuation-board-positions.ts)、[置き方](../../features/room/logic/continuation-graph-layout.ts)、[カードの層](../../features/room/organisms/continuation-graph-layer.tsx)、[カードをつなぐ画面](../../features/room/containers/continuation-graph.tsx)。
+- 実装：[境界](../../contracts/canvas-continuation.ts)、[位置の表](../../workers/room-do-migrations/20261211013030-continuation-board-positions.sql)、[位置の操作](../../workers/room/continuation-board-positions.ts)、[置き方](../../features/room/logic/continuation-graph-layout.ts)、[カードの層](../../features/room/organisms/continuation-graph-layer.tsx)、[カードをつなぐ画面](../../features/room/containers/use-continuation-graph.tsx)。
 - コードの確認日：2026-12-11。

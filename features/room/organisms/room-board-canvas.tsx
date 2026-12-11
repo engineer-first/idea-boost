@@ -259,6 +259,8 @@ export type BoardImagesSlot = {
   actions: {
     boxes: readonly { x: number; y: number; width: number; height: number }[];
     node: ReactNode;
+    /** 上に出すのに要る、画面の上端からの余白（画面の px）。背の高い欄だけ渡す。 */
+    topClearance?: number;
   } | null;
 };
 
@@ -2707,6 +2709,8 @@ export function RoomBoardCanvas({
                   const anchor = selectionActionsAnchor(
                     actions.boxes,
                     liveCameraValue,
+                    undefined,
+                    actions.topClearance,
                   );
                   return (
                     <div

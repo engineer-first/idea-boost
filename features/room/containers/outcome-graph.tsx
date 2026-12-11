@@ -2,55 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
-import {
-  GRAPH_ROOT_ID,
-  type GraphCard,
-  type GraphPlaceKind,
-} from "@/contracts/outcome-graph";
-import { canContinueFrom } from "../logic/outcome-graph-layout";
+import { GRAPH_ROOT_ID, type GraphPlaceKind } from "@/contracts/outcome-graph";
+import { graphComposerMode } from "../logic/graph-composer-mode";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
-import type { GraphComposerMode } from "../molecules/graph-composer";
 import { claudeStartUrl } from "../molecules/prd-connector-guide";
 import { OUTCOME_STEP_PARAM } from "../molecules/room-outcome-view";
 import { OutcomeGraphView } from "../organisms/outcome-graph-view";
 import { OutcomePrd } from "./outcome-prd";
-
-/**
- * 選んだカードで次にできること。1 枚だけ選んだのが回答待ちの指示なら実行の入口や待つことを、
- * そうでなく先に続けられるなら書く欄を出す。/graph と続きのキャンバスで同じにする。
- */
-export function useGraphComposerMode({
-  roomId,
-  selected,
-  byId,
-  signedIn,
-  onSignIn,
-}: {
-  roomId: string;
-  selected: readonly string[];
-  byId: ReadonlyMap<string, GraphCard>;
-  signedIn: boolean;
-  onSignIn?: () => Promise<void>;
-}): GraphComposerMode {
-  const t = useTranslations("app.outcomeGraph");
-  const only = selected.length === 1 ? byId.get(selected[0] ?? "") : undefined;
-  if (only?.kind === "prompt" && only.answer === null) {
-    if (!only.mine) return { kind: "waitingOthers" };
-    if (signedIn)
-      return {
-        kind: "run",
-        url: claudeStartUrl(t("runPrompt", { roomId, cardId: only.id })),
-      };
-    return onSignIn ? { kind: "signIn", onSignIn } : { kind: "blocked" };
-  }
-  return selected.length > 0 &&
-    selected.every((id) => canContinueFrom(id, byId))
-    ? { kind: "compose" }
-    : { kind: "blocked" };
-}
 
 export type OutcomeGraphProps = {
   roomId: string;
@@ -87,12 +48,12 @@ export function OutcomeGraph({
         : t("number", { n: numberOf.get(id) ?? 0 }),
     [numberOf, t],
   );
-  const mode = useGraphComposerMode({
-    roomId,
+  const mode = graphComposerMode({
     selected,
     byId,
     signedIn,
     onSignIn,
+    runUrl: (cardId) => claudeStartUrl(t("runPrompt", { roomId, cardId })),
   });
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
     const id = await state.place(kind, selected, instruction);

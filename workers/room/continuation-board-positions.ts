@@ -46,12 +46,16 @@ function canEdit(ctx: HandlerCtx): boolean {
   );
 }
 
-/** 覚えている数が上限に届いていて、まだ覚えていないカードか。 */
-function isFull(sql: SqlStorage, ref: string): boolean {
+/**
+ * まだ覚えていないカードを覚える前に、上限に届いていれば、動かした時刻のいちばん古い位置を消す。
+ * カードが元の成果にあるかはここでは確かめない（別の DO）ので、でたらめな ID で埋められても
+ * 新しいカードを動かせなくならないようにする。消したカードは決めた式の位置に戻るだけ。
+ */
+function makeRoom(sql: SqlStorage, ref: string): void {
   const known = sql
     .exec("SELECT 1 FROM continuation_board_positions WHERE ref = ?", ref)
     .toArray().length;
-  if (known) return false;
+  if (known) return;
   const count = Number(
     sql
       .exec<{ count: number }>(
@@ -59,17 +63,21 @@ function isFull(sql: SqlStorage, ref: string): boolean {
       )
       .one().count,
   );
-  return count >= GRAPH_CARD_POSITIONS_MAX;
+  if (count < GRAPH_CARD_POSITIONS_MAX) return;
+  sql.exec(
+    "DELETE FROM continuation_board_positions WHERE ref IN (SELECT ref FROM continuation_board_positions WHERE ref LIKE 'graph:%' ORDER BY updated_at, ref LIMIT ?)",
+    count - GRAPH_CARD_POSITIONS_MAX + 1,
+  );
 }
 
 export const graphPositionHandlers: MessageHandlers<"graph-card:move"> = {
   "graph-card:move": (ctx, message) => {
     const ref = `${GRAPH_REF_PREFIX}${message.cardId}`;
-    // カードが元の成果にあるかはここでは確かめない（別の DO）。覚える数の上限で、増え続けないようにする。
-    if (!canEdit(ctx) || isFull(ctx.sql, ref)) {
+    if (!canEdit(ctx)) {
       replyForbidden(ctx);
       return;
     }
+    makeRoom(ctx.sql, ref);
     ctx.sql.exec(
       "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, ?, ?, ?) ON CONFLICT(ref) DO UPDATE SET x = excluded.x, y = excluded.y, updated_at = excluded.updated_at",
       ref,

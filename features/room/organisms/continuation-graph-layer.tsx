@@ -31,6 +31,8 @@ export type ContinuationGraphLayerProps = {
   getZoom: () => number;
   onSelect: (id: string, add: boolean) => void;
   onMove: (id: string, x: number, y: number) => void;
+  /** 引きずり始めたら true、離したら false。引きずっている間は頼む欄を隠す。 */
+  onDraggingChange?: (dragging: boolean) => void;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -86,6 +88,7 @@ export function ContinuationGraphLayer({
   getZoom,
   onSelect,
   onMove,
+  onDraggingChange,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -109,6 +112,8 @@ export function ContinuationGraphLayer({
     if (event.button !== 0 && event.pointerType === "mouse") return;
     // 盤面のパンや付箋の選びに渡さない。
     event.stopPropagation();
+    // 前に引きずった後の click が届かなかったときに、次の押下まで選べなくならないようにする。
+    suppressClick.current = null;
     if (disabled) return;
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -140,6 +145,7 @@ export function ContinuationGraphLayer({
       dy: screenDy / zoom,
       moved: current.moved || Math.hypot(screenDx, screenDy) >= DRAG_THRESHOLD,
     };
+    if (next.moved && !current.moved) onDraggingChange?.(true);
     dragRef.current = next;
     setDrag(next);
   }
@@ -152,6 +158,7 @@ export function ContinuationGraphLayer({
     dragRef.current = null;
     setDrag(null);
     if (!done?.moved) return;
+    onDraggingChange?.(false);
     suppressClick.current = done.id;
     const card = graph.cards.find((item) => item.id === done.id);
     if (!card) return;

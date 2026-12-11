@@ -17,7 +17,7 @@ import {
 import {
   type ContinuationGraphOptions,
   useContinuationGraph,
-} from "./continuation-graph";
+} from "./use-continuation-graph";
 
 function ContinuationGraph(props: ContinuationGraphOptions) {
   const graph = useContinuationGraph(props);
@@ -153,4 +153,30 @@ it("盤面で動かすと、元の成果の位置は変えずに続きのルー�
   expect(fetch.mock.calls.some((call) => call[1]?.method === "POST")).toBe(
     false,
   );
+});
+
+it("元の成果を読めないときは、盤面に何も出さない", async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <ContinuationGraph
+      originRoomId={origin}
+      continuation={continuation}
+      positions={[]}
+      signedIn
+      getZoom={() => 1}
+      onMove={vi.fn()}
+    />,
+  );
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.queryByRole("list", { name: "AI と PRD のカード" })).toBeNull();
+});
+
+it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude で実行する入口は出さない", async () => {
+  setup({ signedIn: false });
+  fireEvent.click(await screen.findByRole("button", { name: /2 案を比べて/ }));
+  expect(
+    screen.queryByRole("link", { name: /自分の Claude で実行/ }),
+  ).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
 });

@@ -623,18 +623,23 @@ describe("成果からキャンバスで続ける", () => {
       });
   });
 
-  it(`カードの位置は ${GRAPH_CARDS_MAX} 枚分まで覚え、それを超える新しいカードは断る。覚えたカードは動かせる`, async () => {
+  it(`カードの位置は ${GRAPH_CARDS_MAX} 枚分まで覚え、それを超えたら動かした時刻のいちばん古い位置と入れ替える`, async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
-    const known = crypto.randomUUID();
+    const oldest = crypto.randomUUID();
+    const kept = crypto.randomUUID();
     await runInRoomDO(roomId, (_instance, state) => {
       state.storage.sql.exec(
-        "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 0)",
-        `graph:${known}`,
+        "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 1)",
+        `graph:${oldest}`,
       );
-      for (let index = 1; index < GRAPH_CARDS_MAX; index += 1)
+      state.storage.sql.exec(
+        "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 3)",
+        `graph:${kept}`,
+      );
+      for (let index = 2; index < GRAPH_CARDS_MAX; index += 1)
         state.storage.sql.exec(
-          "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 0)",
+          "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, 0, 0, 2)",
           `graph:${crypto.randomUUID()}`,
         );
     });
@@ -646,23 +651,33 @@ describe("成果からキャンバスで続ける", () => {
         message = (await socket.next()) as { type: string };
       return message;
     };
+    // でたらめなカードで埋められても、新しいカードを動かせなくなることはない。
+    const fresh = crypto.randomUUID();
     socket.ws.send(
-      JSON.stringify({
-        type: "graph-card:move",
-        cardId: crypto.randomUUID(),
-        x: 5,
-        y: 5,
-      }),
-    );
-    expect(await next()).toMatchObject({ type: "error", code: "forbidden" });
-    socket.ws.send(
-      JSON.stringify({ type: "graph-card:move", cardId: known, x: 7, y: 8 }),
+      JSON.stringify({ type: "graph-card:move", cardId: fresh, x: 5, y: 5 }),
     );
     expect(await next()).toMatchObject({
       type: "graph-card:moved",
-      position: { cardId: known, x: 7, y: 8 },
+      position: { cardId: fresh, x: 5, y: 5 },
+    });
+    socket.ws.send(
+      JSON.stringify({ type: "graph-card:move", cardId: kept, x: 7, y: 8 }),
+    );
+    expect(await next()).toMatchObject({
+      type: "graph-card:moved",
+      position: { cardId: kept, x: 7, y: 8 },
     });
     socket.close();
+    const refs = await runInRoomDO(roomId, (_instance, state) =>
+      state.storage.sql
+        .exec<{ ref: string }>("SELECT ref FROM continuation_board_positions")
+        .toArray()
+        .map((row) => row.ref),
+    );
+    expect(refs).toHaveLength(GRAPH_CARDS_MAX);
+    expect(refs).toContain(`graph:${fresh}`);
+    expect(refs).toContain(`graph:${kept}`);
+    expect(refs).not.toContain(`graph:${oldest}`);
   });
 
   it("依頼文の雛形の下書きは本人のスナップショットにだけ入り、入り直しても残り、退会で消える", async () => {

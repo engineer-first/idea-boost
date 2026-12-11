@@ -13,6 +13,7 @@ import {
   graphPositionMap,
   placeGraphChildOnBoard,
 } from "../logic/continuation-graph-layout";
+import { graphComposerMode } from "../logic/graph-composer-mode";
 import {
   GRAPH_CARD_HEIGHT,
   GRAPH_CARD_WIDTH,
@@ -21,10 +22,17 @@ import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
 import { GraphComposer } from "../molecules/graph-composer";
+import { claudeStartUrl } from "../molecules/prd-connector-guide";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
-import { useGraphComposerMode } from "./outcome-graph";
 
 type Rect = { x: number; y: number; width: number; height: number };
+
+const NO_OBSTACLES: Rect[] = [];
+const NO_CARDS: never[] = [];
+
+// 頼む欄をカードの上に出すのに要る、画面の上端からの余白（画面の px）。
+// 欄の高さ（見出し・種類・入力欄・置く、およそ 300）と上の帯の分。入らなければカードの下に出す。
+const COMPOSER_TOP_CLEARANCE = 400;
 
 export type ContinuationGraphOptions = {
   /** 元の成果のルーム。カードの中身はこのルームのグラフの API で読み書きする。出さないときは null。 */
@@ -44,7 +52,7 @@ export type ContinuationGraph = {
   /** 板の座標に置く層。 */
   layer: ReactNode;
   /** 選んだカードのそばに出す、先に頼む欄。選んでいなければ null。 */
-  actions: { boxes: Rect[]; node: ReactNode } | null;
+  actions: { boxes: Rect[]; node: ReactNode; topClearance: number } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
   obstacles: Rect[];
 };
@@ -65,16 +73,18 @@ export function useContinuationGraph({
   const t = useTranslations("app.outcomeGraph");
   const state = useOutcomeGraph(originRoomId);
   const graph = state.graph;
-  const cards = graph?.cards ?? [];
+  const cards = graph?.cards ?? NO_CARDS;
   const { selected, setSelected, onSelect, byId, numberOf, path, only } =
     useGraphSelection(cards, []);
   const [merging, setMerging] = useState(false);
   const [reading, setReading] = useState(false);
-  const mode = useGraphComposerMode({
-    roomId: originRoomId ?? "",
+  const [dragging, setDragging] = useState(false);
+  const mode = graphComposerMode({
     selected,
     byId,
     signedIn,
+    runUrl: (cardId) =>
+      claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId })),
   });
   const layout = useMemo(() => graphBoardLayout(continuation), [continuation]);
   const positionMap = useMemo(() => graphPositionMap(positions), [positions]);
@@ -151,7 +161,7 @@ export function useContinuationGraph({
   }
 
   if (!originRoomId || !graph || !layout || cards.length === 0)
-    return { layer: null, actions: null, obstacles: [] };
+    return { layer: null, actions: null, obstacles: NO_OBSTACLES };
 
   const labelOf = (id: string) => t("number", { n: numberOf.get(id) ?? 0 });
   const readable = only?.answer
@@ -170,6 +180,7 @@ export function useContinuationGraph({
           getZoom={getZoom}
           onSelect={(id, add) => onSelect(id, add || merging)}
           onMove={onMove}
+          onDraggingChange={setDragging}
         />
         <GraphAnswerDialog
           readable={readable}
@@ -178,45 +189,48 @@ export function useContinuationGraph({
         />
       </>
     ),
-    actions: selecting
-      ? {
-          boxes: selected.flatMap((id) => {
-            const point = placed.get(id);
-            return point
-              ? [
-                  {
-                    ...point,
-                    width: GRAPH_CARD_WIDTH,
-                    height: GRAPH_CARD_HEIGHT,
-                  },
-                ]
-              : [];
-          }),
-          node: (
-            // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
-            <div
-              data-graph-keep=""
-              className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
-            >
-              <GraphComposer
-                key={selected.join(",")}
-                from={
-                  mode.kind === "compose"
-                    ? t("from", { cards: selected.map(labelOf).join("・") })
-                    : selected.map(labelOf).join("・")
-                }
-                mode={mode}
-                merging={merging}
-                onToggleMerge={() => setMerging((current) => !current)}
-                onPlace={onPlace}
-                placing={state.placing}
-                error={state.error === "place" ? t("placeError") : null}
-                onReadAll={readable ? () => setReading(true) : undefined}
-              />
-            </div>
-          ),
-        }
-      : null,
+    // 引きずっている間は、頼む欄を隠す（画面の操作の列と同じ）。
+    actions:
+      selecting && !dragging
+        ? {
+            topClearance: COMPOSER_TOP_CLEARANCE,
+            boxes: selected.flatMap((id) => {
+              const point = placed.get(id);
+              return point
+                ? [
+                    {
+                      ...point,
+                      width: GRAPH_CARD_WIDTH,
+                      height: GRAPH_CARD_HEIGHT,
+                    },
+                  ]
+                : [];
+            }),
+            node: (
+              // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
+              <div
+                data-graph-keep=""
+                className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
+              >
+                <GraphComposer
+                  key={selected.join(",")}
+                  from={
+                    mode.kind === "compose"
+                      ? t("from", { cards: selected.map(labelOf).join("・") })
+                      : selected.map(labelOf).join("・")
+                  }
+                  mode={mode}
+                  merging={merging}
+                  onToggleMerge={() => setMerging((current) => !current)}
+                  onPlace={onPlace}
+                  placing={state.placing}
+                  error={state.error === "place" ? t("placeError") : null}
+                  onReadAll={readable ? () => setReading(true) : undefined}
+                />
+              </div>
+            ),
+          }
+        : null,
     obstacles,
   };
 }
