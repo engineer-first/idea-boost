@@ -3506,6 +3506,14 @@ export function RoomBoardCanvas({
                   ? "private-notes-workspace"
                   : "private-notes-dock"
               }
+              // 2-1・3-1 は左に参照の列を置く。入力欄と付箋の並びを同じ幅の1本の列にそろえる（#2054）。
+              data-reference-column={
+                isPersonalNoteEntryPhase &&
+                !isAdditionalWritingStep &&
+                (isPhaseStep(phase, 2, 1) || isPhaseStep(phase, 3, 1))
+                  ? "true"
+                  : undefined
+              }
             >
               <PrivateNotesToolbar
                 rollbackRevision={rollbackRevision}

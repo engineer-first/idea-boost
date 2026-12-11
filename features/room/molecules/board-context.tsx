@@ -8,11 +8,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { NOTE_HEIGHT, NOTE_LEGACY_FONT_SIZE } from "@/contracts/board";
 import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { Carryover } from "@/contracts/room-protocol";
 import { DotVoteSticker } from "@/features/dot-vote";
-import { StickyNote } from "@/features/notes";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { usePhoneBoard } from "../logic/use-wide-board";
@@ -103,6 +101,12 @@ export function BoardContext({
   const sheetDisclosureId =
     isPhoneBoard && sheetState?.phaseKey === phaseKey ? sheetState.id : null;
   const id = useId();
+  // 2-1・3-1 の個人執筆では、左の列（ヒントと同じ幅）いっぱいの低い参照カードにし、
+  // 書く欄の左に縦長の付箋を立てない（#2054）。
+  const fillsReferenceColumn =
+    !isPhoneBoard &&
+    !usesIdeaMapViewport &&
+    (isPhaseStep(phase, 2, 1) || isPhaseStep(phase, 3, 1));
   const disclosures = [
     {
       id: "hmw",
@@ -153,7 +157,7 @@ export function BoardContext({
       ) : null}
       {disclosures.length > 0 ? (
         <div
-          className={`${styles.references} board-hud pointer-events-auto pt-2 ${isPhoneBoard ? "flex w-[200px] flex-wrap gap-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2"}`}
+          className={`${styles.references} board-hud pointer-events-auto pt-2 ${isPhoneBoard ? "flex w-[200px] flex-wrap gap-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 max-[639px]:grid-cols-1" : fillsReferenceColumn ? "w-full space-y-2" : "w-[200px] space-y-2"}`}
           data-layout={usesIdeaMapViewport ? "map-workspace" : "stacked"}
           data-testid="board-context-references"
         >
@@ -164,61 +168,47 @@ export function BoardContext({
               : openDisclosureId === disclosure.id;
             const triggerId = `${id}-${disclosure.id}-trigger`;
             const contentId = `${id}-${disclosure.id}-content`;
-            const note = (
-              <StickyNote
-                noteId={
-                  disclosure.reference?.noteId ?? `reference-${disclosure.id}`
-                }
-                color={disclosure.reference?.color ?? null}
-                isDecided
-                decisionPresentation="reference"
-                // 中身に合わせて伸ばし、長い本文だけを上限の中でスクロールさせる。
-                style={{ height: "auto", minHeight: NOTE_HEIGHT }}
-                // 票の札は付箋の上の辺からはみ出すので、枠で切れないよう上に空きを取る。
-                className={`${styles.referenceNote} max-h-60 ${
-                  disclosure.reference?.dotVotes ? "mt-5" : ""
-                }`}
-                // 右下ははんこが内側に入るので、票の札は離れた左上に、上の辺にまたがせて貼る
-                // （参照欄の枠で左が切れないよう、横には出さない）。
-                voteBadge={
-                  disclosure.reference?.dotVotes ? (
-                    <span className="absolute -top-5 left-2 flex gap-1">
-                      <DotVoteSticker
-                        kind="subjective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.subjective}
-                        jitterSeed={disclosure.reference.noteId}
-                      />
-                      <DotVoteSticker
-                        kind="objective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.objective}
-                        jitterSeed={disclosure.reference.noteId}
-                      />
-                    </span>
-                  ) : null
+            // 決定事項は作業の対象ではなく文脈の参照なので、付箋の形（作者色・紙の影・はんこ）にせず、
+            // 書いているマイ付箋より小さい文字の白いカードで出す（#2054）。
+            const dotVotes = disclosure.reference?.dotVotes;
+            const summary = (framed: boolean) => (
+              <div
+                data-testid={`board-reference-${disclosure.id}-summary`}
+                className={
+                  framed
+                    ? "flex max-h-60 flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-tool"
+                    : "flex max-h-60 flex-col gap-2 px-3 pt-0.5 pb-3"
                 }
               >
                 <section
                   data-testid={`board-reference-${disclosure.id}-content`}
                   tabIndex={isOpen ? 0 : -1}
                   aria-label={t("contentLabel", { label: disclosure.label })}
-                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  style={{
-                    fontSize:
-                      disclosure.reference?.fontSize ?? NOTE_LEGACY_FONT_SIZE,
-                    lineHeight: 1.5,
-                  }}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <p className="whitespace-pre-wrap break-words">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-5 text-foreground">
                     {disclosure.content}
                   </p>
                 </section>
-                {/* 内側の右下に傾けて押すはんこ（44px）が本文にかからないよう、下に空きを取る。 */}
-                <div aria-hidden="true" className="h-15 shrink-0" />
-              </StickyNote>
+                {dotVotes ? (
+                  <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <DotVoteSticker
+                      kind="subjective"
+                      phase={disclosure.votePhase}
+                      state="result"
+                      count={dotVotes.subjective}
+                      jitterSeed={disclosure.reference?.noteId}
+                    />
+                    <DotVoteSticker
+                      kind="objective"
+                      phase={disclosure.votePhase}
+                      state="result"
+                      count={dotVotes.objective}
+                      jitterSeed={disclosure.reference?.noteId}
+                    />
+                  </div>
+                ) : null}
+              </div>
             );
             const trigger = (
               <button
@@ -233,7 +223,7 @@ export function BoardContext({
                 aria-expanded={isOpen}
                 aria-haspopup={isPhoneBoard ? "dialog" : undefined}
                 aria-controls={isPhoneBoard ? undefined : contentId}
-                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 ${usesIdeaMapViewport || isPhoneBoard ? "rounded-lg bg-background" : "rounded-[11px] bg-transparent text-muted-foreground"} px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 onClick={
                   isPhoneBoard
                     ? () => setSheetState({ phaseKey, id: disclosure.id })
@@ -297,8 +287,10 @@ export function BoardContext({
                     ? "min-w-0"
                     : usesIdeaMapViewport
                       ? "relative min-w-0"
-                      : "w-[200px]"
+                      : // 見出しと本文を1枚の白いカードにまとめ、開いても付箋の形にしない。
+                        `${fillsReferenceColumn ? "w-full" : "w-[200px]"} rounded-xl border border-border bg-card shadow-tool`
                 }
+                data-presentation="summary-card"
                 data-testid={
                   disclosure.id === "hmw" || disclosure.id === "issue"
                     ? `board-reference-${disclosure.id}`
@@ -315,7 +307,7 @@ export function BoardContext({
                         testId={`board-reference-${disclosure.id}-sheet`}
                         onClose={() => setSheetState(null)}
                       >
-                        <div className="flex justify-center pb-1">{note}</div>
+                        <div className="-mx-3 pb-1">{summary(false)}</div>
                       </BoardSheet>
                     ) : null}
                   </>
@@ -351,7 +343,7 @@ export function BoardContext({
                       className="z-[60] w-[216px] max-w-[calc(100vw-1rem)] border-0 bg-transparent p-2 shadow-none"
                       data-testid={`board-reference-${disclosure.id}-popover`}
                     >
-                      {note}
+                      {summary(true)}
                     </PopoverContent>
                   </Popover>
                 ) : (
@@ -366,8 +358,8 @@ export function BoardContext({
                       data-open={isOpen}
                       className={styles.disclosure}
                     >
-                      <div className={`${styles.disclosureInner} p-2 -mx-2`}>
-                        {note}
+                      <div className={styles.disclosureInner}>
+                        {summary(false)}
                       </div>
                     </section>
                   </>

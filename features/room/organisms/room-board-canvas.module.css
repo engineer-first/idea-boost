@@ -96,6 +96,100 @@
   }
 }
 
+/*
+ * 2-1・3-1（#2054）: 枠は左の参照の列の右から始まるので、枠の中で参照を避けない。
+ * 入力欄と付箋の並びを、入る列数（最大4列）ちょうどの幅の1本の列にして枠の中央に置き、
+ * 入力欄の左右の端と付箋の並びの端をそろえる。スマホ幅は 1-1 と同じ並びのまま。
+ */
+@media (min-width: 640px) {
+  [data-reference-column="true"] .personalWorkspace {
+    --private-workspace-start-inset: var(--private-workspace-padding);
+  }
+
+  [data-reference-column="true"]
+    .personalWorkspace
+    [data-testid="private-notes-header"] {
+    --private-workspace-grid-end-inset: 0px;
+  }
+
+  [data-reference-column="true"]
+    .personalWorkspace
+    :is(
+      [data-testid="private-notes-header"],
+      [data-testid="private-notes-scroll"]
+    ) {
+    container-type: inline-size;
+  }
+
+  [data-reference-column="true"]
+    .personalWorkspace
+    :is(
+      [data-testid="private-notes-header"],
+      [data-testid="private-notes-scroll"]
+    )
+    > * {
+    --private-notes-grid-width: var(--private-note-width);
+    --private-note-composer-width: var(--private-notes-grid-width);
+  }
+
+  [data-reference-column="true"]
+    .personalWorkspace
+    [data-testid="private-notes-list"] {
+    margin-inline: auto;
+  }
+
+  /* 列数 n の幅は n × 200px + (n - 1) × 0.75rem。 */
+  @container (min-width: 412px) {
+    [data-reference-column="true"]
+      .personalWorkspace
+      :is(
+        [data-testid="private-notes-header"],
+        [data-testid="private-notes-scroll"]
+      )
+      > * {
+      --private-notes-grid-width: calc(
+        2 *
+        var(--private-note-width) +
+        var(--private-note-column-gap)
+      );
+    }
+  }
+
+  @container (min-width: 624px) {
+    [data-reference-column="true"]
+      .personalWorkspace
+      :is(
+        [data-testid="private-notes-header"],
+        [data-testid="private-notes-scroll"]
+      )
+      > * {
+      --private-notes-grid-width: calc(
+        3 *
+        var(--private-note-width) +
+        2 *
+        var(--private-note-column-gap)
+      );
+    }
+  }
+
+  @container (min-width: 836px) {
+    [data-reference-column="true"]
+      .personalWorkspace
+      :is(
+        [data-testid="private-notes-header"],
+        [data-testid="private-notes-scroll"]
+      )
+      > * {
+      --private-notes-grid-width: calc(
+        4 *
+        var(--private-note-width) +
+        3 *
+        var(--private-note-column-gap)
+      );
+    }
+  }
+}
+
 .additionalWritingCanvas {
   /* 縮小時は操作列56pxと付箋1段150pxに上下の余白・枠を足す。 */
   --writing-panel-height: min(

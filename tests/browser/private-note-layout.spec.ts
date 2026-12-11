@@ -183,6 +183,64 @@ for (const { step, viewport } of [
   });
 }
 
+// 2-1・3-1 は 1-1 と同じく「書く欄」を主役にする。左の参照の列は欄の外に置き、
+// 欄の中に参照を避けた空白を残さない。入力欄の左右の端と付箋の並びの端をそろえる（#2054）。
+for (const { step, viewport } of [
+  { step: "2-1", viewport: { width: 1024, height: 768 } },
+  { step: "2-1", viewport: { width: 1440, height: 900 } },
+  { step: "3-1", viewport: { width: 1280, height: 800 } },
+  { step: "3-1", viewport: { width: 1920, height: 1080 } },
+]) {
+  test(`${viewport.width}×${viewport.height}・${step}: 入力欄の端から付箋が並び、欄が参照の列の右から始まる`, async () => {
+    page = await browser.newPage({ viewport });
+    const [phase, phaseStep] = step.split("-");
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-${phase}-step-${phaseStep}&viewMode=story`,
+    );
+    await page.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; }" });
+    await page.getByTestId("private-notes-list").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+
+    const layout = await page.evaluate(() => {
+      const bounds = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const workspace = bounds('[data-testid="private-notes-workspace"]');
+      const column = bounds('[data-testid="board-context-column"]');
+      const composer = document
+        .querySelector('[data-private-note-composer="true"]')
+        ?.parentElement?.getBoundingClientRect();
+      const notes = Array.from(
+        document.querySelector('[data-testid="private-notes-list"]')
+          ?.children ?? [],
+        (child) => child.getBoundingClientRect(),
+      );
+      if (!workspace || !column || !composer || notes.length === 0) return null;
+      const firstRowTop = Math.min(...notes.map((note) => note.top));
+      const firstRow = notes.filter((note) => note.top === firstRowTop);
+      return {
+        startGap: Math.abs(
+          composer.left - Math.min(...firstRow.map((note) => note.left)),
+        ),
+        endGap: Math.abs(
+          composer.right - Math.max(...firstRow.map((note) => note.right)),
+        ),
+        leadingSpace: composer.left - workspace.left,
+        overlapsColumn: workspace.left < column.right,
+      };
+    });
+
+    expect(layout).not.toBeNull();
+    expect(layout?.startGap).toBeLessThanOrEqual(2);
+    expect(layout?.endGap).toBeLessThanOrEqual(2);
+    expect(layout?.overlapsColumn).toBe(false);
+    // 欄の左の余白は付箋1列分（200px）より狭い。参照を避けた空白を欄の中に残さない。
+    expect(layout?.leadingSpace).toBeLessThan(200);
+    await page.screenshot({
+      path: `${output}/${viewport.width}x${viewport.height}-${step}-alignment.png`,
+    });
+  });
+}
+
 for (const step of [2, 3]) {
   test.skipIf(!includeMobile)(
     `390px・1-${step}: 上部欄の下の空白でボードを操作できる`,
