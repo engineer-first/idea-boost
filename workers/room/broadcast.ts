@@ -176,6 +176,7 @@ export class RoomBroadcaster {
           | "image:deleted"
           | "prd-card:updated"
           | "graph-card:moved"
+          | "outcome-item:moved"
           | "branch:added"
           | "branch:reordered"
           | "branch:deleted";

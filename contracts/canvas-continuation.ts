@@ -73,3 +73,18 @@ export const GRAPH_CARD_POSITIONS_MAX = GRAPH_CARDS_MAX;
 export const GraphCardPositionsSchema = z
   .array(GraphCardPositionSchema)
   .max(GRAPH_CARD_POSITIONS_MAX);
+
+// 続きのキャンバスに出す、元の成果のまとめマップと次に試すことの札。中身は元の成果の REST から読み、
+// 続きのルームは盤面の位置だけを持つ（continuation_board_positions の ref は outcome:<item>）。
+// 位置の無い札は、画面が決まった式で置く（features/room/logic/continuation-outcome-layout.ts）。
+export const OutcomeItemKeySchema = z.enum(["map", "nextSteps"]);
+export type OutcomeItemKey = z.infer<typeof OutcomeItemKeySchema>;
+export const OutcomeItemPositionSchema = z.strictObject({
+  item: OutcomeItemKeySchema,
+  x: prdCardCoordinate,
+  y: prdCardCoordinate,
+});
+export type OutcomeItemPosition = z.infer<typeof OutcomeItemPositionSchema>;
+export const OutcomeItemPositionsSchema = z
+  .array(OutcomeItemPositionSchema)
+  .max(OutcomeItemKeySchema.options.length);

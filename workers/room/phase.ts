@@ -354,6 +354,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "prd-card:move":
     // 元の成果の AI のカードの置き場所も同じ。書ける人は continuation-board-positions.ts の canEdit で確かめる。
     case "graph-card:move":
+    case "outcome-item:move":
     case "ai-request:create":
     case "ai-request:cancel":
     case "free-presentation:start":

@@ -568,6 +568,114 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
+  it("在籍者はまとめマップと次に試すことの札を動かせ、全員と入り直した人に届く。AI と PRD のカードの位置とは混ざらない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    const snapshot = (await first.next()) as Record<string, unknown>;
+    expect(snapshot.outcomeItemPositions).toEqual([]);
+    const second = await connectRoomAs(guest, roomId);
+    await second.next();
+    const nextOf = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+      type: string,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== type && message.type !== "error")
+        message = (await socket.next()) as { type: string };
+      return message as Record<string, unknown>;
+    };
+    first.ws.send(
+      JSON.stringify({
+        type: "outcome-item:move",
+        item: "map",
+        x: -900,
+        y: 40,
+      }),
+    );
+    for (const socket of [first, second])
+      expect(await nextOf(socket, "outcome-item:moved")).toEqual({
+        type: "outcome-item:moved",
+        position: { item: "map", x: -900, y: 40 },
+      });
+    second.ws.send(
+      JSON.stringify({
+        type: "outcome-item:move",
+        item: "nextSteps",
+        x: -900,
+        y: 700,
+      }),
+    );
+    expect(await nextOf(first, "outcome-item:moved")).toMatchObject({
+      position: { item: "nextSteps", x: -900, y: 700 },
+    });
+    first.close();
+    second.close();
+    const again = await connectRoomAs(guest, roomId);
+    const after = (await again.next()) as Record<string, unknown>;
+    expect(after.outcomeItemPositions).toEqual([
+      { item: "map", x: -900, y: 40 },
+      { item: "nextSteps", x: -900, y: 700 },
+    ]);
+    expect(after.graphPositions).toEqual([]);
+    again.close();
+  });
+
+  it("続きのルームでないフリーボード・閉じた続きのルームでは、成果の札を動かせない", async () => {
+    const room = await createRoomAs(host);
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
+      );
+    });
+    const plain = await connectRoomAs(host, room.roomId);
+    expect(
+      ((await plain.next()) as Record<string, unknown>).outcomeItemPositions,
+    ).toBeUndefined();
+    const nextError = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== "error" && message.type !== "outcome-item:moved")
+        message = (await socket.next()) as { type: string };
+      return message;
+    };
+    plain.ws.send(
+      JSON.stringify({ type: "outcome-item:move", item: "map", x: 0, y: 0 }),
+    );
+    expect(await nextError(plain)).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    plain.close();
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_creation_marker SET closed = 1 WHERE id = 1",
+      );
+    });
+    socket.ws.send(
+      JSON.stringify({ type: "outcome-item:move", item: "map", x: 0, y: 0 }),
+    );
+    expect(await nextError(socket)).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    socket.close();
+    for (const id of [room.roomId, roomId])
+      await runInRoomDO(id, (_instance, state) => {
+        expect(
+          state.storage.sql
+            .exec("SELECT * FROM continuation_board_positions")
+            .toArray(),
+        ).toEqual([]);
+      });
+  });
+
   it("閉じた続きのルームと、続きのルームでないフリーボードでは、カードの位置を残さない", async () => {
     const cardId = crypto.randomUUID();
     const room = await createRoomAs(host);

@@ -26,6 +26,7 @@ import {
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
+  applyOutcomeItemPositionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -1363,5 +1364,53 @@ describe("applyGraphPositionsServerMessage", () => {
         position: { cardId: added, x: 7, y: 8 },
       }),
     ).toEqual([{ cardId: added, x: 7, y: 8 }]);
+  });
+});
+
+describe("applyOutcomeItemPositionsServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の位置に置き換え、欠落はどれも動かしていないとする", () => {
+    expect(
+      applyOutcomeItemPositionsServerMessage([], {
+        ...snapshot,
+        outcomeItemPositions: [{ item: "map", x: 1, y: 2 }],
+      }),
+    ).toEqual([{ item: "map", x: 1, y: 2 }]);
+    expect(
+      applyOutcomeItemPositionsServerMessage(
+        [{ item: "map", x: 1, y: 2 }],
+        snapshot,
+      ),
+    ).toEqual([]);
+  });
+  it("動かした札の位置だけを変え、初めて動かした札は足す", () => {
+    const state = [{ item: "map" as const, x: 1, y: 2 }];
+    expect(
+      applyOutcomeItemPositionsServerMessage(state, {
+        type: "outcome-item:moved",
+        position: { item: "map", x: 30, y: 40 },
+      }),
+    ).toEqual([{ item: "map", x: 30, y: 40 }]);
+    expect(
+      applyOutcomeItemPositionsServerMessage(state, {
+        type: "outcome-item:moved",
+        position: { item: "nextSteps", x: 7, y: 8 },
+      }),
+    ).toEqual([
+      { item: "map", x: 1, y: 2 },
+      { item: "nextSteps", x: 7, y: 8 },
+    ]);
   });
 });

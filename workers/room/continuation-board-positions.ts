@@ -1,9 +1,11 @@
-// 続きのキャンバスに出す、元の成果の AI と PRD のカードの盤面の位置（ADR 0059）。
+// 続きのキャンバスに出す、元の成果の AI と PRD のカード（ADR 0059）と、まとめマップ・次に試すことの札の盤面の位置。
 // 中身は元の成果の RoomDO にあり、ここは位置だけを持つ。元の成果のカードの x・y は書き換えない。
 // 動かせるのは、続きのルームのフリーボードの在籍者だけ。
 import {
   GRAPH_CARD_POSITIONS_MAX,
   type GraphCardPosition,
+  OutcomeItemKeySchema,
+  type OutcomeItemPosition,
 } from "../../contracts/canvas-continuation";
 import { isContinuationRoom } from "./canvas-continuation";
 import { isRoomClosed } from "./completed-rooms";
@@ -92,3 +94,53 @@ export const graphPositionHandlers: MessageHandlers<"graph-card:move"> = {
     );
   },
 };
+
+const OUTCOME_REF_PREFIX = "outcome:";
+
+export function readOutcomeItemPositions(
+  sql: SqlStorage,
+): OutcomeItemPosition[] {
+  return sql
+    .exec<{ ref: string; x: number; y: number }>(
+      "SELECT ref, x, y FROM continuation_board_positions WHERE ref LIKE 'outcome:%' ORDER BY ref",
+    )
+    .toArray()
+    .flatMap((row) => {
+      const item = OutcomeItemKeySchema.safeParse(
+        row.ref.slice(OUTCOME_REF_PREFIX.length),
+      );
+      return item.success ? [{ item: item.data, x: row.x, y: row.y }] : [];
+    });
+}
+
+/** snapshot に入れる成果の札の位置。続きのルームのフリーボードでなければ undefined。 */
+export function outcomeItemPositionsForSnapshot(
+  sql: SqlStorage,
+): OutcomeItemPosition[] | undefined {
+  if (!isContinuationRoom(sql) || getPhase(sql).kind !== "free")
+    return undefined;
+  return readOutcomeItemPositions(sql);
+}
+
+// 札は決まった 2 枚だけなので、上限で消す必要はない。
+export const outcomeItemPositionHandlers: MessageHandlers<"outcome-item:move"> =
+  {
+    "outcome-item:move": (ctx, message) => {
+      if (!canEdit(ctx)) {
+        replyForbidden(ctx);
+        return;
+      }
+      ctx.sql.exec(
+        "INSERT INTO continuation_board_positions(ref, x, y, updated_at) VALUES(?, ?, ?, ?) ON CONFLICT(ref) DO UPDATE SET x = excluded.x, y = excluded.y, updated_at = excluded.updated_at",
+        `${OUTCOME_REF_PREFIX}${message.item}`,
+        message.x,
+        message.y,
+        Date.now(),
+      );
+      const position = { item: message.item, x: message.x, y: message.y };
+      ctx.broadcaster.broadcastGroup(
+        { type: "outcome-item:moved", position },
+        (viewerId) => isMember(ctx.sql, viewerId),
+      );
+    },
+  };
