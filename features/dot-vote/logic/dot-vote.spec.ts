@@ -30,7 +30,7 @@ describe("投票シールの画面の名前", () => {
     );
     expect(
       dotVoteRemainingLabel("subjective", 1, 3, "Personal choice", "en"),
-    ).toBe("Personal choice Top pick! sticker · 1 votes left");
+    ).toBe("Personal choice Top pick! sticker · 1 vote left");
     expect(dotVoteStickerTooltip("objective", 1)).toBe("いいね（客観）");
     expect(dotVoteGuidance(1).allowance).toBe("イチオシ！1票・いいね3票");
   });

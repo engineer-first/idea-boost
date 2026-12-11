@@ -4,7 +4,8 @@ import { DotVotePalette, type DotVotePaletteProps } from "./dot-vote-palette";
 
 function visibleText(element: HTMLElement): string {
   const clone = element.cloneNode(true) as HTMLElement;
-  for (const hidden of clone.querySelectorAll(".sr-only")) hidden.remove();
+  for (const hidden of clone.querySelectorAll(".sr-only, [hidden]"))
+    hidden.remove();
   return clone.textContent ?? "";
 }
 
@@ -61,13 +62,18 @@ describe("DotVotePalette", () => {
     );
 
     // axe の label-content-name-mismatch（WCAG 2.5.3）と同じく、ボタンの中の文字
-    // （読み上げ専用の文字も含む）を、空白をまとめて読み上げ名と比べる。
+    // （sr-only も含み、hidden は除く）を、空白をまとめて読み上げ名と比べる。
     const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
+    const textInName = (element: HTMLElement) => {
+      const clone = element.cloneNode(true) as HTMLElement;
+      for (const hidden of clone.querySelectorAll("[hidden]")) hidden.remove();
+      return clone.textContent ?? "";
+    };
     const buttons = within(paletteRegion()).getAllByRole("button");
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       expect(collapse(button.getAttribute("aria-label") ?? "")).toContain(
-        collapse(button.textContent ?? ""),
+        collapse(textInName(button)),
       );
     }
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([

@@ -109,7 +109,7 @@ export function dotVoteRemainingLabel(
 ): string {
   const label = dotVoteLabels(phase, locale)[kind];
   return locale === "en"
-    ? `${kindTag} ${label} sticker · ${remaining} votes left`
+    ? `${kindTag} ${label} sticker · ${remaining} ${remaining === 1 ? "vote" : "votes"} left`
     : `${kindTag} ${label}シール 残り${remaining}票`;
 }
 
