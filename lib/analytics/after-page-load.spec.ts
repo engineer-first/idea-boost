@@ -24,3 +24,12 @@ it("読み込みが終わっていれば、すぐ始める", () => {
   afterPageLoad(fakeDocument("complete"), new EventTarget(), run);
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+it("取りやめると、load が来ても始めない", () => {
+  const run = vi.fn();
+  const win = new EventTarget();
+  const cancel = afterPageLoad(fakeDocument("loading"), win, run);
+  cancel();
+  win.dispatchEvent(new Event("load"));
+  expect(run).not.toHaveBeenCalled();
+});
