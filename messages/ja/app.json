@@ -715,7 +715,7 @@
     "loadFailedRetry": "成果を取得できませんでした。再取得をお試しください。",
     "identityError": "本人情報を確認できないため、成果を表示できません。成果を残したときと同じブラウザで開いてください。",
     "unavailable": "保存期限が過ぎたか、この成果を閲覧できる本人ではありません。",
-    "sceneLoadFailed": "場面を取得できませんでした。場面を再取得してください。",
+    "sceneLoadFailed": "場面を取得できませんでした。",
     "retry": "再取得",
     "recordTitle": "記録情報",
     "timeZone": "日本時間",
@@ -724,11 +724,9 @@
     "readOnly": "読み取り専用",
     "reopenPath": "再表示：ホーム ＞ 過去の成果",
     "historyToggle": "検討の経緯を見る",
-    "historyNote": "共有されていた付箋と配置を見返せます。配置から採用理由を示すものではありません。",
     "sceneLabel": "見返す場面",
-    "sceneRetry": "場面を再取得",
     "sceneLoading": "場面を読み込み中…",
-    "recordedAt": "記録日時：{date}（日本時間）",
+    "scenePosition": "{index} / {total}",
     "scenes": {
       "problem-grouping": "課題をグループ化したとき",
       "problem-decision": "課題を決めたとき",
@@ -745,18 +743,13 @@
     },
     "recordLabel": "完了ルームの記録",
     "board": {
-      "label": "当時の共有ボード",
-      "noteCount": "共有付箋 · {count}枚",
       "empty": "その場面の共有付箋は0枚です。",
-      "axes": "縦軸：価値（上ほど高い）／ 横軸：実現のしやすさ（右ほど高い）",
-      "axesCustom": "縦軸：{y}（上ほど高い）／ 横軸：{x}（右ほど高い）",
-      "fullTextHint": "配置図の下で、すべての付箋の全文を読めます。",
-      "mapLabel": "共有付箋とグループの配置図",
-      "mapTitle": "当時の共有付箋の配置",
       "fullText": "付箋の全文",
       "adopted": "採用済み",
       "excluded": "除外済み",
-      "group": "グループ：{name}"
+      "group": "グループ：{name}",
+      "axisY": "縦軸：{name}（上ほど高い）",
+      "axisX": "横軸：{name}（右ほど高い）"
     }
   },
   "completedRoomDeleted": {

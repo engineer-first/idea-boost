@@ -4,7 +4,7 @@ import { widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 it.each(widths(375, 1280))(
-  "完了ルームの5場面・全文・再取得と出力へ%ipxで到達できる",
+  "完了ルームの5場面を帯と ← → で切り替え、付箋の全文と出力へ%ipxで到達できる",
   async (width) => {
     const browser = await chromium.launch();
     try {
@@ -12,43 +12,67 @@ it.each(widths(375, 1280))(
       await page.goto(
         `${origin}/iframe.html?id=completedrooms-detail--history&viewMode=story`,
       );
-      const select = page.getByRole("combobox", { name: "見返す場面" });
-      await select.waitFor();
-      for (const kind of [
-        "problem-grouping",
-        "problem-decision",
-        "question-decision",
-        "idea-mapping",
-        "idea-decision",
+      const strip = page.getByRole("navigation", { name: "見返す場面" });
+      await strip.waitFor();
+      for (const name of [
+        "課題をグループ化したとき",
+        "課題を決めたとき",
+        "問いを決めたとき",
+        "アイデアを2軸に置いたとき",
+        "アイデアを決めたとき",
       ]) {
-        await select.scrollIntoViewIfNeeded();
-        await select.selectOption(kind);
-        expect(await select.inputValue()).toBe(kind);
-        await page
-          .getByRole("heading", { name: "付箋の全文" })
-          .scrollIntoViewIfNeeded();
+        const thumb = strip.getByRole("button", { name });
+        await thumb.scrollIntoViewIfNeeded();
+        const bounds = await thumb.boundingBox();
+        if (!bounds) throw new Error(`${name}の帯がない`);
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        await thumb.click();
+        expect(await thumb.getAttribute("aria-current")).toBe("true");
+        const board = page.getByRole("region", { name });
         expect(
-          await page
-            .getByRole("region", { name: "当時の共有ボード" })
-            .getByRole("list")
-            .isVisible(),
+          await board.getByRole("list").getByRole("button").first().isVisible(),
         ).toBe(true);
       }
+      // 帯から ← で前の場面へ移り、入力の位置も帯のいまの場面へ移る。
+      await page.keyboard.press("ArrowLeft");
+      const previous = strip.getByRole("button", {
+        name: "アイデアを2軸に置いたとき",
+      });
+      expect(await previous.getAttribute("aria-current")).toBe("true");
       expect(
-        await page
-          .getByRole("region", { name: "当時の共有ボード" })
-          .getByRole("list")
-          .getByText(/配置 \(|実現のしやすさ .*\/ 価値/)
-          .count(),
-      ).toBe(0);
-      const retry = page.getByRole("button", { name: "場面を再取得" });
-      await retry.scrollIntoViewIfNeeded();
-      const bounds = await retry.boundingBox();
-      if (!bounds) throw new Error("再取得なし");
-      expect(bounds.x).toBeGreaterThanOrEqual(0);
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-      expect(bounds.height).toBeGreaterThanOrEqual(44);
-      await retry.click();
+        await previous.evaluate((el) => el === document.activeElement),
+      ).toBe(true);
+      const board = page.getByRole("region", {
+        name: "アイデアを2軸に置いたとき",
+      });
+      await board.scrollIntoViewIfNeeded();
+      // 盤面と帯が 1 画面に収まる。
+      const boardBox = await board.boundingBox();
+      const stripBox = await strip.boundingBox();
+      if (!boardBox || !stripBox) throw new Error("盤面か帯がない");
+      expect(boardBox.height).toBeGreaterThanOrEqual(320);
+      if (width >= 1024)
+        expect(stripBox.y + stripBox.height - boardBox.y).toBeLessThanOrEqual(
+          844,
+        );
+      // 付箋を押すと、盤面の中に全文が出る。
+      const note = board.getByRole("list").getByRole("button").first();
+      await note.click();
+      const detail = page.getByRole("dialog", { name: "付箋の全文" });
+      await detail.waitFor();
+      const detailBox = await detail.boundingBox();
+      if (!detailBox) throw new Error("全文が出ない");
+      expect(detailBox.x).toBeGreaterThanOrEqual(boardBox.x);
+      expect(detailBox.x + detailBox.width).toBeLessThanOrEqual(
+        boardBox.x + boardBox.width + 1,
+      );
+      await page.keyboard.press("Escape");
+      expect(await detail.count()).toBe(0);
+      expect(await note.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
       const save = page.getByRole("button", { name: "テキストを保存" });
       await save.scrollIntoViewIfNeeded();
       expect((await save.boundingBox())?.height).toBeGreaterThanOrEqual(44);

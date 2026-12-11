@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeedbackInputSchema } from "@/contracts/feedback";
@@ -38,6 +39,9 @@ const detail = {
   scenes: kinds.map((kind) => ({ kind, recordedAt: 1, status: "saved" })),
 };
 afterEach(() => vi.unstubAllGlobals());
+function sceneOf(input: RequestInfo | URL): string | undefined {
+  return String(input).match(/\/scenes\/([a-z-]+)$/)?.[1];
+}
 describe("本人の完了ルーム", () => {
   it("閲覧対象と成果の保存期限を分けて案内する", async () => {
     vi.stubGlobal(
@@ -230,34 +234,36 @@ describe("本人の完了ルーム", () => {
     await screen.findByText("次の成果");
     expect(screen.getAllByRole("link", { name: "成果を見る" })).toHaveLength(2);
   });
-  it("3件を先に表示し、経緯を閉じ、通信の遅い旧選択で現在の本文を上書きしない", async () => {
+  it("3件を先に表示し、遅い場面の応答を待たずに選んだ場面を出し、遅い応答で選んだ場面を上書きしない", async () => {
     let resolveOld!: (r: Response) => void;
     const old = new Promise<Response>((resolve) => {
       resolveOld = resolve;
     });
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json(detail))
-      .mockReturnValueOnce(old)
-      .mockResolvedValueOnce(
-        Response.json({
-          scene: { kind: "problem-decision", recordedAt: 2, status: "missing" },
-          board: null,
-        }),
-      );
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const kind = sceneOf(input);
+      if (!kind) return Response.json(detail);
+      if (kind === "problem-grouping") return old;
+      return Response.json({
+        scene: { kind, recordedAt: 2, status: "missing" },
+        board: null,
+      });
+    });
     vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
     await screen.findAllByText("採用の全文");
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "見返す場面" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
-    expect(screen.getByRole("combobox", { name: "見返す場面" })).toHaveValue(
-      "problem-grouping",
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "見返す場面" })).getByRole(
+        "button",
+        { name: /課題を決めたとき/ },
+      ),
     );
-    fireEvent.change(screen.getByRole("combobox"), {
-      target: { value: "problem-decision" },
-    });
-    await screen.findByText(/記録を保存できず/);
+    const board = screen.getByRole("region", { name: "課題を決めたとき" });
+    await within(board).findByText(/記録を保存できず/);
     await act(async () =>
       resolveOld(
         Response.json({
@@ -266,29 +272,29 @@ describe("本人の完了ルーム", () => {
         }),
       ),
     );
-    expect(screen.getByText(/記録を保存できず/)).toBeInTheDocument();
-    expect(screen.queryByText(/まだ表示できません/)).not.toBeInTheDocument();
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(within(board).getByText(/記録を保存できず/)).toBeInTheDocument();
+    expect(
+      within(board).queryByText(/まだ表示できません/),
+    ).not.toBeInTheDocument();
   });
   it("本人権限を失った場面の再取得では前回本文を残さない", async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json(detail))
-      .mockResolvedValueOnce(
-        Response.json({
-          scene: { kind: "problem-grouping", recordedAt: 1, status: "pending" },
-          board: null,
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({ error: "not found" }, { status: 404 }),
-      );
+    let lost = false;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const kind = sceneOf(input);
+      if (!kind) return Response.json(detail);
+      if (lost) return Response.json({ error: "not found" }, { status: 404 });
+      return Response.json({
+        scene: { kind, recordedAt: 1, status: "pending" },
+        board: null,
+      });
+    });
     vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
     render(<CompletedRoomDetail roomId={roomId} />);
     await screen.findAllByText("採用の全文");
     fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
     await screen.findByText(/まだ表示できません/);
-    fireEvent.click(screen.getByRole("button", { name: "場面を再取得" }));
+    lost = true;
+    fireEvent.click(screen.getByRole("button", { name: "再取得" }));
     await screen.findByRole("alert");
     await waitFor(() =>
       expect(screen.queryByText("採用の全文")).not.toBeInTheDocument(),
@@ -310,59 +316,65 @@ it("正常な0件では再取得エラーを出さない", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 it("反映待ちから同じ場面を再取得して正常な0枚を表示する", async () => {
-  const scene = { kind: "problem-grouping", recordedAt: 1, status: "pending" };
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json(detail))
-    .mockResolvedValueOnce(Response.json({ scene, board: null }))
-    .mockResolvedValueOnce(
-      Response.json({
-        scene: { ...scene, status: "saved" },
-        board: {
-          kind: scene.kind,
-          recordedAt: 1,
-          phase: 1,
-          notes: [],
-          groups: [],
-          ideaMapSizeLevel: 0,
-          decisions: [],
-        },
-      }),
-    );
+  let reflected = false;
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const kind = sceneOf(input);
+    if (!kind) return Response.json(detail);
+    if (kind !== "problem-grouping" || !reflected)
+      return Response.json({
+        scene: { kind, recordedAt: 1, status: "pending" },
+        board: null,
+      });
+    return Response.json({
+      scene: { kind, recordedAt: 1, status: "saved" },
+      board: {
+        kind,
+        recordedAt: 1,
+        phase: 1,
+        notes: [],
+        groups: [],
+        ideaMapSizeLevel: 0,
+        decisions: [],
+      },
+    });
+  });
   vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
   await screen.findAllByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
   await screen.findByText(/まだ表示できません/);
-  fireEvent.click(screen.getByRole("button", { name: "場面を再取得" }));
+  reflected = true;
+  fireEvent.click(screen.getByRole("button", { name: "再取得" }));
   await screen.findByText("その場面の共有付箋は0枚です。");
-  expect(fetcher.mock.calls[1][0]).toBe(fetcher.mock.calls[2][0]);
+  const firstScene = fetcher.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => sceneOf(url) === "problem-grouping");
+  expect(firstScene).toHaveLength(2);
 });
 it("場面の通信エラーを記録欠落と断定せず、再取得できる", async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json(detail))
-    .mockRejectedValueOnce(new Error())
-    .mockResolvedValueOnce(
-      Response.json({
-        scene: {
-          kind: "problem-grouping",
-          recordedAt: null,
-          status: "before-recording",
-        },
-        board: null,
-      }),
-    );
+  let failing = true;
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const kind = sceneOf(input);
+    if (!kind) return Response.json(detail);
+    if (kind === "problem-grouping" && failing) throw new Error();
+    return Response.json({
+      scene: { kind, recordedAt: null, status: "before-recording" },
+      board: null,
+    });
+  });
   vi.stubGlobal("fetch", withFollowThroughFetch(fetcher));
   render(<CompletedRoomDetail roomId={roomId} />);
   await screen.findAllByText("採用の全文");
   fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
-  await screen.findByRole("alert");
-  expect(screen.queryByText(/記録機能の導入前/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "場面を再取得" }));
-  await screen.findByText(/記録機能の導入前/);
+  const board = screen.getByRole("region", {
+    name: "課題をグループ化したとき",
+  });
+  await within(board).findByRole("alert");
+  expect(within(board).queryByText(/記録機能の導入前/)).not.toBeInTheDocument();
+  failing = false;
+  fireEvent.click(within(board).getByRole("button", { name: "再取得" }));
+  await within(board).findByText(/記録機能の導入前/);
 });
-
 describe("read-only成果から感想へ", () => {
   it("在籍再訪の常設入口からapp対象・種類のみで送信して受付へ進む", async () => {
     vi.mocked(submitFeedback).mockResolvedValue({

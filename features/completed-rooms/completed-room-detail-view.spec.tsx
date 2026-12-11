@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import type { CompletedBoard } from "@/contracts/completed-rooms";
 import {
   completedBoardFixture,
   completedRoomFixture,
@@ -7,6 +8,7 @@ import {
 import { nextStepFixture } from "@/contracts/outcome-follow-through.fixture";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
+import { CompletedHistoryView } from "./completed-history-view";
 import {
   CompletedRoomDetailView,
   type CompletedRoomDetailViewProps,
@@ -33,6 +35,30 @@ afterEach(() => {
 
 const JAPANESE = /[぀-ヿ一-鿿]/;
 const noop = () => {};
+function historyOf(status: "pending" | "saved", board: CompletedBoard | null) {
+  const room = completedRoomFixture();
+  return (
+    <CompletedHistoryView
+      scenes={room.scenes}
+      boards={{
+        "problem-grouping": {
+          status: "loaded",
+          response: {
+            scene: {
+              kind: "problem-grouping",
+              recordedAt: 1790683000000,
+              status,
+            },
+            board,
+          },
+        },
+      }}
+      selectedIndex={0}
+      onSelect={noop}
+      onRetry={noop}
+    />
+  );
+}
 function props(
   overrides: Partial<CompletedRoomDetailViewProps> = {},
 ): CompletedRoomDetailViewProps {
@@ -41,22 +67,10 @@ function props(
     loading: false,
     error: null,
     expanded: true,
-    selected: "idea-decision",
     // 盤面の付箋は利用者の入力なので、盤面の代わりに場面の状態の説明を出す。
-    scene: {
-      scene: {
-        kind: "idea-decision",
-        recordedAt: 1790683000000,
-        status: "pending",
-      },
-      board: null,
-    },
-    sceneLoading: false,
-    sceneError: null,
+    history: historyOf("pending", null),
     onRetry: noop,
     onToggle: noop,
-    onSelect: noop,
-    onSceneRetry: noop,
     ...overrides,
   };
 }
@@ -114,16 +128,7 @@ it.each([
     language.value = "en";
     render(
       <CompletedRoomDetailView
-        {...props({
-          scene: {
-            scene: {
-              kind: "idea-decision",
-              recordedAt: 1790683000000,
-              status: "saved",
-            },
-            board,
-          },
-        })}
+        {...props({ history: historyOf("saved", board) })}
       />,
     );
     const history = document.getElementById("completed-history");
