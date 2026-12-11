@@ -143,10 +143,15 @@ async function join(
   const joined = await stub.joinAiSeat(userId, via, connectedAt);
   if (joined.kind === "refused") return fail(joined.reason);
   // 確かめてから席を作るまでの間に本人が外していたら、作った席を外す（外す側は、まだ席の無い
-  // ルームを外せない）。確かめられなければ、入れない側に倒す。
-  const stillAllowed = await accountStub(env, userId)
-    .aiConnectionAllowed(connectedAt)
-    .catch(() => false);
+  // ルームを外せない）。確かめられなければ、席はそのままにして、やり直してもらう。
+  let stillAllowed: boolean;
+  try {
+    stillAllowed = await accountStub(env, userId).aiConnectionAllowed(
+      connectedAt,
+    );
+  } catch {
+    return fail("ルームに入れませんでした。もう一度試してください。");
+  }
   if (!stillAllowed) {
     await stub.detachAiSeat(userId);
     return fail(DISCONNECTED);
