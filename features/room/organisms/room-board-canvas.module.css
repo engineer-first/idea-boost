@@ -128,16 +128,21 @@
       [data-testid="private-notes-scroll"]
     )
     > * {
-    --private-notes-grid-width: var(--private-note-width);
+    /* 付箋が1列しか入らない幅（iPad 縦など）では、入力欄を付箋1枚の幅まで狭めず欄の幅いっぱいに取る。 */
+    --private-notes-grid-width: 100%;
     --private-note-composer-width: var(--private-notes-grid-width);
   }
 
-  /* 付箋の一覧だけでなく、書く前の例の付箋やヒントの欄も入力欄と同じ列に置く。 */
+  /*
+   * 付箋の一覧だけでなく、書く前の例の付箋やヒントの欄も入力欄と同じ列に置く。
+   * 中身は入力欄の左端から並べる（2列以上では列の幅ちょうどなので中央寄せと変わらない）。
+   */
   [data-reference-column="true"]
     .personalWorkspace
     [data-testid="private-notes-scroll"]
     > * {
     margin-inline: auto;
+    justify-content: start;
   }
 
   /* 列数 n の幅は n × 200px + (n - 1) × 0.75rem。 */

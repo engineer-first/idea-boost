@@ -185,8 +185,39 @@ for (const { step, viewport } of [
 
 // 2-1・3-1 は 1-1 と同じく「書く欄」を主役にする。左の参照の列は欄の外に置き、
 // 欄の中に参照を避けた空白を残さない。入力欄の左右の端と付箋の並びの端をそろえる（#2054）。
+// iPad 縦では参照の列の右に付箋が1列しか入らない。入力欄を付箋1枚の幅まで狭めず、
+// 付箋は入力欄の左端から並べる。
+for (const step of ["2-1", "3-1"]) {
+  test(`768×1024・${step}: 付箋が1列でも入力欄を狭めず、付箋を入力欄の左端から並べる`, async () => {
+    page = await browser.newPage({ viewport: { width: 768, height: 1024 } });
+    const [phase, phaseStep] = step.split("-");
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-${phase}-step-${phaseStep}&viewMode=story`,
+    );
+    await page.getByTestId("private-notes-list").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+
+    const layout = await page.evaluate(() => {
+      const composer = document
+        .querySelector('[data-private-note-composer="true"]')
+        ?.parentElement?.getBoundingClientRect();
+      const note = document
+        .querySelector('[data-testid="private-notes-list"] > *')
+        ?.getBoundingClientRect();
+      if (!composer || !note) return null;
+      return {
+        widthRatio: composer.width / note.width,
+        startGap: Math.abs(composer.left - note.left),
+      };
+    });
+
+    expect(layout).not.toBeNull();
+    expect(layout?.widthRatio).toBeGreaterThan(1.5);
+    expect(layout?.startGap).toBeLessThanOrEqual(2);
+  });
+}
+
 for (const { step, story, items, viewport } of [
-  { step: "2-1", viewport: { width: 768, height: 1024 } },
   { step: "2-1", viewport: { width: 1024, height: 768 } },
   { step: "2-1", viewport: { width: 1440, height: 900 } },
   // 書く前は付箋の代わりに例の付箋が並ぶ。例も入力欄の端から並べる。
