@@ -71,6 +71,17 @@ describe("ContinuationGraphLayer", () => {
     expect(within(card(/#2/)).queryByText("あなた")).toBeNull();
   });
 
+  it("カードの読み上げ名に、見えている「合流」と「あなた」を表示の順で入れる", () => {
+    const { card } = setup();
+    expect(card(/#1/)).toHaveAccessibleName(
+      "指示 #1 あなた 誰の、どんな困りごとかを 3 行で",
+    );
+    expect(card(/#5/)).toHaveAccessibleName(
+      "指示 #5 3 枚から あなた 2 案を比べて PRD の骨子に 回答待ち",
+    );
+    expect(card(/#2/)).toHaveAccessibleName(/^指示 #2 MVP/);
+  });
+
   it("押すと選び、Shift を押しながらだと選んだものに足す", () => {
     const { props, card } = setup();
     fireEvent.click(card(/#1/), { detail: 1 });
