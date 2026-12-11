@@ -52,6 +52,22 @@ function overlapping(layout: CompletedBoardLayout): string[] {
   return pairs;
 }
 
+/** グループの枠に本体が入っている、グループ外の付箋。 */
+function insideGroups(layout: CompletedBoardLayout): string[] {
+  return layout.groups.flatMap((group) =>
+    layout.notes
+      .filter(
+        (n) =>
+          !n.groups.includes(group.name) &&
+          n.x < group.x + group.width &&
+          group.x < n.x + NOTE_WIDTH &&
+          n.y < group.y + group.height &&
+          group.y < n.y + n.height,
+      )
+      .map((n) => `${group.id}:${n.note.id}`),
+  );
+}
+
 describe("見返す場面の 2 軸の盤面の置き方", () => {
   it("四隅に散った付箋も、空きを詰めて PC の盤面で文字が読める大きさに収める", () => {
     const board = mapBoard([
@@ -128,6 +144,44 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
         expect(
           overlapping(layoutCompletedBoard(board, { compact: false })),
         ).toContain(pair);
+    },
+  );
+
+  it.each([
+    [
+      [
+        [20, 70],
+        [80, 70],
+        [20, 90],
+      ],
+      ["n0", "n1"],
+    ],
+    [
+      [
+        [20, 70],
+        [30, 40],
+        [25, 55],
+        [70, 80],
+      ],
+      ["n1"],
+    ],
+    [
+      [
+        [60, 60],
+        [62, 75],
+        [40, 30],
+        [70, 20],
+      ],
+      ["n2", "n3"],
+    ],
+  ] as const)(
+    "グループ外の付箋を、記録で入っていなかったグループの枠に入れない（%j）",
+    (points, members) => {
+      const board = mapBoard(points);
+      board.groups = [{ id: "g", name: "まとまり", noteIds: [...members] }];
+      expect(insideGroups(layoutCompletedBoard(board))).toEqual(
+        insideGroups(layoutCompletedBoard(board, { compact: false })),
+      );
     },
   );
 

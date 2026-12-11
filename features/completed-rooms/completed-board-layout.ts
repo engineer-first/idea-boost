@@ -187,20 +187,32 @@ function compactMap(
   centerX: number,
   centerY: number,
 ): PlacedCompletedNote[] {
+  // グループの付箋は、枠と名前の分だけ大きいものとして寄せ、ほかの付箋を枠に入れない。
+  const padX = (i: number) => (notes[i].groups.length ? GROUP_PADDING : 0);
+  const padY = (i: number) => (notes[i].groups.length ? GROUP_LABEL_SPACE : 0);
   // 経緯の盤面は横に長いので、横は付箋の幅ずつ並べ、縦で詰める。
   // 縦軸をまたぐ付箋は、記録で縦に重なるときだけよける（縦に寄せるときに離すので重ならない）。
   const yRange = (i: number) =>
-    [notes[i].y, notes[i].y + notes[i].height] as const;
+    [notes[i].y - padY(i), notes[i].y + notes[i].height + padY(i)] as const;
   const xs = compactAxis(
-    notes.map((n) => ({ center: n.x + NOTE_WIDTH / 2, size: NOTE_WIDTH })),
+    notes.map((n, i) => ({
+      center: n.x + NOTE_WIDTH / 2,
+      size: NOTE_WIDTH + padX(i) * 2,
+    })),
     centerX,
     () => true,
     (a, b) => overlaps(yRange(a), yRange(b)),
   );
   const xRange = (i: number) =>
-    [xs[i] - NOTE_WIDTH / 2, xs[i] + NOTE_WIDTH / 2] as const;
+    [
+      xs[i] - NOTE_WIDTH / 2 - padX(i),
+      xs[i] + NOTE_WIDTH / 2 + padX(i),
+    ] as const;
   const ys = compactAxis(
-    notes.map((n) => ({ center: n.y + n.height / 2, size: n.height })),
+    notes.map((n, i) => ({
+      center: n.y + n.height / 2,
+      size: n.height + padY(i) * 2,
+    })),
     centerY,
     (a, b) => overlaps(xRange(a), xRange(b)),
     (a, b) => overlaps(xRange(a), xRange(b)),
