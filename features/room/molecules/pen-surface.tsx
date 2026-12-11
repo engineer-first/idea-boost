@@ -157,6 +157,40 @@ export function PenSurface({
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // 2 本目の指は、盤面が拡大・移動に回すため捕捉の段で止め、この面まで届かないことがある。
+  // 窓で先に見て、描きかけの線・なぞりかけの消しゴムを捨てる（盤面への受け渡しは止めない）。
+  // 触れている指。ほかの指が触れている間は、描く・消すを始めない。
+  const pointersDown = useRef(new Set<number>());
+  const dropOnSecondPointer = useEffectEvent(
+    (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "touch") {
+        // 最初の指（isPrimary）が触れたときは、ほかに触れている指は無い。離す合図を
+        // 取りこぼした指が残り、ずっと描けなくなるのを防ぐ。
+        if (event.isPrimary) pointersDown.current.clear();
+        pointersDown.current.add(event.pointerId);
+      }
+      const active = drawing.current ?? eraser.current;
+      if (!active || active.pointerId === event.pointerId) return;
+      drawing.current = null;
+      setDraft(null);
+      cancelErasing();
+    },
+  );
+  useEffect(() => {
+    const onDown = (event: globalThis.PointerEvent) =>
+      dropOnSecondPointer(event);
+    const onUp = (event: globalThis.PointerEvent) =>
+      pointersDown.current.delete(event.pointerId);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, []);
+
   useEffect(
     () => () => {
       if (trailFrame.current !== null) cancelAnimationFrame(trailFrame.current);
@@ -291,8 +325,12 @@ export function PenSurface({
         if (event.button !== 0 || disabled) return;
         event.stopPropagation();
         // 2 本目の指が触れたら、描きかけの線・なぞりかけの消しゴムを捨てて拡大・移動に任せる。
+        // 捨てた後も、ほかの指が触れている間は新しく始めない。
         const active = drawing.current ?? eraser.current;
-        if (active && active.pointerId !== event.pointerId) {
+        if (
+          (active && active.pointerId !== event.pointerId) ||
+          [...pointersDown.current].some((id) => id !== event.pointerId)
+        ) {
           drawing.current = null;
           setDraft(null);
           cancelErasing();

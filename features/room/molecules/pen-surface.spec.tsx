@@ -262,8 +262,52 @@ describe("ペンで描く面", () => {
       clientY: 300,
     });
     expect(markedIds()).toEqual([]);
+    // 2 本目の指で線の上をなぞっても、消しゴムは始めない（拡大・移動の途中）。
+    fireEvent.pointerMove(surface, {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 140,
+      clientY: 28,
+    });
+    expect(markedIds()).toEqual([]);
     fireEvent.pointerUp(surface, { pointerId: 1 });
     fireEvent.pointerUp(surface, { pointerId: 2 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("盤面が 2 本目の指を先に受けて止めても、そのなぞりは捨てて何も消さない", () => {
+    const onErase = vi.fn();
+    render(
+      // 盤面は、押している間の 2 本目の指を捕捉の段で止める（拡大・移動に回す）。
+      <div
+        onPointerDownCapture={(event) => {
+          if (event.pointerId === 2) event.stopPropagation();
+        }}
+      >
+        <PenSurface
+          camera={{ x: 50, y: 20, zoom: 2 }}
+          erasing
+          kind="pen"
+          color="black"
+          width={4}
+          strokes={[line]}
+          onCommit={vi.fn()}
+          onErase={onErase}
+        />
+      </div>,
+    );
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(10, 10, 800, 600);
+    eraseAcross(surface, "touch");
+    fireEvent.pointerDown(surface, {
+      pointerId: 2,
+      button: 0,
+      pointerType: "touch",
+      clientX: 300,
+      clientY: 300,
+    });
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
     expect(onErase).not.toHaveBeenCalled();
   });
 
