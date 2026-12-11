@@ -186,6 +186,10 @@
 .band {
   margin-bottom: 4px;
 }
+/* ステップの並びの下の「AI に相談」。並びとの間を空けて、別の欄だと分かるようにする。 */
+.consult {
+  margin-top: 12px;
+}
 .phases {
   display: flex;
   flex-direction: column;

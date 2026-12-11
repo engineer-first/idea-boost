@@ -121,8 +121,11 @@ export type LobbyFlowGuideProps = {
   // 戻った並びは外したステップとして送るかを、渡した側が決める。
   flowSteps?: FlowSteps | null;
   onArrange?: (steps: FlowSteps) => void;
-  // 全体の流れの上に置く欄（開始待ちの「AI に相談」）。
+  // ステップの並びの下に置く欄（開始待ちの「AI に相談」）。あまり使われないので、流れを
+  // 組み立てる欄より後ろにする（2026-12-11 オーナーの指摘）。
   consult?: ReactNode;
+  // 全体の流れの上に置く、見本の流れを直接当てるチップ。
+  recipes?: ReactNode;
   // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
   boardMode?: BoardMode;
   onBoardModeChange?: (boardMode: BoardMode) => void;
@@ -485,6 +488,7 @@ export function LobbyFlowGuide({
   flowSteps: roomFlowSteps = null,
   onArrange,
   consult,
+  recipes,
   boardMode = "flow",
   onBoardModeChange,
   boardModeDisabled = false,
@@ -1097,8 +1101,8 @@ export function LobbyFlowGuide({
           </>
         ) : (
           <>
-            {/* AI に相談する見本はどれも 3 フェーズの流れなので、アイデアだけ出す間は出さない。 */}
-            {startPhase !== 3 && consult}
+            {/* 見本はどれも 3 フェーズの流れなので、アイデアだけ出す間は出さない。AI に相談も同じ。 */}
+            {startPhase !== 3 && recipes}
             <div className={styles.flowHeading}>
               <h2 id={flowTitleId} className={styles.title}>
                 {t("flowTitle")}
@@ -1552,6 +1556,9 @@ export function LobbyFlowGuide({
                   </button>
                 ) : null}
               </>
+            ) : null}
+            {startPhase !== 3 && consult ? (
+              <div className={styles.consult}>{consult}</div>
             ) : null}
             {drag
               ? createPortal(

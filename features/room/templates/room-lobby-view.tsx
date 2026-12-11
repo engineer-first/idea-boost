@@ -34,7 +34,10 @@ import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
-import { RecipeConsultPanel } from "../molecules/recipe-consult-panel";
+import {
+  RecipeConsultPanel,
+  RecipeSampleChips,
+} from "../molecules/recipe-consult-panel";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
@@ -381,6 +384,17 @@ export function RoomLobbyView({
                 }
                 currentRecipeId={recipeConsult.currentRecipeId}
                 onConsult={recipeConsult.consult}
+                onApply={recipeConsult.apply}
+              />
+            ) : null
+          }
+          recipes={
+            recipeConsult?.state ? (
+              <RecipeSampleChips
+                applyDisabled={
+                  recipeConsult.applyDisabled || isStarting || isLeaving
+                }
+                currentRecipeId={recipeConsult.currentRecipeId}
                 onApply={recipeConsult.apply}
               />
             ) : null
