@@ -938,8 +938,7 @@
       "nav": "Outcome steps",
       "idea": "Idea",
       "mockup": "Mockup",
-      "canvas": "AI & PRD",
-      "prd": "Document"
+      "canvas": "AI & PRD"
     },
     "tools": "Next steps and validation tools"
   },
@@ -1274,7 +1273,7 @@
     "tool": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
-    "lead": "This is the same document as the outcome's PRD. What you write here appears there at the same time.",
+    "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
     "open": "Open full screen",
     "move": "Move the PRD card",
     "empty": "Not written yet",

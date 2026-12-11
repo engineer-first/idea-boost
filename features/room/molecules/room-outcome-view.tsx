@@ -27,15 +27,13 @@ export type RoomOutcomeViewProps = {
   connected?: boolean;
   authorized?: boolean;
   children?: ReactNode;
-  /** AI で調べる・ほかの AI に渡す道具。文書の下の折りたたみに入れる。 */
+  /** AI で調べる・ほかの AI に渡す道具。段の下の折りたたみに入れる。 */
   reflection?: ReactNode;
   /** ② モックアップを作る段。 */
   mockup?: ReactNode;
   /** ③ AI と PRD を作る段（カードを組み立てるキャンバスへの入口）。 */
   canvas?: ReactNode;
-  /** ④ 文書の段。成果から書き起こす PRD。 */
-  prd?: ReactNode;
-  /** 決めた後の「次の一歩」。文書の下の折りたたみに入れる。 */
+  /** 決めた後の「次の一歩」。段の下の折りたたみに入れる。 */
   followThrough?: ReactNode;
   /** まとめマップで、ほかに出た案の枝を広げられるとき渡す（過去の成果）。 */
   mapAlternatives?: OutcomeMapAlternativesState;
@@ -54,9 +52,9 @@ export type RoomOutcomeViewProps = {
   headerAction?: ReactNode;
 };
 
-/** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
+/** 成果画面の段をアドレスで指す（例: ?step=canvas）。ログインから戻る先に使う。 */
 export const OUTCOME_STEP_PARAM = "step";
-/** 文書の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
+/** 段の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
 const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
 
 export function RoomOutcomeView({
@@ -67,7 +65,6 @@ export function RoomOutcomeView({
   reflection,
   mockup,
   canvas,
-  prd,
   followThrough,
   mapAlternatives,
   nextSteps = [],
@@ -106,7 +103,6 @@ export function RoomOutcomeView({
   const ideaSection = useRef<HTMLElement>(null);
   const mockupSection = useRef<HTMLDivElement>(null);
   const canvasSection = useRef<HTMLDivElement>(null);
-  const prdSection = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   useEffect(() => {
@@ -210,7 +206,6 @@ export function RoomOutcomeView({
       ideaSection.current,
       mockupSection.current,
       canvasSection.current,
-      prdSection.current,
     ])
       other?.removeAttribute("data-arrived");
     section.setAttribute("data-arrived", "true");
@@ -219,7 +214,7 @@ export function RoomOutcomeView({
       arrivedTimer.current = null;
     }, 1200);
   }
-  // 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。ある段だけを並べる。
+  // 上から ① アイデア → ② モックアップ → ③ AI と PRD。ある段だけを並べる。
   const steps = [
     { key: "idea", label: t("steps.idea"), ref: ideaSection },
     ...(mockup
@@ -228,7 +223,6 @@ export function RoomOutcomeView({
     ...(canvas
       ? [{ key: "canvas", label: t("steps.canvas"), ref: canvasSection }]
       : []),
-    ...(prd ? [{ key: "prd", label: t("steps.prd"), ref: prdSection }] : []),
   ];
   const stepKeys = steps.map((step) => step.key).join(",");
   // ログインから戻ったときなど、アドレスの step の段へ一度だけ移り、印をアドレスから外す。
@@ -549,11 +543,6 @@ export function RoomOutcomeView({
             {canvas}
           </div>
         ) : null}
-        {prd ? (
-          <div ref={prdSection} tabIndex={-1} className={styles.section}>
-            {prd}
-          </div>
-        ) : null}
         {canExport ? (
           <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>
@@ -646,7 +635,7 @@ export function RoomOutcomeView({
             />
           </div>
         ) : null}
-        {/* 次の一歩と AI の道具は消さず、文書の下に折りたたんで置く。 */}
+        {/* 次の一歩と AI の道具は消さず、段の下に折りたたんで置く。 */}
         {followThrough || reflection ? (
           <details
             open={toolsOpen}

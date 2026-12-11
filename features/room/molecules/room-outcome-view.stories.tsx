@@ -48,8 +48,8 @@ export const Solo: Story = {
     },
   },
 };
-/** 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。次の一歩と AI の道具は文書の下に折りたたむ。 */
-export const FourSections: Story = {
+/** 上から ① アイデア → ② モックアップ → ③ AI と PRD。次の一歩と AI の道具はその下に折りたたむ。 */
+export const Sections: Story = {
   args: {
     mockup: (
       <section aria-label="モックアップを作る" style={{ marginTop: "2rem" }}>
@@ -58,15 +58,6 @@ export const FourSections: Story = {
       </section>
     ),
     canvas: <OutcomeCanvasEntry href="/completed-rooms/room/graph" />,
-    prd: (
-      <section
-        aria-label="PRD の下書き"
-        style={{ marginTop: "2rem", minHeight: "40rem" }}
-      >
-        <h2 className="text-lg font-bold">PRD の下書き</h2>
-        <p>課題・使う人・作るもの…</p>
-      </section>
-    ),
     followThrough: (
       <section aria-label="次の一歩" style={{ marginTop: "1rem" }}>
         <h2 className="text-lg font-bold">次の一歩</h2>
@@ -80,12 +71,12 @@ export const FourSections: Story = {
     ),
   },
 };
-/** 道しるべの「文書」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
-export const ArrivedAtDocument: Story = {
-  args: { ...FourSections.args },
+/** 道しるべの「AI と PRD」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
+export const ArrivedAtCanvas: Story = {
+  args: { ...Sections.args },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "文書" }),
+      within(canvasElement).getByRole("button", { name: "AI と PRD" }),
     );
   },
 };

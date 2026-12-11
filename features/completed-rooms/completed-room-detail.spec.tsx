@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { CompletedSceneKind } from "@/contracts/completed-rooms";
 import {
@@ -192,7 +198,7 @@ it.each([
       expect(
         screen.getByRole("button", { name: "ほかの AI で形にする" }),
       ).toBeInTheDocument();
-      // AI の道具は、文書の下の「次の一歩と検証の道具」の折りたたみに入る。
+      // AI の道具は、段の下の「次の一歩と検証の道具」の折りたたみに入る。
       expect(
         screen
           .getByRole("region", { name: "採用案を次に進める" })
@@ -446,4 +452,33 @@ it("「キャンバスで続ける」の入口は、成果を読めた後に、�
   expect(
     entry.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+});
+
+it("成果の画面に PRD の下書きの欄と「文書」の段を出さず、PRD は AI と PRD のキャンバスへの入口から開く", async () => {
+  const room = completedRoomFixture();
+  // 次の一歩・PRD・グラフの応答を返す包みの外で、画面が読みに行った先をすべて記録する。
+  const fetch = vi.fn(
+    withFollowThroughFetch(async (input: RequestInfo | URL) =>
+      String(input).includes("/reflection")
+        ? Response.json({}, { status: 404 })
+        : Response.json(room),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<CompletedRoomDetail roomId={room.roomId} />);
+  const steps = await screen.findByRole("navigation", {
+    name: "成果の進め方",
+  });
+  expect(
+    within(steps)
+      .getAllByRole("button")
+      .map((button) => button.textContent?.replace(/^\d+/, "")),
+  ).toEqual(["アイデア", "モックアップ", "AI と PRD"]);
+  expect(screen.queryByRole("heading", { name: "PRD の下書き" })).toBeNull();
+  expect(
+    fetch.mock.calls.some(([input]) => String(input).endsWith("/prd")),
+  ).toBe(false);
+  expect(
+    screen.getByRole("link", { name: /キャンバスで組み立てる/ }),
+  ).toHaveAttribute("href", `/completed-rooms/${room.roomId}/graph`);
 });

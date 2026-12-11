@@ -9,6 +9,7 @@ import {
 } from "@/contracts/outcome-graph";
 import { canContinueFrom, pathOf } from "../logic/outcome-graph-layout";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
+import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import type { GraphComposerMode } from "../molecules/graph-composer";
 import { claudeStartUrl } from "../molecules/prd-connector-guide";
@@ -22,6 +23,8 @@ export type OutcomeGraphProps = {
   signedIn: boolean;
   /** ゲストが Google でログインする。ログイン後はこの画面へ戻る。 */
   onSignIn?: () => Promise<void>;
+  /** 右の PRD の、同時に書く文書の接続。テストと stories で差し替える。 */
+  connectPrd?: ConnectPrdDoc;
 };
 
 /**
@@ -32,6 +35,7 @@ export function OutcomeGraph({
   roomId,
   signedIn,
   onSignIn,
+  connectPrd,
 }: OutcomeGraphProps) {
   const t = useTranslations("app.outcomeGraph");
   const state = useOutcomeGraph(roomId);
@@ -119,7 +123,7 @@ export function OutcomeGraph({
       readable={
         only?.answer ? { card: only, number: numberOf.get(only.id) ?? 0 } : null
       }
-      prd={<OutcomePrd roomId={roomId} />}
+      prd={<OutcomePrd roomId={roomId} connect={connectPrd} />}
       backHref={`/completed-rooms/${encodeURIComponent(roomId)}?${OUTCOME_STEP_PARAM}=canvas`}
       phone={phone}
       wide={wide}

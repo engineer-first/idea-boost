@@ -21,7 +21,6 @@ import {
   OutcomeCanvasEntry,
   OutcomeFollowThrough,
   OutcomeMockup,
-  OutcomePrd,
   OutcomeReflection,
 } from "@/features/room";
 import { CompletedRoomDetailView } from "./completed-room-detail-view";
@@ -182,9 +181,6 @@ export function CompletedRoomDetail({
         ) : undefined
       }
       nextSteps={nextSteps}
-      prd={
-        room ? <OutcomePrd key={`prd-${roomId}`} roomId={roomId} /> : undefined
-      }
       mockup={
         room ? (
           <OutcomeMockup
