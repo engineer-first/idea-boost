@@ -2339,7 +2339,9 @@
     "retry": "Try again",
     "none": "No other options",
     "noRecord": "This step was not recorded",
-    "count": " ({count})"
+    "count": " ({count})",
+    "copiedShort": "Copied",
+    "copyFailedShort": "Couldn't copy"
   },
   "aiNoTraining": {
     "full": "Your input is not used to train AI",

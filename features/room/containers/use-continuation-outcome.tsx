@@ -1,7 +1,13 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type {
   OutcomeItemKey,
   OutcomeItemPosition,
@@ -61,6 +67,8 @@ export type ContinuationOutcome = {
   outcome: RoomOutcome | null;
   /** 元の成果の次の一歩。保存・共有の文に入れる。 */
   steps: readonly NextStep[];
+  /** 盤面で開いた次の一歩の欄が読んだ・保存した一歩に置き換える。 */
+  replaceSteps: (steps: readonly NextStep[]) => void;
 };
 
 const NO_STEPS: readonly NextStep[] = [];
@@ -160,6 +168,12 @@ export function useContinuationOutcome({
     return () => request.abort();
   }, [originRoomId]);
 
+  const replaceSteps = useCallback(
+    (next: readonly NextStep[]) => {
+      if (originRoomId) setSteps({ id: originRoomId, steps: next });
+    },
+    [originRoomId],
+  );
   // ほかのルームの結果は使わない。
   const current = room && room.id === originRoomId ? room.data : null;
   const shownSteps =
@@ -216,6 +230,7 @@ export function useContinuationOutcome({
       completed: current,
       outcome,
       steps: shownSteps,
+      replaceSteps,
     };
   return {
     layer: (
@@ -239,5 +254,6 @@ export function useContinuationOutcome({
     completed: current,
     outcome,
     steps: shownSteps,
+    replaceSteps,
   };
 }

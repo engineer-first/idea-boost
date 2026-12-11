@@ -113,6 +113,7 @@ vi.mock("../logic/room-notify", () => ({
   },
 }));
 
+import type { ReactNode } from "react";
 import { NOTE_WIDTH } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
@@ -136,6 +137,7 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { DECIDED_ISSUE_LABEL } from "@/features/hmw";
 import { MIND_MAP_GAP_X } from "../logic/mind-map-layout";
+import { OutcomeExportActions } from "../molecules/outcome-export-actions";
 import { RoomBoard } from "./room-board";
 
 const ROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -281,6 +283,7 @@ function renderBoard(
     sessionKind?: "guest" | "account";
     signOutAction?: () => Promise<void>;
     aiFeatures?: boolean;
+    outcomeHistory?: ReactNode;
   } = {},
 ) {
   FakeWebSocket.instances = [];
@@ -301,6 +304,7 @@ function renderBoard(
       sessionKind={options.sessionKind}
       signOutAction={options.signOutAction}
       aiFeatures={options.aiFeatures}
+      outcomeHistory={options.outcomeHistory}
     />,
   );
   const socket = FakeWebSocket.instances.at(-1);
@@ -338,13 +342,17 @@ function connectWithSnapshot(
     continuation?: RoomContinuation;
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
+    outcomeHistory?: ReactNode;
     prdCard?: { x: number; y: number };
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
   beforeSnapshot?: () => void,
 ) {
-  const { view, socket } = renderBoard({ aiFeatures: options?.aiFeatures });
+  const { view, socket } = renderBoard({
+    aiFeatures: options?.aiFeatures,
+    outcomeHistory: options?.outcomeHistory,
+  });
 
   // snapshotを受け取る前に、テスト用のDOM状態を設定する。
   beforeSnapshot?.();
@@ -2019,6 +2027,198 @@ describe("サーバーメッセージ → 画面反映", () => {
     await waitFor(() =>
       expect(exportDialog.contains(document.activeElement)).toBe(true),
     );
+    vi.unstubAllGlobals();
+  });
+
+  it("元の成果の場面があれば、まとめマップの札から検討の経緯を開ける（場面は必ず 1 件以上）", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+      outcomeHistory: <div />,
+    });
+    expect(
+      await screen.findByRole("button", { name: "検討の経緯を見る" }),
+    ).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("台紙の中の「次の一歩と検証の道具」の札から、成果の画面と同じ次の一歩と調査の道具を開く。開いただけでは AI に頼まない", async () => {
+    const continuation = buildRoomContinuation();
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        // 盤面に入ったときはまだ次の一歩が無く、開いた欄で読み直したときに増えている。
+        if (url.includes("/follow-through"))
+          return Response.json(
+            followThroughCalls++ === 0
+              ? followThroughResponseFixture({
+                  plan: {
+                    ...followThroughResponseFixture().plan,
+                    steps: [],
+                  },
+                })
+              : followThroughResponseFixture(),
+          );
+        return new Response(null, { status: 404 });
+      },
+    );
+    let followThroughCalls = 0;
+    vi.stubGlobal("fetch", fetchMock);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    const rim = await screen.findByTestId("outcome-rim");
+    const card = await screen.findByRole("button", {
+      name: "次の一歩と検証の道具",
+    });
+    // 札は台紙の中に置く（台紙は札まで伸びる）。
+    const top = Number.parseFloat(card.style.top);
+    expect(top + Number.parseFloat(card.style.height)).toBeLessThanOrEqual(
+      Number.parseFloat(rim.style.top) + Number.parseFloat(rim.style.height),
+    );
+    fireEvent.click(card);
+    const dialog = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(
+      await within(dialog).findByRole("region", { name: "次の一歩" }),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole("region", { name: "採用案を次に進める" }),
+    ).toBeVisible();
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
+    // 欄で読んだ次の一歩は、盤面の「次に試すこと」の札にも出る。
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(
+      await screen.findByText(
+        /同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く/,
+      ),
+    ).toBeVisible();
+    // 担当の名前は盤面の札に出さない。
+    for (const step of followThroughResponseFixture().plan.steps)
+      expect(screen.queryByText(step.owner)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("盤面の「持って帰る」で出る成果のコピーは、成果の画面と同じ決めた内容と次の一歩から作る", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T10:00:00+09:00"));
+    const continuation = buildRoomContinuation();
+    const completed = completedRoomFixture({
+      roomId: continuation.originRoomId,
+    });
+    const followThrough = followThroughResponseFixture();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(completed);
+        if (url.includes("/follow-through"))
+          return Response.json(followThrough);
+        return new Response(null, { status: 404 });
+      }),
+    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    // 成果の画面と同じ組み立て（completed-room-detail-view）で、保存・共有の部品に渡す。
+    const pageOutcome = {
+      issue: completed.decisions.find((d) => d.phase === 1)?.content ?? null,
+      hmw: completed.decisions.find((d) => d.phase === 2)?.content ?? null,
+      idea: completed.decisions.find((d) => d.phase === 3)?.content ?? "",
+    };
+    const page = render(
+      <OutcomeExportActions
+        outcome={pageOutcome}
+        nextSteps={followThrough.plan.steps}
+      />,
+    );
+    fireEvent.click(
+      within(page.container).getByRole("button", { name: "成果をコピー" }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const pageText = writeText.mock.calls[0]?.[0];
+    page.unmount();
+
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await screen.findByText(
+      /同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "持って帰る" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "成果を保存・共有する",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "成果をコピー" }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(writeText.mock.calls[1]?.[0]).toBe(pageText);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("元の成果を見られない人には「次の一歩と検証の道具」の札を出さず、調査の道具も読まない", async () => {
+    const continuation = buildRoomContinuation();
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL) => new Response(null, { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          ),
+        ),
+      ).toBe(true),
+    );
+    await act(async () => {});
+    expect(
+      screen.queryByRole("button", { name: "次の一歩と検証の道具" }),
+    ).toBeNull();
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes("/reflection"),
+      ),
+    ).toBe(false);
     vi.unstubAllGlobals();
   });
 

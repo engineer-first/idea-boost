@@ -48,3 +48,20 @@ export function nextPathTags(
     },
   }));
 }
+
+/**
+ * 成果の画面の「次の一歩と検証の道具」を開く札。成果の物の下に左端をそろえて置き、台紙はこの札まで伸びる。
+ * 人は動かさない（台紙と同じく、成果の物に付いて動く）。
+ */
+export function outcomeToolsCard(
+  items: readonly CanvasBounds[],
+): CanvasBounds | null {
+  const bounds = unionBounds(items);
+  if (!bounds) return null;
+  return {
+    x: bounds.x,
+    y: bounds.y + bounds.height + NEXT_PATH_GAP * 2,
+    width: NEXT_PATH_WIDTH,
+    height: NEXT_PATH_HEIGHT,
+  };
+}

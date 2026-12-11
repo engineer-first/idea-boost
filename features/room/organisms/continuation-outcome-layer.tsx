@@ -8,12 +8,14 @@ import type { NextStep } from "@/contracts/outcome-follow-through";
 import { NEXT_STEPS_PICK_KEY, OUTCOME_MAP_PICK_KEY } from "../logic/board-ask";
 import type { OutcomeItemRect } from "../logic/continuation-outcome-layout";
 import { formatStepDue } from "../logic/follow-through";
+import { formatOutcomeMapMarkdown } from "../logic/outcome-map";
 import type { RoomOutcome } from "../logic/outcome-text";
 import { BoardItemCard } from "../molecules/board-item-card";
 import {
   OutcomeMap,
   type OutcomeMapAlternativesState,
 } from "../molecules/outcome-map";
+import { OutcomeMapCopyButton } from "../molecules/outcome-map-copy-button";
 
 export type ContinuationOutcomeLayerProps = {
   /** 出す札の位置と大きさ。無い札は出さない。 */
@@ -74,19 +76,30 @@ export function ContinuationOutcomeLayer({
           pickKey={OUTCOME_MAP_PICK_KEY}
           selected={selected.has("map")}
           action={
-            onOpenHistory ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                aria-label={tDetail("historyToggle")}
-                title={tDetail("historyToggle")}
-                disabled={disabled}
-                onClick={onOpenHistory}
-              >
-                <History aria-hidden="true" />
-              </Button>
-            ) : undefined
+            <div className="flex items-center">
+              <OutcomeMapCopyButton
+                markdown={formatOutcomeMapMarkdown(
+                  outcome,
+                  alternatives?.status === "loaded"
+                    ? (alternatives.data ?? null)
+                    : null,
+                  locale,
+                )}
+              />
+              {onOpenHistory ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={tDetail("historyToggle")}
+                  title={tDetail("historyToggle")}
+                  disabled={disabled}
+                  onClick={onOpenHistory}
+                >
+                  <History aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
           }
           onSelect={
             onSelect

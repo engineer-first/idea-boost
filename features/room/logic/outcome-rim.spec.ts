@@ -7,6 +7,7 @@ import {
   NEXT_PATH_WIDTH,
   nextPathTags,
   outcomeRimBounds,
+  outcomeToolsCard,
 } from "./outcome-rim";
 
 describe("outcomeRimBounds", () => {
@@ -51,5 +52,29 @@ describe("nextPathTags", () => {
     expect(
       nextPathTags(rim, { mockup: true, prd: true }).map((tag) => tag.key),
     ).toEqual(["take"]);
+  });
+});
+
+describe("outcomeToolsCard", () => {
+  it("成果の物の下、左端にそろえて置き、台紙はその札まで伸びる", () => {
+    const items = [
+      { x: 0, y: 0, width: 200, height: 300 },
+      { x: 240, y: 40, width: 200, height: 400 },
+    ];
+    const card = outcomeToolsCard(items);
+    expect(card).toEqual({
+      x: 0,
+      y: 440 + NEXT_PATH_GAP * 2,
+      width: NEXT_PATH_WIDTH,
+      height: NEXT_PATH_HEIGHT,
+    });
+    const rim = outcomeRimBounds([...items, ...(card ? [card] : [])]);
+    expect(rim && rim.y + rim.height).toBeGreaterThan(
+      (card?.y ?? 0) + NEXT_PATH_HEIGHT,
+    );
+  });
+
+  it("成果の物が無ければ置かない", () => {
+    expect(outcomeToolsCard([])).toBeNull();
   });
 });

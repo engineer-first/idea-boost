@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NextStep } from "@/contracts/outcome-follow-through";
+import { formatOutcomeMapMarkdown } from "../logic/outcome-map";
 import {
   ContinuationOutcomeLayer,
   type ContinuationOutcomeLayerProps,
@@ -51,6 +52,30 @@ describe("ContinuationOutcomeLayer", () => {
     expect(onOpenHistory).toHaveBeenCalledTimes(1);
   });
 
+  it("まとめマップの札の見出しのアイコンから、成果の画面と同じ Markdown をコピーする", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    setup();
+    const map = screen.getByRole("region", { name: "まとめマップ" });
+    fireEvent.click(
+      within(map).getByRole("button", { name: "Markdown でコピー" }),
+    );
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toBe(
+      formatOutcomeMapMarkdown(
+        { issue: "課題", hmw: "問い", idea: "アイデア" },
+        null,
+        "ja",
+      ),
+    );
+    expect(await within(map).findByRole("status")).toHaveTextContent(
+      "コピーしました",
+    );
+  });
+
   it("検討の経緯を開く先が無ければ、札にボタンを出さない", () => {
     setup();
     expect(
@@ -64,8 +89,10 @@ describe("ContinuationOutcomeLayer", () => {
     expect(map).toHaveStyle({ left: "-900px", top: "0px" });
     expect(within(map).getByText("課題")).toBeVisible();
     expect(within(map).getByText("アイデア")).toBeVisible();
-    // 成果の画面の見出し・説明・コピーは出さない。
-    expect(within(map).queryByRole("button", { name: /コピー/ })).toBeNull();
+    // 成果の画面の見出し・説明は出さない。コピーは見出しのアイコンだけにする。
+    expect(
+      within(map).getByRole("button", { name: "Markdown でコピー" }),
+    ).toBeVisible();
     expect(within(map).queryByRole("textbox")).toBeNull();
     fireEvent.click(
       within(map).getByRole("button", { name: /ほかに出たアイデア/ }),
