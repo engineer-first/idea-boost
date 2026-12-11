@@ -47,12 +47,12 @@ export function PrdCardDialog({
         className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
         data-testid="prd-card-dialog"
         onOpenAutoFocus={(event) => {
-          // 別の開き方で打っていた節があれば、最初のボタンでなくその節へ戻す。
           const active = document.activeElement;
           opener.current =
             active instanceof HTMLElement && active !== document.body
               ? active
               : null;
+          // 別の開き方で打っていた節があれば、最初のボタンでなくその節へ戻す。
           const scope = event.currentTarget;
           const editor =
             scope instanceof HTMLElement
@@ -74,7 +74,7 @@ export function PrdCardDialog({
             // 開いたボタンへ戻す。横の欄から開いたなどで消えていれば、これまでどおりにする。
             if (back?.isConnected) {
               event.preventDefault();
-              back.focus();
+              back.focus({ preventScroll: true });
             }
             return;
           }
