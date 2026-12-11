@@ -802,6 +802,33 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         );
         expect(detailResponse.ok()).toBe(true);
         const room = CompletedRoomSchema.parse(await detailResponse.json());
+        // 参加中のルームが無い人は、成果を開くと続きの盤面へ移る。ここで確かめるのはページの形の行き来なので、
+        // 先に別の成果を開いて、ほかのルームに参加した状態にする。前の幅で参加していれば、ページの形が出る。
+        const other = await page.request.post(
+          `${app}/api/verification/outcomes`,
+          {
+            data: { scenario: "completed", roomName: `参加中${width}px` },
+            headers: { origin: app as string },
+          },
+        );
+        expect(other.ok()).toBe(true);
+        const { roomId: otherRoomId } = VerificationActiveSchema.parse(
+          await other.json(),
+        );
+        await page.goto(`${app}/completed-rooms/${otherRoomId}`);
+        const outcomeHeading = page.getByRole("heading", {
+          name: "チームで決めた成果",
+          exact: true,
+        });
+        await expect
+          .poll(
+            async () =>
+              /^\/rooms\/[^/]+$/.test(new URL(page.url()).pathname) ||
+              (await outcomeHeading.isVisible()),
+            { timeout: 30_000 },
+          )
+          .toBe(true);
+        await page.goto(`${app}/home`);
         await page
           .getByRole("textbox", { name: "テーマ（任意）" })
           .fill("授業の相談");
