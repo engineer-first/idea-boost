@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
+import { expect, fireEvent, within } from "storybook/test";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import { buildStroke } from "@/contracts/board-stroke.fixture";
 import { BoardStrokes } from "./board-strokes";
@@ -70,5 +71,26 @@ export const Highlight: Story = {
   args: { kind: "highlighter", color: "yellow" },
 };
 export const Erase: Story = { name: "消しゴム", args: { erasing: true } };
+// 消しゴムで 3 本を縦になぞっている途中（離す前）。なぞった線が薄くなり、まだ消えていない。
+export const ErasingMarked: Story = {
+  name: "消しゴムでなぞっている途中",
+  args: { erasing: true },
+  play: async ({ canvasElement }) => {
+    const surface = within(canvasElement).getByTestId("pen-surface");
+    const rect = surface.getBoundingClientRect();
+    const at = (x: number, y: number) => ({
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      clientX: rect.left + x,
+      clientY: rect.top + y,
+    });
+    fireEvent.pointerDown(surface, at(140, 20));
+    fireEvent.pointerMove(surface, at(140, 260));
+    await expect(
+      await within(canvasElement).findByTestId("eraser-marks"),
+    ).toBeInTheDocument();
+  },
+};
 // つながっていない間は描けない（カーソルで分かる）。
 export const Disabled: Story = { name: "描けない", args: { disabled: true } };

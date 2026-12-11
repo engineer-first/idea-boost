@@ -302,6 +302,33 @@ describe("ペンで描く面", () => {
     expect(hiddenIds()).toEqual([line.id]);
   });
 
+  it("板から消える前に続けて消しても、前に消した線を見せ直さない", () => {
+    const other = buildStroke({
+      id: "55555555-5555-4555-8555-555555555555",
+      points: [0, 60, 100, 60],
+    });
+    const { surface } = setup({ erasing: true, strokes: [line, other] });
+    eraseAcross(surface);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    // 盤面の (50, 60)：2 本目の線の上を押す。
+    fireEvent.pointerDown(surface, {
+      pointerId: 2,
+      button: 0,
+      clientX: 160,
+      clientY: 150,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 2 });
+    expect(hiddenIds().sort()).toEqual([line.id, other.id].sort());
+  });
+
+  it("消す予定の線は、蛍光ペンも同じ濃さに下げる（重ねて薄くしすぎない）", () => {
+    const { surface } = setup({ erasing: true });
+    eraseAcross(surface);
+    const rule = screen.getByTestId("eraser-marks").textContent ?? "";
+    expect(rule).toContain("stroke-opacity:0.2");
+    expect(rule).not.toMatch(/(^|[{;])opacity:/);
+  });
+
   it("指では、マウスより離れた所からでも線に当たる", () => {
     // 盤面の (50, 9)：線から 9 離れる（線の太さの半分は 2）。
     for (const [pointerType, hit] of [

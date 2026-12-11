@@ -293,6 +293,93 @@ describe("フリーボードのペン", () => {
     }
   });
 
+  it("1 なぞりで 100 本を超える線を消しても、1 回の取り消しで全部戻る", async () => {
+    const { roomId, owner, a } = await setup("free");
+    const ids = Array.from({ length: 150 }, () => crypto.randomUUID());
+    await runInRoomDO(roomId, (_room, state) => {
+      ids.forEach((id, i) => {
+        state.storage.sql.exec(
+          "INSERT INTO board_strokes(id,author_id,color,width,points_json,point_count,created_at,deleted_at) VALUES(?,?,'black',2,'[0,0,1,1]',2,?,?)",
+          id,
+          owner.sub,
+          i,
+          Date.now(),
+        );
+      });
+    });
+    send(a, { type: "stroke:restore", strokeIds: ids });
+    for (let i = 0; i < ids.length; i++) await replyOf(a, "stroke:added");
+    const live = await runInRoomDO(roomId, (_room, state) =>
+      Number(
+        state.storage.sql
+          .exec(
+            "SELECT COUNT(*) AS n FROM board_strokes WHERE deleted_at IS NULL",
+          )
+          .one().n,
+      ),
+    );
+    expect(live).toBe(ids.length);
+  });
+
+  it("外された人の接続からは、消すのも戻すのも受けず、ほかの人の板も変えない", async () => {
+    const { roomId, peer, a, b } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    await replyOf(b, "stroke:added");
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("DELETE FROM members WHERE user_id=?", peer.sub),
+    );
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      send(b, { type, strokeIds: [line.id] });
+      expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
+    }
+    await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
+  });
+
+  it("ペンを切ったフリーボードでは、消すのも戻すのも受けない", async () => {
+    const { roomId, a } = await setup("free");
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO board_features(id, pen) VALUES(1, 0) ON CONFLICT(id) DO UPDATE SET pen = 0",
+      ),
+    );
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      send(a, { type, strokeIds: [crypto.randomUUID()] });
+      expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    }
+  });
+
+  it("消した線の控えの点は、板の点の上限までで、古い控えから片づける", async () => {
+    const { roomId, owner, a } = await setup("free");
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < 3; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_strokes(id,author_id,color,width,points_json,point_count,created_at,deleted_at) VALUES(?,?,'black',2,'[0,0,1,1]',?,?,?)",
+          crypto.randomUUID(),
+          owner.sub,
+          BOARD_STROKE_TOTAL_POINTS / 2,
+          i,
+          Date.now() - 1000 + i,
+        );
+    });
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    send(a, { type: "stroke:erase", strokeIds: [line.id] });
+    await replyOf(a, "stroke:deleted");
+    const points = await runInRoomDO(roomId, (_room, state) =>
+      Number(
+        state.storage.sql
+          .exec(
+            "SELECT COALESCE(SUM(point_count), 0) AS n FROM board_strokes WHERE deleted_at IS NOT NULL",
+          )
+          .one().n,
+      ),
+    );
+    expect(points).toBeLessThanOrEqual(BOARD_STROKE_TOTAL_POINTS);
+  });
+
   it("消した線を戻すと板の上限を超えるときは、戻さずに知らせる", async () => {
     const { roomId, owner, a } = await setup("free");
     const line = stroke();

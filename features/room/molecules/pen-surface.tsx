@@ -24,6 +24,7 @@ import { BoardStrokePath } from "./board-strokes";
 const ERASER_REACH_PX = 10;
 const ERASER_TOUCH_REACH_PX = 16;
 // 消す予定の線の濃さ。まだ板にあることが分かり、消える線だと見分けられる薄さ。
+// 線の濃さを置き換える（蛍光ペンのもとの薄さに掛けず、ペンと同じ薄さにそろえる）。
 const ERASE_MARK_OPACITY = 0.2;
 // 消しゴムの尾が消えるまでの長さ。
 const ERASER_TRAIL_MS = 200;
@@ -216,7 +217,11 @@ export function PenSurface({
     );
     setMarks(new Set());
     if (ids.length === 0 || disabled) return;
-    setErasingSent({ ids: new Set(ids), sentAt: Date.now() });
+    // 前に送ってまだ板から消えていない線も、続けて隠しておく。
+    setErasingSent((current) => ({
+      ids: new Set([...(current?.ids ?? []), ...ids]),
+      sentAt: Date.now(),
+    }));
     onErase(ids);
   }
 
@@ -367,7 +372,7 @@ export function PenSurface({
       {markedIds.length > 0 ? (
         // 消す予定の線は、板の線をその場で薄くする（自分の画面だけ。板には送らない）。
         <style data-testid="eraser-marks">
-          {strokeRule(markedIds, `opacity:${ERASE_MARK_OPACITY}`)}
+          {strokeRule(markedIds, `stroke-opacity:${ERASE_MARK_OPACITY}`)}
         </style>
       ) : null}
       {erasedIds.length > 0 ? (
@@ -384,9 +389,9 @@ export function PenSurface({
             <path
               ref={trailRef}
               fill="none"
-              stroke="var(--ib-color-muted)"
+              className="stroke-muted-foreground"
               strokeOpacity={0.35}
-              strokeWidth={ERASER_REACH_PX}
+              strokeWidth={ERASER_REACH_PX * 2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />

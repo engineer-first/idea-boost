@@ -64,10 +64,21 @@ function forgetErased(sql: SqlStorage, now: number, room = 0): void {
     sql.exec("SELECT COUNT(*) AS n FROM board_strokes").one().n,
   );
   const over = stored - BOARD_STROKE_STORED_LIMIT + room;
-  if (over <= 0) return;
+  if (over > 0)
+    sql.exec(
+      "DELETE FROM board_strokes WHERE id IN (SELECT id FROM board_strokes WHERE deleted_at IS NOT NULL ORDER BY deleted_at, rowid LIMIT ?)",
+      over,
+    );
+  // 控えの点の合計も板の点の上限までにする（長い線を描いて消すのを繰り返しても溜めすぎない）。
+  // 新しい控えから数えて、上限を超えたところより古い控えを片づける。
   sql.exec(
-    "DELETE FROM board_strokes WHERE id IN (SELECT id FROM board_strokes WHERE deleted_at IS NOT NULL ORDER BY deleted_at, rowid LIMIT ?)",
-    over,
+    `DELETE FROM board_strokes WHERE id IN (
+      SELECT id FROM (
+        SELECT id, SUM(point_count) OVER (ORDER BY deleted_at DESC, rowid DESC) AS kept
+        FROM board_strokes WHERE deleted_at IS NOT NULL
+      ) WHERE kept > ?
+    )`,
+    BOARD_STROKE_TOTAL_POINTS,
   );
 }
 
@@ -93,7 +104,6 @@ function replyBoardFull(ctx: HandlerCtx, action: "描いて" | "戻して"): voi
 // 取り消しの連打）は何もしない。
 function eraseStrokes(ctx: HandlerCtx, strokeIds: readonly string[]): void {
   const now = Date.now();
-  forgetErased(ctx.sql, now);
   for (const strokeId of new Set(strokeIds)) {
     const erased =
       ctx.sql
@@ -105,6 +115,8 @@ function eraseStrokes(ctx: HandlerCtx, strokeIds: readonly string[]): void {
         .toArray().length > 0;
     if (erased) broadcastToMembers(ctx, { type: "stroke:deleted", strokeId });
   }
+  // 消したばかりの控えも含めて、期限・本数・点の上限を超えた古い控えを片づける。
+  forgetErased(ctx.sql, now);
 }
 
 function canDraw(ctx: HandlerCtx): boolean {
@@ -187,12 +199,11 @@ export const boardStrokeHandlers: MessageHandlers<
     }
     const now = Date.now();
     forgetErased(ctx.sql, now);
-    const ids = [...new Set(message.strokeIds)];
-    const placeholders = ids.map(() => "?").join(", ");
+    // id は 1 つの JSON で渡す（1 回の問い合わせに渡せる値の数には上限があり、1 なぞりで 100 本を超えて消せる）。
     const rows = ctx.sql
       .exec<StrokeRow & { point_count: number }>(
-        `SELECT id, author_id, kind, color, width, points_json, point_count FROM board_strokes WHERE deleted_at IS NOT NULL AND id IN (${placeholders}) ORDER BY created_at, rowid`,
-        ...ids,
+        "SELECT id, author_id, kind, color, width, points_json, point_count FROM board_strokes WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?)) ORDER BY created_at, rowid",
+        JSON.stringify(message.strokeIds),
       )
       .toArray();
     if (rows.length === 0) return;
