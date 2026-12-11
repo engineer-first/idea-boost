@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
 
-// 盤面の物として置く札の形。次の道の札と「次の一歩と検証の道具」の札で同じにする。
+// 盤面の物として置く札の形。
 const BOARD_TAG_CLASS =
   "absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none";
 
@@ -31,16 +31,20 @@ export type OutcomeRimProps = {
   disabled?: boolean;
   /** つまみの … から、今ある保存・共有を開く。 */
   onOpenExport: () => void;
+  /** つまみの小さな入口から「次の一歩と検証の道具」を開く。開けない人には渡さない（入口を出さない）。 */
+  onOpenTools?: () => void;
 };
 
 /**
  * 続きの盤面で、成果の物の下に敷く薄い台紙。濃い線で囲まず（淡い縁だけ）、左上に地図と同じ名前「成果」のつまみを付ける。
- * 台紙は押せず（下の盤面の操作を邪魔しない）、つまみの … だけを押せる。
+ * 台紙は押せず（下の盤面の操作を邪魔しない）、つまみのボタンだけを押せる。
+ * 「次の一歩と検証の道具」は主役（成果・モックアップ・PRD）ではないので、台紙の中に札で置かず、つまみのアイコンに畳む。
  */
 export function OutcomeRim({
   bounds,
   disabled = false,
   onOpenExport,
+  onOpenTools,
 }: OutcomeRimProps) {
   const tAreas = useTranslations("app.boardMinimap.areas");
   const tOutcome = useTranslations("app.roomOutcome");
@@ -57,6 +61,20 @@ export function OutcomeRim({
     >
       <div className="absolute -top-5 left-5 flex items-center gap-1 rounded-full border border-primary-soft bg-background py-0.5 pr-1 pl-3 text-base font-bold text-primary-strong">
         {tAreas("outcome")}
+        {onOpenTools ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={tOutcome("tools")}
+            title={tOutcome("tools")}
+            className="pointer-events-auto rounded-full"
+            {...KEEP_BOARD}
+            onClick={onOpenTools}
+          >
+            <ClipboardList aria-hidden="true" />
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -122,38 +140,5 @@ export function NextPathTags({
         );
       })}
     </>
-  );
-}
-
-export type OutcomeToolsCardProps = {
-  /** 置き場所（板の座標）。台紙の中、成果の物の下。 */
-  bounds: CanvasBounds;
-  onOpen: () => void;
-};
-
-/** 台紙の中に置く、成果の画面の「次の一歩と検証の道具」を開く札。中身は成果の画面と同じ部品で開く。 */
-export function OutcomeToolsCard({ bounds, onOpen }: OutcomeToolsCardProps) {
-  const t = useTranslations("app.roomOutcome");
-  return (
-    <button
-      type="button"
-      data-outcome-tools=""
-      className={cn(BOARD_TAG_CLASS, "text-left leading-tight")}
-      style={{
-        left: bounds.x,
-        top: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
-      }}
-      {...KEEP_BOARD}
-      onClick={onOpen}
-    >
-      <ClipboardList
-        aria-hidden="true"
-        className="size-7 shrink-0 text-primary"
-      />
-      {/* 英語など長い言語では 2 行に折り返し、札の枠に収める。 */}
-      <span className="line-clamp-2 min-w-0">{t("tools")}</span>
-    </button>
   );
 }
