@@ -7,7 +7,7 @@ export const brainstormingToolsGuideEn: Guide = {
   slug: "online-brainstorming-tools",
   title: "Free Online Brainstorming Tools for Teams, Compared | Idea Boost",
   heading:
-    "Free online brainstorming tools for teams compared: FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost",
+    "Free online brainstorming tools and websites for teams compared: FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost",
   description:
     "Free online brainstorming tools compared: FigJam, Miro, Mural, Canva, Excalidraw, and Idea Boost: free plans, paid prices, voting and timers.",
   summary: `The main free online brainstorming tools for teams are FigJam, Miro, Mural, Canva's whiteboard, Excalidraw, and Idea Boost. Pick FigJam or Miro to sketch freely and move on to designs or plans, Mural for facilitated workshops with voting and timers on the free plan, Canva to turn ideas into slides, Excalidraw for quick hand-drawn diagrams, and Idea Boost to go from problems to one team idea without a facilitator. Prices and features were checked on each vendor's official US website on ${CHECKED_ON}.`,
@@ -18,7 +18,7 @@ export const brainstormingToolsGuideEn: Guide = {
     "brainstorming tools for hackathons",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-11",
   sections: [
     {
       id: "summary",
@@ -38,6 +38,23 @@ export const brainstormingToolsGuideEn: Guide = {
         {
           kind: "paragraph",
           text: "FigJam, Miro, Mural, Canva, and Excalidraw are open canvases: you can draw anything, and the team decides how to run the session. Idea Boost is not a canvas. It is a web app that walks a team through a fixed order of problems, a question, and ideas to find an idea people will actually use. Because they solve different problems, many teams use them together.",
+        },
+      ],
+    },
+    {
+      id: "checklist",
+      heading: "What to look for in a free brainstorming website",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Free plan limits: how many boards or files you can keep editing, and what happens to older ones",
+            "Joining: whether teammates need their own account, or can join from a link",
+            "Real-time editing: whether everyone can add sticky notes at the same time",
+            "Voting: whether people can vote without seeing others' votes, so the first votes don't sway the rest",
+            "Timer: whether a timer everyone can see is included, so writing and sharing stay separate",
+            "After the session: whether you can export or copy the results",
+          ],
         },
       ],
     },
