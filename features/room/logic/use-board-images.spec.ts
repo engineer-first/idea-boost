@@ -42,6 +42,12 @@ function setup(images: BoardImage[] = [one, two]) {
 beforeEach(() => vi.resetAllMocks());
 
 describe("useBoardImages", () => {
+  it("外から選びを差し替えるときは、板にある画面だけを選ぶ（範囲選択で一緒に選ぶ）", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.replaceSelection([two.id, "gone"]));
+    expect([...hook.result.current.selectedIds]).toEqual([two.id]);
+  });
+
   it("縮めた画像とコードの要約を、見えている所の空きに置く大きさで送る", async () => {
     const { upload, hook } = setup([]);
     mocks.shrink.mockResolvedValue({

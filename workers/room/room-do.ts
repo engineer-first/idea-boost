@@ -1867,7 +1867,26 @@ export class RoomDO extends DurableObject {
     const context = this.graph.context(userId, cardId);
     if (!context) return null;
     const outcome = await this.completed.aiOutcome(userId);
-    return outcome ? { ...context, outcome } : null;
+    if (!outcome) return null;
+    const items = context.card.context;
+    // 添えた PRD は、頼んだときの写しではなく今の下書きを渡す（書いた節だけ）。
+    if (!items?.some((item) => item.kind === "prd"))
+      return { ...context, outcome };
+    const prd = await this.prdDoc.get(userId);
+    const prdText = (prd?.sections ?? [])
+      .filter((section) => section.body.trim() !== "")
+      .map((section) => `## ${section.key}\n${section.body}`)
+      .join("\n\n");
+    return {
+      ...context,
+      outcome,
+      card: {
+        ...context.card,
+        context: items.map((item) =>
+          item.kind === "prd" ? { ...item, text: prdText } : item,
+        ),
+      },
+    };
   }
 
   /** 本人がつないだ AI に渡す、決めた内容（決めていない項目は入れない）。閲覧者でなければ null。 */

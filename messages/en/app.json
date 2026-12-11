@@ -1242,12 +1242,19 @@
       }
     }
   },
+  "boardAsk": {
+    "note": "Note",
+    "label": "What to give the AI",
+    "remove": "Remove {item}",
+    "rest": "{count} more"
+  },
   "prdCard": {
     "tool": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
     "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
     "move": "Move the PRD card",
+    "select": "Select the PRD",
     "empty": "Not written yet",
     "byAi": "AI",
     "loading": "Loading…",

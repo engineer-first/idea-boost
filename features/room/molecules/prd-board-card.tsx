@@ -8,6 +8,9 @@ import {
   PRD_CARD_WIDTH,
 } from "@/contracts/canvas-continuation";
 import type { PrdSectionKey } from "@/contracts/outcome-prd";
+import { cn } from "@/lib/utils";
+import { PRD_PICK_KEY } from "../logic/board-ask";
+import { graphCardSelectedClass } from "./graph-card-body";
 import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
 
 export type PrdBoardCardSection = {
@@ -36,6 +39,10 @@ export type PrdBoardCardProps = {
   sideAvailable?: boolean;
   /** その場で書ける文書。あれば節の一覧の代わりに出す。 */
   children?: ReactNode;
+  /** 選んでいるか（続きのキャンバスで、選んだ物から AI に頼む）。 */
+  selected?: boolean;
+  /** 渡すと見出しで札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
+  onSelect?: (add: boolean, keyboard: boolean) => void;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -66,6 +73,8 @@ export function PrdBoardCard({
   onViewChange,
   sideAvailable = true,
   children,
+  selected = false,
+  onSelect,
 }: PrdBoardCardProps) {
   const t = useTranslations("app.prdCard");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -125,9 +134,14 @@ export function PrdBoardCard({
     <section
       aria-label={t("title")}
       data-prd-card=""
+      data-board-pick={onSelect ? PRD_PICK_KEY : undefined}
+      data-selected={selected ? "true" : undefined}
       // 札の中でも、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
       data-board-zoom-through=""
-      className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground"
+      className={cn(
+        "absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground",
+        selected && graphCardSelectedClass,
+      )}
       style={{ left, top, width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }}
       // 札の中を押しても、盤面のパンや付箋の選びに渡さない。
       onPointerDown={(event) => event.stopPropagation()}
@@ -151,7 +165,26 @@ export function PrdBoardCard({
         >
           <GripHorizontal aria-hidden="true" className="size-4" />
         </button>
-        <h2 className="flex-1 truncate text-base font-bold">{t("title")}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-base font-bold">
+          {onSelect ? (
+            <button
+              type="button"
+              aria-label={t("select")}
+              aria-pressed={selected}
+              className="min-h-11 rounded-md px-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={(event) =>
+                onSelect(
+                  event.metaKey || event.ctrlKey || event.shiftKey,
+                  event.detail === 0,
+                )
+              }
+            >
+              {t("title")}
+            </button>
+          ) : (
+            t("title")
+          )}
+        </h2>
         <PrdViewSwitch
           current="board"
           onChange={onViewChange}

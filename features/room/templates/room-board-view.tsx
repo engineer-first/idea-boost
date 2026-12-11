@@ -109,6 +109,7 @@ import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import {
+  type CanvasPicks,
   type CanvasSelectionOptions,
   type CanvasTool,
   useCanvasSelection,
@@ -404,6 +405,16 @@ export type RoomBoardViewProps = {
   continuation?: RoomContinuation | null;
   /** 右下の地図（続きのキャンバス）。盤面を動かす操作を地図のそばにまとめる。 */
   boardMap?: ReactNode;
+  /**
+   * 続きのキャンバスで、付箋と一緒に範囲選択で選ぶ物（AI のカード・画面・札）と、付箋の選びを外す合図。
+   * 付箋の選びが変わると知らせる。選んだ物からまとめて AI に頼むのに使う。
+   */
+  boardPicks?: {
+    picks: CanvasPicks;
+    onNoteSelectionChange: (noteIds: readonly string[]) => void;
+    /** key が変わると、付箋の選びを ids にする（ほかの物だけを選んだ・札の × で外した）。 */
+    noteRequest: { key: number; ids: readonly string[] };
+  };
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   /** フリーボードの画面のカード（ADR 0046）。 */
@@ -615,6 +626,7 @@ export function RoomBoardView({
   noteCreationReceipt,
   continuation,
   boardMap,
+  boardPicks,
   strokes,
   boardImages,
   promptTool,
@@ -768,12 +780,21 @@ export function RoomBoardView({
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
+    picks: boardPicks?.picks,
   });
   const selectedNoteIds = selection.selectedNoteIds;
   const onCameraSelectionChange = interactions.onSelectionChange;
+  const onPickedNotesChange = boardPicks?.onNoteSelectionChange;
   useEffect(() => {
     onCameraSelectionChange?.(selectedNoteIds);
-  }, [onCameraSelectionChange, selectedNoteIds]);
+    onPickedNotesChange?.(selectedNoteIds);
+  }, [onCameraSelectionChange, onPickedNotesChange, selectedNoteIds]);
+  const noteRequest = boardPicks?.noteRequest;
+  const replaceNoteSelection = selection.replaceSelection;
+  useEffect(() => {
+    if (noteRequest && noteRequest.key > 0)
+      replaceNoteSelection(noteRequest.ids);
+  }, [noteRequest, replaceNoteSelection]);
   const selectedNoteId =
     selectedNoteIds.length === 1 ? selectedNoteIds[0] : null;
   const setSelectedNoteId = selection.selectNote;

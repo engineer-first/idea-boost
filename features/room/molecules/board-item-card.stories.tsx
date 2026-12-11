@@ -55,3 +55,9 @@ export const Overflow: Story = {
 
 /** つながっていないときは動かせない。 */
 export const Disabled: Story = { name: "動かせない", args: { disabled: true } };
+
+/** 続きのキャンバスで選んだ札（選んだ物から AI に頼む）。見出しを押して選び、Shift で足す。 */
+export const Selected: Story = {
+  name: "選んでいる",
+  args: { selected: true, pickKey: "outcome:map", onSelect: fn() },
+};

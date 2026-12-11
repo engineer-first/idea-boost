@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type {
   OutcomeItemKey,
@@ -18,6 +19,8 @@ import {
   type OutcomeItemRect,
   outcomeItemRects,
 } from "../logic/continuation-outcome-layout";
+import { formatStepDue } from "../logic/follow-through";
+import { formatOutcomeMapMarkdown } from "../logic/outcome-map";
 import type { RoomOutcome } from "../logic/outcome-text";
 import { useOutcomeMapAlternatives } from "../logic/use-outcome-map-alternatives";
 import { ContinuationOutcomeLayer } from "../organisms/continuation-outcome-layer";
@@ -34,6 +37,9 @@ export type ContinuationOutcomeOptions = {
   getZoom: () => number;
   /** 盤面での位置を続きのルームへ送る。 */
   onMove: (item: OutcomeItemKey, x: number, y: number) => void;
+  /** 選んでいる札と、見出しを押して選ぶ（選んだ物から AI に頼む）。 */
+  selected?: ReadonlySet<OutcomeItemKey>;
+  onSelect?: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
 };
 
 export type ContinuationOutcome = {
@@ -41,12 +47,18 @@ export type ContinuationOutcome = {
   layer: ReactNode;
   /** 置いた札の枠。画面や PRD の札を置くときに避け、地図と全体表示に入れる。 */
   rects: OutcomeItemRect[];
+  /** 札ごとの枠（選んだ札から頼むとき）。 */
+  rectOf: ReadonlyMap<OutcomeItemKey, OutcomeItemRect>;
+  /** AI に渡す中身（選んだ札から頼むとき）。担当の名前は入れない。読めていない札は null。 */
+  texts: { map: string | null; nextSteps: string | null };
 };
 
 const NO_STEPS: readonly NextStep[] = [];
 const NO_OBSTACLES: readonly OutcomeItemRect[] = [];
 // 続きのルームでないときも毎回同じ配列を返し、使う側の memo と effect を動かさない。
 const NO_RECTS: OutcomeItemRect[] = [];
+const NO_TEXTS = { map: null, nextSteps: null };
+const NO_RECT_MAP: ReadonlyMap<OutcomeItemKey, OutcomeItemRect> = new Map();
 
 function outcomeOf(room: CompletedRoom): RoomOutcome {
   const content = (phase: 1 | 2 | 3) =>
@@ -73,6 +85,8 @@ export function useContinuationOutcome({
   disabled = false,
   getZoom,
   onMove,
+  selected,
+  onSelect,
 }: ContinuationOutcomeOptions): ContinuationOutcome {
   const [room, setRoom] = useState<{
     id: string;
@@ -128,17 +142,43 @@ export function useContinuationOutcome({
   );
   const hasMap = outcome !== null;
   const hasSteps = shownSteps.length > 0;
+  // ほかの物が動いただけでは、まだ動かしていない札を置き直さない（数が変わったときだけ置き直す）。
+  const [placedAround, setPlacedAround] = useState(obstacles);
+  if (placedAround.length !== obstacles.length) setPlacedAround(obstacles);
   const rects = useMemo(() => {
     const shown: OutcomeItemKey[] = [
       ...(hasMap ? (["map"] as const) : []),
       ...(hasSteps ? (["nextSteps"] as const) : []),
     ];
-    return outcomeItemRects(continuation, positions, shown, obstacles);
-  }, [continuation, positions, hasMap, hasSteps, obstacles]);
+    return outcomeItemRects(continuation, positions, shown, placedAround);
+  }, [continuation, positions, hasMap, hasSteps, placedAround]);
+  const locale = useLocale() === "en" ? "en" : "ja";
+  const tSteps = useTranslations("app.followThrough.steps.status");
+  const texts = useMemo(
+    () => ({
+      map: outcome
+        ? formatOutcomeMapMarkdown(outcome, alternatives?.data ?? null, locale)
+        : null,
+      nextSteps: hasSteps
+        ? shownSteps
+            .map(
+              (step) =>
+                `- ${step.due ? `${formatStepDue(step.due, locale)}: ` : ""}${step.action}（${tSteps(step.status)}）`,
+            )
+            .join("\n")
+        : null,
+    }),
+    [outcome, alternatives?.data, locale, hasSteps, shownSteps, tSteps],
+  );
   const rectList = useMemo(() => [...rects.values()], [rects]);
 
   if (!originRoomId || rects.size === 0)
-    return { layer: null, rects: NO_RECTS };
+    return {
+      layer: null,
+      rects: NO_RECTS,
+      rectOf: NO_RECT_MAP,
+      texts: NO_TEXTS,
+    };
   return {
     layer: (
       <ContinuationOutcomeLayer
@@ -149,8 +189,12 @@ export function useContinuationOutcome({
         disabled={disabled}
         getZoom={getZoom}
         onMove={onMove}
+        selected={selected}
+        onSelect={onSelect}
       />
     ),
     rects: rectList,
+    rectOf: rects,
+    texts,
   };
 }

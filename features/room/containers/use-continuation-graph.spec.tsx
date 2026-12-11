@@ -52,7 +52,14 @@ function bodyOf(call: unknown[]): Record<string, unknown> {
   return JSON.parse((call[1] as RequestInit).body as string);
 }
 
-function setup(overrides: { signedIn?: boolean; graph?: GraphResponse } = {}) {
+function setup(
+  overrides: {
+    signedIn?: boolean;
+    graph?: GraphResponse;
+    others?: ContinuationGraphOptions["others"];
+    onGraphPick?: ContinuationGraphOptions["onGraphPick"];
+  } = {},
+) {
   const graph = overrides.graph ?? graphResponseFixture();
   const placed: GraphResponse = {
     ...graph,
@@ -85,6 +92,8 @@ function setup(overrides: { signedIn?: boolean; graph?: GraphResponse } = {}) {
       signedIn={overrides.signedIn ?? true}
       getZoom={() => 1}
       onMove={onMove}
+      others={overrides.others}
+      onGraphPick={overrides.onGraphPick}
     />,
   );
   return { fetch, onMove, positions, graph };
@@ -190,4 +199,118 @@ it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude
     screen.queryByRole("link", { name: /自分の Claude で実行/ }),
   ).toBeNull();
   expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
+});
+
+function othersOf(
+  overrides: Partial<NonNullable<ContinuationGraphOptions["others"]>> = {},
+): NonNullable<ContinuationGraphOptions["others"]> {
+  return {
+    chips: [
+      { key: "note:n1", label: "夜も使いたい" },
+      { key: "prd", label: "PRD" },
+    ],
+    boxes: [
+      { x: 2000, y: 100, width: 200, height: 160 },
+      { x: 2300, y: 0, width: 400, height: 500 },
+    ],
+    context: () => [
+      { kind: "note", text: "夜も使いたい" },
+      { kind: "prd", text: "" },
+    ],
+    obstacles: [],
+    remove: vi.fn(),
+    clear: vi.fn(),
+    focusKey: 0,
+    ...overrides,
+  };
+}
+
+it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根から頼んで添えた物を送り、選んだ物の右に置く", async () => {
+  const others = othersOf();
+  const { fetch, onMove } = setup({ others });
+  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  const chips = screen.getByRole("list", { name: "AI に渡すもの" });
+  expect(within(chips).getAllByRole("listitem")).toHaveLength(2);
+  fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+    target: { value: "まとめて画面の流れに" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+  const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
+  if (!post) throw new Error("置いていません");
+  expect(bodyOf(post)).toMatchObject({
+    action: "create",
+    kind: "prompt",
+    parents: ["outcome"],
+    instruction: "まとめて画面の流れに",
+    context: [
+      { kind: "note", text: "夜も使いたい" },
+      { kind: "prd", text: "" },
+    ],
+  });
+  // 選んだ物の右端（2700）の右に置く。
+  expect(onMove).toHaveBeenCalledWith(newId, 2780, 0);
+  // 選んだままにし、置いたカードを自分の Claude で実行する入口を出す。
+  expect(others.clear).not.toHaveBeenCalled();
+  expect(screen.getByRole("list", { name: "AI に渡すもの" })).toBeVisible();
+  expect(
+    await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+  ).toHaveAttribute("href", expect.stringContaining(encodeURIComponent(newId)));
+});
+
+it("カードとほかの物を一緒に選ぶと、カードを親にしてほかの物を添え、札の × で 1 つずつ外す", async () => {
+  const others = othersOf();
+  const { fetch, onMove } = setup({ others });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    { detail: 1, shiftKey: true },
+  );
+  const chips = screen.getByRole("list", { name: "AI に渡すもの" });
+  expect(within(chips).getAllByRole("listitem")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "PRD を外す" }));
+  expect(others.remove).toHaveBeenCalledWith("prd");
+  fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+    target: { value: "比べて" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+  const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
+  if (!post) throw new Error("置いていません");
+  expect(bodyOf(post)).toMatchObject({
+    parents: [ids.mvpThree],
+    context: [
+      { kind: "note", text: "夜も使いたい" },
+      { kind: "prd", text: "" },
+    ],
+  });
+  // カードの札も × で外せる。
+  fireEvent.click(screen.getByRole("button", { name: /^#\d+ を外す$/ }));
+  expect(
+    screen.getByRole("button", { name: /3 画面で作ると/ }),
+  ).toHaveAttribute("aria-pressed", "false");
+});
+
+it("カードを Shift なしで押すとほかの物の選びを外すよう知らせ、キーボードで押すと入力欄へ移る", async () => {
+  const onGraphPick = vi.fn();
+  setup({ onGraphPick });
+  const card = await screen.findByRole("button", { name: /3 画面で作ると/ });
+  fireEvent.click(card, { detail: 1 });
+  expect(onGraphPick).toHaveBeenLastCalledWith(false);
+  fireEvent.click(card, { detail: 1, shiftKey: true });
+  expect(onGraphPick).toHaveBeenLastCalledWith(true);
+  fireEvent.click(
+    await screen.findByRole("button", { name: /1 画面に絞ると/ }),
+    {
+      detail: 0,
+    },
+  );
+  expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveFocus();
+});
+
+it("ほかの物を選んでいる間に Escape を押すと、まとめて選ぶのをやめる", async () => {
+  const others = othersOf();
+  setup({ others });
+  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(others.clear).toHaveBeenCalled();
 });

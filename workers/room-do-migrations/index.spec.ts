@@ -72,6 +72,7 @@ const ALL_TABLES = [
   "outcome_follow_through",
   "outcome_graph_answers",
   "outcome_graph_cards",
+  "outcome_graph_contexts",
   "outcome_graph_mockups",
   "outcome_prd_doc_updates",
   "outcome_prd_versions",

@@ -171,6 +171,11 @@ export function useBoardImages({
     });
   }, []);
   const clearSelection = useCallback(() => setChosenIds(new Set()), []);
+  /** 選びを ids にする（範囲選択で、ほかの物と一緒に選ぶ）。板に無い画面は選びから外れる。 */
+  const replaceSelection = useCallback(
+    (ids: readonly string[]) => setChosenIds(new Set(ids)),
+    [],
+  );
 
   const place = useCallback(
     (placements: BoardImagePlacement[]) => {
@@ -247,6 +252,7 @@ export function useBoardImages({
     selectedIds,
     select,
     clearSelection,
+    replaceSelection,
     move,
     canArrange,
     arrange,

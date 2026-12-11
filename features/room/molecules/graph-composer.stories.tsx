@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { AskChips } from "./ask-chips";
 import { GraphComposer } from "./graph-composer";
 
 const meta = {
@@ -71,3 +72,36 @@ export const PlaceFailed: Story = {
 export const ReadAll: Story = { args: { onReadAll: fn() } };
 /** 置いている間。二重に置けないようにする。 */
 export const Placing: Story = { args: { placing: true } };
+/** 続きのキャンバスで、付箋・画面・札をまとめて選んだとき。選んだ物を札で並べ、1 つずつ外せる。 */
+export const WithChips: Story = {
+  args: {
+    from: "#2・夜も使いたい・PRD の先に書く",
+    chips: (
+      <AskChips
+        chips={[
+          { key: "graph:a", label: "#2" },
+          { key: "note:b", label: "夜も使いたい" },
+          { key: "image:c", label: "画面 1" },
+          { key: "prd", label: "PRD" },
+          { key: "outcome:map", label: "まとめマップ" },
+          { key: "outcome:nextSteps", label: "次に試すこと" },
+        ]}
+        onRemove={fn()}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("list", { name: "AI に渡すもの" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("+2")).toBeVisible();
+  },
+};
+/** 選んだままで頼んだ後。置いたカードを自分の Claude で実行する入口を、書く欄の横に出す。 */
+export const PlacedWithChips: Story = {
+  args: {
+    ...WithChips.args,
+    placedRunUrl: "https://claude.ai/new?q=example",
+  },
+};

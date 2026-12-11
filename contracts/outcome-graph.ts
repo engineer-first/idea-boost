@@ -20,6 +20,12 @@ export const CARD_CONTEXT_MAX = 120000;
 export const GRAPH_BODY_MAX = 16384;
 /** カードを置ける範囲。キャンバスの外へ飛ばないようにする。 */
 export const GRAPH_POSITION_LIMIT = 100000;
+/** 続きのキャンバスで選んで添えられる物の数と、その文の合計の上限。 */
+export const GRAPH_CONTEXT_ITEMS_MAX = 24;
+export const GRAPH_CONTEXT_TEXT_MAX = 12000;
+/** 添える物のある、カードを置く操作の本文の上限（文の改行などのエスケープ分を見込む）。 */
+export const GRAPH_CONTEXT_BODY_MAX =
+  GRAPH_BODY_MAX + GRAPH_CONTEXT_TEXT_MAX * 2;
 /** モックアップの画面の名前・要約・良かったところの上限。 */
 export const GRAPH_MOCKUP_TITLE_MAX = 100;
 export const GRAPH_MOCKUP_SUMMARY_MAX = 4000;
@@ -90,6 +96,33 @@ export const GraphResponseSchema = z.object({
   cards: z.array(GraphCardSchema),
 });
 
+/**
+ * 続きのキャンバスで選び、頼むカードに添える物（付箋・貼った画面・PRD・まとめマップ・次に試すこと・
+ * 親に入りきらなかったカード）。文はそのとき見えていた中身で、PRD はサーバーが今の下書きを入れる。
+ * 書いた人の名前は入れない。
+ */
+export const GraphContextItemKindSchema = z.enum([
+  "note",
+  "image",
+  "prd",
+  "outcomeMap",
+  "nextSteps",
+  "card",
+]);
+export const GraphContextItemSchema = z.strictObject({
+  kind: GraphContextItemKindSchema,
+  text: z.string().max(GRAPH_CONTEXT_TEXT_MAX),
+});
+export const GraphContextSchema = z
+  .array(GraphContextItemSchema)
+  .max(GRAPH_CONTEXT_ITEMS_MAX)
+  .refine(
+    (items) =>
+      items.reduce((sum, item) => sum + item.text.length, 0) <=
+      GRAPH_CONTEXT_TEXT_MAX,
+    { message: "添える物の文が長すぎます。" },
+  );
+
 /** 画面から人が書く操作。回答は各自の AI（MCP）だけが書く。 */
 export const GraphCreateCardSchema = z.strictObject({
   action: z.literal("create"),
@@ -98,6 +131,8 @@ export const GraphCreateCardSchema = z.strictObject({
   instruction: z.string().trim().min(1).max(CARD_INSTRUCTION_MAX),
   x: position,
   y: position,
+  /** 続きのキャンバスで選んで添えた物。置いた人の AI にだけ渡す。 */
+  context: GraphContextSchema.optional(),
 });
 export const GraphMoveCardSchema = z.strictObject({
   action: z.literal("move"),
@@ -149,6 +184,8 @@ export const GraphCardContextSchema = z.object({
     answer: z.string().nullable(),
     /** 親が 2 つ以上（合流）か。 */
     merged: z.boolean(),
+    /** 選んで添えた物。置いた本人の AI にだけ返す。 */
+    context: z.array(GraphContextItemSchema).optional(),
   }),
 });
 
@@ -166,3 +203,5 @@ export type GraphMoveCard = z.infer<typeof GraphMoveCardSchema>;
 export type GraphAction = z.infer<typeof GraphActionSchema>;
 export type GraphPathStep = z.infer<typeof GraphPathStepSchema>;
 export type GraphCardContext = z.infer<typeof GraphCardContextSchema>;
+export type GraphContextItemKind = z.infer<typeof GraphContextItemKindSchema>;
+export type GraphContextItem = z.infer<typeof GraphContextItemSchema>;

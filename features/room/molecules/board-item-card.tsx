@@ -1,6 +1,8 @@
 "use client";
 
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { graphCardSelectedClass } from "./graph-card-body";
 
 export type BoardItemCardProps = {
   x: number;
@@ -17,6 +19,12 @@ export type BoardItemCardProps = {
   getZoom: () => number;
   onMove: (x: number, y: number) => void;
   children: ReactNode;
+  /** 範囲選択で拾う鍵（data-board-pick）。 */
+  pickKey?: string;
+  /** 選んでいるか（続きのキャンバスで、選んだ物から AI に頼む）。 */
+  selected?: boolean;
+  /** 渡すと見出しを押して札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
+  onSelect?: (add: boolean, keyboard: boolean) => void;
 };
 
 // 見出しで方向キーを 1 回押したときに動かす量（板の座標）。
@@ -55,14 +63,20 @@ export function BoardItemCard({
   getZoom,
   onMove,
   children,
+  pickKey,
+  selected = false,
+  onSelect,
 }: BoardItemCardProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  // 引きずった後に届く click では選ばない。
+  const suppressClick = useRef(false);
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     // 盤面のパンや付箋の選びに渡さない。
     event.stopPropagation();
+    suppressClick.current = false;
     if (disabled) return;
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -104,7 +118,9 @@ export function BoardItemCard({
     const done = dragRef.current;
     dragRef.current = null;
     setDrag(null);
-    if (done?.moved) onMove(Math.round(x + done.dx), Math.round(y + done.dy));
+    if (!done?.moved) return;
+    suppressClick.current = true;
+    onMove(Math.round(x + done.dx), Math.round(y + done.dy));
   }
 
   const left = x + (drag?.moved ? drag.dx : 0);
@@ -112,9 +128,15 @@ export function BoardItemCard({
   return (
     <section
       aria-label={title}
+      data-board-pick={pickKey}
+      data-selected={selected ? "true" : undefined}
       // 札の中でも、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
       data-board-zoom-through=""
-      className={`absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-tool ${drag?.moved ? "z-10" : ""}`}
+      className={cn(
+        "absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-tool",
+        drag?.moved && "z-10",
+        selected && graphCardSelectedClass,
+      )}
       style={{ left, top, width, maxHeight: height }}
       // 札の中を押しても、盤面のパンや付箋の選びに渡さない。
       onPointerDown={(event) => event.stopPropagation()}
@@ -135,6 +157,17 @@ export function BoardItemCard({
             event.preventDefault();
             event.stopPropagation();
             onMove(x + step[0], y + step[1]);
+          }}
+          onClick={(event) => {
+            if (suppressClick.current) {
+              suppressClick.current = false;
+              return;
+            }
+            onSelect?.(
+              event.metaKey || event.ctrlKey || event.shiftKey,
+              // キーボード（Enter・Space）で押すと detail が 0 になる。
+              event.detail === 0,
+            );
           }}
           onPointerDown={startDrag}
           onPointerMove={continueDrag}

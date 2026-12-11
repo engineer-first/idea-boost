@@ -43,6 +43,28 @@ describe("PrdBoardCard", () => {
     expect(props.onMove).not.toHaveBeenCalled();
   });
 
+  it("見出しの「PRD」を押すと札を選び（Shift で足す）、選んだ札に印と範囲選択で拾う鍵を付ける", () => {
+    const onSelect = vi.fn();
+    setup({ onSelect, selected: true });
+    const card = screen.getByRole("region", { name: "PRD" });
+    expect(card).toHaveAttribute("data-board-pick", "prd");
+    expect(card).toHaveAttribute("data-selected", "true");
+    const select = screen.getByRole("button", { name: "PRD を選ぶ" });
+    expect(select).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(select, { detail: 1, shiftKey: true });
+    expect(onSelect).toHaveBeenLastCalledWith(true, false);
+    fireEvent.click(select, { detail: 0 });
+    expect(onSelect).toHaveBeenLastCalledWith(false, true);
+  });
+
+  it("選べないときは見出しをただの文字にする", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "PRD を選ぶ" })).toBeNull();
+    expect(screen.getByRole("region", { name: "PRD" })).not.toHaveAttribute(
+      "data-board-pick",
+    );
+  });
+
   it("「全画面で開く」で全画面に切り替える", () => {
     const { props } = setup();
     fireEvent.click(screen.getByRole("button", { name: "全画面で開く" }));

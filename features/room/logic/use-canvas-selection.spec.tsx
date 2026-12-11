@@ -99,4 +99,91 @@ describe("canvas selection", () => {
     );
     expect(result.current.isSelecting).toBe(false);
   });
+
+  describe("付箋のほかの物（続きのキャンバス）", () => {
+    function withPicks() {
+      const notes = buildNotes(1);
+      const viewport = document.createElement("div");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+      const note = document.createElement("div");
+      note.dataset.noteId = notes[0].id;
+      note.dataset.testid = "note-card";
+      note.getBoundingClientRect = () => new DOMRect(0, 50, 80, 80);
+      viewport.append(note);
+      for (const [index, key] of ["graph:a", "prd", "outcome:map"].entries()) {
+        const element = document.createElement("div");
+        element.dataset.boardPick = key;
+        element.getBoundingClientRect = () =>
+          new DOMRect(100 + index * 100, 50, 80, 80);
+        viewport.append(element);
+      }
+      let picked: string[] = ["image:x"];
+      const set = vi.fn((keys: string[]) => {
+        picked = keys;
+      });
+      const viewportRef = { current: viewport };
+      const { result } = renderHook(() =>
+        useCanvasSelection({
+          viewportRef,
+          notes,
+          picks: { get: () => picked, set },
+        }),
+      );
+      const event = (x: number, y: number, overrides = {}) =>
+        ({
+          target: viewport,
+          currentTarget: viewport,
+          button: 0,
+          buttons: 1,
+          pointerId: 7,
+          pointerType: "mouse",
+          clientX: x,
+          clientY: y,
+          shiftKey: false,
+          preventDefault: vi.fn(),
+          stopPropagation: vi.fn(),
+          ...overrides,
+        }) as unknown as PointerEvent<HTMLDivElement>;
+      return { result, notes, event, set, picked: () => picked };
+    }
+
+    it("範囲選択は付箋と一緒に、枠に入る物も選び、Shift では前の選びに足す", () => {
+      const { result, notes, event, picked } = withPicks();
+      act(() => result.current.onPointerDown(event(0, 0)));
+      act(() => result.current.onPointerMove(event(250, 140)));
+      act(() => result.current.onPointerEnd(event(250, 140)));
+      expect(result.current.selectedNoteIds).toEqual([notes[0].id]);
+      expect(picked()).toEqual(["graph:a", "prd"]);
+      act(() =>
+        result.current.onPointerDown(event(390, 0, { shiftKey: true })),
+      );
+      act(() => result.current.onPointerMove(event(320, 140)));
+      act(() => result.current.onPointerEnd(event(320, 140)));
+      expect(picked()).toEqual(["graph:a", "prd", "outcome:map"]);
+    });
+
+    it("押しただけなら物の選びも外し、取り消しは押す前の選びに戻す", () => {
+      const { result, event, picked } = withPicks();
+      act(() => result.current.onPointerDown(event(0, 0)));
+      act(() => result.current.onPointerMove(event(250, 140)));
+      expect(picked()).toEqual(["graph:a", "prd"]);
+      act(() => result.current.cancel());
+      expect(picked()).toEqual(["image:x"]);
+      act(() => result.current.onPointerDown(event(700, 500)));
+      act(() => result.current.onPointerEnd(event(700, 500)));
+      expect(picked()).toEqual([]);
+    });
+  });
+});
+
+it("外から選びを差し替えるときは、見えている共有の付箋だけを選ぶ", () => {
+  const notes = buildNotes(2);
+  const viewportRef = { current: document.createElement("div") };
+  const { result } = renderHook(() =>
+    useCanvasSelection({ viewportRef, notes }),
+  );
+  act(() => result.current.replaceSelection([notes[1].id, "gone"]));
+  expect(result.current.selectedNoteIds).toEqual([notes[1].id]);
+  act(() => result.current.replaceSelection([]));
+  expect(result.current.selectedNoteIds).toEqual([]);
 });

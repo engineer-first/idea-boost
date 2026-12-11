@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { NextStep } from "@/contracts/outcome-follow-through";
+import { NEXT_STEPS_PICK_KEY, OUTCOME_MAP_PICK_KEY } from "../logic/board-ask";
 import type { OutcomeItemRect } from "../logic/continuation-outcome-layout";
 import { formatStepDue } from "../logic/follow-through";
 import type { RoomOutcome } from "../logic/outcome-text";
@@ -21,7 +22,13 @@ export type ContinuationOutcomeLayerProps = {
   disabled?: boolean;
   getZoom: () => number;
   onMove: (item: OutcomeItemKey, x: number, y: number) => void;
+  /** 選んでいる札（選んだ物から AI に頼む）。 */
+  selected?: ReadonlySet<OutcomeItemKey>;
+  /** 渡すと見出しを押して札を選べる。 */
+  onSelect?: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
 };
+
+const NOTHING_SELECTED: ReadonlySet<OutcomeItemKey> = new Set();
 
 /**
  * 続きのキャンバスに置く、元の成果のまとめマップと次に試すことの札。どちらも読むだけで、
@@ -36,6 +43,8 @@ export function ContinuationOutcomeLayer({
   disabled = false,
   getZoom,
   onMove,
+  selected = NOTHING_SELECTED,
+  onSelect,
 }: ContinuationOutcomeLayerProps) {
   const t = useTranslations("app.continuationOutcome");
   const tMap = useTranslations("app.outcomeMap");
@@ -56,6 +65,13 @@ export function ContinuationOutcomeLayer({
           disabled={disabled}
           getZoom={getZoom}
           onMove={(x, y) => onMove("map", x, y)}
+          pickKey={OUTCOME_MAP_PICK_KEY}
+          selected={selected.has("map")}
+          onSelect={
+            onSelect
+              ? (add, keyboard) => onSelect("map", add, keyboard)
+              : undefined
+          }
         >
           <OutcomeMap
             outcome={outcome}
@@ -72,6 +88,13 @@ export function ContinuationOutcomeLayer({
           disabled={disabled}
           getZoom={getZoom}
           onMove={(x, y) => onMove("nextSteps", x, y)}
+          pickKey={NEXT_STEPS_PICK_KEY}
+          selected={selected.has("nextSteps")}
+          onSelect={
+            onSelect
+              ? (add, keyboard) => onSelect("nextSteps", add, keyboard)
+              : undefined
+          }
         >
           <ul className="space-y-3">
             {steps.map((step) => (

@@ -31,6 +31,8 @@ export type BoardImageLayerProps = {
   onDraggingChange?: (dragging: boolean) => void;
   /** 投資を締め切った後の、画面ごとの案の合計（ADR 0049）。発表した人が貼った画面だけ。 */
   investmentTotals?: Readonly<Record<string, number>>;
+  /** Shift・⌘・Ctrl を押したまま外を押しても選びを外さない（続きのキャンバスで、ほかの物と一緒に選ぶ）。 */
+  keepSelectionOnModifier?: boolean;
 };
 
 /** カードの上に出す「画面 n」の札の高さ（板の座標）。操作の列はこの上に出す。 */
@@ -70,6 +72,7 @@ export function BoardImageLayer({
   onClearSelection,
   onDraggingChange,
   investmentTotals,
+  keepSelectionOnModifier = false,
 }: BoardImageLayerProps) {
   const tInvest = useTranslations("app.freeInvestment");
   const t = useTranslations("app.boardImages");
@@ -86,14 +89,21 @@ export function BoardImageLayer({
       const target = event.target;
       if (
         target instanceof Element &&
-        target.closest("[data-board-image], [data-board-image-actions]")
+        target.closest(
+          "[data-board-image], [data-board-image-actions], [data-board-ask]",
+        )
+      )
+        return;
+      if (
+        keepSelectionOnModifier &&
+        (event.shiftKey || event.metaKey || event.ctrlKey)
       )
         return;
       clearRef.current();
     };
     document.addEventListener("pointerdown", listener, true);
     return () => document.removeEventListener("pointerdown", listener, true);
-  }, [hasSelection]);
+  }, [hasSelection, keepSelectionOnModifier]);
 
   // 引きずっている画面がほかの人に消されたら、離したときの知らせが届かないので、ここで終える。
   const draggingChangeRef = useRef(onDraggingChange);
@@ -251,6 +261,7 @@ export function BoardImageLayer({
               aria-label={label}
               aria-pressed={isSelected}
               data-board-image=""
+              data-board-pick={`image:${image.id}`}
               data-image-kind={image.kind}
               className="size-full cursor-grab touch-none overflow-hidden rounded-lg border border-border bg-background outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
               style={isSelected ? { boxShadow: SELECTED_SHADOW } : undefined}
