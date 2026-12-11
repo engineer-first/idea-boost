@@ -2649,12 +2649,59 @@ describe("票の札の角", () => {
     });
 
     const badgeOf = (id: string) =>
-      within(screen.getByTestId(`board-note-${id}`)).getByTestId(
+      within(screen.getByTestId(`board-vote-badge-${id}`)).getByTestId(
         "note-vote-badge",
       );
     expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
     expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
     expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+  });
+
+  it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
+    const phase = buildPhaseStep(5);
+    const notes = [
+      buildNote({
+        id: "covered",
+        x: 100,
+        y: 100,
+        stackOrder: 2,
+        dotVotes: votes,
+      }),
+      // 上と下に重なる付箋で、四つの角をすべて塞ぐ。
+      buildNote({ id: "above", x: 80, y: -40, stackOrder: 3 }),
+      buildNote({ id: "below", x: 80, y: 240, stackOrder: 1 }),
+      buildNote({
+        id: "back",
+        x: 400,
+        y: 100,
+        stackOrder: 4,
+        excluded: true,
+        dotVotes: votes,
+      }),
+    ];
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes,
+      decision: buildDecision({ noteId: "below", phase: phase.phase }),
+    });
+
+    const zIndexOf = (element: HTMLElement) => Number(element.style.zIndex);
+    const noteZIndexes = notes.map((note) =>
+      zIndexOf(screen.getByTestId(`board-note-${note.id}`)),
+    );
+    for (const id of ["covered", "back"]) {
+      const layer = screen.getByTestId(`board-vote-badge-${id}`);
+      expect(within(layer).getByTestId("note-vote-badge")).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId(`board-note-${id}`)).queryByTestId(
+          "note-vote-badge",
+        ),
+      ).not.toBeInTheDocument();
+      expect(zIndexOf(layer)).toBeGreaterThan(Math.max(...noteZIndexes));
+    }
+    // 札のために付箋の重なり順は変えない。
+    expect(zIndexOf(screen.getByTestId("board-note-covered"))).toBe(2);
   });
 });
 

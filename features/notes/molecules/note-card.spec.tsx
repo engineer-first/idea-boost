@@ -1178,7 +1178,7 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
     });
 
-    it("高得票では札のシールを10枚までにして票数で示し、付箋外の候補操作の大きさは変えない", () => {
+    it("高得票では札のシールを5枚までにして票数で示し、付箋外の候補操作の大きさは変えない", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -1201,10 +1201,10 @@ describe("NoteCard", () => {
 
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-subjective"),
-      ).toHaveLength(10);
+      ).toHaveLength(5);
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-objective"),
-      ).toHaveLength(10);
+      ).toHaveLength(5);
       expect(
         screen.getByRole("img", { name: "「イチオシ！」シール 11票" }),
       ).toBeInTheDocument();
@@ -1247,6 +1247,38 @@ describe("NoteCard", () => {
         "data-corner",
         "bottom-left",
       );
+    });
+
+    it("前の層に描く除外した付箋の札も、付箋と同じく薄く灰色にする", () => {
+      const layer = document.createElement("div");
+      document.body.append(layer);
+      setup({
+        voteBadgeLayer: layer,
+        note: buildNote({
+          excluded: true,
+          dotVotes: {
+            subjective: { count: 2, votedByMe: false, ownCount: 0 },
+            objective: { count: 0, votedByMe: false, ownCount: 0 },
+          },
+        }),
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      const badge = within(layer).getByTestId("note-vote-badge");
+      expect(badge.closest('[data-slot="sticky-note-vote-frame"]')).toHaveClass(
+        "opacity-45",
+        "grayscale",
+      );
+      layer.remove();
     });
 
     it("盤面が選んだ角と、前に出して縁取る指定を札に反映する", () => {

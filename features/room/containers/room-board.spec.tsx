@@ -1121,9 +1121,11 @@ describe("問いの投票中の付箋移動", () => {
     );
     dropTarget = cards[1];
     drag(
-      within(cards[0]).getByRole("button", {
-        name: "「いいね」シール 1票を取り消す",
-      }),
+      // 票の札は付箋の重なりと別の、前の層に描く。
+      within(screen.getByTestId(`board-vote-badge-${NOTE_ID}`)).getByRole(
+        "button",
+        { name: "「いいね」シール 1票を取り消す" },
+      ),
       450,
       175,
     );
@@ -1151,9 +1153,10 @@ describe("問いの投票中の付箋移動", () => {
     });
     dropTarget = palette;
     drag(
-      within(cards[1]).getByRole("button", {
-        name: "「いいね」シール 1票を取り消す",
-      }),
+      // 票の札は付箋の重なりと別の、前の層に描く。
+      within(
+        screen.getByTestId(`board-vote-badge-${TARGET_NOTE_ID}`),
+      ).getByRole("button", { name: "「いいね」シール 1票を取り消す" }),
       320,
       700,
     );

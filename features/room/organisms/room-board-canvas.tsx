@@ -11,6 +11,7 @@ import type {
   RefObject,
 } from "react";
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -189,6 +190,10 @@ import styles from "./room-board-canvas.module.css";
 
 // 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
+// 票の札の層。付箋の重なり順（決定・除外で変わる）と別に、どの付箋より前に描く。
+// ペンの線（board-strokes）と枝をたたむボタン（board-branches）より後ろに置き、線を隠さずボタンの押下も奪わない。
+// 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
+const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
@@ -984,6 +989,29 @@ export function RoomBoardCanvas({
     if (bottomHud) observer.observe(bottomHud);
     return () => observer.disconnect();
   }, [selectionActionsWrapper]);
+  // 付箋ごとの票の札の置き場（どの付箋より前の層）。付箋はここへ札を描く。
+  // ref の関数を付箋ごとに保ち、描き直しのたびに置き場を付け直さない。
+  const [voteBadgeHosts, setVoteBadgeHosts] = useState<
+    ReadonlyMap<string, HTMLElement>
+  >(() => new Map());
+  const voteBadgeHostRefs = useRef(
+    new Map<string, (element: HTMLElement | null) => void>(),
+  );
+  const voteBadgeHostRef = (noteId: string) => {
+    const cached = voteBadgeHostRefs.current.get(noteId);
+    if (cached) return cached;
+    const ref = (element: HTMLElement | null) =>
+      setVoteBadgeHosts((hosts) => {
+        if (element ? hosts.get(noteId) === element : !hosts.has(noteId))
+          return hosts;
+        const next = new Map(hosts);
+        if (element) next.set(noteId, element);
+        else next.delete(noteId);
+        return next;
+      });
+    voteBadgeHostRefs.current.set(noteId, ref);
+    return ref;
+  };
   // 頼む欄（続きのキャンバス）の高さと、置ける高さ。下に入らなければ上に出すのに使う。
   const [askPanelWrapper, setAskPanelWrapper] = useState<HTMLDivElement | null>(
     null,
@@ -1575,7 +1603,7 @@ export function RoomBoardCanvas({
           renderGroups.filter((group) => group.name !== ""),
         )
       : undefined;
-  // 付箋の重なり順。札の角の判定と、付箋のラッパーの zIndex で同じ値を使う。
+  // 付箋の重なり順。札の角を選ぶ順と、付箋のラッパーの zIndex で同じ値を使う。
   const noteStackZIndex = (note: Note): number =>
     note.excluded
       ? 0
@@ -1605,9 +1633,6 @@ export function RoomBoardCanvas({
           return { subjective: own("subjective"), objective: own("objective") };
         },
         zIndexOf: noteStackZIndex,
-        // 除外した付箋は後ろに置いたままにし、決定した付箋より前には出さない。
-        canLift: (note) => !note.excluded && decision?.noteId !== note.id,
-        maxLiftZIndex: decision ? decidedNoteZIndex - 1 : undefined,
         stampCornerOf: (note) =>
           decision?.noteId === note.id
             ? (decisionPlacement?.stampCorner ?? "top-right")
@@ -2159,6 +2184,7 @@ export function RoomBoardCanvas({
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
         voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
+        voteBadgeLayer={voteBadgeHosts.get(note.id)}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
         isAdoptionFocused={
           adoptionFocusNoteId === note.id && decision?.noteId !== note.id
@@ -2330,143 +2356,157 @@ export function RoomBoardCanvas({
       !isAdoptTarget &&
       branchDraft === null;
     return (
-      <div
-        key={note.id}
-        data-branch-host={showGrowHandle ? "" : undefined}
-        className={`isolate pointer-events-auto absolute ${positionTransition}`}
-        data-testid={
-          isIdeaValueFeasibilityMapVisible
-            ? `idea-value-feasibility-map-note-${note.id}`
-            : `board-note-${note.id}`
-        }
-        onAnimationEnd={
-          enteringNoteIds.has(note.id)
-            ? (event) => {
-                if (event.target === event.currentTarget)
-                  mountedNoteIdsRef.current?.add(note.id);
+      <Fragment key={note.id}>
+        <div
+          data-branch-host={showGrowHandle ? "" : undefined}
+          className={`isolate pointer-events-auto absolute ${positionTransition}`}
+          data-testid={
+            isIdeaValueFeasibilityMapVisible
+              ? `idea-value-feasibility-map-note-${note.id}`
+              : `board-note-${note.id}`
+          }
+          onAnimationEnd={
+            enteringNoteIds.has(note.id)
+              ? (event) => {
+                  if (event.target === event.currentTarget)
+                    mountedNoteIdsRef.current?.add(note.id);
+                }
+              : undefined
+          }
+          data-map-x={isIdeaValueFeasibilityMapVisible ? note.x : undefined}
+          data-map-y={isIdeaValueFeasibilityMapVisible ? note.y : undefined}
+          style={{
+            ...position,
+            ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+            zIndex: isTemporarilyFront
+              ? TEMPORARY_FRONT_Z_INDEX
+              : noteStackZIndex(note),
+          }}
+        >
+          {renderNoteCard(note, undefined, 1, isAdoptTarget)}
+          {showGrowHandle ? (
+            <BranchGrowHandle
+              hasChildren={branchParentIds.has(note.id)}
+              visible={singleSelectedId === note.id}
+              onGrow={() => {
+                // ＋から線を引いてつないだ後の click では、書きかけを開かない。
+                if (linkDraggedRef.current) {
+                  linkDraggedRef.current = false;
+                  return;
+                }
+                branchDrafts.open("child", note.id);
+              }}
+              onLinkPointerDown={(event) => startLinkDrag(note.id, event)}
+            />
+          ) : null}
+          {isAdoptTarget ? (
+            <button
+              type="button"
+              data-adopt-target="true"
+              aria-label={canvasMessages("adoptNoteLabel", {
+                target: adoptionTargetLabel,
+                content: note.content || canvasMessages("noContent"),
+              })}
+              className={`${ADOPTION_TARGET_CLASS_NAME} ${
+                decideHint?.noteId === note.id && decideHint.kind === "pointer"
+                  ? "cursor-none"
+                  : "cursor-pointer"
+              }`}
+              onPointerEnter={(event) =>
+                handleAdoptionPointerEnter(note.id, event)
               }
-            : undefined
-        }
-        data-map-x={isIdeaValueFeasibilityMapVisible ? note.x : undefined}
-        data-map-y={isIdeaValueFeasibilityMapVisible ? note.y : undefined}
-        style={{
-          ...position,
-          ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
-          zIndex: isTemporarilyFront
-            ? TEMPORARY_FRONT_Z_INDEX
-            : // どの角も前の付箋に掛かる札は、付箋ごと引き上げて隠さない。
-              (voteBadgePlacements?.get(note.id)?.liftZIndex ??
-              noteStackZIndex(note)),
-        }}
-      >
-        {renderNoteCard(note, undefined, 1, isAdoptTarget)}
-        {showGrowHandle ? (
-          <BranchGrowHandle
-            hasChildren={branchParentIds.has(note.id)}
-            visible={singleSelectedId === note.id}
-            onGrow={() => {
-              // ＋から線を引いてつないだ後の click では、書きかけを開かない。
-              if (linkDraggedRef.current) {
-                linkDraggedRef.current = false;
-                return;
+              onPointerLeave={() => handleAdoptionPointerLeave(note.id)}
+              onFocus={(event) =>
+                handleAdoptionFocus(note.id, event.currentTarget)
               }
-              branchDrafts.open("child", note.id);
-            }}
-            onLinkPointerDown={(event) => startLinkDrag(note.id, event)}
-          />
-        ) : null}
-        {isAdoptTarget ? (
-          <button
-            type="button"
-            data-adopt-target="true"
-            aria-label={canvasMessages("adoptNoteLabel", {
-              target: adoptionTargetLabel,
-              content: note.content || canvasMessages("noContent"),
-            })}
-            className={`${ADOPTION_TARGET_CLASS_NAME} ${
-              decideHint?.noteId === note.id && decideHint.kind === "pointer"
-                ? "cursor-none"
-                : "cursor-pointer"
-            }`}
-            onPointerEnter={(event) =>
-              handleAdoptionPointerEnter(note.id, event)
-            }
-            onPointerLeave={() => handleAdoptionPointerLeave(note.id)}
-            onFocus={(event) =>
-              handleAdoptionFocus(note.id, event.currentTarget)
-            }
-            onBlur={() => handleAdoptionBlur(note.id)}
-            onPointerDown={(event) => {
-              if (event.button !== 0 || event.isPrimary === false) return;
-              adoptionPointerTypeRef.current = event.pointerType;
-              adoptionPressNoteIdRef.current = note.id;
-              if (event.pointerType === "touch")
-                moveDecideCursor(note.id, event);
-              suppressAdoptionClickRef.current = false;
-              event.currentTarget.setPointerCapture?.(event.pointerId);
-              adoptionDragRef.current = {
-                noteId: note.id,
-                pointerId: event.pointerId,
-                x: event.clientX,
-                y: event.clientY,
-                didDrag: false,
-              };
-            }}
-            onPointerMove={(event) => {
-              if (event.pointerType !== "touch")
-                moveDecideCursor(note.id, event);
-              const drag = adoptionDragRef.current;
-              if ((event.buttons & 1) === 0) {
+              onBlur={() => handleAdoptionBlur(note.id)}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || event.isPrimary === false) return;
+                adoptionPointerTypeRef.current = event.pointerType;
+                adoptionPressNoteIdRef.current = note.id;
+                if (event.pointerType === "touch")
+                  moveDecideCursor(note.id, event);
+                suppressAdoptionClickRef.current = false;
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+                adoptionDragRef.current = {
+                  noteId: note.id,
+                  pointerId: event.pointerId,
+                  x: event.clientX,
+                  y: event.clientY,
+                  didDrag: false,
+                };
+              }}
+              onPointerMove={(event) => {
+                if (event.pointerType !== "touch")
+                  moveDecideCursor(note.id, event);
+                const drag = adoptionDragRef.current;
+                if ((event.buttons & 1) === 0) {
+                  adoptionDragRef.current = null;
+                  return;
+                }
+                if (
+                  !drag ||
+                  drag.pointerId !== event.pointerId ||
+                  drag.didDrag ||
+                  Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <
+                    DRAG_THRESHOLD_PX
+                )
+                  return;
+                drag.didDrag = true;
+                event.currentTarget.releasePointerCapture?.(event.pointerId);
+                // 押した位置を起点に渡し、しきい値を越えた最初の動きも付箋に乗せる。
+                onNoteDragStart(note.id, event, {
+                  clientX: drag.x,
+                  clientY: drag.y,
+                });
+              }}
+              onPointerUp={(event) => finishAdoptionPointer(event)}
+              onPointerCancel={(event) => finishAdoptionPointer(event, true)}
+              onClick={(event) => {
+                // 指では pointerup の後にフォーカスが入るので、押した印は click で消す。
+                adoptionPressNoteIdRef.current = null;
+                if (suppressAdoptionClickRef.current && event.detail !== 0)
+                  return;
                 adoptionDragRef.current = null;
-                return;
-              }
-              if (
-                !drag ||
-                drag.pointerId !== event.pointerId ||
-                drag.didDrag ||
-                Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <
-                  DRAG_THRESHOLD_PX
-              )
-                return;
-              drag.didDrag = true;
-              event.currentTarget.releasePointerCapture?.(event.pointerId);
-              // 押した位置を起点に渡し、しきい値を越えた最初の動きも付箋に乗せる。
-              onNoteDragStart(note.id, event, {
-                clientX: drag.x,
-                clientY: drag.y,
-              });
-            }}
-            onPointerUp={(event) => finishAdoptionPointer(event)}
-            onPointerCancel={(event) => finishAdoptionPointer(event, true)}
-            onClick={(event) => {
-              // 指では pointerup の後にフォーカスが入るので、押した印は click で消す。
-              adoptionPressNoteIdRef.current = null;
-              if (suppressAdoptionClickRef.current && event.detail !== 0)
-                return;
-              adoptionDragRef.current = null;
-              // タブレットのタップは、1 回目ではんこを置いて示すだけにする。
-              if (
-                event.detail !== 0 &&
-                adoptionPointerTypeRef.current === "touch" &&
-                !isPhoneBoard &&
-                touchArmedNoteId !== note.id
-              ) {
-                setTouchArmedNoteId(note.id);
-                return;
-              }
-              // マウスで押したボタンにもフォーカスが入るブラウザがあるため、
-              // キーボードで押したとき（detail が 0）だけ付箋へ戻す。
-              if (
-                event.detail === 0 &&
-                event.currentTarget === document.activeElement
-              )
-                adoptedFocusFrameRef.current =
-                  event.currentTarget.parentElement;
-              onAdoptNote(note.id);
+                // タブレットのタップは、1 回目ではんこを置いて示すだけにする。
+                if (
+                  event.detail !== 0 &&
+                  adoptionPointerTypeRef.current === "touch" &&
+                  !isPhoneBoard &&
+                  touchArmedNoteId !== note.id
+                ) {
+                  setTouchArmedNoteId(note.id);
+                  return;
+                }
+                // マウスで押したボタンにもフォーカスが入るブラウザがあるため、
+                // キーボードで押したとき（detail が 0）だけ付箋へ戻す。
+                if (
+                  event.detail === 0 &&
+                  event.currentTarget === document.activeElement
+                )
+                  adoptedFocusFrameRef.current =
+                    event.currentTarget.parentElement;
+                onAdoptNote(note.id);
+              }}
+            />
+          ) : null}
+        </div>
+        {voteBadgePlacements?.has(note.id) ? (
+          // 票の札の置き場。付箋と同じ位置・動きで、どの付箋より前の層に置く。
+          <div
+            ref={voteBadgeHostRef(note.id)}
+            data-testid={`board-vote-badge-${note.id}`}
+            className={`pointer-events-none absolute ${positionTransition}`}
+            style={{
+              ...position,
+              ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+              zIndex: isTemporarilyFront
+                ? TEMPORARY_FRONT_Z_INDEX
+                : VOTE_BADGE_LAYER_Z_INDEX,
             }}
           />
         ) : null}
-      </div>
+      </Fragment>
     );
   }
 

@@ -327,6 +327,89 @@ export const ResultVoteBadgesOnOverlappingBubbles: Story = {
   },
 };
 
+// 四隅とも隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
+// 票の多い付箋、札どうしが向かい合う 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
+export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    decision: buildDecision({ noteId: "surround-below", phase: 5 }),
+    notes: [
+      buildNote({
+        id: "surround-center",
+        content: "会議の前に議題を集める",
+        x: 300,
+        y: 200,
+        color: "yellow",
+        stackOrder: 2,
+        dotVotes: overlappingVotes(1, 1),
+      }),
+      buildNote({
+        id: "surround-above",
+        content: "議事録を一か所に残す",
+        x: 280,
+        y: 60,
+        color: "blue",
+        stackOrder: 3,
+      }),
+      buildNote({
+        id: "surround-below",
+        content: "資料を探さずに済ませる",
+        x: 280,
+        y: 340,
+        color: "green",
+        stackOrder: 1,
+        dotVotes: overlappingVotes(0, 2),
+      }),
+      buildNote({
+        id: "surround-many",
+        content: "担当を会議中に決める",
+        x: 620,
+        y: 80,
+        color: "pink",
+        stackOrder: 4,
+        dotVotes: overlappingVotes(3, 9),
+      }),
+      buildNote({
+        id: "surround-left",
+        content: "決めたことを読み返す",
+        x: 620,
+        y: 300,
+        color: "yellow",
+        stackOrder: 5,
+        dotVotes: overlappingVotes(1, 1),
+      }),
+      buildNote({
+        id: "surround-right",
+        content: "次の会議で振り返る",
+        x: 830,
+        y: 300,
+        color: "yellow",
+        stackOrder: 6,
+        dotVotes: overlappingVotes(0, 1),
+      }),
+      buildNote({
+        id: "surround-excluded",
+        content: "毎回の会議を録画する",
+        x: 1000,
+        y: 100,
+        color: "pink",
+        stackOrder: 8,
+        excluded: true,
+        dotVotes: overlappingVotes(1, 0),
+      }),
+      buildNote({
+        id: "surround-corner",
+        content: "宿題を一覧にする",
+        x: 1000,
+        y: 440,
+        color: "blue",
+        stackOrder: 7,
+      }),
+    ],
+  },
+};
+
 // Step 1-2 では永続グループが存在しても枠を表示しない。
 export const GroupsHiddenBeforeGrouping: Story = {
   args: {

@@ -107,6 +107,11 @@ export type NoteCardProps = {
    * 渡さなければ右下（決定のはんこが右下なら左下）に貼る。
    */
   voteBadgePlacement?: VoteBadgePlacement;
+  /**
+   * 票の札を描く置き場。盤面がどの付箋より前の層に用意し、付箋の重なり順が変わっても札を隠さない。
+   * 渡さなければ付箋の中に描く。
+   */
+  voteBadgeLayer?: HTMLElement;
   /** 渡すと、決定済み付箋のはんこから確定を取り消せる。 */
   onClearDecision?: () => void;
   isAdoptionFocused?: boolean;
@@ -397,6 +402,7 @@ export function NoteCard({
   isDecided = false,
   decisionPlacement,
   voteBadgePlacement,
+  voteBadgeLayer,
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
@@ -1519,6 +1525,10 @@ export function NoteCard({
       </div>
     ) : null;
 
+  const excludedTone = note.excluded
+    ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale`
+    : "";
+
   // 候補の操作は付箋の本体の後ろに置く（本体の ref が付いてから位置を測るため。描く先は body）。
   return (
     <>
@@ -1530,6 +1540,7 @@ export function NoteCard({
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
         voteBadge={voteBadge}
+        voteBadgeLayer={voteBadgeLayer}
         onStampClick={onClearDecision}
         stampDisabled={disabled}
         isAdoptionFocused={isAdoptionFocused}
@@ -1547,9 +1558,11 @@ export function NoteCard({
           vote.displayMode === "voting" && vote.canVote ? true : undefined
         }
         data-excluded={note.excluded || undefined}
+        // 前の層に描く札にも、除外した付箋と同じ弱め方を付ける。
+        voteBadgeLayerClassName={excludedTone}
         className={`${className ?? "absolute"} group ${note.excluded ? "z-0" : "z-10"} ${
           note.excluded
-            ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale transition-opacity hover:opacity-90 focus-within:opacity-90`
+            ? `${excludedTone} transition-opacity hover:opacity-90 focus-within:opacity-90`
             : ""
         }`}
         style={
