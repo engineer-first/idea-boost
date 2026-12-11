@@ -73,14 +73,46 @@ describe("見返す場面の盤面", () => {
     expect(
       screen.getByRole("dialog", { name: "付箋の全文" }),
     ).toBeInTheDocument();
-    // 押したボタンにフォーカスが残らないブラウザもあるので、面の上で押す。
-    fireEvent.keyDown(document.body, { key: "Escape" });
+    // 押したボタンにフォーカスが移らないブラウザ（Safari）では、入力の位置は面に残る。
+    screen.getByRole("dialog", { name: "経緯" }).focus();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
     expect(
       screen.queryByRole("dialog", { name: "付箋の全文" }),
     ).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("盤面の外のメニューなどに入力の位置があるときの Escape は、全文で受けずにそのメニューへ渡す", () => {
+    const board = decidedBoard(1);
+    const onOuterEscape = vi.fn();
+    render(
+      <>
+        <CompletedBoardView board={board} />
+        <div role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onKeyDown={(event) => event.key === "Escape" && onOuterEscape()}
+          >
+            外のメニュー
+          </button>
+        </div>
+      </>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(board.notes[0].content) }),
+    );
+    const outer = screen.getByRole("menuitem", { name: "外のメニュー" });
+    outer.focus();
+    fireEvent.keyDown(outer, { key: "Escape" });
+    expect(onOuterEscape).toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "付箋の全文" }),
+    ).toBeInTheDocument();
   });
 
   it("付箋に灰色の細い縁を付け、除外した付箋は破線の縁にする", () => {

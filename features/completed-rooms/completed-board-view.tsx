@@ -86,6 +86,12 @@ export function CompletedBoardView({
     if (!openId) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // 盤面を含まない別の層（メニュー・ポップオーバーなど）に入力の位置があるときは、その層へ渡す。
+      const layer = document.activeElement?.closest(
+        '[role="dialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]',
+      );
+      if (layer && stageRef.current && !layer.contains(stageRef.current))
+        return;
       event.preventDefault();
       event.stopPropagation();
       noteRefs.current.get(openId)?.focus();
@@ -408,13 +414,21 @@ function NoteDetail({
       };
     }
   }
+  // 縦に伸ばした盤面では、全文の下が画面の外や下に重ねた物（経緯の帯）の裏に入りうるので、見える所まで面を動かす。
+  const ref = useRef<HTMLDivElement>(null);
+  const noteId = placed.note.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 出す付箋が替わったときにも動かす
+  useEffect(() => {
+    if (fit.grown) ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [fit.grown, noteId]);
   return (
     <div
+      ref={ref}
       id={id}
       role="dialog"
       aria-label={label}
       data-keep-detail
-      className="absolute z-10 overflow-y-auto rounded-xl border bg-background p-4 shadow-tool"
+      className="absolute z-10 scroll-mt-2 scroll-mb-[calc(var(--completed-board-cover,0px)+8px)] overflow-y-auto rounded-xl border bg-background p-4 shadow-tool"
       style={position}
     >
       <p className="text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">

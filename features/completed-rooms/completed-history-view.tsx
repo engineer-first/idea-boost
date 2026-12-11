@@ -71,8 +71,12 @@ export function CompletedHistoryView({
     if (event.key === "ArrowRight") move(event, 1);
   };
   return (
+    // --completed-board-cover：下に留めた帯の高さ。盤面の全文をその上に出す。
     // biome-ignore lint/a11y/noStaticElementInteractions: ← → で場面を移る受け口。場面を選ぶ操作そのものは帯のボタンが持つ
-    <div className="space-y-3" onKeyDown={onKeyDown}>
+    <div
+      className="space-y-3 [--completed-board-cover:8.5rem]"
+      onKeyDown={onKeyDown}
+    >
       <section
         ref={regionRef}
         tabIndex={-1}

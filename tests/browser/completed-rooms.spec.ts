@@ -440,15 +440,45 @@ it.each(widths(390, 1280))(
       } else {
         // スマホでも、付箋は押さずに読める大きさ（0.75 倍）で描く。
         expect((await notes.first().boundingBox())?.width).toBeGreaterThan(149);
-        // 付箋を押すと、全文が画面の中に出る。
-        await notes.last().scrollIntoViewIfNeeded();
-        await notes.last().tap();
+      }
+      // 付箋を押すと、全文が画面の中の、下に留めた帯より上に出る（上の方・下の方の付箋とも）。
+      const tops = await Promise.all(
+        (await notes.all()).map(
+          async (note) => (await note.boundingBox())?.y ?? 0,
+        ),
+      );
+      const order = tops
+        .map((top, index) => ({ top, index }))
+        .sort((a, b) => a.top - b.top);
+      // 盤面の上半分で一番下の付箋は、全文を付箋の下に出す。帯の裏に入りやすい。
+      const middle = stageBox.y + stageBox.height / 2;
+      const upperLast = [...order].reverse().find(({ top }) => top < middle);
+      for (const { index } of [
+        order[0],
+        ...(upperLast ? [upperLast] : []),
+        order[order.length - 1],
+      ]) {
+        const note = notes.nth(index);
+        // 付箋の下端が帯のすぐ上に来るまで面を動かしてから押す（全文が帯の裏に入りやすい所）。
+        await note.scrollIntoViewIfNeeded();
+        await note.evaluate((el) => {
+          const nav = document.querySelector("nav");
+          if (!nav) return;
+          const gap =
+            el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top;
+          window.scrollBy(0, gap);
+          document.scrollingElement?.scrollBy(0, 0);
+        });
+        await note.tap();
         const detail = await page.getByRole("dialog").boundingBox();
-        if (!detail) throw new Error("全文がない");
+        const band = await strip.boundingBox();
+        if (!detail || !band) throw new Error("全文か帯がない");
         expect(detail.x).toBeGreaterThanOrEqual(0);
         expect(detail.x + detail.width).toBeLessThanOrEqual(width);
         expect(detail.y).toBeGreaterThanOrEqual(0);
-        expect(detail.y + detail.height).toBeLessThanOrEqual(800);
+        expect(detail.y + detail.height, `${index}`).toBeLessThanOrEqual(
+          band.y + 1,
+        );
       }
       expect(
         await page.evaluate(
