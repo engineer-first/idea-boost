@@ -11,6 +11,7 @@
 | どの部品・関数が重いか                                     | [`perf:board` の内訳](#重い所を探す)                                                |
 | 部屋のデータの持ち方（SQL の回数）                         | [`npm run perf:room`](#部屋のデータの持ち方の計測npm-run-perfroom)                  |
 | 公開ページの初回表示（LCP・JS の量）                       | [`npm run perf:load`](#初回表示の計測npm-run-perfload)                              |
+| 検索の順位に効くスマホの点（Lighthouse）                   | [`npm run perf:lighthouse`](#スマホの点の計測npm-run-perflighthouse)                |
 | 付箋の移動が速い操作や同時の操作で崩れないか（壊れの確認） | `npm run probe:note-move`（[付箋の移動の信頼性](../loop/note-move-reliability.md)） |
 
 ## 盤面の計測（`npm run perf:board`）
@@ -132,3 +133,20 @@ PERF_LOAD_CPU=1,4,1,4 npm run perf:load   # 同じ条件を 2 回ずつ
 ```
 
 ルームの画面はログインが要るので、ここでは測らない。ルームの重さは上の `perf:board` と `perf:room` で見る。
+
+## スマホの点の計測（`npm run perf:lighthouse`）
+
+検索の順位に効く Core Web Vitals の目安として、公開ページ 6 枚（LP の日英・解説の一覧・解説 3 枚）を
+Lighthouse 12 のスマホ条件（`--form-factor=mobile`、通信と CPU を遅くした見積もり）で測り、
+点・FCP・LCP・LCP の要素・全体の量・フォントの本数と量を表で出す。目標は LCP 2.5 s 以下・点 90 以上。
+Lighthouse は回ごとに揺れる（同じページで LCP が 0.5 s ほど動く）ので、既定で 3 回測って中央値を出す。
+PageSpeed Insights の API は鍵なしだと 429 になるため、手元の Chrome で測る。
+
+```sh
+npm run perf:lighthouse                                    # 本番（utm_source=agent-check 付き）を 3 回ずつ
+PERF_LH_PATHS=/,/en PERF_LH_RUNS=5 npm run perf:lighthouse # ページと回数を絞る・増やす
+PERF_LH_BASE=https://<プレビューの URL> npm run perf:lighthouse # PR のプレビューを測る
+```
+
+手元の `wrangler dev` はサーバーの応答が遅く、見積もりに足されて本番より大きく悪く出る。
+直す前後の比較は本番か PR のプレビューで取る。

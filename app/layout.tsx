@@ -3,13 +3,12 @@ import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
-import { AppHeader } from "@/app/app-header";
+import { LoggedInShell } from "@/app/logged-in-shell";
 import { Toaster } from "@/components/ui/sonner";
 import {
   DOCUMENT_LANG_HEADER,
   readDocumentLang,
 } from "@/contracts/document-lang";
-import { AiConnectProvider } from "@/features/ai-connect";
 import { loadDisplayName, startGoogleAccountLink } from "@/features/auth";
 import { SITE_ORIGIN } from "@/features/landing";
 import { getCurrentUser } from "@/lib/session/current-user";
@@ -61,24 +60,19 @@ export default async function RootLayout({
       <body className="flex h-full flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {user ? (
-            // 「自分の AI をつなぐ」は、ログインした人のどの画面からも同じダイアログを開く。
-            // ゲストは Google でログインしてからつなぎ、ログイン後は開いた画面へ戻る。
-            <AiConnectProvider
+            <LoggedInShell
               principal={user.sub}
               signIn={
                 user.kind === "guest" ? startGoogleAccountLink : undefined
               }
+              header={{
+                currentUserId: user.sub,
+                sessionKind: user.kind,
+                userName: displayName?.ok ? (displayName.name ?? "") : "",
+              }}
             >
-              <AppHeader
-                currentUserId={user.sub}
-                sessionKind={user.kind}
-                userName={displayName?.ok ? (displayName.name ?? "") : ""}
-              />
-              {/* ヘッダー以外の領域。画面全体のスクロールは禁止し、必要なら各ページ内で制御する */}
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
-                {children}
-              </div>
-            </AiConnectProvider>
+              {children}
+            </LoggedInShell>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
               {children}
