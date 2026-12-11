@@ -20,7 +20,7 @@ export function outcomeBreakSeenFor(
 
 export const outcomeBreakHandlers: MessageHandlers<"outcome-break:seen"> = {
   "outcome-break:seen": (ctx) => {
-    // 断っても知らせない。案内は続きのルームの中の人にしか出ない。
+    // 断っても知らせない。案内は続きのルームの中の人にしか出ない。閉じたルームは手前でも断るが、ここでも確かめる。
     if (
       ctx.authorizeMutation?.() === false ||
       !isMember(ctx.sql, ctx.userId) ||

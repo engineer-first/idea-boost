@@ -6,20 +6,20 @@ import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 export type OutcomeBreakControls = {
   /** 本人が一区切りの案内をもう見たか。続きのルームでなければ undefined。 */
   seen: boolean | undefined;
-  /** 案内を出したら呼ぶ。サーバーに本人の分として覚えてもらう。 */
+  /** 案内を出したら呼ぶ。サーバーに本人の分として覚えてもらう。送れたときだけ見たことにする。 */
   markSeen: () => void;
 };
 
 /** 完了して成果の盤面に着いた人ごとに、最初の 1 回だけ「一区切り」の案内を出すための状態。 */
 export function useOutcomeBreak(
-  send: (message: ClientMessage) => unknown,
+  send: (message: ClientMessage) => boolean,
 ): OutcomeBreakControls & {
   applyMessage: (message: ServerMessage) => boolean;
 } {
   const [seen, setSeen] = useState<boolean | undefined>(undefined);
   const markSeen = useCallback(() => {
-    setSeen(true);
-    send({ type: "outcome-break:seen" });
+    // 切れていて送れなければ見たことにせず、つながり直したときに呼ぶ側がもう一度送る。
+    if (send({ type: "outcome-break:seen" })) setSeen(true);
   }, [send]);
   const applyMessage = useCallback((message: ServerMessage): boolean => {
     if (message.type === "snapshot") {

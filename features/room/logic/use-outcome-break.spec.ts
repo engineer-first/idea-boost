@@ -4,7 +4,7 @@ import { useOutcomeBreak } from "./use-outcome-break";
 
 // 続きのルームで、一区切りの案内を人ごとに最初の 1 回だけ出す。
 it("入室時の状態から、本人がもう見たかを読む。続きのルームでなければ分からない（undefined）", () => {
-  const { result } = renderHook(() => useOutcomeBreak(vi.fn()));
+  const { result } = renderHook(() => useOutcomeBreak(vi.fn(() => true)));
   expect(result.current.seen).toBeUndefined();
   act(() => {
     result.current.applyMessage({
@@ -16,7 +16,7 @@ it("入室時の状態から、本人がもう見たかを読む。続きのル�
 });
 
 it("見たら覚えてもらうよう送り、返事を待たずに出さなくする", () => {
-  const send = vi.fn();
+  const send = vi.fn(() => true);
   const { result } = renderHook(() => useOutcomeBreak(send));
   act(() => {
     result.current.applyMessage({
@@ -29,8 +29,8 @@ it("見たら覚えてもらうよう送り、返事を待たずに出さなく�
   expect(result.current.seen).toBe(true);
 });
 
-it("ほかのタブで見た返事が届いたら、このタブでも出さない", () => {
-  const { result } = renderHook(() => useOutcomeBreak(vi.fn()));
+it("見たと覚えた返事が届いたら、出さない", () => {
+  const { result } = renderHook(() => useOutcomeBreak(vi.fn(() => true)));
   let handled = false;
   act(() => {
     handled = result.current.applyMessage({
@@ -40,4 +40,17 @@ it("ほかのタブで見た返事が届いたら、このタブでも出さな�
   });
   expect(handled).toBe(true);
   expect(result.current.seen).toBe(true);
+});
+
+it("切れていて送れなかったら、見たことにしない（つながり直したら送り直す）", () => {
+  const send = vi.fn(() => false);
+  const { result } = renderHook(() => useOutcomeBreak(send));
+  act(() => {
+    result.current.applyMessage({
+      type: "snapshot",
+      outcomeBreakSeen: false,
+    } as never);
+  });
+  act(() => result.current.markSeen());
+  expect(result.current.seen).toBe(false);
 });

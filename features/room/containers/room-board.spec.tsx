@@ -338,6 +338,7 @@ function connectWithSnapshot(
     continuation?: RoomContinuation;
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
+    prdCard?: { x: number; y: number };
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -369,6 +370,7 @@ function connectWithSnapshot(
       ...(options?.outcomeBreakSeen === undefined
         ? {}
         : { outcomeBreakSeen: options.outcomeBreakSeen }),
+      ...(options?.prdCard ? { prdCard: options.prdCard } : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
@@ -1972,6 +1974,51 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toHaveLength(1);
     // 閉じた後も、同じ次の道が台紙のそばの札に残る。
     expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("2 人目には始まった道に見本を添え、「持って帰る」で保存・共有の 1 枚へ移る", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+      prdCard: { x: 4000, y: 0 },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+    expect(
+      within(dialog)
+        .getByRole("button", { name: /PRD を作る/ })
+        .querySelector("[data-path-thumb]"),
+    ).not.toBeNull();
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "モックアップを考える" })
+        .querySelector("[data-path-thumb]"),
+    ).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "持って帰る" }));
+    const exportDialog = await screen.findByRole("dialog", {
+      name: "成果を保存・共有する",
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(exportDialog.contains(document.activeElement)).toBe(true),
+    );
     vi.unstubAllGlobals();
   });
 

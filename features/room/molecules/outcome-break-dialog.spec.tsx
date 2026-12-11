@@ -56,3 +56,12 @@ it("ほかの人が始めた道には小さな見本を添える", () => {
   const prd = screen.getByRole("button", { name: "PRD を作る" });
   expect(prd.querySelector("[data-path-thumb]")).toBeNull();
 });
+
+it("つながっていない間は、持って帰る以外の道を押せない", () => {
+  render(<OutcomeBreakDialog {...base} open disabled />);
+  expect(screen.getByRole("button", { name: "持って帰る" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "モックアップを考える" }),
+  ).toBeDisabled();
+  expect(screen.getByRole("button", { name: "PRD を作る" })).toBeDisabled();
+});

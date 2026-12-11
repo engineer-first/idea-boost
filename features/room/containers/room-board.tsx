@@ -1818,20 +1818,28 @@ export function RoomBoard({
   );
   const [exportOpen, setExportOpen] = useState(false);
   const [breakOpen, setBreakOpen] = useState(false);
+  const breakShownRef = useRef(false);
   const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
+  const breakConnected = connectionStatus === "open";
   // 成果の盤面に寄った後に出す（決定の直後には出さない）。出したら本人の分として覚えてもらう。
+  // 切れていて送れなかったら、閉じた後でもつながり直したときに送り直す（出し直しはしない）。
   useEffect(() => {
     if (
       breakSeen !== false ||
+      !breakConnected ||
       !outcomeSettled ||
       !continuationOutcome.outcome ||
       roomState.phase.kind !== "free"
     )
       return;
-    setBreakOpen(true);
+    if (!breakShownRef.current) {
+      breakShownRef.current = true;
+      setBreakOpen(true);
+    }
     markBreakSeen();
   }, [
     breakSeen,
+    breakConnected,
     outcomeSettled,
     continuationOutcome.outcome,
     roomState.phase.kind,
@@ -2831,6 +2839,7 @@ export function RoomBoard({
             mockup: mockupRects.length > 0,
             prd: prdCardRect !== null,
           }}
+          disabled={!breakConnected}
           onSelect={(key) => {
             setBreakOpen(false);
             selectNextPath(key);

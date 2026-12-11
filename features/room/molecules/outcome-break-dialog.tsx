@@ -17,6 +17,8 @@ export type OutcomeBreakDialogProps = {
   idea: string;
   /** ほかの人がもう始めた道。小さな見本を添える。 */
   started: { mockup: boolean; prd: boolean };
+  /** つながっていない間。持って帰る（ブラウザの中で済む）以外は押せない。盤面の札と同じ。 */
+  disabled?: boolean;
   onSelect: (key: NextPathKey) => void;
   /** × ・Escape・「盤面を見る」。成果の盤面に戻る。 */
   onClose: () => void;
@@ -30,6 +32,7 @@ export function OutcomeBreakDialog({
   open,
   idea,
   started,
+  disabled = false,
   onSelect,
   onClose,
 }: OutcomeBreakDialogProps) {
@@ -44,16 +47,19 @@ export function OutcomeBreakDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="max-w-2xl gap-6 px-6 py-10 sm:px-10"
+        className="max-h-[calc(100dvh-2rem)] max-w-2xl gap-6 overflow-y-auto px-6 py-10 sm:px-10"
+        // 選んだ道で次の 1 枚（保存・共有）を開くので、閉じた後に盤面のどこかへ戻さない。
+        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DialogHeader className="items-center">
-          <DialogTitle className="text-center text-5xl font-black tracking-wide">
+          <DialogTitle className="text-center text-5xl leading-tight font-extrabold tracking-wide">
             {t("title")}
           </DialogTitle>
         </DialogHeader>
-        <p className="flex items-center justify-center gap-2 text-center text-xl font-bold">
+        <p className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
           {idea}
-          <span className="grid size-9 shrink-0 -rotate-12 place-items-center rounded-full border-2 border-state-decided bg-background text-xs font-extrabold text-state-decided-text">
+          <span className="sr-only">、</span>
+          <span className="shrink-0 -rotate-6 rounded-full border-2 border-state-decided bg-background px-2 py-0.5 text-xs font-bold text-state-decided-text">
             {t("decided")}
           </span>
         </p>
@@ -66,7 +72,9 @@ export function OutcomeBreakDialog({
                 key={key}
                 type="button"
                 data-next-path={key}
-                className="relative flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 py-4 text-base font-bold text-foreground hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring sm:min-h-28 sm:flex-col sm:justify-center"
+                // 持って帰るはブラウザの中で済むので、つながっていなくても押せる。
+                disabled={disabled && key !== "take"}
+                className="relative flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 py-4 text-base font-bold whitespace-nowrap text-foreground sm:px-2 hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground sm:min-h-28 sm:flex-col sm:justify-center"
                 onClick={() => onSelect(key)}
               >
                 <Icon
@@ -94,7 +102,7 @@ export function OutcomeBreakDialog({
                         className="block h-2 w-full bg-primary-soft"
                       />
                     )}
-                    <span className="sr-only">{t("started")}</span>
+                    <span className="sr-only">、{t("started")}</span>
                   </span>
                 ) : null}
               </button>
@@ -102,7 +110,13 @@ export function OutcomeBreakDialog({
           })}
         </div>
         <div className="flex justify-center">
-          <Button type="button" variant="outline" size="lg" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full sm:w-auto"
+            onClick={onClose}
+          >
             {t("board")}
           </Button>
         </div>
