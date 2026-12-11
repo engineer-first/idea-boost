@@ -365,6 +365,47 @@ describe("useRoomNotes", () => {
     expect(shownNotes(result.current)[0]).toMatchObject({ x: 200, y: 160 });
     vi.useRealTimers();
   });
+  it("ほかの人の途中位置がまとめて大量に届いても、途中をたどらず最後の位置をすぐ見せる", () => {
+    const { result } = setup();
+    const note = buildNote({
+      id: NOTE_ID,
+      x: 100,
+      y: 100,
+      positionRevision: 0,
+      visibilityRevision: 0,
+    });
+    act(() => result.current.applyMessage(snapshotMessage([note])));
+    // 3 秒ぶん（40ms ごと）の途中位置が、遅れて一度に届いた場合。
+    const count = 75;
+    act(() => {
+      for (let sequence = 1; sequence <= count; sequence += 1)
+        result.current.applyMessage({
+          type: "notes:move-preview",
+          operationId: DRAG_ID,
+          userId: FONT_SIZE_OPERATION_ID,
+          phaseRevision: 0,
+          sequence,
+          leaseMs: 15000,
+          positions: [
+            {
+              noteId: NOTE_ID,
+              x: 100 + sequence * 20,
+              y: 100 + (sequence % 2) * 300,
+              positionRevision: 0,
+              visibilityRevision: 0,
+            },
+          ],
+        } as unknown as ServerMessage);
+    });
+    // 受けた件数だけ順に再生する列を持たず、最後の位置だけを指す。
+    expect(result.current.movePreviews.get()).toEqual(
+      new Map([[NOTE_ID, { x: 100 + count * 20, y: 400 }]]),
+    );
+    expect(shownNotes(result.current)[0]).toMatchObject({
+      x: 100 + count * 20,
+      y: 400,
+    });
+  });
   it("古いpeer previewと終了は新previewや新確定を巻き戻さず本文更新を保つ", () => {
     const { result } = setup();
     const note = buildNote({
