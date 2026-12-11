@@ -2,7 +2,7 @@
 
 import { EditorView } from "@codemirror/view";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +33,8 @@ export function PrdCardDialog({
   children,
 }: PrdCardDialogProps) {
   const t = useTranslations("app.prdCard");
+  // 開く前にフォーカスのあった所（盤面の札の「全画面で開く」など）。DialogTrigger を使わないので自分で覚える。
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Dialog
       open={open}
@@ -45,6 +47,11 @@ export function PrdCardDialog({
         className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
         data-testid="prd-card-dialog"
         onOpenAutoFocus={(event) => {
+          const active = document.activeElement;
+          opener.current =
+            active instanceof HTMLElement && active !== document.body
+              ? active
+              : null;
           // 別の開き方で打っていた節があれば、最初のボタンでなくその節へ戻す。
           const scope = event.currentTarget;
           const editor =
@@ -61,7 +68,16 @@ export function PrdCardDialog({
           const editor = document.querySelector(
             "[data-prd-autofocus] .cm-content",
           );
-          if (!(editor instanceof HTMLElement)) return;
+          const back = opener.current;
+          opener.current = null;
+          if (!(editor instanceof HTMLElement)) {
+            // 開いたボタンへ戻す。横の欄から開いたなどで消えていれば、これまでどおりにする。
+            if (back?.isConnected) {
+              event.preventDefault();
+              back.focus({ preventScroll: true });
+            }
+            return;
+          }
           event.preventDefault();
           // 入力欄の focus で、打っていた位置（入力欄が持つ選択）へカーソルを戻す。
           EditorView.findFromDOM(editor)?.focus();

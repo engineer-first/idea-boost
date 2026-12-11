@@ -297,6 +297,45 @@ it("全画面から、横・盤面へ 1 回で移れる", async () => {
   expect(onViewChange).toHaveBeenLastCalledWith("board");
 });
 
+it("全画面を開いたボタンから開いて閉じると、そのボタンへフォーカスを戻す", async () => {
+  stubPrdApi(prdResponseFixture());
+  const { fake, onViewChange, rerender } = renderCard({
+    inlineEditable: false,
+  });
+  const card = await screen.findByRole("region", { name: "PRD" });
+  await within(card).findByText("画面と流れ");
+  const opener = within(card).getByRole("button", { name: "全画面で開く" });
+  act(() => opener.focus());
+  const withView = (view: "board" | "full") => (
+    <ContinuationPrd
+      originRoomId="11111111-1111-4111-8111-111111111111"
+      card={{ x: 100, y: 200 }}
+      view={view}
+      onViewChange={onViewChange}
+      inlineEditable={false}
+      sideHost={null}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+      materials={() => materials}
+      connect={fake.connect}
+    />
+  );
+  rerender(withView("full"));
+  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  await within(dialog).findByRole("group", { name: "課題" });
+  await vi.waitFor(() =>
+    expect(dialog.contains(document.activeElement)).toBe(true),
+  );
+  fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
+  expect(onViewChange).toHaveBeenLastCalledWith("board");
+  rerender(withView("board"));
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "PRD" })).toBeNull(),
+  );
+  // Radix は閉じた後の戻し先を次の周回で決める。
+  await vi.waitFor(() => expect(opener).toHaveFocus());
+});
+
 // jsdom は文字の位置を測れないので、カーソルを置いたときの測りを空の矩形で代える。
 function stubTextMeasure() {
   Range.prototype.getClientRects ??= () =>
