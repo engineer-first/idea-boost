@@ -3,11 +3,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import type {
-  CompletedBoardResponse,
-  CompletedRoom,
-  CompletedSceneKind,
-} from "@/contracts/completed-rooms";
+import type { CompletedRoom } from "@/contracts/completed-rooms";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   type FeedbackControls,
@@ -18,11 +14,7 @@ import {
   type OutcomeMapAlternativesState,
   RoomOutcomeView,
 } from "@/features/room";
-import { CompletedBoardView } from "./completed-board-view";
-import {
-  formatCompletedDate,
-  formatDeletedDate,
-} from "./completed-rooms-content";
+import { formatDeletedDate } from "./completed-rooms-content";
 
 function formatCompactCompletedDate(value: number): string {
   return new Intl.DateTimeFormat("ja-JP", {
@@ -54,15 +46,11 @@ export type CompletedRoomDetailViewProps = {
   // 管理者が消した成果を開いたときの、消した日時。再取得しても戻らないので再取得を出さない。
   deletedAt?: number | null;
   expanded: boolean;
-  selected: CompletedSceneKind;
-  scene: CompletedBoardResponse | null;
-  sceneLoading: boolean;
-  sceneError: string | null;
+  /** 検討の経緯（場面の盤面と帯）。開いているときだけ出す。 */
+  history?: ReactNode;
   // 期限切れ・本人でないなど、取り直しても結果が変わらない失敗では渡さず、再取得を出さない。
   onRetry?: () => void;
   onToggle: () => void;
-  onSelect: (kind: CompletedSceneKind) => void;
-  onSceneRetry: () => void;
 };
 export function CompletedRoomDetailView({
   reflection,
@@ -78,14 +66,9 @@ export function CompletedRoomDetailView({
   error,
   deletedAt = null,
   expanded,
-  selected,
-  scene,
-  sceneLoading,
-  sceneError,
+  history,
   onRetry,
   onToggle,
-  onSelect,
-  onSceneRetry,
 }: CompletedRoomDetailViewProps) {
   const feedbackButtonRef = useRef<HTMLButtonElement>(null);
   const deletedMessages = useTranslations("app.completedRoomDeleted");
@@ -215,78 +198,7 @@ export function CompletedRoomDetailView({
             {t("historyToggle")}
             <span aria-hidden="true">{expanded ? "−" : "＋"}</span>
           </Button>
-          {expanded && (
-            <div
-              id="completed-history"
-              className="space-y-4 rounded-lg border p-4 sm:p-6"
-            >
-              <p className="text-base leading-6 text-muted-foreground">
-                {t("historyNote")}
-              </p>
-              <div className="space-y-2">
-                <label
-                  htmlFor="completed-scene"
-                  className="block text-base font-semibold"
-                >
-                  {t("sceneLabel")}
-                </label>
-                <select
-                  id="completed-scene"
-                  className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base"
-                  value={selected}
-                  onChange={(e) =>
-                    onSelect(e.target.value as CompletedSceneKind)
-                  }
-                >
-                  {room.scenes.map((item) => (
-                    <option key={item.kind} value={item.kind}>
-                      {t(`scenes.${item.kind}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button
-                className="min-h-11"
-                variant="outline"
-                onClick={onSceneRetry}
-                disabled={sceneLoading}
-              >
-                {t("sceneRetry")}
-              </Button>
-              <div aria-busy={sceneLoading} aria-live="polite">
-                {sceneLoading ? (
-                  <p role="status">{t("sceneLoading")}</p>
-                ) : sceneError ? (
-                  <p role="alert">{sceneError}</p>
-                ) : (
-                  scene && (
-                    <div className="space-y-4">
-                      <h2 className="text-lg font-bold">
-                        {t(`scenes.${selected}`)}
-                      </h2>
-                      {scene.scene.recordedAt !== null && (
-                        <p className="text-base text-muted-foreground">
-                          {t("recordedAt", {
-                            date: formatCompletedDate(
-                              scene.scene.recordedAt,
-                              locale,
-                            ),
-                          })}
-                        </p>
-                      )}
-                      {scene.board ? (
-                        <CompletedBoardView board={scene.board} />
-                      ) : (
-                        <p className="rounded-lg bg-muted/40 p-4 text-base leading-7">
-                          {t(`sceneStatus.${scene.scene.status}`)}
-                        </p>
-                      )}
-                    </div>
-                  )
-                )}
-              </div>
-            </div>
-          )}
+          {expanded ? <div id="completed-history">{history}</div> : null}
         </section>
       </RoomOutcomeView>
       {feedback ? <FeedbackPanel feedback={feedback} /> : null}

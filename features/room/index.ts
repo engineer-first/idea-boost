@@ -14,7 +14,10 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
-export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
+export {
+  localizeIdeaMapSettings,
+  resolveIdeaMapAxisLabels,
+} from "./logic/idea-map-axis";
 export {
   alternativesFromBoard,
   type OutcomeMapAlternatives,
