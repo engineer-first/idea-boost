@@ -91,6 +91,7 @@ export function CanvasZoomControls({
   onFitToNotes,
 }: CanvasZoomControlsProps) {
   const t = useTranslations("app.boardCanvas");
+  const zoomPercent = `${Math.round(zoom * 100)}%`;
   // スマホ縦は視野と移動の操作を指（1 本指で動かす・ピンチ）に任せ、共有中のリアクションだけを残す。
   const reactions = reactionControls?.(toolDisabled);
   const showsCompactTools =
@@ -332,10 +333,10 @@ export function CanvasZoomControls({
                   size="sm"
                   className={`${toolMotion.button} h-11 min-w-16 text-base tabular-nums max-[639px]:h-8 max-[639px]:min-w-14 max-[639px]:text-sm max-[399px]:min-w-12 max-[399px]:px-1`}
                   disabled={toolDisabled}
-                  aria-label={t("resetZoom")}
+                  aria-label={t("resetZoom", { percent: zoomPercent })}
                   onClick={onResetZoom}
                 >
-                  {Math.round(zoom * 100)}%
+                  {zoomPercent}
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top">{t("resetZoomHint")}</TooltipContent>

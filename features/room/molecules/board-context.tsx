@@ -87,6 +87,8 @@ export function BoardContext({
   // スマホ縦では決定事項を小さな札だけにし、押すと下のシートで全文を読む（A1）。
   // 盤面の上に本文のカードを広げず、付箋の場所を残す。
   const isPhoneBoard = usePhoneBoard();
+  // アイデアマップの広い幅では、札の帯に見出しと本文を1行で並べる。
+  const showsInlineContent = usesIdeaMapViewport && !isPhoneBoard;
   // 開いたシートはステップが変わるか広い幅になったら閉じ、狭い幅へ戻っても勝手に開き直さない。
   const [sheetState, setSheetState] = useState<{
     phaseKey: string;
@@ -214,7 +216,12 @@ export function BoardContext({
               <button
                 id={triggerId}
                 type="button"
-                aria-label={usesIdeaMapViewport ? disclosure.label : undefined}
+                // 帯に本文も見せるときは、見えている文字を見える順で読み上げ名に含める（WCAG 2.5.3）。
+                aria-label={
+                  showsInlineContent
+                    ? `${disclosure.label} ${disclosure.content}`
+                    : undefined
+                }
                 aria-expanded={isOpen}
                 aria-haspopup={isPhoneBoard ? "dialog" : undefined}
                 aria-controls={isPhoneBoard ? undefined : contentId}
@@ -251,7 +258,7 @@ export function BoardContext({
                   <span className="min-w-0 max-w-full truncate">
                     {disclosure.label}
                   </span>
-                  {usesIdeaMapViewport && !isPhoneBoard ? (
+                  {showsInlineContent ? (
                     <span
                       className="min-w-[2em] flex-1 basis-0 truncate font-normal text-muted-foreground"
                       title={disclosure.content ?? undefined}
