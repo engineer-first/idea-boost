@@ -415,7 +415,8 @@ describe("自分の AI をつなぐ", () => {
       </AiConnectProvider>,
     );
     const dialog = await openDialog();
-    const listen = within(dialog).getByRole("region", {
+    // 待ち受けの欄は、つながりを読み終えてから出る。
+    const listen = await within(dialog).findByRole("region", {
       name: "待ち受けを始める",
     });
     await act(async () => {
