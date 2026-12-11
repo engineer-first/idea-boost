@@ -2144,3 +2144,53 @@ describe("demo:notes:add", () => {
       expect(ClientMessageSchema.safeParse(message).success).toBe(false);
   });
 });
+
+describe("続きのキャンバスの成果の札（まとめマップ・次に試すこと）の位置", () => {
+  it("決まった札だけを、盤面の座標で動かせる", () => {
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "outcome-item:move",
+          item: "map",
+          x: 10,
+          y: -20,
+        }),
+      ),
+    ).toEqual({ type: "outcome-item:move", item: "map", x: 10, y: -20 });
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "outcome-item:move",
+          item: "nextSteps",
+          x: 0,
+          y: 0,
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
+  it("知らない札・余計な項目・座標でない値は弾く", () => {
+    for (const message of [
+      { type: "outcome-item:move", item: "prd", x: 0, y: 0 },
+      { type: "outcome-item:move", item: "map", x: 0, y: 0, roomId: "x" },
+      { type: "outcome-item:move", item: "map", x: "0", y: 0 },
+      { type: "outcome-item:move", item: "map", x: Number.NaN, y: 0 },
+    ])
+      expect(parseClientMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("動いた位置は全員に送り、入り直した人のスナップショットにも入る", () => {
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "outcome-item:moved",
+        position: { item: "nextSteps", x: 1, y: 2 },
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "outcome-item:moved",
+        position: { item: "map", x: 1, y: 2, extra: true },
+      }).success,
+    ).toBe(false);
+  });
+});

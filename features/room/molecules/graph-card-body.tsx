@@ -48,9 +48,12 @@ function chipLabel(
 export function GraphCardBody({
   card,
   number,
+  imageSrc,
 }: {
   card: GraphCard;
   number: number;
+  /** 成果に足した画面の絵。読み上げ名はカードのボタンが持つので、絵は飾りとして出す。 */
+  imageSrc?: string;
 }) {
   const t = useTranslations("app.outcomeGraph");
   const KindIcon =
@@ -73,9 +76,22 @@ export function GraphCardBody({
         ) : null}
         {card.mine ? <span className="ml-auto">{t("mine")}</span> : null}
       </span>
-      <span className="line-clamp-3 block text-sm font-semibold leading-6">
+      {/* 絵を出すカードも、並べ方が見込むカードの高さ（GRAPH_CARD_HEIGHT）に収まるよう、文を詰める。 */}
+      <span
+        className={`${imageSrc ? "line-clamp-1" : "line-clamp-3"} block text-sm font-semibold leading-6`}
+      >
         {card.instruction}
       </span>
+      {imageSrc ? (
+        // biome-ignore lint/performance/noImgElement: 元の成果の API が返す画面の絵。next/image の最適化を通さない（ログインの Cookie で読む）。
+        <img
+          src={imageSrc}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className="block h-12 w-full rounded-md border border-border bg-muted object-cover object-top"
+        />
+      ) : null}
       {card.kind === "prompt" ? (
         card.answer ? (
           <span className="block rounded-lg bg-secondary px-2.5 py-2">
@@ -92,7 +108,9 @@ export function GraphCardBody({
         )
       ) : null}
       {card.mockup?.liked ? (
-        <span className="line-clamp-3 block rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6">
+        <span
+          className={`${imageSrc ? "line-clamp-1" : "line-clamp-3"} block rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6`}
+        >
           {t("liked", { liked: card.mockup.liked })}
         </span>
       ) : null}

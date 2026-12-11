@@ -1149,6 +1149,10 @@
   "continuationGraph": {
     "title": "AI と PRD のカード"
   },
+  "continuationOutcome": {
+    "move": "{item}を動かす",
+    "step": "{date}になったら、{action}"
+  },
   "shareCard": {
     "title": "共有カードを作る",
     "items": "カードに載せる内容",
@@ -1626,6 +1630,17 @@
     "penToolHint": "ペンで描く（P）・蛍光ペン（Shift＋P）",
     "voteTool": "投票",
     "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
+  },
+  "boardMinimap": {
+    "label": "盤面の地図",
+    "goTo": "{area}へ移る",
+    "fitAll": "全体を表示",
+    "areas": {
+      "outcome": "成果",
+      "mockup": "モックアップ",
+      "ai": "AI",
+      "prd": "PRD"
+    }
   },
   "boardMapSize": {
     "ariaLabel": "2軸マップの広さ操作",

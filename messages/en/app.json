@@ -1383,6 +1383,10 @@
   "continuationGraph": {
     "title": "AI and PRD cards"
   },
+  "continuationOutcome": {
+    "move": "Move {item}",
+    "step": "On {date}, {action}"
+  },
   "shareCard": {
     "title": "Create a share card",
     "items": "Show on the card",
@@ -1860,6 +1864,17 @@
     "penToolHint": "Draw with a pen (P) or highlighter (Shift+P)",
     "voteTool": "Vote",
     "voteToolHint": "Place stickers to vote. Press again to leave"
+  },
+  "boardMinimap": {
+    "label": "Board map",
+    "goTo": "Go to {area}",
+    "fitAll": "Show everything",
+    "areas": {
+      "outcome": "Outcome",
+      "mockup": "Mockups",
+      "ai": "AI",
+      "prd": "PRD"
+    }
   },
   "boardMapSize": {
     "ariaLabel": "Idea map size controls",

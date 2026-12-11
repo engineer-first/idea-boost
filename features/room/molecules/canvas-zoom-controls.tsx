@@ -35,6 +35,8 @@ export type CanvasZoomControlsProps = {
   reactionControls?: (disabled: boolean) => ReactNode;
   moveHistory?: MoveHistoryControlsProps;
   showNavigationControls?: boolean;
+  /** 左下のズームの列を出すか。続きのキャンバスでは右下の地図のそばに出すので出さない。 */
+  showZoomBar?: boolean;
   interactionTool?: CanvasTool;
   onToolChange?: (tool: CanvasTool) => void;
   // フリーボードだけでペンを出す。流れに沿って進める画面には出さない。
@@ -70,6 +72,7 @@ export function CanvasZoomControls({
   reactionControls,
   moveHistory,
   showNavigationControls = true,
+  showZoomBar = true,
   interactionTool = "select",
   onToolChange,
   showPenTool = false,
@@ -91,7 +94,6 @@ export function CanvasZoomControls({
   onFitToNotes,
 }: CanvasZoomControlsProps) {
   const t = useTranslations("app.boardCanvas");
-  const zoomPercent = `${Math.round(zoom * 100)}%`;
   // スマホ縦は視野と移動の操作を指（1 本指で動かす・ピンチ）に任せ、共有中のリアクションだけを残す。
   const reactions = reactionControls?.(toolDisabled);
   const showsCompactTools =
@@ -300,87 +302,127 @@ export function CanvasZoomControls({
             {showsToolSwitch ? moreTools?.(toolButton) : null}
           </fieldset>
         ) : null}
-        {showNavigationControls ? (
-          <fieldset
-            className="board-hud pointer-events-auto relative flex max-w-full items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
-            data-testid="canvas-zoom-bar"
-            aria-label={t("canvasControls")}
-            aria-description={
+        {showNavigationControls && showZoomBar ? (
+          <CanvasZoomBar
+            zoom={zoom}
+            disabled={toolDisabled}
+            description={
               onToolChange ? t("navigationDescription") : t("zoomDescription")
             }
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={toolDisabled || zoom <= 0.01}
-                  aria-label={t("zoomOut")}
-                  className={toolButton}
-                  onClick={onZoomOut}
-                >
-                  <Minus aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{t("zoomOutHint")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={`${toolMotion.button} h-11 min-w-16 text-base tabular-nums max-[639px]:h-8 max-[639px]:min-w-14 max-[639px]:text-sm max-[399px]:min-w-12 max-[399px]:px-1`}
-                  disabled={toolDisabled}
-                  aria-label={t("resetZoom", { percent: zoomPercent })}
-                  onClick={onResetZoom}
-                >
-                  {zoomPercent}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{t("resetZoomHint")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={toolDisabled || zoom >= 4}
-                  aria-label={t("zoomIn")}
-                  className={toolButton}
-                  onClick={onZoomIn}
-                >
-                  <Plus aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{t("zoomInHint")}</TooltipContent>
-            </Tooltip>
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-6 w-px bg-border max-[639px]:h-5 max-[399px]:hidden"
-            />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={toolDisabled}
-                  aria-label={t("fitToNotes")}
-                  className={toolButton}
-                  onClick={onFitToNotes}
-                >
-                  <Maximize2 aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{t("fitToNotesHint")}</TooltipContent>
-            </Tooltip>
-          </fieldset>
+            onZoomOut={onZoomOut}
+            onResetZoom={onResetZoom}
+            onZoomIn={onZoomIn}
+            onFitToNotes={onFitToNotes}
+          />
         ) : null}
       </div>
     </TooltipProvider>
+  );
+}
+
+export type CanvasZoomBarProps = {
+  zoom: number;
+  disabled?: boolean;
+  /** 読み上げで伝える、この列の操作の説明。 */
+  description?: string;
+  /** 「全体を表示」の名前。省くと付箋全体の表示として名付ける。 */
+  fitLabel?: string;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
+  onZoomIn: () => void;
+  onFitToNotes: () => void;
+};
+
+/** 縮小・倍率（押すと 100%）・拡大・全体を表示の横の列。左下のズームの列と右下の地図で使う。 */
+export function CanvasZoomBar({
+  zoom,
+  disabled = false,
+  description,
+  fitLabel,
+  onZoomOut,
+  onResetZoom,
+  onZoomIn,
+  onFitToNotes,
+}: CanvasZoomBarProps) {
+  const t = useTranslations("app.boardCanvas");
+  const zoomPercent = `${Math.round(zoom * 100)}%`;
+  const toolButton = `${toolMotion.button} size-11 [&_svg:not([class*='size-'])]:size-5 max-[639px]:size-8 max-[639px]:[&_svg:not([class*='size-'])]:size-4`;
+  return (
+    <fieldset
+      className="board-hud pointer-events-auto relative flex max-w-full items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
+      data-testid="canvas-zoom-bar"
+      aria-label={t("canvasControls")}
+      aria-description={description}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled || zoom <= 0.01}
+            aria-label={t("zoomOut")}
+            className={toolButton}
+            onClick={onZoomOut}
+          >
+            <Minus aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("zoomOutHint")}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={`${toolMotion.button} h-11 min-w-16 text-base tabular-nums max-[639px]:h-8 max-[639px]:min-w-14 max-[639px]:text-sm max-[399px]:min-w-12 max-[399px]:px-1`}
+            disabled={disabled}
+            aria-label={t("resetZoom", { percent: zoomPercent })}
+            onClick={onResetZoom}
+          >
+            {zoomPercent}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("resetZoomHint")}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled || zoom >= 4}
+            aria-label={t("zoomIn")}
+            className={toolButton}
+            onClick={onZoomIn}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("zoomInHint")}</TooltipContent>
+      </Tooltip>
+      <span
+        aria-hidden="true"
+        className="mx-0.5 h-6 w-px bg-border max-[639px]:h-5 max-[399px]:hidden"
+      />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled}
+            aria-label={fitLabel ?? t("fitToNotes")}
+            className={toolButton}
+            onClick={onFitToNotes}
+          >
+            <Maximize2 aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("fitToNotesHint")}</TooltipContent>
+      </Tooltip>
+    </fieldset>
   );
 }
 

@@ -33,6 +33,8 @@ export type ContinuationGraphLayerProps = {
   onMove: (id: string, x: number, y: number) => void;
   /** 引きずり始めたら true、離したら false。引きずっている間は頼む欄を隠す。 */
   onDraggingChange?: (dragging: boolean) => void;
+  /** 成果に足した画面の絵の場所。絵のある画面のカードに小さく出す。 */
+  imageSrcOf?: (cardId: string) => string;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -89,6 +91,7 @@ export function ContinuationGraphLayer({
   onSelect,
   onMove,
   onDraggingChange,
+  imageSrcOf,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -252,7 +255,13 @@ export function ContinuationGraphLayer({
                   );
                 }}
               >
-                <GraphCardBody card={card} number={index + 1} />
+                <GraphCardBody
+                  card={card}
+                  number={index + 1}
+                  imageSrc={
+                    card.mockup?.image ? imageSrcOf?.(card.id) : undefined
+                  }
+                />
               </button>
             </li>
           );

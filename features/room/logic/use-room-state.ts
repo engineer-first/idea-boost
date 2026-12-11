@@ -16,6 +16,7 @@ import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type {
   GraphCardPosition,
+  OutcomeItemPosition,
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -60,6 +61,7 @@ import {
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
+  applyOutcomeItemPositionsServerMessage,
   applyOutcomePublishedServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
@@ -119,6 +121,7 @@ export type UseRoomStateResult = {
   prdCard: PrdCard | null;
   /** 続きのキャンバスで動かした AI と PRD のカードの位置（ADR 0059）。 */
   graphPositions: GraphCardPosition[];
+  outcomeItemPositions: OutcomeItemPosition[];
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
@@ -175,6 +178,9 @@ export function useRoomState(options: {
   );
   const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
   const [graphPositions, setGraphPositions] = useState<GraphCardPosition[]>([]);
+  const [outcomeItemPositions, setOutcomeItemPositions] = useState<
+    OutcomeItemPosition[]
+  >([]);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
@@ -284,6 +290,9 @@ export function useRoomState(options: {
         applyContinuationServerMessage(current, message),
       );
       setPrdCard((current) => applyPrdCardServerMessage(current, message));
+      setOutcomeItemPositions((current) =>
+        applyOutcomeItemPositionsServerMessage(current, message),
+      );
       setGraphPositions((current) =>
         applyGraphPositionsServerMessage(current, message),
       );
@@ -344,6 +353,7 @@ export function useRoomState(options: {
     continuation,
     prdCard,
     graphPositions,
+    outcomeItemPositions,
     boardFeatures,
     noteStyle,
     aiSeats,

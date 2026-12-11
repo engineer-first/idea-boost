@@ -47,6 +47,8 @@ import {
 import {
   graphPositionHandlers,
   graphPositionsForSnapshot,
+  outcomeItemPositionHandlers,
+  outcomeItemPositionsForSnapshot,
 } from "./continuation-board-positions";
 import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
@@ -339,6 +341,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...stitchPromptHandlers,
   ...prdCardHandlers,
   ...graphPositionHandlers,
+  ...outcomeItemPositionHandlers,
   ...aiRequestHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
@@ -3027,6 +3030,7 @@ export class RoomDO extends DurableObject {
       continuation: readContinuation(this.sql) ?? undefined,
       prdCard: prdCardForSnapshot(this.sql),
       graphPositions: graphPositionsForSnapshot(this.sql),
+      outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),
       // 下書きは本人の分だけ入れる。
       stitchPrompt:

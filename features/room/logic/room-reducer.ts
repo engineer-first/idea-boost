@@ -1,5 +1,6 @@
 import type {
   GraphCardPosition,
+  OutcomeItemPosition,
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -255,6 +256,19 @@ export function applyGraphPositionsServerMessage(
     : [...state, position];
 }
 
+// 続きのキャンバスのまとめマップと次に試すことの札の盤面の位置。真実は RoomDO にある。
+export function applyOutcomeItemPositionsServerMessage(
+  state: OutcomeItemPosition[],
+  message: ServerMessage,
+): OutcomeItemPosition[] {
+  if (message.type === "snapshot") return message.outcomeItemPositions ?? [];
+  if (message.type !== "outcome-item:moved") return state;
+  const { position } = message;
+  return state.some((item) => item.item === position.item)
+    ? state.map((item) => (item.item === position.item ? position : item))
+    : [...state, position];
+}
+
 // フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
 export function applyBoardStrokeServerMessage(
   state: BoardStroke[],
@@ -458,6 +472,7 @@ export function applyMemberServerMessage(
     case "free-investment:result":
     case "prd-card:updated":
     case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -570,6 +585,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:result":
     case "prd-card:updated":
     case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -686,6 +702,7 @@ export function applyDecisionServerMessage(
     case "free-investment:result":
     case "prd-card:updated":
     case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -816,6 +833,7 @@ export function applyPhaseServerMessage(
     case "free-investment:result":
     case "prd-card:updated":
     case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":

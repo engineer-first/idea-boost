@@ -405,6 +405,11 @@ export type RoomBoardCanvasProps = {
   currentUserId?: string;
   // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
   continuation?: RoomContinuation | null;
+  /**
+   * 右下の地図（続きのキャンバス）。渡すと、盤面を動かす操作（ズーム・全体を表示）を地図のそばにまとめ、
+   * 左下のズームの列は出さない。スマホ縦は指で動かすので出さない。
+   */
+  boardMap?: ReactNode;
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
@@ -577,6 +582,7 @@ export function RoomBoardCanvas({
   noteCreationReceipt,
   currentUserId,
   continuation = null,
+  boardMap,
   strokes = NO_STROKES,
   onAddStroke,
   onDeleteStroke,
@@ -2099,6 +2105,7 @@ export function RoomBoardCanvas({
     );
   }
 
+  const showsBoardMap = boardMap != null && !isPhoneBoard;
   const canvasZoomControls = (
     <LiveCameraView live={liveCamera} fallback={camera}>
       {(live) => (
@@ -2106,6 +2113,7 @@ export function RoomBoardCanvas({
           reactionControls={reactionControls}
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
+          showZoomBar={!showsBoardMap}
           compactTools={isPhoneBoard && phase.kind === "free"}
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
@@ -2439,6 +2447,16 @@ export function RoomBoardCanvas({
             </span>
           </div>
         </div>
+        {showsBoardMap ? (
+          <div
+            // 右の欄（PRD・画面の指示）を開いている間は、欄の左に寄せる。
+            className="pointer-events-none absolute right-3 bottom-3 z-40 min-[1100px]:[body:has([data-board-side-panel])_&]:right-[29rem]"
+            data-testid="board-map-hud"
+            data-board-fit-edge="right"
+          >
+            {boardMap}
+          </div>
+        ) : null}
         <div
           className="absolute inset-0"
           hidden={
@@ -3127,7 +3145,8 @@ export function RoomBoardCanvas({
           <div
             ref={bottomHudRef}
             data-board-fit-edge="bottom"
-            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"
+            // 右下の地図があるときは、地図の左までに収める（右の欄の間は欄と地図の左）。
+            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem] ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
             {penActive ? (

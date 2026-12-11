@@ -28,6 +28,7 @@ import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
 type Rect = { x: number; y: number; width: number; height: number };
 
 const NO_OBSTACLES: Rect[] = [];
+const NO_AREAS = { mockup: NO_OBSTACLES, ai: NO_OBSTACLES };
 const NO_CARDS: never[] = [];
 
 // 頼む欄をカードの上に出すのに要る、画面の上端からの余白（画面の px）。
@@ -55,6 +56,8 @@ export type ContinuationGraph = {
   actions: { boxes: Rect[]; node: ReactNode; topClearance: number } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
   obstacles: Rect[];
+  /** 右下の地図の区画。成果に足した画面のカードと、それ以外（AI と PRD）のカードの枠。 */
+  areas: { mockup: Rect[]; ai: Rect[] };
 };
 
 /**
@@ -138,6 +141,22 @@ export function useContinuationGraph({
       })),
     [placed],
   );
+  const areas = useMemo(() => {
+    const rectOf = (id: string) => {
+      const point = placed.get(id);
+      return point
+        ? [{ ...point, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }]
+        : [];
+    };
+    return {
+      mockup: cards.flatMap((card) =>
+        card.kind === "mockup" ? rectOf(card.id) : [],
+      ),
+      ai: cards.flatMap((card) =>
+        card.kind === "mockup" ? [] : rectOf(card.id),
+      ),
+    };
+  }, [cards, placed]);
 
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
     const parents = [...selected];
@@ -161,7 +180,12 @@ export function useContinuationGraph({
   }
 
   if (!originRoomId || !graph || !layout || cards.length === 0)
-    return { layer: null, actions: null, obstacles: NO_OBSTACLES };
+    return {
+      layer: null,
+      actions: null,
+      obstacles: NO_OBSTACLES,
+      areas: NO_AREAS,
+    };
 
   const labelOf = (id: string) => t("number", { n: numberOf.get(id) ?? 0 });
   const readable = only?.answer
@@ -181,6 +205,9 @@ export function useContinuationGraph({
           onSelect={(id, add) => onSelect(id, add || merging)}
           onMove={onMove}
           onDraggingChange={setDragging}
+          imageSrcOf={(cardId) =>
+            `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
+          }
         />
         <GraphAnswerDialog
           readable={readable}
@@ -232,5 +259,6 @@ export function useContinuationGraph({
           }
         : null,
     obstacles,
+    areas,
   };
 }

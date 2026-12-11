@@ -133,6 +133,10 @@ export type RoomBoardInteractions = {
   onResetZoom: () => void;
   /** 範囲が見えなければ、倍率を変えずに見える所まで寄せる（書いている付箋・キーで選んだ付箋）。 */
   onRevealBounds?: (bounds: CanvasBounds) => void;
+  /** 範囲が丸ごと見えるように合わせる（右下の地図で区画へ移る）。 */
+  onFitBounds?: (bounds: CanvasBounds, options?: { smooth?: boolean }) => void;
+  /** 板の 1 点を、今の倍率のまま画面の真ん中にする（右下の地図を引きずる）。 */
+  onCenterOn?: (center: CanvasPoint) => void;
   onFitToNotes: (
     insets?: CanvasFitInsets,
     options?: { smooth?: boolean },
@@ -257,6 +261,8 @@ export function useRoomBoardInteractions({
     worldPointFromClient,
     fitToNotes,
     revealBounds,
+    fitBounds,
+    centerOn,
     zoomIn,
     zoomOut,
     resetZoom,
@@ -964,6 +970,8 @@ export function useRoomBoardInteractions({
     onResetZoom: resetZoom,
     onFitToNotes: fitToNotes,
     onRevealBounds: revealBounds,
+    onFitBounds: fitBounds,
+    onCenterOn: centerOn,
     onPointerMove: handleBoardPointerMove,
     onPointerEnd: handleBoardPointerEnd,
     onPointerCancel: (event) => {
