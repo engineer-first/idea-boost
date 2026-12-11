@@ -5,6 +5,7 @@
 //   を返すことを保証する（接続維持の挙動は workers/room-protocol.spec.ts）
 import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
+import { BOARD_STROKE_LIMIT } from "./board-stroke";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
   ClientMessageSchema,
@@ -1975,6 +1976,30 @@ describe("フリーボードのペン", () => {
     expect(
       ClientMessageSchema.parse({ type: "stroke:delete", strokeId: stroke.id }),
     ).toMatchObject({ type: "stroke:delete" });
+  });
+
+  it("消しゴムの 1 なぞりで消す線と、取り消しで戻す線を、まとめて id で送れる", () => {
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      expect(
+        ClientMessageSchema.parse({ type, strokeIds: [stroke.id] }),
+      ).toMatchObject({ type, strokeIds: [stroke.id] });
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: [] }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({
+          type,
+          strokeIds: Array.from(
+            { length: BOARD_STROKE_LIMIT + 1 },
+            () => stroke.id,
+          ),
+        }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: ["not-a-guid"] })
+          .success,
+      ).toBe(false);
+    }
   });
 
   it("サーバーは描いた人つきの線と、消えた線の id を届ける", () => {

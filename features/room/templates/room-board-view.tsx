@@ -438,7 +438,8 @@ export type RoomBoardViewProps = {
   /** フリーボードの発表ごとの投資（ADR 0049）で、今の案に額を入れる欄。盤面の下に積む。 */
   freeInvestmentControl?: ReactNode;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
-  onDeleteStroke?: (strokeId: string) => void;
+  onEraseStrokes?: (strokeIds: string[]) => void;
+  onRestoreStrokes?: (strokeIds: string[]) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
   branches?: readonly BoardBranch[];
   onGrowBranch?: (
@@ -641,7 +642,8 @@ export function RoomBoardView({
   freePresentationStatus,
   freeInvestmentControl,
   onAddStroke,
-  onDeleteStroke,
+  onEraseStrokes,
+  onRestoreStrokes,
   branches,
   onGrowBranch,
   branchDraftColor,
@@ -3532,7 +3534,8 @@ export function RoomBoardView({
                 boardMap={boardMap}
                 strokes={strokes}
                 onAddStroke={onAddStroke}
-                onDeleteStroke={onDeleteStroke}
+                onEraseStrokes={onEraseStrokes}
+                onRestoreStrokes={onRestoreStrokes}
                 branches={branches}
                 onGrowBranch={onGrowBranch}
                 branchDraftColor={branchDraftColor}

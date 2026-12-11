@@ -154,6 +154,7 @@ import {
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
+import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
@@ -437,7 +438,8 @@ export type RoomBoardCanvasProps = {
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
-  onDeleteStroke?: (strokeId: string) => void;
+  onEraseStrokes?: (strokeIds: string[]) => void;
+  onRestoreStrokes?: (strokeIds: string[]) => void;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
   // onSettled は、足した子の付箋が届いたら その ID で、断られた・つなぎ直したら null で呼ぶ
@@ -610,7 +612,8 @@ export function RoomBoardCanvas({
   boardMap,
   strokes = NO_STROKES,
   onAddStroke,
-  onDeleteStroke,
+  onEraseStrokes,
+  onRestoreStrokes,
   branches = NO_BRANCHES,
   onGrowBranch,
   branchStartNoteId,
@@ -717,11 +720,18 @@ export function RoomBoardCanvas({
   });
   const penKind = pen.kind;
   const penColor = pen.color;
-  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。
+  // 自分が描いた線・消しゴムの 1 なぞりを、1 回ずつ取り消し・やり直しできるようにする。
+  const penHistory = usePenHistory({
+    erase: (strokeIds) => onEraseStrokes?.(strokeIds),
+    restore: (strokeIds) => onRestoreStrokes?.(strokeIds),
+  });
+  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。ペンを持っている間の
+  // Ctrl/⌘+Z・Shift+Z は、ペンの取り消し・やり直しにする。
   usePenShortcuts({
     enabled: penAvailable,
     active: penActive,
     onPick: pen.pickFromKey,
+    history: penActive && !isDisconnected ? penHistory : null,
   });
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
   const branchAvailable =
@@ -3283,9 +3293,14 @@ export function RoomBoardCanvas({
                         width: pen.width,
                         points,
                       });
+                      penHistory.recordDraw(id);
                       return id;
                     }}
-                    onErase={(strokeId) => onDeleteStroke?.(strokeId)}
+                    onErase={(strokeIds) => {
+                      if (!onEraseStrokes) return;
+                      onEraseStrokes(strokeIds);
+                      penHistory.recordErase(strokeIds);
+                    }}
                   />
                 )}
               </LiveCameraView>
@@ -3426,18 +3441,25 @@ export function RoomBoardCanvas({
                 color={penColor}
                 width={pen.width}
                 erasing={pen.erasing}
-                canUndo={latestOwnStroke !== null}
+                canUndo={penHistory.canUndo || latestOwnStroke !== null}
                 disabled={isDisconnected}
                 onKindChange={(kind) => pen.pickKind(kind, "click")}
                 onColorChange={pen.pickColor}
                 onWidthChange={pen.pickWidth}
                 onErasingChange={(erasing) => pen.setErasing(erasing, "click")}
                 onUndo={() => {
+                  // この画面で描いた・消した操作を新しい順に戻す。入り直した後などで履歴が
+                  // 無ければ、自分が最後に描いてまだ板にある線を消す。
+                  if (penHistory.canUndo) {
+                    pen.noteUndo();
+                    penHistory.undo();
+                    return;
+                  }
                   if (!latestOwnStroke) return;
                   pen.noteUndo();
                   undoingStrokeIds.current.add(latestOwnStroke.id);
                   setUndoCount((count) => count + 1);
-                  onDeleteStroke?.(latestOwnStroke.id);
+                  onEraseStrokes?.([latestOwnStroke.id]);
                 }}
               />
             ) : freeVoting ? null : freeModeControl ? (

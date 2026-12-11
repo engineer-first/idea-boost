@@ -264,7 +264,7 @@ ORDER BY clicks DESC
 | `free_board_decide_mode` | 右上の「タイマー・投票・決定」で決定するモードに入った・抜けた                                           | `action`：`enter`・`leave`                                                                                                                                           |
 | `free_board_timer`       | フリーボードの右上の「タイマー・投票・決定」でタイマーを始めた・1 分足した・一時停止・再開・リセットした | `action`：`start`・`extend`・`pause`・`resume`・`reset`。`minutes`（`start` のとき）：始めた長さ（分）                                                               |
 | `free_board_group`       | フリーボードで選んだ付箋をグループにした・グループを解いた                                               | `action`：`group`・`ungroup`                                                                                                                                         |
-| `free_board_pen`         | フリーボードのペンの種類・色・太さを変えた、消しゴムを選んだ、自分の線を取り消した                       | `action`：`kind`・`color`・`width`・`eraser`・`undo`。`kind`（`action` が `kind` のとき）：`pen`・`highlighter`。`via`：`click`・`key`（色や線の形・位置は送らない） |
+| `free_board_pen`         | フリーボードのペンの種類・色・太さを変えた、消しゴムを選んだ、ペンの操作を取り消した                     | `action`：`kind`・`color`・`width`・`eraser`・`undo`。`kind`（`action` が `kind` のとき）：`pen`・`highlighter`。`via`：`click`・`key`（色や線の形・位置は送らない） |
 
 成果画面の PRD の入力欄で「/」の呼び出しが使われているか、どの項目が選ばれたか、表を広げているかを見るイベント（本文・入れた文は送らない）：
 

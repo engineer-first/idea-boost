@@ -207,6 +207,141 @@ describe("フリーボードのペン", () => {
     expect(snapshot.strokes).toBeUndefined();
   });
 
+  it("消しゴムの 1 なぞりで消す線は 1 回で送り、全員の板から消え、入り直しても戻らない", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const lines = [stroke(), stroke(), stroke()];
+    for (const line of lines) {
+      send(a, { type: "stroke:add", stroke: line });
+      await replyOf(b, "stroke:added");
+    }
+    // 消えていない線と、もう無い線が混ざっていても、あるものだけ消す。
+    const gone = crypto.randomUUID();
+    send(b, {
+      type: "stroke:erase",
+      strokeIds: [lines[0].id, gone, lines[2].id],
+    });
+    const deleted = [
+      await replyOf(a, "stroke:deleted"),
+      await replyOf(a, "stroke:deleted"),
+    ].map((message) => (message as { strokeId: string }).strokeId);
+    expect(deleted.sort()).toEqual([lines[0].id, lines[2].id].sort());
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      strokes: [{ id: lines[1].id }],
+    });
+  });
+
+  it("消した線は取り消しで、描いた人と並びを保って全員の板に戻る", async () => {
+    const { roomId, owner, peer, a, b } = await setup("free");
+    const first = stroke();
+    const second = stroke({ color: "red" });
+    send(a, { type: "stroke:add", stroke: first });
+    await replyOf(b, "stroke:added");
+    send(a, { type: "stroke:add", stroke: second });
+    await replyOf(b, "stroke:added");
+    send(b, { type: "stroke:erase", strokeIds: [first.id, second.id] });
+    await replyOf(a, "stroke:deleted");
+    await replyOf(a, "stroke:deleted");
+    send(b, { type: "stroke:restore", strokeIds: [first.id, second.id] });
+    const restored = [
+      await replyOf(a, "stroke:added"),
+      await replyOf(a, "stroke:added"),
+    ];
+    expect(restored).toEqual([
+      { type: "stroke:added", stroke: { ...first, authorId: owner.sub } },
+      { type: "stroke:added", stroke: { ...second, authorId: owner.sub } },
+    ]);
+    const again = await connectRoomAs(peer, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      strokes: [{ id: first.id }, { id: second.id }],
+    });
+  });
+
+  it("消えていない線・知らない線を戻そうとしても、何もしない", async () => {
+    const { a, b } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    await replyOf(b, "stroke:added");
+    send(b, {
+      type: "stroke:restore",
+      strokeIds: [line.id, crypto.randomUUID()],
+    });
+    await expect(replyOf(a, "stroke:added")).rejects.toThrow();
+  });
+
+  it("二人が同じ線を同時に消しても、消えるのは 1 回だけ", async () => {
+    const { a, b } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(b, "stroke:added");
+    send(a, { type: "stroke:erase", strokeIds: [line.id] });
+    send(b, { type: "stroke:erase", strokeIds: [line.id] });
+    await replyOf(a, "stroke:deleted");
+    await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
+  });
+
+  it("流れに沿って進めるときは、消すのも戻すのも受けない", async () => {
+    const { a } = await setup("flow");
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      send(a, { type, strokeIds: [crypto.randomUUID()] });
+      expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    }
+  });
+
+  it("消した線を戻すと板の上限を超えるときは、戻さずに知らせる", async () => {
+    const { roomId, owner, a } = await setup("free");
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    send(a, { type: "stroke:erase", strokeIds: [line.id] });
+    await replyOf(a, "stroke:deleted");
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < BOARD_STROKE_LIMIT; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_strokes(id,author_id,color,width,points_json,point_count,created_at) VALUES(?,?,'black',2,'[0,0,1,1]',2,?)",
+          crypto.randomUUID(),
+          owner.sub,
+          i,
+        );
+    });
+    send(a, { type: "stroke:restore", strokeIds: [line.id] });
+    expect(await replyOf(a, "error")).toMatchObject({
+      code: "forbidden",
+      kind: "failure",
+    });
+  });
+
+  it("消した線の控えは上限までで、古いものから片づける", async () => {
+    const { roomId, owner, a } = await setup("free");
+    await runInRoomDO(roomId, (_room, state) => {
+      for (let i = 0; i < BOARD_STROKE_LIMIT * 2; i++)
+        state.storage.sql.exec(
+          "INSERT INTO board_strokes(id,author_id,color,width,points_json,point_count,created_at,deleted_at) VALUES(?,?,'black',2,'[0,0,1,1]',2,?,?)",
+          crypto.randomUUID(),
+          owner.sub,
+          i,
+          Date.now() - 1000 + i,
+        );
+    });
+    const line = stroke();
+    send(a, { type: "stroke:add", stroke: line });
+    await replyOf(a, "stroke:added");
+    send(a, { type: "stroke:erase", strokeIds: [line.id] });
+    await replyOf(a, "stroke:deleted");
+    const count = await runInRoomDO(roomId, (_room, state) =>
+      Number(
+        state.storage.sql.exec("SELECT COUNT(*) AS n FROM board_strokes").one()
+          .n,
+      ),
+    );
+    expect(count).toBeLessThanOrEqual(BOARD_STROKE_LIMIT * 2);
+  });
+
   it("同じ線を続けて消しても（取り消しの連打・二人が同時に消す）、2 回目は何もしない", async () => {
     const { a, b } = await setup("free");
     const line = stroke();

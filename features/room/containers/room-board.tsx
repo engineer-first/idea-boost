@@ -997,8 +997,13 @@ export function RoomBoard({
     (stroke: BoardStrokeDraft) => send({ type: "stroke:add", stroke }),
     [send],
   );
-  const handleDeleteStroke = useCallback(
-    (strokeId: string) => send({ type: "stroke:delete", strokeId }),
+  // 消しゴムの 1 なぞりで消す線と、取り消しで戻す線は、まとめて 1 回で送る。
+  const handleEraseStrokes = useCallback(
+    (strokeIds: string[]) => send({ type: "stroke:erase", strokeIds }),
+    [send],
+  );
+  const handleRestoreStrokes = useCallback(
+    (strokeIds: string[]) => send({ type: "stroke:restore", strokeIds }),
     [send],
   );
 
@@ -2784,7 +2789,8 @@ export function RoomBoard({
         boardPicks={boardAsk.boardPicks}
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
-        onDeleteStroke={handleDeleteStroke}
+        onEraseStrokes={handleEraseStrokes}
+        onRestoreStrokes={handleRestoreStrokes}
         branches={shownBranches}
         onGrowBranch={handleGrowBranch}
         branchDraftColor={

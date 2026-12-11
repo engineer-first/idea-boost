@@ -1,6 +1,12 @@
 "use client";
 
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import {
   BOARD_STROKE_MAX_POINTS,
   type BoardStroke,
@@ -9,12 +15,18 @@ import {
   type BoardStrokeWidth,
   simplifyStrokePoints,
 } from "@/contracts/board-stroke";
-import { findStrokeAt } from "../logic/board-strokes";
+import { findStrokeAt, findStrokesAlongSegment } from "../logic/board-strokes";
 import type { CanvasCamera } from "../logic/canvas-camera";
 import { BoardStrokePath } from "./board-strokes";
 
-// 消しゴムの当たりの幅（画面の px）。拡大率で割って盤面の座標にする。
+// 消しゴムの当たりの幅（画面の px）。拡大率で割って盤面の座標にし、拡大しても手ざわりを変えない。
+// 指は先が見えず太いので広くする。マウスでは、この幅の丸をカーソルにして当たる大きさを見せる。
 const ERASER_REACH_PX = 10;
+const ERASER_TOUCH_REACH_PX = 16;
+// 消す予定の線の濃さ。まだ板にあることが分かり、消える線だと見分けられる薄さ。
+const ERASE_MARK_OPACITY = 0.2;
+// 消しゴムの尾が消えるまでの長さ。
+const ERASER_TRAIL_MS = 200;
 // 描き終えた線が板に届くのを待つ長さ。届かなければ手元の線を外す。
 const COMMIT_WAIT_MS = 4000;
 
@@ -39,12 +51,25 @@ export type PenSurfaceProps = {
   strokes: readonly BoardStroke[];
   // 描き終えた線（盤面の座標）。送った線の id を返し、送れなかったら null。
   onCommit: (points: number[]) => string | null;
-  onErase: (strokeId: string) => void;
+  // 消しゴムの 1 なぞり（離したとき）で消す線。1 回の取り消しで全部戻る単位。
+  onErase: (strokeIds: string[]) => void;
+};
+
+type Point = { x: number; y: number };
+
+// 消しゴムの 1 なぞり。印（消す予定）は自分の画面だけに持ち、板には離したときだけ送る。
+type EraserSession = {
+  pointerId: number;
+  last: Point;
+  reach: number;
+  moved: boolean;
 };
 
 // ペンを選んでいる間だけ盤面に重ね、描く・消す操作を受ける。付箋の選択や盤面の移動には渡さない。
 // 描いている途中の線は画面の座標で手元に描き、描き終えたら盤面の座標にして送る。
 // 送った線は板に届くまで手元に描き続け、離した瞬間に線が消えて出直す（ちらつく）のを防ぐ。
+// 消しゴムは、なぞった線をその場で薄くし（消す予定の印）、離したときにまとめて消す。
+// Esc・Alt を押しながらなぞり直す・2 本目の指・途中で切れたなぞりでは、印を外して何も消さない。
 export function PenSurface({
   disabled = false,
   camera,
@@ -58,7 +83,31 @@ export function PenSurface({
 }: PenSurfaceProps) {
   const [draft, setDraft] = useState<number[] | null>(null);
   const drawing = useRef<{ pointerId: number; points: number[] } | null>(null);
-  const erased = useRef(new Set<string>());
+  const eraser = useRef<EraserSession | null>(null);
+  const [marks, setMarkState] = useState<ReadonlySet<string>>(new Set());
+  // 離したときに、まだ描き直していない最後の印まで送れるよう、印は手元にも持つ。
+  const marksRef = useRef<ReadonlySet<string>>(marks);
+  function setMarks(next: ReadonlySet<string>): void {
+    if (next === marksRef.current) return;
+    marksRef.current = next;
+    setMarkState(next);
+  }
+  // 離して送った線。板から消えるまで見せず、届かなければ少し待って戻す。
+  const [sentErase, setErasingSent] = useState<{
+    ids: ReadonlySet<string>;
+    sentAt: number;
+  } | null>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const trailRef = useRef<SVGPathElement>(null);
+  const trail = useRef<{ x: number; y: number; t: number }[]>([]);
+  const trailFrame = useRef<number | null>(null);
+  const present = new Set(strokes.map((stroke) => stroke.id));
+  // ほかの人が先に消した線は、印から静かに外す。
+  const markedIds = [...marks].filter((id) => present.has(id));
+  const erasedIds = sentErase
+    ? [...sentErase.ids].filter((id) => present.has(id))
+    : [];
+  if (sentErase && erasedIds.length === 0) setErasingSent(null);
   const [committed, setCommitted] = useState<readonly CommittedLine[]>([]);
   const arrived = committed.filter((line) =>
     strokes.some((stroke) => stroke.id === line.id),
@@ -85,6 +134,35 @@ export function PenSurface({
     return () => clearTimeout(timer);
   }, [committed]);
 
+  useEffect(() => {
+    if (!sentErase) return;
+    const timer = setTimeout(
+      () => setErasingSent(null),
+      Math.max(0, sentErase.sentAt + COMMIT_WAIT_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [sentErase]);
+
+  // なぞっている途中の Esc は、なぞりをやめる（板のほかの Esc には渡さない）。
+  const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !eraser.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelErasing();
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => cancelOnEscape(event);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (trailFrame.current !== null) cancelAnimationFrame(trailFrame.current);
+    },
+    [],
+  );
+
   function toWorld(
     event: PointerEvent<HTMLDivElement>,
     at: { clientX: number; clientY: number } = event,
@@ -99,22 +177,97 @@ export function PenSurface({
     };
   }
 
-  function erase(event: PointerEvent<HTMLDivElement>): void {
-    const hit = findStrokeAt(
+  function cancelErasing(): void {
+    eraser.current = null;
+    if (marksRef.current.size > 0) setMarks(new Set());
+  }
+
+  // 前の位置から今の位置までの区間に当たった線に印を付ける。Alt を押していれば印を外す。
+  function eraseAlong(
+    event: PointerEvent<HTMLDivElement>,
+    session: EraserSession,
+    to: Point,
+  ): void {
+    const hits = findStrokesAlongSegment(
       strokes,
-      toWorld(event),
-      ERASER_REACH_PX / camera.zoom,
+      session.last,
+      to,
+      session.reach,
     );
-    if (!hit || erased.current.has(hit.id)) return;
-    erased.current.add(hit.id);
-    onErase(hit.id);
+    session.last = to;
+    if (hits.length === 0) return;
+    const current = marksRef.current;
+    const changed = hits.some((hit) => current.has(hit.id) === !!event.altKey);
+    if (!changed) return;
+    const next = new Set(current);
+    for (const hit of hits) {
+      if (event.altKey) next.delete(hit.id);
+      else next.add(hit.id);
+    }
+    setMarks(next);
+  }
+
+  function finishErasing(): void {
+    const session = eraser.current;
+    eraser.current = null;
+    if (!session) return;
+    const ids = [...marksRef.current].filter((id) =>
+      strokes.some((stroke) => stroke.id === id),
+    );
+    setMarks(new Set());
+    if (ids.length === 0 || disabled) return;
+    setErasingSent({ ids: new Set(ids), sentAt: Date.now() });
+    onErase(ids);
+  }
+
+  // 消しゴムの丸を、指している所へ動かす（描き直さずに位置だけ変える）。
+  function moveCursor(event: PointerEvent<HTMLDivElement>): void {
+    const cursor = cursorRef.current;
+    if (!cursor) return;
+    const visible = event.pointerType !== "touch";
+    cursor.style.display = visible ? "block" : "none";
+    if (!visible) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    cursor.style.transform = `translate(${event.clientX - rect.left}px, ${event.clientY - rect.top}px)`;
+  }
+
+  // 消しゴムの尾。動かした跡を短く残し、すぐ消す。動きを控える設定では描かない。
+  function pushTrail(event: PointerEvent<HTMLDivElement>): void {
+    if (
+      typeof window === "undefined" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    trail.current.push({
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+      t: performance.now(),
+    });
+    if (trailFrame.current === null)
+      trailFrame.current = requestAnimationFrame(drawTrail);
+  }
+
+  function drawTrail(now: number): void {
+    trail.current = trail.current.filter(
+      (point) => now - point.t < ERASER_TRAIL_MS,
+    );
+    const path = trailRef.current;
+    if (path)
+      path.setAttribute(
+        "d",
+        trail.current.length > 1
+          ? `M${trail.current.map((point) => `${point.x} ${point.y}`).join("L")}`
+          : "",
+      );
+    trailFrame.current =
+      trail.current.length > 0 ? requestAnimationFrame(drawTrail) : null;
   }
 
   function finish(): void {
     const current = drawing.current;
     drawing.current = null;
     setDraft(null);
-    erased.current.clear();
     if (!current || current.points.length < 4) return;
     const points = fitStrokePoints(current.points, 1 / camera.zoom);
     const id = onCommit(points);
@@ -128,14 +281,16 @@ export function PenSurface({
   return (
     <div
       data-testid="pen-surface"
-      className={`absolute inset-0 z-10 touch-none ${disabled ? "cursor-not-allowed" : erasing ? "cursor-cell" : "cursor-crosshair"}`}
+      className={`absolute inset-0 z-10 touch-none ${disabled ? "cursor-not-allowed" : erasing ? "cursor-none" : "cursor-crosshair"}`}
       onPointerDown={(event) => {
         if (event.button !== 0 || disabled) return;
         event.stopPropagation();
-        // 2 本目の指が触れたら、描きかけの線を捨てて拡大・移動に任せる。
-        if (drawing.current && drawing.current.pointerId !== event.pointerId) {
+        // 2 本目の指が触れたら、描きかけの線・なぞりかけの消しゴムを捨てて拡大・移動に任せる。
+        const active = drawing.current ?? eraser.current;
+        if (active && active.pointerId !== event.pointerId) {
           drawing.current = null;
           setDraft(null);
+          cancelErasing();
           return;
         }
         try {
@@ -144,8 +299,22 @@ export function PenSurface({
           // 実際のポインターがない環境（テスト）では捕まえなくてよい。
         }
         if (erasing) {
-          drawing.current = { pointerId: event.pointerId, points: [] };
-          erase(event);
+          const point = toWorld(event);
+          const reach =
+            (event.pointerType === "touch"
+              ? ERASER_TOUCH_REACH_PX
+              : ERASER_REACH_PX) / camera.zoom;
+          eraser.current = {
+            pointerId: event.pointerId,
+            last: point,
+            reach,
+            moved: false,
+          };
+          // 押しただけなら、その下のいちばん上の線 1 本に印を付ける。
+          const hit = event.altKey ? null : findStrokeAt(strokes, point, reach);
+          setMarks(hit ? new Set([hit.id]) : new Set());
+          moveCursor(event);
+          pushTrail(event);
           return;
         }
         const point = toWorld(event);
@@ -156,12 +325,19 @@ export function PenSurface({
         setDraft([point.x, point.y]);
       }}
       onPointerMove={(event) => {
-        const current = drawing.current;
-        if (!current || current.pointerId !== event.pointerId) return;
-        if (erasing) {
-          erase(event);
+        if (erasing) moveCursor(event);
+        const session = eraser.current;
+        if (erasing && session && session.pointerId === event.pointerId) {
+          session.moved = true;
+          // 速く動かしたときにまとめて届く途中の位置も、順に区間でつなぐ。
+          const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+          for (const sample of samples.length > 0 ? samples : [event])
+            eraseAlong(event, session, toWorld(event, sample));
+          pushTrail(event);
           return;
         }
+        const current = drawing.current;
+        if (!current || current.pointerId !== event.pointerId) return;
         // 速く動かすと、ブラウザは画面の書き換えまでの途中の位置を 1 回にまとめて届ける。
         // 途中の位置も線に入れ、点の間が開いて丸が角張るのを防ぐ。
         const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
@@ -171,13 +347,63 @@ export function PenSurface({
         }
         setDraft([...current.points]);
       }}
-      onPointerUp={finish}
+      onPointerLeave={() => {
+        if (cursorRef.current) cursorRef.current.style.display = "none";
+      }}
+      onPointerUp={(event) => {
+        if (eraser.current?.pointerId === event.pointerId) {
+          finishErasing();
+          return;
+        }
+        if (eraser.current) return;
+        finish();
+      }}
       onPointerCancel={() => {
         drawing.current = null;
         setDraft(null);
-        erased.current.clear();
+        cancelErasing();
       }}
     >
+      {markedIds.length > 0 ? (
+        // 消す予定の線は、板の線をその場で薄くする（自分の画面だけ。板には送らない）。
+        <style data-testid="eraser-marks">
+          {strokeRule(markedIds, `opacity:${ERASE_MARK_OPACITY}`)}
+        </style>
+      ) : null}
+      {erasedIds.length > 0 ? (
+        <style data-testid="eraser-erased">
+          {strokeRule(erasedIds, "visibility:hidden")}
+        </style>
+      ) : null}
+      {erasing && !disabled ? (
+        <>
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          >
+            <path
+              ref={trailRef}
+              fill="none"
+              stroke="var(--ib-color-muted)"
+              strokeOpacity={0.35}
+              strokeWidth={ERASER_REACH_PX}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <div
+            ref={cursorRef}
+            aria-hidden="true"
+            data-testid="eraser-cursor"
+            className="pointer-events-none absolute top-0 left-0 hidden rounded-full border-[1.5px] border-muted-foreground bg-background/60"
+            style={{
+              width: ERASER_REACH_PX * 2,
+              height: ERASER_REACH_PX * 2,
+              margin: -ERASER_REACH_PX,
+            }}
+          />
+        </>
+      ) : null}
       {committed.length > 0 || (draft && draft.length >= 4) ? (
         <svg
           aria-hidden="true"
@@ -198,6 +424,11 @@ export function PenSurface({
       ) : null}
     </div>
   );
+}
+
+// 板の線（data-stroke-id）の見た目を変える規則。id は板が決めた形（guid）なので、そのまま書ける。
+function strokeRule(ids: readonly string[], declaration: string): string {
+  return `${ids.map((id) => `[data-stroke-id="${id}"]`).join(",")}{${declaration}}`;
 }
 
 // 画面で 1px より近い点を捨て、それでも板が受ける点の数を超える長い線は、間を広げて収める。

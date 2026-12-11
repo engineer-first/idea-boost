@@ -15,17 +15,21 @@ export type BoardStrokeLine = Pick<
 >;
 
 // 1 本の線。板の線・描いている途中の線・送って届く前の線を、同じ形・同じ見た目で描く。
+// 板の線には strokeId を付け、消しゴムがその場で薄くする・隠す目印にする。
 export function BoardStrokePath({
   stroke,
   testId,
+  strokeId,
 }: {
   stroke: Omit<BoardStrokeLine, "id">;
   testId?: string;
+  strokeId?: string;
 }) {
   const highlighter = stroke.kind === "highlighter";
   return (
     <path
       data-testid={testId}
+      data-stroke-id={strokeId}
       data-stroke-kind={stroke.kind}
       d={strokePath(stroke.points)}
       fill="none"
@@ -58,6 +62,7 @@ export function BoardStrokes({
           key={stroke.id}
           stroke={stroke}
           testId="board-stroke"
+          strokeId={stroke.id}
         />
       ))}
     </svg>

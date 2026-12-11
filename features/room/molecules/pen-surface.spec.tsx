@@ -44,6 +44,38 @@ function draw(surface: HTMLElement): void {
   fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 30 });
 }
 
+// 薄くしている（消す予定の）線と、離して消している途中の線の id。
+function markedIds(): string[] {
+  return idsIn("eraser-marks");
+}
+function hiddenIds(): string[] {
+  return idsIn("eraser-erased");
+}
+function idsIn(testId: string): string[] {
+  const text = screen.queryByTestId(testId)?.textContent ?? "";
+  return [...text.matchAll(/data-stroke-id="([^"]+)"/g)].map((m) => m[1]);
+}
+
+// 盤面の (25, 2) から (40, -1) へなぞる。どちらも既定の線の上。
+function eraseAcross(
+  surface: HTMLElement,
+  pointerType: "mouse" | "touch" = "mouse",
+): void {
+  fireEvent.pointerDown(surface, {
+    pointerId: 1,
+    button: 0,
+    pointerType,
+    clientX: 110,
+    clientY: 34,
+  });
+  fireEvent.pointerMove(surface, {
+    pointerId: 1,
+    pointerType,
+    clientX: 140,
+    clientY: 28,
+  });
+}
+
 describe("ペンで描く面", () => {
   it("画面の位置を盤面の座標（視点と拡大率を戻した値）にして、描き終えたら 1 本送る", () => {
     const { surface, onCommit } = setup();
@@ -130,7 +162,7 @@ describe("ペンで描く面", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("消しゴムでなぞると当たった線を 1 回だけ消し、線は描かない", () => {
+  it("消しゴムでなぞると線は描かず、離すまでは消さない。離すと当たった線を 1 回で消す", () => {
     const { surface, onCommit, onErase } = setup({ erasing: true });
     // 盤面の (25, 2) と (40, -1)。どちらも線の上。
     fireEvent.pointerDown(surface, {
@@ -140,9 +172,153 @@ describe("ペンで描く面", () => {
       clientY: 34,
     });
     fireEvent.pointerMove(surface, { pointerId: 1, clientX: 140, clientY: 28 });
+    expect(onErase).not.toHaveBeenCalled();
+    expect(markedIds()).toEqual([line.id]);
     fireEvent.pointerUp(surface, { pointerId: 1, clientX: 140, clientY: 28 });
-    expect(onErase).toHaveBeenCalledExactlyOnceWith(line.id);
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id]);
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("速くなぞって、前の位置と今の位置の間で横切った線もまとめて消す", () => {
+    const crossing = buildStroke({
+      id: "55555555-5555-4555-8555-555555555555",
+      points: [60, -50, 60, 50],
+    });
+    const { surface, onErase } = setup({
+      erasing: true,
+      strokes: [line, crossing],
+    });
+    // 盤面の (0, 40) から (100, -40)。2 本とも間で横切る。
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 60,
+      clientY: 110,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 260,
+      clientY: -50,
+    });
+    expect(markedIds().sort()).toEqual([line.id, crossing.id].sort());
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).toHaveBeenCalledOnce();
+    expect(onErase.mock.calls[0][0].sort()).toEqual(
+      [line.id, crossing.id].sort(),
+    );
+  });
+
+  it("押しただけ（動かさない）なら、その下のいちばん上の線を 1 本だけ消す", () => {
+    const over = buildStroke({
+      id: "55555555-5555-4555-8555-555555555555",
+      points: [0, 0, 100, 0],
+    });
+    const { surface, onErase } = setup({
+      erasing: true,
+      strokes: [line, over],
+    });
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 110,
+      clientY: 30,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 110, clientY: 30 });
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([over.id]);
+  });
+
+  it("Esc を押すと印を外し、離しても何も消さない", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface);
+    expect(markedIds()).toEqual([line.id]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("Alt を押しながらなぞり直すと、印の付いた線から印を外す", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface);
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 110,
+      clientY: 34,
+      altKey: true,
+    });
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("2 本目の指が触れたら（拡大・移動）、そのなぞりは捨てて何も消さない", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface, "touch");
+    fireEvent.pointerDown(surface, {
+      pointerId: 2,
+      button: 0,
+      pointerType: "touch",
+      clientX: 300,
+      clientY: 300,
+    });
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    fireEvent.pointerUp(surface, { pointerId: 2 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("なぞりが途中で切れたら（pointercancel）、何も消さない", () => {
+    const { surface, onErase } = setup({ erasing: true });
+    eraseAcross(surface);
+    fireEvent.pointerCancel(surface, { pointerId: 1 });
+    expect(markedIds()).toEqual([]);
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("印を付けている間にほかの人が消した線は、印から静かに外し、送らない", () => {
+    const { surface, onErase, view } = setup({ erasing: true });
+    eraseAcross(surface);
+    view.rerender(
+      <PenSurface
+        camera={{ x: 50, y: 20, zoom: 2 }}
+        erasing
+        kind="pen"
+        color="black"
+        width={4}
+        strokes={[]}
+        onCommit={vi.fn()}
+        onErase={onErase}
+      />,
+    );
+    expect(markedIds()).toEqual([]);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(onErase).not.toHaveBeenCalled();
+  });
+
+  it("離した後、板から消えるまでは消した線を見せない（離した瞬間に濃く戻らない）", () => {
+    const { surface } = setup({ erasing: true });
+    eraseAcross(surface);
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    expect(hiddenIds()).toEqual([line.id]);
+  });
+
+  it("指では、マウスより離れた所からでも線に当たる", () => {
+    // 盤面の (50, 9)：線から 9 離れる（線の太さの半分は 2）。
+    for (const [pointerType, hit] of [
+      ["mouse", false],
+      ["touch", true],
+    ] as const) {
+      const { surface, view } = setup({ erasing: true });
+      fireEvent.pointerDown(surface, {
+        pointerId: 1,
+        button: 0,
+        pointerType,
+        clientX: 160,
+        clientY: 48,
+      });
+      expect(markedIds().length > 0).toBe(hit);
+      view.unmount();
+    }
   });
 
   it("描き終えた線は、板に届くまで手元の線を残し、届いたら手元の線を外す（離した瞬間に消えない）", () => {
