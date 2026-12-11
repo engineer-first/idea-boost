@@ -145,7 +145,8 @@ it.each(["commit", "cancel"] as const)(
           position_revision: end === "commit" ? 1 : 0,
         });
         expect(sql.exec("SELECT * FROM note_move_locks").toArray()).toEqual([]);
-        expect(checks).toBe(4);
+        // 途中位置は参加確認を待たない（開始・終わり・照会の 3 回だけ確かめる）。
+        expect(checks).toBe(3);
       } finally {
         permission.resolve(true);
         await Promise.allSettled(pending);
@@ -155,3 +156,117 @@ it.each(["commit", "cancel"] as const)(
     });
   },
 );
+
+// 本番で、速く大きく 3 秒動かした付箋（吹き出し）が、見ている側では 20 秒ほどかけて
+// 跡をなぞって動いた（2026-12-10）。途中位置とカーソルも 1 件ごとにアカウントへの
+// 参加確認を待っていたため、確認の往復が送る間隔より遅いと、受けた順に溜まっていった。
+it("参加確認が遅くても、ドラッグ中の途中位置とカーソルは溜めずにすぐ配る", async () => {
+  const { roomId, inviteCode } = await createRoomAs(A);
+  await joinRoomAs(B, inviteCode);
+  for (const user of [A, B]) {
+    const socket = await connectRoomAs(user, roomId);
+    sockets.push(socket);
+    await socket.next();
+  }
+  await runInRoomDO(roomId, async (room, state) => {
+    const sql = state.storage.sql;
+    savePhase(sql, { kind: "step", phase: 1, step: 2 });
+    saveTimerState(sql, {
+      status: "running",
+      endsAt: Date.now() + 60_000,
+      durationMs: 60_000,
+    });
+    insertNote(sql, {
+      id: noteId,
+      author_id: A.sub,
+      content: "共有中の付箋",
+      visibility: "shared",
+      color: "yellow",
+      font_size: 14,
+      x: 100,
+      y: 100,
+      stack_order: 0,
+      phase: 1,
+      excluded: false,
+      created_at: "2026-10-16T00:00:00.000Z",
+      updated_at: "2026-10-16T00:00:00.000Z",
+    });
+    const socketFor = (userId: string) => {
+      const socket = state
+        .getWebSockets()
+        .find((ws) => ws.deserializeAttachment().userId === userId);
+      if (!socket) throw new Error("テスト用ソケットがありません");
+      return socket;
+    };
+    const ws = socketFor(A.sub);
+    const peer = socketFor(B.sub);
+    // 本番の別の Durable Object への往復を、送る間隔（40ms）より遅い 120ms とみなす。
+    const runtime = room as unknown as { env: Env };
+    const lookup = vi.spyOn(runtime.env.ACCOUNT_DO, "get").mockReturnValue({
+      mayOperate: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return true;
+      },
+    } as never);
+    const send = vi.spyOn(ws, "send").mockImplementation(() => {});
+    const received: { message: ServerMessage; at: number }[] = [];
+    const peerSend = vi.spyOn(peer, "send").mockImplementation((data) => {
+      received.push({
+        message: JSON.parse(String(data)) as ServerMessage,
+        at: performance.now(),
+      });
+    });
+    const operationId = crypto.randomUUID();
+    const dispatch = (message: ClientMessage) =>
+      room.webSocketMessage(ws, JSON.stringify(message));
+    const pending: Promise<void>[] = [];
+    try {
+      pending.push(
+        dispatch({
+          type: "note:move:start",
+          operationId,
+          expectedPhaseRevision: getPhaseRevision(sql),
+          expectedGroupRevision: 0,
+          expectedMapRevision: 0,
+          coordinateSpace: "canvas",
+          targets: [{ noteId, positionRevision: 0, visibilityRevision: 0 }],
+        }),
+      );
+      // 1.2 秒のあいだ 40ms ごとに途中位置とカーソルを送る（送る側の間引きと同じ）。
+      const steps = 30;
+      for (let index = 1; index <= steps; index += 1) {
+        pending.push(
+          dispatch({
+            type: "note:move:preview",
+            operationId,
+            delta: { x: index * 10, y: index * 5 },
+          }),
+          dispatch({ type: "cursor:update", x: 100 + index * 10, y: 100 }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      const lastSentAt = performance.now();
+      await Promise.all(pending);
+      const lastPreview = received.find(
+        ({ message }) =>
+          message.type === "notes:move-preview" &&
+          message.positions[0]?.x === 100 + steps * 10,
+      );
+      const lastCursor = received.find(
+        ({ message }) =>
+          message.type === "cursor:updated" &&
+          message.cursor.x === 100 + steps * 10,
+      );
+      expect(lastPreview).toBeDefined();
+      expect(lastCursor).toBeDefined();
+      // 最後に送った位置が、確認 1 往復ぶんほどで見ている側へ届く。
+      expect((lastPreview?.at ?? Infinity) - lastSentAt).toBeLessThan(250);
+      expect((lastCursor?.at ?? Infinity) - lastSentAt).toBeLessThan(250);
+    } finally {
+      await Promise.allSettled(pending);
+      lookup.mockRestore();
+      send.mockRestore();
+      peerSend.mockRestore();
+    }
+  });
+}, 20_000);

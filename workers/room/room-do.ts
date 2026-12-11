@@ -427,6 +427,14 @@ const GROUPING_LOCKED_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
   "note:drag:end",
 ]);
 
+// ドラッグ中の途中位置・カーソル・発表者の視点は、毎秒数十件届き、保存も確定もしない。
+// これらにまでアカウントへの参加確認（別の Durable Object への往復）を 1 件ずつ待つと、
+// 往復が送る間隔より遅いとき接続ごとの列に溜まり、見ている側で動きが大きく遅れて再生される。
+// 参加者であることはこの後で確かめ、移動は開始と確定のときに参加確認を通す。
+const TRANSIENT_PRESENCE_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set(
+  ["note:move:preview", "cursor:update", "view:update"],
+);
+
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
@@ -2598,7 +2606,11 @@ export class RoomDO extends DurableObject {
     attachment: SocketAttachment,
     message: ClientMessage,
   ): Promise<void> {
-    if (isMember(this.sql, attachment.userId) && !isRoomClosed(this.sql)) {
+    if (
+      !TRANSIENT_PRESENCE_MESSAGES.has(message.type) &&
+      isMember(this.sql, attachment.userId) &&
+      !isRoomClosed(this.sql)
+    ) {
       const identity = this.sql
         .exec("SELECT room_id FROM shared_outcome_identity WHERE id=1")
         .toArray()[0];
