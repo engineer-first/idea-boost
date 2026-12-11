@@ -22,6 +22,7 @@ import {
   mcpTool,
   type ToolCallResult,
 } from "./mcp/mcp-test-client";
+import { disconnectAi } from "./mcp/oauth-gateway";
 import { runRoomTool } from "./mcp/room-mcp-tools";
 import {
   connectRoomAs,
@@ -755,6 +756,45 @@ describe("自分の AI が参加者になる（MCP）", () => {
     person.socket.close();
     // 外した後に許可したトークンなら入れる。
     expect((await join(Date.now() + 1000))?.isError).toBeFalsy();
+  });
+
+  it("参加の途中で本人が外しても、外す前に許可したトークンで作った席は残さない", async () => {
+    const other = await createRoomAs(visitor);
+    const before = Date.now() - 1000;
+    const base = env as unknown as ApiWorkerEnv;
+    // 入ってよいかを確かめた後、席を作る直前に本人が「外す」を押した（重なり）。
+    const racing: ApiWorkerEnv = {
+      ...base,
+      ROOM_DO: {
+        idFromName: (name: string) => base.ROOM_DO.idFromName(name),
+        get: (...args: Parameters<typeof base.ROOM_DO.get>) => {
+          const real = base.ROOM_DO.get(...args);
+          return new Proxy(real, {
+            get(target, property) {
+              if (property === "joinAiSeat")
+                return async (
+                  ...joinArgs: Parameters<typeof real.joinAiSeat>
+                ) => {
+                  await disconnectAi(base, owner.sub);
+                  return target.joinAiSeat(...joinArgs);
+                };
+              return Reflect.get(target, property);
+            },
+          });
+        },
+      } as unknown as ApiWorkerEnv["ROOM_DO"],
+    };
+    const result = await runRoomTool(
+      racing,
+      owner.sub,
+      "join_room",
+      { inviteCode: other.inviteCode },
+      before,
+    );
+    expect(result?.isError).toBe(true);
+    const person = await Person.connect(visitor, other.roomId);
+    expect(person.snapshot?.aiSeats ?? []).toEqual([]);
+    person.socket.close();
   });
 
   it("退会すると、招待コードで入れた AI の席も持ち主から切り離す", async () => {

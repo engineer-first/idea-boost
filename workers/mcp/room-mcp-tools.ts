@@ -92,6 +92,9 @@ async function roomStub(env: ApiWorkerEnv, roomId: string) {
     : null;
 }
 
+const DISCONNECTED =
+  "この AI は外されています。利用者につなぎ直してもらってください。";
+
 async function join(
   env: ApiWorkerEnv,
   userId: string,
@@ -135,13 +138,19 @@ async function join(
   } catch {
     return fail("ルームに入れませんでした。もう一度試してください。");
   }
-  if (!remembered)
-    return fail(
-      "この AI は外されています。利用者につなぎ直してもらってください。",
-    );
+  if (!remembered) return fail(DISCONNECTED);
   const stub = namedDurableObject(env.ROOM_DO, roomId);
   const joined = await stub.joinAiSeat(userId, via, connectedAt);
   if (joined.kind === "refused") return fail(joined.reason);
+  // 確かめてから席を作るまでの間に本人が外していたら、作った席を外す（外す側は、まだ席の無い
+  // ルームを外せない）。確かめられなければ、入れない側に倒す。
+  const stillAllowed = await accountStub(env, userId)
+    .aiConnectionAllowed(connectedAt)
+    .catch(() => false);
+  if (!stillAllowed) {
+    await stub.detachAiSeat(userId);
+    return fail(DISCONNECTED);
+  }
   const view = await stub.readAiRoom(userId, roomId, false);
   if (view.kind === "refused") return fail(view.reason);
   return ok({ roomId, room: view.value });
