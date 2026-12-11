@@ -50,9 +50,9 @@ export const metadata: Metadata = {
 
 // 公開ページを初めて開いた人は、Noto を読み込み（load）の後に使い始める。最初の表示の前に
 // フォント（数百 KB）を取りに行くと、スマホでは最初の表示が遅れるため。それまでは同じ大きさに
-// 合わせた代わりの書体で描く（app/globals.css）。一度使った人は端末に残っているので最初から使う。
+// 合わせた代わりの書体で描く（app/globals.css）。一度読み終えた人は端末に残っているので最初から使う。
 const FONTS_DEFERRED_CLASS = "fonts-deferred";
-const FONTS_AFTER_LOAD_SCRIPT = `(()=>{const d=document.documentElement,k="ib-fonts-ready",r=()=>d.classList.remove("${FONTS_DEFERRED_CLASS}");try{if(localStorage.getItem(k)){r();return}}catch{}addEventListener("load",()=>{r();try{localStorage.setItem(k,"1")}catch{}},{once:true})})()`;
+const FONTS_AFTER_LOAD_SCRIPT = `(()=>{const d=document.documentElement,k="ib-fonts-ready",r=()=>d.classList.remove("${FONTS_DEFERRED_CLASS}");try{if(localStorage.getItem(k)){r();return}}catch{}addEventListener("load",()=>{r();requestAnimationFrame(()=>document.fonts.ready.then(()=>{try{localStorage.setItem(k,"1")}catch{}}))},{once:true})})()`;
 
 export default async function RootLayout({
   children,
@@ -76,13 +76,17 @@ export default async function RootLayout({
     <html
       lang={documentLang}
       className={`${notoSansSite.variable} ${notoSans.variable} ${geistMono.variable} ${fontsAfterLoad ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
-      // 読み込みの後に head のスクリプトが fonts-deferred を外すため。
+      // 読み込みの後に head のスクリプトが fonts-deferred を外すため（React は html の class を直さない）。
       suppressHydrationWarning
     >
       {fontsAfterLoad ? (
         <head>
           {/* 固定の文字列で、利用者の入力を含まない。React は script の中身を逃がさずに出す。 */}
           <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
+          {/* JavaScript が動かない端末では、最初から Noto を使う。 */}
+          <noscript>
+            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp)}`}</style>
+          </noscript>
         </head>
       ) : null}
       <body className="flex h-full flex-col overflow-hidden print:block print:h-auto print:overflow-visible">

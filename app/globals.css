@@ -85,10 +85,20 @@
     var(--font-noto-sans-jp, ui-sans-serif, system-ui, sans-serif);
 }
 
-/* 公開ページを初めて開いた人は、読み込みが終わるまで Noto を使わない（取りに行かない）。
-   代わりの書体は Noto と同じ大きさに合わせたもの（next/font が作る）。app/layout.tsx を参照。 */
+/* 公開ページを初めて開いた人は、読み込みが終わるまで Noto を使わない（取りに行かない）。app/layout.tsx を参照。
+   英数字は Noto と同じ大きさに合わせた Arial（値は next/font が Noto Sans JP に作るものと同じ）、
+   和文は端末の書体で描く。和文はどちらも全角の幅なので、Noto に替わっても行の折り返しはほぼ変わらない。 */
+@font-face {
+  font-family: "IB Noto Sans JP Fallback";
+  src: local("Arial");
+  ascent-override: 110.73%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+  size-adjust: 104.76%;
+}
+
 :root.fonts-deferred {
-  --font-body: "Noto Sans JP Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IB Noto Sans JP Fallback", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {

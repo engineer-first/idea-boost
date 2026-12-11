@@ -28,6 +28,10 @@ const paths = (process.env.PERF_LH_PATHS ?? DEFAULT_PATHS.join(","))
   .split(",")
   .filter(Boolean);
 const runs = Number(process.env.PERF_LH_RUNS ?? "3");
+if (!Number.isInteger(runs) || runs < 1)
+  throw new Error(
+    `PERF_LH_RUNS は 1 以上の整数にする: ${process.env.PERF_LH_RUNS}`,
+  );
 // 手元の自己署名の HTTPS を測るときは "--ignore-certificate-errors" などを足す。
 const chromeFlags = ["--headless=new", process.env.PERF_LH_CHROME_FLAGS ?? ""]
   .join(" ")
@@ -46,7 +50,7 @@ type Run = {
 type NetworkItem = { url: string; resourceType?: string; transferSize: number };
 
 type LighthouseReport = {
-  categories: { performance: { score: number } };
+  categories: { performance: { score: number | null } };
   audits: Record<
     string,
     {
@@ -86,6 +90,8 @@ function measure(url: string, dir: string): Run {
     { stdio: ["ignore", "ignore", "inherit"] },
   );
   const report = JSON.parse(readFileSync(out, "utf8")) as LighthouseReport;
+  if (report.categories.performance.score === null)
+    throw new Error(`Lighthouse が点を出せませんでした: ${url}`);
   const { audits } = report;
   const network = (audits["network-requests"]?.details?.items ??
     []) as NetworkItem[];
@@ -94,7 +100,7 @@ function measure(url: string, dir: string): Run {
     audits["largest-contentful-paint-element"]?.details?.items?.[0]?.items?.[0]
       ?.node?.snippet ?? "";
   return {
-    score: Math.round(report.categories.performance.score * 100),
+    score: Math.round((report.categories.performance.score ?? 0) * 100),
     fcpMs: Math.round(audits["first-contentful-paint"]?.numericValue ?? 0),
     lcpMs: Math.round(audits["largest-contentful-paint"]?.numericValue ?? 0),
     lcpElement: snippet.slice(0, 60),

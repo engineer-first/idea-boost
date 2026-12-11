@@ -19,6 +19,9 @@ async function enableMocking() {
 void enableMocking();
 
 // 計測は最初の表示が終わってから読み込む（posthog-js は圧縮後でも 100 KB を超えるため）。
+// 回線が遅く load がなかなか来ない人も数えるよう、3 秒たったら load を待たずに始める（始めるのは 1 回だけ）。
+// 計測が始まる前に押されたリンクは数えない（これまでも posthog-js の読み込み中は数えていない）。
 afterPageLoad(document, window, () => void startAnalytics());
+setTimeout(() => void startAnalytics(), 3000);
 // LP・解説ページの「アプリへ進む」リンクが押されたかを数える（計測しないビルドでは送らない）。
 listenCtaClicks(document);

@@ -7,6 +7,9 @@ const fonts = vi.hoisted(() => ({
   site: vi.fn((_options: Record<string, unknown>) => ({ variable: "site" })),
 }));
 const language = vi.hoisted(() => ({ value: "en" }));
+const currentUser = vi.hoisted(() => ({
+  value: null as null | { sub: string; kind: "account" },
+}));
 const documentLang = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock("next/font/google", () => ({
@@ -16,7 +19,7 @@ vi.mock("next/font/google", () => ({
 }));
 vi.mock("next/font/local", () => ({ default: fonts.site }));
 vi.mock("@/lib/session/current-user", () => ({
-  getCurrentUser: async () => null,
+  getCurrentUser: async () => currentUser.value,
 }));
 vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }));
 vi.mock("next/headers", () => ({
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.resetModules();
   language.value = "en";
   documentLang.value = null;
+  currentUser.value = null;
 });
 
 it.each([
@@ -129,7 +133,7 @@ it("公開ページを未ログインで開くと、Noto は読み込みが終�
   expect(script).toContain("load");
 });
 
-it("ログイン後の画面などは、最初から Noto を使う", async () => {
+it("公開ページでない画面は、最初から Noto を使う", async () => {
   const { default: RootLayout } = await import("./layout");
   const markup = renderToStaticMarkup(
     await RootLayout({ children: <main>本文</main> }),
@@ -139,4 +143,17 @@ it("ログイン後の画面などは、最初から Noto を使う", async () =
     false,
   );
   expect(document.querySelector("head script")).toBeNull();
+});
+
+it("ログインした人は、公開ページでも最初から Noto を使う", async () => {
+  documentLang.value = "ja";
+  currentUser.value = { sub: "user-1", kind: "account" };
+  const { default: RootLayout } = await import("./layout");
+  const markup = renderToStaticMarkup(
+    await RootLayout({ children: <main>本文</main> }),
+  );
+  const document = new DOMParser().parseFromString(markup, "text/html");
+  expect(document.documentElement.classList.contains("fonts-deferred")).toBe(
+    false,
+  );
 });
