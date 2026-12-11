@@ -76,7 +76,10 @@ export function GraphCardBody({
         ) : null}
         {card.mine ? <span className="ml-auto">{t("mine")}</span> : null}
       </span>
-      <span className="line-clamp-3 block text-sm font-semibold leading-6">
+      {/* 絵を出すカードも、並べ方が見込むカードの高さ（GRAPH_CARD_HEIGHT）に収まるよう、文を詰める。 */}
+      <span
+        className={`${imageSrc ? "line-clamp-1" : "line-clamp-3"} block text-sm font-semibold leading-6`}
+      >
         {card.instruction}
       </span>
       {imageSrc ? (
@@ -86,7 +89,7 @@ export function GraphCardBody({
           alt=""
           loading="lazy"
           draggable={false}
-          className="block h-28 w-full rounded-md border border-border bg-muted object-cover object-top"
+          className="block h-12 w-full rounded-md border border-border bg-muted object-cover object-top"
         />
       ) : null}
       {card.kind === "prompt" ? (
@@ -105,7 +108,9 @@ export function GraphCardBody({
         )
       ) : null}
       {card.mockup?.liked ? (
-        <span className="line-clamp-3 block rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6">
+        <span
+          className={`${imageSrc ? "line-clamp-1" : "line-clamp-3"} block rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6`}
+        >
           {t("liked", { liked: card.mockup.liked })}
         </span>
       ) : null}

@@ -56,15 +56,17 @@ describe("ContinuationOutcomeLayer", () => {
     expect(props.alternatives.onLoad).toHaveBeenCalled();
   });
 
-  it("次に試すことを、成果の画面と同じ言い方と進み具合で並べる（直せない）", () => {
+  it("次に試すことを、いつ・何をするかと進み具合で並べ、担当の名前は出さない（直せない）", () => {
     setup();
     const card = screen.getByRole("region", { name: "次に試すこと" });
     const items = within(card).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("A さんが同じ学部の 5 人に聞く");
+    expect(items[0]).toHaveTextContent("になったら、同じ学部の 5 人に聞く");
     expect(items[0]).toHaveTextContent("途中");
-    expect(items[1]).toHaveTextContent("B さんが募集の文を書く");
+    expect(items[1]).toHaveTextContent("募集の文を書く");
     expect(items[1]).toHaveTextContent("まだ");
+    expect(card).not.toHaveTextContent("A さん");
+    expect(card).not.toHaveTextContent("B さん");
     expect(within(card).queryByRole("textbox")).toBeNull();
   });
 
@@ -79,6 +81,17 @@ describe("ContinuationOutcomeLayer", () => {
     });
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 140, clientY: 160 });
     expect(props.onMove).toHaveBeenCalledWith("map", -880, 30);
+  });
+
+  it("見出しで方向キーを押すと、札を少しずつ動かせる", () => {
+    const { props } = setup();
+    const handle = screen.getByRole("button", { name: "まとめマップを動かす" });
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(props.onMove).toHaveBeenLastCalledWith("map", -880, 0);
+    fireEvent.keyDown(handle, { key: "ArrowUp" });
+    expect(props.onMove).toHaveBeenLastCalledWith("map", -900, -20);
+    fireEvent.keyDown(handle, { key: "Enter" });
+    expect(props.onMove).toHaveBeenCalledTimes(2);
   });
 
   it("つながっていないときは動かせない", () => {

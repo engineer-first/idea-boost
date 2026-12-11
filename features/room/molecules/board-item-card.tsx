@@ -19,6 +19,15 @@ export type BoardItemCardProps = {
   children: ReactNode;
 };
 
+// 見出しで方向キーを 1 回押したときに動かす量（板の座標）。
+const KEY_STEP = 20;
+const KEY_MOVES: Record<string, [number, number]> = {
+  ArrowLeft: [-KEY_STEP, 0],
+  ArrowRight: [KEY_STEP, 0],
+  ArrowUp: [0, -KEY_STEP],
+  ArrowDown: [0, KEY_STEP],
+};
+
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
 const DRAG_THRESHOLD = 4;
 
@@ -118,7 +127,15 @@ export function BoardItemCard({
           type="button"
           aria-label={moveLabel}
           disabled={disabled}
-          className="flex min-h-11 w-full cursor-grab touch-none items-center px-4 text-left text-base font-bold active:cursor-grabbing disabled:cursor-default"
+          className="flex min-h-11 w-full cursor-grab touch-none items-center px-4 text-left text-base font-bold focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-default"
+          // キーボードでは方向キーで少しずつ動かす。
+          onKeyDown={(event) => {
+            const step = KEY_MOVES[event.key];
+            if (!step || disabled) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onMove(x + step[0], y + step[1]);
+          }}
           onPointerDown={startDrag}
           onPointerMove={continueDrag}
           onPointerUp={endDrag}

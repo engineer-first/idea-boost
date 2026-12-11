@@ -220,7 +220,7 @@ export function BoardMinimap({
                   // biome-ignore lint/suspicious/noArrayIndexKey: 位置だけを描く印で、入れ替わっても困らない。
                   key={index}
                   aria-hidden="true"
-                  className="pointer-events-none absolute rounded-[2px] bg-line-strong/50"
+                  className="pointer-events-none absolute rounded-note bg-line-strong/50"
                   style={{
                     left: rect.x,
                     top: rect.y,
@@ -248,7 +248,7 @@ export function BoardMinimap({
                     type="button"
                     aria-label={t("goTo", { area: name })}
                     disabled={disabled}
-                    className="absolute flex items-start justify-start rounded-md border border-line-strong bg-background/70 p-0.5 text-left hover:border-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+                    className="absolute flex items-start justify-start rounded-md border border-line-strong bg-background/70 p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
                     style={{
                       left: rect.x - (width - rect.width) / 2,
                       top: rect.y - (height - rect.height) / 2,
@@ -257,7 +257,7 @@ export function BoardMinimap({
                     }}
                     onClick={() => onAreaSelect(area.bounds)}
                   >
-                    <span className="rounded-sm bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground">
+                    <span className="rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground">
                       {name}
                     </span>
                   </button>
@@ -267,7 +267,7 @@ export function BoardMinimap({
               ref={viewRef}
               aria-hidden="true"
               data-testid="board-minimap-view"
-              className="pointer-events-none absolute top-0 left-0 rounded-sm border-2 border-primary"
+              className="pointer-events-none absolute top-0 left-0 rounded-md border-2 border-foreground"
             />
           </div>
         ) : null}

@@ -4,6 +4,7 @@ import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
   graphResponseFixture,
   GRAPH_FIXTURE_IDS as ids,
+  mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
 import {
   graphBoardLayout,
@@ -68,5 +69,19 @@ export const Moved: Story = {
   name: "動かしたカード",
   args: {
     positions: graphPositionMap([{ cardId: ids.mockup, x: 900, y: 600 }]),
+  },
+};
+
+// 取り込んだ画面の見本（縦長の画面の上に見出しと 2 つのボタン）。
+const MOCKUP_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844"><rect width="390" height="844" fill="#f4f5f7"/><rect x="24" y="48" width="200" height="28" rx="6" fill="#1f2937"/><rect x="24" y="120" width="342" height="96" rx="12" fill="#ffffff" stroke="#d1d5db"/><rect x="24" y="240" width="342" height="96" rx="12" fill="#ffffff" stroke="#d1d5db"/><rect x="24" y="760" width="160" height="48" rx="24" fill="#2563eb"/><rect x="206" y="760" width="160" height="48" rx="24" fill="#e5e7eb"/></svg>',
+)}`;
+
+/** 成果に足した画面のカードは、取り込んだ絵を小さく出す。絵の無い画面は文字だけ。 */
+export const Mockups: Story = {
+  name: "画面のカード",
+  args: {
+    graph: mockupGraphResponseFixture(),
+    imageSrcOf: () => MOCKUP_IMAGE,
   },
 };

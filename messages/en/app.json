@@ -1384,7 +1384,8 @@
     "title": "AI and PRD cards"
   },
   "continuationOutcome": {
-    "move": "Move {item}"
+    "move": "Move {item}",
+    "step": "On {date}, {action}"
   },
   "shareCard": {
     "title": "Create a share card",

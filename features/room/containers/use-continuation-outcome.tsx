@@ -45,6 +45,8 @@ export type ContinuationOutcome = {
 
 const NO_STEPS: readonly NextStep[] = [];
 const NO_OBSTACLES: readonly OutcomeItemRect[] = [];
+// 続きのルームでないときも毎回同じ配列を返し、使う側の memo と effect を動かさない。
+const NO_RECTS: OutcomeItemRect[] = [];
 
 function outcomeOf(room: CompletedRoom): RoomOutcome {
   const content = (phase: 1 | 2 | 3) =>
@@ -135,7 +137,8 @@ export function useContinuationOutcome({
   }, [continuation, positions, hasMap, hasSteps, obstacles]);
   const rectList = useMemo(() => [...rects.values()], [rects]);
 
-  if (!originRoomId || rects.size === 0) return { layer: null, rects: [] };
+  if (!originRoomId || rects.size === 0)
+    return { layer: null, rects: NO_RECTS };
   return {
     layer: (
       <ContinuationOutcomeLayer

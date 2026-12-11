@@ -716,6 +716,25 @@ export function useCanvasCamera({
     [moveCameraSmoothly, viewportRef],
   );
 
+  // 地図で指した点を、今の倍率のまま画面の真ん中にする。引きずる間は毎回呼ばれるので、
+  // パンと同じく React を通さずに画面へ出す（止まってから camera をそろえる）。
+  const centerOn = useCallback(
+    (center: CanvasPoint): void => {
+      const element = viewportRef.current;
+      if (!element || panRef.current || gestureBlockedRef.current) return;
+      const size = viewportSize(element);
+      if (!size) return;
+      abortSmoothCamera();
+      const zoom = cameraRef.current.zoom;
+      scheduleCamera({
+        x: size.width / 2 - center.x * zoom,
+        y: size.height / 2 - center.y * zoom,
+        zoom,
+      });
+    },
+    [abortSmoothCamera, scheduleCamera, viewportRef],
+  );
+
   // 範囲（地図で選んだ区画）が丸ごと見えるように合わせる。拡大は表示の 100% までにする。
   const fitBounds = useCallback(
     (bounds: CanvasBounds, options: { smooth?: boolean } = {}): void => {
@@ -1473,6 +1492,7 @@ export function useCanvasCamera({
     fitToSelection,
     revealBounds,
     fitBounds,
+    centerOn,
     setSelectedNoteIds,
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,

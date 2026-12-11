@@ -25,7 +25,8 @@ export type ContinuationOutcomeLayerProps = {
 
 /**
  * 続きのキャンバスに置く、元の成果のまとめマップと次に試すことの札。どちらも読むだけで、
- * 中身は元の成果の画面と同じ（直すのは成果の画面で行う）。見出しを引きずって動かす。
+ * 中身は元の成果の画面と同じ（直すのは成果の画面で行う）。次に試すことの担当の名前は札に出さない。
+ * 見出しを引きずって動かす。
  */
 export function ContinuationOutcomeLayer({
   rects,
@@ -39,7 +40,7 @@ export function ContinuationOutcomeLayer({
   const t = useTranslations("app.continuationOutcome");
   const tMap = useTranslations("app.outcomeMap");
   const tOutcome = useTranslations("app.roomOutcome");
-  const stepT = useTranslations("app.followThrough.steps");
+  const statusT = useTranslations("app.followThrough.steps.status");
   const locale = useLocale() === "en" ? "en" : "ja";
   const map = rects.get("map");
   const next = rects.get("nextSteps");
@@ -76,19 +77,16 @@ export function ContinuationOutcomeLayer({
             {steps.map((step) => (
               <li key={step.id} className="flex items-start gap-2 text-sm">
                 <span className="min-w-0 flex-1 leading-6 break-words">
+                  {/* 盤面の札には担当の名前を出さない（名前は成果の画面で見る）。 */}
                   {step.due
-                    ? stepT("intention", {
+                    ? t("step", {
                         date: formatStepDue(step.due, locale),
-                        owner: step.owner,
                         action: step.action,
                       })
-                    : stepT("exportIntentionNoDate", {
-                        owner: step.owner,
-                        action: step.action,
-                      })}
+                    : step.action}
                 </span>
                 <span className="shrink-0 rounded-full border border-border px-2 text-xs leading-6 text-muted-foreground">
-                  {stepT(`status.${step.status}`)}
+                  {statusT(step.status)}
                 </span>
               </li>
             ))}

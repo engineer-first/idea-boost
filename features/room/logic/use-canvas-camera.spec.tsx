@@ -108,6 +108,23 @@ describe("useCanvasCamera", () => {
     });
   });
 
+  it("地図で指した点を、今の倍率のまま画面の真ん中にする", async () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    const { result } = renderHook(() =>
+      useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+    );
+    const zoom = result.current.cameraRef.current.zoom;
+    act(() => result.current.centerOn({ x: 2400, y: -800 }));
+    await waitFor(() =>
+      expect(result.current.worldPointFromClient(640, 360)).toEqual({
+        x: 2400,
+        y: -800,
+      }),
+    );
+    expect(result.current.cameraRef.current.zoom).toBe(zoom);
+  });
+
   it("初期フィットより選択フィットで拡大でき、表示倍率を1%〜400%に制限する", () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);

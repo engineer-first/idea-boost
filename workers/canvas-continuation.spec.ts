@@ -622,6 +622,35 @@ describe("成果からキャンバスで続ける", () => {
     again.close();
   });
 
+  it("在籍が切れた人は、開いたままの接続からも成果の札を動かせない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const stale = await connectRoomAs(guest, roomId);
+    await stale.next();
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "DELETE FROM members WHERE user_id = ?",
+        guest.sub,
+      );
+    });
+    stale.ws.send(
+      JSON.stringify({ type: "outcome-item:move", item: "map", x: 0, y: 0 }),
+    );
+    let message = (await stale.next()) as { type: string };
+    while (message.type !== "error" && message.type !== "outcome-item:moved")
+      message = (await stale.next()) as { type: string };
+    expect(message).toMatchObject({ type: "error", code: "forbidden" });
+    stale.close();
+    await runInRoomDO(roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT * FROM continuation_board_positions")
+          .toArray(),
+      ).toEqual([]);
+    });
+  });
+
   it("続きのルームでないフリーボード・閉じた続きのルームでは、成果の札を動かせない", async () => {
     const room = await createRoomAs(host);
     await runInRoomDO(room.roomId, (_instance, state) => {

@@ -1706,6 +1706,12 @@ export function RoomBoard({
     return { width: rect.width, height: rect.height };
   }, [boardScrollerRef]);
   const fitBoardBounds = boardInteractions.onFitBounds;
+  const centerBoardOn = boardInteractions.onCenterOn;
+  // 周りの欄を避けて合わせられない狭さなら、左下のボタンと同じく欄を無視して合わせ直す。
+  const fitAllFromMap = () => {
+    if (onFitToNotes(undefined, { smooth: true }) === false)
+      onFitToNotes({ top: 0, right: 0, bottom: 0, left: 0 }, { smooth: true });
+  };
   const boardMap =
     continuationOrigin !== null ? (
       <BoardMinimap
@@ -1715,11 +1721,11 @@ export function RoomBoard({
         liveCamera={boardLiveCamera}
         getViewportSize={getBoardViewportSize}
         onAreaSelect={(bounds) => fitBoardBounds?.(bounds, { smooth: true })}
-        onCenter={(point) => revealWorldCenter?.(point)}
+        onCenter={(point) => centerBoardOn?.(point)}
         onZoomIn={boardInteractions.onZoomIn}
         onZoomOut={boardInteractions.onZoomOut}
         onResetZoom={boardInteractions.onResetZoom}
-        onFitAll={() => onFitToNotes(undefined, { smooth: true })}
+        onFitAll={fitAllFromMap}
       />
     ) : undefined;
   const imageBoard = freeBoardPhase

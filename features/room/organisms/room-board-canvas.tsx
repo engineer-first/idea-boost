@@ -2450,7 +2450,7 @@ export function RoomBoardCanvas({
         {showsBoardMap ? (
           <div
             // 右の欄（PRD・画面の指示）を開いている間は、欄の左に寄せる。
-            className="pointer-events-none absolute right-3 bottom-3 z-40 [body:has([data-board-side-panel])_&]:right-[29rem]"
+            className="pointer-events-none absolute right-3 bottom-3 z-40 min-[1100px]:[body:has([data-board-side-panel])_&]:right-[29rem]"
             data-testid="board-map-hud"
             data-board-fit-edge="right"
           >

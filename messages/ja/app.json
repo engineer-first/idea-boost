@@ -1150,7 +1150,8 @@
     "title": "AI と PRD のカード"
   },
   "continuationOutcome": {
-    "move": "{item}を動かす"
+    "move": "{item}を動かす",
+    "step": "{date}になったら、{action}"
   },
   "shareCard": {
     "title": "共有カードを作る",

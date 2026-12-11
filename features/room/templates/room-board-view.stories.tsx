@@ -19,6 +19,7 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import { boardAreas } from "../logic/board-minimap";
 import {
   applyMindMapLayout,
   boardNoteSize,
@@ -34,7 +35,9 @@ import {
 } from "../logic/use-room-board-interactions";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import { PrdSidePanel } from "../molecules/prd-side-panel";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
+import { BoardMinimap } from "../organisms/board-minimap";
 import {
   getBoardFitInsets,
   RoomBoardView,
@@ -2369,6 +2372,44 @@ export const FreeBoard: Story = {
     phase: { kind: "free" },
     notes: buildNotes(5).map((note) => ({ ...note, visibility: "shared" })),
     timer: { status: "idle" },
+  },
+};
+
+// 続きのキャンバス。盤面を動かす操作は右下の地図のそばにまとめ、左下にはズームの列を出さない。
+const CONTINUATION_MAP = (
+  <BoardMinimap
+    areas={boardAreas({
+      outcome: [{ x: -720, y: 0, width: 620, height: 540 }],
+      mockup: [],
+      ai: [{ x: 160, y: 120, width: 280, height: 600 }],
+      prd: [{ x: -360, y: -560, width: 360, height: 420 }],
+    })}
+    items={[]}
+    camera={{ x: 600, y: 300, zoom: 0.75 }}
+    getViewportSize={() => ({ width: 1280, height: 800 })}
+    onAreaSelect={fn()}
+    onCenter={fn()}
+    onZoomIn={fn()}
+    onZoomOut={fn()}
+    onResetZoom={fn()}
+    onFitAll={fn()}
+  />
+);
+export const FreeBoardContinuationMap: Story = {
+  name: "続きのキャンバスの地図",
+  args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },
+};
+
+// 右の欄（PRD）を開いている間は、地図とふきだしの入力欄を欄の左に寄せる。
+export const FreeBoardContinuationMapWithSidePanel: Story = {
+  name: "続きのキャンバスの地図と右の欄",
+  args: {
+    ...FreeBoardContinuationMap.args,
+    sidePanel: (
+      <PrdSidePanel onViewChange={fn()}>
+        <p className="text-sm">PRD</p>
+      </PrdSidePanel>
+    ),
   },
 };
 
