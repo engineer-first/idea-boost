@@ -48,3 +48,9 @@ export const Sticky: Story = {
   name: "付箋の形",
   args: { noteStyle: "sticky" },
 };
+
+/** AI に一緒に頼む物として選べる板では、札を押すと選ぶ（選んだ札は輪で示す）。 */
+export const Selectable: Story = {
+  name: "選べる札",
+  args: { selected: new Set([2]), onSelect: () => {} },
+};

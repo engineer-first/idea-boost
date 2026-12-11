@@ -2,10 +2,10 @@
 
 import {
   Bot,
-  FileText,
   Flag,
   type LucideIcon,
   MonitorSmartphone,
+  ScrollText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -69,7 +69,7 @@ const AREA_ICONS: Record<BoardArea["key"], LucideIcon> = {
   outcome: Flag,
   mockup: MonitorSmartphone,
   ai: Bot,
-  prd: FileText,
+  prd: ScrollText,
 };
 
 type AreaBox = {
