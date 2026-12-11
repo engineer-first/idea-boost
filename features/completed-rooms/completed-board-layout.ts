@@ -22,6 +22,8 @@ export type PlacedCompletedGroup = {
   width: number;
   height: number;
 };
+/** 2 軸マップの空きの詰め方。 */
+export type MapPacking = "wide" | "narrow";
 export type CompletedBoardLayout = {
   map: boolean;
   /** 2 軸マップの広さ。板の描き方では null。 */
@@ -64,13 +66,15 @@ const X_LABEL_SPACE = 200;
 export function layoutCompletedBoard(
   board: CompletedBoard,
   {
-    compact = true,
+    compact = "wide",
   }: {
     /**
      * 2 軸マップの付箋どうしの空きを詰めて、付箋を大きく見せる。
-     * どの象限にあるかと、横・縦の並び順は変えない。帯の小さな絵は詰めずに描く。
+     * どの象限にあるかと、横・縦の並び順は変えない。帯の小さな絵は詰めずに描く（false）。
+     * wide は横に付箋の幅ずつ並べて縦で詰め、横に長い盤面にする。
+     * narrow は横も、記録で縦に重なる付箋どうしだけ離し、付箋が多いときに幅を狭める。
      */
-    compact?: boolean;
+    compact?: false | MapPacking;
   } = {},
 ): CompletedBoardLayout {
   // 旧サーバーは描き方を送らないので、アイデアのフェーズを 2 軸マップとして読む。
@@ -106,7 +110,8 @@ export function layoutCompletedBoard(
     });
   const centerX = dimensions.width / 2;
   const centerY = dimensions.height / 2;
-  const notes = map && compact ? compactMap(placed, centerX, centerY) : placed;
+  const notes =
+    map && compact ? compactMap(placed, centerX, centerY, compact) : placed;
   const groups = board.groups.flatMap((group): PlacedCompletedGroup[] => {
     const members = notes.filter((n) => group.noteIds.includes(n.note.id));
     if (!members.length) return [];
@@ -186,6 +191,7 @@ function compactMap(
   notes: readonly PlacedCompletedNote[],
   centerX: number,
   centerY: number,
+  packing: MapPacking,
 ): PlacedCompletedNote[] {
   // グループの付箋は、枠と名前の分だけ大きいものとして寄せる。
   const padX = (i: number) => (notes[i].groups.length ? GROUP_PADDING : 0);
@@ -211,8 +217,9 @@ function compactMap(
     (range: (index: number) => readonly [number, number]) =>
     (a: number, b: number) =>
       overlaps(span(a, b, range), span(b, a, range));
-  // 経緯の盤面は横に長いので、横は付箋の幅ずつ並べ、縦で詰める。
-  // 縦軸をまたぐ付箋は、記録で縦に重なるときだけよける（縦に寄せるときに離すので重ならない）。
+  // wide は横に長い盤面向けに、横は付箋の幅ずつ並べ、縦で詰める。
+  // narrow は横も、記録で縦に重なる付箋どうしだけ離す（縦に寄せるときに離すので重ならない）。
+  // 縦軸をまたぐ付箋は、どちらでも記録で縦に重なるときだけよける。
   const yRange = (i: number) =>
     [notes[i].y - padY(i), notes[i].y + notes[i].height + padY(i)] as const;
   const xs = compactAxis(
@@ -221,7 +228,7 @@ function compactMap(
       size: NOTE_WIDTH + padX(i) * 2,
     })),
     centerX,
-    () => true,
+    packing === "wide" ? () => true : collideBy(yRange),
     collideBy(yRange),
   );
   const xRange = (i: number) =>

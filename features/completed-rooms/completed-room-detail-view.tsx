@@ -198,7 +198,16 @@ export function CompletedRoomDetailView({
             {t("historyToggle")}
             <span aria-hidden="true">{expanded ? "−" : "＋"}</span>
           </Button>
-          {expanded ? <div id="completed-history">{history}</div> : null}
+          {expanded ? (
+            // 盤面を大きく見せるため、広い画面では本文の幅を越えて画面の幅いっぱいに出す。
+            // 左右に 1.5rem ずつ残し、縦のスクロールバーがあっても横にはみ出さない。
+            <div
+              id="completed-history"
+              className="lg:relative lg:left-1/2 lg:w-[calc(100vw-3rem)] lg:-translate-x-1/2"
+            >
+              {history}
+            </div>
+          ) : null}
         </section>
       </RoomOutcomeView>
       {feedback ? <FeedbackPanel feedback={feedback} /> : null}

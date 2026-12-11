@@ -7,6 +7,7 @@ import { CompletedHistory } from "./completed-history";
 /**
  * 続きのキャンバスから頼まれた、元の成果の検討の経緯（場面の小さな絵の帯）を全面に重ねて開く。
  * 中の部品は成果の画面と同じものを使い、手を入れない。盤面の外では何も出さない。
+ * 盤面を大きく見せるため、画面いっぱいに開く。スクロールバーの出入りで盤面の幅を変えないよう、その幅を空けておく。
  */
 export function OutcomeHistoryOverlay() {
   const t = useTranslations("app.completedRoomDetail");
@@ -15,7 +16,7 @@ export function OutcomeHistoryOverlay() {
   return (
     <Dialog open={open} onOpenChange={(next) => request?.onOpenChange(next)}>
       {request && open ? (
-        <DialogContent className="top-4 bottom-4 left-4 right-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto sm:top-6 sm:bottom-6 sm:left-6 sm:right-6">
+        <DialogContent className="inset-0 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none border-0 p-3 [scrollbar-gutter:stable]">
           <DialogTitle className="sr-only">{t("historyToggle")}</DialogTitle>
           <CompletedHistory
             key={request.roomId}

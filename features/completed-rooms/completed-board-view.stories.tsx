@@ -10,10 +10,10 @@ const meta = {
   title: "CompletedRooms/Board",
   component: CompletedBoardView,
   args: { board: completedBoardFixture() },
-  // 盤面は置き場の大きさに合わせて縮むので、置き場の大きさを決めて見る。
+  // 盤面は置き場の幅と 1 画面の高さ（--completed-board-screen）に合わせて縮むので、それを決めて見る。
   decorators: [
     (Story) => (
-      <div className="relative h-[520px] w-full max-w-5xl border bg-canvas">
+      <div className="relative w-full max-w-5xl border bg-canvas [--completed-board-screen:520px]">
         <Story />
       </div>
     ),
@@ -77,7 +77,7 @@ export const MappingSpread: Story = {
     ),
   },
 };
-// 付箋が多い 2 軸は、読めない大きさまで縮めず、盤面の中で動かして見る。
+// 付箋が多い 2 軸は、読めない大きさまで縮めず、盤面を縦に伸ばして全体を見せる。
 export const MappingCrowded: Story = {
   args: {
     board: completedMapBoardFixture(

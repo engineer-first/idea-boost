@@ -79,163 +79,184 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
     expect(fitScale(layoutCompletedBoard(board))).toBeGreaterThanOrEqual(0.9);
   });
 
-  it.each([4, 12, 24])(
-    "%s 枚でも、どの象限にあるかと横・縦の並び順は記録のまま保つ",
-    (count) => {
+  it("付箋が多いときは、横も詰める置き方で、横に並べる置き方より幅を狭める", () => {
+    for (const count of [12, 24]) {
       const board = mapBoard(count);
-      const recorded = layoutCompletedBoard(board, { compact: false });
-      const compacted = layoutCompletedBoard(board);
-      expect(sides(compacted)).toEqual(sides(recorded));
-      expect(ranks(compacted, "x")).toEqual(ranks(recorded, "x"));
-      expect(ranks(compacted, "y")).toEqual(ranks(recorded, "y"));
-      expect(compacted.bounds.width).toBeLessThanOrEqual(recorded.bounds.width);
-      expect(compacted.bounds.height).toBeLessThanOrEqual(
-        recorded.bounds.height,
+      const wide = layoutCompletedBoard(board, { compact: "wide" });
+      const narrow = layoutCompletedBoard(board, { compact: "narrow" });
+      expect(narrow.bounds.width).toBeLessThan(wide.bounds.width * 0.75);
+      expect(narrow.bounds.height).toBeLessThanOrEqual(
+        layoutCompletedBoard(board, { compact: false }).bounds.height,
       );
-    },
-  );
-
-  it.each([
-    [
-      "縦軸ちょうど",
-      [
-        [50, 70],
-        [20, 70],
-      ],
-    ],
-    [
-      "縦軸をまたぐ",
-      [
-        [52, 70],
-        [20, 70],
-      ],
-    ],
-    [
-      "横軸をまたぐ",
-      [
-        [30, 51],
-        [30, 20],
-      ],
-    ],
-    [
-      "軸の交わる所",
-      [
-        [50, 50],
-        [20, 80],
-        [80, 20],
-        [50, 10],
-      ],
-    ],
-  ] as const)(
-    "%s付箋があっても、記録で重なっていなかった付箋どうしを重ねない",
-    (_, points) => {
-      const board = mapBoard(points);
-      expect(overlapping(layoutCompletedBoard(board))).toEqual(
-        overlapping(layoutCompletedBoard(board, { compact: false })),
-      );
-    },
-  );
-
-  it.each([4, 12, 24])(
-    "%s 枚でも、記録で重なっていなかった付箋どうしを重ねない",
-    (count) => {
-      const board = mapBoard(count);
-      for (const pair of overlapping(layoutCompletedBoard(board)))
-        expect(
-          overlapping(layoutCompletedBoard(board, { compact: false })),
-        ).toContain(pair);
-    },
-  );
-
-  it.each([
-    [
-      [
-        [20, 70],
-        [80, 70],
-        [20, 90],
-      ],
-      ["n0", "n1"],
-    ],
-    [
-      [
-        [20, 70],
-        [30, 40],
-        [25, 55],
-        [70, 80],
-      ],
-      ["n1"],
-    ],
-    [
-      [
-        [60, 60],
-        [62, 75],
-        [40, 30],
-        [70, 20],
-      ],
-      ["n2", "n3"],
-    ],
-    [
-      [
-        [65, 55],
-        [90, 70],
-        [55, 90],
-      ],
-      ["n1", "n2"],
-    ],
-  ] as const)(
-    "グループ外の付箋を、記録で入っていなかったグループの枠に入れない（%j）",
-    (points, members) => {
-      const board = mapBoard(points);
-      board.groups = [{ id: "g", name: "まとまり", noteIds: [...members] }];
-      expect(insideGroups(layoutCompletedBoard(board))).toEqual(
-        insideGroups(layoutCompletedBoard(board, { compact: false })),
-      );
-    },
-  );
-
-  it("グループのある多数の盤面でも、付箋どうしを重ねず、グループ外の付箋を枠に入れない", () => {
-    for (let seed = 1; seed <= 200; seed += 1) {
-      let state = seed;
-      const random = () => {
-        state = (state * 48271) % 2147483647;
-        return state / 2147483647;
-      };
-      const count = 2 + Math.floor(random() * 20);
-      const board = mapBoard(
-        Array.from(
-          { length: count },
-          () =>
-            [
-              Math.round(random() * 20) * 5,
-              Math.round(random() * 20) * 5,
-            ] as const,
-        ),
-      );
-      const ids = board.notes.map((n) => n.id);
-      board.groups = [0, 1].map((g) => ({
-        id: `g${g}`,
-        name: `まとまり${g}`,
-        noteIds: ids.filter(() => random() < 0.25),
-      }));
-      const recorded = layoutCompletedBoard(board, { compact: false });
-      const compacted = layoutCompletedBoard(board);
-      for (const pair of overlapping(compacted))
-        expect(overlapping(recorded)).toContain(pair);
-      for (const inside of insideGroups(compacted))
-        expect(insideGroups(recorded)).toContain(inside);
     }
   });
 
-  it("空きを詰めても、付箋の本文・採用・グループは記録のまま", () => {
-    const board = mapBoard(5);
-    board.decisions = [{ phase: 3, noteId: "n2", content: "案2" }];
-    board.groups = [{ id: "g", name: "まとまり", noteIds: ["n1", "n3"] }];
-    const layout = layoutCompletedBoard(board);
-    expect(layout.notes.map((n) => n.note)).toEqual(
-      [...board.notes].sort((a, b) => a.stackOrder - b.stackOrder),
+  // 横に並べる置き方（wide）と、横も詰める置き方（narrow）のどちらでも、記録の並びと重なりを崩さない。
+  describe.each(["wide", "narrow"] as const)("詰め方 %s", (packing) => {
+    it.each([4, 12, 24])(
+      "%s 枚でも、どの象限にあるかと横・縦の並び順は記録のまま保つ",
+      (count) => {
+        const board = mapBoard(count);
+        const recorded = layoutCompletedBoard(board, { compact: false });
+        const compacted = layoutCompletedBoard(board, { compact: packing });
+        expect(sides(compacted)).toEqual(sides(recorded));
+        expect(ranks(compacted, "x")).toEqual(ranks(recorded, "x"));
+        expect(ranks(compacted, "y")).toEqual(ranks(recorded, "y"));
+        expect(compacted.bounds.width).toBeLessThanOrEqual(
+          recorded.bounds.width,
+        );
+        expect(compacted.bounds.height).toBeLessThanOrEqual(
+          recorded.bounds.height,
+        );
+      },
     );
-    expect(layout.notes.find((n) => n.adopted)?.note.id).toBe("n2");
-    expect(layout.groups.map((g) => g.name)).toEqual(["まとまり"]);
+
+    it.each([
+      [
+        "縦軸ちょうど",
+        [
+          [50, 70],
+          [20, 70],
+        ],
+      ],
+      [
+        "縦軸をまたぐ",
+        [
+          [52, 70],
+          [20, 70],
+        ],
+      ],
+      [
+        "横軸をまたぐ",
+        [
+          [30, 51],
+          [30, 20],
+        ],
+      ],
+      [
+        "軸の交わる所",
+        [
+          [50, 50],
+          [20, 80],
+          [80, 20],
+          [50, 10],
+        ],
+      ],
+    ] as const)(
+      "%s付箋があっても、記録で重なっていなかった付箋どうしを重ねない",
+      (_, points) => {
+        const board = mapBoard(points);
+        expect(
+          overlapping(layoutCompletedBoard(board, { compact: packing })),
+        ).toEqual(overlapping(layoutCompletedBoard(board, { compact: false })));
+      },
+    );
+
+    it.each([4, 12, 24])(
+      "%s 枚でも、記録で重なっていなかった付箋どうしを重ねない",
+      (count) => {
+        const board = mapBoard(count);
+        for (const pair of overlapping(
+          layoutCompletedBoard(board, { compact: packing }),
+        ))
+          expect(
+            overlapping(layoutCompletedBoard(board, { compact: false })),
+          ).toContain(pair);
+      },
+    );
+
+    it.each([
+      [
+        [
+          [20, 70],
+          [80, 70],
+          [20, 90],
+        ],
+        ["n0", "n1"],
+      ],
+      [
+        [
+          [20, 70],
+          [30, 40],
+          [25, 55],
+          [70, 80],
+        ],
+        ["n1"],
+      ],
+      [
+        [
+          [60, 60],
+          [62, 75],
+          [40, 30],
+          [70, 20],
+        ],
+        ["n2", "n3"],
+      ],
+      [
+        [
+          [65, 55],
+          [90, 70],
+          [55, 90],
+        ],
+        ["n1", "n2"],
+      ],
+    ] as const)(
+      "グループ外の付箋を、記録で入っていなかったグループの枠に入れない（%j）",
+      (points, members) => {
+        const board = mapBoard(points);
+        board.groups = [{ id: "g", name: "まとまり", noteIds: [...members] }];
+        expect(
+          insideGroups(layoutCompletedBoard(board, { compact: packing })),
+        ).toEqual(
+          insideGroups(layoutCompletedBoard(board, { compact: false })),
+        );
+      },
+    );
+
+    it("グループのある多数の盤面でも、付箋どうしを重ねず、グループ外の付箋を枠に入れない", () => {
+      for (let seed = 1; seed <= 200; seed += 1) {
+        let state = seed;
+        const random = () => {
+          state = (state * 48271) % 2147483647;
+          return state / 2147483647;
+        };
+        const count = 2 + Math.floor(random() * 20);
+        const board = mapBoard(
+          Array.from(
+            { length: count },
+            () =>
+              [
+                Math.round(random() * 20) * 5,
+                Math.round(random() * 20) * 5,
+              ] as const,
+          ),
+        );
+        const ids = board.notes.map((n) => n.id);
+        board.groups = [0, 1].map((g) => ({
+          id: `g${g}`,
+          name: `まとまり${g}`,
+          noteIds: ids.filter(() => random() < 0.25),
+        }));
+        const recorded = layoutCompletedBoard(board, { compact: false });
+        const compacted = layoutCompletedBoard(board, { compact: packing });
+        for (const pair of overlapping(compacted))
+          expect(overlapping(recorded)).toContain(pair);
+        for (const inside of insideGroups(compacted))
+          expect(insideGroups(recorded)).toContain(inside);
+      }
+    });
+
+    it("空きを詰めても、付箋の本文・採用・グループは記録のまま", () => {
+      const board = mapBoard(5);
+      board.decisions = [{ phase: 3, noteId: "n2", content: "案2" }];
+      board.groups = [{ id: "g", name: "まとまり", noteIds: ["n1", "n3"] }];
+      const layout = layoutCompletedBoard(board, { compact: packing });
+      expect(layout.notes.map((n) => n.note)).toEqual(
+        [...board.notes].sort((a, b) => a.stackOrder - b.stackOrder),
+      );
+      expect(layout.notes.find((n) => n.adopted)?.note.id).toBe("n2");
+      expect(layout.groups.map((g) => g.name)).toEqual(["まとまり"]);
+    });
   });
 
   it("詰めない置き方（帯の小さな絵）は、2 軸マップの広さへそのまま写す", () => {
