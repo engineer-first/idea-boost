@@ -39,6 +39,8 @@ export type StickyNoteProps = {
   decideHint?: DecideHintKind | null;
   color?: NoteColor | null;
   children: React.ReactNode;
+  /** 付箋の角に枠をまたいで貼る票の札。中身の切り抜きの外に描き、採用の拡大にも付いていく。 */
+  voteBadge?: React.ReactNode;
   height?: number;
   /** ふきだし型で、本文の長さに合わせて狭めた幅。付箋型は付箋の幅のまま。 */
   width?: number;
@@ -69,6 +71,7 @@ export function StickyNote({
   decideHint = null,
   color = "yellow",
   children,
+  voteBadge = null,
   height = NOTE_HEIGHT,
   width = NOTE_WIDTH,
   shape = "sticky",
@@ -183,6 +186,14 @@ export function StickyNote({
           className="pointer-events-none absolute -top-1 right-3 z-20 size-2 rotate-45 rounded-[1px] bg-ai-seat ring-2 ring-background"
         />
       ) : null}
+      {voteBadge === null ? null : (
+        <div
+          data-slot="sticky-note-vote-layer"
+          className="sticky-note-vote-layer pointer-events-none absolute inset-0 z-20"
+        >
+          {voteBadge}
+        </div>
+      )}
       {/* はんこは中身のクリップ領域から分け、本文・投票シールより前面に描く。 */}
       <div
         data-slot="sticky-note-stamp-layer"

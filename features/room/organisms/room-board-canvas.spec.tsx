@@ -2631,16 +2631,49 @@ it("追加執筆の共有グループは所属と名前を表示し、名前編�
   expect(screen.queryByTestId("group-name-input")).not.toBeInTheDocument();
 });
 
+describe("票の札の角", () => {
+  const votes = {
+    subjective: { count: 2, votedByMe: false, ownCount: 0 },
+    objective: { count: 1, votedByMe: false, ownCount: 0 },
+  };
+
+  it("右下に隣の付箋が掛かる付箋は、票の札を空いている左下に貼り、離れた付箋は右下のまま", () => {
+    const phase = buildPhaseStep(5);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes: [
+        buildNote({ id: "covered", x: 100, y: 100, dotVotes: votes }),
+        buildNote({ id: "neighbor", x: 260, y: 240, dotVotes: votes }),
+      ],
+    });
+
+    const badgeOf = (id: string) =>
+      within(screen.getByTestId(`board-note-${id}`)).getByTestId(
+        "note-vote-badge",
+      );
+    expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
+    expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+  });
+});
+
 describe("開始待ちで投票を外したフェーズ", () => {
   it("決定では票の結果を付箋に出さない。外していなければ出す", () => {
     const phase = buildPhaseStep(5);
-    setup({ phase, permissions: getBoardPermissions(phase) });
-    expect(screen.getAllByTestId("note-vote-results").length).toBeGreaterThan(
-      0,
-    );
+    const notes = [
+      buildNote({
+        dotVotes: {
+          subjective: { count: 2, votedByMe: false, ownCount: 0 },
+          objective: { count: 0, votedByMe: false, ownCount: 0 },
+        },
+      }),
+    ];
+    setup({ phase, notes, permissions: getBoardPermissions(phase) });
+    expect(screen.getAllByTestId("note-vote-badge").length).toBeGreaterThan(0);
     cleanup();
     setup(
-      { phase, permissions: getBoardPermissions(phase) },
+      { phase, notes, permissions: getBoardPermissions(phase) },
       {
         wrapper: ({ children }) => (
           <SkippedStepsProvider skippedSteps={["1-4"]}>
@@ -2649,7 +2682,7 @@ describe("開始待ちで投票を外したフェーズ", () => {
         ),
       },
     );
-    expect(screen.queryByTestId("note-vote-results")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("note-vote-badge")).not.toBeInTheDocument();
   });
 });
 

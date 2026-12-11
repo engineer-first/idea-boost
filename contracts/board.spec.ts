@@ -47,15 +47,15 @@ describe("idea map size", () => {
 
 describe("note typography", () => {
   it("句点が行頭に来ないよう折り返すと増える行数も高さへ反映する", () => {
-    expect(getNoteHeight(`${"あ".repeat(15)}。`.repeat(15), 12)).toBe(362);
+    expect(getNoteHeight(`${"あ".repeat(15)}。`.repeat(15), 12)).toBe(322);
     const maximumContent = `${"全文を順に読む。".repeat(250).slice(0, 1998)}末尾`;
-    expect(getNoteHeight(maximumContent, 12)).toBe(2486);
+    expect(getNoteHeight(maximumContent, 12)).toBe(2446);
   });
 
   it("左右8pxの本文余白で折り返し、不要な行数を高さへ加えない", () => {
-    // 24pxの全角7文字が1行に収まる本文幅を使う。
-    expect(getNoteHeight("あ".repeat(21), 24)).toBe(164);
-    expect(getNoteHeight("あ".repeat(22), 24)).toBe(200);
+    // 24pxの全角7文字が1行に収まる本文幅を使う。上下の余白は 8px ずつ。
+    expect(getNoteHeight("あ".repeat(28), 24)).toBe(160);
+    expect(getNoteHeight("あ".repeat(29), 24)).toBe(196);
   });
 
   it("同じ本文でも、文字の大きさや右の余白が違えば、それぞれの高さを返す", () => {
@@ -70,16 +70,16 @@ describe("note typography", () => {
 
   it("右に余白を足した本文は、狭まった幅で折り返した行数を高さへ反映する", () => {
     // 16pxの全角は余白なしで11文字、右に20px足すと10文字で折り返す。
-    expect(getNoteHeight("あ".repeat(44), 16)).toBe(152);
-    expect(getNoteHeight("あ".repeat(44), 16, { extraRightSpace: 20 })).toBe(
-      176,
+    expect(getNoteHeight("あ".repeat(88), 16)).toBe(208);
+    expect(getNoteHeight("あ".repeat(88), 16, { extraRightSpace: 20 })).toBe(
+      232,
     );
-    expect(getNoteHeight("あ".repeat(44), 16, { extraRightSpace: 0 })).toBe(
-      152,
+    expect(getNoteHeight("あ".repeat(88), 16, { extraRightSpace: 0 })).toBe(
+      208,
     );
     expect(
-      getNoteHeight("あ".repeat(44), 16, { extraRightSpace: Number.NaN }),
-    ).toBe(152);
+      getNoteHeight("あ".repeat(88), 16, { extraRightSpace: Number.NaN }),
+    ).toBe(208);
   });
 
   it.each([14, 18, 24])(

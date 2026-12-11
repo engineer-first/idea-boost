@@ -157,6 +157,7 @@ import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { usePhoneBoard } from "../logic/use-wide-board";
+import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
 import {
   BoardBranchLines,
   BoardBranchToggles,
@@ -1552,6 +1553,44 @@ export function RoomBoardCanvas({
           renderGroups.filter((group) => group.name !== ""),
         )
       : undefined;
+  // 付箋の重なり順。札の角の判定と、付箋のラッパーの zIndex で同じ値を使う。
+  const noteStackZIndex = (note: Note): number =>
+    note.excluded
+      ? 0
+      : decision?.noteId === note.id
+        ? decidedNoteZIndex
+        : note.stackOrder;
+  // 票の札は、隣の付箋に掛からない角へ貼る。2軸マップは付箋の座標が別の平面なので、
+  // 既定の角（右下）のままにする。
+  const voteBadgePlacements = isIdeaValueFeasibilityMapVisible
+    ? undefined
+    : voteBadgePlacementsOnBoard(orderedNotes, {
+        noteStyle,
+        countsOf: (note) => {
+          const mode = noteVoteDisplayMode(note);
+          if (mode === "result")
+            return {
+              subjective: note.dotVotes.subjective.count ?? 0,
+              objective: note.dotVotes.objective.count ?? 0,
+            };
+          if (mode !== "voting") return null;
+          const own = (kind: "subjective" | "objective") => {
+            const stickers = note.dotVoteStickers.filter(
+              (sticker) => sticker.kind === kind,
+            ).length;
+            return stickers > 0 ? stickers : note.dotVotes[kind].ownCount;
+          };
+          return { subjective: own("subjective"), objective: own("objective") };
+        },
+        zIndexOf: noteStackZIndex,
+        // 除外した付箋は後ろに置いたままにし、決定した付箋より前には出さない。
+        canLift: (note) => !note.excluded && decision?.noteId !== note.id,
+        maxLiftZIndex: decision ? decidedNoteZIndex - 1 : undefined,
+        stampCornerOf: (note) =>
+          decision?.noteId === note.id
+            ? (decisionPlacement?.stampCorner ?? "top-right")
+            : undefined,
+      });
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
@@ -2097,6 +2136,7 @@ export function RoomBoardCanvas({
         decisionPlacement={
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
+        voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
         isAdoptionFocused={
           adoptionFocusNoteId === note.id && decision?.noteId !== note.id
@@ -2292,11 +2332,9 @@ export function RoomBoardCanvas({
           ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
           zIndex: isTemporarilyFront
             ? TEMPORARY_FRONT_Z_INDEX
-            : note.excluded
-              ? 0
-              : decision?.noteId === note.id
-                ? decidedNoteZIndex
-                : note.stackOrder,
+            : // どの角も前の付箋に掛かる札は、付箋ごと引き上げて隠さない。
+              (voteBadgePlacements?.get(note.id)?.liftZIndex ??
+              noteStackZIndex(note)),
         }}
       >
         {renderNoteCard(note, undefined, 1, isAdoptTarget)}

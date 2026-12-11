@@ -506,7 +506,7 @@ export const ResultWithManyVotes: Story = {
   args: {
     editingDisabled: true,
     note: buildNote({
-      content: "10票を超えても、間隔だけを狭めて全票分を表示します。",
+      content: "10票を超えたら、札のシールは10枚のまま票数で示します。",
       dotVotes: {
         subjective: { count: 12, votedByMe: false, ownCount: 0 },
         objective: { count: 27, votedByMe: false, ownCount: 0 },
@@ -522,6 +522,41 @@ export const ResultWithManyVotes: Story = {
       onVote: fn(),
       onVoteRemove: fn(),
     },
+  },
+};
+
+const resultVote = {
+  phase: 3 as const,
+  displayMode: "result" as const,
+  selectedKind: null,
+  voteRemaining: { subjective: 0, objective: 0 },
+  canVote: false,
+  pendingOperations: [],
+  onVote: fn(),
+  onVoteRemove: fn(),
+};
+const someVotes = {
+  subjective: { count: 3, votedByMe: false, ownCount: 0 },
+  objective: { count: 2, votedByMe: false, ownCount: 0 },
+};
+
+// 吹き出し型も、票は右下の角に枠をまたいで貼る札で出し、中に余白を取らない。
+export const ResultBubble: Story = {
+  args: {
+    editingDisabled: true,
+    noteStyle: "bubble",
+    note: buildNote({ content: "駅前にベンチを増やす", dotVotes: someVotes }),
+    vote: resultVote,
+  },
+};
+
+// どの角も隣の付箋に掛かるときは、盤面が選んだ角に白で縁取って前に出す。
+export const ResultRaisedBadge: Story = {
+  args: {
+    editingDisabled: true,
+    voteBadgePlacement: { corner: "top-left", raised: true },
+    note: buildNote({ content: "図書室を夜まで開ける", dotVotes: someVotes }),
+    vote: resultVote,
   },
 };
 
@@ -639,7 +674,7 @@ export const ResultWithDecisionStampTopLeft: Story = {
   },
 };
 
-/** 右上がグループ名に重なるとき盤面が選ぶ右下のはんこ。左寄せの票の段を隠さない。 */
+/** 右上がグループ名に重なるとき盤面が選ぶ右下のはんこ。票の札は左下の角へ移る。 */
 export const ResultWithDecisionStampBottomRight: Story = {
   args: {
     ...ResultWithLongContent.args,

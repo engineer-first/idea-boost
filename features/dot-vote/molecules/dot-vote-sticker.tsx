@@ -15,6 +15,13 @@ import {
   dotVoteStickerName,
   dotVoteStickerTooltip,
 } from "../logic/dot-vote";
+import {
+  VOTE_BADGE_STICKER_PX,
+  voteBadgeStackWidth,
+  voteBadgeStickerCount,
+  voteBadgeStickerStep,
+  voteStickerJitter,
+} from "../logic/vote-badge";
 
 export type DotVoteStickerState =
   | "preview"
@@ -32,6 +39,10 @@ type DotVoteStickerProps = {
   state: DotVoteStickerState;
   onRemove?: () => void;
   onDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  /** 重ねたシールの傾きとずれを決める元（付箋の ID）。全員の画面で同じ貼り方に見せる。 */
+  jitterSeed?: string;
+  /** 投票中の自分の票のシール ID（貼った順）。札の中の各シールに付け、何枚貼ったかを示す。 */
+  stickerIds?: readonly string[];
 };
 
 // 2種類とも薄い面に種類の色の枠と線のアイコンで描き、形（丸と角丸四角）と色で見分ける。
@@ -47,28 +58,32 @@ const DOT_VOTE_TONE = {
     "rounded-md border-vote-objective bg-vote-objective-soft text-vote-objective",
 } satisfies Record<DotVoteKind, string>;
 
-const DOT_VOTE_COUNT_TONE = {
-  subjective: "border-vote-subjective/35 text-vote-subjective-text",
-  objective: "border-vote-objective/35 text-vote-objective-text",
+// 付箋の角の札の枠。種類の色を薄めて、シールと数字より目立たせない。
+const DOT_VOTE_BADGE_TONE = {
+  subjective: "border-vote-subjective/45",
+  objective: "border-vote-objective/45",
 } satisfies Record<DotVoteKind, string>;
 
-const DOT_VOTE_SHAPE = {
+// 貼る位置のプレビューはシール 1 枚の形で示す。
+const DOT_VOTE_PREVIEW_SHAPE = {
   subjective: "rounded-full",
   objective: "rounded-md",
 } satisfies Record<DotVoteKind, string>;
 
-type DotVoteStickerImageSize = "default" | "palette" | "result";
+type DotVoteStickerImageSize = "default" | "palette" | "result" | "badge";
 
 const DOT_VOTE_IMAGE_SIZE = {
   default: "size-7",
   palette: "size-10",
   result: "size-[22px]",
+  badge: "size-[18px]",
 } satisfies Record<DotVoteStickerImageSize, string>;
 
 const DOT_VOTE_ICON_SIZE = {
   default: "size-4",
   palette: "size-5",
   result: "size-3.5",
+  badge: "size-3",
 } satisfies Record<DotVoteStickerImageSize, string>;
 
 function stickerLabel(
@@ -110,8 +125,92 @@ function removeLabel(
     : `${name}を取り消す`;
 }
 
-function displayCount(count: number): string {
-  return count > 99 ? "99+" : String(count);
+// 札の中に、票の数だけシールを少しずつ重ねる（10 枚まで）。手で雑に貼った感じを出すため、
+// シールごとに決まった傾きとずれを付ける。人の票を先に、AI の席の票を後ろ（右）に並べる。
+function VoteBadgeStack({
+  kind,
+  count,
+  aiCount,
+  seed,
+  stickerIds,
+}: {
+  kind: DotVoteKind;
+  count: number;
+  aiCount: number;
+  seed: string;
+  stickerIds?: readonly string[];
+}) {
+  const shown = voteBadgeStickerCount(count);
+  const step = voteBadgeStickerStep(shown);
+  const aiShown = Math.min(Math.max(aiCount, 0), shown);
+  return (
+    <span
+      aria-hidden="true"
+      className="relative block shrink-0"
+      style={{
+        width: voteBadgeStackWidth(shown),
+        height: VOTE_BADGE_STICKER_PX,
+      }}
+    >
+      {Array.from({ length: shown }, (_, index) => index).map((index) => {
+        const { rotate, dx, dy } = voteStickerJitter(`${seed}:${kind}`, index);
+        return (
+          <span
+            key={`${kind}-vote-${index}`}
+            data-vote-sticker-id={stickerIds?.[index]}
+            className="absolute top-0"
+            style={{
+              left: index * step,
+              zIndex: index + 1,
+              transform: `translate(${dx}px, ${dy}px) rotate(${rotate}deg)`,
+            }}
+          >
+            <DotVoteStickerImage
+              kind={kind}
+              size="badge"
+              ai={index >= shown - aiShown}
+            />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+// 付箋の角にはみ出して貼る札。数字を主にし、シールの重なりで多さも見せる。
+function VoteBadge({
+  kind,
+  count,
+  aiCount = 0,
+  seed,
+  stickerIds,
+}: {
+  kind: DotVoteKind;
+  count: number;
+  aiCount?: number;
+  seed: string;
+  stickerIds?: readonly string[];
+}) {
+  return (
+    <span
+      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border-[1.5px] bg-background pr-2 pl-1 shadow-sm ${DOT_VOTE_BADGE_TONE[kind]}`}
+    >
+      <VoteBadgeStack
+        kind={kind}
+        count={count}
+        aiCount={aiCount}
+        seed={seed}
+        stickerIds={stickerIds}
+      />
+      <span
+        aria-hidden="true"
+        data-testid={`dot-vote-badge-count-${kind}`}
+        className="text-[17px] leading-none font-black text-foreground tabular-nums"
+      >
+        {count}
+      </span>
+    </span>
+  );
 }
 
 export function DotVoteStickerImage({
@@ -174,6 +273,8 @@ export function DotVoteSticker({
   state,
   onRemove,
   onDragStart,
+  jitterSeed,
+  stickerIds,
 }: DotVoteStickerProps) {
   const locale = useLocale() === "en" ? "en" : "ja";
   const label = stickerLabel(
@@ -190,12 +291,12 @@ export function DotVoteSticker({
     clientY: number;
   } | null>(null);
   const didDragRef = useRef(false);
-  const shouldShowCount = count > 1;
-  const displayedCount = displayCount(count);
 
   if (state === "result" && count === 0) {
     return null;
   }
+
+  const seed = jitterSeed ?? kind;
 
   if (state === "result") {
     return (
@@ -203,61 +304,30 @@ export function DotVoteSticker({
         role="img"
         data-state={state}
         aria-label={label}
-        className="inline-flex min-w-[55px] items-center"
-        style={{ flexBasis: 55, flexGrow: Math.max(count, 1) }}
+        className="inline-flex"
       >
-        <span
-          aria-hidden="true"
-          data-testid={`dot-vote-result-stack-${kind}`}
-          className="relative h-[22px] min-w-[22px] flex-1"
-          style={{ maxWidth: 22 + Math.max(count - 1, 0) * 12 }}
-        >
-          {Array.from({ length: count }, (_, voteIndex) => voteIndex + 1).map(
-            (voteNumber) => (
-              <span
-                // 同じ集計から常に同じ並びになる。票が増えると、
-                // 22px の大きさは保ったまま左端間隔だけを狭める。
-                key={`${kind}-vote-${voteNumber}`}
-                className="absolute top-0"
-                style={{
-                  left:
-                    count <= 1
-                      ? 0
-                      : `calc((100% - 22px) * ${voteNumber - 1} / ${count - 1})`,
-                  zIndex: voteNumber,
-                }}
-              >
-                {/* 人の票を先に、AI の席の票を後ろ（右）に並べる。 */}
-                <DotVoteStickerImage
-                  kind={kind}
-                  size="result"
-                  ai={voteNumber > count - Math.min(aiCount, count)}
-                />
-              </span>
-            ),
-          )}
-        </span>
-        <span
-          aria-hidden="true"
-          data-testid={`dot-vote-result-count-${kind}`}
-          className="ml-[15px] min-w-[2ch] shrink-0 text-left text-sm leading-[22px] font-bold text-foreground tabular-nums"
-        >
-          {count}
-        </span>
+        <VoteBadge
+          kind={kind}
+          count={count}
+          aiCount={Math.min(aiCount, count)}
+          seed={seed}
+        />
       </span>
     );
   }
 
-  const content = (
+  const content = isPreview ? (
     <span aria-hidden="true" className="relative inline-flex">
       <DotVoteStickerImage kind={kind} />
-      {shouldShowCount ? (
-        <span
-          className={`absolute -right-1 -bottom-1 flex h-4 min-w-4 items-center justify-center rounded-full border bg-white px-0.5 text-xs leading-none font-bold ${DOT_VOTE_COUNT_TONE[kind]}`}
-        >
-          {displayedCount}
-        </span>
-      ) : null}
+    </span>
+  ) : (
+    <span aria-hidden="true" className="inline-flex">
+      <VoteBadge
+        kind={kind}
+        count={count}
+        seed={seed}
+        stickerIds={stickerIds}
+      />
     </span>
   );
 
@@ -268,7 +338,7 @@ export function DotVoteSticker({
           type="button"
           data-state={state}
           aria-label={removeLabel(kind, phase, count, locale)}
-          className={`inline-flex transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${DOT_VOTE_SHAPE[kind]} ${
+          className={`inline-flex rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
             onDragStart ? "touch-none cursor-grab active:cursor-grabbing" : ""
           } ${state === "pending" ? "animate-pulse" : ""}`}
           onPointerDown={(event) => {
@@ -324,7 +394,7 @@ export function DotVoteSticker({
           ? `${dotVoteStickerName(kind, phase, locale)}${locale === "en" ? " placement" : "を貼る位置"}`
           : label
       }
-      className={`inline-flex ${DOT_VOTE_SHAPE[kind]} ${
+      className={`inline-flex ${isPreview ? DOT_VOTE_PREVIEW_SHAPE[kind] : "rounded-full"} ${
         isPreview ? "pointer-events-none opacity-50" : ""
       } ${state === "pending" ? "animate-pulse" : ""}`}
     >

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
@@ -207,8 +207,8 @@ describe("NoteCard", () => {
     expect(body).toHaveTextContent(content);
     expect(body.style.fontSize).toBe("24px");
     expect(body.style.lineHeight).toBe("36px");
-    // 枠 min(150 以上の高さ) から上8px・下48pxを除いた高さに収まる行数。
-    const lines = Math.floor((getNoteHeight(content, 14) - 56) / 36);
+    // 枠 min(150 以上の高さ) から上下8pxずつを除いた高さに収まる行数。
+    const lines = Math.floor((getNoteHeight(content, 14) - 16) / 36);
     expect(body.style.webkitLineClamp).toBe(String(lines));
   });
 
@@ -928,7 +928,7 @@ describe("NoteCard", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("投票中の自分のシールを、付箋上の保存済み相対座標へ重ねて表示する", () => {
+    it("投票中の自分の票は付箋の右下の角の札にまとめ、本文の下に票のための余白を取らない", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -959,7 +959,10 @@ describe("NoteCard", () => {
       const sticker = screen.getByRole("button", {
         name: "「需要ありそう」シールを取り消す",
       });
-      expect(sticker.parentElement).toHaveStyle({ left: "25%", top: "75%" });
+      const badge = screen.getByTestId("note-vote-badge");
+      expect(badge).toContainElement(sticker);
+      expect(badge).toHaveAttribute("data-corner", "bottom-right");
+      expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
     });
 
     it("シール選択中でもNoteCard自身のクリックでは投票せず、ボードの配置操作へ委ねる", () => {
@@ -1095,7 +1098,7 @@ describe("NoteCard", () => {
       expect(onVote).not.toHaveBeenCalled();
     });
 
-    it("結果では左下の専用余白にイチオシ！→需要ありそうの順で全票を表示する", () => {
+    it("結果では右下の角の札にイチオシ！→需要ありそうの順で全票を数え、本文の下に余白を取らない", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -1121,9 +1124,11 @@ describe("NoteCard", () => {
       expect(
         screen.getByRole("img", { name: "「需要ありそう」シール 5票" }),
       ).toBeInTheDocument();
-      const results = screen.getByTestId("note-vote-results");
+      const badge = screen.getByTestId("note-vote-badge");
       const groups = screen.getAllByRole("img", { name: /シール \d+票/ });
-      expect(results).toHaveClass("h-10", "shrink-0", "pl-2");
+      expect(badge).toHaveAttribute("data-corner", "bottom-right");
+      expect(badge).toContainElement(groups[0]);
+      expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
       expect(groups[0]).toHaveAccessibleName("「イチオシ！」シール 3票");
       expect(groups[1]).toHaveAccessibleName("「需要ありそう」シール 5票");
       expect(
@@ -1173,7 +1178,7 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
     });
 
-    it("高得票でも打ち切らず、付箋外の候補操作用には右下余白を広げない", () => {
+    it("高得票では札のシールを10枚までにして票数で示し、付箋外の候補操作の大きさは変えない", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -1196,20 +1201,36 @@ describe("NoteCard", () => {
 
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-subjective"),
-      ).toHaveLength(11);
+      ).toHaveLength(10);
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-objective"),
-      ).toHaveLength(24);
-      expect(screen.getByTestId("note-vote-results")).toHaveClass("pr-2");
+      ).toHaveLength(10);
+      expect(
+        screen.getByRole("img", { name: "「イチオシ！」シール 11票" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("img", { name: "「需要ありそう」シール 24票" }),
+      ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^除外する/ })).toHaveStyle({
         width: "80px",
         height: "44px",
       });
     });
 
-    it("決定のはんこを右上に置き投票結果の右下余白を広げない", () => {
+    it("決定のはんこが右下に来るときは、票の札を左下に貼る", () => {
       setup({
         isDecided: true,
+        decisionPlacement: {
+          originX: 0.5,
+          originY: 0.5,
+          stampCorner: "bottom-right",
+        },
+        note: buildNote({
+          dotVotes: {
+            subjective: { count: 2, votedByMe: false, ownCount: 0 },
+            objective: { count: 0, votedByMe: false, ownCount: 0 },
+          },
+        }),
         vote: {
           phase: 3,
           displayMode: "result",
@@ -1222,7 +1243,53 @@ describe("NoteCard", () => {
         },
       });
 
-      expect(screen.getByTestId("note-vote-results")).toHaveClass("pr-2");
+      expect(screen.getByTestId("note-vote-badge")).toHaveAttribute(
+        "data-corner",
+        "bottom-left",
+      );
+    });
+
+    it("盤面が選んだ角と、前に出して縁取る指定を札に反映する", () => {
+      setup({
+        voteBadgePlacement: { corner: "top-left", raised: true },
+        note: buildNote({
+          dotVotes: {
+            subjective: { count: 2, votedByMe: false, ownCount: 0 },
+            objective: { count: 0, votedByMe: false, ownCount: 0 },
+          },
+        }),
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      const badge = screen.getByTestId("note-vote-badge");
+      expect(badge).toHaveAttribute("data-corner", "top-left");
+      expect(badge).toHaveAttribute("data-raised", "true");
+    });
+
+    it("票が無い付箋には札を出さない", () => {
+      setup({
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      expect(screen.queryByTestId("note-vote-badge")).not.toBeInTheDocument();
     });
 
     it("自分のシールだけを1票ずつ取り消せる", () => {
@@ -1255,7 +1322,7 @@ describe("NoteCard", () => {
       expect(onVoteRemove).toHaveBeenCalledWith("note-1", "objective");
     });
 
-    it("座標のない自分の票は、イチオシ！を需要ありそうより左に置く", () => {
+    it("座標のない自分の票も種類ごとの札にし、イチオシ！を需要ありそうより左に置く", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -1275,18 +1342,18 @@ describe("NoteCard", () => {
         },
       });
 
-      const left = (id: string) =>
-        Number.parseFloat(
-          (
-            screen
-              .getByTestId("note-card")
-              .querySelector(`[data-vote-sticker-id="${id}"]`) as HTMLElement
-          ).style.left,
-        );
-      expect(left("legacy-subjective")).toBeLessThan(left("legacy-objective"));
+      const buttons = within(
+        screen.getByTestId("note-vote-badge"),
+      ).getAllByRole("button");
+      expect(
+        buttons.map((button) => button.getAttribute("aria-label")),
+      ).toEqual([
+        "「イチオシ！」シールを取り消す",
+        "「需要ありそう」シール 2票のうち1票を取り消す",
+      ]);
     });
 
-    it("個別シールのクリックはシールIDだけを削除コールバックへ渡す", () => {
+    it("札のクリックは、その種類で最後に貼ったシールのIDだけを削除コールバックへ渡す", () => {
       const onStickerRemove = vi.fn();
       const onVoteRemove = vi.fn();
       const stickerId = "33333333-3333-4333-8333-333333333333";
@@ -1294,9 +1361,10 @@ describe("NoteCard", () => {
         note: buildNote({
           dotVotes: {
             subjective: { count: 0, votedByMe: false, ownCount: 0 },
-            objective: { count: 1, votedByMe: true, ownCount: 1 },
+            objective: { count: 2, votedByMe: true, ownCount: 2 },
           },
           dotVoteStickers: [
+            { id: "first-sticker", kind: "objective", x: 0.5, y: 0.5 },
             { id: stickerId, kind: "objective", x: 0.25, y: 0.75 },
           ],
         }),
@@ -1315,7 +1383,7 @@ describe("NoteCard", () => {
 
       fireEvent.click(
         screen.getByRole("button", {
-          name: "「需要ありそう」シールを取り消す",
+          name: "「需要ありそう」シール 2票のうち1票を取り消す",
         }),
       );
 

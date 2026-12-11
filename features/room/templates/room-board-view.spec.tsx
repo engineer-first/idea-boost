@@ -7630,7 +7630,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     const sticker = card.querySelector<HTMLElement>(
-      '[data-vote-sticker-id="own-sticker"] button',
+      '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
     );
     if (!sticker) throw new Error("自分のシールがありません");
     for (let tap = 0; tap < 2; tap += 1) {
@@ -7682,7 +7682,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     const sticker = screen
       .getByTestId("note-card")
       .querySelector<HTMLElement>(
-        '[data-vote-sticker-id="own-sticker"] button',
+        '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
       );
     if (!sticker) throw new Error("自分のシールがありません");
     fireEvent.pointerDown(sticker, {

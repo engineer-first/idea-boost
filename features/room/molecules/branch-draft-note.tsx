@@ -147,7 +147,7 @@ export function BranchDraftNote({
           }
         }}
         className={`min-h-0 flex-1 resize-none bg-transparent pt-2 text-foreground outline-none ${
-          bubble ? "px-3 pb-2 font-bold [word-break:break-all]" : "px-2 pb-12"
+          bubble ? "px-3 pb-2 font-bold [word-break:break-all]" : "px-2 pb-2"
         }`}
         style={{
           fontSize: `${NOTE_DEFAULT_FONT_SIZE}px`,

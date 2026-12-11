@@ -172,10 +172,34 @@ export function BoardContext({
                 color={disclosure.reference?.color ?? null}
                 isDecided
                 decisionPresentation="reference"
-                // 盤面の付箋の高さの見積もりは下の票の段（64px）を数えないため、
                 // 中身に合わせて伸ばし、長い本文だけを上限の中でスクロールさせる。
                 style={{ height: "auto", minHeight: NOTE_HEIGHT }}
-                className={`${styles.referenceNote} max-h-60`}
+                // 票の札は付箋の上の辺からはみ出すので、枠で切れないよう上に空きを取る。
+                className={`${styles.referenceNote} max-h-60 ${
+                  disclosure.reference?.dotVotes ? "mt-5" : ""
+                }`}
+                // 右下ははんこが内側に入るので、票の札は離れた左上に、上の辺にまたがせて貼る
+                // （参照欄の枠で左が切れないよう、横には出さない）。
+                voteBadge={
+                  disclosure.reference?.dotVotes ? (
+                    <span className="absolute -top-5 left-2 flex gap-1">
+                      <DotVoteSticker
+                        kind="subjective"
+                        phase={disclosure.votePhase}
+                        state="result"
+                        count={disclosure.reference.dotVotes.subjective}
+                        jitterSeed={disclosure.reference.noteId}
+                      />
+                      <DotVoteSticker
+                        kind="objective"
+                        phase={disclosure.votePhase}
+                        state="result"
+                        count={disclosure.reference.dotVotes.objective}
+                        jitterSeed={disclosure.reference.noteId}
+                      />
+                    </span>
+                  ) : null
+                }
               >
                 <section
                   data-testid={`board-reference-${disclosure.id}-content`}
@@ -192,24 +216,8 @@ export function BoardContext({
                     {disclosure.content}
                   </p>
                 </section>
-                <div className="grid h-16 shrink-0 content-center gap-1 pl-2 pr-16">
-                  {disclosure.reference?.dotVotes ? (
-                    <>
-                      <DotVoteSticker
-                        kind="subjective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.subjective}
-                      />
-                      <DotVoteSticker
-                        kind="objective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.objective}
-                      />
-                    </>
-                  ) : null}
-                </div>
+                {/* 内側の右下に傾けて押すはんこ（44px）が本文にかからないよう、下に空きを取る。 */}
+                <div aria-hidden="true" className="h-15 shrink-0" />
               </StickyNote>
             );
             const trigger = (
