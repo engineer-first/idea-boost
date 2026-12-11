@@ -5,6 +5,10 @@
 
 export { OutcomeFollowThrough } from "./containers/outcome-follow-through";
 export { OutcomeGraph } from "./containers/outcome-graph";
+export {
+  type OutcomeHistoryRequest,
+  useOutcomeHistoryRequest,
+} from "./containers/outcome-history-request";
 export { OutcomeMockup } from "./containers/outcome-mockup";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";

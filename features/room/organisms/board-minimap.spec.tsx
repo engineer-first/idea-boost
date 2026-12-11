@@ -28,9 +28,21 @@ function setup(overrides: Partial<BoardMinimapProps> = {}) {
   const camera = liveCameraOf({ x: 0, y: 0, zoom: 0.75 });
   const props = {
     areas: [
-      { key: "outcome", bounds: { x: 0, y: 0, width: 400, height: 400 } },
-      { key: "ai", bounds: { x: 600, y: 0, width: 400, height: 800 } },
-      { key: "prd", bounds: { x: 1200, y: 0, width: 400, height: 400 } },
+      {
+        key: "outcome",
+        bounds: { x: 0, y: 0, width: 400, height: 400 },
+        empty: false,
+      },
+      {
+        key: "ai",
+        bounds: { x: 600, y: 0, width: 400, height: 800 },
+        empty: false,
+      },
+      {
+        key: "prd",
+        bounds: { x: 1200, y: 0, width: 400, height: 400 },
+        empty: false,
+      },
     ],
     items: [{ x: 0, y: 900, width: 200, height: 100 }],
     camera: camera.live.get(),
@@ -58,12 +70,87 @@ describe("BoardMinimap", () => {
       screen.queryByRole("button", { name: "モックアップへ移る" }),
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "AIへ移る" }));
-    expect(props.onAreaSelect).toHaveBeenCalledWith({
-      x: 600,
-      y: 0,
-      width: 400,
-      height: 800,
+    expect(props.onAreaSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: "ai",
+        bounds: { x: 600, y: 0, width: 400, height: 800 },
+      }),
+    );
+  });
+
+  it("物の無い区画は点線で出し、押すとその区画へ移る", () => {
+    const empty = {
+      key: "mockup" as const,
+      bounds: { x: 1800, y: 0, width: 400, height: 400 },
+      empty: true,
+    };
+    const { props } = setup({
+      areas: [
+        {
+          key: "outcome",
+          bounds: { x: 0, y: 0, width: 400, height: 400 },
+          empty: false,
+        },
+        empty,
+      ],
     });
+    const button = screen.getByRole("button", { name: "モックアップへ移る" });
+    expect(button).toHaveAttribute("data-empty", "true");
+    expect(button).toHaveClass("border-dashed");
+    expect(
+      screen.getByRole("button", { name: "成果へ移る" }),
+    ).not.toHaveAttribute("data-empty");
+    fireEvent.click(button);
+    expect(props.onAreaSelect).toHaveBeenCalledWith(empty);
+  });
+
+  it("狭い区画が並んで名前が重なるときは、後の名前を 1 段下げて読めるようにする", () => {
+    const area = (key: "outcome" | "mockup" | "ai" | "prd", x: number) => ({
+      key,
+      bounds: { x, y: 0, width: 960, height: 640 },
+      empty: key !== "outcome",
+    });
+    setup({
+      areas: [
+        area("outcome", 0),
+        area("mockup", 1120),
+        area("ai", 2240),
+        area("prd", 3360),
+      ],
+      items: [],
+    });
+    const label = (name: string) =>
+      screen.getByRole("button", { name }).querySelector("span");
+    expect(label("成果へ移る")).toHaveAttribute("data-label-row", "0");
+    expect(label("モックアップへ移る")).toHaveAttribute("data-label-row", "0");
+    expect(label("AIへ移る")).toHaveAttribute("data-label-row", "1");
+    expect(label("PRDへ移る")).toHaveAttribute("data-label-row", "0");
+  });
+
+  it("地図の右端からはみ出す名前は、左へ寄せて切らさない", () => {
+    setup({
+      areas: [
+        {
+          key: "outcome",
+          bounds: { x: 0, y: 0, width: 4000, height: 640 },
+          empty: false,
+        },
+        {
+          key: "mockup",
+          bounds: { x: 4160, y: 0, width: 400, height: 640 },
+          empty: true,
+        },
+      ],
+      items: [],
+    });
+    const label = screen
+      .getByRole("button", { name: "モックアップへ移る" })
+      .querySelector("span");
+    expect(Number.parseFloat(label?.style.marginLeft ?? "0")).toBeLessThan(0);
+    expect(
+      screen.getByRole("button", { name: "成果へ移る" }).querySelector("span")
+        ?.style.marginLeft ?? "",
+    ).toBe("");
   });
 
   it("今見えている範囲の枠を、盤面を動かすたびに付いていかせる", () => {

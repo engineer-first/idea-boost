@@ -9,12 +9,16 @@ import {
   useRef,
 } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { boardEventBoundary } from "../logic/board-event-boundary";
 import {
   type BoardArea,
   boundsToMinimap,
   cameraViewRect,
+  MINIMAP_LABEL_HEIGHT,
   minimapFrame,
+  minimapLabelRows,
+  minimapLabelWidth,
   minimapToWorld,
 } from "../logic/board-minimap";
 import type {
@@ -37,7 +41,8 @@ export type BoardMinimapProps = {
   getViewportSize: () => CanvasViewport | null;
   disabled?: boolean;
   /** 区画へ移る。範囲が丸ごと見えるように合わせる。 */
-  onAreaSelect: (bounds: CanvasBounds) => void;
+  /** 区画を押したとき。物の無い区画（empty）も渡す。 */
+  onAreaSelect: (area: BoardArea) => void;
   /** 地図で指した板の点を、見る所の真ん中にする。 */
   onCenter: (point: CanvasPoint) => void;
   onZoomIn: () => void;
@@ -53,6 +58,14 @@ const MAP_HEIGHT = 140;
 const DRAG_THRESHOLD = 3;
 // 区画のボタンの最小の大きさ（画面の px）。小さな区画でも押せるようにする。
 const AREA_MIN_SIZE = 24;
+
+type AreaBox = {
+  key: BoardArea["key"];
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
 
 type Drag = {
   pointerId: number;
@@ -90,6 +103,44 @@ export function BoardMinimap({
       }),
     [areas, items],
   );
+  // 区画のボタンの置き場所と、名前を何段下げるか（狭い区画が並んでも名前を読めるようにする）。
+  const areaBoxes = useMemo(() => {
+    if (!frame)
+      return new Map<
+        BoardArea["key"],
+        AreaBox & { row: number; shift: number }
+      >();
+    const boxes = areas.map((area) => {
+      const rect = boundsToMinimap(area.bounds, frame);
+      const width = Math.max(AREA_MIN_SIZE, rect.width);
+      const height = Math.max(AREA_MIN_SIZE, rect.height);
+      return {
+        key: area.key,
+        left: rect.x - (width - rect.width) / 2,
+        top: rect.y - (height - rect.height) / 2,
+        width,
+        height,
+      };
+    });
+    const order = [...boxes].sort((a, b) => a.left - b.left || a.top - b.top);
+    // 地図の右端からはみ出す名前は、左へ寄せる（区画の左上より左に出てよい）。
+    const labels = order.map((box) => {
+      const width = minimapLabelWidth(t(`areas.${box.key}`));
+      const x = Math.max(0, Math.min(box.left, MAP_WIDTH - width));
+      return { x, y: box.top, width, shift: Math.min(0, x - box.left) };
+    });
+    const rows = minimapLabelRows(labels);
+    return new Map(
+      order.map((box, index) => [
+        box.key,
+        {
+          ...box,
+          row: rows[index] ?? 0,
+          shift: labels[index]?.shift ?? 0,
+        },
+      ]),
+    );
+  }, [areas, frame, t]);
   const mapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -238,9 +289,8 @@ export function BoardMinimap({
                   a.bounds.width * a.bounds.height,
               )
               .map((area) => {
-                const rect = boundsToMinimap(area.bounds, frame);
-                const width = Math.max(AREA_MIN_SIZE, rect.width);
-                const height = Math.max(AREA_MIN_SIZE, rect.height);
+                const box = areaBoxes.get(area.key);
+                if (!box) return null;
                 const name = t(`areas.${area.key}`);
                 return (
                   <button
@@ -248,16 +298,39 @@ export function BoardMinimap({
                     type="button"
                     aria-label={t("goTo", { area: name })}
                     disabled={disabled}
-                    className="absolute flex items-start justify-start rounded-md border border-line-strong bg-background/70 p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+                    data-empty={area.empty ? "true" : undefined}
+                    className={cn(
+                      "absolute flex items-start justify-start rounded-md border p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60",
+                      // 物の無い区画は点線で待たせる。
+                      area.empty
+                        ? "border-dashed border-line-strong bg-transparent"
+                        : "border-line-strong bg-background/70",
+                    )}
                     style={{
-                      left: rect.x - (width - rect.width) / 2,
-                      top: rect.y - (height - rect.height) / 2,
-                      width,
-                      height,
+                      left: box.left,
+                      top: box.top,
+                      width: box.width,
+                      height: box.height,
                     }}
-                    onClick={() => onAreaSelect(area.bounds)}
+                    onClick={() => onAreaSelect(area)}
                   >
-                    <span className="rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground">
+                    {/* 重なる名前は段を下げ、ほかの区画より上に描く。 */}
+                    <span
+                      data-label-row={box.row}
+                      className="relative z-10 rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground"
+                      style={
+                        box.row > 0 || box.shift < 0
+                          ? {
+                              ...(box.row > 0
+                                ? { marginTop: box.row * MINIMAP_LABEL_HEIGHT }
+                                : {}),
+                              ...(box.shift < 0
+                                ? { marginLeft: box.shift }
+                                : {}),
+                            }
+                          : undefined
+                      }
+                    >
                       {name}
                     </span>
                   </button>

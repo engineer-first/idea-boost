@@ -26,6 +26,12 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
     <>
       {graph.layer}
       {graph.actions?.node}
+      <button
+        type="button"
+        onClick={() => graph.askFromRoot({ x: 3000, y: 0 })}
+      >
+        空いた区画から頼む
+      </button>
       <output data-testid="graph-areas">
         {`mockup:${graph.areas.mockup.length} ai:${graph.areas.ai.length}`}
       </output>
@@ -350,4 +356,22 @@ it("一度キーボードで選んだ後も、マウスで選び直したとき�
   expect(
     screen.getByRole("textbox", { name: "AI への指示" }),
   ).not.toHaveFocus();
+});
+
+it("空いた AI の区画から頼むと、決めた内容の先に頼み、その区画に置く", async () => {
+  const { fetch, onMove } = setup({ others: othersOf({ chips: [] }) });
+  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
+  const chips = screen.getByRole("list", { name: "AI に渡すもの" });
+  expect(within(chips).getByText("決めた内容")).toBeVisible();
+  const field = screen.getByRole("textbox", { name: "AI への指示" });
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: "最初の画面を考えて" } });
+  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+  const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
+  if (!post) throw new Error("置いていません");
+  expect(bodyOf(post)).toMatchObject({ parents: ["outcome"] });
+  expect(bodyOf(post)).not.toHaveProperty("context");
+  expect(onMove).toHaveBeenCalledWith(newId, 3000, 0);
 });

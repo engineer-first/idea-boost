@@ -58,6 +58,35 @@ describe("useCanvasCamera", () => {
     );
   });
 
+  it("入った直後に合わせる範囲を決めたときは、その範囲だけを見せ、決まるまでは合わせない", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    const far = { x: 6000, y: 0, width: 600, height: 400 };
+    const outcome = [{ x: 0, y: 0, width: 600, height: 400 }];
+    const { result, rerender } = renderHook(
+      ({ initial }: { initial: typeof outcome | null }) =>
+        useCanvasCamera({
+          viewportRef: { current: viewport },
+          notes: [],
+          extraFitAreas: [...outcome, far],
+          initialFitAreas: initial,
+        }),
+      { initialProps: { initial: null as typeof outcome | null } },
+    );
+    // まだ決まっていない間は、遠くの物まで含めて合わせたりしない。
+    const before = result.current.cameraRef.current;
+    rerender({ initial: outcome });
+    expect(result.current.cameraRef.current).not.toBe(before);
+    const bottomRight = result.current.worldPointFromClient(1280, 720);
+    expect(bottomRight?.x).toBeGreaterThanOrEqual(600);
+    expect(bottomRight?.x).toBeLessThan(6000);
+    // 全体を表示は、今までどおりすべての物を入れる。
+    act(() => result.current.fitToNotes());
+    expect(
+      result.current.worldPointFromClient(1280, 720)?.x,
+    ).toBeGreaterThanOrEqual(6600);
+  });
+
   it("全体表示には、幅を持つ物（AI のカード・成果の札）の右端まで入れる", () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);

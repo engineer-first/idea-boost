@@ -1,11 +1,15 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { CONTINUATION_BACK_LINK_HEIGHT } from "../contracts/canvas-continuation";
+import {
+  CONTINUATION_BACK_LINK_HEIGHT,
+  CONTINUATION_ELSEWHERE_REASON,
+} from "../contracts/canvas-continuation";
 import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
 import { GRAPH_CARDS_MAX } from "../contracts/outcome-graph";
 import { issueCreationId } from "../contracts/room-creation";
 import worker from "./api-worker";
 import { continuationFootprints } from "./room/canvas-continuation";
+import { accountStub } from "./room-participation-api";
 import {
   connectRoomAs,
   createRoomAs,
@@ -54,6 +58,13 @@ async function request(
 function continueAs(user: TestUser, roomId: string) {
   return request(`completed-rooms/${roomId}/continue`, user, "POST", {
     expectedPrincipal: user.sub,
+  });
+}
+// 成果を開いたときの入り方。別のルームにいる人は移さない。
+function openAs(user: TestUser, roomId: string) {
+  return request(`completed-rooms/${roomId}/continue`, user, "POST", {
+    expectedPrincipal: user.sub,
+    whenFree: true,
   });
 }
 async function complete() {
@@ -284,6 +295,80 @@ describe("成果からキャンバスで続ける", () => {
     expect(await readyRoomId(await continueAs(guest, origin.roomId))).toBe(
       result.roomId,
     );
+  });
+
+  it("成果を開いたときは、成果を終えた直後の人も、続きのルームにいる人も、そのまま続きのルームに入る", async () => {
+    const origin = await complete();
+    const first = await readyRoomId(await openAs(host, origin.roomId));
+    expect(await readyRoomId(await openAs(host, origin.roomId))).toBe(first);
+    expect(await readyRoomId(await openAs(guest, origin.roomId))).toBe(first);
+  });
+
+  it("成果を開いたときは、別のルームにいる人を移さず、続きのルームも作らない", async () => {
+    const origin = await complete();
+    const other = await createRoomAs(host);
+    await joinRoomAs(outsider, other.inviteCode);
+    const response = await openAs(host, origin.roomId);
+    // 参加を断るときの、いつもの形（409）で返す。
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      kind: "rejected",
+      reason: CONTINUATION_ELSEWHERE_REASON,
+    });
+    expect(
+      await runInRoomDO(other.roomId, (instance) =>
+        instance.isMember(host.sub),
+      ),
+    ).toBe(true);
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT room_id FROM outcome_continuation")
+          .toArray(),
+      ).toEqual([]);
+    });
+    // 押したとき（いつもの入り方）は、今までどおり移って入る。
+    await readyRoomId(await continueAs(host, origin.roomId));
+  });
+
+  it("参加の用意でも、空いているときだけ入れる約束を確かめ直し、別のルームにいれば移さない", async () => {
+    // 確認してから入るまでの間に別のルームへ入っても、用意の中（直列化の内側）で断る。
+    const other = await createRoomAs(host);
+    const target = await createRoomAs(outsider);
+    const result = await accountStub(env, host.sub).prepare(
+      host.sub,
+      { kind: "join", code: target.inviteCode },
+      true,
+      crypto.randomUUID(),
+      { onlyWhenFree: true },
+    );
+    expect(result).toMatchObject({
+      kind: "rejected",
+      reason: CONTINUATION_ELSEWHERE_REASON,
+    });
+    expect(
+      await runInRoomDO(other.roomId, (instance) =>
+        instance.isMember(host.sub),
+      ),
+    ).toBe(true);
+    expect(
+      await runInRoomDO(target.roomId, (instance) =>
+        instance.isMember(host.sub),
+      ),
+    ).toBe(false);
+  });
+
+  it("成果を開いたときも、無い成果には 404 を返す", async () => {
+    expect(
+      (await openAs(host, "59999999-9999-4999-8999-999999999999")).status,
+    ).toBe(404);
+  });
+
+  it("成果を開いたときも、見返せない人には同じ 404 を返す", async () => {
+    const origin = await complete();
+    const other = await createRoomAs(outsider);
+    expect(other.roomId).toBeTruthy();
+    expect((await openAs(outsider, origin.roomId)).status).toBe(404);
   });
 
   it("運営が元の成果を消したら、続きのルームも閉じる", async () => {

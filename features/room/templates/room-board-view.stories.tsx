@@ -2395,6 +2395,30 @@ const CONTINUATION_MAP = (
     onFitAll={fn()}
   />
 );
+// 成果を開いた直後。物があるのは成果の区画だけで、先の区画は点線で右に待つ。
+const CONTINUATION_MAP_FRESH = (
+  <BoardMinimap
+    areas={boardAreas({
+      outcome: [{ x: 0, y: 0, width: 1400, height: 700 }],
+      mockup: [],
+      ai: [],
+      prd: [],
+    })}
+    items={[]}
+    camera={{ x: 0, y: 0, zoom: 0.75 }}
+    getViewportSize={() => ({ width: 1280, height: 800 })}
+    onAreaSelect={fn()}
+    onCenter={fn()}
+    onZoomIn={fn()}
+    onZoomOut={fn()}
+    onResetZoom={fn()}
+    onFitAll={fn()}
+  />
+);
+export const FreeBoardContinuationMapFresh: Story = {
+  name: "続きのキャンバスの地図（開いた直後）",
+  args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP_FRESH },
+};
 export const FreeBoardContinuationMap: Story = {
   name: "続きのキャンバスの地図",
   args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },

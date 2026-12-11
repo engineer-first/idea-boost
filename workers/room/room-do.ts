@@ -1910,6 +1910,14 @@ export class RoomDO extends DurableObject {
     );
   }
 
+  /** 元の成果の閲覧者に、続きのルームがあればその ID を返す。閲覧者でなければ null（成果を開いたときの入り方の判断に使う）。 */
+  async continuationOfViewer(
+    userId: string,
+  ): Promise<{ roomId: string | null } | null> {
+    if (!this.completed.viewer(userId)) return null;
+    return { roomId: continuationRoomOf(this.sql) };
+  }
+
   /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0057 の待ち受けの道具から）。閲覧者でなければ null。 */
   async getContinuationRoomForViewer(userId: string): Promise<string | null> {
     if (!this.completed.viewer(userId)) return null;

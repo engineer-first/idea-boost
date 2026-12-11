@@ -31,6 +31,11 @@ export type RoomContinuation = z.infer<typeof RoomContinuationSchema>;
 // POST /api/completed-rooms/:id/continue の本文。参加の流れと同じ結果（ParticipationResult）を返す。
 export const ContinueOnCanvasRequestSchema = z.strictObject({
   expectedPrincipal: z.guid(),
+  /**
+   * 成果を開いたときの入り方。別のルームにいる人は移さず、続きのルームも作らずに
+   * CONTINUATION_ELSEWHERE_REASON で断る（押したときの入り方は今までどおり移って入る）。
+   */
+  whenFree: z.literal(true).optional(),
 });
 export type ContinueOnCanvasRequest = z.infer<
   typeof ContinueOnCanvasRequestSchema
@@ -38,6 +43,8 @@ export type ContinueOnCanvasRequest = z.infer<
 
 // ほかの人が続きのルームを作っている最中。少し待ってからもう一度押せば同じルームへ入る。
 export const CONTINUATION_PREPARING_REASON = "continuation_preparing";
+// 成果を開いたとき、本人が別のルームにいたので入らなかった。成果はページの形で見せる。
+export const CONTINUATION_ELSEWHERE_REASON = "continuation_elsewhere";
 // 続きのルームの名前。元のルーム名に付け、ルーム名の上限に収める。
 export const CONTINUATION_NAME_SUFFIX = "の続き";
 /** 「成果の画面へ」の戻る道の帯の高さ。最初の札の真上に置き、付箋の置き場所からも外す。 */

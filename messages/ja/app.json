@@ -1647,6 +1647,16 @@
       "mockup": "モックアップ",
       "ai": "AI",
       "prd": "PRD"
+    },
+    "start": {
+      "mockup": "モックアップを作る",
+      "ai": "AI に頼む",
+      "prd": "PRD を開く"
+    },
+    "nextPath": {
+      "take": "持って帰る",
+      "mockup": "モックアップを考える",
+      "prd": "PRD を作る"
     }
   },
   "boardMapSize": {

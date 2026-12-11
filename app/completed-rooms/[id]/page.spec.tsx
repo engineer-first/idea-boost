@@ -22,6 +22,15 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
+vi.mock("@/features/room-lifecycle", async (original) => ({
+  ...(await original<typeof import("@/features/room-lifecycle")>()),
+  OpenOutcomeBoard: ({ page }: { page: ReactNode }) => (
+    <div>
+      盤面へ入る
+      <div hidden>{page}</div>
+    </div>
+  ),
+}));
 vi.mock("@/features/completed-rooms", async (original) => ({
   ...(await original<typeof import("@/features/completed-rooms")>()),
   CompletedRooms: ({ accountLink }: { accountLink?: ReactNode }) => (
@@ -48,11 +57,11 @@ import Page, { generateMetadata } from "./page";
 
 const id = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => vi.clearAllMocks());
-it("ゲスト本人は成果コンテナを描画する", async () => {
+it("ゲスト本人は ?view=page で成果コンテナを描画する", async () => {
   mocks.user.mockResolvedValue({ kind: "guest", sub: "guest", email: null });
   render(
     await Page({
-      searchParams: Promise.resolve({}),
+      searchParams: Promise.resolve({ view: "page" }),
       params: Promise.resolve({ id }),
     }),
   );
@@ -68,6 +77,36 @@ it("ゲスト本人は成果コンテナを描画する", async () => {
   ).toBeVisible();
   expect(mocks.redirect).not.toHaveBeenCalled();
 });
+it("成果を開いたら、最初から盤面へ入る（入らないときはページの形を見せる）", async () => {
+  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
+  render(
+    await Page({
+      searchParams: Promise.resolve({}),
+      params: Promise.resolve({ id }),
+    }),
+  );
+  expect(screen.getByText("盤面へ入る")).toBeVisible();
+  expect(screen.getByText(/詳細コンテナ/)).not.toBeVisible();
+});
+it.each([
+  [{ view: "page" }],
+  [{ checkin: "1" }],
+  [{ step: "canvas" }],
+  [{ account_link: "linked" }],
+])(
+  "ページの形の印（%o）があれば、盤面へ入らずページの形を見せる",
+  async (query) => {
+    mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
+    render(
+      await Page({
+        searchParams: Promise.resolve(query),
+        params: Promise.resolve({ id }),
+      }),
+    );
+    expect(screen.queryByText("盤面へ入る")).not.toBeInTheDocument();
+    expect(screen.getByText(/詳細コンテナ/)).toBeVisible();
+  },
+);
 it("本人情報が無いときは自動遷移せず、Googleは元の成果へ・ゲストはホームへ進む始め方の選択へ案内する", async () => {
   mocks.user.mockResolvedValue(null);
   render(
@@ -112,7 +151,7 @@ it("アカウント本人には連携済み表示を出して連携ボタンを�
   render(
     await Page({
       params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({}),
+      searchParams: Promise.resolve({ view: "page" }),
     }),
   );
   expect(screen.getByText(/Google連携済み/)).toBeVisible();

@@ -41,6 +41,23 @@ function setup(overrides: Partial<ContinuationOutcomeLayerProps> = {}) {
 }
 
 describe("ContinuationOutcomeLayer", () => {
+  it("まとめマップの札から、検討の経緯を開ける（開く先があるときだけ）", () => {
+    const onOpenHistory = vi.fn();
+    setup({ onOpenHistory });
+    const map = screen.getByRole("region", { name: "まとめマップ" });
+    fireEvent.click(
+      within(map).getByRole("button", { name: "検討の経緯を見る" }),
+    );
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("検討の経緯を開く先が無ければ、札にボタンを出さない", () => {
+    setup();
+    expect(
+      screen.queryByRole("button", { name: "検討の経緯を見る" }),
+    ).toBeNull();
+  });
+
   it("まとめマップを 1 枚の読むだけの札にし、枝を開くとほかに出た案を読む", () => {
     const { props } = setup();
     const map = screen.getByRole("region", { name: "まとめマップ" });

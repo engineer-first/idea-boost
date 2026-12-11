@@ -22,6 +22,7 @@ function ContinuationOutcome(props: ContinuationOutcomeOptions) {
     <>
       {outcome.layer}
       <output data-testid="rects">{outcome.rects.length}</output>
+      <output data-testid="settled">{String(outcome.settled)}</output>
     </>
   );
 }
@@ -106,6 +107,17 @@ it("動かした札は覚えた位置に置き、引きずって離した位置�
   fireEvent.pointerUp(handle, { pointerId: 1, clientX: 30, clientY: 10 });
   expect(onMove).toHaveBeenCalledWith("map", 70, -590);
 });
+
+it.each([200, 500])(
+  "元の成果を読み終えたら（読めなくても、%s）、入った直後に合わせてよいと知らせる",
+  async (roomStatus) => {
+    setup({ roomStatus });
+    expect(screen.getByTestId("settled")).toHaveTextContent("false");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("settled")).toHaveTextContent("true"),
+    );
+  },
+);
 
 it("次に試すことが無ければその札は出さない", async () => {
   setup({ followThrough: emptyFollowThroughResponseFixture() });

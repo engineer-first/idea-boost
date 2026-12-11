@@ -65,6 +65,8 @@ type UseCanvasCameraArgs = {
   notes: Note[];
   // 付箋のほかに、最初の表示と全体表示で入れる物（成果から続けたルームの札など）。
   extraFitAreas?: readonly CanvasFitArea[];
+  // 入った直後だけ合わせる範囲（成果の区画など）。null の間は合わせずに待つ。省けば付箋と extraFitAreas に合わせる。
+  initialFitAreas?: readonly CanvasFitArea[] | null;
   // ユーザーがキャンバスを手動で移動し始めたときに通知する。
   onManualPanStart?: () => void;
   // ユーザー自身によるズーム変更後の倍率を通知する。
@@ -197,12 +199,15 @@ function fitIdeaMapCamera(
   );
 }
 
+const NO_NOTES: Note[] = [];
+
 export function useCanvasCamera({
   onManualPanStart,
   onZoomChange,
   viewportRef,
   notes,
   extraFitAreas = NO_FIT_AREAS,
+  initialFitAreas,
   temporaryView = false,
   panOnBackground = false,
   selectedNoteIds,
@@ -1429,8 +1434,14 @@ export function useCanvasCamera({
     if (!element) return;
     const size = viewportSize(element);
     if (!size) return;
-    if ((notes.length > 0 || extraFitAreas.length > 0) && !hasFitRef.current) {
-      const bounds = notesBounds(notes, extraFitAreas);
+    if (initialFitAreas === null) return;
+    const firstNotes = initialFitAreas ? NO_NOTES : notes;
+    const firstAreas = initialFitAreas ?? extraFitAreas;
+    if (
+      (firstNotes.length > 0 || firstAreas.length > 0) &&
+      !hasFitRef.current
+    ) {
+      const bounds = notesBounds(firstNotes, firstAreas);
       if (bounds) {
         const next = fitCanvasCamera(
           bounds,
@@ -1446,8 +1457,8 @@ export function useCanvasCamera({
         }
       }
     } else if (
-      notes.length === 0 &&
-      extraFitAreas.length === 0 &&
+      firstNotes.length === 0 &&
+      firstAreas.length === 0 &&
       !hasDefaultedRef.current
     ) {
       setCameraImmediately(getDefaultCanvasCamera(size));
@@ -1460,6 +1471,7 @@ export function useCanvasCamera({
     isViewportEnabled,
     notes,
     extraFitAreas,
+    initialFitAreas,
     setCameraImmediately,
     viewportRef,
   ]);

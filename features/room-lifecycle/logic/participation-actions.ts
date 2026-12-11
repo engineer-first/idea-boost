@@ -103,6 +103,7 @@ export async function queryParticipation(
 export async function continueOnCanvas(
   originRoomId: string,
   expectedPrincipal: string,
+  options?: { whenFree: true },
 ): Promise<ParticipationActionResult> {
   const failed: ParticipationActionResult = {
     kind: "rejected",
@@ -115,7 +116,10 @@ export async function continueOnCanvas(
     return await requestParticipation(
       `/api/completed-rooms/${originRoomId}/continue`,
       expectedPrincipal,
-      ContinueOnCanvasRequestSchema.parse({ expectedPrincipal }),
+      ContinueOnCanvasRequestSchema.parse({
+        expectedPrincipal,
+        ...(options?.whenFree ? { whenFree: true } : {}),
+      }),
     );
   } catch {
     // 見返せない成果（404）・通信の失敗は、参加の結果の形にならないので同じ案内にする。

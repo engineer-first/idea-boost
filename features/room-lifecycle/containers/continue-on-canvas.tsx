@@ -2,35 +2,18 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
-import { CONTINUATION_PREPARING_REASON } from "@/contracts/canvas-continuation";
 import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
 import { entryDestination } from "../logic/entry-destination";
 import { lifecycleNotify } from "../logic/lifecycle-notify";
-import {
-  continueOnCanvas,
-  type ParticipationActionResult,
-} from "../logic/participation-actions";
+import type { ParticipationActionResult } from "../logic/participation-actions";
 import {
   type ParticipationSwitchState,
   participationSwitchKey,
   participationSwitchProps,
 } from "../logic/participation-switch-props";
+import { requestContinuation } from "../logic/request-continuation";
 import { ContinueOnCanvasView } from "../molecules/continue-on-canvas-view";
 import { ParticipationSwitch } from "./participation-switch";
-
-// ほかの人が続きのルームを作っている間は、少し待ってからもう一度頼む。
-const PREPARING_RETRY_MS = 1_500;
-const PREPARING_RETRIES = 8;
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-function isPreparing(result: ParticipationActionResult): boolean {
-  return (
-    result.kind === "rejected" &&
-    result.reason === CONTINUATION_PREPARING_REASON
-  );
-}
 
 export type ContinueOnCanvasProps = {
   originRoomId: string;
@@ -52,13 +35,8 @@ export function ContinueOnCanvas({
   const [switching, setSwitching] = useState<ParticipationSwitchState>();
   const submitting = useRef(false);
 
-  async function request(): Promise<ParticipationActionResult> {
-    let result = await continueOnCanvas(originRoomId, currentUserId);
-    for (let i = 0; i < PREPARING_RETRIES && isPreparing(result); i++) {
-      await wait(PREPARING_RETRY_MS);
-      result = await continueOnCanvas(originRoomId, currentUserId);
-    }
-    return result;
+  function request(): Promise<ParticipationActionResult> {
+    return requestContinuation(originRoomId, currentUserId);
   }
 
   function submit() {

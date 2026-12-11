@@ -7,6 +7,7 @@ import {
   ENTRY_LOCKED_MESSAGE,
   INVITE_EXPIRED_MESSAGE,
 } from "../../contracts/api";
+import { CONTINUATION_ELSEWHERE_REASON } from "../../contracts/canvas-continuation";
 import type { LeaveOutcomeAccess } from "../../contracts/completed-rooms";
 import { defaultDisplayName } from "../../contracts/display-name";
 import type { PreviewCheckpoint, PreviewRoom } from "../../contracts/preview";
@@ -579,15 +580,26 @@ export class AccountDO extends DurableObject<Env> {
       }
     });
   }
+  /**
+   * options.onlyWhenFree: 別のルームに参加していれば移さずに断る（成果を開いたときの自動の入り方）。
+   * 確かめるのは用意の直列化の中なので、確かめてから入るまでの間に別のルームへ入っても移さない。
+   */
   async prepare(
     userId: string,
     target: ParticipationTarget,
     automatic = true,
     operationId?: string,
+    options?: { onlyWhenFree?: boolean },
   ): Promise<ParticipationResult> {
     if (!(await this.ensureIndex(userId))) return participationUnavailable();
     return this.ctx.blockConcurrencyWhile(() =>
-      this.prepareInside(userId, target, automatic, operationId),
+      this.prepareInside(
+        userId,
+        target,
+        automatic,
+        operationId,
+        options?.onlyWhenFree === true,
+      ),
     );
   }
   private pending(op: Operation): ParticipationResult {
@@ -605,6 +617,7 @@ export class AccountDO extends DurableObject<Env> {
     target: ParticipationTarget,
     _automatic: boolean,
     operationId?: string,
+    onlyWhenFree = false,
   ): Promise<ParticipationResult> {
     operationId ??=
       target.kind === "create" ? target.input.requestId : undefined;
@@ -717,6 +730,12 @@ export class AccountDO extends DurableObject<Env> {
       }
       const destination = await this.destination(userId, target);
       const sources = await this.sources(userId, destination?.roomId);
+      if (onlyWhenFree && sources.length)
+        return {
+          kind: "rejected",
+          reason: CONTINUATION_ELSEWHERE_REASON,
+          error: "別のルームに参加しています。",
+        };
       if (target.kind === "join" && sources.length && !operationId)
         return {
           kind: "rejected",

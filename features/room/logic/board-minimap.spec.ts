@@ -4,6 +4,8 @@ import {
   boardAreas,
   cameraViewRect,
   minimapFrame,
+  minimapLabelRows,
+  minimapLabelWidth,
   minimapToWorld,
   worldToMinimap,
 } from "./board-minimap";
@@ -19,7 +21,9 @@ describe("boardAreas", () => {
       mockup: [],
       ai: [{ x: 400, y: 600, width: 280, height: 120 }],
     });
-    expect(areas.map((area) => area.key)).toEqual(["outcome", "ai", "prd"]);
+    expect(areas.filter((area) => !area.empty).map((area) => area.key)).toEqual(
+      ["outcome", "ai", "prd"],
+    );
     expect(areas[0]?.bounds).toEqual({
       x: -BOARD_AREA_PADDING,
       y: -BOARD_AREA_PADDING,
@@ -28,10 +32,35 @@ describe("boardAreas", () => {
     });
   });
 
-  it("中の物が無い区画は出さない", () => {
+  it("板に何も無ければ、区画を出さない", () => {
     expect(boardAreas({ outcome: [], mockup: [], ai: [], prd: [] })).toEqual(
       [],
     );
+  });
+
+  it("物が無い区画は、物のある区画の右に、空きの区画として決まった順に並べる", () => {
+    const areas = boardAreas({
+      outcome: [{ x: 0, y: 0, width: 400, height: 900 }],
+      mockup: [],
+      ai: [{ x: 600, y: 0, width: 280, height: 120 }],
+      prd: [],
+    });
+    expect(areas.map((area) => [area.key, area.empty])).toEqual([
+      ["outcome", false],
+      ["mockup", true],
+      ["ai", false],
+      ["prd", true],
+    ]);
+    const filledRight = 880 + BOARD_AREA_PADDING;
+    const mockup = areas[1]?.bounds;
+    const prd = areas[3]?.bounds;
+    if (!mockup || !prd) throw new Error("空きの区画がありません");
+    // 物のある区画と重ならず、右に順に並ぶ。高さは成果の区画にそろえる。
+    expect(mockup.x).toBeGreaterThan(filledRight);
+    expect(prd.x).toBeGreaterThan(mockup.x + mockup.width);
+    expect(mockup.y).toBe(-BOARD_AREA_PADDING);
+    expect(mockup.height).toBe(900 + BOARD_AREA_PADDING * 2);
+    expect(prd.width).toBe(mockup.width);
   });
 });
 
@@ -78,5 +107,44 @@ describe("cameraViewRect", () => {
     expect(
       cameraViewRect({ x: -200, y: 100, zoom: 2 }, { width: 800, height: 600 }),
     ).toEqual({ x: 100, y: -50, width: 400, height: 300 });
+  });
+});
+
+describe("minimapLabelRows", () => {
+  it("名前が横に重ならなければ、どれも区画の上の段に置く", () => {
+    expect(
+      minimapLabelRows([
+        { x: 0, y: 0, width: 30 },
+        { x: 40, y: 0, width: 30 },
+      ]),
+    ).toEqual([0, 0]);
+  });
+
+  it("前の名前と重なる名前は、重ならない段まで下げる", () => {
+    expect(
+      minimapLabelRows([
+        { x: 0, y: 0, width: 70 },
+        { x: 40, y: 0, width: 20 },
+        { x: 50, y: 0, width: 30 },
+        { x: 200, y: 0, width: 30 },
+      ]),
+    ).toEqual([0, 1, 2, 0]);
+  });
+
+  it("縦に離れた名前は、横に重なっても下げない", () => {
+    expect(
+      minimapLabelRows([
+        { x: 0, y: 0, width: 70 },
+        { x: 10, y: 60, width: 70 },
+      ]),
+    ).toEqual([0, 0]);
+  });
+});
+
+describe("minimapLabelWidth", () => {
+  it("全角は半角より広く見積もる", () => {
+    expect(minimapLabelWidth("モックアップ")).toBeGreaterThan(
+      minimapLabelWidth("PRD"),
+    );
   });
 });

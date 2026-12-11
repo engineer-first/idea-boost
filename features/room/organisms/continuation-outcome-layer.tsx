@@ -1,6 +1,8 @@
 "use client";
 
+import { History } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { NEXT_STEPS_PICK_KEY, OUTCOME_MAP_PICK_KEY } from "../logic/board-ask";
@@ -26,6 +28,8 @@ export type ContinuationOutcomeLayerProps = {
   selected?: ReadonlySet<OutcomeItemKey>;
   /** 渡すと見出しを押して札を選べる。 */
   onSelect?: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
+  /** 渡すと、まとめマップの札の見出しから検討の経緯（成果の場面）を開ける。 */
+  onOpenHistory?: () => void;
 };
 
 const NOTHING_SELECTED: ReadonlySet<OutcomeItemKey> = new Set();
@@ -45,10 +49,12 @@ export function ContinuationOutcomeLayer({
   onMove,
   selected = NOTHING_SELECTED,
   onSelect,
+  onOpenHistory,
 }: ContinuationOutcomeLayerProps) {
   const t = useTranslations("app.continuationOutcome");
   const tMap = useTranslations("app.outcomeMap");
   const tOutcome = useTranslations("app.roomOutcome");
+  const tDetail = useTranslations("app.completedRoomDetail");
   const statusT = useTranslations("app.followThrough.steps.status");
   const locale = useLocale() === "en" ? "en" : "ja";
   const map = rects.get("map");
@@ -67,6 +73,21 @@ export function ContinuationOutcomeLayer({
           onMove={(x, y) => onMove("map", x, y)}
           pickKey={OUTCOME_MAP_PICK_KEY}
           selected={selected.has("map")}
+          action={
+            onOpenHistory ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                aria-label={tDetail("historyToggle")}
+                title={tDetail("historyToggle")}
+                disabled={disabled}
+                onClick={onOpenHistory}
+              >
+                <History aria-hidden="true" />
+              </Button>
+            ) : undefined
+          }
           onSelect={
             onSelect
               ? (add, keyboard) => onSelect("map", add, keyboard)
