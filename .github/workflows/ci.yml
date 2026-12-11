@@ -23,7 +23,7 @@ jobs:
           # マージ済み RoomDO migration の不変性をベースとの差分で検査する。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install: true
           cache_max_age_days: 1
@@ -102,7 +102,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install: true
           install_args: npm:npm node
@@ -156,7 +156,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install: true
           install_args: npm:npm node
@@ -212,7 +212,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           # Storybook の build が tbls（DB の図）を使うので、mise.toml の道具を全部入れる。
           install: true
@@ -303,7 +303,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install: true
           install_args: npm:npm node
@@ -362,7 +362,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install: true
           install_args: npm:npm node
