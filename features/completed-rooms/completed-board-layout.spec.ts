@@ -36,6 +36,22 @@ function ranks(layout: CompletedBoardLayout, axis: "x" | "y") {
   return values.map((v) => values.filter((other) => other < v - 0.5).length);
 }
 
+/** 本体が重なる付箋の組。 */
+function overlapping(layout: CompletedBoardLayout): string[] {
+  const pairs: string[] = [];
+  layout.notes.forEach((a, i) => {
+    for (const b of layout.notes.slice(i + 1))
+      if (
+        a.x < b.x + NOTE_WIDTH &&
+        b.x < a.x + NOTE_WIDTH &&
+        a.y < b.y + b.height &&
+        b.y < a.y + a.height
+      )
+        pairs.push(`${a.note.id}-${b.note.id}`);
+  });
+  return pairs;
+}
+
 describe("見返す場面の 2 軸の盤面の置き方", () => {
   it("四隅に散った付箋も、空きを詰めて PC の盤面で文字が読める大きさに収める", () => {
     const board = mapBoard([
@@ -63,6 +79,58 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
     },
   );
 
+  it.each([
+    [
+      "縦軸ちょうど",
+      [
+        [50, 70],
+        [20, 70],
+      ],
+    ],
+    [
+      "縦軸をまたぐ",
+      [
+        [52, 70],
+        [20, 70],
+      ],
+    ],
+    [
+      "横軸をまたぐ",
+      [
+        [30, 51],
+        [30, 20],
+      ],
+    ],
+    [
+      "軸の交わる所",
+      [
+        [50, 50],
+        [20, 80],
+        [80, 20],
+        [50, 10],
+      ],
+    ],
+  ] as const)(
+    "%s付箋があっても、記録で重なっていなかった付箋どうしを重ねない",
+    (_, points) => {
+      const board = mapBoard(points);
+      expect(overlapping(layoutCompletedBoard(board))).toEqual(
+        overlapping(layoutCompletedBoard(board, { compact: false })),
+      );
+    },
+  );
+
+  it.each([4, 12, 24])(
+    "%s 枚でも、記録で重なっていなかった付箋どうしを重ねない",
+    (count) => {
+      const board = mapBoard(count);
+      for (const pair of overlapping(layoutCompletedBoard(board)))
+        expect(
+          overlapping(layoutCompletedBoard(board, { compact: false })),
+        ).toContain(pair);
+    },
+  );
+
   it("空きを詰めても、付箋の本文・採用・グループは記録のまま", () => {
     const board = mapBoard(5);
     board.decisions = [{ phase: 3, noteId: "n2", content: "案2" }];
@@ -80,6 +148,15 @@ describe("見返す場面の 2 軸の盤面の置き方", () => {
       compact: false,
     });
     expect(layout.notes[0].x).toBeGreaterThan(1000);
+  });
+
+  it("詰めない置き方（帯の小さな絵）は、軸の交わる所の周りを今までと同じ広さで見せる", () => {
+    const layout = layoutCompletedBoard(mapBoard([[48, 52]]), {
+      compact: false,
+    });
+    // 交わる所から 240 ずつ、余白 40、上に縦軸の名前 48、右に横軸の名前 200。
+    expect(layout.bounds.width).toBe(240 * 2 + 40 * 2 + 200);
+    expect(layout.bounds.height).toBe(240 * 2 + 40 * 2 + 48);
   });
 
   it("板の描き方は、書いた場所のまま置く", () => {

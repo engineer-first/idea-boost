@@ -369,39 +369,6 @@ it.each(widths(375, 1280))(
   },
 );
 
-it("2 軸の場面は、四隅に散った付箋も押さずに読める大きさで盤面に収める（1280px）", async () => {
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({
-      viewport: { width: 1280, height: 800 },
-    });
-    await page.goto(
-      `${origin}/iframe.html?id=completedrooms-board--mapping-spread&viewMode=story`,
-    );
-    const notes = page.getByRole("list").getByRole("button");
-    await notes.first().waitFor();
-    const stage = page.getByRole("list").locator("xpath=../../..");
-    const stageBox = await stage.boundingBox();
-    if (!stageBox) throw new Error("盤面がない");
-    for (const note of await notes.all()) {
-      const box = await note.boundingBox();
-      if (!box) throw new Error("付箋がない");
-      // 付箋の幅は 200。0.85 倍以上なら、16px の文字が 13px 以上で読める。
-      expect(box.width).toBeGreaterThanOrEqual(170);
-      expect(box.x).toBeGreaterThanOrEqual(stageBox.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(
-        stageBox.x + stageBox.width,
-      );
-      expect(box.y).toBeGreaterThanOrEqual(stageBox.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(
-        stageBox.y + stageBox.height,
-      );
-    }
-  } finally {
-    await browser.close();
-  }
-});
-
 it.each(widths(390, 1280))(
   "付箋が多い 2 軸の場面は、読めない大きさまで縮めず盤面の中で動かせ、軸の名前は盤面に見えている（%ipx）",
   async (width) => {

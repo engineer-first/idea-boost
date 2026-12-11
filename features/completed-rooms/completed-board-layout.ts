@@ -44,8 +44,9 @@ export type CompletedBoardLayout = {
 const MARGIN = 40;
 const GROUP_PADDING = 15;
 const GROUP_LABEL_SPACE = 30;
-// 軸の交わる所から、少なくとも見せる広さ。
-const AXIS_REACH = 160;
+// 軸の交わる所から、少なくとも見せる広さ。詰めた盤面は付箋に合わせて狭める。
+const AXIS_REACH = 240;
+const COMPACT_AXIS_REACH = 160;
 // 2 軸マップの空きを詰めるとき、隣の付箋・軸との間に残す隙間。
 const COMPACT_GAP = 16;
 // 重ならない付箋どうしでも、横・縦の並び順が分かるようにずらす幅。
@@ -125,25 +126,26 @@ export function layoutCompletedBoard(
     ];
   });
   // 2 軸マップは、付箋と軸の交わる所を囲む範囲に絞り、付箋を大きく見せる。
+  const reach = compact ? COMPACT_AXIS_REACH : AXIS_REACH;
   const lefts = [
     ...notes.map((n) => n.x),
     ...groups.map((g) => g.x),
-    ...(map ? [centerX - AXIS_REACH] : []),
+    ...(map ? [centerX - reach] : []),
   ];
   const tops = [
     ...notes.map((n) => n.y),
     ...groups.map((g) => g.y),
-    ...(map ? [centerY - AXIS_REACH] : []),
+    ...(map ? [centerY - reach] : []),
   ];
   const rights = [
     ...notes.map((n) => n.x + NOTE_WIDTH),
     ...groups.map((g) => g.x + g.width),
-    ...(map ? [centerX + AXIS_REACH] : []),
+    ...(map ? [centerX + reach] : []),
   ];
   const bottoms = [
     ...notes.map((n) => n.y + n.height),
     ...groups.map((g) => g.y + g.height),
-    ...(map ? [centerY + AXIS_REACH] : []),
+    ...(map ? [centerY + reach] : []),
   ];
   const lineLeft = (lefts.length ? Math.min(...lefts) : 0) - MARGIN;
   const lineTop = (tops.length ? Math.min(...tops) : 0) - MARGIN;
@@ -186,16 +188,21 @@ function compactMap(
   centerY: number,
 ): PlacedCompletedNote[] {
   // 経緯の盤面は横に長いので、横は付箋の幅ずつ並べ、縦で詰める。
+  // 縦軸をまたぐ付箋は、記録で縦に重なるときだけよける（縦に寄せるときに離すので重ならない）。
+  const yRange = (i: number) =>
+    [notes[i].y, notes[i].y + notes[i].height] as const;
   const xs = compactAxis(
     notes.map((n) => ({ center: n.x + NOTE_WIDTH / 2, size: NOTE_WIDTH })),
     centerX,
     () => true,
+    (a, b) => overlaps(yRange(a), yRange(b)),
   );
   const xRange = (i: number) =>
     [xs[i] - NOTE_WIDTH / 2, xs[i] + NOTE_WIDTH / 2] as const;
   const ys = compactAxis(
     notes.map((n) => ({ center: n.y + n.height / 2, size: n.height })),
     centerY,
+    (a, b) => overlaps(xRange(a), xRange(b)),
     (a, b) => overlaps(xRange(a), xRange(b)),
   );
   return notes.map((n, i) => ({
@@ -209,22 +216,29 @@ function compactMap(
 function compactAxis(
   items: readonly { center: number; size: number }[],
   axis: number,
-  /** もう一方の軸で重なる（寄せると本文が隠れうる）付箋どうしか。 */
+  /** もう一方の軸で重なる（寄せると本文が隠れうる）、同じ側の付箋どうしか。 */
   collide: (a: number, b: number) => boolean,
+  /** 軸をまたいでこちらへ出ている付箋 b を、a がよけるか。 */
+  collideCrossing: (a: number, b: number) => boolean,
 ): number[] {
   const result = items.map((item) => item.center);
   for (const sign of [1, -1]) {
-    const side = items
-      .map((item, index) => ({
-        index,
-        distance: (item.center - axis) * sign,
-        half: item.size / 2,
-        compacted: 0,
-      }))
+    const all = items.map((item, index) => ({
+      index,
+      distance: (item.center - axis) * sign,
+      half: item.size / 2,
+      compacted: (item.center - axis) * sign,
+    }));
+    const side = all
       .filter((item) => item.distance > 0)
       .sort((a, b) => a.distance - b.distance);
+    // 軸の上や反対側から、軸をまたいで（または隙間より近くまで）こちらへ出ている付箋。
+    // 軸の近くの付箋は寄せても動かないので、その位置のまま、こちらの付箋をよけさせる。
+    const crossing = all.filter(
+      (item) => item.distance <= 0 && item.half + item.distance > -COMPACT_GAP,
+    );
     // 軸から同じ距離の付箋は、同じだけ寄せて並びを崩さない。
-    const done: typeof side = [];
+    const done: typeof side = [...crossing];
     for (let start = 0; start < side.length; ) {
       let end = start + 1;
       while (
@@ -234,6 +248,7 @@ function compactAxis(
         end += 1;
       const tied = side.slice(start, end);
       const previous = done.at(-1);
+      // 軸をまたぐ付箋は、並び順のずらしには数えない。
       let compacted = 0;
       for (const item of tied) {
         // 軸の線と重ねない。
@@ -241,14 +256,18 @@ function compactAxis(
           compacted,
           Math.min(item.distance, item.half + COMPACT_GAP),
         );
-        if (previous)
+        if (previous && previous.distance > 0)
           compacted = Math.max(
             compacted,
             previous.compacted +
               Math.min(item.distance - previous.distance, ORDER_STEP),
           );
         for (const other of done) {
-          if (!collide(item.index, other.index)) continue;
+          const hits =
+            other.distance > 0
+              ? collide(item.index, other.index)
+              : collideCrossing(item.index, other.index);
+          if (!hits) continue;
           compacted = Math.max(
             compacted,
             other.compacted +

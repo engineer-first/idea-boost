@@ -26,6 +26,8 @@ import { type BoardFit, useBoardFit } from "./use-board-fit";
 // 全文の欄の幅。狭い画面では盤面の下端いっぱいに出す。
 const DETAIL_WIDTH = 320;
 const NARROW = 560;
+// 全文の欄を盤面の端に寄せても残す高さ。
+const DETAIL_MIN_HEIGHT = 96;
 // 2 軸の盤面をこれより小さくは縮めない倍率（16px の付箋で文字がおよそ 11px）。
 // 収まらない分は、盤面の中で動かして見る。
 const MIN_MAP_SCALE = 0.7;
@@ -61,17 +63,22 @@ export function CompletedBoardView({
   const pinned =
     layout.map &&
     (fit.contentWidth > fit.width || fit.contentHeight > fit.height);
-  // 真ん中に出したときの盤面の大きさ。大きさが変わったら出し直す。
-  const centered = useRef("");
+  // 真ん中に出したときの盤面の幅。幅が変わったら出し直す。
+  // スマホでアドレスバーが出入りして高さだけ変わったときは、見ている所を保つ。
+  const centered = useRef(0);
   // 動かして見る盤面は、はじめに軸の交わる所を真ん中に出す。
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
-    const size = `${fit.width}x${fit.height}`;
-    if (centered.current === size || !scroller || !layout.axes || !fit.width)
+    if (
+      centered.current === fit.width ||
+      !scroller ||
+      !layout.axes ||
+      !fit.width
+    )
       return;
     if (fit.contentWidth <= fit.width && fit.contentHeight <= fit.height)
       return;
-    centered.current = size;
+    centered.current = fit.width;
     scroller.scrollLeft =
       fit.offsetX + layout.axes.yLabel.x * fit.scale - fit.width / 2;
     scroller.scrollTop =
@@ -120,6 +127,38 @@ export function CompletedBoardView({
           setOpenId(null);
       }}
     >
+      {pinned && layout.axes && axes ? (
+        // 動かして見る盤面では、どちらの軸かが分かるよう、軸の名前を盤面の端に留める。
+        // 縮めずに描くので、留めた名前は付箋の文字に合わせて小さめ（text-sm）にする。
+        // 読み上げで付箋より先に軸の名前が届くよう、付箋の並びより前に置く。
+        <>
+          <p
+            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-md bg-canvas/85 px-2 text-sm font-bold whitespace-nowrap text-muted-foreground"
+            style={{
+              left: clamp(
+                fit.offsetX + layout.axes.yLabel.x * fit.scale - scroll.left,
+                PINNED_EDGE,
+                fit.width - PINNED_EDGE,
+              ),
+              top: insetTop + 4,
+            }}
+          >
+            <AxisName label={t("axisY", { name: axes.y })}>↑ {axes.y}</AxisName>
+          </p>
+          <p
+            className="pointer-events-none absolute right-2 z-10 max-w-48 -translate-y-1/2 rounded-md bg-canvas/85 px-2 text-sm font-bold text-muted-foreground"
+            style={{
+              top: clamp(
+                fit.offsetY + layout.axes.xLabel.y * fit.scale - scroll.top,
+                insetTop + PINNED_EDGE,
+                fit.height - PINNED_EDGE / 2,
+              ),
+            }}
+          >
+            <AxisName label={t("axisX", { name: axes.x })}>{axes.x} →</AxisName>
+          </p>
+        </>
+      ) : null}
       {layout.notes.length === 0 ? (
         <p className="absolute inset-0 grid place-items-center p-6 text-center text-base text-muted-foreground">
           {t("empty")}
@@ -286,36 +325,6 @@ export function CompletedBoardView({
           </div>
         </div>
       )}
-      {pinned && layout.axes && axes ? (
-        // 動かして見る盤面では、どちらの軸かが分かるよう、軸の名前を盤面の端に留める。
-        <>
-          <p
-            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-md bg-canvas/85 px-2 text-sm font-bold whitespace-nowrap text-muted-foreground"
-            style={{
-              left: clamp(
-                fit.offsetX + layout.axes.yLabel.x * fit.scale - scroll.left,
-                PINNED_EDGE,
-                fit.width - PINNED_EDGE,
-              ),
-              top: insetTop + 4,
-            }}
-          >
-            <AxisName label={t("axisY", { name: axes.y })}>↑ {axes.y}</AxisName>
-          </p>
-          <p
-            className="pointer-events-none absolute right-2 z-10 max-w-48 -translate-y-1/2 rounded-md bg-canvas/85 px-2 text-sm font-bold text-muted-foreground"
-            style={{
-              top: clamp(
-                fit.offsetY + layout.axes.xLabel.y * fit.scale - scroll.top,
-                insetTop + PINNED_EDGE,
-                fit.height - PINNED_EDGE / 2,
-              ),
-            }}
-          >
-            <AxisName label={t("axisX", { name: axes.x })}>{axes.x} →</AxisName>
-          </p>
-        </>
-      ) : null}
       {open ? (
         <NoteDetail
           id={detailId}
@@ -381,24 +390,36 @@ function NoteDetail({
     position = { left: 8, right: 8, bottom: 8, maxHeight: "60%" };
   } else {
     const right = noteRight + 12;
-    const left =
+    // 盤面を動かして付箋が端の外へ出ても、全文の欄は盤面の中に収める。
+    const left = clamp(
       right + DETAIL_WIDTH + 8 <= fit.width
         ? right
-        : Math.max(8, noteLeft - 12 - DETAIL_WIDTH);
+        : noteLeft - 12 - DETAIL_WIDTH,
+      8,
+      fit.width - DETAIL_WIDTH - 8,
+    );
     const lower = noteTop > fit.height / 2;
-    position = lower
-      ? {
-          left,
-          width: DETAIL_WIDTH,
-          bottom: Math.max(8, fit.height - noteBottom),
-          maxHeight: Math.min(noteBottom, fit.height) - top,
-        }
-      : {
-          left,
-          width: DETAIL_WIDTH,
-          top: Math.max(top, noteTop),
-          maxHeight: fit.height - Math.max(top, noteTop) - 8,
-        };
+    if (lower) {
+      const bottom = clamp(
+        fit.height - noteBottom,
+        8,
+        fit.height - top - DETAIL_MIN_HEIGHT,
+      );
+      position = {
+        left,
+        width: DETAIL_WIDTH,
+        bottom,
+        maxHeight: fit.height - bottom - top,
+      };
+    } else {
+      const detailTop = clamp(noteTop, top, fit.height - 8 - DETAIL_MIN_HEIGHT);
+      position = {
+        left,
+        width: DETAIL_WIDTH,
+        top: detailTop,
+        maxHeight: fit.height - detailTop - 8,
+      };
+    }
   }
   return (
     <div
