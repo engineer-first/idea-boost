@@ -77,6 +77,16 @@ export const Manual: Story = {
   },
 };
 export const Loading: Story = { args: { state: { status: "loading" } } };
+// 開き直した直後。前に読んだ一覧で道具の欄は出したまま、つながりは読み終わるまで言い切らない。
+export const Checking: Story = {
+  args: {
+    state: {
+      status: "ready",
+      data: emptyAiConnectionsFixture(),
+      checking: true,
+    },
+  },
+};
 export const LoadError: Story = { args: { state: { status: "error" } } };
 /** ゲスト。Google でログインしてからつなぐ。 */
 export const SignInRequired: Story = {

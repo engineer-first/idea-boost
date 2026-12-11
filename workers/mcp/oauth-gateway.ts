@@ -55,6 +55,8 @@ const PropsSchema = z.object({
 
 /** 30 日使わなければつなぎ直す。最後に使った時の記録も同じ長さで消す。 */
 const REFRESH_TOKEN_IDLE_SECONDS = 30 * 24 * 60 * 60;
+/** 許可した直後の AI を、KV の一覧に載るまで（最大 60 秒ほど）補う間。余裕をみて 5 分。 */
+const RECENT_CONNECTION_MS = 5 * 60 * 1000;
 /** 許可ごとの、最後にトークンを受け取った時刻。OAuth の記録（grant: など）と別の接頭辞に置く。 */
 const lastUsedKey = (grantId: string) => `ib-last-used:${grantId}`;
 
@@ -174,11 +176,35 @@ export async function listAiConnections(
   if (sessionKind !== "account")
     return { url, signInRequired: true, connections: [] };
   const oauth = getOAuthApi(options(env), env);
+  // KV の許可の一覧は結果整合で、許可・外した直後は古いことがある（最大 60 秒ほど）。
+  // 本人の AccountDO に残した外した時刻と、つなぐ先ごとの最後の許可で補う。読めなければ KV の一覧だけで出す。
+  const view = await accountStub(env, userId)
+    .aiConnectionView()
+    .catch(() => null);
+  const disconnectedAt = view?.disconnectedAt ?? null;
+  const connectedAfterDisconnect = new Map(
+    (view?.connections ?? [])
+      .filter(
+        ({ connectedAt }) =>
+          disconnectedAt === null || connectedAt >= disconnectedAt,
+      )
+      .map(({ clientId, connectedAt }) => [clientId, connectedAt]),
+  );
   const connections: AiConnection[] = [];
+  const listedClients = new Set<string>();
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { cursor });
     for (const grant of page.items) {
+      // 外す前の許可（一覧に残っているだけのもの）は出さない。createdAt は秒なので、
+      // 外した後に同じつなぐ先を許可した記録があれば残す。
+      if (
+        disconnectedAt !== null &&
+        grant.createdAt * 1000 < disconnectedAt &&
+        !connectedAfterDisconnect.has(grant.clientId)
+      )
+        continue;
+      listedClients.add(grant.clientId);
       const [client, lastUsed] = await Promise.all([
         oauth.lookupClient(grant.clientId).catch(() => null),
         env.OAUTH_KV?.get(lastUsedKey(grant.id)),
@@ -196,6 +222,18 @@ export async function listAiConnections(
     }
     cursor = page.cursor;
   } while (cursor);
+  // 許可した直後で、まだ一覧に載っていない AI。
+  const now = Date.now();
+  for (const [clientId, connectedAt] of connectedAfterDisconnect) {
+    if (listedClients.has(clientId)) continue;
+    if (now - connectedAt >= RECENT_CONNECTION_MS) continue;
+    const client = await oauth.lookupClient(clientId).catch(() => null);
+    connections.push({
+      name: client?.clientName?.trim().slice(0, AI_CONNECTION_NAME_MAX) || "AI",
+      connectedAt,
+      lastUsedAt: null,
+    });
+  }
   connections.sort(
     (a, b) => (b.lastUsedAt ?? b.connectedAt) - (a.lastUsedAt ?? a.connectedAt),
   );
@@ -335,13 +373,20 @@ async function authorize(
       return new Response(null, { status: 302, headers: denied.headers });
     }
     const approved = await oauth.approveConsent(request, handle);
+    const connectedAt = Date.now();
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: account.sub,
       metadata: {},
       scope: approved.request.scope,
-      props: { userId: account.sub, connectedAt: Date.now() },
+      props: { userId: account.sub, connectedAt },
     });
+    // 表示のための補いなので、覚えられなくても許可は進める。
+    await accountStub(env, account.sub)
+      .recordAiConnection(approved.request.clientId, connectedAt)
+      .catch((error) =>
+        console.warn("[mcp] failed to record connection", error),
+      );
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   } catch (error) {

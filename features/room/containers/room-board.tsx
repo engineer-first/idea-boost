@@ -41,7 +41,11 @@ import {
 } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
-import { useAiConnect, useAiConnectListenRoom } from "@/features/ai-connect";
+import {
+  useAiConnect,
+  useAiConnectListenRoom,
+  useAiConnectRefreshOn,
+} from "@/features/ai-connect";
 import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
@@ -362,6 +366,10 @@ export function RoomBoard({
     aiRequests.available
       ? (roomState.continuation?.originRoomId ?? null)
       : null,
+  );
+  // 自分の AI がルームに入った・外れたら、開いている「自分の AI をつなぐ」の表示を今に合わせる。
+  useAiConnectRefreshOn(
+    roomState.aiSeats.map(({ seatId }) => seatId).join(","),
   );
   // フリーボードの発表（ADR 0048）。順番・今の発表者・終わった番は RoomDO が持つ。
   const freePresentation = useFreePresentation({

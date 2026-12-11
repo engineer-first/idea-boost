@@ -123,6 +123,8 @@ function participationUnavailable(): ParticipationResult {
  */
 const AI_SEAT_ROOMS = "ai-seat-rooms";
 const AI_DISCONNECTED_AT = "ai-disconnected-at";
+const AI_CONNECTIONS = "ai-connections";
+type AiConnectionRecord = { clientId: string; connectedAt: number };
 const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
 
 // 各アカウントの要求を直列化する。途中の操作を永続化してから他DOを呼び、
@@ -478,6 +480,36 @@ export class AccountDO extends DurableObject<Env> {
     return (
       disconnectedAt === undefined ||
       (connectedAt !== null && connectedAt >= disconnectedAt)
+    );
+  }
+  /**
+   * 本人が AI を許可した。KV の許可の一覧は結果整合で、許可・外した直後は古いことがあるので、
+   * 「自分の AI をつなぐ」の表示のために、つなぐ先（client）ごとに最後に許可した時刻を覚える。
+   */
+  async recordAiConnection(
+    clientId: string,
+    connectedAt: number,
+  ): Promise<void> {
+    const connections = await this.aiConnections();
+    await this.ctx.storage.put(AI_CONNECTIONS, [
+      ...connections.filter((entry) => entry.clientId !== clientId),
+      { clientId, connectedAt },
+    ]);
+  }
+  /** つながりの表示の補い。最後に外した時刻と、つなぐ先ごとに最後に許可した時刻。 */
+  async aiConnectionView(): Promise<{
+    disconnectedAt: number | null;
+    connections: AiConnectionRecord[];
+  }> {
+    return {
+      disconnectedAt:
+        (await this.ctx.storage.get<number>(AI_DISCONNECTED_AT)) ?? null,
+      connections: await this.aiConnections(),
+    };
+  }
+  private async aiConnections(): Promise<AiConnectionRecord[]> {
+    return (
+      (await this.ctx.storage.get<AiConnectionRecord[]>(AI_CONNECTIONS)) ?? []
     );
   }
   /** 本人が AI を外した。外した時刻を残し、AI が席を作ったルームを返す。 */
