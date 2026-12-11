@@ -1162,6 +1162,9 @@
     "onPath": "AI に渡る",
     "liked": "良かったところ：{liked}"
   },
+  "continuationGraph": {
+    "title": "AI と PRD のカード"
+  },
   "shareCard": {
     "title": "共有カードを作る",
     "items": "カードに載せる内容",
@@ -1604,7 +1607,7 @@
     "handToolHint": "手のひら（H / Space＋ドラッグ）",
     "zoomOut": "キャンバスを縮小",
     "zoomOutHint": "縮小",
-    "resetZoom": "ズームを100%に戻す",
+    "resetZoom": "{percent} ズームを100%に戻す",
     "resetZoomHint": "100%に戻す",
     "zoomIn": "キャンバスを拡大",
     "zoomInHint": "拡大",

@@ -35,6 +35,7 @@ const ALL_TABLES = [
   "board_mode",
   "board_strokes",
   "completed_room",
+  "continuation_board_positions",
   "continuation_prd_card",
   "data_retention",
   "decisions",

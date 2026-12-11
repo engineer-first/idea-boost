@@ -2736,7 +2736,9 @@ describe("RoomBoardView", () => {
     interactions.camera = { x: 40, y: -20, zoom: 1.25 };
     setup({ interactions });
 
-    const reset = screen.getByRole("button", { name: "ズームを100%に戻す" });
+    const reset = screen.getByRole("button", {
+      name: /^\d+% ズームを100%に戻す$/,
+    });
     expect(reset).toHaveTextContent("125%");
     fireEvent.click(screen.getByRole("button", { name: "キャンバスを拡大" }));
     expect(interactions.onZoomIn).toHaveBeenCalledOnce();

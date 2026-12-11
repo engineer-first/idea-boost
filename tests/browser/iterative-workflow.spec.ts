@@ -234,10 +234,8 @@ for (const { phase, count } of phases) {
 
 test("決定内容をキーボードで開閉し、フォーカスを保つ", async () => {
   await openStory("room-roomboardlayout--phase-3-step-2");
-  const toggle = page.getByRole("button", {
-    name: "決定した問い",
-    exact: true,
-  });
+  // 3-2 の帯は見出しに続けて本文を見せるので、読み上げ名も見出しから始まる。
+  const toggle = page.getByRole("button", { name: /^決定した問い / });
   expect(await toggle.getAttribute("aria-expanded")).toBe("false");
   await toggle.focus();
   await page.keyboard.press("Enter");

@@ -42,7 +42,12 @@ import {
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
 import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
-import { PrdCardSchema, RoomContinuationSchema } from "./canvas-continuation";
+import {
+  GraphCardPositionSchema,
+  GraphCardPositionsSchema,
+  PrdCardSchema,
+  RoomContinuationSchema,
+} from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { FlowStepsSchema } from "./flow-steps";
 import {
@@ -652,6 +657,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:move"),
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
+  }),
+  // 続きのキャンバスの AI と PRD のカードを盤面で動かす。元の成果のカードの位置は変えない。
+  z.strictObject({
+    type: z.literal("graph-card:move"),
+    cardId: GraphCardPositionSchema.shape.cardId,
+    x: GraphCardPositionSchema.shape.x,
+    y: GraphCardPositionSchema.shape.y,
   }),
   // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0057）。
   z.strictObject({
@@ -1289,6 +1301,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
   }),
+  // 続きのキャンバスの AI と PRD のカードの盤面の位置。在籍者全員に送る。
+  z.strictObject({
+    type: z.literal("graph-card:moved"),
+    position: GraphCardPositionSchema,
+  }),
   // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0057）。本人にだけ送る。
   z.strictObject({
     type: z.literal("ai-requests:updated"),
@@ -1342,6 +1359,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
+    /** 続きのキャンバスで動かした AI と PRD のカードの位置。続きのルームのフリーボードだけ。 */
+    graphPositions: GraphCardPositionsSchema.optional(),
     /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
     aiRequests: AiRequestsStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。

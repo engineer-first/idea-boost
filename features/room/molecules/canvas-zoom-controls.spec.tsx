@@ -261,7 +261,10 @@ describe("CanvasZoomControls", () => {
 
     expect(screen.getByText("125%")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "キャンバスを縮小" }));
-    fireEvent.click(screen.getByRole("button", { name: "ズームを100%に戻す" }));
+    // 見えている倍率を読み上げ名の先頭に含める（WCAG 2.5.3）。
+    fireEvent.click(
+      screen.getByRole("button", { name: "125% ズームを100%に戻す" }),
+    );
     expect(
       screen.queryByRole("dialog", { name: "キャンバスのズーム" }),
     ).not.toBeInTheDocument();

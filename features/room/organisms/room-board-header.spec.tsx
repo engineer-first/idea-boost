@@ -477,8 +477,13 @@ describe("RoomBoardHeader", () => {
         hmwDecidedIssue: "発言する人が偏る",
       });
 
-      const question = screen.getByRole("button", { name: "決定した問い" });
-      const issue = screen.getByRole("button", { name: "決定した課題" });
+      // 帯に見えている本文も、見える順で読み上げ名に含める（WCAG 2.5.3）。
+      const question = screen.getByRole("button", {
+        name: "決定した問い どうすれば全員が参加できるだろうか？",
+      });
+      const issue = screen.getByRole("button", {
+        name: "決定した課題 発言する人が偏る",
+      });
       expect(question).toHaveAttribute("aria-expanded", "false");
       expect(issue).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(question);

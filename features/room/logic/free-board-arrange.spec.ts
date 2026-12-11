@@ -64,6 +64,16 @@ describe("選んだ付箋の操作を出す場所", () => {
     ).toEqual({ left: 8, top: 60 + NOTE_HEIGHT, placement: "below" });
   });
 
+  it("背の高い欄は、上に入りきる余白を広げて決め、入らなければ下に出す", () => {
+    const selected = [{ x: 300, y: 300 }];
+    expect(selectionActionsAnchor(selected, camera).placement).toBe("above");
+    expect(selectionActionsAnchor(selected, camera, undefined, 400)).toEqual({
+      left: 300,
+      top: 300 + NOTE_HEIGHT,
+      placement: "below",
+    });
+  });
+
   describe("ほかの付箋の本文を隠さない", () => {
     // 操作の列と、開いた枝の先に書く欄を合わせた大きさ（画面の px）。
     const size = { width: 300, height: 100 };

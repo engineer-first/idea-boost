@@ -7,14 +7,9 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { GraphPlaceKind } from "@/contracts/outcome-graph";
 import { cn } from "@/lib/utils";
+import type { GraphComposerMode } from "../logic/graph-composer-mode";
 
-/** 選んだカードで、次にできること。 */
-export type GraphComposerMode =
-  | { kind: "compose" }
-  | { kind: "run"; url: string }
-  | { kind: "signIn"; onSignIn: () => Promise<void> }
-  | { kind: "waitingOthers" }
-  | { kind: "blocked" };
+export type { GraphComposerMode };
 
 /**
  * 選んだカードの先に書く欄。選んだのが回答待ちの指示なら、書く代わりに実行する入口や待っていることを出す。

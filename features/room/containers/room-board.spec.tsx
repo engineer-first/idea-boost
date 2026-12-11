@@ -9,6 +9,7 @@ import { buildBoardImage } from "@/contracts/board-image.fixture";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import type { FlowStepItem } from "@/contracts/flow-steps";
+import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StitchPromptState } from "@/contracts/stitch-prompt";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
@@ -1749,6 +1750,45 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByRole("region", { name: "PRD" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "PRD" }));
     expect(places()).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("続きのキャンバスに元の成果の AI と PRD のカードを出し、引きずると位置だけを送り、選ぶと先に頼む欄を出す（ADR 0059）", async () => {
+    const continuation = buildRoomContinuation();
+    const fetch = vi.fn(async (url: string) =>
+      String(url).endsWith("/graph")
+        ? Response.json(graphResponseFixture())
+        : new Response(null, { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    const cards = await screen.findByRole("list", {
+      name: "AI と PRD のカード",
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/completed-rooms/${continuation.originRoomId}/graph`,
+      expect.anything(),
+    );
+    const card = within(cards).getByRole("button", { name: /3 画面で作ると/ });
+    fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 40, clientY: 0 });
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 40, clientY: 0 });
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "graph-card:move"),
+    ).toHaveLength(1);
+    // 押して離すだけなら選ぶ。
+    fireEvent.pointerDown(card, { pointerId: 2, clientX: 40, clientY: 0 });
+    fireEvent.pointerUp(card, { pointerId: 2, clientX: 40, clientY: 0 });
+    fireEvent.click(card);
+    expect(
+      screen.getByRole("textbox", { name: "AI への指示" }),
+    ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 

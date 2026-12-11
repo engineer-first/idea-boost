@@ -1396,6 +1396,9 @@
     "onPath": "Sent to AI",
     "liked": "What was good: {liked}"
   },
+  "continuationGraph": {
+    "title": "AI and PRD cards"
+  },
   "shareCard": {
     "title": "Create a share card",
     "items": "Show on the card",
@@ -1838,7 +1841,7 @@
     "handToolHint": "Hand (H / Space + drag)",
     "zoomOut": "Zoom out",
     "zoomOutHint": "Zoom out",
-    "resetZoom": "Reset zoom to 100%",
+    "resetZoom": "{percent} Reset zoom to 100%",
     "resetZoomHint": "Reset to 100%",
     "zoomIn": "Zoom in",
     "zoomInHint": "Zoom in",

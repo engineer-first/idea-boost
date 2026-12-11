@@ -1,4 +1,5 @@
 import type {
+  GraphCardPosition,
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -241,6 +242,19 @@ export function applyPrdCardServerMessage(
   return state;
 }
 
+// 続きのキャンバスの AI と PRD のカードの盤面の位置（ADR 0059）。真実は RoomDO にある。
+export function applyGraphPositionsServerMessage(
+  state: GraphCardPosition[],
+  message: ServerMessage,
+): GraphCardPosition[] {
+  if (message.type === "snapshot") return message.graphPositions ?? [];
+  if (message.type !== "graph-card:moved") return state;
+  const { position } = message;
+  return state.some((item) => item.cardId === position.cardId)
+    ? state.map((item) => (item.cardId === position.cardId ? position : item))
+    : [...state, position];
+}
+
 // フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
 export function applyBoardStrokeServerMessage(
   state: BoardStroke[],
@@ -443,6 +457,7 @@ export function applyMemberServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -554,6 +569,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -669,6 +685,7 @@ export function applyDecisionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -798,6 +815,7 @@ export function applyPhaseServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
