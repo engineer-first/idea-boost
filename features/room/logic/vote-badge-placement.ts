@@ -69,6 +69,7 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     stackOrder: zIndexOf(note),
     counts: countsOf(note),
   }));
+  const lifts = new Map<string, number>();
   const choose = (): Map<string, BoardVoteBadgePlacement> => {
     const placements = new Map<string, BoardVoteBadgePlacement>();
     for (const box of boxes) {
@@ -82,37 +83,36 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
         stampCorner: stampCornerOf(box.note),
         others: boxes.filter((other) => other !== box),
       });
+      // 上限で切られて掛かる付箋より前に出られないときは、引き上げない。
+      // 前の周で引き上げた付箋は、その高さを保つ。
       const liftZIndex =
-        liftAbove === undefined || !canLift(box.note)
-          ? undefined
-          : Math.min(liftAbove + 1, maxLiftZIndex);
+        liftAbove === undefined ||
+        !canLift(box.note) ||
+        liftAbove + 1 > maxLiftZIndex
+          ? lifts.get(box.note.id)
+          : Math.max(liftAbove + 1, lifts.get(box.note.id) ?? 0);
       placements.set(box.note.id, {
         placement: placementOf(corner, raised),
-        ...(liftZIndex === undefined || liftZIndex <= box.stackOrder
-          ? {}
-          : { liftZIndex }),
+        ...(liftZIndex === undefined ? {} : { liftZIndex }),
       });
     }
     return placements;
   };
-  const first = choose();
-  let lifted = false;
-  for (const box of boxes) {
-    const liftZIndex = first.get(box.note.id)?.liftZIndex;
-    if (liftZIndex === undefined) continue;
-    box.stackOrder = liftZIndex;
-    lifted = true;
+  // 引き上げた付箋はほかの付箋の札にとって前になるので、引き上げが増えなくなるまで
+  // 引き上げ後の重なり順で選び直す（一度引き上げた付箋は下げない）。
+  let placements = choose();
+  for (let round = 0; round < 4; round += 1) {
+    let changed = false;
+    for (const box of boxes) {
+      const liftZIndex = placements.get(box.note.id)?.liftZIndex;
+      if (liftZIndex === undefined || liftZIndex === lifts.get(box.note.id))
+        continue;
+      lifts.set(box.note.id, liftZIndex);
+      box.stackOrder = liftZIndex;
+      changed = true;
+    }
+    if (!changed) break;
+    placements = choose();
   }
-  if (!lifted) return first;
-  // 2 周目は引き上げ後の重なり順で選ぶ。1 周目で引き上げた付箋は、その高さを保つ。
-  const second = choose();
-  for (const [id, placement] of first) {
-    const again = second.get(id);
-    if (placement.liftZIndex !== undefined && again?.liftZIndex === undefined)
-      second.set(id, {
-        placement: again?.placement ?? placement.placement,
-        liftZIndex: placement.liftZIndex,
-      });
-  }
-  return second;
+  return placements;
 }

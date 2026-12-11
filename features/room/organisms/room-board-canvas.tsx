@@ -1585,7 +1585,7 @@ export function RoomBoardCanvas({
         zIndexOf: noteStackZIndex,
         // 除外した付箋は後ろに置いたままにし、決定した付箋より前には出さない。
         canLift: (note) => !note.excluded && decision?.noteId !== note.id,
-        maxLiftZIndex: decidedNoteZIndex - 1,
+        maxLiftZIndex: decision ? decidedNoteZIndex - 1 : undefined,
         stampCornerOf: (note) =>
           decision?.noteId === note.id
             ? (decisionPlacement?.stampCorner ?? "top-right")

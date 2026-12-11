@@ -67,7 +67,7 @@ describe("voteBadgePlacementsOnBoard", () => {
     expect(result?.liftZIndex).toBeUndefined();
   });
 
-  it("引き上げられない付箋と、上限を超える引き上げは止める", () => {
+  it("引き上げられない付箋と、上限のせいで掛かる付箋より前に出られない付箋は引き上げない", () => {
     const covered = make("a", 0, 0, { z: 1 });
     const above = make("b", -20, -100, { votes: 0, z: 4 });
     const below = make("c", -20, 100, { votes: 0, z: 6 });
@@ -86,10 +86,15 @@ describe("voteBadgePlacementsOnBoard", () => {
       }).get("a")?.liftZIndex,
     ).toBeUndefined();
     expect(
-      voteBadgePlacementsOnBoard(notes, { ...options, maxLiftZIndex: 5 }).get(
+      voteBadgePlacementsOnBoard(notes, { ...options, maxLiftZIndex: 6 }).get(
         "a",
       )?.liftZIndex,
-    ).toBe(5);
+    ).toBeUndefined();
+    expect(
+      voteBadgePlacementsOnBoard(notes, { ...options, maxLiftZIndex: 7 }).get(
+        "a",
+      )?.liftZIndex,
+    ).toBe(7);
   });
 
   it("引き上げた付箋は、ほかの付箋の札にとっても前の付箋として扱う", () => {
