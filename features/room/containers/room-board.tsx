@@ -105,6 +105,7 @@ import {
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
+import { useOutcomeBreak } from "../logic/use-outcome-break";
 import { usePresenterView } from "../logic/use-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -129,6 +130,7 @@ import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
@@ -341,6 +343,8 @@ export function RoomBoard({
     send,
     imageCount: roomState.images.length,
   });
+  // 完了して成果の盤面に着いた人ごとに、最初の 1 回だけ一区切りを出す。見たかはサーバーが本人の分を持つ。
+  const outcomeBreak = useOutcomeBreak(send);
   const [prdAnswered, setPrdAnswered] = useState(0);
   // 自分の AI への依頼（ADR 0057）。本人がつないだ AI が待ち受けて答え、雛形の答えは欄へ入る。
   const aiRequests = useAiRequests({
@@ -776,6 +780,7 @@ export function RoomBoard({
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
     if (stitchPrompt.applyMessage(message)) return;
+    if (outcomeBreak.applyMessage(message)) return;
     if (aiRequests.applyMessage(message)) return;
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
@@ -1812,6 +1817,26 @@ export function RoomBoard({
     ],
   );
   const [exportOpen, setExportOpen] = useState(false);
+  const [breakOpen, setBreakOpen] = useState(false);
+  const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
+  // 成果の盤面に寄った後に出す（決定の直後には出さない）。出したら本人の分として覚えてもらう。
+  useEffect(() => {
+    if (
+      breakSeen !== false ||
+      !outcomeSettled ||
+      !continuationOutcome.outcome ||
+      roomState.phase.kind !== "free"
+    )
+      return;
+    setBreakOpen(true);
+    markBreakSeen();
+  }, [
+    breakSeen,
+    outcomeSettled,
+    continuationOutcome.outcome,
+    roomState.phase.kind,
+    markBreakSeen,
+  ]);
   // 地図で空いた区画へ移ったら、その区画で最初にすることを出す。物が置かれたら消える。
   const [visitedEmptyArea, setVisitedEmptyArea] =
     useState<BoardStartArea | null>(null);
@@ -2796,6 +2821,21 @@ export function RoomBoard({
           nextSteps={continuationOutcome.steps}
           open={exportOpen}
           onOpenChange={setExportOpen}
+        />
+      ) : null}
+      {continuationOutcome.outcome ? (
+        <OutcomeBreakDialog
+          open={breakOpen}
+          idea={continuationOutcome.outcome.idea}
+          started={{
+            mockup: mockupRects.length > 0,
+            prd: prdCardRect !== null,
+          }}
+          onSelect={(key) => {
+            setBreakOpen(false);
+            selectNextPath(key);
+          }}
+          onClose={() => setBreakOpen(false)}
         />
       ) : null}
       {outcomeHistory && continuationOrigin && historyScenes ? (

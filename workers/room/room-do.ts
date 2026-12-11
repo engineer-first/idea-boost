@@ -248,6 +248,7 @@ import { noteStyleHandlers } from "./note-style";
 import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
+import { outcomeBreakHandlers, outcomeBreakSeenFor } from "./outcome-break";
 import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
@@ -339,6 +340,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
+  ...outcomeBreakHandlers,
   ...prdCardHandlers,
   ...graphPositionHandlers,
   ...outcomeItemPositionHandlers,
@@ -1200,6 +1202,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
+      // 一区切りの案内を見た印。退会したら残さない。
+      this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
       forgetInvestor(this.sql, userId);
       // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
@@ -1488,6 +1492,7 @@ export class RoomDO extends DurableObject {
         "board_image_counter",
         "stitch_prompt_drafts",
         "stitch_prompt_examples",
+        "outcome_break_seen",
         "free_presentation",
         "free_investment_entries",
         "free_investment_eligible",
@@ -3062,6 +3067,8 @@ export class RoomDO extends DurableObject {
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
+      // 一区切りの案内を見たかは、本人の分だけ入れる。
+      outcomeBreakSeen: outcomeBreakSeenFor(this.sql, userId),
       // 個人の付箋から作るインタビューなので、本人の分だけ入れる。
       writingInterviews: this.writingInterviews.list(userId),
       aiRequests:

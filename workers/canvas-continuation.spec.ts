@@ -531,6 +531,42 @@ describe("成果からキャンバスで続ける", () => {
     again.close();
   });
 
+  it("一区切りの案内を見たことは人ごとに覚え、入り直しても本人にだけ出さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    expect(
+      ((await first.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(false);
+    first.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    // 本人の接続にだけ、覚えたことを返す。
+    expect(await first.next()).toEqual({
+      type: "outcome-break:updated",
+      seen: true,
+    });
+    first.close();
+    const again = await connectRoomAs(host, roomId);
+    expect(
+      ((await again.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(true);
+    again.close();
+    const other = await connectRoomAs(guest, roomId);
+    expect(
+      ((await other.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(false);
+    other.close();
+  });
+
+  it("続きのルームでなければ、一区切りの案内のことは入室時の状態に入れない", async () => {
+    const room = await createRoomAs(host);
+    const socket = await connectRoomAs(host, room.roomId);
+    expect(
+      ((await socket.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBeUndefined();
+    socket.close();
+  });
+
   it("札が無いと動かせず、閉じた続きのルームには PRD の札を置けない", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));

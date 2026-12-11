@@ -2606,5 +2606,11 @@
     "resultNote": "Totals per idea. Check them and pick with Decide",
     "resultEmpty": "No ideas received investment",
     "resultDismiss": "Close"
+  },
+  "outcomeBreak": {
+    "title": "That's a wrap!",
+    "decided": "Decided",
+    "board": "See the board",
+    "started": "In progress"
   }
 }

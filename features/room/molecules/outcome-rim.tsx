@@ -69,7 +69,7 @@ export function OutcomeRim({
   );
 }
 
-const PATH_ICONS: Record<NextPathKey, LucideIcon> = {
+export const NEXT_PATH_ICONS: Record<NextPathKey, LucideIcon> = {
   take: Download,
   mockup: PanelsTopLeft,
   prd: ScrollText,
@@ -92,7 +92,7 @@ export function NextPathTags({
   return (
     <>
       {tags.map(({ key, bounds }) => {
-        const Icon = PATH_ICONS[key];
+        const Icon = NEXT_PATH_ICONS[key];
         return (
           <button
             key={key}

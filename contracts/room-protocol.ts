@@ -688,6 +688,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("stitch-prompt:draft"),
     body: StitchPromptDraftSchema,
   }),
+  // 続きのルームで、一区切りの案内を見た（人ごとに覚え、次からは出さない）。
+  z.strictObject({
+    type: z.literal("outcome-break:seen"),
+  }),
   // 埋める所の例を Workers AI に頼む。部屋で 1 回だけ（決めた内容はサーバーが読む）。
   z.strictObject({
     type: z.literal("stitch-prompt:examples"),
@@ -1288,6 +1292,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("writing-interview:ready"),
     interview: WritingInterviewSchema,
   }),
+  // 一区切りの案内を見たことを覚えた。本人の接続にだけ返す。
+  z.strictObject({
+    type: z.literal("outcome-break:updated"),
+    seen: z.literal(true),
+  }),
   // 依頼文の雛形の、埋める所の例の状態。頼んだ人の操作 ID を付けて中の参加者全員へ送る。
   z.strictObject({
     type: z.literal("stitch-prompt:examples-updated"),
@@ -1366,6 +1375,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     recipeConsult: RecipeConsultStateSchema.optional(),
     // 続きのルームのフリーボードで、本人の下書きと例の状態。ほかの人の下書きは入らない。
     stitchPrompt: StitchPromptStateSchema.optional(),
+    // 続きのルームで、本人が一区切りの案内をもう見たか。欠落は続きのルームでないか旧サーバー。
+    outcomeBreakSeen: z.boolean().optional(),
     // 本人に出たインタビュー（ADR 0056）。欠落は旧サーバーか、まだ出ていない。
     writingInterviews: z
       .array(WritingInterviewSchema)
