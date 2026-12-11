@@ -1075,7 +1075,7 @@ describe("問いの投票中の付箋移動", () => {
     }
     drag(
       within(palette).getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       }),
       150,
       175,
@@ -1168,7 +1168,7 @@ describe("問いの投票中の付箋移動", () => {
       { phase: buildPhaseStep(3, 2), moveProtocolVersion: 1 },
     );
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const surface = screen.getByRole("button", { name: "付箋" });
     const viewport = screen.getByTestId("board-scroller");
@@ -1455,8 +1455,8 @@ function dropPaletteSticker(kind: "subjective" | "objective"): void {
   });
   const label =
     kind === "subjective"
-      ? /「イチオシ！」シール 残り/
-      : /「いいね」シール 残り/;
+      ? /主観 イチオシ！シール 残り/
+      : /客観 いいねシール 残り/;
   fireEvent.pointerDown(screen.getByRole("button", { name: label }), {
     pointerId: 8,
     clientX: 320,
@@ -3451,7 +3451,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       ),
     ).toHaveLength(3);
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り0票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り0票" }),
     ).toBeDisabled();
   });
 
@@ -3469,7 +3469,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り0票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り0票" }),
     );
 
     const removals = socket.sent
@@ -3484,10 +3484,10 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       ),
     ).toBe(false);
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り1票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り1票" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り0票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り0票" }),
     ).toBeInTheDocument();
   });
 
@@ -3629,7 +3629,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       }),
     );
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeEnabled();
 
     act(() =>
@@ -3652,7 +3652,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeEnabled();
   });
 
@@ -3750,7 +3750,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       screen.queryByRole("img", { name: "「イチオシ！」シール 1票" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toBeEnabled();
     expect(
       screen
@@ -5871,7 +5871,7 @@ describe("フリーボード", () => {
     expect(screen.queryByTestId("free-board-composer")).toBeNull();
     fireEvent.click(
       within(palette).getByRole("button", {
-        name: "「需要ありそう」シール 残り3票",
+        name: "客観 需要ありそうシール 残り3票",
       }),
     );
     const card = screen.getByTestId("note-card");

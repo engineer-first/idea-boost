@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DOT_VOTE_LIMITS, type DotVoteKind } from "@/contracts/room-protocol";
@@ -184,71 +184,76 @@ export function DotVotePaletteView({
                 : isSelected
                   ? t("selected")
                   : t("place");
+          // 状態と取り消しの読み上げ文はボタンの外に置き、aria-describedby で結ぶ。
+          // ボタンの中に置くと、見えている文字に読み上げ名に無い文が混ざる（WCAG 2.5.3）。
           return (
-            <Button
-              key={kind}
-              type="button"
-              aria-label={dotVoteRemainingLabel(
-                kind,
-                voteRemaining[kind],
-                phase,
-                locale,
-              )}
-              aria-pressed={isSelected}
-              aria-describedby={
-                canWithdrawOne
-                  ? `${paletteId}-${kind}-state ${paletteId}-${kind}-withdraw`
-                  : `${paletteId}-${kind}-state`
-              }
-              disabled={!canPlace && !canWithdrawOne}
-              size="sm"
-              variant="outline"
-              className={`relative h-auto min-w-0 touch-none cursor-grab select-none flex-col items-center gap-1.5 whitespace-normal rounded-xl border-2 px-2 pt-3.5 pb-3 [&:lang(en)]:pt-8 active:cursor-grabbing disabled:cursor-not-allowed ${isExhausted ? "cursor-pointer border-dashed active:cursor-pointer" : ""} ${DOT_VOTE_BUTTON_TONE[kind]} ${isEmpty || disabled ? DOT_VOTE_UNAVAILABLE_TONE : ""} ${
-                isSelected ? DOT_VOTE_SELECTED_TONE[kind] : ""
-              }`}
-              onClick={(event) => {
-                if (canWithdrawOne) {
-                  onWithdrawOne(kind);
-                  return;
+            <Fragment key={kind}>
+              <Button
+                type="button"
+                aria-label={dotVoteRemainingLabel(
+                  kind,
+                  voteRemaining[kind],
+                  phase,
+                  t(DOT_VOTE_TAG_MESSAGE[kind]),
+                  locale,
+                )}
+                aria-pressed={isSelected}
+                aria-describedby={
+                  canWithdrawOne
+                    ? `${paletteId}-${kind}-state ${paletteId}-${kind}-withdraw`
+                    : `${paletteId}-${kind}-state`
                 }
-                if (!canPlace) return;
-                onStickerSelect(kind, event);
-              }}
-              onPointerDown={(event) => {
-                if (!canPlace) return;
-                onStickerDragStart(kind, event);
-              }}
-            >
-              <span
-                className={`absolute top-1.5 left-1.5 rounded-md px-1.5 py-1 text-xs leading-none font-bold text-white ${
-                  isEmpty || disabled
-                    ? "bg-muted-foreground"
-                    : DOT_VOTE_TAG_TONE[kind]
+                disabled={!canPlace && !canWithdrawOne}
+                size="sm"
+                variant="outline"
+                className={`relative h-auto min-w-0 touch-none cursor-grab select-none flex-col items-center gap-1.5 whitespace-normal rounded-xl border-2 px-2 pt-3.5 pb-3 [&:lang(en)]:pt-8 active:cursor-grabbing disabled:cursor-not-allowed ${isExhausted ? "cursor-pointer border-dashed active:cursor-pointer" : ""} ${DOT_VOTE_BUTTON_TONE[kind]} ${isEmpty || disabled ? DOT_VOTE_UNAVAILABLE_TONE : ""} ${
+                  isSelected ? DOT_VOTE_SELECTED_TONE[kind] : ""
                 }`}
+                onClick={(event) => {
+                  if (canWithdrawOne) {
+                    onWithdrawOne(kind);
+                    return;
+                  }
+                  if (!canPlace) return;
+                  onStickerSelect(kind, event);
+                }}
+                onPointerDown={(event) => {
+                  if (!canPlace) return;
+                  onStickerDragStart(kind, event);
+                }}
               >
-                {t(DOT_VOTE_TAG_MESSAGE[kind])}
-              </span>
-              <span
-                className={
-                  isEmpty || disabled ? "opacity-45 grayscale" : undefined
-                }
-              >
-                <DotVoteStickerImage kind={kind} size="palette" />
-              </span>
-              <span className="text-center text-sm leading-snug font-bold">
-                {dotVoteLabels(phase, locale)[kind]}
-              </span>
-              {showsSpinner ? (
-                <span aria-hidden="true" className="flex h-4 items-center">
-                  <Spinner />
+                <span
+                  className={`absolute top-1.5 left-1.5 rounded-md px-1.5 py-1 text-xs leading-none font-bold text-white ${
+                    isEmpty || disabled
+                      ? "bg-muted-foreground"
+                      : DOT_VOTE_TAG_TONE[kind]
+                  }`}
+                >
+                  {t(DOT_VOTE_TAG_MESSAGE[kind])}
                 </span>
-              ) : (
-                <DotVoteRemainingPips
-                  kind={kind}
-                  remaining={voteRemaining[kind]}
-                  muted={isEmpty}
-                />
-              )}
+                {/* 種類とシール名を読み上げ名と同じく空白で区切る。flex の中なので見た目は変わらない。 */}{" "}
+                <span
+                  className={
+                    isEmpty || disabled ? "opacity-45 grayscale" : undefined
+                  }
+                >
+                  <DotVoteStickerImage kind={kind} size="palette" />
+                </span>
+                <span className="text-center text-sm leading-snug font-bold">
+                  {dotVoteLabels(phase, locale)[kind]}
+                </span>
+                {showsSpinner ? (
+                  <span aria-hidden="true" className="flex h-4 items-center">
+                    <Spinner />
+                  </span>
+                ) : (
+                  <DotVoteRemainingPips
+                    kind={kind}
+                    remaining={voteRemaining[kind]}
+                    muted={isEmpty}
+                  />
+                )}
+              </Button>
               <span id={`${paletteId}-${kind}-state`} className="sr-only">
                 {stateLabel}
               </span>
@@ -257,7 +262,7 @@ export function DotVotePaletteView({
                   {t("withdraw")}
                 </span>
               ) : null}
-            </Button>
+            </Fragment>
           );
         })}
       </fieldset>

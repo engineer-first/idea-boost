@@ -98,15 +98,19 @@ export function dotVoteStickerName(
   return locale === "en" ? `${label} sticker` : `「${label}」シール`;
 }
 
+// 投票パレットのボタンの読み上げ名。見えている種類のタグ（主観・客観）とシール名を
+// 見える順で先に置き、残りの票数を続ける（WCAG 2.5.3 Label in Name）。
 export function dotVoteRemainingLabel(
   kind: DotVoteKind,
   remaining: number,
   phase: DotVotePhase,
+  kindTag: string,
   locale: "ja" | "en" = "ja",
 ): string {
+  const label = dotVoteLabels(phase, locale)[kind];
   return locale === "en"
-    ? `${dotVoteStickerName(kind, phase, locale)} · ${remaining} votes left`
-    : `${dotVoteStickerName(kind, phase, locale)} 残り${remaining}票`;
+    ? `${kindTag} ${label} sticker · ${remaining} votes left`
+    : `${kindTag} ${label}シール 残り${remaining}票`;
 }
 
 // 付箋の上のシールに合わせたときの1行の説明。基準の一文はステップガイドで示すため含めない。

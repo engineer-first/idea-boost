@@ -153,11 +153,21 @@ test.each([
 );
 
 test.each([
-  { label: "「イチオシ！」", kind: "subjective", remaining: 1 },
-  { label: "「需要ありそう」", kind: "objective", remaining: 3 },
+  {
+    label: "「イチオシ！」",
+    palette: "主観 イチオシ！",
+    kind: "subjective",
+    remaining: 1,
+  },
+  {
+    label: "「需要ありそう」",
+    palette: "客観 需要ありそう",
+    kind: "objective",
+    remaining: 3,
+  },
 ])(
   "3-4の固定マップで$label票を貼り付け・取り消しできる",
-  async ({ label, kind, remaining }) => {
+  async ({ label, palette, kind, remaining }) => {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     });
@@ -169,7 +179,7 @@ test.each([
       const before = await note.boundingBox();
       await page
         .getByRole("button", {
-          name: `${label}シール 残り${remaining}票`,
+          name: `${palette}シール 残り${remaining}票`,
           exact: true,
         })
         .click();
@@ -186,7 +196,7 @@ test.each([
         .poll(() =>
           page
             .getByRole("button", {
-              name: `${label}シール 残り${remaining - 1}票`,
+              name: `${palette}シール 残り${remaining - 1}票`,
               exact: true,
             })
             .count(),

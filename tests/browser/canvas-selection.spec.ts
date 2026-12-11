@@ -573,7 +573,7 @@ for (const source of ["palette", "sticker"] as const) {
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-voting&viewMode=story`,
     );
     const palette = page.getByRole("button", {
-      name: /「いいね」シール 残り/,
+      name: /客観 いいねシール 残り/,
     });
     await palette.waitFor();
     const sticker = page
@@ -787,7 +787,7 @@ for (const tool of ["選択ツール", "手のひらツール"] as const) {
     );
     expect(
       await page
-        .getByRole("button", { name: "「いいね」シール 残り3票" })
+        .getByRole("button", { name: "客観 いいねシール 残り3票" })
         .count(),
     ).toBe(1);
     expect(await transform()).toBe(camera);
@@ -804,7 +804,7 @@ for (const releaseFirst of ["first", "second"] as const) {
       .nth(1)
       .getByRole("button", { name: "付箋", exact: true });
     const palette = page.getByRole("button", {
-      name: "「いいね」シール 残り2票",
+      name: "客観 いいねシール 残り2票",
     });
     await palette.waitFor();
     const a = await surface.boundingBox();
@@ -958,7 +958,7 @@ for (const releaseFirst of ["first", "second"] as const) {
         .toBe(1);
       expect(
         await page
-          .getByRole("button", { name: "「いいね」シール 残り1票" })
+          .getByRole("button", { name: "客観 いいねシール 残り1票" })
           .count(),
       ).toBe(1);
       expect(
@@ -976,7 +976,7 @@ for (const key of ["Enter", "Space"] as const) {
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-voting&viewMode=story`,
     );
     const palette = page.getByRole("button", {
-      name: "「いいね」シール 残り2票",
+      name: "客観 いいねシール 残り2票",
     });
     await palette.click();
     const owner = page.getByRole("button", {
@@ -1059,7 +1059,7 @@ for (const key of ["Enter", "Space"] as const) {
       .toBe(2);
     expect(
       await page
-        .getByRole("button", { name: "「いいね」シール 残り1票" })
+        .getByRole("button", { name: "客観 いいねシール 残り1票" })
         .count(),
     ).toBe(1);
   });

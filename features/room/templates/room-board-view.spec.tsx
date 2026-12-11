@@ -693,7 +693,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
         notes: [buildNote({ excluded })],
       });
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       });
       const surface = within(screen.getByTestId("note-card")).getByRole(
         "button",
@@ -717,7 +717,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       notes: [note],
     });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
@@ -746,7 +746,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     ).toHaveAttribute("aria-pressed", "true");
     // コントロールがフォーカスを失った後に、実ブラウザで発生するbody宛てのキーを再現する。
     palette.blur();
@@ -765,7 +765,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       notes: [buildNote()],
     });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const card = screen.getByTestId("note-card");
     const surface = getNoteSurface(card);
@@ -912,7 +912,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       });
       const surface = getNoteSurface(screen.getByTestId("note-card"));
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       const owner =
         source === "付箋押下"
@@ -971,7 +971,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
   ])("シール選択中でも%s宛てのEscapeを奪わない", (kind) => {
     setup({ phase: buildPhaseStep(3, 2), notes: [buildNote()] });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.click(palette);
     const root = screen.getByTestId("room-board-view-root");
@@ -1015,7 +1015,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       const owner = screen.getByRole("button", {
         name:
           source === "パレット"
-            ? "「いいね」シール 残り2票"
+            ? "客観 いいねシール 残り2票"
             : "「いいね」シールを取り消す",
       });
       const surface = getNoteSurface(screen.getByTestId("note-card"));
@@ -1069,7 +1069,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
         ],
       });
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       const owner =
         source === "配置済み"
@@ -1126,7 +1126,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     );
     const surface = card.querySelector<HTMLElement>(
       "[data-canvas-note-surface]",
@@ -2853,7 +2853,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     const releasePointerCapture = vi.fn();
@@ -2902,7 +2902,7 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       }),
     ).toBeDisabled();
   });
@@ -2934,7 +2934,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     fireEvent.click(paletteSticker, {
@@ -2962,7 +2962,7 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       }),
     ).toBeDisabled();
   });
@@ -2984,10 +2984,10 @@ describe("RoomBoardView", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り0票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り0票" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り1票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り1票" }),
     ).toBeInTheDocument();
   });
 
@@ -3042,7 +3042,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3086,7 +3086,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3104,10 +3104,10 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toBeEnabled();
     notify.mockRestore();
   });
@@ -3115,7 +3115,7 @@ describe("RoomBoardView", () => {
   it("キーボードで選んだシールは、マウスが動くまで画面の左上の角に出さない", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     // Enter / Space による native activation は detail=0 で、座標は (0, 0) になる。
@@ -3141,7 +3141,7 @@ describe("RoomBoardView", () => {
     const note = screen.getByTestId("note-card");
     note.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { detail: 0, clientX: 0, clientY: 0 },
     );
 
@@ -3159,7 +3159,7 @@ describe("RoomBoardView", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { detail: 1, clientX: 320, clientY: 24 },
     );
 
@@ -3190,7 +3190,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.click(paletteSticker, { clientX: 320, clientY: 24 });
 
@@ -3238,8 +3238,8 @@ describe("RoomBoardView", () => {
     (phase) => {
       const objectiveName =
         phase.kind === "step" && phase.phase === 3
-          ? "「需要ありそう」シール 残り3票"
-          : "「いいね」シール 残り3票";
+          ? "客観 需要ありそうシール 残り3票"
+          : "客観 いいねシール 残り3票";
       const notify = vi.spyOn(toast, "error");
       const onNoteVote = vi.fn();
       setup({
@@ -3275,7 +3275,7 @@ describe("RoomBoardView", () => {
       expect(notify).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: objectiveName })).toBeEnabled();
       expect(
-        screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+        screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
       ).toBeEnabled();
       expect(
         screen.getByRole("button", { name: objectiveName }),
@@ -3287,7 +3287,7 @@ describe("RoomBoardView", () => {
   it("選択中のシールは同じボタンの再クリックまたはEscapeで解除する", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const paletteSticker = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
     });
 
     fireEvent.click(paletteSticker, { clientX: 280, clientY: 24 });
@@ -3310,7 +3310,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3478,7 +3478,7 @@ describe("RoomBoardView", () => {
 
     expect(onNoteVoteStickerMove).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     ).toBeEnabled();
     expect(
       screen.getByRole("button", {
@@ -3618,7 +3618,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     );
 
     expect(onNoteVote).not.toHaveBeenCalled();
@@ -5610,7 +5610,7 @@ describe("投票pointer所有と取消", () => {
       .spyOn(document, "elementFromPoint")
       .mockReturnValue(note);
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.pointerDown(palette, {
       pointerId: 41,
@@ -5709,7 +5709,7 @@ describe("AT-004: 所有gestureの取消経路", () => {
       const owner = screen.getByRole("button", {
         name:
           source === "palette"
-            ? "「いいね」シール 残り2票"
+            ? "客観 いいねシール 残り2票"
             : "「いいね」シールを取り消す",
       });
       const root = screen.getByTestId("room-board-view-root");
@@ -5752,7 +5752,7 @@ describe("AT-004: 所有gestureの取消経路", () => {
       fireEvent.click(owner, { detail: 1 });
       fireEvent.click(owner, { detail: 1 });
       expect(
-        screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+        screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
       ).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(getNoteSurface(card), { detail: 1 });
       expect(props.onNoteVote).not.toHaveBeenCalled();
@@ -5765,7 +5765,7 @@ describe("AT-004: 所有gestureの取消経路", () => {
         }),
       ).toBeInTheDocument();
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       fireEvent.pointerDown(palette, { pointerId: 53, button: 0, buttons: 1 });
       fireEvent.pointerUp(palette, { pointerId: 53 });
@@ -5963,7 +5963,7 @@ describe("AT-002: 第一note所有中の第二palette入力", () => {
       const cards = screen.getAllByTestId("note-card");
       const surface = getNoteSurface(cards[0]);
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       });
       const capture = vi.fn();
       palette.setPointerCapture = capture;
@@ -6038,7 +6038,7 @@ describe("AT-002: 第一note所有中の第二palette入力", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const surface = getNoteSurface(screen.getByTestId("note-card"));
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.pointerDown(surface, { pointerId: 101, button: 0, buttons: 1 });
     fireEvent.click(palette, { detail: 0 });
@@ -6084,7 +6084,7 @@ it("AT-002: 棄却palette内spanのimplicit touch captureも失効する", () =>
   setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
   const surface = getNoteSurface(screen.getByTestId("note-card"));
   const palette = screen.getByRole("button", {
-    name: "「いいね」シール 残り3票",
+    name: "客観 いいねシール 残り3票",
   });
   const child = palette.querySelector("span");
   if (!child) throw new Error("palette内spanが必要");
@@ -6122,7 +6122,7 @@ describe("CI-IN002: active gesture中のnote custom semantic key", () => {
       };
       const { props } = setup({ phase: buildPhaseStep(4), notes });
       fireEvent.click(
-        screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+        screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
         { detail: 0 },
       );
       const cards = screen.getAllByTestId("note-card");
@@ -6184,7 +6184,7 @@ it.each([
   (input) => {
     const { props } = setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       {
         detail: 0,
       },
@@ -6211,7 +6211,7 @@ it("CI-IN002 owner終了後の古いmodified Space clickは取消し新keydown�
   const card = screen.getByTestId("note-card");
   card.getBoundingClientRect = () => new DOMRect(0, 0, 200, 150);
   fireEvent.click(
-    screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+    screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     {
       detail: 0,
     },
@@ -6678,7 +6678,7 @@ describe("離す合図より先に、捕捉を失ってボタンが離れた移�
       .spyOn(document, "elementFromPoint")
       .mockReturnValue(note);
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const root = screen.getByTestId("room-board-view-root");
     fireEvent.pointerDown(palette, {
@@ -7591,7 +7591,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       notes: [buildNote({ id: "note-1" }), buildNote({ id: "note-2" })],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     tapNote(0);
     tapNote(0);
@@ -7623,7 +7623,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       ],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
@@ -7675,7 +7675,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       ],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     const sticker = screen
       .getByTestId("note-card")
@@ -7707,7 +7707,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       notes: [buildNote({ id: "note-1" })],
     });
     const palette = screen.getByRole("button", {
-      name: /「需要ありそう」シール 残り/,
+      name: /客観 需要ありそうシール 残り/,
     });
     fireEvent.pointerDown(palette, {
       pointerId: 6,

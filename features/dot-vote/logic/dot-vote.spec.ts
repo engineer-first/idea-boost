@@ -25,9 +25,12 @@ describe("投票シールの画面の名前", () => {
 
   it("課題フェーズのシール名・残票・ツールチップ・案内はフェーズの名前を使う", () => {
     expect(dotVoteStickerName("objective", 1)).toBe("「いいね」シール");
-    expect(dotVoteRemainingLabel("objective", 3, 1)).toBe(
-      "「いいね」シール 残り3票",
+    expect(dotVoteRemainingLabel("objective", 3, 1, "客観")).toBe(
+      "客観 いいねシール 残り3票",
     );
+    expect(
+      dotVoteRemainingLabel("subjective", 1, 3, "Personal choice", "en"),
+    ).toBe("Personal choice Top pick! sticker · 1 votes left");
     expect(dotVoteStickerTooltip("objective", 1)).toBe("いいね（客観）");
     expect(dotVoteGuidance(1).allowance).toBe("イチオシ！1票・いいね3票");
   });
