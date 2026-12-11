@@ -75,6 +75,7 @@ import {
   type NextPathKey,
   nextPathTags,
   outcomeRimBounds,
+  outcomeToolsCard,
 } from "../logic/outcome-rim";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { PRD_INLINE_MIN_ZOOM } from "../logic/prd-inline-zoom";
@@ -133,7 +134,12 @@ import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
-import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
+import {
+  NextPathTags,
+  OutcomeRim,
+  OutcomeToolsCard,
+} from "../molecules/outcome-rim";
+import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import type { PrdView } from "../molecules/prd-view-switch";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
@@ -1396,9 +1402,20 @@ export function RoomBoard({
     ],
     [continuationAreas, outcomeItemRects],
   );
-  const outcomeRim = useMemo(
-    () => (continuationOutcome.outcome ? outcomeRimBounds(outcomeGroup) : null),
+  // 成果の画面の「次の一歩と検証の道具」を開く札。成果の物の下に置き、台紙はこの札まで伸びる。
+  const outcomeToolsRect = useMemo(
+    () => (continuationOutcome.outcome ? outcomeToolsCard(outcomeGroup) : null),
     [continuationOutcome.outcome, outcomeGroup],
+  );
+  const outcomeRim = useMemo(
+    () =>
+      continuationOutcome.outcome
+        ? outcomeRimBounds([
+            ...outcomeGroup,
+            ...(outcomeToolsRect ? [outcomeToolsRect] : []),
+          ])
+        : null,
+    [continuationOutcome.outcome, outcomeGroup, outcomeToolsRect],
   );
   // 画面＝モックアップ。成果に足した画面のカードと、盤面に置いた画面の絵。
   const mockupRects = useMemo(
@@ -1425,6 +1442,7 @@ export function RoomBoard({
           ? [
               ...continuationAreas,
               ...outcomeItemRects,
+              ...(outcomeToolsRect ? [outcomeToolsRect] : []),
               ...pathTags.map((tag) => tag.bounds),
             ]
           : null,
@@ -1433,6 +1451,7 @@ export function RoomBoard({
       outcomeSettled,
       continuationAreas,
       outcomeItemRects,
+      outcomeToolsRect,
       pathTags,
     ],
   );
@@ -1656,6 +1675,7 @@ export function RoomBoard({
       ...(prdCardRect ? [prdCardRect] : []),
       ...graphObstacles,
       ...outcomeItemRects,
+      ...(outcomeToolsRect ? [outcomeToolsRect] : []),
     ],
     [
       notes.notes,
@@ -1664,6 +1684,7 @@ export function RoomBoard({
       prdCardRect,
       graphObstacles,
       outcomeItemRects,
+      outcomeToolsRect,
     ],
   );
   const placeBoardImageSources = useCallback(
@@ -1803,13 +1824,18 @@ export function RoomBoard({
   const boardMapAreas = useMemo(
     () =>
       boardAreas({
-        outcome: [...outcomeGroup, ...pathTags.map((tag) => tag.bounds)],
+        outcome: [
+          ...outcomeGroup,
+          ...(outcomeToolsRect ? [outcomeToolsRect] : []),
+          ...pathTags.map((tag) => tag.bounds),
+        ],
         mockup: mockupRects,
         ai: continuationGraph.areas.ai,
         prd: prdCardRect ? [prdCardRect] : [],
       }),
     [
       outcomeGroup,
+      outcomeToolsRect,
       pathTags,
       mockupRects,
       continuationGraph.areas.ai,
@@ -1817,6 +1843,7 @@ export function RoomBoard({
     ],
   );
   const [exportOpen, setExportOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [breakOpen, setBreakOpen] = useState(false);
   const breakShownRef = useRef(false);
   const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
@@ -1948,6 +1975,12 @@ export function RoomBoard({
                   disabled={connectionStatus !== "open"}
                   onSelect={selectNextPath}
                 />
+                {outcomeToolsRect ? (
+                  <OutcomeToolsCard
+                    bounds={outcomeToolsRect}
+                    onOpen={() => setToolsOpen(true)}
+                  />
+                ) : null}
               </>
             ) : null}
             {emptyAreaToStart && emptyAreaToStart.key !== "outcome" ? (
@@ -2830,6 +2863,21 @@ export function RoomBoard({
           open={exportOpen}
           onOpenChange={setExportOpen}
         />
+      ) : null}
+      {continuationOrigin && outcomeToolsRect ? (
+        <OutcomeToolsDialog open={toolsOpen} onOpenChange={setToolsOpen}>
+          <OutcomeFollowThrough
+            key={`follow-through-${continuationOrigin}`}
+            roomId={continuationOrigin}
+            onStepsChange={continuationOutcome.replaceSteps}
+          />
+          {aiFeatures ? (
+            <OutcomeReflection
+              key={`reflection-${continuationOrigin}`}
+              roomId={continuationOrigin}
+            />
+          ) : null}
+        </OutcomeToolsDialog>
       ) : null}
       {continuationOutcome.outcome ? (
         <OutcomeBreakDialog

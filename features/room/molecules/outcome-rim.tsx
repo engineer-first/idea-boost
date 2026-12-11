@@ -1,5 +1,6 @@
 "use client";
 import {
+  ClipboardList,
   Download,
   Ellipsis,
   type LucideIcon,
@@ -116,5 +117,37 @@ export function NextPathTags({
         );
       })}
     </>
+  );
+}
+
+export type OutcomeToolsCardProps = {
+  /** 置き場所（板の座標）。台紙の中、成果の物の下。 */
+  bounds: CanvasBounds;
+  onOpen: () => void;
+};
+
+/** 台紙の中に置く、成果の画面の「次の一歩と検証の道具」を開く札。中身は成果の画面と同じ部品で開く。 */
+export function OutcomeToolsCard({ bounds, onOpen }: OutcomeToolsCardProps) {
+  const t = useTranslations("app.roomOutcome");
+  return (
+    <button
+      type="button"
+      data-outcome-tools=""
+      className="absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold whitespace-nowrap text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring"
+      style={{
+        left: bounds.x,
+        top: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      }}
+      {...KEEP_BOARD}
+      onClick={onOpen}
+    >
+      <ClipboardList
+        aria-hidden="true"
+        className="size-7 shrink-0 text-primary"
+      />
+      {t("tools")}
+    </button>
   );
 }

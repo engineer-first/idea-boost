@@ -2105,7 +2105,9 @@
     "retry": "もう一度読む",
     "none": "ほかに出た案はありません",
     "noRecord": "この場面の記録はありません",
-    "count": "（{count} 件）"
+    "count": "（{count} 件）",
+    "copiedShort": "コピーしました",
+    "copyFailedShort": "コピーできませんでした"
   },
   "aiNoTraining": {
     "full": "入力は AI の学習に使われません",

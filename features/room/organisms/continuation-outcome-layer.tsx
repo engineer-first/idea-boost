@@ -1,13 +1,15 @@
 "use client";
 
-import { History } from "lucide-react";
+import { Check, CircleAlert, Copy, History } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { NEXT_STEPS_PICK_KEY, OUTCOME_MAP_PICK_KEY } from "../logic/board-ask";
 import type { OutcomeItemRect } from "../logic/continuation-outcome-layout";
 import { formatStepDue } from "../logic/follow-through";
+import { formatOutcomeMapMarkdown } from "../logic/outcome-map";
 import type { RoomOutcome } from "../logic/outcome-text";
 import { BoardItemCard } from "../molecules/board-item-card";
 import {
@@ -74,19 +76,30 @@ export function ContinuationOutcomeLayer({
           pickKey={OUTCOME_MAP_PICK_KEY}
           selected={selected.has("map")}
           action={
-            onOpenHistory ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                aria-label={tDetail("historyToggle")}
-                title={tDetail("historyToggle")}
-                disabled={disabled}
-                onClick={onOpenHistory}
-              >
-                <History aria-hidden="true" />
-              </Button>
-            ) : undefined
+            <div className="flex items-center">
+              <MapCopyButton
+                markdown={formatOutcomeMapMarkdown(
+                  outcome,
+                  alternatives?.status === "loaded"
+                    ? (alternatives.data ?? null)
+                    : null,
+                  locale,
+                )}
+              />
+              {onOpenHistory ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={tDetail("historyToggle")}
+                  title={tDetail("historyToggle")}
+                  disabled={disabled}
+                  onClick={onOpenHistory}
+                >
+                  <History aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
           }
           onSelect={
             onSelect
@@ -138,5 +151,36 @@ export function ContinuationOutcomeLayer({
         </BoardItemCard>
       ) : null}
     </>
+  );
+}
+
+/** まとめマップの札の見出しから、成果の画面と同じ Markdown をコピーする。結果は形（アイコン）で返す。 */
+function MapCopyButton({ markdown }: { markdown: string }) {
+  const t = useTranslations("app.outcomeMap");
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const label =
+    copy === "copied"
+      ? t("copiedShort")
+      : copy === "failed"
+        ? t("copyFailedShort")
+        : t("copyMarkdown");
+  const Icon =
+    copy === "copied" ? Check : copy === "failed" ? CircleAlert : Copy;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-lg"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        navigator.clipboard.writeText(markdown).then(
+          () => setCopy("copied"),
+          () => setCopy("failed"),
+        );
+      }}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
   );
 }
