@@ -176,13 +176,13 @@ export function BoardContext({
                 style={{ height: "auto", minHeight: NOTE_HEIGHT }}
                 // 票の札は付箋の上の辺からはみ出すので、枠で切れないよう上に空きを取る。
                 className={`${styles.referenceNote} max-h-60 ${
-                  disclosure.reference?.dotVotes ? "mt-4" : ""
+                  disclosure.reference?.dotVotes ? "mt-5" : ""
                 }`}
                 // 右下ははんこが内側に入るので、票の札は離れた左上に、上の辺にまたがせて貼る
                 // （参照欄の枠で左が切れないよう、横には出さない）。
                 voteBadge={
                   disclosure.reference?.dotVotes ? (
-                    <span className="absolute -top-4 left-2 flex gap-1">
+                    <span className="absolute -top-5 left-2 flex gap-1">
                       <DotVoteSticker
                         kind="subjective"
                         phase={disclosure.votePhase}
@@ -217,7 +217,7 @@ export function BoardContext({
                   </p>
                 </section>
                 {/* 内側の右下に傾けて押すはんこ（44px）が本文にかからないよう、下に空きを取る。 */}
-                <div aria-hidden="true" className="h-16 shrink-0" />
+                <div aria-hidden="true" className="h-15 shrink-0" />
               </StickyNote>
             );
             const trigger = (

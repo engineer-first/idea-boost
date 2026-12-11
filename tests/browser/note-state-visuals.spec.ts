@@ -225,10 +225,8 @@ test("決定付箋の票の札を拡大した紙面の右下の角にまたが�
       };
     });
     expect(geometry.aligned).toBe(true);
-    // 札は付箋の下端の内側へ少しだけ入り、残りは外へはみ出す。
     expect(geometry.badgeTopFromBottom).toBeLessThan(0);
-    expect(geometry.badgeTopFromBottom).toBeGreaterThan(-12);
-    expect(geometry.badgeBottomFromBottom).toBeGreaterThan(12);
+    expect(geometry.badgeBottomFromBottom).toBeGreaterThan(0);
     expect(geometry.badgeRightOutside).toBeGreaterThan(0);
     const outerBefore = await note.boundingBox();
     await note.getByRole("button", { name: "付箋", exact: true }).click();

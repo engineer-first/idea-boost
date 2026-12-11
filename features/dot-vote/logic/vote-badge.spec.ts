@@ -26,7 +26,7 @@ describe("voteStickerJitter", () => {
     for (let index = 0; index < 50; index++) {
       const { rotate, dx, dy } = voteStickerJitter(`note-${index}`, index);
       expect(Math.abs(rotate)).toBeLessThanOrEqual(14);
-      expect(Math.abs(dx)).toBeLessThanOrEqual(2);
+      expect(Math.abs(dx)).toBeLessThanOrEqual(1.5);
       expect(Math.abs(dy)).toBeLessThanOrEqual(2);
     }
   });
@@ -121,7 +121,7 @@ describe("chooseVoteBadgeCorner", () => {
     ).toEqual({ corner: "bottom-left", raised: true });
   });
 
-  it("どの角も手前の付箋に掛かるときは、はんこの無い最初の角に縁取って置く", () => {
+  it("どの角も手前の付箋に掛かるときは、はんこの無い最初の角に縁取って置き、掛かる付箋の重なり順を返す", () => {
     expect(
       chooseVoteBadgeCorner({
         note,
@@ -132,8 +132,12 @@ describe("chooseVoteBadgeCorner", () => {
             rect: { x: -100, y: -100, width: 400, height: 350 },
             stackOrder: 2,
           },
+          {
+            rect: { x: 150, y: 140, width: 100, height: 100 },
+            stackOrder: 5,
+          },
         ],
       }),
-    ).toEqual({ corner: "bottom-right", raised: true });
+    ).toEqual({ corner: "bottom-right", raised: true, liftAbove: 5 });
   });
 });

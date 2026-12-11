@@ -1553,6 +1553,13 @@ export function RoomBoardCanvas({
           renderGroups.filter((group) => group.name !== ""),
         )
       : undefined;
+  // 付箋の重なり順。札の角の判定と、付箋のラッパーの zIndex で同じ値を使う。
+  const noteStackZIndex = (note: Note): number =>
+    note.excluded
+      ? 0
+      : decision?.noteId === note.id
+        ? decidedNoteZIndex
+        : note.stackOrder;
   // 票の札は、隣の付箋に掛からない角へ貼る。2軸マップは付箋の座標が別の平面なので、
   // 既定の角（右下）のままにする。
   const voteBadgePlacements = isIdeaValueFeasibilityMapVisible
@@ -1575,12 +1582,7 @@ export function RoomBoardCanvas({
           };
           return { subjective: own("subjective"), objective: own("objective") };
         },
-        zIndexOf: (note) =>
-          note.excluded
-            ? 0
-            : decision?.noteId === note.id
-              ? decidedNoteZIndex
-              : note.stackOrder,
+        zIndexOf: noteStackZIndex,
         stampCornerOf: (note) =>
           decision?.noteId === note.id
             ? (decisionPlacement?.stampCorner ?? "top-right")
@@ -2131,7 +2133,7 @@ export function RoomBoardCanvas({
         decisionPlacement={
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
-        voteBadgePlacement={voteBadgePlacements?.get(note.id)}
+        voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
         isAdoptionFocused={
           adoptionFocusNoteId === note.id && decision?.noteId !== note.id
@@ -2327,11 +2329,9 @@ export function RoomBoardCanvas({
           ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
           zIndex: isTemporarilyFront
             ? TEMPORARY_FRONT_Z_INDEX
-            : note.excluded
-              ? 0
-              : decision?.noteId === note.id
-                ? decidedNoteZIndex
-                : note.stackOrder,
+            : // どの角も前の付箋に掛かる札は、付箋ごと引き上げて隠さない。
+              (voteBadgePlacements?.get(note.id)?.liftZIndex ??
+              noteStackZIndex(note)),
         }}
       >
         {renderNoteCard(note, undefined, 1, isAdoptTarget)}

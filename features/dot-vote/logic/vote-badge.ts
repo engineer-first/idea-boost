@@ -154,6 +154,8 @@ function overlaps(a: VoteBadgeRect, b: VoteBadgeRect): boolean {
  * 票の札を貼る角を選ぶ。右下・左下・右上・左上の順に、ほかの付箋に掛からない角を選ぶ。
  * 決定のはんこの角は使わない。どの角も掛かるときは、後ろ（重なり順が下）の付箋にだけ
  * 掛かる角を選んで前に出し（raised）、それも無ければ最初の角に前に出して置く。
+ * 最後の場合は、札を掛かる付箋より前に描けるよう、その付箋たちの重なり順の最大を
+ * `liftAbove` で返す（付箋は重なり順ごとに描くので、札だけを前には出せない）。
  */
 export function chooseVoteBadgeCorner({
   note,
@@ -167,7 +169,7 @@ export function chooseVoteBadgeCorner({
   stackOrder: number;
   others: ReadonlyArray<{ rect: VoteBadgeRect; stackOrder: number }>;
   stampCorner?: VoteBadgeStampCorner;
-}): { corner: VoteBadgeCorner; raised: boolean } {
+}): { corner: VoteBadgeCorner; raised: boolean; liftAbove?: number } {
   const corners = CORNERS.filter((corner) => corner !== stampCorner);
   const hits = corners.map((corner) => {
     const rect = voteBadgeRect(note, badge, corner);
@@ -178,8 +180,10 @@ export function chooseVoteBadgeCorner({
   const behindOnly = corners.findIndex((_, index) =>
     hits[index].every((other) => other.stackOrder < stackOrder),
   );
+  if (behindOnly >= 0) return { corner: corners[behindOnly], raised: true };
   return {
-    corner: corners[Math.max(behindOnly, 0)],
+    corner: corners[0],
     raised: true,
+    liftAbove: Math.max(...hits[0].map((other) => other.stackOrder)),
   };
 }

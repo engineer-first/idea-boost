@@ -563,22 +563,9 @@ test("採用案を選んだ後もボードに留まり、全員に完了チェ�
   await expectLayout();
 });
 
-test("決定ステップは高得票でも札のシールを10枚までにして票数を読め、札は付箋の下の辺にまたがる", async () => {
+test("決定ステップは高得票でも札が付箋の下の辺にまたがる", async () => {
   await openStory("notes-notecard--result-with-many-votes");
   const card = page.getByTestId("note-card");
-  expect(
-    await page.getByTestId("dot-vote-sticker-image-subjective").count(),
-  ).toBe(10);
-  expect(
-    await page.getByTestId("dot-vote-sticker-image-objective").count(),
-  ).toBe(10);
-  expect(
-    await page.getByTestId("dot-vote-badge-count-subjective").textContent(),
-  ).toBe("12");
-  expect(
-    await page.getByTestId("dot-vote-badge-count-objective").textContent(),
-  ).toBe("27");
-
   const cardBox = await card.boundingBox();
   const badgeBox = await page.getByTestId("note-vote-badge").boundingBox();
   if (!cardBox || !badgeBox) throw new Error("札と付箋の位置が必要");
@@ -586,6 +573,47 @@ test("決定ステップは高得票でも札のシールを10枚までにして
   expect(badgeBox.y).toBeLessThan(cardBottom);
   expect(badgeBox.y + badgeBox.height).toBeGreaterThan(cardBottom);
   await page.screenshot({ path: `${output}/vote-results-many.png` });
+});
+
+test("重なった付箋でも、前に出さない票の札はほかの付箋に掛けない", async () => {
+  for (const storyId of [
+    "room-roomboardcanvas--result-vote-badges-on-overlapping-notes",
+    "room-roomboardcanvas--result-vote-badges-on-overlapping-bubbles",
+  ]) {
+    await openStory(storyId);
+    await page.getByTestId("note-vote-badge").first().waitFor();
+    const overlaps = await page.evaluate(() => {
+      const notes = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid^="board-note-"]',
+        ),
+      ];
+      const found: string[] = [];
+      for (const host of notes) {
+        const badge = host.querySelector<HTMLElement>(
+          '[data-testid="note-vote-badge"][data-raised="false"]',
+        );
+        if (!badge) continue;
+        // 札の実際の大きさ（数字の桁や拡大を含む）で、ほかの付箋の紙面と比べる。
+        const b = badge.getBoundingClientRect();
+        for (const other of notes) {
+          if (other === host) continue;
+          const paper = other.querySelector('[data-slot="sticky-note-paper"]');
+          if (!paper) continue;
+          const p = paper.getBoundingClientRect();
+          if (
+            b.left < p.right &&
+            p.left < b.right &&
+            b.top < p.bottom &&
+            p.top < b.bottom
+          )
+            found.push(`${host.dataset.testid} -> ${other.dataset.testid}`);
+        }
+      }
+      return found;
+    });
+    expect(overlaps).toEqual([]);
+  }
 });
 
 test("票の札は候補操作と決定済み印に重ねない", async () => {

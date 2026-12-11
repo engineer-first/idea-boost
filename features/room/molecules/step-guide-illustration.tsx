@@ -69,7 +69,8 @@ function Note({
 }) {
   return (
     <div
-      className={`relative min-w-0 rounded-lg border p-3 text-sm leading-6 shadow-sm [word-break:auto-phrase] ${blue ? "border-sky-200 bg-sky-100 text-slate-800" : "border-amber-200 bg-amber-100 text-slate-800"}`}
+      // 札は下へ 20px はみ出すので、下の説明文に掛からないよう余白を足す。
+      className={`relative min-w-0 rounded-lg border p-3 text-sm leading-6 shadow-sm [word-break:auto-phrase] ${badge === null ? "" : "mb-2 mr-2"} ${blue ? "border-sky-200 bg-sky-100 text-slate-800" : "border-amber-200 bg-amber-100 text-slate-800"}`}
     >
       {children}
       {badge === null ? null : (
