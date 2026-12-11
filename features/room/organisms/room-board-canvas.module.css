@@ -132,9 +132,11 @@
     --private-note-composer-width: var(--private-notes-grid-width);
   }
 
+  /* 付箋の一覧だけでなく、書く前の例の付箋やヒントの欄も入力欄と同じ列に置く。 */
   [data-reference-column="true"]
     .personalWorkspace
-    [data-testid="private-notes-list"] {
+    [data-testid="private-notes-scroll"]
+    > * {
     margin-inline: auto;
   }
 

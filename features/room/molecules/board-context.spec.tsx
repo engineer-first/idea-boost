@@ -7,7 +7,7 @@ import { BoardContext } from "./board-context";
 
 describe("現在地と補足情報", () => {
   it.each(["issue", "hmw"] as const)(
-    "%s の参照は付箋の形やはんこにせず、書いているマイ付箋と見分けられる参照カードで出す",
+    "%s の参照は付箋の形やはんこにせず、決定した本文を参照の本文として出す",
     (reference) => {
       render(
         <BoardContext
@@ -18,7 +18,6 @@ describe("現在地と補足情報", () => {
         />,
       );
       const card = screen.getByTestId(`board-reference-${reference}`);
-      expect(card).toHaveAttribute("data-presentation", "summary-card");
       expect(
         card.querySelector('[data-slot="sticky-note"]'),
       ).not.toBeInTheDocument();

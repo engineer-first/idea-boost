@@ -223,7 +223,7 @@ export function BoardContext({
                 aria-expanded={isOpen}
                 aria-haspopup={isPhoneBoard ? "dialog" : undefined}
                 aria-controls={isPhoneBoard ? undefined : contentId}
-                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 ${usesIdeaMapViewport || isPhoneBoard ? "rounded-lg bg-background" : "rounded-[11px] bg-transparent text-muted-foreground"} px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 ${usesIdeaMapViewport || isPhoneBoard ? "rounded-lg bg-background" : "rounded-xl bg-transparent text-muted-foreground"} px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 onClick={
                   isPhoneBoard
                     ? () => setSheetState({ phaseKey, id: disclosure.id })
@@ -290,7 +290,6 @@ export function BoardContext({
                       : // 見出しと本文を1枚の白いカードにまとめ、開いても付箋の形にしない。
                         `${fillsReferenceColumn ? "w-full" : "w-[200px]"} rounded-xl border border-border bg-card shadow-tool`
                 }
-                data-presentation="summary-card"
                 data-testid={
                   disclosure.id === "hmw" || disclosure.id === "issue"
                     ? `board-reference-${disclosure.id}`
