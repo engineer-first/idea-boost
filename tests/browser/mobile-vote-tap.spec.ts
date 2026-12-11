@@ -138,7 +138,7 @@ describe.skipIf(!includeMobile).each([
     expect(await page.getByTestId("vote-swipe-deck").count()).toBe(0);
     const tile = page
       .getByTestId("vote-palette-hud")
-      .getByRole("button", { name: /「いいね」シール 残り/ });
+      .getByRole("button", { name: /客観 いいねシール 残り/ });
     const remaining = async () =>
       Number(
         /残り\s*(\d+)/.exec((await tile.getAttribute("aria-label")) ?? "")?.[1],

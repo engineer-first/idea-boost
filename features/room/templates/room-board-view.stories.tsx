@@ -1186,17 +1186,17 @@ export const ExcludedVoteAttempt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      canvas.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     );
     await userEvent.click(
       canvas.getByRole("button", { name: /^除外済みの付箋$/ }),
     );
     // 除外した付箋には貼らず、通知も出さない。選んだシールと残りの票はそのまま。
     await expect(
-      canvas.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      canvas.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      canvas.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeVisible();
   },
 };
@@ -1772,7 +1772,7 @@ export const QuestionVotingStickerSelected: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       }),
     );
     await expect(
