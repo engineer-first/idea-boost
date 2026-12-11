@@ -484,7 +484,6 @@
   },
   "boardPhaseTransition": {
     "announcement": "{phase}のフェーズの盤面に移りました",
-    "lead": "ここから{phase}の盤面",
     "carried": {
       "1": "決めた課題",
       "2": "決めた問い",

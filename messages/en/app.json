@@ -484,7 +484,6 @@
   },
   "boardPhaseTransition": {
     "announcement": "Moved to the {phase} board",
-    "lead": "Now on the {phase} board",
     "carried": {
       "1": "Chosen challenge",
       "2": "Chosen question",
