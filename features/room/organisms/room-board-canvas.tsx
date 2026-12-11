@@ -1583,6 +1583,9 @@ export function RoomBoardCanvas({
           return { subjective: own("subjective"), objective: own("objective") };
         },
         zIndexOf: noteStackZIndex,
+        // 除外した付箋は後ろに置いたままにし、決定した付箋より前には出さない。
+        canLift: (note) => !note.excluded && decision?.noteId !== note.id,
+        maxLiftZIndex: decidedNoteZIndex - 1,
         stampCornerOf: (note) =>
           decision?.noteId === note.id
             ? (decisionPlacement?.stampCorner ?? "top-right")

@@ -589,11 +589,13 @@ test("重なった付箋でも、前に出さない票の札はほかの付箋�
         ),
       ];
       const found: string[] = [];
+      let checked = 0;
       for (const host of notes) {
         const badge = host.querySelector<HTMLElement>(
-          '[data-testid="note-vote-badge"][data-raised="false"]',
+          '[data-testid="note-vote-badge"]:not([data-raised])',
         );
         if (!badge) continue;
+        checked += 1;
         // 札の実際の大きさ（数字の桁や拡大を含む）で、ほかの付箋の紙面と比べる。
         const b = badge.getBoundingClientRect();
         for (const other of notes) {
@@ -610,9 +612,10 @@ test("重なった付箋でも、前に出さない票の札はほかの付箋�
             found.push(`${host.dataset.testid} -> ${other.dataset.testid}`);
         }
       }
-      return found;
+      return { found, checked };
     });
-    expect(overlaps).toEqual([]);
+    expect(overlaps.checked).toBeGreaterThan(0);
+    expect(overlaps.found).toEqual([]);
   }
 });
 

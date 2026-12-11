@@ -55,7 +55,7 @@ describe("voteBadgePlacementsOnBoard", () => {
     const below = make("c", -20, 100, { votes: 0, z: 6 });
     const result = placements([covered, above, below]).get("a");
     expect(result?.placement.raised).toBe(true);
-    expect(result?.liftZIndex).toBeGreaterThan(4);
+    expect(result?.liftZIndex).toBe(7);
   });
 
   it("後ろの付箋にだけ掛かる角があれば、付箋は引き上げない", () => {
@@ -65,5 +65,44 @@ describe("voteBadgePlacementsOnBoard", () => {
     const result = placements([front, above, below]).get("a");
     expect(result?.placement.raised).toBe(true);
     expect(result?.liftZIndex).toBeUndefined();
+  });
+
+  it("引き上げられない付箋と、上限を超える引き上げは止める", () => {
+    const covered = make("a", 0, 0, { z: 1 });
+    const above = make("b", -20, -100, { votes: 0, z: 4 });
+    const below = make("c", -20, 100, { votes: 0, z: 6 });
+    const notes = [covered, above, below];
+    const options = {
+      noteStyle: "sticky" as const,
+      countsOf: (note: TestNote) =>
+        note.votes === 0 ? null : { subjective: note.votes, objective: 0 },
+      zIndexOf: (note: TestNote) => note.z,
+      stampCornerOf: () => undefined,
+    };
+    expect(
+      voteBadgePlacementsOnBoard(notes, {
+        ...options,
+        canLift: () => false,
+      }).get("a")?.liftZIndex,
+    ).toBeUndefined();
+    expect(
+      voteBadgePlacementsOnBoard(notes, { ...options, maxLiftZIndex: 5 }).get(
+        "a",
+      )?.liftZIndex,
+    ).toBe(5);
+  });
+
+  it("引き上げた付箋は、ほかの付箋の札にとっても前の付箋として扱う", () => {
+    // a は上下を前の付箋に塞がれて引き上げられる。b の左の角は a にだけ掛かるので、
+    // 引き上げ前なら「後ろにだけ掛かる角」だが、a を引き上げた後は前の付箋になる。
+    const a = make("a", 0, 0, { z: 1 });
+    const aboveA = make("above-a", -20, -100, { votes: 0, z: 4 });
+    const belowA = make("below-a", -20, 100, { votes: 0, z: 6 });
+    const b = make("b", 190, 0, { z: 5 });
+    const aboveRight = make("above-right", 340, -100, { votes: 0, z: 8 });
+    const belowRight = make("below-right", 340, 100, { votes: 0, z: 8 });
+    const result = placements([a, aboveA, belowA, b, aboveRight, belowRight]);
+    expect(result.get("a")?.liftZIndex).toBe(7);
+    expect(result.get("b")?.liftZIndex).toBe(9);
   });
 });
