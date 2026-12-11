@@ -10,9 +10,9 @@ import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { CompletedHistoryView } from "./completed-history-view";
 import {
-  CompletedRoomDetailView,
-  type CompletedRoomDetailViewProps,
-} from "./completed-room-detail-view";
+  CompletedOutcomeView,
+  type CompletedOutcomeViewProps,
+} from "./completed-outcome-view";
 
 const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
 vi.mock("next-intl", async (importOriginal) => {
@@ -38,62 +38,62 @@ const noop = () => {};
 function historyOf(status: "pending" | "saved", board: CompletedBoard | null) {
   const room = completedRoomFixture();
   return (
-    <CompletedHistoryView
-      scenes={room.scenes}
-      boards={{
-        "problem-grouping": {
-          status: "loaded",
-          response: {
-            scene: {
-              kind: "problem-grouping",
-              recordedAt: 1790683000000,
-              status,
+    <div id="completed-history">
+      <CompletedHistoryView
+        scenes={room.scenes}
+        boards={{
+          "problem-grouping": {
+            status: "loaded",
+            response: {
+              scene: {
+                kind: "problem-grouping",
+                recordedAt: 1790683000000,
+                status,
+              },
+              board,
             },
-            board,
           },
-        },
-      }}
-      selectedIndex={0}
-      onSelect={noop}
-      onRetry={noop}
-    />
+        }}
+        selectedIndex={0}
+        onSelect={noop}
+        onRetry={noop}
+      />
+    </div>
   );
 }
 function props(
-  overrides: Partial<CompletedRoomDetailViewProps> = {},
-): CompletedRoomDetailViewProps {
+  overrides: Partial<CompletedOutcomeViewProps> = {},
+): CompletedOutcomeViewProps {
   return {
     room: completedRoomFixture(),
     loading: false,
     error: null,
-    expanded: true,
     // 盤面の付箋は利用者の入力なので、盤面の代わりに場面の状態の説明を出す。
     history: historyOf("pending", null),
+    onOpenHistory: noop,
     onRetry: noop,
-    onToggle: noop,
     ...overrides,
   };
 }
 
-it("英語表示では、記録情報・検討の経緯・一覧へのリンクを英語で出す", () => {
+it("英語表示では、検討の経緯の入口と経緯の中身を英語で出す", () => {
   language.value = "en";
-  render(<CompletedRoomDetailView {...props()} />);
-  const record = screen.getByRole("region", { name: "Record details" });
-  expect(record.textContent).not.toMatch(JAPANESE);
-  const history = screen.getByRole("button", {
-    name: /See how you got here/,
-  });
-  expect(history).toHaveAttribute("aria-expanded", "true");
+  render(<CompletedOutcomeView {...props()} />);
+  expect(
+    screen.getByRole("button", { name: /See how you got here/ }),
+  ).toBeInTheDocument();
   const historyPanel = document.getElementById("completed-history");
   expect(historyPanel?.textContent).not.toMatch(JAPANESE);
-  expect(
-    screen.getByRole("link", { name: "Back to past outcomes" }),
-  ).toHaveAttribute("href", "/completed-rooms");
+});
+
+it("経緯を開けないとき（入口を渡さない）は、検討の経緯の入口を出さない", () => {
+  render(<CompletedOutcomeView {...props({ onOpenHistory: undefined })} />);
+  expect(screen.queryByRole("button", { name: "検討の経緯を見る" })).toBeNull();
 });
 
 it("英語表示で成果を読めないときも、一覧へのリンクと再取得を英語で出す", () => {
   language.value = "en";
-  render(<CompletedRoomDetailView {...props({ room: null })} />);
+  render(<CompletedOutcomeView {...props({ room: null })} />);
   expect(
     screen.getByRole("link", { name: "Back to past outcomes" }),
   ).toBeInTheDocument();
@@ -127,7 +127,7 @@ it.each([
   (_label, board) => {
     language.value = "en";
     render(
-      <CompletedRoomDetailView
+      <CompletedOutcomeView
         {...props({ history: historyOf("saved", board) })}
       />,
     );
@@ -146,7 +146,7 @@ it("英語表示では、成果をコピーした文の次の一歩も英語の�
     value: { writeText },
   });
   render(
-    <CompletedRoomDetailView
+    <CompletedOutcomeView
       {...props()}
       nextSteps={[
         nextStepFixture({
@@ -179,7 +179,7 @@ it("決めたアイデアだけの部屋（フリーボード）は、課題と�
     value: { writeText },
   });
   render(
-    <CompletedRoomDetailView
+    <CompletedOutcomeView
       {...props({
         room: completedRoomFixture({
           idea: "駅前で朝市を開く",
@@ -211,7 +211,7 @@ it("決めたアイデアだけの部屋（フリーボード）は、課題と�
 
 it("1 人で完了した部屋は、見返す成果の見出しで「チーム」と言わない", () => {
   render(
-    <CompletedRoomDetailView
+    <CompletedOutcomeView
       {...props({ room: completedRoomFixture({ solo: true }) })}
     />,
   );

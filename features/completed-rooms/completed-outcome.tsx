@@ -12,17 +12,14 @@ import {
   CompletedRoomDeletedSchema,
   CompletedRoomSchema,
 } from "@/contracts/completed-rooms";
-import type { NextStep } from "@/contracts/outcome-follow-through";
-import { submitFeedback, useFeedback } from "@/features/feedback";
 import {
-  OutcomeCanvasEntry,
-  OutcomeFollowThrough,
-  OutcomeMockup,
-  OutcomeReflection,
-  useOutcomeMapAlternatives,
-} from "@/features/room";
-import { CompletedHistory } from "./completed-history";
-import { CompletedRoomDetailView } from "./completed-room-detail-view";
+  FollowThroughResponseSchema,
+  type NextStep,
+} from "@/contracts/outcome-follow-through";
+import { useOutcomeMapAlternatives } from "@/features/room";
+import type { CompletedRoomGone } from "./completed-history";
+import { CompletedOutcomeView } from "./completed-outcome-view";
+import { OutcomeHistoryDialog } from "./outcome-history-overlay";
 
 // 取得の失敗は種類で持ち、表示するときに表示言語の文へ訳す。
 type LoadError = "identityError" | "unavailable" | "loadFailedRetry";
@@ -36,25 +33,25 @@ const RETRYABLE_ERRORS: ReadonlySet<LoadError | null> = new Set([
   "loadFailedRetry",
   null,
 ]);
-export function CompletedRoomDetail({
+
+/**
+ * 盤面に入らない・入れない人（別のルームに参加中など）が読む成果。中身は成果の REST で読む（見られる人の確かめはそちら）。
+ * 書き換えも AI への依頼もしない。
+ */
+export function CompletedOutcome({
   roomId,
-  accountLink,
-  continueEntry,
-  aiFeatures = true,
+  openBoard,
 }: {
   roomId: string;
-  accountLink?: ReactNode;
-  // 「キャンバスで続ける」の入口（app/ が room-lifecycle の部品を差し込む、ADR 0044）。
-  continueEntry?: ReactNode;
-  // AI_FEATURES=disabled の環境では AI を出さず、「次に試すこと」の案内にする。
-  aiFeatures?: boolean;
+  /** 「盤面を開く」（app/ が room-lifecycle の部品を差し込む、ADR 0044）。 */
+  openBoard?: ReactNode;
 }) {
   const t = useTranslations("app.completedRoomDetail");
-  const feedback = useFeedback(roomId, submitFeedback);
   const [room, setRoom] = useState<CompletedRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<LoadError | null>(null);
   const [deletedAt, setDeletedAt] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   // 成果の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
   // どのルームの一覧かを結び付け、ほかのルームの一歩を文に入れない。
   const [loadedSteps, setLoadedSteps] = useState<{
@@ -63,11 +60,6 @@ export function CompletedRoomDetail({
   } | null>(null);
   const nextSteps =
     loadedSteps?.roomId === roomId ? loadedSteps.steps : undefined;
-  const reportSteps = useCallback(
-    (steps: readonly NextStep[]) => setLoadedSteps({ roomId, steps }),
-    [roomId],
-  );
-  const [expanded, setExpanded] = useState(false);
   const detailController = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
     detailController.current?.abort();
@@ -108,67 +100,54 @@ export function CompletedRoomDetail({
     void load();
     return () => detailController.current?.abort();
   }, [load]);
+  // 次の一歩は読むだけ。読めなければ文に入れない。
+  useEffect(() => {
+    const request = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/completed-rooms/${encodeURIComponent(roomId)}/follow-through`,
+          { cache: "no-store", signal: request.signal },
+        );
+        if (!response.ok) return;
+        const data = FollowThroughResponseSchema.parse(await response.json());
+        if (!request.signal.aborted)
+          setLoadedSteps({ roomId, steps: data.plan.steps });
+      } catch {
+        // 読めなくても成果は読める。
+      }
+    })();
+    return () => request.abort();
+  }, [roomId]);
   const mapAlternatives = useOutcomeMapAlternatives(roomId, room);
+  const onUnavailable = useCallback((gone: CompletedRoomGone) => {
+    setHistoryOpen(false);
+    setRoom(null);
+    if ("deletedAt" in gone) setDeletedAt(gone.deletedAt);
+    else setError(loadErrorOf(gone.status));
+  }, []);
   return (
-    <CompletedRoomDetailView
-      mapAlternatives={mapAlternatives}
-      followThrough={
-        room ? (
-          <OutcomeFollowThrough
-            key={`follow-through-${roomId}`}
-            roomId={roomId}
-            onStepsChange={reportSteps}
-          />
-        ) : undefined
-      }
-      nextSteps={nextSteps}
-      mockup={
-        room ? (
-          <OutcomeMockup
-            key={`mockup-${roomId}`}
-            roomId={roomId}
-            handoff={aiFeatures}
-          />
-        ) : undefined
-      }
-      canvas={
-        room ? (
-          <>
-            {continueEntry}
-            <OutcomeCanvasEntry
-              href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
-            />
-          </>
-        ) : undefined
-      }
-      reflection={
-        room && aiFeatures ? (
-          <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />
-        ) : undefined
-      }
-      feedback={feedback}
+    <CompletedOutcomeView
       room={room}
-      accountLink={accountLink}
       loading={loading}
       error={error && t(error)}
       deletedAt={deletedAt}
-      expanded={expanded}
+      mapAlternatives={mapAlternatives}
+      nextSteps={nextSteps}
+      openBoard={openBoard}
+      onOpenHistory={() => setHistoryOpen(true)}
       history={
         room ? (
-          <CompletedHistory
-            key={`history-${roomId}`}
+          <OutcomeHistoryDialog
             roomId={roomId}
             scenes={room.scenes}
-            onUnavailable={(gone) => {
-              setRoom(null);
-              if ("deletedAt" in gone) setDeletedAt(gone.deletedAt);
-              else setError(loadErrorOf(gone.status));
-            }}
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            onUnavailable={onUnavailable}
           />
-        ) : undefined
+        ) : null
       }
       onRetry={RETRYABLE_ERRORS.has(error) ? () => void load() : undefined}
-      onToggle={() => setExpanded((value) => !value)}
     />
   );
 }

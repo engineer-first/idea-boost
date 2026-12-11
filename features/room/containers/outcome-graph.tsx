@@ -9,7 +9,6 @@ import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
-import { OUTCOME_STEP_PARAM } from "../molecules/room-outcome-view";
 import { OutcomeGraphView } from "../organisms/outcome-graph-view";
 import { OutcomePrd } from "./outcome-prd";
 
@@ -93,7 +92,7 @@ export function OutcomeGraph({
         only?.answer ? { card: only, number: numberOf.get(only.id) ?? 0 } : null
       }
       prd={<OutcomePrd roomId={roomId} connect={connectPrd} />}
-      backHref={`/completed-rooms/${encodeURIComponent(roomId)}?${OUTCOME_STEP_PARAM}=canvas`}
+      backHref={`/completed-rooms/${encodeURIComponent(roomId)}`}
       phone={phone}
       wide={wide}
     />

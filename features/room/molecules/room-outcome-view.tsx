@@ -20,14 +20,14 @@ export type RoomOutcomeViewProps = {
   reflection?: ReactNode;
   /** ② モックアップを作る段。 */
   mockup?: ReactNode;
-  /** ③ AI と PRD を作る段（カードを組み立てるキャンバスへの入口）。 */
-  canvas?: ReactNode;
   /** 決めた後の「次の一歩」。段の下の折りたたみに入れる。 */
   followThrough?: ReactNode;
   /** まとめマップで、ほかに出た案の枝を広げられるとき渡す（過去の成果）。 */
   mapAlternatives?: OutcomeMapAlternativesState;
   /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
   nextSteps?: readonly NextStep[];
+  /** 次の一歩の欄も AI の区画も無いときに、一般的な案内を出すか（読むだけの成果では出さない）。 */
+  nextStepsHint?: boolean;
   additionalNavigation?: ReactNode;
   recordInfo?: ReactNode;
   footer?: ReactNode;
@@ -41,8 +41,6 @@ export type RoomOutcomeViewProps = {
   headerAction?: ReactNode;
 };
 
-/** 成果画面の段をアドレスで指す（例: ?step=canvas）。ログインから戻る先に使う。 */
-export const OUTCOME_STEP_PARAM = "step";
 /** 段の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
 const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
 
@@ -53,10 +51,10 @@ export function RoomOutcomeView({
   children,
   reflection,
   mockup,
-  canvas,
   followThrough,
   mapAlternatives,
   nextSteps = [],
+  nextStepsHint = true,
   additionalNavigation,
   recordInfo,
   onBackToBoard,
@@ -79,7 +77,6 @@ export function RoomOutcomeView({
   ).filter(({ key }) => outcome === null || outcome[key] !== null);
   const ideaSection = useRef<HTMLElement>(null);
   const mockupSection = useRef<HTMLDivElement>(null);
-  const canvasSection = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   useEffect(() => {
@@ -113,11 +110,7 @@ export function RoomOutcomeView({
     section.focus({ preventScroll: true });
     if (arrivedTimer.current !== null)
       window.clearTimeout(arrivedTimer.current);
-    for (const other of [
-      ideaSection.current,
-      mockupSection.current,
-      canvasSection.current,
-    ])
+    for (const other of [ideaSection.current, mockupSection.current])
       other?.removeAttribute("data-arrived");
     section.setAttribute("data-arrived", "true");
     arrivedTimer.current = window.setTimeout(() => {
@@ -125,33 +118,16 @@ export function RoomOutcomeView({
       arrivedTimer.current = null;
     }, 1200);
   }
-  // 上から ① アイデア → ② モックアップ → ③ AI と PRD。ある段だけを並べる。
+  // 上から ① アイデア → ② モックアップ。ある段だけを並べる。
   const steps = [
     { key: "idea", label: t("steps.idea"), ref: ideaSection },
     ...(mockup
       ? [{ key: "mockup", label: t("steps.mockup"), ref: mockupSection }]
       : []),
-    ...(canvas
-      ? [{ key: "canvas", label: t("steps.canvas"), ref: canvasSection }]
-      : []),
   ];
   const stepKeys = steps.map((step) => step.key).join(",");
-  // ログインから戻ったときなど、アドレスの step の段へ一度だけ移り、印をアドレスから外す。
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
-  const goToRef = useRef(goTo);
-  goToRef.current = goTo;
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const step = url.searchParams.get(OUTCOME_STEP_PARAM);
-    if (!step) return;
-    url.searchParams.delete(OUTCOME_STEP_PARAM);
-    window.history.replaceState(window.history.state, "", url);
-    const target = stepsRef.current.find((item) => item.key === step);
-    if (!target) return;
-    // 開発時の二度呼びでも一度だけ移るよう、取り消さない（2 回目は印が無く何もしない）。
-    window.requestAnimationFrame(() => goToRef.current(target.ref.current));
-  }, []);
   // 見えている段を道しるべの現在地にする。初めて画面に入った段だけ、下から一度だけ出す。
   useEffect(() => {
     if (typeof IntersectionObserver !== "function") return;
@@ -294,11 +270,6 @@ export function RoomOutcomeView({
             {mockup}
           </div>
         ) : null}
-        {canvas ? (
-          <div ref={canvasSection} tabIndex={-1} className={styles.section}>
-            {canvas}
-          </div>
-        ) : null}
         {canExport && outcome ? (
           <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>
@@ -329,7 +300,7 @@ export function RoomOutcomeView({
             {followThrough}
             {reflection}
           </details>
-        ) : (
+        ) : nextStepsHint ? (
           /* 次の一歩の欄も AI の区画も無いときだけ、一般的な案内を出す。 */
           <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
@@ -337,7 +308,7 @@ export function RoomOutcomeView({
               {t("nextStepsDescription")}
             </p>
           </section>
-        )}
+        ) : null}
         {feedbackPrompt}
         {children}
         {recordInfo}

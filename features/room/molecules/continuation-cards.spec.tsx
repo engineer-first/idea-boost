@@ -14,7 +14,7 @@ const continuation = buildRoomContinuation({
   ]),
 });
 
-it("引き継いだ課題・問い・アイデアを決定の札として出し、元の成果の画面へ戻れる", () => {
+it("引き継いだ課題・問い・アイデアを決定の札として出す。成果を開くと盤面に着くので、成果の画面へ戻る道は出さない", () => {
   render(<ContinuationCards continuation={continuation} noteStyle="bubble" />);
   const group = screen.getByRole("group", { name: "成果から引き継いだ決定" });
   for (const [label, content] of [
@@ -29,10 +29,7 @@ it("引き継いだ課題・問い・アイデアを決定の札として出し�
   // 札は直せない・消せない。操作の部品を出さない。
   expect(within(group).queryByRole("button")).toBeNull();
   expect(within(group).queryByRole("textbox")).toBeNull();
-  expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
-    "href",
-    `/completed-rooms/${continuation.originRoomId}?view=page`,
-  );
+  expect(screen.queryByRole("link")).toBeNull();
 });
 
 it("選べるときは、決定の札を押して選び（Shift・⌘ で足す）、範囲選択で拾う鍵と選んだ印を付ける", () => {

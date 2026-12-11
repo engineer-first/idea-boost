@@ -30,7 +30,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 成果から続けたフリーボードの左に並ぶ、決定の札と戻る道。 */
+/** 成果から続けたフリーボードの左に並ぶ、決定の札。 */
 export const Default: Story = {};
 
 /** アイデアから始めた成果は、アイデアの札 1 枚だけ。 */

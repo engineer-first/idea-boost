@@ -2,44 +2,37 @@
 
 import { Loader2, SquareDashedMousePointer } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
 import { Button } from "@/components/ui/button";
 
-export type ContinueOnCanvasViewProps = {
+export type MoveToOutcomeBoardViewProps = {
   pending: boolean;
   /** 入れなかった理由。押したボタンのすぐ下に出す（トーストは出さない）。 */
   message?: string;
-  onContinue: () => void;
+  onOpen: () => void;
 };
 
-/** 成果の画面の「キャンバスで続ける」の段。決めた 3 件を置いたフリーボードへの入口（ADR 0044）。 */
-export function ContinueOnCanvasView({
+/** 盤面に入らなかった人が読む成果の「盤面を開く」。見出しも説明文も付けず、ボタン 1 つにする。 */
+export function MoveToOutcomeBoardView({
   pending,
   message,
-  onContinue,
-}: ContinueOnCanvasViewProps) {
+  onOpen,
+}: MoveToOutcomeBoardViewProps) {
   const t = useTranslations("app.canvasContinuation");
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="mt-8">
-      <h2 id={headingId} className="text-lg font-bold">
-        {t("entryTitle")}
-      </h2>
-      <p className="mt-1 text-base leading-7">{t("entryLead")}</p>
+    <div>
       <Button
         type="button"
-        variant="secondary"
-        className="mt-3 min-h-11"
+        className="min-h-11"
         aria-busy={pending || undefined}
         disabled={pending}
-        onClick={onContinue}
+        onClick={onOpen}
       >
         {pending ? (
           <Loader2 aria-hidden="true" className="animate-spin" />
         ) : (
           <SquareDashedMousePointer aria-hidden="true" />
         )}
-        {t("entryAction")}
+        {t("openBoard")}
       </Button>
       {pending ? (
         // ボタンのスピナーで見せ、読み上げにだけ文で伝える。
@@ -51,6 +44,6 @@ export function ContinueOnCanvasView({
           {message}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }

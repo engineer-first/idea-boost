@@ -62,6 +62,7 @@ import {
   useRoomNotes,
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
@@ -139,7 +140,6 @@ import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
-import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
 import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
@@ -1416,7 +1416,7 @@ export function RoomBoard({
     setGraphObstaclesForOutcome(continuationGraph.obstacles);
   const graphObstacles = continuationGraph.obstacles;
   const outcomeItemRects = continuationOutcome.rects;
-  // 全体を表示と入った直後の表示には、引き継いだ札・戻る道に加えて、元の成果から出した物と PRD の札も入れる。
+  // 全体を表示と入った直後の表示には、引き継いだ札（とその上の帯）に加えて、元の成果から出した物と PRD の札も入れる。
   const boardFitAreas = useMemo(
     () => [
       ...continuationAreas,
@@ -1573,7 +1573,7 @@ export function RoomBoard({
     onPendingMoveInterrupt: notes.cancelNoteDrag,
     getFitInsets: getBoardFitInsets,
     notes: boardNotes,
-    // 成果から続けたルームは、入った直後に引き継いだ札と戻る道が見えるように合わせる。
+    // 成果から続けたルームは、入った直後に引き継いだ札が見えるように合わせる。
     extraFitAreas: boardFitAreas,
     // 入った直後は成果の区画（決めた札・まとめマップ・次に試すこと）だけを収める（一区切り）。
     initialFitAreas: outcomeInitialFit,
@@ -1678,7 +1678,7 @@ export function RoomBoard({
   // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
   if (openImageId !== null && openImage === null) setOpenImageId(null);
   const { add: addBoardImages } = boardImages;
-  // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札と戻る道）。
+  // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札とその上の帯）。
   const boardImageObstacles = useCallback(
     () => [
       ...notes.notes
@@ -1856,6 +1856,17 @@ export function RoomBoard({
   );
   const [exportOpen, setExportOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  // カレンダーの予定から成果へ戻ってきたら（成果の URL の印をこのタブが預かる）、次の一歩の欄を開いて迎える。
+  const [checkInReturned, setCheckInReturned] = useState(false);
+  const toolsAvailable = Boolean(
+    continuationOrigin && continuationOutcome.outcome,
+  );
+  useEffect(() => {
+    if (!continuationOrigin || !toolsAvailable) return;
+    if (!consumeCheckInReturn(continuationOrigin)) return;
+    setCheckInReturned(true);
+    setToolsOpen(true);
+  }, [continuationOrigin, toolsAvailable]);
   const [breakOpen, setBreakOpen] = useState(false);
   const breakShownRef = useRef(false);
   const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
@@ -2415,13 +2426,6 @@ export function RoomBoard({
             />
           ) : undefined
         }
-        outcomeCanvas={
-          roomState.outcomePublished ? (
-            <OutcomeCanvasEntry
-              href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
-            />
-          ) : undefined
-        }
         outcomeReflection={
           roomState.outcomePublished && aiFeatures ? (
             <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />
@@ -2886,6 +2890,7 @@ export function RoomBoard({
             key={`follow-through-${continuationOrigin}`}
             roomId={continuationOrigin}
             onStepsChange={continuationOutcome.replaceSteps}
+            returned={checkInReturned}
           />
           {aiFeatures ? (
             <OutcomeReflection

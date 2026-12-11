@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  CONTINUATION_BACK_LINK_HEIGHT,
   CONTINUATION_ELSEWHERE_REASON,
+  CONTINUATION_HEADROOM_HEIGHT,
 } from "../contracts/canvas-continuation";
 import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
 import { GRAPH_CARDS_MAX } from "../contracts/outcome-graph";
@@ -1145,7 +1145,7 @@ describe("成果からキャンバスで続ける", () => {
     expect(reply.type).toBe("note:inserted");
   });
 
-  it("付箋の置き場所を探すときは、札の上の「成果の画面へ」の帯も避ける", async () => {
+  it("付箋の置き場所を探すときは、札の上の札の上に空けた帯も避ける", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
     await runInRoomDO(roomId, (_instance, state) => {
@@ -1160,8 +1160,8 @@ describe("成果からキャンバスで続ける", () => {
       )[0];
       expect(footprints).toContainEqual({
         x: first.x,
-        y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
-        height: CONTINUATION_BACK_LINK_HEIGHT,
+        y: first.y - CONTINUATION_HEADROOM_HEIGHT,
+        height: CONTINUATION_HEADROOM_HEIGHT,
       });
     });
   });

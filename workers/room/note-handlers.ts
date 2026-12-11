@@ -129,7 +129,7 @@ function isFrozenSharedNoteAtPersonalStep(
 }
 
 // フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
-/** 置き場所を探すときは、成果から続けたルームの札と戻る道も避ける（枚数には数えない）。 */
+/** 置き場所を探すときは、成果から続けたルームの札とその上の帯も避ける（枚数には数えない）。 */
 function withContinuation(
   sql: SqlStorage,
   footprints: { x: number; y: number; height: number }[],
