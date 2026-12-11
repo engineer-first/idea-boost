@@ -25,6 +25,8 @@ export type BoardItemCardProps = {
   selected?: boolean;
   /** 渡すと見出しを押して札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
   onSelect?: (add: boolean, keyboard: boolean) => void;
+  /** 見出しの右に置く操作（検討の経緯を開くなど）。 */
+  action?: ReactNode;
 };
 
 // 見出しで方向キーを 1 回押したときに動かす量（板の座標）。
@@ -66,6 +68,7 @@ export function BoardItemCard({
   pickKey,
   selected = false,
   onSelect,
+  action,
 }: BoardItemCardProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -144,13 +147,16 @@ export function BoardItemCard({
       onDoubleClick={(event) => event.stopPropagation()}
     >
       {/* 手のひらツールのままでも、見出しの帯は盤面のパンに取られない。 */}
-      <div data-board-native-control="" className="border-b border-border">
+      <div
+        data-board-native-control=""
+        className="flex items-center border-b border-border"
+      >
         <button
           type="button"
           aria-label={moveLabel}
           aria-pressed={onSelect ? Boolean(selected) : undefined}
           disabled={disabled}
-          className="flex min-h-11 w-full cursor-grab touch-none items-center px-4 text-left text-base font-bold focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-default"
+          className="flex min-h-11 w-full min-w-0 flex-1 cursor-grab touch-none items-center px-4 text-left text-base font-bold focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-default"
           // キーボードでは方向キーで少しずつ動かす。
           onKeyDown={(event) => {
             const step = KEY_MOVES[event.key];
@@ -179,6 +185,7 @@ export function BoardItemCard({
             {title}
           </span>
         </button>
+        {action ? <div className="shrink-0 pr-1">{action}</div> : null}
       </div>
       {/* 盤面のホイールは、札の中が縦に動かせる間は札の中を動かす（use-canvas-camera）。 */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">

@@ -6,9 +6,10 @@ import type {
   GraphCardPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
-import type {
-  GraphContextItem,
-  GraphPlaceKind,
+import {
+  GRAPH_ROOT_ID,
+  type GraphContextItem,
+  type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
 import { askContext, askParents, placeAskCard } from "../logic/board-ask";
 import { claudeStartUrl } from "../logic/claude-start-url";
@@ -86,6 +87,8 @@ export type ContinuationGraph = {
   areas: { mockup: Rect[]; ai: Rect[] };
   /** 選んでいるカード。範囲選択・札の × から差し替える。 */
   selection: { selected: readonly string[]; replace: (ids: string[]) => void };
+  /** 決めた内容（根）の先に頼む欄を、板のこの点に出す（地図の空いた AI の区画から）。置いたカードもここに置く。 */
+  askFromRoot: (point: { x: number; y: number }) => void;
 };
 
 /**
@@ -116,6 +119,8 @@ export function useContinuationGraph({
   const [focusKey, setFocusKey] = useState(0);
   // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
   const [placedId, setPlacedId] = useState<string | null>(null);
+  // 決めた内容の先に頼むときの、欄を出す点（地図の空いた AI の区画から）。何かを選んだらやめる。
+  const [rootAsk, setRootAsk] = useState<{ x: number; y: number } | null>(null);
   const othersCount = others?.chips.length ?? 0;
   const runUrl = (cardId: string) =>
     claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId }));
@@ -150,7 +155,9 @@ export function useContinuationGraph({
 
   // 盤面のほかの所を押すか Escape で、選ぶのをやめる。Shift・⌘ を押したままなら、ほかの物と一緒に選ぶので外さない。
   const selecting = selected.length > 0;
-  const asking = selecting || othersCount > 0;
+  if (rootAsk && (selecting || othersCount > 0)) setRootAsk(null);
+  const askingRoot = rootAsk !== null && !selecting && othersCount === 0;
+  const asking = selecting || othersCount > 0 || askingRoot;
   const clearOthers = others?.clear;
   if (!asking && placedId !== null) setPlacedId(null);
   useEffect(() => {
@@ -162,11 +169,13 @@ export function useContinuationGraph({
       if (event.shiftKey || event.metaKey || event.ctrlKey) return;
       setSelected([]);
       setMerging(false);
+      setRootAsk(null);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || reading) return;
       setSelected([]);
       setMerging(false);
+      setRootAsk(null);
       clearOthers?.();
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -230,6 +239,13 @@ export function useContinuationGraph({
   });
 
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
+    if (askingRoot && rootAsk) {
+      const id = await state.place(kind, [GRAPH_ROOT_ID], instruction);
+      if (!id) return false;
+      onMove(id, rootAsk.x, rootAsk.y);
+      setSelected([id]);
+      return true;
+    }
     if (!others || othersCount === 0) {
       const parents = [...selected];
       const id = await state.place(kind, parents, instruction);
@@ -287,6 +303,13 @@ export function useContinuationGraph({
     focusedRef.current = focusTotal;
   }, [focusTotal]);
   const selection = { selected, replace: setSelected };
+  const askFromRoot = (point: { x: number; y: number }) => {
+    setSelected([]);
+    clearOthers?.();
+    setPlacedId(null);
+    setRootAsk(point);
+    setFocusKey((key) => key + 1);
+  };
   // 付箋や PRD を選べる盤面では、AI のカードがまだ無くても頼む欄を出す（根から頼む）。
   if (!originRoomId || !graph || !layout || (cards.length === 0 && !others))
     return {
@@ -295,6 +318,7 @@ export function useContinuationGraph({
       obstacles: NO_OBSTACLES,
       areas: NO_AREAS,
       selection,
+      askFromRoot,
     };
 
   const labelOf = (id: string) => t("number", { n: numberOf.get(id) ?? 0 });
@@ -331,7 +355,10 @@ export function useContinuationGraph({
     actions:
       asking && !dragging
         ? {
-            boxes: [...graphBoxes, ...(others?.boxes ?? [])],
+            boxes:
+              askingRoot && rootAsk
+                ? [{ ...rootAsk, width: GRAPH_CARD_WIDTH, height: 0 }]
+                : [...graphBoxes, ...(others?.boxes ?? [])],
             node: (
               // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
               <div
@@ -340,19 +367,35 @@ export function useContinuationGraph({
                 className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
               >
                 <GraphComposer
-                  key={selected.length === 0 ? "others" : selected.join(",")}
+                  key={
+                    askingRoot
+                      ? "root"
+                      : selected.length === 0
+                        ? "others"
+                        : selected.join(",")
+                  }
                   from={
-                    mode.kind === "compose"
-                      ? t("from", {
-                          cards: [
-                            ...selected.map(labelOf),
-                            ...(others?.chips ?? []).map((chip) => chip.label),
-                          ].join("・"),
-                        })
-                      : selected.map(labelOf).join("・")
+                    askingRoot
+                      ? t("from", { cards: t("root") })
+                      : mode.kind === "compose"
+                        ? t("from", {
+                            cards: [
+                              ...selected.map(labelOf),
+                              ...(others?.chips ?? []).map(
+                                (chip) => chip.label,
+                              ),
+                            ].join("・"),
+                          })
+                        : selected.map(labelOf).join("・")
                   }
                   chips={
-                    others ? (
+                    askingRoot ? (
+                      <AskChips
+                        chips={[{ key: "root", label: t("root") }]}
+                        disabled={state.placing}
+                        onRemove={() => setRootAsk(null)}
+                      />
+                    ) : others ? (
                       <AskChips
                         chips={[
                           ...selected.map((id) => ({
@@ -373,7 +416,7 @@ export function useContinuationGraph({
                       />
                     ) : undefined
                   }
-                  mode={mode}
+                  mode={askingRoot ? { kind: "compose" } : mode}
                   merging={merging}
                   onToggleMerge={() => setMerging((current) => !current)}
                   onPlace={onPlace}
@@ -394,5 +437,6 @@ export function useContinuationGraph({
     obstacles,
     areas,
     selection,
+    askFromRoot,
   };
 }

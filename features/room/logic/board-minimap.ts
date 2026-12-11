@@ -10,10 +10,19 @@ import type {
 /** 地図で名前を出して移れる区画。 */
 export const BOARD_AREA_KEYS = ["outcome", "mockup", "ai", "prd"] as const;
 export type BoardAreaKey = (typeof BOARD_AREA_KEYS)[number];
-export type BoardArea = { key: BoardAreaKey; bounds: CanvasBounds };
+/** empty は、まだ物の無い区画（地図では点線で待たせ、押すとそこで最初にすることを出す）。 */
+export type BoardArea = {
+  key: BoardAreaKey;
+  bounds: CanvasBounds;
+  empty: boolean;
+};
 
 /** 区画を中の物の広がりから少し広げる量（板の座標）。移ったときに端が欄に隠れないようにする。 */
 export const BOARD_AREA_PADDING = 40;
+/** 空きの区画の幅と、区画どうしの間（板の座標）。 */
+export const BOARD_EMPTY_AREA_WIDTH = 960;
+export const BOARD_EMPTY_AREA_GAP = 160;
+const BOARD_EMPTY_AREA_MIN_HEIGHT = 640;
 
 export function unionBounds(
   rects: readonly CanvasBounds[],
@@ -26,24 +35,43 @@ export function unionBounds(
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-/** 区画ごとの範囲。中の物が動けば範囲も付いていく。中の物が無い区画は出さない。 */
+function padded(bounds: CanvasBounds): CanvasBounds {
+  return {
+    x: bounds.x - BOARD_AREA_PADDING,
+    y: bounds.y - BOARD_AREA_PADDING,
+    width: bounds.width + BOARD_AREA_PADDING * 2,
+    height: bounds.height + BOARD_AREA_PADDING * 2,
+  };
+}
+
+/**
+ * 区画ごとの範囲。中の物が動けば範囲も付いていく。
+ * 物の無い区画は、物のある区画の右に空きの区画として決まった順に並べる。板に何も無ければ出さない。
+ */
 export function boardAreas(
   groups: Readonly<Record<BoardAreaKey, readonly CanvasBounds[]>>,
 ): BoardArea[] {
-  return BOARD_AREA_KEYS.flatMap((key) => {
+  const filled = new Map<BoardAreaKey, CanvasBounds>();
+  for (const key of BOARD_AREA_KEYS) {
     const bounds = unionBounds(groups[key]);
-    if (!bounds) return [];
-    return [
-      {
-        key,
-        bounds: {
-          x: bounds.x - BOARD_AREA_PADDING,
-          y: bounds.y - BOARD_AREA_PADDING,
-          width: bounds.width + BOARD_AREA_PADDING * 2,
-          height: bounds.height + BOARD_AREA_PADDING * 2,
-        },
-      },
-    ];
+    if (bounds) filled.set(key, padded(bounds));
+  }
+  const all = unionBounds([...filled.values()]);
+  if (!all) return [];
+  const anchor = filled.get("outcome") ?? all;
+  const height = Math.max(BOARD_EMPTY_AREA_MIN_HEIGHT, anchor.height);
+  let nextX = all.x + all.width + BOARD_EMPTY_AREA_GAP;
+  return BOARD_AREA_KEYS.map((key) => {
+    const bounds = filled.get(key);
+    if (bounds) return { key, bounds, empty: false };
+    const empty = {
+      x: nextX,
+      y: anchor.y,
+      width: BOARD_EMPTY_AREA_WIDTH,
+      height,
+    };
+    nextX += BOARD_EMPTY_AREA_WIDTH + BOARD_EMPTY_AREA_GAP;
+    return { key, bounds: empty, empty: true };
   });
 }
 
@@ -122,4 +150,43 @@ export function cameraViewRect(
     width: viewport.width / camera.zoom,
     height: viewport.height / camera.zoom,
   };
+}
+
+/** 地図の区画の名前 1 段の高さ（地図の px）。 */
+export const MINIMAP_LABEL_HEIGHT = 16;
+
+/** 地図の区画の名前の幅を、文字から見積もる（地図の px、text-xs）。 */
+export function minimapLabelWidth(name: string): number {
+  let width = 8;
+  for (const char of name) width += (char.codePointAt(0) ?? 0) < 0x100 ? 7 : 12;
+  return width;
+}
+
+/**
+ * 区画の名前を何段下げるか。名前は区画の左上に置き、前に置いた名前と重なるときだけ、
+ * 重ならない段まで下げる（狭い区画が並んでも名前が読めるようにする）。
+ * labels は地図の px で、名前を置き始める左上と幅。返す順は渡した順。
+ */
+export function minimapLabelRows(
+  labels: readonly { x: number; y: number; width: number }[],
+): number[] {
+  const placed: { x: number; y: number; width: number }[] = [];
+  return labels.map((label) => {
+    let row = 0;
+    for (;;) {
+      const y = label.y + row * MINIMAP_LABEL_HEIGHT;
+      const hit = placed.some(
+        (other) =>
+          label.x < other.x + other.width &&
+          other.x < label.x + label.width &&
+          y < other.y + MINIMAP_LABEL_HEIGHT &&
+          other.y < y + MINIMAP_LABEL_HEIGHT,
+      );
+      if (!hit) {
+        placed.push({ x: label.x, y, width: label.width });
+        return row;
+      }
+      row += 1;
+    }
+  });
 }

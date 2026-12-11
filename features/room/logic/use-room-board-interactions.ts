@@ -46,6 +46,8 @@ export type UseRoomBoardInteractionsArgs = {
   notes: Note[];
   // 付箋のほかに、最初の表示と全体表示で入れる物（成果から続けたルームの札など）。
   extraFitAreas?: readonly CanvasFitArea[];
+  /** 入った直後だけ合わせる範囲。null の間は合わせずに待つ（use-canvas-camera）。 */
+  initialFitAreas?: readonly CanvasFitArea[] | null;
   selectedNoteIds?: readonly string[];
   movePending?: boolean;
   moveBlocked?: boolean;
@@ -189,6 +191,7 @@ export function useRoomBoardInteractions({
   getFitInsets,
   notes,
   extraFitAreas,
+  initialFitAreas,
   selectedNoteIds,
   movePending = false,
   moveBlocked = movePending,
@@ -283,6 +286,7 @@ export function useRoomBoardInteractions({
     getFitInsets,
     notes,
     extraFitAreas,
+    initialFitAreas,
     selectedNoteIds,
     // 2軸マップの枠に合わせる。フリーボードで始めた部屋は付箋に合わせる。
     fitViewport:

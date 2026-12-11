@@ -9,6 +9,7 @@ import { isUuid } from "@/contracts/ids";
 import { isLobby } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
 import { getLoginPath, signOut } from "@/features/auth";
+import { OutcomeHistoryOverlay } from "@/features/completed-rooms";
 import { buildInviteUrl } from "@/features/invite";
 import { VoiceInputSettingProvider } from "@/features/notes";
 import {
@@ -166,6 +167,7 @@ export default async function RoomPage({
             sessionKind={user.kind}
             signOutAction={signOut}
             aiFeatures={settings.aiFeatures}
+            outcomeHistory={<OutcomeHistoryOverlay />}
           />
         </VoiceInputSettingProvider>
       </div>

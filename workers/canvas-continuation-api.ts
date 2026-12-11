@@ -3,6 +3,7 @@
 // 同じルームへ入る。結果は参加の流れと同じ形（ParticipationResult）で返し、
 // 別のルームにいる人の確認・再ログインもいつもの参加の画面で扱う。
 import {
+  CONTINUATION_ELSEWHERE_REASON,
   CONTINUATION_PREPARING_REASON,
   ContinueOnCanvasRequestSchema,
 } from "../contracts/canvas-continuation";
@@ -120,6 +121,21 @@ export async function handleContinueOnCanvas(
     }
     return attached;
   };
+
+  // 成果を開いたときは、別のルームにいる人を移さない。続きのルームもまだ作らない。
+  if (parsed.data.whenFree) {
+    const own = await origin.continuationOfViewer(session.sub);
+    if (!own) return notFound();
+    const rooms = await accountStub(env, session.sub).currentRooms(session.sub);
+    if (!rooms)
+      return failure(503, "参加状況を確認できません。もう一度お試しください。");
+    if (rooms.some((room) => room.roomId !== own.roomId))
+      return respond({
+        kind: "rejected",
+        reason: CONTINUATION_ELSEWHERE_REASON,
+        error: "別のルームに参加しています。",
+      });
+  }
 
   try {
     let claim = await origin.claimContinuation(session.sub);

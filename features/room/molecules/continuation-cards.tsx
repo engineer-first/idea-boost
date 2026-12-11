@@ -28,7 +28,8 @@ export function ContinuationCards({
     <div role="group" aria-label={t("cards")} data-testid="continuation-cards">
       {first ? (
         <a
-          href={`/completed-rooms/${encodeURIComponent(continuation.originRoomId)}`}
+          // 成果は開くと盤面に入るので、今までのページの形（?view=page）へ戻る。
+          href={`/completed-rooms/${encodeURIComponent(continuation.originRoomId)}?view=page`}
           className="absolute inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           style={{
             left: first.x,

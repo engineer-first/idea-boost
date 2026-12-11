@@ -65,6 +65,35 @@ describe.each([
 
 describe.each([
   [1280, 800],
+  [1024, 768],
+  [768, 1024],
+])("開いた直後 %i×%i", (width, height) => {
+  test("点線で待つ区画の名前も地図の中に収まり、互いに重ならない", async () => {
+    await open("free-board-continuation-map-fresh", width, height);
+    await checkMap(width, height);
+    const plane = await boxOf(page.getByTestId("board-minimap-map"));
+    const labels = page.locator("[data-label-row]");
+    expect(await labels.count()).toBe(4);
+    const boxes = [];
+    for (const label of await labels.all()) {
+      const box = await boxOf(label);
+      expect(box.x).toBeGreaterThanOrEqual(plane.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        plane.x + plane.width + 0.5,
+      );
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        plane.y + plane.height + 0.5,
+      );
+      boxes.push(box);
+    }
+    for (const [index, box] of boxes.entries())
+      for (const other of boxes.slice(index + 1))
+        expect(overlaps(box, other)).toBe(false);
+  });
+});
+
+describe.each([
+  [1280, 800],
   [1440, 900],
 ])("右の欄を開いた %i×%i", (width, height) => {
   test("地図は右の欄の左に寄り、欄・ふきだしの入力欄と重ならない", async () => {

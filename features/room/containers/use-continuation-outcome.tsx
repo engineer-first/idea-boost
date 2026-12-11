@@ -40,6 +40,8 @@ export type ContinuationOutcomeOptions = {
   /** 選んでいる札と、見出しを押して選ぶ（選んだ物から AI に頼む）。 */
   selected?: ReadonlySet<OutcomeItemKey>;
   onSelect?: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
+  /** 渡すと、まとめマップの札から検討の経緯を開ける。 */
+  onOpenHistory?: () => void;
 };
 
 export type ContinuationOutcome = {
@@ -51,6 +53,14 @@ export type ContinuationOutcome = {
   rectOf: ReadonlyMap<OutcomeItemKey, OutcomeItemRect>;
   /** AI に渡す中身（選んだ札から頼むとき）。担当の名前は入れない。読めていない札は null。 */
   texts: { map: string | null; nextSteps: string | null };
+  /** 元の成果とその次に試すことを読み終えたか（読めなくても終えたら true）。入った直後の合わせ方を決めるのに使う。 */
+  settled: boolean;
+  /** 読めた元の成果（検討の経緯を開くとき）。 */
+  completed: CompletedRoom | null;
+  /** 保存・共有に使う、元の成果の決めた内容。読めなければ null。 */
+  outcome: RoomOutcome | null;
+  /** 元の成果の次の一歩。保存・共有の文に入れる。 */
+  steps: readonly NextStep[];
 };
 
 const NO_STEPS: readonly NextStep[] = [];
@@ -87,6 +97,7 @@ export function useContinuationOutcome({
   onMove,
   selected,
   onSelect,
+  onOpenHistory,
 }: ContinuationOutcomeOptions): ContinuationOutcome {
   const [room, setRoom] = useState<{
     id: string;
@@ -96,11 +107,25 @@ export function useContinuationOutcome({
     id: string;
     steps: readonly NextStep[];
   } | null>(null);
+  // 読み終えた（読めなかったときも）ものを、どの成果の分かと一緒に覚える。
+  const [finished, setFinished] = useState<{
+    id: string;
+    room: boolean;
+    steps: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!originRoomId) return;
     const request = new AbortController();
     const base = `/api/completed-rooms/${encodeURIComponent(originRoomId)}`;
+    const id = originRoomId;
+    const finish = (part: "room" | "steps") =>
+      setFinished((current) => ({
+        id,
+        room: current?.id === id ? current.room : false,
+        steps: current?.id === id ? current.steps : false,
+        [part]: true,
+      }));
     void (async () => {
       try {
         const response = await fetch(base, {
@@ -112,6 +137,8 @@ export function useContinuationOutcome({
         if (!request.signal.aborted) setRoom({ id: originRoomId, data });
       } catch {
         // 読めなければ札を出さない。
+      } finally {
+        if (!request.signal.aborted) finish("room");
       }
     })();
     void (async () => {
@@ -126,6 +153,8 @@ export function useContinuationOutcome({
           setSteps({ id: originRoomId, steps: data.plan.steps });
       } catch {
         // 読めなければ札を出さない。
+      } finally {
+        if (!request.signal.aborted) finish("steps");
       }
     })();
     return () => request.abort();
@@ -171,6 +200,11 @@ export function useContinuationOutcome({
     [outcome, alternatives?.data, locale, hasSteps, shownSteps, tSteps],
   );
   const rectList = useMemo(() => [...rects.values()], [rects]);
+  const settled =
+    finished !== null &&
+    finished.id === originRoomId &&
+    finished.room &&
+    finished.steps;
 
   if (!originRoomId || rects.size === 0)
     return {
@@ -178,6 +212,10 @@ export function useContinuationOutcome({
       rects: NO_RECTS,
       rectOf: NO_RECT_MAP,
       texts: NO_TEXTS,
+      settled,
+      completed: current,
+      outcome,
+      steps: shownSteps,
     };
   return {
     layer: (
@@ -191,10 +229,15 @@ export function useContinuationOutcome({
         onMove={onMove}
         selected={selected}
         onSelect={onSelect}
+        onOpenHistory={onOpenHistory}
       />
     ),
     rects: rectList,
     rectOf: rects,
     texts,
+    settled,
+    completed: current,
+    outcome,
+    steps: shownSteps,
   };
 }

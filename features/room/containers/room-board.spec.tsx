@@ -8,6 +8,7 @@ import {
 import { buildBoardImage } from "@/contracts/board-image.fixture";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
+import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import type { FlowStepItem } from "@/contracts/flow-steps";
 import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -1714,7 +1715,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(within(cards).getAllByText(/決定/).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
       "href",
-      `/completed-rooms/${continuation.originRoomId}`,
+      `/completed-rooms/${continuation.originRoomId}?view=page`,
     );
     fireEvent.click(
       screen.getByRole("button", { name: "ルームメニューを開く" }),
@@ -1826,6 +1827,102 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.getByRole("textbox", { name: "AI への指示" }),
     ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("右下の地図では物の無い区画を点線で待たせ、空いた PRD の区画へ移ると PRD を開くだけを出し、押すと札を置く", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const map = await screen.findByRole("region", { name: "盤面の地図" });
+    const prd = within(map).getByRole("button", { name: "PRDへ移る" });
+    expect(prd).toHaveAttribute("data-empty", "true");
+    expect(
+      within(map).getByRole("button", { name: "成果へ移る" }),
+    ).not.toHaveAttribute("data-empty");
+    expect(screen.queryByTestId("board-area-start")).toBeNull();
+    fireEvent.click(prd);
+    const start = await screen.findByTestId("board-area-start");
+    expect(within(start).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(start).getByRole("button", { name: "PRD を開く" }));
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place"),
+    ).toHaveLength(1);
+    expect(screen.queryByTestId("board-area-start")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた道の札は出さない", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const rim = await screen.findByTestId("outcome-rim");
+    expect(rim).toHaveTextContent("成果");
+    for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+      expect(screen.getByRole("button", { name })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "持って帰る" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "成果を保存・共有する",
+    });
+    expect(
+      within(dialog).getByRole("button", { name: "テキストを保存" }),
+    ).toBeVisible();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(
+      within(rim).getByRole("button", { name: "成果を保存・共有する" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "成果を保存・共有する" }),
+    ).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place"),
+    ).toHaveLength(1);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 4000, y: 0 },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "PRD を作る" })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
     vi.unstubAllGlobals();
   });
 

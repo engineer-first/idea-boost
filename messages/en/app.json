@@ -1881,6 +1881,16 @@
       "mockup": "Mockups",
       "ai": "AI",
       "prd": "PRD"
+    },
+    "start": {
+      "mockup": "Make a mockup",
+      "ai": "Ask AI",
+      "prd": "Open the PRD"
+    },
+    "nextPath": {
+      "take": "Take it home",
+      "mockup": "Sketch a mockup",
+      "prd": "Write the PRD"
     }
   },
   "boardMapSize": {

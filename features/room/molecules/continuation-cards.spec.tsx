@@ -31,6 +31,6 @@ it("引き継いだ課題・問い・アイデアを決定の札として出し�
   expect(within(group).queryByRole("textbox")).toBeNull();
   expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
     "href",
-    `/completed-rooms/${continuation.originRoomId}`,
+    `/completed-rooms/${continuation.originRoomId}?view=page`,
   );
 });
