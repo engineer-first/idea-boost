@@ -1714,3 +1714,50 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     for (const [zoom] of onZoomChange.mock.calls) expect(zoom).toBe(goalZoom);
   });
 });
+
+it("開いた直後に成果へ合わせた後、まだ動かしていなければ、表示領域の大きさが変わったときに合わせ直す（スマホ縦の幅でも収める）", async () => {
+  const resize = stubViewportResizeObserver();
+  try {
+    const viewport = document.createElement("div");
+    let size = { width: 1280, height: 800 };
+    viewport.getBoundingClientRect = () =>
+      new DOMRect(0, 0, size.width, size.height);
+    const outcome = [{ x: 0, y: 0, width: 1100, height: 700 }];
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        extraFitAreas: outcome,
+        initialFitAreas: outcome,
+      }),
+    );
+    expect(result.current.worldPointFromClient(1280, 800)?.x).toBeGreaterThan(
+      1100,
+    );
+    size = { width: 390, height: 844 };
+    act(() => resize());
+    await waitFor(() =>
+      expect(
+        result.current.worldPointFromClient(390, 844)?.x,
+      ).toBeGreaterThanOrEqual(1100),
+    );
+    expect(result.current.worldPointFromClient(0, 0)?.x).toBeLessThanOrEqual(0);
+
+    // 自分で動かした後は、大きさが変わっても合わせ直さない。
+    const fitted = result.current.cameraRef.current;
+    act(() => result.current.zoomIn());
+    await waitFor(() =>
+      expect(result.current.cameraRef.current.zoom).toBeGreaterThan(
+        fitted.zoom,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const moved = result.current.cameraRef.current;
+    size = { width: 1280, height: 800 };
+    act(() => resize());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(result.current.cameraRef.current).toBe(moved);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -14,7 +14,7 @@ import {
 /**
  * 続きのキャンバスで選べる物の鍵。盤面の要素の data-board-pick に入れ、範囲選択で拾う。
  * 付箋 note:<id>、貼った画面 image:<id>、AI のカード graph:<id>、PRD の札 prd、
- * まとめマップ outcome:map、次に試すこと outcome:nextSteps。
+ * まとめマップ outcome:map、次に試すこと outcome:nextSteps、成果の台紙の決定カード decision:<フェーズ>。
  */
 export type BoardPickKey = string;
 export type BoardPickKind =
@@ -23,11 +23,17 @@ export type BoardPickKind =
   | "graph"
   | "prd"
   | "outcomeMap"
-  | "nextSteps";
+  | "nextSteps"
+  | "decision";
 
 export const PRD_PICK_KEY = "prd";
 export const OUTCOME_MAP_PICK_KEY = "outcome:map";
 export const NEXT_STEPS_PICK_KEY = "outcome:nextSteps";
+/** 成果の台紙の決定カード（課題 1・問い 2・アイデア 3）の鍵。 */
+export type DecisionPickKey = `decision:${1 | 2 | 3}`;
+export function decisionPickKey(phase: 1 | 2 | 3): DecisionPickKey {
+  return `decision:${phase}`;
+}
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -44,6 +50,8 @@ export function boardPickKind(
   if (!id) return null;
   if (prefix === "note" || prefix === "image" || prefix === "graph")
     return { kind: prefix, id };
+  if (prefix === "decision" && (id === "1" || id === "2" || id === "3"))
+    return { kind: "decision", id };
   return null;
 }
 
@@ -128,11 +136,14 @@ export function askPanelAnchor(
     viewportHeight,
     reserveAbove = 0,
     reserveBelow = 0,
+    minTop = 0,
   }: {
     panelHeight: number;
     viewportHeight: number;
     reserveAbove?: number;
     reserveBelow?: number;
+    /** 欄の上端をこれより上に出さない（上の見出しの帯に欄の右上のボタンが隠れないように）。 */
+    minTop?: number;
   },
 ): { left: number; top: number; placement: "above" | "below" } {
   const left = Math.max(
@@ -151,12 +162,14 @@ export function askPanelAnchor(
     top - PANEL_OFFSET - (reserveAbove > 0 ? reserveAbove + PANEL_OFFSET : 0);
   if (below + panelHeight <= viewportHeight)
     return { left, top: below, placement: "below" };
-  if (above - panelHeight >= 0) return { left, top: above, placement: "above" };
+  if (above - panelHeight >= minTop)
+    return { left, top: above, placement: "above" };
   // どちらにも入らなければ、画面の下の端に収める（選んだ物に少しかかっても、欄は隠さない）。
   return {
     left,
     top: Math.max(
       PANEL_EDGE,
+      minTop,
       Math.min(below, viewportHeight - panelHeight - PANEL_EDGE),
     ),
     placement: "below",

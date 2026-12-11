@@ -23,6 +23,7 @@ const meta = {
     card: { x: 40, y: 24 },
     view: "board",
     onViewChange: fn(),
+    onCloseSide: fn(),
     inlineEditable: false,
     sideHost: null,
     getZoom: () => 1,

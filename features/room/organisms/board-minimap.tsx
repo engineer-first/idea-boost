@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Bot,
+  Flag,
+  type LucideIcon,
+  MonitorSmartphone,
+  ScrollText,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type PointerEvent,
@@ -15,10 +22,9 @@ import {
   type BoardArea,
   boundsToMinimap,
   cameraViewRect,
-  MINIMAP_LABEL_HEIGHT,
+  MINIMAP_LABEL_ICON_SIZE,
   minimapFrame,
-  minimapLabelRows,
-  minimapLabelWidth,
+  minimapLabelFit,
   minimapToWorld,
 } from "../logic/board-minimap";
 import type {
@@ -58,6 +64,13 @@ const MAP_HEIGHT = 140;
 const DRAG_THRESHOLD = 3;
 // 区画のボタンの最小の大きさ（画面の px）。小さな区画でも押せるようにする。
 const AREA_MIN_SIZE = 24;
+// 名前が区画に入らないときに出す印。
+const AREA_ICONS: Record<BoardArea["key"], LucideIcon> = {
+  outcome: Flag,
+  mockup: MonitorSmartphone,
+  ai: Bot,
+  prd: ScrollText,
+};
 
 type AreaBox = {
   key: BoardArea["key"];
@@ -103,43 +116,27 @@ export function BoardMinimap({
       }),
     [areas, items],
   );
-  // 区画のボタンの置き場所と、名前を何段下げるか（狭い区画が並んでも名前を読めるようにする）。
+  // 区画のボタンの置き場所と、名前の出し方（区画の中に収まる形だけを出す）。
   const areaBoxes = useMemo(() => {
-    if (!frame)
-      return new Map<
-        BoardArea["key"],
-        AreaBox & { row: number; shift: number }
-      >();
-    const boxes = areas.map((area) => {
+    const boxes = new Map<
+      BoardArea["key"],
+      AreaBox & { label: ReturnType<typeof minimapLabelFit> }
+    >();
+    if (!frame) return boxes;
+    for (const area of areas) {
       const rect = boundsToMinimap(area.bounds, frame);
       const width = Math.max(AREA_MIN_SIZE, rect.width);
       const height = Math.max(AREA_MIN_SIZE, rect.height);
-      return {
+      boxes.set(area.key, {
         key: area.key,
         left: rect.x - (width - rect.width) / 2,
         top: rect.y - (height - rect.height) / 2,
         width,
         height,
-      };
-    });
-    const order = [...boxes].sort((a, b) => a.left - b.left || a.top - b.top);
-    // 地図の右端からはみ出す名前は、左へ寄せる（区画の左上より左に出てよい）。
-    const labels = order.map((box) => {
-      const width = minimapLabelWidth(t(`areas.${box.key}`));
-      const x = Math.max(0, Math.min(box.left, MAP_WIDTH - width));
-      return { x, y: box.top, width, shift: Math.min(0, x - box.left) };
-    });
-    const rows = minimapLabelRows(labels);
-    return new Map(
-      order.map((box, index) => [
-        box.key,
-        {
-          ...box,
-          row: rows[index] ?? 0,
-          shift: labels[index]?.shift ?? 0,
-        },
-      ]),
-    );
+        label: minimapLabelFit(t(`areas.${area.key}`), { width, height }),
+      });
+    }
+    return boxes;
   }, [areas, frame, t]);
   const mapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -292,15 +289,18 @@ export function BoardMinimap({
                 const box = areaBoxes.get(area.key);
                 if (!box) return null;
                 const name = t(`areas.${area.key}`);
+                const AreaIcon = AREA_ICONS[area.key];
                 return (
                   <button
                     key={area.key}
                     type="button"
                     aria-label={t("goTo", { area: name })}
+                    // 名前を印にした区画は、指したときに名前を出す。
+                    title={box.label === "text" ? undefined : name}
                     disabled={disabled}
                     data-empty={area.empty ? "true" : undefined}
                     className={cn(
-                      "absolute flex items-start justify-start rounded-md border p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60",
+                      "absolute flex items-start justify-start overflow-hidden rounded-md border p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60",
                       // 物の無い区画は点線で待たせる。
                       area.empty
                         ? "border-dashed border-line-strong bg-transparent"
@@ -314,25 +314,24 @@ export function BoardMinimap({
                     }}
                     onClick={() => onAreaSelect(area)}
                   >
-                    {/* 重なる名前は段を下げ、ほかの区画より上に描く。 */}
-                    <span
-                      data-label-row={box.row}
-                      className="relative z-10 rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground"
-                      style={
-                        box.row > 0 || box.shift < 0
-                          ? {
-                              ...(box.row > 0
-                                ? { marginTop: box.row * MINIMAP_LABEL_HEIGHT }
-                                : {}),
-                              ...(box.shift < 0
-                                ? { marginLeft: box.shift }
-                                : {}),
-                            }
-                          : undefined
-                      }
-                    >
-                      {name}
-                    </span>
+                    {box.label === "text" ? (
+                      <span
+                        data-area-label="text"
+                        className="max-w-full truncate rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground"
+                      >
+                        {name}
+                      </span>
+                    ) : box.label === "icon" ? (
+                      <AreaIcon
+                        data-area-label="icon"
+                        aria-hidden="true"
+                        className="shrink-0 text-foreground"
+                        style={{
+                          width: MINIMAP_LABEL_ICON_SIZE,
+                          height: MINIMAP_LABEL_ICON_SIZE,
+                        }}
+                      />
+                    ) : null}
                   </button>
                 );
               })}

@@ -77,6 +77,7 @@ function renderCard(
       card={{ x: 100, y: 200 }}
       view="board"
       onViewChange={onViewChange}
+      onCloseSide={vi.fn()}
       inlineEditable
       sideHost={null}
       getZoom={() => 1}
@@ -188,6 +189,7 @@ it("自分の AI が待ち受けていれば、外へ移らずにその場で節
       card={{ x: 100, y: 200 }}
       view="full"
       onViewChange={vi.fn()}
+      onCloseSide={vi.fn()}
       inlineEditable
       sideHost={null}
       getZoom={() => 1}
@@ -232,6 +234,7 @@ it("自分の AI が節に答えたら、だれが書いたかを読み直して
       card={{ x: 100, y: 200 }}
       view="board"
       onViewChange={vi.fn()}
+      onCloseSide={vi.fn()}
       inlineEditable
       sideHost={null}
       getZoom={() => 1}
@@ -312,6 +315,7 @@ it("全画面を開いたボタンから開いて閉じると、そのボタン�
       card={{ x: 100, y: 200 }}
       view={view}
       onViewChange={onViewChange}
+      onCloseSide={vi.fn()}
       inlineEditable={false}
       sideHost={null}
       getZoom={() => 1}
@@ -368,6 +372,7 @@ it("開き方を変えても、打っていた節とカーソルの位置を保�
       card={{ x: 100, y: 200 }}
       view="full"
       onViewChange={vi.fn()}
+      onCloseSide={vi.fn()}
       inlineEditable
       sideHost={host}
       getZoom={() => 1}
@@ -418,6 +423,7 @@ it("開き方を変えていなければ、札の文書が作り直されても�
     card: { x: 100, y: 200 },
     view: "board" as const,
     onViewChange: vi.fn(),
+    onCloseSide: vi.fn(),
     sideHost: null,
     getZoom: () => 1,
     onMove: vi.fn(),
@@ -453,6 +459,7 @@ it("盤面が読むだけの大きさのときに札へ戻したなら、後で�
     card: { x: 100, y: 200 },
     view: "board" as const,
     onViewChange: vi.fn(),
+    onCloseSide: vi.fn(),
     sideHost: host,
     getZoom: () => 1,
     onMove: vi.fn(),

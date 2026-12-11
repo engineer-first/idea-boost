@@ -36,6 +36,8 @@ export type ContinuationPrdProps = {
   /** いまの開き方。盤面の札・横・全画面のどれも同じ文書を開く。 */
   view: PrdView;
   onViewChange: (view: PrdView) => void;
+  /** 横の欄を閉じる（盤面の札だけにする）。 */
+  onCloseSide: () => void;
   /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では読むだけにする。 */
   inlineEditable: boolean;
   /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
@@ -101,6 +103,7 @@ export function ContinuationPrd({
   card,
   view,
   onViewChange,
+  onCloseSide,
   inlineEditable,
   sideHost,
   sideAvailable = true,
@@ -241,7 +244,7 @@ export function ContinuationPrd({
       {boardCard}
       {side
         ? createPortal(
-            <PrdSidePanel onViewChange={onViewChange}>
+            <PrdSidePanel onViewChange={onViewChange} onClose={onCloseSide}>
               {sheet("side")}
             </PrdSidePanel>,
             sideHost,

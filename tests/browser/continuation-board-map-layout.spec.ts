@@ -68,16 +68,27 @@ describe.each([
   [1024, 768],
   [768, 1024],
 ])("開いた直後 %i×%i", (width, height) => {
-  test("点線で待つ区画の名前も地図の中に収まり、互いに重ならない", async () => {
+  test("点線で待つ区画の名前（入らなければ印）も各区画の中に収まり、互いに重ならない", async () => {
     await open("free-board-continuation-map-fresh", width, height);
     await checkMap(width, height);
     const plane = await boxOf(page.getByTestId("board-minimap-map"));
-    const labels = page.locator("[data-label-row]");
-    expect(await labels.count()).toBe(4);
+    // 区画ごとに、名前か（入らなければ）印が 1 つ、その区画の中に収まる。
+    const areas = page
+      .getByTestId("board-minimap-map")
+      .locator("button:has([data-area-label])");
+    expect(await areas.count()).toBe(4);
     const boxes = [];
-    for (const label of await labels.all()) {
-      const box = await boxOf(label);
-      expect(box.x).toBeGreaterThanOrEqual(plane.x - 0.5);
+    for (const area of await areas.all()) {
+      const frame = await boxOf(area);
+      const box = await boxOf(area.locator("[data-area-label]"));
+      expect(box.x).toBeGreaterThanOrEqual(frame.x - 0.5);
+      expect(box.y).toBeGreaterThanOrEqual(frame.y - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        frame.x + frame.width + 0.5,
+      );
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        frame.y + frame.height + 0.5,
+      );
       expect(box.x + box.width).toBeLessThanOrEqual(
         plane.x + plane.width + 0.5,
       );

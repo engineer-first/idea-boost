@@ -58,3 +58,17 @@ export const Empty: Story = {
   name: "板に何も無い",
   args: { areas: [], items: [] },
 };
+
+/** 遠くに物があって区画が小さく描かれるときは、名前の代わりに印を出す（入らなければ何も出さない）。 */
+export const SmallAreas: Story = {
+  name: "小さい区画は印",
+  args: {
+    areas: boardAreas({
+      outcome: [{ x: 0, y: 0, width: 420, height: 520 }],
+      mockup: [],
+      ai: [],
+      prd: [{ x: 2600, y: 0, width: 360, height: 420 }],
+    }),
+    items: [{ x: 9000, y: 6000, width: 200, height: 150 }],
+  },
+};

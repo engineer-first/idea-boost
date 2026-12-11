@@ -21,7 +21,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import {
+  getNoteHeight,
+  NOTE_DEFAULT_FONT_SIZE,
+  NOTE_WIDTH,
+} from "@/contracts/board";
 import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
@@ -1330,7 +1334,9 @@ export function RoomBoard({
   const askOutcomeCards = useMemo(
     () =>
       new Set(
-        [...askCards].filter((key): key is OutcomeItemKey => key !== "prd"),
+        [...askCards].filter(
+          (key): key is OutcomeItemKey => key === "map" || key === "nextSteps",
+        ),
       ),
     [askCards],
   );
@@ -1355,8 +1361,26 @@ export function RoomBoard({
     selected: [],
     replace: () => {},
   });
+  // 成果の台紙の決定カード（元の成果で決めた課題・問い・アイデア）。ほかの物と一緒に選んで頼める。
+  const continuationCardsT = useTranslations("app.canvasContinuation");
+  const askDecisions = useMemo(
+    () =>
+      (roomState.continuation?.cards ?? []).map((card) => ({
+        phase: card.phase,
+        label: continuationCardsT(`phase${card.phase}`),
+        content: card.content,
+        rect: {
+          x: card.x,
+          y: card.y,
+          width: NOTE_WIDTH,
+          height: getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
+        },
+      })),
+    [roomState.continuation, continuationCardsT],
+  );
   const boardAsk = useBoardAsk({
     enabled: continuationOrigin !== null,
+    decisions: askDecisions,
     notes: notes.notes,
     images: roomState.images,
     imageSelectedIds: boardImages.selectedIds,
@@ -1991,6 +2015,8 @@ export function RoomBoard({
                   prdView === "side" && !prdSideAvailable ? "full" : prdView
                 }
                 onViewChange={changePrdView}
+                // 横の欄を閉じても、見ている所は動かさない。
+                onCloseSide={() => setPrdView("board")}
                 // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
                 inlineEditable={
                   !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
@@ -2751,6 +2777,9 @@ export function RoomBoard({
         noteCreationSupported={notes.noteCreationSupported}
         noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
         continuation={roomState.continuation}
+        continuationPick={
+          continuationOrigin !== null ? boardAsk.decision : undefined
+        }
         boardMap={boardMap}
         boardPicks={boardAsk.boardPicks}
         strokes={roomState.strokes}

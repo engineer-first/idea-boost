@@ -120,6 +120,21 @@ describe("選んだ物から頼む", () => {
         viewportHeight: 800,
       }),
     ).toEqual({ left: 100, top: 392, placement: "below" });
+    // 上に出すと見出しの帯に隠れるなら、上には出さず、帯の下に収める。
+    expect(
+      askPanelAnchor(low, camera, {
+        panelHeight: 400,
+        viewportHeight: 800,
+        minTop: 80,
+      }),
+    ).toEqual({ left: 100, top: 392, placement: "below" });
+    expect(
+      askPanelAnchor([{ x: 100, y: 50, width: 280, height: 700 }], camera, {
+        panelHeight: 600,
+        viewportHeight: 650,
+        minTop: 80,
+      }),
+    ).toEqual({ left: 100, top: 80, placement: "below" });
     // 画面の左の外にある物でも、欄は左の端から出す。
     expect(
       askPanelAnchor([{ x: -500, y: 0, width: 100, height: 100 }], camera, {

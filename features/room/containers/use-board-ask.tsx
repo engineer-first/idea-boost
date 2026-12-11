@@ -9,6 +9,8 @@ import type { GraphContextItem } from "@/contracts/outcome-graph";
 import type { Note } from "@/features/notes";
 import {
   boardPickKind,
+  type DecisionPickKey,
+  decisionPickKey,
   NEXT_STEPS_PICK_KEY,
   OUTCOME_MAP_PICK_KEY,
   PRD_PICK_KEY,
@@ -19,9 +21,17 @@ import { BOARD_IMAGE_LABEL_SPACE } from "../molecules/board-image-layer";
 import type { BoardAskOthers } from "./use-continuation-graph";
 
 type Rect = { x: number; y: number; width: number; height: number };
-/** 選べる札。PRD の札と、まとめマップ・次に試すこと。 */
-export type BoardAskCardKey = "prd" | OutcomeItemKey;
+/** 選べる札。PRD の札と、まとめマップ・次に試すこと、成果の台紙の決定カード。 */
+export type BoardAskCardKey = "prd" | OutcomeItemKey | DecisionPickKey;
 type CardKey = BoardAskCardKey;
+/** 成果の台紙の決定カード（元の成果で決めた課題・問い・アイデア）。 */
+export type BoardAskDecision = {
+  phase: 1 | 2 | 3;
+  /** 札の名前（課題・問い・アイデア）。 */
+  label: string;
+  content: string;
+  rect: Rect;
+};
 
 export type BoardAskOptions = {
   /** 続きのキャンバスのフリーボードか。違えば何もしない。 */
@@ -35,6 +45,8 @@ export type BoardAskOptions = {
   prdRect: Rect | null;
   outcomeRects: ReadonlyMap<OutcomeItemKey, Rect>;
   outcomeTexts: { map: string | null; nextSteps: string | null };
+  /** 成果の台紙の決定カード。 */
+  decisions?: readonly BoardAskDecision[];
   /**
    * 選んでいる札。札を描く hook がこの hook より前にあるときは、持ち主（container）が持って渡す。
    * 渡さなければこの hook が持つ。
@@ -67,18 +79,34 @@ export type BoardAsk = {
     selected: ReadonlySet<OutcomeItemKey>;
     onSelect: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
   };
+  decision: {
+    selected: ReadonlySet<number>;
+    onSelect: (phase: 1 | 2 | 3, add: boolean, keyboard: boolean) => void;
+  };
   /** カード・画面を押して選んだ。add でなければ、ほかの物の選びを外す。 */
   onGraphPick: (add: boolean) => void;
   onImagePick: (add: boolean) => void;
 };
 
 const NO_CARDS: ReadonlySet<CardKey> = new Set();
-const CARD_PICK_KEYS: Record<CardKey, string> = {
-  prd: PRD_PICK_KEY,
-  map: OUTCOME_MAP_PICK_KEY,
-  nextSteps: NEXT_STEPS_PICK_KEY,
-};
-const CARD_ORDER: readonly CardKey[] = ["prd", "map", "nextSteps"];
+const NO_DECISIONS: readonly BoardAskDecision[] = [];
+function cardPickKey(key: CardKey): string {
+  if (key === "prd") return PRD_PICK_KEY;
+  if (key === "map") return OUTCOME_MAP_PICK_KEY;
+  if (key === "nextSteps") return NEXT_STEPS_PICK_KEY;
+  return key;
+}
+const CARD_ORDER: readonly CardKey[] = [
+  "prd",
+  decisionPickKey(1),
+  decisionPickKey(2),
+  decisionPickKey(3),
+  "map",
+  "nextSteps",
+];
+function isOutcomeItemKey(key: CardKey): key is OutcomeItemKey {
+  return key === "map" || key === "nextSteps";
+}
 // 付箋の札に出す、本文の初めの文字数。
 const NOTE_CHIP_LENGTH = 16;
 
@@ -87,6 +115,7 @@ function cardKeyOf(pick: string): CardKey | null {
   if (kind === "prd") return "prd";
   if (kind === "outcomeMap") return "map";
   if (kind === "nextSteps") return "nextSteps";
+  if (kind === "decision") return pick as DecisionPickKey;
   return null;
 }
 
@@ -164,7 +193,7 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
       if (
         target instanceof Element &&
         target.closest(
-          `[data-board-ask], [data-board-pick="${PRD_PICK_KEY}"], [data-board-pick="${OUTCOME_MAP_PICK_KEY}"], [data-board-pick="${NEXT_STEPS_PICK_KEY}"]`,
+          `[data-board-ask], [data-board-pick="${PRD_PICK_KEY}"], [data-board-pick="${OUTCOME_MAP_PICK_KEY}"], [data-board-pick="${NEXT_STEPS_PICK_KEY}"], [data-board-pick^="decision:"]`,
         )
       )
         return;
@@ -180,7 +209,7 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
         ...latest.current.graph().selected.map((id) => `graph:${id}`),
         ...[...latest.current.imageSelectedIds].map((id) => `image:${id}`),
         ...CARD_ORDER.filter((key) => cardsRef.current.has(key)).map(
-          (key) => CARD_PICK_KEYS[key],
+          cardPickKey,
         ),
       ],
       set: (keys) => {
@@ -224,19 +253,37 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
     () => images.filter((image) => imageSelectedIds.has(image.id)),
     [images, imageSelectedIds],
   );
+  const decisions = options.decisions ?? NO_DECISIONS;
+  const decisionOf = useCallback(
+    (key: CardKey) =>
+      decisions.find((item) => decisionPickKey(item.phase) === key) ?? null,
+    [decisions],
+  );
   const pickedCards = useMemo(
     () =>
       CARD_ORDER.filter(
         (key) =>
           cards.has(key) &&
-          (key === "prd" ? prdRect !== null : outcomeRects.has(key)),
+          (key === "prd"
+            ? prdRect !== null
+            : isOutcomeItemKey(key)
+              ? outcomeRects.has(key)
+              : decisionOf(key) !== null),
       ),
-    [cards, prdRect, outcomeRects],
+    [cards, prdRect, outcomeRects, decisionOf],
   );
   const outcomeSelected = useMemo(
-    () =>
-      new Set([...cards].filter((key): key is OutcomeItemKey => key !== "prd")),
+    () => new Set([...cards].filter(isOutcomeItemKey)),
     [cards],
+  );
+  const decisionSelected = useMemo(
+    () =>
+      new Set(
+        decisions
+          .filter((item) => cards.has(decisionPickKey(item.phase)))
+          .map((item) => item.phase),
+      ),
+    [cards, decisions],
   );
 
   const remove = useCallback(
@@ -278,7 +325,9 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
         ? t("prdCard.title")
         : key === "map"
           ? t("outcomeMap.title")
-          : t("roomOutcome.nextSteps");
+          : key === "nextSteps"
+            ? t("roomOutcome.nextSteps")
+            : (decisionOf(key)?.label ?? "");
     const imageLabel = (image: BoardImage) =>
       t("boardImages.label", { n: image.seq });
     const chips: AskChip[] = [
@@ -299,7 +348,7 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
         label: imageLabel(image),
       })),
       ...pickedCards.map((key) => ({
-        key: CARD_PICK_KEYS[key],
+        key: cardPickKey(key),
         label: cardLabel(key),
       })),
     ];
@@ -316,7 +365,11 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
       height: image.height + BOARD_IMAGE_LABEL_SPACE,
     });
     const cardBox = (key: CardKey) =>
-      key === "prd" ? prdRect : (outcomeRects.get(key) ?? null);
+      key === "prd"
+        ? prdRect
+        : isOutcomeItemKey(key)
+          ? (outcomeRects.get(key) ?? null)
+          : (decisionOf(key)?.rect ?? null);
     const boxes = [
       ...pickedNotes.map(noteBox),
       ...pickedImages.map(imageBox),
@@ -341,17 +394,20 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
               .filter((line) => line !== "")
               .join("\n"),
           })),
-          ...pickedCards.map((key) =>
-            key === "prd"
-              ? // PRD はサーバーが今の下書きを入れる。
-                { kind: "prd" as const, text: "" }
-              : key === "map"
-                ? { kind: "outcomeMap" as const, text: outcomeTexts.map ?? "" }
-                : {
-                    kind: "nextSteps" as const,
-                    text: outcomeTexts.nextSteps ?? "",
-                  },
-          ),
+          ...pickedCards.map((key): GraphContextItem => {
+            // PRD はサーバーが今の下書きを入れる。
+            if (key === "prd") return { kind: "prd", text: "" };
+            if (key === "map")
+              return { kind: "outcomeMap", text: outcomeTexts.map ?? "" };
+            if (key === "nextSteps")
+              return { kind: "nextSteps", text: outcomeTexts.nextSteps ?? "" };
+            // 決定カードは、何を決めたかが分かるよう札の名前を添えて付箋と同じく渡す。
+            const decision = decisionOf(key);
+            return {
+              kind: "note",
+              text: decision ? `${decision.label}：${decision.content}` : "",
+            };
+          }),
         ];
       },
       obstacles: [
@@ -359,6 +415,7 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
         ...images,
         ...(prdRect ? [prdRect] : []),
         ...outcomeRects.values(),
+        ...decisions.map((item) => item.rect),
       ],
       remove,
       clear,
@@ -374,6 +431,8 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
     images,
     prdRect,
     outcomeRects,
+    decisions,
+    decisionOf,
     remove,
     clear,
     focusKey,
@@ -404,6 +463,11 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
     outcome: {
       selected: outcomeSelected,
       onSelect: selectCard,
+    },
+    decision: {
+      selected: decisionSelected,
+      onSelect: (phase, add, keyboard) =>
+        selectCard(decisionPickKey(phase), add, keyboard),
     },
     onGraphPick,
     onImagePick,

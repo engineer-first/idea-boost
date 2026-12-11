@@ -972,8 +972,8 @@
       "saved": "Saved",
       "pending": "This moment can’t be shown yet. Please try again later.",
       "failed": "This moment couldn’t be saved.",
-      "missing": "The record couldn’t be saved, so this moment can’t be viewed.",
-      "before-recording": "This room finished before recording was added, so there is no record of this moment."
+      "missing": "This moment wasn’t recorded.",
+      "before-recording": "This room is from before recording was added."
     },
     "recordLabel": "Record of the finished room",
     "board": {
@@ -1252,6 +1252,7 @@
     "tool": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
+    "closeSide": "Close side panel",
     "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
     "move": "Move the PRD card",
     "select": "Select the PRD",

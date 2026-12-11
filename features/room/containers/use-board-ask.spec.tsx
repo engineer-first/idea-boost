@@ -106,6 +106,42 @@ describe("useBoardAsk", () => {
     expect(hook.result.current.prd.selected).toBe(false);
   });
 
+  it("成果の台紙の決定カードも、ほかの物と一緒に選んで頼める（範囲選択でも拾う）", () => {
+    const { hook } = setup({
+      decisions: [
+        {
+          phase: 1,
+          label: "課題",
+          content: "朝会が長い",
+          rect: { x: -400, y: 0, width: 240, height: 160 },
+        },
+        {
+          phase: 3,
+          label: "アイデア",
+          content: "前日にチャットで共有",
+          rect: { x: -400, y: 400, width: 240, height: 160 },
+        },
+      ],
+    });
+    act(() => hook.result.current.prd.onSelect(true, false));
+    act(() => hook.result.current.decision.onSelect(3, true, false));
+    const others = hook.result.current.others;
+    if (!others) throw new Error("選んだ物がありません");
+    expect(others.chips.map((chip) => chip.label)).toEqual(["PRD", "アイデア"]);
+    expect(others.boxes).toHaveLength(2);
+    expect(others.context()).toEqual([
+      { kind: "prd", text: "" },
+      { kind: "note", text: "アイデア：前日にチャットで共有" },
+    ]);
+    expect(hook.result.current.decision.selected.has(3)).toBe(true);
+    const picks = hook.result.current.boardPicks?.picks;
+    if (!picks) throw new Error("範囲選択の口がありません");
+    act(() => picks.set(["decision:1", "outcome:map"]));
+    expect([...hook.result.current.decision.selected]).toEqual([1]);
+    expect(hook.result.current.prd.selected).toBe(false);
+    expect(picks.get()).toEqual(["decision:1", "outcome:map"]);
+  });
+
   it("続きのキャンバスでなければ何も出さない", () => {
     const { hook } = setup({ enabled: false });
     expect(hook.result.current.others).toBeUndefined();
