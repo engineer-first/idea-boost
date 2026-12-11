@@ -118,7 +118,10 @@ export function GraphCardBody({
   );
 }
 
-/** カードを選ぶボタンの読み上げ名。回答の全文は読み上げず、種類・番号・指示の頭・回答待ちかを伝える。 */
+/**
+ * カードを選ぶボタンの読み上げ名。回答の全文は読み上げず、種類・番号・合流・自分のか・指示の頭・回答待ちかを伝える。
+ * 見えている札（合流・「あなた」）は GraphCardBody と同じ順で入れる（声で操作する人が見えている文字で呼べるように）。
+ */
 export function useGraphCardLabel(): (
   card: GraphCard,
   number: number,
@@ -128,6 +131,10 @@ export function useGraphCardLabel(): (
     [
       chipLabel(t, card.kind),
       t("number", { n: number }),
+      card.parents.length > 1
+        ? t("merged", { count: card.parents.length })
+        : null,
+      card.mine ? t("mine") : null,
       card.instruction.length > 80
         ? `${card.instruction.slice(0, 80)}…`
         : card.instruction,
