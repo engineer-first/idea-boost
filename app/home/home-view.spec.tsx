@@ -22,6 +22,8 @@ beforeEach(() => {
     "fetch",
     vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
   );
+  // 自分でカスタマイズを開くと、外に出した一覧を見える所まで送る。jsdom はスクロールを持たない。
+  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -149,5 +151,24 @@ it("ゲストにはアカウントの記録を読みに行かない", async () =
   expect(fetch).not.toHaveBeenCalledWith(
     "/api/recent-rooms",
     expect.anything(),
+  );
+});
+
+it("自分でカスタマイズを開くと、流れの一覧は盤面と作成の欄の後ろに出る", async () => {
+  renderView();
+  fireEvent.click(screen.getByRole("button", { name: "自分でカスタマイズ" }));
+  const option = await screen.findByRole("radio", {
+    name: /課題からアイデアまで/,
+  });
+  const board = screen.getByRole("img", {
+    name: "これからすることとできあがりの例",
+  });
+  const create = screen.getByRole("button", { name: "新しいルームを作成" });
+  for (const before of [board, create])
+    expect(
+      before.compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  expect(create.closest("[data-testid=home-create-room]")).not.toContainElement(
+    option,
   );
 });

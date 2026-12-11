@@ -175,3 +175,57 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
     await browser.close();
   }
 });
+
+test("ノートPCの幅では盤面を左に大きく見せ、カスタマイズは盤面と作成の下に 2 列で開き、アイコンをはみ出させない", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "reduce",
+    });
+    await page.goto(
+      `${origin}/iframe.html?id=home-homeview--default&viewMode=story`,
+    );
+    const create = page.getByRole("button", {
+      name: "新しいルームを作成",
+      exact: true,
+    });
+    await create.waitFor({ state: "visible" });
+    const board = page.locator("[data-steps]");
+    const boardBox = await board.boundingBox();
+    const createBox = await create.boundingBox();
+    expect(boardBox?.width).toBeGreaterThanOrEqual(640);
+    expect((boardBox?.x ?? 0) + (boardBox?.width ?? 0)).toBeLessThan(
+      createBox?.x ?? 0,
+    );
+    await page.getByRole("button", { name: "自分でカスタマイズ" }).click();
+    const cards = page.locator("#home-customize label");
+    await cards.first().waitFor({ state: "visible" });
+    const layout = await page.evaluate(() => {
+      const bottom = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0;
+      const labels = [...document.querySelectorAll("#home-customize label")];
+      return {
+        above: Math.max(
+          bottom("[data-steps]"),
+          bottom('[data-testid="home-create-room"] button[type="submit"]'),
+        ),
+        cards: labels.map((label) => {
+          const box = label.getBoundingClientRect();
+          const overflow = [...label.querySelectorAll("svg")].some((icon) => {
+            const rect = icon.getBoundingClientRect();
+            return rect.left < box.left || rect.right > box.right;
+          });
+          return { top: Math.round(box.top), overflow };
+        }),
+      };
+    });
+    expect(layout.cards.some((card) => card.overflow)).toBe(false);
+    // 横に 2 つずつ並ぶ。
+    expect(layout.cards[0]?.top).toBe(layout.cards[1]?.top);
+    // 開いた一覧は盤面と作成より下に出る。
+    expect(layout.cards[0]?.top).toBeGreaterThan(layout.above);
+  } finally {
+    await browser.close();
+  }
+});

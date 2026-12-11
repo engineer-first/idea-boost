@@ -1,0 +1,52 @@
+/* 盤面の見本と、その上に出すいまのステップの名前。 */
+.sample {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.stepName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ib-color-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+/* 種類のアイコンと色は、流れの列（flow-step-track）と同じにする（DESIGN.md「ステップの種類」）。 */
+.stepIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ib-rounded-full);
+  background: color-mix(
+    in oklab,
+    var(--step-kind-color, var(--ib-color-ink)) 14%,
+    transparent
+  );
+  color: var(--step-kind-color, var(--ib-color-ink));
+}
+.stepIcon svg {
+  width: 16px;
+  height: 16px;
+}
+.stepName[data-kind="write"] {
+  --step-kind-color: var(--ib-color-step-write);
+}
+.stepName[data-kind="share"] {
+  --step-kind-color: var(--ib-color-step-share);
+}
+.stepName[data-kind="group"],
+.stepName[data-kind="map"] {
+  --step-kind-color: var(--ib-color-step-organize);
+}
+.stepName[data-kind="vote"] {
+  --step-kind-color: var(--ib-color-step-vote);
+}
+.stepName[data-kind="decide"] {
+  --step-kind-color: var(--ib-color-state-decided);
+}
