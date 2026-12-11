@@ -109,7 +109,7 @@ function stickerLabel(
 const DOT_VOTE_AI_TONE =
   "rounded-full border-ai-seat bg-background text-ai-seat";
 
-// 札の中に、票の数だけシールを少しずつ重ねる（10 枚まで）。手で雑に貼った感じを出すため、
+// 札の中に、票の数だけシールを少しずつ重ねる（5 枚まで）。手で雑に貼った感じを出すため、
 // シールごとに決まった傾きとずれを付ける。人の票を先に、AI の席の票を後ろ（右）に並べる。
 function VoteBadgeStack({
   kind,

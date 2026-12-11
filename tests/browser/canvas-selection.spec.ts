@@ -1,4 +1,4 @@
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 import {
   afterAll,
   afterEach,
@@ -29,6 +29,13 @@ afterEach(async () => {
 afterAll(async () => {
   await browser.close();
 });
+// 付箋に貼った自分のシールの数。札は付箋の重なりと別の、前の層（board-vote-badge-<id>）に描く。
+async function stickerCount(card: Locator): Promise<number> {
+  const id = await card.getAttribute("data-note-id");
+  return page
+    .locator(`[data-testid="board-vote-badge-${id}"] [data-vote-sticker-id]`)
+    .count();
+}
 async function transform(): Promise<string> {
   return page.getByTestId("board-canvas").evaluate(async (element) => {
     await new Promise<void>((resolve) =>
@@ -909,9 +916,7 @@ for (const releaseFirst of ["first", "second"] as const) {
       await selectedCount(1);
       expect(await cards.nth(1).getAttribute("data-selected")).toBe("true");
       expect(await page.locator("[data-state='preview']").count()).toBe(0);
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
       expect(await palette.count()).toBe(1);
       await palette.evaluate(
         (el, id) =>
@@ -938,9 +943,7 @@ for (const releaseFirst of ["first", "second"] as const) {
         rejectedId,
       );
       expect(await palette.getAttribute("aria-pressed")).toBe("false");
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
       await palette.focus();
       await page.keyboard.press("Enter");
       expect(await palette.getAttribute("aria-pressed")).toBe("true");
@@ -953,9 +956,7 @@ for (const releaseFirst of ["first", "second"] as const) {
         .poll(() => page.locator("[data-state='preview']").count())
         .toBe(1);
       await page.mouse.up();
-      await expect
-        .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-        .toBe(1);
+      await expect.poll(() => stickerCount(cards.nth(2))).toBe(1);
       expect(
         await page
           .getByRole("button", { name: "客観 いいねシール 残り1票" })
@@ -1015,14 +1016,10 @@ for (const key of ["Enter", "Space"] as const) {
       expect(await surface.getAttribute("data-native-key-prevented")).toBe(
         "false",
       );
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
     }
     await page.keyboard.press(key);
-    expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-      0,
-    );
+    expect(await stickerCount(cards.nth(2))).toBe(0);
     expect(await palette.count()).toBe(1);
     expect(
       await owner.evaluate((el) =>
@@ -1041,12 +1038,8 @@ for (const key of ["Enter", "Space"] as const) {
     await page.mouse.up();
     await page.keyboard.up("Space");
     await page.keyboard.up("Control");
-    await expect
-      .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-      .toBe(1);
-    expect(await cards.first().locator("[data-vote-sticker-id]").count()).toBe(
-      0,
-    );
+    await expect.poll(() => stickerCount(cards.nth(2))).toBe(1);
+    expect(await stickerCount(cards.first())).toBe(0);
     expect(await palette.count()).toBe(1);
     expect(await page.getByTestId("vote-stamp-cursor").count()).toBe(1);
     expect(
@@ -1054,9 +1047,7 @@ for (const key of ["Enter", "Space"] as const) {
     ).toBe(true);
     await surface.focus();
     await page.keyboard.press(key);
-    await expect
-      .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-      .toBe(2);
+    await expect.poll(() => stickerCount(cards.nth(2))).toBe(2);
     expect(
       await page
         .getByRole("button", { name: "客観 いいねシール 残り1票" })

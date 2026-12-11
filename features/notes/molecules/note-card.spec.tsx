@@ -1178,7 +1178,7 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
     });
 
-    it("高得票では札のシールを10枚までにして票数で示し、付箋外の候補操作の大きさは変えない", () => {
+    it("高得票では札のシールを5枚までにして票数で示し、付箋外の候補操作の大きさは変えない", () => {
       setup({
         note: buildNote({
           dotVotes: {
@@ -1201,10 +1201,10 @@ describe("NoteCard", () => {
 
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-subjective"),
-      ).toHaveLength(10);
+      ).toHaveLength(5);
       expect(
         screen.getAllByTestId("dot-vote-sticker-image-objective"),
-      ).toHaveLength(10);
+      ).toHaveLength(5);
       expect(
         screen.getByRole("img", { name: "「イチオシ！」シール 11票" }),
       ).toBeInTheDocument();

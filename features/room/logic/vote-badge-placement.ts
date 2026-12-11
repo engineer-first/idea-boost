@@ -3,7 +3,9 @@ import {
   chooseVoteBadgeCorner,
   VOTE_BADGE_HEIGHT,
   type VoteBadgeCorner,
+  type VoteBadgeRect,
   type VoteBadgeStampCorner,
+  voteBadgeRect,
   voteBadgeWidth,
 } from "@/features/dot-vote";
 import type { VoteBadgePlacement } from "@/features/notes";
@@ -31,19 +33,13 @@ function placementOf(
   return placement;
 }
 
-export type BoardVoteBadgePlacement = {
-  placement: VoteBadgePlacement;
-  /** どの角も前の付箋に掛かるとき、札を前に描くために付箋を引き上げる重なり順。 */
-  liftZIndex?: number;
-};
+export type BoardVoteBadgePlacement = { placement: VoteBadgePlacement };
 
 /**
- * 盤面の付箋ごとに、票の札を貼る角を選ぶ。札はほかの付箋に掛からない角へ貼り
- * （右下→左下→右上→左上、決定のはんこの角は使わない）、どの角も掛かるときだけ前に出す。
- * 前の付箋にしか掛からないときは、札が隠れないよう付箋ごと引き上げる重なり順も返す。
- * 引き上げるのは `canLift` の付箋だけで、`maxLiftZIndex` を超えない（決定した付箋より前に出さない）。
- * 引き上げた付箋はほかの付箋の札にとって前になるので、引き上げ後の重なり順でもう一度選び直す。
- * 票の無い付箋は含めない。
+ * 盤面の付箋ごとに、票の札を貼る角を選ぶ。札はほかの付箋にもほかの札にも掛からない角へ貼り
+ * （右下→左下→右上→左上、決定のはんこの角は使わない）、どの角も付箋に掛かるときだけ縁取って前に出す。
+ * 札は付箋の重なり順と別の、どの付箋より前の層に描くので、付箋の重なり順は変えない。
+ * 前（重なり順が上）の付箋の札から先に角を選ぶ。票の無い付箋は含めない。
  */
 export function voteBadgePlacementsOnBoard<T extends BoardNote>(
   notes: readonly T[],
@@ -52,67 +48,36 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     countsOf,
     zIndexOf,
     stampCornerOf,
-    canLift = () => true,
-    maxLiftZIndex = Number.POSITIVE_INFINITY,
   }: {
     noteStyle: NoteStyle;
     countsOf: (note: T) => { subjective: number; objective: number } | null;
     zIndexOf: (note: T) => number;
     stampCornerOf: (note: T) => VoteBadgeStampCorner | undefined;
-    canLift?: (note: T) => boolean;
-    maxLiftZIndex?: number;
   },
 ): Map<string, BoardVoteBadgePlacement> {
   const boxes = notes.map((note) => ({
     note,
     rect: { x: note.x, y: note.y, ...boardNoteSize(note, noteStyle) },
     stackOrder: zIndexOf(note),
-    counts: countsOf(note),
   }));
-  const lifts = new Map<string, number>();
-  const choose = (): Map<string, BoardVoteBadgePlacement> => {
-    const placements = new Map<string, BoardVoteBadgePlacement>();
-    for (const box of boxes) {
-      if (box.counts === null) continue;
-      const width = voteBadgeWidth(box.counts);
-      if (width === 0) continue;
-      const { corner, raised, liftAbove } = chooseVoteBadgeCorner({
-        note: box.rect,
-        badge: { width, height: VOTE_BADGE_HEIGHT },
-        stackOrder: box.stackOrder,
-        stampCorner: stampCornerOf(box.note),
-        others: boxes.filter((other) => other !== box),
-      });
-      // 上限で切られて掛かる付箋より前に出られないときは、引き上げない。
-      // 前の周で引き上げた付箋は、その高さを保つ。
-      const liftZIndex =
-        liftAbove === undefined ||
-        !canLift(box.note) ||
-        liftAbove + 1 > maxLiftZIndex
-          ? lifts.get(box.note.id)
-          : Math.max(liftAbove + 1, lifts.get(box.note.id) ?? 0);
-      placements.set(box.note.id, {
-        placement: placementOf(corner, raised),
-        ...(liftZIndex === undefined ? {} : { liftZIndex }),
-      });
-    }
-    return placements;
-  };
-  // 引き上げた付箋はほかの付箋の札にとって前になるので、引き上げが増えなくなるまで
-  // 引き上げ後の重なり順で選び直す（一度引き上げた付箋は下げない）。
-  let placements = choose();
-  for (let round = 0; round < 4; round += 1) {
-    let changed = false;
-    for (const box of boxes) {
-      const liftZIndex = placements.get(box.note.id)?.liftZIndex;
-      if (liftZIndex === undefined || liftZIndex === lifts.get(box.note.id))
-        continue;
-      lifts.set(box.note.id, liftZIndex);
-      box.stackOrder = liftZIndex;
-      changed = true;
-    }
-    if (!changed) break;
-    placements = choose();
+  const frontFirst = [...boxes].sort((a, b) => b.stackOrder - a.stackOrder);
+  const placed: VoteBadgeRect[] = [];
+  const placements = new Map<string, BoardVoteBadgePlacement>();
+  for (const box of frontFirst) {
+    const counts = countsOf(box.note);
+    if (counts === null) continue;
+    const width = voteBadgeWidth(counts);
+    if (width === 0) continue;
+    const badge = { width, height: VOTE_BADGE_HEIGHT };
+    const { corner, raised } = chooseVoteBadgeCorner({
+      note: box.rect,
+      badge,
+      stampCorner: stampCornerOf(box.note),
+      others: boxes.filter((other) => other !== box).map(({ rect }) => rect),
+      badges: placed,
+    });
+    placed.push(voteBadgeRect(box.rect, badge, corner));
+    placements.set(box.note.id, { placement: placementOf(corner, raised) });
   }
   return placements;
 }

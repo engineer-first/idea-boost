@@ -107,6 +107,11 @@ export type NoteCardProps = {
    * 渡さなければ右下（決定のはんこが右下なら左下）に貼る。
    */
   voteBadgePlacement?: VoteBadgePlacement;
+  /**
+   * 票の札を描く置き場。盤面がどの付箋より前の層に用意し、付箋の重なり順が変わっても札を隠さない。
+   * 渡さなければ付箋の中に描く。
+   */
+  voteBadgeLayer?: HTMLElement;
   /** 渡すと、決定済み付箋のはんこから確定を取り消せる。 */
   onClearDecision?: () => void;
   isAdoptionFocused?: boolean;
@@ -397,6 +402,7 @@ export function NoteCard({
   isDecided = false,
   decisionPlacement,
   voteBadgePlacement,
+  voteBadgeLayer,
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
@@ -1530,6 +1536,7 @@ export function NoteCard({
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
         voteBadge={voteBadge}
+        voteBadgeLayer={voteBadgeLayer}
         onStampClick={onClearDecision}
         stampDisabled={disabled}
         isAdoptionFocused={isAdoptionFocused}

@@ -10,14 +10,19 @@ export const VOTE_BADGE_HEIGHT = 28;
 export const VOTE_BADGE_STICKER_PX = 18;
 /** 重ねたシールの左端の間隔（px）。票が増えて並ぶ幅の上限を超えるときは詰める。 */
 const VOTE_BADGE_STICKER_STEP_PX = 7;
-/** 重ねたシールが並ぶ幅の上限（px）。票が多くても札が付箋の幅を大きく超えないようにする。 */
-const VOTE_BADGE_STACK_MAX_PX = 60;
+/**
+ * 重ねたシールが並ぶ幅の上限（px）。数字が主で、シールは多さの気配が分かればよいので、
+ * 3 枚の幅で止めて、それより多い票は重なりを詰める（票が多くても札が付箋の幅を占めない）。
+ */
+const VOTE_BADGE_STACK_MAX_PX = 28;
 /** 札の中に重ねるシールの最大枚数。超えた分は数字だけで示す。 */
-export const VOTE_BADGE_MAX_STICKERS = 10;
+export const VOTE_BADGE_MAX_STICKERS = 5;
 /** 札が付箋の角から横へはみ出す幅（px）。 */
 export const VOTE_BADGE_OUTSET_X = 8;
 /** 札が付箋の内側へ入る深さ（px）。本文の上下の余白（8px）と同じにし、本文を隠さない。 */
 export const VOTE_BADGE_INSET_Y = 8;
+/** 付箋の本文の頭とみなす上の端の高さ（px）。前に出す札は、隣の付箋のここを隠さない角を先に選ぶ。 */
+const VOTE_BADGE_TEXT_HEAD_PX = 48;
 /** 種類ごとの札の間（px）。 */
 export const VOTE_BADGE_GAP_PX = 4;
 
@@ -141,49 +146,58 @@ export function voteBadgeRect(
   };
 }
 
-function overlaps(a: VoteBadgeRect, b: VoteBadgeRect): boolean {
+function overlaps(a: VoteBadgeRect, b: VoteBadgeRect, gap = 0): boolean {
   return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
+    a.x < b.x + b.width + gap &&
+    b.x < a.x + a.width + gap &&
+    a.y < b.y + b.height + gap &&
+    b.y < a.y + a.height + gap
   );
 }
 
 /**
- * 票の札を貼る角を選ぶ。右下・左下・右上・左上の順に、ほかの付箋に掛からない角を選ぶ。
- * 決定のはんこの角は使わない。どの角も掛かるときは、後ろ（重なり順が下）の付箋にだけ
- * 掛かる角を選んで前に出し（raised）、それも無ければ最初の角に前に出して置く。
- * 最後の場合は、札を掛かる付箋より前に描けるよう、その付箋たちの重なり順の最大を
- * `liftAbove` で返す（付箋は重なり順ごとに描くので、札だけを前には出せない）。
+ * 票の札を貼る角を選ぶ。右下・左下・右上・左上の順に、ほかの付箋にも、先に貼った札にも
+ * 掛からない角を選ぶ（札と札の間は種類ごとの札の間と同じだけ空ける）。決定のはんこの角は使わない。
+ * どの角もほかの付箋に掛かるときは、札に掛からず、隣の付箋の本文の頭も隠さない角、
+ * 札に掛からない角の順に選んで前に出し（raised）、それも無ければ最初の角に前に出して置く。札は付箋より前の層に描くので、前に出しても隠れない。
  */
 export function chooseVoteBadgeCorner({
   note,
   badge,
-  stackOrder,
   others,
+  badges = [],
   stampCorner,
 }: {
   note: VoteBadgeRect;
   badge: { width: number; height: number };
-  stackOrder: number;
-  others: ReadonlyArray<{ rect: VoteBadgeRect; stackOrder: number }>;
+  /** ほかの付箋の紙面。 */
+  others: readonly VoteBadgeRect[];
+  /** 先に角を決めたほかの付箋の札。 */
+  badges?: readonly VoteBadgeRect[];
   stampCorner?: VoteBadgeStampCorner;
-}): { corner: VoteBadgeCorner; raised: boolean; liftAbove?: number } {
+}): { corner: VoteBadgeCorner; raised: boolean } {
   const corners = CORNERS.filter((corner) => corner !== stampCorner);
-  const hits = corners.map((corner) => {
-    const rect = voteBadgeRect(note, badge, corner);
-    return others.filter((other) => overlaps(rect, other.rect));
-  });
-  const free = corners.findIndex((_, index) => hits[index].length === 0);
-  if (free >= 0) return { corner: corners[free], raised: false };
-  const behindOnly = corners.findIndex((_, index) =>
-    hits[index].every((other) => other.stackOrder < stackOrder),
+  const rects = corners.map((corner) => voteBadgeRect(note, badge, corner));
+  const clearOfBadges = rects.map((rect) =>
+    badges.every((other) => !overlaps(rect, other, VOTE_BADGE_GAP_PX)),
   );
-  if (behindOnly >= 0) return { corner: corners[behindOnly], raised: true };
-  return {
-    corner: corners[0],
-    raised: true,
-    liftAbove: Math.max(...hits[0].map((other) => other.stackOrder)),
-  };
+  const free = corners.findIndex(
+    (_, index) =>
+      clearOfBadges[index] &&
+      others.every((other) => !overlaps(rects[index], other)),
+  );
+  if (free >= 0) return { corner: corners[free], raised: false };
+  // 前に出す札は、隣の付箋の本文の頭（上の端）を隠さない角を先に選ぶ。
+  const heads = others.map((other) => ({
+    ...other,
+    height: Math.min(other.height, VOTE_BADGE_TEXT_HEAD_PX),
+  }));
+  const quiet = corners.findIndex(
+    (_, index) =>
+      clearOfBadges[index] &&
+      heads.every((head) => !overlaps(rects[index], head)),
+  );
+  if (quiet >= 0) return { corner: corners[quiet], raised: true };
+  const apart = clearOfBadges.indexOf(true);
+  return { corner: corners[Math.max(apart, 0)], raised: true };
 }

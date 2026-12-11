@@ -22,6 +22,7 @@ export type {
 export {
   chooseVoteBadgeCorner,
   VOTE_BADGE_HEIGHT,
+  voteBadgeRect,
   voteBadgeWidth,
 } from "./logic/vote-badge";
 export {

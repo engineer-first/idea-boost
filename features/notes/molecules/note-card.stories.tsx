@@ -506,7 +506,7 @@ export const ResultWithManyVotes: Story = {
   args: {
     editingDisabled: true,
     note: buildNote({
-      content: "10票を超えたら、札のシールは10枚のまま票数で示します。",
+      content: "票が多いと、札のシールは重なりを詰め、票数で示します。",
       dotVotes: {
         subjective: { count: 12, votedByMe: false, ownCount: 0 },
         objective: { count: 27, votedByMe: false, ownCount: 0 },
