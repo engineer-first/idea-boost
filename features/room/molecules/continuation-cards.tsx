@@ -80,6 +80,8 @@ export function ContinuationCards({
               <button
                 type="button"
                 data-board-pick={decisionPickKey(card.phase)}
+                // 札の上でも、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
+                data-board-zoom-through=""
                 aria-pressed={selected.has(card.phase)}
                 className="flex min-h-0 flex-1 flex-col gap-1 rounded-[inherit] p-3 text-left focus-visible:outline-2 focus-visible:outline-ring"
                 // 板のパン・範囲選択へ押下が渡らないようにする。

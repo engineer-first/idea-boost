@@ -377,6 +377,13 @@ it("整理と 2軸を外した流れは、通らなかった整理の場面を�
       host.sub,
       "見本：2軸に置いた案",
     );
+    // 共有を出る時点で、まだ共有していない個人の付箋。2軸の場面に出してはいけない。
+    sql.exec(
+      "INSERT INTO notes(id,author_id,content,x,y,created_at,updated_at,visibility,phase) VALUES(?,?,?,600,120,'2026-12-11','2026-12-11','private',3)",
+      crypto.randomUUID(),
+      host.sub,
+      "見本：共有していない案",
+    );
     const transition = (
       phase: 1 | 2 | 3,
       step: 1 | 2 | 3 | 4 | 5,
@@ -428,6 +435,7 @@ it("整理と 2軸を外した流れは、通らなかった整理の場面を�
   expect(mapping.board.notes).toEqual([
     expect.objectContaining({ content: "見本：2軸に置いた案", x: 300 }),
   ]);
+  expect(JSON.stringify(mapping)).not.toContain("見本：共有していない案");
   expect(
     (await request(`completed-rooms/${room.roomId}/scenes/problem-grouping`))
       .status,
