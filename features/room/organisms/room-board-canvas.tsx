@@ -984,6 +984,7 @@ export function RoomBoardCanvas({
   const [askPanelSize, setAskPanelSize] = useState<{
     height: number;
     availableHeight: number;
+    minLeft: number;
   } | null>(null);
   useLayoutEffect(() => {
     const wrapper = askPanelWrapper;
@@ -996,25 +997,40 @@ export function RoomBoardCanvas({
       wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
     const bottomHud = bottomHudRef.current;
     const update = () => {
-      const { height } = stack.getBoundingClientRect();
-      // 下の付箋を書く欄・ペンの道具・右下の地図の上までを、欄を置ける高さにする。
+      const stackBox = stack.getBoundingClientRect();
+      const { height } = stackBox;
+      // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
+      // 右下の地図は、欄と横に重なるとき（狭い画面）だけ避ける。
       let availableHeight = board?.clientHeight ?? window.innerHeight;
       const boardTop = board?.getBoundingClientRect().top ?? 0;
-      for (const hud of [
-        bottomHud,
-        board
-          ?.closest('[data-testid="board-frame"]')
-          ?.querySelector<HTMLElement>('[data-testid="board-map-hud"]'),
-      ]) {
+      const mapHud = board
+        ?.closest('[data-testid="board-frame"]')
+        ?.querySelector<HTMLElement>('[data-testid="board-map-hud"]');
+      for (const hud of [bottomHud, mapHud]) {
         const hudBox = hud?.getBoundingClientRect();
-        if (hudBox && hudBox.height > 0)
-          availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
+        if (!hudBox || hudBox.height === 0) continue;
+        if (
+          hud === mapHud &&
+          (hudBox.left >= stackBox.right || hudBox.right <= stackBox.left)
+        )
+          continue;
+        availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
       }
+      // 左に縦に並ぶ道具の列があれば、その右から欄を置く（列の下に欄が潜らないように）。
+      const toolBar = board
+        ?.closest('[data-testid="board-frame"]')
+        ?.querySelector<HTMLElement>('[data-testid="canvas-tool-bar"]')
+        ?.getBoundingClientRect();
+      const minLeft =
+        toolBar && toolBar.height > toolBar.width
+          ? toolBar.right - (board?.getBoundingClientRect().left ?? 0) + 8
+          : 0;
       setAskPanelSize((previous) =>
         previous?.height === height &&
-        previous.availableHeight === availableHeight
+        previous.availableHeight === availableHeight &&
+        previous.minLeft === minLeft
           ? previous
-          : { height, availableHeight },
+          : { height, availableHeight, minLeft },
       );
     };
     update();
@@ -2853,7 +2869,7 @@ export function RoomBoardCanvas({
                       <span
                         aria-hidden="true"
                         style={{
-                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                          flex: `0 1 ${Math.max(0, Math.max(anchor.left, askPanelSize?.minLeft ?? 0) - 8)}px`,
                         }}
                       />
                       {actions.node}
