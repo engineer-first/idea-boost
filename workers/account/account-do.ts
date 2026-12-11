@@ -461,17 +461,23 @@ export class AccountDO extends DurableObject<Env> {
     roomId: string,
     connectedAt: number | null,
   ): Promise<boolean> {
-    const disconnectedAt =
-      await this.ctx.storage.get<number>(AI_DISCONNECTED_AT);
-    if (
-      disconnectedAt !== undefined &&
-      (connectedAt === null || connectedAt < disconnectedAt)
-    )
-      return false;
+    if (!(await this.aiConnectionAllowed(connectedAt))) return false;
     const rooms = (await this.ctx.storage.get<string[]>(AI_SEAT_ROOMS)) ?? [];
     if (!rooms.includes(roomId))
       await this.ctx.storage.put(AI_SEAT_ROOMS, [...rooms, roomId]);
     return true;
+  }
+  /**
+   * そのトークンの許可が、本人が最後に外した後か（一度も外していなければ常に true）。
+   * 外す前の許可（記録の無い古い許可を含む）は false。
+   */
+  async aiConnectionAllowed(connectedAt: number | null): Promise<boolean> {
+    const disconnectedAt =
+      await this.ctx.storage.get<number>(AI_DISCONNECTED_AT);
+    return (
+      disconnectedAt === undefined ||
+      (connectedAt !== null && connectedAt >= disconnectedAt)
+    );
   }
   /** 本人が AI を外した。外した時刻を残し、AI が席を作ったルームを返す。 */
   async markAiDisconnected(): Promise<string[]> {
