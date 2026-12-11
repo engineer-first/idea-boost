@@ -933,11 +933,14 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // 本流の整理のステップで、選んだ付箋を人の手でグループにする（ほかの付箋と混ざらない所へ寄せて並べる）、
   // またはそのグループを解く（グループの付箋を離して並べる）。グループは近さで決まるので、
   // 位置は RoomDO が決めて移動として記録し、「移動を元に戻す」で戻せる。
+  // フリーボードでも、選んだ付箋をグループにするときに重心のあたりへ寄せる（グループにするだけ）。
+  // name はフリーボードで作るグループの名前（画面の言葉で付けるので送る側が決める）。
   z.strictObject({
     type: z.literal("group:arrange"),
     operationId: OptimisticOperationIdSchema,
     mode: z.enum(["group", "ungroup"]),
     noteIds: z.array(z.guid()).min(1).max(GROUP_ARRANGE_NOTES_MAX),
+    name: z.string().max(50).optional(),
   }),
   // フリーボードでグループを解く。付箋は動かさず、枠と名前だけを消す。
   z.strictObject({

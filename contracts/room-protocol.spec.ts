@@ -907,6 +907,23 @@ describe("ClientMessageSchema", () => {
     }
   });
 
+  it("group:arrange はフリーボードの新しいグループの名前を任意で受け、長すぎる名前や名前以外の文字列は断る", () => {
+    const base = {
+      type: "group:arrange",
+      operationId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      mode: "group",
+      noteIds: [USER_B],
+    };
+    expect(
+      ClientMessageSchema.parse({ ...base, name: "グループ A" }),
+    ).toMatchObject({ name: "グループ A" });
+    expect(ClientMessageSchema.safeParse(base).success).toBe(true);
+    for (const name of ["あ".repeat(51), 1, null])
+      expect(ClientMessageSchema.safeParse({ ...base, name }).success).toBe(
+        false,
+      );
+  });
+
   it("note:create は不正な操作IDと作者・ルームIDを拒否する", () => {
     for (const extra of [
       { operationId: "not-uuid" },

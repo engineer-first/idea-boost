@@ -992,6 +992,11 @@ describe("フリーボードの AI でグループ分け", () => {
         expect(manual(h.ctx.sql)).toEqual(
           before.filter((n) => [note(5), note(6)].includes(n.id)),
         );
+        // 手でグループにして寄せるときと同じく、格子にきっちりそろえず少しずらして並べる。
+        const rowTops = positions(h.ctx.sql)
+          .filter((n) => [note(1), note(2), note(3), note(4)].includes(n.id))
+          .map((n) => n.y);
+        expect(new Set(rowTops).size).toBeGreaterThan(1);
         // 案のグループの付箋は、手で作ったグループの付箋と重ならない所に並ぶ。
         const moved = positions(h.ctx.sql).filter(
           (n) => ![note(5), note(6)].includes(n.id),

@@ -386,7 +386,12 @@ export type RoomBoardCanvasProps = {
   // フリーボードでグループを解く。
   onGroupDelete?: (groupId: string) => void;
   /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
-  onGroupArrange?: (mode: "group" | "ungroup", noteIds: string[]) => void;
+  // name はフリーボードで作るグループの名前（フリーボードは寄せてグループにするだけ）。
+  onGroupArrange?: (
+    mode: "group" | "ungroup",
+    noteIds: string[],
+    name?: string,
+  ) => void;
   /** 投票・2軸・決定の後の整理。保存したグループのまま枠を描く。 */
   groupingLocked?: boolean;
   /** グループを変えない間（投票後の整理・フリーボードの確定）。枠と名札に固定の印を付ける。 */
@@ -1822,6 +1827,8 @@ export function RoomBoardCanvas({
         decision?.noteId !== note.id,
     );
   // フリーボードで選んだ付箋をグループにする・解く。選択バーと Ctrl / Cmd + G で使う。
+  // グループにするときは、選んだ付箋を重心のあたりへ寄せる（位置は RoomDO が決め、元に戻すで戻る）。
+  // 解くときは付箋を動かさない。
   // 投票中・決定中など、グループを変えられないとき（permissions.canGroupNote が偽）は出さない。
   const freeBoardGroup = (() => {
     if (
@@ -1829,7 +1836,7 @@ export function RoomBoardCanvas({
       !permissions.canGroupNote ||
       isDisconnected ||
       boardInteractionBlocked ||
-      !onGroupCreate ||
+      !onGroupArrange ||
       !onGroupDelete
     )
       return null;
@@ -1840,7 +1847,11 @@ export function RoomBoardCanvas({
     return {
       onGroup: canGroup
         ? () =>
-            onGroupCreate(nameOf(nextFreeBoardGroupLetter(groups, nameOf)), ids)
+            onGroupArrange(
+              "group",
+              ids,
+              nameOf(nextFreeBoardGroupLetter(groups, nameOf)),
+            )
         : null,
       onUngroup:
         containing.length > 0
@@ -2155,7 +2166,11 @@ export function RoomBoardCanvas({
       : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
         autoLayout
         ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
-        : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
+        : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
+          // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
+          phase.kind === "free" && !isRemoteDrag
+          ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
+          : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
       branchGrowAvailable &&

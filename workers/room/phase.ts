@@ -393,6 +393,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
 const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   // AI でグループ分けの「これにする」。押した人が案を見た後に送る。
   "group:auto:apply",
+  // 選んだ付箋をグループにして、重心のあたりへ寄せる（group-arrange.ts）。
+  "group:arrange",
   "note:create",
   "note:update-content",
   "note:update-font-size",

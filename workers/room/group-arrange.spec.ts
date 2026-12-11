@@ -12,7 +12,7 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
-import { listPhaseGroups } from "./groups";
+import { listGroups, listPhaseGroups } from "./groups";
 import { insertNote, listSharedNotes } from "./notes";
 import { getPhaseRevision, savePhase } from "./phase";
 import { saveTimerState } from "./timer";
@@ -40,6 +40,9 @@ async function roomAtGrouping(options: {
   groups?: { id: string; name: string; noteIds: string[] }[];
   steps?: FlowStepItem[];
   step?: number;
+  // フリーボードに置く（付箋はフリーボードの付箋 3）。
+  free?: boolean;
+  features?: string;
 }) {
   const owner: TestUser = {
     sub: crypto.randomUUID(),
@@ -74,7 +77,7 @@ async function roomAtGrouping(options: {
         x: note.x,
         y: note.y,
         stack_order: index,
-        phase: 1,
+        phase: options.free ? 3 : 1,
         excluded: note.excluded ?? false,
         created_at: "now",
         updated_at: "now",
@@ -86,6 +89,14 @@ async function roomAtGrouping(options: {
         group.name,
         JSON.stringify(group.noteIds),
       );
+    if (options.free) {
+      savePhase(sql, { kind: "free" });
+      if (options.features)
+        sql.exec(
+          `INSERT INTO board_features(id, pen, hold, branch, grouping, grouping_editable) VALUES(1, 1, 1, 1, ${options.features})`,
+        );
+      return;
+    }
     savePhase(sql, { kind: "step", phase: 1, step: options.step ?? 3 });
     saveTimerState(sql, {
       status: "running",
@@ -100,10 +111,11 @@ function arrange(
   socket: RoomSocket,
   mode: "group" | "ungroup",
   noteIds: string[],
+  name?: string,
 ) {
   const operationId = crypto.randomUUID();
   socket.ws.send(
-    JSON.stringify({ type: "group:arrange", operationId, mode, noteIds }),
+    JSON.stringify({ type: "group:arrange", operationId, mode, noteIds, name }),
   );
   return operationId;
 }
@@ -281,6 +293,140 @@ describe("本流の整理で、選んだ付箋をグループにする・解く"
       step: 4,
     });
     arrange(socket, "group", [A, B]);
+    expect(await nextOfType(socket, "error")).toMatchObject({
+      code: "forbidden",
+    });
+  });
+});
+
+// フリーボードで人が選んだ付箋をグループにすると、重心のあたりへ寄せて小さいまとまりにする。
+// AI の当てはめと同じく移動として記録し、「移動を元に戻す」で元の位置に戻る。
+describe("フリーボードで、選んだ付箋をグループにすると寄せる", () => {
+  const freeNotes = (roomId: string) =>
+    runInRoomDO(roomId, (_room, state) =>
+      listSharedNotes(state.storage.sql, 3).map(({ id, x, y }) => ({
+        id,
+        x,
+        y,
+      })),
+    );
+  const freeGroups = (roomId: string) =>
+    runInRoomDO(roomId, (_room, state) =>
+      listGroups(state.storage.sql).map((group) => ({
+        name: group.name,
+        noteIds: [...group.noteIds].sort(),
+      })),
+    );
+
+  it("離れた付箋を選ぶと、名前を付けたグループになり、重心のあたりの小さいまとまりに寄る。元に戻すで元の位置に戻る", async () => {
+    const { roomId, socket } = await roomAtGrouping({
+      free: true,
+      notes: [
+        { id: A, x: 0, y: 0 },
+        { id: B, x: 1400, y: 100 },
+        { id: C, x: 700, y: 1000 },
+        { id: D, x: 3000, y: 3000 },
+      ],
+    });
+    const before = await freeNotes(roomId);
+    const operationId = arrange(socket, "group", [A, B, C], "グループ A");
+    const result = await nextOfType(socket, "note:move:result");
+    expect(result).toMatchObject({
+      operationId,
+      status: "accepted",
+      receipt: { changed: true },
+    });
+    expect(await freeGroups(roomId)).toEqual([
+      { name: "グループ A", noteIds: [A, B, C].sort() },
+    ]);
+    const after = await freeNotes(roomId);
+    const picked = after.filter((note) => note.id !== D);
+    const xs = picked.map((note) => note.x);
+    const ys = picked.map((note) => note.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(700);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(700);
+    // 選んでいない付箋は動かさない。
+    expect(after.find((note) => note.id === D)).toEqual({
+      id: D,
+      x: 3000,
+      y: 3000,
+    });
+    if (result.status !== "accepted" || !result.receipt)
+      throw new Error("receipt がありません");
+    socket.ws.send(
+      JSON.stringify({
+        type: "note:move:inverse",
+        operationId: crypto.randomUUID(),
+        sourceOperationId: operationId,
+        expectedTargets: result.receipt.affected,
+        expectedGroupRevision: result.receipt.groupRevisionAfter,
+      }),
+    );
+    expect(await nextOfType(socket, "note:move:result")).toMatchObject({
+      status: "accepted",
+    });
+    expect(await freeNotes(roomId)).toEqual(before);
+  });
+
+  it("ほかのグループの付箋は動かさず、選んだ付箋をそのグループから抜いて新しいグループに入れる（1 枚だけ残ったグループは無くなる）", async () => {
+    const { roomId, socket } = await roomAtGrouping({
+      free: true,
+      notes: [
+        { id: A, x: 0, y: 0 },
+        { id: B, x: 220, y: 0 },
+        { id: C, x: 1500, y: 0 },
+        { id: D, x: 1720, y: 0 },
+      ],
+      groups: [{ id: crypto.randomUUID(), name: "前", noteIds: [A, B] }],
+    });
+    arrange(socket, "group", [B, C, D], "グループ B");
+    expect(await nextOfType(socket, "note:move:result")).toMatchObject({
+      status: "accepted",
+    });
+    expect(await freeGroups(roomId)).toEqual([
+      { name: "グループ B", noteIds: [B, C, D].sort() },
+    ]);
+    expect((await freeNotes(roomId)).find((note) => note.id === A)).toEqual({
+      id: A,
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it.each([
+    ["グループ分けを切っているとき", "0, 1"],
+    ["グループを確定しているとき", "1, 0"],
+  ])("%sは受けない", async (_label, features) => {
+    const { roomId, socket } = await roomAtGrouping({
+      free: true,
+      features,
+      notes: [
+        { id: A, x: 0, y: 0 },
+        { id: B, x: 1400, y: 0 },
+      ],
+    });
+    const before = await freeNotes(roomId);
+    arrange(socket, "group", [A, B], "グループ A");
+    expect(await nextOfType(socket, "error")).toMatchObject({
+      code: "forbidden",
+    });
+    expect(await freeNotes(roomId)).toEqual(before);
+    expect(await freeGroups(roomId)).toEqual([]);
+  });
+
+  it("名前の無いグループにする・寄せて解くは受けない（解くのは付箋を動かさない group:delete）", async () => {
+    const { socket } = await roomAtGrouping({
+      free: true,
+      notes: [
+        { id: A, x: 0, y: 0 },
+        { id: B, x: 1400, y: 0 },
+      ],
+    });
+    arrange(socket, "group", [A, B]);
+    expect(await nextOfType(socket, "error")).toMatchObject({
+      code: "forbidden",
+    });
+    arrange(socket, "ungroup", [A], "グループ A");
     expect(await nextOfType(socket, "error")).toMatchObject({
       code: "forbidden",
     });
