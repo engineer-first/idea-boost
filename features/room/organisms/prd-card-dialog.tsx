@@ -1,5 +1,6 @@
 "use client";
 
+import { EditorView } from "@codemirror/view";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
@@ -8,33 +9,77 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { boardEventBoundary } from "../logic/board-event-boundary";
+import { type PrdView, PrdViewSwitch } from "../molecules/prd-view-switch";
 
 export type PrdCardDialogProps = {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** 成果の PRD の欄（OutcomePrdView）。 */
+  /** 閉じる・ほかの開き方へ移る。閉じると盤面の札に戻る。 */
+  onViewChange: (view: PrdView) => void;
+  /** スマホ縦は横に並べられない。 */
+  sideAvailable?: boolean;
+  /** 成果の PRD の文書（OutcomePrdView）。 */
   children: ReactNode;
 };
 
 /**
- * 続きのキャンバスの PRD の札を大きく開く（ADR 0052）。盤面の拡大率によらず読める大きさで書ける。
- * スマホ縦は画面いっぱいに開く。
+ * 続きのキャンバスの PRD を全画面で開き、PRD だけに集中して書く（ADR 0052）。
+ * 画面の帯などは付けず、右上にほかの開き方へ移る印と閉じるだけを置く。
  */
 export function PrdCardDialog({
   open,
-  onOpenChange,
+  onViewChange,
+  sideAvailable = true,
   children,
 }: PrdCardDialogProps) {
   const t = useTranslations("app.prdCard");
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onViewChange("board");
+      }}
+    >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto max-[639px]:h-dvh max-[639px]:max-h-dvh max-[639px]:max-w-none max-[639px]:rounded-none max-[639px]:p-4"
+        {...boardEventBoundary}
+        className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
         data-testid="prd-card-dialog"
+        onOpenAutoFocus={(event) => {
+          // 別の開き方で打っていた節があれば、最初のボタンでなくその節へ戻す。
+          const scope = event.currentTarget;
+          const editor =
+            scope instanceof HTMLElement
+              ? scope.querySelector("[data-prd-autofocus] .cm-content")
+              : null;
+          if (!(editor instanceof HTMLElement)) return;
+          event.preventDefault();
+          // 入力欄の focus で、打っていた位置（入力欄が持つ選択）へカーソルを戻す。
+          EditorView.findFromDOM(editor)?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          // 横・盤面の札で打っていた節を開き直したなら、開いたボタンへ戻さずその節へ移す。
+          const editor = document.querySelector(
+            "[data-prd-autofocus] .cm-content",
+          );
+          if (!(editor instanceof HTMLElement)) return;
+          event.preventDefault();
+          // 入力欄の focus で、打っていた位置（入力欄が持つ選択）へカーソルを戻す。
+          EditorView.findFromDOM(editor)?.focus();
+        }}
       >
         <DialogTitle className="sr-only">{t("title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("lead")}</DialogDescription>
-        {children}
+        {/* 閉じるボタン（右上）に重ねない。 */}
+        <div className="sticky top-0 z-10 mr-12 ml-auto flex w-fit justify-end rounded-b-lg bg-background/90 px-1 pt-2">
+          <PrdViewSwitch
+            current="full"
+            onChange={onViewChange}
+            sideAvailable={sideAvailable}
+          />
+        </div>
+        <div className="mx-auto w-full max-w-3xl px-6 pt-2 pb-16 max-[639px]:px-4">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );

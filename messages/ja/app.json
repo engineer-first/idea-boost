@@ -947,8 +947,6 @@
     }
   },
   "outcomePrd": {
-    "title": "PRD の下書き",
-    "lead": "決めたアイデアを、作る人に渡せる形にまとめます。この成果を見られる参加者全員で、同じ文を同時に書けます。打った内容はすぐ保存されます。",
     "loading": "PRD の下書きを読み込み中…",
     "loadError": "PRD の下書きを読み込めませんでした。",
     "retry": "再読み込み",
@@ -958,7 +956,6 @@
     "unreachable": "PRD の下書きにつながりません。通信を確かめて、読み込み直してください。",
     "reload": "読み込み直す",
     "byAi": "AI が書きました",
-    "sharedNote": "前の版も残り、成果の期限が来たらまとめて消えます。",
     "editor": {
       "placeholder": "「/」か「・」で見出し・ToDo・決めた課題を入れる",
       "done": "済み",
@@ -986,46 +983,29 @@
     },
     "sections": {
       "problem": {
-        "label": "課題",
-        "hint": "誰の、どんな困りごとを解くか。"
+        "label": "課題"
       },
       "users": {
-        "label": "使う人",
-        "hint": "最初に使ってもらう人と、その人の今のやり方。"
+        "label": "使う人"
       },
       "solution": {
-        "label": "解決策",
-        "hint": "決めたアイデアで、困りごとをどう解くか。"
+        "label": "解決策"
       },
       "screens": {
-        "label": "画面と流れ",
-        "hint": "使う人が進む画面の順番。キャンバスに貼った画面と投資の合計を材料にできます。"
+        "label": "画面と流れ"
       },
       "features": {
-        "label": "機能",
-        "hint": "最初に作る機能。少ないほど早く試せます。"
+        "label": "機能"
       },
       "metrics": {
-        "label": "成功の指標",
-        "hint": "うまくいったと分かる数字や行動。"
+        "label": "成功の指標"
       },
       "outOfScope": {
-        "label": "やらないこと",
-        "hint": "今回は作らないもの。"
+        "label": "やらないこと"
       },
       "openQuestions": {
-        "label": "残る問い",
-        "hint": "まだ分からないこと、確かめたいこと。"
+        "label": "残る問い"
       }
-    },
-    "write": "書く",
-    "writeSection": "{label}を書く",
-    "connector": {
-      "title": "自分の AI で書く",
-      "lead": "自分の AI をつなぐと、AI がこの成果を読んで節ごとに下書きし、ここへ保存します。前の版は残ります。",
-      "start": "この成果から Claude で始める",
-      "prompt": "Idea Boost の成果（ルーム ID: {roomId}）から PRD の下書きを作ってください。get_prd_context で決めた内容と今の下書きを読み、空いている節から 1 つずつ save_prd_draft で保存してください。人が書いた節を書き換える前に、私に確かめてください。",
-      "connect": "自分の AI をつなぐ"
     }
   },
   "prdCard": {
@@ -1033,7 +1013,6 @@
     "toolHint": "PRD の札を置く・見る",
     "title": "PRD",
     "lead": "AI と PRD のキャンバスの PRD と同じ文書です。ここで書くと、そちらにも同時に入ります。",
-    "open": "全画面で開く",
     "move": "PRD の札を動かす",
     "empty": "まだ書いていません",
     "byAi": "AI",
@@ -1051,6 +1030,11 @@
       "investmentHeading": "投資の合計（持ち金 ${budget}。決め手ではなく材料の 1 つ）",
       "total": "発表 {order}（画面 {screens}）：${amount}",
       "totalNoScreens": "発表 {order}（画面なし）：${amount}"
+    },
+    "views": {
+      "board": "盤面で開く",
+      "side": "横に並べて開く",
+      "full": "全画面で開く"
     }
   },
   "outcomeMockup": {

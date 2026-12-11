@@ -6,24 +6,26 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import type * as Y from "yjs";
 import type { PrdCard } from "@/contracts/canvas-continuation";
 import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
+import { claudeStartUrl } from "../logic/claude-start-url";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
+import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import {
   PrdBoardCard,
   type PrdBoardCardSection,
 } from "../molecules/prd-board-card";
-import {
-  claudeStartUrl,
-  PrdConnectorGuide,
-} from "../molecules/prd-connector-guide";
+import { PrdSidePanel } from "../molecules/prd-side-panel";
+import type { PrdView } from "../molecules/prd-view-switch";
 import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
 
@@ -31,8 +33,15 @@ export type ContinuationPrdProps = {
   /** 元の成果。札の中身はこの成果の PRD（ADR 0052）。 */
   originRoomId: string;
   card: PrdCard;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** いまの開き方。盤面の札・横・全画面のどれも同じ文書を開く。 */
+  view: PrdView;
+  onViewChange: (view: PrdView) => void;
+  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では読むだけにする。 */
+  inlineEditable: boolean;
+  /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
+  sideHost: HTMLElement | null;
+  /** スマホ縦は横に並べられない。 */
+  sideAvailable?: boolean;
   disabled?: boolean;
   getZoom: () => number;
   onMove: (x: number, y: number) => void;
@@ -81,13 +90,17 @@ function useSectionBodies(doc: Y.Doc | null): Record<string, string> | null {
 
 /**
  * 続きのキャンバスの PRD の札（ADR 0052）。元の成果の PRD をそのまま開く窓で、成果の画面と同じ文字が同時に動く。
- * 盤面には節の一覧を、全画面では成果の PRD の欄を出す。まだ誰も書いていない課題・解決策には決めた内容を入れる。
+ * 開き方は 3 つ：盤面の札の上でその場で・盤面の横に並べて・全画面。どれも同じ 1 つの文書と接続を使い、
+ * 開き方を変えても打っていた節とカーソルの位置を保つ。まだ誰も書いていない課題・解決策には決めた内容を入れる。
  */
 export function ContinuationPrd({
   originRoomId,
   card,
-  open,
-  onOpenChange,
+  view,
+  onViewChange,
+  inlineEditable,
+  sideHost,
+  sideAvailable = true,
   disabled = false,
   getZoom,
   onMove,
@@ -97,6 +110,21 @@ export function ContinuationPrd({
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
+  // 打っていた節とカーソル。開き方を変えたときだけ、新しく開いた文書へ戻す。
+  // 盤面の拡大率で札の文書が作り直されたときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
+  const caret = useRef<PrdCaret | null>(null);
+  const [shownView, setShownView] = useState(view);
+  const [restoreIn, setRestoreIn] = useState<PrdView | null>(null);
+  if (view !== shownView) {
+    setShownView(view);
+    // 札が読むだけの大きさなら文書は出ないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
+    setRestoreIn(view === "board" && !inlineEditable ? null : view);
+  }
+  const onCaretChange = useCallback((next: PrdCaret) => {
+    caret.current = next;
+    // 戻した先で動いたら、戻すのは済んだ。
+    setRestoreIn(null);
+  }, []);
   const tMaterials = useTranslations("app.prdCard.materials");
   const { data, loading, loadError, load, write, prdDoc } = useOutcomePrd(
     originRoomId,
@@ -146,61 +174,78 @@ export function ContinuationPrd({
     data?.connector !== undefined &&
     !data.connector.signInRequired;
 
+  const sheet = (at: PrdView) => (
+    <OutcomePrdView
+      data={data}
+      loading={loading}
+      loadError={loadError}
+      onRetry={() => void load()}
+      doc={prdDoc.doc}
+      awareness={prdDoc.awareness}
+      status={prdDoc.status}
+      peers={prdDoc.peers}
+      onReload={() => window.location.reload()}
+      materials={{
+        available: current !== null,
+        build: () => {
+          const latest = materials();
+          return latest
+            ? prdBoardMaterialsText(latest, (key, values) =>
+                tMaterials(key as Parameters<typeof tMaterials>[0], values),
+              )
+            : null;
+        },
+      }}
+      aiAsk={ai}
+      continueUrl={
+        continueAllowed
+          ? (_section: PrdSectionKey, label: string) =>
+              claudeStartUrl(
+                tCard("continuePrompt", {
+                  roomId: originRoomId,
+                  section: label,
+                }),
+              )
+          : undefined
+      }
+      caret={restoreIn === at ? caret.current : null}
+      onCaretChange={onCaretChange}
+      compact={at === "board"}
+    />
+  );
+  const boardCard = (
+    <PrdBoardCard
+      x={card.x}
+      y={card.y}
+      sections={sections}
+      unavailable={loadError !== null || prdDoc.status === "unreachable"}
+      disabled={disabled}
+      getZoom={getZoom}
+      onMove={onMove}
+      onViewChange={onViewChange}
+      sideAvailable={sideAvailable}
+    >
+      {view === "board" && inlineEditable ? sheet("board") : null}
+    </PrdBoardCard>
+  );
+  const side = view === "side" && sideAvailable && sideHost !== null;
   return (
     <>
-      <PrdBoardCard
-        x={card.x}
-        y={card.y}
-        sections={sections}
-        unavailable={loadError !== null || prdDoc.status === "unreachable"}
-        disabled={disabled}
-        getZoom={getZoom}
-        onMove={onMove}
-        onOpen={() => onOpenChange(true)}
-      />
-      <PrdCardDialog open={open} onOpenChange={onOpenChange}>
-        <OutcomePrdView
-          data={data}
-          loading={loading}
-          loadError={loadError}
-          onRetry={() => void load()}
-          doc={prdDoc.doc}
-          awareness={prdDoc.awareness}
-          status={prdDoc.status}
-          peers={prdDoc.peers}
-          onReload={() => window.location.reload()}
-          guide={
-            data?.connector ? (
-              <PrdConnectorGuide
-                roomId={originRoomId}
-                signInRequired={data.connector.signInRequired}
-              />
-            ) : undefined
-          }
-          materials={{
-            available: current !== null,
-            build: () => {
-              const latest = materials();
-              return latest
-                ? prdBoardMaterialsText(latest, (key, values) =>
-                    tMaterials(key as Parameters<typeof tMaterials>[0], values),
-                  )
-                : null;
-            },
-          }}
-          aiAsk={ai}
-          continueUrl={
-            continueAllowed
-              ? (section: PrdSectionKey, label: string) =>
-                  claudeStartUrl(
-                    tCard("continuePrompt", {
-                      roomId: originRoomId,
-                      section: label,
-                    }),
-                  )
-              : undefined
-          }
-        />
+      {boardCard}
+      {side
+        ? createPortal(
+            <PrdSidePanel onViewChange={onViewChange}>
+              {sheet("side")}
+            </PrdSidePanel>,
+            sideHost,
+          )
+        : null}
+      <PrdCardDialog
+        open={view === "full"}
+        onViewChange={onViewChange}
+        sideAvailable={sideAvailable}
+      >
+        {sheet("full")}
       </PrdCardDialog>
     </>
   );

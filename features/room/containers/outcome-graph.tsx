@@ -3,12 +3,12 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { GRAPH_ROOT_ID, type GraphPlaceKind } from "@/contracts/outcome-graph";
+import { claudeStartUrl } from "../logic/claude-start-url";
 import { graphComposerMode } from "../logic/graph-composer-mode";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
-import { claudeStartUrl } from "../molecules/prd-connector-guide";
 import { OUTCOME_STEP_PARAM } from "../molecules/room-outcome-view";
 import { OutcomeGraphView } from "../organisms/outcome-graph-view";
 import { OutcomePrd } from "./outcome-prd";

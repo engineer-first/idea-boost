@@ -62,6 +62,10 @@ export type PrdSectionEditorProps = {
   readOnly?: boolean;
   /** 「/」から入れる決めた内容。 */
   slash?: PrdSlashSource;
+  /** 開いた直後に置くカーソル（別の開き方で打っていた位置）。autoFocus と一緒に使う。 */
+  initialSelection?: { anchor: number; head: number };
+  /** この欄で打っている間、カーソルが動くたびに知らせる。 */
+  onSelectionChange?: (selection: { anchor: number; head: number }) => void;
 };
 
 // 色は DESIGN.md の名前（CSS 変数）で書く。相手のカーソルの色は付箋の色で、y-codemirror.next が当てる。
@@ -74,7 +78,7 @@ const theme = EditorView.theme({
     lineHeight: "1.75rem",
     overflow: "visible",
   },
-  ".cm-content": { padding: "0", minHeight: "5.25rem", caretColor: "auto" },
+  ".cm-content": { padding: "0", minHeight: "1.75rem", caretColor: "auto" },
   ".cm-line": { padding: "0" },
   // 相手の名前は、触れなくても常に出す（誰がどこを書いているかを見せる）。
   // 白地に本文色で読みやすくし、縁をカーソルと同じ色（border-color を受け継ぐ）にする。
@@ -165,6 +169,8 @@ const theme = EditorView.theme({
     pointerEvents: "none",
   },
   ".cm-prd-placeholder::before": { content: "attr(data-placeholder)" },
+  // 書き方の案内は、書いている節にだけ出す（どの節にも同じ文が並ぶと文書が読みにくい）。
+  "&:not(.cm-focused) .cm-prd-placeholder": { display: "none" },
   // 表：区切りの | は隠し、セルを罫線で囲む。列の幅は入力欄が行ごとに付ける。
   ".cm-line.cm-prd-table": { display: "flex", alignItems: "stretch" },
   ".cm-line.cm-prd-table-head": { fontWeight: "600" },
@@ -245,6 +251,8 @@ export function PrdSectionEditor({
   autoFocus = false,
   readOnly = false,
   slash,
+  initialSelection,
+  onSelectionChange,
 }: PrdSectionEditorProps) {
   const t = useTranslations("app.outcomePrd.editor");
   const host = useRef<HTMLDivElement>(null);
@@ -252,6 +260,11 @@ export function PrdSectionEditor({
   // 作り直した入力欄にも読み上げの結びつけを付け直すため、今の入力欄を状態でも持つ。
   const [view, setView] = useState<EditorView | null>(null);
   const focusOnMount = useRef(autoFocus);
+  const selectionOnMount = useRef(initialSelection);
+  // 開いた直後に戻す位置。最初に入ったときに、ブラウザが頭へ置いたカーソルをこの位置へ直す。
+  const restoreOnFocus = useRef<{ anchor: number; head: number } | null>(null);
+  const selectionListener = useRef(onSelectionChange);
+  selectionListener.current = onSelectionChange;
   const menuId = useId();
   const [menu, setMenu] = useState<PrdSlashState | null>(null);
   const [active, setActive] = useState(0);
@@ -391,6 +404,13 @@ export function PrdSectionEditor({
           yCollab(text, awareness, { undoManager }),
           keymap.of(yUndoManagerKeymap),
           EditorView.lineWrapping,
+          // 自分で押して入ったなら、押した所を優先する。
+          EditorView.domEventHandlers({
+            pointerdown: () => {
+              restoreOnFocus.current = null;
+              return false;
+            },
+          }),
           EditorView.contentAttributes.of({
             "aria-labelledby": labelledBy,
             "aria-multiline": "true",
@@ -403,6 +423,30 @@ export function PrdSectionEditor({
           EditorView.updateListener.of((update) => {
             const next = update.state.field(prdSlashField);
             if (next !== update.startState.field(prdSlashField)) setMenu(next);
+            const restore = restoreOnFocus.current;
+            if (restore && update.view.hasFocus && update.focusChanged) {
+              // 入った直後はブラウザがカーソルを頭へ置くので、覚えていた位置へもう一度置く。
+              restoreOnFocus.current = null;
+              queueMicrotask(() => {
+                // 待つ間にほかの人が消していても、本文の中に収める。
+                const length = update.view.state.doc.length;
+                update.view.dispatch({
+                  selection: {
+                    anchor: Math.min(restore.anchor, length),
+                    head: Math.min(restore.head, length),
+                  },
+                  scrollIntoView: true,
+                });
+              });
+              return;
+            }
+            if (
+              update.view.hasFocus &&
+              (update.selectionSet || update.focusChanged || update.docChanged)
+            ) {
+              const { anchor, head } = update.state.selection.main;
+              selectionListener.current?.({ anchor, head });
+            }
           }),
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
@@ -412,7 +456,21 @@ export function PrdSectionEditor({
     viewRef.current = view;
     setView(view);
     if (focusOnMount.current) {
-      focusOnMount.current = false;
+      // 開いた直後の 1 回だけ。開発時の StrictMode は作り直しをすぐもう 1 回するので、それが済んでから外す。
+      queueMicrotask(() => {
+        focusOnMount.current = false;
+        selectionOnMount.current = undefined;
+      });
+      const selection = selectionOnMount.current;
+      if (selection) {
+        const length = view.state.doc.length;
+        const restore = {
+          anchor: Math.min(selection.anchor, length),
+          head: Math.min(selection.head, length),
+        };
+        view.dispatch({ selection: restore, scrollIntoView: true });
+        restoreOnFocus.current = restore;
+      }
       view.focus();
     }
     return () => {
@@ -443,10 +501,17 @@ export function PrdSectionEditor({
     const coords = view.coordsAtPos(slashFrom);
     const box = parent.getBoundingClientRect();
     if (!coords) return;
-    const width = Math.min(288, box.width);
+    // 盤面の札の中では拡大縮小されているので、画面の px を欄の中の px に直す。
+    const scale =
+      parent.offsetWidth > 0 ? box.width / parent.offsetWidth || 1 : 1;
+    const inner = box.width / scale;
+    const width = Math.min(288, inner);
     setPosition({
-      top: coords.bottom - box.top + 4,
-      left: Math.max(0, Math.min(coords.left - box.left, box.width - width)),
+      top: (coords.bottom - box.top) / scale + 4,
+      left: Math.max(
+        0,
+        Math.min((coords.left - box.left) / scale, inner - width),
+      ),
     });
   }, [slashFrom]);
 
@@ -471,7 +536,10 @@ export function PrdSectionEditor({
     <div className="relative">
       <div
         ref={host}
-        className="min-h-24 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base focus-within:ring-2 focus-within:ring-ring"
+        // 開いた直後にカーソルを置く欄。ダイアログが最初のボタンへ移すのを止めるのに使う（PrdCardDialog）。
+        data-prd-autofocus={autoFocus ? "" : undefined}
+        // 1 枚の文書の中に置く。枠を付けず、空でも 1 行の高さにする。
+        className="w-full min-w-0 text-base"
       />
       {open ? (
         <PrdSlashMenu

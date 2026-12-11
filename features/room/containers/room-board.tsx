@@ -69,6 +69,7 @@ import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
+import { PRD_INLINE_MIN_ZOOM } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import {
@@ -104,7 +105,7 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
-import { usePhoneBoard } from "../logic/use-wide-board";
+import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
@@ -118,6 +119,7 @@ import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
 import { PrdCardTool } from "../molecules/prd-card-tool";
+import type { PrdView } from "../molecules/prd-view-switch";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
@@ -301,6 +303,8 @@ export function RoomBoard({
   );
   // 続きのキャンバスの「依頼文の雛形」（ADR 0047）。下書きは本人にだけ残る。
   const isPhoneBoard = usePhoneBoard();
+  // PRD を盤面の横に並べて開ける幅か。狭いと全画面で開く。
+  const prdSideAvailable = useSidePanelBoard() && !isPhoneBoard;
   const continuationCards = roomState.continuation?.cards;
   const stitchPrompt = useStitchPrompt({
     cards: continuationCards ?? NO_CONTINUATION_CARDS,
@@ -1542,7 +1546,14 @@ export function RoomBoard({
     : null;
   const prdCard = roomState.prdCard;
   const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
-  const [prdOpen, setPrdOpen] = useState(false);
+  // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
+  const [prdView, setPrdView] = useState<PrdView>("board");
+  const [prdSideHost, setPrdSideHost] = useState<HTMLDivElement | null>(null);
+  // 画面の指示の欄を開いたら、横の PRD は盤面の札へ戻す。
+  useEffect(() => {
+    if (stitchPrompt.open)
+      setPrdView((view) => (view === "side" ? "board" : view));
+  }, [stitchPrompt.open]);
   const prdRevealPending = useRef(false);
   const revealWorldCenter = boardInteractions.revealWorldCenter;
   const revealPrdCard = useCallback(
@@ -1553,6 +1564,16 @@ export function RoomBoard({
       }),
     [revealWorldCenter],
   );
+  const changePrdView = useCallback(
+    (next: PrdView) => {
+      // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
+      if (next === "side") stitchPrompt.setOpen(false);
+      // 盤面で開くときは、札の所へ移る。
+      if (next === "board" && prdCard) revealPrdCard(prdCard);
+      setPrdView(next);
+    },
+    [stitchPrompt.setOpen, prdCard, revealPrdCard],
+  );
   // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
   useEffect(() => {
     if (!prdCard || !prdRevealPending.current) return;
@@ -1561,7 +1582,7 @@ export function RoomBoard({
   }, [prdCard, revealPrdCard]);
   const pressPrdTool = useCallback(() => {
     // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
-    if (isPhoneBoard) setPrdOpen(true);
+    if (isPhoneBoard) setPrdView("full");
     if (prdCard) {
       revealPrdCard(prdCard);
       return;
@@ -1616,8 +1637,17 @@ export function RoomBoard({
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
-                open={prdOpen}
-                onOpenChange={setPrdOpen}
+                // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
+                view={
+                  prdView === "side" && !prdSideAvailable ? "full" : prdView
+                }
+                onViewChange={changePrdView}
+                // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
+                inlineEditable={
+                  !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
+                }
+                sideHost={prdSideHost}
+                sideAvailable={prdSideAvailable}
                 disabled={connectionStatus !== "open"}
                 getZoom={() =>
                   (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
@@ -2049,7 +2079,14 @@ export function RoomBoard({
           ) : undefined
         }
         sidePanel={
-          freeBoardPhase && stitchPrompt.open ? (
+          freeBoardPhase &&
+          !stitchPrompt.open &&
+          prdView === "side" &&
+          prdOrigin &&
+          prdCard &&
+          prdSideAvailable ? (
+            <div ref={setPrdSideHost} />
+          ) : freeBoardPhase && stitchPrompt.open ? (
             <StitchPromptPanel
               text={stitchPrompt.text}
               openBlanks={stitchPrompt.openBlanks}

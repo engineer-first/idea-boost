@@ -1,24 +1,8 @@
 "use client";
 
-import {
-  Bot,
-  CloudOff,
-  ExternalLink,
-  ListPlus,
-  LoaderCircle,
-  Pencil,
-  Sparkles,
-} from "lucide-react";
+import { Bot, CloudOff, ListPlus, LoaderCircle, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  type ReactNode,
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { Button } from "@/components/ui/button";
@@ -30,8 +14,12 @@ import type {
 } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { MemberColorChip } from "@/features/room-members";
+import {
+  type PrdCaret,
+  prdCaretFrom,
+  prdCaretSelection,
+} from "../logic/prd-caret";
 import type { PrdDocStatus, PrdPeer } from "../logic/use-prd-doc";
-import { cardClass } from "../molecules/follow-through-card";
 import {
   PrdSectionEditor,
   type PrdSlashSource,
@@ -51,8 +39,6 @@ export type OutcomePrdViewProps = {
   peers: PrdPeer[];
   /** サーバーが閉じた後に、画面を読み込み直す。 */
   onReload: () => void;
-  /** 自分の AI で書く案内など、見出しの下に置くもの。 */
-  guide?: ReactNode;
   /**
    * 「画面と流れ」の節に、盤面の画面と投資の合計を入れるボタンを出す（続きのキャンバス、ADR 0052）。
    * build は押した時点の文字を返す。材料が無ければ null。
@@ -65,6 +51,12 @@ export type OutcomePrdViewProps = {
    * pending はその節の答えの無い依頼。待ち受けていなければ continueUrl のリンクに戻る。
    */
   aiAsk?: PrdAiAsk;
+  /** 開いた直後に戻す、別の開き方で打っていた節とカーソル。 */
+  caret?: PrdCaret | null;
+  /** 打っている節とカーソルが動くたびに知らせる。 */
+  onCaretChange?: (caret: PrdCaret) => void;
+  /** 盤面の札の中に置く。余白と文字を詰める。 */
+  compact?: boolean;
 };
 
 export type PrdAiAsk = {
@@ -82,8 +74,9 @@ export type PrdAiAsk = {
 const MATERIALS_SECTION: PrdSectionKey = "screens";
 
 /**
- * 成果から書き起こす PRD の下書き。この成果を見られる人どうしで、同じ文を同時に書く。
- * 打った文字はすぐ届くので保存のボタンは無い。相手のカーソルと名前は入力欄の中に出る。
+ * 成果から書き起こす PRD。この成果を見られる人どうしで、同じ文を同時に書く 1 枚の文書。
+ * 節の名前は見出しだけにし、どの節もそのまま打てる。打った文字はすぐ届くので保存のボタンは無い。
+ * 相手のカーソルと名前は入力欄の中に出る。盤面の札・横・全画面のどれもこの描き方を使う。
  */
 export function OutcomePrdView({
   data,
@@ -95,32 +88,24 @@ export function OutcomePrdView({
   status,
   peers,
   onReload,
-  guide,
   materials,
   continueUrl,
   aiAsk,
+  caret,
+  onCaretChange,
+  compact = false,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
-  const headingId = useId();
-  const peersId = useId();
-  const guideRef = useRef<HTMLDivElement>(null);
-  const hasGuide = guide !== undefined && guide !== null;
-  // 「/」から入れる、このルームで決めた内容と、自分の AI をつなぐ案内への入口。
+  // 「/」から入れる、このルームで決めた内容。
   const source = data?.source;
-  const slash = useMemo((): PrdSlashSource => {
-    const askAi = () => {
-      const target = guideRef.current;
-      if (!target) return;
-      target.scrollIntoView?.({ behavior: "smooth", block: "start" });
-      target.focus({ preventScroll: true });
-    };
-    return {
+  const slash = useMemo(
+    (): PrdSlashSource => ({
       issue: source?.issue,
       question: source?.question,
       idea: source?.idea,
-      onAskAi: hasGuide ? askAi : undefined,
-    };
-  }, [source, hasGuide]);
+    }),
+    [source],
+  );
   // 一度もそろっていない間（connecting・unreachable）は入力欄を出さない。
   // サーバーが閉じた後は、届いていた本文を読めるまま残す。
   const ready =
@@ -128,20 +113,17 @@ export function OutcomePrdView({
     doc !== null &&
     status !== "connecting" &&
     status !== "unreachable";
+  // 開いた直後に、別の開き方で打っていた位置へ戻す。描き直しのたびには戻さない。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いた後の caret の変化では戻さない
+  const restore = useMemo(
+    () =>
+      caret && doc
+        ? { section: caret.section, selection: prdCaretSelection(caret, doc) }
+        : null,
+    [doc],
+  );
   return (
-    <section aria-labelledby={headingId} className="mt-8 space-y-4">
-      <div>
-        <h2 id={headingId} className="text-lg font-bold">
-          {t("title")}
-        </h2>
-        <p className="mt-1 text-base leading-7">{t("lead")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{t("sharedNote")}</p>
-      </div>
-      {hasGuide ? (
-        <div ref={guideRef} tabIndex={-1} className="outline-none">
-          {guide}
-        </div>
-      ) : null}
+    <div className={compact ? "space-y-3" : "space-y-4"}>
       {loadError ? (
         <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
           <p role="alert">{loadError}</p>
@@ -184,49 +166,61 @@ export function OutcomePrdView({
         </p>
       ) : null}
       {ready ? (
-        <div className={`${cardClass} space-y-6`}>
+        <>
           {peers.length > 0 ? (
-            <div className="space-y-2">
-              <p id={peersId} className="text-sm text-muted-foreground">
-                {t("peers")}
-              </p>
-              <ul aria-labelledby={peersId} className="flex flex-wrap gap-2">
-                {peers.map((peer) => (
-                  <li
-                    key={peer.clientId}
-                    className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border px-3 text-sm"
-                  >
-                    {peer.colorId ? (
-                      <MemberColorChip color={peer.colorId} />
-                    ) : null}
-                    {peer.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul aria-label={t("peers")} className="flex flex-wrap gap-2">
+              {peers.map((peer) => (
+                <li
+                  key={peer.clientId}
+                  className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border px-3 text-sm"
+                >
+                  {peer.colorId ? (
+                    <MemberColorChip color={peer.colorId} />
+                  ) : null}
+                  {peer.name}
+                </li>
+              ))}
+            </ul>
           ) : null}
-          {data.sections.map((section) => (
-            <PrdSectionField
-              key={section.key}
-              section={section}
-              text={doc.getText(prdDocTextKey(section.key))}
-              awareness={awareness}
-              readOnly={status === "closed"}
-              slash={slash}
-              materials={
-                section.key === MATERIALS_SECTION ? materials : undefined
-              }
-              continueUrl={continueUrl}
-              aiAsk={aiAsk}
-            />
-          ))}
-        </div>
+          <div className={compact ? "space-y-4" : "space-y-6"}>
+            {data.sections.map((section) => {
+              const text = doc.getText(prdDocTextKey(section.key));
+              const restored =
+                restore?.section === section.key ? restore : null;
+              return (
+                <PrdSectionField
+                  key={section.key}
+                  section={section}
+                  text={text}
+                  awareness={awareness}
+                  readOnly={status === "closed"}
+                  slash={slash}
+                  materials={
+                    section.key === MATERIALS_SECTION ? materials : undefined
+                  }
+                  continueUrl={continueUrl}
+                  aiAsk={aiAsk}
+                  focus={restored !== null}
+                  initialSelection={restored?.selection ?? undefined}
+                  onSelectionChange={
+                    onCaretChange
+                      ? (selection) =>
+                          onCaretChange(
+                            prdCaretFrom(section.key, text, selection),
+                          )
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </div>
+        </>
       ) : (loading || status === "connecting") && !loadError ? (
         <p role="status" className="text-base text-muted-foreground">
           {t("loading")}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -255,6 +249,9 @@ function PrdSectionField({
   materials,
   continueUrl,
   aiAsk,
+  focus,
+  initialSelection,
+  onSelectionChange,
 }: {
   /** REST で読んだ節。AI が書いた節かを見分けるのに使う。 */
   section: PrdSection;
@@ -265,6 +262,9 @@ function PrdSectionField({
   materials?: OutcomePrdViewProps["materials"];
   continueUrl?: OutcomePrdViewProps["continueUrl"];
   aiAsk?: PrdAiAsk;
+  focus: boolean;
+  initialSelection?: { anchor: number; head: number };
+  onSelectionChange?: (selection: { anchor: number; head: number }) => void;
 }) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
@@ -276,18 +276,20 @@ function PrdSectionField({
   // AI が書いた本文のままの間だけ、AI が書いたことを添える。人が書き足したら外す。
   const byAi = section.author === "ai" && body === section.body;
   const label = t(`sections.${section.key}.label`);
-  // 空の節は畳み、書くと決めた節だけ入力欄を開く。区画が縦に長くなりすぎないようにする。
-  // 一度開いた欄は、本文を全部消しても閉じない（打ち直している人の欄が消えないように）。
-  const [opened, setOpened] = useState(body !== "");
-  if (body !== "" && !opened) setOpened(true);
-  const [focusOnOpen, setFocusOnOpen] = useState(false);
-  const expanded = opened;
+  const written = body.trim() !== "";
+  // 節の続きを頼む入口。待ち受ける自分の AI があればその場で、無ければ自分の Claude を開く。
+  const continueHref =
+    continueUrl && !aiAsk?.listening && !pending && written && !readOnly
+      ? continueUrl(section.key, label)
+      : null;
+  const continueInPlace =
+    aiAsk?.listening === true && !pending && written && !readOnly;
   return (
-    <fieldset aria-labelledby={`${id}-label`} className="min-w-0 space-y-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span id={`${id}-label`} className="text-base font-bold">
+    <fieldset aria-labelledby={`${id}-label`} className="min-w-0 space-y-1">
+      <div className="flex min-h-9 items-center gap-2">
+        <h3 id={`${id}-label`} className="text-base font-bold">
           {label}
-        </span>
+        </h3>
         {byAi ? (
           <span
             id={`${id}-ai`}
@@ -297,62 +299,76 @@ function PrdSectionField({
             {t("byAi")}
           </span>
         ) : null}
-      </div>
-      <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-        {t(`sections.${section.key}.hint`)}
-      </p>
-      {materials && !readOnly ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={!materials.available}
-            onClick={() => {
-              const added = materials.build();
-              if (!added) return;
-              // 押した時点の写しを節の末尾に足す。人が書いた文は消さない。
-              const prefix = text.length > 0 ? "\n\n" : "";
-              text.insert(text.length, `${prefix}${added}`);
-              setOpened(true);
-            }}
-          >
-            <ListPlus aria-hidden="true" />
-            {tCard("insertMaterials")}
-          </Button>
-          {materials.available ? null : (
-            <span className="text-sm text-muted-foreground">
-              {tCard("noMaterials")}
-            </span>
-          )}
+        {/* 節の操作は文言を足さず、見出しの右の印で置く。名前は読み上げと指したときに出す。 */}
+        <div className="ml-auto flex items-center gap-1">
+          {materials && !readOnly ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label={tCard("insertMaterials")}
+              title={
+                materials.available
+                  ? tCard("insertMaterials")
+                  : tCard("noMaterials")
+              }
+              disabled={!materials.available}
+              onClick={() => {
+                const added = materials.build();
+                if (!added) return;
+                // 押した時点の写しを節の末尾に足す。人が書いた文は消さない。
+                const prefix = text.length > 0 ? "\n\n" : "";
+                text.insert(text.length, `${prefix}${added}`);
+              }}
+            >
+              <ListPlus aria-hidden="true" />
+            </Button>
+          ) : null}
+          {continueInPlace ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label={tCard("continueAi")}
+              title={tCard("continueAi")}
+              onClick={() => aiAsk?.ask(section.key)}
+            >
+              <Sparkles aria-hidden="true" className="text-ai" />
+            </Button>
+          ) : continueHref ? (
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+            >
+              <a
+                href={continueHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={tCard("continueAi")}
+                title={tCard("continueAi")}
+              >
+                <Sparkles aria-hidden="true" className="text-ai" />
+              </a>
+            </Button>
+          ) : null}
         </div>
-      ) : null}
-      {expanded ? (
-        <PrdSectionEditor
-          text={text}
-          awareness={awareness}
-          labelledBy={`${id}-label`}
-          // 入力欄を作り直さないよう固定する。AI の印が無いときの id は読み上げで無視される。
-          describedBy={`${id}-hint ${id}-ai`}
-          autoFocus={focusOnOpen}
-          readOnly={readOnly}
-          slash={slash}
-        />
-      ) : readOnly ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          aria-label={t("writeSection", { label })}
-          onClick={() => {
-            setFocusOnOpen(true);
-            setOpened(true);
-          }}
-        >
-          <Pencil aria-hidden="true" />
-          {t("write")}
-        </Button>
-      )}
+      </div>
+      <PrdSectionEditor
+        text={text}
+        awareness={awareness}
+        labelledBy={`${id}-label`}
+        // 入力欄を作り直さないよう固定する。AI の印が無いときの id は読み上げで無視される。
+        describedBy={`${id}-ai`}
+        autoFocus={focus}
+        initialSelection={initialSelection}
+        onSelectionChange={onSelectionChange}
+        readOnly={readOnly}
+        slash={slash}
+      />
       {pending ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <LoaderCircle
@@ -373,35 +389,6 @@ function PrdSectionField({
           ) : null}
         </div>
       ) : null}
-      {aiAsk?.listening && !pending && body.trim() !== "" && !readOnly ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => aiAsk.ask(section.key)}
-        >
-          <Sparkles aria-hidden="true" className="text-ai" />
-          {tCard("continueAi")}
-        </Button>
-      ) : null}
-      {continueUrl &&
-      !aiAsk?.listening &&
-      !pending &&
-      body.trim() !== "" &&
-      !readOnly
-        ? (() => {
-            const href = continueUrl(section.key, label);
-            return href ? (
-              <Button asChild variant="outline" className="min-h-11">
-                <a href={href} target="_blank" rel="noopener noreferrer">
-                  <Sparkles aria-hidden="true" className="text-ai" />
-                  {tCard("continueAi")}
-                  <ExternalLink aria-hidden="true" />
-                </a>
-              </Button>
-            ) : null;
-          })()
-        : null}
     </fieldset>
   );
 }

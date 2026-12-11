@@ -1181,8 +1181,6 @@
     }
   },
   "outcomePrd": {
-    "title": "PRD draft",
-    "lead": "Turn the chosen idea into something builders can pick up. Everyone who can see this outcome can write the same text at the same time. What you type is saved right away.",
     "loading": "Loading the PRD draft…",
     "loadError": "Couldn't load the PRD draft.",
     "retry": "Reload",
@@ -1192,7 +1190,6 @@
     "unreachable": "Cannot connect to the PRD draft. Check your connection and reload.",
     "reload": "Reload",
     "byAi": "Written by AI",
-    "sharedNote": "Earlier versions are kept until the outcome expires.",
     "editor": {
       "placeholder": "Type \"/\" for headings, to-dos, or what you decided",
       "done": "Done",
@@ -1220,46 +1217,29 @@
     },
     "sections": {
       "problem": {
-        "label": "Problem",
-        "hint": "Whose problem, and what is it?"
+        "label": "Problem"
       },
       "users": {
-        "label": "Users",
-        "hint": "Who will use it first, and how they cope today."
+        "label": "Users"
       },
       "solution": {
-        "label": "Solution",
-        "hint": "How the chosen idea solves the problem."
+        "label": "Solution"
       },
       "screens": {
-        "label": "Screens and flow",
-        "hint": "The screens people move through, in order. You can use the screens and investment totals from the canvas."
+        "label": "Screens and flow"
       },
       "features": {
-        "label": "Features",
-        "hint": "What to build first. Fewer means you can test sooner."
+        "label": "Features"
       },
       "metrics": {
-        "label": "Success metrics",
-        "hint": "Numbers or behaviors that show it worked."
+        "label": "Success metrics"
       },
       "outOfScope": {
-        "label": "Out of scope",
-        "hint": "What you won't build this time."
+        "label": "Out of scope"
       },
       "openQuestions": {
-        "label": "Open questions",
-        "hint": "What you still don't know and want to check."
+        "label": "Open questions"
       }
-    },
-    "write": "Write",
-    "writeSection": "Write {label}",
-    "connector": {
-      "title": "Write with your own AI",
-      "lead": "Connect your own AI, and it reads this outcome, drafts each section, and saves it here. Earlier versions are kept.",
-      "start": "Start in Claude from this outcome",
-      "prompt": "Draft a PRD from my Idea Boost outcome (room ID: {roomId}). Use get_prd_context to read what we decided and the current draft, then save one empty section at a time with save_prd_draft. Ask me before rewriting a section a person wrote.",
-      "connect": "Connect your AI"
     }
   },
   "prdCard": {
@@ -1267,7 +1247,6 @@
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
     "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
-    "open": "Open full screen",
     "move": "Move the PRD card",
     "empty": "Not written yet",
     "byAi": "AI",
@@ -1285,6 +1264,11 @@
       "investmentHeading": "Investment totals (budget ${budget}; one input, not the deciding factor)",
       "total": "Presentation {order} (screen {screens}): ${amount}",
       "totalNoScreens": "Presentation {order} (no screens): ${amount}"
+    },
+    "views": {
+      "board": "Open on the board",
+      "side": "Open beside the board",
+      "full": "Open full screen"
     }
   },
   "outcomeMockup": {

@@ -65,10 +65,10 @@ test("片方が打った文字がもう片方の同じ節に出て、打った�
   ).resolves.toBe("true");
 });
 
-test("空の節は「書く」で開いてすぐ打てる", async () => {
+test("空の節も、見出しの下を押せばすぐ打てる", async () => {
   await page.goto(story("default"));
   const users = page.getByRole("group", { name: "使う人" });
-  await users.getByRole("button", { name: "使う人を書く" }).click();
+  await users.getByRole("textbox").click();
   await page.keyboard.type("通勤する人");
   await expect(users.getByRole("textbox").textContent()).resolves.toBe(
     "通勤する人",
@@ -84,7 +84,7 @@ test("スマホ縦（390px）でも横にはみ出さず、触って開いた節
   try {
     await phone.goto(story("with-peer"));
     const users = phone.getByRole("group", { name: "使う人" });
-    await users.getByRole("button", { name: "使う人を書く" }).tap();
+    await users.getByRole("textbox").tap();
     await phone.keyboard.type("通勤する人");
     await expect(users.getByRole("textbox").textContent()).resolves.toBe(
       "通勤する人",

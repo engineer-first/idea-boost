@@ -1753,6 +1753,43 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("PRD を横に並べて開くと右の欄に出し、依頼文の雛形の欄を開くと PRD は札へ戻す", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      stitchPrompt: { draft: "", examples: null },
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 0, y: 0 },
+      }),
+    );
+    const card = screen.getByRole("region", { name: "PRD" });
+    fireEvent.click(
+      within(card).getByRole("button", { name: "横に並べて開く" }),
+    );
+    const side = screen.getByRole("complementary", { name: "PRD" });
+    // 手のひらツールのままでも、横の欄で押した操作は盤面のパンに取られない。
+    fireEvent.click(screen.getByRole("button", { name: "手のひらツール" }));
+    expect(
+      fireEvent.pointerDown(
+        within(side).getByRole("button", { name: "全画面で開く" }),
+        { pointerId: 1, button: 0, pointerType: "mouse" },
+      ),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "依頼文の雛形" }));
+    expect(
+      screen.queryByRole("complementary", { name: "PRD" }),
+    ).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("続きのキャンバスに元の成果の AI と PRD のカードを出し、引きずると位置だけを送り、選ぶと先に頼む欄を出す（ADR 0059）", async () => {
     const continuation = buildRoomContinuation();
     const fetch = vi.fn(async (url: string) =>
