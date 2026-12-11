@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { FullNotoFont } from "@/app/full-noto-font";
 import { LoggedInShell } from "@/app/logged-in-shell";
 import { Toaster } from "@/components/ui/sonner";
 import {
@@ -15,14 +16,8 @@ import { SITE_ORIGIN } from "@/features/landing";
 import { getCurrentUser } from "@/lib/session/current-user";
 import "./globals.css";
 
-const notoSans = Noto_Sans_JP({
-  variable: "--font-noto-sans-jp",
-  display: "swap",
-  preload: false,
-});
-
 // 画面の文言に使う文字だけの Noto Sans JP（npm run gen:site-font で作る）。公開ページはこれ 1 本で描ける。
-// 付箋の本文など、ここに無い文字は次に並べた Google Fonts の Noto Sans JP（文字ごとに分かれたファイル）で描く。
+// 付箋の本文など、ここに無い文字は次に並べた Google Fonts の Noto Sans JP（文字ごとに分かれたファイル、FullNotoFont）で描く。
 // どちらも同じ版の Noto Sans JP なので、混ざっても見た目は変わらない（app/globals.css の --font-sans）。
 const notoSansSite = localFont({
   src: "./fonts/noto-sans-jp-site.woff2",
@@ -75,7 +70,7 @@ export default async function RootLayout({
   return (
     <html
       lang={documentLang}
-      className={`${notoSansSite.variable} ${notoSans.variable} ${geistMono.variable} ${fontsAfterLoad ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
+      className={`${notoSansSite.variable} ${geistMono.variable} ${fontsAfterLoad ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
       // 読み込みの後に head のスクリプトが fonts-deferred を外すため（React は html の class を直さない）。
       suppressHydrationWarning
     >
@@ -85,7 +80,7 @@ export default async function RootLayout({
           <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
           {/* JavaScript が動かない端末では、最初から Noto を使う。 */}
           <noscript>
-            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp)}`}</style>
+            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp,ui-sans-serif,system-ui,sans-serif)}`}</style>
           </noscript>
         </head>
       ) : null}
@@ -111,6 +106,7 @@ export default async function RootLayout({
             </div>
           )}
           <Toaster />
+          <FullNotoFont afterLoad={fontsAfterLoad} />
         </NextIntlClientProvider>
       </body>
     </html>
