@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 // RoomBoard（コンテナ）の統合テスト。
 
 import type { AiRequestsState } from "@/contracts/ai-requests";
@@ -114,6 +113,7 @@ vi.mock("../logic/room-notify", () => ({
   },
 }));
 
+import type { ReactNode } from "react";
 import { NOTE_WIDTH } from "@/contracts/board";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
@@ -2118,6 +2118,9 @@ describe("サーバーメッセージ → 画面反映", () => {
         /同じ学部の 5 人に、最近の空きコマをどう過ごしたか聞く/,
       ),
     ).toBeVisible();
+    // 担当の名前は盤面の札に出さない。
+    for (const step of followThroughResponseFixture().plan.steps)
+      expect(screen.queryByText(step.owner)).toBeNull();
     vi.unstubAllGlobals();
   });
 
@@ -2183,6 +2186,39 @@ describe("サーバーメッセージ → 画面反映", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     expect(writeText.mock.calls[1]?.[0]).toBe(pageText);
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("元の成果を見られない人には「次の一歩と検証の道具」の札を出さず、調査の道具も読まない", async () => {
+    const continuation = buildRoomContinuation();
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL) => new Response(null, { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          ),
+        ),
+      ).toBe(true),
+    );
+    await act(async () => {});
+    expect(
+      screen.queryByRole("button", { name: "次の一歩と検証の道具" }),
+    ).toBeNull();
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes("/reflection"),
+      ),
+    ).toBe(false);
     vi.unstubAllGlobals();
   });
 

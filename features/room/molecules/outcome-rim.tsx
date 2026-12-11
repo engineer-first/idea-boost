@@ -9,8 +9,13 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
+
+// 盤面の物として置く札の形。次の道の札と「次の一歩と検証の道具」の札で同じにする。
+const BOARD_TAG_CLASS =
+  "absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none";
 
 // 板のパン・範囲選択・頼む欄を閉じる操作へ押下を渡さない。
 const KEEP_BOARD = {
@@ -101,7 +106,7 @@ export function NextPathTags({
             // 持って帰るはブラウザの中で済むので、つながっていなくても押せる。
             disabled={disabled && key !== "take"}
             data-next-path={key}
-            className="absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold whitespace-nowrap text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none"
+            className={cn(BOARD_TAG_CLASS, "whitespace-nowrap")}
             style={{
               left: bounds.x,
               top: bounds.y,
@@ -133,7 +138,7 @@ export function OutcomeToolsCard({ bounds, onOpen }: OutcomeToolsCardProps) {
     <button
       type="button"
       data-outcome-tools=""
-      className="absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold whitespace-nowrap text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn(BOARD_TAG_CLASS, "text-left leading-tight")}
       style={{
         left: bounds.x,
         top: bounds.y,
@@ -147,7 +152,8 @@ export function OutcomeToolsCard({ bounds, onOpen }: OutcomeToolsCardProps) {
         aria-hidden="true"
         className="size-7 shrink-0 text-primary"
       />
-      {t("tools")}
+      {/* 英語など長い言語では 2 行に折り返し、札の枠に収める。 */}
+      <span className="line-clamp-2 min-w-0">{t("tools")}</span>
     </button>
   );
 }

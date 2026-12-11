@@ -1,8 +1,7 @@
 "use client";
 
-import { Check, CircleAlert, Copy, History } from "lucide-react";
+import { History } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -16,6 +15,7 @@ import {
   OutcomeMap,
   type OutcomeMapAlternativesState,
 } from "../molecules/outcome-map";
+import { OutcomeMapCopyButton } from "../molecules/outcome-map-copy-button";
 
 export type ContinuationOutcomeLayerProps = {
   /** 出す札の位置と大きさ。無い札は出さない。 */
@@ -77,7 +77,7 @@ export function ContinuationOutcomeLayer({
           selected={selected.has("map")}
           action={
             <div className="flex items-center">
-              <MapCopyButton
+              <OutcomeMapCopyButton
                 markdown={formatOutcomeMapMarkdown(
                   outcome,
                   alternatives?.status === "loaded"
@@ -151,36 +151,5 @@ export function ContinuationOutcomeLayer({
         </BoardItemCard>
       ) : null}
     </>
-  );
-}
-
-/** まとめマップの札の見出しから、成果の画面と同じ Markdown をコピーする。結果は形（アイコン）で返す。 */
-function MapCopyButton({ markdown }: { markdown: string }) {
-  const t = useTranslations("app.outcomeMap");
-  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
-  const label =
-    copy === "copied"
-      ? t("copiedShort")
-      : copy === "failed"
-        ? t("copyFailedShort")
-        : t("copyMarkdown");
-  const Icon =
-    copy === "copied" ? Check : copy === "failed" ? CircleAlert : Copy;
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        navigator.clipboard.writeText(markdown).then(
-          () => setCopy("copied"),
-          () => setCopy("failed"),
-        );
-      }}
-    >
-      <Icon aria-hidden="true" />
-    </Button>
   );
 }

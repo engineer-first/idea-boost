@@ -71,9 +71,9 @@ describe("ContinuationOutcomeLayer", () => {
         "ja",
       ),
     );
-    expect(
-      await within(map).findByRole("button", { name: "コピーしました" }),
-    ).toBeVisible();
+    expect(await within(map).findByRole("status")).toHaveTextContent(
+      "コピーしました",
+    );
   });
 
   it("検討の経緯を開く先が無ければ、札にボタンを出さない", () => {
@@ -90,7 +90,9 @@ describe("ContinuationOutcomeLayer", () => {
     expect(within(map).getByText("課題")).toBeVisible();
     expect(within(map).getByText("アイデア")).toBeVisible();
     // 成果の画面の見出し・説明は出さない。コピーは見出しのアイコンだけにする。
-    expect(within(map).queryByRole("button", { name: /コピー/ })).toBeVisible();
+    expect(
+      within(map).getByRole("button", { name: "Markdown でコピー" }),
+    ).toBeVisible();
     expect(within(map).queryByRole("textbox")).toBeNull();
     fireEvent.click(
       within(map).getByRole("button", { name: /ほかに出たアイデア/ }),

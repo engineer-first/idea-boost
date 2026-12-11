@@ -2864,7 +2864,8 @@ export function RoomBoard({
           onOpenChange={setExportOpen}
         />
       ) : null}
-      {continuationOrigin && outcomeToolsRect ? (
+      {/* 元の成果を読めた（見られる人だった）ときだけ。中身の読み書きの可否はサーバーが元の成果で確かめる。 */}
+      {continuationOrigin && continuationOutcome.outcome ? (
         <OutcomeToolsDialog open={toolsOpen} onOpenChange={setToolsOpen}>
           <OutcomeFollowThrough
             key={`follow-through-${continuationOrigin}`}
