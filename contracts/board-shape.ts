@@ -104,8 +104,14 @@ export const BoardShapeDraftSchema = z.discriminatedUnion("kind", [
 ]);
 export type BoardShapeDraft = z.infer<typeof BoardShapeDraftSchema>;
 
+/** 重なり順の絶対値の上限。サーバーは届きそうになったら順を詰め直す。 */
+export const BOARD_SHAPE_Z_LIMIT = 1_000_000_000;
 // 重なり順。大きいほど前。置いた物はサーバーがいちばん前にする。
-const order = z.number().int().min(-1_000_000_000).max(1_000_000_000);
+const order = z
+  .number()
+  .int()
+  .min(-BOARD_SHAPE_Z_LIMIT)
+  .max(BOARD_SHAPE_Z_LIMIT);
 
 /** 書き換える形。種類は変えられない（サーバーは今の種類と違う書き換えを受けない）。 */
 export const BoardShapeUpdateSchema = z.discriminatedUnion("kind", [

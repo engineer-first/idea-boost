@@ -6,6 +6,7 @@
 import { isBoardFeatureOn } from "../../contracts/board-features";
 import {
   BOARD_SHAPE_LIMIT,
+  BOARD_SHAPE_Z_LIMIT,
   type BoardShape,
   BoardShapeSchema,
   type BoardShapeUpdate,
@@ -89,6 +90,47 @@ function liveCount(sql: SqlStorage): number {
   );
 }
 
+function liveOrderRange(sql: SqlStorage): { min: number; max: number } {
+  const row = sql
+    .exec<{ min: number | null; max: number | null }>(
+      "SELECT MIN(z) AS min, MAX(z) AS max FROM board_shapes WHERE deleted_at IS NULL",
+    )
+    .one();
+  return { min: Number(row.min ?? 0), max: Number(row.max ?? 0) };
+}
+
+// 書き換えで受ける順は、今ある物のいちばん後ろ・前から上限の件数ぶんまでにとどめる。
+// 極端な順を置かれても、後から置く物の順が上限を超えて板から消えないようにする。
+function clampOrder(z: number, range: { min: number; max: number }): number {
+  const low = Math.max(-BOARD_SHAPE_Z_LIMIT, range.min - BOARD_SHAPE_LIMIT);
+  const high = Math.min(BOARD_SHAPE_Z_LIMIT, range.max + BOARD_SHAPE_LIMIT);
+  return Math.min(high, Math.max(low, z));
+}
+
+// いちばん前の順が上限に届いたら、並びを保ったまま 1 から順を振り直し、全員に届ける。
+function compactOrder(ctx: HandlerCtx): number {
+  const rows = ctx.sql
+    .exec<ShapeRow>(
+      `SELECT ${COLUMNS} FROM board_shapes WHERE deleted_at IS NULL ORDER BY z, id`,
+    )
+    .toArray();
+  const renumbered: BoardShape[] = [];
+  ctx.storage.transactionSync(() => {
+    rows.forEach((row, index) => {
+      ctx.sql.exec(
+        "UPDATE board_shapes SET z = ? WHERE id = ?",
+        index + 1,
+        row.id,
+      );
+      const shape = toShape({ ...row, z: index + 1 });
+      if (shape) renumbered.push(shape);
+    });
+  });
+  if (renumbered.length > 0)
+    broadcastToMembers(ctx, { type: "shape:updated", shapes: renumbered });
+  return rows.length;
+}
+
 function replyBoardFull(ctx: HandlerCtx, action: "置いて" | "戻して"): void {
   ctx.reply({
     type: "error",
@@ -139,13 +181,8 @@ export const boardShapeHandlers: MessageHandlers<
     }
     const now = Date.now();
     forgetErased(ctx.sql, now, 1);
-    const front = Number(
-      ctx.sql
-        .exec(
-          "SELECT COALESCE(MAX(z), 0) AS z FROM board_shapes WHERE deleted_at IS NULL",
-        )
-        .one().z,
-    );
+    let front = liveOrderRange(ctx.sql).max;
+    if (front + 1 > BOARD_SHAPE_Z_LIMIT) front = compactOrder(ctx);
     const placed: BoardShape = { ...shape, z: front + 1, authorId: ctx.userId };
     ctx.sql.exec(
       "INSERT INTO board_shapes(id, author_id, kind, shape_json, z, created_at) VALUES(?, ?, ?, ?, ?, ?)",
@@ -167,8 +204,10 @@ export const boardShapeHandlers: MessageHandlers<
     const latest = new Map<string, BoardShapeUpdate>();
     for (const shape of message.shapes) latest.set(shape.id, shape);
     const updated: BoardShape[] = [];
+    const range = liveOrderRange(ctx.sql);
     ctx.storage.transactionSync(() => {
-      for (const shape of latest.values()) {
+      for (const requested of latest.values()) {
+        const shape = { ...requested, z: clampOrder(requested.z, range) };
         const row = ctx.sql
           .exec<{ author_id: string }>(
             "UPDATE board_shapes SET shape_json = ?, z = ? WHERE id = ? AND kind = ? AND deleted_at IS NULL RETURNING author_id",
@@ -223,12 +262,14 @@ export const boardShapeHandlers: MessageHandlers<
       return;
     }
     for (const row of rows) {
+      // 形の読めない控えは戻さない（数にだけ入って誰にも見えない物を作らない）。
+      const shape = toShape(row);
+      if (!shape) continue;
       ctx.sql.exec(
         "UPDATE board_shapes SET deleted_at = NULL WHERE id = ?",
         row.id,
       );
-      const shape = toShape(row);
-      if (shape) broadcastToMembers(ctx, { type: "shape:added", shape });
+      broadcastToMembers(ctx, { type: "shape:added", shape });
     }
   },
 };

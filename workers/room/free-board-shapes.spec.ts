@@ -1,7 +1,10 @@
 // フリーボードの図形・線・矢印・文字（ADR 0060）。置いた物はすぐ全員の板に出て、入り直しても残る。
 // 誰でも動かし・直し・消せ、消した物は取り消しで戻る。流れに沿って進めるときは置けない。
 import { afterEach, describe, expect, it } from "vitest";
-import { BOARD_SHAPE_LIMIT } from "../../contracts/board-shape";
+import {
+  BOARD_SHAPE_LIMIT,
+  BOARD_SHAPE_Z_LIMIT,
+} from "../../contracts/board-shape";
 import {
   connectRoomAs,
   createRoomAs,
@@ -143,6 +146,59 @@ describe("フリーボードの図形と文字", () => {
     expect(await again.next()).toMatchObject({
       type: "snapshot",
       shapes: [{ ...moved, authorId: owner.sub }],
+    });
+  });
+
+  it("重なり順は今ある物の前後の近くまでにとどめ、極端な順で後から置く物を隠させない", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const shape = rect();
+    send(a, { type: "shape:add", shape });
+    await replyOf(b, "shape:added");
+    send(b, { type: "shape:update", shapes: [{ ...shape, z: 1_000_000_000 }] });
+    const updated = await replyOf(a, "shape:updated");
+    expect(updated).toEqual({
+      type: "shape:updated",
+      shapes: [{ ...shape, authorId: owner.sub, z: 1 + BOARD_SHAPE_LIMIT }],
+    });
+    const next = text();
+    send(b, { type: "shape:add", shape: next });
+    await replyOf(a, "shape:added");
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    const snapshot = await again.next();
+    expect(
+      (snapshot as { shapes: { id: string }[] }).shapes.map((item) => item.id),
+    ).toEqual([shape.id, next.id]);
+  });
+
+  it("前の順が上限に届いていたら、並びを保って順を詰め直してから置く", async () => {
+    const { roomId, owner, a, b } = await setup("free");
+    const back = rect();
+    send(a, { type: "shape:add", shape: back });
+    await replyOf(b, "shape:added");
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE board_shapes SET z = ? WHERE id = ?",
+        BOARD_SHAPE_Z_LIMIT,
+        back.id,
+      );
+    });
+    const front = text();
+    send(b, { type: "shape:add", shape: front });
+    expect(await replyOf(a, "shape:updated")).toEqual({
+      type: "shape:updated",
+      shapes: [{ ...back, authorId: owner.sub, z: 1 }],
+    });
+    expect(await replyOf(a, "shape:added")).toMatchObject({
+      shape: { id: front.id, z: 2 },
+    });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      shapes: [
+        { id: back.id, z: 1 },
+        { id: front.id, z: 2 },
+      ],
     });
   });
 
