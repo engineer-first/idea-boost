@@ -3471,6 +3471,7 @@ export function RoomBoardCanvas({
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}
                   animate={mapMoving}
+                  colorful={autoLayout}
                 />
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
