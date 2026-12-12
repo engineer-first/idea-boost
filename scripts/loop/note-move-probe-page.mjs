@@ -109,11 +109,21 @@ export function selectedNoteIds() {
 
 /**
  * 付箋に貼ってある、本人の投票シールの数。
+ * 盤面では札を付箋の外の層（`board-vote-badge-<付箋の ID>`）に描くので、そこも数える。
  * @param {Element} card 付箋カードの要素
  * @returns {number}
  */
 export function voteStickerCount(card) {
-  return card.querySelectorAll("[data-vote-sticker-id]").length;
+  const id = card.getAttribute("data-note-id");
+  const layer = id
+    ? card.ownerDocument.querySelector(
+        `[data-testid="board-vote-badge-${CSS.escape(id)}"]`,
+      )
+    : null;
+  const inLayer = layer
+    ? layer.querySelectorAll("[data-vote-sticker-id]").length
+    : 0;
+  return card.querySelectorAll("[data-vote-sticker-id]").length + inLayer;
 }
 
 /** 動画にはマウスカーソルが写らないので、押している間だけ濃くなる印を重ねる。 */

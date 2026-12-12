@@ -860,8 +860,11 @@ const scenarios: Scenario[] = [
         });
         if (!placed) continue;
         // 貼ったシールを、別の付箋へ運ぶ。
+        // 自分の票の札は、付箋の外の層（盤面）か付箋の中に描かれる。
         const sticker = await actor.page
-          .locator(`${noteSelector(first)} [data-vote-sticker-id] button`)
+          .locator(
+            `[data-testid="board-vote-badge-${first}"] [data-vote-own-badge] button, ${noteSelector(first)} [data-vote-own-badge] button`,
+          )
           .first()
           .boundingBox()
           .catch(() => null);
