@@ -76,7 +76,9 @@ jobs:
         # 比較元を解決できないと gitleaks は何も調べずに通るので、先に確かめて落とす。
         run: |
           git cat-file -e "$BASE^{commit}" || { echo "::error::比較元 $BASE を解決できない"; exit 1; }
-          gitleaks git --no-banner --redact -v --log-opts="$BASE..HEAD" .
+          # 見つけた場所と規則だけを出す。-v は commit の作者のメールアドレスまで公開のログに出すので使わない。
+          gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" . ||
+            { jq -r '.[] | "::error file=\(.File),line=\(.StartLine)::\(.RuleID)（\(.Commit[0:8])）"' "$RUNNER_TEMP/gitleaks.json"; exit 1; }
 
       # 落ちるテストを消して通すことを防ぐ。正当な削除は commit の「Tests-removed: <理由>」で通す。
       - name: Check tests were not removed

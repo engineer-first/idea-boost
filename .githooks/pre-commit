@@ -77,17 +77,26 @@ if [[ ${#MD_FILES[@]} -gt 0 ]]; then
   fi
 fi
 # stage した中に秘密の値（トークン・鍵）が無いか（.gitleaks.toml）。gitleaks は mise で入り、無ければ CI だけで調べる。
-# commit -a などの一時の index を読ませるため、git の環境変数を残したまま回す。
-SECRETS_CMD="${VERIFY_SECRETS_CMD:-}"
-if [[ -z "$SECRETS_CMD" ]] && gitleaks version >/dev/null 2>&1; then
-  SECRETS_CMD="gitleaks git --pre-commit --staged --redact -v --no-banner --log-level warn ."
+# 値は出さず、場所と規則だけを出す。commit -a などの一時の index を読ませるため、git の環境変数を残したまま回す。
+scan_secrets() {
+  gitleaks git --pre-commit --staged --redact --no-banner --log-level warn \
+    --report-format json --report-path - . |
+    jq -r '.[] | "\(.File):\(.StartLine) \(.RuleID)"'
+  return "${PIPESTATUS[0]}"
+}
+if [[ -n "${VERIFY_SECRETS_CMD:-}" ]]; then
+  secrets_ok() { bash -c "$VERIFY_SECRETS_CMD"; }
+elif gitleaks version >/dev/null 2>&1; then
+  secrets_ok() { scan_secrets; }
+else
+  secrets_ok() { echo "pre-commit: gitleaks が無いので秘密の走査を飛ばした（mise install で入る）。CI では調べる。" >&2; }
 fi
-if [[ -z "$SECRETS_CMD" ]]; then
-  echo "pre-commit: gitleaks が無いので秘密の走査を飛ばした（mise install で入る）。CI では調べる。" >&2
-elif ! output=$(bash -c "$SECRETS_CMD" 2>&1); then
+if ! output=$(secrets_ok 2>&1); then
   printf '%s\n' "$output" | head -n 60 >&2
   echo "pre-commit: Secrets (gitleaks) failed. 値を消し、.env.tpl の op:// 参照か 1Password に置く。" >&2
   failed=true
+elif [[ -n "$output" ]]; then
+  printf '%s\n' "$output" >&2
 fi
 for check in "${NPM_CHECKS[@]+"${NPM_CHECKS[@]}"}"; do
   run "$check" "$NPM_CMD" "$check"

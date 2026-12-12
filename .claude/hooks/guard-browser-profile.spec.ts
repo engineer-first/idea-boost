@@ -22,6 +22,8 @@ describe("guard-browser-profile", () => {
     "echo $(orca storage local clear)",
     "echo `orca cookie delete --name a`",
     "orca storage local clear # --page later",
+    'echo "$(orca storage local clear)"',
+    "orca storage local clear & orca cookie delete --name a --page p",
   ])("%s を止める", (command) => {
     const result = guard(command);
     expect(result.status).toBe(2);
@@ -36,6 +38,8 @@ describe("guard-browser-profile", () => {
     'git commit -m "orca storage local clear を止める"',
     `echo "it's"; echo 'a'; echo 'b orca cookie delete c'`,
     "cat <<'EOF'\norca storage local clear\nEOF",
+    'orca storage local clear --page "$(cat page-id)"',
+    "orca storage local clear --page p 2>&1 | tail -1",
   ])("%s は通す", (command) => {
     expect(guard(command).status).toBe(0);
   });
