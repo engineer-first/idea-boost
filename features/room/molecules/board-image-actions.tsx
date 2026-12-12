@@ -3,6 +3,7 @@
 import { AlignHorizontalSpaceAround, Maximize2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 
 export type BoardImageActionsProps = {
   /** 選んでいる画面の数。1 枚なら「大きく見る」を出す。 */
@@ -55,28 +56,30 @@ export function BoardImageActions({
         </Button>
       ) : null}
       {count === 1 ? (
+        <Hint label={t("open")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("open")}
+            onClick={onOpen}
+          >
+            <Maximize2 aria-hidden="true" />
+          </Button>
+        </Hint>
+      ) : null}
+      <Hint label={t("delete")}>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t("open")}
-          title={t("open")}
-          onClick={onOpen}
+          aria-label={t("delete")}
+          disabled={disabled}
+          onClick={(event) => deleteAndKeepFocus(event.currentTarget)}
         >
-          <Maximize2 aria-hidden="true" />
+          <Trash2 aria-hidden="true" />
         </Button>
-      ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("delete")}
-        title={t("delete")}
-        disabled={disabled}
-        onClick={(event) => deleteAndKeepFocus(event.currentTarget)}
-      >
-        <Trash2 aria-hidden="true" />
-      </Button>
+      </Hint>
     </div>
   );
 }

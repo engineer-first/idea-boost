@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
@@ -303,28 +304,28 @@ export function BoardBranchToggles({
         const label = isCollapsed ? t("expand", { count }) : t("collapse");
         const { right } = anchors(note);
         return (
-          <button
-            key={note.id}
-            type="button"
-            data-board-native-control
-            data-board-export="skip"
-            className={styles.toggle}
-            data-collapsed={isCollapsed}
-            data-animate={animate}
-            aria-label={label}
-            aria-expanded={!isCollapsed}
-            title={label}
-            style={{
-              left: right.x + BRANCH_KNOT,
-              top: right.y,
-              zIndex: BRANCH_TOGGLE_Z_INDEX,
-              ...lineColorStyle(parentColor(colors, branches, note.id)),
-              ...(animate ? MIND_MAP_MOTION_STYLE : {}),
-            }}
-            onClick={() => onToggle(note.id)}
-          >
-            {isCollapsed ? <span aria-hidden="true">{count}</span> : null}
-          </button>
+          <Hint key={note.id} label={label}>
+            <button
+              type="button"
+              data-board-native-control
+              data-board-export="skip"
+              className={styles.toggle}
+              data-collapsed={isCollapsed}
+              data-animate={animate}
+              aria-label={label}
+              aria-expanded={!isCollapsed}
+              style={{
+                left: right.x + BRANCH_KNOT,
+                top: right.y,
+                zIndex: BRANCH_TOGGLE_Z_INDEX,
+                ...lineColorStyle(parentColor(colors, branches, note.id)),
+                ...(animate ? MIND_MAP_MOTION_STYLE : {}),
+              }}
+              onClick={() => onToggle(note.id)}
+            >
+              {isCollapsed ? <span aria-hidden="true">{count}</span> : null}
+            </button>
+          </Hint>
         );
       })}
     </>
@@ -348,25 +349,26 @@ export function BranchGrowHandle({
 }) {
   const t = useTranslations("app.freeBoard.branch");
   return (
-    <button
-      type="button"
-      tabIndex={-1}
-      data-board-native-control
-      data-board-export="skip"
-      data-visible={visible}
-      data-beside-toggle={hasChildren}
-      // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
-      aria-hidden={!visible}
-      className={styles.grow}
-      aria-label={t("grow")}
-      title={t("grow")}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        onLinkPointerDown?.(event);
-      }}
-      onClick={onGrow}
-    >
-      <Plus aria-hidden="true" />
-    </button>
+    <Hint label={t("grow")}>
+      <button
+        type="button"
+        tabIndex={-1}
+        data-board-native-control
+        data-board-export="skip"
+        data-visible={visible}
+        data-beside-toggle={hasChildren}
+        // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
+        aria-hidden={!visible}
+        className={styles.grow}
+        aria-label={t("grow")}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          onLinkPointerDown?.(event);
+        }}
+        onClick={onGrow}
+      >
+        <Plus aria-hidden="true" />
+      </button>
+    </Hint>
   );
 }

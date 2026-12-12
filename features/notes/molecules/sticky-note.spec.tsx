@@ -99,7 +99,7 @@ describe("StickyNote", () => {
       name: "決定のはんこ（確定を取り消す）",
     });
     expect(stamp).toHaveTextContent("決定");
-    expect(stamp).toHaveAttribute("title", "確定を取り消す");
+    expect(stamp).toHaveAccessibleDescription("確定を取り消す");
     fireEvent.click(stamp);
     expect(onStampClick).toHaveBeenCalledTimes(1);
 

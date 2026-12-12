@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
+import { Hint } from "@/components/ui/tooltip";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { RoomRecipeId } from "@/contracts/room-recipes";
@@ -169,20 +170,21 @@ export function RoomLobbyView({
             >
               {roomName ? (
                 roomName.loaded ? (
-                  <button
-                    type="button"
-                    className={styles.editRoomTrigger}
-                    // aria-label は付けない。付けると見出しの読み上げからテーマ名が消える。
-                    title={t("editTheme")}
-                    disabled={roomName.disabled || roomName.pending}
-                    onClick={roomName.request}
-                  >
-                    <span>{roomName.name ?? t("unsetTheme")}</span>
-                    <Pencil
-                      className={`size-4 ${styles.editRoomIcon}`}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  <Hint label={t("editTheme")}>
+                    <button
+                      type="button"
+                      className={styles.editRoomTrigger}
+                      // aria-label は付けない。付けると見出しの読み上げからテーマ名が消える。
+                      disabled={roomName.disabled || roomName.pending}
+                      onClick={roomName.request}
+                    >
+                      <span>{roomName.name ?? t("unsetTheme")}</span>
+                      <Pencil
+                        className={`size-4 ${styles.editRoomIcon}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </Hint>
                 ) : (
                   "\u00a0"
                 )

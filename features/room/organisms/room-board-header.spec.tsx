@@ -2183,8 +2183,7 @@ it("最後の発表中は発表完了操作だけを表示する", () => {
   expect(screen.queryByTestId("sharing-advance")).not.toBeInTheDocument();
   const finishSharing = screen.getByRole("button", { name: "次の人へ" });
   expect(finishSharing).toBeInTheDocument();
-  expect(finishSharing).toHaveAttribute(
-    "title",
+  expect(finishSharing).toHaveAccessibleDescription(
     "発表を終えて共有を完了します",
   );
 

@@ -9,11 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 import {
   type AutoGroupingRejectReason,
   type AutoGroupingStatus,
@@ -109,16 +105,40 @@ export function AutoGroupButton({
         {variant === "tool" ? (
           // 道具欄のほかの道具と同じ形。AI の操作なのでアイコンを AI の色にし、名前はほかの道具と同じツールチップで出す
           // （DESIGN.md のボタン）。
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <Hint label={t("label")} side={side}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant={open ? "secondary" : "ghost"}
+                size="icon-sm"
+                className={triggerClassName}
+                disabled={unavailable || !connected}
+                aria-label={t("label")}
+                aria-busy={busy}
+                aria-describedby={descriptionId}
+              >
+                {busy ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    data-testid="auto-group-spinner"
+                    className="text-ai motion-safe:animate-spin"
+                  />
+                ) : (
+                  <Sparkles aria-hidden="true" className="text-ai" />
+                )}
+              </Button>
+            </PopoverTrigger>
+          </Hint>
+        ) : (
+          <Hint label={description}>
+            {/* 押せない間も理由を出せるよう、ヒントは外側の枠で受ける。 */}
+            <span className="inline-flex">
               <PopoverTrigger asChild>
+                {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
                 <Button
                   type="button"
-                  variant={open ? "secondary" : "ghost"}
-                  size="icon-sm"
-                  className={triggerClassName}
+                  className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
                   disabled={unavailable || !connected}
-                  aria-label={t("label")}
                   aria-busy={busy}
                   aria-describedby={descriptionId}
                 >
@@ -126,39 +146,16 @@ export function AutoGroupButton({
                     <LoaderCircle
                       aria-hidden="true"
                       data-testid="auto-group-spinner"
-                      className="text-ai motion-safe:animate-spin"
+                      className="motion-safe:animate-spin"
                     />
                   ) : (
-                    <Sparkles aria-hidden="true" className="text-ai" />
+                    <Sparkles aria-hidden="true" />
                   )}
+                  {t("label")}
                 </Button>
               </PopoverTrigger>
-            </TooltipTrigger>
-            <TooltipContent side={side}>{t("label")}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <PopoverTrigger asChild>
-            {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
-            <Button
-              type="button"
-              className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
-              disabled={unavailable || !connected}
-              aria-busy={busy}
-              aria-describedby={descriptionId}
-              title={description}
-            >
-              {busy ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  data-testid="auto-group-spinner"
-                  className="motion-safe:animate-spin"
-                />
-              ) : (
-                <Sparkles aria-hidden="true" />
-              )}
-              {t("label")}
-            </Button>
-          </PopoverTrigger>
+            </span>
+          </Hint>
         )}
         <PopoverContent
           side={side}

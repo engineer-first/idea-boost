@@ -3,6 +3,7 @@
 import { Pause, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import type { FlowStep } from "@/contracts/room-flow";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -176,42 +177,42 @@ export function FlowBoardSample({
               else onSelect(key);
             };
             return (
-              <button
-                key={step.key}
-                type="button"
-                className={styles.dot}
-                data-kind={step.kind}
-                data-sample-dot={step.key}
-                aria-pressed={current}
-                aria-label={t("show", { step: stepName(step.key) })}
-                title={stepName(step.key)}
-                tabIndex={current || (index === 0 && !shownInSteps) ? 0 : -1}
-                onClick={() => choose(step.key)}
-                onKeyDown={(event) => {
-                  // Alt+← の「戻る」などブラウザの操作は奪わない。
-                  if (
-                    event.altKey ||
-                    event.ctrlKey ||
-                    event.metaKey ||
-                    event.shiftKey
-                  )
-                    return;
-                  const target = dotKeyTarget(event.key, index, steps.length);
-                  // 端で動かないキーでは、通しで見るを止めない。
-                  if (target === index) return;
-                  const next = target === null ? undefined : steps[target];
-                  if (!next) return;
-                  event.preventDefault();
-                  choose(next.key);
-                  // 広い幅では同じ印の並びが残るので、その場で隣の印へ移す。
-                  // 狭い幅で見本が別の行へ移るときは onSelectKeepingFocus が移った先へ渡す。
-                  const sibling =
-                    event.currentTarget.parentElement?.querySelector<HTMLElement>(
-                      `[data-sample-dot="${next.key}"]`,
-                    );
-                  sibling?.focus();
-                }}
-              />
+              <Hint key={step.key} label={stepName(step.key)}>
+                <button
+                  type="button"
+                  className={styles.dot}
+                  data-kind={step.kind}
+                  data-sample-dot={step.key}
+                  aria-pressed={current}
+                  aria-label={t("show", { step: stepName(step.key) })}
+                  tabIndex={current || (index === 0 && !shownInSteps) ? 0 : -1}
+                  onClick={() => choose(step.key)}
+                  onKeyDown={(event) => {
+                    // Alt+← の「戻る」などブラウザの操作は奪わない。
+                    if (
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey
+                    )
+                      return;
+                    const target = dotKeyTarget(event.key, index, steps.length);
+                    // 端で動かないキーでは、通しで見るを止めない。
+                    if (target === index) return;
+                    const next = target === null ? undefined : steps[target];
+                    if (!next) return;
+                    event.preventDefault();
+                    choose(next.key);
+                    // 広い幅では同じ印の並びが残るので、その場で隣の印へ移す。
+                    // 狭い幅で見本が別の行へ移るときは onSelectKeepingFocus が移った先へ渡す。
+                    const sibling =
+                      event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                        `[data-sample-dot="${next.key}"]`,
+                      );
+                    sibling?.focus();
+                  }}
+                />
+              </Hint>
             );
           })}
         </div>

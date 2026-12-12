@@ -3,6 +3,7 @@
 import { Check, CircleAlert, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 
@@ -84,43 +85,46 @@ function CopyInviteButtonContent({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleCopy}
-        disabled={pending}
-        aria-busy={pending}
-        // 見えている値を読み上げ名の先頭に含め、音声操作でも見えている文字で押せるようにする（WCAG 2.5.3）。
-        aria-label={
-          label ? t("copy", { item }) : t("copyWithValue", { item, value })
-        }
-        title={
+      <Hint
+        label={
           resultMessage ||
           (label ? t("copy", { item }) : t("copyValue", { item, value }))
         }
-        data-copy-state={state}
-        className={cn(
-          "inline-flex h-10 w-full min-w-0 max-w-full cursor-pointer items-center gap-3 rounded-lg border border-border bg-background px-3 text-left text-foreground outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted disabled:cursor-wait",
-          label && "justify-center gap-2",
-          className,
-        )}
       >
-        {label ? (
-          <span className="min-w-0 truncate text-base font-semibold">
-            {label}
-          </span>
-        ) : (
-          <span className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-wider">
-            {value}
-          </span>
-        )}
-        <Icon
-          aria-hidden="true"
+        <button
+          type="button"
+          onClick={handleCopy}
+          disabled={pending}
+          aria-busy={pending}
+          // 見えている値を読み上げ名の先頭に含め、音声操作でも見えている文字で押せるようにする（WCAG 2.5.3）。
+          aria-label={
+            label ? t("copy", { item }) : t("copyWithValue", { item, value })
+          }
+          data-copy-state={state}
           className={cn(
-            "size-4 shrink-0",
-            state === "error" && "text-destructive",
+            "inline-flex h-10 w-full min-w-0 max-w-full cursor-pointer items-center gap-3 rounded-lg border border-border bg-background px-3 text-left text-foreground outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted disabled:cursor-wait",
+            label && "justify-center gap-2",
+            className,
           )}
-        />
-      </button>
+        >
+          {label ? (
+            <span className="min-w-0 truncate text-base font-semibold">
+              {label}
+            </span>
+          ) : (
+            <span className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-wider">
+              {value}
+            </span>
+          )}
+          <Icon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0",
+              state === "error" && "text-destructive",
+            )}
+          />
+        </button>
+      </Hint>
       <span
         role="status"
         aria-live="polite"

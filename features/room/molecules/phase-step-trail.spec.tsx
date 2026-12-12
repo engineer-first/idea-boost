@@ -168,7 +168,7 @@ describe("PhaseStepTrail", () => {
     ).toBeNull();
   });
 
-  it("戻れるときは、終えた「個人」を押して確認の後に個人へ戻れる", () => {
+  it("戻れるときは、終えた「個人」を押して確認の後に個人へ戻れる", async () => {
     const onConfirm = vi.fn();
     render(
       <PhaseStepTrail
@@ -190,7 +190,10 @@ describe("PhaseStepTrail", () => {
     });
     // 常に出す文字は増やさず、名前はホバーのヒントで出す。
     expect(back).toHaveTextContent(/^個人$/);
-    expect(back).toHaveAttribute("title", "個人に戻って書き足す");
+    fireEvent.pointerMove(back, { pointerType: "mouse" });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "個人に戻って書き足す",
+    );
     expect(within(personal).queryByRole("img", { name: "完了" })).toBeNull();
 
     fireEvent.click(back);

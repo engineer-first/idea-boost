@@ -40,7 +40,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import {
   isIdeaMappingStep,
@@ -805,25 +805,26 @@ export function RoomBoardHeader({
   // 右上の操作欄で発表者と順番の表示の隣に置く。
   const handOffInAnnouncement = useSharingAnnouncementVisible();
   const handOffButton = (
-    <Button
-      type="button"
-      variant="outline"
-      className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton} ${handOffInAnnouncement ? "pointer-events-auto" : ""}`}
-      data-sharing-completion-cue={showSharingCompletionCue || undefined}
-      disabled={handOffDisabled}
-      data-unavailable={handOffDisabled || undefined}
-      title={isLastPresenter ? t("finishPresentation") : t("passToNext")}
-      onClick={() => {
-        if (showSharingCompletionCue)
-          setDismissedSharingTurnKey(sharingTurnKey);
-        onSharingAdvance?.("done");
-      }}
-    >
-      <span className={styles.completionMark} aria-hidden="true">
-        <Check className="size-3.5" strokeWidth={2.5} />
-      </span>
-      <span>{t("handOff")}</span>
-    </Button>
+    <Hint label={isLastPresenter ? t("finishPresentation") : t("passToNext")}>
+      <Button
+        type="button"
+        variant="outline"
+        className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton} ${handOffInAnnouncement ? "pointer-events-auto" : ""}`}
+        data-sharing-completion-cue={showSharingCompletionCue || undefined}
+        disabled={handOffDisabled}
+        data-unavailable={handOffDisabled || undefined}
+        onClick={() => {
+          if (showSharingCompletionCue)
+            setDismissedSharingTurnKey(sharingTurnKey);
+          onSharingAdvance?.("done");
+        }}
+      >
+        <span className={styles.completionMark} aria-hidden="true">
+          <Check className="size-3.5" strokeWidth={2.5} />
+        </span>
+        <span>{t("handOff")}</span>
+      </Button>
+    </Hint>
   );
   // フリーボードでも出す。流れが無いので自動では始めず、押した人が長さを選んで始め、時間切れの後も始め直せる。
   const showsTimer =
@@ -1070,97 +1071,98 @@ export function RoomBoardHeader({
             ) : (
               <Popover open={membersOpen} onOpenChange={setMembersOpen}>
                 <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                    aria-label={
-                      aiSeatCount > 0
-                        ? t("participantsCountWithAi", {
-                            count: members.length,
-                            ai: aiSeatCount,
-                          })
-                        : t("participantsCount", { count: members.length })
-                    }
-                    data-member-menu-origin
-                    title={t("openParticipants")}
-                  >
-                    <span
-                      className="flex items-center pl-2 max-[900px]:pl-0"
-                      aria-hidden="true"
+                  <Hint label={t("openParticipants")}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
+                      aria-label={
+                        aiSeatCount > 0
+                          ? t("participantsCountWithAi", {
+                              count: members.length,
+                              ai: aiSeatCount,
+                            })
+                          : t("participantsCount", { count: members.length })
+                      }
+                      data-member-menu-origin
                     >
-                      {hudMembers.slice(0, 10).map((member, index) => (
-                        <span
-                          key={member.userId}
-                          className={`relative ${
-                            index >= 3
-                              ? "hidden xl:inline-flex"
-                              : index >= 1
-                                ? "hidden lg:inline-flex"
-                                : "inline-flex"
-                          } ${index > 0 ? "-ml-2" : ""}`}
-                          style={{ zIndex: 10 - index }}
-                        >
-                          <MemberAvatar
-                            name={member.name}
-                            avatarId={member.avatarId}
-                            color={member.color}
-                            size={28}
-                            isMe={member.userId === currentUserId}
-                            isVotingComplete={completedMemberIds.includes(
-                              member.userId,
-                            )}
-                            completionLabel={completionLabel}
-                            isConnected={
-                              progress.progressRevision > 0
-                                ? progress.connectedUserIds.includes(
-                                    member.userId,
-                                  )
-                                : undefined
-                            }
-                          />
-                        </span>
-                      ))}
                       <span
-                        data-testid="member-overflow-indicator"
-                        className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
-                          members.length > 10
-                            ? "inline-flex"
-                            : members.length > 3
-                              ? "inline-flex xl:hidden"
-                              : members.length > 1
-                                ? "inline-flex lg:hidden"
-                                : "hidden"
-                        }`}
+                        className="flex items-center pl-2 max-[900px]:pl-0"
+                        aria-hidden="true"
                       >
-                        <span className="hidden xl:inline">
-                          +{Math.max(0, members.length - 10)}
-                        </span>
-                        <span className="hidden lg:inline xl:hidden">
-                          +{Math.max(0, members.length - 3)}
-                        </span>
-                        <span className="lg:hidden">
-                          +{Math.max(0, members.length - 1)}
-                        </span>
-                      </span>
-                      {aiSeatCount > 0 ? (
-                        <span
-                          data-testid="member-ai-seat-marks"
-                          className="ml-1 inline-flex items-center max-[900px]:hidden"
-                        >
-                          {Array.from({ length: aiSeatCount }, (_, index) => (
-                            <AiSeatMark
-                              // 席は名前を持たないので並びの位置で区別する。
-                              // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
-                              key={index}
+                        {hudMembers.slice(0, 10).map((member, index) => (
+                          <span
+                            key={member.userId}
+                            className={`relative ${
+                              index >= 3
+                                ? "hidden xl:inline-flex"
+                                : index >= 1
+                                  ? "hidden lg:inline-flex"
+                                  : "inline-flex"
+                            } ${index > 0 ? "-ml-2" : ""}`}
+                            style={{ zIndex: 10 - index }}
+                          >
+                            <MemberAvatar
+                              name={member.name}
+                              avatarId={member.avatarId}
+                              color={member.color}
                               size={28}
-                              className={index > 0 ? "-ml-2" : ""}
+                              isMe={member.userId === currentUserId}
+                              isVotingComplete={completedMemberIds.includes(
+                                member.userId,
+                              )}
+                              completionLabel={completionLabel}
+                              isConnected={
+                                progress.progressRevision > 0
+                                  ? progress.connectedUserIds.includes(
+                                      member.userId,
+                                    )
+                                  : undefined
+                              }
                             />
-                          ))}
+                          </span>
+                        ))}
+                        <span
+                          data-testid="member-overflow-indicator"
+                          className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
+                            members.length > 10
+                              ? "inline-flex"
+                              : members.length > 3
+                                ? "inline-flex xl:hidden"
+                                : members.length > 1
+                                  ? "inline-flex lg:hidden"
+                                  : "hidden"
+                          }`}
+                        >
+                          <span className="hidden xl:inline">
+                            +{Math.max(0, members.length - 10)}
+                          </span>
+                          <span className="hidden lg:inline xl:hidden">
+                            +{Math.max(0, members.length - 3)}
+                          </span>
+                          <span className="lg:hidden">
+                            +{Math.max(0, members.length - 1)}
+                          </span>
                         </span>
-                      ) : null}
-                    </span>
-                  </Button>
+                        {aiSeatCount > 0 ? (
+                          <span
+                            data-testid="member-ai-seat-marks"
+                            className="ml-1 inline-flex items-center max-[900px]:hidden"
+                          >
+                            {Array.from({ length: aiSeatCount }, (_, index) => (
+                              <AiSeatMark
+                                // 席は名前を持たないので並びの位置で区別する。
+                                // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
+                                key={index}
+                                size={28}
+                                className={index > 0 ? "-ml-2" : ""}
+                              />
+                            ))}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Button>
+                  </Hint>
                 </PopoverTrigger>
                 <PopoverContent
                   className="w-72"
@@ -1351,31 +1353,34 @@ export function RoomBoardHeader({
               >
                 <div className="mb-1">
                   {!outcomePublished && onRenameRoom ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-auto min-h-10 w-full items-center justify-between gap-2 px-2 py-2 text-left font-normal"
-                      // aria-label は付けない。付けると今のテーマ名が読み上げから消える。
-                      title={t("changeTheme")}
-                      disabled={isDisconnected || isLeaving || roomNameDisabled}
-                      onClick={() => {
-                        setRoomMenuOpen(false);
-                        onRenameRoom();
-                      }}
-                    >
-                      <span className="min-w-0 flex-1 break-all whitespace-normal text-base leading-6">
-                        <span className="text-muted-foreground">
-                          {t("theme")}
+                    <Hint label={t("changeTheme")}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-h-10 w-full items-center justify-between gap-2 px-2 py-2 text-left font-normal"
+                        // aria-label は付けない。付けると今のテーマ名が読み上げから消える。
+                        disabled={
+                          isDisconnected || isLeaving || roomNameDisabled
+                        }
+                        onClick={() => {
+                          setRoomMenuOpen(false);
+                          onRenameRoom();
+                        }}
+                      >
+                        <span className="min-w-0 flex-1 break-all whitespace-normal text-base leading-6">
+                          <span className="text-muted-foreground">
+                            {t("theme")}
+                          </span>
+                          <span className="font-medium">
+                            {roomName ?? t("unsetTheme")}
+                          </span>
                         </span>
-                        <span className="font-medium">
-                          {roomName ?? t("unsetTheme")}
-                        </span>
-                      </span>
-                      <Pencil
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </Button>
+                        <Pencil
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </Hint>
                   ) : (
                     <p className="min-w-0 break-all px-2 py-2 text-base leading-6">
                       <span className="text-muted-foreground">

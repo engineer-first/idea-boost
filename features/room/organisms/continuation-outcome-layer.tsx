@@ -3,6 +3,7 @@
 import { History } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { NEXT_STEPS_PICK_KEY, OUTCOME_MAP_PICK_KEY } from "../logic/board-ask";
@@ -87,17 +88,18 @@ export function ContinuationOutcomeLayer({
                 )}
               />
               {onOpenHistory ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label={tDetail("historyToggle")}
-                  title={tDetail("historyToggle")}
-                  disabled={disabled}
-                  onClick={onOpenHistory}
-                >
-                  <History aria-hidden="true" />
-                </Button>
+                <Hint label={tDetail("historyToggle")}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-label={tDetail("historyToggle")}
+                    disabled={disabled}
+                    onClick={onOpenHistory}
+                  >
+                    <History aria-hidden="true" />
+                  </Button>
+                </Hint>
               ) : null}
             </div>
           }

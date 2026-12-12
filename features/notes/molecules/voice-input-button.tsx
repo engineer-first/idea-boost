@@ -2,6 +2,7 @@
 
 import { LoaderCircle, Mic } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type {
   VoiceInputError,
@@ -53,35 +54,36 @@ export function VoiceInputButton({
       >
         {message}
       </span>
-      <button
-        type="button"
-        aria-label={t("label")}
-        // 準備中も押すと取り消せるので、聞いている間と同じく押した状態として示す。
-        aria-pressed={listening || preparing}
-        title={listening || preparing ? t("stop") : t("hint")}
-        disabled={disabled}
-        onClick={onToggle}
-        className={cn(
-          "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
-          listening &&
-            "bg-danger-soft text-danger-text ring-1 ring-danger/40 hover:bg-danger-soft hover:text-danger-text",
-        )}
-      >
-        {preparing ? (
-          <LoaderCircle
-            aria-hidden
-            className="size-4 motion-safe:animate-spin"
-          />
-        ) : (
-          <Mic aria-hidden className="size-4" />
-        )}
-        {listening ? (
-          <span
-            aria-hidden
-            className="absolute top-1 right-1 size-2 rounded-full bg-danger motion-safe:animate-pulse"
-          />
-        ) : null}
-      </button>
+      <Hint label={listening || preparing ? t("stop") : t("hint")}>
+        <button
+          type="button"
+          aria-label={t("label")}
+          // 準備中も押すと取り消せるので、聞いている間と同じく押した状態として示す。
+          aria-pressed={listening || preparing}
+          disabled={disabled}
+          onClick={onToggle}
+          className={cn(
+            "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+            listening &&
+              "bg-danger-soft text-danger-text ring-1 ring-danger/40 hover:bg-danger-soft hover:text-danger-text",
+          )}
+        >
+          {preparing ? (
+            <LoaderCircle
+              aria-hidden
+              className="size-4 motion-safe:animate-spin"
+            />
+          ) : (
+            <Mic aria-hidden className="size-4" />
+          )}
+          {listening ? (
+            <span
+              aria-hidden
+              className="absolute top-1 right-1 size-2 rounded-full bg-danger motion-safe:animate-pulse"
+            />
+          ) : null}
+        </button>
+      </Hint>
     </div>
   );
 }

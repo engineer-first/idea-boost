@@ -3,11 +3,7 @@
 import { ScrollText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 
 export type PrdCardToolProps = {
   buttonClassName: string;
@@ -27,21 +23,18 @@ export function PrdCardTool({
 }: PrdCardToolProps) {
   const t = useTranslations("app.prdCard");
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("tool")}
-          className={buttonClassName}
-          disabled={disabled}
-          onClick={onPress}
-        >
-          <ScrollText aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{t("toolHint")}</TooltipContent>
-    </Tooltip>
+    <Hint label={t("toolHint")} side={side}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("tool")}
+        className={buttonClassName}
+        disabled={disabled}
+        onClick={onPress}
+      >
+        <ScrollText aria-hidden="true" />
+      </Button>
+    </Hint>
   );
 }

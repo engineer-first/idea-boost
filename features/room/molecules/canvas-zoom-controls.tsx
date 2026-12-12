@@ -14,12 +14,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import toolMotion from "@/components/ui/tool-motion.module.css";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import type { BoardShapeKind } from "@/contracts/board-shape";
 import type {
   BoardStrokeColor,
@@ -207,133 +202,114 @@ export function CanvasZoomControls({
           >
             {showsToolSwitch ? (
               <>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant={
-                        interactionTool === "select" ? "secondary" : "ghost"
-                      }
-                      size="icon-sm"
-                      aria-label={t("selectTool")}
-                      className={toolButton}
-                      aria-pressed={interactionTool === "select"}
-                      disabled={toolDisabled}
-                      onClick={() => onToolChange("select")}
-                    >
-                      <MousePointer2
-                        aria-hidden="true"
-                        style={{ scale: TOOL_ICON_SCALE.select }}
-                      />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    {t("selectToolHint")}
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant={
-                        interactionTool === "hand" ? "secondary" : "ghost"
-                      }
-                      size="icon-sm"
-                      aria-label={t("handTool")}
-                      className={toolButton}
-                      aria-pressed={interactionTool === "hand"}
-                      disabled={toolDisabled}
-                      onClick={() => onToolChange("hand")}
-                    >
-                      <Hand
-                        aria-hidden="true"
-                        style={{ scale: TOOL_ICON_SCALE.hand }}
-                      />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-xs">
-                    {t("handToolHint")}
-                  </TooltipContent>
-                </Tooltip>
+                <Hint label={t("selectToolHint")} side="right">
+                  <Button
+                    type="button"
+                    variant={
+                      interactionTool === "select" ? "secondary" : "ghost"
+                    }
+                    size="icon-sm"
+                    aria-label={t("selectTool")}
+                    className={toolButton}
+                    aria-pressed={interactionTool === "select"}
+                    disabled={toolDisabled}
+                    onClick={() => onToolChange("select")}
+                  >
+                    <MousePointer2
+                      aria-hidden="true"
+                      style={{ scale: TOOL_ICON_SCALE.select }}
+                    />
+                  </Button>
+                </Hint>
+                <Hint
+                  label={t("handToolHint")}
+                  side="right"
+                  contentClassName="max-w-xs"
+                >
+                  <Button
+                    type="button"
+                    variant={interactionTool === "hand" ? "secondary" : "ghost"}
+                    size="icon-sm"
+                    aria-label={t("handTool")}
+                    className={toolButton}
+                    aria-pressed={interactionTool === "hand"}
+                    disabled={toolDisabled}
+                    onClick={() => onToolChange("hand")}
+                  >
+                    <Hand
+                      aria-hidden="true"
+                      style={{ scale: TOOL_ICON_SCALE.hand }}
+                    />
+                  </Button>
+                </Hint>
                 {showPenTool ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant={
-                          interactionTool === "pen" ? "secondary" : "ghost"
-                        }
-                        size="icon-sm"
-                        aria-label={t("penTool")}
-                        className={`${toolButton} relative`}
-                        aria-pressed={interactionTool === "pen"}
-                        data-pen-kind={penKind}
-                        disabled={toolDisabled}
-                        onClick={() => onToolChange("pen")}
-                      >
-                        <PenToolIcon kind={penKind} color={penColor} />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      {t("penToolHint")}
-                    </TooltipContent>
-                  </Tooltip>
+                  <Hint label={t("penToolHint")} side="right">
+                    <Button
+                      type="button"
+                      variant={
+                        interactionTool === "pen" ? "secondary" : "ghost"
+                      }
+                      size="icon-sm"
+                      aria-label={t("penTool")}
+                      className={`${toolButton} relative`}
+                      aria-pressed={interactionTool === "pen"}
+                      data-pen-kind={penKind}
+                      disabled={toolDisabled}
+                      onClick={() => onToolChange("pen")}
+                    >
+                      <PenToolIcon kind={penKind} color={penColor} />
+                    </Button>
+                  </Hint>
                 ) : null}
                 {showShapeTools
                   ? (["text", "shape"] as const).map((tool) => (
-                      <Tooltip key={tool}>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="button"
-                            variant={
-                              interactionTool === tool ? "secondary" : "ghost"
-                            }
-                            size="icon-sm"
-                            aria-label={t(
-                              tool === "text" ? "textTool" : "shapeTool",
-                            )}
-                            className={toolButton}
-                            aria-pressed={interactionTool === tool}
-                            data-shape-kind={
-                              tool === "shape" ? shapeKind : undefined
-                            }
-                            disabled={toolDisabled}
-                            onClick={() => onToolChange(tool)}
-                          >
-                            <BoardShapeIcon
-                              kind={tool === "text" ? "text" : shapeKind}
-                            />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">
-                          {t(tool === "text" ? "textTool" : "shapeTool")}
-                        </TooltipContent>
-                      </Tooltip>
+                      <Hint
+                        key={tool}
+                        label={t(tool === "text" ? "textTool" : "shapeTool")}
+                        side="right"
+                      >
+                        <Button
+                          type="button"
+                          variant={
+                            interactionTool === tool ? "secondary" : "ghost"
+                          }
+                          size="icon-sm"
+                          aria-label={t(
+                            tool === "text" ? "textTool" : "shapeTool",
+                          )}
+                          className={toolButton}
+                          aria-pressed={interactionTool === tool}
+                          data-shape-kind={
+                            tool === "shape" ? shapeKind : undefined
+                          }
+                          disabled={toolDisabled}
+                          onClick={() => onToolChange(tool)}
+                        >
+                          <BoardShapeIcon
+                            kind={tool === "text" ? "text" : shapeKind}
+                          />
+                        </Button>
+                      </Hint>
                     ))
                   : null}
                 {showVoteTool ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant={voteToolActive ? "secondary" : "ghost"}
-                        size="icon-sm"
-                        aria-label={t("voteTool")}
-                        className={toolButton}
-                        aria-pressed={voteToolActive}
-                        disabled={toolDisabled}
-                        onClick={onVoteToolToggle}
-                      >
-                        <Vote
-                          aria-hidden="true"
-                          style={{ scale: TOOL_ICON_SCALE.vote }}
-                        />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      {t("voteToolHint")}
-                    </TooltipContent>
-                  </Tooltip>
+                  <Hint label={t("voteToolHint")} side="right">
+                    <Button
+                      type="button"
+                      variant={voteToolActive ? "secondary" : "ghost"}
+                      size="icon-sm"
+                      aria-label={t("voteTool")}
+                      className={toolButton}
+                      aria-pressed={voteToolActive}
+                      disabled={toolDisabled}
+                      onClick={onVoteToolToggle}
+                    >
+                      <Vote
+                        aria-hidden="true"
+                        style={{ scale: TOOL_ICON_SCALE.vote }}
+                      />
+                    </Button>
+                  </Hint>
                 ) : null}
                 {imageTool?.(toolButton, "right")}
                 {promptTool?.(toolButton, "right")}
@@ -416,74 +392,62 @@ export function CanvasZoomBar({
       aria-label={t("canvasControls")}
       aria-description={description}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={disabled || zoom <= 0.01}
-            aria-label={t("zoomOut")}
-            className={toolButton}
-            onClick={onZoomOut}
-          >
-            <Minus aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t("zoomOutHint")}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={`${toolMotion.button} h-11 min-w-16 text-base tabular-nums max-[639px]:h-8 max-[639px]:min-w-14 max-[639px]:text-sm max-[399px]:min-w-12 max-[399px]:px-1`}
-            disabled={disabled}
-            aria-label={t("resetZoom", { percent: zoomPercent })}
-            onClick={onResetZoom}
-          >
-            {zoomPercent}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t("resetZoomHint")}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={disabled || zoom >= 4}
-            aria-label={t("zoomIn")}
-            className={toolButton}
-            onClick={onZoomIn}
-          >
-            <Plus aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t("zoomInHint")}</TooltipContent>
-      </Tooltip>
+      <Hint label={t("zoomOutHint")} side="top">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled || zoom <= 0.01}
+          aria-label={t("zoomOut")}
+          className={toolButton}
+          onClick={onZoomOut}
+        >
+          <Minus aria-hidden="true" />
+        </Button>
+      </Hint>
+      <Hint label={t("resetZoomHint")} side="top">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={`${toolMotion.button} h-11 min-w-16 text-base tabular-nums max-[639px]:h-8 max-[639px]:min-w-14 max-[639px]:text-sm max-[399px]:min-w-12 max-[399px]:px-1`}
+          disabled={disabled}
+          aria-label={t("resetZoom", { percent: zoomPercent })}
+          onClick={onResetZoom}
+        >
+          {zoomPercent}
+        </Button>
+      </Hint>
+      <Hint label={t("zoomInHint")} side="top">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled || zoom >= 4}
+          aria-label={t("zoomIn")}
+          className={toolButton}
+          onClick={onZoomIn}
+        >
+          <Plus aria-hidden="true" />
+        </Button>
+      </Hint>
       <span
         aria-hidden="true"
         className="mx-0.5 h-6 w-px bg-border max-[639px]:h-5 max-[399px]:hidden"
       />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={disabled}
-            aria-label={fitLabel ?? t("fitToNotes")}
-            className={toolButton}
-            onClick={onFitToNotes}
-          >
-            <Maximize2 aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t("fitToNotesHint")}</TooltipContent>
-      </Tooltip>
+      <Hint label={t("fitToNotesHint")} side="top">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          aria-label={fitLabel ?? t("fitToNotes")}
+          className={toolButton}
+          onClick={onFitToNotes}
+        >
+          <Maximize2 aria-hidden="true" />
+        </Button>
+      </Hint>
     </fieldset>
   );
 }

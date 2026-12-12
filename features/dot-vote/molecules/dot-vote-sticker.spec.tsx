@@ -59,6 +59,8 @@ describe("DotVoteSticker", () => {
         name: `「${label}」シール 1票を取り消す`,
       });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      // ヒントは Tab で移ったときに出す。
+      fireEvent.keyDown(document.body, { key: "Tab" });
       act(() => sticker.focus());
 
       const shown = await screen.findByRole("tooltip");
