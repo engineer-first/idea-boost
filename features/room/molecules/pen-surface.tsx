@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { BoardShape } from "@/contracts/board-shape";
 import {
   BOARD_STROKE_MAX_POINTS,
   type BoardStroke,
@@ -15,6 +16,10 @@ import {
   type BoardStrokeWidth,
   simplifyStrokePoints,
 } from "@/contracts/board-stroke";
+import {
+  findShapeAt,
+  findShapesAlongSegment,
+} from "../logic/board-shape-geometry";
 import { findStrokeAt, findStrokesAlongSegment } from "../logic/board-strokes";
 import type { CanvasCamera } from "../logic/canvas-camera";
 import { BoardStrokePath } from "./board-strokes";
@@ -52,10 +57,12 @@ export type PenSurfaceProps = {
   color: BoardStrokeColor;
   width: BoardStrokeWidth;
   strokes: readonly BoardStroke[];
+  // 板の図形・線・矢印・文字。消しゴムは線と同じく、なぞると薄くなり、離すと消える。
+  shapes?: readonly BoardShape[];
   // 描き終えた線（盤面の座標）。送った線の id を返し、送れなかったら null。
   onCommit: (points: number[]) => string | null;
-  // 消しゴムの 1 なぞり（離したとき）で消す線。1 回の取り消しで全部戻る単位。
-  onErase: (strokeIds: string[]) => void;
+  // 消しゴムの 1 なぞり（離したとき）で消す線と物。1 回の取り消しで全部戻る単位。
+  onErase: (strokeIds: string[], shapeIds: string[]) => void;
 };
 
 type Point = { x: number; y: number };
@@ -73,6 +80,8 @@ type EraserSession = {
 // 送った線は板に届くまで手元に描き続け、離した瞬間に線が消えて出直す（ちらつく）のを防ぐ。
 // 消しゴムは、なぞった線をその場で薄くし（消す予定の印）、離したときにまとめて消す。
 // Esc・Alt を押しながらなぞり直す・2 本目の指・途中で切れたなぞりでは、印を外して何も消さない。
+const NO_SHAPES: readonly BoardShape[] = [];
+
 export function PenSurface({
   disabled = false,
   camera,
@@ -81,6 +90,7 @@ export function PenSurface({
   color,
   width,
   strokes,
+  shapes = NO_SHAPES,
   onCommit,
   onErase,
 }: PenSurfaceProps) {
@@ -104,13 +114,19 @@ export function PenSurface({
   const trailRef = useRef<SVGPathElement>(null);
   const trail = useRef<{ x: number; y: number; t: number }[]>([]);
   const trailFrame = useRef<number | null>(null);
-  const present = new Set(strokes.map((stroke) => stroke.id));
+  const strokeIds = new Set(strokes.map((stroke) => stroke.id));
+  const shapeIds = new Set(shapes.map((shape) => shape.id));
+  const present = new Set([...strokeIds, ...shapeIds]);
   // ほかの人が先に消した線は、印から静かに外す。
   const markedIds = [...marks].filter((id) => present.has(id));
   const erasedIds = sentErase
     ? [...sentErase.ids].filter((id) => present.has(id))
     : [];
   if (sentErase && erasedIds.length === 0) setErasingSent(null);
+  const markedStrokes = markedIds.filter((id) => strokeIds.has(id));
+  const markedShapes = markedIds.filter((id) => shapeIds.has(id));
+  const erasedStrokes = erasedIds.filter((id) => strokeIds.has(id));
+  const erasedShapes = erasedIds.filter((id) => shapeIds.has(id));
   const [committed, setCommitted] = useState<readonly CommittedLine[]>([]);
   const arrived = committed.filter((line) =>
     strokes.some((stroke) => stroke.id === line.id),
@@ -234,12 +250,10 @@ export function PenSurface({
     session: EraserSession,
     to: Point,
   ): void {
-    const hits = findStrokesAlongSegment(
-      strokes,
-      session.last,
-      to,
-      session.reach,
-    );
+    const hits: { id: string }[] = [
+      ...findStrokesAlongSegment(strokes, session.last, to, session.reach),
+      ...findShapesAlongSegment(shapes, session.last, to, session.reach),
+    ];
     session.last = to;
     if (hits.length === 0) return;
     const current = marksRef.current;
@@ -257,9 +271,7 @@ export function PenSurface({
     const session = eraser.current;
     eraser.current = null;
     if (!session) return;
-    const ids = [...marksRef.current].filter((id) =>
-      strokes.some((stroke) => stroke.id === id),
-    );
+    const ids = [...marksRef.current].filter((id) => present.has(id));
     setMarks(new Set());
     if (ids.length === 0 || disabled) return;
     // 前に送ってまだ板から消えていない線も、続けて隠しておく。
@@ -267,7 +279,10 @@ export function PenSurface({
       ids: new Set([...(current?.ids ?? []), ...ids]),
       sentAt: Date.now(),
     }));
-    onErase(ids);
+    onErase(
+      ids.filter((id) => strokeIds.has(id)),
+      ids.filter((id) => shapeIds.has(id)),
+    );
   }
 
   // 消しゴムの丸を、指している所へ動かす（描き直さずに位置だけ変える）。
@@ -366,8 +381,11 @@ export function PenSurface({
             reach,
             moved: false,
           };
-          // 押しただけなら、その下のいちばん上の線 1 本に印を付ける。
-          const hit = event.altKey ? null : findStrokeAt(strokes, point, reach);
+          // 押しただけなら、その下のいちばん上の線 1 本（無ければいちばん前の物）に印を付ける。
+          const hit = event.altKey
+            ? null
+            : (findStrokeAt(strokes, point, reach) ??
+              findShapeAt(shapes, point, reach));
           setMarks(hit ? new Set([hit.id]) : new Set());
           moveCursor(event);
           pushTrail(event);
@@ -421,19 +439,31 @@ export function PenSurface({
       }}
     >
       {markedIds.length > 0 ? (
-        // 消す予定の線は、板の線をその場で薄くする（自分の画面だけ。板には送らない）。
+        // 消す予定の線と物は、板の上でその場に薄くする（自分の画面だけ。板には送らない）。
         <style data-testid="eraser-marks">
-          {strokeRule(markedIds, `stroke-opacity:${ERASE_MARK_OPACITY}`)}
-          {strokeRule(
-            markedIds,
-            `stroke-opacity:${ERASE_MARK_HIGHLIGHTER_OPACITY}`,
-            '[data-stroke-kind="highlighter"]',
-          )}
+          {markedStrokes.length > 0
+            ? strokeRule(markedStrokes, `stroke-opacity:${ERASE_MARK_OPACITY}`)
+            : null}
+          {markedStrokes.length > 0
+            ? strokeRule(
+                markedStrokes,
+                `stroke-opacity:${ERASE_MARK_HIGHLIGHTER_OPACITY}`,
+                '[data-stroke-kind="highlighter"]',
+              )
+            : null}
+          {markedShapes.length > 0
+            ? shapeRule(markedShapes, `opacity:${ERASE_MARK_OPACITY}`)
+            : null}
         </style>
       ) : null}
       {erasedIds.length > 0 ? (
         <style data-testid="eraser-erased">
-          {strokeRule(erasedIds, "visibility:hidden")}
+          {erasedStrokes.length > 0
+            ? strokeRule(erasedStrokes, "visibility:hidden")
+            : null}
+          {erasedShapes.length > 0
+            ? shapeRule(erasedShapes, "visibility:hidden")
+            : null}
         </style>
       ) : null}
       {erasing && !disabled ? (
@@ -494,6 +524,11 @@ function strokeRule(
   narrow = "",
 ): string {
   return `${ids.map((id) => `[data-stroke-id="${id}"]${narrow}`).join(",")}{${declaration}}`;
+}
+
+// 板の物（data-shape-id）の見た目を変える規則。印は物の透明度を置き換える（薄い物ほど消える物と分かるように）。
+function shapeRule(ids: readonly string[], declaration: string): string {
+  return `${ids.map((id) => `[data-shape-id="${id}"]`).join(",")}{${declaration}}`;
 }
 
 // 画面で 1px より近い点を捨て、それでも板が受ける点の数を超える長い線は、間を広げて収める。

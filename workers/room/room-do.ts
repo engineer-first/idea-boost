@@ -171,6 +171,7 @@ import {
 } from "./board-images";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
+import { boardShapeHandlers, listBoardShapes } from "./board-shapes";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
@@ -335,6 +336,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
+  ...boardShapeHandlers,
   ...boardImageHandlers,
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
@@ -1490,6 +1492,7 @@ export class RoomDO extends DurableObject {
         "phase_rollback_checkpoints",
         "recipe_consultations",
         "board_strokes",
+        "board_shapes",
         "board_branches",
         "note_content_history",
         "deleted_notes",
@@ -3064,6 +3067,7 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
+      shapes: phase.kind === "free" ? listBoardShapes(this.sql) : undefined,
       images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,

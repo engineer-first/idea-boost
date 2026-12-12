@@ -1854,6 +1854,8 @@
     "sharingFinished": "Sharing is finished",
     "penTool": "Pen",
     "penToolHint": "Draw with a pen (P) or highlighter (Shift+P)",
+    "textTool": "Text",
+    "shapeTool": "Shapes",
     "voteTool": "Vote",
     "voteToolHint": "Place stickers to vote. Press again to leave"
   },
@@ -2258,6 +2260,32 @@
       },
       "eraser": "Eraser",
       "undo": "Undo pen"
+    },
+    "shapes": {
+      "shapeToolbar": "Shape tools",
+      "textToolbar": "Text tools",
+      "kinds": {
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "triangle": "Triangle",
+        "line": "Line",
+        "arrow": "Arrow"
+      },
+      "fill": "Light fill",
+      "sizes": {
+        "s": "Small text",
+        "m": "Medium text",
+        "l": "Large text"
+      },
+      "menu": "Shape and text actions",
+      "opacity": "Opacity",
+      "front": "Bring to front",
+      "back": "Send to back",
+      "delete": "Delete",
+      "layer": "Shapes and text",
+      "editor": "Text",
+      "undo": "Undo shape and text change",
+      "redo": "Redo shape and text change"
     },
     "features": {
       "legend": "Tools to use",

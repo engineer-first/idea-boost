@@ -112,6 +112,7 @@ import {
   type CanvasPicks,
   type CanvasSelectionOptions,
   type CanvasTool,
+  isDrawingTool,
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
@@ -163,6 +164,7 @@ import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
   type BoardImagesSlot,
   RoomBoardCanvas,
+  type RoomBoardCanvasProps,
 } from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
 import { RoomBoardHeader } from "../organisms/room-board-header";
@@ -438,6 +440,8 @@ export type RoomBoardViewProps = {
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onEraseStrokes?: (strokeIds: string[]) => void;
   onRestoreStrokes?: (strokeIds: string[]) => void;
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。
+  shapeBoard?: RoomBoardCanvasProps["shapeBoard"];
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
   branches?: readonly BoardBranch[];
   onGrowBranch?: (
@@ -641,6 +645,7 @@ export function RoomBoardView({
   onAddStroke,
   onEraseStrokes,
   onRestoreStrokes,
+  shapeBoard,
   branches,
   onGrowBranch,
   branchDraftColor,
@@ -891,16 +896,17 @@ export function RoomBoardView({
     onAddStroke !== undefined &&
     isBoardFeatureOn(boardFeatures?.features, "pen");
   // スマホ縦のフリーボードは、押すたびに入る・やめるペンだけを選べる（手のひらは選択として扱う）。
-  const interactionTool: CanvasTool =
-    chosenTool === "pen"
-      ? penAvailable
-        ? "pen"
-        : "select"
-      : isPhoneBoard
-        ? "select"
-        : chosenTool;
+  // 文字・図形もペンと同じく、フリーボードでペンを使う設定のときだけ持てる。
+  const interactionTool: CanvasTool = isDrawingTool(chosenTool)
+    ? penAvailable
+      ? chosenTool
+      : "select"
+    : isPhoneBoard
+      ? "select"
+      : chosenTool;
   useEffect(() => {
-    if (!penAvailable && chosenTool === "pen") setInteractionTool("select");
+    if (!penAvailable && isDrawingTool(chosenTool))
+      setInteractionTool("select");
   }, [penAvailable, chosenTool]);
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
@@ -1338,7 +1344,9 @@ export function RoomBoardView({
   // 持ち替えられたかを返す。操作の途中などで持ち替えないときは false。
   function changeTool(tool: CanvasTool): boolean {
     if (
-      rootPressRef.current !== null ||
+      // 図形・文字を置き終えた（離した）ときは、盤面の押下が片付く前に選択へ戻す。
+      (rootPressRef.current !== null &&
+        !rootPressRef.current.owner.closest("[data-shape-surface]")) ||
       selection.hasGesture() ||
       interactions.hasPan?.() ||
       interactions.isNoteDragging ||
@@ -1354,8 +1362,8 @@ export function RoomBoardView({
       return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
-    // ペンに持ち替えたら投票・決定するモードから抜ける（シールや決定とペンを同時に持たない）。
-    if (tool === "pen") {
+    // ペン・文字・図形に持ち替えたら投票・決定するモードから抜ける（シールや決定と同時に持たない）。
+    if (isDrawingTool(tool)) {
       setFreeVoteMode(false);
       setFreeDecideMode(false);
     }
@@ -1365,7 +1373,7 @@ export function RoomBoardView({
   function toggleFreeVote(): void {
     const entering = !freeVoteMode;
     // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
-    if (entering && chosenTool === "pen" && !changeTool("select")) return;
+    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
     setFreeVoteMode(entering);
     if (entering) setFreeDecideMode(false);
     void captureAnalyticsEvent("free_board_vote_mode", {
@@ -1375,7 +1383,7 @@ export function RoomBoardView({
 
   function toggleFreeDecide(): void {
     const entering = !freeDecideMode;
-    if (entering && chosenTool === "pen" && !changeTool("select")) return;
+    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
     setFreeDecideMode(entering);
     if (entering) {
       setFreeVoteMode(false);
@@ -1462,7 +1470,7 @@ export function RoomBoardView({
           event.preventDefault();
           return;
         }
-        if (interactionTool === "hand" || interactionTool === "pen") {
+        if (interactionTool === "hand" || isDrawingTool(interactionTool)) {
           changeTool("select");
           event.preventDefault();
         }
@@ -1478,6 +1486,9 @@ export function RoomBoardView({
         event.preventDefault();
       } else if (key === "p" && penAvailable) {
         changeTool("pen");
+        event.preventDefault();
+      } else if (key === "t" && penAvailable && !event.shiftKey) {
+        changeTool("text");
         event.preventDefault();
       }
     }
@@ -3532,6 +3543,7 @@ export function RoomBoardView({
                 onAddStroke={onAddStroke}
                 onEraseStrokes={onEraseStrokes}
                 onRestoreStrokes={onRestoreStrokes}
+                shapeBoard={shapeBoard}
                 branches={branches}
                 onGrowBranch={onGrowBranch}
                 branchDraftColor={branchDraftColor}

@@ -321,6 +321,10 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "stroke:delete":
     case "stroke:erase":
     case "stroke:restore":
+    case "shape:add":
+    case "shape:update":
+    case "shape:delete":
+    case "shape:restore":
     case "image:place":
     case "image:delete":
     case "image:undelete":
@@ -417,6 +421,11 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "stroke:delete",
   "stroke:erase",
   "stroke:restore",
+  // 図形・線・矢印・文字を置く・直す・消す・戻す（board-shapes.ts）。
+  "shape:add",
+  "shape:update",
+  "shape:delete",
+  "shape:restore",
   // 画面のカードを動かす・並べる・消す・戻す（置くのは HTTP。board-images.ts）。
   "image:place",
   "image:delete",

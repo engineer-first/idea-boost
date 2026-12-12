@@ -42,6 +42,12 @@ import {
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
 import {
+  BOARD_SHAPE_LIMIT,
+  BoardShapeDraftSchema,
+  BoardShapeSchema,
+  BoardShapeUpdateSchema,
+} from "./board-shape";
+import {
   BOARD_STROKE_LIMIT,
   BoardStrokeDraftSchema,
   BoardStrokeSchema,
@@ -614,6 +620,25 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("stroke:restore"),
     strokeIds: z.array(z.guid()).min(1).max(BOARD_STROKE_LIMIT),
+  }),
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。id は置く人の画面で作り、置いた人と重なり順は RoomDO が決める。
+  // 書き換えは物ごとに全部の形を送る（後から届いたほうを残す）。消えた物・種類の違う書き換えは何もしない。
+  // 戻すのは id だけで、形と置いた人は RoomDO の控えから戻す（画面に書き換えさせない）。
+  z.strictObject({
+    type: z.literal("shape:add"),
+    shape: BoardShapeDraftSchema,
+  }),
+  z.strictObject({
+    type: z.literal("shape:update"),
+    shapes: z.array(BoardShapeUpdateSchema).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:delete"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:restore"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
   }),
   // フリーボードの画面のカード。置くのは HTTP（中身が大きい）で、ここでは動かす・並べる・消す・戻すだけ。
   // 動かすのも「横に並べる」も、その取り消しも、位置と大きさをまとめて送る。誰の画面でも動かせる。
@@ -1266,6 +1291,18 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     strokeId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("shape:added"),
+    shape: BoardShapeSchema,
+  }),
+  z.strictObject({
+    type: z.literal("shape:updated"),
+    shapes: z.array(BoardShapeSchema).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:deleted"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
     type: z.literal("image:added"),
     image: BoardImageSchema,
   }),
@@ -1417,6 +1454,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
+    // フリーボードの図形・線・矢印・文字（ADR 0060）。欠落は旧サーバーかフリーボード以外。
+    shapes: z.array(BoardShapeSchema).optional(),
     // フリーボードの画面のカード。欠落は旧サーバーかフリーボード以外。
     images: z.array(BoardImageSchema).optional(),
     // フリーボードの枝。欠落は旧サーバーかフリーボード以外。

@@ -21,6 +21,7 @@ import {
 } from "@/contracts/board-features";
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
@@ -284,6 +285,30 @@ export function applyBoardStrokeServerMessage(
   return state;
 }
 
+// フリーボードの図形・線・矢印・文字（ADR 0060）。真実は RoomDO にあり、置いた人の画面も届いた物で描く。
+// 並びは重なり順（後ろから前へ）。板に無い物の書き換え（消した後に届いた書き換え）は足さない。
+export function applyBoardShapeServerMessage(
+  state: BoardShape[],
+  message: ServerMessage,
+): BoardShape[] {
+  if (message.type === "snapshot") return sortBoardShapes(message.shapes ?? []);
+  if (message.type === "shape:added")
+    return state.some((shape) => shape.id === message.shape.id)
+      ? state
+      : sortBoardShapes([...state, message.shape]);
+  if (message.type === "shape:updated") {
+    const updated = new Map(message.shapes.map((shape) => [shape.id, shape]));
+    return sortBoardShapes(
+      state.map((shape) => updated.get(shape.id) ?? shape),
+    );
+  }
+  if (message.type === "shape:deleted") {
+    const deleted = new Set(message.shapeIds);
+    return state.filter((shape) => !deleted.has(shape.id));
+  }
+  return state;
+}
+
 // フリーボードの画面のカード。真実は RoomDO にあり、置いた人の画面も届いた位置で描く（ADR 0046）。
 export function applyBoardImageServerMessage(
   state: BoardImage[],
@@ -458,6 +483,9 @@ export function applyMemberServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
@@ -572,6 +600,9 @@ export function applyVotingCompletionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
@@ -690,6 +721,9 @@ export function applyDecisionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
@@ -822,6 +856,9 @@ export function applyPhaseServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":

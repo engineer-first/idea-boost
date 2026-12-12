@@ -5,7 +5,7 @@ import {
 
 type Point = { x: number; y: number };
 
-function distanceToSegment(
+export function distanceToSegment(
   point: Point,
   ax: number,
   ay: number,
@@ -65,8 +65,8 @@ function cross(
   return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 }
 
-// 2 つの区間の間のいちばん短い長さ。交わっていれば 0。
-function distanceBetweenSegments(
+// 2 つの区間の間のいちばん短い長さ。交わっていれば 0。図形の消しゴムの当たり（board-shape-geometry.ts）でも使う。
+export function distanceBetweenSegments(
   a: Point,
   b: Point,
   cx: number,

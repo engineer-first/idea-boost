@@ -1620,6 +1620,8 @@
     "sharingFinished": "発表は終わりました",
     "penTool": "ペン",
     "penToolHint": "ペンで描く（P）・蛍光ペン（Shift＋P）",
+    "textTool": "文字",
+    "shapeTool": "図形",
     "voteTool": "投票",
     "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
   },
@@ -2024,6 +2026,32 @@
       },
       "eraser": "消しゴム",
       "undo": "ペンの操作を取り消す"
+    },
+    "shapes": {
+      "shapeToolbar": "図形の道具",
+      "textToolbar": "文字の道具",
+      "kinds": {
+        "rect": "四角",
+        "ellipse": "丸",
+        "triangle": "三角",
+        "line": "線",
+        "arrow": "矢印"
+      },
+      "fill": "うすく塗る",
+      "sizes": {
+        "s": "小さい字",
+        "m": "ふつうの字",
+        "l": "大きい字"
+      },
+      "menu": "選んだ図形と文字の操作",
+      "opacity": "透明度",
+      "front": "前へ",
+      "back": "後ろへ",
+      "delete": "消す",
+      "layer": "図形と文字",
+      "editor": "文字",
+      "undo": "図形と文字の操作を元に戻す",
+      "redo": "図形と文字の操作をやり直す"
     },
     "features": {
       "legend": "使う道具",

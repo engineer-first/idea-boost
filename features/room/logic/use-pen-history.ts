@@ -2,8 +2,12 @@
 
 import { useCallback, useState } from "react";
 
-// 1 回の操作。描いた線は 1 本、消しゴムは 1 なぞりで消した線のまとまり。
-type Entry = { kind: "draw" | "erase"; strokeIds: string[] };
+// 1 回の操作。描いた線は 1 本、消しゴムは 1 なぞりで消した線と物（図形・文字）のまとまり。
+type Entry = {
+  kind: "draw" | "erase";
+  strokeIds: string[];
+  shapeIds?: string[];
+};
 
 // 覚えておく操作の数。取り消しを押し続けても、古い操作まで遡りすぎない。
 const HISTORY_LIMIT = 50;
@@ -12,7 +16,10 @@ export type PenHistory = {
   canUndo: boolean;
   canRedo: boolean;
   recordDraw: (strokeId: string) => void;
-  recordErase: (strokeIds: readonly string[]) => void;
+  recordErase: (
+    strokeIds: readonly string[],
+    shapeIds?: readonly string[],
+  ) => void;
   undo: () => void;
   redo: () => void;
 };
@@ -23,9 +30,13 @@ export type PenHistory = {
 export function usePenHistory({
   erase,
   restore,
+  eraseShapes,
+  restoreShapes,
 }: {
   erase: (strokeIds: string[]) => void;
   restore: (strokeIds: string[]) => void;
+  eraseShapes?: (shapeIds: string[]) => void;
+  restoreShapes?: (shapeIds: string[]) => void;
 }): PenHistory {
   const [undoStack, setUndoStack] = useState<readonly Entry[]>([]);
   const [redoStack, setRedoStack] = useState<readonly Entry[]>([]);
@@ -43,9 +54,13 @@ export function usePenHistory({
       [record],
     ),
     recordErase: useCallback(
-      (strokeIds: readonly string[]) => {
-        if (strokeIds.length > 0)
-          record({ kind: "erase", strokeIds: [...strokeIds] });
+      (strokeIds: readonly string[], shapeIds: readonly string[] = []) => {
+        if (strokeIds.length > 0 || shapeIds.length > 0)
+          record({
+            kind: "erase",
+            strokeIds: [...strokeIds],
+            ...(shapeIds.length > 0 ? { shapeIds: [...shapeIds] } : {}),
+          });
       },
       [record],
     ),
@@ -55,7 +70,10 @@ export function usePenHistory({
       setUndoStack(undoStack.slice(0, -1));
       setRedoStack([...redoStack, entry]);
       if (entry.kind === "draw") erase(entry.strokeIds);
-      else restore(entry.strokeIds);
+      else {
+        if (entry.strokeIds.length > 0) restore(entry.strokeIds);
+        if (entry.shapeIds) restoreShapes?.(entry.shapeIds);
+      }
     },
     redo: () => {
       const entry = redoStack.at(-1);
@@ -63,7 +81,10 @@ export function usePenHistory({
       setRedoStack(redoStack.slice(0, -1));
       setUndoStack([...undoStack, entry]);
       if (entry.kind === "draw") restore(entry.strokeIds);
-      else erase(entry.strokeIds);
+      else {
+        if (entry.strokeIds.length > 0) erase(entry.strokeIds);
+        if (entry.shapeIds) eraseShapes?.(entry.shapeIds);
+      }
     },
   };
 }

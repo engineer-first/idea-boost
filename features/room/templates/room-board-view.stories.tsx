@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { BOARD_BRANCH_GAP_X } from "@/contracts/board-branch";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
 import type { FreePresentationState } from "@/contracts/free-presentation";
@@ -28,11 +29,13 @@ import {
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import { useCanvasCamera } from "../logic/use-canvas-camera";
 import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
@@ -2838,6 +2841,81 @@ export const FreeBoardPen: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "ペン" }));
     await expect(
       await canvas.findByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeVisible();
+  },
+};
+
+// フリーボードの文字と図形（ADR 0060）。送った操作をそのまま受け取ったことにして、置いた物を手元に反映する。
+function FreeBoardShapesRender(args: Parameters<typeof RoomBoardView>[0]) {
+  const help = useBoardHelp(args.phase);
+  const [shapes, setShapes] = useState<BoardShape[]>(SAMPLE_SCREEN_SHAPES);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: ME,
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return (
+    <RoomBoardView
+      {...args}
+      help={help}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
+}
+
+// 図形の道具を選んだところ。下の帯に 四角・丸・三角｜線・矢印｜色｜うすく塗る が出る。
+export const FreeBoardShapes: Story = {
+  name: "フリーボード：図形",
+  render: FreeBoardShapesRender,
+  args: {
+    ...FreeBoardPen.args,
+    strokes: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "図形" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "図形の道具" }),
+    ).toBeVisible();
+  },
+};
+
+// 文字の道具を選んだところ。下の帯に 大きさ 3 つ｜色 が出る。
+export const FreeBoardText: Story = {
+  name: "フリーボード：文字",
+  render: FreeBoardShapesRender,
+  args: FreeBoardShapes.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "文字" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "文字の道具" }),
     ).toBeVisible();
   },
 };
