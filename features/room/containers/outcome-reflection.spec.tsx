@@ -418,6 +418,33 @@ it("依頼文を作っている間は何をしているかを出し、できた�
     ["ai_finished", { feature: "outcome-artifact", result: "failed" }],
   ]);
 });
+it("作った調査の手順は、ほかの入口へ移って戻っても消えず、作り直さない（ADR 0063）", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(empty()))
+    .mockResolvedValueOnce(Response.json(reflectionResponseFixture()));
+  vi.stubGlobal("fetch", fetch);
+  render(<OutcomeReflection roomId="room" />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "調査の手順を作る" }),
+  );
+  await screen.findByText(reflectionPlanFixture().method);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
+  fireEvent.click(screen.getByRole("button", { name: "ほかの AI で形にする" }));
+  fireEvent.click(screen.getByRole("button", { name: "次のアクションに戻る" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "AI で調査の手順を作る" }),
+  );
+  expect(screen.getByText(reflectionPlanFixture().method)).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "調査の手順を作る" }),
+  ).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
 it("保存済みの手順があるときの生成の失敗では、手順が残っていると伝える", async () => {
   const fetch = vi
     .fn()

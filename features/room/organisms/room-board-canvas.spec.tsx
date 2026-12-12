@@ -1118,6 +1118,45 @@ describe("RoomBoardCanvas", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([1, 2, 3, 4])(
+    "付箋には書いた人の名前を出さない（1-%i、DESIGN.md）",
+    (step) => {
+      const authorId = "22222222-2222-4222-8222-222222222222";
+      const note = buildNote({ authorId, content: "朝の通学がつらい" });
+      setup({
+        phase: buildPhaseStep(step),
+        permissions: getBoardPermissions(buildPhaseStep(step)),
+        notes: [note],
+        decision: buildDecision({ noteId: note.id, decidedBy: authorId }),
+        remoteCursors: [
+          {
+            userId: authorId,
+            name: "Taro",
+            color: "green",
+            x: 120,
+            y: 240,
+            draggingNoteId: null,
+            lastSeenAt: Date.now(),
+            isIdle: false,
+          },
+        ],
+      });
+
+      // 名前はカーソルにだけ出し、付箋の文字・読み上げの名前・ツールチップには出さない。
+      expect(screen.getByText("Taro")).toBeInTheDocument();
+      const stickies = document.querySelectorAll('[data-slot="sticky-note"]');
+      expect(stickies.length).toBeGreaterThan(0);
+      for (const sticky of stickies) {
+        expect(sticky.textContent).not.toContain("Taro");
+        for (const element of [sticky, ...sticky.querySelectorAll("*")]) {
+          for (const attribute of ["aria-label", "title", "alt"]) {
+            expect(element.getAttribute(attribute) ?? "").not.toContain("Taro");
+          }
+        }
+      }
+    },
+  );
+
   it("pointer captureを失ったらキャンバスのパンを終了する", () => {
     const { props } = setup();
     fireEvent.lostPointerCapture(screen.getByTestId("board-scroller"));
