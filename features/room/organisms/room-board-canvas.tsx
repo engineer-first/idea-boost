@@ -212,6 +212,10 @@ import {
 } from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
 
+// スマホ縦の図形・文字の操作は2段になるので、上の帯に隠れないよう、上に出すのに要る余白を
+// 1段の付箋の操作（120px）より操作1段ぶん広げる。
+const SHAPE_ACTIONS_PHONE_TOP_CLEARANCE = 176;
+
 // 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 票の札の層。付箋の重なり順（決定・除外で変わる）と別に、どの付箋より前に描く。
@@ -3112,6 +3116,10 @@ export function RoomBoardCanvas({
                   const anchor = selectionActionsAnchor(
                     selectedShapes.map((shape) => shapeBounds(shape)),
                     liveCameraValue,
+                    undefined,
+                    isPhoneBoard
+                      ? SHAPE_ACTIONS_PHONE_TOP_CLEARANCE
+                      : undefined,
                   );
                   const texts = selectedShapes.filter(
                     (shape) => shape.kind === "text",

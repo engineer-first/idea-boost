@@ -2285,7 +2285,8 @@
       "layer": "Shapes and text",
       "editor": "Text",
       "undo": "Undo shape and text change",
-      "redo": "Redo shape and text change"
+      "redo": "Redo shape and text change",
+      "redoName": "Redo"
     },
     "features": {
       "legend": "Tools to use",

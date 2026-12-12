@@ -2312,7 +2312,7 @@ export function RoomBoard({
               popUndoOrder();
               boardShapes.redo();
             },
-            redoName: undefined,
+            redoName: shapeMessages("redoName"),
             redoDescription: shapeMessages("redo"),
           }
         : {}),
