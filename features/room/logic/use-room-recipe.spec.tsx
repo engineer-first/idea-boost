@@ -6,6 +6,7 @@ import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { stepKeyOf } from "@/contracts/step-minutes";
 import {
   peekPendingMindMapCenter,
+  peekPendingRoomRecipe,
   savePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
 import { roomSetupOf } from "./room-setup";
@@ -14,16 +15,32 @@ import { useRoomRecipe } from "./use-room-recipe";
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 
-function setup(ready: boolean, ideasOnlyReady = true, customReady = true) {
+function setup(
+  ready: boolean,
+  ideasOnlyReady = true,
+  customReady = true,
+  loaded = ready,
+) {
   const replaceSkippedSteps = vi.fn();
   const changeStepMinutes = vi.fn();
   const chooseFreeBoard = vi.fn();
   const chooseIdeasOnly = vi.fn();
   const applyCustomSetup = vi.fn();
   const hook = renderHook(
-    ({ ready, ideasOnlyReady, customReady }) =>
+    ({
+      ready,
+      ideasOnlyReady,
+      customReady,
+      loaded,
+    }: {
+      ready: boolean;
+      ideasOnlyReady: boolean;
+      customReady: boolean;
+      loaded?: boolean;
+    }) =>
       useRoomRecipe({
         roomId,
+        loaded: loaded ?? ready,
         ready,
         ideasOnlyReady,
         customReady,
@@ -35,7 +52,14 @@ function setup(ready: boolean, ideasOnlyReady = true, customReady = true) {
         chooseFreeBoard,
         chooseIdeasOnly,
       }),
-    { initialProps: { ready, ideasOnlyReady, customReady } },
+    {
+      initialProps: { ready, ideasOnlyReady, customReady, loaded } as {
+        ready: boolean;
+        ideasOnlyReady: boolean;
+        customReady: boolean;
+        loaded?: boolean;
+      },
+    },
   );
   return {
     replaceSkippedSteps,
@@ -164,5 +188,42 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
     expect(chooseFreeBoard).not.toHaveBeenCalled();
+  });
+});
+
+// 当てる前の開始待ちは既定（本流）の設定なので、待っている間は進み方を描かせない。
+describe("選んだ進み方を当てるまで待っているかを返す", () => {
+  it("控えが無ければ、つなぐ前から待たない", () => {
+    const { result } = setup(false);
+    expect(result.current).toBe(false);
+  });
+
+  it("控えがあれば、当てるまで待ち、当てた描画で待ちを終える", () => {
+    savePendingRoomRecipe(roomId, "free-board");
+    const { result, rerender, chooseFreeBoard } = setup(false);
+    expect(result.current).toBe(true);
+    rerender({ ready: true, ideasOnlyReady: true, customReady: true });
+    expect(chooseFreeBoard).toHaveBeenCalledOnce();
+    expect(result.current).toBe(false);
+  });
+
+  it("状態が届いても当てられない控えは、残したまま待つのをやめる", () => {
+    savePendingRoomRecipe(roomId, "ideas-only");
+    const { result, rerender } = setup(true, false);
+    expect(result.current).toBe(false);
+    rerender({
+      ready: true,
+      ideasOnlyReady: false,
+      customReady: true,
+      loaded: true,
+    });
+    expect(result.current).toBe(false);
+    expect(peekPendingRoomRecipe(roomId)).toBe("ideas-only");
+  });
+
+  it("状態が届く前に当てられない控えは、届くまで待つ", () => {
+    savePendingRoomRecipe(roomId, "ideas-only");
+    const { result } = setup(false, false, true, false);
+    expect(result.current).toBe(true);
   });
 });

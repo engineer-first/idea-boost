@@ -86,6 +86,9 @@ export type RoomLobbyViewProps = {
   boardFeatures?: BoardFeatureControls;
   noteStyle?: NoteStyleControls;
   connectedUserIds?: readonly string[];
+  // 進み方（本流・アイデアだけ出す・フリーボードなど）が決まったか。決まる前は、どれかの進み方に
+  // 見える中身（全体の流れ・進み方の説明・選択肢）を描かない。既定は決まっている。
+  settingsLoaded?: boolean;
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
   recipeConsult?: RecipeConsultControls & {
     apply: (
@@ -121,6 +124,7 @@ export function RoomLobbyView({
   flowSteps,
   connectedUserIds,
   recipeConsult,
+  settingsLoaded = true,
   boardMode,
   startPhase,
   boardFeatures,
@@ -159,7 +163,13 @@ export function RoomLobbyView({
         <header className={styles.header}>
           <div className={styles.roomTitle}>
             {/* 状態が届く前に「テーマ未設定」と仮表示しない。高さは保って見出しの跳ねを防ぐ。 */}
-            <h1 aria-busy={roomName && !roomName.loaded ? true : undefined}>
+            <h1
+              aria-busy={
+                (roomName && !roomName.loaded) || (!roomName && !settingsLoaded)
+                  ? true
+                  : undefined
+              }
+            >
               {roomName ? (
                 roomName.loaded ? (
                   <button
@@ -179,8 +189,10 @@ export function RoomLobbyView({
                 ) : (
                   "\u00a0"
                 )
-              ) : (
+              ) : settingsLoaded ? (
                 t("roomFallback")
+              ) : (
+                "\u00a0"
               )}
             </h1>
           </div>
@@ -327,6 +339,7 @@ export function RoomLobbyView({
         {/* PC では左の列に置く。時間の打ち替えは開始より後でよいので、読み上げ・Tab の順も開始の後。 */}
         <LobbyFlowGuide
           className={styles.guide}
+          loading={!settingsLoaded}
           stepMinutes={stepMinutes?.stepMinutes}
           onStepMinutesChange={stepMinutes?.change}
           stepMinutesDisabled={

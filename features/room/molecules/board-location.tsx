@@ -12,7 +12,11 @@ import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
 import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
 import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
-import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
+import {
+  stepNameKeyAt,
+  useBoardFlowSteps,
+  useBoardFlowStepsKnown,
+} from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
 const WIDE_QUERY = "(width >= 900px)";
@@ -117,6 +121,8 @@ export function BoardLocation({
   // アイデアから始めた部屋は、通らない課題・問いのフェーズのステップも数えない。
   // 並べ替えたルームは、その並びの順に数え、その位置の種類の名前で示す（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
+  // 並びが届く前は、既定の並びから出したステップの名前・次・進み具合が違う進み方のことがある。
+  const flowKnown = useBoardFlowStepsKnown();
   const currentPosition =
     phase.kind === "step"
       ? flowSteps.findIndex(
@@ -255,13 +261,13 @@ export function BoardLocation({
                     className={styles.currentStep}
                     data-testid="board-location-step"
                   >
-                    {stepLabel}
+                    {flowKnown ? stepLabel : "\u00a0"}
                   </span>
                 </>
               ) : (
                 <span className={styles.currentPhase}>{title}</span>
               )}
-              {phase.kind === "step" && !outcomePublished && (
+              {phase.kind === "step" && flowKnown && !outcomePublished && (
                 <span className={styles.next}>
                   {t("next")}
                   {translate(`nextLabels.${nextLabelKeyOf(phase, flowSteps)}`)}
@@ -276,7 +282,7 @@ export function BoardLocation({
             >
               <path d="M2 4h8L6 8z" fill="currentColor" />
             </svg>
-            {phase.kind === "step" && !isPhoneBoard ? (
+            {phase.kind === "step" && flowKnown && !isPhoneBoard ? (
               <span
                 role="progressbar"
                 aria-label={t("progressLabel")}

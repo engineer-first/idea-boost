@@ -1541,3 +1541,158 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(screen.getByRole("radio", { name: "フリーボード" })).toBeDisabled();
   });
 });
+
+// 作るときに選んだ進み方は、つないだ後に作った本人のタブが送って決まる。決まる前に既定（本流）の
+// 流れを描くと、フリーボードやアイデアだけ出すで作っても、本流の画面が一瞬見える（2026-12-12 オーナーの収録）。
+// 途中のコミットも見逃さないよう、DOM に足された文字をすべて控えて調べる。
+describe("選んだ進み方が決まる前に、別の進み方の画面を描かない", () => {
+  afterEach(() => sessionStorage.clear());
+
+  // 書き換わる前の文字（oldValue）と外された要素の中身も控え、後から消えた表示も数える。
+  function recordGuideTexts() {
+    const texts: string[] = [];
+    const collect = (records: MutationRecord[]) => {
+      for (const record of records) {
+        if (record.type === "characterData") texts.push(record.oldValue ?? "");
+        for (const node of [...record.addedNodes, ...record.removedNodes])
+          texts.push(node.textContent ?? "");
+      }
+    };
+    const observer = new MutationObserver(collect);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
+    return () => {
+      collect(observer.takeRecords());
+      texts.push(document.body.textContent ?? "");
+      observer.disconnect();
+      const joined = texts.join("\n");
+      return {
+        // 全体の流れの「3フェーズ・約80分」のような合計。描いた流れごとに違う。
+        overviews: [...new Set(joined.match(/\dフェーズ・約\d+分/g) ?? [])],
+        flowTitle: joined.includes("全体の流れ"),
+        howTo: joined.includes("各ステップのやることをやる"),
+      };
+    };
+  }
+
+  function snapshotWith(extra: Record<string, unknown>) {
+    return {
+      type: "snapshot",
+      phaseRevision: 0,
+      notes: [],
+      members: [],
+      phase: buildLobbyPhase(),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: Date.now(),
+      roomName: null,
+      stepMinutes: {},
+      skippedSteps: [],
+      boardMode: "flow",
+      startPhase: 1,
+      boardFeatures: { pen: true },
+      noteStyle: "sticky",
+      ideaMapSettings: { axisLabels: null, background: "grid" },
+      ...extra,
+    };
+  }
+
+  function openAfterRecording(extra: Record<string, unknown> = {}) {
+    const stop = recordGuideTexts();
+    const { socket } = renderStart({ open: false });
+    act(() => socket.simulateOpen());
+    act(() => socket.simulateServerMessage(snapshotWith(extra)));
+    return stop();
+  }
+
+  it("フリーボードで作ったら、状態が届く前も届いた直後も、全体の流れと進み方の説明を描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "free-board");
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("マインドマップで作ったら、全体の流れと進み方の説明を描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "mind-map");
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("アイデアだけ出すで作ったら、アイデアのフェーズだけの流れしか描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    const seen = openAfterRecording();
+    expect(seen.overviews).toEqual(["1フェーズ・約31分"]);
+    expect(
+      screen.getByRole("radio", { name: "アイデアだけ出す" }),
+    ).toBeChecked();
+  });
+
+  it.each(["thorough", "balanced", "quick", "express"] as const)(
+    "見本（%s）で作ったら、その見本の流れしか描かない",
+    (recipe) => {
+      savePendingRoomRecipe(ROOM_ID, recipe);
+      const seen = openAfterRecording();
+      expect(seen.overviews).toHaveLength(1);
+      expect(seen.overviews[0]).toBe(
+        screen.getByText(/\dフェーズ・約\d+分/).textContent,
+      );
+    },
+  );
+
+  it("自分で組み立てた流れで作ったら、組み立てた流れしか描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, startPhase: 3, skippedSteps: ["3-3"] },
+    });
+    const seen = openAfterRecording();
+    expect(seen.overviews).toHaveLength(1);
+    expect(seen.overviews[0]).toMatch(/^1フェーズ/);
+  });
+
+  it("自分で組み立てたフリーボードで作ったら、全体の流れを描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, boardMode: "free", noteStyle: "bubble" },
+    });
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+  });
+
+  it("招待から入った人・読み込み直した人には、届いた進み方（フリーボード）だけを描く", () => {
+    const seen = openAfterRecording({ boardMode: "free" });
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("招待から入った人・読み込み直した人には、届いた進み方（アイデアだけ出す）だけを描く", () => {
+    const seen = openAfterRecording({ startPhase: 3 });
+    expect(seen.overviews).toEqual(["1フェーズ・約31分"]);
+  });
+
+  it("状態が届くまでは、進み方の見出しだけを出して中身を描かない", () => {
+    renderStart({ open: false });
+    const guide = screen.getByTestId("lobby-flow-guide");
+    expect(guide).toHaveAttribute("aria-busy", "true");
+    expect(within(guide).queryAllByRole("radio")).toEqual([]);
+    expect(
+      within(guide).getByRole("heading", { name: "進み方" }),
+    ).toBeVisible();
+  });
+
+  it("状態が届いても控えを当てられないサーバーなら、待ち続けず届いた設定を見せる", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    // 始めるフェーズを配らない旧サーバー。
+    openAfterRecording({ startPhase: undefined });
+    expect(screen.getByTestId("lobby-flow-guide")).not.toHaveAttribute(
+      "aria-busy",
+    );
+    expect(takePendingRoomRecipe(ROOM_ID)).toBe("ideas-only");
+  });
+});

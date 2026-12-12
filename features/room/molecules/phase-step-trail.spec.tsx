@@ -223,3 +223,23 @@ describe("PhaseStepTrail", () => {
     ).toBeDisabled();
   });
 });
+
+// ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びを仮に描くと、
+// 「投票だけで決める」などの部屋で通らないステップが一瞬見える（2026-12-12 オーナーの指摘）。
+describe("ステップの並びが届く前", () => {
+  it("ステップを並べず、フェーズの名前だけを出す", () => {
+    render(
+      <SkippedStepsProvider skippedSteps={[]} known={false}>
+        <PhaseStepTrail phase={buildPhaseStep(1, 1)} />
+      </SkippedStepsProvider>,
+    );
+    expect(
+      within(
+        screen.getByRole("list", { name: "①課題のステップ" }),
+      ).queryAllByRole("listitem"),
+    ).toEqual([]);
+    expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
+      "①課題",
+    );
+  });
+});

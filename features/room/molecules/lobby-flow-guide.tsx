@@ -100,6 +100,9 @@ type StartChoice = (typeof START_CHOICES)[number];
 
 export type LobbyFlowGuideProps = {
   className?: string;
+  // 進み方がまだ決まっていない（ルームの状態が届く前・作るときに選んだ進み方を当てる前）。
+  // 既定の本流を仮に描くと、フリーボードなどを選んだ人に違う進み方が一瞬見えるので、見出しだけを出す。
+  loading?: boolean;
   // ルームの中の進み方（次へ・まって！）の説明を出すか。ホームで流れを組み立てる画面では出さない。
   showHowTo?: boolean;
   // 全体の流れの合計のすぐ下に置く操作（流れを組み立てる画面の「全体の時間を合わせる」）。
@@ -472,7 +475,32 @@ function GhostContent({
   );
 }
 
-export function LobbyFlowGuide({
+export function LobbyFlowGuide(props: LobbyFlowGuideProps) {
+  return props.loading ? (
+    <LobbyFlowGuideLoading className={props.className} />
+  ) : (
+    <LobbyFlowGuideContent {...props} />
+  );
+}
+
+// 決まる前の欄。枠と見出しはどの進み方でも同じなので、そこだけを同じ位置に描く。
+function LobbyFlowGuideLoading({ className }: { className?: string }) {
+  const t = useTranslations("app.lobbyFlow");
+  return (
+    <ScrollRegion
+      aria-label={t("aria")}
+      aria-busy="true"
+      className={className ? `${styles.guide} ${className}` : styles.guide}
+      data-testid="lobby-flow-guide"
+    >
+      <div className={styles.inner}>
+        <h2 className={styles.title}>{t("howTo")}</h2>
+      </div>
+    </ScrollRegion>
+  );
+}
+
+function LobbyFlowGuideContent({
   className,
   showHowTo = true,
   totalAction,

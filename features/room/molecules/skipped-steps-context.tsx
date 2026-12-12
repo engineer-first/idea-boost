@@ -15,24 +15,35 @@ import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 // 真実は RoomDO にあり、ここは useRoomState が畳み込んだ値をそのまま渡すだけ。
 const SkippedStepsContext = createContext<SkippedSteps>([]);
 const FlowStepsContext = createContext<FlowSteps | null>(null);
+// 外したステップ・並びがルームから届いたか。届く前の既定の並びは、選んだ進み方と違うことがある。
+const FlowStepsKnownContext = createContext(true);
 
 export function SkippedStepsProvider({
   skippedSteps,
   flowSteps = null,
+  known = true,
   children,
 }: {
   skippedSteps: SkippedSteps;
   // ルームのステップの並び（ADR 0045）。渡さなければ外したステップから今と同じ並びを作る。
   flowSteps?: FlowSteps | null;
+  // ルームの状態（snapshot）が届いたか。届く前は、並びで変わる表示（ステップの並び・次・進み具合）を描かない。
+  known?: boolean;
   children: ReactNode;
 }) {
   return (
     <SkippedStepsContext.Provider value={skippedSteps}>
       <FlowStepsContext.Provider value={flowSteps}>
-        {children}
+        <FlowStepsKnownContext.Provider value={known}>
+          {children}
+        </FlowStepsKnownContext.Provider>
       </FlowStepsContext.Provider>
     </SkippedStepsContext.Provider>
   );
+}
+
+export function useBoardFlowStepsKnown(): boolean {
+  return useContext(FlowStepsKnownContext);
 }
 
 function useBoardSkippedSteps(): SkippedSteps {

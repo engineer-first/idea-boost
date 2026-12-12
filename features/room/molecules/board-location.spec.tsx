@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { BoardLocation } from "./board-location";
 import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
-import { StartPhaseProvider } from "./skipped-steps-context";
+import {
+  SkippedStepsProvider,
+  StartPhaseProvider,
+} from "./skipped-steps-context";
 
 type Listener = (event: { matches: boolean }) => void;
 
@@ -112,5 +115,24 @@ describe("アイデアから始めた部屋の現在地", () => {
     expect(screen.queryByTestId("board-phase-1")).toBeNull();
     expect(screen.queryByTestId("board-phase-2")).toBeNull();
     expect(screen.getByTestId("board-phase-3")).toBeInTheDocument();
+  });
+});
+
+// ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びから次のステップや
+// 進み具合を出すと、選んだのと違う進み方が一瞬見える（2026-12-12 オーナーの指摘）。
+describe("ステップの並びが届く前の現在地", () => {
+  it("フェーズだけを出し、ステップの名前・次のステップ・進み具合は描かない", () => {
+    render(
+      <SkippedStepsProvider skippedSteps={[]} known={false}>
+        <BoardLocation phase={buildPhaseStep(1)} />
+      </SkippedStepsProvider>,
+    );
+    const card = screen.getByTestId("board-location-card");
+    expect(card).toHaveTextContent("課題");
+    expect(card).not.toHaveTextContent("次：");
+    expect(screen.getByTestId("board-location-step")).toHaveTextContent(
+      /^\s*$/,
+    );
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });
