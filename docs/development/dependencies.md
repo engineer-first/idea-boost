@@ -74,9 +74,9 @@ assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だ�
 外す条件が人の記憶やIssueの順番待ちに頼らず、条件がそろった時点でループが動く形にする。
 
 - **上流の新しい版を待つ条件**（例：OpenNextがnext 16.5に対応する、#1744）は、待つ部品の更新を `renovate.json` で自動マージから外し、まとめPRから分ける（`automerge: false`・専用の `groupName`、`description` に止めたルールとIssueを書く）。`package.json` の版は範囲でなく固定にする。範囲のままだと週1回のlockfileメンテナンスが範囲内で先に上げて自動マージし、単独の更新PRが出ないため。その部品の新しい版が出ると、Renovateが単独の更新PRを作り、自動マージの対象外として build が拾う。build はそのPRのブランチで止めた更新も入れて（止めるルールを外し、`npm install <部品>@<版>`）、必須チェックと同じ `npm run smoke` を回す。緑なら、止めるルールと部品のルールを同じPRで外してマージし、Issueを閉じる。緑なら部品の版の固定も範囲に戻してよい。赤なら止めた更新を戻して部品の更新だけを確かめてマージし、Issueに試した版と結果をコメントする。Issueには `loop:ready` を付けない（上流が出るまでbuildが拾っても終われないため）
-- **こちらの移行が先に要る条件**は、ループが拾える bead にする（[beads](../loop/reference.md#beads)）
+- **こちらの移行が先に要る条件**は、ループが拾える `loop:ready` の Issue にする（[待ち行列](../loop/reference.md#待ち行列)）
 
-権限が無くて進めない場合だけ `needs-human` を付けて報告する。Renovate のPRには元の bead が無く、replan は `blocked` のPRを見ないので、`blocked` は付けない。2回流して実らなかったら、その周回で「止める」を選ぶ。
+権限が無くて進めない場合だけ `needs-human` を付けて報告する。Renovate のPRには元の Issue が無く、replan は `blocked` のPRを見ないので、`blocked` は付けない。2回流して実らなかったら、その周回で「止める」を選ぶ。
 
 自動マージが不具合のまま取り込んだ場合（必須チェックが見落とした不具合）は、その範囲の `automerge` を `false` に戻して原因を調べ、検査を足してから戻す。
 

@@ -3,6 +3,7 @@
 // 使い方: node scripts/loop/precheck.mts <build|polish|patrol|mend|release|replan>
 //         node scripts/loop/precheck.mts next build [--skip N,N]   build が流す1件を JSON で返す
 //         node scripts/loop/precheck.mts claim <Issue番号> <worktree>  着手し、ほかの周回と重なっていないか確かめる
+//         node scripts/loop/precheck.mts intake   replan が loop:ready を付けるか決める人の Issue を JSON で返す
 //   automation からは origin/develop の precheck.mts を一時ディレクトリへ書き出して実行する。
 //   ほかのファイルを import しない（1ファイルだけを書き出して動かすため）。
 import { execFileSync } from "node:child_process";
@@ -12,17 +13,15 @@ import { fileURLToPath } from "node:url";
 export type Decision = { run: boolean; reason: string };
 
 /** 起こす理由に添える対象の番号。1行に収めるため5件まで */
-/** Issue・PR は番号（#N）、bead は ID（ib-xxx）で並べる */
-type Ref = number | string;
-const numbersOf = (xs: Ref[] | undefined): string => {
+const numbersOf = (xs: number[] | undefined): string => {
   if (!xs?.length) return "";
   const head = xs
     .slice(0, 5)
-    .map((n) => (typeof n === "number" ? `#${n}` : n))
+    .map((n) => `#${n}`)
     .join(", ");
   return xs.length > 5 ? `${head} ほか${xs.length - 5}件` : head;
 };
-const withNumbers = (reason: string, xs: Ref[] | undefined) =>
+const withNumbers = (reason: string, xs: number[] | undefined) =>
   xs?.length ? `${reason}（${numbersOf(xs)}）` : reason;
 
 export type PatrolState = {
@@ -94,8 +93,11 @@ export function isScrumRecord(i: TypedIssue): boolean {
 
 /** メンバーとして書いた Issue だけを人の頼みとして取り込む（README の原則7） */
 const MEMBER_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
-/** 取り込まない印。提案・人の手待ち・記録は GitHub のまま扱う */
+/** 取り込まない印。列に入った・提案・人の手待ち・記録 */
 const INTAKE_STOP_LABELS = [
+  "loop:ready",
+  "claimed",
+  "blocked",
   "loop:skip",
   "loop:hold",
   "loop:proposal",
@@ -115,22 +117,21 @@ export type IntakeIssue = TypedIssue & {
 };
 
 /**
- * replan が bead に取り込む人の Issue（ADR 0043 の第2段）：メンバーが書き、学校の記録でなく、
- * 止める印が無く、担当者がオーナーか未設定で、人の open PR が無く、まだ bead にしていない（imported は取り込んだ Issue 番号）。
+ * replan が `loop:ready` を付けるか決める人の Issue：メンバーが書き、学校の記録でなく、
+ * 列に入っておらず止める印も無く、担当者がオーナーか未設定で、人の open PR が無い。
  */
-export function isIntakeCandidate(
-  i: IntakeIssue,
-  actor: string,
-  imported: Set<number>,
-): boolean {
-  if (imported.has(i.number)) return false;
+export function isIntakeCandidate(i: IntakeIssue, actor: string): boolean {
   if (isScrumRecord(i)) return false;
   if (!MEMBER_ASSOCIATIONS.includes(i.authorAssociation)) return false;
-  // 人が loop:ready を付けた提案は、選ばれたものとして取り込む
-  const stops = i.labels.includes("loop:ready")
-    ? INTAKE_STOP_LABELS.filter((l) => l !== "loop:proposal")
-    : INTAKE_STOP_LABELS;
-  if (stops.some((l) => i.labels.includes(l))) return false;
+  if (INTAKE_STOP_LABELS.some((l) => i.labels.includes(l))) return false;
+  return noHumanWork(i, actor);
+}
+
+/** 人の作業を奪わない：担当者がオーナーか未設定で、人の open PR が紐づいていない */
+function noHumanWork(
+  i: { assignees: string[]; linkedPrs?: (Labels & { author: string })[] },
+  actor: string,
+): boolean {
   // ループはオーナーのアカウントで動くので、作者だけでなく loop ラベルでループの PR を見分ける
   if (
     (i.linkedPrs ?? []).some(
@@ -139,6 +140,37 @@ export function isIntakeCandidate(
   )
     return false;
   return i.assignees.every((a) => a === actor);
+}
+
+/** build の列（`loop:ready`）の1件 */
+export type ReadyIssue = TypedIssue & {
+  assignees: string[];
+  /** GitHub の blocked-by で結ばれた前提のうち open の数 */
+  openBlockers?: number;
+  /** この Issue を閉じる open PR */
+  linkedPrs?: (Labels & { author: string })[];
+};
+
+/** `loop:ready` に付いていても build が拾わない印 */
+const READY_STOP_LABELS = [
+  "claimed",
+  "blocked",
+  "needs-human",
+  "loop:skip",
+  "loop:hold",
+];
+
+/**
+ * build が拾ってよい Issue：`loop:ready` があり、着手中・詰まり・人の手待ち・除外・保留が無く、
+ * 学校の記録でなく、blocked-by の前提が閉じていて、人の作業と重ならない。
+ * ラベルを付けられるのは collaborators と AI だけなので、外の人の Issue は誰かが付けるまで拾わない。
+ */
+export function isReady(i: ReadyIssue, actor: string): boolean {
+  if (!i.labels.includes("loop:ready")) return false;
+  if (isScrumRecord(i)) return false;
+  if (READY_STOP_LABELS.some((l) => i.labels.includes(l))) return false;
+  if ((i.openBlockers ?? 0) > 0) return false;
+  return noHumanWork(i, actor);
 }
 
 type Run = { status: string; conclusion: string };
@@ -258,65 +290,34 @@ export type NextPr = Item &
     autoMerge?: boolean;
     settled?: boolean;
   };
+export type NextIssue = Item & ReadyIssue & { createdAt: string };
 export type Next =
   | ({ kind: "pr" } & Item)
-  | {
-      kind: "bead";
-      id: string;
-      title: string;
-      labels: string[];
-      priority: number;
-    }
+  | ({ kind: "issue"; labels: string[] } & Item)
   | { kind: "none"; reason: string };
 
-/** `bd ready --json --brief` の1行。beads は AI 同士の仕事の列（ADR 0043） */
-export type ReadyBead = {
-  id: string;
-  title: string;
-  status: string;
-  /** 0 が最優先（P0） */
-  priority: number;
-  labels?: string[];
-  created_at: string;
-};
+/** 優先度のラベル：`P0`（S1・本番で進めない）→ `P1`（所見の S2 など）→ ほか */
+const issueRank = (i: Labels) =>
+  i.labels.includes("P0") ? 0 : i.labels.includes("P1") ? 1 : 2;
 
-/** bead に付けると build が拾わない印。GitHub の `loop:hold`・`needs-human`・`loop:skip` に当たる */
-export const BEAD_STOP_LABELS = ["hold", "needs-human", "skip"];
-
-export function isReadyBead(b: ReadyBead): boolean {
-  return (
-    b.status === "open" &&
-    !BEAD_STOP_LABELS.some((l) => (b.labels ?? []).includes(l))
-  );
-}
-
-export const isBeadId = (s: string) =>
-  /^[a-z][a-z0-9]*-[a-z0-9][a-z0-9.]*$/.test(s);
-
-/** `bd update --claim` が断ったときの標準エラーから、先に持った周回を読む */
-export function beadClaimHolder(stderr: string): string | undefined {
-  return /already claimed by (.+)/.exec(stderr)?.[1]?.trim();
-}
-
-/** bead を流す順：優先度 → 古い順 */
-const sortBeads = (xs: ReadyBead[]) =>
+/** Issue を流す順：優先度 → 古い順 */
+const sortIssues = <T extends NextIssue>(xs: T[]) =>
   [...xs].sort(
     (a, b) =>
-      a.priority - b.priority ||
-      Date.parse(a.created_at) - Date.parse(b.created_at),
+      issueRank(a) - issueRank(b) ||
+      Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
 
 /**
  * build がこの周回で流す1件。止まっている PR（いちばん長く動いていないもの）を先に、
- * 無ければ拾える bead を優先度 → 古い順で1件。skip は本文を読んで見送った番号と ID。
+ * 無ければ拾える Issue を優先度 → 古い順で1件。skip は本文を読んで見送った番号。
  */
 export function pickNext(s: {
   prs: NextPr[];
-  /** beads の列（ADR 0043） */
-  beads?: ReadyBead[];
+  issues: NextIssue[];
   actor: string;
   now: number;
-  skip?: Ref[];
+  skip?: number[];
 }): Next {
   const skip = new Set(s.skip ?? []);
   const pr = s.prs
@@ -324,21 +325,44 @@ export function pickNext(s: {
     .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))[0];
   if (pr)
     return { kind: "pr", number: pr.number, title: pr.title, url: pr.url };
-  const bead = sortBeads(
-    (s.beads ?? []).filter((b) => !skip.has(b.id) && isReadyBead(b)),
+  const issue = sortIssues(
+    s.issues.filter((i) => !skip.has(i.number) && isReady(i, s.actor)),
   )[0];
-  if (bead)
+  if (issue)
     return {
-      kind: "bead",
-      id: bead.id,
-      title: bead.title,
-      labels: bead.labels ?? [],
-      priority: bead.priority,
+      kind: "issue",
+      number: issue.number,
+      title: issue.title,
+      url: issue.url,
+      labels: issue.labels,
     };
-  return {
-    kind: "none",
-    reason: "止まっている PR も拾える bead も無い",
-  };
+  return { kind: "none", reason: "止まっている PR も拾える loop:ready も無い" };
+}
+
+const CLAIM = /^claimed by ib build \/ (\S+)/;
+const CLAIM_RACE_MS = 15 * 60_000;
+
+/**
+ * ラベルでの着手は原子的でないので、claim を書いた後に読み直して持ち主を決める。
+ * 自分の claim の前後15分にある、ループのアカウントの claim のうち最も早い周回が持つ。
+ * それより前の claim は、その周回が claimed を付けていたので今回の選択に残らない（外された後の古い claim）。
+ */
+export function claimHolder(
+  comments: Comment[],
+  actor: string,
+  mine: string,
+): string | undefined {
+  const claims = comments
+    .filter((c) => c.author === actor)
+    .flatMap((c) => {
+      const wt = CLAIM.exec(c.body)?.[1];
+      return wt ? [{ wt, at: Date.parse(c.createdAt) }] : [];
+    });
+  const own = claims.filter((c) => c.wt === mine).at(-1);
+  if (!own) return undefined;
+  return claims
+    .filter((c) => Math.abs(c.at - own.at) <= CLAIM_RACE_MS)
+    .sort((a, b) => a.at - b.at)[0]?.wt;
 }
 
 export type BuildState = {
@@ -347,12 +371,12 @@ export type BuildState = {
   openLoopPrs: number;
   maxOpenLoopPrs: number;
   ready: number;
-  /** 止まっている PR（isStalledPr）の数。新しい bead より先に流す */
+  /** 止まっている PR（isStalledPr）の数。新しい Issue より先に流す */
   stalledPrs: number;
   /** 止まっている PR の番号（流す順） */
   stalledPrNumbers?: number[];
-  /** 拾える bead の ID（流す順） */
-  readyNumbers?: Ref[];
+  /** 拾える Issue の番号（流す順） */
+  readyNumbers?: number[];
 };
 
 export function decideBuild(s: BuildState): Decision {
@@ -374,9 +398,12 @@ export function decideBuild(s: BuildState): Decision {
   return s.ready > 0
     ? {
         run: true,
-        reason: withNumbers(`拾える bead が ${s.ready} 件`, s.readyNumbers),
+        reason: withNumbers(
+          `拾える loop:ready が ${s.ready} 件`,
+          s.readyNumbers,
+        ),
       }
-    : { run: false, reason: "拾える bead が無い" };
+    : { run: false, reason: "拾える loop:ready が無い" };
 }
 
 export type PolishState = Omit<
@@ -472,30 +499,26 @@ export function isSelectableProposal(
   );
 }
 
+/**
+ * replan は材料があるときだけ起こす。列が少ないだけでは起こさない（材料が無い周回は何も作れない）。
+ * 材料：取り込む人の Issue、選べる提案、詰まった Issue（`blocked`）、3時間動きの無い着手（`claimed`）。
+ */
 export function decideReplan(s: {
   stopped: boolean;
-  ready: number;
-  blocked: number;
-  /** 選べる提案の数（isSelectableProposal） */
-  proposals?: number;
-  /** bead に取り込む人の Issue の数（isIntakeCandidate） */
+  /** `loop:ready` を付けるか決める人の Issue の数（isIntakeCandidate） */
   intake?: number;
   intakeNumbers?: number[];
-  readyNumbers?: Ref[];
-  blockedNumbers?: Ref[];
+  /** 選べる提案の数（isSelectableProposal） */
+  proposals?: number;
   proposalNumbers?: number[];
+  /** `loop:ready` と `blocked` の付いた open の Issue の数 */
+  blocked?: number;
+  blockedNumbers?: number[];
+  /** `claimed` のまま3時間動きが無く、ループの open PR も無い Issue の数 */
+  staleClaims?: number;
+  staleClaimNumbers?: number[];
 }): Decision {
   if (s.stopped) return STOPPED;
-  if (s.ready < 3)
-    return {
-      run: true,
-      reason: withNumbers(`拾える bead が ${s.ready} 件`, s.readyNumbers),
-    };
-  if (s.blocked >= 3)
-    return {
-      run: true,
-      reason: withNumbers(`blocked が ${s.blocked} 件`, s.blockedNumbers),
-    };
   if ((s.intake ?? 0) > 0)
     return {
       run: true,
@@ -504,12 +527,25 @@ export function decideReplan(s: {
         s.intakeNumbers,
       ),
     };
+  if ((s.blocked ?? 0) > 0)
+    return {
+      run: true,
+      reason: withNumbers(`blocked が ${s.blocked} 件`, s.blockedNumbers),
+    };
+  if ((s.staleClaims ?? 0) > 0)
+    return {
+      run: true,
+      reason: withNumbers(
+        `3時間動きの無い着手が ${s.staleClaims} 件`,
+        s.staleClaimNumbers,
+      ),
+    };
   if ((s.proposals ?? 0) > 0)
     return {
       run: true,
       reason: withNumbers(`選べる提案が ${s.proposals} 件`, s.proposalNumbers),
     };
-  return { run: false, reason: "待ち行列は足りている" };
+  return { run: false, reason: "整える材料が無い" };
 }
 
 type Comment = { author: string; body: string; createdAt: string };
@@ -540,98 +576,6 @@ function gh(args: string[]): string {
   }).trim();
 }
 const ghJson = <T,>(args: string[]): T => JSON.parse(gh(args) || "null") as T;
-
-/**
- * bd（beads）を呼ぶ。bd が無い PC と、beads を初期化していないリポジトリでは undefined を返し、
- * GitHub の Issue だけで今までどおり回す（beads を外せばループは元の形に戻る）。それ以外の失敗は投げ、readBdJson・claimBeadWith が受ける。
- */
-function bd(args: string[]): string | undefined {
-  try {
-    return execFileSync("bd", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 30_000,
-    }).trim();
-  } catch (e) {
-    const err = e as { code?: string; stderr?: string };
-    if (err.code === "ENOENT") return undefined;
-    if (
-      /No active beads workspace|no beads database found/i.test(
-        err.stderr ?? "",
-      )
-    )
-      return undefined;
-    throw e;
-  }
-}
-/** bd の失敗を標準エラーの1行にする（stdout は precheck の判定の1行に使う） */
-const warnStderr = (m: string) => console.error(m);
-const firstLine = (e: unknown) =>
-  String((e as { stderr?: string }).stderr || (e as Error).message || e)
-    .trim()
-    .split("\n")[0];
-
-/**
- * bd の JSON を読む。bd が無い・未初期化は空。それ以外の失敗（ロック・タイムアウト・壊れた JSON）は
- * undefined を返して標準エラーに1行出す（周回は落とさない）。
- */
-export function tryReadBdJson<T>(
-  run: () => string | undefined,
-  warn: (m: string) => void = warnStderr,
-): T[] | undefined {
-  try {
-    const out = run();
-    if (!out) return [];
-    const v = JSON.parse(out) as unknown;
-    if (!Array.isArray(v)) throw new Error("bd の出力が配列でない");
-    return v as T[];
-  } catch (e) {
-    warn(`beads を読めなかった: ${firstLine(e)}`);
-    return undefined;
-  }
-}
-/** 読めなければ空の列として続ける（止まっている PR を流す周回は止めない） */
-export const readBdJson = <T,>(
-  run: () => string | undefined,
-  warn: (m: string) => void = warnStderr,
-): T[] => tryReadBdJson<T>(run, warn) ?? [];
-/**
- * beads の控えを、公開リポジトリの外の控え先（`bd backup init` で決めた場所）へ送る（ADR 0043 の第3段）。
- * 控え先が無い PC では何もしない。失敗しても周回は止めず、標準エラーに1行出す。
- */
-export function syncBeadsBackup(
-  run: () => string | undefined,
-  warn: (m: string) => void = warnStderr,
-): boolean {
-  try {
-    return run() !== undefined;
-  } catch (e) {
-    const line = firstLine(e);
-    if (!/no backup destination configured/i.test(line))
-      warn(`beads の控えを送れなかった: ${line}`);
-    return false;
-  }
-}
-
-const tryBdJson = <T,>(args: string[]) =>
-  tryReadBdJson<T>(() => bd([...args, "--json"]));
-const bdJson = <T,>(args: string[]): T[] => tryBdJson<T>(args) ?? [];
-
-/** build が拾える bead（止める印の付いたものを除く）。流す順 */
-function readyBeads(): ReadyBead[] {
-  return sortBeads(
-    bdJson<ReadyBead>([
-      "ready",
-      "--brief",
-      "-n",
-      "0",
-      "--exclude-type",
-      "epic",
-      "--exclude-label",
-      BEAD_STOP_LABELS.join(","),
-    ]).filter(isReadyBead),
-  );
-}
 
 type Labeled = { labels: { name: string }[] };
 const labelsOf = (xs: Labeled[]) =>
@@ -752,8 +696,8 @@ function openPrs(): NextPr[] {
 }
 
 /** 止まっている PR の番号を、pickNext が流す順（動いていない時間が長い順）で */
-const stalledPrNumbers = () =>
-  openPrs()
+const stalledPrNumbers = (prs: NextPr[] = openPrs()) =>
+  prs
     .filter((pr) => isStalledPr(pr, ACTOR, Date.now()))
     .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
     .map((pr) => pr.number);
@@ -826,42 +770,100 @@ function openIssues(): IntakeIssue[] {
     }));
 }
 
-/**
- * bead にした人の Issue の番号（閉じた bead も含む。`external_ref` が `gh-<番号>`）。
- * beads を読めなければ undefined にし、取り込みを止める（読めないまま取り込むと二重になる）。
- */
-function importedIssueNumbers(): Set<number> | undefined {
-  const xs = tryBdJson<{ external_ref?: string }>(["list", "--all", "-n", "0"]);
-  if (!xs) return undefined;
-  return new Set(
-    xs.flatMap((b) => {
-      const n = /^gh-(\d+)$/.exec(b.external_ref ?? "")?.[1];
-      return n ? [Number(n)] : [];
-    }),
+/** replan が `loop:ready` を付けるか決める人の Issue（古い順） */
+function intakeIssues(): IntakeIssue[] {
+  return openIssues().filter((i) => isIntakeCandidate(i, ACTOR));
+}
+
+type ListedIssue = {
+  number: number;
+  title: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+  labels: { name: string }[];
+  issueType: { name: string } | null;
+  parent: { number: number } | null;
+  assignees: { login: string }[];
+  blockedBy: { nodes: { state: string }[] };
+  closedByPullRequestsReferences: { number: number }[];
+};
+
+/** ラベルの付いた open の Issue。検索 API ではなく `gh issue list --label` で読む（複数のラベルは全部付いたもの） */
+const listIssues = (labels: string[]) =>
+  ghJson<ListedIssue[]>([
+    "issue",
+    "list",
+    "-R",
+    REPO,
+    "--state",
+    "open",
+    ...labels.flatMap((l) => ["--label", l]),
+    "-L",
+    "100",
+    "--json",
+    "number,title,url,createdAt,updatedAt,labels,issueType,parent,assignees,blockedBy,closedByPullRequestsReferences",
+  ]) ?? [];
+
+/** 親の Issue の type（学校の記録の Task を見分ける）。親のある Issue は少ないので1件ずつ読む */
+function issueTypeOf(n: number): string | undefined {
+  return (
+    ghJson<{ issueType: { name: string } | null }>([
+      "issue",
+      "view",
+      String(n),
+      "-R",
+      REPO,
+      "--json",
+      "issueType",
+    ])?.issueType?.name ?? undefined
   );
 }
 
-/** replan が bead に取り込む人の Issue（古い順） */
-function intakeIssues(): IntakeIssue[] {
-  const imported = importedIssueNumbers();
-  if (!imported) return [];
-  return openIssues().filter((i) => isIntakeCandidate(i, ACTOR, imported));
+/** build の列：`loop:ready` の open の Issue。紐づく PR は open のものだけを数える */
+function readyIssues(prs: NextPr[] = openPrs()): NextIssue[] {
+  const open = new Map(prs.map((p) => [p.number, p]));
+  return listIssues(["loop:ready"]).map((x) => ({
+    number: x.number,
+    title: x.title,
+    url: x.url,
+    createdAt: x.createdAt,
+    labels: x.labels.map((l) => l.name),
+    issueType: x.issueType?.name,
+    parentType: x.parent ? issueTypeOf(x.parent.number) : undefined,
+    assignees: x.assignees.map((a) => a.login),
+    openBlockers: x.blockedBy.nodes.filter((b) => b.state === "OPEN").length,
+    linkedPrs: x.closedByPullRequestsReferences.flatMap((r) => {
+      const pr = open.get(r.number);
+      return pr ? [{ author: pr.author, labels: pr.labels }] : [];
+    }),
+  }));
 }
 
-function loopBeads() {
-  const readyNumbers: Ref[] = readyBeads().map((b) => b.id);
-  const blockedNumbers: Ref[] = bdJson<{ id: string }>([
-    "list",
-    "--status",
-    "blocked",
-    "-n",
-    "0",
-  ]).map((b) => b.id);
+/** 拾える Issue の番号（pickNext と同じ順） */
+const readyNumbers = (prs?: NextPr[]) =>
+  sortIssues(readyIssues(prs).filter((i) => isReady(i, ACTOR))).map(
+    (i) => i.number,
+  );
+
+const STALE_CLAIM_MS = 3 * 3_600_000;
+
+/** replan の材料のうち、列の詰まり（blocked）と止まった着手（claimed のまま3時間、ループの open PR も無い） */
+function stuckIssues(now: number) {
+  const prs = new Set(openPrs().map((p) => p.number));
+  const blocked = listIssues(["loop:ready", "blocked"]).map((x) => x.number);
+  const staleClaims = listIssues(["claimed"])
+    .filter(
+      (x) =>
+        now - Date.parse(x.updatedAt) >= STALE_CLAIM_MS &&
+        !x.closedByPullRequestsReferences.some((r) => prs.has(r.number)),
+    )
+    .map((x) => x.number);
   return {
-    ready: readyNumbers.length,
-    readyNumbers,
-    blocked: blockedNumbers.length,
-    blockedNumbers,
+    blocked: blocked.length,
+    blockedNumbers: blocked,
+    staleClaims: staleClaims.length,
+    staleClaimNumbers: staleClaims,
   };
 }
 
@@ -888,11 +890,7 @@ function selectableProposals(now: number): number[] {
       "--json",
       "number,labels,issueType,createdAt",
     ]) ?? [];
-  // 選んだ提案は bead になっている（external_ref）。beads を読めなければ選ばない（二重を避ける）
-  const imported = importedIssueNumbers();
-  if (!imported) return [];
   return xs
-    .filter((x) => !imported.has(x.number))
     .filter((x) => {
       const issue = {
         labels: x.labels.map((l) => l.name),
@@ -968,17 +966,10 @@ function logComments(title: string): Comment[] {
 }
 
 function collectPatrol(): PatrolState {
-  // 所見は閉じていない ux の bead（ADR 0043）
-  const findings = bdJson<{ id: string }>([
-    "list",
-    "--label",
-    "ux",
-    "-n",
-    "0",
-  ]).length;
   return {
     stopped: stopped(),
-    openFindings: findings,
+    // 所見は open の `loop:ux` の Issue
+    openFindings: openLabeled("issue", "loop:ux").length,
     maxOpenFindings: Number(process.env.IB_LOOP_MAX_OPEN_FINDINGS || 8),
     lastSha: lastLog(logComments("loop: patrol log"), ACTOR).sha,
     changedPathsSince: (sha) => {
@@ -1039,17 +1030,16 @@ function collectRelease(): ReleaseState {
 const LOOPS = {
   patrol: () => decidePatrol(collectPatrol()),
   build: () => {
-    // build の precheck は30分ごとに動くので、ここで控えを送る（判定には使わない）
-    syncBeadsBackup(() => bd(["backup", "sync"]));
-    const { ready, readyNumbers } = loopBeads();
-    const stalled = stalledPrNumbers();
+    const prs = openPrs();
+    const ready = readyNumbers(prs);
+    const stalled = stalledPrNumbers(prs);
     return decideBuild({
       stopped: stopped(),
       developRed: developRed(),
       openLoopPrs: openLoopPrs(),
       maxOpenLoopPrs: MAX_OPEN_LOOP_PRS,
-      ready,
-      readyNumbers,
+      ready: ready.length,
+      readyNumbers: ready,
       stalledPrs: stalled.length,
       stalledPrNumbers: stalled,
     });
@@ -1073,16 +1063,19 @@ const LOOPS = {
   },
   release: () => decideRelease(collectRelease()),
   replan: () => {
-    const base = { stopped: stopped(), ...loopBeads() };
-    const decision = decideReplan(base);
-    // 提案を数える API 呼び出しは、ほかの理由で起こすか止めるか決まらないときだけ行う
-    if (decision.run || base.stopped) return decision;
+    if (stopped()) return STOPPED;
     const intake = intakeIssues().map((i) => i.number);
-    const proposals = selectableProposals(Date.now());
+    const stuck = stuckIssues(Date.now());
+    // 提案を数える API 呼び出し（timeline）は、ほかの材料が無いときだけ行う
+    const proposals =
+      intake.length || stuck.blocked || stuck.staleClaims
+        ? []
+        : selectableProposals(Date.now());
     return decideReplan({
-      ...base,
+      stopped: false,
       intake: intake.length,
       intakeNumbers: intake,
+      ...stuck,
       proposals: proposals.length,
       proposalNumbers: proposals,
     });
@@ -1101,19 +1094,18 @@ const isMain = (() => {
   }
 })();
 
+const jstNow = () =>
+  `${new Date().toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 16)} JST`;
+
 /** `next build [--skip N,N]`：流す1件を JSON で出す。exit 0＝ある、1＝無い */
 function runNext(args: string[]): number {
   const i = args.indexOf("--skip");
-  const skip: Ref[] =
-    i >= 0
-      ? (args[i + 1] ?? "")
-          .split(",")
-          .filter(Boolean)
-          .map((x) => (isBeadId(x) ? x : Number(x)))
-      : [];
+  const skip =
+    i >= 0 ? (args[i + 1] ?? "").split(",").filter(Boolean).map(Number) : [];
+  const prs = openPrs();
   const next = pickNext({
-    prs: openPrs(),
-    beads: readyBeads(),
+    prs,
+    issues: readyIssues(prs),
     actor: ACTOR,
     now: Date.now(),
     skip,
@@ -1122,17 +1114,58 @@ function runNext(args: string[]): number {
   return next.kind === "none" ? 1 : 0;
 }
 
-/** `claim <bead ID> <worktree>`：bead を取る。exit 0＝持った、1＝ほかの周回が先か、取れたか分からない */
+/** `claim <Issue番号> <worktree>`：claimed と担当者とコメントを付け、読み直して持ち主か確かめる。exit 0＝持った、1＝ほかの周回が先 */
 function runClaim(args: string[]): number {
-  const [id, worktree] = args;
-  if (!id || !worktree || !isBeadId(id)) {
-    console.error("usage: precheck.mts claim <bead ID> <worktree>");
+  const [n, worktree] = args;
+  if (!/^\d+$/.test(n ?? "") || !worktree) {
+    console.error("usage: precheck.mts claim <Issue番号> <worktree>");
     return 2;
   }
-  return claimBead(id, worktree);
+  gh([
+    "issue",
+    "edit",
+    n,
+    "-R",
+    REPO,
+    "--add-label",
+    "claimed",
+    "--add-assignee",
+    ACTOR,
+  ]);
+  gh([
+    "issue",
+    "comment",
+    n,
+    "-R",
+    REPO,
+    "--body",
+    `claimed by ib build / ${worktree} / ${jstNow()}`,
+  ]);
+  const comments = (
+    ghJson<{ author: { login: string }; body: string; createdAt: string }[]>([
+      "issue",
+      "view",
+      n,
+      "-R",
+      REPO,
+      "--json",
+      "comments",
+      "-q",
+      ".comments",
+    ]) ?? []
+  ).map((c) => ({
+    author: c.author?.login ?? "",
+    body: c.body,
+    createdAt: c.createdAt,
+  }));
+  const holder = claimHolder(comments, ACTOR, worktree);
+  console.log(
+    JSON.stringify({ claimed: holder === worktree, holder: holder ?? null }),
+  );
+  return holder === worktree ? 0 : 1;
 }
 
-/** `intake`：replan が bead に取り込む人の Issue を JSON で出す。exit 0＝ある、1＝無い */
+/** `intake`：replan が `loop:ready` を付けるか決める人の Issue を JSON で出す。exit 0＝ある、1＝無い */
 function runIntake(): number {
   const xs = intakeIssues().map(({ number, title, url }) => ({
     number,
@@ -1141,37 +1174,6 @@ function runIntake(): number {
   }));
   console.log(JSON.stringify(xs));
   return xs.length ? 0 : 1;
-}
-
-/**
- * bead の着手。`bd update --claim` は原子的なので、読み直しは要らない。
- * 持ち主は「ib build / <worktree>」。同じ名前で2回 claim しても通るので、worktree ごとに名前を変える。
- */
-export function claimBeadWith(
-  run: () => string | undefined,
-  mine: string,
-  warn: (m: string) => void = warnStderr,
-): { claimed: boolean; holder: string | null } {
-  try {
-    if (run() !== undefined) return { claimed: true, holder: mine };
-    warn("bd が無いか、beads を初期化していないので取れなかった");
-  } catch (e) {
-    const holder = beadClaimHolder(String((e as { stderr?: string }).stderr));
-    if (holder) return { claimed: false, holder };
-    // ロック・タイムアウトなど。取れたか分からないときは取れなかった側に倒す
-    warn(`bead を取れなかった: ${firstLine(e)}`);
-  }
-  return { claimed: false, holder: null };
-}
-
-function claimBead(id: string, worktree: string): number {
-  const mine = `ib build / ${worktree}`;
-  const r = claimBeadWith(
-    () => bd(["update", id, "--claim", "--actor", mine]),
-    mine,
-  );
-  console.log(JSON.stringify(r));
-  return r.claimed ? 0 : 1;
 }
 
 if (isMain && process.argv[2] === "intake") {

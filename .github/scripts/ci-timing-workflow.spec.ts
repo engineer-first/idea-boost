@@ -95,7 +95,7 @@ describe("PRごとのCIで待つ検査", () => {
     expect(run).toContain("browser-train-report.mts failed-files");
     expect(run).toContain("browser-train-report.mts classify");
     expect(run).toContain("GITHUB_STEP_SUMMARY");
-    // 揺れの一覧を release ループが読んで bead に積めるよう、分けた結果を残す。
+    // 揺れの一覧を release ループが読んで Issue に積めるよう、分けた結果を残す。
     const save = browser.jobs.shard.steps.find(
       (s) => s.name === "Save screenshots and Storybook log",
     );

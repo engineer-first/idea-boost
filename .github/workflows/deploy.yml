@@ -114,7 +114,7 @@ jobs:
 
       # 本物（やり直しでも落ちた）と揺れを分けて出し、本物の spec の画面に触れた commit を
       # import の段数が近い順に並べる（scripts/browser-train-report.mts）。release ループがこれを読んで
-      # 原因の PR を直すか revert する bead を積む（docs/loop/prompts/release.md）。
+      # 原因の PR を直すか revert する Issue を積む（docs/loop/prompts/release.md）。
       - name: List failed browser tests and candidate PRs since the previous release
         shell: bash
         run: |
@@ -133,7 +133,7 @@ jobs:
               echo "### 本物（やり直しでも落ちた）"
               jq -r '.real[] | "- \(.file) > \(.test)"' "${classified[@]}"
               echo
-              echo "### 揺れ（やり直しで通った。release ループが bead に積む）"
+              echo "### 揺れ（やり直しで通った。release ループが Issue に積む）"
               jq -r '.flaky[] | "- \(.file) > \(.test)"' "${classified[@]}"
             fi
             echo

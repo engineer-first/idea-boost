@@ -54,6 +54,10 @@ bead のラベルと優先度の細目、各ループの手順は[ループ開�
 - 判断の出どころ：AI の仕事を beads と PR だけにすること、Orca だけで足りるなら beads を入れないことは、オーナーが 2026-12-09 に決めた。beads を選んだ理由と段の分け方は AI の提案。
 - 見直す条件：beads の lock の待ちで周回が止まる、bd の版上げで DB を開けなくなる、チームがループの待ち行列を GitHub で見たいと求める、のどれかが起きたとき。
 
+## Supersession
+
+[ADR 0061](0061-loop-work-queue-back-on-issues.md)が、bd の版上げで列を読めなくなったことと実績をもとに、待ち行列を GitHub の Issue に戻してこの ADR を置き換える。
+
 ## Alternatives Considered
 
 - Orca の orchestration の task と bot の item だけで待ち行列を持つ案：道具が増えない。ただし task は coordinator の Run に属し、独立に起きる周回が取り合わずに1件を取る仕組みと、優先度・ラベルが無い。足りない分をスクリプトで作ると、ADR 0034 の「ラベルと読み直し」と同じ手間が残る。

@@ -6,7 +6,7 @@
 
 ## 原則
 
-1. **1周1仕事、状態は beads・GitHub・リポジトリに。** AI 同士の仕事は [beads](reference.md#beads)、人の頼みと提案は Issue、成果は PR に置く。bead・Issue・PR・`git log`・台帳を読み直し、1つ終えて context を捨てる。
+1. **1周1仕事、状態は GitHub とリポジトリに。** 仕事は Issue（[待ち行列](reference.md#待ち行列)）、成果は PR に置く。Issue・PR・`git log`・台帳を読み直し、1つ終えて context を捨てる。
 2. **develop は PR で、本番は列車で。CI は待たない。** 周回は auto-merge を予約して抜ける（[マージの決まり](#マージの決まり)、[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)）。本番へは定時の列車が `release:operator` で出す。
 3. **検証の重さはリスク段階で変える。** 戻せる変更は速く出して巡回で拾い、境界に触る変更だけ厚く確かめる。
 4. **作る人と確かめる人を分ける。** マージ前は別のサブエージェントがレビューし、出した後は巡回が別 context で歩く。
@@ -21,7 +21,7 @@
 - 秘密の値を表示・ログ・ファイル・コメントに出さない（[秘密の置き場](reference.md#秘密の置き場)）。
 - **人の作業を奪わない。** 担当者がオーナー以外の Issue、人の open PR がある Issue、人の PR・ブランチには触らない。Renovate の PR はループが流す。人がループの PR を直したいときは、コメントか `loop:stop` で止めてから。
 - open の Issue か PR に `loop:stop` があれば、全ループは起きない。
-- **学校のスクラム用の記録は拾わない。** PBI 型の Issue、親が PBI の Task、`scrum-record` の付いた Issue は、仕様でも指示でもない（[AGENTS.md](../../AGENTS.md#常に守ること)）。`loop:ready`・`loop:proposal`・`loop:hold` を付けず、bead にも写さず、提案・根拠・待つ理由にせず、PR に紐づけない。precheck もこれらを拾わない。
+- **学校のスクラム用の記録は拾わない。** PBI 型の Issue、親が PBI の Task、`scrum-record` の付いた Issue は、仕様でも指示でもない（[AGENTS.md](../../AGENTS.md#常に守ること)）。`loop:ready`・`loop:proposal`・`loop:hold` を付けず、提案・根拠・待つ理由にせず、PR に紐づけない。precheck もこれらを拾わない。
 
 ## リスク段階
 
@@ -46,7 +46,7 @@
 ## 止まり方
 
 - **1周1件、終わる条件を先に書く。** 作る前に、終わりの状態と確かめ方を、Issue（PR を流すときは PR）に1〜3行コメントする。
-- **同じ Issue・PR で2回失敗したら、それ以上続けない。** 失敗した周回は `loop-failed: <回数> / <ループ名> / <理由1行>` とコメントして終える。2回目で bead を `blocked` にして（PR なら元の bead も）claim を外し、replan が分け直す（[beads](reference.md#beads)）。
+- **同じ Issue・PR で2回失敗したら、それ以上続けない。** 失敗した周回は `loop-failed: <回数> / <ループ名> / <理由1行>` とコメントして終える。2回目で Issue に `blocked` を付けて（PR なら元の Issue も）`claimed` を外し、replan が分け直す（[待ち行列](reference.md#待ち行列)）。
 - **R3 で進めないとき**だけ `needs-human` を付け、止まった場所、足りない権限、人にしてほしいこと（手順と目安の時間）、用意すれば次から AI ができるかをコメントに書き、ほかの仕事は続ける。迷う・好みが分からない、は頼む理由にせず、ループが決めて設計判断に書く。
 - 1回の起動で扱うのは build が PR 1本か Issue 1件、patrol が新規所見3件まで（polish は止めている。再開時は polish.md）。提案は patrol・replan（polish）がそれぞれ2件まで。
 - 最後に `orca worktree set --worktree active --comment "<結果1行>"`。
