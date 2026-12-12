@@ -131,7 +131,7 @@ describe("BoardMinimap", () => {
     expect(label("モックアップへ移る")).toBe("icon");
     expect(
       screen.getByRole("button", { name: "モックアップへ移る" }),
-    ).toHaveAttribute("title", "モックアップ");
+    ).toHaveAccessibleDescription("モックアップ");
   });
 
   it("今見えている範囲の枠を、盤面を動かすたびに付いていかせる", () => {

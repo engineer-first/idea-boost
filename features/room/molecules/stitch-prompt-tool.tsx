@@ -3,11 +3,7 @@
 import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 
 export type StitchPromptToolProps = {
   buttonClassName: string;
@@ -28,22 +24,19 @@ export function StitchPromptTool({
 }: StitchPromptToolProps) {
   const t = useTranslations("app.stitchPrompt");
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant={open ? "secondary" : "ghost"}
-          size="icon-sm"
-          aria-label={t("tool")}
-          aria-pressed={open}
-          className={buttonClassName}
-          disabled={disabled}
-          onClick={onToggle}
-        >
-          <FileText aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{t("tool")}</TooltipContent>
-    </Tooltip>
+    <Hint label={t("tool")} side={side}>
+      <Button
+        type="button"
+        variant={open ? "secondary" : "ghost"}
+        size="icon-sm"
+        aria-label={t("tool")}
+        aria-pressed={open}
+        className={buttonClassName}
+        disabled={disabled}
+        onClick={onToggle}
+      >
+        <FileText aria-hidden="true" />
+      </Button>
+    </Hint>
   );
 }

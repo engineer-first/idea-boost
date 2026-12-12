@@ -3,6 +3,7 @@
 import { CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import type { RoomPhase } from "@/contracts/phase";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { PHASE_MARKERS } from "../logic/phase-labels";
@@ -178,22 +179,23 @@ export function BoardLocation({
               pending={restartWriting.pending}
               onConfirm={restartWriting.onConfirm}
               renderTrigger={({ label, disabled, busy }) => (
-                <button
-                  type="button"
-                  aria-label={label}
-                  title={label}
-                  disabled={disabled}
-                  aria-busy={busy || undefined}
-                  // 全体の流れを開いている間は、現在地の操作に集中できるよう隠す（「進め方」と同じ）。
-                  aria-hidden={state !== "compact" || undefined}
-                  inert={state !== "compact"}
-                  data-hidden={state !== "compact"}
-                  className={styles.restart}
-                  data-testid="board-location-restart"
-                >
-                  <CornerUpLeft aria-hidden="true" strokeWidth={2.5} />
-                  {translate(`stepNames.${phase.phase}-1`)}
-                </button>
+                <Hint label={label}>
+                  <button
+                    type="button"
+                    aria-label={label}
+                    disabled={disabled}
+                    aria-busy={busy || undefined}
+                    // 全体の流れを開いている間は、現在地の操作に集中できるよう隠す（「進め方」と同じ）。
+                    aria-hidden={state !== "compact" || undefined}
+                    inert={state !== "compact"}
+                    data-hidden={state !== "compact"}
+                    className={styles.restart}
+                    data-testid="board-location-restart"
+                  >
+                    <CornerUpLeft aria-hidden="true" strokeWidth={2.5} />
+                    {translate(`stepNames.${phase.phase}-1`)}
+                  </button>
+                </Hint>
               )}
             />
           ) : null}

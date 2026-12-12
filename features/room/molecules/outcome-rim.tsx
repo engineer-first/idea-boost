@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
@@ -63,32 +64,34 @@ export function OutcomeRim({
       <div className="absolute -top-5 left-5 flex items-center gap-1 rounded-full border border-primary-soft bg-background py-0.5 pr-1 pl-3 text-base font-bold text-primary-strong">
         {tAreas("outcome")}
         {onOpenTools ? (
+          <Hint label={tOutcome("tools")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={tOutcome("tools")}
+              className="pointer-events-auto rounded-full"
+              {...KEEP_BOARD}
+              onClick={onOpenTools}
+            >
+              <ClipboardList aria-hidden="true" />
+            </Button>
+          </Hint>
+        ) : null}
+        <Hint label={tOutcome("save")}>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={tOutcome("tools")}
-            title={tOutcome("tools")}
+            disabled={disabled}
+            aria-label={tOutcome("save")}
             className="pointer-events-auto rounded-full"
             {...KEEP_BOARD}
-            onClick={onOpenTools}
+            onClick={onOpenExport}
           >
-            <ClipboardList aria-hidden="true" />
+            <Ellipsis aria-hidden="true" />
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={disabled}
-          aria-label={tOutcome("save")}
-          title={tOutcome("save")}
-          className="pointer-events-auto rounded-full"
-          {...KEEP_BOARD}
-          onClick={onOpenExport}
-        >
-          <Ellipsis aria-hidden="true" />
-        </Button>
+        </Hint>
       </div>
     </div>
   );

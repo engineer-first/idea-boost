@@ -4,6 +4,7 @@ import "./sticky-note.css";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { createPortal } from "react-dom";
+import { Hint } from "@/components/ui/tooltip";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NoteColor } from "@/contracts/room-protocol";
@@ -239,20 +240,21 @@ export function StickyNote({
         className="sticky-note-stamp-layer pointer-events-none absolute inset-0 z-30"
       >
         {onStampClick && decisionPresentation === "board" ? (
-          <button
-            type="button"
-            title={isDecided ? t("undo") : undefined}
-            aria-label={t("stampAria")}
-            aria-hidden={!isDecided || undefined}
-            tabIndex={isDecided ? 0 : -1}
-            disabled={stampDisabled || !isDecided}
-            className="sticky-note-stamp sticky-note-stamp-action"
-            // 盤面のパン・範囲選択へ押下が渡らないようにする。
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={onStampClick}
-          >
-            {t("decision")}
-          </button>
+          <Hint label={isDecided ? t("undo") : undefined}>
+            <button
+              type="button"
+              aria-label={t("stampAria")}
+              aria-hidden={!isDecided || undefined}
+              tabIndex={isDecided ? 0 : -1}
+              disabled={stampDisabled || !isDecided}
+              className="sticky-note-stamp sticky-note-stamp-action"
+              // 盤面のパン・範囲選択へ押下が渡らないようにする。
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={onStampClick}
+            >
+              {t("decision")}
+            </button>
+          </Hint>
         ) : (
           <span
             role="status"

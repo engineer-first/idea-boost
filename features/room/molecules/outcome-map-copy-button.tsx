@@ -4,6 +4,7 @@ import { Check, CircleAlert, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 
@@ -70,22 +71,23 @@ function OutcomeMapCopyButtonContent({ markdown }: OutcomeMapCopyButtonProps) {
         : "";
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-lg"
-        aria-label={t("copyMarkdown")}
-        title={result || t("copyMarkdown")}
-        disabled={pending}
-        aria-busy={pending}
-        data-copy-state={state}
-        onClick={() => void copy()}
-      >
-        <Icon
-          aria-hidden="true"
-          className={cn(state === "failed" && "text-destructive")}
-        />
-      </Button>
+      <Hint label={result || t("copyMarkdown")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          aria-label={t("copyMarkdown")}
+          disabled={pending}
+          aria-busy={pending}
+          data-copy-state={state}
+          onClick={() => void copy()}
+        >
+          <Icon
+            aria-hidden="true"
+            className={cn(state === "failed" && "text-destructive")}
+          />
+        </Button>
+      </Hint>
       <span
         role="status"
         aria-live="polite"

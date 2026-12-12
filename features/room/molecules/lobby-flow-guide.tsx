@@ -17,6 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollRegion } from "@/components/ui/scroll-region";
+import { Hint } from "@/components/ui/tooltip";
 import type { BoardMode } from "@/contracts/board-mode";
 import {
   boardFlowStepsOf,
@@ -1394,18 +1395,19 @@ function LobbyFlowGuideContent({
                                 </span>
                               )}
                               {removable ? (
-                                <button
-                                  type="button"
-                                  className={styles.skipToggle}
-                                  aria-label={translate("skipStep", {
-                                    step: label,
-                                  })}
-                                  title={translate("skipStepShort")}
-                                  disabled={skipDisabled}
-                                  onClick={() => removeStep(step.id)}
-                                >
-                                  <X aria-hidden="true" className="size-4" />
-                                </button>
+                                <Hint label={translate("skipStepShort")}>
+                                  <button
+                                    type="button"
+                                    className={styles.skipToggle}
+                                    aria-label={translate("skipStep", {
+                                      step: label,
+                                    })}
+                                    disabled={skipDisabled}
+                                    onClick={() => removeStep(step.id)}
+                                  >
+                                    <X aria-hidden="true" className="size-4" />
+                                  </button>
+                                </Hint>
                               ) : null}
                               {ideaMapSettings &&
                               onIdeaMapSettingsChange &&

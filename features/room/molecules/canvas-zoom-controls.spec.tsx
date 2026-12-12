@@ -143,6 +143,8 @@ describe("CanvasZoomControls", () => {
     const trigger = undo.parentElement;
     if (!trigger)
       throw new Error("無効時にもフォーカスできるtooltip triggerが必要");
+    // ヒントは Tab で移ったときに出す。
+    fireEvent.keyDown(document.body, { key: "Tab" });
     act(() => trigger.focus());
     expect(screen.getByRole("tooltip")).toHaveTextContent(reason);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Ctrl / Cmd + Z");
@@ -220,6 +222,7 @@ describe("CanvasZoomControls", () => {
         onFitToNotes={vi.fn()}
       />,
     );
+    fireEvent.keyDown(document.body, { key: "Tab" });
     fireEvent.focus(screen.getByRole("button", { name: "選択ツール" }));
     const content = document.querySelector('[data-slot="tooltip-content"]');
     expect(content).toHaveClass(

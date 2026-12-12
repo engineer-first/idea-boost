@@ -12,12 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import toolMotion from "@/components/ui/tool-motion.module.css";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import {
   SHARING_REACTION_KINDS,
   type SharingReactionKind,
@@ -80,24 +75,21 @@ export function SharingReactionControls({
         }}
       >
         <PopoverAnchor virtualRef={anchorRef} />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <Button
-                ref={attachTrigger}
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("label")}
-                aria-disabled={disabled}
-                className={`${toolMotion.button} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`}
-              >
-                <Smile aria-hidden="true" />
-              </Button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="right">{t("label")}</TooltipContent>
-        </Tooltip>
+        <Hint label={t("label")} side="right">
+          <PopoverTrigger asChild>
+            <Button
+              ref={attachTrigger}
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("label")}
+              aria-disabled={disabled}
+              className={`${toolMotion.button} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`}
+            >
+              <Smile aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+        </Hint>
         <PopoverContent
           side={side}
           align={side === "top" ? "start" : "end"}

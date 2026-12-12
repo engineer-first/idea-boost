@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Hint } from "@/components/ui/tooltip";
 import { stepNameKeyOf } from "@/contracts/flow-steps";
 import { type RoomStepPhase, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import { nextLabelKeyOf } from "../logic/advance-notice";
@@ -161,20 +162,21 @@ export function PhaseStepTrail({
                     pending={restartWriting.pending}
                     onConfirm={restartWriting.onConfirm}
                     renderTrigger={({ label, disabled, busy }) => (
-                      <button
-                        type="button"
-                        aria-label={label}
-                        title={label}
-                        disabled={disabled}
-                        aria-busy={busy || undefined}
-                        className={styles.restartButton}
-                        data-testid="phase-step-trail-restart"
-                      >
-                        <span aria-hidden="true" className={styles.mark}>
-                          <CornerUpLeft aria-hidden="true" strokeWidth={3} />
-                        </span>
-                        {name}
-                      </button>
+                      <Hint label={label}>
+                        <button
+                          type="button"
+                          aria-label={label}
+                          disabled={disabled}
+                          aria-busy={busy || undefined}
+                          className={styles.restartButton}
+                          data-testid="phase-step-trail-restart"
+                        >
+                          <span aria-hidden="true" className={styles.mark}>
+                            <CornerUpLeft aria-hidden="true" strokeWidth={3} />
+                          </span>
+                          {name}
+                        </button>
+                      </Hint>
                     )}
                   />
                 </li>
@@ -189,17 +191,18 @@ export function PhaseStepTrail({
                 className={styles.step}
               >
                 {state === "current" && onOpenGuide ? (
-                  <button
-                    ref={guideTriggerRef}
-                    type="button"
-                    aria-label={t("openGuide", { step: name })}
-                    title={t("guideTitle")}
-                    className={styles.stepButton}
-                    data-testid="phase-step-trail-guide"
-                    onClick={onOpenGuide}
-                  >
-                    {content}
-                  </button>
+                  <Hint label={t("guideTitle")}>
+                    <button
+                      ref={guideTriggerRef}
+                      type="button"
+                      aria-label={t("openGuide", { step: name })}
+                      className={styles.stepButton}
+                      data-testid="phase-step-trail-guide"
+                      onClick={onOpenGuide}
+                    >
+                      {content}
+                    </button>
+                  </Hint>
                 ) : (
                   content
                 )}

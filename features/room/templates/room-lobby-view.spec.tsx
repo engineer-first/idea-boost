@@ -355,7 +355,9 @@ it("待機画面でホスト=%sも現在名を確認して変更を開ける", (
   const request = vi.fn();
   renderView({ roomName: buildRoomNameControls({ request }) });
   expect(screen.getByText("J05")).toBeInTheDocument();
-  fireEvent.click(screen.getByTitle("テーマを変更"));
+  const edit = screen.getByRole("button", { name: "J05" });
+  expect(edit).toHaveAccessibleDescription("テーマを変更");
+  fireEvent.click(edit);
   expect(request).toHaveBeenCalledOnce();
 });
 

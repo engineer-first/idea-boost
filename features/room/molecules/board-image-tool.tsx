@@ -5,11 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 import { BOARD_IMAGE_ACCEPT } from "../logic/board-image-input";
 import type { BoardImageNotice } from "../logic/use-board-images";
 
@@ -42,26 +38,23 @@ export function BoardImageTool({
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="relative">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("tool")}
-            className={buttonClassName}
-            disabled={disabled}
-            onClick={() => input.current?.click()}
-          >
-            {pending > 0 ? (
-              <Spinner aria-hidden="true" />
-            ) : (
-              <ImagePlus aria-hidden="true" />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side={side}>{t("tool")}</TooltipContent>
-      </Tooltip>
+      <Hint label={t("tool")} side={side}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("tool")}
+          className={buttonClassName}
+          disabled={disabled}
+          onClick={() => input.current?.click()}
+        >
+          {pending > 0 ? (
+            <Spinner aria-hidden="true" />
+          ) : (
+            <ImagePlus aria-hidden="true" />
+          )}
+        </Button>
+      </Hint>
       <input
         ref={input}
         type="file"
