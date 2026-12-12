@@ -32,28 +32,28 @@ Node.jsはビルドと検証のホスト。公開先はworkerdであり、Node�
 
 Renovateが管理する版の指定は次のとおり。ここに無い場所へ版を直書きしない。増やすときは `customManagers` に足す。
 
-| 場所                      | 内容                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `package.json`            | dependencies・devDependencies・`packageManager`（npm）・`engines.node`                         |
-| `package-lock.json`       | 推移依存（週1回のlockfileメンテナンス）                                                        |
-| `mise.toml`               | Node・npm（`npm:npm`）・tbls                                                                   |
+| 場所 | 内容 |
+| - | - |
+| `package.json` | dependencies・devDependencies・`packageManager`（npm）・`engines.node` |
+| `package-lock.json` | 推移依存（週1回のlockfileメンテナンス） |
+| `mise.toml` | Node・npm（`npm:npm`）・tbls |
 | `.github/workflows/*.yml` | actionの版。commit SHAに固定し、版をコメントに残す（`helpers:pinGitHubActionDigestsToSemver`） |
-| `readme-runtime.json`     | ビルドコマンドの assemblyscript（`customManagers`）                                            |
+| `readme-runtime.json` | ビルドコマンドの assemblyscript（`customManagers`） |
 
-| 更新                                                           | 扱い                                                                                                                                                                                                                               |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0以上のパッチ・マイナー                                      | パッチ・マイナーを別々の1つのPRにまとめ、自動マージ。対象は依存・npm本体・miseのツール                                                                                                                                             |
-| 開発にだけ使う依存（devDependencies）                          | 0.x・メジャーも自動マージ。lint・型・テスト・build・smokeを動かす道具なので、壊れればCIが落ちる                                                                                                                                    |
-| lockfileのメンテナンス                                         | 毎週月曜に1つのPRで推移依存を上げ、自動マージ                                                                                                                                                                                      |
-| GitHub Actions                                                 | SHA固定・SHAの更新・パッチ・マイナーを1つのPRにまとめ、自動マージ。メジャーはループ                                                                                                                                                |
-| npm本体                                                        | `packageManager` と `mise.toml` を同じPRで上げる。パッチ・マイナーは自動マージ、メジャーはループ                                                                                                                                   |
-| readme-runtimeの assemblyscript                                | 自動マージ。版はREADMEのカードを作り直すときに使うだけで、コミット済みのwasm・カードは変わらない（下の注）                                                                                                                         |
-| 本番で動く依存のメジャーと0.x                                  | 部品ごとのPR。ループ（next・react・class-variance-authority など）                                                                                                                                                                 |
-| 開発用でも本番の成果物・デプロイ・実行環境に効く依存のメジャー | ループ。対象は `renovate.json` に名前で列挙（Wrangler・Miniflare・Vitest plugin・OpenNext・Tailwind・TypeScript・Node/React の型）                                                                                                 |
-| Node                                                           | 偶数のLTSだけを候補にし（奇数版のPRは作らない）、`mise.toml` と `engines.node` を同じPRで上げる。LTSのメジャー移行はループ                                                                                                         |
-| Wrangler・Vitest plugin・Miniflare                             | 3つを1つのPRにまとめる。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」）                                                                                                                                             |
-| `overrides` の固定版                                           | まとめに混ぜない個別のPR。lockfileの別の版と比べてパッチと誤判定されるため自動マージせず、ループが下の「限定override」の条件で確かめる                                                                                             |
-| 脆弱性の修正                                                   | Dependabotのアラートを元にRenovateが3日を待たずにPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま。npmが新しすぎる版を拒んでCIが落ちたらループが拾い、その版だけ `--min-release-age=0` で解決してPRに理由を書く |
+| 更新 | 扱い |
+| - | - |
+| 1.0以上のパッチ・マイナー | パッチ・マイナーを別々の1つのPRにまとめ、自動マージ。対象は依存・npm本体・miseのツール |
+| 開発にだけ使う依存（devDependencies） | 0.x・メジャーも自動マージ。lint・型・テスト・build・smokeを動かす道具なので、壊れればCIが落ちる |
+| lockfileのメンテナンス | 毎週月曜に1つのPRで推移依存を上げ、自動マージ |
+| GitHub Actions | SHA固定・SHAの更新・パッチ・マイナーを1つのPRにまとめ、自動マージ。メジャーはループ |
+| npm本体 | `packageManager` と `mise.toml` を同じPRで上げる。パッチ・マイナーは自動マージ、メジャーはループ |
+| readme-runtimeの assemblyscript | 自動マージ。版はREADMEのカードを作り直すときに使うだけで、コミット済みのwasm・カードは変わらない（下の注） |
+| 本番で動く依存のメジャーと0.x | 部品ごとのPR。ループ（next・react・class-variance-authority など） |
+| 開発用でも本番の成果物・デプロイ・実行環境に効く依存のメジャー | ループ。対象は `renovate.json` に名前で列挙（Wrangler・Miniflare・Vitest plugin・OpenNext・Tailwind・TypeScript・Node/React の型） |
+| Node | 偶数のLTSだけを候補にし（奇数版のPRは作らない）、`mise.toml` と `engines.node` を同じPRで上げる。LTSのメジャー移行はループ |
+| Wrangler・Vitest plugin・Miniflare | 3つを1つのPRにまとめる。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」） |
+| `overrides` の固定版 | まとめに混ぜない個別のPR。lockfileの別の版と比べてパッチと誤判定されるため自動マージせず、ループが下の「限定override」の条件で確かめる |
+| 脆弱性の修正 | Dependabotのアラートを元にRenovateが3日を待たずにPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま。npmが新しすぎる版を拒んでCIが落ちたらループが拾い、その版だけ `--min-release-age=0` で解決してPRに理由を書く |
 
 assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だけが変わる。2026-12-05に0.28.20→0.28.21で作り直すと、wasmは同じバイト列で、lockの `inputs`（コマンドを含むハッシュ）だけが変わった。カードとlockはCIで確かめず、部品の変更でも古くなる（READMEの「先頭のカード」）ので、版の更新でまで作り直さない。次にカードを作り直すときに新しい版で揃う。
 
@@ -98,9 +98,9 @@ Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれ
 
 型検査（`npm run typecheck`）はTypeScript 7（Go製のネイティブ版）で回し、Compiler APIを読む部品にはTypeScript 6を渡す（#738）。TypeScript 7はJSのCompiler APIを持たないため、[公式の併用方法](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)どおり2つを分ける。2026-11-28に型検査だけを7へ移し、2026-12-04に `typescript` を5.9.3から6系へ上げた。
 
-| パッケージ                                           | 版                                                    | 使う所                                                                                                                                                                                                     |
-| ---------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@typescript/native`（`npm:typescript@^7.0.2`）      | 7.0.2                                                 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ                                                                                 |
+| パッケージ | 版 | 使う所 |
+| - | - | - |
+| `@typescript/native`（`npm:typescript@^7.0.2`） | 7.0.2 | `npm run typecheck`（app・workers・scripts の3つの tsconfig）、`npm run tsc -- <引数>`、Stopフックの型検査、CIのlintジョブ |
 | `typescript`（`npm:@typescript/typescript6@^6.0.2`） | 6.0.2（中身は `@typescript/old` の typescript 6.0.3） | Compiler APIを読む部品（MSW・Storybookのdocgen）、`next build` の型検査（Nextは `typescript/package.json` の `tsc` か `tsc6` を実行する）、エディタのtsserver（`@typescript/old/lib`）とNextのTSプラグイン |
 
 - 実行ファイルの名前が違う。`@typescript/typescript6` の実行ファイルは `tsc6` で、`node_modules/.bin/tsc` は内側の `@typescript/old`（6.0.3）を指す。どちらを指すかに頼らず、scriptsでは `node node_modules/@typescript/native/bin/tsc` を直接呼ぶ。
@@ -120,11 +120,11 @@ Miniflare配下の `sharp`（0.35.5）・`undici`（7.30.1）は2026-11-28に外
 
 2026-11-21時点で `--omit=dev` は0件、全件auditはhigh 2・moderate 15。10月に残件だった[bracesの再帰DoS](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)は10月23日に取り下げられた。同じ日に、範囲内で直せるbody-parser 2.4.0・fast-uri 3.1.9・systeminformation 5.33.23・glob 13.0.7へlockfileを更新した。残りは次の3系統で、どれも依存元の対応を待つ。
 
-| 対象と経路                                                                                                                           | 残る理由                                                                                                                                                                                                                                                                              | 到達性                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [zodの配列検証のメモリ枯渇](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)。`@google/design.md 0.4.0 → zod 3.25.76`              | 修正は4.6.6以降だけで3系の修正版はない。上流はzod 4へ移した0.4.1をマージ済み（[#185](https://github.com/google-labs-code/design.md/pull/185)）だが、2026-11-28時点でnpmは0.4.0のまま（[#200](https://github.com/google-labs-code/design.md/issues/200)）。0.4.1が公開されたら更新する | `lint:design`・`gen:design-tokens` がリポジトリ内のDESIGN.mdだけを検証する。アプリの `contracts/` は修正済みのzod 4.6.7を使う |
-| [minimatchのパターン増幅DoS](https://github.com/advisories/GHSA-g3hv-75wg-m249)。shadcn・remark-cli配下の9.0.9・10.2.6               | 修正は11.0.1以降だけで9・10系の修正版はない                                                                                                                                                                                                                                           | 影響は利用側が `optimizationLevel` 2以上で未信頼のパターンを渡した場合。CLIへ渡すのはリポジトリ内の固定パターンだけ           |
-| [globの中断後の走査継続](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)。OpenNext・Storybook配下の13.0.7、remark-cli配下の10.5.0 | 13.0.7は修正コミット[d94a8c8](https://github.com/isaacs/node-glob/commit/d94a8c8d0a)を取り込み済みだが、advisoryの範囲（`<=14.0.1`）が未更新のためauditに残る。10系は修正版がない                                                                                                     | 影響は `signal` で走査を打ち切る呼出し。ビルド・整形ツールが信頼するリポジトリを走査するだけで、アプリ入力から到達しない      |
+| 対象と経路 | 残る理由 | 到達性 |
+| - | - | - |
+| [zodの配列検証のメモリ枯渇](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)。`@google/design.md 0.4.0 → zod 3.25.76` | 修正は4.6.6以降だけで3系の修正版はない。上流はzod 4へ移した0.4.1をマージ済み（[#185](https://github.com/google-labs-code/design.md/pull/185)）だが、2026-11-28時点でnpmは0.4.0のまま（[#200](https://github.com/google-labs-code/design.md/issues/200)）。0.4.1が公開されたら更新する | `lint:design`・`gen:design-tokens` がリポジトリ内のDESIGN.mdだけを検証する。アプリの `contracts/` は修正済みのzod 4.6.7を使う |
+| [minimatchのパターン増幅DoS](https://github.com/advisories/GHSA-g3hv-75wg-m249)。shadcn・remark-cli配下の9.0.9・10.2.6 | 修正は11.0.1以降だけで9・10系の修正版はない | 影響は利用側が `optimizationLevel` 2以上で未信頼のパターンを渡した場合。CLIへ渡すのはリポジトリ内の固定パターンだけ |
+| [globの中断後の走査継続](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)。OpenNext・Storybook配下の13.0.7、remark-cli配下の10.5.0 | 13.0.7は修正コミット[d94a8c8](https://github.com/isaacs/node-glob/commit/d94a8c8d0a)を取り込み済みだが、advisoryの範囲（`<=14.0.1`）が未更新のためauditに残る。10系は修正版がない | 影響は `signal` で走査を打ち切る呼出し。ビルド・整形ツールが信頼するリポジトリを走査するだけで、アプリ入力から到達しない |
 
 shadcnはCSSをビルド時にimportするためdevDependenciesへ分類する。`--omit=dev` の0件だけでは安全と判断しない。Miniflare/Wrangler/Storybook等も開発端末やCIでコードを実行する。auditが返さないadvisoryもあるため、上流のsecurity情報と実際のlockfileを突き合わせる。
 

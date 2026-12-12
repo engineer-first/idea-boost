@@ -2,10 +2,10 @@
 
 ここは設計判断や運用ルールの根拠を読む場所。現行の要求・手順・規約は[文書の入口](../README.md)から辿る。当時の実測・旧構成を現在の実装として扱わない。
 
-| 資料                                                    | 残す理由                                             | 現在の参照先                                                                            |
-| ------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [feature構成の比較・検証](feature-design-2026-07.md)    | 候補の比較、実証した境界検査の穴、緩和と受容した費用 | [ADR 0002](../adr/0002-feature-boundaries.md)・[ADR 0003](../adr/0003-feature-bands.md) |
-| [指示の保守記録](agent-guidance-maintenance-2026-09.md) | 採用根拠と当時のagent実走結果                        | [現在の保守手順](../development/agent-maintenance.md)                                   |
+| 資料 | 残す理由 | 現在の参照先 |
+| - | - | - |
+| [feature構成の比較・検証](feature-design-2026-07.md) | 候補の比較、実証した境界検査の穴、緩和と受容した費用 | [ADR 0002](../adr/0002-feature-boundaries.md)・[ADR 0003](../adr/0003-feature-bands.md) |
+| [指示の保守記録](agent-guidance-maintenance-2026-09.md) | 採用根拠と当時のagent実走結果 | [現在の保守手順](../development/agent-maintenance.md) |
 
 [共有付箋の移動の性能比較（2026-10-04）](canvas-move-performance-2026-10-04.md)は、#523の探索baseline・測定条件・traceを残す。現行の契約は[操作仕様](../product/canvas-interactions/details.md)を参照する。
 

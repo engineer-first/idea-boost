@@ -136,7 +136,6 @@
     "remark-gfm": "^4.0.1",
     "shadcn": "^4.22.0",
     "storybook": "^11.0.0",
-    "string-width": "^9.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.0.5",

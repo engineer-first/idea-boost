@@ -46,14 +46,14 @@
 
 ## 2. #364の増分と、断定してはいけないこと
 
-| 変更                           | コード上の事実                                                                   | 性能に関する読み方                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| shared drag開始のcard rect測定 | 1回のgetBoundingClientRect追加                                                   | stale layoutなら同期layoutが必要になる可能性。1回測ったことだけで重いとは断定不可                    |
-| private/returning preview      | pointer座標・offset・sizeをstateに保持、portal表示、render中toolbar/list矩形read | render/layoutの追加経路。browser traceの有力観察点                                                   |
-| FLIP                           | private順序keyが変わった時だけlist全件readと160msのtransform animation           | 160msのdrag開始待機ではない。毎pointermoveの再アニメーションを意図しておらず、順序不変ではeffect不発 |
-| auto-scroll                    | rAFでscrollTopを変更後、挿入indexのためcard矩形を再read                          | write→read経路が追加。レイアウト/スクロール起因コストは計測必要                                      |
-| drop pending表示               | unpublish応答前もboardから隠す、private順序・placeholderを楽観表示               | 応答待ちの再出現を防ぐ。失敗/再接続時の収束は性能と別に検証                                          |
-| private順序保存                | unpublishにprivateIndex追加、private noteのstackOrderを再採番                    | サーバー仕事はdrop時。通常shared dragのつかみ始め原因には直結しない                                  |
+| 変更 | コード上の事実 | 性能に関する読み方 |
+| - | - | - |
+| shared drag開始のcard rect測定 | 1回のgetBoundingClientRect追加 | stale layoutなら同期layoutが必要になる可能性。1回測ったことだけで重いとは断定不可 |
+| private/returning preview | pointer座標・offset・sizeをstateに保持、portal表示、render中toolbar/list矩形read | render/layoutの追加経路。browser traceの有力観察点 |
+| FLIP | private順序keyが変わった時だけlist全件readと160msのtransform animation | 160msのdrag開始待機ではない。毎pointermoveの再アニメーションを意図しておらず、順序不変ではeffect不発 |
+| auto-scroll | rAFでscrollTopを変更後、挿入indexのためcard矩形を再read | write→read経路が追加。レイアウト/スクロール起因コストは計測必要 |
+| drop pending表示 | unpublish応答前もboardから隠す、private順序・placeholderを楽観表示 | 応答待ちの再出現を防ぐ。失敗/再接続時の収束は性能と別に検証 |
+| private順序保存 | unpublishにprivateIndex追加、private noteのstackOrderを再採番 | サーバー仕事はdrop時。通常shared dragのつかみ始め原因には直結しない |
 
 - [shared開始追加read](https://github.com/engineer-first/idea-boost/blob/729eea7769b49c68e74b580b28b6fbd80ac8d5cf/features/room/logic/use-board-drag.ts#L452-L480)
 - [FLIP](https://github.com/engineer-first/idea-boost/blob/ad244effde34662fbeedd83813aa3a0dbe7fd82a/features/notes/organisms/private-notes-toolbar.tsx#L144-L194)
@@ -77,15 +77,15 @@ pointerdown→閾値超過と、閾値超過→初回描画、lock要求/ACK、d
 
 ## 4. 現在のUndo相当と不足
 
-| 操作            | 現行                                                                                                                    | 汎用Undoとしての扱い                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 候補外→復帰     | 既存の個別/一括復帰。成功通知後だけUndo。個別はexclusion operation ID、bulkは対象のoperation IDで後続除外を巻き戻さない | domain commandとして維持。移動履歴と混ぜない                           |
-| 採用取消        | 現在hostが結果工程でdecision:clear、対象note ID検証                                                                     | 正式な意思決定を取り消す明示操作。Ctrl+Zに黙って統合しない             |
-| 投票取消/付替え | 本人sticker ID単位のadd/move/remove、quota/工程/所有権検証、楽観失敗補償                                                | 既存投票操作。汎用履歴や他人票の復元ではない                           |
-| 付箋削除        | note/appearance/bulk exclusion等を削除、vote削除、group再編成。復元用tombstone契約なし                                  | delete Undoは新規設計が必要。作り直しは同一ID/関連状態の復元とは異なる |
-| 本文            | autosave/IME/競合回復あり。editor中のnative Undoとboard履歴は別                                                         | v1移動履歴へ混ぜない                                                   |
-| private並べ替え | クライアントprivateOrder。sharedから戻す際だけprivateIndexがserverへ届く                                                | 永続履歴としての前提がなく、v1から外す                                 |
-| 移動            | drag IDとactive lockはあるが、汎用Undo/Redo stack/commandなし                                                           | 新規追加                                                               |
+| 操作 | 現行 | 汎用Undoとしての扱い |
+| - | - | - |
+| 候補外→復帰 | 既存の個別/一括復帰。成功通知後だけUndo。個別はexclusion operation ID、bulkは対象のoperation IDで後続除外を巻き戻さない | domain commandとして維持。移動履歴と混ぜない |
+| 採用取消 | 現在hostが結果工程でdecision:clear、対象note ID検証 | 正式な意思決定を取り消す明示操作。Ctrl+Zに黙って統合しない |
+| 投票取消/付替え | 本人sticker ID単位のadd/move/remove、quota/工程/所有権検証、楽観失敗補償 | 既存投票操作。汎用履歴や他人票の復元ではない |
+| 付箋削除 | note/appearance/bulk exclusion等を削除、vote削除、group再編成。復元用tombstone契約なし | delete Undoは新規設計が必要。作り直しは同一ID/関連状態の復元とは異なる |
+| 本文 | autosave/IME/競合回復あり。editor中のnative Undoとboard履歴は別 | v1移動履歴へ混ぜない |
+| private並べ替え | クライアントprivateOrder。sharedから戻す際だけprivateIndexがserverへ届く | 永続履歴としての前提がなく、v1から外す |
+| 移動 | drag IDとactive lockはあるが、汎用Undo/Redo stack/commandなし | 新規追加 |
 
 ソース:
 

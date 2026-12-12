@@ -111,17 +111,17 @@ Preview buildを再実行した場合は、同じrun・同じheadで生成され
 
 設定場所はリポジトリの **Settings → Secrets and variables → Actions** です。値を公開PR・図・ログへ転載しません。
 
-| 設定名                                                      | 種別      | 用途                                                       |
-| ----------------------------------------------------------- | --------- | ---------------------------------------------------------- |
-| `PREVIEW_ENABLED`                                           | Variable  | `true`で自動公開を有効にする                               |
-| `PREVIEW_D1_ID`                                             | Variable  | 旧共通Preview D1の保護。新しいPRの接続先には使わない       |
-| `PREVIEW_ACCESS_ISSUER` / `PREVIEW_ACCESS_AUD`              | Variables | Google連携したPreview用Access applicationを検証する        |
-| `PREVIEW_CLOUDFLARE_API_TOKEN`                              | Secret    | PreviewのWorkerとD1を操作する。Workerへ渡さない            |
-| `CLOUDFLARE_ACCOUNT_ID`                                     | Secret    | 既存の共同管理先Accountを選ぶ                              |
-| `PREVIEW_SESSION_SECRET`                                    | Secret    | PRとD1ごとのセッション鍵を作る。元の鍵はWorkerへ渡さない   |
-| `PREVIEW_PROBE_TOKEN`                                       | Secret    | PRごとの接続確認用鍵を作る                                 |
-| `PREVIEW_ALLOWED_EMAILS`                                    | Secret    | 本人ログインを許すメール一覧。AccessのAllow policyと揃える |
-| `PREVIEW_ACCESS_CLIENT_ID` / `PREVIEW_ACCESS_CLIENT_SECRET` | Secrets   | CIの接続確認だけに使うAccess Service Token                 |
+| 設定名 | 種別 | 用途 |
+| - | - | - |
+| `PREVIEW_ENABLED` | Variable | `true`で自動公開を有効にする |
+| `PREVIEW_D1_ID` | Variable | 旧共通Preview D1の保護。新しいPRの接続先には使わない |
+| `PREVIEW_ACCESS_ISSUER` / `PREVIEW_ACCESS_AUD` | Variables | Google連携したPreview用Access applicationを検証する |
+| `PREVIEW_CLOUDFLARE_API_TOKEN` | Secret | PreviewのWorkerとD1を操作する。Workerへ渡さない |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | 既存の共同管理先Accountを選ぶ |
+| `PREVIEW_SESSION_SECRET` | Secret | PRとD1ごとのセッション鍵を作る。元の鍵はWorkerへ渡さない |
+| `PREVIEW_PROBE_TOKEN` | Secret | PRごとの接続確認用鍵を作る |
+| `PREVIEW_ALLOWED_EMAILS` | Secret | 本人ログインを許すメール一覧。AccessのAllow policyと揃える |
+| `PREVIEW_ACCESS_CLIENT_ID` / `PREVIEW_ACCESS_CLIENT_SECRET` | Secrets | CIの接続確認だけに使うAccess Service Token |
 
 旧共通APIは既存ルームのために保持し、専用自動処理でdevelopの成功版を更新します。新方式のPRからは接続しません。旧共通D1・本番D1・他PRは、対象PRのリセットや終了処理で削除しません。
 
@@ -166,12 +166,12 @@ PR #587と#621では、[PRごとの機能・保存データの違い](https://gi
 
 ## 初版で使うコード・データ
 
-| 対象        | 更新するコード          | 接続先                                        |
-| ----------- | ----------------------- | --------------------------------------------- |
+| 対象 | 更新するコード | 接続先 |
+| - | - | - |
 | PRごとのApp | CI成功した最新PR commit | `idea-boost-preview-api`だけへService Binding |
-| 共通API     | CI成功した最新develop   | Preview専用D1、PreviewRoomDO namespace        |
-| 各ルーム    | RoomDOが共有状態を保持  | ルームごとに独立                              |
-| 本番        | 既存release経路         | 上記とは別Worker・D1・RoomDO・Secret          |
+| 共通API | CI成功した最新develop | Preview専用D1、PreviewRoomDO namespace |
+| 各ルーム | RoomDOが共有状態を保持 | ルームごとに独立 |
+| 本番 | 既存release経路 | 上記とは別Worker・D1・RoomDO・Secret |
 
 PRのAPI・RoomDO・migration・通信契約の変更は、このPreviewに反映しません。App/APIの互換性を確認する場所であり、PR版バックエンドの検証はWorkerテストやローカル環境を使います。構成図は[編集可能なdraw.io](../../out/architecture.drawio)、当日の設定・操作・検証記録は[台帳](../../out/preview-setup-log.md)、視覚的な説明は[用語辞典付きのHTML報告](../site/pr-preview/index.html)を参照します。
 
@@ -210,18 +210,18 @@ PR #588終了と診断用Previewの削除は成功しました。#589の終了wo
 5. 疎通確認用Access Service Tokenを作り、同じPreview applicationにService Auth policyを追加します。Service Tokenだけでは本人メールのJWTにならないため、Appは通常画面・API・WSを許可しません。疎通はさらに独立したprobe tokenを`/api/health`だけで検証します。これはGoogle利用者のログインとは別です。Appは独立したprobe tokenを正しいhealth経路だけで受け、共通APIのD1とRoomDOへ到達できることを確認します。
 6. 以下のGitHub Secrets/variablesを登録します。秘密値はGit、図、操作台帳、PR本文へ書きません。Secretファイルは公開処理が権限0600で一時生成し、終了時に削除します。
 
-| GitHubの設定名                                              | 設定種別・用途                                                                        | Cloudflareへの設定先                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `PREVIEW_CLOUDFLARE_API_TOKEN`                              | 必須Secret。PreviewのWorkers ScriptsとD1操作用。未設定時は停止し、本番Tokenを使わない | CIだけで使用                                            |
-| `CLOUDFLARE_ACCOUNT_ID`                                     | 既存Secret。対象Accountの選択                                                         | CIだけで使用                                            |
-| `PREVIEW_D1_ID`                                             | Variable。本番と異なるPreview D1 ID                                                   | 共通APIの生成済み構成                                   |
-| `PREVIEW_SESSION_SECRET`                                    | Secret。本番と別の十分にランダムな32バイト以上の秘密                                  | 各App Previewと共通APIの`SESSION_SECRET`                |
-| `PREVIEW_ALLOWED_EMAILS`                                    | Secret。メンバーの確認済みメールをカンマ区切り                                        | 各App Previewと共通API。Access policyにも同じ一覧を設定 |
-| `PREVIEW_ACCESS_ISSUER`                                     | Variable。`https://<team>.cloudflareaccess.com`                                       | 各App Preview・共通API                                  |
-| `PREVIEW_ACCESS_AUD`                                        | Variable。Access applicationのAUD                                                     | 各App Preview・共通API                                  |
-| `PREVIEW_PROBE_TOKEN`                                       | Secret。ランダムな32文字以上のhealth専用秘密                                          | 各App Previewと共通API                                  |
-| `PREVIEW_ACCESS_CLIENT_ID` / `PREVIEW_ACCESS_CLIENT_SECRET` | Secrets。health用Access Service Token                                                 | CIのHTTP probeだけで使用                                |
-| `PREVIEW_ENABLED`                                           | Variable。上記設定と契約確認後に`true`                                                | workflowの有効化。Worker側の同名flagは専用構成に固定    |
+| GitHubの設定名 | 設定種別・用途 | Cloudflareへの設定先 |
+| - | - | - |
+| `PREVIEW_CLOUDFLARE_API_TOKEN` | 必須Secret。PreviewのWorkers ScriptsとD1操作用。未設定時は停止し、本番Tokenを使わない | CIだけで使用 |
+| `CLOUDFLARE_ACCOUNT_ID` | 既存Secret。対象Accountの選択 | CIだけで使用 |
+| `PREVIEW_D1_ID` | Variable。本番と異なるPreview D1 ID | 共通APIの生成済み構成 |
+| `PREVIEW_SESSION_SECRET` | Secret。本番と別の十分にランダムな32バイト以上の秘密 | 各App Previewと共通APIの`SESSION_SECRET` |
+| `PREVIEW_ALLOWED_EMAILS` | Secret。メンバーの確認済みメールをカンマ区切り | 各App Previewと共通API。Access policyにも同じ一覧を設定 |
+| `PREVIEW_ACCESS_ISSUER` | Variable。`https://<team>.cloudflareaccess.com` | 各App Preview・共通API |
+| `PREVIEW_ACCESS_AUD` | Variable。Access applicationのAUD | 各App Preview・共通API |
+| `PREVIEW_PROBE_TOKEN` | Secret。ランダムな32文字以上のhealth専用秘密 | 各App Previewと共通API |
+| `PREVIEW_ACCESS_CLIENT_ID` / `PREVIEW_ACCESS_CLIENT_SECRET` | Secrets。health用Access Service Token | CIのHTTP probeだけで使用 |
+| `PREVIEW_ENABLED` | Variable。上記設定と契約確認後に`true` | workflowの有効化。Worker側の同名flagは専用構成に固定 |
 
 APIは[専用構成](../../workers/wrangler.preview.jsonc)、Appは[専用構成](../../wrangler.preview.jsonc)を使います。Workers PreviewsにはWrangler 4.135以上が必要で、今回4.149を使用します。OpenNext 1.20.1で`npm run build:preview`を検証します。Previews Baseから本番設定やSecretを継承せず、毎回信頼済みのdevelopの構成とPreview用Secretだけを指定します。
 
