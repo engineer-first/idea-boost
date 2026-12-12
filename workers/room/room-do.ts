@@ -1184,6 +1184,13 @@ export class RoomDO extends DurableObject {
    * 何度呼んでも同じ結果になる。
    */
   async forgetAccount(userId: string): Promise<void> {
+    // 盤面を抜けた後の退会は、元の成果（見返せる人の一覧に残る）にしか届かない。ここから盤面へ届ける。
+    // 見返せる人から外す前に届ける。届かなければ何も消さずに失敗し、再試行でもう一度ここへ届く。
+    const continuation = continuationRoomOf(this.sql);
+    if (continuation)
+      await namedDurableObject(this.env.ROOM_DO, continuation).forgetAccount(
+        userId,
+      );
     this.leaveMember(userId, "discard");
     this.ctx.storage.transactionSync(() => {
       this.completed.revokeViewer(userId);
@@ -1216,12 +1223,6 @@ export class RoomDO extends DurableObject {
         userId,
       );
     });
-    // 盤面を抜けた後の退会は、元の成果（見返せる人の一覧に残る）にしか届かない。ここから盤面へ届ける。
-    const continuation = continuationRoomOf(this.sql);
-    if (continuation)
-      await namedDurableObject(this.env.ROOM_DO, continuation).forgetAccount(
-        userId,
-      );
     await this.flushLeave();
   }
 
