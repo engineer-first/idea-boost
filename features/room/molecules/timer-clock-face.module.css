@@ -1,0 +1,105 @@
+/* 流れのタイマーの時計（キッチンタイマーの文字盤）。円の扇形が残り時間、針が経過を指す。
+   大きさごとの寸法は変数で持ち、流れの浮いた時計（md）は以前の寸法のまま。 */
+.face {
+  --face-size: 68px;
+  --disk-size: 66px;
+  --hand-width: 3px;
+  --hand-length: 26px;
+  --axis-size: 7px;
+  --tick-depth: 5px;
+  --icon-size: 20px;
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--face-size);
+  height: var(--face-size);
+  border-radius: 50%;
+}
+/* 上部のバーのボタンに入る小さな時計 */
+.sm {
+  --face-size: 20px;
+  --disk-size: 20px;
+  --hand-width: 1.5px;
+  --hand-length: 7px;
+  --axis-size: 3px;
+  --tick-depth: 2px;
+  --icon-size: 10px;
+}
+/* 開いた欄の残り時間の横の時計 */
+.lg {
+  --face-size: 40px;
+  --disk-size: 40px;
+  --hand-width: 2px;
+  --hand-length: 15px;
+  --axis-size: 5px;
+  --tick-depth: 3px;
+  --icon-size: 14px;
+}
+/* 浮いた時計は外の枠が黒い縁になる。ほかの場所に置くときは縁をここで付ける */
+.framed {
+  box-shadow:
+    0 0 0 1px var(--background),
+    0 0 0 2.5px var(--ib-color-ink);
+}
+.disk {
+  position: relative;
+  display: block;
+  width: var(--disk-size);
+  height: var(--disk-size);
+  border-radius: 50%;
+}
+/* 12・3・6・9時の目盛り。扇形の上に白く抜いて文字盤に見せる */
+.disk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -1.5deg,
+    var(--background) 0deg 3deg,
+    transparent 3deg 90deg
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--tick-depth)),
+    black calc(100% - var(--tick-depth))
+  );
+}
+/* 針は12時方向を0度とし、円の中心を軸に時計回りへ回る */
+.hand {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--hand-width);
+  height: var(--hand-length);
+  margin: calc(var(--hand-length) * -1) 0 0 calc(var(--hand-width) / -2);
+  transform-origin: 50% 100%;
+  border-radius: 2px;
+  background: var(--ib-color-ink);
+  box-shadow: 0 0 0 1px var(--background);
+}
+/* 針の根元の軸 */
+.hand::after {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--axis-size) / -2);
+  left: 50%;
+  width: var(--axis-size);
+  height: var(--axis-size);
+  margin-left: calc(var(--axis-size) / -2);
+  border-radius: 50%;
+  background: var(--ib-color-ink);
+}
+.icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  transform: translate(-50%, -50%);
+  color: var(--ib-color-ink);
+  /* 主色・注意・危険のどの面の上でも読めるよう、針と同じく白い縁を付ける */
+  filter: drop-shadow(0 0 1px var(--background))
+    drop-shadow(0 0 1px var(--background));
+}

@@ -1,11 +1,12 @@
 "use client";
 
-import { Play, RotateCcw } from "lucide-react";
+import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TimerState } from "@/contracts/room-protocol";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
 import { useFloatingTimer } from "../logic/use-floating-timer";
+import { TimerClockFace } from "../molecules/timer-clock-face";
 import styles from "./room-timer.module.css";
 
 export const TIMER_DEFAULT_DURATION_MS = 3 * 60_000;
@@ -225,30 +226,12 @@ export function RoomTimer({
               else if (timer.status === "idle") onStart(initialDurationMs);
             }}
           >
-            <span
-              data-testid="room-timer-disk"
-              className={styles.disk}
-              style={{
-                background: `conic-gradient(from 0deg, var(--ib-color-line) 0deg ${display.elapsedDegrees}deg, ${display.color} ${display.elapsedDegrees}deg 360deg)`,
-              }}
-              aria-hidden="true"
+            <TimerClockFace
+              status={ended ? "ended" : timer.status}
+              elapsedDegrees={display.elapsedDegrees}
+              color={display.color}
+              restartable={restartable}
             />
-            {!ended && timer.status !== "idle" ? (
-              <span
-                data-testid="room-timer-hand"
-                className={styles.hand}
-                style={{ transform: `rotate(${display.elapsedDegrees}deg)` }}
-                aria-hidden="true"
-              />
-            ) : null}
-            {(!ended &&
-              (timer.status === "idle" || timer.status === "paused")) ||
-            (ended && restartable) ? (
-              <Play className={styles.startIcon} aria-hidden="true" />
-            ) : null}
-            {ended && !restartable ? (
-              <RotateCcw className={styles.startIcon} aria-hidden="true" />
-            ) : null}
           </button>
         ) : (
           <div className={styles.actions} data-testid="room-timer-actions">

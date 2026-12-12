@@ -366,7 +366,6 @@
     "completed": "Completed",
     "current": "Current",
     "waiting": "Waiting to start",
-    "free": "Free board",
     "phaseNames": {
       "1": "Challenge",
       "2": "Question",

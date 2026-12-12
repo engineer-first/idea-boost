@@ -167,7 +167,7 @@ export const PresentWithInvestOpen: Story = {
   play: async (context) => {
     await PresentOpen.play?.(context);
     await userEvent.click(
-      within(document.body).getByRole("checkbox", {
+      within(document.body).getByRole("switch", {
         name: "発表ごとに投資する",
       }),
     );

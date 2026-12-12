@@ -49,30 +49,6 @@
   background: var(--background);
   cursor: inherit;
 }
-.disk {
-  position: relative;
-  display: block;
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
-}
-/* 12・3・6・9時の目盛り。扇形の上に白く抜いて文字盤に見せる */
-.disk::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from -1.5deg,
-    var(--background) 0deg 3deg,
-    transparent 3deg 90deg
-  );
-  mask: radial-gradient(
-    closest-side,
-    transparent calc(100% - 5px),
-    black calc(100% - 5px)
-  );
-}
 /* 円の上に付くつまみと左右のベル。円の外へはみ出す装飾 */
 .crown,
 .crown::before,
@@ -109,43 +85,6 @@
 }
 .crown::after {
   transform: rotate(42deg);
-}
-/* 針は12時方向を0度とし、円の中心を軸に時計回りへ回る */
-.hand {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 3px;
-  height: 26px;
-  margin: -26px 0 0 -1.5px;
-  transform-origin: 50% 100%;
-  border-radius: 2px;
-  background: var(--ib-color-ink);
-  box-shadow: 0 0 0 1px var(--background);
-}
-/* 針の根元の軸 */
-.hand::after {
-  content: "";
-  position: absolute;
-  bottom: -3.5px;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  margin-left: -3.5px;
-  border-radius: 50%;
-  background: var(--ib-color-ink);
-}
-.startIcon {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 20px;
-  height: 20px;
-  transform: translate(-50%, -50%);
-  color: var(--ib-color-ink);
-  /* 主色・注意・危険のどの面の上でも読めるよう、針と同じく白い縁を付ける */
-  filter: drop-shadow(0 0 1px var(--background))
-    drop-shadow(0 0 1px var(--background));
 }
 .actions {
   display: flex;
