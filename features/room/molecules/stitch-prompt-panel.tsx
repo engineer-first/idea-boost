@@ -119,7 +119,7 @@ export function StitchPromptPanel({
         </Button>
       </header>
 
-      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-transparent bg-muted focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         <div
           ref={marks}
           aria-hidden="true"
@@ -247,7 +247,7 @@ export function StitchPromptPanel({
 
       {assist}
 
-      <footer className="flex flex-col gap-2 border-t border-border pt-3">
+      <footer className="flex flex-col gap-2 pt-3">
         <Button
           type="button"
           size="lg"

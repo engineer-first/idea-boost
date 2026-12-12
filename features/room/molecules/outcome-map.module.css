@@ -2,9 +2,9 @@
 .map {
   margin-top: 2rem;
   padding: 1.25rem 1.5rem 1.5rem;
-  border: 1px solid var(--ib-color-line);
+  /* 枠を付けず淡い面で 1 まとまりに見せる。中の決めた項目の枠（状態）と線を重ねない。 */
   border-radius: var(--ib-rounded-lg);
-  background: var(--ib-color-canvas);
+  background: var(--ib-color-surface-muted);
 }
 .header {
   display: flex;
