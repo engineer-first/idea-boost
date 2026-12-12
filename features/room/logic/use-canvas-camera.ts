@@ -101,12 +101,12 @@ type SmoothCamera = {
   lastTime: number | null;
 };
 
-// ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
-// 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
 // ピンチの拡大の効き。トラックパッド（Ctrl+ホイール）は deltaY 1 あたりの対数の変化量、
 // タッチの2本指は指の間隔の比に掛ける指数。同じ手の動きで、指の間隔の比より約1.5倍大きく拡大する。
 const WHEEL_PINCH_ZOOM_SENSITIVITY = 0.003;
 const TOUCH_PINCH_ZOOM_EXPONENT = 1.5;
+// ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
+// 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
 const SMOOTH_ZOOM_TIME_CONSTANT_MS = 65;
 // 最初のフレームは経過時間が分からないので、1 フレーム分として動き出す。
 const SMOOTH_ZOOM_FIRST_FRAME_MS = 16;
