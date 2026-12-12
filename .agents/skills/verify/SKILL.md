@@ -18,7 +18,7 @@ description: このリポジトリの変更をローカルで起動して実際�
 ## 起動と導線
 
 1. `npm run dev:api`（バックグラウンド、ログをファイルへ）— api-worker (localhost:8787)。
-2. `npm run dev`（バックグラウンド、ログをファイルへ）。**ポート注意**: 別 worktree の dev サーバーが 3000 を掴んでいると起動を拒否する（Next 16 の dev ロック）。ログの `Local:` を必ず確認。
+2. `npm run dev`（バックグラウンド、ログをファイルへ）。**ポート注意**: 別 worktree の dev サーバーが 3000 を掴んでいると起動を拒否する（Next 16 の dev ロック）。ログの `Local:` で実際のポートを確かめる。
 3. `/login` → 「開発用ユーザーでログイン」→ `/` → 「ルームを作成」→ `/rooms/{id}`。
 4. マイ付箋の「付箋を書く」に本文を入力し、Enterで付箋を作成。
 
@@ -40,7 +40,7 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
   orca tab profile delete --profile <id> --json                                      # プロファイルも消す
   ```
 
-- Cookie・ストレージを触るコマンド（`orca exec --command "cookies clear"`・`orca storage ... clear`・`orca cookie delete`・`orca eval` での `localStorage.clear()` や `document.cookie` の書き換え）は、必ず `--page <page id>` を付け、先に `orca tab profile show --page <page id> --json` で使い捨てのプロファイルだと確かめてから使う。`--page` なしだとオーナーの Default のタブに向くことがある。
+- Cookie・ストレージを触るコマンド（`orca exec --command "cookies clear"`・`orca storage ... clear`・`orca cookie delete`・`orca eval` での `localStorage.clear()` や `document.cookie` の書き換え）は、`--page <page id>` を付け、先に `orca tab profile show --page <page id> --json` で使い捨てのプロファイルだと確かめてから使う。`--page` なしだとオーナーの Default のタブに向くことがある。
 
 - Default プロファイルのタブでは、どの方法でも Cookie・ストレージを消さない。
 
