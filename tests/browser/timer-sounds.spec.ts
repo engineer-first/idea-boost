@@ -197,7 +197,7 @@ describe("RoomTimer の実ブラウザ音声経路", () => {
       expect(
         await page.getByRole("group", { name: "通知音の再生エラー" }).count(),
       ).toBe(0);
-      expect(await soundToggle.getAttribute("title")).not.toContain(
+      expect(await soundToggle.getAttribute("aria-description")).not.toContain(
         "再生できません",
       );
     } finally {
@@ -313,7 +313,7 @@ describe("RoomTimer の実ブラウザ音声経路", () => {
         await soundToggle.click();
         await vi.waitFor(async () => {
           expect(await soundToggle.getAttribute("aria-pressed")).toBe("false");
-          expect(await soundToggle.getAttribute("title")).toContain(
+          expect(await soundToggle.getAttribute("aria-description")).toContain(
             "通知音を再生できません",
           );
         });
@@ -342,7 +342,9 @@ describe("RoomTimer の実ブラウザ音声経路", () => {
         await page.getByRole("button", { name: "案内を閉じる" }).click();
         await status.waitFor({ state: "hidden" });
         expect(await soundToggle.getAttribute("aria-pressed")).toBe("false");
-        expect(await soundToggle.getAttribute("title")).toContain("再試行");
+        expect(await soundToggle.getAttribute("aria-description")).toContain(
+          "再試行",
+        );
         expect((await readAudioProbe(page)).starts).toHaveLength(0);
         await soundToggle.press("Space");
         await status.waitFor();

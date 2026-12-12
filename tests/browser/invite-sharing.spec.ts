@@ -242,6 +242,12 @@ for (const width of widths(390, 1280)) {
           );
         }
         if (surface === "popover") {
+          // Tab で移ったボタンにはヒントが出ている。最初の Escape はヒントを消す（WCAG 1.4.13）。
+          await expect
+            .poll(() => page.getByRole("tooltip").count())
+            .toBeGreaterThan(0);
+          await page.keyboard.press("Escape");
+          await expect.poll(() => page.getByRole("tooltip").count()).toBe(0);
           await page.keyboard.press("Escape");
           await expect
             .poll(() =>
