@@ -16,8 +16,7 @@ const RETRY =
 
 /**
  * 本人のアカウントとデータを削除する。取り消せない。
- * 成功したらこの端末のログインを消し、完了のページへ移る（Cookie を消すと
- * 今のページは未ログインとして描き直されるため、その場では完了を伝えられない）。
+ * 成功したらこの端末のログインを消し、LP（/）へ戻る。
  */
 export async function deleteAccount(
   expectedPrincipal: string,
@@ -49,5 +48,5 @@ export async function deleteAccount(
     return { ok: false, error: RETRY };
   }
   await clearSessionCookie();
-  redirect("/account/deleted");
+  redirect("/");
 }

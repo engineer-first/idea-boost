@@ -192,6 +192,11 @@
     "editDisplayName": "Change display name",
     "about": "About Idea Boost",
     "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountDescription": "This removes your sign-in details, your private notes, and your room history. Sticky notes you shared stay in the room. This can't be undone.",
+    "deleteAccountConfirm": "Delete",
+    "deleteAccountPending": "Deleting…",
+    "deleteAccountCancel": "Cancel",
     "guestSignOut": "Remove my identity from this browser",
     "logout": "Sign out"
   },

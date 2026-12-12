@@ -5,7 +5,9 @@
 
 ## 本人による退会
 
-ログイン中の本人がメニューの「アカウントを削除」か `/privacy` から `/account/delete` を開き、確認のダイアログで削除する。
+ログイン中の本人がヘッダーの名前のメニュー（どの画面でも「ログアウト」の下）の「アカウントを削除」を押し、確認のダイアログで削除する。
+`/privacy` の説明の下のリンクからは、消えるもの・残るものを並べた `/account/delete` を開いて削除できる（説明を読んでから消したい人の入口として残す）。
+どちらも同じ Server Action（`deleteAccount`）を呼び、削除できたらこの端末の Cookie を消して LP（`/`）へ戻す。
 API は `DELETE /api/me/account`（本文 `{ expectedPrincipal }`）。処理は [workers/account-deletion.ts](../../workers/account-deletion.ts)。
 
 | 順 | 対象 | すること |

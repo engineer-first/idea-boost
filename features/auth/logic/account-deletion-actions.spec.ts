@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("deleteAccount", () => {
-  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消して完了のページへ移る", async () => {
+  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消して LP へ戻る", async () => {
     mocks.apiFetch.mockResolvedValue(Response.json({ deleted: true }));
     await deleteAccount(principal);
     expect(mocks.apiFetch).toHaveBeenCalledWith(
@@ -36,7 +36,7 @@ describe("deleteAccount", () => {
       }),
     );
     expect(mocks.clearSessionCookie).toHaveBeenCalled();
-    expect(mocks.redirect).toHaveBeenCalledWith("/account/deleted");
+    expect(mocks.redirect).toHaveBeenCalledWith("/");
   });
 
   it("ログイン中の本人が変わっていたらAPIを呼ばずに再読み込みを案内する", async () => {

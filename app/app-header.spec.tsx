@@ -257,10 +257,16 @@ it.each(
     })),
   ),
 )(
-  "$pathnameの$sessionKindのメニューはホームだけに改名と説明の入口を出し、サインアウトを末尾に置く",
+  "$pathnameの$sessionKindのメニューはホームだけに改名と説明の入口を出し、サインアウトとアカウントの削除を末尾に置く",
   async ({ pathname, sessionKind, lastItem }) => {
     navigationMocks.pathname = pathname;
-    await renderHeader(<AppHeader userName="はな" sessionKind={sessionKind} />);
+    await renderHeader(
+      <AppHeader
+        userName="はな"
+        sessionKind={sessionKind}
+        currentUserId="11111111-1111-4111-8111-111111111111"
+      />,
+    );
     const trigger = screen.getByRole("button", {
       name: "はな ユーザーメニュー",
     });
@@ -288,7 +294,11 @@ it.each(
     }
     const menu = within(screen.getByRole("dialog"));
     const items = menu.getAllByRole("button");
-    expect(items.at(-1)).toHaveAccessibleName(lastItem);
+    expect(items.at(-2)).toHaveAccessibleName(lastItem);
+    expect(items.at(-1)).toHaveAccessibleName("アカウントを削除");
+    expect(
+      menu.queryByRole("link", { name: "アカウントを削除" }),
+    ).not.toBeInTheDocument();
   },
 );
 

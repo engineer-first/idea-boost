@@ -192,6 +192,11 @@
     "editDisplayName": "表示名を変更",
     "about": "Idea Boostについて",
     "deleteAccount": "アカウントを削除",
+    "deleteAccountTitle": "アカウントを削除しますか？",
+    "deleteAccountDescription": "ログインの情報と、あなただけのメモ・参加の記録を消します。共有した付箋はルームに残ります。取り消せません。",
+    "deleteAccountConfirm": "削除する",
+    "deleteAccountPending": "削除しています…",
+    "deleteAccountCancel": "やめる",
     "guestSignOut": "このブラウザから本人情報を消す",
     "logout": "ログアウト"
   },
