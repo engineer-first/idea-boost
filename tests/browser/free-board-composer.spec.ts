@@ -6,6 +6,7 @@ import { sizes } from "./viewports";
 // フリーボードの付箋を書く欄と、ペンを選んだときに同じ場所に出るペンの道具は、盤面の下の中央に浮かぶ。
 // どの画面幅でも、左下の道具（拡大縮小・選択ツール）と重ならず、画面の中に収まる。
 // スマホ縦のペンの道具は 2 段（道具・太さ・取り消しと、8 色）で、画面からはみ出さない。
+// 図形・文字の道具も同じ場所に出て、同じく重ならず収まる。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
 let page: Page;
@@ -25,6 +26,8 @@ describe.each(
   test.each([
     ["書く欄", "free-board", "free-board-composer"],
     ["ペンの道具", "free-board-pen", "pen-tool-options"],
+    ["図形の道具", "free-board-shapes", "shape-tool-options"],
+    ["文字の道具", "free-board-text", "shape-tool-options"],
   ])(
     "%sが左下の道具と重ならず、画面に収まる",
     async (_label, story, testId) => {

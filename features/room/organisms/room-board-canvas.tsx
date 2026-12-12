@@ -785,16 +785,18 @@ export function RoomBoardCanvas({
       text: "",
     });
   }
-  function commitText(text: string): void {
-    const editing = editingText;
-    setEditingText(null);
-    if (!editing || !shapeBoard) return;
+  // 打ち終えた欄を閉じる（その間に別の欄を開いていたら、そちらは残す）。つながっていなければ欄を残す。
+  function commitText(text: string, editing: BoardTextEditing): boolean {
+    if (!shapeBoard) return true;
+    if (!shapeBoard.controller.ready) return false;
+    setEditingText((current) => (current === editing ? null : current));
     if (editing.id === null) {
       shapeBoard.controller.commitNewText(editing, text);
-      return;
+      return true;
     }
     shapeBoard.controller.commitText(editing.id, text);
     shapeBoard.controller.select(editing.id, false);
+    return true;
   }
   const selectedShapes = boardShapes.filter((shape) =>
     shapeBoard?.controller.selectedIds.has(shape.id),

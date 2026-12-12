@@ -408,3 +408,56 @@ describe("道具の列のペン", () => {
     ).toBe("var(--ib-color-pen-yellow)");
   });
 });
+
+describe("道具の列の文字と図形", () => {
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    showPenTool: true,
+    showShapeTools: true,
+    shapeKind: "triangle" as const,
+  };
+  // 広い画面の縦の列は押すたびに持ち替える（ペンと同じ）。スマホ縦の横 1 段は、もう一度押すと選択に戻る。
+  it.each([
+    ["広い画面", {}, "text"],
+    [
+      "スマホ縦",
+      { compactTools: true, showNavigationControls: false },
+      "select",
+    ],
+  ] as const)(
+    "%sでは、押すと文字・図形に持ち替え、図形の絵は最後に使った形",
+    (_label, layout, again) => {
+      const onToolChange = vi.fn();
+      const { rerender } = render(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          interactionTool="select"
+          onToolChange={onToolChange}
+        />,
+      );
+      const shape = screen.getByRole("button", { name: "図形" });
+      expect(shape).toHaveAttribute("data-shape-kind", "triangle");
+      fireEvent.click(shape);
+      expect(onToolChange).toHaveBeenLastCalledWith("shape");
+      fireEvent.click(screen.getByRole("button", { name: "文字" }));
+      expect(onToolChange).toHaveBeenLastCalledWith("text");
+      rerender(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          interactionTool="text"
+          onToolChange={onToolChange}
+        />,
+      );
+      const text = screen.getByRole("button", { name: "文字" });
+      expect(text).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(text);
+      expect(onToolChange).toHaveBeenLastCalledWith(again);
+    },
+  );
+});

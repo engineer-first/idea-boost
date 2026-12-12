@@ -7872,7 +7872,12 @@ function ShapeBoardHarness(props: RoomBoardViewProps) {
         );
     },
   });
-  return <TestBoardView {...props} shapeBoard={{ shapes, controller }} />;
+  return (
+    <TestBoardView
+      {...props}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
 }
 
 describe("フリーボードの図形と文字", () => {
@@ -7988,6 +7993,29 @@ describe("フリーボードの図形と文字", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(placedShapes()).toHaveLength(1);
     expect(placedShapes()[0]).toHaveTextContent("メモ");
+  });
+
+  it("打っている途中に別の所で文字を始めても、打っていた文字は置く", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.change(screen.getByRole("textbox", { name: "文字" }), {
+      target: { value: "まえ" },
+    });
+    // 欄の外を押しても blur が起きない端末（iPad）を考え、blur を起こさずに次の所を押す。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("まえ");
+    const field = screen.getByRole("textbox", { name: "文字" });
+    expect(field).toHaveValue("");
+    fireEvent.change(field, { target: { value: "あと" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(2);
   });
 
   it("流れに沿って進めるときは、文字と図形の道具を出さない", () => {

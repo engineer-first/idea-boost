@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import {
+  BOARD_TEXT_MAX_LENGTH,
   type BoardShape,
   type BoardShapeUpdate,
   type BoardTextSize,
@@ -61,8 +62,11 @@ export type BoardShapeLayerProps = {
   onDelete: () => void;
   /** 置いてある文字をダブルクリックした。 */
   onEditText: (shapeId: string) => void;
-  /** 打ち終えた（Enter・Esc・外を押した）。空なら置かない・消す。 */
-  onCommitText: (text: string) => void;
+  /**
+   * 打ち終えた（Enter・Esc・外を押した・別の所で打ち始めた）。空なら置かない・消す。
+   * false を返したら（つながっていない等）欄を残し、もう一度打ち終えられるようにする。
+   */
+  onCommitText: (text: string, editing: BoardTextEditing) => boolean | void;
   /** 引きずり始め・終わり。盤面は引きずっている間、操作の列を隠す。 */
   onDraggingChange?: (dragging: boolean) => void;
 };
@@ -132,6 +136,26 @@ export function BoardShapeLayer({
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom || 1;
   const hasSelection = selectedIds.size > 0;
+  // 画面に触れている指。2 本目の指では物を掴まず、盤面の拡大・移動に任せる。
+  const touchesRef = useRef(new Set<number>());
+  useEffect(() => {
+    const touches = touchesRef.current;
+    const down = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      if (event.isPrimary) touches.clear();
+      touches.add(event.pointerId);
+    };
+    const up = (event: globalThis.PointerEvent) =>
+      touches.delete(event.pointerId);
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   const selected = shapes.filter((shape) => selectedIds.has(shape.id));
 
   function setDragState(next: Drag | null): void {
@@ -293,6 +317,11 @@ export function BoardShapeLayer({
   function startDrag(event: PointerEvent<SVGSVGElement>): void {
     if (!interactive) return;
     if (event.button !== 0 && event.pointerType === "mouse") return;
+    if (
+      event.pointerType === "touch" &&
+      [...touchesRef.current].some((id) => id !== event.pointerId)
+    )
+      return;
     const target =
       event.target instanceof Element
         ? event.target.closest<SVGGElement>("[data-shape-id]")
@@ -423,8 +452,7 @@ export function BoardShapeLayer({
                 rx={4 * scale}
                 fill="none"
                 stroke="var(--ib-color-state-select)"
-                strokeWidth={1.5 * scale}
-                strokeDasharray={`${5 * scale} ${4 * scale}`}
+                strokeWidth={2 * scale}
               />
             );
           })}
@@ -527,11 +555,25 @@ function BoardTextEditor({
 }: {
   editing: BoardTextEditing;
   label: string;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, editing: BoardTextEditing) => boolean | void;
 }) {
   const [value, setValue] = useState(editing.text);
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+  // 打ち終える前に欄が閉じた（別の所で打ち始めた等。iPad では外を押しても blur が起きないことがある）ら、
+  // 打っていた文字を置く。何も変えていなければ何もしない。
+  useEffect(
+    () => () => {
+      if (done.current || valueRef.current === editing.text) return;
+      done.current = true;
+      onCommitRef.current(valueRef.current, editing);
+    },
+    [editing],
+  );
   // 押した操作のうちに欄へ移し、スマホでもその場でキーボードを出す。
   useLayoutEffect(() => {
     const field = ref.current;
@@ -542,7 +584,7 @@ function BoardTextEditor({
   function commit(): void {
     if (done.current) return;
     done.current = true;
-    onCommit(value);
+    if (onCommit(value, editing) === false) done.current = false;
   }
   const fontSize = textFontSize(editing.size);
   const size = textBoxSize(value || " ", editing.size);
@@ -553,10 +595,11 @@ function BoardTextEditor({
       data-board-shape-ui=""
       data-testid="board-text-editor"
       value={value}
+      maxLength={BOARD_TEXT_MAX_LENGTH}
       rows={1}
       wrap="off"
       spellCheck={false}
-      className="absolute m-0 resize-none overflow-hidden border-0 bg-transparent p-0 font-medium outline-[1.5px] outline-offset-4 outline-[var(--ib-color-state-select)] outline-dashed"
+      className="absolute m-0 resize-none overflow-hidden border-0 bg-transparent p-0 font-normal outline-2 outline-offset-4 outline-[var(--ib-color-state-select)] outline-solid"
       style={{
         left: editing.x,
         top: editing.y,

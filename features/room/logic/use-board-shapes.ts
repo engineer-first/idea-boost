@@ -1,14 +1,17 @@
 "use client";
 
 // フリーボードの図形・線・矢印・文字（ADR 0060）。置く・選ぶ・直す・前後・消す・取り消し・やり直しを束ねる。
-// 板にある物の真実は RoomDO で、ここはその畳み込み（shapes）に対する操作と、自分の操作の履歴だけを持つ。
+// 板にある物の真実は RoomDO で、ここはその畳み込み（shapes）に対する操作と、自分の操作の履歴を持つ。
+// 送った操作は届くまで手元の板に重ねて見せ（離した直後に元の形へ戻って見えない）、続けた操作はその上に重ねる。
 // 取り消しは RoomDO の控えと書き換えで戻すので、ほかの人が先に消した物に届いても何も起きない（落ちない）。
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BOARD_SHAPE_LIMIT,
   type BoardShape,
   type BoardShapeDraft,
   type BoardShapeUpdate,
   type BoardTextSize,
+  sortBoardShapes,
   toBoardShapeUpdate,
 } from "@/contracts/board-shape";
 import type { BoardStrokeColor } from "@/contracts/board-stroke";
@@ -23,6 +26,18 @@ type HistoryEntry = { undo: ShapeMessage; redo: ShapeMessage; at: number };
 
 // 覚えておく操作の数。取り消しを押し続けても、古い操作まで遡りすぎない。
 const HISTORY_LIMIT = 50;
+// 送った操作が届かない（受け付けられなかった）ときに、手元に重ねた形を捨てるまでの時間。
+const PENDING_TTL_MS = 5000;
+// 届く前の置いた物に仮に付ける置いた人（画面には出さない。届いた物で置き換わる）。
+const PENDING_AUTHOR = "00000000-0000-4000-8000-000000000000";
+
+// 届くまで手元に重ねる形。null は消した物。base は送った時の板の物で、板の物が変わるたびに 1 回届いたとみなす。
+type Pending = {
+  shape: BoardShape | null;
+  base: BoardShape | undefined;
+  count: number;
+  seq: number;
+};
 
 export type UseBoardShapesOptions = {
   shapes: readonly BoardShape[];
@@ -48,6 +63,32 @@ function sameShape(a: BoardShapeUpdate, b: BoardShapeUpdate): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function idsOf(message: ShapeMessage): string[] {
+  return message.type === "shape:update"
+    ? message.shapes.map((shape) => shape.id)
+    : message.shapeIds;
+}
+
+// 板の物に、届く前の自分の操作を重ねる。重ねる物が無ければ板の物をそのまま返す。
+function overlay(
+  shapes: readonly BoardShape[],
+  pending: ReadonlyMap<string, Pending>,
+): readonly BoardShape[] {
+  if (pending.size === 0) return shapes;
+  const present = new Set<string>();
+  const shown: BoardShape[] = [];
+  for (const shape of shapes) {
+    present.add(shape.id);
+    const mine = pending.get(shape.id);
+    if (!mine) shown.push(shape);
+    else if (mine.shape) shown.push(mine.shape);
+  }
+  for (const [id, mine] of pending)
+    if (!present.has(id) && mine.base === undefined && mine.shape)
+      shown.push(mine.shape);
+  return sortBoardShapes(shown);
+}
+
 export function useBoardShapes({
   shapes,
   send,
@@ -60,15 +101,119 @@ export function useBoardShapes({
   const [redoStack, setRedoStack] = useState<
     readonly (HistoryEntry & { undoneAt: number })[]
   >([]);
-  const latest = useRef({ shapes, send, connected, enabled, now });
-  latest.current = { shapes, send, connected, enabled, now };
+  const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(
+    new Map(),
+  );
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const seqRef = useRef(0);
+  const view = useMemo(() => overlay(shapes, pending), [shapes, pending]);
+  const latest = useRef({
+    shapes: view,
+    server: shapes,
+    send,
+    connected,
+    enabled,
+    now,
+  });
+  latest.current = {
+    shapes: view,
+    server: shapes,
+    send,
+    connected,
+    enabled,
+    now,
+  };
+
+  // 板の物が変わったら、その物への自分の操作が 1 つ届いたとみなし、全部届いたら重ねるのをやめる。
+  useEffect(() => {
+    const current = pendingRef.current;
+    if (current.size === 0) return;
+    const byId = new Map(shapes.map((shape) => [shape.id, shape]));
+    let changed = false;
+    const next = new Map(current);
+    for (const [id, mine] of current) {
+      const now = byId.get(id);
+      if (now === mine.base) continue;
+      changed = true;
+      if (mine.count <= 1) next.delete(id);
+      else next.set(id, { ...mine, base: now, count: mine.count - 1 });
+    }
+    if (changed) setPending(next);
+  }, [shapes]);
+
+  // 送った操作を、届くまで手元に重ねる。届かなければしばらくして捨てる。
+  const hold = useCallback(
+    (changes: readonly { id: string; shape: BoardShape | null }[]) => {
+      if (changes.length === 0) return;
+      const seq = ++seqRef.current;
+      const server = new Map(
+        latest.current.server.map((shape) => [shape.id, shape]),
+      );
+      setPending((current) => {
+        const next = new Map(current);
+        for (const { id, shape } of changes) {
+          const mine = current.get(id);
+          next.set(id, {
+            shape,
+            base: mine ? mine.base : server.get(id),
+            count: (mine?.count ?? 0) + 1,
+            seq,
+          });
+        }
+        return next;
+      });
+      setTimeout(() => {
+        setPending((current) => {
+          if (!changes.some(({ id }) => current.get(id)?.seq === seq))
+            return current;
+          const next = new Map(current);
+          for (const { id } of changes)
+            if (next.get(id)?.seq === seq) next.delete(id);
+          return next;
+        });
+      }, PENDING_TTL_MS);
+    },
+    [],
+  );
+
+  // 送る操作を手元にも重ねる。戻す（restore）は控えの形を手元で持たないので、届いてから出す。
+  const sendAndHold = useCallback(
+    (message: ShapeMessage) => {
+      latest.current.send(message);
+      if (message.type === "shape:delete")
+        hold(message.shapeIds.map((id) => ({ id, shape: null })));
+      if (message.type === "shape:update") {
+        const byId = new Map(
+          latest.current.shapes.map((shape) => [shape.id, shape]),
+        );
+        hold(
+          message.shapes.flatMap((shape) => {
+            const current = byId.get(shape.id);
+            return current
+              ? [
+                  {
+                    id: shape.id,
+                    shape: {
+                      ...shape,
+                      authorId: current.authorId,
+                    } as BoardShape,
+                  },
+                ]
+              : [];
+          }),
+        );
+      }
+    },
+    [hold],
+  );
 
   // 板から消えた物（ほかの人が消した等）は選びから外す。
   const selectedIds = useMemo<ReadonlySet<string>>(() => {
-    const present = new Set(shapes.map((shape) => shape.id));
+    const present = new Set(view.map((shape) => shape.id));
     const kept = [...chosenIds].filter((id) => present.has(id));
     return kept.length === chosenIds.size ? chosenIds : new Set(kept);
-  }, [shapes, chosenIds]);
+  }, [view, chosenIds]);
 
   const record = useCallback((undo: ShapeMessage, redo: ShapeMessage) => {
     const entry = { undo, redo, at: latest.current.now() };
@@ -80,14 +225,26 @@ export function useBoardShapes({
     (draft: BoardShapeDraft) => {
       if (!isReady(latest.current)) return;
       latest.current.send({ type: "shape:add", shape: draft });
+      // 板がいっぱいなら置かれない（サーバーが知らせる）。手元にも履歴にも残さない。
+      if (latest.current.shapes.length >= BOARD_SHAPE_LIMIT) return;
+      const front = latest.current.shapes.reduce(
+        (max, shape) => Math.max(max, shape.z),
+        0,
+      );
+      hold([
+        {
+          id: draft.id,
+          shape: { ...draft, z: front + 1, authorId: PENDING_AUTHOR },
+        },
+      ]);
       record(
         { type: "shape:delete", shapeIds: [draft.id] },
         { type: "shape:restore", shapeIds: [draft.id] },
       );
-      // 置いた物を選び、続けてすぐ動かせるようにする（届く前は選びに数えない）。
+      // 置いた物を選び、続けてすぐ動かせるようにする。
       setChosenIds(new Set([draft.id]));
     },
-    [record],
+    [hold, record],
   );
 
   /** 板にある物だけを、形が変わったときだけ書き換える。 */
@@ -108,13 +265,13 @@ export function useBoardShapes({
         after.push(shape);
       }
       if (after.length === 0) return;
-      latest.current.send({ type: "shape:update", shapes: after });
+      sendAndHold({ type: "shape:update", shapes: after });
       record(
         { type: "shape:update", shapes: before },
         { type: "shape:update", shapes: after },
       );
     },
-    [record],
+    [record, sendAndHold],
   );
 
   // 渡した物を消す。渡さなければ、選んでいる物を消す。
@@ -126,14 +283,14 @@ export function useBoardShapes({
         present.has(id),
       );
       if (ids.length === 0) return;
-      latest.current.send({ type: "shape:delete", shapeIds: ids });
+      sendAndHold({ type: "shape:delete", shapeIds: ids });
       record(
         { type: "shape:restore", shapeIds: ids },
         { type: "shape:delete", shapeIds: ids },
       );
       setChosenIds(new Set());
     },
-    [record, selectedIds],
+    [record, selectedIds, sendAndHold],
   );
 
   // 選んだ物を、今の重なりの順を保ったまま、いちばん前（後ろ）へ移す。
@@ -195,9 +352,9 @@ export function useBoardShapes({
     if (!entry || !isReady(latest.current)) return;
     setUndoStack(undoStack.slice(0, -1));
     setRedoStack([...redoStack, { ...entry, undoneAt: latest.current.now() }]);
-    latest.current.send(entry.undo);
+    sendAndHold(entry.undo);
     setChosenIds(new Set());
-  }, [undoStack, redoStack]);
+  }, [undoStack, redoStack, sendAndHold]);
 
   const redo = useCallback(() => {
     const entry = redoStack.at(-1);
@@ -207,11 +364,15 @@ export function useBoardShapes({
       ...undoStack,
       { undo: entry.undo, redo: entry.redo, at: entry.at },
     ]);
-    latest.current.send(entry.redo);
-  }, [undoStack, redoStack]);
+    sendAndHold(entry.redo);
+  }, [undoStack, redoStack, sendAndHold]);
 
   const active = enabled && connected;
   return {
+    /** 板の物に、届く前の自分の操作を重ねたもの。盤面はこれを描く。 */
+    shapes: view,
+    /** 操作を送れるとき（つながっていて、使える板）だけ true。 */
+    ready: active,
     /** 選んだ物（届く前の物も含む）。 */
     chosenIds,
     /** 選んだ物のうち、板にある物。 */
@@ -244,11 +405,29 @@ export function useBoardShapes({
     ),
     commitText,
     commitNewText,
-    /** 消しゴムで消す・ペンの取り消しで戻す。履歴はペンの側に積むので、ここには残さない。 */
-    erase: useCallback((shapeIds: readonly string[]) => {
-      if (shapeIds.length === 0 || !isReady(latest.current)) return;
-      latest.current.send({ type: "shape:delete", shapeIds: [...shapeIds] });
-    }, []),
+    /**
+     * 消しゴムで消す・ペンの取り消しで戻す。履歴はペンの側に積むので、ここには残さない。
+     * 消した物についての図形の履歴は外す（戻すとペンの履歴と食い違う）。
+     */
+    erase: useCallback(
+      (shapeIds: readonly string[]) => {
+        if (shapeIds.length === 0 || !isReady(latest.current)) return;
+        sendAndHold({ type: "shape:delete", shapeIds: [...shapeIds] });
+        const erased = new Set(shapeIds);
+        const untouched = (entry: HistoryEntry) =>
+          ![...idsOf(entry.undo), ...idsOf(entry.redo)].some((id) =>
+            erased.has(id),
+          );
+        setUndoStack((current) => current.filter(untouched));
+        setRedoStack((current) => current.filter(untouched));
+        setChosenIds((current) =>
+          [...current].some((id) => erased.has(id))
+            ? new Set([...current].filter((id) => !erased.has(id)))
+            : current,
+        );
+      },
+      [sendAndHold],
+    ),
     restore: useCallback((shapeIds: readonly string[]) => {
       if (shapeIds.length === 0 || !isReady(latest.current)) return;
       latest.current.send({ type: "shape:restore", shapeIds: [...shapeIds] });

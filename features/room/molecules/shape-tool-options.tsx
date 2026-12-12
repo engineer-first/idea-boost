@@ -1,6 +1,5 @@
 "use client";
 
-import { Square } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   BOARD_BOX_SHAPE_KINDS,
@@ -14,7 +13,11 @@ import {
   type BoardStrokeColor,
 } from "@/contracts/board-stroke";
 import type { DrawShapeKind } from "../logic/use-shape-tool";
-import { BoardShapeIcon } from "./board-shape-icon";
+import {
+  BoardFillIcon,
+  BoardShapeIcon,
+  TEXT_SIZE_SAMPLE_PX,
+} from "./board-shape-icon";
 import styles from "./pen-tool-options.module.css";
 
 export type ShapeToolOptionsProps =
@@ -36,9 +39,6 @@ export type ShapeToolOptionsProps =
       onTextSizeChange: (size: BoardTextSize) => void;
       onColorChange: (color: BoardStrokeColor) => void;
     };
-
-// 字の大きさの見本の大きさ（px）。小・中・大の違いが一目で分かる差にする。
-const SIZE_SAMPLE_PX: Record<BoardTextSize, number> = { s: 12, m: 16, l: 22 };
 
 /**
  * 図形・文字を選んでいる間、盤面の下の中央（ペンの帯と同じ所）に出す道具。
@@ -90,7 +90,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
             <span
               aria-hidden="true"
               className="font-bold leading-none"
-              style={{ fontSize: SIZE_SAMPLE_PX[size] }}
+              style={{ fontSize: TEXT_SIZE_SAMPLE_PX[size] }}
             >
               A
             </span>
@@ -140,7 +140,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
               props.onFillChange(props.fill === "light" ? "none" : "light")
             }
           >
-            <Square aria-hidden="true" fill="currentColor" fillOpacity={0.25} />
+            <BoardFillIcon />
           </button>
         </>
       ) : null}

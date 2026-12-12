@@ -1,6 +1,6 @@
 "use client";
 
-import { BringToFront, SendToBack, Square, Trash2 } from "lucide-react";
+import { BringToFront, SendToBack, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   BOARD_SHAPE_OPACITIES,
@@ -13,6 +13,9 @@ import {
   BOARD_STROKE_COLORS,
   type BoardStrokeColor,
 } from "@/contracts/board-stroke";
+import styles from "./board-shape-actions.module.css";
+import { BoardFillIcon, TEXT_SIZE_SAMPLE_PX } from "./board-shape-icon";
+import bar from "./selection-actions.module.css";
 
 export type BoardShapeActionsProps = {
   /** 選んだ物に共通の値。ばらばらなら null（どれも押された見た目にしない）。 */
@@ -32,13 +35,8 @@ export type BoardShapeActionsProps = {
   onDelete: () => void;
 };
 
-// 字の大きさの見本の大きさ（px）。
-const SIZE_SAMPLE_PX: Record<BoardTextSize, number> = { s: 11, m: 14, l: 18 };
 // つまみの段は 25% 刻みで、左が薄い（25）・右が濃い（100）。
 const OPACITY_STEPS = [...BOARD_SHAPE_OPACITIES].sort((a, b) => a - b);
-
-const optionClass =
-  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-40 aria-pressed:bg-muted aria-pressed:shadow-[inset_0_0_0_2px_var(--ib-color-state-select)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_svg]:size-4 pointer-coarse:size-11 pointer-coarse:[&_svg]:size-5";
 
 /**
  * 図形・線・矢印・文字を選んだときの操作の列（フリーボードだけ）。色、文字の大きさ、うすく塗る、透明度、前へ、後ろへ、消す。
@@ -60,17 +58,12 @@ export function BoardShapeActions({
 }: BoardShapeActionsProps) {
   const t = useTranslations("app.freeBoard.shapes");
   const tPen = useTranslations("app.freeBoard.pen");
-  const separator = (
-    <span
-      aria-hidden="true"
-      className="mx-1 h-5 w-px shrink-0 bg-border max-sm:mx-0.5"
-    />
-  );
+  const separator = <span aria-hidden="true" className={bar.separator} />;
   // スマホ縦では色を 1 段目に並べ、残りを 2 段目にまとめる（3 段に崩さない）。
   const firstSeparator = (
     <span
       aria-hidden="true"
-      className="mx-1 h-5 w-px shrink-0 bg-border max-sm:hidden"
+      className={`${bar.separator} ${styles.colorsSeparator}`}
     />
   );
   const opacityIndex = OPACITY_STEPS.indexOf(opacity ?? 100);
@@ -88,15 +81,15 @@ export function BoardShapeActions({
       aria-label={t("menu")}
       data-board-shape-ui=""
       data-testid="board-shape-actions"
-      className="pointer-events-auto flex max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-xl border border-border bg-background p-1 shadow-tool"
+      className={`${bar.bar} pointer-events-auto shrink-0`}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center gap-0.5 max-sm:basis-full max-sm:justify-between">
+      <div className={styles.colors}>
         {BOARD_STROKE_COLORS.map((option) => (
           <button
             key={option}
             type="button"
-            className={optionClass}
+            className={bar.option}
             aria-label={tPen(`colors.${option}`)}
             aria-pressed={color === option}
             disabled={disabled}
@@ -104,7 +97,7 @@ export function BoardShapeActions({
           >
             <span
               aria-hidden="true"
-              className="size-4 rounded-full shadow-[inset_0_0_0_1px_var(--ib-color-line-strong)]"
+              className={styles.swatch}
               style={{ background: `var(--ib-color-pen-${option})` }}
             />
           </button>
@@ -117,7 +110,7 @@ export function BoardShapeActions({
             <button
               key={size}
               type="button"
-              className={optionClass}
+              className={bar.option}
               aria-label={t(`sizes.${size}`)}
               aria-pressed={textSize === size}
               disabled={disabled}
@@ -125,8 +118,8 @@ export function BoardShapeActions({
             >
               <span
                 aria-hidden="true"
-                className="font-bold leading-none"
-                style={{ fontSize: SIZE_SAMPLE_PX[size] }}
+                className={styles.sample}
+                style={{ fontSize: TEXT_SIZE_SAMPLE_PX[size] }}
               >
                 A
               </span>
@@ -139,13 +132,13 @@ export function BoardShapeActions({
           {textSize !== undefined ? separator : firstSeparator}
           <button
             type="button"
-            className={optionClass}
+            className={bar.option}
             aria-label={t("fill")}
             aria-pressed={fill === "light"}
             disabled={disabled}
             onClick={() => onFillChange(fill === "light" ? "none" : "light")}
           >
-            <Square aria-hidden="true" fill="currentColor" fillOpacity={0.25} />
+            <BoardFillIcon />
           </button>
         </>
       ) : null}
@@ -161,7 +154,7 @@ export function BoardShapeActions({
         step={1}
         value={opacityIndex < 0 ? OPACITY_STEPS.length - 1 : opacityIndex}
         disabled={disabled}
-        className="mx-1 w-20 shrink-0 cursor-pointer max-sm:w-14 accent-[var(--ib-color-state-select)]"
+        className={styles.opacity}
         onChange={(event) => {
           const next = OPACITY_STEPS[Number(event.target.value)];
           if (next !== undefined) onOpacityChange(next);
@@ -170,7 +163,7 @@ export function BoardShapeActions({
       {separator}
       <button
         type="button"
-        className={optionClass}
+        className={bar.option}
         aria-label={t("front")}
         disabled={disabled}
         onClick={onBringToFront}
@@ -179,7 +172,7 @@ export function BoardShapeActions({
       </button>
       <button
         type="button"
-        className={optionClass}
+        className={bar.option}
         aria-label={t("back")}
         disabled={disabled}
         onClick={onSendToBack}
@@ -188,7 +181,7 @@ export function BoardShapeActions({
       </button>
       <button
         type="button"
-        className={optionClass}
+        className={bar.option}
         aria-label={t("delete")}
         disabled={disabled}
         onClick={(event) => deleteAndKeepFocus(event.currentTarget)}

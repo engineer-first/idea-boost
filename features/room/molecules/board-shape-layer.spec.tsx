@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BoardShape } from "@/contracts/board-shape";
+import {
+  BOARD_TEXT_MAX_LENGTH,
+  type BoardShape,
+} from "@/contracts/board-shape";
 import {
   buildBoxShape,
   buildLineShape,
@@ -217,6 +220,29 @@ describe("図形と文字の層", () => {
     expect(handlers.onEditText).toHaveBeenCalledWith(text.id);
   });
 
+  it("1 本目の指で図形を押さえたまま 2 本目の指が別の図形に触れても、どちらも動かさない", () => {
+    const { handlers } = setup();
+    fireEvent.pointerDown(shapeElement(box.id), {
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 0,
+      clientY: 0,
+    });
+    handlers.onSelect.mockClear();
+    fireEvent.pointerDown(shapeElement(text.id), {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 100,
+      clientY: 100,
+    });
+    expect(handlers.onSelect).not.toHaveBeenCalled();
+    pointer("pointermove", 200, 200, 2);
+    pointer("pointermove", 60, 60, 1);
+    pointer("pointerup", 200, 200, 2);
+    pointer("pointerup", 60, 60, 1);
+    expect(handlers.onUpdate).not.toHaveBeenCalled();
+  });
+
   it("選択の道具でない間は押しても選ばない", () => {
     const { handlers } = setup({ interactive: false });
     fireEvent.pointerDown(shapeElement(box.id), { pointerId: 1 });
@@ -240,7 +266,7 @@ describe("板の上で文字を打つ", () => {
     expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: "あいうえお" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    expect(handlers.onCommitText).toHaveBeenCalledWith("あいうえお");
+    expect(handlers.onCommitText).toHaveBeenCalledWith("あいうえお", editing);
   });
 
   it("日本語の変換を確定する Enter では打ち終えない", () => {
@@ -252,7 +278,29 @@ describe("板の上で文字を打つ", () => {
     expect(handlers.onCommitText).not.toHaveBeenCalled();
     fireEvent.change(field, { target: { value: "漢字" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    expect(handlers.onCommitText).toHaveBeenCalledWith("漢字");
+    expect(handlers.onCommitText).toHaveBeenCalledWith("漢字", editing);
+  });
+
+  it(`${BOARD_TEXT_MAX_LENGTH} 字より長くは打てない（送れない長さの文字を失わない）`, () => {
+    setup({ editing });
+    expect(screen.getByRole("textbox", { name: "文字" })).toHaveAttribute(
+      "maxlength",
+      String(BOARD_TEXT_MAX_LENGTH),
+    );
+  });
+
+  it("打ち終えられなかった（つながっていない）ときは欄を残し、もう一度 Enter で打ち終える", () => {
+    const { handlers } = setup({ editing });
+    handlers.onCommitText.mockReturnValueOnce(false);
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "のこす" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(handlers.onCommitText).toHaveBeenCalledTimes(2);
+    expect(handlers.onCommitText).toHaveBeenLastCalledWith(
+      "のこす",
+      expect.objectContaining({ id: null }),
+    );
   });
 
   it("Shift＋Enter では打ち終えない", () => {
@@ -268,7 +316,10 @@ describe("板の上で文字を打つ", () => {
     fireEvent.keyDown(field, { key: "Escape" });
     fireEvent.blur(field);
     expect(handlers.onCommitText).toHaveBeenCalledTimes(1);
-    expect(handlers.onCommitText).toHaveBeenCalledWith("ある");
+    expect(handlers.onCommitText).toHaveBeenCalledWith(
+      "ある",
+      expect.objectContaining({ text: "ある" }),
+    );
   });
 
   it("直している文字は層に重ねて描かない", () => {

@@ -7,7 +7,7 @@ import {
   Type,
 } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { BoardShapeKind } from "@/contracts/board-shape";
+import type { BoardShapeKind, BoardTextSize } from "@/contracts/board-shape";
 
 // 形の絵は枠いっぱいに広がる度合いが違うので、目で見た大きさをそろえる（tool-icon-scale と同じ考え方）。
 // 丸は枠いっぱいに描かれて大きく見えるので小さく、斜めの線・矢印は細く小さく見えるので大きくする。
@@ -47,3 +47,22 @@ export function BoardShapeIcon({
       return <Type {...props} />;
   }
 }
+
+/** 「うすく塗る」の絵。隣の四角の絵と同じ大きさに見えるよう、同じだけ縮める。 */
+export function BoardFillIcon() {
+  return (
+    <Square
+      aria-hidden="true"
+      fill="currentColor"
+      fillOpacity={0.25}
+      style={{ scale: SHAPE_ICON_SCALE.rect }}
+    />
+  );
+}
+
+/** 字の大きさの見本の「A」の大きさ（px）。下の帯と選んだ物の列で同じにする。 */
+export const TEXT_SIZE_SAMPLE_PX: Record<BoardTextSize, number> = {
+  s: 12,
+  m: 16,
+  l: 22,
+};

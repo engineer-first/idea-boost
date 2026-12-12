@@ -93,6 +93,7 @@ import {
   applyBoardBranchServerMessage,
   type Member,
 } from "../logic/room-reducer";
+import { type HistorySource, pickRedo } from "../logic/shape-history-order";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
@@ -521,8 +522,8 @@ export function RoomBoard({
   const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
     [],
   );
-  // 図形・文字以外の操作を最後に元に戻した時刻。図形・文字のやり直しとどちらを先にするかに使う。
-  const otherUndoAtRef = useRef<number | null>(null);
+  // 図形・文字とほかの操作を元に戻した順。やり直しはその逆の順に行う。
+  const undoOrderRef = useRef<HistorySource[]>([]);
   // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
   const replayingOtherRef = useRef(false);
   const replayingOther = (run: () => unknown) => {
@@ -1329,10 +1330,7 @@ export function RoomBoard({
       !roomState.outcomePublished &&
       isBoardFeatureOn(roomState.boardFeatures, "pen"),
   });
-  const shapeBoard = useMemo(
-    () => ({ shapes: roomState.shapes, controller: boardShapes }),
-    [roomState.shapes, boardShapes],
-  );
+  const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
   const boardImageTexts = useBoardImageTexts({
     roomId,
     images: roomState.images,
@@ -2262,7 +2260,7 @@ export function RoomBoard({
   // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。図形・文字のやり直しと
   // どちらを先にやり直すかに使うので、戻した時刻も控える。
   const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
-    otherUndoAtRef.current = Date.now();
+    undoOrderRef.current = [...undoOrderRef.current, "other"];
     const result = source === "map" ? run() : replayingOther(run);
     if (source === "map" && result !== "sent") return;
     if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
@@ -2271,14 +2269,23 @@ export function RoomBoard({
   const withShapeHistory = (
     base: MoveHistoryControlsProps,
   ): MoveHistoryControlsProps => {
-    const shapeRedoFirst =
-      boardShapes.redoAt !== null &&
-      (otherUndoAtRef.current === null ||
-        boardShapes.redoAt > otherUndoAtRef.current ||
-        base.redo.disabled);
-    if (!shapeUndoFirst && !shapeRedoFirst) return base;
+    const redoSide = pickRedo({
+      sources: undoOrderRef.current,
+      shapeRedoAt: boardShapes.redoAt,
+      latestOtherUndoAt,
+      otherCanRedo: !base.redo.disabled,
+    });
+    const shapeRedoFirst = redoSide === "shape";
+    // やり直したら、戻した順の控えの最後を除く。
+    const popUndoOrder = () => {
+      undoOrderRef.current = undoOrderRef.current.slice(0, -1);
+    };
     return {
       ...base,
+      onRedo: () => {
+        popUndoOrder();
+        base.onRedo();
+      },
       ...(shapeUndoFirst
         ? {
             undo: {
@@ -2286,7 +2293,10 @@ export function RoomBoard({
               reason: null,
               disabled: false,
             },
-            onUndo: boardShapes.undo,
+            onUndo: () => {
+              undoOrderRef.current = [...undoOrderRef.current, "shape"];
+              boardShapes.undo();
+            },
             undoName: notifications("undo"),
             undoDescription: shapeMessages("undo"),
           }
@@ -2298,7 +2308,10 @@ export function RoomBoard({
               reason: null,
               disabled: false,
             },
-            onRedo: boardShapes.redo,
+            onRedo: () => {
+              popUndoOrder();
+              boardShapes.redo();
+            },
             redoName: undefined,
             redoDescription: shapeMessages("redo"),
           }

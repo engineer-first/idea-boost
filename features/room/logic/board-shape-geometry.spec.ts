@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BOARD_SHAPE_MAX_SIZE } from "@/contracts/board-shape";
 import {
   buildBoxShape,
   buildLineShape,
@@ -158,6 +159,33 @@ describe("文字の大きさ", () => {
       x: 5,
       y: 6,
       width: one.width,
+    });
+  });
+
+  it("縮小表示で大きく引いても、置ける大きさの上限で止める", () => {
+    const drawn = boxFromDrag(
+      "rect",
+      { x: 0, y: 0 },
+      { x: BOARD_SHAPE_MAX_SIZE * 2, y: -BOARD_SHAPE_MAX_SIZE * 3 },
+      true,
+    );
+    expect(drawn).toEqual({
+      x: 0,
+      y: -BOARD_SHAPE_MAX_SIZE,
+      width: BOARD_SHAPE_MAX_SIZE,
+      height: BOARD_SHAPE_MAX_SIZE,
+    });
+    const resized = resizeBox(
+      { x: 0, y: 0, width: 100, height: 100 },
+      "nw",
+      -BOARD_SHAPE_MAX_SIZE * 2,
+      0,
+    );
+    expect(resized).toEqual({
+      x: 100 - BOARD_SHAPE_MAX_SIZE,
+      y: 0,
+      width: BOARD_SHAPE_MAX_SIZE,
+      height: 100,
     });
   });
 });

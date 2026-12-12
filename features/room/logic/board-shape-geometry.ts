@@ -1,6 +1,7 @@
 // フリーボードの図形・線・矢印・文字の形の計算。描く・選ぶ・動かす・大きさを変える・消しゴムの当たりを、
 // 板の座標（ワールド座標）で同じ形から求める。
 import {
+  BOARD_SHAPE_MAX_SIZE,
   BOARD_TEXT_FONT_SIZE,
   type BoardBoxShapeKind,
   type BoardShape,
@@ -64,7 +65,7 @@ function lineWidth(line: string, fontSize: number): number {
   const key = `${fontSize}\u0000${line}`;
   const cached = widthCache.get(key);
   if (cached !== undefined) return cached;
-  measureContext.font = `500 ${fontSize}px ${measureFont}`;
+  measureContext.font = `400 ${fontSize}px ${measureFont}`;
   const width = measureContext.measureText(line).width;
   if (widthCache.size > 2000) widthCache.clear();
   widthCache.set(key, width);
@@ -250,12 +251,19 @@ export function boxFromDrag(
       ...size,
     };
   }
+  // 縮小表示で大きく引いても、置ける大きさの上限で止める（押した所を動かさない）。
+  const width = clampSize(Math.abs(end.x - start.x), 1);
+  const height = clampSize(Math.abs(end.y - start.y), 1);
   return {
-    x: Math.min(start.x, end.x),
-    y: Math.min(start.y, end.y),
-    width: Math.max(1, Math.abs(end.x - start.x)),
-    height: Math.max(1, Math.abs(end.y - start.y)),
+    x: end.x < start.x ? start.x - width : start.x,
+    y: end.y < start.y ? start.y - height : start.y,
+    width,
+    height,
   };
+}
+
+function clampSize(size: number, min: number): number {
+  return Math.min(BOARD_SHAPE_MAX_SIZE, Math.max(min, size));
 }
 
 /** ドラッグから置く線の端。押しただけなら、押した所から右へ既定の長さで引く。 */
@@ -315,8 +323,8 @@ export function resizeBox(
   const fixedY = top ? rect.y + rect.height : rect.y;
   const movedX = (left ? rect.x : rect.x + rect.width) + dx;
   const movedY = (top ? rect.y : rect.y + rect.height) + dy;
-  const width = Math.max(MIN_BOX_SIZE, Math.abs(movedX - fixedX));
-  const height = Math.max(MIN_BOX_SIZE, Math.abs(movedY - fixedY));
+  const width = clampSize(Math.abs(movedX - fixedX), MIN_BOX_SIZE);
+  const height = clampSize(Math.abs(movedY - fixedY), MIN_BOX_SIZE);
   return {
     x: movedX < fixedX ? fixedX - width : fixedX,
     y: movedY < fixedY ? fixedY - height : fixedY,

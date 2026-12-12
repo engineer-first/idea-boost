@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  BOARD_SHAPE_LIMIT,
   type BoardShape,
   type BoardShapeDraft,
   type BoardShapeUpdate,
@@ -97,10 +98,11 @@ describe("useBoardShapes", () => {
       type: "shape:update",
       shapes: [{ ...toBoardShapeUpdate(box), z: 3 }],
     });
+    // 前へ出した四角（z 3）を手元に重ねたまま、文字をいちばん後ろ（今のいちばん後ろの 2 より後ろ）へ。
     act(() => hook.result.current.sendToBack([label.id]));
     expect(send).toHaveBeenLastCalledWith({
       type: "shape:update",
-      shapes: [{ ...toBoardShapeUpdate(label), z: 0 }],
+      shapes: [{ ...toBoardShapeUpdate(label), z: 1 }],
     });
   });
 
@@ -167,6 +169,99 @@ describe("useBoardShapes", () => {
     const { send, hook } = setup([box, label], false);
     act(() => hook.result.current.add(draft));
     expect(send).not.toHaveBeenCalled();
+    expect(hook.result.current.canUndo).toBe(false);
+  });
+
+  it("送った形を、届くまで手元の板に見せる。届いた後はほかの人の書き換えに従う", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.update([{ ...boxUpdate, x: 300 }]));
+    expect(
+      hook.result.current.shapes.find((s) => s.id === box.id),
+    ).toMatchObject({ x: 300 });
+    const echoed = { ...box, x: 300 };
+    hook.rerender({ shapes: [echoed, label], connected: true });
+    expect(hook.result.current.shapes.find((s) => s.id === box.id)).toBe(
+      echoed,
+    );
+    const others = { ...box, x: 500 };
+    hook.rerender({ shapes: [others, label], connected: true });
+    expect(hook.result.current.shapes.find((s) => s.id === box.id)).toBe(
+      others,
+    );
+  });
+
+  it("届く前に続けた操作は、前の操作の上に重ねて送る", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.update([{ ...boxUpdate, x: 300 }]));
+    const shown = hook.result.current.shapes.find((s) => s.id === box.id);
+    if (!shown) throw new Error("no box");
+    act(() =>
+      hook.result.current.update([
+        { ...(toBoardShapeUpdate(shown) as BoxUpdate), color: "red" },
+      ]),
+    );
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [{ ...boxUpdate, x: 300, color: "red" }],
+    });
+    act(() => hook.result.current.bringToFront([box.id]));
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [{ ...boxUpdate, x: 300, color: "red", z: 3 }],
+    });
+    // 取り消しは、ひとつ前の操作の後の形へ戻す。
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [{ ...boxUpdate, x: 300, color: "red" }],
+    });
+  });
+
+  it("置いた物は届くまで手元の板に見せ、消した物は届くまで隠す", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.add(draft));
+    expect(hook.result.current.shapes.map((s) => s.id)).toContain(draft.id);
+    act(() => hook.result.current.remove([label.id]));
+    expect(hook.result.current.shapes.map((s) => s.id)).not.toContain(label.id);
+  });
+
+  describe("受け付けられなかった操作", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    it("しばらく届かなければ、手元の形を捨てて板の形に戻す", () => {
+      vi.useFakeTimers();
+      const { hook } = setup();
+      act(() => hook.result.current.update([{ ...boxUpdate, x: 300 }]));
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(hook.result.current.shapes.find((s) => s.id === box.id)).toBe(box);
+    });
+  });
+
+  it("板がいっぱいのときに置こうとした物は、選ばず履歴にも積まない", () => {
+    const full = Array.from({ length: BOARD_SHAPE_LIMIT }, (_, index) =>
+      buildBoxShape({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        z: index,
+      }),
+    );
+    const { send, hook } = setup(full);
+    act(() => hook.result.current.add(draft));
+    // 送ってサーバーの知らせ（いっぱいです）は出すが、手元には置かない。
+    expect(send).toHaveBeenLastCalledWith({ type: "shape:add", shape: draft });
+    expect(hook.result.current.canUndo).toBe(false);
+    expect(hook.result.current.chosenIds.size).toBe(0);
+    expect(hook.result.current.shapes).toHaveLength(BOARD_SHAPE_LIMIT);
+  });
+
+  it("消しゴムで消した物についての操作は、図形の履歴から外す（ペンの取り消しで戻す）", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.add(draft));
+    act(() => hook.result.current.update([{ ...boxUpdate, x: 1 }]));
+    act(() => hook.result.current.erase([draft.id]));
+    act(() => hook.result.current.undo());
     expect(hook.result.current.canUndo).toBe(false);
   });
 });
