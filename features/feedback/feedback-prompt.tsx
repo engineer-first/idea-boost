@@ -21,7 +21,7 @@ export function FeedbackPrompt({
         {t("message")}
       </p>
       <Button
-        variant="outline"
+        variant="secondary"
         onClick={() => feedback.open("app", returnFocusRef?.current)}
       >
         {t("open")}

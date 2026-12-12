@@ -63,7 +63,7 @@ export function FeedbackPanel({ feedback }: { feedback: FeedbackControls }) {
           <div className="flex flex-wrap gap-2">
             <Button onClick={feedback.close}>作業に戻る</Button>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 feedback.open("app");
                 heading.current?.focus();

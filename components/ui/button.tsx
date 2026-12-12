@@ -10,14 +10,27 @@ const textDisabled =
   "disabled:border-dashed disabled:border-line-strong disabled:bg-background disabled:text-muted-foreground disabled:shadow-none";
 const iconDisabled = "disabled:opacity-50";
 
+// 補助（outline）の枠は、白い地に単独で置くときだけ。ダイアログ・ポップオーバー・カードの中では
+// 枠を外して淡い面にし、枠の中に枠を重ねない（DESIGN.md「ボタン」）。キーボードのフォーカスの線と、
+// 押せない間の破線は疑似クラスの側が強いので、そのまま残る。
+// Tailwind が拾えるよう、組み立てずにそのまま書く。
+const outlineInSurface = [
+  "in-data-[slot=dialog-content]:border-transparent in-data-[slot=dialog-content]:bg-secondary in-data-[slot=dialog-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
+  "in-data-[slot=alert-dialog-content]:border-transparent in-data-[slot=alert-dialog-content]:bg-secondary in-data-[slot=alert-dialog-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
+  "in-data-[slot=popover-content]:border-transparent in-data-[slot=popover-content]:bg-secondary in-data-[slot=popover-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
+  "in-data-[slot=card]:border-transparent in-data-[slot=card]:bg-secondary in-data-[slot=card]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
+];
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-base font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-strong",
-        outline:
+        outline: [
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
+          outlineInSurface,
+        ],
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

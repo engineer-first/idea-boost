@@ -1,0 +1,34 @@
+# 枠の中に枠を重ねない（DESIGN.md「ボタン」）。枠つきの面（className に border を持つ要素）の中に
+# 枠つきの補助ボタン（variant="outline"）を書くと線が二重になる。エージェントは近くの例を写すので、
+# 書いた時点で止める。ダイアログ・ポップオーバー・カードの中は Button の側で枠を外すので、ここでは見ない。
+id: no-outline-button-in-framed-surface
+language: tsx
+severity: error
+ignores:
+  - "**/*.stories.tsx"
+  # 投票のタイル。種類の色の枠が投票の操作そのもので、補助ボタンではない。
+  - features/dot-vote/molecules/dot-vote-palette-view.tsx
+  # タイマーの道具パネル。別の作業で直している最中なので、そちらで直す。
+  - features/room/molecules/timer-sound-control.tsx
+message: 枠つきの面の中に枠つきのボタン（variant="outline"）を置かない
+note: |
+  面の枠を外して淡い面（bg-muted）にするか、ボタンを variant="secondary"（淡い面・枠なし）にする。
+  面の中の小さな操作なら variant="ghost"。白い地に単独で置く補助だけが outline。
+rule:
+  kind: jsx_attribute
+  all:
+    - has: { kind: property_identifier, regex: ^variant$ }
+    - has: { kind: string, regex: '^"outline"$' }
+  inside:
+    stopBy: end
+    kind: jsx_element
+    has:
+      field: open_tag
+      has:
+        kind: jsx_attribute
+        all:
+          - has: { kind: property_identifier, regex: ^className$ }
+          - has:
+              stopBy: end
+              kind: string_fragment
+              regex: '(^|\s)border(-[1-9][0-9]*)?(\s|$)'

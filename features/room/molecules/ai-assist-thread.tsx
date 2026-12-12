@@ -127,7 +127,7 @@ export function AiAssistThread({
                   {request.status === "waiting" ? (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       className="ml-auto"
                       disabled={disabled}
