@@ -423,6 +423,14 @@ export function PrdSectionEditor({
           EditorView.updateListener.of((update) => {
             const next = update.state.field(prdSlashField);
             if (next !== update.startState.field(prdSlashField)) setMenu(next);
+            // 共同編集の部品はフォーカスが外れてもカーソルを配り続けるので、外れたら外す。
+            // 残すと、打った後に離れた人も「一緒に書いている人」に出続ける。
+            if (
+              update.focusChanged &&
+              !update.view.hasFocus &&
+              awareness?.getLocalState()?.cursor != null
+            )
+              awareness.setLocalStateField("cursor", null);
             const restore = restoreOnFocus.current;
             if (restore && update.view.hasFocus && update.focusChanged) {
               // 入った直後はブラウザがカーソルを頭へ置くので、覚えていた位置へもう一度置く。
