@@ -113,27 +113,65 @@ describe("フリーボードの枝", () => {
       `[data-testid="board-branch"][data-branch-child="${child}"]`,
     );
 
-  it("色を付けると、根から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ", () => {
+  it("色を付けると、根から何段目かで線の色を変え、同じ段の枝は同じ色にする", () => {
     const { container } = render(
       <BoardBranchLines notes={notes} branches={branches} colorful />,
     );
     const color = (child: string) =>
       lineTo(container, child)?.getAttribute("data-branch-color");
+    // 1 段目は branch-1（青）、2 段目は branch-3（緑）。
     expect(color("a")).toBe("1");
-    expect(color("b")).toBe("2");
-    expect(color("c")).toBe("1");
+    expect(color("b")).toBe("1");
+    expect(color("c")).toBe("3");
   });
 
-  it("色は枝の並びの順で振り、掴んで上下に動かしている間は変えない", () => {
-    // b を a より上へ動かしても（並べ替えが決まるまでは）、a が 1 色目のまま。
-    const moved = notes.map((note) =>
-      note.id === "b" ? { ...note, y: -500 } : note,
-    );
+  it("段の色は、落ち着いた色から順に 6 段で一巡する", () => {
+    const deep = Array.from({ length: 8 }, (_, index) => ({
+      id: `n${index}`,
+      x: index * 300,
+      y: 0,
+      width: 100,
+      height: 40,
+    }));
+    const chain = deep.slice(1).map((note, index) => ({
+      parentId: `n${index}`,
+      childId: note.id,
+    }));
     const { container } = render(
-      <BoardBranchLines notes={moved} branches={branches} colorful />,
+      <BoardBranchLines notes={deep} branches={chain} colorful />,
     );
-    expect(lineTo(container, "a")?.getAttribute("data-branch-color")).toBe("1");
-    expect(lineTo(container, "b")?.getAttribute("data-branch-color")).toBe("2");
+    expect(
+      chain.map((branch) =>
+        lineTo(container, branch.childId)?.getAttribute("data-branch-color"),
+      ),
+    ).toEqual(["1", "3", "5", "6", "4", "2", "1"]);
+  });
+
+  it("親から出る結び目までの線と丸は、子への線と同じ段の色にする（根でも分かれない）", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} colorful />,
+    );
+    expect(
+      container
+        .querySelector(
+          '[data-testid="board-branch-stem"][data-branch-parent="root"]',
+        )
+        ?.getAttribute("style"),
+    ).toContain("--ib-color-branch-1");
+    render(
+      <BoardBranchToggles
+        notes={notes}
+        branches={branches}
+        collapsed={new Set()}
+        onToggle={vi.fn()}
+        colorful
+      />,
+    );
+    expect(
+      screen
+        .getAllByRole("button", { name: "枝をたたむ" })[1]
+        .getAttribute("style"),
+    ).toContain("--ib-color-branch-3");
   });
 
   it("色を付けないときは、どの枝も同じ色で描く", () => {
