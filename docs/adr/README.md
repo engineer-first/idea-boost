@@ -85,7 +85,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0040](0040-pr-preview-on-label.md)                          | PR Previewは preview ラベルを付けたPRだけに作る                                                    |
 | [0041](0041-pr-smoke-before-merge.md)                        | Workerに入る変更のPRでは、マージ前に本番構成のsmokeを回す                                          |
 | [0042](0042-prd-character-level-coediting.md)                | 成果の PRD は Yjs で文字単位に同時に書き、文書の真実を RoomDO に置く                               |
-| [0043](0043-loop-work-queue-on-beads.md)                     | ループの作業の待ち行列を beads に移し、GitHub Issue は人の入口に残す                               |
+| [0043](0043-loop-work-queue-on-beads.md)                     | ループの作業の待ち行列を beads に移す（[0061](0061-loop-work-queue-back-on-issues.md)に置き換え）  |
 | [0044](0044-canvas-continuation-room.md)                     | 成果からキャンバスで続けるときは、別の続きのルームを 1 つだけ作る                                  |
 | [0045](0045-room-flow-as-ordered-steps.md)                   | ルームの流れを、ルームごとに持つステップの並びにする                                               |
 | [0046](0046-board-images-in-room-do.md)                      | フリーボードに貼る画面の案は、RoomDO に BLOB で持つ                                                |
@@ -103,6 +103,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0058](0058-no-selection-bar-on-step-flow.md)                | ステップで進める本流では、付箋を選んでも操作の帯を出さない                                         |
 | [0059](0059-outcome-graph-cards-on-continuation-canvas.md)   | 続きのキャンバスに元の成果の AI と PRD のカードを出し、盤面の位置だけを続きのルームに持つ          |
 | [0060](0060-board-shapes-in-room-do.md)                      | フリーボードの文字・図形・線・矢印を、付箋と別の物として RoomDO に持つ                             |
+| [0061](0061-loop-work-queue-back-on-issues.md)               | ループの待ち行列を GitHub の Issue とラベルに戻し、beads をループから外す                          |
 
 ## 検証
 

@@ -65,7 +65,7 @@ jobs:
 
       # 落ちたテストのファイルだけをその場で1回やり直し、2回とも落ちたテストを本物、
       # やり直しで通ったテストを揺れとして Summary に出す。本物があるときだけ失敗にする（揺れで便を止めない）。
-      # 分けた結果は browser-classified.json に残し、release ループが揺れを bead に積む。
+      # 分けた結果は browser-classified.json に残し、release ループが揺れを Issue に積む。
       - name: Check board layout in Chromium
         shell: bash
         run: |

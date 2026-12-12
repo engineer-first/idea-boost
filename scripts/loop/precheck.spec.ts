@@ -6,18 +6,16 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   type BuildState,
-  beadClaimHolder,
-  claimBeadWith,
+  claimHolder,
   decideBuild,
   decideMend,
   decidePatrol,
   decidePolish,
   decideRelease,
   decideReplan,
-  isBeadId,
   isFailingPr,
   isIntakeCandidate,
-  isReadyBead,
+  isReady,
   isScrumRecord,
   isSelectableProposal,
   isStalledPr,
@@ -27,10 +25,7 @@ import {
   type PatrolState,
   pickNext,
   type ReleaseState,
-  readBdJson,
   requiredChecksSettled,
-  syncBeadsBackup,
-  tryReadBdJson,
 } from "./precheck.mts";
 
 const NOW = Date.parse("2026-11-24T12:00:00+09:00");
@@ -110,17 +105,16 @@ describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task�
   });
   it("人の Issue の取り込み（intake）でも記録を拾わない", () => {
     const i = intake({ issueType: "PBI" });
-    expect(isIntakeCandidate(i, ACTOR, new Set())).toBe(false);
+    expect(isIntakeCandidate(i, ACTOR)).toBe(false);
     expect(
       isIntakeCandidate(
         intake({ issueType: "Task", parentType: "PBI" }),
         ACTOR,
-        new Set(),
       ),
     ).toBe(false);
-    expect(
-      isIntakeCandidate(intake({ labels: ["scrum-record"] }), ACTOR, new Set()),
-    ).toBe(false);
+    expect(isIntakeCandidate(intake({ labels: ["scrum-record"] }), ACTOR)).toBe(
+      false,
+    );
   });
   it("replan は記録の提案を選ばない", () => {
     expect(
@@ -135,22 +129,21 @@ describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task�
   });
 });
 
-describe("isIntakeCandidate: replan が bead に取り込む人の Issue（ADR 0043 の第2段）", () => {
-  const none = new Set<number>();
-  it("メンバーが書き、担当がオーナーか未設定で、止める印が無く、まだ取り込んでいないものだけ", () => {
-    expect(isIntakeCandidate(intake(), ACTOR, none)).toBe(true);
-    expect(isIntakeCandidate(intake(), ACTOR, new Set([1]))).toBe(false);
+describe("isIntakeCandidate: replan が loop:ready を付けるか決める人の Issue", () => {
+  it("メンバーが書き、担当がオーナーか未設定で、止める印が無く、まだ列に入っていないものだけ", () => {
+    expect(isIntakeCandidate(intake(), ACTOR)).toBe(true);
     for (const a of ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR"])
-      expect(
-        isIntakeCandidate(intake({ authorAssociation: a }), ACTOR, none),
-      ).toBe(false);
-    expect(
-      isIntakeCandidate(intake({ assignees: ["teammate"] }), ACTOR, none),
-    ).toBe(false);
-    expect(isIntakeCandidate(intake({ assignees: [ACTOR] }), ACTOR, none)).toBe(
-      true,
+      expect(isIntakeCandidate(intake({ authorAssociation: a }), ACTOR)).toBe(
+        false,
+      );
+    expect(isIntakeCandidate(intake({ assignees: ["teammate"] }), ACTOR)).toBe(
+      false,
     );
+    expect(isIntakeCandidate(intake({ assignees: [ACTOR] }), ACTOR)).toBe(true);
     for (const l of [
+      "loop:ready",
+      "claimed",
+      "blocked",
       "loop:skip",
       "loop:hold",
       "loop:proposal",
@@ -158,34 +151,69 @@ describe("isIntakeCandidate: replan が bead に取り込む人の Issue（ADR 0
       "loop:log",
       "needs-human",
     ])
-      expect(isIntakeCandidate(intake({ labels: [l] }), ACTOR, none)).toBe(
-        false,
-      );
-  });
-  it("提案は、人が loop:ready を付けて選んだときだけ取り込む", () => {
-    expect(
-      isIntakeCandidate(intake({ labels: ["loop:proposal"] }), ACTOR, none),
-    ).toBe(false);
-    expect(
-      isIntakeCandidate(
-        intake({ labels: ["loop:proposal", "loop:ready"] }),
-        ACTOR,
-        none,
-      ),
-    ).toBe(true);
+      expect(isIntakeCandidate(intake({ labels: [l] }), ACTOR)).toBe(false);
   });
   it("人の open PR が紐づいていれば取り込まない（ループの PR だけは数えない）", () => {
     const linked = (author: string, labels: string[]) =>
       intake({ linkedPrs: [{ author, labels }] });
-    expect(isIntakeCandidate(linked("teammate", ["loop"]), ACTOR, none)).toBe(
-      false,
-    );
-    expect(isIntakeCandidate(linked(ACTOR, []), ACTOR, none)).toBe(false);
-    expect(isIntakeCandidate(linked(ACTOR, ["loop"]), ACTOR, none)).toBe(true);
+    expect(isIntakeCandidate(linked("teammate", ["loop"]), ACTOR)).toBe(false);
+    expect(isIntakeCandidate(linked(ACTOR, []), ACTOR)).toBe(false);
+    expect(isIntakeCandidate(linked(ACTOR, ["loop"]), ACTOR)).toBe(true);
   });
 });
 
-describe("pickNext: build が流す1件を選ぶ（止まっている PR → bead の優先度 → 古い順）", () => {
+const issue = (labels: string[], assignees: string[] = []) => ({
+  labels,
+  assignees,
+});
+
+describe("isReady: build が拾ってよい Issue", () => {
+  it("loop:ready があり、着手中・詰まり・人の手待ち・除外・保留が無いものだけ", () => {
+    expect(isReady(issue(["loop:ready"]), ACTOR)).toBe(true);
+    expect(isReady(issue(["bug"]), ACTOR)).toBe(false);
+    for (const l of [
+      "claimed",
+      "blocked",
+      "needs-human",
+      "loop:skip",
+      "loop:hold",
+      "scrum-record",
+    ])
+      expect(isReady(issue(["loop:ready", l]), ACTOR)).toBe(false);
+  });
+  it("学校の記録（PBI とその Task）は loop:ready が付いていても拾わない", () => {
+    expect(isReady({ ...issue(["loop:ready"]), issueType: "PBI" }, ACTOR)).toBe(
+      false,
+    );
+    expect(
+      isReady({ ...issue(["loop:ready"]), parentType: "PBI" }, ACTOR),
+    ).toBe(false);
+  });
+  it("オーナー以外の担当者がいる Issue は人の作業なので拾わない", () => {
+    expect(isReady(issue(["loop:ready"], [ACTOR]), ACTOR)).toBe(true);
+    expect(isReady(issue(["loop:ready"], ["teammate"]), ACTOR)).toBe(false);
+  });
+  it("blocked-by の前提が open なら着手できない（閉じていれば数えない）", () => {
+    expect(isReady({ ...issue(["loop:ready"]), openBlockers: 1 }, ACTOR)).toBe(
+      false,
+    );
+    expect(isReady({ ...issue(["loop:ready"]), openBlockers: 0 }, ACTOR)).toBe(
+      true,
+    );
+  });
+  it("人の open PR が紐づいていれば拾わない（ループの PR だけは数えない）", () => {
+    const linked = (author: string, labels: string[]) => ({
+      ...issue(["loop:ready"]),
+      linkedPrs: [{ author, labels }],
+    });
+    expect(isReady(linked("teammate", ["loop"]), ACTOR)).toBe(false);
+    // オーナーが手で出した PR はループと同じアカウントだが、loop ラベルが無いので人の PR
+    expect(isReady(linked(ACTOR, []), ACTOR)).toBe(false);
+    expect(isReady(linked(ACTOR, ["loop"]), ACTOR)).toBe(true);
+  });
+});
+
+describe("pickNext: build が流す1件を選ぶ（止まっている PR → P0 → P1 → 古い順）", () => {
   const pr = (number: number, h: number, labels = ["loop"]) => ({
     number,
     title: `PR ${number}`,
@@ -194,39 +222,92 @@ describe("pickNext: build が流す1件を選ぶ（止まっている PR → bea
     author: ACTOR,
     updatedAt: hoursAgo(h),
   });
-  const bead = (id: string, priority: number, h: number) => ({
-    id,
-    title: id,
-    status: "open",
-    priority,
-    created_at: hoursAgo(h),
+  const iss = (number: number, labels: string[], h: number, over = {}) => ({
+    number,
+    title: `Issue ${number}`,
+    url: `u/${number}`,
+    labels: ["loop:ready", ...labels],
+    assignees: [],
+    createdAt: hoursAgo(h),
+    ...over,
   });
   const pick = (over: Partial<Parameters<typeof pickNext>[0]> = {}) =>
-    pickNext({ prs: [], actor: ACTOR, now: NOW, ...over });
+    pickNext({ prs: [], issues: [], actor: ACTOR, now: NOW, ...over });
 
-  it("止まっている PR があれば、bead より先に、いちばん長く動いていない1本を返す", () => {
+  it("止まっている PR があれば、Issue より先に、いちばん長く動いていない1本を返す", () => {
     expect(
       pick({
         prs: [pr(1, 2), pr(2, 5), pr(3, 0.5)],
-        beads: [bead("ib-a", 0, 1)],
+        issues: [iss(10, ["P0"], 1)],
       }),
     ).toMatchObject({ kind: "pr", number: 2 });
   });
 
-  it("見送った番号と ID を skip すると、次の1件を返す", () => {
-    const beads = [bead("ib-a", 2, 9), bead("ib-b", 2, 1)];
-    expect(pick({ beads, skip: ["ib-a"] })).toMatchObject({ id: "ib-b" });
-    expect(pick({ prs: [pr(1, 2)], beads, skip: [1] })).toMatchObject({
-      kind: "bead",
-      id: "ib-a",
+  it("PR が無ければ P0 → P1 → 古い順で Issue を1件返す", () => {
+    const issues = [iss(10, [], 50), iss(11, ["P1"], 1), iss(12, ["P0"], 0.1)];
+    expect(pick({ issues })).toMatchObject({ kind: "issue", number: 12 });
+    expect(pick({ issues: issues.slice(0, 2) })).toMatchObject({
+      kind: "issue",
+      number: 11,
+    });
+    expect(pick({ issues: [iss(20, [], 1), iss(21, [], 3)] })).toMatchObject({
+      number: 21,
+    });
+  });
+
+  it("着手できない Issue（claimed・前提が open・人の PR）は飛ばす", () => {
+    expect(
+      pick({
+        issues: [
+          iss(10, ["claimed"], 9),
+          iss(11, [], 8, { openBlockers: 1 }),
+          iss(12, [], 7, { linkedPrs: [{ author: "teammate", labels: [] }] }),
+          iss(13, [], 1),
+        ],
+      }),
+    ).toMatchObject({ number: 13 });
+  });
+
+  it("エージェントが本文を読んで見送った番号を skip すると、次の1件を返す", () => {
+    const issues = [iss(10, [], 9), iss(11, [], 1)];
+    expect(pick({ issues, skip: [10] })).toMatchObject({ number: 11 });
+    expect(pick({ prs: [pr(1, 2)], issues, skip: [1] })).toMatchObject({
+      kind: "issue",
+      number: 10,
     });
   });
 
   it("何も無ければ none と理由を返す", () => {
     expect(pick({ prs: [pr(3, 0.5)] })).toEqual({
       kind: "none",
-      reason: "止まっている PR も拾える bead も無い",
+      reason: "止まっている PR も拾える loop:ready も無い",
     });
+  });
+});
+
+describe("claimHolder: 同時に着手した周回のうち、先に claim を書いた周回が持つ", () => {
+  const claim = (wt: string, minAgo: number, author = ACTOR) => ({
+    author,
+    body: `claimed by ib build / ${wt} / 時刻`,
+    createdAt: new Date(NOW - minAgo * 60_000).toISOString(),
+  });
+  it("自分より先の、近い時刻のほかの周回の claim があれば、その周回が持つ", () => {
+    expect(claimHolder([claim("a", 2), claim("me", 1)], ACTOR, "me")).toBe("a");
+    expect(claimHolder([claim("me", 2), claim("b", 1)], ACTOR, "me")).toBe(
+      "me",
+    );
+  });
+  it("前の周回が昔に書いた claim と、ほかの人のコメントは数えない", () => {
+    expect(
+      claimHolder(
+        [claim("old", 120), claim("x", 3, "someone"), claim("me", 1)],
+        ACTOR,
+        "me",
+      ),
+    ).toBe("me");
+  });
+  it("自分の claim が読めなければ持っていない", () => {
+    expect(claimHolder([claim("a", 1)], ACTOR, "me")).toBeUndefined();
   });
 });
 
@@ -529,32 +610,31 @@ describe("decideRelease: 本番より develop が進み、止める理由が無�
   });
 });
 
-describe("decideReplan: 拾える改善が減ったか、詰まりがたまったとき起こす", () => {
-  it("未着手が3件未満か blocked が3件以上で起こす", () => {
-    expect(decideReplan({ stopped: false, ready: 2, blocked: 0 }).run).toBe(
-      true,
-    );
-    expect(decideReplan({ stopped: false, ready: 5, blocked: 3 }).run).toBe(
-      true,
-    );
-    expect(decideReplan({ stopped: false, ready: 5, blocked: 0 }).run).toBe(
-      false,
-    );
-    expect(decideReplan({ stopped: true, ready: 0, blocked: 0 }).run).toBe(
-      false,
-    );
+describe("decideReplan: 材料があるときだけ起こし、列が少ないだけでは起こさない", () => {
+  const none = { stopped: false };
+  it("材料が無ければ、列が空でも起こさない", () => {
+    expect(decideReplan(none)).toEqual({
+      run: false,
+      reason: "整える材料が無い",
+    });
+    expect(
+      decideReplan({
+        ...none,
+        intake: 0,
+        proposals: 0,
+        blocked: 0,
+        staleClaims: 0,
+      }).run,
+    ).toBe(false);
   });
-
-  it("待ち行列が足りていても、選べる提案があれば起こす（オーナーの返事を待たない）", () => {
-    expect(
-      decideReplan({ stopped: false, ready: 5, blocked: 0, proposals: 1 }).run,
-    ).toBe(true);
-    expect(
-      decideReplan({ stopped: false, ready: 5, blocked: 0, proposals: 0 }).run,
-    ).toBe(false);
-    expect(
-      decideReplan({ stopped: true, ready: 5, blocked: 0, proposals: 1 }).run,
-    ).toBe(false);
+  it("取り込む人の Issue・選べる提案・詰まり・止まった着手のどれかがあれば起こす", () => {
+    expect(decideReplan({ ...none, intake: 1 }).run).toBe(true);
+    expect(decideReplan({ ...none, proposals: 1 }).run).toBe(true);
+    expect(decideReplan({ ...none, blocked: 1 }).run).toBe(true);
+    expect(decideReplan({ ...none, staleClaims: 1 }).run).toBe(true);
+  });
+  it("止められていれば起こさない", () => {
+    expect(decideReplan({ stopped: true, intake: 3 }).run).toBe(false);
   });
 });
 
@@ -634,26 +714,24 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
     ready: 0,
     stalledPrs: 0,
   };
-  it("build は止まっている PR と拾える bead の番号を、流す順に出す", () => {
+  it("build は止まっている PR と拾える Issue の番号を、流す順に出す", () => {
     expect(
       decideBuild({ ...build, stalledPrs: 2, stalledPrNumbers: [12, 34] })
         .reason,
     ).toBe("止まっている PR が 2 本（先に流す：#12, #34）");
     expect(
       decideBuild({ ...build, ready: 2, readyNumbers: [56, 78] }).reason,
-    ).toBe("拾える bead が 2 件（#56, #78）");
+    ).toBe("拾える loop:ready が 2 件（#56, #78）");
   });
   it("番号は5件までにして1行に収める", () => {
     expect(
       decideBuild({ ...build, ready: 7, readyNumbers: [1, 2, 3, 4, 5, 6, 7] })
         .reason,
-    ).toBe("拾える bead が 7 件（#1, #2, #3, #4, #5 ほか2件）");
+    ).toBe("拾える loop:ready が 7 件（#1, #2, #3, #4, #5 ほか2件）");
   });
-  it("replan は、待ち行列が足りていても、取り込む人の Issue があれば番号を出して起こす", () => {
+  it("replan は、取り込む人の Issue があれば番号を出して起こす", () => {
     const d = decideReplan({
       stopped: false,
-      ready: 5,
-      blocked: 0,
       intake: 2,
       intakeNumbers: [10, 11],
     });
@@ -662,11 +740,10 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
       reason: "取り込む人の Issue が 2 件（#10, #11）",
     });
   });
-  it("replan は blocked と選べる提案の番号を出す", () => {
+  it("replan は blocked・止まった着手・選べる提案の番号を出す", () => {
     expect(
       decideReplan({
         stopped: false,
-        ready: 5,
         blocked: 3,
         blockedNumbers: [7, 8, 9],
       }).reason,
@@ -674,8 +751,13 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
     expect(
       decideReplan({
         stopped: false,
-        ready: 5,
-        blocked: 0,
+        staleClaims: 1,
+        staleClaimNumbers: [5],
+      }).reason,
+    ).toBe("3時間動きの無い着手が 1 件（#5）");
+    expect(
+      decideReplan({
+        stopped: false,
         proposals: 1,
         proposalNumbers: [42],
       }).reason,
@@ -694,167 +776,5 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
     expect(decidePatrol(state()).reason).toBe(
       `画面・境界の変更 1 件（${SHA.slice(0, 7)}..develop）`,
     );
-  });
-});
-
-describe("beads：AI 同士の仕事の列（ADR 0043）を build が拾う", () => {
-  const bead = (id: string, priority: number, h: number, over = {}) => ({
-    id,
-    title: `bead ${id}`,
-    status: "open",
-    priority,
-    labels: [] as string[],
-    created_at: hoursAgo(h),
-    ...over,
-  });
-  const pick = (over: Partial<Parameters<typeof pickNext>[0]> = {}) =>
-    pickNext({ prs: [], actor: ACTOR, now: NOW, ...over });
-
-  it("止める印（hold・needs-human・skip）の付いた bead と、open でない bead は拾わない", () => {
-    expect(isReadyBead(bead("ib-a", 2, 1))).toBe(true);
-    for (const l of ["hold", "needs-human", "skip"])
-      expect(isReadyBead(bead("ib-a", 2, 1, { labels: [l] }))).toBe(false);
-    expect(isReadyBead(bead("ib-a", 2, 1, { status: "in_progress" }))).toBe(
-      false,
-    );
-  });
-
-  it("bead を優先度 → 古い順で1件返す", () => {
-    const beads = [
-      bead("ib-old", 2, 50),
-      bead("ib-p1", 1, 1),
-      bead("ib-p0", 0, 0.1),
-    ];
-    expect(pick({ beads })).toMatchObject({ kind: "bead", id: "ib-p0" });
-    expect(
-      pick({ beads: [bead("ib-new", 2, 1), bead("ib-old", 2, 3)] }),
-    ).toMatchObject({ id: "ib-old" });
-    expect(pick({ beads, skip: ["ib-p0"] })).toMatchObject({ id: "ib-p1" });
-    expect(pick({ beads: [] }).kind).toBe("none");
-  });
-
-  it("claim の引数が bead の ID か Issue の番号かを見分ける", () => {
-    expect(isBeadId("ib-j5p")).toBe(true);
-    expect(isBeadId("ib-a1b2.3")).toBe(true);
-    expect(isBeadId("1828")).toBe(false);
-    expect(isBeadId("ib")).toBe(false);
-  });
-
-  it("bd が「すでにほかの周回が持っている」と断ったら、その持ち主を返す", () => {
-    expect(
-      beadClaimHolder(
-        "Error updating ib-p4r: issue already claimed by ib build / wt-1\n",
-      ),
-    ).toBe("ib build / wt-1");
-    expect(beadClaimHolder("Error: database is locked")).toBeUndefined();
-  });
-
-  it("起こす理由に bead の ID も含める", () => {
-    expect(
-      decideBuild({
-        stopped: false,
-        developRed: false,
-        openLoopPrs: 0,
-        maxOpenLoopPrs: 2,
-        ready: 2,
-        readyNumbers: [12, "ib-p0"],
-        stalledPrs: 0,
-      }).reason,
-    ).toBe("拾える bead が 2 件（#12, ib-p0）");
-  });
-});
-
-describe("bd の失敗でループを止めない：beads を読めなければ、止まっている PR だけを見て続ける", () => {
-  const warns: string[] = [];
-  const warn = (m: string) => warns.push(m);
-  it("ロック・タイムアウト・壊れた JSON は空の列として読み、標準エラーに1行出す", () => {
-    warns.length = 0;
-    const locked = () => {
-      throw Object.assign(new Error("Command failed"), {
-        stderr: "Error: database is locked\n",
-      });
-    };
-    expect(readBdJson(locked, warn)).toEqual([]);
-    expect(readBdJson(() => "{壊れた", warn)).toEqual([]);
-    expect(warns).toHaveLength(2);
-    expect(warns.every((m) => !m.includes("\n"))).toBe(true);
-  });
-  it("読めたら中身を返し、何も出さない", () => {
-    warns.length = 0;
-    expect(readBdJson(() => '[{"id":"ib-a"}]', warn)).toEqual([{ id: "ib-a" }]);
-    expect(readBdJson(() => undefined, warn)).toEqual([]);
-    expect(warns).toEqual([]);
-  });
-  it("取り込みのように二重を避けたい読みでは、失敗を空と区別する", () => {
-    warns.length = 0;
-    expect(
-      tryReadBdJson(() => {
-        throw new Error("timeout");
-      }, warn),
-    ).toBeUndefined();
-    expect(tryReadBdJson(() => "{}", warn)).toBeUndefined();
-    expect(tryReadBdJson(() => undefined, warn)).toEqual([]);
-  });
-  it("claim が失敗したら、取れなかったとして返す（安全側）", () => {
-    warns.length = 0;
-    const fail = (stderr: string) => () => {
-      throw Object.assign(new Error("Command failed"), { stderr });
-    };
-    expect(
-      claimBeadWith(fail("issue already claimed by ib build / a"), "me", warn),
-    ).toEqual({ claimed: false, holder: "ib build / a" });
-    expect(claimBeadWith(fail("database is locked"), "me", warn)).toEqual({
-      claimed: false,
-      holder: null,
-    });
-    expect(claimBeadWith(() => undefined, "me", warn)).toEqual({
-      claimed: false,
-      holder: null,
-    });
-    expect(claimBeadWith(() => "ok", "me", warn)).toEqual({
-      claimed: true,
-      holder: "me",
-    });
-  });
-});
-
-describe("syncBeadsBackup: beads の控えを公開リポジトリの外へ送る（ADR 0043 の第3段）", () => {
-  const fail = (stderr: string) => () => {
-    throw Object.assign(new Error("Command failed"), { stderr });
-  };
-  it("送れたら true。控え先が無い PC では何も出さずに false", () => {
-    const warns: string[] = [];
-    expect(
-      syncBeadsBackup(
-        () => "Backup synced",
-        (m) => warns.push(m),
-      ),
-    ).toBe(true);
-    expect(
-      syncBeadsBackup(
-        fail(
-          "Error: no backup destination configured. Run 'bd backup init <path>' first",
-        ),
-        (m) => warns.push(m),
-      ),
-    ).toBe(false);
-    expect(
-      syncBeadsBackup(
-        () => undefined,
-        (m) => warns.push(m),
-      ),
-    ).toBe(false);
-    expect(warns).toEqual([]);
-  });
-  it("ほかの失敗は標準エラーに1行出し、周回は止めない", () => {
-    const warns: string[] = [];
-    expect(
-      syncBeadsBackup(fail("Error: database is locked\nmore"), (m) =>
-        warns.push(m),
-      ),
-    ).toBe(false);
-    expect(warns).toEqual([
-      "beads の控えを送れなかった: Error: database is locked",
-    ]);
   });
 });
