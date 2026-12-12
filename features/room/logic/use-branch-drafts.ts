@@ -290,5 +290,21 @@ export function useBranchDrafts({
       }));
   };
 
-  return { draft, open, confirm, cancel, forgetSelection, pending };
+  /**
+   * 届いたが、枝がまだ届いていない付箋の枝（付箋と枝は別々に届く）。枝が届くまでもこの枝で並べ、
+   * サーバーの置いた場所に一度出してから枝の先へ跳ばないようにする。
+   */
+  const arrived = (): readonly BoardBranch[] => {
+    const { notes, branches } = latest.current;
+    const shown = new Set(notes.map((note) => note.id));
+    const linked = new Set(branches.map((branch) => branch.childId));
+    return [...arrivedParentsRef.current]
+      .filter(
+        ([childId, parentId]) =>
+          shown.has(childId) && shown.has(parentId) && !linked.has(childId),
+      )
+      .map(([childId, parentId]) => ({ parentId, childId }));
+  };
+
+  return { draft, open, confirm, cancel, forgetSelection, pending, arrived };
 }

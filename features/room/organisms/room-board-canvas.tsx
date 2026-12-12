@@ -189,7 +189,10 @@ import {
 } from "../molecules/board-shape-layer";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
-import { BranchDraftNote } from "../molecules/branch-draft-note";
+import {
+  BranchDraftNote,
+  BranchPendingNote,
+} from "../molecules/branch-draft-note";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { ContinuationCards } from "../molecules/continuation-cards";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
@@ -1247,10 +1250,15 @@ export function RoomBoardCanvas({
   // 枝の形で自動に並べる部屋。板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・
   // たたんだ枝はこの画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
   // 掴んでいる途中の位置ではなく掴む前の位置で並べ、掴んだ枝は後で持ち運ぶ。
-  const draftPending = autoLayout ? branchDrafts.pending() : [];
+  const draftPending = branchAvailable ? branchDrafts.pending() : [];
+  // 足して届いたが、枝がまだ届いていない付箋の枝。届いた付箋を枝の先から動かさない。
+  const draftArrived = branchAvailable ? branchDrafts.arrived() : [];
   const mapPositions =
     autoLayout &&
-    (branchDraft !== null || draftPending.length > 0 || hiddenNoteIds.size > 0)
+    (branchDraft !== null ||
+      draftPending.length > 0 ||
+      draftArrived.length > 0 ||
+      hiddenNoteIds.size > 0)
       ? layoutMindMap(
           [
             ...boardNotes
@@ -1286,6 +1294,7 @@ export function RoomBoardCanvas({
           ],
           [
             ...branches,
+            ...draftArrived,
             ...draftPending.map((note) => ({
               parentId: note.parentRef,
               childId: note.id,
@@ -1359,6 +1368,17 @@ export function RoomBoardCanvas({
   const branchDraftAt = branchDraft
     ? (mapPositions?.get(BRANCH_DRAFT_ID) ?? branchDraft)
     : null;
+  // 確定して送り、まだ板に届いていない付箋の、盤面に描く位置と大きさ。
+  const pendingBranchNotes = draftPending.map((note) => {
+    const at = mapPositions?.get(note.id) ?? note;
+    return {
+      id: note.id,
+      content: note.content,
+      x: at.x,
+      y: at.y,
+      ...boardNoteSize(note, noteStyle),
+    };
+  });
   useLayoutEffect(() => {
     if (!revealDraftRef.current) return;
     revealDraftRef.current = false;
@@ -3401,6 +3421,7 @@ export function RoomBoardCanvas({
                     branchDraft
                       ? [
                           ...branchNotes,
+                          ...pendingBranchNotes,
                           {
                             id: BRANCH_DRAFT_ID,
                             x: branchDraftAt?.x ?? branchDraft.x,
@@ -3412,19 +3433,24 @@ export function RoomBoardCanvas({
                               : { width: NOTE_WIDTH, height: NOTE_HEIGHT }),
                           },
                         ]
-                      : branchNotes
+                      : [...branchNotes, ...pendingBranchNotes]
                   }
-                  branches={
-                    branchDraft
+                  branches={[
+                    ...branches,
+                    ...draftArrived,
+                    ...draftPending.map((note) => ({
+                      parentId: note.parentRef,
+                      childId: note.id,
+                    })),
+                    ...(branchDraft
                       ? [
-                          ...branches,
                           {
                             parentId: branchDraft.parentRef,
                             childId: BRANCH_DRAFT_ID,
                           },
                         ]
-                      : branches
-                  }
+                      : []),
+                  ]}
                   colorful={autoLayout}
                   animate={mapMoving}
                   entering={enteringNoteIds}
@@ -3462,6 +3488,29 @@ export function RoomBoardCanvas({
                   }
                 />
               ) : null}
+              {!isIdeaValueFeasibilityMapVisible
+                ? pendingBranchNotes.map((note) => (
+                    // 確定して送り、まだ届いていない付箋。届くまで書きかけのあった場所に出しておく。
+                    <div
+                      key={note.id}
+                      data-testid="branch-pending-note"
+                      className={`pointer-events-none absolute ${mapMoving ? styles.mapNote : ""}`}
+                      style={{
+                        left: note.x,
+                        top: note.y,
+                        ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+                      }}
+                    >
+                      <BranchPendingNote
+                        color={branchDraftColor}
+                        shape={noteStyle}
+                        content={note.content}
+                        width={note.width}
+                        height={note.height}
+                      />
+                    </div>
+                  ))
+                : null}
               {branchDraft && !isIdeaValueFeasibilityMapVisible ? (
                 <div
                   className={`pointer-events-auto absolute ${mapMoving ? styles.mapNote : ""}`}
