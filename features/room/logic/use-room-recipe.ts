@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -20,6 +20,8 @@ import { roomSetupOf } from "./room-setup";
 
 type Options = {
   roomId: string;
+  // ルームの状態（snapshot）が届いたか。届いた後も当てられない（サーバーが扱えない）控えは待たない。
+  loaded: boolean;
   // 外すステップとステップの時間を変えられる状態（開始待ちで、つながっていて、サーバーが対応している）。
   ready: boolean;
   // 始めるフェーズを変えられる状態。扱えないサーバーの間は、アイデアだけ出すの控えを消さずに待つ。
@@ -40,8 +42,11 @@ type Options = {
 
 // 部屋を作る画面で選んだ流れの見本（またはフリーボード）を、作った本人の開始待ちで 1 回だけ当てる。
 // 当てた後は開始待ちの設定そのものなので、全員に届き、誰でも 1 つずつ変えられる（ADR 0025）。
+// 戻り値は、選んだ進み方をまだ当てていないか。当てる前の開始待ちの設定は既定（本流）のままなので、
+// その間に流れを描くと、選んだのと違う進み方が一瞬見える。
 export function useRoomRecipe({
   roomId,
+  loaded,
   ready,
   ideasOnlyReady,
   customReady,
@@ -52,19 +57,30 @@ export function useRoomRecipe({
   changeStepMinutes,
   chooseFreeBoard,
   chooseIdeasOnly,
-}: Options): void {
+}: Options): boolean {
   const applied = useRef(false);
+  // 控えはタブのストレージにあり、サーバーの描画では読めない。読めるまでは「待っている」とする。
+  const [waiting, setWaiting] = useState(true);
   useEffect(() => {
-    if (!ready || applied.current) return;
+    if (applied.current) return;
     const pending = peekPendingRoomRecipe(roomId);
-    if (!ideasOnlyReady && pending === ROOM_START_IDEAS_ONLY) return;
-    if (
-      !customReady &&
-      ((typeof pending === "object" && pending !== null) ||
-        pending === ROOM_START_MIND_MAP)
-    )
+    if (pending === null) {
+      setWaiting(false);
       return;
+    }
+    const blocked =
+      !ready ||
+      (!ideasOnlyReady && pending === ROOM_START_IDEAS_ONLY) ||
+      (!customReady &&
+        (typeof pending === "object" || pending === ROOM_START_MIND_MAP));
+    if (blocked) {
+      // 状態が届いても当てられないなら、控えは残したまま、届いた設定を見せる。
+      setWaiting(!loaded);
+      return;
+    }
     applied.current = true;
+    // 送った設定は各 hook が返事を待つ間も先に見せるので、同じ描画で待ちを終える。
+    setWaiting(false);
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
     if (typeof recipeId === "object") {
@@ -93,6 +109,7 @@ export function useRoomRecipe({
       changeStepMinutes,
     });
   }, [
+    loaded,
     ready,
     ideasOnlyReady,
     customReady,
@@ -105,4 +122,5 @@ export function useRoomRecipe({
     chooseFreeBoard,
     chooseIdeasOnly,
   ]);
+  return waiting;
 }

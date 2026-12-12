@@ -285,8 +285,9 @@ export function RoomLobby({
     () => changeStartPhase(3),
     [changeStartPhase],
   );
-  useRoomRecipe({
+  const recipeWaiting = useRoomRecipe({
     roomId,
+    loaded: roomName.loaded,
     ready:
       !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
     ideasOnlyReady: !startPhase.disabled,
@@ -499,6 +500,8 @@ export function RoomLobby({
       }
       displayName={displayName}
       roomName={roomName}
+      // 状態が届き、作るときに選んだ進み方を当てるまでは、どの進み方とも決まっていない。
+      settingsLoaded={roomName.loaded && !recipeWaiting}
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skipControls}

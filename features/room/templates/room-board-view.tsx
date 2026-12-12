@@ -2978,7 +2978,12 @@ export function RoomBoardView({
 
   return (
     <FreeBoardRoomContext.Provider value={freeBoardRoom}>
-      <SkippedStepsProvider skippedSteps={skippedSteps} flowSteps={flowSteps}>
+      <SkippedStepsProvider
+        skippedSteps={skippedSteps}
+        flowSteps={flowSteps}
+        // 状態が届く前の既定の並びは、選んだ進み方と違うことがある。
+        known={roomName?.loaded ?? true}
+      >
         <StartPhaseProvider startPhase={startPhase}>
           <IdeaMapSettingsProvider
             settings={ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS}
