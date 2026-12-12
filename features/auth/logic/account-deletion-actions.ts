@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import {
   type AccountDeletionInput,
   AccountDeletionResultSchema,
@@ -9,14 +8,16 @@ import { apiFetch } from "@/lib/api-client";
 import { clearSessionCookie } from "@/lib/session/cookie";
 import { getCurrentUser } from "@/lib/session/current-user";
 
-export type AccountDeletionResult = { ok: false; error: string };
+export type AccountDeletionResult = { ok: true } | { ok: false; error: string };
 
 const RETRY =
   "削除を完了できませんでした。接続を確認して、もう一度お試しください。";
 
 /**
  * 本人のアカウントとデータを削除する。取り消せない。
- * 成功したらこの端末のログインを消し、LP（/）へ戻る。
+ * 成功したらこの端末のログインを消して成功を返す。LP への移動と、ブラウザに残る
+ * 最後のルームの記録の削除はクライアントが行う（ここで redirect() すると、
+ * クライアントの await が reject で終わり、成功の後片付けができない）。
  */
 export async function deleteAccount(
   expectedPrincipal: string,
@@ -48,5 +49,5 @@ export async function deleteAccount(
     return { ok: false, error: RETRY };
   }
   await clearSessionCookie();
-  redirect("/");
+  return { ok: true };
 }

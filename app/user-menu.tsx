@@ -24,7 +24,7 @@ export type UserMenuProps = {
   signOutAction: () => Promise<void>;
   deleteAccountAction?: (
     expectedPrincipal: string,
-  ) => Promise<AccountDeletionResult | undefined>;
+  ) => Promise<AccountDeletionResult>;
   isHome: boolean;
   sessionKind?: "guest" | "account";
   currentUserId?: string;

@@ -195,8 +195,8 @@
     "deleteAccountTitle": "アカウントを削除しますか？",
     "deleteAccountDescription": "ログインの情報と、あなただけのメモ・参加の記録を消します。共有した付箋はルームに残ります。取り消せません。",
     "deleteAccountConfirm": "削除する",
-    "deleteAccountPending": "削除しています…",
     "deleteAccountCancel": "やめる",
+    "deleteAccountFailed": "削除を完了できませんでした。接続を確認して、もう一度お試しください。",
     "guestSignOut": "このブラウザから本人情報を消す",
     "logout": "ログアウト"
   },

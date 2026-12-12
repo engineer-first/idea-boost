@@ -75,11 +75,12 @@ export function AccountDeletionMenuItemView({
               disabled={pending}
               onClick={(event) => {
                 // 削除の結果が届くまで確認を閉じない（失敗したら理由をここに出す）。
+                // 待つ間も文言は変えず、押せなくするだけにする（DESIGN.md）。
                 event.preventDefault();
                 onConfirm();
               }}
             >
-              {pending ? t("deleteAccountPending") : t("deleteAccountConfirm")}
+              {t("deleteAccountConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
