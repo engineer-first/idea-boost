@@ -191,6 +191,8 @@ export function usePrdDoc(
   const awareness = session?.awareness ?? null;
   useEffect(() => {
     awareness?.setLocalStateField("reading", reading);
+    // 入力欄はフォーカスが外れてもカーソルを消さないので、閉じたら外す。残すと閉じた後も名札が出続ける。
+    if (!reading) awareness?.setLocalStateField("cursor", null);
   }, [awareness, reading]);
 
   return {

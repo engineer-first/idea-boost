@@ -171,6 +171,25 @@ it("開いているかを自分の状態に載せて配り、開き方が変わ�
   expect(fake.created).toHaveLength(1);
 });
 
+it("横の欄・全画面で打ってから盤面に戻すと、残ったカーソルも外し、閉じた後に名札が残らない", () => {
+  const fake = fakeConnection();
+  const { rerender } = renderHook(
+    ({ reading }: { reading: boolean }) =>
+      usePrdDoc("room-1", { connect: fake.connect, reading }),
+    { initialProps: { reading: true } },
+  );
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  const awareness = entry.connection.awareness;
+  // 入力欄は、フォーカスが外れてもカーソルを消さない。
+  awareness.setLocalStateField("cursor", { anchor: {}, head: {} });
+  rerender({ reading: false });
+  expect(awareness.getLocalState()).toMatchObject({
+    reading: false,
+    cursor: null,
+  });
+});
+
 it("開き方を渡さないとき（成果の AI と PRD の画面）は、開いている人として配る", () => {
   const fake = fakeConnection();
   renderHook(() => usePrdDoc("room-1", { connect: fake.connect }));
