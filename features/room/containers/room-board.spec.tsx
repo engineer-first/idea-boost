@@ -7826,7 +7826,7 @@ describe("フリーボード", () => {
       ).toEqual([]);
     });
 
-    it("掴んでいる間は時間を止め、板の上で離すとその場所へ動かし、届くまで板では見せない", () => {
+    it("掴んでいる間は時間を止め、板の上で離すとその場所へ動かす", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
@@ -7854,13 +7854,55 @@ describe("フリーボード", () => {
       expect(moves).toHaveLength(1);
       expect(moves[0]).toMatchObject({ noteId: NOTE_ID });
       expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
       act(() =>
         socket.simulateServerMessage({
           type: "note:updated",
           note: { ...note, x: moves[0].x, y: moves[0].y, positionRevision: 1 },
         }),
       );
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+    });
+
+    it("人が離した付箋は、届くのを待たずに離した場所へそのまま出し、アプリの場所から滑らせない", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      const note = post(socket, NOTE_ID, "駅前で朝市", { x: 40, y: 900 });
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      const held = screen.getByTestId("free-board-held-note");
+      held.getBoundingClientRect = () => new DOMRect(400, 600, 144, 108);
+      fireEvent.pointerDown(held, {
+        pointerId: 5,
+        button: 0,
+        clientX: 400,
+        clientY: 600,
+      });
+      fireEvent.pointerMove(held, { pointerId: 5, clientX: 600, clientY: 200 });
+      fireEvent.pointerUp(held, { pointerId: 5, clientX: 600, clientY: 200 });
+      const move = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:move")
+        .at(-1);
+      const onBoard = boardNote(NOTE_ID);
+      if (!onBoard) throw new Error("板に付箋がありません。");
+      // 離したその時から、離した場所に見えている（手元が消えて板にも無い間を作らない）。
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+      expect(onBoard.style.left).toBe(`${move.x}px`);
+      expect(onBoard.style.top).toBe(`${move.y}px`);
+      // アプリの場所から離した場所へ動かす動きを付けない。
+      expect(onBoard.className).not.toMatch(/transition-\[left,top\]/);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:updated",
+          note: { ...note, x: move.x, y: move.y, positionRevision: 1 },
+        }),
+      );
+      // 届いても、同じ要素のまま同じ場所に残る（作り直して入場の動きを出さない）。
+      expect(boardNote(NOTE_ID)).toBe(onBoard);
+      expect(onBoard.style.left).toBe(`${move.x}px`);
+      expect(onBoard.style.top).toBe(`${move.y}px`);
       expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
     });
 

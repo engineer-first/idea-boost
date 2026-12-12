@@ -877,7 +877,8 @@ export function RoomBoardCanvas({
       : (notes.find(({ id }) => id === hold.heldNoteId) ?? null);
   const heldNoteRef = useRef<HTMLDivElement>(null);
   const heldFromRect = useRef<DOMRect | null>(null);
-  // 人が置いた付箋は、置いた場所が届くまで隠したままにし、アプリの場所に一度見えないようにする。
+  // 人が置いた付箋は、置いた場所が届くまでも離した場所に出す。アプリの場所に一度見せたり、
+  // 隠して届いた時にアプリの場所から滑らせたりしない。
   const [placingNote, setPlacingNote] = useState<{
     id: string;
     x: number;
@@ -900,8 +901,9 @@ export function RoomBoardCanvas({
     const timer = setTimeout(() => setPlacingNote(null), 2000);
     return () => clearTimeout(timer);
   }, [placingNote, placingArrived]);
-  const hiddenBoardNoteId =
-    hold.heldNoteId ?? (placingArrived ? null : (placingNote?.id ?? null));
+  const pendingPlacement =
+    placingNote !== null && !placingArrived ? placingNote : null;
+  const hiddenBoardNoteId = hold.heldNoteId;
   // 手元の付箋が板へ入るときに、手元の場所から飛んでいくように見せるため、手元にある間の位置を控える。
   useLayoutEffect(() => {
     if (hold.heldNoteId !== null && heldNoteRef.current)
@@ -2417,13 +2419,17 @@ export function RoomBoardCanvas({
   );
 
   function renderPositionedNote(note: Note) {
-    const position = isIdeaValueFeasibilityMapVisible
-      ? getIdeaMapWorldNotePosition(
-          { value: note.y, feasibility: note.x },
-          getNoteHeight(note.content, note.fontSize),
-          ideaMapWorldPlane,
-        )
-      : { left: note.x, top: note.y };
+    // 手元から人が置いた付箋は、場所が届く前から離した場所にそのまま出す。
+    const placed = pendingPlacement?.id === note.id ? pendingPlacement : null;
+    const position = placed
+      ? { left: placed.x, top: placed.y }
+      : isIdeaValueFeasibilityMapVisible
+        ? getIdeaMapWorldNotePosition(
+            { value: note.y, feasibility: note.x },
+            getNoteHeight(note.content, note.fontSize),
+            ideaMapWorldPlane,
+          )
+        : { left: note.x, top: note.y };
     const isAdoptTarget =
       !boardInteractionBlocked &&
       isAdoptMode &&
@@ -2443,16 +2449,18 @@ export function RoomBoardCanvas({
       (ownDragAnchorId === note.id ||
         (selectionIds.includes(ownDragAnchorId) &&
           selectionIds.includes(note.id)));
-    const positionTransition = isOwnMovingNote
-      ? ""
-      : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
-        autoLayout
-        ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
-        : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
-          // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
-          phase.kind === "free" && !isRemoteDrag
-          ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
-          : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
+    // 手元から置いた付箋は、隠れていたアプリの場所から滑らせない。
+    const positionTransition =
+      isOwnMovingNote || placed || hiddenBoardNoteId === note.id
+        ? ""
+        : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
+          autoLayout
+          ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
+          : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
+            // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
+            phase.kind === "free" && !isRemoteDrag
+            ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
+            : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
       branchGrowAvailable &&
@@ -3709,7 +3717,7 @@ export function RoomBoardCanvas({
           </p>
         ) : null}
         {hiddenBoardNoteId ? (
-          // 手元に置いている付箋と、人が置いて場所が届く前の付箋は、板の上では見せない。
+          // 手元に置いている付箋は、板の上では見せない。
           // 付箋カードを描き直さないよう、見た目だけを外から消す。
           <style>{`[data-testid="board-note-${hiddenBoardNoteId}"]{visibility:hidden}`}</style>
         ) : null}
