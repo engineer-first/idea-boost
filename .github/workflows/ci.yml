@@ -66,8 +66,19 @@ jobs:
       - name: Check ADR structure and index
         run: npm run check:adr && npx vitest run --config docs/adr/vitest.config.mts
 
-      - name: Check shared agent skills
+      - name: Check agent skills and instruction docs
         run: npm run check:agent-harness
+
+      # commit に秘密の値（トークン・鍵）が混ざっていないかを、PR か push の範囲で調べる。値は出さない。
+      - name: Scan commits for secrets (gitleaks)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" .
+
+      # 落ちるテストを消して通すことを防ぐ。正当な削除は commit の「Tests-removed: <理由>」で通す。
+      - name: Check tests were not removed
+        if: github.event_name == 'pull_request'
+        run: node --no-warnings scripts/check-test-count.mts "${{ github.event.pull_request.base.sha }}"
 
       - name: Type check
         run: npm run typecheck

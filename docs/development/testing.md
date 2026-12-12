@@ -79,6 +79,8 @@
 
 ## 既存テストを整理するとき
 
+PR でテスト（`it`・`test`）が正味で減ると、CI の lint が止める（[check-test-count.mts](../../scripts/check-test-count.mts)。`skip`・`todo` への書き換えも減ったと数える）。整理で減らすときは、commit に `Tests-removed: <理由>` の行を書く。
+
 削除・統合する assertion が守っていた不具合を挙げ、残る検証先と対応づける。
 同じ保証がないなら振る舞いの検証を残すか補う。表示データ・表示条件・DOM の接続まで
 「表示のテスト」とまとめて削除しない。静的な文言や装飾だけの重複は、対応する story と
@@ -101,11 +103,11 @@
 
 CI で落ちて往復する前に、手元で確実に止められて速い検査を hooks で回す。全件の保証は CI が持つ。
 
-| いつ                                     | 何を                                                                                                            | 目安      |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
-| 編集のたび（Claude Code）                | 整形、import の境界、守るファイルの書き換えを止める                                                             | 0.1 秒    |
-| commit（`pre-commit`）                   | stage したファイルの Biome・ast-grep・remark、変えた場所の構成の検査（配置・ADR・migration など）               | 0.3 秒    |
-| 返答の終わり（Stop）・push（`pre-push`） | develop から分かれた後の変更に関係する lint・型・テスト（[verify-changes.sh](../../scripts/verify-changes.sh)） | 15 秒前後 |
+| いつ                                     | 何を                                                                                                                                   | 目安      |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 編集のたび（Claude Code）                | 整形、import の境界、守るファイルの書き換え・`--page` なしの Cookie とストレージの消去を止める                                         | 0.1 秒    |
+| commit（`pre-commit`）                   | stage したファイルの Biome・ast-grep・remark・秘密の走査（gitleaks）、変えた場所の構成の検査（配置・ADR・migration・指示書の参照など） | 0.3 秒    |
+| 返答の終わり（Stop）・push（`pre-push`） | develop から分かれた後の変更に関係する lint・型・テスト（[verify-changes.sh](../../scripts/verify-changes.sh)）                        | 15 秒前後 |
 
 - 関係するテストは import を逆にたどって選ぶ（[related-specs.mts](../../scripts/related-specs.mts)）。`vitest related` と違い、テストの共通の準備（`vitest.setup.ts`）から辿れるだけの変更で全件を回さない。近似なので、取りこぼしは CI の全件が拾う。
 - 通った作業ツリーは記録し、Stop の後の push や同じ状態での Stop では回し直さない。
@@ -127,6 +129,7 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 | smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更     | 毎回                 | 毎回                                |
 
 - [CI](../../.github/workflows/ci.yml) は lint・test・build・smoke を実行する。
+  lint は、PR か push の範囲の commit の秘密の走査（gitleaks、[.gitleaks.toml](../../.gitleaks.toml)）と、指示書（AGENTS.md・docs/loop・skill・agent）が指す npm script・パス・リンクの実在（`check:agent-harness`）も見る。
   [Browser](../../.github/workflows/browser.yml) は PR でも develop へのマージ後でも回さず、
   本番の便ごとに [Deploy](../../.github/workflows/deploy.yml) の gate と並べて、出す commit で回す（[ADR 0050](../adr/0050-browser-before-release-train.md)）。
   落ちたテストのファイルだけを1回やり直し、2回とも落ちたテストを本物、やり直しで通ったテストを揺れとして Summary に出す（[ADR 0054](../adr/0054-train-browser-flaky-and-culprits.md)）。

@@ -1,0 +1,12 @@
+# commit に秘密の値が混ざっていないかを調べる（pre-commit と CI の lint）。既定の規則に、テスト用の偽の値だけを除く。
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "テストの偽の鍵・ID と、デザイントークンのハッシュ（秘密ではない）"
+paths = [
+  '''^app/indexnow-key\.txt/route\.spec\.ts$''',
+  '''^scripts/indexnow\.spec\.ts$''',
+  '''^\.github/scripts/discord-needs-human-notify\.spec\.ts$''',
+  '''^readme-runtime\.lock\.json$''',
+]

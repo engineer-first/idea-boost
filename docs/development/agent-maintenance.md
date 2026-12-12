@@ -5,7 +5,7 @@
 ## チームで使い始める
 
 1. Gitのsymlinkを保持してcloneし、`mise install` と `npm ci` で開発環境を揃える。
-2. `npm run check:agent-harness` で共有スキルの正本・Claude用symlink・frontmatter・本文の相対リンクを確認する。CIでも同じ検査を行う。
+2. `npm run check:agent-harness` で共有スキルの正本・Claude用symlink・frontmatter・本文の相対リンクと、指示書（AGENTS.md・docs/loop・`.claude/agents`）が指す npm script・パス・リンクの実在、ルートに AGENTS.md より先に読まれる指示ファイル（`.hermes.md`・`AGENTS.override.md`）が無いことを確認する。CIでも同じ検査を行う。
 3. リポジトリを作業ディレクトリとしてClaude Codeを起動し、スキル一覧に対象が1件ずつ現れることを確認する。`/ci-triage` のように呼び出す。
 
 | 作業                           | 共有する入口                                                                                                                                                                                                                                             |
@@ -52,8 +52,8 @@ ADRを書く・レビューする際の規約は[ADR運用](../adr/README.md)を
 明示呼び出し専用の条件は Claude Code の `disable-model-invocation: true` で保つ。
 `akapen` などのユーザースキルと作業成果物は共有しない。採用理由と公式仕様は [ADR 0005](../adr/0005-shared-skills.md)を参照する。
 
-移動・追加後は `npm run check:agent-harness` を実行する。この検査はinline Markdownリンクの
-ファイル存在までを扱い、URLの到達性・アンカー・reference形式のリンクは読み合わせで確認する。
+移動・追加後は `npm run check:agent-harness` を実行する。この検査はinline Markdownリンク・backtick のリポジトリのパス・`npm run` の
+存在までを扱い、URLの到達性・アンカー・reference形式のリンクは読み合わせで確認する。
 Claude Code のスキル一覧で対象が1件ずつ読み込まれること、
 symlink にリンク切れがないこと、付属ファイルと文書リンクが解決できることを確認する。
 Issue 作成は `--dry-run`、リリース操作は fake operator を使い、検証のための公開操作は行わない。

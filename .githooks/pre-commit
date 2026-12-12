@@ -42,7 +42,7 @@ for file in "${STAGED[@]}"; do
   esac
   case "$file" in
     features/*) add_check check:feature-layout ;;
-    .agents/* | .claude/skills/*) add_check check:agent-harness ;;
+    .agents/* | .claude/skills/* | .claude/agents/* | AGENTS.md | docs/loop/* | package.json) add_check check:agent-harness ;;
     docs/adr/*) add_check check:adr ;;
     workers/migrations/*) add_check check:migrations ;;
     DESIGN.md | app/design-tokens.css) add_check lint:design && add_check check:design-tokens ;;
@@ -75,6 +75,19 @@ if [[ ${#MD_FILES[@]} -gt 0 ]]; then
     echo "pre-commit: Markdown を整形した。git add し直して commit する。" >&2
     failed=true
   fi
+fi
+# stage した中に秘密の値（トークン・鍵）が無いか（.gitleaks.toml）。gitleaks は mise で入り、無ければ CI だけで調べる。
+# commit -a などの一時の index を読ませるため、git の環境変数を残したまま回す。
+SECRETS_CMD="${VERIFY_SECRETS_CMD:-}"
+if [[ -z "$SECRETS_CMD" ]] && gitleaks version >/dev/null 2>&1; then
+  SECRETS_CMD="gitleaks git --pre-commit --staged --redact --no-banner --log-level warn ."
+fi
+if [[ -z "$SECRETS_CMD" ]]; then
+  echo "pre-commit: gitleaks が無いので秘密の走査を飛ばした（mise install で入る）。CI では調べる。" >&2
+elif ! output=$(bash -c "$SECRETS_CMD" 2>&1); then
+  printf '%s\n' "$output" | head -n 60 >&2
+  echo "pre-commit: Secrets (gitleaks) failed. 値を消し、.env.tpl の op:// 参照か 1Password に置く。" >&2
+  failed=true
 fi
 for check in "${NPM_CHECKS[@]+"${NPM_CHECKS[@]}"}"; do
   run "$check" "$NPM_CMD" "$check"

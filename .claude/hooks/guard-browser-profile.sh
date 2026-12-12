@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Orca 内蔵ブラウザで Cookie・ストレージを消すときは、使い捨てのプロファイルのタブを --page で名指しさせる。
+# --page が無いと今のタブに効き、それが Default（オーナーがほかのサイトにログインしているブラウザ）だとログインが消える。
+# heredoc の本文と引用符の中（commit メッセージや PR の本文）は見ない。
+set -uo pipefail
+
+COMMAND=$(jq -r '.tool_input.command // empty')
+[[ "$COMMAND" == *orca* ]] || exit 0
+
+BLOCKED=$(
+  perl -0777 -ne '
+    s/<<-?\s*([\x27"]?)(\w+)\1.*?\n\s*\2[ \t]*(?:\n|$)/\n/gs; # heredoc の本文
+    s/\\\n/ /g;                                               # 行の継ぎ
+    s/\x27[^\x27]*\x27/Q/g;                                   # 引用符の中
+    s/"(?:[^"\\]|\\.)*"/Q/g;
+    for my $seg (split /\n|&&|\|\||;|\|/) {
+      next unless $seg =~ /(^|\s)orca\s+(cookie\s+delete|storage\s+(local|session)\s+clear)\b/;
+      next if $seg =~ /\s--page(\s|=)/;
+      print $2; exit;
+    }
+  ' <<<"$COMMAND"
+)
+
+if [[ -n "$BLOCKED" ]]; then
+  echo "Refusing \"orca $BLOCKED\" without --page: it would act on the current tab, which may be the Default profile. Open the app in an isolated profile and pass --page (verify skill)." >&2
+  exit 2
+fi
+exit 0

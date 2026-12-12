@@ -22,6 +22,7 @@ function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), "agent-harness-"));
   roots.push(root);
   write(root, "AGENTS.md", "# Instructions\n");
+  write(root, "package.json", '{"scripts":{"test":"vitest"}}\n');
   symlinkSync("AGENTS.md", join(root, "CLAUDE.md"));
   write(
     root,
@@ -127,6 +128,58 @@ describe("共有スキルの配布検査", () => {
     rmSync(join(root, ".agents/skills"), { recursive: true });
     expect(checkAgentHarness(root)).toContainEqual(
       expect.stringContaining(".agents/skills"),
+    );
+  });
+});
+
+describe("指示書の鮮度の検査", () => {
+  it("AGENTS.md・docs/loop・.claude/agents が指す npm script・パス・リンクの実在を確かめる", () => {
+    const root = fixture();
+    write(root, "scripts/real.sh", "");
+    write(root, "AGENTS.md", "`npm run test` と `npm run gone` を回す。\n");
+    write(
+      root,
+      "docs/loop/prompts/build.md",
+      "`scripts/real.sh` と `scripts/missing.sh` を使う。[README](../README.md)\n",
+    );
+    write(
+      root,
+      ".claude/agents/reviewer.md",
+      "---\nname: reviewer\ndescription: x\n---\n```sh\nnpm run -s lint:gone\n```\n",
+    );
+    const errors = checkAgentHarness(root);
+    expect(errors).toContainEqual(
+      expect.stringContaining("AGENTS.md: npm run gone"),
+    );
+    expect(errors).toContainEqual(
+      expect.stringContaining("scripts/missing.sh"),
+    );
+    expect(errors).toContainEqual(expect.stringContaining("../README.md"));
+    expect(errors).toContainEqual(
+      expect.stringContaining(".claude/agents/reviewer.md: npm run lint:gone"),
+    );
+    expect(errors.join("\n")).not.toContain("scripts/real.sh");
+    expect(errors.join("\n")).not.toContain("npm run test");
+  });
+
+  it("書き換える前提の形（<…>・*・{…}）のパスは確かめない", () => {
+    const root = fixture();
+    write(
+      root,
+      "docs/loop/prompts/build.md",
+      "`scripts/*.mts`・`docs/loop/prompts/<ループ名>.md`・`public/landing/mood-{a,b}.webp`・`npm run <script>`\n",
+    );
+    expect(checkAgentHarness(root)).toEqual([]);
+  });
+
+  it("AGENTS.md より先に読まれる指示ファイルをルートに置かない", () => {
+    const root = fixture();
+    write(root, ".hermes.md", "# x\n");
+    write(root, "AGENTS.override.md", "# x\n");
+    const errors = checkAgentHarness(root);
+    expect(errors).toContainEqual(expect.stringContaining(".hermes.md"));
+    expect(errors).toContainEqual(
+      expect.stringContaining("AGENTS.override.md"),
     );
   });
 });
