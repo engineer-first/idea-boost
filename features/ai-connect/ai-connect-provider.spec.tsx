@@ -148,9 +148,7 @@ describe("自分の AI をつなぐ", () => {
     await within(dialog).findByText("つながっています");
     fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
     expect(
-      await within(dialog).findByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
+      await within(dialog).findByText("まだつないでいません"),
     ).toBeVisible();
     expect(disconnect).toHaveBeenCalledTimes(1);
     expect(within(dialog).queryByRole("button", { name: "外す" })).toBe(null);
@@ -216,9 +214,7 @@ describe("自分の AI をつなぐ", () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(
-      await within(dialog).findByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
+      await within(dialog).findByText("まだつないでいません"),
     ).toBeVisible();
   });
 
@@ -227,9 +223,7 @@ describe("自分の AI をつなぐ", () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     renderWith(async () => empty);
     const dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
 
     const cursor = within(dialog).getByTestId("ai-connect-tool-cursor");
     expect(
@@ -275,9 +269,7 @@ describe("自分の AI をつなぐ", () => {
       });
     renderWith(fetchConnections);
     const dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
@@ -315,9 +307,7 @@ describe("自分の AI をつなぐ", () => {
       within(dialog).getByRole("button", { name: "もう一度読む" }),
     );
     expect(
-      await within(dialog).findByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
+      await within(dialog).findByText("まだつないでいません"),
     ).toBeVisible();
   });
 
@@ -331,18 +321,12 @@ describe("自分の AI をつなぐ", () => {
       );
     renderWith(fetchConnections);
     let dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // 閉じている間に AI をつないだ。開き直すと、前の「まだつないでいません」は出さない。
     dialog = await openDialog();
-    expect(
-      within(dialog).queryByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
-    ).toBeNull();
+    expect(within(dialog).queryByText("まだつないでいません")).toBeNull();
     expect(within(dialog).getByTestId("ai-connect-tool-claude")).toBeVisible();
     await act(async () => resolveSecond(withClaude));
     expect(await within(dialog).findByText("つながっています")).toBeVisible();
@@ -361,9 +345,7 @@ describe("自分の AI をつなぐ", () => {
       </AiConnectProvider>,
     );
     const dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
     view.rerender(
       <AiConnectProvider fetchConnections={fetchConnections}>
         <AiConnectButton from="board" />
@@ -381,9 +363,7 @@ describe("自分の AI をつなぐ", () => {
       </AiConnectProvider>,
     );
     expect(
-      await within(dialog).findByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
+      await within(dialog).findByText("まだつないでいません"),
     ).toBeVisible();
   });
 
