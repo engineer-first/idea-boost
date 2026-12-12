@@ -337,19 +337,6 @@ describe("フリーボードのペン", () => {
     await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
   });
 
-  it("ペンを切ったフリーボードでは、消すのも戻すのも受けない", async () => {
-    const { roomId, a } = await setup("free");
-    await runInRoomDO(roomId, (_room, state) =>
-      state.storage.sql.exec(
-        "INSERT INTO board_features(id, pen) VALUES(1, 0) ON CONFLICT(id) DO UPDATE SET pen = 0",
-      ),
-    );
-    for (const type of ["stroke:erase", "stroke:restore"]) {
-      send(a, { type, strokeIds: [crypto.randomUUID()] });
-      expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
-    }
-  });
-
   it("消した線の控えの点は、板の点の上限までで、古い控えから片づける", async () => {
     const { roomId, owner, a } = await setup("free");
     await runInRoomDO(roomId, (_room, state) => {

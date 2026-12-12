@@ -96,8 +96,6 @@ export function RoomSetupBuilder({
         onIdeaMapSettingsChange={(ideaMapSettings) =>
           update({ ideaMapSettings })
         }
-        boardFeatures={setup.boardFeatures}
-        onBoardFeaturesChange={(boardFeatures) => update({ boardFeatures })}
         totalAction={
           <fieldset className={styles.fit}>
             <legend className={styles.fitLegend}>{t("legend")}</legend>

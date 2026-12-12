@@ -259,8 +259,7 @@
       "legend": "How to run",
       "flow": "From challenge to idea",
       "ideas": "Ideas only",
-      "free": "Free board",
-      "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
+      "free": "Free board"
     },
     "skipStep": "Remove {step}",
     "skipStepShort": "Remove this step",
@@ -2289,9 +2288,6 @@
       "redoName": "Redo"
     },
     "features": {
-      "legend": "Tools to use",
-      "pen": "Pen",
-      "hold": "Choose where to place",
       "menu": "More tools",
       "failed": "Couldn't change the tools.",
       "copyText": "Copy notes as text",
@@ -2300,8 +2296,7 @@
       "savePdf": "Save as PDF",
       "savePng": "Save as image",
       "saved": "Saved",
-      "saveFailed": "Couldn't save",
-      "branch": "Branches"
+      "saveFailed": "Couldn't save"
     },
     "selection": {
       "label": "Selected notes",
@@ -2318,7 +2313,8 @@
       "legend": "Note shape",
       "sticky": "Sticky note",
       "bubble": "Speech bubble",
-      "failed": "Could not change the note shape."
+      "failed": "Could not change the note shape.",
+      "sample": "Nice!"
     },
     "branch": {
       "grow": "Add a branch",

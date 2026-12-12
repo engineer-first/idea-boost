@@ -1,6 +1,6 @@
 // フリーボードの枝。選んだ付箋（親）から枝を伸ばして子の付箋を書く・付箋どうしをつなぐ・外す。
 // 枝は在籍者全員に見える共有付箋どうしだけを結び、在籍者全員に届ける。誰が引いたかは画面に出さない。
-// 枝は線を描くだけで、付箋の位置は縛らない。枝を切ったフリーボードでは受けない。
+// 枝は線を描くだけで、付箋の位置は縛らない。
 
 import { NOTE_DEFAULT_FONT_SIZE } from "../../contracts/board";
 import {
@@ -8,12 +8,10 @@ import {
   placeBranchChild,
   wouldCreateCycle,
 } from "../../contracts/board-branch";
-import { isBoardFeatureOn } from "../../contracts/board-features";
 import { FREE_BOARD_NOTE_LIMIT } from "../../contracts/free-board-placement";
 import { notePhaseOf } from "../../contracts/phase";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { visibleTo } from "../visibility";
-import { getBoardFeatures } from "./board-features-store";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { getMemberColor, isMember } from "./members";
@@ -111,8 +109,7 @@ function branchPhase(ctx: HandlerCtx): number | null {
     ctx.authorizeMutation?.() === false ||
     !isMember(ctx.sql, ctx.userId) ||
     phase.kind !== "free" ||
-    notePhase === null ||
-    !isBoardFeatureOn(getBoardFeatures(ctx.sql), "branch")
+    notePhase === null
   )
     return null;
   return notePhase;

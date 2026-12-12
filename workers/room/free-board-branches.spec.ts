@@ -325,25 +325,23 @@ describe("フリーボードの枝", () => {
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
   });
 
-  it("枝を切ったフリーボードでは、伸ばすこともつなぐこともできない", async () => {
-    const { a, b } = await setup("free");
+  it("前に枝を切って保存したフリーボードでも、つないで外せる", async () => {
+    const { roomId, a, b } = await setup("free");
     const parent = await writeNote(a, [b], "親");
     const child = await writeNote(a, [b], "子");
-    send(a, {
-      type: "room:board-features",
-      features: { pen: true, branch: false },
-      operationId: crypto.randomUUID(),
-    });
-    await replyOf(b, "room:board-features-changed");
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO board_features(id, pen, branch) VALUES(1, 1, 0) ON CONFLICT(id) DO UPDATE SET branch = 0",
+      ),
+    );
     send(a, { type: "branch:connect", parentId: parent.id, childId: child.id });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
-    send(a, {
-      type: "branch:grow",
-      parentId: parent.id,
-      content: "子2",
-      operationId: crypto.randomUUID(),
+    expect(await replyOf(b, "branch:added")).toMatchObject({
+      branch: { parentId: parent.id, childId: child.id },
     });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "branch:disconnect", childId: child.id });
+    expect(await replyOf(b, "branch:deleted")).toMatchObject({
+      childId: child.id,
+    });
   });
 
   it("外された人の接続からは伸ばす・つなぐ・外すができず、ほかの人の枝も届かない", async () => {
@@ -460,22 +458,6 @@ describe("フリーボードの枝", () => {
       beforeChildId: ids[1],
     });
     await expect(replyOf(b, "branch:reordered")).rejects.toThrow();
-  });
-
-  it("枝を切ったフリーボードでは外すこともできない", async () => {
-    const { a, b } = await setup("free");
-    const parent = await writeNote(a, [b], "親");
-    const child = await writeNote(a, [b], "子");
-    send(a, { type: "branch:connect", parentId: parent.id, childId: child.id });
-    await replyOf(a, "branch:added");
-    send(a, {
-      type: "room:board-features",
-      features: { pen: true, branch: false },
-      operationId: crypto.randomUUID(),
-    });
-    await replyOf(b, "room:board-features-changed");
-    send(a, { type: "branch:disconnect", childId: child.id });
-    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
   });
 
   it("付箋の上限に達したフリーボードでは、枝を伸ばして付箋を増やせない", async () => {

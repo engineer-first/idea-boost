@@ -1508,17 +1508,11 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(screen.getByRole("radio", { name: "フリーボード" })).toBeEnabled();
   });
 
-  it("フリーボードを選ぶと使う道具を選べ、ペンを外すと送る", () => {
-    const socket = openWithBoardMode("free");
-    const pen = screen.getByRole("checkbox", { name: "ペン" });
-    expect(pen).toBeChecked();
-    fireEvent.click(pen);
-    expect(
-      socket.sent
-        .map((data) => JSON.parse(data))
-        .filter((message) => message.type === "room:board-features"),
-    ).toEqual([expect.objectContaining({ features: { pen: false } })]);
-    expect(pen).not.toBeChecked();
+  it("フリーボードでは使う道具を選ばせない（ペン・置き場所を選ぶ・枝はいつも使う）", () => {
+    openWithBoardMode("free");
+    expect(screen.queryByRole("group", { name: "使う道具" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "ペン" })).toBeNull();
+    expect(screen.queryByText(/置き場所はアプリが決めます/)).toBeNull();
   });
 
   it("フリーボードでは付箋の形を選べ、既定の付箋型からふきだし型に変えると送る", () => {
@@ -1527,6 +1521,18 @@ describe("開始待ちで進め方を選ぶ", () => {
     const sticky = within(group).getByRole("radio", { name: "付箋" });
     const bubble = within(group).getByRole("radio", { name: "ふきだし" });
     expect(sticky).toBeChecked();
+    // 言葉だけでなく、盤面と同じ見た目の見本から選ぶ。
+    const stickyOption = sticky.closest("label");
+    const bubbleOption = bubble.closest("label");
+    if (!stickyOption || !bubbleOption) throw new Error("見本の枠がない");
+    expect(
+      stickyOption.querySelectorAll('[data-slot="sticky-note"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      bubbleOption.querySelectorAll(
+        '[data-slot="sticky-note"][data-note-style="bubble"]',
+      ).length,
+    ).toBeGreaterThan(1);
     fireEvent.click(bubble);
     expect(
       socket.sent

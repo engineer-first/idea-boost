@@ -2,9 +2,7 @@
 // 線は誰でも消せる（消しゴム）。消した線は控え（deleted_at）として残し、取り消しで戻す。
 // 誰が描いたかは取り消しのために持ち、付箋の authorId と同じく
 // 在籍者には届く（匿名にする約束ではない）。画面には名前を出さない。線は在籍者全員に見える。
-// ペンを切ったフリーボードでは描くのも消すのも受けない。
 
-import { isBoardFeatureOn } from "../../contracts/board-features";
 import {
   BOARD_STROKE_LIMIT,
   BOARD_STROKE_TOTAL_POINTS,
@@ -15,7 +13,6 @@ import {
 } from "../../contracts/board-stroke";
 import { NOTE_UNDELETE_WINDOW_MS } from "../../contracts/note-undelete";
 import type { ServerMessage } from "../../contracts/room-protocol";
-import { getBoardFeatures } from "./board-features-store";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -123,8 +120,7 @@ function canDraw(ctx: HandlerCtx): boolean {
   return (
     ctx.authorizeMutation?.() !== false &&
     isMember(ctx.sql, ctx.userId) &&
-    getPhase(ctx.sql).kind === "free" &&
-    isBoardFeatureOn(getBoardFeatures(ctx.sql), "pen")
+    getPhase(ctx.sql).kind === "free"
   );
 }
 

@@ -17,12 +17,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollRegion } from "@/components/ui/scroll-region";
-import {
-  BOARD_FEATURE_NAMES,
-  type BoardFeatures,
-  DEFAULT_BOARD_FEATURES,
-  isBoardFeatureOn,
-} from "@/contracts/board-features";
 import type { BoardMode } from "@/contracts/board-mode";
 import {
   boardFlowStepsOf,
@@ -31,11 +25,7 @@ import {
   listOrderedFlowSteps,
 } from "@/contracts/flow-steps";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
-import {
-  DEFAULT_NOTE_STYLE,
-  NOTE_STYLES,
-  type NoteStyle,
-} from "@/contracts/note-style";
+import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import {
   listFlowPhases,
   type PhaseNumber,
@@ -84,6 +74,7 @@ import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
+import { NoteStylePicker } from "./note-style-picker";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 // 開始待ちの画面で、始める前に「進み方」と「全体の流れ」を見せる説明パネル。
@@ -135,10 +126,8 @@ export type LobbyFlowGuideProps = {
   startPhase?: StartPhase;
   onStartPhaseChange?: (startPhase: StartPhase) => void;
   startPhaseDisabled?: boolean;
-  // フリーボードで使う機能（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
-  boardFeatures?: BoardFeatures;
-  onBoardFeaturesChange?: (features: BoardFeatures) => void;
-  boardFeaturesDisabled?: boolean;
+  // フリーボードの付箋の形（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
+  // ペン・置き場所を選ぶ・枝はフリーボードでいつも使うので、選ばせない。
   noteStyle?: NoteStyle;
   onNoteStyleChange?: (noteStyle: NoteStyle) => void;
   noteStyleDisabled?: boolean;
@@ -495,9 +484,6 @@ export function LobbyFlowGuide({
   startPhase = DEFAULT_START_PHASE,
   onStartPhaseChange,
   startPhaseDisabled = false,
-  boardFeatures = DEFAULT_BOARD_FEATURES,
-  onBoardFeaturesChange,
-  boardFeaturesDisabled = false,
   noteStyle = DEFAULT_NOTE_STYLE,
   onNoteStyleChange,
   noteStyleDisabled = false,
@@ -505,8 +491,6 @@ export function LobbyFlowGuide({
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
-  const features = useTranslations("app.freeBoard.features");
-  const noteStyles = useTranslations("app.freeBoard.noteStyle");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
   const translate = t as (
@@ -976,7 +960,6 @@ export function LobbyFlowGuide({
   const howToTitleId = useId();
   const flowTitleId = useId();
   const boardModeName = useId();
-  const noteStyleName = useId();
   const minutesIdPrefix = useId();
   return (
     <ScrollRegion
@@ -1054,49 +1037,12 @@ export function LobbyFlowGuide({
         )}
         {boardMode === "free" ? (
           <>
-            <p className={styles.freeHint}>{t("boardMode.freeHint")}</p>
-            {onBoardFeaturesChange ? (
-              <fieldset className={styles.features}>
-                <legend className={styles.featuresLegend}>
-                  {features("legend")}
-                </legend>
-                {BOARD_FEATURE_NAMES.map((feature) => (
-                  <label key={feature} className={styles.boardModeOption}>
-                    <input
-                      type="checkbox"
-                      checked={isBoardFeatureOn(boardFeatures, feature)}
-                      disabled={boardFeaturesDisabled}
-                      onChange={(event) =>
-                        onBoardFeaturesChange({
-                          ...boardFeatures,
-                          [feature]: event.target.checked,
-                        })
-                      }
-                    />
-                    {features(feature)}
-                  </label>
-                ))}
-              </fieldset>
-            ) : null}
             {onNoteStyleChange ? (
-              <fieldset className={styles.features}>
-                <legend className={styles.featuresLegend}>
-                  {noteStyles("legend")}
-                </legend>
-                {NOTE_STYLES.map((style) => (
-                  <label key={style} className={styles.boardModeOption}>
-                    <input
-                      type="radio"
-                      name={noteStyleName}
-                      value={style}
-                      checked={noteStyle === style}
-                      disabled={noteStyleDisabled}
-                      onChange={() => onNoteStyleChange(style)}
-                    />
-                    {noteStyles(style)}
-                  </label>
-                ))}
-              </fieldset>
+              <NoteStylePicker
+                value={noteStyle}
+                onChange={onNoteStyleChange}
+                disabled={noteStyleDisabled}
+              />
             ) : null}
           </>
         ) : (

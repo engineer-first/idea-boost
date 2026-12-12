@@ -523,7 +523,6 @@ export function RoomLobby({
       }}
       boardMode={boardMode}
       startPhase={{ ...startPhase, change: changeStartPhase }}
-      boardFeatures={boardFeatures}
       noteStyle={noteStyle}
       recipeConsult={{
         ...recipeConsult,
