@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BoardBranchLines,
   BoardBranchToggles,
+  BRANCH_KNOT,
+  BRANCH_TUCK,
   MindMapDropPreview,
 } from "./board-branches";
 import {
@@ -26,7 +28,7 @@ describe("フリーボードの枝", () => {
     ).toHaveLength(1);
   });
 
-  it("線とたたむボタンを、描いている付箋の右端に付ける（ふきだし型は幅が狭い）", () => {
+  it("たたむボタンを、描いている付箋の右端から出る線の上に載せる（ふきだし型は幅が狭い）", () => {
     const narrow = notes.map((note) =>
       note.id === "root" ? { ...note, width: 80 } : note,
     );
@@ -38,9 +40,38 @@ describe("フリーボードの枝", () => {
         onToggle={vi.fn()}
       />,
     );
+    // ボタンの真ん中が、付箋の右端から BRANCH_KNOT だけ右の、線の結び目に来る。
     expect(
       screen.getAllByRole("button", { name: "枝をたたむ" })[0].style.left,
-    ).toBe(`${16 + 80 + 6}px`);
+    ).toBe(`${16 + 80 + BRANCH_KNOT}px`);
+  });
+
+  it("線は親の付箋の端から結び目まで真っすぐ出て、そこから子の付箋の端まで切れずに続く", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} />,
+    );
+    const root = notes[0];
+    const a = notes[1];
+    const right = root.x + root.width;
+    const middle = root.y + root.height / 2;
+    // 付箋の下へ少しもぐらせて、付箋と線のあいだにすき間を作らない。結び目までの線は親ごとに 1 本。
+    expect(stemOf(container, "root")).toHaveAttribute(
+      "d",
+      `M${right - BRANCH_TUCK} ${middle}H${right + BRANCH_KNOT}`,
+    );
+    expect(lineTo(container, "a")?.getAttribute("d")).toMatch(
+      new RegExp(
+        `^M${right + BRANCH_KNOT} ${middle}C.* ${a.x + BRANCH_TUCK} ${a.y + a.height / 2}$`,
+      ),
+    );
+  });
+
+  it("たたんで子が隠れた付箋にも、結び目までの短い線を出して、ボタンを線の上に載せる", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes.slice(0, 1)} branches={branches} />,
+    );
+    expect(lineTo(container, "a")).toBeNull();
+    expect(stemOf(container, "root")).not.toBeNull();
   });
 
   it("子のある付箋にたたむボタンを出し、たたむと隠れた枚数を出して広げられる", () => {
@@ -73,6 +104,10 @@ describe("フリーボードの枝", () => {
     expect(expand).toHaveTextContent("3");
   });
 
+  const stemOf = (container: HTMLElement, parent: string) =>
+    container.querySelector(
+      `[data-testid="board-branch-stem"][data-branch-parent="${parent}"]`,
+    );
   const lineTo = (container: HTMLElement, child: string) =>
     container.querySelector(
       `[data-testid="board-branch"][data-branch-child="${child}"]`,
@@ -150,7 +185,12 @@ describe("フリーボードの枝", () => {
       });
       expect(
         container.querySelector('[data-testid="mind-map-drop-line"]'),
-      ).toHaveAttribute("d", expect.stringMatching(/^M1138 650C/));
+      ).toHaveAttribute(
+        "d",
+        expect.stringMatching(
+          new RegExp(`^M${1100 - BRANCH_TUCK} 650H${1100 + BRANCH_KNOT}C`),
+        ),
+      );
     });
 
     it("つなぎ直す間は、今の親からの線を薄くする", () => {
