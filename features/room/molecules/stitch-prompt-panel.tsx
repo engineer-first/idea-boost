@@ -181,7 +181,7 @@ export function StitchPromptPanel({
                 <li key={blank} className="flex items-center gap-2">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="rounded-full border-(--ib-color-accent) bg-(--ib-color-accent)/40 text-(--ib-color-on-accent) hover:bg-(--ib-color-accent)/70 hover:text-(--ib-color-on-accent)"
                     onClick={() => selectBlank(blank)}
@@ -213,7 +213,7 @@ export function StitchPromptPanel({
             {examples?.status === "idle" ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="self-start"
                 disabled={disabled || requesting}

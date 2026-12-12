@@ -175,7 +175,7 @@ export function PremortemCard({
               {/* 入れた後も同じボタンを残し、押せない状態で入れたことを示す（フォーカスを落とさない）。 */}
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className={`min-h-11 ${unavailableClass}`}
                 aria-disabled={busy || inMap.has(reason.id) || undefined}
                 aria-label={

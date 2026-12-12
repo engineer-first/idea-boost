@@ -72,7 +72,7 @@ export function AdoptNoteControl({
         {onClearDecision ? (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="h-10 shrink-0 px-3 text-sm"
             disabled={disabled}
             onClick={onClearDecision}
@@ -113,7 +113,7 @@ export function AdoptNoteControl({
         {selectingActions}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="h-11 px-3 text-sm"
           aria-label={t("cancel")}
           onClick={onCancelSelection}

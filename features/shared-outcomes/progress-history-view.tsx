@@ -84,7 +84,7 @@ export function ProgressHistoryView(props: ProgressHistoryViewProps) {
         <div role="alert" className="rounded-lg border p-4">
           {error}
           <Button
-            variant="outline"
+            variant="secondary"
             className="m-2 min-h-11"
             onClick={onRefresh}
           >
@@ -208,7 +208,7 @@ export function ProgressHistoryView(props: ProgressHistoryViewProps) {
             <div role="alert">
               {recordError}
               <Button
-                variant="outline"
+                variant="secondary"
                 className="m-2 min-h-11"
                 onClick={onRetry}
               >
@@ -274,7 +274,7 @@ export function ProgressHistoryView(props: ProgressHistoryViewProps) {
             )
           )}
           <Button
-            variant="outline"
+            variant="secondary"
             className="min-h-11"
             onClick={() => {
               listHeadingRef.current?.focus();

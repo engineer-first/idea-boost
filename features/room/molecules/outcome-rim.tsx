@@ -14,8 +14,9 @@ import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
 
 // 盤面の物として置く札の形。
+// 札は盤面に浮いた道具なので、枠を付けず影で浮かせる。押せない間だけ破線の枠にする（DESIGN.md「ボタン」）。
 const BOARD_TAG_CLASS =
-  "absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none";
+  "absolute flex items-center gap-3 rounded-lg border border-transparent bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:border-dashed disabled:border-line-strong disabled:text-muted-foreground disabled:shadow-none";
 
 // 板のパン・範囲選択・頼む欄を閉じる操作へ押下を渡さない。
 const KEEP_BOARD = {
