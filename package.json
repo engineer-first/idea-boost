@@ -127,7 +127,7 @@
     "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
     "mermaid": "^12.2.0",
-    "miniflare": "5.20261203.0-beta",
+    "miniflare": "5.20261207.1",
     "msw": "^3.0.3",
     "playwright": "^1.64.1",
     "remark-cjk-friendly": "^2.3.2",
