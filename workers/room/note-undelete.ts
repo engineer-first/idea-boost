@@ -28,7 +28,8 @@ type Row = Record<string, SqlStorageValue>;
 type Payload = {
   note: Row;
   appearance: Row | null;
-  branches: { parentId: string; childId: string }[];
+  // side は根の左へ伸ばした枝だけ。前の控えには無い（右）。
+  branches: { parentId: string; childId: string; side?: "left" }[];
   stickers: Row[];
   group: Pick<ProtocolGroup, "id" | "name" | "noteIds" | "createdAt"> | null;
 };
@@ -64,8 +65,12 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
       .exec<Row>("SELECT * FROM note_appearances WHERE note_id = ?1", noteId)
       .toArray()[0] ?? null;
   const branches = ctx.sql
-    .exec<{ parent_note_id: string; child_note_id: string }>(
-      `SELECT parent_note_id, child_note_id FROM board_branches
+    .exec<{
+      parent_note_id: string;
+      child_note_id: string;
+      side: string | null;
+    }>(
+      `SELECT parent_note_id, child_note_id, side FROM board_branches
         WHERE child_note_id = ?1 OR parent_note_id = ?1
         ORDER BY created_at, rowid`,
       noteId,
@@ -74,6 +79,7 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
     .map((row) => ({
       parentId: String(row.parent_note_id),
       childId: String(row.child_note_id),
+      ...(row.side === "left" ? { side: "left" as const } : {}),
     }));
   const stickers = ctx.sql
     .exec<Row>(
@@ -134,8 +140,8 @@ function restoreBranches(
   ctx: HandlerCtx,
   payload: Payload,
   notePhase: number,
-): { parentId: string; childId: string }[] {
-  const restored: { parentId: string; childId: string }[] = [];
+): { parentId: string; childId: string; side?: "left" }[] {
+  const restored: { parentId: string; childId: string; side?: "left" }[] = [];
   for (const branch of payload.branches) {
     const other =
       branch.parentId === payload.note.id ? branch.childId : branch.parentId;
@@ -149,10 +155,11 @@ function restoreBranches(
     )
       continue;
     ctx.sql.exec(
-      "INSERT INTO board_branches(child_note_id, parent_note_id, created_at) VALUES(?1, ?2, ?3)",
+      "INSERT INTO board_branches(child_note_id, parent_note_id, created_at, side) VALUES(?1, ?2, ?3, ?4)",
       branch.childId,
       branch.parentId,
       Date.now(),
+      branch.side === "left" ? "left" : null,
     );
     restored.push(branch);
   }
@@ -285,7 +292,7 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
       return;
     }
 
-    let branches: { parentId: string; childId: string }[] = [];
+    let branches: { parentId: string; childId: string; side?: "left" }[] = [];
     let group: ProtocolGroup | null = null;
     ctx.storage.transactionSync(() => {
       insertRow(ctx.sql, "notes", payload.note);
@@ -317,17 +324,21 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
         (viewerId) =>
           canViewBoardGroup(ctx.sql, viewerId, restoredGroup, phase),
       );
-    for (const branch of branches) {
+    for (const { side, ...branch } of branches) {
       const parent = findNote(ctx.sql, branch.parentId);
       const child = findNote(ctx.sql, branch.childId);
       if (!parent || !child) continue;
-      ctx.broadcaster.broadcastGroup(
-        { type: "branch:added", branch },
-        (viewerId) =>
-          isMember(ctx.sql, viewerId) &&
-          isVisibleTo(parent, viewerId) &&
-          isVisibleTo(child, viewerId),
-      );
+      const viewers = (viewerId: string) =>
+        isMember(ctx.sql, viewerId) &&
+        isVisibleTo(parent, viewerId) &&
+        isVisibleTo(child, viewerId);
+      // 左へ伸ばしていた枝は、向きを枝より先に届ける（右に一度出さない）。
+      if (side === "left")
+        ctx.broadcaster.broadcastGroup(
+          { type: "branch:sided", childId: branch.childId, side },
+          viewers,
+        );
+      ctx.broadcaster.broadcastGroup({ type: "branch:added", branch }, viewers);
     }
   },
 };

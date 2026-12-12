@@ -2323,6 +2323,7 @@
     },
     "branch": {
       "grow": "Add a branch",
+      "growLeft": "Add a branch to the left",
       "growLabel": "Write on the new branch",
       "connect": "Connect with a branch (left note is the parent)",
       "disconnect": "Remove the branch",

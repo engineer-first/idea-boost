@@ -26,6 +26,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_WIDTH,
 } from "@/contracts/board";
+import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
@@ -91,6 +92,7 @@ import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import {
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   type Member,
 } from "../logic/room-reducer";
 import { type HistorySource, pickRedo } from "../logic/shape-history-order";
@@ -1018,10 +1020,21 @@ export function RoomBoard({
     new Map<string, { content: string; onSettled?: BranchGrowSettled }>(),
   );
   const handleGrowBranch = useCallback(
-    (parentId: string, content: string, onSettled?: BranchGrowSettled) => {
+    (
+      parentId: string,
+      content: string,
+      onSettled?: BranchGrowSettled,
+      side?: BoardBranchSide,
+    ) => {
       const operationId = crypto.randomUUID();
       const sent =
-        send({ type: "branch:grow", parentId, content, operationId }) !== false;
+        send({
+          type: "branch:grow",
+          parentId,
+          content,
+          operationId,
+          ...(side === "left" ? { side } : {}),
+        }) !== false;
       if (sent)
         pendingGrowsRef.current.set(operationId, { content, onSettled });
       return sent;
@@ -1029,8 +1042,13 @@ export function RoomBoard({
     [send],
   );
   const handleConnectBranch = useCallback(
-    (parentId: string, childId: string) =>
-      send({ type: "branch:connect", parentId, childId }),
+    (parentId: string, childId: string, side?: BoardBranchSide) =>
+      send({
+        type: "branch:connect",
+        parentId,
+        childId,
+        ...(side === "left" ? { side } : {}),
+      }),
     [send],
   );
   // 掴んで離した並べ替え・つなぎ直しは、届くまでこの画面だけ先に並べる（元の場所へ戻りかけない）。
@@ -1039,7 +1057,7 @@ export function RoomBoard({
     base: typeof roomState.branches;
     messages: Extract<
       ServerMessage,
-      { type: "branch:added" | "branch:reordered" }
+      { type: "branch:added" | "branch:reordered" | "branch:sided" }
     >[];
   } | null>(null);
   const shownBranches = useMemo(
@@ -1052,8 +1070,20 @@ export function RoomBoard({
         : roomState.branches,
     [pendingBranchMove, roomState.branches],
   );
+  // 根の反対側へ運んだ向きも、届くまでこの画面だけ先に変える。
+  const shownLeftBranches = useMemo(
+    () =>
+      pendingBranchMove?.base === roomState.branches
+        ? pendingBranchMove.messages.reduce(
+            applyBoardBranchSideServerMessage,
+            roomState.leftBranches,
+          )
+        : roomState.leftBranches,
+    [pendingBranchMove, roomState.branches, roomState.leftBranches],
+  );
   mindMapHistoryStateRef.current = {
     branches: shownBranches,
+    leftBranches: shownLeftBranches,
     notes: notes.notes,
     phaseRevision: roomState.phaseRevision,
   };
@@ -1237,6 +1267,7 @@ export function RoomBoard({
     roomState.phase.kind === "free" &&
     isAutoLayoutOn(roomState.boardFeatures);
   const boardNotes = useMindMapNotes(sharedBoardNotes, shownBranches, {
+    left: shownLeftBranches,
     on: mindMapLayoutOn,
     noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
   });
@@ -1523,12 +1554,20 @@ export function RoomBoard({
       if (drop) {
         const beforeChildId =
           drop.kind === "reorder" ? drop.beforeChildId : null;
+        // 根の反対側へ運んだ・根の左へつないだときだけ向きを送る。
+        const side =
+          drop.kind === "reorder"
+            ? drop.side
+            : branches.some((branch) => branch.childId === drop.parentId)
+              ? undefined
+              : drop.side;
         const sent =
           send({
             type: "branch:connect",
             parentId: drop.parentId,
             childId: drop.childId,
             beforeChildId,
+            ...(side ? { side } : {}),
           }) !== false;
         const parentChanged = !branches.some(
           (branch) =>
@@ -1547,6 +1586,15 @@ export function RoomBoard({
                         parentId: drop.parentId,
                         childId: drop.childId,
                       },
+                    },
+                  ]
+                : []),
+              ...(side
+                ? [
+                    {
+                      type: "branch:sided" as const,
+                      childId: drop.childId,
+                      side,
                     },
                   ]
                 : []),
@@ -2898,6 +2946,7 @@ export function RoomBoard({
         onRestoreStrokes={handleRestoreStrokes}
         shapeBoard={freeBoardPhase ? shapeBoard : undefined}
         branches={shownBranches}
+        leftBranches={shownLeftBranches}
         onGrowBranch={handleGrowBranch}
         branchDraftColor={
           roomState.members.find((member) => member.userId === currentUserId)

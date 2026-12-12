@@ -93,6 +93,17 @@
   position: absolute;
   inset: -12px;
 }
+/* 根の左へ伸ばす＋と、左へ伸びた枝の付箋の＋は、付箋の左に鏡写しで置く。 */
+.grow[data-side="left"] {
+  right: calc(100% + 6px);
+  left: auto;
+}
+.grow[data-side="left"][data-beside-toggle="true"] {
+  right: calc(100% + 30px);
+}
+.grow[data-side="left"][data-beside-toggle="true"]::before {
+  inset: -12px -4px -12px -6px;
+}
 .grow svg {
   width: 14px;
   height: 14px;

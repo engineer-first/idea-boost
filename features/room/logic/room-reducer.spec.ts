@@ -14,6 +14,7 @@ import {
   applyAdvanceNoticeServerMessage,
   applyAiSeatsServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
@@ -1126,6 +1127,54 @@ describe("applyNoteStyleServerMessage", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe("bubble");
+  });
+});
+
+describe("applyBoardBranchSideServerMessage", () => {
+  const left = "55555555-5555-4555-8555-555555555555";
+  const other = "66666666-6666-4666-8666-666666666666";
+
+  it("入室で左の枝を受け取り、向きが変わったら足し・外し、枝や付箋が消えたら忘れる", () => {
+    const snapshot = applyBoardBranchSideServerMessage(new Set(), {
+      type: "snapshot",
+      phaseRevision: 0,
+      notes: [],
+      members: [A],
+      phase: buildPhaseStep(1),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_000,
+      leftBranches: [left],
+    });
+    expect([...snapshot]).toEqual([left]);
+    const sided = applyBoardBranchSideServerMessage(snapshot, {
+      type: "branch:sided",
+      childId: other,
+      side: "left",
+    });
+    expect([...sided].sort()).toEqual([left, other].sort());
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:sided",
+        childId: other,
+        side: "right",
+      }),
+    ]).toEqual([left]);
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:deleted",
+        childId: left,
+      }),
+    ]).toEqual([other]);
+    // 関係のない知らせでは、同じものを返す（描き直さない）。
+    expect(
+      applyBoardBranchSideServerMessage(sided, {
+        type: "image:deleted",
+        imageId: other,
+      }),
+    ).toBe(sided);
   });
 });
 

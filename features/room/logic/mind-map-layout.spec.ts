@@ -19,6 +19,42 @@ const center = (position: { y: number }, height = 100) =>
   position.y + height / 2;
 
 describe("マインドマップの並べ方", () => {
+  it("根の左へ伸ばした枝は根の左に並び、その子孫も左へ伸びる。左右それぞれの並びの真ん中に根が来る", () => {
+    const positions = layoutMindMap(
+      [
+        box("root", 0, 0),
+        box("r1", 0, 0),
+        box("l1", 0, 0),
+        box("l2", 0, 0),
+        box("l1a", 0, 0, 100, 120),
+      ],
+      [
+        branch("root", "r1"),
+        branch("root", "l1"),
+        branch("root", "l2"),
+        branch("l1", "l1a"),
+      ],
+      { left: new Set(["l1", "l2"]) },
+    );
+    const get = (id: string) => positions.get(id) as { x: number; y: number };
+    expect(get("r1")).toEqual({ x: 200 + MIND_MAP_GAP_X, y: 0 });
+    expect(get("l1").x).toBe(-MIND_MAP_GAP_X - 200);
+    expect(get("l2").x).toBe(-MIND_MAP_GAP_X - 200);
+    // 左の子の子は、さらに左へ（右端が親の左端から GAP だけ離れる）。
+    expect(get("l1a").x).toBe(get("l1").x - MIND_MAP_GAP_X - 120);
+    // 左の 2 本の並びの真ん中が根の真ん中。
+    expect((center(get("l1")) + center(get("l2"))) / 2).toBe(50);
+  });
+
+  it("根の子でない付箋に左の印があっても、親と同じ向きに伸ばす", () => {
+    const positions = layoutMindMap(
+      [box("root", 0, 0), box("a", 0, 0), box("a1", 0, 0)],
+      [branch("root", "a"), branch("a", "a1")],
+      { left: new Set(["a1"]) },
+    );
+    expect(positions.get("a1")?.x).toBe((200 + MIND_MAP_GAP_X) * 2);
+  });
+
   it("子は親の右に、枝の並びの順で上から並び（保存した位置によらない）、親は子の真ん中に来る", () => {
     const positions = layoutMindMap(
       [

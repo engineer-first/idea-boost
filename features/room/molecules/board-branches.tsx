@@ -4,7 +4,11 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Hint } from "@/components/ui/tooltip";
-import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import {
+  type BoardBranch,
+  type BoardBranchSide,
+  descendantsOf,
+} from "@/contracts/board-branch";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
   MIND_MAP_MOTION_STYLE,
@@ -34,35 +38,69 @@ export const BRANCH_KNOT = 18;
 /** 線の端を付箋の下へもぐらせる長さ。拡大・縮小しても付箋と線のあいだにすき間を作らない。 */
 export const BRANCH_TUCK = 2;
 
-function anchors(note: BranchNote) {
+type Side = BoardBranchSide;
+type Point = { x: number; y: number };
+
+/** 付箋の、枝が出る側の端の真ん中（左へ伸びる枝は左端）。 */
+function edgeOf(note: BranchNote, side: Side): Point {
   return {
-    right: { x: note.x + note.width, y: note.y + note.height / 2 },
-    left: { x: note.x, y: note.y + note.height / 2 },
+    x: side === "left" ? note.x : note.x + note.width,
+    y: note.y + note.height / 2,
   };
 }
+const step = (side: Side) => (side === "left" ? -1 : 1);
 
-/** 付箋の右端から結び目までの、真っすぐな短い線。 */
-function stemPath(from: { x: number; y: number }): string {
-  return `M${from.x - BRANCH_TUCK} ${from.y}H${from.x + BRANCH_KNOT}`;
+/** 付箋の端から結び目までの、真っすぐな短い線。付箋側の端は付箋の下へもぐらせる。 */
+function stemPath(from: Point, side: Side = "right"): string {
+  const d = step(side);
+  return `M${from.x - d * BRANCH_TUCK} ${from.y}H${from.x + d * BRANCH_KNOT}`;
 }
 
-/** 親の結び目から子の左の真ん中へ、横にふくらむ曲線。子の端は付箋の下へ少しもぐらせる。 */
-function curvePath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-): string {
-  const knot = from.x + BRANCH_KNOT;
-  const end = to.x + BRANCH_TUCK;
+/** 親の結び目から子の端の真ん中へ、横にふくらむ曲線。子の端は付箋の下へ少しもぐらせる。 */
+function curvePath(from: Point, to: Point, side: Side = "right"): string {
+  const d = step(side);
+  const knot = from.x + d * BRANCH_KNOT;
+  const end = to.x + d * BRANCH_TUCK;
   const bend = Math.max(16, Math.abs(end - knot) / 2);
-  return `M${knot} ${from.y}C${knot + bend} ${from.y} ${end - bend} ${to.y} ${end} ${to.y}`;
+  return `M${knot} ${from.y}C${knot + d * bend} ${from.y} ${end - d * bend} ${to.y} ${end} ${to.y}`;
 }
 
-/** 親の右の真ん中から結び目まで真っすぐ出て、そこから子の左の真ん中まで続く 1 本の線。 */
+/** 親の端の真ん中から結び目まで真っすぐ出て、そこから子の端の真ん中まで続く 1 本の線。 */
 export function branchPath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
+  from: Point,
+  to: Point,
+  side: Side = "right",
 ): string {
-  return `${stemPath(from)}${curvePath(from, to).replace(/^M[^C]*/, "")}`;
+  return `${stemPath(from, side)}${curvePath(from, to, side).replace(/^M[^C]*/, "")}`;
+}
+
+/**
+ * 付箋から子へ枝が伸びる向き。根のすぐ下の枝が根の左（left にある）なら、その先はみな左。
+ * それ以外は右。輪になった枝では止める。
+ */
+export function sidesOf(
+  branches: readonly BoardBranch[],
+  left: ReadonlySet<string> | undefined,
+): (childId: string) => Side {
+  const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
+  const known = new Map<string, Side>();
+  return (childId) => {
+    const cached = known.get(childId);
+    if (cached) return cached;
+    if (!left || left.size === 0) return "right";
+    let current = childId;
+    const seen = new Set<string>();
+    // 根のすぐ下の付箋までさかのぼる。
+    while (!seen.has(current)) {
+      seen.add(current);
+      const parent = parentOf.get(current);
+      if (parent === undefined || !parentOf.has(parent)) break;
+      current = parent;
+    }
+    const side: Side = left.has(current) ? "left" : "right";
+    known.set(childId, side);
+    return side;
+  };
 }
 
 // フリーボードの枝の線。盤面（ワールド座標）の層に置き、見えている付箋どうしだけを結ぶ。
@@ -73,9 +111,12 @@ export function BoardBranchLines({
   animate = false,
   entering,
   dimmed,
+  left,
 }: {
   notes: readonly BranchNote[];
   branches: readonly BoardBranch[];
+  /** 根の左へ伸ばした枝の子（マインドマップ）。その先の枝も左へ伸ばす。 */
+  left?: ReadonlySet<string>;
   /** この子への線を薄くする（掴んだ付箋を別の付箋へつなぎ直そうとしている間）。 */
   dimmed?: string;
   /** 根から何段目かで線の色を変える（マインドマップ）。 */
@@ -88,28 +129,48 @@ export function BoardBranchLines({
   const shown = useTweenedBoxes(notes, animate);
   const byId = new Map(shown.map((note) => [note.id, note]));
   const colors = colorful ? branchColors(branches) : null;
+  const sideOf = sidesOf(branches, left);
   const lines = branches.flatMap((branch) => {
     const parent = byId.get(branch.parentId);
     const child = byId.get(branch.childId);
-    return parent && child
-      ? [
-          {
-            id: branch.childId,
-            color: colors?.get(branch.childId),
-            d: curvePath(anchors(parent).right, anchors(child).left),
-          },
-        ]
-      : [];
+    if (!parent || !child) return [];
+    // マインドマップで掴んで親の反対側まで運んでいる間は、運んだ側から出す（線を親の裏へ回り込ませない）。
+    // 自由に置く盤面（left を渡さない）は、置いた所によらず右から出す。
+    const side: Side =
+      left === undefined
+        ? "right"
+        : child.x + child.width <= parent.x
+          ? "left"
+          : child.x >= parent.x + parent.width
+            ? "right"
+            : sideOf(branch.childId);
+    return [
+      {
+        id: branch.childId,
+        color: colors?.get(branch.childId),
+        d: curvePath(
+          edgeOf(parent, side),
+          edgeOf(child, side === "left" ? "right" : "left"),
+          side,
+        ),
+      },
+    ];
   });
-  // 親の付箋の端から結び目までの短い線は、親ごとに 1 本だけ描く（子をたたんでいても描く）。
-  const parents = new Set(branches.map((branch) => branch.parentId));
-  const stubs = [...parents].flatMap((id) => {
+  // 親の付箋の端から結び目までの短い線は、親の伸びる側ごとに 1 本だけ描く（子をたたんでいても描く）。
+  // 根は左右の両方に伸びることがある。
+  const stems = new Map<string, { id: string; side: Side }>();
+  for (const branch of branches) {
+    const side = sideOf(branch.childId);
+    stems.set(`${branch.parentId}:${side}`, { id: branch.parentId, side });
+  }
+  const stubs = [...stems.values()].flatMap(({ id, side }) => {
     const note = byId.get(id);
     return note
       ? [
           {
+            key: `${id}:${side}`,
             id,
-            d: stemPath(anchors(note).right),
+            d: stemPath(edgeOf(note, side), side),
             color: parentColor(colors, branches, id),
           },
         ]
@@ -126,7 +187,7 @@ export function BoardBranchLines({
     >
       {stubs.map((stub) => (
         <path
-          key={`stem:${stub.id}`}
+          key={`stem:${stub.key}`}
           data-testid="board-branch-stem"
           data-branch-parent={stub.id}
           d={stub.d}
@@ -212,7 +273,7 @@ export function MindMapDropPreview({
         <path
           data-testid="mind-map-drop-line"
           className={styles.dropLine}
-          d={branchPath(intent.from, intent.to)}
+          d={branchPath(intent.from, intent.to, intent.side)}
         />
       </svg>
     </>
@@ -273,7 +334,21 @@ function branchColors(branches: readonly BoardBranch[]): Map<string, number> {
   return colors;
 }
 
-// 子のある付箋の右に出す、枝をたたむ・広げるボタン。たたむのは押した人の画面だけ。
+/** 子のある付箋の、たたむボタンを載せる側。根で左右の両方に子があるときは右の結び目に載せる。 */
+function toggleSidesOf(
+  branches: readonly BoardBranch[],
+  left: ReadonlySet<string> | undefined,
+): (noteId: string) => Side {
+  const sideOf = sidesOf(branches, left);
+  return (id) =>
+    branches.some(
+      (branch) => branch.parentId === id && sideOf(branch.childId) === "right",
+    )
+      ? "right"
+      : "left";
+}
+
+// 子のある付箋の、子の側に出す、枝をたたむ・広げるボタン。たたむのは押した人の画面だけ。
 export function BoardBranchToggles({
   notes,
   branches,
@@ -281,9 +356,12 @@ export function BoardBranchToggles({
   onToggle,
   animate = false,
   colorful = false,
+  left,
 }: {
   notes: readonly BranchNote[];
   branches: readonly BoardBranch[];
+  /** 根の左へ伸ばした枝の子。左へ伸びる付箋のボタンは左の結び目に載せる。 */
+  left?: ReadonlySet<string>;
   collapsed: ReadonlySet<string>;
   onToggle: (noteId: string) => void;
   /** 線と同じ色で縁取る（マインドマップ）。 */
@@ -296,13 +374,15 @@ export function BoardBranchToggles({
   const toggles = notes.filter((note) => parents.has(note.id));
   if (toggles.length === 0) return null;
   const colors = colorful ? branchColors(branches) : null;
+  const toggleSide = toggleSidesOf(branches, left);
   return (
     <>
       {toggles.map((note) => {
         const isCollapsed = collapsed.has(note.id);
         const count = isCollapsed ? descendantsOf(branches, note.id).length : 0;
         const label = isCollapsed ? t("expand", { count }) : t("collapse");
-        const { right } = anchors(note);
+        const side = toggleSide(note.id);
+        const edge = edgeOf(note, side);
         return (
           <Hint key={note.id} label={label}>
             <button
@@ -315,8 +395,8 @@ export function BoardBranchToggles({
               aria-label={label}
               aria-expanded={!isCollapsed}
               style={{
-                left: right.x + BRANCH_KNOT,
-                top: right.y,
+                left: edge.x + step(side) * BRANCH_KNOT,
+                top: edge.y,
                 zIndex: BRANCH_TOGGLE_Z_INDEX,
                 ...lineColorStyle(parentColor(colors, branches, note.id)),
                 ...(animate ? MIND_MAP_MOTION_STYLE : {}),
@@ -340,7 +420,11 @@ export function BranchGrowHandle({
   visible,
   onGrow,
   onLinkPointerDown,
+  side = "right",
 }: {
+  /** ＋を出す側。根の左へ伸ばす＋と、左へ伸びた枝の付箋の＋は左に出す。 */
+  side?: Side;
+  /** この側に子がある（線の結び目の外に置く）。 */
   hasChildren: boolean;
   visible: boolean;
   onGrow: () => void;
@@ -348,8 +432,9 @@ export function BranchGrowHandle({
   onLinkPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
   const t = useTranslations("app.freeBoard.branch");
+  const label = t(side === "left" ? "growLeft" : "grow");
   return (
-    <Hint label={t("grow")}>
+    <Hint label={label}>
       <button
         type="button"
         tabIndex={-1}
@@ -357,10 +442,11 @@ export function BranchGrowHandle({
         data-board-export="skip"
         data-visible={visible}
         data-beside-toggle={hasChildren}
+        data-side={side}
         // 指したときだけ見える＋は読み上げに出さない（キーボードは付箋の Tab で足す）。
         aria-hidden={!visible}
         className={styles.grow}
-        aria-label={t("grow")}
+        aria-label={label}
         onPointerDown={(event) => {
           event.stopPropagation();
           onLinkPointerDown?.(event);

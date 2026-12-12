@@ -182,6 +182,7 @@ export class RoomBroadcaster {
           | "outcome-item:moved"
           | "branch:added"
           | "branch:reordered"
+          | "branch:sided"
           | "branch:deleted";
       }
     >,

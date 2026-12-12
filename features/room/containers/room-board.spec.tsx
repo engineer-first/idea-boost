@@ -7359,6 +7359,73 @@ describe("フリーボード", () => {
       expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
     });
 
+    it("並べる部屋の根は左の＋からも枝を伸ばせ、足した付箋は根の左に出て、届いた後も左のまま", () => {
+      const { socket } = connectWithSnapshot(
+        [protocolNote({ x: 400, y: 300 })],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      const root = screen.getByTestId(`board-note-${NOTE_ID}`);
+      fireEvent.pointerDown(
+        within(root).getByRole("button", { name: "付箋" }),
+        {
+          pointerId: 1,
+          button: 0,
+          buttons: 1,
+        },
+      );
+      fireEvent.pointerUp(within(root).getByRole("button", { name: "付箋" }), {
+        pointerId: 1,
+      });
+      fireEvent.click(
+        within(root).getByRole("button", { name: "左へ枝を伸ばす" }),
+      );
+      const draft = screen.getByRole("textbox", { name: "枝の先に書く" });
+      const draftBox = draft.closest<HTMLElement>("[style*='left']");
+      const rootLeft = Number.parseFloat(root.style.left);
+      expect(Number.parseFloat(draftBox?.style.left ?? "0")).toBeLessThan(
+        rootLeft,
+      );
+      const at = { left: draftBox?.style.left, top: draftBox?.style.top };
+      fireEvent.change(draft, { target: { value: "左の枝" } });
+      fireEvent.keyDown(draft, { key: "Escape" });
+      const grow = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .find((message) => message.type === "branch:grow");
+      expect(grow).toMatchObject({
+        parentId: NOTE_ID,
+        content: "左の枝",
+        side: "left",
+      });
+      act(() => {
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({
+            id: TARGET_NOTE_ID,
+            content: "左の枝",
+            x: 2000,
+            y: 2000,
+          }),
+          operationId: grow.operationId,
+        });
+        socket.simulateServerMessage({
+          type: "branch:sided",
+          childId: TARGET_NOTE_ID,
+          side: "left",
+        });
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        });
+      });
+      const arrived = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
+    });
+
     describe("並べる部屋で枝が外れて根になる付箋", () => {
       const mapRoom = () => {
         const result = connectWithSnapshot(

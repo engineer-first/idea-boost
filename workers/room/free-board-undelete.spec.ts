@@ -162,6 +162,30 @@ describe("フリーボードで消した付箋を元に戻す", () => {
     );
   });
 
+  it("根の左へ伸ばしていた枝の付箋を戻すと、左のまま戻る", async () => {
+    const { a, b } = await setup("free");
+    const root = await writeNote(a, b, "根");
+    const left = await writeNote(a, b, "左");
+    send(a, {
+      type: "branch:connect",
+      parentId: root.id,
+      childId: left.id,
+      side: "left",
+    });
+    await replyOf(b, "branch:added");
+    await deleteNote(a, left.id);
+    send(a, { type: "note:undelete", noteId: left.id });
+    await replyOf(b, "note:inserted");
+    expect(await replyOf(b, "branch:sided")).toEqual({
+      type: "branch:sided",
+      childId: left.id,
+      side: "left",
+    });
+    expect(await replyOf(b, "branch:added")).toMatchObject({
+      branch: { parentId: root.id, childId: left.id },
+    });
+  });
+
   it("2 枚のグループが消したことで解けていたら、同じ名前のグループを作り直す", async () => {
     const { a, b } = await setup("free");
     const one = await writeNote(a, b, "一");

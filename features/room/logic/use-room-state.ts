@@ -49,6 +49,7 @@ import {
   applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
@@ -118,6 +119,8 @@ export type UseRoomStateResult = {
   shapes: BoardShape[];
   images: BoardImage[];
   branches: BoardBranch[];
+  /** 根の左へ伸ばした枝の子（マインドマップ）。 */
+  leftBranches: ReadonlySet<string>;
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
   // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
@@ -177,6 +180,9 @@ export function useRoomState(options: {
   const [shapes, setShapes] = useState<BoardShape[]>([]);
   const [images, setImages] = useState<BoardImage[]>([]);
   const [branches, setBranches] = useState<BoardBranch[]>([]);
+  const [leftBranches, setLeftBranches] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
@@ -291,6 +297,9 @@ export function useRoomState(options: {
       setShapes((current) => applyBoardShapeServerMessage(current, message));
       setImages((current) => applyBoardImageServerMessage(current, message));
       setBranches((current) => applyBoardBranchServerMessage(current, message));
+      setLeftBranches((current) =>
+        applyBoardBranchSideServerMessage(current, message),
+      );
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
       );
@@ -356,6 +365,7 @@ export function useRoomState(options: {
     shapes,
     images,
     branches,
+    leftBranches,
     continuation,
     prdCard,
     graphPositions,

@@ -1,8 +1,13 @@
 // 枝の付箋をキーボードだけでたどる・足すための計算。
-// ← 親、→ いちばん上の子、↑・↓ 同じ親の兄弟。枝の先が無い向きは、その向きの近い付箋へ移る。
+// ← 親、→ いちばん上の子、↑・↓ 同じ親の兄弟。根の左へ伸びた枝では ← と → が入れ替わる
+// （親のある側へ戻り、子のある側へ進む）。枝の先が無い向きは、その向きの近い付箋へ移る。
 // 足す付箋（書きかけ）は、サーバーが子を置く所（placeBranchChild）と同じ所に出す。
 import { getNoteHeight } from "@/contracts/board";
-import { type BoardBranch, placeBranchChild } from "@/contracts/board-branch";
+import {
+  type BoardBranch,
+  type BoardBranchSide,
+  placeBranchChild,
+} from "@/contracts/board-branch";
 
 export type BranchNavigationKey =
   | "ArrowUp"
@@ -45,14 +50,22 @@ export function branchNavigationTarget(
   const parentId = branches.find(
     (branch) => branch.childId === selectedId,
   )?.parentId;
-  if (key === "ArrowLeft" && parentId !== undefined && byId.has(parentId))
-    return parentId;
-  if (key === "ArrowRight") {
-    const first = childrenOf(selectedId, byId, branches)[0];
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    // 置かれた位置で、押した向きにある親・子を選ぶ。
+    const ahead = (note: BranchNote) =>
+      key === "ArrowLeft" ? note.x < current.x : note.x > current.x;
+    const parent = parentId === undefined ? undefined : byId.get(parentId);
+    if (parent && ahead(parent)) return parent.id;
+    const first = childrenOf(selectedId, byId, branches).find(ahead);
     if (first) return first.id;
   }
   if ((key === "ArrowUp" || key === "ArrowDown") && parentId !== undefined) {
-    const siblings = childrenOf(parentId, byId, branches);
+    // 根の左右に分かれた子では、同じ側の兄弟だけをたどる。
+    const parent = byId.get(parentId);
+    const siblings = childrenOf(parentId, byId, branches).filter(
+      (note) =>
+        parent === undefined || note.x < parent.x === current.x < parent.x,
+    );
     const index = siblings.findIndex((note) => note.id === selectedId);
     const next = siblings[index + (key === "ArrowUp" ? -1 : 1)];
     if (index >= 0 && next) return next.id;
@@ -97,6 +110,7 @@ export function branchDraftFor(
   selectedId: string,
   notes: readonly BranchNote[],
   branches: readonly BoardBranch[],
+  side: BoardBranchSide = "right",
 ): BranchDraftPlace | null {
   const byId = new Map(notes.map((note) => [note.id, note]));
   if (!byId.has(selectedId)) return null;
@@ -118,6 +132,7 @@ export function branchDraftFor(
       y: note.y,
       height: getNoteHeight(note.content, note.fontSize),
     })),
+    side,
   );
   return { parentId, ...position };
 }

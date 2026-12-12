@@ -30,7 +30,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
-import { BoardBranchSchema } from "./board-branch";
+import { BoardBranchSchema, BoardBranchSideSchema } from "./board-branch";
 import {
   BoardFeaturesSchema,
   BoardFeaturesStateSchema,
@@ -667,6 +667,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
       .trim()
       .min(1)
       .max(NOTE_CONTENT_MAX_LENGTH, "本文は2000文字以内で入力してください。"),
+    // 根から伸ばすとき、根の左右のどちらへ伸ばすか。無ければ右。
+    side: BoardBranchSideSchema.optional(),
     operationId: OptimisticOperationIdSchema,
   }),
   // 板にある付箋どうしを枝でつなぐ。子がほかの親とつながっていれば、つなぎ直す。
@@ -676,6 +678,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     parentId: z.guid(),
     childId: z.guid(),
     beforeChildId: z.guid().nullable().optional(),
+    // 根のすぐ下の枝を根の左右のどちらへ置くか。同じ親のままなら向きだけ変える。
+    // 無ければ、同じ親のままなら今の向きのまま、別の親へつなぎ直すなら右。
+    side: BoardBranchSideSchema.optional(),
   }),
   // 子から親への枝を外す。付箋はそのまま残る。
   z.strictObject({
@@ -1332,6 +1337,13 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("branch:deleted"),
     childId: z.guid(),
   }),
+  // 根のすぐ下の枝の向きを変えた。左へ伸ばした枝は branch:added より先に送り、右に一度出さない。
+  // branch:added と分けて送るので、これを知らない古いタブも枝の形は合う（向きは右のまま）。
+  z.strictObject({
+    type: z.literal("branch:sided"),
+    childId: z.guid(),
+    side: BoardBranchSideSchema,
+  }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
   z.strictObject({
     type: z.literal("room:recipe-consulted"),
@@ -1460,6 +1472,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     images: z.array(BoardImageSchema).optional(),
     // フリーボードの枝。欠落は旧サーバーかフリーボード以外。
     branches: z.array(BoardBranchSchema).optional(),
+    // 根の左へ伸ばした枝の子。欠落は旧サーバーかフリーボード以外で、どれも右。
+    leftBranches: z.array(z.guid()).optional(),
     // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。欠落は続きのルームではない。
     continuation: RoomContinuationSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
