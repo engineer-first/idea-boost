@@ -56,6 +56,12 @@ type Story = StoryObj<typeof meta>;
 /** 節の名前と書いた文字の初め。AI が書いたままの節には印を添える。 */
 export const Default: Story = { name: "書きかけ" };
 
+/** 倍率が小さく節の初めだけ出す形でも、いま一緒に書いている人の名札を出す。 */
+export const WithPeers: Story = {
+  name: "一緒に書いている人",
+  args: { peers: [{ clientId: 2, name: "メンバーB", colorId: "green" }] },
+};
+
 export const Loading: Story = {
   name: "読み込み中",
   args: { sections: null },

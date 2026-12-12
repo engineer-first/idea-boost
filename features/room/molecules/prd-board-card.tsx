@@ -8,8 +8,10 @@ import {
   PRD_CARD_WIDTH,
 } from "@/contracts/canvas-continuation";
 import type { PrdSectionKey } from "@/contracts/outcome-prd";
+import { MemberColorChip } from "@/features/room-members";
 import { cn } from "@/lib/utils";
 import { PRD_PICK_KEY } from "../logic/board-ask";
+import type { PrdPeer } from "../logic/use-prd-doc";
 import { graphCardSelectedClass } from "./graph-card-body";
 import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
 
@@ -43,6 +45,8 @@ export type PrdBoardCardProps = {
   selected?: boolean;
   /** 渡すと見出しで札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
   onSelect?: (add: boolean, keyboard: boolean) => void;
+  /** いま一緒に書いている人。札で書けない大きさ（節の初めだけ出す形）のときに名札で出す。 */
+  peers?: readonly PrdPeer[];
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -75,8 +79,10 @@ export function PrdBoardCard({
   children,
   selected = false,
   onSelect,
+  peers = [],
 }: PrdBoardCardProps) {
   const t = useTranslations("app.prdCard");
+  const tPrd = useTranslations("app.outcomePrd");
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
@@ -214,6 +220,21 @@ export function PrdBoardCard({
             onViewChange(sideAvailable ? "side" : "full");
           }}
         >
+          {peers.length > 0 ? (
+            <ul aria-label={tPrd("peers")} className="flex flex-wrap gap-2">
+              {peers.map((peer) => (
+                <li
+                  key={peer.clientId}
+                  className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border px-3 text-sm"
+                >
+                  {peer.colorId ? (
+                    <MemberColorChip color={peer.colorId} />
+                  ) : null}
+                  {peer.name}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {sections ? (
             sections.map((section) => (
               <div key={section.key} className="min-w-0">

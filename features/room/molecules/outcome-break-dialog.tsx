@@ -38,6 +38,8 @@ export function OutcomeBreakDialog({
 }: OutcomeBreakDialogProps) {
   const t = useTranslations("app.outcomeBreak");
   const tPath = useTranslations("app.boardMinimap.nextPath");
+  // PRD ができた後は、作るのでなく開く。盤面の地図の区画と同じ言い方にそろえる。
+  const tStart = useTranslations("app.boardMinimap.start");
   return (
     <Dialog
       open={open}
@@ -81,7 +83,7 @@ export function OutcomeBreakDialog({
                   aria-hidden="true"
                   className="size-8 shrink-0 text-primary"
                 />
-                {tPath(key)}
+                {key === "prd" && started.prd ? tStart("prd") : tPath(key)}
                 {thumb ? (
                   <span
                     data-path-thumb={key}

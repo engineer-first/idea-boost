@@ -1040,7 +1040,45 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
-  it("抜けた人の、一区切りの案内を見た印は、抜けたときに消す（後で退会しても届かないため）", async () => {
+  it("一区切りの案内を見た印は、別のルームに入って抜けた扱いになっても残り、盤面に戻っても出さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(guest, roomId);
+    await first.next();
+    first.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    expect(await first.next()).toMatchObject({ type: "outcome-break:updated" });
+    first.close();
+    // 別のルームに入ると、盤面からは抜けた扱いになる。
+    const other = await createRoomAs(outsider);
+    expect(
+      await accountStub(env, guest.sub).prepare(
+        guest.sub,
+        { kind: "join", code: other.inviteCode },
+        true,
+        crypto.randomUUID(),
+      ),
+    ).toMatchObject({ kind: "ready" });
+    expect(
+      await runInRoomDO(other.roomId, (instance) =>
+        instance.isMember(guest.sub),
+      ),
+    ).toBe(true);
+    expect(
+      await runInRoomDO(roomId, (instance) => instance.isMember(guest.sub)),
+    ).toBe(false);
+    // 読むだけの表示の「盤面を開く」で戻る。
+    expect(await readyRoomId(await continueAs(guest, origin.roomId))).toBe(
+      roomId,
+    );
+    const back = await connectRoomAs(guest, roomId);
+    expect(
+      ((await back.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(true);
+    back.close();
+  });
+
+  it("盤面を抜けた後に退会しても、元の成果から盤面へ届けて、一区切りの印と入れる人の写しを消す", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
     await readyRoomId(await continueAs(guest, origin.roomId));
@@ -1051,11 +1089,25 @@ describe("成果からキャンバスで続ける", () => {
         host.sub,
       );
       await instance.leave(guest.sub);
+    });
+    // 抜けた後の退会は、元の成果のルームにだけ届く。
+    await runInRoomDO(origin.roomId, (instance) =>
+      instance.forgetAccount(guest.sub),
+    );
+    await runInRoomDO(roomId, (_instance, state) => {
       expect(
         state.storage.sql
           .exec("SELECT user_id FROM outcome_break_seen")
           .toArray(),
       ).toEqual([{ user_id: host.sub }]);
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT 1 FROM room_continuation_viewers WHERE user_id=?",
+            guest.sub,
+          )
+          .toArray(),
+      ).toEqual([]);
     });
   });
 
