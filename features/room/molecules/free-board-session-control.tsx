@@ -97,7 +97,7 @@ export type FreeBoardSessionControlProps = {
 const systemNow = () => Date.now();
 
 // 欄の線を減らす（2026-12-12 のオーナーの指摘）。節は区切り線でなく余白と小さな見出しで分け、
-// ボタンは枠を付けず薄い面にする。主役（タイマーの「始める」「再開」）だけ主色で強くする。
+// ボタンは枠を付けず薄い面にする。主役（タイマーの「始める」「再開」）だけ主色で強くし、投資のスイッチのオンも主色を使わず文字の色で塗る。
 // 押せない間も破線の枠は付けず、面ごと薄くして示す。
 const quietDisabled =
   "disabled:border-transparent disabled:border-solid disabled:bg-secondary disabled:text-secondary-foreground disabled:opacity-50";
@@ -426,7 +426,7 @@ export function FreeBoardSessionControl({
                   />
                   <span
                     aria-hidden="true"
-                    className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-background after:shadow-sm after:transition-transform peer-checked:after:translate-x-4 motion-reduce:transition-none motion-reduce:after:transition-none"
+                    className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-background after:shadow-sm after:transition-transform peer-checked:after:translate-x-4 motion-reduce:transition-none motion-reduce:after:transition-none"
                   />
                 </label>
                 {voting ? (

@@ -1425,6 +1425,19 @@ describe("RoomBoardHeader", () => {
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
   });
 
+  it("フリーボードでは左上に現在地の札を出さず、スマホ縦で空いた欄が盤面の操作を吸わない", () => {
+    setup({ phase: { kind: "free" } });
+    expect(screen.queryByTestId("board-location-card")).toBeNull();
+    expect(screen.getByTestId("board-context-column")).not.toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
+    cleanup();
+    setup({ phase: buildPhaseStep(5) });
+    expect(screen.getByTestId("board-context-column")).toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
+  });
+
   it("フリーボードでは、右上の「タイマー・投票・決定」の 1 つのボタンにまとめ、自動では始めない", () => {
     const members = buildMembers(2, ME);
     const props = setup({
