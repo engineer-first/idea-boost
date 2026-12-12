@@ -254,7 +254,8 @@ describe("canvas-camera", () => {
       expect.any(Function),
       { passive: false },
     );
-    expect(result.current.camera.zoom).toBeGreaterThan(zoomBefore);
+    // トラックパッドのピンチ（deltaY -100）で、約 35% 拡大する。
+    expect(result.current.camera.zoom).toBeCloseTo(zoomBefore * Math.exp(0.3));
     expect(screenToWorld(pointer, result.current.camera)).toEqual(worldBefore);
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(wheelEvent.defaultPrevented).toBe(true);
