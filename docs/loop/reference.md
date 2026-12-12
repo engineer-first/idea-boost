@@ -56,7 +56,7 @@
 | 列車 release  | `ib release` 毎日 7:40・12:40・17:40・Sonnet            | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない             | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md)                              |
 | 後片付け tidy | `ib tidy` 毎時 :45・Sonnet                              | precheck 自体が仕事（agent は起こさない）                                                                     | 終わった run の worktree を安全確認つきで消す                | [prune-worktrees.mjs](../../scripts/loop/prune-worktrees.mjs) |
 
-polish が拾っていた欠陥（崩れ・押せない・読めない・a11y）は、patrol が所見（`loop:ux`）にして build が直す。polish を再開するときは、この表と polish.md の冒頭を戻す（経緯は [ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。
+polish が拾っていた欠陥（崩れ・押せない・読めない・a11y）は、patrol が所見（`loop:ux`）にして build が直す。polish を再開するときは、この表と polish.md の冒頭を戻す（経緯は [ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。Orca の automation の設定（頻度・モデル）は ideaboost bot が持つ。
 
 precheck は、起こすか起こさないかを `run: <理由>` か `skip: <理由>` の1行で出す。起こすときは対象の番号（Issue・PR・run・commit の範囲）を理由に含めるので、後で「何のために起きたか」を集計でき、周回は対象を探し直さない。
 
@@ -188,7 +188,7 @@ replan が `loop:ready` にする材料。上ほど優先する。[今の注力]
 
 ## 列車の決まり
 
-- 毎日 7:40・12:40・17:40（JST、経緯は [ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。授業中の公開でルームの接続が切れる影響を避ける時刻にしている。臨時の公開もしてよい。
+- 毎日 7:40・12:40・17:40（JST、経緯は [ADR 0031](../adr/0031-loop-development.md)）。授業中の公開でルームの接続が切れる影響を避ける時刻にしている。臨時の公開もしてよい。
 - 入口は [リリース運用](../operations/release.md) の `release:operator`。説明（plan）は release skill の「内容の確認と編集」の基準で書き、`release --confirm` で公開する。ループからの公開は常時の公開意思として認められている（[ADR 0031](../adr/0031-loop-development.md)）。
 - 公開の成功は、新しい GitHub Release と本番 health の成功で確かめる。dispatch の受付だけで成功としない。
 - 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。gate で止まり本番を変えなかった失敗は、develop に直しが入れば `ready` に戻る（[リリース運用](../operations/release.md#失敗時の判断)）。
