@@ -37,8 +37,10 @@ save_modules_cache() {
   # mkdir が成功した 1 つの setup だけが書く。読む側は .complete が付くまで使わない
   mkdir -p "$modules_cache_root"
   mkdir "$entry" 2>/dev/null || return 0
-  if cp -cRp node_modules "$entry/node_modules" 2>/dev/null; then
-    count_entries "$entry/node_modules" >"$entry/.complete"
+  # .complete は数を書き終えてから mv で置く。書きかけの空の .complete を読む側に見せない
+  if cp -cRp node_modules "$entry/node_modules" 2>/dev/null &&
+    count_entries "$entry/node_modules" >"$entry/.complete.tmp" 2>/dev/null &&
+    mv "$entry/.complete.tmp" "$entry/.complete"; then
     echo "==> node_modules をキャッシュに保存しました"
   else
     rm -rf "$entry"
