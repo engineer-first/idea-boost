@@ -1809,6 +1809,49 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("横の欄から「盤面で開く」で戻ると、盤面を小さく見ていても PRD の札が読める倍率まで寄る", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+    });
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 0, y: 0 },
+      }),
+    );
+    const percent = () =>
+      Number(
+        screen
+          .getByRole("button", { name: /ズームを100%に戻す/ })
+          .textContent?.replace("%", ""),
+      );
+    // 続きのキャンバスでは、拡大・縮小は右下の地図の帯にある。
+    const zoomOut = screen.getByRole("button", { name: "キャンバスを縮小" });
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(zoomOut);
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+    }
+
+    await waitFor(() => expect(percent()).toBeLessThan(50));
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "PRD" })).getByRole("button", {
+        name: "横に並べて開く",
+      }),
+    );
+    const side = screen.getByRole("complementary", { name: "PRD" });
+    fireEvent.click(within(side).getByRole("button", { name: "盤面で開く" }));
+    await waitFor(() => expect(percent()).toBeGreaterThanOrEqual(75));
+    vi.unstubAllGlobals();
+  });
+
   it("続きのキャンバスに元の成果の AI と PRD のカードを出し、引きずると位置だけを送り、選ぶと先に頼む欄を出す（ADR 0059）", async () => {
     const continuation = buildRoomContinuation();
     const fetch = vi.fn(async (url: string) =>
@@ -2155,6 +2198,43 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("カレンダーから戻った人がまだ一区切りを見ていなくても、窓を重ねず、道具を閉じてから一区切りを出す", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        if (url.includes("/follow-through"))
+          return Response.json(followThroughResponseFixture());
+        return new Response(null, { status: 404 });
+      }),
+    );
+    rememberCheckInReturn(continuation.originRoomId);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const tools = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(await within(tools).findByText(/おかえりなさい/)).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
+    fireEvent.keyDown(tools, { key: "Escape" });
+    expect(
+      await screen.findByRole("dialog", { name: "一区切り！" }),
+    ).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("ほかの成果の印では、次の一歩と検証の道具を開かない", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
@@ -2209,7 +2289,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       configurable: true,
       value: { writeText },
     });
-    // 成果の画面と同じ組み立て（completed-room-detail-view）で、保存・共有の部品に渡す。
+    // 成果を読むだけの表示と同じ組み立て（completed-outcome-view）で、保存・共有の部品に渡す。
     const pageOutcome = {
       issue: completed.decisions.find((d) => d.phase === 1)?.content ?? null,
       hmw: completed.decisions.find((d) => d.phase === 2)?.content ?? null,

@@ -274,7 +274,7 @@ ORDER BY clicks DESC
 | `prd_slash_selected` | 一覧の項目を選んだ（Enter・押す）                      | `item`：`heading-1`・`heading-2`・`heading-3`・`bullet`・`numbered`・`todo`・`quote`・`code`・`divider`・`table`（書式）、`issue`・`question`・`idea`（決めた課題・問い・アイデアを入れる）、`ask-ai`（自分の AI をつなぐ案内を開く） |
 | `prd_table_extended` | 表の辺の「+」か、表の最後の行の Enter で行・列を足した | `direction`：`row`・`column`                                                                                                                                                                                                          |
 
-戻ってきた印の `checkin=1` は、読んだらすぐアドレスから外す（画面閲覧のパスにはもともとクエリを送らない）。
+戻ってきた印の `checkin=1` は、成果のアドレス（`/completed-rooms/<id>`）で読み、盤面へ入るときのアドレスには持ち込まない（画面閲覧のパスにはもともとクエリを送らない）。盤面では次の一歩と検証の道具を開き、`check_in_returned` を送る。
 
 Do Not Track を有効にしているブラウザからは送らない。匿名の識別子は cookie ではなく localStorage に置く。実装は `lib/analytics/`、送る直前の整形は `sanitizeAnalyticsProperties`。
 

@@ -19,11 +19,15 @@ afterEach(() => {
 });
 
 function connected() {
-  const state: { doc: Y.Doc | null } = { doc: null };
+  const state: { doc: Y.Doc | null; awareness: Awareness | null } = {
+    doc: null,
+    awareness: null,
+  };
   const connect = (doc: Y.Doc): PrdDocConnection => {
     state.doc = doc;
+    state.awareness = new Awareness(doc);
     return {
-      awareness: new Awareness(doc),
+      awareness: state.awareness,
       onSync: (listener) => queueMicrotask(() => listener(true)),
       onStatus: () => {},
       onClosed: () => {},
@@ -32,6 +36,9 @@ function connected() {
   };
   return {
     connect,
+    reading(): unknown {
+      return state.awareness?.getLocalState()?.reading;
+    },
     text(section: string): Y.Text {
       if (!state.doc) throw new Error("つないでいません");
       return state.doc.getText(prdDocTextKey(section));
@@ -89,6 +96,29 @@ function renderCard(
   );
   return { ...view, fake, onViewChange };
 }
+
+it("盤面の札で見ているだけのときは、ほかの人に PRD を開いている人として出さない。横・全画面で開くと出る", async () => {
+  stubPrdApi(prdResponseFixture());
+  const { fake, rerender } = renderCard();
+  await screen.findByRole("region", { name: "PRD" });
+  expect(fake.reading()).toBe(false);
+  rerender(
+    <ContinuationPrd
+      originRoomId="11111111-1111-4111-8111-111111111111"
+      card={{ x: 100, y: 200 }}
+      view="full"
+      onViewChange={vi.fn()}
+      onCloseSide={vi.fn()}
+      inlineEditable
+      sideHost={null}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+      materials={() => materials}
+      connect={fake.connect}
+    />,
+  );
+  expect(fake.reading()).toBe(true);
+});
 
 it("盤面の札に節の名前と書いた文字の初めを出し、ほかの人が書くとその場で変わる", async () => {
   stubPrdApi(prdResponseFixture());

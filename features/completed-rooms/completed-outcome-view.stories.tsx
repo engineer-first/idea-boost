@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   completedRoomDeletedFixture,
   completedRoomFixture,
@@ -11,6 +10,7 @@ import appJa from "@/messages/ja/app.json";
 import { completedSceneBoardsFixture } from "./completed-history.fixture";
 import { CompletedHistoryView } from "./completed-history-view";
 import { CompletedOutcomeView } from "./completed-outcome-view";
+import { OutcomeHistoryDialogFrame } from "./outcome-history-dialog-frame";
 
 const meta = {
   title: "CompletedRooms/Outcome",
@@ -57,20 +57,15 @@ export const History: Story = {
         {...args}
         onOpenHistory={() => setOpen(true)}
         history={
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="inset-0 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none border-0 p-3 [scrollbar-gutter:stable]">
-              <DialogTitle className="sr-only">
-                {appJa.completedRoomDetail.historyToggle}
-              </DialogTitle>
-              <CompletedHistoryView
-                scenes={scenes}
-                boards={completedSceneBoardsFixture(scenes)}
-                selectedIndex={selectedIndex}
-                onSelect={setSelectedIndex}
-                onRetry={fn()}
-              />
-            </DialogContent>
-          </Dialog>
+          <OutcomeHistoryDialogFrame open={open} onOpenChange={setOpen}>
+            <CompletedHistoryView
+              scenes={scenes}
+              boards={completedSceneBoardsFixture(scenes)}
+              selectedIndex={selectedIndex}
+              onSelect={setSelectedIndex}
+              onRetry={fn()}
+            />
+          </OutcomeHistoryDialogFrame>
         }
       />
     );

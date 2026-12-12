@@ -47,7 +47,7 @@ it("ほかの人が用意している間は待ってからもう一度頼み、�
     await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
-        "キャンバスを用意しています",
+        "盤面を用意しています",
       ),
     );
     await vi.advanceTimersByTimeAsync(2_000);
@@ -69,7 +69,7 @@ it("入れないときは、その場に理由を出す（トーストを出さ�
   render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
   await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "キャンバスを開けませんでした",
+    "盤面を開けませんでした",
   );
   expect(mocks.push).not.toHaveBeenCalled();
 });
@@ -99,7 +99,7 @@ it("別のルームから移った後に用意を仕上げられなければ、�
     .mockResolvedValueOnce({
       kind: "rejected",
       reason: "unavailable",
-      error: "キャンバスを開けませんでした。もう一度お試しください。",
+      error: "盤面を開けませんでした。もう一度お試しください。",
     });
   mocks.query.mockResolvedValueOnce({ kind: "ready", roomId });
   render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);

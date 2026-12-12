@@ -134,9 +134,10 @@ export function ContinuationPrd({
     setRestoreIn(null);
   }, []);
   const tMaterials = useTranslations("app.prdCard.materials");
+  // 盤面の札を見ているだけの人は、ほかの人の「一緒に書いている人」に出さない（札で打てばカーソルで出る）。
   const { data, loading, loadError, load, write, prdDoc } = useOutcomePrd(
     originRoomId,
-    { connect },
+    { connect, reading: view !== "board" },
   );
   const bodies = useSectionBodies(prdDoc.doc);
   // 自分の AI が節に答えたら、節の書き手（AI の印）を読み直す。本文は文書で届いている。

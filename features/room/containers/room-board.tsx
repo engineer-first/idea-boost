@@ -1773,15 +1773,28 @@ export function RoomBoard({
       }),
     [revealWorldCenter],
   );
+  const fitPrdBounds = boardInteractions.onFitBounds;
   const changePrdView = useCallback(
     (next: PrdView) => {
       // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
       if (next === "side") stitchPrompt.setOpen(false);
-      // 盤面で開くときは、札の所へ移る。
-      if (next === "board" && prdCard) revealPrdCard(prdCard);
+      // 盤面で開くときは、札が丸ごと読める倍率（100% まで）で札の所へ寄る。盤面全体を小さく見ていても読める。
+      if (next === "board" && prdCard) {
+        if (fitPrdBounds)
+          fitPrdBounds(
+            {
+              x: prdCard.x,
+              y: prdCard.y,
+              width: PRD_CARD_WIDTH,
+              height: PRD_CARD_HEIGHT,
+            },
+            { smooth: true },
+          );
+        else revealPrdCard(prdCard);
+      }
       setPrdView(next);
     },
-    [stitchPrompt.setOpen, prdCard, revealPrdCard],
+    [stitchPrompt.setOpen, prdCard, revealPrdCard, fitPrdBounds],
   );
   // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
   useEffect(() => {
@@ -2902,7 +2915,8 @@ export function RoomBoard({
       ) : null}
       {continuationOutcome.outcome ? (
         <OutcomeBreakDialog
-          open={breakOpen}
+          // 次の一歩と検証の道具（チェックインの戻りなど）を開いている間は重ねず、閉じてから出す。
+          open={breakOpen && !toolsOpen}
           idea={continuationOutcome.outcome.idea}
           started={{
             mockup: mockupRects.length > 0,

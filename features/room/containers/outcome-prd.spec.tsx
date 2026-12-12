@@ -123,7 +123,11 @@ it("いま一緒に開いている人を、名前と付箋の色で出す", asyn
   act(() => {
     const awareness = fake.state.awareness;
     if (!awareness) throw new Error("つないでいません");
-    awareness.states.set(7, { user: { name: "Guest", colorId: "blue" } });
+    // 開いている人（reading）の状態。名前と色 ID はサーバーが付ける。
+    awareness.states.set(7, {
+      user: { name: "Guest", colorId: "blue" },
+      reading: true,
+    });
     awareness.meta.set(7, { clock: 1, lastUpdated: Date.now() });
     awareness.emit("change", [
       { added: [7], updated: [], removed: [] },

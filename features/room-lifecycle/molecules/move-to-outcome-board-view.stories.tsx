@@ -22,5 +22,5 @@ export const Pending: Story = {
 /** 入れなかったときは、ボタンのすぐ下に理由を出す。 */
 export const Failed: Story = {
   name: "入れなかった",
-  args: { message: "キャンバスを開けませんでした。もう一度お試しください。" },
+  args: { message: "盤面を開けませんでした。もう一度お試しください。" },
 };

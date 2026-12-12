@@ -220,3 +220,25 @@ it("1 人で完了した部屋は、見返す成果の見出しで「チーム�
   ).toBeInTheDocument();
   expect(screen.queryByText("チームで決めた成果")).not.toBeInTheDocument();
 });
+
+it("「盤面を開く」は見出しの横に置き、読めたときも過去の成果の一覧へ戻れる", () => {
+  render(
+    <CompletedOutcomeView
+      {...props({
+        openBoard: <button type="button">盤面を開く</button>,
+      })}
+    />,
+  );
+  const heading = screen.getByRole("heading", { level: 1 });
+  const open = screen.getByRole("button", { name: "盤面を開く" });
+  // 見出しと同じ行（見出しの次）にあり、保存・共有の欄より前に来る。
+  expect(heading.nextElementSibling).toBe(open);
+  expect(
+    open.compareDocumentPosition(
+      screen.getByRole("heading", { name: "成果を保存・共有する" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "過去の成果の一覧へ" }),
+  ).toHaveAttribute("href", "/completed-rooms");
+});

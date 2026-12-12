@@ -7,16 +7,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FeedbackInputSchema } from "@/contracts/feedback";
 import { withFollowThroughFetch } from "@/contracts/outcome-follow-through.fixture";
-import { submitFeedback } from "@/features/feedback";
 import { CompletedOutcome } from "./completed-outcome";
 import { CompletedRooms } from "./completed-rooms";
-
-vi.mock("@/features/feedback", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/feedback")>()),
-  submitFeedback: vi.fn(),
-}));
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 const kinds = [

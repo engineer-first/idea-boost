@@ -289,7 +289,6 @@ export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
   /** 成果画面の ② モックアップを作る段。 */
   outcomeMockup?: ReactNode;
-  /** 成果画面の ③ AI と PRD を作る段。 */
   /** 決めた後の「次の一歩」。成果画面の決定内容の下に置く。 */
   outcomeFollowThrough?: ReactNode;
   /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */

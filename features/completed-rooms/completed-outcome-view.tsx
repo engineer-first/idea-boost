@@ -94,10 +94,19 @@ export function CompletedOutcomeView({
       nextStepsHint={false}
       authorized
       outcome={outcome}
+      // この画面で次にすることは盤面へ移ることなので、見出しの横に置く。
+      headerAction={openBoard}
+      additionalNavigation={
+        <Link
+          href="/completed-rooms"
+          className="inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          {t("backToList")}
+        </Link>
+      }
     >
-      <div className="mt-8 flex flex-wrap items-start gap-3">
-        {openBoard}
-        {onOpenHistory && room.scenes.length > 0 ? (
+      {onOpenHistory && room.scenes.length > 0 ? (
+        <div className="mt-8">
           <Button
             type="button"
             variant="outline"
@@ -107,8 +116,8 @@ export function CompletedOutcomeView({
             <History aria-hidden="true" />
             {t("historyToggle")}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {history}
     </RoomOutcomeView>
   );
