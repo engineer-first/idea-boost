@@ -1,6 +1,6 @@
 ---
 name: ui-conventions-reviewer
-description: features/・app/・components/ の UI 変更を、配置・stories・検証の選び方・見た目（DESIGN.md）の観点でレビューする。UI を追加・変更した後、PR 作成前に proactive に使用する。
+description: ui-review skill の手順で、UI 変更を別 context からレビューする。UI を変えた PR を出す前に proactive に使用する。
 tools: Read, Grep, Glob, Bash
 ---
 

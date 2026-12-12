@@ -1,6 +1,6 @@
 ---
 name: ui-review
-description: features/・app/・components/ の UI 変更を、配置・stories・検証の選び方・見た目（DESIGN.md）の観点でレビューする。UI を追加・変更した後、PR 作成前に使う。認可は扱わない。
+description: UI 変更（features/・app/・components/）を配置・stories・検証・見た目（DESIGN.md）の規約でレビューする手順の正本。自分で見直すときに読む。別 context に任せるときは ui-conventions-reviewer。認可は扱わない。
 ---
 
 # UI 変更のレビュー
