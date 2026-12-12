@@ -98,10 +98,7 @@ export function AiAssistThread({
           className="flex max-h-44 shrink-0 flex-col gap-2 overflow-y-auto pr-1 max-[639px]:max-h-32"
         >
           {ordered.map((request) => (
-            <li
-              key={request.id}
-              className="flex flex-col gap-1.5 rounded-lg bg-muted p-2.5 text-sm"
-            >
+            <li key={request.id} className="flex flex-col gap-1.5 text-sm">
               <p className="self-end rounded-lg bg-muted px-2.5 py-1.5 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {request.message}
               </p>
@@ -123,13 +120,13 @@ export function AiAssistThread({
                     className="size-4 text-ai motion-safe:animate-spin"
                   />
                   <span>{t("waiting")}</span>
-                  {/* AI が受け取った後は、書いた版を取り消せないので、やめられない。淡い面の上なので、ボタンは白い面（枠なし）にする。 */}
+                  {/* AI が受け取った後は、書いた版を取り消せないので、やめられない。 */}
                   {request.status === "waiting" ? (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
-                      className="ml-auto border-transparent"
+                      className="ml-auto"
                       disabled={disabled}
                       onClick={() => onCancel(request.id)}
                     >
