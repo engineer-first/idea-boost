@@ -5,14 +5,19 @@ import { AccountDeletion } from "./account-deletion";
 
 const storage = vi.hoisted(() => ({ clearStoredLastRoom: vi.fn() }));
 vi.mock("@/lib/room-client/last-room-storage-cleanup", () => storage);
-beforeEach(() => storage.clearStoredLastRoom.mockReset());
+const landing = vi.hoisted(() => ({ leaveToLanding: vi.fn() }));
+vi.mock("../logic/leave-to-landing", () => landing);
+beforeEach(() => {
+  storage.clearStoredLastRoom.mockReset();
+  landing.leaveToLanding.mockReset();
+});
 
 const principal = "11111111-1111-4111-8111-111111111111";
 
 describe("AccountDeletion", () => {
   it("確認で「削除する」を押したときだけ本人のIDで削除する", async () => {
     const user = userEvent.setup();
-    const deleteAction = vi.fn().mockResolvedValue(undefined);
+    const deleteAction = vi.fn().mockResolvedValue({ ok: true });
     render(
       <AccountDeletion
         principal={principal}
@@ -31,6 +36,7 @@ describe("AccountDeletion", () => {
       screen.getByRole("button", { name: "アカウントを削除する" }),
     );
     await user.click(screen.getByRole("button", { name: "削除する" }));
+    await waitFor(() => expect(landing.leaveToLanding).toHaveBeenCalledOnce());
     expect(deleteAction).toHaveBeenCalledWith(principal);
     expect(storage.clearStoredLastRoom).toHaveBeenCalled();
   });
@@ -60,6 +66,7 @@ describe("AccountDeletion", () => {
       ).toBeEnabled(),
     );
     expect(storage.clearStoredLastRoom).not.toHaveBeenCalled();
+    expect(landing.leaveToLanding).not.toHaveBeenCalled();
   });
 
   it("ゲストにはGoogleの情報を削除するものとして出さない", () => {

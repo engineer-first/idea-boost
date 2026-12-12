@@ -1,8 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import {
-  AccountDeletedView,
-  AccountDeletionView,
-} from "./account-deletion-view";
+import { AccountDeletionView } from "./account-deletion-view";
 
 const meta = {
   title: "Auth/AccountDeletionView",
@@ -26,7 +23,4 @@ export const Failed: StoryObj<typeof meta> = {
     error:
       "削除を完了できませんでした。接続を確認して、もう一度お試しください。",
   },
-};
-export const Deleted: StoryObj<typeof meta> = {
-  render: () => <AccountDeletedView />,
 };

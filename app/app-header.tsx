@@ -8,7 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
 import { AiConnectButton } from "@/features/ai-connect";
-import { signOut } from "@/features/auth";
+import { deleteAccount, signOut } from "@/features/auth";
 import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 
 // root layoutがAppHeaderを描画しない匿名LPでは、ユーザーメニューのchunkを取得しない。
@@ -100,6 +100,7 @@ export function AppHeader({
         <UserMenu
           key={pathname}
           signOutAction={signOut}
+          deleteAccountAction={deleteAccount}
           userName={userName}
           currentUserId={currentUserId}
           sessionKind={sessionKind}

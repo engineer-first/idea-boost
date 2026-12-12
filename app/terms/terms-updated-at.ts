@@ -1,2 +1,2 @@
 // 利用規約を最後に変えた日。本文の「制定日・改定日」とサイトマップの更新日に使う。
-export const TERMS_UPDATED_AT = "2026-12-05";
+export const TERMS_UPDATED_AT = "2026-12-12";

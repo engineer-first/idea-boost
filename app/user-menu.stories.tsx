@@ -5,7 +5,13 @@ import { UserMenu } from "./user-menu";
 const meta = {
   title: "App/UserMenu",
   component: UserMenu,
-  args: { userName: "はな", isHome: true, signOutAction: fn() },
+  args: {
+    userName: "はな",
+    isHome: true,
+    currentUserId: "11111111-1111-4111-8111-111111111111",
+    signOutAction: fn(),
+    deleteAccountAction: fn(),
+  },
   decorators: [
     (Story) => (
       <div className="flex items-center gap-3">
@@ -77,6 +83,23 @@ export const GuestRemovalConfirmation: Story = {
     await waitFor(async () => {
       await expect(
         body.getByRole("alertdialog", { name: "本人情報を消しますか？" }),
+      ).toBeVisible();
+    });
+  },
+};
+export const AccountDeletionConfirmation: Story = {
+  args: { isHome: false, sessionKind: "account" },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      body.getByRole("button", { name: "はな ユーザーメニュー" }),
+    );
+    await userEvent.click(
+      body.getByRole("button", { name: "アカウントを削除" }),
+    );
+    await waitFor(async () => {
+      await expect(
+        body.getByRole("alertdialog", { name: "アカウントを削除しますか？" }),
       ).toBeVisible();
     });
   },

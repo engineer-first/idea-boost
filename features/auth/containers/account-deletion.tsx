@@ -3,14 +3,13 @@
 import { useState, useTransition } from "react";
 import { clearStoredLastRoom } from "@/lib/room-client/last-room-storage-cleanup";
 import type { AccountDeletionResult } from "../logic/account-deletion-actions";
+import { leaveToLanding } from "../logic/leave-to-landing";
 import { AccountDeletionView } from "../molecules/account-deletion-view";
 
 export type AccountDeletionProps = {
   principal: string;
   sessionKind: "guest" | "account";
-  deleteAction: (
-    expectedPrincipal: string,
-  ) => Promise<AccountDeletionResult | undefined>;
+  deleteAction: (expectedPrincipal: string) => Promise<AccountDeletionResult>;
 };
 
 export function AccountDeletion({
@@ -33,12 +32,13 @@ export function AccountDeletion({
         setError(null);
         startTransition(async () => {
           const result = await deleteAction(principal);
-          if (result && !result.ok) {
+          if (!result.ok) {
             setError(result.error);
             return;
           }
-          // 成功すると完了のページへ移る。失敗したときは最後のルームの記録を残す。
+          // 失敗したときは最後のルームの記録を残す。
           clearStoredLastRoom();
+          leaveToLanding();
         });
       }}
     />
