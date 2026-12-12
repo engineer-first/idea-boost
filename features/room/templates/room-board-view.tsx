@@ -21,7 +21,7 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
-import type { BoardBranch } from "@/contracts/board-branch";
+import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
@@ -444,17 +444,24 @@ export type RoomBoardViewProps = {
   shapeBoard?: RoomBoardCanvasProps["shapeBoard"];
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
   branches?: readonly BoardBranch[];
+  // 根の左へ伸ばした枝の子（マインドマップ）。
+  leftBranches?: ReadonlySet<string>;
   onGrowBranch?: (
     parentId: string,
     content: string,
     onSettled?: BranchGrowSettled,
+    side?: BoardBranchSide,
   ) => boolean;
   // 枝の先の書きかけの色（自分の色。足した付箋もこの色で届く）。
   branchDraftColor?: NoteColor;
   // マインドマップで真ん中に置いたテーマの付箋。届いたら、その子の書きかけを出す。
   branchStartNoteId?: string | null;
   onBranchStartHandled?: () => void;
-  onConnectBranch?: (parentId: string, childId: string) => void;
+  onConnectBranch?: (
+    parentId: string,
+    childId: string,
+    side?: BoardBranchSide,
+  ) => void;
   /** マインドマップで掴んでいる付箋を今離したら何をするか（盤面が知らせる）。 */
   onMindMapDropIntent?: (intent: MindMapDropIntent | null) => void;
   onDisconnectBranch?: (childId: string) => void;
@@ -647,6 +654,7 @@ export function RoomBoardView({
   onRestoreStrokes,
   shapeBoard,
   branches,
+  leftBranches,
   onGrowBranch,
   branchDraftColor,
   branchStartNoteId,
@@ -3546,6 +3554,7 @@ export function RoomBoardView({
                 onRestoreStrokes={onRestoreStrokes}
                 shapeBoard={shapeBoard}
                 branches={branches}
+                leftBranches={leftBranches}
                 onGrowBranch={onGrowBranch}
                 branchDraftColor={branchDraftColor}
                 onRevealBounds={interactions.onRevealBounds}

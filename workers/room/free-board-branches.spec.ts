@@ -500,4 +500,140 @@ describe("フリーボードの枝", () => {
     const snapshot = (await again.next()) as Message;
     expect(snapshot.branches).toBeUndefined();
   });
+  describe("根の左右（マインドマップで左にも枝を生やす）", () => {
+    const snapshotOf = async (user: TestUser, roomId: string) => {
+      const socket = await connectRoomAs(user, roomId);
+      sockets.push(socket);
+      return (await socket.next()) as Message;
+    };
+
+    it("左へ伸ばした枝は、枝より先に左だと全員へ届け、入り直しても左に残す", async () => {
+      const { roomId, owner, a, b } = await setup("free");
+      const root = await writeNote(a, [b], "文化祭");
+      send(b, {
+        type: "branch:grow",
+        parentId: root.id,
+        content: "飾りつけ",
+        side: "left",
+        operationId: crypto.randomUUID(),
+      });
+      const child = (await replyOf(a, "note:inserted")).note as { id: string };
+      // 枝が届いた時にはもう左だと分かっているよう、向きを先に届ける（右に一度出さない）。
+      const order: string[] = [];
+      for (let i = 0; i < 2; i++) {
+        const message = (await Promise.race([
+          a.next(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("届きませんでした。")), 2000),
+          ),
+        ])) as Message;
+        order.push(message.type);
+        if (message.type === "branch:sided")
+          expect(message).toEqual({
+            type: "branch:sided",
+            childId: child.id,
+            side: "left",
+          });
+      }
+      expect(order).toEqual(["branch:sided", "branch:added"]);
+      expect((await snapshotOf(owner, roomId)).leftBranches).toEqual([
+        child.id,
+      ]);
+    });
+
+    it("向きを付けずに伸ばした枝は右のまま、入室の左の一覧にも載せない", async () => {
+      const { roomId, owner, a, b } = await setup("free");
+      const root = await writeNote(a, [b], "文化祭");
+      send(a, {
+        type: "branch:grow",
+        parentId: root.id,
+        content: "食べ物",
+        operationId: crypto.randomUUID(),
+      });
+      await replyOf(b, "branch:added");
+      expect((await snapshotOf(owner, roomId)).leftBranches).toEqual([]);
+    });
+
+    it("同じ親のまま反対側へ運ぶと向きだけを届け、別の親へつなぎ直すと右に戻す", async () => {
+      const { roomId, owner, a, b } = await setup("free");
+      const root = await writeNote(a, [b], "文化祭");
+      const other = await writeNote(a, [b], "別の根");
+      const child = await writeNote(a, [b], "展示");
+      send(a, { type: "branch:connect", parentId: root.id, childId: child.id });
+      await replyOf(b, "branch:added");
+      send(a, {
+        type: "branch:connect",
+        parentId: root.id,
+        childId: child.id,
+        beforeChildId: null,
+        side: "left",
+      });
+      expect(await replyOf(b, "branch:sided")).toEqual({
+        type: "branch:sided",
+        childId: child.id,
+        side: "left",
+      });
+      expect((await snapshotOf(owner, roomId)).leftBranches).toEqual([
+        child.id,
+      ]);
+      send(a, {
+        type: "branch:connect",
+        parentId: root.id,
+        childId: child.id,
+        side: "right",
+      });
+      expect(await replyOf(b, "branch:sided")).toMatchObject({
+        side: "right",
+      });
+      send(a, {
+        type: "branch:connect",
+        parentId: root.id,
+        childId: child.id,
+        side: "left",
+      });
+      await replyOf(b, "branch:sided");
+      send(a, {
+        type: "branch:connect",
+        parentId: other.id,
+        childId: child.id,
+      });
+      await replyOf(b, "branch:added");
+      expect((await snapshotOf(owner, roomId)).leftBranches).toEqual([]);
+    });
+
+    it("左右のどちらでもない向きは受けない", async () => {
+      const { a, b } = await setup("free");
+      const root = await writeNote(a, [b], "文化祭");
+      send(a, {
+        type: "branch:grow",
+        parentId: root.id,
+        content: "上へ",
+        side: "up",
+        operationId: crypto.randomUUID(),
+      });
+      expect(await replyOf(a, "error")).toBeDefined();
+      await expect(replyOf(b, "note:inserted")).rejects.toThrow();
+    });
+
+    it("見られない付箋の向きは、入室時に渡さない", async () => {
+      const { roomId, owner, peer, a, b } = await setup("free");
+      const root = await writeNote(a, [b], "文化祭");
+      const child = await writeNote(a, [b], "展示");
+      send(a, {
+        type: "branch:connect",
+        parentId: root.id,
+        childId: child.id,
+        side: "left",
+      });
+      await replyOf(b, "branch:added");
+      await runInRoomDO(roomId, (_room, state) =>
+        state.storage.sql.exec(
+          "UPDATE notes SET visibility='private', author_id=? WHERE id=?",
+          owner.sub,
+          child.id,
+        ),
+      );
+      expect((await snapshotOf(peer, roomId)).leftBranches).toEqual([]);
+    });
+  });
 });

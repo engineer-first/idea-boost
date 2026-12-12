@@ -181,6 +181,79 @@ describe("フリーボードの枝", () => {
     expect(lineTo(container, "a")).not.toHaveAttribute("data-branch-color");
   });
 
+  describe("根の左へ伸ばした枝", () => {
+    // root の右に a、左に l、l の左に l1。
+    const sideNotes = [
+      { id: "root", x: 0, y: 0, width: 100, height: 40 },
+      { id: "a", x: 172, y: 0, width: 100, height: 40 },
+      { id: "l", x: -172, y: 0, width: 100, height: 40 },
+      { id: "l1", x: -344, y: 0, width: 100, height: 40 },
+    ];
+    const sideBranches = [
+      { parentId: "root", childId: "a" },
+      { parentId: "root", childId: "l" },
+      { parentId: "l", childId: "l1" },
+    ];
+    const left = new Set(["l"]);
+
+    it("左の枝は親の左端から結び目まで出て、子の右端まで続き、その先の枝も左へ伸びる", () => {
+      const { container } = render(
+        <BoardBranchLines
+          notes={sideNotes}
+          branches={sideBranches}
+          left={left}
+        />,
+      );
+      expect(lineTo(container, "l")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-BRANCH_KNOT} 20C.* ${-72 - BRANCH_TUCK} 20$`),
+      );
+      expect(lineTo(container, "l1")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-172 - BRANCH_KNOT} 20C.* ${-244 - BRANCH_TUCK} 20$`),
+      );
+      // 根は左右の両方に結び目までの線を出す。
+      const stems = [
+        ...container.querySelectorAll(
+          '[data-testid="board-branch-stem"][data-branch-parent="root"]',
+        ),
+      ].map((stem) => stem.getAttribute("d"));
+      expect(stems.sort()).toEqual(
+        [
+          `M${100 - BRANCH_TUCK} 20H${100 + BRANCH_KNOT}`,
+          `M${BRANCH_TUCK} 20H${-BRANCH_KNOT}`,
+        ].sort(),
+      );
+    });
+
+    it("右の枝の付箋を掴んで親の左まで運んでいる間は、線も親の左から出す（回り込ませない）", () => {
+      const held = sideNotes.map((note) =>
+        note.id === "a" ? { ...note, x: -300 } : note,
+      );
+      const { container } = render(
+        <BoardBranchLines notes={held} branches={sideBranches} left={left} />,
+      );
+      expect(lineTo(container, "a")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-BRANCH_KNOT} 20C.* ${-200 - BRANCH_TUCK} 20$`),
+      );
+    });
+
+    it("左の枝の付箋のたたむボタンは、左の結び目に載せる", () => {
+      render(
+        <BoardBranchToggles
+          notes={sideNotes}
+          branches={sideBranches}
+          left={left}
+          collapsed={new Set()}
+          onToggle={vi.fn()}
+        />,
+      );
+      const [rootToggle, leftToggle] = screen.getAllByRole("button", {
+        name: "枝をたたむ",
+      });
+      expect(rootToggle.style.left).toBe(`${100 + BRANCH_KNOT}px`);
+      expect(leftToggle.style.left).toBe(`${-172 - BRANCH_KNOT}px`);
+    });
+  });
+
   describe("掴んだ付箋を離す先の見せ方", () => {
     it("並べ替えは、入る所に線を引く", () => {
       render(

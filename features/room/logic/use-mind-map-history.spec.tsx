@@ -17,6 +17,7 @@ function setup(initial: { branches?: BoardBranch[]; notes?: ProtocolNote[] }) {
     branches: initial.branches ?? [],
     notes: initial.notes ?? [],
     phaseRevision: 3,
+    leftBranches: new Set<string>(),
   };
   // RoomDO と同じに枝を変える（戻す時点の板の見比べに使う）。
   const apply = (message: ClientMessage) => {
@@ -26,6 +27,22 @@ function setup(initial: { branches?: BoardBranch[]; notes?: ProtocolNote[] }) {
     )
       return;
     const rest = state.branches.filter((b) => b.childId !== message.childId);
+    const sameParent = state.branches.some(
+      (b) =>
+        b.childId === message.childId &&
+        message.type === "branch:connect" &&
+        b.parentId === message.parentId,
+    );
+    const left =
+      message.type === "branch:connect" &&
+      (message.side ??
+        (sameParent && state.leftBranches.has(message.childId)
+          ? "left"
+          : "right")) === "left";
+    state.leftBranches = new Set(
+      [...state.leftBranches].filter((id) => id !== message.childId),
+    );
+    if (left) state.leftBranches.add(message.childId);
     if (message.type === "branch:disconnect") {
       state.branches = rest;
       return;
@@ -136,6 +153,42 @@ describe("マインドマップの元に戻す", () => {
         beforeChildId: null,
       },
     ]);
+  });
+
+  it("根の反対側へ運んだ枝は、元の側の元の位置へ戻し、やり直すでまた反対側へ運ぶ", () => {
+    const { send, state, out, undo, redo } = setup({
+      branches: [
+        { parentId: ROOT, childId: A },
+        { parentId: ROOT, childId: B },
+      ],
+    });
+    out({
+      type: "branch:connect",
+      parentId: ROOT,
+      childId: A,
+      beforeChildId: null,
+      side: "left",
+    });
+    expect(state.leftBranches.has(A)).toBe(true);
+    undo();
+    expect(sent(send)).toEqual([
+      {
+        type: "branch:connect",
+        parentId: ROOT,
+        childId: A,
+        beforeChildId: B,
+        side: "right",
+      },
+    ]);
+    expect(state.leftBranches.has(A)).toBe(false);
+    redo();
+    expect(sent(send).at(-1)).toEqual({
+      type: "branch:connect",
+      parentId: ROOT,
+      childId: A,
+      beforeChildId: null,
+      side: "left",
+    });
   });
 
   it("並びが変わらないつなぎは履歴に入れない", () => {

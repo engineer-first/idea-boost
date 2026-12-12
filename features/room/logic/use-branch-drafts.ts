@@ -6,7 +6,7 @@ import {
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import type { BoardBranch } from "@/contracts/board-branch";
+import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { branchDraftFor } from "./branch-keyboard";
 import type { CanvasBounds } from "./canvas-camera";
 
@@ -27,7 +27,12 @@ export type BranchDraft = {
   parentRef: string;
   x: number;
   y: number;
+  /** 根の左へ伸ばすときだけ left。 */
+  side?: "left";
 };
+
+// 盤面が書きかけに使う id（並べるときと線を引くときの目印）。
+export const BRANCH_DRAFT_ID = "branch-draft";
 
 /** 届いた付箋の id（断られたら null）を受け、そのせいで送れずに捨てた子・孫の文を返す。 */
 export type BranchGrowSettled = (childId: string | null) => string[];
@@ -36,7 +41,10 @@ export type BranchGrowSettled = (childId: string | null) => string[];
 export type BranchDraftClose = { stay?: boolean };
 
 // 確定して送ったが、まだ板に届いていない付箋。次の書きかけの置き場所と親に使う。
-export type BranchDraftPending = BranchNote & { parentRef: string };
+export type BranchDraftPending = BranchNote & {
+  parentRef: string;
+  side?: "left";
+};
 type Phantom = BranchDraftPending;
 
 const PENDING_PREFIX = "branch-draft:";
@@ -49,16 +57,20 @@ const PENDING_PREFIX = "branch-draft:";
 export function useBranchDrafts({
   notes,
   branches,
+  left,
   grow,
   select,
   reveal,
 }: {
   notes: readonly BranchNote[];
   branches: readonly BoardBranch[];
+  /** 根の左へ伸ばした枝の子（届いている分）。 */
+  left?: ReadonlySet<string>;
   grow: (
     parentId: string,
     content: string,
     onSettled?: BranchGrowSettled,
+    side?: BoardBranchSide,
   ) => boolean;
   select: (noteId: string | null) => void;
   reveal?: (bounds: CanvasBounds) => void;
@@ -75,10 +87,12 @@ export function useBranchDrafts({
   const selectAfterRef = useRef<string | null>(null);
   // 足して届いた付箋の親。枝が描き直される前でも、兄弟を足す先に使う。
   const arrivedParentsRef = useRef(new Map<string, string>());
+  // 足して届いた付箋のうち、根の左へ伸ばしたもの。枝が描かれるまで左に並べる。
+  const arrivedLeftRef = useRef(new Set<string>());
   const counterRef = useRef(0);
   const draftCounterRef = useRef(0);
-  const latest = useRef({ notes, branches, grow, select, reveal });
-  latest.current = { notes, branches, grow, select, reveal };
+  const latest = useRef({ notes, branches, left, grow, select, reveal });
+  latest.current = { notes, branches, left, grow, select, reveal };
 
   // 届いた知らせは板に描く前に来るので、描かれてから選ぶ（描く前の付箋は選べない）。
   const selectWhenShownRef = useRef<string | null>(null);
@@ -93,8 +107,10 @@ export function useBranchDrafts({
   };
   useLayoutEffect(() => {
     // 枝が描かれた付箋は、覚えておいた親を捨てる（後で枝を外したら、もう親ではない）。
-    for (const branch of branches)
+    for (const branch of branches) {
       arrivedParentsRef.current.delete(branch.childId);
+      arrivedLeftRef.current.delete(branch.childId);
+    }
     // 板に描かれた付箋は、取っておいた置き場所を捨てる（後で消えても場所を取り続けない）。
     for (const note of notes) phantomsRef.current.delete(note.id);
     const noteId = selectWhenShownRef.current;
@@ -138,6 +154,7 @@ export function useBranchDrafts({
     phantomsRef.current.delete(token);
     if (childId !== null && typeof parentId === "string") {
       arrivedParentsRef.current.set(childId, parentId);
+      if (phantom?.side === "left") arrivedLeftRef.current.add(childId);
       // 板に描かれるまでは、届いた id で置き場所を取っておく。
       if (phantom)
         phantomsRef.current.set(childId, {
@@ -172,10 +189,16 @@ export function useBranchDrafts({
     return dropped;
   };
 
-  const send = (token: string, parentId: string, content: string) => {
-    const sent = latest.current.grow(parentId, content, (childId) =>
-      settle(token, childId),
-    );
+  const send = (
+    token: string,
+    parentId: string,
+    content: string,
+    side?: "left",
+  ) => {
+    const onSettled = (childId: string | null) => settle(token, childId);
+    const sent = side
+      ? latest.current.grow(parentId, content, onSettled, side)
+      : latest.current.grow(parentId, content, onSettled);
     if (!sent) settle(token, null);
     return sent;
   };
@@ -183,9 +206,12 @@ export function useBranchDrafts({
   const open = (
     kind: "child" | "sibling",
     fromRef: string,
-    { reveal: shouldReveal = true }: { reveal?: boolean } = {},
+    {
+      reveal: shouldReveal = true,
+      side: wanted,
+    }: { reveal?: boolean; side?: BoardBranchSide } = {},
   ): boolean => {
-    const { notes, branches, select, reveal } = latest.current;
+    const { notes, branches, left, select, reveal } = latest.current;
     // 板に描かれた付箋は、取っておいた置き場所を捨てる。
     for (const note of notes) phantomsRef.current.delete(note.id);
     for (const branch of branches)
@@ -193,21 +219,40 @@ export function useBranchDrafts({
     const phantoms = [...phantomsRef.current.values()];
     // 仮の印の親は、届いていれば付箋の id に直す。
     const parentOf = (ref: string) => resolve(ref) ?? ref;
+    const known = [
+      ...branches,
+      ...[...arrivedParentsRef.current].map(([childId, parentId]) => ({
+        parentId,
+        childId,
+      })),
+      ...phantoms.map((p) => ({
+        parentId: parentOf(p.parentRef),
+        childId: p.id,
+      })),
+    ];
+    const from = parentOf(fromRef);
+    // 根のすぐ下へ足すときだけ向きを持つ。兄弟は足した元の枝と同じ向き、子は渡された向き（無ければ右）。
+    const fromParent = known.find((branch) => branch.childId === from);
+    const targetParent =
+      kind === "sibling" && fromParent ? fromParent.parentId : from;
+    const toRoot = !known.some((branch) => branch.childId === targetParent);
+    const fromLeft =
+      phantomsRef.current.get(fromRef)?.side === "left" ||
+      arrivedLeftRef.current.has(from) ||
+      left?.has(from) === true;
+    const side: "left" | undefined =
+      toRoot &&
+      (wanted ??
+        (kind === "sibling" && fromParent && fromLeft ? "left" : "right")) ===
+        "left"
+        ? "left"
+        : undefined;
     const place = branchDraftFor(
       kind,
-      parentOf(fromRef),
+      from,
       [...notes, ...phantoms],
-      [
-        ...branches,
-        ...[...arrivedParentsRef.current].map(([childId, parentId]) => ({
-          parentId,
-          childId,
-        })),
-        ...phantoms.map((p) => ({
-          parentId: parentOf(p.parentRef),
-          childId: p.id,
-        })),
-      ],
+      known,
+      side ?? "right",
     );
     if (!place) return false;
     if (!fromRef.startsWith(PENDING_PREFIX)) {
@@ -221,6 +266,7 @@ export function useBranchDrafts({
       parentRef: place.parentId,
       x: place.x,
       y: place.y,
+      ...(side ? { side } : {}),
     });
     selectWhenShownRef.current = null;
     select(null);
@@ -252,6 +298,7 @@ export function useBranchDrafts({
       content,
       fontSize: NOTE_DEFAULT_FONT_SIZE,
       parentRef: current.parentRef,
+      ...(current.side ? { side: current.side } : {}),
     });
     if (parentId === undefined) {
       const waiting = waitingRef.current.get(current.parentRef) ?? [];
@@ -259,7 +306,10 @@ export function useBranchDrafts({
         ...waiting,
         { token, content },
       ]);
-    } else if (parentId === null || !send(token, parentId, content)) {
+    } else if (
+      parentId === null ||
+      !send(token, parentId, content, current.side)
+    ) {
       // 送れなかった（切れている・断られた親）。書いた文を書きかけに残す。
       phantomsRef.current.delete(token);
       resolvedRef.current.delete(token);
@@ -306,5 +356,29 @@ export function useBranchDrafts({
       .map(([childId, parentId]) => ({ parentId, childId }));
   };
 
-  return { draft, open, confirm, cancel, forgetSelection, pending, arrived };
+  /**
+   * この画面だけで根の左に並べる付箋：左へ伸ばす書きかけ（BRANCH_DRAFT_ID）・送ってまだ届かない付箋・
+   * 届いたが枝がまだ届いていない付箋。
+   */
+  const localLeft = (): string[] => {
+    const shown = new Set(latest.current.notes.map((note) => note.id));
+    return [
+      ...(draftRef.current?.side === "left" ? [BRANCH_DRAFT_ID] : []),
+      ...[...phantomsRef.current.values()]
+        .filter((phantom) => phantom.side === "left" && !shown.has(phantom.id))
+        .map((phantom) => phantom.id),
+      ...[...arrivedLeftRef.current].filter((id) => shown.has(id)),
+    ];
+  };
+
+  return {
+    draft,
+    open,
+    confirm,
+    cancel,
+    forgetSelection,
+    pending,
+    arrived,
+    left: localLeft,
+  };
 }

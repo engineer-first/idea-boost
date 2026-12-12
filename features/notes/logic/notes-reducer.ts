@@ -146,6 +146,7 @@ export function applyServerMessage(
     case "image:deleted":
     case "branch:added":
     case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":

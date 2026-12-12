@@ -2083,6 +2083,7 @@
     },
     "branch": {
       "grow": "枝を伸ばす",
+      "growLeft": "左へ枝を伸ばす",
       "growLabel": "枝の先に書く",
       "connect": "枝でつなぐ（左の付箋が親）",
       "disconnect": "枝を外す",

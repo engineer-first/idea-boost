@@ -29,7 +29,11 @@ import {
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
+import {
+  type BoardBranch,
+  type BoardBranchSide,
+  descendantsOf,
+} from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import {
   type BoardShape,
@@ -156,6 +160,7 @@ import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardShapesController } from "../logic/use-board-shapes";
 import {
+  BRANCH_DRAFT_ID,
   type BranchGrowSettled,
   useBranchDrafts,
 } from "../logic/use-branch-drafts";
@@ -181,6 +186,7 @@ import {
   BoardBranchToggles,
   BranchGrowHandle,
   MindMapDropPreview,
+  sidesOf,
 } from "../molecules/board-branches";
 import { BoardShapeActions } from "../molecules/board-shape-actions";
 import {
@@ -231,7 +237,6 @@ const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 const NO_BRANCH_NOTES: readonly Note[] = [];
 // 枝の線で、書きかけの付箋を指す印（付箋の id とは重ならない）。
-const BRANCH_DRAFT_ID = "branch-draft";
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -478,12 +483,15 @@ export type RoomBoardCanvasProps = {
   };
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
+  // 根の左へ伸ばした枝の子（マインドマップ）。
+  leftBranches?: ReadonlySet<string>;
   // onSettled は、足した子の付箋が届いたら その ID で、断られた・つなぎ直したら null で呼ぶ
   // （Tab で子へ下りて続けて書くため）。
   onGrowBranch?: (
     parentId: string,
     content: string,
     onSettled?: BranchGrowSettled,
+    side?: BoardBranchSide,
   ) => boolean;
   // 枝の先の書きかけの色（自分の色）。
   branchDraftColor?: NoteColor;
@@ -493,7 +501,11 @@ export type RoomBoardCanvasProps = {
   branchStartNoteId?: string | null;
   // 真ん中の付箋を扱い終えたら（枝を使えず選ばなかったときも）呼ぶ。
   onBranchStartHandled?: () => void;
-  onConnectBranch?: (parentId: string, childId: string) => void;
+  onConnectBranch?: (
+    parentId: string,
+    childId: string,
+    side?: BoardBranchSide,
+  ) => void;
   onDisconnectBranch?: (childId: string) => void;
   /** マインドマップで掴んでいる付箋を今離したら何をするか。変わるたびに知らせる（離したときにコンテナが送る）。 */
   onMindMapDropIntent?: (intent: MindMapDropIntent | null) => void;
@@ -652,6 +664,7 @@ export function RoomBoardCanvas({
   onRestoreStrokes,
   shapeBoard,
   branches = NO_BRANCHES,
+  leftBranches = NO_HIDDEN_NOTES,
   onGrowBranch,
   branchStartNoteId,
   onBranchStartHandled,
@@ -1227,16 +1240,22 @@ export function RoomBoardCanvas({
   const branchDrafts = useBranchDrafts({
     notes: draftNotes,
     branches,
-    grow: (parentId, content, onSettled) => {
+    left: leftBranches,
+    grow: (parentId, content, onSettled, side) => {
       if (!onGrowBranch) return false;
       // 畳んだ枝に足したら、足した付箋が見えるように広げる。
       if (collapsedBranches.has(parentId))
         toggleBranchCollapse(parentId, false);
-      const sent = onGrowBranch(parentId, content, (childId) => {
-        // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
-        if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
-        return onSettled?.(childId) ?? [];
-      });
+      const sent = onGrowBranch(
+        parentId,
+        content,
+        (childId) => {
+          // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
+          if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
+          return onSettled?.(childId) ?? [];
+        },
+        side,
+      );
       if (sent) onBranchToolUsed?.("grow");
       return sent;
     },
@@ -1253,6 +1272,12 @@ export function RoomBoardCanvas({
   const draftPending = branchAvailable ? branchDrafts.pending() : [];
   // 足して届いたが、枝がまだ届いていない付箋の枝。届いた付箋を枝の先から動かさない。
   const draftArrived = branchAvailable ? branchDrafts.arrived() : [];
+  // 根の左へ伸ばした枝の子。届いた分に、この画面だけの書きかけ・届く前の付箋を足す。
+  const draftLeft = autoLayout ? branchDrafts.left() : [];
+  const mapLeft: ReadonlySet<string> =
+    draftLeft.length > 0
+      ? new Set([...leftBranches, ...draftLeft])
+      : leftBranches;
   const mapPositions =
     autoLayout &&
     (branchDraft !== null ||
@@ -1303,7 +1328,7 @@ export function RoomBoardCanvas({
               ? [{ parentId: branchDraft.parentRef, childId: BRANCH_DRAFT_ID }]
               : []),
           ],
-          { last: BRANCH_DRAFT_ID },
+          { last: BRANCH_DRAFT_ID, left: mapLeft },
         )
       : null;
   const laidOutNotes = mapPositions
@@ -1355,6 +1380,7 @@ export function RoomBoardCanvas({
             })),
           slots: slotPositions,
           branches,
+          left: leftBranches,
           draggedId: ownHeldId,
         })
       : null;
@@ -1443,6 +1469,21 @@ export function RoomBoardCanvas({
     !isAdoptMode &&
     interactionTool === "select";
   const branchParentIds = new Set(branches.map((branch) => branch.parentId));
+  const branchChildIds = new Set(branches.map((branch) => branch.childId));
+  // 付箋の＋を出す側。マインドマップの根は左右の両方に出し、ほかは枝の伸びる側に出す。
+  const branchSideOf = sidesOf(branches, autoLayout ? leftBranches : undefined);
+  // その側に子があれば、＋は線の結び目の外に置く。
+  const hasChildrenOn = (noteId: string, side: BoardBranchSide) =>
+    branches.some(
+      (branch) =>
+        branch.parentId === noteId && branchSideOf(branch.childId) === side,
+    );
+  const growSidesOf = (noteId: string): readonly BoardBranchSide[] =>
+    !autoLayout
+      ? ["right"]
+      : branchChildIds.has(noteId)
+        ? [branchSideOf(noteId)]
+        : ["right", "left"];
   // 選んだ付箋で押した Tab・Enter・矢印。足すか、枝をたどって選び直す。
   const onBranchKey = (noteId: string, key: NoteBranchKey): boolean => {
     if (key === "child" || key === "sibling")
@@ -1558,6 +1599,7 @@ export function RoomBoardCanvas({
   const startLinkDrag = (
     sourceId: string,
     event: ReactPointerEvent<HTMLButtonElement>,
+    side: BoardBranchSide = "right",
   ) => {
     linkDraggedRef.current = false;
     if (event.button !== 0 || !onConnectBranch) return;
@@ -1609,7 +1651,12 @@ export function RoomBoardCanvas({
           })
         : null;
       if (!targetId) return;
-      onConnectBranch(sourceId, targetId);
+      // 根の左の＋から引いたら、つないだ付箋は根の左へ伸ばす。
+      onConnectBranch(
+        sourceId,
+        targetId,
+        side === "left" && !branchChildIds.has(sourceId) ? "left" : undefined,
+      );
       onBranchToolUsed?.("connect");
     };
     const onCancel = (cancel: PointerEvent) => {
@@ -2506,21 +2553,27 @@ export function RoomBoardCanvas({
           }}
         >
           {renderNoteCard(note, undefined, 1, isAdoptTarget)}
-          {showGrowHandle ? (
-            <BranchGrowHandle
-              hasChildren={branchParentIds.has(note.id)}
-              visible={singleSelectedId === note.id}
-              onGrow={() => {
-                // ＋から線を引いてつないだ後の click では、書きかけを開かない。
-                if (linkDraggedRef.current) {
-                  linkDraggedRef.current = false;
-                  return;
-                }
-                branchDrafts.open("child", note.id);
-              }}
-              onLinkPointerDown={(event) => startLinkDrag(note.id, event)}
-            />
-          ) : null}
+          {showGrowHandle
+            ? growSidesOf(note.id).map((side) => (
+                <BranchGrowHandle
+                  key={side}
+                  side={side}
+                  hasChildren={hasChildrenOn(note.id, side)}
+                  visible={singleSelectedId === note.id}
+                  onGrow={() => {
+                    // ＋から線を引いてつないだ後の click では、書きかけを開かない。
+                    if (linkDraggedRef.current) {
+                      linkDraggedRef.current = false;
+                      return;
+                    }
+                    branchDrafts.open("child", note.id, { side });
+                  }}
+                  onLinkPointerDown={(event) =>
+                    startLinkDrag(note.id, event, side)
+                  }
+                />
+              ))
+            : null}
           {isAdoptTarget ? (
             <button
               type="button"
@@ -3452,6 +3505,7 @@ export function RoomBoardCanvas({
                       : []),
                   ]}
                   colorful={autoLayout}
+                  left={autoLayout ? mapLeft : undefined}
                   animate={mapMoving}
                   entering={enteringNoteIds}
                   dimmed={
@@ -3472,6 +3526,7 @@ export function RoomBoardCanvas({
                   onToggle={toggleBranchCollapse}
                   animate={mapMoving}
                   colorful={autoLayout}
+                  left={autoLayout ? leftBranches : undefined}
                 />
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (

@@ -13,6 +13,7 @@ function setup(initial: Note[] = [root], branches: BoardBranch[] = []) {
       _parentId: string,
       _content: string,
       onSettled?: (id: string | null) => string[] | undefined,
+      _side?: "left" | "right",
     ) => {
       if (onSettled) settles.push(onSettled);
       return true;
@@ -24,14 +25,25 @@ function setup(initial: Note[] = [root], branches: BoardBranch[] = []) {
     ({
       notes,
       branches: current = branches,
+      left,
     }: {
       notes: Note[];
       branches?: BoardBranch[];
-    }) => useBranchDrafts({ notes, branches: current, grow, select, reveal }),
+      left?: ReadonlySet<string>;
+    }) =>
+      useBranchDrafts({
+        notes,
+        branches: current,
+        left,
+        grow,
+        select,
+        reveal,
+      }),
     {
       initialProps: { notes: initial } as {
         notes: Note[];
         branches?: BoardBranch[];
+        left?: ReadonlySet<string>;
       },
     },
   );
@@ -46,6 +58,57 @@ const yatai: Note = {
 };
 
 describe("useBranchDrafts", () => {
+  describe("根の左へ伸ばす", () => {
+    it("根の左の＋で開いた書きかけは左に出し、確定すると左へ伸ばすと送り、届くまでも左に並べる", () => {
+      const { hook, grow, settles } = setup();
+      act(() => hook.result.current.open("child", "root", { side: "left" }));
+      expect(hook.result.current.draft).toMatchObject({ side: "left" });
+      expect(hook.result.current.draft?.x).toBeLessThan(root.x);
+      expect(hook.result.current.left()).toEqual(["branch-draft"]);
+      act(() => hook.result.current.confirm("飾りつけ", null));
+      expect(grow).toHaveBeenCalledWith(
+        "root",
+        "飾りつけ",
+        expect.any(Function),
+        "left",
+      );
+      const [pending] = hook.result.current.pending();
+      expect(hook.result.current.left()).toEqual([pending.id]);
+      act(() => settles[0]?.("deco"));
+      hook.rerender({
+        notes: [root, { ...yatai, id: "deco", content: "飾りつけ" }],
+      });
+      // 付箋だけ届いて枝がまだの間も、左に並べる。
+      expect(hook.result.current.left()).toEqual(["deco"]);
+    });
+
+    it("左の枝の Enter（兄弟）は左のまま、Tab（子）は向きを持たない", () => {
+      const { hook } = setup();
+      act(() => hook.result.current.open("child", "root", { side: "left" }));
+      act(() => hook.result.current.confirm("飾りつけ", "sibling"));
+      expect(hook.result.current.draft).toMatchObject({ side: "left" });
+      act(() => hook.result.current.confirm("看板", "child"));
+      expect(hook.result.current.draft?.side).toBeUndefined();
+    });
+
+    it("板にある左の枝から Enter で兄弟を足すと、左に出す", () => {
+      const { hook } = setup(
+        [root, { ...yatai, x: -300 }],
+        [{ parentId: "root", childId: "yatai" }],
+      );
+      hook.rerender({
+        notes: [root, { ...yatai, x: -300 }],
+        branches: [{ parentId: "root", childId: "yatai" }],
+        left: new Set(["yatai"]),
+      });
+      act(() => hook.result.current.open("sibling", "yatai"));
+      expect(hook.result.current.draft).toMatchObject({
+        parentRef: "root",
+        side: "left",
+      });
+    });
+  });
+
   it("子の書きかけを親の右に出し、選択を外して見える所へ寄せる", () => {
     const { hook, select, reveal } = setup();
     act(() => hook.result.current.open("child", "root"));

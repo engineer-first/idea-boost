@@ -159,7 +159,11 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
-import { boardBranchHandlers, listBoardBranches } from "./board-branches";
+import {
+  boardBranchHandlers,
+  listBoardBranches,
+  listLeftBranches,
+} from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
 import {
@@ -3071,6 +3075,8 @@ export class RoomDO extends DurableObject {
       images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
+      leftBranches:
+        phase.kind === "free" ? listLeftBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
       prdCard: prdCardForSnapshot(this.sql),
       graphPositions: graphPositionsForSnapshot(this.sql),

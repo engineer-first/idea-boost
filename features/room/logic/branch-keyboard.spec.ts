@@ -37,6 +37,39 @@ describe("branchNavigationTarget", () => {
     );
   });
 
+  it("根の左へ伸びた枝では向きが逆になる。→ は親、← はいちばん上の子へ移る", () => {
+    const sided = [
+      ...notes,
+      note("l", -300, -100),
+      note("l2", -300, 100),
+      note("l1", -600, -100),
+    ];
+    const sidedBranches: BoardBranch[] = [
+      ...branches,
+      { parentId: "root", childId: "l2" },
+      { parentId: "root", childId: "l" },
+      { parentId: "l", childId: "l1" },
+    ];
+    expect(
+      branchNavigationTarget("root", "ArrowLeft", sided, sidedBranches),
+    ).toBe("l");
+    expect(
+      branchNavigationTarget("root", "ArrowRight", sided, sidedBranches),
+    ).toBe("a");
+    expect(branchNavigationTarget("l", "ArrowLeft", sided, sidedBranches)).toBe(
+      "l1",
+    );
+    expect(
+      branchNavigationTarget("l1", "ArrowRight", sided, sidedBranches),
+    ).toBe("l");
+    expect(
+      branchNavigationTarget("l", "ArrowRight", sided, sidedBranches),
+    ).toBe("root");
+    expect(branchNavigationTarget("l", "ArrowDown", sided, sidedBranches)).toBe(
+      "l2",
+    );
+  });
+
   it("↑・↓ は同じ親の兄弟を上下の順にたどる", () => {
     expect(branchNavigationTarget("b", "ArrowUp", notes, branches)).toBe("a");
     expect(branchNavigationTarget("b", "ArrowDown", notes, branches)).toBe("c");

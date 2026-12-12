@@ -5,6 +5,7 @@
 import { NOTE_DEFAULT_FONT_SIZE } from "../../contracts/board";
 import {
   type BoardBranch,
+  type BoardBranchSide,
   placeBranchChild,
   wouldCreateCycle,
 } from "../../contracts/board-branch";
@@ -43,16 +44,31 @@ export function listBoardBranches(
   sql: SqlStorage,
   viewerId: string,
 ): BoardBranch[] {
+  return visibleBranchRows(sql, viewerId).map((row) => ({
+    parentId: String(row.parent_note_id),
+    childId: String(row.child_note_id),
+  }));
+}
+
+/** 見る人に見える枝のうち、根の左へ伸ばした枝の子（枝の並びの順）。 */
+export function listLeftBranches(sql: SqlStorage, viewerId: string): string[] {
+  return visibleBranchRows(sql, viewerId)
+    .filter((row) => row.side === "left")
+    .map((row) => String(row.child_note_id));
+}
+
+function visibleBranchRows(sql: SqlStorage, viewerId: string) {
   return sql
     .exec<{
       parent_note_id: string;
       child_note_id: string;
+      side: string | null;
       parent_visibility: NoteRow["visibility"];
       parent_author: string;
       child_visibility: NoteRow["visibility"];
       child_author: string;
     }>(
-      `SELECT b.parent_note_id, b.child_note_id,
+      `SELECT b.parent_note_id, b.child_note_id, b.side,
               p.visibility AS parent_visibility, p.author_id AS parent_author,
               c.visibility AS child_visibility, c.author_id AS child_author
          FROM board_branches b
@@ -77,11 +93,7 @@ export function listBoardBranches(
             authorId: String(row.child_author),
           },
         ),
-    )
-    .map((row) => ({
-      parentId: String(row.parent_note_id),
-      childId: String(row.child_note_id),
-    }));
+    );
 }
 
 /** 枝の付箋を見られる在籍者にだけ届ける。 */
@@ -89,7 +101,13 @@ function broadcastToViewers(
   ctx: HandlerCtx,
   message: Extract<
     ServerMessage,
-    { type: "branch:added" | "branch:reordered" | "branch:deleted" }
+    {
+      type:
+        | "branch:added"
+        | "branch:reordered"
+        | "branch:deleted"
+        | "branch:sided";
+    }
   >,
   notes: readonly NoteRow[],
 ): void {
@@ -154,6 +172,7 @@ function sharedChildrenOf(
 /**
  * 枝を保存して届ける。`before` を渡すと、親の子のうちその子の前へ入れる（null・兄弟でない id は最後）。
  * 渡さなければ、新しくつないだ枝を最後に足す（同じ親へのつなぎ直しは何もしない）。
+ * `side` は根の左右のどちらへ伸ばすか。渡さなければ、同じ親のままなら今の向き、別の親へなら右。
  */
 function saveBranch(
   ctx: HandlerCtx,
@@ -161,16 +180,22 @@ function saveBranch(
   child: NoteRow,
   notePhase: number,
   before?: string | null,
+  side?: BoardBranchSide,
 ): void {
   const current = ctx.sql
-    .exec<{ parent_note_id: string }>(
-      "SELECT parent_note_id FROM board_branches WHERE child_note_id = ?",
+    .exec<{ parent_note_id: string; side: string | null }>(
+      "SELECT parent_note_id, side FROM board_branches WHERE child_note_id = ?",
       child.id,
     )
     .toArray()[0];
   const sameParent =
     current !== undefined && String(current.parent_note_id) === parent.id;
-  if (sameParent && before === undefined) return;
+  const currentSide: BoardBranchSide =
+    current?.side === "left" ? "left" : "right";
+  const nextSide: BoardBranchSide =
+    side ?? (sameParent ? currentSide : "right");
+  const sideChanged = nextSide !== currentSide;
+  if (sameParent && before === undefined && !sideChanged) return;
   let order: string[] | null = null;
   let placedBefore: string | null | undefined;
   if (before !== undefined) {
@@ -182,15 +207,28 @@ function saveBranch(
       index < 0
         ? [...siblings, child.id]
         : [...siblings.slice(0, index), child.id, ...siblings.slice(index)];
-    // 同じ親のまま並びが変わらないなら、保存も送信もしない。
-    if (sameParent && order.join() === children.join()) return;
+    // 同じ親のまま並びが変わらないなら、並びは保存も送信もしない。
+    if (sameParent && order.join() === children.join()) {
+      if (!sideChanged) return;
+      order = null;
+      placedBefore = undefined;
+    }
   }
-  ctx.sql.exec(
-    "INSERT INTO board_branches(child_note_id, parent_note_id, created_at) VALUES(?1, ?2, ?3) ON CONFLICT(child_note_id) DO UPDATE SET parent_note_id = excluded.parent_note_id, created_at = excluded.created_at, sort_order = NULL",
-    child.id,
-    parent.id,
-    Date.now(),
-  );
+  const storedSide = nextSide === "left" ? "left" : null;
+  if (sameParent && order === null)
+    ctx.sql.exec(
+      "UPDATE board_branches SET side = ?1 WHERE child_note_id = ?2",
+      storedSide,
+      child.id,
+    );
+  else
+    ctx.sql.exec(
+      "INSERT INTO board_branches(child_note_id, parent_note_id, created_at, side) VALUES(?1, ?2, ?3, ?4) ON CONFLICT(child_note_id) DO UPDATE SET parent_note_id = excluded.parent_note_id, created_at = excluded.created_at, sort_order = NULL, side = excluded.side",
+      child.id,
+      parent.id,
+      Date.now(),
+      storedSide,
+    );
   // 兄弟を新しい順で振り直す（同じ時刻につないだ枝も順がはっきりする）。
   order?.forEach((id, sortOrder) => {
     ctx.sql.exec(
@@ -199,6 +237,13 @@ function saveBranch(
       id,
     );
   });
+  // 向きは枝より先に届け、左へ伸ばした枝を右に一度出さない。
+  if (sideChanged)
+    broadcastToViewers(
+      ctx,
+      { type: "branch:sided", childId: child.id, side: nextSide },
+      [parent, child],
+    );
   // 枝は前からの形で足し（古いタブも読める）、順は別の知らせで届ける。
   if (!sameParent)
     broadcastToViewers(
@@ -260,6 +305,7 @@ export const boardBranchHandlers: MessageHandlers<
     const position = placeBranchChild(
       parent,
       listFreeBoardFootprints(ctx.sql, notePhase),
+      message.side,
     );
     const note: NoteRow = {
       id: crypto.randomUUID(),
@@ -278,7 +324,7 @@ export const boardBranchHandlers: MessageHandlers<
     };
     insertNote(ctx.sql, note);
     broadcastNoteInserted(ctx.sql, ctx.broadcaster, note, message.operationId);
-    saveBranch(ctx, parent, note, notePhase);
+    saveBranch(ctx, parent, note, notePhase, undefined, message.side);
   },
   "branch:connect": (ctx, message) => {
     const notePhase = branchPhase(ctx);
@@ -305,7 +351,14 @@ export const boardBranchHandlers: MessageHandlers<
       });
       return;
     }
-    saveBranch(ctx, parent, child, notePhase, message.beforeChildId);
+    saveBranch(
+      ctx,
+      parent,
+      child,
+      notePhase,
+      message.beforeChildId,
+      message.side,
+    );
   },
   "branch:disconnect": (ctx, message) => {
     const notePhase = branchPhase(ctx);
