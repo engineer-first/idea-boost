@@ -2278,8 +2278,7 @@
     }
   },
   "boardImages": {
-    "tool": "画像",
-    "toolHint": "画像や画面のコードを置く。⌘V・Ctrl+V の貼り付けや、ファイルを落としても置けます",
+    "tool": "画像ドロップ",
     "layer": "板の画面",
     "label": "画面 {n}",
     "codeLoading": "コードの画面を読み込み中…",
@@ -2293,7 +2292,7 @@
     "undo": "画面の操作を元に戻す",
     "notice": {
       "limit": "板に置ける画面は 40 枚までです。いらない画面を消してから置いてください。",
-      "format": "置けるのは PNG・JPEG・WebP の画像と、Stitch の zip、画面のコードです。",
+      "format": "置けるのは PNG・JPEG・WebP・GIF・SVG・AVIF の画像と、Stitch の zip、画面のコードです。",
       "too-large": "画像が大きすぎて置けませんでした。",
       "unavailable": "画面を置けるのはフリーボードのときだけです。",
       "failed": "画面を置けませんでした。もう一度お試しください。"

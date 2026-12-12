@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOARD_IMAGE_MAX_BYTES } from "@/contracts/board-image";
 import { shrinkBoardImage } from "./board-image-shrink";
 
@@ -78,4 +78,96 @@ it("読めない画像は null", async () => {
       new Blob([new Uint8Array(1)], { type: "image/png" }),
     ),
   ).toBeNull();
+});
+
+it.each(["image/gif", "image/avif", "image/heic"])(
+  "%s は小さくても WebP に描き直して送る",
+  async (type) => {
+    bitmap = { width: 400, height: 300, close: vi.fn() };
+    encoded = [1000];
+    const result = await shrinkBoardImage(
+      new Blob([new Uint8Array(10)], { type }),
+    );
+    expect(drawn[0]).toEqual({ width: 400, height: 300 });
+    expect(result).toMatchObject({ width: 400, height: 300 });
+    expect(result?.blob.type).toBe("image/webp");
+  },
+);
+
+describe("img として読む形式", () => {
+  let natural: { width: number; height: number } | null;
+  const loaded: string[] = [];
+  beforeEach(() => {
+    loaded.length = 0;
+    natural = { width: 200, height: 100 };
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => {
+        throw new Error("SVG は ImageBitmap にしない");
+      }),
+    );
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:svg",
+      revokeObjectURL: vi.fn(),
+    });
+    // スクリプトの動かない img として読む。
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        naturalWidth = natural?.width ?? 0;
+        naturalHeight = natural?.height ?? 0;
+        set src(url: string) {
+          loaded.push(url);
+          queueMicrotask(() => (natural ? this.onload : this.onerror)?.());
+        }
+      },
+    );
+  });
+
+  it("img として読み、描き直した画像を送る（SVG そのものは送らない）", async () => {
+    encoded = [1000];
+    const result = await shrinkBoardImage(
+      new Blob(["<svg/>"], { type: "image/svg+xml" }),
+    );
+    expect(loaded).toEqual(["blob:svg"]);
+    expect(result).toMatchObject({ width: 200, height: 100 });
+    expect(result?.blob.type).toBe("image/webp");
+  });
+
+  it("大きさを持たない SVG も描ける大きさにする", async () => {
+    natural = { width: 0, height: 0 };
+    encoded = [1000];
+    const result = await shrinkBoardImage(
+      new Blob(["<svg/>"], { type: "image/svg+xml" }),
+    );
+    expect(result?.width).toBeGreaterThan(0);
+    expect(result?.height).toBeGreaterThan(0);
+  });
+
+  it("HEIC は ImageBitmap にできなくても、img で読めれば描き直して送る", async () => {
+    encoded = [1000];
+    const result = await shrinkBoardImage(
+      new Blob(["x"], { type: "image/heic" }),
+    );
+    expect(loaded).toEqual(["blob:svg"]);
+    expect(result).toMatchObject({ width: 200, height: 100 });
+    expect(result?.blob.type).toBe("image/webp");
+  });
+
+  it("どちらでも読めない HEIC は null（今の「置けない形式」の知らせになる）", async () => {
+    natural = null;
+    expect(
+      await shrinkBoardImage(new Blob(["x"], { type: "image/heic" })),
+    ).toBeNull();
+  });
+
+  it("読めない SVG は null", async () => {
+    natural = null;
+    expect(
+      await shrinkBoardImage(new Blob(["x"], { type: "image/svg+xml" })),
+    ).toBeNull();
+  });
 });

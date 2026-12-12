@@ -2512,8 +2512,7 @@
     }
   },
   "boardImages": {
-    "tool": "Image",
-    "toolHint": "Place images or screen code. You can also paste with ⌘V / Ctrl+V or drop files",
+    "tool": "Drop images",
     "layer": "Screens on the board",
     "label": "Screen {n}",
     "codeLoading": "Loading the code screen…",
@@ -2527,7 +2526,7 @@
     "undo": "Undo the screen change",
     "notice": {
       "limit": "A board can hold up to 40 screens. Delete some before adding more.",
-      "format": "You can place PNG, JPEG, or WebP images, Stitch zips, and screen code.",
+      "format": "You can place PNG, JPEG, WebP, GIF, SVG, or AVIF images, Stitch zips, and screen code.",
       "too-large": "The image is too large to place.",
       "unavailable": "Screens can only be placed on a free board.",
       "failed": "Could not place the screen. Please try again."
