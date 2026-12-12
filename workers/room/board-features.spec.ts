@@ -1,5 +1,5 @@
 // フリーボードで使う機能のオン・オフ。開始待ちでもその場でも、中の参加者なら誰でも切り替えられ、
-// 切った機能はサーバーでも受けない。
+// 切った機能はサーバーでも受けない。ペン・置き場所を選ぶ・枝は切り替えず、いつも使う。
 import { afterEach, describe, expect, it } from "vitest";
 import {
   connectRoomAs,
@@ -69,71 +69,30 @@ async function startFree(a: RoomSocket, b: RoomSocket) {
 }
 
 describe("フリーボードの機能のオン・オフ", () => {
-  it("作ったばかりのルームはペンを使え、誰でも切り替えられ、入り直しても残る", async () => {
+  it("ペン・置き場所を選ぶ・枝はいつも使え、前に切って保存したルームでも使える。切る送信が来ても切れない", async () => {
     const { roomId, owner, a, b, snapshot } = await setup();
     expect(snapshot).toMatchObject({ boardFeatures: { pen: true } });
-    const operationId = setFeatures(b, { pen: false });
-    for (const socket of [a, b])
-      expect(await replyOf(socket, "room:board-features-changed")).toEqual({
-        type: "room:board-features-changed",
-        features: { pen: false },
-        operationId,
-      });
+    // 前は切り替えられた。切ったまま保存したルームも、今は使える。
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO board_features(id, pen, hold, branch) VALUES(1, 0, 0, 0) ON CONFLICT(id) DO UPDATE SET pen = 0, hold = 0, branch = 0",
+      ),
+    );
     const again = await connectRoomAs(owner, roomId);
     sockets.push(again);
-    expect(await again.next()).toMatchObject({ boardFeatures: { pen: false } });
-  });
-
-  it("書いた付箋を手元に置く動きは既定で使い、切ると入り直しても切れたまま。ペンだけを送る古い画面が変えても残る", async () => {
-    const { roomId, owner, a, b, snapshot } = await setup();
-    // 使っている間は送らない（ペンしか知らない古い画面が、知らない名前で止まらないように）。
-    expect(snapshot).toMatchObject({ boardFeatures: { pen: true } });
     expect(
-      (snapshot as { boardFeatures: Record<string, boolean> }).boardFeatures,
-    ).not.toHaveProperty("hold");
-    setFeatures(b, { pen: true, hold: false });
-    for (const socket of [a, b])
-      expect(
-        await replyOf(socket, "room:board-features-changed"),
-      ).toMatchObject({ features: { pen: true, hold: false } });
-    setFeatures(a, { pen: false });
-    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
-      features: { pen: false, hold: false },
-    });
-    const again = await connectRoomAs(owner, roomId);
-    sockets.push(again);
-    expect(await again.next()).toMatchObject({
-      boardFeatures: { pen: false, hold: false },
-    });
-    setFeatures(a, { pen: false, hold: true });
+      ((await again.next()) as { boardFeatures: Record<string, boolean> })
+        .boardFeatures,
+    ).toEqual({ pen: true });
+    // ペンを切る古い画面の送信は受けるが、ペンは切れない。
+    setFeatures(b, { pen: false });
     expect(
       (
-        (await replyOf(b, "room:board-features-changed")) as {
+        (await replyOf(a, "room:board-features-changed")) as {
           features: Record<string, boolean>;
         }
       ).features,
-    ).toEqual({ pen: false });
-  });
-
-  it("枝は既定で使い、切ると入り直しても切れたまま。枝を知らない古い画面が変えても残る", async () => {
-    const { roomId, owner, a, b, snapshot } = await setup();
-    expect(
-      (snapshot as { boardFeatures: Record<string, boolean> }).boardFeatures,
-    ).not.toHaveProperty("branch");
-    setFeatures(b, { pen: true, branch: false });
-    for (const socket of [a, b])
-      expect(
-        await replyOf(socket, "room:board-features-changed"),
-      ).toMatchObject({ features: { pen: true, branch: false } });
-    setFeatures(a, { pen: false });
-    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
-      features: { pen: false, branch: false },
-    });
-    const again = await connectRoomAs(owner, roomId);
-    sockets.push(again);
-    expect(await again.next()).toMatchObject({
-      boardFeatures: { pen: false, branch: false },
-    });
+    ).toEqual({ pen: true });
   });
 
   it("枝の形で自動に並べるのは既定で使わず、入れると入り直しても残る。知らない古い画面が変えても残る", async () => {
@@ -146,16 +105,16 @@ describe("フリーボードの機能のオン・オフ", () => {
       expect(
         await replyOf(socket, "room:board-features-changed"),
       ).toMatchObject({ features: { pen: true, autoLayout: true } });
-    setFeatures(a, { pen: false });
+    setFeatures(a, { pen: true });
     expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
-      features: { pen: false, autoLayout: true },
+      features: { pen: true, autoLayout: true },
     });
     const again = await connectRoomAs(owner, roomId);
     sockets.push(again);
     expect(await again.next()).toMatchObject({
-      boardFeatures: { pen: false, autoLayout: true },
+      boardFeatures: { pen: true, autoLayout: true },
     });
-    setFeatures(a, { pen: false, autoLayout: false });
+    setFeatures(a, { pen: true, autoLayout: false });
     expect(
       (
         (await replyOf(b, "room:board-features-changed")) as {
@@ -174,42 +133,16 @@ describe("フリーボードの機能のオン・オフ", () => {
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
   });
 
-  it("始まった後のフリーボードでもその場で切り替えられ、切ったペンでは描けない", async () => {
-    const { a, b } = await setup();
+  it("前にペンを切って保存したフリーボードでも、描けて消しゴムで消せる", async () => {
+    const { roomId, a, b } = await setup();
     await startFree(a, b);
-    setFeatures(a, { pen: false });
-    await replyOf(b, "room:board-features-changed");
-    send(b, {
-      type: "stroke:add",
-      stroke: {
-        id: crypto.randomUUID(),
-        color: "black",
-        width: 4,
-        points: [0, 0, 10, 10],
-      },
-    });
-    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
-    setFeatures(b, { pen: true });
-    await replyOf(a, "room:board-features-changed");
-    send(b, {
-      type: "stroke:add",
-      stroke: {
-        id: crypto.randomUUID(),
-        color: "black",
-        width: 4,
-        points: [0, 0, 10, 10],
-      },
-    });
-    expect(await replyOf(a, "stroke:added")).toMatchObject({
-      type: "stroke:added",
-    });
-  });
-
-  it("ペンを切った板では、残っている線も消しゴムで消せない", async () => {
-    const { a, b } = await setup();
-    await startFree(a, b);
+    await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO board_features(id, pen) VALUES(1, 0) ON CONFLICT(id) DO UPDATE SET pen = 0",
+      ),
+    );
     const strokeId = crypto.randomUUID();
-    send(a, {
+    send(b, {
       type: "stroke:add",
       stroke: {
         id: strokeId,
@@ -218,12 +151,11 @@ describe("フリーボードの機能のオン・オフ", () => {
         points: [0, 0, 10, 10],
       },
     });
-    await replyOf(b, "stroke:added");
-    setFeatures(a, { pen: false });
-    await replyOf(b, "room:board-features-changed");
+    expect(await replyOf(a, "stroke:added")).toMatchObject({
+      type: "stroke:added",
+    });
     send(b, { type: "stroke:delete", strokeId });
-    expect(await replyOf(b, "error")).toMatchObject({ code: "forbidden" });
-    await expect(replyOf(a, "stroke:deleted")).rejects.toThrow();
+    expect(await replyOf(a, "stroke:deleted")).toMatchObject({ strokeId });
   });
 
   it("グループ分けは既定で使い、切ってもグループは消えず、切っている間はグループを変えられない。入れ直すと同じ形で戻る", async () => {
@@ -268,9 +200,9 @@ describe("フリーボードの機能のオン・オフ", () => {
     });
     expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
     // ペンだけを送る古い画面が変えても、切ったまま残る。
-    setFeatures(a, { pen: false });
+    setFeatures(a, { pen: true });
     expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
-      features: { pen: false, grouping: false },
+      features: { pen: true, grouping: false },
     });
     await replyOf(a, "room:board-features-changed");
     const again = await connectRoomAs(owner, roomId);
@@ -301,7 +233,7 @@ describe("フリーボードの機能のオン・オフ", () => {
     const { roomId, owner, a } = await setup();
     send(a, { type: "start_phase" });
     await replyOf(a, "phase:updated");
-    const started = setFeatures(a, { pen: false });
+    const started = setFeatures(a, { pen: true });
     expect(await replyOf(a, "error")).toMatchObject({
       code: "forbidden",
       operationId: started,

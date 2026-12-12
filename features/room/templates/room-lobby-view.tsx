@@ -17,7 +17,6 @@ import {
 } from "@/features/invite";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
-import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardModeControls } from "../logic/use-board-mode";
 import type { FlowStepsControls } from "../logic/use-flow-steps";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
@@ -83,7 +82,6 @@ export type RoomLobbyViewProps = {
   boardMode?: BoardModeControls;
   // 始めるフェーズ。渡さない画面や旧サーバーでは、アイデアだけ出すを選べない。
   startPhase?: StartPhaseControls;
-  boardFeatures?: BoardFeatureControls;
   noteStyle?: NoteStyleControls;
   connectedUserIds?: readonly string[];
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
@@ -123,7 +121,6 @@ export function RoomLobbyView({
   recipeConsult,
   boardMode,
   startPhase,
-  boardFeatures,
   noteStyle,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
@@ -361,11 +358,6 @@ export function RoomLobbyView({
           onStartPhaseChange={startPhase?.change}
           startPhaseDisabled={
             !startPhase || startPhase.disabled || isStarting || isLeaving
-          }
-          boardFeatures={boardFeatures?.features}
-          onBoardFeaturesChange={boardFeatures?.change}
-          boardFeaturesDisabled={
-            !boardFeatures || boardFeatures.disabled || isStarting || isLeaving
           }
           noteStyle={noteStyle?.noteStyle}
           onNoteStyleChange={noteStyle?.change}

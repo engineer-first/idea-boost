@@ -336,23 +336,17 @@ describe("フリーボードの図形と文字", () => {
     expect(await liveCount(roomId)).toBe(1);
   });
 
-  it("ペンを切ったフリーボードでは、置く・直す・消す・戻すを受けない", async () => {
+  it("前にペンを切って保存したフリーボードでも、置ける", async () => {
     const { roomId, a } = await setup("free");
     await runInRoomDO(roomId, (_room, state) =>
       state.storage.sql.exec(
         "INSERT INTO board_features(id, pen) VALUES(1, 0) ON CONFLICT(id) DO UPDATE SET pen = 0",
       ),
     );
-    const shape = rect();
-    for (const message of [
-      { type: "shape:add", shape },
-      { type: "shape:update", shapes: [{ ...shape, z: 1 }] },
-      { type: "shape:delete", shapeIds: [shape.id] },
-      { type: "shape:restore", shapeIds: [shape.id] },
-    ]) {
-      send(a, message);
-      expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
-    }
+    send(a, { type: "shape:add", shape: rect() });
+    expect(await replyOf(a, "shape:added")).toMatchObject({
+      type: "shape:added",
+    });
   });
 
   it("消した物を戻すと板の上限を超えるときは、戻さずに知らせる", async () => {

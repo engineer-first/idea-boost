@@ -5502,7 +5502,7 @@ describe("キャンバス入力の統合", () => {
       "select",
     );
   });
-  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。枝を切ると線もボタンも出さない", () => {
+  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。前に枝を切った部屋でも出し、フリーボードの外では出さない", () => {
     const notes = buildNotes(3).map((note) => ({
       ...note,
       visibility: "shared" as const,
@@ -5542,8 +5542,7 @@ describe("キャンバス入力の統合", () => {
         }}
       />,
     );
-    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "枝をたたむ" })).toBeNull();
+    expect(screen.getAllByTestId("board-branch")).toHaveLength(2);
     rerender(<TestBoardView {...props} phase={buildPhaseStep(3)} />);
     expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
   });

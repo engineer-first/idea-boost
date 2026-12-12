@@ -1,18 +1,19 @@
 // フリーボードで使う機能のオン・オフ。開始待ちでもその場でも、中の参加者なら誰でも切り替えられる。
-// 切った機能は道具の列から外す。機能を足すときは、既定で使う（true）かを決めてここに足す。
+// 機能を足すときは、既定で使う（true）かを決めてここに足す。
+// ペン・置き場所を選ぶ（書いた付箋を手元に置く）・枝は、選ばせる意味がないので切り替えず、
+// フリーボードでいつも使う（2026-12-12 オーナーの依頼）。前に切って保存したルームも使える。
 import { z } from "zod";
 
 export const BoardFeaturesSchema = z.strictObject({
+  // 前からの形。ペンしか知らない古い画面が部屋を読めるよう、サーバーはいつも true を送る。
+  // 届いた値は見ない（ペンはいつも使う）。
   pen: z.boolean(),
-  // 書いた付箋をいったん手元（書く欄のすぐ上）に置き、触れば人が置き、触らなければアプリが置く。
-  // 既定で使う。ペンしか知らない古い画面が知らない名前で止まらないよう、サーバーは切ったときだけ
-  // false を送る（無い＝使う）。画面から送らないときは、今の設定を変えない。
+  // 前からの形（置き場所を選ぶ・枝）。残した流れや古い画面が送ってくるので受けるが、読まずに捨てる。
   hold: z.boolean().optional(),
-  // 付箋から付箋へ枝を伸ばす・つなぐ・たたむ道具。既定で使う。hold と同じく、古い画面が止まらないよう
-  // サーバーは切ったときだけ false を送る（無い＝使う）。
   branch: z.boolean().optional(),
   // グループ分け（グループの枠・名前・グループにする操作・AI でグループ分け）。既定で使う。
-  // 切ってもグループは消さず、入れ直すと同じ形で出す。hold と同じく、切ったときだけ false を送る。
+  // 切ってもグループは消さず、入れ直すと同じ形で出す。古い画面が知らない名前で止まらないよう、
+  // サーバーは切ったときだけ false を送る（無い＝使う）。画面から送らないときは、今の設定を変えない。
   // 道具の「…」ではなく、右上の「タイマー・投票・決定」の欄で切り替える。
   grouping: z.boolean().optional(),
   // 付箋を枝の形で自動に並べる（親は子の並びの真ん中、子は親の右）。画面からはマインドマップで作るときだけ
@@ -29,22 +30,15 @@ export type BoardFeatures = z.infer<typeof BoardFeaturesSchema>;
 // サーバーから届く機能。後から足した名前を知らない画面でも部屋を読めるよう、知らない名前は捨てて読む
 // （送る側の BoardFeaturesSchema は知らない名前を受けない）。
 export const BoardFeaturesStateSchema = z.object(BoardFeaturesSchema.shape);
-export type BoardFeature = keyof BoardFeatures;
-
-export const BOARD_FEATURE_NAMES = [
-  "pen",
-  "hold",
-  "branch",
-] as const satisfies readonly BoardFeature[];
 
 export const DEFAULT_BOARD_FEATURES: BoardFeatures = { pen: true };
 
 // 欠落（旧サーバー・送らない既定の機能）は既定のとおりに使える。
 export function isBoardFeatureOn(
   features: BoardFeatures | undefined,
-  feature: Exclude<BoardFeature, "autoLayout">,
+  feature: "grouping" | "groupingEditable",
 ): boolean {
-  return (features ?? DEFAULT_BOARD_FEATURES)[feature] ?? true;
+  return features?.[feature] ?? true;
 }
 
 // 枝の形で自動に並べるのは、入れたときだけ（欠落は使わない）。

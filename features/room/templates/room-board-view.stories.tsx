@@ -2687,18 +2687,6 @@ const FREE_BOARD_STROKES = [
   }),
 ];
 
-// フリーボードでペンを切ったところ。道具の列にペンが無く、最後に「…」だけ残る。
-export const FreeBoardPenOff: Story = {
-  name: "フリーボード：ペンなし",
-  args: {
-    ...FreeBoard.args,
-    onAddStroke: fn(),
-    onEraseStrokes: fn(),
-    onRestoreStrokes: fn(),
-    boardFeatures: { features: { pen: false }, disabled: false, change: fn() },
-  },
-};
-
 // フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）の右に、子の書きかけをその場に出した。
 // 書きかけはほかの付箋に重ならない所に置く。
 const BRANCH_ROOT = buildNote({

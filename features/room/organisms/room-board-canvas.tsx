@@ -30,7 +30,7 @@ import {
   NOTE_WIDTH,
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
-import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
+import { isAutoLayoutOn } from "@/contracts/board-features";
 import {
   type BoardShape,
   type BoardShapeFill,
@@ -690,7 +690,7 @@ export function RoomBoardCanvas({
     notesRef.current = notes;
     onSelectRef.current = onSelect;
   });
-  const freeBoardFeatures = phase.kind === "free" ? boardFeatures : undefined;
+  const isFreeBoard = phase.kind === "free";
   // 盤面全体を見たままの PDF・画像にする。描くのは手元のブラウザで、重い処理は押したときだけ読み込む。
   const exportBoardAs = useCallback(
     async (format: BoardExportFormat) => {
@@ -714,14 +714,11 @@ export function RoomBoardCanvas({
     },
     [boardScrollerRef],
   );
-  // 操作欄を描き直さないよう、道具の項目は機能の設定が変わったときだけ作り直す。
+  // 操作欄を描き直さないよう、道具の項目は保存の操作が変わったときだけ作り直す。
   const moreTools = useCallback(
     (buttonClassName: string) =>
-      freeBoardFeatures ? (
+      isFreeBoard ? (
         <BoardToolsMenu
-          features={freeBoardFeatures.features}
-          disabled={freeBoardFeatures.disabled}
-          onChange={freeBoardFeatures.change}
           onCopyText={() =>
             navigator.clipboard.writeText(formatFreeBoardText(notesRef.current))
           }
@@ -729,7 +726,7 @@ export function RoomBoardCanvas({
           buttonClassName={buttonClassName}
         />
       ) : null,
-    [freeBoardFeatures, exportBoardAs],
+    [isFreeBoard, exportBoardAs],
   );
   const canvasMessages = useTranslations("app.boardCanvas");
   const flowSteps = useBoardFlowSteps();
@@ -743,10 +740,7 @@ export function RoomBoardCanvas({
   const [writingExpanded, setWritingExpanded] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
-  const penAvailable =
-    phase.kind === "free" &&
-    onAddStroke !== undefined &&
-    isBoardFeatureOn(boardFeatures?.features, "pen");
+  const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   const penActive = penAvailable && interactionTool === "pen";
   const pen = usePenTool({
     penActive,
@@ -826,10 +820,7 @@ export function RoomBoardCanvas({
     history: penActive && !isDisconnected ? penHistory : null,
   });
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
-  const branchAvailable =
-    phase.kind === "free" &&
-    onGrowBranch !== undefined &&
-    isBoardFeatureOn(boardFeatures?.features, "branch");
+  const branchAvailable = phase.kind === "free" && onGrowBranch !== undefined;
   const [collapsedBranches, setCollapsedBranches] =
     useState<ReadonlySet<string>>(NO_HIDDEN_NOTES);
   const hiddenNoteIds = branchAvailable
@@ -865,8 +856,7 @@ export function RoomBoardCanvas({
     phase.kind === "free" &&
     onPlaceNotes !== undefined &&
     !penActive &&
-    !freeVoting &&
-    isBoardFeatureOn(boardFeatures?.features, "hold");
+    !freeVoting;
   const hold = useFreeBoardHold({
     createdNoteId: noteCreationReceipt?.noteId ?? null,
     enabled: holdEnabled,
@@ -2400,7 +2390,7 @@ export function RoomBoardCanvas({
           aiTool={phase.kind === "free" ? aiTool : undefined}
           imageTool={phase.kind === "free" ? boardImages?.tool : undefined}
           promptTool={phase.kind === "free" ? promptTool : undefined}
-          moreTools={freeBoardFeatures ? moreTools : undefined}
+          moreTools={isFreeBoard ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
             liveCamera

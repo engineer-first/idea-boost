@@ -7225,37 +7225,6 @@ describe("フリーボード", () => {
       expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
     });
 
-    it("枝の道具を切った部屋では、置いた付箋を選ばず、後で枝を戻しても選択を奪わない", () => {
-      savePendingMindMapCenter(ROOM_ID);
-      const { socket } = connectWithSnapshot([], {
-        phase: { kind: "free" },
-        timer: { status: "idle" },
-        roomName: "新しい機能",
-        boardFeatures: { pen: true, branch: false },
-      });
-      const [create] = creates(socket);
-      act(() =>
-        socket.simulateServerMessage({
-          type: "note:inserted",
-          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
-          operationId: create.operationId,
-        }),
-      );
-      act(() =>
-        socket.simulateServerMessage({
-          type: "room:board-features-changed",
-          features: { pen: true },
-        }),
-      );
-      expect(screen.getByTestId("note-card")).not.toHaveAttribute(
-        "data-selected",
-        "true",
-      );
-      expect(
-        screen.queryByRole("textbox", { name: "枝の先に書く" }),
-      ).not.toBeInTheDocument();
-    });
-
     it("流れに沿う進め方で始めた部屋では控えを捨て、後でフリーボードになっても置かない", () => {
       savePendingMindMapCenter(ROOM_ID);
       connectWithSnapshot([], { roomName: "新しい機能" });
@@ -8023,37 +7992,15 @@ describe("フリーボード", () => {
       expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
     });
 
-    it("手元にある間にほかの人が「置き場所を選ぶ」を切ったら、待たずに板へ入れる", () => {
-      const { socket } = connectWithSnapshot([], {
-        phase: { kind: "free" },
-        timer: { status: "idle" },
-      });
-      post(socket, NOTE_ID, "駅前で朝市");
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
-      act(() =>
-        socket.simulateServerMessage({
-          type: "room:board-features-changed",
-          features: { pen: true, hold: false },
-          operationId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
-        }),
-      );
-      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
-    });
-
-    it("「置き場所を選ぶ」を切った板では手元に置かず、すぐ板に出す", () => {
+    it("前に「置き場所を選ぶ」を切った部屋でも、書いた付箋はいったん手元に置く", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
         boardFeatures: { pen: true, hold: false },
       });
       post(socket, NOTE_ID, "駅前で朝市");
-      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
-      fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-      expect(
-        screen.getByRole("checkbox", { name: "置き場所を選ぶ" }),
-      ).not.toBeChecked();
+      expect(screen.getByTestId("free-board-held-note")).toBeInTheDocument();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
     });
   });
 
@@ -8678,7 +8625,7 @@ describe("フリーボード", () => {
       window.matchMedia = original;
     });
 
-    it("ペンを選んで描け、もう一度押すとやめる。「…」から使う道具を開ける", () => {
+    it("ペンを選んで描け、もう一度押すとやめる。「…」に使う道具の切り替えは無い", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
@@ -8716,7 +8663,7 @@ describe("フリーボード", () => {
       fireEvent.click(pen);
       expect(pen).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-      expect(screen.getByRole("checkbox", { name: "ペン" })).toBeChecked();
+      expect(screen.queryByRole("checkbox", { name: "ペン" })).toBeNull();
     });
 
     it("付箋をタップすると選んだ付箋の操作が出て、「付箋を足して選ぶ」で 2 枚目も選び、横に並べられる", () => {
@@ -8831,33 +8778,16 @@ describe("フリーボード", () => {
     );
   });
 
-  it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
-    const { socket } = connectWithSnapshot([], {
+  it("前にペンを切った部屋でも、ペンのボタンを出して描ける", () => {
+    connectWithSnapshot([], {
       phase: { kind: "free" },
       timer: { status: "idle" },
+      boardFeatures: { pen: false },
     });
     fireEvent.click(screen.getByRole("button", { name: "ペン" }));
-    fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-    const pen = screen.getByRole("checkbox", { name: "ペン" });
-    expect(pen).toBeChecked();
-    fireEvent.click(pen);
-    const sent = socket.sent
-      .map((raw) => JSON.parse(raw))
-      .filter((message) => message.type === "room:board-features");
-    expect(sent).toEqual([
-      expect.objectContaining({ features: { pen: false } }),
-    ]);
-    act(() =>
-      socket.simulateServerMessage({
-        type: "room:board-features-changed",
-        features: { pen: false },
-        operationId: sent[0].operationId,
-      }),
-    );
-    expect(screen.queryByRole("button", { name: "ペン" })).toBeNull();
     expect(screen.getByTestId("board-scroller")).toHaveAttribute(
       "data-interaction-tool",
-      "select",
+      "pen",
     );
   });
 });

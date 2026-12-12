@@ -259,8 +259,7 @@
       "legend": "進め方",
       "flow": "課題からアイデアまで",
       "ideas": "アイデアだけ出す",
-      "free": "フリーボード",
-      "freeHint": "書いた付箋がすぐ全員の板に出ます。置き場所はアプリが決めます。"
+      "free": "フリーボード"
     },
     "skipStep": "{step}を外す",
     "skipStepShort": "このステップを外す",
@@ -2055,9 +2054,6 @@
       "redoName": "やり直す"
     },
     "features": {
-      "legend": "使う道具",
-      "pen": "ペン",
-      "hold": "置き場所を選ぶ",
       "menu": "ほかの道具",
       "failed": "使う道具を変えられませんでした。",
       "copyText": "付箋を文字でコピー",
@@ -2066,8 +2062,7 @@
       "savePdf": "PDF で保存",
       "savePng": "画像で保存",
       "saved": "保存しました",
-      "saveFailed": "保存できませんでした",
-      "branch": "枝"
+      "saveFailed": "保存できませんでした"
     },
     "selection": {
       "label": "選んだ付箋",
@@ -2084,7 +2079,8 @@
       "legend": "付箋の形",
       "sticky": "付箋",
       "bubble": "ふきだし",
-      "failed": "付箋の形を変えられませんでした。"
+      "failed": "付箋の形を変えられませんでした。",
+      "sample": "いいね！"
     },
     "branch": {
       "grow": "枝を伸ばす",

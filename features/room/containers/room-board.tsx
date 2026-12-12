@@ -26,7 +26,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
+import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
   type ContinuationCard,
@@ -391,7 +391,7 @@ export function RoomBoard({
     blocked: isLeaving || roomState.outcomePublished,
     send,
   });
-  // フリーボードの最中に、使う道具をその場で切り替える。
+  // フリーボードの最中に、グループ分けなどの機能をその場で切り替える。
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
@@ -513,8 +513,7 @@ export function RoomBoard({
       connectionStatus === "open" &&
       roomState.boardMode === "free" &&
       roomState.phase.kind === "free" &&
-      isAutoLayoutOn(roomState.boardFeatures) &&
-      isBoardFeatureOn(roomState.boardFeatures, "branch"),
+      isAutoLayoutOn(roomState.boardFeatures),
     read: () => mindMapHistoryStateRef.current,
   });
   // マインドマップの部屋で、戻した順（マインドマップの操作か、それ以外か）。やり直すは新しい順にたどる。
@@ -1232,12 +1231,11 @@ export function RoomBoard({
     [candidates.notes],
   );
   // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
-  // 盤面が並べるとき（フリーボードの最中で、枝の道具を使う）と同じ条件にする。
+  // 盤面が並べるとき（フリーボードの最中）と同じ条件にする。
   const mindMapLayoutOn =
     roomState.boardMode === "free" &&
     roomState.phase.kind === "free" &&
-    isAutoLayoutOn(roomState.boardFeatures) &&
-    isBoardFeatureOn(roomState.boardFeatures, "branch");
+    isAutoLayoutOn(roomState.boardFeatures);
   const boardNotes = useMindMapNotes(sharedBoardNotes, shownBranches, {
     on: mindMapLayoutOn,
     noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
@@ -1325,10 +1323,7 @@ export function RoomBoard({
     shapes: roomState.shapes,
     send,
     connected: connectionStatus === "open",
-    enabled:
-      roomState.phase.kind === "free" &&
-      !roomState.outcomePublished &&
-      isBoardFeatureOn(roomState.boardFeatures, "pen"),
+    enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
   });
   const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
   const boardImageTexts = useBoardImageTexts({

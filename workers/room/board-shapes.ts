@@ -1,9 +1,7 @@
 // フリーボードの図形・線・矢印・文字（ADR 0060）。1 つの物を 1 行にし、在籍する参加者全員に届ける。
 // 物は誰でも動かし・直し・消せる（人が置いた物も AI が置いた物も同じ）。消した物は控え（deleted_at）として残し、
 // 取り消しで戻す。置いた人は取り消しのために持ち、在籍者には届く（画面には名前を出さない）。
-// ペンを切ったフリーボードでは、ペンの線と同じく置くのも直すのも消すのも受けない。
 
-import { isBoardFeatureOn } from "../../contracts/board-features";
 import {
   BOARD_SHAPE_LIMIT,
   BOARD_SHAPE_Z_LIMIT,
@@ -14,7 +12,6 @@ import {
 } from "../../contracts/board-shape";
 import { NOTE_UNDELETE_WINDOW_MS } from "../../contracts/note-undelete";
 import type { ServerMessage } from "../../contracts/room-protocol";
-import { getBoardFeatures } from "./board-features-store";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
@@ -144,8 +141,7 @@ function canEdit(ctx: HandlerCtx): boolean {
   return (
     ctx.authorizeMutation?.() !== false &&
     isMember(ctx.sql, ctx.userId) &&
-    getPhase(ctx.sql).kind === "free" &&
-    isBoardFeatureOn(getBoardFeatures(ctx.sql), "pen")
+    getPhase(ctx.sql).kind === "free"
   );
 }
 

@@ -5,7 +5,7 @@ import { BoardToolsMenu } from "./board-tools-menu";
 const meta = {
   title: "Room/BoardToolsMenu",
   component: BoardToolsMenu,
-  args: { features: { pen: true }, disabled: false, onChange: fn() },
+  args: { onCopyText: fn(async () => {}), onExport: fn(async () => {}) },
   decorators: [
     (Story) => (
       <div style={{ padding: 16, height: 200 }}>
@@ -17,28 +17,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 開いたところ。使っている道具に印が付く。
+// 開いたところ。道具のオン・オフは無く、文字でコピーと保存だけを並べる。
 export const Open: Story = {
   name: "開いたところ",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
+    const body = within(document.body);
     await expect(
-      within(document.body).getByRole("checkbox", { name: "ペン" }),
-    ).toBeChecked();
-  },
-};
-
-// ペンを外したところ。
-export const PenOff: Story = {
-  name: "ペンを外した",
-  args: { features: { pen: false } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
-    await expect(
-      within(document.body).getByRole("checkbox", { name: "ペン" }),
-    ).not.toBeChecked();
+      body.getByRole("button", { name: "付箋を文字でコピー" }),
+    ).toBeVisible();
+    await expect(body.queryByRole("checkbox")).toBeNull();
   },
 };
 
@@ -100,18 +89,5 @@ export const ExportFailed: Story = {
     await userEvent.click(body.getByRole("button", { name: "画像で保存" }));
     await expect(args.onExport).toHaveBeenCalledWith("png");
     await expect(await body.findByText("保存できませんでした")).toBeVisible();
-  },
-};
-
-// 「置き場所を選ぶ」を切ったところ。書いた付箋は手元に置かず、すぐ板に出る。
-export const HoldOff: Story = {
-  name: "置き場所を選ぶを切った",
-  args: { features: { pen: true, hold: false } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "ほかの道具" }));
-    await expect(
-      within(document.body).getByRole("checkbox", { name: "置き場所を選ぶ" }),
-    ).not.toBeChecked();
   },
 };
