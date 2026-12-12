@@ -2,7 +2,7 @@
 
 この文書を Issue の種類・作成・状態・自動化に関する正本とする。対象は `engineer-first/idea-boost` と、組織 Project [idea-flow-app (#3)](https://github.com/orgs/engineer-first/projects/3)。Project 名は旧来のままだが、運用対象リポジトリは `idea-boost`。
 
-記述の責務・粒度・良い例と悪い例は[Issue記述ルール](issue-writing.md)を正本とする。PBI・TaskはWhyを中心に短く起票し、PBIではユーザーに提供したい体験を伝える。How・具体仕様・少数の完成判断は担当者とAIが必要に応じて追記する。タイトルはIssueのタイトル欄だけに置く。
+本文の書き方は[Issue記述ルール](issue-writing.md)に従い、Whyを短く書く。
 
 ## Issue Type
 

@@ -14,7 +14,6 @@ import {
   decideRelease,
   decideReplan,
   isFailingPr,
-  isIntakeCandidate,
   isReady,
   isScrumRecord,
   isSelectableProposal,
@@ -81,16 +80,6 @@ describe("decidePatrol: 前回の巡回から画面か境界が変わり、所�
   });
 });
 
-const intake = (over = {}) => ({
-  number: 1,
-  title: "人の Issue",
-  url: "u/1",
-  labels: [] as string[],
-  assignees: [] as string[],
-  authorAssociation: "MEMBER",
-  ...over,
-});
-
 describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task）は仕様でも指示でもない", () => {
   it("PBI 型、親が PBI の Issue、scrum-record ラベルの Issue は記録", () => {
     expect(isScrumRecord({ labels: [], issueType: "PBI" })).toBe(true);
@@ -103,19 +92,6 @@ describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task�
     expect(isScrumRecord({ labels: [], issueType: "Task" })).toBe(false);
     expect(isScrumRecord({ labels: ["bug"], issueType: "Bug" })).toBe(false);
   });
-  it("人の Issue の取り込み（intake）でも記録を拾わない", () => {
-    const i = intake({ issueType: "PBI" });
-    expect(isIntakeCandidate(i, ACTOR)).toBe(false);
-    expect(
-      isIntakeCandidate(
-        intake({ issueType: "Task", parentType: "PBI" }),
-        ACTOR,
-      ),
-    ).toBe(false);
-    expect(isIntakeCandidate(intake({ labels: ["scrum-record"] }), ACTOR)).toBe(
-      false,
-    );
-  });
   it("replan は記録の提案を選ばない", () => {
     expect(
       isSelectableProposal(
@@ -126,39 +102,6 @@ describe("isScrumRecord: 学校のスクラム用の記録（PBI・その Task�
         NOW,
       ),
     ).toBe(false);
-  });
-});
-
-describe("isIntakeCandidate: replan が loop:ready を付けるか決める人の Issue", () => {
-  it("メンバーが書き、担当がオーナーか未設定で、止める印が無く、まだ列に入っていないものだけ", () => {
-    expect(isIntakeCandidate(intake(), ACTOR)).toBe(true);
-    for (const a of ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR"])
-      expect(isIntakeCandidate(intake({ authorAssociation: a }), ACTOR)).toBe(
-        false,
-      );
-    expect(isIntakeCandidate(intake({ assignees: ["teammate"] }), ACTOR)).toBe(
-      false,
-    );
-    expect(isIntakeCandidate(intake({ assignees: [ACTOR] }), ACTOR)).toBe(true);
-    for (const l of [
-      "loop:ready",
-      "claimed",
-      "blocked",
-      "loop:skip",
-      "loop:hold",
-      "loop:proposal",
-      "loop:stop",
-      "loop:log",
-      "needs-human",
-    ])
-      expect(isIntakeCandidate(intake({ labels: [l] }), ACTOR)).toBe(false);
-  });
-  it("人の open PR が紐づいていれば取り込まない（ループの PR だけは数えない）", () => {
-    const linked = (author: string, labels: string[]) =>
-      intake({ linkedPrs: [{ author, labels }] });
-    expect(isIntakeCandidate(linked("teammate", ["loop"]), ACTOR)).toBe(false);
-    expect(isIntakeCandidate(linked(ACTOR, []), ACTOR)).toBe(false);
-    expect(isIntakeCandidate(linked(ACTOR, ["loop"]), ACTOR)).toBe(true);
   });
 });
 
@@ -620,21 +563,25 @@ describe("decideReplan: 材料があるときだけ起こし、列が少ない�
     expect(
       decideReplan({
         ...none,
-        intake: 0,
         proposals: 0,
         blocked: 0,
         staleClaims: 0,
       }).run,
     ).toBe(false);
   });
-  it("取り込む人の Issue・選べる提案・詰まり・止まった着手のどれかがあれば起こす", () => {
-    expect(decideReplan({ ...none, intake: 1 }).run).toBe(true);
+  it("選べる提案・詰まり・止まった着手のどれかがあれば起こす", () => {
     expect(decideReplan({ ...none, proposals: 1 }).run).toBe(true);
     expect(decideReplan({ ...none, blocked: 1 }).run).toBe(true);
     expect(decideReplan({ ...none, staleClaims: 1 }).run).toBe(true);
   });
   it("止められていれば起こさない", () => {
-    expect(decideReplan({ stopped: true, intake: 3 }).run).toBe(false);
+    expect(decideReplan({ stopped: true, blocked: 3 }).run).toBe(false);
+  });
+  it("ラベルの無い人の Issue は材料にしない（loop:* の付いた Issue だけを拾う）", () => {
+    const withIntake = { ...none, intake: 2 } as Parameters<
+      typeof decideReplan
+    >[0];
+    expect(decideReplan(withIntake).run).toBe(false);
   });
 });
 
@@ -728,17 +675,6 @@ describe("起こす理由に対象の番号を含め、周回が探し直さず�
       decideBuild({ ...build, ready: 7, readyNumbers: [1, 2, 3, 4, 5, 6, 7] })
         .reason,
     ).toBe("拾える loop:ready が 7 件（#1, #2, #3, #4, #5 ほか2件）");
-  });
-  it("replan は、取り込む人の Issue があれば番号を出して起こす", () => {
-    const d = decideReplan({
-      stopped: false,
-      intake: 2,
-      intakeNumbers: [10, 11],
-    });
-    expect(d).toEqual({
-      run: true,
-      reason: "取り込む人の Issue が 2 件（#10, #11）",
-    });
   });
   it("replan は blocked・止まった着手・選べる提案の番号を出す", () => {
     expect(

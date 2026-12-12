@@ -10,7 +10,7 @@
    - `retry-record`：`npm run release:operator -- retry-record --confirm`
    - `deployment-failed`：失敗した job のログを読み、リリース運用の「失敗時の判断」に従う。コードの問題なら develop で直す PR を出してマージし（README のマージの決まり）、次の便に任せる。自動で全再実行しない
      - gate（品質ゲート・`browser`）で止まった失敗は、直す PR が develop に入ると status が `ready` に戻る。そのまま次の便で出す
-     - `browser` が落ちたとき：その run の `browser-report` の Summary に、本物（やり直しでも落ちた）のテスト、揺れ、原因の PR の候補（本物の spec の画面に import の段数が近い順）、前の便から入った commit が出ている。候補の上から diff を読んで原因の PR を決め、直す PR が小さければ直してマージし、決められない・この周回で直せないときは原因の PR を revert する PR をマージする。マージしたら develop の CI が緑になるのを待って 1 に戻り、次の便を待たずに臨時の便を出す。どちらもできなければ、`gh issue create --type Bug --label loop:ready,P1,train-blocker` で、本物のテスト・候補の PR・run の URL と「直しがマージされ、臨時の便で本番に出る」を受け入れ条件に書いて積み、終わる（build が拾う）
+     - `browser` が落ちたとき：その run の `browser-report` の Summary に、本物（やり直しでも落ちた）のテスト、揺れ、原因の PR の候補（本物の spec の画面に import の段数が近い順）、前の便から入った commit が出ている。候補の上から diff を読んで原因の PR を決め、直す PR が小さければ直してマージし、決められない・この周回で直せないときは原因の PR を revert する PR をマージする。マージしたら develop の CI が緑になるのを待って 1 に戻り、次の便を待たずに臨時の便を出す。どちらもできなければ、`gh issue create --type Bug --label loop:ready,P1,train-blocker` で、本物のテスト・候補の PR・run の URL と「直しがマージされ、臨時の便で本番に出る」ことを書いて積み、終わる（build が拾う）
    - `ready`：次へ
 3. 止める条件：open な `P0` Issue がある、develop の最新の CI が赤。当たれば理由を記録して終わる
 4. 説明を書く：snapshot の PR 本文・commit・patch を根拠に、skill の「内容の確認と編集」の形で `.release-history/draft.json`（`{ snapshot, plan }`）を作る。`savedPlan` があればそれを使う。PR タイトルを並べただけにしない。依存更新は破壊的変更を読み、未対応の破壊的変更があれば今回は公開せず、直す PR を出してマージし、次の便に任せる
