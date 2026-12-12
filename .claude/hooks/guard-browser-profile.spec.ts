@@ -26,6 +26,10 @@ describe("guard-browser-profile", () => {
     "orca storage local clear & orca cookie delete --name a --page p",
     'echo "$(orca cookie delete --name "a")"',
     'echo "x $(echo "$(orca storage local clear)")"',
+    "# don't touch Default\norca storage local clear",
+    "echo it\\'s; orca storage local clear",
+    'echo \\"; orca storage local clear',
+    "# don't\norca storage local clear\n# it's",
   ])("%s を止める", (command) => {
     const result = guard(command);
     expect(result.status).toBe(2);

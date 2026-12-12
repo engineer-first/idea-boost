@@ -37,15 +37,18 @@ BLOCKED=$(
           }
           $i++; $out .= "Q"; next;
         }
+        if ($c eq "\\") { $out .= substr($s, $i, 2); $i += 2; next }    # 引用符の外のエスケープ
+        if ($c eq "#" && ($i == 0 || substr($s, $i - 1, 1) =~ /[\s;&|()]/)) {  # コメントは行末まで
+          my $e = index($s, "\n", $i); $i = $e < 0 ? length $s : $e; next;
+        }
         $out .= $c; $i++;
       }
       return join("\n", $out, @cmds);
     }
     s/<<-?\s*([\x27"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2[ \t]*(?:\n|$)/$3\n/gs; # heredoc の本文（開始行の残りは見る）
     s/\\\n/ /g;                                                          # 行の継ぎ
-    # 引用符の中を Q に置き換える。二重引用符の中の $( ) とバッククォートはコマンドなので、末尾の行に足して見る
+    # 引用符の中を Q に置き換え、コメントを消す。二重引用符の中の $( ) とバッククォートはコマンドなので、末尾の行に足して見る
     $_ = unquote($_);
-    s/(^|\s)#[^\n]*/$1/g;                                                # コメント
     for my $seg (split /\n|&&|\|\||;|\||&|\$\(|`|\(|\)/) {
       next unless $seg =~ /(^|\s)orca\s+(cookie\s+delete|storage\s+(local|session)\s+clear)\b/;
       next if $seg =~ /\s--page(\s|=)/;
