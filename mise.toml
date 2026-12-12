@@ -5,3 +5,5 @@
 "npm:npm" = "12.2.3"
 node = "26"
 tbls = "1.97.0"
+# commit に秘密の値が混ざっていないかを pre-commit と CI で調べる（.gitleaks.toml）
+gitleaks = "8.30.1"
