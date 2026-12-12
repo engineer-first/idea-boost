@@ -2,34 +2,34 @@
 
 [README](README.md) は全ループが毎周読む核（安全の決まり・リスク段階・マージの決まり・止まり方）。この文書は、各ループの[指示書](prompts/)が「この周回で読む参照」に名指しした節だけを読む。全部を通して読まない。
 
-| 節                                                         | 読むループ                                               |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| [文書の地図](#文書の地図)・[ADR の索引](#adr-の索引)       | どの文書・判断に当たるか探すとき                         |
-| [ループの一覧](#ループの一覧)                              | 一覧・頻度・モデルを変えるとき（人・保守）               |
-| [ループが決めてよいこと](#ループが決めてよいこと)          | build・patrol・replan（polish）                          |
-| [今の注力](#今の注力)                                      | build・patrol・replan（polish）                          |
-| [改善の種](#改善の種)                                      | replan                                                   |
-| [付箋の移動を数える](#付箋の移動を数える)                  | 移動に関わるコードが変わったときの build・patrol、replan |
-| [人の判断待ちにしない PR](#人の判断待ちにしない-pr)        | 止まっている PR を流す build                             |
-| [列車の決まり](#列車の決まり)                              | release                                                  |
-| [R3 の線引き](#r3-の線引き)・[人に頼むとき](#人に頼むとき) | R3 かどうか迷ったとき、`needs-human` を付けるとき        |
-| [秘密の置き場](#秘密の置き場)                              | 秘密（トークン・API キー）を使うとき                     |
-| [チームとの約束](#チームとの約束)・[ラベル](#ラベル)       | ラベルの意味を確かめるとき                               |
-| [待ち行列](#待ち行列)                                      | build・patrol・replan・release                           |
-| [完成とは何か](#完成とは何か)                              | 周回では読まない                                         |
+| 節 | 読むループ |
+| - | - |
+| [文書の地図](#文書の地図)・[ADR の索引](#adr-の索引) | どの文書・判断に当たるか探すとき |
+| [ループの一覧](#ループの一覧) | 一覧・頻度・モデルを変えるとき（人・保守） |
+| [ループが決めてよいこと](#ループが決めてよいこと) | build・patrol・replan（polish） |
+| [今の注力](#今の注力) | build・patrol・replan（polish） |
+| [改善の種](#改善の種) | replan |
+| [付箋の移動を数える](#付箋の移動を数える) | 移動に関わるコードが変わったときの build・patrol、replan |
+| [人の判断待ちにしない PR](#人の判断待ちにしない-pr) | 止まっている PR を流す build |
+| [列車の決まり](#列車の決まり) | release |
+| [R3 の線引き](#r3-の線引き)・[人に頼むとき](#人に頼むとき) | R3 かどうか迷ったとき、`needs-human` を付けるとき |
+| [秘密の置き場](#秘密の置き場) | 秘密（トークン・API キー）を使うとき |
+| [チームとの約束](#チームとの約束)・[ラベル](#ラベル) | ラベルの意味を確かめるとき |
+| [待ち行列](#待ち行列) | build・patrol・replan・release |
+| [完成とは何か](#完成とは何か) | 周回では読まない |
 
 ## 文書の地図
 
-| 文書                                                 | 中身                                                                                                  |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [README](README.md)                                  | 全ループが毎周読む核：原則、安全の決まり、リスク段階、マージの決まり、止まり方、読む量を絞る（正本）  |
-| この参照                                             | 必要なときだけ読む細目：ループの一覧、ループが決めてよいこと、今の注力、各ループの決まり              |
-| [completion.json](completion.json)                   | 完成台帳。壊れていたら困る約束と、その確かめ方                                                        |
-| [ux-rubric.md](ux-rubric.md)                         | 利用者の旅、所見の重大度、分かりやすさの原則                                                          |
-| [writing.md](writing.md)                             | ループが書く Issue と PR の本文の形、仕組みの図の書き方、画面の撮り方（枠・モック）、画像の添付       |
-| [note-move-reliability.md](note-move-reliability.md) | 付箋の移動の失敗を数える方法、原因の台帳、下限（[note-move-baseline.json](note-move-baseline.json)）  |
-| [prompts/](prompts/)                                 | 各ループが毎回読む指示書（1周＝1ファイルを読んで1仕事）                                               |
-| [scripts/loop/](../../scripts/loop/)                 | 起こすかどうかの判定（precheck）、build が流す1件と着手（`next build`・`claim`）、worktree の後片付け |
+| 文書 | 中身 |
+| - | - |
+| [README](README.md) | 全ループが毎周読む核：原則、安全の決まり、リスク段階、マージの決まり、止まり方、読む量を絞る（正本） |
+| この参照 | 必要なときだけ読む細目：ループの一覧、ループが決めてよいこと、今の注力、各ループの決まり |
+| [completion.json](completion.json) | 完成台帳。壊れていたら困る約束と、その確かめ方 |
+| [ux-rubric.md](ux-rubric.md) | 利用者の旅、所見の重大度、分かりやすさの原則 |
+| [writing.md](writing.md) | ループが書く Issue と PR の本文の形、仕組みの図の書き方、画面の撮り方（枠・モック）、画像の添付 |
+| [note-move-reliability.md](note-move-reliability.md) | 付箋の移動の失敗を数える方法、原因の台帳、下限（[note-move-baseline.json](note-move-baseline.json)） |
+| [prompts/](prompts/) | 各ループが毎回読む指示書（1周＝1ファイルを読んで1仕事） |
+| [scripts/loop/](../../scripts/loop/) | 起こすかどうかの判定（precheck）、build が流す1件と着手（`next build`・`claim`）、worktree の後片付け |
 
 チームの Issue・PR・リリースの仕組み（[Issue運用](../team/issues.md)、[リリース運用](../operations/release.md)）は置き換えず、その上で回す。
 
@@ -46,15 +46,15 @@
 
 ## ループの一覧
 
-| ループ        | Orca automation（JST）・モデル                          | 起こす条件（[precheck](../../scripts/loop/precheck.mts)）                                                     | 出力                                                         | 指示書                                                        |
-| ------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------- |
-| 修理 mend     | `ib mend` 毎時 :05・Sonnet                              | develop への push の CI の最新が失敗                                                                          | 直す PR をマージ（直せなければ原因 PR を revert）            | [mend.md](prompts/mend.md)                                    |
-| 改善 build    | `ib build` 30分ごと・Opus                               | 止まっている PR がある。または、拾える `loop:ready` があり、ループの open PR が2本未満。どちらも develop が緑 | 止まっている PR 1本を流すか、Issue 1件を直す PR をマージ     | [build.md](prompts/build.md)                                  |
-| 磨き polish   | 止めている（`ib polish` は disabled）                   | 再開はオーナーの指示で。再開したら、前回の polish から2時間以上、ループの open PR が2本未満、develop が緑     | 画面を歩き、R0/R1 の欠陥1〜3件を1本の PR でマージ。提案      | [polish.md](prompts/polish.md)                                |
-| 巡回 patrol   | `ib patrol` 毎日 8:20・13:20・18:20（列車の後）・Sonnet | 前回の巡回から画面・境界のコードが変わり、open の `loop:ux` が8件未満                                         | 所見の `loop:ux` Issue と提案の `loop:proposal` Issue        | [patrol.md](prompts/patrol.md)                                |
-| 再計画 replan | `ib replan` 6時間ごと・Sonnet                           | 取り込む人の Issue、`blocked`、3時間動きの無い `claimed`、出して6時間たった `loop:proposal` のどれかがある    | `loop:ready` の付与・分割・claim の解除                      | [replan.md](prompts/replan.md)                                |
-| 列車 release  | `ib release` 毎日 7:40・12:40・17:40・Sonnet            | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない             | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md)                              |
-| 後片付け tidy | `ib tidy` 毎時 :45・Sonnet                              | precheck 自体が仕事（agent は起こさない）                                                                     | 終わった run の worktree を安全確認つきで消す                | [prune-worktrees.mjs](../../scripts/loop/prune-worktrees.mjs) |
+| ループ | Orca automation（JST）・モデル | 起こす条件（[precheck](../../scripts/loop/precheck.mts)） | 出力 | 指示書 |
+| - | - | - | - | - |
+| 修理 mend | `ib mend` 毎時 :05・Sonnet | develop への push の CI の最新が失敗 | 直す PR をマージ（直せなければ原因 PR を revert） | [mend.md](prompts/mend.md) |
+| 改善 build | `ib build` 30分ごと・Opus | 止まっている PR がある。または、拾える `loop:ready` があり、ループの open PR が2本未満。どちらも develop が緑 | 止まっている PR 1本を流すか、Issue 1件を直す PR をマージ | [build.md](prompts/build.md) |
+| 磨き polish | 止めている（`ib polish` は disabled） | 再開はオーナーの指示で。再開したら、前回の polish から2時間以上、ループの open PR が2本未満、develop が緑 | 画面を歩き、R0/R1 の欠陥1〜3件を1本の PR でマージ。提案 | [polish.md](prompts/polish.md) |
+| 巡回 patrol | `ib patrol` 毎日 8:20・13:20・18:20（列車の後）・Sonnet | 前回の巡回から画面・境界のコードが変わり、open の `loop:ux` が8件未満 | 所見の `loop:ux` Issue と提案の `loop:proposal` Issue | [patrol.md](prompts/patrol.md) |
+| 再計画 replan | `ib replan` 6時間ごと・Sonnet | 取り込む人の Issue、`blocked`、3時間動きの無い `claimed`、出して6時間たった `loop:proposal` のどれかがある | `loop:ready` の付与・分割・claim の解除 | [replan.md](prompts/replan.md) |
+| 列車 release | `ib release` 毎日 7:40・12:40・17:40・Sonnet | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md) |
+| 後片付け tidy | `ib tidy` 毎時 :45・Sonnet | precheck 自体が仕事（agent は起こさない） | 終わった run の worktree を安全確認つきで消す | [prune-worktrees.mjs](../../scripts/loop/prune-worktrees.mjs) |
 
 polish が拾っていた欠陥（崩れ・押せない・読めない・a11y）は、patrol が所見（`loop:ux`）にして build が直す。polish を再開するときは、この表と polish.md の冒頭を戻す（経緯は [ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。Orca の automation の設定（頻度・モデル）は ideaboost bot が持つ。
 
@@ -140,12 +140,12 @@ replan が、open の `loop:proposal` から作るものを選ぶ。オーナー
 
 メインのフロー（ルームでの課題出し→問い→アイデア→投票→決定など）の開発は、オーナーの指示があるまで止める。注力は**管理画面**（企業が自社で使うときに見たいもの）と、**アイデアを出し切った後の成果画面の体験**の2つ（[ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。この節は、[ループが決めてよいこと](#ループが決めてよいこと)・[提案を選ぶ](#提案を選ぶ)・[改善の種](#改善の種)より先に当てる。
 
-| 範囲                                                                                                                                                                                                | ループの扱い                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **注力：管理画面**（`app/admin/`、企業の管理者が自社の利用を見る・管理する画面）                                                                                                                    | 欠陥も提案も優先する。提案の4見出しは、企業の管理者が何を見たいかから書く                                                                                                            |
-| **注力：成果画面**（ルームの成果の画面、共有カード、過去の成果、共有した成果。`room-outcome-view`・`outcome-reflection-view`・`share-card-dialog`・`app/completed-rooms/`・`app/shared-outcomes/`） | 同上。アイデアを出し切った後に、チームが成果を見返し・持ち帰り・共有する体験を良くする                                                                                               |
-| **止める：メインのフローの新機能・体験変更**（ホーム・ルームの作成と参加・ルームの各ステップ（課題出し・問い・アイデア・投票・決定）・LP など、上の2つ以外）                                        | 提案を出さない、選ばない、作らない。人の Issue でも、体験の方向を変えるもの（[提案を経て作るもの](#ループが決めてよいこと)の5種）と新機能は `loop:ready` にしない                    |
-| **続ける：メインのフローの欠陥**                                                                                                                                                                    | 不具合・操作の失敗（付箋の移動を含む）・画面の崩れ・アクセシビリティ・信頼性（接続・保存・性能・CI・依存更新）の直しは、これまでどおり直してマージする。直すのは欠陥の最小の直しまで |
+| 範囲 | ループの扱い |
+| - | - |
+| **注力：管理画面**（`app/admin/`、企業の管理者が自社の利用を見る・管理する画面） | 欠陥も提案も優先する。提案の4見出しは、企業の管理者が何を見たいかから書く |
+| **注力：成果画面**（ルームの成果の画面、共有カード、過去の成果、共有した成果。`room-outcome-view`・`outcome-reflection-view`・`share-card-dialog`・`app/completed-rooms/`・`app/shared-outcomes/`） | 同上。アイデアを出し切った後に、チームが成果を見返し・持ち帰り・共有する体験を良くする |
+| **止める：メインのフローの新機能・体験変更**（ホーム・ルームの作成と参加・ルームの各ステップ（課題出し・問い・アイデア・投票・決定）・LP など、上の2つ以外） | 提案を出さない、選ばない、作らない。人の Issue でも、体験の方向を変えるもの（[提案を経て作るもの](#ループが決めてよいこと)の5種）と新機能は `loop:ready` にしない |
+| **続ける：メインのフローの欠陥** | 不具合・操作の失敗（付箋の移動を含む）・画面の崩れ・アクセシビリティ・信頼性（接続・保存・性能・CI・依存更新）の直しは、これまでどおり直してマージする。直すのは欠陥の最小の直しまで |
 
 - **凍結の印は `loop:hold`。** 止める範囲の Issue は閉じない。`loop:hold` を付け、「オーナーの指示で、メインのフローの新機能・体験変更を止めています。オーナーの指示待ちです。解除されたら `loop:hold` を外します」とコメントする（build も replan の選択も拾わない）。`claimed` のものと、人の open PR があるものは触らない
 - **メインのフローの提案は出さない。** メインのフローの画面で「分かりにくい・こうしたほうが良い」と感じたものは、提案にせず各 log に1行だけ書く。欠陥か方向かの線引きは[ループが決めてよいこと](#ループが決めてよいこと)の目安（『直った』か『変わった』か）のまま
@@ -230,11 +230,11 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 - 読めないとき（終了コード 3）は、標準エラーの理由を添えて `needs-human` にする。項目が無いなら Automation 保管庫に置いてほしい項目名を、トークンが無い・切れたならサービスアカウントの作り直しを頼む。
 - worktree の `.env.local`・`workers/.dev.vars` に入れる値は [.env.tpl](../../.env.tpl) に `op://` の参照だけを書く。`scripts/setup-worktree.sh`（中身は `scripts/worktree-env.sh`）がサービスアカウントで 1 行ずつ `op inject` し、example の同じ名前の行を差し替える。項目が無い・読めないときは空のまま作り、置いてほしい項目名を標準エラーに出す。トークンか op が無い環境（メンバーの PC・CI）は 1Password を使わない。作り直すには両方のファイルを消して再実行する。
 
-| 名前                        | 用途                                                                                                                                                                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN_LOOP` | ideaboost アカウントの D1 編集・Workers スクリプト読み取り・アカウント設定読み取り・ideaboost.dev の DNS 編集                                                                                                                                    |
-| `GOOGLE_CLIENT_ID`          | ローカル開発の Google ログイン（`.env.tpl` から `.env.local` へ）。リダイレクト URI に `http://localhost:3000/auth/callback`〜`3009` の10個を許す OAuth クライアント（[戻り先](../development/dev-server-lifecycle.md#google-ログインの戻り先)） |
-| `GOOGLE_CLIENT_SECRET`      | 同じ OAuth クライアントのシークレット（`.env.tpl` から `.env.local` へ）                                                                                                                                                                         |
+| 名前 | 用途 |
+| - | - |
+| `CLOUDFLARE_API_TOKEN_LOOP` | ideaboost アカウントの D1 編集・Workers スクリプト読み取り・アカウント設定読み取り・ideaboost.dev の DNS 編集 |
+| `GOOGLE_CLIENT_ID` | ローカル開発の Google ログイン（`.env.tpl` から `.env.local` へ）。リダイレクト URI に `http://localhost:3000/auth/callback`〜`3009` の10個を許す OAuth クライアント（[戻り先](../development/dev-server-lifecycle.md#google-ログインの戻り先)） |
+| `GOOGLE_CLIENT_SECRET` | 同じ OAuth クライアントのシークレット（`.env.tpl` から `.env.local` へ） |
 
 ## チームとの約束
 
@@ -248,22 +248,22 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 
 ### ラベル
 
-| ラベル          | 意味                                                                                           | 付けるのは                                       |
-| --------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `loop:ready`    | build が拾う待ち行列（[待ち行列](#待ち行列)）                                                  | 人・replan・patrol・release                      |
-| `loop:proposal` | ループの提案（体験の方向を変える改善）。選ばれて `loop:ready` が付くまで作らない               | patrol・polish・replan・build                    |
-| `loop:skip`     | ループに拾わせない                                                                             | 人                                               |
-| `loop:hold`     | オーナーの指示待ちで止めている（[今の注力](#今の注力)）。外れるまで build も replan も拾わない | 全ループ・人。外すのはオーナーの指示があったとき |
-| `loop:ux`       | 巡回の所見（欠陥）                                                                             | patrol                                           |
-| `loop`          | ループが流す PR（ループが作った PR と、オーナーのセッションがマージまで進める PR）             | build・polish・mend・オーナーのセッション        |
-| `claimed`       | build が着手している                                                                           | build（`precheck.mts claim`）                    |
-| `blocked`       | 2回失敗して止めた Issue・PR。replan が分け直す                                                 | build                                            |
-| `needs-human`   | AI では操作できなくて進めない（R3）                                                            | 全ループ                                         |
-| `loop:log`      | ループの記録用 Issue（閉じてロックしたまま使う）                                               | —                                                |
-| `loop:stop`     | open の Issue か PR に付いている間、全ループを止める                                           | 誰でも                                           |
-| `scrum-record`  | 学校のスクラム用の記録（PBI とその Task）。仕様でも指示でもなく、ループは拾わない              | ideaboost bot・人                                |
-| `P0`            | 本番で利用者が進めない、非公開の内容が漏れる。列車も止まる                                     | patrol・人                                       |
-| `P1`            | 無印より先に拾う（所見の S2、2回目の揺れ）                                                     | patrol・release・replan                          |
+| ラベル | 意味 | 付けるのは |
+| - | - | - |
+| `loop:ready` | build が拾う待ち行列（[待ち行列](#待ち行列)） | 人・replan・patrol・release |
+| `loop:proposal` | ループの提案（体験の方向を変える改善）。選ばれて `loop:ready` が付くまで作らない | patrol・polish・replan・build |
+| `loop:skip` | ループに拾わせない | 人 |
+| `loop:hold` | オーナーの指示待ちで止めている（[今の注力](#今の注力)）。外れるまで build も replan も拾わない | 全ループ・人。外すのはオーナーの指示があったとき |
+| `loop:ux` | 巡回の所見（欠陥） | patrol |
+| `loop` | ループが流す PR（ループが作った PR と、オーナーのセッションがマージまで進める PR） | build・polish・mend・オーナーのセッション |
+| `claimed` | build が着手している | build（`precheck.mts claim`） |
+| `blocked` | 2回失敗して止めた Issue・PR。replan が分け直す | build |
+| `needs-human` | AI では操作できなくて進めない（R3） | 全ループ |
+| `loop:log` | ループの記録用 Issue（閉じてロックしたまま使う） | — |
+| `loop:stop` | open の Issue か PR に付いている間、全ループを止める | 誰でも |
+| `scrum-record` | 学校のスクラム用の記録（PBI とその Task）。仕様でも指示でもなく、ループは拾わない | ideaboost bot・人 |
+| `P0` | 本番で利用者が進めない、非公開の内容が漏れる。列車も止まる | patrol・人 |
+| `P1` | 無印より先に拾う（所見の S2、2回目の揺れ） | patrol・release・replan |
 
 ## 待ち行列
 

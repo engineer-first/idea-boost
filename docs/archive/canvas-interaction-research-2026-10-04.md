@@ -8,14 +8,14 @@
 
 ## 比較と選択
 
-| 論点            | FigJam（D）                                                                                 | Miro（D）                                                                         | Idea Boostでの判断（I）                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 通常の選択      | 既定Select/V、click選択、付箋drag移動、空白drag矩形。触れるobjectが対象、lockedは矩形対象外 | V、通常矩形は触れるobject。一部containerは約90%条件、長押し精密選択/lassoも別条件 | 初期select、矩形接触、Shift-click追加/解除。精密/時間依存/種類例外を増やさない            |
-| pan             | H固定、Space一時、通常wheel縦/Shift横、Ctrl/Command wheel zoom                              | H/Spaceのほかデバイスmode。mouse wheel zoomとtrackpad pan等が異なる               | 2ツール状態を明示。現行wheel-panを継承し、Shiftは水平のみ。自動device切替設定は追加しない |
-| 文字/キーボード | Enterで編集等の専用経路、screen readerナビあり                                              | Enter編集/Escape終了、選択時と編集時でナビ分離、context menuへkeyboard到達        | IME/editor優先。V/Hを文字入力から奪わない。Escape一段取消、native button優先を独自に明記  |
-| ペン            | marker/highlighter/eraser。markerは独立stroke、highlighterはobjectへ紐づく場合あり          | pen/highlighter/smart drawing、eraserとprecision eraserは別                       | 将来のpen拡張点だけ確保。strokeと付箋/候補/票を区別し、v1ボタンは増やさない               |
-| touch           | iPadは別面。1/2指pan、pinch、描画終了後に選択など                                           | touch drag pan、pinch、long-press選択、stylusの対応範囲に制限                     | PC契約をtouchへ自動移植しない。実機で別評価                                               |
-| lock            | FigJamではlockedも明示選択/解除/複製可だが矩形から除外                                      | 通常lockとowner制限のprotected lockは別                                           | サーバーdrag排他/非公開認可と、汎用object lockを混同しない                                |
+| 論点 | FigJam（D） | Miro（D） | Idea Boostでの判断（I） |
+| - | - | - | - |
+| 通常の選択 | 既定Select/V、click選択、付箋drag移動、空白drag矩形。触れるobjectが対象、lockedは矩形対象外 | V、通常矩形は触れるobject。一部containerは約90%条件、長押し精密選択/lassoも別条件 | 初期select、矩形接触、Shift-click追加/解除。精密/時間依存/種類例外を増やさない |
+| pan | H固定、Space一時、通常wheel縦/Shift横、Ctrl/Command wheel zoom | H/Spaceのほかデバイスmode。mouse wheel zoomとtrackpad pan等が異なる | 2ツール状態を明示。現行wheel-panを継承し、Shiftは水平のみ。自動device切替設定は追加しない |
+| 文字/キーボード | Enterで編集等の専用経路、screen readerナビあり | Enter編集/Escape終了、選択時と編集時でナビ分離、context menuへkeyboard到達 | IME/editor優先。V/Hを文字入力から奪わない。Escape一段取消、native button優先を独自に明記 |
+| ペン | marker/highlighter/eraser。markerは独立stroke、highlighterはobjectへ紐づく場合あり | pen/highlighter/smart drawing、eraserとprecision eraserは別 | 将来のpen拡張点だけ確保。strokeと付箋/候補/票を区別し、v1ボタンは増やさない |
+| touch | iPadは別面。1/2指pan、pinch、描画終了後に選択など | touch drag pan、pinch、long-press選択、stylusの対応範囲に制限 | PC契約をtouchへ自動移植しない。実機で別評価 |
+| lock | FigJamではlockedも明示選択/解除/複製可だが矩形から除外 | 通常lockとowner制限のprotected lockは別 | サーバーdrag排他/非公開認可と、汎用object lockを混同しない |
 
 出典: [FigJam選択](https://help.figma.com/hc/en-us/articles/1500004292221-Select-move-and-order-objects-in-FigJam)、[FigJam pan/zoom](https://help.figma.com/hc/en-us/articles/1500004414582-Pan-and-zoom-in-FigJam)、[Miro object選択](https://help.miro.com/hc/en-us/articles/360017730953-Working-with-objects)、[Miro入力デバイス](https://help.miro.com/hc/en-us/articles/360017731053-Using-Miro-with-a-mouse-trackpad-or-touchscreen)、[Miro keyboard navigation](https://help.miro.com/hc/en-us/articles/11997028019858-Keyboard-navigation-while-working-on-boards)、[Miro shortcuts](https://help.miro.com/hc/en-us/articles/360017731033-Shortcuts-and-hotkeys)、[FigJam screen reader](https://help.figma.com/hc/en-us/articles/14477051168791-Use-FigJam-with-a-screen-reader)、[FigJam描画](https://help.figma.com/hc/en-us/articles/1500004414442-Doodle-and-highlight-in-FigJam-with-drawing-tools)、[Miroペン](https://help.miro.com/hc/en-us/articles/360017730573-Pen)、[FigJam iPad](https://help.figma.com/hc/en-us/articles/4502073572247-FigJam-for-iPad)、[FigJam lock](https://help.figma.com/hc/en-us/articles/1500004291361-Lock-and-unlock-objects-in-FigJam)、[Miro lock](https://help.miro.com/hc/en-us/articles/4408887253778-Locking-content-on-the-board)。
 

@@ -2,11 +2,11 @@
 
 通常開発・検証・本番は同じ RoomDO の保全、再試行、180日の期限判定を使います。保存先は環境ごとに分離され、全ルームの成果一覧・詳細は Google または開発用アカウントでログインした、`shared_outcomes:read` を持つユーザーだけが `/shared-outcomes` から閲覧できます。Worker は取得のたびにセッションと D1 の現在の権限を確認します。
 
-| 環境     | 起動・保存先                                                       | 初期権限                                                                      |
-| -------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 環境 | 起動・保存先 | 初期権限 |
+| - | - | - |
 | 通常開発 | `npm run dev` と `npm run dev:api`。通常の Wrangler ローカル保存先 | 開発用ログイン時、`DEV_USERS[0]` の Owner に read と manage_access を自動登録 |
-| 検証     | `npm run dev:verify`。`.wrangler/verification/state`               | 同じ Owner に自動登録                                                         |
-| 本番     | 本番 Worker・D1・RoomDO                                            | 運用 CLI で既存ユーザーに明示的に登録                                         |
+| 検証 | `npm run dev:verify`。`.wrangler/verification/state` | 同じ Owner に自動登録 |
+| 本番 | 本番 Worker・D1・RoomDO | 運用 CLI で既存ユーザーに明示的に登録 |
 
 企業ごとの専用環境で `OPERATOR_OUTCOME_ACCESS=disabled` を設定すると、D1 へ本文を写さず、`/shared-outcomes` の API は権限があっても 404 を返します（[専用環境](dedicated-environment.md)）。
 
@@ -138,12 +138,12 @@ npm run d1:export -- outcomes --remote  # 成果と進行記録の盤面
 npm run d1:export -- feedback --local   # 意見（ローカル D1）
 ```
 
-| サブコマンド | ファイル        | 内容                                                                                                         |
-| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `outcomes`   | `outcomes.json` | `outcomes`（D1 の成果投影と盤面）と `progressHistory`（進行記録の盤面）。盤面は `SharedOutcomeSnapshot` の形 |
-| `feedback`   | `feedback.json` | `feedback`（`FeedbackRecord` の形）                                                                          |
-| `tables`     | `tables.json`   | D1 の全テーブルの行をそのまま。利用者のメール・名前を含む                                                    |
-| `all`        | 上の 3 つ       |                                                                                                              |
+| サブコマンド | ファイル | 内容 |
+| - | - | - |
+| `outcomes` | `outcomes.json` | `outcomes`（D1 の成果投影と盤面）と `progressHistory`（進行記録の盤面）。盤面は `SharedOutcomeSnapshot` の形 |
+| `feedback` | `feedback.json` | `feedback`（`FeedbackRecord` の形） |
+| `tables` | `tables.json` | D1 の全テーブルの行をそのまま。利用者のメール・名前を含む |
+| `all` | 上の 3 つ | |
 
 出力先は git 無視の `.d1-export/<local|remote>-<UTC時刻>/`。標準出力は件数と保存先だけで、本文やメールは出さない。成果・進行記録・意見は `roomId` で突き合わせられる。期限切れ・盤面の保存失敗（`snapshot: null`）も D1 の状態のまま含め、壊れた盤面 JSON は `invalidSnapshotJson` に原文を残す。期限は各行の `expiresAt` とファイルの `exportedAt` を比べて判断する。
 

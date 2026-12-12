@@ -21,14 +21,14 @@
 
 ## 送る情報と送らない情報
 
-| 送る                                                                                                                                                     | 送らない                                                                                        |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 画面の閲覧・離脱（`$pageview` / `$pageleave`）                                                                                                           | クリックの自動収集・画面録画・ヒートマップ・アンケート・Web Vitals・例外（すべて無効）          |
-| 成果画面の「ほかの AI で形にする」と制作依頼文で押した目的と行き先（`ai_handoff_opened`）                                                                | 外部 AI に渡した依頼文・決定内容・付箋の本文                                                    |
+| 送る | 送らない |
+| - | - |
+| 画面の閲覧・離脱（`$pageview` / `$pageleave`） | クリックの自動収集・画面録画・ヒートマップ・アンケート・Web Vitals・例外（すべて無効） |
+| 成果画面の「ほかの AI で形にする」と制作依頼文で押した目的と行き先（`ai_handoff_opened`） | 外部 AI に渡した依頼文・決定内容・付箋の本文 |
 | 押したボタン・操作の種類と成功・失敗（下の表のイベント）、ルームが進んだステップの種類と番号、参加人数の帯、成果画面の「次の一歩」で保存した欄の種類など | 付箋・テーマ・相談の場面・AI に渡した文と返った文、次の一歩などに書いた文、担当の名前、日付、声 |
-| 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換）                                                                                         | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ                             |
-| 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など                                                                                           | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする）                       |
-| ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目）                                                                                         | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文                  |
+| 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換） | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ |
+| 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする） |
+| ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目） | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文 |
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
@@ -36,13 +36,13 @@
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
-| イベント                 | いつ                                                       | 値                                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `room_create_submitted`  | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない）        |
-| `voice_input_pressed`    | マイクのボタンを押した                                     | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す）                                                                                                                           |
-| `voice_input_started`    | マイクの許可が済み、聞き始めた                             | なし                                                                                                                                                                                                                  |
-| `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した         | なし                                                                                                                                                                                                                  |
-| `voice_input_failed`     | 聞けなかった（話さずに終わった・自分で止めたは数えない）   | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
+| イベント | いつ | 値 |
+| - | - | - |
+| `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
+| `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
+| `voice_input_started` | マイクの許可が済み、聞き始めた | なし |
+| `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
+| `voice_input_failed` | 聞けなかった（話さずに終わった・自分で止めたは数えない） | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
 
 ```sql
 -- 直近 7 日の音声入力：押した → 聞けた → 付箋になった、失敗の種類（運営チームの端末を除く）
@@ -64,13 +64,13 @@ WHERE event LIKE 'voice_input_%'
 
 ホームの入口（テーマの例・自分でカスタマイズ・残した流れ）が使われているかを見るイベント：
 
-| イベント                | いつ                                                           | 値                                                        |
-| ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
-| `theme_example_used`    | ホームのテーマの例を押した                                     | `example`：`festival`・`hackathon`・`team`                |
-| `room_customize_opened` | ホームの「自分でカスタマイズ」を開いた                         | なし                                                      |
-| `room_preset_selected`  | 開いた中でプリセットを選んだ                                   | `preset`：`thorough`・`ideas-only`・`quick`・`free-board` |
-| `room_flow_opened`      | 「自分でカスタム」か残した流れを押して、組み立ての画面へ進んだ | `source`：`custom`・`saved`                               |
-| `room_flow_saved`       | 組み立てた流れに名前をつけて残せた                             | なし（名前と設定は送らない）                              |
+| イベント | いつ | 値 |
+| - | - | - |
+| `theme_example_used` | ホームのテーマの例を押した | `example`：`festival`・`hackathon`・`team` |
+| `room_customize_opened` | ホームの「自分でカスタマイズ」を開いた | なし |
+| `room_preset_selected` | 開いた中でプリセットを選んだ | `preset`：`thorough`・`ideas-only`・`quick`・`free-board` |
+| `room_flow_opened` | 「自分でカスタム」か残した流れを押して、組み立ての画面へ進んだ | `source`：`custom`・`saved` |
+| `room_flow_saved` | 組み立てた流れに名前をつけて残せた | なし（名前と設定は送らない） |
 
 ```sql
 -- 直近 7 日の入口：例を押した・カスタマイズを開いた・プリセットを選んだ・作った（運営チームの端末を除く）
@@ -91,13 +91,13 @@ ORDER BY event, n DESC
 
 ルームがどこまで進んだか、どこで離れたかを見るイベント。ルーム ID は送らないため、**参加者の画面ごと**に 1 件になる（3 人のルームなら 3 件）。人数の帯で割るか、`members` で分けて見る。
 
-| イベント                  | いつ                                                                                                                               | 値                                                                                                                                                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `room_step_entered`       | ルームのステップ（またはフリーボード）が切り替わった。前のステップへ戻したときも数える。入り直し・同じステップの知らせでは数えない | `phase`：`1`・`2`・`3`・`free`、`step`：ステップの番号（フリーボードは `0`）、`kind`：`write`・`share`・`group`・`vote`・`map`・`decide`・`free`、`members`：`0`（名簿が届く前）・`1`・`2`・`3-4`・`5-8`・`9-plus` |
-| `room_completed`          | 成果が公開された（完了）                                                                                                           | `members`                                                                                                                                                                                                          |
-| `advance_notice_held`     | 進む予告の帯で「まって！」を押した                                                                                                 | `kind`：今のステップの種類                                                                                                                                                                                         |
-| `notes_undeleted`         | フリーボードで自分が消した付箋を戻した                                                                                             | `via`：`notice`（消した直後の通知の「元に戻す」）・`history`（Ctrl/⌘+Z・道具欄の元に戻す）、`count`：`1`・`2-plus`（まとめて戻した枚数）                                                                           |
-| `room_operation_rejected` | ボードの操作をルームが断ったが、どの操作にも結び付かない（画面にも理由を通知する。状態の行き違いか不具合の手がかり）               | `code`：`forbidden`・`not-found`・`invalid-message`・`phase-not-ready` など断りの種類、`board`：`free`（フリーボード）・`step`（流れに沿う）                                                                       |
+| イベント | いつ | 値 |
+| - | - | - |
+| `room_step_entered` | ルームのステップ（またはフリーボード）が切り替わった。前のステップへ戻したときも数える。入り直し・同じステップの知らせでは数えない | `phase`：`1`・`2`・`3`・`free`、`step`：ステップの番号（フリーボードは `0`）、`kind`：`write`・`share`・`group`・`vote`・`map`・`decide`・`free`、`members`：`0`（名簿が届く前）・`1`・`2`・`3-4`・`5-8`・`9-plus` |
+| `room_completed` | 成果が公開された（完了） | `members` |
+| `advance_notice_held` | 進む予告の帯で「まって！」を押した | `kind`：今のステップの種類 |
+| `notes_undeleted` | フリーボードで自分が消した付箋を戻した | `via`：`notice`（消した直後の通知の「元に戻す」）・`history`（Ctrl/⌘+Z・道具欄の元に戻す）、`count`：`1`・`2-plus`（まとめて戻した枚数） |
+| `room_operation_rejected` | ボードの操作をルームが断ったが、どの操作にも結び付かない（画面にも理由を通知する。状態の行き違いか不具合の手がかり） | `code`：`forbidden`・`not-found`・`invalid-message`・`phase-not-ready` など断りの種類、`board`：`free`（フリーボード）・`step`（流れに沿う） |
 
 途中で離れた場所は、同じ人（`distinct_id`）の最後の `room_step_entered` で見る。その後に `room_completed` が無ければ、そのステップで離れた。フリーボードは成果を公開しない（`room_completed` が出ない）ので、下の例では除く。
 
@@ -126,10 +126,10 @@ ORDER BY people DESC
 
 AI のボタンが押されたか、うまくいったかを見るイベント。AI に渡した文と返った文は送らない。
 
-| イベント       | いつ                   | 値                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ai_requested` | AI のボタンを押した    | `feature`：`grouping-preview`（整理の「AI でグループ分け」で案を開く）・`grouping-apply`（「これにする」）・`recipe-consult`（開始待ちの「どんな場面？」の相談）・`outcome-research`（成果画面の調査の手順）・`outcome-artifact`（成果画面の制作依頼文）。グループ分けでは、フリーボードなら `board`：`free`、既定（似た内容）でない分け方なら `style`：`broad`・`fine` を添える |
-| `ai_finished`  | 結果が届いた・失敗した | `feature`、`result`：`success`・`failed`、`reason`（分かるときだけ）：グループ分けの案は `not-now`・`disabled`・`too-few`・`limit`・`failed`（「これにする」が断られたときは理由なし）、相談は `rejected`・`timeout`。どの機能も、送れなかったときは `not-sent`、返事を待つ間につなぎ直したときは `disconnected`                                                                 |
+| イベント | いつ | 値 |
+| - | - | - |
+| `ai_requested` | AI のボタンを押した | `feature`：`grouping-preview`（整理の「AI でグループ分け」で案を開く）・`grouping-apply`（「これにする」）・`recipe-consult`（開始待ちの「どんな場面？」の相談）・`outcome-research`（成果画面の調査の手順）・`outcome-artifact`（成果画面の制作依頼文）。グループ分けでは、フリーボードなら `board`：`free`、既定（似た内容）でない分け方なら `style`：`broad`・`fine` を添える |
+| `ai_finished` | 結果が届いた・失敗した | `feature`、`result`：`success`・`failed`、`reason`（分かるときだけ）：グループ分けの案は `not-now`・`disabled`・`too-few`・`limit`・`failed`（「これにする」が断られたときは理由なし）、相談は `rejected`・`timeout`。どの機能も、送れなかったときは `not-sent`、返事を待つ間につなぎ直したときは `disconnected` |
 
 ```sql
 -- 直近 7 日の AI：機能ごとの押した数と成功・失敗（運営チームの端末を除く）
@@ -151,27 +151,27 @@ ORDER BY requested DESC
 
 「自分の AI をつなぐ」（MCP）が、どの画面から開かれ、つながりまで進んだかを見るイベント：
 
-| イベント                   | いつ                                                                                             | 値                                                                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ai_connect_opened`        | 「自分の AI をつなぐ」のダイアログを開いた                                                       | `from`：`home`・`board`（本流の盤面）・`free-board`・`outcome`（成果画面）・`page`（そのほかの共通ヘッダーの画面）・`return`（ログインから戻って開き直した）                      |
-| `ai_connect_tool_selected` | 道具のカードを押した                                                                             | `tool`：`claude`・`claude-code`・`chatgpt`・`cursor`・`vscode`・`codex`・`other`、`action`：`install`（追加リンク）・`open`（コピーして追加の画面を開く）・`copy`（1 行のコピー） |
-| `ai_connect_copied`        | コピーできた                                                                                     | `tool`（頼む文のときは無し）、`kind`：`url`・`command`・`json`・`prompt`、`place`：`card`・`manual`・`prompt`                                                                     |
-| `ai_connect_connected`     | ダイアログを開いている間に、つないだ AI が増えた（ほかのアプリから戻ったときに読み直して数える） | `count`：つないだ AI の数（9 で頭打ち。名前は送らない）                                                                                                                           |
-| `ai_connect_sign_in`       | ゲストが「Google でログインしてつなぐ」を押した                                                  | なし                                                                                                                                                                              |
+| イベント | いつ | 値 |
+| - | - | - |
+| `ai_connect_opened` | 「自分の AI をつなぐ」のダイアログを開いた | `from`：`home`・`board`（本流の盤面）・`free-board`・`outcome`（成果画面）・`page`（そのほかの共通ヘッダーの画面）・`return`（ログインから戻って開き直した） |
+| `ai_connect_tool_selected` | 道具のカードを押した | `tool`：`claude`・`claude-code`・`chatgpt`・`cursor`・`vscode`・`codex`・`other`、`action`：`install`（追加リンク）・`open`（コピーして追加の画面を開く）・`copy`（1 行のコピー） |
+| `ai_connect_copied` | コピーできた | `tool`（頼む文のときは無し）、`kind`：`url`・`command`・`json`・`prompt`、`place`：`card`・`manual`・`prompt` |
+| `ai_connect_connected` | ダイアログを開いている間に、つないだ AI が増えた（ほかのアプリから戻ったときに読み直して数える） | `count`：つないだ AI の数（9 で頭打ち。名前は送らない） |
+| `ai_connect_sign_in` | ゲストが「Google でログインしてつなぐ」を押した | なし |
 
 成果が持ち出されたか、招待が送られたかを見るイベント：
 
-| イベント           | いつ                                                                                       | 値                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `outcome_exported` | 成果画面で「成果をコピー」「テキストを保存」「PNGで保存」ができた                          | `format`：`copy`・`text`・`png`                                |
-| `outcome_shared`   | 共有カードで画像を保存した・共有シートで送った・投稿文をコピーした                         | `via`：`image`・`share`・`copy`                                |
-| `invite_shared`    | 招待リンク・招待コードをコピーできた、共有シートで招待リンクを送った（取り消しは数えない） | `via`：`link`・`code`・`share`（リンクやコードの値は送らない） |
+| イベント | いつ | 値 |
+| - | - | - |
+| `outcome_exported` | 成果画面で「成果をコピー」「テキストを保存」「PNGで保存」ができた | `format`：`copy`・`text`・`png` |
+| `outcome_shared` | 共有カードで画像を保存した・共有シートで送った・投稿文をコピーした | `via`：`image`・`share`・`copy` |
+| `invite_shared` | 招待リンク・招待コードをコピーできた、共有シートで招待リンクを送った（取り消しは数えない） | `via`：`link`・`code`・`share`（リンクやコードの値は送らない） |
 
 解説ページ・トップからアプリへ進むボタンが押されたかを見るイベント（リンクに `data-analytics-cta` を付けたものだけ。`lib/analytics/cta-clicks.ts` がまとめて拾う）。
 トップの 1 画面目の付箋の「この困りごとで始める」はリンクではないので、押したときに同じ `cta_clicked` を自分で送る（書いて押したら `hero-issue`、空のまま押したら `hero`。困りごとの文は送らない）：
 
-| イベント      | いつ                     | 値                                                                                                                                                                                                        |
-| ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| イベント | いつ | 値 |
+| - | - | - |
 | `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
 
 ```sql
@@ -207,8 +207,8 @@ WHERE event IN ('cta_clicked', 'room_create_submitted')
 
 解説ページの動画（`features/landing/logic/team-videos.ts`）が押されたかを見るイベント。動画は押すまで YouTube のプレーヤーを読み込まないので、見ようとした数はこの押した数で見る（端末によっては自動再生が止められ、もう一度押すことがある）：
 
-| イベント        | いつ                                                                 | 値                                                                                                                                                                                 |
-| --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| イベント | いつ | 値 |
+| - | - | - |
 | `video_clicked` | 解説の一覧・解説ページの動画のサムネイルか「YouTube で開く」を押した | `video`：YouTube の動画 ID（公開している 11 文字の ID。題は送らない）、`action`：`play`（その場で再生）・`open`（YouTube で開く）、`page`：`guides`・`guide`、`guide`：解説の slug |
 
 ```sql
@@ -231,48 +231,48 @@ ORDER BY clicks DESC
 
 成果画面の「次の一歩」で、出して終わりにならずに続いたかを見るイベント：
 
-| イベント                | いつ                                                                           | 値                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `next_step_saved`       | 次の一歩カードを保存した（足す・進み具合・消す）                               | `section`：`steps`                                                         |
-| `hypothesis_saved`      | 仮説の一文を保存した                                                           | `section`：`hypothesis`                                                    |
-| `test_card_saved`       | テストカードを保存した                                                         | `section`：`test-card`                                                     |
-| `learning_card_saved`   | 学びカードを保存した                                                           | `section`：`learning`                                                      |
-| `check_in_saved`        | チェックインの日付・広げたい相手を保存した                                     | `section`：`check-in`                                                      |
-| `assumption_map_saved`  | 前提マップを保存した（足す・置く・最初に試す印・消す・プレモーテムから入れる） | `section`：`assumptions`                                                   |
-| `premortem_saved`       | プレモーテムの理由を保存した（足す・消す）                                     | `section`：`premortem`                                                     |
-| `mini_experiment_saved` | ミニ実験の試し方と下書きを保存した                                             | `section`：`experiment`                                                    |
-| `experiment_drafted`    | ミニ実験の雛形を下書きに入れた                                                 | `method`：`interview-five`・`landing-page`・`concierge`・`paper-prototype` |
-| `storyboard_saved`      | ストーリーボードを保存した                                                     | `section`：`storyboard`                                                    |
-| `storyboard_exported`   | ストーリーボードを画像で書き出した                                             | なし                                                                       |
-| `check_in_scheduled`    | カレンダー（.ics）を保存した・戻るリンクをコピーした                           | `via`：`ics`・`link`                                                       |
-| `check_in_returned`     | .ics やコピーしたリンク（`?checkin=1`）から戻った                              | なし                                                                       |
+| イベント | いつ | 値 |
+| - | - | - |
+| `next_step_saved` | 次の一歩カードを保存した（足す・進み具合・消す） | `section`：`steps` |
+| `hypothesis_saved` | 仮説の一文を保存した | `section`：`hypothesis` |
+| `test_card_saved` | テストカードを保存した | `section`：`test-card` |
+| `learning_card_saved` | 学びカードを保存した | `section`：`learning` |
+| `check_in_saved` | チェックインの日付・広げたい相手を保存した | `section`：`check-in` |
+| `assumption_map_saved` | 前提マップを保存した（足す・置く・最初に試す印・消す・プレモーテムから入れる） | `section`：`assumptions` |
+| `premortem_saved` | プレモーテムの理由を保存した（足す・消す） | `section`：`premortem` |
+| `mini_experiment_saved` | ミニ実験の試し方と下書きを保存した | `section`：`experiment` |
+| `experiment_drafted` | ミニ実験の雛形を下書きに入れた | `method`：`interview-five`・`landing-page`・`concierge`・`paper-prototype` |
+| `storyboard_saved` | ストーリーボードを保存した | `section`：`storyboard` |
+| `storyboard_exported` | ストーリーボードを画像で書き出した | なし |
+| `check_in_scheduled` | カレンダー（.ics）を保存した・戻るリンクをコピーした | `via`：`ics`・`link` |
+| `check_in_returned` | .ics やコピーしたリンク（`?checkin=1`）から戻った | なし |
 
 成果画面のまとめマップが見られ、持ち出されたかを見るイベント：
 
-| イベント                    | いつ                                          | 値                              |
-| --------------------------- | --------------------------------------------- | ------------------------------- |
-| `outcome_map_viewed`        | まとめマップが画面に入った（表示ごとに 1 度） | なし                            |
-| `outcome_map_branch_opened` | 「ほかに出た…」の枝を開いた                   | `level`：`issue`・`hmw`・`idea` |
-| `outcome_map_copied`        | 「Markdown でコピー」でコピーできた           | `format`：`markdown`            |
+| イベント | いつ | 値 |
+| - | - | - |
+| `outcome_map_viewed` | まとめマップが画面に入った（表示ごとに 1 度） | なし |
+| `outcome_map_branch_opened` | 「ほかに出た…」の枝を開いた | `level`：`issue`・`hmw`・`idea` |
+| `outcome_map_copied` | 「Markdown でコピー」でコピーできた | `format`：`markdown` |
 
 フリーボードの枝の道具・投票モード・決定するモード・グループ・ペンが使われているかを見るイベント：
 
-| イベント                 | いつ                                                                                                     | 値                                                                                                                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch_tool_used`       | 枝を伸ばした・つないだ・外した・並べ直した・兄弟の順を動かした・たたんだ・広げた                         | `action`：`grow`・`connect`・`disconnect`・`arrange`・`reorder`・`collapse`・`expand`                                                                                |
-| `free_board_vote_mode`   | 右上の「タイマー・投票・決定」で投票モードに入った・抜けた                                               | `action`：`enter`・`leave`                                                                                                                                           |
-| `free_board_decide_mode` | 右上の「タイマー・投票・決定」で決定するモードに入った・抜けた                                           | `action`：`enter`・`leave`                                                                                                                                           |
-| `free_board_timer`       | フリーボードの右上の「タイマー・投票・決定」でタイマーを始めた・1 分足した・一時停止・再開・リセットした | `action`：`start`・`extend`・`pause`・`resume`・`reset`。`minutes`（`start` のとき）：始めた長さ（分）                                                               |
-| `free_board_group`       | フリーボードで選んだ付箋をグループにした・グループを解いた                                               | `action`：`group`・`ungroup`                                                                                                                                         |
-| `free_board_pen`         | フリーボードのペンの種類・色・太さを変えた、消しゴムを選んだ、ペンの操作を取り消した                     | `action`：`kind`・`color`・`width`・`eraser`・`undo`。`kind`（`action` が `kind` のとき）：`pen`・`highlighter`。`via`：`click`・`key`（色や線の形・位置は送らない） |
+| イベント | いつ | 値 |
+| - | - | - |
+| `branch_tool_used` | 枝を伸ばした・つないだ・外した・並べ直した・兄弟の順を動かした・たたんだ・広げた | `action`：`grow`・`connect`・`disconnect`・`arrange`・`reorder`・`collapse`・`expand` |
+| `free_board_vote_mode` | 右上の「タイマー・投票・決定」で投票モードに入った・抜けた | `action`：`enter`・`leave` |
+| `free_board_decide_mode` | 右上の「タイマー・投票・決定」で決定するモードに入った・抜けた | `action`：`enter`・`leave` |
+| `free_board_timer` | フリーボードの右上の「タイマー・投票・決定」でタイマーを始めた・1 分足した・一時停止・再開・リセットした | `action`：`start`・`extend`・`pause`・`resume`・`reset`。`minutes`（`start` のとき）：始めた長さ（分） |
+| `free_board_group` | フリーボードで選んだ付箋をグループにした・グループを解いた | `action`：`group`・`ungroup` |
+| `free_board_pen` | フリーボードのペンの種類・色・太さを変えた、消しゴムを選んだ、ペンの操作を取り消した | `action`：`kind`・`color`・`width`・`eraser`・`undo`。`kind`（`action` が `kind` のとき）：`pen`・`highlighter`。`via`：`click`・`key`（色や線の形・位置は送らない） |
 
 成果画面の PRD の入力欄で「/」の呼び出しが使われているか、どの項目が選ばれたか、表を広げているかを見るイベント（本文・入れた文は送らない）：
 
-| イベント             | いつ                                                   | 値                                                                                                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prd_slash_opened`   | 「/」を打って一覧が開いた                              | なし                                                                                                                                                                                                                                  |
-| `prd_slash_selected` | 一覧の項目を選んだ（Enter・押す）                      | `item`：`heading-1`・`heading-2`・`heading-3`・`bullet`・`numbered`・`todo`・`quote`・`code`・`divider`・`table`（書式）、`issue`・`question`・`idea`（決めた課題・問い・アイデアを入れる）、`ask-ai`（自分の AI をつなぐ案内を開く） |
-| `prd_table_extended` | 表の辺の「+」か、表の最後の行の Enter で行・列を足した | `direction`：`row`・`column`                                                                                                                                                                                                          |
+| イベント | いつ | 値 |
+| - | - | - |
+| `prd_slash_opened` | 「/」を打って一覧が開いた | なし |
+| `prd_slash_selected` | 一覧の項目を選んだ（Enter・押す） | `item`：`heading-1`・`heading-2`・`heading-3`・`bullet`・`numbered`・`todo`・`quote`・`code`・`divider`・`table`（書式）、`issue`・`question`・`idea`（決めた課題・問い・アイデアを入れる）、`ask-ai`（自分の AI をつなぐ案内を開く） |
+| `prd_table_extended` | 表の辺の「+」か、表の最後の行の Enter で行・列を足した | `direction`：`row`・`column` |
 
 戻ってきた印の `checkin=1` は、成果のアドレス（`/completed-rooms/<id>`）で読み、盤面へ入るときのアドレスには持ち込まない（画面閲覧のパスにはもともとクエリを送らない）。盤面では次の一歩と検証の道具を開き、`check_in_returned` を送る。
 

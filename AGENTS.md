@@ -43,21 +43,21 @@
 
 該当する行をすべて読む。リンク先の作業別ルールも本指示の一部とする。
 
-| 作業                                               | 読む資料                                                                         |
-| -------------------------------------------------- | -------------------------------------------------------------------------------- |
-| コードの追加・変更・移動                           | [コード配置と命名](docs/development/conventions.md#コード配置と命名)             |
-| 振る舞い・UI 表現・テストの変更                    | [テスト方針](docs/development/testing.md)                                        |
-| Next.js の実装                                     | `node_modules/next/dist/docs/` の関連ガイド                                      |
-| UI・クライアント状態・stories・モック              | [UI](docs/development/conventions.md#ui)                                         |
-| 画面の見た目（色・文字・余白・角丸・影・状態表現） | [DESIGN.md](DESIGN.md)                                                           |
-| 画面の文言・文書で使う呼び方                       | [用語集](docs/glossary.md)                                                       |
-| API・Server Action・Route Handler・データアクセス  | [API](docs/development/conventions.md#api)                                       |
-| 共有状態・WS・可視性・認可（クライアント側を含む） | [共有状態と認可](docs/development/conventions.md#共有状態と認可)                 |
-| D1 / RoomDO のスキーマ・migration                  | [Migration](docs/development/conventions.md#migration)                           |
-| Issue の作成・編集・振り分け・調査・状態判断       | [Issue 運用](docs/team/issues.md)、[Issue記述ルール](docs/team/issue-writing.md) |
-| 重要な設計判断・ADRの追加・変更・レビュー          | [ADR運用](docs/adr/README.md)                                                    |
-| エージェント指示・ハーネスの保守                   | [保守記録](docs/development/agent-maintenance.md)                                |
-| ループの周回（Orca automation で起動された作業）   | [ループ開発](docs/loop/README.md)、自分のループの指示書（`docs/loop/prompts/`）  |
+| 作業 | 読む資料 |
+| - | - |
+| コードの追加・変更・移動 | [コード配置と命名](docs/development/conventions.md#コード配置と命名) |
+| 振る舞い・UI 表現・テストの変更 | [テスト方針](docs/development/testing.md) |
+| Next.js の実装 | `node_modules/next/dist/docs/` の関連ガイド |
+| UI・クライアント状態・stories・モック | [UI](docs/development/conventions.md#ui) |
+| 画面の見た目（色・文字・余白・角丸・影・状態表現） | [DESIGN.md](DESIGN.md) |
+| 画面の文言・文書で使う呼び方 | [用語集](docs/glossary.md) |
+| API・Server Action・Route Handler・データアクセス | [API](docs/development/conventions.md#api) |
+| 共有状態・WS・可視性・認可（クライアント側を含む） | [共有状態と認可](docs/development/conventions.md#共有状態と認可) |
+| D1 / RoomDO のスキーマ・migration | [Migration](docs/development/conventions.md#migration) |
+| Issue の作成・編集・振り分け・調査・状態判断 | [Issue 運用](docs/team/issues.md)、[Issue記述ルール](docs/team/issue-writing.md) |
+| 重要な設計判断・ADRの追加・変更・レビュー | [ADR運用](docs/adr/README.md) |
+| エージェント指示・ハーネスの保守 | [保守記録](docs/development/agent-maintenance.md) |
+| ループの周回（Orca automation で起動された作業） | [ループ開発](docs/loop/README.md)、自分のループの指示書（`docs/loop/prompts/`） |
 
 ## 開発と検証
 

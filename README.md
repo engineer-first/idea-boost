@@ -127,9 +127,9 @@ bash scripts/setup-worktree.sh
 
 固定ユーザー（初回ログイン時に自動作成されるため、シードは不要です）:
 
-| メール                | パスワード |
-| --------------------- | ---------- |
-| `owner@example.test`  | `password` |
+| メール | パスワード |
+| - | - |
+| `owner@example.test` | `password` |
 | `member@example.test` | `password` |
 | `viewer@example.test` | `password` |
 
@@ -140,24 +140,24 @@ Google ログインを確認する場合は、Google Cloud Console で OAuth ク
 <details>
 <summary>npm スクリプトの一覧（開く）</summary>
 
-| コマンド                                    | 説明                                                                                                                                                                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`                               | Next.js 開発サーバーを起動                                                                                                                                                                                                     |
-| `npm run dev:api`                           | api-worker（D1 + Durable Objects）をローカル起動                                                                                                                                                                               |
-| `npm run db:migrate`                        | ローカル D1 に migration を適用                                                                                                                                                                                                |
+| コマンド | 説明 |
+| - | - |
+| `npm run dev` | Next.js 開発サーバーを起動 |
+| `npm run dev:api` | api-worker（D1 + Durable Objects）をローカル起動 |
+| `npm run db:migrate` | ローカル D1 に migration を適用 |
 | `npm run new:room-do-migration -- 短い説明` | RoomDO migration の `.sql` スタブをタイムスタンプ付きで作成（例: `-- add-note-kind`）。コミットするのは `.sql` だけ（集約 `index.ts` は gitignore 済みの生成物で、`npm ci` / `test:workers` / `dev:api` などが自動再生成する） |
-| `npm run build`                             | Next.js 本番ビルド                                                                                                                                                                                                             |
-| `npm run build:cf`                          | Cloudflare Workers 向けビルド（OpenNext）                                                                                                                                                                                      |
-| `npm run deploy:api`                        | api-worker をデプロイ                                                                                                                                                                                                          |
-| `npm run deploy:app`                        | app-worker をビルド + デプロイ（全体の公開は `npm run deploy`）                                                                                                                                                                |
-| `npm run deploy`                            | migration → api → app → health確認後、成功receiptを作りリリース履歴の記録を依頼                                                                                                                                                |
-| `npm run preview:cf`                        | Workers 向けビルドを workerd 上でローカル実行（2構成同時）                                                                                                                                                                     |
-| `npm run lint`                              | Biome による静的解析 (lint + format チェック)                                                                                                                                                                                  |
-| `npm run fix`                               | Biome の自動修正 (lint + format)                                                                                                                                                                                               |
-| `npm run format`                            | Biome でファイルを一括フォーマット                                                                                                                                                                                             |
-| `npm run test`                              | アプリ側ユニットテストを実行 (CI でも実行)                                                                                                                                                                                     |
-| `npm run test:workers`                      | Worker / Durable Object のテストを workerd 上で実行                                                                                                                                                                            |
-| `npm run typecheck`                         | 型検査（Worker の型生成込み）                                                                                                                                                                                                  |
+| `npm run build` | Next.js 本番ビルド |
+| `npm run build:cf` | Cloudflare Workers 向けビルド（OpenNext） |
+| `npm run deploy:api` | api-worker をデプロイ |
+| `npm run deploy:app` | app-worker をビルド + デプロイ（全体の公開は `npm run deploy`） |
+| `npm run deploy` | migration → api → app → health確認後、成功receiptを作りリリース履歴の記録を依頼 |
+| `npm run preview:cf` | Workers 向けビルドを workerd 上でローカル実行（2構成同時） |
+| `npm run lint` | Biome による静的解析 (lint + format チェック) |
+| `npm run fix` | Biome の自動修正 (lint + format) |
+| `npm run format` | Biome でファイルを一括フォーマット |
+| `npm run test` | アプリ側ユニットテストを実行 (CI でも実行) |
+| `npm run test:workers` | Worker / Durable Object のテストを workerd 上で実行 |
+| `npm run typecheck` | 型検査（Worker の型生成込み） |
 
 </details>
 
@@ -167,10 +167,10 @@ Google ログインを確認する場合は、Google Cloud Console で OAuth ク
 
 2 Worker + D1 + RoomDO 構成です。デプロイ順は **D1 migration → api → app → health確認** です。通常は `/release` から内容を確認し、Actionsで公開、成功後にリリースノートを自動記録します。
 
-| Worker          | 設定ファイル             | 役割                                                         |
-| --------------- | ------------------------ | ------------------------------------------------------------ |
-| `idea-flow-app` | `wrangler.jsonc`         | UI（Next.js / OpenNext）+ `/api/*` を service binding で転送 |
-| `idea-flow-api` | `workers/wrangler.jsonc` | REST + WebSocket（D1 / RoomDO への唯一の入口）               |
+| Worker | 設定ファイル | 役割 |
+| - | - | - |
+| `idea-flow-app` | `wrangler.jsonc` | UI（Next.js / OpenNext）+ `/api/*` を service binding で転送 |
+| `idea-flow-api` | `workers/wrangler.jsonc` | REST + WebSocket（D1 / RoomDO への唯一の入口） |
 
 **本番の更新方法:** 開発PRを `develop` にマージし、CIと公開範囲を確認します。最新の `develop` を取得してClaude Codeで `/release` → 内容確認・必要なら `edit` → `release`。GitHub上のdevelop全体が対象です。Promote Releaseが `release` を更新し、Deployの品質ゲート → D1 → API → App → health → GitHub Releaseへ進みます。SkillなしのActions操作、実行ブランチ、手動公開と復旧は [本番リリース手順書](https://engineer-first.github.io/idea-boost/release-flow/) に記載しています。Actionsには `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `vars.NEXT_PUBLIC_SITE_URL` の設定が必要です。
 
@@ -211,17 +211,17 @@ Cloudflare の文書参照には MCP ではなく [cf](https://developers.cloudf
 
 ## ドキュメントのフォーマット
 
-Markdown の整形には [remark](https://github.com/remarkjs/remark) を使用します。設定は `.remarkrc.mjs` に集約されており、VS Code 拡張 [remark](https://marketplace.visualstudio.com/items?itemName=unifiedjs.vscode-remark)（保存時整形）と CLI（`.claude/hooks/format-on-edit.sh` 経由のAIエージェント編集時整形、`npm run format:md`）が同じ設定・同じ実装を共有するため、人間が保存したときとAIが編集したときで整形結果が一致します。テーブルは `remark-gfm` の `stringLength` に `string-width` を渡すことで、全角文字幅を考慮した列揃えに対応しています。拡張子ごとの Biome/remark 振り分けは `scripts/format-file.sh` に一本化されており、Claude Code の編集後の hook と git の pre-commit はこのスクリプトを共通で呼び出します。
+Markdown の整形には [remark](https://github.com/remarkjs/remark) を使用します。設定は `.remarkrc.mjs` に集約されており、VS Code 拡張 [remark](https://marketplace.visualstudio.com/items?itemName=unifiedjs.vscode-remark)（保存時整形）と CLI（`.claude/hooks/format-on-edit.sh` 経由のAIエージェント編集時整形、`npm run format:md`）が同じ設定・同じ実装を共有するため、人間が保存したときとAIが編集したときで整形結果が一致します。テーブルは列を空白でそろえません（`tablePipeAlign: false`）。そろえるための空白が、全角の多い表では文書の半分を占めていたためです。拡張子ごとの Biome/remark 振り分けは `scripts/format-file.sh` に一本化されており、Claude Code の編集後の hook と git の pre-commit はこのスクリプトを共通で呼び出します。
 
 リポジトリを開いたら、推奨拡張機能として案内される **remark** をインストールしてください。
 
 ## 命名規則
 
-| 対象                 | 規則         | 例                                                    |
-| -------------------- | ------------ | ----------------------------------------------------- |
-| ファイル名           | `kebab-case` | `idea-card.tsx`, `use-idea-list.ts`, `format-date.ts` |
-| 関数名               | `camelCase`  | `getUserName`                                         |
-| スキーマ名 (型・zod) | `PascalCase` | `User`, `Idea`, `IdeaStatus`                          |
+| 対象 | 規則 | 例 |
+| - | - | - |
+| ファイル名 | `kebab-case` | `idea-card.tsx`, `use-idea-list.ts`, `format-date.ts` |
+| 関数名 | `camelCase` | `getUserName` |
+| スキーマ名 (型・zod) | `PascalCase` | `User`, `Idea`, `IdeaStatus` |
 
 ## 開発用の状態再現
 

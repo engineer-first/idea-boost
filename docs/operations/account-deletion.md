@@ -8,12 +8,12 @@
 ログイン中の本人がメニューの「アカウントを削除」か `/privacy` から `/account/delete` を開き、確認のダイアログで削除する。
 API は `DELETE /api/me/account`（本文 `{ expectedPrincipal }`）。処理は [workers/account-deletion.ts](../../workers/account-deletion.ts)。
 
-| 順 | 対象                                                                      | すること                                                                                                                                         |
-| -- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1  | D1 `room_creation_control`                                                | 本人のルーム作成が途中（`pending`）なら 409 で止める                                                                                             |
-| 2  | RoomDO（参加状況の索引にあるルームと、`completed_room_viewers` のルーム） | 在籍を外す・見返しの権利と途中退出の保持を消す・本人の未共有メモと表示名を消す。共有付箋・票・決定は残す                                         |
-| 3  | AccountDO                                                                 | 索引・操作の記録・予約をすべて消す                                                                                                               |
-| 4  | D1                                                                        | `users` を墓標にする（メール・名前・Google の識別子・表示名を NULL、`deleted_at` を入れる）。`user_permissions`・`completed_room_viewers` を消す |
+| 順 | 対象 | すること |
+| - | - | - |
+| 1 | D1 `room_creation_control` | 本人のルーム作成が途中（`pending`）なら 409 で止める |
+| 2 | RoomDO（参加状況の索引にあるルームと、`completed_room_viewers` のルーム） | 在籍を外す・見返しの権利と途中退出の保持を消す・本人の未共有メモと表示名を消す。共有付箋・票・決定は残す |
+| 3 | AccountDO | 索引・操作の記録・予約をすべて消す |
+| 4 | D1 | `users` を墓標にする（メール・名前・Google の識別子・表示名を NULL、`deleted_at` を入れる）。`user_permissions`・`completed_room_viewers` を消す |
 
 - 途中で失敗したら 503 を返す。どの段も何度呼んでも同じ結果になり、4 の前ならセッションが使えるので本人が再試行できる。
 - `users` の行は `rooms.host_id`・`room_creation_*` の外部キーが参照するため消さない。残るのは内部の ID と作成日時と `deleted_at` だけ。

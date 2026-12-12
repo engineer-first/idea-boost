@@ -29,12 +29,12 @@ npm run test:browser -- tests/browser/landing.spec.ts
 > Primary cobalt-blue, orange-red, sunshine-yellow, lilac illustration family.
 > Center entire figure with safe margins.
 
-| 素材            | 共通プロンプトに追加する指定                                                                               | 採否                   |
-| --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------- |
-| A / mood-a.webp | Cobalt blue rounded humanoid holding a blank pale blue sticky note in both hands, face above note.         | 採用                   |
-| B / mood-b.webp | Orange-red five-point star character holding a blank pale pink sticky note, face above note.               | 採用                   |
-| C / mood-c.webp | Sunshine-yellow rounded humanoid holding a blank pale green sticky note, face above note.                  | 採用                   |
-| D / mood-d.webp | Lilac rounded humanoid looking left, one arm waving, no note or props.                                     | 採用                   |
+| 素材 | 共通プロンプトに追加する指定 | 採否 |
+| - | - | - |
+| A / mood-a.webp | Cobalt blue rounded humanoid holding a blank pale blue sticky note in both hands, face above note. | 採用 |
+| B / mood-b.webp | Orange-red five-point star character holding a blank pale pink sticky note, face above note. | 採用 |
+| C / mood-c.webp | Sunshine-yellow rounded humanoid holding a blank pale green sticky note, face above note. | 採用 |
+| D / mood-d.webp | Lilac rounded humanoid looking left, one arm waving, no note or props. | 採用 |
 | E / mood-e.webp | Landscape composition, three blue/orange-red/lilac characters raising their arms in celebration, no notes. | 透過縁の再編集版を採用 |
 
 A〜Cは正面向きの空の付箋を、画像中央x50%・y64%付近、幅50%・高さ32%程度と指定。
