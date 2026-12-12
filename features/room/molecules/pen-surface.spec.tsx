@@ -6,6 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
 import { BOARD_STROKE_MAX_POINTS } from "@/contracts/board-stroke";
 import { buildStroke } from "@/contracts/board-stroke.fixture";
 import { PenSurface, type PenSurfaceProps } from "./pen-surface";
@@ -179,8 +180,49 @@ describe("ペンで描く面", () => {
     expect(onErase).not.toHaveBeenCalled();
     expect(markedIds()).toEqual([line.id]);
     fireEvent.pointerUp(surface, { pointerId: 1, clientX: 140, clientY: 28 });
-    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id]);
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id], []);
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("図形の縁と文字もなぞると薄くなり、離すと線と一緒に 1 回で消す", () => {
+    // 盤面の (0, -10) から右下へ 100×60 の四角。上の縁は既定の線から 10 だけ上。
+    const box = buildBoxShape({ x: 0, y: -10, width: 100, height: 60 });
+    const label = buildTextShape({ x: 200, y: 200, text: "見出し" });
+    const { surface, onErase } = setup({
+      erasing: true,
+      shapes: [box, label],
+    });
+    // 盤面の (25, 2) から (25, -12)：線と四角の上の縁を横切る。
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 110,
+      clientY: 34,
+    });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 110, clientY: 6 });
+    expect(screen.getByTestId("eraser-marks").textContent).toContain(
+      `[data-shape-id="${box.id}"]`,
+    );
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 110, clientY: 6 });
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id], [box.id]);
+  });
+
+  it("塗らない四角の中をなぞっても、四角は消さない", () => {
+    const box = buildBoxShape({ x: -100, y: -100, width: 400, height: 400 });
+    const { surface, onErase } = setup({
+      erasing: true,
+      strokes: [],
+      shapes: [box],
+    });
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 110,
+      clientY: 34,
+    });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 140, clientY: 28 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 140, clientY: 28 });
+    expect(onErase).not.toHaveBeenCalled();
   });
 
   it("速くなぞって、前の位置と今の位置の間で横切った線もまとめて消す", () => {
@@ -228,7 +270,7 @@ describe("ペンで描く面", () => {
       clientY: 30,
     });
     fireEvent.pointerUp(surface, { pointerId: 1, clientX: 110, clientY: 30 });
-    expect(onErase).toHaveBeenCalledExactlyOnceWith([over.id]);
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([over.id], []);
   });
 
   it("Esc を押すと印を外し、離しても何も消さない", () => {
@@ -321,7 +363,7 @@ describe("ペンで描く面", () => {
     fireEvent.pointerDown(window, { pointerId: 2, pointerType: "touch" });
     expect(markedIds()).toEqual([line.id]);
     fireEvent.pointerUp(surface, { pointerId: 1 });
-    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id]);
+    expect(onErase).toHaveBeenCalledExactlyOnceWith([line.id], []);
   });
 
   it("なぞりが途中で切れたら（pointercancel）、何も消さない", () => {

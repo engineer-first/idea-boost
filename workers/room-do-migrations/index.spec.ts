@@ -33,6 +33,7 @@ const ALL_TABLES = [
   "board_image_counter",
   "board_images",
   "board_mode",
+  "board_shapes",
   "board_strokes",
   "completed_room",
   "continuation_board_positions",

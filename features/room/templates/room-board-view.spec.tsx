@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   afterEach,
@@ -20,6 +21,7 @@ import {
 } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
@@ -33,6 +35,7 @@ import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import {
   mockPhoneWidth,
@@ -7832,5 +7835,166 @@ describe("フリーボードで板の付箋をその場で直す", () => {
     clickNote(card);
     clickNote(card);
     expect(card).not.toHaveAttribute("data-editing");
+  });
+});
+
+// 板の図形と文字。送った操作をそのまま受け取ったことにして、置いた物を手元の状態に反映する（RoomDO の代わり）。
+function ShapeBoardHarness(props: RoomBoardViewProps) {
+  const [shapes, setShapes] = useState<BoardShape[]>([]);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: "11111111-1111-4111-8111-111111111111",
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return <TestBoardView {...props} shapeBoard={{ shapes, controller }} />;
+}
+
+describe("フリーボードの図形と文字", () => {
+  function prepareShapes() {
+    const notes = buildNotes(1);
+    const { props, rerender } = setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+      onAddStroke: vi.fn(),
+    });
+    rerender(<ShapeBoardHarness {...props} />);
+    return { props, rerender };
+  }
+  function placedShapes() {
+    return [
+      ...screen.getByTestId("board-shapes").querySelectorAll("[data-shape-id]"),
+    ];
+  }
+
+  it("図形の道具で押すと既定の大きさで置き、選択の道具に戻って置いた物が選ばれる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const bar = screen.getByTestId("shape-tool-options");
+    fireEvent.click(within(bar).getByRole("button", { name: "三角" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 200, clientY: 200 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveAttribute("data-shape-kind", "triangle");
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
+    expect(screen.queryByTestId("shape-surface")).toBeNull();
+    // 左の「図形」の絵は最後に使った形になり、選んだ物のメニューが出る。
+    expect(screen.getByTestId("board-shape-actions")).toBeInTheDocument();
+  });
+
+  it("選んだ物のメニューで色を変え、消すで消す", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 120, clientY: 90 });
+    const menu = screen.getByTestId("board-shape-actions");
+    fireEvent.click(within(menu).getByRole("button", { name: "赤" }));
+    expect(within(menu).getByRole("button", { name: "赤" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(menu).getByRole("button", { name: "消す" }));
+    expect(placedShapes()).toHaveLength(0);
+    expect(screen.queryByTestId("board-shape-actions")).toBeNull();
+  });
+
+  it("文字の道具で押すとその場で打てる。変換の確定の Enter では置かず、空なら置かない", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "にほんご" } });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(placedShapes()).toHaveLength(0);
+    fireEvent.change(field, { target: { value: "日本語" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("日本語");
+
+    // 空のまま打ち終えたら置かない。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "文字" }), {
+      key: "Escape",
+    });
+    expect(placedShapes()).toHaveLength(1);
+  });
+
+  it("置いた文字をダブルクリックで直せる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "まえ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.doubleClick(placedShapes()[0]);
+    const editor = screen.getByRole("textbox", { name: "文字" });
+    expect(editor).toHaveValue("まえ");
+    fireEvent.change(editor, { target: { value: "あと" } });
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("あと");
+  });
+
+  it("選択の道具のまま何もない所をダブルクリックすると、その場で文字を打てる", () => {
+    prepareShapes();
+    fireEvent.doubleClick(screen.getByTestId("board-canvas"), {
+      clientX: 300,
+      clientY: 200,
+    });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "メモ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("メモ");
+  });
+
+  it("流れに沿って進めるときは、文字と図形の道具を出さない", () => {
+    const { props, rerender } = prepareShapes();
+    expect(screen.getByRole("button", { name: "図形" })).toBeInTheDocument();
+    rerender(<ShapeBoardHarness {...props} phase={buildPhaseStep(3)} />);
+    expect(screen.queryByRole("button", { name: "図形" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "文字" })).toBeNull();
   });
 });

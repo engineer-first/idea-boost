@@ -50,4 +50,27 @@ describe("ペンの取り消し・やり直し", () => {
     act(() => result.current.recordErase([]));
     expect(result.current.canUndo).toBe(false);
   });
+
+  it("消しゴムで一緒に消した線と図形は、1 回の取り消しでどちらも戻る", () => {
+    const erase = vi.fn<(ids: string[]) => void>();
+    const restore = vi.fn<(ids: string[]) => void>();
+    const eraseShapes = vi.fn<(ids: string[]) => void>();
+    const restoreShapes = vi.fn<(ids: string[]) => void>();
+    const { result } = renderHook(() =>
+      usePenHistory({ erase, restore, eraseShapes, restoreShapes }),
+    );
+    act(() => result.current.recordErase(["line"], ["box"]));
+    act(() => result.current.undo());
+    expect(restore).toHaveBeenCalledWith(["line"]);
+    expect(restoreShapes).toHaveBeenCalledWith(["box"]);
+    act(() => result.current.redo());
+    expect(erase).toHaveBeenCalledWith(["line"]);
+    expect(eraseShapes).toHaveBeenCalledWith(["box"]);
+  });
+
+  it("図形だけを消したなぞりも履歴に積む", () => {
+    const { result } = setup();
+    act(() => result.current.recordErase([], ["box"]));
+    expect(result.current.canUndo).toBe(true);
+  });
 });

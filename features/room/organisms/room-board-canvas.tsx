@@ -31,7 +31,20 @@ import {
 } from "@/contracts/board";
 import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
 import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
-import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
+import {
+  type BoardShape,
+  type BoardShapeFill,
+  type BoardShapeOpacity,
+  type BoardShapeUpdate,
+  type BoardTextSize,
+  isBoxShape,
+  toBoardShapeUpdate,
+} from "@/contracts/board-shape";
+import type {
+  BoardStroke,
+  BoardStrokeColor,
+  BoardStrokeDraft,
+} from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { calculateClusters, type PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
@@ -78,6 +91,7 @@ import {
   canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
+import { shapeBounds } from "../logic/board-shape-geometry";
 import { findLatestStrokeBy } from "../logic/board-strokes";
 import { branchNavigationTarget } from "../logic/branch-keyboard";
 import {
@@ -140,6 +154,7 @@ import {
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
+import type { BoardShapesController } from "../logic/use-board-shapes";
 import {
   type BranchGrowSettled,
   useBranchDrafts,
@@ -158,6 +173,7 @@ import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
+import { useShapeTool } from "../logic/use-shape-tool";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
 import {
@@ -166,6 +182,11 @@ import {
   BranchGrowHandle,
   MindMapDropPreview,
 } from "../molecules/board-branches";
+import { BoardShapeActions } from "../molecules/board-shape-actions";
+import {
+  BoardShapeLayer,
+  type BoardTextEditing,
+} from "../molecules/board-shape-layer";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { BranchDraftNote } from "../molecules/branch-draft-note";
@@ -181,6 +202,8 @@ import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectionActions } from "../molecules/selection-actions";
+import { ShapeSurface } from "../molecules/shape-surface";
+import { ShapeToolOptions } from "../molecules/shape-tool-options";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isVotingSkippedInSteps,
@@ -196,6 +219,7 @@ const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
 const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
 const NO_STROKES: readonly BoardStroke[] = [];
+const NO_SHAPES: readonly BoardShape[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 const NO_BRANCH_NOTES: readonly Note[] = [];
@@ -440,6 +464,11 @@ export type RoomBoardCanvasProps = {
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onEraseStrokes?: (strokeIds: string[]) => void;
   onRestoreStrokes?: (strokeIds: string[]) => void;
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。置く・選ぶ・直す・消す・取り消しは shapeBoard が持つ。
+  shapeBoard?: {
+    shapes: readonly BoardShape[];
+    controller: BoardShapesController;
+  };
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
   // onSettled は、足した子の付箋が届いたら その ID で、断られた・つなぎ直したら null で呼ぶ
@@ -614,6 +643,7 @@ export function RoomBoardCanvas({
   onAddStroke,
   onEraseStrokes,
   onRestoreStrokes,
+  shapeBoard,
   branches = NO_BRANCHES,
   onGrowBranch,
   branchStartNoteId,
@@ -724,7 +754,63 @@ export function RoomBoardCanvas({
   const penHistory = usePenHistory({
     erase: (strokeIds) => onEraseStrokes?.(strokeIds),
     restore: (strokeIds) => onRestoreStrokes?.(strokeIds),
+    eraseShapes: (shapeIds) => shapeBoard?.controller.erase(shapeIds),
+    restoreShapes: (shapeIds) => shapeBoard?.controller.restore(shapeIds),
   });
+  // 文字・図形（ADR 0060）。ペンと同じく、フリーボードでペンを使う設定のときだけ。
+  const shapesAvailable = penAvailable && shapeBoard !== undefined;
+  const shapeTool = useShapeTool();
+  const shapeToolActive =
+    shapesAvailable &&
+    (interactionTool === "text" || interactionTool === "shape");
+  const shapesInteractive =
+    shapesAvailable && interactionTool === "select" && !freeVoting;
+  const [editingText, setEditingText] = useState<BoardTextEditing | null>(null);
+  const boardShapes = shapeBoard?.shapes ?? NO_SHAPES;
+  const editingGone =
+    editingText?.id != null &&
+    !boardShapes.some((shape) => shape.id === editingText.id);
+  // 直している文字がほかの人に消された・図形が使えなくなったら、欄を閉じる。
+  if ((editingGone || (!shapesAvailable && editingText)) && editingText)
+    setEditingText(null);
+  const [shapeDragging, setShapeDragging] = useState(false);
+  function startNewText(at: { x: number; y: number }): void {
+    shapeBoard?.controller.clearSelection();
+    setEditingText({
+      id: null,
+      x: at.x,
+      y: at.y,
+      size: shapeTool.textSize,
+      color: shapeTool.textColor,
+      text: "",
+    });
+  }
+  function commitText(text: string): void {
+    const editing = editingText;
+    setEditingText(null);
+    if (!editing || !shapeBoard) return;
+    if (editing.id === null) {
+      shapeBoard.controller.commitNewText(editing, text);
+      return;
+    }
+    shapeBoard.controller.commitText(editing.id, text);
+    shapeBoard.controller.select(editing.id, false);
+  }
+  const selectedShapes = boardShapes.filter((shape) =>
+    shapeBoard?.controller.selectedIds.has(shape.id),
+  );
+  function updateSelectedShapes(
+    change: (shape: BoardShapeUpdate) => BoardShapeUpdate,
+  ): void {
+    shapeBoard?.controller.update(
+      selectedShapes.map((shape) => change(toBoardShapeUpdate(shape))),
+    );
+  }
+  function commonOf<T>(values: readonly T[]): T | null {
+    return values.length > 0 && values.every((value) => value === values[0])
+      ? (values[0] ?? null)
+      : null;
+  }
   // P・Shift+P・E で持ち替える（字を書いている間は効かない）。ペンを持っている間の
   // Ctrl/⌘+Z・Shift+Z は、ペンの取り消し・やり直しにする。
   usePenShortcuts({
@@ -2298,6 +2384,8 @@ export function RoomBoardCanvas({
           showPenTool={penAvailable}
           penKind={penKind}
           penColor={penColor}
+          showShapeTools={shapesAvailable}
+          shapeKind={shapeTool.kind}
           showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
@@ -2744,6 +2832,25 @@ export function RoomBoardCanvas({
               onNotePointerCaptureLost?.(event);
             }}
             onPointerLeave={onPresencePointerLeave}
+            onDoubleClick={(event) => {
+              // 選択のまま何もない所をダブルクリックすると、その場で文字を打てる。
+              if (
+                !shapesInteractive ||
+                isDisconnected ||
+                !(
+                  event.target === event.currentTarget ||
+                  (event.target as HTMLElement).dataset.canvasBackground ===
+                    "true"
+                )
+              )
+                return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const live = liveCamera ? liveCamera.get() : camera;
+              startNewText({
+                x: (event.clientX - rect.left - live.x) / live.zoom,
+                y: (event.clientY - rect.top - live.y) / live.zoom,
+              });
+            }}
           >
             <button
               type="button"
@@ -2992,6 +3099,93 @@ export function RoomBoardCanvas({
                 }}
               </LiveCameraView>
             ) : null}
+            {shapesInteractive &&
+            !isIdeaValueFeasibilityMapVisible &&
+            !shapeDragging &&
+            editingText === null &&
+            selectedShapes.length > 0 ? (
+              // 選んだ図形・文字のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
+                  const anchor = selectionActionsAnchor(
+                    selectedShapes.map((shape) => shapeBounds(shape)),
+                    liveCameraValue,
+                  );
+                  const texts = selectedShapes.filter(
+                    (shape) => shape.kind === "text",
+                  );
+                  const boxes = selectedShapes.filter(isBoxShape);
+                  return (
+                    <div
+                      className="pointer-events-none absolute inset-x-2 z-30 flex"
+                      data-placement={anchor.placement}
+                      data-testid="board-shape-actions-anchor"
+                      style={{
+                        top: anchor.top,
+                        transform:
+                          anchor.placement === "above"
+                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
+                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                        }}
+                      />
+                      <BoardShapeActions
+                        color={commonOf<BoardStrokeColor>(
+                          selectedShapes.map((shape) => shape.color),
+                        )}
+                        opacity={commonOf<BoardShapeOpacity>(
+                          selectedShapes.map((shape) => shape.opacity),
+                        )}
+                        textSize={
+                          texts.length > 0
+                            ? commonOf<BoardTextSize>(
+                                texts.map((shape) => shape.size),
+                              )
+                            : undefined
+                        }
+                        fill={
+                          boxes.length > 0
+                            ? commonOf<BoardShapeFill>(
+                                boxes.map((shape) => shape.fill),
+                              )
+                            : undefined
+                        }
+                        disabled={isDisconnected}
+                        onColorChange={(color) =>
+                          updateSelectedShapes((shape) => ({ ...shape, color }))
+                        }
+                        onOpacityChange={(opacity) =>
+                          updateSelectedShapes((shape) => ({
+                            ...shape,
+                            opacity,
+                          }))
+                        }
+                        onTextSizeChange={(size) =>
+                          updateSelectedShapes((shape) =>
+                            shape.kind === "text" ? { ...shape, size } : shape,
+                          )
+                        }
+                        onFillChange={(fill) =>
+                          updateSelectedShapes((shape) =>
+                            isBoxShape(shape) ? { ...shape, fill } : shape,
+                          )
+                        }
+                        onBringToFront={() =>
+                          shapeBoard?.controller.bringToFront()
+                        }
+                        onSendToBack={() => shapeBoard?.controller.sendToBack()}
+                        onDelete={() => shapeBoard?.controller.remove()}
+                      />
+                    </div>
+                  );
+                }}
+              </LiveCameraView>
+            ) : null}
             {phase.kind === "free" &&
             !isIdeaValueFeasibilityMapVisible &&
             !penActive &&
@@ -3143,6 +3337,56 @@ export function RoomBoardCanvas({
                   {boardImages.layer}
                 </div>
               ) : null}
+              {phase.kind === "free" &&
+              !isIdeaValueFeasibilityMapVisible &&
+              shapeBoard ? (
+                // 図形・文字を押したら付箋の選びを外し、付箋と図形の操作の列を重ねない。
+                <div
+                  className="contents"
+                  onPointerDownCapture={(event) => {
+                    if (
+                      (selectedNoteId !== null ||
+                        selectedSharedNotes.length > 0) &&
+                      event.target instanceof Element &&
+                      event.target.closest("[data-board-shape]")
+                    )
+                      onSelect(null);
+                  }}
+                >
+                  <LiveCameraView live={liveCamera} fallback={camera}>
+                    {(liveCameraValue) => (
+                      <BoardShapeLayer
+                        shapes={boardShapes}
+                        selectedIds={shapeBoard.controller.selectedIds}
+                        interactive={shapesInteractive}
+                        disabled={isDisconnected}
+                        zoom={liveCameraValue.zoom}
+                        editing={editingText}
+                        onSelect={shapeBoard.controller.select}
+                        onClearSelection={shapeBoard.controller.clearSelection}
+                        onUpdate={shapeBoard.controller.update}
+                        onDelete={() => shapeBoard.controller.remove()}
+                        onEditText={(shapeId) => {
+                          const shape = boardShapes.find(
+                            (item) => item.id === shapeId,
+                          );
+                          if (shape?.kind !== "text") return;
+                          setEditingText({
+                            id: shape.id,
+                            x: shape.x,
+                            y: shape.y,
+                            size: shape.size,
+                            color: shape.color,
+                            text: shape.text,
+                          });
+                        }}
+                        onCommitText={commitText}
+                        onDraggingChange={setShapeDragging}
+                      />
+                    )}
+                  </LiveCameraView>
+                </div>
+              ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines
                   notes={
@@ -3283,6 +3527,7 @@ export function RoomBoardCanvas({
                     color={penColor}
                     width={pen.width}
                     strokes={strokes}
+                    shapes={boardShapes}
                     onCommit={(points) => {
                       if (!onAddStroke) return null;
                       const id = crypto.randomUUID();
@@ -3296,10 +3541,44 @@ export function RoomBoardCanvas({
                       penHistory.recordDraw(id);
                       return id;
                     }}
-                    onErase={(strokeIds) => {
-                      if (!onEraseStrokes) return;
-                      onEraseStrokes(strokeIds);
-                      penHistory.recordErase(strokeIds);
+                    onErase={(strokeIds, shapeIds) => {
+                      if (strokeIds.length > 0) onEraseStrokes?.(strokeIds);
+                      if (shapeIds.length > 0)
+                        shapeBoard?.controller.erase(shapeIds);
+                      penHistory.recordErase(strokeIds, shapeIds);
+                    }}
+                  />
+                )}
+              </LiveCameraView>
+            ) : null}
+            {shapeToolActive && shapeBoard ? (
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => (
+                  <ShapeSurface
+                    disabled={isDisconnected}
+                    camera={liveCameraValue}
+                    mode={interactionTool === "text" ? "text" : "shape"}
+                    shapeKind={shapeTool.kind}
+                    color={shapeTool.shapeColor}
+                    fill={shapeTool.fill}
+                    onPlaceShape={(placement) => {
+                      const id = crypto.randomUUID();
+                      const common = {
+                        id,
+                        color: shapeTool.shapeColor,
+                        opacity: 100 as const,
+                      };
+                      shapeBoard.controller.add(
+                        "x1" in placement
+                          ? { ...common, ...placement }
+                          : { ...common, ...placement, fill: shapeTool.fill },
+                      );
+                      // 置いたら選択に戻り、置いた物を続けてすぐ動かせるようにする。
+                      onToolChange("select");
+                    }}
+                    onPlaceText={(point) => {
+                      onToolChange("select");
+                      startNewText(point);
                     }}
                   />
                 )}
@@ -3435,7 +3714,29 @@ export function RoomBoardCanvas({
             className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem] ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
-            {penActive ? (
+            {shapeToolActive ? (
+              interactionTool === "text" ? (
+                <ShapeToolOptions
+                  mode="text"
+                  textSize={shapeTool.textSize}
+                  color={shapeTool.textColor}
+                  disabled={isDisconnected}
+                  onTextSizeChange={shapeTool.pickTextSize}
+                  onColorChange={shapeTool.pickTextColor}
+                />
+              ) : (
+                <ShapeToolOptions
+                  mode="shape"
+                  shapeKind={shapeTool.kind}
+                  fill={shapeTool.fill}
+                  color={shapeTool.shapeColor}
+                  disabled={isDisconnected}
+                  onShapeKindChange={shapeTool.pickKind}
+                  onFillChange={shapeTool.pickFill}
+                  onColorChange={shapeTool.pickShapeColor}
+                />
+              )
+            ) : penActive ? (
               <PenToolOptions
                 kind={penKind}
                 color={penColor}

@@ -102,6 +102,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0057](0057-wait-for-my-ai-requests.md)                      | 自分の AI への依頼は続きのルームに残し、つないだ本人の AI が待ち受けの道具で受け取って答える       |
 | [0058](0058-no-selection-bar-on-step-flow.md)                | ステップで進める本流では、付箋を選んでも操作の帯を出さない                                         |
 | [0059](0059-outcome-graph-cards-on-continuation-canvas.md)   | 続きのキャンバスに元の成果の AI と PRD のカードを出し、盤面の位置だけを続きのルームに持つ          |
+| [0060](0060-board-shapes-in-room-do.md)                      | フリーボードの文字・図形・線・矢印を、付箋と別の物として RoomDO に持つ                             |
 
 ## 検証
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
+import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
@@ -16,6 +17,7 @@ import {
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
+  applyBoardShapeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
@@ -942,6 +944,66 @@ describe("applyBoardModeServerMessage", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe("free");
+  });
+});
+
+describe("applyBoardShapeServerMessage", () => {
+  const box = buildBoxShape({ z: 2 });
+  const label = buildTextShape({ z: 1 });
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の物を重なり順に並べて置き換え、欠落は物なしにする", () => {
+    expect(
+      applyBoardShapeServerMessage([], { ...snapshot, shapes: [box, label] }),
+    ).toEqual([label, box]);
+    expect(applyBoardShapeServerMessage([box], snapshot)).toEqual([]);
+  });
+
+  it("届いた物を足し（同じ id は重ねない）、書き換えを重なり順に映し、消えた物を除く", () => {
+    const added = applyBoardShapeServerMessage([box], {
+      type: "shape:added",
+      shape: label,
+    });
+    expect(added).toEqual([label, box]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:added",
+        shape: label,
+      }),
+    ).toBe(added);
+    const front = { ...label, z: 5, text: "前へ" };
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:updated",
+        shapes: [front],
+      }),
+    ).toEqual([box, front]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:deleted",
+        shapeIds: [box.id],
+      }),
+    ).toEqual([label]);
+  });
+
+  it("板に無い物の書き換えは足さない（消した後に届いた書き換え）", () => {
+    expect(
+      applyBoardShapeServerMessage([box], {
+        type: "shape:updated",
+        shapes: [label],
+      }),
+    ).toEqual([box]);
   });
 });
 

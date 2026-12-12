@@ -100,6 +100,7 @@ import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
 import { useBoardImages } from "../logic/use-board-images";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
@@ -139,6 +140,7 @@ import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
 import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
@@ -255,6 +257,7 @@ export function RoomBoard({
   const branchMessages = useTranslations("app.freeBoard.branch");
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
   const boardImageMessages = useTranslations("app.boardImages");
+  const shapeMessages = useTranslations("app.freeBoard.shapes");
   const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
   const mindMapCenterOperationRef = useRef<string | null>(null);
@@ -518,6 +521,8 @@ export function RoomBoard({
   const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
     [],
   );
+  // 図形・文字以外の操作を最後に元に戻した時刻。図形・文字のやり直しとどちらを先にするかに使う。
+  const otherUndoAtRef = useRef<number | null>(null);
   // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
   const replayingOtherRef = useRef(false);
   const replayingOther = (run: () => unknown) => {
@@ -1314,6 +1319,20 @@ export function RoomBoard({
     connected: connectionStatus === "open",
     enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
   });
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。ペンと同じく、ペンを使う設定のときだけ。
+  const boardShapes = useBoardShapes({
+    shapes: roomState.shapes,
+    send,
+    connected: connectionStatus === "open",
+    enabled:
+      roomState.phase.kind === "free" &&
+      !roomState.outcomePublished &&
+      isBoardFeatureOn(roomState.boardFeatures, "pen"),
+  });
+  const shapeBoard = useMemo(
+    () => ({ shapes: roomState.shapes, controller: boardShapes }),
+    [roomState.shapes, boardShapes],
+  );
   const boardImageTexts = useBoardImageTexts({
     roomId,
     images: roomState.images,
@@ -2183,7 +2202,7 @@ export function RoomBoard({
         ),
       }
     : undefined;
-  // 付箋の移動・消した付箋・画面の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
+  // 付箋の移動・消した付箋・画面・図形の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
   const noteUndoAt = Math.max(
     moveHistory.undoEntryAt ?? Number.NEGATIVE_INFINITY,
     deleteUndo.latestAt ?? Number.NEGATIVE_INFINITY,
@@ -2197,6 +2216,15 @@ export function RoomBoard({
     mindMapHistory.undoAt !== null &&
     mindMapHistory.undoAt >
       Math.max(noteUndoAt, boardImages.undoAt ?? Number.NEGATIVE_INFINITY);
+  // 図形・文字の操作がいちばん新しければ、それを先に戻す。やり直しは、図形を戻した後にほかを戻して
+  // いなければ（ほかにやり直せるものが無いときも）図形を先にやり直す。
+  const latestOtherUndoAt = Math.max(
+    noteUndoAt,
+    boardImages.undoAt ?? Number.NEGATIVE_INFINITY,
+    mindMapHistory.undoAt ?? Number.NEGATIVE_INFINITY,
+  );
+  const shapeUndoFirst =
+    boardShapes.undoAt !== null && boardShapes.undoAt > latestOtherUndoAt;
   // マインドマップの部屋では、戻した順を新しいほうからやり直す。戻した後に板を変えたら、やり直さない。
   const redoSource = undoSources.at(-1);
   const popUndoSource = () => setUndoSources((current) => current.slice(0, -1));
@@ -2231,11 +2259,52 @@ export function RoomBoard({
             run: () => {},
             names: {},
           };
-  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。
+  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。図形・文字のやり直しと
+  // どちらを先にやり直すかに使うので、戻した時刻も控える。
   const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
+    otherUndoAtRef.current = Date.now();
     const result = source === "map" ? run() : replayingOther(run);
     if (source === "map" && result !== "sent") return;
     if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
+  };
+  // 図形・文字の操作が次に戻る・やり直す操作なら、元に戻す・やり直すをそれに差し替える。
+  const withShapeHistory = (
+    base: MoveHistoryControlsProps,
+  ): MoveHistoryControlsProps => {
+    const shapeRedoFirst =
+      boardShapes.redoAt !== null &&
+      (otherUndoAtRef.current === null ||
+        boardShapes.redoAt > otherUndoAtRef.current ||
+        base.redo.disabled);
+    if (!shapeUndoFirst && !shapeRedoFirst) return base;
+    return {
+      ...base,
+      ...(shapeUndoFirst
+        ? {
+            undo: {
+              label: shapeMessages("undo"),
+              reason: null,
+              disabled: false,
+            },
+            onUndo: boardShapes.undo,
+            undoName: notifications("undo"),
+            undoDescription: shapeMessages("undo"),
+          }
+        : {}),
+      ...(shapeRedoFirst
+        ? {
+            redo: {
+              label: shapeMessages("redo"),
+              reason: null,
+              disabled: false,
+            },
+            onRedo: boardShapes.redo,
+            redoName: undefined,
+            redoDescription: shapeMessages("redo"),
+          }
+        : {}),
+      pending: shapeUndoFirst ? false : base.pending,
+    };
   };
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
@@ -2595,7 +2664,7 @@ export function RoomBoard({
               )
             : undefined
         }
-        moveHistory={
+        moveHistory={withShapeHistory(
           mindMapUndoFirst
             ? {
                 undo: {
@@ -2655,8 +2724,8 @@ export function RoomBoard({
                     onUndo: undoFrom("other", moveHistory.undo),
                     onRedo: historyRedo.run,
                     ...historyRedo.names,
-                  }
-        }
+                  },
+        )}
         autoGrouping={
           autoGrouping.visible
             ? {
@@ -2819,6 +2888,7 @@ export function RoomBoard({
         onAddStroke={handleAddStroke}
         onEraseStrokes={handleEraseStrokes}
         onRestoreStrokes={handleRestoreStrokes}
+        shapeBoard={freeBoardPhase ? shapeBoard : undefined}
         branches={shownBranches}
         onGrowBranch={handleGrowBranch}
         branchDraftColor={

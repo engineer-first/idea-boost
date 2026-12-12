@@ -20,11 +20,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { BoardShapeKind } from "@/contracts/board-shape";
 import type {
   BoardStrokeColor,
   BoardStrokeKind,
 } from "@/contracts/board-stroke";
 import type { CanvasTool } from "../logic/use-canvas-selection";
+import { BoardShapeIcon } from "./board-shape-icon";
 import {
   MoveHistoryControls,
   type MoveHistoryControlsProps,
@@ -44,6 +46,10 @@ export type CanvasZoomControlsProps = {
   // ペンの絵に映す、今選んでいるペンの種類と色。
   penKind?: BoardStrokeKind;
   penColor?: BoardStrokeColor;
+  // フリーボードだけで文字・図形を出す（ペンと同じく、ペンを使う設定のとき）。
+  showShapeTools?: boolean;
+  // 図形の絵に映す、最後に使った形。
+  shapeKind?: Exclude<BoardShapeKind, "text">;
   // フリーボードの投票。押すと投票モードに入り、もう一度押すと抜ける（FigJam の投票のように、いつでも）。
   showVoteTool?: boolean;
   voteToolActive?: boolean;
@@ -78,6 +84,8 @@ export function CanvasZoomControls({
   showPenTool = false,
   penKind = "pen",
   penColor,
+  showShapeTools = false,
+  shapeKind = "rect",
   showVoteTool = false,
   voteToolActive = false,
   onVoteToolToggle,
@@ -144,6 +152,28 @@ export function CanvasZoomControls({
                 <PenToolIcon kind={penKind} color={penColor} />
               </Button>
             ) : null}
+            {showShapeTools
+              ? (["text", "shape"] as const).map((tool) => (
+                  <Button
+                    key={tool}
+                    type="button"
+                    variant={interactionTool === tool ? "secondary" : "ghost"}
+                    size="icon-sm"
+                    aria-label={t(tool === "text" ? "textTool" : "shapeTool")}
+                    className={toolButton}
+                    aria-pressed={interactionTool === tool}
+                    data-shape-kind={tool === "shape" ? shapeKind : undefined}
+                    disabled={toolDisabled}
+                    onClick={() =>
+                      onToolChange?.(interactionTool === tool ? "select" : tool)
+                    }
+                  >
+                    <BoardShapeIcon
+                      kind={tool === "text" ? "text" : shapeKind}
+                    />
+                  </Button>
+                ))
+              : null}
             {showVoteTool ? (
               <Button
                 type="button"
@@ -249,6 +279,38 @@ export function CanvasZoomControls({
                     </TooltipContent>
                   </Tooltip>
                 ) : null}
+                {showShapeTools
+                  ? (["text", "shape"] as const).map((tool) => (
+                      <Tooltip key={tool}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant={
+                              interactionTool === tool ? "secondary" : "ghost"
+                            }
+                            size="icon-sm"
+                            aria-label={t(
+                              tool === "text" ? "textTool" : "shapeTool",
+                            )}
+                            className={toolButton}
+                            aria-pressed={interactionTool === tool}
+                            data-shape-kind={
+                              tool === "shape" ? shapeKind : undefined
+                            }
+                            disabled={toolDisabled}
+                            onClick={() => onToolChange(tool)}
+                          >
+                            <BoardShapeIcon
+                              kind={tool === "text" ? "text" : shapeKind}
+                            />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                          {t(tool === "text" ? "textTool" : "shapeTool")}
+                        </TooltipContent>
+                      </Tooltip>
+                    ))
+                  : null}
                 {showVoteTool ? (
                   <Tooltip>
                     <TooltipTrigger asChild>

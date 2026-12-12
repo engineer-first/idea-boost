@@ -97,7 +97,7 @@ export type NoteCardProps = {
   bodyFontSize?: number;
   /** 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。 */
   noteStyle?: NoteStyle;
-  interactionTool?: "select" | "hand" | "pen";
+  interactionTool?: "select" | "hand" | "pen" | "text" | "shape";
   isMultiSelected?: boolean;
   isDecided?: boolean;
   /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */
