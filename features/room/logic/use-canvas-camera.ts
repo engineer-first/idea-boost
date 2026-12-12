@@ -101,6 +101,10 @@ type SmoothCamera = {
   lastTime: number | null;
 };
 
+// ピンチの拡大の効き。トラックパッド（Ctrl+ホイール）は deltaY 1 あたりの対数の変化量、
+// タッチの2本指は指の間隔の比に掛ける指数。同じ手の動きで、指の間隔の比より約1.5倍大きく拡大する。
+const WHEEL_PINCH_ZOOM_SENSITIVITY = 0.003;
+const TOUCH_PINCH_ZOOM_EXPONENT = 1.5;
 // ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
 // 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
 const SMOOTH_ZOOM_TIME_CONSTANT_MS = 65;
@@ -990,9 +994,10 @@ export function useCanvasCamera({
         const second = pinch.points.get(pinch.secondPointerId);
         if (!first || !second || pinch.startDistance <= 0) return;
         const zoom = clampCanvasZoom(
-          (pinch.startCamera.zoom *
-            Math.hypot(second.x - first.x, second.y - first.y)) /
-            pinch.startDistance,
+          pinch.startCamera.zoom *
+            (Math.hypot(second.x - first.x, second.y - first.y) /
+              pinch.startDistance) **
+              TOUCH_PINCH_ZOOM_EXPONENT,
           baseZoom,
         );
         // 指を開き始めた中点の下にあった位置を、今の中点の下に保つ。
@@ -1079,7 +1084,11 @@ export function useCanvasCamera({
       // ホイール・ピンチは手の動きにそのまま合わせる。ボタンで寄せている途中なら、そこで止める。
       cancelSmoothCamera();
       if (event.ctrlKey || event.metaKey) {
-        zoomTo(cameraRef.current.zoom * Math.exp(-event.deltaY * 0.002), point);
+        zoomTo(
+          cameraRef.current.zoom *
+            Math.exp(-event.deltaY * WHEEL_PINCH_ZOOM_SENSITIVITY),
+          point,
+        );
         return;
       }
       const deltaX =

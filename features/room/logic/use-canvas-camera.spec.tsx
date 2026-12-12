@@ -333,7 +333,7 @@ describe("useCanvasCamera", () => {
     expect(result.current.cameraRef.current).toEqual(cameraBeforeRelease);
   });
 
-  it("背景をパン中に2本目の指が触れると、2本の指の間隔で拡大し、指の中点の下の位置を保つ", () => {
+  it("背景をパン中に2本目の指が触れると、2本の指の間隔の変化より大きめに拡大し、指の中点の下の位置を保つ", () => {
     const viewport = document.createElement("div");
     const { result } = renderHook(() =>
       useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
@@ -361,7 +361,8 @@ describe("useCanvasCamera", () => {
     act(() => result.current.handlePointerMove(touch(2, 300, 100)));
 
     const after = result.current.cameraRef.current;
-    expect(after.zoom).toBeCloseTo(before.zoom * 2);
+    // 指の間隔が2倍になると、2の1.5乗だけ拡大する。
+    expect(after.zoom).toBeCloseTo(before.zoom * 2 ** 1.5);
     // 指を開き始めた中点（150, 100）の下にあった位置が、今の中点（200, 100）の下に来る。
     const worldBefore = {
       x: (150 - before.x) / before.zoom,
