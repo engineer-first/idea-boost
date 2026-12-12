@@ -2738,7 +2738,7 @@ export const FreeBoardBranchGrowBelowSibling: Story = {
 };
 
 // マインドマップで作った部屋。吹き出しで書き、枝の形で自動に並べる（親は子の並びの真ん中、
-// 子は親の右）。真ん中から出る枝ごとに線の色を変え、その先は同じ色を受け継ぐ。
+// 子は親の右）。根から何段目かで線の色を変える（歌は 2 段目なので branch-3）。
 // 並べた位置はコンテナが決めるので、ここでは並べ終えた位置を渡す。
 const MIND_MAP_NOTES = (() => {
   const make = (id: string, content: string, order: number) =>
