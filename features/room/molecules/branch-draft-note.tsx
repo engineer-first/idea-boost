@@ -157,3 +157,44 @@ export function BranchDraftNote({
     </StickyNote>
   );
 }
+
+/**
+ * 確定して送り、まだ板に届いていない枝の先の付箋。書いた文をそのまま見せ、届いた付箋と入れ替わる。
+ * 触れない（届くまでは選んだり動かしたりできない）。
+ */
+export function BranchPendingNote({
+  color,
+  shape,
+  content,
+  width,
+  height,
+}: {
+  color: NoteColor;
+  shape: NoteStyle;
+  content: string;
+  width: number;
+  height: number;
+}) {
+  const bubble = shape === "bubble";
+  return (
+    <StickyNote
+      noteId="branch-pending"
+      color={color}
+      shape={shape}
+      width={width}
+      height={height}
+    >
+      <p
+        className={`min-h-0 flex-1 overflow-hidden whitespace-pre-wrap pt-2 text-foreground ${
+          bubble ? "px-3 pb-2 font-bold [word-break:break-all]" : "px-2 pb-2"
+        }`}
+        style={{
+          fontSize: `${NOTE_DEFAULT_FONT_SIZE}px`,
+          lineHeight: `${LINE_HEIGHT}px`,
+        }}
+      >
+        {content}
+      </p>
+    </StickyNote>
+  );
+}

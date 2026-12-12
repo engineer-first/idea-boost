@@ -7298,6 +7298,67 @@ describe("フリーボード", () => {
       expect(draftBox?.style.left).toBe(child.style.left);
     });
 
+    it("並べる部屋で書きかけを確定したら、届くまでも届いた後も、足した付箋を同じ場所に出し続ける", () => {
+      const { socket } = connectWithSnapshot(
+        [protocolNote({ x: 400, y: 300 })],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      const parentSurface = within(
+        screen.getByTestId(`board-note-${NOTE_ID}`),
+      ).getByRole("button", { name: "付箋" });
+      fireEvent.pointerDown(parentSurface, {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+      });
+      fireEvent.pointerUp(parentSurface, { pointerId: 1 });
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab" });
+      const draft = screen.getByRole("textbox", { name: "枝の先に書く" });
+      const draftBox = draft.closest<HTMLElement>("[style*='left']");
+      const at = { left: draftBox?.style.left, top: draftBox?.style.top };
+      fireEvent.change(draft, { target: { value: "屋台" } });
+      fireEvent.keyDown(draft, { key: "Escape" });
+      // 返事が届く前も、書きかけのあった場所に書いた文の付箋を出しておく（1 こまも消さない）。
+      const pending = screen.getByTestId("branch-pending-note");
+      expect(pending).toHaveTextContent("屋台");
+      expect({ left: pending.style.left, top: pending.style.top }).toEqual(at);
+      expect(
+        document.querySelector(`[data-branch-child="branch-draft:1"]`),
+      ).not.toBeNull();
+      const grow = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .find((message) => message.type === "branch:grow");
+      // 付箋と枝は別々に届く。付箋だけ届いた間も、枝の先の場所に出す（サーバーの置いた場所に跳ばない）。
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({
+            id: TARGET_NOTE_ID,
+            content: "屋台",
+            x: 2000,
+            y: 2000,
+          }),
+          operationId: grow.operationId,
+        }),
+      );
+      const arrived = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
+      expect(screen.queryByTestId("branch-pending-note")).toBeNull();
+      act(() =>
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        }),
+      );
+      expect(screen.getByTestId(`board-note-${TARGET_NOTE_ID}`)).toBe(arrived);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
+    });
+
     describe("並べる部屋で枝が外れて根になる付箋", () => {
       const mapRoom = () => {
         const result = connectWithSnapshot(
