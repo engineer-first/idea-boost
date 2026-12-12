@@ -10,15 +10,15 @@ const textDisabled =
   "disabled:border-dashed disabled:border-line-strong disabled:bg-background disabled:text-muted-foreground disabled:shadow-none";
 const iconDisabled = "disabled:opacity-50";
 
-// 補助（outline）の枠は、白い地に単独で置くときだけ。ダイアログ・ポップオーバー・カードの中では
+// 補助（outline）の枠は、白い地に単独で置くときだけ。ダイアログ・ポップオーバーの中では
 // 枠を外して淡い面にし、枠の中に枠を重ねない（DESIGN.md「ボタン」）。キーボードのフォーカスの線と、
-// 押せない間の破線は疑似クラスの側が強いので、そのまま残る。
+// 押せない間の破線は疑似クラスの側が強いので、そのまま残る。カードは淡い面で使う所（マイ付箋の欄）が
+// あり、淡い面のボタンが溶けるので含めず、呼び出し側で種類を選ぶ。
 // Tailwind が拾えるよう、組み立てずにそのまま書く。
 const outlineInSurface = [
   "in-data-[slot=dialog-content]:border-transparent in-data-[slot=dialog-content]:bg-secondary in-data-[slot=dialog-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
   "in-data-[slot=alert-dialog-content]:border-transparent in-data-[slot=alert-dialog-content]:bg-secondary in-data-[slot=alert-dialog-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
   "in-data-[slot=popover-content]:border-transparent in-data-[slot=popover-content]:bg-secondary in-data-[slot=popover-content]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
-  "in-data-[slot=card]:border-transparent in-data-[slot=card]:bg-secondary in-data-[slot=card]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
 ];
 
 const buttonVariants = cva(

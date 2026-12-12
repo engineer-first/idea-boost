@@ -1,6 +1,6 @@
 # 枠の中に枠を重ねない（DESIGN.md「ボタン」）。枠つきの面（className に border を持つ要素）の中に
 # 枠つきの補助ボタン（variant="outline"）を書くと線が二重になる。エージェントは近くの例を写すので、
-# 書いた時点で止める。ダイアログ・ポップオーバー・カードの中は Button の側で枠を外すので、ここでは見ない。
+# 書いた時点で止める。ダイアログ・ポップオーバーの中は Button の側で枠を外すので、ここでは見ない。
 id: no-outline-button-in-framed-surface
 language: tsx
 severity: error
