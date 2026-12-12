@@ -104,6 +104,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0059](0059-outcome-graph-cards-on-continuation-canvas.md)   | 続きのキャンバスに元の成果の AI と PRD のカードを出し、盤面の位置だけを続きのルームに持つ          |
 | [0060](0060-board-shapes-in-room-do.md)                      | フリーボードの文字・図形・線・矢印を、付箋と別の物として RoomDO に持つ                             |
 | [0061](0061-loop-work-queue-back-on-issues.md)               | ループの待ち行列を GitHub の Issue とラベルに戻し、beads をループから外す                          |
+| [0062](0062-loop-scope-focus-and-cost.md)                    | ループが自分で決める体験の改善を絞り、注力を管理画面と成果画面に置く                               |
 
 ## 検証
 
