@@ -2,9 +2,10 @@
 
 LPは実画面のスクリーンショットではなく、説明用のHTML/CSSモックを表示する。
 
-- ボード: `features/landing/molecules/landing-hero-board.tsx`（1 画面目の飾り）。Landing の stories で確認する。
+- 1 画面目のボード: `features/landing/molecules/landing-hero-board.tsx`。動きは CSS だけで、reduced-motion では最後の形で止める。
+- 5 場面のボード: `landing-flow-story.tsx`（スクロールで場面を進める）と `landing-flow-art.tsx`（絵）。狭い画面・低い画面・reduced-motion では 5 場面を縦に並べる。
 - 文言: `messages/ja/landing.json`・`messages/en/landing.json`（`features/landing/logic/landing-content.ts` が読む）。実際の掲載許可済み成果は `landing-outcomes.ts` に保持し、混同しない。
-- 色・配置・動き: `landing.module.css`。動きは CSS だけで、reduced-motion では最後の形で止める。投票シールは実アプリと同じ赤系ハート・青系の天秤を参考に簡略化する。
+- 色・配置・動き: `landing.module.css`。
 
 画面イメージは操作できず、装飾は読み上げ対象外。
 確認はLandingの各storyと実アプリのPC・狭幅で行う。ボードの更新に画像生成は不要。装飾画像は下記を参照。
@@ -17,7 +18,7 @@ npm run test:browser -- tests/browser/landing.spec.ts
 
 ボードは引き続きHTML/CSS。周囲のキャラクターのみ組み込み画像生成ツールで生成し、
 `public/landing/mood-{a,b,c,d,e}.webp` に保存する。画像に文字は入れず、付箋の文言は
-`landing-board-copy.ts` の `landingMoodCharacters` からHTMLで重ねる。
+`landing.json` の `landingMoodCharacters` からHTMLで重ねる。
 全キャラクターは装飾（alt空・aria-hidden）、現在は常時静止。
 
 再生成時の共通プロンプト:
