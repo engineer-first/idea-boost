@@ -937,8 +937,7 @@
     "steps": {
       "nav": "Outcome steps",
       "idea": "Idea",
-      "mockup": "Mockup",
-      "canvas": "AI & PRD"
+      "mockup": "Mockup"
     },
     "tools": "Next steps and validation tools"
   },
@@ -951,12 +950,6 @@
     "unavailable": "The viewing period has ended, or you aren’t one of the people who can view this outcome.",
     "sceneLoadFailed": "Couldn’t load this moment.",
     "retry": "Retry",
-    "recordTitle": "Record details",
-    "timeZone": "Japan time",
-    "completedAt": "Completed",
-    "expiresAt": "Viewable until",
-    "readOnly": "Read-only",
-    "reopenPath": "Reopen: Home > Past outcomes",
     "historyToggle": "See how you got here",
     "sceneLabel": "Moment to look back on",
     "sceneLoading": "Loading this moment…",
@@ -975,7 +968,6 @@
       "missing": "This moment wasn’t recorded.",
       "before-recording": "This room is from before recording was added."
     },
-    "recordLabel": "Record of the finished room",
     "board": {
       "empty": "There were no shared sticky notes at this moment.",
       "fullText": "Full text of sticky notes",
@@ -1253,7 +1245,7 @@
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
     "closeSide": "Close side panel",
-    "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
+    "lead": "This is the outcome's PRD. What you write here appears for everyone who has it open at the same time.",
     "move": "Move the PRD card",
     "select": "Select the PRD",
     "empty": "Not written yet",
@@ -1313,17 +1305,10 @@
     },
     "imageAlt": "Screen: {title}"
   },
-  "outcomeCanvas": {
-    "title": "Build the PRD with AI",
-    "lead": "Connect cards to work out the PRD with AI."
-  },
   "canvasContinuation": {
-    "entryTitle": "Continue on the canvas",
-    "entryLead": "Keep working on this outcome together on a canvas that starts with the problem, question, and idea you decided.",
-    "entryAction": "Open the follow-up canvas",
-    "entryPending": "Preparing the canvas…",
-    "entryFailed": "Could not open the canvas. Please try again.",
-    "backToOutcome": "Back to the outcome",
+    "openBoard": "Open the board",
+    "entryPending": "Preparing the board…",
+    "entryFailed": "Could not open the board. Please try again.",
     "cards": "Decisions carried over from the outcome",
     "phase1": "Problem",
     "phase2": "Question",
@@ -1377,7 +1362,6 @@
     "close": "Close",
     "model": "Answer by {model}",
     "canvasLabel": "Card canvas",
-    "open": "Build on the canvas",
     "after": "After {cards}",
     "controls": {
       "label": "View controls",

@@ -480,7 +480,6 @@ function renderWithSections() {
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
       mockup={<section aria-label="モックアップの区画">モック</section>}
-      canvas={<section aria-label="キャンバスの区画">キャンバス</section>}
       followThrough={<section aria-label="次の一歩">次の一歩</section>}
       reflection={<section aria-label="AI の区画">AI</section>}
     />,
@@ -504,15 +503,13 @@ function follows(before: HTMLElement, after: HTMLElement) {
   );
 }
 
-it("上から アイデア → モックアップ → AI と PRD の 3 段に並べ、道しるべも同じ順にする", () => {
+it("上から アイデア → モックアップ の段に並べ、道しるべも同じ順にする", () => {
   renderWithSections();
   const [idea] = screen.getAllByText("案");
   const mockup = screen.getByLabelText("モックアップの区画");
-  const canvas = screen.getByLabelText("キャンバスの区画");
   expect(follows(idea, mockup)).toBe(true);
-  expect(follows(mockup, canvas)).toBe(true);
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const names = ["アイデア", "モックアップ", "AI と PRD"];
+  const names = ["アイデア", "モックアップ"];
   const buttons = within(nav).getAllByRole("button");
   expect(buttons).toHaveLength(names.length);
   for (const [index, name] of names.entries())
@@ -527,7 +524,7 @@ it("次の一歩と AI の道具は、段の下の折りたたみに入れる（
   expect(tools).toContainElement(screen.getByLabelText("次の一歩"));
   expect(tools).toContainElement(screen.getByLabelText("AI の区画"));
   expect(
-    follows(screen.getByLabelText("キャンバスの区画"), tools as HTMLElement),
+    follows(screen.getByLabelText("モックアップの区画"), tools as HTMLElement),
   ).toBe(true);
   (tools as HTMLDetailsElement).open = true;
   fireEvent(tools as HTMLElement, new Event("toggle"));
@@ -544,9 +541,9 @@ it("道しるべを押すと、その段へなめらかに動き、着いた段�
   Element.prototype.scrollIntoView = scrollIntoView;
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  fireEvent.click(within(nav).getByRole("button", { name: "AI と PRD" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "モックアップ" }));
   const target = scrollIntoView.mock.contexts[0] as HTMLElement;
-  expect(target).toContainElement(screen.getByLabelText("キャンバスの区画"));
+  expect(target).toContainElement(screen.getByLabelText("モックアップの区画"));
   expect(scrollIntoView).toHaveBeenCalledWith({
     behavior: "smooth",
     block: "start",
@@ -586,13 +583,13 @@ it("スクロールで見えている段を、道しるべの現在地にする"
   );
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const canvas = screen.getByLabelText("キャンバスの区画")
+  const mockup = screen.getByLabelText("モックアップの区画")
     .parentElement as HTMLElement;
   act(() =>
     report(
       [
         {
-          target: canvas,
+          target: mockup,
           isIntersecting: true,
           intersectionRatio: 0.6,
         } as unknown as IntersectionObserverEntry,
@@ -601,51 +598,37 @@ it("スクロールで見えている段を、道しるべの現在地にする"
     ),
   );
   expect(
-    within(nav).getByRole("button", { name: "AI と PRD" }),
+    within(nav).getByRole("button", { name: "モックアップ" }),
   ).toHaveAttribute("aria-current", "step");
   expect(
     within(nav).getByRole("button", { name: "アイデア" }),
   ).not.toHaveAttribute("aria-current");
 });
 
-it("ある段だけを道しるべに出す（AI を使えない環境ではモックアップの段が無い）", () => {
+it("段が 1 つだけのときは、道しるべを出さない", () => {
   render(
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
-      canvas={<section aria-label="キャンバスの区画">キャンバス</section>}
     />,
   );
-  const nav = screen.getByRole("navigation", { name: "成果の進め方" });
   expect(
-    within(nav)
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual(["1アイデア", "2AI と PRD"]);
+    screen.queryByRole("navigation", { name: "成果の進め方" }),
+  ).not.toBeInTheDocument();
 });
 
-it("ログインから戻ったときなど、アドレスの step の段へ移り、印をアドレスから外す", async () => {
-  stubMotion(false);
-  const scrollIntoView = vi.fn();
-  Element.prototype.scrollIntoView = scrollIntoView;
-  window.history.replaceState(
-    null,
-    "",
-    "/completed-rooms/room?step=canvas&x=1",
+it("一般的な次の一歩の案内は、渡したときだけ止められる", () => {
+  const view = render(
+    <RoomOutcomeView outcome={{ issue: "課題", hmw: "問い", idea: "案" }} />,
   );
-  render(
+  expect(screen.getByRole("heading", { name: "次に試すこと" })).toBeVisible();
+  view.rerender(
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
-      connected
-      canvas={<section aria-label="キャンバスの区画">キャンバス</section>}
+      nextStepsHint={false}
     />,
   );
-  await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-  expect(scrollIntoView.mock.contexts[0]).toContainElement(
-    screen.getByLabelText("キャンバスの区画"),
-  );
-  expect(window.location.search).toBe("?x=1");
-  window.history.replaceState(null, "", "/");
+  expect(screen.queryByRole("heading", { name: "次に試すこと" })).toBeNull();
 });
 
 it("1 人で決めた成果は、見出しで「チーム」と言わない（ADR 0037 の 1 人の例外）", () => {

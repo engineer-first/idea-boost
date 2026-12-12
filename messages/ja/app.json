@@ -703,8 +703,7 @@
     "steps": {
       "nav": "成果の進め方",
       "idea": "アイデア",
-      "mockup": "モックアップ",
-      "canvas": "AI と PRD"
+      "mockup": "モックアップ"
     },
     "tools": "次の一歩と検証の道具"
   },
@@ -717,12 +716,6 @@
     "unavailable": "保存期限が過ぎたか、この成果を閲覧できる本人ではありません。",
     "sceneLoadFailed": "場面を取得できませんでした。",
     "retry": "再取得",
-    "recordTitle": "記録情報",
-    "timeZone": "日本時間",
-    "completedAt": "完了日時",
-    "expiresAt": "閲覧期限",
-    "readOnly": "読み取り専用",
-    "reopenPath": "再表示：ホーム ＞ 過去の成果",
     "historyToggle": "検討の経緯を見る",
     "sceneLabel": "見返す場面",
     "sceneLoading": "場面を読み込み中…",
@@ -741,7 +734,6 @@
       "missing": "この場面は記録されていません。",
       "before-recording": "記録機能の導入前のルームです。"
     },
-    "recordLabel": "完了ルームの記録",
     "board": {
       "empty": "その場面の共有付箋は0枚です。",
       "fullText": "付箋の全文",
@@ -1019,7 +1011,7 @@
     "toolHint": "PRD の札を置く・見る",
     "title": "PRD",
     "closeSide": "横の欄を閉じる",
-    "lead": "AI と PRD のキャンバスの PRD と同じ文書です。ここで書くと、そちらにも同時に入ります。",
+    "lead": "成果の PRD の文書です。ここで書くと、開いているほかの人にも同時に入ります。",
     "move": "PRD の札を動かす",
     "select": "PRD を選ぶ",
     "empty": "まだ書いていません",
@@ -1079,17 +1071,10 @@
     },
     "imageAlt": "{title}の画面"
   },
-  "outcomeCanvas": {
-    "title": "AI と PRD を作る",
-    "lead": "カードをつないで、AI と PRD の中身を詰めます。"
-  },
   "canvasContinuation": {
-    "entryTitle": "キャンバスで続ける",
-    "entryLead": "決めた課題・問い・アイデアを置いたキャンバスで、この成果の続きをみんなで考えます。",
-    "entryAction": "続きのキャンバスを開く",
-    "entryPending": "キャンバスを用意しています…",
-    "entryFailed": "キャンバスを開けませんでした。もう一度お試しください。",
-    "backToOutcome": "成果の画面へ",
+    "openBoard": "盤面を開く",
+    "entryPending": "盤面を用意しています…",
+    "entryFailed": "盤面を開けませんでした。もう一度お試しください。",
     "cards": "成果から引き継いだ決定",
     "phase1": "課題",
     "phase2": "問い",
@@ -1143,7 +1128,6 @@
     "close": "閉じる",
     "model": "{model} の回答",
     "canvasLabel": "カードのキャンバス",
-    "open": "キャンバスで組み立てる",
     "after": "{cards} から",
     "controls": {
       "label": "表示の操作",

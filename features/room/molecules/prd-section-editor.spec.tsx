@@ -1,6 +1,14 @@
 import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -673,4 +681,31 @@ describe("テーブル", () => {
     type(view, "/");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+});
+
+it("入力欄からフォーカスが外れたら、自分のカーソルを配るのをやめる（打った後に名札が残らない）", async () => {
+  // jsdom の document.hasFocus() は常に false なので、入力欄に入ったことを CodeMirror が知れるようにする。
+  const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  const doc = new Y.Doc();
+  const text = doc.getText("prd:problem");
+  const awareness = new Awareness(doc);
+  const result = render(
+    <>
+      <p id="label">課題</p>
+      <PrdSectionEditor text={text} awareness={awareness} labelledBy="label" />
+      <button type="button">外</button>
+    </>,
+  );
+  const element = result.container.querySelector(".cm-editor");
+  if (!(element instanceof HTMLElement)) throw new Error("入力欄がありません");
+  const view = EditorView.findFromDOM(element);
+  if (!view) throw new Error("入力欄がありません");
+  act(() => view.focus());
+  // CodeMirror は入った・離れたを少し後で知らせる。入ったと知るまで待つ。
+  await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+  act(() => awareness.setLocalStateField("cursor", { anchor: {}, head: {} }));
+  act(() => screen.getByRole("button", { name: "外" }).focus());
+  await waitFor(() => expect(awareness.getLocalState()?.cursor).toBeNull());
+  awareness.destroy();
+  hasFocus.mockRestore();
 });

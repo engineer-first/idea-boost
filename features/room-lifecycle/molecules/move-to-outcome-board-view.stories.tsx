@@ -1,16 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
-import { ContinueOnCanvasView } from "./continue-on-canvas-view";
+import { MoveToOutcomeBoardView } from "./move-to-outcome-board-view";
 
 const meta = {
-  title: "RoomLifecycle/ContinueOnCanvasView",
-  component: ContinueOnCanvasView,
-  args: { pending: false, onContinue: fn() },
-} satisfies Meta<typeof ContinueOnCanvasView>;
+  title: "RoomLifecycle/MoveToOutcomeBoardView",
+  component: MoveToOutcomeBoardView,
+  args: { pending: false, onOpen: fn() },
+} satisfies Meta<typeof MoveToOutcomeBoardView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 成果の画面の「キャンバスで続ける」の段。 */
+/** 盤面に入らなかった人が読む成果の「盤面を開く」。 */
 export const Default: Story = {};
 
 /** 続きのルームを用意している間。ほかの人が先に押したときも、待ってから同じルームへ入る。 */
@@ -22,5 +22,5 @@ export const Pending: Story = {
 /** 入れなかったときは、ボタンのすぐ下に理由を出す。 */
 export const Failed: Story = {
   name: "入れなかった",
-  args: { message: "キャンバスを開けませんでした。もう一度お試しください。" },
+  args: { message: "盤面を開けませんでした。もう一度お試しください。" },
 };

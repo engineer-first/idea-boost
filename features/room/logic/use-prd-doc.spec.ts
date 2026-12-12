@@ -91,7 +91,10 @@ it("ほかの人のカーソルに、サーバーが付けた付箋の色を当�
   const awareness = entry.connection.awareness;
   act(() => {
     // サーバーから届いた相手の状態（名前と色 ID はサーバーが付ける）。
-    awareness.states.set(42, { user: { name: "Guest", colorId: "blue" } });
+    awareness.states.set(42, {
+      user: { name: "Guest", colorId: "blue" },
+      reading: true,
+    });
     awareness.meta.set(42, { clock: 1, lastUpdated: Date.now() });
     awareness.emit("change", [
       { added: [42], updated: [], removed: [] },
@@ -108,4 +111,91 @@ it("ほかの人のカーソルに、サーバーが付けた付箋の色を当�
   expect(result.current.peers).toEqual([
     { clientId: 42, name: "Guest", colorId: "blue" },
   ]);
+});
+
+function remote(
+  awareness: Awareness,
+  clientId: number,
+  state: Record<string, unknown>,
+) {
+  awareness.states.set(clientId, state);
+  awareness.meta.set(clientId, { clock: 1, lastUpdated: Date.now() });
+  awareness.emit("change", [
+    { added: [clientId], updated: [], removed: [] },
+    "remote",
+  ]);
+}
+
+it("PRD を開いている人と打っている人だけを返し、盤面にいるだけの人（札を見ているだけ）は返さない", () => {
+  const fake = fakeConnection();
+  const { result } = renderHook(() =>
+    usePrdDoc("room-1", { connect: fake.connect }),
+  );
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  const awareness = entry.connection.awareness;
+  act(() => {
+    remote(awareness, 41, { user: { name: "盤面だけ", colorId: "pink" } });
+    remote(awareness, 42, {
+      user: { name: "開いた人", colorId: "blue" },
+      reading: true,
+    });
+    remote(awareness, 43, {
+      user: { name: "札で打つ人", colorId: "green" },
+      cursor: { anchor: null, head: null },
+    });
+    remote(awareness, 44, {
+      user: { name: "閉じた人", colorId: "orange" },
+      reading: false,
+    });
+  });
+  expect(result.current.peers.map((peer) => peer.name)).toEqual([
+    "開いた人",
+    "札で打つ人",
+  ]);
+});
+
+it("開いているかを自分の状態に載せて配り、開き方が変わっても文書はつなぎ直さない", () => {
+  const fake = fakeConnection();
+  const { rerender } = renderHook(
+    ({ reading }: { reading: boolean }) =>
+      usePrdDoc("room-1", { connect: fake.connect, reading }),
+    { initialProps: { reading: false } },
+  );
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  const awareness = entry.connection.awareness;
+  expect(awareness.getLocalState()).toMatchObject({ reading: false });
+  rerender({ reading: true });
+  expect(awareness.getLocalState()).toMatchObject({ reading: true });
+  expect(fake.created).toHaveLength(1);
+});
+
+it("横の欄・全画面で打ってから盤面に戻すと、残ったカーソルも外し、閉じた後に名札が残らない", () => {
+  const fake = fakeConnection();
+  const { rerender } = renderHook(
+    ({ reading }: { reading: boolean }) =>
+      usePrdDoc("room-1", { connect: fake.connect, reading }),
+    { initialProps: { reading: true } },
+  );
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  const awareness = entry.connection.awareness;
+  // 入力欄は、フォーカスが外れてもカーソルを消さない。
+  awareness.setLocalStateField("cursor", { anchor: {}, head: {} });
+  rerender({ reading: false });
+  expect(awareness.getLocalState()).toMatchObject({
+    reading: false,
+    cursor: null,
+  });
+});
+
+it("開き方を渡さないとき（成果の AI と PRD の画面）は、開いている人として配る", () => {
+  const fake = fakeConnection();
+  renderHook(() => usePrdDoc("room-1", { connect: fake.connect }));
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  expect(entry.connection.awareness.getLocalState()).toMatchObject({
+    reading: true,
+  });
 });

@@ -17,7 +17,6 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   applyNextStepChange,
   buildCheckInIcs,
-  CHECK_IN_RETURN_PARAM,
   checkInReturnPath,
   defaultCheckInDate,
   type NextStepChange,
@@ -60,16 +59,6 @@ function sameSection(
   );
 }
 
-/** カレンダーのリンクから戻ってきたかを読み、印をアドレスから外す。 */
-function consumeReturnMarker(): boolean {
-  if (typeof window === "undefined") return false;
-  const url = new URL(window.location.href);
-  if (url.searchParams.get(CHECK_IN_RETURN_PARAM) !== "1") return false;
-  url.searchParams.delete(CHECK_IN_RETURN_PARAM);
-  window.history.replaceState(window.history.state, "", url);
-  return true;
-}
-
 type Attempt =
   | { kind: "saved"; value: FollowThroughResponse }
   | { kind: "conflict"; latest: FollowThroughResponse };
@@ -78,11 +67,14 @@ export type OutcomeFollowThroughProps = {
   roomId: string;
   /** 読み込んだ・保存した次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れるために親へ渡す。 */
   onStepsChange?: (steps: readonly NextStep[]) => void;
+  /** カレンダーの予定から戻ってきた（盤面が成果の URL の印を預かって渡す）。 */
+  returned?: boolean;
 };
 
 export function OutcomeFollowThrough({
   roomId,
   onStepsChange,
+  returned = false,
 }: OutcomeFollowThroughProps) {
   const t = useTranslations("app.followThrough");
   const [data, setData] = useState<FollowThroughResponse | null>(null);
@@ -90,7 +82,6 @@ export function OutcomeFollowThrough({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FollowThroughFeedback>(null);
   const [saving, setSaving] = useState<FollowThroughSection | null>(null);
-  const [returned, setReturned] = useState(false);
   const [copy, setCopy] = useState<FollowThroughCopyStatus>("idle");
   const [storyboardExportFailed, setStoryboardExportFailed] = useState(false);
   const [today] = useState(() => defaultCheckInDate());
@@ -141,10 +132,8 @@ export function OutcomeFollowThrough({
   }, [steps, onStepsChange]);
 
   useEffect(() => {
-    if (!consumeReturnMarker()) return;
-    setReturned(true);
-    void captureAnalyticsEvent("check_in_returned", {});
-  }, []);
+    if (returned) void captureAnalyticsEvent("check_in_returned", {});
+  }, [returned]);
 
   async function post(
     edit: FollowThroughEdit,

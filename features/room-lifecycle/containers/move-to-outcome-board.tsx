@@ -12,22 +12,22 @@ import {
   participationSwitchProps,
 } from "../logic/participation-switch-props";
 import { requestContinuation } from "../logic/request-continuation";
-import { ContinueOnCanvasView } from "../molecules/continue-on-canvas-view";
+import { MoveToOutcomeBoardView } from "../molecules/move-to-outcome-board-view";
 import { ParticipationSwitch } from "./participation-switch";
 
-export type ContinueOnCanvasProps = {
+export type MoveToOutcomeBoardProps = {
   originRoomId: string;
   currentUserId: string;
 };
 
 /**
- * 成果の画面の「キャンバスで続ける」（ADR 0044）。最初に押した人が続きのルームを作り、
- * 後から押した人は同じルームへ入る。別のルームにいる人は、いつもの移動の確認を通る。
+ * 盤面に入らなかった人が読む成果の「盤面を開く」（ADR 0044 の続きのルーム）。まだ無ければ押した人が作り、
+ * あれば同じルームへ入る。別のルームにいる人は、いつもの移動の確認を通る。
  */
-export function ContinueOnCanvas({
+export function MoveToOutcomeBoard({
   originRoomId,
   currentUserId,
-}: ContinueOnCanvasProps) {
+}: MoveToOutcomeBoardProps) {
   const router = useRouter();
   const t = useTranslations("app.canvasContinuation");
   const [pending, startTransition] = useTransition();
@@ -79,10 +79,10 @@ export function ContinueOnCanvas({
 
   return (
     <>
-      <ContinueOnCanvasView
+      <MoveToOutcomeBoardView
         pending={pending}
         message={message}
-        onContinue={submit}
+        onOpen={submit}
       />
       {switching ? (
         <ParticipationSwitch

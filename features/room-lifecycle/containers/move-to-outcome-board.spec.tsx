@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { switchConfirmation } from "../logic/participation.fixture";
-import { ContinueOnCanvas } from "./continue-on-canvas";
+import { MoveToOutcomeBoard } from "./move-to-outcome-board";
 
 const mocks = vi.hoisted(() => ({
   continueOnCanvas: vi.fn(),
@@ -21,15 +21,12 @@ const origin = "44444444-4444-4444-8444-444444444444";
 const roomId = "66666666-6666-4666-8666-666666666666";
 beforeEach(() => vi.clearAllMocks());
 
-it("押すと続きのルームへ移る", async () => {
+it("押すと、今のルームから移って成果の盤面（続きのルーム）へ入る", async () => {
   mocks.continueOnCanvas.mockResolvedValueOnce({ kind: "ready", roomId });
-  render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
-  expect(
-    screen.getByRole("heading", { name: "キャンバスで続ける" }),
-  ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-  );
+  render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
+  // 見出しも説明文も出さず、ボタン 1 つにする。
+  expect(screen.queryByRole("heading")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   await waitFor(() =>
     expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
   );
@@ -46,13 +43,11 @@ it("ほかの人が用意している間は待ってからもう一度頼み、�
         error: "用意しています",
       })
       .mockResolvedValueOnce({ kind: "ready", roomId });
-    render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-    );
+    render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
+    await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
-        "キャンバスを用意しています",
+        "盤面を用意しています",
       ),
     );
     await vi.advanceTimersByTimeAsync(2_000);
@@ -71,12 +66,10 @@ it("入れないときは、その場に理由を出す（トーストを出さ�
     reason: "unavailable",
     error: "unavailable",
   });
-  render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
-  await userEvent.click(
-    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-  );
+  render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
+  await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "キャンバスを開けませんでした",
+    "盤面を開けませんでした",
   );
   expect(mocks.push).not.toHaveBeenCalled();
 });
@@ -89,10 +82,8 @@ it("別のルームにいる人は、いつもの移動の確認を通り、移�
     })
     .mockResolvedValueOnce({ kind: "ready", roomId });
   mocks.query.mockResolvedValueOnce({ kind: "ready", roomId });
-  render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
-  await userEvent.click(
-    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-  );
+  render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
+  await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   await waitFor(() =>
     expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
   );
@@ -108,13 +99,11 @@ it("別のルームから移った後に用意を仕上げられなければ、�
     .mockResolvedValueOnce({
       kind: "rejected",
       reason: "unavailable",
-      error: "キャンバスを開けませんでした。もう一度お試しください。",
+      error: "盤面を開けませんでした。もう一度お試しください。",
     });
   mocks.query.mockResolvedValueOnce({ kind: "ready", roomId });
-  render(<ContinueOnCanvas originRoomId={origin} currentUserId={actor} />);
-  await userEvent.click(
-    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-  );
+  render(<MoveToOutcomeBoard originRoomId={origin} currentUserId={actor} />);
+  await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   await waitFor(() => expect(mocks.continueOnCanvas).toHaveBeenCalledTimes(2));
   expect(mocks.push).not.toHaveBeenCalled();
 });

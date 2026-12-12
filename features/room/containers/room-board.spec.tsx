@@ -13,6 +13,10 @@ import type { FlowStepItem } from "@/contracts/flow-steps";
 import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StitchPromptState } from "@/contracts/stitch-prompt";
+import {
+  consumeCheckInReturn,
+  rememberCheckInReturn,
+} from "@/lib/room-client/check-in-return-storage";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
 // RoomBoardView / NoteCard / notes-reducer 自体の仕様は各ファイルの spec が担う。
@@ -1721,7 +1725,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByDisplayValue("最初の付箋")).toBeInTheDocument();
   });
 
-  it("成果から続けたルームの snapshot で、決定の札と戻る道を出し、招待を出さない", () => {
+  it("成果から続けたルームの snapshot で、決定の札を出し、成果の画面へ戻る道と招待を出さない", () => {
     const continuation = buildRoomContinuation();
     connectWithSnapshot([], {
       phase: { kind: "free" },
@@ -1730,10 +1734,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     const cards = screen.getByRole("group", { name: "成果から引き継いだ決定" });
     expect(within(cards).getAllByText(/決定/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
-      "href",
-      `/completed-rooms/${continuation.originRoomId}?view=page`,
-    );
+    expect(screen.queryByRole("link", { name: "成果の画面へ" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "ルームメニューを開く" }),
     );
@@ -1805,6 +1806,49 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.queryByRole("complementary", { name: "PRD" }),
     ).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("横の欄から「盤面で開く」で戻ると、盤面を小さく見ていても PRD の札が読める倍率まで寄る", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+    });
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 0, y: 0 },
+      }),
+    );
+    const percent = () =>
+      Number(
+        screen
+          .getByRole("button", { name: /ズームを100%に戻す/ })
+          .textContent?.replace("%", ""),
+      );
+    // 続きのキャンバスでは、拡大・縮小は右下の地図の帯にある。
+    const zoomOut = screen.getByRole("button", { name: "キャンバスを縮小" });
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(zoomOut);
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+    }
+
+    await waitFor(() => expect(percent()).toBeLessThan(50));
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "PRD" })).getByRole("button", {
+        name: "横に並べて開く",
+      }),
+    );
+    const side = screen.getByRole("complementary", { name: "PRD" });
+    fireEvent.click(within(side).getByRole("button", { name: "盤面で開く" }));
+    await waitFor(() => expect(percent()).toBeGreaterThanOrEqual(75));
     vi.unstubAllGlobals();
   });
 
@@ -2124,6 +2168,103 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("カレンダーの予定から戻ってきた成果の盤面では、次の一歩と検証の道具を開いて「おかえりなさい」を出す。印は 1 度だけ読む", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        if (url.includes("/follow-through"))
+          return Response.json(followThroughResponseFixture());
+        return new Response(null, { status: 404 });
+      }),
+    );
+    rememberCheckInReturn(continuation.originRoomId);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    const dialog = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(await within(dialog).findByText(/おかえりなさい/)).toBeVisible();
+    expect(consumeCheckInReturn(continuation.originRoomId)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it("カレンダーから戻った人がまだ一区切りを見ていなくても、窓を重ねず、道具を閉じてから一区切りを出す", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        if (url.includes("/follow-through"))
+          return Response.json(followThroughResponseFixture());
+        return new Response(null, { status: 404 });
+      }),
+    );
+    rememberCheckInReturn(continuation.originRoomId);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const tools = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(await within(tools).findByText(/おかえりなさい/)).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
+    fireEvent.keyDown(tools, { key: "Escape" });
+    expect(
+      await screen.findByRole("dialog", { name: "一区切り！" }),
+    ).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("ほかの成果の印では、次の一歩と検証の道具を開かない", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const other = "99999999-9999-4999-8999-999999999999";
+    rememberCheckInReturn(other);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await screen.findByTestId("outcome-rim");
+    expect(
+      screen.queryByRole("dialog", { name: "次の一歩と検証の道具" }),
+    ).toBeNull();
+    expect(consumeCheckInReturn(other)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("盤面の「持って帰る」で出る成果のコピーは、成果の画面と同じ決めた内容と次の一歩から作る", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T10:00:00+09:00"));
@@ -2148,7 +2289,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       configurable: true,
       value: { writeText },
     });
-    // 成果の画面と同じ組み立て（completed-room-detail-view）で、保存・共有の部品に渡す。
+    // 成果を読むだけの表示と同じ組み立て（completed-outcome-view）で、保存・共有の部品に渡す。
     const pageOutcome = {
       issue: completed.decisions.find((d) => d.phase === 1)?.content ?? null,
       hmw: completed.decisions.find((d) => d.phase === 2)?.content ?? null,

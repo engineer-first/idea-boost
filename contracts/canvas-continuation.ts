@@ -47,8 +47,8 @@ export const CONTINUATION_PREPARING_REASON = "continuation_preparing";
 export const CONTINUATION_ELSEWHERE_REASON = "continuation_elsewhere";
 // 続きのルームの名前。元のルーム名に付け、ルーム名の上限に収める。
 export const CONTINUATION_NAME_SUFFIX = "の続き";
-/** 「成果の画面へ」の戻る道の帯の高さ。最初の札の真上に置き、付箋の置き場所からも外す。 */
-export const CONTINUATION_BACK_LINK_HEIGHT = 44;
+/** 札の列の真上に空けておく帯の高さ。台紙の「成果」のつまみの側で、付箋の置き場所からも外す。 */
+export const CONTINUATION_HEADROOM_HEIGHT = 44;
 
 // 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、続きのルームは位置だけを持つ。
 // 1 つの盤面に 1 枚。x・y は札の左上（板の座標）。

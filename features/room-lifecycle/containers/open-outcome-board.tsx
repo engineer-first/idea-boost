@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { rememberCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
 import { entryDestination } from "../logic/entry-destination";
 import { requestContinuation } from "../logic/request-continuation";
@@ -9,18 +10,21 @@ import { OpeningBoardView } from "../molecules/opening-board-view";
 export type OpenOutcomeBoardProps = {
   originRoomId: string;
   currentUserId: string;
-  /** 盤面に入らないとき（別のルームにいる・入れなかった）に見せる、成果のページ。 */
-  page: ReactNode;
+  /** 盤面に入らないとき（別のルームにいる・入れなかった）に見せる、成果を読むだけの形。 */
+  fallback: ReactNode;
+  /** カレンダーの予定から戻ってきた。盤面で「次の一歩と検証の道具」を開くよう、このタブに預ける。 */
+  checkInReturn?: boolean;
 };
 
 /**
  * 成果を開いたら、最初から続きのキャンバス（1 つの盤面）に入る（ADR 0044 の続きのルーム）。
- * 別のルームにいる人は移さず、成果をページの形で見せる（閲覧だけ）。そこから押せば、今までどおり移って入れる。
+ * 別のルームにいる人は移さず、成果を読むだけの形で見せる。そこから押せば、今のルームから移って入れる。
  */
 export function OpenOutcomeBoard({
   originRoomId,
   currentUserId,
-  page,
+  fallback,
+  checkInReturn = false,
 }: OpenOutcomeBoardProps) {
   const router = useRouter();
   const [showPage, setShowPage] = useState(false);
@@ -37,6 +41,8 @@ export function OpenOutcomeBoard({
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // 読むだけの形から移って入るときも、盤面で読めるよう先に預ける。
+    if (checkInReturn) rememberCheckInReturn(originRoomId);
     void (async () => {
       try {
         const result = await requestContinuation(originRoomId, currentUserId, {
@@ -60,7 +66,7 @@ export function OpenOutcomeBoard({
         if (mounted.current) setShowPage(true);
       }
     })();
-  }, [originRoomId, currentUserId, router]);
+  }, [originRoomId, currentUserId, router, checkInReturn]);
 
-  return showPage ? page : <OpeningBoardView />;
+  return showPage ? fallback : <OpeningBoardView />;
 }

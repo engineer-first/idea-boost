@@ -89,7 +89,10 @@ export function defaultCheckInDate(now: number = Date.now()): string {
   return new Date(now + JST_OFFSET_MS + 7 * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** チェックインで戻る、同じ成果の画面。`checkin=1` で戻ってきたことだけを知る。 */
+/**
+ * カレンダーの予定から戻る先。成果の URL は開くと盤面へ入り、`checkin=1` で戻ってきたことだけを盤面へ渡す
+ * （盤面で「次の一歩と検証の道具」を開く）。配った予定の URL を変えないよう、形は変えない。
+ */
 export function checkInReturnPath(roomId: string): string {
   return `/completed-rooms/${encodeURIComponent(roomId)}?checkin=1`;
 }

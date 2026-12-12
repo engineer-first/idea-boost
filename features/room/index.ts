@@ -18,6 +18,7 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
+export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
 export {
   localizeIdeaMapSettings,
   resolveIdeaMapAxisLabels,
@@ -31,12 +32,8 @@ export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
 export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
-export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
-export {
-  OUTCOME_STEP_PARAM,
-  RoomOutcomeView,
-} from "./molecules/room-outcome-view";
+export { RoomOutcomeView } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
 export { RoomSetupBuilder } from "./molecules/room-setup-builder";
 export { RoomStartChoiceProvider } from "./molecules/room-start-choice-provider";
