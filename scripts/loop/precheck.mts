@@ -91,7 +91,7 @@ export function isScrumRecord(i: TypedIssue): boolean {
   );
 }
 
-/** メンバーとして書いた Issue だけを人の頼みとして取り込む（README の原則7） */
+/** メンバーとして書いた Issue だけを人の頼みとして取り込む（AGENTS.md の安全の柵） */
 const MEMBER_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
 /** 取り込まない印。列に入った・提案・人の手待ち・記録 */
 const INTAKE_STOP_LABELS = [

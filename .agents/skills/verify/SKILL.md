@@ -25,7 +25,7 @@ description: このリポジトリの変更をローカルで起動して実際�
 ブラウザ操作は agent-browser CLI で行う（使い方は `agent-browser skills get core`）。
 agent-browser の `click` / `keyboard type` は付箋の追加・入力にそのまま届くので、下記の合成イベントは不要。
 
-## ブラウザのプロファイル（必ず守る）
+## ブラウザのプロファイル
 
 Orca 内蔵ブラウザの Default プロファイルは、オーナーがほかのサイトにログインしているブラウザそのもの。`--profile` なしで開いたタブは、Browser 設定や `orca repo set --browser-profile` しだいで Default になる。
 Default で `cookies clear` を流すと全サイトのログインが消え、`storage local clear`・`storage session clear` を流すと開いているサイトのログインが消える（2026-11-29・30 にループがこれで connpass などのログインを消した）。
@@ -69,4 +69,4 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
   - React 制御の textarea への入力は native setter + `input` イベント dispatch
 - Server Action の form 送信も同様に `.click()` が効かないことがある → `form.requestSubmit()` を evaluate で呼ぶ。
 - D1 をリセットしたのにブラウザの Cookie が残っている場合でも、ルーム作成時に
-  ユーザー行が自己修復される（ensureUser）。挙動が不審なら、使い捨てのプロファイルを作り直して再ログインする（[ブラウザのプロファイル](#ブラウザのプロファイル必ず守る)）。
+  ユーザー行が自己修復される（ensureUser）。挙動が不審なら、使い捨てのプロファイルを作り直して再ログインする（[ブラウザのプロファイル](#ブラウザのプロファイル)）。
