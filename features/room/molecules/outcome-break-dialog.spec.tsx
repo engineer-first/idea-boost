@@ -65,3 +65,15 @@ it("つながっていない間は、持って帰る以外の道を押せない"
   ).toBeDisabled();
   expect(screen.getByRole("button", { name: "PRD を作る" })).toBeDisabled();
 });
+
+it("PRD ができた後は、PRD の道を盤面の地図と同じ「PRD を開く」と呼ぶ", () => {
+  render(
+    <OutcomeBreakDialog
+      {...base}
+      open
+      started={{ mockup: false, prd: true }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: /PRD を開く/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /PRD を作る/ })).toBeNull();
+});

@@ -1216,6 +1216,12 @@ export class RoomDO extends DurableObject {
         userId,
       );
     });
+    // 盤面を抜けた後の退会は、元の成果（見返せる人の一覧に残る）にしか届かない。ここから盤面へ届ける。
+    const continuation = continuationRoomOf(this.sql);
+    if (continuation)
+      await namedDurableObject(this.env.ROOM_DO, continuation).forgetAccount(
+        userId,
+      );
     await this.flushLeave();
   }
 
@@ -1261,9 +1267,9 @@ export class RoomDO extends DurableObject {
         );
       beforeRemove?.();
       removeMember(this.sql, userId);
-      // 依頼文の雛形の、自分だけの下書き（ADR 0047）と一区切りの案内を見た印。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      // 一区切りの案内を見た印は、別のルームに移って盤面に戻っても出さないよう残す（退会は元の成果から届ける）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
-      this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
       // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。

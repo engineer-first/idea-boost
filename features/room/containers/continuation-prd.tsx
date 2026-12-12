@@ -235,6 +235,7 @@ export function ContinuationPrd({
       sideAvailable={sideAvailable}
       selected={selected}
       onSelect={onSelect}
+      peers={prdDoc.peers}
     >
       {view === "board" && inlineEditable ? sheet("board") : null}
     </PrdBoardCard>

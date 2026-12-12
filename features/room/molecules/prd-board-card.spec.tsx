@@ -108,4 +108,14 @@ describe("PrdBoardCard", () => {
     expect(onSelect).toHaveBeenCalledTimes(2);
     expect(props.onViewChange).not.toHaveBeenCalled();
   });
+
+  it("要約の形でも、いま一緒に書いている人の名札を出す", () => {
+    setup({
+      sections: [{ key: "users", label: "使う人", body: "", byAi: false }],
+      peers: [{ clientId: 2, name: "検証B", colorId: "yellow" }],
+    });
+    expect(
+      screen.getByRole("list", { name: "いま一緒に書いている人" }),
+    ).toHaveTextContent("検証B");
+  });
 });

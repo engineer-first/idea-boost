@@ -1796,12 +1796,23 @@ export function RoomBoard({
     },
     [stitchPrompt.setOpen, prdCard, revealPrdCard, fitPrdBounds],
   );
-  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
+  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、札が丸ごと見える所へ寄る。
+  // 区画へ寄る途中の倍率のまま中央へ動かすと、札が画面の端で切れる。
   useEffect(() => {
     if (!prdCard || !prdRevealPending.current) return;
     prdRevealPending.current = false;
-    revealPrdCard(prdCard);
-  }, [prdCard, revealPrdCard]);
+    if (fitPrdBounds)
+      fitPrdBounds(
+        {
+          x: prdCard.x,
+          y: prdCard.y,
+          width: PRD_CARD_WIDTH,
+          height: PRD_CARD_HEIGHT,
+        },
+        { smooth: true },
+      );
+    else revealPrdCard(prdCard);
+  }, [prdCard, revealPrdCard, fitPrdBounds]);
   const pressPrdTool = useCallback(() => {
     // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
     if (isPhoneBoard) setPrdView("full");

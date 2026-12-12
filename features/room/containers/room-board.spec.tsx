@@ -6,7 +6,11 @@ import {
   stitchAiRequestFixture,
 } from "@/contracts/ai-requests.fixture";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import {
+  PRD_CARD_HEIGHT,
+  PRD_CARD_WIDTH,
+  type RoomContinuation,
+} from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import type { FlowStepItem } from "@/contracts/flow-steps";
@@ -1987,6 +1991,73 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("次の道の札から PRD を作ると、届いた PRD の 1 枚が丸ごと画面に入るように寄る", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    await screen.findByTestId("outcome-rim");
+    // 大きく寄せて見ていても、作った 1 枚が切れない。
+    const zoomIn = screen.getByRole("button", { name: "キャンバスを拡大" });
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(zoomIn);
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    const [placed] = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; x: number; y: number })
+      .filter((message) => message.type === "prd-card:place");
+    if (!placed) throw new Error("PRD の札を置く要求が無い");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: placed.x, y: placed.y },
+      }),
+    );
+    const canvas = screen.getByTestId("board-canvas");
+    const onScreen = () => {
+      const [, tx = "0", ty = "0"] =
+        /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(
+          canvas.style.transform,
+        ) ?? [];
+      const zoom = Number(
+        canvas.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1,
+      );
+      const left = Number(tx) + placed.x * zoom;
+      const top = Number(ty) + placed.y * zoom;
+      return {
+        left,
+        top,
+        right: left + PRD_CARD_WIDTH * zoom,
+        bottom: top + PRD_CARD_HEIGHT * zoom,
+      };
+    };
+    await waitFor(() => {
+      const rect = onScreen();
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.top).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(1280);
+      expect(rect.bottom).toBeLessThanOrEqual(800);
+    });
+    vi.unstubAllGlobals();
+  });
+
   it("完了して成果の盤面に着いた人の最初の 1 回だけ「一区切り！」を出し、出したら覚えてもらい、選んだ道へ進む", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
@@ -2056,7 +2127,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
     expect(
       within(dialog)
-        .getByRole("button", { name: /PRD を作る/ })
+        .getByRole("button", { name: /PRD を開く/ })
         .querySelector("[data-path-thumb]"),
     ).not.toBeNull();
     expect(
