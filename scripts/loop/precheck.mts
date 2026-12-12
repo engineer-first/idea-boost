@@ -3,7 +3,6 @@
 // 使い方: node scripts/loop/precheck.mts <build|polish|patrol|mend|release|replan>
 //         node scripts/loop/precheck.mts next build [--skip N,N]   build が流す1件を JSON で返す
 //         node scripts/loop/precheck.mts claim <Issue番号> <worktree>  着手し、ほかの周回と重なっていないか確かめる
-//         node scripts/loop/precheck.mts intake   replan が loop:ready を付けるか決める人の Issue を JSON で返す
 //   automation からは origin/develop の precheck.mts を一時ディレクトリへ書き出して実行する。
 //   ほかのファイルを import しない（1ファイルだけを書き出して動かすため）。
 import { execFileSync } from "node:child_process";
@@ -89,42 +88,6 @@ export function isScrumRecord(i: TypedIssue): boolean {
     i.issueType === "PBI" ||
     i.parentType === "PBI"
   );
-}
-
-/** メンバーとして書いた Issue だけを人の頼みとして取り込む（AGENTS.md の安全の柵） */
-const MEMBER_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
-/** 取り込まない印。列に入った・提案・人の手待ち・記録 */
-const INTAKE_STOP_LABELS = [
-  "loop:ready",
-  "claimed",
-  "blocked",
-  "loop:skip",
-  "loop:hold",
-  "loop:proposal",
-  "loop:stop",
-  "loop:log",
-  "needs-human",
-];
-
-export type IntakeIssue = TypedIssue & {
-  number: number;
-  title: string;
-  url: string;
-  assignees: string[];
-  authorAssociation: string;
-  /** この Issue を閉じる open PR（closing キーワードか Development の連携で結ばれたもの） */
-  linkedPrs?: (Labels & { author: string })[];
-};
-
-/**
- * replan が `loop:ready` を付けるか決める人の Issue：メンバーが書き、学校の記録でなく、
- * 列に入っておらず止める印も無く、担当者がオーナーか未設定で、人の open PR が無い。
- */
-export function isIntakeCandidate(i: IntakeIssue, actor: string): boolean {
-  if (isScrumRecord(i)) return false;
-  if (!MEMBER_ASSOCIATIONS.includes(i.authorAssociation)) return false;
-  if (INTAKE_STOP_LABELS.some((l) => i.labels.includes(l))) return false;
-  return noHumanWork(i, actor);
 }
 
 /** 人の作業を奪わない：担当者がオーナーか未設定で、人の open PR が紐づいていない */
@@ -501,13 +464,11 @@ export function isSelectableProposal(
 
 /**
  * replan は材料があるときだけ起こす。列が少ないだけでは起こさない（材料が無い周回は何も作れない）。
- * 材料：取り込む人の Issue、選べる提案、詰まった Issue（`blocked`）、3時間動きの無い着手（`claimed`）。
+ * 材料：選べる提案、詰まった Issue（`blocked`）、3時間動きの無い着手（`claimed`）。
+ * ラベルの無い人の Issue は材料にしない。人が `loop:ready` を付けたものだけが列に入る。
  */
 export function decideReplan(s: {
   stopped: boolean;
-  /** `loop:ready` を付けるか決める人の Issue の数（isIntakeCandidate） */
-  intake?: number;
-  intakeNumbers?: number[];
   /** 選べる提案の数（isSelectableProposal） */
   proposals?: number;
   proposalNumbers?: number[];
@@ -519,14 +480,6 @@ export function decideReplan(s: {
   staleClaimNumbers?: number[];
 }): Decision {
   if (s.stopped) return STOPPED;
-  if ((s.intake ?? 0) > 0)
-    return {
-      run: true,
-      reason: withNumbers(
-        `取り込む人の Issue が ${s.intake} 件`,
-        s.intakeNumbers,
-      ),
-    };
   if ((s.blocked ?? 0) > 0)
     return {
       run: true,
@@ -701,79 +654,6 @@ const stalledPrNumbers = (prs: NextPr[] = openPrs()) =>
     .filter((pr) => isStalledPr(pr, ACTOR, Date.now()))
     .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
     .map((pr) => pr.number);
-
-type Nodes<T> = { nodes: T[] };
-type GqlIssue = {
-  number: number;
-  title: string;
-  url: string;
-  authorAssociation: string;
-  labels: Nodes<{ name: string }>;
-  issueType: { name: string } | null;
-  parent: { issueType: { name: string } | null } | null;
-  assignees: Nodes<{ login: string }>;
-  closedByPullRequestsReferences: Nodes<{
-    author: { login: string } | null;
-    labels: Nodes<{ name: string }>;
-  }>;
-};
-
-// gh issue list の --json は作者の立場と紐づく PR を返さないので GraphQL で読む。1ページ100件を全部たどる。
-const ISSUES_QUERY = `query($owner: String!, $name: String!, $endCursor: String) {
-  repository(owner: $owner, name: $name) {
-    issues(first: 100, after: $endCursor, states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url authorAssociation
-        labels(first: 30) { nodes { name } }
-        issueType { name }
-        parent { issueType { name } }
-        assignees(first: 10) { nodes { login } }
-        closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { author { login } labels(first: 30) { nodes { name } } } }
-      }
-    }
-  }
-}`;
-
-function openIssues(): IntakeIssue[] {
-  const [owner, name] = REPO.split("/");
-  const out = gh([
-    "api",
-    "graphql",
-    "--paginate",
-    "-f",
-    `query=${ISSUES_QUERY}`,
-    "-F",
-    `owner=${owner}`,
-    "-F",
-    `name=${name}`,
-    "-q",
-    ".data.repository.issues.nodes[]",
-  ]);
-  return out
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as GqlIssue)
-    .map((x) => ({
-      number: x.number,
-      title: x.title,
-      url: x.url,
-      authorAssociation: x.authorAssociation,
-      labels: x.labels.nodes.map((l) => l.name),
-      issueType: x.issueType?.name,
-      parentType: x.parent?.issueType?.name,
-      assignees: x.assignees.nodes.map((a) => a.login),
-      linkedPrs: x.closedByPullRequestsReferences.nodes.map((p) => ({
-        author: p.author?.login ?? "",
-        labels: p.labels.nodes.map((l) => l.name),
-      })),
-    }));
-}
-
-/** replan が `loop:ready` を付けるか決める人の Issue（古い順） */
-function intakeIssues(): IntakeIssue[] {
-  return openIssues().filter((i) => isIntakeCandidate(i, ACTOR));
-}
 
 type ListedIssue = {
   number: number;
@@ -1064,17 +944,12 @@ const LOOPS = {
   release: () => decideRelease(collectRelease()),
   replan: () => {
     if (stopped()) return STOPPED;
-    const intake = intakeIssues().map((i) => i.number);
     const stuck = stuckIssues(Date.now());
     // 提案を数える API 呼び出し（timeline）は、ほかの材料が無いときだけ行う
     const proposals =
-      intake.length || stuck.blocked || stuck.staleClaims
-        ? []
-        : selectableProposals(Date.now());
+      stuck.blocked || stuck.staleClaims ? [] : selectableProposals(Date.now());
     return decideReplan({
       stopped: false,
-      intake: intake.length,
-      intakeNumbers: intake,
       ...stuck,
       proposals: proposals.length,
       proposalNumbers: proposals,
@@ -1165,28 +1040,7 @@ function runClaim(args: string[]): number {
   return holder === worktree ? 0 : 1;
 }
 
-/** `intake`：replan が `loop:ready` を付けるか決める人の Issue を JSON で出す。exit 0＝ある、1＝無い */
-function runIntake(): number {
-  const xs = intakeIssues().map(({ number, title, url }) => ({
-    number,
-    title,
-    url,
-  }));
-  console.log(JSON.stringify(xs));
-  return xs.length ? 0 : 1;
-}
-
-if (isMain && process.argv[2] === "intake") {
-  try {
-    process.exit(runIntake());
-  } catch (e) {
-    console.log(JSON.stringify({ error: (e as Error).message.split("\n")[0] }));
-    process.exit(3);
-  }
-} else if (
-  isMain &&
-  (process.argv[2] === "next" || process.argv[2] === "claim")
-) {
+if (isMain && (process.argv[2] === "next" || process.argv[2] === "claim")) {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "next" && rest[0] !== "build") {
     console.error("usage: precheck.mts next build [--skip N,N]");

@@ -107,6 +107,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0062](0062-loop-scope-focus-and-cost.md) | ループが自分で決める体験の改善を絞り、注力を管理画面と成果画面に置く |
 | [0063](0063-keep-ai-results-and-regenerate-only-on-request.md) | AI の結果は消さず黙って作り直さないが、人が押す「作り直す」は残す |
 | [0064](0064-not-open-source-in-public-text.md) | 外向けの文章でこのリポジトリをオープンソースと称さない |
+| [0065](0065-light-loop-issues.md) | ループの Issue は短い自由記述にし、ラベルの無い Issue を拾わない |
 
 ## 検証
 
