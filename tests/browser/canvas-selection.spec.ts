@@ -410,7 +410,8 @@ test.each([25, 100, 200])(
           clientX: 640,
           clientY: 360,
           ctrlKey: true,
-          deltaY: -Math.log(zoom / 100) / 0.002,
+          // トラックパッドのピンチの効き（deltaY 1 あたりの対数の変化量 0.003）から、狙いの倍率の deltaY を出す。
+          deltaY: -Math.log(zoom / 100) / 0.003,
         }),
       );
     }, zoom);
