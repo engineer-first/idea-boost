@@ -106,7 +106,8 @@ export function OutcomeMap({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              // 淡い面の上の白いボタン。枠は付けず、ホバーは淡い面より少し濃くして溶けないようにする。
+              className="min-h-11 border-transparent hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_6%)]"
               disabled={copy === "pending"}
               onClick={() => void copyMarkdown()}
             >

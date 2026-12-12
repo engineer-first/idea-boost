@@ -64,7 +64,7 @@ export function AiAssistThread({
   return (
     <section
       aria-label={t("heading")}
-      className="flex shrink-0 flex-col gap-2 border-t border-border pt-3"
+      className="flex shrink-0 flex-col gap-2 pt-3"
     >
       <div className="flex items-center gap-2 text-sm">
         {/* 待ち受けているかは、点の塗りと中抜きの形で伝える（文言は読み上げ用にも残す）。 */}
@@ -98,10 +98,7 @@ export function AiAssistThread({
           className="flex max-h-44 shrink-0 flex-col gap-2 overflow-y-auto pr-1 max-[639px]:max-h-32"
         >
           {ordered.map((request) => (
-            <li
-              key={request.id}
-              className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 text-sm"
-            >
+            <li key={request.id} className="flex flex-col gap-1.5 text-sm">
               <p className="self-end rounded-lg bg-muted px-2.5 py-1.5 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {request.message}
               </p>
@@ -181,12 +178,12 @@ export function AiAssistThread({
             )
               submit(event);
           }}
-          className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+          className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-transparent bg-muted px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
         />
-        {/* 欄の主ボタンは「コピーして Stitch を開く」なので、送るは控えめな枠のボタンにする。 */}
+        {/* 欄の主ボタンは「コピーして Stitch を開く」なので、送るは控えめな淡い面のボタンにする（枠つきの欄の中なので枠は付けない）。 */}
         <Button
           type="submit"
-          variant="outline"
+          variant="secondary"
           size="icon-lg"
           className="size-11"
           disabled={!canSend}

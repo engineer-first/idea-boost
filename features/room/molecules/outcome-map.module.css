@@ -2,9 +2,9 @@
 .map {
   margin-top: 2rem;
   padding: 1.25rem 1.5rem 1.5rem;
-  border: 1px solid var(--ib-color-line);
+  /* 枠を付けず淡い面で 1 まとまりに見せる。中の決めた項目の枠（状態）と線を重ねない。 */
   border-radius: var(--ib-rounded-lg);
-  background: var(--ib-color-canvas);
+  background: var(--ib-color-surface-muted);
 }
 .header {
   display: flex;
@@ -95,7 +95,8 @@
   margin-left: 0.25rem;
   min-width: 1.5rem;
   border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-surface-muted);
+  /* まとめマップの淡い面の上でも札が見えるよう白にする。 */
+  background: var(--ib-color-surface);
   padding-inline: 0.375rem;
   font-size: 0.75rem;
   line-height: 1.5rem;
