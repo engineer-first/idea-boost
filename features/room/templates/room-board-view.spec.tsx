@@ -7921,6 +7921,19 @@ describe("フリーボードの図形と文字", () => {
     expect(screen.getByTestId("board-shape-actions")).toBeInTheDocument();
   });
 
+  it("スマホ縦では、2段の選んだ物のメニューが上の帯に隠れるなら図形の下に出す", () => {
+    mockPhoneWidth();
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 60, clientY: 150 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 250 });
+    expect(screen.getByTestId("board-shape-actions-anchor")).toHaveAttribute(
+      "data-placement",
+      "below",
+    );
+  });
+
   it("選んだ物のメニューで色を変え、消すで消す", () => {
     prepareShapes();
     fireEvent.click(screen.getByRole("button", { name: "図形" }));

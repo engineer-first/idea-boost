@@ -6743,6 +6743,34 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "板に出す" })).toBeDisabled();
   });
 
+  it("置いた図形を元に戻した後のやり直すボタンは、移動ではなくやり直すと名乗る", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 120, clientY: 90 });
+    const added = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "shape:add");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "shape:added",
+        shape: { ...added.shape, authorId: USER_ID, z: 1 },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+    act(() =>
+      socket.simulateServerMessage({
+        type: "shape:deleted",
+        shapeIds: [added.shape.id],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "やり直す" })).toBeEnabled();
+  });
+
   it("ペンを選ぶと書く欄の代わりにペンの道具が出て、描き終えた線を送る。届いた線は板に描く", () => {
     const line = {
       id: "99999999-9999-4999-8999-999999999999",
