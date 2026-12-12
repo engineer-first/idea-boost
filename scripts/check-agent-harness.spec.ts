@@ -1,4 +1,6 @@
 // @vitest-environment node
+
+import { execSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -160,6 +162,18 @@ describe("指示書の鮮度の検査", () => {
     );
     expect(errors.join("\n")).not.toContain("scripts/real.sh");
     expect(errors.join("\n")).not.toContain("npm run test");
+  });
+
+  it("git が無視する手元の生成物（.dev.vars など）は、無くても止めない", () => {
+    const root = fixture();
+    execSync("git init --quiet", { cwd: root });
+    write(root, ".gitignore", "workers/.dev.vars\n");
+    write(
+      root,
+      "docs/loop/README.md",
+      "`workers/.dev.vars` に書く。`npm run test.` で確かめる。\n",
+    );
+    expect(checkAgentHarness(root)).toEqual([]);
   });
 
   it("書き換える前提の形（<…>・*・{…}）のパスは確かめない", () => {

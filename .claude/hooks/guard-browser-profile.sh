@@ -9,11 +9,11 @@ COMMAND=$(jq -r '.tool_input.command // empty')
 
 BLOCKED=$(
   perl -0777 -ne '
-    s/<<-?\s*([\x27"]?)(\w+)\1.*?\n\s*\2[ \t]*(?:\n|$)/\n/gs; # heredoc の本文
-    s/\\\n/ /g;                                               # 行の継ぎ
-    s/\x27[^\x27]*\x27/Q/g;                                   # 引用符の中
-    s/"(?:[^"\\]|\\.)*"/Q/g;
-    for my $seg (split /\n|&&|\|\||;|\|/) {
+    s/<<-?\s*([\x27"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2[ \t]*(?:\n|$)/$3\n/gs; # heredoc の本文（開始行の残りは見る）
+    s/\\\n/ /g;                                                          # 行の継ぎ
+    s/\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*"/Q/g;                            # 引用符の中（左から 1 回で）
+    s/(^|\s)#[^\n]*/$1/g;                                                # コメント
+    for my $seg (split /\n|&&|\|\||;|\||\$\(|`|\(|\)/) {
       next unless $seg =~ /(^|\s)orca\s+(cookie\s+delete|storage\s+(local|session)\s+clear)\b/;
       next if $seg =~ /\s--page(\s|=)/;
       print $2; exit;

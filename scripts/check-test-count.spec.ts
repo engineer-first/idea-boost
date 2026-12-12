@@ -32,6 +32,32 @@ describe("testCountDelta", () => {
     ).toBe(-1);
   });
 
+  it("describe.skip と it.skipIf・runIf への書き換えも減ったと数える", () => {
+    expect(
+      testCountDelta(
+        diff(['-  describe("a", () => {', '+  describe.skip("a", () => {']),
+      ),
+    ).toBe(-1);
+    expect(
+      testCountDelta(
+        diff(['-  it("a", () => {', '+  it.skipIf(ci)("a", () => {']),
+      ),
+    ).toBe(-1);
+  });
+
+  it("test.describe・test.step・test.beforeEach はテストに数えない", () => {
+    expect(
+      testCountDelta(
+        diff([
+          '-  test.describe("a", () => {',
+          "-  test.beforeEach(async () => {",
+          '-    await test.step("b", async () => {',
+          '+  test.describe("c", () => {',
+        ]),
+      ),
+    ).toBe(0);
+  });
+
   it("移しただけの it は増減にしない", () => {
     expect(
       testCountDelta(

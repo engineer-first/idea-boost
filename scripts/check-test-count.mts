@@ -2,6 +2,7 @@
 // 機能を外したときなどの正当な削除は、PR の commit に `Tests-removed: <理由>` の行を書けば通す。
 // 使い方: node --no-warnings scripts/check-test-count.mts <比較元の ref>
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const TEST_FILES = [
@@ -12,9 +13,11 @@ const TEST_FILES = [
   "*.test.tsx",
 ];
 
-// 行頭の it( / test( と it.each( などの修飾つき。skip・todo は動くテストに数えない。
-const DECLARATION = /^\s*(?:it|test)((?:\.[A-Za-z]+)*)\s*\(/;
-const INACTIVE = /\.(?:skip|todo)\b/;
+// 行頭の it( / test( と、許した修飾つき（it.each( など）。test.describe・test.step などは数えない。
+// skip・todo・skipIf・runIf は動くテストに数えず、describe.skip・describe.todo は 1 件減ったと数える。
+const DECLARATION =
+  /^\s*(it|test|describe)((?:\.(?:each|only|concurrent|sequential|fails|for|skip|todo|skipIf|runIf))*)\s*\(/;
+const INACTIVE = /\.(?:skip|todo|skipIf|runIf)\b/;
 
 /** unified diff の中で、足した動くテストの数から消した数を引く。 */
 export function testCountDelta(diff: string): number {
@@ -24,8 +27,13 @@ export function testCountDelta(diff: string): number {
     if ((sign !== "+" && sign !== "-") || /^(?:\+\+\+|---) /.test(line))
       continue;
     const match = DECLARATION.exec(line.slice(1));
-    if (!match || INACTIVE.test(match[1])) continue;
-    delta += sign === "+" ? 1 : -1;
+    if (!match) continue;
+    const step = sign === "+" ? 1 : -1;
+    if (match[1] === "describe") {
+      if (INACTIVE.test(match[2])) delta -= step;
+      continue;
+    }
+    if (!INACTIVE.test(match[2])) delta += step;
   }
   return delta;
 }
@@ -61,7 +69,7 @@ function git(args: string[]): string {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 ) {
   const base = process.argv[2];
   if (!base) {

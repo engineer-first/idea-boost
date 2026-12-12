@@ -73,7 +73,10 @@ jobs:
       - name: Scan commits for secrets (gitleaks)
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" .
+        # 比較元を解決できないと gitleaks は何も調べずに通るので、先に確かめて落とす。
+        run: |
+          git cat-file -e "$BASE^{commit}" || { echo "::error::比較元 $BASE を解決できない"; exit 1; }
+          gitleaks git --no-banner --redact -v --log-opts="$BASE..HEAD" .
 
       # 落ちるテストを消して通すことを防ぐ。正当な削除は commit の「Tests-removed: <理由>」で通す。
       - name: Check tests were not removed

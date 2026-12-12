@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -104,6 +105,16 @@ const SHADOWING_INSTRUCTION_FILES = [".hermes.md", "AGENTS.override.md"];
 const REPO_PATH =
   /^(?:\.\/)?(?:scripts|docs|\.github|\.claude|\.agents|\.githooks|workers|features|lib|app|contracts|components|tests|rules|messages|public)\/[^\s]+$/;
 
+function gitIgnored(root: string, paths: string[]): Set<string> {
+  if (paths.length === 0) return new Set();
+  const result = spawnSync("git", ["check-ignore", "--no-index", "--stdin"], {
+    cwd: root,
+    input: paths.join("\n"),
+    encoding: "utf8",
+  });
+  return new Set(result.stdout.split("\n").filter(Boolean));
+}
+
 function npmScripts(root: string): Set<string> {
   try {
     const manifest = JSON.parse(
@@ -124,18 +135,23 @@ function checkDoc(root: string, file: string, scripts: Set<string>): string[] {
   );
   // npm script はコード例の中も確かめる（手順として写されるため）。
   for (const match of text.matchAll(
-    /\bnpm run(?:\s+-{1,2}[\w-]+)*\s+([\w:.-]+)/g,
+    /\bnpm run(?:\s+-{1,2}[\w-]+)*\s+([\w:-]+(?:\.[\w-]+)*)/g,
   )) {
     if (!scripts.has(match[1]))
       errors.push(`${name}: npm run ${match[1]} が package.json にありません`);
   }
   // パスとリンクは本文だけ。コード例は架空の例を含むので見ない。
   const prose = text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm, "");
+  const missing: string[] = [];
   for (const match of prose.matchAll(/`([^`\n]+)`/g)) {
     const path = match[1].replace(/(?::\d+(?:-\d+)?|#.*)$/, "");
     if (!REPO_PATH.test(path) || /[<>*{}…]/.test(path)) continue;
-    if (!existsSync(join(root, path)))
-      errors.push(`${name}: ${path} がありません`);
+    if (!existsSync(join(root, path))) missing.push(path);
+  }
+  // git が無視する手元の生成物（workers/.dev.vars など）は、無くても止めない。
+  const ignored = gitIgnored(root, missing);
+  for (const path of missing) {
+    if (!ignored.has(path)) errors.push(`${name}: ${path} がありません`);
   }
   // コード例を除き、本文のinline Markdownリンクのファイル存在を検査する。
   // 外部URL・アンカー・reference形式のリンクの解決までは保証しない。

@@ -80,7 +80,7 @@ fi
 # commit -a などの一時の index を読ませるため、git の環境変数を残したまま回す。
 SECRETS_CMD="${VERIFY_SECRETS_CMD:-}"
 if [[ -z "$SECRETS_CMD" ]] && gitleaks version >/dev/null 2>&1; then
-  SECRETS_CMD="gitleaks git --pre-commit --staged --redact --no-banner --log-level warn ."
+  SECRETS_CMD="gitleaks git --pre-commit --staged --redact -v --no-banner --log-level warn ."
 fi
 if [[ -z "$SECRETS_CMD" ]]; then
   echo "pre-commit: gitleaks が無いので秘密の走査を飛ばした（mise install で入る）。CI では調べる。" >&2

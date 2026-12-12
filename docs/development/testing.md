@@ -79,7 +79,7 @@
 
 ## 既存テストを整理するとき
 
-PR でテスト（`it`・`test`）が正味で減ると、CI の lint が止める（[check-test-count.mts](../../scripts/check-test-count.mts)。`skip`・`todo` への書き換えも減ったと数える）。整理で減らすときは、commit に `Tests-removed: <理由>` の行を書く。
+PR でテスト（`it`・`test`）が正味で減ると、CI の lint が止める（[check-test-count.mts](../../scripts/check-test-count.mts)。`skip`・`todo`・`skipIf`・`runIf`・`describe.skip` への書き換えも減ったと数える。`it.each` のデータを減らしたときは数えない）。整理で減らすときは、commit に `Tests-removed: <理由>` の行を書く。
 
 削除・統合する assertion が守っていた不具合を挙げ、残る検証先と対応づける。
 同じ保証がないなら振る舞いの検証を残すか補う。表示データ・表示条件・DOM の接続まで
