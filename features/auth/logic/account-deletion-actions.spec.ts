@@ -41,6 +41,7 @@ describe("deleteAccount", () => {
     mocks.currentUser.mockResolvedValue({ sub: "someone-else" });
     await expect(deleteAccount(principal)).resolves.toMatchObject({
       ok: false,
+      reason: "principal-changed",
       error: expect.stringContaining("再読み込み"),
     });
     expect(mocks.apiFetch).not.toHaveBeenCalled();

@@ -25,11 +25,13 @@ export function AccountDeletionMenuItem({
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // 成功してからページが移るまでの間も、押し直しや閉じる操作を受けない。
+  const [leaving, setLeaving] = useState(false);
   return (
     <AccountDeletionMenuItemView
       className={className}
       confirming={confirming}
-      pending={pending}
+      pending={pending || leaving}
       error={error}
       onConfirmingChange={(open) => {
         setConfirming(open);
@@ -41,12 +43,19 @@ export function AccountDeletionMenuItem({
         startTransition(async () => {
           const result = await deleteAction(principal);
           if (!result.ok) {
-            // 失敗の理由は日本語で届くため、英語の画面では決まった文に替える。
-            setError(locale === "en" ? t("deleteAccountFailed") : result.error);
+            // 失敗の理由は日本語で届くため、英語の画面では種類ごとの決まった文に替える。
+            setError(
+              locale !== "en"
+                ? result.error
+                : result.reason === "principal-changed"
+                  ? t("deleteAccountReload")
+                  : t("deleteAccountFailed"),
+            );
             return;
           }
           // 失敗したときは最後のルームの記録を残す。
           clearStoredLastRoom();
+          setLeaving(true);
           leaveToLanding();
         });
       }}

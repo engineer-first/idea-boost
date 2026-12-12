@@ -41,6 +41,10 @@ describe("AccountDeletionMenuItem", () => {
     await waitFor(() => expect(landing.leaveToLanding).toHaveBeenCalledOnce());
     expect(deleteAction).toHaveBeenCalledWith(principal);
     expect(storage.clearStoredLastRoom).toHaveBeenCalled();
+    // ページが移るまでの間に、もう一度押したり閉じたりできない。
+    expect(screen.getByRole("button", { name: "削除する" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("削除の返事を待つ間は、Escape でも確認を閉じず二度押せない", async () => {
@@ -89,5 +93,27 @@ describe("AccountDeletionMenuItem", () => {
     );
     expect(storage.clearStoredLastRoom).not.toHaveBeenCalled();
     expect(landing.leaveToLanding).not.toHaveBeenCalled();
+  });
+});
+
+describe("AccountDeletionMenuItem（英語の画面）", () => {
+  it("ログイン中の本人が変わったときは押し直しではなく読み直しを勧める", async () => {
+    const intl = await import("next-intl");
+    const spy = vi.spyOn(intl, "useLocale").mockReturnValue("en");
+    const user = userEvent.setup();
+    render(
+      <AccountDeletionMenuItem
+        principal={principal}
+        deleteAction={vi.fn().mockResolvedValue({
+          ok: false,
+          reason: "principal-changed",
+          error: "ログイン状態が変わりました。再読み込みしてください。",
+        })}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "アカウントを削除" }));
+    await user.click(screen.getByRole("button", { name: "削除する" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("再読み込み");
+    spy.mockRestore();
   });
 });

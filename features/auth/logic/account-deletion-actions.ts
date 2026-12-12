@@ -8,7 +8,10 @@ import { apiFetch } from "@/lib/api-client";
 import { clearSessionCookie } from "@/lib/session/cookie";
 import { getCurrentUser } from "@/lib/session/current-user";
 
-export type AccountDeletionResult = { ok: true } | { ok: false; error: string };
+// reason は、日本語で届く error を訳さずに画面が言い分けるための種類。
+export type AccountDeletionResult =
+  | { ok: true }
+  | { ok: false; error: string; reason?: "principal-changed" };
 
 const RETRY =
   "削除を完了できませんでした。接続を確認して、もう一度お試しください。";
@@ -26,6 +29,7 @@ export async function deleteAccount(
   if (!user || user.sub !== expectedPrincipal)
     return {
       ok: false,
+      reason: "principal-changed",
       error: "ログイン状態が変わりました。再読み込みしてください。",
     };
   try {

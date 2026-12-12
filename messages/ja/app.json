@@ -197,6 +197,7 @@
     "deleteAccountConfirm": "削除する",
     "deleteAccountCancel": "やめる",
     "deleteAccountFailed": "削除を完了できませんでした。接続を確認して、もう一度お試しください。",
+    "deleteAccountReload": "ログイン状態が変わりました。再読み込みしてください。",
     "guestSignOut": "このブラウザから本人情報を消す",
     "logout": "ログアウト"
   },

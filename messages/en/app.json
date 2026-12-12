@@ -197,6 +197,7 @@
     "deleteAccountConfirm": "Delete",
     "deleteAccountCancel": "Cancel",
     "deleteAccountFailed": "Your account couldn't be deleted. Check your connection and try again.",
+    "deleteAccountReload": "Your sign-in has changed. Reload the page.",
     "guestSignOut": "Remove my identity from this browser",
     "logout": "Sign out"
   },
