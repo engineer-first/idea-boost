@@ -13,7 +13,6 @@ import {
   Presentation,
   RotateCcw,
   Stamp,
-  Timer,
   Undo2,
   Vote,
 } from "lucide-react";
@@ -37,6 +36,7 @@ import {
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
+import { TimerClockFace } from "./timer-clock-face";
 
 const MINUTE_MS = 60_000;
 /** 始める前に選べる長さの候補。既定は 5 分。 */
@@ -96,6 +96,16 @@ export type FreeBoardSessionControlProps = {
 
 const systemNow = () => Date.now();
 
+// 欄の線を減らす（2026-12-12 のオーナーの指摘）。節は区切り線でなく余白と小さな見出しで分け、
+// ボタンは枠を付けず薄い面にする。主役（タイマーの「始める」「再開」）だけ主色で強くする。
+// 押せない間も破線の枠は付けず、面ごと薄くして示す。
+const quietDisabled =
+  "disabled:border-transparent disabled:border-solid disabled:bg-secondary disabled:text-secondary-foreground disabled:opacity-50";
+const sectionClass = "flex flex-col gap-2";
+const headingClass = "text-xs font-semibold text-muted-foreground";
+const choiceClass =
+  "flex-1 tabular-nums aria-pressed:bg-secondary aria-pressed:font-bold aria-pressed:text-foreground";
+
 export function FreeBoardSessionControl({
   timer,
   serverOffsetMs,
@@ -116,6 +126,9 @@ export function FreeBoardSessionControl({
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const startRef = useRef<HTMLButtonElement>(null);
+  // 最後の操作がマウス・指か。マウスで開け閉めしたときは、中のボタンや元のボタンへ
+  // フォーカスを移さない。移すと、キーボードを使っていないのに選ばれた枠が出る。
+  const pointerRef = useRef(false);
   const [durationMs, setDurationMs] = useState(DEFAULT_DURATION_MS);
   const [investOn, setInvestOn] = useState(false);
   const [investBudget, setInvestBudget] = useState<FreeInvestmentBudget>(
@@ -153,6 +166,7 @@ export function FreeBoardSessionControl({
 
   const display = getRoomTimerDisplay(timer, durationMs, now + serverOffsetMs);
   const choosing = timer.status === "idle" || display.ended;
+  const clockStatus = display.ended ? "ended" : timer.status;
   const minutes = Math.round(durationMs / MINUTE_MS);
   // 足した長さが上限を超えるとサーバーが受け付けない（workers/room/timer.ts）。
   const canExtend =
@@ -173,7 +187,13 @@ export function FreeBoardSessionControl({
           type="button"
           variant={open ? "secondary" : "ghost"}
           // 文字が「タイマー・投票」→ 残り時間 →「投票中」付きと変わっても、隣のボタンを動かさない。
-          className="h-10 shrink-0 gap-1.5 px-2 text-sm tabular-nums min-[640px]:min-w-36"
+          className="h-10 shrink-0 gap-2 px-2 text-sm tabular-nums min-[640px]:min-w-36"
+          onPointerDown={() => {
+            pointerRef.current = true;
+          }}
+          onKeyDown={() => {
+            pointerRef.current = false;
+          }}
           aria-label={[
             t("label"),
             triggerTime,
@@ -185,11 +205,15 @@ export function FreeBoardSessionControl({
           aria-haspopup="dialog"
           data-testid="free-board-session-trigger"
         >
-          {timer.status === "paused" ? (
-            <Pause aria-hidden="true" data-testid="free-board-session-paused" />
-          ) : (
-            <Timer aria-hidden="true" />
-          )}
+          <TimerClockFace
+            testIdPrefix="free-board-session-clock"
+            size="sm"
+            framed
+            status={clockStatus}
+            restartable
+            elapsedDegrees={display.elapsedDegrees}
+            color={display.color}
+          />
           <span aria-hidden="true" className="max-[639px]:hidden">
             {triggerTime ?? t("short")}
           </span>
@@ -215,20 +239,47 @@ export function FreeBoardSessionControl({
         role="dialog"
         // 投票に入るときの持ち替えを、この欄が開いていることで止めない（room-board-view の changeTool）。
         data-free-board-session=""
-        className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-4"
-        // 最初に押すボタン（始める）に合わせる。先頭の「1分」に枠が出て、選ばれているように見えないように。
+        // 枠は付けず、影だけで浮かせる。
+        className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-5 border-0 p-4"
+        onPointerDown={() => {
+          pointerRef.current = true;
+        }}
+        onKeyDown={() => {
+          pointerRef.current = false;
+        }}
         onOpenAutoFocus={(event) => {
+          if (pointerRef.current) {
+            // 欄そのものに置き、Esc で閉じられるようにする。ボタンには枠を出さない。
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus({
+              preventScroll: true,
+            });
+            return;
+          }
+          // 最初に押すボタン（始める）に合わせる。先頭の「1分」に枠が出て、選ばれているように見えないように。
           if (!startRef.current) return;
           event.preventDefault();
           startRef.current.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (pointerRef.current) event.preventDefault();
         }}
       >
         <h2 id={titleId} className="sr-only">
           {t("label")}
         </h2>
         <section aria-label={t("timer")} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold">{t("timer")}</span>
+          <span className={headingClass}>{t("timer")}</span>
+          <div className="flex items-center gap-3">
+            <TimerClockFace
+              testIdPrefix="free-board-session-panel-clock"
+              size="lg"
+              framed
+              status={clockStatus}
+              restartable
+              elapsedDegrees={display.elapsedDegrees}
+              color={display.color}
+            />
             <span
               className={cn(
                 "text-2xl font-bold tabular-nums",
@@ -250,7 +301,7 @@ export function FreeBoardSessionControl({
                     size="sm"
                     variant="ghost"
                     aria-pressed={choice === minutes}
-                    className="flex-1 border border-transparent aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-bold"
+                    className={choiceClass}
                     onClick={() => setDurationMs(choice * MINUTE_MS)}
                   >
                     {t("minutes", { count: choice })}
@@ -261,7 +312,8 @@ export function FreeBoardSessionControl({
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
+                  className={quietDisabled}
                   disabled={durationMs <= MINUTE_MS}
                   onClick={() =>
                     setDurationMs((value) =>
@@ -274,7 +326,8 @@ export function FreeBoardSessionControl({
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
+                  className={quietDisabled}
                   disabled={durationMs >= MAX_DURATION_MS}
                   onClick={() =>
                     setDurationMs((value) =>
@@ -287,7 +340,7 @@ export function FreeBoardSessionControl({
                 <Button
                   ref={startRef}
                   type="button"
-                  className="ml-auto"
+                  className={cn("ml-auto", quietDisabled)}
                   disabled={disabled}
                   onClick={() => {
                     onStart(durationMs);
@@ -305,11 +358,12 @@ export function FreeBoardSessionControl({
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="ghost"
+                className={quietDisabled}
                 disabled={disabled || !canExtend}
                 onClick={extend}
               >
@@ -319,6 +373,7 @@ export function FreeBoardSessionControl({
                 <Button
                   type="button"
                   size="sm"
+                  className={quietDisabled}
                   disabled={disabled}
                   onClick={resume}
                 >
@@ -329,7 +384,8 @@ export function FreeBoardSessionControl({
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
+                  className={quietDisabled}
                   disabled={disabled}
                   onClick={pause}
                 >
@@ -341,7 +397,7 @@ export function FreeBoardSessionControl({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="ml-auto"
+                className={cn("ml-auto", quietDisabled)}
                 disabled={disabled}
                 onClick={reset}
               >
@@ -352,22 +408,26 @@ export function FreeBoardSessionControl({
           )}
         </section>
         {presentation ? (
-          <section
-            aria-label={t("present")}
-            className="flex flex-col gap-2 border-t border-border pt-3"
-          >
-            <span className="text-sm font-bold">{t("present")}</span>
+          <section aria-label={t("present")} className={sectionClass}>
+            <span className={headingClass}>{t("present")}</span>
             {presentation.presenting ? null : (
               <>
-                <label className="flex min-h-11 items-center gap-2 text-sm has-disabled:text-muted-foreground">
+                <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground">
+                  {t("investOption")}
+                  {/* 枠の線を持つチェックボックスでなく、塗りだけのスイッチにする。 */}
                   <input
                     type="checkbox"
-                    className="size-4 accent-primary"
+                    role="switch"
+                    className="peer sr-only"
                     checked={investOn && !voting}
+                    aria-checked={investOn && !voting}
                     disabled={disabled || voting}
                     onChange={(event) => setInvestOn(event.target.checked)}
                   />
-                  {t("investOption")}
+                  <span
+                    aria-hidden="true"
+                    className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-background after:shadow-sm after:transition-transform peer-checked:after:translate-x-4 motion-reduce:transition-none motion-reduce:after:transition-none"
+                  />
                 </label>
                 {voting ? (
                   <p className="text-xs text-muted-foreground">
@@ -389,7 +449,7 @@ export function FreeBoardSessionControl({
                         size="sm"
                         variant="ghost"
                         aria-pressed={choice === investBudget}
-                        className="flex-1 border border-transparent tabular-nums aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:font-bold"
+                        className={choiceClass}
                         onClick={() => setInvestBudget(choice)}
                       >
                         {t("investBudgetChoice", { amount: String(choice) })}
@@ -401,7 +461,8 @@ export function FreeBoardSessionControl({
             )}
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
+              className={quietDisabled}
               disabled={disabled}
               onClick={() => {
                 if (presentation.presenting) presentation.onStop();
@@ -418,15 +479,13 @@ export function FreeBoardSessionControl({
             </Button>
           </section>
         ) : null}
-        <section
-          aria-label={t("vote")}
-          className="flex flex-col gap-2 border-t border-border pt-3"
-        >
-          <span className="text-sm font-bold">{t("vote")}</span>
+        <section aria-label={t("vote")} className={sectionClass}>
+          <span className={headingClass}>{t("vote")}</span>
           <Button
             type="button"
             // 目立つ青は上のタイマーの「始める」に譲る。
-            variant="outline"
+            variant="secondary"
+            className={quietDisabled}
             // 投資の間は投票を始めない（ADR 0049）。投票を終えるのはいつでもできる。
             disabled={disabled || (investing && !voting)}
             onClick={() => {
@@ -445,14 +504,12 @@ export function FreeBoardSessionControl({
           ) : null}
         </section>
         {grouping ? (
-          <section
-            aria-label={t("grouping")}
-            className="flex flex-col gap-2 border-t border-border pt-3"
-          >
-            <span className="text-sm font-bold">{t("grouping")}</span>
+          <section aria-label={t("grouping")} className={sectionClass}>
+            <span className={headingClass}>{t("grouping")}</span>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
+              className={quietDisabled}
               disabled={disabled || grouping.disabled}
               onClick={() => {
                 grouping.onToggle();
@@ -466,7 +523,8 @@ export function FreeBoardSessionControl({
             {grouping.on ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
+                className={quietDisabled}
                 disabled={disabled || grouping.disabled}
                 onClick={() => {
                   grouping.onLockToggle();
@@ -484,11 +542,8 @@ export function FreeBoardSessionControl({
           </section>
         ) : null}
         {decide ? (
-          <section
-            aria-label={t("decide")}
-            className="flex flex-col gap-2 border-t border-border pt-3"
-          >
-            <span className="text-sm font-bold">{t("decide")}</span>
+          <section aria-label={t("decide")} className={sectionClass}>
+            <span className={headingClass}>{t("decide")}</span>
             {decide.decisionContent !== null ? (
               <>
                 <p className="flex items-start gap-1.5 text-sm">
@@ -508,7 +563,8 @@ export function FreeBoardSessionControl({
                 {decide.onClear ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
+                    className={quietDisabled}
                     disabled={disabled}
                     onClick={() => {
                       setOpen(false);
@@ -523,7 +579,8 @@ export function FreeBoardSessionControl({
             ) : (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
+                className={quietDisabled}
                 disabled={disabled || (!decide.deciding && !decide.canStart)}
                 onClick={() => {
                   decide.onToggle();

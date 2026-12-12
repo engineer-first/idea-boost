@@ -84,11 +84,10 @@ describe("開始待ちで軸の名前を変えた部屋", () => {
 });
 
 describe("フリーボードの現在地", () => {
-  it("フリーボードと出し、3 つのフェーズの流れを開く入口は出さない", () => {
+  it("名前だけの札は出さず、3 つのフェーズの流れを開く入口も出さない", () => {
     render(<BoardLocation phase={{ kind: "free" }} />);
-    expect(screen.getByTestId("board-location-card")).toHaveTextContent(
-      "フリーボード",
-    );
+    expect(screen.queryByTestId("board-location-slot")).toBeNull();
+    expect(screen.queryByText("フリーボード")).toBeNull();
     expect(screen.queryByTestId("board-location-trigger")).toBeNull();
   });
 });

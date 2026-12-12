@@ -105,11 +105,44 @@ describe("FreeBoardSessionControl", () => {
     expect(props.onReset).toHaveBeenCalledTimes(1);
   });
 
-  it("止めている間は、閉じたボタンが一時停止の形になる", () => {
-    setup({
-      timer: { status: "paused", remainingMs: 90_000, durationMs: 300_000 },
+  it("閉じたボタンと欄の残り時間に、流れのタイマーと同じ時計を出す。止めている間は時計が一時停止の形になる", () => {
+    const { open, panel } = setup({
+      timer: { status: "paused", remainingMs: 150_000, durationMs: 300_000 },
     });
-    expect(screen.getByTestId("free-board-session-paused")).toBeInTheDocument();
+    const trigger = screen.getByRole("button", {
+      name: /タイマー・投票・決定/,
+    });
+    const chipClock = within(trigger).getByTestId("free-board-session-clock");
+    expect(chipClock).toHaveAttribute("data-status", "paused");
+    expect(
+      within(trigger).getByTestId("free-board-session-clock-hand"),
+    ).toHaveStyle({ transform: "rotate(180deg)" });
+    open();
+    expect(
+      within(panel()).getByTestId("free-board-session-panel-clock"),
+    ).toHaveAttribute("data-status", "paused");
+  });
+
+  it("時間切れの後は、時計も時間切れの形になる", () => {
+    setup({ timer: { status: "ended", durationMs: 300_000 } });
+    expect(screen.getByTestId("free-board-session-clock")).toHaveAttribute(
+      "data-status",
+      "ended",
+    );
+  });
+
+  it("マウスで開いたときは、欄の中のボタンに選ばれた枠を出さない（キーボードで開いたときだけ最初のボタンへ移る）", () => {
+    const { open, panel } = setup({
+      timer: { status: "running", endsAt: NOW + 270_000, durationMs: 300_000 },
+    });
+    const trigger = screen.getByRole("button", {
+      name: /タイマー・投票・決定/,
+    });
+    fireEvent.pointerDown(trigger);
+    open();
+    expect(
+      within(panel()).getByRole("button", { name: "+1 分" }),
+    ).not.toHaveFocus();
   });
 
   it("1 分足すと長さの上限（99:59）を超えるときは「+1 分」を押せない", () => {
@@ -316,7 +349,7 @@ describe("FreeBoardSessionControl", () => {
     // 選ばなければ ③ のままの発表。持ち金の候補も出ない。
     expect(within(section).queryByRole("button", { name: "$50" })).toBeNull();
     fireEvent.click(
-      within(section).getByRole("checkbox", { name: "発表ごとに投資する" }),
+      within(section).getByRole("switch", { name: "発表ごとに投資する" }),
     );
     expect(
       within(section).getByRole("button", { name: "$20" }),
@@ -355,7 +388,7 @@ describe("FreeBoardSessionControl", () => {
     });
     voting.open();
     expect(
-      within(voting.panel()).getByRole("checkbox", {
+      within(voting.panel()).getByRole("switch", {
         name: "発表ごとに投資する",
       }),
     ).toBeDisabled();
