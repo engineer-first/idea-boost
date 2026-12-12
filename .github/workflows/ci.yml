@@ -81,9 +81,13 @@ jobs:
             { jq -r '.[] | "::error file=\(.File),line=\(.StartLine)::\(.RuleID)（\(.Commit[0:8])）"' "$RUNNER_TEMP/gitleaks.json"; exit 1; }
 
       # 落ちるテストを消して通すことを防ぐ。正当な削除は commit の「Tests-removed: <理由>」で通す。
+      # lint のステップには if を付けない（ci-timing-workflow.spec）。push では比較元の PR が無いので飛ばす。
       - name: Check tests were not removed
-        if: github.event_name == 'pull_request'
-        run: node --no-warnings scripts/check-test-count.mts "${{ github.event.pull_request.base.sha }}"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE" ] || { echo "PR ではないので飛ばす"; exit 0; }
+          node --no-warnings scripts/check-test-count.mts "$BASE"
 
       - name: Type check
         run: npm run typecheck
