@@ -27,8 +27,10 @@ describe("画像の道具", () => {
       document.querySelector<HTMLInputElement>("input[type='file']");
     expect(input).not.toBeNull();
     expect(input?.accept).toContain(".zip");
+    for (const ext of [".gif", ".svg", ".avif", ".heic", ".heif"])
+      expect(input?.accept).toContain(ext);
     const click = vi.spyOn(input as HTMLInputElement, "click");
-    fireEvent.click(screen.getByRole("button", { name: "画像" }));
+    fireEvent.click(screen.getByRole("button", { name: "画像ドロップ" }));
     expect(click).toHaveBeenCalled();
     const file = new File(["x"], "a.png", { type: "image/png" });
     fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
@@ -40,6 +42,12 @@ describe("画像の道具", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("40 枚まで");
     fireEvent.click(screen.getByRole("button", { name: "知らせを閉じる" }));
     expect(handlers.onDismissNotice).toHaveBeenCalled();
+  });
+
+  it("置けない形式の知らせに、置ける画像の形式を並べる", () => {
+    setup({ notice: "format" });
+    for (const name of ["PNG", "JPEG", "WebP", "GIF", "SVG", "AVIF"])
+      expect(screen.getByRole("alert")).toHaveTextContent(name);
   });
 
   it("送っている間は、置いている途中だと読み上げる", () => {

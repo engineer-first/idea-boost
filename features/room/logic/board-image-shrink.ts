@@ -22,19 +22,66 @@ function encode(
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
+// 大きさを持たない SVG を描くときの長い辺。
+const SVG_FALLBACK_SIDE = 800;
+
+type Decoded = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+};
+
+/** SVG は img として読む（img の SVG はスクリプトを動かさない）。描き直すので SVG そのものは送らない。 */
+async function decodeSvg(image: Blob): Promise<Decoded | null> {
+  const url = URL.createObjectURL(image);
+  try {
+    const element = new Image();
+    await new Promise<void>((resolve, reject) => {
+      element.onload = () => resolve();
+      element.onerror = () => reject(new Error("unreadable svg"));
+      element.src = url;
+    });
+    const sized = element.naturalWidth > 0 && element.naturalHeight > 0;
+    return {
+      source: element,
+      width: sized ? element.naturalWidth : SVG_FALLBACK_SIDE,
+      height: sized ? element.naturalHeight : SVG_FALLBACK_SIDE,
+      close: () => {},
+    };
+  } catch {
+    return null;
+  } finally {
+    // 描き終わる前に外さないよう、少し待ってから外す。
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+}
+
+async function decode(image: Blob): Promise<Decoded | null> {
+  if (image.type === "image/svg+xml") return decodeSvg(image);
+  try {
+    const bitmap = await createImageBitmap(image);
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      close: () => bitmap.close(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 板に置く画像をブラウザで縮める（長い辺 1600・1.5MB まで）。収まっていればそのまま送る。
- * 読めない・収まらない画像は null。
+ * PNG・JPEG・WebP 以外（GIF・SVG・AVIF・HEIC）は小さくても描き直す。GIF は最初の 1 コマになる。
+ * 読めない・収まらない画像は null（HEIC はブラウザが読めないことがある）。
  */
 export async function shrinkBoardImage(
   image: Blob,
 ): Promise<{ blob: Blob; width: number; height: number } | null> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(image);
-  } catch {
-    return null;
-  }
+  const bitmap = await decode(image);
+  if (!bitmap) return null;
   try {
     const scale = Math.min(
       1,
@@ -56,13 +103,16 @@ export async function shrinkBoardImage(
     // 透ける画像を JPEG にしても黒くならないよう、白を敷いてから描く。
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
+    context.drawImage(bitmap.source, 0, 0, width, height);
     for (const [type, quality] of ENCODINGS) {
       const blob = await encode(canvas, type, quality);
       // WebP に対応しないブラウザは PNG を返す。上限に収まれば、それでもよい。
       if (blob && blob.size <= BOARD_IMAGE_MAX_BYTES)
         return { blob, width, height };
     }
+    return null;
+  } catch {
+    // 描いた画像を書き出せない（ブラウザが汚れた canvas と見なした）ときは置けない形式と同じ扱い。
     return null;
   } finally {
     bitmap.close();

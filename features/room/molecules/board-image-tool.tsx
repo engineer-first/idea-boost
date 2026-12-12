@@ -10,11 +10,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { BOARD_IMAGE_ACCEPT } from "../logic/board-image-input";
 import type { BoardImageNotice } from "../logic/use-board-images";
 
 // 選べるファイル。画像と Stitch の書き出し（zip）。
-const ACCEPT =
-  ".png,.jpg,.jpeg,.webp,.zip,image/png,image/jpeg,image/webp,application/zip";
+const ACCEPT = `${BOARD_IMAGE_ACCEPT},.zip,application/zip`;
 
 export type BoardImageToolProps = {
   buttonClassName: string;
@@ -60,9 +60,7 @@ export function BoardImageTool({
             )}
           </Button>
         </TooltipTrigger>
-        <TooltipContent side={side} className="max-w-xs">
-          {t("toolHint")}
-        </TooltipContent>
+        <TooltipContent side={side}>{t("tool")}</TooltipContent>
       </Tooltip>
       <input
         ref={input}
