@@ -94,7 +94,7 @@ it.each(["image/gif", "image/avif", "image/heic"])(
   },
 );
 
-describe("SVG", () => {
+describe("img として読む形式", () => {
   let natural: { width: number; height: number } | null;
   const loaded: string[] = [];
   beforeEach(() => {
@@ -145,6 +145,23 @@ describe("SVG", () => {
     );
     expect(result?.width).toBeGreaterThan(0);
     expect(result?.height).toBeGreaterThan(0);
+  });
+
+  it("HEIC は ImageBitmap にできなくても、img で読めれば描き直して送る", async () => {
+    encoded = [1000];
+    const result = await shrinkBoardImage(
+      new Blob(["x"], { type: "image/heic" }),
+    );
+    expect(loaded).toEqual(["blob:svg"]);
+    expect(result).toMatchObject({ width: 200, height: 100 });
+    expect(result?.blob.type).toBe("image/webp");
+  });
+
+  it("どちらでも読めない HEIC は null（今の「置けない形式」の知らせになる）", async () => {
+    natural = null;
+    expect(
+      await shrinkBoardImage(new Blob(["x"], { type: "image/heic" })),
+    ).toBeNull();
   });
 
   it("読めない SVG は null", async () => {

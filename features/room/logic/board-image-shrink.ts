@@ -22,7 +22,7 @@ function encode(
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-// 大きさを持たない SVG を描くときの長い辺。
+// 大きさを持たない SVG を描くときの辺。
 const SVG_FALLBACK_SIDE = 800;
 
 type Decoded = {
@@ -32,16 +32,20 @@ type Decoded = {
   close: () => void;
 };
 
-/** SVG は img として読む（img の SVG はスクリプトを動かさない）。描き直すので SVG そのものは送らない。 */
-async function decodeSvg(image: Blob): Promise<Decoded | null> {
+/**
+ * img として読む。SVG はいつもこちら（img の SVG はスクリプトを動かさない。描き直すので SVG そのものは送らない）。
+ * HEIC は ImageBitmap にできないブラウザ（Safari など）でも img なら読めることがある。
+ */
+async function decodeWithImage(image: Blob): Promise<Decoded | null> {
   const url = URL.createObjectURL(image);
   try {
     const element = new Image();
     await new Promise<void>((resolve, reject) => {
       element.onload = () => resolve();
-      element.onerror = () => reject(new Error("unreadable svg"));
+      element.onerror = () => reject(new Error("unreadable image"));
       element.src = url;
     });
+    // 大きさを持たない SVG は、決まった大きさで描く。
     const sized = element.naturalWidth > 0 && element.naturalHeight > 0;
     return {
       source: element,
@@ -57,8 +61,10 @@ async function decodeSvg(image: Blob): Promise<Decoded | null> {
   }
 }
 
+const DECODED_WITH_IMAGE_TOO = new Set(["image/heic", "image/heif"]);
+
 async function decode(image: Blob): Promise<Decoded | null> {
-  if (image.type === "image/svg+xml") return decodeSvg(image);
+  if (image.type === "image/svg+xml") return decodeWithImage(image);
   try {
     const bitmap = await createImageBitmap(image);
     return {
@@ -68,7 +74,9 @@ async function decode(image: Blob): Promise<Decoded | null> {
       close: () => bitmap.close(),
     };
   } catch {
-    return null;
+    return DECODED_WITH_IMAGE_TOO.has(image.type)
+      ? decodeWithImage(image)
+      : null;
   }
 }
 
