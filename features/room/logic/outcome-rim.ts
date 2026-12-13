@@ -48,3 +48,23 @@ export function nextPathTags(
     },
   }));
 }
+
+// 札の列と区画がこれより近ければ、隣どうしとみなす（板の座標）。
+const TAG_NEIGHBOR_GAP = 400;
+
+/**
+ * 地図の区画へ寄せる範囲。区画のすぐ左に次の道の札が並んでいれば札も含め、
+ * 札を画面の端（左の道具の列の下）で半分に切らない。離れていれば区画だけ。
+ */
+export function areaFitBounds(
+  area: CanvasBounds,
+  tags: readonly NextPathTag[],
+): CanvasBounds {
+  const column = unionBounds(tags.map((tag) => tag.bounds));
+  if (!column) return area;
+  const gap = area.x - (column.x + column.width);
+  const overlapsVertically =
+    column.y < area.y + area.height && area.y < column.y + column.height;
+  if (gap < 0 || gap > TAG_NEIGHBOR_GAP || !overlapsVertically) return area;
+  return unionBounds([area, column]) ?? area;
+}

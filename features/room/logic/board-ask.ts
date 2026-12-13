@@ -133,20 +133,32 @@ export function askPanelAnchor(
   camera: Camera,
   {
     panelHeight,
+    panelWidth = 0,
     viewportHeight,
     reserveAbove = 0,
     reserveBelow = 0,
     minTop = 0,
+    minLeft = 0,
+    maxRight = Number.POSITIVE_INFINITY,
+    avoid = [],
   }: {
     panelHeight: number;
+    /** 欄の幅。右の端（maxRight）と避ける物（avoid）を見るのに使う。 */
+    panelWidth?: number;
     viewportHeight: number;
     reserveAbove?: number;
     reserveBelow?: number;
     /** 欄の上端をこれより上に出さない（上の見出しの帯に欄の右上のボタンが隠れないように）。 */
     minTop?: number;
+    /** 欄の左端をこれより左に出さない（左の道具の列に潜らないように）。 */
+    minLeft?: number;
+    /** 欄の右端をこれより右に出さない（右の欄の下に潜らないように）。 */
+    maxRight?: number;
+    /** 欄と横に重なるなら、その上に収める物（右下の地図）。 */
+    avoid?: readonly { left: number; top: number; right: number }[];
   },
 ): { left: number; top: number; placement: "above" | "below" } {
-  const left = Math.max(
+  const wanted = Math.max(
     PANEL_EDGE,
     camera.x + Math.min(...boxes.map((box) => box.x)) * camera.zoom,
   );
@@ -160,17 +172,62 @@ export function askPanelAnchor(
     (reserveBelow > 0 ? reserveBelow + PANEL_OFFSET : 0);
   const above =
     top - PANEL_OFFSET - (reserveAbove > 0 ? reserveAbove + PANEL_OFFSET : 0);
-  if (below + panelHeight <= viewportHeight)
-    return { left, top: below, placement: "below" };
-  if (above - panelHeight >= minTop)
-    return { left, top: above, placement: "above" };
-  // どちらにも入らなければ、画面の下の端に収める（選んだ物に少しかかっても、欄は隠さない）。
+  const clampLeft = (x: number) =>
+    Math.max(minLeft, Math.min(x, maxRight - panelWidth));
+  // 欄と横に重なる物があれば、その上までを欄を置ける高さにする。
+  const heightAt = (x: number) =>
+    avoid.reduce(
+      (limit, item) =>
+        item.left < x + panelWidth && x < item.right
+          ? Math.min(limit, item.top - PANEL_EDGE)
+          : limit,
+      viewportHeight,
+    );
+  const fits = (x: number) => {
+    const height = heightAt(x);
+    if (below + panelHeight <= height)
+      return { left: x, top: below, placement: "below" as const };
+    if (above - panelHeight >= minTop)
+      return { left: x, top: above, placement: "above" as const };
+    return null;
+  };
+  const left = clampLeft(wanted);
+  const placed = fits(left);
+  if (placed) return placed;
+  // 避ける物（地図）のせいで入らなければ、その左へずらして試す。
+  for (const item of avoid) {
+    const shifted = item.left - PANEL_EDGE - panelWidth;
+    if (shifted < left && shifted >= minLeft) {
+      const moved = fits(shifted);
+      if (moved) return moved;
+    }
+  }
+  // 縦に長い物で上にも下にも入らなければ、隠さないよう横（左、次に右）に並べる。
+  const boxLeft =
+    camera.x + Math.min(...boxes.map((box) => box.x)) * camera.zoom;
+  const boxRight =
+    camera.x + Math.max(...boxes.map((box) => box.x + box.width)) * camera.zoom;
+  for (const x of [
+    boxLeft - PANEL_OFFSET - panelWidth,
+    boxRight + PANEL_OFFSET,
+  ]) {
+    if (panelWidth <= 0 || x < minLeft || x + panelWidth > maxRight) continue;
+    const height = heightAt(x);
+    const sideTop = Math.max(
+      PANEL_EDGE,
+      minTop,
+      Math.min(top, height - panelHeight - PANEL_EDGE),
+    );
+    if (sideTop + panelHeight <= height)
+      return { left: x, top: sideTop, placement: "below" };
+  }
+  // どこにも入らなければ、画面の下の端に収める（選んだ物に少しかかっても、欄は隠さない）。
   return {
     left,
     top: Math.max(
       PANEL_EDGE,
       minTop,
-      Math.min(below, viewportHeight - panelHeight - PANEL_EDGE),
+      Math.min(below, heightAt(left) - panelHeight - PANEL_EDGE),
     ),
     placement: "below",
   };

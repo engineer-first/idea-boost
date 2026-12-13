@@ -2353,8 +2353,6 @@
     "loading": "Loading…",
     "loadFailed": "Could not load.",
     "retry": "Try again",
-    "none": "No other options",
-    "noRecord": "This step was not recorded",
     "count": " ({count})",
     "copiedShort": "Copied",
     "copyFailedShort": "Couldn't copy"

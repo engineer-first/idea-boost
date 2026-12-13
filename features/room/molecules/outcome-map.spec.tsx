@@ -39,7 +39,7 @@ it("課題・問いを決めていない部屋は、採用したアイデアだ�
   expect(within(map).queryByText("決定した課題")).not.toBeInTheDocument();
 });
 
-it("「ほかに出た問い」を押すと、まだ読んでいなければ読み込みを頼み、枝を広げる", () => {
+it("描いたら、ほかに出た案の読み込みを頼み、「ほかに出た問い」を押すと枝を広げる", () => {
   const onLoad = vi.fn();
   const { rerender } = render(
     <OutcomeMap
@@ -47,6 +47,7 @@ it("「ほかに出た問い」を押すと、まだ読んでいなければ読�
       alternatives={{ status: "idle", data: null, onLoad }}
     />,
   );
+  expect(onLoad).toHaveBeenCalledTimes(1);
   const toggle = screen.getByRole("button", { name: "ほかに出た問い" });
   fireEvent.click(toggle);
   expect(onLoad).toHaveBeenCalledTimes(1);
@@ -80,24 +81,26 @@ it("「ほかに出た問い」を押すと、まだ読んでいなければ読�
   expect(onLoad).toHaveBeenCalledTimes(1);
 });
 
-it("ほかに出た案が無い段は、無いことを書く", () => {
+it("ほかに出た案が無い段は、押せる枝を出さない（押しても何も増えない枝を置かない）", () => {
   render(
     <OutcomeMap
       outcome={outcome}
       alternatives={{
         status: "loaded",
-        data: { issue: [], hmw: [], idea: [] },
+        data: { issue: [], hmw: ["問い2"], idea: [] },
         onLoad: vi.fn(),
       }}
     />,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "ほかに出たアイデア（0 件）" }),
-  );
-  expect(screen.getByText("ほかに出た案はありません")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /ほかに出たアイデア/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "ほかに出た問い（1 件）" }),
+  ).toBeInTheDocument();
 });
 
-it("記録の無い場面の段は、案が無いとは書かず、記録が無いことを書く", () => {
+it("記録の無い場面の段も、押せる枝を出さない", () => {
   render(
     <OutcomeMap
       outcome={outcome}
@@ -108,11 +111,15 @@ it("記録の無い場面の段は、案が無いとは書かず、記録が無�
       }}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ほかに出た課題" }));
-  expect(screen.getByText("この場面の記録はありません")).toBeInTheDocument();
   expect(
-    screen.queryByText("ほかに出た案はありません"),
+    screen.queryByRole("button", { name: /ほかに出た課題/ }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /ほかに出た問い/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "ほかに出たアイデア（1 件）" }),
+  ).toBeInTheDocument();
 });
 
 it("読み込みに失敗したら、もう一度読む操作を出す", () => {
