@@ -15,13 +15,15 @@ import {
   arrangeBoardImagesInRow,
   type BoardRect,
   boardImageDisplaySize,
-  placeBoardImages,
+  htmlScreenDisplaySize,
+  htmlScreenViewport,
+  placeBoardImageRow,
 } from "./board-image-layout";
 import { shrinkBoardImage } from "./board-image-shrink";
 import { usePendingValues } from "./use-pending-values";
 
 /** 置けなかったときに、その場に出す知らせ。 */
-export type BoardImageNotice = BoardImageRejection | "failed";
+export type BoardImageNotice = BoardImageRejection | "failed" | "figma";
 
 // コードの画面の板の上での大きさ。要約の数行が読める大きさにする。
 const CODE_SIZE = { width: 320, height: 240 } as const;
@@ -127,6 +129,16 @@ export function useBoardImages({
           size: { width: number; height: number };
         }[] = [];
         for (const source of sources) {
+          if (source.kind === "html") {
+            prepared.push({
+              kind: "code",
+              body: new Blob([source.html], {
+                type: "text/html; charset=utf-8",
+              }),
+              size: htmlScreenDisplaySize(htmlScreenViewport(source.html)),
+            });
+            continue;
+          }
           if (source.kind === "code") {
             prepared.push({
               kind: "code",
@@ -148,7 +160,8 @@ export function useBoardImages({
             size: boardImageDisplaySize(shrunk.width, shrunk.height),
           });
         }
-        const rects = placeBoardImages(
+        // 一度に貼った画面は、見えている所の真ん中に横 1 列で並べる（見比べやすい）。
+        const rects = placeBoardImageRow(
           prepared.map((item) => item.size),
           area,
           obstacles,

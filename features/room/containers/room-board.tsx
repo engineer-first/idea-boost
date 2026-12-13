@@ -1393,7 +1393,7 @@ export function RoomBoard({
     enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
   });
   const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
-  const boardImageTexts = useBoardImageTexts({
+  const { texts: boardImageTexts, htmlIds: boardHtmlIds } = useBoardImageTexts({
     roomId,
     images: roomState.images,
   });
@@ -1832,6 +1832,7 @@ export function RoomBoard({
     enabled: imageBoardEnabled,
     onSources: placeBoardImageSources,
     onRejected: () => showBoardImageNotice("format"),
+    onFigma: () => showBoardImageNotice("figma"),
   });
   // 引きずっている間は、選んだ画面の操作の列を隠す（付箋と同じ）。
   const [boardImageDragging, setBoardImageDragging] = useState(false);
@@ -2203,6 +2204,7 @@ export function RoomBoard({
               images={boardImages.images}
               srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
               codeTexts={boardImageTexts}
+              htmlIds={boardHtmlIds}
               selectedIds={boardImages.selectedIds}
               disabled={!imageBoardEnabled}
               getZoom={() =>
@@ -3071,6 +3073,7 @@ export function RoomBoard({
         image={openImage}
         src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}
         codeText={openImage ? boardImageTexts[openImage.id] : undefined}
+        html={openImage ? boardHtmlIds.has(openImage.id) : false}
         onClose={() => setOpenImageId(null)}
       />
       {continuationOutcome.outcome ? (

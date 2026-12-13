@@ -4,6 +4,8 @@ import {
   SAMPLE_BOARD_CODE_TEXTS,
   SAMPLE_BOARD_IMAGE_SRC,
   SAMPLE_BOARD_IMAGES,
+  SAMPLE_HTML_SCREEN,
+  SAMPLE_HTML_SCREEN_SRC,
 } from "./board-image.fixture";
 import { BoardImageLayer } from "./board-image-layer";
 
@@ -57,6 +59,23 @@ export const ManySelected: Story = {
       SAMPLE_BOARD_IMAGES[0].id,
       SAMPLE_BOARD_IMAGES[2].id,
     ]),
+  },
+};
+
+// Stitch の Code to Clipboard・zip で貼った画面は、HTML をそのまま描く（ADR 0066）。
+export const HtmlScreen: Story = {
+  name: "画面の HTML",
+  args: {
+    images: [
+      SAMPLE_BOARD_IMAGES[0],
+      SAMPLE_BOARD_IMAGES[1],
+      SAMPLE_HTML_SCREEN,
+    ],
+    srcOf: (id: string) =>
+      id === SAMPLE_HTML_SCREEN.id
+        ? SAMPLE_HTML_SCREEN_SRC
+        : (SAMPLE_BOARD_IMAGE_SRC[id] ?? ""),
+    htmlIds: new Set([SAMPLE_HTML_SCREEN.id]),
   },
 };
 

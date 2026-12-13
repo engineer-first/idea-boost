@@ -28,12 +28,34 @@ it("コードの画面だけ要約を 1 度ずつ読み、読めなければ nul
     { initialProps: { images: [photo, code, broken] } },
   );
   await waitFor(() =>
-    expect(result.current).toEqual({
+    expect(result.current.texts).toEqual({
       [code.id]: "見出し: ログイン",
       [broken.id]: null,
     }),
   );
+  expect(result.current.htmlIds.size).toBe(0);
   rerender({ images: [photo, code, broken] });
   expect(load).toHaveBeenCalledTimes(2);
   expect(load).toHaveBeenCalledWith(`/api/rooms/${roomId}/images/${code.id}`);
+});
+
+it("画面の HTML は、描く画面として印を付け、要約は HTML から作る", async () => {
+  const page = buildBoardImage({
+    id: "74444444-4444-4444-8444-444444444444",
+    kind: "code",
+  });
+  const load = vi.fn(
+    async () =>
+      new Response(
+        "<!DOCTYPE html><html><body><h1>一覧</h1><button>探す</button><script>x()</script></body></html>",
+        { headers: { "Content-Type": "text/html; charset=utf-8" } },
+      ),
+  );
+  const { result } = renderHook(() =>
+    useBoardImageTexts({ roomId, images: [page], load }),
+  );
+  await waitFor(() => expect(result.current.htmlIds.has(page.id)).toBe(true));
+  expect(result.current.texts[page.id]).toContain("見出し: 一覧");
+  expect(result.current.texts[page.id]).toContain("探す");
+  expect(result.current.texts[page.id]).not.toContain("<");
 });

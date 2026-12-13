@@ -89,6 +89,36 @@ describe("useBoardImages", () => {
     expect(hook.result.current.notice).toBeNull();
   });
 
+  it("画面の HTML は、そのまま HTML として、描く窓の縦横の比で横 1 列に並べて送る", async () => {
+    const { upload, hook } = setup([]);
+    const html =
+      '<!DOCTYPE html><html><body><div class="max-w-md" data-stitch-vh="min-h-[884px]===min-h-screen"></div></body></html>';
+    await act(() =>
+      hook.result.current.add(
+        [
+          { kind: "html", html },
+          { kind: "html", html },
+        ],
+        area,
+        [],
+      ),
+    );
+    expect(upload).toHaveBeenCalledTimes(2);
+    const calls = upload.mock.calls as unknown as [string, RequestInit][];
+    const queries = calls.map(
+      ([url]) => new URL(url, "https://app.test").searchParams,
+    );
+    expect(queries.map((query) => query.get("kind"))).toEqual(["code", "code"]);
+    expect(queries[0]?.get("height")).toBe("640");
+    expect(queries[0]?.get("y")).toBe(queries[1]?.get("y"));
+    const init = calls[0]?.[1];
+    if (!init) throw new Error("送っていない");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
+      "text/html; charset=utf-8",
+    );
+    expect(await (init.body as Blob).text()).toBe(html);
+  });
+
   it("上限・形式で置けなければ、その場の知らせにして残りを送らない", async () => {
     const { upload, hook } = setup([]);
     upload.mockResolvedValueOnce(Response.json({ ok: false, reason: "limit" }));

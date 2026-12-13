@@ -88,7 +88,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0043](0043-loop-work-queue-on-beads.md) | ループの作業の待ち行列を beads に移す（[0061](0061-loop-work-queue-back-on-issues.md)に置き換え） |
 | [0044](0044-canvas-continuation-room.md) | 成果からキャンバスで続けるときは、別の続きのルームを 1 つだけ作る |
 | [0045](0045-room-flow-as-ordered-steps.md) | ルームの流れを、ルームごとに持つステップの並びにする |
-| [0046](0046-board-images-in-room-do.md) | フリーボードに貼る画面の案は、RoomDO に BLOB で持つ |
+| [0046](0046-board-images-in-room-do.md) | フリーボードに貼る画面の案は、RoomDO に BLOB で持つ（HTML を描かない点は[0066](0066-render-pasted-screen-html-in-sandbox.md)で変更） |
 | [0047](0047-stitch-prompt-template.md) | 依頼文の雛形は画面で組み立て、下書きと例だけを RoomDO に持つ |
 | [0048](0048-free-board-presentation.md) | フリーボードの発表は、くじの順番を RoomDO の 1 行に持ち、本流の共有とは別にする |
 | [0049](0049-free-presentation-investment.md) | 発表ごとの投資は、途中の額を本人にだけ返し、締め切ったら案ごとの合計に畳んで残す |
@@ -108,6 +108,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0063](0063-keep-ai-results-and-regenerate-only-on-request.md) | AI の結果は消さず黙って作り直さないが、人が押す「作り直す」は残す |
 | [0064](0064-not-open-source-in-public-text.md) | 外向けの文章でこのリポジトリをオープンソースと称さない |
 | [0065](0065-light-loop-issues.md) | ループの Issue は短い自由記述にし、ラベルの無い Issue を拾わない |
+| [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、別の origin に隔てた iframe でそのまま描く |
 
 ## 検証
 

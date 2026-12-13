@@ -3,7 +3,11 @@ import { buildBoardImage } from "@/contracts/board-image.fixture";
 import {
   arrangeBoardImagesInRow,
   boardImageDisplaySize,
+  htmlScreenDisplaySize,
+  htmlScreenViewport,
+  placeBoardImageRow,
   placeBoardImages,
+  viewportOfHtmlCard,
 } from "./board-image-layout";
 
 describe("boardImageDisplaySize", () => {
@@ -108,5 +112,75 @@ describe("arrangeBoardImagesInRow", () => {
     expect(
       arrangeBoardImagesInRow([left, right], [left, right]).map((p) => p.y),
     ).toEqual([50, 50]);
+  });
+});
+
+describe("htmlScreenViewport", () => {
+  it("Stitch のスマホの画面は、幅 390 と Stitch が書いた高さで描く", () => {
+    const html =
+      '<body><div class="min-h-[884px] max-w-md mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen"></div></body>';
+    expect(htmlScreenViewport(html)).toEqual({ width: 390, height: 884 });
+  });
+  it("広い画面向けの書き方（lg: などの幅の切り替え）があり、狭い枠に収めていなければ PC の幅で描く", () => {
+    const html =
+      '<body><div class="min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen"><main class="grid lg:grid-cols-3"></main></div></body>';
+    expect(htmlScreenViewport(html)).toEqual({ width: 1280, height: 1024 });
+  });
+  it("手がかりが無ければスマホの大きさにする", () => {
+    expect(htmlScreenViewport("<body><h1>x</h1></body>")).toEqual({
+      width: 390,
+      height: 884,
+    });
+  });
+});
+
+describe("htmlScreenDisplaySize と viewportOfHtmlCard", () => {
+  it("板の上では縦横の比を保って置き、置いた大きさから描く幅を戻せる", () => {
+    const phone = htmlScreenDisplaySize({ width: 390, height: 884 });
+    expect(phone.height).toBe(640);
+    expect(viewportOfHtmlCard(phone).width).toBe(390);
+    const desk = htmlScreenDisplaySize({ width: 1280, height: 1024 });
+    expect(desk.width).toBe(640);
+    expect(viewportOfHtmlCard(desk).width).toBe(1280);
+  });
+});
+
+describe("placeBoardImageRow", () => {
+  const area = { x: 0, y: 0, width: 2000, height: 1200 };
+  it("貼った画面は、見えている所の真ん中に横 1 列で並べる", () => {
+    const rects = placeBoardImageRow(
+      [
+        { width: 200, height: 400 },
+        { width: 200, height: 400 },
+      ],
+      area,
+      [],
+    );
+    expect(rects).toHaveLength(2);
+    const [a, b] = rects;
+    expect(a?.y).toBe(b?.y);
+    expect((b?.x ?? 0) - (a?.x ?? 0)).toBe(232);
+    // 列の真ん中が、見えている所の真ん中に来る。
+    expect((a?.x ?? 0) + 432 / 2).toBe(1000);
+    expect((a?.y ?? 0) + 200).toBe(600);
+  });
+  it("真ん中がふさがっていれば、重ならない所に列ごと置く", () => {
+    const rects = placeBoardImageRow([{ width: 200, height: 400 }], area, [
+      { x: 700, y: 300, width: 600, height: 600 },
+    ]);
+    const [a] = rects;
+    expect(a).toBeDefined();
+    const hit =
+      (a?.x ?? 0) < 1300 &&
+      (a?.x ?? 0) + 200 > 700 &&
+      (a?.y ?? 0) < 900 &&
+      (a?.y ?? 0) + 400 > 300;
+    expect(hit).toBe(false);
+  });
+  it("列が見えている所より広く、真ん中がふさがっていれば、重ならない所まで列ごと下へずらす", () => {
+    const wide = Array.from({ length: 6 }, () => ({ width: 300, height: 600 }));
+    const taken = { x: 0, y: 0, width: 2000, height: 1200 };
+    const rects = placeBoardImageRow(wide, area, [taken]);
+    for (const rect of rects) expect(rect.y).toBeGreaterThanOrEqual(1200);
   });
 });

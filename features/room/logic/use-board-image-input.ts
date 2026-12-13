@@ -25,6 +25,8 @@ export type UseBoardImageInputOptions = {
   onSources: (sources: BoardImageSource[]) => void;
   /** 受けられない形式のファイルがあったとき。 */
   onRejected: () => void;
+  /** Figma 用のコピーを貼ったとき（ここでは描けない）。 */
+  onFigma?: () => void;
 };
 
 /**
@@ -35,9 +37,10 @@ export function useBoardImageInput({
   enabled,
   onSources,
   onRejected,
+  onFigma,
 }: UseBoardImageInputOptions): void {
-  const handlers = useRef({ onSources, onRejected });
-  handlers.current = { onSources, onRejected };
+  const handlers = useRef({ onSources, onRejected, onFigma });
+  handlers.current = { onSources, onRejected, onFigma };
 
   useEffect(() => {
     if (!enabled) return;
@@ -47,7 +50,8 @@ export function useBoardImageInput({
       const sources = boardImageSourcesFromClipboard(event.clipboardData);
       if (!sources) return;
       event.preventDefault();
-      handlers.current.onSources(sources);
+      if (sources === "figma") handlers.current.onFigma?.();
+      else handlers.current.onSources(sources);
     };
     const handleDragOver = (event: DragEvent) => {
       if (!hasFiles(event.dataTransfer)) return;

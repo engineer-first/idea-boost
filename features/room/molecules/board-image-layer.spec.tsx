@@ -19,6 +19,7 @@ function setup(
     zoom?: number;
     investmentTotals?: Readonly<Record<string, number>>;
     keepSelectionOnModifier?: boolean;
+    htmlIds?: string[];
   } = {},
 ) {
   const handlers = {
@@ -37,6 +38,7 @@ function setup(
         images={options.images ?? [photo, code]}
         srcOf={(id) => `/img/${id}`}
         codeTexts={{ [code.id]: "見出し: ログイン\nボタン: 送る" }}
+        htmlIds={new Set(options.htmlIds ?? [])}
         selectedIds={new Set(options.selected ?? [])}
         getZoom={() => options.zoom ?? 1}
         investmentTotals={options.investmentTotals}
@@ -58,6 +60,26 @@ describe("板の画面", () => {
     );
     const second = screen.getByRole("button", { name: "画面 2" });
     expect(second).toHaveTextContent("ボタン: 送る");
+  });
+
+  it("画面の HTML は、同じ origin で動かない sandbox の iframe でそのまま描き、板の操作を奪わない", () => {
+    const page = buildBoardImage({
+      id: "75555555-5555-4555-8555-555555555555",
+      seq: 3,
+      kind: "code",
+      width: 282,
+      height: 640,
+    });
+    setup({ images: [page], htmlIds: [page.id] });
+    const card = screen.getByRole("button", { name: "画面 3" });
+    const frame = card.querySelector("iframe");
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveAttribute("src", `/img/${page.id}`);
+    expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+    expect(frame?.className).toContain("pointer-events-none");
+    // スマホの幅で組ませてから、カードの大きさへ縮める。
+    expect(frame?.style.width).toBe("390px");
+    expect(frame?.style.transform).toMatch(/^scale\(0\.72/);
   });
 
   it("押すと選び、Shift で足す。板の外を押すと選びを外す", () => {

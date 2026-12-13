@@ -5,24 +5,30 @@ import type {
   PrdBoardScreen,
 } from "../../contracts/prd-board-materials";
 import { getInvestmentResult } from "./free-investment";
+import { htmlToText } from "./html-text";
 
 type ScreenRow = {
   id: string;
   seq: number;
   kind: string;
+  content_type: string;
   body: ArrayBuffer;
 };
 
 export function readPrdBoardMaterials(sql: SqlStorage): PrdBoardMaterials {
   const rows = sql
     .exec<ScreenRow>(
-      "SELECT id, seq, kind, body FROM board_images WHERE deleted_at IS NULL ORDER BY seq",
+      "SELECT id, seq, kind, content_type, body FROM board_images WHERE deleted_at IS NULL ORDER BY seq",
     )
     .toArray();
   const numberOf = new Map(rows.map((row) => [row.id, row.seq]));
   const screens = rows.map((row): PrdBoardScreen => {
     if (row.kind !== "code") return { number: row.seq, kind: "image" };
-    const summary = new TextDecoder().decode(row.body).trim();
+    const text = new TextDecoder().decode(row.body);
+    // 画面の HTML は文言だけにする。前の版のコードの画面は、要約の文字をそのまま使う。
+    const summary = (
+      row.content_type.startsWith("text/html") ? htmlToText(text) : text
+    ).trim();
     return summary
       ? { number: row.seq, kind: "code", summary }
       : { number: row.seq, kind: "code" };

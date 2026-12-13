@@ -8,6 +8,10 @@ export type MockupScreen = {
   title: string;
   summary: string;
   image: Blob | null;
+  /** 画面の HTML そのもの（板で描く）。HTML の無い画面には無い。 */
+  html?: string;
+  /** デザインの Markdown の全文（板で文脈として持つ）。summary は短く切ってある。 */
+  document?: string;
 };
 
 /** 取り込めなかった理由。画面の文言は呼ぶ側で訳す。 */
@@ -221,6 +225,7 @@ export async function screensFromZip(
             ? `${text.slice(0, GRAPH_MOCKUP_SUMMARY_MAX - 1)}…`
             : text,
         image: null,
+        document: text,
       });
       continue;
     }
@@ -232,12 +237,20 @@ export async function screensFromZip(
     folders.set(dirname(path), folder);
   }
   const screens: MockupScreen[] = [];
-  for (const [folder, { html, image }] of folders) {
+  // 画面はフォルダの名前の順（Stitch は「1.」「2.」…と番号を付ける）。zip の中の並びには頼らない。
+  const ordered = [...folders].sort(([a], [b]) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
+  for (const [folder, { html, image }] of ordered) {
     const name = basename(folder) || `画面 ${screens.length + 1}`;
     const text = html
       ? summarizeHtml(html, name)
       : { title: name, summary: "" };
-    screens.push({ ...text, image: image ?? null });
+    screens.push({
+      ...text,
+      image: image ?? null,
+      ...(html ? { html } : {}),
+    });
   }
   const all = [...screens, ...notes];
   if (all.length === 0) throw new MockupImportError("empty");
