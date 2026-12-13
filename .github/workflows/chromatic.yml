@@ -34,7 +34,7 @@ jobs:
         run: npm ci
 
       - name: Publish Storybook
-        uses: chromaui/action@a6d3f08fb757fd5a502e94ef3a5c61453ddf842c # v18.19.0
+        uses: chromaui/action@eebcb78905f6b78acdca530daa021bce5502cb90 # v18.19.1
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           # 撮影停止はプロジェクト設定のUI Tests / UI Reviewを両方OFFにする。
