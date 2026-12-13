@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -23,16 +24,33 @@ export type BoardImageViewerProps = {
   onClose: () => void;
 };
 
+// ダイアログの中で画面に使える幅と高さ。DialogContent の最大幅（64rem）・左右の余白（p-6）と、
+// 見出しの分（画像の max-h と同じ 10rem）を引く。
+function viewerRoom(): { width: number; height: number } {
+  if (typeof window === "undefined") return { width: 960, height: 640 };
+  return {
+    width: Math.min(1024, window.innerWidth - 32) - 48,
+    height: window.innerHeight - 160,
+  };
+}
+
+// 窓の大きさが変わったら（iPad を回す・窓を縮める）、画面の大きさを測り直す。
+function useViewerRoom(): { width: number; height: number } {
+  const [room, setRoom] = useState(viewerRoom);
+  useEffect(() => {
+    const update = () => setRoom(viewerRoom());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return room;
+}
+
 // 大きく見る枠に入る、画面の HTML の大きさ。描く窓の縦横の比を保ち、等倍より大きくしない。
-function fitHtmlScreen(image: BoardImage): { width: number; height: number } {
+function fitHtmlScreen(
+  image: BoardImage,
+  room: { width: number; height: number },
+): { width: number; height: number } {
   const viewport = viewportOfHtmlCard(image);
-  const room =
-    typeof window === "undefined"
-      ? { width: 960, height: 640 }
-      : {
-          width: Math.min(1024, window.innerWidth - 32) - 48,
-          height: window.innerHeight - 160,
-        };
   const scale = Math.min(
     1,
     room.width / viewport.width,
@@ -53,6 +71,7 @@ export function BoardImageViewer({
   onClose,
 }: BoardImageViewerProps) {
   const t = useTranslations("app.boardImages");
+  const room = useViewerRoom();
   return (
     <Dialog
       open={image !== null}
@@ -79,7 +98,7 @@ export function BoardImageViewer({
             <div className="mx-auto overflow-hidden rounded-md border border-border">
               <HtmlScreenFrame
                 src={src}
-                {...fitHtmlScreen(image)}
+                {...fitHtmlScreen(image, room)}
                 title={t("imageAlt", { n: image.seq })}
                 interactive
               />

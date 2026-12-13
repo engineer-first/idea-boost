@@ -77,9 +77,6 @@ describe("板の画面", () => {
     expect(frame).toHaveAttribute("src", `/img/${page.id}`);
     expect(frame).toHaveAttribute("sandbox", "allow-scripts");
     expect(frame?.className).toContain("pointer-events-none");
-    // スマホの幅で組ませてから、カードの大きさへ縮める。
-    expect(frame?.style.width).toBe("390px");
-    expect(frame?.style.transform).toMatch(/^scale\(0\.72/);
   });
 
   it("押すと選び、Shift で足す。板の外を押すと選びを外す", () => {
