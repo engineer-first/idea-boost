@@ -44,7 +44,8 @@ function decodeEntities(text: string): string {
 
 /** HTML の文言を 1 つの文にする。空なら空文字。 */
 export function htmlToText(html: string): string {
-  const lower = html.toLowerCase();
+  // 英字だけを小文字にする。toLowerCase は İ などで長さが変わり、html と位置がずれるため。
+  const lower = html.replace(/[A-Z]/g, (c) => c.toLowerCase());
   const pieces: string[] = [];
   let at = 0;
   while (at < html.length) {

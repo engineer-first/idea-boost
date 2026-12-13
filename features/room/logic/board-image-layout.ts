@@ -96,23 +96,27 @@ export function htmlScreenViewport(html: string): {
   width: number;
   height: number;
 } {
+  // 見るのは <body> から。焼き固めると <head> に Tailwind が書いた CSS（.max-w-md など）が入り、
+  // 焼き固める前と違う手がかりを拾ってしまうため。
+  const bodyAt = html.search(/<body[\s>]/i);
+  const scope = (bodyAt < 0 ? html : html.slice(bodyAt)).slice(0, 200_000);
   // Stitch の枠のタグ（data-stitch-vh を持つ）。正規表現の後戻りを使わず、前後の < と > で切る。
-  const mark = html.indexOf("data-stitch-vh=");
+  const mark = scope.indexOf("data-stitch-vh=");
   const frame =
     mark < 0
       ? ""
-      : html
+      : scope
           .slice(
-            Math.max(0, html.lastIndexOf("<", mark)),
-            html.indexOf(">", mark) + 1 || html.length,
+            Math.max(0, scope.lastIndexOf("<", mark)),
+            scope.indexOf(">", mark) + 1 || scope.length,
           )
           .slice(0, 2000);
   const declared = /min-h-\[(\d{3,4})px\]/.exec(frame)?.[1];
-  const narrow = NARROW_FRAME.exec(frame || html.slice(0, 200_000));
+  const narrow = NARROW_FRAME.exec(frame || scope);
   const narrowPx = narrow?.[2] ? Number(narrow[2]) : null;
   const phone =
     (narrow !== null && (narrowPx === null || narrowPx <= 600)) ||
-    !WIDE_BREAKPOINT.test(html.slice(0, 200_000));
+    !WIDE_BREAKPOINT.test(scope);
   const fallback = phone ? PHONE_HEIGHT : DESKTOP_HEIGHT;
   const height = declared
     ? Math.min(2000, Math.max(480, Number(declared)))

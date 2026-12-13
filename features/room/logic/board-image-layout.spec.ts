@@ -116,6 +116,15 @@ describe("arrangeBoardImagesInRow", () => {
 });
 
 describe("htmlScreenViewport", () => {
+  it("焼き固めて head に入った CSS では決めず、焼き固める前と同じ大きさにする", () => {
+    const body =
+      '<body><main class="mx-auto max-w-[960px] grid lg:grid-cols-3"><div class="max-w-md">本文</div></main></body>';
+    const baked = `<!DOCTYPE html><html><head><style>.max-w-\\[960px\\]{max-width:960px}.max-w-md{max-width:28rem}</style></head>${body}</html>`;
+    expect(htmlScreenViewport(baked)).toEqual(
+      htmlScreenViewport(`<html><head></head>${body}</html>`),
+    );
+    expect(htmlScreenViewport(baked).width).toBe(1280);
+  });
   it("Stitch のスマホの画面は、幅 390 と Stitch が書いた高さで描く", () => {
     const html =
       '<body><div class="min-h-[884px] max-w-md mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen"></div></body>';

@@ -18,4 +18,11 @@ describe("htmlToText", () => {
     htmlToText(html);
     expect(performance.now() - started).toBeLessThan(500);
   });
+  it("小文字にすると長さの変わる文字（İ）の後ろでも、スクリプトの中身を外す", () => {
+    expect(
+      htmlToText(
+        "<p>İ</p><script>tailwind.config={secret:1}</script><h1>本文</h1>",
+      ),
+    ).toBe("İ 本文");
+  });
 });
