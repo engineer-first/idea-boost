@@ -232,6 +232,16 @@ describe("フリーボードの画面のカード", () => {
       { kind: "code", type: "text/html; charset=utf-8" },
     );
     expect(await refresh.json()).toEqual({ ok: false, reason: "format" });
+    // 文字参照で書いても、ブラウザは refresh と読む。値を見ずに http-equiv ごと断る。
+    for (const value of ["&#114;efresh", "re&#x66;resh"]) {
+      const encoded = await upload(
+        owner,
+        roomId,
+        `<html><head><meta http-equiv="${value}" content="0;url=https://x.test/"></head></html>`,
+        { kind: "code", type: "text/html; charset=utf-8" },
+      );
+      expect(await encoded.json()).toEqual({ ok: false, reason: "format" });
+    }
     const notUtf8 = await upload(owner, roomId, new Uint8Array([0xff, 0xfe]), {
       kind: "code",
       type: "text/html; charset=utf-8",

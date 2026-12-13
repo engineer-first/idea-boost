@@ -26,18 +26,10 @@ import { getPhase } from "./phase";
 const CODE_CONTENT_TYPE = "text/plain; charset=utf-8";
 
 // 見る人の枠を自動で別のページへ移す meta（<meta http-equiv="refresh">）を含むか。
-// sandbox と CSP では止められないので、受けない。正規表現の後戻りを使わずに探す。
-function hasAutoRefresh(html: string): boolean {
-  const lower = html.toLowerCase();
-  for (
-    let at = lower.indexOf("http-equiv");
-    at >= 0;
-    at = lower.indexOf("http-equiv", at + 10)
-  ) {
-    const value = lower.slice(at + 10, at + 40).replace(/[\s="']/g, "");
-    if (value.startsWith("refresh")) return true;
-  }
-  return false;
+// sandbox と CSP では止められないので、受けない。値は文字参照（&#114;efresh）で書けるため、
+// 値を見ずに http-equiv があれば断る。貼った人のタブで焼き固めた HTML からは外してある。
+function hasHttpEquiv(html: string): boolean {
+  return html.toLowerCase().includes("http-equiv");
 }
 
 function decodeUtf8(bytes: Uint8Array): string | null {
@@ -186,7 +178,7 @@ export function readBoardImageBody(
       if (bytes.byteLength > BOARD_HTML_MAX_BYTES)
         return { ok: false, reason: "too-large" };
       const html = decodeUtf8(bytes);
-      if (html === null || hasAutoRefresh(html))
+      if (html === null || hasHttpEquiv(html))
         return { ok: false, reason: "format" };
       return { ok: true, contentType: BOARD_HTML_CONTENT_TYPE, bytes };
     }
