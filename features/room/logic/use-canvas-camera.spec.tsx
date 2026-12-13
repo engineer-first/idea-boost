@@ -1823,6 +1823,25 @@ describe("2本指のピンチの拡大縮小の効き", () => {
     );
   });
 
+  it("1回の deltaY が大きいほど大きく変わり、強めた効きはホイールの1段分で頭打ちにする", () => {
+    const factor = (deltaY: number) => {
+      const { result, wheel, unmount } = setup();
+      const start = result.current.cameraRef.current.zoom;
+      wheel({ deltaY, ctrlKey: true });
+      const ratio = result.current.cameraRef.current.zoom / start;
+      unmount();
+      return ratio;
+    };
+    // 33 までは3倍、そこから100までは1段分（対数で0.3）、それより大きければ今の効き。
+    expect(factor(-30)).toBeCloseTo(Math.exp(30 * 0.009), 10);
+    expect(factor(-60)).toBeCloseTo(Math.exp(0.3), 10);
+    expect(factor(-200)).toBeCloseTo(Math.exp(200 * 0.003), 10);
+    const sizes = [10, 30, 34, 50, 99, 100, 101, 150];
+    const factors = sizes.map((size) => factor(-size));
+    for (let index = 1; index < factors.length; index += 1)
+      expect(factors[index]).toBeGreaterThanOrEqual(factors[index - 1]);
+  });
+
   it("行単位で届くホイールは、小さな値でもピンチとして強めない", () => {
     const { result, wheel } = setup();
     const start = result.current.cameraRef.current.zoom;

@@ -106,20 +106,27 @@ type SmoothCamera = {
 export const PINCH_ZOOM_BOOST = 3;
 // Ctrl+ホイールの deltaY 1 あたりの対数の変化量。マウスのホイールはこの効きのまま。
 const WHEEL_ZOOM_SENSITIVITY = 0.003;
-// トラックパッドのピンチは Ctrl つきの小さな px の deltaY で届く。マウスのホイールの1段（約100px）や
-// 行単位の値と分けるための境目。これより小さい値だけピンチとして強める。1回で動く量もここで頭打ちになる。
-const WHEEL_PINCH_MAX_DELTA = 50;
+// トラックパッドのピンチは Ctrl つきの小さな px の deltaY が続けて届き、マウスのホイールの1段は約100px で届く。
+// 強めた効きは、1回の変化量がホイールの1段（100px）分に届くところで頭打ちにする。
+// 小さな値は3倍、中くらいはホイールの1段と同じ量、それより大きな値は今の効き。途切れず、大きく動かすほど大きく変わる。
+const WHEEL_PINCH_MAX_LOG_STEP = 100 * WHEEL_ZOOM_SENSITIVITY;
 // タッチの2本指は、指の間隔の比に掛ける指数。
 const TOUCH_PINCH_ZOOM_EXPONENT = 1.5 * PINCH_ZOOM_BOOST;
 
 function wheelZoomFactor(event: WheelEvent): number {
-  const pinch =
-    event.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
-    Math.abs(event.deltaY) < WHEEL_PINCH_MAX_DELTA;
-  return Math.exp(
-    -event.deltaY * WHEEL_ZOOM_SENSITIVITY * (pinch ? PINCH_ZOOM_BOOST : 1),
-  );
+  const distance = Math.abs(event.deltaY);
+  const step = distance * WHEEL_ZOOM_SENSITIVITY;
+  // 行単位・ページ単位で届くホイールは強めない。
+  const logStep =
+    event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+      ? Math.max(
+          step,
+          Math.min(step * PINCH_ZOOM_BOOST, WHEEL_PINCH_MAX_LOG_STEP),
+        )
+      : step;
+  return Math.exp(-Math.sign(event.deltaY) * logStep);
 }
+
 // ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
 // 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
 const SMOOTH_ZOOM_TIME_CONSTANT_MS = 65;
