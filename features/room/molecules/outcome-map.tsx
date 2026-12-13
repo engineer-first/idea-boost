@@ -65,12 +65,26 @@ export function OutcomeMap({
     return () => observer.disconnect();
   }, [onPage]);
 
-  // ほかに出た案は描いたときに読んでおく。案の無い段に、押しても何も増えない枝を置かないため。
+  // ほかに出た案は、まとめマップが見えたら読んでおく（盤面では描いたとき）。
+  // 案の無い段に、押しても何も増えない枝を置かないため。
   const loadAlternatives =
     alternatives?.status === "idle" ? alternatives.onLoad : null;
   useEffect(() => {
-    loadAlternatives?.();
-  }, [loadAlternatives]);
+    if (!loadAlternatives) return;
+    if (!onPage) {
+      loadAlternatives();
+      return;
+    }
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadAlternatives();
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [loadAlternatives, onPage]);
 
   function toggle(level: OutcomeMapLevel) {
     const opening = !open.has(level);
@@ -83,7 +97,8 @@ export function OutcomeMap({
     if (!opening || !alternatives) return;
     if (onPage)
       void captureAnalyticsEvent("outcome_map_branch_opened", { level });
-    if (alternatives.status === "failed") alternatives.onLoad();
+    if (alternatives.status === "idle" || alternatives.status === "failed")
+      alternatives.onLoad();
   }
 
   async function copyMarkdown() {

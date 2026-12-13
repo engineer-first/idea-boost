@@ -39,7 +39,19 @@ it("課題・問いを決めていない部屋は、採用したアイデアだ�
   expect(within(map).queryByText("決定した課題")).not.toBeInTheDocument();
 });
 
-it("描いたら、ほかに出た案の読み込みを頼み、「ほかに出た問い」を押すと枝を広げる", () => {
+it("盤面のまとめマップは、描いたらほかに出た案の読み込みを頼む（押す前に、案の無い段を分けておく）", () => {
+  const onLoad = vi.fn();
+  render(
+    <OutcomeMap
+      outcome={outcome}
+      variant="board"
+      alternatives={{ status: "idle", data: null, onLoad }}
+    />,
+  );
+  expect(onLoad).toHaveBeenCalledTimes(1);
+});
+
+it("「ほかに出た問い」を押すと、まだ読んでいなければ読み込みを頼み、枝を広げる", () => {
   const onLoad = vi.fn();
   const { rerender } = render(
     <OutcomeMap
@@ -47,7 +59,6 @@ it("描いたら、ほかに出た案の読み込みを頼み、「ほかに出�
       alternatives={{ status: "idle", data: null, onLoad }}
     />,
   );
-  expect(onLoad).toHaveBeenCalledTimes(1);
   const toggle = screen.getByRole("button", { name: "ほかに出た問い" });
   fireEvent.click(toggle);
   expect(onLoad).toHaveBeenCalledTimes(1);
