@@ -80,6 +80,21 @@ describe("usePendingValues", () => {
     });
   });
 
+  it("同じ値を間に挟んで続けて送っても、途中の返事で手放さない（右・左・右）", () => {
+    const hook = setup({ a: { x: 0, y: 0 } });
+    act(() => hook.result.current.hold([["a", { x: 1, y: 0 }]]));
+    act(() => hook.result.current.hold([["a", { x: 0, y: 0 }]]));
+    act(() => hook.result.current.hold([["a", { x: 1, y: 0 }]]));
+    hook.rerender({ current: { a: { x: 1, y: 0 } } });
+    hook.rerender({ current: { a: { x: 0, y: 0 } } });
+    expect(hook.result.current.shownOf("a", { x: 0, y: 0 })).toEqual({
+      x: 1,
+      y: 0,
+    });
+    hook.rerender({ current: { a: { x: 1, y: 0 } } });
+    expect(hook.result.current.pending.size).toBe(0);
+  });
+
   it("続けて送ったときは、後の値を最初の送る前の値から届くまで返す", () => {
     const hook = setup({ a: { x: 0, y: 0 } });
     act(() => hook.result.current.hold([["a", { x: 40, y: 10 }]]));

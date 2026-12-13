@@ -2171,7 +2171,9 @@ export function RoomBoard({
                 }
                 onMove={(x, y) => {
                   send({ type: "prd-card:move", x, y });
-                  heldPrdCard.hold(PRD_CARD_KEY, x, y);
+                  // つながっていない間は送れないので、動いたように見せない。
+                  if (connectionStatus === "open")
+                    heldPrdCard.hold(PRD_CARD_KEY, x, y);
                 }}
                 selected={boardAsk.prd.selected}
                 onSelect={boardAsk.prd.onSelect}

@@ -25,17 +25,18 @@ function matches<V>(
   return same(a, b);
 }
 
-// 板の値がまだ「届く途中」か。最後に送った値が届いたら終わり。送る前の値か、先に送った途中の値なら届く途中。
-function waiting<V>(
+// 板の値 now を、送った順に照らす。送った値の返事なら、そこまでを届いた分として除いた残りを返す。
+// 送る前の値（前の返事）ならそのまま、どれでもなければ（ほかの人が変えた）null を返す。
+// 送る前の値を先に見る（関係ない描き直しで、まだ届いていない同じ値を届いた扱いにしない）。
+function settle<V>(
   mine: Pending<V>,
   now: V | undefined,
   same: (a: V, b: V) => boolean,
-): boolean {
-  if (matches(now, mine.sent.at(-1), same)) return false;
-  return (
-    matches(now, mine.from, same) ||
-    mine.sent.some((value) => matches(now, value, same))
-  );
+): Pending<V> | null {
+  if (matches(now, mine.from, same)) return mine;
+  const arrived = mine.sent.findIndex((value) => matches(now, value, same));
+  if (arrived < 0) return null;
+  return { ...mine, from: now, sent: mine.sent.slice(arrived + 1) };
 }
 
 export function usePendingValues<V>(
@@ -63,9 +64,11 @@ export function usePendingValues<V>(
       if (now.size === 0) return now;
       let next: Map<string, Pending<V>> | null = null;
       for (const [key, mine] of now) {
-        if (waiting(mine, current.get(key), same)) continue;
+        const left = settle(mine, current.get(key), same);
+        if (left === mine) continue;
         next ??= new Map(now);
-        next.delete(key);
+        if (left && left.sent.length > 0) next.set(key, left);
+        else next.delete(key);
       }
       return next ?? now;
     });
@@ -104,8 +107,8 @@ export function usePendingValues<V>(
   const shownOf = useCallback(
     (key: string, now: V | undefined): V | undefined => {
       const mine = pending.get(key);
-      if (!mine || !waiting(mine, now, same)) return now;
-      return mine.sent.at(-1);
+      const left = mine ? settle(mine, now, same) : null;
+      return left && left.sent.length > 0 ? left.sent.at(-1) : now;
     },
     [pending, same],
   );
