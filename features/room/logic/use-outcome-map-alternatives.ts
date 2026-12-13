@@ -20,7 +20,7 @@ const DECISION_SCENES: readonly [OutcomeMapLevel, CompletedSceneKind][] = [
 ];
 
 /**
- * まとめマップの「ほかに出た案」（成果の画面と続きのキャンバスで使う）。初めて枝を開いたときに、部屋が通った決める場面の記録を読む。
+ * まとめマップの「ほかに出た案」（成果の画面と続きのキャンバスで使う）。onLoad で、部屋が通った決める場面の記録を読む（まとめマップが見えたとき、盤面では描いたときに呼ぶ）。
  * 読み終えたら同じ部屋では読み直さない。
  */
 export function useOutcomeMapAlternatives(
