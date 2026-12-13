@@ -2060,7 +2060,13 @@ export function RoomBoard({
   const [areaFitAfterPanel, setAreaFitAfterPanel] =
     useState<CanvasBounds | null>(null);
   useEffect(() => {
-    if (!areaFitAfterPanel || !stitchPrompt.open) return;
+    if (!areaFitAfterPanel) return;
+    // 欄を開けなかったとき（使えない部屋など）は、欄を待たずにそのまま寄せる。
+    if (!stitchPrompt.open) {
+      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
+      setAreaFitAfterPanel(null);
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
       setAreaFitAfterPanel(null);

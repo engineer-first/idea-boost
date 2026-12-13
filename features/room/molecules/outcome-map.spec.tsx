@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -49,6 +50,31 @@ it("盤面のまとめマップは、描いたらほかに出た案の読み込�
     />,
   );
   expect(onLoad).toHaveBeenCalledTimes(1);
+});
+
+it("成果の画面のまとめマップは、見えたときに一度だけほかに出た案の読み込みを頼む", () => {
+  let notify: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        notify = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const onLoad = vi.fn();
+  render(
+    <OutcomeMap
+      outcome={outcome}
+      alternatives={{ status: "idle", data: null, onLoad }}
+    />,
+  );
+  expect(onLoad).not.toHaveBeenCalled();
+  act(() => notify?.([{ isIntersecting: true }]));
+  expect(onLoad).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });
 
 it("「ほかに出た問い」を押すと、まだ読んでいなければ読み込みを頼み、枝を広げる", () => {

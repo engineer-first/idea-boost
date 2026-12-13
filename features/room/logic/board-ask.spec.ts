@@ -10,6 +10,7 @@ import {
   askParents,
   boardPickKind,
   placeAskCard,
+  sidePanelLeft,
   visibleAskChips,
 } from "./board-ask";
 import { GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH } from "./outcome-graph-layout";
@@ -203,5 +204,42 @@ describe("選んだ物から頼む", () => {
         minLeft: 72,
       }).left,
     ).toBe(72);
+  });
+
+  it("上に出すときも、地図にかかるなら上には出さない", () => {
+    const anchor = askPanelAnchor(
+      [{ x: 750, y: 700, width: 100, height: 100 }],
+      { x: 0, y: 0, zoom: 1 },
+      {
+        panelHeight: 200,
+        panelWidth: 300,
+        viewportHeight: 900,
+        avoid: [{ left: 700, top: 640, right: 1000 }],
+      },
+    );
+    const bottom = anchor.placement === "above" ? anchor.top : anchor.top + 200;
+    const overlapsMap =
+      anchor.left < 1000 && anchor.left + 300 > 700 && bottom > 640;
+    expect(overlapsMap).toBe(false);
+  });
+
+  it("右の欄の左端は、高さの無い外の箱でなく、中で場所を取っている欄から測る", () => {
+    const outer = document.createElement("div");
+    const panel = document.createElement("aside");
+    outer.append(panel);
+    const rect = (left: number, width: number, height: number) =>
+      ({
+        left,
+        width,
+        height,
+        right: left + width,
+        top: 0,
+        bottom: height,
+      }) as DOMRect;
+    outer.getBoundingClientRect = () => rect(0, 1280, 0);
+    panel.getBoundingClientRect = () => rect(880, 400, 860);
+    expect(sidePanelLeft(outer)).toBe(880);
+    panel.getBoundingClientRect = () => rect(0, 0, 0);
+    expect(sidePanelLeft(outer)).toBeNull();
   });
 });

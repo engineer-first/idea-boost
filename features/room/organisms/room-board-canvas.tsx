@@ -87,7 +87,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { askPanelAnchor } from "../logic/board-ask";
+import { askPanelAnchor, sidePanelLeft } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -3143,9 +3143,10 @@ export function RoomBoardCanvas({
                       '[data-testid="board-map-hud"]',
                     )
                     ?.getBoundingClientRect();
-                  const sideBox = document
-                    .querySelector<HTMLElement>("[data-board-side-panel]")
-                    ?.getBoundingClientRect();
+                  const sidePanel = document.querySelector(
+                    "[data-board-side-panel]",
+                  );
+                  const sideLeft = sidePanel ? sidePanelLeft(sidePanel) : null;
                   const boardLeft = boardBox?.left ?? 0;
                   const boardTop = boardBox?.top ?? 0;
                   const anchor = askPanelAnchor(boxes, liveCameraValue, {
@@ -3156,8 +3157,8 @@ export function RoomBoardCanvas({
                     minTop: askPanelSize?.minTop ?? 0,
                     minLeft: askPanelSize?.minLeft ?? 0,
                     maxRight:
-                      sideBox && sideBox.width > 0 && boardBox
-                        ? Math.min(boardBox.right, sideBox.left) - boardLeft - 8
+                      sideLeft !== null && boardBox
+                        ? Math.min(boardBox.right, sideLeft) - boardLeft - 8
                         : boardBox
                           ? boardBox.width - 8
                           : Number.POSITIVE_INFINITY,

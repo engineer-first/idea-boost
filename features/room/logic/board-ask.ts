@@ -187,7 +187,8 @@ export function askPanelAnchor(
     const height = heightAt(x);
     if (below + panelHeight <= height)
       return { left: x, top: below, placement: "below" as const };
-    if (above - panelHeight >= minTop)
+    // 上に出すときも、欄の下端が横に重なる地図にかかるなら出さない。
+    if (above - panelHeight >= minTop && above <= height)
       return { left: x, top: above, placement: "above" as const };
     return null;
   };
@@ -231,4 +232,24 @@ export function askPanelAnchor(
     ),
     placement: "below",
   };
+}
+
+/**
+ * 右の欄の左端（画面の px）。data-board-side-panel の外の箱は高さを持たないので、
+ * 中で場所を取っている要素（幅と高さのある物）のいちばん左を測る。無ければ null。
+ */
+export function sidePanelLeft(container: Element): number | null {
+  // 外から 1 段ずつ下り、場所を取っている要素が見つかった段で止める（中の全部は測らない）。
+  let level = [...container.children];
+  for (let depth = 0; depth < 4 && level.length > 0; depth += 1) {
+    let left: number | null = null;
+    for (const element of level) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      left = left === null ? box.left : Math.min(left, box.left);
+    }
+    if (left !== null) return left;
+    level = level.flatMap((element) => [...element.children]);
+  }
+  return null;
 }
