@@ -648,6 +648,56 @@ it("発表ごとの投資の結果：締め切ると順番の行と発表者が�
   }
 });
 
+it("フリーボードで画面を引きずって離すと、届く前も離した位置に描き、元の位置へ戻さず作り直さない（離した直後のちらつき）", () => {
+  const { view, socket } = connectWithSnapshot([], {
+    phase: { kind: "free" },
+    boardMode: "free",
+  });
+  const image = buildBoardImage({ x: 100, y: 100, width: 200, height: 100 });
+  try {
+    act(() => socket.simulateServerMessage({ type: "image:added", image }));
+    const card = screen.getByRole("button", { name: "画面 1" });
+    const frame = card.parentElement as HTMLElement;
+    expect(frame.style.left).toBe("100px");
+    fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 40, clientY: 20 });
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 40, clientY: 20 });
+    const sent = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; placements?: unknown })
+      .filter((message) => message.type === "image:place");
+    expect(sent).toHaveLength(1);
+    const placement = (
+      sent[0]?.placements as { x: number; y: number }[] | undefined
+    )?.[0];
+    expect(placement).toBeDefined();
+    // 届く前から、離した位置に描く。
+    const after = screen.getByRole("button", { name: "画面 1" });
+    expect(after).toBe(card);
+    expect(frame.style.left).toBe(`${placement?.x}px`);
+    expect(frame.style.top).toBe(`${placement?.y}px`);
+    expect(frame.style.left).not.toBe("100px");
+    // 届いても同じ位置・同じ要素のまま。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "image:placed",
+        placements: [
+          {
+            imageId: image.id,
+            x: placement?.x ?? 0,
+            y: placement?.y ?? 0,
+            width: 200,
+            height: 100,
+          },
+        ],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "画面 1" })).toBe(card);
+    expect(frame.style.left).toBe(`${placement?.x}px`);
+  } finally {
+    view.unmount();
+  }
+});
+
 it("フリーボードの発表は、聞く人が最初からフォローし、外すと番が替わっても外れたまま、始め直すとまたフォローする", () => {
   const THIRD = "33333333-3333-4333-8333-333333333333";
   const members = [
@@ -1877,6 +1927,12 @@ describe("サーバーメッセージ → 画面反映", () => {
       expect.anything(),
     );
     const card = within(cards).getByRole("button", { name: /3 画面で作ると/ });
+    const placed = () => {
+      let node: HTMLElement | null = card;
+      while (node && !node.style.left) node = node.parentElement;
+      return node;
+    };
+    const leftBefore = Number.parseFloat(placed()?.style.left ?? "");
     fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(card, { pointerId: 1, clientX: 40, clientY: 0 });
     fireEvent.pointerUp(card, { pointerId: 1, clientX: 40, clientY: 0 });
@@ -1885,6 +1941,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         .map((raw) => JSON.parse(raw) as { type: string })
         .filter((message) => message.type === "graph-card:move"),
     ).toHaveLength(1);
+    // 届く前も、離した位置に描く（元の位置へ戻ってちらつかない）。
+    expect(Number.parseFloat(placed()?.style.left ?? "")).toBe(leftBefore + 40);
     // 押して離すだけなら選ぶ。
     fireEvent.pointerDown(card, { pointerId: 2, clientX: 40, clientY: 0 });
     fireEvent.pointerUp(card, { pointerId: 2, clientX: 40, clientY: 0 });

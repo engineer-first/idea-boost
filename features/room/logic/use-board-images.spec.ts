@@ -165,6 +165,33 @@ describe("useBoardImages", () => {
     });
   });
 
+  it("動かした画面は、届く前から動かした位置で返し、届くまで元の位置へ戻さない（離した直後のちらつき）", () => {
+    const { hook } = setup();
+    const before = hook.result.current.images;
+    act(() => hook.result.current.move(two.id, 10, 20));
+    const moved = hook.result.current.images.find(
+      (image) => image.id === two.id,
+    );
+    expect(moved).toMatchObject({ x: 10, y: 20, width: 100, height: 200 });
+    // 動かしていない画面は同じ物のまま返す。
+    expect(hook.result.current.images[0]).toBe(before[0]);
+    // 届いた位置で描き直しても同じ位置。
+    hook.rerender({ images: [one, { ...two, x: 10, y: 20 }] });
+    expect(
+      hook.result.current.images.find((image) => image.id === two.id),
+    ).toMatchObject({ x: 10, y: 20 });
+  });
+
+  it("並べた画面も、届く前から並べた位置と大きさで返す", () => {
+    const { hook } = setup();
+    act(() => hook.result.current.select(one.id, false));
+    act(() => hook.result.current.select(two.id, true));
+    act(() => hook.result.current.arrange());
+    expect(
+      hook.result.current.images.find((image) => image.id === two.id),
+    ).toMatchObject({ x: 232, y: 0, width: 50, height: 100 });
+  });
+
   it("選んだ画面を消し、元に戻すと戻す。板から消えた画面は選びから外す", () => {
     const { send, hook } = setup();
     act(() => hook.result.current.select(one.id, false));
