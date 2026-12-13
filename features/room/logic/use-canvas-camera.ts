@@ -101,10 +101,25 @@ type SmoothCamera = {
   lastTime: number | null;
 };
 
-// ピンチの拡大の効き。トラックパッド（Ctrl+ホイール）は deltaY 1 あたりの対数の変化量、
-// タッチの2本指は指の間隔の比に掛ける指数。同じ手の動きで、指の間隔の比より約1.5倍大きく拡大する。
-const WHEEL_PINCH_ZOOM_SENSITIVITY = 0.003;
-const TOUCH_PINCH_ZOOM_EXPONENT = 1.5;
+// 2本指のピンチ（トラックパッド・タッチ画面）の効きを強める倍率。ここだけ変えれば両方がそろって変わる。
+// オーナーの頼みで、同じ指の動きで以前の3倍拡大縮小する。
+export const PINCH_ZOOM_BOOST = 3;
+// Ctrl+ホイールの deltaY 1 あたりの対数の変化量。マウスのホイールはこの効きのまま。
+const WHEEL_ZOOM_SENSITIVITY = 0.003;
+// トラックパッドのピンチは Ctrl つきの小さな px の deltaY で届く。マウスのホイールの1段（約100px）や
+// 行単位の値と分けるための境目。これより小さい値だけピンチとして強める。1回で動く量もここで頭打ちになる。
+const WHEEL_PINCH_MAX_DELTA = 50;
+// タッチの2本指は、指の間隔の比に掛ける指数。
+const TOUCH_PINCH_ZOOM_EXPONENT = 1.5 * PINCH_ZOOM_BOOST;
+
+function wheelZoomFactor(event: WheelEvent): number {
+  const pinch =
+    event.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
+    Math.abs(event.deltaY) < WHEEL_PINCH_MAX_DELTA;
+  return Math.exp(
+    -event.deltaY * WHEEL_ZOOM_SENSITIVITY * (pinch ? PINCH_ZOOM_BOOST : 1),
+  );
+}
 // ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
 // 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
 const SMOOTH_ZOOM_TIME_CONSTANT_MS = 65;
@@ -1084,11 +1099,7 @@ export function useCanvasCamera({
       // ホイール・ピンチは手の動きにそのまま合わせる。ボタンで寄せている途中なら、そこで止める。
       cancelSmoothCamera();
       if (event.ctrlKey || event.metaKey) {
-        zoomTo(
-          cameraRef.current.zoom *
-            Math.exp(-event.deltaY * WHEEL_PINCH_ZOOM_SENSITIVITY),
-          point,
-        );
+        zoomTo(cameraRef.current.zoom * wheelZoomFactor(event), point);
         return;
       }
       const deltaX =
