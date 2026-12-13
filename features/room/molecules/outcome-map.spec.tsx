@@ -18,6 +18,7 @@ const capture = vi.mocked(captureAnalyticsEvent);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const outcome = { issue: "課題A", hmw: "問いB", idea: "案C" };
@@ -74,7 +75,6 @@ it("成果の画面のまとめマップは、見えたときに一度だけほ�
   expect(onLoad).not.toHaveBeenCalled();
   act(() => notify?.([{ isIntersecting: true }]));
   expect(onLoad).toHaveBeenCalledTimes(1);
-  vi.unstubAllGlobals();
 });
 
 it("「ほかに出た問い」を押すと、まだ読んでいなければ読み込みを頼み、枝を広げる", () => {
