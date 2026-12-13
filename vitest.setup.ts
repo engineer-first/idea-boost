@@ -56,6 +56,26 @@ expect.extend({
   },
 });
 
+// jsdom 31.1 から pointer capture の3つのメソッドと window.matchMedia が入った。
+// pointer capture は合成した pointerdown を有効なポインターとして記録しないため、マウス（id 1）以外の
+// pointerId と文書から外れた要素では必ず例外を投げる。matchMedia は jsdom の既定の窓の大きさで
+// query を評価するので、画面幅で切り替える部品が判定できない環境（広い画面扱い）と違う形で描かれる。
+// 本番のコードはどちらも無い環境で動くよう書いてあり、単体テストはその前提で、要るテストだけ
+// 要素や window ごとに差し替える（vi.fn など）。31.0 までと同じく、どちらも無い環境に戻す。
+// node 環境のテストには Element も window も無い。
+if (typeof Element !== "undefined") {
+  for (const method of [
+    "setPointerCapture",
+    "releasePointerCapture",
+    "hasPointerCapture",
+  ] as const) {
+    delete (Element.prototype as Partial<Element>)[method];
+  }
+}
+if (typeof window !== "undefined") {
+  delete (window as Partial<Window>).matchMedia;
+}
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 // globals:trueを使わない構成のため、Testing Libraryのレンダリング結果を
