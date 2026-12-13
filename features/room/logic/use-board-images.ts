@@ -18,6 +18,7 @@ import {
   placeBoardImages,
 } from "./board-image-layout";
 import { shrinkBoardImage } from "./board-image-shrink";
+import { usePendingValues } from "./use-pending-values";
 
 /** 置けなかったときに、その場に出す知らせ。 */
 export type BoardImageNotice = BoardImageRejection | "failed";
@@ -41,6 +42,12 @@ export type UseBoardImagesOptions = {
   now?: () => number;
 };
 
+function samePlacement(a: BoardImagePlacement, b: BoardImagePlacement) {
+  return (
+    a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+  );
+}
+
 function placementOf(image: BoardImage): BoardImagePlacement {
   return {
     imageId: image.id,
@@ -53,7 +60,7 @@ function placementOf(image: BoardImage): BoardImagePlacement {
 
 export function useBoardImages({
   roomId,
-  images,
+  images: boardImages,
   send,
   connected,
   enabled,
@@ -64,6 +71,32 @@ export function useBoardImages({
   const [notice, setNotice] = useState<BoardImageNotice | null>(null);
   const [chosenIds, setChosenIds] = useState<ReadonlySet<string>>(new Set());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  // 動かした・並べた画面は、届くまで送った位置で見せる（離した直後に元の位置へ戻って見えない）。
+  const boardPlacements = useMemo(
+    () => new Map(boardImages.map((image) => [image.id, placementOf(image)])),
+    [boardImages],
+  );
+  const {
+    pending: heldPlacements,
+    hold: holdPlacements,
+    shownOf: shownPlacement,
+  } = usePendingValues(boardPlacements, samePlacement);
+  const images = useMemo(
+    () =>
+      heldPlacements.size === 0
+        ? boardImages
+        : boardImages.map((image) => {
+            const shown = shownPlacement(
+              image.id,
+              boardPlacements.get(image.id),
+            );
+            if (!shown || samePlacement(shown, placementOf(image)))
+              return image;
+            const { imageId: _, ...position } = shown;
+            return { ...image, ...position };
+          }),
+    [boardImages, boardPlacements, heldPlacements, shownPlacement],
+  );
   const latest = useRef({ images, send, connected, enabled, upload, now });
   latest.current = { images, send, connected, enabled, upload, now };
 
@@ -186,9 +219,12 @@ export function useBoardImages({
         return image ? [placementOf(image)] : [];
       });
       post({ type: "image:place", placements });
+      holdPlacements(
+        placements.map((placement) => [placement.imageId, placement]),
+      );
       record({ kind: "place", before, at: latest.current.now() });
     },
-    [record],
+    [record, holdPlacements],
   );
 
   const move = useCallback(
@@ -239,10 +275,16 @@ export function useBoardImages({
     }
     const present = new Set(current.map((image) => image.id));
     const placements = entry.before.filter((item) => present.has(item.imageId));
-    if (placements.length > 0) post({ type: "image:place", placements });
-  }, [history]);
+    if (placements.length === 0) return;
+    post({ type: "image:place", placements });
+    holdPlacements(
+      placements.map((placement) => [placement.imageId, placement]),
+    );
+  }, [history, holdPlacements]);
 
   return {
+    /** 板の画面に、届く前の自分の移動を重ねたもの。描く・選ぶ・避けるのはこれを使う。 */
+    images,
     /** 送っている途中の画面の数。 */
     pending,
     notice,
