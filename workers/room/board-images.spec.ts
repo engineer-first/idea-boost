@@ -4,6 +4,7 @@ import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BOARD_CODE_SUMMARY_MAX,
+  BOARD_HTML_MAX_BYTES,
   BOARD_IMAGE_LIMIT,
   BOARD_IMAGE_MAX_BYTES,
 } from "../../contracts/board-image";
@@ -16,6 +17,7 @@ import {
   sessionCookieFor,
   type TestUser,
 } from "../test-helpers";
+import { readPrdBoardMaterials } from "./prd-board-materials";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {
@@ -181,6 +183,70 @@ describe("フリーボードの画面のカード", () => {
       { kind: "code", type: "text/plain; charset=utf-8" },
     );
     expect(await long.json()).toEqual({ ok: false, reason: "too-large" });
+  });
+
+  it("貼った画面の HTML はそのまま持ち、スクリプトを動かさず別の origin に隔てる CSP を付けて返す", async () => {
+    const { roomId, owner, peer } = await setup("free");
+    const html =
+      '<!DOCTYPE html><html><head><script src="https://cdn.tailwindcss.com"></script></head><body><h1>ログイン</h1></body></html>';
+    const response = await upload(owner, roomId, html, {
+      kind: "code",
+      type: "text/html; charset=utf-8",
+    });
+    const body = (await response.json()) as { image: { id: string } };
+    expect(body).toMatchObject({ ok: true, image: { kind: "code", seq: 1 } });
+    const page = await read(peer, roomId, body.image.id);
+    expect(page.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    const policy = page.headers.get("Content-Security-Policy") ?? "";
+    // スクリプトも allow-same-origin も付けず、アプリのクッキー・保存域に触れない別の origin で描く。
+    expect(policy).toMatch(/^sandbox;/);
+    expect(policy).not.toContain("allow-scripts");
+    expect(policy).not.toContain("allow-same-origin");
+    expect(policy).toContain("script-src 'none'");
+    expect(policy).toContain("connect-src 'none'");
+    expect(policy).toContain("form-action 'none'");
+    expect(page.headers.get("Cache-Control")).toContain("private");
+    expect(await page.text()).toBe(html);
+
+    // PRD の材料には、タグを外した文言を渡す。
+    await runInRoomDO(roomId, (_room, state) => {
+      const materials = readPrdBoardMaterials(state.storage.sql);
+      expect(materials.screens[0]).toMatchObject({ kind: "code" });
+      expect(materials.screens[0]?.summary).toContain("ログイン");
+      expect(materials.screens[0]?.summary).not.toContain("<");
+      expect(materials.screens[0]?.summary).not.toContain("tailwind");
+    });
+
+    const large = await upload(
+      owner,
+      roomId,
+      `<html>${"a".repeat(BOARD_HTML_MAX_BYTES)}</html>`,
+      { kind: "code", type: "text/html; charset=utf-8" },
+    );
+    expect(await large.json()).toEqual({ ok: false, reason: "too-large" });
+    // 見る人の枠を自動で外のページへ移す meta は受けない。
+    const refresh = await upload(
+      owner,
+      roomId,
+      '<html><head><META HTTP-EQUIV = "Refresh" content="0;url=https://x.test/"></head></html>',
+      { kind: "code", type: "text/html; charset=utf-8" },
+    );
+    expect(await refresh.json()).toEqual({ ok: false, reason: "format" });
+    // 文字参照で書いても、ブラウザは refresh と読む。値を見ずに http-equiv ごと断る。
+    for (const value of ["&#114;efresh", "re&#x66;resh"]) {
+      const encoded = await upload(
+        owner,
+        roomId,
+        `<html><head><meta http-equiv="${value}" content="0;url=https://x.test/"></head></html>`,
+        { kind: "code", type: "text/html; charset=utf-8" },
+      );
+      expect(await encoded.json()).toEqual({ ok: false, reason: "format" });
+    }
+    const notUtf8 = await upload(owner, roomId, new Uint8Array([0xff, 0xfe]), {
+      kind: "code",
+      type: "text/html; charset=utf-8",
+    });
+    expect(await notUtf8.json()).toEqual({ ok: false, reason: "format" });
   });
 
   it("画像でない中身・大きすぎる画像・上限を超えた画面は置かず、理由を返す", async () => {

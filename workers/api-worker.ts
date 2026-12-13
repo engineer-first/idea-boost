@@ -22,6 +22,8 @@ import {
   RoomLookupResponseSchema,
 } from "../contracts/api";
 import {
+  BOARD_HTML_CONTENT_TYPE,
+  BOARD_HTML_CSP,
   BOARD_IMAGE_MAX_BYTES,
   BoardImageDraftSchema,
 } from "../contracts/board-image";
@@ -530,7 +532,11 @@ async function handleReadBoardImage(
     headers: {
       "Content-Type": image.type,
       "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
+      // 画面の HTML は別の origin に隔てて描く（ADR 0066）。ほかはスクリプトを一切動かさない。
+      "Content-Security-Policy":
+        image.type === BOARD_HTML_CONTENT_TYPE
+          ? BOARD_HTML_CSP
+          : "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
     },
   });

@@ -4,6 +4,8 @@
 
 import {
   BOARD_CODE_SUMMARY_MAX,
+  BOARD_HTML_CONTENT_TYPE,
+  BOARD_HTML_MAX_BYTES,
   BOARD_IMAGE_LIMIT,
   BOARD_IMAGE_MAX_BYTES,
   type BoardImage,
@@ -22,6 +24,23 @@ import { isMember } from "./members";
 import { getPhase } from "./phase";
 
 const CODE_CONTENT_TYPE = "text/plain; charset=utf-8";
+
+// 見る人の枠を自動で別のページへ移す meta（<meta http-equiv="refresh">）を含むか。
+// sandbox と CSP では止められないので、受けない。値は文字参照（&#114;efresh）で書けるため、
+// 値を見ずに http-equiv があれば断る。貼った人のタブで焼き固めた HTML からは外してある。
+function hasHttpEquiv(html: string): boolean {
+  return html.toLowerCase().includes("http-equiv");
+}
+
+function decodeUtf8(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
+      bytes,
+    );
+  } catch {
+    return null;
+  }
+}
 
 type ImageRow = {
   id: string;
@@ -154,16 +173,19 @@ export function readBoardImageBody(
   | { ok: true; contentType: string; bytes: Uint8Array }
   | { ok: false; reason: "format" | "too-large" } {
   if (kind === "code") {
+    // 画面の HTML はそのまま持つ（描くときは別の origin に隔てる）。前の版の要約の文字も受ける。
+    if (/^text\/html(;\s*charset=utf-8)?$/i.test(contentType.trim())) {
+      if (bytes.byteLength > BOARD_HTML_MAX_BYTES)
+        return { ok: false, reason: "too-large" };
+      const html = decodeUtf8(bytes);
+      if (html === null || hasHttpEquiv(html))
+        return { ok: false, reason: "format" };
+      return { ok: true, contentType: BOARD_HTML_CONTENT_TYPE, bytes };
+    }
     if (!/^text\/plain(;\s*charset=utf-8)?$/i.test(contentType.trim()))
       return { ok: false, reason: "format" };
-    let text: string;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
-        bytes,
-      );
-    } catch {
-      return { ok: false, reason: "format" };
-    }
+    const text = decodeUtf8(bytes);
+    if (text === null) return { ok: false, reason: "format" };
     if (text.length > BOARD_CODE_SUMMARY_MAX)
       return { ok: false, reason: "too-large" };
     return { ok: true, contentType: CODE_CONTENT_TYPE, bytes };

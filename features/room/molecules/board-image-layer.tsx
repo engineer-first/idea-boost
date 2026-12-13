@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { BoardImage } from "@/contracts/board-image";
+import { HtmlScreenFrame } from "./html-screen-frame";
 
 export type BoardImageLayerProps = {
   images: readonly BoardImage[];
@@ -17,6 +18,8 @@ export type BoardImageLayerProps = {
   srcOf: (imageId: string) => string;
   /** コードの画面の要約。読み込み中は undefined、読めなければ null。 */
   codeTexts: Readonly<Record<string, string | null | undefined>>;
+  /** 中身が画面の HTML のコードの画面と、描く窓の幅。そのまま描く（ADR 0066）。 */
+  htmlWidths?: Readonly<Record<string, number>>;
   selectedIds: ReadonlySet<string>;
   disabled?: boolean;
   /** 板の拡大率。引きずった画面の量を板の座標に直す。 */
@@ -62,6 +65,7 @@ export function BoardImageLayer({
   images,
   srcOf,
   codeTexts,
+  htmlWidths,
   selectedIds,
   disabled = false,
   getZoom,
@@ -283,6 +287,14 @@ export function BoardImageLayer({
                   alt={t("imageAlt", { n: image.seq })}
                   draggable={false}
                   className="pointer-events-none size-full object-contain"
+                />
+              ) : htmlWidths?.[image.id] ? (
+                <HtmlScreenFrame
+                  src={srcOf(image.id)}
+                  width={image.width}
+                  height={image.height}
+                  viewportWidth={htmlWidths[image.id]}
+                  title={t("imageAlt", { n: image.seq })}
                 />
               ) : (
                 <div className="flex size-full flex-col gap-2 p-3 text-left">

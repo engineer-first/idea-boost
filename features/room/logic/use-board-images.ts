@@ -10,18 +10,21 @@ import {
   BoardImageUploadResponseSchema,
 } from "@/contracts/board-image";
 import type { ClientMessage } from "@/contracts/room-protocol";
+import { bakeScreenHtml } from "./bake-screen-html";
 import type { BoardImageSource } from "./board-image-input";
 import {
   arrangeBoardImagesInRow,
   type BoardRect,
   boardImageDisplaySize,
-  placeBoardImages,
+  htmlScreenDisplaySize,
+  htmlScreenViewport,
+  placeBoardImageRow,
 } from "./board-image-layout";
 import { shrinkBoardImage } from "./board-image-shrink";
 import { usePendingValues } from "./use-pending-values";
 
 /** 置けなかったときに、その場に出す知らせ。 */
-export type BoardImageNotice = BoardImageRejection | "failed";
+export type BoardImageNotice = BoardImageRejection | "failed" | "figma";
 
 // コードの画面の板の上での大きさ。要約の数行が読める大きさにする。
 const CODE_SIZE = { width: 320, height: 240 } as const;
@@ -39,6 +42,11 @@ export type UseBoardImagesOptions = {
   enabled: boolean;
   /** テストで差し替える送信。 */
   upload?: (url: string, init: RequestInit) => Promise<Response>;
+  /** 画面の HTML を、スクリプトの要らない HTML に焼き固める（ADR 0066）。テストで差し替える。 */
+  bake?: (
+    html: string,
+    viewport: { width: number; height: number },
+  ) => Promise<string>;
   now?: () => number;
 };
 
@@ -65,6 +73,7 @@ export function useBoardImages({
   connected,
   enabled,
   upload = (url, init) => fetch(url, init),
+  bake = (html, viewport) => bakeScreenHtml(html, viewport),
   now = Date.now,
 }: UseBoardImagesOptions) {
   const [pending, setPending] = useState(0);
@@ -97,8 +106,16 @@ export function useBoardImages({
           }),
     [boardImages, boardPlacements, heldPlacements, shownPlacement],
   );
-  const latest = useRef({ images, send, connected, enabled, upload, now });
-  latest.current = { images, send, connected, enabled, upload, now };
+  const latest = useRef({
+    images,
+    send,
+    connected,
+    enabled,
+    upload,
+    bake,
+    now,
+  });
+  latest.current = { images, send, connected, enabled, upload, bake, now };
 
   // 板から消えた画面（ほかの人が消した等）は選びから外す。
   const selectedIds = useMemo<ReadonlySet<string>>(() => {
@@ -127,6 +144,17 @@ export function useBoardImages({
           size: { width: number; height: number };
         }[] = [];
         for (const source of sources) {
+          if (source.kind === "html") {
+            // 見た目を焼き固めてから送る。ほかの参加者の板ではスクリプトを動かさない。
+            const viewport = htmlScreenViewport(source.html);
+            const baked = await latest.current.bake(source.html, viewport);
+            prepared.push({
+              kind: "code",
+              body: new Blob([baked], { type: "text/html; charset=utf-8" }),
+              size: htmlScreenDisplaySize(viewport),
+            });
+            continue;
+          }
           if (source.kind === "code") {
             prepared.push({
               kind: "code",
@@ -148,7 +176,8 @@ export function useBoardImages({
             size: boardImageDisplaySize(shrunk.width, shrunk.height),
           });
         }
-        const rects = placeBoardImages(
+        // 一度に貼った画面は、見えている所の真ん中に横 1 列で並べる（見比べやすい）。
+        const rects = placeBoardImageRow(
           prepared.map((item) => item.size),
           area,
           obstacles,
