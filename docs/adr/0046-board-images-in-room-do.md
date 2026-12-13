@@ -73,7 +73,7 @@ RoomDO に `board_images` 表を足し、1 枚を 1 行にする。最後に振�
 
 ## Related ADRs
 
-- [ADR 0066](0066-render-pasted-screen-html-in-sandbox.md)：「HTML のコードをそのまま描かず、要約だけを持つ」を変え、HTML を別の origin に隔てた iframe で描く。中身を RoomDO に持つこと、読めるのは在籍者だけであること、WS に中身を流さないこと、枚数の上限はこの ADR のまま。
+- [ADR 0066](0066-render-pasted-screen-html-in-sandbox.md)：「HTML のコードをそのまま描かず、要約だけを持つ」を変え、HTML を貼った人のタブで焼き固め、別の origin でスクリプトなしに描く。中身を RoomDO に持つこと、読めるのは在籍者だけであること、WS に中身を流さないこと、枚数の上限はこの ADR のまま。
 
 ## References
 

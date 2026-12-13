@@ -28,7 +28,11 @@ export const Image: Story = {
 // 画面の HTML（Stitch の Code to Clipboard・zip）は、そのまま描き、中をスクロールできる。
 export const Html: Story = {
   name: "画面の HTML",
-  args: { image: SAMPLE_HTML_SCREEN, src: SAMPLE_HTML_SCREEN_SRC, html: true },
+  args: {
+    image: SAMPLE_HTML_SCREEN,
+    src: SAMPLE_HTML_SCREEN_SRC,
+    htmlWidth: 390,
+  },
 };
 
 // 前の版で貼った、要約の文だけのコードの画面。

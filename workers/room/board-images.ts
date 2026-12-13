@@ -25,6 +25,21 @@ import { getPhase } from "./phase";
 
 const CODE_CONTENT_TYPE = "text/plain; charset=utf-8";
 
+// 見る人の枠を自動で別のページへ移す meta（<meta http-equiv="refresh">）を含むか。
+// sandbox と CSP では止められないので、受けない。正規表現の後戻りを使わずに探す。
+function hasAutoRefresh(html: string): boolean {
+  const lower = html.toLowerCase();
+  for (
+    let at = lower.indexOf("http-equiv");
+    at >= 0;
+    at = lower.indexOf("http-equiv", at + 10)
+  ) {
+    const value = lower.slice(at + 10, at + 40).replace(/[\s="']/g, "");
+    if (value.startsWith("refresh")) return true;
+  }
+  return false;
+}
+
 function decodeUtf8(bytes: Uint8Array): string | null {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
@@ -170,7 +185,9 @@ export function readBoardImageBody(
     if (/^text\/html(;\s*charset=utf-8)?$/i.test(contentType.trim())) {
       if (bytes.byteLength > BOARD_HTML_MAX_BYTES)
         return { ok: false, reason: "too-large" };
-      if (decodeUtf8(bytes) === null) return { ok: false, reason: "format" };
+      const html = decodeUtf8(bytes);
+      if (html === null || hasAutoRefresh(html))
+        return { ok: false, reason: "format" };
       return { ok: true, contentType: BOARD_HTML_CONTENT_TYPE, bytes };
     }
     if (!/^text\/plain(;\s*charset=utf-8)?$/i.test(contentType.trim()))

@@ -185,7 +185,7 @@ describe("フリーボードの画面のカード", () => {
     expect(await long.json()).toEqual({ ok: false, reason: "too-large" });
   });
 
-  it("貼った画面の HTML はそのまま持ち、別の origin として隔てて描く CSP を付けて返す", async () => {
+  it("貼った画面の HTML はそのまま持ち、スクリプトを動かさず別の origin に隔てる CSP を付けて返す", async () => {
     const { roomId, owner, peer } = await setup("free");
     const html =
       '<!DOCTYPE html><html><head><script src="https://cdn.tailwindcss.com"></script></head><body><h1>ログイン</h1></body></html>';
@@ -198,14 +198,13 @@ describe("フリーボードの画面のカード", () => {
     const page = await read(peer, roomId, body.image.id);
     expect(page.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
     const policy = page.headers.get("Content-Security-Policy") ?? "";
-    // allow-same-origin を付けず、アプリのクッキー・保存域に触れない別の origin にする。
-    expect(policy).toContain("sandbox allow-scripts");
+    // スクリプトも allow-same-origin も付けず、アプリのクッキー・保存域に触れない別の origin で描く。
+    expect(policy).toMatch(/^sandbox;/);
+    expect(policy).not.toContain("allow-scripts");
     expect(policy).not.toContain("allow-same-origin");
+    expect(policy).toContain("script-src 'none'");
     expect(policy).toContain("connect-src 'none'");
     expect(policy).toContain("form-action 'none'");
-    expect(policy).toContain(
-      "script-src 'unsafe-inline' https://cdn.tailwindcss.com",
-    );
     expect(page.headers.get("Cache-Control")).toContain("private");
     expect(await page.text()).toBe(html);
 
@@ -225,6 +224,14 @@ describe("フリーボードの画面のカード", () => {
       { kind: "code", type: "text/html; charset=utf-8" },
     );
     expect(await large.json()).toEqual({ ok: false, reason: "too-large" });
+    // 見る人の枠を自動で外のページへ移す meta は受けない。
+    const refresh = await upload(
+      owner,
+      roomId,
+      '<html><head><META HTTP-EQUIV = "Refresh" content="0;url=https://x.test/"></head></html>',
+      { kind: "code", type: "text/html; charset=utf-8" },
+    );
+    expect(await refresh.json()).toEqual({ ok: false, reason: "format" });
     const notUtf8 = await upload(owner, roomId, new Uint8Array([0xff, 0xfe]), {
       kind: "code",
       type: "text/html; charset=utf-8",

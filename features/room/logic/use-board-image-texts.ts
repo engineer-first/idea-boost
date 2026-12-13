@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BoardImage } from "@/contracts/board-image";
+import { htmlScreenViewport } from "./board-image-layout";
 import { summarizeHtml } from "./mockup-import";
 
 export type UseBoardImageTextsOptions = {
@@ -14,8 +15,8 @@ export type UseBoardImageTextsOptions = {
 export type BoardImageTexts = {
   /** コードの画面の要約（AI と PRD に渡す）。読み込み中は欄が無く、読めなければ null。 */
   texts: Readonly<Record<string, string | null>>;
-  /** 中身が画面の HTML で、板で描く画面（ADR 0066）。前の版の要約だけの画面は入らない。 */
-  htmlIds: ReadonlySet<string>;
+  /** 中身が画面の HTML で、板で描く画面と、描く窓の幅（ADR 0066）。前の版の要約だけの画面は入らない。 */
+  htmlWidths: Readonly<Record<string, number>>;
 };
 
 /**
@@ -29,7 +30,7 @@ export function useBoardImageTexts({
 }: UseBoardImageTextsOptions): BoardImageTexts {
   const [state, setState] = useState<BoardImageTexts>({
     texts: {},
-    htmlIds: new Set(),
+    htmlWidths: {},
   });
   const requested = useRef(new Set<string>());
   const loader = useRef(load);
@@ -47,17 +48,20 @@ export function useBoardImageTexts({
           const html = (response.headers.get("Content-Type") ?? "").startsWith(
             "text/html",
           );
-          if (!html) return { text: body, html: false };
+          if (!html) return { text: body, width: null };
           const { title, summary } = summarizeHtml(body, "");
-          return { text: summary || title, html: true };
+          return {
+            text: summary || title,
+            width: htmlScreenViewport(body).width,
+          };
         })
         .catch(() => null)
         .then((read) =>
           setState((current) => ({
             texts: { ...current.texts, [image.id]: read?.text ?? null },
-            htmlIds: read?.html
-              ? new Set([...current.htmlIds, image.id])
-              : current.htmlIds,
+            htmlWidths: read?.width
+              ? { ...current.htmlWidths, [image.id]: read.width }
+              : current.htmlWidths,
           })),
         );
     }

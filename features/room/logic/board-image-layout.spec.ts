@@ -126,6 +126,11 @@ describe("htmlScreenViewport", () => {
       '<body><div class="min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen"><main class="grid lg:grid-cols-3"></main></div></body>';
     expect(htmlScreenViewport(html)).toEqual({ width: 1280, height: 1024 });
   });
+  it("閉じない < の繰り返しでも、すぐに返す", () => {
+    const started = performance.now();
+    htmlScreenViewport("<".repeat(400_000));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
   it("手がかりが無ければスマホの大きさにする", () => {
     expect(htmlScreenViewport("<body><h1>x</h1></body>")).toEqual({
       width: 390,
@@ -177,7 +182,7 @@ describe("placeBoardImageRow", () => {
       (a?.y ?? 0) + 400 > 300;
     expect(hit).toBe(false);
   });
-  it("列が見えている所より広く、真ん中がふさがっていれば、重ならない所まで列ごと下へずらす", () => {
+  it("見えている所に空きが無ければ、重ならない所まで列ごと下へずらす", () => {
     const wide = Array.from({ length: 6 }, () => ({ width: 300, height: 600 }));
     const taken = { x: 0, y: 0, width: 2000, height: 1200 };
     const rects = placeBoardImageRow(wide, area, [taken]);

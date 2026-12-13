@@ -10,6 +10,7 @@ import {
   BoardImageUploadResponseSchema,
 } from "@/contracts/board-image";
 import type { ClientMessage } from "@/contracts/room-protocol";
+import { bakeScreenHtml } from "./bake-screen-html";
 import type { BoardImageSource } from "./board-image-input";
 import {
   arrangeBoardImagesInRow,
@@ -41,6 +42,11 @@ export type UseBoardImagesOptions = {
   enabled: boolean;
   /** テストで差し替える送信。 */
   upload?: (url: string, init: RequestInit) => Promise<Response>;
+  /** 画面の HTML を、スクリプトの要らない HTML に焼き固める（ADR 0066）。テストで差し替える。 */
+  bake?: (
+    html: string,
+    viewport: { width: number; height: number },
+  ) => Promise<string>;
   now?: () => number;
 };
 
@@ -67,6 +73,7 @@ export function useBoardImages({
   connected,
   enabled,
   upload = (url, init) => fetch(url, init),
+  bake = (html, viewport) => bakeScreenHtml(html, viewport),
   now = Date.now,
 }: UseBoardImagesOptions) {
   const [pending, setPending] = useState(0);
@@ -99,8 +106,16 @@ export function useBoardImages({
           }),
     [boardImages, boardPlacements, heldPlacements, shownPlacement],
   );
-  const latest = useRef({ images, send, connected, enabled, upload, now });
-  latest.current = { images, send, connected, enabled, upload, now };
+  const latest = useRef({
+    images,
+    send,
+    connected,
+    enabled,
+    upload,
+    bake,
+    now,
+  });
+  latest.current = { images, send, connected, enabled, upload, bake, now };
 
   // 板から消えた画面（ほかの人が消した等）は選びから外す。
   const selectedIds = useMemo<ReadonlySet<string>>(() => {
@@ -130,12 +145,13 @@ export function useBoardImages({
         }[] = [];
         for (const source of sources) {
           if (source.kind === "html") {
+            // 見た目を焼き固めてから送る。ほかの参加者の板ではスクリプトを動かさない。
+            const viewport = htmlScreenViewport(source.html);
+            const baked = await latest.current.bake(source.html, viewport);
             prepared.push({
               kind: "code",
-              body: new Blob([source.html], {
-                type: "text/html; charset=utf-8",
-              }),
-              size: htmlScreenDisplaySize(htmlScreenViewport(source.html)),
+              body: new Blob([baked], { type: "text/html; charset=utf-8" }),
+              size: htmlScreenDisplaySize(viewport),
             });
             continue;
           }

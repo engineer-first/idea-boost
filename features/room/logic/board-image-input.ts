@@ -13,16 +13,31 @@ export type BoardImageSource =
   | { kind: "html"; html: string }
   | { kind: "code"; summary: string };
 
-// 画面のコード（Stitch の Code to Clipboard など）と見なす頭。前に注記（<!-- 1. 画面名 -->）が
-// 付いていてもよい。ふつうの文の貼り付けは奪わない。
-// 注記 1 つ。中に "-->" を含まないので、隣の注記や本文をまたがない。
-const COMMENT = String.raw`<!--(?:(?!-->)[\s\S])*-->`;
-const HTML_HEAD = new RegExp(
-  String.raw`^\s*(?:${COMMENT}\s*)*(<!doctype html|<html[\s>]|<head[\s>]|<body[\s>])`,
-  "i",
-);
-// 文書の後ろに続く注記（次の画面の名前）。
-const TRAILING_COMMENTS = new RegExp(String.raw`(?:\s*${COMMENT})*\s*$`);
+// 画面のコード（Stitch の Code to Clipboard など）と見なす頭。ふつうの文の貼り付けは奪わない。
+const DOCUMENT_HEAD = /^(<!doctype html|<html[\s>]|<head[\s>]|<body[\s>])/i;
+
+/** 画面のコードの頭か。前に注記（<!-- 1. 画面名 -->）が付いていてもよい。後戻りの無い読み方にする。 */
+function startsAsDocument(text: string): boolean {
+  let rest = text.trimStart();
+  while (rest.startsWith("<!--")) {
+    const close = rest.indexOf("-->", 4);
+    if (close < 0) return false;
+    rest = rest.slice(close + 3).trimStart();
+  }
+  return DOCUMENT_HEAD.test(rest.slice(0, 16));
+}
+
+// 文書の後ろに続く注記（次の画面の名前）を外す。正規表現の後戻りを使わず、後ろから切る。
+function stripTrailingComments(part: string): string {
+  let rest = part.trimEnd();
+  while (rest.endsWith("-->")) {
+    const start = rest.lastIndexOf("<!--");
+    if (start < 0) break;
+    rest = rest.slice(0, start).trimEnd();
+  }
+  return rest;
+}
+
 // Figma へ貼るためのコピー（Stitch の Export → Figma など）。Figma の中でしか読めない形。
 const FIGMA_CLIPBOARD = /\(figma(meta)?\)/;
 
@@ -33,7 +48,7 @@ const FIGMA_CLIPBOARD = /\(figma(meta)?\)/;
 export function splitScreenHtml(text: string): string[] {
   const parts = text
     .split(/(?=<!doctype html)/i)
-    .map((part) => part.replace(TRAILING_COMMENTS, "").trim())
+    .map((part) => stripTrailingComments(part).trim())
     .filter((part) => /<(html|body)[\s>]/i.test(part));
   return (parts.length > 0 ? parts : [text.trim()]).slice(
     0,
@@ -89,7 +104,7 @@ export function boardImageSourcesFromClipboard(
   const images = [...data.files].flatMap((file) => placeableImage(file) ?? []);
   if (images.length > 0) return images.map((blob) => ({ kind: "image", blob }));
   const text = data.getData("text/plain");
-  if (HTML_HEAD.test(text))
+  if (startsAsDocument(text))
     return splitScreenHtml(text).map((html) => ({ kind: "html", html }));
   if (FIGMA_CLIPBOARD.test(data.getData("text/html"))) return "figma";
   return null;
@@ -129,7 +144,7 @@ export async function boardImageSourcesFromFiles(
         else
           sources.push({
             kind: "code",
-            summary: (screen.document ?? screen.summary ?? screen.title).slice(
+            summary: (screen.document || screen.summary || screen.title).slice(
               0,
               BOARD_CODE_SUMMARY_MAX,
             ),

@@ -34,6 +34,7 @@ function setup(images: BoardImage[] = [one, two]) {
         connected: true,
         enabled: true,
         upload,
+        bake: async (html: string) => `baked:${html}`,
       }),
     { initialProps: { images } },
   );
@@ -89,7 +90,7 @@ describe("useBoardImages", () => {
     expect(hook.result.current.notice).toBeNull();
   });
 
-  it("画面の HTML は、そのまま HTML として、描く窓の縦横の比で横 1 列に並べて送る", async () => {
+  it("画面の HTML は、焼き固めた HTML として、描く窓の縦横の比で横 1 列に並べて送る", async () => {
     const { upload, hook } = setup([]);
     const html =
       '<!DOCTYPE html><html><body><div class="max-w-md" data-stitch-vh="min-h-[884px]===min-h-screen"></div></body></html>';
@@ -116,7 +117,8 @@ describe("useBoardImages", () => {
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
       "text/html; charset=utf-8",
     );
-    expect(await (init.body as Blob).text()).toBe(html);
+    // 貼った本人のタブで焼き固めた HTML を送る。
+    expect(await (init.body as Blob).text()).toBe(`baked:${html}`);
   });
 
   it("上限・形式で置けなければ、その場の知らせにして残りを送らない", async () => {

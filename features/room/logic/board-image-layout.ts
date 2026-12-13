@@ -96,13 +96,23 @@ export function htmlScreenViewport(html: string): {
   width: number;
   height: number;
 } {
-  const frame = /<[^>]*data-stitch-vh="[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
+  // Stitch の枠のタグ（data-stitch-vh を持つ）。正規表現の後戻りを使わず、前後の < と > で切る。
+  const mark = html.indexOf("data-stitch-vh=");
+  const frame =
+    mark < 0
+      ? ""
+      : html
+          .slice(
+            Math.max(0, html.lastIndexOf("<", mark)),
+            html.indexOf(">", mark) + 1 || html.length,
+          )
+          .slice(0, 2000);
   const declared = /min-h-\[(\d{3,4})px\]/.exec(frame)?.[1];
-  const narrow = NARROW_FRAME.exec(frame || html);
+  const narrow = NARROW_FRAME.exec(frame || html.slice(0, 200_000));
   const narrowPx = narrow?.[2] ? Number(narrow[2]) : null;
   const phone =
     (narrow !== null && (narrowPx === null || narrowPx <= 600)) ||
-    !WIDE_BREAKPOINT.test(html);
+    !WIDE_BREAKPOINT.test(html.slice(0, 200_000));
   const fallback = phone ? PHONE_HEIGHT : DESKTOP_HEIGHT;
   const height = declared
     ? Math.min(2000, Math.max(480, Number(declared)))
@@ -123,12 +133,19 @@ export function htmlScreenDisplaySize(viewport: {
   };
 }
 
-/** 板に置いた画面の HTML のカードから、描く窓の大きさを戻す。縦長ならスマホ、横長なら PC の幅。 */
-export function viewportOfHtmlCard(card: { width: number; height: number }): {
+/**
+ * 板に置いた画面の HTML のカードから、描く窓の大きさを戻す。幅は HTML から決めた物（htmlScreenViewport）を使い、
+ * 分からないときだけ、縦長ならスマホ、横長なら PC の幅にする。高さはカードの縦横の比から決める。
+ */
+export function viewportOfHtmlCard(
+  card: { width: number; height: number },
+  viewportWidth?: number,
+): {
   width: number;
   height: number;
 } {
-  const width = card.width < card.height ? PHONE_WIDTH : DESKTOP_WIDTH;
+  const width =
+    viewportWidth ?? (card.width < card.height ? PHONE_WIDTH : DESKTOP_WIDTH);
   return { width, height: Math.round((width * card.height) / card.width) };
 }
 

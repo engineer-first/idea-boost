@@ -19,8 +19,8 @@ export type BoardImageViewerProps = {
   src: string | null;
   /** コードの画面の要約。読み込み中は undefined、読めなければ null。 */
   codeText?: string | null;
-  /** 中身が画面の HTML なら true。そのまま描き、中をスクロールして見られる（ADR 0066）。 */
-  html?: boolean;
+  /** 中身が画面の HTML なら、描く窓の幅。そのまま描き、中をスクロールして見られる（ADR 0066）。 */
+  htmlWidth?: number;
   onClose: () => void;
 };
 
@@ -48,9 +48,10 @@ function useViewerRoom(): { width: number; height: number } {
 // 大きく見る枠に入る、画面の HTML の大きさ。描く窓の縦横の比を保ち、等倍より大きくしない。
 function fitHtmlScreen(
   image: BoardImage,
+  viewportWidth: number,
   room: { width: number; height: number },
-): { width: number; height: number } {
-  const viewport = viewportOfHtmlCard(image);
+): { width: number; height: number; viewportWidth: number } {
+  const viewport = viewportOfHtmlCard(image, viewportWidth);
   const scale = Math.min(
     1,
     room.width / viewport.width,
@@ -59,6 +60,7 @@ function fitHtmlScreen(
   return {
     width: Math.round(viewport.width * scale),
     height: Math.round(viewport.height * scale),
+    viewportWidth,
   };
 }
 
@@ -67,7 +69,7 @@ export function BoardImageViewer({
   image,
   src,
   codeText,
-  html = false,
+  htmlWidth,
   onClose,
 }: BoardImageViewerProps) {
   const t = useTranslations("app.boardImages");
@@ -94,11 +96,11 @@ export function BoardImageViewer({
               alt={t("imageAlt", { n: image.seq })}
               className="mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full object-contain"
             />
-          ) : html && src ? (
+          ) : htmlWidth && src ? (
             <div className="mx-auto overflow-hidden rounded-md border border-border">
               <HtmlScreenFrame
                 src={src}
-                {...fitHtmlScreen(image, room)}
+                {...fitHtmlScreen(image, htmlWidth, room)}
                 title={t("imageAlt", { n: image.seq })}
                 interactive
               />

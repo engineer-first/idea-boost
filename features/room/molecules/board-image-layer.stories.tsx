@@ -75,7 +75,7 @@ export const HtmlScreen: Story = {
       id === SAMPLE_HTML_SCREEN.id
         ? SAMPLE_HTML_SCREEN_SRC
         : (SAMPLE_BOARD_IMAGE_SRC[id] ?? ""),
-    htmlIds: new Set([SAMPLE_HTML_SCREEN.id]),
+    htmlWidths: { [SAMPLE_HTML_SCREEN.id]: 390 },
   },
 };
 

@@ -17,15 +17,8 @@ export const BOARD_HTML_CONTENT_TYPE = "text/html; charset=utf-8";
 /** 1 回の貼り付け・zip で置ける画面の数の上限。 */
 export const BOARD_HTML_SCREENS_MAX = 12;
 
-/**
- * 画面の HTML を返すときの CSP（ADR 0066）。sandbox に allow-same-origin を付けないので、中身は
- * アプリと別の origin として動き、クッキー・保存域・ほかの参加者のデータに触れない。
- * スクリプトは Stitch の書き出しが使う Tailwind の CDN と中の設定だけを動かし、外へ送る通信・フォームは止める。
- */
-export const BOARD_HTML_CSP = [
-  "sandbox allow-scripts",
-  "default-src 'none'",
-  "script-src 'unsafe-inline' https://cdn.tailwindcss.com",
+// 画面の HTML が読みに行ってよい先（Stitch の書き出しが使う物だけ）。
+const BOARD_HTML_SOURCES = [
   "style-src 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src data: blob: https://lh3.googleusercontent.com",
@@ -33,7 +26,28 @@ export const BOARD_HTML_CSP = [
   "form-action 'none'",
   "frame-src 'none'",
   "base-uri 'none'",
+];
+
+/**
+ * 板の画面の HTML を返すときの CSP（ADR 0066）。sandbox に allow-scripts も allow-same-origin も付けず、
+ * 中身はアプリと別の origin で、スクリプトを一切動かさずに描く。見た目は貼った人のタブで焼き固めてある。
+ */
+export const BOARD_HTML_CSP = [
+  "sandbox",
+  "default-src 'none'",
+  "script-src 'none'",
+  ...BOARD_HTML_SOURCES,
   "frame-ancestors 'self'",
+].join("; ");
+
+/**
+ * 貼った人のタブで、画面の HTML を 1 度だけ動かして焼き固めるときの CSP（meta で入れる）。
+ * Tailwind の CDN と中に書いたスクリプトだけを動かし、外へ送る通信は止める。
+ */
+export const BOARD_HTML_BAKE_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' https://cdn.tailwindcss.com",
+  ...BOARD_HTML_SOURCES,
 ].join("; ");
 /** 板の上での大きさの範囲（盤面の座標）。 */
 export const BOARD_IMAGE_MIN_SIZE = 40;

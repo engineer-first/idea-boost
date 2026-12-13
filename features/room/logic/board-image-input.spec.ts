@@ -51,6 +51,14 @@ describe("boardImageSourcesFromClipboard", () => {
     );
     expect(htmls).toEqual([first, second]);
   });
+  it.each([
+    ["長い空白の後の文字", `<html>${" ".repeat(400_000)}x`],
+    ["閉じない注記の繰り返し", `<html>${"<!--".repeat(100_000)}`],
+  ])("%s でも、すぐに分ける", (_name, text) => {
+    const started = performance.now();
+    boardImageSourcesFromClipboard(clipboard([], { "text/plain": text }));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
   it("Figma 用のコピーは置かず、Figma の形と分かるようにする", () => {
     const figma =
       '<meta charset="utf-8"><div><span data-metadata="<!--(figmeta)eyJ9(/figmeta)-->"></span><span data-buffer="<!--(figma)Zmln(/figma)-->"></span></div>';

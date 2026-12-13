@@ -41,7 +41,7 @@ it.each(["image/png", "image/jpeg", "image/webp", "text/plain; charset=utf-8"])(
   },
 );
 
-it("画面の HTML は、スクリプトを Tailwind の CDN だけに絞り、別の origin に隔てる CSP で返す", async () => {
+it("画面の HTML は、スクリプトを動かさず別の origin に隔てる CSP で返す", async () => {
   mocks.user.mockResolvedValue({ sub: "user" });
   mocks.api.mockResolvedValue(
     new Response("<!DOCTYPE html><html></html>", {

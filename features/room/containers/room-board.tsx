@@ -1393,10 +1393,11 @@ export function RoomBoard({
     enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
   });
   const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
-  const { texts: boardImageTexts, htmlIds: boardHtmlIds } = useBoardImageTexts({
-    roomId,
-    images: roomState.images,
-  });
+  const { texts: boardImageTexts, htmlWidths: boardHtmlWidths } =
+    useBoardImageTexts({
+      roomId,
+      images: roomState.images,
+    });
   // まとめマップと次に試すことの札が避ける AI のカードの枠。カードの hook は札の選びを受け取るので後で呼び、
   // ここは前の描画の枠を使う（札は物の数が変わったときだけ置き直すので、1 回遅れても動かない）。
   const [graphObstaclesForOutcome, setGraphObstaclesForOutcome] = useState<
@@ -2204,7 +2205,7 @@ export function RoomBoard({
               images={boardImages.images}
               srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
               codeTexts={boardImageTexts}
-              htmlIds={boardHtmlIds}
+              htmlWidths={boardHtmlWidths}
               selectedIds={boardImages.selectedIds}
               disabled={!imageBoardEnabled}
               getZoom={() =>
@@ -3073,7 +3074,7 @@ export function RoomBoard({
         image={openImage}
         src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}
         codeText={openImage ? boardImageTexts[openImage.id] : undefined}
-        html={openImage ? boardHtmlIds.has(openImage.id) : false}
+        htmlWidth={openImage ? boardHtmlWidths[openImage.id] : undefined}
         onClose={() => setOpenImageId(null)}
       />
       {continuationOutcome.outcome ? (

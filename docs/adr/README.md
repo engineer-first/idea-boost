@@ -108,7 +108,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0063](0063-keep-ai-results-and-regenerate-only-on-request.md) | AI の結果は消さず黙って作り直さないが、人が押す「作り直す」は残す |
 | [0064](0064-not-open-source-in-public-text.md) | 外向けの文章でこのリポジトリをオープンソースと称さない |
 | [0065](0065-light-loop-issues.md) | ループの Issue は短い自由記述にし、ラベルの無い Issue を拾わない |
-| [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、別の origin に隔てた iframe でそのまま描く |
+| [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、貼った人のタブで焼き固め、別の origin でスクリプトなしに描く |
 
 ## 検証
 
