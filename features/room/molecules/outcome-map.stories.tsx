@@ -38,35 +38,26 @@ export const BranchesOpen: Story = {
   },
 };
 
-/** 枝を開いたが、ほかに出た案が無い段。 */
+/** ほかに出た案が無い段と、記録が無い段には、押せる枝を出さない。 */
 export const BranchEmpty: Story = {
   args: {
     alternatives: {
       status: "loaded",
-      data: { ...data, hmw: [] },
+      data: { ...data, issue: null, hmw: [] },
       onLoad: fn(),
     },
   },
   play: async ({ canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: /ほかに出た問い/ }),
-    );
-  },
-};
-
-/** 記録の前に完了した部屋など、その場面の記録が無い段。 */
-export const BranchNoRecord: Story = {
-  args: {
-    alternatives: {
-      status: "loaded",
-      data: { ...data, issue: null },
-      onLoad: fn(),
-    },
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "ほかに出た課題" }),
-    );
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.queryByRole("button", { name: /ほかに出た課題/ }),
+    ).toBeNull();
+    await expect(
+      canvas.queryByRole("button", { name: /ほかに出た問い/ }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole("button", { name: /ほかに出たアイデア/ }),
+    ).toBeVisible();
   },
 };
 

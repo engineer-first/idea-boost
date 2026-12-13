@@ -10,6 +10,7 @@ import {
   askParents,
   boardPickKind,
   placeAskCard,
+  sidePanelLeft,
   visibleAskChips,
 } from "./board-ask";
 import { GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH } from "./outcome-graph-layout";
@@ -142,5 +143,103 @@ describe("選んだ物から頼む", () => {
         viewportHeight: 800,
       }).left,
     ).toBe(8);
+  });
+
+  it("頼む欄は、右下の地図と横に重なるなら地図の上に収め、右の欄の下へは潜らせない", () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const map = { left: 700, top: 640, right: 1000, bottom: 900 };
+    const boxes = [{ x: 650, y: 300, width: 280, height: 300 }];
+    // 欄が地図と横に重なる：下に出すと地図にかかるので、地図の上に収まる所（上）へ出す。
+    expect(
+      askPanelAnchor(boxes, camera, {
+        panelHeight: 200,
+        panelWidth: 500,
+        viewportHeight: 900,
+        avoid: [map],
+      }),
+    ).toEqual({ left: 650, top: 292, placement: "above" });
+    // 地図と横に重ならない所なら、地図は気にしない。
+    expect(
+      askPanelAnchor([{ x: 100, y: 200, width: 280, height: 300 }], camera, {
+        panelHeight: 200,
+        panelWidth: 500,
+        viewportHeight: 900,
+        avoid: [map],
+      }),
+    ).toEqual({ left: 100, top: 508, placement: "below" });
+    // 地図の上にも選んだ物の上にも入らなければ、地図の左へずらして選んだ物の下に出す。
+    expect(
+      askPanelAnchor([{ x: 750, y: 100, width: 100, height: 300 }], camera, {
+        panelHeight: 300,
+        panelWidth: 500,
+        viewportHeight: 900,
+        avoid: [map],
+      }),
+    ).toEqual({ left: 192, top: 408, placement: "below" });
+    // 上にも下にも入らない縦長の物は、隠さずに横（まず左）に並べる。
+    expect(
+      askPanelAnchor([{ x: 900, y: 300, width: 160, height: 360 }], camera, {
+        panelHeight: 300,
+        panelWidth: 500,
+        viewportHeight: 870,
+        minTop: 80,
+        maxRight: 1280,
+        avoid: [{ left: 1040, top: 730, right: 1270 }],
+      }),
+    ).toEqual({ left: 392, top: 300, placement: "below" });
+    // 右に欄があれば、その手前で止まるよう左へずらす。左の道具の列より左へは出さない。
+    expect(
+      askPanelAnchor(boxes, camera, {
+        panelHeight: 100,
+        panelWidth: 500,
+        viewportHeight: 900,
+        maxRight: 900,
+      }).left,
+    ).toBe(400);
+    expect(
+      askPanelAnchor([{ x: 0, y: 200, width: 100, height: 100 }], camera, {
+        panelHeight: 100,
+        panelWidth: 500,
+        viewportHeight: 900,
+        minLeft: 72,
+      }).left,
+    ).toBe(72);
+  });
+
+  it("上に出すときも、地図にかかるなら上には出さない", () => {
+    const anchor = askPanelAnchor(
+      [{ x: 750, y: 700, width: 100, height: 100 }],
+      { x: 0, y: 0, zoom: 1 },
+      {
+        panelHeight: 200,
+        panelWidth: 300,
+        viewportHeight: 900,
+        avoid: [{ left: 700, top: 640, right: 1000 }],
+      },
+    );
+    const bottom = anchor.placement === "above" ? anchor.top : anchor.top + 200;
+    const overlapsMap =
+      anchor.left < 1000 && anchor.left + 300 > 700 && bottom > 640;
+    expect(overlapsMap).toBe(false);
+  });
+
+  it("右の欄の左端は、高さの無い外の箱でなく、中で場所を取っている欄から測る", () => {
+    const outer = document.createElement("div");
+    const panel = document.createElement("aside");
+    outer.append(panel);
+    const rect = (left: number, width: number, height: number) =>
+      ({
+        left,
+        width,
+        height,
+        right: left + width,
+        top: 0,
+        bottom: height,
+      }) as DOMRect;
+    outer.getBoundingClientRect = () => rect(0, 1280, 0);
+    panel.getBoundingClientRect = () => rect(880, 400, 860);
+    expect(sidePanelLeft(outer)).toBe(880);
+    panel.getBoundingClientRect = () => rect(0, 0, 0);
+    expect(sidePanelLeft(outer)).toBeNull();
   });
 });

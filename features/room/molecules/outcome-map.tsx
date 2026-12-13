@@ -65,6 +65,27 @@ export function OutcomeMap({
     return () => observer.disconnect();
   }, [onPage]);
 
+  // ほかに出た案は、まとめマップが見えたら読んでおく（盤面では描いたとき）。
+  // 案の無い段に、押しても何も増えない枝を置かないため。
+  const loadAlternatives =
+    alternatives?.status === "idle" ? alternatives.onLoad : null;
+  useEffect(() => {
+    if (!loadAlternatives) return;
+    if (!onPage) {
+      loadAlternatives();
+      return;
+    }
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadAlternatives();
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [loadAlternatives, onPage]);
+
   function toggle(level: OutcomeMapLevel) {
     const opening = !open.has(level);
     setOpen((current) => {
@@ -127,7 +148,12 @@ export function OutcomeMap({
             <li key={level} className={styles.level}>
               <p className={styles.levelLabel}>{t(`decided.${level}`)}</p>
               <p className={styles.node}>{outcome[level]}</p>
-              {alternatives ? (
+              {/* 読み終えて案が無い（記録が無い）段は、枝を出さない。 */}
+              {alternatives &&
+              !(
+                alternatives.status === "loaded" &&
+                (others === null || others.length === 0)
+              ) ? (
                 <div className={styles.branch}>
                   <button
                     type="button"
@@ -176,11 +202,7 @@ export function OutcomeMap({
                             {t("retry")}
                           </Button>
                         </div>
-                      ) : others === null ? (
-                        <p className={styles.branchNote}>{t("noRecord")}</p>
-                      ) : others.length === 0 ? (
-                        <p className={styles.branchNote}>{t("none")}</p>
-                      ) : (
+                      ) : !others ? null : (
                         <ul
                           aria-label={t(`others.${level}`)}
                           className={styles.others}

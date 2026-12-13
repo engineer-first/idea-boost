@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,7 @@ const capture = vi.mocked(captureAnalyticsEvent);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const outcome = { issue: "課題A", hmw: "問いB", idea: "案C" };
@@ -37,6 +39,42 @@ it("課題・問いを決めていない部屋は、採用したアイデアだ�
   const map = screen.getByRole("region", { name: "まとめマップ" });
   expect(within(map).getAllByRole("listitem")).toHaveLength(1);
   expect(within(map).queryByText("決定した課題")).not.toBeInTheDocument();
+});
+
+it("盤面のまとめマップは、描いたらほかに出た案の読み込みを頼む（押す前に、案の無い段を分けておく）", () => {
+  const onLoad = vi.fn();
+  render(
+    <OutcomeMap
+      outcome={outcome}
+      variant="board"
+      alternatives={{ status: "idle", data: null, onLoad }}
+    />,
+  );
+  expect(onLoad).toHaveBeenCalledTimes(1);
+});
+
+it("成果の画面のまとめマップは、見えたときに一度だけほかに出た案の読み込みを頼む", () => {
+  let notify: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        notify = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const onLoad = vi.fn();
+  render(
+    <OutcomeMap
+      outcome={outcome}
+      alternatives={{ status: "idle", data: null, onLoad }}
+    />,
+  );
+  expect(onLoad).not.toHaveBeenCalled();
+  act(() => notify?.([{ isIntersecting: true }]));
+  expect(onLoad).toHaveBeenCalledTimes(1);
 });
 
 it("「ほかに出た問い」を押すと、まだ読んでいなければ読み込みを頼み、枝を広げる", () => {
@@ -80,24 +118,26 @@ it("「ほかに出た問い」を押すと、まだ読んでいなければ読�
   expect(onLoad).toHaveBeenCalledTimes(1);
 });
 
-it("ほかに出た案が無い段は、無いことを書く", () => {
+it("ほかに出た案が無い段は、押せる枝を出さない（押しても何も増えない枝を置かない）", () => {
   render(
     <OutcomeMap
       outcome={outcome}
       alternatives={{
         status: "loaded",
-        data: { issue: [], hmw: [], idea: [] },
+        data: { issue: [], hmw: ["問い2"], idea: [] },
         onLoad: vi.fn(),
       }}
     />,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "ほかに出たアイデア（0 件）" }),
-  );
-  expect(screen.getByText("ほかに出た案はありません")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /ほかに出たアイデア/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "ほかに出た問い（1 件）" }),
+  ).toBeInTheDocument();
 });
 
-it("記録の無い場面の段は、案が無いとは書かず、記録が無いことを書く", () => {
+it("記録の無い場面の段も、押せる枝を出さない", () => {
   render(
     <OutcomeMap
       outcome={outcome}
@@ -108,11 +148,15 @@ it("記録の無い場面の段は、案が無いとは書かず、記録が無�
       }}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "ほかに出た課題" }));
-  expect(screen.getByText("この場面の記録はありません")).toBeInTheDocument();
   expect(
-    screen.queryByText("ほかに出た案はありません"),
+    screen.queryByRole("button", { name: /ほかに出た課題/ }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /ほかに出た問い/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "ほかに出たアイデア（1 件）" }),
+  ).toBeInTheDocument();
 });
 
 it("読み込みに失敗したら、もう一度読む操作を出す", () => {

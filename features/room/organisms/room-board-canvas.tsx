@@ -87,7 +87,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { askPanelAnchor } from "../logic/board-ask";
+import { askPanelAnchor, sidePanelLeft } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -1128,6 +1128,7 @@ export function RoomBoardCanvas({
   );
   const [askPanelSize, setAskPanelSize] = useState<{
     height: number;
+    width: number;
     availableHeight: number;
     minLeft: number;
     minTop: number;
@@ -1146,24 +1147,14 @@ export function RoomBoardCanvas({
       const stack = wrapper.lastElementChild;
       if (!stack) return;
       const stackBox = stack.getBoundingClientRect();
-      const { height } = stackBox;
+      const { height, width } = stackBox;
       // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
-      // 右下の地図は、欄と横に重なるとき（狭い画面）だけ避ける。
+      // 右下の地図は、欄の横の位置がカメラで変わるので、描くたびに askPanelAnchor で避ける。
       let availableHeight = board?.clientHeight ?? window.innerHeight;
       const boardTop = board?.getBoundingClientRect().top ?? 0;
-      const mapHud = board
-        ?.closest('[data-testid="board-frame"]')
-        ?.querySelector<HTMLElement>('[data-testid="board-map-hud"]');
-      for (const hud of [bottomHud, mapHud]) {
-        const hudBox = hud?.getBoundingClientRect();
-        if (!hudBox || hudBox.height === 0) continue;
-        if (
-          hud === mapHud &&
-          (hudBox.left >= stackBox.right || hudBox.right <= stackBox.left)
-        )
-          continue;
+      const hudBox = bottomHud?.getBoundingClientRect();
+      if (hudBox && hudBox.height > 0)
         availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
-      }
       // 左に縦に並ぶ道具の列があれば、その右から欄を置く（列の下に欄が潜らないように）。
       const toolBar = board
         ?.closest('[data-testid="board-frame"]')
@@ -1189,11 +1180,12 @@ export function RoomBoardCanvas({
       const minTop = headerBottom > 0 ? Math.ceil(headerBottom + 8) : 0;
       setAskPanelSize((previous) =>
         previous?.height === height &&
+        previous.width === width &&
         previous.availableHeight === availableHeight &&
         previous.minLeft === minLeft &&
         previous.minTop === minTop
           ? previous
-          : { height, availableHeight, minLeft, minTop },
+          : { height, width, availableHeight, minLeft, minTop },
       );
     };
     update();
@@ -3136,11 +3128,50 @@ export function RoomBoardCanvas({
                           ).placement,
                         }
                       : null;
+                  // 右下の地図と右の欄は、開け閉めや画面の幅で動くので、描くたびに測る（盤面の座標の px）。
+                  // 欄を置く枠（欄の外側の offsetParent）。盤面の要素は中身に合わせて広がるので使わない。
+                  const askBoard =
+                    askPanelWrapper?.offsetParent instanceof HTMLElement
+                      ? askPanelWrapper.offsetParent
+                      : null;
+                  const boardBox = askBoard?.getBoundingClientRect();
+                  const frame = askBoard?.closest(
+                    '[data-testid="board-frame"]',
+                  );
+                  const mapBox = frame
+                    ?.querySelector<HTMLElement>(
+                      '[data-testid="board-map-hud"]',
+                    )
+                    ?.getBoundingClientRect();
+                  const sidePanel = document.querySelector(
+                    "[data-board-side-panel]",
+                  );
+                  const sideLeft = sidePanel ? sidePanelLeft(sidePanel) : null;
+                  const boardLeft = boardBox?.left ?? 0;
+                  const boardTop = boardBox?.top ?? 0;
                   const anchor = askPanelAnchor(boxes, liveCameraValue, {
                     panelHeight: askPanelSize?.height ?? 0,
+                    panelWidth: askPanelSize?.width ?? 0,
                     viewportHeight:
                       askPanelSize?.availableHeight ?? Number.POSITIVE_INFINITY,
                     minTop: askPanelSize?.minTop ?? 0,
+                    minLeft: askPanelSize?.minLeft ?? 0,
+                    maxRight:
+                      sideLeft !== null && boardBox
+                        ? Math.min(boardBox.right, sideLeft) - boardLeft - 8
+                        : boardBox
+                          ? boardBox.width - 8
+                          : Number.POSITIVE_INFINITY,
+                    avoid:
+                      mapBox && mapBox.height > 0
+                        ? [
+                            {
+                              left: mapBox.left - boardLeft,
+                              right: mapBox.right - boardLeft,
+                              top: mapBox.top - boardTop,
+                            },
+                          ]
+                        : [],
                     reserveAbove:
                       noteActions?.placement === "above"
                         ? noteActions.height
@@ -3167,7 +3198,7 @@ export function RoomBoardCanvas({
                       <span
                         aria-hidden="true"
                         style={{
-                          flex: `0 1 ${Math.max(0, Math.max(anchor.left, askPanelSize?.minLeft ?? 0) - 8)}px`,
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
                         }}
                       />
                       {actions.node}

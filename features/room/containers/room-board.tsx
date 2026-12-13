@@ -74,7 +74,11 @@ import { placeBoardImages } from "../logic/board-image-layout";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import { BOARD_AREA_PADDING, boardAreas } from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
-import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
+import {
+  type CanvasBounds,
+  clampCanvasCoordinate,
+  screenToWorld,
+} from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
@@ -84,6 +88,7 @@ import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
+  areaFitBounds,
   type NextPathKey,
   nextPathTags,
   outcomeRimBounds,
@@ -2051,6 +2056,23 @@ export function RoomBoard({
     return { width: rect.width, height: rect.height };
   }, [boardScrollerRef]);
   const fitBoardBounds = boardInteractions.onFitBounds;
+  // 画面の指示の欄を開いてから寄せる区画。欄の幅を差し引いて、区画を欄に隠さない。
+  const [areaFitAfterPanel, setAreaFitAfterPanel] =
+    useState<CanvasBounds | null>(null);
+  useEffect(() => {
+    if (!areaFitAfterPanel) return;
+    // 欄を開けなかったとき（使えない部屋など）は、欄を待たずにそのまま寄せる。
+    if (!stitchPrompt.open) {
+      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
+      setAreaFitAfterPanel(null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
+      setAreaFitAfterPanel(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [areaFitAfterPanel, stitchPrompt.open, fitBoardBounds]);
   const centerBoardOn = boardInteractions.onCenterOn;
   // 周りの欄を避けて合わせられない狭さなら、左下のボタンと同じく欄を無視して合わせ直す。
   const fitAllFromMap = () => {
@@ -2066,11 +2088,13 @@ export function RoomBoard({
     }
     const area = boardMapAreas.find((item) => item.key === key);
     setVisitedEmptyArea(null);
-    if (area) fitBoardBounds?.(area.bounds, { smooth: true });
     if (key === "mockup") {
+      if (area) setAreaFitAfterPanel(areaFitBounds(area.bounds, pathTags));
       stitchPrompt.setOpen(true);
       return;
     }
+    if (area)
+      fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), { smooth: true });
     if (prdCard || !area) {
       pressPrdTool();
       return;
@@ -2099,7 +2123,9 @@ export function RoomBoard({
         liveCamera={boardLiveCamera}
         getViewportSize={getBoardViewportSize}
         onAreaSelect={(area) => {
-          fitBoardBounds?.(area.bounds, { smooth: true });
+          fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), {
+            smooth: true,
+          });
           setVisitedEmptyArea(
             area.empty && area.key !== "outcome" ? area.key : null,
           );

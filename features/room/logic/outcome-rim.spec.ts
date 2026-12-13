@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_AREA_PADDING } from "./board-minimap";
 import {
+  areaFitBounds,
   NEXT_PATH_GAP,
   NEXT_PATH_HEIGHT,
   NEXT_PATH_OFFSET,
@@ -51,5 +52,29 @@ describe("nextPathTags", () => {
     expect(
       nextPathTags(rim, { mockup: true, prd: true }).map((tag) => tag.key),
     ).toEqual(["take"]);
+  });
+});
+
+describe("areaFitBounds", () => {
+  const tags = nextPathTags(
+    { x: 0, y: 0, width: 800, height: 600 },
+    { mockup: false, prd: false },
+  );
+  it("区画のすぐ左に次の道の札があれば、札も含めて寄せる（札を画面の端で半分に切らない）", () => {
+    const area = { x: 1200, y: 0, width: 900, height: 700 };
+    expect(areaFitBounds(area, tags)).toEqual({
+      x: 800 + NEXT_PATH_OFFSET,
+      y: 0,
+      width: 1200 + 900 - (800 + NEXT_PATH_OFFSET),
+      height: 700,
+    });
+  });
+  it("札から離れた区画や、札が無いときは、区画だけに寄せる", () => {
+    const far = { x: 4000, y: 0, width: 900, height: 700 };
+    expect(areaFitBounds(far, tags)).toEqual(far);
+    const below = { x: 1200, y: 2000, width: 900, height: 700 };
+    expect(areaFitBounds(below, tags)).toEqual(below);
+    const area = { x: 1200, y: 0, width: 900, height: 700 };
+    expect(areaFitBounds(area, [])).toEqual(area);
   });
 });
